@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, mkdtempSync, rmSy
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { fileKind } from '../token-report/records.mjs';
+import { fileKind, costOf as priceOf } from '../token-report/records.mjs';
 import * as L from './state-lib.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, x, i, all) => (x.startsWith('--') ? [...a, [x.slice(2), all[i + 1]]] : a), []));
@@ -118,8 +118,12 @@ const actions = exitRows.filter((c) => c[1] !== 'виконано').map((c) => (
   owner: /[Вв]ласник|local:backup/u.test(c[0] + c[3]) && !/агента/u.test(c[0]) }));
 const pocTag = tags.has('release-poc');
 
-// ---- cost: the session ledger of #180 ----
-const sessions = L.parseSessions(ledger);
+// ---- cost: the session ledger of #180, then the journal for the days after it (owner, 2026-12-11) ----
+const prices = JSON.parse(R('tools/token-report/prices.json'));
+const costOf = (t) => priceOf(t, prices) ?? 0; // an unknown model family adds nothing
+const ledgerSessions = L.parseSessions(ledger);
+const ledgerEnd = ledgerSessions.length ? new Date(Math.max(...ledgerSessions.map((s) => +s.end))).toISOString().slice(0, 10) : '';
+const sessions = [...ledgerSessions, ...L.journalSessions(journal, ledgerEnd, costOf, now)];
 const days = L.spreadDays(sessions, now);
 const first = [...days.keys()][0] ?? now.toISOString().slice(0, 10);
 const fileSnaps = R('docs/metrics/limit-snapshots.jsonl').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -129,7 +133,11 @@ let reset = Date.parse(limit.resetAt);
 while (reset - 7 * DAY > +now) reset -= 7 * DAY;
 while (reset <= +now) reset += 7 * DAY;
 const lastReset = new Date(reset - 7 * DAY);
-const since = sessions.filter((s) => s.start >= lastReset);
+// The part of each session after the reset (a journal day starts at 00:00 UTC, the reset is at 02:00).
+const since = sessions.filter((s) => s.end > lastReset).map((s) => {
+  const f = s.start >= lastReset ? 1 : (s.end - lastReset) / Math.max(1, s.end - s.start);
+  return { usd: s.usd == null ? null : s.usd * f, tok: s.tok == null ? null : s.tok * f };
+});
 const daily = [...days].map(([k, v]) => [k, Math.round(v.usd * 10) / 10, Math.round(v.tok) / 1000, v.gap]);
 const last7 = daily.filter(([k]) => now - new Date(`${k}T00:00:00Z`) <= 7 * DAY && now - new Date(`${k}T00:00:00Z`) > 0);
 const gapDays = daily.filter((d) => d[3]).map((d) => d[0]);
@@ -146,9 +154,6 @@ const cost = {
 // ---- actual SP of every merged PR, and where the money went ----
 const lines = L.linesByPr(sh('git', ['log', 'HEAD', '--first-parent', '--numstat', '--format=@%s']), fileKind);
 for (const p of merged) { p.lines = lines.get(p.number) ?? null; p.spFact = p.lines == null ? 0 : L.spOfLines(p.lines); p.cat = L.categoryOf(p, bugLike); }
-const prices = JSON.parse(R('tools/token-report/prices.json'));
-const costOf = (t) => { const k = Object.keys(prices.models).find((x) => String(t.model).includes(x)); const p = prices.models[k];
-  return p ? (t.input * p.input + t.cacheWrite * p.cacheWrite + t.cacheRead * p.cacheRead + t.output * p.output) / 1e6 : 0; };
 const prCost = new Map(prRecs.map((r) => [r.pr, (r.tokens ?? []).reduce((a, t) => a + costOf(t), 0)]));
 const known = sessions.filter((x) => x.leadShare != null && x.usd);
 const avgLead = known.length ? known.reduce((a, x) => a + x.usd * x.leadShare, 0) / known.reduce((a, x) => a + x.usd, 0) : 0;
