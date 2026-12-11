@@ -97,12 +97,10 @@ const sum = (xs) => xs.reduce((a, w) => a + w.sp, 0);
 // ---- runway: open rows of the two newest waves ----
 const lastWaves = waveFiles.slice(-2).map((m) => m[0]);
 const openRows = waveRows.filter((r) => lastWaves.includes(r.file) && !r.closed);
-const withSp = prRecs.filter((r) => r.sp?.sp);
-const spDays = withSp.length ? Math.max(1, Math.min(7, (now - Math.min(...withSp.map((r) => +new Date(r.at)))) / DAY)) : 7;
-const sp7 = prRecs.filter((r) => now - new Date(r.at) <= 7 * DAY).reduce((a, r) => a + (r.sp?.sp ?? 0), 0);
 const freeSp = sum(openRows.filter((r) => !r.needsOwner));
-const runway = { freeSp, ownerSp: sum(openRows.filter((r) => r.needsOwner)), pace7: sp7, spDays, perDay: sp7 / spDays, days: sp7 ? freeSp / (sp7 / spDays) : null,
-  waves: lastWaves.map((f) => f.replace(/\.md$/, '')), ownerRows: openRows.filter((r) => r.needsOwner).map((r) => ({ file: r.file, row: r.row, title: r.title, sp: r.sp })) };
+// Pace (`pace7`, `perDay`, `days`, `paceFrom`) is filled in below, once each merged PR has its actual SP.
+const runway = { freeSp, ownerSp: sum(openRows.filter((r) => r.needsOwner)), waves: lastWaves.map((f) => f.replace(/\.md$/, '')),
+  ownerRows: openRows.filter((r) => r.needsOwner).map((r) => ({ file: r.file, row: r.row, title: r.title, sp: r.sp })) };
 
 // ---- current release ----
 const releases = rels.map((r, i) => ({ ...r, status: statuses[i] }));
@@ -158,6 +156,10 @@ const cost = {
 // ---- actual SP of every merged PR, and where the money went ----
 const lines = L.linesByPr(sh('git', ['log', 'HEAD', '--first-parent', '--numstat', '--format=@%s']), fileKind);
 for (const p of merged) { p.lines = lines.get(p.number) ?? null; p.spFact = p.lines == null ? 0 : L.spOfLines(p.lines); p.cat = L.categoryOf(p, bugLike); }
+const rowSp = new Map(waveRows.map((w) => [`${w.file} ${w.row}`, Number(w.sp) || 0]));
+const pace = L.paceByMerge(merged, (k) => rowSp.get(k) ?? 0, now);
+const sp7 = pace.sp;
+Object.assign(runway, { pace7: pace.sp, perDay: pace.perDay, days: pace.sp ? freeSp / pace.perDay : null, paceFrom: pace.from, paceMerged: pace.prs, paceCat: pace.byCat });
 const prCost = new Map(prRecs.map((r) => [r.pr, (r.tokens ?? []).reduce((a, t) => a + costOf(t), 0)]));
 const known = sessions.filter((x) => x.leadShare != null && x.usd);
 const avgLead = known.length ? known.reduce((a, x) => a + x.usd * x.leadShare, 0) / known.reduce((a, x) => a + x.usd, 0) : 0;

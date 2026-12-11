@@ -768,3 +768,43 @@ describe('release card «Рядки наперед» → dev rows of a release w
     assert.doesNotMatch(r.waves, /на підготовці/);
   });
 });
+
+describe('paceByMerge: pace by merge date, SP from the body, the plan row or the diff (owner, 2026-12-11)', () => {
+  const now = new Date('2026-12-11T20:00:00Z');
+  const pr = (at, body, spFact = 0) => ({ merged_at: at, body, spFact });
+  const planSp = (k) => ({ 'wave-6.md 4': 3 })[k] ?? 0;
+
+  it('counts every PR merged in the last 7 days once, by its merge date, and divides by 7', () => {
+    const p = L.paceByMerge([
+      pr('2026-12-11T10:00:00Z', 'SP: 5 (P10 600 · P50 1 000 · P90 1 800 рядків)', 2),
+      pr('2026-12-05T10:00:00Z', 'Рядок плану: wave-6.md №4', 8),
+      pr('2026-12-06T10:00:00Z', 'Рядка плану немає.', 2),
+      pr('2026-12-07T10:00:00Z', 'no estimate, no files', 0),
+      pr('2026-12-04T19:00:00Z', 'SP: 8 (P10 1 500 · P50 2 000 · P90 3 000 рядків)'),
+    ], planSp, now);
+    assert.equal(p.sp, 5 + 3 + 2 + 0);
+    assert.equal(p.perDay, 10 / 7);
+    assert.equal(p.prs, 4, 'merged 7 days and 1 hour ago: outside the window');
+    assert.deepEqual(p.from, { line: 1, plan: 1, diff: 1, none: 1 });
+  });
+
+  it('the estimate in the body wins over the plan row and the diff; a malformed line falls through', () => {
+    const body = 'Рядок плану: wave-6.md №4\nSP: 13 (P10 2 000 · P50 3 500 · P90 5 000 рядків)';
+    assert.equal(L.paceByMerge([pr('2026-12-10T00:00:00Z', body, 2)], planSp, now).sp, 13);
+    const bad = 'Рядок плану: wave-6.md №4\nSP: 4 (P10 2 · P50 1)';
+    assert.deepEqual(L.paceByMerge([pr('2026-12-10T00:00:00Z', bad, 2)], planSp, now).from, { line: 0, plan: 1, diff: 0, none: 0 });
+  });
+
+  it('no merges: zero pace, not NaN', () => {
+    assert.deepEqual(L.paceByMerge([], planSp, now), { sp: 0, perDay: 0, prs: 0, from: { line: 0, plan: 0, diff: 0, none: 0 }, byCat: {} });
+  });
+
+  it('splits the SP by PR category, so overhead PRs are visible inside the pace', () => {
+    const p = L.paceByMerge([
+      { ...pr('2026-12-10T00:00:00Z', 'x', 3), cat: 'dev' },
+      { ...pr('2026-12-10T00:00:00Z', 'x', 2), cat: 'proc' },
+      { ...pr('2026-12-10T00:00:00Z', 'x', 1), cat: 'dev' },
+    ], planSp, now);
+    assert.deepEqual(p.byCat, { dev: 4, proc: 2 });
+  });
+});
