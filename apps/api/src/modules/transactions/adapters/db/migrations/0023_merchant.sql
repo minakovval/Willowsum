@@ -14,9 +14,8 @@
 --
 -- Expand only: two nullable columns with a CHECK (the previous code writes neither and reads neither), one partial index
 -- for the rows still to fill and one for the queue's groups. The table already has row-level security (ARC-03 FR 2).
-ALTER TABLE transactions ADD COLUMN merchant_key text CHECK (merchant_key IS NULL OR char_length(merchant_key) BETWEEN 1 AND 200);
 ALTER TABLE transactions ADD COLUMN merchant_source text CHECK (merchant_source IN ('counterparty', 'bank_description', 'none'));
-ALTER TABLE transactions ADD CONSTRAINT transactions_merchant_check
+ALTER TABLE transactions ADD COLUMN merchant_key text CHECK (merchant_key IS NULL OR char_length(merchant_key) BETWEEN 1 AND 200)
   CHECK ((merchant_source IN ('counterparty', 'bank_description')) = (merchant_key IS NOT NULL));
 CREATE INDEX transactions_merchant_pending ON transactions (household_id) WHERE merchant_source IS NULL;
 CREATE INDEX transactions_review_merchant ON transactions (household_id, merchant_key)

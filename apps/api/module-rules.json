@@ -156,7 +156,7 @@
     },
     "merchants": {
       "layer": "subject",
-      "dependsOn": ["audit", "transactions"]
+      "dependsOn": ["audit"]
     },
     "notification-delivery": {
       "layer": "subject",
