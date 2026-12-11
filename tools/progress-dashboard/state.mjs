@@ -82,7 +82,7 @@ for (const [file, kind, n] of waveFiles) {
   const created = sh('git', ['log', '--diff-filter=A', '--format=%as', '-1', '--', `docs/plans/${file}`]).trim();
   for (const w of L.parseWave(R(`docs/plans/${file}`), file, match)) {
     waveRows.push({ ...w, wave: `Хвиля ${n}`, created, rel: kind === 'poc-wave' ? 'poc' : w.rel,
-      closed: kind === 'poc-wave' || closedRows.has(`${file} ${w.row}`), needsOwner: w.waitsOwner || L.qIdsIn(w.note).some((q) => openQ.has(q)) });
+      closed: kind === 'poc-wave' || w.done || closedRows.has(`${file} ${w.row}`), needsOwner: w.waitsOwner || L.qIdsIn(w.note).some((q) => openQ.has(q)) });
   }
 }
 const hasCard = (key) => existsSync(`docs/plans/release-${key}.md`);

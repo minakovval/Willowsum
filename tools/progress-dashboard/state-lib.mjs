@@ -131,6 +131,8 @@ export function parseWave(text, file, match) {
   const head = text.split('\n## ')[0];
   const fromHead = new Set(releaseKeysIn(head, match));
   const waveRel = fromHead.size === 1 ? [...fromHead][0] : null;
+  // «# Хвиля 8: план PR (реліз main-flows …)»: the title's release holds for every row, unless its part heading names another.
+  const titleRel = match.explicit(text.match(/^# [^\n]*\(реліз ([^\n]*)\)/mu)?.[1] ?? '');
   const waits = new Set();
   for (const m of text.matchAll(/Питання власнику[^\n]*?рядки ([\d,\s–-]+?) чекають( B0)?/gu)) {
     for (const part of m[1].split(',')) { const [a, b] = part.trim().split(/[–-]/).map(Number); for (let i = a; i <= (b || a); i++) waits.add(String(i)); }
@@ -138,15 +140,42 @@ export function parseWave(text, file, match) {
   }
   const rows = [];
   let part = '';
+  let cols = LEGACY_COLS;
   for (const l of text.split('\n')) {
     const h = l.match(/^### [A-Z]\. (.+)/);
     if (h) { part = h[1]; continue; }
     const c = cells(l);
-    if (c.length !== 9 || !/^(\d+|[A-Z]\d)$/.test(c[0])) continue;
-    const rel = match.explicit(c[1]) ?? match.explicit(part) ?? match.byWord(part) ?? waveRel ?? match.byWord(c[1]) ?? 'poc';
-    rows.push({ file, row: c[0], title: clean(c[1]), part, note: c[2], sp: Number(c[6]) || 0, rel, phase: phaseOf(c[1]), waitsOwner: waits.has(c[0]) || /питання власнику/iu.test(c[2]) });
+    if (c[0] === '#') { cols = waveColumns(c); continue; }
+    if (!cols || c.length !== cols.width || !/^(\d+|[A-Z]\d)$/.test(c[0])) continue;
+    const note = cols.note.map((i) => c[i]).join(' · ');
+    const rel = (titleRel && (match.explicit(part) ?? titleRel)) ?? match.explicit(c[1]) ?? match.explicit(part) ?? match.byWord(part) ?? waveRel ?? match.byWord(c[1]) ?? 'poc';
+    rows.push({ file, row: c[0], title: clean(c[1]), part, note, sp: waveSp(c[cols.sp]), rel, phase: phaseOf(c[1]),
+      done: cols.status != null && /^злито(\s|$)/iu.test(c[cols.status]), waitsOwner: waits.has(c[0]) || /питання власнику/iu.test(note) });
   }
   return rows;
+}
+// The wave 3–6 layout `| # | PR | Що входить | Пункти | Клас | P10/P50/P90 | SP | Моделі | Ч |` (also a table with no header).
+const LEGACY_COLS = { width: 9, sp: 6, status: null, note: [2] };
+// Later waves name their columns: a row table has «SP…» and either «Статус» or the legacy layout.
+// Tables without them (PRs carried over, the end-of-wave report) are not plan rows.
+function waveColumns(head) {
+  const at = (re) => { const i = head.findIndex((x) => re.test(x)); return i < 0 ? null : i; };
+  const sp = at(/^SP\b/u);
+  const status = at(/^Статус$/u);
+  if (sp == null || sp < 2) return null;
+  if (status == null) return head.length === 9 && sp === 6 ? LEGACY_COLS : null;
+  const note = [at(/^Що входить$/u), status, at(/^Залежить від$/u)].filter((i) => i != null);
+  return { width: head.length, sp, status, note };
+}
+// A wave SP cell: «5», «5 (карт.)», «3 · 5 · 8» (P10 · P50 · P90 → P50), «2–3» (→ midpoint); anything else is 0.
+export function waveSp(cell) {
+  const t = String(cell ?? '').replace(/\([^)]*\)/g, '').trim();
+  const n = (x) => Number(x.trim().replace(',', '.'));
+  const three = t.split('·');
+  if (three.length === 3 && three.every((x) => /^\s*\d+([.,]\d+)?\s*$/.test(x))) return n(three[1]);
+  const range = t.match(/^(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)$/);
+  if (range) return (n(range[1]) + n(range[2])) / 2;
+  return /^\d+(?:[.,]\d+)?$/.test(t) ? n(t) : 0;
 }
 function releaseKeysIn(t, match) {
   return t.split(/\n/).map((l) => match.explicit(l)).filter(Boolean);
