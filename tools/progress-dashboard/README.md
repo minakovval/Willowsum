@@ -109,6 +109,11 @@ DAY_KEYS: `day, gap, gaps, total, dev, lead, proc, fix, leadEst, prs, sp, spF, p
 ### 5.1 `asOf`, `sha`, `repo`
 Build time (ISO), short main SHA, `owner/name`. The page shows age and turns on the «data are stale» banner after 24 h (most likely the build failed; links to the workflow runs). `repo` is used by the page only if it matches `^[\w.-]+\/[\w.-]+$`, else `minakovval/Willowsum`.
 
+**Live refresh** (owner, 2026-12-11: sections must update regularly, not once). An open page re-reads `state.json` every 3 minutes (`cache: "no-store"`) and whenever its tab becomes visible again; the age next to the stamp ticks every minute. A read whose `asOf` or `sha` differs from the shown one, and is not older, is a newer build:
+- the page reloads itself and puts the scroll position back (`sessionStorage` `willowsum-dash-scroll`);
+- unless the owner is using the page — a dialog open (the screenshot viewer), a field in focus, a field or choice changed from its default, or any pointer, key, wheel or touch input in the last minute. Then the bar `#fresh` says «Є свіжіші дані — на …» with an «Оновити» button, and each later poll reloads as soon as the page is left alone or hidden.
+The page only shows what the last build wrote: how often the build runs is the workflow's business (`.github/workflows/progress-dashboard.yml`). Tests set `window.__dashPoll` (the interval) and `window.__dashReload` (the reload).
+
 ### 5.2 `questions` — the question register
 - `parseRegister` reads `owner-questions-later.md`. Columns: `Q | Тип | Реліз | Вимоги | Питання | Варіанти | Потрібна до | Статус`. Open = status starts with «відкрите».
 - Types and what they block (page table `TYPES`): П planning, Р development, Т acceptance, В release, У clarifying (does not block: the recommendation applies, the lead logs it as their decision, the owner may change it later). `blocking = type ≠ У`.
