@@ -140,8 +140,8 @@ The page only shows what the last build wrote: how often the build runs is the w
 ### 5.5 `runway` — work left for agents without the owner
 - Scope: open rows of the two newest waves (`waves`).
 - `freeSp` = open rows not waiting for the owner; `ownerSp` = rows waiting for the owner.
-- Pace: `sp7` = estimated SP of PR records in the last 7 days; `spDays` = length of the record history, clamped 1–7 (so a fresh history is not divided by 7).
-- `days = freeSp / (sp7 / spDays)`. The page colours it: <2 bad, <5 warn, else good. Why: this is the number that tells the owner how urgent their answers are.
+- Pace (`paceByMerge`, owner 2026-12-11: «перепровір ці данні, це явно не 12»): every PR merged in the last 7 days, on its merge date (not the date a token-report record was written, which lags by the daily batch). Its SP: the body's SP line, else its plan row's SP, else its actual SP from the diff (§5.6), so PRs merged without an estimate count too. `pace7` = the sum, `perDay = pace7 / 7`, `paceFrom` = how many PRs each source gave (`line`, `plan`, `diff`, `none`), `paceMerged` = the PR count. The page shows the split under the pace.
+- `days = freeSp / perDay`. The page colours it: <2 bad, <5 warn, else good. Why: this is the number that tells the owner how urgent their answers are.
 
 ### 5.6 Actual SP and categories
 - `linesByPr`: squash commits on main (first-parent numstat), skipping files `fileKind` calls `generated` (lockfiles, generated views, snapshots), handling renames.
