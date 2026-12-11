@@ -117,7 +117,7 @@ const names = (groupName: string) =>
   within(group(groupName))
     .getAllByRole("row")
     .slice(1)
-    .map((r) => plain(r.querySelector("strong")?.textContent));
+    .map((r) => plain(r.querySelector(".accounts-name-text")?.textContent));
 const rowOf = (name: string) => screen.getByText(name).closest("tr")!;
 
 beforeEach(() => {

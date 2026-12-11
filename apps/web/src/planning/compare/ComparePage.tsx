@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode 
 import {
   currencySymbolOf,
   formatDelta,
-  formatMoney,
+  formatMoneyWhole,
   useI18n,
   type Locale,
   type MessageKey,
@@ -374,7 +374,7 @@ function Tables({
   const kind: "previous" | "lastYear" | "avg" =
     base.base === "previous" ? "previous" : base.base === "last-year" ? "lastYear" : "avg";
   const requested = base.base.startsWith("avg") ? Number(base.base.slice(3)) : 0;
-  const money = (m: { amount: string; currency: string }) => formatMoney(locale, m.amount, m.currency);
+  const money = (m: { amount: string; currency: string }) => formatMoneyWhole(locale, m.amount, m.currency);
   const dash = t(K("dash"));
 
   const columns: TableColumn[] = [

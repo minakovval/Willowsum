@@ -117,7 +117,7 @@ describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
     expect((screen.getByRole("radio", { name: "1Р" }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText(/Витрати за завершені періоди · Листопад 2025 – Жовтень 2026/)).toBeTruthy();
     expect(
-      screen.getByText(/найвищі — Грудень 2025 \(2 120,50 €\), найнижчі — Січень 2026 \(2 010,50 €\)/),
+      screen.getByText(/найвищі — Грудень 2025 \(2 120 €\), найнижчі — Січень 2026 \(2 010 €\)/),
     ).toBeTruthy();
   });
 
@@ -214,9 +214,7 @@ describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(13);
     // The table lists the latest period first, as the board does.
     expect(plain(within(table).getAllByRole("row")[1]!.textContent)).toContain("Жовтень 2026");
-    expect(plain(within(table).getByRole("row", { name: /Жовтень 2026/ }).textContent)).toContain(
-      "2 100,50 €",
-    );
+    expect(plain(within(table).getByRole("row", { name: /Жовтень 2026/ }).textContent)).toContain("2 100 €");
     fireEvent.click(within(table).getByRole("button", { name: /Витрати/ }));
     const first = within(table).getAllByRole("row")[1]!;
     expect(plain(first.textContent)).toContain("Грудень 2025");
@@ -237,7 +235,7 @@ describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
     await bars();
     const row = (name: RegExp) => within(screenTable()).getByRole("row", { name });
     expect(plain(row(/Березень 2026/).textContent)).toContain("▼ 969,50 €");
-    expect(plain(row(/Жовтень 2026/).textContent)).toMatch(/—\s*—\s*5 500,00 €$|2 100,50 €——/);
+    expect(plain(row(/Жовтень 2026/).textContent)).toMatch(/—\s*—\s*5 500 €$|2 100 €——/);
   });
 });
 
@@ -246,7 +244,7 @@ describe("BUD-16@PoC: the plan line", () => {
     open({ first: "2026-09" }, "2026-12-03");
     expect(await bars()).toHaveLength(3);
     const november = within(screenTable()).getByRole("row", { name: /Листопад 2026/ });
-    expect(plain(november.textContent)).toContain("4 800,00 €");
+    expect(plain(november.textContent)).toContain("4 800 €");
     const text = plain(document.body.textContent).toLowerCase();
     expect(text).not.toContain("метод");
     expect(screen.queryByRole("tab", { name: /Метод/ })).toBeNull();

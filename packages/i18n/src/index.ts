@@ -19,6 +19,7 @@ export {
   formatDelta,
   formatLocaleOf,
   formatMoney,
+  formatMoneyWhole,
   formatNumber,
   formatPercent,
   formatPoints,

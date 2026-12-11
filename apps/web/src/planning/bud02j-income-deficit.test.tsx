@@ -728,7 +728,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
 
   it("BUD-02@PoC AC17, DS-07@PoC FR 3, DS-03@PoC FR 10: a plan with a deficit shows the polite «!» banner «План з дефіцитом N €» with the server's figure and one action to «План»", async () => {
     open({ "GET /v1/budget/plan-grid": { status: 200, body: grid("deficit") } });
-    const banner = await screen.findByText("План з дефіцитом 200,00 €");
+    const banner = await screen.findByText("План з дефіцитом 200 €");
     const box = banner.closest<HTMLElement>("[role]")!;
     // DS-07@PoC FR 3, DS-03@PoC FR 10 (CMP-19 on the screen): a polite «!» banner with one small action.
     expect(box.getAttribute("role")).toBe("status");
@@ -756,10 +756,10 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(plain(card.textContent)).toContain("план виконано в 1 з 2 категорій");
     const [salary, freelance] = [...card.querySelectorAll("li")];
     expect(plain(salary!.textContent)).toContain("Зарплата");
-    expect(plain(salary!.textContent)).toContain("5 600,00 €");
-    expect(plain(salary!.textContent)).toContain("з 5 000,00 €");
+    expect(plain(salary!.textContent)).toContain("5 600 €");
+    expect(plain(salary!.textContent)).toContain("з 5 000 €");
     expect(within(salary as HTMLElement).getByRole("img", { name: "План досягнуто" })).toBeTruthy();
-    expect(plain(freelance!.textContent)).toContain("з 600,00 €");
+    expect(plain(freelance!.textContent)).toContain("з 600 €");
     expect(within(freelance as HTMLElement).getByRole("img", { name: "Очікується" })).toBeTruthy();
   });
 
@@ -774,7 +774,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     });
     await screen.findByRole("table");
     const card = document.querySelector<HTMLElement>("[data-plan-region='income']")!;
-    expect(plain(card.textContent)).toContain("з 0,00 €");
+    expect(plain(card.textContent)).toContain("з 0 €");
     // A category without a plan is not counted in «план виконано».
     expect(plain(card.textContent)).not.toContain("план виконано");
   });
@@ -846,7 +846,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
 
   it("BUD-02@PoC FR 9: the banner is above the top row of cards, not in the card «Категорії»", async () => {
     open({ "GET /v1/budget/plan-grid": { status: 200, body: grid("deficit") } });
-    const banner = (await screen.findByText("План з дефіцитом 200,00 €")).closest("[role]")!;
+    const banner = (await screen.findByText("План з дефіцитом 200 €")).closest("[role]")!;
     const cards = document.querySelector<HTMLElement>("[data-plan-region='income']")!;
     expect(banner.compareDocumentPosition(cards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(banner.closest(".bud-card")).toBeNull();

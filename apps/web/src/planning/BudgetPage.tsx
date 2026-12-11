@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import {
-  formatMoney,
+  formatMoneyWhole,
   formatPercent,
   useI18n,
   type Locale,
@@ -275,7 +275,7 @@ function DeficitBanner({ period, version }: { period: string; version: number })
       <Banner
         tone="warning"
         title={t("planning.budget.deficit.title", {
-          amount: formatMoney(locale, result.data.amount, result.data.currency),
+          amount: formatMoneyWhole(locale, result.data.amount, result.data.currency),
         })}
         text={t("planning.budget.deficit.body")}
         action={{ label: t("planning.budget.deficit.open"), href: hrefFor(childPath("budgetPlan")) }}
@@ -329,9 +329,9 @@ function IncomeCard({ view, onChanged }: { view: BudgetView; onChanged: () => vo
   const categories = new Map(view.tree.groups.flatMap((g) => g.categories).map((c) => [c.id, c]));
   const { incomePlan, incomeActual, incomeCategories, mode, currency } = view.period;
   const future = mode === "future";
-  const money = (m: Money) => formatMoney(locale, m.amount, m.currency);
+  const money = (m: Money) => formatMoneyWhole(locale, m.amount, m.currency);
   const sumText = (d: Decimal | null) =>
-    d === null ? t("planning.budget.recurring.unknown") : formatMoney(locale, d.toFixed(2), currency);
+    d === null ? t("planning.budget.recurring.unknown") : formatMoneyWhole(locale, d.toFixed(2), currency);
   const names = new Map(view.tree.groups.flatMap((g) => g.categories).map((c) => [c.id, c.name]));
   const planned = incomeCategories.filter((c) => new Decimal(c.plan.amount).gt(0));
   const reached = (c: IncomeCategory) => c.actual !== null && new Decimal(c.actual.amount).gte(c.plan.amount);
