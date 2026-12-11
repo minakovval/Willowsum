@@ -55,7 +55,7 @@ Identity & Security → Policies → у кореневому compartment → `wi
 
 Save Changes. Так CI не може вантажити чи видаляти об'єкти напряму: права `OBJECT_CREATE` і `OBJECT_DELETE` діють лише в межах операції `PutObjectLifecyclePolicy`.
 
-**Запасний варіант (лише на вимогу ведучого).** Те, що Object Storage виконує `request.operation` в умові політики, на живому орендарі не перевірено. Якщо після повторного `apply` `PutObjectLifecyclePolicy` знову дає 404, сесія власника замінює оператор 7 на поточний текст, з умовою за правами:
+**Запасний варіант (лише на вимогу власника або ведучого).** Те, що Object Storage виконує `request.operation` в умові політики, на живому орендарі не перевірено. Якщо після повторного `apply` `PutObjectLifecyclePolicy` знову дає 404, сесія власника замінює оператор 7 на поточний текст, з умовою за правами:
 
 `Allow group 'Default'/'willowsum-ci' to manage objects in compartment willowsum-production where all {any {target.bucket.name = 'willowsum-production-files', target.bucket.name = 'willowsum-production-backups', target.bucket.name = 'willowsum-production-secrets-backup'}, any {request.permission = 'OBJECT_CREATE', request.permission = 'OBJECT_DELETE'}}`
 
@@ -75,13 +75,13 @@ Save Changes. Так CI не може вантажити чи видаляти �
 
 ## Що буде далі
 
-Повторно `infra.yml` запускає ведучий сам: середовище `production` більше не потребує ручного схвалення (рішення власника 2026-12-11). Якщо крок 4 знайшов відро `willowsum-production-files`, власник повідомляє, де саме; тоді ведучий відкриває окремий PR з блоком `import` замість повторного `apply`.
+Повторно `infra.yml` запускає ведучий сам: середовище `production` більше не потребує ручного схвалення ([рішення власника 2026-12-11](../../decisions/log/2026-12-11-production-without-manual-approval.md)). Якщо крок 4 знайшов відро `willowsum-production-files`, власник повідомляє, де саме; тоді ведучий відкриває окремий PR з блоком `import` замість повторного `apply`.
 
 ## Звіт власнику
 
 ```
 browser-task-08 виконано / частково (на якому кроці зупинилось: <…>).
-Політика willowsum-ci-access: 7 операторів, оператор 6 (use key-delegate на ключ willowsum-production-storage) і оператор 7 (об'єкти в трьох відрах лише для PutObjectLifecyclePolicy) додані — так/ні.
+Політика willowsum-ci-access: 7 операторів, оператор 6 (use key-delegate на ключ willowsum-production-storage, лише KEY_ASSOCIATE) і оператор 7 (об'єкти в трьох відрах лише для PutObjectLifecyclePolicy) додані — так/ні.
 Відро willowsum-production-files: існує — так/ні; якщо так: compartment <…>, створене <…>, Visibility <…>, версії <…>, шифрування <…>, об'єктів <…>.
 Відра willowsum-production-backups і willowsum-production-secrets-backup: існують — так/ні; compartment <…>.
 Непідтверджене: <…>.
