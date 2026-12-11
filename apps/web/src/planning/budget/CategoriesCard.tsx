@@ -7,7 +7,9 @@ import type { Category } from "../../categories/api.ts";
 import {
   CardFilter,
   Button,
-  CardFilterChips,
+  Field,
+  Icon,
+  ListPanelTemplate,
   StatusMark,
   statusEntry,
   UsageStatus,
@@ -141,6 +143,7 @@ export function CategoriesCard({
     );
   };
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort | undefined>(undefined);
   const money = (m: Money) => formatMoney(locale, m.amount, m.currency);
   const limited = useMemo(() => view.sections.flatMap((s) => s.rows), [view]);
@@ -149,7 +152,13 @@ export function CategoriesCard({
   const over = useMemo(() => overspend(limited), [limited]);
   const { totals } = view.period;
 
-  const shownIds = new Set(all.filter((r) => plan || matches(r, filters)).map((r) => r.id + r.groupId));
+  const needle = query.trim().toLocaleLowerCase();
+  // CMP-60@PoC: the search of the card narrows the rows by the category's name, together with the filters.
+  const nameOk = (r: Row) =>
+    needle === "" || (r.name || t("planning.budget.uncategorized")).toLocaleLowerCase().includes(needle);
+  const shownIds = new Set(
+    all.filter((r) => plan || (matches(r, filters) && nameOk(r))).map((r) => r.id + r.groupId),
+  );
   const visible = (r: Row) => shownIds.has(r.id + r.groupId);
   const sections = view.sections
     .map((s) => ({ ...s, rows: sortRows(s.rows.filter(visible), sort, locale) }))
@@ -286,18 +295,36 @@ export function CategoriesCard({
         <h2 id="bud-cat-title" className="ws-text-heading-3 bud-card-title">
           {t("planning.budget.categories.title")}
         </h2>
-        {plan ? null : (
-          <CardFilter
-            count={active}
-            sections={sectionsOfMenu}
-            onToggle={onToggle}
-            onReset={reset}
-            shown={shown}
-            all={all.length}
-          />
-        )}
       </div>
-      {plan ? null : <CardFilterChips chips={chips} onRemove={remove} />}
+      {plan ? null : (
+        <ListPanelTemplate
+          label={t("planning.budget.toolbar")}
+          search={
+            <Field
+              label={t("planning.budget.search.label")}
+              labelHidden
+              type="search"
+              size="search"
+              value={query}
+              onChange={setQuery}
+              placeholder={t("planning.budget.search.label")}
+              prefix={<Icon name="search" size={16} />}
+            />
+          }
+          filters={
+            <CardFilter
+              count={active}
+              sections={sectionsOfMenu}
+              onToggle={onToggle}
+              onReset={reset}
+              shown={shown}
+              all={all.length}
+              chips={chips}
+              onRemove={remove}
+            />
+          }
+        />
+      )}
       {failed ? (
         <p role="alert" className="bud-note">
           {t("planning.budget.cat.error")}
@@ -464,10 +491,17 @@ export function CategoriesCard({
           </tr>
         </tfoot>
       </table>
-      {plan || active === 0 ? null : (
+      {plan || (active === 0 && needle === "") ? null : (
         <p className="bud-foot">
           <span className="bud-note">{shownText(t, locale, shown, all.length)}</span>
-          <button type="button" className="ws-card-filter-reset" onClick={reset}>
+          <button
+            type="button"
+            className="ws-card-filter-reset"
+            onClick={() => {
+              reset();
+              setQuery("");
+            }}
+          >
             {t("planning.budget.resetFilters")}
           </button>
         </p>
