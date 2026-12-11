@@ -133,7 +133,7 @@ describe("PRC-02 дашборд «В» б): частка ведучого", () =
     assert.deepEqual(s.leadDays, []);
     const text = renderDashboardB({ shares: s, rate: null, forecast: null, corridor: [], cusum: cusum([]) }).join("\n");
     assert.match(text, /Частка ведучого в усіх токенах: немає даних/);
-    assert.match(text, /\| 2026-12-06 \| [^|]+ \| 100,0 % \| [^|]+ \| [^|]+ \| немає даних \|/);
+    assert.match(text, /\| 2026-12-06 \| [^|]+ \| 100,0 % \| [^|]+ \| [^|]+ \| [^|]+ \| немає даних \|/);
   });
   it("the lead's share has no division by zero: lead-day records with zero tokens and nothing else give null", () => {
     const weeks = limitWeeks([snap("2026-12-03", WEEK1, 1, 1)]);
@@ -277,7 +277,7 @@ describe("PRC-02 дашборд «В» б): команда dashboard", () => {
     const files = { ...base, "j.jsonl": `${rec}\n${JSON.stringify(lead("2026-12-02", 100))}`, "l.jsonl": JSON.stringify(snap("2026-12-03", WEEK1, 10, 5000)), "f.jsonl": "" };
     const r = run(files, ["--limits", "l.jsonl", "--forecasts", "f.jsonl"]);
     assert.equal(r.code, 0);
-    assert.match(r.out, /\| 2026-12-06 \| 0,5 \| 80,0 % \| 20,0 % \| 0,0 % \| 20,0 % \|/);
+    assert.match(r.out, /\| 2026-12-06 \| 0,5 \| 80,0 % \| 20,0 % \| 0,0 % \| 0,0 % \| 20,0 % \|/);
     assert.match(r.out, /\| 10,0 \| 5,0 \| 0,5 \|/);
     assert.match(r.out, /немає розв'язаних прогнозів/);
   });

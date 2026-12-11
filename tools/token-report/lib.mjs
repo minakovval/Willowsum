@@ -15,7 +15,7 @@ import { appendOnlyErrors, closedBeforeWorkErrors, JOURNALS, journalErrors, reco
 import { logStart, readAgents } from "./meta.mjs";
 import { extraCells, leadDayRecord, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
-import { addToBodyTable, cloudSessionRecord, commentText, localSessionIds, localSessionRecords, ownerCommentBodies, postComment, recordsInText, sessionFiles, summaryLine } from "./owner.mjs";
+import { addToBodyTable, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
 
 export class UsageError extends Error {}
 
@@ -676,15 +676,15 @@ const USAGE = `usage:
       --start <get_session.json> --end <get_session.json> --prs <#a,#b | none> --lead <transcript.jsonl> [--note <text>]
   node tools/token-report/index.mjs batch --body <#180 body file> (--subagents <session>/subagents | --lead <transcript.jsonl>)
       (--since <ISO> [--until <ISO>] | --start <snap.json> --end <snap.json> --segment "ведучий N" | --prs <#a,#b>)
-      [--types <#a=UI,#b=процес>] [--branches <#a=branch,…>] [--note <text>] [--dry-run]
+      [--types <#a=UI,#b=процес>] [--branches <#a=branch,…>] [--note <text>] [--day <YYYY-MM-DD>] [--dry-run]
       [--ledger <tsv> [--tasks <dir>]]   (optional override of the meta files)
   node tools/token-report/index.mjs wakes <lead transcript.jsonl> [--since <ISO>] [--until <ISO>] [--subagents <dir>]
   node tools/token-report/index.mjs archive --body <#180 body file> --out <archive.md>
   А2 (JSONL records, README «JSONL-записи»): batch … [--jsonl <docs/metrics/token-report.jsonl>] [--work <#a=накладні,…>] [--events <events.json>]
   node tools/token-report/index.mjs lead-day <lead transcript.jsonl> --date YYYY-MM-DD [--jsonl <file>] [--dry-run]
   node tools/token-report/index.mjs owner-day --date YYYY-MM-DD [--local <Claude Code transcripts dir>] [--cloud <get_session.json …>]
-      [--jsonl <file>] [--exclude <id,id>] [--post] [--dry-run]   (owner sessions: numbers and ids only)
-  node tools/token-report/index.mjs owner-import --comments <#180 comments text> [--jsonl <file>] [--body <#180 body file>] [--dry-run]
+      [--jsonl <file>] [--exclude <id,id>] [--category <session-id>=<category>,…] [--post] [--dry-run]   (owner sessions: numbers and ids only)
+  node tools/token-report/index.mjs owner-import --comments <#180 comments text> [--jsonl <file>] [--body <#180 body file>] [--category <session-id>=<category>,…] [--dry-run]
   node tools/token-report/index.mjs view --jsonl <file> [--prices <prices.json>]
   node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]
   node tools/token-report/index.mjs dashboard --jsonl <file> [--plan <poc-wave-N.md|wave-N.md|latest>] [--plans <dir>] [--history <history.json>]
@@ -759,26 +759,47 @@ function prMeta(io, pr) {
 }
 
 /** Appends records to a JSONL file; a record whose PR or lead day is already there is skipped with a message. */
-function appendRecords(path, records, { io, readFile, exists }) {
+function appendRecords(path, records, { io, readFile, exists, explicit = new Set() }) {
   const old = exists(path) ? readFile(path) : "";
   let have;
   try {
-    have = new Set(parseRecords(old, path).map(recordKey));
+    have = new Map(parseRecords(old, path).map((r) => [recordKey(r), r]));
   } catch (e) {
     throw new UsageError(e.message);
   }
+  const replace = new Map();
   const fresh = records.filter((r) => {
-    if (have.has(recordKey(r))) {
-      io.stderr(`skipped ${recordKey(r)}: already in ${path}`);
+    const key = recordKey(r);
+    const was = have.get(key);
+    if (was?.kind === "owner-session" && r.kind === "owner-session") {
+      // the same session ended again the same UTC day (#1495): the day's row takes the latest totals, never a second row
+      const next = keepCategory(r, was, explicit.has(r.session));
+      if (sameRecord(was, next)) {
+        io.stderr(`skipped ${key}: already in ${path}`);
+      } else {
+        replace.set(key, next);
+        have.set(key, next);
+      }
       return false;
     }
-    have.add(recordKey(r));
+    if (was) {
+      io.stderr(`skipped ${key}: already in ${path}`);
+      return false;
+    }
+    have.set(key, r);
     return true;
   });
-  if (!fresh.length) return;
+  if (!fresh.length && !replace.size) return;
   const writeFile = io.writeFile ?? ((p, text) => fs.writeFileSync(p, text, "utf8"));
-  writeFile(path, `${old}${old && !old.endsWith("\n") ? "\n" : ""}${fresh.map((r) => JSON.stringify(r)).join("\n")}\n`);
-  io.stderr(`appended ${fresh.length} records to ${path}`);
+  const kept = replace.size
+    ? old.split("\n").map((l) => {
+        if (!l.trim()) return l;
+        const key = recordKey(JSON.parse(l));
+        return replace.has(key) ? JSON.stringify(replace.get(key)) : l;
+      }).join("\n")
+    : old;
+  writeFile(path, `${kept}${kept && !kept.endsWith("\n") ? "\n" : ""}${fresh.map((r) => JSON.stringify(r)).join("\n")}${fresh.length ? "\n" : ""}`);
+  io.stderr(`appended ${fresh.length} records to ${path}${replace.size ? `; updated ${replace.size} (same session and day, latest totals)` : ""}`);
 }
 
 /** Flags without a value. */
@@ -1076,6 +1097,23 @@ export function main(argv, io) {
         const row = sessionRow(updated, { segment: opts.segment, start, end, prs: scope, note: opts.note, lead });
         updated = appendRow(updated, row, { table: "sessions" });
         io.stdout(row);
+        // #1496: the day's total = lead + agents («Сесії») + owner sessions; the owner part from the journal, else from the body table
+        // --day names one day; else every UTC day of the batch window (start..end), so a window over 00:00 UTC counts both
+        if (opts.day !== undefined && !DATE_ARG.test(opts.day)) throw new UsageError("--day: YYYY-MM-DD");
+        const days = [];
+        if (opts.day) days.push(opts.day);
+        else for (let t = Date.parse(start.at.toISOString().slice(0, 10)); t <= end.at.getTime(); t += 86_400_000) days.push(new Date(t).toISOString().slice(0, 10));
+        const day = days.length > 1 ? `${days[0]} … ${days.at(-1)}` : days[0];
+        let journal = null;
+        if (opts.jsonl && (io.exists ?? ((p) => fs.existsSync(p)))(opts.jsonl)) {
+          try {
+            journal = parseRecords(readFile(opts.jsonl), opts.jsonl);
+          } catch (e) {
+            throw new UsageError(e.message);
+          }
+        }
+        const owner = mergeOwnerTotals(days.map((d) => (journal ? ownerTotals(journal, d) : null) ?? ownerTotalsFromBody(updated, d)));
+        io.stdout(dayTotalLine(day, { cacheRead: end.cacheRead - start.cacheRead, output: end.output - start.output, usd: end.usd - start.usd }, owner));
       }
       if (opts["dry-run"]) {
         io.stderr("dry run: the body file is not changed");
@@ -1108,6 +1146,7 @@ export function main(argv, io) {
       if (!opts.local && !cloudFiles.length) throw new UsageError(`owner-day needs --local <dir> and/or --cloud <get_session.json …>\n${USAGE}`);
       const prices = readPrices(readFile, opts.prices);
       const exclude = new Set((opts.exclude ?? "").split(",").filter(Boolean));
+      const overrides = parseCategoryOverrides(opts.category);
       let records = [];
       if (opts.local) {
         let ids;
@@ -1125,25 +1164,35 @@ export function main(argv, io) {
         } catch {
           throw new UsageError(`--cloud file ${i + 1}: cannot read it or not JSON`);
         }
+        // owner decision 2026-12-11: only Willowsum sessions; a title, repo or project that is visible and does not match → skipped
+        if (cloudInScope(json) === false) {
+          io.stderr(`skipped --cloud file ${i + 1}: not a Willowsum session (title, repository or project)`);
+          return;
+        }
         records.push(cloudSessionRecord(json, `--cloud file ${i + 1}`, opts.date));
       });
+      records = withCategory(records, overrides);
+      for (const id of Object.keys(overrides)) if (!records.some((r) => r.session === id)) io.stderr(`warning: --category ${id}: no such session among today's records`);
+      const explicit = new Set(Object.keys(overrides));
       const exists = io.exists ?? ((p) => fs.existsSync(p));
       if (opts.jsonl) {
         let have;
         try {
-          have = new Set((exists(opts.jsonl) ? parseRecords(readFile(opts.jsonl), opts.jsonl) : []).map(recordKey));
+          have = new Map((exists(opts.jsonl) ? parseRecords(readFile(opts.jsonl), opts.jsonl) : []).map((r) => [recordKey(r), r]));
         } catch (e) {
           throw new UsageError(e.message);
         }
-        records = records.filter((r) => {
-          if (!have.has(recordKey(r))) return true;
+        // a session already in the journal with the same totals is skipped; with new totals (it ended again) the row is updated
+        records = records.map((r) => keepCategory(r, have.get(recordKey(r)), explicit.has(r.session))).filter((r) => {
+          const was = have.get(recordKey(r));
+          if (!was || !sameRecord(was, r)) return true;
           io.stderr(`skipped ${r.session} ${r.date}: already in the journal`);
           return false;
         });
       }
       for (const r of records) io.stdout(JSON.stringify(r));
       io.stdout(summaryLine(records, opts.date));
-      if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, records, { io, readFile, exists });
+      if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, records, { io, readFile, exists, explicit });
       if (opts.post && records.length && !opts["dry-run"]) {
         const text = commentText(records, opts.date);
         if (postComment(io.gh, text)) io.stderr("posted to #180");
@@ -1160,14 +1209,17 @@ export function main(argv, io) {
       } catch {
         throw new UsageError("--comments: save it with `gh api repos/{owner}/{repo}/issues/180/comments --paginate --slurp > <file>` (JSON with the authors)");
       }
-      const found = recordsInText(bodies.join("\n"));
+      const overrides = parseCategoryOverrides(opts.category);
+      const found = withCategory(recordsInText(bodies.join("\n")), overrides);
+      for (const id of Object.keys(overrides)) if (!found.some((r) => r.session === id)) io.stderr(`warning: --category ${id}: no such session in the comments`);
+      const explicit = new Set(Object.keys(overrides));
       const exists = io.exists ?? ((p) => fs.existsSync(p));
-      if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, found, { io, readFile, exists });
+      if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, found, { io, readFile, exists, explicit });
       if (opts.body) {
         const body = readFile(opts.body);
-        const { body: updated, added } = addToBodyTable(body, found);
-        if (added && !opts["dry-run"]) (io.writeFile ?? ((p, text) => fs.writeFileSync(p, text, "utf8")))(opts.body, updated);
-        io.stderr(`${added} rows added to the table «Сесії власника» of ${opts.body}`);
+        const { body: updated, added, updated: changed } = addToBodyTable(body, found, explicit);
+        if (updated !== body && !opts["dry-run"]) (io.writeFile ?? ((p, text) => fs.writeFileSync(p, text, "utf8")))(opts.body, updated);
+        io.stderr(`${added} rows added${changed ? `, ${changed} updated` : ""} in the table «Сесії власника» of ${opts.body}`);
       }
       io.stdout(summaryLine(found, "з коментарів"));
       return 0;

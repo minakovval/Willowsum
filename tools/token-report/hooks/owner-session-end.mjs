@@ -12,7 +12,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanRecord, commentText, localSessionRecords, OWNER_LOGIN, postComment, recordsInText, sessionFiles } from "../owner.mjs";
+import { cleanRecord, commentText, localSessionRecords, OWNER_LOGIN, postComment, recordsInText, sessionFiles, signature } from "../owner.mjs";
 import { recordKey } from "../records.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -64,18 +64,30 @@ export function handle(stdin, { env, gh, prices, stderr }) {
   if (login !== null && login !== OWNER_LOGIN) return "not-owner";
   const queue = env.WILLOWSUM_OWNER_QUEUE || path.join(os.homedir(), ".claude", "willowsum-owner-sessions.jsonl");
   const sent = `${queue}.sent`;
-  const sentKeys = new Set(readLines(sent).split("\n").filter(Boolean));
+  // `<key>\t<signature>` per line: the totals as they were posted. A session that ends again the same UTC day has other
+  // totals → its record is posted again and replaces the day's row downstream (#1495). An old line (key only) is taken as sent once and gets its signature now.
+  const sentSig = new Map(readLines(sent).split("\n").filter(Boolean).map((l) => l.split("\t")));
   const dir = path.dirname(input.transcript);
   const fresh = localSessionRecords(sessionFiles(dir, input.id), input.id, { prices, warn: stderr });
-  // the queue first (older), then this session; one record per session and day, posted once
+  // the queue first (older), then this session; one record per session and day, posted again when its totals change
   const pending = new Map();
-  for (const r of [...recordsInText(readLines(queue)), ...fresh]) if (!sentKeys.has(recordKey(r))) pending.set(recordKey(r), r);
+  const upgrade = [];
+  for (const r of [...recordsInText(readLines(queue)), ...fresh]) {
+    // an old line (key only, no signature) counts as sent once: its signature is stored below, no repost of every old session
+    if (sentSig.has(recordKey(r)) && sentSig.get(recordKey(r)) === undefined) {
+      sentSig.set(recordKey(r), signature(r));
+      upgrade.push(`${recordKey(r)}\t${signature(r)}\n`);
+      pending.delete(recordKey(r));
+    } else if (sentSig.get(recordKey(r)) === signature(r)) pending.delete(recordKey(r));
+    else pending.set(recordKey(r), r);
+  }
   const records = [...pending.values()];
+  if (upgrade.length) fs.appendFileSync(sent, upgrade.join(""));
   if (!records.length) return "no-calls";
   const days = [...new Set(records.map((r) => r.date))].sort();
   if (login === OWNER_LOGIN && postComment(gh, commentText(records, days.length === 1 ? days[0] : `${days[0]} … ${days.at(-1)}`))) {
     fs.mkdirSync(path.dirname(sent), { recursive: true });
-    fs.appendFileSync(sent, records.map((r) => `${recordKey(r)}\n`).join(""));
+    fs.appendFileSync(sent, records.map((r) => `${recordKey(r)}\t${signature(r)}\n`).join(""));
     fs.rmSync(queue, { force: true });
     return "posted";
   }

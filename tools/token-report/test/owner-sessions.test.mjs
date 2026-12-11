@@ -123,7 +123,7 @@ describe("owner-day --local", () => {
 });
 
 describe("owner-day --cloud, --post", () => {
-  const snap = { id: "session_01AbC", ccr: { title: "Plan BUD-02 for #180 owner@example.com", updated_at: "2026-12-10T12:00:00Z", external_metadata: { usage: { cache_read_tokens: 5_000_000, output_tokens: 20_000, cost_usd: 3.456 } } } };
+  const snap = { id: "session_01AbC", ccr: { title: "Willowsum plan BUD-02 for #180 owner@example.com", updated_at: "2026-12-10T12:00:00Z", external_metadata: { usage: { cache_read_tokens: 5_000_000, output_tokens: 20_000, cost_usd: 3.456 } } } };
   it("a saved get_session result gives a cloud record with its snapshot numbers and its redacted title", () => {
     const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "cloud-")), "s.json");
     fs.writeFileSync(f, JSON.stringify(snap));
@@ -131,7 +131,7 @@ describe("owner-day --cloud, --post", () => {
     const rec = JSON.parse(r.lines[0]);
     assert.deepEqual([rec.source, rec.session, rec.output, rec.usd], ["cloud", "session_01AbC", 20_000, 3.46]);
     assert.equal(rec.tokens[0].cacheRead, 5_000_000);
-    assert.equal(rec.title, "Plan BUD-02 for #180");
+    assert.equal(rec.title, "Willowsum plan BUD-02 for #180");
     assert.equal(rec.purpose, "#180; BUD-02");
     assert.ok(!r.out.includes("example.com"));
   });
