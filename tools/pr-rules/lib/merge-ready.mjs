@@ -60,14 +60,33 @@ export async function checkRuns(gh, sha) {
 export async function workflowRuns(gh, sha) {
   const pages = JSON.parse(await gh([`repos/{owner}/{repo}/actions/runs?head_sha=${sha}&per_page=100`, '--paginate', '--slurp']));
   const m = new Map();
+  const prs = new Map();
   for (const w of pages.flatMap((p) => p?.workflow_runs ?? [])) {
     // sec1563 r2: `source` = event + head repository + head branch, so a run of another PR on the same commit (a fork,
     // another branch) never replaces a run of this PR; any part missing → no source → nothing replaced.
     const repo = w.head_repository?.id;
-    const source = typeof w.event === 'string' && repo != null && typeof w.head_branch === 'string' ? `${w.event}|${repo}|${w.head_branch}` : undefined;
+    let source = typeof w.event === 'string' && repo != null && typeof w.head_branch === 'string' ? `${w.event}|${repo}|${w.head_branch}` : undefined;
+    // sec1563 r3: a second PR from the same head branch (another base; anyone may open one on a public repo) has the
+    // same source, so a PR event's source counts only while exactly one PR of this repo has that head.
+    if (source !== undefined && w.event.startsWith('pull_request')) {
+      const login = w.head_repository?.owner?.login;
+      const key = `${repo}|${w.head_branch}`;
+      if (typeof login !== 'string') source = undefined;
+      else {
+        if (!prs.has(key)) prs.set(key, await headPullCount(gh, login, w.head_branch, repo));
+        if (prs.get(key) !== 1) source = undefined;
+      }
+    }
     if (w.check_suite_id != null && typeof w.path === 'string' && w.head_sha === sha) m.set(w.check_suite_id, { path: w.path, source, created: Date.parse(w.created_at ?? '') });
   }
   return m;
+}
+
+/** sec1563 r3: PRs of this repo (any state) whose head is `login:branch` in repository `repo`; NaN when the answer has any other head. */
+async function headPullCount(gh, login, branch, repo) {
+  const pages = JSON.parse(await gh([`repos/{owner}/{repo}/pulls?state=all&per_page=100&head=${encodeURIComponent(`${login}:${branch}`)}`, '--paginate', '--slurp']));
+  const list = pages.flat();
+  return list.every((p) => p?.head?.ref === branch && p?.head?.repo?.id === repo) ? list.length : NaN;
 }
 
 /** `ciVerdict` on `sha`; with an opt-in it first reads the workflow runs (on error: none, so nothing is replaced). */
