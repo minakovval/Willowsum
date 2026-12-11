@@ -82,7 +82,7 @@ describe("after-compact hook", () => {
   it(".claude/settings.json runs this script on SessionStart with the matcher `compact` only", () => {
     const settings = JSON.parse(readFileSync(SETTINGS, "utf8"));
     assert.deepEqual(Object.keys(settings), ["hooks"]);
-    assert.deepEqual(Object.keys(settings.hooks), ["SessionStart", "Stop"]); // Stop: owner-language.test.mjs
+    assert.deepEqual(Object.keys(settings.hooks), ["SessionStart", "Stop", "SessionEnd"]); // Stop: owner-language.test.mjs; SessionEnd: token-report/test/owner-sessions.test.mjs
     const groups = settings.hooks.SessionStart;
     assert.equal(groups.length, 1);
     assert.equal(groups[0].matcher, "compact");

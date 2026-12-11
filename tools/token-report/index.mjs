@@ -18,6 +18,8 @@
 //        each PR (tokens by role × model and by day, diff test/src/doc, closed items, SP from the PR body, work kind,
 //        process version, plan row); `lead-day` — the lead's own day; `view` — the Markdown view of the records;
 //        `journal-check` — docs/metrics/*.jsonl schemas and append-only. README.md, «JSONL-записи».
+//   node tools/token-report/index.mjs owner-day --date YYYY-MM-DD [--local <dir>] [--cloud <get_session.json …>] [--jsonl <file>] [--post]
+//        / owner-import --comments <file> …   → the owner's own sessions (#180); README.md, «Сесії власника».
 //   node tools/token-report/index.mjs session <transcript.jsonl> [--since <ISO>] [--until <ISO>]   → the lead's sums
 //   node tools/token-report/index.mjs append --body <file> --row "<| … |>" [--sessions]   → the #180 body saved in
 //        <file> (`gh api repos/{owner}/{repo}/issues/180 --jq .body > <file>`) gets the row after the last row of the

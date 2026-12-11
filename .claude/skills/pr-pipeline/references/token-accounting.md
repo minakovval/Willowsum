@@ -30,6 +30,9 @@ node tools/token-report/index.mjs batch --lead <lead transcript.jsonl> --body ke
   --segment "ведучий <YYYY-MM-DD>" [--prs <#a,#b>] [--note "<текст>"] [--dry-run]
 gh api -X PATCH repos/{owner}/{repo}/issues/180 -F body=@keep/body180.md   # -F, not -f: -f erases the tables
 ```
+   **Owner sessions** (not started by the lead or its agents): `owner-day` / `owner-import` and the owner's `SessionEnd` hook
+   put them in #180 as a row «Сесії власника» of their own; the day's total is the «Сесії» row plus that row (owner share named
+   apart): `tools/token-report/README.md`, «Сесії власника».
    The agents are those in `<lead transcript without .jsonl>/subagents` (or `--subagents <dir>`) that started
    between the snapshots (or `--since/--until`); every run of their PRs counts. It adds a «PR» row for each such PR
    without one (the `usage` of every log, each `message.id` once per model; durations from the logs; CI from
