@@ -624,7 +624,8 @@ function GroupItem({
     if (ids.length === 0) return setBusy(false);
     // The rule is for the category the label «Запам'ятати: <мерчант> → <категорія>» shows (the group's suggestion), never
     // for the pencil's pick the user was not shown next to the checkbox (#498 item 1).
-    if (remember && suggested) {
+    // The checkbox exists only while a transaction is switched off (owner 2026-12-11); a stale tick never makes a rule.
+    if (remember && kept.size > 0 && suggested) {
       const rule = await rememberRule(api, name, suggested);
       if (!rule.ok) return fail(rule);
     }
@@ -844,11 +845,13 @@ function GroupPanel({
             ) : null}
             {category ? (
               <>
-                <Checkbox
-                  label={t("review.group.remember", { merchant: name, category: category.name })}
-                  checked={remember}
-                  onChange={setRemember}
-                />
+                {kept.size > 0 ? (
+                  <Checkbox
+                    label={t("review.group.remember", { merchant: name, category: category.name })}
+                    checked={remember}
+                    onChange={setRemember}
+                  />
+                ) : null}
                 {preview !== null ? (
                   <p className="ws-muted review-note">{plural(t, locale, "review.group.preview", preview)}</p>
                 ) : null}

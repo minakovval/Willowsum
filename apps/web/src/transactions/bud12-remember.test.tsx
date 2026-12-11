@@ -31,7 +31,9 @@ function group(id: string, name: string, count: number, suggested: string | null
   };
 }
 
-const FAR_AT = () => new Date(Date.now() + 24 * 3600_000).toISOString();
+/** The fixed clock of the tests (no `Date.now()`): every date below is counted from it. */
+const NOW = Date.parse("2026-12-11T10:00:00Z");
+const FAR_AT = () => new Date(NOW + 24 * 3600_000).toISOString();
 function run(n: number, over: Record<string, unknown> = {}, undo: Record<string, unknown> = {}) {
   return {
     id: "run1",
@@ -211,6 +213,7 @@ async function remember() {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   installMatchMedia({ width: 1280 });
   resetAuthState();
   resetTracked();
@@ -250,11 +253,14 @@ describe("BUD-12@PoC b): «Запам'ятати: <мерчант> → <кате
     const flag = await screen.findByRole("checkbox", { name: "Підтвердити разом з групою: Кава" });
     await act(async () => flag.click());
     expect(button.getAttribute("aria-disabled")).toBe("true");
+    // Owner 2026-12-11: «Запам'ятати» is the button for the whole group; the checkbox shows only with an exclusion.
+    expect(screen.getByRole("checkbox", { name: "Запам’ятати: Сільпо → Продукти" })).toBeTruthy();
     screen.getByText("Зніміть виключення, щоб запам’ятати правило для всієї групи");
     await act(async () => button.click());
     expect(rememberCalls(api)).toHaveLength(0);
     await act(async () => flag.click());
     expect(button.getAttribute("aria-disabled")).not.toBe("true");
+    expect(screen.queryByRole("checkbox", { name: /^Запам/ })).toBeNull();
   });
 
   it("BUD-12@PoC AC12: «Скасувати» of the toast calls undo of the run, the 18 are back in the queue, progress shows the previous values", async () => {
@@ -284,12 +290,11 @@ describe("BUD-12@PoC b): «Запам'ятати: <мерчант> → <кате
     const { api } = space({
       n: 18,
       total: 103,
-      remember: { status: 201, body: run(18, {}, { until: new Date(Date.now() + 60_000).toISOString() }) },
+      remember: { status: 201, body: run(18, {}, { until: new Date(NOW + 60_000).toISOString() }) },
     });
     open(api);
     await remember();
-    const now = Date.now();
-    vi.spyOn(Date, "now").mockReturnValue(now + 25 * 3600_000);
+    vi.setSystemTime(NOW + 25 * 3600_000);
     await act(async () => screen.getByRole("button", { name: "Скасувати" }).click());
     await waitFor(() => expect(toastText()).toContain("Дію не виконано"));
     expect(undoCalls(api)).toHaveLength(0);

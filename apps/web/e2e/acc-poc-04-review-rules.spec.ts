@@ -141,8 +141,8 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
       ? "Сільпо 14"
       : "Сільпо 12";
     await queue.getByRole("button", { name: new RegExp(`^${merchant} `) }).click();
-    await page.getByRole("checkbox", { name: new RegExp(`^Запам’ятати: ${merchant} →`) }).check();
-    await page.getByRole("button", { name: /^Підтвердити \d+/ }).click();
+    // Owner 2026-12-11: the whole group is remembered with the button, the checkbox is gone for it.
+    await page.getByRole("button", { name: "Запам’ятати й підтвердити групу" }).click();
     await expect
       .poll(async () => (await world.api<{ items: unknown[] }>("GET", "/v1/category-rules")).items.length)
       .toBe(1);

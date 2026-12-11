@@ -678,7 +678,7 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     });
   });
 
-  it("BUD-12@PoC AC8: «Запам'ятати: Сільпо → Продукти» and «Підтвердити» on the group confirm its 18 and create the rule; «18 з 103 · лишилось 85» (FLW-34@PoC FR 2, AC6)", async () => {
+  it("BUD-12@PoC AC8: «Підтвердити» on the opened group confirms its 18 without a «Запам'ятати» checkbox (the button is its own path); «18 з 103 · лишилось 85» (FLW-34@PoC FR 2, AC6)", async () => {
     const silpo = Array.from({ length: 18 }, (_, i) => txId(500 + i));
     const confirmBodies: unknown[] = [];
     const { api, state } = space({
@@ -728,15 +728,11 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     await screen.findByRole("button", { name: nm("Підтвердити 18") });
     expect(progress()).toBe("0 з 103 · лишилось 103");
     act(() => screen.getByRole("button", { name: "Розгорнути групу «Сільпо»" }).click());
-    const remember = await screen.findByRole("checkbox", { name: "Запам’ятати: Сільпо → Продукти" });
-    expect((remember as HTMLInputElement).checked).toBe(false);
-    act(() => remember.click());
+    await screen.findByRole("button", { name: "Запам’ятати й підтвердити групу" });
+    expect(screen.queryByRole("checkbox", { name: /^Запам/ })).toBeNull();
     await act(async () => screen.getByRole("button", { name: nm("Підтвердити 18") }).click());
     await waitFor(() => expect(progress()).toBe("18 з 103 · лишилось 85"));
-    expect(posts(api, "/v1/category-rules")[0]!.body).toEqual({
-      conditions: [{ field: "merchant", operator: "equals", value: "Сільпо" }],
-      categoryId: FOOD,
-    });
+    expect(posts(api, "/v1/category-rules")).toHaveLength(0);
     // One action: the group's own category stays (no «Змінити категорію» first).
     expect(confirmBodies).toEqual([
       { action: "transactions.confirm-category", selection: { kind: "ids", ids: silpo }, params: {} },
@@ -806,20 +802,16 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     ]);
   });
 
-  it("BUD-12@PoC FR 14: «Запам'ятати» creates the rule for the category its label shows, also when the pencil confirms the group with another one", async () => {
-    const shell = [1, 2, 3, 4].map((n) => txId(700 + n));
+  it("BUD-12@PoC FR 14: with a transaction switched off «Запам'ятати» creates the rule for the category its label shows, also when the pencil confirms the group with another one", async () => {
+    const four = [1, 2, 3, 4].map((n) => tx(n, "Shell", "-52.10"));
     const { api } = space({
-      queue: [],
-      extra: 5,
+      queue: four,
+      extra: 1,
       groups: [
         group("g-shell", "Shell", 4, "-208.40", { suggestedCategoryId: FOOD }),
         group("g-x", "Uber", 1, "-1.00"),
       ],
       over: {
-        "GET /v1/transaction-review/merchant-groups/g-shell/transactions": {
-          status: 200,
-          body: { items: shell, nextCursor: null },
-        },
         "POST /v1/category-rules": { status: 201, body: { id: RULE } },
         "POST /v1/bulk-actions": (call) => {
           const body = call.body as { action: string };
@@ -846,6 +838,12 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     open(api);
     await screen.findByRole("button", { name: nm("Підтвердити 4") });
     act(() => screen.getByRole("button", { name: "Розгорнути групу «Shell»" }).click());
+    // The checkbox shows only with an exclusion (owner 2026-12-11): switch the first transaction off.
+    const [first] = await screen.findAllByRole("checkbox", {
+      name: /^Підтвердити разом з групою: /,
+      checked: true,
+    });
+    act(() => first!.click());
     act(() => screen.getByRole("checkbox", { name: "Запам’ятати: Shell → Продукти" }).click());
     act(() => screen.getByRole("button", { name: "Змінити категорію" }).click());
     const dialog = await screen.findByRole("dialog", { name: "Змінити категорію" });
@@ -1388,7 +1386,7 @@ describe("BUD-12@PoC E-3 (#1499): «лишилось N на <сума>», the op
     expect(state.queue.map((q) => q.id)).toEqual([txId(1)]);
   });
 
-  it("BUD-12@PoC FR 14: next to «Запам'ятати: Сільпо → Продукти» the opened group says to how many transactions of the queue the rule applies (the API's `rule-preview`)", async () => {
+  it("BUD-12@PoC FR 14: next to «Запам'ятати й підтвердити групу» the opened group says to how many transactions of the queue the rule applies (the API's `rule-preview`)", async () => {
     const { api } = space({
       queue: [],
       extra: 64,
@@ -1404,7 +1402,8 @@ describe("BUD-12@PoC E-3 (#1499): «лишилось N на <сума>», the op
     const expand = await screen.findByRole("button", { name: "Розгорнути групу «Сільпо»" });
     act(() => expand.click());
     await screen.findByText("Застосується до 63 таких транзакцій у черзі і до нових");
-    expect(screen.getByRole("checkbox", { name: "Запам’ятати: Сільпо → Продукти" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Запам’ятати й підтвердити групу" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /^Запам/ })).toBeNull();
     expect(api.calls.some((c) => c.path.endsWith("/rule-preview"))).toBe(true);
   });
 
