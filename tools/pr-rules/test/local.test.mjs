@@ -54,7 +54,7 @@ function run(root, args) {
   }
 }
 
-const BODY = 'Вид роботи: накладні\nSP: 2 (P10 100 · P50 200 · P90 400 рядків)\n## Requirement\nx\n## Owner decision\nx\n## Acceptance criteria covered\nx\n## How it was tested\n- [x] node --test\n## Sensitive areas touched\n- [ ] Pipeline\n';
+const BODY = 'Вид роботи: накладні\nSP: 2 (P10 100 · P50 200 · P90 400 рядків)\n## Requirement\nx\n## Owner decision\nРішення власника (2026-12-11): схвалено x\n## Acceptance criteria covered\nx\n## How it was tested\n- [x] node --test\n## Sensitive areas touched\n- [ ] Pipeline\n';
 
 test('local: a sensitive branch needs the box ticked; labels and the owner-decision label are named; no network', () => {
   const root = repo({ '.github/workflows/x.yml': 'on: push\n', '.claude/skills/a/SKILL.md': 'x\n' });

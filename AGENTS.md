@@ -126,7 +126,7 @@ errors) lives only in `packages/domain-kernel`.
    exact head SHA**; any later commit needs a re-review, except a sync that leaves the PR's diff unchanged, which
    gets the lead's check and review instead. Which syncs qualify, and when a PR is synced with `main` at all:
    `pr-pipeline` merge checklist («The lead confirms a sync itself», «Sync only when needed»). PRs that change
-   requirements, AGENTS.md or skills (label `owner-decision`) need the owner's decision recorded in the body and
+   requirements, AGENTS.md or skills (label `owner-decision`) need the owner's decision recorded in the body (a line `Рішення власника (YYYY-MM-DD): …`, checked by CI) and
    the decision log. Only what acts on the cloud or production (`tofu apply`, deploy or release, the workflows
    and trust settings that do it, production DNS) needs the owner's approval on the PR. Agents never write
    «Схвалюю» or «Approved», and write `Рішення власника (YYYY-MM-DD): схвалено …` only for a decision the owner
@@ -200,6 +200,7 @@ change with other files, only with the owner's decision (`owner-decision`).
   agent decides, records in the PR body and the decision log, and tells the owner afterwards.
   Every decision made without the owner is a «Рішення ведучого» line with a weight `гроші|дані|обсяг|дрібне`;
   format and rules: [`pr-pipeline` §2](.claude/skills/pr-pipeline/SKILL.md).
+  Critical technical decisions: approved by an independent reviewer, not the owner; see `pr-pipeline` §2.
 - **Tests are the spec:** never change an acceptance test to fit the code unless the requirement changed.
 
 ## Definition of Done
