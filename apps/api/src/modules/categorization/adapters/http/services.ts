@@ -12,6 +12,8 @@ import {
   type DerivationDeps,
   type HistoryRowsSource,
   type RuleDeps,
+  type ReviewRuleConfirmations,
+  type ReviewRuleGroups,
   type RulesAuditLog,
   type SetDeps,
 } from "../../application/index.ts";
@@ -40,6 +42,17 @@ export interface CategorizationServices {
    * routes (feature `categorization.history-rules`, whose flag does not require it) are not found with it off.
    */
   readonly rulesEnabled: (householdId: string) => Promise<boolean>;
+  /** BUD-12 FR 14: «Запам'ятати» of «До розбору»; absent — its routes answer 500. */
+  readonly reviewRule: ReviewRulePortsOf | null;
+  /** The release flag `transactions.review` of the space (the queue «До розбору»); off — its routes are not found. */
+  readonly reviewEnabled: (householdId: string) => Promise<boolean>;
+}
+
+/** BUD-12 FR 14: module merchants' group directory and module transactions' confirmations. */
+export interface ReviewRulePortsOf {
+  readonly groups: ReviewRuleGroups;
+  readonly confirmations: ReviewRuleConfirmations;
+  readonly newId?: () => string;
 }
 
 /** BUD-21 c, FR 16: what the derivation of rules needs besides the rules' ports. */
@@ -71,6 +84,8 @@ export function createCategorizationServices(options: {
    * categories' directory for the service category «Переказ» of the transfer rows (BUD-21 FR 16, row 236).
    */
   readonly history?: HistoryPorts;
+  /** BUD-12 FR 14: «Запам'ятати» of «До розбору» (needs `rules`). */
+  readonly reviewRule?: ReviewRulePortsOf;
   /** The release flags (BUD-21 FR 22: `categorization.rules` for the acceptance); absent — it is off. */
   readonly flags?: { isEnabled(householdId: string, flag: string): Promise<boolean> };
 }): CategorizationServices {
@@ -94,6 +109,9 @@ export function createCategorizationServices(options: {
             failed: derivationFailed,
           }
         : null,
+    reviewRule: options.reviewRule ?? null,
+    reviewEnabled: async (householdId) =>
+      options.flags ? options.flags.isEnabled(householdId, "transactions.review") : false,
     rulesEnabled: async (householdId) =>
       options.flags ? options.flags.isEnabled(householdId, "categorization.rules") : false,
   };
