@@ -166,15 +166,19 @@ export function parseSp(s) {
 // «<req>: » and the row id, optionally after «UI-base» (e.g. «DS-24: R1», «DS-24: UI-base R2», «DS-24: R6 (2)»).
 export function parseCardRows(card, key, req, mergedTitles) {
   const rows = [];
+  let inTable = false;
   for (const l of section(card, 'Рядки наперед').split('\n')) {
+    if (!l.trim().startsWith('|')) { if (inTable) break; continue; } // only the first table: the P10/P50/P90 table below repeats row ids
+    inTable = true;
     const c = cells(l);
     if (c.length < 4 || !/^[A-Z]+\d*[а-яіїє]?$/iu.test(c[0]) || /^#$/.test(c[0])) continue;
     if (/не робимо|не оцінено/iu.test(l)) continue;
     const sp = parseSp(c[3].replace(/\*\*/g, '')) ?? 0;
     const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const re = new RegExp(`^${esc(req)}:\\s*(?:UI-base\\s+)?${esc(c[0])}(?![\\p{L}\\d])`, 'iu');
+    const re = new RegExp(`^${esc(req)}:\\s*(?:UI-base\\s+)?${esc(c[0])}(?![\\p{L}\\d]|-\\d)`, 'iu'); // «R8-5» is not «R8»
+    const need = Math.max(1, Number(c[2].match(/^\d+/)?.[0] ?? 1)); // a row of N PRs closes when N titles match
     rows.push({ file: `release-${key}.md`, row: c[0], title: clean(c[1]), part: '', note: '', sp, rel: key, phase: 'dev', waitsOwner: false,
-      wave: 'Рядки наперед', closed: mergedTitles.some((t) => re.test(t)) });
+      wave: 'Рядки наперед', closed: mergedTitles.filter((t) => re.test(t)).length >= need });
   }
   return rows;
 }

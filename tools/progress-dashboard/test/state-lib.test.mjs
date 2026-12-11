@@ -657,7 +657,7 @@ describe('journalSessions — days after the #180 ledger come from the journal (
 
 describe('release card «Рядки наперед» → dev rows of a release with no wave rows (defect: ui-base)', () => {
   const card = read('docs/plans/release-ui-base.md');
-  const titles = ['DS-24: Z1 copy', 'DS-24: UI-base R2 templates', 'DS-24: R6 (2) codemods', 'DS-24: S1л sheet', 'DS-24: R8-5 link', 'DS-25: R1 other'];
+  const titles = ['DS-24: Z1 copy', 'DS-24: UI-base R2 templates', 'DS-24: R6 (1/2) buttons', 'DS-24: R6 (2) codemods', 'DS-24: R7-5 other', 'DS-24: S1л sheet', 'DS-24: R8-5 link', 'DS-25: R1 other'];
   const rows = L.parseCardRows(card, 'ui-base', 'DS-24', titles);
   const by = (id) => rows.find((r) => r.row === id);
   it('AC dev rows: the real card gives dev rows with # / Рядок / PR / SP columns', () => {
@@ -676,6 +676,13 @@ describe('release card «Рядки наперед» → dev rows of a release w
     assert.equal(by('S1л').closed, true);
     assert.equal(by('R1').closed, false);
     assert.ok(L.parseCardRows(card, 'ui-base', 'DS-24', []).every((r) => !r.closed));
+  });
+  it('no false close: «R7-5» is not R7, one title of a 2-PR row (S1) does not close it, no duplicate rows from the estimates table', () => {
+    assert.equal(by('R7').closed, false);
+    assert.equal(L.parseCardRows(card, 'ui-base', 'DS-24', ['DS-24: S1 part 1']).find((r) => r.row === 'S1').closed, false);
+    assert.equal(L.parseCardRows(card, 'ui-base', 'DS-24', ['DS-24: S1 a', 'DS-24: S1 b']).find((r) => r.row === 'S1').closed, true);
+    assert.equal(rows.filter((r) => r.row === 'U1').length, 1);
+    assert.equal(by('U1').sp, 3);
   });
   it('rows «не робимо» and «не оцінено» do not count', () => {
     assert.equal(by('R8'), undefined);
