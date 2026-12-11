@@ -233,4 +233,67 @@ describe("FIN-03@PoC FR 37, Е-4: actions, pencils and the one entry to a transf
     expect(screen.getByRole("button", { name: "Змінити опис" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: /Додайте тег|Додати тег/ }).length).toBeGreaterThan(0);
   });
+
+  it("FIN-03@PoC AC32: imported «Сільпо» — «Лише в цій транзакції» sends the counterparty only, the description pencil sends the description only; no merchant rename, no bank field, no amount", async () => {
+    const base = detail().transaction;
+    const imported = detail({
+      transaction: { ...base, source: "imported", bankDescription: "SILPO 1234" } as never,
+    });
+    const { fake } = show(imported, {
+      [`PATCH /v1/transactions/${TX}`]: { status: 200, body: { ...base, source: "imported" } },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Змінити мерчанта" }));
+    let dialog = await screen.findByRole("dialog", { name: "Змінити мерчанта" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва/ }), {
+      target: { value: "Spotify" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Змінити опис" }));
+    dialog = await screen.findByRole("dialog", { name: "Змінити опис" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Опис" }), {
+      target: { value: "Сімейна підписка" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sent(fake, "PATCH", `/v1/transactions/${TX}`).map((c) => c.body)).toEqual([
+      { counterparty: "Spotify" },
+      { description: "Сімейна підписка" },
+    ]);
+    expect(fake.calls.filter((c) => c.path.startsWith("/v1/merchants") && c.method !== "GET")).toHaveLength(
+      0,
+    );
+  });
+
+  it("FIN-03@PoC AC32: the type of an imported transaction offers «Витрата» and «Переказ» only; a manual one «Витрата», «Дохід», «Переказ»", async () => {
+    const base = detail().transaction;
+    const labels = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Змінити тип" }));
+      const dialog = await screen.findByRole("dialog", { name: "Змінити тип" });
+      return within(dialog)
+        .getAllByRole("radio")
+        .map((r) => r.parentElement?.textContent);
+    };
+    show(detail({ transaction: { ...base, source: "imported" } as never }));
+    expect(await labels()).toEqual(["Витрата", "Переказ"]);
+    cleanup();
+    show(detail({ transaction: { ...base, source: "manual" } as never }));
+    expect(await labels()).toEqual(["Витрата", "Дохід", "Переказ"]);
+  });
+
+  it("FIN-03@PoC FR 37: «Витрата» → «Дохід» of a manual transaction sends the amount with the other sign", async () => {
+    const base = detail().transaction;
+    const manual = detail({ transaction: { ...base, source: "manual" } as never });
+    const { fake } = show(manual, {
+      [`PATCH /v1/transactions/${TX}`]: { status: 200, body: { ...base, source: "manual", type: "income" } },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Змінити тип" }));
+    const dialog = await screen.findByRole("dialog", { name: "Змінити тип" });
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Дохід" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sent(fake, "PATCH", `/v1/transactions/${TX}`)[0]!.body).toEqual({
+      amount: { amount: "240.00", currency: "EUR" },
+    });
+  });
 });

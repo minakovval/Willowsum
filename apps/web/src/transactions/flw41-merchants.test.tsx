@@ -128,6 +128,11 @@ describe("FLW-41@PoC FR 1: the merchant and «Оригінальний опис�
     expect(screen.queryByRole("img")).toBeNull();
   });
 
+  it("FLW-41@PoC FR 1: «Канал: PayPal» is shown only when the description has a channel (BUD-14@PoC AC10)", async () => {
+    show({ name: "Spotify", original: "PAYPAL *SPOTIFY 35314369001", joined: false, channel: "PayPal" });
+    expect(await screen.findByText("Канал: PayPal")).toBeTruthy();
+  });
+
   it("FLW-41@PoC FR 1: when the merchants are off or unreadable the card keeps the counterparty and no merchant actions", async () => {
     show(
       { name: "x", original: "SILPO 1234", joined: false, channel: null },

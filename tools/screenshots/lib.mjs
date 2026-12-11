@@ -49,6 +49,8 @@ export const PAGES = [
   ["new-transaction", "/money/transactions/new"],
   // E-4: the detail page of one transaction of the fixture (TRANSACTIONS[0]).
   ["transaction-detail", "/money/transactions/b1000000-0000-4000-8000-000000000001"],
+  // E-4 note 30: the list with the detail panel beside it (a click on the first row opens it; the list gets the compact table).
+  ["transaction-detail-panel", "/money/transactions", 'section.tx-list a[href*="/money/transactions/b1000000-0000-4000-8000-000000000001"]'],
   ["accounts", "/money/accounts"],
   ["new-account", "/money/accounts/new"],
   ["import", "/import"],
@@ -60,7 +62,7 @@ export const PAGES = [
   ["sign-in", "/login"],
   ["sign-up", "/signup"],
   ["not-found", "/not-found-sample"],
-].map(([id, path]) => ({ kind: "page", id, path, url: `/#${path}` }));
+].map(([id, path, click]) => ({ kind: "page", id, path, url: `/#${path}`, ...(click ? { click } : {}) }));
 
 export const GALLERY_PATH = "/gallery/tokens";
 

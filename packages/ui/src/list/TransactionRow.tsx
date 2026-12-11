@@ -585,7 +585,7 @@ export function useTransactionTableColumns({
 }: {
   withAsset?: boolean;
   sortable?: readonly TransactionColumn[];
-  compact?: boolean;
+  compact?: boolean | undefined;
 } = {}): TableColumn[] {
   const { t } = useI18n();
   const widths = TABLE_WIDTH[withAsset ? "withAsset" : "noAsset"];

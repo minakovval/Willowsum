@@ -36,6 +36,7 @@ import {
 } from "../routing/routes.ts";
 import { hrefFor, useHashPath } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
+import { ChangeRuleDialog } from "../rules/ChangeRuleDialog.tsx";
 import { splitAction } from "./api.ts";
 import { announceDeleted } from "./deleted.ts";
 import { AttributeRows, SplitRow } from "./DetailAttributes.tsx";
@@ -181,6 +182,7 @@ export function Card({
   const titleId = useId();
   const [open, setOpen] = useState<Open>("none");
   const [busy, setBusy] = useState(false);
+  const [ruleOpen, setRuleOpen] = useState(false);
   const [failure, setFailure] = useState<{ supportId?: string } | null>(null);
   const tx = data.transaction;
   // FLW-41@PoC FR 1, FR 2: the merchant as the space shows it (renamed, merged); the counterparty while it is unknown.
@@ -284,6 +286,8 @@ export function Card({
       ) : data.categorySource === "none" && shown ? (
         <span className="ws-muted">{t("txDetail.category.noRule", { merchant })}</span>
       ) : null}
+      {/* BUD-14@PoC FR 13: the pencil opens the rule of this merchant, or a new one with the merchant filled in. */}
+      <IconButton icon="edit" label={t("rules.edit")} onClick={() => setRuleOpen(true)} />
     </>
   );
   const typeEditable = !attributesLocked && typeChoices(tx).length > 1;
@@ -341,6 +345,9 @@ export function Card({
           />
         </p>
         <p className="ws-muted">{line}</p>
+        {merchantRead.data?.channel ? (
+          <p className="ws-muted">{t("txDetail.merchant.channel", { channel: merchantRead.data.channel })}</p>
+        ) : null}
         {marks.length > 0 ? (
           <p className="txd-marks">
             {marks.map((m) => (
@@ -391,6 +398,7 @@ export function Card({
         {tx.split ? <SplitRow split={tx.split} names={data.names} action={null} /> : null}
       </dl>
       <TransferDifference transaction={tx} />
+      {ruleOpen ? <ChangeRuleDialog transactionId={tx.id} onClose={() => setRuleOpen(false)} /> : null}
       <StatementFacts transaction={tx} />
       {oneOffShown ? <OneOffSwitch transaction={tx} onSaved={replace} /> : null}
       {open === "split" ? (
