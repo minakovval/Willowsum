@@ -38,6 +38,8 @@
    ```
    (після кожної команди встав значення з менеджера паролів і натисни Enter), далі
    `tofu init -lockfile=readonly -backend-config=env/production.s3.tfbackend`.
+   - Ключ-фраза — не менше 16 символів: `pbkdf2` коротшу відхиляє (вище вже просимо 32).
+   - Customer secret key має 44 символи; обрізане вставлення дає 403 `SignatureDoesNotMatch`.
 5. **Імпорт** (бюджет, три правила сповіщень і квота вже існують, їх імпортують, а не створюють; ID беруться з консолі: бюджет і правила — Billing → Budgets, квота — Governance → Quotas; формат за документацією провайдера oci 9.11.0). Спершу порівняй `quota_statements` у `env/production.tfvars` (9 тверджень, порядок і регістр) з реальним текстом квоти в консолі. Далі, з каталогу `infra/start-owner`, кожну команду з `-var-file=env/production.tfvars`:
    - `tofu import -var-file=env/production.tfvars 'oci_budget_budget.monthly' '<OCID бюджету>'`
    - `tofu import -var-file=env/production.tfvars 'oci_budget_alert_rule.rules["actual_1"]' 'budgets/<OCID бюджету>/alertRules/<OCID правила>'` (правило `alertrule20261210134740`, ACTUAL 1 %)
