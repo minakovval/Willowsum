@@ -317,6 +317,25 @@ describe('«Що потрібно від вас»: every item and condition fold
     assert.equal(doc(w).querySelectorAll('#todo details.cond').length, poc.items.length);
     assert.doesNotMatch(doc(w).getElementById('todo').textContent, /Умова \d\./u);
   });
+  it('a condition the owner already answered says so on its row (owner, 2026-12-11)', async () => {
+    const S = structuredClone(STATE), poc = S.focus.find((f) => f.kind === 'poc'), a = poc.items[0];
+    const c = { cond: a.cond, what: a.what, who: 'sent', status: 'ви надіслали 10.12, ведучий ще не обробив' };
+    poc.all = [...(poc.all ?? []).filter((x) => x.cond !== a.cond), c];
+    const w = await open({ state: S }), row = doc(w).querySelector(`#todo details.cond[data-fold="p:${c.cond}"] summary`) ?? [...doc(w).querySelectorAll('#todo ul.pocall li')].find((li) => li.textContent.includes(`${c.cond}.`));
+    assert.equal(row.querySelector('.chip').textContent, 'надіслано');
+    assert.ok(row.querySelector('.chip').classList.contains('now'));
+    assert.match(row.textContent, /ви надіслали 10\.12, ведучий ще не обробив/u);
+  });
+  it('once conditions 2 and 4 are sent, the scenario block starts closed and says the answers are in (owner, 2026-12-11)', async () => {
+    const S = structuredClone(STATE), poc = S.focus.find((f) => f.kind === 'poc'), q = (w) => doc(w).querySelector('#todo details.qc .scn')?.closest('details.qc');
+    const set = (who) => { poc.all = [...(poc.all ?? []).filter((x) => x.cond !== '2' && x.cond !== '4'), { cond: '2', what: 'x', who, status: '' }, { cond: '4', what: 'y', who: 'sent', status: '' }]; };
+    if (!poc.items.some((a) => a.cond === '2')) poc.items.push({ cond: '2', what: 'x' });
+    if (!poc.scenarios?.length) poc.scenarios = [{ n: '1', name: 'Вхід', src: '', steps: '', yes: '' }];
+    set('owner'); let d = q(await open({ state: S }));
+    assert.ok(d.open); assert.match(d.textContent, /відповісти «так» \/ «ні»/u);
+    set('sent'); d = q(await open({ state: S }));
+    assert.ok(!d.open); assert.match(d.querySelector('summary').textContent, /відповіді надіслано, чекає ведучого/u);
+  });
   it('the title and the note of an item stay visible in its summary; the answer forms are inside', async () => {
     const w = await open(), d = doc(w).querySelector('#todo > li > details.fi');
     assert.equal(d.querySelector('summary b').textContent, STATE.focus[0].title);

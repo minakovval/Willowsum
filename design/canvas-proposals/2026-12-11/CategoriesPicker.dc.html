@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Крок 3: категорії — вибір у полі</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d4e89}a:hover{color:#0b2545}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#0b2545;color:#f6f1e8;font:600 14px/20px Inter,sans-serif;text-decoration:none}
+.btn2{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#fff;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:1px solid #7b8494}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid #e5e5e2;border-radius:8px;font:400 14px/20px Inter,sans-serif;background:#fff;cursor:pointer}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;background:#fff}
+.bx{border:1px solid #e5e5e2;border-radius:8px}
+.res{font:400 13px/18px Inter,sans-serif;color:#566174}.res.ex{color:#27704c}
+.gh td{background:#fafaf8;padding-top:5px;padding-bottom:5px;font:400 14px/20px Inter,sans-serif}
+.ng{display:flex;gap:8px;align-items:center}.gl{flex:none;color:#566174;font:400 13px/18px Inter,sans-serif}
+.lnk{background:none;border:0;padding:0;color:#1d4e89;text-decoration:underline;font:500 14px/20px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+button.btn2{cursor:pointer}
+.cnt{color:#566174;font-variant-numeric:tabular-nums}
+.pk{display:flex;align-items:center;gap:8px;width:100%;height:36px;padding:0 10px;border:1px solid #7b8494;border-radius:8px;background:#fff;font:500 14px/20px Inter,sans-serif;color:#1b2230;cursor:pointer;text-align:left}
+.pk.on{border-color:#1d4e89;box-shadow:0 0 0 2px #c9d6e8}
+.pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg{color:#566174;font-weight:400}
+.chev{color:#566174}
+.badge{font:600 11px/16px Inter,sans-serif;color:#1d4e89;background:#eef2f7;border-radius:4px;padding:0 6px;text-transform:uppercase;letter-spacing:.02em}
+.gh.warn td{background:#fbf3e8}
+tr.w td:first-child{box-shadow:inset 3px 0 0 #c7832a}
+.tb{display:flex;gap:12px;align-items:center}
+.srch2{height:40px;width:360px;border:1px solid #7b8494;border-radius:8px;padding:0 12px;font:400 14px/20px Inter,sans-serif;box-sizing:border-box}
+.gh .tg{color:#1d4e89;font-weight:500;margin-left:8px}
+.more td{text-align:left;padding:8px 12px;background:#fff}
+.more a,.lk{font:500 14px/20px Inter,sans-serif;color:#1d4e89}
+.dist{display:inline-flex;gap:6px;margin-left:8px}.dist span{font:400 12px/16px Inter,sans-serif;background:#fff;border:1px solid #e5e5e2;border-radius:999px;padding:1px 8px;color:#1b2230}
+.pop{position:absolute;z-index:5;top:44px;right:12px;width:440px;background:#fff;border:1px solid #e5e5e2;border-radius:10px;box-shadow:0 12px 32px rgba(11,37,69,.18);display:flex;flex-direction:column;font:400 14px/20px Inter,sans-serif;text-align:left}
+.pop .in{padding:10px 10px 6px}
+.pop .in input{width:100%;height:36px;border:1px solid #1d4e89;box-shadow:0 0 0 2px #c9d6e8;border-radius:6px;padding:0 10px;font:400 14px/20px Inter,sans-serif;box-sizing:border-box}
+.pop .lst{max-height:330px;overflow:auto;padding:0 6px 6px}
+.ph{font:600 11px/16px Inter,sans-serif;color:#566174;padding:8px 8px 4px;text-transform:uppercase;letter-spacing:.03em}
+.po{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:6px;cursor:pointer}
+.po:hover{background:#f3f5f8}.po.sel{background:#eef2f7}.po .r{margin-left:auto;color:#566174;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:8px}.chip i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.po .ck{width:16px;color:#1d4e89;font-weight:700}
+.pf{border-top:1px solid #e5e5e2;padding:6px}
+.kb{font:400 12px/16px Inter,sans-serif;color:#566174;padding:6px 14px 10px}
+.gch{display:flex;flex-wrap:wrap;gap:6px}.gch label{border:1px solid #7b8494;border-radius:999px;padding:4px 10px;font:500 13px/18px Inter,sans-serif;cursor:pointer}.gch label.on{background:#0b2545;color:#f6f1e8;border-color:#0b2545}
+.why{font:400 13px/18px Inter,sans-serif;color:#566174;margin-top:2px}
+.arr{color:#7b8494;text-align:center}
+.tag{font:500 12px/16px Inter,sans-serif;color:#566174;white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.grp{display:flex;flex-direction:column;gap:6px;font:400 14px/20px Inter,sans-serif}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.c{padding:4px 10px;border:1px solid #e5e5e2;border-radius:999px;background:#fff;font:500 13px/18px Inter,sans-serif;color:#1b2230}
+.c span{color:#566174;font-weight:400;font-variant-numeric:tabular-nums}
+.c.n{border-color:#1d4e89;background:#eef2f7}
+.t th,.t td{border-bottom:1px solid #e5e5e2;padding:6px 12px;text-align:left;vertical-align:middle;font:400 14px/20px Inter,sans-serif}
+.t thead th{position:sticky;top:0;z-index:1;font:500 13px/16px Inter,sans-serif;color:#566174;background:#fafaf8}
+.t tbody th{font-weight:500}
+.t td.n{font-variant-numeric:tabular-nums;text-align:right}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.ok{color:#27704c;font-weight:600}.q{color:#7a4505;font-weight:600}
+.tab{padding:6px 10px;border-radius:999px;color:#566174;cursor:pointer}.tab.on{background:#0b2545;color:#f6f1e8}
+.sbtn{display:inline-flex;align-items:center;height:32px;padding:0 10px;border-radius:8px;border:1px solid #7b8494;background:#fff;color:#0b2545;font:600 13px/16px Inter,sans-serif;text-decoration:none;white-space:nowrap}
+.to{height:32px;width:100%;border:1px solid #7b8494;border-radius:8px;padding:0 10px;font:500 14px/20px Inter,sans-serif;color:#1b2230;box-sizing:border-box}
+/* ds-fix: CMP-26 таблиці, CMP-01 кнопки */
+table tbody td,table tbody th{border-bottom:0 !important}
+table tbody tr:not(.gap):not(.gh):not(.q):not(.pk):not(.hv):hover td{background:#fbfbfa}
+table thead tr:not(.sz) th{font:500 12px/16px Inter,sans-serif !important;letter-spacing:.08em !important;text-transform:uppercase !important;background:#fbfbfa !important}
+.btn,.btn2,.btn3{display:inline-flex;align-items:center;justify-content:center;height:36px !important;box-sizing:border-box;border-radius:8px;font:600 14px/20px Inter,sans-serif !important;white-space:nowrap;text-decoration:none;cursor:pointer}
+.btn{padding:0 16px !important;background:#0b2545;color:#f6f1e8 !important;border:0}
+.btn2{padding:0 14px !important;background:#fff;color:#1b2230 !important;border:1px solid #7b8494}
+.btn3{padding:0 12px !important;background:transparent;color:#1d4e89 !important;border:0}
+.btnt{display:inline-flex;align-items:center;gap:8px;height:36px;box-sizing:border-box;padding:0 16px;border-radius:8px;background:#e6ecf4;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:0}
+.sm{height:32px !important;font-size:13px !important}
+</style>
+</helmet>
+<div style="width:1280px;height:1160px;box-sizing:border-box;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230;display:flex;flex-direction:column">
+  <header style="height:64px;flex:none;background:#fff;border-bottom:1px solid #e5e5e2;display:flex;align-items:center;gap:24px;padding:0 32px">
+    <b style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Імпорт даних</b>
+    <ol style="display:flex;gap:16px;margin:0;padding:0;list-style:none;font:500 14px/20px Inter,sans-serif;color:#566174;flex:1">
+      <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:-3px;margin-right:6px"><circle cx="8" cy="8" r="8" fill="#27704c"/><path d="M4.75 8.25l2 2 4.5-4.75" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Файли<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — пройдено</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:-3px;margin-right:6px"><circle cx="8" cy="8" r="8" fill="#27704c"/><path d="M4.75 8.25l2 2 4.5-4.75" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Рахунки<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — пройдено</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li aria-current="step"><span style="color:#0b2545;font-weight:600">Категорії</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li>Перевірка<span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li>Готово</li>
+    </ol>
+    <a href="Entry.dc.html" aria-label="Закрити імпорт. Чернетку збережено, продовжите з цього кроку" title="Закрити імпорт. Продовжите з цього кроку — з «Транзакцій»" style="font:400 24px/1 Inter,sans-serif;color:#566174;text-decoration:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center">×</a>
+  </header>
+
+  <main style="flex:1;min-height:0;overflow:auto;padding:20px 32px;display:flex;flex-direction:column;gap:14px;max-width:1200px;width:100%;box-sizing:border-box;margin:0 auto">
+    <div><h1 style="margin:0;font:600 28px/34px 'Inter Tight',sans-serif;color:#0b2545">Ваші категорії</h1>
+      <p style="margin:4px 0 0;font:400 14px/20px Inter,sans-serif;color:#566174">2 727 з 2 840 транзакцій у файлі вже мають категорію. Ми перенесемо їх і позначимо «з файлу».</p></div>
+    <h2 style="margin:0;font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">34 категорії у файлі → 24 у Willowsum <span style="font:400 14px/20px Inter,sans-serif;color:#566174">· 19 наявних, 5 нових</span></h2>
+
+    <table class="t bx" style="width:100%;overflow:visible">
+      <thead><tr><th scope="col" style="width:58%">Категорія у файлі</th><th scope="col" style="width:4%"><span class="sr">стрілка</span></th><th scope="col" style="width:38%">Категорія у Willowsum</th></tr></thead>
+        <tbody><tr class="gh warn"><td colspan="3"><b>Перевірте · 3</b> <span style="color:#566174">— сумнівні збіги, ми вибрали — гляньте</span><a href="#" class="tg" style="float:right">Згорнути ▴</a></td></tr>
+          <tr class="w"><td><b>Різне 2</b> <span class="cnt">(14)</span><div class="why">Без чіткого змісту, як і «Інше»</div></td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td style="position:relative"><button type="button" class="pk" aria-haspopup="listbox"><span class="pn">Інше</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr class="w"><td><b>Ремонт квартири</b> <span class="cnt">(18)</span><div class="why">Ті самі магазини, що в «Ремонт»</div></td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td style="position:relative"><button type="button" class="pk{{onCls}}" aria-haspopup="listbox" aria-expanded="{{open}}" onClick="{{toggle}}"><sc-if value="{{isNew}}" hint-placeholder-val="{{ false }}"><span class="badge">нова</span></sc-if><span class="pn"><span class="pg">{{curGroup}}</span> {{curName}}</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button><sc-if value="{{showList}}" hint-placeholder-val="{{ true }}"><div class="pop" role="dialog" aria-label="Куди перенести «Ремонт квартири»">
+          <div class="in"><input value="" placeholder="Знайти категорію Willowsum…" aria-label="Пошук категорії" autofocus></div>
+          <div class="lst" role="listbox">
+            <div class="ph">Схоже на «Ремонт квартири»</div>
+            <div class="po sel" role="option" aria-selected="true" onClick="{{pickRem}}"><span class="ck">✓</span><span class="chip"><i style="background:#7a8f5c"></i>Ремонт</span><span class="r">Дім · ті самі магазини</span></div>
+            <div class="po" role="option" onClick="{{pickMeb}}"><span class="ck"></span><span class="chip"><i style="background:#7a8f5c"></i>Меблі</span><span class="r">Дім · 2 спільні магазини</span></div>
+            <div class="ph">Дім</div>
+            <div class="po" role="option"><span class="ck"></span><span class="chip"><i style="background:#7a8f5c"></i>Комунальні</span></div>
+            <div class="po" role="option"><span class="ck"></span><span class="chip"><i style="background:#7a8f5c"></i>Меблі</span></div>
+            <div class="po" role="option"><span class="ck"></span><span class="chip"><i style="background:#7a8f5c"></i>Побутова хімія</span></div>
+            <div class="po" role="option"><span class="ck"></span><span class="chip"><i style="background:#7a8f5c"></i>Ремонт</span></div>
+            <div class="ph">Діти</div>
+            <div class="po" role="option"><span class="ck"></span><span class="chip"><i style="background:#c7832a"></i>Садок</span></div>
+            <div class="po" role="option"><span class="ck"></span><span class="chip"><i style="background:#c7832a"></i>Іграшки</span></div>
+            <div class="ph">Їжа</div>
+            <div class="po" role="option"><span class="ck"></span><span class="chip"><i style="background:#b4533f"></i>Кафе і ресторани</span></div>
+            <div class="po" role="option"><span class="ck"></span><span class="chip"><i style="background:#b4533f"></i>Продукти</span></div>
+            <div class="ph">Здоров'я</div>
+            <div class="po" role="option"><span class="ck"></span><span class="chip"><i style="background:#4f7fb5"></i>Аптека</span></div>
+          </div>
+          <div class="pf">
+            <div class="po" role="option"><span class="ck">⇄</span><span>Перекази між рахунками</span><span class="r">не витрата</span></div>
+            <div class="po" role="option" onClick="{{goNew}}"><span class="ck">＋</span><span>Нова категорія «Ремонт квартири»…</span></div>
+          </div>
+          <div class="kb">↑↓ — вибір · Enter — застосувати · Esc — закрити без змін · пишіть, щоб шукати</div>
+        </div></sc-if><sc-if value="{{showNew}}" hint-placeholder-val="{{ false }}"><div class="pop" role="dialog" aria-label="Нова категорія">
+          <div style="padding:14px;display:flex;flex-direction:column;gap:12px">
+            <b style="font:600 16px/24px Inter,sans-serif">Нова категорія</b>
+            <label style="display:flex;flex-direction:column;gap:4px;font:500 13px/18px Inter,sans-serif;color:#566174">Назва<input class="to" value="Ремонт квартири"></label>
+            <div style="display:flex;flex-direction:column;gap:6px;font:500 13px/18px Inter,sans-serif;color:#566174">Група
+              <div class="gch" role="radiogroup" aria-label="Група"><label class="on">Дім</label><label>Дозвілля</label><label>Діти</label><label>Здоров'я</label><label>Їжа</label><label>Транспорт</label><label>Без групи</label><label>＋ Нова група…</label></div>
+              <span style="font-weight:400">Підказка: ті самі магазини є в групі «Дім».</span></div>
+            <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn2" onClick="{{back}}">Назад до списку</button><button type="button" class="btn" style="border:0;cursor:pointer" onClick="{{pickNew}}">Створити</button></div>
+          </div>
+        </div></sc-if></td></tr>
+          <tr class="w"><td><b>Подарунок</b> <span class="cnt">(3)</span>, <b>Квіти</b> <span class="cnt">(3)</span>, <b>Штраф</b> <span class="cnt">(2)</span>, <b>Ремонт велосипеда</b> <span class="cnt">(1)</span>, <b>Нотаріус</b> <span class="cnt">(1)</span>, <b>Лотерея</b> <span class="cnt">(1)</span><div class="why">Рідкісні: 1–3 транзакції за весь час</div></td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td style="position:relative"><button type="button" class="pk" aria-haspopup="listbox"><span class="pn">Інше</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+        </tbody>
+        <tbody><tr class="gh"><td colspan="3"><b>Об'єднуємо · 3</b> <span style="color:#566174">— надійні збіги</span><a href="#" class="tg" style="float:right">Згорнути ▴</a></td></tr>
+          <tr><td><b>Кафе</b> <span class="cnt">(180)</span> + <b>Їжа поза домом</b> <span class="cnt">(96)</span><div class="why">Схоже, ви перейменували в бер. 2024</div></td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td style="position:relative"><button type="button" class="pk" aria-haspopup="listbox"><span class="pn"><span class="pg">Їжа ›</span> Кафе і ресторани</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr><td><b>продукти</b> <span class="cnt">(6)</span> + <b>Продукти</b> <span class="cnt">(412)</span><div class="why">Однакова назва, різний регістр</div></td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td style="position:relative"><button type="button" class="pk" aria-haspopup="listbox"><span class="pn"><span class="pg">Їжа ›</span> Продукти</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr><td><b>Переказ</b> <span class="cnt">(214)</span><div class="why">Рухи грошей між вашими рахунками</div></td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td style="position:relative"><button type="button" class="pk"><span class="pn">⇄ Перекази між рахунками</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+        </tbody>
+        <tbody><tr class="gh"><td colspan="3"><b>Нові категорії · 5</b> <span style="color:#566174">— у Willowsum схожих немає</span><a href="#" class="tg" style="float:right">Згорнути ▴</a></td></tr>
+          <tr><td><b>Садок</b> <span class="cnt">(36)</span></td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td style="position:relative"><button type="button" class="pk" aria-haspopup="listbox"><span class="badge">нова</span><span class="pn"><span class="pg">Діти ›</span> Садок</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr><td><b>Тварини</b> <span class="cnt">(21)</span></td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td style="position:relative"><button type="button" class="pk" aria-haspopup="listbox"><span class="badge">нова</span><span class="pn"><span class="pg">Дім ›</span> Тварини</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr><td><b>Благодійність</b> <span class="cnt">(10)</span></td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td style="position:relative"><button type="button" class="pk" aria-haspopup="listbox"><span class="badge">нова</span><span class="pn"><span class="pg">Інше ›</span> Благодійність</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+        </tbody>
+    </table>
+    <aside style="background:#eef2f7;border-radius:8px;padding:8px 14px;font:400 13px/18px Inter,sans-serif;color:#1b2230;margin-top:150px"><b style="font-weight:600">Нотатка прототипу: що в полі.</b> Натисніть поле «Ремонт квартири». Відкривається список за правилом CMP-03 «з пошуком»: фокус у пошуку; перша група — «Схоже на «…»» (у формі транзакції на цьому місці «Часто для <мерчанта>» або «Нещодавні»), далі всі категорії під заголовками груп, кожна — чип з кольоровим колом; унизу за роздільником «Перекази» і «＋ Нова категорія». «Нова категорія» перемикає список на форму: назва з файлу, група — підказана системою, можна «Без групи» або нову групу. Вибір закриває список і одразу змінює поле; рядок лишається в своїй секції до наступного входу на екран, щоб нічого не стрибало.</aside>
+  </main>
+
+  <footer style="height:72px;flex:none;background:#fafaf8;border-top:1px solid #e5e5e2;display:flex;align-items:center;gap:12px;padding:0 32px">
+    <a class="btn2" href="Accounts.dc.html">Назад</a><span style="flex:1;font:400 14px/20px Inter,sans-serif;color:#566174">Категорій у Willowsum: 25 · наявних 19, нових 6 · перекази: 214 транзакцій</span>
+    <button type="button" class="btn2">Імпортувати без категорій</button> <a class="btn" href="Review.dc.html">Далі: перевірка</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1160}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view: 'list', g: 'Дім ›', n: 'Ремонт', isNew: false }; }
+  renderVals() {
+    const v = this.state.view;
+    return {
+      showList: v === 'list', showNew: v === 'new', open: v !== 'closed', onCls: v === 'closed' ? '' : ' on',
+      curGroup: this.state.g, curName: this.state.n, isNew: this.state.isNew,
+      toggle: () => this.setState({ view: v === 'closed' ? 'list' : 'closed' }),
+      goNew: () => this.setState({ view: 'new' }),
+      back: () => this.setState({ view: 'list' }),
+      pickRem: () => this.setState({ view: 'closed', g: 'Дім ›', n: 'Ремонт', isNew: false }),
+      pickMeb: () => this.setState({ view: 'closed', g: 'Дім ›', n: 'Меблі', isNew: false }),
+      pickNew: () => this.setState({ view: 'closed', g: 'Дім ›', n: 'Ремонт квартири', isNew: true }),
+    };
+  }
+}
+</script>
+</body>
+</html>

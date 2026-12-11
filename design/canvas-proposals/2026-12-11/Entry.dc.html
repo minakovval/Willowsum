@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Вхід: порожні Транзакції</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d4e89}a:hover{color:#0b2545}
+.btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;background:#0b2545;color:#f6f1e8;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:0}
+.btn2{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;background:#fff;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:1px solid #7b8494}
+.nav{display:block;padding:8px 12px;border-radius:4px;font:500 14px/20px Inter,sans-serif;color:#1b2230;text-decoration:none}
+.navh{font:500 13px/16px Inter,sans-serif;color:#566174;letter-spacing:.08em;text-transform:uppercase;padding:16px 12px 4px}
+/* ds-fix: CMP-26 таблиці, CMP-01 кнопки */
+table tbody td,table tbody th{border-bottom:0 !important}
+table tbody tr:not(.gap):not(.gh):not(.q):not(.pk):not(.hv):hover td{background:#fbfbfa}
+table thead tr:not(.sz) th{font:500 12px/16px Inter,sans-serif !important;letter-spacing:.08em !important;text-transform:uppercase !important;background:#fbfbfa !important}
+.btn,.btn2,.btn3{display:inline-flex;align-items:center;justify-content:center;height:36px !important;box-sizing:border-box;border-radius:8px;font:600 14px/20px Inter,sans-serif !important;white-space:nowrap;text-decoration:none;cursor:pointer}
+.btn{padding:0 16px !important;background:#0b2545;color:#f6f1e8 !important;border:0}
+.btn2{padding:0 14px !important;background:#fff;color:#1b2230 !important;border:1px solid #7b8494}
+.btn3{padding:0 12px !important;background:transparent;color:#1d4e89 !important;border:0}
+.btnt{display:inline-flex;align-items:center;gap:8px;height:36px;box-sizing:border-box;padding:0 16px;border-radius:8px;background:#e6ecf4;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:0}
+.sm{height:32px !important;font-size:13px !important}
+</style>
+</helmet>
+<div style="width:1280px;height:980px;box-sizing:border-box;display:flex;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230">
+  <nav aria-label="Основна навігація" style="width:212px;flex:none;background:#fff;border-right:1px solid #e5e5e2;padding:16px 12px;box-sizing:border-box;display:flex;flex-direction:column"><div style="height:40px;display:flex;align-items:center;font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545;padding:0 12px">Willowsum</div><a href="#" class="btnt" style="width:100%;justify-content:center;margin:8px 0 4px">+ Додати</a><div style="font:500 12px/16px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#566174;padding:16px 12px 6px">Гроші</div><a href="#" style="display:flex;align-items:center;height:36px;padding:0 12px;border-radius:8px;text-decoration:none;font:600 14px/20px Inter,sans-serif;color:#0b2545;background:#f1f1ef;">Транзакції</a><a href="#" style="display:flex;align-items:center;height:36px;padding:0 12px;border-radius:8px;text-decoration:none;font:500 14px/20px Inter,sans-serif;color:#1b2230;">Рахунки</a><div style="font:500 12px/16px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#566174;padding:16px 12px 6px">Планування</div><a href="#" style="display:flex;align-items:center;height:36px;padding:0 12px;border-radius:8px;text-decoration:none;font:500 14px/20px Inter,sans-serif;color:#1b2230;">Бюджет</a><a href="#" style="display:flex;align-items:center;height:36px;padding:0 12px;border-radius:8px;text-decoration:none;font:500 14px/20px Inter,sans-serif;color:#1b2230;">Цілі</a></nav>
+  <main style="flex:1;min-width:0;padding:32px 40px;display:flex;flex-direction:column;gap:24px">
+    <h1 style="margin:0;font:600 28px/34px 'Inter Tight',sans-serif;color:#0b2545">Транзакції</h1>
+    <section style="flex:1;background:#fff;border:1px solid #e5e5e2;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:48px;text-align:center">
+      <span aria-hidden="true" style="width:64px;height:64px;border-radius:16px;background:#eef2f7;display:inline-flex;align-items:center;justify-content:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0b2545" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg></span>
+      <h2 style="margin:0;font:600 22px/28px 'Inter Tight',sans-serif;color:#0b2545">Транзакцій ще немає</h2>
+      <p style="margin:0;max-width:520px;font:400 15px/22px Inter,sans-serif;color:#566174">Завантажте виписки банків або свою таблицю. Рахунки й категорії ми створимо з файлів — нічого не треба готувати заздалегідь.</p>
+      <div style="display:flex;gap:12px;align-items:center">
+        <a class="btn" href="Files.dc.html">Додати дані з файлів</a>
+        <a class="btn2" href="#">Додати вручну</a>
+      </div>
+      <p style="margin:0;font:400 14px/20px Inter,sans-serif;color:#566174">CSV, XLSX, XLS · кілька файлів одразу</p>
+    </section>
+    <aside style="background:#eef2f7;border-radius:8px;padding:16px 20px;font:400 14px/20px Inter,sans-serif;color:#1b2230;display:flex;flex-direction:column;gap:4px">
+      <b style="font-weight:600">Нотатка прототипу</b>
+      <span>Ця сама дія — в порожніх станах «Рахунки», «Правила» і в онбордингу. Немає передумови «спершу створіть рахунок»; шлях вручну — друга дія «Додати вручну» (відкриває «Нова транзакція», рахунок створюється з неї ж). Поки транзакцій немає, обидві дії — лише в центрі, шапка порожня; коли вони є, «Нова транзакція» та «Додати дані з файлів» переходять у шапку. Якщо є незавершений імпорт, замість цього стану — банер «Продовжити імпорт» (дошка «Незавершений імпорт»).</span>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
