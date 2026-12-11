@@ -258,21 +258,28 @@ function MandatoryPopover({
   );
 }
 
-/** «Додати категорію» in the heading of a group: its menu has «Нова категорія…». */
-export function AddCategoryMenu({ group, onNew }: { group: string; onNew: () => void }) {
+/** The «…» («Ще дії: {group}») of a group heading (CMP-01 / DS-01 «Рідкі дії з групою»): «Додати категорію» is its item. */
+export function GroupMenu({ group, onAdd }: { group: string; onAdd: () => void }) {
   const t = useT();
   return (
     <MenuButton
-      menuLabel={t("planning.budget.cat.add.menu", { group })}
+      menuLabel={t("planning.budget.group.menu", { group })}
+      ariaLabel={t("planning.budget.group.more", { group })}
+      title={t("categories.more")}
       placement="down"
       align="end"
-      className="ws-button ws-button-with-icon"
-      items={[{ id: "new", label: t("planning.budget.cat.new"), icon: "tag", onSelect: onNew }]}
+      className="ws-icon-button"
+      items={[
+        {
+          id: "add",
+          label: t("planning.budget.cat.add"),
+          // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+          icon: "plus",
+          onSelect: onAdd,
+        },
+      ]}
     >
-      <span className="ws-button-slot" aria-hidden="true">
-        <Icon name="plus" size={16} inButton />
-      </span>
-      <span className="ws-button-label">{t("planning.budget.cat.add")}</span>
+      <Icon name="more" size={20} inButton />
     </MenuButton>
   );
 }
