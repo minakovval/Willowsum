@@ -233,7 +233,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
-  it("BUD-17@PoC AC1: the grid shows the current month and 11 next ones, «Продукти» of November is 700,00 and there are no auto-assign, undo, redo or history buttons", async () => {
+  it("BUD-17@PoC AC1: the grid shows the current month and 11 next ones, «Продукти» of November is 700 (whole units) and there are no auto-assign, undo, redo or history buttons", async () => {
     show(api().client);
     const table = await screen.findByRole("table", { name: "" }).catch(() => screen.findByRole("table"));
     const heads = within(table).getAllByRole("columnheader");
@@ -241,7 +241,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(heads).toHaveLength(13);
     expect(heads[1]!.getAttribute("aria-label")).toBe("Листопад 2026");
     expect(heads[12]!.getAttribute("aria-label")).toBe("Жовтень 2027");
-    expect(val((await cellOf("Продукти", "листопад")) as HTMLInputElement)).toBe("700,00");
+    expect(val((await cellOf("Продукти", "листопад")) as HTMLInputElement)).toBe("700");
     for (const name of [/Автопризначити/, /Відмінити/, /Повторити/, /Історія/])
       expect(screen.queryByRole("button", { name })).toBeNull();
   });
@@ -331,7 +331,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(plain(alert.textContent ?? "")).toContain(
       "Значення змінено в іншому вікні: Продукти, вересень: 700 € → 750 €",
     );
-    expect(val(await cellOf("Продукти", "вересень"))).toBe("750,00");
+    expect(val(await cellOf("Продукти", "вересень"))).toBe("750");
     // The user may enter their own value again: it goes with the version just read.
     fake.calls.length = 0;
     await edit("Продукти", "вересень", "700");
@@ -354,9 +354,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     show(fake.client);
     await edit("Продукти", "грудень", "700");
     await screen.findByRole("alert");
-    await waitFor(() =>
-      expect(val(screen.getByRole("textbox", { name: "Продукти, грудень" }))).toBe("750,00"),
-    );
+    await waitFor(() => expect(val(screen.getByRole("textbox", { name: "Продукти, грудень" }))).toBe("750"));
   });
 
   it("BUD-17@PoC EC2: a failed save puts the previous value back and says «Не вдалося зберегти — повторіть спробу»", async () => {
@@ -366,15 +364,15 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(plain((await screen.findByRole("alert")).textContent ?? "")).toContain(
       "Не вдалося зберегти — повторіть спробу",
     );
-    expect(val(screen.getByRole("textbox", { name: "Продукти, грудень" }))).toBe("700,00");
+    expect(val(screen.getByRole("textbox", { name: "Продукти, грудень" }))).toBe("700");
   });
 
-  it("BUD-17@PoC AC6: the sections and «Не розподілено 200,00» (a deficit is «! Дефіцит 200,00 €» in loss colour)", async () => {
+  it("BUD-17@PoC AC6: the sections and «Не розподілено 200» (a deficit is «! Дефіцит 200 €» in loss colour)", async () => {
     show(api().client);
     for (const name of ["Надходження", "Витрати", "Цілі й заощадження", "Погашення боргів"])
       expect((await screen.findByRole("button", { name })).getAttribute("aria-expanded")).toBe("true");
     const row = screen.getByRole("row", { name: /Не розподілено/ });
-    expect(plain(within(row).getAllByRole("cell")[0]!.textContent ?? "")).toContain("200,00");
+    expect(plain(within(row).getAllByRole("cell")[0]!.textContent ?? "")).toContain("200");
     cleanup();
     const deficit = { kind: "deficit" as const, amount: eur("200.00") };
     show(api({}, grid({ unallocated: flat(12, () => deficit) })).client);
@@ -401,10 +399,10 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
 
   it("BUD-17@PoC FR 1 (owner decision 2026-11-21): «Надходження» is a row per income category — «Зарплата» 5 000,00 and «Фриланс» 600,00, 5 600,00 together; no «План доходу», «Інші надходження» or regular income row", async () => {
     show(api().client);
-    expect(val(await cellOf("Зарплата", "листопад"))).toBe("5 000,00");
-    expect(val(await cellOf("Фриланс", "листопад"))).toBe("600,00");
+    expect(val(await cellOf("Зарплата", "листопад"))).toBe("5 000");
+    expect(val(await cellOf("Фриланс", "листопад"))).toBe("600");
     const section = screen.getByRole("button", { name: "Надходження" }).closest("tr")!;
-    expect(plain(section.textContent ?? "")).toContain("5 600,00");
+    expect(plain(section.textContent ?? "")).toContain("5 600");
     for (const gone of [/План доходу/, /Інші надходження/, /Андрій, зарплата/])
       expect(screen.queryByRole("textbox", { name: gone })).toBeNull();
   });
@@ -426,7 +424,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
   it("BUD-17@PoC business rules (owner decision 2026-11-26): a UAH income category's row is in UAH — named, typed and sent in UAH; the section's sum is «≈» with today's rate in its hint", async () => {
     const { client, calls } = api({}, grid({ rental: true }));
     show(client);
-    expect(val(await cellOf(LONG_INCOME, "листопад"))).toBe("20 000,00");
+    expect(val(await cellOf(LONG_INCOME, "листопад"))).toBe("20 000");
     const rowEl = screen.getByRole("row", { name: new RegExp(LONG_INCOME.slice(0, 30)) });
     expect(within(rowEl).getByText("UAH")).toBeTruthy();
     const hint = "За поточним курсом: 1 UAH = 0,02 EUR (17.11.2026)";
@@ -435,7 +433,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     expect(plain(mark.textContent ?? "")).toBe("≈");
     expect(plain(mark.getAttribute("aria-label") ?? "")).toBe(hint);
     const sums = within(section).getAllByRole("cell");
-    expect(plain(sums[0]!.textContent ?? "")).toBe("6 000,00");
+    expect(plain(sums[0]!.textContent ?? "")).toBe("6 000");
     expect(plain(sums[0]!.getAttribute("title") ?? "")).toBe(hint);
     // «Витрати» has no row of another currency: no «≈».
     const expenses = screen.getByRole("button", { name: "Витрати" }).closest("tr")!;
@@ -545,7 +543,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     const huge = "90071992547409931234.10";
     const fake = api({}, grid({ foodAt: (i) => (i === 1 ? cell(huge, 1) : cell("700.00")) }));
     show(fake.client);
-    expect(val(await cellOf("Продукти", "грудень"))).toBe("90 071 992 547 409 931 234,10");
+    expect(val(await cellOf("Продукти", "грудень"))).toBe("90 071 992 547 409 931 234");
     await edit("Оренда", "січень", "1 234,5");
     await waitFor(() => expect(puts(fake.calls)).toHaveLength(1));
     expect(puts(fake.calls)[0]!.body).toMatchObject({ amount: { amount: "1234.50", currency: "EUR" } });
@@ -570,7 +568,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
       "Використовуйте до 2 знаків після коми для EUR.",
     );
     expect(puts(fake.calls)).toHaveLength(0);
-    expect(val(screen.getByRole("textbox", { name: "Продукти, грудень" }))).toBe("700,00");
+    expect(val(screen.getByRole("textbox", { name: "Продукти, грудень" }))).toBe("700");
   });
 
   it("BUD-17@PoC money: a negative or 16-digit amount is refused in the cell with its own message, not «Не вдалося зберегти»", async () => {
@@ -615,7 +613,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     fireEvent.change(input, { target: { value: "5" } });
     fireEvent.keyDown(input, { key: "Escape" });
     expect(puts(fake.calls)).toHaveLength(0);
-    expect(val(input)).toBe("700,00");
+    expect(val(input)).toBe("700");
     const own = await cellOf("Продукти", "грудень");
     fireEvent.focus(own);
     fireEvent.change(own, { target: { value: "" } });

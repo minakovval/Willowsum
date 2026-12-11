@@ -56,8 +56,8 @@ export interface FieldProps {
   maxLength?: number | undefined;
   /** With `maxLength`: the counter «32 / 40» inside the field on the right. */
   counter?: boolean | undefined;
-  /** `search` — the 36 px field above a list. */
-  size?: "default" | "search" | undefined;
+  /** `search` — the 36 px field above a list; `cell` — the 32 px field inside a table cell (board ScreenBudget № 10, № 12). */
+  size?: "default" | "search" | "cell" | undefined;
   /** The label is read, not shown: only for the search field of a list toolbar (CMP-60), whose placeholder says what it searches. */
   labelHidden?: boolean | undefined;
   className?: string | undefined;

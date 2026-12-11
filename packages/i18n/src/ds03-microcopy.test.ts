@@ -48,6 +48,8 @@ const CAPITAL_ALLOWED: Readonly<Record<string, string>> = {
   ID: "abbreviation of identifier",
   March: "English month name: a proper noun (gallery sample heading)",
   Net: "«Net worth»: a product term kept in English in both languages",
+  Enter: "a key name in a hint: «Зберегти (Enter)» (BUD-02 FR 7)",
+  Esc: "a key name in a hint: «Скасувати (Esc)» (BUD-02 FR 7)",
 };
 /** Requirement ids in gallery headings (CMP-72) are abbreviations with a number. */
 const ID_TOKEN = /^[A-Z]{2,5}-\d+$/;

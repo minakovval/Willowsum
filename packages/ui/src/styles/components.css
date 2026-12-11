@@ -1457,6 +1457,15 @@
   block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
 }
 
+/* A field inside a table cell: 32 px like the buttons beside it (П-1). */
+.ws-field-box[data-size="cell"] {
+  block-size: var(--ws-space-6);
+}
+
+.ws-field-box[data-size="cell"] .ws-field-input {
+  block-size: var(--ws-space-6);
+}
+
 .ws-field-input {
   flex: 1;
   min-inline-size: 0;

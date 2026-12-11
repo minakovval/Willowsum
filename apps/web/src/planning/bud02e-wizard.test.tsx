@@ -184,9 +184,7 @@ describe("BUD-02@PoC e) S-122 «Спосіб»", () => {
     expect(screen.getByText("Створити за моїми витратами")).toBeTruthy();
     expect(screen.getByText("Почати з нуля")).toBeTruthy();
     expect(plain(document.body.textContent)).toContain("Є 7 повних місяців категоризованих транзакцій.");
-    expect(plain(document.body.textContent)).toContain(
-      "План доходу — середній дохід за ці місяці: 5 600,00 €",
-    );
+    expect(plain(document.body.textContent)).toContain("План доходу — середній дохід за ці місяці: 5 600 €");
   });
 
   it("BUD-02@PoC EC 2: with fewer than 3 months the first option is inactive with the reason, «Почати з нуля» is chosen (FLW-34@PoC AC2, FR 3)", async () => {
@@ -318,7 +316,7 @@ describe("BUD-02@PoC e) S-124 «Ліміти» and the creation", () => {
     await screen.findByRole("heading", { name: "Ліміти категорій" });
     expect(screen.getByText("Продукти")).toBeTruthy();
     expect(screen.getByRole("rowheader", { name: "Зарплата" })).toBeTruthy();
-    expect(plain(document.body.textContent)).toContain("405,00 €");
+    expect(plain(document.body.textContent)).toContain("405 €");
     expect((screen.getByRole("textbox", { name: "Ліміт: Продукти" }) as HTMLInputElement).value).toBe(
       "410,00",
     );

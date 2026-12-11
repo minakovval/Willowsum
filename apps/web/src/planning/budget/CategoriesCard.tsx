@@ -1,5 +1,5 @@
 import "./budget.css";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { formatMoneyWhole, formatPercent, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
 import { outcome, useAuthApi } from "../../auth/api.ts";
@@ -18,7 +18,7 @@ import {
 } from "@willowsum/ui";
 import { GroupMenu, RowMenu, useCategoryActions } from "./CategoryActions.tsx";
 import { UnbudgetedMark } from "./UnbudgetedMark.tsx";
-import { AddRow, LimitButton } from "./LimitEditing.tsx";
+import { AddRow, LimitCell, saveLimit, type SavedLimit } from "./LimitEditing.tsx";
 import {
   filterCount,
   hasScale,
@@ -61,6 +61,24 @@ const COLUMNS: readonly { key: SortKey; label: MessageKey }[] = [
   { key: "limit", label: "planning.budget.col.limit" },
   { key: "remaining", label: "planning.budget.col.remaining" },
 ];
+/** «грудня» — the month of a period in the form «з грудня» (genitive in Ukrainian, as the date «1 грудня» has it). */
+/** FR 7: the toast after a saved limit; `undo` puts the previous limit back with the budget's version at that time. */
+export interface LimitToast {
+  readonly key: string;
+  readonly text: string;
+  readonly undo: (version: number) => void;
+}
+
+function monthFrom(locale: string, period: string): string {
+  const [year, month] = period.split("-").map(Number);
+  const date = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, 1));
+  const parts = new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en", {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).formatToParts(date);
+  return parts.find((p) => p.type === "month")?.value ?? "";
+}
 const SUMMARY_FORMS = ["one", "few", "many", "other"] as const;
 
 /** The count in the words of the interface language: «у 4 категоріях». */
@@ -88,11 +106,19 @@ export function CategoriesCard({
   view,
   plan,
   onChanged,
+  onToast,
+  openLimit,
+  onOpenLimit,
 }: {
   view: BudgetView;
   plan: boolean;
   /** A row action went through (or the budget changed elsewhere): read the page again. */
   onChanged: () => void;
+  /** The page shows the toast: the card is replaced by its skeleton while the page is read again. */
+  onToast: (toast: LimitToast) => void;
+  /** Tab in a limit field: the category whose limit opens when the page is read again, and how the card takes it. */
+  openLimit: string | null;
+  onOpenLimit: (categoryId: string | null) => void;
 }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
@@ -115,6 +141,33 @@ export function CategoriesCard({
       );
     },
   });
+  /** FR 7: what is typed in the limit cells now, by category: «Залишок» of the row follows it. */
+  const [drafts, setDrafts] = useState<Readonly<Record<string, string | null>>>({});
+  const setDraft = (id: string, amount: string | null) => setDrafts((d) => ({ ...d, [id]: amount }));
+  const toasts = useRef(0);
+  const onLimitSaved = (saved: SavedLimit | null) => {
+    onChanged();
+    if (saved === null) return;
+    toasts.current += 1;
+    const from = view.period.period;
+    onToast({
+      key: `${from}-${toasts.current}`,
+      text: t("planning.budget.limit.saved", {
+        name: saved.name,
+        amount: formatMoneyWhole(locale, saved.limit.amount, saved.limit.currency),
+        month: monthFrom(locale, from),
+      }),
+      undo: (version) => {
+        void (
+          saved.previous === null
+            ? removeLimit(api, version, saved.categoryId)
+            : saveLimit(api, version, saved.categoryId, saved.previous).then((r) =>
+                r === "failed" ? { ok: false as const, kind: "failed" as const } : { ok: true as const },
+              )
+        ).then(() => onChanged());
+      },
+    });
+  };
   /** FR 7, FR 16: limits change in place in the current and a future month, not in a past one (its plan is a snapshot). */
   const editable = view.period.mode !== "past";
   const currency = view.period.totals.limits.currency;
@@ -260,17 +313,27 @@ export function CategoriesCard({
   const cell = (row: Row, key: SortKey) => {
     if (key === "spent") return row.spent ? money(row.spent) : "";
     if (key === "limit") {
-      const button =
-        editable && treeCategories.has(row.id) ? (
-          <LimitButton row={row} version={view.version} currency={currency} onSaved={onChanged} />
-        ) : null;
-      return (
-        <span className="bud-limit-cell">
-          {row.limit ? money(row.limit) : null}
-          {button}
-        </span>
-      );
+      return editable && treeCategories.has(row.id) ? (
+        <LimitCell
+          row={{ ...row, name: label(row) }}
+          version={view.version}
+          currency={currency}
+          shown={row.limit ? money(row.limit) : ""}
+          onDraft={setDraft}
+          onSaved={onLimitSaved}
+          autoOpen={openLimit === row.id}
+          onOpenNext={onOpenLimit}
+        />
+      ) : row.limit ? (
+        money(row.limit)
+      ) : null;
     }
+    const draft = drafts[row.id];
+    if (draft !== undefined && draft !== null && row.spent && new Decimal(draft).gte(0))
+      return money({
+        amount: new Decimal(draft).minus(row.spent.amount).toFixed(),
+        currency: row.spent.currency,
+      });
     return row.remaining ? money(row.remaining) : "";
   };
   /**

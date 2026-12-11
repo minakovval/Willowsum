@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   formatMoneyWhole,
   formatPercent,
@@ -7,7 +7,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Banner, Button, Icon, PageTabs, PeriodPicker, Skeleton, StatusMark } from "@willowsum/ui";
+import { Banner, Button, Icon, PageTabs, PeriodPicker, Skeleton, StatusMark, Toast } from "@willowsum/ui";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
@@ -20,7 +20,7 @@ import "./budget/budget.css";
 import { PlanGrid, PlanRegion } from "./PlanGrid.tsx";
 import { SpendableCard } from "./spendable/SpendableCard.tsx";
 import { PeriodSummary } from "./period/PeriodSummary.tsx";
-import { CategoriesCard } from "./budget/CategoriesCard.tsx";
+import { CategoriesCard, type LimitToast } from "./budget/CategoriesCard.tsx";
 import { RecurringCard } from "./budget/RecurringCard.tsx";
 import { IncomeRowMenu, useCategoryActions } from "./budget/CategoryActions.tsx";
 import { Decimal } from "@willowsum/domain-kernel";
@@ -77,6 +77,14 @@ function BudgetPageBody({ today }: { today: string }) {
   );
   const { result, reload } = useLoad(load);
   const data = result.state === "ready" ? result.data : null;
+  /** BUD-02 FR 7: the toast of a saved limit lives here, the card under it is replaced while the page is read again. */
+  const [toast, setToast] = useState<LimitToast | null>(null);
+  const [openLimit, setOpenLimit] = useState<string | null>(null);
+  const version = useRef(0);
+  const readVersion = data?.kind === "ready" ? data.version : null;
+  useEffect(() => {
+    if (readVersion !== null) version.current = readVersion;
+  }, [readVersion]);
   const settled = data !== null && (data.kind !== "ready" || data.period.period === period);
   // DS-01 FR 7: the cards of the top row show a skeleton in their shape until the budget is read.
   const loading = result.state === "loading" || (data !== null && !settled);
@@ -208,12 +216,30 @@ function BudgetPageBody({ today }: { today: string }) {
                   view={data}
                   plan={data.period.mode === "future"}
                   onChanged={reload}
+                  onToast={setToast}
+                  openLimit={openLimit}
+                  onOpenLimit={setOpenLimit}
                 />
               </>
             )}
           </PlanRegion>
         </PlanGrid>
       </PageTabs>
+      {toast ? (
+        <Toast
+          key={toast.key}
+          text={toast.text}
+          action={{
+            label: t("planning.budget.limit.undo"),
+            onAction: () => {
+              setToast(null);
+              toast.undo(version.current);
+            },
+          }}
+          closeLabel={t("shell.close")}
+          onDismiss={() => setToast(null)}
+        />
+      ) : null}
     </AppLayout>
   );
 }
