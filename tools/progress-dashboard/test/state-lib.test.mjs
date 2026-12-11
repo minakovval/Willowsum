@@ -761,6 +761,24 @@ describe('release card «Рядки наперед» → dev rows of a release w
     assert.equal(L.parseSp('не оцінено'), null);
     assert.equal(L.parseSp('≈ 52–56 (…)') != null, true);
   });
+  it('SP «≈ N (P10 … · P90 …; …)» is N: the numbers in the note never count (main-flows, owner 2026-12-11)', () => {
+    assert.equal(L.parseSp('≈ 117 (P10 73 · P90 171; з них ≈ 9 SP — рядки 11–13 хвилі 6)'), 117);
+    assert.equal(L.parseSp('~40'), 40);
+    assert.equal(L.parseSp('117 SP'), null, 'a word after the number is not a known form');
+  });
+  it('items: the first number of the cell, not every digit glued together', () => {
+    assert.equal(L.parseCount('≈ 350 (орієнтир: 175 нових AC чернетки, FR і EC за оцінкою)'), 350);
+    assert.equal(L.parseCount('~390'), 390);
+    assert.equal(L.parseCount('1 вимога (DS-24)'), 1);
+    assert.equal(L.parseCount('1 200 пунктів'), 1200);
+    assert.equal(L.parseCount('після брифу'), null);
+  });
+  it('releases.md: no release reads above 1 000 SP or 2 000 items', () => {
+    for (const r of L.parseReleases(read('docs/plans/releases.md'))) {
+      assert.ok((L.parseSp(r.sp) ?? 0) < 1000, `${r.key}: SP ${r.sp}`);
+      assert.ok((L.parseCount(r.items) ?? 0) < 2000, `${r.key}: items ${r.items}`);
+    }
+  });
   it('releases.md: ui-base is «у розробці» and its SP reads as 54', () => {
     const r = L.parseReleases(read('docs/plans/releases.md')).find((x) => x.key === 'ui-base');
     assert.equal(L.parseSp(r.sp), 54);

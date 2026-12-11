@@ -153,14 +153,22 @@ function releaseKeysIn(t, match) {
 }
 export const qIdsIn = (t) => t.match(/Q-\d{3}/g) ?? [];
 
-// SP cell of releases.md: a bare number, or «≈ A–B (…)» read as the midpoint of the range; anything else → null.
+// SP cell of releases.md: a bare number, «≈ A–B (…)» read as the midpoint of the range, or «≈ N (P10 … · P90 …)»
+// read as N (the P50); anything else → null. Only the leading number counts: the note in brackets never adds to it.
 export function parseSp(s) {
   const t = String(s ?? '').replace(/[\u00a0\u202f]/g, ' ').trim();
   if (/^\d+$/.test(t)) return Number(t);
-  const m = t.match(/^≈?\s*(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)/u);
+  const m = t.match(/^[≈~]?\s*(\d+(?:[.,]\d+)?)(?:\s*[–-]\s*(\d+(?:[.,]\d+)?))?(?=\s*(?:\(|$))/u);
   if (!m) return null;
-  const [a, b] = [m[1], m[2]].map((x) => Number(x.replace(',', '.')));
+  const [a, b] = [m[1], m[2] ?? m[1]].map((x) => Number(x.replace(',', '.')));
   return (a + b) / 2;
+}
+// Items cell of releases.md («~390», «≈ 350 (орієнтир: 175 нових AC …)», «1 вимога (DS-24)»): the first number only,
+// with a space as a thousands separator («1 200»); no number → null. Gluing every digit of the cell together made
+// «≈ 350 (… 175 …)» read as 350 175 items (owner, 2026-12-11: «250 695 SP перед ним у черзі»).
+export function parseCount(s) {
+  const m = String(s ?? '').replace(/[\u00a0\u202f]/g, ' ').match(/\d{1,3}(?: \d{3})+(?!\d)|\d+/u);
+  return m ? Number(m[0].replace(/ /g, '')) || null : null;
 }
 // Rows of the release card's «Рядки наперед» table (# / Рядок / PR / SP): dev rows for a release that has no wave
 // rows. «не робимо» and «не оцінено» rows do not count. A row is closed by a merged PR whose title starts with
