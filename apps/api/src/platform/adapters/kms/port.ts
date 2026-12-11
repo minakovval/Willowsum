@@ -5,19 +5,19 @@ import { defineProviderPort } from "../port.ts";
  * (OCI Vault in the deployed profile «Старт», infra/start/kms.tf) and never leaves it: the application sends a
  * space's 256-bit data key to be wrapped or unwrapped and keeps only the wrap. Each wrap is bound to its space by
  * `associatedData`, so the wrap of one space cannot be used for another. Outgoing fields are the minimum (FR 5 of
- * ARC-05): the master key's id, the data key or its wrap, and the space binding. Paths are the KMS's crypto and
+ * ARC-05): the master key's id and version, the data key or its wrap, and the space binding. Paths are the KMS's crypto and
  * management endpoints. Data keys and wraps are never logged.
  */
 export const KMS_PORT = defineProviderPort("key-management", {
   // Safe to repeat: wrapping has no side effect in the KMS (a repeat only gives another wrap of the same key).
   wrap: {
     idempotent: true,
-    fields: ["keyId", "plaintext", "associatedData.space"],
+    fields: ["keyId", "keyVersionId", "plaintext", "associatedData.space"],
     path: "20180608/encrypt",
   },
   unwrap: {
     idempotent: true,
-    fields: ["keyId", "ciphertext", "associatedData.space"],
+    fields: ["keyId", "keyVersionId", "ciphertext", "associatedData.space"],
     path: "20180608/decrypt",
   },
   currentVersion: { idempotent: true, fields: ["keyId"], path: "20180608/keys/{keyId}" },

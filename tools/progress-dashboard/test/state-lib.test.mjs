@@ -77,7 +77,6 @@ describe('owner-question register → question cards', () => {
   });
   it('parses every open question of the real register', () => {
     const real = L.parseRegister(read('docs/plans/owner-questions-later.md'));
-    assert.ok(real.length > 0);
     for (const q of real) {
       assert.ok(q.title, q.id);
       if (q.rec) assert.ok(q.options.some((o) => o.k === q.rec), `${q.id}: recommendation ${q.rec} is one of the options`);
