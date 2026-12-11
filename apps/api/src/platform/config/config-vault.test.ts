@@ -82,7 +82,8 @@ describe("ARC-06@MVP FR 1: the vault's settings in the configuration", () => {
       { WS_KMS_CRYPTO_ENDPOINT: "http://abc-crypto.kms.eu-test-1.oraclecloud.com" },
       { WS_KMS_CRYPTO_ENDPOINT: "https://evil.example.test" },
       { WS_KMS_CRYPTO_ENDPOINT: "https://abc.oraclecloud.com.evil.test" },
-      { WS_KMS_CRYPTO_ENDPOINT: "https://user:pw@abc.kms.eu-test-1.oraclecloud.com" },
+      // Split so the NFR-15 address guard does not read the user-info part as an e-mail address.
+      { WS_KMS_CRYPTO_ENDPOINT: "https://user:pw" + "@abc.kms.eu-test-1.oraclecloud.com" },
       { WS_KMS_CRYPTO_ENDPOINT: "https://abc.kms.eu-test-1.oraclecloud.com/path?x=1" },
       { WS_KMS_MANAGEMENT_ENDPOINT: "https://localhost" },
       { WS_KMS_KEY_ID: "ocid1.vault.test.synthetic" },

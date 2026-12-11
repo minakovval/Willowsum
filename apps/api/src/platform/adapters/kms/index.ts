@@ -62,5 +62,8 @@ export function keyManagement(
   if (where.keyFile !== undefined)
     return fileKeyManagement({ file: where.keyFile, create: where.createKeyFile !== false });
   if (where.realData) throw new RealDataKmsError();
+  // `live` mode outside staging and production (e.g. a mislabelled WS_TELEMETRY_ENVIRONMENT): neither the vault nor
+  // the fixed-label key, whose source is public — it fails closed (security reviews of #141 and #1519).
+  if (mode === "live") return unavailableKeyManagement();
   return KMS_IMPLEMENTATIONS.test();
 }

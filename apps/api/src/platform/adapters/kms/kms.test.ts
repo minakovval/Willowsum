@@ -67,9 +67,9 @@ describe("ARC-06@PoC FR 1: the KMS port", () => {
     await expect(localKeyManagement().wrap(randomBytes(16), { space: SPACE })).rejects.toThrow();
   });
 
-  it("ARC-06@PoC FR 1: live mode outside a deployed process is the local implementation; the vault is for deployed ones", async () => {
+  it("ARC-06@PoC FR 1: live mode outside a deployed process fails closed (no vault, no fixed-label key); test mode is local", async () => {
     const kms = keyManagement("live", noVault, { deployed: false });
-    expect(await kms.currentVersion()).toMatch(/^local-\d+$/);
+    await expect(kms.currentVersion()).rejects.toMatchObject({ kind: "unavailable" });
     const local = keyManagement("test", noVault, { deployed: false });
     expect(await local.currentVersion()).toMatch(/^local-\d+$/);
   });

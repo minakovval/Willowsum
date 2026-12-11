@@ -388,7 +388,7 @@ describe("ARC-06@MVP FR 1: the live KMS is chosen by configuration only in a dep
 
   it("ARC-06@MVP FR 1: live mode outside a deployed process never reads the vault's settings or reaches it", async () => {
     const kms = keyManagement("live", noVault, { deployed: false });
-    expect(await kms.currentVersion()).toMatch(/^local-\d+$/);
+    await expect(kms.currentVersion()).rejects.toMatchObject({ kind: "unavailable" });
     expect(() => keyManagement("live", noVault, { deployed: false, realData: true })).toThrow();
     expect(fake.requests).toEqual([]);
   });
