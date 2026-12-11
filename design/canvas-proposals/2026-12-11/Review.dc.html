@@ -19,60 +19,64 @@ a{color:#1d4e89}a:hover{color:#0b2545}
 .g{border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #e5e5e2;border-radius:8px;background:#fff;font:400 13px/18px Inter,sans-serif}
 .g th,.g td{border-bottom:1px solid #e5e5e2;border-right:1px solid #e5e5e2;padding:6px 8px;text-align:left;font-variant-numeric:tabular-nums}
 .g thead th{background:#f1f1ef;color:#566174;font-weight:500}
+/* ds-fix: CMP-26 таблиці, CMP-01 кнопки */
+table tbody td,table tbody th{border-bottom:0 !important}
+table tbody tr:not(.gap):not(.gh):not(.q):not(.pk):not(.hv):hover td{background:#fbfbfa}
+table thead tr:not(.sz) th{font:500 12px/16px Inter,sans-serif !important;letter-spacing:.08em !important;text-transform:uppercase !important;background:#fbfbfa !important}
+.btn,.btn2,.btn3{display:inline-flex;align-items:center;justify-content:center;height:36px !important;box-sizing:border-box;border-radius:8px;font:600 14px/20px Inter,sans-serif !important;white-space:nowrap;text-decoration:none;cursor:pointer}
+.btn{padding:0 16px !important;background:#0b2545;color:#f6f1e8 !important;border:0}
+.btn2{padding:0 14px !important;background:#fff;color:#1b2230 !important;border:1px solid #7b8494}
+.btn3{padding:0 12px !important;background:transparent;color:#1d4e89 !important;border:0}
+.btnt{display:inline-flex;align-items:center;gap:8px;height:36px;box-sizing:border-box;padding:0 16px;border-radius:8px;background:#e6ecf4;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:0}
+.sm{height:32px !important;font-size:13px !important}
+.seg{display:inline-flex;gap:2px;padding:3px;background:#f1f1ef;border-radius:8px}.sg{height:32px;display:inline-flex;align-items:center;padding:0 12px;border-radius:6px;font:500 13px/18px Inter,sans-serif;color:#566174;white-space:nowrap;cursor:pointer}.sg[aria-checked="true"]{background:#fff;color:#1b2230;box-shadow:0 1px 2px rgba(11,37,69,.08),0 1px 3px rgba(11,37,69,.06)}
 </style>
 </helmet>
 <div style="width:1280px;height:980px;box-sizing:border-box;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230;display:flex;flex-direction:column">
   <header style="height:64px;flex:none;background:#fff;border-bottom:1px solid #e5e5e2;display:flex;align-items:center;gap:24px;padding:0 32px">
-    <b style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Додати дані з файлів</b>
+    <b style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Імпорт даних</b>
     <ol style="display:flex;gap:16px;margin:0;padding:0;list-style:none;font:500 14px/20px Inter,sans-serif;color:#566174;flex:1">
-      <li>✓ Файли</li><li>✓ Рахунки</li><li>✓ Категорії</li><li style="color:#0b2545;font-weight:600">4 Перевірка</li><li>5 Готово</li>
+      <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:-3px;margin-right:6px"><circle cx="8" cy="8" r="8" fill="#27704c"/><path d="M4.75 8.25l2 2 4.5-4.75" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Файли<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — пройдено</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:-3px;margin-right:6px"><circle cx="8" cy="8" r="8" fill="#27704c"/><path d="M4.75 8.25l2 2 4.5-4.75" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Рахунки<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — пройдено</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:-3px;margin-right:6px"><circle cx="8" cy="8" r="8" fill="#27704c"/><path d="M4.75 8.25l2 2 4.5-4.75" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Категорії<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — пройдено</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li aria-current="step"><span style="color:#0b2545;font-weight:600">Перевірка</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li>Готово</li>
     </ol>
-    <a href="Entry.dc.html" aria-label="Закрити: чернетку збережено" style="font:400 24px/1 Inter,sans-serif;color:#566174;text-decoration:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center">×</a>
+    <a href="Entry.dc.html" aria-label="Закрити імпорт. Чернетку збережено, продовжите з цього кроку" title="Закрити імпорт. Продовжите з цього кроку — з «Транзакцій»" style="font:400 24px/1 Inter,sans-serif;color:#566174;text-decoration:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center">×</a>
   </header>
 
-  <main style="flex:1;min-height:0;overflow:auto;padding:24px 32px;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:24px;max-width:1200px;width:100%;box-sizing:border-box;margin:0 auto;align-content:start">
+  <main style="flex:1;min-height:0;overflow:auto;padding:24px 32px;display:flex;flex-direction:column;gap:12px;max-width:800px;width:100%;box-sizing:border-box;margin:0 auto;align-content:start">
     <section style="display:flex;flex-direction:column;gap:12px">
       <h1 style="margin:0;font:600 28px/34px 'Inter Tight',sans-serif;color:#0b2545">3 питання перед записом</h1>
       <p style="margin:0;font:400 16px/24px Inter,sans-serif;color:#566174">Решту 2 828 рядків прочитано без сумнівів. У кожному питанні вже обрано варіант системи — можна застосувати й так.</p>
 
       <article class="q" style="border-color:#1d4e89">
         <b style="font:600 16px/24px Inter,sans-serif">Дати: «03.04.2024» — це 3 квітня чи 4 березня?</b>
-        <span style="font:400 14px/20px Inter,sans-serif;color:#566174">2 812 з 2 840 дат читаються лише як день-місяць (є «25.03.2024»). Вибір системи — день-місяць.</span>
-        <div style="display:flex;gap:8px"><a class="ans" href="#" style="background:#eef2f7;border-color:#1d4e89">✓ День-місяць</a><a class="ans" href="#">Місяць-день</a></div>
+        <span style="font:400 14px/20px Inter,sans-serif;color:#566174">Ми вибрали 3 квітня: в інших рядках файлу є дати на кшталт «25.03.2024», де перше число може бути лише днем. Відповідь застосуємо до всіх 2 840 дат файлу.</span>
+        <div role="group" aria-label="Як читати дати"><div class="seg" role="radiogroup"><span class="sg" role="radio" aria-checked="true">3 квітня 2024</span><span class="sg" role="radio" aria-checked="false">4 березня 2024</span></div></div>
       </article>
 
       <article class="q">
-        <b style="font:600 16px/24px Inter,sans-serif">171 рядок таблиці збігається з випискою ··4417 за листопад</b>
-        <span style="font:400 14px/20px Inter,sans-serif;color:#566174">Дата ± 3 дні, та сама сума. Зіллємо: дата, сума й опис — з банку, категорія — з таблиці. 4 пари сумнівні (дві однакові кави в один день) — їх покажемо окремо.</span>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="ans" href="#" style="background:#eef2f7;border-color:#1d4e89">✓ Злити 167, 4 — на перевірку</a><a class="ans" href="#">Не зливати</a><a class="ans" href="#">Показати пари</a></div>
+        <b style="font:600 16px/24px Inter,sans-serif">171 транзакція з файлу вже є у Willowsum</b>
+        <span style="font:400 14px/20px Inter,sans-serif;color:#566174">Сума збігається (або відрізняється на копійки — заокруглення, курс), дата — не більше ніж на 3 дні. Щоб вони не порахувались двічі, залишимо ту, що вже є, і додамо до неї категорію з файлу, якщо її там немає.</span>
+        <ul style="margin:0;padding:0 0 0 18px;font:400 14px/22px Inter,sans-serif;color:#1b2230">
+          <li>120 — з виписки картки ··4417 за листопад</li>
+          <li>38 — з виписки рахунку ··8812 за жовтень–листопад</li>
+          <li>13 — додані вручну</li>
+        </ul>
+        <span style="font:400 14px/20px Inter,sans-serif;color:#566174">5 збігів не певні — наприклад, дві однакові кави в один день або сума різниться на 27 копійок. Їх покажемо окремо, вирішите самі.</span>
+        <div style="display:flex;gap:12px;align-items:center"><div class="seg" role="radiogroup"><span class="sg" role="radio" aria-checked="true">Залишити по одній · 166</span><span class="sg" role="radio" aria-checked="false">Залишити обидві</span></div><a class="btn2 sm" href="ReviewDupes5.dc.html">Порівняти пари</a></div>
       </article>
 
       <article class="q">
         <b style="font:600 16px/24px Inter,sans-serif">12 рядків без суми — пропустимо</b>
         <span style="font:400 14px/20px Inter,sans-serif;color:#566174">Порожня клітинка або «—». Ці рядки можна отримати файлом, виправити і завантажити ще раз.</span>
-        <div style="display:flex;gap:8px"><a class="ans" href="#">Завантажити 12 рядків</a></div>
+        <div style="font:400 14px/20px Inter,sans-serif;color:#1b2230;background:#fbfbfa;border:1px solid #e5e5e2;border-radius:8px;padding:8px 12px">Наприклад: рядок 418 «Ремонт телефона», 12.06.2024 — сума «—»</div>
+        <div><a class="btn2 sm" href="#">Завантажити 12 рядків</a></div>
       </article>
     </section>
 
-    <aside style="display:flex;flex-direction:column;gap:12px">
-      <h2 style="margin:0;font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Оригінал · рядки 1 203–1 206</h2>
-      <table class="g" style="width:100%">
-        <thead><tr><th scope="col" style="width:22%">Дата</th><th scope="col" style="width:34%">Опис</th><th scope="col" style="width:22%">Сума</th><th scope="col" style="width:22%">Категорія</th></tr></thead>
-        <tbody>
-          <tr><td>25.03.2024</td><td>Сільпо</td><td>−642,30</td><td>Продукти</td></tr>
-          <tr style="background:#eef2f7"><td><b>03.04.2024</b></td><td>Таксі</td><td>−180,00</td><td>Транспорт</td></tr>
-          <tr><td>04.04.2024</td><td>Зарплата</td><td>48 000,00</td><td>Зарплата</td></tr>
-          <tr><td>05.04.2024</td><td>Аптека</td><td>−312,90</td><td>Здоров'я</td></tr>
-        </tbody>
-      </table>
-      <p style="margin:0;font:400 13px/18px Inter,sans-serif;color:#566174">Показуємо лише рядки, про які питаємо. Увесь файл — <a href="#">відкрити оригінал</a>.</p>
-      <div style="background:#eef2f7;border-radius:8px;padding:12px 16px;font:400 14px/20px Inter,sans-serif">i Якщо питань немає, цей крок не показується: після «Категорій» — одразу «Застосувати».</div>
-    </aside>
+    <aside style="background:#eef2f7;border-radius:8px;padding:8px 14px;font:400 13px/18px Inter,sans-serif;color:#1b2230"><b style="font-weight:600">Нотатка прототипу.</b> Доказ для кожного питання — у самому питанні, кількома значеннями з файлу. Весь файл — посиланням «Відкрити файл», якщо треба. Якщо питань немає, цей крок не показується: після «Категорій» — одразу «Застосувати».</aside>
   </main>
 
-  <footer style="height:72px;flex:none;background:#fafaf8;border-top:1px solid #e5e5e2;display:flex;align-items:center;gap:16px;padding:0 32px">
-    <a class="btn2" href="Categories.dc.html">Назад</a>
-    <span style="flex:1;font:400 14px/20px Inter,sans-serif;color:#566174">Буде записано 2 843 транзакції у 4 рахунки · до запису нічого не змінюється</span>
+  <footer style="height:72px;flex:none;background:#fafaf8;border-top:1px solid #e5e5e2;display:flex;align-items:center;gap:12px;padding:0 32px">
+    <a class="btn2" href="Categories.dc.html">Назад</a><span style="flex:1;font:400 14px/20px Inter,sans-serif;color:#566174">Буде записано 2 828 транзакцій у 4 рахунки · до запису нічого не змінюється</span>
     <a class="btn" href="Result.dc.html">Застосувати</a>
   </footer>
 </div>

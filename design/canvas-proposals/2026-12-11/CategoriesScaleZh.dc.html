@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Категорії: групи без власних рядків</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d4e89}a:hover{color:#0b2545}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#0b2545;color:#f6f1e8;font:600 14px/20px Inter,sans-serif;text-decoration:none}
+.btn2{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#fff;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:1px solid #7b8494}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid #e5e5e2;border-radius:8px;font:400 14px/20px Inter,sans-serif;background:#fff;cursor:pointer}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;background:#fff}
+.bx{border:1px solid #e5e5e2;border-radius:8px}
+.res{font:400 13px/18px Inter,sans-serif;color:#566174}.res.ex{color:#27704c}
+.gh td{background:#fafaf8;padding-top:5px;padding-bottom:5px;font:400 14px/20px Inter,sans-serif}
+.ng{display:flex;gap:8px;align-items:center}.gl{flex:none;color:#566174;font:400 13px/18px Inter,sans-serif}
+.lnk{background:none;border:0;padding:0;color:#1d4e89;text-decoration:underline;font:500 14px/20px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+button.btn2{cursor:pointer}
+.cnt{color:#566174;font-variant-numeric:tabular-nums}
+.pk{display:flex;align-items:center;gap:8px;width:100%;height:36px;padding:0 10px;border:1px solid #7b8494;border-radius:8px;background:#fff;font:500 14px/20px Inter,sans-serif;color:#1b2230;cursor:pointer;text-align:left}
+.pk.on{border-color:#1d4e89;box-shadow:0 0 0 2px #c9d6e8}
+.pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pg{color:#566174;font-weight:400}
+.chev{color:#566174}
+.badge{font:600 11px/16px Inter,sans-serif;color:#1d4e89;background:#eef2f7;border-radius:4px;padding:0 6px;text-transform:uppercase;letter-spacing:.02em}
+.gh.warn td{background:#fbf3e8}
+tr.w td:first-child{box-shadow:inset 3px 0 0 #c7832a}
+.pop{position:absolute;z-index:5;top:46px;left:12px;right:12px;background:#fff;border:1px solid #e5e5e2;border-radius:8px;box-shadow:0 8px 24px rgba(11,37,69,.14);padding:8px;display:flex;flex-direction:column;gap:2px;font:400 14px/20px Inter,sans-serif}
+.srch{height:32px;border:1px solid #7b8494;border-radius:6px;padding:0 10px;font:400 14px/20px Inter,sans-serif;margin-bottom:4px}
+.ph{font:500 12px/16px Inter,sans-serif;color:#566174;padding:6px 8px 2px}
+.po{display:flex;justify-content:space-between;padding:6px 8px;border-radius:6px}.po span{color:#566174;font-size:13px}.po.sel{background:#eef2f7;font-weight:500}
+.sep{height:1px;background:#e5e5e2;margin:4px 0}
+.lw{flex:1;min-height:0;overflow:auto;border:1px solid #e5e5e2;border-radius:8px;background:#fff}
+.tfx{display:flex;justify-content:space-between;gap:16px;margin-top:-1px;padding:8px 12px;border:1px solid #e5e5e2;border-radius:0 0 8px 8px;background:#fafaf8;font:400 13px/18px Inter,sans-serif;color:#566174}.tf b{color:#1b2230;font-weight:600}
+.lw .t{width:100%}
+.lw .t thead th{position:sticky;top:0;z-index:3}
+.lw .gh td{position:sticky;top:33px;z-index:2}
+.pk.qt{border-color:transparent;background:transparent}.pk.qt:hover{border-color:#7b8494;background:#fff}
+.tabs{display:flex;gap:8px;font:500 14px/20px Inter,sans-serif}
+.tab{height:36px;box-sizing:border-box;display:inline-flex;align-items:center;padding:0 14px;border-radius:999px;color:#566174;cursor:pointer;white-space:nowrap}.tab.on{background:#f1f1ef;color:#0b2545;font-weight:600}.tab b{font:500 12px/16px Inter,sans-serif;font-variant-numeric:tabular-nums;margin-left:6px}
+.tab.wn::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#c7832a;margin-right:6px}
+.srch2{height:36px;width:300px;border:1px solid #7b8494;border-radius:8px;padding:0 12px;font:400 14px/20px Inter,sans-serif;box-sizing:border-box;margin-left:auto}
+.lay{flex:1;min-height:0;display:grid;grid-template-columns:330px minmax(0,1fr);gap:20px}
+.side{display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0}
+.tot{background:#fff;border:1px solid #e5e5e2;border-radius:8px;padding:12px 14px;font:400 13px/18px Inter,sans-serif;color:#566174}
+.tot .big{font:600 22px/28px 'Inter Tight',sans-serif;color:#0b2545}
+.card{display:block;text-align:left;width:100%;background:#fff;border:1px solid #e5e5e2;border-radius:8px;padding:10px 12px;font:400 13px/18px Inter,sans-serif;color:#1b2230;cursor:pointer}
+.card.on{border-color:#0b2545;box-shadow:inset 3px 0 0 #0b2545}
+.card .hd{display:flex;align-items:baseline;gap:6px;font:600 14px/20px Inter,sans-serif;color:#0b2545}
+.card .hd .n{margin-left:auto;font-variant-numeric:tabular-nums}
+.card.wn .hd::before{content:"";width:8px;height:8px;border-radius:50%;background:#c7832a;align-self:center}
+.card .sub{color:#566174;margin-top:2px}
+.card ul{margin:4px 0 0;padding:0;list-style:none;color:#1b2230}.card li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.mini span{font:400 12px/16px Inter,sans-serif;border:1px solid #e5e5e2;border-radius:999px;padding:1px 8px;background:#fafaf8}
+.main2{display:flex;flex-direction:column;gap:10px;min-height:0}
+.srch3{height:36px;border:1px solid #7b8494;border-radius:8px;padding:0 12px;font:400 14px/20px Inter,sans-serif;box-sizing:border-box;width:100%}
+.ty{display:inline-block;font:500 12px/16px Inter,sans-serif;padding:2px 8px;border-radius:999px;border:1px solid #e5e5e2;background:#fafaf8;color:#1b2230;white-space:nowrap}.ty.wn{border-color:#e7c79d;background:#fbf3e8;color:#7a4505}.ty.mu{color:#566174}
+.st{font-weight:600;color:#1b2230}.st.wn{color:#7a4505}.st.wn::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#c7832a;margin-right:5px;vertical-align:1px}
+.bdg{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:4px;font:500 11px/16px Inter,sans-serif;white-space:nowrap;margin-right:8px;flex:none;min-width:92px;box-sizing:border-box}.bdg.at{color:#7a4505;background:#fbf3e8}.bdg.in{color:#1d4e89;background:#eef2f7}.bdg.ne{color:#566174;background:#f1f1ef}.bdg.ok{color:#27704c;background:#e9f3ee}
+.wq{font-weight:600;color:#7a4505}
+.why{font:400 13px/18px Inter,sans-serif;color:#566174;margin-top:2px}
+.arr{color:#7b8494;text-align:center}
+.tag{font:500 12px/16px Inter,sans-serif;color:#566174;white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.grp{display:flex;flex-direction:column;gap:6px;font:400 14px/20px Inter,sans-serif}
+.c.cm{cursor:pointer;color:#1d4e89;background:#fff;border-style:dashed;border-color:#9db2c8}.c.cm:hover{background:#eef2f7}
+.gt{display:inline-block;font:500 11px/16px Inter,sans-serif;color:#566174;border:1px solid #e5e5e2;border-radius:4px;padding:0 5px;margin-right:6px;vertical-align:1px}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0;padding:0;list-style:none}
+.c{padding:4px 10px;border:1px solid #e5e5e2;border-radius:999px;background:#fff;font:500 13px/18px Inter,sans-serif;color:#1b2230}
+.c span{color:#566174;font-weight:400;font-variant-numeric:tabular-nums}
+.c.n{border-color:#1d4e89;background:#eef2f7}
+.t th,.t td{border-bottom:1px solid #e5e5e2;padding:6px 12px;text-align:left;vertical-align:middle;font:400 14px/20px Inter,sans-serif}
+.t thead th{position:sticky;top:0;z-index:1;font:500 13px/16px Inter,sans-serif;color:#566174;background:#fafaf8}
+.t tbody th{font-weight:500}
+.t td.n{font-variant-numeric:tabular-nums;text-align:right}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.ok{color:#27704c;font-weight:600}.q{color:#7a4505;font-weight:600}
+.tab.on{background:#f1f1ef;color:#0b2545;font-weight:600}
+.sbtn{display:inline-flex;align-items:center;height:32px;padding:0 10px;border-radius:8px;border:1px solid #7b8494;background:#fff;color:#0b2545;font:600 13px/16px Inter,sans-serif;text-decoration:none;white-space:nowrap}
+.to{height:32px;width:100%;border:1px solid #7b8494;border-radius:8px;padding:0 10px;font:500 14px/20px Inter,sans-serif;color:#1b2230;box-sizing:border-box}
+.si{margin-left:4px}
+/* ds-fix: CMP-26 таблиці, CMP-01 кнопки */
+table tbody td,table tbody th{border-bottom:0 !important}
+table tbody tr:not(.gap):not(.gh):not(.q):not(.pk):not(.hv):hover td{background:#fbfbfa}
+table thead tr:not(.sz) th{font:500 12px/16px Inter,sans-serif !important;letter-spacing:.08em !important;text-transform:uppercase !important;background:#fbfbfa !important}
+.btn,.btn2,.btn3{display:inline-flex;align-items:center;justify-content:center;height:36px !important;box-sizing:border-box;border-radius:8px;font:600 14px/20px Inter,sans-serif !important;white-space:nowrap;text-decoration:none;cursor:pointer}
+.btn{padding:0 16px !important;background:#0b2545;color:#f6f1e8 !important;border:0}
+.btn2{padding:0 14px !important;background:#fff;color:#1b2230 !important;border:1px solid #7b8494}
+.btn3{padding:0 12px !important;background:transparent;color:#1d4e89 !important;border:0}
+.btnt{display:inline-flex;align-items:center;gap:8px;height:36px;box-sizing:border-box;padding:0 16px;border-radius:8px;background:#e6ecf4;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:0}
+.sm{height:32px !important;font-size:13px !important}
+</style>
+</helmet>
+<div style="width:1280px;height:1160px;box-sizing:border-box;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230;display:flex;flex-direction:column">
+  <header style="height:64px;flex:none;background:#fff;border-bottom:1px solid #e5e5e2;display:flex;align-items:center;gap:24px;padding:0 32px">
+    <b style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Імпорт даних</b>
+    <ol style="display:flex;gap:16px;margin:0;padding:0;list-style:none;font:500 14px/20px Inter,sans-serif;color:#566174;flex:1">
+      <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:-3px;margin-right:6px"><circle cx="8" cy="8" r="8" fill="#27704c"/><path d="M4.75 8.25l2 2 4.5-4.75" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Файли<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — пройдено</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:-3px;margin-right:6px"><circle cx="8" cy="8" r="8" fill="#27704c"/><path d="M4.75 8.25l2 2 4.5-4.75" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Рахунки<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — пройдено</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li aria-current="step"><span style="color:#0b2545;font-weight:600">Категорії</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li>Перевірка<span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li>Готово</li>
+    </ol>
+    <a href="Entry.dc.html" aria-label="Закрити імпорт. Чернетку збережено, продовжите з цього кроку" title="Закрити імпорт. Продовжите з цього кроку — з «Транзакцій»" style="font:400 24px/1 Inter,sans-serif;color:#566174;text-decoration:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center">×</a>
+  </header>
+  <main style="flex:1;min-height:0;overflow:hidden;padding:20px 32px;display:flex;flex-direction:column;gap:12px;max-width:1200px;width:100%;box-sizing:border-box;margin:0 auto">
+    <div><h1 style="margin:0;font:600 28px/34px 'Inter Tight',sans-serif;color:#0b2545">Ваші категорії</h1>
+      <p style="margin:4px 0 0;font:400 14px/20px Inter,sans-serif;color:#566174">11 920 з 12 400 транзакцій у файлі вже мають категорію. Ми перенесемо їх і позначимо «з файлу».</p></div>
+    <sc-if value="{{keep}}" hint-placeholder-val="{{ true }}">
+    <h2 style="margin:0;font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">182 категорії у файлі → 157 у Willowsum <span style="font:400 14px/20px Inter,sans-serif;color:#566174">· 132 наявні, 25 нових, з них 9 — у новій групі «Діти» · 480 транзакцій без категорії — у «До розбору»</span></h2>
+    <p style="margin:0;font:400 14px/20px Inter,sans-serif;color:#1b2230"><b>Без змін · 25</b> <span style="color:#566174">— така сама назва у Willowsum, рішення не потрібне:</span></p>
+    <ul class="chips" style="margin-top:-8px"><li class="c">Інше <span class="cnt">(300)</span></li><li class="c">Зарплата <span class="cnt">(289)</span></li><li class="c">Транспорт <span class="cnt">(278)</span></li><li class="c">Зв'язок <span class="cnt">(267)</span></li><li class="c">Розваги <span class="cnt">(256)</span></li><li class="c">Краса <span class="cnt">(245)</span></li><li class="c">Освіта <span class="cnt">(234)</span></li><li class="c">Кава <span class="cnt">(58)</span></li><li><button type="button" class="c cm" aria-label="Показати ще 17 категорій без змін">ще 17 <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle"><path d="M3.5 4.75L6 7.25l2.5-2.5" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li></ul>
+    <div style="display:flex;align-items:center;gap:12px"><div class="tabs" role="tablist" aria-label="Показати"><span role="tab" class="tab on" aria-selected="true">Усі <b>157</b></span><span role="tab" class="tab wn" aria-selected="false">Перевірте <b>31</b></span><span role="tab" class="tab" aria-selected="false">Об'єднуємо <b>132</b></span><span role="tab" class="tab" aria-selected="false">Нові <b>26</b></span></div><input class="srch2" style="width:420px" placeholder="Знайти у списку: назва з файлу або категорія Willowsum" aria-label="Знайти у списку: назва з файлу або категорія Willowsum" title="Пошук з'являється, коли в списку від 40 рядків"></div>
+    <div class="lw">
+      <table class="t">
+        <thead><tr><th scope="col" style="width:46%">У файлі</th><th scope="col" style="width:12%;text-align:right"><a href="#" style="color:inherit;text-decoration:none">Транзакцій<svg class="si" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M3.5 7.5L6 10l2.5-2.5" stroke="currentColor" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></a></th><th scope="col" style="width:4%"><span class="sr">стрілка</span></th><th scope="col" style="width:37%">У Willowsum</th></tr></thead>
+        <tbody>
+          <tr><td><b>Переказ</b><div class="why"><b class="wq">Перевірте:</b> Пропонуємо як перекази між вашими рахунками — вони не рахуються у витратах. Якщо тут платежі іншим людям, виберіть категорію</div></td><td class="n">1 960</td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td><button type="button" class="pk"><span class="bdg at"><span aria-hidden="true">!</span> Об'єднуємо</span><span class="pn">⇄ Перекази між рахунками</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr><td><span class="pg">Їжа ›</span> <b>Продукти</b><div class="why">Разом з «продукти»</div></td><td class="n">120</td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td><button type="button" class="pk" aria-haspopup="listbox"><span class="bdg ne"><span aria-hidden="true">•</span> Об'єднуємо</span><span class="pn"><span class="pg">Їжа ›</span> Продукти</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr><td><span class="pg">Їжа ›</span> <b>Кафе</b><div class="why">Разом з «Кафе і ресторани» — схоже  перейменували</div></td><td class="n">90</td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td><button type="button" class="pk" aria-haspopup="listbox"><span class="bdg ne"><span aria-hidden="true">•</span> Об'єднуємо</span><span class="pn"><span class="pg">Їжа ›</span> Кафе і ресторани</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr><td><span class="pg">Діти ›</span> <b>Садок</b><div class="why">Групи «Діти» у Willowsum немає — створимо разом з категорією</div></td><td class="n">60</td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td><button type="button" class="pk" aria-haspopup="listbox"><span class="bdg in"><span aria-hidden="true">i</span> Нова</span><span class="pn"><span class="pg">Діти ›</span> Садок</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr><td><span class="pg">Домогосподарство ›</span> <b>Тварини</b><div class="why">Групи «Домогосподарство» немає, схожа — «Дім»</div></td><td class="n">58</td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td><button type="button" class="pk" aria-haspopup="listbox"><span class="bdg in"><span aria-hidden="true">i</span> Нова</span><span class="pn"><span class="pg">Дім ›</span> Тварини</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr><td><span class="pg">Домогосподарство ›</span> <b>Благодійність</b></td><td class="n">56</td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td><button type="button" class="pk" aria-haspopup="listbox"><span class="bdg in"><span aria-hidden="true">i</span> Нова</span><span class="pn"><span class="pg">Інше ›</span> Благодійність</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr><td colspan="4" style="color:#566174;font:400 13px/18px Inter,sans-serif;padding:6px 12px;background:repeating-linear-gradient(45deg,#f6f1e6,#f6f1e6 6px,#fbf8f1 6px,#fbf8f1 12px);border-top:1px dashed #c9b990;border-bottom:1px dashed #c9b990"><b style="font-weight:600">Лише для прототипу:</b> тут пропущено 138 рядків (від 40 до 4 транзакцій), щоб на дошці було видно і початок, і кінець списку. У продукті цього рядка немає — список повний і прокручується.</td></tr>
+          <tr><td><span class="pg">Їжа ›</span> <b>продукти</b><div class="why">Разом з «Продукти»: різний регістр</div></td><td class="n">3</td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td><button type="button" class="pk" aria-haspopup="listbox"><span class="bdg ne"><span aria-hidden="true">•</span> Об'єднуємо</span><span class="pn"><span class="pg">Їжа ›</span> Продукти</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr><td><b>Подарунок</b><div class="why">Схожа назва</div></td><td class="n">3</td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td><button type="button" class="pk" aria-haspopup="listbox"><span class="bdg ne"><span aria-hidden="true">•</span> Об'єднуємо</span><span class="pn"><span class="pg">Інше ›</span> Подарунки</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr><td><span class="pg">Домогосподарство ›</span> <b>Хімчистка</b><div class="why"><b class="wq">Перевірте:</b> нічого схожого, тому в «Інше»</div></td><td class="n">3</td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td><button type="button" class="pk" aria-haspopup="listbox"><span class="bdg at"><span aria-hidden="true">!</span> Об'єднуємо</span><span class="pn">Інше</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr><td><b>Квіти</b><div class="why">Ті самі магазини</div></td><td class="n">2</td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td><button type="button" class="pk" aria-haspopup="listbox"><span class="bdg ne"><span aria-hidden="true">•</span> Об'єднуємо</span><span class="pn"><span class="pg">Інше ›</span> Подарунки</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr><td><span class="pg">Транспорт ›</span> <b>Штраф</b><div class="why">Схожа назва</div></td><td class="n">1</td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td><button type="button" class="pk" aria-haspopup="listbox"><span class="bdg ne"><span aria-hidden="true">•</span> Об'єднуємо</span><span class="pn"><span class="pg">Транспорт ›</span> Авто</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+          <tr><td><span class="pg">Транспорт ›</span> <b>Ремонт велосипеда</b><div class="why">Схожої немає</div></td><td class="n">1</td><td class="arr" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M2.5 6h7M7 3.5L9.5 6 7 8.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></td><td><button type="button" class="pk" aria-haspopup="listbox"><span class="bdg in"><span aria-hidden="true">i</span> Нова</span><span class="pn"><span class="pg">Транспорт ›</span> Велосипед</span><span class="chev" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M5.5 6.75L8 9.25l2.5-2.5" stroke="#566174" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <aside style="background:#eef2f7;border-radius:8px;padding:8px 14px;font:400 13px/18px Inter,sans-serif;color:#1b2230"><b style="font-weight:600">Нотатка прототипу: 150+ рядків, групи з файлу — лише в шляху.</b> Рішення — лише в рядках категорій: «Нова в групі …», «Об’єднати з …» або «Без категорії»; транзакції прив’язані до категорій, тож окремого рішення для групи немає. Група з файлу — лише частина шляху ліворуч («Діти › Садок»). Нову групу створюємо, лише якщо в неї потрапляє хоча б одна нова категорія; якщо категорія лягає в наявну групу («Дім › Тварини») — з групами нічого не робимо. У меню «Нова в групі …» нова група з файлу стоїть першою, далі наявні. Підсумок над списком каже, скільки нових категорій потрапить у нову групу. Верх сторінки і «Назад / Далі» закріплені, прокручується лише таблиця.</aside>
+    </sc-if>
+    <sc-if value="{{drop}}" hint-placeholder-val="{{ false }}">
+      <div style="border:1px solid #e5e5e2;border-radius:8px;background:#fff;padding:20px 24px;display:flex;flex-direction:column;gap:10px;max-width:720px">
+        <h2 style="margin:0;font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Категорії з файлу не переносимо</h2>
+        <ul style="margin:0;padding-left:20px;font:400 16px/24px Inter,sans-serif;color:#1b2230">
+          <li>Усі 2 840 транзакцій потраплять у «До розбору» без категорії.</li>
+          <li>Нових категорій не створимо; ваші 34 назви з файлу нікуди не підуть.</li>
+          <li>Розбирати доведеться вручну або правилами — на це піде більше часу.</li>
+        </ul>
+        <div><button type="button" class="btn2" onClick="{{pickKeep}}">Усе ж перенести категорії</button></div>
+      </div>
+    </sc-if>
+  </main>
+  <footer style="height:72px;flex:none;background:#fafaf8;border-top:1px solid #e5e5e2;display:flex;align-items:center;gap:12px;padding:0 32px">
+    <a class="btn2" href="Accounts.dc.html">Назад</a><span style="flex:1;font:400 14px/20px Inter,sans-serif;color:#566174">{{footer}}</span>
+    <sc-if value="{{keep}}" hint-placeholder-val="{{ true }}"><button type="button" class="btn2" onClick="{{pickDrop}}">Імпортувати без категорій</button></sc-if> <a class="btn" href="Review.dc.html">Далі: перевірка</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1160}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { drop: false }; }
+  renderVals() {
+    const on = 'border-color:#1d4e89;background:#eef2f7';
+    const d = this.state.drop;
+    return {
+      keep: !d, drop: d, keepStyle: d ? '' : on, dropStyle: d ? on : '',
+      pickKeep: () => this.setState({ drop: false }),
+      pickDrop: () => this.setState({ drop: true }),
+      footer: d ? 'Категорії з файлу не переносимо · 2 840 транзакцій — у «До розбору»' : 'Нових категорій у Willowsum: 25 · перекази: 1 960 транзакцій',
+    };
+  }
+}
+</script>
+</body>
+</html>

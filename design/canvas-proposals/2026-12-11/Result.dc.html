@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<title>Крок 5: готово</title>
+<title>Імпорт · Готово</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -17,14 +17,66 @@ a{color:#1d4e89}a:hover{color:#0b2545}
 .tile{background:#fff;border:1px solid #e5e5e2;border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:4px}
 .tv{font:600 28px/32px 'Inter Tight',sans-serif;color:#0b2545;font-variant-numeric:tabular-nums}
 .tl{font:400 14px/20px Inter,sans-serif;color:#566174}
+.td{font:400 13px/18px Inter,sans-serif;color:#1b2230;margin-top:4px;flex:1}
+.tk-old{font:500 13px/18px Inter,sans-serif;margin-top:8px}
 .todo{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #e5e5e2;font:400 14px/20px Inter,sans-serif}
+
+.tile{position:relative;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.tile:hover{border-color:#7b8494}
+.tile .cv{position:absolute;top:16px;right:16px;color:#7b8494;transition:transform .15s}
+.tile.on{border-color:#0b2545;box-shadow:inset 0 0 0 1px #0b2545}
+.tile.on .cv{transform:rotate(180deg);color:#0b2545}
+.pn{flex-shrink:0;background:#fff;border:1px solid #e5e5e2;border-radius:8px;display:flex;flex-direction:column;min-height:0}
+.pnh{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #e5e5e2;font:500 14px/20px Inter,sans-serif;color:#566174}
+.pnh .sp{flex:1}
+.pnh .srch{height:36px;box-sizing:border-box;width:340px;border:1px solid #7b8494;border-radius:8px;padding:0 12px;display:flex;align-items:center;color:#7b8494;font:400 14px/20px Inter,sans-serif}
+.pt{display:flex;gap:8px;padding:12px 16px 0}
+.pti{height:32px;box-sizing:border-box;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;font:500 13px/18px Inter,sans-serif;color:#566174}
+.pti.on{background:#f1f1ef;color:#0b2545;font-weight:600}.pti b{font:500 12px/16px Inter,sans-serif;margin-left:6px}
+.sc{overflow:auto;min-height:0}
+.y{width:100%;border-collapse:collapse;font:400 14px/20px Inter,sans-serif;font-variant-numeric:tabular-nums}
+.y th{position:sticky;top:0;background:#fbfbfa;text-align:left;font:500 12px/16px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#566174;padding:10px 16px;border-bottom:1px solid #e5e5e2}
+.y td{height:44px;padding:0 16px;border-bottom:1px solid #f1f1ef;color:#1b2230}
+.y .r{text-align:right}.y .m{color:#566174}
+.gap td{background:repeating-linear-gradient(135deg,#fbfbfa 0 8px,#f1f1ef 8px 16px);color:#566174;font:400 13px/18px Inter,sans-serif;text-align:center;height:36px}
+.kt{position:relative;box-sizing:border-box;height:132px;padding:16px;border:1px solid #e5e5e2;border-radius:8px;background:#fff;display:flex;flex-direction:column;gap:4px;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.kt:hover{border-color:#1b2230}
+.kt{padding-bottom:26px !important}
+.kt:focus-visible{outline:3px solid #1d4e89;outline-offset:2px}
+.kt .kl{display:flex;align-items:center;gap:6px;font:500 13px/18px Inter,sans-serif;color:#566174}
+.kt .kv{font:600 24px/30px 'Inter Tight',sans-serif;color:#1b2230;font-variant-numeric:tabular-nums}
+.kt .kc{font:500 14px/20px Inter,sans-serif;color:#566174}
+.kt .cv{position:absolute;top:17px;right:16px;color:#566174}
+.kt[aria-expanded="true"]{border-color:#1b2230}
+.kt[aria-expanded="true"] .cv{transform:rotate(180deg);color:#1b2230}
+.cl{display:grid;grid-template-columns:28px minmax(0,1fr) 120px 150px;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #e5e5e2;font:400 14px/20px Inter,sans-serif}
+.cl:last-child{border-bottom:0}.cl .no{width:24px;height:24px;border-radius:50%;border:0;background:#f1f1ef;display:inline-flex;align-items:center;justify-content:center;font:700 12px/1 Inter,sans-serif;color:#566174;box-sizing:border-box}
+.cl.dn .no{background:#27704c;color:#fff}.cl.dn .tt{color:#566174}.cl.cur{background:#eef2f7;margin:0 -20px;padding:10px 20px;border-radius:8px}.cl.cur .no{background:#0b2545;color:#f6f1e8}
+.cl .tt{font-weight:600}.cl .hn{display:block;font:400 13px/18px Inter,sans-serif;color:#566174;font-weight:400}.cl .ct{text-align:right;color:#566174;font-variant-numeric:tabular-nums}.cl .ac{text-align:right}
+/* ds-fix: CMP-26 таблиці, CMP-01 кнопки */
+table tbody td,table tbody th{border-bottom:0 !important}
+table tbody tr:not(.gap):not(.gh):not(.q):not(.pk):not(.hv):hover td{background:#fbfbfa}
+table thead tr:not(.sz) th{font:500 12px/16px Inter,sans-serif !important;letter-spacing:.08em !important;text-transform:uppercase !important;background:#fbfbfa !important}
+.btn,.btn2,.btn3{display:inline-flex;align-items:center;justify-content:center;height:36px !important;box-sizing:border-box;border-radius:8px;font:600 14px/20px Inter,sans-serif !important;white-space:nowrap;text-decoration:none;cursor:pointer}
+.btn{padding:0 16px !important;background:#0b2545;color:#f6f1e8 !important;border:0}
+.btn2{padding:0 14px !important;background:#fff;color:#1b2230 !important;border:1px solid #7b8494}
+.btn3{padding:0 12px !important;background:transparent;color:#1d4e89 !important;border:0}
+.btnt{display:inline-flex;align-items:center;gap:8px;height:36px;box-sizing:border-box;padding:0 16px;border-radius:8px;background:#e6ecf4;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:0}
+.sm{height:32px !important;font-size:13px !important}
+.kt .kv{margin-top:auto;align-self:flex-end;text-align:right;font-variant-numeric:tabular-nums}
+.kt .kc{align-self:flex-end;text-align:right}
+.kt .hb{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:32px;height:4px;border-radius:2px;background:#7b8494}
+.kt:hover{border-color:#1b2230}
+.kt[aria-expanded="true"]{height:153px;margin-bottom:-21px;padding-bottom:47px !important;border-bottom:0;border-radius:8px 8px 0 0;z-index:1}
+.kt[aria-expanded="true"] .hb{background:#0b2545;bottom:29px}
+.kt:focus-visible{outline:3px solid #1d4e89;outline-offset:2px}
 </style>
 </helmet>
 <div style="width:1280px;height:980px;box-sizing:border-box;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230;display:flex;flex-direction:column">
   <header style="height:64px;flex:none;background:#fff;border-bottom:1px solid #e5e5e2;display:flex;align-items:center;gap:24px;padding:0 32px">
-    <b style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Додати дані з файлів</b>
+    <b style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Імпорт даних</b>
     <ol style="display:flex;gap:16px;margin:0;padding:0;list-style:none;font:500 14px/20px Inter,sans-serif;color:#566174;flex:1">
-      <li>✓ Файли</li><li>✓ Рахунки</li><li>✓ Категорії</li><li>✓ Перевірка</li><li style="color:#0b2545;font-weight:600">5 Готово</li>
+      <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:-3px;margin-right:6px"><circle cx="8" cy="8" r="8" fill="#27704c"/><path d="M4.75 8.25l2 2 4.5-4.75" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Файли<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — пройдено</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:-3px;margin-right:6px"><circle cx="8" cy="8" r="8" fill="#27704c"/><path d="M4.75 8.25l2 2 4.5-4.75" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Рахунки<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — пройдено</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:-3px;margin-right:6px"><circle cx="8" cy="8" r="8" fill="#27704c"/><path d="M4.75 8.25l2 2 4.5-4.75" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Категорії<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — пройдено</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:-3px;margin-right:6px"><circle cx="8" cy="8" r="8" fill="#27704c"/><path d="M4.75 8.25l2 2 4.5-4.75" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Перевірка<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — пройдено</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li aria-current="step"><span style="color:#0b2545;font-weight:600">Готово</span></li>
     </ol>
     <a href="Entry.dc.html" aria-label="Закрити і повернутися до «Транзакцій»" style="font:400 24px/1 Inter,sans-serif;color:#566174;text-decoration:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center">×</a>
   </header>
@@ -37,36 +89,20 @@ a{color:#1d4e89}a:hover{color:#0b2545}
     </div>
 
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px">
-      <div class="tile"><span class="tv">2 843</span><span class="tl">транзакції · січ. 2023 – лист. 2025</span></div>
-      <div class="tile"><span class="tv">4</span><span class="tl">рахунки створено</span></div>
-      <div class="tile"><span class="tv">21</span><span class="tl">категорія створена · 9 збіглися</span></div>
-      <div class="tile"><span class="tv">198</span><span class="tl">переказів між вашими рахунками спаровано</span></div>
+      <button class="kt" aria-expanded="false" aria-controls="pn"><span class="kl"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h6" /></svg>Транзакцій записано</span><span class="kv">2 828</span><span class="kc">січ. 2023 – лист. 2025</span><span class="hb" aria-hidden="true"></span></button>
+      <button class="kt" aria-expanded="false" aria-controls="pn"><span class="kl"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="12" height="9" rx="2"/><path d="M2 7h12"/></svg>Рахунків створено</span><span class="kv">4</span><span class="kc">2 — без залишку</span><span class="hb" aria-hidden="true"></span></button>
+      <button class="kt" aria-expanded="false" aria-controls="pn"><span class="kl"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 2.5H13.5V7.5L7.5 13.5L2.5 8.5Z"/><circle cx="11" cy="5" r="0.8"/></svg>Категорій створено</span><span class="kv">6</span><span class="kc">19 збіглися · 1 нова група</span><span class="hb" aria-hidden="true"></span></button>
+      <button class="kt" aria-expanded="false" aria-controls="pn"><span class="kl"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h9l-2-2M13 11H4l2 2"/></svg>Переказів спаровано</span><span class="kv">198</span><span class="kc">16 — на підтвердження</span><span class="hb" aria-hidden="true"></span></button>
     </div>
 
-    <div style="display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:24px;align-items:start">
-      <section style="background:#fff;border:1px solid #e5e5e2;border-radius:8px;padding:8px 20px">
-        <h2 style="margin:12px 0 4px;font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Лишилось вирішити · 4 пункти</h2>
-        <div class="todo"><span>Перекази на підтвердження</span><a href="#">Пари · 16</a></div>
-        <div class="todo"><span>Сумнівні злиття з випискою ··4417</span><a href="#">Переглянути · 4</a></div>
-        <div class="todo"><span>Транзакції без категорії</span><a href="#">До розбору · 113</a></div>
-        <div class="todo" style="border-bottom:0"><span>Рахунки без залишку: Revolut EUR, Готівка</span><a href="#">Вказати залишок · 2</a></div>
-      </section>
-
-      <section style="background:#fff;border:1px solid #e5e5e2;border-radius:8px;padding:20px;display:flex;flex-direction:column;gap:10px">
-        <span style="font:500 13px/16px Inter,sans-serif;color:#566174;letter-spacing:.08em;text-transform:uppercase">Необов'язково</span>
-        <h2 style="margin:0;font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Розбирати нові транзакції так, як ви</h2>
-        <p style="margin:0;font:400 14px/20px Inter,sans-serif;color:#566174">Ми можемо вивести правила з ваших останніх 12 місяців. Це займе кілька хвилин вашого часу.</p>
-        <div style="display:flex;gap:12px;flex-wrap:wrap"><a class="btn2" href="Rules.dc.html">Подивитися правила</a><a href="#" style="align-self:center;font:500 14px/20px Inter,sans-serif">Пізніше</a></div>
-      </section>
-    </div>
-
-    <p style="margin:0;font:400 14px/20px Inter,sans-serif;color:#566174">Імпорт можна скасувати до 18 груд.: зникнуть 2 843 транзакції, 4 рахунки і 21 створена категорія. Ваші ручні зміни після імпорту ми покажемо перед скасуванням. <a href="Unfinished.dc.html">Скасувати імпорт</a></p>
+    <section style="background:#fff;border:1px solid #e5e5e2;border-radius:8px;padding:8px 20px 4px"><div style="display:flex;align-items:baseline;gap:12px;margin:12px 0 4px"><h2 style="flex:1;margin:0;font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Лишилось вирішити · 4 з 5</h2><span style="font:400 13px/18px Inter,sans-serif;color:#566174">У рекомендованому порядку: кожен пункт зменшує наступні</span></div><div class="cl dn"><span class="no" aria-label="Виконано"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:block"><path d="M2.75 6.25l2.25 2.25 4.25-4.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><span class="tt">Правила з історії</span><span class="hn">Прийнято 37 правил · поставили категорію 62 транзакціям</span></span><span class="ct"></span><span class="ac"><a href="RulesStep1.dc.html">Змінити</a></span></div><div class="cl cur"><span class="no">2</span><span><span class="tt">Перекази на підтвердження</span><span class="hn">Непідтверджений переказ рахується як витрата</span></span><span class="ct">16 пар</span><span class="ac"><a href="#">Підтвердити</a></span></div><div class="cl "><span class="no">3</span><span><span class="tt">Сумнівні злиття з випискою ··4417</span><span class="hn">Можливі дублі в сумах</span></span><span class="ct">4 пари</span><span class="ac"><a href="BankMergeDupes.dc.html">Переглянути</a></span></div><div class="cl "><span class="no">4</span><span><span class="tt">Рахунки без залишку</span><span class="hn">Revolut EUR і Готівка — без залишку баланс неточний</span></span><span class="ct">2 рахунки</span><span class="ac"><a href="#">Вказати залишок</a></span></div><div class="cl "><span class="no">5</span><span><span class="tt">Транзакції без категорії</span><span class="hn">Після правил лишиться близько 51 зі 113</span></span><span class="ct">≈ 51</span><span class="ac"><a href="ContextualTable2.dc.html">До розбору</a></span></div></section>
+    <aside style="background:#eef2f7;border-radius:8px;padding:8px 14px;font:400 13px/18px Inter,sans-serif;color:#1b2230"><b style="font-weight:600">Нотатка прототипу.</b> Плитки — KpiTile (CMP-70): висота 132 px, підпис з іконкою, значення 24/30, рядок під ним. Плитка-кнопка розгортає список на місці, як «˅» у сповіщенні (CMP-29): стрілка в куті, aria-expanded, наведення і відкритий стан — рамка ink, фокус-кільце 3 px. Відкрита одна за раз. Панель — таблиця CMP-26 лише з тим, що зробив цей імпорт; від 40 рядків — пошук і пігулки CMP-65, гортання всередині. Висота панелі — від плиток до низу вікна, мінімум 320 px (не фіксована): список видно цілком, гортається лише він; блоки нижче — під панеллю і видно, коли її згорнуто. Розгортання плитки — нове для CMP-70, його треба дописати до вимоги.</aside>
+    <p style="margin:0;font:400 14px/20px Inter,sans-serif;color:#566174">Імпорт можна відмінити до 18 груд.: зникнуть 2 828 транзакцій, 4 рахунки, 6 створених категорій і група «Діти». Ваші ручні зміни після імпорту ми покажемо перед відміною. <a href="Unfinished.dc.html">Відмінити імпорт</a></p>
   </main>
 
-  <footer style="height:72px;flex:none;background:#fafaf8;border-top:1px solid #e5e5e2;display:flex;align-items:center;gap:16px;padding:0 32px">
-    <a class="btn2" href="Files.dc.html">Додати ще файли</a>
-    <span style="flex:1"></span>
-    <a class="btn" href="Entry.dc.html">До транзакцій</a>
+  <footer style="height:72px;flex:none;background:#fafaf8;border-top:1px solid #e5e5e2;display:flex;align-items:center;gap:12px;padding:0 32px">
+    <span style="flex:1;font:400 14px/20px Inter,sans-serif;color:#566174">Можна вийти будь-коли — список чекатиме тут і на «Транзакціях»</span>
+    <a class="btn2" href="Files.dc.html">Додати ще файли</a> <a class="btn2" href="Entry.dc.html">Відкрити транзакції</a> <a class="btn" href="#">Далі: перекази · 16</a>
   </footer>
 </div>
 </x-dc>

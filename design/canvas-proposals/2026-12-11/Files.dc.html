@@ -18,21 +18,35 @@ a{color:#1d4e89}a:hover{color:#0b2545}
 .fact{font:400 14px/20px Inter,sans-serif;color:#566174}
 .badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px;border-radius:4px;font:500 13px/20px Inter,sans-serif}
 .opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid #e5e5e2;border-radius:8px;cursor:pointer;font:400 14px/20px Inter,sans-serif}
+/* ds-fix: CMP-26 таблиці, CMP-01 кнопки */
+table tbody td,table tbody th{border-bottom:0 !important}
+table tbody tr:not(.gap):not(.gh):not(.q):not(.pk):not(.hv):hover td{background:#fbfbfa}
+table thead tr:not(.sz) th{font:500 12px/16px Inter,sans-serif !important;letter-spacing:.08em !important;text-transform:uppercase !important;background:#fbfbfa !important}
+.btn,.btn2,.btn3{display:inline-flex;align-items:center;justify-content:center;height:36px !important;box-sizing:border-box;border-radius:8px;font:600 14px/20px Inter,sans-serif !important;white-space:nowrap;text-decoration:none;cursor:pointer}
+.btn{padding:0 16px !important;background:#0b2545;color:#f6f1e8 !important;border:0}
+.btn2{padding:0 14px !important;background:#fff;color:#1b2230 !important;border:1px solid #7b8494}
+.btn3{padding:0 12px !important;background:transparent;color:#1d4e89 !important;border:0}
+.btnt{display:inline-flex;align-items:center;gap:8px;height:36px;box-sizing:border-box;padding:0 16px;border-radius:8px;background:#e6ecf4;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:0}
+.sm{height:32px !important;font-size:13px !important}
 </style>
 </helmet>
 <div style="width:1280px;height:980px;box-sizing:border-box;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230;display:flex;flex-direction:column">
   <header style="height:64px;flex:none;background:#fff;border-bottom:1px solid #e5e5e2;display:flex;align-items:center;gap:24px;padding:0 32px">
-    <b style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Додати дані з файлів</b>
+    <b style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Імпорт даних</b>
     <ol style="display:flex;gap:16px;margin:0;padding:0;list-style:none;font:500 14px/20px Inter,sans-serif;color:#566174;flex:1">
-      <li style="color:#0b2545;font-weight:600">1 Файли</li><li>2 Рахунки</li><li>3 Категорії</li><li>4 Перевірка</li><li>5 Готово</li>
+      <li aria-current="step"><span style="color:#0b2545;font-weight:600">Файли</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li>Рахунки<span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li>Категорії<span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li>Перевірка<span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li>Готово</li>
     </ol>
-    <a href="Entry.dc.html" aria-label="Закрити: чернетку збережено" style="font:400 24px/1 Inter,sans-serif;color:#566174;text-decoration:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center">×</a>
+    <a href="Entry.dc.html" aria-label="Закрити імпорт. Чернетку збережено, продовжите з цього кроку" title="Закрити імпорт. Продовжите з цього кроку — з «Транзакцій»" style="font:400 24px/1 Inter,sans-serif;color:#566174;text-decoration:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center">×</a>
   </header>
 
   <main style="flex:1;min-height:0;overflow:auto;padding:24px 32px;display:flex;flex-direction:column;gap:16px;max-width:1000px;width:100%;box-sizing:border-box;margin:0 auto">
-    <div style="border:1px dashed #7b8494;border-radius:8px;background:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between">
-      <span style="font:400 14px/20px Inter,sans-serif;color:#566174">Перетягніть ще файли сюди · виписки банків або ваша таблиця · CSV, XLSX, XLS</span>
-      <a class="btn2" href="#">Обрати файли</a>
+    <div>
+      <h1 style="margin:0;font:600 28px/34px 'Inter Tight',sans-serif;color:#0b2545">Ваші файли · 3</h1>
+      <p style="margin:2px 0 0;font:400 14px/20px Inter,sans-serif;color:#566174">Обрані разом у вікні вибору або перетягнуті на екран. Розбір почався одразу; додавати файли можна до «Далі».</p>
+    </div>
+    <div style="border:1px dashed #7b8494;border-radius:8px;background:#fff;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px">
+      <span style="font:400 14px/20px Inter,sans-serif;color:#566174"><b style="font-weight:600;color:#1b2230">Ще файли?</b> Перетягніть їх сюди або куди завгодно на екран · кілька одразу · CSV, XLSX, XLS</span>
+      <a class="btn2" href="#">Додати ще файли</a>
     </div>
 
     <article class="card">
@@ -68,8 +82,7 @@ a{color:#1d4e89}a:hover{color:#0b2545}
     </article>
   </main>
 
-  <footer style="height:72px;flex:none;background:#fafaf8;border-top:1px solid #e5e5e2;display:flex;align-items:center;gap:16px;padding:0 32px">
-    <a class="btn2" href="Entry.dc.html">Скасувати</a>
+  <footer style="height:72px;flex:none;background:#fafaf8;border-top:1px solid #e5e5e2;display:flex;align-items:center;gap:12px;padding:0 32px">
     <span style="flex:1;font:400 14px/20px Inter,sans-serif;color:#566174">Готових: 1 · потребує відповіді: 1 · розбирається: 1</span>
     <a class="btn" href="Accounts.dc.html">Далі: рахунки</a>
   </footer>
