@@ -516,7 +516,7 @@ function Sides({
   const { t } = useI18n();
   const { state, reload } = useCounterparts(transactionId);
   const ready = state.kind === "ready" ? state.data : null;
-  const items = ready?.counterparts.items ?? [];
+  const items = useMemo(() => ready?.counterparts.items ?? [], [ready]);
   // One candidate is chosen already; with none the last item is.
   useEffect(() => {
     if (state.kind !== "ready" || side !== null) return;

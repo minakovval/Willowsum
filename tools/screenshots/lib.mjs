@@ -47,6 +47,8 @@ export const PAGES = [
   ["transactions-import", "/money/transactions/import"],
   ["transactions-import-templates", "/money/transactions/import/templates"],
   ["new-transaction", "/money/transactions/new"],
+  // E-4: the detail page of one transaction of the fixture (TRANSACTIONS[0]).
+  ["transaction-detail", "/money/transactions/b1000000-0000-4000-8000-000000000001"],
   ["accounts", "/money/accounts"],
   ["new-account", "/money/accounts/new"],
   ["import", "/import"],
