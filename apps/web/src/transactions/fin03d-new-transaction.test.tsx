@@ -677,6 +677,13 @@ describe("FIN-03@PoC FR 1: the entry points of «Нова транзакція»
       .filter((el) => el.getAttribute("aria-haspopup") !== "menu")
       .map((el) => el.textContent);
     expect(actions).toEqual(["Імпортувати виписку", "Нова транзакція"]);
+    expect(within(header).getByRole("link", { name: "Імпортувати виписку" }).className).not.toMatch(
+      /ws-button-(primary|tonal|quiet)/,
+    );
+    expect(within(header).getByRole("button", { name: "Нова транзакція" }).className).toContain(
+      "ws-button-tonal",
+    );
+    expect([...header.querySelectorAll("a, button")].at(-1)?.getAttribute("aria-haspopup")).toBe("menu");
     act(() => within(header).getByRole("button", { name: "Нова транзакція" }).click());
     expect(screen.getByRole("dialog", { name: "Нова транзакція" })).toBeTruthy();
     act(() => within(dialog()).getByRole("button", { name: "Скасувати" }).click());
