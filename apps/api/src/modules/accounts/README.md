@@ -271,6 +271,8 @@ accountId)` → ідентифікатори завершених передач
   символами номера, без запечатаного номера: import-sessions обирає за ними рахунок файлу (IMP-08 п. 2, рядок 230b).
 - `bankDirectory()` → `{ name, legalName? }[]` — вбудований довідник банків НБУ (FIN-01 п. 4) для інших модулів: назва, яку
   зберігає рахунок, і коротка юридична назва НБУ. import-sessions шукає в ньому банк виписки (IMP-08 п. 2, рядок 230).
+- `createAccountNames(db)` → `AccountNames.names(householdId, ids)` — назви рахунків простору за id (FIN-03@PoC v2 п. 13: рахунок-пара
+  переказу в списку `transactions`); лише читання, один запит; id чужого простору чи невідомий — немає в результаті.
 - `createAccountDirectory(db)` → `AccountDirectory.postingAccount(householdId, accountId)` → `PostingAccount` (`accountId`,
   `kind` — вид рахунку (цілі BUD-05 тримають гроші лише на готівковому), `status`, `subaccounts`: `subaccountId`, `currency`, `ledgerAccountId`) або null — рахунок, на який інший модуль
   проводить гроші (модулі `transactions`, FIN-03@PoC п. 2, граничний випадок 2, і `goals` — залишок частини цілі, BUD-05@PoC п. 2, 3); лише читання; рахунок іншого простору —
