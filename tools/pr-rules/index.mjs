@@ -25,7 +25,7 @@ import { readBrowserTables } from './lib/browser-tables.mjs';
 import { jobsToRun, outputLines } from './lib/ci-paths.mjs';
 import { baselines, decide } from './lib/e2e-main.mjs';
 import { checkDescription, requirementIds } from './lib/description.mjs';
-import { technicalDecisions } from './lib/decision-lines.mjs';
+import { countedReviewIds, technicalDecisions } from './lib/decision-lines.mjs';
 import { evaluate, needsAlert, render } from './lib/daily.mjs';
 import { DAILY_CHECK, baseMapFor, closeAlertIssue, errorClass, fetchDailyInput, mayCloseAlert, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
 import { client, ensureLabel } from './lib/github.mjs';
@@ -120,11 +120,12 @@ async function attachManifests(gh, files, baseSha) {
   }
 }
 
-/** Ids of the reviews on the PR, read only when the body has a «Технічне рішення» line (owner decision 2026-12-11). */
+/** Ids of the counted reviews on the PR, read only when the body has a «Технічне рішення» line (owner decision 2026-12-11). */
 async function reviewIdsFor(gh, pr) {
   if (!technicalDecisions(pr.body).ok.length) return undefined;
   const reviews = await gh.paginate(`/{repo}/pulls/${pr.number}/reviews?per_page=100`, { max: 1000 });
-  return new Set(reviews.map((r) => String(r.id)));
+  // Only reviews merge-ready counts (ADR-0008): the repo owner's account, submitted, not dismissed.
+  return countedReviewIds(reviews, pr.base?.repo?.owner?.login);
 }
 
 async function description() {

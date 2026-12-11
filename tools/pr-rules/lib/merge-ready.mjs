@@ -277,7 +277,7 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
   }
   if (labels.includes('owner-decision')) {
     const has = hasOwnerDecisionLine(pr.body);
-    add(has, has ? 'owner-decision: body has a «Рішення власника (YYYY-MM-DD): …» line (the decision log: lead checks)' : 'owner-decision: body has no «Рішення власника (YYYY-MM-DD): …» line');
+    add(has, has ? 'owner-decision: body has a «Рішення власника (YYYY-MM-DD): …» line (the decision log: lead checks)' : 'owner-decision: body has no «Рішення власника (» line (format: «Рішення власника (YYYY-MM-DD): …»)');
   }
   const state = await mergeState(gh, n, sleep);
   add(typeof state === 'string' && !['dirty', 'unknown', 'draft'].includes(state), `mergeable_state: ${state}${state === 'dirty' ? ' (conflict; CI does not run on it)' : state === 'unknown' ? ' (still unknown, ask again)' : ''}`);

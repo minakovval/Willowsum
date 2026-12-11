@@ -34,6 +34,19 @@ export function technicalDecisions(body) {
 }
 
 /**
+ * Ids of the reviews that may approve a technical decision, as strings: submitted reviews from the repo owner's
+ * account, the only account whose reviews count (ADR-0008, as `merge-ready` and the daily check). No known owner →
+ * none (fail closed).
+ */
+export function countedReviewIds(reviews, owner) {
+  return new Set(
+    (reviews ?? [])
+      .filter((r) => owner && r.user?.login === owner && r.state !== 'DISMISSED' && r.state !== 'PENDING')
+      .map((r) => String(r.id)),
+  );
+}
+
+/**
  * Description-check problems of the decision lines. `ownerDecision`: the PR has the label `owner-decision` (or
  * changes the files that give it). `reviewIds`: ids of the reviews on this PR as strings; without them (a local
  * check, no network) only the format of the line is checked.

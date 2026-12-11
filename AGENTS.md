@@ -200,8 +200,7 @@ change with other files, only with the owner's decision (`owner-decision`).
   agent decides, records in the PR body and the decision log, and tells the owner afterwards.
   Every decision made without the owner is a «Рішення ведучого» line with a weight `гроші|дані|обсяг|дрібне`;
   format and rules: [`pr-pipeline` §2](.claude/skills/pr-pipeline/SKILL.md).
-  A **critical technical decision** (infrastructure, deploy, auth, crypto, migrations, irreversible choices) is approved by an
-  independent reviewer, not by the owner: definition and line format in `pr-pipeline` §2.
+  Critical technical decisions: approved by an independent reviewer, not the owner; see `pr-pipeline` §2.
 - **Tests are the spec:** never change an acceptance test to fit the code unless the requirement changed.
 
 ## Definition of Done
