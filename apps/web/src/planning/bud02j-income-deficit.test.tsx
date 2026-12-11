@@ -21,6 +21,11 @@ import { BudgetWizardPage } from "./budget/WizardPage.tsx";
  * the server's: the screen adds up only the typed income rows for «сума категорій доходу».
  */
 const id = (n: number) => `c0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+/** CMP-01 / DS-01 «Рідкі дії з групою»: «Додати категорію» is an item of the group's «…» menu. */
+function addInGroup(group: string) {
+  fireEvent.click(screen.getByRole("button", { name: `Ще дії: ${group}` }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Додати категорію" }));
+}
 const eur = (amount: string) => ({ amount, currency: "EUR" });
 const G_DAILY = id(100);
 const G_INCOME = id(101);
@@ -1216,7 +1221,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
       [`PATCH /v1/categories/${FUN.id}`]: { status: 200, body: {} },
     });
     await screen.findByRole("table");
-    fireEvent.click(screen.getByRole("button", { name: "Додати категорію: Щоденне" }));
+    addInGroup("Щоденне");
     const row = document.querySelector<HTMLElement>(".bud-add-row")!;
     // The first row of its group, right under its heading (FR 7, owner, 2026-11-26).
     expect(row.previousElementSibling).toBe(row.closest("tbody")!.querySelector(".bud-group"));
@@ -1251,7 +1256,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
   it("BUD-02@PoC FR 7: ✓ of the add row does nothing until a category and a limit are chosen; ✕ closes the row and writes nothing", async () => {
     const api = open({ "GET /v1/categories": { status: 200, body: tree([...CATS, TRAVEL, FUN]) } });
     await screen.findByRole("table");
-    fireEvent.click(screen.getByRole("button", { name: "Додати категорію: Щоденне" }));
+    addInGroup("Щоденне");
     const row = document.querySelector<HTMLElement>(".bud-add-row")!;
     const confirm = within(row).getByRole("button", { name: "Додати" });
     expect(confirm.getAttribute("aria-disabled")).toBe("true");
@@ -1276,7 +1281,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
       "PATCH /v1/budget/plan": { status: 200, body: budget.budget },
     });
     await screen.findByRole("table");
-    fireEvent.click(screen.getByRole("button", { name: "Додати категорію: Щоденне" }));
+    addInGroup("Щоденне");
     const row = document.querySelector<HTMLElement>(".bud-add-row")!;
     fireEvent.change(within(row).getByRole("combobox", { name: "Категорія" }), {
       target: { value: "__new" },
@@ -1304,7 +1309,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
   it("BUD-02@PoC AC22: on «Бюджет» «Додати категорію» in the group «Щоденне» adds the editable row first in the group, under its heading; no modal dialog opens", async () => {
     open({ "GET /v1/categories": { status: 200, body: tree([...CATS, TRAVEL, FUN]) } });
     await screen.findByRole("table");
-    fireEvent.click(screen.getByRole("button", { name: "Додати категорію: Щоденне" }));
+    addInGroup("Щоденне");
     const row = document.querySelector<HTMLElement>(".bud-add-row")!;
     const group = row.closest("tbody")!;
     expect(group.getAttribute("data-group")).toBe(G_DAILY);
@@ -1313,10 +1318,64 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("BUD-02@PoC FR 7: the group heading has no bordered text button — «Додати категорію» is an item of its «…» menu (an icon button), and opening it adds the row", async () => {
+    open({ "GET /v1/categories": { status: 200, body: tree([...CATS, TRAVEL, FUN]) } });
+    await screen.findByRole("table");
+    const headingRow = document.querySelector<HTMLElement>(`tbody[data-group="${G_DAILY}"] .bud-group`)!;
+    expect(within(headingRow).queryByRole("button", { name: /^Додати категорію/ })).toBeNull();
+    const more = within(headingRow).getByRole("button", { name: "Ще дії: Щоденне" });
+    expect(more.className).toContain("ws-icon-button");
+    expect(more.textContent).toBe("");
+    fireEvent.click(more);
+    const item = screen.getByRole("menuitem", { name: "Додати категорію" });
+    expect(item.closest("[role=menu]")!.getAttribute("aria-label")).toBe("Дії групи «Щоденне»");
+    fireEvent.click(item);
+    expect(document.querySelector(".bud-add-row")).toBeTruthy();
+  });
+
+  it("a group with no categories shows «Додати категорію» straight in its row as a quiet button (one click, not two)", async () => {
+    const G_EMPTY = id(101);
+    open({
+      "GET /v1/categories": {
+        status: 200,
+        body: {
+          groups: [
+            ...tree([...CATS, TRAVEL, FUN]).groups,
+            {
+              id: G_EMPTY,
+              systemKey: null,
+              kind: "expense",
+              name: "Подорожі",
+              renamed: false,
+              tone: "x",
+              categories: [],
+            },
+          ],
+        },
+      },
+      "GET /v1/budget/periods/2026-11": {
+        status: 200,
+        body: period({
+          groups: [
+            { groupId: G_DAILY, categories: rows.map((r) => ({ ...r, groupId: G_DAILY })) },
+            { groupId: G_EMPTY, categories: [] },
+          ],
+        }),
+      },
+    });
+    await screen.findByRole("table");
+    const empty = document.querySelector<HTMLElement>(`tbody[data-group="${G_EMPTY}"] .bud-group-empty`)!;
+    expect(empty.textContent).toContain("У групі ще немає категорій.");
+    const button = within(empty).getByRole("button", { name: "Додати категорію: Подорожі" });
+    expect(button.className).toContain("ws-button-quiet");
+    fireEvent.click(button);
+    expect(document.querySelector(`tbody[data-group="${G_EMPTY}"] .bud-add-row`)).toBeTruthy();
+  });
+
   it("DS-01@PoC AC 16: «Додати категорію» in the table of the budget categories adds the editable row first in the group with the category, the limit, «обов’язкова», ✓ and ✕; no modal dialog opens", async () => {
     open({ "GET /v1/categories": { status: 200, body: tree([...CATS, TRAVEL, FUN]) } });
     await screen.findByRole("table");
-    fireEvent.click(screen.getByRole("button", { name: "Додати категорію: Щоденне" }));
+    addInGroup("Щоденне");
     const row = document.querySelector<HTMLElement>(".bud-add-row")!;
     expect(row.parentElement!.querySelector("tr:not(.bud-group)")).toBe(row);
     expect(within(row).getByRole("combobox", { name: "Категорія" })).toBeTruthy();

@@ -91,11 +91,17 @@ export function findHardcoded(overrides: readonly TokenOverride[]): Hardcoded[] 
       }
       return m;
     });
+  // A colour transition (a button's background) would still hold the old value when the tokens are swapped and the
+  // second snapshot is taken in the same frame, and blame a token-driven value as hard-coded: no transitions meanwhile.
+  const noMotion = document.createElement("style");
+  noMotion.textContent = "*,*::before,*::after{transition:none!important}";
+  document.head.append(noMotion);
   const before = snap();
   const root = document.documentElement;
   for (const o of overrides) root.style.setProperty(o.name, o.value, "important");
   const after = snap();
   for (const o of overrides) root.style.removeProperty(o.name);
+  noMotion.remove();
   const label = (e: Element) =>
     e.tagName.toLowerCase() +
     Array.from(e.classList)

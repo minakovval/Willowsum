@@ -11,7 +11,7 @@ interface ButtonBase {
   label: string;
   /** `primary`: one per screen or area; `secondary`: an alternative; `quiet`: a light action; `danger`: deletes data. */
   variant?: ButtonVariant | undefined;
-  /** `md` (40 px, the default, also in dialog action bars) or `sm` (32 px, table rows and banners). */
+  /** `md` (36 px, the default, also in dialog action bars) or `sm` (32 px, table rows and banners). */
   size?: ButtonSize | undefined;
   /** An optional 16 px icon before the label (required with `iconOnly`). */
   icon?: IconName | undefined;

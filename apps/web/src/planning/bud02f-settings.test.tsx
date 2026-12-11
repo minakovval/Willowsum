@@ -112,6 +112,18 @@ describe("BUD-02@PoC f) S-128 «Рахунки бюджету»", () => {
     expect(screen.queryByText(/Режим без бюджету|Новий старт|Метод|Період/)).toBeNull();
   });
 
+  it("CMP-01@PoC AC5: nothing changed — the disabled «Зберегти зміни» is the primary button at 35 %, «Скасувати» stands before it, and no explanation text (the reason is obvious) is beside it", async () => {
+    mount("accounts", {});
+    await screen.findByRole("table");
+    const save = screen.getByRole("button", { name: "Зберегти зміни" });
+    const cancel = screen.getByRole("button", { name: "Скасувати" });
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(save.className).toContain("ws-button-primary");
+    expect(save.getAttribute("aria-describedby")).toBeNull();
+    expect(save.closest(".bud-settings-actions")!.textContent).not.toMatch(/Змін немає/);
+    expect(cancel.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("BUD-02@PoC AC14: «Зберегти зміни» sends one PUT per changed account and nothing else; «Скасувати» drops the draft", async () => {
     const api = mount("accounts", {
       [`PUT /v1/budget/accounts/${id(4)}`]: { status: 200, body: { ...SWITCHES[3], included: true } },

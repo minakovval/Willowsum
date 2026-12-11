@@ -133,17 +133,15 @@ export function TransactionsPage({
       <div className="app-page-head">
         <h1>{title}</h1>
         <div className="app-page-actions">
-          <RulesMenu />
+          <Button icon="upload" label={t("action.importStatement")} href={hrefFor(IMPORT_WIZARD_PATH)} />
           <Button
-            variant="primary"
-            icon="upload"
-            label={t("action.importStatement")}
-            href={hrefFor(IMPORT_WIZARD_PATH)}
+            variant="tonal"
+            // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+            icon="plus"
+            label={t("newTx.title")}
+            onClick={() => setAdding(true)}
           />
-          <a className="app-quiet-link" href={hrefFor(childPath("importHistory"))}>
-            {t("action.importHistory")}
-          </a>
-          <Button label={t("newTx.title")} onClick={() => setAdding(true)} />
+          <MoreMenu />
         </div>
       </div>
       <PageTabs label={t("tx.tabs")} tabs={tabs} selected={tab} panelId="tx-panel">
@@ -520,13 +518,30 @@ function Totals({ summary }: { summary: ListSummary }) {
 }
 
 /**
- * BUD-14@PoC FR 4: «…» → «Правила категорій» (S-197); the item shows the number of rules. Not shown while the function
- * is switched off for the space.
+ * FIN-03@PoC FR 21: the last button of the header row, «…» → «Історія імпорту» and (BUD-14@PoC FR 4) «Правила категорій»
+ * (S-197; the item shows the number of rules, and is not offered while the function is switched off for the space).
  */
-function RulesMenu() {
+function MoreMenu() {
   const t = useT();
   const count = useRuleCount();
-  if (count === "off") return null;
+  const items: MenuItem[] = [
+    {
+      id: "history",
+      label: t("action.importHistory"),
+      icon: "documents",
+      href: hrefFor(childPath("importHistory")),
+    },
+    ...(count === "off"
+      ? []
+      : [
+          {
+            id: "rules",
+            label: count === null ? t("rules.menu.item") : t("rules.menu.itemCount", { count }),
+            icon: "list" as const,
+            href: hrefFor(childPath("rules")),
+          },
+        ]),
+  ];
   return (
     <MenuButton
       menuLabel={t("rules.menu.label")}
@@ -535,14 +550,7 @@ function RulesMenu() {
       placement="down"
       align="end"
       className="ws-icon-button"
-      items={[
-        {
-          id: "rules",
-          label: count === null ? t("rules.menu.item") : t("rules.menu.itemCount", { count }),
-          icon: "list",
-          href: hrefFor(childPath("rules")),
-        },
-      ]}
+      items={items}
     >
       <Icon name="more" size={16} inButton />
     </MenuButton>

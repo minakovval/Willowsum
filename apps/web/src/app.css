@@ -14,7 +14,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ws-space-3);
+  /* CMP-01 / DS-01 (board П-1, owner 2026-12-07): at least 24 px between the title and the buttons in one row. */
+  column-gap: var(--ws-space-5);
+  row-gap: var(--ws-space-3);
 }
 
 .app-page-actions {

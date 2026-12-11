@@ -673,11 +673,18 @@ describe("FIN-03@PoC FR 1: the entry points of «Нова транзакція»
   it("FIN-03@PoC FR 1: «Нова транзакція» in the header of «Гроші → Транзакції» opens the form over the page", async () => {
     renderAt("#/money/transactions", app());
     const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).parentElement!;
-    // Without the icon-only «…» of «Правила категорій» (BUD-14@PoC FR 4).
+    // The «…» (last; «Історія імпорту», «Правила категорій») is the icon-only button after them (FIN-03@PoC FR 21).
     const actions = [...header.querySelectorAll("a, button")]
       .filter((el) => el.getAttribute("aria-haspopup") !== "menu")
       .map((el) => el.textContent);
-    expect(actions).toEqual(["Імпортувати виписку", "Історія імпорту", "Нова транзакція"]);
+    expect(actions).toEqual(["Імпортувати виписку", "Нова транзакція"]);
+    expect(within(header).getByRole("link", { name: "Імпортувати виписку" }).className).not.toMatch(
+      /ws-button-(primary|tonal|quiet)/,
+    );
+    expect(within(header).getByRole("button", { name: "Нова транзакція" }).className).toContain(
+      "ws-button-tonal",
+    );
+    expect([...header.querySelectorAll("a, button")].at(-1)?.getAttribute("aria-haspopup")).toBe("menu");
     act(() => within(header).getByRole("button", { name: "Нова транзакція" }).click());
     expect(screen.getByRole("dialog", { name: "Нова транзакція" })).toBeTruthy();
     act(() => within(dialog()).getByRole("button", { name: "Скасувати" }).click());
