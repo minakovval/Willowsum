@@ -277,7 +277,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(css).toContain("grid-template-columns: repeat(var(--ws-columns), minmax(0, 1fr));");
   });
 
-  it("DS-01@PoC FR 20, S-053 heading: breadcrumbs «Гроші › Рахунки › <назва>», institution, masked number and currency, the gear «Налаштування рахунку» without a text label and «Імпортувати виписку»", async () => {
+  it("DS-01@PoC FR 20, S-053 heading: breadcrumbs «Гроші › Рахунки › <назва>», institution, masked number and currency, «…» with «Налаштування рахунку» instead of a gear (UX-09 № 2) and «Імпортувати виписку»", async () => {
     renderAt(at, api().client);
     await screen.findByRole("heading", { level: 1, name: "Щоденний" });
     const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });
@@ -290,11 +290,11 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
       "#/money/accounts",
     );
     expect(screen.getByText(/Ощадбанк · ··4417 · EUR/)).toBeTruthy();
-    const gear = screen.getByRole("link", { name: "Налаштування рахунку" });
+    expect(screen.queryByRole("link", { name: "Налаштування рахунку" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
+    const gear = screen.getByRole("menuitem", { name: "Налаштування рахунку" });
     expect(gear.getAttribute("href")).toBe(`#/money/accounts/${ACCOUNT_ID}/settings`);
-    expect(gear.textContent).toBe("");
-    fireEvent.focus(gear);
-    expect(plain((await screen.findByRole("tooltip")).textContent)).toBe("Налаштування рахунку");
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     // FLW-17@PoC FR 3: the wizard opens with this account put in.
     expect(screen.getByRole("link", { name: "Імпортувати виписку" }).getAttribute("href")).toBe(
       `#/import?account=${ACCOUNT_ID}`,
@@ -574,7 +574,9 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(plain(h1.textContent)).toContain("Щоденний");
     expect(within(h1).getByText("Закритий")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Імпортувати виписку" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Налаштування рахунку" })).toBeTruthy();
+    // UX-09 № 2: a closed account keeps «…» with the settings only (read only: no balance, merge or close).
+    fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Налаштування рахунку"]);
   });
 
   it("S-053 route: `/money/accounts/<id>` is the card, `/money/accounts/new` and the settings path are not", () => {
