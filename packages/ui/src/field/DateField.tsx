@@ -1,6 +1,17 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from "react";
 import { formatDate, formatLocaleOf, useI18n } from "@willowsum/i18n";
 import { Icon } from "../icons/Icon.tsx";
+import { maskDate, parseTypedDate, toTypedDate } from "./dateInput.ts";
 import { pressHitArea, SelectFrame, useOutsidePress, type FieldStateProps } from "../select/listbox.tsx";
 
 /** A quick choice under the calendar that the form sets («Сьогодні», «Учора»). */
@@ -11,7 +22,9 @@ export interface DateChip {
 }
 
 export interface DateFieldProps extends FieldStateProps {
-  /** `YYYY-MM-DD`; `""` — no date yet. */
+  /**
+   * `YYYY-MM-DD`; `""` — no date yet. In `mode="month"` it is `YYYY-MM` (any day is ignored on the way in).
+   */
   value: string;
   onChange: (value: string) => void;
   /** «Сьогодні» of the space (`YYYY-MM-DD`): the date gets the grey «· сьогодні», its day the `focus` frame. */
@@ -22,6 +35,11 @@ export interface DateFieldProps extends FieldStateProps {
   /** The line under the calendar when there is a limit («Майбутні дати недоступні …»). */
   limitNote?: string | undefined;
   id?: string | undefined;
+  /**
+   * `"day"` (default): a day, typed «ДД.ММ.РРРР» or chosen in the calendar. `"month"`: only a month, the calendar opens
+   * at once with the 12 months of the year and `onChange` gets `YYYY-MM` (П-6 rule 5).
+   */
+  mode?: "day" | "month" | undefined;
 }
 
 const DAY_MS = 86_400_000;
@@ -29,6 +47,8 @@ const toUtc = (iso: string): Date => new Date(`${iso}T00:00:00Z`);
 const toIso = (d: Date): string => d.toISOString().slice(0, 10);
 const addDays = (iso: string, n: number): string => toIso(new Date(toUtc(iso).getTime() + n * DAY_MS));
 const monthOf = (iso: string): string => iso.slice(0, 7);
+/** A day to anchor the calendar on: `YYYY-MM` becomes its 1st. */
+const anchor = (v: string): string => (v.length === 7 ? `${v}-01` : v);
 const firstOf = (month: string): string => `${month}-01`;
 
 /** The same day `n` months on, clamped to the length of that month («31 січня» + 1 → «28 лютого»). */
@@ -54,59 +74,134 @@ function weeksOf(month: string): (string | null)[][] {
 }
 
 /**
- * CMP-02@PoC «Тип «дата»»: the 40 px frame with a calendar icon on the left and a chevron on the right; the value is the
- * date in the locale's format, the grey «· сьогодні» for today. A press or Alt+↓ opens the month calendar (300 px,
- * `role="dialog"` «Оберіть дату»): «Листопад 2026 ‹ ›», the weekdays from Monday, 34 px days (the chosen one `brand`,
- * today with a `focus` frame), the form's quick chips and the limit line. Days after `max` are `aria-disabled`. The days
- * are a `grid`: arrows move by a day or a week, Home / End to the start or end of the week, PageUp / PageDown by a
- * month, Enter chooses, Esc closes and gives the focus back to the field; Tab out closes it. An optional field shows
- * «Без дати» when empty and offers «Без дати» in the calendar to clear a chosen date.
+ * CMP-02@PoC «Тип «дата»» (П-6): the 40 px frame with a calendar icon on the left and a chevron on the right. The value
+ * is the date in the locale's format, the grey «· сьогодні» for today; in focus the field takes digits «ДД.ММ.РРРР»
+ * (dots are put by the field, an incomplete date never changes the value, after leaving it the message says so). A
+ * press, the chevron or Alt+↓ opens the month calendar: a 300 px `role="dialog"` layer over the page or the dialog (fixed,
+ * never in a scroll body), «Листопад 2026 ▾» opens the 12 months of the year where «‹ ›» turn the years, the weeks are as
+ * many as the month has, the arrows stay still (above the field the top is reckoned for 6 weeks), the form's chips and
+ * the limit line under it. The days are a `grid`: arrows move by a day or a week, Home / End to the start or end of the
+ * week, PageUp / PageDown by a month, Enter chooses, Esc closes and gives the focus back to the field. `mode="month"`
+ * opens the 12 months at once and chooses only a month.
  */
 export function DateField(props: DateFieldProps) {
   const { value, onChange, today, max, chips, limitNote, id, disabled } = props;
+  const monthMode = props.mode === "month";
   const { t, locale } = useI18n();
   const auto = useId();
   const base = id ?? `ws-date${auto}`;
   const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLInputElement & HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [focusDay, setFocusDay] = useState(value || today);
+  const [view, setView] = useState<"days" | "months">(monthMode ? "months" : "days");
+  const [gridFocus, setGridFocus] = useState(false);
+  const [focusDay, setFocusDay] = useState(anchor(value) || today);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [incomplete, setIncomplete] = useState(false);
   const month = monthOf(focusDay);
   const allowed = useCallback((iso: string) => max === undefined || iso <= max, [max]);
+  const allowedMonth = useCallback((m: string) => max === undefined || m <= max.slice(0, 7), [max]);
+
+  const finishEdit = useCallback(() => {
+    if (!editing) return;
+    setEditing(false);
+    if (draft.replace(/\D/g, "") === "") {
+      setIncomplete(false);
+      if (!props.required && value !== "") onChange("");
+      return;
+    }
+    const iso = parseTypedDate(draft);
+    if (iso && allowed(iso)) {
+      setIncomplete(false);
+      if (iso !== value) onChange(iso);
+    } else setIncomplete(true);
+  }, [editing, draft, props.required, value, onChange, allowed]);
 
   const close = useCallback((refocus: boolean) => {
     setOpen(false);
+    setGridFocus(false);
     if (refocus) trigger.current?.focus();
   }, []);
-  const closeOutside = useCallback(() => close(false), [close]);
+  const closeOutside = useCallback(() => {
+    close(false);
+    finishEdit();
+  }, [close, finishEdit]);
   useOutsidePress(open, root, closeOutside);
 
-  // The focus follows the active day of the grid, the moment the calendar opens and after each move.
+  // The focus follows the active day (or month) of the grid after the keyboard or a move; a press leaves it in the field.
+  useEffect(() => {
+    if (!open || !gridFocus) return;
+    const sel = view === "months" ? `[data-month="${month}"]` : `[data-day="${focusDay}"]`;
+    grid.current?.querySelector<HTMLElement>(sel)?.focus();
+  }, [open, gridFocus, view, focusDay, month]);
+
+  // The layer is `position: fixed`: it leaves the scroll body of a dialog. Under the field, or above it when there is no
+  // room below; the side and the 6-week height are fixed on opening, so the arrows never move.
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  const side = useRef<{ above: boolean; full: number } | null>(null);
+  const measure = useCallback(() => {
+    const box = root.current;
+    const el = panel.current;
+    if (!box || !el) return;
+    const r = box.getBoundingClientRect();
+    const gap = Number(getComputedStyle(el).marginTop.replace(/px$/, "")) || 0;
+    if (!side.current) {
+      const row = el.querySelector<HTMLElement>(".ws-calendar-day")?.offsetHeight ?? 0;
+      const weeks = view === "days" ? weeksOf(month).length : 6;
+      const full = el.offsetHeight + (6 - weeks) * row;
+      const vh = window.innerHeight;
+      side.current = { full, above: r.bottom + 2 * gap + full > vh && r.top - 2 * gap - full >= 0 };
+    }
+    const { above, full } = side.current;
+    const left = Math.max(0, Math.min(r.left, window.innerWidth - el.offsetWidth));
+    setPlace({ left, top: above ? r.top - 2 * gap - full : r.bottom });
+  }, [view, month]);
+  useLayoutEffect(() => {
+    if (!open) {
+      side.current = null;
+      return;
+    }
+    measure();
+  }, [open, measure]);
   useEffect(() => {
     if (!open) return;
-    grid.current?.querySelector<HTMLElement>(`[data-day="${focusDay}"]`)?.focus();
-  }, [open, focusDay]);
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+    };
+  }, [open, measure]);
 
   const fmt = formatLocaleOf(locale);
-  const title = useMemo(() => {
-    const text = new Intl.DateTimeFormat(fmt, { month: "long", year: "numeric", timeZone: "UTC" })
-      .formatToParts(toUtc(firstOf(month)))
-      .filter((p) => p.type === "month" || p.type === "year" || p.type === "literal")
-      .map((p) => p.value)
-      .join("")
-      .replace(/\s+\S*\.$/, "")
-      .trim();
-    return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
-  }, [fmt, month, locale]);
+  const cap = useCallback((x: string) => x.charAt(0).toLocaleUpperCase(locale) + x.slice(1), [locale]);
+  const monthYear = useCallback(
+    (m: string) =>
+      cap(
+        new Intl.DateTimeFormat(fmt, { month: "long", year: "numeric", timeZone: "UTC" })
+          .formatToParts(toUtc(firstOf(m)))
+          .filter((p) => p.type === "month" || p.type === "year" || p.type === "literal")
+          .map((p) => p.value)
+          .join("")
+          .replace(/\s+\S*\.$/, "")
+          .trim(),
+      ),
+    [fmt, cap],
+  );
+  const title = useMemo(() => monthYear(month), [monthYear, month]);
+  const year = month.slice(0, 4);
   const weekdays = useMemo(() => {
     const short = new Intl.DateTimeFormat(fmt, { weekday: "short", timeZone: "UTC" });
     // 2024-01-01 was a Monday.
-    return Array.from({ length: 7 }, (_, i) => {
-      const text = short.format(toUtc(addDays("2024-01-01", i)));
-      return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
-    });
-  }, [fmt, locale]);
+    return Array.from({ length: 7 }, (_, i) => cap(short.format(toUtc(addDays("2024-01-01", i)))));
+  }, [fmt, cap]);
+  const shortMonths = useMemo(() => {
+    const f = new Intl.DateTimeFormat(fmt, { month: "short", timeZone: "UTC" });
+    return Array.from({ length: 12 }, (_, i) => f.format(new Date(Date.UTC(2024, i, 1))));
+  }, [fmt]);
   const long = useMemo(
     () => new Intl.DateTimeFormat(fmt, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
     [fmt],
@@ -114,22 +209,52 @@ export function DateField(props: DateFieldProps) {
 
   const choose = (iso: string) => {
     if (!allowed(iso)) return;
+    setIncomplete(false);
+    setEditing(false);
+    setDraft(toTypedDate(iso));
     onChange(iso);
     close(true);
   };
 
+  const chooseMonth = (m: string) => {
+    if (!allowedMonth(m)) return;
+    if (monthMode) {
+      onChange(m);
+      close(true);
+      return;
+    }
+    setFocusDay(
+      addMonths(
+        focusDay,
+        (Number(m.slice(0, 4)) - Number(year)) * 12 + Number(m.slice(5)) - Number(month.slice(5)),
+      ),
+    );
+    setView("days");
+    setGridFocus(true);
+  };
+
   const onGridKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const moves: Record<string, () => string> = {
-      ArrowLeft: () => addDays(focusDay, -1),
-      ArrowRight: () => addDays(focusDay, 1),
-      ArrowUp: () => addDays(focusDay, -7),
-      ArrowDown: () => addDays(focusDay, 7),
-      PageUp: () => addMonths(focusDay, -1),
-      PageDown: () => addMonths(focusDay, 1),
-      // The start and the end of the week (from Monday).
-      Home: () => addDays(focusDay, -((toUtc(focusDay).getUTCDay() + 6) % 7)),
-      End: () => addDays(focusDay, 6 - ((toUtc(focusDay).getUTCDay() + 6) % 7)),
-    };
+    const moves: Record<string, () => string> =
+      view === "months"
+        ? {
+            ArrowLeft: () => addMonths(focusDay, -1),
+            ArrowRight: () => addMonths(focusDay, 1),
+            ArrowUp: () => addMonths(focusDay, -4),
+            ArrowDown: () => addMonths(focusDay, 4),
+            PageUp: () => addMonths(focusDay, -12),
+            PageDown: () => addMonths(focusDay, 12),
+          }
+        : {
+            ArrowLeft: () => addDays(focusDay, -1),
+            ArrowRight: () => addDays(focusDay, 1),
+            ArrowUp: () => addDays(focusDay, -7),
+            ArrowDown: () => addDays(focusDay, 7),
+            PageUp: () => addMonths(focusDay, -1),
+            PageDown: () => addMonths(focusDay, 1),
+            // The start and the end of the week (from Monday).
+            Home: () => addDays(focusDay, -((toUtc(focusDay).getUTCDay() + 6) % 7)),
+            End: () => addDays(focusDay, 6 - ((toUtc(focusDay).getUTCDay() + 6) % 7)),
+          };
     const move = moves[e.key];
     if (move) {
       e.preventDefault();
@@ -138,28 +263,69 @@ export function DateField(props: DateFieldProps) {
   };
 
   // An optional date once chosen can go back to «Без дати».
-  const clearable = !props.required && value !== "";
+  const clearable = !monthMode && !props.required && value !== "";
   const clear = () => {
+    setIncomplete(false);
+    setEditing(false);
     onChange("");
     close(true);
   };
 
-  const openCalendar = () => {
-    setFocusDay(value || today);
+  const openCalendar = (intoGrid: boolean) => {
+    setFocusDay(anchor(value) || today);
+    setView(monthMode ? "months" : "days");
+    setGridFocus(intoGrid);
+    setPlace(null);
     setOpen(true);
   };
 
+  const typeInto = (raw: string, growing: boolean) => {
+    const text = maskDate(raw, growing);
+    setEditing(true);
+    setDraft(text);
+    setIncomplete(false);
+    const iso = parseTypedDate(text);
+    if (iso && allowed(iso)) {
+      onChange(iso);
+      setFocusDay(iso);
+    }
+  };
+  const startEdit = (text: string) => typeInto(text, false);
+  const onType = (e: ChangeEvent<HTMLInputElement>) =>
+    typeInto(e.target.value, e.target.value.length > draft.length);
+
+  const typing = editing && draft !== "";
+  const shown = monthMode
+    ? value
+      ? monthYear(monthOf(value))
+      : ""
+    : editing
+      ? draft
+      : value
+        ? formatDate(locale, value)
+        : "";
+  const empty = props.placeholder ?? t(props.required ? "select.placeholder" : "date.none");
+  const fits = !editing;
+  const showToday = !monthMode && !editing && value !== "" && value === today;
+  const frameProps: Omit<DateFieldProps, "value" | "onChange" | "today"> = {
+    ...props,
+    error: props.error ?? (incomplete ? t("date.incomplete") : undefined),
+    hint: typing && parseTypedDate(draft) === null ? t("date.formatHint") : props.hint,
+  };
+
   return (
-    <SelectFrame base={base} props={props}>
+    <SelectFrame base={base} props={frameProps}>
       {({ control, label, describedBy, invalid }) => (
         <div
           className="ws-select-box ws-date"
           ref={root}
           onMouseDown={pressHitArea}
           onBlur={(e) => {
-            // Tab (or any focus move) out of the field and its calendar closes the calendar.
+            // Tab (or any focus move) out of the field and its calendar closes the calendar and ends the typing.
             const next = e.relatedTarget;
-            if (open && next instanceof Node && !e.currentTarget.contains(next)) close(false);
+            if (next instanceof Node && e.currentTarget.contains(next)) return;
+            if (open && next instanceof Node) close(false);
+            finishEdit();
           }}
           onKeyDown={(e) => {
             if (e.key === "Escape" && open) {
@@ -169,101 +335,222 @@ export function DateField(props: DateFieldProps) {
             }
           }}
         >
-          <button
-            ref={trigger}
-            id={control}
-            type="button"
-            className={["ws-select-control", "ws-select-trigger", !value && "ws-select-control--empty"]
-              .filter(Boolean)
-              .join(" ")}
-            aria-haspopup="dialog"
-            aria-expanded={open}
-            aria-labelledby={`${label} ${control}-value`}
-            aria-required={props.required || undefined}
-            aria-invalid={invalid || undefined}
-            aria-describedby={describedBy}
-            disabled={disabled}
-            onClick={() => (open ? close(true) : openCalendar())}
-            onKeyDown={(e) => {
-              if (!open && e.altKey && e.key === "ArrowDown") {
-                e.preventDefault();
-                openCalendar();
-              }
-            }}
-          >
-            <Icon name="calendar" size={16} tone="muted" />
-            <span id={`${control}-value`} className="ws-select-value">
-              {value
-                ? formatDate(locale, value)
-                : (props.placeholder ?? t(props.required ? "select.placeholder" : "date.none"))}
-              {value && value === today ? (
-                <span className="ws-date-today">{t("date.todaySuffix")}</span>
-              ) : null}
-            </span>
-            <span className="ws-select-chevron">
-              <Icon name={open ? "chevron-up" : "chevron-down"} size={16} tone="muted" />
-            </span>
-          </button>
+          {monthMode ? (
+            <button
+              ref={trigger}
+              id={control}
+              type="button"
+              className={["ws-select-control", "ws-select-trigger", !value && "ws-select-control--empty"]
+                .filter(Boolean)
+                .join(" ")}
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              aria-labelledby={`${label} ${control}-value`}
+              aria-required={props.required || undefined}
+              aria-invalid={invalid || undefined}
+              aria-describedby={describedBy}
+              disabled={disabled}
+              onClick={() => (open ? close(true) : openCalendar(true))}
+              onKeyDown={(e) => {
+                if (!open && e.altKey && e.key === "ArrowDown") {
+                  e.preventDefault();
+                  openCalendar(true);
+                }
+              }}
+            >
+              <Icon name="calendar" size={16} tone="muted" />
+              <span id={`${control}-value`} className="ws-select-value">
+                {shown || empty}
+              </span>
+              <span className="ws-select-chevron">
+                <Icon name={open ? "chevron-up" : "chevron-down"} size={16} tone="muted" />
+              </span>
+            </button>
+          ) : (
+            <div
+              className="ws-select-control ws-date-frame"
+              data-invalid={invalid || undefined}
+              data-disabled={disabled || undefined}
+            >
+              <Icon name="calendar" size={16} tone="muted" />
+              <input
+                ref={trigger}
+                id={control}
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                className={["ws-date-input", fits && "ws-date-input--fit"].filter(Boolean).join(" ")}
+                style={
+                  showToday || !editing
+                    ? { inlineSize: `${Math.max(shown.length, empty.length) + 1}ch` }
+                    : undefined
+                }
+                value={shown}
+                placeholder={editing ? t("date.format") : empty}
+                aria-haspopup="dialog"
+                aria-expanded={open}
+                aria-required={props.required || undefined}
+                aria-invalid={invalid || undefined}
+                aria-describedby={describedBy}
+                disabled={disabled}
+                onFocus={(e) => {
+                  setIncomplete(false);
+                  if (!editing) e.currentTarget.select();
+                }}
+                onClick={() => {
+                  if (!open) openCalendar(false);
+                }}
+                onChange={onType}
+                onKeyDown={(e) => {
+                  // The words of a chosen date turn into digits at the first key: a digit or a delete replaces the
+                  // date (as with all of it selected), a caret move edits it.
+                  if (!editing && !e.altKey && !e.ctrlKey && !e.metaKey) {
+                    const typed = value ? toTypedDate(value) : "";
+                    if (/^\d$/.test(e.key)) {
+                      e.preventDefault();
+                      startEdit(e.key);
+                    } else if (e.key === "Backspace" || e.key === "Delete") {
+                      e.preventDefault();
+                      startEdit("");
+                    } else if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) startEdit(typed);
+                  }
+                  if (e.key === "ArrowDown" && (e.altKey || open)) {
+                    e.preventDefault();
+                    if (open) setGridFocus(true);
+                    else openCalendar(true);
+                  }
+                }}
+              />
+              {showToday ? <span className="ws-date-today">{t("date.todaySuffix")}</span> : null}
+              <button
+                type="button"
+                className="ws-date-open"
+                tabIndex={-1}
+                aria-label={t("date.open")}
+                disabled={disabled}
+                onClick={() => (open ? close(true) : openCalendar(true))}
+              >
+                <Icon name={open ? "chevron-up" : "chevron-down"} size={16} tone="muted" />
+              </button>
+            </div>
+          )}
           {open ? (
-            <div className="ws-dropdown-panel ws-calendar" role="dialog" aria-label={t("date.dialog")}>
+            <div
+              ref={panel}
+              className="ws-dropdown-panel ws-calendar"
+              role="dialog"
+              aria-label={t(monthMode ? "date.monthDialog" : "date.dialog")}
+              style={
+                place
+                  ? { insetBlockStart: place.top, insetInlineStart: place.left }
+                  : { visibility: "hidden" }
+              }
+              // A press in the layer keeps the focus where it is (the typed field) until a key moves it into the grid.
+              onMouseDown={(e) => e.preventDefault()}
+            >
               <div className="ws-calendar-head">
-                <span id={`${base}-month`} className="ws-calendar-title" aria-live="polite">
-                  {title}
-                </span>
+                {view === "days" ? (
+                  <button
+                    type="button"
+                    id={`${base}-month`}
+                    className="ws-calendar-title"
+                    aria-expanded={false}
+                    onClick={() => {
+                      setView("months");
+                      setGridFocus(true);
+                    }}
+                  >
+                    {title}
+                    <Icon name="chevron-down" size={16} tone="muted" />
+                  </button>
+                ) : (
+                  <span id={`${base}-month`} className="ws-calendar-title">
+                    {year}
+                  </span>
+                )}
                 <span className="ws-calendar-navs">
                   <button
                     type="button"
                     className="ws-calendar-nav"
-                    aria-label={t("date.prevMonth")}
-                    onClick={() => setFocusDay(addMonths(focusDay, -1))}
+                    aria-label={t(view === "days" ? "date.prevMonth" : "date.prevYear")}
+                    onClick={() => setFocusDay(addMonths(focusDay, view === "days" ? -1 : -12))}
                   >
                     <Icon name="chevron-left" size={16} />
                   </button>
                   <button
                     type="button"
                     className="ws-calendar-nav"
-                    aria-label={t("date.nextMonth")}
-                    onClick={() => setFocusDay(addMonths(focusDay, 1))}
+                    aria-label={t(view === "days" ? "date.nextMonth" : "date.nextYear")}
+                    onClick={() => setFocusDay(addMonths(focusDay, view === "days" ? 1 : 12))}
                   >
                     <Icon name="chevron-right" size={16} />
                   </button>
                 </span>
               </div>
-              <div ref={grid} role="grid" aria-labelledby={`${base}-month`} onKeyDown={onGridKey}>
-                <div role="row" className="ws-calendar-row">
-                  {weekdays.map((w) => (
-                    <span key={w} role="columnheader" className="ws-calendar-weekday">
-                      {w}
-                    </span>
+              {view === "months" ? (
+                <div
+                  ref={grid}
+                  role="group"
+                  aria-label={t("date.pickMonth")}
+                  className="ws-calendar-months"
+                  onKeyDown={onGridKey}
+                >
+                  {shortMonths.map((name, i) => {
+                    const m = `${year}-${String(i + 1).padStart(2, "0")}`;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        className="ws-calendar-month"
+                        data-month={m}
+                        aria-label={monthYear(m)}
+                        aria-pressed={m === value.slice(0, 7)}
+                        aria-disabled={!allowedMonth(m) || undefined}
+                        tabIndex={m === month ? 0 : -1}
+                        onClick={() => chooseMonth(m)}
+                      >
+                        {name}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div ref={grid} role="grid" aria-labelledby={`${base}-month`} onKeyDown={onGridKey}>
+                  <div role="row" className="ws-calendar-row">
+                    {weekdays.map((w) => (
+                      <span key={w} role="columnheader" className="ws-calendar-weekday">
+                        {w}
+                      </span>
+                    ))}
+                  </div>
+                  {weeksOf(month).map((week, w) => (
+                    <div role="row" key={w} className="ws-calendar-row">
+                      {week.map((day, d) =>
+                        day === null ? (
+                          <span key={d} role="gridcell" className="ws-calendar-blank" />
+                        ) : (
+                          <button
+                            key={day}
+                            type="button"
+                            role="gridcell"
+                            className="ws-calendar-day"
+                            data-day={day}
+                            data-today={day === today || undefined}
+                            aria-selected={day === value}
+                            aria-disabled={!allowed(day) || undefined}
+                            aria-label={long.format(toUtc(day))}
+                            tabIndex={day === focusDay ? 0 : -1}
+                            onClick={() => choose(day)}
+                          >
+                            {Number(day.slice(8))}
+                          </button>
+                        ),
+                      )}
+                    </div>
                   ))}
                 </div>
-                {weeksOf(month).map((week, w) => (
-                  <div role="row" key={w} className="ws-calendar-row">
-                    {week.map((day, d) =>
-                      day === null ? (
-                        <span key={d} role="gridcell" className="ws-calendar-blank" />
-                      ) : (
-                        <button
-                          key={day}
-                          type="button"
-                          role="gridcell"
-                          className="ws-calendar-day"
-                          data-day={day}
-                          data-today={day === today || undefined}
-                          aria-selected={day === value}
-                          aria-disabled={!allowed(day) || undefined}
-                          aria-label={long.format(toUtc(day))}
-                          tabIndex={day === focusDay ? 0 : -1}
-                          onClick={() => choose(day)}
-                        >
-                          {Number(day.slice(8))}
-                        </button>
-                      ),
-                    )}
-                  </div>
-                ))}
-              </div>
-              {chips?.length || clearable ? (
+              )}
+              {view === "days" && (chips?.length || clearable) ? (
                 <div className="ws-calendar-chips">
                   {(chips ?? []).map((c) => (
                     <button
@@ -283,7 +570,7 @@ export function DateField(props: DateFieldProps) {
                   ) : null}
                 </div>
               ) : null}
-              {limitNote ? <p className="ws-calendar-note">{limitNote}</p> : null}
+              {view === "days" && limitNote ? <p className="ws-calendar-note">{limitNote}</p> : null}
             </div>
           ) : null}
         </div>

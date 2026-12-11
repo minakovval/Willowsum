@@ -160,7 +160,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(disabled(button("Далі"))).toBe(false);
     fireEvent.click(button("Далі"));
     await waitFor(() => expect(shown().dataset["step"]).toBe("1"));
-    expect(within(shown()).getByRole("button", { name: /^На дату/ })).toBeTruthy();
+    expect(within(shown()).getByRole("textbox", { name: /^На дату/ })).toBeTruthy();
     fireEvent.click(button("Назад"));
     await waitFor(() => expect(shown().dataset["step"]).toBe("0"));
     expect((field(NAME) as HTMLInputElement).value).toBe("Щоденний");
@@ -504,8 +504,8 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
       "Необов’язково · поля для типу «Депозит».",
     );
     expect(field(/^Ставка, % річних/)).toBeTruthy();
-    expect(within(shown()).getByRole("button", { name: /^Дата відкриття/ })).toBeTruthy();
-    expect(within(shown()).getByRole("button", { name: /^Дата закінчення/ })).toBeTruthy();
+    expect(within(shown()).getByRole("textbox", { name: /^Дата відкриття/ })).toBeTruthy();
+    expect(within(shown()).getByRole("textbox", { name: /^Дата закінчення/ })).toBeTruthy();
   });
 
   it("FIN-01@PoC FR 12: «+ додати ще валюту» on «Поточний» adds a currency row; the account is created with both currencies", async () => {

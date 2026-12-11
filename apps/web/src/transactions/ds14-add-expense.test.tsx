@@ -127,8 +127,8 @@ describe("DS-14@PoC «додати витрату»", () => {
       // Nothing removes the ring from this control, except an inner input whose field box draws it.
       const removed = outlineRemovers.filter((sel) => sel !== "" && matchesSafely(el, sel));
       if (removed.length > 0) {
-        expect(el.matches(".ws-field-input"), `${el.className} loses its ring`).toBe(true);
-        expect(el.closest(".ws-field-box"), "the box carries the ring").not.toBeNull();
+        expect(el.matches(".ws-field-input, .ws-date-input"), `${el.className} loses its ring`).toBe(true);
+        expect(el.closest(".ws-field-box, .ws-date-frame"), "the box carries the ring").not.toBeNull();
       }
       // Nothing inside the dialog is pinned over the stop (jsdom loads no CSS, so the stylesheets are read).
       // That the stop is not covered at its centre on a real 1280 px page is left to e2e (PR follow-ups).

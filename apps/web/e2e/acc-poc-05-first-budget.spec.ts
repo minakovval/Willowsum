@@ -62,7 +62,7 @@ test("ACC-POC-05: «Створити за моїми витратами» gives 
     await expect(dlg).toBeVisible();
     await dlg.getByRole("textbox", { name: /^Назва/ }).fill("Подорож");
     await dlg.getByRole("textbox", { name: /^Цільова сума/ }).fill("3000");
-    await dlg.getByRole("button", { name: /^Дата/ }).click();
+    await dlg.getByRole("textbox", { name: /^Дата/ }).click();
     for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Наступний місяць" }).last().click();
     await page.getByRole("gridcell", { name: /^15 / }).click();
     await dlg.getByRole("button", { name: "Далі" }).click();

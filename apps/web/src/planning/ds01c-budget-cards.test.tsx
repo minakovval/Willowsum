@@ -163,7 +163,7 @@ describe("DS-01@PoC «Бюджет»: the cards of the top row", () => {
     expect(within(recurring).getAllByRole("link")).toHaveLength(1);
     expect(plain(recurring.textContent)).not.toMatch(/Усі регулярні платежі|›/);
     // The body: the month's expected regular payments as the budget gives them (BUD-02 FR 16).
-    expect(plain(recurring.textContent)).toContain("209,49 €");
+    expect(plain(recurring.textContent)).toContain("209 €");
   });
 
   it("DS-01@PoC AC14: the card «Регулярні платежі» shows «—» when the month's payments are not known and a calm line when there are none", async () => {
@@ -198,7 +198,7 @@ describe("DS-01@PoC «Бюджет»: the cards of the top row", () => {
     const others = rows[5]!;
     expect(plain(others.textContent)).toContain("Інші · 3");
     // 25,00 + 13,40 + 0,05 = 38,45 €; 38,45 ÷ 6 372,75 = 0,6 % → «1 %».
-    expect(plain(others.querySelector(".bud-income-sum")?.textContent)).toBe("38,45 €");
+    expect(plain(others.querySelector(".bud-income-sum")?.textContent)).toBe("38 €");
     expect(plain(others.querySelector(".bud-income-share")?.textContent)).toBe("1 %");
     // Every row has a sum and a share: 3 100,00 ÷ 6 372,75 = 48,6 % → «49 %»; 14,30 → «<1 %».
     expect(plain(rows[0]!.querySelector(".bud-income-share")?.textContent)).toBe("49 %");
@@ -206,16 +206,16 @@ describe("DS-01@PoC «Бюджет»: the cards of the top row", () => {
     // «Усього» is the exact sum of the six rows shown.
     const total = income.querySelector<HTMLElement>(".bud-income-total")!;
     expect(plain(total.textContent)).toContain("Усього");
-    expect(plain(total.querySelector(".bud-income-sum")?.textContent)).toBe("6 372,75 €");
+    expect(plain(total.querySelector(".bud-income-sum")?.textContent)).toBe("6 373 €");
     const shown = rows.map((r) => plain(r.querySelector(".bud-income-sum")?.textContent));
-    expect(shown).toEqual(["3 100,00 €", "2 500,00 €", "600,00 €", "120,00 €", "14,30 €", "38,45 €"]);
+    expect(shown).toEqual(["3 100 €", "2 500 €", "600 €", "120 €", "14 €", "38 €"]);
     // The tooltip of «Інші · 3» on keyboard focus: the three sources and their sums, nothing else.
     const button = within(others).getByRole("button", { name: "Інші · 3" });
     fireEvent.focus(button);
     const tip = plain((await screen.findByRole("tooltip")).textContent);
-    expect(tip).toContain("Повернення за товар: 25,00 €");
-    expect(tip).toContain("Продаж на OLX: 13,40 €");
-    expect(tip).toContain("Відсотки на залишок: 0,05 €");
+    expect(tip).toContain("Повернення за товар: 25 €");
+    expect(tip).toContain("Продаж на OLX: 13 €");
+    expect(tip).toContain("Відсотки на залишок: 0 €");
     expect(tip).not.toContain("Кешбек");
   });
 
@@ -237,7 +237,7 @@ describe("DS-01@PoC «Бюджет»: the cards of the top row", () => {
     const income = card("income");
     expect(income.querySelectorAll(".bud-income-list > li")).toHaveLength(6);
     expect(within(income).queryByRole("button", { name: /Інші/ })).toBeNull();
-    expect(plain(income.querySelector(".bud-income-total .bud-income-sum")?.textContent)).toBe("6 359,30 €");
+    expect(plain(income.querySelector(".bud-income-total .bud-income-sum")?.textContent)).toBe("6 359 €");
   });
 
   it("DS-01@PoC FR 23: the tooltip of «Інші · N» lists up to 8 sources, then «…ще N»", async () => {

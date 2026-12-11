@@ -4,7 +4,7 @@
 // `inButton` is 16 px. TypeScript Compiler API. Dry run by default (a report); `--write` rewrites the files.
 // Idempotent: a 16 px icon is never touched. Every other icon (navigation 20/24, empty states 32/40, rows, links) is
 // reported as skipped with the reason and left as it is: the role there is not decidable from the markup.
-import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, lstatSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -68,9 +68,11 @@ export function transform(source, fileName = "file.tsx") {
   return { output, changed, skipped };
 }
 
-function* walk(dir) {
+export function* walk(dir) {
   for (const f of readdirSync(dir)) {
     const p = join(dir, f);
+    // A symlink is never followed: with --write it could rewrite files outside the scanned tree.
+    if (lstatSync(p).isSymbolicLink()) continue;
     if (statSync(p).isDirectory()) {
       if (f !== "node_modules" && f !== "e2e") yield* walk(p);
     } else if (p.endsWith(".tsx") && !/\.test\.tsx$/.test(p)) yield p;

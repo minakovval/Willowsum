@@ -11,8 +11,6 @@ export interface TableTemplateProps extends Omit<TableProps, "columns" | "rows">
   rows: readonly (TableRow & {
     /** The actions of this row: the «…» menu «Ще дії» at the end of the row; none — no button. */
     actions?: readonly MenuItem[] | undefined;
-    /** The pencil before «…» that edits the value in place (CMP-61 AC10). */
-    edit?: { label: string; onClick: () => void } | undefined;
   })[];
 }
 
@@ -23,7 +21,7 @@ export interface TableTemplateProps extends Omit<TableProps, "columns" | "rows">
  */
 export function TableTemplate({ columns, rows, ...table }: TableTemplateProps) {
   const t = useT();
-  const hasActions = rows.some((r) => (r.actions && r.actions.length > 0) || r.edit);
+  const hasActions = rows.some((r) => r.actions && r.actions.length > 0);
   const all = useMemo<readonly TableColumn[]>(
     () =>
       hasActions
@@ -43,14 +41,11 @@ export function TableTemplate({ columns, rows, ...table }: TableTemplateProps) {
   const withActions = useMemo<readonly TableRow[]>(
     () =>
       hasActions
-        ? rows.map(({ actions, edit, ...row }) => ({
+        ? rows.map(({ actions, ...row }) => ({
             ...row,
             cells: {
               ...row.cells,
-              [ACTIONS_KEY]:
-                (actions && actions.length > 0) || edit ? (
-                  <RowActions items={actions ?? []} editLabel={edit?.label} onEdit={edit?.onClick} />
-                ) : null,
+              [ACTIONS_KEY]: actions && actions.length > 0 ? <RowActions items={actions} /> : null,
             },
           }))
         : rows,

@@ -104,7 +104,6 @@
     "div.ws-usage > div.ws-usage-track > span.ws-usage-tail|border-radius",
     "div.ws-usage > span.ws-status > span.ws-visually-hidden|margin-*",
     "figure > div.ws-layout-skeleton > span.ws-visually-hidden|margin-*",
-    "figure > div.ws-select > span.ws-visually-hidden|margin-*",
     "figure.gallery-pagination__case > nav.ws-pagination > span.ws-visually-hidden|margin-*",
     "figure.gallery-skeleton__case > div.ws-card > span.ws-visually-hidden|margin-*",
     "figure.gallery-skeleton__case.gallery-skeleton__swap > section.gallery-skeleton__list.ws-card > span.ws-visually-hidden|margin-*",

@@ -29,17 +29,17 @@ test("DS-24@PoC v2 FR 1: the anchor and end dates of «Додати вручну
   );
   await page.goto("/#/planning/recurring/new");
   await expect(page.locator('input[type="date"]')).toHaveCount(0);
-  const anchor = page.getByRole("button", { name: /^Дата прив’язки/ });
-  await expect(anchor).toContainText("сьогодні");
-  await page.getByRole("button", { name: /^Дата завершення/ }).click();
+  const anchor = page.getByRole("textbox", { name: /^Дата прив’язки/ });
+  await expect(page.locator(".ws-date-frame", { hasText: "сьогодні" })).toHaveCount(1);
+  await page.getByRole("textbox", { name: /^Дата завершення/ }).click();
   const calendar = page.getByRole("dialog", { name: "Оберіть дату" });
   await expect(calendar).toBeVisible();
   await calendar
     .getByRole("gridcell", { name: /\b15\b/ })
     .first()
     .click();
-  await expect(page.getByRole("button", { name: /^Дата завершення/ })).not.toContainText("Без дати");
-  await page.getByRole("button", { name: /^Дата прив’язки/ }).click();
+  await expect(page.getByRole("textbox", { name: /^Дата завершення/ })).not.toHaveValue("");
+  await anchor.click();
   await expect(page.getByRole("dialog", { name: "Оберіть дату" })).toBeVisible();
   await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/ds24-r6c-date-fields-1280.png" });
   expect(
@@ -59,7 +59,7 @@ const shotDir = process.env["WS_SHOT_DIR"] ?? "test-results";
 
 /** The triggers of the calendar inside `scope`: whole text visible (no clipping), inside the viewport. */
 async function expectTriggersIntact(page: Page, scope: Locator, count: number) {
-  const triggers = scope.locator("button[aria-haspopup='dialog']");
+  const triggers = scope.locator("[aria-haspopup='dialog']");
   await expect(triggers).toHaveCount(count);
   const boxes = await triggers.evaluateAll((els) =>
     els.map((el) => {
@@ -68,6 +68,10 @@ async function expectTriggersIntact(page: Page, scope: Locator, count: number) {
         label: el.getAttribute("aria-label") ?? el.textContent ?? "",
         clipped: Math.max(
           el.scrollWidth - el.clientWidth,
+          // A typed field: the frame holds the text, the grey «· сьогодні» and the chevron.
+          ...(el.closest(".ws-date-frame")
+            ? [el.closest(".ws-date-frame")!.scrollWidth - el.closest(".ws-date-frame")!.clientWidth]
+            : []),
           ...[...el.querySelectorAll(".ws-select-value")].map((v) => v.scrollWidth - v.clientWidth),
         ),
         inside: r.left >= 0 && r.right <= document.documentElement.clientWidth,
@@ -118,7 +122,7 @@ test("DS-24@PoC v2 FR 1: the date triggers of the filter popup, the recurring fo
     const period = p.locator(".ws-filter-range").first();
     await expectTriggersIntact(p, period, 2);
     await p.screenshot({ path: `${shotDir}/filter-period-long-1280.png` });
-    await period.getByRole("button", { name: /^від/i }).click();
+    await period.getByRole("textbox", { name: /^від/i }).click();
     await p
       .getByRole("dialog", { name: "Оберіть дату" })
       .getByRole("gridcell", { name: /\b15\b/ })
@@ -140,8 +144,8 @@ test("DS-24@PoC v2 FR 1: the date triggers of the filter popup, the recurring fo
       const value = await form.getByLabel(label).locator("option", { hasText: text }).getAttribute("value");
       await form.getByLabel(label).selectOption(value!);
     }
-    await expect(p.getByRole("button", { name: /^Дата прив’язки/ })).toBeVisible();
-    await p.getByRole("button", { name: /^Дата завершення/ }).click();
+    await expect(p.getByRole("textbox", { name: /^Дата прив’язки/ })).toBeVisible();
+    await p.getByRole("textbox", { name: /^Дата завершення/ }).click();
     await p
       .getByRole("dialog", { name: "Оберіть дату" })
       .getByRole("gridcell", { name: /\b15\b/ })
@@ -158,11 +162,10 @@ test("DS-24@PoC v2 FR 1: the date triggers of the filter popup, the recurring fo
     await p.screenshot({ path: `${shotDir}/debt-oneoff-long-1280.png` });
     await expectTriggersIntact(p, oneOff, 1);
     await oneOff.locator("button[aria-haspopup='dialog']").click();
-    await p
-      .getByRole("dialog", { name: "Оберіть дату" })
-      .getByRole("gridcell", { name: /\b15\b/ })
-      .first()
-      .click();
+    // A month-only field (П-6 rule 5): the 12 months of the year, no day.
+    const months = p.getByRole("dialog", { name: "Оберіть місяць" });
+    await expect(months.locator("[data-month]")).toHaveCount(12);
+    await months.locator("[data-month]").nth(5).click();
     await expectTriggersIntact(p, oneOff, 1);
     await p.screenshot({ path: `${shotDir}/debt-oneoff-chosen-1280.png` });
 

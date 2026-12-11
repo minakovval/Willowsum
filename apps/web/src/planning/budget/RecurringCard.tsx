@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { formatMoney, useI18n } from "@willowsum/i18n";
+import { formatMoneyWhole, useI18n } from "@willowsum/i18n";
 import { Button, Icon, Skeleton, StatusMark, Tooltip } from "@willowsum/ui";
 import { failureOf } from "../../auth/failure.ts";
 import { useLoad } from "../../recurring/data.ts";
@@ -37,7 +37,7 @@ export function RecurringCard({ view }: { view: BudgetView }) {
           <dd>
             {expected === null
               ? t("planning.budget.recurring.unknown")
-              : formatMoney(locale, expected.total.amount, expected.total.currency)}
+              : formatMoneyWhole(locale, expected.total.amount, expected.total.currency)}
           </dd>
         </div>
       </dl>
@@ -97,7 +97,7 @@ function Charges({ items }: { items: readonly MonthCharge[] }) {
             <span className="bud-recurring-date">{shortDate(locale, c.dueOn)}</span>
             <span className="bud-recurring-name">{c.name}</span>
             <span className="bud-recurring-amount">
-              {expectedText(t, locale, c.expectedAmount, c.type, c.variable)}
+              {expectedText(t, locale, c.expectedAmount, c.type, c.variable, true)}
             </span>
             <span className="bud-recurring-status">
               <StatusMark {...chargeMark(locale, c.type, c)} />

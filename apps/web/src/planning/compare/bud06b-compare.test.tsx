@@ -258,7 +258,7 @@ describe("BUD-06@PoC FR 1: the table of categories", () => {
     open(api());
     const expenses = await screen.findByRole("table", { name: "Витрати" });
     const cafe = rowOf(expenses, "Кафе і ресторани");
-    expect(cells(cafe)).toContain("200,00 €");
+    expect(cells(cafe)).toContain("200 €");
     const diff = within(cafe).getByText(/^▲ 298,60 € · 149,3 %$/);
     expect(diff.closest(".cmp-tone")?.className).toContain("cmp-tone--loss");
     expect(diff.closest(".cmp-tone")?.className).not.toContain("soft");
@@ -296,7 +296,7 @@ describe("BUD-06@PoC FR 1: the table of categories", () => {
       .slice(1)
       .map((r) => plain(within(r).getAllByRole("cell")[0]!.textContent));
     expect(names.slice(0, 3)).toEqual(["Пальне", "Продукти", "Кафе і ресторани"]);
-    expect(within(expenses).getByText("12 345 678 901 234 567 890,12 €")).toBeTruthy();
+    expect(within(expenses).getByText("12 345 678 901 234 567 890 €")).toBeTruthy();
   });
 
   it("BUD-06@PoC AC7: a category with a zero base shows the difference in euros without a percentage", async () => {
@@ -451,14 +451,7 @@ describe("BUD-06@PoC: the base, the window and the approximate counts", () => {
       await screen.findByText("Базу порівняння не можна показати: за її дати немає даних."),
     ).toBeTruthy();
     const cafe = rowOf(tableOf("Витрати"), "Кафе і ресторани");
-    expect(cells(cafe)).toEqual([
-      "Кафе і ресторани",
-      "498,60 €",
-      "200,00 €",
-      "▲ 298,60 € · 149,3 %",
-      "–",
-      "–",
-    ]);
+    expect(cells(cafe)).toEqual(["Кафе і ресторани", "499 €", "200 €", "▲ 298,60 € · 149,3 %", "–", "–"]);
     expect(screen.queryByRole("region", { name: "Найбільші зміни" })).toBeNull();
   });
 
@@ -680,7 +673,7 @@ describe("BUD-06@PoC FR 11: S-290 «Рік: план і факт»", () => {
     const rows = within(table).getAllByRole("row");
     expect(plain(within(rows[1]!).getAllByRole("cell")[0]!.textContent)).toBe("Дохід");
     const december = plain(within(rows[1]!).getAllByRole("cell")[12]!.textContent);
-    expect(december).toBe("5 500,00план");
+    expect(december).toBe("5 500план");
     expect(within(rows[1]!).getAllByRole("cell")[12]!.querySelector(".ws-muted")).not.toBeNull();
     expect(lastAsk().pathname).toBe("/v1/budget/compare/year");
     expect(lastAsk().searchParams.get("year")).toBe("2026");

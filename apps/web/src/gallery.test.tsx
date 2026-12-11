@@ -640,7 +640,7 @@ describe("/gallery/tokens (DS-22)", () => {
       within(at("row"))
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")),
-    ).toEqual(["Редагувати суму", "Ще дії"]);
+    ).toEqual(["Ще дії"]);
   });
 
   it("DS-12@PoC FR 6 gallery: the row case is a real list row, so its «…» shows on hover or focus of the row", () => {
@@ -805,18 +805,26 @@ describe("/gallery/tokens (DS-22)", () => {
     const { container } = renderDemo("g-date", "gallery.date.title", <DateFieldDemo />);
     expect(container.querySelector("#g-date")!.textContent).toBe("Поле дати");
     const section = container.querySelector("#g-date")!.closest("section")!;
-    const fields = within(section as HTMLElement).getAllByRole("button", { name: /^Дата/ });
+    const fields = within(section as HTMLElement).getAllByRole("textbox", { name: /^Дата(?! завершення)/ });
     expect(fields).toHaveLength(3);
-    expect(norm(fields[0]!.textContent)).toContain("· сьогодні");
+    expect(norm(section.textContent)).toContain("· сьогодні");
     act(() => fields[0]!.click());
     const calendar = within(section as HTMLElement).getByRole("dialog", { name: "Оберіть дату" });
     expect(within(calendar).getByRole("button", { name: "Учора" })).toBeTruthy();
     expect(fields[1]!.getAttribute("aria-invalid")).toBe("true");
     expect(norm(section.textContent)).toContain("Помилка. Обов’язкове поле");
-    expect(fields[2]!.getAttribute("aria-disabled") ?? String(fields[2]!.hasAttribute("disabled"))).toBe(
-      "true",
-    );
+    expect(fields[2]!.hasAttribute("disabled")).toBe(true);
     expect(norm(section.textContent)).toContain("Дату задано рахунком");
+    // Optional without a date, month only and loading.
+    expect(
+      within(section as HTMLElement)
+        .getByRole("textbox", { name: "Дата завершення" })
+        .getAttribute("placeholder"),
+    ).toBe("Без дати");
+    expect(
+      within(section as HTMLElement).getByRole("button", { name: /^Місяць разового платежу/ }).textContent,
+    ).toContain("Березень 2027");
+    expect(section.querySelectorAll(".ws-skeleton").length).toBeGreaterThan(0);
   });
 
   it("CMP-02@PoC gallery: the Field section shows empty, required with counter, error, disabled, read-only, search and the amount cases", () => {
