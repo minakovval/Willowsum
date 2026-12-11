@@ -115,6 +115,8 @@ export const uk = {
   "tx.tab.reviewCount": "До розбору · {count}",
   "tx.tab.pairs": "Пари",
   "tx.tab.pairsCount": "Пари · {count}",
+  "tx.tab.rules": "Правила",
+  "action.importTemplates": "Шаблони імпорту",
   "tx.toolbar": "Керування списком",
   "tx.search.label": "Пошук транзакцій",
   "tx.search.placeholder": "Пошук за мерчантом, описом",

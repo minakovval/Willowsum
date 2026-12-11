@@ -672,8 +672,8 @@ describe("FIN-03@PoC FR 1: the entry points of «Нова транзакція»
 
   it("FIN-03@PoC FR 1: «Нова транзакція» in the header of «Гроші → Транзакції» opens the form over the page", async () => {
     renderAt("#/money/transactions", app());
-    const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).parentElement!;
-    // The «…» (last; «Історія імпорту», «Правила категорій») is the icon-only button after them (FIN-03@PoC FR 21).
+    const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).closest("header")!;
+    // The «…» (last; «Історія імпорту», «Шаблони імпорту») is the icon-only button after them (FIN-03@PoC FR 21).
     const actions = [...header.querySelectorAll("a, button")]
       .filter((el) => el.getAttribute("aria-haspopup") !== "menu")
       .map((el) => el.textContent);

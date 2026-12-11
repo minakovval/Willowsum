@@ -114,6 +114,8 @@ export const en: Messages = {
   "tx.tab.reviewCount": "To review · {count}",
   "tx.tab.pairs": "Pairs",
   "tx.tab.pairsCount": "Pairs · {count}",
+  "tx.tab.rules": "Rules",
+  "action.importTemplates": "Import templates",
   "tx.toolbar": "List controls",
   "tx.search.label": "Search transactions",
   "tx.search.placeholder": "Search by merchant, description",
