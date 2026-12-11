@@ -27,7 +27,7 @@ describe('B2: the batch sheet data of state.json', () => {
   });
   it('B2 (untrusted input): only https addresses inside the repository raw host are published as snapshots', () => {
     for (const bad of ['http://raw.githubusercontent.com/owner/repo/a.png', 'https://evil.example/owner/repo/a.png', `${RAW}../other/a.png`, `${RAW}a.png?x=1`,
-      `${RAW}a.png#f`, 'https://raw.githubusercontent.com/other/repo/a.png', `${RAW}a"onerror=1.png`, `${RAW}a b.png`, 'javascript:alert(1)', `https://u:p@raw.githubusercontent.com/owner/repo/a.png`, 42, null]) {
+      `${RAW}a.png#f`, 'https://raw.githubusercontent.com/other/repo/a.png', `${RAW}a"onerror=1.png`, `${RAW}a b.png`, 'javascript:alert(1)', `https://u:p${'@'}raw.githubusercontent.com/owner/repo/a.png`, 42, null]) {
       assert.equal(snapshotUrl(bad, REPO), null, String(bad));
     }
     assert.equal(snapshotUrl(`${RAW}main/a.png`, REPO), `${RAW}main/a.png`);
