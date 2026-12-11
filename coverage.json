@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-11T10:23:44.164Z",
-  "sha": "1dd841273a33633b252d8bd7477e55530f646af5",
+  "generatedAt": "2026-12-11T10:43:30.616Z",
+  "sha": "a6d24633f812f7d8d431f489b726ae1a114ec9ec",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1138,
+        "covered": 1137,
         "total": 1144
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 213
       },
       "items": {
-        "covered": 2510,
+        "covered": 2509,
         "total": 2518
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2655,
-    "mentions": 13236
+    "covered": 2654,
+    "mentions": 13240
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1831,7 +1831,6 @@
     "FIN-03:1cea944d07834662",
     "FIN-03:20b12814ba4b717b",
     "FIN-03:227ad1bdf1c979d7",
-    "FIN-03:25bff28e82acc88f",
     "FIN-03:2bf81dae6d5ed2df",
     "FIN-03:2c36fd3cd904e858",
     "FIN-03:2d511173df4f5ea4",
@@ -1853,6 +1852,7 @@
     "FIN-03:592d29290c3d5203",
     "FIN-03:5e36f05b7d3b249b",
     "FIN-03:647f5f11b49fca55",
+    "FIN-03:65c11a355d29e9e3",
     "FIN-03:672c6ae2df8245c0",
     "FIN-03:6758d02cbfce2693",
     "FIN-03:68044f88eccedc56",
@@ -2825,7 +2825,6 @@
     "UX-09:c0d5aedb8532912b",
     "UX-09:c3b1a3b5ac5b1e4b",
     "UX-09:c841c8c2bfa5f65b",
-    "UX-09:cf6df145a51cea40",
     "UX-09:e91b2bfc18fb5acd",
     "UX-09:edc8bfebfd2e8d21",
     "UX-09:f1ef6679f1ac880c",
@@ -6656,7 +6655,7 @@
       "sectionName": "Взаємодія",
       "block": "screens",
       "FR": {
-        "covered": 19,
+        "covered": 18,
         "total": 20
       },
       "AC": {
@@ -6668,7 +6667,7 @@
         "total": 2
       },
       "items": {
-        "covered": 37,
+        "covered": 36,
         "total": 39
       },
       "fingerprintErrors": 0,
