@@ -65,6 +65,8 @@ export interface ReviewGroups {
   readonly count: number;
   readonly transactionCount: number;
   readonly truncated: boolean;
+  /** FR 14: the transactions without a merchant — no group, shown as cards after the groups. */
+  readonly ungrouped: GroupsAnswer["ungrouped"];
 }
 
 /** The first page of groups; `off` when grouping by merchant is switched off (the queue is then cards only). */
@@ -73,8 +75,8 @@ export async function loadGroups(api: ApiClient): Promise<Loaded<ReviewGroups>> 
     api.GET("/v1/transaction-review/merchant-groups", { params: { query: { page: "1", pageSize: "100" } } }),
   );
   if (!o.ok) return failed(o);
-  const { items, count, transactionCount, truncated } = o.data;
-  return { kind: "ready", data: { items, count, transactionCount, truncated } };
+  const { items, count, transactionCount, truncated, ungrouped } = o.data;
+  return { kind: "ready", data: { items, count, transactionCount, truncated, ungrouped } };
 }
 
 export async function loadCategories(api: ApiClient): Promise<Loaded<Categories>> {
@@ -109,16 +111,13 @@ export async function loadCards(api: ApiClient): Promise<Loaded<{ cards: ReviewC
   return { kind: "ready", data: { cards, count: list.data.count } };
 }
 
-/** FR 14: the transactions of the queue without a merchant, the oldest first, one card each (the group is only their ids). */
-export async function loadNoMerchantCards(
+/** FR 14: the transactions of the queue without a merchant (`ungrouped`), the oldest first, one card each. */
+export async function loadUngroupedCards(
   api: ApiClient,
-  groupId: string,
   count: number,
 ): Promise<Loaded<{ cards: ReviewCard[]; count: number }>> {
   const ids = await outcome(
-    api.GET("/v1/transaction-review/merchant-groups/{groupId}/transactions", {
-      params: { path: { groupId }, query: { limit: CARD_PAGE } },
-    }),
+    api.GET("/v1/transaction-review/ungrouped/transactions", { params: { query: { limit: CARD_PAGE } } }),
   );
   if (!ids.ok) return failed(ids);
   const [names, ...rows] = await Promise.all([
@@ -139,6 +138,70 @@ export async function loadNoMerchantCards(
     cards.push({ item, categoryId: category.data, account: names.get(item.accountId) });
   }
   return { kind: "ready", data: { cards, count } };
+}
+
+type ExplanationAnswer = Json<operations["getTransactionReviewGroupExplanation"]>;
+export type GroupExplanation = ExplanationAnswer;
+
+/** FR 14: «Чому <мерчант>» — where the name comes from and the group's distinct bank descriptions. */
+export async function loadExplanation(api: ApiClient, groupId: string): Promise<Loaded<GroupExplanation>> {
+  const o = await outcome(
+    api.GET("/v1/transaction-review/merchant-groups/{groupId}/explanation", {
+      params: { path: { groupId } },
+    }),
+  );
+  return o.ok ? { kind: "ready", data: o.data } : failed(o);
+}
+
+/** FR 14: to how many transactions in the queue a rule «<мерчант> → <категорія>» applies (reviewed ones never count). */
+export async function loadRulePreview(api: ApiClient, groupId: string): Promise<number | null> {
+  const o = await outcome(
+    api.GET("/v1/transaction-review/merchant-groups/{groupId}/rule-preview", {
+      params: { path: { groupId } },
+    }),
+  );
+  return o.ok ? o.data.count : null;
+}
+
+/** One transaction of an opened group: the row of its first 4 (or all, «Показати всі N») with its account. */
+export interface GroupRow {
+  readonly item: TransactionItem;
+  readonly account: string | undefined;
+}
+
+/** FR 14: the first `limit` transactions of a group (all pages when `limit` is null), oldest id order of the API. */
+export async function loadGroupRows(
+  api: ApiClient,
+  groupId: string,
+  limit: number | null,
+): Promise<Loaded<GroupRow[]>> {
+  let ids: string[];
+  if (limit === null) {
+    const all = await groupIds(api, groupId);
+    if (!all.ok) return failed(all);
+    ids = all.data;
+  } else {
+    const first = await outcome(
+      api.GET("/v1/transaction-review/merchant-groups/{groupId}/transactions", {
+        params: { path: { groupId }, query: { limit } },
+      }),
+    );
+    if (!first.ok) return failed(first);
+    ids = first.data.items;
+  }
+  const [names, ...txs] = await Promise.all([
+    accountNames(api),
+    ...ids.map((id) =>
+      outcome(api.GET("/v1/transactions/{transactionId}", { params: { path: { transactionId: id } } })),
+    ),
+  ]);
+  const rows: GroupRow[] = [];
+  for (const tx of txs) {
+    if (!tx.ok) return failed(tx);
+    const item = tx.data as TransactionItem;
+    rows.push({ item, account: names.get(item.accountId) });
+  }
+  return { kind: "ready", data: rows };
 }
 
 /**

@@ -20,6 +20,7 @@ export {
   reviewGroupExplanation,
   reviewGroupIds,
   reviewGroupRuleCount,
+  reviewGroupTarget,
   reviewUngroupedIds,
   reviewGroups,
   type ReviewGroupsPage,

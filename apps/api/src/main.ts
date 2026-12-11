@@ -61,7 +61,11 @@ import {
   createGoalSpends,
   createGoalsServices,
 } from "./modules/goals/index.ts";
-import { createMerchantDirectory, createMerchantsServices } from "./modules/merchants/index.ts";
+import {
+  createMerchantDirectory,
+  createMerchantsServices,
+  createReviewGroupDirectory,
+} from "./modules/merchants/index.ts";
 import {
   createRecurringCategoryUsage,
   createRecurringHistory,
@@ -104,6 +108,7 @@ import {
   createTransactionLookup,
   createTransactionRuleInputs,
   createTransactionRuleTags,
+  createReviewConfirmations,
   createTransactionTexts,
   createImportBatchTransactions,
   createImportCandidates,
@@ -772,6 +777,15 @@ const server = buildServer({
               // BUD-21 c: the derivation of rules from a confirmed history file's rows (import-sessions).
               // BUD-21 d: the file's transfer rows take «Переказ» of the space (module categories).
               history: { source: historyRows, newId: randomUUID, transfers: feeCategoryDirectory },
+              // BUD-12 FR 14: «Запам'ятати» of «До розбору» — the group (merchants) and the confirmation (transactions).
+              reviewRule: {
+                groups: createReviewGroupDirectory(
+                  databases.for("merchants"),
+                  createTransactionTexts(databases.for("transactions")),
+                ),
+                confirmations: createReviewConfirmations(databases.for("transactions")),
+                newId: randomUUID,
+              },
               // BUD-21 e: the acceptance of suggestions writes rules — behind `categorization.rules` too.
               flags,
             }),

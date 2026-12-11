@@ -12,7 +12,12 @@ import {
   merchantsWorkerQueue,
   requeueDeadJobsOf,
 } from "./adapters/index.ts";
-import { knownMerchants, shownMerchants } from "./application/index.ts";
+import {
+  knownMerchants,
+  reviewGroupTarget,
+  shownMerchants,
+  type TransactionTextsPort,
+} from "./application/index.ts";
 
 export const merchantsModule = defineModule({
   name: "merchants",
@@ -54,6 +59,30 @@ export function createMerchantDirectory(db: ModuleDatabase): MerchantDirectory {
       }),
     knownMerchants: (householdId, counterparties) =>
       db.inHousehold(householdId, (q) => knownMerchants(merchantsTx(q), householdId, counterparties)),
+  };
+}
+/**
+ * BUD-12@PoC FR 14 (part 2): a group of «До розбору» as module categorization's «Запам'ятати» reads it — the merchant
+ * shown (`name`) and the stored merchant keys of the group's queued transactions; null — no such group (the merchant
+ * joined another, or is not the space's). Read only apart from the birth of merchants, as every read of them.
+ */
+export interface ReviewGroupDirectory {
+  groupOf(
+    householdId: string,
+    groupId: string,
+  ): Promise<{ readonly name: string; readonly merchantKeys: readonly string[] } | null>;
+}
+
+/** `db` is the merchants database; `transactions` — module transactions' `TransactionTexts` (wired in main.ts). */
+export function createReviewGroupDirectory(
+  db: ModuleDatabase,
+  transactions: TransactionTextsPort,
+): ReviewGroupDirectory {
+  return {
+    groupOf: (householdId, groupId) =>
+      db.inHousehold(householdId, (q) =>
+        reviewGroupTarget(merchantsTx(q), transactions, householdId, groupId),
+      ),
   };
 }
 export { merchantInitials, merchantKey, normalizeDescription } from "./domain/index.ts";

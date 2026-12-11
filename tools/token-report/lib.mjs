@@ -14,8 +14,9 @@ import { calibration, DEFAULT_WINDOW, excludedDays, latestPlanName, parsePlan, p
 import { appendOnlyErrors, closedBeforeWorkErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
 import { parseLines, readSteps, splitSession } from "./steps.mjs";
-import { extraCells, leadDayRecord, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
+import { applyCorrections, extraCells, leadDayRecord, RECORD_SCHEMA, UPDATE_REASON, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
+import { runRetro } from "./retro.mjs";
 import { addToBodyTable, sameTotals, defectPrs, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
 
 export class UsageError extends Error {}
@@ -686,6 +687,8 @@ const USAGE = `usage:
   node tools/token-report/index.mjs owner-day --date YYYY-MM-DD [--local <Claude Code transcripts dir>] [--cloud <get_session.json …>]
       [--jsonl <file>] [--exclude <id,id>] [--category <session-id>=<category>,…] [--post] [--dry-run]   (owner sessions: numbers and ids only)
   node tools/token-report/index.mjs owner-import --comments <#180 comments text> [--jsonl <file>] [--body <#180 body file>] [--category <session-id>=<category>,…] [--dry-run]
+  node tools/token-report/index.mjs retro --jsonl <file> (--projects <~/.claude/projects> | --cloud <events.json …>) [--lead <id,id>]
+      [--from <YYYY-MM-DD>] [--to <YYYY-MM-DD>] [--dry-run]   (appends correction lines only; numbers and ids, never transcript text)
   node tools/token-report/index.mjs view --jsonl <file> [--prices <prices.json>]
   node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]
   node tools/token-report/index.mjs dashboard --jsonl <file> [--plan <poc-wave-N.md|wave-N.md|latest>] [--plans <dir>] [--history <history.json>]
@@ -763,35 +766,65 @@ function prMeta(io, pr) {
 function appendRecords(path, records, { io, readFile, exists, explicit = new Set() }) {
   const old = exists(path) ? readFile(path) : "";
   let have;
+  let raw;
   try {
-    have = new Map(parseRecords(old, path).map((r) => [recordKey(r), r]));
+    raw = parseRecords(old, path, { raw: true });
+    have = new Map(applyCorrections(raw).map((r) => [recordKey(r), r]));
   } catch (e) {
     throw new UsageError(e.message);
   }
+  // a key with a correction line (retro, #1505): readers see the highest rev, so an update or a new record of that key is
+  // one more correction line (appended); rewriting the original line or adding a second one would be lost or duplicate (sec #1509)
+  const revs = new Map();
+  for (const r of raw) if (r.kind === "correction" && Number.isInteger(r.rev)) revs.set(r.target, Math.max(revs.get(r.target) ?? 0, r.rev));
+  // every version a corrected key has held (its plain line, each correction's record): owner-import re-reads every #180
+  // comment, so the run-date record that retro corrected comes back unchanged; it is stale, not new totals (sec #1509 r2)
+  const versions = new Map();
+  for (const r of raw) {
+    const v = r.kind === "correction" ? r.record : r;
+    const k = r.kind === "correction" ? r.target : recordKey(r);
+    if (v && revs.has(k)) versions.set(k, [...(versions.get(k) ?? []), v]);
+  }
+  const stale = (key, next, r) => (versions.get(key) ?? []).some((v) => sameRecord(v, next) || (!explicit.has(r.session) && r.manual !== true && sameTotals(v, next)));
+  // totals a corrected key once held: a record with them is stale even under an explicit --category (sec #1509 r3)
+  const superseded = (key, rec) => (versions.get(key) ?? []).some((v) => sameTotals(v, rec));
+  const corrections = [];
+  const correct = (key, record) => {
+    const rev = revs.get(key) + 1;
+    revs.set(key, rev);
+    corrections.push({ schema: RECORD_SCHEMA, kind: "correction", target: key, rev, reason: UPDATE_REASON, record });
+  };
   const replace = new Map();
   const fresh = records.filter((r) => {
     const key = recordKey(r);
     const was = have.get(key);
     if (was?.kind === "owner-session" && r.kind === "owner-session") {
       // the same session ended again the same UTC day (#1495): the day's row takes the latest totals, never a second row
-      const next = keepCategory(r, was, explicit.has(r.session));
+      let next = keepCategory(r, was, explicit.has(r.session));
+      // stale totals with an explicit category: the category applies to the corrected totals, never brings the old ones back
+      if (!sameTotals(was, next) && superseded(key, next)) next = { ...next, tokens: was.tokens, usd: was.usd };
       // an automatic record with the same totals (only its split differs) keeps the committed line (#1502)
-      if (sameRecord(was, next) || (!explicit.has(r.session) && r.manual !== true && sameTotals(was, next))) {
+      if (sameRecord(was, next) || (!explicit.has(r.session) && r.manual !== true && sameTotals(was, next)) || stale(key, next, r)) {
         io.stderr(`skipped ${key}: already in ${path}`);
       } else {
-        replace.set(key, next);
+        if (revs.has(key)) correct(key, next);
+        else replace.set(key, next);
         have.set(key, next);
       }
       return false;
     }
-    if (was) {
+    if (was || stale(key, r, r) || superseded(key, r)) {
       io.stderr(`skipped ${key}: already in ${path}`);
       return false;
     }
     have.set(key, r);
+    if (r.kind !== "pr" && revs.has(key)) {
+      correct(key, r); // the key was withdrawn by a correction: a plain line would be hidden by it and be a second record
+      return false;
+    }
     return true;
   });
-  if (!fresh.length && !replace.size) return;
+  if (!fresh.length && !replace.size && !corrections.length) return;
   const writeFile = io.writeFile ?? ((p, text) => fs.writeFileSync(p, text, "utf8"));
   const kept = replace.size
     ? old.split("\n").map((l) => {
@@ -800,8 +833,9 @@ function appendRecords(path, records, { io, readFile, exists, explicit = new Set
         return replace.has(key) ? JSON.stringify(replace.get(key)) : l;
       }).join("\n")
     : old;
-  writeFile(path, `${kept}${kept && !kept.endsWith("\n") ? "\n" : ""}${fresh.map((r) => JSON.stringify(r)).join("\n")}${fresh.length ? "\n" : ""}`);
-  io.stderr(`appended ${fresh.length} records to ${path}${replace.size ? `; updated ${replace.size} (same session and day, latest totals)` : ""}`);
+  const added = [...fresh, ...corrections];
+  writeFile(path, `${kept}${kept && !kept.endsWith("\n") ? "\n" : ""}${added.map((r) => JSON.stringify(r)).join("\n")}${added.length ? "\n" : ""}`);
+  io.stderr(`appended ${fresh.length} records to ${path}${replace.size || corrections.length ? `; updated ${replace.size + corrections.length} (same session and day, latest totals${corrections.length ? `; ${corrections.length} as correction lines` : ""})` : ""}`);
 }
 
 /** Flags without a value. */
@@ -1143,6 +1177,10 @@ export function main(argv, io) {
       io.stdout(JSON.stringify(record));
       if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, [record], { io, readFile, exists: io.exists ?? ((p) => fs.existsSync(p)) });
       return 0;
+    }
+    if (mode === "retro") {
+      // one-off retroactive recompute of the per-step split and of each step's day (owner, 2026-12-11; #1505); README.md, «retro»
+      return runRetro(opts, { ...io, readFile: rawRead }, { prices: readPrices(readFile, opts.prices) });
     }
     if (mode === "owner-day") {
       // Owner sessions (owner, 2026-12-11): numbers and opaque ids only, never transcript text. README.md, «Сесії власника».
