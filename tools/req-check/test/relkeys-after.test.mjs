@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { main as reqCheck } from '../index.mjs';
 import { main as migrate } from '../migrate-releases.mjs';
+import { KEYS_BEFORE_POC_V2 } from '../lib/config.mjs';
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
 /** The old slice values → one key each (the shape of the owner's map; the test only needs a valid one). Valid means in
@@ -140,13 +141,14 @@ test('relkeys-2 criterion (1): the same counts before and after — files, slice
   const { a, b } = trees();
   assert.equal(a.summary, b.summary);
   assert.equal(a.fingerprinted, b.fingerprinted);
-  const rename = { PoC: 'PoC', analytics: 'analytics', ...KEY_OF };
+  // Plan keys a tree can carry before the migration (`main-flows`) keep their name; the old values are renamed.
+  const rename = { PoC: 'PoC', analytics: 'analytics', ...Object.fromEntries(KEYS_BEFORE_POC_V2.map((k) => [k, k])), ...KEY_OF };
   assert.deepEqual(a.releases, b.releases.map((r) => ({ ...r, release: rename[r.release] })));
   assert.deepEqual(a.untestable, b.untestable);
   assert.deepEqual(a.distinct, b.distinct);
   assert.deepEqual(a.itemKeys, b.itemKeys);
   assert.equal(a.matrixRows, b.matrixRows);
-  assert.deepEqual(a.traceFiles, ['README.md', 'coverage.md', 'matrix.md', 'release-accounts.md', 'release-analytics.md', 'release-budget.md', 'release-capital-1.md', 'release-capital-2.md', 'release-poc.md', 'release-web-mobile.md']);
+  assert.deepEqual(a.traceFiles, ['README.md', 'coverage.md', 'matrix.md', 'release-accounts.md', 'release-analytics.md', 'release-budget.md', 'release-capital-1.md', 'release-capital-2.md', ...KEYS_BEFORE_POC_V2.map((k) => `release-${k}.md`), 'release-poc.md', 'release-web-mobile.md']);
 });
 
 test('relkeys-2 criterion (2): the unmigrated copy passes every check unchanged, and the real tree keeps its old slice files', () => {
@@ -154,7 +156,7 @@ test('relkeys-2 criterion (2): the unmigrated copy passes every check unchanged,
   assert.equal(b.check.code, 0);
   assert.equal(b.fp.code, 0);
   assert.match(b.summary, / 0 new errors \(.*; 0 warnings;/);
-  assert.deepEqual(b.releases.map((r) => r.release), ['PoC', 'PoC v2', 'MVP', 'v1-mobile', 'v1', 'v2', 'analytics']);
+  assert.deepEqual(b.releases.map((r) => r.release), ['PoC', ...KEYS_BEFORE_POC_V2, 'PoC v2', 'MVP', 'v1-mobile', 'v1', 'v2', 'analytics']);
   assert.ok(fs.existsSync(path.join(ROOT, 'docs/requirements/bud/BUD-16.poc-v2.md')));
   assert.ok(!fs.existsSync(path.join(ROOT, 'docs/requirements/bud/BUD-16.accounts.md')));
 });

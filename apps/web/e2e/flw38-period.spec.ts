@@ -139,7 +139,8 @@ test.describe("FLW-38@PoC FR 3: the largest changes", () => {
     // The card opens «Порівняння» of the month with the same base.
     await main().locator('a[href*="base=avg3"]').click();
     await expect(p).toHaveURL(/\/compare\?.*base=avg3/);
-    await expect(main().getByRole("heading", { name: "Порівняння" })).toBeVisible();
+    // UX-09@PoC: the page head is «Бюджет»; «Порівняння» is its selected tab.
+    await expect(main().getByRole("tab", { name: "Порівняння", selected: true })).toBeVisible();
   });
 });
 
@@ -148,7 +149,8 @@ test.describe("FLW-38@PoC FR 2: «Порівняння»", () => {
     const budgetDay = Number(today.slice(8));
     const day = Math.min(budgetDay, daysIn(last));
     await open(`/planning/budget/compare?type=month&period=${month}`);
-    await expect(main().getByRole("heading", { name: "Порівняння" })).toBeVisible();
+    // UX-09@PoC: the page head is «Бюджет»; «Порівняння» is its selected tab.
+    await expect(main().getByRole("tab", { name: "Порівняння", selected: true })).toBeVisible();
     // The window of the day: «1–21 лист. 2026 · база на ту саму дату: 1–21 жовт. 2026».
     const windowText = main().getByText(/база на ту саму дату/);
     await expect(windowText).toBeVisible();
