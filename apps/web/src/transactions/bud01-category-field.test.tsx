@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
 import { HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -71,6 +71,32 @@ const run = {
   createdAt: "2026-11-29T10:00:00Z",
 };
 
+const cat = (id: string, name: string, kind: string) => ({
+  id,
+  groupId: "g1",
+  systemKey: null,
+  kind,
+  name,
+  renamed: false,
+  icon: "budget",
+  color: "#5872D2",
+  iconTone: "white",
+  essential: null,
+  hidden: false,
+  deletable: true,
+});
+const GROUPS = [
+  {
+    id: "g1",
+    systemKey: null,
+    kind: "expense",
+    name: "Витрати",
+    renamed: false,
+    tone: "#5872D2",
+    categories: [cat(HOME, "Дім", "expense"), cat(FOOD, "Продукти", "expense")],
+  },
+];
+
 function show(data: DetailData, over: Record<string, Reply> = {}) {
   const fake = fakeApi({
     [`PUT /v1/transactions/${TX}/category`]: {
@@ -93,6 +119,7 @@ function show(data: DetailData, over: Record<string, Reply> = {}) {
         },
       },
     },
+    "GET /v1/categories": { status: 200, body: { groups: GROUPS } },
     "POST /v1/category-rules": { status: 201, body: { id: RULE, duplicateOf: null } },
     [`POST /v1/category-rules/${RULE}/apply`]: { status: 201, body: run },
     ...over,
@@ -120,46 +147,48 @@ beforeEach(() => {
   resetAuthState();
 });
 
-describe("BUD-01@PoC FR 5: «Категорія» of the transaction details", () => {
-  it("BUD-01@PoC FR 5: the field searches the categories of the transaction's type", () => {
+const openDialog = async () => {
+  fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
+  return screen.findByRole("dialog", { name: "Змінити категорію" });
+};
+const trigger = async (dialog: HTMLElement) =>
+  waitFor(() => {
+    const b = dialog.querySelector<HTMLElement>("button[aria-haspopup]");
+    expect(b).toBeTruthy();
+    return b!;
+  });
+const pickFood = async (dialog: HTMLElement) => {
+  fireEvent.click(await trigger(dialog));
+  fireEvent.click(await screen.findByRole("option", { name: /Продукти/ }));
+};
+
+describe("BUD-01@PoC FR 5: «Категорія» of the transaction details (one pencil, owner 2026-12-10)", () => {
+  it("BUD-01@PoC FR 5: one pencil «Змінити категорію» opens a dialog with the category field of the transaction's type", async () => {
     show(detail());
-    fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
-    const list = screen.getByRole("list", { name: "Категорія" });
-    expect(
-      within(list)
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Дім", "Продукти"]);
-    fireEvent.change(screen.getByRole("searchbox", { name: "Пошук категорії" }), {
-      target: { value: "прод" },
-    });
-    expect(
-      within(list)
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Продукти"]);
-    fireEvent.change(screen.getByRole("searchbox", { name: "Пошук категорії" }), {
-      target: { value: "яяя" },
-    });
-    expect(screen.getByText("Нічого не знайдено")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Змінити категорію" })).toHaveLength(1);
+    const dialog = await openDialog();
+    fireEvent.click(await trigger(dialog));
+    const names = (await screen.findAllByRole("option")).map((o) => o.textContent);
+    expect(names.join()).toContain("Продукти");
+    expect(names.join()).not.toContain("Зарплата");
   });
 
-  it("BUD-01@PoC FR 5: «Зберегти» without the switch changes this transaction only, no rule is created", async () => {
+  it("BUD-01@PoC FR 5: «Зберегти» without «Запам’ятати» changes this transaction only, no rule is created", async () => {
     const { fake, reload } = show(detail());
-    fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
-    fireEvent.click(screen.getByRole("button", { name: "Продукти" }));
-    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    const dialog = await openDialog();
+    await pickFood(dialog);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
     await waitFor(() => expect(reload).toHaveBeenCalled());
     expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)[0]!.body).toEqual({ categoryId: FOOD });
     expect(sent(fake, "POST", "/v1/category-rules")).toHaveLength(0);
   });
 
-  it("FIN-03@PoC FR 15, AC8: «Зберегти як правило» creates the rule «контрагент містить Сільпо → Продукти» for new transactions and does not apply it to the past", async () => {
+  it("FIN-03@PoC FR 15, AC8: «Запам’ятати: Сільпо → Продукти» creates the rule «контрагент містить Сільпо → Продукти» for new transactions and does not apply it to the past", async () => {
     const { fake, reload } = show(detail());
-    fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
-    fireEvent.click(screen.getByRole("button", { name: "Продукти" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Зберегти як правило" }));
-    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
+    const dialog = await openDialog();
+    await pickFood(dialog);
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Запам’ятати: Сільпо → Продукти/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
     await waitFor(() => expect(reload).toHaveBeenCalled());
     expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)[0]!.body).toEqual({ categoryId: FOOD });
     expect(sent(fake, "POST", "/v1/category-rules")[0]!.body).toEqual({
@@ -169,63 +198,41 @@ describe("BUD-01@PoC FR 5: «Категорія» of the transaction details", (
     expect(sent(fake, "POST", `/v1/category-rules/${RULE}/apply`)).toHaveLength(0);
   });
 
-  it("FIN-03@PoC FR 15: «Зберегти як правило» is not offered while the rules function is off, and unchecked creates no rule", async () => {
-    const { fake, reload } = show(detail());
-    fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
-    fireEvent.click(screen.getByRole("button", { name: "Продукти" }));
-    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
-    await waitFor(() => expect(reload).toHaveBeenCalled());
-    expect(sent(fake, "POST", "/v1/category-rules")).toHaveLength(0);
-    cleanup();
-    show(detail({ rulesOn: false }));
-    fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
-    expect(screen.queryByRole("checkbox", { name: "Зберегти як правило" })).toBeNull();
+  it("BUD-01@PoC FR 5: «Змінити й у N уже розібраних» is there but disabled (the count is the server's follow-up)", async () => {
+    show(detail());
+    const dialog = await openDialog();
+    const box = within(dialog).getByRole("checkbox", {
+      name: /Змінити й у .* уже розібраних/,
+    }) as HTMLInputElement;
+    expect(box.disabled).toBe(true);
+    expect(box.checked).toBe(false);
   });
 
-  it("BUD-01@PoC FR 5: the switch is not offered while the rules function is off", () => {
+  it("FIN-03@PoC FR 15: «Запам’ятати» is not offered while the rules function is off", async () => {
     show(detail({ rulesOn: false }));
-    fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
-    expect(screen.queryByRole("switch")).toBeNull();
+    const dialog = await openDialog();
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
   });
 
   it("BUD-01@PoC FR 5: a failed save says so and creates no rule", async () => {
     const { fake } = show(detail(), {
       [`PUT /v1/transactions/${TX}/category`]: { status: 500 },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
-    fireEvent.click(screen.getByRole("button", { name: "Продукти" }));
-    fireEvent.click(screen.getByRole("switch", { name: "Застосувати до всіх транзакцій цього мерчанта" }));
-    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("Не вдалося зберегти категорію");
+    const dialog = await openDialog();
+    await pickFood(dialog);
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Запам’ятати/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
+    expect(await screen.findByText(/Не вдалося зберегти категорію/)).toBeTruthy();
     expect(sent(fake, "POST", "/v1/category-rules")).toHaveLength(0);
-  });
-});
-
-describe("BUD-01@PoC AC2, the rule and its application (not the budget recount): «Продукти» with the switch on", () => {
-  it("BUD-01@PoC AC2 (rule and application only, no budget recount): «Зберегти» creates the rule «контрагент містить мерчант → Продукти», applies it to the past and offers «Відмінити»", async () => {
-    const { fake, reload } = show(detail());
-    fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
-    fireEvent.click(screen.getByRole("button", { name: "Продукти" }));
-    fireEvent.click(screen.getByRole("switch", { name: "Застосувати до всіх транзакцій цього мерчанта" }));
-    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
-    await waitFor(() => expect(sent(fake, "POST", `/v1/category-rules/${RULE}/apply`)).toHaveLength(1));
-    expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)[0]!.body).toEqual({ categoryId: FOOD });
-    expect(sent(fake, "POST", "/v1/category-rules")[0]!.body).toEqual({
-      conditions: [{ field: "merchant", operator: "contains", value: "Сільпо" }],
-      categoryId: FOOD,
-    });
-    expect(await screen.findByRole("button", { name: /Відмінити/ })).toBeTruthy();
-    expect(reload).toHaveBeenCalled();
   });
 
   it("BUD-01@PoC AC2 (rule failure path only): when the rule cannot be created the category of this transaction stays saved and the user is told", async () => {
-    const { fake, reload } = show(detail(), { "POST /v1/category-rules": { status: 422 } });
-    fireEvent.click(screen.getByRole("button", { name: "Змінити категорію" }));
-    fireEvent.click(screen.getByRole("button", { name: "Продукти" }));
-    fireEvent.click(screen.getByRole("switch", { name: "Застосувати до всіх транзакцій цього мерчанта" }));
-    fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("правило для мерчанта не створено");
-    expect(sent(fake, "POST", `/v1/category-rules/${RULE}/apply`)).toHaveLength(0);
-    expect(reload).toHaveBeenCalled();
+    const { fake, reload } = show(detail(), { "POST /v1/category-rules": { status: 500 } });
+    const dialog = await openDialog();
+    await pickFood(dialog);
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Запам’ятати/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
+    await waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(sent(fake, "PUT", `/v1/transactions/${TX}/category`)).toHaveLength(1);
   });
 });

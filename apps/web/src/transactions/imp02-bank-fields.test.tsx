@@ -185,10 +185,10 @@ describe("IMP-02@PoC FR 4: the statement's data in S-047", () => {
     expect(within(b).queryByText("Сума розрахунку")).toBeNull();
   });
 
-  it("IMP-02@PoC FR 4: only the description filled — the row without the block", async () => {
+  it("IMP-02@PoC FR 4: only the description filled — it is shown once, in «З виписки» (owner 2026-12-10)", async () => {
     await open(tx({ bankDescription: "SILPO 0457 KYIV" }));
-    expect(row(document.body, "Опис у банку").textContent).toContain("SILPO 0457 KYIV");
-    expect(block()).toBeNull();
+    expect(row(block()!, "Опис у банку").textContent).toContain("SILPO 0457 KYIV");
+    expect(document.body.textContent!.split("SILPO 0457 KYIV").length).toBe(2);
   });
 
   it("IMP-02@PoC FR 4: the statement's data is read-only", async () => {

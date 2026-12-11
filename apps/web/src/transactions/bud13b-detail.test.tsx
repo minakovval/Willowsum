@@ -170,6 +170,14 @@ const row = (label: string) =>
     (d) => d.querySelector("dt")?.textContent === label,
   );
 const button = (name: string | RegExp) => within(card()).getByRole("button", { name });
+/** Owner 2026-12-10: the actions of the transaction live in «…». */
+const openMore = async () => {
+  if (!screen.queryByRole("menu")) await act(async () => button("Ще дії").click());
+  return screen.getByRole("menu", { name: "Ще дії" });
+};
+const menuItem = async (name: string) => within(await openMore()).getByRole("menuitem", { name });
+const hasMenuItem = async (name: string) =>
+  within(await openMore()).queryByRole("menuitem", { name }) !== null;
 const calls = (api: ReturnType<typeof fakeApi>, key: string) =>
   api.calls.filter((c) => `${c.method} ${c.path}` === key);
 
@@ -197,8 +205,8 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
     expect(row("Нотатка")).toBeTruthy();
     expect(within(row("Теги")!).getByRole("button", { name: "Додайте тег" })).toBeTruthy();
     expect(within(row("Нотатка")!).getByRole("button", { name: "Додайте нотатку" })).toBeTruthy();
-    expect(button("Розділити")).toBeTruthy();
-    expect(within(card()).getByRole("link", { name: "Схожі транзакції" })).toBeTruthy();
+    expect(await menuItem("Розділити")).toBeTruthy();
+    expect(await menuItem("Схожі транзакції")).toBeTruthy();
   });
 
   it("BUD-13@PoC AC1: the note «фарба і валики» and the space's tags «ремонт-кухні», «повернути» are saved and shown in the details", async () => {
@@ -324,7 +332,7 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
     expect(
       within(card()).queryByRole("button", { name: /Додайте|Змінити нотатку|Додати тег|Прибрати тег/ }),
     ).toBeNull();
-    expect(within(card()).queryByRole("button", { name: "Розділити" })).toBeNull();
+    expect(await hasMenuItem("Розділити")).toBe(false);
     expect(within(row("Нотатка")!).getByText("стара")).toBeTruthy();
   });
 
@@ -333,7 +341,7 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
     open(handlers(() => state.row));
     await loaded();
     expect(within(card()).getByText("переказ")).toBeTruthy();
-    expect(within(card()).queryByRole("button", { name: "Розділити" })).toBeNull();
+    expect(await hasMenuItem("Розділити")).toBe(false);
   });
 
   it("BUD-21 FR 16: a flagged one-sided transfer (not confirmed) is not marked «Переказ» and can be split", async () => {
@@ -341,7 +349,7 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
     open(handlers(() => state.row));
     await loaded();
     expect(within(card()).queryByText("переказ")).toBeNull();
-    expect(within(card()).getByRole("button", { name: "Розділити" })).toBeTruthy();
+    expect(await hasMenuItem("Розділити")).toBe(true);
   });
 });
 
@@ -371,7 +379,7 @@ describe("BUD-13@PoC b): «Розділити» from S-047 and the split in the 
       }),
     );
     await loaded("Страховка авто");
-    const opener = button("Розділити");
+    const opener = await menuItem("Розділити");
     opener.focus();
     await act(async () => opener.click());
     const dialog = screen.getByRole("dialog", { name: "Розділити транзакцію" });
@@ -405,7 +413,7 @@ describe("BUD-13@PoC b): «Розділити» from S-047 and the split in the 
       ["Березень", "Квітень", "Травень", "Червень", "Липень", "Серпень"].map((m) => `${m} 2026−200,00 €`),
     );
     expect(within(row("Розділення")!).getByText("Страховка авто")).toBeTruthy();
-    expect(document.activeElement).toBe(button("Розділити"));
+    expect(document.activeElement).toBe(button("Ще дії"));
   });
 
   it("BUD-13@PoC FR 6: the full schedule of 36 months is in the details after saving, every share with its month", async () => {
@@ -460,7 +468,7 @@ describe("BUD-13@PoC b): «Розділити» from S-047 and the split in the 
         .getAllByRole("listitem")
         .map((li) => plain(li.textContent)),
     ).toEqual(["Продукти−85,00 €", "Дім−35,00 €", "Страховка авто−12,40 €"]);
-    await act(async () => button("Об’єднати назад").click());
+    await act(async () => (await menuItem("Об’єднати назад")).click());
     await waitFor(() => expect(row("Розділення")).toBeUndefined());
     expect(calls(api, UNSPLIT)).toHaveLength(1);
     expect(card().querySelector(".txd-marks")).toBeNull();
@@ -497,8 +505,8 @@ describe("BUD-13@PoC b): «Розділити» from S-047 and the split in the 
     };
     open(handlers(() => state.row));
     await loaded();
-    expect(within(card()).queryByRole("button", { name: "Розділити" })).toBeNull();
-    expect(within(card()).getByRole("link", { name: "Схожі транзакції" })).toBeTruthy();
+    expect(await hasMenuItem("Розділити")).toBe(false);
+    expect(await menuItem("Схожі транзакції")).toBeTruthy();
   });
 
   it("S-047: a refused «Об’єднати назад» shows «Помилка» with «Код: …»; the split stays", async () => {
@@ -516,7 +524,7 @@ describe("BUD-13@PoC b): «Розділити» from S-047 and the split in the 
     };
     open(handlers(() => state.row, { [UNSPLIT]: problem(409, "ACCOUNT_CLOSED") }));
     await loaded();
-    await act(async () => button("Об’єднати назад").click());
+    await act(async () => (await menuItem("Об’єднати назад")).click());
     const alert = await waitFor(() => within(card()).getByRole("alert"));
     expect(plain(alert.textContent)).toContain(`Код: ${SUPPORT_ID}`);
     expect(row("Розділення")).toBeTruthy();
@@ -526,7 +534,7 @@ describe("BUD-13@PoC b): «Розділити» from S-047 and the split in the 
     const state = { row: tx() };
     open(handlers(() => state.row));
     await loaded();
-    const link = within(card()).getByRole("link", { name: "Схожі транзакції" });
+    const link = await menuItem("Схожі транзакції");
     expect(link.getAttribute("href")).toBe(hrefFor(filteredTransactionsPath({ merchant: "Leroy Merlin" })));
   });
 });

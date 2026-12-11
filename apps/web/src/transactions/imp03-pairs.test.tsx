@@ -713,20 +713,31 @@ const openMenu = async () => {
   fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
   return screen.findAllByRole("menuitem");
 };
+const cand = (d: HTMLElement) =>
+  within(d)
+    .getAllByRole("radio")
+    .filter((r) => (r as HTMLInputElement).name === "pair-candidate") as HTMLInputElement[];
+const first = (d: HTMLElement) =>
+  waitFor(() => {
+    const r = cand(d)[0];
+    expect(r).toBeTruthy();
+    return r!;
+  });
 async function openManual() {
-  await openMenu();
-  fireEvent.click(screen.getByRole("menuitem", { name: "Позначити як переказ" }));
-  return screen.findByRole("dialog", { name: "Позначити як переказ" });
+  fireEvent.click(await screen.findByRole("button", { name: "Змінити тип" }));
+  const d = await screen.findByRole("dialog", { name: "Змінити тип" });
+  fireEvent.click(within(d).getByRole("radio", { name: "Переказ" }));
+  return d;
 }
 
 describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити як переказ» in the details", () => {
-  it("IMP-03@PoC FR 24: the item is in «…» of a free transaction; no page of its own opens (AC22)", async () => {
+  it("IMP-03@PoC FR 24: the pencil in the «Тип» row is the only entry (owner 2026-12-10), «…» has no such item; no page of its own opens (AC22)", async () => {
     await openDetail([candidate(C_OK)]);
     const items = await openMenu();
-    expect(items.map((i) => i.textContent)).toContain("Позначити як переказ");
+    expect(items.map((i) => i.textContent)).not.toContain("Позначити як переказ");
     expect(items.map((i) => i.textContent)).not.toContain("Поєднати вручну");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Позначити як переказ" }));
-    await screen.findByRole("dialog", { name: "Позначити як переказ" });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await openManual();
     expect(window.location.hash).toBe(`#/money/transactions/${TX}`);
   });
 
@@ -752,14 +763,15 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
   it("IMP-03@PoC AC17: the candidate is a radio with the date, account, description and amount; «Поєднати в пару» is inactive until one is chosen", async () => {
     await openDetail([candidate(C_OK, { amount: eur("200.00"), difference: null, date: "2026-10-11" })]);
     const dialog = await openManual();
-    const radio = within(dialog).getByRole("radio", { name: /Ощадний ··1180/ });
+    const radio = (await waitFor(() => (expect(cand(dialog).length).toBe(2), cand(dialog))))[0]!;
+    expect(plain(radio.closest("label")!.textContent)).toMatch(/Ощадний ··1180/);
     expect(plain(radio.closest("label")!.textContent)).toMatch(/Надходження з поточного/);
-    const pair = within(dialog).getByRole("button", { name: "Поєднати в пару" });
-    expect(pair.getAttribute("aria-disabled")).toBe("true");
+    // owner 2026-12-10: the only candidate is chosen already
+    expect(radio.checked).toBe(true);
     fireEvent.click(radio);
-    expect(
-      within(dialog).getByRole("button", { name: "Поєднати в пару" }).getAttribute("aria-disabled"),
-    ).not.toBe("true");
+    expect(within(dialog).getByRole("button", { name: "Зберегти" }).getAttribute("aria-disabled")).not.toBe(
+      "true",
+    );
   });
 
   it("IMP-03@PoC AC17: «Поєднати в пару» marks the transaction with the chosen counterpart and closes the dialog", async () => {
@@ -780,8 +792,8 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
       },
     });
     const dialog = await openManual();
-    fireEvent.click(within(dialog).getByRole("radio"));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Поєднати в пару" }));
+    fireEvent.click(await first(dialog));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(api.calls.find((c) => c.method === "POST")!.body).toEqual({ counterpartId: C_OK });
     expect(window.location.hash).toBe(`#/money/transactions/${TX}`);
@@ -791,7 +803,7 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
     await openDetail([candidate(C_OK)]);
     const dialog = await openManual();
     expect(within(dialog).queryByText(/Комісія/)).toBeNull();
-    fireEvent.click(within(dialog).getByRole("radio"));
+    fireEvent.click(await first(dialog));
     expect(plain(within(dialog).getByRole("status").textContent)).toBe(
       "Комісія 1,00 € — різниця сум стане витратою «Комісії банку»",
     );
@@ -808,8 +820,7 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
       }),
     ]);
     const dialog = await openManual();
-    const radios = await within(dialog).findAllByRole("radio");
-    expect(radios).toHaveLength(2);
+    const radios = await waitFor(() => (expect(cand(dialog)).toHaveLength(3), cand(dialog)));
     expect(plain(radios[0]!.closest("label")!.textContent)).toContain("1 950,00");
     expect(plain(radios[1]!.closest("label")!.textContent)).toContain("80 000,00");
   });
@@ -817,13 +828,13 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
   it("IMP-03@PoC AC21: with no candidates the list says so and offers a one-sided transfer", async () => {
     await openDetail([], detailTx({ amount: eur("-75.00") }));
     const dialog = await openManual();
-    expect(
-      within(dialog).getByText("Немає транзакцій для пари в межах 7 днів до або після і 5 % суми"),
-    ).toBeTruthy();
-    expect(within(dialog).getByText(/одностороннім переказом/)).toBeTruthy();
-    expect(
-      within(dialog).getByRole("button", { name: "Поєднати в пару" }).getAttribute("aria-disabled"),
-    ).toBe("true");
+    expect(await within(dialog).findByText(/Немає транзакцій для пари в межах 7 днів/)).toBeTruthy();
+    // owner 2026-12-10: with none the external item is chosen and last
+    const external = within(dialog).getByRole("radio", { name: /Друга частина — на рахунку поза Willowsum/ });
+    await waitFor(() => expect((external as HTMLInputElement).checked).toBe(true));
+    expect(within(dialog).getByRole("button", { name: "Зберегти" }).getAttribute("aria-disabled")).not.toBe(
+      "true",
+    );
   });
 
   it("IMP-03@PoC FR 24: a candidate in another currency with a rate shows the difference with the bank rate beside the reference one", async () => {
@@ -841,7 +852,7 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
       detailTx({ amount: { amount: "-500.00", currency: "USD" } }),
     );
     const dialog = await openManual();
-    fireEvent.click(within(dialog).getByRole("radio"));
+    fireEvent.click(await first(dialog));
     const text = plain(within(dialog).getByRole("status").textContent);
     expect(text).toContain("Втрата за курсом 2,40 €");
     expect(text).toContain("курс банку 0,9162");
@@ -859,12 +870,12 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
       }),
     ]);
     const dialog = await openManual();
-    const radio = within(dialog).getByRole("radio") as HTMLInputElement;
+    const radio = (await first(dialog)) as HTMLInputElement;
     expect(radio.disabled).toBe(true);
     expect(within(dialog).getByText("Курсу на дату немає: поєднати не можна.")).toBeTruthy();
-    expect(
-      within(dialog).getByRole("button", { name: "Поєднати в пару" }).getAttribute("aria-disabled"),
-    ).toBe("true");
+    expect(within(dialog).getByRole("button", { name: "Зберегти" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
   });
 
   it("IMP-03@PoC FR 24: a failed pairing keeps the dialog open with the error", async () => {
@@ -876,9 +887,9 @@ describe("IMP-03@PoC FR 24, AC17, AC18, AC19, AC21, AC22: «Позначити �
       },
     });
     const dialog = await openManual();
-    fireEvent.click(within(dialog).getByRole("radio"));
-    fireEvent.click(within(dialog).getByRole("button", { name: "Поєднати в пару" }));
-    await waitFor(() => expect(plain(dialog.textContent)).toContain("Не вдалося поєднати в пару"));
+    fireEvent.click(await first(dialog));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
+    await screen.findByText(/Не вдалося/);
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 

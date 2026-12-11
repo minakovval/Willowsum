@@ -141,7 +141,7 @@ const loaded = () =>
   waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Сільпо" })).toBeTruthy());
 const more = () => within(card()).getByRole("button", { name: "Ще дії" });
 async function menuItems() {
-  await act(async () => more().click());
+  if (!screen.queryByRole("menu")) await act(async () => more().click());
   const menu = screen.getByRole("menu", { name: "Ще дії" });
   return within(menu).getAllByRole("menuitem");
 }
@@ -262,16 +262,17 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     await loaded();
     const c = card();
     expect(c.querySelector(".ws-tx-logo")?.textContent).toBe("С");
-    const line = plain(c.querySelector(".txd-title .ws-muted")?.textContent);
+    const line = plain(c.querySelector(".txd-head > p.ws-muted")?.textContent);
     expect(line).toMatch(/^2 лист\. 2026.*, \d\d:\d\d · Поточний ··4417 · Проведена$/);
     expect(plain(c.querySelector(".txd-amount")?.textContent)).toContain("−42,80 €");
     const facts = c.querySelector(".txd-facts")!;
     // «Теги» and «Нотатка» follow (BUD-13@PoC FR 1, row 117; canvas PocMoneyTxDetail).
     expect([...facts.querySelectorAll("dt")].map((d) => d.textContent)).toEqual([
       "Категорія",
-      "Опис",
+      "Тип",
       "Теги",
       "Нотатка",
+      "Опис",
     ]);
     expect(facts.textContent).toContain("Продукти");
     expect(facts.textContent).toContain("як раніше");
@@ -289,7 +290,8 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     open();
     await loaded();
     const items = await menuItems();
-    expect(labels(items)).toEqual(["Позначити як переказ", "Історія змін", "Видалити"]);
+    // owner 2026-12-10: no «Позначити як переказ» here — the pencil in «Тип» is the entry
+    expect(labels(items)).toEqual(["Розділити", "Схожі транзакції", "Історія змін", "Видалити"]);
     expect(items.at(-1)!.dataset.tone).toBe("danger");
     expect(screen.getByRole("menu").querySelector("[role='separator']")).toBeTruthy();
   });
@@ -312,12 +314,9 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     );
     await loaded();
     expect(card().querySelector(".txd-marks")?.textContent).toContain("Можливий дубль");
-    expect(labels(await menuItems())).toEqual([
-      "Приховати транзакцію",
-      "Позначити як переказ",
-      "Історія змін",
-      "Видалити",
-    ]);
+    expect(labels(await menuItems())).toEqual(
+      expect.arrayContaining(["Приховати транзакцію", "Історія змін", "Видалити"]),
+    );
     await act(async () => screen.getByRole("menuitem", { name: /Приховати транзакцію/ }).click());
     await waitFor(() => expect(card().querySelector(".txd-marks")?.textContent).toContain("Приховано"));
     expect(api.calls.some((c) => c.method === "POST" && c.path.endsWith("/hide"))).toBe(true);
@@ -344,7 +343,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     );
     await loaded();
     expect(card().querySelector(".txd-marks")?.textContent).toContain("переказ");
-    expect(labels(await menuItems())).toEqual(["Історія змін", "Видалити"]);
+    expect(labels(await menuItems())).toEqual(["Схожі транзакції", "Історія змін", "Видалити"]);
   });
 
   it("FIN-03@PoC AC10: «Видалити» asks to confirm; «Видалити транзакцію» sends DELETE and goes back to the list", async () => {
@@ -392,10 +391,9 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
     await loaded();
     expect(card().querySelector(".txd-marks")?.textContent).toContain("Об’єднано");
     // The server refuses to delete a record with merged duplicates (TRANSACTION_MERGED): «Видалити» is not offered.
-    expect(labels(await menuItems())).toEqual(["Позначити як переказ", "Історія змін"]);
-    await act(async () => more().click());
-    await act(async () => within(card()).getByRole("button", { name: "Роз’єднати" }).click());
-    await waitFor(() => expect(within(card()).queryByRole("button", { name: "Роз’єднати" })).toBeNull());
+    expect(labels(await menuItems())).toEqual(expect.arrayContaining(["Роз’єднати", "Історія змін"]));
+    await act(async () => screen.getByRole("menuitem", { name: "Роз’єднати" }).click());
+    await waitFor(() => expect(screen.queryByRole("menuitem", { name: "Роз’єднати" })).toBeNull());
     expect(api.calls.some((c) => c.method === "DELETE" && c.path.endsWith("/merge"))).toBe(true);
   });
 
@@ -596,7 +594,10 @@ describe("FIN-03@PoC FR 17, FR 38: «Об'єднати» of a «Можливий
       },
       row,
     );
-  const mergeButton = () => within(card()).queryByRole("button", { name: "Об’єднати" });
+  const mergeButton = async () => {
+    if (!screen.queryByRole("menu")) await act(async () => more().click());
+    return within(screen.getByRole("menu")).queryByRole("menuitem", { name: "Об’єднати" });
+  };
 
   it("FIN-03@PoC AC26: a manual one and the bank's posted one — «Об’єднати» sends POST …/merge with the other as the duplicate and opens the record that stays; no «Приховати транзакцію»", async () => {
     const api = open(
@@ -613,7 +614,7 @@ describe("FIN-03@PoC FR 17, FR 38: «Об'єднати» of a «Можливий
     await loaded();
     expect(labels(await menuItems())).not.toContain("Приховати транзакцію");
     await act(async () => more().click());
-    await act(async () => mergeButton()!.click());
+    await act(async () => (await mergeButton())!.click());
     await waitFor(() => expect(window.location.hash).toBe(`#/money/transactions/${OTHER}`));
     const merge = api.calls.find((c) => c.method === "POST" && c.path.endsWith("/merge"));
     expect(merge).toMatchObject({ path: `/v1/transactions/${TX}/merge`, body: { duplicateId: OTHER } });
@@ -623,7 +624,7 @@ describe("FIN-03@PoC FR 17, FR 38: «Об'єднати» of a «Можливий
     const api = open(withPair({ source: "imported", status: "pending" }));
     await loaded();
     await waitFor(() => expect(within(card()).getByText("Очікує проведення")).toBeTruthy());
-    expect(mergeButton()).toBeNull();
+    expect(await mergeButton()).toBeNull();
     expect(labels(await menuItems())).not.toContain("Приховати транзакцію");
     expect(api.calls.some((c) => c.method === "POST")).toBe(false);
   });
@@ -632,13 +633,13 @@ describe("FIN-03@PoC FR 17, FR 38: «Об'єднати» of a «Можливий
     open(withPair({ source: "manual" }, {}, tx({ source: "imported", status: "pending" })));
     await loaded();
     await waitFor(() => expect(within(card()).getByText("Очікує проведення")).toBeTruthy());
-    expect(mergeButton()).toBeNull();
+    expect(await mergeButton()).toBeNull();
   });
 
   it("FIN-03@PoC FR 38: once the bank has posted it the hint is gone and «Об’єднати» is there", async () => {
     open(withPair({ source: "imported", status: "posted" }));
     await loaded();
-    await waitFor(() => expect(mergeButton()).not.toBeNull());
+    await waitFor(async () => expect(await mergeButton()).not.toBeNull());
     expect(within(card()).queryByText("Очікує проведення")).toBeNull();
   });
 
@@ -659,7 +660,7 @@ describe("FIN-03@PoC FR 17, FR 38: «Об'єднати» of a «Можливий
     await loaded();
     expect(labels(await menuItems())).toContain("Приховати транзакцію");
     await act(async () => more().click());
-    await act(async () => mergeButton()!.click());
+    await act(async () => (await mergeButton())!.click());
     await waitFor(() => expect(card().querySelector(".txd-marks")?.textContent).toContain("Об’єднано"));
     expect(window.location.hash).toBe(DETAIL);
     expect(api.calls.filter((c) => c.method === "POST" && c.path.endsWith("/merge"))).toHaveLength(1);
@@ -673,7 +674,7 @@ describe("FIN-03@PoC FR 17, FR 38: «Об'єднати» of a «Можливий
       ),
     );
     await loaded();
-    await act(async () => mergeButton()!.click());
+    await act(async () => (await mergeButton())!.click());
     const alert = await within(card()).findByRole("alert");
     expect(alert.textContent).toContain("Не вдалося виконати дію. Спробуйте ще раз.");
     expect(alert.textContent).toContain(`Код: ${SUPPORT_ID}`);

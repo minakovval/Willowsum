@@ -107,6 +107,12 @@ try {
     await page.addStyleTag({ content: FREEZE_CSS });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForLoadState("networkidle");
+    if (t.click) {
+      // A state of the page: a click opens it (the detail panel beside the list); no panel → loud failure.
+      await page.locator(t.click).first().click();
+      await page.locator(".tx-split[data-panel]").waitFor();
+      await page.waitForLoadState("networkidle");
+    }
     await page.evaluate(() => window.scrollTo(0, 0));
     const r = await shoot(page, "page", t.id, { fullPage: t.kind !== "gallery" });
     entries.push({ kind: t.kind, id: t.id, path: t.path, file: r.file, width: r.width, height: r.height, sha256: sha256(r.bytes) });

@@ -235,6 +235,29 @@ export const TRANSACTIONS = [
   tx(12, { date: "2026-11-05", amount: eur("-120.00"), counterparty: "Готівка", description: "Зняття готівки", accountId: ACC.main }),
 ];
 
+/** The detail of a transaction of the list: the same record without the list-only fields. */
+export function transactionDetail(transactionId) {
+  const { merchantName, pairAccount, baseAmount, ...detail } = TRANSACTIONS.find((t) => t.id === transactionId) ?? TRANSACTIONS[0];
+  void merchantName; void pairAccount; void baseAmount;
+  return detail;
+}
+
+/** The detail of an account of the list. */
+export function accountDetail(accountId) {
+  const { updatedOn, inProfileCurrency, currencies, ...a } = ACCOUNTS.find((x) => x.id === accountId) ?? ACCOUNTS[0];
+  void updatedOn; void inProfileCurrency;
+  return {
+    ...a,
+    note: null,
+    openedOn: "2026-01-01",
+    owners: [],
+    adjustments: [],
+    savings: null,
+    deposit: null,
+    currencies: currencies.map((c) => ({ currency: c.currency, balance: c.amount, balanceDate: "2026-12-10", statement: null })),
+  };
+}
+
 const sumOf = (amount, over = {}) => ({ total: eur(amount), converted: false, approximate: false, nearestRateCount: 0, rateSources: [], partial: false, noRateCount: 0, ...over });
 export const TRANSACTIONS_PAGE = {
   items: TRANSACTIONS,
