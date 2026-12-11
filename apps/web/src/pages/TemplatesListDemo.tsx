@@ -56,7 +56,6 @@ export function TemplatesListDemo() {
     label: r.who,
     cells: { who: r.who, category: r.category, date: r.date, sum: r.sum },
     actions: r.id === "r2" ? undefined : menu,
-    edit: r.id === "r1" ? { label: k("row.editSum"), onClick: noop } : undefined,
   }));
   const [sort, setSort] = useState<{ key: string; direction: "asc" | "desc" }>({
     key: "date",

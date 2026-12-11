@@ -502,7 +502,7 @@ button.ws-menu-item {
   opacity: 1;
 }
 
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .ws-row-actions--reveal .ws-icon-button {
     opacity: 1;
   }

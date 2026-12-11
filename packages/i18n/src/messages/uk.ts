@@ -208,7 +208,6 @@ export const uk = {
   "gallery.r2.row.date1": "20 груд. 2026, 18:48",
   "gallery.r2.row.date2": "19 груд. 2026, 09:12",
   "gallery.r2.row.date3": "18 груд. 2026, 12:00",
-  "gallery.r2.row.editSum": "Змінити суму",
   "gallery.r2.row.meta": "Mono Black · UAH · 20 груд.",
   "gallery.r2.row.metaLong":
     "Рахунок для великих витрат усієї родини на рік наперед · UAH · оновлено 12 хв тому",
@@ -246,7 +245,6 @@ export const uk = {
   "gallery.moreActions.many": "Кілька дій",
   "gallery.moreActions.row": "Рядок таблиці",
   "gallery.moreActions.rowTitle": "Кафе — наведіть курсор на рядок",
-  "gallery.moreActions.rowEdit": "Редагувати суму",
   "gallery.moreActions.duplicate": "Дублювати",
   "gallery.moreActions.export": "Експортувати",
   "gallery.moreActions.delete": "Видалити",

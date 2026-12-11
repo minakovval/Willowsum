@@ -47,31 +47,18 @@ describe("CMP-61@PoC single extra action", () => {
 });
 
 describe("CMP-61@PoC row actions", () => {
-  it("CMP-61@PoC AC10: the «…» at the end of the row opens every action, the pencil before it only edits the value in place", () => {
-    const onEdit = vi.fn();
+  it("CMP-61@PoC AC10: the «…» at the end of the row opens every action; the row has no edit pencil", () => {
     const onDuplicate = vi.fn();
-    const { container } = render(
-      <RowActions
-        items={[{ ...DUPLICATE, onSelect: onDuplicate }, DELETE]}
-        editLabel="Редагувати суму"
-        onEdit={onEdit}
-      />,
-    );
+    const { container } = render(<RowActions items={[{ ...DUPLICATE, onSelect: onDuplicate }, DELETE]} />);
     const buttons = within(container).getAllByRole("button");
-    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Редагувати суму", "Ще дії"]);
-    expect(buttons[1]!.getAttribute("aria-haspopup")).toBe("menu");
-    expect(buttons[0]!.hasAttribute("aria-haspopup")).toBe(false);
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Ще дії"]);
+    expect(buttons[0]!.getAttribute("aria-haspopup")).toBe("menu");
 
     fireEvent.click(buttons[0]!);
-    expect(onEdit).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("menu")).toBeNull();
-
-    fireEvent.click(buttons[1]!);
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Дублювати", "Видалити"]);
-    expect(onEdit).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-61@PoC AC10: a row without in-place edit has only «…»", () => {
+  it("CMP-61@PoC AC10: a row has only «…»", () => {
     const { container } = render(<RowActions items={[DUPLICATE, DELETE]} />);
     expect(
       within(container)
