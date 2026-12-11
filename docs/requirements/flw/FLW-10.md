@@ -38,7 +38,7 @@
 - [main-flows] Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-17, UC-IMP-21
 - [main-flows] Модуль: import-sessions, file-parsers, import-recipes, transactions
 - [лише PoC v2] Розширює: FLW-10@main-flows
-- [лише PoC v2] Залежить від: DAT-04@PoC v2, FIN-01@PoC v2, IMP-01@PoC, IMP-04@PoC v2, IMP-06@PoC v2, IMP-07@PoC, IMP-08@PoC v2, IMP-14@PoC v2, IMP-16@PoC
+- [лише PoC v2] Залежить від: FIN-01@PoC v2, IMP-01@PoC, IMP-04@PoC v2, IMP-06@PoC v2, IMP-07@PoC, IMP-08@PoC v2, IMP-14@PoC v2, IMP-16@PoC
 - [PoC–PoC v2] Дизайн: S-046, S-163, S-170, S-171, S-174
 - [PoC–PoC v2] Спільні правила: П-10, П-12, П-24, П-25, П-26, NFR-12, SCR-02
 - [PoC–PoC v2] Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-17, UC-IMP-21
