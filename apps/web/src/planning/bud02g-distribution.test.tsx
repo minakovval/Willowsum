@@ -228,9 +228,9 @@ describe("BUD-02@PoC AC6 the bottom strip of the limits step", () => {
         body: answer({ ...balance("surplus", "2740.00"), unallocated: eur("2740.00") }),
       })),
     );
-    await waitFor(() => expect(plain(document.body.textContent)).toContain("Не розподілено 2 740,00 €"));
+    await waitFor(() => expect(plain(document.body.textContent)).toContain("Не розподілено 2 740 €"));
     expect(plain(document.body.textContent)).toContain(
-      "план доходу 5 600,00 € − ліміти 2 860,00 € − регулярні платежі поза лімітами 0,00 €",
+      "план доходу 5 600 € − ліміти 2 860 € − регулярні платежі поза лімітами 0 €",
     );
   });
 
@@ -254,7 +254,7 @@ describe("BUD-02@PoC AC6 the bottom strip of the limits step", () => {
             : { status: 200, body: answer(balance("surplus", "2740.00")) },
       ),
     );
-    await waitFor(() => expect(plain(document.body.textContent)).toContain("Не розподілено 2 740,00 €"));
+    await waitFor(() => expect(plain(document.body.textContent)).toContain("Не розподілено 2 740 €"));
     const region = document.querySelector(".bud-wiz-strip") as HTMLElement;
     expect(region.getAttribute("role")).toBe("status");
     mode = "hang";
@@ -282,10 +282,10 @@ describe("BUD-02@PoC FR 15 surplus", () => {
     const api = await toLimits(mount(() => ({ status: 200, body: answer(balance("surplus", "2710.00")) })));
     await toStep("Розподіл профіциту");
     const text = plain(document.body.textContent);
-    expect(text).toContain("План доходу більший за ліміти на 2 710,00 €");
+    expect(text).toContain("План доходу більший за ліміти на 2 710 €");
     expect(text).toContain("Відпустка в Карпатах");
-    expect(text).toContain("1 400,00 € з 2 000,00 € · потрібно 300,00 € / міс.");
-    expect(text).toContain("борг 640,00 € · 38 % річних · мінімум 30,00 € уже в плані");
+    expect(text).toContain("1 400 € з 2 000 € · потрібно 300 € / міс.");
+    expect(text).toContain("борг 640 € · 38 % річних · мінімум 30 € уже в плані");
     expect(text).toContain("Заощадження без цілі");
     expect(screen.getByRole("button", { name: "+ Нова ціль" })).toBeTruthy();
     expect(screen.getByText("Лишити нерозподіленим")).toBeTruthy();
@@ -314,8 +314,8 @@ describe("BUD-02@PoC FR 15 surplus", () => {
       ]),
     );
     expect(lastBody(api).chosen).toBeUndefined();
-    await waitFor(() => expect(plain(document.body.textContent)).toContain("2 110,00 €"));
-    expect(plain(document.body.textContent)).toContain("600,00 €");
+    await waitFor(() => expect(plain(document.body.textContent)).toContain("2 110 €"));
+    expect(plain(document.body.textContent)).toContain("600 €");
   });
 
   it("BUD-02@PoC FR 15: «Лишити нерозподіленим» — an unallocated rest does not block «Створити бюджет», and the budget is created with limits only", async () => {
@@ -349,25 +349,25 @@ describe("BUD-02@PoC FR 15 and AC7 deficit", () => {
     body: answer(balance("deficit", "200.00"), b.allocation ? choice(chosen, rest, status) : null),
   });
 
-  it("BUD-02@PoC AC7: a deficit asks «Звідки візьмуться 200,00 €?» with the five options (two of them marked as not saved) and «Створити бюджет» is active also when the chosen options cover less (owner, 2026-11-21, «Лишити дефіцит»)", async () => {
+  it("BUD-02@PoC AC7: a deficit asks «Звідки візьмуться 200 €?» with the five options (two of them marked as not saved) and «Створити бюджет» is active also when the chosen options cover less (owner, 2026-11-21, «Лишити дефіцит»)", async () => {
     const api = await toLimits(mount(deficit("short", "100.00", "100.00")));
-    await toStep(/Звідки візьмуться 200,00/);
+    await toStep(/Звідки візьмуться 200/);
     const text = plain(document.body.textContent);
     expect(text).toContain("З цілі «Подушка безпеки»");
     // AC7's four options are shown; owner Q3 а: «У PoC ці варіанти не зберігаються, і екран про це пише» — the two that
     // are not saved say so and take no amount (the server refuses such rows as `not_saved`, so none is ever sent).
     expect(text).toContain("Із заощаджень · Ощадний ··1180");
     expect(text).toContain("У борг · Кредитна ··9021");
-    expect(text).toContain("доступний ліміт 1 360,00 €");
+    expect(text).toContain("доступний ліміт 1 360 €");
     expect(text.match(/поки не зберігається/g)).toHaveLength(2);
     for (const name of ["Сума: Із заощаджень · Ощадний ··1180", "Сума: У борг · Кредитна ··9021"])
       expect(screen.getByRole("textbox", { name }).hasAttribute("disabled")).toBe(true);
     expect(text).toContain("Зменшити ліміти");
     expect(text).toContain("Лишити дефіцит");
-    expect(text).toContain("Покрито 0,00 € з 200,00 €");
+    expect(text).toContain("Покрито 0 € з 200 €");
     await waitFor(() => expect(disabled("Створити бюджет")).toBe(false));
     typeAmount("Сума: З цілі «Подушка безпеки»", "100");
-    await waitFor(() => expect(plain(document.body.textContent)).toContain("Покрито 100,00 € з 200,00 €"));
+    await waitFor(() => expect(plain(document.body.textContent)).toContain("Покрито 100 € з 200 €"));
     // The covered part goes as a row; the rest stays the plan's deficit (AC17).
     expect(disabled("Створити бюджет")).toBe(false);
     click("Створити бюджет");
@@ -378,7 +378,7 @@ describe("BUD-02@PoC FR 15 and AC7 deficit", () => {
 
   it("BUD-02@PoC AC7: covered in full (the server says «exact») activates «Створити бюджет»; nothing is moved", async () => {
     const api = await toLimits(mount(deficit("exact", "200.00", "0.00")));
-    await toStep(/Звідки візьмуться 200,00/);
+    await toStep(/Звідки візьмуться 200/);
     typeAmount("Сума: З цілі «Подушка безпеки»", "200");
     await waitFor(() => expect(disabled("Створити бюджет")).toBe(false));
     click("Створити бюджет");
@@ -394,15 +394,15 @@ describe("BUD-02@PoC FR 15 and AC7 deficit", () => {
 
   it("BUD-02@PoC AC7: more than the deficit (the server says «over») is refused with the reason", async () => {
     await toLimits(mount(deficit("over", "300.00", "0.00")));
-    await toStep(/Звідки візьмуться 200,00/);
+    await toStep(/Звідки візьмуться 200/);
     typeAmount("Сума: З цілі «Подушка безпеки»", "300");
-    await waitFor(() => expect(plain(document.body.textContent)).toContain("Обрано більше, ніж 200,00 €."));
+    await waitFor(() => expect(plain(document.body.textContent)).toContain("Обрано більше, ніж 200 €."));
     expect(disabled("Створити бюджет")).toBe(true);
   });
 
   it("BUD-02@PoC FR 15: «Зменшити ліміти» goes back to the limits step and the server counts the lower limits", async () => {
     const api = await toLimits(mount(deficit("short", "0.00", "200.00")));
-    await toStep(/Звідки візьмуться 200,00/);
+    await toStep(/Звідки візьмуться 200/);
     const row = screen.getByText("повернутися до кроку «Ліміти»").closest(".bud-wiz-row") as HTMLElement;
     fireEvent.click(row.querySelector("button")!);
     await screen.findByRole("heading", { name: "Ліміти категорій" });
@@ -515,9 +515,9 @@ describe("BUD-02@PoC FR 15 states", () => {
     cleanup();
     resetAuthState();
     await toLimits(mount(() => ({ status: 200, body: answer(balance("deficit", "200.00")) })));
-    await toStep(/Звідки візьмуться 200,00/);
+    await toStep(/Звідки візьмуться 200/);
     expect(plain(document.body.textContent)).toContain(
-      "Це план: гроші не переказуються. Покриття і непокритий дефіцит з’являться в «Бюджет → План» у рядку «Не розподілено / Дефіцит»; з дефіцитом сторінка «Бюджет» покаже банер «План з дефіцитом 200,00 €».",
+      "Це план: гроші не переказуються. Покриття і непокритий дефіцит з’являться в «Бюджет → План» у рядку «Не розподілено / Дефіцит»; з дефіцитом сторінка «Бюджет» покаже банер «План з дефіцитом 200 €».",
     );
   });
 
@@ -532,7 +532,7 @@ describe("BUD-02@PoC FR 15 states", () => {
     cleanup();
     resetAuthState();
     await toLimits(mount(() => ({ status: 200, body: answer(balance("deficit", "200.00")) }), off));
-    await toStep(/Звідки візьмуться 200,00/);
+    await toStep(/Звідки візьмуться 200/);
     expect(plain(document.body.textContent)).toContain(
       "Це план: гроші не переказуються. Покриття буде збережено разом із бюджетом.",
     );
@@ -609,7 +609,7 @@ describe("BUD-02@PoC FR 15 and BUD-03@PoC FR 2 typed rows and «Можна ви�
     click("Назад");
     await screen.findByRole("heading", { name: "Ліміти категорій" });
     typeAmount("Ліміт: Продукти", "900");
-    await toStep(/Звідки візьмуться 200,00/);
+    await toStep(/Звідки візьмуться 200/);
     await waitFor(() => expect(lastBody(api).allocation).toBeUndefined());
   });
 
@@ -629,20 +629,28 @@ describe("BUD-02@PoC FR 15 and BUD-03@PoC FR 2 typed rows and «Можна ви�
     await toLimits(mount(surplus));
     await waitFor(() =>
       expect(plain(document.querySelector(".bud-wiz-strip")?.textContent)).toContain(
-        "Можна витратити в листопаді ≈ 2 902,34 €",
+        "Можна витратити в листопаді ≈ 2 902 €",
       ),
     );
+  });
+
+  it("DS-04@PoC FR 2: the budget wizard shows whole units — 2 902,34 is «2 902 €», never kopecks", async () => {
+    await toLimits(mount(surplus));
+    await waitFor(() =>
+      expect(plain(document.querySelector(".bud-wiz-strip")?.textContent)).toContain("2 902 €"),
+    );
+    expect(plain(document.querySelector(".bud-wiz-strip")?.textContent)).not.toMatch(/\d,\d\d/);
   });
 
   it("BUD-03@PoC FR 2: on «Розподіл» the bottom row shows the figure after the chosen rows (the server's, from the `allocation` rows)", async () => {
     const api = await toLimits(mount(surplus));
     await toStep("Розподіл профіциту");
     await waitFor(() =>
-      expect(plain(document.body.textContent)).toContain("Можна витратити в листопаді ≈ 2 902,34 €"),
+      expect(plain(document.body.textContent)).toContain("Можна витратити в листопаді ≈ 2 902 €"),
     );
     typeAmount("Сума: Відпустка в Карпатах", "300");
     await waitFor(() =>
-      expect(plain(document.body.textContent)).toContain("Можна витратити в листопаді ≈ 1 902,34 €"),
+      expect(plain(document.body.textContent)).toContain("Можна витратити в листопаді ≈ 1 902 €"),
     );
     expect(api.calls.some((c) => c.method === "POST" && c.path === "/v1/budget")).toBe(false);
     cleanup();
@@ -650,9 +658,9 @@ describe("BUD-02@PoC FR 15 and BUD-03@PoC FR 2 typed rows and «Можна ви�
     await toLimits(
       mount(() => ({ status: 200, body: answer(balance("deficit", "200.00"), null, spendable("1000.00")) })),
     );
-    await toStep(/Звідки візьмуться 200,00/);
+    await toStep(/Звідки візьмуться 200/);
     await waitFor(() =>
-      expect(plain(document.body.textContent)).toContain("Можна витратити в листопаді ≈ 1 000,00 €"),
+      expect(plain(document.body.textContent)).toContain("Можна витратити в листопаді ≈ 1 000 €"),
     );
   });
 
@@ -686,9 +694,9 @@ describe("BUD-02@PoC FR 15 and BUD-03@PoC FR 2 typed rows and «Можна ви�
     );
     await toStep("Розподіл профіциту");
     typeAmount("Сума: Відкласти", "100");
-    await waitFor(() => expect(plain(document.body.textContent)).not.toContain("≈ 2 902,34"));
+    await waitFor(() => expect(plain(document.body.textContent)).not.toContain("≈ 2 902"));
     release({ status: 200, body: answer(balance("surplus", "2710.00")) });
-    await waitFor(() => expect(plain(document.body.textContent)).toContain("≈ 2 902,34"));
+    await waitFor(() => expect(plain(document.body.textContent)).toContain("≈ 2 902"));
   });
 });
 
@@ -710,9 +718,9 @@ describe("BUD-02@PoC AC7 and FR 15: the server refuses rows it would not save (4
           : { status: 200, body: answer(balance("deficit", "200.00"), choice(amount, "100.00", "short")) };
       }),
     );
-    await toStep(/Звідки візьмуться 200,00/);
+    await toStep(/Звідки візьмуться 200/);
     typeAmount("Сума: З цілі «Подушка безпеки»", "100");
-    await waitFor(() => expect(plain(document.body.textContent)).toContain("Покрито 100,00 € з 200,00 €"));
+    await waitFor(() => expect(plain(document.body.textContent)).toContain("Покрито 100 € з 200 €"));
     expect(disabled("Створити бюджет")).toBe(false);
     expect(plain(document.body.textContent)).not.toContain("Покрийте дефіцит повністю");
     typeAmount("Сума: З цілі «Подушка безпеки»", "200");

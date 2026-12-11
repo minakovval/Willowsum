@@ -164,3 +164,36 @@ describe("Е-1 «Бюджет»: skeleton in the layout of the page (DS-01@PoC F
     expect(screen.getByRole("heading", { name: "Можна витратити" })).toBeTruthy();
   });
 });
+
+describe("Е-1 «Бюджет»: plan grid, limit cell and add row (board № 10, № 12, № 13)", () => {
+  const plan = css("plan/plan.css");
+  const budget = css("budget/budget.css");
+  const ui = readFileSync(join(here, "../../../../packages/ui/src/styles/components.css"), "utf8");
+
+  it("BUD-17@PoC FR 7 (Е-1 № 13): the rows of the plan grid are 36 px, a number ends 10 px from the column edge, the header row has its own background and uppercase", () => {
+    const cells = rule(plan, ".plan-table td");
+    expect(cells).toContain("block-size: calc(var(--ws-space-1) * 9)");
+    expect(cells).toContain("padding: calc(var(--ws-space-1) / 2)");
+    expect(cells).toContain("padding-inline-end: calc(var(--ws-space-1) * 2.5)");
+    const head = rule(plan, ".plan-table thead th");
+    expect(head).toContain("background: var(--ws-surface-300)");
+    expect(head).toContain("text-transform: uppercase");
+    expect(rule(plan, ".plan-cell")).toContain("padding: 0 var(--ws-space-2)");
+  });
+
+  it("BUD-02@PoC FR 7 (Е-1 № 10): the limit field of a cell is 32 px, the place of ✓ and ✕ is kept in every row and the pencil shows on hover or focus", () => {
+    expect(rule(ui, '.ws-field-box[data-size="cell"]')).toContain("block-size: var(--ws-space-6)");
+    expect(rule(budget, ".bud-limit-slot")).toContain(
+      "inline-size: calc(var(--ws-space-6) * 2 + var(--ws-space-1))",
+    );
+    expect(rule(budget, ".bud-limit-edit")).toContain("opacity: 0");
+    expect(budget).toContain(".bud-table tr:focus-within .bud-limit-edit");
+    expect(rule(budget, ".bud-limit-value")).toContain("text-decoration: underline dotted");
+  });
+
+  it("BUD-02@PoC FR 7 (Е-1 № 12): the add row is one 44 px row, its list is 32 px and the limit field stands right-aligned under «Ліміт»", () => {
+    expect(rule(budget, ".bud-add-row td")).toContain("block-size: var(--ws-touch-target)");
+    expect(rule(budget, ".bud-add-category .ws-select-control")).toContain("block-size: var(--ws-space-6)");
+    expect(rule(budget, ".bud-add-limit .ws-field")).toContain("margin-inline-start: auto");
+  });
+});

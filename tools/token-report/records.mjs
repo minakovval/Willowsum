@@ -169,14 +169,14 @@ export function parseRecords(text, path = "token-report.jsonl") {
     } catch {
       throw new Error(`${path}:${i + 1}: not JSON`);
     }
-    if (r?.schema !== RECORD_SCHEMA || !["pr", "lead-day"].includes(r.kind)) throw new Error(`${path}:${i + 1}: not a schema-2 record (kind pr | lead-day)`);
+    if (r?.schema !== RECORD_SCHEMA || !["pr", "lead-day", "owner-session"].includes(r.kind)) throw new Error(`${path}:${i + 1}: not a schema-2 record (kind pr | lead-day | owner-session)`);
     out.push(r);
   });
   return out;
 }
 
 /** Key of a record: one PR record per PR, one lead-day record per date. */
-export const recordKey = (r) => (r.kind === "pr" ? `pr#${r.pr}` : `lead-day ${r.date}`);
+export const recordKey = (r) => (r.kind === "pr" ? `pr#${r.pr}` : r.kind === "owner-session" ? `owner-session ${r.date} ${r.session}` : `lead-day ${r.date}`);
 
 /** USD of a token sum by the price table (USD per 1 M tokens, keyed by family); a family not in the table → null. An old row with an exact id is looked up by its family. */
 export function costOf(t, prices) {
@@ -194,7 +194,7 @@ export function extraCells(record) {
   return { SP: sp, "Рядки test/src/doc": diff, "Вид роботи": record.work };
 }
 
-/** The Markdown view of the records: one line per PR and per lead day, USD by the price table of `prices.version`. */
+/** The Markdown view of the records: one line per PR, lead day and owner session, USD by the price table of `prices.version`. */
 export function renderView(records, prices) {
   const usd = (ts) => {
     const all = ts.map((t) => costOf(t, prices));
@@ -210,6 +210,10 @@ export function renderView(records, prices) {
     const cr = mln(r.tokens.reduce((a, t) => a + t.cacheRead, 0));
     if (r.kind === "lead-day") {
       lines.push(`| сам ведучий ${r.date} | накладні | — | — | — | — | — | ${cr} | ${usd(r.tokens)} | ${r.date} |`);
+      continue;
+    }
+    if (r.kind === "owner-session") {
+      lines.push(`| сесія власника ${r.source} ${r.session} | — | — | — | — | — | — | ${cr} | ${r.usd === null || r.usd === undefined ? usd(r.tokens) : String(r.usd.toFixed(2)).replace(".", ",")} | ${r.date} |`);
       continue;
     }
     const x = extraCells(r);

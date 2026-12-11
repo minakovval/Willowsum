@@ -31,7 +31,8 @@ export function PlanCellInput({
   const { locale } = useI18n();
   const places = currencyPlaces(currency);
   const [draft, setDraft] = useState<string | null>(null);
-  const full = amount === null ? NO_VALUE : displayAmount(locale, amount.amount, places).text;
+  // DS-04@PoC FR 2: shown in whole units; the focus brings every digit of the value back for editing.
+  const full = amount === null ? NO_VALUE : displayAmount(locale, amount.amount, 0).text;
   const readOnly = onCommit === undefined;
   const input = useRef<HTMLInputElement | null>(null);
   // GRID-00@PoC FR 19, AC6: an amount is never cut with «…»; one wider than its cell is abbreviated («1,23 трлн»)
@@ -76,7 +77,7 @@ export function PlanCellInput({
       autoComplete="off"
       aria-label={label}
       readOnly={readOnly}
-      title={amount !== null ? full : undefined}
+      title={amount !== null ? displayAmount(locale, amount.amount, places).text : undefined}
       data-abbreviated={short !== null || undefined}
       value={draft ?? pending ?? shown}
       ref={input}

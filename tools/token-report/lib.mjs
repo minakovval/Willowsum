@@ -15,6 +15,7 @@ import { appendOnlyErrors, closedBeforeWorkErrors, JOURNALS, journalErrors, reco
 import { logStart, readAgents } from "./meta.mjs";
 import { extraCells, leadDayRecord, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
+import { addToBodyTable, cloudSessionRecord, commentText, localSessionIds, localSessionRecords, ownerCommentBodies, postComment, recordsInText, sessionFiles, summaryLine } from "./owner.mjs";
 
 export class UsageError extends Error {}
 
@@ -681,6 +682,9 @@ const USAGE = `usage:
   node tools/token-report/index.mjs archive --body <#180 body file> --out <archive.md>
   А2 (JSONL records, README «JSONL-записи»): batch … [--jsonl <docs/metrics/token-report.jsonl>] [--work <#a=накладні,…>] [--events <events.json>]
   node tools/token-report/index.mjs lead-day <lead transcript.jsonl> --date YYYY-MM-DD [--jsonl <file>] [--dry-run]
+  node tools/token-report/index.mjs owner-day --date YYYY-MM-DD [--local <Claude Code transcripts dir>] [--cloud <get_session.json …>]
+      [--jsonl <file>] [--exclude <id,id>] [--post] [--dry-run]   (owner sessions: numbers and ids only)
+  node tools/token-report/index.mjs owner-import --comments <#180 comments text> [--jsonl <file>] [--body <#180 body file>] [--dry-run]
   node tools/token-report/index.mjs view --jsonl <file> [--prices <prices.json>]
   node tools/token-report/index.mjs journal-check [--root <repo>] [--base <ref>]
   node tools/token-report/index.mjs dashboard --jsonl <file> [--plan <poc-wave-N.md|wave-N.md|latest>] [--plans <dir>] [--history <history.json>]
@@ -778,7 +782,7 @@ function appendRecords(path, records, { io, readFile, exists }) {
 }
 
 /** Flags without a value. */
-const SWITCHES = new Set(["sessions", "dry-run", "github"]);
+const SWITCHES = new Set(["sessions", "dry-run", "github", "post"]);
 
 function options(argv) {
   const opts = { run: [], positional: [] };
@@ -796,6 +800,7 @@ function options(argv) {
     const value = argv[++i];
     if (value === undefined) throw new UsageError(`${a} needs a value`);
     if (key === "run") opts.run.push(value);
+    else if (key === "cloud") (opts.cloud ??= []).push(value);
     else opts[key] = value;
   }
   return opts;
@@ -805,6 +810,8 @@ function options(argv) {
  * CLI. `io`: { stdout(text), stderr(text), gh(args) → stdout text, readFile(path) → text, writeFile(path, text) }.
  * @returns {number} exit code
  */
+const DATE_ARG = /^\d{4}-\d{2}-\d{2}$/;
+
 export function main(argv, io) {
   const rawRead = io.readFile ?? ((p) => fs.readFileSync(p, "utf8"));
   const readFile = (p) => {
@@ -1092,6 +1099,77 @@ export function main(argv, io) {
       const record = leadDayRecord(opts.date, [...seen.values()]);
       io.stdout(JSON.stringify(record));
       if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, [record], { io, readFile, exists: io.exists ?? ((p) => fs.existsSync(p)) });
+      return 0;
+    }
+    if (mode === "owner-day") {
+      // Owner sessions (owner, 2026-12-11): numbers and opaque ids only, never transcript text. README.md, «Сесії власника».
+      if (!DATE_ARG.test(opts.date ?? "")) throw new UsageError(`owner-day needs --date YYYY-MM-DD\n${USAGE}`);
+      const cloudFiles = [...(opts.cloud ?? []), ...(opts.cloud ? opts.positional : [])];
+      if (!opts.local && !cloudFiles.length) throw new UsageError(`owner-day needs --local <dir> and/or --cloud <get_session.json …>\n${USAGE}`);
+      const prices = readPrices(readFile, opts.prices);
+      const exclude = new Set((opts.exclude ?? "").split(",").filter(Boolean));
+      let records = [];
+      if (opts.local) {
+        let ids;
+        try {
+          ids = localSessionIds(opts.local);
+        } catch {
+          throw new UsageError("--local: cannot read the directory");
+        }
+        for (const id of ids.filter((i) => !exclude.has(i))) records.push(...localSessionRecords(sessionFiles(opts.local, id), id, { date: opts.date, prices, readFile: rawRead, warn: io.stderr }));
+      }
+      cloudFiles.forEach((f, i) => {
+        let json;
+        try {
+          json = JSON.parse(rawRead(f));
+        } catch {
+          throw new UsageError(`--cloud file ${i + 1}: cannot read it or not JSON`);
+        }
+        records.push(cloudSessionRecord(json, `--cloud file ${i + 1}`, opts.date));
+      });
+      const exists = io.exists ?? ((p) => fs.existsSync(p));
+      if (opts.jsonl) {
+        let have;
+        try {
+          have = new Set((exists(opts.jsonl) ? parseRecords(readFile(opts.jsonl), opts.jsonl) : []).map(recordKey));
+        } catch (e) {
+          throw new UsageError(e.message);
+        }
+        records = records.filter((r) => {
+          if (!have.has(recordKey(r))) return true;
+          io.stderr(`skipped ${r.session} ${r.date}: already in the journal`);
+          return false;
+        });
+      }
+      for (const r of records) io.stdout(JSON.stringify(r));
+      io.stdout(summaryLine(records, opts.date));
+      if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, records, { io, readFile, exists });
+      if (opts.post && records.length && !opts["dry-run"]) {
+        const text = commentText(records, opts.date);
+        if (postComment(io.gh, text)) io.stderr("posted to #180");
+        else io.stdout(`gh is not available or not logged in; paste this comment into #180:\n\n${text}`);
+      }
+      return 0;
+    }
+    if (mode === "owner-import") {
+      // The lead reads the owner's #180 comments: `gh api repos/{owner}/{repo}/issues/180/comments --paginate --slurp > <file>`; only the owner's own comments count.
+      if (!opts.comments || (!opts.jsonl && !opts.body)) throw new UsageError(`owner-import needs --comments <file> and --jsonl <file> and/or --body <#180 body file>\n${USAGE}`);
+      let bodies;
+      try {
+        bodies = ownerCommentBodies(readFile(opts.comments));
+      } catch {
+        throw new UsageError("--comments: save it with `gh api repos/{owner}/{repo}/issues/180/comments --paginate --slurp > <file>` (JSON with the authors)");
+      }
+      const found = recordsInText(bodies.join("\n"));
+      const exists = io.exists ?? ((p) => fs.existsSync(p));
+      if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, found, { io, readFile, exists });
+      if (opts.body) {
+        const body = readFile(opts.body);
+        const { body: updated, added } = addToBodyTable(body, found);
+        if (added && !opts["dry-run"]) (io.writeFile ?? ((p, text) => fs.writeFileSync(p, text, "utf8")))(opts.body, updated);
+        io.stderr(`${added} rows added to the table «Сесії власника» of ${opts.body}`);
+      }
+      io.stdout(summaryLine(found, "з коментарів"));
       return 0;
     }
     if (mode === "view") {

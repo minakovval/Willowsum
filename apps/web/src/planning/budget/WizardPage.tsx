@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatLocaleOf, formatMoney, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
+import { formatLocaleOf, formatMoneyWhole, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
 import { Decimal } from "@willowsum/domain-kernel";
 import {
   AmountField,
@@ -133,7 +133,7 @@ function Wizard({ data, onClose }: { data: Ready; onClose: () => void }) {
   const start = wizard.midPeriod
     ? (wizard.starts.find((s) => s.start === startId) ?? null)
     : (wizard.starts[0] ?? null);
-  const money = (m: { amount: string; currency: string }) => formatMoney(locale, m.amount, m.currency);
+  const money = (m: { amount: string; currency: string }) => formatMoneyWhole(locale, m.amount, m.currency);
   // A category that is gone (deleted, hidden or merged away) leaves no limit and no income row in the request.
   const present = new Set([
     ...groups.flatMap((g) => g.categories.map((c) => c.id)),
