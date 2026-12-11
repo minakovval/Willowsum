@@ -1,9 +1,9 @@
 import { useT } from "@willowsum/i18n";
-import { MoreActions, RowActions } from "@willowsum/ui";
+import { ListRowTemplate, MoreActions } from "@willowsum/ui";
 
 /**
  * CMP-61@PoC AC10, AC11 in the design-system gallery: a single extra action is a named button, several are «…»;
- * the row of a table has the pencil (edit in place) and «…» at its end.
+ * the row of a list has the pencil (edit in place) and «…» at its end; the «…» shows on hover or focus of the row (DS-12 FR 6).
  */
 export function MoreActionsDemo() {
   const t = useT();
@@ -28,10 +28,11 @@ export function MoreActionsDemo() {
       </figure>
       <figure data-case="row">
         <figcaption className="ws-text-label ws-muted">{t("gallery.moreActions.row")}</figcaption>
-        <RowActions
-          items={[duplicate, remove]}
-          editLabel={t("gallery.moreActions.rowEdit")}
-          onEdit={() => undefined}
+        <ListRowTemplate
+          title={t("gallery.moreActions.rowTitle")}
+          href="#/gallery"
+          actions={[duplicate, remove]}
+          edit={{ label: t("gallery.moreActions.rowEdit"), onClick: () => undefined }}
         />
       </figure>
     </div>

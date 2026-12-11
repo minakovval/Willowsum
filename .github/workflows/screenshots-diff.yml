@@ -3,7 +3,9 @@ name: screenshots-diff
 # S1 part 2 of docs/plans/release-ui-base.md: after `screenshots` finishes for a PR, compare the PR's artifact with the one of
 # `main` (the latest `screenshots` run on `main` at or before the PR's merge base) and post or update ONE PR comment with the
 # changed pages. The pictures stay artifacts (`screenshots-diff`), they are never committed. Report only: it blocks nothing,
-# is no required check, every failure is a warning.
+# is no required check, every failure is a warning. S3: the same comment also shows the difference from the approved set of branch
+# `screenshots-approved` (read through the API at the branch tip as data, no checkout of that branch; a missing branch = «no baseline
+# yet»). First weeks only shown, nothing blocks; switching to blocking is a separate small PR.
 #
 # Trust: `workflow_run` runs with the write token of the repository, so this job
 #   - checks out the default branch only (never the PR head, never a ref taken from the event) and runs only that code;

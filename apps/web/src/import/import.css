@@ -11,7 +11,7 @@
 
 .imp-intro {
   margin: 0;
-  max-inline-size: 760px;
+  max-inline-size: calc(var(--ws-space-8) * 12);
 }
 
 .imp-drop {
@@ -180,7 +180,7 @@
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
-  margin: -1px;
+  margin: 0;
   padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
@@ -237,7 +237,7 @@
 }
 
 .imp-review-file {
-  max-inline-size: 480px;
+  max-inline-size: calc(var(--ws-space-8) * 8);
 }
 
 .imp-review-file-name {
@@ -470,7 +470,7 @@
   flex-direction: column;
   gap: var(--ws-space-3);
   min-width: 0;
-  max-inline-size: 880px;
+  max-inline-size: calc(var(--ws-space-8) * 14);
 }
 
 .imp-panel-head {
@@ -712,7 +712,7 @@
   display: flex;
   align-items: center;
   gap: var(--ws-space-3);
-  min-height: 56px;
+  min-height: var(--ws-space-8);
   padding: var(--ws-space-2) var(--ws-space-5);
   border-block-end: 1px solid var(--ws-line);
 }

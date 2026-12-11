@@ -28,10 +28,29 @@ start_dir="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work" "$HOME/.oci"' EXIT
 
-# 1. GitHub OIDC token -> UPST. The audience is the identity domain (to verify on the first real run: the
-#    exchange has not been tested yet).
-jwt="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-  "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OCI_DOMAIN_URL" | jq -r .value)"
+# Every HTTP call below is a labelled step. On failure the script names the step and the HTTP code; for the
+# exchange it adds the OAuth fields `error` and `error_description` of the response body (never the rest of it:
+# the body can carry a token) and exits non-zero. No `curl -f` (it hides the body), no `-v` (it prints headers).
+fail_http() { # label code body-file [oauth]
+  echo "::endgroup::"
+  echo "::error::$1 failed: HTTP $2"
+  if [ "${4:-}" = oauth ] && [ -s "$3" ]; then
+    jq -r 'if type == "object" then
+        (.error | strings | "  error: " + (gsub("[\\x00-\\x1f]"; " ") | .[0:200])),
+        (.error_description | strings | "  error_description: " + (gsub("[\\x00-\\x1f]"; " ") | .[0:500]))
+      else empty end' "$3" 2>/dev/null || true
+  fi
+  exit 1
+}
+
+# 1. GitHub OIDC token -> UPST. The audience is the identity domain.
+echo "::group::OIDC token request"
+code="$(curl -sS -o "$work/oidc.json" -w '%{http_code}' -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+  "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$OCI_DOMAIN_URL")" || code="no response"
+[[ "$code" =~ ^2[0-9][0-9]$ ]] || fail_http "OIDC token request" "$code" "$work/oidc.json"
+jwt="$(jq -r '.value // empty' "$work/oidc.json" 2>/dev/null || true)"
+echo "::endgroup::"
+[ -n "$jwt" ] || { echo "::error::OIDC token request returned an empty token (HTTP $code)"; exit 1; }
 echo "::add-mask::$jwt"
 
 openssl genrsa -out "$work/session.pem" 2048 2>/dev/null
@@ -39,14 +58,19 @@ public_key="$(openssl rsa -in "$work/session.pem" -pubout -outform DER 2>/dev/nu
 fingerprint="$(openssl rsa -in "$work/session.pem" -pubout -outform DER 2>/dev/null | openssl md5 -c | sed 's/^.*= //')"
 
 # The client secret goes to curl on stdin, not on the command line (which other processes can read).
-upst="$(printf 'user = "%s:%s"\n' "$OCI_EXCHANGE_CLIENT_ID" "$OCI_EXCHANGE_CLIENT_SECRET" | curl -fsS -K - \
+echo "::group::UPST exchange"
+code="$(printf 'user = "%s:%s"\n' "$OCI_EXCHANGE_CLIENT_ID" "$OCI_EXCHANGE_CLIENT_SECRET" | curl -sS -K - \
+  -o "$work/exchange.json" -w '%{http_code}' \
   -X POST "$OCI_DOMAIN_URL/oauth2/v1/token" \
   --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \
   --data-urlencode "requested_token_type=urn:oci:token-type:oci-upst" \
   --data-urlencode "subject_token_type=jwt" \
   --data-urlencode "subject_token=$jwt" \
-  --data-urlencode "public_key=$public_key" | jq -r '.token // .access_token // empty')"
-[ -n "$upst" ] && [ "$upst" != null ] || { echo "::error::token exchange returned no token"; exit 1; }
+  --data-urlencode "public_key=$public_key")" || code="no response"
+[[ "$code" =~ ^2[0-9][0-9]$ ]] || fail_http "UPST exchange" "$code" "$work/exchange.json" oauth
+upst="$(jq -r '.token // .access_token // empty' "$work/exchange.json" 2>/dev/null || true)"
+echo "::endgroup::"
+[ -n "$upst" ] && [ "$upst" != null ] || { echo "::error::UPST exchange returned no token (HTTP $code)"; exit 1; }
 echo "::add-mask::$upst"
 printf '%s' "$upst" >"$work/session.token"
 

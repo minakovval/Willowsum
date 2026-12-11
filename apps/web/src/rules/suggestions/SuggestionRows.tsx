@@ -7,7 +7,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Badge, CategoryDisc, IconButton } from "@willowsum/ui";
+import { Badge, Button, CategoryDisc, IconButton } from "@willowsum/ui";
 import { categoryOf, conditionText, counted, type Condition, type Refs, type RuleBody } from "../api.ts";
 import { conditionsOf, wordRuleHint, type GroupId, type Suggestion } from "./api.ts";
 
@@ -170,10 +170,14 @@ export function SuggestionRow({
           {t(open ? "suggestions.evidence.hide" : "suggestions.evidence.show")}
         </button>
         <IconButton icon="edit" label={`${t("suggestions.edit")}: ${text}`} onClick={onEdit} />
-        <button type="button" className="sug-reject" disabled={busy} onClick={onReject}>
-          {t("suggestions.reject")}
-          <span className="ws-visually-hidden">: {text}</span>
-        </button>
+        <Button
+          variant="quiet"
+          size="sm"
+          label={t("suggestions.reject")}
+          ariaLabel={`${t("suggestions.reject")}: ${text}`}
+          disabled={busy}
+          onClick={onReject}
+        />
       </div>
       {open ? <Evidence id={panel} s={s} refs={refs} /> : null}
     </li>

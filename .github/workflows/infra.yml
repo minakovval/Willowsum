@@ -4,7 +4,8 @@
 #
 # What runs where (decision in the PR of C2):
 #   - A pull request gets NO cloud access: the CI job `infra` of pr-checks.yml runs fmt, validate and the static
-#     rules. The trust at the cloud accepts only `sub = repo:minakovval/Willowsum:environment:production`, and the
+#     rules. The trust at the cloud accepts only `sub = repo:minakovval@228886988/Willowsum@1442070009:environment:production`
+#     (the immutable GitHub OIDC subject: numeric owner and repository IDs survive a rename), and the
 #     environment accepts only `main`, so a PR can neither exchange a token nor see a secret. This file has no
 #     pull_request or pull_request_target trigger: a fork PR can never reach a secret.
 #   - A push to main that touches infra/start runs `plan` only, in the environment `production` (owner

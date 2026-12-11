@@ -323,23 +323,6 @@
   border-color: var(--ws-loss);
 }
 
-.goal-cushion-stepper button {
-  inline-size: 28px;
-  block-size: 28px;
-  border: 0;
-  border-radius: var(--ws-radius-md);
-  background: var(--ws-surface-300);
-  color: var(--ws-ink);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.goal-cushion-stepper button:disabled {
-  color: var(--ws-ink-muted);
-  cursor: default;
-}
-
 .goal-cushion-stepper input {
   flex: 1;
   inline-size: 0;

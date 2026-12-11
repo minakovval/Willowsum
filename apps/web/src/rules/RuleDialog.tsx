@@ -7,6 +7,7 @@ import {
   Field,
   FormDialog,
   FormMore,
+  IconButton,
   SearchSelect,
   Select,
   type SearchGroup,
@@ -376,16 +377,14 @@ export function RuleDialog({
                       onChange={(text) => patchRow(r.key, { text })}
                     />
                   )}
-                  <button
-                    type="button"
-                    className="rules-cond-remove"
-                    aria-label={t("rules.removeCondition")}
-                    title={t("rules.removeCondition")}
-                    disabled={rows.length === 1}
-                    onClick={() => setRows((all) => all.filter((x) => x.key !== r.key))}
-                  >
-                    <span aria-hidden="true">×</span>
-                  </button>
+                  <IconButton
+                    icon="close"
+                    label={t("rules.removeCondition")}
+                    aria-disabled={rows.length === 1 ? true : undefined}
+                    onClick={() => {
+                      if (rows.length > 1) setRows((all) => all.filter((x) => x.key !== r.key));
+                    }}
+                  />
                 </div>
               ))}
               <div className="rules-cond-foot">

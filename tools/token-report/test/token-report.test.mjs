@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { addUpByModel, appendRow, archivePrRows, ARCHIVE_LINE, MAX_BODY, collectUsage, ciMinutes, formatRow, main, MAX_SESSION_NOTE, modelLines, modelNote, parseLedger, parseRun, PR_TYPES, ROUND_REASONS, readSnapshot, sessionRow, sumUsage, UsageError } from "../lib.mjs";
+import { addUpByModel, appendRow, archivePrRows, ARCHIVE_LINE, MAX_BODY, collectUsage, ciMinutes, fetchRuns, formatRow, main, MAX_SESSION_NOTE, modelLines, modelNote, parseLedger, parseRun, PR_TYPES, ROUND_REASONS, readSnapshot, sessionRow, sumUsage, UsageError } from "../lib.mjs";
 import { OPUS, SONNET, FABLE } from "./ids.mjs";
 
 const fx = (name) => fileURLToPath(new URL(`fixtures/${name}`, import.meta.url));
@@ -95,6 +95,65 @@ describe("ciMinutes: GitHub Actions runs of the PR branch (#178, comment 6866721
   });
 });
 
+describe("fetchRuns: a branch with more than 100 runs (#1443)", () => {
+  const mk = (from, n) =>
+    Array.from({ length: n }, (_, i) => ({ id: from + i, run_started_at: "2026-01-01T10:00:00Z", updated_at: "2026-01-01T10:01:00Z" }));
+  const book = (total, pages) => {
+    const asked = [];
+    const gh = (args) => {
+      asked.push(args[1]);
+      const page = Number(/&page=(\d+)/.exec(args[1])[1]);
+      const p = pages[page - 1];
+      if (p instanceof Error) throw p;
+      return JSON.stringify({ total_count: total, workflow_runs: p ?? [] });
+    };
+    return { gh, asked };
+  };
+
+  it("reads page 2 of 107 runs (100 + 7) and counts all of them", () => {
+    const { gh, asked } = book(107, [mk(1, 100), mk(101, 7)]);
+    const ci = ciMinutes(fetchRuns(gh, "claude/x"));
+    assert.equal(ci.runs, 107);
+    assert.deepEqual(asked, [
+      "repos/{owner}/{repo}/actions/runs?branch=claude%2Fx&per_page=100&page=1",
+      "repos/{owner}/{repo}/actions/runs?branch=claude%2Fx&per_page=100&page=2",
+    ]);
+  });
+
+  it("stops at total_count: exactly 100 runs is one request", () => {
+    const { gh, asked } = book(100, [mk(1, 100)]);
+    assert.equal(ciMinutes(fetchRuns(gh, "b")).runs, 100);
+    assert.equal(asked.length, 1);
+  });
+
+  it("stops when a page comes back empty, and the shortfall is still an error", () => {
+    const { gh, asked } = book(207, [mk(1, 100), mk(101, 100), []]);
+    assert.throws(() => ciMinutes(fetchRuns(gh, "b")), /200 of 207 runs/);
+    assert.equal(asked.length, 3);
+  });
+
+  it("stops at a short page ahead of total_count, and the shortfall is still an error", () => {
+    const { gh, asked } = book(107, [mk(1, 60)]);
+    assert.throws(() => ciMinutes(fetchRuns(gh, "b")), /60 of 107 runs/);
+    assert.equal(asked.length, 1);
+  });
+
+  it("a page error is an error, not a partial count", () => {
+    const { gh } = book(107, [mk(1, 100), new Error("gh: HTTP 502")]);
+    assert.throws(() => fetchRuns(gh, "b"), /HTTP 502/);
+  });
+
+  it("pr --branch reads every page through the CLI", () => {
+    const { gh } = book(107, [mk(1, 100), mk(101, 7)]);
+    const r = run(
+      ["pr", "--pr", "7", "--type", "процес", "--rounds", "1", "--run", `role=author,log=${fx("author.jsonl")},ms=60000`, "--branch", "claude/x"],
+      (args) => gh(args),
+    );
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out.split("\n")[0], /\| 107 \|/);
+  });
+});
+
 describe("parseRun: one agent run per --run", () => {
   it("reads role, log and duration_ms; a legacy tokens= is ignored (subagent_tokens is dropped, 2026-11-28)", () => {
     const want = { role: "review", log: "/x/tasks/a.output", ms: 180000 };
@@ -175,7 +234,7 @@ describe("CLI", () => {
       return read("runs.json");
     });
     assert.equal(r.code, 0, r.err);
-    assert.deepEqual(asked, ["api", "repos/{owner}/{repo}/actions/runs?branch=claude%2Fx&per_page=100"]);
+    assert.deepEqual(asked, ["api", "repos/{owner}/{repo}/actions/runs?branch=claude%2Fx&per_page=100&page=1"]);
     assert.equal(r.out.split("\n")[0], row);
   });
 
@@ -873,5 +932,15 @@ describe("batch: PR rows from the ledger and the agent logs (owner, 2026-11-27, 
     const r = run(args(dir), ci);
     assert.equal(r.code, 1);
     assert.match(r.err, /role «x»/);
+  });
+});
+
+describe("ciMinutes: a window attributes runs of a shared branch to one PR (#1443)", () => {
+  const run = (id, at) => ({ id, run_started_at: at, updated_at: new Date(Date.parse(at) + 60000).toISOString() });
+  const json = { total_count: 3, workflow_runs: [run(1, "2026-12-06T09:00:00Z"), run(2, "2026-12-06T15:00:00Z"), run(3, "2026-12-07T09:00:00Z")] };
+  it("counts only runs started inside the window; the shortfall check still uses every run", () => {
+    assert.equal(ciMinutes(json, { from: "2026-12-06T14:00:00Z", to: "2026-12-06T16:00:00Z" }).runs, 1);
+    assert.equal(ciMinutes(json).runs, 3);
+    assert.throws(() => ciMinutes({ ...json, total_count: 4 }, { from: "2026-12-06T00:00:00Z", to: null }), /3 of 4 runs/);
   });
 });

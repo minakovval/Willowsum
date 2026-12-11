@@ -178,16 +178,47 @@ export function sumUsage(text, opts) {
 }
 
 /**
+ * Every page of a branch's Actions runs (#1443): `per_page=100`, `page=1…n`, until `total_count` runs are read, a page
+ * comes back empty or short (the last one). A page error is thrown as is; too few runs after the last page is
+ * `ciMinutes`' error — fail closed.
+ */
+export function fetchRuns(gh, branch, what = "the GitHub Actions runs") {
+  const pages = [];
+  let got = 0;
+  for (let page = 1; ; page++) {
+    let parsed;
+    try {
+      parsed = JSON.parse(gh(["api", `repos/{owner}/{repo}/actions/runs?branch=${encodeURIComponent(branch)}&per_page=100&page=${page}`]));
+    } catch (e) {
+      if (e instanceof UsageError) throw e;
+      if (e instanceof SyntaxError) throw new UsageError(`${what} are not JSON`);
+      throw e;
+    }
+    const n = parsed?.workflow_runs?.length ?? 0;
+    pages.push(parsed);
+    got += n;
+    if (n < 100 || got >= (parsed?.total_count ?? 0)) return pages;
+  }
+}
+
+/** A run belongs to the PR when it started between the PR's `created_at` and `merged_at` (or `closed_at`); a branch reused by many PRs is not counted in each. */
+function inWindow(startedAt, { from, to }) {
+  const t = Date.parse(startedAt);
+  return Number.isFinite(t) && t >= Date.parse(from) && (!to || t <= Date.parse(to));
+}
+
+/**
  * Minutes of GitHub Actions runs, `run_started_at` → `updated_at` each (#178, comment 6866721229). Takes the
  * response of `gh api "repos/{owner}/{repo}/actions/runs?branch=<b>&per_page=100"`, or an array of such pages.
  */
-export function ciMinutes(json) {
+export function ciMinutes(json, window) {
   const pages = Array.isArray(json) ? json : [json];
-  const runs = pages.flatMap((p) => p?.workflow_runs ?? []);
+  const all = pages.flatMap((p) => p?.workflow_runs ?? []);
+  const runs = window ? all.filter((r) => inWindow(r.run_started_at, window)) : all;
   const expected = Math.max(0, ...pages.map((p) => p?.total_count ?? 0));
-  if (runs.length < expected) {
+  if (all.length < expected) {
     throw new UsageError(
-      `got ${runs.length} of ${expected} runs: fetch every page (gh api --paginate --slurp …) and pass the result`,
+      `got ${all.length} of ${expected} runs: fetch every page (page=1…n) and pass the result`,
     );
   }
   let seconds = 0;
@@ -959,14 +990,9 @@ export function main(argv, io) {
       const body = readFile(opts.body);
       const ciOf = (pr, branch) => {
         if (!branch) throw new UsageError(`${pr}: no branch — give --branches ${pr}=<branch> (CI minutes come from its Actions runs)`);
-        let parsed;
-        try {
-          parsed = JSON.parse(io.gh(["api", `repos/{owner}/{repo}/actions/runs?branch=${encodeURIComponent(branch)}&per_page=100`]));
-        } catch (e) {
-          if (e instanceof UsageError) throw e;
-          throw new UsageError(`${pr}: the GitHub Actions runs are not JSON`);
-        }
-        return ciMinutes(parsed);
+        const p = JSON.parse(io.gh(["api", `repos/{owner}/{repo}/pulls/${pr.slice(1)}`]));
+        const window = p?.created_at ? { from: p.created_at, to: p.merged_at ?? p.closed_at ?? null } : undefined;
+        return ciMinutes(fetchRuns(io.gh, branch, `${pr}: the GitHub Actions runs`), window);
       };
       const branchOf = (pr) => {
         if (branches[pr] || !subagents) return branches[pr];
@@ -1367,20 +1393,15 @@ export function main(argv, io) {
     for (const log of new Set(runs.map((r) => r.log).filter(Boolean))) {
       collectUsage(readFile(log), { path: log, seen });
     }
-    let runsJson;
-    if (opts["ci-runs"]) runsJson = readFile(opts["ci-runs"]);
-    else if (opts.branch) {
-      runsJson = io.gh([
-        "api",
-        `repos/{owner}/{repo}/actions/runs?branch=${encodeURIComponent(opts.branch)}&per_page=100`,
-      ]);
-    } else throw new UsageError(`--ci-runs <file> or --branch <name> is required\n${USAGE}`);
     let parsed;
-    try {
-      parsed = JSON.parse(runsJson);
-    } catch {
-      throw new UsageError("the GitHub Actions runs are not JSON");
-    }
+    if (opts["ci-runs"]) {
+      try {
+        parsed = JSON.parse(readFile(opts["ci-runs"]));
+      } catch {
+        throw new UsageError("the GitHub Actions runs are not JSON");
+      }
+    } else if (opts.branch) parsed = fetchRuns(io.gh, opts.branch);
+    else throw new UsageError(`--ci-runs <file> or --branch <name> is required\n${USAGE}`);
     const ci = ciMinutes(parsed);
     if (CI_REQUIRED.has(opts.type) && Math.round(ci.minutes) === 0) {
       throw new UsageError(

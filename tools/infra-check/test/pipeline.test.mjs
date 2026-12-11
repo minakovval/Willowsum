@@ -71,7 +71,7 @@ test('CICD-12: no long-lived OCI key anywhere; the cloud is reached through the 
   assert.match(script, /TF_VAR_auth=SecurityToken/);
   assert.match(read('infra/start/providers.tf'), /auth\s*=\s*var\.auth[^]*variable|variable "auth"[^]*default\s*=\s*"APIKey"/);
   // The client secret never appears on a command line.
-  assert.match(script, /printf 'user = "%s:%s"\\n'[^|]*\|\s*curl -fsS -K -/);
+  assert.match(script, /printf 'user = "%s:%s"\\n'[^|]*\|\s*curl -sS -K -/);
   assert.doesNotMatch(script, /curl[^\n]*(-u |--user )/);
   assert.match(script, /export AWS_SECRET_ACCESS_KEY="\$OCI_STATE_SECRET_KEY"|AWS_SECRET_ACCESS_KEY="\$OCI_STATE_SECRET_KEY"/);
 });
@@ -146,6 +146,15 @@ test('CICD-03 / CICD-12: no workflow runs on pull_request_target or hands secret
   assert.ok(pins.length > 10, 'the transitive dependencies are in the lock');
   for (const b of pins) assert.match(b, /^[a-z0-9._-]+==[\w.]+ \\\n\s+--hash=sha256:[0-9a-f]{64}\s*$/, b.split('\n')[0]);
   assert.match(ociReq, /^oci-cli==\d+\.\d+\.\d+ /m);
+  // aiohttp needs typing_extensions (its `>=4.4` is not a pin, so `--require-hashes` fails the plan job without it).
+  assert.match(ociReq, /^typing-extensions==\d+\.\d+\.\d+ /m, 'typing_extensions is locked');
+  // The full closure is resolved online, without secrets, by the `infra` PR job through tools/infra-check/cli-lock-check.sh
+  // (pip --dry-run --require-hashes --only-binary=:all:): the step and the flags must stay.
+  const prText = read('.github/workflows/pr-checks.yml');
+  assert.match(prText, /run: tools\/infra-check\/cli-lock-check\.sh/);
+  const lockCheck = read('tools/infra-check/cli-lock-check.sh');
+  assert.match(lockCheck, /--dry-run[^]*?--require-hashes --only-binary=:all:[^]*?--python-version 3\.12[^]*?-r infra\/start\/ci\/oci-cli\.requirements\.txt/);
+  for (const plat of ['manylinux2014_x86_64', 'manylinux_2_17_x86_64', 'manylinux_2_28_x86_64']) assert.match(lockCheck, new RegExp(`--platform ${plat}`));
   assert.doesNotMatch(wfText, /\$\{\{\s*github\.event\.inputs/, 'inputs only through inputs.*, in conditions');
 });
 

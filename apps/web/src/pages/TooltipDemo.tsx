@@ -1,5 +1,5 @@
 import { currencySymbolOf, formatMoney, useI18n } from "@willowsum/i18n";
-import { FitAmount, formatCompactAmount, Icon, Tooltip, TruncatedText } from "@willowsum/ui";
+import { FitAmount, formatCompactAmount, IconButton, TruncatedText } from "@willowsum/ui";
 
 /**
  * CMP-25@PoC Tooltip in the design-system gallery, on synthetic values: a card name cut off with an ellipsis
@@ -44,11 +44,8 @@ export function TooltipDemo() {
         <figure className="gallery-tooltip__case" data-case="icon">
           <figcaption className="ws-text-label ws-muted">{t("gallery.tooltip.icon")}</figcaption>
           <div>
-            <Tooltip text={add}>
-              <button type="button" className="ws-icon-button" aria-label={add}>
-                <Icon name="plus" size={20} />
-              </button>
-            </Tooltip>
+            {/* eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan */}
+            <IconButton icon="plus" label={add} />
           </div>
         </figure>
       </div>

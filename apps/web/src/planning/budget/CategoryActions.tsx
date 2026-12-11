@@ -150,7 +150,7 @@ export function RowMenu({
           remove: () => actions.remove(category),
         })}
       >
-        <Icon name="more" size={20} inButton />
+        <Icon name="more" size={16} inButton />
       </MenuButton>
       <MandatoryPopover
         category={open ? category : null}
@@ -188,7 +188,7 @@ export function IncomeRowMenu({ category, actions }: { category: Category; actio
         },
       ]}
     >
-      <Icon name="more" size={20} inButton />
+      <Icon name="more" size={16} inButton />
     </MenuButton>
   );
 }

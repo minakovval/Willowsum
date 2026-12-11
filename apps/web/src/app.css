@@ -826,25 +826,6 @@ code {
   width: 100%;
 }
 
-.auth-submit[aria-disabled="true"],
-.auth-submit[aria-disabled="true"]:hover,
-.auth-submit[aria-disabled="true"]:active {
-  border-color: var(--ws-disabled-bg);
-  background: var(--ws-disabled-bg);
-  color: var(--ws-disabled-ink);
-  cursor: not-allowed;
-}
-
-.auth-submit[aria-busy="true"] {
-  cursor: progress;
-}
-
-.auth-submit .ws-spinner {
-  width: var(--ws-space-4);
-  height: var(--ws-space-4);
-  border-width: calc(var(--ws-space-1) / 2);
-}
-
 .auth-link-line {
   text-align: center;
 }
@@ -1004,11 +985,6 @@ code {
 .auth-steps svg {
   flex: none;
   margin-block-start: calc(var(--ws-space-1) / 2);
-}
-
-.ws-button.auth-button-danger {
-  border-color: var(--ws-loss);
-  color: var(--ws-loss);
 }
 
 .auth-footnote {
@@ -2051,7 +2027,8 @@ code {
   gap: var(--ws-space-3);
 }
 
-.tx-month-fields > .auth-field {
+.tx-month-fields > .auth-field,
+.tx-month-fields > .tx-month-start {
   flex: 1;
   min-width: 0;
 }
@@ -2333,9 +2310,9 @@ code {
 }
 .app-shortcuts kbd {
   display: inline-block;
-  min-inline-size: 24px;
+  min-inline-size: var(--ws-space-5);
   margin-inline-end: var(--ws-space-1);
-  padding: 2px 6px;
+  padding: var(--ws-space-1) var(--ws-space-2);
   border: 1px solid var(--ws-border-control);
   border-radius: var(--ws-radius-sm);
   background: var(--ws-surface-inset);

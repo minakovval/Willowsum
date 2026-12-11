@@ -160,20 +160,13 @@
   font-weight: 500;
 }
 
+/* The tag's ✕ is a 28 px IconButton; it sits inside the chip, so its margins pull it back to the old 20 × 16 px box (28 − 2 × 4 wide, 28 − 2 × 6 tall) and the chip does not grow. */
 .txd-tag-remove {
-  display: inline-grid;
-  place-items: center;
-  min-inline-size: var(--ws-touch-target);
-  min-block-size: var(--ws-touch-target);
-  margin-block: calc((var(--ws-touch-target) - var(--ws-text-badge-line)) / -2);
-  margin-inline: calc(var(--ws-space-3) * -1) calc(var(--ws-space-3) * -1);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ws-ink);
-  cursor: pointer;
+  margin-block: calc((var(--ws-text-badge-line) - var(--ws-space-5) - var(--ws-space-1)) / 2);
+  margin-inline: calc(var(--ws-space-1) * -1);
 }
 
+/* The `.txd-tag-remove` part is redundant (IconButton and base.css have :focus-visible); it goes with the `.txd-add` migration (R8 text links). */
 .txd-tag-remove:focus-visible,
 .txd-add:focus-visible {
   outline: 3px solid var(--ws-focus-ring-color);

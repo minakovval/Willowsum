@@ -124,6 +124,14 @@ export const SENSITIVE_PATHS = {
     'tools/local-env/**',
     'tools/infra-check/**',
     'tools/observability/**',
+    // DS-24 FR 5 (ui-base R7): the UI guard of the web job and the codemod detection it imports. A PR that edits
+    // them decides what the ratchet counts; the baseline itself is not listed (every fix shrinks it; --against
+    // stops it growing).
+    'tools/ui-guards/**',
+    '!tools/ui-guards/baseline.json',
+    '!tools/ui-guards/**/*.test.mjs',
+    'tools/codemods/**',
+    '!tools/codemods/**/*.test.mjs',
     'tools/security-scan/**', // the `security` job: Semgrep rules, allowlist, decision code, pinned Semgrep (CICD-02)
     '**/.semgrepignore', // Semgrep honours a .semgrepignore in any folder: one line hides a folder from the scan
     'apps/api/scripts/**',

@@ -192,6 +192,8 @@
 .rules-actions .ws-icon-button[aria-disabled="true"] {
   color: var(--ws-disabled-ink);
   cursor: not-allowed;
+  /* Its own inactive look (disabled-ink): not dimmed again by the generic 35 % of `.ws-icon-button[aria-disabled]`. */
+  opacity: 1;
 }
 
 .rules-note {
@@ -234,7 +236,7 @@
   position: absolute;
   inline-size: 1px;
   block-size: 1px;
-  margin: -1px;
+  margin: 0;
   padding: 0;
   overflow: hidden;
   clip-path: inset(50%);
@@ -246,27 +248,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--ws-space-2);
-}
-
-.rules-cond-remove {
-  min-inline-size: var(--ws-touch-target);
-  min-block-size: var(--ws-touch-target);
-  border: 0;
-  border-radius: var(--ws-radius-sm);
-  background: transparent;
-  color: var(--ws-ink-muted);
-  font-size: var(--ws-text-heading-3-size);
-  cursor: pointer;
-}
-
-.rules-cond-remove:focus-visible {
-  outline: 3px solid var(--ws-focus-ring-color);
-  outline-offset: 2px;
-}
-
-.rules-cond-remove:disabled {
-  color: var(--ws-disabled-ink);
-  cursor: not-allowed;
 }
 
 .rules-cond-foot {

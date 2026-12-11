@@ -86,6 +86,13 @@ describe("IconButton (CMP-33@PoC, DS-12@PoC)", () => {
     expect(document.activeElement).toBe(button);
   });
 
+  it("DS-24@PoC v2 FR 4: `tooltip` is a longer text for the hover and focus tooltip; the accessible name stays the label", () => {
+    render(<IconButton icon="info" label="Що це" tooltip="Сума, яку можна витратити" />);
+    const button = screen.getByRole("button", { name: "Що це" });
+    fireEvent.mouseEnter(button);
+    expect(tooltipOf(button).textContent).toBe("Сума, яку можна витратити");
+  });
+
   it("DS-24@PoC v2 FR 2, CMP-59@PoC «Розміри і стиль»: `compact` is a class; the default is the 32 px button with a 16 px glyph", () => {
     const { rerender } = render(<IconButton icon="filter" label="Фільтр" />);
     const button = screen.getByRole("button", { name: "Фільтр" });

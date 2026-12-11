@@ -8,7 +8,8 @@ import { fakeApi, plain, problem } from "../auth/testing.tsx";
 import { splitAction, type SplitCategory, type Transaction } from "./api.ts";
 import { evaluate } from "./calc.ts";
 import { SplitDialog } from "./SplitDialog.tsx";
-import { monthShares, roundParts } from "./split.ts";
+import { monthOfDate, monthShares, monthStartDate, roundParts } from "./split.ts";
+import { dateText, dateTrigger, pickDate } from "../testing/pickDate.ts";
 import { Decimal } from "@willowsum/domain-kernel";
 
 /**
@@ -96,6 +97,7 @@ function Opener({
             saved(t);
           }}
           onClose={() => setOpen(false)}
+          today="2026-03-10"
         />
       ) : null}
     </>
@@ -125,6 +127,7 @@ function renderDialog(start: Transaction, onSave = vi.fn(), onClose = vi.fn()) {
         onSave={onSave}
         onSaved={vi.fn()}
         onClose={onClose}
+        today="2026-03-10"
       />
     </I18nProvider>,
   );
@@ -150,7 +153,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(screen.getByText(/Одна оплата — кілька категорій/)).toBeTruthy();
     fireEvent.click(within(group).getByRole("radio", { name: "На кілька місяців" }));
     expect(screen.getByText(/Бюджет кожного місяця бачить свою частку/)).toBeTruthy();
-    expect(value(screen.getByLabelText(/^Починаючи з/))).toBe("2026-03");
+    expect(dateText(/^Починаючи з/)).toMatch(/^1 бер/);
     expect(value(screen.getByLabelText(/^Місяців/))).toBe("12");
     expect(screen.getByLabelText(/^Категорія$/)).toBeTruthy();
   });
@@ -307,12 +310,60 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(css).toMatch(/\.tx-schedule \{[^}]*min-height:/);
   });
 
-  it("BUD-13@PoC FR 6: clearing «Починаючи з» says the start month is missing, not that the amount is too small", () => {
-    renderDialog(tx({ amount: { amount: "-1200.00", currency: "EUR" } }));
+  it("DS-24@PoC v2 FR 1: the start month of «На кілька місяців» is the design-system date field, not a browser month input", () => {
+    const { dialog } = renderDialog(tx({ amount: { amount: "-1200.00", currency: "EUR" } }));
     fireEvent.click(screen.getByRole("radio", { name: "На кілька місяців" }));
-    fireEvent.change(screen.getByLabelText(/^Починаючи з/), { target: { value: "" } });
-    expect(saveButton().getAttribute("aria-disabled")).toBe("true");
-    expect(description(saveButton())).toBe("Оберіть місяць початку.");
+    expect(dialog.querySelector('input[type="month"], input[type="date"]')).toBeNull();
+    expect(dateTrigger(/^Починаючи з/).getAttribute("aria-haspopup")).toBe("dialog");
+  });
+
+  it("DS-24@PoC v2 FR 1: the start month YYYY-MM is shown as the 1st of that month (YYYY-MM-01)", () => {
+    renderDialog(tx({ amount: { amount: "-1200.00", currency: "EUR" } })); // the transaction is dated 2026-03
+    fireEvent.click(screen.getByRole("radio", { name: "На кілька місяців" }));
+    fireEvent.click(dateTrigger(/^Починаючи з/));
+    expect(document.querySelector('[data-day="2026-03-01"]')?.getAttribute("aria-selected")).toBe("true");
+    expect(monthStartDate("2026-03")).toBe("2026-03-01");
+    expect(monthStartDate("")).toBe("");
+  });
+
+  it("DS-24@PoC v2 FR 1: any day chosen in the calendar becomes the 1st — the schedule starts that month and the API gets «YYYY-MM»", async () => {
+    const api = fakeApi({ [URL_SPLIT]: problem(409, "ACCOUNT_CLOSED") });
+    renderOpener(tx({ amount: { amount: "-1200.00", currency: "EUR" } }), api.client);
+    fireEvent.click(screen.getByRole("radio", { name: "На кілька місяців" }));
+    pickDate(/^Починаючи з/, "2026-05-17");
+    expect(monthOfDate("2026-05-17")).toBe("2026-05");
+    expect(dateText(/^Починаючи з/)).toMatch(/^1 трав/);
+    fireEvent.change(screen.getByLabelText(/^Місяців/), { target: { value: "6" } });
+    fireEvent.change(screen.getByLabelText(/^Категорія$/), { target: { value: CAT.car } });
+    expect(plain(screen.getByText(/частин по/).closest("p")!.textContent)).toBe(
+      "6 частин по 200,00 € · травень 2026 – жовтень 2026",
+    );
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(api.calls.length).toBe(1));
+    expect(api.calls[0]?.body).toEqual({
+      mode: "months",
+      startMonth: "2026-05",
+      months: 6,
+      categoryId: CAT.car,
+    });
+  });
+
+  it("DS-24@PoC v2 FR 1: the start month field has its English label", () => {
+    render(
+      <I18nProvider initialLocale="en">
+        <SplitDialog
+          transaction={tx({ amount: { amount: "-1200.00", currency: "EUR" } })}
+          summary="Insurance"
+          categories={CATEGORIES}
+          onSave={vi.fn()}
+          onSaved={vi.fn()}
+          onClose={vi.fn()}
+          today="2026-03-10"
+        />
+      </I18nProvider>,
+    );
+    fireEvent.click(screen.getByRole("radio", { name: /several months/i }));
+    expect(dateTrigger(/^Starting from/)).toBeTruthy();
   });
 
   it("BUD-13@PoC AC2: «На кілька місяців» from March for 6 months is sent as one split on the API, and the saved transaction is handed back (FLW-19@PoC FR 2)", async () => {
@@ -391,10 +442,26 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(document.activeElement).toBe(save);
   });
 
+  it("DS-24@PoC v2 FR 4: «Прибрати частину» is an icon button with a name; a press (and Enter) removes the part, and at 2 parts a press removes nothing", () => {
+    renderDialog(tx());
+    const parts = () => screen.getAllByRole("combobox").length;
+    expect(parts()).toBe(2);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Прибрати частину/ })[0]!);
+    expect(parts()).toBe(2);
+    fireEvent.click(screen.getByRole("button", { name: "Додати частину" }));
+    expect(parts()).toBe(3);
+    const remove = screen.getAllByRole("button", { name: /^Прибрати частину/ })[2]!;
+    expect(remove.getAttribute("aria-disabled")).toBeNull();
+    remove.focus();
+    expect(document.activeElement).toBe(remove);
+    fireEvent.click(remove);
+    expect(parts()).toBe(2);
+  });
+
   it("S-049 disabled: «Прибрати частину» is inactive at 2 parts, «Додати частину» at 20; only categories of the transaction's type", () => {
     renderDialog(tx());
     for (const b of screen.getAllByRole("button", { name: /^Прибрати частину/ }))
-      expect((b as HTMLButtonElement).disabled).toBe(true);
+      expect(b.getAttribute("aria-disabled")).toBe("true");
     const options = within(categoryField(1))
       .getAllByRole("option")
       .map((o) => o.textContent);

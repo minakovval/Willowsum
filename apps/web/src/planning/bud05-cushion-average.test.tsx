@@ -107,6 +107,8 @@ describe("BUD-05@PoC FR 10: «Подушка безпеки» shows the average 
     for (let i = 0; i < 3; i++) fireEvent.click(button("Менше"));
     expect(sum()).toBe("4 200,00 €= 1 × 4 200,00 €");
     expect(disabled(button("Менше"))).toBe(true);
+    fireEvent.click(button("Менше"));
+    expect(sum()).toBe("4 200,00 €= 1 × 4 200,00 €");
     fireEvent.change(within(dialog()).getByRole("textbox", { name: /^Місяців витрат/ }), {
       target: { value: "0" },
     });

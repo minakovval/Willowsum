@@ -127,7 +127,7 @@ export function ListToolbarControls(p: ListToolbarControlsProps) {
           className="ws-icon-button"
           items={items}
         >
-          <Icon name="options" size={20} inButton />
+          <Icon name="options" size={16} inButton />
         </MenuButton>
       ) : null}
     </>

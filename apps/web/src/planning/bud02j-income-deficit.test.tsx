@@ -1158,7 +1158,9 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     const api = open({ "PATCH /v1/budget/plan": { status: 200, body: budget.budget } });
     await screen.findByRole("table");
     const pencil = within(rowFor("Продукти")).getByRole("button", { name: "Змінити ліміт «Продукти»" });
-    expect(pencil.getAttribute("title")).toBe("Змінити ліміт");
+    fireEvent.mouseEnter(pencil);
+    expect(screen.getByRole("tooltip").textContent).toBe("Змінити ліміт");
+    fireEvent.mouseLeave(pencil);
     fireEvent.click(pencil);
     const popover = await screen.findByRole("dialog", { name: "Змінити ліміт «Продукти»" });
     // From the row: the popover sits in the row's cell, not in a modal layer.

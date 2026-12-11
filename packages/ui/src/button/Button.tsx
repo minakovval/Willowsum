@@ -35,6 +35,14 @@ interface ButtonBase {
   ariaLabel?: string | undefined;
   /** The button (or link) element, e.g. to return the focus to it when a dialog closes. */
   ref?: Ref<HTMLElement> | undefined;
+  /** The id of an element that explains the button (`aria-describedby`), e.g. why a submit is not available. */
+  describedBy?: string | undefined;
+  /** A tooltip on hover and keyboard focus for a text button whose label needs more («+3 інших» → the list). */
+  tooltip?: string | undefined;
+  /** A disclosure or menu trigger's state (`aria-expanded`); leave out for a plain action. */
+  expanded?: boolean | undefined;
+  /** Called when a disabled (not busy) button is pressed, e.g. to show what is missing in a form. */
+  onDisabledClick?: (() => void) | undefined;
 }
 
 /** `data-*` attributes (a test id, a case name) go to the element unchanged. */
@@ -72,14 +80,18 @@ export function Button({
   ref,
   disabled = false,
   disabledReason,
+  describedBy,
+  expanded,
+  tooltip: tooltipText,
+  onDisabledClick,
   ...rest
 }: ButtonProps) {
   const t = useT();
   const inert = disabled || loading === true;
   // The tooltip: an icon-only button's name (AC9), with the reason after it when disabled; a text button shows
-  // one only for a disabled reason (AC6).
+  // one for a disabled reason (AC6) or, when its label needs more, the `tooltip` prop (not in AC6; follow-up for CMP-01).
   const reason = disabled && disabledReason ? disabledReason : undefined;
-  const tip = iconOnly ? (reason ? `${label} · ${reason}` : label) : reason;
+  const tip = iconOnly ? (reason ? `${label} · ${reason}` : label) : (reason ?? tooltipText);
   const { triggerProps, tooltip } = useTooltip(tip ?? "", tip !== undefined);
   const classes = [
     "ws-button",
@@ -97,6 +109,7 @@ export function Button({
       // AC4 and AC5: neither a second press while busy nor a press on a disabled button starts the action
       // (and a submit button does not submit).
       e.preventDefault();
+      if (disabled && loading !== true) onDisabledClick?.();
       return;
     }
     onClick?.(e);
@@ -121,6 +134,8 @@ export function Button({
   const shared = {
     ...dataAttributes,
     ...triggerProps,
+    "aria-describedby":
+      [triggerProps?.["aria-describedby"], describedBy].filter(Boolean).join(" ") || undefined,
     ref: (el: HTMLElement | null) => {
       triggerProps?.ref(el);
       if (typeof ref === "function") ref(el);
@@ -130,6 +145,7 @@ export function Button({
     "aria-label": iconOnly ? label : ariaLabel,
     "aria-disabled": disabled || undefined,
     "aria-busy": loading || undefined,
+    "aria-expanded": expanded,
     onClick: handleClick,
   };
 
@@ -148,7 +164,7 @@ export function Button({
       {tooltip}
       {loading !== undefined && (
         // One polite status: «Виконується» when the action starts, emptied when it ends (announced once).
-        <span role="status" className="ws-visually-hidden">
+        <span role="status" className="ws-visually-hidden ws-button-status">
           {loading ? t("button.busy") : ""}
         </span>
       )}
