@@ -212,7 +212,7 @@ README там опублікувався б на канву (див. «Як он
 | Артефакт | Посилання | Оновлено |
 | --- | --- | --- |
 | Канва «Willowsum · Перший імпорт: ідеальний флоу» (тип Design; пропозиція до [first-import-ideal-flow.md](first-import-ideal-flow.md), власником не погоджена; знімок — `design/canvas-proposals/2026-12-11/` (версія артефакту `1796977717-7247`, 2026-12-11; лише файли проєкту, без файлів типу артефакту)) | https://claude.ai/artifact/99wHuWbbwkTexJMy8zkKiN | 2026-12-11 |
-| Канва «Willowsum · Перший бюджет: ідеальний флоу» (тип Design; пропозиція до [first-budget-flow.md](first-budget-flow.md), власником не погоджена; три дошки Б1–Б3; версія артефакту `1797017641-e476`, 2026-12-11) | https://claude.ai/artifact/68sMhH7jiDLXz4S1n4xHyC | 2026-12-11 |
+| Канва «Willowsum · Перший бюджет: ідеальний флоу» (тип Design; пропозиція до [first-budget-flow.md](first-budget-flow.md), власником не погоджена; три дошки Б1–Б3; знімок — після погодження; версія артефакту `1797017641-e476`, 2026-12-11) | https://claude.ai/artifact/68sMhH7jiDLXz4S1n4xHyC | 2026-12-11 |
 | Канва «Willowsum · Переробка за зауваженнями» (тип Design; прототипи П-1…Е-6 до [redesign-notes.md](redesign-notes.md), погоджені власником 2026-12-07; знімок — `design/canvas-proposals/2026-12-07/` (рядок Z1 [картки ui-base](../plans/release-ui-base.md), знімок версії артефакту `1796906610-25ec`, 2026-12-10; лише файли проєкту, без файлів типу артефакту)) | https://claude.ai/artifact/F3cs2yNWA1Zvx6nzBc1Sh6 | 2026-12-07 |
 | Willowsum — Специфікація вимог до продукту | https://claude.ai/artifact/3NDRu6kBbPBuomgvFbWUQ1 | 2026-10-26 |
 | Willowsum: як будуємо | https://claude.ai/artifact/UAPBwn9wxh2VvKxh4B2mQc | 2026-11-01 |
