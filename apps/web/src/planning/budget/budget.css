@@ -77,7 +77,6 @@
 .bud-table th,
 .bud-table td {
   padding: var(--ws-space-3) var(--ws-space-2);
-  border-block-end: 1px solid var(--ws-line);
   text-align: end;
   vertical-align: top;
   font-variant-numeric: tabular-nums;
@@ -88,10 +87,14 @@
   text-align: start;
 }
 
+/* П-2 (redesign note 43, DS-08): the header row has a background instead of a line; label style 12/16, 500. */
 .bud-table thead th {
-  color: var(--ws-ink-muted);
-  font-size: var(--ws-text-subline-size);
-  font-weight: 600;
+  background: var(--ws-surface-300);
+  color: var(--ws-ink);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
+  font-weight: var(--ws-text-label-weight);
+  letter-spacing: var(--ws-text-label-tracking);
   text-transform: uppercase;
 }
 
@@ -114,7 +117,8 @@
   padding-block-start: var(--ws-space-5);
   text-align: start;
   color: var(--ws-ink);
-  font-size: var(--ws-text-body-size);
+  font-size: var(--ws-text-body-sm-size);
+  font-weight: 600;
   text-transform: none;
   /* A group name with no spaces breaks inside the cell instead of widening the card (PR 1464, long-text check). */
   overflow-wrap: anywhere;
@@ -125,7 +129,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ws-space-2);
-  font-weight: 600;
+  font-weight: 400;
 }
 
 .bud-sub {

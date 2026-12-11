@@ -82,6 +82,20 @@ export function formatMoney(
 }
 
 /**
+ * DS-04 FR 2: an amount of the budget, the plan, a comparison or a chart is shown in whole units
+ * («3 818 €»), the exact amount stays in the stored value and in the totals, which are summed before
+ * this rounding. Display only: half to even, the same as `formatMoney`.
+ */
+export function formatMoneyWhole(
+  locale: Locale,
+  value: string,
+  currency: string,
+  options: Omit<MoneyFormatOptions, "digits"> = {},
+): string {
+  return formatMoney(locale, value, currency, { ...options, digits: 0 });
+}
+
+/**
  * DS-04 FR 10: the spoken form of an amount for screen readers — the sign as a word, the number and the
  * full name of the currency in the interface language: «мінус 5,00 євро», «плюс 3 200,00 гривні»
  * (uk), «minus 5.00 euros» (en). The sign follows `signed` as in `formatMoney`. Currency names come

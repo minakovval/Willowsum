@@ -1,7 +1,7 @@
 import "./spendable.css";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
-import { formatDate, formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
+import { formatDate, formatMoneyWhole, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Button, Icon, IconButton, Popover, Skeleton, StatusMark } from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
 import { failureOf } from "../../auth/failure.ts";
@@ -104,7 +104,7 @@ function Ready({ data, onRetry }: { data: SpendableData; onRetry: () => void }) 
   const titleId = useId();
   const host = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
-  const money = (m: Money) => formatMoney(locale, m.amount, m.currency);
+  const money = (m: Money) => formatMoneyWhole(locale, m.amount, m.currency);
   const monthOf = t(`planning.budget.monthOf.${spendable.period.slice(5, 7)}` as MessageKey);
   const anyApprox =
     approximate.nearestRateCount > 0 ||
@@ -276,7 +276,7 @@ function Breakdown({
       live = false;
     };
   }, [api]);
-  const money = (m: Money) => formatMoney(locale, m.amount, m.currency);
+  const money = (m: Money) => formatMoneyWhole(locale, m.amount, m.currency);
   const month = t(`planning.budget.month.${data.spendable.period.slice(5, 7)}` as MessageKey);
   const nameOf = (map: ReadonlyMap<string, string> | undefined, id: string | null, fallback: MessageKey) =>
     (id !== null ? map?.get(id) : undefined) || t(fallback);

@@ -1,7 +1,7 @@
 import "./budget.css";
 import { useMemo, useState } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
-import { formatMoney, formatPercent, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
+import { formatMoneyWhole, formatPercent, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import type { Category } from "../../categories/api.ts";
 import {
@@ -145,7 +145,7 @@ export function CategoriesCard({
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort | undefined>(undefined);
-  const money = (m: Money) => formatMoney(locale, m.amount, m.currency);
+  const money = (m: Money) => formatMoneyWhole(locale, m.amount, m.currency);
   const limited = useMemo(() => view.sections.flatMap((s) => s.rows), [view]);
   const all = useMemo(() => [...limited, ...view.outside], [limited, view]);
   const optional = useMemo(() => optionalLimits(limited), [limited]);

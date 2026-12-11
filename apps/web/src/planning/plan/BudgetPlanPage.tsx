@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { formatMoney, useI18n, type Locale } from "@willowsum/i18n";
+import { formatMoneyWhole, useI18n, type Locale } from "@willowsum/i18n";
 import {
   Button,
   currencyPlaces,
@@ -152,8 +152,8 @@ function BudgetPlanPageBody({ today }: { today: string }) {
             kind: "changed",
             category: labelText(t, row.label),
             month: monthWord(t, locale, cell.period),
-            from: value === null ? NO_VALUE : formatMoney(locale, value, currency),
-            to: now?.amount ? formatMoney(locale, now.amount.amount, now.amount.currency) : NO_VALUE,
+            from: value === null ? NO_VALUE : formatMoneyWhole(locale, value, currency),
+            to: now?.amount ? formatMoneyWhole(locale, now.amount.amount, now.amount.currency) : NO_VALUE,
           });
           return;
         }

@@ -145,7 +145,8 @@ const open = () => renderAt("#/money/accounts", api([euro, big, small]).client);
 const toolbar = () => screen.getByRole("toolbar", { name: "Керування списком" });
 const filtersButton = () => within(toolbar()).getByRole("button", { name: /^Фільтри/ });
 const panel = () => screen.getByRole("dialog", { name: "Фільтри" });
-const names = () => [...document.querySelectorAll(".accounts-name strong")].map((n) => plain(n.textContent));
+const names = () =>
+  [...document.querySelectorAll(".accounts-name .accounts-name-text")].map((n) => plain(n.textContent));
 
 describe("FIN-01@PoC FR 23: header and list toolbar of «Рахунки»", () => {
   it("FIN-01@PoC FR 23: the header has «Імпортувати виписку» and the primary «Додати рахунок» and no «…»; the toolbar above the table has the search and «Фільтри» (with «Показати закриті» in its panel), no button «Параметри», and no «Колонки», «Змінити порядок» or unnamed «+ Додати»", async () => {

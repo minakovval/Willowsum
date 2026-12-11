@@ -151,12 +151,13 @@ describe("BUD-02@PoC «Бюджет»: the card «Регулярні плате�
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     expect(plain(rows[0]!.textContent)).toContain("Оренда");
-    expect(plain(rows[0]!.textContent)).toContain("1 200,00 €");
+    expect(plain(rows[0]!.textContent)).toContain("1 200 €");
     expect(within(rows[0]!).getByText(/Статус: Сплачено/)).toBeTruthy();
     expect(plain(rows[1]!.textContent)).toContain(LONG);
     expect(plain(rows[1]!.textContent)).toContain("≈");
+    expect(plain(region.textContent)).not.toMatch(/\d,\d\d/);
     expect(within(rows[1]!).getByText("Статус: Прострочено на 8 днів")).toBeTruthy();
-    expect(plain(rows[2]!.textContent)).toContain("+500,00 €");
+    expect(plain(rows[2]!.textContent)).toContain("+500 €");
     // «сплачено N з M»: the counted expense charges only; the income is not in it.
     expect(plain(region.textContent)).toContain("сплачено 1 з 2");
     // The colour is never the only sign: every row shows its marker and the word of its status.

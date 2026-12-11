@@ -235,8 +235,8 @@ const sourceOf = (dialog: HTMLElement, label: string) => {
 describe("BUD-03@PoC b) S-121, JRN-05 FR 1: the card «Можна витратити»", () => {
   it("BUD-03@PoC AC1, FR 13: the card shows 1 300,00 € to the end of the period and 68,42 € a day with 19 days, today included (FLW-34@PoC FR 7) (FLW-35@PoC FR 1)", async () => {
     const fake = await open();
-    expect(plain(card().getByTestId("spendable-amount").textContent)).toBe("1 300,00 €");
-    expect(plain(region().textContent)).toContain("68,42 € на день");
+    expect(plain(card().getByTestId("spendable-amount").textContent)).toBe("1 300 €");
+    expect(plain(region().textContent)).toContain("68 € на день");
     expect(plain(region().textContent)).toContain("19 днів, з сьогоднішнім");
     expect(plain(region().textContent)).toContain("до кінця листопада");
     expect(fake.calls.filter((c) => c.path === "/v1/budget/periods/2026-11/spendable")).toHaveLength(1);
@@ -246,11 +246,11 @@ describe("BUD-03@PoC b) S-121, JRN-05 FR 1: the card «Можна витрати
     await open();
     const rows = [...region().querySelectorAll(".bud-spend-mini > div")].map((r) => plain(r.textContent));
     expect(rows).toEqual([
-      "Дохід6 000,00 €",
-      "Витрачено−2 300,00 €",
-      "Регулярні платежі−1 900,00 €",
-      "Цілі−500,00 €",
-      "Обов’язкові0,00 €",
+      "Дохід6 000 €",
+      "Витрачено−2 300 €",
+      "Регулярні платежі−1 900 €",
+      "Цілі−500 €",
+      "Обов’язкові0 €",
     ]);
   });
 
@@ -261,8 +261,8 @@ describe("BUD-03@PoC b) S-121, JRN-05 FR 1: the card «Можна витрати
         body: body({ daysLeft: 1, figures: { amount: money("90.00"), daily: money("90.00") } }),
       },
     });
-    expect(plain(card().getByTestId("spendable-amount").textContent)).toBe("90,00 €");
-    expect(plain(region().textContent)).toContain("90,00 € на день");
+    expect(plain(card().getByTestId("spendable-amount").textContent)).toBe("90 €");
+    expect(plain(region().textContent)).toContain("90 € на день");
     expect(plain(region().textContent)).toContain("1 день, з сьогоднішнім");
   });
 
@@ -273,8 +273,8 @@ describe("BUD-03@PoC b) S-121, JRN-05 FR 1: the card «Можна витрати
         body: body({ figures: { amount: money("-120.50"), daily: money("0.00") } }),
       },
     });
-    expect(plain(card().getByTestId("spendable-amount").textContent)).toBe("−120,50 €");
-    expect(plain(region().textContent)).toContain("0,00 € на день");
+    expect(plain(card().getByTestId("spendable-amount").textContent)).toBe("−120 €");
+    expect(plain(region().textContent)).toContain("0 € на день");
     expect(region().querySelector(".bud-spend-over")).toBeNull();
   });
 });
@@ -284,11 +284,11 @@ describe("BUD-03@PoC b) the breakdown", () => {
     await open();
     fireEvent.click(card().getByRole("button", { name: "Показати розбивку суми" }));
     const dialog = await screen.findByRole("dialog", { name: "З чого складається сума" });
-    expect(sourceOf(dialog, "Очікуваний дохід")).toBe("6 000,00 €");
-    expect(plain(dialog.textContent)).toContain("план 6 000,00 € · факт 6 000,00 € · більше з двох");
-    expect(sourceOf(dialog, "Витрачено")).toBe("−2 300,00 €");
-    expect(sourceOf(dialog, "Регулярні платежі")).toBe("−1 900,00 €");
-    expect(sourceOf(dialog, "Внески в цілі")).toBe("−500,00 €");
+    expect(sourceOf(dialog, "Очікуваний дохід")).toBe("6 000 €");
+    expect(plain(dialog.textContent)).toContain("план 6 000 € · факт 6 000 € · більше з двох");
+    expect(sourceOf(dialog, "Витрачено")).toBe("−2 300 €");
+    expect(sourceOf(dialog, "Регулярні платежі")).toBe("−1 900 €");
+    expect(sourceOf(dialog, "Внески в цілі")).toBe("−500 €");
     // The names come from the lists of the sources (loaded when it opens), long ones wrap.
     await within(dialog).findByText(new RegExp(LONG));
     expect(plain(dialog.textContent)).toContain("20 лист. 2026 р. · " + LONG);
@@ -321,7 +321,7 @@ describe("BUD-03@PoC b) the breakdown", () => {
     });
     fireEvent.click(card().getByRole("button", { name: "Показати розбивку суми" }));
     const dialog = await screen.findByRole("dialog", { name: "З чого складається сума" });
-    expect(plain(dialog.textContent)).toContain("Обов’язкові категорії: ще потрібно 30,00 €");
+    expect(plain(dialog.textContent)).toContain("Обов’язкові категорії: ще потрібно 30 €");
     expect(await within(dialog).findByText("Продукти")).toBeTruthy();
   });
 
@@ -371,7 +371,7 @@ describe("BUD-03@PoC b) the breakdown", () => {
     });
     fireEvent.click(card().getByRole("button", { name: "Показати розбивку суми" }));
     const dialog = await screen.findByRole("dialog", { name: "З чого складається сума" });
-    expect(sourceOf(dialog, "Витрачено")).toBe("−50,00 €");
+    expect(sourceOf(dialog, "Витрачено")).toBe("−50 €");
     expect(plain(dialog.textContent)).not.toContain("−−");
     expect(plain(region().textContent)).not.toContain("−−");
   });
@@ -408,7 +408,7 @@ describe("BUD-03@PoC b) the breakdown", () => {
     fireEvent.click(card().getByRole("button", { name: "Показати розбивку суми" }));
     const dialog = await screen.findByRole("dialog", { name: "З чого складається сума" });
     expect(within(dialog).getByText("очікується")).toBeTruthy();
-    expect(plain(dialog.textContent)).toContain("план 6 000,00 € · факт 0,00 €");
+    expect(plain(dialog.textContent)).toContain("план 6 000 € · факт 0 €");
   });
 
   it("BUD-03@PoC EC5: a goal's spend is not counted twice — «Витрачено» is the API's figure, the note says goal spends are left out, and no sum is added on the web", async () => {
@@ -424,7 +424,7 @@ describe("BUD-03@PoC b) the breakdown", () => {
     });
     fireEvent.click(card().getByRole("button", { name: "Показати розбивку суми" }));
     const dialog = await screen.findByRole("dialog", { name: "З чого складається сума" });
-    expect(sourceOf(dialog, "Витрачено")).toBe("−1 700,00 €");
+    expect(sourceOf(dialog, "Витрачено")).toBe("−1 700 €");
     expect(plain(dialog.textContent)).toContain("без витрат із цілей");
   });
 });
@@ -441,13 +441,13 @@ describe("BUD-03@PoC b) overspend", () => {
   it("BUD-03@PoC AC4, FR 10: «Перевитрата 150,00 €» in the state «перевищено» — marker «✕», the word, the shade over-3 (15 % of the limits), daily limit 0, two actions (FLW-35@PoC AC4)", async () => {
     await open({ [SPENDABLE]: { status: 200, body: overBody } });
     const block = region().querySelector<HTMLElement>(".bud-spend-over")!;
-    expect(plain(block.textContent)).toContain("Перевитрата 150,00 €");
+    expect(plain(block.textContent)).toContain("Перевитрата 150 €");
     expect(block.getAttribute("data-level")).toBe("3");
     expect(region().querySelector(".bud-spend")!.getAttribute("data-over-level")).toBe("3");
     const mark = block.querySelector("[data-status='a.over']")!;
     expect(mark.textContent).toContain("✕");
     expect(mark.textContent).toContain("перевищено");
-    expect(plain(region().textContent)).toContain("0,00 € на день");
+    expect(plain(region().textContent)).toContain("0 € на день");
     expect(card().getByRole("button", { name: "Переглянути категорії" })).toBeTruthy();
     expect(card().getByRole("link", { name: "Зменшити внесок у ціль цього місяця" })).toBeTruthy();
   });
@@ -668,11 +668,11 @@ describe("BUD-03@PoC b) states", () => {
       },
     });
     const first = renderAt(PAGE, before.client);
-    expect(plain((await screen.findByTestId("spendable-amount")).textContent)).toBe("1 300,00 €");
+    expect(plain((await screen.findByTestId("spendable-amount")).textContent)).toBe("1 300 €");
     first.unmount();
     renderAt(PAGE, after.client);
-    await waitFor(() => expect(plain(screen.getByTestId("spendable-amount").textContent)).toBe("1 200,00 €"));
-    expect(plain(region().textContent)).toContain("63,16 € на день");
+    await waitFor(() => expect(plain(screen.getByTestId("spendable-amount").textContent)).toBe("1 200 €"));
+    expect(plain(region().textContent)).toContain("63 € на день");
     expect(after.calls.filter((c) => c.path.endsWith("/spendable"))).toHaveLength(1);
   });
 
