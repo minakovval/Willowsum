@@ -1,7 +1,8 @@
 // Release cloud C3 (the C3 row of release-cloud.md): the base of the manual server. The reserved public address is in the
 // owner root (infra/start-owner/network.tf); Docker, automatic security updates and the reverse proxy are a versioned,
 // idempotent script and compose file (infra/server) that the owner runs in their own SSH session. Static rules only:
-// nothing here runs against the cloud or on a server.
+// nothing here runs against the cloud or on a server. The owner guide and the DNS task are checked in
+// tools/pr-rules/test/c3-server-docs.test.mjs: the infra job is skipped on a docs-only change.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,8 +15,6 @@ const read = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
 const caddyfile = read('infra/server/Caddyfile');
 const compose = read('infra/server/compose.yaml');
 const setup = read('infra/server/setup.sh');
-const guide = read('docs/ops/server-base.md');
-const task = read('docs/ops/browser-tasks/09-dns-willowsum-mina-yachts.md');
 const network = read('infra/start-owner/network.tf');
 const stripShell = (t) => t.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
 const caddyCode = code(caddyfile);
@@ -70,7 +69,6 @@ test('Q-067 / owner decision «в»: only TCP 80 and 443 are published, no HTTP/
   assert.doesNotMatch(stripShell(setup), /\b(iptables|ip6tables|nft|ufw|firewall-cmd|netfilter-persistent)\b/, 'the script does not touch the firewall');
   assert.doesNotMatch(stripShell(setup), /sshd_config|systemctl (restart|reload) (ssh|sshd)|ssh-keygen|authorized_keys|PermitRootLogin/, 'the script does not change SSH');
   assert.match(setup, /passwordauthentication/, 'it only checks that password login is off');
-  assert.match(guide, /порт 22 лишається відкритим лише за ключем/);
 });
 
 test('CICD-07@MVP FR 1 / release cloud row 10: one RESERVED public IP on the server\'s primary private IP, in the owner root, found by lookup', () => {
@@ -105,16 +103,14 @@ test('CICD-07@MVP FR 1 / Q-064 «в»: the reserved address cannot be destroyed 
   assert.deepEqual(allBlocks(OWNER_DIR).filter((b) => b.kind === 'data').map((b) => b.labels[0]).sort(), ['oci_core_private_ips', 'oci_core_vnic_attachments']);
 });
 
-test('CICD-12@MVP FR 1: no OCID, IP address, e-mail or secret in the server files, the guide or the DNS task', () => {
+test('CICD-12@MVP FR 1: no OCID, IP address, e-mail or secret in the server files and the owner-root address code', () => {
   const files = [
     ...fs.readdirSync(SERVER_DIR, { recursive: true }).filter((f) => fs.statSync(path.join(SERVER_DIR, f)).isFile()).map((f) => path.join('infra/server', f)),
-    'docs/ops/server-base.md',
-    'docs/ops/browser-tasks/09-dns-willowsum-mina-yachts.md',
     'infra/start-owner/network.tf',
     'infra/start-owner/outputs.tf',
     'infra/start-owner/env/secrets.tfvars.example',
   ];
-  assert.ok(files.length >= 9);
+  assert.ok(files.length >= 7);
   for (const f of files) {
     const t = read(f);
     assert.doesNotMatch(t, /ocid1\.[a-z]+\.oc1\.[.a-z0-9]{6,}/, `${f}: OCID`);
@@ -156,6 +152,13 @@ test('NFR-01@MVP FR 1 / hardening: the proxy container is not privileged and has
   }
 });
 
+test('NFR-01@MVP FR 1 / CICD-07@MVP FR 1: the security-only origins list replaces the stock list (#clear), not appends to it', () => {
+  const clear = setup.search(/^#clear "Unattended-Upgrade::Allowed-Origins";$/m);
+  const block = setup.search(/^Unattended-Upgrade::Allowed-Origins\s*\{/m);
+  assert.ok(clear >= 0, 'the stock list (updates, proposed) is cleared first');
+  assert.ok(clear < block, '#clear comes before the list');
+});
+
 test('NFR-01@MVP FR 1 / CICD-07@MVP FR 1: automatic updates are security-only, reboot at night, and the package lists refresh daily', () => {
   const origins = /Allowed-Origins\s*\{([^]*?)\n\};/.exec(setup)?.[1] ?? '';
   const list = [...origins.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
@@ -167,27 +170,4 @@ test('NFR-01@MVP FR 1 / CICD-07@MVP FR 1: automatic updates are security-only, r
   assert.match(setup, /Automatic-Reboot "true"/);
   assert.match(setup, /Automatic-Reboot-Time "03:30"/);
   assert.match(setup, /apt-daily-upgrade\.timer/);
-});
-
-test('CICD-07@MVP FR 1: the owner\'s steps have a fixed order, the SSH rule stays, and every step says how to roll back', () => {
-  assert.match(guide, /порт 22 лишається відкритим лише за ключем/);
-  assert.match(guide, /## 1\. Зарезервована публічна адреса[^]*## 2\. Запис DNS[^]*## 3\. Основа сервера[^]*## 4\. Перевірка/);
-  assert.match(guide, /рівно одне створення[^]*replace[^]*стоп/i, 'the plan must show one create and nothing else');
-  assert.match(guide, /Відкат: адреса[^]*prevent_destroy/);
-  assert.match(guide, /Відкат \(кожен пункт окремо\)[^]*docker compose down[^]*unattended-upgrades[^]*apt-get purge docker-ce/);
-  assert.match(guide, /ідемпотентний/);
-  assert.match(guide, /Strict-Transport-Security|strict-transport-security: max-age=31536000; includeSubDomains/i);
-  assert.match(guide, /No public IP/, 'the ephemeral address is removed first: one public IP per private IP');
-  assert.match(guide, /GitHub-токена немає/);
-});
-
-test('Release cloud row 10: the DNS record is an owner browser task: one A record, nothing else in the zone touched', () => {
-  for (const h of ['## Для кого цей текст', '## Що вже є', '## Мета', '## Жорсткі правила', '## Кроки', '## Звіт власнику']) assert.ok(task.includes(h), h);
-  assert.match(task, /Type \*\*A\*\*; Host \*\*`willowsum`\*\*/);
-  assert.match(task, /Не змінюй і не видаляй жодного іншого запису зони/);
-  assert.match(task, /ЗУПИНКА/);
-  assert.match(task, /Без платежів/);
-  const integrations = read('docs/ops/integrations.md');
-  assert.match(integrations, /browser-task-09[^\n]*browser-tasks\/09-dns-willowsum-mina-yachts\.md/);
-  assert.match(integrations, /server-base\.md/);
 });

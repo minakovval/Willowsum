@@ -24,11 +24,15 @@ export DEBIAN_FRONTEND=noninteractive
 if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
   log "installing Docker"
   apt-get update -qq
-  apt-get install -y -qq ca-certificates curl
+  apt-get install -y -qq ca-certificates curl gnupg
   install -m 0755 -d /etc/apt/keyrings
   if [ ! -s /etc/apt/keyrings/docker.asc ]; then
-    curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-    chmod a+r /etc/apt/keyrings/docker.asc
+    curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc.new
+    # Docker's published release key (docs.docker.com, «Install using the apt repository»); anything else: stop.
+    fpr="$(gpg --show-keys --with-colons /etc/apt/keyrings/docker.asc.new 2>/dev/null | awk -F: '$1=="fpr"{print $10; exit}' || true)"
+    [ "$fpr" = 9DC858229FC7DD38854AE2D88D81803C0EBFCD88 ] || { rm -f /etc/apt/keyrings/docker.asc.new; die "unexpected Docker apt key: ${fpr:-none}"; }
+    install -m 0644 /etc/apt/keyrings/docker.asc.new /etc/apt/keyrings/docker.asc
+    rm -f /etc/apt/keyrings/docker.asc.new
   fi
   arch="$(dpkg --print-architecture)"
   echo "deb [arch=${arch} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu ${VERSION_CODENAME} stable" \
@@ -59,6 +63,7 @@ APT::Periodic::Unattended-Upgrade "1";
 CONF
 write_if_changed /etc/apt/apt.conf.d/52willowsum-unattended-upgrades <<'CONF'
 // Willowsum (infra/server/setup.sh): security updates only, reboot when needed.
+#clear "Unattended-Upgrade::Allowed-Origins";
 Unattended-Upgrade::Allowed-Origins {
 	"${distro_id}:${distro_codename}-security";
 	"${distro_id}ESMApps:${distro_codename}-apps-security";
