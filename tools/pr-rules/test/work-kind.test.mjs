@@ -10,7 +10,7 @@ const BODY = (line) =>
   [
     '## Requirement', 'docs/requirements/cicd/CICD-01.poc.md',
     '## Acceptance criteria covered', '- FR 2 → `tools/pr-rules/test/work-kind.test.mjs`',
-    '## Size estimate (SP)', line,
+    '## Size estimate (SP)', 'SP: 2 (P10 100 · P50 200 · P90 400 рядків)', line,
     '## How it was tested', '- [x] `node --test tools/pr-rules`',
     '## Sensitive areas touched', '- [x] Pipeline',
   ].join('\n');
