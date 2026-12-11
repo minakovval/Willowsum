@@ -211,6 +211,10 @@ function tx(n, over) {
     valueDate: null,
     bankReference: null,
     bankFee: null,
+    merchantName: null,
+    pairAccount: null,
+    // Same currency as the profile: the base amount is the amount itself, not converted.
+    baseAmount: { amount: over.amount, converted: false, approximate: false, rate: null, unavailable: null },
     description: null,
     ...over,
   };
