@@ -11,7 +11,8 @@ const APP = { id: 15368 };
 const DESC = '.github/workflows/pr-description.yml';
 const CHECKS = '.github/workflows/pr-checks.yml';
 const run = (name, conclusion, started_at, suite) => ({ name, status: 'completed', conclusion, started_at, app: APP, check_suite: { id: suite } });
-const wfs = (entries) => new Map(entries.map(([suite, path, created]) => [suite, { path, created: Date.parse(created) }]));
+const wfs = (entries) => new Map(entries.map(([suite, path, created]) => [suite, { path, source: SRC, created: Date.parse(created) }]));
+const SRC = 'pull_request|1|feature';
 const opts = (workflows) => [{ acceptCancelled: true, workflows }, { acceptSuperseded: true, workflows }];
 
 test('sec1563: a re-run of an older event that succeeds does not clear a failure of a newer event', () => {
@@ -51,7 +52,7 @@ test('sec1563: without the workflow runs (unknown suite, no map, missing created
 
 test('sec1563: ciOn reads the workflow runs of the head; a failed read replaces nothing', async () => {
   const runs = [run('traceability', 'failure', '2026-12-11T09:01:00Z', 1), run('traceability', 'success', '2026-12-11T09:40:00Z', 3)];
-  const wr = [{ workflow_runs: [{ check_suite_id: 1, path: DESC, created_at: '2026-12-11T09:00:00Z', head_sha: A }, { check_suite_id: 3, path: DESC, created_at: '2026-12-11T09:30:00Z', head_sha: A }] }];
+  const wr = [{ workflow_runs: [{ check_suite_id: 1, path: DESC, created_at: '2026-12-11T09:00:00Z', head_sha: A, event: 'pull_request', head_branch: 'feature', head_repository: { id: 1 } }, { check_suite_id: 3, path: DESC, created_at: '2026-12-11T09:30:00Z', head_sha: A, event: 'pull_request', head_branch: 'feature', head_repository: { id: 1 } }] }];
   const gh = (fail) => async (args) => {
     if (/check-runs/.test(args[0])) return JSON.stringify([{ check_runs: runs }]);
     if (/actions\/runs\?head_sha=/.test(args[0])) { if (fail) throw new Error('HTTP 500'); return JSON.stringify(wr); }
@@ -64,7 +65,21 @@ test('sec1563: ciOn reads the workflow runs of the head; a failed read replaces 
 
 test('sec1563: a workflow run of another head in the answer is ignored', async () => {
   const runs = [run('traceability', 'failure', '2026-12-11T09:01:00Z', 1), run('traceability', 'success', '2026-12-11T09:40:00Z', 3)];
-  const wr = [{ workflow_runs: [{ check_suite_id: 1, path: DESC, created_at: '2026-12-11T09:00:00Z', head_sha: A }, { check_suite_id: 3, path: DESC, created_at: '2026-12-11T09:30:00Z', head_sha: 'b'.repeat(40) }] }];
+  const wr = [{ workflow_runs: [{ check_suite_id: 1, path: DESC, created_at: '2026-12-11T09:00:00Z', head_sha: A, event: 'pull_request', head_branch: 'feature', head_repository: { id: 1 } }, { check_suite_id: 3, path: DESC, created_at: '2026-12-11T09:30:00Z', head_sha: 'b'.repeat(40) }] }];
   const gh = async (args) => (/check-runs/.test(args[0]) ? JSON.stringify([{ check_runs: runs }]) : JSON.stringify(wr));
   assert.equal((await ciOn(gh, A, { acceptSuperseded: true })).ok, false);
+});
+
+test('sec1563 r2: a later success of another PR on the same commit (a fork, another branch) never replaces a failure', async () => {
+  const runs = [run('traceability', 'failure', '2026-12-11T09:01:00Z', 1), run('traceability', 'success', '2026-12-11T09:40:00Z', 3)];
+  const mine = { check_suite_id: 1, path: DESC, created_at: '2026-12-11T09:00:00Z', head_sha: A, event: 'pull_request', head_branch: 'feature', head_repository: { id: 1 } };
+  const later = (o) => ({ check_suite_id: 3, path: DESC, created_at: '2026-12-11T09:30:00Z', head_sha: A, event: 'pull_request', head_branch: 'feature', head_repository: { id: 1 }, ...o });
+  const gh = (other) => async (args) => (/check-runs/.test(args[0]) ? JSON.stringify([{ check_runs: runs }]) : JSON.stringify([{ workflow_runs: [mine, other] }]));
+  assert.equal((await ciOn(gh(later({})), A, { acceptSuperseded: true })).ok, true);
+  for (const o of [{ head_repository: { id: 2 } }, { head_branch: 'other' }, { event: 'pull_request_target' }, { head_repository: null }, { head_branch: undefined }, { event: undefined }]) {
+    assert.equal((await ciOn(gh(later(o)), A, { acceptSuperseded: true })).ok, false, JSON.stringify(o));
+  }
+  // both runs without a head repository: no source on either side, nothing is replaced
+  const bare = async (args) => (/check-runs/.test(args[0]) ? JSON.stringify([{ check_runs: runs }]) : JSON.stringify([{ workflow_runs: [{ ...mine, head_repository: null }, later({ head_repository: null })] }]));
+  assert.equal((await ciOn(bare, A, { acceptSuperseded: true })).ok, false);
 });

@@ -61,7 +61,11 @@ export async function workflowRuns(gh, sha) {
   const pages = JSON.parse(await gh([`repos/{owner}/{repo}/actions/runs?head_sha=${sha}&per_page=100`, '--paginate', '--slurp']));
   const m = new Map();
   for (const w of pages.flatMap((p) => p?.workflow_runs ?? [])) {
-    if (w.check_suite_id != null && typeof w.path === 'string' && w.head_sha === sha) m.set(w.check_suite_id, { path: w.path, created: Date.parse(w.created_at ?? '') });
+    // sec1563 r2: `source` = event + head repository + head branch, so a run of another PR on the same commit (a fork,
+    // another branch) never replaces a run of this PR; any part missing → no source → nothing replaced.
+    const repo = w.head_repository?.id;
+    const source = typeof w.event === 'string' && repo != null && typeof w.head_branch === 'string' ? `${w.event}|${repo}|${w.head_branch}` : undefined;
+    if (w.check_suite_id != null && typeof w.path === 'string' && w.head_sha === sha) m.set(w.check_suite_id, { path: w.path, source, created: Date.parse(w.created_at ?? '') });
   }
   return m;
 }
@@ -105,7 +109,7 @@ export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded
   const laterEvent = (o, r) => {
     const a = wf(o);
     const b = wf(r);
-    return !!a && !!b && a.path === b.path && Number.isFinite(a.created) && Number.isFinite(b.created) && a.created > b.created;
+    return !!a && !!b && a.path === b.path && typeof a.source === 'string' && a.source === b.source && Number.isFinite(a.created) && Number.isFinite(b.created) && a.created > b.created;
   };
   const supersede = (r) => (acceptCancelled === true || acceptSuperseded === true) && SUPERSEDABLE.has(r.conclusion) && (r.conclusion === 'cancelled' || !SECURITY_JOBS.has(r.name))
     && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && laterEvent(o, r));
@@ -113,7 +117,7 @@ export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded
   const bad = runs.filter((r) => r.conclusion !== 'success' && r.conclusion !== 'skipped' && !accepted.includes(r));
   if (bad.length) return { done: true, ok: false, text: `CI: not green on ${short(sha)}: ${bad.map((r) => `${r.name}=${r.conclusion}`).join(', ')}` };
   const skipped = runs.filter((r) => r.conclusion === 'skipped').length;
-  const extra = [skipped ? `${skipped} skipped` : '', accepted.length ? `cancelled ${accepted.map((r) => r.name).join(', ')} with a newer successful run of the same name` : ''].filter(Boolean).join('; ');
+  const extra = [skipped ? `${skipped} skipped` : '', accepted.length ? `${accepted.map((r) => `${r.conclusion} ${r.name}`).join(', ')} with a newer successful run of the same name` : ''].filter(Boolean).join('; ');
   return { done: true, ok: true, text: `CI: ${runs.length} check runs success/skipped on ${short(sha)}${extra ? ` (${extra})` : ''}` };
 }
 
