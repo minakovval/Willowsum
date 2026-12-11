@@ -466,17 +466,36 @@ describe("BUD-02@PoC i) the actions of a category in the wizard", () => {
     expect(await within(popover).findByRole("alert")).toBeTruthy();
   });
 
-  it("BUD-02@PoC FR 22: the buttons of a row say whose they are — «Ще дії: {name}», «Прибрати: {name}» — and the group's «Додати категорію» is not part of its heading cell", async () => {
+  it("BUD-02@PoC FR 22: the buttons of a row say whose they are — «Ще дії: {name}», «Прибрати: {name}» — and the group's «…» is not part of its heading cell; it has no «Додати категорію» button", async () => {
     mount();
     await toLimits();
     expect(screen.getByRole("button", { name: "Ще дії: Транспорт" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Прибрати: Зарплата" })).toBeTruthy();
     const heading = screen.getByRole("rowheader", { name: "Щоденне" });
     expect(heading.querySelector("button")).toBeNull();
-    expect(within(heading.closest("tr")!).getByRole("button", { name: "Додати категорію" })).toBeTruthy();
+    const headingRow = heading.closest("tr")!;
+    expect(within(headingRow).queryByRole("button", { name: /^Додати категорію/ })).toBeNull();
+    const more = within(headingRow).getByRole("button", { name: "Ще дії: Щоденне" });
+    expect(more.className).toContain("ws-icon-button");
+    expect(more.textContent).toBe("");
   });
 
-  it("BUD-02@PoC FR 22: «Додати категорію» in the group heading offers «Нова категорія…»; the new category gets its row with the limit typed (AC20)", async () => {
+  it("BUD-02@PoC FR 22: «Додати категорію» in the group «…» menu opens «Нова категорія», and closing it with Escape returns focus to the «…»", async () => {
+    mount();
+    await toLimits();
+    const more = screen.getByRole("button", { name: "Ще дії: Щоденне" });
+    more.focus();
+    fireEvent.click(more);
+    const item = screen.getByRole("menuitem", { name: "Додати категорію" });
+    expect(item.closest("[role=menu]")!.getAttribute("aria-label")).toBe("Дії групи «Щоденне»");
+    fireEvent.click(item);
+    const dialog = await screen.findByRole("dialog", { name: "Нова категорія" });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(more));
+  });
+
+  it("BUD-02@PoC FR 22: «Додати категорію» in the group «…» menu opens «Нова категорія…»; the new category gets its row with the limit typed (AC20)", async () => {
     const { calls, state } = mount({
       "POST /v1/categories": (call) => {
         state.cats.push({
@@ -489,8 +508,7 @@ describe("BUD-02@PoC i) the actions of a category in the wizard", () => {
       },
     });
     await toLimits();
-    fireEvent.click(screen.getByRole("button", { name: "Додати категорію" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Нова категорія…" }));
+    addInGroup("Щоденне");
     const dialog = await screen.findByRole("dialog", { name: "Нова категорія" });
     // The group it was added from is chosen, and only the groups of expenses are offered.
     expect((within(dialog).getByRole("combobox", { name: /Група/ }) as HTMLSelectElement).value).toBe(

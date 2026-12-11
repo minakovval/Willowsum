@@ -10,14 +10,13 @@ import {
   Field,
   Icon,
   ListPanelTemplate,
-  MenuButton,
   StatusMark,
   statusEntry,
   UsageStatus,
   type CardFilterSection,
   type FilterChipItem,
 } from "@willowsum/ui";
-import { RowMenu, useCategoryActions } from "./CategoryActions.tsx";
+import { GroupMenu, RowMenu, useCategoryActions } from "./CategoryActions.tsx";
 import { UnbudgetedMark } from "./UnbudgetedMark.tsx";
 import { AddRow, LimitButton } from "./LimitEditing.tsx";
 import {
@@ -388,25 +387,7 @@ export function CategoriesCard({
               </th>
               {editable && s.id !== "none" ? (
                 <td className="bud-group-add">
-                  <MenuButton
-                    menuLabel={t("planning.budget.group.menu", { group: s.name })}
-                    ariaLabel={t("planning.budget.group.more", { group: s.name })}
-                    title={t("categories.more")}
-                    placement="down"
-                    align="end"
-                    className="ws-icon-button"
-                    items={[
-                      {
-                        id: "add",
-                        label: t("planning.budget.cat.add"),
-                        // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
-                        icon: "plus",
-                        onSelect: () => startAdding(s.id),
-                      },
-                    ]}
-                  >
-                    <Icon name="more" size={20} inButton />
-                  </MenuButton>
+                  <GroupMenu group={s.name} onAdd={() => startAdding(s.id)} />
                 </td>
               ) : null}
             </tr>

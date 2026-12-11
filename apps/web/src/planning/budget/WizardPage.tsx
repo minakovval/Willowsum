@@ -42,7 +42,7 @@ import {
   type WizardData,
   type WizardGroup,
 } from "./wizard.ts";
-import { AddCategoryMenu, IncomeRowMenu, RowMenu, useCategoryActions } from "./CategoryActions.tsx";
+import { GroupMenu, IncomeRowMenu, RowMenu, useCategoryActions } from "./CategoryActions.tsx";
 import { UnbudgetedMark } from "./UnbudgetedMark.tsx";
 
 type Method = "spending" | "zero";
@@ -774,9 +774,9 @@ function LimitsStep({
                 {g.name}
               </th>
               <td className="bud-wiz-group-add" colSpan={2}>
-                <AddCategoryMenu
+                <GroupMenu
                   group={g.name}
-                  onNew={() => {
+                  onAdd={() => {
                     creating.current = "expense";
                     actions.addTo(g.id);
                   }}
