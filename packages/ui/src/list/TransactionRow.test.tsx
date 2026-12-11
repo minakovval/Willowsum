@@ -521,8 +521,20 @@ describe("DAT-01@PoC FR 3: the sortable header of the transactions table", () =>
 });
 
 describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
-  function TxTable({ withAsset, row }: { withAsset: boolean; row: TransactionRowProps }) {
-    const columns = useTransactionTableColumns({ withAsset, sortable: ["merchant", "when", "amount"] });
+  function TxTable({
+    withAsset,
+    row,
+    compact,
+  }: {
+    withAsset: boolean;
+    row: TransactionRowProps;
+    compact?: boolean;
+  }) {
+    const columns = useTransactionTableColumns({
+      withAsset,
+      sortable: ["merchant", "when", "amount"],
+      compact,
+    });
     return (
       <Table
         caption="Транзакції"
@@ -546,6 +558,19 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
     note: true,
     href: "#/money/transactions/t1",
   };
+
+  it("FIN-03@PoC FR 37 (owner 2026-12-10, note 29): with the details panel open the table is compact — «Рахунок» and «Дата і час» leave their columns and go under the name", () => {
+    render(wrap(<TxTable withAsset={false} compact row={{ ...row, withAsset: false, compact: true }} />));
+    const table = screen.getByRole("table", { name: "Транзакції" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent?.replace(/[▲▼↕]$/, "")),
+    ).toEqual(["Отримувач / платник", "Категорія", "Тип", "Сума"]);
+    const sub = table.querySelector(".ws-tx-sub")!;
+    expect(norm(sub.textContent)).toContain("Поточний ··4417");
+    expect(norm(sub.textContent)).toContain("2 лист.");
+  });
 
   it("DAT-01@PoC FR 1: CMP-28's columns in its order (the date never first), «Актив» only with `withAsset`, widths from the schema, sort headings with their tooltips", () => {
     render(wrap(<TxTable withAsset={false} row={{ ...row, withAsset: false }} />));
