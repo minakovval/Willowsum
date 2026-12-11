@@ -209,7 +209,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     expect(screen.getByRole("tooltip").textContent).toBe("Теги: дім, техніка");
   });
 
-  it("CMP-28@PoC AC6: in the table the columns run Контрагент, Категорія, Актив, Рахунок, Дата і час, Сума; the time stands under the date", () => {
+  it("CMP-28@PoC AC6: in the table the columns run Отримувач / платник, Категорія, Актив, Рахунок, Дата і час, Тип, Сума; the time stands under the date", () => {
     const { container } = render(
       wrap(
         <>
@@ -223,6 +223,7 @@ describe("CMP-28@PoC TransactionRow", () => {
             asset="Škoda Octavia"
             account="Поточний ··4417"
             amount={spend}
+            type="expense"
             onSelectedChange={() => undefined}
             onOpen={() => undefined}
           />
@@ -231,22 +232,24 @@ describe("CMP-28@PoC TransactionRow", () => {
     );
     const head = container.querySelector(".ws-tx-head")!;
     expect([...head.children].map((c) => c.textContent).filter(Boolean)).toEqual([
-      "Контрагент",
+      "Отримувач / платник",
       "Категорія",
       "Актив",
       "Рахунок",
       "Дата і час",
+      "Тип",
       "Сума",
     ]);
     const row = container.querySelector(".ws-tx-row-table:not(.ws-tx-head)")!;
-    // [вибір] · Контрагент · Категорія · Актив · Рахунок · Дата і час · Сума, in this order in the DOM.
+    // [вибір] · Отримувач / платник · Категорія · Актив · Рахунок · Дата і час · Тип · Сума, in this order in the DOM.
     const cells = [...row.children].map((c) => norm(c.textContent));
     expect(cells[1]).toContain("Сільпо");
     expect(cells[2]).toContain("Продукти");
     expect(cells[3]).toBe("Škoda Octavia");
     expect(cells[4]).toBe("Поточний ··4417");
     expect(cells[5]).toMatch(/^2 лист\. 2026.*08:02$/);
-    expect(cells[6]).toContain("−42,90 €");
+    expect(cells[6]).toBe("витрата");
+    expect(cells[7]).toContain("−42,90 €");
     const when = row.querySelector(".ws-tx-when")!;
     expect([...when.children].map((c) => c.textContent)).toEqual([expect.stringContaining("2026"), "08:02"]);
   });
@@ -434,11 +437,11 @@ describe("DAT-01@PoC FR 3: the sortable header of the transactions table", () =>
     expect(when.dataset.sort).toBe("desc");
     expect(when.textContent).toBe("Дата і час, за спаданням");
     expect(when.title).toBe("Сортувати за: дата і час");
-    const merchant = sortButton(/^Контрагент/);
+    const merchant = sortButton(/^Отримувач \/ платник/);
     expect(merchant.dataset.sort).toBe("none");
     act(() => merchant.click());
     expect(merchant.dataset.sort).toBe("asc");
-    expect(merchant.textContent).toBe("Контрагент, за зростанням");
+    expect(merchant.textContent).toBe("Отримувач / платник, за зростанням");
     expect(when.dataset.sort).toBe("none");
     act(() => merchant.click());
     expect(merchant.dataset.sort).toBe("desc");
@@ -453,9 +456,10 @@ describe("DAT-01@PoC FR 3: the sortable header of the transactions table", () =>
         <TransactionRow layout="table" merchant="Сільпо" date="2026-11-02" amount={spend} type="expense" />,
       ),
     );
-    const tag = () => container.querySelector(".ws-row-money .ws-tx-type");
+    const tag = () => container.querySelector(".ws-row-money .ws-tx-type, .ws-tx-cell-type .ws-tx-type");
     expect(tag()?.textContent).toBe("витрата");
-    expect(container.querySelector(".ws-row-money")?.contains(tag())).toBe(true);
+    // In the table the type is the cell of its own column, not a label under the amount (the card form has a copy).
+    expect(container.querySelector(".ws-tx-cell-type")?.contains(tag())).toBe(true);
     rerender(
       wrap(
         <TransactionRow
@@ -479,7 +483,7 @@ describe("DAT-01@PoC FR 3: the sortable header of the transactions table", () =>
     expect(tag()).toBeNull();
   });
 
-  it("FIN-03@PoC FR 13: without «Актив» the header runs Контрагент, Категорія, Рахунок, Дата і час, Сума and the row has no «Актив» cell", () => {
+  it("FIN-03@PoC FR 13: without «Актив» the header runs Отримувач / платник, Категорія, Рахунок, Дата і час, Тип, Сума and the row has no «Актив» cell", () => {
     const { container } = render(
       wrap(
         <>
@@ -502,10 +506,11 @@ describe("DAT-01@PoC FR 3: the sortable header of the transactions table", () =>
     const head = container.querySelector(".ws-tx-head")!;
     expect(head.getAttribute("aria-hidden")).toBeNull();
     expect([...head.children].map((c) => c.textContent?.replace(/,.*$/, ""))).toEqual([
-      "Контрагент",
+      "Отримувач / платник",
       "Категорія",
       "Рахунок",
       "Дата і час",
+      "Тип",
       "Сума",
     ]);
     const row = container.querySelector(".ws-tx-row:not(.ws-tx-head)")!;
@@ -549,10 +554,12 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((h) => h.textContent?.replace(/[▲▼↕]$/, "")),
-    ).toEqual(["Контрагент", "Категорія", "Рахунок", "Дата і час", "Сума"]);
+    ).toEqual(["Отримувач / платник", "Категорія", "Рахунок", "Дата і час", "Тип", "Сума"]);
     const widths = [...table.querySelectorAll("col")].map((c) => (c as HTMLElement).style.width);
-    expect(widths).toEqual(["32%", "19%", "18%", "15%", "16%"]);
-    expect(screen.getByRole("button", { name: /^Контрагент/ }).title).toBe("Сортувати за: контрагент");
+    expect(widths).toEqual(["26%", "17%", "13%", "15%", "11%", "18%"]);
+    expect(screen.getByRole("button", { name: /^Отримувач \/ платник/ }).title).toBe(
+      "Сортувати за: отримувач / платник",
+    );
     expect(screen.getByRole("columnheader", { name: /^Дата і час/ }).getAttribute("aria-sort")).toBe(
       "descending",
     );
@@ -561,11 +568,12 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
     cleanup();
     render(wrap(<TxTable withAsset row={{ ...row, asset: "Škoda Octavia" }} />));
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.replace(/[▲▼↕]$/, ""))).toEqual([
-      "Контрагент",
+      "Отримувач / платник",
       "Категорія",
       "Актив",
       "Рахунок",
       "Дата і час",
+      "Тип",
       "Сума",
     ]);
     expect(screen.getByRole("cell", { name: "Škoda Octavia" })).toBeTruthy();
@@ -588,17 +596,20 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
       expect(name).toContain(part);
     const cells = [...container.querySelectorAll("tbody td")];
     expect(cells.map((c) => (c as HTMLElement).dataset.label)).toEqual([
-      "Контрагент",
+      "Отримувач / платник",
       "Категорія",
       "Рахунок",
       "Дата і час",
+      "Тип",
       "Сума",
     ]);
     expect(cells[1]!.querySelector(".ws-tx-category-none")?.textContent).toBe("Без категорії");
     expect(cells[3]!.querySelector(".ws-tx-when")?.children.length).toBe(2);
-    expect(cells[4]!.classList.contains("ws-dtable-end")).toBe(true);
-    expect(norm(cells[4]!.querySelector(".ws-row-money-main")?.textContent ?? null)).toContain("−42,90 €");
-    expect(cells[4]!.querySelector(".ws-tx-type")?.textContent).toBe("витрата");
+    // FIN-03@PoC FR 13: the type is its own column before «Сума»; the amount cell has only the card-form copy.
+    expect(cells[4]!.textContent).toBe("витрата");
+    expect(cells[5]!.classList.contains("ws-dtable-end")).toBe(true);
+    expect(norm(cells[5]!.querySelector(".ws-row-money-main")?.textContent ?? null)).toContain("−42,90 €");
+    expect(cells[5]!.querySelector(".ws-tx-type-card")?.getAttribute("aria-hidden")).toBe("true");
   });
 
   it("DAT-01@PoC FR 1: a row that needs review shows «! Перевірити» in the category cell", () => {

@@ -145,6 +145,7 @@ export function TransactionRowDemo() {
           asset="—"
           account={t("gallery.transactionRow.accMain")}
           amount={{ value: "-42.90", currency: "EUR" }}
+          type="expense"
           selected={selected}
           onSelectedChange={setSelected}
           onOpen={() => undefined}
@@ -158,6 +159,7 @@ export function TransactionRowDemo() {
           asset="—"
           account={t("gallery.transactionRow.accSavings")}
           amount={{ value: "3400.00", currency: "EUR" }}
+          type="income"
           onSelectedChange={() => undefined}
           onOpen={() => undefined}
         />

@@ -214,10 +214,26 @@ function MerchantLine({
   );
 }
 
-/** The type tag next to the amount (FIN-03@PoC FR 13): «витрата», «дохід» or «переказ». */
-function TypeTag({ type }: { type: TransactionType }) {
+/**
+ * The type text (FIN-03@PoC FR 13): «витрата», «дохід» or «переказ». In the table it is the cell of the column «Тип»;
+ * the `card` copy under the amount is shown only in the card form of a narrow table (GRID-02 FR 7), where the column
+ * is gone.
+ */
+function TypeTag({ type, card = false }: { type: TransactionType; card?: boolean }) {
   const { t } = useI18n();
-  return <span className="ws-tx-type ws-text-label ws-muted">{t(TYPE_TEXT[type])}</span>;
+  return (
+    <span
+      className={`ws-tx-type ws-text-label ws-muted${card ? " ws-tx-type-card" : ""}`}
+      aria-hidden={card ? true : undefined}
+    >
+      {t(TYPE_TEXT[type])}
+    </span>
+  );
+}
+
+/** The cell of the column «Тип» (FIN-03@PoC FR 13): before «Сума», empty when the row has no type. */
+function TypeCell({ type }: { type: TransactionType | undefined }) {
+  return <span className="ws-tx-cell ws-tx-cell-type">{type && <TypeTag type={type} />}</span>;
 }
 
 /**
@@ -368,7 +384,8 @@ export function TransactionRow({
         {withAsset && <span className="ws-tx-cell ws-tx-cell-text">{asset ?? "—"}</span>}
         <span className="ws-tx-cell ws-tx-cell-text">{account ?? "—"}</span>
         <TransactionWhen date={date} time={time} className="ws-tx-cell" />
-        <RowAmount amount={amount}>{typeTag}</RowAmount>
+        <TypeCell type={type} />
+        <RowAmount amount={amount}>{type && <TypeTag type={type} card />}</RowAmount>
       </div>
     );
 
@@ -403,7 +420,7 @@ export function TransactionRow({
 }
 
 /** A column of the transactions table. */
-export type TransactionColumn = "merchant" | "category" | "asset" | "account" | "when" | "amount";
+export type TransactionColumn = "merchant" | "category" | "asset" | "account" | "when" | "type" | "amount";
 /** The sort of the table: its column and direction. */
 export interface TransactionSort {
   column: TransactionColumn;
@@ -416,9 +433,11 @@ const COLUMN_LABEL: Record<TransactionColumn, MessageKey> = {
   asset: "transactionRow.col.asset",
   account: "transactionRow.col.account",
   when: "transactionRow.col.when",
+  type: "transactionRow.col.type",
   amount: "transactionRow.col.amount",
 };
-const SORT_TITLE: Record<TransactionColumn, MessageKey> = {
+/** «Тип» is not sortable (the server's whitelist has no type), so it has no sort title. */
+const SORT_TITLE: Record<Exclude<TransactionColumn, "type">, MessageKey> = {
   merchant: "transactionRow.sortBy.merchant",
   category: "transactionRow.sortBy.category",
   asset: "transactionRow.sortBy.asset",
@@ -457,11 +476,11 @@ export function TransactionTableHead({
   onSort?: ((column: TransactionColumn) => void) | undefined;
 }) {
   const { t } = useI18n();
-  const columns: TransactionColumn[] = ["merchant", "category", "asset", "account", "when", "amount"];
+  const columns: TransactionColumn[] = ["merchant", "category", "asset", "account", "when", "type", "amount"];
   const shown = columns.filter((c) => withAsset || c !== "asset");
   const head = (column: TransactionColumn) => {
     const label = t(COLUMN_LABEL[column]);
-    if (!onSort || !sortable.includes(column))
+    if (!onSort || column === "type" || !sortable.includes(column))
       return <span aria-hidden={onSort ? true : undefined}>{label}</span>;
     const active = sort?.column === column ? sort.direction : undefined;
     return (
@@ -469,7 +488,7 @@ export function TransactionTableHead({
         type="button"
         className="ws-tx-sort"
         data-sort={active ?? "none"}
-        title={t(SORT_TITLE[column])}
+        title={t(SORT_TITLE[column as Exclude<TransactionColumn, "type">])}
         onClick={() => onSort(column)}
       >
         <span>{label}</span>
@@ -531,12 +550,21 @@ const TABLE_COLUMNS: readonly TransactionColumn[] = [
   "asset",
   "account",
   "when",
+  "type",
   "amount",
 ];
 /** The share of each column in the CMP-26 table: the schema sets the width, the cell text never does (CMP-26 «Вміст»). */
 const TABLE_WIDTH: Record<"withAsset" | "noAsset", Partial<Record<TransactionColumn, string>>> = {
-  withAsset: { merchant: "26%", category: "17%", asset: "14%", account: "14%", when: "14%", amount: "15%" },
-  noAsset: { merchant: "32%", category: "19%", account: "18%", when: "15%", amount: "16%" },
+  withAsset: {
+    merchant: "23%",
+    category: "15%",
+    asset: "12%",
+    account: "12%",
+    when: "13%",
+    type: "10%",
+    amount: "15%",
+  },
+  noAsset: { merchant: "26%", category: "17%", account: "13%", when: "15%", type: "11%", amount: "18%" },
 };
 
 /**
@@ -558,7 +586,7 @@ export function useTransactionTableColumns({
     const width = widths[c];
     if (width) column.width = width;
     if (c === "amount") column.type = "amount";
-    if (sortable.includes(c)) {
+    if (c !== "type" && sortable.includes(c)) {
       column.sortable = true;
       column.sortTitle = t(SORT_TITLE[c]);
     }
@@ -640,6 +668,7 @@ export function transactionTableCells(props: TransactionRowProps): Record<Transa
     asset: props.asset ?? "—",
     account: props.account ?? "—",
     when: <TransactionWhen date={props.date} time={props.time} />,
-    amount: <RowAmount amount={props.amount}>{props.type && <TypeTag type={props.type} />}</RowAmount>,
+    type: <TypeCell type={props.type} />,
+    amount: <RowAmount amount={props.amount}>{props.type && <TypeTag type={props.type} card />}</RowAmount>,
   };
 }
