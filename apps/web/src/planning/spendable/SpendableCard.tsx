@@ -115,31 +115,31 @@ function Ready({ data, onRetry }: { data: SpendableData; onRetry: () => void }) 
 
   const head = (
     <div className="bud-spend-head">
-      <div>
+      <div className="bud-card-head">
         <h2 id={titleId} className="ws-text-heading-3 bud-card-title">
           {t("planning.spend.title")}
         </h2>
-        <p className="ws-muted bud-sub">{t("planning.spend.until", { month: monthOf })}</p>
+        {figures ? (
+          <span className="ws-popover-host" ref={host}>
+            <IconButton
+              icon="chevron-right"
+              label={t("planning.spend.breakdown.open")}
+              expanded={open}
+              onClick={() => setOpen((o) => !o)}
+            />
+            <Popover
+              align="start"
+              open={open}
+              onClose={() => setOpen(false)}
+              label={t("planning.spend.breakdown.title")}
+              anchor={host}
+            >
+              <Breakdown data={data} figures={figures} onClose={() => setOpen(false)} />
+            </Popover>
+          </span>
+        ) : null}
       </div>
-      {figures ? (
-        <span className="ws-popover-host" ref={host}>
-          <IconButton
-            icon="chevron-right"
-            label={t("planning.spend.breakdown.open")}
-            expanded={open}
-            onClick={() => setOpen((o) => !o)}
-          />
-          <Popover
-            align="start"
-            open={open}
-            onClose={() => setOpen(false)}
-            label={t("planning.spend.breakdown.title")}
-            anchor={host}
-          >
-            <Breakdown data={data} figures={figures} onClose={() => setOpen(false)} />
-          </Popover>
-        </span>
-      ) : null}
+      <p className="ws-muted bud-sub">{t("planning.spend.until", { month: monthOf })}</p>
     </div>
   );
 

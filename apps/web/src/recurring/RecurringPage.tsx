@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { newIdempotencyKey } from "@willowsum/api-contract";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, ConfirmDialog, Icon, RowActions, Skeleton, StatusMark, type MenuItem } from "@willowsum/ui";
+import { Button, ConfirmDialog, Icon, RowActions, StatusMark, type MenuItem } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { failureOf } from "../auth/failure.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -19,6 +19,7 @@ import {
 } from "./data.ts";
 import { PlanGrid, PlanRegion } from "../planning/PlanGrid.tsx";
 import { RecurringCalendar } from "./Calendar.tsx";
+import { RecurringSkeleton } from "./RecurringSkeleton.tsx";
 import { LoadError } from "./LoadError.tsx";
 import { Nearest, Summary } from "./Summary.tsx";
 import { AmountChange, ChargeStatus } from "./status.tsx";
@@ -61,9 +62,7 @@ function RecurringPageBody({ today }: { today: string }) {
         {notice}
       </p>
       {result.state === "loading" ? (
-        <section className="ws-card rec-card" aria-label={title}>
-          <Skeleton variant="row" lines={6} />
-        </section>
+        <RecurringSkeleton />
       ) : result.state === "error" ? (
         <LoadError failure={result.failure} onRetry={reload} />
       ) : result.data.payments.length === 0 ? (

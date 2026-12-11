@@ -97,7 +97,7 @@ describe("MenuButton dangerous item", () => {
     expect(document.activeElement).toBe(last);
     expect(shellCss).toContain('.ws-menu-item[data-tone="danger"] { color: var(--ws-loss); }');
     expect(shellCss).toContain(
-      ".ws-menu-separator { height: 1px; margin: var(--ws-space-1) var(--ws-space-2); background: var(--ws-line); }",
+      ".ws-menu-separator { height: 1px; margin: var(--ws-space-1) calc(var(--ws-space-1) * -1.5); background: var(--ws-line); }",
     );
     expect(shellCss).toContain(
       '.ws-icon-button[aria-haspopup="menu"][aria-expanded="true"] { background: var(--ws-surface-300); }',

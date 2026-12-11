@@ -27,20 +27,19 @@ export function GoalLinks({ goal, accounts }: { goal: Goal; accounts: ReadonlyMa
         <h3 id="goal-where" className="ws-text-label ws-muted">
           {t("planning.goals.links.title")}
         </h3>
-        <p className="ws-muted">{t("planning.goals.links.one")}</p>
         <dl className="goal-facts">
           {account ? (
-            <div>
+            <div className="goal-fact">
               <dt className="ws-muted">{t("planning.goals.links.account")}</dt>
-              <dd>
-                {account.label} · {t(`planning.goals.part.${kind}` as MessageKey)}
+              <dd className="goal-fact-inline">
+                <b>{account.name}</b>
               </dd>
             </div>
           ) : null}
-          <div>
-            <dt className="ws-muted">{t(`planning.goals.part.${kind}` as MessageKey)}</dt>
-            <dd>
-              {money(goal.collected)} <span className="ws-muted">· {t(collectedKey)}</span>
+          <div className="goal-fact">
+            <dt className="ws-muted">{t("planning.goals.links.collected")}</dt>
+            <dd className="goal-fact-inline">
+              <b>{money(goal.collected)}</b> <span className="ws-muted">· {t(collectedKey)}</span>
               {goal.part.freeBalance !== null ? (
                 <span className="ws-muted">
                   {" · "}
@@ -50,9 +49,12 @@ export function GoalLinks({ goal, accounts }: { goal: Goal; accounts: ReadonlyMa
             </dd>
           </div>
           {new Decimal(goal.contributedThisMonth.amount).gt(0) ? (
-            <div>
+            <div className="goal-fact">
               <dt className="ws-muted">{t("planning.goals.links.month")}</dt>
-              <dd>{t("planning.goals.links.contributed", { amount: money(goal.contributedThisMonth) })}</dd>
+              <dd className="goal-fact-inline">
+                <b>{money(goal.contributedThisMonth)}</b>{" "}
+                <span className="ws-muted">· {t("planning.goals.links.contributed")}</span>
+              </dd>
             </div>
           ) : null}
         </dl>

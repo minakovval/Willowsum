@@ -19,7 +19,7 @@ describe("shell styles", () => {
 
   it("UX-09@PoC FR 13: every navigation target — L1 and L2 items, profile, «+ Додати», the menu items and the rail handle — keeps a 44 px target", () => {
     expect(tokens).toMatch(/--ws-touch-target:\s*44px/);
-    for (const selector of [".ws-nav-item", ".ws-nav-profile", ".ws-menu-item", ".ws-nav-expand"])
+    for (const selector of [".ws-nav-item", ".ws-nav-profile", ".ws-nav-expand"])
       expect(rule(selector), selector).toMatch(/min-(height|width):\s*var\(--ws-touch-target\)/);
   });
 
@@ -67,7 +67,10 @@ describe("shell styles", () => {
     expect(rule(".ws-nav-item::after")).toMatch(/inset-block/);
     expect(rule(".ws-nav-expand")).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
     expect(rule(".ws-nav-profile")).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
-    expect(rule(".ws-menu-item")).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
+    // The menu items are 36 px, and 44 px on touch screens: CMP-61@PoC «Будова»; board Е-1.
+    expect(css).toMatch(
+      /@media \(hover: none\), \(pointer: coarse\) \{\s*\.ws-menu-item \{\s*min-height: var\(--ws-touch-target\);/,
+    );
   });
 
   it("CMP-69@PoC AC7 (П-4): the group label is a small ink-muted caption in capitals; groups are separated by a thin line in the rail", () => {

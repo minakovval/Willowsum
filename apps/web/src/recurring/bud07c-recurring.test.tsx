@@ -422,6 +422,25 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     await screen.findByRole("table");
   });
 
+  it("BUD-07@PoC «Стани інтерфейсу» loading: the skeleton repeats the page layout — the calendar 8, «Підсумок» and «Найближчі» 4, the table 12 — and the loaded page has the same regions", async () => {
+    const gate = held({ status: 200, body: { items: PAYMENTS } });
+    renderAt(PAGE, api({ "GET /v1/recurring/payments": gate.handler }).client);
+    await screen.findAllByText("Завантаження");
+    const shape = () =>
+      [...document.querySelectorAll<HTMLElement>("[data-plan-page='recurring'] [data-plan-region]")].map(
+        (e) => `${e.dataset.planRegion}:${e.className.match(/plan-span-(\d+)/)?.[1]}`,
+      );
+    const loading = shape();
+    expect(loading).toEqual(["calendar:8", "side:4", "summary:12", "upcoming:12", "details:12"]);
+    // The shapes inside are those of the content: the day grid, list rows, the rows of the table.
+    expect(document.querySelectorAll(".rec-skeleton-days > .ws-skeleton")).toHaveLength(35);
+    expect(document.querySelector("[data-plan-region='upcoming'] .ws-skeleton-row")).not.toBeNull();
+    expect(document.querySelector("[data-plan-region='details'] .ws-skeleton-row")).not.toBeNull();
+    await act(async () => gate.release());
+    await screen.findByRole("table");
+    expect(shape()).toEqual(loading);
+  });
+
   it("BUD-07@PoC «Стани інтерфейсу» error: «Не вдалося завантажити регулярні платежі», the code and «Спробувати ще раз» reads again", async () => {
     let fail = true;
     renderAt(

@@ -201,7 +201,7 @@ function Largest({ period }: { period: string }) {
         aria-labelledby="per-largest-title"
         aria-busy={result.state === "loading"}
       >
-        {title}
+        <div className="per-head">{title}</div>
         {result.state === "loading" ? (
           <Skeleton variant="row" lines={3} />
         ) : (
@@ -316,9 +316,11 @@ function Payments({
   const shown = all ? items : items.slice(0, PAYMENT_ROWS);
   return (
     <section className="ws-card per-card" aria-labelledby="per-payments-title" data-card="payments">
-      <h2 className="ws-text-heading-3 per-title" id="per-payments-title">
-        {t("planning.period.payments.title")}
-      </h2>
+      <div className="per-head">
+        <h2 className="ws-text-heading-3 per-title" id="per-payments-title">
+          {t("planning.period.payments.title")}
+        </h2>
+      </div>
       {sub ? <p className="ws-muted per-sub">{sub}</p> : null}
       {regular === null ? (
         <p className="ws-muted" role="status">
