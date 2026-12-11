@@ -688,11 +688,7 @@ describe("BUD-12@PoC FR 14: the merchant is stored on the transaction (0023), ba
       merchant_source: "counterparty",
     });
     expect(rows.get(none)).toMatchObject({ merchant_key: null, merchant_source: "none" });
-    const edit = await call(space, "GET", `/v1/transactions/${a}`);
-    const patched = await call(space, "PATCH", `/v1/transactions/${a}`, {
-      version: edit.json().version,
-      counterparty: "SHELL 077",
-    });
+    const patched = await call(space, "PATCH", `/v1/transactions/${a}`, { counterparty: "SHELL 077" });
     expect(patched.statusCode, patched.body).toBe(200);
     expect((await stored(space)).get(a)!.merchant_source).toBeNull();
     expect((await groups(space)).items.map((g) => g.merchant.name)).toEqual(["Shell"]);

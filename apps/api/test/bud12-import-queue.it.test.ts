@@ -306,7 +306,7 @@ describe("BUD-12@PoC: what the import puts into «До розбору»", () => 
       "Дата;Сума;Опис",
       "14.04.2026;-5.00;POS SILPO 1234",
       "15.04.2026;-250.00;SILPO 0042 KYIV",
-      "16.04.2026;-40.00;1234",
+      "16.04.2026;-40.00;***",
       "Кінцевий залишок:;705.00 EUR",
     ]);
     const batch = await parsedBatch(space, "merchant.csv", bytes);
