@@ -7,12 +7,14 @@ import { main } from '../lib/merge-ready.mjs';
 
 const A = 'a'.repeat(40);
 const APP = { id: 15368 };
-const cr = (name, conclusion, started_at) => ({ name, status: 'completed', conclusion, started_at, app: APP });
+const cr = (name, conclusion, started_at, suite) => ({ name, status: 'completed', conclusion, started_at, app: APP, check_suite: { id: suite } });
+const wr = (suite, created_at) => ({ check_suite_id: suite, path: '.github/workflows/pr-description.yml', created_at, head_sha: A });
 
 async function ciLine(argv) {
   const gh = async (args) => {
     const u = args[0];
-    if (/check-runs/.test(u)) return JSON.stringify([{ check_runs: [cr('PR description', 'failure', '2026-12-11T09:00:00Z'), cr('PR description', 'success', '2026-12-11T10:00:00Z')] }]);
+    if (/check-runs/.test(u)) return JSON.stringify([{ check_runs: [cr('PR description', 'failure', '2026-12-11T09:00:00Z', 1), cr('PR description', 'success', '2026-12-11T10:00:00Z', 2)] }]);
+    if (/actions\/runs\?head_sha=/.test(u)) return JSON.stringify([{ workflow_runs: [wr(1, '2026-12-11T08:59:00Z'), wr(2, '2026-12-11T09:59:00Z')] }]);
     if (/pulls\/7$/.test(u)) return JSON.stringify({ number: 7, head: { sha: A }, base: { ref: 'main' }, labels: [], body: '', user: { login: 'x' }, mergeable_state: 'clean', draft: false });
     return '[]';
   };

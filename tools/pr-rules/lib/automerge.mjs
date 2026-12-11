@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkRuns, ciVerdict, evaluate, ghApi, syncConfirm } from './merge-ready.mjs';
+import { ciOn, evaluate, ghApi, syncConfirm } from './merge-ready.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const sleepReal = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -67,7 +67,7 @@ export function mainClone(git) {
 /** Poll CI on `sha` every `intervalMs` until every check run is completed, at most `tries` times. */
 async function waitHead(gh, sha, { sleep, intervalMs, tries, log }) {
   for (let i = 0; ; i++) {
-    const v = ciVerdict(await checkRuns(gh, sha), sha, ci);
+    const v = await ciOn(gh, sha, ci);
     if (v.done) return v;
     if (i + 1 >= tries) return v;
     log(`waiting for CI on ${short(sha)}: ${v.text}`);
