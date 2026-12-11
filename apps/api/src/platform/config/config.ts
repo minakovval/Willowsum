@@ -143,7 +143,21 @@ export interface Config {
    * random key on the first start (platform/adapters/kms/key-file.ts); only its path is configured, never a key.
    * Local only: refused in staging and production, which use the live KMS.
    */
-  readonly kms: { readonly realData: boolean; readonly keyFile?: string };
+  readonly kms: {
+    readonly realData: boolean;
+    readonly keyFile?: string;
+    /**
+     * The managed KMS (OCI Vault; ARC-06 FR 1, CICD-12 FR 4): the master key's id and the vault's two endpoints
+     * (`WS_KMS_KEY_ID`, `WS_KMS_CRYPTO_ENDPOINT`, `WS_KMS_MANAGEMENT_ENDPOINT` — all or none). None is a secret and
+     * there is no credential: the server authenticates as its instance principal. Required in staging and
+     * production, refused everywhere else.
+     */
+    readonly vault?: {
+      readonly keyId: string;
+      readonly cryptoEndpoint: string;
+      readonly managementEndpoint: string;
+    };
+  };
   readonly database: {
     readonly host: string;
     readonly port: number;
@@ -195,6 +209,8 @@ export const LOCAL_WEB_ORIGIN = "http://localhost:5173";
 export const PLAN_ENTITLEMENT_SOURCES = ["all-enabled"] as const;
 
 const secret = z.string().min(16);
+/** A vault endpoint of Oracle Cloud: https, a host under oraclecloud.com, no port, path, credentials or query. */
+const vaultEndpoint = z.string().regex(/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.oraclecloud\.com$/);
 const port = z.coerce.number().int().min(1).max(65_535);
 
 /** Environments where telemetry must be set explicitly and may not be `test` (in memory). */
@@ -253,6 +269,16 @@ export function modulePasswordVariable(module: string): string {
  * Reads the configuration of one process. `modules` are the declared modules (module-rules.json): each
  * needs the password of its database role.
  */
+/**
+ * The vault's settings of a deployed process in `live` mode (ARC-06 FR 1; CICD-12 FR 3): without them the process
+ * does not start, and the error names the variables, never a value.
+ */
+export function requireVault(config: Pick<Config, "kms">): NonNullable<Config["kms"]["vault"]> {
+  if (config.kms.vault === undefined)
+    throw new ConfigError(["WS_KMS_CRYPTO_ENDPOINT", "WS_KMS_KEY_ID", "WS_KMS_MANAGEMENT_ENDPOINT"]);
+  return config.kms.vault;
+}
+
 export function loadConfig(
   env: Readonly<Record<string, string | undefined>>,
   role: string,
@@ -364,6 +390,12 @@ export function loadConfig(
       .regex(/^\/[^\0\r\n]{1,500}$/)
       .refine((v) => !/^[A-Za-z0-9+/]{43}=$/.test(v))
       .optional(),
+    WS_KMS_KEY_ID: z
+      .string()
+      .regex(/^ocid1\.key\.[A-Za-z0-9._-]{1,200}$/)
+      .optional(),
+    WS_KMS_CRYPTO_ENDPOINT: vaultEndpoint.optional(),
+    WS_KMS_MANAGEMENT_ENDPOINT: vaultEndpoint.optional(),
     WS_DB_HOST: z.string().min(1),
     WS_DB_PORT: port.default(5432),
     WS_DB_NAME: z.string().regex(/^[a-z_][a-z0-9_]*$/),
@@ -483,6 +515,20 @@ export function loadConfig(
     if (d.WS_KMS_KEY_FILE !== undefined && deployed) problems.push("WS_KMS_KEY_FILE");
     if (d.WS_REAL_DATA === "true" && !deployed && d.WS_KMS_KEY_FILE === undefined)
       problems.push("WS_KMS_KEY_FILE");
+    // ARC-06 FR 1, CICD-12 FR 4: the vault's settings come all together, and only a deployed process in `live` mode
+    // takes them (and must have them): a local or CI process can never be pointed at the cloud KMS by configuration.
+    const vault = {
+      WS_KMS_KEY_ID: d.WS_KMS_KEY_ID,
+      WS_KMS_CRYPTO_ENDPOINT: d.WS_KMS_CRYPTO_ENDPOINT,
+      WS_KMS_MANAGEMENT_ENDPOINT: d.WS_KMS_MANAGEMENT_ENDPOINT,
+    };
+    const live = deployed && d.WS_PROVIDER_MODE === "live";
+    // All or none; and none outside a deployed live process. That a deployed live process has them is checked by
+    // `requireVault` at its start (main.ts), so the process stops before it serves anything.
+    const given = Object.entries(vault).filter(([, value]) => value !== undefined);
+    if (!live) for (const [name] of given) problems.push(name);
+    else if (given.length > 0 && given.length < 3)
+      for (const [name, value] of Object.entries(vault)) if (value === undefined) problems.push(name);
   }
   if (parsed.success) {
     // ARC-04 (#1191, #1281): the worker's module pools hold concurrency + 1 connections; the budget must cover what its
@@ -577,6 +623,15 @@ export function loadConfig(
     kms: {
       realData: v["WS_REAL_DATA"] === "true",
       ...(v["WS_KMS_KEY_FILE"] !== undefined ? { keyFile: v["WS_KMS_KEY_FILE"] as string } : {}),
+      ...(v["WS_KMS_KEY_ID"] !== undefined
+        ? {
+            vault: {
+              keyId: v["WS_KMS_KEY_ID"] as string,
+              cryptoEndpoint: v["WS_KMS_CRYPTO_ENDPOINT"] as string,
+              managementEndpoint: v["WS_KMS_MANAGEMENT_ENDPOINT"] as string,
+            },
+          }
+        : {}),
     },
     database: {
       host: v["WS_DB_HOST"] as string,

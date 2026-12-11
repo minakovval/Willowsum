@@ -1,3 +1,4 @@
+import { noVault } from "./no-vault.ts";
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { ProviderError } from "../errors.ts";
@@ -66,11 +67,10 @@ describe("ARC-06@PoC FR 1: the KMS port", () => {
     await expect(localKeyManagement().wrap(randomBytes(16), { space: SPACE })).rejects.toThrow();
   });
 
-  it("ARC-06@PoC FR 1: the live implementation is not built yet and fails closed on every call", async () => {
-    const kms = keyManagement("live", () => ({}), { deployed: false });
-    await expect(kms.currentVersion()).rejects.toMatchObject({ kind: "unavailable" });
-    await expect(kms.wrap(randomBytes(32), { space: SPACE })).rejects.toMatchObject({ kind: "unavailable" });
-    const local = keyManagement("test", () => ({}), { deployed: false });
+  it("ARC-06@PoC FR 1: live mode outside a deployed process is the local implementation; the vault is for deployed ones", async () => {
+    const kms = keyManagement("live", noVault, { deployed: false });
+    expect(await kms.currentVersion()).toMatch(/^local-\d+$/);
+    const local = keyManagement("test", noVault, { deployed: false });
     expect(await local.currentVersion()).toMatch(/^local-\d+$/);
   });
 });

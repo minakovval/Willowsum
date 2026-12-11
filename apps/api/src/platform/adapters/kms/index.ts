@@ -1,5 +1,5 @@
 import { selectImplementation, type ProviderImplementations, type ProviderMode } from "../port.ts";
-import { unavailableKeyManagement, type LiveKmsOptions } from "./live.ts";
+import { ociVaultKeyManagement, unavailableKeyManagement, type LiveKmsOptions } from "./live.ts";
 import { fileKeyManagement } from "./key-file.ts";
 import { localKeyManagement } from "./local.ts";
 import type { KeyManagement } from "./port.ts";
@@ -9,13 +9,14 @@ export type { KeyManagement, WrapContext, WrappedKey } from "./port.ts";
 export { fixedLabelSource, isFixedLabelVersion, localKeyManagement } from "./local.ts";
 export { fileKeyManagement, KmsKeyFileError } from "./key-file.ts";
 export type { LocalKeyManagement } from "./local.ts";
-export { unavailableKeyManagement } from "./live.ts";
+export { ociVaultKeyManagement, unavailableKeyManagement } from "./live.ts";
+export { OciAuthError } from "./oci-instance-principal.ts";
 export type { LiveKmsOptions } from "./live.ts";
 
 /** Both implementations of the port (ARC-05 FR 2). */
 export const KMS_IMPLEMENTATIONS: ProviderImplementations<KeyManagement, LiveKmsOptions> = Object.freeze({
   test: localKeyManagement,
-  live: unavailableKeyManagement,
+  live: ociVaultKeyManagement,
 });
 
 /** Where the process runs and what it holds (config.ts: `deployed`, `kms`). */
@@ -39,8 +40,8 @@ export class RealDataKmsError extends Error {
 }
 
 /**
- * The implementation the configuration selects (`WS_PROVIDER_MODE`; `test` unless set to `live`). The fixed-label
- * test key comes from a public label, so a deployed process (staging, production) never gets it, whatever its role
+ * The implementation the configuration selects (`WS_PROVIDER_MODE`; the vault only in a deployed process in `live`
+ * mode). The fixed-label test key comes from a public label, so a deployed process (staging, production) never gets it, whatever its role
  * or mode: it gets the fail-closed implementation instead (ARC-06 FR 1; security review of #141). Locally a key file
  * gives the installation's random master key (NFR-01@PoC FR 3, NFR-15@PoC FR 26; security review of #722), and an
  * instance marked as holding real data never falls back to the fixed-label key: without its key file it does not
@@ -51,10 +52,15 @@ export function keyManagement(
   liveOptions: () => LiveKmsOptions,
   where: KmsPlacement,
 ): KeyManagement {
-  if (where.deployed && mode !== "live") return unavailableKeyManagement({});
-  if (mode === "live") return selectImplementation(mode, KMS_IMPLEMENTATIONS, liveOptions);
+  // The live KMS is selected only by a deployed process (staging or production) that runs in `live` mode; the
+  // configuration refuses the vault's settings anywhere else, and `live` mode alone never opens a local process to it.
+  if (where.deployed) {
+    return mode === "live"
+      ? selectImplementation(mode, KMS_IMPLEMENTATIONS, liveOptions)
+      : unavailableKeyManagement();
+  }
   if (where.keyFile !== undefined)
     return fileKeyManagement({ file: where.keyFile, create: where.createKeyFile !== false });
   if (where.realData) throw new RealDataKmsError();
-  return selectImplementation(mode, KMS_IMPLEMENTATIONS, liveOptions);
+  return KMS_IMPLEMENTATIONS.test();
 }
