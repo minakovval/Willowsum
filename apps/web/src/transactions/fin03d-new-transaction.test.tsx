@@ -177,6 +177,7 @@ function open(handlers: Handlers = base(), props: { accountId?: string } = {}) {
 
 const dialog = () => screen.getByRole("dialog", { name: "Нова транзакція" });
 const button = (name: string | RegExp) => within(dialog()).getByRole("button", { name });
+const dateInput = () => within(dialog()).getByRole("textbox", { name: /^Дата/ }) as HTMLInputElement;
 const press = (name: string | RegExp) => act(() => button(name).click());
 const disabled = (name: string | RegExp) => button(name).getAttribute("aria-disabled") === "true";
 async function typeAmount(text: string) {
@@ -513,9 +514,9 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
   it("FIN-03@PoC AC18: the calendar of «Дата» opens on today of the space with «Сьогодні» and «Учора»; later days are unavailable", async () => {
     open();
     await accountReady();
-    expect(button(/^Дата/).textContent).toContain("2 лист. 2026");
-    expect(button(/^Дата/).textContent).toContain("· сьогодні");
-    await act(async () => button(/^Дата/).click());
+    expect(dateInput().value).toBe("2 лист. 2026 р.");
+    expect(dateInput().closest(".ws-date-frame")!.textContent).toContain("· сьогодні");
+    await act(async () => dateInput().click());
     const calendar = within(dialog()).getByRole("dialog", { name: "Оберіть дату" });
     const day = (n: number) =>
       within(calendar)
@@ -528,7 +529,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
       "Майбутні дати недоступні — для запланованих платежів є «Регулярні платежі».",
     );
     await act(async () => within(calendar).getByRole("button", { name: "Учора" }).click());
-    expect(button(/^Дата/).textContent).toContain("1 лист. 2026");
+    expect(dateInput().value).toBe("1 лист. 2026 р.");
   });
 
   it("FIN-03@PoC FR 29: «Дата» is today of the space by default", async () => {

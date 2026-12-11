@@ -133,7 +133,7 @@ function api(timeZone: string, over: Parameters<typeof fakeApi>[0] = {}) {
 
 /** The day the open DS-08 calendar of a date field marks as today. */
 async function markedToday(field: RegExp): Promise<string | null> {
-  fireEvent.click(await screen.findByRole("button", { name: field }));
+  fireEvent.click(await screen.findByRole("textbox", { name: field }));
   const grid = await screen.findByRole("grid");
   return grid.querySelector("[data-today]")?.getAttribute("data-day") ?? null;
 }
@@ -176,9 +176,9 @@ describe("ARC-03@PoC FR 7: the web's «сьогодні» is the date in the spa
       vi.setSystemTime(new Date(c.now));
       renderAt("#/money/transactions/new", api(c.zone).client);
       // The dialog's frame holds its loading state first; the form replaces it once the space's zone is known.
-      const date = await screen.findByRole("button", { name: /^Дата/ });
+      const date = await screen.findByRole("textbox", { name: /^Дата/ });
       expect(screen.getByRole("dialog", { name: "Нова транзакція" }).contains(date)).toBe(true);
-      expect(date.textContent).toContain("· сьогодні");
+      expect(date.closest(".ws-date-frame")!.textContent).toContain("· сьогодні");
       expect(await markedToday(/^Дата/)).toBe(c.today);
     });
 
@@ -276,8 +276,8 @@ describe("ARC-03@PoC FR 7: the web's «сьогодні» is the date in the spa
     cleanup();
     resetAuthState();
     renderAt("#/money/transactions/new", api(c.zone, off).client);
-    const date = await screen.findByRole("button", { name: /^Дата/ });
-    expect(date.textContent).toContain("· сьогодні");
+    const date = await screen.findByRole("textbox", { name: /^Дата/ });
+    expect(date.closest(".ws-date-frame")!.textContent).toContain("· сьогодні");
     expect(await markedToday(/^Дата/)).toBe(c.kyiv);
   });
 
