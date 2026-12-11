@@ -381,7 +381,19 @@ export const FEATURES = {
 };
 export const PERMISSIONS = { role: "owner", scoped: false, permissions: ["household.data.read", "household.data.write", "household.clear-data"] };
 export const PROFILE = { name: "Олена Синтетична", email: "olena@example.test", locale: "uk-UA", timeZone: "Europe/Kyiv" };
-export const REVIEW_COUNT = { count: 3 };
+export const REVIEW_COUNT = {
+  count: 3,
+  unreviewed: {
+    approximate: false,
+    converted: true,
+    currency: "EUR",
+    nearestRateCount: 0,
+    noRateCount: 0,
+    partial: false,
+    rateSources: [],
+    total: { amount: "120.50", currency: "EUR" },
+  },
+};
 
 // ── Category of each transaction (`GET /v1/transactions/{id}/category`) ───────────────────────────────────────────────
 const CATEGORY_OF = [CAT.groceries, CAT.cafe, CAT.fuel, CAT.rent, CAT.salary, CAT.utilities, CAT.cinema, null, CAT.sideJob, CAT.groceries, CAT.transit, CAT.transfer];

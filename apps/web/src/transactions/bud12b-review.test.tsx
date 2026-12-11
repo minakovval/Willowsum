@@ -570,6 +570,18 @@ describe("BUD-12@PoC b): «До розбору» (S-058)", () => {
     act(() => one.click());
     await screen.findByRole("region", { name: "Starbucks" });
   });
+  it("BUD-12@PoC FR 14: the toggle button of a group row carries aria-expanded — false while closed, true once opened, false again after it is closed", async () => {
+    const { api } = space({ queue: twelve(), groups: groupsOfTwelve() });
+    open(api);
+    await screen.findByRole("list", { name: "Мерчанти в черзі" });
+    const toggle = () => screen.getByRole("button", { name: /^(Розгорнути|Згорнути) групу «Shell»$/ });
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    act(() => toggle().click());
+    await waitFor(() => expect(toggle().getAttribute("aria-expanded")).toBe("true"));
+    act(() => toggle().click());
+    await waitFor(() => expect(toggle().getAttribute("aria-expanded")).toBe("false"));
+  });
+
   it("BUD-12@PoC FR 14: a queue of single transactions opens one by one", async () => {
     const { api } = space({
       queue: [tx(1, "Starbucks", "-6.40"), tx(2, "Amazon", "-84.99")],

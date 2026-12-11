@@ -74,7 +74,13 @@ describe("GRID-00@PoC grid tokens and the shell that applies them", () => {
 
   it("GRID-00@PoC FR 5: the page grids of the app take the column count from the token — no page lays out a literal 12 or 8 columns", () => {
     const dir = fileURLToPath(new URL("../../../../apps/web/src/", import.meta.url));
-    const files = ["app.css", "planning/planning.css", "accounts/accounts.css", "accounts/account-card.css"];
+    const files = [
+      "app.css",
+      "planning/planning.css",
+      "accounts/accounts.css",
+      "accounts/account-card.css",
+      "transactions/transactions.css",
+    ];
     const columns = files.flatMap((f) =>
       cssDeclarations(readFileSync(dir + f, "utf8"))
         .filter(
