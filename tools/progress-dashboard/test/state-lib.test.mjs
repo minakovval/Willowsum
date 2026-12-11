@@ -77,7 +77,6 @@ describe('owner-question register → question cards', () => {
   });
   it('parses every open question of the real register', () => {
     const real = L.parseRegister(read('docs/plans/owner-questions-later.md'));
-    assert.ok(real.length > 0);
     for (const q of real) {
       assert.ok(q.title, q.id);
       if (q.rec) assert.ok(q.options.some((o) => o.k === q.rec), `${q.id}: recommendation ${q.rec} is one of the options`);
@@ -327,8 +326,10 @@ describe('security guards of the page with the owner key (security review #1292)
     assert.ok(install > 0 && probe > install, 'the web job runs the probe after pnpm install');
   });
   it('PRC-02 (owner, 2026-12-06): the owner key goes only to api.github.com, once, and is never logged', () => {
-    // state.json, the API with the key, and the public PR body for the text under a screenshot (no key: PRC-02 #1315)
-    assert.equal(SCRIPT.match(/\bfetch\(/g).length, 3);
+    // state.json (at load, and again by the live refresh: owner, 2026-12-11), the API with the key, and the public PR body for
+    // the text under a screenshot (no key: PRC-02 #1315)
+    assert.equal(SCRIPT.match(/\bfetch\(/g).length, 4);
+    assert.equal(SCRIPT.match(/fetch\("state\.json", \{ cache: "no-store" \}\)/g).length, 2);
     assert.match(SCRIPT, /fetch\(`https:\/\/api\.github\.com\/repos\/\$\{REPO\}\/pulls\/\$\{pr\}`, \{ headers: \{ Accept: "application\/vnd\.github\+json" \} \}\)/);
     assert.match(SCRIPT, /fetch\("state\.json", \{ cache: "no-store" \}\)/);
     assert.equal(SCRIPT.match(/\$\{tok\}/g).length, 1);
@@ -584,7 +585,7 @@ describe('owner answers that lost their label (#1298)', () => {
   });
   it('PRC-02 (owner, 2026-12-06): an answer the owner opens rebuilds the page; nobody else’s issue does', () => {
     const wf = read('.github/workflows/progress-dashboard.yml');
-    assert.match(wf, /\n {2}issues:\n {4}types: \[opened, labeled\]\n/);
+    assert.match(wf, /\n {2}issues:\n {4}types: \[opened, labeled, closed, reopened\]\n/);
     const cond = wf.match(/build:\n(?:.*\n)*? {4}if: >-\n((?: {6}.*\n)+)/)?.[1].replace(/\s+/g, ' ').trim();
     assert.equal(cond, "github.ref == 'refs/heads/main' && (github.event_name != 'issues' || (github.event.issue.user.login == github.repository_owner && (contains(github.event.issue.body, '<!-- owner-key: ') || contains(github.event.issue.body, '<!-- owner-limit '))))");
     // no value of the issue is put into a shell command

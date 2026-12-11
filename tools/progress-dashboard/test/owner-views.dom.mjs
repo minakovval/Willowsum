@@ -27,7 +27,10 @@ STATE.scope = { since: iso(NOW - 7 * DAY), spPerItem: 0.5, releases: [{ release:
 
 // gh: a stub GitHub for a browser with the owner's key: { login, issues, fail, failWrites }; every request is kept in gh.calls
 // pulls: public PR bodies by number for the screenshot viewer ({ '1175': 'body' }, or 'down'); folded: stored folds
-async function open({ visit = null, range = null, gh = null, pulls = null, folded = null, seen = null, state = STATE } = {}) {
+// state: the state.json served, or a function of the read's number (0 is the page's first read); poll: the page's poll
+// interval in ms (the reload is counted in w.__reloads instead of reloading jsdom)
+async function open({ visit = null, range = null, gh = null, pulls = null, folded = null, seen = null, state = STATE, poll = null } = {}) {
+  let reads = 0;
   const errors = [], vc = new VirtualConsole();
   vc.on('jsdomError', (e) => { if (!/Not implemented: Window's scrollTo/u.test(e.message)) errors.push(e.message); });
   const dom = new JSDOM(PAGE, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://owner.example/', virtualConsole: vc,
@@ -44,8 +47,12 @@ async function open({ visit = null, range = null, gh = null, pulls = null, folde
       w.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); this.dispatchEvent(new w.Event('close')); };
       w.Image = class { set src(v) { (w.__pre ??= []).push(v); } };
       if (gh) w.localStorage.setItem('willowsum-dash-token', 'github_pat_views');
+      if (poll) w.__dashPoll = poll;
+      w.__reloads = 0; w.__dashReload = () => { w.__reloads++; };
+      // the page's poll timers must not keep the test process alive
+      w.setInterval = (f, ms) => setInterval(f, ms).unref();
       w.fetch = async (url, opt = {}) => {
-        if (url === 'state.json') return { ok: true, json: async () => structuredClone(state) };
+        if (url === 'state.json') { const n = reads++; return { ok: true, json: async () => structuredClone(typeof state === 'function' ? state(n) : state) }; }
         const pr = /^https:\/\/api\.github\.com\/repos\/owner\/repo\/pulls\/(\d+)$/u.exec(url)?.[1];
         if (pr && pulls) { (w.__pulls ??= []).push({ pr, auth: opt.headers?.Authorization ?? null });
           return pulls === 'down' ? { ok: false, status: 403, json: async () => ({}) } : { ok: true, json: async () => ({ body: pulls[pr] ?? '' }) }; }
@@ -515,7 +522,7 @@ describe('security review #1317: fold keys and the stored fold list', () => {
 });
 
 describe('a source waiting for a manual step of the lead is named on top (owner, 2026-12-11)', () => {
-  const ans = (n, hours, state = 'open') => ({ n, title: `Відповідь ${n}`, state, created: iso(NOW - hours * H), closed: null, comments: 0, keys: [`q:Q-${n}`], by: 'minakovval', app: false, reason: null });
+  const ans = (n, hours, state = 'open') => ({ n, title: `Відповідь ${n}`, state, created: iso(NOW - hours * H), closed: null, comments: 0, keys: [`q:Q-${n}`], by: 'owner', app: false, reason: null });
   it('the cost batch more than 3 h behind, and owner answers open for more than 2 h', async () => {
     const w = await open({ state: { ...STATE, dataq: { ...STATE.dataq, ledgerLagH: 16.7 }, answers: [ans(901, 30), ans(902, 5), ans(903, 1), ans(904, 40, 'closed')] } });
     const bar = doc(w).getElementById('lag');
@@ -528,5 +535,52 @@ describe('a source waiting for a manual step of the lead is named on top (owner,
   it('nothing behind: no bar', async () => {
     const w = await open({ state: { ...STATE, dataq: { ...STATE.dataq, ledgerLagH: 2 }, answers: [ans(903, 1)] } });
     assert.equal(doc(w).getElementById('lag').hidden, true);
+  });
+  it('only the owner\'s own answers count: not an issue by someone else, not one posted by an app', async () => {
+    const w = await open({ state: { ...STATE, dataq: { ...STATE.dataq, ledgerLagH: 2 }, answers: [{ ...ans(905, 30), by: 'someone-else' }, { ...ans(906, 30), app: true }] } });
+    assert.equal(doc(w).getElementById('lag').hidden, true);
+  });
+});
+
+describe('the page refreshes itself (owner, 2026-12-11: «щоб вони не одноразово оновились, а робили це регулярно»)', () => {
+  const newer = (n) => (n ? { ...STATE, asOf: iso(NOW + 10 * 60e3), sha: 'beef0001' } : STATE);
+  it('a newer build on the server reloads an idle page and keeps the scroll position', async () => {
+    const w = await open({ state: newer, poll: 30 });
+    w.scrollY = 640;
+    await tick(120);
+    assert.ok(w.__reloads >= 1);
+    assert.equal(w.sessionStorage.getItem('willowsum-dash-scroll'), '640');
+  });
+  it('the same build, or an older one, changes nothing', async () => {
+    for (const later of [STATE, { ...STATE, asOf: iso(NOW - H), sha: 'old00001' }]) {
+      const w = await open({ state: (n) => (n ? later : STATE), poll: 30 });
+      await tick(120);
+      assert.equal(w.__reloads, 0);
+      assert.equal(doc(w).getElementById('fresh').hidden, true);
+    }
+  });
+  it('while the owner is typing an answer: no reload, a bar offers it, and its button reloads', async () => {
+    const w = await open({ state: newer, poll: 400 }); // the first poll after open() has returned;
+    const f = doc(w).createElement('textarea'); doc(w).body.append(f); f.value = 'мій варіант';
+    await tick(500);
+    assert.equal(w.__reloads, 0);
+    const bar = doc(w).getElementById('fresh');
+    assert.equal(bar.hidden, false);
+    assert.match(bar.textContent, /Є свіжіші дані/u);
+    bar.querySelector('[data-reload]').click();
+    assert.equal(w.__reloads, 1);
+  });
+  it('an open screenshot viewer holds the reload back too', async () => {
+    const w = await open({ state: newer, poll: 400 }); // the first poll after open() has returned;
+    const d = doc(w).createElement('dialog'); doc(w).body.append(d); d.showModal();
+    await tick(500);
+    assert.equal(w.__reloads, 0);
+    d.close(); d.remove();
+    await tick(500);
+    assert.ok(w.__reloads >= 1);
+  });
+  it('a saved scroll position is restored once and forgotten', async () => {
+    const w = await open({ state: STATE });
+    assert.equal(w.sessionStorage.getItem('willowsum-dash-scroll'), null);
   });
 });

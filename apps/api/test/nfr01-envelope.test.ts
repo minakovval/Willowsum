@@ -78,7 +78,13 @@ describe("NFR-01@PoC FR 1: envelope encryption", () => {
       );
       expect(r).not.toMatch(/MASTER/);
     }
-    expect([...new Set([...readers].map((r) => r.split(" ")[1]))]).toEqual(["WS_KMS_KEY_FILE"]);
+    // The key file's path, and the three settings of the OCI Vault adapter (ids and endpoints, no secret).
+    expect([...new Set([...readers].map((r) => r.split(" ")[1]))].sort()).toEqual([
+      "WS_KMS_CRYPTO_ENDPOINT",
+      "WS_KMS_KEY_FILE",
+      "WS_KMS_KEY_ID",
+      "WS_KMS_MANAGEMENT_ENDPOINT",
+    ]);
   });
 
   it("NFR-01@PoC FR 1: a sensitive value is sealed with AES-256-GCM bound to its space and field; the ciphertext hides it and any change is refused", () => {

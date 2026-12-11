@@ -127,6 +127,12 @@ NFR-05@PoC v2 п. 7, частина імпортованих записів (х�
     `partial`, `noRateCount` — `createListTotals` платформи з «сьогодні» простору `today(space)`, від якого рахується давність
     курсу понад 3 календарні дні (DAT-01@PoC v2 FR 14); групи сум рушія за знаком — `bySign`). Округлення — лише на екрані:
     до мінорних одиниць валюти, половина до парного (`Money.toDisplayDecimal`).
+  - FIN-03@PoC v2 п. 13 (Е-2, частина 2): кожен елемент списку (`listedTransactionSchema`) додатково має `merchantName`
+    (назва мерчанта за збереженим `merchant_key`, BUD-12 п. 14; об'єднаний — під мерчантом, до якого приєднано; немає
+    посилання — null; порт `merchantNames` = merchants `createMerchantNames`), `pairAccount` (`{ id, name }` другого
+    рахунку переказу; порт `accountNames` = accounts `createAccountNames`, читає лише в просторі; недоступний — null) і
+    `baseAmount` (сума у валюті профілю за курсом дати і правилом підсумків — `ListTotals.each`; точний десятковий, без
+    округлення; немає курсу — `amount: null`, `unavailable: "no-rate"`, ніколи 0). Усе — по одному читанню на сторінку.
   - `POST /v1/transactions/{transactionId}/split` (`splitTransaction`, ключ і прапорець `transactions.attributes`,
     потребує `transactions.manual`) — `{ mode: "categories", parts: [{ categoryId, amount }] }` (2–20 частин зі знаком і
     точністю суми, сума точно дорівнює сумі транзакції — інакше 400 `parts: sum_mismatch`; `parts: []` скасовує) або
