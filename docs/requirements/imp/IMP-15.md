@@ -24,7 +24,7 @@
 
 **Зв'язки**
 - [лише PoC v2] Розширює: —
-- [лише PoC v2] Залежить від: IMP-01@PoC, IMP-03@PoC v2, IMP-05@PoC
+- [лише PoC v2] Залежить від: IMP-01@main-flows, IMP-03@PoC v2, IMP-05@main-flows
 - [MVP] Розширює: IMP-15@PoC v2
 - [MVP] Залежить від: IMP-01@MVP, IMP-03@MVP, IMP-05@MVP
 - Дизайн: S-170, S-171

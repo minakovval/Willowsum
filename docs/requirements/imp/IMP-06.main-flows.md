@@ -1,0 +1,30 @@
+# IMP-06@main-flows · Рецепт розбору: схема, відбиток формату, альтернативи й пояснення
+> Згенеровано з [IMP-06.md](IMP-06.md) командою `node tools/req-check/index.mjs --views`. Не редагувати: змінюйте джерело.
+
+**Реліз:** main-flows · **Пріоритет:** M
+
+**Зв'язки**
+- Розширює: IMP-06@PoC
+- Залежить від: IMP-01@main-flows
+- Дизайн: Files
+- Спільні правила: П-24
+- Сценарії: UC-IMP-10, UC-IMP-11, UC-IMP-25, UC-IMP-27, UC-IMP-44
+- Модуль: import-recipes, file-parsers
+- Перевіряється: apps/api/src/modules/file-parsers/domain/imp06-safe-pattern.test.ts, apps/api/src/modules/file-parsers/domain/imp06-encoding.test.ts, apps/api/src/modules/file-parsers/domain/imp06-table.test.ts, apps/api/src/modules/file-parsers/domain/imp06-format.test.ts, apps/api/src/modules/file-parsers/application/imp06-read-file.test.ts, apps/api/src/modules/file-parsers/application/imp06-xlsx-limits.test.ts, apps/api/src/modules/import-recipes/domain/imp06-recipe-schema.test.ts, apps/api/src/modules/import-recipes/application/imp06-validate-recipe.test.ts, apps/api/src/modules/file-parsers/domain/sec602-safe-pattern.test.ts, apps/api/src/modules/file-parsers/domain/sec602-table.test.ts, apps/api/src/modules/file-parsers/domain/sec602-format.test.ts, apps/api/src/modules/import-recipes/application/sec602-validate-recipe.test.ts, apps/api/src/modules/import-recipes/domain/imp06-recipe-text.test.ts, apps/api/test/imp06-import-recipes.it.test.ts, apps/api/test/sec608-import-recipes.it.test.ts, apps/api/src/modules/file-parsers/domain/imp06-alternatives.test.ts, apps/api/src/modules/file-parsers/adapters/isolation/imp06-parse-worker.test.ts, apps/api/src/modules/file-parsers/sec607-parse-worker-only.test.ts, apps/api/src/modules/file-parsers/adapters/isolation/sec619-parse-result-bound.test.ts, apps/api/src/modules/file-parsers/sec619-reader-parts-guard.test.ts, apps/api/src/modules/file-parsers/domain/imp06-followups.test.ts, apps/api/src/modules/file-parsers/domain/sec619-header-bound.test.ts, apps/api/src/modules/file-parsers/domain/imp06-account-binding.test.ts, apps/api/test/imp06-account-binding.it.test.ts, apps/api/src/modules/file-parsers/application/imp06-account-skipped-rows.test.ts, apps/api/src/modules/file-parsers/adapters/isolation/sec630-opener-paths.test.ts, apps/api/test/imp01-parse-step.it.test.ts, apps/api/src/modules/file-parsers/adapters/isolation/sec624-parse-concurrency.test.ts, apps/api/src/modules/file-parsers/application/imp06-recipe-rules.test.ts, apps/api/src/modules/import-recipes/application/imp06-recipe-rules.test.ts, apps/api/src/modules/import-recipes/application/imp06-quality-gate.test.ts, apps/api/src/modules/file-parsers/domain/imp06-calendars.test.ts, apps/api/src/modules/file-parsers/application/imp06-v2-tails.test.ts
+
+**Мета.** Як користувач, чий файл розпізнано неправильно, я хочу, щоб усі рішення рушія можна було описати і виправити зрозумілими правилами (рецептом), щоб наступні файли того самого формату читались правильно.
+
+**Функціональні вимоги**
+1. Рецепт розбору має ролі колонок: дата, дата валютування, сума, дебет, кредит, залишок, валюта, опис, контрагент, референс, статус, рахунок, категорія, підкатегорія, позначка переказу, нотатка, теги, ігнорувати тощо. Значення колонок рахунку, категорії, нотатки й тегів читаються з файлу. Для виписки з відповіддю «Категорії банку» колонку категорії прочитано, але не перенесено.
+
+**Бізнес-правила**
+
+**Права доступу**
+
+**Стани інтерфейсу**
+
+**Критерії приймання**
+1. **Given** XLSX з колонками «Дата», «Сума», «Рахунок», «Категорія», «Нотатка» **When** файл розібрано **Then** ролі колонок — дата, сума, рахунок, категорія, нотатка. Рядок «Сільпо, −1 284,60 ₴, 2 лист. 2025 р.» має рахунок, категорію і нотатку з файлу.
+2. **Given** XLSX з аркушами «2023», «2024», «2025» з однаковими колонками і аркушем «Зведення» з формулами **When** файл розібрано **Then** рядки трьох аркушів прочитано як одну таблицю, а «Зведення» пропущено з причиною.
+
+**Граничні випадки**

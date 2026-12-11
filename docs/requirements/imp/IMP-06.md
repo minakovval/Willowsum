@@ -1,9 +1,9 @@
 # IMP-06 · Рецепт розбору: схема, відбиток формату, альтернативи й пояснення
 
-**Реліз:** PoC (CSV і Excel); PoC v2 (інші календарі, нелатинські цифри, рідкісні кодування, журнали угод брокера, пороги якості на корпусі банків); PDF і скани, ролі й учасники простору — MVP · **Пріоритет:** M
+**Реліз:** PoC (CSV і Excel); main-flows (ролі колонок рахунку, категорії, нотатки й тегів; аркуші); PoC v2 (інші календарі, нелатинські цифри, рідкісні кодування, журнали угод брокера, пороги якості на корпусі банків); PDF і скани, ролі й учасники простору — MVP · **Пріоритет:** M
 
 **Зв'язки**
-- Зрізи: IMP-06@PoC, IMP-06@PoC v2, IMP-06@MVP
+- Зрізи: IMP-06@PoC, IMP-06@main-flows, IMP-06@PoC v2, IMP-06@MVP
 - Модуль: file-parsers, import-recipes, ocr
 
 **Мета.** Як користувач, чий файл розпізнано неправильно, я хочу, щоб усі рішення рушія можна було описати і виправити зрозумілими правилами (рецептом), щоб наступні файли того самого формату читались правильно.
@@ -13,27 +13,35 @@
 | Реліз | Зріз | Що змінюється порівняно з попереднім зрізом |
 | --- | --- | --- |
 | PoC | [IMP-06.poc.md](IMP-06.poc.md) | Рецепт розбору як дані зі схемою, безпечні регулярні вирази, перевизначення, відбиток формату, альтернативи й докази, детермінованість, дати, числа; поріг якості рушія |
+| main-flows | [IMP-06.main-flows.md](IMP-06.main-flows.md) | Колонки рахунку, категорії, підкатегорії, позначки переказу, нотатки й тегів читаються з файлу; рецепт описує, як читати кожен аркуш книги |
 | PoC v2 | [IMP-06.poc-v2.md](IMP-06.poc-v2.md) | Календарі, крім григоріанського; нелатинські цифри і валюти без дробових одиниць; рідкісні кодування; журнали угод брокера; пороги звірки залишку і точності профілів |
 | MVP | [IMP-06.mvp.md](IMP-06.mvp.md) | Попередження про правила, непридатні до банківських стандартів (OFX, QIF, MT940, CAMT); поріг точності цифр після OCR; ролі й учасники простору |
 
 ## Джерело зрізів
 
 [лише PoC] **Реліз:** PoC · **Пріоритет:** M
+[main-flows] **Реліз:** main-flows · **Пріоритет:** M
 [лише PoC v2] **Реліз:** PoC v2 · **Пріоритет:** M
 [MVP] **Реліз:** MVP · **Пріоритет:** M
 
 **Зв'язки**
 - [лише PoC] Розширює: —
-- [лише PoC v2] Розширює: IMP-06@PoC
-- [PoC–PoC v2] Залежить від: IMP-01@PoC
+- [лише PoC v2] Розширює: IMP-06@main-flows
+- [лише PoC] Залежить від: IMP-01@PoC
+- [лише PoC v2] Залежить від: IMP-01@main-flows
 - [MVP] Розширює: IMP-06@PoC v2
+- [main-flows] Розширює: IMP-06@PoC
 - [MVP] Залежить від: IMP-01@MVP
-- Дизайн: S-171, S-172
+- [main-flows] Залежить від: IMP-01@main-flows
+- [PoC–MVP] Дизайн: S-171, S-172
+- [main-flows] Дизайн: Files
 - [PoC–PoC v2] Спільні правила: П-24, П-25, П-26
 - [MVP] Спільні правила: —
+- [main-flows] Спільні правила: П-24
 - Сценарії: UC-IMP-10, UC-IMP-11, UC-IMP-25, UC-IMP-27, UC-IMP-44
 - [PoC–PoC v2] Модуль: import-recipes, file-parsers
 - [MVP] Модуль: import-recipes, file-parsers, ocr
+- [main-flows] Модуль: import-recipes, file-parsers
 - Перевіряється: apps/api/src/modules/file-parsers/domain/imp06-safe-pattern.test.ts, apps/api/src/modules/file-parsers/domain/imp06-encoding.test.ts, apps/api/src/modules/file-parsers/domain/imp06-table.test.ts, apps/api/src/modules/file-parsers/domain/imp06-format.test.ts, apps/api/src/modules/file-parsers/application/imp06-read-file.test.ts, apps/api/src/modules/file-parsers/application/imp06-xlsx-limits.test.ts, apps/api/src/modules/import-recipes/domain/imp06-recipe-schema.test.ts, apps/api/src/modules/import-recipes/application/imp06-validate-recipe.test.ts, apps/api/src/modules/file-parsers/domain/sec602-safe-pattern.test.ts, apps/api/src/modules/file-parsers/domain/sec602-table.test.ts, apps/api/src/modules/file-parsers/domain/sec602-format.test.ts, apps/api/src/modules/import-recipes/application/sec602-validate-recipe.test.ts, apps/api/src/modules/import-recipes/domain/imp06-recipe-text.test.ts, apps/api/test/imp06-import-recipes.it.test.ts, apps/api/test/sec608-import-recipes.it.test.ts, apps/api/src/modules/file-parsers/domain/imp06-alternatives.test.ts, apps/api/src/modules/file-parsers/adapters/isolation/imp06-parse-worker.test.ts, apps/api/src/modules/file-parsers/sec607-parse-worker-only.test.ts, apps/api/src/modules/file-parsers/adapters/isolation/sec619-parse-result-bound.test.ts, apps/api/src/modules/file-parsers/sec619-reader-parts-guard.test.ts, apps/api/src/modules/file-parsers/domain/imp06-followups.test.ts, apps/api/src/modules/file-parsers/domain/sec619-header-bound.test.ts, apps/api/src/modules/file-parsers/domain/imp06-account-binding.test.ts, apps/api/test/imp06-account-binding.it.test.ts, apps/api/src/modules/file-parsers/application/imp06-account-skipped-rows.test.ts, apps/api/src/modules/file-parsers/adapters/isolation/sec630-opener-paths.test.ts, apps/api/test/imp01-parse-step.it.test.ts, apps/api/src/modules/file-parsers/adapters/isolation/sec624-parse-concurrency.test.ts, apps/api/src/modules/file-parsers/application/imp06-recipe-rules.test.ts, apps/api/src/modules/import-recipes/application/imp06-recipe-rules.test.ts, apps/api/src/modules/import-recipes/application/imp06-quality-gate.test.ts, apps/api/src/modules/file-parsers/domain/imp06-calendars.test.ts, apps/api/src/modules/file-parsers/application/imp06-v2-tails.test.ts
 
 **Мета.** Як користувач, чий файл розпізнано неправильно, я хочу, щоб усі рішення рушія можна було описати і виправити зрозумілими правилами (рецептом), щоб наступні файли того самого формату читались правильно.
@@ -43,6 +51,7 @@
    - [лише PoC] файл: кодування (за BOM; UTF-8; UTF-16 без BOM; Windows-1251; Windows-1252; CP866; KOI8-U; інші кодування — з PoC v2, рішення ведучого 2026-11-12), роздільник, лапки, аркуш, кількість рядків для пропуску, рядок заголовка, кількість рядків підсумку, шаблон рядка підсумку;
    - [PoC v2] файл: кодування (за BOM; UTF-8; UTF-16 без BOM; Windows-1250…1258; ISO-8859-x; KOI8-U; KOI8-R; CP866), роздільник, лапки, аркуш, кількість рядків для пропуску, рядок заголовка, кількість рядків підсумку, шаблон рядка підсумку;
    - [PoC] ролі колонок (дата, дата валютування, сума, дебет, кредит, залишок, валюта, опис, контрагент, референс, статус, ігнорувати тощо);
+#. [main-flows] Рецепт розбору має ролі колонок: дата, дата валютування, сума, дебет, кредит, залишок, валюта, опис, контрагент, референс, статус, рахунок, категорія, підкатегорія, позначка переказу, нотатка, теги, ігнорувати тощо. Значення колонок рахунку, категорії, нотатки й тегів читаються з файлу. Для виписки з відповіддю «Категорії банку» колонку категорії прочитано, але не перенесено.
    - [PoC] дати: формат або порядок (день-місяць-рік, місяць-день-рік, рік-місяць-день), базовий рік;
    - [PoC] числа: десятковий роздільник, роздільник тисяч, тлумачення неоднозначних цілих, словник символів валют;
    - [PoC] знак: автоматично, як надруковано, перевернути, за колонкою-позначкою (значення «вихід» і «вхід»);
@@ -104,6 +113,8 @@
 #. [MVP] **Given** рецепт для MT940-файлу з правилами колонок **When** його застосовано **Then** результат повідомляє, що правила не застосовні до формату.
 #. [PoC v2] **Given** експорт журналу ордерів брокера **When** файл розібрано **Then** рядки мають позначку «не виписка руху коштів» і йдуть на перегляд.
 #. [PoC] **Given** правила для кожного аспекту — кодування, роздільник, рядок заголовка, пропуск підсумків, ролі колонок, формат дат і чисел, знак, валюта, прив'язка до рахунку, фільтри, витяг полів **When** кожне застосовано до тестового файлу **Then** результат змінюється саме так, як описує правило.
+#. [main-flows] **Given** XLSX з колонками «Дата», «Сума», «Рахунок», «Категорія», «Нотатка» **When** файл розібрано **Then** ролі колонок — дата, сума, рахунок, категорія, нотатка. Рядок «Сільпо, −1 284,60 ₴, 2 лист. 2025 р.» має рахунок, категорію і нотатку з файлу.
+#. [main-flows] **Given** XLSX з аркушами «2023», «2024», «2025» з однаковими колонками і аркушем «Зведення» з формулами **When** файл розібрано **Then** рядки трьох аркушів прочитано як одну таблицю, а «Зведення» пропущено з причиною.
 #. [PoC] **Given** CSV у кодуванні Windows-1251 без BOM з українськими заголовками **When** файл розібрано **Then** обрано Windows-1251, текст без зіпсованих символів, а альтернативи кодування показані з оцінками.
 #. [PoC v2] **Given** точність профілів на контрольній вибірці 94 %, а в попередньому релізі — 95 % **When** виконано регресійний прогін **Then** перевірка якості не пройдена.
 

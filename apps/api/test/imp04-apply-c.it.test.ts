@@ -765,7 +765,7 @@ describe("IMP-01@PoC FR 16, IMP-04@PoC FR 6 (security review of #1143): a row «
     return done;
   }
 
-  it("IMP-01@PoC v2 FR 16: the «в обробці» row is no longer «в обробці» between the plan and the write — no reversal; the row is counted unlinked and the posted one stays in the balance", async () => {
+  it("IMP-01@PoC FR 16: the «в обробці» row is no longer «в обробці» between the plan and the write — no reversal; the row is counted unlinked and the posted one stays in the balance", async () => {
     const space = await newSpace();
     const { held } = await firstApplied(space);
     const second = await parsedBatch(space, "kviten.csv", withStatus("08.04.2026", "-30.00", "Невдала"));
@@ -779,7 +779,7 @@ describe("IMP-01@PoC FR 16, IMP-04@PoC FR 6 (security review of #1143): a row «
     expect(await liveEntries(space.householdId, held.id)).toBe(1);
   });
 
-  it("IMP-01@PoC v2 FR 16: the amount of the «в обробці» row changes between the plan and the write — no reversal of a row that is not the one compared", async () => {
+  it("IMP-01@PoC FR 16: the amount of the «в обробці» row changes between the plan and the write — no reversal of a row that is not the one compared", async () => {
     const space = await newSpace();
     const { held } = await firstApplied(space);
     const second = await parsedBatch(space, "kviten.csv", withStatus("08.04.2026", "-30.00", "Невдала"));
