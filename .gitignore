@@ -48,3 +48,5 @@ test-results/
 /board-map-out/
 # B1: the output of tools/screenshots/batch-register.mjs (generated, never committed)
 /batch-register-out/
+# Agent worktrees made by Claude Code inside the checkout (never committed)
+/.claude/worktrees/
