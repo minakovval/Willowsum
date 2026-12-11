@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-11T22:47:25.086Z",
-  "sha": "fe21f7d6289959d850bf4434a3c17d33c1a35b22",
+  "generatedAt": "2026-12-11T22:55:11.061Z",
+  "sha": "cd216f69dc4e6d0cb21ee4f9496fee98fad36948",
   "releases": [
     {
       "release": "PoC",
@@ -29,11 +29,11 @@
       "slices": 6,
       "FR": {
         "covered": 0,
-        "total": 26
+        "total": 21
       },
       "AC": {
         "covered": 0,
-        "total": 63
+        "total": 71
       },
       "EC": {
         "covered": 0,
@@ -41,7 +41,7 @@
       },
       "items": {
         "covered": 0,
-        "total": 91
+        "total": 94
       }
     },
     {
