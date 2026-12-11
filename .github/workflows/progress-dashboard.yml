@@ -26,7 +26,8 @@ name: Progress dashboard
 # owner opens (or that gets the label) with the page's marker also rebuilds the page from main. Only the repository
 # owner's issues with the marker start a build (the repository is public: anyone else's issue starts nothing), and no
 # value of the issue reaches a shell; the build reads the issues itself through the API, as on a push.
-# Owner, 2026-12-11 (PRC-02, request relayed by the dashboard session): the page rebuilds hourly and when an owner answer is closed or reopened, so stuck-PR ages and owner questions do not go stale between merges.
+# Lead, 2026-12-11 (PRC-02; requested by the dashboard session, not by the owner directly): the page rebuilds hourly
+# and when an owner answer is closed or reopened, so stuck-PR ages and owner questions do not go stale between merges.
 # Schedule: `cron: '17 * * * *'` (off the top of the hour, when scheduled runs are delayed most). A scheduled run always
 # uses the default branch, so github.ref is refs/heads/main and the `if:` below passes it (event_name is 'schedule', so
 # `github.event_name != 'issues'` is true; the issue filter applies to issues events only; GitHub docs, «Events that
