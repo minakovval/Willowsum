@@ -424,6 +424,11 @@
   margin: 0;
 }
 
+/* The loading status of a select or date field (its Skeleton): the same, without the -1px margin. */
+.ws-select > .ws-visually-hidden {
+  margin: 0;
+}
+
 /* The reason a control is disabled, beside it (DS-06 AC7; a form row, a dialog note — not a button): ordinary readable text. */
 .ws-disabled-reason {
   color: var(--ws-ink-muted);
@@ -3019,6 +3024,8 @@ button.ws-stepper-step[aria-disabled="true"] {
 
 /* The typed date: the frame is the 40 px control, the input inside it has no frame of its own. */
 .ws-date-frame {
+  /* No border fade: a colour that is still moving after a token change reads as a hard-coded one to the U1 check. */
+  transition: none;
   cursor: text;
   padding-inline-end: var(--ws-space-3);
 }
