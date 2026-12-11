@@ -755,3 +755,17 @@
 .bud-recurring-status .ws-status {
   white-space: normal;
 }
+
+/* UX-09@PoC item 3: the control row of a tab of «Бюджет» sits under the tab row (layout only). */
+.bud-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-3);
+  margin-block-end: var(--ws-space-4);
+}
+
+.plan-subtitle,
+.cmp-subtitle {
+  margin-block: 0 var(--ws-space-3);
+}

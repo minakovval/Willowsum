@@ -14,7 +14,7 @@ import {
   Icon,
   ListPanelTemplate,
   MenuButton,
-  PageTabs,
+  PageHeaderTemplate,
   Pagination,
   SelectionBar,
   Table,
@@ -28,7 +28,7 @@ import { ListParams } from "./ListParams.tsx";
 import { useSavedSort, useSortKey } from "./sortStore.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { EmptyState } from "../pages/SectionPage.tsx";
-import { useRuleCount } from "../rules/api.ts";
+import { RulesPanel } from "../rules/RulesPage.tsx";
 import {
   childPath,
   IMPORT_WIZARD_PATH,
@@ -75,7 +75,7 @@ import {
 import "./transactions.css";
 import "./transactionDetail.css";
 
-export type TransactionsTab = "list" | "review" | "pairs";
+export type TransactionsTab = "list" | "review" | "pairs" | "rules";
 
 /** How long the search waits after the last key before it asks the server. */
 const SEARCH_DELAY_MS = 300;
@@ -103,7 +103,7 @@ export function TransactionsPage({
 }) {
   const t = useT();
   const title = t(TRANSACTIONS.label);
-  useDocumentTitle(title);
+  useDocumentTitle(tab === "rules" ? t("rules.title") : title);
   const [adding, setAdding] = useState(newTransaction);
   const [created, setCreated] = useState(0);
   const counts = useTabCounts();
@@ -127,32 +127,52 @@ export function TransactionsPage({
       label: pairs ? t("tx.tab.pairsCount", { count: pairs }) : t("tx.tab.pairs"),
       href: hrefFor(childPath("pairs")),
     },
+    { id: "rules", label: t("tx.tab.rules"), href: hrefFor(childPath("rules")) },
+  ];
+  // UX-09 № 32: «Історія імпорту» is in «…» (two items, so it is the menu, not a lone button — CMP-61 AC11).
+  const more: MenuItem[] = [
+    {
+      id: "history",
+      label: t("action.importHistory"),
+      icon: "documents",
+      href: hrefFor(childPath("importHistory")),
+    },
+    {
+      id: "templates",
+      label: t("action.importTemplates"),
+      icon: "list",
+      href: hrefFor(childPath("importTemplates")),
+    },
   ];
   return (
     <AppLayout sectionId="money" pageId={TRANSACTIONS.id}>
-      <div className="app-page-head">
-        <h1>{title}</h1>
-        <div className="app-page-actions">
-          <Button icon="upload" label={t("action.importStatement")} href={hrefFor(IMPORT_WIZARD_PATH)} />
-          <Button
-            variant="tonal"
-            // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
-            icon="plus"
-            label={t("newTx.title")}
-            onClick={() => setAdding(true)}
-          />
-          <MoreMenu />
-        </div>
-      </div>
-      <PageTabs label={t("tx.tabs")} tabs={tabs} selected={tab} panelId="tx-panel">
+      <PageHeaderTemplate
+        title={title}
+        actions={
+          <>
+            <Button icon="upload" label={t("action.importStatement")} href={hrefFor(IMPORT_WIZARD_PATH)} />
+            <Button
+              variant="tonal"
+              // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+              icon="plus"
+              label={t("newTx.title")}
+              onClick={() => setAdding(true)}
+            />
+          </>
+        }
+        more={more}
+        tabs={{ label: t("tx.tabs"), items: tabs, selected: tab, panelId: "tx-panel" }}
+      >
         {tab === "list" ? (
           <TransactionsList key={created} onAdd={() => setAdding(true)} />
         ) : tab === "review" ? (
           <ReviewQueue />
-        ) : (
+        ) : tab === "pairs" ? (
           <PairsPanel onCount={setPairsLive} />
+        ) : (
+          <RulesPanel />
         )}
-      </PageTabs>
+      </PageHeaderTemplate>
       <DeletedToast onRestored={() => setCreated((n) => n + 1)} />
       <NewTransactionDialog open={adding} onClose={close} onCreated={() => setCreated((n) => n + 1)} />
     </AppLayout>
@@ -521,42 +541,6 @@ function Totals({ summary }: { summary: ListSummary }) {
  * FIN-03@PoC FR 21: the last button of the header row, «…» → «Історія імпорту» and (BUD-14@PoC FR 4) «Правила категорій»
  * (S-197; the item shows the number of rules, and is not offered while the function is switched off for the space).
  */
-function MoreMenu() {
-  const t = useT();
-  const count = useRuleCount();
-  const items: MenuItem[] = [
-    {
-      id: "history",
-      label: t("action.importHistory"),
-      icon: "documents",
-      href: hrefFor(childPath("importHistory")),
-    },
-    ...(count === "off"
-      ? []
-      : [
-          {
-            id: "rules",
-            label: count === null ? t("rules.menu.item") : t("rules.menu.itemCount", { count }),
-            icon: "list" as const,
-            href: hrefFor(childPath("rules")),
-          },
-        ]),
-  ];
-  return (
-    <MenuButton
-      menuLabel={t("rules.menu.label")}
-      ariaLabel={t("rules.menu.label")}
-      title={t("rules.menu.label")}
-      placement="down"
-      align="end"
-      className="ws-icon-button"
-      items={items}
-    >
-      <Icon name="more" size={16} inButton />
-    </MenuButton>
-  );
-}
-
 /** FIN-03@PoC AC19: «Транзакцій ще немає» with «Імпортувати виписку» and «Додати вручну». */
 function ListEmpty({ onAdd }: { onAdd: () => void }) {
   const t = useT();
