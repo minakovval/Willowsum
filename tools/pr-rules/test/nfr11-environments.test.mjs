@@ -153,7 +153,10 @@ test('NFR-11@PoC FR 5: merging does not deploy — no workflow reacts to a push 
 test('NFR-11@PoC FR 9: releases follow the owner — no scheduled or weekly release job, no DORA metrics in this release', () => {
   for (const w of WORKFLOWS) {
     const text = noComments(read(w));
-    if (/^\s*schedule:/m.test(text)) assert.doesNotMatch(text, /release|deploy|dora/i, `${w} has a scheduled release`);
+    // A CLI option that only names a Markdown or JSON data file (`--releases docs/plans/releases.md`) is input to a
+    // report, not a release step; strip it before looking for release words.
+    const steps = text.replace(/--[\w-]+[ =]\S+\/\S+\.(?:md|json)\b/g, '');
+    if (/^\s*schedule:/m.test(text)) assert.doesNotMatch(steps, /release|deploy|dora/i, `${w} has a scheduled release`);
     assert.doesNotMatch(text, /\bdora\b/i, w);
   }
 });
