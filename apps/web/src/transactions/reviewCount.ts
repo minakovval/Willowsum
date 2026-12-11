@@ -9,6 +9,12 @@ import { outcome, useAuthApi } from "../auth/api.ts";
  * the tab then shows its name only and the menu no number.
  */
 let count: number | null = null;
+/** FR 15: the money still to review in the currency of the space (`null`: none could be converted, or not read). */
+export interface ReviewSum {
+  readonly amount: string;
+  readonly currency: string;
+}
+let sum: ReviewSum | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
@@ -21,6 +27,11 @@ export function setReviewCount(next: number | null): void {
 /** Reads the number again from the server (after an action in the queue). */
 export async function refreshReviewCount(api: ApiClient): Promise<number | null> {
   const o = await outcome(api.GET("/v1/transaction-review"));
+  const total = o.ok ? (o.data.unreviewed?.total ?? null) : null;
+  if (total?.amount !== sum?.amount || total?.currency !== sum?.currency) {
+    sum = total;
+    emit();
+  }
   setReviewCount(o.ok ? o.data.count : null);
   return o.ok ? o.data.count : null;
 }
@@ -28,6 +39,18 @@ export async function refreshReviewCount(api: ApiClient): Promise<number | null>
 /** For tests: forget the number. */
 export function resetReviewCount(): void {
   count = null;
+  sum = null;
+}
+
+/** FR 15: «лишилось N на <сума>» — the sum read with the number; `null` while there is none. */
+export function useReviewSum(): ReviewSum | null {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => sum,
+  );
 }
 
 /** The number, read once when the screen that shows it opens (`enabled`). */
