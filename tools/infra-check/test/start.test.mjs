@@ -61,7 +61,7 @@ test('C2b: the files bucket and its lifecycle rules wait for the owner root (own
   const variables = fs.readFileSync(path.join(START_DIR, 'variables.tf'), 'utf8');
   assert.match(/variable "owner_iam_applied"\s*\{([^]*?)\n\}/.exec(variables)?.[1] ?? '', /default\s*=\s*false/);
   assert.equal(envVars.production.owner_iam_applied, undefined, 'tfvars parser reads numbers and strings only; checked as text below');
-  assert.match(fs.readFileSync(path.join(START_DIR, 'env/production.tfvars'), 'utf8'), /^owner_iam_applied\s*=\s*false\s*$/m, 'false until the owner has applied the owner root');
+  assert.match(fs.readFileSync(path.join(START_DIR, 'env/production.tfvars'), 'utf8'), /^owner_iam_applied\s*=\s*true\s*$/m, 'true: the owner applied the owner root on 2026-12-10');
   const gated = [['oci_objectstorage_bucket', 'files', /count\s*=\s*var\.owner_iam_applied \? 1 : 0/], ['oci_objectstorage_object_lifecycle_policy', 'files', /count\s*=\s*var\.owner_iam_applied \? 1 : 0/], ['oci_objectstorage_object_lifecycle_policy', 'backups', /for_each\s*=\s*var\.owner_iam_applied \?/]];
   for (const [type, name, re] of gated) assert.match(resources(type).find((r) => r.labels[1] === name).body, re, `${type}.${name}`);
   for (const name of ['backups', 'secrets_backup']) assert.doesNotMatch(resources('oci_objectstorage_bucket').find((r) => r.labels[1] === name).body, /owner_iam_applied/, `${name} does not wait`);

@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useT, type MessageKey } from "@willowsum/i18n";
-import { Button, Skeleton } from "@willowsum/ui";
+import { Button, Dialog, IconButton, Skeleton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { TextField } from "../auth/fields.tsx";
+import type { Failure } from "../auth/failure.ts";
+import { ValueRow } from "../settings/ValueRow.tsx";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { EmptyState } from "../pages/SectionPage.tsx";
 import { SETTINGS_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { publishSpace, useSpace, type Space } from "./api.ts";
+import "../settings/settings.css";
 import "./space.css";
 
 /**
@@ -47,8 +50,7 @@ export function SpaceSettingsPage() {
           <LoadError supportId={state.supportId} retry={retry} />
         ) : (
           <>
-            <NameCard space={state.space} />
-            <CurrencyCard currency={state.space.reportingCurrency} />
+            <SpaceCard space={state.space} />
           </>
         )}
       </div>
@@ -72,25 +74,28 @@ function checkName(value: string): MessageKey | null {
   return null;
 }
 
-type Failure = { readonly key: MessageKey; readonly code?: string | undefined };
-
-/** ACC-08@PoC FR 5, AC5: the one field of the section, «Скасувати» and «Зберегти». */
-function NameCard({ space }: { space: Space }) {
+/**
+ * Е-4, Е-5 (board ScreenSettings): one card with two rows in one grid. «Назва простору» ends with a pencil that opens
+ * the dialog «Змінити назву простору» (ACC-08@PoC FR 5, AC5); «Валюта звітності» is a row without a pencil — EUR with
+ * the explanation under it, nothing to change in this release (ACC-06@PoC FR 1, FR 2, AC2).
+ */
+function SpaceCard({ space }: { space: Space }) {
   const t = useT();
   const api = useAuthApi();
   const [saved, setSaved] = useState(space.name);
   const [value, setValue] = useState(space.name);
+  const [open, setOpen] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
   const [focusError, setFocusError] = useState(0);
   const busy = useRef(false);
-  const formRef = useRef<HTMLFormElement>(null);
+  const bodyRef = useRef<HTMLFormElement>(null);
 
   // After the render that marks the field, focus moves to it (the error is its description).
   useEffect(() => {
-    if (focusError > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (focusError > 0) bodyRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [focusError]);
 
   const invalid = (key: MessageKey) => {
@@ -98,8 +103,16 @@ function NameCard({ space }: { space: Space }) {
     setFocusError((n) => n + 1);
   };
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const close = () => {
+    if (busy.current) return;
+    setOpen(false);
+    setValue(saved);
+    setError(null);
+    setFailure(null);
+  };
+
+  const submit = async (event?: FormEvent) => {
+    event?.preventDefault();
     if (busy.current) return;
     setFailure(null);
     setDone(false);
@@ -118,6 +131,7 @@ function NameCard({ space }: { space: Space }) {
       publishSpace(api, o.data);
       setSaved(o.data.name);
       setValue(o.data.name);
+      setOpen(false);
       setDone(true);
     } else if (o.kind === "problem" && o.problem.code === "VALIDATION_FAILED") {
       invalid("space.name.error.invalid");
@@ -131,72 +145,74 @@ function NameCard({ space }: { space: Space }) {
     }
   };
 
-  const cancel = () => {
-    setValue(saved);
-    setError(null);
-    setFailure(null);
-    setDone(false);
-  };
-
   return (
-    <section className="ws-card space-card" aria-labelledby="space-name-title">
-      <h2 id="space-name-title" className="space-card-title">
-        {t("space.name.title")}
-      </h2>
-      <form ref={formRef} className="auth-form" noValidate onSubmit={(e) => void submit(e)}>
-        <TextField
+    <section className="ws-card space-card" aria-label={t("space.title")}>
+      <dl className="value-rows">
+        <ValueRow
           label={t("space.name.label")}
-          name="spaceName"
-          autoComplete="off"
-          required
-          value={value}
-          onChange={(next) => {
-            setValue(next);
-            setError(null);
-            setDone(false);
-          }}
-          error={error ? t(error) : null}
-          hint={t("space.name.hint", { count: String(lengthOf(value)), max: String(NAME_MAX) })}
-        />
-        {failure ? (
-          <div className="space-failure" role="alert">
-            <p>{t(failure.key)}</p>
-            {failure.code ? (
-              <p className="ws-muted">{t("space.error.code", { code: failure.code })}</p>
-            ) : null}
-          </div>
-        ) : null}
-        <div className="space-actions">
-          <p role="status" className="space-saved">
-            {done ? t("space.name.saved") : ""}
-          </p>
-          <Button label={t("space.name.cancel")} onClick={cancel} />
-          <Button
-            label={t(saving ? "space.name.saving" : "space.name.save")}
-            variant="primary"
-            type="submit"
-            disabled={saving}
-          />
-        </div>
-      </form>
-    </section>
-  );
-}
-
-/** ACC-06@PoC FR 1, FR 2: the reporting currency, read only — no control chooses it in this release. */
-function CurrencyCard({ currency }: { currency: string }) {
-  const t = useT();
-  return (
-    <section className="ws-card space-card" aria-labelledby="space-currency-title">
-      <h2 id="space-currency-title" className="space-card-title">
-        {t("space.currency.title")}
-      </h2>
-      <dl className="space-facts">
-        <div>
-          <dt>{t("space.currency.label")}</dt>
-          <dd>{t("space.currency.value", { currency })}</dd>
-        </div>
+          note={t("space.name.note")}
+          action={
+            <IconButton
+              icon="edit"
+              label={t("space.name.change")}
+              onClick={() => {
+                setDone(false);
+                setOpen(true);
+              }}
+            />
+          }
+        >
+          {saved}
+        </ValueRow>
+        <ValueRow label={t("space.currency.label")} note={t("space.currency.note")}>
+          {space.reportingCurrency}
+        </ValueRow>
       </dl>
+      <p role="status" className="space-saved">
+        {done ? t("space.name.saved") : ""}
+      </p>
+      <Dialog
+        open={open}
+        onClose={close}
+        title={t("space.name.change")}
+        closeLabel={t("shell.close")}
+        align="start"
+        bar="form"
+        busy={saving}
+        error={
+          failure ? (
+            <>
+              {t(failure.key)}
+              {failure.code ? ` · ${t("space.error.code", { code: failure.code })}` : null}
+            </>
+          ) : undefined
+        }
+        actions={[
+          { label: t("space.name.cancel"), onClick: close, variant: "quiet" },
+          {
+            label: t("space.name.submit"),
+            busyLabel: t("space.name.saving"),
+            onClick: () => void submit(),
+            variant: "primary",
+          },
+        ]}
+      >
+        <form ref={bodyRef} noValidate onSubmit={(e) => void submit(e)}>
+          <TextField
+            label={t("space.name.label")}
+            name="spaceName"
+            autoComplete="off"
+            required
+            value={value}
+            onChange={(next) => {
+              setValue(next);
+              setError(null);
+            }}
+            error={error ? t(error) : null}
+            hint={t("space.name.hint", { count: String(lengthOf(value)), max: String(NAME_MAX) })}
+          />
+        </form>
+      </Dialog>
     </section>
   );
 }

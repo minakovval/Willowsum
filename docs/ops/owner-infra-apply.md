@@ -4,7 +4,7 @@
 
 Рішення власника (2026-12-10): схвалено «все як радиш» … 2 (а) — розділити `infra/start` на два корені в окремому PR C2b до першого `apply` ([#1404](https://github.com/minakovval/Willowsum/pull/1404), [#1413](https://github.com/minakovval/Willowsum/issues/1413)). Журнал: [`2026-12-10-c2b-two-roots.md`](../decisions/log/2026-12-10-c2b-two-roots.md).
 
-**Нічого ще не застосовано до хмари.** Ні `infra/start`, ні `infra/start-owner` ніколи не запускали (`plan`/`apply`/`import`); стану немає, тому переносу ресурсів між станами (`moved`/`removed`) не треба: ресурси просто змінили папку. Цей файл — інструкція на майбутнє; виконує її власник сам, на своєму комп'ютері, у власному терміналі. Консольна частина (відро стану власника, окремий користувач, ключ S3) — браузерне завдання [06](browser-tasks/06-oci-owner-state-bucket.md); решта кроків — у терміналі власника.
+**Стан (2026-12-10):** власник застосував `infra/start-owner` близько 23:54 UTC: бюджет, його 3 правила сповіщень і квоту імпортовано; додано динамічну групу сервера й політики сервера та сервісів; 0 знищено; повторний `plan` — «No changes». Тому в `production.tfvars` `owner_iam_applied = true` (крок 3, окремий PR). Переносу ресурсів між станами (`moved`/`removed`) не треба: ресурси просто змінили папку. Нижче інструкція; виконує її власник сам, на своєму комп'ютері, у власному терміналі. Консольна частина (відро стану власника, окремий користувач, ключ S3) — браузерне завдання [06](browser-tasks/06-oci-owner-state-bucket.md); решта кроків — у терміналі власника.
 
 ## Що де
 
@@ -38,6 +38,8 @@
    ```
    (після кожної команди встав значення з менеджера паролів і натисни Enter), далі
    `tofu init -lockfile=readonly -backend-config=env/production.s3.tfbackend`.
+   - Ключ-фраза — не менше 16 символів: `pbkdf2` коротшу відхиляє (вище вже просимо 32).
+   - Customer secret key має 44 символи; обрізане вставлення дає 403 `SignatureDoesNotMatch`.
 5. **Імпорт** (бюджет, три правила сповіщень і квота вже існують, їх імпортують, а не створюють; ID беруться з консолі: бюджет і правила — Billing → Budgets, квота — Governance → Quotas; формат за документацією провайдера oci 9.11.0). Спершу порівняй `quota_statements` у `env/production.tfvars` (9 тверджень, порядок і регістр) з реальним текстом квоти в консолі. Далі, з каталогу `infra/start-owner`, кожну команду з `-var-file=env/production.tfvars`:
    - `tofu import -var-file=env/production.tfvars 'oci_budget_budget.monthly' '<OCID бюджету>'`
    - `tofu import -var-file=env/production.tfvars 'oci_budget_alert_rule.rules["actual_1"]' 'budgets/<OCID бюджету>/alertRules/<OCID правила>'` (правило `alertrule20261210134740`, ACTUAL 1 %)

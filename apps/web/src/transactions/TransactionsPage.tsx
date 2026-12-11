@@ -549,7 +549,7 @@ function MoreMenu() {
       className="ws-icon-button"
       items={items}
     >
-      <Icon name="more" size={20} inButton />
+      <Icon name="more" size={16} inButton />
     </MenuButton>
   );
 }
