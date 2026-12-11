@@ -70,7 +70,7 @@ describe("shell styles", () => {
     expect(rule(".ws-menu-item")).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
   });
 
-  it("CMP-69@PoC AC12 (П-4): the group label is a small ink-muted caption in capitals; groups are separated by a thin line in the rail", () => {
+  it("CMP-69@PoC AC7 (П-4): the group label is a small ink-muted caption in capitals; groups are separated by a thin line in the rail", () => {
     const group = rule(".ws-nav-group");
     expect(group).toMatch(/color:\s*var\(--ws-ink-muted\)/);
     expect(group).toMatch(/text-transform:\s*uppercase/);

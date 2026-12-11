@@ -132,7 +132,7 @@ describe("UX-09@PoC navigation", () => {
     }
   });
 
-  it("UX-09 AC2 / CMP-69 AC3, AC12 (П-4): a group label is not a link and nothing folds; the current page pressed again returns to its root and scrolls up", () => {
+  it("UX-09 AC2 / CMP-69 AC3, AC7 (П-4): a group label is not a link and nothing folds; the current page pressed again returns to its root and scrolls up", () => {
     window.location.hash = "#/money/accounts";
     render(<App />);
     expect(h1()).toBe("Рахунки");

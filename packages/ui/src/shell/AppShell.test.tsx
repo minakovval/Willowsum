@@ -54,7 +54,7 @@ describe("AppShell (CMP-69@PoC)", () => {
     expect(within(nav).getByText("Гроші").closest("a, button")).toBeNull();
   });
 
-  it("CMP-69@PoC AC12 / UX-09@PoC FR 14: every page of every section is listed at all times — nothing folds when another page opens", () => {
+  it("CMP-69@PoC AC7 / UX-09@PoC FR 14: every page of every section is listed at all times — nothing folds when another page opens", () => {
     const { rerender } = renderShell({ currentSectionId: "planning", currentPageId: "budget" });
     const nav = () => screen.getByRole("navigation", { name: "Основна навігація" });
     const names = () =>
@@ -84,7 +84,7 @@ describe("AppShell (CMP-69@PoC)", () => {
     expect(within(nav()).getByRole("link", { name: "Рахунки" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("CMP-69@PoC AC12: the group label is a small caption without an icon, and its list is named by it", () => {
+  it("CMP-69@PoC AC7: the group label is a small caption without an icon, and its list is named by it", () => {
     renderShell({ currentSectionId: "money", currentPageId: "accounts" });
     const label = screen.getByText("Гроші");
     expect(label.querySelector("svg")).toBeNull();
