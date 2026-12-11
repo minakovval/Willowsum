@@ -1,3 +1,4 @@
+import { noVault } from "./no-vault.ts";
 import { hkdfSync, randomBytes, createDecipheriv } from "node:crypto";
 import {
   chmodSync,
@@ -133,7 +134,7 @@ describe("NFR-01@PoC FR 2: the installation's random master key in a file", () =
     expect(configError({ WS_KMS_KEY_FILE: slashKey })?.variables).toEqual(["WS_KMS_KEY_FILE"]);
     expect(configError({ WS_KMS_KEY_FILE: `${"B".repeat(43)}=` })?.variables).toEqual(["WS_KMS_KEY_FILE"]);
     // Another installation's file with the same environment does not open this wrap.
-    const other = keyManagement("test", () => ({}), {
+    const other = keyManagement("test", noVault, {
       deployed: false,
       ...loadConfig({ ...env, WS_KMS_KEY_FILE: fresh() }, "worker", ["identity"]).kms,
     });
@@ -251,7 +252,7 @@ describe("NFR-01@PoC criterion «Шифрування при зберіганн�
   it("NFR-01@PoC criterion «Шифрування при зберіганні»: WS_REAL_DATA=true without a key file does not start (every role)", () => {
     for (const role of ["api", "worker", "scheduler"])
       expect(configError({ WS_REAL_DATA: "true" }, role)?.variables).toContain("WS_KMS_KEY_FILE");
-    expect(() => keyManagement("test", () => ({}), { deployed: false, realData: true })).toThrow(
+    expect(() => keyManagement("test", noVault, { deployed: false, realData: true })).toThrow(
       RealDataKmsError,
     );
   });
@@ -261,7 +262,7 @@ describe("NFR-01@PoC criterion «Шифрування при зберіганн�
     const config = loadConfig({ ...base, WS_REAL_DATA: "true", WS_KMS_KEY_FILE: file }, "worker", [
       "identity",
     ]);
-    const kms = keyManagement(config.providerMode, () => ({}), { deployed: config.deployed, ...config.kms });
+    const kms = keyManagement(config.providerMode, noVault, { deployed: config.deployed, ...config.kms });
     expect(await kms.currentVersion()).toBe("inst-1");
     expect(isFixedLabelVersion((await kms.wrap(randomBytes(32), { space: SPACE })).masterKeyVersion)).toBe(
       false,
@@ -271,7 +272,7 @@ describe("NFR-01@PoC criterion «Шифрування при зберіганн�
   it("NFR-01@PoC criterion «Шифрування при зберіганні»: the fixed-label key stays for tests and CI (no real-data mark)", async () => {
     const config = loadConfig(base, "worker", ["identity"]);
     expect(config.kms).toEqual({ realData: false });
-    const kms = keyManagement(config.providerMode, () => ({}), { deployed: false, ...config.kms });
+    const kms = keyManagement(config.providerMode, noVault, { deployed: false, ...config.kms });
     expect(await kms.currentVersion()).toBe("local-1");
   });
 
@@ -287,9 +288,9 @@ describe("NFR-01@PoC criterion «Шифрування при зберіганн�
     const file = fresh();
     fileKeyManagement({ file });
     chmodSync(file, 0o666);
-    expect(() =>
-      keyManagement("test", () => ({}), { deployed: false, realData: true, keyFile: file }),
-    ).toThrow(KmsKeyFileError);
+    expect(() => keyManagement("test", noVault, { deployed: false, realData: true, keyFile: file })).toThrow(
+      KmsKeyFileError,
+    );
   });
 });
 
@@ -297,7 +298,7 @@ describe("NFR-01@PoC FR 2: only the checked re-wrap step makes a key file (revie
   it("NFR-01@PoC FR 2: a process (createKeyFile: false) with a missing key file does not start and makes no file", () => {
     const file = fresh();
     expect(() =>
-      keyManagement("test", () => ({}), {
+      keyManagement("test", noVault, {
         deployed: false,
         realData: true,
         keyFile: file,
@@ -308,7 +309,7 @@ describe("NFR-01@PoC FR 2: only the checked re-wrap step makes a key file (revie
     // The re-wrap step (create allowed) makes it; then the process opens it.
     fileKeyManagement({ file });
     expect(() =>
-      keyManagement("test", () => ({}), {
+      keyManagement("test", noVault, {
         deployed: false,
         realData: true,
         keyFile: file,
@@ -322,13 +323,13 @@ describe("NFR-15@PoC FR 26: the master key only through the KMS port, from the l
   it("NFR-15@PoC FR 26: real data — the installation's random key outside the repository, database and environment", async () => {
     const file = fresh();
     expect(path.relative(REPO, file).startsWith("..")).toBe(true);
-    const kms = keyManagement("test", () => ({}), { deployed: false, realData: true, keyFile: file });
+    const kms = keyManagement("test", noVault, { deployed: false, realData: true, keyFile: file });
     const wrapped = await kms.wrap(randomBytes(32), { space: SPACE });
     expect(unwrapWithFixedLabel(wrapped.masterKeyVersion, wrapped.ciphertext, SPACE)).toBe(false);
   });
 
   it("NFR-15@PoC FR 26: the fixed-label key only for tests and CI: refused for real data", () => {
-    expect(() => keyManagement("test", () => ({}), { deployed: false, realData: true })).toThrow(
+    expect(() => keyManagement("test", noVault, { deployed: false, realData: true })).toThrow(
       /WS_KMS_KEY_FILE/,
     );
   });

@@ -145,7 +145,7 @@ import {
   s3ObjectStorage,
 } from "./platform/adapters/object-storage/index.ts";
 import { mailSender } from "./platform/adapters/mail/index.ts";
-import { ConfigError, loadConfig, type Config } from "./platform/config/config.ts";
+import { ConfigError, loadConfig, requireVault, type Config } from "./platform/config/config.ts";
 import { CONTEXT_ROLE } from "./platform/db/isolation.ts";
 import { ModuleDatabases } from "./platform/db/module-db.ts";
 import { PROBE_ROLE, pendingMigrations, readMigrations } from "./platform/db/migrate.ts";
@@ -193,14 +193,17 @@ try {
 let kms: KeyManagement;
 try {
   // A process never makes the key file: only the checked re-wrap step does (`pnpm local:dev` runs it first).
-  kms = keyManagement(config.providerMode, () => ({}), {
+  kms = keyManagement(config.providerMode, () => requireVault(config), {
     deployed: config.deployed,
-    ...config.kms,
+    realData: config.kms.realData,
+    ...(config.kms.keyFile !== undefined ? { keyFile: config.kms.keyFile } : {}),
     createKeyFile: false,
   });
 } catch (error) {
   console.error(
-    error instanceof KmsKeyFileError || error instanceof RealDataKmsError ? error.message : "KMS error",
+    error instanceof KmsKeyFileError || error instanceof RealDataKmsError || error instanceof ConfigError
+      ? error.message
+      : "KMS error",
   );
   process.exit(1);
 }

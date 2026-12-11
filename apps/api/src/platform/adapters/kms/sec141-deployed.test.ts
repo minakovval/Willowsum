@@ -1,3 +1,4 @@
+import { noVault } from "./no-vault.ts";
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../../config/config.ts";
@@ -28,7 +29,7 @@ describe("sec141: the fixed-label local KMS never runs in a deployed process", (
       );
       expect(config.deployed).toBe(true);
       // The same call main.ts makes, plus the deployment flag the patch adds.
-      const kms = keyManagement(config.providerMode, () => ({}), { deployed: config.deployed });
+      const kms = keyManagement(config.providerMode, noVault, { deployed: config.deployed });
       await expect(kms.currentVersion()).rejects.toMatchObject({ kind: "unavailable" });
       await expect(
         kms.wrap(randomBytes(32), { space: "6f1c2a52-6d0e-4c43-9a43-1f0f5d2b9a10" }),
@@ -40,7 +41,7 @@ describe("sec141: the fixed-label local KMS never runs in a deployed process", (
 
   it("locally the test mode still gets the local KMS", async () => {
     const config = loadConfig(base, "worker", ["identity"]);
-    const kms = keyManagement(config.providerMode, () => ({}), { deployed: config.deployed });
+    const kms = keyManagement(config.providerMode, noVault, { deployed: config.deployed });
     expect(await kms.currentVersion()).toMatch(/^local-\d+$/);
   });
 });

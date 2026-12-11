@@ -137,12 +137,15 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
     // have a category, so their group offers «Запам’ятати»).
     const queue = page.getByRole("list", { name: "Мерчанти в черзі" });
     await expect(queue).toBeVisible();
-    const merchant = (await queue.getByRole("button", { name: /^Сільпо 14 / }).count())
+    // BUD-12 Е-3 (#1503): a merchant is a row; its «Розгорнути групу «<мерчант>»» opens the group, and the row's own
+    // «Підтвердити N» confirms it.
+    const merchant = (await queue.getByRole("button", { name: "Розгорнути групу «Сільпо 14»" }).count())
       ? "Сільпо 14"
       : "Сільпо 12";
-    await queue.getByRole("button", { name: new RegExp(`^${merchant} `) }).click();
-    await page.getByRole("checkbox", { name: new RegExp(`^Запам’ятати: ${merchant} →`) }).check();
-    await page.getByRole("button", { name: /^Підтвердити \d+/ }).click();
+    const row = queue.getByRole("listitem").filter({ hasText: merchant });
+    await row.getByRole("button", { name: `Розгорнути групу «${merchant}»` }).click();
+    await row.getByRole("checkbox", { name: new RegExp(`^Запам’ятати: ${merchant} →`) }).check();
+    await row.getByRole("button", { name: /^Підтвердити \d+/ }).click();
     await expect
       .poll(async () => (await world.api<{ items: unknown[] }>("GET", "/v1/category-rules")).items.length)
       .toBe(1);

@@ -170,6 +170,11 @@ describe("ARC-02: one image, three roles, checked configuration, probes, gracefu
       WS_CAPTCHA_SECRET: "synthetic-synthetic-synthetic",
       WS_MAIL_API_KEY: "synthetic-synthetic-synthetic",
       WS_MAIL_FROM: "Willowsum <no-reply@example.org>",
+      // ARC-06 FR 1, CICD-12 FR 4: a deployed `live` process needs the vault's settings or it stops at start
+      // (config.ts `requireVault`); synthetic values, no call is made at start (the adapter only builds its clients at start; the first call happens on the first key use).
+      WS_KMS_KEY_ID: "ocid1.key.oc1.eu-frankfurt-1.synthetic.abc",
+      WS_KMS_CRYPTO_ENDPOINT: "https://synthetic-crypto.kms.eu-frankfurt-1.oraclecloud.com",
+      WS_KMS_MANAGEMENT_ENDPOINT: "https://synthetic-management.kms.eu-frankfurt-1.oraclecloud.com",
       // ACC-01 FR 16: the family's addresses (synthetic).
       WS_SIGNUP_ALLOWLIST: "olena.synthetic@example.test",
     });

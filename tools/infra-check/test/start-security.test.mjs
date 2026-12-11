@@ -22,7 +22,7 @@ test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files 
   const C = "\\$\\{local\\.compartment\\}";
   const allowed = [
     new RegExp(
-      `^Allow ${S} to use keys in ${C} where target\\.key\\.id = '\\$\\{var\\.master_key_id\\}'$`,
+      `^Allow ${S} to use keys in ${C} where all \\{target\\.key\\.id = '\\$\\{var\\.master_key_id\\}', any \\{request\\.permission = 'KEY_ENCRYPT', request\\.permission = 'KEY_DECRYPT', request\\.permission = 'KEY_READ'\\}\\}$`,
     ),
     new RegExp(
       `^Allow ${S} to manage objects in ${C} where target\\.bucket\\.name = '\\$\\{local\\.bucket_files\\}'$`,
@@ -41,6 +41,21 @@ test("NFR-16 / CICD-12: the server policy grants exactly the key use, the files 
       st.some((s) => re.test(s)),
       `missing: ${re}`,
     );
+});
+
+test("ARC-06 FR 1 / CICD-12 FR 4: the server may only encrypt, decrypt and read the one master key; the storage key and key management stay out of reach", () => {
+  const keyStatements = statementsOf("server").filter((s) => / keys /.test(s));
+  assert.equal(keyStatements.length, 1, "one statement about keys");
+  const [s] = keyStatements;
+  assert.match(s, /target\.key\.id = '\$\{var\.master_key_id\}'/);
+  assert.doesNotMatch(s, /storage_key_id/, "the storage key is for the cloud services, not the server");
+  const permissions = [...s.matchAll(/request\.permission = '([A-Z_]+)'/g)].map((m) => m[1]).sort();
+  assert.deepEqual(permissions, ['KEY_DECRYPT', 'KEY_ENCRYPT', 'KEY_READ']);
+  // No verb that manages keys, vaults or secrets, and no other key permission, anywhere in the server's policy.
+  assert.doesNotMatch(
+    statementsOf("server").join("\n"),
+    /KEY_(DELETE|EXPORT|SIGN|CREATE|IMPORT)|key-family|vault-family|secret-family|manage (keys|vaults)/,
+  );
 });
 
 test("CICD-04: no access policy is tenancy-wide; both live in the IaC compartment", () => {
