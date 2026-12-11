@@ -197,7 +197,7 @@ describe("А2: lead-day and view", () => {
     assert.deepEqual(rec, leadDayRecord("2026-12-03", [
       { model: OPUS, at: 0, usage: usage(400_000, 10) },
       { model: SONNET, at: 0, usage: usage(100_000, 10) },
-    ]));
+    ], { Ведучий: 100 }));
     assert.notEqual(run(["lead-day", `${dir}/lead.jsonl`]).code, 0, "--date is required");
   });
 

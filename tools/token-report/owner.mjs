@@ -10,7 +10,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { collectUsage, grouped, oneDecimal, readSnapshot, UsageError } from "./lib.mjs";
-import { costOf, modelFamily, RECORD_SCHEMA, recordKey, splitTokens, UNKNOWN_MODEL, OWNER_CATEGORIES, REQUIREMENTS_CATEGORY } from "./records.mjs";
+import { costOf, modelFamily, RECORD_SCHEMA, recordKey, splitTokens, SPLIT_KEYS, UNKNOWN_MODEL, OWNER_CATEGORIES, REQUIREMENTS_CATEGORY } from "./records.mjs";
+import { parseLines, readSteps, splitByDay, splitSession } from "./steps.mjs";
 
 export const ISSUE_PATH = "repos/minakovval/Willowsum/issues/180/comments";
 export const COMMENT_TITLE = "Сесії власника";
@@ -137,8 +138,22 @@ export function sessionMeta(text) {
 
 const round = (x, d) => Math.round(x * 10 ** d) / 10 ** d;
 
-function record({ date, source, session, title = null, purpose = "", category, tokens, usd }) {
-  return { schema: RECORD_SCHEMA, kind: "owner-session", date, source, session, title: title ? redact(title, TITLE_MAX) || null : null, purpose: redact(purpose, PURPOSE_MAX), category: categoryOf(category), tokens, output: tokens.reduce((a, t) => a + t.output, 0), usd };
+/** A split read from a record: only known categories with whole percents that add up to 100, biggest first; else null. */
+function cleanSplit(s) {
+  if (!s || typeof s !== "object" || Array.isArray(s)) return null;
+  const entries = Object.entries(s);
+  if (!entries.length || !entries.every(([k, v]) => SPLIT_KEYS.includes(k) && Number.isInteger(v) && v > 0 && v <= 100)) return null;
+  if (entries.reduce((a, [, v]) => a + v, 0) !== 100) return null;
+  return Object.fromEntries(entries.sort((a, b) => b[1] - a[1]));
+}
+
+/**
+ * The record of an owner session. `split` ({ category: percent }, from the steps or by hand) and `manual` (set by hand:
+ * a later automatic record does not replace it) are optional; `category` is the biggest part of the split.
+ */
+function record({ date, source, session, title = null, purpose = "", category, split, manual, tokens, usd }) {
+  const sp = cleanSplit(split);
+  return { schema: RECORD_SCHEMA, kind: "owner-session", date, source, session, title: title ? redact(title, TITLE_MAX) || null : null, purpose: redact(purpose, PURPOSE_MAX), category: sp ? Object.keys(sp)[0] : categoryOf(category), ...(sp ? { split: sp } : {}), ...(manual === true ? { manual: true } : {}), tokens, output: tokens.reduce((a, t) => a + t.output, 0), usd };
 }
 
 /**
@@ -146,8 +161,9 @@ function record({ date, source, session, title = null, purpose = "", category, t
  * together). `date` limits it to that day; `prices` gives the USD (null when a model has no price).
  * Nothing is read from a file but numbers, model names and times.
  */
-export function localSessionRecords(files, id, { date, prices, readFile = (p) => fs.readFileSync(p, "utf8"), warn = () => {} }) {
+export function localSessionRecords(files, id, { date, prices, defects, readFile = (p) => fs.readFileSync(p, "utf8"), warn = () => {} }) {
   const seen = new Map();
+  const stepMap = new Map();
   let meta = { title: null, purpose: "" };
   for (const f of files) {
     let text;
@@ -159,10 +175,13 @@ export function localSessionRecords(files, id, { date, prices, readFile = (p) =>
     if (f === files[0]) meta = sessionMeta(text);
     try {
       collectUsage(text, { path: "transcript", seen, skipSidechain: false });
+      readSteps(parseLines(text), { into: stepMap });
     } catch {
       warn(`session ${id}: one transcript file skipped (no usage or not JSON lines)`);
     }
   }
+  // the split of each day by step (owner, 2026-12-11): the tool calls are read here and dropped, only percents stay
+  const splits = splitByDay(readSteps([], { into: stepMap }), { mode: "owner", prices, defects });
   const byDay = new Map();
   for (const c of seen.values()) {
     if (!Number.isFinite(c.at)) continue;
@@ -175,12 +194,12 @@ export function localSessionRecords(files, id, { date, prices, readFile = (p) =>
     const tokens = splitTokens(calls).tokens.map(({ role, ...t }) => t);
     const costs = tokens.map((t) => costOf(t, prices));
     const usd = costs.some((x) => x === null) ? null : round(costs.reduce((a, b) => a + b, 0), 2);
-    return record({ date: day, source: "local", session: id, ...meta, tokens, usd });
+    return record({ date: day, source: "local", session: id, ...meta, split: splits.get(day), tokens, usd });
   });
 }
 
 /** The record of a saved `get_session` result of a cloud session: cache read, output and cost from its snapshot. */
-export function cloudSessionRecord(json, file, date) {
+export function cloudSessionRecord(json, file, date, { prices, defects } = {}) {
   const snap = readSnapshot(json, file);
   const s = json?.ccr ?? json;
   const id = [json?.session_id, json?.id, s?.session_id, s?.id].find((v) => typeof v === "string" && OPAQUE_ID.test(v));
@@ -189,7 +208,10 @@ export function cloudSessionRecord(json, file, date) {
   const title = [s?.title, json?.title].find((v) => typeof v === "string" && v.trim()) ?? null;
   const meta = s?.external_metadata ?? {};
   const branch = [meta.branch, meta.git_branch, s?.branch].find((v) => typeof v === "string");
-  return record({ date, source: "cloud", session: id, title, purpose: purposeOf({ branches: branch ? [branch] : [], texts: [title ?? ""] }), tokens, usd: round(snap.usd, 2) });
+  // per-step usage and tool calls from the assistant events of the saved result, when it carries them (`events`); none → one category
+  const events = [s?.events, json?.events].find(Array.isArray) ?? [];
+  const split = splitSession(readSteps(events), { mode: "owner", prices, defects });
+  return record({ date, source: "cloud", session: id, title, purpose: purposeOf({ branches: branch ? [branch] : [], texts: [title ?? ""] }), split, tokens, usd: round(snap.usd, 2) });
 }
 
 /** A strict check of a record read from a comment or a queue: only the known fields and numbers survive. Null for anything else. */
@@ -204,7 +226,7 @@ export function cleanRecord(r) {
     tokens.push({ model: modelFamily(t.model), ...Object.fromEntries(NUM_FIELDS.map((f) => [f, t[f]])) });
   }
   if (r.usd !== null && !(Number.isFinite(r.usd) && r.usd >= 0)) return null;
-  return record({ date: r.date, source: r.source, session: r.session, title: typeof r.title === "string" ? r.title : null, purpose: typeof r.purpose === "string" ? r.purpose : "", category: r.category, tokens, usd: r.usd });
+  return record({ date: r.date, source: r.source, session: r.session, title: typeof r.title === "string" ? r.title : null, purpose: typeof r.purpose === "string" ? r.purpose : "", category: r.category, split: r.split, manual: r.manual, tokens, usd: r.usd });
 }
 
 const sumOf = (records, f) => records.reduce((a, r) => a + r.tokens.reduce((b, t) => b + t[f], 0), 0);
@@ -276,7 +298,26 @@ const usdCell = (rs) => (rs.every((r) => r.usd !== null) ? rs.reduce((a, r) => a
 const sums = (rs) => `${grouped(sumOf(rs, "input") + sumOf(rs, "cacheWrite"))} | ${grouped(sumOf(rs, "cacheRead"))} | ${grouped(sumOf(rs, "output"))} | ${usdCell(rs)}`;
 // title and «сенс» as code spans: no Markdown, HTML, links or @mentions render in the public body (redact removes backticks)
 const cell = (s) => (s ? `\`${s}\`` : "—");
-const rowOf = (r) => `| ${r.date} | ${SOURCE_NAME[r.source]} | ${r.session} | ${cell(r.title)} | ${cell(r.purpose)} | ${sums([r])} | ${r.category} |`;
+const MANUAL_MARK = " (вручну)";
+/** «Вимоги 60 %, Розробка 30 %, Процеси 10 %» (biggest first); a hand-set one ends with «(вручну)». A record without a split shows its category (a hand-set default too, so it is told from an automatic one). */
+export function categoryCell(r) {
+  const split = cleanSplit(r.split);
+  if (split) return `${Object.entries(split).map(([k, v]) => `${k} ${v} %`).join(", ")}${r.manual ? MANUAL_MARK : ""}`;
+  const c = categoryOf(r.category);
+  return `${c}${r.manual && c === DEFAULT_CATEGORY ? MANUAL_MARK : ""}`;
+}
+
+/** The text of a «Категорія» cell → { category, split?, manual }: the reverse of `categoryCell`; an old cell is one plain category. */
+export function parseCategoryCell(text) {
+  let t = String(text ?? "").trim();
+  const manual = t.endsWith(MANUAL_MARK.trim());
+  if (manual) t = t.slice(0, -MANUAL_MARK.trim().length).trim();
+  if (!t.includes("%")) return { category: categoryOf(t), ...(manual ? { manual: true } : {}) };
+  const split = cleanSplit(Object.fromEntries([...t.matchAll(/([^,%\d][^,%]*?)\s+(\d{1,3})\s*%/g)].map((m) => [m[1].trim(), Number(m[2])])));
+  return split ? { category: Object.keys(split)[0], split, ...(manual ? { manual: true } : {}) } : { category: DEFAULT_CATEGORY };
+}
+
+const rowOf = (r) => `| ${r.date} | ${SOURCE_NAME[r.source]} | ${r.session} | ${cell(r.title)} | ${cell(r.purpose)} | ${sums([r])} | ${categoryCell(r)} |`;
 const totalOf = (date, rs) => `| ${date} | разом | ${rs.length} сес. | | | ${sums(rs)} | — |`;
 const rowPrefix = (r) => `| ${r.date} | ${SOURCE_NAME[r.source]} | ${r.session} |`;
 const numCell = (c) => Number(String(c).replace(/[^\d,]/g, "").replace(",", ".")) || 0;
@@ -318,7 +359,7 @@ export function addToBodyTable(body, records, explicit = new Set()) {
   for (const r0 of records) {
     const old = have.find((l) => !isTotal(l) && l.startsWith(rowPrefix(r0)));
     // a category set by hand stays: the row's category wins over the default of a later record (unless named now)
-    const r = old ? keepCategory(r0, { category: old.split("|").at(-2)?.trim() }, explicit.has(r0.session)) : r0;
+    const r = old ? keepCategory(r0, parseCategoryCell(old.split("|").at(-2)), explicit.has(r0.session)) : r0;
     if (!old) fresh.push(r);
     else if (old.trim() !== rowOf(r)) changed.push(r);
   }
@@ -346,7 +387,11 @@ export function addToBodyTable(body, records, explicit = new Set()) {
 /** The numbers of a record as one string: two records of one session and day with the same signature carry the same totals. */
 export const signature = (r) => r.tokens.map((t) => [modelFamily(t.model), ...NUM_FIELDS.map((f) => t[f])].join(":")).sort().join("|");
 
-/** `--category <session-id>=<category>[,…]` → { id: category }, each from OWNER_CATEGORIES (owner decision 2026-12-11). Throws UsageError. */
+/**
+ * `--category <session-id>=<category>[,…]` → { id: category | { split } }. The value is one category of OWNER_CATEGORIES,
+ * or a split `Вимоги:60+Розробка:30+Процеси:10` (whole percents adding up to 100, categories of the step split or the
+ * old ones; owner decision 2026-12-11). Throws UsageError.
+ */
 export function parseCategoryOverrides(text) {
   const out = {};
   for (const p of String(text ?? "").split(",").filter(Boolean)) {
@@ -354,20 +399,43 @@ export function parseCategoryOverrides(text) {
     const id = p.slice(0, at).trim();
     const kind = p.slice(at + 1).trim();
     if (at < 0 || !OPAQUE_ID.test(id)) throw new UsageError(`--category ${p}: need <session-id>=<category> (id: letters, digits, - and _)`);
-    if (!OWNER_CATEGORIES.includes(kind)) throw new UsageError(`--category ${id}=${kind}: must be one of ${OWNER_CATEGORIES.join(", ")}`);
+    if (kind.includes(":")) {
+      const parts = kind.split("+").map((x) => x.split(":"));
+      const split = Object.fromEntries(parts.map(([k, v]) => [(k ?? "").trim(), Number((v ?? "").trim())]));
+      if (parts.length !== Object.keys(split).length || !cleanSplit(split)) throw new UsageError(`--category ${id}=${kind}: a split is <category>:<percent>+… of ${SPLIT_KEYS.join(", ")}, whole percents adding up to 100`);
+      out[id] = { split: cleanSplit(split) };
+      continue;
+    }
+    if (!OWNER_CATEGORIES.includes(kind)) throw new UsageError(`--category ${id}=${kind}: must be one of ${OWNER_CATEGORIES.join(", ")}, or a split <category>:<percent>+…`);
     out[id] = kind;
   }
   return out;
 }
 
-/** Sets the category of the records whose session is in `overrides`. */
-export const withCategory = (records, overrides) => records.map((r) => (Object.hasOwn(overrides, r.session) ? { ...r, category: overrides[r.session] } : r));
+/** The numbers of the PRs of a journal with «Вид роботи: дефект»: the offline tie of a session to a defect (issues with the label `bug` need the network and are not used). */
+export const defectPrs = (records) => new Set(records.filter((r) => r.kind === "pr" && r.work === "дефект").map((r) => r.pr));
+
+/** Sets the category (or the split) of the records whose session is in `overrides`; a hand-set value (`manual`) is not replaced by a later automatic record. */
+export const withCategory = (records, overrides) =>
+  records.map((r) => {
+    if (!Object.hasOwn(overrides, r.session)) return r;
+    const o = overrides[r.session];
+    const { split, ...rest } = r;
+    return typeof o === "string" ? { ...rest, category: o, manual: true } : { ...rest, category: Object.keys(o.split)[0], split: o.split, manual: true };
+  });
+
+/** A record that was set by hand: marked `manual`, or an old one (no split) with a category other than the default. */
+const handSet = (e) => Boolean(e) && (e.manual === true || (!e.split && categoryOf(e.category) !== DEFAULT_CATEGORY));
 
 /**
- * A record read again for a session already in the journal: it keeps the journal's category unless the owner named
- * one now (`explicit`), so a later hook run does not reset a category set by hand. Returns the record to store.
+ * A record read again for a session already in the journal: it keeps what was set by hand (category or split) unless the
+ * owner named one now (`explicit`), so a later hook run does not reset it; the totals are the new ones. Returns the record to store.
  */
-export const keepCategory = (incoming, existing, explicit = false) => (existing && !explicit && incoming.category === DEFAULT_CATEGORY && categoryOf(existing.category) !== DEFAULT_CATEGORY ? { ...incoming, category: categoryOf(existing.category) } : incoming);
+export function keepCategory(incoming, existing, explicit = false) {
+  if (!existing || explicit || incoming.manual === true || !handSet(existing)) return incoming;
+  const { split, manual, ...rest } = incoming;
+  return { ...rest, category: categoryOf(existing.category), ...(cleanSplit(existing.split) ? { split: cleanSplit(existing.split) } : {}), ...(existing.manual === true ? { manual: true } : {}) };
+}
 
 /** Same session and day, same totals, same strings: nothing to store. */
 export const sameRecord = (a, b) => JSON.stringify(cleanRecord(a)) === JSON.stringify(cleanRecord(b));

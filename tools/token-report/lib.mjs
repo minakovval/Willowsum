@@ -13,9 +13,10 @@ import { PLAN_FILE_NAME } from "../pr-rules/lib/sp-line.mjs";
 import { calibration, DEFAULT_WINDOW, excludedDays, latestPlanName, parsePlan, planKey, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
 import { appendOnlyErrors, closedBeforeWorkErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
+import { parseLines, readSteps, splitSession } from "./steps.mjs";
 import { extraCells, leadDayRecord, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
-import { addToBodyTable, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
+import { addToBodyTable, defectPrs, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
 
 export class UsageError extends Error {}
 
@@ -1134,7 +1135,10 @@ export function main(argv, io) {
       const seen = new Map();
       collectUsage(readFile(file), { path: file, seen, skipSidechain: true, since, until });
       if (seen.size === 0) io.stderr(`warning: no lead calls on ${opts.date}`);
-      const record = leadDayRecord(opts.date, [...seen.values()]);
+      // owner, 2026-12-11: the day's cost split by step into categories (the lead's coordination is «Ведучий», his own file edits take the file category)
+      const inDay = parseLines(readFile(file)).filter((r) => r.timestamp && Date.parse(r.timestamp) >= Date.parse(since) && Date.parse(r.timestamp) < Date.parse(until));
+      const split = splitSession(readSteps(inDay, { skipSidechain: true }), { mode: "lead", prices: readPrices(readFile, opts.prices) });
+      const record = leadDayRecord(opts.date, [...seen.values()], split);
       io.stdout(JSON.stringify(record));
       if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, [record], { io, readFile, exists: io.exists ?? ((p) => fs.existsSync(p)) });
       return 0;
@@ -1147,6 +1151,16 @@ export function main(argv, io) {
       const prices = readPrices(readFile, opts.prices);
       const exclude = new Set((opts.exclude ?? "").split(",").filter(Boolean));
       const overrides = parseCategoryOverrides(opts.category);
+      // offline tie to a defect: the PRs of the journal with «Вид роботи: дефект» (no network)
+      const exists0 = io.exists ?? ((p) => fs.existsSync(p));
+      let defects = new Set();
+      if (opts.jsonl && exists0(opts.jsonl)) {
+        try {
+          defects = defectPrs(parseRecords(readFile(opts.jsonl), opts.jsonl));
+        } catch {
+          // a damaged journal is reported below
+        }
+      }
       let records = [];
       if (opts.local) {
         let ids;
@@ -1155,7 +1169,7 @@ export function main(argv, io) {
         } catch {
           throw new UsageError("--local: cannot read the directory");
         }
-        for (const id of ids.filter((i) => !exclude.has(i))) records.push(...localSessionRecords(sessionFiles(opts.local, id), id, { date: opts.date, prices, readFile: rawRead, warn: io.stderr }));
+        for (const id of ids.filter((i) => !exclude.has(i))) records.push(...localSessionRecords(sessionFiles(opts.local, id), id, { date: opts.date, prices, defects, readFile: rawRead, warn: io.stderr }));
       }
       cloudFiles.forEach((f, i) => {
         let json;
@@ -1169,7 +1183,7 @@ export function main(argv, io) {
           io.stderr(`skipped --cloud file ${i + 1}: not a Willowsum session (title, repository or project)`);
           return;
         }
-        records.push(cloudSessionRecord(json, `--cloud file ${i + 1}`, opts.date));
+        records.push(cloudSessionRecord(json, `--cloud file ${i + 1}`, opts.date, { prices, defects }));
       });
       records = withCategory(records, overrides);
       for (const id of Object.keys(overrides)) if (!records.some((r) => r.session === id)) io.stderr(`warning: --category ${id}: no such session among today's records`);
