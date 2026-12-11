@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures.ts";
 
 /**
  * BUD-05@PoC FR 4 (issue #583, boards PocPlanGoalCard / PocPlanGoals) in a real browser at 1280 × 880 px: the card with a
- * long goal name and a long account name — no horizontal scroll, the tiles inside the card, «Внести» and «Витратити» 8 px
+ * long goal name and a long account name — no horizontal scroll, the tiles inside the card, «Внести» and «Списати з цілі» 8 px
  * apart, «Де лежать гроші» and «Внески» inside the one card, «Проєкція» with the chart of three series (BUD-05 AC 8). Synthetic data, answered in the browser.
  */
 test.use({ viewport: { width: 1280, height: 880 } });
@@ -123,7 +123,8 @@ test("BUD-05@PoC FR 4: the card with a long goal name and a long account name fi
   });
   expect(m.overflow).toBe(0);
   expect(m.tilesInside).toBe(true);
-  expect(m.tiles).toBe(4);
+  // Е-5 № 50: the facts (date, required, forecast, pace) and «Де лежать гроші» (account, collected, this month) are rows of one grid.
+  expect(m.tiles).toBe(7);
   expect(m.gap).toBe(8);
   expect(m.linksInside).toBe(2);
   // The goal card and the card of «Проєкція» (AC 8); «Де лежать гроші» and «Внески» are no cards of their own.

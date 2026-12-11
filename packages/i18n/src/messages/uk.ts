@@ -1421,8 +1421,7 @@ export const uk = {
   "planning.goals.edit.submit": "Зберегти",
   "planning.goals.edit.busy": "Зберігаємо…",
   "planning.goals.spend.title": "Списати з цілі «{name}»",
-  "planning.goals.spend.intro":
-    "Зібрано {collected} з {target}. Оберіть покупки, оплачені цими грошима: вони спишуться з цілі, не зменшать «Можна витратити» в бюджеті і матимуть позначку «з цілі».",
+  "planning.goals.spend.intro": "Зібрано {collected} з {target}. Позначте оплачені цим покупки.",
   "planning.goals.spend.why":
     "Оплатили щось зібраними грошима — позначте ці транзакції, і вони не зменшать «Можна витратити».",
   "planning.goals.spend.step.pick": "Транзакції",

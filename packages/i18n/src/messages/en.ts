@@ -1429,8 +1429,7 @@ export const en: Messages = {
   "planning.goals.edit.submit": "Save",
   "planning.goals.edit.busy": "Saving…",
   "planning.goals.spend.title": "Write off from the goal “{name}”",
-  "planning.goals.spend.intro":
-    "Saved {collected} of {target}. Choose the purchases paid with this money: they will be written off from the goal, will not lower “Safe to spend” in the budget and will get the mark “from a goal”.",
+  "planning.goals.spend.intro": "Saved {collected} of {target}. Mark what this paid for.",
   "planning.goals.spend.why":
     "Paid for something with the saved money? Mark those transactions and they will not lower “Safe to spend”.",
   "planning.goals.spend.step.pick": "Transactions",

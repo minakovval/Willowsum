@@ -156,10 +156,9 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     const d = dialog();
     expect(within(d).getByRole("heading", { name: "Списати з цілі «Відпустка в Італії»" })).toBeTruthy();
     expect(button("Списати з цілі")).toBeTruthy();
-    const intro = within(d).getByText(/Оберіть покупки, оплачені цими грошима/);
-    expect(intro.textContent).toContain("не зменшать «Можна витратити» в бюджеті");
-    expect(intro.textContent).toContain("позначку «з цілі»");
-    // The consequence comes before the list of transactions (step 1), not only in the note at the bottom.
+    const intro = within(d).getByText(/Позначте оплачені цим покупки/);
+    expect(intro.textContent).toContain("Зібрано");
+    // The one-line intro comes before the list of transactions (step 1); the consequence stays in the note.
     const list = await within(d).findByRole("checkbox", { name: /Booking\.com/ });
     expect(intro.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(d).queryByText("Витратити")).toBeNull();
