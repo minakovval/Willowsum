@@ -57,7 +57,7 @@ export interface NewTransactionDialogProps {
   onCreated?: ((transaction: Transaction) => void) | undefined;
   /** «Нова транзакція» on an account card: that account is filled in (FR 1). */
   accountId?: string | undefined;
-  /** UX-09@PoC item 20 (№ 52): «Додати переказ» of a goal opens the form as «Новий переказ» with the goal's account as the receiver. */
+  /** UX-09@PoC FR 9 (№ 52): «Додати переказ» of a goal opens the form as «Новий переказ» with the goal's account as the receiver. */
   transferTo?: string | undefined;
   /** «Сьогодні» of the space; until the API gives it (wave 2 rows 176–178) — Kyiv, as the server counts it now. */
   today?: string | undefined;

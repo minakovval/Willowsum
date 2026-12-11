@@ -786,7 +786,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     expect(dialog().textContent).not.toContain("Категорія");
   });
 
-  it("UX-09@PoC item 20: a transfer opened for a goal is «Новий переказ» with the goal's account as the receiver and another account as the debit", async () => {
+  it("UX-09@PoC FR 9: a transfer opened for a goal is «Новий переказ» with the goal's account as the receiver and another account as the debit", async () => {
     const handlers = {
       ...base([UAH, CURRENT]),
       "GET /v1/transactions/transfer-rate": (() => quote()) as never,
