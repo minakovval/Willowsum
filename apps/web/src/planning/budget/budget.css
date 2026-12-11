@@ -547,7 +547,8 @@
 /* DS-01@PoC FR 22, AC14: the heading row of a card — the title, and the quiet «›» on its right. */
 .bud-card-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  min-block-size: var(--ws-space-6);
   justify-content: space-between;
   gap: var(--ws-space-3);
 }
@@ -559,7 +560,6 @@
 
 .bud-card-head > .ws-icon-button {
   flex-shrink: 0;
-  margin-block: calc(var(--ws-space-2) * -1);
   color: var(--ws-ink-muted);
 }
 
