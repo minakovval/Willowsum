@@ -205,9 +205,9 @@
   "/money/transactions": [
     "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div > div.ws-shell > div.ws-shell-body|margin-*",
-    "div.ws-main-inner > div.ws-page-tabpanel > section.tx-state.ws-card|padding-*",
-    "div.ws-main-inner > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-menu-root > button.ws-nav-profile > span.ws-avatar|border-radius",
+    "div.ws-page-template > div.ws-page-tabpanel > section.tx-state.ws-card|padding-*",
+    "div.ws-page-template > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*"
   ],
   "/money/transactions/import": [
@@ -235,9 +235,9 @@
     "div.ws-field > label.ws-field-label > span.ws-visually-hidden|margin-*",
     "div.ws-form-step > fieldset.ws-segmented > legend.ws-visually-hidden|margin-*",
     "div.ws-form-steps > div.ws-form-step > span.ws-visually-hidden|margin-*",
-    "div.ws-main-inner > div.ws-page-tabpanel > section.tx-state.ws-card|padding-*",
-    "div.ws-main-inner > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-menu-root > button.ws-nav-profile > span.ws-avatar|border-radius",
+    "div.ws-page-template > div.ws-page-tabpanel > section.tx-state.ws-card|padding-*",
+    "div.ws-page-template > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "li.ws-stepper-item > button.ws-stepper-step > span.ws-stepper-mark|border-radius",
     "li.ws-stepper-item > button.ws-stepper-step > span.ws-visually-hidden|margin-*",
@@ -250,16 +250,16 @@
     "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div > div.ws-shell > div.ws-shell-body|margin-*",
     "div.pairs-bar > fieldset.ws-segmented > legend.ws-segmented-legend.ws-visually-hidden|margin-*",
-    "div.ws-main-inner > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-menu-root > button.ws-nav-profile > span.ws-avatar|border-radius",
+    "div.ws-page-template > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*"
   ],
   "/money/transactions/review": [
     "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div > div.ws-shell > div.ws-shell-body|margin-*",
-    "div.ws-main-inner > div.ws-page-tabpanel > section.tx-state.ws-card|padding-*",
-    "div.ws-main-inner > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-menu-root > button.ws-nav-profile > span.ws-avatar|border-radius",
+    "div.ws-page-template > div.ws-page-tabpanel > section.tx-state.ws-card|padding-*",
+    "div.ws-page-template > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*"
   ],
   "/money/transactions/rules": [
@@ -267,6 +267,7 @@
     "div > div.ws-shell > div.ws-shell-body|margin-*",
     "div.rules-head > div.rules-head-actions > span.ws-visually-hidden|margin-*",
     "div.ws-menu-root > button.ws-nav-profile > span.ws-avatar|border-radius",
+    "div.ws-page-template > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*"
   ],
   "/money/transactions/rules/suggestions": [
@@ -291,13 +292,14 @@
     "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div > div.ws-shell > div.ws-shell-body|margin-*",
     "div.ws-menu-root > button.ws-nav-profile > span.ws-avatar|border-radius",
+    "div.ws-page-template > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*"
   ],
   "/planning/budget/money-flow": [
     "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div > div.ws-shell > div.ws-shell-body|margin-*",
-    "div.ws-main-inner > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-menu-root > button.ws-nav-profile > span.ws-avatar|border-radius",
+    "div.ws-page-template > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*"
   ],
   "/planning/budget/new": [
@@ -329,48 +331,48 @@
   "/planning/budget/trend": [
     "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div > div.ws-shell > div.ws-shell-body|margin-*",
-    "div.ws-main-inner > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-menu-root > button.ws-nav-profile > span.ws-avatar|border-radius",
+    "div.ws-page-template > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*"
   ],
   "/planning/debts": [
     "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div > div.ws-shell > div.ws-shell-body|margin-*",
     "div.plan-grid > div.plan-region.plan-span-12 > section.debts-error.ws-card|padding-*",
-    "div.ws-main-inner > div.ws-page-tabpanel > div.plan-grid|column-gap",
-    "div.ws-main-inner > div.ws-page-tabpanel > div.plan-grid|row-gap",
-    "div.ws-main-inner > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-menu-root > button.ws-nav-profile > span.ws-avatar|border-radius",
+    "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|column-gap",
+    "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|row-gap",
+    "div.ws-page-template > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*"
   ],
   "/planning/debts/plan": [
     "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div > div.ws-shell > div.ws-shell-body|margin-*",
     "div.plan-grid > div.plan-region.plan-span-12 > section.debts-error.ws-card|padding-*",
-    "div.ws-main-inner > div.ws-page-tabpanel > div.plan-grid|column-gap",
-    "div.ws-main-inner > div.ws-page-tabpanel > div.plan-grid|row-gap",
-    "div.ws-main-inner > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-menu-root > button.ws-nav-profile > span.ws-avatar|border-radius",
+    "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|column-gap",
+    "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|row-gap",
+    "div.ws-page-template > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*"
   ],
   "/planning/debts/progress": [
     "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div > div.ws-shell > div.ws-shell-body|margin-*",
     "div.plan-grid > div.plan-region.plan-span-12 > section.debts-error.ws-card|padding-*",
-    "div.ws-main-inner > div.ws-page-tabpanel > div.plan-grid|column-gap",
-    "div.ws-main-inner > div.ws-page-tabpanel > div.plan-grid|row-gap",
-    "div.ws-main-inner > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-menu-root > button.ws-nav-profile > span.ws-avatar|border-radius",
+    "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|column-gap",
+    "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|row-gap",
+    "div.ws-page-template > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*"
   ],
   "/planning/debts/strategy": [
     "button.ws-nav-profile > span.ws-nav-profile-text > span.ws-visually-hidden|margin-*",
     "div > div.ws-shell > div.ws-shell-body|margin-*",
     "div.plan-grid > div.plan-region.plan-span-12 > section.debts-error.ws-card|padding-*",
-    "div.ws-main-inner > div.ws-page-tabpanel > div.plan-grid|column-gap",
-    "div.ws-main-inner > div.ws-page-tabpanel > div.plan-grid|row-gap",
-    "div.ws-main-inner > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-menu-root > button.ws-nav-profile > span.ws-avatar|border-radius",
+    "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|column-gap",
+    "div.ws-page-template > div.ws-page-tabpanel > div.plan-grid|row-gap",
+    "div.ws-page-template > div.ws-page-tabs > a.ws-page-tab|border-radius",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*"
   ],
   "/planning/goals": [
