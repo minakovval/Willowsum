@@ -67,7 +67,7 @@ describe("shell styles", () => {
     expect(rule(".ws-nav-item::after")).toMatch(/inset-block/);
     expect(rule(".ws-nav-expand")).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
     expect(rule(".ws-nav-profile")).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
-    // The menu items are 36 px, and 44 px on touch screens: CMP-61@PoC «Будова» (Е-1, item 7).
+    // The menu items are 36 px, and 44 px on touch screens: CMP-61@PoC «Будова»; board Е-1.
     expect(css).toMatch(
       /@media \(hover: none\), \(pointer: coarse\) \{\s*\.ws-menu-item \{\s*min-height: var\(--ws-touch-target\);/,
     );
