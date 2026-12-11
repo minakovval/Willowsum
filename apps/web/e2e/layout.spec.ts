@@ -143,6 +143,9 @@ test.describe("NFR-07@PoC: desktop layout at 1280 px", () => {
   });
 
   test("GRID-04@PoC AC1, FR 3: «Цілі» — the list on 4 columns, the detail on 8", async ({ page }) => {
+    // The request never answers: the page shows its skeleton, which repeats the loaded grid (Е-5 rule 5); without a
+    // goal the loaded page has no grid at all (one empty state on the whole width).
+    await page.route("**/v1/goals*", () => undefined);
     const { width, regions, overflow } = await planning(page, "/planning/goals", "Цілі");
     expect(regions.list!.w).toBeCloseTo(span(width, 4), 0);
     expect(regions.detail!.w).toBeCloseTo(span(width, 8), 0);

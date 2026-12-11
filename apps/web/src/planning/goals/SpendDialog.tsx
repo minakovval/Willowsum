@@ -171,7 +171,7 @@ export function SpendDialog({
       return (
         <>
           <p className="goal-spend-collected">
-            {t("planning.goals.spend.collected", {
+            {t("planning.goals.spend.intro", {
               collected: money(goal.collected),
               target: money(goal.target),
             })}
