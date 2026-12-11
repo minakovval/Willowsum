@@ -67,7 +67,7 @@ test('review #87 item 9: `label` logs file names without newlines or workflow co
 
 test('review #87 item 4a: `description` needs «Sensitive areas touched» ticked for a file renamed out of a sensitive path', async () => {
   const files = [{ filename: 'apps/web/src/x.ts', previous_filename: 'infra/start/x.tf', status: 'renamed' }];
-  const body = 'Вид роботи: робота\n## Requirement\nx\n## Acceptance criteria covered\nx\n## How it was tested\n- [x] tests\n## Sensitive areas touched\n- [ ] yes\n';
+  const body = 'Вид роботи: робота\nSP: 2 (P10 100 · P50 200 · P90 400 рядків)\n## Requirement\nx\n## Acceptance criteria covered\nx\n## How it was tested\n- [x] tests\n## Sensitive areas touched\n- [ ] yes\n';
   const r = await run('description', { files, body });
   assert.equal(r.code, 1, r.stdout);
   assert.match(r.stdout, /infrastructure/);

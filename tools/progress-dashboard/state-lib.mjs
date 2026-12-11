@@ -2,6 +2,7 @@
 // state.json generator for the owner dashboard. No I/O here: state.mjs reads the repository, git and GitHub and
 // passes the texts in, so every rule below is tested on fixtures (test/state-lib.test.mjs).
 
+import { readSp } from '../pr-rules/lib/sp-line.mjs';
 import { readWorkKind } from '../pr-rules/lib/work-kind.mjs';
 export const DAY = 864e5;
 export const cells = (l) => l.split('|').slice(1, -1).map((x) => x.trim());
@@ -286,6 +287,26 @@ export function categoryOf(pr, bugLike) {
 /** PRs whose body has a valid «Вид роботи:» line, of all (dashboard «Наскільки можна вірити цифрам»). */
 export const kindExplicit = (prs) => ({ n: prs.filter((p) => readWorkKind(p.body).value).length, of: prs.length });
 export const planRowOf = (body) => { const m = String(body ?? '').match(/Рядок плану:\s*([\w.-]+\.md)\s*№?\s*(\d+|[A-Z]\d)/u); return m ? `${m[1]} ${m[2]}` : null; };
+
+// ---------- pace: SP of merged PRs by merge date (owner 2026-12-11) ----------
+// Every PR merged in the last 7 days counts once, on its merge date. Its SP: the body's SP line (the estimate made
+// before the work); else the SP of its plan row; else the actual SP of its diff (`spFact`, the same sp.md scale), so
+// older PRs merged without an estimate are counted too. `from` says how many PRs each source gave.
+export function paceByMerge(merged, planSpOf, now) {
+  const from = { line: 0, plan: 0, diff: 0, none: 0 };
+  const byCat = {};
+  let sp = 0;
+  const recent = merged.filter((p) => now - new Date(p.merged_at) <= 7 * DAY && now - new Date(p.merged_at) >= 0);
+  for (const p of recent) {
+    const line = readSp(p.body).value?.sp;
+    const plan = line ? null : planSpOf(planRowOf(p.body));
+    const [v, k] = line ? [line, 'line'] : plan ? [plan, 'plan'] : p.spFact ? [p.spFact, 'diff'] : [0, 'none'];
+    sp += v;
+    from[k]++;
+    if (p.cat) byCat[p.cat] = (byCat[p.cat] ?? 0) + v;
+  }
+  return { sp, perDay: sp / 7, prs: recent.length, from, byCat };
+}
 
 // ---------- where the money went, by day ----------
 export const CATS = ['dev', 'lead', 'proc', 'fix'];

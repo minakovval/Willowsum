@@ -23,6 +23,7 @@ const BODY = (deps = '') =>
     '## How it was tested',
     '- [x] `node --test tools/pr-rules`',
     'Вид роботи: робота',
+    'SP: 2 (P10 100 · P50 200 · P90 400 рядків)',
     '## Sensitive areas touched',
     '- [x] Pipeline',
   ].join('\n');
