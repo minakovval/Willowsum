@@ -283,9 +283,19 @@
 
 .review-tx-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) 7rem minmax(0, 2fr) minmax(0, 1fr) 8rem;
+  grid-template-columns: auto 7rem minmax(0, 2fr) minmax(0, 1fr) 8rem;
   align-items: center;
   gap: var(--ws-space-3);
+}
+
+/* The flag's text is its accessible name only («Підтвердити разом з групою: …»): the row already shows the transaction. */
+.review-tx-row .ws-checkbox-label {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .review-tx-row .review-amount {
