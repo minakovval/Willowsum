@@ -14,7 +14,7 @@ import { calibration, DEFAULT_WINDOW, excludedDays, latestPlanName, parsePlan, p
 import { appendOnlyErrors, closedBeforeWorkErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
 import { parseLines, readSteps, splitSession } from "./steps.mjs";
-import { extraCells, leadDayRecord, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
+import { applyCorrections, extraCells, leadDayRecord, RECORD_SCHEMA, UPDATE_REASON, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
 import { runRetro } from "./retro.mjs";
 import { addToBodyTable, sameTotals, defectPrs, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
@@ -766,11 +766,23 @@ function prMeta(io, pr) {
 function appendRecords(path, records, { io, readFile, exists, explicit = new Set() }) {
   const old = exists(path) ? readFile(path) : "";
   let have;
+  let raw;
   try {
-    have = new Map(parseRecords(old, path).map((r) => [recordKey(r), r]));
+    raw = parseRecords(old, path, { raw: true });
+    have = new Map(applyCorrections(raw).map((r) => [recordKey(r), r]));
   } catch (e) {
     throw new UsageError(e.message);
   }
+  // a key with a correction line (retro, #1505): readers see the highest rev, so an update or a new record of that key is
+  // one more correction line (appended); rewriting the original line or adding a second one would be lost or duplicate (sec #1509)
+  const revs = new Map();
+  for (const r of raw) if (r.kind === "correction" && Number.isInteger(r.rev)) revs.set(r.target, Math.max(revs.get(r.target) ?? 0, r.rev));
+  const corrections = [];
+  const correct = (key, record) => {
+    const rev = revs.get(key) + 1;
+    revs.set(key, rev);
+    corrections.push({ schema: RECORD_SCHEMA, kind: "correction", target: key, rev, reason: UPDATE_REASON, record });
+  };
   const replace = new Map();
   const fresh = records.filter((r) => {
     const key = recordKey(r);
@@ -782,7 +794,8 @@ function appendRecords(path, records, { io, readFile, exists, explicit = new Set
       if (sameRecord(was, next) || (!explicit.has(r.session) && r.manual !== true && sameTotals(was, next))) {
         io.stderr(`skipped ${key}: already in ${path}`);
       } else {
-        replace.set(key, next);
+        if (revs.has(key)) correct(key, next);
+        else replace.set(key, next);
         have.set(key, next);
       }
       return false;
@@ -792,9 +805,13 @@ function appendRecords(path, records, { io, readFile, exists, explicit = new Set
       return false;
     }
     have.set(key, r);
+    if (r.kind !== "pr" && revs.has(key)) {
+      correct(key, r); // the key was withdrawn by a correction: a plain line would be hidden by it and be a second record
+      return false;
+    }
     return true;
   });
-  if (!fresh.length && !replace.size) return;
+  if (!fresh.length && !replace.size && !corrections.length) return;
   const writeFile = io.writeFile ?? ((p, text) => fs.writeFileSync(p, text, "utf8"));
   const kept = replace.size
     ? old.split("\n").map((l) => {
@@ -803,8 +820,9 @@ function appendRecords(path, records, { io, readFile, exists, explicit = new Set
         return replace.has(key) ? JSON.stringify(replace.get(key)) : l;
       }).join("\n")
     : old;
-  writeFile(path, `${kept}${kept && !kept.endsWith("\n") ? "\n" : ""}${fresh.map((r) => JSON.stringify(r)).join("\n")}${fresh.length ? "\n" : ""}`);
-  io.stderr(`appended ${fresh.length} records to ${path}${replace.size ? `; updated ${replace.size} (same session and day, latest totals)` : ""}`);
+  const added = [...fresh, ...corrections];
+  writeFile(path, `${kept}${kept && !kept.endsWith("\n") ? "\n" : ""}${added.map((r) => JSON.stringify(r)).join("\n")}${added.length ? "\n" : ""}`);
+  io.stderr(`appended ${fresh.length} records to ${path}${replace.size || corrections.length ? `; updated ${replace.size + corrections.length} (same session and day, latest totals${corrections.length ? `; ${corrections.length} as correction lines` : ""})` : ""}`);
 }
 
 /** Flags without a value. */

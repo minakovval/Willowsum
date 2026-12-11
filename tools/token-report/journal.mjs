@@ -113,9 +113,12 @@ export function recordsErrors(text, path = JOURNALS.tokens) {
   }
   const seen = new Set();
   const errs = [];
+  // a hand-set record (manual) is corrected only by another hand-set record, never withdrawn (sec #1509)
+  const manual = new Set(records.filter((r) => r.kind !== "correction" && r.manual === true).map(recordKey));
   for (const r of records) {
     if (r.kind === "correction") {
       for (const e of correctionErrors(r)) errs.push(`${path}: correction ${r.target} r${r.rev}: ${e}`);
+      if (manual.has(r.target) && r.record?.manual !== true) errs.push(`${path}: correction ${r.target} r${r.rev}: the target is a hand-set (manual) record`);
       if (r.record) for (const t of r.record.tokens ?? []) if (!FAMILIES.includes(t?.model) && t?.model !== UNKNOWN_MODEL) errs.push(`${path}: correction ${r.target} r${r.rev}: model ${JSON.stringify(t?.model)} is not a family name or unknown`);
     }
     if (seen.has(recordKey(r))) errs.push(`${path}: a second record ${recordKey(r)}`);

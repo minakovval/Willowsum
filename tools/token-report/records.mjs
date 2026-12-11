@@ -184,6 +184,9 @@ export function leadDayRecord(date, calls, split = null) {
 /** The kinds of a journal line: a record, or a correction line that supersedes the record it names (append-only, #1502/#1505). */
 const KINDS = ["pr", "lead-day", "owner-session", "correction"];
 export const CORRECTION_REASON = "retro-step-split";
+/** `latest-totals`: an owner-session update (#1495) of a day that already has a correction: appended, never rewritten (sec #1509). */
+export const UPDATE_REASON = "latest-totals";
+const REV_MAX = 1_000_000;
 const CORRECTION_TARGET = /^(?:lead-day \d{4}-\d{2}-\d{2}|owner-session \d{4}-\d{2}-\d{2} [A-Za-z0-9_-]{1,64})$/;
 const isNumber = (v) => Number.isFinite(v) && v >= 0;
 
@@ -193,10 +196,11 @@ export function correctionErrors(r) {
   const keys = ["schema", "kind", "target", "rev", "reason", "record"];
   if (Object.keys(r).some((k) => !keys.includes(k))) errs.push("unknown fields");
   if (typeof r.target !== "string" || !CORRECTION_TARGET.test(r.target)) errs.push("target: `lead-day <date>` or `owner-session <date> <id>`");
-  if (!Number.isInteger(r.rev) || r.rev < 1) errs.push("rev: integer from 1");
-  if (r.reason !== CORRECTION_REASON) errs.push(`reason: ${CORRECTION_REASON}`);
+  if (!Number.isInteger(r.rev) || r.rev < 1 || r.rev > REV_MAX) errs.push(`rev: integer from 1 to ${REV_MAX}`);
+  if (r.reason !== CORRECTION_REASON && r.reason !== UPDATE_REASON) errs.push(`reason: ${CORRECTION_REASON} or ${UPDATE_REASON}`);
   const rec = r.record;
-  if (rec === null) return errs;
+  // only an owner-session made on the run date can be withdrawn (retro); a lead day is corrected, never removed
+  if (rec === null) return typeof r.target === "string" && r.target.startsWith("owner-session ") ? errs : [...errs, "record: null only withdraws an owner-session"];
   if (!rec || typeof rec !== "object" || Array.isArray(rec)) return [...errs, "record: an object or null"];
   if (rec.schema !== RECORD_SCHEMA || !["lead-day", "owner-session"].includes(rec.kind)) errs.push("record: a schema-2 lead-day or owner-session");
   else if (recordKey(rec) !== r.target) errs.push("record: its key is not the target");
@@ -214,7 +218,9 @@ export function correctionErrors(r) {
  */
 export function applyCorrections(records) {
   const latest = new Map();
-  for (const r of records) if (r.kind === "correction" && correctionErrors(r).length === 0 && !(latest.get(r.target)?.rev >= r.rev)) latest.set(r.target, r);
+  // a hand-set (manual) record is corrected only by a hand-set record (sec #1509; journal-check reports the others)
+  const manual = new Set(records.filter((r) => r.kind !== "correction" && r.manual === true).map(recordKey));
+  for (const r of records) if (r.kind === "correction" && correctionErrors(r).length === 0 && !(manual.has(r.target) && r.record?.manual !== true) && !(latest.get(r.target)?.rev >= r.rev)) latest.set(r.target, r);
   const out = [];
   const done = new Set();
   for (const r of records) {
