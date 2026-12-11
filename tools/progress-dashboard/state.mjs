@@ -86,7 +86,11 @@ for (const [file, kind, n] of waveFiles) {
   }
 }
 const hasCard = (key) => existsSync(`docs/plans/release-${key}.md`);
-const rowsOf = (key) => waveRows.filter((w) => w.rel === key);
+const reqOf = (key) => { const r = rels.find((x) => x.key === key); return (r?.items.match(/\b[A-Z]{2,4}-\d+\b/) ?? (hasCard(key) ? R(`docs/plans/release-${key}.md`) : '').match(/\b[A-Z]{2,4}-\d+\b/))?.[0]; };
+const cardRowsCache = new Map();
+const cardRows = (key) => { if (!cardRowsCache.has(key)) { const req = hasCard(key) && reqOf(key); cardRowsCache.set(key, req ? L.parseCardRows(R(`docs/plans/release-${key}.md`), key, req, merged.map((p) => p.title)) : []); } return cardRowsCache.get(key); };
+// a release with no wave rows takes its dev rows from the «Рядки наперед» table of its card
+const rowsOf = (key) => { const w = waveRows.filter((x) => x.rel === key); return w.some((x) => x.phase === 'dev') ? w : [...w, ...cardRows(key)]; };
 const statuses = L.releaseStatus(rels, tags, rowsOf, hasCard);
 const sum = (xs) => xs.reduce((a, w) => a + w.sp, 0);
 
@@ -209,7 +213,7 @@ for (const r of releases) {
     cond: { ...conds(r.key), exit: r.key === 'poc' ? actionsAll : [] },
     accept: { scen, rows: by('accept').map(({ wave, row, title, closed }) => ({ wave, row, title, closed })), tag: done },
   };
-  const spN = /^\d+$/.test(r.sp) ? Number(r.sp) : null, itemsN = numOf(r.items);
+  const spN = L.parseSp(r.sp), itemsN = numOf(r.items);
   const spEst = r.key === 'poc' ? null : spN ?? (itemsN && accRatio ? Math.round((itemsN * accRatio) / 5) * 5 : null);
   r.est = { items: r.items, sp: spEst, spFromItems: !spN && !!spEst, waves: r.waves, usd: spEst && priceEst ? Math.round((spEst * priceEst) / 10) * 10 : null };
   r.progress = r.key === current.key && current.spTotal ? current.spDone / current.spTotal : null;
