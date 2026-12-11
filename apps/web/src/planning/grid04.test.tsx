@@ -71,9 +71,19 @@ describe("GRID-04@PoC page grids of «Планування»", () => {
   });
 
   it("GRID-04@PoC FR 3, AC1: «Цілі» — the list on 4 columns, the detail with the projection and the links on 8", async () => {
-    renderAt("#/planning/goals", noGoals());
+    // The page loads: the grid of the loaded page stands already (BUD-05@PoC FR 1, rule 5: the skeleton repeats it).
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    renderAt(
+      "#/planning/goals",
+      fakeApi({
+        "GET /v1/goals": async () => (await gate, { status: 200, body: { goals: [] } }),
+      }).client,
+    );
+    await region$("list");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Цілі");
-    expect(await screen.findByRole("heading", { level: 2, name: "Додайте першу ціль" })).toBeTruthy();
     expect(regions("goals")).toEqual([
       ["list", "4"],
       ["detail", "8"],
@@ -82,8 +92,9 @@ describe("GRID-04@PoC page grids of «Планування»", () => {
     expect([...detail.children].map((c) => c.getAttribute("data-plan-region"))).toEqual([
       "goal",
       "projection",
-      "links",
     ]);
+    release();
+    await screen.findByRole("heading", { level: 2, name: "Додайте першу ціль" });
   });
 
   it("GRID-04@PoC FR 1, FR 3, FR 5: spans of 4, 8 and 12 columns apply from Expanded (1024 px); below it a region takes the whole width", () => {
@@ -106,11 +117,14 @@ describe("GRID-04@PoC page grids of «Планування»", () => {
     expect(region.textContent).toContain("Бюджет показує, скільки можна витратити до кінця місяця");
   });
 
-  it("GRID-04@PoC EC2: without goals the list region shows «Додайте першу ціль» with an explanation", async () => {
+  it("GRID-04@PoC EC2: without goals the page shows one empty state «Додайте першу ціль» on the whole width, with no grid of regions and no empty cards", async () => {
     renderAt("#/planning/goals", noGoals());
-    const region = await region$("list");
-    expect(await within(region).findByRole("heading", { level: 2, name: "Додайте першу ціль" })).toBeTruthy();
-    expect(region.textContent).toContain("Відкладайте на подорож, покупку чи подушку безпеки");
+    const title = await screen.findByRole("heading", { level: 2, name: "Додайте першу ціль" });
+    const empty = title.closest("section")!;
+    expect(empty.textContent).toContain("Відкладайте на подорож, покупку чи подушку безпеки");
+    expect(empty.closest("[data-plan-region]")).toBeNull();
+    expect(document.querySelector("[data-plan-page]")).toBeNull();
+    expect(document.querySelectorAll(".plan-slot")).toHaveLength(0);
   });
 
   it("GRID-04@PoC FR 4: there is no page «Чи можу я дозволити» in this release", () => {

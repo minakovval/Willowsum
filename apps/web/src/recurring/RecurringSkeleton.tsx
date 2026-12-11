@@ -14,7 +14,7 @@ const DAYS = Array.from({ length: 35 }, (_, i) => i);
 export function RecurringSkeleton() {
   const t = useT();
   return (
-    <>
+    <div aria-busy="true">
       <span role="status" className="ws-visually-hidden">
         {t("skeleton.loading")}
       </span>
@@ -48,6 +48,6 @@ export function RecurringSkeleton() {
           </section>
         </PlanRegion>
       </PlanGrid>
-    </>
+    </div>
   );
 }
