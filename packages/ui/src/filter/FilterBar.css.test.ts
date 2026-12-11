@@ -43,3 +43,12 @@ describe("CMP-32@PoC FilterBar styles", () => {
     expect(rule(".ws-filter-rows")).toMatch(/gap:\s*var\(--ws-space-3\)/);
   });
 });
+
+describe("CMP-32@PoC AC9 long texts (PR 1464, 1280 px check)", () => {
+  it("CMP-32@PoC AC9: the hidden measuring copy of a long search value stays inside the field box, so the page does not scroll sideways", () => {
+    const box = rule(".ws-field-box");
+    expect(box).toMatch(/position:\s*relative/);
+    expect(box).toMatch(/overflow:\s*clip/);
+    expect(rule(".ws-field-probe")).toMatch(/position:\s*absolute/);
+  });
+});

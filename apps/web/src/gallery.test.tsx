@@ -1013,6 +1013,23 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(at).getByRole("button", { name: "Фільтри · 1" })).toBeTruthy();
   });
 
+  it("CMP-32@PoC gallery: the filter panel shows «Скинути все» last in the chip row; the variant «у картці» has the search and «Фільтри · 1» in the panel under the heading and its chip row apart from the toolbar", () => {
+    const { container } = renderDemo("g-filter-bar", "gallery.filterBar.title", <FilterBarDemo />);
+    const bar = container.querySelector<HTMLElement>('[data-case="filter-bar"]')!;
+    expect(bar.querySelector(".ws-filter-chiprow")!.lastElementChild!.textContent).toBe("Скинути все");
+    const card = container.querySelector<HTMLElement>('[data-case="card-filter"]')!;
+    const toolbar = within(card).getByRole("toolbar", { name: "Керування списком" });
+    expect(within(toolbar).getByRole("searchbox", { name: "Пошук категорії" })).toBeTruthy();
+    expect(within(toolbar).getByRole("button", { name: "Фільтри · 1" }).getAttribute("aria-haspopup")).toBe(
+      "menu",
+    );
+    const row = card.querySelector<HTMLElement>(".ws-list-panel__chips .ws-filter-chiprow")!;
+    expect(toolbar.contains(row)).toBe(false);
+    expect(norm(row.textContent)).toContain("Стан: перевищено");
+    act(() => within(row).getByRole("button", { name: "Скинути все" }).click());
+    expect(card.querySelector(".ws-filter-chiprow")).toBeNull();
+  });
+
   it("CMP-13@PoC gallery: the Pagination section shows the first, last, loading and empty cases and a live list that loads, focuses the first row and announces the range", () => {
     vi.useFakeTimers();
     sessionStorage.clear();

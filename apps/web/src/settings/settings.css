@@ -285,3 +285,39 @@
 .clear-data-field input {
   min-height: var(--ws-touch-target);
 }
+
+/* Е-4, Е-5 (board ScreenSettings 2026-12-07): the «name — value» rows of Простір and Профіль, one grid, pencil at the end. */
+.value-rows {
+  display: grid;
+  margin: 0;
+}
+
+.value-row {
+  display: grid;
+  grid-template-columns: calc(var(--ws-space-8) * 2 - var(--ws-space-2)) minmax(0, 1fr) var(--ws-space-6);
+  gap: var(--ws-space-3);
+  align-items: start;
+  padding-block: var(--ws-space-3);
+}
+
+.value-row-label {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-sm-size);
+}
+
+.value-row-value,
+.value-row-action {
+  display: grid;
+  gap: var(--ws-space-1);
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.value-row-note {
+  font-size: var(--ws-text-body-sm-size);
+}
+
+.value-row-action {
+  margin-block: calc(var(--ws-space-2) * -1);
+}
