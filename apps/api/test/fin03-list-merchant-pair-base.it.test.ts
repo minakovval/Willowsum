@@ -5,6 +5,7 @@ import { buildServer } from "../src/platform/process/server.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog } from "../src/modules/audit/index.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
@@ -33,6 +34,8 @@ let db: RealModulesDatabase;
 let spaces: HouseholdSpaces;
 let app: ReturnType<typeof buildServer>;
 const reads = { merchants: 0, accounts: 0 };
+/** SEC #1526: when set, module accounts answers no name (an account the caller may not read). */
+let unreadableAccounts = false;
 
 interface Space {
   readonly accountId: string;
@@ -177,7 +180,7 @@ beforeAll(async () => {
           accountNames: {
             names: (h, ids) => {
               reads.accounts += 1;
-              return names.names(h, ids);
+              return unreadableAccounts ? Promise.resolve(new Map()) : names.names(h, ids);
             },
           },
         }),
@@ -244,7 +247,7 @@ describe("FIN-03@PoC v2 FR 13: the merchant name of a row", () => {
     await link(space, id, merchantKey("Сільпо")!, "Приватний мерчант");
     const res = await call(space, "GET", "/v1/transactions", undefined, { role: "editor", scoped: true });
     expect(res.statusCode).toBe(404);
-    expect(res.body).not.toContain("Приватний");
+    expect(leakText(res.body)).not.toContain("Приватний");
   });
 
   it("FIN-03@PoC v2 FR 13: the names of a page are read once for all its rows, not once per row", async () => {
@@ -292,6 +295,26 @@ describe("FIN-03@PoC v2 FR 13: the pair account of a transfer", () => {
       foreign,
     ]);
     expect([...names]).toEqual([[own, "Мій"]]);
+  });
+});
+
+describe("SEC #1526: a pair account the caller may not read", () => {
+  it("SEC #1526: a transfer whose other account has no readable name shows pairAccount null, not its id", async () => {
+    const space = await newSpace();
+    const from = await account(space, "Синтетичний перший");
+    const to = await account(space, "Синтетичний другий");
+    const out = await add(space, from, "-7.00", "EUR");
+    const into = await add(space, to, "7.00", "EUR");
+    const res = await call(space, "POST", `/v1/transactions/${out}/transfer`, { counterpartId: into });
+    expect(res.statusCode, res.body).toBeLessThan(300);
+    unreadableAccounts = true;
+    try {
+      const list = await rows(space);
+      expect(list.get(out)?.pairAccount).toBeNull();
+      expect(list.get(into)?.pairAccount).toBeNull();
+    } finally {
+      unreadableAccounts = false;
+    }
   });
 });
 
