@@ -74,13 +74,7 @@ describe("GRID-00@PoC grid tokens and the shell that applies them", () => {
 
   it("GRID-00@PoC FR 5: the page grids of the app take the column count from the token — no page lays out a literal 12 or 8 columns", () => {
     const dir = fileURLToPath(new URL("../../../../apps/web/src/", import.meta.url));
-    const files = [
-      "app.css",
-      "planning/planning.css",
-      "accounts/accounts.css",
-      "accounts/account-card.css",
-      "transactions/transactions.css",
-    ];
+    const files = ["app.css", "planning/planning.css", "accounts/accounts.css", "accounts/account-card.css"];
     const columns = files.flatMap((f) =>
       cssDeclarations(readFileSync(dir + f, "utf8"))
         .filter(
@@ -91,13 +85,12 @@ describe("GRID-00@PoC grid tokens and the shell that applies them", () => {
         .map((d) => ({ file: f, selector: d.selector, value: d.value })),
     );
     expect(columns.filter((c) => !c.value.startsWith("repeat(var(--ws-columns)"))).toEqual([]);
-    // The five page grids (shell page, «Планування», «Рахунки», «Картка рахунку», «До розбору») all follow the width class.
+    // The four page grids (shell page, «Планування», «Рахунки», «Картка рахунку») all follow the width class; «До розбору» (E-3) is a table of rows with no page columns.
     expect(columns.map((c) => c.file).sort()).toEqual([
       "accounts/account-card.css",
       "accounts/accounts.css",
       "app.css",
       "planning/planning.css",
-      "transactions/transactions.css",
     ]);
     const planning = cssDeclarations(readFileSync(dir + "planning/planning.css", "utf8"));
     expect(planning.find((d) => d.selector === ".plan-grid" && d.property === "gap")?.value).toBe(

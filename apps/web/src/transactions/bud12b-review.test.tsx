@@ -1368,7 +1368,7 @@ describe("BUD-12@PoC E-3 (#1499): «лишилось N на <сума>», the op
       checked: true,
     });
     expect(screen.getAllByRole("checkbox", { name: /^Підтвердити разом з групою/ })).toHaveLength(4);
-    act(() => first.click());
+    act(() => first!.click());
     expect(screen.getByRole("button", { name: nm("Підтвердити 3") })).toBeTruthy();
     await act(async () => screen.getByRole("button", { name: nm("Підтвердити 3") }).click());
     await waitFor(() => expect(sent).toHaveLength(1));
