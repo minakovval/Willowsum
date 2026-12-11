@@ -10,7 +10,7 @@ import {
   FilterRow,
   Icon,
   ListPanelTemplate,
-  Skeleton,
+  SkeletonShapes,
 } from "@willowsum/ui";
 import { ACCOUNTS, IMPORT_WIZARD_PATH, childPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
@@ -386,14 +386,37 @@ function Groups({
   );
 }
 
-/** Loading: the skeleton of the list, as many rows as are expected (CMP-22). */
+/**
+ * FIN-01@PoC (loading), CMP-22@PoC, GRID-02@PoC FR 1 and Е-5 rule 5: the skeleton repeats the loaded page — «Гроші разом»
+ * 8 and «Джерела даних» 4 (text lines), then the «Готівкові» and «Кредитні» groups of 12 (a head and rows) — in the
+ * same grid and cards, so nothing moves when the accounts arrive. One announcement («Завантаження») for the page.
+ */
 function AccountsLoading() {
+  const t = useT();
   return (
-    <div className="ws-card accounts-loading">
-      <Skeleton variant="row" lines={4} />
+    <div className="accounts-loading">
+      <div className="accounts-grid" aria-busy="true">
+        <span role="status" className="ws-visually-hidden">
+          {t("skeleton.loading")}
+        </span>
+        <section className="ws-card accounts-money accounts-skeleton" aria-hidden="true">
+          <SkeletonShapes variant="text" count={3} />
+        </section>
+        <section className="ws-card accounts-sources accounts-skeleton" aria-hidden="true">
+          <SkeletonShapes variant="text" count={3} />
+        </section>
+        {GROUPS.map((group) => (
+          <section key={group} className="ws-card accounts-group accounts-skeleton" aria-hidden="true">
+            <SkeletonShapes variant="text" count={1} />
+            <SkeletonShapes variant="row" count={group === "cash" ? 3 : 2} />
+          </section>
+        ))}
+      </div>
     </div>
   );
 }
+
+const GROUPS = ["cash", "credit"] as const;
 
 /** Error: «✕ Помилка», what failed, «Спробувати ще раз» and «Код: …» (PocStates); saved data is not touched. */
 function AccountsError({ supportId, retry }: { supportId: string | undefined; retry: () => void }) {
