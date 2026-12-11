@@ -534,7 +534,10 @@ export function stuckPrs(open, runsOf, now) {
 export function reworkCost(prRecs, merged, prCost, costOf, now) {
   // a record whose PR has no entry in prCost costs 0 rather than NaN, so one odd record cannot blank the whole section
   const usd = (r, roles) => (roles ? (r.tokens ?? []).filter((t) => roles.includes(t.role)).reduce((a, t) => a + costOf(t), 0) : prCost.get(r.pr) ?? 0);
-  const wk = prRecs.filter((r) => now - new Date(r.at) <= 7 * DAY && r.tokens), byN = new Map(merged.map((p) => [p.number, p]));
+  // the week is the PR's merge, not the day its record was written: a record can be written days later (owner,
+  // 2026-12-11: «Найдорожчий SP» kept the PRs of 4.12 because the lead's batch wrote others on 10.12)
+  const byN = new Map(merged.map((p) => [p.number, p]));
+  const wk = prRecs.filter((r) => now - new Date(byN.get(r.pr)?.merged_at ?? r.at) <= 7 * DAY && r.tokens);
   return { usd7: wk.reduce((a, r) => a + usd(r), 0), rework7: wk.reduce((a, r) => a + usd(r, ['f', 'c']), 0), prs7: wk.length, twoRounds7: wk.filter((r) => r.rounds >= 2).length,
     dear: wk.map((r) => { const p = byN.get(r.pr); return { n: r.pr, title: p?.title ?? '', usd: usd(r), sp: p?.spFact ?? null, rework: usd(r, ['f', 'c']), rounds: r.rounds }; })
       .filter((x) => x.sp).sort((a, b) => b.usd / b.sp - a.usd / a.sp).slice(0, 6) };
@@ -583,7 +586,8 @@ export function pocExit(dev, exitRows, actions, sent = new Map()) {
     ...exitRows.map((c) => {
       const n = c[0].match(/^\d+/)[0], a = actions.find((x) => x.cond === n);
       const who = c[1] === 'виконано' ? 'done' : a?.owner ? (sent.has(n) ? 'sent' : 'owner') : 'agents';
-      return { cond: n, what: clean(c[0].replace(/^\d+\.\s*/, '')), status: who === 'sent' ? `ви надіслали ${sent.get(n)}, ведучий ще не обробив` : c[1], who };
+      const s = who === 'sent' && (typeof sent.get(n) === 'string' ? { at: sent.get(n), handled: false } : sent.get(n));
+      return { cond: n, what: clean(c[0].replace(/^\d+\.\s*/, '')), status: s ? `ви надіслали ${s.at}, ${s.handled ? 'ведучий обробив, але ще не позначив умову' : 'ведучий ще не обробив'}` : c[1], who };
     }),
   ];
   const n = (w) => all.filter((c) => c.who === w).length;
@@ -597,14 +601,17 @@ export function pocExit(dev, exitRows, actions, sent = new Map()) {
 export function pocSent(answers, scenarios, owner = 'minakovval') {
   // only the owner's own issue counts: the repository owner as author and no `performed_via_github_app` (agents post from
   // the same account through the app; a `owner-answer` label can be put on anyone's issue)
-  const open = answers.filter((a) => a.state === 'open' && a.by === owner && !a.app), at = new Map();
-  for (const a of open) for (const k of a.keys) if (!at.has(k) || a.created > at.get(k)) at.set(k, a.created);
+  // an issue the lead closed as handled still stands until the exit-poc block says «виконано» (owner, 2026-12-11: the
+  // page must not fall back to «на вас» because one manual step lags); one closed as `not_planned` is a withdrawn send
+  // (the page's «Відповісти ще раз»)
+  const mine = answers.filter((a) => (a.state === 'open' || (a.state === 'closed' && a.reason !== 'not_planned')) && a.by === owner && !a.app), at = new Map(), open = new Set();
+  for (const a of mine) for (const k of a.keys) { if (!at.has(k) || a.created > at.get(k)) at.set(k, a.created); if (a.state === 'open') open.add(k); }
   const real = (x) => /^Справжні виписки/u.test(x.name), scen = (f) => scenarios.filter(f).map((x) => `scen:poc:${x.n}`);
   const out = new Map();
   for (const n of ['2', '3', '4', '5', '6']) {
     const via = n === '2' ? scen((x) => !real(x)) : n === '4' ? scen(real) : [];
     const keys = at.has(`cond:poc:${n}`) ? [`cond:poc:${n}`] : via.length && via.every((k) => at.has(k)) ? via : [];
-    if (keys.length) { const d = keys.map((k) => at.get(k)).sort().at(-1); out.set(n, `${d.slice(8, 10)}.${d.slice(5, 7)}`); }
+    if (keys.length) { const d = keys.map((k) => at.get(k)).sort().at(-1); out.set(n, { at: `${d.slice(8, 10)}.${d.slice(5, 7)}`, handled: !keys.some((k) => open.has(k)) }); }
   }
   return out;
 }

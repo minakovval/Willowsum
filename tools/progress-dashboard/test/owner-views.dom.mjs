@@ -521,6 +521,27 @@ describe('security review #1317: fold keys and the stored fold list', () => {
   });
 });
 
+describe('a source waiting for a manual step of the lead is named on top (owner, 2026-12-11)', () => {
+  const ans = (n, hours, state = 'open') => ({ n, title: `Відповідь ${n}`, state, created: iso(NOW - hours * H), closed: null, comments: 0, keys: [`q:Q-${n}`], by: 'owner', app: false, reason: null });
+  it('the cost batch more than 3 h behind, and owner answers open for more than 2 h', async () => {
+    const w = await open({ state: { ...STATE, dataq: { ...STATE.dataq, ledgerLagH: 16.7 }, answers: [ans(901, 30), ans(902, 5), ans(903, 1), ans(904, 40, 'closed')] } });
+    const bar = doc(w).getElementById('lag');
+    assert.equal(bar.hidden, false);
+    const t = bar.textContent;
+    assert.match(t, /Чекає ручного кроку ведучого/u);
+    assert.match(t, /Витрати записано лише до .*\(17 год тому\)/u);
+    assert.match(t, /2 ваші відповіді чекають ведучого понад 2 год/u);
+  });
+  it('nothing behind: no bar', async () => {
+    const w = await open({ state: { ...STATE, dataq: { ...STATE.dataq, ledgerLagH: 2 }, answers: [ans(903, 1)] } });
+    assert.equal(doc(w).getElementById('lag').hidden, true);
+  });
+  it('only the owner\'s own answers count: not an issue by someone else, not one posted by an app', async () => {
+    const w = await open({ state: { ...STATE, dataq: { ...STATE.dataq, ledgerLagH: 2 }, answers: [{ ...ans(905, 30), by: 'someone-else' }, { ...ans(906, 30), app: true }] } });
+    assert.equal(doc(w).getElementById('lag').hidden, true);
+  });
+});
+
 describe('the page refreshes itself (owner, 2026-12-11: «щоб вони не одноразово оновились, а робили це регулярно»)', () => {
   const newer = (n) => (n ? { ...STATE, asOf: iso(NOW + 10 * 60e3), sha: 'beef0001' } : STATE);
   it('a newer build on the server reloads an idle page and keeps the scroll position', async () => {
