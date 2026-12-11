@@ -1214,6 +1214,69 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(screen.getByRole("button", { name: "Скасувати" })).toBeTruthy();
   });
 
+  it("BUD-02@PoC FR 7: in the limit field Escape closes it without a request; a click outside saves; a negative number is refused under the field with ✓ inactive", async () => {
+    const api = open({ "PATCH /v1/budget/plan": { status: 200, body: budget.budget } });
+    await screen.findByRole("table");
+    const openField = () => {
+      fireEvent.click(within(rowFor("Продукти")).getByRole("button", { name: "Змінити ліміт «Продукти»" }));
+      return within(rowFor("Продукти")).getByRole("textbox", { name: "Ліміт" }) as HTMLInputElement;
+    };
+    let field = openField();
+    fireEvent.change(field, { target: { value: "999" } });
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(within(rowFor("Продукти")).queryByRole("textbox", { name: "Ліміт" })).toBeNull();
+    expect(api.calls.some((c) => c.method === "PATCH")).toBe(false);
+    field = openField();
+    fireEvent.change(field, { target: { value: "-5" } });
+    const cell = rowFor("Продукти").querySelector<HTMLElement>(".bud-limit-cell")!;
+    expect(plain(cell.textContent)).toContain("Введіть число від 0");
+    expect(within(cell).getByRole("button", { name: "Зберегти (Enter)" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(api.calls.some((c) => c.method === "PATCH")).toBe(false);
+    fireEvent.change(field, { target: { value: "420" } });
+    fireEvent.mouseDown(document.body);
+    fireEvent.blur(field, { relatedTarget: document.body });
+    await waitFor(() => expect(api.calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(api.calls.find((c) => c.method === "PATCH")?.body).toEqual({
+      version: 7,
+      limits: [{ categoryId: PRODUCTS.id, amount: money("420.00") }],
+    });
+  });
+
+  it("BUD-02@PoC FR 7: «Залишок» of the row follows the typed limit while the field is open; Tab saves and opens the limit of the next category", async () => {
+    const api = open({ "PATCH /v1/budget/plan": { status: 200, body: budget.budget } });
+    await screen.findByRole("table");
+    fireEvent.click(within(rowFor("Продукти")).getByRole("button", { name: "Змінити ліміт «Продукти»" }));
+    const field = within(rowFor("Продукти")).getByRole("textbox", { name: "Ліміт" }) as HTMLInputElement;
+    const before = plain(rowFor("Продукти").textContent);
+    fireEvent.change(field, { target: { value: "1000" } });
+    expect(plain(rowFor("Продукти").textContent)).not.toBe(before);
+    fireEvent.keyDown(field, { key: "Tab" });
+    await waitFor(() => expect(api.calls.some((c) => c.method === "PATCH")).toBe(true));
+    await waitFor(() => expect(document.querySelectorAll(".bud-limit-cell input")).toHaveLength(1));
+    expect(document.querySelector<HTMLInputElement>(".bud-limit-cell input")?.closest("tr")).not.toBe(
+      rowFor("Продукти"),
+    );
+  });
+
+  it("BUD-02@PoC FR 7: «Скасувати» of the toast puts the previous limit back with the budget's version", async () => {
+    const api = open({ "PATCH /v1/budget/plan": { status: 200, body: budget.budget } });
+    await screen.findByRole("table");
+    fireEvent.click(within(rowFor("Продукти")).getByRole("button", { name: "Змінити ліміт «Продукти»" }));
+    const field = within(rowFor("Продукти")).getByRole("textbox", { name: "Ліміт" }) as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "450" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    const undo = await screen.findByRole("button", { name: "Скасувати" });
+    fireEvent.click(undo);
+    await waitFor(() => expect(api.calls.filter((c) => c.method === "PATCH")).toHaveLength(2));
+    expect(api.calls.filter((c) => c.method === "PATCH")[1]?.body).toEqual({
+      version: 7,
+      limits: [{ categoryId: PRODUCTS.id, amount: money("400.00") }],
+    });
+  });
+
   it("BUD-02@PoC FR 7: a row of «Поза планом» has «Задати ліміт» that opens the field in its cell; a refused save keeps the field and says so under it; the limit set is saved with ✓", async () => {
     let refuse = true;
     const api = open({

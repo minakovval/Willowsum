@@ -79,6 +79,7 @@ function BudgetPageBody({ today }: { today: string }) {
   const data = result.state === "ready" ? result.data : null;
   /** BUD-02 FR 7: the toast of a saved limit lives here, the card under it is replaced while the page is read again. */
   const [toast, setToast] = useState<LimitToast | null>(null);
+  const [openLimit, setOpenLimit] = useState<string | null>(null);
   const version = useRef(0);
   const readVersion = data?.kind === "ready" ? data.version : null;
   useEffect(() => {
@@ -216,6 +217,8 @@ function BudgetPageBody({ today }: { today: string }) {
                   plan={data.period.mode === "future"}
                   onChanged={reload}
                   onToast={setToast}
+                  openLimit={openLimit}
+                  onOpenLimit={setOpenLimit}
                 />
               </>
             )}

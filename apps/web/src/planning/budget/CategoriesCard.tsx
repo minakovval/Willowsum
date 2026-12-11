@@ -107,6 +107,8 @@ export function CategoriesCard({
   plan,
   onChanged,
   onToast,
+  openLimit,
+  onOpenLimit,
 }: {
   view: BudgetView;
   plan: boolean;
@@ -114,6 +116,9 @@ export function CategoriesCard({
   onChanged: () => void;
   /** The page shows the toast: the card is replaced by its skeleton while the page is read again. */
   onToast: (toast: LimitToast) => void;
+  /** Tab in a limit field: the category whose limit opens when the page is read again, and how the card takes it. */
+  openLimit: string | null;
+  onOpenLimit: (categoryId: string | null) => void;
 }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
@@ -316,6 +321,8 @@ export function CategoriesCard({
           shown={row.limit ? money(row.limit) : ""}
           onDraft={setDraft}
           onSaved={onLimitSaved}
+          autoOpen={openLimit === row.id}
+          onOpenNext={onOpenLimit}
         />
       ) : row.limit ? (
         money(row.limit)

@@ -634,6 +634,14 @@ describe("BUD-02@PoC FR 15 and BUD-03@PoC FR 2 typed rows and «Можна ви�
     );
   });
 
+  it("DS-04@PoC FR 2: the budget wizard shows whole units — 2 902,34 is «2 902 €», never kopecks", async () => {
+    await toLimits(mount(surplus));
+    await waitFor(() =>
+      expect(plain(document.querySelector(".bud-wiz-strip")?.textContent)).toContain("2 902 €"),
+    );
+    expect(plain(document.querySelector(".bud-wiz-strip")?.textContent)).not.toMatch(/\d,\d\d/);
+  });
+
   it("BUD-03@PoC FR 2: on «Розподіл» the bottom row shows the figure after the chosen rows (the server's, from the `allocation` rows)", async () => {
     const api = await toLimits(mount(surplus));
     await toStep("Розподіл профіциту");

@@ -7,13 +7,12 @@ import type { Category } from "../../categories/api.ts";
 import type { BudgetView, Money, Row } from "./model.ts";
 
 /**
- * BUD-02@PoC FR 7, AC 12: the limit of a category is set, changed and added on the page «Бюджет» in place — the pencil
- * «Змінити ліміт» of a row (and «Задати ліміт» of a row of «Поза планом», board PocPlanBudget) opens the limit popover
- * from the row, with no modal dialog; «Додати категорію» in the heading of a group adds an editable row at the bottom of
- * the group (board PocPlanBudgetAddCat): the category's list («Поза планом · є витрати», then the categories without a
- * limit, then «Нова категорія…»), the limit field with the 3-month average as its placeholder, the switch
- * «обов’язкова» and «✓» / «✕». A change goes through `PATCH /v1/budget/plan` with the version the user saw and is
- * effective from the current period (the server's rule); «обов’язкова» is the category's attribute (BUD-01), saved on it.
+ * BUD-02@PoC FR 7, AC 12: the limit of a category is set, changed and added on the page «Бюджет» in place, with no modal
+ * dialog and no popover: `LimitCell` edits the limit of a row in its cell («Задати ліміт» of a row of «Поза планом» too);
+ * `AddRow` — «Додати категорію» in the heading of a group (board ScreenBudget № 12): the list of the app («Поза планом ·
+ * є витрати», «Без ліміту», «Нова категорія…»), the switch «обов’язкова», the limit field with the 3-month average as its
+ * hint and «✓» / «✕». A change goes through `PATCH /v1/budget/plan` with the version the user saw and is effective from
+ * the current period (the server's rule); «обов’язкова» is the category's attribute (BUD-01), saved on it.
  */
 
 /** `PATCH /v1/budget/plan` with one limit; a conflict of versions is answered by reading the page again. */
@@ -54,6 +53,8 @@ export function LimitCell({
   shown,
   onDraft,
   onSaved,
+  autoOpen,
+  onOpenNext,
 }: {
   row: Row;
   version: number;
@@ -63,6 +64,10 @@ export function LimitCell({
   onDraft: (categoryId: string, amount: string | null) => void;
   /** Saved (`saved`), or the budget changed elsewhere (`null`): read the page again. */
   onSaved: (saved: SavedLimit | null) => void;
+  /** Tab of the limit before opens this one; it is asked of the page, whose card is replaced while it is read again. */
+  autoOpen: boolean;
+  /** The category whose limit opens next (`null` — taken): the page keeps it over the reading. */
+  onOpenNext: (categoryId: string | null) => void;
 }) {
   const { t } = useI18n();
   const api = useAuthApi();
@@ -89,6 +94,19 @@ export function LimitCell({
     onDraft(row.id, amount);
   };
   const open = () => begin(row.limit?.amount ?? null);
+  const askedOpen = useRef(false);
+  useEffect(() => {
+    if (!autoOpen) {
+      askedOpen.current = false;
+      return;
+    }
+    if (askedOpen.current) return;
+    askedOpen.current = true;
+    onOpenNext(null);
+    begin(row.limit?.amount ?? null);
+    // Once per request: `begin` and the row are read at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOpen]);
   const stop = () => {
     closed.current = true;
     setEditing(false);
@@ -151,7 +169,7 @@ export function LimitCell({
         if (next) {
           e.preventDefault();
           void commit().then((done) => {
-            if (done) next.click();
+            if (done) onOpenNext(next.dataset.limitOpen ?? null);
           });
         }
       }
@@ -190,7 +208,7 @@ export function LimitCell({
             type="button"
             className="ws-card-filter-reset"
             aria-label={label}
-            data-limit-open=""
+            data-limit-open={row.id}
             onClick={open}
           >
             {t("planning.budget.limit.set")}
@@ -224,7 +242,7 @@ export function LimitCell({
             className="bud-limit-edit"
             label={label}
             tooltip={t("planning.budget.limit.edit")}
-            data-limit-open=""
+            data-limit-open={row.id}
             onClick={open}
           />
         )}
