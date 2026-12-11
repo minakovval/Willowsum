@@ -40,7 +40,6 @@
     "div.gallery-elevation > div.gallery-overlay-sample > span.gallery-overlay-scrim|background-color",
     "div.gallery-field__grid > figure.gallery-field__case > div.ws-card|padding-*",
     "div.gallery-field__narrow > div.ws-field > div.ws-field-box|border-*-color",
-    "div.gallery-filter-bar.ws-card > ul.ws-filter-chips > li.ws-filter-chip|border-radius",
     "div.gallery-header-chip > div.gallery-header-chip__chips > button.ws-toggle-chip|border-radius",
     "div.gallery-icon-buttons > span.ws-column-picker.ws-popover-host > button.ws-icon-button|color",
     "div.gallery-icon-buttons > span.ws-column-picker.ws-popover-host > span.ws-visually-hidden|margin-*",
