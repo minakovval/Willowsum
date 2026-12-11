@@ -18,7 +18,7 @@ Read when you are about to merge. The merge conditions and approvals themselves:
    - **The merge itself**, once the rules below hold: `node tools/pr-rules/automerge.mjs <PR> [--worktree <path>]
      [--sync-confirm]` (a background command) marks a draft ready, waits for CI on the head, runs the same checks
      (a cancelled run of any job counts when a run of the same name and app succeeded on that head and started
-     later, a newer replacement after a `cancel-in-progress` cancel; without one it stays red), merges with squash
+     later, a newer replacement after a `cancel-in-progress` cancel; the same for an older `failure`/`timed_out` run of a job other than `secrets`/`security`, e.g. «PR description» replayed with an old PR body; without a newer green run it stays red; `merge-ready.mjs --accept-superseded` applies the same rule to the check), merges with squash
      on the exact head SHA and resets the main clone and the worktree to the new `origin/main`. It prints `MERGED …` and
      `LEAD open PRs: N of 7` (SKILL.md §3), or the `FAIL` lines and `NOT MERGED`; read its `READ` lines (owner «stop» or questions) before you start it. It is the only merge path: no private script, no manual merge (owner, 2026-12-10, proposals 1–2);
    - State of all open PRs in one call (head, CI, verdicts on the head, `behind_by`, `mergeable_state`, labels): `node tools/pipeline-status/index.mjs [<PR> …]`.

@@ -1,4 +1,4 @@
-// Створено: 2026-11-27 · Оновлено: 2026-12-04
+// Створено: 2026-11-27 · Оновлено: 2026-12-11
 // Step 6 of the lead's merge checklist as one tool (owner, 2026-11-27, process review 35, item 2): one line per
 // condition and a final READY / NOT READY. REST only, through `gh api` (GraphQL is blocked). `gh` is injected so
 // the tests feed canned answers. `evaluate` writes nothing to GitHub; `syncConfirm` (`--sync-confirm`, process
@@ -52,21 +52,32 @@ export async function checkRuns(gh, sha) {
   return pages.flatMap((p) => p.check_runs ?? []);
 }
 
+/** PRC-02: conclusions a later green run of the same check replaces; the jobs whose failure it never replaces (sec1027). */
+const SUPERSEDABLE = new Set(['failure', 'timed_out', 'cancelled']);
+export const SECURITY_JOBS = new Set(['secrets', 'security']);
+
 /**
  * CI on `sha`. With `acceptCancelled` (automerge only), a `cancelled` run of any job counts as passed when a run of
- * the same name and app on the same head succeeded and started later: a newer replacement. Every PR workflow with
+ * the same name and app on the same head succeeded and started later: a newer replacement. The same holds for an older
+ * `failure` / `timed_out` run of any job but the security ones (`SECURITY_JOBS`), with `acceptCancelled` or `acceptSuperseded`
+ * (the CLI flag `--accept-superseded`, PRC-02). Every PR workflow with
  * `concurrency: cancel-in-progress` (pr-checks, pr-sensitive-label, pr-description)
  * cancels its older run when a newer one starts on the same head (#1019, #1024, #1025). A cancelled run without
  * such a twin, or with a start time missing on either run, stays red.
  */
-export function ciVerdict(runs, sha, { acceptCancelled = false } = {}) {
+export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded = false } = {}) {
   if (runs.length === 0) return { done: false, ok: false, text: `CI: no check runs yet on ${short(sha)} (not finished)` };
   const open = runs.filter((r) => r.status !== 'completed');
   if (open.length) return { done: false, ok: false, text: `CI: ${open.length} of ${runs.length} check runs not completed on ${short(sha)} (${open.map((r) => r.name).join(', ')})` };
   const startedAt = (r) => (r.started_at ? Date.parse(r.started_at) : NaN);
   const newer = (o, r) => Number.isFinite(startedAt(o)) && Number.isFinite(startedAt(r)) && startedAt(o) > startedAt(r);
   const twin = (r) => acceptCancelled === true && r.conclusion === 'cancelled' && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && newer(o, r));
-  const accepted = runs.filter(twin);
+  // PRC-02 (lead decision 2026-12-11): with `acceptCancelled` or `acceptSuperseded`, an older failure/timed_out/cancelled
+  // run is replaced by a later-started success of the same name and app on the same head (a re-run of an old PR-body
+  // event fails with the old body while the newest run is green). Security jobs (sec1027) stay red on failure/timed_out.
+  const supersede = (r) => (acceptCancelled === true || acceptSuperseded === true) && SUPERSEDABLE.has(r.conclusion) && (r.conclusion === 'cancelled' || !SECURITY_JOBS.has(r.name))
+    && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && newer(o, r));
+  const accepted = runs.filter((r) => twin(r) || supersede(r));
   const bad = runs.filter((r) => r.conclusion !== 'success' && r.conclusion !== 'skipped' && !accepted.includes(r));
   if (bad.length) return { done: true, ok: false, text: `CI: not green on ${short(sha)}: ${bad.map((r) => `${r.name}=${r.conclusion}`).join(', ')}` };
   const skipped = runs.filter((r) => r.conclusion === 'skipped').length;
@@ -393,9 +404,10 @@ export async function waitCi(numbers, { gh, sleep = sleepReal, log = () => {}, i
 export async function main(argv, { gh = ghApi, git, sleep = sleepReal, out = (s) => console.log(s), err = (s) => console.error(s), intervalMs = 60000, syncOptions = {} } = {}) {
   const wait = argv.includes('--wait');
   const confirm = argv.includes('--sync-confirm');
-  const numbers = argv.filter((a) => a !== '--wait' && a !== '--sync-confirm');
+  const superseded = argv.includes('--accept-superseded');
+  const numbers = argv.filter((a) => a !== '--wait' && a !== '--sync-confirm' && a !== '--accept-superseded');
   if (!numbers.length || !numbers.every((a) => /^\d+$/.test(a))) {
-    err('usage: node tools/pr-rules/merge-ready.mjs [--wait] [--sync-confirm] <PR> [<PR>…]');
+    err('usage: node tools/pr-rules/merge-ready.mjs [--wait] [--sync-confirm] [--accept-superseded] <PR> [<PR>…]');
     return 2;
   }
   if (wait) await waitCi(numbers, { gh, sleep, log: err, intervalMs });
@@ -403,7 +415,7 @@ export async function main(argv, { gh = ghApi, git, sleep = sleepReal, out = (s)
   for (const n of numbers) {
     if (numbers.length > 1) out(`== PR #${n}`);
     if (confirm) (await syncConfirm(n, { gh, ...(git ? { git } : {}), ...syncOptions })).lines.forEach((l) => out(l));
-    const r = await evaluate(n, { gh, sleep });
+    const r = await evaluate(n, { gh, sleep, ci: superseded ? { acceptSuperseded: true } : {} });
     r.lines.forEach((l) => out(l));
     all &&= r.ready;
   }

@@ -1,4 +1,4 @@
-// Створено: 2026-12-03 · Оновлено: 2026-12-04
+// Створено: 2026-12-03 · Оновлено: 2026-12-11
 // `automerge.mjs` (process review 56, proposal 5; owner, 2026-12-03): the lead's merge of one PR as one command —
 // ready for review, wait for CI on the head, the merge-ready checks (`evaluate`), optional `--sync-confirm`, squash
 // merge on the exact head SHA, then reset the main clone and the given worktree to the new `origin/main`. It
