@@ -129,4 +129,4 @@ policies, state bucket and key, environment `production`) and [05](../../docs/op
 - Copies in a **separate cloud account** with its own rights (CICD-07 FR2): the copies now use a
   separate bucket in the same region (Madrid) and a policy that forbids the server to delete them; moving
   them to a second region (Frankfurt) or account needs the owner to create it.
-- DNS and the CDN in front of the server, and narrowing the security list (a C3 row: the list is manual, not in IaC).
+- A CDN in front of the server and narrowing the security list (the list is manual, not in IaC). The reserved address, Docker, security updates and the TLS proxy are C3: [`../start-owner/network.tf`](../start-owner/network.tf), [`../server/`](../server/), guide [server-base.md](../../docs/ops/server-base.md).

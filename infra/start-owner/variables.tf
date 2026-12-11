@@ -34,6 +34,16 @@ variable "server_ocid" {
   }
 }
 
+variable "server_compartment_ocid" {
+  description = "Compartment of the manual server, TF_VAR_server_compartment_ocid, never committed. Empty: the tenancy root (where the server is, release-cloud.md «Справжній стан OCI»). Only used to look the server's network address up."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.server_compartment_ocid == "" || can(regex("^ocid1\\.(compartment|tenancy)\\.", var.server_compartment_ocid))
+    error_message = "server_compartment_ocid must be empty or a compartment OCID."
+  }
+}
+
 variable "master_key_id" {
   description = "OCID of the application master key made by infra/start (output master_key_id). Passed in, never read from the CI state."
   type        = string

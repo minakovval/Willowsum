@@ -41,17 +41,19 @@ test('C2b: CI gets no more rights and no new secret: the same two secrets, no va
   assert.equal([...wf.matchAll(/id-token: write/g)].length, 2, 'id-token only in plan and apply');
 });
 
-test('C2b: the owner root holds exactly the IAM, the budget and the quota that were in infra/start', () => {
+test('C2b + C3: the owner root holds exactly the IAM, the budget, the quota that were in infra/start and the reserved address', () => {
   const types = allBlocks(OWNER_DIR).filter((b) => b.kind === 'resource').map((b) => b.labels.join('.')).sort();
   assert.deepEqual(types, [
     'oci_budget_alert_rule.rules',
     'oci_budget_budget.monthly',
+    'oci_core_public_ip.server',
     'oci_identity_dynamic_group.server',
     'oci_identity_policy.server',
     'oci_identity_policy.services',
     'oci_limits_quota.always_free_only',
   ]);
-  assert.equal(allBlocks(OWNER_DIR).filter((b) => b.kind === 'data').length, 0, 'no data source: it reads nothing from the cloud or from the CI state');
+  const data = allBlocks(OWNER_DIR).filter((b) => b.kind === 'data').map((b) => b.labels.join('.')).sort();
+  assert.deepEqual(data, ['oci_core_private_ips.server', 'oci_core_vnic_attachments.server'], 'only the read-only lookup of the server\'s own address (C3); nothing from the CI state');
   assert.ok(!/terraform_remote_state/.test(tfFiles(OWNER_DIR).map((f) => code(f.text)).join('\n')), 'the CI state is never read');
 });
 
@@ -162,9 +164,9 @@ test('Q-064 «в»: the quota statements stay inside Always Free and do not bloc
   assert.ok(num('total-storage-gb') <= 200);
 });
 
-test('Q-064 «в»: the owner root does not manage or import the manual server, and adds no network or SSH rule', () => {
+test('Q-064 «в»: the owner root does not manage or import the manual server, and adds no network or SSH rule (C3: only the reserved public IP)', () => {
   for (const f of tfFiles(OWNER_DIR)) {
-    assert.doesNotMatch(code(f.text), /resource\s+"oci_core_/, f.name);
+    assert.doesNotMatch(code(f.text), /resource\s+"oci_core_(?!public_ip")/, f.name);
     assert.doesNotMatch(code(f.text), /^\s*import\s*\{/m, `${f.name}: nothing is imported by code (the owner imports by hand)`);
     assert.doesNotMatch(code(f.text), /ssh_authorized_keys/, f.name);
   }
