@@ -38,7 +38,7 @@ const MONTHS = [
 ];
 /** «Жовтень 2026». */
 const label = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}`;
-/** The amount as the screens write it, spaces normalised: 3100 → «3 100,00 €». */
+/** The amount as the screens write it, spaces normalised: 3100 → «3 100 €». */
 function eurText(n: Decimal | string): string {
   const [whole, cents] = new Decimal(n).toFixed(2).split(".");
   return `${whole!.replace(/\B(?=(\d{3})+(?!\d))/g, " ")},${cents} €`;
@@ -73,14 +73,14 @@ test.describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finishe
       main()
         .locator("div", { hasText: new RegExp(`^${name}`) })
         .last();
-    await expect(card("Дохід")).toContainText("4 000,00 €");
-    await expect(card("Витрати")).toContainText("3 100,00 €");
-    await expect(card("Витрати")).toContainText("план 3 400,00 €");
-    await expect(card("Чистий потік")).toContainText("900,00 €");
+    await expect(card("Дохід")).toContainText("4 000 €");
+    await expect(card("Витрати")).toContainText("3 100 €");
+    await expect(card("Витрати")).toContainText("план 3 400 €");
+    await expect(card("Чистий потік")).toContainText("900 €");
     await expect(card("Норма заощаджень")).toContainText("22,5 %");
     // «План проти факту»: the categories of the snapshot with limit, spent and what is left.
     const groceries = main().getByRole("row", { name: /Продукти/ });
-    expect(plain(await groceries.innerText())).toContain("2 500,00 € 2 600,00 € 100,00 €");
+    expect(plain(await groceries.innerText())).toContain("2 500 € 2 600 € 100 €");
     // The finished period has a snapshot of the plan, written when it was first read.
     const rows = await ownerQuery(
       world.databaseUrl,
@@ -134,7 +134,7 @@ test.describe("FLW-38@PoC FR 3: the largest changes", () => {
     await open(`/planning/budget?period=${last}`);
     await expect(main()).toContainText("Порівняно з середнім за 3 міс.");
     const cafes = main().locator("li", { hasText: "Кафе і ресторани" });
-    await expect(cafes).toContainText("Кафе і ресторани: ▲ 240,00 €");
+    await expect(cafes).toContainText("Кафе і ресторани: ▲ 240 €");
     await expect(cafes).toContainText("до середнього, на 6 транзакцій більше");
     // The card opens «Порівняння» of the month with the same base.
     await main().locator('a[href*="base=avg3"]').click();
@@ -284,8 +284,8 @@ test.describe("FLW-38@PoC FR 5: the plan for the next period", () => {
     const spent = main()
       .locator("div", { hasText: /^Витрати/ })
       .last();
-    await expect(spent).toContainText("план 3 400,00 €");
-    await expect(main()).toContainText("з лімітів 3 400,00 €");
+    await expect(spent).toContainText("план 3 400 €");
+    await expect(main()).toContainText("з лімітів 3 400 €");
     await open(`/planning/budget/trend`);
     // CHT-00 FR 6: the chart on this screen has a visually hidden table alternative with the same rows (data-chart-table),
     // (the screen turns it off with alternativeTable={false}).
@@ -355,7 +355,7 @@ test.describe("FLW-38@PoC FR 6: «Тренд» and «Грошовий потік
       "true",
     );
     const table = main().getByRole("table", { name: "Грошовий потік за місяцями" });
-    await expect(table.getByRole("row", { name: new RegExp(label(last)) })).toContainText("900,00 €");
+    await expect(table.getByRole("row", { name: new RegExp(label(last)) })).toContainText("900 €");
     await expect(table.getByRole("row", { name: new RegExp(label(last)) })).toContainText("22,5 %");
   });
 });
@@ -367,9 +367,9 @@ test.describe("FLW-38@PoC AC5: «Грошовий потік»", () => {
       main()
         .locator("div", { hasText: new RegExp(`^${name}`) })
         .last();
-    await expect(kpi("Дохід")).toContainText("4 000,00 €");
-    await expect(kpi("Витрати")).toContainText("3 100,00 €");
-    await expect(kpi("Чистий потік")).toContainText("900,00 €");
+    await expect(kpi("Дохід")).toContainText("4 000 €");
+    await expect(kpi("Витрати")).toContainText("3 100 €");
+    await expect(kpi("Чистий потік")).toContainText("900 €");
     await expect(kpi("Норма заощаджень")).toContainText("22,5 %");
   });
 });
@@ -384,14 +384,14 @@ test.describe("FLW-38@PoC EC2: a split transaction", () => {
       ],
     });
     await open(`/planning/budget?period=${last}`);
-    await expect(main()).toContainText("3 100,00 €");
+    await expect(main()).toContainText("3 100 €");
     expect(
       plain(
         await main()
           .getByRole("row", { name: /Продукти/ })
           .innerText(),
       ),
-    ).toContain("2 250,00 €");
+    ).toContain("2 250 €");
     expect(
       plain(
         await main()
@@ -399,7 +399,7 @@ test.describe("FLW-38@PoC EC2: a split transaction", () => {
           .first()
           .innerText(),
       ),
-    ).toContain("350,00 €");
+    ).toContain("350 €");
     await open(`/planning/budget/compare?type=month&period=${last}&full=true`);
     const rows = main().getByRole("table", { name: "Витрати" });
     await cellIs(() => rows.getByRole("row", { name: /^Продукти/ }), 1, eurText("2250"));

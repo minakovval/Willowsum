@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   formatDelta,
   formatLocaleOf,
-  formatMoney,
+  formatMoneyWhole,
   formatPercent,
   useI18n,
   type Locale,
@@ -63,13 +63,13 @@ function monthsRange(t: Translate, locale: Locale, from: string, to: string): st
 }
 
 /**
- * The change of a figure against its plan or its base, as DS-04 writes it («▲ 50,00 €», the arrow is the direction).
+ * The change of a figure against its plan or its base, as DS-04 writes it («▲ 50 €», the arrow is the direction).
  * `worse` names the direction that is bad for the figure (spending above the plan, income below it): the colour is the
  * reading, the arrow and the spoken label keep it without the colour (NFR-08 FR 4).
  */
 function Delta({ amount, worse }: { amount: Money; worse: "up" | "down" }) {
   const { locale } = useI18n();
-  const f = formatDelta(locale, { amount: { value: amount.amount, currency: amount.currency, digits: 2 } });
+  const f = formatDelta(locale, { amount: { value: amount.amount, currency: amount.currency, digits: 0 } });
   const tone = f.direction === "none" ? "none" : f.direction === worse ? "loss" : "gain";
   return (
     <span className={`per-tone per-tone--${tone}`}>
@@ -147,7 +147,7 @@ function Ready({ data }: { data: SummaryData }) {
 /** The four figures of the month (FLW-38 FR 1): none of them is calculated here, the net flow and the rate come from the API. */
 function Figures({ summary }: { summary: Summary }) {
   const { t, locale } = useI18n();
-  const money = (m: Money) => formatMoney(locale, m.amount, m.currency);
+  const money = (m: Money) => formatMoneyWhole(locale, m.amount, m.currency);
   const rate = summary.savingsRate;
   return (
     <section className="ws-card per-figures" aria-label={t("planning.period.title")}>
@@ -253,7 +253,7 @@ function Largest({ period }: { period: string }) {
           {compare.largest.map((l, i) => {
             const diff = l.transactions.base === null ? 0 : l.transactions.current - l.transactions.base;
             const f = formatDelta(locale, {
-              amount: { value: l.difference.amount, currency: l.difference.currency, digits: 2 },
+              amount: { value: l.difference.amount, currency: l.difference.currency, digits: 0 },
             });
             const text = t("planning.compare.largest.item", {
               category:
@@ -366,7 +366,7 @@ function PaymentRow({ charge, name }: { charge: Charge; name: string | undefined
       <span className="per-date ws-muted">{shortDate(locale, charge.dueOn)}</span>
       <span className="per-name">{name || t("planning.period.payments.unnamed")}</span>
       <span className="per-amount ws-tabular">
-        {formatMoney(locale, charge.expected.amount, charge.expected.currency)}
+        {formatMoneyWhole(locale, charge.expected.amount, charge.expected.currency)}
       </span>
       <span className="per-status">
         <StatusMark id={mark.id} params={mark.params} />
