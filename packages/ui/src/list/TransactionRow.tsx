@@ -73,6 +73,11 @@ export interface TransactionRowProps extends RowOpen {
   withAsset?: boolean | undefined;
   account?: string | undefined;
   time?: string | undefined;
+  /**
+   * FIN-03@PoC FR 13 (E-4, remark 29): the compact table beside the open detail panel — the name with «date · account»
+   * under it; the columns «Рахунок» and «Дата і час» are left out (`useTransactionTableColumns({ compact })`).
+   */
+  compact?: boolean | undefined;
   /** The table's selection checkbox. */
   selected?: boolean | undefined;
   onSelectedChange?: ((selected: boolean) => void) | undefined;
@@ -544,6 +549,7 @@ export function ReviewAnnouncement({ remaining }: { remaining: number | null }) 
   );
 }
 
+const COMPACT_HIDDEN: ReadonlySet<TransactionColumn> = new Set(["asset", "account", "when"]);
 const TABLE_COLUMNS: readonly TransactionColumn[] = [
   "merchant",
   "category",
@@ -575,23 +581,27 @@ const TABLE_WIDTH: Record<"withAsset" | "noAsset", Partial<Record<TransactionCol
 export function useTransactionTableColumns({
   withAsset = true,
   sortable = [],
+  compact = false,
 }: {
   withAsset?: boolean;
   sortable?: readonly TransactionColumn[];
+  compact?: boolean;
 } = {}): TableColumn[] {
   const { t } = useI18n();
   const widths = TABLE_WIDTH[withAsset ? "withAsset" : "noAsset"];
-  return TABLE_COLUMNS.filter((c) => withAsset || c !== "asset").map((c) => {
-    const column: TableColumn = { key: c, label: t(COLUMN_LABEL[c]) };
-    const width = widths[c];
-    if (width) column.width = width;
-    if (c === "amount") column.type = "amount";
-    if (c !== "type" && sortable.includes(c)) {
-      column.sortable = true;
-      column.sortTitle = t(SORT_TITLE[c]);
-    }
-    return column;
-  });
+  return TABLE_COLUMNS.filter((c) => (withAsset || c !== "asset") && !(compact && COMPACT_HIDDEN.has(c))).map(
+    (c) => {
+      const column: TableColumn = { key: c, label: t(COLUMN_LABEL[c]) };
+      const width = widths[c];
+      if (width) column.width = width;
+      if (c === "amount") column.type = "amount";
+      if (c !== "type" && sortable.includes(c)) {
+        column.sortable = true;
+        column.sortTitle = t(SORT_TITLE[c]);
+      }
+      return column;
+    },
+  );
 }
 
 /** The merchant cell: the initials tile and the link that opens the record, named by everything the row shows. */
@@ -625,6 +635,11 @@ function TransactionWho(props: TransactionRowProps) {
             note={props.note ?? false}
             marks={marks}
           />
+          {props.compact ? (
+            <span className="ws-muted ws-tx-sub">
+              {[formatDate(locale, props.date), props.account].filter(Boolean).join(" · ")}
+            </span>
+          ) : null}
         </span>
       </RowOpenArea>
     </span>

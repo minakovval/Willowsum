@@ -8,7 +8,7 @@ import type { ListRow } from "./list.ts";
  * One row of the transactions list for the shared CMP-26 Table (DAT-01@PoC FR 1): the cells Отримувач / платник ·
  * Категорія · Рахунок · Дата і час · Тип · Сума (CMP-28's parts) and the name of its selection box.
  */
-export function transactionTableRow(t: Translate, locale: Locale, row: ListRow): TableRow {
+export function transactionTableRow(t: Translate, locale: Locale, row: ListRow, compact = false): TableRow {
   const { item } = row;
   // FIN-03@PoC FR 13: the shown name is the first non-empty of merchant → counterparty → the bank's description as is;
   // «Без контрагента» only when all are empty. The list item carries no merchant yet (server follow-up).
@@ -21,6 +21,7 @@ export function transactionTableRow(t: Translate, locale: Locale, row: ListRow):
     selectLabel: t("transactionRow.select", { name: merchant }),
     cells: transactionTableCells({
       withAsset: false,
+      compact,
       merchant,
       date: item.date,
       time: timeOf(locale, item.recordedAt),
