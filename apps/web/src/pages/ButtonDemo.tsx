@@ -138,6 +138,29 @@ export function ButtonDemo() {
             </ButtonRow>
           </div>
         </figure>
+        <figure className="gallery-button__case" data-case="button-page-header">
+          <figcaption className="ws-text-label ws-muted">{t("gallery.button.pageHeader")}</figcaption>
+          <div className="app-page-head">
+            <span className="ws-text-heading-2">{t("gallery.button.pageTitle")}</span>
+            <div className="app-page-actions">
+              <Button icon="upload" label={t("gallery.button.import")} />
+              <Button
+                variant="tonal"
+                // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+                icon="plus"
+                label={t("gallery.button.newTransaction")}
+              />
+              <Button iconOnly icon="more" label={t("gallery.button.more")} />
+            </div>
+          </div>
+        </figure>
+        <figure className="gallery-button__case" data-case="button-form-row">
+          <figcaption className="ws-text-label ws-muted">{t("gallery.button.formRow")}</figcaption>
+          <ButtonRow>
+            <Button label={t("gallery.button.cancel")} />
+            <Button variant="primary" label={t("gallery.button.saveChanges")} disabled />
+          </ButtonRow>
+        </figure>
         <figure className="gallery-button__case" data-case="button-live">
           <figcaption className="ws-text-label ws-muted">{t("gallery.button.live")}</figcaption>
           <div className="gallery-button__row">

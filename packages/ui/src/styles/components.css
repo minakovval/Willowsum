@@ -424,6 +424,11 @@
   margin: 0;
 }
 
+/* The loading status of a select or date field (its Skeleton): the same, without the -1px margin. */
+.ws-select > .ws-visually-hidden {
+  margin: 0;
+}
+
 /* The reason a control is disabled, beside it (DS-06 AC7; a form row, a dialog note — not a button): ordinary readable text. */
 .ws-disabled-reason {
   color: var(--ws-ink-muted);
@@ -3020,9 +3025,87 @@ button.ws-stepper-step[aria-disabled="true"] {
   color: var(--ws-ink-muted);
 }
 
-/* The month calendar: a 300 px menu panel under the field, 34 px days, the quick chips and the limit line. */
+/* The typed date: the frame is the 40 px control, the input inside it has no frame of its own. */
+.ws-date-frame {
+  /* No border fade: a colour that is still moving after a token change reads as a hard-coded one to the U1 check. */
+  transition: none;
+  cursor: text;
+  padding-inline-end: var(--ws-space-3);
+}
+
+.ws-date-frame:hover,
+.ws-date-frame:focus-within {
+  border-color: var(--ws-ink);
+}
+
+.ws-date-frame:focus-within {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-date-frame[data-invalid] {
+  border-color: var(--ws-loss);
+}
+
+.ws-date-frame[data-disabled] {
+  border-width: 0;
+  background: var(--ws-disabled-bg);
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+.ws-date-input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+}
+
+/* Not typing: the input is as wide as its text so the grey «· сьогодні» follows it. */
+.ws-date-input--fit {
+  flex: 0 1 auto;
+}
+
+.ws-date-input::placeholder {
+  color: var(--ws-ink-muted);
+  opacity: 1;
+}
+
+.ws-date-input:disabled {
+  cursor: not-allowed;
+}
+
+.ws-date-today {
+  flex: none;
+  margin-inline-end: auto;
+}
+
+.ws-date-open {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  margin: 0;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* The month calendar: a 300 px layer over the page or the dialog (fixed: never inside a scroll body), 34 px days, the
+   quick chips and the limit line. The place is set from the field on opening (DateField.tsx). */
 .ws-dropdown-panel.ws-calendar {
-  inset-inline-end: auto;
+  position: fixed;
+  inset: auto;
+  margin-block: var(--ws-space-1);
   inline-size: calc(var(--ws-space-8) * 4 + var(--ws-space-6) + var(--ws-space-3));
   max-block-size: none;
   gap: var(--ws-space-2);
@@ -3036,7 +3119,56 @@ button.ws-stepper-step[aria-disabled="true"] {
 }
 
 .ws-calendar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+  margin: 0;
+  padding: 0 var(--ws-space-1);
+  border: 0;
+  border-radius: var(--ws-radius-md);
+  background: transparent;
+  color: var(--ws-ink);
+  font: inherit;
   font-weight: 600;
+}
+
+button.ws-calendar-title {
+  min-block-size: calc(var(--ws-space-6) + var(--ws-space-1));
+  cursor: pointer;
+}
+
+button.ws-calendar-title:focus-visible,
+.ws-calendar-month:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+/* 12 months of a year: 4 by 3, the chosen one filled like a chosen day. */
+.ws-calendar-months {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--ws-space-2);
+}
+
+.ws-calendar-month {
+  min-block-size: calc(var(--ws-space-6) + var(--ws-space-3));
+  border: 0;
+  border-radius: var(--ws-radius-md);
+  background: transparent;
+  color: var(--ws-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ws-calendar-month[aria-pressed="true"] {
+  background: var(--ws-brand);
+  color: var(--ws-on-brand);
+  font-weight: 600;
+}
+
+.ws-calendar-month[aria-disabled="true"] {
+  color: var(--ws-disabled-ink);
+  cursor: default;
 }
 
 .ws-calendar-navs {

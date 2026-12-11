@@ -138,9 +138,9 @@ describe("DS-01@PoC FR 25: the tooltip of an exceeded bar on «Бюджет»", 
   it("DS-01@PoC FR 25: «Транспорт», «Кафе і ресторани», «Подорожі» — «✕ перевищено · −90,00 € (+900 %)», «−500,00 € (+100 %)», «−2 400,00 € (+1 200 %)» with levels 1, 4, 6", async () => {
     await open();
     const tip = (name: string) => plain(usage(name).getAttribute("title"));
-    expect(tip("Транспорт")).toBe("✕ перевищено · −90,00 € (+900 %)");
-    expect(tip("Кафе і ресторани")).toBe("✕ перевищено · −500,00 € (+100 %)");
-    expect(tip("Подорожі")).toBe("✕ перевищено · −2 400,00 € (+1 200 %)");
+    expect(tip("Транспорт")).toBe("✕ перевищено · −90 € (+900 %)");
+    expect(tip("Кафе і ресторани")).toBe("✕ перевищено · −500 € (+100 %)");
+    expect(tip("Подорожі")).toBe("✕ перевищено · −2 400 € (+1 200 %)");
     expect(usage("Транспорт").dataset["level"]).toBe("1");
     expect(usage("Кафе і ресторани").dataset["level"]).toBe("4");
     expect(usage("Подорожі").dataset["level"]).toBe("6");
@@ -148,7 +148,7 @@ describe("DS-01@PoC FR 25: the tooltip of an exceeded bar on «Бюджет»", 
 
   it("DS-01@PoC FR 25: the exceeded bar is spoken with the same text — an image named «✕ перевищено · −90,00 € (+900 %)»", async () => {
     await open();
-    const bar = screen.getByRole("img", { name: /^✕ перевищено · −90,00\s€ \(\+900\s%\)$/ });
+    const bar = screen.getByRole("img", { name: /^✕ перевищено · −90\s€ \(\+900\s%\)$/ });
     expect(rowOf("Транспорт").contains(bar)).toBe(true);
     expect(bar.classList.contains("ws-usage-track")).toBe(true);
   });
@@ -163,6 +163,6 @@ describe("DS-01@PoC FR 25: the tooltip of an exceeded bar on «Бюджет»", 
 
   it("DS-01@PoC FR 25: the overspend amount is not repeated in the row's visible text — only in «Залишок»", async () => {
     await open();
-    expect(plain(rowOf("Транспорт").textContent).match(/90,00/g)).toHaveLength(1);
+    expect(plain(rowOf("Транспорт").textContent).match(/−90\s€/g)).toHaveLength(1);
   });
 });

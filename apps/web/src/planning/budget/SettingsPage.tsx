@@ -98,11 +98,8 @@ export function BudgetSettingsPage({ tab }: { tab: Tab }) {
     } else setDeleteFailed(true);
   };
 
-  // A disabled button says why, beside it (CMP-01).
-  const idle =
-    changed.length === 0 || busy
-      ? ({ disabled: true, disabledReason: t("planning.budget.settings.noChanges") } as const)
-      : ({} as const);
+  // CMP-01 «Вимкнено»: the same button at 35 % with no text beside it; «nothing changed» is obvious, so no tooltip either.
+  const idle = changed.length === 0 || busy ? ({ disabled: true } as const) : ({} as const);
 
   const tabs = [
     {

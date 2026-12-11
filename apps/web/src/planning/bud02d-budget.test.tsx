@@ -199,18 +199,16 @@ describe("BUD-02@PoC d) S-121 «Бюджет»: the current month", () => {
     await open();
     const income = document.querySelector<HTMLElement>("[data-plan-region='income']")!;
     expect(plain(income.textContent)).toContain("Дохід");
-    expect(plain(income.textContent)).toContain("План доходу5 600,00 €");
-    expect(plain(income.textContent)).toContain("Отримано5 600,00 €");
+    expect(plain(income.textContent)).toContain("План доходу5 600 €");
+    expect(plain(income.textContent)).toContain("Отримано5 600 €");
     expect(heads()).toEqual(["Категорія", "Витрачено", "Ліміт", "Залишок"]);
     expect([...document.querySelectorAll(".bud-group th")].map((h) => h.textContent)).toEqual([
       "Житло і рахунки",
       "Щоденне",
       "Родина",
     ]);
-    expect(cellsOf(rowOf("Продукти"))).toEqual(["352,35 €", "620,00 €", "267,65 €"]);
-    expect(plain(document.querySelector(".bud-total")!.textContent)).toBe(
-      "Разом2 806,77 €3 143,00 €336,23 €",
-    );
+    expect(cellsOf(rowOf("Продукти"))).toEqual(["352 €", "620 €", "268 €"]);
+    expect(plain(document.querySelector(".bud-total")!.textContent)).toBe("Разом2 807 €3 143 €336 €");
     expect(rowOf("Оренда").textContent).toContain("обов’язкова");
   });
 
@@ -245,15 +243,15 @@ describe("BUD-02@PoC d) S-121 «Бюджет»: the current month", () => {
     const outside = document.querySelector<HTMLElement>("tbody[data-group='outside']")!;
     expect(outside.textContent).toContain("Поза планом");
     expect(plain(outside.textContent)).toContain("Подорожі");
-    expect(plain(outside.textContent)).toContain("150,00 €");
+    expect(plain(outside.textContent)).toContain("150 €");
     expect(outside.querySelector("[role='progressbar'], .ws-usage")).toBeNull();
   });
 
   it("BUD-02@PoC FR 19, AC9: the totals row over the table — spent of the limits, the overspend and how many categories", async () => {
     await open();
     const sum = plain(document.querySelector(".bud-summary")!.textContent);
-    expect(sum).toContain("Витрачено2 806,77 €з лімітів 3 143,00 €");
-    expect(sum).toContain("Перевитрата76,17 €у 4 категоріях");
+    expect(sum).toContain("Витрачено2 807 €з лімітів 3 143 €");
+    expect(sum).toContain("Перевитрата76 €у 4 категоріях");
   });
 
   it("BUD-02@PoC FR 18: under the title the page tabs «Бюджет · План · Порівняння · Тренд · Грошовий потік»; «Бюджет» is the root and selected", async () => {
@@ -301,9 +299,9 @@ describe("BUD-02@PoC d) S-121 «Бюджет»: the current month", () => {
     const row = rowOf("Здоров’я");
     expect(row.textContent).toContain("✕");
     expect(row.textContent).toContain("перевищено");
-    expect(cellsOf(row)).toEqual(["96,40 €", "80,00 €", "−16,40 €"]);
+    expect(cellsOf(row)).toEqual(["96 €", "80 €", "−16 €"]);
     const sentence = plain(row.textContent);
-    expect(sentence.match(/16,40/g)).toHaveLength(1);
+    expect(sentence.match(/−16 €/g)).toHaveLength(1);
     expect(sentence).not.toMatch(/більше за план/);
     expect(document.querySelector("[data-plan-page='budget']")!.innerHTML).not.toMatch(/amber/i);
   });
@@ -320,7 +318,7 @@ describe("BUD-02@PoC d) FR 16: the budget period", () => {
     expect(window.location.hash).toBe("#/planning/budget?period=2026-12");
     expect(heads()).toEqual(["Категорія", "План"]);
     expect(screen.queryByText("Можна витратити")).toBeNull();
-    expect(cellsOf(rowOf("Продукти"))).toEqual(["620,00 €"]);
+    expect(cellsOf(rowOf("Продукти"))).toEqual(["620 €"]);
     expect(document.querySelector(".ws-usage")).toBeNull();
     expect(screen.queryByRole("button", { name: /Фільтри/ })).toBeNull();
     expect(screen.queryByText(/Отримано/)).toBeNull();
@@ -341,7 +339,7 @@ describe("BUD-02@PoC d) FR 16: the budget period", () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Попередній місяць" }));
     expect(await screen.findByText(/План проти факту · Жовтень 2026/)).toBeTruthy();
-    expect(cellsOf(rowOf("Продукти"))).toEqual(["352,35 €", "620,00 €", "267,65 €"]);
+    expect(cellsOf(rowOf("Продукти"))).toEqual(["352 €", "620 €", "268 €"]);
     expect(screen.queryByText("Можна витратити")).toBeNull();
     expect(screen.queryByText(/Це план на/)).toBeNull();
   });
@@ -461,8 +459,8 @@ describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Кат
     expect(screen.getByText("Показано 4 з 15 категорій")).toBeTruthy();
     // The filter acts on the table only: the totals row is the same (CMP-32 «Фільтр діє лише на свою картку»).
     const sum = plain(document.querySelector(".bud-summary")!.textContent);
-    expect(sum).toContain("Витрачено2 806,77 €з лімітів 3 143,00 €");
-    expect(sum).toContain("Перевитрата76,17 €у 4 категоріях");
+    expect(sum).toContain("Витрачено2 807 €з лімітів 3 143 €");
+    expect(sum).toContain("Перевитрата76 €у 4 категоріях");
     fireEvent.click(screen.getByRole("button", { name: "Скинути фільтри" }));
     expect(names()).toHaveLength(15);
     expect(screen.queryByRole("list", { name: "Застосовані фільтри" })).toBeNull();
@@ -523,7 +521,7 @@ describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Кат
     expect(screen.getByRole("button", { name: "Фільтри · 2" })).toBeTruthy();
     // BUD-02 AC10: the totals row counts every category, not the 1 overspent one left in the table.
     expect(plain(document.querySelector(".bud-summary")!.textContent)).toContain(
-      "Перевитрата76,17 €у 4 категоріях",
+      "Перевитрата76 €у 4 категоріях",
     );
     fireEvent.click(screen.getByRole("button", { name: "Прибрати фільтр: Група — родина" }));
     expect(names()).toHaveLength(7);
@@ -552,9 +550,9 @@ describe("BUD-02@PoC d) owner decisions of 2026-11-18 and the fix round", () => 
     const row = rowOf("Подорожі");
     expect(row.getAttribute("data-state")).toBe("over");
     expect(row.textContent).toContain("перевищено");
-    expect(cellsOf(row)).toEqual(["150,00 €", "0,00 €", "−150,00 €"]);
+    expect(cellsOf(row)).toEqual(["150 €", "0 €", "−150 €"]);
     expect(plain(document.querySelector(".bud-summary")!.textContent)).toContain(
-      "Перевитрата226,17 €у 5 категоріях",
+      "Перевитрата226 €у 5 категоріях",
     );
     fireEvent.click(screen.getByRole("button", { name: "Фільтри" }));
     expect(screen.getByRole("menuitemcheckbox", { name: /Перевищено/ }).textContent).toContain("5");

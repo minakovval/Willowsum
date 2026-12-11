@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import {
-  formatMoney,
+  formatMoneyWhole,
   formatNumber,
   useI18n,
   type Locale,
@@ -128,7 +128,7 @@ export function PlanTable({
                 ) : u.kind === "deficit" ? (
                   <StatusMark
                     id="v.deficit"
-                    params={{ amount: formatMoney(locale, u.amount.amount, u.amount.currency) }}
+                    params={{ amount: formatMoneyWhole(locale, u.amount.amount, u.amount.currency) }}
                   />
                 ) : (
                   text(u.amount)

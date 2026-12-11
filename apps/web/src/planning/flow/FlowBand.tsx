@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
-import { formatMoney, useI18n } from "@willowsum/i18n";
+import { formatMoneyWhole, useI18n } from "@willowsum/i18n";
 import { Icon } from "@willowsum/ui";
 import type { Money } from "./model.ts";
 
@@ -25,7 +25,7 @@ const grow = (m: Money): string => (new Decimal(m.amount).gt(0) ? new Decimal(m.
  */
 export function FlowBand({ total, parts }: { total: Money; parts: readonly BandPart[] }) {
   const { t, locale } = useI18n();
-  const money = (m: Money) => formatMoney(locale, m.amount, m.currency);
+  const money = (m: Money) => formatMoneyWhole(locale, m.amount, m.currency);
   const drawn = parts.filter((p) => grow(p.amount) !== "0");
   const summary = parts.map((p) => `${p.label} ${money(p.amount)}`).join(", ");
   return (

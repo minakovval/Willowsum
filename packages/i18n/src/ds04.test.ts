@@ -4,6 +4,7 @@ import {
   formatDateTime,
   formatDelta,
   formatMoney,
+  formatMoneyWhole,
   formatNumber,
   formatPercent,
   formatPoints,
@@ -346,5 +347,28 @@ describe("DS-04@PoC: review round 1", () => {
     expect(currencySymbolOf("uk", "EUR")).toBe("€");
     expect(currencySymbolOf("uk", "UAH")).toBe("₴");
     expect(currencySymbolOf("en", "CHF")).toBe("CHF");
+  });
+});
+
+describe("DS-04@PoC FR 2: amounts of the budget, the plan, comparisons and charts are whole units (redesign note 11)", () => {
+  it("DS-04@PoC FR 2: formatMoneyWhole shows «3 818 €» in uk and «€3,818» in en, while formatMoney keeps the kopecks", () => {
+    expect(formatMoneyWhole("uk", "3818", "EUR")).toBe(`3${NBSP}818${NBSP}€`);
+    expect(formatMoneyWhole("en", "3818", "EUR")).toBe("€3,818");
+    expect(formatMoney("uk", "337.47", "EUR")).toBe(`337,47${NBSP}€`);
+    expect(formatMoney("en", "337.47", "EUR")).toBe("€337.47");
+  });
+
+  it("DS-04@PoC FR 2: only the display is rounded (half to even) — 250.5 → 250, 251.5 → 252, a negative keeps the real minus, a negative zero has no sign", () => {
+    expect(plain(formatMoneyWhole("uk", "250.50", "EUR"))).toBe("250 €");
+    expect(plain(formatMoneyWhole("uk", "251.50", "EUR"))).toBe("252 €");
+    expect(plain(formatMoneyWhole("uk", "-16.40", "EUR"))).toBe(`${MINUS}16 €`);
+    expect(plain(formatMoneyWhole("uk", "-0.40", "EUR"))).toBe("0 €");
+    expect(formatMoneyWhole("en", "-16.40", "EUR")).toBe(`${MINUS}€16`);
+  });
+
+  it("DS-04@PoC FR 2: the whole form does not change the value — the same string still formats with kopecks afterwards", () => {
+    const stored = "2.345";
+    formatMoneyWhole("uk", stored, "EUR");
+    expect(plain(formatMoney("uk", stored, "EUR"))).toBe("2,34 €");
   });
 });

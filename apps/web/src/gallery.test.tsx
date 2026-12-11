@@ -640,7 +640,7 @@ describe("/gallery/tokens (DS-22)", () => {
       within(at("row"))
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")),
-    ).toEqual(["Редагувати суму", "Ще дії"]);
+    ).toEqual(["Ще дії"]);
   });
 
   it("DS-12@PoC FR 6 gallery: the row case is a real list row, so its «…» shows on hover or focus of the row", () => {
@@ -774,6 +774,19 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("button-sizes").querySelectorAll(".ws-button-sm")).toHaveLength(3);
     expect(within(at("button-icon-only")).getByRole("button", { name: "Фільтр" }).textContent).toBe("");
     expect(at("button-row").querySelectorAll(".ws-button-primary")).toHaveLength(1);
+    // CMP-01@PoC AC 7 (board П-1): the page header row — secondary, tonal, «…» — and the form row, «Скасувати» before the disabled primary.
+    const head = at("button-page-header");
+    expect(within(head).getByRole("button", { name: "Нова транзакція" }).className).toContain(
+      "ws-button-tonal",
+    );
+    expect(within(head).getByRole("button", { name: "Імпортувати виписку" }).className).not.toMatch(
+      /primary|tonal/,
+    );
+    expect(within(head).getAllByRole("button").at(-1)!.textContent).toBe("");
+    const formRow = within(at("button-form-row")).getAllByRole("button");
+    expect(formRow.map((b) => b.textContent)).toEqual(["Скасувати", "Зберегти зміни"]);
+    expect(formRow[1]!.getAttribute("aria-disabled")).toBe("true");
+    expect(at("button-form-row").textContent).not.toMatch(/немає/i);
 
     const live = at("button-live");
     const save = within(live).getByRole("button", { name: "Зберегти" });
@@ -792,18 +805,26 @@ describe("/gallery/tokens (DS-22)", () => {
     const { container } = renderDemo("g-date", "gallery.date.title", <DateFieldDemo />);
     expect(container.querySelector("#g-date")!.textContent).toBe("Поле дати");
     const section = container.querySelector("#g-date")!.closest("section")!;
-    const fields = within(section as HTMLElement).getAllByRole("button", { name: /^Дата/ });
+    const fields = within(section as HTMLElement).getAllByRole("textbox", { name: /^Дата(?! завершення)/ });
     expect(fields).toHaveLength(3);
-    expect(norm(fields[0]!.textContent)).toContain("· сьогодні");
+    expect(norm(section.textContent)).toContain("· сьогодні");
     act(() => fields[0]!.click());
     const calendar = within(section as HTMLElement).getByRole("dialog", { name: "Оберіть дату" });
     expect(within(calendar).getByRole("button", { name: "Учора" })).toBeTruthy();
     expect(fields[1]!.getAttribute("aria-invalid")).toBe("true");
     expect(norm(section.textContent)).toContain("Помилка. Обов’язкове поле");
-    expect(fields[2]!.getAttribute("aria-disabled") ?? String(fields[2]!.hasAttribute("disabled"))).toBe(
-      "true",
-    );
+    expect(fields[2]!.hasAttribute("disabled")).toBe(true);
     expect(norm(section.textContent)).toContain("Дату задано рахунком");
+    // Optional without a date, month only and loading.
+    expect(
+      within(section as HTMLElement)
+        .getByRole("textbox", { name: "Дата завершення" })
+        .getAttribute("placeholder"),
+    ).toBe("Без дати");
+    expect(
+      within(section as HTMLElement).getByRole("button", { name: /^Місяць разового платежу/ }).textContent,
+    ).toContain("Березень 2027");
+    expect(section.querySelectorAll(".ws-skeleton").length).toBeGreaterThan(0);
   });
 
   it("CMP-02@PoC gallery: the Field section shows empty, required with counter, error, disabled, read-only, search and the amount cases", () => {

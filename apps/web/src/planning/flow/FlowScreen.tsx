@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useSyncExternalStore } from "react";
 import {
-  formatMoney,
+  formatMoneyWhole,
   formatPercent,
   useI18n,
   type Locale,
@@ -166,7 +166,7 @@ function FlowSkeleton() {
 function FlowBody({ s, data, label }: { s: FlowState; data: FlowData; label: string }) {
   const { t, locale } = useI18n();
   const { report } = data;
-  const money = (m: Money) => formatMoney(locale, m.amount, m.currency);
+  const money = (m: Money) => formatMoneyWhole(locale, m.amount, m.currency);
   const rate = (r: string | null) =>
     r === null ? t("flow.kpi.rate.none") : formatPercent(locale, r, { digits: 1 });
   const { totals } = report;
@@ -283,7 +283,7 @@ function MonthView({ data, label }: { data: FlowData; label: string }) {
   const { report } = data;
   const m = report.months[0]!;
   const f = report.totals;
-  const money = (x: Money) => formatMoney(locale, x.amount, x.currency);
+  const money = (x: Money) => formatMoneyWhole(locale, x.amount, x.currency);
   const showInvestments = data.hasBrokerage || isNonZero(f.investmentContributions);
   const parts: BandPart[] = [
     { id: "expenses", label: t("flow.where.expenses"), amount: m.expenses, tone: 1 },
@@ -490,7 +490,7 @@ function MonthlyView({ data }: { data: FlowData }) {
   const group = useId();
   const { report } = data;
   const months = report.months;
-  const money = (m: Money) => formatMoney(locale, m.amount, m.currency);
+  const money = (m: Money) => formatMoneyWhole(locale, m.amount, m.currency);
   const short = useMemo(() => {
     const f = new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", {
       month: "short",

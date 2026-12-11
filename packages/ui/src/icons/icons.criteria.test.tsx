@@ -154,7 +154,7 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
     }
   });
 
-  it("DS-12@PoC FR 7: the current navigation item keeps its icon; it is marked by a darker colour on a tinted background", () => {
+  it("DS-12@PoC FR 8: the current navigation item keeps its icon; it is marked by a darker colour on a tinted background", () => {
     const html = (current: boolean) =>
       render(
         <a className="ws-nav-item" href="#/b" aria-current={current ? "page" : undefined}>

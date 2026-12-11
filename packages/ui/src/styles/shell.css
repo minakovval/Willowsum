@@ -541,6 +541,11 @@ button.ws-menu-item {
   inline-size: max-content;
 }
 
+/* No colour fade on the icon buttons of a row: a colour still moving after a token change reads as a hard-coded one to the U1 check; the hover background keeps its fade. */
+.ws-row-actions .ws-icon-button {
+  transition: background-color var(--ws-duration-interaction) var(--ws-easing-out);
+}
+
 /*
  * DS-12@PoC FR 6 (register 2026-12-07-04): the «…» of a row shows when the row is hovered or has focus, or while its
  * menu is open; on screens with no hover it is always visible. `opacity`, not `display`: its place stays reserved, so
@@ -560,7 +565,7 @@ button.ws-menu-item {
   opacity: 1;
 }
 
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .ws-row-actions--reveal .ws-icon-button {
     opacity: 1;
   }

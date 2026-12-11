@@ -13,7 +13,7 @@ const items = [
 ];
 
 describe("DS-12@PoC FR 6: the «…» of a row (register 2026-12-07-04, board RuleIcons)", () => {
-  it("DS-12@PoC FR 6: a row has one «…» button, 16 px in a 32 px button, with the name and tooltip «Ще дії»; no pencil unless the row asks", () => {
+  it("DS-12@PoC FR 6: a row has one «…» button, 16 px in a 32 px button, with the name and tooltip «Ще дії»; no edit pencil (owner decision 2026-12-10)", () => {
     const { container } = render(<RowActions items={items} />);
     const more = screen.getByRole("button", { name: "Ще дії" });
     expect(more.getAttribute("title")).toBe("Ще дії");
@@ -22,10 +22,17 @@ describe("DS-12@PoC FR 6: the «…» of a row (register 2026-12-07-04, board Ru
     expect(container.querySelectorAll("button")).toHaveLength(1);
   });
 
-  it("DS-12@PoC FR 6: the «…» of a row sits in a reveal wrapper (the pencil, when a row has one, does not)", () => {
-    render(<RowActions items={items} editLabel="Редагувати" onEdit={() => undefined} />);
+  it("DS-12@PoC FR 6: the «…» of a row sits in a reveal wrapper, and it is the only button of the row — no pencil, in a list row or a table row", () => {
+    render(<RowActions items={items} />);
     expect(screen.getByRole("button", { name: "Ще дії" }).closest(".ws-row-actions--reveal")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Редагувати" }).closest(".ws-row-actions--reveal")).toBeNull();
+    cleanup();
+    const { container } = render(
+      <HideAmountsProvider>
+        <ListRowTemplate title="Кафе" href="#/cafe" actions={items} />
+      </HideAmountsProvider>,
+    );
+    expect(container.querySelectorAll(".ws-list-row-template__actions button")).toHaveLength(1);
+    expect(container.querySelector('[aria-label="Редагувати"]')).toBeNull();
   });
 
   it("DS-12@PoC FR 6: the hidden «…» stays in the keyboard order and keeps its name (icon-only button keeps tooltip and aria-label)", () => {

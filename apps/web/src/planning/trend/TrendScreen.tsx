@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import type { ApiClient } from "@willowsum/api-contract";
-import { formatDelta, formatMoney, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
+import { formatDelta, formatMoneyWhole, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
 import {
   BarChart,
   ChartViewButton,
@@ -120,7 +120,7 @@ function TrendScreenBody({ today }: { today: string }) {
   const view = data?.kind === "ready" ? data : null;
   const months = useMemo(() => view?.months ?? [], [view]);
   const currency = view?.currency ?? "EUR";
-  const money = (amount: string) => formatMoney(locale, amount, currency);
+  const money = (amount: string) => formatMoneyWhole(locale, amount, currency);
   const label = (m: TrendMonth) => monthYear(t, m.period);
   const open = (period: string) => {
     const { from, to } = monthBounds(period);

@@ -1,21 +1,23 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent } from "@testing-library/react";
 
-/** The trigger of a `DateField` whose label starts with `label` (its name is «<label> <value>»). */
+/** The control of a `DateField` whose label starts with `label` (a text field for a day, a button for a month). */
 export function dateTrigger(label: string | RegExp): HTMLElement {
   const starts = (name: string) => (typeof label === "string" ? name.startsWith(label) : label.test(name));
-  const hit = screen
-    .getAllByRole("button")
-    .find((b) => b.getAttribute("aria-haspopup") === "dialog" && starts(accessibleLabel(b)));
+  const hit = [...document.querySelectorAll<HTMLElement>('[aria-haspopup="dialog"]')].find((b) =>
+    starts(accessibleLabel(b)),
+  );
   if (!hit) throw new Error(`No date field «${String(label)}»`);
   return hit;
 }
 
 const accessibleLabel = (b: HTMLElement): string =>
-  (b.getAttribute("aria-labelledby") ?? "")
-    .split(" ")
-    .map((id) => document.getElementById(id)?.textContent ?? "")
-    .join(" ")
-    .trim();
+  (b instanceof HTMLInputElement
+    ? [...(b.labels ?? [])].map((l) => l.textContent ?? "").join(" ")
+    : (b.getAttribute("aria-labelledby") ?? "")
+        .split(" ")
+        .map((id) => document.getElementById(id)?.textContent ?? "")
+        .join(" ")
+  ).trim();
 
 /** Chooses `iso` (`YYYY-MM-DD`) in the calendar of the date field: opens it, pages to the month, presses the day. */
 export function pickDate(label: string | RegExp, iso: string): void {
@@ -27,5 +29,20 @@ export function pickDate(label: string | RegExp, iso: string): void {
   fireEvent.click(day()!);
 }
 
-/** The date a `DateField` shows as text (its value in the locale's format, without «· сьогодні»). */
-export const dateText = (label: string | RegExp): string => dateTrigger(label).textContent ?? "";
+/** Chooses the month `YYYY-MM` in a month-only date field: opens it, turns the years, presses the month. */
+export function pickMonth(label: string | RegExp, month: string): void {
+  fireEvent.click(dateTrigger(label));
+  const [prev, next] = Array.from(document.querySelectorAll<HTMLElement>(".ws-calendar-nav"));
+  const shownYear = () => Number(document.querySelector<HTMLElement>(".ws-calendar-title")!.textContent);
+  for (let i = 0; i < 100 && shownYear() !== Number(month.slice(0, 4)); i += 1)
+    fireEvent.click(shownYear() > Number(month.slice(0, 4)) ? prev! : next!);
+  fireEvent.click(document.querySelector<HTMLElement>(`[data-month="${month}"]`)!);
+}
+
+/** The date a `DateField` shows as text (its value in the locale's format, then «· сьогодні» when it is today). */
+export const dateText = (label: string | RegExp): string => {
+  const el = dateTrigger(label);
+  if (!(el instanceof HTMLInputElement)) return el.textContent ?? "";
+  // The value (or the «Без дати» placeholder of an empty field) and the grey «· сьогодні» after it.
+  return `${el.value || el.placeholder} ${el.closest(".ws-date-frame")?.textContent ?? ""}`.trim();
+};

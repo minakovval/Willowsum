@@ -54,7 +54,7 @@ test("ACC-POC-05: «Створити за моїми витратами» gives 
     await page.getByRole("button", { name: "Створити бюджет" }).click();
     await expect(page).toHaveURL(/#\/planning\/budget$/);
     await expect(page.getByText("Можна витратити", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("2 800,00 €", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("2 800 €", { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/на день/)).toBeVisible();
     await page.goto("/#/planning/goals");
     await page.getByRole("button", { name: /^Подорож/ }).click();
@@ -62,7 +62,7 @@ test("ACC-POC-05: «Створити за моїми витратами» gives 
     await expect(dlg).toBeVisible();
     await dlg.getByRole("textbox", { name: /^Назва/ }).fill("Подорож");
     await dlg.getByRole("textbox", { name: /^Цільова сума/ }).fill("3000");
-    await dlg.getByRole("button", { name: /^Дата/ }).click();
+    await dlg.getByRole("textbox", { name: /^Дата/ }).click();
     for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Наступний місяць" }).last().click();
     await page.getByRole("gridcell", { name: /^15 / }).click();
     await dlg.getByRole("button", { name: "Далі" }).click();
@@ -79,10 +79,10 @@ test("ACC-POC-05: «Створити за моїми витратами» gives 
     // The goal's monthly need is in the plan of the month and lowers «Можна витратити».
     await page.goto("/#/planning/budget");
     await expect(page.getByText(/на день/)).toBeVisible();
-    await expect(page.locator("main")).toContainText(/Цілі\s*−[1-9][\d\s]*,\d\d\s€/);
-    await expect(page.locator("main")).toContainText(/Обов’язкові\s*−1\s?200,00\s€/);
+    await expect(page.locator("main")).toContainText(/Цілі\s*−[1-9][\d\s]*\s€/);
+    await expect(page.locator("main")).toContainText(/Обов’язкові\s*−1\s?200\s€/);
     // 4 000 € of the plan − 1 200 € of the mandatory limit − the goal's need: less than the 2 800 € before the goal.
-    await expect(page.getByText("2 800,00 €", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("2 800 €", { exact: true })).toHaveCount(0);
     await page.screenshot({ path: "test-results/acc-poc-05-budget-goal-1280.png" });
   } finally {
     await world.close();

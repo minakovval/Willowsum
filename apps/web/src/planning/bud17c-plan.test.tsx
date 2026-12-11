@@ -329,7 +329,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     await edit("Продукти", "вересень", "700");
     const alert = await screen.findByRole("alert");
     expect(plain(alert.textContent ?? "")).toContain(
-      "Значення змінено в іншому вікні: Продукти, вересень: 700,00 € → 750,00 €",
+      "Значення змінено в іншому вікні: Продукти, вересень: 700 € → 750 €",
     );
     expect(val(await cellOf("Продукти", "вересень"))).toBe("750,00");
     // The user may enter their own value again: it goes with the version just read.
@@ -381,7 +381,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     const cells = within(await screen.findByRole("row", { name: /Не розподілено/ })).getAllByRole("cell");
     const mark = cells[0]!.querySelector("[data-status='v.deficit']")!;
     expect(mark.querySelector(".ws-status-marker")!.textContent).toBe("!");
-    expect(plain(mark.querySelector(".ws-status-word")!.textContent ?? "")).toBe("Дефіцит 200,00 €");
+    expect(plain(mark.querySelector(".ws-status-word")!.textContent ?? "")).toBe("Дефіцит 200 €");
     expect(mark.closest("[data-tone]")!.getAttribute("data-tone")).toBe("negative");
   });
 
@@ -503,7 +503,7 @@ describe("BUD-17@PoC «Бюджет → План» (S-126)", () => {
     const deficit = { kind: "deficit" as const, amount: eur("43.00") };
     show(api({}, grid({ unallocated: flat(12, () => deficit) })).client);
     const row = await screen.findByRole("row", { name: /Не розподілено/ });
-    expect(plain(row.textContent ?? "")).toContain("Дефіцит 43,00 €");
+    expect(plain(row.textContent ?? "")).toContain("Дефіцит 43 €");
     expect(within(row).queryByRole("button")).toBeNull();
     expect(screen.queryByText(/Змінити на|Рекомендуємо|Порада/)).toBeNull();
   });

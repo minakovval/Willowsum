@@ -177,6 +177,7 @@ function open(handlers: Handlers = base(), props: { accountId?: string } = {}) {
 
 const dialog = () => screen.getByRole("dialog", { name: "Нова транзакція" });
 const button = (name: string | RegExp) => within(dialog()).getByRole("button", { name });
+const dateInput = () => within(dialog()).getByRole("textbox", { name: /^Дата/ }) as HTMLInputElement;
 const press = (name: string | RegExp) => act(() => button(name).click());
 const disabled = (name: string | RegExp) => button(name).getAttribute("aria-disabled") === "true";
 async function typeAmount(text: string) {
@@ -513,9 +514,9 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
   it("FIN-03@PoC AC18: the calendar of «Дата» opens on today of the space with «Сьогодні» and «Учора»; later days are unavailable", async () => {
     open();
     await accountReady();
-    expect(button(/^Дата/).textContent).toContain("2 лист. 2026");
-    expect(button(/^Дата/).textContent).toContain("· сьогодні");
-    await act(async () => button(/^Дата/).click());
+    expect(dateInput().value).toBe("2 лист. 2026 р.");
+    expect(dateInput().closest(".ws-date-frame")!.textContent).toContain("· сьогодні");
+    await act(async () => dateInput().click());
     const calendar = within(dialog()).getByRole("dialog", { name: "Оберіть дату" });
     const day = (n: number) =>
       within(calendar)
@@ -528,7 +529,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
       "Майбутні дати недоступні — для запланованих платежів є «Регулярні платежі».",
     );
     await act(async () => within(calendar).getByRole("button", { name: "Учора" }).click());
-    expect(button(/^Дата/).textContent).toContain("1 лист. 2026");
+    expect(dateInput().value).toBe("1 лист. 2026 р.");
   });
 
   it("FIN-03@PoC FR 29: «Дата» is today of the space by default", async () => {
@@ -672,11 +673,18 @@ describe("FIN-03@PoC FR 1: the entry points of «Нова транзакція»
   it("FIN-03@PoC FR 1: «Нова транзакція» in the header of «Гроші → Транзакції» opens the form over the page", async () => {
     renderAt("#/money/transactions", app());
     const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).parentElement!;
-    // Without the icon-only «…» of «Правила категорій» (BUD-14@PoC FR 4).
+    // The «…» (last; «Історія імпорту», «Правила категорій») is the icon-only button after them (FIN-03@PoC FR 21).
     const actions = [...header.querySelectorAll("a, button")]
       .filter((el) => el.getAttribute("aria-haspopup") !== "menu")
       .map((el) => el.textContent);
-    expect(actions).toEqual(["Імпортувати виписку", "Історія імпорту", "Нова транзакція"]);
+    expect(actions).toEqual(["Імпортувати виписку", "Нова транзакція"]);
+    expect(within(header).getByRole("link", { name: "Імпортувати виписку" }).className).not.toMatch(
+      /ws-button-(primary|tonal|quiet)/,
+    );
+    expect(within(header).getByRole("button", { name: "Нова транзакція" }).className).toContain(
+      "ws-button-tonal",
+    );
+    expect([...header.querySelectorAll("a, button")].at(-1)?.getAttribute("aria-haspopup")).toBe("menu");
     act(() => within(header).getByRole("button", { name: "Нова транзакція" }).click());
     expect(screen.getByRole("dialog", { name: "Нова транзакція" })).toBeTruthy();
     act(() => within(dialog()).getByRole("button", { name: "Скасувати" }).click());

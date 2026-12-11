@@ -166,7 +166,6 @@
   justify-content: space-between;
   gap: var(--ws-space-3);
   padding: var(--ws-space-3) var(--ws-space-4);
-  border-block-end: 1px solid var(--ws-line);
 }
 
 .accounts-group-sum {
@@ -176,6 +175,27 @@
 .accounts-strong {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* П-2 (redesign note 54, DS-08): one weight for the rows (400); bold is only the group sum and the group name.
+   No lines inside the table: the header row has a background, the group is set apart by its own row. */
+.accounts-amount {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.accounts-name-text {
+  font-weight: 400;
+}
+
+.accounts-table thead th {
+  background: var(--ws-surface-300);
+  color: var(--ws-ink);
+}
+
+.accounts-table th,
+.accounts-table td {
+  border-block-end: 0;
 }
 
 /* The columns of both groups line up (one fixed layout); the name takes what is left. */

@@ -239,10 +239,11 @@ describe("UX-09@PoC navigation", () => {
     expect(window.location.hash).toBe("#/money/transactions");
   });
 
-  it("UX-09 item 14: «Історія імпорту» beside «Імпортувати виписку» opens the «Імпорт» page", () => {
+  it("UX-09 item 2: «Історія імпорту» in the «…» of the «Транзакції» header opens the «Імпорт» page", () => {
     window.location.hash = "#/money/transactions";
     render(<App />);
-    follow(screen.getByRole("link", { name: "Історія імпорту" }));
+    act(() => screen.getByRole("button", { name: "Ще дії" }).click());
+    follow(screen.getByRole("menuitem", { name: "Історія імпорту" }));
     expect(h1()).toBe("Імпорт");
   });
 

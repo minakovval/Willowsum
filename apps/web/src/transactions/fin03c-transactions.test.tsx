@@ -529,7 +529,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
 });
 
 describe("FIN-03@PoC c): header, tabs and toolbar", () => {
-  it("FIN-03@PoC AC 24: while the list has no parameter menu item the toolbar has no «Параметри» button, and the list parameters are not in the page header «…» (it holds «Правила категорій» only)", async () => {
+  it("FIN-03@PoC AC 24: while the list has no parameter menu item the toolbar has no «Параметри» button, and the list parameters are not in the page header «…» (it holds «Історія імпорту» and «Правила категорій» only)", async () => {
     open();
     await loaded();
     expect(within(toolbar()).queryByRole("button", { name: "Параметри" })).toBeNull();
@@ -537,44 +537,52 @@ describe("FIN-03@PoC c): header, tabs and toolbar", () => {
     const header = screen.getByRole("heading", { level: 1 }).parentElement!;
     await act(async () => within(header).getByRole("button", { name: "Ще дії" }).click());
     const items = within(screen.getByRole("menu", { name: "Ще дії" })).getAllByRole("menuitem");
-    expect(items).toHaveLength(1);
-    expect(items[0]!.textContent).not.toMatch(/Параметри|валют/);
+    expect(items.map((i) => i.textContent)).toEqual([
+      "Історія імпорту",
+      expect.stringMatching(/^Правила категорій/),
+    ]);
+    expect(items.map((i) => i.textContent).join()).not.toMatch(/Параметри|валют/);
   });
 
-  it("FIN-03@PoC FR 21: the header has the primary «Імпортувати виписку», next to it the quiet link «Історія імпорту», the secondary «Нова транзакція» and «…» with «Правила категорій»; under it the tabs «Транзакції» · «До розбору» · «Пари»; no «+ Додати» on the page (FLW-19@PoC FR 1)", async () => {
+  it("FIN-03@PoC FR 21: the header has the secondary «Імпортувати виписку» and the tonal «Нова транзакція» (both an icon and a label), «…» last with «Історія імпорту» and «Правила категорій», no link beside the buttons; under it the tabs «Транзакції» · «До розбору» · «Пари»; no «+ Додати» on the page (FLW-19@PoC FR 1)", async () => {
     open();
     await loaded();
     const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).parentElement!;
-    const primary = within(header).getByRole("link", { name: "Імпортувати виписку" });
-    expect(primary.className).toContain("ws-button-primary");
-    expect(primary.getAttribute("href")).toBe("#/import");
-    const history = within(header).getByRole("link", { name: "Історія імпорту" });
-    expect(history.className).toContain("app-quiet-link");
-    expect(history.className).not.toContain("ws-button");
-    expect(history.getAttribute("href")).toBe("#/money/transactions/import");
+    const imp = within(header).getByRole("link", { name: "Імпортувати виписку" });
+    expect(imp.className).toContain("ws-button");
+    expect(imp.className).not.toMatch(/ws-button-(primary|tonal|quiet)/);
+    expect(imp.className).toContain("ws-button-with-icon");
+    expect(imp.getAttribute("href")).toBe("#/import");
     const add = within(header).getByRole("button", { name: "Нова транзакція" });
-    expect(add.className).toContain("ws-button");
-    expect(add.className).not.toContain("ws-button-primary");
+    expect(add.className).toContain("ws-button-tonal");
+    expect(add.className).toContain("ws-button-with-icon");
     expect(within(header).queryByRole("button", { name: /Додати/ })).toBeNull();
+    expect(within(header).queryByRole("link", { name: "Історія імпорту" })).toBeNull();
+    expect(header.querySelector(".app-quiet-link")).toBeNull();
+    const controls = [...header.querySelectorAll("a, button")];
     const more = within(header).getByRole("button", { name: "Ще дії" });
+    expect(controls.at(-1)).toBe(more);
+    expect(controls.indexOf(imp)).toBeLessThan(controls.indexOf(add));
     await act(async () => more.click());
     expect(
       within(screen.getByRole("menu", { name: "Ще дії" }))
         .getAllByRole("menuitem")
         .map((i) => i.textContent),
-    ).toEqual([expect.stringMatching(/^Правила категорій/)]);
+    ).toEqual(["Історія імпорту", expect.stringMatching(/^Правила категорій/)]);
     const tabs = within(screen.getByRole("tablist", { name: "Розділи транзакцій" })).getAllByRole("tab");
     expect(tabs.map((tab) => tab.textContent?.split(" · ")[0])).toEqual(["Транзакції", "До розбору", "Пари"]);
     expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
   });
 
-  it("FIN-03@PoC AC22: «Історія імпорту» beside «Імпортувати виписку» opens «Імпорт», not the import wizard", async () => {
+  it("FIN-03@PoC AC22: «Історія імпорту» in «…» opens «Імпорт», not the import wizard", async () => {
     open();
     await loaded();
     const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).parentElement!;
-    const link = within(header).getByRole("link", { name: "Історія імпорту" });
-    const actions = [...header.querySelectorAll("a, button")].map((el) => el.textContent);
-    expect(actions.indexOf("Історія імпорту")).toBe(actions.indexOf("Імпортувати виписку") + 1);
+    await act(async () => within(header).getByRole("button", { name: "Ще дії" }).click());
+    const link = within(screen.getByRole("menu", { name: "Ще дії" })).getByRole("menuitem", {
+      name: "Історія імпорту",
+    });
+    expect(link.getAttribute("href")).toBe("#/money/transactions/import");
     go(link.getAttribute("href")!);
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Імпорт"));
     expect(window.location.hash).toBe("#/money/transactions/import");

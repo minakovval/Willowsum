@@ -12,15 +12,6 @@ export const MONTHS_MAX = 60;
 
 export const minorUnits = (currency: string): number => currencyInfo(currency).minorUnits;
 
-/**
- * DS-24 R7 (owner, 2026-12-10): the start month is chosen in the design-system date field with the day fixed to the 1st.
- * «YYYY-MM» → the field's «YYYY-MM-01» (an empty or malformed month → no date).
- */
-export const monthStartDate = (month: string): string => (/^\d{4}-\d{2}$/.test(month) ? `${month}-01` : "");
-
-/** The field's date (any day of the month) → «YYYY-MM», the form the split keeps and sends as `startMonth`. */
-export const monthOfDate = (date: string): string => date.slice(0, 7);
-
 /** «YYYY-MM» `k` months after `start`. */
 export function monthAfter(start: string, k: number): string {
   const [y, m] = start.split("-").map((x) => Number.parseInt(x, 10));

@@ -165,8 +165,8 @@ describe("FLW-38@PoC FR 1: the figures of a finished month", () => {
   it("FLW-38@PoC FR 1: «Дохід» and «Витрати» show the fact, the plan of the snapshot and the difference with an arrow, and the period reads «1–31 жовтня · період завершено»", async () => {
     open(api());
     await screen.findByText(/період завершено/);
-    expect(seen(figure("income"))).toBe("Дохід5 550,00 €план 5 500,00 € · ▲ 50,00 €");
-    expect(seen(figure("expenses"))).toBe("Витрати3 144,46 €план 3 000,00 € · ▲ 144,46 €");
+    expect(seen(figure("income"))).toBe("Дохід5 550 €план 5 500 € · ▲ 50 €");
+    expect(seen(figure("expenses"))).toBe("Витрати3 144 €план 3 000 € · ▲ 144 €");
     expect(plain(document.querySelector(".per-subtitle")?.textContent)).toBe(
       "1–31 жовтня · період завершено" +
         "план — знімок на 31 жовтня 2026 р. · факт оновлюється при зміні категорій транзакцій",
@@ -195,9 +195,9 @@ describe("FLW-38@PoC FR 1: the figures of a finished month", () => {
       }),
     );
     await screen.findByText(/період завершено/);
-    expect(seen(figure("income"))).toContain("▼ 500,00 €");
+    expect(seen(figure("income"))).toContain("▼ 500 €");
     expect(figure("income").querySelector(".per-tone")?.className).toContain("per-tone--loss");
-    expect(seen(figure("expenses"))).toContain("▼ 100,00 €");
+    expect(seen(figure("expenses"))).toContain("▼ 100 €");
     expect(figure("expenses").querySelector(".per-tone")?.className).toContain("per-tone--gain");
   });
 
@@ -216,7 +216,7 @@ describe("FLW-38@PoC FR 1: the figures of a finished month", () => {
       }),
     );
     await screen.findByText(/період завершено/);
-    expect(seen(figure("net"))).toBe("Чистий потік900,00 €дохід − витрати");
+    expect(seen(figure("net"))).toBe("Чистий потік900 €дохід − витрати");
     expect(seen(figure("rate"))).toBe("Норма заощаджень22,5 %(дохід − витрати) ÷ дохід");
   });
 
@@ -260,13 +260,13 @@ describe("FLW-38@PoC FR 1: the figures of a finished month", () => {
       }),
     );
     await screen.findByText(/період завершено/);
-    expect(seen(figure("net"))).toContain("1,23 €");
+    expect(seen(figure("net"))).toContain("1 €");
     expect(seen(figure("rate"))).toContain("7,7 %");
   });
 });
 
 describe("FLW-38@PoC FR 3: the three largest changes against the average", () => {
-  it("FLW-38@PoC AC1: «Кафе і ресторани: ▲ 240,00 € до середнього, на 6 транзакцій більше» over «липень–вересень 2026»", async () => {
+  it("FLW-38@PoC AC1: «Кафе і ресторани: ▲ 240 € до середнього, на 6 транзакцій більше» over «липень–вересень 2026»", async () => {
     const fake = api();
     open(fake);
     await screen.findByText(/^Подорожі:/, { selector: "strong" });
@@ -276,9 +276,9 @@ describe("FLW-38@PoC FR 3: the three largest changes against the average", () =>
       .closest("section")!;
     const list = within(card).getAllByRole("listitem").map(seen);
     expect(list).toEqual([
-      "Подорожі: ▼ 483,33 € до середнього, на 1 транзакцію менше",
-      "Кафе і ресторани: ▲ 240,00 € до середнього, на 6 транзакцій більше",
-      "Одяг: ▲ 82,50 € до середнього, на 2 транзакції більше",
+      "Подорожі: ▼ 483 € до середнього, на 1 транзакцію менше",
+      "Кафе і ресторани: ▲ 240 € до середнього, на 6 транзакцій більше",
+      "Одяг: ▲ 82 € до середнього, на 2 транзакції більше",
     ]);
     expect(items.length).toBeGreaterThan(3);
     expect(seen(card)).toContain("липень–вересень 2026");
@@ -351,7 +351,7 @@ describe("FLW-38@PoC FR 3: the three largest changes against the average", () =>
     open(fake);
     expect(await screen.findByText("Не вдалося побудувати порівняння")).toBeTruthy();
     expect(screen.getByText(/Код:\s*0123456789abcdef0123456789abcdef/)).toBeTruthy();
-    expect(seen(figure("income"))).toContain("5 550,00 €");
+    expect(seen(figure("income"))).toContain("5 550 €");
     fireEvent.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
     expect(await screen.findByText(/^Кафе і ресторани:/, { selector: "strong" })).toBeTruthy();
   });
@@ -367,9 +367,9 @@ describe("FLW-38@PoC FR 1: regular payments of the month", () => {
     });
     expect(seen(card)).toContain("жовтень · сплачено 7 з 7 · 1 із запізненням");
     const rows = within(card).getAllByRole("listitem").map(seen);
-    expect(rows[0]).toBe("1 жовт.Оренда1 200,00 €✓Сплачено 1 жовт.");
-    expect(rows[2]).toBe("10 жовт.Гуртки Соні150,00 €✓Сплачено із запізненням · 12 жовт.");
-    expect(rows[6]).toBe("25 жовт.Spotify Family10,99 €✓Сплачено 25 жовт.");
+    expect(rows[0]).toBe("1 жовт.Оренда1 200 €✓Сплачено 1 жовт.");
+    expect(rows[2]).toBe("10 жовт.Гуртки Соні150 €✓Сплачено із запізненням · 12 жовт.");
+    expect(rows[6]).toBe("25 жовт.Spotify Family11 €✓Сплачено 25 жовт.");
   });
 
   it("FLW-38@PoC FR 1: a charge that was not paid says so in words (not only in colour) and the summary counts it", async () => {
@@ -655,5 +655,12 @@ describe("FLW-38@PoC «Стани інтерфейсу»: requests", () => {
     // Time for any further round to start (a loop asks again after every render).
     await new Promise((r) => setTimeout(r, 300));
     expect(asked()).toEqual(first);
+  });
+
+  it("DS-04@PoC FR 2: the period summary shows whole units (3 144,46 → «3 144 €», delta «▲ 144 €»), never kopecks", async () => {
+    open(api());
+    await screen.findByText(/період завершено/);
+    expect(seen(figure("expenses"))).not.toMatch(/\d,\d{2}/);
+    expect(seen(figure("expenses"))).toContain("3 144 €");
   });
 });

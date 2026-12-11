@@ -161,7 +161,7 @@ function AccountRow({
             </span>
             <span className="accounts-stack">
               <span className="accounts-name">
-                <strong>{a.name}</strong>
+                <span className="accounts-name-text">{a.name}</span>
                 {mask ? <span className="ws-muted"> {mask}</span> : null}
                 {closed ? <Badge label={t("accounts.closed")} /> : null}
               </span>
@@ -260,7 +260,7 @@ function Balance({
   const top = main ? money(locale, main) : own ? money(locale, own) : "—";
   return (
     <span className="accounts-stack">
-      <span className="accounts-strong">
+      <span className="accounts-amount">
         {main && approximate ? t("accounts.approx", { amount: top }) : top}
       </span>
       {own && main ? <span className="ws-muted accounts-small">{money(locale, own)}</span> : null}

@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { currencySymbolOf, formatLocaleOf, formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
+import {
+  currencySymbolOf,
+  formatLocaleOf,
+  formatMoneyWhole,
+  useI18n,
+  type MessageKey,
+} from "@willowsum/i18n";
 import { Table, type TableColumn, type TableRow } from "@willowsum/ui";
 import { ChangeCell } from "./ComparePage.tsx";
 import type { YearData } from "./model.ts";
@@ -25,7 +31,7 @@ export function YearTable({ data }: { data: YearData }) {
   const { year, names, groups } = data;
   // The note says «суми в €», so a cell shows the number alone (12 months must fit one row).
   const money = (m: Money) =>
-    formatMoney(locale, m.amount, m.currency).replace(currencySymbolOf(locale, m.currency), "").trim();
+    formatMoneyWhole(locale, m.amount, m.currency).replace(currencySymbolOf(locale, m.currency), "").trim();
   const month = (period: string) =>
     new Intl.DateTimeFormat(formatLocaleOf(locale), { month: "short", timeZone: "UTC" }).format(
       new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5)) - 1, 1)),

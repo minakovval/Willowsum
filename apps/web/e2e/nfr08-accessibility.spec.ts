@@ -166,17 +166,20 @@ test.describe("NFR-08@PoC edge cases", () => {
     expect([...reached].sort()).toEqual(Array.from({ length: marked }, (_, i) => String(i)));
   });
 
-  test("NFR-08@PoC EC2: focus on a date field shows the frame on the whole field, not only on the calendar button", async ({
+  test("NFR-08@PoC EC2: focus on a date field shows the frame on the whole field, not only on the typed text", async ({
     page,
   }) => {
     await page.goto(GALLERY);
-    const control = page.locator(".ws-date .ws-select-control").first();
+    const input = page.locator(".ws-date .ws-date-input").first();
+    const control = input;
     await control.scrollIntoViewIfNeeded();
     await control.focus();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
     await expect(control).toBeFocused();
-    const frame = await control.evaluate((el) => {
+    // The ring is drawn by the frame (`:focus-within`) around the typed field, the icon and the chevron.
+    const frame = await control.evaluate((input) => {
+      const el = input.closest<HTMLElement>(".ws-date-frame")!;
       const s = getComputedStyle(el);
       const box = el.closest(".ws-select-box")!.getBoundingClientRect();
       const r = el.getBoundingClientRect();

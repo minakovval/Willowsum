@@ -1,7 +1,6 @@
 import { useT } from "@willowsum/i18n";
 import { Button } from "../button/Button.tsx";
 import { Icon } from "../icons/Icon.tsx";
-import { IconButton } from "../icons/IconButton.tsx";
 import { MenuButton, type MenuItem } from "./MenuButton.tsx";
 
 /**
@@ -22,24 +21,12 @@ export function MoreActions({ items }: { items: readonly MenuItem[] }) {
 }
 
 /**
- * CMP-61@PoC AC10: the actions at the end of a table row. The «…» button «Ще дії» at the end of the row opens every
- * action of the row; the pencil before it (when the row has one) only starts editing the value in place.
+ * CMP-61@PoC AC10, DS-12@PoC FR 6: the actions at the end of a table row. The «…» button «Ще дії» opens every action
+ * of the row. There is no edit pencil (owner decision 2026-12-10): the row opens the editor on click.
  */
-export function RowActions({
-  items,
-  editLabel,
-  onEdit,
-}: {
-  items: readonly MenuItem[];
-  /** The pencil's name and tooltip («Редагувати суму»). */
-  editLabel?: string | undefined;
-  onEdit?: (() => void) | undefined;
-}) {
+export function RowActions({ items }: { items: readonly MenuItem[] }) {
   return (
-    <span className="ws-row-actions">
-      {onEdit && editLabel ? <IconButton icon="edit" label={editLabel} onClick={onEdit} /> : null}
-      {items.length > 0 ? <MoreMenu items={items} reveal /> : null}
-    </span>
+    <span className="ws-row-actions">{items.length > 0 ? <MoreMenu items={items} reveal /> : null}</span>
   );
 }
 

@@ -151,6 +151,7 @@ function ScenarioPanel({
                 <WithSpaceToday today={today}>
                   {(day) => (
                     <DateField
+                      mode="month"
                       label={t("debts.plan.oneOff.month")}
                       today={day}
                       value={o.month}

@@ -51,7 +51,7 @@ test("BUD-02@PoC FR 9 e2e: the card «Регулярні платежі» lists 
     const list = card.getByRole("list", { name: "Регулярні платежі місяця" });
     const rows = list.getByRole("listitem");
     await expect(rows).toHaveCount(2, { timeout: 40_000 });
-    await expect(rows.filter({ hasText: "Синтетична оренда" })).toContainText("700,00 €");
+    await expect(rows.filter({ hasText: "Синтетична оренда" })).toContainText("700 €");
     await expect(rows.filter({ hasText: LONG })).toHaveCount(1);
     // Every payment carries its status, in words for a screen reader and as a marker for the eye.
     for (const row of await rows.all())

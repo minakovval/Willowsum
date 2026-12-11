@@ -1,4 +1,11 @@
-import { formatLocaleOf, formatMoney, type Locale, type MessageKey, type Translate } from "@willowsum/i18n";
+import {
+  formatLocaleOf,
+  formatMoney,
+  formatMoneyWhole,
+  type Locale,
+  type MessageKey,
+  type Translate,
+} from "@willowsum/i18n";
 import type { Frequency } from "./data.ts";
 
 /** The words of BUD-07 FR 2 and FR 6 for a frequency: «щомісяця», «раз на 2 тижні». */
@@ -40,14 +47,20 @@ export function monthTitle(locale: Locale, isoDate: string): string {
   return `${month} ${String(y)}`;
 }
 
-/** An expected amount: income with «+» (DS-04), a variable amount with «≈». */
+/**
+ * An expected amount: income with «+» (DS-04), a variable amount with «≈». Kopecks by default (the recurring page is a
+ * list of payments); `whole` is for the budget's card (DS-04 FR 2: budget views in whole units).
+ */
 export function expectedText(
   t: Translate,
   locale: Locale,
   money: { readonly amount: string; readonly currency: string },
   type: "expense" | "income",
   variable: boolean,
+  whole = false,
 ): string {
-  const text = formatMoney(locale, money.amount, money.currency, { signed: type === "income" });
+  const text = (whole ? formatMoneyWhole : formatMoney)(locale, money.amount, money.currency, {
+    signed: type === "income",
+  });
   return variable ? t("recurring.approx", { amount: text }) : text;
 }
