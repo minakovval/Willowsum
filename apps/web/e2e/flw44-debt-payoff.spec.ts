@@ -247,8 +247,9 @@ test.describe("with debts", () => {
     // month after the plan was saved, in every month to the end of the 12 shown (the payoff is later, in month ${withExtra.months}).
     expect(withExtra.months).toBeGreaterThan(12);
     const cells = (await debtRow.locator("td").allTextContents()).map(plain).filter((c) => /\d/.test(c));
-    expect(cells[0]).toBe("600,00");
-    expect(cells.slice(1)).toEqual(Array.from({ length: 11 }, () => "700,00"));
+    // DS-04@PoC FR 2 (BUD-02 Е-1, #1491): the plan grid shows whole units, without cents.
+    expect(cells[0]).toBe("600");
+    expect(cells.slice(1)).toEqual(Array.from({ length: 11 }, () => "700"));
   });
 
   test("FLW-44@PoC FR 6: «Прогрес» — «Погашено N %» for every debt and the plan against the facts; the saved plan is no longer «Плану немає»", async () => {
