@@ -240,16 +240,16 @@ describe("BUD-08@PoC FR 2: the view «Місяць»", () => {
     });
     await ready();
     const kpis = plain(document.querySelector(".flow-kpis")!.textContent);
-    expect(kpis).toContain("6 000,00 €");
-    expect(kpis).toContain("4 500,00 €");
-    expect(kpis).toContain("1 500,00 €");
+    expect(kpis).toContain("6 000 €");
+    expect(kpis).toContain("4 500 €");
+    expect(kpis).toContain("1 500 €");
     expect(kpis).toContain("25,0 %");
-    expect(plain(legend("goals").textContent)).toContain("500,00 €");
+    expect(plain(legend("goals").textContent)).toContain("500 €");
     expect(legend("investments")).toBeNull();
-    expect(plain(legend("left").textContent)).toContain("1 000,00 €");
+    expect(plain(legend("left").textContent)).toContain("1 000 €");
     expect(plain(row("left").textContent)).toContain("Залишилось на рахунках");
-    expect(plain(row("left").textContent)).toContain("1 000,00 €");
-    expect(plain(document.querySelector(".flow-band-total")!.textContent)).toContain("Усього6 000,00 €");
+    expect(plain(row("left").textContent)).toContain("1 000 €");
+    expect(plain(document.querySelector(".flow-band-total")!.textContent)).toContain("Усього6 000 €");
   });
 
   it("BUD-08@PoC FR 2: the rows are in the order of the calculation and the card «Куди пішов дохід» has the band «Смуга» with its button shown inactive", async () => {
@@ -304,9 +304,9 @@ describe("BUD-08@PoC FR 2: the view «Місяць»", () => {
     });
     await ready();
     const hint = plain(row("goals").textContent);
-    expect(hint).toContain("Відпустка в Італії 250,00 €");
-    expect(hint).toContain(`${LONG_GOAL} 500,00 €`);
-    expect(hint).toContain("750,00 €");
+    expect(hint).toContain("Відпустка в Італії 250 €");
+    expect(hint).toContain(`${LONG_GOAL} 500 €`);
+    expect(hint).toContain("750 €");
   });
 });
 
@@ -333,7 +333,7 @@ describe("BUD-08@PoC FR 3: the savings rate", () => {
     )!;
     expect(rate.querySelector(".flow-kpi-value")!.textContent).toBe("–");
     expect(plain(rate.textContent)).toContain("немає доходу");
-    expect(plain(document.querySelector(".flow-kpis")!.textContent)).toContain("−800,00 €");
+    expect(plain(document.querySelector(".flow-kpis")!.textContent)).toContain("−800 €");
   });
 });
 
@@ -346,7 +346,7 @@ describe("BUD-08@PoC FR 4: «Залишилось на рахунках»", () =
       },
     });
     await ready();
-    expect(plain(row("left").textContent)).toContain("−120,00 €");
+    expect(plain(row("left").textContent)).toContain("−120 €");
     expect(plain(row("left").textContent)).toContain("Менше нуля");
   });
 
@@ -388,7 +388,7 @@ describe("BUD-08@PoC FR 6: «Внески в інвестиції» (owner, 2026
   it("BUD-08@PoC FR 6: a non-zero amount is never hidden", async () => {
     open();
     await ready();
-    expect(plain(legend("investments").textContent)).toContain("400,00 €");
+    expect(plain(legend("investments").textContent)).toContain("400 €");
   });
 });
 
@@ -414,7 +414,7 @@ describe("BUD-08@PoC FR 8, FR 9: what is neither income nor spending", () => {
     await ready();
     const row_ = plain(document.querySelector('[data-row="uncategorized"]')!.textContent);
     expect(row_).toContain("Вхідні без категорії");
-    expect(row_).toContain("2 · 46,80 € · зменшують витрати, доходом не рахуються");
+    expect(row_).toContain("2 · 47 € · зменшують витрати, доходом не рахуються");
   });
 
   it("BUD-08@PoC FR 8: with nothing to say the side card is not drawn", async () => {
@@ -425,7 +425,7 @@ describe("BUD-08@PoC FR 8, FR 9: what is neither income nor spending", () => {
 });
 
 describe("BUD-08@PoC FR 7: the loan payment", () => {
-  it("BUD-08@PoC AC7: the debt repayment 230,00 € is its own row; interest is spending, so the rate stays", async () => {
+  it("BUD-08@PoC AC7: the debt repayment 230 € is its own row; interest is spending, so the rate stays", async () => {
     open({
       cashflow: {
         status: 200,
@@ -433,7 +433,7 @@ describe("BUD-08@PoC FR 7: the loan payment", () => {
       },
     });
     await ready();
-    expect(plain(legend("debt").textContent)).toContain("230,00 €");
+    expect(plain(legend("debt").textContent)).toContain("230 €");
     expect(plain(row("debt").textContent)).toContain("тіло кредитів");
     expect(plain(row("net").textContent)).toContain("25,0 %");
   });
@@ -470,7 +470,7 @@ describe("BUD-08@PoC FR 10, FR 11: the view «Помісячно»", () => {
     await screen.findAllByRole("img", { name: /^Чистий потік, / });
     expect(screen.getByRole("heading", { name: "Чистий потік" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Норма заощаджень" })).toBeTruthy();
-    expect(text()).toMatch(/найвищий — Вересень 2026 \(\d[\d\s]*,\d\d €\), найнижчий — Січень 2026/);
+    expect(text()).toMatch(/найвищий — Вересень 2026 \(\d[\d\s]* €\), найнижчий — Січень 2026/);
     expect(text()).toMatch(/найвища — Вересень 2026 \(48,0 %\), найнижча — Липень 2026 \(29,8 %\)/);
     expect(screen.getByRole("button", { name: "Вигляд: Стовпчики" }).getAttribute("aria-disabled")).toBe(
       "true",
@@ -484,8 +484,8 @@ describe("BUD-08@PoC FR 10, FR 11: the view «Помісячно»", () => {
     const kpis = plain(document.querySelector(".flow-kpis")!.textContent);
     expect(kpis).toContain("47,4 %");
     expect(kpis).toContain("середнє місячних норм 46,9 %");
-    expect(kpis).toContain("45 000,00 €");
-    expect(kpis).toContain("з них з цілей 1 450,00 €");
+    expect(kpis).toContain("45 000 €");
+    expect(kpis).toContain("з них з цілей 1 450 €");
   });
 
   it("BUD-08@PoC AC6: the quarter shows 3 months (July, August, September) and the rate of the quarter 25,0 %", async () => {
@@ -518,10 +518,10 @@ describe("BUD-08@PoC FR 10, FR 11: the view «Помісячно»", () => {
     expect(rows).toHaveLength(1 + 9 + 1);
     expect(plain(rows[1]!.textContent)).toContain("Вересень 2026");
     const july = rows.find((r) => plain(r.textContent).includes("Липень 2026"))!;
-    expect(plain(july.textContent)).toContain("1 450,00 €");
+    expect(plain(july.textContent)).toContain("1 450 €");
     expect(plain(july.textContent)).toContain("29,8 %");
     expect(plain(rows.at(-1)!.textContent)).toContain("Січень–вересень 2026");
-    expect(plain(rows.at(-1)!.textContent)).toContain("28 766,24 €");
+    expect(plain(rows.at(-1)!.textContent)).toContain("28 766 €");
     expect(plain(rows.at(-1)!.textContent)).toContain("47,4 %");
   });
 
@@ -679,7 +679,7 @@ describe("BUD-08@PoC «Стани інтерфейсу»", () => {
       </I18nProvider>,
     );
     await ready();
-    expect(plain(legend("left").textContent)).toContain("600,00 €");
+    expect(plain(legend("left").textContent)).toContain("600 €");
   });
 });
 
@@ -692,7 +692,7 @@ describe("BUD-08@PoC П-14, П-15: money and texts", () => {
       },
     });
     await ready();
-    expect(plain(legend("left").textContent)).toContain("123,45 €");
+    expect(plain(legend("left").textContent)).toContain("123 €");
   });
 
   it("BUD-08@PoC П-15: the screen is in English too", async () => {
@@ -700,6 +700,18 @@ describe("BUD-08@PoC П-14, П-15: money and texts", () => {
     await screen.findByText("Where the income went");
     expect(text()).toContain("Net flow");
     expect(text()).toContain("Left on accounts");
-    expect(text()).toContain("€6,000.00");
+    expect(text()).toContain("€6,000");
+  });
+
+  it("DS-04@PoC FR 2: «Рух грошей» shows whole units, rounded only for display (123,45 → «123 €», no kopecks)", async () => {
+    open({
+      cashflow: {
+        status: 200,
+        body: reportOf({}, [monthOf({ left: "123.45" })]),
+      },
+    });
+    await ready();
+    expect(plain(legend("left").textContent)).toContain("123 €");
+    expect(text()).not.toMatch(/\d,\d{2}\s*€/);
   });
 });
