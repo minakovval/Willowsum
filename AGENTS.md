@@ -201,7 +201,7 @@ change with other files, only with the owner's decision (`owner-decision`).
   Every decision made without the owner is a «Рішення ведучого» line with a weight `гроші|дані|обсяг|дрібне`;
   format and rules: [`pr-pipeline` §2](.claude/skills/pr-pipeline/SKILL.md).
   Critical technical decisions: approved by an independent reviewer, not the owner; see `pr-pipeline` §2.
-- **Tests are the spec:** never change an acceptance test to fit the code unless the requirement changed.
+- **Tests are the spec:** updating an existing test is normal and expected when the requirement, a release or a list it checks changed, or when the test covers functionality that does not exist yet; name the requirement change that caused it in the commit message and the PR body (owner, 2026-12-11; [log](docs/decisions/log/2026-12-11-test-updates-on-requirement-change.md)). Weakening a test to get green, or changing an acceptance test to fit the code without a requirement change, stays forbidden.
 
 ## Definition of Done
 
