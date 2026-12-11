@@ -152,6 +152,37 @@ function releaseKeysIn(t, match) {
 }
 export const qIdsIn = (t) => t.match(/Q-\d{3}/g) ?? [];
 
+// SP cell of releases.md: a bare number, or «≈ A–B (…)» read as the midpoint of the range; anything else → null.
+export function parseSp(s) {
+  const t = String(s ?? '').replace(/[\u00a0\u202f]/g, ' ').trim();
+  if (/^\d+$/.test(t)) return Number(t);
+  const m = t.match(/^≈?\s*(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)/u);
+  if (!m) return null;
+  const [a, b] = [m[1], m[2]].map((x) => Number(x.replace(',', '.')));
+  return (a + b) / 2;
+}
+// Rows of the release card's «Рядки наперед» table (# / Рядок / PR / SP): dev rows for a release that has no wave
+// rows. «не робимо» and «не оцінено» rows do not count. A row is closed by a merged PR whose title starts with
+// «<req>: » and the row id, optionally after «UI-base» (e.g. «DS-24: R1», «DS-24: UI-base R2», «DS-24: R6 (2)»).
+export function parseCardRows(card, key, req, mergedTitles) {
+  const rows = [];
+  let inTable = false;
+  for (const l of section(card, 'Рядки наперед').split('\n')) {
+    if (!l.trim().startsWith('|')) { if (inTable) break; continue; } // only the first table: the P10/P50/P90 table below repeats row ids
+    inTable = true;
+    const c = cells(l);
+    if (c.length < 4 || !/^[A-Z]+\d*[а-яіїє]?$/iu.test(c[0]) || /^#$/.test(c[0])) continue;
+    if (/не робимо|не оцінено/iu.test(l)) continue;
+    const sp = parseSp(c[3].replace(/\*\*/g, '')) ?? 0;
+    const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`^${esc(req)}:\\s*(?:UI-base\\s+)?${esc(c[0])}(?![\\p{L}\\d]|-\\d)`, 'iu'); // «R8-5» is not «R8»
+    const need = Math.max(1, Number(c[2].match(/^\d+/)?.[0] ?? 1)); // a row of N PRs closes when N titles match
+    rows.push({ file: `release-${key}.md`, row: c[0], title: clean(c[1]), part: '', note: '', sp, rel: key, phase: 'dev', waitsOwner: false,
+      wave: 'Рядки наперед', closed: mergedTitles.filter((t) => re.test(t)).length >= need });
+  }
+  return rows;
+}
+
 // Release status: a `release-<key>` tag → done; the earliest untagged release → closing when its dev rows are all
 // closed or a later release already has closed dev rows; a release with closed dev rows → active; a card or
 // preparation rows → preparing; else planned.
@@ -543,17 +574,39 @@ export function publicState(s) {
 // Every exit condition with who is on it (owner, 2026-12-07: «а де пункти 1, 3? якщо вони виконані, я хочу це бачити»):
 // condition 1 (every PoC dev row merged) from the plan rows, the rest from the `exit-poc` block rows
 // ([«N. what», status, …]); `actions` are the unmet ones with `owner` set when the owner holds them.
-export function pocExit(dev, exitRows, actions) {
+// `sent`: cond → the date of the owner's answer not yet handled by the lead (pocSent); such a condition is «чекає
+// ведучого», not «на вас» (owner, 2026-12-11: «я це вже давно зробив, чому ніякої реакції?»).
+export function pocExit(dev, exitRows, actions, sent = new Map()) {
   const built = !!dev?.rows && dev.rowsClosed === dev.rows;
   const all = [
     ...(dev ? [{ cond: '1', what: 'Злито всі заплановані рядки PoC', status: built ? 'виконано' : `злито ${dev.rowsClosed} з ${dev.rows} рядків`, who: built ? 'done' : 'agents' }] : []),
     ...exitRows.map((c) => {
       const n = c[0].match(/^\d+/)[0], a = actions.find((x) => x.cond === n);
-      return { cond: n, what: clean(c[0].replace(/^\d+\.\s*/, '')), status: c[1], who: c[1] === 'виконано' ? 'done' : a?.owner ? 'owner' : 'agents' };
+      const who = c[1] === 'виконано' ? 'done' : a?.owner ? (sent.has(n) ? 'sent' : 'owner') : 'agents';
+      return { cond: n, what: clean(c[0].replace(/^\d+\.\s*/, '')), status: who === 'sent' ? `ви надіслали ${sent.get(n)}, ведучий ще не обробив` : c[1], who };
     }),
   ];
   const n = (w) => all.filter((c) => c.who === w).length;
-  return { all, title: `Закрити PoC: умов ${all.length} — виконано ${n('done')}, на вас ${n('owner')}, на агентах ${n('agents')}` };
+  return { all, title: `Закрити PoC: умов ${all.length} — виконано ${n('done')}${n('sent') ? `, чекає ведучого ${n('sent')}` : ''}, на вас ${n('owner')}, на агентах ${n('agents')}` };
+}
+
+// The PoC conditions the owner has answered from the page, by the open owner-answer issues (an issue the lead closed is
+// handled: the condition's row then says what the lead decided). A condition counts as answered by its own key
+// `cond:poc:N`, or, for condition 4, by the «Справжні виписки» scenario and, for condition 2, by every other scenario.
+// Returns cond → «DD.MM», the date of the latest of those answers.
+export function pocSent(answers, scenarios, owner = 'minakovval') {
+  // only the owner's own issue counts: the repository owner as author and no `performed_via_github_app` (agents post from
+  // the same account through the app; a `owner-answer` label can be put on anyone's issue)
+  const open = answers.filter((a) => a.state === 'open' && a.by === owner && !a.app), at = new Map();
+  for (const a of open) for (const k of a.keys) if (!at.has(k) || a.created > at.get(k)) at.set(k, a.created);
+  const real = (x) => /^Справжні виписки/u.test(x.name), scen = (f) => scenarios.filter(f).map((x) => `scen:poc:${x.n}`);
+  const out = new Map();
+  for (const n of ['2', '3', '4', '5', '6']) {
+    const via = n === '2' ? scen((x) => !real(x)) : n === '4' ? scen(real) : [];
+    const keys = at.has(`cond:poc:${n}`) ? [`cond:poc:${n}`] : via.length && via.every((k) => at.has(k)) ? via : [];
+    if (keys.length) { const d = keys.map((k) => at.get(k)).sort().at(-1); out.set(n, `${d.slice(8, 10)}.${d.slice(5, 7)}`); }
+  }
+  return out;
 }
 
 // ---------- days after the #180 ledger: from the journal docs/metrics/token-report.jsonl ----------

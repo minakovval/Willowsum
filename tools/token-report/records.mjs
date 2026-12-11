@@ -207,6 +207,10 @@ export function correctionErrors(r) {
   if (rec.split !== undefined && !validSplit(rec.split)) errs.push("record.split: known categories, whole percents, sum 100");
   const ok = Array.isArray(rec.tokens) && rec.tokens.every((t) => t && typeof t.model === "string" && ["input", "cacheWrite", "cacheRead", "output"].every((f) => isNumber(t[f])));
   if (!ok) errs.push("record.tokens: model and four non-negative numbers each");
+  const roleOk = Array.isArray(rec.tokens) && rec.tokens.every((t) => t?.role === undefined || ["O", "a", "f", "r", "s", "c"].includes(t.role));
+  if (!roleOk) errs.push("record.tokens: role O, a, f, r, s or c");
+  const prsOk = rec.prs === undefined || (rec.kind === "owner-session" && Array.isArray(rec.prs) && rec.prs.length > 0 && rec.prs.length <= 10 && rec.prs.every((n) => Number.isInteger(n) && n > 0 && n <= 999999));
+  if (!prsOk) errs.push("record.prs: up to 10 PR numbers, owner-session only");
   if (rec.kind === "owner-session" && rec.usd !== null && !isNumber(rec.usd)) errs.push("record.usd: number or null");
   return errs;
 }

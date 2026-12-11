@@ -91,6 +91,22 @@ function refsOf(command) {
   return out;
 }
 
+/** The tools that start a subagent. */
+export const SUBAGENT_TOOLS = new Set(["Agent", "Task"]);
+
+/** PR numbers a command names as `pulls/N` (a PR, not an issue): the tie of an owner session to a PR. Not stored as text. */
+function pullsOf(command) {
+  return [...String(command).matchAll(/\bpulls\/(\d{1,6})\b/g)].map((m) => Number(m[1]));
+}
+
+/** A `tool_result` block of a user record → `links.set(tool_use_id, agentId)` when the result names the agent it started. */
+function agentLink(b, result, links) {
+  if (b?.type !== "tool_result" || typeof b.tool_use_id !== "string") return;
+  const text = typeof b.content === "string" ? b.content : blocks(b.content).map((x) => (typeof x?.text === "string" ? x.text : "")).join(" ");
+  const id = [result?.agentId, /\bagentId:\s*([\w-]{1,80})/.exec(text.slice(0, 4000))?.[1]].find((v) => typeof v === "string" && /^[\w-]{1,80}$/.test(v));
+  if (id) links.set(b.tool_use_id, id);
+}
+
 /**
  * The steps of a transcript or of a cloud session's events: `records` is an array of transcript-shaped records
  * (`message.id`, `message.usage`, `message.content` with `tool_use` blocks, `timestamp`, `gitBranch`). One step per
@@ -98,14 +114,16 @@ function refsOf(command) {
  * without `usage` is not a step. Only the tool name, the file path, the command and the skill name are kept.
  * @returns {{ id: string, at: number, model: string, usage: object, advisors: object[], branch: string, calls: object[], refs: number[] }[]}
  */
-export function readSteps(records, { skipSidechain = false, into = new Map(), tag = "" } = {}) {
+export function readSteps(records, { skipSidechain = false, into = new Map(), tag = "", links } = {}) {
   let anonymous = 0;
   for (const rec of records) {
+    // a tool result of an Agent/Task call carries the id of the subagent it started: tool_use id → agent id (owner, 2026-12-11)
+    if (links && rec?.type === "user") for (const b of blocks(rec.message?.content)) agentLink(b, rec.toolUseResult, links);
     const usage = rec?.message?.usage;
     if (!usage || typeof usage !== "object") continue;
     if (skipSidechain && rec.isSidechain === true) continue;
     const id = `${tag}${rec.message.id ?? `#${anonymous++}`}`;
-    const step = into.get(id) ?? { id, at: NaN, model: UNKNOWN_MODEL, usage, advisors: [], branch: "", calls: [], refs: [], seen: new Set() };
+    const step = into.get(id) ?? { id, at: NaN, model: UNKNOWN_MODEL, usage, advisors: [], branch: "", calls: [], refs: [], pulls: [], seen: new Set() };
     step.usage = usage;
     step.model = rec.message.model || step.model;
     step.advisors = (Array.isArray(usage.iterations) ? usage.iterations : []).filter((it) => it?.type === "advisor_message").map((it) => ({ model: it.model || UNKNOWN_MODEL, usage: it }));
@@ -121,8 +139,12 @@ export function readSteps(records, { skipSidechain = false, into = new Map(), ta
       const call = { name: String(b.name ?? ""), file: typeof inp.file_path === "string" ? inp.file_path : typeof inp.notebook_path === "string" ? inp.notebook_path : undefined, command: typeof inp.command === "string" ? inp.command.slice(0, COMMAND_MAX) : undefined, skill: typeof inp.skill === "string" ? inp.skill : undefined };
       // a Read of the skill file is the same as starting it
       if (call.name === "Read" && /(^|\/)skills\/investigate-ci-failure\//.test(call.file ?? "")) call.name = "Skill", call.skill = "investigate-ci-failure";
+      if (SUBAGENT_TOOLS.has(call.name)) Object.assign(call, { id: typeof b.id === "string" ? b.id : undefined, description: typeof inp.description === "string" ? inp.description.slice(0, 300) : "", subagentType: typeof inp.subagent_type === "string" ? inp.subagent_type.slice(0, 80) : "", prompt: typeof inp.prompt === "string" ? inp.prompt.slice(0, 4000) : "" });
       step.calls.push(call);
-      if (call.command) step.refs.push(...refsOf(call.command));
+      if (call.command) {
+        step.refs.push(...refsOf(call.command));
+        step.pulls.push(...pullsOf(call.command));
+      }
     }
     into.set(id, step);
   }
@@ -211,10 +233,14 @@ export function splitSession(steps, { mode = "owner", prices, defects }) {
  * One call for a session: the transcripts' records → the steps of each UTC day with the split of the day.
  * `mode`: `owner` (default category «Вимоги») or `lead` (default «Ведучий»). → Map day → { category: percent }.
  */
-export function splitByDay(steps, { mode = "owner", prices, defects }) {
+export function splitByDay(steps, { mode = "owner", prices, defects, attach }) {
   const lead = mode === "lead";
-  const defect = !lead && tiedToDefect(steps, defects);
+  const defect = !lead && tiedToDefect([...steps, ...[...(attach?.values() ?? [])].flat()], defects);
   const classified = classifySteps(steps, { lead, defect, fallback: lead ? LEAD : REQS });
+  // `attach`: step id → the steps of the subagents it started (owner, 2026-12-11): each one weighs by its own cost, on its own day,
+  // in the category of the step that started it; it is not classified by its own calls
+  const own = [...classified];
+  for (const s of own) for (const a of attach?.get(s.id) ?? []) classified.push({ ...a, kinds: s.kinds });
   const days = new Map();
   for (const s of classified) {
     if (!Number.isFinite(s.at)) continue;

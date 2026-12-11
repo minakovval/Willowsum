@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Крок 4: перевірка — порівняти дублікати</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1d4e89}a:hover{color:#0b2545}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#0b2545;color:#f6f1e8;font:600 14px/20px Inter,sans-serif;text-decoration:none}
+.btn2{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:8px;background:#fff;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:1px solid #7b8494}
+.q{background:#fff;border:1px solid #e5e5e2;border-radius:8px;padding:16px 20px;display:flex;flex-direction:column;gap:8px}
+.ans{display:inline-flex;align-items:center;height:36px;padding:0 12px;border-radius:8px;border:1px solid #7b8494;background:#fff;font:500 14px/20px Inter,sans-serif;color:#0b2545;text-decoration:none}
+.g{border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #e5e5e2;border-radius:8px;background:#fff;font:400 13px/18px Inter,sans-serif}
+.g th,.g td{border-bottom:1px solid #e5e5e2;border-right:1px solid #e5e5e2;padding:6px 8px;text-align:left;font-variant-numeric:tabular-nums}
+.g thead th{background:#f1f1ef;color:#566174;font-weight:500}
+.tb{display:flex;gap:4px;padding:4px;border-radius:999px;background:#f1f1ef;width:max-content}
+.tbi{height:32px;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;font:500 14px/20px Inter,sans-serif;color:#1b2230}.tbi.on{background:#0b2545;color:#fff}
+.d{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font:400 14px/20px Inter,sans-serif}
+.d th{position:sticky;top:0;z-index:1;background:#fafaf8;text-align:left;font:500 13px/16px Inter,sans-serif;color:#566174;padding:8px 12px;border-bottom:1px solid #e5e5e2}
+.d td{padding:10px 12px;border-bottom:1px solid #e5e5e2;vertical-align:top;font-variant-numeric:tabular-nums}
+.d .sd{border-left:1px solid #e5e5e2}
+.d .m{color:#566174;font-size:13px;line-height:18px}
+.d .df{color:#7a4505;font-weight:600}
+.bdg{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:4px;font:500 11px/16px Inter,sans-serif;white-space:nowrap}.bdg.at{color:#7a4505;background:#fbf3e8}.bdg.ok{color:#27704c;background:#e9f3ee}
+.seg{display:inline-flex;border:1px solid #7b8494;border-radius:8px;overflow:hidden}.seg span{padding:4px 10px;font:500 13px/18px Inter,sans-serif;color:#0b2545}.seg span+span{border-left:1px solid #7b8494}.seg .on{background:#eef2f7}
+.pt{display:flex;gap:8px}.pti{height:36px;padding:0 14px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;font:500 14px/20px Inter,sans-serif;color:#566174}.pti .k{font:500 12px/16px Inter,sans-serif;font-variant-numeric:tabular-nums}.pti.on{background:#f1f1ef;color:#0b2545;font-weight:600}
+.tw{flex:1;min-height:0;overflow:auto;border:1px solid #e5e5e2;border-radius:8px;background:#fff}
+.sm{padding:12px 16px;font:500 14px/20px Inter,sans-serif;color:#566174}
+.x{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font:400 14px/20px Inter,sans-serif}
+.x th{position:sticky;top:0;z-index:1;background:#fbfbfa;text-align:left;padding:12px 16px;font:500 12px/16px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#566174}
+.x td{height:44px;padding:0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.x tr.a td{padding-top:8px}.x tr.b td{padding-bottom:8px;border-bottom:1px solid #e5e5e2;background:#fbfbfa}
+.x td.r{text-align:right}.x tr.a td.cb{vertical-align:middle;padding:0 16px;border-bottom:1px solid #e5e5e2}
+.x .src{color:#566174;font-size:13px}
+.x .dd{background:#fbf3e8;color:#7a4505;font-weight:500;border-radius:4px;padding:2px 6px;margin-left:-6px}
+.rl{display:inline-block;width:78px;font:500 12px/16px Inter,sans-serif;color:#566174}
+.ck{width:16px;height:16px;border:1.5px solid #7b8494;border-radius:4px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;background:#fff;vertical-align:middle}.ck.on{background:#0b2545;border-color:#0b2545;color:#fff;font:700 11px/1 Inter,sans-serif}
+.bdg{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:4px;font:500 11px/16px Inter,sans-serif;white-space:nowrap;color:#7a4505;background:#fbf3e8}
+
+.cd{background:#fff;border:1px solid #e5e5e2;border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.cdh{display:flex;align-items:center;gap:8px;font:500 13px/18px Inter,sans-serif;color:#566174}
+.cmp{width:100%;border-collapse:collapse;table-layout:fixed;font:400 14px/20px Inter,sans-serif;font-variant-numeric:tabular-nums}
+.cmp th{text-align:left;font:500 12px/16px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#566174;padding:0 8px 6px}
+.cmp td{padding:6px 8px;border-top:1px solid #f1f1ef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp td.f{color:#566174;font-size:13px}
+.cmp .dd{background:#fbf3e8;color:#7a4505;font-weight:500;border-radius:4px;padding:2px 6px;margin-left:-6px}
+.qq{font:600 14px/20px Inter,sans-serif;color:#1b2230}
+.an{display:flex;gap:8px}
+.ans.on{background:#eef2f7;border-color:#1d4e89}
+.ok{background:#fff;border:1px solid #e5e5e2;border-radius:8px;display:flex;flex-direction:column;min-height:0;flex:1}
+.okh{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #e5e5e2}
+.srch{height:36px;box-sizing:border-box;width:320px;border:1px solid #7b8494;border-radius:8px;padding:0 12px;display:flex;align-items:center;color:#7b8494;font:400 14px/20px Inter,sans-serif}
+.y{width:100%;border-collapse:collapse;table-layout:fixed;font:400 14px/20px Inter,sans-serif;font-variant-numeric:tabular-nums}
+.y th{position:sticky;top:0;background:#fbfbfa;text-align:left;font:500 12px/16px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#566174;padding:10px 16px;border-bottom:1px solid #e5e5e2}
+.y td{height:44px;padding:0 16px;border-bottom:1px solid #f1f1ef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.y .r{text-align:right}.y .m{color:#566174}
+.gap td{background:repeating-linear-gradient(135deg,#fbfbfa 0 8px,#f1f1ef 8px 16px);color:#566174;font:400 13px/18px Inter,sans-serif;text-align:center;height:36px}
+
+.sel{display:flex;align-items:center;justify-content:space-between;height:36px;box-sizing:border-box;padding:0 10px 0 12px;border:1px solid #7b8494;border-radius:8px;background:#fff;font:500 14px/20px Inter,sans-serif;color:#1b2230;white-space:nowrap}
+.sel svg{flex:none;color:#566174;margin-left:8px}
+.y td .dd{background:#fbf3e8;color:#7a4505;font-weight:500;border-radius:4px;padding:2px 6px}
+.y td .sub{display:block;overflow:hidden;text-overflow:ellipsis;font:400 12px/16px Inter,sans-serif;color:#566174}
+.y tr.u td{background:#fffdf9}
+.y td{height:52px}
+.y tr.grp th{position:static;background:#fff;color:#1b2230;font:600 12px/16px Inter,sans-serif;letter-spacing:.08em;border-bottom:1px solid #e5e5e2;padding:10px 16px 8px}
+.y .g1{border-left:1px solid #e5e5e2}
+.y th,.y td{padding-left:12px;padding-right:12px}
+.y .sel{width:100%;box-sizing:border-box}
+.y .sel span.t{overflow:hidden;text-overflow:ellipsis}
+.y thead tr:nth-child(2) th{top:0}
+
+.y tr.u td{background:transparent}
+.y td .dd{background:#fbf3e8;color:#7a4505;font-weight:500;border-radius:4px;padding:1px 4px;margin-left:-4px}
+.y tr.grp th{position:static;background:#fbfbfa;color:#566174;font:500 11px/16px Inter,sans-serif;letter-spacing:.08em;border-bottom:0;padding:10px 12px 0}
+.y tr.grp th span{color:#7b8494}
+.y thead tr:nth-child(2) th{padding-top:4px;padding-bottom:10px}
+.y td{height:56px}
+.y td .sub{margin-top:2px}
+.okh{padding:10px 16px}
+/* ds-fix: CMP-26 таблиці, CMP-01 кнопки */
+table tbody td,table tbody th{border-bottom:0 !important}
+table tbody tr:not(.gap):not(.gh):not(.q):not(.pk):not(.hv):hover td{background:#fbfbfa}
+table thead tr:not(.sz) th{font:500 12px/16px Inter,sans-serif !important;letter-spacing:.08em !important;text-transform:uppercase !important;background:#fbfbfa !important}
+.btn,.btn2,.btn3{display:inline-flex;align-items:center;justify-content:center;height:36px !important;box-sizing:border-box;border-radius:8px;font:600 14px/20px Inter,sans-serif !important;white-space:nowrap;text-decoration:none;cursor:pointer}
+.btn{padding:0 16px !important;background:#0b2545;color:#f6f1e8 !important;border:0}
+.btn2{padding:0 14px !important;background:#fff;color:#1b2230 !important;border:1px solid #7b8494}
+.btn3{padding:0 12px !important;background:transparent;color:#1d4e89 !important;border:0}
+.btnt{display:inline-flex;align-items:center;gap:8px;height:36px;box-sizing:border-box;padding:0 16px;border-radius:8px;background:#e6ecf4;color:#0b2545;font:600 14px/20px Inter,sans-serif;text-decoration:none;border:0}
+.sm{height:32px !important;font-size:13px !important}
+td .dt{display:block;font:400 13px/18px Inter,sans-serif;color:#566174;white-space:nowrap;font-variant-numeric:tabular-nums}
+td .dt .dd{font-weight:600}
+</style>
+</helmet>
+<div style="width:1280px;height:980px;box-sizing:border-box;background:#fbfbfa;font-family:Inter,sans-serif;color:#1b2230;display:flex;flex-direction:column">
+  <header style="height:64px;flex:none;background:#fff;border-bottom:1px solid #e5e5e2;display:flex;align-items:center;gap:24px;padding:0 32px">
+    <b style="font:600 18px/24px 'Inter Tight',sans-serif;color:#0b2545">Імпорт даних</b>
+    <ol style="display:flex;gap:16px;margin:0;padding:0;list-style:none;font:500 14px/20px Inter,sans-serif;color:#566174;flex:1">
+      <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:-3px;margin-right:6px"><circle cx="8" cy="8" r="8" fill="#27704c"/><path d="M4.75 8.25l2 2 4.5-4.75" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Файли<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — пройдено</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:-3px;margin-right:6px"><circle cx="8" cy="8" r="8" fill="#27704c"/><path d="M4.75 8.25l2 2 4.5-4.75" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Рахунки<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — пройдено</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style="display:inline-block;vertical-align:-3px;margin-right:6px"><circle cx="8" cy="8" r="8" fill="#27704c"/><path d="M4.75 8.25l2 2 4.5-4.75" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Категорії<span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"> — пройдено</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li aria-current="step"><span style="color:#0b2545;font-weight:600">Перевірка</span><span aria-hidden="true" style="color:#7b8494;margin-left:16px"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none"><path d="M4.75 3.5L7.25 6l-2.5 2.5" stroke="#7b8494" fill="none" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></li><li>Готово</li>
+    </ol>
+    <a href="Entry.dc.html" aria-label="Закрити імпорт. Чернетку збережено, продовжите з цього кроку" title="Закрити імпорт. Продовжите з цього кроку — з «Транзакцій»" style="font:400 24px/1 Inter,sans-serif;color:#566174;text-decoration:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center">×</a>
+  </header>
+
+  <main style="flex:1;min-height:0;overflow:hidden;padding:24px 32px;display:flex;flex-direction:column;gap:12px;max-width:1200px;width:100%;box-sizing:border-box;margin:0 auto">
+    <div>
+      <h1 style="margin:0;font:600 28px/34px 'Inter Tight',sans-serif;color:#0b2545">171 транзакція з файлу вже є у Willowsum</h1>
+      <p style="margin:4px 0 0;font:400 16px/24px Inter,sans-serif;color:#566174">Зліва — транзакція з вашого файлу, справа — та, що вже є. У 166 парах ми впевнені; перевірте 5 позначених «!».</p>
+    </div>
+    <section class="ok" aria-label="Збіги">
+      <div class="okh"><div class="pt" style="flex:1" role="tablist" aria-label="Показати"><span role="tab" aria-selected="true" class="pti on">Усі <span class="k">171</span></span><span role="tab" aria-selected="false" class="pti">Сумнівні <span class="k">5</span></span></div><span class="srch">Знайти: опис або сума</span></div>
+      <div style="overflow:auto;min-height:0"><table class="y"><colgroup><col style="width:76px"><col><col style="width:100px"><col style="width:88px"><col><col style="width:100px"><col style="width:140px"><col style="width:120px"></colgroup><thead><tr class="sz" style="height:0"><th style="padding:0;height:0;border:0;line-height:0" aria-hidden="true"></th><th style="width:150px;padding:0;height:0;border:0;line-height:0" aria-hidden="true"></th><th style="padding:0;height:0;border:0;line-height:0" aria-hidden="true"></th><th style="width:150px;padding:0;height:0;border:0;line-height:0" aria-hidden="true"></th><th style="width:140px;padding:0;height:0;border:0;line-height:0" aria-hidden="true"></th><th style="width:120px;padding:0;height:0;border:0;line-height:0" aria-hidden="true"></th></tr><tr class="grp"><th colspan="2">З файлу <span style="text-transform:none;letter-spacing:0;font-weight:500;color:#566174">finances-2023-2025.xlsx</span></th><th colspan="2" class="g1">Вже у Willowsum</th><th colspan="2" class="g1"></th></tr><tr><th>Опис · рахунок</th><th class="r">Сума · дата</th><th class="g1">Опис · рахунок</th><th class="r">Сума · дата</th><th class="g1">Збіг</th><th>Залишити</th></tr></thead><tbody><tr class="u"><td title="Переказ мамі">Переказ мамі<span class="sub">Монобанк ··4417 · рядок 1 204</span></td><td class="r">−2 000,00 ₴<span class="dt">14 лист. 2025 р.</span></td><td class="g1" title="Переказ на картку">Переказ на картку<span class="sub">Монобанк ··4417 · вручну</span></td><td class="r">−2 000,00 ₴<span class="dt"><span class="dd">12 лист. 2025 р.</span></span></td><td class="g1"><span class="bdg"><span aria-hidden="true">!</span> Дата ±2 дні</span></td><td><span class="sel" role="combobox" aria-label="Рішення">Одну<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 6.75L8 9.25l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td></tr><tr class="u"><td title="Комуналка">Комуналка<span class="sub">ПриватБанк ··8812 · рядок 1 388</span></td><td class="r">−1 845,20 ₴<span class="dt">28 лист. 2025 р.</span></td><td class="g1" title="LVIVENERGOZBUT">LVIVENERGOZBUT<span class="sub">ПриватБанк ··8812 · виписка</span></td><td class="r">−1 845,20 ₴<span class="dt"><span class="dd">25 лист. 2025 р.</span></span></td><td class="g1"><span class="bdg"><span aria-hidden="true">!</span> Дата ±3 дні</span></td><td><span class="sel" role="combobox" aria-label="Рішення">Обидві<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 6.75L8 9.25l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td></tr><tr class="u"><td title="Кава ×2">Кава ×2<span class="sub">Монобанк ··4417 · рядок 1 102</span></td><td class="r">−65,00 ₴<span class="dt">3 лист. 2025 р.</span></td><td class="g1" title="AROMA KAVA ×1">AROMA KAVA ×1<span class="sub">Монобанк ··4417 · виписка</span></td><td class="r">−65,00 ₴<span class="dt">3 лист. 2025 р.</span></td><td class="g1"><span class="bdg"><span aria-hidden="true">!</span> 2 в один день</span></td><td><span class="sel" role="combobox" aria-label="Рішення">Обидві<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 6.75L8 9.25l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td></tr><tr class="u"><td title="АТБ">АТБ<span class="sub">ПриватБанк ··8812 · рядок 987</span></td><td class="r">−218,40 ₴<span class="dt">15 жовт. 2025 р.</span></td><td class="g1" title="ATB-MARKET">ATB-MARKET<span class="sub"><span class="dd">Монобанк ··4417</span> · виписка</span></td><td class="r">−218,40 ₴<span class="dt">15 жовт. 2025 р.</span></td><td class="g1"><span class="bdg"><span aria-hidden="true">!</span> Інший рахунок</span></td><td><span class="sel" role="combobox" aria-label="Рішення">Обидві<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 6.75L8 9.25l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td></tr><tr class="u"><td title="Netflix">Netflix<span class="sub">Монобанк ··4417 · рядок 1 012</span></td><td class="r">−449,00 ₴<span class="dt">20 жовт. 2025 р.</span></td><td class="g1" title="NETFLIX.COM">NETFLIX.COM<span class="sub">Монобанк ··4417 · виписка</span></td><td class="r"><span class="dd">−448,73 ₴</span><span class="dt">20 жовт. 2025 р.</span></td><td class="g1"><span class="bdg"><span aria-hidden="true">!</span> Сума ±0,27 ₴</span></td><td><span class="sel" role="combobox" aria-label="Рішення">Обидві<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 6.75L8 9.25l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td></tr><tr class=""><td title="Сільпо">Сільпо<span class="sub">Монобанк ··4417 · рядок 1 096</span></td><td class="r">−1 284,60 ₴<span class="dt">2 лист. 2025 р.</span></td><td class="g1" title="SILPO KYIV">SILPO KYIV<span class="sub">Монобанк ··4417 · виписка</span></td><td class="r">−1 284,60 ₴<span class="dt">2 лист. 2025 р.</span></td><td class="g1"><span class="bdg" style="color:#27704c;background:#e9f3ee"><span aria-hidden="true">✓</span> Певний</span></td><td><span class="sel" role="combobox" aria-label="Рішення">Одну<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 6.75L8 9.25l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td></tr><tr class=""><td title="Таксі">Таксі<span class="sub">Готівка · рядок 1 097</span></td><td class="r">−146,00 ₴<span class="dt">2 лист. 2025 р.</span></td><td class="g1" title="UKLON">UKLON<span class="sub">Готівка · виписка</span></td><td class="r">−146,00 ₴<span class="dt">2 лист. 2025 р.</span></td><td class="g1"><span class="bdg" style="color:#27704c;background:#e9f3ee"><span aria-hidden="true">✓</span> Певний</span></td><td><span class="sel" role="combobox" aria-label="Рішення">Одну<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 6.75L8 9.25l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td></tr><tr class=""><td title="Зарплата">Зарплата<span class="sub">ПриватБанк ··8812 · рядок 1 080</span></td><td class="r">48 500,00 ₴<span class="dt">1 лист. 2025 р.</span></td><td class="g1" title="ТОВ «Приклад»">ТОВ «Приклад»<span class="sub">ПриватБанк ··8812 · виписка</span></td><td class="r">48 500,00 ₴<span class="dt">1 лист. 2025 р.</span></td><td class="g1"><span class="bdg" style="color:#27704c;background:#e9f3ee"><span aria-hidden="true">✓</span> Певний</span></td><td><span class="sel" role="combobox" aria-label="Рішення">Одну<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 6.75L8 9.25l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td></tr><tr class=""><td title="Аптека">Аптека<span class="sub">Монобанк ··4417 · рядок 1 073</span></td><td class="r">−412,30 ₴<span class="dt">31 жовт. 2025 р.</span></td><td class="g1" title="APTEKA DOBROHO DNIA">APTEKA DOBROHO DNIA<span class="sub">Монобанк ··4417 · виписка</span></td><td class="r">−412,30 ₴<span class="dt">31 жовт. 2025 р.</span></td><td class="g1"><span class="bdg" style="color:#27704c;background:#e9f3ee"><span aria-hidden="true">✓</span> Певний</span></td><td><span class="sel" role="combobox" aria-label="Рішення">Одну<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 6.75L8 9.25l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td></tr><tr class=""><td title="Нова пошта">Нова пошта<span class="sub">Монобанк ··4417 · рядок 1 069</span></td><td class="r">−95,00 ₴<span class="dt">30 жовт. 2025 р.</span></td><td class="g1" title="NOVA POSHTA">NOVA POSHTA<span class="sub">Монобанк ··4417 · виписка</span></td><td class="r">−95,00 ₴<span class="dt">30 жовт. 2025 р.</span></td><td class="g1"><span class="bdg" style="color:#27704c;background:#e9f3ee"><span aria-hidden="true">✓</span> Певний</span></td><td><span class="sel" role="combobox" aria-label="Рішення">Одну<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 6.75L8 9.25l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td></tr><tr class=""><td title="Комуналка">Комуналка<span class="sub">ПриватБанк ··8812 · рядок 1 061</span></td><td class="r">−1 210,40 ₴<span class="dt">29 жовт. 2025 р.</span></td><td class="g1" title="KYIVENERGO">KYIVENERGO<span class="sub">ПриватБанк ··8812 · виписка</span></td><td class="r">−1 210,40 ₴<span class="dt">29 жовт. 2025 р.</span></td><td class="g1"><span class="bdg" style="color:#27704c;background:#e9f3ee"><span aria-hidden="true">✓</span> Певний</span></td><td><span class="sel" role="combobox" aria-label="Рішення">Одну<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 6.75L8 9.25l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td></tr><tr class="gap"><td colspan="6">Лише для прототипу: ще 160 рядків, список гортається всередині</td></tr></tbody></table></div>
+    </section>
+  </main>
+
+  <footer style="height:72px;flex:none;background:#fafaf8;border-top:1px solid #e5e5e2;display:flex;align-items:center;gap:12px;padding:0 32px">
+    <span style="flex:1;font:400 14px/20px Inter,sans-serif;color:#566174">Змінено 1 з 5 сумнівних · залишимо одну: 167 · обидві: 4</span>
+    <a class="btn2" href="Review.dc.html">Скасувати</a>
+    <a class="btn" href="Review.dc.html">Зберегти рішення</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
