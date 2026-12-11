@@ -125,6 +125,14 @@ beforeEach(() => {
   resetAuthState();
 });
 
+/** CMP-60@PoC AC3: «Показати закриті» is a group of the «Фільтри» panel; the list changes on «Застосувати». */
+function showClosed() {
+  fireEvent.click(screen.getByRole("button", { name: /^Фільтри/ }));
+  const dialog = screen.getByRole("dialog", { name: "Фільтри" });
+  fireEvent.click(within(dialog).getByRole("option", { name: "Показати закриті" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Застосувати" }));
+}
+
 describe("FIN-01@PoC FR 20: the «Обране» star on «Рахунки»", () => {
   it("FIN-01@PoC FR 20: a starred account is shown at the top of its group; the others keep their order", async () => {
     const daily = account({ name: "Щоденний" });
@@ -208,8 +216,7 @@ describe("FIN-01@PoC FR 20: the «Обране» star on «Рахунки»", ()
     const closed = account({ name: "Старий", status: "closed", closedOn: "2026-09-30", favourite: true });
     renderAt("#/money/accounts", api([account({ name: "Щоденний" }), closed]).client);
     await screen.findByText("Щоденний");
-    fireEvent.click(screen.getByRole("button", { name: "Параметри" }));
-    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Показати закриті" }));
+    showClosed();
     await screen.findByText("Старий");
     expect(within(rowOf("Старий")).getByRole("button", { name: "Прибрати з обраного" })).toBeTruthy();
     expect(names("Готівкові")).toEqual(["Старий", "Щоденний"]);

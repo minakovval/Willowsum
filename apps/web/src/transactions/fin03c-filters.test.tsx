@@ -280,13 +280,17 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     apply();
     await waitFor(() => expect(filtersButton().textContent).toBe("Фільтри · 2"));
     const bar = filtersButton().closest(".ws-filter-bar")!;
-    // The button is first in its anchor, the chips follow it as a list in the bar (Z2: own row).
+    // The button is first in its anchor; the chips are a list in the row of their own under the toolbar (CMP-32@PoC AC4, П-5).
     const anchor = filtersButton().parentElement!;
     expect(anchor.classList.contains("ws-filter-anchor")).toBe(true);
     expect(anchor.firstElementChild).toBe(filtersButton());
-    const list = within(bar as HTMLElement).getByRole("list", { name: /./ });
+    expect(bar.querySelector(".ws-filter-chips")).toBeNull();
+    const row = toolbar().parentElement!.querySelector<HTMLElement>(".ws-list-panel__chips")!;
+    expect(toolbar().contains(row)).toBe(false);
+    const list = within(row).getByRole("list", { name: /./ });
     expect(list.classList.contains("ws-filter-chips")).toBe(true);
-    expect(filtersButton().compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(row.querySelector(".ws-filter-chiprow")!.lastElementChild!.textContent).toBe("Скинути все");
+    expect(toolbar().compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect([...list.querySelectorAll(".ws-filter-chip")].map((c) => plain(c.textContent))).toEqual([
       "Рахунок: Поточний ··4417",
       "Тип: списання",
