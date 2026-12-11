@@ -5,6 +5,7 @@
 // hint. Pure functions over the schema-2 records and the journals of docs/metrics; no clock is read: «now» is passed in
 // (`asOf`). Missing data is named in the output, never replaced by a default or a zero. README.md, «dashboard» б).
 import { DEFAULT_WINDOW } from "./dashboard.mjs";
+import { REQUIREMENTS_CATEGORY } from "./records.mjs";
 
 export const FORECAST_WINDOW = 20;
 export const P80_OK = [13, 19];
@@ -38,18 +39,18 @@ const weekOf = (date, weeks) => weeks.find((w) => date >= w.start && date <= w.e
 
 /**
  * Token shares by week of the limit. Work kind of a PR record (`work`) takes the tokens of its days; the lead's own day
- * counts as overhead; owner sessions (`owner-session`, 2026-12-11) are a category of their own, `owner`, never overhead. `lead`: the lead's own days (shown apart, it is also inside overhead). `unplaced`: tokens whose
+ * counts as overhead; owner sessions (`owner-session`) count under their `category` (default «Вимоги», column `requirements`; or a work kind; owner, 2026-12-11) and are also shown as `owner`, a part of the categories, not an extra. `lead`: the lead's own days (shown apart, it is also inside overhead). `unplaced`: tokens whose
  * day is unknown or outside the known weeks — named, not spread. A share is null when the week has no tokens; the
  * lead's share is also null when no lead-day record falls in the week (unknown, not 0 %). The overall `leadShare`
  * counts every lead-day record, unplaced ones included (they are in the total too); null without any lead-day record.
  * `leadDays`: the dates the lead recorded.
  */
 export function tokenShares(records, weeks) {
-  const rows = weeks.map((w) => ({ ...w, work: 0, overhead: 0, scope: 0, owner: 0, lead: 0, leadRecorded: false, total: 0 }));
+  const rows = weeks.map((w) => ({ ...w, work: 0, overhead: 0, scope: 0, requirements: 0, owner: 0, lead: 0, leadRecorded: false, total: 0 }));
   const unplaced = { tokens: 0, days: new Set() };
   const leadDays = new Set();
   let leadAll = 0;
-  const put = (date, kind, tokens, lead) => {
+  const put = (date, kind, tokens, lead, owner = false) => {
     if (lead) {
       leadAll += tokens;
       leadDays.add(date ?? "—");
@@ -63,6 +64,7 @@ export function tokenShares(records, weeks) {
     const row = rows[weeks.indexOf(w)];
     row[kind] += tokens;
     row.total += tokens;
+    if (owner) row.owner += tokens;
     if (lead) {
       row.lead += tokens;
       row.leadRecorded = true;
@@ -70,7 +72,11 @@ export function tokenShares(records, weeks) {
   };
   const KIND = { робота: "work", дефект: "work", накладні: "overhead", "зміна обсягу": "scope" };
   for (const r of records) {
-    if (r.kind === "owner-session") put(r.date, "owner", r.tokens.reduce((a, t) => a + sum(t), 0), false);
+    if (r.kind === "owner-session") {
+      // owner decision 2026-12-11: an owner session counts under its category (default «Вимоги»); `owner` only shows how much of it came from owner sessions
+      const tokens = r.tokens.reduce((a, t) => a + sum(t), 0);
+      put(r.date, r.category === undefined || r.category === REQUIREMENTS_CATEGORY || !Object.hasOwn(KIND, r.category) ? "requirements" : KIND[r.category], tokens, false, true);
+    }
     else if (r.kind === "lead-day") put(r.date, "overhead", r.tokens.reduce((a, t) => a + sum(t), 0), true);
     else if (r.kind === "pr") {
       const kind = KIND[r.work] ?? "work";
@@ -80,7 +86,7 @@ export function tokenShares(records, weeks) {
       if (all > dayTotal) put(null, kind, all - dayTotal, false);
     }
   }
-  const shares = rows.map(({ leadRecorded, ...w }) => ({ ...w, workShare: ratio(w.work, w.total), overheadShare: ratio(w.overhead, w.total), scopeShare: ratio(w.scope, w.total), ownerShare: ratio(w.owner, w.total), leadShare: leadRecorded ? ratio(w.lead, w.total) : null }));
+  const shares = rows.map(({ leadRecorded, ...w }) => ({ ...w, workShare: ratio(w.work, w.total), overheadShare: ratio(w.overhead, w.total), scopeShare: ratio(w.scope, w.total), requirementsShare: ratio(w.requirements, w.total), ownerShare: ratio(w.owner, w.total), leadShare: leadRecorded ? ratio(w.lead, w.total) : null }));
   const total = shares.reduce((a, w) => a + w.total, 0) + unplaced.tokens;
   return { weeks: shares, unplaced: { tokens: unplaced.tokens, days: [...unplaced.days].sort() }, leadShare: leadDays.size ? ratio(leadAll, total) : null, leadDays: [...leadDays].sort() };
 }
@@ -210,9 +216,9 @@ export function renderDashboardB(data) {
   if (!data.shares) L.push("Немає даних: знімків ліміту (`--limits`) не задано, тижні не визначені.", "");
   else if (data.shares.weeks.length === 0) L.push("Немає даних: у знімках ліміту порожньо, тижні не визначені.", "");
   else {
-    L.push("| Тиждень (до) | Токени, тис. | Робота | Накладні | Зміна обсягу | Ведучий | Сесії власника |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
+    L.push("| Тиждень (до) | Токени, тис. | Робота | Накладні | Зміна обсягу | Вимоги | Ведучий | З них сесії власника |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
     const lead = (x) => (x === null ? "немає даних" : pct(x));
-    for (const w of data.shares.weeks) L.push(`| ${w.end} | ${num(w.total / 1e3, 1)} | ${pct(w.workShare)} | ${pct(w.overheadShare)} | ${pct(w.scopeShare)} | ${lead(w.leadShare)} | ${pct(w.ownerShare)} |`);
+    for (const w of data.shares.weeks) L.push(`| ${w.end} | ${num(w.total / 1e3, 1)} | ${pct(w.workShare)} | ${pct(w.overheadShare)} | ${pct(w.scopeShare)} | ${pct(w.requirementsShare)} | ${lead(w.leadShare)} | ${pct(w.ownerShare)} |`);
     const days = data.shares.leadDays ?? [];
     L.push("", days.length
       ? `Частка ведучого в усіх токенах: ${lead(data.shares.leadShare)} (його власні дні входять і в «накладні»; дні з записом ведучого: ${days.join(", ")} — інші дні його токенів не містять, тож частка нижня межа).`
