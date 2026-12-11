@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-11T18:30:57.884Z",
-  "sha": "0285fc69bbddc6a155d4b9af6b4ac2220b2953ee",
+  "generatedAt": "2026-12-11T18:32:42.898Z",
+  "sha": "bc5d8ad44b340dab4c23b226c1ddd827829f7688",
   "releases": [
     {
       "release": "PoC",
@@ -28,7 +28,7 @@
       "release": "PoC v2",
       "slices": 124,
       "FR": {
-        "covered": 727,
+        "covered": 728,
         "total": 1168
       },
       "AC": {
@@ -40,7 +40,7 @@
         "total": 272
       },
       "items": {
-        "covered": 1632,
+        "covered": 1633,
         "total": 2567
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2659,
-    "mentions": 13394
+    "covered": 2660,
+    "mentions": 13420
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1903,6 +1903,7 @@
     "FIN-03:edad8c3dbce8d4da",
     "FIN-03:eedb518a7af3a254",
     "FIN-03:f1da80297cdc36ff",
+    "FIN-03:f3f32a2a5bb6bb34",
     "FIN-03:f828c4273762e62d",
     "FIN-03:fcea1d7a919d0373",
     "FIN-04:0f08ed0f836a0894",
@@ -6735,7 +6736,7 @@
     "slice": "PoC v2",
     "slices": 124,
     "FR": {
-      "covered": 727,
+      "covered": 728,
       "total": 1168
     },
     "AC": {
@@ -6747,7 +6748,7 @@
       "total": 272
     },
     "items": {
-      "covered": 1632,
+      "covered": 1633,
       "total": 2567
     },
     "features": [
@@ -8558,7 +8559,7 @@
         "sectionName": "Фінанси",
         "block": "money",
         "FR": {
-          "covered": 30,
+          "covered": 31,
           "total": 41
         },
         "AC": {
@@ -8570,7 +8571,7 @@
           "total": 4
         },
         "items": {
-          "covered": 63,
+          "covered": 64,
           "total": 79
         },
         "fingerprintErrors": 0,
