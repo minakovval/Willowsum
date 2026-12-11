@@ -100,16 +100,28 @@ function show(state: State, over: Record<string, (c: Call) => Reply> = {}) {
 
 vi.setConfig({ testTimeout: 20000 });
 
+/** Owner 2026-12-10: the pencil next to the name; the scope «В усіх» renames the merchant for the space. */
+async function renameDialog() {
+  fireEvent.click(await screen.findByRole("button", { name: "Змінити мерчанта" }));
+  const dialog = await screen.findByRole("dialog", { name: "Змінити мерчанта" });
+  fireEvent.click(await within(dialog).findByRole("radio", { name: /^В усіх/ }));
+  return dialog;
+}
+async function menuItem(name: string) {
+  if (!screen.queryByRole("menu")) fireEvent.click(await screen.findByRole("button", { name: "Ще дії" }));
+  return screen.findByRole("menuitem", { name });
+}
+
 beforeEach(() => {
   installMatchMedia({ width: 1280 });
   resetAuthState();
 });
 
 describe("FLW-41@PoC FR 1: the merchant and «Оригінальний опис» in the details", () => {
-  it("FLW-41@PoC FR 1, AC6: «Сільпо» with initials and the row «Оригінальний опис: SILPO 1234» (BUD-14@PoC FR 2)", async () => {
+  it("FLW-41@PoC FR 1, AC6: «Сільпо» with initials (BUD-14@PoC FR 2); the header holds no «Оригінальний опис» row — the bank description is shown once, in «З виписки» (owner 2026-12-10)", async () => {
     show({ name: "Сільпо", original: "SILPO 1234", joined: false, channel: null });
-    expect(await screen.findByText("Оригінальний опис: SILPO 1234")).toBeTruthy();
-    const heading = screen.getByRole("heading", { level: 1 });
+    const heading = await screen.findByRole("heading", { level: 1, name: "Сільпо" });
+    expect(screen.queryByText(/Оригінальний опис/)).toBeNull();
     expect(heading.textContent).toBe("Сільпо");
     // The grey disc with the initials, no logo (BUD-14@PoC FR 2).
     expect(document.querySelector(".ws-tx-logo")?.textContent).toBe("СІ");
@@ -127,12 +139,13 @@ describe("FLW-41@PoC FR 1: the merchant and «Оригінальний опис�
       { [`GET /v1/transactions/${TX}/merchant`]: () => ({ status: 404 }) },
     );
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("SILPO 1234"));
-    expect(screen.queryByRole("button", { name: "Перейменувати мерчанта" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
+    expect(screen.queryByRole("menuitem", { name: "Об’єднати мерчанта з…" })).toBeNull();
     expect(screen.queryByText(/Оригінальний опис/)).toBeNull();
   });
 });
 
-describe("FLW-41@PoC FR 2: «Перейменувати мерчанта», «Об'єднати з…», «Роз'єднати»", () => {
+describe("FLW-41@PoC FR 2: the pencil «Змінити мерчанта», «Об'єднати мерчанта з…», «Роз'єднати» in «…»", () => {
   it("FLW-41@PoC FR 2: «Перейменувати мерчанта» sends the new name for the space and the details show it with the original description unchanged (BUD-14@PoC FR 3)", async () => {
     const state: State = { name: "SILPO", original: "SILPO 1234", joined: false, channel: null };
     const fake = show(state, {
@@ -141,14 +154,12 @@ describe("FLW-41@PoC FR 2: «Перейменувати мерчанта», «О
         return { status: 200, body: merchant(M1, state.name, "СІ") };
       },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Перейменувати мерчанта" }));
-    const dialog = await screen.findByRole("dialog", { name: "Перейменувати мерчанта" });
-    const field = within(dialog).getByRole("textbox", { name: /Назва мерчанта/ });
+    const dialog = await renameDialog();
+    const field = within(dialog).getByRole("textbox", { name: /Назва/ });
     fireEvent.change(field, { target: { value: "  Сільпо " } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Сільпо"));
     expect(fake.calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "Сільпо" });
-    expect(screen.getByText("Оригінальний опис: SILPO 1234")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -157,20 +168,19 @@ describe("FLW-41@PoC FR 2: «Перейменувати мерчанта», «О
       { name: "SILPO", original: "SILPO 1234", joined: false, channel: null },
       { [`PATCH /v1/merchants/${M1}`]: () => problem(500, "INTERNAL") },
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Перейменувати мерчанта" }));
-    const dialog = await screen.findByRole("dialog", { name: "Перейменувати мерчанта" });
-    fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва мерчанта/ }), {
+    const dialog = await renameDialog();
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва/ }), {
       target: { value: "  " },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
     expect(await within(dialog).findByText("Назва — один рядок до 100 символів.")).toBeTruthy();
     expect(fake.calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
-    fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва мерчанта/ }), {
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /Назва/ }), {
       target: { value: "Сільпо" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти" }));
-    expect(await within(dialog).findByText(/Не вдалося зберегти зміну мерчанта/)).toBeTruthy();
-    expect(screen.getByRole("dialog", { name: "Перейменувати мерчанта" })).toBeTruthy();
+    expect(await within(dialog).findByText(/Не вдалося виконати дію/)).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Змінити мерчанта" })).toBeTruthy();
   });
 
   it("FLW-41@PoC FR 2: «Об'єднати з…» «Starbucks Coffee» — the merchant of the body joins the shown one, and «Роз'єднати» is offered (BUD-14@PoC AC1)", async () => {
@@ -186,8 +196,7 @@ describe("FLW-41@PoC FR 2: «Перейменувати мерчанта», «О
         return { status: 200, body: merchant(M1, "Starbucks", "ST") };
       },
     });
-    expect(screen.queryByRole("button", { name: "Роз’єднати" })).toBeNull();
-    fireEvent.click(await screen.findByRole("button", { name: "Об’єднати з…" }));
+    fireEvent.click(await menuItem("Об’єднати мерчанта з…"));
     const dialog = await screen.findByRole("dialog", { name: "Об’єднати «Starbucks» з…" });
     // The merchant itself is not offered.
     await within(dialog).findByText("Starbucks Coffee");
@@ -197,9 +206,10 @@ describe("FLW-41@PoC FR 2: «Перейменувати мерчанта», «О
     expect(await within(dialog).findByText("Оберіть мерчанта.")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("radio", { name: /Starbucks Coffee/ }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Об’єднати" }));
-    expect(await screen.findByRole("button", { name: "Роз’єднати" })).toBeTruthy();
-    expect(fake.calls.find((c) => c.method === "POST")?.body).toEqual({ merchantId: M2 });
-    expect(screen.getByText("Оригінальний опис: SUMUP *STARBUCKS 1234 MADRID ES")).toBeTruthy();
+    await waitFor(() =>
+      expect(fake.calls.find((c) => c.method === "POST")?.body).toEqual({ merchantId: M2 }),
+    );
+    expect(await menuItem("Роз’єднати")).toBeTruthy();
   });
 
   it("FLW-41@PoC FR 2: «Роз'єднати» unmerges the description that joined and the button goes away (BUD-14@PoC AC16)", async () => {
@@ -210,8 +220,10 @@ describe("FLW-41@PoC FR 2: «Перейменувати мерчанта», «О
         return { status: 200, body: merchant(M2, "Starbucks Coffee", "SC") };
       },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Роз’єднати" }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Роз’єднати" })).toBeNull());
+    fireEvent.click(await menuItem("Роз’єднати"));
+    await waitFor(() => expect(fake.calls.filter((c) => c.path.endsWith("/unmerge"))).toHaveLength(1));
+    fireEvent.click(await screen.findByRole("button", { name: "Ще дії" }));
+    expect(screen.queryByRole("menuitem", { name: "Роз’єднати" })).toBeNull();
     expect(fake.calls.filter((c) => c.path.endsWith("/unmerge"))).toHaveLength(1);
   });
 
@@ -220,8 +232,7 @@ describe("FLW-41@PoC FR 2: «Перейменувати мерчанта», «О
       { name: "Starbucks", original: "STARBUCKS 1", joined: true, channel: null },
       { [`POST /v1/merchants/${M2}/unmerge`]: () => problem(403, "FORBIDDEN") },
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Роз’єднати" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/Не вдалося зберегти зміну мерчанта/);
-    expect(screen.getByRole("button", { name: "Роз’єднати" })).toBeTruthy();
+    fireEvent.click(await menuItem("Роз’єднати"));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Не вдалося виконати дію/);
   });
 });

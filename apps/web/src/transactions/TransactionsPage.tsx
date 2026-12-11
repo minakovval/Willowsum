@@ -240,7 +240,11 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
       }),
     );
   };
-  const columns = useTransactionTableColumns({ withAsset: false, sortable: SORTABLE });
+  const columns = useTransactionTableColumns({
+    withAsset: false,
+    sortable: SORTABLE,
+    compact: openId !== null,
+  });
 
   // FIN-03@PoC FR 33: a link with `?account=` or `?merchant=` opens the list with that one filter, from page 1 (set
   // while rendering, so no request goes out for the stored view first); the query is then dropped from the address
@@ -449,7 +453,7 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
               caption={t(TRANSACTIONS.label)}
               className="tx-table"
               columns={columns}
-              rows={ready.rows.map((row) => transactionTableRow(t, locale, row))}
+              rows={ready.rows.map((row) => transactionTableRow(t, locale, row, openId !== null))}
               sort={{ key: view.sort.column, direction: view.sort.direction }}
               onSort={(key) => pickSort(key as TransactionColumn)}
               selection={{
