@@ -93,7 +93,7 @@ async function headPullCount(gh, login, branch, repo) {
 export async function ciOn(gh, sha, ciOptions = {}) {
   const runs = await checkRuns(gh, sha);
   let workflows = new Map();
-  if (ciOptions.acceptCancelled === true || ciOptions.acceptSuperseded === true) {
+  if (ciOptions.acceptSuperseded === true) {
     try { workflows = await workflowRuns(gh, sha); } catch { workflows = new Map(); }
   }
   return ciVerdict(runs, sha, { ...ciOptions, workflows });
@@ -105,9 +105,10 @@ export const SECURITY_JOBS = new Set(['secrets', 'security']);
 
 /**
  * CI on `sha`. With `acceptCancelled` (automerge only), a `cancelled` run of any job counts as passed when a run of
- * the same name and app on the same head succeeded and started later: a newer replacement. The same holds for an older
- * `failure` / `timed_out` run of any job but the security ones (`SECURITY_JOBS`), with `acceptCancelled` or `acceptSuperseded`
- * (PRC-02; off by default, no caller sets it yet). Every PR workflow with
+ * the same name and app on the same head succeeded and started later: a newer replacement. An older
+ * `failure` / `timed_out` / `cancelled` run of any job (security jobs: `cancelled` only, `SECURITY_JOBS`) is replaced by a
+ * later event's green run only with `acceptSuperseded` (PRC-02; off by default, no caller sets it yet; sec1575: `acceptCancelled` alone, which automerge
+ * passes, never turns it on). Every PR workflow with
  * `concurrency: cancel-in-progress` (pr-checks, pr-sensitive-label, pr-description)
  * cancels its older run when a newer one starts on the same head (#1019, #1024, #1025). A cancelled run without
  * such a twin, or with a start time missing on either run, stays red.
@@ -119,7 +120,7 @@ export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded
   const startedAt = (r) => (r.started_at ? Date.parse(r.started_at) : NaN);
   const newer = (o, r) => Number.isFinite(startedAt(o)) && Number.isFinite(startedAt(r)) && startedAt(o) > startedAt(r);
   const twin = (r) => acceptCancelled === true && r.conclusion === 'cancelled' && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && newer(o, r));
-  // PRC-02 (lead decision 2026-12-11): with `acceptCancelled` or `acceptSuperseded`, an older failure/timed_out/cancelled
+  // PRC-02 (lead decision 2026-12-11): with `acceptSuperseded` only (sec1575), an older failure/timed_out/cancelled
   // run is replaced by a later-started success of the same name and app on the same head (a re-run of an old PR-body
   // event fails with the old body while the newest run is green). Security jobs (sec1027) stay red on failure/timed_out.
   // sec1563: the replacing run must come from the same workflow file and a later event (the workflow run's created_at,
@@ -130,7 +131,7 @@ export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded
     const b = wf(r);
     return !!a && !!b && a.path === b.path && typeof a.source === 'string' && a.source === b.source && Number.isFinite(a.created) && Number.isFinite(b.created) && a.created > b.created;
   };
-  const supersede = (r) => (acceptCancelled === true || acceptSuperseded === true) && SUPERSEDABLE.has(r.conclusion) && (r.conclusion === 'cancelled' || !SECURITY_JOBS.has(r.name))
+  const supersede = (r) => acceptSuperseded === true && SUPERSEDABLE.has(r.conclusion) && (r.conclusion === 'cancelled' || !SECURITY_JOBS.has(r.name))
     && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && laterEvent(o, r));
   const accepted = runs.filter((r) => twin(r) || supersede(r));
   const bad = runs.filter((r) => r.conclusion !== 'success' && r.conclusion !== 'skipped' && !accepted.includes(r));

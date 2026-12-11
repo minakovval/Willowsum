@@ -15,7 +15,7 @@ const WF = '.github/workflows/pr-description.yml';
 const SRC = 'pull_request|1|feature';
 const workflows = new Map([[1, { path: WF, source: SRC, created: Date.parse(OLD) }], [2, { path: WF, source: SRC, created: Date.parse(NEW) }], [3, { path: WF, source: SRC, created: Date.parse('2026-12-11T11:00:00Z') }]]);
 const run = (name, conclusion, started_at, suite, status = 'completed', app = APP) => ({ name, status, conclusion, started_at, app, check_suite: { id: suite } });
-const opts = [{ acceptCancelled: true, workflows }, { acceptSuperseded: true, workflows }];
+const opts = [{ acceptSuperseded: true, workflows }]; // sec1575: acceptCancelled alone does not turn the rule on
 
 test('PRC-02: an older failure or timed_out run plus a newer success is ok', () => {
   for (const o of opts) for (const c of ['failure', 'timed_out', 'cancelled']) {

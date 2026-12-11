@@ -14,7 +14,7 @@ const run = (name, conclusion, started_at, suite) => ({ name, status: 'completed
 const wfs = (entries) => new Map(entries.map(([suite, path, created]) => [suite, { path, source: SRC, created: Date.parse(created) }]));
 const SRC = 'pull_request|1|feature';
 const ONE_PR = [{ number: 7, head: { ref: 'feature', repo: { id: 1 } } }];
-const opts = (workflows) => [{ acceptCancelled: true, workflows }, { acceptSuperseded: true, workflows }];
+const opts = (workflows) => [{ acceptSuperseded: true, workflows }]; // sec1575: acceptCancelled alone does not turn the rule on
 
 test('sec1563: a re-run of an older event that succeeds does not clear a failure of a newer event', () => {
   const workflows = wfs([[1, DESC, '2026-12-11T09:00:00Z'], [3, DESC, '2026-12-11T09:30:00Z']]);
