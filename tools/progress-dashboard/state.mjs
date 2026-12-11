@@ -83,7 +83,7 @@ for (const [file, kind, n] of waveFiles) {
   const created = sh('git', ['log', '--diff-filter=A', '--format=%as', '-1', '--', `docs/plans/${file}`]).trim();
   for (const w of L.parseWave(R(`docs/plans/${file}`), file, match)) {
     waveRows.push({ ...w, wave: `Хвиля ${n}`, created, rel: kind === 'poc-wave' ? 'poc' : w.rel,
-      closed: kind === 'poc-wave' || closedRows.has(`${file} ${w.row}`), needsOwner: w.waitsOwner || L.qIdsIn(w.note).some((q) => openQ.has(q)) });
+      closed: kind === 'poc-wave' || w.done || closedRows.has(`${file} ${w.row}`), needsOwner: w.waitsOwner || L.qIdsIn(w.note).some((q) => openQ.has(q)) });
   }
 }
 const hasCard = (key) => existsSync(`docs/plans/release-${key}.md`);
@@ -188,7 +188,7 @@ const merged7 = merged.filter((p) => now - new Date(p.merged_at) <= 7 * DAY).len
 // ---- releases by phase ----
 const relFact = {};
 for (const p of merged) { const k = L.planRowOf(p.body); const r = k ? waveRows.find((w) => `${w.file} ${w.row}` === k)?.rel ?? 'poc' : 'poc'; relFact[r] = (relFact[r] ?? 0) + p.spFact; }
-const numOf = (s) => Number(String(s).replace(/[^\d]/g, '')) || null;
+const numOf = L.parseCount;
 const sized = releases.filter((r) => r.key !== 'poc' && /^\d+$/.test(r.sp) && numOf(r.items));
 const accRatio = sized.length ? sized.reduce((a, r) => a + Number(r.sp), 0) / sized.reduce((a, r) => a + numOf(r.items), 0) : null;
 // loaded price of one estimated SP: all spending of fully recorded days where at least half the PRs carry an estimate

@@ -111,6 +111,45 @@ describe('wave plans → rows with a release and a phase', () => {
   });
 });
 
+describe('wave plans with named columns (waves 7 and 8)', () => {
+  const m = L.releaseMatcher(RELEASES);
+  const wave = ['# Хвиля 10: план PR (реліз import)', '', '## Порядок PR', '### A. Основа',
+    '| # | Рядок | Статус | P10/P50/P90 | SP | Моделі | Ч |', '| ---: | --- | --- | --- | ---: | --- | :---: |',
+    '| 1 | Z1: Копія прототипів | злито #1350 | 1 (карт.) | 1 | — | — |',
+    '| 2 | R2: Шаблони | частково: #1451 злито; решта не почато | 2 · 3 · 5 | 3 (карт.) | — | — |',
+    '| 3 | R3: Меню | не почато | не оцінено | не оцінено | — | — |',
+    '### B. Сервер',
+    '| # | PR | Що входить | Статус | Клас | P10/P50/P90 рядків | SP (P10 · P50 · P90) | Моделі | Ч | Залежить від |',
+    '| ---: | --- | --- | --- | --- | --- | --- | --- | :---: | --- |',
+    '| 4 | Розбір CSV | IMP-01, Q-777 | не почато | standard | 600/900/1500 | 3 · 5 · 8 | S | — | 1 |',
+    '| 5 | Розбір XLSX | IMP-02 | не почато | standard | — | 2–3 | S | — | 4 |',
+    '', '## Звіт', '| # | PR | SP | Що лишилось і куди |', '| --- | --- | --- | --- |', '| 6 | #1 | 5 | — |'].join('\n');
+  const rows = L.parseWave(wave, 'wave-10.md', m);
+  it('reads every row table by its header and skips tables that are not plan rows', () => {
+    assert.deepEqual(rows.map((r) => r.row), ['1', '2', '3', '4', '5']);
+  });
+  it('reads SP as a number, P50 of «P10 · P50 · P90», the midpoint of a range, 0 when not estimated', () => {
+    assert.deepEqual(rows.map((r) => r.sp), [1, 3, 0, 5, 2.5]);
+  });
+  it('a row whose status starts with «злито» is done; a partly merged row stays open', () => {
+    assert.deepEqual(rows.map((r) => r.done), [true, false, false, false, false]);
+  });
+  it('the note holds the scope, status and dependencies, so question IDs are found', () => {
+    assert.deepEqual(L.qIdsIn(rows[3].note), ['Q-777']);
+  });
+  it('every row belongs to the release named in the wave title, even when its text names another', () => {
+    assert.deepEqual(rows.map((r) => r.rel), ['import', 'import', 'import', 'import', 'import']);
+    const other = L.parseWave(wave.replace('| 1 | Z1: Копія прототипів', '| 1 | Z1: Копія прототипів accounts'), 'wave-10.md', m);
+    assert.equal(other[0].rel, 'import');
+  });
+});
+
+describe('wave SP cell', () => {
+  it('reads the plain, annotated, three-point and range forms', () => {
+    assert.deepEqual(['5', '5 (заднім числом)', '3 · 5 · 8 (сліпа 2026-12-10)', '2–3 (карт.)', 'не оцінено', '', '1,5'].map(L.waveSp), [5, 5, 5, 2.5, 0, 0, 1.5]);
+  });
+});
+
 describe('release status', () => {
   const rows = { poc: [{ phase: 'dev', closed: true }, { phase: 'dev', closed: false }], accounts: [{ phase: 'dev', closed: true }, { phase: 'dev', closed: false }], import: [{ phase: 'prep', closed: false }] };
   const st = (tags, r = rows, card = () => false) => L.releaseStatus(RELEASES, new Set(tags), (k) => r[k] ?? [], card);
@@ -760,6 +799,24 @@ describe('release card «Рядки наперед» → dev rows of a release w
     assert.equal(L.parseSp('63'), 63);
     assert.equal(L.parseSp('не оцінено'), null);
     assert.equal(L.parseSp('≈ 52–56 (…)') != null, true);
+  });
+  it('SP «≈ N (P10 … · P90 …; …)» is N: the numbers in the note never count (main-flows, owner 2026-12-11)', () => {
+    assert.equal(L.parseSp('≈ 117 (P10 73 · P90 171; з них ≈ 9 SP — рядки 11–13 хвилі 6)'), 117);
+    assert.equal(L.parseSp('~40'), 40);
+    assert.equal(L.parseSp('117 SP'), null, 'a word after the number is not a known form');
+  });
+  it('items: the first number of the cell, not every digit glued together', () => {
+    assert.equal(L.parseCount('≈ 350 (орієнтир: 175 нових AC чернетки, FR і EC за оцінкою)'), 350);
+    assert.equal(L.parseCount('~390'), 390);
+    assert.equal(L.parseCount('1 вимога (DS-24)'), 1);
+    assert.equal(L.parseCount('1 200 пунктів'), 1200);
+    assert.equal(L.parseCount('після брифу'), null);
+  });
+  it('releases.md: no release reads above 1 000 SP or 2 000 items', () => {
+    for (const r of L.parseReleases(read('docs/plans/releases.md'))) {
+      assert.ok((L.parseSp(r.sp) ?? 0) < 1000, `${r.key}: SP ${r.sp}`);
+      assert.ok((L.parseCount(r.items) ?? 0) < 2000, `${r.key}: items ${r.items}`);
+    }
   });
   it('releases.md: ui-base is «у розробці» and its SP reads as 54', () => {
     const r = L.parseReleases(read('docs/plans/releases.md')).find((x) => x.key === 'ui-base');
