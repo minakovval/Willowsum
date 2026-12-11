@@ -590,50 +590,93 @@
   text-align: end;
 }
 
-/* BUD-02@PoC FR 7: the limit is changed in place — the pencil beside the amount opens the popover from the row. */
+/* BUD-02@PoC FR 7, AC12 (board ScreenBudget № 10): the limit is edited in its own cell. The sum, then a slot of two 32 px
+   buttons that is reserved in every row (the pencil on hover or focus of the row, «✓» and «✕» while editing), so the
+   field never moves the other columns and its number stands under the sums of the rows. */
 .bud-limit-cell {
-  display: inline-flex;
+  display: inline-grid;
+  grid-template-columns: auto auto;
   align-items: center;
+  justify-content: end;
+  column-gap: var(--ws-space-1);
+}
+.bud-limit-main {
+  display: flex;
   justify-content: flex-end;
+  min-inline-size: 0;
+}
+.bud-limit-main .ws-field {
+  inline-size: calc(var(--ws-space-8) * 2);
+}
+.bud-limit-value {
+  cursor: text;
+  text-decoration: underline dotted;
+  text-underline-offset: var(--ws-space-1);
+}
+.bud-limit-slot {
+  display: inline-flex;
+  inline-size: calc(var(--ws-space-6) * 2 + var(--ws-space-1));
+  justify-content: flex-start;
   gap: var(--ws-space-1);
 }
 .bud-limit-edit {
   margin-block: calc(var(--ws-space-2) * -1);
   color: var(--ws-ink-muted);
+  opacity: 0;
 }
-.bud-limit-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ws-space-3);
-  min-width: calc(var(--ws-space-8) * 4);
-  text-align: start;
+.bud-table tr:hover .bud-limit-edit,
+.bud-table tr:focus-within .bud-limit-edit,
+.bud-limit-edit:focus-visible {
+  opacity: 1;
+}
+.bud-limit-error {
+  grid-column: 1 / -1;
+  color: var(--ws-loss);
+  text-align: end;
 }
 .bud-group-add {
   text-align: end;
   vertical-align: bottom;
 }
 
-/* BUD-02@PoC FR 7: the editable row «Додати категорію» at the bottom of a group (board PocPlanBudgetAddCat). */
+/* BUD-02@PoC FR 7 (board ScreenBudget № 12): the editable row «Додати категорію» is one 44 px row, every element 32 px
+   and centred: the list of the app with search, «обов'язкова» beside it, the limit field under «Ліміт», then «✓» «✕». */
 .bud-add-row th,
 .bud-add-row td {
+  block-size: var(--ws-touch-target);
+  padding-block: 0;
   background: var(--ws-surface-100);
   vertical-align: middle;
 }
 .bud-add-row th {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--ws-space-3);
 }
 .bud-add-category {
+  flex: 1 1 auto;
   min-inline-size: calc(var(--ws-space-8) * 3);
-  max-inline-size: 100%;
+}
+.bud-add-category .ws-select-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.bud-add-category .ws-select-control {
+  block-size: var(--ws-space-6);
 }
 .bud-add-cells {
   white-space: nowrap;
 }
 .bud-add-limit {
   min-inline-size: calc(var(--ws-space-8) * 2);
+}
+.bud-add-limit .ws-field {
+  margin-inline-start: auto;
+  inline-size: calc(var(--ws-space-8) * 2);
 }
 
 /* BUD-02@PoC FR 21: «…» and «Прибрати» (✕) of an income row stand side by side in the last cell. */

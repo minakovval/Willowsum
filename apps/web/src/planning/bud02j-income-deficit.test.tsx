@@ -200,15 +200,15 @@ describe("BUD-02@PoC i) wizard «Ліміти»: «План доходу» by in
     await toLimits();
     const section = document.querySelector<HTMLElement>(".bud-wiz-income")!;
     expect(within(section).getByRole("heading", { name: "План доходу" })).toBeTruthy();
-    expect(incomeSum()).toBe("сума категорій доходу 5 600,00 €");
-    expect(plain(rowOf("Зарплата").textContent)).toContain("5 000,00 €");
-    expect(plain(rowOf("Фриланс").textContent)).toContain("598,30 €");
+    expect(incomeSum()).toBe("сума категорій доходу 5 600 €");
+    expect(plain(rowOf("Зарплата").textContent)).toContain("5 000 €");
+    expect(plain(rowOf("Фриланс").textContent)).toContain("598 €");
     expect((within(rowOf("Фриланс")).getByRole("textbox") as HTMLInputElement).value).toContain("600");
     expect(within(section).getByRole("button", { name: "Додати категорію доходу" })).toBeTruthy();
     expect(screen.getByText("категорія доходу без плану або «Нова категорія доходу…»")).toBeTruthy();
 
     type(/План доходу: Фриланс/, "700");
-    expect(incomeSum()).toBe("сума категорій доходу 5 700,00 €");
+    expect(incomeSum()).toBe("сума категорій доходу 5 700 €");
     next();
     await screen.findByRole("heading", { name: "Розподіл профіциту" });
     const create = screen.getByRole("button", { name: "Створити бюджет" });
@@ -228,17 +228,17 @@ describe("BUD-02@PoC i) wizard «Ліміти»: «План доходу» by in
     await toLimits();
     fireEvent.click(within(rowOf("Фриланс")).getByRole("button", { name: "Прибрати: Фриланс" }));
     expect(screen.queryByRole("rowheader", { name: "Фриланс" })).toBeNull();
-    expect(incomeSum()).toBe("сума категорій доходу 5 000,00 €");
+    expect(incomeSum()).toBe("сума категорій доходу 5 000 €");
     await waitFor(() => {
       const preview = [...calls].reverse().find((c) => c.path === "/v1/budget/allocation");
       expect((preview?.body as { incomePlans: unknown[] }).incomePlans).toHaveLength(1);
     });
   });
 
-  it("BUD-02@PoC FR 21: «Почати з нуля» leaves the list empty (the plan 0,00 €) and no `incomePlans` is sent", async () => {
+  it("BUD-02@PoC FR 21: «Почати з нуля» leaves the list empty (the plan 0 €) and no `incomePlans` is sent", async () => {
     const { calls } = mount({}, [...CATS], false);
     await toLimits();
-    expect(incomeSum()).toBe("сума категорій доходу 0,00 €");
+    expect(incomeSum()).toBe("сума категорій доходу 0 €");
     expect(screen.queryByRole("rowheader", { name: "Зарплата" })).toBeNull();
     next();
     await screen.findByRole("heading", { name: "Розподіл профіциту" });
@@ -264,7 +264,7 @@ describe("BUD-02@PoC i) wizard «Ліміти»: «План доходу» by in
       within(select.closest<HTMLElement>(".bud-wiz-income-add")!).getByRole("button", { name: "Скасувати" }),
     );
     expect(screen.queryByRole("combobox", { name: "Категорія доходу" })).toBeNull();
-    expect(incomeSum()).toBe("сума категорій доходу 5 000,00 €");
+    expect(incomeSum()).toBe("сума категорій доходу 5 000 €");
 
     fireEvent.click(screen.getByRole("button", { name: "Додати категорію доходу" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Категорія доходу" }), {
@@ -273,7 +273,7 @@ describe("BUD-02@PoC i) wizard «Ліміти»: «План доходу» by in
     type(/План на місяць/, "450");
     fireEvent.click(screen.getByRole("button", { name: "Додати" }));
     expect(plain(rowOf("Фриланс").textContent)).toContain("450");
-    expect(incomeSum()).toBe("сума категорій доходу 5 450,00 €");
+    expect(incomeSum()).toBe("сума категорій доходу 5 450 €");
   });
 
   it("BUD-02@PoC AC18, BUD-01@PoC AC21: «Нова категорія доходу…» creates an income category of the space in the chosen income group and puts it in the row with its plan", async () => {
@@ -315,7 +315,7 @@ describe("BUD-02@PoC i) wizard «Ліміти»: «План доходу» by in
     });
     type(/План на місяць/, "300");
     fireEvent.click(screen.getByRole("button", { name: "Додати" }));
-    expect(incomeSum()).toBe("сума категорій доходу 5 900,00 €");
+    expect(incomeSum()).toBe("сума категорій доходу 5 900 €");
   });
 });
 
@@ -365,7 +365,7 @@ describe("BUD-02@PoC i) wizard «Ліміти»: the owner's corrections of 2026
       { name: "Підробіток" },
     ]);
     // The plan of the row stays with the renamed category.
-    expect(incomeSum()).toBe("сума категорій доходу 5 600,00 €");
+    expect(incomeSum()).toBe("сума категорій доходу 5 600 €");
   });
 
   it("BUD-02@PoC FR 21: the income row menu of the wizard has only «Перейменувати»; «Прибрати» (✕) still takes the row out", async () => {
@@ -374,7 +374,7 @@ describe("BUD-02@PoC i) wizard «Ліміти»: the owner's corrections of 2026
     expect(menuItems(openMenu("Зарплата"))).toEqual(["Перейменувати"]);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Прибрати: Зарплата" }));
-    expect(incomeSum()).toBe("сума категорій доходу 600,00 €");
+    expect(incomeSum()).toBe("сума категорій доходу 600 €");
   });
 
   it("BUD-02@PoC FR 25: «Прибрати з бюджету» shows «поза бюджетом» in the row at once; a limit typed again takes the mark away", async () => {
@@ -620,14 +620,14 @@ describe("BUD-02@PoC i) «Розподіл»: the deficit may stay", () => {
     });
     await toLimits();
     next();
-    await screen.findByRole("heading", { name: /Звідки візьмуться 360,00/ });
+    await screen.findByRole("heading", { name: /Звідки візьмуться 360/ });
     expect(screen.getByText("Лишити дефіцит")).toBeTruthy();
     expect(
       screen.getByText("непокрита частина лишиться в плані; «Можна витратити» може стати від’ємним"),
     ).toBeTruthy();
     expect(screen.getByText("решта")).toBeTruthy();
     expect(plain(document.body.textContent)).toContain(
-      "з дефіцитом сторінка «Бюджет» покаже банер «План з дефіцитом 360,00 €»",
+      "з дефіцитом сторінка «Бюджет» покаже банер «План з дефіцитом 360 €»",
     );
     const create = screen.getByRole("button", { name: "Створити бюджет" });
     await waitFor(() => expect(create.getAttribute("aria-disabled")).not.toBe("true"));
@@ -664,10 +664,10 @@ describe("BUD-02@PoC i) «Розподіл»: the deficit may stay", () => {
     });
     await toLimits();
     next();
-    await screen.findByRole("heading", { name: /Звідки візьмуться 360,00/ });
+    await screen.findByRole("heading", { name: /Звідки візьмуться 360/ });
     type(/Сума: З цілі «Подушка безпеки»/, "100");
-    await screen.findByText("Покрито 100,00 € з 360,00 €");
-    expect(screen.getByText(/260,00 €\s+лишилось/)).toBeTruthy();
+    await screen.findByText("Покрито 100 € з 360 €");
+    expect(screen.getByText(/260 €\s+лишилось/)).toBeTruthy();
     const create = screen.getByRole("button", { name: "Створити бюджет" });
     await waitFor(() => expect(create.getAttribute("aria-disabled")).not.toBe("true"));
     fireEvent.click(create);
@@ -1177,7 +1177,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(within(dialog).queryByRole("button", { name: "Видалити" })).toBeNull();
   });
 
-  it("BUD-02@PoC AC12: the pencil «Змінити ліміт» of «Продукти» opens the limit popover from the row, with no modal dialog; the new limit is saved with the budget's version and the page is read again", async () => {
+  it("BUD-02@PoC AC12: the pencil «Змінити ліміт» of «Продукти» turns the sum into a 32 px field in the same cell with ✓ and ✕, with no popover or modal dialog; Enter saves with the budget's version and the page is read again", async () => {
     const api = open({ "PATCH /v1/budget/plan": { status: 200, body: budget.budget } });
     await screen.findByRole("table");
     const pencil = within(rowFor("Продукти")).getByRole("button", { name: "Змінити ліміт «Продукти»" });
@@ -1185,15 +1185,15 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(screen.getByRole("tooltip").textContent).toBe("Змінити ліміт");
     fireEvent.mouseLeave(pencil);
     fireEvent.click(pencil);
-    const popover = await screen.findByRole("dialog", { name: "Змінити ліміт «Продукти»" });
-    // From the row: the popover sits in the row's cell, not in a modal layer.
-    expect(rowFor("Продукти").contains(popover)).toBe(true);
-    expect(popover.getAttribute("aria-modal")).toBeNull();
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-    const field = within(popover).getByRole("textbox", { name: "Ліміт" }) as HTMLInputElement;
+    // In the cell of the row: no popover, no dialog; ✓ and ✕ beside the field.
+    const cell = rowFor("Продукти").querySelector<HTMLElement>(".bud-limit-cell")!;
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const field = within(cell).getByRole("textbox", { name: "Ліміт" }) as HTMLInputElement;
     expect(plain(field.value)).toBe("400,00");
+    expect(within(cell).getByRole("button", { name: "Зберегти (Enter)" })).toBeTruthy();
+    expect(within(cell).getByRole("button", { name: "Скасувати (Esc)" })).toBeTruthy();
     fireEvent.change(field, { target: { value: "450" } });
-    fireEvent.click(within(popover).getByRole("button", { name: "Зберегти" }));
+    fireEvent.keyDown(field, { key: "Enter" });
     await waitFor(() => expect(api.calls.some((c) => c.method === "PATCH")).toBe(true));
     expect(api.calls.find((c) => c.method === "PATCH")?.body).toEqual({
       version: 7,
@@ -1204,9 +1204,17 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
         api.calls.filter((c) => c.method === "GET" && c.path === "/v1/budget/periods/2026-11"),
       ).toHaveLength(2),
     );
+    // The toast says from which month the change applies and gives «Скасувати».
+    expect(
+      await screen.findByText(
+        (_, el) =>
+          plain(el?.textContent) === "Ліміт «Продукти» — 450 € з листопада" && el?.children.length === 0,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Скасувати" })).toBeTruthy();
   });
 
-  it("BUD-02@PoC FR 7: a row of «Поза планом» has «Задати ліміт»; the limit set moves it out of «Поза планом» on the next read; a refused save says so and keeps the popover", async () => {
+  it("BUD-02@PoC FR 7: a row of «Поза планом» has «Задати ліміт» that opens the field in its cell; a refused save keeps the field and says so under it; the limit set is saved with ✓", async () => {
     let refuse = true;
     const api = open({
       "PATCH /v1/budget/plan": () =>
@@ -1214,12 +1222,14 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     });
     await screen.findByRole("table");
     fireEvent.click(within(rowFor("Подорожі")).getByRole("button", { name: "Задати ліміт «Подорожі»" }));
-    const popover = await screen.findByRole("dialog", { name: "Задати ліміт «Подорожі»" });
-    fireEvent.change(within(popover).getByRole("textbox", { name: "Ліміт" }), { target: { value: "150" } });
-    fireEvent.click(within(popover).getByRole("button", { name: "Зберегти" }));
-    expect(await within(popover).findByText("Не вдалося змінити бюджет. Спробуйте ще раз")).toBeTruthy();
+    const cell = rowFor("Подорожі").querySelector<HTMLElement>(".bud-limit-cell")!;
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.change(within(cell).getByRole("textbox", { name: "Ліміт" }), { target: { value: "150" } });
+    fireEvent.click(within(cell).getByRole("button", { name: "Зберегти (Enter)" }));
+    expect(await within(cell).findByText("Не вдалося змінити бюджет. Спробуйте ще раз")).toBeTruthy();
+    expect(within(cell).getByRole("textbox", { name: "Ліміт" })).toBeTruthy();
     refuse = false;
-    fireEvent.click(within(popover).getByRole("button", { name: "Зберегти" }));
+    fireEvent.click(within(cell).getByRole("button", { name: "Зберегти (Enter)" }));
     await waitFor(() =>
       expect(
         api.calls.filter((c) => c.method === "GET" && c.path === "/v1/budget/periods/2026-11"),
@@ -1245,22 +1255,25 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(row.previousElementSibling).toBe(row.closest("tbody")!.querySelector(".bud-group"));
     expect(row.closest("tbody")!.querySelector("tr:not(.bud-group)")).toBe(row);
     expect(row.closest("tbody")!.getAttribute("data-group")).toBe(G_DAILY);
-    const list = within(row).getByRole("combobox", { name: "Категорія" }) as HTMLSelectElement;
-    const groups = [...list.querySelectorAll("optgroup")].map((g) => [
-      g.label,
-      [...g.querySelectorAll("option")].map((o) => plain(o.textContent)),
+    // The list of the app with search (CMP-03), not the browser's: groups with their headings, «Нова категорія…» last.
+    expect(row.querySelector("select")).toBeNull();
+    fireEvent.click(within(row).getByRole("button", { name: /^Категорія/ }));
+    const panel = await screen.findByRole("listbox");
+    const groups = [...panel.querySelectorAll<HTMLElement>("[role=group]")].map((g) => [
+      plain(g.querySelector(".ws-select-group-title")?.textContent),
+      [...g.querySelectorAll("[role=option]")].map((o) => plain(o.textContent)),
     ]);
     expect(groups).toEqual([
-      ["Поза планом · є витрати", ["Подорожі · 96,00 € цього місяця"]],
+      ["Поза планом · є витрати", ["Подорожі96 €"]],
       ["Без ліміту", ["Розваги"]],
     ]);
-    expect(plain(list.options[list.options.length - 1]!.textContent)).toBe("Нова категорія…");
-    fireEvent.change(list, { target: { value: FUN.id } });
+    expect(screen.getByRole("option", { name: "Нова категорія…" })).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("option", { name: /Розваги/ }));
     const limit = within(row).getByRole("textbox", { name: "Ліміт" }) as HTMLInputElement;
-    await waitFor(() => expect(plain(limit.placeholder)).toBe("сер. 112,30 €"));
+    await waitFor(() => expect(plain(limit.placeholder)).toBe("сер. 112 €"));
     fireEvent.change(limit, { target: { value: "110" } });
     fireEvent.click(within(row).getByRole("checkbox", { name: "обов’язкова" }));
-    fireEvent.click(within(row).getByRole("button", { name: "Додати" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Зберегти (Enter)" }));
     await waitFor(() => expect(api.calls.filter((c) => c.method === "PATCH")).toHaveLength(2));
     const patches = api.calls.filter((c) => c.method === "PATCH");
     expect(patches[0]).toMatchObject({
@@ -1276,14 +1289,13 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     await screen.findByRole("table");
     addInGroup("Щоденне");
     const row = document.querySelector<HTMLElement>(".bud-add-row")!;
-    const confirm = within(row).getByRole("button", { name: "Додати" });
+    const confirm = within(row).getByRole("button", { name: "Зберегти (Enter)" });
     expect(confirm.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(confirm);
-    fireEvent.change(within(row).getByRole("combobox", { name: "Категорія" }), {
-      target: { value: TRAVEL.id },
-    });
+    fireEvent.click(within(row).getByRole("button", { name: /^Категорія/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /Подорожі/ }));
     expect(confirm.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(within(row).getByRole("button", { name: "Скасувати" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Скасувати (Esc)" }));
     expect(document.querySelector(".bud-add-row")).toBeNull();
     expect(api.calls.some((c) => c.method === "PATCH")).toBe(false);
   });
@@ -1301,9 +1313,8 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     await screen.findByRole("table");
     addInGroup("Щоденне");
     const row = document.querySelector<HTMLElement>(".bud-add-row")!;
-    fireEvent.change(within(row).getByRole("combobox", { name: "Категорія" }), {
-      target: { value: "__new" },
-    });
+    fireEvent.click(within(row).getByRole("button", { name: /^Категорія/ }));
+    fireEvent.click(await screen.findByRole("option", { name: "Нова категорія…" }));
     const dialog = await screen.findByRole("dialog", { name: "Нова категорія" });
     expect((within(dialog).getByRole("combobox", { name: /Група/ }) as HTMLSelectElement).value).toBe(
       G_DAILY,
@@ -1312,10 +1323,13 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
       target: { value: "Обіди на роботі" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Додати категорію" }));
-    const list = within(row).getByRole("combobox", { name: "Категорія" }) as HTMLSelectElement;
-    await waitFor(() => expect(list.value).toBe(NEW_ID));
+    await waitFor(() =>
+      expect(within(row).getByRole("button", { name: /^Категорія/ }).textContent).toContain(
+        "Обіди на роботі",
+      ),
+    );
     fireEvent.change(within(row).getByRole("textbox", { name: "Ліміт" }), { target: { value: "120" } });
-    fireEvent.click(within(row).getByRole("button", { name: "Додати" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Зберегти (Enter)" }));
     await waitFor(() =>
       expect(api.calls.find((c) => c.method === "PATCH")?.body).toEqual({
         version: 7,
@@ -1396,11 +1410,11 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     addInGroup("Щоденне");
     const row = document.querySelector<HTMLElement>(".bud-add-row")!;
     expect(row.parentElement!.querySelector("tr:not(.bud-group)")).toBe(row);
-    expect(within(row).getByRole("combobox", { name: "Категорія" })).toBeTruthy();
+    expect(within(row).getByRole("button", { name: /^Категорія/ })).toBeTruthy();
     expect(within(row).getByRole("textbox", { name: "Ліміт" })).toBeTruthy();
     expect(within(row).getByRole("checkbox", { name: "обов’язкова" })).toBeTruthy();
-    expect(within(row).getByRole("button", { name: "Додати" })).toBeTruthy();
-    expect(within(row).getByRole("button", { name: "Скасувати" })).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Зберегти (Enter)" })).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Скасувати (Esc)" })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
