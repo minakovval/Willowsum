@@ -18,7 +18,7 @@ export function ListParams({ items }: { items: readonly MenuItem[] }) {
       className="ws-icon-button"
       items={items}
     >
-      <Icon name="options" size={20} inButton />
+      <Icon name="options" size={16} inButton />
     </MenuButton>
   );
 }

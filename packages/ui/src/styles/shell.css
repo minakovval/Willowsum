@@ -540,3 +540,28 @@ button.ws-menu-item {
 .ws-row-actions .ws-menu {
   inline-size: max-content;
 }
+
+/*
+ * DS-12@PoC FR 6 (register 2026-12-07-04): the «…» of a row shows when the row is hovered or has focus, or while its
+ * menu is open; on screens with no hover it is always visible. `opacity`, not `display`: its place stays reserved, so
+ * the columns do not move, and it stays in the keyboard order (its own focus shows it).
+ */
+.ws-row-actions--reveal .ws-icon-button {
+  opacity: 0;
+  transition: opacity var(--ws-duration-interaction) var(--ws-easing-out);
+}
+
+.ws-list-row-template:hover .ws-row-actions--reveal .ws-icon-button,
+.ws-list-row-template:focus-within .ws-row-actions--reveal .ws-icon-button,
+.ws-dtable-row:hover .ws-row-actions--reveal .ws-icon-button,
+.ws-dtable-row:focus-within .ws-row-actions--reveal .ws-icon-button,
+.ws-row-actions--reveal .ws-icon-button[aria-expanded="true"],
+.ws-row-actions--reveal .ws-icon-button:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .ws-row-actions--reveal .ws-icon-button {
+    opacity: 1;
+  }
+}

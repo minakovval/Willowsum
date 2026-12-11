@@ -7,8 +7,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "section.ws-state > div.ws-state-actions > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -40,7 +38,6 @@
     "div.gallery-elevation > div.gallery-overlay-sample > span.gallery-overlay-scrim|background-color",
     "div.gallery-field__grid > figure.gallery-field__case > div.ws-card|padding-*",
     "div.gallery-field__narrow > div.ws-field > div.ws-field-box|border-*-color",
-    "div.gallery-filter-bar.ws-card > ul.ws-filter-chips > li.ws-filter-chip|border-radius",
     "div.gallery-header-chip > div.gallery-header-chip__chips > button.ws-toggle-chip|border-radius",
     "div.gallery-icon-buttons > span.ws-column-picker.ws-popover-host > button.ws-icon-button|color",
     "div.gallery-icon-buttons > span.ws-column-picker.ws-popover-host > span.ws-visually-hidden|margin-*",
@@ -112,6 +109,7 @@
     "div.ws-layout > div.ws-layout-area > p.ws-card|padding-*",
     "div.ws-list-panel > div.ws-toolbar > span.ws-visually-hidden|margin-*",
     "div.ws-list-row-template > div.ws-list-row.ws-list-row-loading > span.ws-visually-hidden|margin-*",
+    "div.ws-list-row-template__actions > span.ws-row-actions > button.ws-icon-button|color",
     "div.ws-menu-root > button.ws-icon-button > span.ws-toolbar-dot|border-radius",
     "div.ws-page-template > div.ws-page-header > span.ws-visually-hidden|margin-*",
     "div.ws-page-template > div.ws-page-tabs > a.ws-page-tab|border-radius",
@@ -155,7 +153,6 @@
     "figure > div.ws-list-row-template > div.ws-list-row.ws-list-row-selected|background-color",
     "figure > div.ws-list-row-template > div.ws-list-row|background-color",
     "figure > div.ws-select > span.ws-visually-hidden|margin-*",
-    "figure > span.ws-row-actions > button.ws-icon-button|color",
     "figure.gallery-button__case > div.gallery-button__row > button.ws-button.ws-button-icon-only.ws-button-sm.ws-button-with-icon|background-color",
     "figure.gallery-button__case > div.gallery-button__row > button.ws-button.ws-button-icon-only.ws-button-with-icon|background-color",
     "figure.gallery-button__case > div.gallery-button__row > button.ws-button.ws-button-primary.ws-button-sm|background-color",
@@ -301,8 +298,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "main.ws-main > div.ws-main-inner > section.accounts-error.ws-card|padding-*",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -318,8 +313,6 @@
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "main.ws-main > div.ws-main-inner > section.accounts-error.ws-card|padding-*",
     "section.ws-state > div.ws-state-actions > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -338,8 +331,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-page-tabpanel > section.tx-state.ws-card > button.ws-button|background-color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -354,8 +345,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "section.ws-state > div.ws-state-actions > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -370,8 +359,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "section.ws-state > div.ws-state-actions > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -411,8 +398,6 @@
     "li.ws-stepper-item > span.ws-stepper-step > span.ws-visually-hidden|margin-*",
     "ol.ws-stepper > li.ws-stepper-item > button.ws-stepper-step|border-radius",
     "ol.ws-stepper > li.ws-stepper-item > span.ws-stepper-step|border-radius",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -431,8 +416,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "section.ws-state > div.ws-state-actions > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -451,8 +434,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-page-tabpanel > section.tx-state.ws-card > button.ws-button|background-color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -469,8 +450,6 @@
     "div.ws-nav-top > div.ws-menu-root > button.ws-button.ws-button-primary.ws-nav-add|background-color",
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -483,8 +462,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "section.ws-state > div.ws-state-actions > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -509,8 +486,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "section.ws-state > div.ws-state-actions > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -522,8 +497,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "section.ws-state > div.ws-state-actions > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -537,8 +510,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "section.ws-state > div.ws-state-actions > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -556,8 +527,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "section.ws-state > div.ws-state-actions > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -572,8 +541,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "section.rec-card.rec-error.ws-card > p > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -588,8 +555,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "section.rec-card.rec-error.ws-card > p > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -603,8 +568,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "section.ws-state > div.ws-state-actions > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -621,8 +584,6 @@
     "div.ws-nav-top > div.ws-menu-root > button.ws-button.ws-button-primary.ws-nav-add|background-color",
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -639,8 +600,6 @@
     "div.ws-nav-top > div.ws-menu-root > button.ws-button.ws-button-primary.ws-nav-add|background-color",
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -657,8 +616,6 @@
     "div.ws-nav-top > div.ws-menu-root > button.ws-button.ws-button-primary.ws-nav-add|background-color",
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -675,8 +632,6 @@
     "div.ws-nav-top > div.ws-menu-root > button.ws-button.ws-button-primary.ws-nav-add|background-color",
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -688,8 +643,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "section.ws-state > div.ws-state-actions > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -700,8 +653,6 @@
     "div.ws-nav-top > div.ws-menu-root > button.ws-button.ws-button-primary.ws-nav-add|background-color",
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -713,8 +664,6 @@
     "div.ws-nav-top > div.ws-nav-brand > button.ws-icon-button|color",
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "section.ws-state > div.ws-state-actions > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],
@@ -727,8 +676,6 @@
     "div.ws-shell-body > main.ws-main > div.ws-main-inner|padding-*",
     "main.ws-main > div.ws-main-inner > section.rec-card.rec-form-card.ws-card|padding-*",
     "section.ws-state > div.ws-state-actions > button.ws-button|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|background-color",
-    "ul.ws-nav-list > li.ws-nav-section > a.ws-nav-item|color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|background-color",
     "ul.ws-nav-pages > li.ws-nav-page > a.ws-nav-item.ws-nav-subitem|color"
   ],

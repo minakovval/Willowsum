@@ -260,6 +260,17 @@ describe("ACC-05@PoC S-187 «Профіль»", () => {
 });
 
 describe("ACC-05@PoC FR 5 password change with the current password in one dialog (CMP-21)", () => {
+  it("ACC-05@PoC FR 1, FR 5 (Е-4, № 55): «Пароль» is a «назва — значення» row — dots and a pencil at the end that opens the one dialog; no separate «Змінити пароль» button or section title", async () => {
+    await openProfile();
+    const row = screen.getByText("Пароль", { selector: ".value-row-label" }).closest(".value-row")!;
+    expect(row.querySelector(".value-row-value")!.textContent).toBe("••••••••••••••");
+    const pencil = within(row as HTMLElement).getByRole("button", { name: "Змінити пароль" });
+    expect(pencil.getAttribute("class")).toContain("ws-icon-button");
+    expect(screen.queryByRole("heading", { name: "Змінити пароль" })).toBeNull();
+    fireEvent.click(pencil);
+    expect(dialog()).toBeTruthy();
+  });
+
   it("ACC-05@PoC AC5: a new password shorter than 12 characters is refused with an explanation; nothing is sent", async () => {
     const { calls } = await openProfile();
     await startPasswordChange("short-pass");

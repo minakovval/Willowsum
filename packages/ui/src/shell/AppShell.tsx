@@ -125,7 +125,7 @@ export function AppShell({
             ariaLabel={collapsed ? add.label : undefined}
             title={tip(add.label)}
           >
-            <Icon name="plus" size={20} inButton />
+            <Icon name="plus" size={16} inButton />
             {collapsed ? null : <span>{add.label}</span>}
           </MenuButton>
         </div>

@@ -30,9 +30,6 @@ export interface FilterChipItem {
   readonly text: string;
 }
 
-/** CMP-64@PoC AC4: from this many chips on, a quiet «Скинути все» stands next to them. */
-const QUIET_RESET_FROM = 3;
-
 /**
  * DS-24@PoC v2 FR 1 / CMP-32@PoC AC4: a `ListPanelTemplate` offers a row of its own under the panel; a `FilterBar`
  * inside it draws its chips (and «Скинути все» last) there. Without a host the chips follow the button on a row of
@@ -159,17 +156,15 @@ export function FilterBar({
             );
           })}
         </ul>
-        {chips.length >= QUIET_RESET_FROM ? (
-          <Button
-            variant="quiet"
-            size="sm"
-            label={t("filter.reset")}
-            onClick={() => {
-              onReset();
-              button.current?.focus();
-            }}
-          />
-        ) : null}
+        <Button
+          variant="quiet"
+          size="sm"
+          label={t("filter.reset")}
+          onClick={() => {
+            onReset();
+            button.current?.focus();
+          }}
+        />
       </div>
     ) : null;
 

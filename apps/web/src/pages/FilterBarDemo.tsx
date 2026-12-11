@@ -2,10 +2,12 @@ import { useState } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
 import {
   CardFilter,
-  CardFilterChips,
+  Field,
   FilterBar,
   FilterChecks,
   FilterRow,
+  Icon,
+  ListPanelTemplate,
   type FilterChipItem,
 } from "@willowsum/ui";
 
@@ -43,21 +45,39 @@ function CardFilterDemo() {
   });
   return (
     <div className="ws-card gallery-filter-bar" data-case="card-filter">
-      <CardFilter
-        count={state.length}
-        sections={[
-          {
-            id: "state",
-            label: t("planning.budget.filter.state"),
-            options: options.map((o) => ({ ...o, checked: state.includes(o.id) })),
-          },
-        ]}
-        onToggle={toggle}
-        onReset={() => setState([])}
-        shown={state.length === 0 ? 15 : 4}
-        all={15}
+      <ListPanelTemplate
+        label={t("planning.budget.toolbar")}
+        search={
+          <Field
+            label={t("planning.budget.search.label")}
+            labelHidden
+            type="search"
+            size="search"
+            value=""
+            onChange={() => {}}
+            placeholder={t("planning.budget.search.label")}
+            prefix={<Icon name="search" size={16} />}
+          />
+        }
+        filters={
+          <CardFilter
+            count={state.length}
+            sections={[
+              {
+                id: "state",
+                label: t("planning.budget.filter.state"),
+                options: options.map((o) => ({ ...o, checked: state.includes(o.id) })),
+              },
+            ]}
+            onToggle={toggle}
+            onReset={() => setState([])}
+            shown={state.length === 0 ? 15 : 4}
+            all={15}
+            chips={chips}
+            onRemove={(id) => toggle("state", id)}
+          />
+        }
       />
-      <CardFilterChips chips={chips} onRemove={(id) => toggle("state", id)} />
     </div>
   );
 }
