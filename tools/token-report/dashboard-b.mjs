@@ -75,7 +75,7 @@ export function tokenShares(records, weeks) {
     if (r.kind === "owner-session") {
       // owner decision 2026-12-11: an owner session counts under its category (default «Вимоги»); `owner` only shows how much of it came from owner sessions
       const tokens = r.tokens.reduce((a, t) => a + sum(t), 0);
-      put(r.date, r.category === undefined || r.category === REQUIREMENTS_CATEGORY || !(r.category in KIND) ? "requirements" : KIND[r.category], tokens, false, true);
+      put(r.date, r.category === undefined || r.category === REQUIREMENTS_CATEGORY || !Object.hasOwn(KIND, r.category) ? "requirements" : KIND[r.category], tokens, false, true);
     }
     else if (r.kind === "lead-day") put(r.date, "overhead", r.tokens.reduce((a, t) => a + sum(t), 0), true);
     else if (r.kind === "pr") {

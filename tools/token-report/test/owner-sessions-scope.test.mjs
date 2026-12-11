@@ -217,3 +217,51 @@ describe("Category of an owner session («Вимоги» by default) (owner deci
     assert.match(view, /сесія власника local s4 \| Вимоги \|/);
   });
 });
+
+describe("review round 1 of #1501", () => {
+  it("owner-import: a category set by hand in the #180 table is not reset by a later default record; a named one wins", () => {
+    const dir = tmp("cat-tbl-");
+    const b = path.join(dir, "body.md");
+    const c = path.join(dir, "c.json");
+    fs.writeFileSync(b, addToBodyTable("x\n", [cleanRecord(rec(1, { category: "дефект" }))]).body);
+    fs.writeFileSync(c, JSON.stringify([[{ user: { login: "minakovval" }, author_association: "OWNER", body: JSON.stringify(cleanRecord(rec(1, { tokens: [{ model: "opus", input: 1, cacheWrite: 0, cacheRead: 9000, output: 9 }], output: 9 }))) }]]));
+    assert.equal(run(["owner-import", "--comments", c, "--body", b]).code, 0);
+    const row = fs.readFileSync(b, "utf8").split("\n").find((l) => l.includes("| s1 |"));
+    assert.match(row, /9 000/);
+    assert.match(row, /\| дефект \|$/);
+    assert.equal(run(["owner-import", "--comments", c, "--body", b, "--category", "s1=накладні"]).code, 0);
+    assert.match(fs.readFileSync(b, "utf8").split("\n").find((l) => l.includes("| s1 |")), /\| накладні \|$/);
+  });
+  it("the hook: an old .sent line (key only) is not posted again, and gets the signature", () => {
+    const dir = tmp("oldsent-");
+    const file = path.join(dir, `${ID1}.jsonl`);
+    const queue = path.join(dir, "q.jsonl");
+    const posts = [];
+    const ctx = { env: { WILLOWSUM_OWNER_QUEUE: queue }, gh: (args) => (args[1] === "user" ? "minakovval\n" : (posts.push(args.at(-1)), "")), prices: PRICES, stderr: () => {} };
+    const input = JSON.stringify({ session_id: ID1, transcript_path: file });
+    fs.writeFileSync(file, `${call("m1", "2026-12-10T09:00:00Z")}\n`);
+    assert.equal(handle(input, ctx), "posted");
+    const [key, sig] = fs.readFileSync(`${queue}.sent`, "utf8").trim().split("\t");
+    fs.writeFileSync(`${queue}.sent`, `${key}\n`);
+    assert.equal(handle(input, ctx), "no-calls");
+    assert.equal(posts.length, 1);
+    assert.equal(fs.readFileSync(`${queue}.sent`, "utf8"), `${key}\n${key}\t${sig}\n`);
+    fs.appendFileSync(file, `${call("m2", "2026-12-10T20:00:00Z", 5000)}\n`);
+    assert.equal(handle(input, ctx), "posted", "a later change is posted again");
+  });
+  it("batch: a window across 00:00 UTC counts the owner sessions of both days; --day names one day", () => {
+    const dir = tmp("day2-");
+    fs.mkdirSync(path.join(dir, "lead", "subagents"), { recursive: true });
+    fs.writeFileSync(`${dir}/lead.jsonl`, `${call("l1", "2026-01-02T23:00:00Z")}\n`);
+    fs.writeFileSync(`${dir}/body.md`, fixture("body180.md"));
+    const snap = (n, at, cr, out, usd) => fs.writeFileSync(`${dir}/${n}.json`, JSON.stringify({ at, usage: { cache_read_tokens: cr, output_tokens: out, cost_usd: usd } }));
+    snap("s", "2026-01-02T22:00:00Z", 0, 0, 0);
+    snap("e", "2026-01-03T02:00:00Z", 6_000_000, 1000, 2);
+    const o = (day, cr) => JSON.stringify(cleanRecord(rec(day === "2026-01-02" ? 1 : 2, { date: day, tokens: [{ model: "opus", input: 1, cacheWrite: 0, cacheRead: cr, output: 10 }], output: 10, usd: 1 })));
+    fs.writeFileSync(`${dir}/j.jsonl`, `${o("2026-01-02", 1_000_000)}\n${o("2026-01-03", 2_000_000)}\n`);
+    const argv = ["batch", "--lead", `${dir}/lead.jsonl`, "--body", `${dir}/body.md`, "--start", `${dir}/s.json`, "--end", `${dir}/e.json`, "--segment", "ведучий 7", "--dry-run", "--jsonl", `${dir}/j.jsonl`];
+    const line = (r) => r.lines.find((l) => l.startsWith("Разом за добу"));
+    assert.match(line(run(argv)), /^Разом за добу 2026-01-02 … 2026-01-03: .*Сесії власника 2 сес\., cache read 3,0 млн, output 20, ≈ USD 2,00; разом cache read 9,0 млн/);
+    assert.match(line(run([...argv, "--day", "2026-01-02"])), /Разом за добу 2026-01-02: .*Сесії власника 1 сес\., cache read 1,0 млн/);
+  });
+});

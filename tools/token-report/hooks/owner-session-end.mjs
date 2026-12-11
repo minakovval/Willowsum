@@ -65,17 +65,24 @@ export function handle(stdin, { env, gh, prices, stderr }) {
   const queue = env.WILLOWSUM_OWNER_QUEUE || path.join(os.homedir(), ".claude", "willowsum-owner-sessions.jsonl");
   const sent = `${queue}.sent`;
   // `<key>\t<signature>` per line: the totals as they were posted. A session that ends again the same UTC day has other
-  // totals → its record is posted again and replaces the day's row downstream (#1495). An old line (key only) is posted again when its totals change more.
+  // totals → its record is posted again and replaces the day's row downstream (#1495). An old line (key only) is taken as sent once and gets its signature now.
   const sentSig = new Map(readLines(sent).split("\n").filter(Boolean).map((l) => l.split("\t")));
   const dir = path.dirname(input.transcript);
   const fresh = localSessionRecords(sessionFiles(dir, input.id), input.id, { prices, warn: stderr });
   // the queue first (older), then this session; one record per session and day, posted again when its totals change
   const pending = new Map();
+  const upgrade = [];
   for (const r of [...recordsInText(readLines(queue)), ...fresh]) {
-    if (sentSig.get(recordKey(r)) === signature(r)) pending.delete(recordKey(r));
+    // an old line (key only, no signature) counts as sent once: its signature is stored below, no repost of every old session
+    if (sentSig.has(recordKey(r)) && sentSig.get(recordKey(r)) === undefined) {
+      sentSig.set(recordKey(r), signature(r));
+      upgrade.push(`${recordKey(r)}\t${signature(r)}\n`);
+      pending.delete(recordKey(r));
+    } else if (sentSig.get(recordKey(r)) === signature(r)) pending.delete(recordKey(r));
     else pending.set(recordKey(r), r);
   }
   const records = [...pending.values()];
+  if (upgrade.length) fs.appendFileSync(sent, upgrade.join(""));
   if (!records.length) return "no-calls";
   const days = [...new Set(records.map((r) => r.date))].sort();
   if (login === OWNER_LOGIN && postComment(gh, commentText(records, days.length === 1 ? days[0] : `${days[0]} … ${days.at(-1)}`))) {

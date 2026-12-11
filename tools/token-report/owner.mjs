@@ -300,7 +300,7 @@ const totalLine = (date, rows) => {
  * day's total row is rebuilt from the day's rows (#1495) — never a second row of the session. A table with the old
  * header (without «Категорія») gets the column, «Вимоги» in every session row. → { body, added, updated }.
  */
-export function addToBodyTable(body, records) {
+export function addToBodyTable(body, records, explicit = new Set()) {
   let lines = body.split("\n");
   let head = lines.findIndex((l) => l.trim() === TABLE_HEADER || l.trim() === OLD_HEADER);
   let end = head + 2;
@@ -315,8 +315,10 @@ export function addToBodyTable(body, records) {
   const have = head < 0 ? [] : lines.slice(head + 2, end);
   const fresh = [];
   const changed = [];
-  for (const r of records) {
-    const old = have.find((l) => !isTotal(l) && l.startsWith(rowPrefix(r)));
+  for (const r0 of records) {
+    const old = have.find((l) => !isTotal(l) && l.startsWith(rowPrefix(r0)));
+    // a category set by hand stays: the row's category wins over the default of a later record (unless named now)
+    const r = old ? keepCategory(r0, { category: old.split("|").at(-2)?.trim() }, explicit.has(r0.session)) : r0;
     if (!old) fresh.push(r);
     else if (old.trim() !== rowOf(r)) changed.push(r);
   }
@@ -390,7 +392,8 @@ export function cloudInScope(json) {
       if (typeof x === "string") {
         if (REPO_KEYS.has(key)) strings.repo.push(x);
         else if (GROUP_KEYS.has(key)) strings.group.push(x);
-        else if (key === "title") strings.title.push(x);
+        // only the session's own title (the one that is published), not a title nested in its events or outputs
+        else if (key === "title" && depth === 0) strings.title.push(x);
       } else if (x && typeof x === "object") walk(x, depth + 1);
     }
   };
@@ -410,6 +413,13 @@ export function ownerTotalsFromBody(body, day) {
   for (let i = head + 2; i < lines.length && lines[i].trim().startsWith("|"); i++) if (!isTotal(lines[i]) && lines[i].split("|")[1]?.trim() === day) rows.push(parseRow(lines[i]));
   if (!rows.length) return null;
   return { count: rows.length, cacheRead: rows.reduce((a, r) => a + r.cacheRead, 0), output: rows.reduce((a, r) => a + r.output, 0), usd: rows.every((r) => r.usd !== null) ? rows.reduce((a, r) => a + r.usd, 0) : null };
+}
+
+/** Sum of several days' totals (`null` entries skipped) → one totals object or null. */
+export function mergeOwnerTotals(list) {
+  const xs = list.filter(Boolean);
+  if (!xs.length) return null;
+  return { count: xs.reduce((a, x) => a + x.count, 0), cacheRead: xs.reduce((a, x) => a + x.cacheRead, 0), output: xs.reduce((a, x) => a + x.output, 0), usd: xs.every((x) => x.usd !== null) ? xs.reduce((a, x) => a + x.usd, 0) : null };
 }
 
 /** Totals of owner-session records for one UTC day, the same shape as `ownerTotalsFromBody`. */

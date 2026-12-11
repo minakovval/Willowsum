@@ -15,7 +15,7 @@ import { appendOnlyErrors, closedBeforeWorkErrors, JOURNALS, journalErrors, reco
 import { logStart, readAgents } from "./meta.mjs";
 import { extraCells, leadDayRecord, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
-import { addToBodyTable, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, localSessionIds, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
+import { addToBodyTable, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
 
 export class UsageError extends Error {}
 
@@ -1098,17 +1098,21 @@ export function main(argv, io) {
         updated = appendRow(updated, row, { table: "sessions" });
         io.stdout(row);
         // #1496: the day's total = lead + agents («Сесії») + owner sessions; the owner part from the journal, else from the body table
-        const day = opts.day ?? end.at.toISOString().slice(0, 10);
-        if (!DATE_ARG.test(day)) throw new UsageError("--day: YYYY-MM-DD");
-        let owner = null;
+        // --day names one day; else every UTC day of the batch window (start..end), so a window over 00:00 UTC counts both
+        if (opts.day !== undefined && !DATE_ARG.test(opts.day)) throw new UsageError("--day: YYYY-MM-DD");
+        const days = [];
+        if (opts.day) days.push(opts.day);
+        else for (let t = Date.parse(start.at.toISOString().slice(0, 10)); t <= end.at.getTime(); t += 86_400_000) days.push(new Date(t).toISOString().slice(0, 10));
+        const day = days.length > 1 ? `${days[0]} … ${days.at(-1)}` : days[0];
+        let journal = null;
         if (opts.jsonl && (io.exists ?? ((p) => fs.existsSync(p)))(opts.jsonl)) {
           try {
-            owner = ownerTotals(parseRecords(readFile(opts.jsonl), opts.jsonl), day);
+            journal = parseRecords(readFile(opts.jsonl), opts.jsonl);
           } catch (e) {
             throw new UsageError(e.message);
           }
         }
-        owner ??= ownerTotalsFromBody(updated, day);
+        const owner = mergeOwnerTotals(days.map((d) => (journal ? ownerTotals(journal, d) : null) ?? ownerTotalsFromBody(updated, d)));
         io.stdout(dayTotalLine(day, { cacheRead: end.cacheRead - start.cacheRead, output: end.output - start.output, usd: end.usd - start.usd }, owner));
       }
       if (opts["dry-run"]) {
@@ -1213,7 +1217,7 @@ export function main(argv, io) {
       if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, found, { io, readFile, exists, explicit });
       if (opts.body) {
         const body = readFile(opts.body);
-        const { body: updated, added, updated: changed } = addToBodyTable(body, found);
+        const { body: updated, added, updated: changed } = addToBodyTable(body, found, explicit);
         if (updated !== body && !opts["dry-run"]) (io.writeFile ?? ((p, text) => fs.writeFileSync(p, text, "utf8")))(opts.body, updated);
         io.stderr(`${added} rows added${changed ? `, ${changed} updated` : ""} in the table «Сесії власника» of ${opts.body}`);
       }

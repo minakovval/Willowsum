@@ -9,7 +9,7 @@ import { findMentions } from "../req-check/lib/coverage.mjs";
 export const RECORD_SCHEMA = 2;
 /** The «Вид роботи» values (owner decision 2026-12-07 added «дефект»); one list with the description check. */
 export const WORK_KINDS = LINE_KINDS;
-/** Category of an owner session (owner, 2026-12-11): «Вимоги» (work on requirements; the name is the lead's proposal, one constant) by default, or one of the PR work kinds. */
+/** Category of an owner session (owner, 2026-12-11): «Вимоги» (work on requirements; the name is approved by the owner on 2026-12-11: «Вимоги», one constant) by default, or one of the PR work kinds. */
 export const REQUIREMENTS_CATEGORY = "Вимоги";
 export const OWNER_CATEGORIES = [REQUIREMENTS_CATEGORY, ...LINE_KINDS];
 
