@@ -3,7 +3,12 @@ import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
 import { LIST_PAGE_QUERY } from "../../../../platform/lists/list-engine.ts";
 import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platform/http/pagination.ts";
-import { reviewGroupIds, reviewGroups } from "../../application/index.ts";
+import {
+  reviewGroupExplanation,
+  reviewGroupIds,
+  reviewGroupRuleCount,
+  reviewGroups,
+} from "../../application/index.ts";
 import { merchantInitials, NO_MERCHANT_GROUP } from "../../domain/index.ts";
 import { merchantsTx } from "../db/store.ts";
 import { merchantsServices } from "./services.ts";
@@ -156,4 +161,84 @@ export const listReviewGroupIdsRoute = defineRoute({
   },
 });
 
-export const reviewGroupsRoutes = [listReviewGroupsRoute, listReviewGroupIdsRoute];
+const groupParams = z.object({
+  /** A group's `id`: a merchant shown in the mode (one that joined another is no group — 404), or `none`. */
+  groupId: z.union([z.uuid(), z.literal(NO_MERCHANT_GROUP)]),
+});
+
+export const getReviewGroupExplanationRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/transaction-review/merchant-groups/{groupId}/explanation",
+  operationId: "getTransactionReviewGroupExplanation",
+  summary:
+    "«Чому <мерчант>» of an expanded group: where the name comes from and the group's distinct bank descriptions with counts (BUD-12 FR 14)",
+  access: { permission: "household.data.read", feature: FEATURE },
+  request: { params: groupParams },
+  response: {
+    status: 200,
+    description: "The source of the name and the distinct descriptions of the group's queued transactions",
+    schema: z.object({
+      /**
+       * `bank_description` — cleaned from the bank's original description; `counterparty` — from the counterparty;
+       * `merchant_rule` — the user renamed the merchant; `merchant_merge` — merchants were merged into this one.
+       */
+      nameSource: z.enum(["bank_description", "counterparty", "merchant_rule", "merchant_merge"]),
+      /** The distinct descriptions, the most frequent first, at most 100. */
+      texts: z.array(
+        z.object({
+          text: z.string(),
+          count: z.number().int().min(1),
+          /** The highlighted match of the merchant's name in `text` (code units, `end` excluded); null — none. */
+          match: z.object({ start: z.number().int(), end: z.number().int() }).nullable(),
+        }),
+      ),
+      moreTexts: z.boolean(),
+    }),
+  },
+  handler: async ({ params }, ctx) => {
+    refuseScoped(ctx);
+    const { transactions } = merchantsServices(ctx);
+    const result = await ctx.inHousehold((q) =>
+      reviewGroupExplanation(merchantsTx(q), transactions, ctx.principal.householdId, params.groupId),
+    );
+    if (result === null) throw new ApiProblem("NOT_FOUND");
+    return {
+      nameSource: result.nameSource,
+      texts: result.texts.map((t) => ({ text: t.text, count: t.count, match: t.match })),
+      moreTexts: result.moreTexts,
+    };
+  },
+});
+
+export const getReviewGroupRulePreviewRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/transaction-review/merchant-groups/{groupId}/rule-preview",
+  operationId: "getTransactionReviewGroupRulePreview",
+  summary:
+    "Before «Запам'ятати: <мерчант> → <категорія>»: how many transactions of the queue the rule will confirm at once (BUD-12 FR 14)",
+  access: { permission: "household.data.read", feature: FEATURE },
+  request: { params: groupParams },
+  response: {
+    status: 200,
+    description: "The count; transactions already reviewed are never counted",
+    schema: z.object({ count: z.number().int().min(0) }),
+  },
+  handler: async ({ params }, ctx) => {
+    refuseScoped(ctx);
+    const { transactions } = merchantsServices(ctx);
+    const count = await ctx.inHousehold((q) =>
+      reviewGroupRuleCount(merchantsTx(q), transactions, ctx.principal.householdId, params.groupId),
+    );
+    if (count === null) throw new ApiProblem("NOT_FOUND");
+    return { count };
+  },
+});
+
+export const reviewGroupsRoutes = [
+  listReviewGroupsRoute,
+  listReviewGroupIdsRoute,
+  getReviewGroupExplanationRoute,
+  getReviewGroupRulePreviewRoute,
+];

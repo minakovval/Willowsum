@@ -2,8 +2,17 @@ import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
 import { setReview, type ReviewStep } from "../../application/index.ts";
-import { reviewQueueCount, transactionsTx } from "../db/store.ts";
-import { caller, handOffNow, params, refuseScoped, shown, transactionSchema } from "./routes.ts";
+import { reviewQueueCount, reviewQueueGroups, transactionsTx } from "../db/store.ts";
+import {
+  caller,
+  handOffNow,
+  params,
+  refuseScoped,
+  shown,
+  totalOut,
+  totalSchema,
+  transactionSchema,
+} from "./routes.ts";
 import { REVIEW_FLAG, transactionsServices } from "./services.ts";
 
 /**
@@ -28,13 +37,30 @@ export const reviewCountRoute = defineRoute({
   access: { permission: "household.data.read", feature: REVIEW_FLAG },
   response: {
     status: 200,
-    description: "How many transactions of the space are in the queue (shown ones)",
-    schema: z.object({ count: z.number().int() }),
+    description:
+      "How many transactions of the space are in the queue (shown ones), and the money still to review (FR 15)",
+    schema: z.object({
+      count: z.number().int(),
+      /**
+       * BUD-12 FR 15 (notes № 24): «лишилось N на <сума>» — the sum of the unreviewed money: each queued transaction by
+       * its absolute value (expenses and income added without a sign), in the space currency at the rate of the
+       * transaction's date, exact (the screen rounds it); a transaction with no rate is left out, `partial` and
+       * `noRateCount` say so, as the totals row of the list does.
+       */
+      unreviewed: totalSchema.extend({ currency: z.string() }),
+    }),
   },
   handler: async (_input, ctx) => {
     refuseScoped(ctx);
-    transactionsServices(ctx);
-    return { count: await ctx.inHousehold((q) => reviewQueueCount(q, ctx.principal.householdId)) };
+    const { totals, reportingCurrency, deps } = transactionsServices(ctx);
+    const householdId = ctx.principal.householdId;
+    const today = await deps.today(householdId);
+    const { count, groups } = await ctx.inHousehold(async (q) => ({
+      count: await reviewQueueCount(q, householdId),
+      groups: await reviewQueueGroups(q, householdId),
+    }));
+    const unreviewed = await totals.total(groups, reportingCurrency, { today });
+    return { count, unreviewed: { ...totalOut(unreviewed), currency: reportingCurrency } };
   },
 });
 

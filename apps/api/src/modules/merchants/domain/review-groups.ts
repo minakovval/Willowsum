@@ -3,17 +3,20 @@ import type { Merchant } from "./merchant.ts";
 
 /**
  * BUD-12@PoC FR 14–16: «До розбору» in the mode «Мерчанти» — the space's queue grouped by merchant. Pure rules: the
- * queue arrives already counted and summed by counterparty and currency (module transactions, in SQL), and each
- * counterparty's shown merchant (FR 1, FR 3 of BUD-14: the one a merge joined it into, else its own).
+ * queue arrives already counted and summed by the merchant stored on the transaction and currency (module transactions,
+ * in SQL; row D4), and each stored merchant's shown merchant (FR 1, FR 3 of BUD-14: the one a merge joined it into, else
+ * its own).
  */
 
 /** The key of the group of queued transactions that have no merchant (no counterparty, or nothing left of it). */
 export const NO_MERCHANT_GROUP = "none";
 
-/** The queued transactions of one counterparty in one currency, as module transactions counts them. */
+/** The queued transactions of one stored merchant in one currency, as module transactions counts them. */
 export interface QueueSlice {
-  /** The bank's description (or as typed); null — none. */
-  readonly counterparty: string | null;
+  /** The stored merchant's match key; null — no merchant (no counterparty, no description of the bank). */
+  readonly merchantKey: string | null;
+  /** A text the key was taken from (the bank's description, or as typed); null — none. */
+  readonly sample: string | null;
   readonly currency: string;
   readonly count: number;
   /** The signed sum of their amounts, an exact decimal string (minus — expenses). */
@@ -38,8 +41,8 @@ export interface ReviewGroup {
    * 16) is asked with; null for the group without a merchant whose transactions have no description.
    */
   readonly counterparty: string | null;
-  /** The counterparties of the group: what selects its transactions. `none` — also those without a counterparty. */
-  readonly counterparties: readonly string[];
+  /** The stored merchant keys of the group: what selects its transactions. `none` — also those without a merchant. */
+  readonly merchantKeys: readonly string[];
   readonly none: boolean;
 }
 
@@ -59,12 +62,13 @@ export function groupReviewQueue(
     count: number;
     totals: Map<string, Money>;
     oldest: string;
-    byCounterparty: Map<string, number>;
+    keys: Set<string>;
+    bySample: Map<string, number>;
     none: boolean;
   }
   const groups = new Map<string, Acc>();
   for (const slice of slices) {
-    const merchant = slice.counterparty === null ? null : (shown.get(slice.counterparty) ?? null);
+    const merchant = slice.sample === null ? null : (shown.get(slice.sample) ?? null);
     const key = merchant?.id ?? NO_MERCHANT_GROUP;
     let acc = groups.get(key);
     if (!acc) {
@@ -73,7 +77,8 @@ export function groupReviewQueue(
         count: 0,
         totals: new Map(),
         oldest: slice.oldest,
-        byCounterparty: new Map(),
+        keys: new Set(),
+        bySample: new Map(),
         none: false,
       };
       groups.set(key, acc);
@@ -83,19 +88,16 @@ export function groupReviewQueue(
     const before = acc.totals.get(total.currency);
     acc.totals.set(total.currency, before ? before.plus(total) : total);
     if (slice.oldest < acc.oldest) acc.oldest = slice.oldest;
-    if (slice.counterparty === null) acc.none = true;
-    else
-      acc.byCounterparty.set(
-        slice.counterparty,
-        (acc.byCounterparty.get(slice.counterparty) ?? 0) + slice.count,
-      );
+    if (slice.merchantKey === null) acc.none = true;
+    else acc.keys.add(slice.merchantKey);
+    if (slice.sample !== null)
+      acc.bySample.set(slice.sample, (acc.bySample.get(slice.sample) ?? 0) + slice.count);
   }
   const out: ReviewGroup[] = [];
   for (const [key, acc] of groups) {
-    const counterparties = [...acc.byCounterparty.keys()].sort(byCodePoint);
+    const samples = [...acc.bySample.keys()].sort(byCodePoint);
     let top: string | null = null;
-    for (const c of counterparties)
-      if (top === null || acc.byCounterparty.get(c)! > acc.byCounterparty.get(top)!) top = c;
+    for (const c of samples) if (top === null || acc.bySample.get(c)! > acc.bySample.get(top)!) top = c;
     out.push({
       key,
       merchant: acc.merchant,
@@ -103,7 +105,7 @@ export function groupReviewQueue(
       totals: [...acc.totals.values()].sort((a, b) => byCodePoint(a.currency, b.currency)),
       oldest: acc.oldest,
       counterparty: top,
-      counterparties,
+      merchantKeys: [...acc.keys].sort(byCodePoint),
       none: acc.none,
     });
   }

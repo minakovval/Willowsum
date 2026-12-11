@@ -685,7 +685,7 @@ export const restoreTransactionRoute = defineRoute({
  * the exact decimal, never rounded on the server (AGENTS.md «Money»); the screen rounds it to the currency's minor
  * units half to even (domain-kernel `Money.toDisplayDecimal`, NFR-06 FR 2). Null only when no record has a rate.
  */
-const totalSchema = z.object({
+export const totalSchema = z.object({
   total: moneySchema.nullable(),
   /** «конвертовано»: some amount was in another currency. */
   converted: z.boolean(),
@@ -706,7 +706,7 @@ const totalSchema = z.object({
   noRateCount: z.number().int(),
 });
 
-const totalOut = (t: ListTotal): z.input<typeof totalSchema> => ({
+export const totalOut = (t: ListTotal): z.input<typeof totalSchema> => ({
   total: t.total === null ? null : t.total.toJSON(),
   converted: t.converted,
   approximate: t.approximate,

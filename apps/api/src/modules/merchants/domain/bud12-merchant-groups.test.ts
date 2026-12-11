@@ -28,15 +28,37 @@ describe("BUD-12@PoC FR 14 (server part): the queue grouped by merchant", () => 
     const groups = groupReviewQueue(
       [
         {
-          counterparty: "POS SILPO 1234",
+          merchantKey: "POS SILPO 1234",
+          sample: "POS SILPO 1234",
           currency: "UAH",
           count: 10,
           total: "-1000.10",
           oldest: "2026-11-03",
         },
-        { counterparty: "SILPO 0042 KYIV", currency: "UAH", count: 8, total: "-0.20", oldest: "2026-11-01" },
-        { counterparty: "SILPO 0042 KYIV", currency: "EUR", count: 1, total: "-0.1", oldest: "2026-11-05" },
-        { counterparty: "SHELL 77", currency: "EUR", count: 4, total: "-206.00", oldest: "2026-10-30" },
+        {
+          merchantKey: "SILPO 0042 KYIV",
+          sample: "SILPO 0042 KYIV",
+          currency: "UAH",
+          count: 8,
+          total: "-0.20",
+          oldest: "2026-11-01",
+        },
+        {
+          merchantKey: "SILPO 0042 KYIV",
+          sample: "SILPO 0042 KYIV",
+          currency: "EUR",
+          count: 1,
+          total: "-0.1",
+          oldest: "2026-11-05",
+        },
+        {
+          merchantKey: "SHELL 77",
+          sample: "SHELL 77",
+          currency: "EUR",
+          count: 4,
+          total: "-206.00",
+          oldest: "2026-10-30",
+        },
       ],
       shown,
     );
@@ -52,7 +74,8 @@ describe("BUD-12@PoC FR 14 (server part): the queue grouped by merchant", () => 
     expect(groups[0]).toMatchObject({
       key: SILPO.id,
       oldest: "2026-11-01",
-      counterparty: "POS SILPO 1234",
+      merchantKey: "POS SILPO 1234",
+      sample: "POS SILPO 1234",
       counterparties: ["POS SILPO 1234", "SILPO 0042 KYIV"],
       none: false,
     });
@@ -61,9 +84,30 @@ describe("BUD-12@PoC FR 14 (server part): the queue grouped by merchant", () => 
   it("BUD-12@PoC FR 14: transactions without a merchant are one bucket of their own (the web shows them as cards one by one, no group, owner 2026-11-26); equal groups — the oldest first", () => {
     const groups = groupReviewQueue(
       [
-        { counterparty: null, currency: "EUR", count: 2, total: "-3.00", oldest: "2026-11-09" },
-        { counterparty: "***", currency: "EUR", count: 1, total: "-1.00", oldest: "2026-11-02" },
-        { counterparty: "SHELL 77", currency: "EUR", count: 3, total: "-9.00", oldest: "2026-11-04" },
+        {
+          merchantKey: "none",
+          sample: null,
+          currency: "EUR",
+          count: 2,
+          total: "-3.00",
+          oldest: "2026-11-09",
+        },
+        {
+          merchantKey: "***",
+          sample: "***",
+          currency: "EUR",
+          count: 1,
+          total: "-1.00",
+          oldest: "2026-11-02",
+        },
+        {
+          merchantKey: "SHELL 77",
+          sample: "SHELL 77",
+          currency: "EUR",
+          count: 3,
+          total: "-9.00",
+          oldest: "2026-11-04",
+        },
       ],
       new Map([["SHELL 77", SHELL]]),
     );
@@ -75,7 +119,8 @@ describe("BUD-12@PoC FR 14 (server part): the queue grouped by merchant", () => 
       merchant: null,
       none: true,
       counterparties: ["***"],
-      counterparty: "***",
+      merchantKey: "***",
+      sample: "***",
     });
   });
 });

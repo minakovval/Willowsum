@@ -1,5 +1,6 @@
 import {
   groupReviewQueue,
+  normalizeDescription,
   NO_MERCHANT_GROUP,
   suggestGroupCategory,
   type GroupSuggestion,
@@ -10,7 +11,8 @@ import { shownMerchants, type MerchantsTx, type TransactionTextsPort } from "./m
 
 /**
  * BUD-12@PoC FR 14–16 (server part): «До розбору» in the mode «Мерчанти». Module transactions counts and sums the queue
- * in SQL by counterparty and currency; here those slices become one group per shown merchant (BUD-14 FR 1, FR 3), the
+ * in SQL by the merchant stored on the transaction (row D4) and currency; here those slices become one group per shown
+ * merchant (BUD-14 FR 1, FR 3), the
  * page's groups get their suggested category from module categorization (its port, wired in main.ts: categorization
  * depends on this module, not the other way), and a group's transaction ids are paged for the bulk actions that
  * confirm the group or change its category (FR 14, FR 16).
@@ -22,7 +24,7 @@ export interface TransactionCategoriesPort {
 }
 
 /**
- * At most this many counterparty × currency slices of the queue are grouped, and at most this many transactions of a
+ * At most this many merchant × currency slices of the queue are grouped, and at most this many transactions of a
  * page's groups are read for their suggested category — as the scan of the rules' «Показати» (BUD-14 FR 7). Beyond it
  * the answer says `truncated`.
  */
@@ -43,9 +45,9 @@ async function groupsOf(
   householdId: string,
 ): Promise<{ readonly groups: ReviewGroup[]; readonly truncated: boolean }> {
   const { slices, more } = await texts.reviewQueueSlices(householdId, REVIEW_SCAN_MAX);
-  const counterparties = slices.flatMap((s) => (s.counterparty === null ? [] : [s.counterparty]));
+  const samples = slices.flatMap((s) => (s.sample === null ? [] : [s.sample]));
   // A description seen for the first time has its merchant born, as on every read of merchants (GET /v1/merchants).
-  const shown: ReadonlyMap<string, Merchant> = await shownMerchants(tx, householdId, counterparties);
+  const shown: ReadonlyMap<string, Merchant> = await shownMerchants(tx, householdId, samples);
   return { groups: groupReviewQueue(slices, shown), truncated: more };
 }
 
@@ -62,23 +64,22 @@ export async function reviewGroups(
   const groupOf = new Map<string, string>();
   let none = false;
   for (const g of items) {
-    for (const c of g.counterparties) groupOf.set(c, g.key);
+    for (const k of g.merchantKeys) groupOf.set(k, g.key);
     none ||= g.none;
   }
   const members = new Map<string, string[]>(items.map((g) => [g.key, []]));
   let scanTruncated = false;
   if (items.length > 0) {
-    const counterparties = [...groupOf.keys()];
-    const byCounterparty = await texts.reviewQueueMembers(householdId, {
-      counterparties,
+    const byMerchant = await texts.reviewQueueMembers(householdId, {
+      merchantKeys: [...groupOf.keys()],
       none,
       after: null,
       limit: REVIEW_SCAN_MAX,
     });
-    scanTruncated = byCounterparty.more;
-    for (const m of byCounterparty.items)
+    scanTruncated = byMerchant.more;
+    for (const m of byMerchant.items)
       members
-        .get(m.counterparty === null ? NO_MERCHANT_GROUP : (groupOf.get(m.counterparty) ?? ""))
+        .get(m.merchantKey === null ? NO_MERCHANT_GROUP : (groupOf.get(m.merchantKey) ?? ""))
         ?.push(m.id);
   }
   const all = [...members.values()].flat();
@@ -107,19 +108,122 @@ export async function reviewGroupIds(
   groupKey: string,
   page: { readonly after: string | null; readonly limit: number },
 ): Promise<{ readonly ids: readonly string[]; readonly next: string | null } | null> {
-  if (groupKey !== NO_MERCHANT_GROUP) {
-    const merchant = (await tx.byIds(householdId, [groupKey])).get(groupKey);
-    if (!merchant || merchant.mergedInto !== null) return null;
-  }
-  const { groups } = await groupsOf(tx, texts, householdId);
-  const group = groups.find((g) => g.key === groupKey);
-  if (!group) return { ids: [], next: null };
+  const found = await findGroup(tx, texts, householdId, groupKey);
+  if (found === null) return null;
+  if (found.group === null) return { ids: [], next: null };
   const { items, more } = await texts.reviewQueueMembers(householdId, {
-    counterparties: group.counterparties,
-    none: group.none,
+    merchantKeys: found.group.merchantKeys,
+    none: found.group.none,
     after: page.after,
     limit: page.limit,
   });
   const ids = items.map((m) => m.id);
   return { ids, next: more ? ids[ids.length - 1]! : null };
+}
+
+/** The group `groupKey` of the queue: null — no such group (a merchant that joined another, or not the space's). */
+async function findGroup(
+  tx: MerchantsTx,
+  texts: TransactionTextsPort,
+  householdId: string,
+  groupKey: string,
+): Promise<{ readonly group: ReviewGroup | null } | null> {
+  if (groupKey !== NO_MERCHANT_GROUP) {
+    const merchant = (await tx.byIds(householdId, [groupKey])).get(groupKey);
+    if (!merchant || merchant.mergedInto !== null) return null;
+  }
+  const { groups } = await groupsOf(tx, texts, householdId);
+  return { group: groups.find((g) => g.key === groupKey) ?? null };
+}
+
+/**
+ * Where the name of a group «Чому <мерчант>» comes from: `merchant_merge` — the merchant others were joined into by «Об'єднати
+ * з…» (BUD-14 FR 3); `merchant_rule` — the user renamed the merchant (its name is not the one its descriptions give);
+ * else the text it was cleaned from: the bank's original description (`bank_description`) or the counterparty
+ * (`counterparty`).
+ */
+export type NameSource = "bank_description" | "counterparty" | "merchant_rule" | "merchant_merge";
+
+export interface ReviewGroupText {
+  /** A distinct original description of the group's queued transactions. */
+  readonly text: string;
+  readonly count: number;
+  /** Where the name is in the text (code units, `end` excluded) — the highlighted match; null — none found. */
+  readonly match: { readonly start: number; readonly end: number } | null;
+}
+
+export interface ReviewGroupExplanation {
+  readonly nameSource: NameSource;
+  readonly texts: readonly ReviewGroupText[];
+  /** There are more distinct descriptions than the list holds. */
+  readonly moreTexts: boolean;
+}
+
+/** The span of `name` in `text`, ignoring case; null — it is not written there as is (cleaning changed it). */
+function matchOf(text: string, name: string): { start: number; end: number } | null {
+  if (name === "") return null;
+  const start = text.toLocaleLowerCase("uk").indexOf(name.toLocaleLowerCase("uk"));
+  // Lower-casing may change the length of a text (rare); then no match is shown rather than a wrong one.
+  if (start < 0 || text.toLocaleLowerCase("uk").length !== text.length) return null;
+  return { start, end: start + name.length };
+}
+
+/**
+ * BUD-12 FR 14 «Чому <мерчант>»: the source of the group's name and all the distinct original descriptions of its queued
+ * transactions with how many each has. Null — no such group; a group with nothing in the queue — empty texts.
+ */
+export async function reviewGroupExplanation(
+  tx: MerchantsTx,
+  texts: TransactionTextsPort,
+  householdId: string,
+  groupKey: string,
+): Promise<ReviewGroupExplanation | null> {
+  const found = await findGroup(tx, texts, householdId, groupKey);
+  if (found === null) return null;
+  if (found.group === null) return { nameSource: "bank_description", texts: [], moreTexts: false };
+  const { group } = found;
+  const listed = await texts.reviewQueueTexts(householdId, {
+    merchantKeys: group.merchantKeys,
+    none: group.none,
+  });
+  const merchant = group.merchant;
+  const named = (text: string) => normalizeDescription(text);
+  let nameSource: NameSource;
+  if (merchant !== null && group.merchantKeys.some((k) => k !== merchant.key)) nameSource = "merchant_merge";
+  else if (merchant !== null && !listed.texts.some((t) => named(t.text)?.name === merchant.name))
+    nameSource = "merchant_rule";
+  else {
+    const bySource = new Map<string, number>();
+    for (const t of listed.texts) bySource.set(t.source, (bySource.get(t.source) ?? 0) + t.count);
+    nameSource =
+      (bySource.get("counterparty") ?? 0) > (bySource.get("bank_description") ?? 0)
+        ? "counterparty"
+        : "bank_description";
+  }
+  return {
+    nameSource,
+    texts: listed.texts.map((t) => ({
+      text: t.text,
+      count: t.count,
+      match:
+        merchant === null
+          ? null
+          : (matchOf(t.text, merchant.name) ?? matchOf(t.text, named(t.text)?.name ?? "")),
+    })),
+    moreTexts: listed.more,
+  };
+}
+
+/**
+ * BUD-12 FR 14: how many queued transactions «Запам'ятати: <мерчант> → <категорія>» will confirm at once — all those of
+ * the group in the queue; a transaction already reviewed is never counted. Null — no such group.
+ */
+export async function reviewGroupRuleCount(
+  tx: MerchantsTx,
+  texts: TransactionTextsPort,
+  householdId: string,
+  groupKey: string,
+): Promise<number | null> {
+  const found = await findGroup(tx, texts, householdId, groupKey);
+  return found === null ? null : (found.group?.count ?? 0);
 }
