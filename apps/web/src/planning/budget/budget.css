@@ -120,6 +120,8 @@
   font-size: var(--ws-text-body-sm-size);
   font-weight: 600;
   text-transform: none;
+  /* A group name with no spaces breaks inside the cell instead of widening the card (PR 1464, long-text check). */
+  overflow-wrap: anywhere;
 }
 
 .bud-name {

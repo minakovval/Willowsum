@@ -249,6 +249,14 @@ beforeEach(() => {
   resetAuthState();
 });
 
+/** CMP-60@PoC AC3: «Показати закриті» is a group of the «Фільтри» panel; the list changes on «Застосувати». */
+function showClosed() {
+  fireEvent.click(screen.getByRole("button", { name: /^Фільтри/ }));
+  const dialog = screen.getByRole("dialog", { name: "Фільтри" });
+  fireEvent.click(within(dialog).getByRole("option", { name: "Показати закриті" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Застосувати" }));
+}
+
 describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
   it("FIN-01@PoC AC5: groups «Готівкові» and «Кредитні»; each row shows institution, currency, balance in the profile currency with the account's own amount under it, last update and source", async () => {
     renderAt("#/money/accounts", api([current, hryvnia, card]).client);
@@ -469,10 +477,11 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(document.querySelectorAll(".accounts-subrow")).toHaveLength(0);
   });
 
-  it("GRID-00@PoC FR 32: the list's settings icon «Параметри» stands in the toolbar right above the list it configures, not in the page header or the shell menu", async () => {
+  it("GRID-00@PoC FR 32, CMP-60@PoC AC3: the list's controls («Фільтри» with «Показати закриті») stand in the toolbar right above the list, not in the page header or the shell menu; no «Параметри» button", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
-    const options = screen.getByRole("button", { name: "Параметри" });
+    expect(screen.queryByRole("button", { name: "Параметри" })).toBeNull();
+    const options = screen.getByRole("button", { name: /^Фільтри/ });
     const toolbar = options.closest(".accounts-toolbar")!;
     expect(toolbar).toBeTruthy();
     expect(toolbar.parentElement!.classList.contains("accounts-grid")).toBe(true);
@@ -522,41 +531,40 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(plain(group("Готівкові").textContent)).toContain("1 активний рахунок");
   });
 
-  it("FIN-01@PoC FR 22: closed accounts appear only through «Параметри» → «Показати закриті», marked «Закритий»", async () => {
+  it("FIN-01@PoC FR 22: closed accounts appear only through «Фільтри» → «Показати закриті», marked «Закритий»", async () => {
     const { client, queries } = api([current, closed]);
     renderAt("#/money/accounts", client);
     await screen.findByText("Щоденний");
     expect(screen.queryByText("Старий")).toBeNull();
-    const options = screen.getByRole("button", { name: "Параметри" });
-    expect(options.getAttribute("aria-haspopup")).toBe("menu");
-    fireEvent.click(options);
-    const item = screen.getByRole("menuitemcheckbox", { name: "Показати закриті" });
-    expect(item.getAttribute("aria-checked")).toBe("false");
-    fireEvent.click(item);
+    const options = screen.getByRole("button", { name: /^Фільтри/ });
+    expect(options.getAttribute("aria-haspopup")).toBe("dialog");
+    showClosed();
     await screen.findByText("Старий");
     expect(within(rowOf("Старий")).getByText("Закритий")).toBeTruthy();
     expect(queries.some((q) => q.includes("includeClosed=true"))).toBe(true);
-    // Focus returns to the button that opened the menu (GRID-02 FR 9).
+    // It is an applied filter: «Фільтри · 1» and the chip «Показати закриті ×»; the focus is back on the button.
+    expect(plain(options.textContent)).toBe("Фільтри · 1");
+    expect(screen.getByRole("button", { name: "Прибрати фільтр: Показ — Показати закриті" })).toBeTruthy();
     expect(document.activeElement).toBe(options);
     fireEvent.click(options);
     expect(
-      screen.getByRole("menuitemcheckbox", { name: "Показати закриті" }).getAttribute("aria-checked"),
+      within(screen.getByRole("dialog", { name: "Фільтри" }))
+        .getByRole("option", { name: "Показати закриті" })
+        .getAttribute("aria-selected"),
     ).toBe("true");
   });
 
   it("FIN-01@PoC «Стани інтерфейсу»: with «Показати закриті» and no closed accounts the list says «Закритих рахунків немає»", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
-    fireEvent.click(screen.getByRole("button", { name: "Параметри" }));
-    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Показати закриті" }));
+    showClosed();
     expect(await screen.findByText("Закритих рахунків немає")).toBeTruthy();
   });
 
-  it("FIN-01@PoC FR 22: when every account is closed, «Параметри» → «Показати закриті» still reaches them", async () => {
+  it("FIN-01@PoC FR 22: when every account is closed, «Фільтри» → «Показати закриті» still reaches them", async () => {
     renderAt("#/money/accounts", api([closed], summary({ total: null, breakdown: [], rate: null })).client);
     await waitFor(() => expect(document.querySelector(".accounts-loading")).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Параметри" }));
-    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Показати закриті" }));
+    showClosed();
     expect(await screen.findByText("Старий")).toBeTruthy();
     expect(within(rowOf("Старий")).getByText("Закритий")).toBeTruthy();
     // Closed accounts are not «no accounts yet».
@@ -752,31 +760,23 @@ describe("GRID-02@PoC «Рахунки» page grid", () => {
       .map((th) => plain(th.textContent).replace(/[↕▲▼]/g, ""));
     expect(heads).toEqual(["Рахунок", "Тип", "Валюта", "Джерело", "Баланс, EUR"]);
     expect(screen.queryByRole("button", { name: /Колонки/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Параметри" }));
-    expect(screen.getAllByRole("menuitemcheckbox").map((i) => plain(i.textContent))).toEqual([
-      "Показати закриті",
-    ]);
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    expect(screen.queryByRole("menu")).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Параметри" }));
+    expect(screen.queryByRole("button", { name: "Параметри" })).toBeNull();
   });
 
-  it("FIN-12@PoC AC19: «Параметри» above the table offers «Показати закриті» and no «Змінити порядок»; the page header has no «…» button", async () => {
+  it("FIN-12@PoC AC19, CMP-60@PoC AC3: the toolbar above the table has the search and «Фільтри» (its panel offers «Показати закриті» and no «Змінити порядок»), no «Параметри»; the page header has no «…» button", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
-    const options = screen.getByRole("button", { name: "Параметри" });
-    // «Параметри» stands above the table it configures.
-    const toolbar = options.closest(".accounts-toolbar")!;
+    const filters = screen.getByRole("button", { name: /^Фільтри/ });
+    // The toolbar stands above the table it configures.
+    const toolbar = filters.closest(".accounts-toolbar")!;
     expect(toolbar.nextElementSibling?.querySelector(".accounts-table")).toBeTruthy();
-    fireEvent.click(options);
-    const menu = screen.getByRole("menu");
-    const items = (["menuitem", "menuitemcheckbox", "menuitemradio"] as const)
-      .flatMap((role) => within(menu).queryAllByRole(role))
-      .map((i) => plain(i.textContent));
-    expect(items).toEqual(["Показати закриті"]);
-    expect(within(menu).queryByText(/Змінити порядок/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Параметри" })).toBeNull();
+    fireEvent.click(filters);
+    const panel = screen.getByRole("dialog", { name: "Фільтри" });
+    expect(within(panel).getByRole("option", { name: "Показати закриті" })).toBeTruthy();
+    expect(within(panel).queryByText(/Змінити порядок/)).toBeNull();
     expect(screen.queryByText(/Змінити порядок/)).toBeNull();
-    fireEvent.keyDown(menu, { key: "Escape" });
+    fireEvent.keyDown(panel, { key: "Escape" });
     // No «…» (more actions) in the page header: only its two named actions.
     const head = heading().closest(".accounts-head")!;
     const controls = [...head.querySelectorAll("a, button")];

@@ -247,6 +247,7 @@
   display: flex;
   align-items: center;
   gap: var(--ws-space-3);
+  min-inline-size: 0;
 }
 
 .accounts-name {
@@ -254,6 +255,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ws-space-1) var(--ws-space-2);
+  min-inline-size: 0;
+}
+
+/* A name with no spaces breaks inside the cell instead of widening the page (PR 1464, long-text check). */
+.accounts-name strong {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 
 .accounts-tile {
