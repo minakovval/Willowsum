@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nGR0su8p653XICRdFr1Eb4YQuiuraFBs8zWniR9e46s='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-agxoW4VanuBkpyhT3vdt/QUGX/lCogNaha3tBSTHPrg='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -401,7 +401,7 @@ const askSt = (key) => `<p class="ans askst" data-ask="ask:${esc(key)}" hidden><
     5: "Немає відкритих проблем про гроші чи втрату даних, і перевірка журналу операцій чиста",
     6: "Базу можна зберегти в файл і відновити з нього",
   };
-  const WHO = { done: ["good", "виконано"], owner: ["warn", "на вас"], agents: ["idle", "на агентах"] };
+  const WHO = { done: ["good", "виконано"], sent: ["now", "надіслано"], owner: ["warn", "на вас"], agents: ["idle", "на агентах"] };
   const SETUP = `<details class="qc"><summary><span class="qtitle">Підготовка комп'ютера (один раз, macOS, ≈ 20 хв)</span></summary><div class="qbody"><ol>
 <li>Встановіть Node.js 22 або 24 (LTS) з ${go("https://nodejs.org", "nodejs.org", true)} — це не обов'язково знати, просто інсталятор.</li>
 <li>Встановіть і запустіть Docker Desktop — у ньому працює база застосунку.</li>
@@ -426,9 +426,11 @@ ${logged(f.logged)}${send("card", { rel: f.key, name: f.name, key: `card:${f.key
     poc: (f) => { const how = new Map(f.items.map((a) => [a.cond, a]));
       const how1 = (a) => (COND[a.cond] ? COND[a.cond](a) : `<p>${go(f.href, "Як виконати — у картці PoC", true)}</p>`);
       const row = (c) => `<span class="chip ${WHO[c.who]?.[0] ?? "idle"}">${WHO[c.who]?.[1] ?? ""}</span> <span class="pt"><b>${esc(c.cond)}.</b> ${esc(PLAIN[c.cond] ?? c.what)}${c.who === "done" ? "" : ` <small>${esc(c.status)}</small>`}</span>`;
+      // once conditions 2 and 4 are sent or done, the scenario answers are in: their block starts closed (owner, 2026-12-11)
+      const sentAll = (f.all ?? []).filter((c) => c.cond === "2" || c.cond === "4").length === 2 && (f.all ?? []).filter((c) => c.cond === "2" || c.cond === "4").every((c) => c.who === "sent" || c.who === "done");
       const seen = new Set((f.all ?? []).map((c) => c.cond)), all = [...(f.all ?? []), ...f.items.filter((a) => !seen.has(a.cond)).map((a) => ({ cond: a.cond, what: a.what, who: "owner", status: "" }))];
       return `<ul class="pocall">${all.map((c) => (how.has(c.cond) ? `<li><details class="cond" data-shut="1" data-fold="p:${esc(c.cond)}"><summary>${row(c)}</summary>${how1(how.get(c.cond))}</details></li>` : `<li>${row(c)}</li>`)).join("")}</ul>
-${f.scenarios.length && f.items.some((a) => a.cond === "2" || a.cond === "4") ? `<details class="qc" open><summary><span class="qtitle">Сценарії приймання 1–${f.scenarios.length}: відповісти «так» / «ні»</span></summary><div class="qbody">
+${f.scenarios.length && f.items.some((a) => a.cond === "2" || a.cond === "4") ? `<details class="qc"${sentAll ? "" : " open"}><summary><span class="qtitle">Сценарії приймання 1–${f.scenarios.length}: ${sentAll ? "відповіді надіслано, чекає ведучого" : "відповісти «так» / «ні»"}</span></summary><div class="qbody">
 ${send("scen", {}, f.scenarios.map((x) => `<div class="scn" data-n="${x.n}" data-name="${esc(x.name)}" data-key="scen:poc:${x.n}"><b>${x.n}. ${esc(x.name)}</b><small>${esc(x.src)}</small><details><summary>Кроки і коли «так»</summary><p>${esc(x.steps)}</p><p><b>Так, коли:</b> ${esc(x.yes)}</p></details>${yn(`s${x.n}`, ["так", "Так"], ["ні", "Ні, бо…"])}<textarea placeholder="Для «ні» — що не так (обов'язково)"></textarea></div>`).join(""), "Надіслати відповіді")}
 <small>Можна надіслати лише ті сценарії, які вже пройшли; решту — пізніше.</small></div></details>` : ""}`; },
     rest: () => `<div class="act">${go("#q", "Усі питання")}</div>`,

@@ -57,8 +57,10 @@ export const EXIT_CONDITIONS = [
  * - nothing covered and no PR of the rows → «не розпочато»;
  * - all covered and no manual part → «виконано»; otherwise «у роботі» (`manualLeft` when only the manual part is left).
  * `coverage`: req-check coverage JSON or null; `tags`: tag names or null (not read).
+ * `confirmed`: the owner's confirmations, `[{ n, at: "YYYY-MM-DD", issue }]` (docs/plans/poc-exit-confirmed.json): a confirmed
+ * condition is «виконано», source «підтвердив власник DD.MM (#N)»; the tag still wins.
  */
-export function exitChecklist({ coverage, records, tags }) {
+export function exitChecklist({ coverage, records, tags, confirmed = [] }) {
   const exitTag = tags ? tags.includes(EXIT_TAG) : null;
   const byId = new Map((coverage?.features ?? []).map((x) => [x.id, x]));
   const conditions = EXIT_CONDITIONS.map((c) => {
@@ -71,9 +73,13 @@ export function exitChecklist({ coverage, records, tags }) {
     let status;
     let basis;
     let manualLeft = false;
+    const own = (confirmed ?? []).find((x) => x.n === c.n);
     if (exitTag) {
       status = "виконано";
       basis = `тег \`${EXIT_TAG}\``;
+    } else if (own) {
+      status = "виконано";
+      basis = `підтвердив власник ${own.at.slice(8, 10)}.${own.at.slice(5, 7)} (#${own.issue})`;
     } else if (c.ids.length === 0 || !coverage || missing.length) {
       status = "вручну";
     } else if (covered === 0 && prs.length === 0) {
