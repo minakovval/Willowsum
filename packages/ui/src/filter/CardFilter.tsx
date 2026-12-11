@@ -22,7 +22,7 @@ export interface CardFilterSection {
   readonly options: readonly CardFilterOption[];
 }
 
-export interface CardFilterProps {
+export interface CardFilterBaseProps {
   /** The number of chosen values: «Фільтри · N»; 0 — «Фільтри». */
   count: number;
   sections: readonly CardFilterSection[];
@@ -33,15 +33,19 @@ export interface CardFilterProps {
   /** «Показано N з M» in the menu foot. */
   shown: number;
   all: number;
-  /**
-   * The chips of the chosen values, as in the `FilterBar`: in a `ListPanelTemplate` they stand in the row under the panel
-   * («Скинути все» last), otherwise after the button. Without them the consumer draws `CardFilterChips` itself.
-   */
-  chips?: readonly FilterChipItem[] | undefined;
-  /** «×» of a chip: removes that one value. */
-  onRemove?: ((id: string) => void) | undefined;
   className?: string | undefined;
 }
+
+/**
+ * The chips of the chosen values, as in the `FilterBar`: in a `ListPanelTemplate` they stand in the row under the panel
+ * («Скинути все» last), otherwise after the button. `chips` and `onRemove` go together («×» of a chip removes that one
+ * value); without both the consumer draws `CardFilterChips` itself.
+ */
+export type CardFilterProps = CardFilterBaseProps &
+  (
+    | { chips?: undefined; onRemove?: undefined }
+    | { chips: readonly FilterChipItem[]; onRemove: (id: string) => void }
+  );
 
 /**
  * CMP-32@PoC variant «у картці» (FR 8, AC 10): the filter of one card or table. The same button «Фільтри · N» as the

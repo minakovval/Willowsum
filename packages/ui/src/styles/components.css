@@ -1433,6 +1433,9 @@
   background: var(--ws-surface-200);
   color: var(--ws-ink);
   cursor: text;
+  /* The hidden measuring copy of the value (`.ws-field-probe`, as wide as the whole text) stays inside the box: a long value must not widen the page. */
+  position: relative;
+  overflow: clip;
   transition: border-color var(--ws-duration-interaction) var(--ws-easing-out);
 }
 
@@ -4300,12 +4303,14 @@ button.ws-stepper-step[aria-disabled="true"] {
   align-items: center;
 }
 
-/* CMP-72@PoC: PeriodPicker — one 32 px group (as the buttons and fields of the row), 1 px border-control, radius 8, surface-200; the visible controls are 32 px, each hit area is 44 px (a pseudo-element, not the height). */
+/* CMP-72@PoC: PeriodPicker — one 36 px group (the same visible height as the search and «Фільтри · N»; lead decision 2026-12-11), 1 px border-control, radius 8, surface-200; the visible controls are 36 px, each hit area is 44 px (a pseudo-element, not the height). */
 .ws-period-picker {
   position: relative;
   display: inline-flex;
+  max-inline-size: 100%;
+  min-inline-size: 0;
   align-items: stretch;
-  block-size: var(--ws-space-6);
+  block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
   border: 1px solid var(--ws-border-control);
   border-radius: var(--ws-radius-md);
   background: var(--ws-surface-200);
@@ -4313,6 +4318,7 @@ button.ws-stepper-step[aria-disabled="true"] {
 
 .ws-period-current {
   display: inline-flex;
+  min-inline-size: 0;
   align-items: stretch;
   border-inline-start: 1px solid var(--ws-line);
   padding-inline: var(--ws-space-1);
@@ -4320,7 +4326,7 @@ button.ws-stepper-step[aria-disabled="true"] {
 
 .ws-period-current .ws-icon-button {
   position: relative;
-  inline-size: var(--ws-space-6);
+  inline-size: calc(var(--ws-touch-target) - var(--ws-space-2));
   block-size: 100%;
   min-inline-size: 0;
   min-block-size: 0;
@@ -4346,7 +4352,7 @@ button.ws-stepper-step[aria-disabled="true"] {
   transform: translate(-50%, -50%);
 }
 
-/* CMP-72@PoC, budget mode («Бюджет»): arrows 32 px without a border, the period button 32 px high with a 1 px border-control; the hit area of each of the three stays 44 px. */
+/* CMP-72@PoC, budget mode («Бюджет»): arrows 36 px without a border, the period button 36 px high with a 1 px border-control; the hit area of each of the three stays 44 px. */
 .ws-period-picker--budget {
   border: 0;
   background: transparent;
@@ -4360,15 +4366,15 @@ button.ws-stepper-step[aria-disabled="true"] {
 
 .ws-period-picker--budget .ws-period-current .ws-icon-button {
   position: relative;
-  inline-size: var(--ws-space-6);
-  block-size: var(--ws-space-6);
+  inline-size: calc(var(--ws-touch-target) - var(--ws-space-2));
+  block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
   min-inline-size: 0;
   min-block-size: 0;
 }
 
 .ws-period-picker--budget .ws-period-button {
   position: relative;
-  block-size: var(--ws-space-6);
+  block-size: calc(var(--ws-touch-target) - var(--ws-space-2));
   border: 1px solid var(--ws-border-control);
   border-radius: var(--ws-radius-md);
   background: var(--ws-surface-200);
@@ -4398,6 +4404,7 @@ button.ws-stepper-step[aria-disabled="true"] {
 .ws-period-control {
   position: relative;
   display: flex;
+  min-inline-size: 0;
 }
 
 .ws-period-button {
@@ -4406,6 +4413,8 @@ button.ws-stepper-step[aria-disabled="true"] {
   gap: var(--ws-space-2);
   position: relative;
   block-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   padding-inline: var(--ws-space-3);
   border: 0;
   background: transparent;
@@ -4413,6 +4422,14 @@ button.ws-stepper-step[aria-disabled="true"] {
   font: inherit;
   font-weight: 500;
   cursor: pointer;
+}
+
+/* A long period name is one line with an ellipsis; the full name is the button's accessible name. */
+.ws-period-button > span:not(.ws-icon) {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ws-period-button:focus-visible,

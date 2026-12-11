@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { createAuthClient } from "../auth/api.ts";
@@ -283,5 +286,18 @@ describe("CMP-60@PoC AC1, CMP-32@PoC AC4: the panel above the accounts list (boa
     });
     expect(toolbar().contains(row)).toBe(false);
     expect(row.lastElementChild!.textContent).toBe("Скинути все");
+  });
+});
+
+describe("FIN-01@PoC FR 23 long texts (PR 1464, 1280 px check)", () => {
+  it("FIN-01@PoC FR 23: an account name with no spaces breaks inside its cell instead of widening the page", () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "accounts.css"), "utf8");
+    const rule = (selector: string) =>
+      css.match(
+        new RegExp(`(?:^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`),
+      )?.[1] ?? "";
+    expect(rule(".accounts-name strong")).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(rule(".accounts-name")).toMatch(/min-inline-size:\s*0/);
+    expect(rule(".accounts-name-cell")).toMatch(/min-inline-size:\s*0/);
   });
 });

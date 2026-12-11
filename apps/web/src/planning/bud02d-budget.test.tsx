@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -659,5 +662,12 @@ describe("CMP-72@PoC: the period picker on «Бюджет»", () => {
     expect(screen.getByRole("button", { name: "Наступний місяць" }).getAttribute("aria-disabled")).toBe(
       "true",
     );
+  });
+});
+
+describe("BUD-02@PoC d) long texts (PR 1464, 1280 px check)", () => {
+  it("CMP-32@PoC AC10: a group name with no spaces breaks inside its cell instead of widening the card «Категорії»", () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "budget", "budget.css"), "utf8");
+    expect(/\.bud-group th \{[^}]*overflow-wrap:\s*anywhere/.test(css)).toBe(true);
   });
 });
