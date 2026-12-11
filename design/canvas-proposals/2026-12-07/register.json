@@ -1,6 +1,51 @@
 {
   "batch": "2026-12-07",
-  "items": {},
+  "items": {
+    "RuleButtons.dc.html": {
+      "status": "злито",
+      "link": "#1468"
+    },
+    "RuleDate.dc.html": {
+      "status": "злито",
+      "link": "#1463"
+    },
+    "RuleFilters.dc.html": {
+      "status": "злито",
+      "link": "#1464"
+    },
+    "RuleIcons.dc.html": {
+      "status": "злито",
+      "link": "#1461, #1471"
+    },
+    "RuleType.dc.html": {
+      "status": "злито",
+      "link": "#1470"
+    },
+    "ScreenBudget.dc.html": {
+      "status": "злито",
+      "link": "#1489, #1491"
+    },
+    "ScreenGoals.dc.html": {
+      "status": "злито",
+      "link": "#1487"
+    },
+    "ScreenReview.dc.html": {
+      "status": "злито",
+      "link": "#1494, #1508, #1503, #1515"
+    },
+    "ScreenSettings.dc.html": {
+      "status": "злито",
+      "link": "#1466"
+    },
+    "ScreenTransactions.dc.html": {
+      "status": "злито",
+      "link": "#1485, #1526"
+    },
+    "RuleNav.dc.html": {
+      "status": "не почато",
+      "link": "#1473 (частина 1; частина 2 лишається)"
+    }
+  },
   "rules": {},
   "extra": []
 }
