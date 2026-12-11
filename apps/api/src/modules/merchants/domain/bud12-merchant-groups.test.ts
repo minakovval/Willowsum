@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupReviewQueue, NO_MERCHANT_GROUP, suggestGroupCategory, type Merchant } from "./index.ts";
+import { groupReviewQueue, suggestGroupCategory, type Merchant } from "./index.ts";
 
 /**
  * BUD-12@PoC FR 14–16 (server part): «До розбору» in the mode «Мерчанти» — pure rules of the groups. Names and amounts
@@ -25,7 +25,7 @@ describe("BUD-12@PoC FR 14 (server part): the queue grouped by merchant", () => 
       ["SILPO 0042 KYIV", SILPO],
       ["SHELL 77", SHELL],
     ]);
-    const groups = groupReviewQueue(
+    const { groups } = groupReviewQueue(
       [
         {
           merchantKey: "POS SILPO 1234",
@@ -62,7 +62,7 @@ describe("BUD-12@PoC FR 14 (server part): the queue grouped by merchant", () => 
       ],
       shown,
     );
-    expect(groups.map((g) => [g.merchant?.name, g.count])).toEqual([
+    expect(groups.map((g) => [g.merchant.name, g.count])).toEqual([
       ["Сільпо", 19],
       ["Shell", 4],
     ]);
@@ -74,32 +74,16 @@ describe("BUD-12@PoC FR 14 (server part): the queue grouped by merchant", () => 
     expect(groups[0]).toMatchObject({
       key: SILPO.id,
       oldest: "2026-11-01",
-      merchantKey: "POS SILPO 1234",
-      sample: "POS SILPO 1234",
-      counterparties: ["POS SILPO 1234", "SILPO 0042 KYIV"],
-      none: false,
+      merchantKeys: ["POS SILPO 1234", "SILPO 0042 KYIV"],
+      counterparty: "POS SILPO 1234",
     });
   });
 
-  it("BUD-12@PoC FR 14: transactions without a merchant are one bucket of their own (the web shows them as cards one by one, no group, owner 2026-11-26); equal groups — the oldest first", () => {
-    const groups = groupReviewQueue(
+  it("BUD-12@PoC FR 14: transactions without a merchant form no group (no «Без мерчанта», owner 2026-11-26): they are only counted and summed apart; equal groups — the oldest first", () => {
+    const { groups, ungrouped } = groupReviewQueue(
       [
-        {
-          merchantKey: "none",
-          sample: null,
-          currency: "EUR",
-          count: 2,
-          total: "-3.00",
-          oldest: "2026-11-09",
-        },
-        {
-          merchantKey: "***",
-          sample: "***",
-          currency: "EUR",
-          count: 1,
-          total: "-1.00",
-          oldest: "2026-11-02",
-        },
+        { merchantKey: null, sample: null, currency: "EUR", count: 2, total: "-3.00", oldest: "2026-11-09" },
+        { merchantKey: null, sample: null, currency: "UAH", count: 1, total: "10.10", oldest: "2026-11-01" },
         {
           merchantKey: "SHELL 77",
           sample: "SHELL 77",
@@ -108,20 +92,30 @@ describe("BUD-12@PoC FR 14 (server part): the queue grouped by merchant", () => 
           total: "-9.00",
           oldest: "2026-11-04",
         },
+        {
+          merchantKey: "SILPO",
+          sample: "SILPO",
+          currency: "EUR",
+          count: 3,
+          total: "-9.00",
+          oldest: "2026-11-02",
+        },
       ],
-      new Map([["SHELL 77", SHELL]]),
+      new Map([
+        ["SHELL 77", SHELL],
+        ["SILPO", SILPO],
+      ]),
     );
     expect(groups.map((g) => [g.key, g.count, g.oldest])).toEqual([
-      [NO_MERCHANT_GROUP, 3, "2026-11-02"],
+      [SILPO.id, 3, "2026-11-02"],
       [SHELL.id, 3, "2026-11-04"],
     ]);
-    expect(groups[0]).toMatchObject({
-      merchant: null,
-      none: true,
-      counterparties: ["***"],
-      merchantKey: "***",
-      sample: "***",
-    });
+    expect(groups.some((g) => (g.key as string) === "none")).toBe(false);
+    expect(ungrouped.count).toBe(3);
+    expect(ungrouped.totals.map((m) => m.toJSON())).toEqual([
+      { amount: "-3", currency: "EUR" },
+      { amount: "10.1", currency: "UAH" },
+    ]);
   });
 });
 

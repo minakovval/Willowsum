@@ -8,9 +8,6 @@ import type { Merchant } from "./merchant.ts";
  * its own).
  */
 
-/** The key of the group of queued transactions that have no merchant (no counterparty, or nothing left of it). */
-export const NO_MERCHANT_GROUP = "none";
-
 /** The queued transactions of one stored merchant in one currency, as module transactions counts them. */
 export interface QueueSlice {
   /** The stored merchant's match key; null — no merchant (no counterparty, no description of the bank). */
@@ -26,10 +23,10 @@ export interface QueueSlice {
 }
 
 export interface ReviewGroup {
-  /** The merchant's id, or `NO_MERCHANT_GROUP`. */
+  /** The merchant's id. */
   readonly key: string;
-  /** The merchant shown; null — the group of transactions without one. */
-  readonly merchant: Merchant | null;
+  /** The merchant shown. */
+  readonly merchant: Merchant;
   /** FR 14, FR 15: how many transactions of the queue the group has. */
   readonly count: number;
   /** FR 14 «сума»: the signed sum per currency, by currency code; exact (never rounded here). */
@@ -38,38 +35,60 @@ export interface ReviewGroup {
   readonly oldest: string;
   /**
    * The group's most frequent original description (ties — the first by code point): what «Часто для <мерчанта>» (FR
-   * 16) is asked with; null for the group without a merchant whose transactions have no description.
+   * 16) is asked with; null when its transactions have no description.
    */
   readonly counterparty: string | null;
-  /** The stored merchant keys of the group: what selects its transactions. `none` — also those without a merchant. */
+  /** The stored merchant keys of the group: what selects its transactions. */
   readonly merchantKeys: readonly string[];
-  readonly none: boolean;
+}
+
+/**
+ * BUD-12@PoC FR 14 (owner decision 2026-11-26): transactions without a merchant are not grouped — there is no «Без
+ * мерчанта» group; the mode shows them after the groups as single cards.
+ */
+export interface UngroupedQueue {
+  readonly count: number;
+  /** The signed sum per currency, by currency code; exact. */
+  readonly totals: readonly Money[];
+}
+
+export interface GroupedQueue {
+  readonly groups: ReviewGroup[];
+  readonly ungrouped: UngroupedQueue;
 }
 
 const byCodePoint = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * FR 14: the groups of the queue — one per shown merchant, one for the transactions without a merchant — with count,
- * sums per currency and the oldest date. Order: the largest first (the mode is there for the large groups, FR 14),
+ * FR 14: the groups of the queue — one per shown merchant; the transactions without a merchant form no group and are
+ * only counted and summed (`ungrouped`) — with count, sums per currency and the oldest date. Order: the largest first (the mode is there for the large groups, FR 14),
  * then the oldest first (the queue's order, FR 2), then by name and key, so a page never shifts on equal groups.
  */
 export function groupReviewQueue(
   slices: readonly QueueSlice[],
   shown: ReadonlyMap<string, Merchant>,
-): ReviewGroup[] {
+): GroupedQueue {
   interface Acc {
-    merchant: Merchant | null;
+    merchant: Merchant;
     count: number;
     totals: Map<string, Money>;
     oldest: string;
     keys: Set<string>;
     bySample: Map<string, number>;
-    none: boolean;
   }
   const groups = new Map<string, Acc>();
+  let ungroupedCount = 0;
+  const ungroupedTotals = new Map<string, Money>();
   for (const slice of slices) {
     const merchant = slice.sample === null ? null : (shown.get(slice.sample) ?? null);
-    const key = merchant?.id ?? NO_MERCHANT_GROUP;
+    if (merchant === null) {
+      ungroupedCount += slice.count;
+      const t = Money.of(slice.total, slice.currency);
+      const b = ungroupedTotals.get(t.currency);
+      ungroupedTotals.set(t.currency, b ? b.plus(t) : t);
+      continue;
+    }
+    const key = merchant.id;
     let acc = groups.get(key);
     if (!acc) {
       acc = {
@@ -79,7 +98,6 @@ export function groupReviewQueue(
         oldest: slice.oldest,
         keys: new Set(),
         bySample: new Map(),
-        none: false,
       };
       groups.set(key, acc);
     }
@@ -88,8 +106,7 @@ export function groupReviewQueue(
     const before = acc.totals.get(total.currency);
     acc.totals.set(total.currency, before ? before.plus(total) : total);
     if (slice.oldest < acc.oldest) acc.oldest = slice.oldest;
-    if (slice.merchantKey === null) acc.none = true;
-    else acc.keys.add(slice.merchantKey);
+    if (slice.merchantKey !== null) acc.keys.add(slice.merchantKey);
     if (slice.sample !== null)
       acc.bySample.set(slice.sample, (acc.bySample.get(slice.sample) ?? 0) + slice.count);
   }
@@ -106,16 +123,22 @@ export function groupReviewQueue(
       oldest: acc.oldest,
       counterparty: top,
       merchantKeys: [...acc.keys].sort(byCodePoint),
-      none: acc.none,
     });
   }
-  return out.sort(
+  out.sort(
     (a, b) =>
       b.count - a.count ||
       byCodePoint(a.oldest, b.oldest) ||
-      (a.merchant?.name ?? "").localeCompare(b.merchant?.name ?? "", "uk") ||
+      a.merchant.name.localeCompare(b.merchant.name, "uk") ||
       byCodePoint(a.key, b.key),
   );
+  return {
+    groups: out,
+    ungrouped: {
+      count: ungroupedCount,
+      totals: [...ungroupedTotals.values()].sort((a, b) => byCodePoint(a.currency, b.currency)),
+    },
+  };
 }
 
 /** FR 14 «запропонована категорія» of a group. */

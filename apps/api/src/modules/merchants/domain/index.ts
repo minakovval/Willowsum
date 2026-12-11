@@ -11,9 +11,10 @@ export {
 } from "./normalize.ts";
 export {
   groupReviewQueue,
-  NO_MERCHANT_GROUP,
   suggestGroupCategory,
+  type GroupedQueue,
   type GroupSuggestion,
   type QueueSlice,
   type ReviewGroup,
+  type UngroupedQueue,
 } from "./review-groups.ts";

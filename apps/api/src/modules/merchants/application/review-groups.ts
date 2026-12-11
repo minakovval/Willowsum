@@ -1,11 +1,11 @@
 import {
   groupReviewQueue,
   normalizeDescription,
-  NO_MERCHANT_GROUP,
   suggestGroupCategory,
   type GroupSuggestion,
   type Merchant,
   type ReviewGroup,
+  type UngroupedQueue,
 } from "../domain/index.ts";
 import { shownMerchants, type MerchantsTx, type TransactionTextsPort } from "./merchants.ts";
 
@@ -36,6 +36,8 @@ export interface ReviewGroupsPage {
   readonly count: number;
   /** FR 15: how many transactions the queue has (the progress counts transactions, not groups). */
   readonly transactionCount: number;
+  /** FR 14: the queued transactions without a merchant — no group, shown after the groups as single cards. */
+  readonly ungrouped: UngroupedQueue;
   readonly truncated: boolean;
 }
 
@@ -43,12 +45,16 @@ async function groupsOf(
   tx: MerchantsTx,
   texts: TransactionTextsPort,
   householdId: string,
-): Promise<{ readonly groups: ReviewGroup[]; readonly truncated: boolean }> {
+): Promise<{
+  readonly groups: ReviewGroup[];
+  readonly ungrouped: UngroupedQueue;
+  readonly truncated: boolean;
+}> {
   const { slices, more } = await texts.reviewQueueSlices(householdId, REVIEW_SCAN_MAX);
   const samples = slices.flatMap((s) => (s.sample === null ? [] : [s.sample]));
   // A description seen for the first time has its merchant born, as on every read of merchants (GET /v1/merchants).
   const shown: ReadonlyMap<string, Merchant> = await shownMerchants(tx, householdId, samples);
-  return { groups: groupReviewQueue(slices, shown), truncated: more };
+  return { ...groupReviewQueue(slices, shown), truncated: more };
 }
 
 /** FR 14: one page of the groups, the largest first, each with its suggested category. */
@@ -59,28 +65,22 @@ export async function reviewGroups(
   householdId: string,
   page: { readonly page: number; readonly pageSize: number },
 ): Promise<ReviewGroupsPage> {
-  const { groups, truncated } = await groupsOf(tx, texts, householdId);
+  const { groups, ungrouped, truncated } = await groupsOf(tx, texts, householdId);
   const items = groups.slice((page.page - 1) * page.pageSize, page.page * page.pageSize);
   const groupOf = new Map<string, string>();
-  let none = false;
-  for (const g of items) {
-    for (const k of g.merchantKeys) groupOf.set(k, g.key);
-    none ||= g.none;
-  }
+  for (const g of items) for (const k of g.merchantKeys) groupOf.set(k, g.key);
   const members = new Map<string, string[]>(items.map((g) => [g.key, []]));
   let scanTruncated = false;
   if (items.length > 0) {
     const byMerchant = await texts.reviewQueueMembers(householdId, {
       merchantKeys: [...groupOf.keys()],
-      none,
+      none: false,
       after: null,
       limit: REVIEW_SCAN_MAX,
     });
     scanTruncated = byMerchant.more;
     for (const m of byMerchant.items)
-      members
-        .get(m.merchantKey === null ? NO_MERCHANT_GROUP : (groupOf.get(m.merchantKey) ?? ""))
-        ?.push(m.id);
+      if (m.merchantKey !== null) members.get(groupOf.get(m.merchantKey) ?? "")?.push(m.id);
   }
   const all = [...members.values()].flat();
   const categoryOf =
@@ -91,7 +91,8 @@ export async function reviewGroups(
       suggestion: suggestGroupCategory((members.get(g.key) ?? []).map((id) => categoryOf.get(id) ?? null)),
     })),
     count: groups.length,
-    transactionCount: groups.reduce((n, g) => n + g.count, 0),
+    ungrouped,
+    transactionCount: groups.reduce((n, g) => n + g.count, 0) + ungrouped.count,
     truncated: truncated || scanTruncated,
   };
 }
@@ -99,7 +100,7 @@ export async function reviewGroups(
 /**
  * FR 14, FR 16: the ids of a group's queued transactions, by id after `after`, at most `limit` — what «Підтвердити» of
  * the group and the pencil «Змінити категорію» select for their bulk actions. `groupKey` is a merchant shown in the
- * mode (one that joined another is no group: null) or `NO_MERCHANT_GROUP`.
+ * mode (one that joined another is no group: null).
  */
 export async function reviewGroupIds(
   tx: MerchantsTx,
@@ -113,7 +114,26 @@ export async function reviewGroupIds(
   if (found.group === null) return { ids: [], next: null };
   const { items, more } = await texts.reviewQueueMembers(householdId, {
     merchantKeys: found.group.merchantKeys,
-    none: found.group.none,
+    none: false,
+    after: page.after,
+    limit: page.limit,
+  });
+  const ids = items.map((m) => m.id);
+  return { ids, next: more ? ids[ids.length - 1]! : null };
+}
+
+/**
+ * BUD-12 FR 14: the ids of the queued transactions without a merchant, by id after `after`, at most `limit` — the
+ * single cards shown after the groups.
+ */
+export async function reviewUngroupedIds(
+  texts: TransactionTextsPort,
+  householdId: string,
+  page: { readonly after: string | null; readonly limit: number },
+): Promise<{ readonly ids: readonly string[]; readonly next: string | null }> {
+  const { items, more } = await texts.reviewQueueMembers(householdId, {
+    merchantKeys: [],
+    none: true,
     after: page.after,
     limit: page.limit,
   });
@@ -128,10 +148,8 @@ async function findGroup(
   householdId: string,
   groupKey: string,
 ): Promise<{ readonly group: ReviewGroup | null } | null> {
-  if (groupKey !== NO_MERCHANT_GROUP) {
-    const merchant = (await tx.byIds(householdId, [groupKey])).get(groupKey);
-    if (!merchant || merchant.mergedInto !== null) return null;
-  }
+  const merchant = (await tx.byIds(householdId, [groupKey])).get(groupKey);
+  if (!merchant || merchant.mergedInto !== null) return null;
   const { groups } = await groupsOf(tx, texts, householdId);
   return { group: groups.find((g) => g.key === groupKey) ?? null };
 }
@@ -184,14 +202,13 @@ export async function reviewGroupExplanation(
   const { group } = found;
   const listed = await texts.reviewQueueTexts(householdId, {
     merchantKeys: group.merchantKeys,
-    none: group.none,
+    none: false,
   });
   const merchant = group.merchant;
   const named = (text: string) => normalizeDescription(text);
   let nameSource: NameSource;
-  if (merchant !== null && group.merchantKeys.some((k) => k !== merchant.key)) nameSource = "merchant_merge";
-  else if (merchant !== null && !listed.texts.some((t) => named(t.text)?.name === merchant.name))
-    nameSource = "merchant_rule";
+  if (group.merchantKeys.some((k) => k !== merchant.key)) nameSource = "merchant_merge";
+  else if (!listed.texts.some((t) => named(t.text)?.name === merchant.name)) nameSource = "merchant_rule";
   else {
     const bySource = new Map<string, number>();
     for (const t of listed.texts) bySource.set(t.source, (bySource.get(t.source) ?? 0) + t.count);
@@ -205,10 +222,7 @@ export async function reviewGroupExplanation(
     texts: listed.texts.map((t) => ({
       text: t.text,
       count: t.count,
-      match:
-        merchant === null
-          ? null
-          : (matchOf(t.text, merchant.name) ?? matchOf(t.text, named(t.text)?.name ?? "")),
+      match: matchOf(t.text, merchant.name) ?? matchOf(t.text, named(t.text)?.name ?? ""),
     })),
     moreTexts: listed.more,
   };
