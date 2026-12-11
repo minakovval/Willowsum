@@ -259,7 +259,7 @@ export function planMigration(root, mapDoc) {
   };
 
   /** One requirement file (source or view) of requirement `id`, with the view releases `views` (build order). */
-  const requirementText = (file, id, text, views) => {
+  const requirementText = (file, id, text, views, newViews) => {
     let n = 0;
     const isSource = ID_FILE_RE.test(path.basename(file));
     let inSource = false;
@@ -268,7 +268,7 @@ export function planMigration(root, mapDoc) {
       if (isSource && line.startsWith(SOURCE_MARKER)) inSource = true;
       let l = line;
       if (inSource) {
-        const t = retag(l, id, views, where);
+        const t = retag(l, id, views, newViews, where);
         if (t !== l) n++;
         l = t;
       }
@@ -352,7 +352,7 @@ export function planMigration(root, mapDoc) {
   };
 
   /** A tagged source line: an old tag → a key tag over the requirement's views; a key tag stays. */
-  const retag = (line, id, views, where) => {
+  const retag = (line, id, views, newViews, where) => {
     const prefix = PREFIX_RE.exec(line)[1];
     const m = TAG_RE.exec(line.slice(prefix.length));
     if (!m) return line;
@@ -363,8 +363,12 @@ export function planMigration(root, mapDoc) {
       if (keyTag === false || (keyTag === null && OLD_OR_ONLY_RE.test(expr))) miss(where, `tag [${expr}] is not recognised`);
       return line;
     }
-    const keys = views.map((v) => keyOf(id, v.release));
-    const idx = views.map((v, i) => (present.includes(v.release) ? i : -1)).filter((i) => i >= 0);
+    // The slices of the requirement in build order: the old-value ones (to be renamed) and the ones that already carry
+    // a key (main-flows) between them. A tag reads over the old family or the key family, so its set is matched by name.
+    const all = [...views.map((v) => ({ name: v.release, key: keyOf(id, v.release) })), ...newViews.map((v) => ({ name: v.key, key: v.key }))]
+      .sort((a, b) => (a.key && b.key ? plan.index(a.key) - plan.index(b.key) : 0));
+    const keys = all.map((v) => v.key);
+    const idx = all.map((v, i) => (present.includes(v.name) || (v.key === 'poc' && present.includes('poc')) ? i : -1)).filter((i) => i >= 0);
     if (!idx.length || idx.some((i) => !keys[i])) {
       miss(where, `tag [${expr}] of ${id}: ${idx.length ? 'a slice it names has no map entry' : 'names no slice file of the requirement'}`);
       return line;
@@ -376,7 +380,7 @@ export function planMigration(root, mapDoc) {
       else runs.push({ start: i, end: i });
     }
     const tag = runs
-      .map(({ start, end }) => (end === views.length - 1 ? keys[start] : start === end ? `${ONLY} ${keys[start]}` : `${keys[start]}${RANGE}${keys[end]}`))
+      .map(({ start, end }) => (end === all.length - 1 ? keys[start] : start === end ? `${ONLY} ${keys[start]}` : `${keys[start]}${RANGE}${keys[end]}`))
       .join(', ');
     return `${prefix}[${tag}]${line.slice(prefix.length + m[0].length - (m[0].endsWith(' ') ? 1 : 0))}`;
   };
@@ -393,7 +397,7 @@ export function planMigration(root, mapDoc) {
     ];
     for (const f of files) {
       const text = fs.readFileSync(path.join(root, f.path), 'utf8');
-      const res = requirementText(f.path, r.id, text, r.views);
+      const res = requirementText(f.path, r.id, text, r.views, r.newViews);
       let to = f.path;
       if (f.view) {
         const key = keyOf(r.id, f.view.release);
