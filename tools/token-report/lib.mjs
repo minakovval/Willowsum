@@ -777,6 +777,15 @@ function appendRecords(path, records, { io, readFile, exists, explicit = new Set
   // one more correction line (appended); rewriting the original line or adding a second one would be lost or duplicate (sec #1509)
   const revs = new Map();
   for (const r of raw) if (r.kind === "correction" && Number.isInteger(r.rev)) revs.set(r.target, Math.max(revs.get(r.target) ?? 0, r.rev));
+  // every version a corrected key has held (its plain line, each correction's record): owner-import re-reads every #180
+  // comment, so the run-date record that retro corrected comes back unchanged; it is stale, not new totals (sec #1509 r2)
+  const versions = new Map();
+  for (const r of raw) {
+    const v = r.kind === "correction" ? r.record : r;
+    const k = r.kind === "correction" ? r.target : recordKey(r);
+    if (v && revs.has(k)) versions.set(k, [...(versions.get(k) ?? []), v]);
+  }
+  const stale = (key, next, r) => (versions.get(key) ?? []).some((v) => sameRecord(v, next) || (!explicit.has(r.session) && r.manual !== true && sameTotals(v, next)));
   const corrections = [];
   const correct = (key, record) => {
     const rev = revs.get(key) + 1;
@@ -791,7 +800,7 @@ function appendRecords(path, records, { io, readFile, exists, explicit = new Set
       // the same session ended again the same UTC day (#1495): the day's row takes the latest totals, never a second row
       const next = keepCategory(r, was, explicit.has(r.session));
       // an automatic record with the same totals (only its split differs) keeps the committed line (#1502)
-      if (sameRecord(was, next) || (!explicit.has(r.session) && r.manual !== true && sameTotals(was, next))) {
+      if (sameRecord(was, next) || (!explicit.has(r.session) && r.manual !== true && sameTotals(was, next)) || stale(key, next, r)) {
         io.stderr(`skipped ${key}: already in ${path}`);
       } else {
         if (revs.has(key)) correct(key, next);
@@ -800,7 +809,7 @@ function appendRecords(path, records, { io, readFile, exists, explicit = new Set
       }
       return false;
     }
-    if (was) {
+    if (was || stale(key, r, r)) {
       io.stderr(`skipped ${key}: already in ${path}`);
       return false;
     }
