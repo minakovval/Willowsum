@@ -74,7 +74,7 @@
 
 .plan-table thead th {
   background: var(--ws-surface-300);
-  color: var(--ws-ink-muted);
+  color: var(--ws-ink);
   font-size: var(--ws-text-chart-axis-size);
   font-weight: 500;
   text-transform: uppercase;
