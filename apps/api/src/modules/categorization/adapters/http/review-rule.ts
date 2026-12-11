@@ -10,6 +10,7 @@ import {
   type ReviewRulePorts,
   type ReviewRuleRun,
 } from "../../application/index.ts";
+import { RULES_MAX } from "../../domain/index.ts";
 import { rulesTx } from "../db/rules.ts";
 import { reviewRulesTx } from "../db/review-rules.ts";
 import { categorizationServices, rulesAuditNow } from "./services.ts";
@@ -128,7 +129,7 @@ export const rememberReviewGroupRuleRoute = defineRoute({
       categoryId: body.categoryId,
     });
     if (result.kind === "not-found") throw new ApiProblem("NOT_FOUND");
-    if (result.kind === "limit") throw new ApiProblem("LIMIT_REACHED");
+    if (result.kind === "limit") throw new ApiProblem("LIMIT_REACHED", { extensions: { limit: RULES_MAX } });
     if (result.kind === "category-not-found")
       throw new ApiProblem("VALIDATION_FAILED", {
         errors: [{ in: "body", path: "categoryId", issue: "not_found" }],

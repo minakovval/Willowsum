@@ -297,6 +297,11 @@ not_transfer`; закритий рахунок — 409; аудит списан�
   `transactions.add-tags` (`{ tags }`: теги додаються після наявних, той самий раз; усі вже є — «без змін»; понад 20 —
   «невалідний» `tags.too_many`; злитий дубль — `transaction.merged`; закритий рахунок — `account.closed`). Імена в
   груповому аудиті замасковані. «Відмінити» повертає теги за назвами.
+- `createReviewConfirmations(db)` → `ReviewConfirmations` (BUD-12 п. 14, п. 6; для «Запам'ятати» модуля categorization):
+  `confirmGroup(householdId, merchantKeys, between)` — в одній транзакції блокує рядки черги (`review = 'queued'`, показані,
+  не злиті) цих мерчантів за ідентифікатором, ставить `confirmed` і `version + 1`, викликає `between(підтверджені)` до
+  коміту (виняток відкочує підтвердження) і повертає `{ id, version }`; `reopen(householdId, items, between)` — повертає в
+  чергу (`queued`, `version + 1`) лише ті, що досі `confirmed` на версії, яку лишило підтвердження; решта — `notRestored`.
 - `createTransactionReviewBulkActions({ db, flags? })` → `{ targets, actions }` для `createBulkActionsServices`
   (`src/wiring.ts`; BUD-12 п. 12, 14): ціль `transaction-review` (вибір за фільтром списку від найстаріших; поле
   `review`; версія — версія транзакції; запис — правилами однієї зміни, без власного аудиту) і дія
