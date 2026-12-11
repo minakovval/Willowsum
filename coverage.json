@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-11T19:25:33.087Z",
-  "sha": "13efb574daa91bde5dd645deb0e96de9f5ff8d05",
+  "generatedAt": "2026-12-11T19:35:35.636Z",
+  "sha": "b8967a77ecaf64a5cd156f861188c51686ecf61f",
   "releases": [
     {
       "release": "PoC",
@@ -48,7 +48,7 @@
       "release": "MVP",
       "slices": 344,
       "FR": {
-        "covered": 640,
+        "covered": 644,
         "total": 2932
       },
       "AC": {
@@ -60,7 +60,7 @@
         "total": 724
       },
       "items": {
-        "covered": 1616,
+        "covered": 1620,
         "total": 6689
       }
     },
@@ -68,7 +68,7 @@
       "release": "v1-mobile",
       "slices": 65,
       "FR": {
-        "covered": 53,
+        "covered": 55,
         "total": 694
       },
       "AC": {
@@ -80,7 +80,7 @@
         "total": 210
       },
       "items": {
-        "covered": 133,
+        "covered": 135,
         "total": 1581
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2660,
-    "mentions": 13441
+    "covered": 2664,
+    "mentions": 13462
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1021,7 +1021,9 @@
     "CICD-06:0a12b68e3783465e",
     "CICD-06:2a04d349b3d76e5a",
     "CICD-06:5522337792fbf26f",
+    "CICD-07:2a9f0a6cd8efdfad",
     "CICD-07:4ec5a2cf35fbcaaa",
+    "CICD-07:85183f64f849f423",
     "CICD-07:b5b457d48739adad",
     "CICD-12:10402a796c032652",
     "CICD-12:219283a48e95659c",
@@ -2610,6 +2612,7 @@
     "JRN-05:76bc61e03ce5b624",
     "JRN-06:75ad8df853bdafd6",
     "JRN-06:81fc5d59fbf4363d",
+    "NFR-01:0523c3bcbcdc4115",
     "NFR-01:075cd933fbaffa3f",
     "NFR-01:0895b56d315e0b48",
     "NFR-01:214f035b63157059",
@@ -2624,6 +2627,7 @@
     "NFR-01:7f6097bc4fad5b4a",
     "NFR-01:8df5c4dcb9f4999f",
     "NFR-01:9f89eb9f8edf143f",
+    "NFR-01:a45d86136504fee1",
     "NFR-01:aa13bad7dd55da52",
     "NFR-01:acfe6fc43a4cb7ef",
     "NFR-01:b1a15a42a41e6358",
