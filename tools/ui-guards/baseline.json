@@ -183,7 +183,6 @@
     "css-layout | apps/web/src/settings/settings.css | .settings-row { border-block-start: 1px solid var(--ws-surface-300) }": 1,
     "css-layout | apps/web/src/settings/settings.css | .settings-row-label { flex: 0 0 220px }": 1,
     "css-layout | apps/web/src/settings/settings.css | .step-up-actions { border-block-start: 1px solid var(--ws-surface-300) }": 1,
-    "css-layout | apps/web/src/space/space.css | .space-facts > div { border-block-start: 1px solid var(--ws-surface-300) }": 1,
     "css-layout | apps/web/src/transactions/newTransaction.css | .newtx-warning { border: 1px solid var(--ws-warning-line) }": 1,
     "css-layout | apps/web/src/transactions/pairs.css | .pair-candidate { border: 1px solid var(--ws-border-control) }": 1,
     "css-layout | apps/web/src/transactions/transactionDetail.css | .tx-split[data-panel] { grid-template-columns: minmax(0, 1fr) minmax(360px, 480px) }": 1,

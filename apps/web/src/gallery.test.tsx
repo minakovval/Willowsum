@@ -643,6 +643,12 @@ describe("/gallery/tokens (DS-22)", () => {
     ).toEqual(["Редагувати суму", "Ще дії"]);
   });
 
+  it("DS-12@PoC FR 6 gallery: the row case is a real list row, so its «…» shows on hover or focus of the row", () => {
+    const { container } = renderSection(<MoreActionsDemo />);
+    const row = container.querySelector<HTMLElement>('[data-case="row"] .ws-list-row-template')!;
+    expect(row.querySelector(".ws-row-actions--reveal")).not.toBeNull();
+  });
+
   it("CMP-74@PoC gallery: the Progress section shows running, counting, stacked, done and error, and a live case that steps, fails and finishes", () => {
     const { container } = renderSection(<ProgressDemo />);
     const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
