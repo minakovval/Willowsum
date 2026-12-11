@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ku4CPWNKTmOe73+yoig23yb+mSJt6qe9fRovHrnSAbY='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0hKg9jBq51Q6qmf7RQok+Ms+At41XshettN0Xx90TqI='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -251,6 +251,7 @@ a.tile.zero{opacity:.55}
 <header><h1>Willowsum · стан проєкту</h1><span class="stamp" id="stamp"></span></header>
 <p class="note" id="load">Завантаження state.json…</p>
 <div class="stale" id="stale" hidden></div>
+<div class="stale" id="lag" role="status" hidden></div>
 <div class="fresh" id="fresh" role="status" hidden></div>
 <nav aria-label="Розділи">
 <a href="#focus">Від вас</a><a href="#visit">З візиту</a><a href="#stuck">Застряглі PR</a><a href="#waste">Гроші без результату</a><a href="#scope">Обсяг</a><a href="#decs">Рішення агентів</a><a href="#news">Нове</a><a href="#limit">Ліміт і прогноз</a><a href="#releases">Релізи</a><a href="#questions">Питання</a><a href="#current">Поточний реліз</a><a href="#spsec">Ефективність</a><a href="#quality">Якість</a><a href="#cloud">Хмара</a><a href="#risks">Ризики</a><a href="#dataq">Дані</a>
@@ -335,6 +336,15 @@ const ago = (h) => (h < 1 / 60 ? "щойно" : h < 1 ? `${fmt(h * 60)} хв т�
   const age = (Date.now() - Date.parse(D.asOf)) / H;
   $("stamp").textContent += ` · ${ago(age)}`;
   if (age > 24) { $("stale").hidden = false; $("stale").innerHTML = `<b>Дані застарілі.</b> Сторінку зібрано ${dt(D.asOf)} — ${fmt(age / 24, 1)} дн. тому. Найімовірніше, не спрацювало збирання дашборда: <a href="${GH}/actions">Actions</a>.`; }
+}
+// ---------- sources that wait for a manual step (owner, 2026-12-11: say so on top instead of showing old numbers as
+// current): the lead's cost batch more than 3 h behind, owner answers open for more than 2 h ----------
+{
+  const lines = [], lagH = D.dataq?.ledgerLagH, to = D.cost?.recordedUntil;
+  if (lagH > 3 && to) lines.push(`Витрати записано лише до ${dt(to)} (${fmt(lagH)} год тому): ведучий ще не запускав підрахунок, тому ліміт, «Куди йдуть ресурси» і «Найдорожчий SP» — без пізніших витрат.`);
+  const old = (D.answers ?? []).filter((a) => a.state === "open" && a.n && String(a.by).toLowerCase() === REPO.split("/")[0].toLowerCase() && !a.app && Date.now() - Date.parse(a.created) > 2 * H).sort((a, b) => Date.parse(a.created) - Date.parse(b.created));
+  if (old.length) lines.push(`${old.length} ${plural(old.length, "ваша відповідь чекає", "ваші відповіді чекають", "ваших відповідей чекають")} ведучого понад 2 год (найстаріша — від ${date(old[0].created)}): поки він їх не обробить, вони показані як «надіслано».`);
+  if (lines.length) { const b = document.createElement("b"); b.textContent = "Чекає ручного кроку ведучого."; $("lag").replaceChildren(b, ...lines.map((t) => { const p = document.createElement("p"); p.style.margin = "4px 0 0"; p.textContent = t; return p; })); $("lag").hidden = false; }
 }
 // ---------- live refresh (owner, 2026-12-11): an open page re-reads state.json every few minutes and when the tab comes
 // back; a newer build reloads the page, unless the owner is using it (an open dialog, a field in focus or typed into, any
