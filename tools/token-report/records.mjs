@@ -181,8 +181,61 @@ export function leadDayRecord(date, calls, split = null) {
   return { schema: RECORD_SCHEMA, kind: "lead-day", date, tokens: tokens.map(({ role, ...t }) => t), ...(validSplit(split) ? { split } : {}) };
 }
 
-/** Records of a JSONL text; throws on a line that is not JSON or not a schema-2 record. Line 1 is 1. */
-export function parseRecords(text, path = "token-report.jsonl") {
+/** The kinds of a journal line: a record, or a correction line that supersedes the record it names (append-only, #1502/#1505). */
+const KINDS = ["pr", "lead-day", "owner-session", "correction"];
+export const CORRECTION_REASON = "retro-step-split";
+/** `latest-totals`: an owner-session update (#1495) of a day that already has a correction: appended, never rewritten (sec #1509). */
+export const UPDATE_REASON = "latest-totals";
+const REV_MAX = 1_000_000;
+const CORRECTION_TARGET = /^(?:lead-day \d{4}-\d{2}-\d{2}|owner-session \d{4}-\d{2}-\d{2} [A-Za-z0-9_-]{1,64})$/;
+const isNumber = (v) => Number.isFinite(v) && v >= 0;
+
+/** Errors of one correction line (empty = valid): `{ kind: "correction", target, rev, reason, record }`; `record` null withdraws the target. */
+export function correctionErrors(r) {
+  const errs = [];
+  const keys = ["schema", "kind", "target", "rev", "reason", "record"];
+  if (Object.keys(r).some((k) => !keys.includes(k))) errs.push("unknown fields");
+  if (typeof r.target !== "string" || !CORRECTION_TARGET.test(r.target)) errs.push("target: `lead-day <date>` or `owner-session <date> <id>`");
+  if (!Number.isInteger(r.rev) || r.rev < 1 || r.rev > REV_MAX) errs.push(`rev: integer from 1 to ${REV_MAX}`);
+  if (r.reason !== CORRECTION_REASON && r.reason !== UPDATE_REASON) errs.push(`reason: ${CORRECTION_REASON} or ${UPDATE_REASON}`);
+  const rec = r.record;
+  // only an owner-session made on the run date can be withdrawn (retro); a lead day is corrected, never removed
+  if (rec === null) return typeof r.target === "string" && r.target.startsWith("owner-session ") ? errs : [...errs, "record: null only withdraws an owner-session"];
+  if (!rec || typeof rec !== "object" || Array.isArray(rec)) return [...errs, "record: an object or null"];
+  if (rec.schema !== RECORD_SCHEMA || !["lead-day", "owner-session"].includes(rec.kind)) errs.push("record: a schema-2 lead-day or owner-session");
+  else if (recordKey(rec) !== r.target) errs.push("record: its key is not the target");
+  if (rec.split !== undefined && !validSplit(rec.split)) errs.push("record.split: known categories, whole percents, sum 100");
+  const ok = Array.isArray(rec.tokens) && rec.tokens.every((t) => t && typeof t.model === "string" && ["input", "cacheWrite", "cacheRead", "output"].every((f) => isNumber(t[f])));
+  if (!ok) errs.push("record.tokens: model and four non-negative numbers each");
+  if (rec.kind === "owner-session" && rec.usd !== null && !isNumber(rec.usd)) errs.push("record.usd: number or null");
+  return errs;
+}
+
+/**
+ * The records a reader sees: each valid correction (the highest `rev` per target wins) replaces the record it names, adds it
+ * when the journal has none for that day, or withdraws it (`record: null`). Correction lines themselves are not in the result.
+ * The file is never rewritten: this is a view over the lines.
+ */
+export function applyCorrections(records) {
+  const latest = new Map();
+  // a hand-set (manual) record is corrected only by a hand-set record (sec #1509; journal-check reports the others)
+  const manual = new Set(records.filter((r) => r.kind !== "correction" && r.manual === true).map(recordKey));
+  for (const r of records) if (r.kind === "correction" && correctionErrors(r).length === 0 && !(manual.has(r.target) && r.record?.manual !== true) && !(latest.get(r.target)?.rev >= r.rev)) latest.set(r.target, r);
+  const out = [];
+  const done = new Set();
+  for (const r of records) {
+    if (r.kind === "correction") continue;
+    const c = latest.get(recordKey(r));
+    if (!c) out.push(r);
+    else if (c.record) (out.push(c.record), done.add(c.target));
+    else done.add(c.target);
+  }
+  for (const c of latest.values()) if (!done.has(c.target) && c.record) out.push(c.record);
+  return out;
+}
+
+/** Records of a JSONL text; throws on a line that is not JSON or not a schema-2 record. Line 1 is 1. `raw`: the lines as they are, corrections included; else the view after `applyCorrections`. */
+export function parseRecords(text, path = "token-report.jsonl", { raw = false } = {}) {
   const out = [];
   text.split("\n").forEach((line, i) => {
     if (!line.trim()) return;
@@ -192,14 +245,14 @@ export function parseRecords(text, path = "token-report.jsonl") {
     } catch {
       throw new Error(`${path}:${i + 1}: not JSON`);
     }
-    if (r?.schema !== RECORD_SCHEMA || !["pr", "lead-day", "owner-session"].includes(r.kind)) throw new Error(`${path}:${i + 1}: not a schema-2 record (kind pr | lead-day | owner-session)`);
+    if (r?.schema !== RECORD_SCHEMA || !KINDS.includes(r.kind)) throw new Error(`${path}:${i + 1}: not a schema-2 record (kind pr | lead-day | owner-session | correction)`);
     out.push(r);
   });
-  return out;
+  return raw ? out : applyCorrections(out);
 }
 
 /** Key of a record: one PR record per PR, one lead-day record per date. */
-export const recordKey = (r) => (r.kind === "pr" ? `pr#${r.pr}` : r.kind === "owner-session" ? `owner-session ${r.date} ${r.session}` : `lead-day ${r.date}`);
+export const recordKey = (r) => (r.kind === "correction" ? `correction ${r.target} r${r.rev}` : r.kind === "pr" ? `pr#${r.pr}` : r.kind === "owner-session" ? `owner-session ${r.date} ${r.session}` : `lead-day ${r.date}`);
 
 /** USD of a token sum by the price table (USD per 1 M tokens, keyed by family); a family not in the table → null. An old row with an exact id is looked up by its family. */
 export function costOf(t, prices) {
