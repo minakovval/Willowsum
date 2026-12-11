@@ -1,14 +1,14 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-11T10:43:30.616Z",
-  "sha": "a6d24633f812f7d8d431f489b726ae1a114ec9ec",
+  "generatedAt": "2026-12-11T11:16:11.030Z",
+  "sha": "b6b423f3d40b0b7a4db77dc47f1eb4d5ce0f288a",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1137,
+        "covered": 1138,
         "total": 1144
       },
       "AC": {
@@ -20,7 +20,7 @@
         "total": 213
       },
       "items": {
-        "covered": 2509,
+        "covered": 2510,
         "total": 2518
       }
     },
@@ -202,8 +202,8 @@
     }
   ],
   "distinct": {
-    "covered": 2654,
-    "mentions": 13240
+    "covered": 2655,
+    "mentions": 13255
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2825,6 +2825,7 @@
     "UX-09:c0d5aedb8532912b",
     "UX-09:c3b1a3b5ac5b1e4b",
     "UX-09:c841c8c2bfa5f65b",
+    "UX-09:cf6df145a51cea40",
     "UX-09:e91b2bfc18fb5acd",
     "UX-09:edc8bfebfd2e8d21",
     "UX-09:f1ef6679f1ac880c",
@@ -6655,7 +6656,7 @@
       "sectionName": "Взаємодія",
       "block": "screens",
       "FR": {
-        "covered": 18,
+        "covered": 19,
         "total": 20
       },
       "AC": {
@@ -6667,7 +6668,7 @@
         "total": 2
       },
       "items": {
-        "covered": 36,
+        "covered": 37,
         "total": 39
       },
       "fingerprintErrors": 0,
