@@ -3083,6 +3083,13 @@ export const en: Messages = {
   "review.toast.changed": "Category changed and confirmed",
   "review.toast.skipped": "Transaction skipped",
   "review.toast.group": "Category confirmed for {transactions}",
+  // BUD-12@PoC FR 14, FR 6 «Remember: <merchant> → <category>» from an opened group; texts are an agent variant, need approval.
+  "review.remember.action": "Remember and confirm the group",
+  "review.remember.kept": "Turn the exclusions off to remember the rule for the whole group",
+  "review.remember.toast": "Remembered: {merchant} → {category}. Confirmed {transactions}",
+  "review.remember.undo": "Cancel",
+  "review.remember.undone": "Cancelled: {transactions} back in the queue, the rule is removed",
+  "review.remember.undonePartial": "Cancelled: {transactions} back in the queue, {notRestored} not restored",
   "review.undo": "Undo",
   "review.undo.partial":
     "Partly undone: the transactions are back in the queue, but their category was not restored",

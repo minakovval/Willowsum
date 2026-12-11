@@ -325,6 +325,10 @@
   gap: var(--ws-space-2);
 }
 
+.review-group-category > .ws-button {
+  justify-self: start;
+}
+
 .review-category-line {
   display: flex;
   align-items: center;
