@@ -10,7 +10,7 @@ const BODY = (line) =>
   [
     '## Requirement', 'docs/requirements/cicd/CICD-01.poc.md',
     '## Acceptance criteria covered', '- FR 2 → `tools/pr-rules/test/work-kind.test.mjs`',
-    '## Size estimate (SP)', line,
+    '## Size estimate (SP)', 'SP: 2 (P10 100 · P50 200 · P90 400 рядків)', line,
     '## How it was tested', '- [x] `node --test tools/pr-rules`',
     '## Sensitive areas touched', '- [x] Pipeline',
   ].join('\n');
@@ -69,4 +69,13 @@ test('owner decision 2026-12-07: a word that only starts with «Вид робо�
   const body = BODY('Вид роботи: дефект\nВид роботизованої лінії: не читається');
   assert.equal(readWorkKind(body).value, 'дефект');
   assert.deepEqual(workKindProblems(body), []);
+});
+
+test('owner decision 2026-12-11: a body without the SP line fails the description check for every «Вид роботи»', () => {
+  for (const v of WORK_KINDS) {
+    const noSp = BODY(`Вид роботи: ${v}`).replace('SP: 2 (P10 100 · P50 200 · P90 400 рядків)\n', '');
+    const found = check(noSp);
+    assert.equal(found.length, 1, `${v}: ${found.join(' | ')}`);
+    assert.match(found[0], /Every PR is estimated \(owner decision 2026-12-11\)/, v);
+  }
 });

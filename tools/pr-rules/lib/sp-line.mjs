@@ -98,7 +98,8 @@ export function readSp(body) {
 }
 
 /**
- * Wave 3 and later (owner decision 2026-12-03): a PR whose «Рядок плану: wave-N.md …» line has N ≥ 3 must carry SP
+ * Wave 3 and later (owner decision 2026-12-03): a PR whose «Рядок плану: wave-N.md …» line has N ≥ 3. Since the owner
+ * decision of 2026-12-11 every PR must carry SP, so the description check no longer uses this (kept for its tests).
  * (plans of waves 1–3 are named poc-wave-N.md, later ones wave-N.md; both names count).
  */
 export function requiredFor(body) {
@@ -110,17 +111,19 @@ export function requiredFor(body) {
 }
 
 /**
- * Problems and warnings of a body for the description check. Error: a malformed or doubled SP line (any PR); a
- * missing line in a PR of wave 3 or later. Warning: SP off the standard. Missing in older PRs and PRs without a plan
- * row: nothing (they predate the rule).
+ * Problems and warnings of a body for the description check. Error: a malformed or doubled SP line; a missing line
+ * in any PR (owner decision 2026-12-11: every piece of work is estimated — process, defect and scope-change PRs
+ * too, with or without a plan row; before it, only PRs of wave 3 or later). Warning: SP off the standard.
  */
 export function spProblems(body) {
   const sp = readSpState(body);
   const problems = [];
   const warnings = [];
   if (sp.state === 'malformed') problems.push(sp.warning);
-  else if (sp.state === 'missing' && requiredFor(body)) {
-    problems.push(`The PR is of wave 3 or later (its «Рядок плану» line): add «SP: N (P10 a · P50 b · P90 c рядків)» — no «SP: N (P10 …)» line found (owner decision 2026-12-03, SP standard).`);
+  else if (sp.state === 'missing') {
+    problems.push(
+      `Every PR is estimated (owner decision 2026-12-11): add «SP: N (P10 a · P50 b · P90 c рядків)» under «Size estimate (SP)» — your own blind estimate of the diff lines when the PR has no plan row. No «SP: N (P10 …)» line found.`,
+    );
   } else if (sp.warning && sp.state === 'ok') warnings.push(sp.warning);
   return { problems, warnings };
 }

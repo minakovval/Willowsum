@@ -113,7 +113,7 @@ export function checkDescription({ title, body, ids, sensitive, files, filesTrun
   problems.push(...fingerprintProblems(files, secs));
   // NFR-15 FR 22: each new dependency (lock file and package.json diff) is justified in the body.
   problems.push(...dependencyProblems(files, secs, { truncated: filesTruncated }));
-  // PRC-02: the SP line (malformed: always an error; missing: an error for wave 3 and later).
+  // PRC-02: the SP line (malformed or missing: an error for every PR, owner decision 2026-12-11).
   problems.push(...spProblems(body).problems);
   // Owner decision 2026-12-07: one «Вид роботи:» line in every PR body.
   problems.push(...workKindProblems(body));
