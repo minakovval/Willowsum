@@ -622,7 +622,7 @@ export function estimateAccuracy(prRecs, merged, weeks, now) {
 // Only these two levels are filtered: the fields inside a section (focus, questions, waste…) are published as built, so
 // a new nested field carrying free text needs the same review as a new top-level key.
 export const STATE_KEYS = ['schema', 'asOf', 'sha', 'repo', 'focus', 'runway', 'questions', 'actions', 'pocTag', 'current', 'releases', 'relPrice', 'cost', 'risks',
-  'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope'];
+  'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope', 'batch'];
 export const DAY_KEYS = ['day', 'gap', 'gaps', 'total', 'dev', 'lead', 'proc', 'fix', 'leadEst', 'prs', 'sp', 'spF', 'priced', 'why', 'whyNotes'];
 export function publicState(s) {
   const extra = Object.keys(s).filter((k) => !STATE_KEYS.includes(k));
@@ -697,4 +697,33 @@ export function journalSessions(records, afterDay, cost, until) {
     name: `журнал ${d}`, start: new Date(`${d}T00:00:00Z`), end: d === last ? new Date(+until) : new Date(`${d}T23:59:00Z`),
     tok: x.tok / 1e6, usd: x.usd, leadShare: x.usd > 0 ? x.lead / x.usd : null,
     note: `з docs/metrics/token-report.jsonl: ${x.prs} PR${x.lead ? ', ведучий' : ''}` }));
+}
+
+// ---------- B2 (docs/plans/release-ui-base.md): the batch review sheet ----------
+// The owner reviews a batch of design changes on the page (owner decision Q-073 «а», 2026-12-11: one batch, an «ОК» on each
+// board). `register` is the B1 register (`loadRegister` of tools/screenshots/batch-register-lib.mjs), `shots` the optional
+// `items.<board file>.before|after` of the batch's register.json: addresses of the approved and the new snapshot. A snapshot
+// is published only as an https address inside this repository's raw.githubusercontent.com; anything else becomes null
+// (the page never puts an untrusted address into `src`). No register (a missing or unusable batch) -> null.
+export const RAW_HOST = 'https://raw.githubusercontent.com/';
+export function snapshotUrl(v, repo) {
+  if (typeof v !== 'string' || v.length > 300 || /[\s"'<>\\]/u.test(v)) return null;
+  let u;
+  try { u = new URL(v); } catch { return null; }
+  return u.protocol === 'https:' && u.hostname === 'raw.githubusercontent.com' && !u.username && !u.search && !u.hash && u.pathname.startsWith(`/${repo}/`) && !u.pathname.includes('..') ? u.href : null;
+}
+export function batchSheet(register, shots = {}, repo = 'minakovval/Willowsum') {
+  if (!register || !Array.isArray(register.items)) return null;
+  const items = register.items.map((x) => {
+    const s = (x.board && shots?.[String(x.board).split('/').pop()]) || {};
+    return { id: x.id, title: x.title, kind: x.kind, board: x.board ?? null, status: x.status, link: x.link ?? null, open: !!x.open,
+      before: snapshotUrl(s.before, repo), after: snapshotUrl(s.after, repo) };
+  });
+  return { batch: register.batch, counts: { items: items.length, open: items.filter((x) => x.open).length, rules: register.counts?.rules ?? 0, rulesNotUpdated: register.counts?.rulesNotUpdated ?? 0 }, items };
+}
+// The batch to show: the newest folder of design/canvas-proposals with at least one register item, or the one named.
+export function pickBatch(names, tryLoad, want = null) {
+  const cand = want ? [want] : names.filter((n) => /^\d{4}-\d{2}-\d{2}$/u.test(n)).sort().reverse();
+  for (const n of cand) { const r = tryLoad(n); if (r?.items?.length) return r; }
+  return null;
 }
