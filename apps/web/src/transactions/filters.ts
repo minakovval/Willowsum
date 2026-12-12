@@ -3,7 +3,7 @@ import type { FilterChipItem } from "@willowsum/ui";
 import { TRANSACTIONS } from "../routing/routes.ts";
 
 /**
- * FIN-03@PoC FR 22, FR 33, DAT-01@PoC FR 4 — the filters of S-046 «Транзакції» as the list keeps them and as the
+ * FIN-03@PoC FR 22, FR 34, DAT-01@PoC FR 4 — the filters of S-046 «Транзакції» as the list keeps them and as the
  * server's whitelist takes them (`GET /v1/transactions?filter=<field>.<operator>:<value>`, repeatable, joined by AND).
  * «Категорії» and «Стан: можливий дубль» have no server filter yet: they are not shown (PR body, «Follow-ups»).
  */
@@ -260,7 +260,7 @@ export function rowSummary(
   }
 }
 
-/** The chips of the set fields (FIN-03@PoC FR 22, FR 33; CMP-32 «Клавіатура і екранний читач»). */
+/** The chips of the set fields (FIN-03@PoC FR 22, FR 34; CMP-32 «Клавіатура і екранний читач»). */
 export function chipsOf(t: Translate, locale: Locale, f: TxFilters, names: FilterNames): FilterChipItem[] {
   const chips: FilterChipItem[] = [];
   for (const field of FILTER_FIELDS) {
@@ -303,7 +303,7 @@ export function chipsOf(t: Translate, locale: Locale, f: TxFilters, names: Filte
 }
 
 /**
- * FIN-03@PoC FR 33: «Усі N транзакцій рахунку» (account card) and «Схожі транзакції» (S-047) open S-046 with one
+ * FIN-03@PoC FR 34: «Усі N транзакцій рахунку» (account card) and «Схожі транзакції» (S-047) open S-046 with one
  * active filter — `#/money/transactions?account=<id>` or `?merchant=<name>`; the list reads it once and drops it.
  */
 export function filteredTransactionsPath(

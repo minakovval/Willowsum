@@ -562,7 +562,7 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
     href: "#/money/transactions/t1",
   };
 
-  it("FIN-03@PoC FR 37 (owner 2026-12-10, note 29): with the details panel open the table is compact — «Рахунок» and «Дата і час» leave their columns and go under the name", () => {
+  it("FIN-03@PoC FR 28 (owner 2026-12-10, note 29): with the details panel open the table is compact — «Рахунок» and «Дата і час» leave their columns and go under the name", () => {
     render(wrap(<TxTable withAsset={false} compact row={{ ...row, withAsset: false, compact: true }} />));
     const table = screen.getByRole("table", { name: "Транзакції" });
     expect(
@@ -575,7 +575,7 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
     expect(norm(sub.textContent)).toContain("2 лист.");
   });
 
-  it("FIN-03@PoC FR 37 (note 29): the compact column set is fixed — the selection column is narrow, «Отримувач / платник» takes the rest (no share), the others have their own shares", () => {
+  it("FIN-03@PoC FR 28 (note 29): the compact column set is fixed — the selection column is narrow, «Отримувач / платник» takes the rest (no share), the others have their own shares", () => {
     render(
       wrap(<TxTable withAsset={false} compact selection row={{ ...row, withAsset: false, compact: true }} />),
     );

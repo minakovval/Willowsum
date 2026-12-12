@@ -13,7 +13,10 @@ Read when you write to the owner or when you find a process change.
    legal, money, access and infrastructure (AGENTS.md «Ambiguity»).
 4. Each owner message wakes you (≈ 0,84 M tokens): put everything due in one message, answer several owner
    messages that arrive together in one turn, and once ask the owner to send answers in one message too.
-5. Every improvement proposal to the owner — in a retrospective or anywhere you propose to change the process or a
+5. Before you tell the owner «not done» or «needs doing», check it: merge history (`git log origin/main`, PR numbers in
+   subjects, `node tools/plan-status/index.mjs`) and test coverage (`req-check --coverage`). An assumption of an agent or a
+   document that you did not check goes to the owner only marked «не перевірено».
+6. Every improvement proposal to the owner — in a retrospective or anywhere you propose to change the process or a
    decision — comes at once with «ризики / мінуси / як пом'якшити».
 
 ## Batching process changes

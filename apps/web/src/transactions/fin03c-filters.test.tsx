@@ -18,7 +18,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { filteredTransactionsPath } from "./filters.ts";
 
 /**
- * FIN-03@PoC AC21, FR 33; DAT-01@PoC FR 7; CMP-32@PoC — the filters of S-046 «Транзакції» (canvas
+ * FIN-03@PoC AC21, FR 34; DAT-01@PoC FR 7; CMP-32@PoC — the filters of S-046 «Транзакції» (canvas
  * PocMoneyTxFilters, PocMoneyTxNoResults; «Тексти» PocMoneyTxTexts). The fake API filters by the `filter` values of
  * the query as the server's whitelist does (joined by AND). Synthetic data only.
  */
@@ -461,8 +461,8 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
   });
 });
 
-describe("FIN-03@PoC FR 33, DAT-01@PoC FR 7: filters from a link and back", () => {
-  it("FIN-03@PoC FR 33, GRID-02@PoC AC10: «Усі N транзакцій рахунку» opens this page with the active filter «Рахунок: <назва>» as a chip with «×»; the link's query is dropped from the address", async () => {
+describe("FIN-03@PoC FR 34, DAT-01@PoC FR 7: filters from a link and back", () => {
+  it("FIN-03@PoC FR 34, GRID-02@PoC AC10: «Усі N транзакцій рахунку» opens this page with the active filter «Рахунок: <назва>» as a chip with «×»; the link's query is dropped from the address", async () => {
     expect(filteredTransactionsPath({ account: ACC })).toBe(`/money/transactions?account=${ACC}`);
     const { lists, lastFilters } = open(`#${filteredTransactionsPath({ account: ACC })}`);
     await waitFor(() => expect(lastFilters()).toEqual([`accountId.eq:${ACC}`]));
@@ -476,7 +476,7 @@ describe("FIN-03@PoC FR 33, DAT-01@PoC FR 7: filters from a link and back", () =
     await waitFor(() => expect(lastFilters()).toEqual([]));
   });
 
-  it("FIN-03@PoC FR 33: «Схожі транзакції» opens this page with «Мерчант: <назва>»", async () => {
+  it("FIN-03@PoC FR 34: «Схожі транзакції» opens this page with «Мерчант: <назва>»", async () => {
     const { lastFilters } = open(`#${filteredTransactionsPath({ merchant: "Сільпо" })}`);
     await waitFor(() => expect(lastFilters()).toEqual(["counterparty.has:Сільпо"]));
     await waitFor(() => expect(chips()).toEqual(["Мерчант: Сільпо"]));

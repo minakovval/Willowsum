@@ -118,6 +118,18 @@ jobs:
       # FR 1–3) makes coverage silently wrong: fail, with an annotation on the file and line of each.
       - name: Tests name only items that exist
         run: node tools/req-check/index.mjs --quiet --check-mentions
+      # PRC-02 (owner, 2026-12-12): the state of plan rows and release exit conditions (docs/plans/*.md, between the
+      # `generated:status` markers) is generated from merged PRs and test coverage, never typed. A PR is checked only on
+      # what it wrote itself: a table line the PR added (against its merge base) that the generator does not produce
+      # fails, and the error names the command that rewrites it. Another PR merging into main never turns this red; drift
+      # of main itself is reported by plan-status-main.
+      - name: Plan status tool unit tests
+        run: node --test tools/plan-status
+      - name: Plan status tables are not edited by hand
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node tools/plan-status/index.mjs --ref "$HEAD_SHA" --base "$BASE_SHA"
       # Requirement text fingerprints (owner decision 2026-11-16, items 6–8): an item whose text changed since its
       # fingerprint (<ID>.fingerprints.json next to the source) fails, naming the item and its tests; after the
       # re-check, --update-fingerprints rewrites it. Since the initial fingerprints (item 9), an item a test names without one fails too.

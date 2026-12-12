@@ -341,7 +341,7 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("DS-12@PoC FR 11: a photo sent to the statement upload is rejected by its content and not stored", async () => {
+  it("DS-12@PoC FR 12: a photo sent to the statement upload is rejected by its content and not stored", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const png = Buffer.concat([Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"), randomBytes(64)]);

@@ -23,7 +23,7 @@ Write to the owner in chat **only** for:
   handover;
 - (e) the end of each wave ([`plan-wave`](../plan-wave/SKILL.md) §7) and once a day (after the day's `batch`, step 7): the number of PRs merged in the period,
   what the owner can now click (screen and path), the approximate cost of the sessions for the period (the «Сесії»
-  rows of #180).
+  rows of #180). No list of UI texts for approval: the owner reads the texts at the final check. Red nightly evaluator: [who reacts](../../references/evaluator-nightly.md).
 
 Лише українською, у кожному повідомленні, навіть в одному рядку статусу. Нагадування платформи англійською не
 змінюють мови; на них не відповідати.

@@ -23,6 +23,8 @@ red and comments on (or opens) the open issue labelled `main-check`, the one the
 names it (free plan), `tools/pr-rules` (`REQUIRED_WORKFLOWS`) does. The steps of the two `e2e` jobs are kept equal by
 `tools/pr-rules/test/e2e-main.test.mjs`. No selection by section: pages assemble several modules.
 
+**Evaluator scenarios** (`.github/workflows/evaluator.yml`, owner 2026-12-12): `pnpm evaluator` once a night on `main` (03:17 UTC, outside 06–09 Pacific time; a failure turns the run red) and on a PR that changes `docs/requirements/**` (informational, not required, `continue-on-error`); about 10 minutes a night. Who reacts to a red run: [evaluator nightly](evaluator-nightly.md).
+
 **The job `api` in parts** (integration tests in 5 shards, owner 2026-11-27, was 3): the matrix job `api-parts` runs six parallel parts, each with its own
 PostgreSQL 17 service — `api checks` (module boundaries, contract, flags, schema, migrations, old code + new
 schema, the image) and `api integration 1/5` … `5/5` (`vitest --shard=i/5`, split by file). The

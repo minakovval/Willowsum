@@ -248,6 +248,41 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(screen.queryByRole("button", { name: /^Сортувати$/ })).toBeNull();
   });
 
+  it("GRID-02@PoC FR 9: the list toolbar has no column picker and no «Картки / Таблиця» switch; a table sorts by its headers only, the toolbar's sort button is hidden but for the card form, and its menu is a keyboard one", async () => {
+    open();
+    await loaded();
+    const bar = toolbar();
+    // One view — the table: no switch of the view and no choice of columns anywhere in the toolbar.
+    const names = within(bar)
+      .getAllByRole("button", { hidden: true })
+      .map((b) => b.getAttribute("aria-label") ?? b.textContent ?? "");
+    expect(names.filter((n) => /колонк|картк|таблиц|вигляд|розкладк/i.test(n))).toEqual([]);
+    expect(within(bar).queryByRole("radio")).toBeNull();
+    expect(within(bar).queryByRole("switch")).toBeNull();
+    // The table sorts by its headers (the sortable ones are buttons).
+    expect(headButtons().length).toBeGreaterThan(0);
+    // The toolbar's sort button shows only in the card form: hidden by default, shown by the narrow container.
+    const dir = dirname(fileURLToPath(import.meta.url));
+    const css = readFileSync(join(dir, "transactions.css"), "utf8").replace(/\s+/g, " ");
+    expect(css).toMatch(/\.tx-sort \{ display: none; \}/);
+    expect(css).toMatch(/@container \(max-width: 519px\) \{ \.tx-sort \{ display: contents; \} \}/);
+    // The menu opens from the keyboard, the arrows move over its items, Escape closes it and returns the focus.
+    const sort = within(bar).getByRole("button", { name: "Сортування", hidden: true });
+    sort.focus();
+    fireEvent.keyDown(sort, { key: "ArrowDown" });
+    const menu = await screen.findByRole("menu", { name: "Сортування" });
+    const items = within(menu).getAllByRole("menuitemcheckbox");
+    expect(items.length).toBeGreaterThan(1);
+    const first = document.activeElement as HTMLElement;
+    expect(menu.contains(first)).toBe(true);
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    expect(document.activeElement).not.toBe(first);
+    expect(menu.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu", { name: "Сортування" })).toBeNull());
+    expect(document.activeElement).toBe(sort);
+  });
+
   it("DAT-01@PoC FR 1: the list of transactions is drawn by the shared CMP-26 Table — one semantic table «Транзакції» in its frame, th scope=col, every cell named by its column for the card form", async () => {
     open();
     await loaded();
