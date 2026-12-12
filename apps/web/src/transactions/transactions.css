@@ -473,3 +473,23 @@
   border-radius: 50%;
   background: var(--ws-brand-2);
 }
+
+/* Е-5 rule 5: the skeleton of the list repeats the loaded page — totals, table header, rows. Tokens only. */
+.tx-skeleton {
+  display: grid;
+  gap: var(--ws-space-3);
+}
+
+.tx-skeleton-totals {
+  align-items: center;
+  margin-block-end: 0;
+}
+
+.tx-skeleton-total {
+  inline-size: calc(var(--ws-space-8) * 2);
+  block-size: var(--ws-space-4);
+}
+
+.tx-skeleton-head {
+  block-size: var(--ws-space-5);
+}

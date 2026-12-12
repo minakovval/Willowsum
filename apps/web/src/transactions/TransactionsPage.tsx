@@ -25,6 +25,7 @@ import {
   type TransactionColumn,
 } from "@willowsum/ui";
 import { ListParams } from "./ListParams.tsx";
+import { TransactionsSkeleton } from "./TransactionsSkeleton.tsx";
 import { useSavedSort, useSortKey } from "./sortStore.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { EmptyState } from "../pages/SectionPage.tsx";
@@ -451,13 +452,7 @@ function TransactionsList({
       >
         {toolbar}
         {!ready ? (
-          <Table
-            caption={t(TRANSACTIONS.label)}
-            columns={columns}
-            rows={[]}
-            state="loading"
-            className="tx-table"
-          />
+          <TransactionsSkeleton rows={view.pageSize} />
         ) : ready.count === 0 ? (
           <NoResults query={view.search} />
         ) : (

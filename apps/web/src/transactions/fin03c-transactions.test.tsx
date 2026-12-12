@@ -737,6 +737,25 @@ describe("FIN-03@PoC c): the totals and the states of the list", () => {
     expect((within(toolbar()).getByRole("searchbox") as HTMLInputElement).value).toBe("");
   });
 
+  it("CMP-22@PoC, Е-5 rule 5: the skeleton of the list repeats the loaded page — totals strip, table header and the 25 rows of a page under the toolbar, one «Завантаження» announcement, shapes hidden from screen readers", async () => {
+    const h = handlers(ALL, { "GET /v1/transactions": () => new Promise<Reply>(() => undefined) });
+    open(h);
+    const region = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>(".tx-skeleton");
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(region.getAttribute("aria-busy")).toBe("true");
+    expect(within(region).getAllByRole("status")).toHaveLength(1);
+    expect(within(region).getByRole("status").textContent).toBe("Завантаження");
+    expect(region.querySelectorAll(".tx-skeleton-totals .ws-skeleton")).toHaveLength(3);
+    expect(region.querySelector(".tx-skeleton-head")).toBeTruthy();
+    expect(region.querySelectorAll(".ws-skeleton-row")).toHaveLength(25);
+    expect(region.querySelectorAll("[aria-hidden='true']").length).toBeGreaterThanOrEqual(3);
+    // The toolbar stays above it, as on the loaded page.
+    expect(screen.getByRole("toolbar")).toBeTruthy();
+  });
+
   it("FIN-03@PoC «Стани інтерфейсу»: loading — skeleton rows under the toolbar, no spinner; an error — «Не вдалося завантажити транзакції», «Спробувати ще раз» and the support code, and the retry loads again and replaces the error with the list without a reload (CMP-24@PoC AC4)", async () => {
     let answer: Reply | null = null;
     let release: (r: Reply) => void = () => undefined;

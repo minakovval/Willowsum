@@ -6,7 +6,7 @@ import { afterContribution, type Goal } from "./model.ts";
 
 /**
  * CMP-61@PoC FR 8, AC8, BUD-05@PoC FR 6 (canvas PocPlanGoalCardContribute): «Внести» opens a popover from its button
- * with «Сума» and «Дата» and the buttons «Скасувати» and «Додати внесок» (`role="dialog"`, no backdrop). A manual mark:
+ * with «Сума» and «Дата» and the buttons «Скасувати» and «Внести» (`role="dialog"`, no backdrop). A manual mark:
  * no money moves; a contribution over the target is allowed. The line under the fields shows the goal after it.
  */
 export function ContributeButton({
