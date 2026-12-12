@@ -635,7 +635,7 @@ export function GalleryTokensPage() {
         <TemplatesDemo />
       </Section>
 
-      <Section id="g-wizard" component="CMP-14 SCR-02 DS-14" title={t("gallery.wizard.title")}>
+      <Section id="g-wizard" component="CMP-14 DS-14" title={t("gallery.wizard.title")}>
         <WizardDemo />
       </Section>
 

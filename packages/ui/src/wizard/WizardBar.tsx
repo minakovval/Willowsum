@@ -23,7 +23,7 @@ export interface WizardBarProps {
 }
 
 /**
- * SCR-02@main-flows «Майстер»: the bottom bar of a wizard page — «Назад» on the left, then the status line (what happens
+ * SCR-02 «Майстер»: the bottom bar of a wizard page — «Назад» on the left, then the status line (what happens
  * after this step), on the right at most two buttons: a quiet action if there is one and one primary action. The
  * status line is a polite live region.
  */

@@ -2479,7 +2479,7 @@ button.ws-stepper-step[aria-disabled="true"] {
 }
 
 /*
- * SCR-02@main-flows «Майстер»: the bottom bar of a wizard page, at the end of the page flow (DS-14@PoC FR 4: nothing
+ * SCR-02 «Майстер»: the bottom bar of a wizard page, at the end of the page flow (DS-14@PoC FR 4: nothing
  * is pinned over the content). «Назад», the status line (Inter 14/20, `ink-muted`),
  * the reason of an unavailable action, then the quiet and the primary action on the right.
  */

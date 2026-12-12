@@ -5,7 +5,7 @@ import { WizardDemo } from "./WizardDemo.tsx";
 
 afterEach(cleanup);
 
-/** CMP-14@main-flows, SCR-02@main-flows, DS-14@main-flows: the gallery entry shows the real components. Synthetic data. */
+/** CMP-14@main-flows, SCR-02, DS-14@main-flows: the gallery entry shows the real components. Synthetic data. */
 describe("G12б gallery: /gallery/tokens#g-wizard", () => {
   it.each(["uk", "en"] as const)(
     "CMP-14@main-flows gallery (%s): the step row, the markers, the bar and the decision list are all shown",

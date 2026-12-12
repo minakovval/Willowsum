@@ -15,8 +15,8 @@ const show = (ui: React.ReactElement, locale: "uk" | "en" = "uk") =>
 
 afterEach(cleanup);
 
-describe("SCR-02@main-flows: the wizard bottom bar", () => {
-  it("SCR-02@main-flows AC11: «Назад», the status line, the quiet action and the primary action with the next step's name; no «Крок N з M»", () => {
+describe("SCR-02 (main-flows): the wizard bottom bar", () => {
+  it("SCR-02 AC11: «Назад», the status line, the quiet action and the primary action with the next step's name; no «Крок N з M»", () => {
     const onBack = vi.fn();
     const onQuiet = vi.fn();
     const onPrimary = vi.fn();
@@ -41,7 +41,7 @@ describe("SCR-02@main-flows: the wizard bottom bar", () => {
     expect(onPrimary).toHaveBeenCalledTimes(1);
   });
 
-  it("SCR-02@main-flows AC12: on the accounts step the quiet action is absent; the bar has at most two buttons on the right", () => {
+  it("SCR-02 AC12: on the accounts step the quiet action is absent; the bar has at most two buttons on the right", () => {
     show(
       <WizardBar
         onBack={() => {}}
@@ -54,14 +54,14 @@ describe("SCR-02@main-flows: the wizard bottom bar", () => {
     expect(screen.getByRole("status").textContent).toContain("1 без залишку");
   });
 
-  it("SCR-02@main-flows FR 1: the status line is Inter 14/20 in `ink-muted`", () => {
+  it("SCR-02 «Майстер з релізу main-flows»: the status line is Inter 14/20 in `ink-muted`", () => {
     const rule = css.match(/\n\.ws-wizard-bar-status,\n\.ws-wizard-bar-reason\s*\{([^}]*)\}/)?.[1] ?? "";
     expect(rule).toContain("color: var(--ws-ink-muted);");
     expect(rule).toContain("font-size: var(--ws-text-body-sm-size);");
     expect(rule).toContain("line-height: var(--ws-text-body-sm-line);");
   });
 
-  it("SCR-02@main-flows FR 1: a disabled primary action stays in place with its reason shown beside it (П-13 disabled)", () => {
+  it("SCR-02 «Майстер з релізу main-flows»: a disabled primary action stays in place with its reason shown beside it (П-13 disabled)", () => {
     show(
       <WizardBar
         status="2 нові категорії"
@@ -79,7 +79,7 @@ describe("SCR-02@main-flows: the wizard bottom bar", () => {
     expect(primary.getAttribute("aria-describedby")).toBe(reason.id);
   });
 
-  it("SCR-02@main-flows FR 1: «Назад» is absent on the first step; loading marks the primary action busy; en strings are complete", () => {
+  it("SCR-02 «Майстер з релізу main-flows»: «Назад» is absent on the first step; loading marks the primary action busy; en strings are complete", () => {
     show(<WizardBar status="" primary={{ label: "Next", onClick: () => {}, loading: true }} />, "en");
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
     expect(screen.getByRole("group", { name: "Wizard actions" })).toBeTruthy();

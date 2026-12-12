@@ -9,7 +9,7 @@ import {
   type StepperStep,
 } from "@willowsum/ui";
 
-/** CMP-14@main-flows, SCR-02@main-flows, DS-14@main-flows: the step row, the bottom bar and the decision list, synthetic values. */
+/** CMP-14@main-flows, SCR-02, DS-14@main-flows: the step row, the bottom bar and the decision list, synthetic values. */
 export function WizardDemo() {
   const t = useT();
   const [row, setRow] = useState(1);
