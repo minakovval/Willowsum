@@ -133,6 +133,7 @@ describe("IMP-05@PoC FR 11: the readiness to apply", () => {
         readings: [],
         dateOrder: null,
         system: { reading: 0, "date-order": 0, sign: 0, flag: 0 },
+        openFlags: [],
       },
     ]);
   });

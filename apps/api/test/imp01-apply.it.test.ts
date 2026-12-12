@@ -1015,3 +1015,25 @@ describe("sec-review #829: the history's original links and query validation", (
     expect((await call(space, "GET", "/v1/import/history?limit=100")).statusCode).toBe(200);
   });
 });
+
+describe("IMP-05@main-flows AC1: the history of a batch applied with the system's answer", () => {
+  it("IMP-05@main-flows AC1: a batch with an unanswered question applies, and its audit entry says the system answered", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [
+      {
+        name: "bare.csv",
+        bytes: text(["Дата;Сума;Опис", "15.04.2026;-1.00;Синтетика", "20.04.2026;-3.00;Кава"]),
+      },
+    ]);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    const { rows } = await db.owner.query<{ changes: { field: string; after: string | null }[] }>(
+      `SELECT changes FROM audit.entries
+        WHERE household_id = $1 AND entity_type = 'import-sessions.batch' AND entity_id = $2`,
+      [space.householdId, batch.batchId],
+    );
+    expect(rows.flatMap((r) => r.changes)).toContainEqual(
+      expect.objectContaining({ field: "answers.system", after: expect.stringMatching(/^flag:\d+/) }),
+    );
+  });
+});
