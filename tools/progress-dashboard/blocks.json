@@ -230,8 +230,7 @@
    ],
    "import": [
     "BUD-15",
-    "FLW-42",
-    "IMP-15"
+    "FLW-42"
    ],
    "screens": [
     "CMP-48",

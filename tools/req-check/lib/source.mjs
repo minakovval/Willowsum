@@ -32,7 +32,7 @@ const TAG_RE = /^\[([^\][]*)\](?: |$)/u;
  */
 export function parseTag(expr) {
   const terms = expr.split(',').map((t) => t.trim());
-  // Release keys of docs/plans/releases.md (`лише accounts`, `budget…cloud`) or the old values; never both in one tag.
+  // Release keys of docs/plans/releases.md (`лише accounts`, `budget…web-mobile`) or the old values; never both in one tag.
   const family = terms.every((t) => KEY_TERM_RE.test(t)) ? PLAN_RELEASE_KEYS : SLICE_RELEASES;
   const termRe = family === PLAN_RELEASE_KEYS ? KEY_TERM_RE : TERM_RE;
   const set = new Set();

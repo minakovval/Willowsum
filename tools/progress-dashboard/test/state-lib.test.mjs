@@ -879,3 +879,23 @@ describe('limitCapacity: a reading counts the spend of its own limit week (defec
     assert.ok(Math.abs(cap - 600 / 0.6) < 1e-6);
   });
 });
+
+describe('estSpPrice: the price of an estimated SP comes from the actual SP of all PRs (defect: $3,67 from one day, PRs without an estimate counted in cost only)', () => {
+  const wk = (perSp, extra = {}) => ({ perSp, current: false, ...extra });
+  it('takes the median of finished weeks without the first one, × actual ÷ estimate', () => {
+    const p = L.estSpPrice([wk(5.78), wk(1.76), wk(2.99), wk(1.84), wk(2.14), wk(1.21, { current: true })], 1.16);
+    assert.equal(p.weeks, 4);
+    assert.equal(p.fact, 2.14);
+    assert.ok(Math.abs(p.mid - 2.14 * 1.16) < 1e-9);
+    assert.ok(Math.abs(p.lo - 1.76 * 1.16) < 1e-9);
+    assert.ok(Math.abs(p.hi - 2.99 * 1.16) < 1e-9);
+  });
+  it('without an estimate ratio uses the actual price as is', () => {
+    const p = L.estSpPrice([wk(9), wk(2), wk(3)], null);
+    assert.equal(p.mid, 3);
+    assert.equal(p.factVsEst, 1);
+  });
+  it('skips weeks without a price and gives null when none is left', () => {
+    assert.equal(L.estSpPrice([wk(4), wk(null), wk(2, { current: true })], 1.2), null);
+  });
+});
