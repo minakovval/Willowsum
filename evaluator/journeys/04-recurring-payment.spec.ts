@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { DANYLO, addAccount, addExpense, createBudgetFromScratch, registerAndSignIn } from "../lib/flows.ts";
+import {
+  DANYLO,
+  addAccount,
+  addExpense,
+  createBudgetFromScratch,
+  expectBackOnAccountsList,
+  openPlanningPage,
+  registerAndSignIn,
+} from "../lib/flows.ts";
 
 // BUD-07@PoC FR 6, 7, 8, 9, 19 and its empty state; JRN-05 stage 3 «Щоденна звичка»: Данило adds the gym by hand, sees
 // the charge expected, pays it with a transaction and sees it paid on «Регулярні платежі» and on the «Бюджет» card.
@@ -9,13 +17,11 @@ test("регулярний платіж: «Спортзал» 40,00 € щомі
 }) => {
   await registerAndSignIn(page, baseURL!, DANYLO);
   await addAccount(page, { type: "Поточний", name: "Зарплатний", balance: "3000", currency: "EUR" });
-  // The first account opens the budget wizard (BUD-01); the budget is created at the end of this journey.
-  await expect(page.getByRole("heading", { name: "Новий бюджет" })).toBeVisible();
-  await page.getByRole("button", { name: "Закрити" }).click();
+  // FIN-01@main-flows FR 1 (П-18): the first account returns to «Рахунки»; the budget is created at the end of this journey.
+  await expectBackOnAccountsList(page);
 
   await test.step("порожня сторінка «Регулярні платежі»: «Регулярних платежів ще немає» і «Додати вручну»", async () => {
-    await page.getByRole("link", { name: "Планування" }).click();
-    await page.getByRole("link", { name: "Регулярні платежі" }).first().click();
+    await openPlanningPage(page, "Регулярні платежі");
     await expect(page.getByRole("heading", { name: "Регулярні платежі", level: 1 })).toBeVisible();
     await expect(page.getByText("Регулярних платежів ще немає")).toBeVisible();
   });
@@ -90,8 +96,7 @@ test("регулярний платіж: «Спортзал» 40,00 € щомі
   });
 
   await test.step("FR 8, 9: списання зіставлено з транзакцією — «✓ Сплачено <дата>», прострочених немає", async () => {
-    await page.getByRole("link", { name: "Планування" }).click();
-    await page.getByRole("link", { name: "Регулярні платежі" }).first().click();
+    await openPlanningPage(page, "Регулярні платежі");
     const row = page.getByRole("table").getByRole("row", { name: /Спортзал/ });
     await expect(row).toContainText(/✓\s*Сплачено\s\d{1,2}\s\S+/);
     await expect(row).not.toContainText("Очікується");
