@@ -718,6 +718,22 @@ const flagSchema = z.object({
   negative: z.number().int().optional(),
   /** `checksum-mismatch` (FR 2, AC1): «Застосувати й оновити залишок до виписки» or «… без оновлення залишку». */
   choices: z.array(z.enum(BALANCE_CHOICES)).optional(),
+  /** IMP-15@main-flows FR 4: the accounts of a file with several whose own reconciliation does not agree — the batch waits for them. */
+  accounts: z
+    .array(
+      z.object({
+        /** The account's key in the file (`a0`…). */
+        key: z.string(),
+        /** The name the file's accounts step shows (numbers masked). */
+        name: z.string(),
+        /** Printed balance less the expected one, at the first broken link. */
+        difference: z.string(),
+        /** The file's row where the chain first breaks, from 1. */
+        row: z.number().int(),
+        breaks: z.number().int(),
+      }),
+    )
+    .optional(),
 });
 const refusalSchema = z.discriminatedUnion("code", [
   z.object({

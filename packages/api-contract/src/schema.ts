@@ -23070,6 +23070,13 @@ export interface operations {
                             checks: ({
                                 currency: string | null;
                                 flags: {
+                                    accounts?: {
+                                        breaks: number;
+                                        difference: string;
+                                        key: string;
+                                        name: string;
+                                        row: number;
+                                    }[];
                                     check?: string;
                                     choices?: ("update" | "keep")[];
                                     /** @enum {string} */
@@ -23476,6 +23483,13 @@ export interface operations {
                                 /** Format: uuid */
                                 fileId: string;
                                 flags: {
+                                    accounts?: {
+                                        breaks: number;
+                                        difference: string;
+                                        key: string;
+                                        name: string;
+                                        row: number;
+                                    }[];
                                     check?: string;
                                     choices?: ("update" | "keep")[];
                                     /** @enum {string} */
@@ -23500,6 +23514,13 @@ export interface operations {
                                 /** Format: uuid */
                                 fileId: string;
                                 flags: {
+                                    accounts?: {
+                                        breaks: number;
+                                        difference: string;
+                                        key: string;
+                                        name: string;
+                                        row: number;
+                                    }[];
                                     check?: string;
                                     choices?: ("update" | "keep")[];
                                     /** @enum {string} */

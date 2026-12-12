@@ -8,6 +8,7 @@ import {
   type StatementBounds,
   type StatementChecks,
 } from "../../file-parsers/index.ts";
+import type { FileChecks } from "./account-balances.ts";
 
 /**
  * The batch's review of its statements (IMP-05@PoC FR 2–4, FR 7, FR 10, FR 11; AC1, AC3, AC6–AC9): each file's checks
@@ -204,7 +205,11 @@ export function checkDecision(
     case "account":
       return file!.checks.account.status === "mismatch" ? d : refuse();
     case "balance":
-      return file!.checks.flags.some((x) => x.code === "checksum-mismatch") ? d : refuse();
+      // IMP-15 FR 4: an account of a file with several can have the mismatch of its own.
+      return file!.checks.flags.some((x) => x.code === "checksum-mismatch") ||
+        (file!.checks as FileChecks).accountBalances?.some((b) => b.status === "mismatch")
+        ? d
+        : refuse();
     case "file-account": {
       const found = file!.checks.accounts;
       if (!found || !found.accounts.some((a) => a.key === d.account)) return refuse();
@@ -299,9 +304,38 @@ export type Refusal =
       readonly files: readonly {
         readonly fileId: string;
         /** `checksum-mismatch` is confirmed by a balance choice (FR 2, AC1): `choices` names both. */
-        readonly flags: readonly (BatchFlag & { readonly choices?: readonly BalanceChoice[] })[];
+        readonly flags: readonly (BatchFlag & {
+          readonly choices?: readonly BalanceChoice[];
+          /** IMP-15 FR 4: the accounts of a file with several whose own reconciliation does not agree, each with its reason. */
+          readonly accounts?: readonly AccountMismatch[];
+        })[];
       }[];
     };
+
+/** IMP-15@main-flows FR 4: one account of a multi-account file whose balances do not add up — the batch waits for it. */
+export interface AccountMismatch {
+  readonly key: string;
+  readonly name: string;
+  /** Printed balance less the expected one at the first broken link. */
+  readonly difference: string;
+  /** The file's row where the chain first breaks, from 1. */
+  readonly row: number;
+  readonly breaks: number;
+}
+
+/** The accounts of a file with several that go into the batch (not skipped) and whose own balances do not agree. */
+function accountMismatches(
+  checks: FileChecks,
+  plan: readonly { key: string; accountId: string | null }[],
+): AccountMismatch[] {
+  const going = new Set(plan.filter((p) => p.accountId !== null).map((p) => p.key));
+  return (checks.accountBalances ?? []).flatMap((b) => {
+    const named = checks.accounts?.accounts.find((a) => a.key === b.key);
+    return b.status === "mismatch" && going.has(b.key) && named
+      ? [{ key: b.key, name: named.name, difference: b.difference ?? "0", row: b.row ?? 0, breaks: b.breaks }]
+      : [];
+  });
+}
 
 export const SYSTEM_ANSWER_KINDS = ["reading", "date-order", "sign", "flag"] as const;
 export type SystemAnswerKind = (typeof SYSTEM_ANSWER_KINDS)[number];
@@ -330,6 +364,13 @@ export interface FilePlan {
    * the file's own.
    */
   readonly accounts?: readonly { readonly key: string; readonly accountId: string | null }[];
+  /**
+   * IMP-15 FR 4 (set by the apply for each part of such a file, never by `readiness`): the keys of the accounts the
+   * file's other parts take, and whether this part is the one that counts the rows no part takes — so the parts'
+   * `excluded` add up to each row once.
+   */
+  readonly elsewhere?: readonly string[];
+  readonly leader?: boolean;
 }
 
 export interface Readiness {
@@ -513,7 +554,21 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
       flag.code === "checksum-mismatch" ? { ...flag, choices: [...BALANCE_CHOICES] } : flag,
     );
     // FR 5: of the flags only the control-sum mismatch blocks (the foreign account is the «confirm-account» refusal).
-    const blocking = openFlags.filter((flag) => flag.code === "checksum-mismatch");
+    const blocking: (typeof openFlags)[number][] = openFlags.filter(
+      (flag) => flag.code === "checksum-mismatch",
+    );
+    // IMP-15 FR 4: one account's mismatch blocks the whole batch, naming the account; skipping the account clears it.
+    const mismatched =
+      several && balance === null ? accountMismatches(checks as FileChecks, several.plan) : [];
+    if (mismatched.length > 0)
+      blocking.push({
+        code: "checksum-mismatch",
+        severity: "block",
+        check: "balance-chain",
+        difference: mismatched[0]!.difference,
+        choices: ["keep"],
+        accounts: mismatched,
+      } as (typeof blocking)[number]);
     if (blocking.length > 0) flagsLeft.push({ fileId: id, flags: blocking });
     // The same `flags` as the «flags» refusal's file carries, so the response's `files[]` item keeps the field (ARC-07).
     if (several && several.open.length > 0)
