@@ -366,17 +366,35 @@ describe("sec647: an apply that joins another one writes what that one checked",
 describe("sec647: the gate, the version and the account of the apply", () => {
   const BARE = text(["Дата;Сума;Опис", "15.04.2026;-1.00;Синтетика", "20.04.2026;-3.00;Кава"]);
 
-  it("IMP-05@PoC FR 11: a batch with a flag not confirmed is refused (409 IMPORT_NOT_READY «flags»), nothing written; confirmed — applied", async () => {
+  it("IMP-05@main-flows FR 5, FR 6: a flag that is not a control-sum mismatch or a foreign account does not block the apply (the system's answer stands)", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "bare.csv", bytes: BARE }]);
     expect(await stateOf(batch.batchId)).toBe("needs-review");
     const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await imported(space.householdId)).toHaveLength(2);
+  });
+
+  it("IMP-05@main-flows FR 5, AC2: a control-sum mismatch with no balance choice is refused by the apply (409 IMPORT_NOT_READY «flags»), nothing written; with the choice — applied", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [
+      {
+        name: "mismatch.csv",
+        bytes: text([
+          "Вхідний залишок:;100,00",
+          "Дата;Сума;Залишок;Опис",
+          "15.03.2026;50,00;150,00;Зарплата",
+          "20.03.2026;-20,00;130,00;Кава",
+          "Кінцевий залишок:;140,00",
+        ]),
+      },
+    ]);
+    const res = await apply(space, batch.batchId);
     expect(res.statusCode, res.body).toBe(409);
     expect(res.json()).toMatchObject({ code: "IMPORT_NOT_READY", errors: [{ issue: "flags" }] });
-    expect(await stateOf(batch.batchId)).toBe("needs-review");
     expect(await imported(space.householdId)).toEqual([]);
     const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
-      decisions: [{ kind: "flag", fileId: batch.fileIds[0], code: "balance-not-checked" }],
+      decisions: [{ kind: "balance", fileId: batch.fileIds[0], choice: "keep" }],
     });
     expect(decided.statusCode, decided.body).toBe(200);
     expect((await apply(space, batch.batchId)).statusCode).toBe(200);

@@ -1710,7 +1710,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** Whether the batch may be applied (IMP-05 FR 11): each refusal with its explanation — «Підтвердіть рахунок», «Потрібні уточнення», «Потрібен перегляд рядків», «Не підтверджені позначки»; ready with no decision when everything agrees */
+        /** Whether the batch may be applied (IMP-05 FR 11): each refusal with its explanation — only «Підтвердіть рахунок» and «Розбіжність підсумків» block (IMP-05@main-flows FR 5); every other question has the system's chosen variant; ready with no decision when everything agrees */
         get: operations["getImportBatchReadiness"];
         put?: never;
         post?: never;
@@ -21997,6 +21997,13 @@ export interface operations {
                                 } | null;
                                 /** @enum {string} */
                                 status: "continuous" | "gap" | "overlap" | "unknown";
+                            };
+                            openFlags: string[];
+                            system: {
+                                "date-order": number;
+                                flag: number;
+                                reading: number;
+                                sign: number;
                             };
                         }[];
                         ready: boolean;

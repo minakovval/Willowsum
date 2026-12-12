@@ -4129,6 +4129,8 @@ export const en: Messages = {
   "importReview.flag.formula-cells.text": "We read their saved values. Please check the amounts.",
   "importReview.flag.hidden-sheets.title": "Hidden sheets.",
   "importReview.flag.hidden-sheets.text": "The book has hidden sheets; they are not imported.",
+  "importReview.flag.unknown.title": "A note from the system.",
+  "importReview.flag.unknown.text": "It does not block the apply; the system's choice stands.",
   "importReview.flag.balance-not-checked.title": "The balance was not checked.",
   "importReview.flag.balance-not-checked.text": "The file has no totals to check the rows against.",
   "importReview.flag.balance-not-checked.corrected":

@@ -235,33 +235,15 @@ class Server {
   readiness(): Reply {
     const refusals: unknown[] = [];
     const msg = (uk: string, en: string) => ({ uk, en });
-    const questions = this.rows.filter((r) => r.state === "needs-clarification").map((r) => r.row);
-    if (questions.length > 0 || this.dateOrder)
-      refusals.push({
-        code: "clarifications",
-        message: msg("Потрібні уточнення", "Clarifications needed"),
-        files: [{ fileId: F1, rows: questions, count: questions.length, dateOrder: this.dateOrder }],
-      });
-    const review = this.rows.filter((r) => r.state === "needs-review").map((r) => r.row);
-    if (review.length > 0)
-      refusals.push({
-        code: "review-rows",
-        message: msg("Потрібен перегляд рядків", "Rows need review"),
-        files: [{ fileId: F1, rows: review, count: review.length }],
-      });
+    // IMP-05@main-flows FR 5, FR 6: only the control-sum mismatch blocks; the other flags and the order of day and
+    // month wait with the system's variant (`openFlags`, `system`).
     const open = this.flags.filter((f) => this.open.has(f.code));
-    if (open.length > 0)
+    const blocking = open.filter((f) => f.code === "checksum-mismatch");
+    if (blocking.length > 0)
       refusals.push({
         code: "flags",
-        message: msg("Не підтверджені позначки", "Flags not confirmed"),
-        files: [
-          {
-            fileId: F1,
-            flags: open.map((f) =>
-              f.code === "checksum-mismatch" ? { ...f, choices: ["update", "keep"] } : f,
-            ),
-          },
-        ],
+        message: msg("Розбіжність підсумків", "Totals do not match"),
+        files: [{ fileId: F1, flags: blocking.map((f) => ({ ...f, choices: ["update", "keep"] })) }],
       });
     return {
       status: 200,
@@ -269,7 +251,15 @@ class Server {
         ready: refusals.length === 0,
         refusals,
         codes: refusals.map((r) => (r as { code: string }).code),
-        files: [{ fileId: F1, balance: null, history: this.history }],
+        files: [
+          {
+            fileId: F1,
+            balance: null,
+            history: this.history,
+            system: { reading: 0, "date-order": this.dateOrder ? 1 : 0, sign: 0, flag: 0 },
+            openFlags: open.filter((f) => f.code !== "checksum-mismatch").map((f) => f.code),
+          },
+        ],
       },
     };
   }
@@ -632,7 +622,23 @@ describe("IMP-08@PoC AC5, FR 6 — the group «знак не підтвердж�
 });
 
 describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
-  it("IMP-08@PoC FR 9: a control-sum mismatch names the difference and asks for the balance choice; the answer confirms it (IMP-17@PoC FR 2)", async () => {
+  it("IMP-05@main-flows FR 6: a flag with no answer does not disable «Застосувати»; it keeps its «Підтвердити» and an unknown flag code is shown with a generic text", async () => {
+    const server = new Server([row(1)]);
+    server.flags = [
+      { code: "formula-cells", severity: "review" },
+      { code: "future-flag", severity: "review" } as never,
+    ];
+    server.open.add("formula-cells");
+    server.open.add("future-flag");
+    const { client } = api(server);
+    renderAt(at(), client);
+    const banner = await screen.findByRole("region", { name: "Клітинки з формулами." });
+    expect(within(banner).getByRole("button", { name: "Підтвердити" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Позначка від системи." })).toBeTruthy();
+    await waitFor(() => expect(isDisabled(applyButton())).toBe(false));
+  });
+
+  it("IMP-05@main-flows AC2: the mismatch has no chosen variant and «Застосувати» waits with «Розбіжність підсумків»; IMP-08@PoC FR 9: a control-sum mismatch names the difference and asks for the balance choice; the answer confirms it (IMP-17@PoC FR 2)", async () => {
     const server = new Server([row(1)]);
     server.flags = [{ code: "checksum-mismatch", severity: "review", difference: "46.20" }];
     server.open.add("checksum-mismatch");
@@ -642,7 +648,7 @@ describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
     expect(plain(banner.textContent)).toContain("46,20 €");
     expect(plain(banner.textContent)).toContain("Перегляд");
     expect(isDisabled(applyButton())).toBe(true);
-    expect(screen.getByText("Не підтверджені позначки")).toBeTruthy();
+    expect(screen.getByText("Розбіжність підсумків")).toBeTruthy();
     fireEvent.click(within(banner).getByRole("button", { name: "Застосувати без оновлення залишку" }));
     await waitFor(() => expect(screen.getByText("Підтверджено.")).toBeTruthy());
     expect(decisionsOf(calls)).toEqual([{ decisions: [{ kind: "balance", fileId: F1, choice: "keep" }] }]);

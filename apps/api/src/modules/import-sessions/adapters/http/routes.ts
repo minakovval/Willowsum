@@ -768,7 +768,7 @@ export const importBatchReadinessRoute = defineRoute({
   path: "/v1/import/batches/{batchId}/readiness",
   operationId: "getImportBatchReadiness",
   summary:
-    "Whether the batch may be applied (IMP-05 FR 11): each refusal with its explanation — «Підтвердіть рахунок», «Потрібні уточнення», «Потрібен перегляд рядків», «Не підтверджені позначки»; ready with no decision when everything agrees",
+    "Whether the batch may be applied (IMP-05 FR 11): each refusal with its explanation — only «Підтвердіть рахунок» and «Розбіжність підсумків» block (IMP-05@main-flows FR 5); every other question has the system's chosen variant; ready with no decision when everything agrees",
   access: READ,
   request: { params: batchParams },
   problems: ["BATCH_STATE_CONFLICT"],
@@ -784,6 +784,15 @@ export const importBatchReadinessRoute = defineRoute({
           fileId: z.uuid(),
           /** FR 2: null — the figures agree, no choice was needed. */
           balance: z.enum(BALANCE_CHOICES).nullable(),
+          /** IMP-05@main-flows FR 6: what the system answered because no person did, by kind (no question blocks). */
+          system: z.object({
+            reading: z.number().int(),
+            "date-order": z.number().int(),
+            sign: z.number().int(),
+            flag: z.number().int(),
+          }),
+          /** The flags with no answer yet (they do not block the apply). */
+          openFlags: z.array(z.string()),
           history: z.object({
             status: z.enum(["continuous", "gap", "overlap", "unknown"]),
             range: z.object({ from: z.string(), to: z.string() }).nullable(),
@@ -808,6 +817,8 @@ export const importBatchReadinessRoute = defineRoute({
       files: r.files.map((f) => ({
         fileId: f.fileId,
         balance: f.balance,
+        system: f.system ?? { reading: 0, "date-order": 0, sign: 0, flag: 0 },
+        openFlags: [...(f.openFlags ?? [])],
         history: { ...history.get(f.fileId)! },
       })),
     };

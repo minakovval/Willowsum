@@ -229,7 +229,7 @@ export const READINESS_MESSAGES: Readonly<Record<ReadinessCode, { uk: string; en
   "file-accounts": { uk: "Визначте рахунки файлу", en: "Decide the file's accounts" },
   clarifications: { uk: "Потрібні уточнення", en: "Clarifications needed" },
   "review-rows": { uk: "Потрібен перегляд рядків", en: "Rows need review" },
-  flags: { uk: "Не підтверджені позначки", en: "Flags not confirmed" },
+  flags: { uk: "Розбіжність підсумків", en: "Totals do not match" },
 };
 
 /** How many row numbers a refusal lists per file; `count` has them all. */
@@ -297,6 +297,8 @@ export interface FilePlan {
    * kind. The apply records them in the batch's history.
    */
   readonly system?: Readonly<Record<SystemAnswerKind, number>>;
+  /** The flags with no answer (not blocking): the review shows each with its chosen variant and the way to answer. */
+  readonly openFlags?: readonly string[];
   /**
    * IMP-15 FR 3: for a file with several accounts, where each goes (`accountId` null — skipped); absent — one account,
    * the file's own.
@@ -510,6 +512,7 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
         sign: unreviewed.length,
         flag: open.filter((flag) => flag.code !== "checksum-mismatch").length,
       },
+      openFlags: open.filter((flag) => flag.code !== "checksum-mismatch").map((flag) => flag.code),
       ...(several ? { accounts: several.plan } : {}),
     });
   }

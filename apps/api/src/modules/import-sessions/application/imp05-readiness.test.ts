@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { StatementChecks } from "../../file-parsers/index.ts";
+import { systemAnswers } from "./apply.ts";
 import {
   checkDecision,
   DecisionRefused,
   readiness,
   slotOf,
   type Decided,
+  type FilePlan,
   type DecisionInput,
   type FileReview,
 } from "./review.ts";
@@ -592,5 +594,56 @@ describe("IMP-05@PoC FR 10: decisions on rows, groups, files and the batch", () 
     expect(() =>
       decided(files, [{ kind: "group", fileId: FILE, group: "clarify", action: "flip-sign" }]),
     ).toThrow(DecisionRefused);
+  });
+});
+
+describe("IMP-05@main-flows FR 5, FR 6: the blocking-flags policy", () => {
+  it("IMP-05@main-flows FR 5: a foreign account and an unanswered control-sum mismatch are the only refusals, and each blocks alone", () => {
+    const foreign = checks({
+      account: { status: "mismatch", reasons: [{ kind: "iban", file: "…4821", account: "…1190" }] },
+      flags: [{ code: "foreign-account", severity: "block" }],
+    });
+    const mismatch = checks({
+      flags: [
+        { code: "checksum-mismatch", severity: "review", check: "balance-equation", difference: "10.00" },
+      ],
+    });
+    expect(readiness([file(foreign)], []).refusals.map((x) => x.code)).toEqual(["confirm-account"]);
+    expect(readiness([file(mismatch)], []).refusals.map((x) => x.code)).toEqual(["flags"]);
+  });
+
+  it("IMP-05@main-flows FR 6: every other open question is answered by the system and none is a refusal", () => {
+    const c = checks({
+      clarifications: [amountQuestion(1, "1.234", "1234", "1.234")],
+      signs: unconfirmedSigns([2]),
+      flags: [
+        { code: "card-sign", severity: "review", positive: 2, negative: 0 },
+        { code: "formula-cells", severity: "review", count: 1 },
+        { code: "hidden-sheets", severity: "review", count: 1 },
+      ],
+    });
+    const r = readiness([file(c, FILE, { accountCurrency: null })], []);
+    expect(r.refusals).toEqual([]);
+    expect(r.files[0]!.system).toEqual({ reading: 1, "date-order": 0, sign: 1, flag: 3 });
+  });
+
+  it("IMP-05@main-flows FR 6: the answers of the system are written for the batch's history, a person's answer is not", () => {
+    const plan = (system: NonNullable<FilePlan["system"]>, fileId = FILE): FilePlan => ({
+      fileId,
+      balance: null,
+      excluded: [],
+      flipped: [],
+      forced: [],
+      readings: [],
+      dateOrder: null,
+      system,
+    });
+    const zero = { reading: 0, "date-order": 0, sign: 0, flag: 0 };
+    expect(systemAnswers([plan({ ...zero, reading: 2, flag: 1 }), plan({ ...zero, sign: 3 }, OTHER)])).toBe(
+      "reading:2,sign:3,flag:1",
+    );
+    expect(systemAnswers([plan(zero)])).toBe("");
+    // A file of several accounts is planned once for each part and counted once.
+    expect(systemAnswers([plan({ ...zero, reading: 2 }), plan({ ...zero, reading: 2 })])).toBe("reading:2");
   });
 });

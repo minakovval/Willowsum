@@ -235,7 +235,7 @@ describe("IMP-05@PoC FR 2: the control-sum mismatch", () => {
       refusals: [
         {
           code: "flags",
-          message: { uk: "Не підтверджені позначки" },
+          message: { uk: "Розбіжність підсумків" },
           files: [
             {
               fileId: batch.fileIds[0],
@@ -301,7 +301,7 @@ describe("IMP-05@PoC FR 11: the readiness to apply", () => {
     ).toEqual([]);
   });
 
-  it("IMP-05@PoC AC8: an unanswered clarification refuses with «Потрібні уточнення»", async () => {
+  it("IMP-05@main-flows FR 6, AC1: an unanswered clarification does not block the apply; the system's reading is counted", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
     await parsed(
@@ -324,14 +324,8 @@ describe("IMP-05@PoC FR 11: the readiness to apply", () => {
       { currency: null },
     );
     const res = (await readiness(space, batch.batchId)).json();
-    expect(res.ready).toBe(false);
-    expect(res.refusals).toEqual([
-      {
-        code: "clarifications",
-        message: { uk: "Потрібні уточнення", en: "Clarifications needed" },
-        files: [{ fileId: batch.fileIds[0], rows: [2], count: 1, dateOrder: false }],
-      },
-    ]);
+    expect(res.ready).toBe(true);
+    expect(res.refusals).toEqual([]);
   });
 
   it("IMP-05@PoC FR 11: a batch with a file not checked yet, or not parsed, has no readiness (409)", async () => {
