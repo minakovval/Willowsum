@@ -402,6 +402,11 @@ export const PROBLEMS = {
    * applied only after it is saved again from the editor.
    */
   TEMPLATE_STALE: { status: 409, title: "The template is out of date; save it again from the editor" },
+  /**
+   * BUD-14@main-flows FR 4, FR 6 (row G8 part 2): «Об'єднати», «×», «Додати до правила» or «Відмінити» on rules that
+   * changed since the screen read them (an edit, a move, a delete, another merge): nothing was written; reload.
+   */
+  RULE_MERGE_CHANGED: { status: 409, title: "The rules changed since they were offered; reload them" },
   /** DAT-01@PoC v2 FR 7: the user already has a saved view of this list with this name (case-insensitive). */
   SAVED_VIEW_NAME_TAKEN: { status: 409, title: "A saved view with this name already exists" },
   UNSUPPORTED_MEDIA_TYPE: { status: 415, title: "The request body must be application/json" },
