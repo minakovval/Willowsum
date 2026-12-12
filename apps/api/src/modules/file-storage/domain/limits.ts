@@ -20,7 +20,7 @@ export const FILE_LIMITS = Object.freeze({
   spaceBytes: 100 * 1024 * MiB,
 });
 
-/** IMP-01@PoC FR 13, IMP-19@main-flows FR 2: the ceilings of one statement file, checked while it is parsed in its own worker. */
+/** IMP-01@PoC FR 13, IMP-19@main-flows FR 2: the ceilings of one statement file, checked while it is inspected at upload in its own worker and again when it is parsed. */
 export const PARSE_CEILINGS = Object.freeze({
   /** Records of the file, all sheets together; every non-empty record counts, a header too. */
   rows: 100_000,
@@ -28,15 +28,23 @@ export const PARSE_CEILINGS = Object.freeze({
   cells: 10_000_000,
   /** Sheets of an XLS book. */
   xlsSheets: 20,
-  /** Memory of the parsing worker (heap), MiB. */
-  memoryMb: 2048,
-  /** Time of one parse, ms. */
-  timeoutMs: 600_000,
   /**
-   * Inspection workers of one inspector at a time (ARC-06 FR 4: each takes up to 512 MiB and 60 s); the others wait
+   * Inspection workers of one inspector at a time (ARC-06 FR 4: each takes up to `INSPECTION_LIMITS`); the others wait
    * their turn, in order — the same bound as file-parsers' parse workers (`PARSE_LIMITS.concurrent`).
    */
   concurrent: 2,
+});
+
+/**
+ * ARC-06@PoC FR 4: the upload inspection worker (it runs inside the upload request) keeps its own limits, separate
+ * from the parse ceilings of file-parsers (2 GiB, 10 min): it reads the file as a stream and needs no parse budget,
+ * and shared limits allowed up to 8 GiB of worker heap in one process (lead's decision, 2026-12-12, #1612).
+ */
+export const INSPECTION_LIMITS = Object.freeze({
+  /** Memory of one inspection worker (heap), MiB. */
+  memoryMb: 512,
+  /** Time of one inspection, ms. */
+  timeoutMs: 60_000,
 });
 
 /** NFR-01 FR 4: a signed link lives at most 15 minutes. */

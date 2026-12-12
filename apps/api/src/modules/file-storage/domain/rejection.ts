@@ -1,4 +1,4 @@
-import { FILE_LIMITS, PARSE_CEILINGS } from "./limits.ts";
+import { FILE_LIMITS, INSPECTION_LIMITS, PARSE_CEILINGS } from "./limits.ts";
 
 /**
  * Why a file was not accepted (ARC-06@PoC FR 4, NFR-15@PoC FR 18, FR 31, IMP-01@PoC FR 13–15). A rejection is decided
@@ -96,15 +96,15 @@ const REJECTIONS: { readonly [C in RejectionCode]: Omit<Rejection, "code"> } = {
   ),
   PARSE_TIMEOUT: ceiling(
     "parseSeconds",
-    PARSE_CEILINGS.timeoutMs / 1000,
-    "Розбір триває занадто довго (понад 10 хв).",
-    "Parsing takes too long (over 10 min).",
+    INSPECTION_LIMITS.timeoutMs / 1000,
+    "Розбір триває занадто довго (понад 60 с).",
+    "Parsing takes too long (over 60 s).",
   ),
   PARSE_MEMORY: ceiling(
     "parseMemoryMb",
-    PARSE_CEILINGS.memoryMb,
-    "Розбір файлу потребує понад 2 ГБ пам'яті.",
-    "Parsing the file needs over 2 GB of memory.",
+    INSPECTION_LIMITS.memoryMb,
+    "Розбір файлу потребує понад 512 МБ пам'яті.",
+    "Parsing the file needs over 512 MB of memory.",
   ),
   SPACE_STORAGE_LIMIT: {
     status: 413,

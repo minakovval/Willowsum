@@ -3,6 +3,7 @@ import { uploadBudget } from "./application/upload-budget.ts";
 import {
   FILE_LIMITS,
   FileRejectedError,
+  INSPECTION_LIMITS,
   PARSE_CEILINGS,
   REJECTION_CODES,
   rejection,
@@ -36,8 +37,10 @@ describe("IMP-19@PoC technical ceilings", () => {
     expect(PARSE_CEILINGS.rows).toBe(100_000);
     expect(PARSE_CEILINGS.cells).toBe(10_000_000);
     expect(FILE_LIMITS.requestBytes).toBe(600 * MiB);
-    expect(PARSE_CEILINGS.timeoutMs).toBe(600_000);
-    expect(rejection("PARSE_TIMEOUT").ceiling).toEqual({ name: "parseSeconds", limit: 600 });
+    // The parse's 10 min and 2 GiB are file-parsers' `PARSE_LIMITS`; the upload inspection keeps its own 60 s / 512 MiB.
+    expect(INSPECTION_LIMITS.timeoutMs).toBe(60_000);
+    expect(INSPECTION_LIMITS.memoryMb).toBe(512);
+    expect(rejection("PARSE_TIMEOUT").ceiling).toEqual({ name: "parseSeconds", limit: 60 });
   });
 
   it("IMP-19@PoC FR 3: every ceiling's message names it and advises splitting by period; no plan, no 402", () => {

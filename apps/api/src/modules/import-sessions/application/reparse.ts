@@ -371,7 +371,7 @@ async function current(
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   const file = (await tx.files(batchId)).find((f) => f.id === batchFileId);
-  const parse = (await tx.parses(batchId)).find((p) => p.batchFileId === batchFileId);
+  const parse = (await tx.parses(batchId, batchFileId)).find((p) => p.batchFileId === batchFileId);
   if (!file?.fileId) throw new BatchNotFoundError();
   if (batch.state === "applied" || batch.state === "rolled-back") throw new BatchAppliedError();
   if (!DECIDING.has(batch.state) || parse?.state !== "parsed" || !parse.rowsSealed)

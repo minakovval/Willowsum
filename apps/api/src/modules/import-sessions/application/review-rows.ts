@@ -266,7 +266,7 @@ async function openFile(
 ): Promise<Opened> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
-  const parse = (await tx.parses(batchId)).find((p) => p.batchFileId === batchFileId);
+  const parse = (await tx.parses(batchId, batchFileId)).find((p) => p.batchFileId === batchFileId);
   if (!parse) throw new BatchNotFoundError();
   const review = (await tx.reviews(batchId)).find((r) => r.batchFileId === batchFileId);
   if (parse.state !== "parsed" || !parse.rowsSealed || !review) throw new BatchStateErrorFor(batch.state);

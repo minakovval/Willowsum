@@ -12,7 +12,7 @@ import { isolatedStatementParser, StatementParseError } from "./index.ts";
  * Run alone: `pnpm --filter @willowsum/api exec vitest run src/modules/file-parsers/imp19-large-file.test.ts`.
  */
 const MiB = 1024 * 1024;
-/** The ceilings of file-storage (`FILE_LIMITS.fileBytes`, `PARSE_CEILINGS`); its own tests pin them to these. */
+/** The ceilings of file-storage (`FILE_LIMITS.fileBytes`, `PARSE_CEILINGS.rows`; `timeoutMs` is `PARSE_LIMITS.timeoutMs` of file-parsers); their tests pin them to these. */
 const FILE_LIMITS = { fileBytes: 100 * MiB };
 const PARSE_CEILINGS = { rows: 100_000, timeoutMs: 600_000 };
 const P95_TARGET_MS = 300_000;

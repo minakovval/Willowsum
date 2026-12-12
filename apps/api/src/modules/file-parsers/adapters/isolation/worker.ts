@@ -25,6 +25,8 @@ import type { SealedAccountBinding } from "./run.ts";
  */
 const ANALYSIS_CHARS = 2 * 1024 * 1024;
 const RESULT_CHARS = 256 * 1024 * 1024;
+/** A history file's answer keeps its bound (BUD-21: 25 MiB, 20 000 rows, stored sealed up to 32 MiB). */
+const HISTORY_RESULT_CHARS = 16 * 1024 * 1024;
 
 const { bytes, options, statement, binding, history, original, table, resultChars } = workerData as {
   bytes: Uint8Array;
@@ -48,7 +50,7 @@ await answerFromWorker(
     if (original) return originalPage(bytes, options, original.page);
     if (history) {
       const parsed = parseHistory(bytes, options, history);
-      if (JSON.stringify(parsed).length > RESULT_CHARS) throw new Error("result too large");
+      if (JSON.stringify(parsed).length > HISTORY_RESULT_CHARS) throw new Error("result too large");
       return parsed;
     }
     const parse = parseStatement(bytes, options, statement, openAccountBinding(binding));

@@ -105,7 +105,12 @@ export interface ParseJob {
 
 export interface ParseTx {
   upsertParse(parse: FileParse): Promise<void>;
-  parses(batchId: string): Promise<FileParse[]>;
+  /**
+   * The batch's parses. A parse's sealed rows (up to 256 MiB, IMP-19@main-flows FR 2) are read only for `rowsOf`: one
+   * batch file's id, or `"all"`; every other parse comes with `rowsSealed: null` (security review of #1612: a list of
+   * the batch, polled every second, never carries every file's rows).
+   */
+  parses(batchId: string, rowsOf?: string): Promise<FileParse[]>;
   /** One file's parse, locked for the rest of the transaction. */
   lockParse(batchFileId: string): Promise<FileParse | null>;
   enqueueParse(job: ParseJob): Promise<void>;
@@ -795,7 +800,7 @@ export async function rowsOf(
 ): Promise<{ readonly rows: readonly StatementEvent[]; readonly more: boolean; readonly state: BatchState }> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
-  const parse = (await tx.parses(batchId)).find((p) => p.batchFileId === batchFileId);
+  const parse = (await tx.parses(batchId, batchFileId)).find((p) => p.batchFileId === batchFileId);
   if (!parse) throw new BatchNotFoundError();
   if (parse.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
   const plain = await open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);

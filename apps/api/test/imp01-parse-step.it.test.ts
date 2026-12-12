@@ -27,6 +27,7 @@ import {
   PARSE_FILE_JOB,
   PARSE_FILES_PER_HOUR,
 } from "../src/modules/import-sessions/index.ts";
+import { asViewer, batchesTx } from "../src/modules/import-sessions/adapters/db/store.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { leakText } from "./leak-text.ts";
@@ -896,4 +897,43 @@ describe("IMP-06@PoC FR 4, FR 5, FR 6: the recipe's rules change the rows of a r
     expect(JSON.stringify(rows[0])).toMatch(/implausible/);
     expect(JSON.stringify(rows[1])).not.toMatch(/implausible/);
   });
+});
+
+describe("Security review of #1612 (IMP-19@main-flows FR 2): a list of a batch's parses never carries every file's sealed rows", () => {
+  it("IMP-19@main-flows FR 2: the batch's list of parses (the parse view polled every second, the history page, the batch's end) leaves the sealed rows in the database; one file's read carries only that file's rows, «all» carries each", async () => {
+    const space = await newSpace();
+    const second = text([
+      "Вхідний залишок:;1440.00 EUR",
+      "Дата;Сума;Опис",
+      "02.04.2026;-40.00;Кав'ярня «Вигадана»",
+      "Кінцевий залишок:;1400.00 EUR",
+    ]);
+    const batch = await batchWith(space, [
+      { name: "berezen.csv", bytes: CLEAN },
+      { name: "kviten.csv", bytes: second },
+    ]);
+    const started = await parse(space, batch.batchId, {
+      files: batch.fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
+    });
+    expect(started.statusCode, started.body).toBe(200);
+    await work(space.householdId);
+    const read = (rowsOf?: string) =>
+      db.databases
+        .for("import-sessions")
+        .inHousehold(space.householdId, (q) =>
+          batchesTx(asViewer(q, space.accountId)).parses(batch.batchId, rowsOf),
+        );
+    const listed = await read();
+    expect(listed.map((p) => p.state)).toEqual(["parsed", "parsed"]);
+    expect(listed.map((p) => p.rowsSealed)).toEqual([null, null]);
+    const [first, other] = [batch.fileIds[0]!, batch.fileIds[1]!];
+    const one = await read(first);
+    expect(one.find((p) => p.batchFileId === first)?.rowsSealed?.length).toBeGreaterThan(29);
+    expect(one.find((p) => p.batchFileId === other)?.rowsSealed).toBeNull();
+    const all = await read("all");
+    expect(all.every((p) => (p.rowsSealed?.length ?? 0) > 29)).toBe(true);
+    // The parse view still answers with both files parsed.
+    const done = (await view(space, batch.batchId)).json();
+    expect(done.progress).toEqual({ pending: 0, parsed: 2, failed: 0 });
+  }, 120_000);
 });

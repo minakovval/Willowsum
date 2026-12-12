@@ -2,6 +2,7 @@ import { runIsolated } from "../../../../platform/process/isolated.ts";
 import { turnsOf } from "../../../../platform/process/turns.ts";
 import {
   FileRejectedError,
+  INSPECTION_LIMITS,
   PARSE_CEILINGS,
   REJECTION_CODES,
   type RejectionCode,
@@ -37,8 +38,8 @@ const CODES: ReadonlySet<string> = new Set(REJECTION_CODES);
 
 export function isolatedInspector(options: IsolationOptions = {}): Inspector {
   const limits = {
-    memoryMb: options.memoryMb ?? PARSE_CEILINGS.memoryMb,
-    timeoutMs: options.timeoutMs ?? PARSE_CEILINGS.timeoutMs,
+    memoryMb: options.memoryMb ?? INSPECTION_LIMITS.memoryMb,
+    timeoutMs: options.timeoutMs ?? INSPECTION_LIMITS.timeoutMs,
   };
   const ceilings = options.ceilings ?? PARSE_CEILINGS;
   const url = options.workerUrl ?? WORKER_URL;

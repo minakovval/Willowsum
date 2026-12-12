@@ -114,7 +114,7 @@ BUD-01@PoC (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
   відкривач не відкриває (чужий простір чи поле, неправильний чи вже використаний ключ), — відмова `ACCOUNT_BINDING`,
   розбору без прив'язки не буває. Результат: `account` (`AccountMatch`) або null без прив'язки; `checks`
   (`StatementChecks`, IMP-05: `figures`, `controls`, `bounds`, `account`, `signs`, `clarifications`, `flags`, `cardDebt`).
-- Не більше `PARSE_LIMITS.concurrent` (2; параметр `concurrent`) воркерів розбору одного парсера водночас, решта чекає черги
+- Не більше `PARSE_LIMITS.concurrent` (1: один воркер на процес, API і черга окремо; параметр `concurrent`) воркерів розбору одного парсера водночас, решта чекає черги
   (#624); `binding` може бути функцією, що повертає прив'язку: відкривач поля береться лише тоді, коли настала черга воркера.
   `PARSE_ENGINE_VERSION` — версія рушія, яку партія зберігає з кожним файлом (IMP-01 п. 9).
 - `HistoryParser.parseHistory(bytes, options?, corrections?)` → `HistoryParse` (BUD-21@PoC п. 4–6; той самий ізольований

@@ -3914,9 +3914,9 @@ export const en: Messages = {
   "import.refused.TOO_MANY_SHEETS":
     "Too many sheets: an XLS book may have up to 20 sheets. Split the file, for example by period, and upload the parts.",
   "import.refused.PARSE_TIMEOUT":
-    "Parsing takes too long (over 10 min). Split the file, for example by period, and upload the parts.",
+    "Parsing takes too long (over 60 s). Split the file, for example by period, and upload the parts.",
   "import.refused.PARSE_MEMORY":
-    "Parsing the file needs over 2 GB of memory. Split the file, for example by period, and upload the parts.",
+    "Parsing the file needs over 512 MB of memory. Split the file, for example by period, and upload the parts.",
   "import.refused.SPACE_STORAGE_LIMIT": "The space's storage has reached its technical limit (100 GB)",
   "import.refused.BATCH_TOO_MANY_FILES":
     "A batch may have up to 50 files. Split the upload into several batches.",

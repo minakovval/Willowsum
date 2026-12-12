@@ -23,7 +23,7 @@ import {
  * process — the same limits and the same platform runner as file-storage's upload check (row 38). A worker that runs
  * out of memory or time, or crashes, ends alone and the parse is refused with a code.
  */
-export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 2 } as const;
+export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 } as const;
 
 /**
  * The engine's version, kept with each parsed file (IMP-01@PoC FR 9: the versions applied to each file). A change of
@@ -120,8 +120,8 @@ export interface StatementParserOptions {
   readonly memoryMb?: number;
   readonly timeoutMs?: number;
   /**
-   * At most this many parse workers of this parser at a time (#624: each takes up to 512 MiB and 60 s, and a hostile
-   * file can take the 60 s on purpose); the others wait their turn, in order. Default `PARSE_LIMITS.concurrent`.
+   * At most this many parse workers of this parser at a time (#624; each takes up to 2 GiB and 10 min, and a hostile
+   * file can take the whole time on purpose; one per process by the owner's decision, 2026-12-12, #1612); the others wait their turn, in order. Default `PARSE_LIMITS.concurrent`.
    */
   readonly concurrent?: number;
   /**

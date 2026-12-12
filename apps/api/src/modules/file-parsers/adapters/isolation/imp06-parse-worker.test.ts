@@ -45,7 +45,7 @@ describe("IMP-06@PoC: the statement is read and analysed in the isolated parse w
   });
 
   it("ARC-06@PoC FR 4: the parse worker has the limits of row 38 (2 GiB, 10 min)", () => {
-    expect(PARSE_LIMITS).toEqual({ memoryMb: 2048, timeoutMs: 600_000, concurrent: 2 });
+    expect(PARSE_LIMITS).toEqual({ memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 });
   });
 
   it("ARC-06@PoC FR 4: a parse over the memory limit ends only its worker and is refused with PARSE_MEMORY", async () => {

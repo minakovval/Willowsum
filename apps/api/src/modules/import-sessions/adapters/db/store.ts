@@ -141,6 +141,8 @@ interface ParseRow {
 
 const PARSE =
   "batch_file_id, batch_id, parse_id, recipe_id, used_recipe_id, recipe_format, account_id, state, refusal_code, engine_version, rows_sealed, row_count, requested_by, requested_at, parsed_at, as_statement, similar_recipe_id, similar_score, used_recipe_version, profile_set_version, format_signature, corrects_batch_id";
+/** `PARSE` without `rows_sealed`: a list of a batch's parses selects the sealed rows on its own terms. */
+const PARSE_LISTED = PARSE.replace(" rows_sealed,", "");
 
 const fileParse = (r: ParseRow): FileParse => ({
   batchFileId: r.batch_file_id,
@@ -471,10 +473,12 @@ export function batchesTx(q: ViewerQueryRunner, scope: BatchScope = "statement")
         ],
       );
     },
-    async parses(batchId) {
+    async parses(batchId, rowsOf) {
+      // The sealed rows only of the file asked for (or of all with "all"): the others stay in the database unread.
       const { rows } = await q.query<ParseRow>(
-        `SELECT ${PARSE} FROM file_parses WHERE household_id = $1 AND batch_id = $2 ORDER BY batch_file_id`,
-        [h, batchId],
+        `SELECT ${PARSE_LISTED}, CASE WHEN $3::boolean OR batch_file_id = $4::uuid THEN rows_sealed END AS rows_sealed
+           FROM file_parses WHERE household_id = $1 AND batch_id = $2 ORDER BY batch_file_id`,
+        [h, batchId, rowsOf === "all", rowsOf !== undefined && rowsOf !== "all" ? rowsOf : null],
       );
       return rows.map(fileParse);
     },

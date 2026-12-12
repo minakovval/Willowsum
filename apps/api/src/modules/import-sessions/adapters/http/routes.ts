@@ -392,7 +392,7 @@ export const uploadImportFilesRoute = defineRoute({
     "Uploads files to a batch (FR 3, FR 6, FR 7, FR 13): each is checked by content and stored as the original, or rejected on its own; all rejected — the first reason",
   access: WRITE,
   rateLimit: "upload",
-  // The platform's stop on the raw stream: the batch's 50 files and 150 MiB, plus the multipart framing.
+  // The platform's stop on the raw stream: the batch's 50 files and 600 MiB (`BATCH_LIMITS.bytes`), plus the multipart framing. Received within `REQUEST_TIMEOUT_MS` (10 min): a 600 MiB batch assumes about 1 MiB/s (owner, 2026-12-12).
   upload: { maxFiles: BATCH_LIMITS.files, maxBytes: BATCH_LIMITS.bytes + 1024 * 1024 },
   request: { params: batchParams },
   problems: [
