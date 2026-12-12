@@ -87,6 +87,8 @@ export const uk = {
   "transactionRow.split": "розділено",
   "transactionRow.splitMonths": "розділено на {count} міс.",
   "transactionRow.transfer": "переказ",
+  "transactionRow.noRate": "немає курсу",
+  "transactionRow.ownCurrency": "у валюті рахунку {amount}",
   "transactionRow.type.expense": "витрата",
   "transactionRow.type.income": "дохід",
   "transactionRow.type.transfer": "переказ",

@@ -86,6 +86,8 @@ export const en: Messages = {
   "transactionRow.split": "split",
   "transactionRow.splitMonths": "split over {count} mo.",
   "transactionRow.transfer": "transfer",
+  "transactionRow.noRate": "no rate",
+  "transactionRow.ownCurrency": "in the account currency {amount}",
   "transactionRow.type.expense": "expense",
   "transactionRow.type.income": "income",
   "transactionRow.type.transfer": "transfer",

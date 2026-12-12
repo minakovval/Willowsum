@@ -43,6 +43,13 @@ export interface TransactionRowProps extends RowOpen {
   category?: TransactionCategory | null | undefined;
   /** A decimal string with its sign: spending «-42.90» (shown with a real minus), income «2400.00» (no sign). */
   amount: RowMoney;
+  /**
+   * FIN-03@PoC FR 13 (E-2): the amount in the record's own currency, shown smaller under `amount` when `amount` is
+   * the converted one (the space currency). Nothing: one line.
+   */
+  secondaryAmount?: RowMoney | undefined;
+  /** FIN-03@PoC FR 13: no rate on the date — `amount` is in the record's currency and «немає курсу» stands under it. */
+  noRate?: boolean | undefined;
   /** Needs review: a 6 px left stripe, the «! Перевірити» badge instead of the category, «Підтвердити» and «Змінити категорію». */
   review?: boolean | undefined;
   /** The bank authorised but did not post the operation; the amount may change. */
@@ -158,6 +165,9 @@ function transactionName(
     | "date"
     | "category"
     | "amount"
+    | "secondaryAmount"
+    | "noRate"
+    | "transfer"
     | "review"
     | "type"
     | "tags"
@@ -176,8 +186,11 @@ function transactionName(
     p.table && p.withAsset && p.asset,
     p.table && p.account,
     spokenRowAmount(locale, t, hidden, p.amount),
-    // A transfer is already named by its mark beside the merchant.
-    p.type && p.type !== "transfer" && t(TYPE_TEXT[p.type]),
+    p.secondaryAmount &&
+      t("transactionRow.ownCurrency", { amount: spokenRowAmount(locale, t, hidden, p.secondaryAmount) }),
+    p.noRate && t("transactionRow.noRate"),
+    // A transfer marked beside the merchant is already named by its mark.
+    p.type && !(p.type === "transfer" && p.transfer) && t(TYPE_TEXT[p.type]),
     p.review && t("transactionRow.needsReview"),
     ...marks.map((m) => m.text),
     tagList && t("transactionRow.tags", { tags: tagList.join(", ") }),
@@ -253,6 +266,8 @@ export function TransactionRow({
   date,
   category,
   amount,
+  secondaryAmount,
+  noRate = false,
   review = false,
   pending = false,
   possibleDuplicate = false,
@@ -305,6 +320,9 @@ export function TransactionRow({
     date,
     category,
     amount,
+    secondaryAmount,
+    noRate,
+    transfer,
     review,
     type,
     tags,
@@ -390,7 +408,13 @@ export function TransactionRow({
         <span className="ws-tx-cell ws-tx-cell-text">{account ?? "—"}</span>
         <TransactionWhen date={date} time={time} className="ws-tx-cell" />
         <TypeCell type={type} />
-        <RowAmount amount={amount}>{type && <TypeTag type={type} card />}</RowAmount>
+        <RowAmount
+          amount={amount}
+          secondary={secondaryAmount}
+          note={noRate ? t("transactionRow.noRate") : undefined}
+        >
+          {type && <TypeTag type={type} card />}
+        </RowAmount>
       </div>
     );
 
@@ -419,7 +443,13 @@ export function TransactionRow({
           )}
         </span>
       )}
-      <RowAmount amount={amount}>{typeTag}</RowAmount>
+      <RowAmount
+        amount={amount}
+        secondary={secondaryAmount}
+        note={noRate ? t("transactionRow.noRate") : undefined}
+      >
+        {typeTag}
+      </RowAmount>
     </div>
   );
 }
@@ -655,6 +685,20 @@ function TransactionWho(props: TransactionRowProps) {
   );
 }
 
+/** The amount cell: the main amount, under it the smaller own-currency amount or «немає курсу», the card copy of the type. */
+function TransactionAmount(props: TransactionRowProps) {
+  const { t } = useI18n();
+  return (
+    <RowAmount
+      amount={props.amount}
+      secondary={props.secondaryAmount}
+      note={props.noRate ? t("transactionRow.noRate") : undefined}
+    >
+      {props.type && <TypeTag type={props.type} card />}
+    </RowAmount>
+  );
+}
+
 /** «! Перевірити» for a row that needs review, otherwise the category chip. */
 function TransactionCategoryCell({ review, category }: Pick<TransactionRowProps, "review" | "category">) {
   const { t } = useI18n();
@@ -693,6 +737,6 @@ export function transactionTableCells(props: TransactionRowProps): Record<Transa
     account: props.account ?? "—",
     when: <TransactionWhen date={props.date} time={props.time} />,
     type: <TypeCell type={props.type} />,
-    amount: <RowAmount amount={props.amount}>{props.type && <TypeTag type={props.type} card />}</RowAmount>,
+    amount: <TransactionAmount {...props} />,
   };
 }
