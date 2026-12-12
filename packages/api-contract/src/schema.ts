@@ -13245,7 +13245,7 @@ export interface operations {
                             accountIds?: string[];
                             /** Format: uuid */
                             categoryId: string;
-                            conditions: ({
+                            conditions: (({
                                 /** @constant */
                                 field: "merchant";
                                 /** @enum {string} */
@@ -13253,11 +13253,23 @@ export interface operations {
                                 value: string;
                             } | {
                                 /** @constant */
+                                field: "merchant";
+                                /** @constant */
+                                operator: "oneOf";
+                                values: string[];
+                            }) | ({
+                                /** @constant */
                                 field: "description";
                                 /** @enum {string} */
                                 operator: "equals" | "contains";
                                 value: string;
                             } | {
+                                /** @constant */
+                                field: "description";
+                                /** @constant */
+                                operator: "oneOf";
+                                values: string[];
+                            }) | {
                                 /** @constant */
                                 field: "amount";
                                 /** @enum {string} */
@@ -13439,7 +13451,7 @@ export interface operations {
                             accountIds?: string[];
                             /** Format: uuid */
                             categoryId: string;
-                            conditions: ({
+                            conditions: (({
                                 /** @constant */
                                 field: "merchant";
                                 /** @enum {string} */
@@ -13447,11 +13459,23 @@ export interface operations {
                                 value: string;
                             } | {
                                 /** @constant */
+                                field: "merchant";
+                                /** @constant */
+                                operator: "oneOf";
+                                values: string[];
+                            }) | ({
+                                /** @constant */
                                 field: "description";
                                 /** @enum {string} */
                                 operator: "equals" | "contains";
                                 value: string;
                             } | {
+                                /** @constant */
+                                field: "description";
+                                /** @constant */
+                                operator: "oneOf";
+                                values: string[];
+                            }) | {
                                 /** @constant */
                                 field: "amount";
                                 /** @enum {string} */
@@ -14092,14 +14116,16 @@ export interface operations {
                                 /** @constant */
                                 field: "merchant";
                                 /** @enum {string} */
-                                operator: "equals" | "contains";
+                                operator: "equals" | "contains" | "oneOf";
                                 value: string;
+                                values?: string[];
                             } | {
                                 /** @constant */
                                 field: "description";
                                 /** @enum {string} */
-                                operator: "equals" | "contains";
+                                operator: "equals" | "contains" | "oneOf";
                                 value: string;
+                                values?: string[];
                             } | {
                                 /** @constant */
                                 field: "amount";
@@ -14218,7 +14244,7 @@ export interface operations {
                     accountIds?: string[];
                     /** Format: uuid */
                     categoryId: string;
-                    conditions: ({
+                    conditions: (({
                         /** @constant */
                         field: "merchant";
                         /** @enum {string} */
@@ -14226,11 +14252,23 @@ export interface operations {
                         value: string;
                     } | {
                         /** @constant */
+                        field: "merchant";
+                        /** @constant */
+                        operator: "oneOf";
+                        values: string[];
+                    }) | ({
+                        /** @constant */
                         field: "description";
                         /** @enum {string} */
                         operator: "equals" | "contains";
                         value: string;
                     } | {
+                        /** @constant */
+                        field: "description";
+                        /** @constant */
+                        operator: "oneOf";
+                        values: string[];
+                    }) | {
                         /** @constant */
                         field: "amount";
                         /** @enum {string} */
@@ -14269,14 +14307,16 @@ export interface operations {
                             /** @constant */
                             field: "merchant";
                             /** @enum {string} */
-                            operator: "equals" | "contains";
+                            operator: "equals" | "contains" | "oneOf";
                             value: string;
+                            values?: string[];
                         } | {
                             /** @constant */
                             field: "description";
                             /** @enum {string} */
-                            operator: "equals" | "contains";
+                            operator: "equals" | "contains" | "oneOf";
                             value: string;
+                            values?: string[];
                         } | {
                             /** @constant */
                             field: "amount";
@@ -14504,7 +14544,7 @@ export interface operations {
                     accountIds?: string[];
                     /** Format: uuid */
                     categoryId?: string;
-                    conditions?: ({
+                    conditions?: (({
                         /** @constant */
                         field: "merchant";
                         /** @enum {string} */
@@ -14512,11 +14552,23 @@ export interface operations {
                         value: string;
                     } | {
                         /** @constant */
+                        field: "merchant";
+                        /** @constant */
+                        operator: "oneOf";
+                        values: string[];
+                    }) | ({
+                        /** @constant */
                         field: "description";
                         /** @enum {string} */
                         operator: "equals" | "contains";
                         value: string;
                     } | {
+                        /** @constant */
+                        field: "description";
+                        /** @constant */
+                        operator: "oneOf";
+                        values: string[];
+                    }) | {
                         /** @constant */
                         field: "amount";
                         /** @enum {string} */
@@ -14554,14 +14606,16 @@ export interface operations {
                             /** @constant */
                             field: "merchant";
                             /** @enum {string} */
-                            operator: "equals" | "contains";
+                            operator: "equals" | "contains" | "oneOf";
                             value: string;
+                            values?: string[];
                         } | {
                             /** @constant */
                             field: "description";
                             /** @enum {string} */
-                            operator: "equals" | "contains";
+                            operator: "equals" | "contains" | "oneOf";
                             value: string;
+                            values?: string[];
                         } | {
                             /** @constant */
                             field: "amount";
@@ -14835,14 +14889,16 @@ export interface operations {
                                 /** @constant */
                                 field: "merchant";
                                 /** @enum {string} */
-                                operator: "equals" | "contains";
+                                operator: "equals" | "contains" | "oneOf";
                                 value: string;
+                                values?: string[];
                             } | {
                                 /** @constant */
                                 field: "description";
                                 /** @enum {string} */
-                                operator: "equals" | "contains";
+                                operator: "equals" | "contains" | "oneOf";
                                 value: string;
+                                values?: string[];
                             } | {
                                 /** @constant */
                                 field: "amount";
@@ -15091,7 +15147,7 @@ export interface operations {
                 "application/json": {
                     /** @default [] */
                     accountIds?: string[];
-                    conditions: ({
+                    conditions: (({
                         /** @constant */
                         field: "merchant";
                         /** @enum {string} */
@@ -15099,11 +15155,23 @@ export interface operations {
                         value: string;
                     } | {
                         /** @constant */
+                        field: "merchant";
+                        /** @constant */
+                        operator: "oneOf";
+                        values: string[];
+                    }) | ({
+                        /** @constant */
                         field: "description";
                         /** @enum {string} */
                         operator: "equals" | "contains";
                         value: string;
                     } | {
+                        /** @constant */
+                        field: "description";
+                        /** @constant */
+                        operator: "oneOf";
+                        values: string[];
+                    }) | {
                         /** @constant */
                         field: "amount";
                         /** @enum {string} */
@@ -19417,6 +19485,12 @@ export interface operations {
                                 into?: string;
                                 /** @constant */
                                 kind: "file-account";
+                                name?: string;
+                            } | {
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "file-accounts-confirm";
                             };
                         }[];
                         nextCursor: string | null;
@@ -19572,6 +19646,12 @@ export interface operations {
                         into?: string;
                         /** @constant */
                         kind: "file-account";
+                        name?: string;
+                    } | {
+                        /** Format: uuid */
+                        fileId: string;
+                        /** @constant */
+                        kind: "file-accounts-confirm";
                     })[];
                 };
             };
@@ -19646,6 +19726,12 @@ export interface operations {
                                 into?: string;
                                 /** @constant */
                                 kind: "file-account";
+                                name?: string;
+                            } | {
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "file-accounts-confirm";
                             };
                         }[];
                         nextCursor: string | null;
@@ -21385,6 +21471,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
+                            account: string | null;
+                            accountPending: boolean;
                             bankStatus: ("processing" | "failed") | null;
                             changed: boolean;
                             decision: {

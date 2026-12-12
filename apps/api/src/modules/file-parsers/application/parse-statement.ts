@@ -32,6 +32,7 @@ import {
   type RuleGroup,
   type RuleWarning,
 } from "../domain/index.ts";
+import { sheetNotes } from "./sheet-notes.ts";
 import { readDelimitedFile, type FileReading, type ReadOptions } from "./read-file.ts";
 
 /**
@@ -143,7 +144,7 @@ export function parseStatement(
   const feeReading = readFeeBasis(card.events, figures, analysis);
   const read2 = withFeeBasis(card.events, feeReading);
   // IMP-15 FR 1, FR 2: several accounts in the table — each row is tagged with its account (the recipe's role «рахунок»
-  // names the column; else the engine looks). The wide format tags no row: the columns are only proposed (FR 6).
+  // names the column; else the engine looks). The wide format's columns become the rows of their accounts (FR 6, FR 7).
   const multi = readFileAccounts(
     rows,
     headerRow,
@@ -152,20 +153,30 @@ export function parseStatement(
       (c) =>
         ["amount", "debit", "credit", "balance"].includes(c.role.chosen.value) &&
         c.role.evidence.some((e) => ["header-word", "recipe-rule", "user-choice"].includes(e.code)),
-    ),
+    ) ||
+      // A trade journal's quantity and price columns are no accounts (IMP-06 v2 FR 13): the engine's own verdict stands.
+      read2.events.some((e) => e.flags.includes("not-cash-movement")),
   );
   const events =
-    multi.byRow.size === 0
-      ? read2
-      : {
+    multi.wide !== null
+      ? // IMP-15 FR 6, FR 7: the columns of the wide format are rows of their accounts, waiting for confirmation.
+        {
           ...read2,
-          events: read2.events.map((e) => {
-            const account = multi.byRow.get(e.row - 1);
-            return account === undefined ? e : { ...e, account };
-          }),
-        };
+          events: multi.wide,
+          currencies: [...new Set(multi.wide.flatMap((e) => (e.currency ? [e.currency] : [])))].sort(),
+        }
+      : multi.byRow.size === 0
+        ? read2
+        : {
+            ...read2,
+            events: read2.events.map((e) => {
+              const account = multi.byRow.get(e.row - 1);
+              return account === undefined ? e : { ...e, account };
+            }),
+          };
   const preamble = rows.slice(firstRow, headerRow ?? firstRow);
   const account = binding ? matchAccount(preamble, binding.by, binding.value) : null;
+  const sheets = sheetNotes(bytes);
   const checks = reviewStatement({
     rows,
     firstRow,
@@ -177,6 +188,7 @@ export function parseStatement(
     masked: binding ? maskedMismatch(preamble, binding.by, binding.value) : null,
     cardInFile: hasCardMask(preamble),
     cardDebt: debt,
+    sources: multi.wideSources,
   });
   // IMP-08 FR 2 (row 230): the bank, the one currency and the masked number the file names for its own account.
   const fileCurrencies = [...events.currencies, ...(figures.currency ? [figures.currency] : [])];
@@ -191,6 +203,7 @@ export function parseStatement(
       detected,
       ...(userColumns.length > 0 ? { userColumns } : {}),
       ...(multi.summary ? { accounts: multi.summary } : {}),
+      ...(sheets.length > 0 ? { sheets } : {}),
     },
     recipe: rules
       ? recipeReport(

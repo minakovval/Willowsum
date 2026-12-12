@@ -92,6 +92,15 @@ export interface StatementChecks {
    * blocks, the wide format); absent — one account (the file's own), or checks recorded before it.
    */
   readonly accounts?: FileAccounts;
+  /**
+   * IMP-15@main-flows FR 8 (G2 part 3): the sheets of a workbook that are not accounts, with the reason the file's card
+   * shows: `continuation` — read as the continuation of an earlier sheet's table (sheets of years or months with the
+   * same columns), `no-transactions` — a summary or an empty sheet. Absent — no workbook, one sheet, or nothing skipped.
+   */
+  readonly sheets?: readonly {
+    readonly sheet: string;
+    readonly reason: "continuation" | "no-transactions";
+  }[];
 }
 
 export interface ReviewInput {
@@ -117,6 +126,8 @@ export interface ReviewInput {
   readonly profileSign?: boolean;
   /** `readCardDebt`'s outcome: `events` and `figures` are then its reading (inverted when the chain confirmed it). */
   readonly cardDebt?: CardDebt | null;
+  /** IMP-15 FR 7: the cell of each wide event (`readFileAccounts().wideSources`); absent — an event's number is its file row. */
+  readonly sources?: ReadonlyMap<number, { readonly index: number; readonly column: number }> | null;
 }
 
 /** A cell a spreadsheet would run: «=…», «@…», or a function after a sign («+SUM(», «-cmd|»). Never run here. */
@@ -193,7 +204,7 @@ export function reviewStatement(input: ReviewInput): StatementChecks {
     bounds: controls.bounds,
     account,
     signs,
-    clarifications: clarifications(rows, analysis, events, controls.chainRows),
+    clarifications: clarifications(rows, analysis, events, controls.chainRows, input.sources ?? null),
     flags,
     cardDebt: input.cardDebt ?? null,
   };

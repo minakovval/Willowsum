@@ -97,6 +97,10 @@ const reviewRowSchema = z.object({
   bankStatus: z.enum(BANK_STATUSES).nullable(),
   /** IMP-02@PoC v2 FR 10: the parser's flags of the row (`currency-withdrawn`, …); empty — none. */
   flags: z.array(z.string().meta(extensible)),
+  /** IMP-15 FR 7, AC8: «!» — the row's column is an account the person has not confirmed yet; its file cannot go on to «Перевірка». */
+  accountPending: z.boolean(),
+  /** IMP-15: the key of the row's account in a file with several accounts; null — the file's one account. */
+  account: z.string().nullable(),
 });
 
 function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
@@ -119,6 +123,8 @@ function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
     issueDetail: r.issueDetail,
     bankStatus: r.bankStatus,
     flags: [...r.flags],
+    accountPending: r.accountPending,
+    account: r.account,
   };
 }
 
