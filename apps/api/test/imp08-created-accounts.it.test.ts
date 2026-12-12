@@ -464,3 +464,112 @@ describe("IMP-08@main-flows FR 6, FR 8, AC33: accounts made within the batch", (
     expect((await accountsOfSpace(space.householdId)).map((a) => a.name)).toEqual(["Окремий"]);
   });
 });
+
+/**
+ * Security review of #1638: the properties the suite above does not reach through the real accounts module.
+ */
+describe("IMP-08@main-flows FR 8, IMP-16@main-flows FR 3: guards of accounts made within the batch", () => {
+  it("IMP-08@main-flows FR 8: the real accounts module refuses a duplicate (bank, number, currency) and finds the account a retry made", async () => {
+    const space = await newSpace();
+    const first = randomUUID();
+    const input = { name: "Моно", bank: "Тестбанк", currency: "EUR", number: "4417" };
+    expect(
+      (await fileAccounts.create(space.householdId, space.accountId, { id: first, ...input })).kind,
+    ).toBe("created");
+    const second = await fileAccounts.create(space.householdId, space.accountId, {
+      id: randomUUID(),
+      ...input,
+    });
+    expect(second).toEqual({ kind: "duplicate", accountId: first });
+    expect(
+      (await fileAccounts.create(space.householdId, space.accountId, { id: first, ...input })).kind,
+    ).toBe("exists");
+    expect(await accountsOfSpace(space.householdId)).toHaveLength(1);
+  });
+
+  it("IMP-08@main-flows FR 8: an id another space's account has is no «exists» here — the space makes its own", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const id = randomUUID();
+    const input = { name: "Чужий", bank: null, currency: "EUR", number: null };
+    expect((await fileAccounts.create(other.householdId, other.accountId, { id, ...input })).kind).toBe(
+      "created",
+    );
+    const mine = await fileAccounts.create(space.householdId, space.accountId, { id, ...input, name: "Мій" });
+    expect(mine.kind).toBe("created");
+    expect((await accountsOfSpace(other.householdId)).map((a) => a.name)).toEqual(["Чужий"]);
+    expect((await accountsOfSpace(space.householdId)).map((a) => a.name)).toEqual(["Мій"]);
+  });
+
+  it("IMP-15@main-flows FR 3: «Це мій наявний» for `own` with another space's account is refused before anything is stored", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const theirs = randomUUID();
+    await fileAccounts.create(other.householdId, other.accountId, {
+      id: theirs,
+      name: "Чужий",
+      bank: null,
+      currency: "EUR",
+      number: null,
+    });
+    const batch = await parsedBatch(space, [{ name: "odyn.csv", bytes: SINGLE }], false);
+    const file = batch.fileIds[0]!;
+    const res = await decide(space, batch.batchId, [
+      { kind: "file-account", fileId: file, account: "own", action: "existing", accountId: theirs },
+    ]);
+    expect(res.statusCode, res.body).toBe(422);
+    expect(JSON.stringify(res.json())).toContain("UNKNOWN_ACCOUNT");
+  });
+
+  it("IMP-16@main-flows FR 3: another space and a scoped member cannot apply a batch with «Створити» — nothing is made or recorded", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    const file = batch.fileIds[0]!;
+    await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1"), flag(file)]);
+    expect((await apply(other, batch.batchId)).statusCode).toBe(404);
+    expect([403, 404]).toContain((await apply(space, batch.batchId, true)).statusCode);
+    expect(await accountsOfSpace(space.householdId)).toEqual([]);
+    expect(await accountsOfSpace(other.householdId)).toEqual([]);
+    expect(await recorded(space.householdId)).toEqual([]);
+    expect(await recorded(other.householdId)).toEqual([]);
+    // An unknown batch answers as another space's does.
+    expect((await call(space, "GET", `/v1/import/batches/${randomUUID()}/created-accounts`)).statusCode).toBe(
+      404,
+    );
+  });
+
+  it("IMP-08@main-flows FR 6: rows refused at the apply make no account and no record", async () => {
+    const space = await newSpace();
+    // A row with more decimals than its currency has is refused by the apply (#637 item 1), never rounded.
+    const bad = text(["Дата;Опис;Сума;Валюта", "13.03.2026;Кава;-45.00;EUR", "14.03.2026;Хліб;-10.5555;EUR"]);
+    const batch = await parsedBatch(space, [{ name: "pohani.csv", bytes: bad }], false);
+    const file = batch.fileIds[0]!;
+    const d = await decide(space, batch.batchId, [
+      create(file, "own", { name: "Мій", currency: "EUR" }),
+      flag(file),
+    ]);
+    expect(d.statusCode, d.body).toBe(200);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(422);
+    expect(res.json().code).toBe("IMPORT_ROWS_REFUSED");
+    expect(await accountsOfSpace(space.householdId)).toEqual([]);
+    expect(await recorded(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-15@main-flows FR 3: simultaneous makings of one account under its id make it once, the others find it", async () => {
+    const space = await newSpace();
+    const id = randomUUID();
+    const input = { name: "Разом", bank: "Тестбанк", currency: "EUR", number: "5521" };
+    const kinds = (
+      await Promise.all(
+        Array.from({ length: 6 }, () =>
+          fileAccounts.create(space.householdId, space.accountId, { id, ...input }),
+        ),
+      )
+    ).map((r) => r.kind);
+    expect(kinds.filter((k) => k === "created")).toHaveLength(1);
+    expect(kinds.filter((k) => k === "exists")).toHaveLength(5);
+    expect(await accountsOfSpace(space.householdId)).toHaveLength(1);
+  });
+});

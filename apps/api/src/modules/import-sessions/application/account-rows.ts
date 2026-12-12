@@ -1,4 +1,4 @@
-import { OWN_ACCOUNT } from "./created-accounts.ts";
+import { OWN_ACCOUNT } from "./account-ids.ts";
 import type { Decided, FileAccountAction, FileReview } from "./review.ts";
 
 /**

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createdAccountId, OWN_ACCOUNT } from "./account-ids.ts";
 import type { Decided, FileReview } from "./review.ts";
 
 /**
@@ -7,9 +7,6 @@ import type { Decided, FileReview } from "./review.ts";
  * an id derived from the batch, the file and the account's key, so a retried apply finds it, and records it as made by
  * the batch (the record «створено цим пакетом» that «Скасувати імпорт» reads). Pure: no clock, no I/O.
  */
-
-/** The key of the only account of a file that has no list of accounts. */
-export const OWN_ACCOUNT = "own";
 
 /** What the apply makes: one account of one file. */
 export interface AccountToCreate {
@@ -24,15 +21,6 @@ export interface AccountToCreate {
   readonly currency: string;
   /** The last 4 characters of the number the file shows; null — none. */
   readonly number: string | null;
-}
-
-/** The account's id: a name-based UUID of the batch, the file and the key — the same for the same decision, always. */
-export function createdAccountId(batchId: string, fileId: string, key: string): string {
-  const h = createHash("sha256").update(`import-account:${batchId}:${fileId}:${key}`).digest();
-  h[6] = (h[6]! & 0x0f) | 0x50;
-  h[8] = (h[8]! & 0x3f) | 0x80;
-  const x = h.subarray(0, 16).toString("hex");
-  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20, 32)}`;
 }
 
 /** The last 4 characters of a masked number («…4417», «••4417»); null — it does not end in 4 of them. */
@@ -120,3 +108,5 @@ export class ApplyAccountRefused extends Error {
 /** Whether `error` is {@link ApplyAccountRefused}. */
 export const isAccountRefused = (error: unknown): error is ApplyAccountRefused =>
   error instanceof ApplyAccountRefused;
+
+export { createdAccountId, OWN_ACCOUNT } from "./account-ids.ts";

@@ -9,7 +9,7 @@ import {
   type StatementChecks,
 } from "../../file-parsers/index.ts";
 import type { FileChecks } from "./account-balances.ts";
-import { createdAccountId, OWN_ACCOUNT } from "./created-accounts.ts";
+import { createdAccountId, OWN_ACCOUNT } from "./account-ids.ts";
 
 /**
  * The batch's review of its statements (IMP-05@PoC FR 2–4, FR 7, FR 10, FR 11; AC1, AC3, AC6–AC9): each file's checks

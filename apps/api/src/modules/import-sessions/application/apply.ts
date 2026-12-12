@@ -1015,7 +1015,8 @@ export async function applyBatch(
 /**
  * IMP-08@main-flows FR 8 (G3): records the accounts the batch is about to make, then makes each (idempotent by its
  * derived id: a retried or a concurrent apply finds the account the first try made). The module accounts refusing one —
- * invalid data, or the space has the account already — is {@link ApplyAccountRefused}: the batch is not written.
+ * invalid data, or the space has the account already — is {@link ApplyAccountRefused}: the batch rows are not written. Accounts made before the refusal remain (each is its own
+ * accounts transaction); a retry finds them by their derived id.
  */
 async function makeAccounts(
   deps: Deps,

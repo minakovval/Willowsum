@@ -331,7 +331,7 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 `applyBatch` після перевірки рядків і до кроку A спершу записує `batch_created_accounts` (0023), потім створює рахунок через порт
 `apply.accounts` (`accounts.createFileAccountCreation`; джерело `import`, без залишку; повтор або паралельне застосування знаходить
 той самий id і нічого не дублює). Відмова модуля рахунків (`invalid`, `duplicate`) — `IMPORT_ROWS_REFUSED` (`account-invalid` /
-`account-duplicate`, шлях `files[<файл>].accounts[<ключ>]`), партія лишається незміненою й рішення можна змінити.
+`account-duplicate`, шлях `files[<файл>].accounts[<ключ>]`), рядки партії не записано й рішення можна змінити; рахунки, створені до відмови, лишаються (повтор знаходить їх за id).
 `GET /v1/import/batches/{batchId}/created-accounts` — рахунки, створені партією («створено цим пакетом», до 500; чужий простір і
 обмежений учасник — 404). Країна установи з файлу — `UA` (рішення ведучого). Рядки перевірки (`accountRows`) для ще не створеного
 рахунку не показують рядків до застосування.
