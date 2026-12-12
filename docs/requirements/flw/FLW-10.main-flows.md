@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: FLW-10@PoC
-- Залежить від: BUD-21@PoC, FIN-01@PoC, IMP-01@main-flows, IMP-04@main-flows, IMP-06@main-flows, IMP-07@main-flows, IMP-08@main-flows, IMP-14@main-flows, IMP-16@main-flows, IMP-18@main-flows
+- Залежить від: BUD-21@main-flows, FIN-01@PoC, IMP-01@main-flows, IMP-04@main-flows, IMP-06@main-flows, IMP-07@main-flows, IMP-08@main-flows, IMP-14@main-flows, IMP-16@main-flows, IMP-18@main-flows
 - Дизайн: Entry, Files, Unfinished, Accounts, Categories, CategoriesScaleZh, CategoriesPicker, Review, ReviewDupes5, Result, ResultA, UnfinishedUndo
 - Спільні правила: П-10, П-12, П-24, NFR-12, SCR-02
 - Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-17, UC-IMP-21
