@@ -81,7 +81,7 @@ test('draft: pending, not red, and nothing else is read', async () => {
   const gh = world({ pr: { draft: true }, reviews: [] });
   const r = await evaluateGate(7, { gh });
   assert.equal(r.state, 'draft');
-  assert.ok(!gh.calls.some((c) => c.includes('/reviews/') && c.includes('/comments')));
+  assert.ok(!gh.calls.some((c) => c.includes('check-runs') || c.includes('/compare/')));
   const out = [];
   const code = await main(['7'], { gh, out: (s) => out.push(s), err: () => assert.fail('no error for a draft') });
   assert.equal(code, 0);
