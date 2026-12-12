@@ -95,7 +95,10 @@ jobs:
       # Structure, release/priority, self-containedness, acceptance criteria, the fact registry
       # (tools/req-check/facts.json) and release slices with their link headers. Known findings are in tools/req-check/baseline.json; new ones fail.
       - name: Check docs/requirements
-        run: node tools/req-check/index.mjs --report "$RUNNER_TEMP/req-check-report.md"
+        run: |
+          node tools/req-check/index.mjs --report "$RUNNER_TEMP/req-check-report.md"
+          # The migration map slice → release key (docs/requirements/release-map.json): keys, slices and items must exist.
+          node tools/req-check/index.mjs --release-map
       # Release views (check 7: <ID>.<release>.md is generated from <ID>.md) are committed: regenerate them and fail
       # when the committed files differ (PRC-02). The traceability files (docs/traceability/) and the report are NOT
       # committed (owner, 2026-11-13; .gitignore): this step only checks that they generate with 0 errors. Main
