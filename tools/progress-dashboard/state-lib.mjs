@@ -791,12 +791,19 @@ export function journalSessions(records, afterDay, cost, until) {
 // ledger holds only the lead's sessions with their agents, so these are added on top, whatever the ledger's last day.
 // One session per record (a session and a UTC day), `other: true` (its own category «інші сесії»); a record without `usd`
 // (model not in the price table) is a session without a sum, so its day is a gap.
-export function otherSessions(records, until) {
+// usd: the record's own sum; without one (a local session with an unpriced model) the tokens priced by `price`
+// (`costOf` of token-report, null for an unknown model), as tools/daily-summary prices them; else a gap.
+const recordUsd = (r, price) => {
+  if (typeof r.usd === 'number' && Number.isFinite(r.usd)) return r.usd;
+  const cs = Array.isArray(r.tokens) && r.tokens.length && price ? r.tokens.map((t) => price(t)) : [null];
+  return cs.every((c) => typeof c === 'number' && Number.isFinite(c)) ? cs.reduce((a, c) => a + c, 0) : null;
+};
+export function otherSessions(records, until, price = null) {
   const last = until.toISOString().slice(0, 10);
   return records.filter((r) => r.kind === 'owner-session' && typeof r.date === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.date) && r.date <= last)
     .sort((a, b) => a.date.localeCompare(b.date)).map((r) => ({
       name: `інша сесія ${r.date}`, start: new Date(`${r.date}T00:00:00Z`), end: r.date === last ? new Date(+until) : new Date(`${r.date}T23:59:00Z`),
-      tok: null, usd: typeof r.usd === 'number' && Number.isFinite(r.usd) ? r.usd : null, leadShare: null, other: true,
+      tok: null, usd: recordUsd(r, price), leadShare: null, other: true,
       note: `поза ведучим (${r.source === 'local' ? 'локальна' : 'хмарна'})${r.title && r.title !== '—' ? `: ${r.title}` : ''}` }));
 }
 
