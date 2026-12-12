@@ -11,12 +11,9 @@ export function createdCategoriesTx(q: HouseholdQueryRunner): CreatedCategoriesT
           `INSERT INTO batch_created_categories
              (household_id, batch_id, file_id, category_key, category_id, group_id, group_made, created_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-           ON CONFLICT (household_id, batch_id, file_id, category_key) ${
-             made
-               ? "DO UPDATE SET group_id = EXCLUDED.group_id, group_made = EXCLUDED.group_made"
-               : "DO NOTHING"
-           }`,
-          [h, batchId, r.fileId, r.key, r.categoryId, r.groupId, r.groupMade, at],
+           ON CONFLICT (household_id, batch_id, file_id, category_key)
+             DO UPDATE SET group_id = EXCLUDED.group_id, group_made = EXCLUDED.group_made WHERE $9::boolean`,
+          [h, batchId, r.fileId, r.key, r.categoryId, r.groupId, r.groupMade, at, made],
         );
     },
     async createdCategories(batchId, limit) {

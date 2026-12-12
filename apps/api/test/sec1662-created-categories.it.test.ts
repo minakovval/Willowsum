@@ -453,4 +453,38 @@ describe("sec1662: batch_created_categories isolation and the apply-time group c
     expect(rec.group_id).toBe(kava.group_id);
     expect(rec.group_made).toBe(true);
   });
+
+  // PR #1662 confirmation: the record is rewritten only when the category is made now. A category already made by an
+  // earlier (later refused) apply keeps the group it is in, even when the person then changes its group decision.
+  it("sec1662: a category made by a refused apply keeps its recorded group after the decision's group changes", async () => {
+    const space = await newSpace();
+    const mine = await systemGroup(space, "expense");
+    await fileCategories.create(space.householdId, space.accountId, {
+      id: randomUUID(),
+      name: "Кава",
+      group: { kind: "existing", id: mine },
+    });
+    const b = await readyBatch(space);
+    // «Хліб» sorts first by its key and is made (in a new group) before «Кава» is refused (the space has the name).
+    await decide(space, b.batchId, [
+      ownAccount(b.file),
+      category(b.file, "Хліб", { newGroup: { name: "Пекарні", type: "expense" } }),
+      category(b.file, "Кава", { groupId: mine }),
+      flag(b.file),
+    ]);
+    expect((await apply(space, b.batchId)).statusCode).toBe(422);
+    const made = (await categoriesOf(space.householdId)).find((c) => c.name === "Хліб")!;
+    expect(made.group_id).not.toBe(mine);
+    const changed = await decide(space, b.batchId, [
+      category(b.file, "Хліб", { groupId: mine }),
+      { kind: "file-category", fileId: b.file, value: "Кава", action: "skip" },
+    ]);
+    expect(changed.statusCode, changed.body).toBe(200);
+    expect((await apply(space, b.batchId)).statusCode).toBe(200);
+    const after = (await categoriesOf(space.householdId)).find((c) => c.name === "Хліб")!;
+    expect(after.group_id).toBe(made.group_id);
+    const rec = (await recorded(space.householdId)).find((r) => r.category_id === made.id)!;
+    expect(rec.group_id).toBe(made.group_id);
+    expect(rec.group_made).toBe(true);
+  });
 });

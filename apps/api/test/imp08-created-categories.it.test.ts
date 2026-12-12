@@ -20,6 +20,7 @@ import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/mo
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
   createImportSessionsErasure,
+  createImportSessionsCategoryUsage,
   createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
@@ -635,5 +636,23 @@ describe("IMP-08@main-flows FR 9, FR 10: categories made within the batch", () =
     await createImportSessionsErasure(db.databases.for("import-sessions")).eraseHousehold(space.householdId);
     expect(await recorded(space.householdId)).toEqual([]);
     expect(await recorded(other.householdId)).toHaveLength(1);
+  });
+
+  it("BUD-01@PoC FR 12, IMP-08@main-flows FR 9: the batch's record of made categories never holds a category (its deletion is not blocked)", async () => {
+    const space = await newSpace();
+    const b = await readyBatch(space);
+    await decide(space, b.batchId, [
+      ownAccount(b.file),
+      category(b.file, "Кава", { newGroup: { name: "Кав'ярні", type: "expense" } }),
+      flag(b.file),
+    ]);
+    expect((await apply(space, b.batchId)).statusCode).toBe(200);
+    const ids = (await recorded(space.householdId)).map((r) => r.category_id);
+    expect(ids).toHaveLength(1);
+    const usage = createImportSessionsCategoryUsage(db.databases.for("import-sessions"));
+    expect(usage.module).toBe("import-sessions");
+    expect([...(await usage.used!(space.householdId, ids))]).toEqual([]);
+    expect(usage.transactions).toBeUndefined();
+    expect(usage.holds).toBeUndefined();
   });
 });
