@@ -28,7 +28,7 @@
 - [лише PoC] Розширює: —
 - [лише PoC] Залежить від: IMP-01@PoC, IMP-03@PoC, IMP-04@PoC, IMP-05@PoC, IMP-06@PoC, IMP-07@PoC, UX-09@PoC
 - [лише PoC v2] Розширює: IMP-08@main-flows
-- [лише PoC v2] Залежить від: IMP-01@PoC, IMP-03@PoC v2, IMP-04@PoC v2, IMP-05@PoC, IMP-06@PoC v2, IMP-07@PoC
+- [лише PoC v2] Залежить від: IMP-01@main-flows, IMP-03@PoC v2, IMP-04@PoC v2, IMP-05@main-flows, IMP-06@PoC v2, IMP-07@main-flows
 - [PoC–PoC v2] Дизайн: S-025, S-163, S-170, S-171, S-174
 - [PoC–PoC v2] Спільні правила: П-13, П-15, П-16, П-24, П-25, П-26, CMP-74
 - [PoC–PoC v2] Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-11, UC-IMP-13, UC-IMP-17, UC-IMP-21
@@ -40,7 +40,7 @@
 - [MVP] Сценарії: UC-IMP-01, UC-IMP-03, UC-IMP-10, UC-IMP-11, UC-IMP-13, UC-IMP-17, UC-IMP-21
 - [MVP] Модуль: import-sessions, ocr
 - [main-flows] Розширює: IMP-08@PoC
-- [main-flows] Залежить від: IMP-01@PoC, IMP-03@PoC, IMP-04@PoC, IMP-05@PoC, IMP-06@PoC, IMP-07@PoC, UX-09@PoC
+- [main-flows] Залежить від: IMP-01@main-flows, IMP-03@main-flows, IMP-04@main-flows, IMP-05@main-flows, IMP-06@main-flows, IMP-07@main-flows, UX-09@PoC
 - [main-flows] Дизайн: Entry, Files, Unfinished, Accounts, Categories, CategoriesScaleZh, CategoriesPicker, Review, ReviewDupes5, Result
 - [main-flows] Спільні правила: П-13, П-15, П-16, П-24, SCR-02, CMP-03, CMP-14, CMP-19, CMP-26, CMP-65, CMP-70, CMP-74
 - [main-flows] Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-11, UC-IMP-13, UC-IMP-17, UC-IMP-21

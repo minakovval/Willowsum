@@ -67,6 +67,11 @@ elsewhere in the file, else the first view). A table criterion without a number 
   `--views` and `--check-mentions` (0 errors), `--coverage` (every AC and EC of your view covered). Without
   Docker: `WS_TEST_PG_ADMIN_URL=postgres://postgres@127.0.0.1:5432/postgres pnpm db:test run -- <command>`.
   Traceability files and the report are not committed.
+- Screen change: affected e2e specs (owner, 2026-12-12; the one place of this rule). A PR that changes a screen or
+  UI component, before push: `grep` `apps/web/e2e/` for what it changed — uk strings, aria names, routes, test ids —
+  and run every spec that matches (`pnpm --filter @willowsum/web e2e <spec files>`). Update those specs in the same
+  PR and keep every assertion as strong: an assertion on a removed element becomes an equivalent check on what
+  replaced it, never just deleted. List the specs run or updated in the PR body, or say why none apply.
 - Text fingerprints: once the tests and code match the view, run
   `node tools/req-check/index.mjs --update-fingerprints <ID>` (the items your tests name) and commit
   `<ID>.fingerprints.json`; `--check-fingerprints` must show 0 errors.

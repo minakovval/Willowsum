@@ -54,7 +54,7 @@
 - [лише PoC] Розширює: —
 - [PoC v2] Розширює: BUD-21@PoC
 - [лише PoC] Залежить від: BUD-01@PoC, BUD-13@PoC, BUD-14@PoC, IMP-01@PoC, IMP-03@PoC, IMP-06@PoC, IMP-08@PoC
-- [PoC v2] Залежить від: BUD-01@PoC v2, BUD-13@PoC v2, BUD-14@PoC v2, IMP-01@PoC, IMP-03@PoC v2, IMP-06@PoC v2, IMP-08@PoC v2
+- [PoC v2] Залежить від: BUD-01@PoC v2, BUD-13@PoC v2, BUD-14@PoC v2, IMP-01@main-flows, IMP-03@PoC v2, IMP-06@PoC v2, IMP-08@PoC v2
 - Дизайн: —
 - Спільні правила: П-8, П-10, П-12, П-17, П-24, П-25, П-26
 - Сценарії: —

@@ -1,9 +1,9 @@
 # IMP-02 · Мультивалютні рахунки та модель події з ногами
 
-**Реліз:** PoC (лише Owner; без застарілих кодів і локальних назв валют); PoC v2 (застарілі коди валют з позначкою наступника, локальні назви валют); ролі й учасники простору — MVP · **Пріоритет:** M
+**Реліз:** PoC (лише Owner; без застарілих кодів і локальних назв валют); main-flows (рахунок з файлу: одна валюта ↔ кілька); PoC v2 (застарілі коди валют з позначкою наступника, локальні назви валют); ролі й учасники простору — MVP · **Пріоритет:** M
 
 **Зв'язки**
-- Зрізи: IMP-02@PoC, IMP-02@PoC v2, IMP-02@MVP
+- Зрізи: IMP-02@PoC, IMP-02@main-flows, IMP-02@PoC v2, IMP-02@MVP
 - Модуль: accounts, file-parsers, import-sessions
 
 **Мета.** Як користувач мультивалютного рахунку (наприклад, картки з гаманцями в EUR, UAH і PLN), я хочу імпортувати виписки з кількома валютами, щоб кожна операція потрапила у правильний валютний гаманець із початковою сумою і курсом банку.
@@ -13,6 +13,7 @@
 | Реліз | Зріз | Що змінюється порівняно з попереднім зрізом |
 | --- | --- | --- |
 | PoC | [IMP-02.poc.md](IMP-02.poc.md) | Мультивалютні рахунки й події для простору з одним користувачем — Owner; застарілі коди і локальні назви валют — «невідома валюта» з рішенням користувача |
+| main-flows | [IMP-02.main-flows.md](IMP-02.main-flows.md) | Рахунок, створений з файлу, мультивалютний лише за кількох валют у рядках, з вибором «Один рахунок з гаманцями» або «Окремий рахунок на кожну валюту»; перетворення рахунка в обидва боки («Винести в окремий рахунок», «Приєднати рахунок як гаманець»); нова валюта наявного рахунка пропонується на кроці «Рахунки» |
 | PoC v2 | [IMP-02.poc-v2.md](IMP-02.poc-v2.md) | Застарілі коди валют (HRK, BGN, RUR) з позначкою наступника з урахуванням дати; локальні назви валют («гривня», «Schweizer Franken») |
 | MVP | [IMP-02.mvp.md](IMP-02.mvp.md) | Ролі й учасники простору: права для ролей Owner, Admin, Editor, Viewer і обмеженого scope |
 
@@ -23,19 +24,24 @@
 ## Джерело зрізів
 
 [лише PoC] **Реліз:** PoC · **Пріоритет:** M
+[main-flows] **Реліз:** main-flows · **Пріоритет:** M
 [лише PoC v2] **Реліз:** PoC v2 · **Пріоритет:** M
 [MVP] **Реліз:** MVP · **Пріоритет:** M
 
 **Зв'язки**
 - [лише PoC] Розширює: —
 - [лише PoC] Залежить від: FIN-01@PoC, FIN-04@PoC, VAL-04@PoC
-- [лише PoC v2] Розширює: IMP-02@PoC
+- [main-flows] Розширює: IMP-02@PoC
+- [лише PoC v2] Розширює: IMP-02@main-flows
+- [main-flows] Залежить від: FIN-01@PoC, FIN-04@PoC, VAL-04@PoC
 - [лише PoC v2] Залежить від: FIN-01@PoC v2, FIN-04@PoC v2, VAL-04@PoC
 - [MVP] Розширює: IMP-02@PoC v2
 - [MVP] Залежить від: FIN-01@MVP, FIN-04@MVP, VAL-04@MVP
-- Дизайн: S-054
+- [PoC–MVP] Дизайн: S-054
+- [main-flows] Дизайн: Accounts
 - [PoC–PoC v2] Спільні правила: П-10, П-24, П-25, П-26, ARC-11
 - [MVP] Спільні правила: П-10, ARC-11
+- [main-flows] Спільні правила: П-10, П-13, П-24, ARC-11
 - Сценарії: UC-IMP-07, UC-IMP-08, UC-IMP-09, UC-IMP-11
 - Модуль: accounts, import-sessions, file-parsers
 - Перевіряється: apps/api/src/modules/ledger/domain/imp02-legs.test.ts, apps/api/src/modules/ledger/imp02-legs.it.test.ts, apps/api/src/modules/accounts/domain/imp02-wallets.test.ts, apps/api/test/imp02-currencies.it.test.ts, apps/api/test/sec284-wallet-usage.it.test.ts, apps/api/src/modules/ledger/domain/sec284-legs.test.ts, apps/api/test/sec292-wallet-usage-wiring.test.ts, apps/api/test/fin01-ec4-account-lock.it.test.ts, apps/api/src/modules/file-parsers/application/imp02-events.test.ts, apps/api/src/modules/file-parsers/adapters/isolation/imp02-parse-events.test.ts, apps/api/src/modules/file-parsers/application/sec627-events.test.ts, apps/api/src/modules/file-parsers/application/imp02-card-currency.test.ts, apps/api/test/imp01-parse-step.it.test.ts, apps/api/src/modules/file-parsers/application/imp02-mono-mcc.test.ts, apps/api/src/modules/file-parsers/application/sec698-guards.test.ts, apps/api/src/modules/file-parsers/application/imp02-bank-text.test.ts, apps/api/src/modules/import-sessions/application/imp02-bank-fields.test.ts, apps/api/test/imp02-bank-fields.it.test.ts, apps/api/test/sec696-probe.test.ts, apps/api/test/sec696-probe.it.test.ts, apps/api/src/modules/file-parsers/application/imp02-mono-fee.test.ts, apps/api/src/modules/ledger/domain/imp02-transaction-fee.test.ts, apps/api/src/modules/import-sessions/application/imp02-fee-rows.test.ts, apps/api/test/imp02-mono-fee.it.test.ts, apps/web/src/transactions/imp02-bank-fields.test.tsx, apps/api/test/sec703-fee-guards.it.test.ts, apps/web/src/import/imp08b-review.test.tsx, apps/api/src/modules/file-parsers/application/imp02-chain-same-day.test.ts, apps/api/test/imp02-apply-wallets.it.test.ts, apps/api/src/modules/file-parsers/application/imp02-currency-series.test.ts, apps/api/src/modules/file-parsers/application/imp02-legacy-currencies.test.ts, apps/api/src/modules/file-parsers/application/imp02-legacy-followups.test.ts, apps/api/test/imp02-legacy-flag.it.test.ts, apps/api/test/sec828-apply-wallets.it.test.ts, apps/api/src/modules/file-parsers/application/sec828-chain.test.ts, apps/api/src/modules/import-sessions/application/imp08-review-rows.test.ts, apps/api/test/imp08-review-api.it.test.ts
@@ -60,6 +66,9 @@
 #. [PoC] Наявні рахунки переводяться на нову модель без втрати даних: кожен стає контейнером з одним гаманцем у своїй валюті; залишки, транзакції та історія не змінюються.
 #. [PoC] Перегляд гаманців показує всі валюти кожного рахунку із залишками.
 #. [PoC] Наявний рахунок стає мультивалютним у його налаштуваннях: розділ «Основне» показує список валют рахунку з кнопкою «+ додати ще валюту» (той самий елемент, що й у формі нового рахунку; відкриває вибір валюти, початкового залишку і дати). Валюту, у гаманці якої немає транзакцій, можна прибрати зі списку; валюту з транзакціями прибрати не можна.
+#. [main-flows] Рахунок, створений з файлу, мультивалютний лише тоді, коли в його рядках трапляється більше однієї валюти. Крок «Рахунки» показує валюти рахунку в рядку і дає вибір «Один рахунок з гаманцями» (типово) або «Окремий рахунок на кожну валюту».
+#. [main-flows] Рахунок з однією валютою і рахунок з кількома — той самий рахунок: мультивалютним його робить друга валюта («+ додати ще валюту» в налаштуваннях рахунку), одновалютним — коли лишається одна. Валюту без транзакцій прибирають зі списку. Для валюти з транзакціями є дія «Винести в окремий рахунок»: гаманець з його транзакціями і залишком стає новим одновалютним рахунком з назвою «<рахунок> · <валюта>»; перекази між гаманцями цієї валюти й іншими стають переказами між рахунками. Дію «Винести в окремий рахунок» можна скасувати протягом 7 днів. Злиття навпаки — «Приєднати рахунок як гаманець» — для двох рахунків з різними валютами.
+#. [main-flows] Якщо на кроці «Рахунки» для рахунку з файлу обрано «Це мій наявний», рахунок однавалютний, а у файлі в ньому є друга валюта, рядок рахунку показує нову валюту і пропонує зробити рахунок мультивалютним — тією самою дією, що й «+ додати ще валюту» в налаштуваннях рахунку. Рядки іншої валюти помилками не стають. До «Застосувати» рахунок не змінюється.
 
 **Бізнес-правила**
 - [PoC] Мультивалютний рахунок = рахунок-контейнер із субрахунком на кожну валюту (одна модель для ручних рахунків та імпорту).
@@ -96,6 +105,9 @@
 #. [PoC] **Given** символ «kr» без підказки й без IBAN **When** файл розібрано **Then** валюта позначена як неоднозначна і потребує рішення.
 #. [PoC] **Given** наявний ручний рахунок у UAH з історією **When** виконано перехід на нову модель **Then** рахунок має один гаманець UAH, залишок і всі транзакції без змін.
 #. [PoC] **Given** рахунок з гаманцями EUR і PLN, у гаманці PLN немає транзакцій **When** користувач відкриває налаштування рахунку → «Основне» **Then** він може додати валюту кнопкою «+ додати ще валюту» і прибрати PLN, а прибрати EUR з транзакціями не може.
+#. [main-flows] **Given** у файлі рахунок «Wise» з рядками в EUR і PLN **When** відкрито крок «Рахунки» **Then** рядок рахунку показує «EUR, PLN» і вибір «Один рахунок з гаманцями» обрано.
+#. [main-flows] **Given** мультивалютний рахунок «Wise» з гаманцем PLN з 12 транзакціями **When** користувач обирає «Винести в окремий рахунок» для PLN **Then** створено рахунок «Wise · PLN» з 12 транзакціями і тим самим залишком, а «Wise» лишається з однією валютою.
+#. [main-flows] **Given** наявний рахунок «Revolut» в EUR, а у файлі в ньому рядки в EUR і 9 рядків у GBP **When** на кроці «Рахунки» обрано «Це мій наявний: Revolut» **Then** рядок показує «EUR + GBP» і пропозицію «+ додати ще валюту»; після «Застосувати» «Revolut» має гаманці EUR і GBP, а 9 рядків у GBP імпортовано.
 
 **Граничні випадки**
 - [PoC] Знак долара або «kr» без контексту → валюта неоднозначна, рядок на перегляд.

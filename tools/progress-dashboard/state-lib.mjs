@@ -412,8 +412,10 @@ export function usdBetween(sessions, a, b) {
 // Snapshots taken under 10 % into the week are too noisy and are skipped; the median of the rest is used.
 export function limitCapacity(sessions, snaps) {
   const caps = snaps.filter((s) => s.weeklyUsedPct >= 10).map((s) => {
+    // `resetAt` may be a reset before the reading (the dashboard copies the file's last one): the week is the one the reading falls in.
     let reset = Date.parse(s.resetAt);
     while (reset - 7 * DAY >= Date.parse(s.at)) reset -= 7 * DAY;
+    while (reset < Date.parse(s.at)) reset += 7 * DAY;
     return usdBetween(sessions, reset - 7 * DAY, Date.parse(s.at)) / (s.weeklyUsedPct / 100);
   }).filter((x) => x > 0).sort((x, y) => x - y);
   return caps.length ? caps[Math.floor(caps.length / 2)] : null;

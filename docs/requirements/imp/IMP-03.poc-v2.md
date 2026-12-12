@@ -4,8 +4,8 @@
 **Реліз:** PoC v2 · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: IMP-03@PoC
-- Залежить від: FIN-03@PoC v2, GRID-02@PoC v2, IMP-01@PoC, IMP-02@PoC v2
+- Розширює: IMP-03@main-flows
+- Залежить від: FIN-03@PoC v2, GRID-02@PoC v2, IMP-01@main-flows, IMP-02@PoC v2
 - Дизайн: S-059, S-286
 - Спільні правила: П-10, П-17, П-24, П-25, П-26, CMP-32, CMP-64
 - Сценарії: UC-IMP-30, UC-IMP-31, UC-IMP-32, UC-IMP-33, UC-IMP-34, UC-IMP-35
