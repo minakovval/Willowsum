@@ -734,3 +734,34 @@ describe("IMP-07@PoC FR 4: a kept format signature holds no values of a file (se
     expect((await saveTemplate(space, { signature: await signatureOf(CLEAN) })).id).toBeTruthy();
   });
 });
+
+describe("IMP-07@main-flows FR 1, AC1: a file whose account the space does not have yet", () => {
+  it("IMP-07@main-flows AC1: a space template of the format is applied to a file without an account, though the space has account templates of the format", async () => {
+    const space = await newSpace();
+    await saveTemplate(space, { name: "Рахунок", fingerprint, accountId: space.eur });
+    now += 60_000;
+    const forSpace = await saveTemplate(space, { name: "Простір", fingerprint });
+    now += 60_000;
+    await saveTemplate(space, { name: "Картка", fingerprint, accountId: space.card });
+    expect(await parsedRecipe(space, null)).toMatchObject({ id: forSpace.id, format: "match" });
+  });
+
+  it("IMP-07@main-flows FR 1: a file without an account never gets an account's template when the space has no template of its own", async () => {
+    const space = await newSpace();
+    await saveTemplate(space, { name: "Рахунок", fingerprint, accountId: space.eur });
+    expect(await parsedRecipe(space, null)).toBeNull();
+  });
+
+  it("IMP-07@main-flows FR 1: a template of scope «рахунок» is saved only for an account of the space — one import has not made yet is refused", async () => {
+    const space = await newSpace();
+    const res = await call(space, "POST", "/v1/import/recipes", {
+      name: "Синтетичний банк",
+      recipe: SIMPLE,
+      fingerprint,
+      accountId: randomUUID(),
+    });
+    expect(res.statusCode, res.body).toBeGreaterThanOrEqual(400);
+    expect(res.statusCode).toBeLessThan(500);
+    expect(await parsedRecipe(space, null)).toBeNull();
+  });
+});

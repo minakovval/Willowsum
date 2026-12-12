@@ -2,3 +2,4 @@
 // Uses ports; adapters are wired in ../index.ts.
 export * from "./categories.ts";
 export * from "./history-labels.ts";
+export * from "./file-categories.ts";
