@@ -51,8 +51,18 @@ test('e2e-main: services, env and timeout of the e2e job equal those in pr-check
     const from = job.indexOf('    timeout-minutes:');
     return job.slice(from, job.indexOf('    steps:\n')).trimEnd();
   };
+  // The one allowed difference (owner 2026-12-12): the spec filter. A PR passes the `changes` output; main always runs every spec.
+  const same = (h) => h.split('\n').filter((l) => !/^ {6}(#|E2E_SPECS:)/.test(l)).join('\n');
   assert.ok(head(main).includes('services:') && head(main).includes('DATABASE_URL'));
-  assert.equal(head(main), head(pr));
+  assert.equal(same(head(main)), same(head(pr)));
+  assert.match(head(pr), /^ {6}E2E_SPECS: \$\{\{ needs\.changes\.outputs\.e2e_specs \}\}$/m);
+  assert.match(head(main), /^ {6}E2E_SPECS: ""$/m);
+});
+
+test('NFR-07 (owner 2026-12-12): the specs reach pnpm only through the environment, split into words, never inlined into the script', () => {
+  for (const wf of [pr, main]) assert.match(stepsOf(wf), /^ {8}run: pnpm test:e2e \$E2E_SPECS$/m);
+  assert.doesNotMatch(pr, /run:[^\n]*\$\{\{ *needs\.changes\.outputs\.e2e_specs/);
+  assert.match(pr, /^ {6}e2e_specs: \$\{\{ steps\.paths\.outputs\.e2e_specs \}\}$/m);
 });
 
 test('e2e-main: every action is pinned by SHA', () => {
