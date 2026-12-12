@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { hasOwnerDecisionLine } from './decision-lines.mjs';
+import { hasOwnerDecisionLine, hasSizeExceptionDecisionLine } from './decision-lines.mjs';
 import { STOP_LINE, prose, verdictOf } from './daily.mjs';
 import { classifyFiles } from './paths.mjs';
 import { mainMergesOnly, realGit, sensitiveSync, unchanged } from './sync-confirm.mjs';
@@ -162,14 +162,20 @@ function verdictLine(reviews, kind, head) {
 }
 
 /**
- * The actor of the latest `labeled` event of `size-exception` on PR `n` (the issue events API): a login, or null when
- * no such event is listed. Throws when the events cannot be read (the caller fails closed).
+ * The latest `labeled` event of `size-exception` on PR `n` (the issue events API): `{ actor, viaApp }` (the login, and
+ * whether the event has `performed_via_github_app`: true, false, or null when the field is missing), or `{ actor: null }`
+ * when no such event is listed. Throws when the events cannot be read (the caller fails closed).
  */
-export async function sizeExceptionActor(gh, n) {
+export async function sizeExceptionEvent(gh, n) {
   const events = await paged(gh, `repos/{owner}/{repo}/issues/${n}/events?per_page=100`);
   const last = events.filter((e) => e.event === 'labeled' && e.label?.name === SIZE_EXCEPTION_LABEL).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).at(-1);
-  return last?.actor?.login ?? null;
+  if (!last) return { actor: null, viaApp: null };
+  const app = last.performed_via_github_app;
+  return { actor: last.actor?.login ?? null, viaApp: app === null ? false : app && typeof app === 'object' ? true : null };
 }
+
+/** The actor of the latest `labeled` event of `size-exception`: a login, or null when no such event is listed. */
+export const sizeExceptionActor = async (gh, n) => (await sizeExceptionEvent(gh, n)).actor;
 
 const TEST_PATH = /(^|\/)(test|tests|__tests__|e2e)\/|\.(test|spec)\./;
 const GENERATED_CONTRACT = ['packages/api-contract/openapi.json', 'packages/api-contract/src/schema.ts'];
@@ -212,8 +218,10 @@ export function needsSizeException(files) {
 /**
  * The size limit of AGENTS.md step 5: `{ ok, text }` from the PR files list and labels. The label is required only
  * for more than one module and more than `SIZE_LIMIT` lines (added plus deleted, without tests and the generated
- * contract). The label is no exception by itself: `exception` = `{ owner, actor }` (the label's last actor) or
- * `{ error }` (events unread). An unreadable or truncated list fails closed.
+ * contract). The label is no exception by itself: `exception` = `{ owner, actor, viaApp, body }` (the label's last actor,
+ * whether it was put via a GitHub app, and the PR body) or `{ error }` (events unread). Counts when the actor is the
+ * owner and either no app was used, or an app was used and the body has a «Рішення власника (…)» line that mentions
+ * `size-exception` (AGENTS.md step 5: the lead put the label on the owner's verbatim chat answer). An unreadable or truncated list fails closed.
  */
 export function sizeLine(files, labels, exception = {}) {
   const s = sizeOfFiles(files);
@@ -227,7 +235,11 @@ export function sizeLine(files, labels, exception = {}) {
   if (!owner) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} cannot be verified, no known repo owner` };
   if (!actor) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} has no «labeled» event in the issue events` };
   if (actor !== owner) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} was put by ${actor}, not the owner ${owner}` };
-  return { ok: true, text: `${head} over ${SIZE_LIMIT}, label ${SIZE_EXCEPTION_LABEL} put by the owner ${owner}` };
+  const { viaApp, body } = exception;
+  if (viaApp === false) return { ok: true, text: `${head} over ${SIZE_LIMIT}, label ${SIZE_EXCEPTION_LABEL} put by the owner ${owner}` };
+  if (viaApp !== true) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} cannot be verified, the event does not say whether an app put it (performed_via_github_app unreadable)` };
+  if (!hasSizeExceptionDecisionLine(body)) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} was put via an app (not by the owner's own hand) and the PR body has no «Рішення власника (YYYY-MM-DD): … ${SIZE_EXCEPTION_LABEL} …» line with the owner's verbatim answer` };
+  return { ok: true, text: `${head} over ${SIZE_LIMIT}, label ${SIZE_EXCEPTION_LABEL} put via an app on the owner ${owner}'s account, the PR body quotes the owner's decision` };
 }
 
 /** The `Model:` name of a review body (prose only: not code, quotes or comments), or null. */
@@ -351,10 +363,10 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
   const sync = await syncLine(gh, head, prFileObjs);
   add(sync.ok, sync.text);
   const over = needsSizeException(prFileObjs) && labels.includes(SIZE_EXCEPTION_LABEL);
-  let exception = { owner };
+  let exception = { owner, body: pr.body };
   if (over) {
     try {
-      exception.actor = await sizeExceptionActor(gh, n);
+      Object.assign(exception, await sizeExceptionEvent(gh, n));
     } catch (e) {
       exception = { owner, error: String(e.message ?? e).slice(0, 200) };
     }

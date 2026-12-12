@@ -68,7 +68,7 @@ test('size: within the limit ok; over it in two modules without the exception la
   const over = sizeLine(two(700, 101), []);
   assert.equal(over.ok, false);
   assert.match(over.text, /^size: 801 lines \(\+700 −101\) in 2 module\(s\).* over the AGENTS\.md step 5 limit of 800 in more than one module without the label size-exception/);
-  assert.equal(sizeLine(two(700, 101), ['size-exception'], { owner: 'owner', actor: 'owner' }).ok, true);
+  assert.equal(sizeLine(two(700, 101), ['size-exception'], { owner: 'owner', actor: 'owner', viaApp: false }).ok, true);
   assert.equal(sizeLine(two(700, 101), ['size-exception']).ok, false); // the label alone is no exception
   assert.equal(sizeLine(undefined, []).ok, false); // no list: fail closed
   const { gh } = fakeGh({ pr: { head: { sha: A }, base: { repo: { owner: OWNER } }, labels: [], body: '', mergeable_state: 'clean', additions: 2000, deletions: 0 }, prFiles: [{ filename: 'apps/web/a.ts', additions: 2000, deletions: 0 }, 'docs/b.md'] });

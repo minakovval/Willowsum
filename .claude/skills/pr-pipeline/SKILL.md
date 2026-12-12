@@ -45,7 +45,8 @@ proposals: [lead communication](references/lead-communication.md).
    «Requirements traceability» run on `main`). Keep each PR to one review round: split backend and UI (a UI row
    whose server part is merged may run in parallel, §3); split large scope moves and migrations into parts, one
    agent per part; split a code PR by the size rule of AGENTS.md step 5 (`plan-wave` plans no row above 600), taking the dependent
-   part right after the first. The lead cannot put the label `size-exception` on.
+   part right after the first. The lead puts the label `size-exception` on only after the owner's chat answer, and the PR body then has a line
+   `Рішення власника (YYYY-MM-DD): … size-exception …` with the lead's question and the owner's verbatim answer.
    Priority: import, planning and recognition-rule rows first; other rows only if the whole PR
    can run on Sonnet (rows needing an Opus security review wait).
 2. **Implementer**: a new agent of type `pr-author` with `implement-requirement`, in its own worktree on its own
