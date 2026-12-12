@@ -64,12 +64,15 @@ test('openPrBranches counts only same-repo heads', () => {
     { head: { ref: 'c', repo: null } },
   ];
   assert.deepEqual([...openPrBranches(prs, 'o/r')], ['a']);
+  assert.deepEqual([...openPrBranches([{ head: { ref: 'top', repo: { full_name: 'fork/r' } }, base: { ref: 'stack-base' } }], 'o/r')], ['stack-base']);
 });
 
-test('mergedPrAtHead needs merged_at and the same sha', () => {
-  assert.equal(mergedPrAtHead([{ merged_at: '2026-12-01T00:00:00Z', head: { sha: 's' } }], 's'), true);
-  assert.equal(mergedPrAtHead([{ merged_at: null, head: { sha: 's' } }], 's'), false);
-  assert.equal(mergedPrAtHead([{ merged_at: 'x', head: { sha: 't' } }], 's'), false);
+test('mergedPrAtHead needs merged_at, the same sha and the default branch as base', () => {
+  assert.equal(mergedPrAtHead([{ merged_at: '2026-12-01T00:00:00Z', head: { sha: 's' }, base: { ref: 'main' } }], 's', 'main'), true);
+  assert.equal(mergedPrAtHead([{ merged_at: null, head: { sha: 's' }, base: { ref: 'main' } }], 's', 'main'), false);
+  assert.equal(mergedPrAtHead([{ merged_at: 'x', head: { sha: 't' }, base: { ref: 'main' } }], 's', 'main'), false);
+  assert.equal(mergedPrAtHead([{ merged_at: 'x', head: { sha: 's' }, base: { ref: 'feature' } }], 's', 'main'), false);
+  assert.equal(mergedPrAtHead([{ merged_at: 'x', head: { sha: 's' }, base: { ref: 'main' } }], 's', undefined), false);
 });
 
 test('isProtectedName and renderList', () => {

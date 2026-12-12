@@ -44,7 +44,7 @@ function enrich(f, base) {
     f.committedAt = ghJson(`${R}/commits/${f.sha}`).commit?.committer?.date ?? null;
     if (f.aheadBy !== 0) {
       const owner = repo.split('/')[0];
-      f.mergedPrSameHead = mergedPrAtHead(ghJson(`${R}/pulls?head=${encodeURIComponent(`${owner}:${f.name}`)}&state=closed&per_page=100`), f.sha);
+      f.mergedPrSameHead = mergedPrAtHead(ghJson(`${R}/pulls?head=${encodeURIComponent(`${owner}:${f.name}`)}&state=closed&per_page=100`), f.sha, base);
     }
   } catch { f.aheadBy = null; f.committedAt = null; }
   return f;
@@ -70,10 +70,14 @@ function branches() {
   const deleted = []; const failed = [];
   if (del) {
     for (const r of rows) {
-      // Re-check right before deleting: the branch still points at the same commit and has no open PR.
+      // Re-check right before deleting: the branch still points at the same commit, is not protected and no open PR uses it
+      // as head or base.
       try {
         const cur = ghJson(`${R}/branches/${encodeURIComponent(r.name)}`);
-        const open = openPrBranches(ghAll(`${R}/pulls?state=open&head=${encodeURIComponent(`${repo.split('/')[0]}:${r.name}`)}&per_page=100`), repo);
+        const open = openPrBranches([
+          ...ghAll(`${R}/pulls?state=open&head=${encodeURIComponent(`${repo.split('/')[0]}:${r.name}`)}&per_page=100`),
+          ...ghAll(`${R}/pulls?state=open&base=${encodeURIComponent(r.name)}&per_page=100`),
+        ], repo);
         if (cur.commit.sha !== r.sha || cur.protected !== false || open.has(r.name)) throw new Error('changed');
         gh(['-X', 'DELETE', `${R}/git/refs/heads/${r.name.split('/').map(encodeURIComponent).join('/')}`]);
         deleted.push(r.name);

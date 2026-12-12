@@ -85,6 +85,9 @@ jobs:
       # The notes of a wave-N or release-<key> tag (owner, 2026-12-03; .github/workflows/tag-notes.yml). Offline (a throwaway local git repo), instant.
       - name: Tag notes unit tests
         run: node --test 'tools/wave-notes/**/*.test.mjs'
+      # PRC-02 housekeeping: reminder and stale-branch selection, delete path with a fake gh. Offline, instant.
+      - name: Housekeeping unit tests
+        run: node --test 'tools/housekeeping/**/*.test.mjs'
       # The pr-cycle workflow's reviewer brief (weekly review 57, proposal 26). `node --test tools/pr-cycle` does not find
       # the tests (a directory is run as a file), so the glob is quoted like the steps above. Offline, instant.
       - name: PR cycle unit tests

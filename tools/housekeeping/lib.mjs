@@ -48,18 +48,21 @@ export function classifyBranch(f, defaultBranch, nowMs, minAgeDays = MIN_BRANCH_
   return keep(Number.isInteger(f.aheadBy) ? 'unmerged-commits' : 'unknown-ahead');
 }
 
-// Open PRs of this repo → Set of head branch names (PRs from forks do not protect a same-named branch here).
+// Open PRs → Set of branch names of this repo they use: same-repo heads (PRs from forks do not protect a same-named
+// branch here) and every base (deleting the base of an open PR closes that PR, e.g. a stacked PR).
 export function openPrBranches(prs, repoFullName) {
   const s = new Set();
   for (const p of Array.isArray(prs) ? prs : []) {
     if (p?.head?.repo?.full_name === repoFullName && p.head.ref) s.add(p.head.ref);
+    if (p?.base?.ref) s.add(p.base.ref);
   }
   return s;
 }
 
-// Does a closed-PR list for one branch contain a PR merged at exactly this branch head?
-export function mergedPrAtHead(prs, sha) {
-  return (Array.isArray(prs) ? prs : []).some((p) => p?.merged_at && p.head?.sha === sha);
+// Does a closed-PR list for one branch contain a PR merged into the default branch at exactly this branch head?
+// A PR merged into another feature branch does not put the work in the default branch.
+export function mergedPrAtHead(prs, sha, defaultBranch) {
+  return (Array.isArray(prs) ? prs : []).some((p) => p?.merged_at && p.head?.sha === sha && !!defaultBranch && p.base?.ref === defaultBranch);
 }
 
 export function renderList(rows, { deleted = [], failed = [], mode = 'list' } = {}) {
