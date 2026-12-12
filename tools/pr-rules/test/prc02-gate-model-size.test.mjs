@@ -215,3 +215,17 @@ test('size: the label check reads every page of the issue events (a PR with more
   const r = await evaluate(5, { gh, sleep: async () => {} });
   assert.match(find(r, /size/), /^FAIL size: .*mallory.*not the owner/);
 });
+
+
+test('size (sec1603): via an app, only a prose «Рішення власника (…)» line that names size-exception counts', () => {
+  const files = [{ filename: 'apps/web/a.ts', additions: 900, deletions: 0 }, { filename: 'docs/b.md', additions: 0, deletions: 0 }];
+  const viaApp = (body) => sizeLine(files, ['size-exception'], { owner: 'o', actor: 'o', viaApp: true, body }).ok;
+  assert.equal(viaApp(DECISION), true);
+  // A mention of the label outside an owner-decision line is no decision.
+  assert.equal(viaApp('Ведучий поставив size-exception: власник погодив у чаті.'), false);
+  assert.equal(viaApp('- Follow-ups: size-exception for the next PR'), false);
+  // The decision line inside code, a quote or an HTML comment does not count.
+  assert.equal(viaApp('```\n' + DECISION + '\n```'), false);
+  assert.equal(viaApp('> ' + DECISION), false);
+  assert.equal(viaApp('<!--\n' + DECISION + '\n-->'), false);
+});

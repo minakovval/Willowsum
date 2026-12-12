@@ -118,9 +118,8 @@ errors) lives only in `packages/domain-kernel`.
      item that does not exist fails the job `requirements` (`--check-mentions`).
    - Keep PRs small: split a large part (backend and UI) so each PR fits one review round. A PR that touches more than one
      module **and** has more than 800 changed lines (added plus deleted), not counting tests and the generated contract,
-     needs the label `size-exception`, put on by the owner's own account, or by the lead via the Claude app only when the PR body has a line
-     `Рішення власника (YYYY-MM-DD): … size-exception …` quoting the lead's question and the owner's verbatim chat answer
-     (decision 2026-12-12); otherwise split it (`merge-ready.mjs` checks it).
+     needs the label `size-exception` from the owner's own account, or from the lead via the Claude app with a PR-body line
+     `Рішення власника (YYYY-MM-DD): … size-exception …` quoting the owner's verbatim chat answer (2026-12-12); otherwise split it (`merge-ready.mjs` checks it).
 6. All CI checks green (jobs `requirements`, `changes`, `web`, `traceability`, `secrets`, `security`, `local-env`, `api`, `infra`, `e2e`;
    a job its path filter skips counts as passed; e2e runs in a PR only when it changes the specs, their harness or the pipeline, else in the hourly run on
    main (a PR that changes a screen also updates the e2e specs it touches: implement-requirement §4), when app code changed — [CI minutes](.claude/references/ci-minutes.md), read when you change a workflow). Never skip, disable or weaken a test to get green.
