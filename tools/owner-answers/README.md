@@ -32,7 +32,7 @@ node tools/owner-answers/index.mjs [--check] [--register <файл>] [--log-dir 
   Тіло PR (`--body-file`) містить лише ідентифікатори питань і посилання на issues, без тексту issues. Issues скрипт не змінює і не закриває: їх закриває ведучий після злиття.
   Лічильник «Відкритих: …» і рядок «Оновлено» в реєстрі ведучий оновлює вручну.
 - `.github/workflows/owner-answers-pr.yml`: щодня і за запитом запускає `--apply` і відкриває або оновлює один PR із гілки `bot/owner-answers` (гілку щоразу
-  збирає від `main`). Щоб PR запускав обов'язкові перевірки, його створює fine-grained токен із секрету репозиторію `OWNER_ANSWERS_PR_TOKEN`
+  збирає від `main`, тож ручний коміт на `bot/owner-answers` наступний запуск перезапише; запуск лише з `main`). Записується лише відповідь із issue, який власник відкрив сам (`user.login` = `minakovval` без GitHub App), і лише вибір однією літерою. Щоб PR запускав обов'язкові перевірки, його створює fine-grained токен із секрету репозиторію `OWNER_ANSWERS_PR_TOKEN`
   ([browser-task-10](../../docs/ops/browser-tasks/10-owner-answers-pr-token.md); строк токена ≤ 1 рік, нагадування про заміну). Без секрету job завершується з кодом 0 і повідомленням `::notice`,
   нічого не створює і не підставляє `GITHUB_TOKEN`. Токен читається лише в кроці push/PR через env і не друкується. Перевірка-«сторож» `owner-answers.yml` лишається без змін.
 - Тести: `node --test tools/owner-answers/test/owner-answers.test.mjs`.

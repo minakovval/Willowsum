@@ -21,6 +21,7 @@ concurrency:
 
 jobs:
   owner-answers-pr:
+    if: github.ref == 'refs/heads/main' # a manual run from another branch must not build the bot branch from it
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

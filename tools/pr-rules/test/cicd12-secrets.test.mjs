@@ -107,3 +107,24 @@ test('CICD-12@PoC FR 6: the check catches a violation (not hollow)', () => {
   const bad = 'steps:\n  - env:\n      K: ${{ secrets.PROVIDER_SANDBOX_KEY }}\n';
   assert.deepEqual([...code(bad).matchAll(/\bsecrets\.([A-Za-z0-9_]+)/g)].map((m) => m[1]), ['PROVIDER_SANDBOX_KEY']);
 });
+
+test('CICD-12@PoC FR 6 (security review #1676): the owner-answers PR token reaches only the push step, through env', () => {
+  const { text } = workflows.find((w) => w.name === PR_WORKFLOW);
+  const src = code(text);
+  assert.doesNotMatch(src, /pull_request_target|workflow_run/u, 'no trigger that runs with a foreign ref');
+  assert.match(src, /persist-credentials: false/u);
+  const steps = src.split(/\n {6}- /u);
+  const reads = steps.filter((s) => /secrets\.OWNER_ANSWERS_PR_TOKEN/u.test(s));
+  assert.equal(reads.length, 2, 'the job-level presence gate and one step');
+  assert.match(reads[0], /HAS_PR_TOKEN: \$\{\{ secrets\.OWNER_ANSWERS_PR_TOKEN != '' \}\}/u, 'the job env only tests presence');
+  assert.match(reads[1], /^name: Push the branch and open or update the PR\n/u);
+  for (const s of steps) {
+    const run = s.split(/\n\s+run: \|?\n?/u)[1] ?? '';
+    assert.doesNotMatch(run, /\$\{\{/u, `no expression inside run: ${s.split('\n')[0]}`);
+  }
+});
+
+test('CICD-12@PoC FR 6 (review #1676): the owner-answers PR job runs only from main', () => {
+  const { text } = workflows.find((w) => w.name === PR_WORKFLOW);
+  assert.match(code(text), /^ {4}if: github\.ref == 'refs\/heads\/main'/mu);
+});

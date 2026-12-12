@@ -3,6 +3,11 @@
 import { ownerIssues as dashboardOwnerIssues } from '../progress-dashboard/state-lib.mjs'; // the dashboard's detection: label + owner's marked issues
 
 export const MARKER = '<!-- owner-key: ';
+// --apply writes an answer only from an issue the owner opened himself: author login and no GitHub App. Agents act under the
+// owner's login through the `claude` app (performed_via_github_app set), and a `owner-answer` label can be added by anyone
+// with triage, so neither the label nor the login alone is proof (security review #1676).
+export const OWNER_LOGIN = 'minakovval';
+export const ownerAuthored = (i) => i?.user?.login === OWNER_LOGIN && i.performed_via_github_app == null;
 export const STALE_H = 24;
 const HOUR = 36e5;
 
@@ -32,7 +37,7 @@ export function parseIssue(i) {
   const com = (b.match(/\*\*Коментар:\*\* ?([\s\S]*?)(?:\n\n_Надіслано|$)/u)?.[1] ?? '').trim();
   const range = b.match(/<!-- owner-decision all (\d{4}-\d\d-\d\d) (\d{4}-\d\d-\d\d) ok -->/u);
   return {
-    n: i.number, created: i.created_at, title: i.title,
+    n: i.number, created: i.created_at, title: i.title, byOwner: ownerAuthored(i),
     kind: q ? 'q' : dc ? 'decall' : ask ? 'ask' : 'other', key: q?.[1] ?? dc?.[1] ?? ask?.[1] ?? key,
     letter: pick, text: ans.replace(/^[а-яіїєa-z]\)\s*/iu, ''), comment: /^[—-]?$/u.test(com) ? '' : com,
     from: range?.[1] ?? null, to: range?.[2] ?? null,
@@ -84,6 +89,8 @@ export function applyEdits(registerText, propose) {
     const at = lines.flatMap((l, i) => (l.startsWith(`| ${r.key} |`) ? [i] : []));
     const line = at.length === 1 ? lines[at[0]] : '';
     const m = line.match(/^(.*\| )відкрите( \|\s*)$/u);
+    if (!r.byOwner) { skipped.push({ ...r, why: 'issue not opened by the owner' }); continue; }
+    if (!/^[а-яіїєґa-z]$/u.test(r.letter ?? '')) { skipped.push({ ...r, why: 'pick is not one letter' }); continue; }
     if (!m) { skipped.push({ ...r, why: at.length === 1 ? 'status is not exactly «відкрите»' : 'register row not unique' }); continue; }
     if (/[|\n\r]/u.test(r.text)) { skipped.push({ ...r, why: 'option text has a table separator' }); continue; }
     lines[at[0]] = `${m[1]}відповідь (${date(r.created)}, «${r.letter}»): ${r.text} (#${r.n})${m[2]}`;

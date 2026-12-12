@@ -14,7 +14,7 @@ const reg = parseRegister([
   '| Q-043 | Р | cloud | x | Питання? | а) a | до релізу | відкрите |',
 ].join('\n'));
 const q = (n, key, letter, text, created, comment = '—') => ({
-  number: n, created_at: created, title: `Відповідь ${key}`,
+  number: n, created_at: created, user: { login: 'minakovval' }, performed_via_github_app: null, title: `Відповідь ${key}`,
   body: `<!-- owner-key: q:${key} -->\n<!-- owner-answer ${key} ${letter} -->\n**Питання ${key}**\n\n**Відповідь:** ${letter}) ${text}\n\n**Коментар:** ${comment}\n\n_Надіслано з дашборда._`,
 });
 const dec = (n, created) => ({ number: n, created_at: created, title: 'Рішення', body: '<!-- owner-key: decall:2026-12-06 -->\n<!-- owner-decision all 2026-12-01 2026-12-06 ok -->\nтекст' });
@@ -183,4 +183,26 @@ test('prBody: question ids and issue links only, no issue text', () => {
   assert.doesNotMatch(body, /СЕКРЕТНИЙ/u);
   assert.match(body, /^Вид роботи: накладні$/mu);
   assert.match(body, /^SP: 1 \(P10 1 · P50 4 · P90 12 рядків\)$/mu);
+});
+
+test('apply (security review #1676): only an issue the owner opened himself is written — not another login, not via a GitHub App', () => {
+  const owner = q(1381, 'Q-042', 'б', 'нове', '2026-12-10T10:00:00Z');
+  const other = { ...q(1382, 'Q-043', 'а', 'так', '2026-12-10T10:00:00Z'), user: { login: 'someone-else' } };
+  const viaApp = { ...q(1383, 'Q-035', 'а', 'так', '2026-12-10T10:00:00Z'), performed_via_github_app: { slug: 'claude' } };
+  const noUser = { ...q(1384, 'Q-045', 'а', 'так', '2026-12-10T10:00:00Z'), user: undefined };
+  const a = applyEdits(REG_TEXT, proposeOf([owner, other, viaApp, noUser]).propose);
+  assert.deepEqual(a.applied.map((r) => r.key), ['Q-042']);
+  assert.deepEqual(a.skipped.map((s) => [s.key, s.why]).sort(), [
+    ['Q-035', 'issue not opened by the owner'], ['Q-043', 'issue not opened by the owner'], ['Q-045', 'issue not opened by the owner'],
+  ]);
+  assert.equal(a.text.split('\n').filter((l, i) => l !== REG_TEXT.split('\n')[i]).length, 1, 'only the owner row changed');
+});
+
+test('apply (security review #1676): a pick that is not one lower-case letter is skipped (it reaches the table and the PR body)', () => {
+  const bad = ['а|б', '@x', 'аб', '<!--'].map((l, k) => q(1390 + k, 'Q-042', l, 'так', '2026-12-10T10:00:00Z'));
+  for (const i of bad) {
+    const a = applyEdits(REG_TEXT, proposeOf([i]).propose);
+    assert.equal(a.text, REG_TEXT, i.body);
+    assert.equal(a.skipped[0].why, 'pick is not one letter');
+  }
 });
