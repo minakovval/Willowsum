@@ -15,6 +15,7 @@ import {
   createImportSessionsServices,
 } from "../src/modules/import-sessions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
@@ -68,7 +69,9 @@ function call(space: Space, method: "GET" | "POST" | "DELETE", url: string, body
 
 /** A batch with one accepted synthetic CSV; returns the batch's and the batch file's ids. */
 async function batchWithFile(space: Space, count = 1): Promise<{ batchId: string; fileIds: string[] }> {
-  const created = await call(space, "POST", "/v1/import/batches", {});
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
   const boundary = `ws-${randomUUID()}`;
@@ -301,7 +304,7 @@ describe("SEC-636 IMP-05@PoC FR 10: a decision names only files of its own batch
 });
 
 describe("SEC-636 IMP-05@PoC: roles and states", () => {
-  it("a viewer of the space reads but never decides (403); nothing is written", async () => {
+  it("a viewer of the space never decides (403) and does not read another user's draft (404, IMP-01@main-flows FR 9); nothing is written", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
     await parsed(space, batch, mismatch());
@@ -321,7 +324,8 @@ describe("SEC-636 IMP-05@PoC: roles and states", () => {
     });
     expect(res.statusCode, res.body).toBe(403);
     expect(await count("import_sessions.decisions WHERE batch_id = $1", batch.batchId)).toBe(0);
-    expect((await viewer("GET", `/v1/import/batches/${batch.batchId}/readiness`)).statusCode).toBe(200);
+    // IMP-01@main-flows FR 9: the draft is its starter's alone — another user of the space, a viewer too, does not read it.
+    expect((await viewer("GET", `/v1/import/batches/${batch.batchId}/readiness`)).statusCode).toBe(404);
     // No session at all.
     const anonymous = await app.inject({
       method: "GET",

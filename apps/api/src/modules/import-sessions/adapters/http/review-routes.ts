@@ -1,3 +1,4 @@
+import { inSpace } from "./space.ts";
 import { z } from "zod";
 import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platform/http/pagination.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
@@ -141,7 +142,7 @@ export const listImportReviewRowsRoute = defineRoute({
     const open = opener(ctx);
     const after = query.cursor ? decodeCursor(query.cursor, rowCursor).r : 0;
     const page = await guarded(() =>
-      ctx.inHousehold((q) =>
+      inSpace(ctx, (q) =>
         reviewRowsOf(batchesTx(q), open, params.batchId, params.fileId, {
           limit: query.limit,
           after,
@@ -228,7 +229,7 @@ export const getImportFileReviewRoute = defineRoute({
     owner(ctx);
     const open = opener(ctx);
     const review = await guarded(() =>
-      ctx.inHousehold((q) => fileReviewOf(batchesTx(q), open, params.batchId, params.fileId)),
+      inSpace(ctx, (q) => fileReviewOf(batchesTx(q), open, params.batchId, params.fileId)),
     );
     // Plain data of the analysis (readonly arrays), checked against the schema on the way out.
     return structuredClone(review) as unknown as z.input<typeof fileReviewSchema>;
@@ -302,7 +303,7 @@ export const listImportDuplicatePreviewRoute = defineRoute({
     const after = query.cursor ? decodeCursor(query.cursor, rowCursor).r : 0;
     const out = await guarded(() =>
       duplicatePreviewOf(
-        (work) => ctx.inHousehold((q) => work(applyTx(q))),
+        (work) => inSpace(ctx, (q) => work(applyTx(q))),
         open,
         {
           plan: (deps, request) => planImport(deps, householdId, request),
@@ -361,7 +362,7 @@ export const getImportFileOriginalRoute = defineRoute({
     if (!parse?.original) throw new ApiProblem("INTERNAL");
     const { householdId } = ctx.principal;
     const target = await guarded(() =>
-      ctx.inHousehold((q) => originalTarget(batchesTx(q), open, params.batchId, params.fileId)),
+      inSpace(ctx, (q) => originalTarget(batchesTx(q), open, params.batchId, params.fileId)),
     );
     const page = await parse.original.page(
       householdId,
@@ -416,7 +417,7 @@ export const getImportFileTableRoute = defineRoute({
     if (!parse?.original) throw new ApiProblem("INTERNAL");
     const { householdId } = ctx.principal;
     const target = await guarded(() =>
-      ctx.inHousehold((q) => originalTarget(batchesTx(q), open, params.batchId, params.fileId)),
+      inSpace(ctx, (q) => originalTarget(batchesTx(q), open, params.batchId, params.fileId)),
     );
     const window = await parse.original.table(householdId, target.fileId, {
       ...(query.sheet !== undefined ? { sheet: query.sheet } : {}),

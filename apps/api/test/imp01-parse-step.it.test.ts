@@ -27,6 +27,7 @@ import {
   PARSE_FILES_PER_HOUR,
 } from "../src/modules/import-sessions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
@@ -119,7 +120,9 @@ async function batchWith(
   space: Space,
   parts: readonly { name: string; bytes: Buffer; type?: string }[],
 ): Promise<{ batchId: string; fileIds: string[] }> {
-  const created = await call(space, "POST", "/v1/import/batches", {});
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
   const boundary = `ws-${randomUUID()}`;

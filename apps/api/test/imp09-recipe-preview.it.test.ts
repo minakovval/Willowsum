@@ -20,6 +20,7 @@ import { memoryObjectStorage } from "../src/platform/adapters/object-storage/ind
 import { buildServer } from "../src/platform/process/server.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
@@ -104,7 +105,9 @@ const OTHER_TEMPLATE = {
 } as const;
 
 async function batchWith(space: Space, bytes: Buffer): Promise<{ batchId: string; fileId: string }> {
-  const created = await call(space, "POST", "/v1/import/batches", {});
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
   const boundary = `ws-${randomUUID()}`;

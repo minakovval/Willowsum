@@ -94,3 +94,35 @@ export const BATCH_REJECTIONS = {
   },
 } as const;
 export type BatchRejectionCode = keyof typeof BATCH_REJECTIONS;
+
+/**
+ * IMP-01@main-flows FR 9: the import draft is the space's unapplied, not yet closed statement batch — «завантажено»,
+ * «в обробці», «розібрано», «потребує перегляду» or «не вдалося розібрати». A cancelled one is closed (it waits for its
+ * own deletion), an applied or rolled-back one is history. One draft per space.
+ */
+export const DRAFT_STATES: readonly BatchState[] = [
+  "uploaded",
+  "processing",
+  "parsed",
+  "needs-review",
+  "failed",
+];
+
+export function isDraftState(state: BatchState): boolean {
+  return DRAFT_STATES.includes(state);
+}
+
+/** IMP-01@main-flows FR 9 (ПВ-51): the banner tells the day of the deletion for the last 3 days before it. */
+export const DRAFT_WARNING_DAYS = 3;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The moment the draft is deleted with its originals: 30 days after it was last opened or changed. */
+export function draftDeletionAt(lastActionAt: Date): Date {
+  return new Date(lastActionAt.getTime() + UNAPPLIED_RETENTION_DAYS * DAY_MS);
+}
+
+/** The banner names the deletion day from 3 days before it (inclusive). */
+export function draftWarns(lastActionAt: Date, now: Date): boolean {
+  return now.getTime() >= draftDeletionAt(lastActionAt).getTime() - DRAFT_WARNING_DAYS * DAY_MS;
+}

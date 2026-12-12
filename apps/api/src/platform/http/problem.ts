@@ -308,6 +308,11 @@ export const PROBLEMS = {
   FILE_TOO_LARGE: { status: 413, title: "The file is over a technical ceiling" },
   /** IMP-01@PoC FR 10: the batch's state does not allow this step; nothing was written. */
   BATCH_STATE_CONFLICT: { status: 409, title: "The batch's state does not allow this" },
+  /**
+   * IMP-01@main-flows FR 9: the space already has an import draft (one per space); a new batch is not created. The
+   * answer never names the draft or its author — the author reads it from `GET /v1/import/draft`.
+   */
+  IMPORT_DRAFT_EXISTS: { status: 409, title: "The space already has an import draft" },
   /** IMP-07@PoC FR 10, AC6: an applied batch is never read again with another recipe — «Партію вже застосовано». */
   IMPORT_BATCH_APPLIED: { status: 409, title: "The batch is already applied" },
   /**

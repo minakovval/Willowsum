@@ -30,6 +30,7 @@ import {
   createTransactionWalletUsage,
 } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -109,7 +110,9 @@ function statement(opening: string, rows: readonly (readonly [string, string, st
 
 /** A batch of one statement file for `accountId`, parsed. */
 async function parsedBatch(space: Space, accountId: string, name: string, bytes: Buffer): Promise<string> {
-  const created = await call(space, "POST", "/v1/import/batches", {});
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
   const boundary = `ws-${randomUUID()}`;
@@ -282,7 +285,9 @@ describe("FIN-12@PoC EC1: import after «Відкрити знову»", () => {
     expect(refused.statusCode, refused.body).toBe(409);
     expect(refused.json().code).toBe("ACCOUNT_CLOSED");
     expect(await shown(space, accountId)).toEqual(["2026-04-05 -42", "2026-04-20 10"]);
-    const batch = (await call(space, "POST", "/v1/import/batches", {})).json().id as string;
+    const batch = (
+      await createBatchBeside(db.owner, space, () => call(space, "POST", "/v1/import/batches", {}))
+    ).json().id as string;
     const notOffered = await call(space, "POST", `/v1/import/batches/${batch}/parse`, {
       files: [{ fileId: randomUUID(), accountId }],
     });

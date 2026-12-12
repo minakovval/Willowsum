@@ -26,6 +26,7 @@ import { unmergeDuplicate } from "../src/modules/transactions/application/index.
 import { transactionsTx } from "../src/modules/transactions/adapters/index.ts";
 import { transactionAudit } from "../src/modules/transactions/adapters/http/services.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
@@ -113,7 +114,9 @@ function statement(date: string, amount: string, description: string): Buffer {
 }
 
 async function batchWith(space: Space, parts: readonly { name: string; bytes: Buffer }[]) {
-  const created = await call(space, "POST", "/v1/import/batches", {});
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
   const boundary = `ws-${randomUUID()}`;

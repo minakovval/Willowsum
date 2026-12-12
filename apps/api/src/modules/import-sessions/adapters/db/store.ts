@@ -176,9 +176,26 @@ const fileParse = (r: ParseRow): FileParse => ({
  */
 export type BatchScope = BatchKind | "any";
 
+/**
+ * A query runner of a route: the caller's id rides along so that module code can keep a draft to its author. Jobs and
+ * module-to-module calls have none and see every batch of the space.
+ */
+export interface ViewerQueryRunner extends HouseholdQueryRunner {
+  readonly viewerId?: string;
+}
+
+export function asViewer(q: HouseholdQueryRunner, viewerId: string): ViewerQueryRunner {
+  return { householdId: q.householdId, query: (text, values) => q.query(text, values), viewerId };
+}
+
+/** Placeholder $4 is the viewer's id (null: no viewer). */
+const SEES = `($4::uuid IS NULL OR kind <> 'statement' OR state IN ('applied', 'rolled-back') OR created_by = $4::uuid)`;
+
 /** The batches of the transaction's space; every statement names the space too (row policies hold it anyway). */
-export function batchesTx(q: HouseholdQueryRunner, scope: BatchScope = "statement"): ParseBatchesTx {
+export function batchesTx(q: ViewerQueryRunner, scope: BatchScope = "statement"): ParseBatchesTx {
   const h = q.householdId;
+  // IMP-01@main-flows FR 9: a viewer (a route's caller) never sees another user's unapplied statement batch — the draft.
+  const viewer = q.viewerId ?? null;
   // $k: the scope's kind, null — any.
   const k = scope === "any" ? null : scope;
   const one = async (sql: string, values: unknown[]) => {
@@ -207,22 +224,22 @@ export function batchesTx(q: HouseholdQueryRunner, scope: BatchScope = "statemen
     lockBatch: (id) =>
       one(
         `SELECT ${BATCH} FROM batches WHERE household_id = $1 AND id = $2 AND deleting_at IS NULL
-           AND ($3::text IS NULL OR kind = $3) FOR UPDATE`,
-        [h, id, k],
+           AND ($3::text IS NULL OR kind = $3) AND ${SEES} FOR UPDATE`,
+        [h, id, k, viewer],
       ),
     findBatch: (id) =>
       one(
         `SELECT ${BATCH} FROM batches WHERE household_id = $1 AND id = $2 AND deleting_at IS NULL
-           AND ($3::text IS NULL OR kind = $3)`,
-        [h, id, k],
+           AND ($3::text IS NULL OR kind = $3) AND ${SEES}`,
+        [h, id, k, viewer],
       ),
     async listBatches(limit, after) {
       const { rows } = await q.query<BatchRow>(
         `SELECT ${BATCH} FROM batches WHERE household_id = $1 AND deleting_at IS NULL
            AND ($2::timestamptz IS NULL OR (created_at, id) < ($2::timestamptz, $3::uuid))
-           AND ($5::text IS NULL OR kind = $5)
+           AND ($5::text IS NULL OR kind = $5) AND ${SEES.replaceAll("$4", "$6")}
          ORDER BY created_at DESC, id DESC LIMIT $4`,
-        [h, after?.createdAt ?? null, after?.id ?? null, limit, k],
+        [h, after?.createdAt ?? null, after?.id ?? null, limit, k, viewer],
       );
       return rows.map(batch);
     },
@@ -305,6 +322,26 @@ export function batchesTx(q: HouseholdQueryRunner, scope: BatchScope = "statemen
         [h, limit, k],
       );
       return rows.map((r) => r.id);
+    },
+    async lockDrafts() {
+      await q.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`import-draft:${h}`]);
+    },
+    // Every creator's draft (no viewer filter): one per space holds across the space's members.
+    async draft() {
+      return one(
+        `SELECT ${BATCH} FROM batches WHERE household_id = $1 AND kind = 'statement' AND deleting_at IS NULL
+           AND state IN ('uploaded', 'processing', 'parsed', 'needs-review', 'failed')
+         ORDER BY created_at, id LIMIT 1`,
+        [h],
+      );
+    },
+    async hasContent(batchId, sha256) {
+      const { rows } = await q.query(
+        `SELECT 1 FROM batch_files WHERE household_id = $1 AND batch_id = $2 AND content_sha256 = ANY($3::text[])
+         LIMIT 1`,
+        [h, batchId, sha256],
+      );
+      return rows.length > 0;
     },
     enqueueHandOff: (handOff) => enqueueHandOff(q, handOff),
     async upsertReview(r) {
@@ -603,7 +640,7 @@ export function historyTx(q: HouseholdQueryRunner): HistoryTx {
 }
 
 /** The batch's transaction with the stored result of its apply (application/apply.ts). */
-export function applyTx(q: HouseholdQueryRunner): ApplyBatchesTx & RollbackTx & PairingTx & ErrorFileTx {
+export function applyTx(q: ViewerQueryRunner): ApplyBatchesTx & RollbackTx & PairingTx & ErrorFileTx {
   return {
     ...batchesTx(q),
     ...applicationsTx(q),
@@ -611,8 +648,9 @@ export function applyTx(q: HouseholdQueryRunner): ApplyBatchesTx & RollbackTx & 
     async batchOfFile(batchFileId) {
       const { rows } = await q.query<{ batch_id: string }>(
         `SELECT f.batch_id FROM batch_files f JOIN batches b ON b.household_id = f.household_id AND b.id = f.batch_id
-          WHERE f.id = $1 AND b.deleting_at IS NULL`,
-        [batchFileId],
+          WHERE f.id = $1 AND b.deleting_at IS NULL
+            AND b.id IN (SELECT id FROM batches WHERE ${SEES.replaceAll("$4", "$2")})`,
+        [batchFileId, q.viewerId ?? null],
       );
       return rows[0]?.batch_id ?? null;
     },
