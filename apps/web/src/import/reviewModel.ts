@@ -65,9 +65,15 @@ export type Banner = FlagBanner | DateOrderBanner | HistoryBanner;
 
 /** The account's own flag (`foreign-account`) is decided on the previous step (IMP-05 FR 4), so it is not shown here. */
 export function bannersOf(file: ReviewFile, readiness: Readiness): Banner[] {
-  const open = readiness.refusals.flatMap((r) =>
-    r.code === "flags" ? r.files.filter((f) => f.fileId === file.fileId).flatMap((f) => f.flags) : [],
-  );
+  const plan = readiness.files.find((f) => f.fileId === file.fileId);
+  // Blocking: the refusal's flags (the control-sum mismatch). IMP-05@main-flows FR 6: the others wait with the system's
+  // variant (`openFlags`), they never block the apply.
+  const open = [
+    ...readiness.refusals.flatMap((r) =>
+      r.code === "flags" ? r.files.filter((f) => f.fileId === file.fileId).flatMap((f) => f.flags) : [],
+    ),
+    ...(plan?.openFlags ?? []).map((code) => ({ code, choices: undefined })),
+  ];
   const flags: Banner[] = file.flags
     .filter((f) => f.code !== "foreign-account")
     .map((f) => {
@@ -83,9 +89,11 @@ export function bannersOf(file: ReviewFile, readiness: Readiness): Banner[] {
         choices: waiting?.choices ?? [],
       };
     });
-  const dateOrder = readiness.refusals.some(
-    (r) => r.code === "clarifications" && r.files.some((f) => f.fileId === file.fileId && f.dateOrder),
-  );
+  const dateOrder =
+    (plan?.system?.["date-order"] ?? 0) > 0 ||
+    readiness.refusals.some(
+      (r) => r.code === "clarifications" && r.files.some((f) => f.fileId === file.fileId && f.dateOrder),
+    );
   const history = readiness.files.find((f) => f.fileId === file.fileId)?.history;
   return [
     ...(dateOrder ? [{ kind: "date-order" as const }] : []),

@@ -366,17 +366,36 @@ describe("sec647: an apply that joins another one writes what that one checked",
 describe("sec647: the gate, the version and the account of the apply", () => {
   const BARE = text(["Дата;Сума;Опис", "15.04.2026;-1.00;Синтетика", "20.04.2026;-3.00;Кава"]);
 
-  it("IMP-05@PoC FR 11: a batch with a flag not confirmed is refused (409 IMPORT_NOT_READY «flags»), nothing written; confirmed — applied", async () => {
+  it("IMP-05@main-flows FR 5, FR 6: a flag that is not a control-sum mismatch or a foreign account does not block the apply (the system's answer stands)", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "bare.csv", bytes: BARE }]);
     expect(await stateOf(batch.batchId)).toBe("needs-review");
     const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await imported(space.householdId)).toHaveLength(2);
+  });
+
+  it("IMP-05@main-flows FR 5, AC2: a control-sum mismatch with no balance choice is refused by the apply (409 IMPORT_NOT_READY «flags»), nothing written; with the choice — applied", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [
+      {
+        name: "mismatch.csv",
+        bytes: text([
+          "Вхідний залишок:;100,00",
+          "Дата;Сума;Залишок;Опис",
+          "15.03.2026;50,00;150,00;Зарплата",
+          "20.03.2026;-20,00;130,00;Кава",
+          "Кінцевий залишок:;140,00",
+        ]),
+      },
+    ]);
+    const res = await apply(space, batch.batchId);
     expect(res.statusCode, res.body).toBe(409);
     expect(res.json()).toMatchObject({ code: "IMPORT_NOT_READY", errors: [{ issue: "flags" }] });
-    expect(await stateOf(batch.batchId)).toBe("needs-review");
     expect(await imported(space.householdId)).toEqual([]);
+    expect(await stateOf(batch.batchId)).toBe("needs-review");
     const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
-      decisions: [{ kind: "flag", fileId: batch.fileIds[0], code: "balance-not-checked" }],
+      decisions: [{ kind: "balance", fileId: batch.fileIds[0], choice: "keep" }],
     });
     expect(decided.statusCode, decided.body).toBe(200);
     expect((await apply(space, batch.batchId)).statusCode).toBe(200);
@@ -478,5 +497,60 @@ describe("sec647: the gate, the version and the account of the apply", () => {
         );
     expect(await seen(other.householdId)).toBe(0);
     expect(await seen(space.householdId)).toBe(1);
+  });
+});
+
+describe("sec1617: the history of what the system answered (IMP-05@main-flows FR 6, AC1) and the gate that still holds", () => {
+  const BARE = text(["Дата;Сума;Опис", "15.04.2026;-1.00;Синтетика", "20.04.2026;-3.00;Кава"]);
+  const changesOf = async (householdId: string, batchId: string) =>
+    (
+      await db.owner.query<{ changes: { field: string; before: string | null; after: string | null }[] }>(
+        `SELECT changes FROM audit.entries
+          WHERE household_id = $1 AND entity_type = 'import-sessions.batch' AND entity_id = $2`,
+        [householdId, batchId],
+      )
+    ).rows.flatMap((r) => r.changes);
+
+  it("IMP-05@main-flows FR 6: an unanswered flag is applied with the system's answer, and the batch's audit entry (in its own space only) says so", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "bare.csv", bytes: BARE }]);
+    const ready = await call(space, "GET", `/v1/import/batches/${batch.batchId}/readiness`);
+    expect(ready.statusCode, ready.body).toBe(200);
+    expect(ready.json().ready).toBe(true);
+    const flagged = ready.json().files[0].system.flag as number;
+    expect(flagged).toBeGreaterThan(0);
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    expect(await changesOf(space.householdId, batch.batchId)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: "answers.system", before: null, after: `flag:${flagged}` }),
+      ]),
+    );
+    expect(await changesOf(other.householdId, batch.batchId)).toEqual([]);
+  });
+
+  it("IMP-05@main-flows FR 6: when a person answered every flag, no «answers.system» is written", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "bare.csv", bytes: BARE }]);
+    const codes = (await call(space, "GET", `/v1/import/batches/${batch.batchId}/readiness`)).json().files[0]
+      .openFlags as string[];
+    const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
+      decisions: codes.map((code) => ({ kind: "flag", fileId: batch.fileIds[0], code })),
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    expect((await changesOf(space.householdId, batch.batchId)).map((c) => c.field)).not.toContain(
+      "answers.system",
+    );
+  });
+
+  it("IMP-05@main-flows FR 6: another space gets no readiness of the batch (404), so no «system» counts", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "bare.csv", bytes: BARE }]);
+    const foreign = await call(other, "GET", `/v1/import/batches/${batch.batchId}/readiness`);
+    expect(foreign.statusCode).toBe(404);
+    expect(leakText(foreign.body)).not.toContain("system");
+    expect(leakText(foreign.body)).not.toContain("openFlags");
   });
 });
