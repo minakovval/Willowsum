@@ -567,6 +567,9 @@ export async function setOpeningBalance(
         ledgerAccountId: subaccount.ledgerAccountId,
         date,
         plan,
+        audit: {
+          before: live ? { amount: before.toDecimalString(), date: live.operationDate } : null,
+        },
       },
     ],
     status: null,

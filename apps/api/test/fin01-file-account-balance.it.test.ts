@@ -116,7 +116,7 @@ async function liveOpenings(householdId: string) {
 const setBalance = (space: Space, id: string, amount: string, currency = "UAH", principal = {}) =>
   call(space, `/v1/accounts/${id}/opening-balance`, { balance: { amount, currency } }, principal);
 
-/** 12 synthetic transactions from 2023-01-03 that sum to −35 519,85 ₴ (the 1 412 of AC1, scaled down). */
+/** 17 synthetic transactions from 2023-01-03 that sum to −35 519,85 ₴ (the 1 412 of AC1, scaled down). */
 async function fillAc1(space: Space, acc: Created) {
   const amounts = [
     "-1000.00",
@@ -289,5 +289,54 @@ describe("FIN-01@main-flows FR 2, AC1: the balance of an account created from a 
       expect(res.statusCode).toBe(403);
     }
     expect(await liveOpenings(space.householdId)).toEqual([]);
+  });
+});
+
+describe("FIN-01@main-flows FR 2 (security review #1620): the set balance is audited and dated by the transactions in effect", () => {
+  it("FIN-01@main-flows FR 2, П-10 (security review): giving the balance writes one audit entry with the opening balance and its date before and after", async () => {
+    const space = await newSpace();
+    const acc = await fileAccount(space);
+    await transaction(space, acc, "1", "2024-05-02", "-100.00");
+    const audited = async () =>
+      (
+        await db.owner.query<{ changes: unknown }>(
+          `SELECT changes FROM audit.entries
+            WHERE household_id = $1 AND entity_type = 'accounts.account' AND entity_id = $2 AND action = 'update'`,
+          [space.householdId, acc.id],
+        )
+      ).rows.map((r) => JSON.stringify(r.changes));
+    expect(await audited()).toEqual([]);
+    expect((await setBalance(space, acc.id, "400.00")).statusCode).toBe(200);
+    const first = await audited();
+    expect(first).toHaveLength(1);
+    expect(first[0]).toContain("currencies.UAH.openingBalance");
+    expect(first[0]).toContain("500");
+    expect(first[0]).toContain("2024-05-02");
+    expect((await setBalance(space, acc.id, "450.00")).statusCode).toBe(200);
+    const second = await audited();
+    expect(second).toHaveLength(2);
+    expect(second.some((c) => c.includes("550"))).toBe(true);
+  });
+
+  it("FIN-01@main-flows FR 2 (security review): the event is dated the earliest transaction in effect — a reversed one and the event itself do not count", async () => {
+    const space = await newSpace();
+    const acc = await fileAccount(space);
+    const first = await ledger.post(space.householdId, {
+      source: { module: "accounts", id: acc.subaccountId },
+      idempotencyKey: `test.tx:${acc.subaccountId}:first`,
+      operationDate: "2024-01-10",
+      event: { type: "transaction", account: acc.ledgerAccountId, amount: Money.of("-50.00", "UAH") },
+    });
+    await transaction(space, acc, "2", "2024-03-01", "-100.00");
+    expect((await setBalance(space, acc.id, "900.00")).statusCode).toBe(200);
+    expect((await liveOpenings(space.householdId)).map((o) => o.operation_date)).toEqual(["2024-01-10"]);
+    await ledger.reverse(space.householdId, first.id, `test.reverse:${first.id}`);
+    expect((await setBalance(space, acc.id, "900.00")).statusCode).toBe(200);
+    const openings = await liveOpenings(space.householdId);
+    expect(openings.map((o) => [o.operation_date, o.amount.replace(/\.0*$/, "")])).toEqual([
+      ["2024-03-01", "1000"],
+    ]);
+    const balance = (await call(space, `/v1/accounts/${acc.id}`)).json().currencies[0].balance;
+    expect(balance.amount).toBe("900");
   });
 });

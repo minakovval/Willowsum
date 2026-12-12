@@ -629,7 +629,7 @@ describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank'
 const FINGERPRINT = "sha256:7f3a9c1d5e2b4a60";
 
 describe("NFR-05@main-flows FR 1, AC1: the provenance of a record through the API", () => {
-  const provenanceOf = (space: Space, id: string, principal?: unknown) =>
+  const provenanceOf = (space: Space, id: string, principal?: { role?: string; scoped?: boolean }) =>
     call(space, "GET", `/v1/transactions/${id}/provenance`, undefined, principal);
 
   it("NFR-05@main-flows AC1: a record from a table row merged with a statement row shows both sources — the bank's external identifier and the row's fingerprint — and the fields changed by hand", async () => {
