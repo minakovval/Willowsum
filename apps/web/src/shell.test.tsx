@@ -206,21 +206,21 @@ describe("UX-09@PoC navigation", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("UX-09 AC8: «+ Додати → Транзакція» opens the quick-add form with «Імпортувати виписку», which opens the import wizard in focus mode", () => {
+  it("UX-09@main-flows AC2, UX-09 AC8: «+ Додати → Транзакція» opens the quick-add form with «Додати дані з файлів», which opens the import wizard in focus mode", () => {
     render(<App />);
     act(() => screen.getByRole("button", { name: "Додати" }).click());
     follow(screen.getByRole("menuitem", { name: "Транзакція" }));
     const form = screen.getByRole("dialog", { name: "Нова транзакція" });
-    follow(within(form).getByRole("link", { name: "Імпортувати виписку" }));
+    follow(within(form).getByRole("link", { name: "Додати дані з файлів" }));
     expect(window.location.hash).toBe("#/import");
-    expect(h1()).toBe("Імпорт виписки");
+    expect(h1()).toBe("Імпорт даних");
     expect(screen.queryByRole("navigation", { name: "Основна навігація" })).toBeNull();
   });
 
-  it("UX-09 AC9 / AC5: «Імпортувати виписку» on «Транзакції» opens the same wizard; «×» goes back by history; focus mode has no navigation", () => {
+  it("UX-09@main-flows AC3, UX-09 AC9 / AC5: «Додати дані з файлів» on «Транзакції» opens the same wizard; «×» goes back by history; focus mode has no navigation", () => {
     window.location.hash = "#/money/transactions";
     render(<App />);
-    follow(screen.getByRole("link", { name: "Імпортувати виписку" }));
+    follow(screen.getByRole("link", { name: "Додати дані з файлів" }));
     expect(window.location.hash).toBe("#/import");
     expect(screen.queryByRole("navigation", { name: "Основна навігація" })).toBeNull();
     const back = vi.spyOn(window.history, "back").mockImplementation(() => go("#/money/transactions"));

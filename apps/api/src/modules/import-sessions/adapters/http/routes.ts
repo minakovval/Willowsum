@@ -572,8 +572,15 @@ const decisionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("account"), fileId }),
   z.strictObject({ kind: z.literal("balance"), fileId, choice: z.enum(BALANCE_CHOICES) }),
 ]);
+/** The decisions as sent (ARC-07 FR 3): a later release may add a kind; the request keeps its fixed list. */
+const decisionOutSchema = z.discriminatedUnion(
+  "kind",
+  decisionSchema.options.map((o) =>
+    z.strictObject({ ...o.shape, kind: o.shape.kind.meta({ "x-extensible-enum": true }) }),
+  ) as unknown as typeof decisionSchema.options,
+);
 const decidedSchema = z.object({
-  decision: decisionSchema,
+  decision: decisionOutSchema,
   decidedAt: z.string(),
 });
 
@@ -683,7 +690,7 @@ const flagSchema = z.object({
 });
 const refusalSchema = z.discriminatedUnion("code", [
   z.object({
-    code: z.literal("confirm-account"),
+    code: z.literal("confirm-account").meta({ "x-extensible-enum": true }),
     message,
     files: z.array(
       z.object({
@@ -699,13 +706,17 @@ const refusalSchema = z.discriminatedUnion("code", [
     ),
   }),
   z.object({
-    code: z.literal("clarifications"),
+    code: z.literal("clarifications").meta({ "x-extensible-enum": true }),
     message,
     files: z.array(z.object({ ...rowsLeft, dateOrder: z.boolean() })),
   }),
-  z.object({ code: z.literal("review-rows"), message, files: z.array(z.object(rowsLeft)) }),
   z.object({
-    code: z.literal("flags"),
+    code: z.literal("review-rows").meta({ "x-extensible-enum": true }),
+    message,
+    files: z.array(z.object(rowsLeft)),
+  }),
+  z.object({
+    code: z.literal("flags").meta({ "x-extensible-enum": true }),
     message,
     files: z.array(z.object({ fileId: z.uuid(), flags: z.array(flagSchema) })),
   }),
@@ -730,7 +741,7 @@ export const importBatchReadinessRoute = defineRoute({
     schema: z.object({
       ready: z.boolean(),
       refusals: z.array(refusalSchema),
-      codes: z.array(z.enum(READINESS_CODES)),
+      codes: z.array(z.enum(READINESS_CODES).meta({ "x-extensible-enum": true })),
       files: z.array(
         z.object({
           fileId: z.uuid(),
