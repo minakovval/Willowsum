@@ -62,26 +62,37 @@ describe("IMP-06@PoC: reading a delimited table", () => {
     ]);
   });
 
-  it("IMP-06@PoC FR 1: the reading stops at the ceilings of IMP-01 (rows, cells) and at the column and cell bounds", () => {
+  const refused = (text: string) => {
+    try {
+      readRows(text, { delimiter: ";", quote: '"' });
+    } catch (error) {
+      if (error instanceof TableLimitError) return [error.ceiling, error.limit];
+      throw error;
+    }
+    return null;
+  };
+
+  it("IMP-06@PoC FR 1: the reading stops at the ceilings of IMP-01 (rows) and at the column and cell bounds", () => {
     expect(TABLE_LIMITS).toMatchObject({ maxRows: 100_000, maxCells: 10_000_000 });
     const rows = (n: number) => Array.from({ length: n }, (_, i) => `${i};x`).join("\n");
     expect(readRows(rows(TABLE_LIMITS.maxRows), { delimiter: ";", quote: '"' }).rows).toHaveLength(100_000);
-    const refused = (text: string) => {
-      try {
-        readRows(text, { delimiter: ";", quote: '"' });
-      } catch (error) {
-        if (error instanceof TableLimitError) return [error.ceiling, error.limit];
-        throw error;
-      }
-      return null;
-    };
     expect(refused(rows(TABLE_LIMITS.maxRows + 1))).toEqual(["rows", 100_000]);
     expect(refused(";".repeat(TABLE_LIMITS.maxColumns))).toEqual(["columns", TABLE_LIMITS.maxColumns]);
     expect(refused("x".repeat(TABLE_LIMITS.maxCellChars + 1))).toEqual([
       "cell-length",
       TABLE_LIMITS.maxCellChars,
     ]);
-    const wide = Array.from({ length: 25_000 }, () => ";".repeat(500)).join("\n");
-    expect(refused(wide)).toEqual(["cells", 10_000_000]);
   });
+
+  // The cells ceiling (10 million) cannot be reached with fewer cells: the reader keeps every cell it has read until it
+  // refuses, about 100 MB of 19 532 rows of 512 cells. That is 0.25 s alone, 1.3 s with 8 parallel runs on 4 cores, and
+  // 6.6 s in CI beside 562 other files (every scavenge copies the growing survivors), so the 5 s default does not fit.
+  // The shape is the smallest that crosses the ceiling (10 000 001 cells, not the 12.5 million it was); 30 s is five
+  // times the slowest measured CI run.
+  it("IMP-06@PoC FR 1: the reading stops at the ceiling of IMP-01 (cells)", () => {
+    const perRow = TABLE_LIMITS.maxColumns;
+    const lines = Math.ceil((TABLE_LIMITS.maxCells + 1) / perRow);
+    const wide = Array.from({ length: lines }, () => ";".repeat(perRow - 1)).join("\n");
+    expect(refused(wide)).toEqual(["cells", 10_000_000]);
+  }, 30_000);
 });
