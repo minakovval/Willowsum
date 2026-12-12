@@ -4,7 +4,7 @@ import { FILE_LIMITS, reject } from "../../domain/index.ts";
 /**
  * A ZIP package read for the type check (ARC-06@PoC FR 4, NFR-15@PoC FR 18): the central directory gives the
  * elements; each element is then unpacked as a stream, counting what comes out, so a package is refused while it is
- * being unpacked — more than 1 000 elements, one element compressed over 100:1, or over 200 MiB unpacked in all —
+ * being unpacked — more than 1 000 elements, one element compressed over 100:1, or over 512 MiB unpacked in all —
  * before it can fill the memory. Every loop is bounded by the package's own size or element count, and elements may
  * not overlap, so a damaged package cannot loop forever. Nothing is written to disk.
  */

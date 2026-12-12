@@ -10,7 +10,7 @@
 - Спільні правила: П-12, П-21, П-24
 - Сценарії: UC-IMP-01, UC-IMP-02, UC-IMP-18, UC-IMP-24
 - Модуль: import-sessions, file-parsers
-- Перевіряється: —
+- Перевіряється: apps/api/src/modules/file-parsers/imp19-large-file.test.ts, apps/api/test/imp01-import-batches.it.test.ts
 
 **Мета.** Як користувач, я хочу, щоб великий файл розбирався у фоні з видимим прогресом, а межі файлу були названі, щоб не чекати наосліп.
 

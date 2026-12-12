@@ -26,8 +26,10 @@ export const TECHNICAL_LIMITS = Object.freeze({
 export const API_BODY_LIMIT_BYTES = 1024 * 1024;
 
 /**
- * Time bounds for receiving a request (IMP-19 FR 2). A batch is up to 150 MiB: the whole request may take 10 minutes,
- * which a connection of about 256 KiB/s (2 Mbit/s) still finishes; the headers must arrive in 20 s; an upload body that
+ * Time bounds for receiving a request (IMP-19 FR 2). The whole request may take 10 minutes. A batch is up to 600 MiB
+ * (`FILE_LIMITS.requestBytes`), which needs about 1 MiB/s to finish in that time; a connection of 256 KiB/s (2 Mbit/s,
+ * the speed the 150 MiB batch of the PoC was sized for) finishes about 150 MiB. Owner, 2026-12-12 (#1612): large batches assume a minimum upload speed of about 1 MiB/s, so
+ * the value stays 10 minutes; the headers must arrive in 20 s; an upload body that
  * sends nothing for 30 s is cut off (a pause that long is a stalled connection, not a slow one).
  */
 export const REQUEST_TIMEOUT_MS = 600_000;

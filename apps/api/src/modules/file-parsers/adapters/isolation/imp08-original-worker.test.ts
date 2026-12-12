@@ -16,7 +16,7 @@ describe("IMP-08@PoC FR 4: the original's cells are read in the isolated parse w
   });
 
   it("IMP-08@PoC FR 4: a file over the size ceiling is refused with the parse's own code", async () => {
-    const big = new Uint8Array(25 * 1024 * 1024 + 1);
+    const big = new Uint8Array(100 * 1024 * 1024 + 1);
     await expect(isolatedStatementParser().readOriginal(async () => big, {}, 1)).rejects.toMatchObject({
       code: "FILE_TOO_LARGE",
     });
