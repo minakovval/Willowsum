@@ -362,6 +362,49 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(fake.urls.filter((u) => u.pathname.endsWith("/category"))).toHaveLength(6);
   });
 
+  it("FIN-03@PoC FR 13: a row of the card shows the name the list shows (pair account, merchant, counterparty, bank description) and the amount in the space's currency, «немає курсу» with no rate", async () => {
+    const usd = (amount: string) => ({ amount, currency: "USD" });
+    const base = (amount: { amount: string; currency: string } | null) => ({
+      amount,
+      converted: true,
+      approximate: false,
+      rate: amount ? { source: "NBU", date: "2026-11-09" } : null,
+      unavailable: amount ? null : "no-rate",
+    });
+    const items = [
+      tx(1, {
+        counterparty: "SILPO KYIV",
+        merchantName: "Сільпо",
+        baseAmount: base(eur("-9.20")),
+        amount: usd("-10.00"),
+      }),
+      tx(2, { counterparty: "SILPO", pairAccount: { id: OTHER_ID, name: "Накопичувальна" } }),
+      tx(3, {
+        counterparty: null,
+        bankDescription: "Оплата Bolt",
+        amount: usd("-5.00"),
+        baseAmount: base(null),
+      }),
+    ];
+    const fake = api({
+      "/v1/transactions": {
+        status: 200,
+        body: { items, page: 1, pageSize: 25, count: 3, from: 1, to: 3, summary: null },
+      },
+    });
+    renderAt(at, fake.client);
+    const block = await screen.findByRole("region", { name: "Транзакції" });
+    await within(block).findByText("Сільпо");
+    expect(within(block).queryByText("SILPO KYIV")).toBeNull();
+    expect(within(block).getByText("Накопичувальна")).toBeTruthy();
+    expect(within(block).getByText("Оплата Bolt")).toBeTruthy();
+    const text = plain(block.textContent);
+    // The converted amount is the main one, the own-currency amount under it; no rate: the own amount and the mark.
+    expect(text).toContain("−9,20 €");
+    expect(text).toContain("−10,00 $");
+    expect(text).toContain("немає курсу");
+  });
+
   it("GRID-02@PoC FR 6, FR 17, AC3: the account's transactions are a compact list of CMP-28 rows as on PocMoneyAccount — category icons, amounts on the right, no header, sort or selection of the full table", async () => {
     renderAt(at, api().client);
     const block = await screen.findByRole("region", { name: "Транзакції" });

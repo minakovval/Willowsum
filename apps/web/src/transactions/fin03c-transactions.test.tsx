@@ -375,19 +375,19 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(row.querySelector(".ws-row-money .ws-tx-type:not(.ws-tx-type-card)")).toBeNull();
   });
 
-  it("DAT-01@PoC FR 3: a press on a header sorts by it ascending, the next press descending; the arrow follows", async () => {
+  it("DAT-01@PoC FR 3, FIN-03@PoC FR 13 (sort): «Отримувач / платник» sorts by `shownName` and «Сума» by `baseAmount`; a press on a header sorts by it ascending, the next press descending; the arrow follows", async () => {
     const { lastQuery } = open();
     await loaded();
     act(() => headButton("Отримувач / платник").click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("counterparty"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("shownName"));
     expect(headButton("Отримувач / платник").dataset.sort).toBe("asc");
     expect(spokenSort("Отримувач / платник")).toBe("ascending");
     expect(headButton("Дата і час").dataset.sort).toBe("none");
     act(() => headButton("Отримувач / платник").click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("-counterparty"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("-shownName"));
     expect(headButton("Отримувач / платник").dataset.sort).toBe("desc");
     act(() => headButton("Сума").click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("amount"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("baseAmount"));
   });
 
   it("FIN-03@PoC AC14: 42 transactions, 25 a page — one block right under the table «Рядків на сторінці 25 ˅ · 1–25 з 42 ‹ ›», «‹» unavailable; «›» opens «26–42 з 42» (FLW-19@PoC FR 1)", async () => {
@@ -439,7 +439,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     fireEvent.change(within(toolbar()).getByRole("searchbox"), { target: { value: "Мерчант" } });
     await waitFor(() => expect(lastQuery().get("filter")).toBe("search.has:Мерчант"));
     act(() => headButton("Сума").click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("amount"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("baseAmount"));
     const nav = () => screen.getByRole("navigation", { name: "Сторінки списку" });
     await waitFor(() =>
       expect(
@@ -462,7 +462,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     go("#/money/transactions");
     await waitFor(() => expect(screen.getByRole("link", { name: /^Мерчант 30,/ })).toBeTruthy());
     expect(lastQuery().get("page")).toBe("2");
-    expect(lastQuery().get("sort")).toBe("amount");
+    expect(lastQuery().get("sort")).toBe("baseAmount");
     expect(lastQuery().get("filter")).toBe("search.has:Мерчант");
     expect((within(toolbar()).getByRole("searchbox") as HTMLInputElement).value).toBe("Мерчант");
     expect(headButton("Сума").dataset.sort).toBe("asc");
@@ -493,7 +493,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     const first = open();
     await loaded();
     act(() => headButton("Отримувач / платник").click());
-    await waitFor(() => expect(first.lastQuery().get("sort")).toBe("counterparty"));
+    await waitFor(() => expect(first.lastQuery().get("sort")).toBe("shownName"));
     go("#/money/accounts");
     go("#/money/transactions");
     await waitFor(() => expect(headButton("Отримувач / платник").dataset.sort).toBe("asc"));
@@ -875,7 +875,7 @@ describe("GRID-02@PoC the sort button of «Транзакції» in the card fo
     await loaded();
     act(() => sortButton().click());
     act(() => screen.getByRole("menuitemcheckbox", { name: "Сортувати за: отримувач / платник" }).click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("counterparty"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("shownName"));
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(sortButton());
     expect(headButton("Отримувач / платник").dataset.sort).toBe("asc");
@@ -883,7 +883,7 @@ describe("GRID-02@PoC the sort button of «Транзакції» in the card fo
     const active = screen.getByRole("menuitemcheckbox", { name: "Сортувати за: отримувач / платник" });
     expect(active.getAttribute("aria-checked")).toBe("true");
     act(() => active.click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("-counterparty"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("-shownName"));
   });
 
   it("GRID-02@PoC AC 7: the menu opens from the keyboard, the arrow moves between the options, Esc closes it and the focus returns to the button", async () => {
@@ -992,7 +992,7 @@ describe("CMP-62@PoC the sort of «Транзакції»: «Сума», «Ві�
       "GET /v1/transactions": (call: Call, url: URL) => {
         const sort = url.searchParams.get("sort") ?? "-date";
         const reply = base(call, url) as Reply & { body: { items: ReturnType<typeof tx>[] } };
-        if (sort.endsWith("amount")) {
+        if (sort.endsWith("baseAmount")) {
           const dir = sort.startsWith("-") ? -1 : 1;
           const value = (r: ReturnType<typeof tx>) => Number(r.amount.amount);
           reply.body.items = ALL.slice()
@@ -1024,10 +1024,10 @@ describe("CMP-62@PoC the sort of «Транзакції»: «Сума», «Ві�
     expect(screen.queryByTestId("sort-dot")).toBeNull();
     act(() => sortButton().click());
     act(() => screen.getByRole("menuitemcheckbox", { name: "Сортувати за: сума" }).click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("amount"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("baseAmount"));
     act(() => sortButton().click());
     act(() => screen.getByRole("menuitemcheckbox", { name: "Сортувати за: сума" }).click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("-amount"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("-baseAmount"));
     await waitFor(() => expect(shownNames()).toEqual(LARGER_FIRST));
     expect(screen.getByTestId("sort-dot")).toBeTruthy();
     expect(screen.getByTestId("sort-announcement").textContent).toBe("Відсортовано за сумою, за спаданням");
@@ -1041,9 +1041,9 @@ describe("CMP-62@PoC the sort of «Транзакції»: «Сума», «Ві�
       act(() => screen.getByRole("menuitemcheckbox", { name: "Сортувати за: сума" }).click());
     };
     await pick();
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("amount"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("baseAmount"));
     await pick();
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("-amount"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("-baseAmount"));
     await waitFor(() => expect(spokenSort("Сума")).toBe("descending"));
     expect(headButton("Сума").dataset.sort).toBe("desc");
     expect(spokenSort("Дата і час")).not.toBe("descending");
@@ -1062,7 +1062,7 @@ describe("CMP-62@PoC the sort of «Транзакції»: «Сума», «Ві�
     await waitFor(() => expect(shownNames()).toHaveLength(25));
     act(() => headButton("Сума").click());
     act(() => headButton("Сума").click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("-amount"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("-baseAmount"));
   };
 
   it("CMP-62@PoC AC3: the sort the user chose is kept in localStorage and is there the next day, in a new tab session, for the same user", async () => {
@@ -1077,7 +1077,7 @@ describe("CMP-62@PoC the sort of «Транзакції»: «Сума», «Ві�
       sessionStorage.clear();
       vi.setSystemTime(new Date("2026-12-04T09:00:00Z"));
       const next = open(sorting_(SESSION("ada@example.test")));
-      await waitFor(() => expect(next.lastQuery().get("sort")).toBe("-amount"));
+      await waitFor(() => expect(next.lastQuery().get("sort")).toBe("-baseAmount"));
       await waitFor(() => expect(spokenSort("Сума")).toBe("descending"));
       expect(screen.getByTestId("sort-dot")).toBeTruthy();
     } finally {
@@ -1098,7 +1098,7 @@ describe("CMP-62@PoC the sort of «Транзакції»: «Сума», «Ві�
     cleanup();
     sessionStorage.clear();
     const again = open(sorting_(SESSION("ada@example.test")));
-    await waitFor(() => expect(again.lastQuery().get("sort")).toBe("-amount"));
+    await waitFor(() => expect(again.lastQuery().get("sort")).toBe("-baseAmount"));
   });
 
   it("CMP-62@PoC AC3: when localStorage throws, sorting still works for the visit and nothing breaks", async () => {
