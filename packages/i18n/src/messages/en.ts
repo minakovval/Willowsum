@@ -3860,7 +3860,7 @@ export const en: Messages = {
   "importAccounts.next.confirm": "Confirm the accounts from the file's columns",
   "importAccounts.confirm.title": "Confirm the accounts from the columns",
   "importAccounts.confirm.text":
-    "The accounts come from the columns of a wide-format file. Look at them before you go on to the check.",
+    "The accounts come from the columns of the file. Look at them before you go on to the check.",
   "importAccounts.confirm.action": "Confirm accounts",
   "importAccounts.empty": "There are no accounts in the files.",
   "importAccounts.error.rows": "Could not load the accounts of the files.",

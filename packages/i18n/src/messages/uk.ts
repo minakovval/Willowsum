@@ -3836,8 +3836,7 @@ export const uk = {
   "importAccounts.next.choose": "Оберіть рішення для кожного рахунку",
   "importAccounts.next.confirm": "Підтвердьте рахунки з колонок файлу",
   "importAccounts.confirm.title": "Підтвердьте рахунки з колонок",
-  "importAccounts.confirm.text":
-    "Рахунки взято з колонок широкого формату. Перегляньте їх, перш ніж іти до перевірки.",
+  "importAccounts.confirm.text": "Рахунки взято з колонок файлу. Перегляньте їх, перш ніж іти до перевірки.",
   "importAccounts.confirm.action": "Підтвердити рахунки",
   "importAccounts.empty": "У файлах немає рахунків.",
   "importAccounts.error.rows": "Не вдалося завантажити рахунки з файлів.",
