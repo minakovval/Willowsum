@@ -539,7 +539,9 @@ function TransactionsList({
           </>
         )}
       </section>
-      {openId ? <TransactionDetailPanel transactionId={openId} onClose={closePanel} /> : null}
+      {openId ? (
+        <TransactionDetailPanel transactionId={openId} onClose={closePanel} onChanged={refresh} />
+      ) : null}
     </div>
   );
 }

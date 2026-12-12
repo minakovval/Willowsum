@@ -108,7 +108,7 @@ export const SECURITY_JOBS = new Set(['secrets', 'security']);
  * CI on `sha`. With `acceptCancelled` (automerge only), a `cancelled` run of any job counts as passed when a run of
  * the same name and app on the same head succeeded and started later: a newer replacement. An older
  * `failure` / `timed_out` / `cancelled` run of any job (security jobs: `cancelled` only, `SECURITY_JOBS`) is replaced by a
- * later event's green run only with `acceptSuperseded` (PRC-02; off by default, no caller sets it yet; sec1575: `acceptCancelled` alone, which automerge
+ * later event's green run only with `acceptSuperseded` (PRC-02; off by default; the merge-ready CLI sets it, automerge does not; sec1575: `acceptCancelled` alone, which automerge
  * passes, never turns it on). Every PR workflow with
  * `concurrency: cancel-in-progress` (pr-checks, pr-sensitive-label, pr-description)
  * cancels its older run when a newer one starts on the same head (#1019, #1024, #1025). A cancelled run without
@@ -479,11 +479,13 @@ export async function main(argv, { gh = ghApi, git, sleep = sleepReal, out = (s)
     return 2;
   }
   if (wait) await waitCi(numbers, { gh, sleep, log: err, intervalMs });
+  // PRC-02 (lead decision 2026-12-12): the CLI, plain and `--wait`, lets a later event's green run replace an old failure.
+  const ci = { acceptSuperseded: true };
   let all = true;
   for (const n of numbers) {
     if (numbers.length > 1) out(`== PR #${n}`);
-    if (confirm) (await syncConfirm(n, { gh, ...(git ? { git } : {}), ...syncOptions })).lines.forEach((l) => out(l));
-    const r = await evaluate(n, { gh, sleep });
+    if (confirm) (await syncConfirm(n, { gh, ci, ...(git ? { git } : {}), ...syncOptions })).lines.forEach((l) => out(l));
+    const r = await evaluate(n, { gh, sleep, ci });
     r.lines.forEach((l) => out(l));
     all &&= r.ready;
   }

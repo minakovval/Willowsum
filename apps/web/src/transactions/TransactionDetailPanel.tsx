@@ -13,9 +13,12 @@ import { loadDetail, useLoaded } from "./detail.ts";
 export function TransactionDetailPanel({
   transactionId,
   onClose,
+  onChanged,
 }: {
   transactionId: string;
   onClose: () => void;
+  /** A change made in the panel (a split, a category, a tag…): the list reads its rows again. */
+  onChanged: () => void;
 }) {
   const t = useT();
   const { state, retry, update } = useLoaded(transactionId, loadDetail);
@@ -45,8 +48,14 @@ export function TransactionDetailPanel({
       {state.kind === "ready" ? (
         <Card
           data={state.data}
-          reload={retry}
-          replace={(transaction) => update((d) => ({ ...d, transaction }))}
+          reload={() => {
+            retry();
+            onChanged();
+          }}
+          replace={(transaction) => {
+            update((d) => ({ ...d, transaction }));
+            onChanged();
+          }}
           panel={{ onClose }}
         />
       ) : (
