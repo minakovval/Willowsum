@@ -80,8 +80,7 @@ describe("CMP-65@main-flows PillTabs", () => {
     expect(rule(".ws-pill-tab::after")).toMatch(
       /inset-block:\s*calc\(\(var\(--ws-touch-target\) - var\(--ws-space-6\) - var\(--ws-space-1\)\) \/ -2\)/,
     );
-    // A full pill from a token that U1 (ugly theme) swaps: twice the largest radius exceeds half of 36 px.
-    expect(rule(".ws-pill-tab")).toMatch(/border-radius:\s*calc\(var\(--ws-radius-xl\) \* 2\)/);
+    expect(rule(".ws-pill-tab")).toMatch(/border-radius:\s*var\(--ws-radius-pill\)/);
     expect(rule(".ws-pill-tabs")).toMatch(/gap:\s*var\(--ws-space-2\)/);
   });
 

@@ -86,7 +86,7 @@ test("U1: the garish set covers the colour, spacing and radius tokens of tokens.
   expect(names).toEqual(
     expect.arrayContaining(["--ws-brand-2", "--ws-surface-300", "--ws-space-3", "--ws-radius-md"]),
   );
-  expect(names).not.toContain("--ws-radius-pill");
+  expect(names).toContain("--ws-radius-pill");
   expect(names.filter((n) => n.startsWith("--ws-text-"))).toEqual([]);
   expect(
     ugliedTokens("--ws-space-2: 8px;\n--ws-brand: #fff;\n--ws-x: var(--ws-brand);").map((t) => t.name),

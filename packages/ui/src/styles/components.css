@@ -5632,8 +5632,7 @@ button.ws-kpi[data-open] .ws-kpi-handle {
   min-block-size: calc(var(--ws-space-6) + var(--ws-space-1));
   padding: 0 calc(var(--ws-space-3) + var(--ws-space-1) / 2);
   border: 0;
-  /* Twice the largest token radius is more than half the 36 px height: a full pill, from a token (U1 sees the value change). */
-  border-radius: calc(var(--ws-radius-xl) * 2);
+  border-radius: var(--ws-radius-pill);
   background: transparent;
   color: var(--ws-ink-muted);
   font-family: var(--ws-text-body-sm-family);
