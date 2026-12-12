@@ -420,6 +420,15 @@ export function limitCapacity(sessions, snaps) {
   }).filter((x) => x > 0).sort((x, y) => x - y);
   return caps.length ? caps[Math.floor(caps.length / 2)] : null;
 }
+// Price of one estimated SP from the actual SP of every merged PR (owner, 2026-12-12: SP for all PRs, not the few with an estimate):
+// the median weekly price of one actual SP over finished weeks (the first, start-up week left out) × how much larger actual SP come out than estimates.
+// lo/hi: the cheapest and dearest of those weeks.
+export function estSpPrice(weeks, factVsEst) {
+  const ps = weeks.filter((w) => !w.current && w.perSp).slice(1).map((w) => w.perSp).sort((x, y) => x - y);
+  if (!ps.length) return null;
+  const k = factVsEst > 0 ? factVsEst : 1, fact = ps[Math.floor(ps.length / 2)];
+  return { mid: fact * k, lo: ps[0] * k, hi: ps.at(-1) * k, fact, weeks: ps.length, factVsEst: k };
+}
 // Releases in order → the limit week each one ends in, for a low, a middle and a high price of one estimated SP.
 // `left` is this week's limit still unspent ($); `weekEnds` the reset times (ms) from the next one on.
 export function limitForecast(items, { cap, left, price, lo, hi, nextReset }) {

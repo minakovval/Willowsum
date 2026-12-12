@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2U7UxiSmQINsyOkQKyK5aS2+FwG46nZakIHSvjvsKoE='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xg8Xkh4v3LOTfIqoj4SMAZJPCjInOUrFX1t/hsfPURw='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -289,7 +289,7 @@ a.tile.zero{opacity:.55}
 <h3>Чому були перепади</h3><ol class="why collapsed" id="why"></ol><button class="btn ghost" id="whymore" type="button">Показати всі</button>
 <div class="tiles" id="sptiles" style="margin-top:14px"></div>
 <div class="duo"><div><h3>Сторі-поінти за фактом, по тижнях ліміту</h3><div class="chart" id="wchart"><svg id="wsvg" role="img" aria-label="SP по тижнях"></svg><div class="tip" id="wtip"></div></div></div>
-<div><h3>Ціна 1 SP по тижнях, за видами витрат</h3><div class="chart" id="pchart"><svg id="psvg" role="img" aria-label="Ціна одного SP по днях"></svg><div class="tip" id="ptip"></div></div></div></div>
+<div><h3>Ціна 1 SP за фактом по тижнях, за видами витрат</h3><div class="chart" id="pchart"><svg id="psvg" role="img" aria-label="Ціна одного SP по днях"></svg><div class="tip" id="ptip"></div></div></div></div>
 <p class="note" id="spnote"></p></section>
 <section class="span2" id="quality"><h2>Якість</h2><div class="tiles" id="qualtiles"></div>
 <div class="duo"><div><h3>Раунди рецензії, PR за 14 днів</h3><div id="rounds"></div></div>
@@ -894,7 +894,7 @@ ${feats(X.poc, "Найбільші зміни в PoC")}
 <div class="tile"><span>Ємність тижня</span><b>≈${money(L.cap)}</b><small>за цінами API; з ${L.snapshots} ${plural(L.snapshots, "знімка", "знімків", "знімків")} ліміту</small></div>
 <div class="tile"><span>Лишилось до скидання</span><b>≈${money(Math.max(0, L.cap - L.usedEst))}</b><small>≈${fmt(Math.max(0, L.cap - L.usedEst) / P.mid)} оцінених SP</small></div>
 <div class="tile"><span>Тиждень ліміту дає</span><b>≈${fmt(L.spPerWeek.mid)} SP</b><small>оцінених SP плану; діапазон ${fmt(L.spPerWeek.lo)}–${fmt(L.spPerWeek.hi)}</small></div>
-<div class="tile"><span>Ціна оціненого SP</span><b>${money(P.mid)}</b><small>з ведучим, процесами, дефектами; ${money(P.lo)}–${money(P.hi)}</small></div>`;
+<div class="tile"><span>Ціна оціненого SP</span><b>${money(P.mid)}</b><small>${money(RP.factPrice)} за SP за фактом × ${fmt(RP.factVsEst, 2)} (факт більший за оцінку); ${money(P.lo)}–${money(P.hi)}</small></div>`;
   // forecast history: the point closest to a week ago (one point a day, kept by the build)
   { const H7 = D.fcHistory ?? [], wk = Date.parse(D.asOf) - 7 * DMS, today = D.asOf.slice(0, 10);
     const old = [...H7].reverse().find((h) => Date.parse(h.date) <= wk) ?? H7.find((h) => h.date !== today);
@@ -924,7 +924,7 @@ ${ws.length > 1 ? `<p class="note">По тижнях: ${ws.map((w) => `${date(w.
 ${E.worst.length ? `<p class="note">Найбільші промахи за 2 тижні: ${E.worst.map((c) => `<a href="${GH}/pull/${c.n}" target="_blank" rel="noopener">#${c.n}</a> ${c.est}→${c.fact} SP`).join(" · ")}</p>` : ""}
 <p class="note">Факт — SP за рядками коду PR (без згенерованого); план — SP з рядка хвилі. Перевірка, чи справджуються дати релізів, з'явиться, коли назбирається історія прогнозу.</p>`;
   }
-  $("limnote").innerHTML = `Як рахується. <b>Ємність тижня</b> — скільки коштували (за цінами API) сесії від скидання до знімка ліміту, поділене на відсоток у знімку. <b>Прогноз</b> — релізи по черзі з <code>releases.md</code>: поточний — SP, що лишились у його рядках, наступні — орієнтир SP; × ціна оціненого SP = долари; долари кладуться в залишок цього тижня, далі — по повному тижню ліміту. Точка — тиждень, коли реліз закінчиться за середньою ціною; смуга — від найдешевшого до найдорожчого з останніх тижнів. Не враховано: простій через ваші питання, релізи без оцінки SP (пунктир), роботу поза планом понад звичну частку. <b>Слабке місце:</b> ${L.snapshots} ${plural(L.snapshots, "знімок", "знімки", "знімків")} ліміту (${L.snapshot.weeklyUsedPct}% на ${dt(L.snapshot.at)}, оцінка власника) і ціна SP з ${RP.days.length} ${plural(RP.days.length, "дня", "днів", "днів")} — див. «Наскільки можна вірити цифрам».`;
+  $("limnote").innerHTML = `Як рахується. <b>Ємність тижня</b> — скільки коштували (за цінами API) сесії від скидання до знімка ліміту, поділене на відсоток у знімку. <b>Прогноз</b> — релізи по черзі з <code>releases.md</code>: поточний — SP, що лишились у його рядках, наступні — орієнтир SP; × ціна оціненого SP = долари; долари кладуться в залишок цього тижня, далі — по повному тижню ліміту. Точка — тиждень, коли реліз закінчиться за середньою ціною; смуга — від найдешевшого до найдорожчого з останніх тижнів. Не враховано: простій через ваші питання, релізи без оцінки SP (пунктир), роботу поза планом понад звичну частку. <b>Слабке місце:</b> ${L.snapshots} ${plural(L.snapshots, "знімок", "знімки", "знімків")} ліміту (${L.snapshot.weeklyUsedPct}% на ${dt(L.snapshot.at)}, оцінка власника) — див. «Наскільки можна вірити цифрам».`;
 }
 
 // ---------- questions ----------
@@ -1163,7 +1163,7 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
   const lastFull = WK.filter((w) => !w.current).at(-1);
   $("sptiles").innerHTML = `
 <div class="tile"><span>SP за останній повний тиждень</span><b>${fmt(lastFull.sp)}</b><small>з ${date(lastFull.start)} · ${lastFull.prs} PR</small></div>
-<div class="tile"><span>Ціна 1 SP — середня</span><b>$${fmt(prUsd / prSp, 2)}</b><small>усі витрати ÷ SP, дні з записаною сумою</small></div>
+<div class="tile"><span>Ціна 1 SP за фактом — середня</span><b>$${fmt(prUsd / prSp, 2)}</b><small>усі витрати ÷ SP за фактом, за весь час (дні з записаною сумою)</small></div>
 <div class="tile"><span>Оцінка проти факту</span><b>${acc.fact >= acc.est ? "+" : "−"}${Math.round(Math.abs(acc.fact / acc.est - 1) * 100)}%</b><small>факт ${acc.fact} SP проти оцінки ${acc.est} · ${acc.n} PR</small></div>`;
   const all = () => { draw(); drawW(); drawP(); };
   all();
@@ -1223,7 +1223,7 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
     const accept = `<div class="ph"><h4>Приймання і тег ${chip(r.status === "done" ? "done" : accSt === "active" && r.status !== "planned" ? "active" : "todo")}</h4><ul>${tick(acc.scen > 0, acc.scen ? `сценаріїв приймання в картці: ${acc.scen}` : "сценарії — у картці релізу")}${acc.rows.map((x) => tick(x.closed, `${esc(x.title.replace(/^[A-Z, -]+\d*:\s*/, ""))} <small>${esc(x.wave.replace("Хвиля ", "х"))} №${esc(x.row)}</small>`)).join("")}${tick(false, "приймання власником")}${tick(acc.tag, `тег <code>release-${esc(r.key)}</code>`)}</ul></div>`;
     return `<li class="${r.status === "active" ? "cur" : ""}"><details><summary><span class="n">${r.n}</span><span class="nm">${esc(r.name)}<small title="${esc(r.scope)}">${esc(r.scope)}</small></span>${meta}<span class="st">${q}<span class="chip ${c}">${l}</span></span>${fcl(r)}</summary><div class="phs">${prep}${dev}${cond}${accept}</div></details></li>`;
   }).join("");
-  $("relnote").innerHTML = `Як рахується орієнтир. Де в <code>docs/plans/releases.md</code> немає SP — ≈ пунктів × ${(RP.accRatio ?? 0).toFixed(2).replace(".", ",")} (співвідношення SP/пунктів релізів, де в плані є і те, і те), округлено до 5; це грубо. ≈$ = SP × ${"$" + (RP.priceEst ?? 0).toFixed(2).replace(".", ",")} — повна ціна одного <i>оціненого</i> SP (з ведучим, процесами й дефектами) за ${RP.days.length} ${plural(RP.days.length, "день", "дні", "днів")} з оцінками; фактичні SP виходять у середньому в ${(RP.factVsEst ?? 0).toFixed(2).replace(".", ",")} раза більшими за оцінку. Рядки хвиль позначено закритими за журналом і рядком «Рядок плану» в описі PR; рядки хвиль PoC (poc-wave-N) вважаються закритими: вони велися до журналу.`;
+  $("relnote").innerHTML = `Як рахується орієнтир. Де в <code>docs/plans/releases.md</code> немає SP — ≈ пунктів × ${(RP.accRatio ?? 0).toFixed(2).replace(".", ",")} (співвідношення SP/пунктів релізів, де в плані є і те, і те), округлено до 5; це грубо. ≈$ = SP × ${"$" + (RP.priceEst ?? 0).toFixed(2).replace(".", ",")} — повна ціна одного <i>оціненого</i> SP (з ведучим, процесами й дефектами): ціна SP за фактом ($${(RP.factPrice ?? 0).toFixed(2).replace(".", ",")}, медіана ${RP.weeks} ${plural(RP.weeks, "тижня", "тижнів", "тижнів")} ліміту, усі злиті PR) × ${(RP.factVsEst ?? 0).toFixed(2).replace(".", ",")}, бо фактичні SP виходять у середньому у стільки разів більшими за оцінку. Рядки хвиль позначено закритими за журналом і рядком «Рядок плану» в описі PR; рядки хвиль PoC (poc-wave-N) вважаються закритими: вони велися до журналу.`;
 }
 
 // ---------- cloud ----------
@@ -1284,7 +1284,7 @@ $("risksum").textContent = String(D.risks.defects ?? "").split(" — ")[0] + (D.
     row(ageH > 24 ? ["bad", "застаріло"] : ["good", "свіжі"], `Сторінку зібрано ${dt(D.asOf)}`, `збирання в CI після кожного злиття в main`),
     row(q.ledgerLagH > 12 ? ["warn", `${fmt(q.ledgerLagH)} год`] : ["good", `${fmt(q.ledgerLagH)} год`], `Журнал сесій <a href="${GH}/issues/180">#180</a> записано до ${dt(L.recordedUntil)}`, `витрати після цього — оцінка за середньою (≈$${fmt(L.perDay)}/день)${q.gaps7 ? `; сесій без суми за 7 днів: ${q.gaps7} з ${q.sessions7}` : ""}`),
     row(q.snapshots < 3 ? ["warn", `${q.snapshots} ${plural(q.snapshots, "знімок", "знімки", "знімків")}`] : ["good", `${q.snapshots}`], `Знімки тижневого ліміту`, `останній ${fmt(q.snapshotAgeD, 1)} дн. тому: ${L.snapshot.weeklyUsedPct}% (${esc(L.snapshot.note ?? "")}). На ньому — ємність тижня і весь прогноз. Знімок раз на день-два зробить прогноз надійним.`),
-    row(RP.days.length < 3 ? ["warn", `${RP.days.length} ${plural(RP.days.length, "день", "дні", "днів")}`] : ["good", `${RP.days.length} днів`], `Ціна оціненого SP`, `рахується лише за дні, де більшість PR мають оцінку SP у журналі; діапазон прогнозу взято з розкиду ціни по тижнях`),
+    row(RP.weeks < 3 ? ["warn", `${RP.weeks} ${plural(RP.weeks, "тиждень", "тижні", "тижнів")}`] : ["good", `${RP.weeks} ${plural(RP.weeks, "тиждень", "тижні", "тижнів")}`], `Ціна оціненого SP`, `ціна SP за фактом усіх злитих PR (медіана повних тижнів ліміту) × у скільки разів факт більший за оцінку; діапазон прогнозу — найдешевший і найдорожчий тиждень`),
     row(k.of && k.n / k.of < 0.5 ? ["bad", `${k.n} з ${k.of}`] : ["good", `${k.n} з ${k.of}`], `Рядок «Вид роботи:» в описі PR, 14 днів`, `з 7 грудня рядок обов'язковий (перевірка опису PR не пропускає PR без нього), тож частка зростатиме, поки старші PR виходять із 14-денного вікна. PR без рядка віднесено до розробки, процесів чи дефектів за назвою й мітками.`),
   ].join("");
 }

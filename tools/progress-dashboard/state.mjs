@@ -191,12 +191,9 @@ for (const p of merged) { const k = L.planRowOf(p.body); const r = k ? waveRows.
 const numOf = L.parseCount;
 const sized = releases.filter((r) => r.key !== 'poc' && /^\d+$/.test(r.sp) && numOf(r.items));
 const accRatio = sized.length ? sized.reduce((a, r) => a + Number(r.sp), 0) / sized.reduce((a, r) => a + numOf(r.items), 0) : null;
-// loaded price of one estimated SP: all spending of fully recorded days where at least half the PRs carry an estimate
-const spFirst = Object.entries(prRecs.reduce((a, r) => ({ ...a, [r.at.slice(0, 10)]: (a[r.at.slice(0, 10)] ?? 0) + 1 }), {})).filter(([, n]) => n >= 5).map(([k]) => k).sort()[0] ?? '9999';
-const estDays = split.filter((d) => d.priced && d.day >= spFirst).map((d) => { const rs = prRecs.filter((r) => r.at.slice(0, 10) === d.day);
-  return { d, prs: rs.length, est: rs.reduce((a, r) => a + (r.sp?.sp ?? 0), 0), withSp: rs.filter((r) => r.sp?.sp).length }; }).filter((x) => x.prs && x.withSp / x.prs >= 0.5);
-const estSp = estDays.reduce((a, x) => a + x.est, 0);
-const priceEst = estSp ? estDays.reduce((a, x) => a + x.d.total, 0) / estSp : null;
+// loaded price of one estimated SP: the weekly price of actual SP (all merged PRs) × actual ÷ estimate
+const priceSp = L.estSpPrice(spend.weeks, accuracy.est ? accuracy.fact / accuracy.est : null);
+const priceEst = priceSp?.mid ?? null;
 const conds = L.releaseConditions(releasesMd, KEYS);
 for (const r of releases) {
   const rows = rowsOf(r.key), by = (ph) => rows.filter((w) => w.phase === ph);
@@ -232,9 +229,7 @@ const rate = cost.usdPerDay7 / DAY;
 const readUsd = cap && Date.parse(limit.at) > +lastReset ? cap * limit.weeklyUsedPct / 100 : 0;
 const usedEst = Math.max(readUsd, usedRec + rate * Math.max(0, +now - Math.max(recTo, +lastReset)));
 const exhaustAt = cap && usedEst < cap ? +now + (cap - usedEst) / rate : cap ? +now : null;
-const wkPrice = spend.weeks.filter((w) => !w.current && w.perSp).slice(1).map((w) => w.perSp).sort((x, y) => x - y);
-const medP = wkPrice.length ? wkPrice[Math.floor(wkPrice.length / 2)] : null;
-const lo = priceEst && medP ? priceEst * (wkPrice[0] / medP) : priceEst, hi = priceEst && medP ? priceEst * (wkPrice.at(-1) / medP) : priceEst;
+const lo = priceSp?.lo ?? null, hi = priceSp?.hi ?? null;
 const ahead = releases.filter((r) => r.status !== 'done' && r.key !== 'poc').map((r) => ({ key: r.key, n: r.n, name: r.name, status: r.status,
   sp: r.key === current.key ? current.spTotal - current.spDone : r.est.sp, unknown: r.key !== current.key && r.est.sp == null }));
 const fc = L.limitForecast(ahead, { cap, left: Math.max(0, (cap ?? 0) - usedEst), price: priceEst, lo, hi, nextReset: reset });
@@ -367,6 +362,6 @@ const today = now.toISOString().slice(0, 10);
 const fcHistory = L.mergeFcHistory(prev?.fcHistory, KEYS, today, Object.fromEntries(limitBox.forecast.filter((r) => r.eta).map((r) => [r.key, r.eta.mid.slice(0, 10)])), 120,
   L.fcWhy(limitBox.forecast, limitBox.spPerWeek?.mid));
 writeFileSync(args.out, `${JSON.stringify(L.publicState({ schema: 1, asOf: now.toISOString(), sha, repo: REPO, focus, runway, questions, actions, pocTag, current, releases,
-  relPrice: { priceEst, days: estDays.map((x) => x.d.day), factVsEst: accuracy.est ? accuracy.fact / accuracy.est : null, accRatio }, cost, risks,
+  relPrice: { priceEst, factPrice: priceSp?.fact ?? null, weeks: priceSp?.weeks ?? 0, factVsEst: priceSp?.factVsEst ?? null, accRatio }, cost, risks,
   pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, batch, fcHistory, stuck, waste, estimates, scope }))}\n`);
 console.log(`state.json: ${questions.length} questions, ${merged.length} merged PRs, ${sessions.length} sessions, current release ${current.key}`);
