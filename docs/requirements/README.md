@@ -43,6 +43,12 @@ next slice. A slice exists for each release on the «Реліз» line, and also
 behaviour that the general rules exclude from earlier releases starts (П-25 and П-26 for PoC and PoC v2;
 plan limits from v1).
 
+**Migration map (owner, 2026-12-12).** The old slice values (PoC v2, MVP, v1-mobile, v1, v2) are to be renamed to the
+release keys of `docs/plans/releases.md` in several PRs, without changing the text. The map «slice → key» is the data
+file `docs/requirements/release-map.json` (decided slices, items that go to another key than their slice, open
+slices); `node tools/req-check/index.mjs --release-map` counts it and checks it against the plan, and `--show`
+prints the plan release of a slice. A slice with no decision is **open**: it is a question to the owner, not a default.
+
 **Link header.** Right after the «Реліз» line, one field per line, fields in this fixed order; values are
 comma-separated IDs, `—` for an empty list:
 
