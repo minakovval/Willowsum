@@ -60,14 +60,14 @@ test('classify: GitHub update-branch merge and human commits are skipped; agent 
   assert.equal(classify(c({ ...ghMerge, parents: ['a'] }, 'x\n'), 'owner-login'), 'skip-human');
   assert.equal(classify(c(owner, 'Fix typo\n'), 'owner-login'), 'skip-human');
   assert.equal(classify(c(agent, 'No trailers at all\n'), 'owner-login'), 'agent'); // not the owner
-  assert.equal(classify(c(owner, 'x\n\nCo-Authored-By: Claude Opus 5.5 <${AGENT_EMAIL}>\n'), 'owner-login'), 'agent'); // any Claude line
+  assert.equal(classify(c(owner, `x\n\nCo-Authored-By: Claude Opus 5.5 <${AGENT_EMAIL}>\n`), 'owner-login'), 'agent'); // any Claude line
   assert.equal(classify(c(owner, 'x\n\nclaude-session: https://claude.ai/code/session_1\n'), 'owner-login'), 'agent');
   assert.equal(classify(c({ ...owner, authorEmail: userEmail('other-login') }, 'x\n'), 'owner-login'), 'agent'); // other author
   assert.equal(classify(c({ ...owner, authorEmail: `${userEmail('owner-login')}.evil.invalid` }, 'x\n'), 'owner-login'), 'agent');
 });
 
 test('checkCommits counts, skips and names the failing commit; the message gives commit, problem and the two lines', () => {
-  const r = checkCommits([c(agent, good()), c(owner, 'human\n'), { ...c(agent, 'S\n\nCo-Authored-By: Claude Opus 5.5 <${AGENT_EMAIL}>\n'), sha: 'b'.repeat(40), subject: 'bad one' }], 'owner-login');
+  const r = checkCommits([c(agent, good()), c(owner, 'human\n'), { ...c(agent, `S\n\nCo-Authored-By: Claude Opus 5.5 <${AGENT_EMAIL}>\n`), sha: 'b'.repeat(40), subject: 'bad one' }], 'owner-login');
   assert.equal(r.checked, 2);
   assert.equal(r.skipped.length, 1);
   assert.equal(r.failures.length, 1);
@@ -100,7 +100,7 @@ test('CLI: only base..head is checked; a good PR exits 0, a bad commit exits 1 n
     r.git('checkout', '-q', 'pr');
     r.git('merge', '--no-ff', '-q', '-m', `Merge origin/main into pr\n\nCo-Authored-By: Claude Sonnet\n${SESSION}`, 'main');
     assert.equal(run(r.dir, 'main', 'pr').status, 0);
-    r.write('c', '1'); r.git('add', '.'); r.git('commit', '-qm', 'platform form\n\nCo-Authored-By: Claude Opus 5.5 <${AGENT_EMAIL}>\nClaude-Session: https://claude.ai/code/session_x');
+    r.write('c', '1'); r.git('add', '.'); r.git('commit', '-qm', `platform form\n\nCo-Authored-By: Claude Opus 5.5 <${AGENT_EMAIL}>\nClaude-Session: https://claude.ai/code/session_x`);
     const bad = run(r.dir, 'main', 'pr');
     assert.equal(bad.status, 1);
     assert.match(bad.stderr, /«platform form»/);

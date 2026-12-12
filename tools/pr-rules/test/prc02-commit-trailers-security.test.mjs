@@ -74,3 +74,18 @@ test('the workflow-command line escapes CR, LF and %', () => {
     assert.doesNotMatch(res.stdout + res.stderr, /\r::warning::/);
   } finally { rmSync(r.dir, { recursive: true, force: true }); }
 });
+
+test('the service identities are pinned: tests build fixtures from the constants, so their values are checked here (domains, no address literal)', () => {
+  assert.equal(GITHUB_NOREPLY_DOMAIN, 'github.com');
+  assert.equal(GITHUB_USER_NOREPLY_DOMAIN, 'users.noreply.github.com');
+  assert.equal(ANTHROPIC_NOREPLY_DOMAIN, 'anthropic.com');
+});
+
+test('the owner pattern matches the dots of its domain literally: a look-alike with another character in their place is not the owner', () => {
+  const human = (authorEmail) => c({ authorEmail, committerName: 'owner-login' }, 'Fix typo\n');
+  assert.equal(classify(human(userEmail('owner-login', 1234)), 'owner-login'), 'skip-human');
+  for (const ch of ['x', '-', '0']) {
+    const look = serviceEmail(GITHUB_USER_NOREPLY_DOMAIN.replaceAll('.', ch), 'owner-login');
+    assert.equal(classify(human(look), 'owner-login'), 'agent', look);
+  }
+});
