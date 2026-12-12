@@ -584,3 +584,31 @@ describe('the page refreshes itself (owner, 2026-12-11: «щоб вони не �
     assert.equal(w.sessionStorage.getItem('willowsum-dash-scroll'), null);
   });
 });
+
+describe('dashboard audit (owner, 2026-12-12)', () => {
+  const S = structuredClone(STATE);
+  const [poc, acc] = S.releases;
+  // a release whose waves are planned but not started (cloud after #1580) broke the whole list, and every section after it
+  acc.phases.dev.status = 'planned';
+  Object.assign(acc.est, { plan: 73, planLeft: 25, planUsd: 180 });
+  Object.assign(poc.phases.dev, { rows: 58, rowsClosed: 56 });
+  S.limit.forecast = S.limit.forecast.filter((f) => f.key !== 'poc');
+  it('a release with planned waves renders, and the sections after it too', async () => {
+    const w = await open({ state: S });
+    const rel = doc(w).getElementById('rel');
+    assert.equal(rel.querySelectorAll(':scope > li').length, S.releases.length);
+    assert.match(rel.textContent, /Розробка заплановано/u);
+    assert.doesNotMatch(doc(w).getElementById('load')?.textContent ?? '', /немає даних/u);
+  });
+  it('a release with wave rows shows their SP; the PoC in closing says «закриття», not «у роботі»', async () => {
+    const w = await open({ state: S });
+    const li = [...doc(w).querySelectorAll('#rel > li')];
+    assert.match(li[1].querySelector('.meta').textContent, /^73 SP за планом · ≈\$180/u);
+    assert.match(li[0].querySelector('.when').textContent, /^закриття.*злито 56 з 58 рядків/u);
+  });
+  it('the runway names the releases of its rows; the pace says its parts are SP', async () => {
+    const w = await open({ state: S });
+    assert.match(doc(w).getElementById('hero').textContent, /у відкритих рядках хвиль \(Текст 900 21, Текст 901 15 SP\)/u);
+    assert.match(doc(w).getElementById('pacebox').textContent, /PR; SP: розробка 120/u);
+  });
+});

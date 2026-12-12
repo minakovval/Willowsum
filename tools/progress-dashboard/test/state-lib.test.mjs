@@ -109,6 +109,10 @@ describe('wave plans → rows with a release and a phase', () => {
     assert.deepEqual(rows.filter((r) => r.waitsOwner).map((r) => r.row), ['B0', '3', '5', '6']);
     assert.deepEqual(L.qIdsIn(rows[3].note), ['Q-777']);
   });
+  it('2026-12-12: once the plan records the owner’s answers, the rows wait for B0 (agents), not for the owner', () => {
+    const answered = L.parseWave(wave.replace('Питання власнику — рядки', 'Питання власнику — п. 2 і 3 (відповіді 2026-12-05 нижче); рядки'), 'wave-9.md', m);
+    assert.deepEqual(answered.filter((r) => r.waitsOwner).map((r) => r.row), []);
+  });
 });
 
 describe('wave plans with named columns (waves 7 and 8)', () => {
@@ -239,6 +243,36 @@ describe('where the money went, and why a day jumps', () => {
     assert.equal(d.whyNotes.length, 1);
     assert.ok(d.whyNotes[0].length <= 170, `${d.whyNotes[0].length} characters`);
     assert.ok(d.whyNotes[0].startsWith('s: щщ') && d.whyNotes[0].endsWith('…'));
+  });
+});
+
+describe('dashboard audit (owner, 2026-12-12)', () => {
+  it('a day with no session says agents did not work, not «100% less» with a share shift', () => {
+    const day = (usd) => ({ usd, tok: 0, gap: false, gaps: 0, lead: usd * 0.37, unk: 0, notes: new Set() });
+    const days = new Map([['2026-12-03', day(300)], ['2026-12-04', day(300)], ['2026-12-05', day(300)], ['2026-12-06', day(0)], ['2026-12-07', day(0)], ['2026-12-08', day(300)]]);
+    const merged = [{ number: 9, merged_at: '2026-12-06T10:00:00Z', cat: 'dev', spFact: 3 }];
+    const s = L.explainSpikes(L.splitDays(days, merged, new Map(), 0.37));
+    assert.match(s[3].why, /^\$0 проти звичних ≈ \$300 .*сесій цього дня в #180 немає/);
+    assert.match(s[3].why, /Злиті того дня PR \(1\)/);
+    assert.doesNotMatch(s[3].why, /на 100% менше|частка/);
+    assert.doesNotMatch(s[4].why, /Злиті того дня/);
+  });
+  it('the runway counts open rows of every release not yet released, per release, largest first on the page', () => {
+    const rels = [{ key: 'poc', name: 'PoC' }, { key: 'main-flows', name: 'Головні флоу' }, { key: 'cloud', name: 'Хмара' }];
+    const rows = [{ rel: 'cloud', sp: 8 }, { rel: 'main-flows', sp: 13 }, { rel: 'cloud', sp: 5 }, { rel: 'poc', sp: 2 }];
+    assert.deepEqual(L.runwayByRelease(rows, rels), [{ key: 'poc', name: 'PoC', sp: 2 }, { key: 'main-flows', name: 'Головні флоу', sp: 13 }, { key: 'cloud', name: 'Хмара', sp: 13 }]);
+    const S = read('tools/progress-dashboard/state.mjs');
+    assert.doesNotMatch(S, /waveFiles\.slice\(-2\)/, 'the runway no longer takes only the two newest waves');
+  });
+  it('the forecast takes what is left of a release’s wave rows, the releases.md estimate only without rows', () => {
+    const current = { key: 'main-flows', spTotal: 198, spDone: 21 };
+    assert.deepEqual(L.forecastSp({ key: 'main-flows', est: { sp: 185, plan: 198, planLeft: 177 } }, current), { sp: 177, unknown: false, from: 'rows' });
+    assert.deepEqual(L.forecastSp({ key: 'accounts', est: { sp: 63, plan: 73, planLeft: 25 } }, current), { sp: 25, unknown: false, from: 'rows' });
+    // sized from items (not prepared yet): its rows cover a part of it
+    assert.deepEqual(L.forecastSp({ key: 'import', est: { sp: 280, spFromItems: true, plan: 37, planLeft: 18 } }, current), { sp: 261, unknown: false, from: 'est' });
+    assert.deepEqual(L.forecastSp({ key: 'import', est: { sp: 20, spFromItems: true, plan: 37, planLeft: 18 } }, current), { sp: 18, unknown: false, from: 'rows' });
+    assert.deepEqual(L.forecastSp({ key: 'budget', est: { sp: 90, plan: null, planLeft: null } }, current), { sp: 90, unknown: false, from: 'est' });
+    assert.deepEqual(L.forecastSp({ key: 'vault', est: { sp: null, plan: null, planLeft: null } }, current), { sp: null, unknown: true, from: 'est' });
   });
 });
 
