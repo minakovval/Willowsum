@@ -30,7 +30,7 @@ export type HistoryMove = Json<operations["moveToHistoryFile"]>;
 export type BatchDetail = Json<operations["getImportBatch"]>;
 
 /** IMP-01@PoC FR 13: the ceilings the picker names before sending (the server's own are the rule). */
-export const MAX_FILE_BYTES = 25 * 1024 * 1024;
+export const MAX_FILE_BYTES = 100 * 1024 * 1024;
 export const MAX_FILES = 50;
 
 export type Failed = Exclude<Outcome<unknown>, { ok: true }>;

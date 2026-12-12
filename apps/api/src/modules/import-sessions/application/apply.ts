@@ -494,7 +494,7 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
     throw new BatchStateErrorFor(batch.state);
   const r = readiness(reviews, await tx.decisions(batchId));
   if (!r.ready) throw new ApplyNotReady(r.refusals.map((x) => x.code));
-  const parses = new Map((await tx.parses(batchId)).map((p) => [p.batchFileId, p]));
+  const parses = new Map((await tx.parses(batchId, "all")).map((p) => [p.batchFileId, p]));
   const files: ReadyFile[] = [];
   for (const review of reviews) {
     const plan = r.files.find((p) => p.fileId === review.batchFileId)!;

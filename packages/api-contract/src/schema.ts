@@ -1743,7 +1743,7 @@ export type paths = {
             path?: never;
             cookie?: never;
         };
-        /** The review of a parsed file's rows (IMP-08 FR 6, FR 7, FR 10): each row's state, the person's decision, whether its value was changed, its sign's basis and group, and the readings of an ambiguous amount with «чому так»; a page at a time in the order of the file */
+        /** The review of a parsed file's rows (IMP-08 FR 6, FR 7, FR 10): each row's state, the person's decision, whether its value was changed, its sign's basis and group, and the readings of an ambiguous amount with «чому так»; a page at a time in the order of the file; a file over 20 000 rows lists only the rows with a question (400 VALIDATION_FAILED on `filter` otherwise, IMP-19 AC1) */
         get: operations["listImportReviewRows"];
         put?: never;
         post?: never;
@@ -20895,7 +20895,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        /** @description File parts only, at most 50 files and 158334976 bytes in all */
+        /** @description File parts only, at most 50 files and 630194176 bytes in all */
         requestBody: {
             content: {
                 "multipart/form-data": {

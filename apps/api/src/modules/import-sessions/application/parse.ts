@@ -106,7 +106,12 @@ export interface ParseJob {
 
 export interface ParseTx {
   upsertParse(parse: FileParse): Promise<void>;
-  parses(batchId: string): Promise<FileParse[]>;
+  /**
+   * The batch's parses. A parse's sealed rows (up to 256 MiB, IMP-19@main-flows FR 2) are read only for `rowsOf`: one
+   * batch file's id, or `"all"`; every other parse comes with `rowsSealed: null` (security review of #1612: a list of
+   * the batch, polled every second, never carries every file's rows).
+   */
+  parses(batchId: string, rowsOf?: string): Promise<FileParse[]>;
   /** One file's parse, locked for the rest of the transaction. */
   lockParse(batchFileId: string): Promise<FileParse | null>;
   enqueueParse(job: ParseJob): Promise<void>;
@@ -341,8 +346,13 @@ function needsReview(checks: StatementChecks, accountId: string | null): boolean
   );
 }
 
-/** `file_parses.rows_sealed` holds at most 32 MiB with the seal's 29 bytes (version, IV, tag). */
-export const SEALED_ROWS_MAX_BYTES = 32 * 1024 * 1024 - 29;
+/**
+ * `file_parses.rows_sealed` holds at most 256 MiB with the seal's 29 bytes (version, IV, tag): the rows of a file of
+ * 100 000 rows and 100 MiB (IMP-19@main-flows FR 2; measured, `tools/synthetic` large statement: ≤ 131 MiB).
+ */
+export const SEALED_ROWS_MAX_BYTES = 256 * 1024 * 1024 - 29;
+/** `history_files.parse_sealed` stays at 32 MiB with the seal's 29 bytes (a history file is read to at most 25 MiB). */
+export const SEALED_HISTORY_MAX_BYTES = 32 * 1024 * 1024 - 29;
 
 const DELIMITED: ReadonlySet<string> = new Set(["csv", "tsv"]);
 /** IMP-01 FR 4: the statement parse also reads an XLSX book as a table (the history file reads an XLSX book the same way). */
@@ -791,7 +801,7 @@ export async function rowsOf(
 ): Promise<{ readonly rows: readonly StatementEvent[]; readonly more: boolean; readonly state: BatchState }> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
-  const parse = (await tx.parses(batchId)).find((p) => p.batchFileId === batchFileId);
+  const parse = (await tx.parses(batchId, batchFileId)).find((p) => p.batchFileId === batchFileId);
   if (!parse) throw new BatchNotFoundError();
   if (parse.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
   const plain = await open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);

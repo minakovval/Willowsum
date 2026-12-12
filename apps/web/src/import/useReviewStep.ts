@@ -22,7 +22,7 @@ import {
   type ReviewFilter,
   type ReviewRow,
 } from "./reviewApi.ts";
-import { QUESTION_FILTERS, reviewFiles, type ReviewFile, type Tab } from "./reviewModel.ts";
+import { isLargeFile, QUESTION_FILTERS, reviewFiles, type ReviewFile, type Tab } from "./reviewModel.ts";
 import { POLLING } from "./useImportStep.ts";
 
 /** What went wrong, as the screen shows it: the API's code and the support id (ARC-09 FR 3), or a lost connection. */
@@ -216,13 +216,15 @@ export function useReviewStep(batchId: string) {
   const roundRef = useRef(0);
   roundRef.current = round;
   const loaded = useRef(PAGE);
+  // A large file lists only its questions (IMP-19 AC1): the server refuses the other lists.
+  const onlyQuestions = review.kind === "ready" && isLargeFile(review.data);
   const filters = useMemo<readonly (ReviewFilter | undefined)[]>(
-    () => (tab === "questions" ? QUESTION_FILTERS : [filter === "all" ? undefined : filter]),
-    [tab, filter],
+    () => (tab === "questions" || onlyQuestions ? QUESTION_FILTERS : [filter === "all" ? undefined : filter]),
+    [tab, filter, onlyQuestions],
   );
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
-  const listKey = `${fileId ?? ""}|${tab}|${filter}`;
+  const listKey = `${fileId ?? ""}|${onlyQuestions ? "questions" : tab}|${filter}`;
   const keyRef = useRef(listKey);
   keyRef.current = listKey;
 

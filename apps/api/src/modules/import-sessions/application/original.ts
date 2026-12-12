@@ -39,7 +39,7 @@ export async function originalTarget(
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   const file = (await tx.files(batchId)).find((f) => f.id === batchFileId);
-  const parse = (await tx.parses(batchId)).find((p) => p.batchFileId === batchFileId);
+  const parse = (await tx.parses(batchId, batchFileId)).find((p) => p.batchFileId === batchFileId);
   if (!file?.fileId || !parse) throw new BatchNotFoundError();
   if (parse.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
   const plain = await open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);

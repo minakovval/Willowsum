@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { largeStatementCsv } from "@willowsum/synthetic";
 import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
@@ -513,4 +514,26 @@ describe("IMP-04@PoC before the apply: the duplicate preview", () => {
     // Only before the apply: the applied batch's own rows are in the books.
     expect((await call(space, "GET", fileUrl(first, "duplicates"))).statusCode).toBe(409);
   });
+});
+
+describe("IMP-19@main-flows AC1: «Перевірка» of a large file lists only the rows with questions", () => {
+  it("IMP-19@main-flows AC1: a file over 20 000 rows refuses the lists of every row (no filter, ok, excluded) with 400 on `filter` and lists the question filters; the file's counts still answer", async () => {
+    const space = await newSpace();
+    const b = await parsed(space, largeStatementCsv({ rows: 20_500, seed: "imp19-review" }), space.eur);
+    for (const query of ["", "?filter=ok", "?filter=excluded"]) {
+      const res = await call(space, "GET", fileUrl(b, `review/rows${query}`));
+      expect(res.statusCode, query).toBe(400);
+      expect(res.json()).toMatchObject({
+        code: "VALIDATION_FAILED",
+        errors: [{ in: "query", path: "filter", issue: "large-file" }],
+      });
+    }
+    for (const filter of ["needs-clarification", "needs-review", "error", "sign-unconfirmed", "changed"]) {
+      const res = await call(space, "GET", fileUrl(b, `review/rows?filter=${filter}`));
+      expect(res.statusCode, filter).toBe(200);
+    }
+    const summary = await call(space, "GET", fileUrl(b, "review"));
+    expect(summary.statusCode, summary.body).toBe(200);
+    expect(summary.json().counts.rows).toBe(20_500);
+  }, 120_000);
 });

@@ -80,7 +80,7 @@ export async function restoreSkippedRows(
     if (!application || application.inProgress) throw new RestoreNotReady();
     const reviews = await tx.reviews(batchId);
     const plans = readiness(reviews, await tx.decisions(batchId)).files;
-    const parses = new Map((await tx.parses(batchId)).map((p) => [p.batchFileId, p]));
+    const parses = new Map((await tx.parses(batchId, "all")).map((p) => [p.batchFileId, p]));
     const files: { fileId: string; accountId: string; rows: ApplyRow[] }[] = [];
     for (const fileId of [...new Set(rows.map((r) => r.batchFileId))].sort()) {
       const review = reviews.find((r) => r.batchFileId === fileId);
