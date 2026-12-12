@@ -1147,6 +1147,25 @@ describe("BUD-14@main-flows FR 1: «одне з» through the API", () => {
     expect(await listRules(space)).toHaveLength(1);
   });
 
+  it("BUD-14@main-flows FR 1: a rule at the largest list (100 values × 200 three-byte characters «€», about 60 KB) is accepted; a body over 128 KB is refused with 413", async () => {
+    const space = await newSpace();
+    const groceries = await category(space, "Продукти");
+    const values = Array.from({ length: 100 }, (_, i) => `${i}`.padStart(200, "€"));
+    const largest = await call(space, "POST", "/v1/category-rules", {
+      conditions: [oneOf(values)],
+      categoryId: groceries,
+    });
+    expect(largest.statusCode, largest.body).toBe(201);
+    expect((largest.json() as RuleBody).conditions).toEqual([oneOf(values)]);
+    const over = await call(space, "POST", "/v1/category-rules", {
+      conditions: [oneOf(["Сільпо"])],
+      categoryId: groceries,
+      note: "x".repeat(129 * 1024),
+    });
+    expect(over.statusCode, over.body.slice(0, 200)).toBe(413);
+    expect(await listRules(space)).toHaveLength(1);
+  });
+
   it("BUD-14@main-flows FR 1: «одне з» keeps the permissions of a rule — a viewer cannot create or change it, another space does not find it, a scoped member sees nothing", async () => {
     const space = await newSpace();
     const other = await newSpace();

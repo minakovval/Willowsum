@@ -68,11 +68,18 @@ function textHolds(operator: "equals" | "contains", value: string, text: string 
   return operator === "equals" ? fold(text) === fold(value) : fold(text).includes(fold(value));
 }
 
-/** FR 1: the field equals any of the values, any case; the field is folded once, so the work is linear in the list. */
+/** The folded values of a list, once per list (a rule is matched against every transaction of an import or an apply). */
+const foldedValues = new WeakMap<readonly string[], ReadonlySet<string>>();
+
+/** FR 1: the field equals any of the values, any case; the list is folded once, so one match is one fold and one lookup. */
 function oneOfHolds(values: readonly string[], text: string | null): boolean {
   if (text === null) return false;
-  const folded = fold(text);
-  return values.some((v) => fold(v) === folded);
+  let set = foldedValues.get(values);
+  if (set === undefined) {
+    set = new Set(values.map(fold));
+    foldedValues.set(values, set);
+  }
+  return set.has(fold(text));
 }
 
 function textConditionHolds(
