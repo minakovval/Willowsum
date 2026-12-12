@@ -36,7 +36,7 @@
 - [лише PoC] Сценарії: UC-BUD-01, UC-BUD-58, UC-BUD-62, UC-FIN-01, UC-FIN-02, UC-FIN-03, UC-FIN-04, UC-FIN-05, UC-FIN-06, UC-FIN-13, UC-IMP-01, UC-IMP-02, UC-IMP-07, UC-IMP-08, UC-IMP-11, UC-IMP-12, UC-IMP-14, UC-IMP-15, UC-IMP-17, UC-IMP-19, UC-IMP-26, UC-IMP-27, UC-IMP-30, UC-IMP-31, UC-IMP-35, UC-UX-39, UC-UX-41
 - [лише PoC] Модуль: accounts, import-sessions, duplicate-matching
 - [main-flows] Розширює: FLW-17@PoC
-- [main-flows] Залежить від: BUD-01@PoC, BUD-12@PoC, FIN-01@main-flows, FIN-03@PoC, FIN-12@PoC, IMP-04@main-flows, IMP-08@main-flows
+- [main-flows] Залежить від: BUD-01@main-flows, BUD-12@main-flows, FIN-01@main-flows, FIN-03@PoC, FIN-12@PoC, IMP-04@main-flows, IMP-08@main-flows
 - [main-flows] Дизайн: Entry, Accounts
 - [main-flows] Спільні правила: П-7, П-10, П-12, П-18, П-24
 - [main-flows] Сценарії: —

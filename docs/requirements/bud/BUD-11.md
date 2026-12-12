@@ -32,7 +32,7 @@
 - [лише PoC] Розширює: —
 - [лише PoC] Залежить від: BUD-01@PoC, BUD-12@PoC, BUD-14@PoC, FIN-01@PoC, FIN-03@PoC, FIN-12@PoC, IMP-08@PoC
 - [main-flows] Розширює: BUD-11@PoC
-- [main-flows] Залежить від: BUD-01@main-flows, BUD-12@main-flows, BUD-14@PoC, FIN-01@PoC, FIN-03@PoC, FIN-12@PoC, IMP-04@main-flows, IMP-08@main-flows
+- [main-flows] Залежить від: BUD-01@main-flows, BUD-12@main-flows, BUD-14@PoC, FIN-01@main-flows, FIN-03@PoC, FIN-12@PoC, IMP-04@main-flows, IMP-08@main-flows
 - [лише PoC v2] Розширює: BUD-11@main-flows
 - [лише PoC v2] Залежить від: BUD-01@PoC v2, BUD-12@PoC v2, BUD-14@PoC v2, FIN-01@PoC v2, FIN-03@PoC v2, FIN-12@PoC v2, IMP-08@PoC v2
 - [лише MVP] Розширює: BUD-11@PoC v2

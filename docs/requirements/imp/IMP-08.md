@@ -40,7 +40,7 @@
 - [MVP] Сценарії: UC-IMP-01, UC-IMP-03, UC-IMP-10, UC-IMP-11, UC-IMP-13, UC-IMP-17, UC-IMP-21
 - [MVP] Модуль: import-sessions, ocr
 - [main-flows] Розширює: IMP-08@PoC
-- [main-flows] Залежить від: IMP-01@main-flows, IMP-03@main-flows, IMP-04@main-flows, IMP-05@main-flows, IMP-06@main-flows, IMP-07@main-flows, UX-09@PoC
+- [main-flows] Залежить від: IMP-01@main-flows, IMP-03@main-flows, IMP-04@main-flows, IMP-05@main-flows, IMP-06@main-flows, IMP-07@main-flows, UX-09@main-flows
 - [main-flows] Дизайн: Entry, Files, Unfinished, Accounts, Categories, CategoriesScaleZh, CategoriesPicker, Review, ReviewDupes5, Result
 - [main-flows] Спільні правила: П-13, П-15, П-16, П-24, SCR-02, CMP-03, CMP-14, CMP-19, CMP-26, CMP-65, CMP-70, CMP-74
 - [main-flows] Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-11, UC-IMP-13, UC-IMP-17, UC-IMP-21
