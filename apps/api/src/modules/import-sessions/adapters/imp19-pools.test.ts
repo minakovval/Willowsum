@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { PARSE_LIMITS } from "../../../file-parsers/adapters/isolation/run.ts";
-import { INSPECTION_LIMITS, PARSE_CEILINGS } from "../../domain/index.ts";
+import { PARSE_LIMITS } from "../../file-parsers/index.ts";
+import { INSPECTION_LIMITS, PARSE_CEILINGS } from "../../file-storage/index.ts";
 
 /**
  * IMP-19@main-flows (owner, 2026-12-12, answer 3б): one parse worker per process; the upload inspection keeps 512 MiB
