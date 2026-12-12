@@ -143,3 +143,32 @@ export async function createBudgetFromScratch(page: Page): Promise<void> {
   await main.getByRole("button", { name: "Створити бюджет" }).click();
   await expect(page.getByRole("heading", { name: "Бюджет", level: 1 })).toBeVisible();
 }
+
+/**
+ * FIN-01@main-flows FR 1 and AC 2 (owner decision 2026-12-11, П-18): saving the «Новий рахунок» form returns to the
+ * «Рахунки» list; creating the first account of a space does not open the budget wizard.
+ */
+export async function expectBackOnAccountsList(page: Page): Promise<void> {
+  await expect(page).toHaveURL(/money\/accounts$/);
+  await expect(page.getByRole("heading", { name: "Рахунки", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Новий бюджет" })).toHaveCount(0);
+}
+
+/**
+ * A page of the «Планування» group of the main navigation (UX-09@PoC: the sections «Гроші» and «Планування»). The group
+ * name is a heading of the group, the pages are links directly under it.
+ */
+export async function openPlanningPage(
+  page: Page,
+  name: "Бюджет" | "Цілі" | "Регулярні платежі" | "Борги",
+): Promise<void> {
+  const nav = page.getByRole("navigation", { name: "Основна навігація" });
+  await expect(nav.getByText("Планування", { exact: true })).toBeVisible();
+  await nav.getByRole("link", { name, exact: true }).click();
+}
+
+/** The «…» menu of the open transaction detail (FIN-03@PoC FR 27): «Ще дії» → the menu item. */
+export async function chooseDetailAction(page: Page, item: string | RegExp): Promise<void> {
+  await page.getByRole("complementary").getByRole("button", { name: "Ще дії" }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
