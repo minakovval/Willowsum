@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { run as runCli } from '../index.mjs';
 import { applyBlocks, mergedPrs, parseCoverage, planRows, renderExit, rowsByTag, rowsExplicit } from '../lib.mjs';
 
 const INDEX = fileURLToPath(new URL('../index.mjs', import.meta.url));
@@ -132,4 +133,48 @@ test('command: a hand-edited status inside the block is overwritten and fails th
   const p = join(root, 'docs/plans/p.md');
   writeFileSync(p, readFileSync(p, 'utf8').replace('не злито', 'злито'));
   assert.equal(run(root).code, 1);
+});
+
+test('--ref that looks like a git option is refused before git runs (exit 2)', () => {
+  const errs = [];
+  assert.equal(runCli(['--ref', '--output=x'], { root: '/nonexistent', log: () => {}, err: (m) => errs.push(m) }), 2);
+  assert.match(errs.join('\n'), /--ref needs a revision/);
+});
+
+// ---- PR mode (--base): only what the PR itself wrote into a table is checked ----
+function prRepo() {
+  const { root, git } = repo();
+  run(root, '--write');
+  git('commit', '-q', '-am', 'table generated');
+  git('checkout', '-q', '-b', 'pr');
+  git('commit', '-q', '--allow-empty', '-m', 'work on the PR');
+  git('checkout', '-q', 'main');
+  git('commit', '-q', '--allow-empty', '-m', 'row one delivered (#7)'); // another PR merges after the PR's base
+  git('checkout', '-q', 'pr');
+  git('merge', '-q', '--no-edit', 'main'); // the PR is synced; its table is now one PR behind
+  return { root, git, p: join(root, 'docs/plans/p.md') };
+}
+
+test('PR mode: another PR merged after the base does not fail a PR that did not touch the table', () => {
+  const { root } = prRepo();
+  assert.equal(run(root).code, 1, 'strict check (main, daily-main-check) sees the lag');
+  const r = run(root, '--ref', 'HEAD', '--base', 'main');
+  assert.equal(r.code, 0, r.err.join('\n'));
+});
+
+test('PR mode: a status typed by hand into a table the PR edits fails; regenerating passes', () => {
+  const { root, git, p } = prRepo();
+  writeFileSync(p, readFileSync(p, 'utf8').replace('не злито', 'злито'));
+  git('commit', '-q', '-am', 'hand edit');
+  const r = run(root, '--ref', 'HEAD', '--base', 'main');
+  assert.equal(r.code, 1);
+  assert.match(r.err.join('\n'), /typed or changed status-table lines.*node tools\/plan-status\/index\.mjs --write/);
+  run(root, '--write');
+  git('commit', '-q', '-am', 'regenerated');
+  assert.equal(run(root, '--ref', 'HEAD', '--base', 'main').code, 0);
+});
+
+test('PR mode: --base needs a revision, is refused with --write', () => {
+  assert.equal(runCli(['--base', '--x'], { root: '/nonexistent', log: () => {}, err: () => {} }), 2);
+  assert.equal(runCli(['--base', 'main', '--write'], { root: '/nonexistent', log: () => {}, err: () => {} }), 2);
 });

@@ -166,3 +166,29 @@ export function applyBlocks(md, file, ctx) {
   return out.join('\n');
 }
 export const hasBlocks = (md) => md.split('\n').some((l) => START.test(l));
+
+// ---------- PR-time check ----------
+// Lines inside each generated block (in order), blank lines left out.
+export function blockBodies(md) {
+  const bodies = [];
+  let cur = null;
+  for (const l of md.split('\n')) {
+    if (START.test(l)) cur = [];
+    else if (l === END) { if (cur) bodies.push(cur); cur = null; }
+    else if (cur && l.trim()) cur.push(l);
+  }
+  return bodies;
+}
+// The lines a PR itself wrote into generated blocks: lines of `headMd` blocks that no block of `baseMd` (the PR's merge
+// base) has, and that the table generated for the PR head (`generatedMd`) does not have either. A table the PR did not
+// touch, or a row another PR delivered after the base, never shows up here; a hand-typed row or status does.
+export function handEditedLines(headMd, baseMd, generatedMd) {
+  const had = new Set((baseMd ? blockBodies(baseMd) : []).flat());
+  const gen = blockBodies(generatedMd);
+  const bad = [];
+  blockBodies(headMd).forEach((body, i) => {
+    const ok = new Set(gen[i] ?? []);
+    for (const l of body) if (!had.has(l) && !ok.has(l)) bad.push(l);
+  });
+  return bad;
+}
