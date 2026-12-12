@@ -126,6 +126,8 @@ export interface ReviewInput {
   readonly profileSign?: boolean;
   /** `readCardDebt`'s outcome: `events` and `figures` are then its reading (inverted when the chain confirmed it). */
   readonly cardDebt?: CardDebt | null;
+  /** IMP-15 FR 7: the cell of each wide event (`readFileAccounts().wideSources`); absent — an event's number is its file row. */
+  readonly sources?: ReadonlyMap<number, { readonly index: number; readonly column: number }> | null;
 }
 
 /** A cell a spreadsheet would run: «=…», «@…», or a function after a sign («+SUM(», «-cmd|»). Never run here. */
@@ -202,7 +204,7 @@ export function reviewStatement(input: ReviewInput): StatementChecks {
     bounds: controls.bounds,
     account,
     signs,
-    clarifications: clarifications(rows, analysis, events, controls.chainRows),
+    clarifications: clarifications(rows, analysis, events, controls.chainRows, input.sources ?? null),
     flags,
     cardDebt: input.cardDebt ?? null,
   };

@@ -74,9 +74,19 @@ export interface ReadFileAccounts {
    * the column's account key; null — the table is not in the wide format. The rows wait for the person's confirmation.
    */
   readonly wide: readonly StatementEvent[] | null;
+  /**
+   * The cell each wide event was read from, by the event's number: `index` — the file's row (0-based), `column` — the
+   * account's column (0-based). The amount questions (IMP-05 FR 7) quote this cell, never the file row of the number.
+   */
+  readonly wideSources: ReadonlyMap<number, WideSource> | null;
 }
 
-const NONE: ReadFileAccounts = { summary: null, byRow: new Map(), wide: null };
+export interface WideSource {
+  readonly index: number;
+  readonly column: number;
+}
+
+const NONE: ReadFileAccounts = { summary: null, byRow: new Map(), wide: null, wideSources: null };
 
 /**
  * The accounts of the table, when it holds two or more. `accountColumn` (1-based) is the column the recipe or the
@@ -118,8 +128,13 @@ export function readFileAccounts(
       rowCount: s.rows.length,
     };
   });
-  const wide = found.source === "wide" ? wideEvents(rows, found.slices) : null;
-  return { summary: { source: found.source, accounts, unassigned: found.unassigned.length }, byRow, wide };
+  const read = found.source === "wide" ? wideEvents(rows, found.slices) : null;
+  return {
+    summary: { source: found.source, accounts, unassigned: found.unassigned.length },
+    byRow,
+    wide: read?.events ?? null,
+    wideSources: read?.sources ?? null,
+  };
 }
 
 /**
@@ -128,7 +143,10 @@ export function readFileAccounts(
  * the account the person picks decides it). More events than a row number can take is refused with the table's «rows»
  * ceiling, never cut: a silently missing column would be a missing account.
  */
-function wideEvents(rows: readonly (readonly string[])[], slices: readonly AccountSlice[]): StatementEvent[] {
+function wideEvents(
+  rows: readonly (readonly string[])[],
+  slices: readonly AccountSlice[],
+): { events: StatementEvent[]; sources: Map<number, WideSource> } {
   const header = findHeaderRow(rows, 0);
   const hints = inferHints(rows, header === null ? 0 : header + 1);
   const dateColumn = dateColumnOf(rows, header, hints);
@@ -136,10 +154,13 @@ function wideEvents(rows: readonly (readonly string[])[], slices: readonly Accou
   if (rows.length * count > ROW_NUMBER_MAX)
     throw new TableLimitError("rows", Math.floor(ROW_NUMBER_MAX / count));
   const out: StatementEvent[] = [];
+  const sources = new Map<number, WideSource>();
   slices.forEach((slice, account) => {
     for (const e of wideEntries(rows, slice, dateColumn, hints)) {
+      const row = wideRow(e.row, count, account);
+      sources.set(row, { index: e.row, column: slice.column! });
       out.push({
-        row: wideRow(e.row, count, account),
+        row,
         date: e.date,
         valueDate: null,
         currency: slice.currency,
@@ -161,5 +182,5 @@ function wideEvents(rows: readonly (readonly string[])[], slices: readonly Accou
     }
   });
   // The file's order: by row, then by column.
-  return out.sort((a, b) => a.row - b.row);
+  return { events: out.sort((a, b) => a.row - b.row), sources };
 }

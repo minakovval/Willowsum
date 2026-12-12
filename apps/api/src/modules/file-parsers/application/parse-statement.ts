@@ -188,6 +188,7 @@ export function parseStatement(
     masked: binding ? maskedMismatch(preamble, binding.by, binding.value) : null,
     cardInFile: hasCardMask(preamble),
     cardDebt: debt,
+    sources: multi.wideSources,
   });
   // IMP-08 FR 2 (row 230): the bank, the one currency and the masked number the file names for its own account.
   const fileCurrencies = [...events.currencies, ...(figures.currency ? [figures.currency] : [])];
