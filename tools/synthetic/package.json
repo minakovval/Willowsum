@@ -9,15 +9,13 @@
   },
   "bin": {
     "synthetic": "index.ts",
-    "synthetic-family": "family.ts",
-    "synthetic-main-flows": "main-flows.ts"
+    "synthetic-family": "family.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "generate": "node index.ts",
-    "family": "node family.ts",
-    "main-flows": "node main-flows.ts"
+    "family": "node family.ts"
   },
   "dependencies": {
     "@willowsum/domain-kernel": "workspace:*"

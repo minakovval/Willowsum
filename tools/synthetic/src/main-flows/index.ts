@@ -5,7 +5,7 @@ import { Rng } from "../random.ts";
 import { workbook } from "./workbook.ts";
 
 /**
- * The four file shapes of the main-flows release (G20 part 1, IMP-15, IMP-08; Q-071 «в», Q-074 «а»): invented
+ * The five file shapes of the main-flows release (G20 part 1, IMP-15, IMP-08; Q-071 «в», Q-074 «а»): invented
  * tables of the same form as a household's own spreadsheets, which are personal data and never committed.
  *   account-column  — one CSV, an «Account» column in every row
  *   sheets-account  — one workbook, one sheet per account
@@ -81,7 +81,6 @@ export const MAIN_FLOWS_ACCOUNTS: readonly MainFlowsAccount[] = [
 export const MAIN_FLOWS_CATEGORIES = ["Groceries", "Transport", "Home", "Health", "Leisure", "Salary"] as const;
 
 const SHOPS = ["Synthetic Market", "Synthetic Pharmacy", "Synthetic Fuel", "Synthetic Cafe", "Synthetic Cinema", "Synthetic Utilities"];
-const BOM = "";
 
 /** «12345» cents → «123.45»; negative keeps the sign. */
 function fromCents(cents: number): string {
@@ -113,13 +112,14 @@ function raws(rng: Rng, account: string, start: string, days: number, count: num
       amount: fromCents(income ? rng.int(500_00, 4000_00) : -rng.int(20_00, 1500_00)),
     });
   }
-  return result.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.description < b.description ? -1 : 1));
+  return result.sort((a, b) => cmp(a.date, b.date) || cmp(a.description, b.description));
 }
 
 function csvLine(fields: readonly string[]): string {
   return fields.map((f) => (/[",\r\n]/.test(f) ? `"${f.replaceAll('"', '""')}"` : f)).join(",");
 }
-const csv = (lines: readonly (readonly string[])[]) => Buffer.from(`${BOM}${lines.map(csvLine).join("\n")}\n`, "utf8");
+const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const csv = (lines: readonly (readonly string[])[]) => Buffer.from(`${lines.map(csvLine).join("\n")}\n`, "utf8");
 
 function tx(row: number, r: Raw, sheet: string | null, withAccount: boolean): MainFlowsTransaction {
   return { row, sheet, date: r.date, account: withAccount ? r.account : null, description: r.description, category: r.category, amount: r.amount };
@@ -164,7 +164,7 @@ function summarize(
 function accountColumn(seed: string): MainFlowsFileBytes {
   const rng = new Rng(`${seed}|account-column`);
   const all = MAIN_FLOWS_ACCOUNTS.flatMap((a, i) => raws(rng, a.name, "2025-03-01", 90, 18 + i * 4, false)).sort((a, b) =>
-    a.date === b.date ? (a.account < b.account ? -1 : 1) : a.date < b.date ? -1 : 1,
+    cmp(a.date, b.date) || cmp(a.account, b.account),
   );
   const columns = ["Date", "Account", "Description", "Amount", "Currency"];
   const currency = (n: string) => MAIN_FLOWS_ACCOUNTS.find((a) => a.name === n)!.currency;

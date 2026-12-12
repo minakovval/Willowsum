@@ -2,7 +2,7 @@ import { Decimal } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import { generateMainFlows, MAIN_FLOWS_ACCOUNTS, type MainFlowsFile } from "./main-flows/index.ts";
 
-// G20 part 1 (docs/plans/release-main-flows.md): invented acceptance files of four shapes — account column,
+// G20 part 1 (docs/plans/release-main-flows.md): invented acceptance files of five shapes — account column,
 // sheets (by account and by year), category breakdown, accounts as columns — with truth.json. Scenarios 1–2 of
 // «Сценарії приймання» use them (IMP-15, IMP-08); Q-074 «а»: the repository holds invented files only.
 // Each reader below is independent of the generator: it parses the bytes and compares them with the truth.

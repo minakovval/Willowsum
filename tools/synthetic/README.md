@@ -57,7 +57,7 @@ node tools/synthetic/family.ts --out <dir> [--seed willowsum] [--start 2024-01-0
 
 ## Файли приймання «Головних флоу» (G20, частина 1)
 
-Вигадані таблиці чотирьох форм для сценаріїв приймання 1–2 ([release-main-flows.md](../../docs/plans/release-main-flows.md),
+Вигадані таблиці п’яти форм для сценаріїв приймання 1–2 ([release-main-flows.md](../../docs/plans/release-main-flows.md),
 IMP-15, IMP-08; Q-074 «а»: справжні таблиці — персональні дані, у репозиторії лише вигадані тієї ж форми).
 
 ```
