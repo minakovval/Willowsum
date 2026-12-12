@@ -37,7 +37,7 @@ import {
 } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * FIN-03@PoC FR 37 / AC32 (owner decision 2026-11-26), server side, through the real API on a real PostgreSQL: the
+ * FIN-03@PoC FR 38 / AC32 (owner decision 2026-11-26), server side, through the real API on a real PostgreSQL: the
  * merchant, the description and the sign of one transaction change on that transaction only; the bank's description is
  * kept apart and never changes; «Витрата» ↔ «Дохід» only for one entered by hand; «Переказ» lists the candidates and
  * changes nothing until confirmed. Every name and amount is synthetic; the clock is fixed.
@@ -279,7 +279,7 @@ async function setup() {
   return { space, account, spotify, others };
 }
 
-describe("FIN-03@PoC FR 37: merchant, type and description in the details", () => {
+describe("FIN-03@PoC FR 38: merchant, type and description in the details", () => {
   it("FIN-03@PoC AC32: imported −9,99 € «PAYPAL» (bank «PAYPAL *SPOTIFY») with 3 more «PAYPAL» — merchant «Spotify» and description «Сімейна підписка» change that transaction only, the bank's description and the 3 others stay", async () => {
     const { space, spotify, others } = await setup();
     const before = await Promise.all(others.map((id) => get(space, id)));
@@ -312,7 +312,7 @@ describe("FIN-03@PoC FR 37: merchant, type and description in the details", () =
     expect(listed.find((m) => m.name === "Spotify")?.transactionCount).toBe(1);
   });
 
-  it("FIN-03@PoC AC32, FR 37: the candidates of «Переказ» are listed and the type changes only once the pair is confirmed", async () => {
+  it("FIN-03@PoC AC32, FR 38: the candidates of «Переказ» are listed and the type changes only once the pair is confirmed", async () => {
     const { space, spotify } = await setup();
     const savings = await createAccount(space, "50.00");
     const credit = await manual(space, savings, "9.99", "2026-10-11");
@@ -329,7 +329,7 @@ describe("FIN-03@PoC FR 37: merchant, type and description in the details", () =
     expect((await call(space, "GET", `/v1/transactions/${spotify}`)).json().transfer).not.toBeNull();
   });
 
-  it("FIN-03@PoC AC32, FR 37: for an imported transaction there is no «Дохід» (the sign is refused, nothing changes); a manual one changes its sign", async () => {
+  it("FIN-03@PoC AC32, FR 38: for an imported transaction there is no «Дохід» (the sign is refused, nothing changes); a manual one changes its sign", async () => {
     const { space, account, spotify } = await setup();
     const refused = await call(space, "PATCH", `/v1/transactions/${spotify}`, {
       amount: { amount: "9.99", currency: "EUR" },
@@ -344,7 +344,7 @@ describe("FIN-03@PoC FR 37: merchant, type and description in the details", () =
     expect((await get(space, own)).amount).toEqual({ amount: "4", currency: "EUR" });
   });
 
-  it("FIN-03@PoC FR 37: every change is in the audit log with the values before and after", async () => {
+  it("FIN-03@PoC FR 38: every change is in the audit log with the values before and after", async () => {
     const { space, spotify } = await setup();
     await call(space, "PATCH", `/v1/transactions/${spotify}`, { counterparty: "Spotify" });
     const entries = await audit.entriesFor(space.householdId, {

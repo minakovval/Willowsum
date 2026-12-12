@@ -241,7 +241,7 @@ describe("UX-09@PoC navigation items of the shell", () => {
     for (const item of items) expect(["A", "BUTTON"]).toContain(item.tagName);
   });
 
-  it("UX-09@PoC FR 15: every L2 page has its own 16 px icon, the L1 group labels have none", () => {
+  it("UX-09@PoC FR 16: every L2 page has its own 16 px icon, the L1 group labels have none", () => {
     renderApp();
     expect(sidebar().querySelectorAll(".ws-nav-group svg")).toHaveLength(0);
     const l2 = Array.from(sidebar().querySelectorAll(".ws-nav-page > a svg"));
@@ -250,7 +250,7 @@ describe("UX-09@PoC navigation items of the shell", () => {
     expect(new Set(l2.map((svg) => svg.innerHTML)).size).toBe(3);
   });
 
-  it("UX-09@PoC FR 16: the collapse button beside the mark makes an icon-only rail; the choice is kept; a collapsed item is named by its label (tooltip)", () => {
+  it("UX-09@PoC FR 17: the collapse button beside the mark makes an icon-only rail; the choice is kept; a collapsed item is named by its label (tooltip)", () => {
     const { container, unmount } = renderApp();
     const brand = sidebar().querySelector(".ws-nav-brand")!;
     const collapse = within(brand as HTMLElement).getByRole("button", { name: "Згорнути навігацію" });
@@ -270,7 +270,7 @@ describe("UX-09@PoC navigation items of the shell", () => {
     expect(again.container.querySelector(".ws-shell")!.getAttribute("data-collapsed")).toBe("true");
   });
 
-  it("UX-09@PoC FR 17: «+ Додати» is the primary button under the mark; the profile at the bottom opens its menu upwards; collapsed — an icon button and only the avatar", () => {
+  it("UX-09@PoC FR 18: «+ Додати» is the primary button under the mark; the profile at the bottom opens its menu upwards; collapsed — an icon button and only the avatar", () => {
     const { unmount } = renderApp();
     const top = sidebar().querySelector(".ws-nav-top")!;
     const add = within(top as HTMLElement).getByRole("button", { name: "Додати" });
@@ -299,7 +299,7 @@ describe("UX-09@PoC navigation items of the shell", () => {
     expect(rail.textContent).toBe("ОК");
   });
 
-  it("UX-09@PoC FR 18: the profile menu has «Налаштування» with an icon that leads to the settings page", () => {
+  it("UX-09@PoC FR 19: the profile menu has «Налаштування» with an icon that leads to the settings page", () => {
     renderApp();
     fireEvent.click(within(sidebar()).getByRole("button", { name: /Меню профілю/ }));
     const item = within(screen.getByRole("menu", { name: "Меню профілю" })).getByRole("menuitem", {

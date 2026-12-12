@@ -122,7 +122,7 @@ export function readPlan(root) {
 /** Validate the map against the plan. Throws Refusal; returns {slices: Map<"ID@Rel", key>, rules: Map<"П-N", string|object>}. */
 export function readMap(doc, plan) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new Refusal('the map must be a JSON object { "slices": {…}, "rules": {…} }');
-  for (const f of Object.keys(doc)) if (f !== 'slices' && f !== 'rules') throw new Refusal(`the map has an unknown field «${f}» (only «slices» and «rules»)`);
+  for (const f of Object.keys(doc)) if (!['slices', 'rules', 'items', 'open', '$comment'].includes(f)) throw new Refusal(`the map has an unknown field «${f}» (only «slices», «rules», «items», «open»)`);
   const known = (key, what) => {
     if (typeof key !== 'string' || !plan.keys.includes(key)) throw new Refusal(`${what}: key «${key}» is not in ${RELEASE_PLAN_PATH}`);
   };

@@ -426,7 +426,7 @@ describe("/gallery/tokens (DS-22)", () => {
     }
   });
 
-  it("CMP-33@PoC, DS-12@PoC FR 9: «Іконки» shows the PoC set — no asset-type, insurance or investment icons; products end with «Інше»", () => {
+  it("CMP-33@PoC, DS-12@PoC FR 10: «Іконки» shows the PoC set — no asset-type, insurance or investment icons; products end with «Інше»", () => {
     // The set the Icons section lists (POC_ICON_GROUPS, PRODUCT_ICONS) rendered with its captions, not the whole gallery.
     const { container } = render(
       <I18nProvider initialLocale="uk">

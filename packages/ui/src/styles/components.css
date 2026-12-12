@@ -57,7 +57,7 @@
   letter-spacing: -0.02em;
 }
 
-/* DS-12@PoC item 13: a tile — the icon keeps its size, the label stands under it and wraps, never over it. */
+/* DS-12@PoC item 14: a tile — the icon keeps its size, the label stands under it and wraps, never over it. */
 .ws-icon-tile {
   display: inline-flex;
   flex-direction: column;

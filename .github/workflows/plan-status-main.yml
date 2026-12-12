@@ -1,0 +1,35 @@
+name: Plan status on main
+
+# PRC-02: the generated plan tables (tools/plan-status) lag main by the PR that just merged, and pr-checks does not
+# compare a PR's tables with the moving main. So drift of main itself is reported here: a push to main (and a manual
+# run) runs the strict check, and a red run says «run `node tools/plan-status/index.mjs --write` in the next PR that
+# touches the plan tables». Read-only: nothing is pushed to main, no secrets, no external services.
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/plans/**", "tools/plan-status/**", "tools/req-check/**"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: plan-status-main
+  cancel-in-progress: true
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # git log (merged PRs) and tags
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Plan status tables match main
+        run: node tools/plan-status/index.mjs
