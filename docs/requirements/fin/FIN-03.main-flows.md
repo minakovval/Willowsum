@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: FIN-03@PoC
-- Залежить від: BUD-14@PoC, CMP-26@main-flows, DAT-01@PoC, DAT-03@PoC, FIN-01@main-flows, FIN-04@PoC
+- Залежить від: BUD-14@main-flows, CMP-26@main-flows, DAT-01@PoC, DAT-03@PoC, FIN-01@main-flows, FIN-04@PoC
 - Дизайн: Entry, Unfinished, ResultC2, ContextualTable2, BankMergeDupes
 - Спільні правила: П-5, П-6, П-7, П-9, П-10, П-12, П-13, П-15, П-16, П-17, П-18, П-24, П-25, П-26, CMP-02, CMP-03, CMP-14, CMP-21, CMP-26, CMP-28, CMP-32, CMP-60, CMP-73
 - Сценарії: UC-FIN-24, UC-FIN-33, UC-FIN-34, UC-FIN-35, UC-FIN-36, UC-FIN-37, UC-FIN-38, UC-FIN-39, UC-FIN-41, UC-FIN-42, UC-FIN-44
