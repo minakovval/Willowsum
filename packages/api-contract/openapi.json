@@ -43474,7 +43474,8 @@
                                   "existing",
                                   "merge",
                                   "skip"
-                                ]
+                                ],
+                                "x-extensible-enum": true
                               },
                               {
                                 "type": "null"
