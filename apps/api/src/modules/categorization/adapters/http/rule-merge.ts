@@ -180,6 +180,7 @@ export const mergeCategoryRulesRoute = defineRoute({
         keepRuleId: body.keepRuleId ?? null,
       }),
     );
+    if (result.kind === "not-found") throw new ApiProblem("NOT_FOUND");
     if (result.kind === "stale") throw new ApiProblem("RULE_MERGE_CHANGED");
     if (result.kind === "choose")
       throw new ApiProblem("VALIDATION_FAILED", {

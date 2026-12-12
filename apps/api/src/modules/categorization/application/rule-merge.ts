@@ -160,7 +160,9 @@ export type MergeResult =
       readonly rule: StoredRule;
       readonly audits: readonly AuditHandOff[];
     }
-  /** The group is not (or no longer) one the server offers: its rules changed, were closed to merge, or are gone. */
+  /** A rule of the request is not in the space (never was, or is gone: another space's rule looks the same). */
+  | { readonly kind: "not-found" }
+  /** The group is not (or no longer) one the server offers: its rules changed since they were read. */
   | { readonly kind: "stale" }
   /** A conflict needs `keepRuleId`, one of its rules. */
   | { readonly kind: "choose" };
@@ -184,6 +186,7 @@ export async function mergeRules(
   const { householdId } = input;
   await tx.lockRules(householdId);
   const { all, rules } = await listMergeGroups(tx, deps, householdId, true);
+  if (input.ruleIds.some((id) => !rules.some((r) => r.id === id))) return { kind: "not-found" };
   const group = all.find((g) => groupKey(g.ruleIds) === groupKey(input.ruleIds));
   if (!group) return { kind: "stale" };
   const keepId =
