@@ -365,7 +365,7 @@ describe("IMP-05@PoC FR 6: «знак картки» of a credit card (owner dec
     return { ...space, eur: card };
   }
 
-  it("IMP-05@PoC FR 6, IMP-01@PoC FR 11: an open «знак картки» refuses the apply through readiness — 409 IMPORT_NOT_READY «flags», nothing written", async () => {
+  it("IMP-05@main-flows FR 5, FR 6, IMP-01@PoC FR 11: an open «знак картки» does not block the apply — the system's reading (amounts as printed) is written", async () => {
     const space = await cardSpace();
     // Purchases printed positive: the printed chain holds, so it confirms no debt basis.
     const batch = await parsedBatch(space, [
@@ -382,9 +382,13 @@ describe("IMP-05@PoC FR 6: «знак картки» of a credit card (owner dec
       },
     ]);
     const res = await apply(space, batch.batchId);
-    expect(res.statusCode, res.body).toBe(409);
-    expect(res.json()).toMatchObject({ code: "IMPORT_NOT_READY", errors: [{ issue: "flags" }] });
-    expect(await imported(space.householdId)).toEqual([]);
+    expect(res.statusCode, res.body).toBe(200);
+    const { rows } = await db.owner.query<{ amount: string }>(
+      `SELECT trim_scale(amount)::text AS amount FROM transactions.transactions
+        WHERE household_id = $1 ORDER BY import_row`,
+      [space.householdId],
+    );
+    expect(rows).toEqual([{ amount: "50" }, { amount: "20" }, { amount: "-30" }]);
   });
 
   it("IMP-05@PoC FR 6, IMP-01@PoC FR 11: a debt basis the chain confirms is applied — amounts as printed, the balance after each row in the inverted (debt) basis readiness showed", async () => {
@@ -1009,5 +1013,33 @@ describe("sec-review #829: the history's original links and query validation", (
     ])
       expect((await call(space, "GET", `/v1/import/history${q}`)).statusCode, q).toBe(400);
     expect((await call(space, "GET", "/v1/import/history?limit=100")).statusCode).toBe(200);
+  });
+});
+
+describe("IMP-05@main-flows AC1: the history of a batch applied with the system's answer", () => {
+  beforeAll(() => {
+    uploadFrom = "203.0.113.31";
+  });
+  afterAll(() => {
+    uploadFrom = undefined;
+  });
+  it("IMP-05@main-flows AC1: a batch with an unanswered question applies, and its audit entry says the system answered", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [
+      {
+        name: "bare.csv",
+        bytes: text(["Дата;Сума;Опис", "15.04.2026;-1.00;Синтетика", "20.04.2026;-3.00;Кава"]),
+      },
+    ]);
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    const { rows } = await db.owner.query<{ changes: { field: string; after: string | null }[] }>(
+      `SELECT changes FROM audit.entries
+        WHERE household_id = $1 AND entity_type = 'import-sessions.batch' AND entity_id = $2`,
+      [space.householdId, batch.batchId],
+    );
+    expect(rows.flatMap((r) => r.changes)).toContainEqual(
+      expect.objectContaining({ field: "answers.system", after: expect.stringMatching(/^flag:\d+/) }),
+    );
   });
 });

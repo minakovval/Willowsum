@@ -4106,6 +4106,9 @@ export const uk = {
   "importReview.flag.formula-cells.text": "Ми читаємо їхні збережені значення. Перевірте суми.",
   "importReview.flag.hidden-sheets.title": "Приховані аркуші.",
   "importReview.flag.hidden-sheets.text": "У книзі є приховані аркуші, їх не імпортовано.",
+  // IMP-05@main-flows FR 6 (позначка, якої цей клієнт не знає): тексти «варіант від агента, потребує погодження».
+  "importReview.flag.unknown.title": "Позначка від системи.",
+  "importReview.flag.unknown.text": "Застосування вона не блокує; діє вибір системи.",
   "importReview.flag.balance-not-checked.title": "Залишок не перевірявся.",
   "importReview.flag.balance-not-checked.text": "У файлі немає підсумків, з якими можна звірити рядки.",
   "importReview.flag.balance-not-checked.corrected":

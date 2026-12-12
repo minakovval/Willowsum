@@ -43,7 +43,13 @@ import {
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import type { StatementBalance } from "./statements.ts";
-import { readiness, type FilePlan, type FileReview, type ReadinessCode } from "./review.ts";
+import {
+  readiness,
+  SYSTEM_ANSWER_KINDS,
+  type FilePlan,
+  type FileReview,
+  type ReadinessCode,
+} from "./review.ts";
 
 /**
  * «Застосувати» (IMP-01@PoC FR 11; IMP-04@PoC FR 7, AC9; wave 2, the apply step, part a; #637). Nothing is written to
@@ -569,6 +575,18 @@ async function giveUp(
   return null;
 }
 
+/**
+ * IMP-05@main-flows FR 6: «reading:2,sign:1» — the answers the system gave in the batch's files (a file of several
+ * accounts counts once), empty when a person answered everything.
+ */
+export function systemAnswers(plans: readonly FilePlan[]): string {
+  const once = [...new Map(plans.map((p) => [p.fileId, p])).values()];
+  return SYSTEM_ANSWER_KINDS.flatMap((kind) => {
+    const n = once.reduce((sum, p) => sum + (p.system?.[kind] ?? 0), 0);
+    return n > 0 ? [`${kind}:${n}`] : [];
+  }).join(",");
+}
+
 /** C: the counts of the attempt, once; the audit entry (IMP-04 FR 10) by `actorId`. */
 async function finish(
   deps: Deps,
@@ -578,6 +596,7 @@ async function finish(
   counts: ImportCounts,
   actorId: string,
   statements: readonly StatementBalance[],
+  system: string = "",
 ): Promise<Handed<Applied>> {
   return run(async (tx) => {
     const batch = await tx.lockBatch(batchId);
@@ -601,6 +620,8 @@ async function finish(
       { field: "state", before: stored.fromState ?? null, after: "applied" },
       { field: "engine", before: null, after: engines.slice(0, 64) },
       ...recipes.map((id) => ({ field: "recipe", before: null, after: id })),
+      // IMP-05@main-flows FR 6: what the system answered because no person did (counts by kind), kept in the history.
+      ...(system === "" ? [] : [{ field: "answers.system", before: null, after: system.slice(0, 64) }]),
       ...Object.entries(result.counts)
         .filter(([name, n]) => n > 0 || COUNTED.has(name))
         // A field name has no hyphen: «already-imported» is «rows.alreadyImported».
@@ -916,7 +937,16 @@ export async function applyBatch(
   // IMP-17 FR 3, FR 4: each file's closing balance and the user's choice are kept with the batch and queued in this same
   // transaction (statements.ts), so a rollback of the apply leaves no job and a crash after the commit loses none.
   const statements = statementBalances(prepared.map((p) => p.file));
-  const finished = await finish(deps, ports.run, batchId, attemptId, counts, actorId, statements);
+  const finished = await finish(
+    deps,
+    ports.run,
+    batchId,
+    attemptId,
+    counts,
+    actorId,
+    statements,
+    systemAnswers(prepared.map((p) => p.file.plan)),
+  );
   // IMP-03 FR 15, AC15: which card payments named a full own number in the original text (before the mask) — read only
   // now, so a failure here never touches the apply (the lines are flagged for review instead).
   const ownSources = await ownSourcesOf(ports, prepared);
