@@ -1,0 +1,20 @@
+# PRC-02, рішення власника (2026-12-12): схвалено — «роби всі автоматизації». Лише нові issues; мітка `tech-debt` — та сама, що рахує блок «Техборг».
+name: Технічний борг
+description: Код працює за вимогою, але шкодить подальшій роботі
+labels: ["tech-debt"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Формат — `docs/process/defects-and-debt.md` §2. Рядок `SP: N` (число шкали docs/process/sp.md) лишайте окремим рядком: без нього борг не входить в обсяг на дашборді.
+  - type: textarea
+    id: body
+    attributes:
+      label: Опис боргу
+      value: |
+        Що: <що саме>
+        Де: <модуль, файл>
+        Шкода: <що дорожчає чи ризикує>
+        SP: 3
+    validations:
+      required: true
