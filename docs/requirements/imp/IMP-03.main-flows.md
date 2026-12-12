@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: IMP-03@PoC
-- Залежить від: FIN-03@PoC, FIN-04@PoC, IMP-01@main-flows, IMP-02@main-flows
+- Залежить від: FIN-03@main-flows, FIN-04@PoC, IMP-01@main-flows, IMP-02@main-flows
 - Дизайн: Review, Result
 - Спільні правила: П-10, П-17, П-24
 - Сценарії: UC-IMP-30, UC-IMP-31, UC-IMP-32, UC-IMP-33, UC-IMP-34, UC-IMP-35
