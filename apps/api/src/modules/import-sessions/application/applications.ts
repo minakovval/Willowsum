@@ -66,8 +66,16 @@ export interface SkippedRow {
 
 /** The skipped rows of the batches of one space (migration 0015). */
 export interface SkippedTx {
-  /** The apply's skipped rows of one file, replacing an earlier attempt's. */
-  replaceSkipped(batchId: string, batchFileId: string, rows: readonly SkippedRow[]): Promise<void>;
+  /**
+   * The apply's skipped rows of one file, replacing an earlier attempt's; with `accountId` (a file with several accounts,
+   * IMP-15: each part is written on its own) only that account's.
+   */
+  replaceSkipped(
+    batchId: string,
+    batchFileId: string,
+    rows: readonly SkippedRow[],
+    accountId?: string,
+  ): Promise<void>;
   /** The batch's skipped rows removed (its apply was given up). */
   dropSkipped(batchId: string): Promise<void>;
   /** The rows of other batches skipped as duplicates of the batch's transactions and not written since. */

@@ -4803,6 +4803,7 @@ export const uk = {
   "importRules.role.credit": "Зарахування",
   "importRules.role.balance": "Залишок",
   "importRules.role.currency": "Валюта",
+  "importRules.role.account": "Рахунок",
   "importRules.role.description": "Опис",
   "importRules.role.counterparty": "Контрагент",
   "importRules.role.reference": "Референс",

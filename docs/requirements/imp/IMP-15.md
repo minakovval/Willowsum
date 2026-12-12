@@ -35,7 +35,7 @@
 - [MVP] Спільні правила: —
 - Сценарії: UC-IMP-06, UC-IMP-30
 - Модуль: import-sessions, file-parsers
-- Перевіряється: apps/api/src/modules/file-parsers/domain/imp15-multi-account.test.ts, apps/api/src/modules/file-parsers/application/imp15-workbook-accounts.test.ts
+- Перевіряється: apps/api/src/modules/file-parsers/domain/imp15-multi-account.test.ts, apps/api/src/modules/file-parsers/application/imp15-workbook-accounts.test.ts, apps/api/src/modules/file-parsers/application/imp15-file-accounts.test.ts, apps/api/src/modules/import-sessions/application/imp15-file-accounts.test.ts, apps/api/test/imp15-file-accounts.it.test.ts, apps/api/test/imp15-file-accounts-apply.it.test.ts
 
 [main-flows] **Мета.** Як користувач, я хочу імпортувати виписку, що містить кілька рахунків або карток, щоб не ділити її вручну.
 [MVP] **Мета.** Як учасник, я хочу імпортувати виписку, що містить кілька рахунків або карток, щоб не ділити її вручну.
