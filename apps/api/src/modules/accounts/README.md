@@ -146,6 +146,12 @@ maskedNumber } | null }` — для «Такий рахунок уже є: <ус
     → `{ changed, adjustment, balance }`; різниця нуль — `changed: false`, нічого не записано. Закритий — 409 `ACCOUNT_CLOSED`.
     Залишок читається так само, як у закритті (рядок 198, #409 п. 4): спершу передачі транзакцій рахунку в черзі
     (`PendingPostings`), далі під блокуванням грошей рахунку; не довести — 409 `ACCOUNT_POSTINGS_PENDING`, нічого не записано.
+  - `POST /v1/accounts/{accountId}/opening-balance` (`setOpeningBalanceOfAccount`, `household.data.write`, не для учасника з областю)
+    `{ balance: { amount, currency } }` — FIN-01@main-flows п. 2, AC1: залишок на сьогодні рахунку, створеного з файлу
+    (`POST /v1/accounts` з `fromFile: true` дає `source: import` і нульовий залишок). Одна подія «Початковий залишок» на
+    дату найранішої транзакції рахунку (сьогодні, якщо їх немає), на суму «залишок на сьогодні − сума транзакцій»; повторно —
+    та сама подія виправляється. Ручний рахунок — 400 (`accountId`: `not_from_file`). У відповіді рахунок; поле
+    `currencies[].balanceSet` — `false`, доки залишок не вказано («Вказати залишок»).
   - `DELETE /v1/accounts/{accountId}/balance-adjustments/{adjustmentId}` (`deleteBalanceAdjustment`) — видалення коригування
     (FIN-04 AC7): його сторно; змінене чи видалене раніше — 404. → `{ balance }`.
   - `PATCH /v1/accounts/{accountId}` (`updateAccount`, дозвіл `household.data.write`) `{ name?, kind? }` — «Налаштування»

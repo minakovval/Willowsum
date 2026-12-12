@@ -22,6 +22,7 @@ import {
   dismissDuplicate,
   dismissTransfer,
   markTransfer,
+  provenanceOf,
   mergeDuplicate,
   removeSplit,
   restoreTransaction,
@@ -604,6 +605,44 @@ export const getTransactionRoute = defineRoute({
     );
     if (!row) throw new ApiProblem("NOT_FOUND");
     return shown(ctx, row);
+  },
+});
+
+export const getTransactionProvenanceRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/transactions/{transactionId}/provenance",
+  operationId: "getTransactionProvenance",
+  summary:
+    "Where an imported transaction came from: the statement's external identifier, the table row's fingerprint, the date of the import and the fields changed by hand (NFR-05)",
+  access: { permission: "household.data.read", feature: FEATURE },
+  request: { params },
+  response: {
+    status: 200,
+    description: "The provenance; another space's transaction is not found",
+    schema: z.object({
+      origin: z.enum(["manual", "imported"]),
+      externalId: z.string().nullable(),
+      sheetFingerprint: z.string().nullable(),
+      sources: z.array(
+        z.discriminatedUnion("kind", [
+          z.object({ kind: z.literal("statement"), externalId: z.string() }),
+          z.object({ kind: z.literal("table"), fingerprint: z.string() }),
+        ]),
+      ),
+      importedAt: z.string().nullable(),
+      manualFields: z.array(z.string()),
+    }),
+  },
+  handler: async ({ params }, ctx) => {
+    refuseScoped(ctx);
+    transactionsServices(ctx);
+    const row = await ctx.inHousehold((q) =>
+      transactionsTx(q).provenance(ctx.principal.householdId, params.transactionId),
+    );
+    if (!row) throw new ApiProblem("NOT_FOUND");
+    const p = provenanceOf(row);
+    return { ...p, sources: [...p.sources], manualFields: [...p.manualFields] };
   },
 });
 
@@ -1626,6 +1665,7 @@ export const transactionsRoutes = [
   createTransactionRoute,
   listTransactionsRoute,
   getTransactionRoute,
+  getTransactionProvenanceRoute,
   updateTransactionRoute,
   deleteTransactionRoute,
   restoreTransactionRoute,

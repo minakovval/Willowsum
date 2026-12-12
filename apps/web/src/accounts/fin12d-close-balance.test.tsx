@@ -262,7 +262,7 @@ describe("FIN-12@PoC d) S-055a «Оновити залишок»", () => {
           institution: null,
           number: null,
           source: "manual",
-          currencies: [{ currency: "EUR", balance: eur("300.00"), balanceDate: TODAY }],
+          currencies: [{ currency: "EUR", balance: eur("300.00"), balanceDate: TODAY, balanceSet: true }],
         }),
       },
     });
@@ -341,8 +341,13 @@ describe("FIN-12@PoC d) S-055a «Оновити залишок»", () => {
         status: 200,
         body: detail({
           currencies: [
-            { currency: "EUR", balance: eur("5200.00"), balanceDate: TODAY },
-            { currency: "UAH", balance: { amount: "4300.00", currency: "UAH" }, balanceDate: TODAY },
+            { currency: "EUR", balance: eur("5200.00"), balanceDate: TODAY, balanceSet: true },
+            {
+              currency: "UAH",
+              balance: { amount: "4300.00", currency: "UAH" },
+              balanceDate: TODAY,
+              balanceSet: true,
+            },
           ],
         }),
       },
@@ -611,7 +616,7 @@ describe("FIN-12@PoC d) S-055a on a debt (review round 1, B1)", () => {
           group: "credit",
           name: "Кредитка",
           source: "manual",
-          currencies: [{ currency: "EUR", balance: eur("-640.00"), balanceDate: TODAY }],
+          currencies: [{ currency: "EUR", balance: eur("-640.00"), balanceDate: TODAY, balanceSet: true }],
         }),
       },
     });
@@ -640,7 +645,9 @@ describe("FIN-12@PoC d) S-055a on a debt (review round 1, B1)", () => {
             group: "credit",
             name: "Кредит",
             source: "manual",
-            currencies: [{ currency: "EUR", balance: eur("-12000.00"), balanceDate: TODAY }],
+            currencies: [
+              { currency: "EUR", balance: eur("-12000.00"), balanceDate: TODAY, balanceSet: true },
+            ],
           }),
         },
       }).client,
@@ -663,7 +670,7 @@ describe("FIN-12@PoC d) S-055a a negative debt (#454, reviewer patch of #445)", 
           kind: "credit-card",
           group: "credit",
           source: "manual",
-          currencies: [{ currency: "EUR", balance: eur("-640.00"), balanceDate: TODAY }],
+          currencies: [{ currency: "EUR", balance: eur("-640.00"), balanceDate: TODAY, balanceSet: true }],
         }),
       },
       [`POST /v1/accounts/${ACCOUNT_ID}/balance`]: {

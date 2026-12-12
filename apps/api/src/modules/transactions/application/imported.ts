@@ -41,6 +41,9 @@ import { CARRIED_TO_POSTED, manualFieldList, type ManualField } from "./manual-f
 /** #654: at most this many applies of one space are in the write (one writing, the rest waiting for its locks). */
 export const IMPORT_WAITERS_MAX = 4;
 
+/** NFR-05@main-flows FR 1: the shape of a table row's fingerprint (the CHECK of 0024_sheet_fingerprint.sql). */
+const SHEET_FINGERPRINT = /^[A-Za-z0-9:_-]{8,200}$/;
+
 /** One row of a statement file to create as a transaction. */
 export interface ImportedRowInput {
   /** The batch file of module import-sessions. */
@@ -64,6 +67,11 @@ export interface ImportedRowInput {
   readonly valueDate?: string | null;
   /** IMP-02 FR 4: the bank's reference of the operation (masked by the caller); null — none. */
   readonly reference?: string | null;
+  /**
+   * NFR-05@main-flows FR 1 (0024_sheet_fingerprint.sql): the fingerprint of the table row this row stands for, a hash of
+   * letters, digits, `:`, `_`, `-` (8–200); kept apart from the bank's values. Null or absent — no table source.
+   */
+  readonly sheetFingerprint?: string | null;
   /** BUD-01 FR 4 (0019_bank_category.sql): the bank's own category as printed (masked by the caller); null — none. */
   readonly bankCategory?: string | null;
   /** BUD-01 FR 4: the merchant category code, four digits; null — none. */
@@ -250,6 +258,8 @@ export interface ImportedRow extends NewStoredTransaction {
   readonly rate: string | null;
   readonly valueDate: string | null;
   readonly reference: string | null;
+  /** NFR-05@main-flows FR 1: the fingerprint of the table row (0024); null — none. */
+  readonly sheetFingerprint: string | null;
   /** BUD-01 FR 4 (0019_bank_category.sql): the bank's category and the merchant category code of the row. */
   readonly bankCategory: string | null;
   readonly mcc: string | null;
@@ -508,6 +518,9 @@ export async function writeImport(
       const reference = importedText(r.reference ?? null, "reference");
       if (description === undefined || counterparty === undefined || reference === undefined)
         throw new ImportWriteRefused("text", at);
+      const sheetFingerprint = r.sheetFingerprint ?? null;
+      if (sheetFingerprint !== null && !SHEET_FINGERPRINT.test(sheetFingerprint))
+        throw new ImportWriteRefused("text", at);
       // IMP-04 FR 5, FR 6: the other side of the link, locked above and checked as it is now (a change since the plan
       // read it, or a row another transaction holds out of order — no link: the row is written on its own, or not at
       // all, as the caller asked).
@@ -636,6 +649,7 @@ export async function writeImport(
         rate,
         valueDate,
         reference,
+        sheetFingerprint,
         bankCategory: importedBankCategory(r.bankCategory ?? null),
         mcc: importedMcc(r.mcc ?? null),
         ...(fee !== null ? { bankFee: fee } : {}),

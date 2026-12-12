@@ -113,6 +113,8 @@ export interface LedgerTx {
   reversalOf(entryId: string): Promise<string | null>;
   /** The latest operation date of an entry with a posting on the account; null when it has none. */
   latestOperationDate(accountId: string): Promise<string | null>;
+  /** The earliest operation date of the entries in effect on the account of an event type not in `except`. */
+  earliestOperationDate(accountId: string, except: readonly string[]): Promise<string | null>;
   /** The source's entries of one event type that no entry reverses, in the order they were recorded. */
   liveEntries(source: EntrySource, eventType: string): Promise<Entry[]>;
   /** Whether an entry in effect (neither a reversal nor reversed) of another event type has a posting on the account. */
@@ -474,6 +476,28 @@ export async function latestOperationDate(
     const [account] = await tx.accounts([accountId]);
     if (!account) throw new LedgerError("UNKNOWN_ACCOUNT", "No such account in this space");
     return tx.latestOperationDate(account.id);
+  });
+}
+
+/**
+ * FIN-01@main-flows FR 2: the date of the account's first entry in effect of an event type other than those given
+ * (the first transaction: «Початковий залишок» is left out); null without any. Reads only; another space's account —
+ * `UNKNOWN_ACCOUNT`.
+ */
+export async function earliestOperationDate(
+  deps: JournalDeps,
+  householdId: string,
+  accountId: string,
+  exceptEventTypes: readonly LedgerEventType[],
+): Promise<string | null> {
+  assertId(accountId, "UNKNOWN_ACCOUNT");
+  for (const type of exceptEventTypes)
+    if (!(EVENT_TYPES as readonly string[]).includes(type))
+      throw new LedgerError("UNKNOWN_EVENT_TYPE", "No posting rule for this event type");
+  return deps.store.inHousehold(householdId, async (tx) => {
+    const [account] = await tx.accounts([accountId]);
+    if (!account) throw new LedgerError("UNKNOWN_ACCOUNT", "No such account in this space");
+    return tx.earliestOperationDate(account.id, exceptEventTypes);
   });
 }
 

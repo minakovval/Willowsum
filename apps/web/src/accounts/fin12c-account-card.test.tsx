@@ -39,7 +39,7 @@ function detail(over: Partial<AccountDetail> = {}): AccountDetail {
     source: "import",
     openedOn: "2021-03-14",
     owners: [],
-    currencies: [{ currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02" }],
+    currencies: [{ currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02", balanceSet: true }],
     adjustments: [],
     savings: null,
     deposit: null,
@@ -325,8 +325,13 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
   it("S-053 «Баланс»: the balance of its day in the account's currency; a multi-currency account lists each currency", async () => {
     const multi = detail({
       currencies: [
-        { currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02" },
-        { currency: "UAH", balance: { amount: "4300.00", currency: "UAH" }, balanceDate: "2026-11-02" },
+        { currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02", balanceSet: true },
+        {
+          currency: "UAH",
+          balance: { amount: "4300.00", currency: "UAH" },
+          balanceDate: "2026-11-02",
+          balanceSet: true,
+        },
       ],
     });
     renderAt(at, api({ [`/v1/accounts/${ACCOUNT_ID}`]: { status: 200, body: multi } }).client);
@@ -717,8 +722,13 @@ describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart",
   it("GRID-02@PoC FR 16: a multi-currency account has a line and a change per currency, without conversion", async () => {
     const multi = detail({
       currencies: [
-        { currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02" },
-        { currency: "UAH", balance: { amount: "4300.00", currency: "UAH" }, balanceDate: "2026-11-02" },
+        { currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02", balanceSet: true },
+        {
+          currency: "UAH",
+          balance: { amount: "4300.00", currency: "UAH" },
+          balanceDate: "2026-11-02",
+          balanceSet: true,
+        },
       ],
     });
     const uah = (amount: string) => ({ amount, currency: "UAH" });
