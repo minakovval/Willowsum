@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 import { World, eur } from "./world.ts";
 
 /**
- * FIN-03@PoC FR 37 (AC32): «Редагувати» in the details of a transaction on the real stack — the merchant and the
- * description change for this transaction only, the others of the same merchant stay. 1280 px with long texts; the
- * screenshot of the dialog goes to `WS_SHOT`.
+ * FIN-03@PoC FR 37 (numbered 38 in the requirement now; AC32): the pencils of the merchant and of the description in the
+ * details of a transaction on the real stack — the merchant and the description change for this transaction only, the
+ * others of the same merchant stay. 1280 px with long texts; the screenshot of the dialog goes to `WS_SHOT`.
  */
 const LONG = "Надзвичайнодовганазвамерчантабезпробілівдляперевірки переносу рядка в діалозі редагування";
 
@@ -23,25 +23,33 @@ test("FIN-03@PoC FR 37: change the merchant and the description of one transacti
     const p = world.page;
     await p.setViewportSize({ width: 1280, height: 900 });
     await p.goto(`/#/money/transactions/${first}`);
-    await p.getByRole("button", { name: "Редагувати" }).click();
-    const dialog = p.getByRole("dialog", { name: "Редагувати транзакцію" });
-    await dialog.getByRole("textbox", { name: "Опис" }).fill(LONG);
+    // Owner 2026-11-26 (FIN-03@PoC FR 38): no «Редагувати» button — a pencil in the row of each value. The merchant's
+    // pencil opens «Змінити мерчанта» with the scope «Лише в цій транзакції» chosen; the description has its own pencil.
+    await p.getByRole("button", { name: "Змінити мерчанта" }).click();
+    const merchant = p.getByRole("dialog", { name: "Змінити мерчанта" });
+    await expect(merchant.getByRole("radio", { name: /^Лише в цій транзакції/ })).toBeChecked();
+    await merchant.getByRole("textbox", { name: /Назва/ }).fill(LONG);
     await p.screenshot({
       path: process.env["WS_SHOT"] ?? "test-results/fin03e-edit-transaction-1280.png",
       fullPage: true,
     });
-    await dialog.getByRole("textbox", { name: "Опис" }).fill("Сімейна підписка");
-    await dialog.getByRole("button", { name: /^Мерчант/ }).click();
-    await dialog.getByRole("combobox").fill("Spotify");
-    await dialog.getByRole("option", { name: /Додати «Spotify»/ }).click();
-    await dialog.getByRole("button", { name: "Зберегти" }).click();
-    await expect(dialog).toBeHidden();
+    await merchant.getByRole("textbox", { name: /Назва/ }).fill("Spotify");
+    await merchant.getByRole("button", { name: "Зберегти" }).click();
+    await expect(merchant).toBeHidden();
     await expect(p.getByRole("heading", { level: 1 })).toHaveText("Spotify");
+    await p.getByRole("button", { name: "Змінити опис" }).click();
+    const description = p.getByRole("dialog", { name: "Змінити опис" });
+    await description.getByRole("textbox", { name: "Опис" }).fill("Сімейна підписка");
+    await description.getByRole("button", { name: "Зберегти" }).click();
+    await expect(description).toBeHidden();
     await expect(p.getByText("Сімейна підписка")).toBeVisible();
-    // FR 15, AC8: «Зберегти як правило» beside the category change.
+    await expect(p.getByRole("heading", { level: 1 })).toHaveText("Spotify");
+    // FR 15, AC8: the rule is saved from the category change, by the checkbox «Запам'ятати: …» (was «Зберегти як правило»).
     await p.goto(`/#/money/transactions/${second}`);
     await p.getByRole("button", { name: "Змінити категорію" }).click();
-    await expect(p.getByRole("checkbox", { name: "Зберегти як правило" })).toBeVisible();
+    await expect(
+      p.getByRole("dialog", { name: "Змінити категорію" }).getByRole("checkbox", { name: /^Запам’ятати: / }),
+    ).toBeVisible();
     await p.screenshot({
       path: process.env["WS_SHOT2"] ?? "test-results/fin03-save-as-rule-1280.png",
       fullPage: true,
