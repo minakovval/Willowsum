@@ -136,6 +136,9 @@ describe("CMP-70@main-flows KpiTile", () => {
   it("CMP-70@main-flows look: a link tile is one link with the full name; hover — ink frame; focus — the 3 px ring with a 2 px offset", () => {
     render(wrap(<KpiTile {...NET} href="#/assets" />));
     expect(screen.getByRole("link", { name: NET.name }).getAttribute("href")).toBe("#/assets");
+    // DS-06@PoC AC2 (WCAG 1.4.11): the frame of a toggle tile (a control) is `border-control`, 3 : 1 on the page.
+    expect(rule("button.ws-kpi")).toMatch(/border-color:\s*var\(--ws-border-control\)/);
+    expect(rule(".ws-kpi-change .ws-visually-hidden")).toMatch(/margin:\s*0/);
     expect(rule("a.ws-kpi:hover,\nbutton.ws-kpi:hover")).toMatch(/border-color:\s*var\(--ws-ink\)/);
     const focus = rule("a.ws-kpi:focus-visible,\nbutton.ws-kpi:focus-visible");
     expect(focus).toMatch(/var\(--ws-focus-ring-width\) solid var\(--ws-focus-ring-color\)/);

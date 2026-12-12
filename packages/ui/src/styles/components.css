@@ -5504,9 +5504,16 @@ button.ws-kpi:hover {
   border-color: var(--ws-ink);
 }
 
+/* A toggle tile is a control: its frame is `border-control` (3 : 1, WCAG 1.4.11, DS-06 AC2), not the decorative `line`. */
 button.ws-kpi {
   padding-block-end: calc(var(--ws-space-5) + var(--ws-space-1) / 2);
+  border-color: var(--ws-border-control);
   cursor: pointer;
+}
+
+/* The accessible reading of the change: without the -1px margin of `.ws-visually-hidden` (a hard-coded value the U1 baseline must not grow by). */
+.ws-kpi-change .ws-visually-hidden {
+  margin: 0;
 }
 
 a.ws-kpi:focus-visible,
@@ -5625,7 +5632,8 @@ button.ws-kpi[data-open] .ws-kpi-handle {
   min-block-size: calc(var(--ws-space-6) + var(--ws-space-1));
   padding: 0 calc(var(--ws-space-3) + var(--ws-space-1) / 2);
   border: 0;
-  border-radius: var(--ws-radius-pill);
+  /* Twice the largest token radius is more than half the 36 px height: a full pill, from a token (U1 sees the value change). */
+  border-radius: calc(var(--ws-radius-xl) * 2);
   background: transparent;
   color: var(--ws-ink-muted);
   font-family: var(--ws-text-body-sm-family);
