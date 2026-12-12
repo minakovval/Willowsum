@@ -27,7 +27,8 @@ export function ugliedTokens(css: string): TokenOverride[] {
     if (seen.has(name)) continue;
     if (/^--ws-space-\d+$/.test(name))
       out.push({ name, value: `${5 + 7 * Number(name.split("-").pop())}px` });
-    else if (/^--ws-radius-(sm|md|lg|xl)$/.test(name)) out.push({ name, value: `${21 + 2 * out.length}px` });
+    else if (/^--ws-radius-(sm|md|lg|xl|pill)$/.test(name))
+      out.push({ name, value: `${21 + 2 * out.length}px` });
     else if (COLOUR.test(value)) out.push({ name, value: `hsl(${(colours++ * 47) % 360} 100% 50%)` });
     else continue;
     seen.add(name);
