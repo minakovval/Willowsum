@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import pg from "pg";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { mountApi } from "../src/api.ts";
@@ -22,6 +23,8 @@ import { createImportedTransactions } from "../src/modules/transactions/index.ts
 import { createImportSessionsServices } from "../src/modules/import-sessions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
+import { leakText } from "./leak-text.ts";
 
 /**
  * IMP-01@main-flows FR 9 (row G1): the import draft — one per space, seen and opened by the user who started it only,
@@ -291,9 +294,9 @@ describe("IMP-01@main-flows FR 9: one draft per space", () => {
     const res = await callAs(member(space), "POST", "/v1/import/batches", {});
     expect(res.statusCode).toBe(409);
     expect(res.json().code).toBe("IMPORT_DRAFT_EXISTS");
-    expect(res.body).not.toContain(draft);
-    expect(res.body).not.toContain(space.accountId);
-    expect(res.body).not.toContain("Секретна");
+    expect(leakText(res.body)).not.toContain(draft);
+    expect(leakText(res.body)).not.toContain(space.accountId);
+    expect(leakText(res.body)).not.toContain("Секретна");
   });
 });
 
@@ -320,7 +323,7 @@ describe("IMP-01@main-flows FR 9: the draft is the starter's alone", () => {
     const list = await callAs(other, "GET", "/v1/import/batches");
     expect(list.statusCode).toBe(200);
     expect(list.json().items).toEqual([]);
-    expect(list.body).not.toContain("Секретна");
+    expect(leakText(list.body)).not.toContain("Секретна");
     expect((await callAs(other, "GET", `/v1/import/batches/${id}`)).statusCode).toBe(404);
     // The author sees it.
     expect((await call(space, "GET", "/v1/import/batches")).json().items).toHaveLength(1);
@@ -361,9 +364,9 @@ describe("IMP-01@main-flows FR 9: the draft is the starter's alone", () => {
       );
       // Never a success, never a datum of the draft.
       expect(asOther.statusCode, `${method} ${p}`).toBeGreaterThanOrEqual(400);
-      expect(asOther.body, `${method} ${p}`).not.toContain("Секретна");
-      expect(asOther.body, `${method} ${p}`).not.toContain("секретний");
-      expect(asOther.body, `${method} ${p}`).not.toContain(fileId);
+      expect(leakText(asOther.body), `${method} ${p}`).not.toContain("Секретна");
+      expect(leakText(asOther.body), `${method} ${p}`).not.toContain("секретний");
+      expect(leakText(asOther.body), `${method} ${p}`).not.toContain(fileId);
       // A request the handler reads is answered «not found» (or «forbidden» before the read); the rest fails in the
       // request's own validation, before any batch is read, with the same answer for the author.
       seen.push(`${method} ${p} ${asOther.statusCode}`);
@@ -545,4 +548,74 @@ describe("IMP-01@main-flows FR 9, FR 7: deletion after 30 days and the books bef
     expect(await counts()).toEqual(before);
     expect((await call(space, "GET", "/v1/accounts")).json().items ?? []).toEqual([]);
   });
+});
+// SEC review of PR #1599: the advisory lock and the draft-only hash match are each pinned by a test (survivors M2, M6).
+describe("IMP-01@main-flows FR 9: the draft's guards hold under a race and across users", () => {
+  it("IMP-01@main-flows FR 9: a creation waits for a draft being created in the same space and then is refused", async () => {
+    const space = await newSpace();
+    const other = new pg.Client({ connectionString: db.url });
+    await other.connect();
+    try {
+      // Another request of the space in the middle of its creation: it holds the space's draft lock, its row not committed.
+      await other.query("BEGIN");
+      await other.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [
+        `import-draft:${space.householdId}`,
+      ]);
+      await other.query(
+        `INSERT INTO import_sessions.batches (household_id, id, state, created_by, created_at, last_action_at)
+         VALUES ($1, $2, 'uploaded', $3, now(), now())`,
+        [space.householdId, randomUUID(), space.accountId],
+      );
+      const pending = call(space, "POST", "/v1/import/batches", {});
+      await new Promise((r) => setTimeout(r, 500));
+      await other.query("COMMIT");
+      const res = await pending;
+      expect(res.statusCode, res.body).toBe(409);
+      expect(res.json().code).toBe("IMPORT_DRAFT_EXISTS");
+      expect(await n("import_sessions.batches WHERE household_id = $1", space.householdId)).toBe(1);
+    } finally {
+      await other.query("ROLLBACK").catch(() => undefined);
+      await other.end();
+    }
+  });
+
+  it("IMP-01@main-flows FR 9: a hash of another user's file in the space never matches the caller's draft (no probe of their files)", async () => {
+    const space = await newSpace();
+    const id = await newBatch(space);
+    await upload(space, id, [{ name: "privat.csv", bytes: STATEMENT }]);
+    const before = await draftOf(space);
+    // A space from before the rule: another user's open batch beside the draft, holding a file the caller does not have.
+    const otherUser = { householdId: space.householdId, accountId: randomUUID() };
+    const theirs = (
+      await createBatchBeside(db.owner, otherUser, () => call(otherUser, "POST", "/v1/import/batches", {}))
+    ).json().id;
+    expect((await upload(otherUser, theirs, [{ name: "their.tsv", bytes: TSV }])).statusCode).toBe(201);
+    now += 10 * DAY;
+    const res = await call(space, "POST", "/v1/import/draft/open", { contentSha256: [SHA(TSV)] });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toMatchObject({ matched: false, draft: { batch: { id } } });
+    expect(res.json().draft.deleteAt).toBe(before!.deleteAt);
+  });
+});
+
+// Review-pr note on PR #1599: the visibility rule holds for every unapplied state, not only «завантажено».
+describe("IMP-01@main-flows FR 9: another user sees no draft in any unapplied state", () => {
+  for (const state of ["processing", "parsed", "needs-review", "failed"] as const) {
+    it(`IMP-01@main-flows FR 9: a draft in the state «${state}» is the starter's alone and still holds the space's place`, async () => {
+      const space = await newSpace();
+      const id = await newBatch(space, "Секретна назва");
+      await db.owner.query(`UPDATE import_sessions.batches SET state = $2 WHERE id = $1`, [id, state]);
+      const other = member(space);
+      expect((await draftOf(space))?.batch).toMatchObject({ id, state });
+      expect(await draftOf(other)).toBeNull();
+      const list = await callAs(other, "GET", "/v1/import/batches");
+      expect(list.json().items).toEqual([]);
+      expect(leakText(list.body)).not.toContain("Секретна");
+      expect((await callAs(other, "GET", `/v1/import/batches/${id}`)).statusCode).toBe(404);
+      const refused = await callAs(other, "POST", "/v1/import/batches", {});
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json().code).toBe("IMPORT_DRAFT_EXISTS");
+      expect(leakText(refused.body)).not.toContain(id);
+    });
+  }
 });
