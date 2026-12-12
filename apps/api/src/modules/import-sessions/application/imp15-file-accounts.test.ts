@@ -1,0 +1,312 @@
+import { describe, expect, it } from "vitest";
+import type { StatementChecks, StatementEvent } from "../../file-parsers/index.ts";
+import { accountRows } from "./account-rows.ts";
+import { fileRows } from "./apply.ts";
+import { maskedChecks } from "./decisions.ts";
+import { carryDecisions } from "./reparse.ts";
+import {
+  checkDecision,
+  DecisionRefused,
+  readiness,
+  slotOf,
+  type Decided,
+  type DecisionInput,
+  type FileReview,
+} from "./review.ts";
+
+/**
+ * IMP-15@main-flows FR 2, FR 3, AC7 (G2 part 2): the accounts of a file with several, at row level — decisions, the
+ * readiness, the rows each account takes, the «Рахунки» step. Pure; synthetic checks and rows.
+ */
+const FILE = "00000000-0000-4000-8000-000000000001";
+const OTHER = "00000000-0000-4000-8000-000000000002";
+const MINE = "00000000-0000-4000-8000-0000000000a1";
+const CASH = "00000000-0000-4000-8000-0000000000a2";
+const AT = new Date("2026-11-20T10:00:00Z");
+
+const acc = (key: string, name: string, source: "column" | "wide" | "sheet" = "column", rowCount = 2) => ({
+  key,
+  name,
+  source,
+  currency: "UAH",
+  period: { from: "2026-03-01", to: "2026-03-31" },
+  rowCount,
+});
+
+function review(
+  source: "column" | "wide" | "sheet" = "column",
+  id = FILE,
+  accountId: string | null = null,
+): FileReview {
+  const checks = {
+    currency: "UAH",
+    figures: {
+      opening: null,
+      closing: null,
+      debitTotal: null,
+      creditTotal: null,
+      operations: null,
+      period: null,
+      currency: null,
+      rows: [],
+    },
+    controls: [],
+    bounds: { start: null, end: null, opening: null, closing: null, currency: "UAH" },
+    account: { status: "match", reasons: [] },
+    signs: { rows: [], unconfirmed: [], card: null },
+    clarifications: [],
+    flags: [],
+    accounts: {
+      source,
+      accounts: [acc("a0", "Моно", source), acc("a1", "Готівка", source), acc("a2", "Депозит", source)],
+      unassigned: 0,
+    },
+  } as unknown as StatementChecks;
+  return {
+    batchFileId: id,
+    batchId: "00000000-0000-4000-8000-0000000000b1",
+    accountId,
+    accountCurrency: "UAH",
+    suggestedAccountId: null,
+    checks,
+    history: {
+      status: "unknown",
+      range: null,
+      previousClosing: null,
+      newOpening: null,
+      difference: null,
+      currency: "UAH",
+    },
+    previousFileId: null,
+    recordedAt: AT,
+  } as unknown as FileReview;
+}
+
+function decided(files: readonly FileReview[], inputs: readonly DecisionInput[]): Decided[] {
+  const map = new Map(files.map((f) => [f.batchFileId, f]));
+  return inputs.map((d, i) => ({
+    slot: slotOf(d),
+    fileId: d.fileId,
+    decision: checkDecision(d, map, i),
+    decidedBy: MINE,
+    decidedAt: AT,
+  }));
+}
+
+const existing = (account: string, accountId: string): DecisionInput => ({
+  kind: "file-account",
+  fileId: FILE,
+  account,
+  action: "existing",
+  accountId,
+});
+const refused = (d: DecisionInput, f = review()) => {
+  try {
+    checkDecision(d, new Map([[FILE, f]]), 0);
+  } catch (e) {
+    if (e instanceof DecisionRefused) return e.issue;
+    throw e;
+  }
+  return null;
+};
+
+describe("IMP-15@main-flows FR 3: the decision on an account of the file", () => {
+  it("IMP-15@main-flows FR 3: «existing», «merge» and «skip» are taken for an account of the file, in a slot of their own", () => {
+    const d = decided(
+      [review()],
+      [
+        existing("a0", MINE.toUpperCase()),
+        { kind: "file-account", fileId: FILE, account: "a1", action: "merge", into: "a0" },
+        { kind: "file-account", fileId: FILE, account: "a2", action: "skip", accountId: MINE },
+      ],
+    );
+    expect(d.map((x) => x.slot)).toEqual([
+      `file-account:${FILE}:a0`,
+      `file-account:${FILE}:a1`,
+      `file-account:${FILE}:a2`,
+    ]);
+    expect(d[0]!.decision).toMatchObject({ action: "existing", accountId: MINE });
+    expect(d[2]!.decision).toEqual({ kind: "file-account", fileId: FILE, account: "a2", action: "skip" });
+  });
+
+  it("IMP-15@main-flows FR 3: an account the file does not have, a merge into itself or nowhere, and an «existing» with no account are refused", () => {
+    expect(refused(existing("a9", MINE))).toBe("NOT_IN_CHECKS");
+    expect(refused({ kind: "file-account", fileId: FILE, account: "a0", action: "merge", into: "a0" })).toBe(
+      "NOT_IN_CHECKS",
+    );
+    expect(refused({ kind: "file-account", fileId: FILE, account: "a0", action: "merge", into: "a7" })).toBe(
+      "NOT_IN_CHECKS",
+    );
+    expect(refused({ kind: "file-account", fileId: FILE, account: "a0", action: "existing" })).toBe(
+      "NOT_IN_CHECKS",
+    );
+    expect(refused({ ...existing("a0", MINE), fileId: OTHER })).toBe("UNKNOWN_FILE");
+  });
+
+  it("IMP-15@main-flows AC7: the wide format's columns take no decision here", () => {
+    expect(refused(existing("a0", MINE), review("wide"))).toBe("NOT_IN_CHECKS");
+  });
+});
+
+describe("IMP-15@main-flows FR 3: the readiness of a file with several accounts", () => {
+  const files = [review()];
+
+  it("IMP-15@main-flows FR 3: every account without a decision keeps the apply closed, and the file's own account is not asked for", () => {
+    const out = readiness(files, decided(files, [existing("a0", MINE)]));
+    expect(out.ready).toBe(false);
+    expect(out.refusals).toEqual([
+      { code: "file-accounts", files: [{ fileId: FILE, accounts: ["a1", "a2"], wide: false }] },
+    ]);
+  });
+
+  it("IMP-15@main-flows FR 3: with each account decided the plan says where each goes; a merge follows its target; a skip goes nowhere", () => {
+    const out = readiness(
+      files,
+      decided(files, [
+        existing("a0", MINE),
+        { kind: "file-account", fileId: FILE, account: "a1", action: "merge", into: "a0" },
+        { kind: "file-account", fileId: FILE, account: "a2", action: "skip" },
+      ]),
+    );
+    expect(out.refusals).toEqual([]);
+    expect(out.files[0]!.accounts).toEqual([
+      { key: "a0", accountId: MINE },
+      { key: "a1", accountId: MINE },
+      { key: "a2", accountId: null },
+    ]);
+  });
+
+  it("IMP-15@main-flows FR 3: a merge into an account that is itself not yet decided stays open", () => {
+    const d = decided(files, [
+      existing("a2", CASH),
+      { kind: "file-account", fileId: FILE, account: "a1", action: "merge", into: "a0" },
+    ]);
+    const out = readiness(files, d);
+    expect(out.refusals[0]).toMatchObject({ code: "file-accounts", files: [{ accounts: ["a0", "a1"] }] });
+  });
+
+  it("IMP-15@main-flows AC7: the wide format never becomes ready until its own confirmation exists", () => {
+    const wide = [review("wide")];
+    const out = readiness(wide, []);
+    expect(out.refusals).toEqual([
+      { code: "file-accounts", files: [{ fileId: FILE, accounts: ["a0", "a1", "a2"], wide: true }] },
+    ]);
+  });
+});
+
+describe("IMP-15@main-flows FR 2: the rows each account takes", () => {
+  const event = (row: number, account?: string): StatementEvent =>
+    ({
+      row,
+      date: "2026-03-15",
+      valueDate: null,
+      currency: "UAH",
+      legs: [{ amount: "-10.00", currency: "UAH" }],
+      fee: null,
+      balance: null,
+      original: null,
+      rate: null,
+      description: `Рядок ${row}`,
+      counterparty: null,
+      reference: null,
+      currencyMark: null,
+      flags: [],
+      ...(account ? { account } : {}),
+    }) as StatementEvent;
+  const events = [event(1, "a0"), event(2, "a1"), event(3, "a2"), event(4, "a0"), event(5)];
+
+  it("IMP-15@main-flows FR 2: only the rows of the account's own part are written; a row in no account and a skipped account's are counted as excluded", () => {
+    const files = [review()];
+    const plan = readiness(
+      files,
+      decided(files, [
+        existing("a0", MINE),
+        existing("a1", CASH),
+        { kind: "file-account", fileId: FILE, account: "a2", action: "skip" },
+      ]),
+    ).files[0]!;
+    const mine = fileRows(events, { ...plan, accounts: [{ key: "a0", accountId: MINE }] }, files[0]!);
+    expect(mine.rows.map((r) => r.row)).toEqual([1, 4]);
+    expect(mine.excluded).toBe(3);
+    const cash = fileRows(events, { ...plan, accounts: [{ key: "a1", accountId: CASH }] }, files[0]!);
+    expect(cash.rows.map((r) => r.row)).toEqual([2]);
+  });
+});
+
+describe("IMP-15@main-flows FR 2, AC7: the rows of the «Рахунки» step", () => {
+  it("IMP-15@main-flows AC7: the `wide` and the `column` source both read «колонка» (the wide one awaits confirmation)", () => {
+    const column = accountRows([review("column")], []);
+    const wide = accountRows([review("wide")], []);
+    expect(column.map((r) => r.source)).toEqual(["column", "column", "column"]);
+    expect(wide.map((r) => r.source)).toEqual(["column", "column", "column"]);
+    expect(column.every((r) => !r.awaitsConfirmation)).toBe(true);
+    expect(wide.every((r) => r.awaitsConfirmation)).toBe(true);
+    expect(accountRows([review("sheet")], []).map((r) => r.source)).toEqual(["sheet", "sheet", "sheet"]);
+  });
+
+  it("IMP-15@main-flows FR 2: the same account of two files is one row, with both parts, rows summed and the period joined", () => {
+    const files = [review("column", FILE), review("column", OTHER)];
+    const d = decided(files, [existing("a0", MINE), { ...existing("a0", MINE), fileId: OTHER }]);
+    const rows = accountRows(files, d);
+    expect(rows).toHaveLength(5);
+    const joined = rows.find((r) => r.accountId === MINE)!;
+    expect(joined.parts.map((p) => p.fileId)).toEqual([FILE, OTHER]);
+    expect(joined.rowCount).toBe(4);
+    expect(joined.decision).toBe("existing");
+  });
+
+  it("IMP-15@main-flows FR 3: a merge shows where it goes (`into`) and a decision-free account shows none", () => {
+    const files = [review()];
+    const rows = accountRows(
+      files,
+      decided(files, [{ kind: "file-account", fileId: FILE, account: "a1", action: "merge", into: "a0" }]),
+    );
+    expect(rows[1]).toMatchObject({ decision: "merge", into: "a0", accountId: null });
+    expect(rows[0]).toMatchObject({ decision: null, into: null });
+  });
+
+  it("IMP-15@main-flows FR 2: a file with one account is one row of source «statement»", () => {
+    const one = review();
+    delete (one.checks as { accounts?: unknown }).accounts;
+    expect(accountRows([{ ...one, accountId: MINE }], [])).toMatchObject([
+      { source: "statement", accountId: MINE, parts: [{ fileId: FILE, key: null }] },
+    ]);
+  });
+});
+
+describe("IMP-15@main-flows FR 2: the accounts at the boundary", () => {
+  const raw = (accounts: unknown) =>
+    maskedChecks({ ...review().checks, accounts } as unknown as StatementChecks).accounts;
+  const IBAN = ["UA", "21", "3223", "1300", "0002", "6007", "2335", "6600", "1"].join("");
+
+  it("IMP-15@main-flows FR 2: whatever the worker gives, an IBAN as a name is masked, bad keys and sources are dropped, one account is no list", () => {
+    const out = raw({
+      source: "column",
+      unassigned: 2,
+      accounts: [
+        { ...acc("a0", IBAN) },
+        { ...acc("x1", "Чужий") },
+        { ...acc("a1", "Готівка"), currency: "uah", rowCount: -3 },
+      ],
+    });
+    expect(out?.accounts.map((a) => [a.key, a.name, a.currency, a.rowCount])).toEqual([
+      ["a0", "…6001", "UAH", 2],
+      ["a1", "Готівка", null, 0],
+    ]);
+    expect(JSON.stringify(out)).not.toContain(IBAN.slice(4, 14));
+    expect(raw({ source: "column", unassigned: 0, accounts: [acc("a0", "Один")] })).toBeUndefined();
+    expect(
+      raw({ source: "invented", unassigned: 0, accounts: [acc("a0", "A"), acc("a1", "B")] }),
+    ).toBeUndefined();
+  });
+});
+
+describe("IMP-15@main-flows FR 3: a re-parse", () => {
+  it("IMP-15@main-flows FR 3: decisions on accounts are not carried to a new reading (keys are by order there)", () => {
+    const files = [review()];
+    const d = decided(files, [existing("a0", MINE)]);
+    const { carried, dropped } = carryDecisions(d, FILE, new Map(), new Map([[FILE, files[0]!]]));
+    expect(carried).toEqual([]);
+    expect(dropped).toBe(1);
+  });
+});

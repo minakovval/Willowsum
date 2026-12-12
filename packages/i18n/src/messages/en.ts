@@ -4772,6 +4772,7 @@ export const en: Messages = {
   "importRules.role.credit": "Money in",
   "importRules.role.balance": "Balance",
   "importRules.role.currency": "Currency",
+  "importRules.role.account": "Account",
   "importRules.role.description": "Description",
   "importRules.role.counterparty": "Counterparty",
   "importRules.role.reference": "Reference",

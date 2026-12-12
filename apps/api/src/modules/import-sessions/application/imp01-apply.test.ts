@@ -147,6 +147,7 @@ describe("IMP-04@PoC FR 7: the daily recovery never fails silently (#655)", () =
     const tx = {
       stuckApplications: async () => [stuck],
       reviews: async () => [],
+      decisions: async () => [],
       dropApplication: async () => {
         dropped = true;
       },

@@ -1378,6 +1378,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/import/batches/{batchId}/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The rows of the «Рахунки» step (IMP-15 FR 2, FR 3): each account of each file with its source (колонка, аркуш, блок, виписка), currency, period, row count and decision; the same account of several files is one row */
+        get: operations["listImportBatchAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/import/batches/{batchId}/apply": {
         parameters: {
             query?: never;
@@ -18656,6 +18673,132 @@ export interface operations {
             };
         };
     };
+    listImportBatchAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The step's rows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accounts: {
+                            accountId: string | null;
+                            awaitsConfirmation: boolean;
+                            currency: string | null;
+                            decision: ("existing" | "merge" | "skip") | null;
+                            into: string | null;
+                            name: string | null;
+                            parts: {
+                                /** Format: uuid */
+                                fileId: string;
+                                key: string | null;
+                            }[];
+                            period: {
+                                from: string;
+                                to: string;
+                            } | null;
+                            rowCount: number | null;
+                            /** @enum {string} */
+                            source: "column" | "sheet" | "block" | "statement";
+                        }[];
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The batch's state does not allow this (BATCH_STATE_CONFLICT) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     applyImportBatch: {
         parameters: {
             query?: never;
@@ -18988,6 +19131,17 @@ export interface operations {
                                 fileId: string;
                                 /** @constant */
                                 kind: "balance";
+                            } | {
+                                account: string;
+                                /** Format: uuid */
+                                accountId?: string;
+                                /** @enum {string} */
+                                action: "existing" | "merge" | "skip";
+                                /** Format: uuid */
+                                fileId: string;
+                                into?: string;
+                                /** @constant */
+                                kind: "file-account";
                             };
                         }[];
                         nextCursor: string | null;
@@ -19132,6 +19286,17 @@ export interface operations {
                         fileId: string;
                         /** @constant */
                         kind: "balance";
+                    } | {
+                        account: string;
+                        /** Format: uuid */
+                        accountId?: string;
+                        /** @enum {string} */
+                        action: "existing" | "merge" | "skip";
+                        /** Format: uuid */
+                        fileId: string;
+                        into?: string;
+                        /** @constant */
+                        kind: "file-account";
                     })[];
                 };
             };
@@ -19195,6 +19360,17 @@ export interface operations {
                                 fileId: string;
                                 /** @constant */
                                 kind: "balance";
+                            } | {
+                                account: string;
+                                /** Format: uuid */
+                                accountId?: string;
+                                /** @enum {string} */
+                                action: "existing" | "merge" | "skip";
+                                /** Format: uuid */
+                                fileId: string;
+                                into?: string;
+                                /** @constant */
+                                kind: "file-account";
                             };
                         }[];
                         nextCursor: string | null;
@@ -21805,7 +21981,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        codes: ("confirm-account" | "clarifications" | "review-rows" | "flags")[];
+                        codes: ("confirm-account" | "file-accounts" | "clarifications" | "review-rows" | "flags")[];
                         files: {
                             balance: ("update" | "keep") | null;
                             /** Format: uuid */
@@ -21838,6 +22014,19 @@ export interface operations {
                                     kind: "iban" | "card" | "currency";
                                 }[];
                                 suggestedAccountId: string | null;
+                            }[];
+                            message: {
+                                en: string;
+                                uk: string;
+                            };
+                        } | {
+                            /** @constant */
+                            code: "file-accounts";
+                            files: {
+                                accounts: string[];
+                                /** Format: uuid */
+                                fileId: string;
+                                wide: boolean;
                             }[];
                             message: {
                                 en: string;
@@ -24141,7 +24330,7 @@ export interface operations {
                     columns?: {
                         column: number;
                         /** @enum {string} */
-                        role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "ignore" | "category" | "subcategory" | "transfer-flag" | "tags" | "account";
+                        role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "ignore" | "category" | "subcategory" | "transfer-flag" | "tags";
                     }[];
                     /** @enum {string} */
                     dateOrder?: "dmy" | "mdy" | "ymd";
@@ -25361,7 +25550,7 @@ export interface operations {
                             column: number;
                             header?: string;
                             /** @enum {string} */
-                            role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "ignore";
+                            role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "ignore";
                         }[];
                         currency?: {
                             code?: string;
@@ -25416,6 +25605,11 @@ export interface operations {
                         };
                         /** @description The version of the recipe's schema */
                         schemaVersion: number;
+                        sheets?: {
+                            name: string;
+                            /** @enum {string} */
+                            use: "account" | "continuation" | "skip";
+                        }[];
                         sign?: {
                             column?: number;
                             inValues?: string[];
@@ -25464,7 +25658,7 @@ export interface operations {
                                 column: number;
                                 header?: string;
                                 /** @enum {string} */
-                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "ignore";
+                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "ignore";
                             }[];
                             currency?: {
                                 code?: string;
@@ -25519,6 +25713,11 @@ export interface operations {
                             };
                             /** @description The version of the recipe's schema */
                             schemaVersion: number;
+                            sheets?: {
+                                name: string;
+                                /** @enum {string} */
+                                use: "account" | "continuation" | "skip";
+                            }[];
                             sign?: {
                                 column?: number;
                                 inValues?: string[];
@@ -25669,7 +25868,7 @@ export interface operations {
                                 column: number;
                                 header?: string;
                                 /** @enum {string} */
-                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "ignore";
+                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "ignore";
                             }[];
                             currency?: {
                                 code?: string;
@@ -25724,6 +25923,11 @@ export interface operations {
                             };
                             /** @description The version of the recipe's schema */
                             schemaVersion: number;
+                            sheets?: {
+                                name: string;
+                                /** @enum {string} */
+                                use: "account" | "continuation" | "skip";
+                            }[];
                             sign?: {
                                 column?: number;
                                 inValues?: string[];
@@ -25847,7 +26051,7 @@ export interface operations {
                             column: number;
                             header?: string;
                             /** @enum {string} */
-                            role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "ignore";
+                            role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "ignore";
                         }[];
                         currency?: {
                             code?: string;
@@ -25902,6 +26106,11 @@ export interface operations {
                         };
                         /** @description The version of the recipe's schema */
                         schemaVersion: number;
+                        sheets?: {
+                            name: string;
+                            /** @enum {string} */
+                            use: "account" | "continuation" | "skip";
+                        }[];
                         sign?: {
                             column?: number;
                             inValues?: string[];
@@ -25948,7 +26157,7 @@ export interface operations {
                                 column: number;
                                 header?: string;
                                 /** @enum {string} */
-                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "ignore";
+                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "ignore";
                             }[];
                             currency?: {
                                 code?: string;
@@ -26003,6 +26212,11 @@ export interface operations {
                             };
                             /** @description The version of the recipe's schema */
                             schemaVersion: number;
+                            sheets?: {
+                                name: string;
+                                /** @enum {string} */
+                                use: "account" | "continuation" | "skip";
+                            }[];
                             sign?: {
                                 column?: number;
                                 inValues?: string[];
@@ -26364,7 +26578,7 @@ export interface operations {
                                 column: number;
                                 header?: string;
                                 /** @enum {string} */
-                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "ignore";
+                                role: "date" | "value-date" | "amount" | "debit" | "credit" | "balance" | "currency" | "description" | "counterparty" | "reference" | "status" | "fee" | "original-amount" | "original-currency" | "exchange-rate" | "bank-category" | "mcc" | "account" | "ignore";
                             }[];
                             currency?: {
                                 code?: string;
@@ -26419,6 +26633,11 @@ export interface operations {
                             };
                             /** @description The version of the recipe's schema */
                             schemaVersion: number;
+                            sheets?: {
+                                name: string;
+                                /** @enum {string} */
+                                use: "account" | "continuation" | "skip";
+                            }[];
                             sign?: {
                                 column?: number;
                                 inValues?: string[];

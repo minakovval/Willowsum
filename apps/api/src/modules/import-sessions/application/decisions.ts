@@ -1,6 +1,10 @@
 import {
+  ACCOUNT_SOURCES,
+  accountDisplayName,
   bankName,
   USER_ANALYSIS_ROLES,
+  type FileAccount,
+  type FileAccounts,
   type StatementBounds,
   type StatementChecks,
   type UserAnalysisColumn,
@@ -139,7 +143,7 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
   // letters only (every code in the kernel's registry is), so no run of digits from a card or an IBAN passes.
   const code = (value: string) => (/^[A-Z]{3,10}(?:, [A-Z]{3,10}){0,7}$/.test(value) ? value : masked(value));
   const bank = checks.detected?.bank !== undefined ? bankName(checks.detected.bank) : null;
-  const { userColumns, ...rest } = checks;
+  const { userColumns, accounts, ...rest } = checks;
   return {
     ...rest,
     account: {
@@ -177,6 +181,46 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
       : {}),
     // BUD-21 FR 2 (row 243): the worker's answer is not trusted — column numbers and roles only, at most one per column.
     ...userColumnsOf(userColumns),
+    // IMP-15 FR 1, FR 2: the same for the accounts the worker found in a file.
+    ...fileAccountsOf(accounts),
+  };
+}
+
+/** The accounts a file has, as far as the boundary trusts the worker: more than one, the keys it made, names masked. */
+const MAX_FILE_ACCOUNTS = 200;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function fileAccountsOf(given: unknown): { readonly accounts: FileAccounts } | Record<string, never> {
+  const found = given as Partial<FileAccounts> | undefined;
+  if (
+    !found ||
+    !Array.isArray(found.accounts) ||
+    !(ACCOUNT_SOURCES as readonly unknown[]).includes(found.source)
+  )
+    return {};
+  const keys = new Set<string>();
+  const accounts: FileAccount[] = [];
+  for (const a of found.accounts.slice(0, MAX_FILE_ACCOUNTS) as Partial<FileAccount>[]) {
+    if (typeof a?.key !== "string" || !/^a\d{1,3}$/.test(a.key) || keys.has(a.key)) continue;
+    if (!(ACCOUNT_SOURCES as readonly unknown[]).includes(a.source) || typeof a.name !== "string") continue;
+    keys.add(a.key);
+    const p = a.period;
+    accounts.push({
+      key: a.key,
+      name: accountDisplayName(a.name),
+      source: a.source!,
+      currency: typeof a.currency === "string" && /^[A-Z]{3,10}$/.test(a.currency) ? a.currency : null,
+      period: p && DATE.test(p.from) && DATE.test(p.to) ? { from: p.from, to: p.to } : null,
+      rowCount: Number.isInteger(a.rowCount) && a.rowCount! >= 0 ? a.rowCount! : 0,
+    });
+  }
+  if (accounts.length < 2) return {};
+  return {
+    accounts: {
+      source: found.source!,
+      accounts,
+      unassigned: Number.isInteger(found.unassigned) && found.unassigned! >= 0 ? found.unassigned! : 0,
+    },
   };
 }
 
