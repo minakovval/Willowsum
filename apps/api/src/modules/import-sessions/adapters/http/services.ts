@@ -2,7 +2,7 @@ import type { Money } from "@willowsum/domain-kernel";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
-import type { AccountDirectory } from "../../../accounts/index.ts";
+import type { AccountDirectory, FileAccountCreation } from "../../../accounts/index.ts";
 import type { AuditLog } from "../../../audit/index.ts";
 import { PARSE_ENGINE_VERSION } from "../../../file-parsers/index.ts";
 import type { SpaceKeys } from "../../../household/index.ts";
@@ -136,6 +136,11 @@ export interface ParseServices {
  */
 export interface ApplyServices {
   readonly transactions: ImportedTransactions;
+  /**
+   * IMP-08@main-flows FR 8 (G3): module accounts' `FileAccountCreation` — «Створити рахунок» makes the account when the
+   * batch is applied. Omitted: a batch with such a decision answers 500 at the apply.
+   */
+  readonly accounts?: Pick<FileAccountCreation, "create">;
   /**
    * BUD-14@PoC FR 19: module categorization's `ImportMerchants` (by shape) — a file without a counterparty column gets
    * each row's merchant from its description, by the rule of the history derivation. Omitted — none.

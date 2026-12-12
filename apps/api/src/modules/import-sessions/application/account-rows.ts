@@ -1,3 +1,4 @@
+import { OWN_ACCOUNT } from "./created-accounts.ts";
 import type { Decided, FileAccountAction, FileReview } from "./review.ts";
 
 /**
@@ -44,9 +45,12 @@ export function accountRows(
   for (const f of reviews) {
     const found = f.checks.accounts;
     if (!found) {
+      // IMP-08@main-flows FR 8 (G3): the file's one account — the person's decision on it, once there is one.
+      const d = at.get(`file-account:${f.batchFileId}:${OWN_ACCOUNT}`);
+      const decided = d?.kind === "file-account" ? d : null;
       rows.push({
         parts: [{ fileId: f.batchFileId, key: null }],
-        name: f.checks.detected?.mask ?? null,
+        name: decided?.action === "create" ? (decided.name ?? null) : (f.checks.detected?.mask ?? null),
         source: "statement",
         currency: f.checks.currency,
         period:
@@ -54,8 +58,8 @@ export function accountRows(
             ? { from: f.checks.bounds.start, to: f.checks.bounds.end }
             : null,
         rowCount: null,
-        decision: null,
-        accountId: f.accountId,
+        decision: decided?.action ?? null,
+        accountId: decided?.action === "existing" ? (decided.accountId ?? null) : f.accountId,
         into: null,
         awaitsConfirmation: false,
       });

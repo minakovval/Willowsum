@@ -401,6 +401,8 @@ export async function createAccount(
     /** FIN-01@main-flows FR 2: the account is made for the transactions of a file — source `import`. */
     readonly fromFile?: boolean | null | undefined;
   },
+  /** IMP-08@main-flows FR 8 (G3): the id the account is made under, so a retry of the same step finds it. */
+  accountId?: string,
 ): Promise<CreateResult> {
   const checked = checkForm(input, await deps.today(caller.householdId));
   if ("issues" in checked) return { kind: "invalid", issues: checked.issues };
@@ -417,7 +419,7 @@ export async function createAccount(
   if (duplicate) return { kind: "duplicate", duplicate };
 
   const account: StoredAccount = {
-    id: deps.newId(),
+    id: accountId ?? deps.newId(),
     kind: draft.kind,
     name: draft.name,
     institutionName: draft.institution?.name ?? null,
@@ -491,6 +493,22 @@ export async function createAccount(
   };
   await tx.enqueueHandOff(householdId, handOff, account.id);
   return { kind: "created", accountId: account.id, handOff, created: { account, subaccounts, owner } };
+}
+
+/**
+ * IMP-08@main-flows FR 8 (G3, module import-sessions' apply): the account the batch's «Створити рахунок» makes, under
+ * the id the batch derived for it, idempotent: an account with that id is the one an earlier try made (`exists`; its
+ * hand-off job is in the queue already), nothing more is written. Source `import`, the balance not given yet.
+ */
+export async function createFileAccount(
+  deps: AccountsDeps,
+  tx: AccountsTx,
+  caller: Caller,
+  input: NewAccountInput & { readonly id: string },
+): Promise<CreateResult | { readonly kind: "exists"; readonly accountId: string }> {
+  await tx.lockCreations(caller.householdId);
+  if (await tx.account(caller.householdId, input.id)) return { kind: "exists", accountId: input.id };
+  return createAccount(deps, tx, caller, { ...input, fromFile: true }, input.id);
 }
 
 /** An account as the API answers it: the number only by its last 4 characters (FIN-01 AC7). */

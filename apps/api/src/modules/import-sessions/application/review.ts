@@ -9,6 +9,7 @@ import {
   type StatementChecks,
 } from "../../file-parsers/index.ts";
 import type { FileChecks } from "./account-balances.ts";
+import { createdAccountId, OWN_ACCOUNT } from "./created-accounts.ts";
 
 /**
  * The batch's review of its statements (IMP-05@PoC FR 2–4, FR 7, FR 10, FR 11; AC1, AC3, AC6–AC9): each file's checks
@@ -56,7 +57,9 @@ export type DecisionInput =
   /**
    * IMP-15@main-flows FR 3 (G2 part 2): the decision on one account of a file with several (`FileAccount.key`):
    * «Це мій наявний» (`existing`, with the space's account), «Додати до іншого…» (`merge`, into another account of the
-   * file that is `existing`) or «Пропустити» (`skip`). «Створити рахунок» is the accounts' own route, then `existing`.
+   * file that is `existing` or `create`) or «Пропустити» (`skip`). IMP-08@main-flows FR 8 (G3): «Створити рахунок»
+   * (`create`) is a decision too — the apply makes the account (nothing before it). The only account of a file with no
+   * list of accounts has the key `own`.
    */
   | {
       readonly kind: "file-account";
@@ -65,8 +68,13 @@ export type DecisionInput =
       readonly action: FileAccountAction;
       readonly accountId?: string;
       readonly into?: string;
-      /** FR 7 (the wide format's column only): the account's name as the person renamed it. */
+      /**
+       * FR 7 (the wide format's column): the account's name as the person renamed it; IMP-08@main-flows FR 8 (G3) with
+       * `create`: the name the account is made under (a file's own: required).
+       */
       readonly name?: string;
+      /** IMP-08@main-flows FR 8 (G3), with `create`: the currency the account is made in; absent — the file's. */
+      readonly currency?: string;
     }
   /**
    * IMP-15@main-flows FR 7 (G2 part 3): «Підтвердити рахунки» — the person has looked at the accounts the columns of a
@@ -74,7 +82,7 @@ export type DecisionInput =
    */
   | { readonly kind: "file-accounts-confirm"; readonly fileId: string };
 
-export const FILE_ACCOUNT_ACTIONS = ["existing", "merge", "skip"] as const;
+export const FILE_ACCOUNT_ACTIONS = ["existing", "merge", "skip", "create"] as const;
 export type FileAccountAction = (typeof FILE_ACCOUNT_ACTIONS)[number];
 
 /** A stored decision: a reading keeps the chosen decimal separator too (for «застосувати до файлу»). */
@@ -145,7 +153,10 @@ export type DecisionIssue =
   /** IMP-15 FR 3: the account is not one of the space's open accounts (another space's, unknown or closed: one answer). */
   | "UNKNOWN_ACCOUNT"
   /** The row, the reading, the flag or the question is not in the file's checks. */
-  | "NOT_IN_CHECKS";
+  | "NOT_IN_CHECKS"
+  /** IMP-08@main-flows FR 8: «Створити рахунок» has no name (a file's own account) or no currency to be made in. */
+  | "ACCOUNT_NAME_REQUIRED"
+  | "ACCOUNT_CURRENCY_REQUIRED";
 
 export class DecisionRefused extends Error {
   readonly issue: DecisionIssue;
@@ -212,10 +223,23 @@ export function checkDecision(
         : refuse();
     case "file-account": {
       const found = file!.checks.accounts;
-      if (!found || !found.accounts.some((a) => a.key === d.account)) return refuse();
+      const listed = found?.accounts.find((a) => a.key === d.account);
+      // The key of the file's own account only for a file that has no list (and none bound to an account yet).
+      const own = d.account === OWN_ACCOUNT && !found && file!.accountId === null;
+      if (!listed && !own) return refuse();
       // FR 7: only a column of the wide format can be renamed; the name is text as the person wrote it, cut and tidied.
-      const name = found.source === "wide" && d.name !== undefined ? tidyName(d.name) : "";
+      const name =
+        (found?.source === "wide" || d.action === "create") && d.name !== undefined ? tidyName(d.name) : "";
       const named = name === "" ? {} : { name };
+      if (d.action === "create") {
+        // IMP-08@main-flows FR 8 (G3): the name and the currency the account is made under are fixed here, from the
+        // person's or the file's, so the apply needs nothing else.
+        const made = name || listed?.name || "";
+        if (made === "") return refuse("ACCOUNT_NAME_REQUIRED");
+        const currency = d.currency ?? listed?.currency ?? file!.checks.currency ?? null;
+        if (currency === null) return refuse("ACCOUNT_CURRENCY_REQUIRED");
+        return { kind: d.kind, fileId: d.fileId, account: d.account, action: "create", name: made, currency };
+      }
       if (d.action === "existing")
         return d.accountId
           ? {
@@ -228,7 +252,10 @@ export function checkDecision(
             }
           : refuse();
       if (d.action === "merge")
-        return d.into !== undefined && d.into !== d.account && found.accounts.some((a) => a.key === d.into)
+        return listed &&
+          d.into !== undefined &&
+          d.into !== d.account &&
+          found!.accounts.some((a) => a.key === d.into)
           ? { kind: d.kind, fileId: d.fileId, account: d.account, action: d.action, into: d.into, ...named }
           : refuse();
       return { kind: d.kind, fileId: d.fileId, account: d.account, action: "skip" };
@@ -365,6 +392,11 @@ export interface FilePlan {
    */
   readonly accounts?: readonly { readonly key: string; readonly accountId: string | null }[];
   /**
+   * IMP-08@main-flows FR 8 (G3): the account of a file that had none bound, as the person decided — the space's own
+   * («Це мій наявний») or the one the apply makes («Створити рахунок», its derived id); absent — the file's bound one.
+   */
+  readonly ownAccountId?: string;
+  /**
    * IMP-15 FR 4 (set by the apply for each part of such a file, never by `readiness`): the keys of the accounts the
    * file's other parts take, and whether this part is the one that counts the rows no part takes — so the parts'
    * `excluded` add up to each row once.
@@ -446,6 +478,7 @@ function dispositionsAt(f: FileReview, at: ReadonlyMap<string, StoredDecision>):
  * wide format's columns until the person confirms the accounts, a «додати до іншого» whose target is not an «наявний».
  */
 function fileAccountPlan(
+  batchId: string,
   fileId: string,
   found: NonNullable<StatementChecks["accounts"]>,
   at: ReadonlyMap<string, StoredDecision>,
@@ -459,17 +492,30 @@ function fileAccountPlan(
   };
   const plan: { key: string; accountId: string | null }[] = [];
   const open: string[] = [];
+  // Where one decision goes: «наявний» — its account, «створити» — the account the apply makes (its derived id),
+  // «пропустити» — nowhere; undefined — not a place yet.
+  const placeOf = (key: string, d: ReturnType<typeof decisionOf>): string | null | undefined => {
+    if (d?.action === "existing" && d.accountId) return d.accountId;
+    if (d?.action === "create") return createdAccountId(batchId, fileId, key);
+    if (d?.action === "skip") return null;
+    return undefined;
+  };
   for (const { key } of found.accounts) {
     const d = decisionOf(key);
-    const target = d?.action === "merge" && d.into !== undefined ? decisionOf(d.into) : null;
-    if (d?.action === "existing" && d.accountId) plan.push({ key, accountId: d.accountId });
-    else if (d?.action === "skip") plan.push({ key, accountId: null });
-    else if (target?.action === "existing" && target.accountId)
-      plan.push({ key, accountId: target.accountId });
-    else if (target?.action === "skip") plan.push({ key, accountId: null });
-    else open.push(key);
+    const into = d?.action === "merge" && d.into !== undefined ? d.into : null;
+    const place = into === null ? placeOf(key, d) : placeOf(into, decisionOf(into));
+    if (place === undefined) open.push(key);
+    else plan.push({ key, accountId: place });
   }
   return { plan, open };
+}
+
+/** The account a file with none bound goes to by the person's decision on its `own` account; null — no decision yet. */
+export function ownAccountOf(f: FileReview, at: ReadonlyMap<string, StoredDecision>): string | null {
+  const d = at.get(`file-account:${f.batchFileId}:${OWN_ACCOUNT}`);
+  if (d?.kind !== "file-account") return null;
+  if (d.action === "existing") return d.accountId ?? null;
+  return d.action === "create" ? createdAccountId(f.batchId, f.batchFileId, OWN_ACCOUNT) : null;
 }
 
 /**
@@ -492,10 +538,13 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
     const { group, disposition, amountRows } = dispositionsAt(f, at);
 
     // IMP-15 FR 3: a file with several accounts needs a decision for each; its own account is not asked for.
-    const several = checks.accounts ? fileAccountPlan(id, checks.accounts, at) : null;
+    const several = checks.accounts ? fileAccountPlan(f.batchId, id, checks.accounts, at) : null;
 
     // FR 4, AC3; a file with no account yet is never applied: the account is chosen first (`missing`).
-    if (several) {
+    // IMP-08@main-flows FR 8 (G3): a file with no account of its own yet goes where the person decided («Це мій
+    // наявний» or «Створити рахунок»).
+    const own = several || f.accountId !== null ? null : ownAccountOf(f, at);
+    if (several || own !== null) {
       // Decided above.
     } else if (f.accountId === null)
       accounts.push({ fileId: id, missing: true, reasons: [], suggestedAccountId: f.suggestedAccountId });
@@ -598,6 +647,7 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
       },
       openFlags: open.filter((flag) => flag.code !== "checksum-mismatch").map((flag) => flag.code),
       ...(several ? { accounts: several.plan } : {}),
+      ...(own !== null ? { ownAccountId: own } : {}),
     });
   }
 
