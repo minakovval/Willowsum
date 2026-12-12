@@ -241,12 +241,12 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     expect(objectsOf(space.householdId)).toHaveLength(1);
   });
 
-  it("IMP-01@PoC FR 6, EC1, AC2: every file rejected — the first reason with its code, the batch «не вдалося розібрати»; the row ceiling's text advises splitting, no plan", async () => {
+  it("IMP-01@PoC FR 6, EC1, AC2, IMP-19@main-flows AC3: every file rejected — the first reason with its code, the batch «не вдалося розібрати»; the row ceiling's text advises splitting, no plan", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const rows = [
       STATEMENT_ROWS[0]!,
-      ...Array.from({ length: 25_000 }, (_, i) => ["2026-10-01", String(i), "x"]),
+      ...Array.from({ length: 100_000 }, (_, i) => ["2026-10-01", String(i), "x"]),
     ];
     const res = await upload(space, batchId, [
       { name: "big.csv", bytes: csv(rows) },
@@ -256,9 +256,9 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     expect(res.statusCode).not.toBe(402);
     expect(res.json()).toMatchObject({
       code: "FILE_REJECTED",
-      rejection: { code: "TOO_MANY_ROWS", ceiling: { name: "rows", limit: 20_000 } },
+      rejection: { code: "TOO_MANY_ROWS", ceiling: { name: "rows", limit: 100_000 } },
     });
-    expect(res.json().detail).toMatch(/20,000 rows.*Split the file/);
+    expect(res.json().detail).toMatch(/100,000 rows.*Split the file/);
     expect(res.json().detail).not.toMatch(/plan/i);
     const batch = (await call(space, "GET", `/v1/import/batches/${batchId}`)).json();
     expect(batch).toMatchObject({ state: "failed", files: { accepted: 0, rejected: 2 } });
@@ -273,11 +273,11 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     );
   });
 
-  it("IMP-19@PoC AC1, FR 3: a 30 MB file is refused with 413 — never 402 — naming the 25 MB ceiling, the file's size and advice to split; nothing is stored", async () => {
+  it("IMP-19@PoC AC1, FR 3, IMP-19@main-flows AC2, FR 3: a 101 MB file is refused with 413 — never 402 — naming the 100 MB ceiling, the file's size and advice to split; nothing is stored", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const res = await upload(space, batchId, [
-      { name: "big.csv", bytes: Buffer.alloc(30 * 1024 * 1024, 0x41) },
+      { name: "big.csv", bytes: Buffer.alloc(101 * 1024 * 1024, 0x41) },
     ]);
     expect(res.statusCode).toBe(413);
     expect(res.statusCode).not.toBe(402);
@@ -285,12 +285,12 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
       code: "FILE_TOO_LARGE",
       rejection: {
         code: "FILE_TOO_LARGE",
-        ceiling: { name: "fileBytes", limit: 25 * 1024 * 1024 },
-        sizeBytes: 30 * 1024 * 1024,
+        ceiling: { name: "fileBytes", limit: 100 * 1024 * 1024 },
+        sizeBytes: 101 * 1024 * 1024,
       },
     });
     expect(res.json().detail).toMatch(
-      /larger than 25 MB\. Split the file, for example by period.* The file is 30\.0 MB\./,
+      /larger than 100 MB\. Split the file, for example by period.* The file is 101\.0 MB\./,
     );
     expect(res.json().detail).not.toMatch(/plan|upgrade/i);
     expect(JSON.stringify(res.json())).not.toMatch(/\/billing|\/plans/);

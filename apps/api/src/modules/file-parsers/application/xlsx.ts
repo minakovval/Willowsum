@@ -11,7 +11,7 @@ import { FileTooLargeError, READ_LIMITS } from "./read-limits.ts";
  * The book was checked before it was stored (file-storage: no external links, DOCTYPE, macros, ZIP bounds); here the
  * parts are still bounded, and what cannot be read throws (the parse is refused as damaged).
  */
-const PART_MAX_BYTES = 200 * 1024 * 1024; // file-storage FILE_LIMITS.zipUnpackedBytes
+const PART_MAX_BYTES = 200 * 1024 * 1024; // one part; below file-storage's FILE_LIMITS.zipUnpackedBytes (512 MiB for all parts), the parse's own bound
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04] as const;
 
 export class ExcelReadError extends Error {

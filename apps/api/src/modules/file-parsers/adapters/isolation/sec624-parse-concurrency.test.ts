@@ -9,8 +9,8 @@ const slow = new URL("../../../../../test/fixtures/file-storage/slow-worker.ts",
 const file = new TextEncoder().encode("Дата;Сума\n01.03.2026;1,00\n");
 
 describe("IMP-01@PoC FR 13: the parse workers at a time are limited", () => {
-  it("IMP-01@PoC FR 13: with one turn, two parses run one after the other; the default is two at a time", async () => {
-    expect(PARSE_LIMITS.concurrent).toBe(2);
+  it("IMP-01@PoC FR 13: with one turn, two parses run one after the other; the default is one at a time per process (2 GiB heap each; owner, 2026-12-12, #1612)", async () => {
+    expect(PARSE_LIMITS.concurrent).toBe(1);
     const one = isolatedStatementParser({ workerUrl: slow, concurrent: 1 });
     const started = performance.now();
     await Promise.all([one.parse(file), one.parse(file)]);

@@ -20,7 +20,7 @@ export interface RejectedCase {
   readonly label: string;
   readonly bytes: Buffer;
   readonly fileName: string;
-  /** A declared request length instead of the file's own (the request over 150 MiB). */
+  /** A declared request length instead of the file's own (the request over 600 MiB). */
   readonly declared?: number;
   readonly code: RejectionCode;
 }
@@ -69,9 +69,9 @@ export function rejectedFiles(): RejectedCase[] {
       code: "ENCRYPTED",
     },
     {
-      label: "ZIP over 200 MiB unpacked",
+      label: "ZIP over 512 MiB unpacked",
       bytes: xlsx({
-        extraParts: Array.from({ length: 26 }, (_, i) => ({ name: `xl/media/p${i}.xml`, data: runs })),
+        extraParts: Array.from({ length: 66 }, (_, i) => ({ name: `xl/media/p${i}.xml`, data: runs })),
       }),
       fileName: "a.xlsx",
       code: "ARCHIVE_LIMIT",
@@ -89,10 +89,10 @@ export function rejectedFiles(): RejectedCase[] {
       code: "ARCHIVE_LIMIT",
     },
     {
-      label: "request over 150 MiB",
+      label: "request over 600 MiB",
       bytes: csv(),
       fileName: "a.csv",
-      declared: 150 * 1024 * 1024 + 1,
+      declared: 600 * 1024 * 1024 + 1,
       code: "REQUEST_TOO_LARGE",
     },
   ];
