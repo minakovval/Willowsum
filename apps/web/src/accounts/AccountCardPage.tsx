@@ -43,6 +43,7 @@ import { StatementMarks } from "./StatementMark.tsx";
 import { SetOpeningBalanceDialog } from "./SetOpeningBalanceDialog.tsx";
 import { UpdateBalanceDialog } from "./UpdateBalanceDialog.tsx";
 import { filteredTransactionsPath } from "../transactions/filters.ts";
+import { shownAmount, shownName } from "../transactions/shown.ts";
 import "./accounts.css";
 import "./account-card.css";
 import { WithSpaceToday } from "../space/today.tsx";
@@ -544,14 +545,16 @@ function TransactionsCard({ accountId }: { accountId: string }) {
             {state.data.rows.map(({ item, category }) => (
               <TransactionRow
                 key={item.id}
-                merchant={item.counterparty ?? t("accountCard.tx.noCounterparty")}
+                merchant={shownName(item, t("accountCard.tx.noCounterparty"))}
                 date={item.date}
                 category={
                   category
                     ? { name: category.name, icon: isIconName(category.icon) ? category.icon : undefined }
                     : null
                 }
-                amount={{ value: item.amount.amount, currency: item.amount.currency }}
+                amount={shownAmount(item).amount}
+                secondaryAmount={shownAmount(item).secondary}
+                noRate={shownAmount(item).noRate}
                 pending={item.status === "pending"}
                 transfer={item.transfer !== null}
                 split={item.split !== null}

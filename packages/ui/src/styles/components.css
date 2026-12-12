@@ -2965,6 +2965,13 @@ button.ws-stepper-step[aria-disabled="true"] {
   white-space: nowrap;
 }
 
+/* FIN-03@PoC FR 13 (E-2): the smaller line under the main amount — the own-currency amount or «немає курсу». */
+.ws-row-money-sub {
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
+  white-space: nowrap;
+}
+
 .ws-row-money button,
 .ws-row-money [tabindex] {
   pointer-events: auto;
