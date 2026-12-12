@@ -160,10 +160,11 @@ export function applicationsTx(q: HouseholdQueryRunner): ApplicationTx &
         ],
       );
     },
-    async replaceSkipped(batchId, batchFileId, rows) {
+    async replaceSkipped(batchId, batchFileId, rows, accountId) {
       await q.query(
-        `DELETE FROM skipped_rows WHERE household_id = $1 AND batch_id = $2 AND batch_file_id = $3`,
-        [h, batchId, batchFileId],
+        `DELETE FROM skipped_rows WHERE household_id = $1 AND batch_id = $2 AND batch_file_id = $3
+           AND ($4::uuid IS NULL OR account_id = $4::uuid)`,
+        [h, batchId, batchFileId, accountId ?? null],
       );
       if (rows.length === 0) return;
       await q.query(

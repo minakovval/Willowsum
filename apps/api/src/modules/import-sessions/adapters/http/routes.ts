@@ -31,11 +31,13 @@ import {
   ApplyNotReady,
   ApplyRowsRefused,
   ApplyTooLarge,
+  accountRows,
   ApplyUnsupported,
   BALANCE_CHOICES,
   decide,
   DecisionRefused,
   DECISIONS_PER_REQUEST,
+  FILE_ACCOUNT_ACTIONS,
   decisionsOf,
   DATE_ORDER_CHOICES,
   GROUP_ACTIONS,
@@ -571,6 +573,18 @@ const decisionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("flag"), fileId: fileId.nullable(), code: z.enum(FLAG_CODES) }),
   z.strictObject({ kind: z.literal("account"), fileId }),
   z.strictObject({ kind: z.literal("balance"), fileId, choice: z.enum(BALANCE_CHOICES) }),
+  // IMP-15 FR 3: `account` is a key of the file's accounts (`a0`, `a1`…); `accountId` only with «existing», `into` with «merge».
+  z.strictObject({
+    kind: z.literal("file-account"),
+    fileId,
+    account: z.string().regex(/^a\d{1,3}$/),
+    action: z.enum(FILE_ACCOUNT_ACTIONS),
+    accountId: z.uuid().optional(),
+    into: z
+      .string()
+      .regex(/^a\d{1,3}$/)
+      .optional(),
+  }),
 ]);
 const decidedSchema = z.object({
   decision: decisionSchema,
@@ -622,8 +636,16 @@ export const decideImportBatchRoute = defineRoute({
   },
   handler: async ({ params, body }, ctx) => {
     owner(ctx);
-    const { deps, audit } = importSessionsServices(ctx);
+    const { deps, audit, parse } = importSessionsServices(ctx);
     const { householdId, userId } = ctx.principal;
+    // IMP-15 FR 3: every account id that arrives from the client must be an open account of this space (another
+    // space's, an unknown and a closed one are one answer) — before anything is stored.
+    for (const [i, d] of body.decisions.entries()) {
+      if (d.kind !== "file-account" || d.action !== "existing" || d.accountId === undefined) continue;
+      if (!parse) throw new ApiProblem("INTERNAL");
+      const account = await parse.accounts.postingAccount(householdId, d.accountId);
+      if (account?.status !== "active") throw refusal(new DecisionRefused("UNKNOWN_ACCOUNT", i));
+    }
     const { result, handOffs, version } = await guarded(() =>
       inSpace(ctx, async (q) => {
         const tx = batchesTx(q);
@@ -699,6 +721,19 @@ const refusalSchema = z.discriminatedUnion("code", [
     ),
   }),
   z.object({
+    code: z.literal("file-accounts"),
+    message,
+    files: z.array(
+      z.object({
+        fileId: z.uuid(),
+        /** The keys of the file's accounts with no decision (`a0`…). */
+        accounts: z.array(z.string()),
+        /** The columns of the wide format: confirmed by the step of their own, not by a decision. */
+        wide: z.boolean(),
+      }),
+    ),
+  }),
+  z.object({
     code: z.literal("clarifications"),
     message,
     files: z.array(z.object({ ...rowsLeft, dateOrder: z.boolean() })),
@@ -763,6 +798,49 @@ export const importBatchReadinessRoute = defineRoute({
         history: { ...history.get(f.fileId)! },
       })),
     };
+  },
+});
+
+const accountRowSchema = z.object({
+  parts: z.array(z.object({ fileId: z.uuid(), key: z.string().nullable() })),
+  name: z.string().nullable(),
+  /** «колонка» for an account column and for the columns of the wide format (AC7); «виписка» — a file's own account. */
+  source: z.enum(["column", "sheet", "block", "statement"]),
+  currency: z.string().nullable(),
+  period: z.object({ from: z.string(), to: z.string() }).nullable(),
+  rowCount: z.number().int().nullable(),
+  decision: z.enum(FILE_ACCOUNT_ACTIONS).nullable(),
+  accountId: z.uuid().nullable(),
+  into: z.string().nullable(),
+  awaitsConfirmation: z.boolean(),
+});
+
+export const listImportAccountsRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/import/batches/{batchId}/accounts",
+  operationId: "listImportBatchAccounts",
+  summary:
+    "The rows of the «Рахунки» step (IMP-15 FR 2, FR 3): each account of each file with its source (колонка, аркуш, блок, виписка), currency, period, row count and decision; the same account of several files is one row",
+  access: READ,
+  request: { params: batchParams },
+  problems: ["BATCH_STATE_CONFLICT"],
+  response: {
+    status: 200,
+    description: "The step's rows",
+    schema: z.object({ accounts: z.array(accountRowSchema) }),
+  },
+  handler: async ({ params }, ctx) => {
+    owner(ctx);
+    importSessionsServices(ctx);
+    const r = await guarded(() =>
+      inSpace(ctx, async (q) => {
+        const tx = batchesTx(q);
+        const { reviews } = await readinessOf(tx, params.batchId);
+        return accountRows(reviews, await tx.decisions(params.batchId));
+      }),
+    );
+    return { accounts: r.map((a) => ({ ...a, parts: a.parts.map((p) => ({ ...p })) })) };
   },
 });
 
@@ -1533,6 +1611,7 @@ export const importSessionsRoutes = [
   openImportOriginalRoute,
   decideImportBatchRoute,
   listImportDecisionsRoute,
+  listImportAccountsRoute,
   importBatchReadinessRoute,
   parseImportBatchRoute,
   getImportBatchParseRoute,

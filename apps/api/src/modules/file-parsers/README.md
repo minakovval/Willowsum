@@ -196,7 +196,13 @@ IMP-06@PoC v2 FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 рахунку з валютою із заголовка й періодом; нічого не створює, підтвердження — наступна частина) і аркуші (`planSheets`: аркуші
 років і місяців з однаковими колонками — одна таблиця, аркуш без операцій пропускається з причиною). Значення сум —
 десятковий текст (`normalizeAmount`), без чисел з плаваючою комою. `application/workbook-accounts.ts` читає аркуші книги
-(лише у воркері). У публічний інтерфейс і маршрути розпізнавання потрапить з частиною 2 (рахунок на рівні рядка в import-sessions).
+(лише у воркері).
+
+Кілька рахунків у файлі, частина 2 (IMP-15@main-flows FR 2, FR 3; IMP-06@main-flows FR 1): `readFileAccounts` (`domain/file-accounts.ts`)
+перетворює розпізнавання на підсумок `StatementChecks.accounts` (`FileAccounts`: ключ `a0`…, ім'я — число IBAN чи картки маскується
+(`accountDisplayName`), джерело, валюта, період, рядків) і мітку `StatementEvent.account` для кожного рядка; без другого рахунку
+підсумку немає. Широкий формат лише перелічується, рядки не позначаються. Роль колонки `account` (рецепт, `ParseRules.columns`)
+називає колонку рахунку; без неї шукає рушій. Публічне: `ACCOUNT_SOURCES`, `accountDisplayName`, типи `FileAccount`, `FileAccounts`.
 
 ## Тести
 
@@ -212,3 +218,4 @@ IMP-06@PoC v2 FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 `application/bud21-statement-history.test.ts` (файл історії в майстрі виписок),
 `application/imp08-original-page.test.ts`, `adapters/isolation/imp08-original-worker.test.ts` (оригінал для панелі кроку перевірки).
 `domain/imp15-multi-account.test.ts`, `application/imp15-workbook-accounts.test.ts` (IMP-15 частина 1: колонка, блок, широкий формат, аркуші).
+`application/imp15-file-accounts.test.ts` (IMP-15 частина 2: мітка рядка, роль «рахунок», широкий формат, маска).

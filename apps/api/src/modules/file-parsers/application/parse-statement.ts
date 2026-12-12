@@ -12,6 +12,7 @@ import {
   type AccountBindingKind,
   type AccountMatch,
   readEvents,
+  readFileAccounts,
   readFeeBasis,
   withFeeBasis,
   type StatementAnalysis,
@@ -140,7 +141,29 @@ export function parseStatement(
   const { figures, debt } = card;
   // IMP-02 FR 5 (#698): whether the amounts include their fees; the checks count what the account moved.
   const feeReading = readFeeBasis(card.events, figures, analysis);
-  const events = withFeeBasis(card.events, feeReading);
+  const read2 = withFeeBasis(card.events, feeReading);
+  // IMP-15 FR 1, FR 2: several accounts in the table — each row is tagged with its account (the recipe's role «рахунок»
+  // names the column; else the engine looks). The wide format tags no row: the columns are only proposed (FR 6).
+  const multi = readFileAccounts(
+    rows,
+    headerRow,
+    analysis.columns.find((c) => c.role.chosen.value === "account")?.column,
+    analysis.columns.some(
+      (c) =>
+        ["amount", "debit", "credit", "balance"].includes(c.role.chosen.value) &&
+        c.role.evidence.some((e) => e.code === "header-word"),
+    ),
+  );
+  const events =
+    multi.byRow.size === 0
+      ? read2
+      : {
+          ...read2,
+          events: read2.events.map((e) => {
+            const account = multi.byRow.get(e.row - 1);
+            return account === undefined ? e : { ...e, account };
+          }),
+        };
   const preamble = rows.slice(firstRow, headerRow ?? firstRow);
   const account = binding ? matchAccount(preamble, binding.by, binding.value) : null;
   const checks = reviewStatement({
@@ -163,7 +186,12 @@ export function parseStatement(
     analysis,
     events,
     account,
-    checks: { ...checks, detected, ...(userColumns.length > 0 ? { userColumns } : {}) },
+    checks: {
+      ...checks,
+      detected,
+      ...(userColumns.length > 0 ? { userColumns } : {}),
+      ...(multi.summary ? { accounts: multi.summary } : {}),
+    },
     recipe: rules
       ? recipeReport(
           rules,

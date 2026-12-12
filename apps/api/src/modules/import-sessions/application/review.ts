@@ -51,7 +51,23 @@ export type DecisionInput =
   | { readonly kind: "flag"; readonly fileId: string | null; readonly code: BatchFlagCode }
   /** FR 4, AC3: «Так, це правильний рахунок». */
   | { readonly kind: "account"; readonly fileId: string }
-  | { readonly kind: "balance"; readonly fileId: string; readonly choice: BalanceChoice };
+  | { readonly kind: "balance"; readonly fileId: string; readonly choice: BalanceChoice }
+  /**
+   * IMP-15@main-flows FR 3 (G2 part 2): the decision on one account of a file with several (`FileAccount.key`):
+   * «Це мій наявний» (`existing`, with the space's account), «Додати до іншого…» (`merge`, into another account of the
+   * file that is `existing`) or «Пропустити» (`skip`). «Створити рахунок» is the accounts' own route, then `existing`.
+   */
+  | {
+      readonly kind: "file-account";
+      readonly fileId: string;
+      readonly account: string;
+      readonly action: FileAccountAction;
+      readonly accountId?: string;
+      readonly into?: string;
+    };
+
+export const FILE_ACCOUNT_ACTIONS = ["existing", "merge", "skip"] as const;
+export type FileAccountAction = (typeof FILE_ACCOUNT_ACTIONS)[number];
 
 /** A stored decision: a reading keeps the chosen decimal separator too (for «застосувати до файлу»). */
 export type StoredDecision =
@@ -105,6 +121,8 @@ export function slotOf(d: DecisionInput): string {
       return `account:${scope}`;
     case "balance":
       return `balance:${scope}`;
+    case "file-account":
+      return `file-account:${scope}:${d.account}`;
   }
 }
 
@@ -114,6 +132,8 @@ export type DecisionIssue =
   | "READING_TOO_PRECISE"
   /** The file is not one of the batch's checked files. */
   | "UNKNOWN_FILE"
+  /** IMP-15 FR 3: the account is not one of the space's open accounts (another space's, unknown or closed: one answer). */
+  | "UNKNOWN_ACCOUNT"
   /** The row, the reading, the flag or the question is not in the file's checks. */
   | "NOT_IN_CHECKS";
 
@@ -176,17 +196,37 @@ export function checkDecision(
       return file!.checks.account.status === "mismatch" ? d : refuse();
     case "balance":
       return file!.checks.flags.some((x) => x.code === "checksum-mismatch") ? d : refuse();
+    case "file-account": {
+      const found = file!.checks.accounts;
+      // The wide format's columns are confirmed by the step of its own (FR 7), never by these decisions.
+      if (!found || found.source === "wide" || !found.accounts.some((a) => a.key === d.account))
+        return refuse();
+      if (d.action === "existing")
+        return d.accountId ? { ...d, accountId: d.accountId.toLowerCase() } : refuse();
+      if (d.action === "merge")
+        return d.into !== undefined && d.into !== d.account && found.accounts.some((a) => a.key === d.into)
+          ? d
+          : refuse();
+      return { kind: d.kind, fileId: d.fileId, account: d.account, action: "skip" };
+    }
   }
 }
 
 // ——— Readiness (FR 11) ———
 
-export const READINESS_CODES = ["confirm-account", "clarifications", "review-rows", "flags"] as const;
+export const READINESS_CODES = [
+  "confirm-account",
+  "file-accounts",
+  "clarifications",
+  "review-rows",
+  "flags",
+] as const;
 export type ReadinessCode = (typeof READINESS_CODES)[number];
 
 /** FR 11: the explanation of each refusal. */
 export const READINESS_MESSAGES: Readonly<Record<ReadinessCode, { uk: string; en: string }>> = {
   "confirm-account": { uk: "Підтвердіть рахунок", en: "Confirm the account" },
+  "file-accounts": { uk: "Визначте рахунки файлу", en: "Decide the file's accounts" },
   clarifications: { uk: "Потрібні уточнення", en: "Clarifications needed" },
   "review-rows": { uk: "Потрібен перегляд рядків", en: "Rows need review" },
   flags: { uk: "Не підтверджені позначки", en: "Flags not confirmed" },
@@ -214,6 +254,15 @@ export type Refusal =
       }[];
     }
   | {
+      /** IMP-15 FR 3, FR 7: accounts of a file with several that have no decision yet (the wide format's: always). */
+      readonly code: "file-accounts";
+      readonly files: readonly {
+        readonly fileId: string;
+        readonly accounts: readonly string[];
+        readonly wide: boolean;
+      }[];
+    }
+  | {
       readonly code: "clarifications";
       readonly files: readonly (RowsLeft & { readonly dateOrder: boolean })[];
     }
@@ -238,6 +287,11 @@ export interface FilePlan {
   readonly forced: readonly number[];
   readonly readings: readonly { readonly row: number; readonly value: string }[];
   readonly dateOrder: "dmy" | "mdy" | null;
+  /**
+   * IMP-15 FR 3: for a file with several accounts, where each goes (`accountId` null — skipped); absent — one account,
+   * the file's own.
+   */
+  readonly accounts?: readonly { readonly key: string; readonly accountId: string | null }[];
 }
 
 export interface Readiness {
@@ -309,6 +363,34 @@ function dispositionsAt(f: FileReview, at: ReadonlyMap<string, StoredDecision>):
 }
 
 /**
+ * IMP-15 FR 3, FR 7: where each account of a file with several goes. `open` — the keys with no usable decision: the
+ * wide format's columns always (confirmed by their own step), a «додати до іншого» whose target is not an «наявний».
+ */
+function fileAccountPlan(
+  fileId: string,
+  found: NonNullable<StatementChecks["accounts"]>,
+  at: ReadonlyMap<string, StoredDecision>,
+): { plan: { key: string; accountId: string | null }[]; open: string[] } {
+  const decisionOf = (key: string) => {
+    const d = at.get(`file-account:${fileId}:${key}`);
+    return d?.kind === "file-account" ? d : null;
+  };
+  const plan: { key: string; accountId: string | null }[] = [];
+  const open: string[] = [];
+  for (const { key } of found.accounts) {
+    const d = found.source === "wide" ? null : decisionOf(key);
+    const target = d?.action === "merge" && d.into !== undefined ? decisionOf(d.into) : null;
+    if (d?.action === "existing" && d.accountId) plan.push({ key, accountId: d.accountId });
+    else if (d?.action === "skip") plan.push({ key, accountId: null });
+    else if (target?.action === "existing" && target.accountId)
+      plan.push({ key, accountId: target.accountId });
+    else if (target?.action === "skip") plan.push({ key, accountId: null });
+    else open.push(key);
+  }
+  return { plan, open };
+}
+
+/**
  * FR 11, AC3, AC8, AC9: the batch may be applied only when every file's account is confirmed (FR 4), every
  * clarification answered (FR 7, FR 8), every row whose sign is not confirmed reviewed (FR 5), and every flag confirmed
  * (FR 2: a control-sum mismatch by its balance choice). With no flag, question or unconfirmed row it is ready with no
@@ -320,6 +402,7 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
   const questions: (RowsLeft & { dateOrder: boolean })[] = [];
   const review: RowsLeft[] = [];
   const flagsLeft: Extract<Refusal, { code: "flags" }>["files"][number][] = [];
+  const undecided: Extract<Refusal, { code: "file-accounts" }>["files"][number][] = [];
   const plans: FilePlan[] = [];
   const left = (fileId: string, rows: readonly number[]): RowsLeft => ({
     fileId,
@@ -332,8 +415,15 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
     const { checks } = f;
     const { group, disposition, amountRows } = dispositionsAt(f, at);
 
+    // IMP-15 FR 3: a file with several accounts needs a decision for each; its own account is not asked for.
+    const several = checks.accounts ? fileAccountPlan(id, checks.accounts, at) : null;
+    if (several && several.open.length > 0)
+      undecided.push({ fileId: id, accounts: several.open, wide: checks.accounts!.source === "wide" });
+
     // FR 4, AC3; a file with no account yet is never applied: the account is chosen first (`missing`).
-    if (f.accountId === null)
+    if (several) {
+      // Decided above.
+    } else if (f.accountId === null)
       accounts.push({ fileId: id, missing: true, reasons: [], suggestedAccountId: f.suggestedAccountId });
     else if (checks.account.status === "mismatch" && at.get(`account:${id}`)?.kind !== "account")
       accounts.push({
@@ -406,11 +496,13 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
       forced: by("import-anyway"),
       readings,
       dateOrder,
+      ...(several ? { accounts: several.plan } : {}),
     });
   }
 
   const refusals: Refusal[] = [];
   if (accounts.length > 0) refusals.push({ code: "confirm-account", files: accounts });
+  if (undecided.length > 0) refusals.push({ code: "file-accounts", files: undecided });
   if (questions.length > 0) refusals.push({ code: "clarifications", files: questions });
   if (review.length > 0) refusals.push({ code: "review-rows", files: review });
   if (flagsLeft.length > 0) refusals.push({ code: "flags", files: flagsLeft });

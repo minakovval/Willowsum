@@ -39573,6 +39573,288 @@
         }
       }
     },
+    "/v1/import/batches/{batchId}/accounts": {
+      "get": {
+        "operationId": "listImportBatchAccounts",
+        "summary": "The rows of the «Рахунки» step (IMP-15 FR 2, FR 3): each account of each file with its source (колонка, аркуш, блок, виписка), currency, period, row count and decision; the same account of several files is one row",
+        "tags": [
+          "import-sessions"
+        ],
+        "x-willowsum-access": {
+          "permission": "household.data.read",
+          "feature": "data.import",
+          "flags": [
+            "data.import"
+          ]
+        },
+        "parameters": [
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The step's rows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accounts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "parts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "fileId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "key": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "fileId",
+                                "key"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "column",
+                              "sheet",
+                              "block",
+                              "statement"
+                            ]
+                          },
+                          "currency": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "period": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "from": {
+                                    "type": "string"
+                                  },
+                                  "to": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "from",
+                                  "to"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "rowCount": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "decision": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "existing",
+                                  "merge",
+                                  "skip"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "accountId": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "into": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "awaitsConfirmation": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "parts",
+                          "name",
+                          "source",
+                          "currency",
+                          "period",
+                          "rowCount",
+                          "decision",
+                          "accountId",
+                          "into",
+                          "awaitsConfirmation"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "accounts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (UNAUTHENTICATED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The plan of the space does not include this (PLAN_LIMIT_REACHED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role or scope does not allow this (FORBIDDEN)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The batch's state does not allow this (BATCH_STATE_CONFLICT)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the current one-minute window ends",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any other error, as problem details",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/import/batches/{batchId}/apply": {
       "post": {
         "operationId": "applyImportBatch",
@@ -40349,6 +40631,48 @@
                                   "choice"
                                 ],
                                 "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "file-account"
+                                  },
+                                  "fileId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "account": {
+                                    "type": "string",
+                                    "pattern": "^a\\d{1,3}$"
+                                  },
+                                  "action": {
+                                    "type": "string",
+                                    "enum": [
+                                      "existing",
+                                      "merge",
+                                      "skip"
+                                    ]
+                                  },
+                                  "accountId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "into": {
+                                    "type": "string",
+                                    "pattern": "^a\\d{1,3}$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "fileId",
+                                  "account",
+                                  "action"
+                                ],
+                                "additionalProperties": false
                               }
                             ]
                           },
@@ -40733,6 +41057,48 @@
                             "choice"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "file-account"
+                            },
+                            "fileId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "account": {
+                              "type": "string",
+                              "pattern": "^a\\d{1,3}$"
+                            },
+                            "action": {
+                              "type": "string",
+                              "enum": [
+                                "existing",
+                                "merge",
+                                "skip"
+                              ]
+                            },
+                            "accountId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "into": {
+                              "type": "string",
+                              "pattern": "^a\\d{1,3}$"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "fileId",
+                            "account",
+                            "action"
+                          ],
+                          "additionalProperties": false
                         }
                       ]
                     }
@@ -40988,6 +41354,48 @@
                                   "kind",
                                   "fileId",
                                   "choice"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "file-account"
+                                  },
+                                  "fileId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "account": {
+                                    "type": "string",
+                                    "pattern": "^a\\d{1,3}$"
+                                  },
+                                  "action": {
+                                    "type": "string",
+                                    "enum": [
+                                      "existing",
+                                      "merge",
+                                      "skip"
+                                    ]
+                                  },
+                                  "accountId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  "into": {
+                                    "type": "string",
+                                    "pattern": "^a\\d{1,3}$"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "fileId",
+                                  "account",
+                                  "action"
                                 ],
                                 "additionalProperties": false
                               }
@@ -47569,6 +47977,65 @@
                             "properties": {
                               "code": {
                                 "type": "string",
+                                "const": "file-accounts"
+                              },
+                              "message": {
+                                "type": "object",
+                                "properties": {
+                                  "uk": {
+                                    "type": "string"
+                                  },
+                                  "en": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "uk",
+                                  "en"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "files": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "fileId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    "accounts": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "wide": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "fileId",
+                                    "accounts",
+                                    "wide"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message",
+                              "files"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
                                 "const": "clarifications"
                               },
                               "message": {
@@ -47815,6 +48282,7 @@
                         "type": "string",
                         "enum": [
                           "confirm-account",
+                          "file-accounts",
                           "clarifications",
                           "review-rows",
                           "flags"
@@ -55061,12 +55529,12 @@
                             "exchange-rate",
                             "bank-category",
                             "mcc",
+                            "account",
                             "ignore",
                             "category",
                             "subcategory",
                             "transfer-flag",
-                            "tags",
-                            "account"
+                            "tags"
                           ]
                         }
                       },
@@ -60073,6 +60541,34 @@
                             },
                             "additionalProperties": false
                           },
+                          "sheets": {
+                            "maxItems": 50,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                },
+                                "use": {
+                                  "type": "string",
+                                  "enum": [
+                                    "account",
+                                    "continuation",
+                                    "skip"
+                                  ],
+                                  "x-extensible-enum": true
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "use"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "columns": {
                             "type": "array",
                             "items": {
@@ -60103,6 +60599,7 @@
                                     "exchange-rate",
                                     "bank-category",
                                     "mcc",
+                                    "account",
                                     "ignore"
                                   ],
                                   "x-extensible-enum": true
@@ -60633,6 +61130,34 @@
                           },
                           "additionalProperties": false
                         },
+                        "sheets": {
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "use": {
+                                "type": "string",
+                                "enum": [
+                                  "account",
+                                  "continuation",
+                                  "skip"
+                                ],
+                                "x-extensible-enum": true
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "use"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "columns": {
                           "type": "array",
                           "items": {
@@ -60663,6 +61188,7 @@
                                   "exchange-rate",
                                   "bank-category",
                                   "mcc",
+                                  "account",
                                   "ignore"
                                 ],
                                 "x-extensible-enum": true
@@ -61395,6 +61921,34 @@
                           },
                           "additionalProperties": false
                         },
+                        "sheets": {
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "use": {
+                                "type": "string",
+                                "enum": [
+                                  "account",
+                                  "continuation",
+                                  "skip"
+                                ],
+                                "x-extensible-enum": true
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "use"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "columns": {
                           "type": "array",
                           "items": {
@@ -61425,6 +61979,7 @@
                                   "exchange-rate",
                                   "bank-category",
                                   "mcc",
+                                  "account",
                                   "ignore"
                                 ],
                                 "x-extensible-enum": true
@@ -61941,6 +62496,34 @@
                             },
                             "additionalProperties": false
                           },
+                          "sheets": {
+                            "maxItems": 50,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                },
+                                "use": {
+                                  "type": "string",
+                                  "enum": [
+                                    "account",
+                                    "continuation",
+                                    "skip"
+                                  ],
+                                  "x-extensible-enum": true
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "use"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "columns": {
                             "type": "array",
                             "items": {
@@ -61971,6 +62554,7 @@
                                     "exchange-rate",
                                     "bank-category",
                                     "mcc",
+                                    "account",
                                     "ignore"
                                   ],
                                   "x-extensible-enum": true
@@ -62496,6 +63080,34 @@
                           },
                           "additionalProperties": false
                         },
+                        "sheets": {
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "use": {
+                                "type": "string",
+                                "enum": [
+                                  "account",
+                                  "continuation",
+                                  "skip"
+                                ],
+                                "x-extensible-enum": true
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "use"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "columns": {
                           "type": "array",
                           "items": {
@@ -62526,6 +63138,7 @@
                                   "exchange-rate",
                                   "bank-category",
                                   "mcc",
+                                  "account",
                                   "ignore"
                                 ],
                                 "x-extensible-enum": true
@@ -63332,6 +63945,34 @@
                           },
                           "additionalProperties": false
                         },
+                        "sheets": {
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "use": {
+                                "type": "string",
+                                "enum": [
+                                  "account",
+                                  "continuation",
+                                  "skip"
+                                ],
+                                "x-extensible-enum": true
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "use"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "columns": {
                           "type": "array",
                           "items": {
@@ -63362,6 +64003,7 @@
                                   "exchange-rate",
                                   "bank-category",
                                   "mcc",
+                                  "account",
                                   "ignore"
                                 ],
                                 "x-extensible-enum": true

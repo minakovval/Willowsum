@@ -144,6 +144,11 @@ export interface StatementEvent {
   /** What the user decides on an ambiguous or unknown currency: the mark as printed and the candidates. */
   readonly currencyMark: { readonly text: string; readonly candidates: readonly string[] } | null;
   readonly flags: readonly EventFlag[];
+  /**
+   * IMP-15@main-flows FR 1 (G2 part 2): the key (`a0`, `a1`…, `FileAccount.key`) of the account the row belongs to in a
+   * file with several; absent — the file has one account, or the row is in none (an account column left empty).
+   */
+  readonly account?: string;
 }
 
 export interface StatementOptions {

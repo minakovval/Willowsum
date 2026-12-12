@@ -313,6 +313,16 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 дата), якщо людина не змінила його після (тоді `revert-skipped`), з аудитом `statement.adjustment` / `statement.rollback`.
 Застосування, завершене щоденним відновленням (`recoverStuckApplications`), кроків не створює.
 
+Кілька рахунків у файлі, частина 2 (IMP-15@main-flows FR 2, FR 3, AC7): рядок розбору несе ключ рахунку файлу
+(`StatementEvent.account`), підсумок рахунків лежить у `file_checks.checks.accounts` (без міграції). Рішення `file-account`
+(`existing` / `merge` / `skip`, слот `file-account:<файл>:<ключ>`; маршрут рішень перевіряє кожен `accountId` через
+`accounts.postingAccount`, чужий, невідомий і закритий — 422 `IMPORT_DECISION_INVALID`); готовність відмовляє `file-accounts`,
+доки кожен рахунок без рішення (широкий формат — завжди, до частини 3), і дає `FilePlan.accounts`. Застосування розкладає такий
+файл на частини за цільовим рахунком (`check()`), `fileRows` лишає рядки лише власних рахунків, `replaceSkipped` стирає пропущені
+рядки лише цього рахунку. `GET /v1/import/batches/{batchId}/accounts` — рядки кроку «Рахунки» (`accountRows`: джерело `column` для
+колонки й широкого формату, `sheet`, `block`, `statement`; той самий рахунок з кількох файлів — один рядок). Рішення цього виду не
+переносяться при повторному розборі.
+
 ## Залежності
 
 Шар: subject. Модулі: accounts (рахунок файлу: стан, валюти, тип), audit (записи про партії — стани, лічильники, формати й коди
@@ -378,6 +388,9 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 
 `domain/imp07-row-identity.test.ts`, `application/imp07-reparse.test.ts`, `test/imp07-reparse.it.test.ts` (повторний
 розбір, IMP-07@PoC FR 8–12).
+
+`application/imp15-file-accounts.test.ts`, `test/imp15-file-accounts.it.test.ts`, `test/imp15-file-accounts-apply.it.test.ts`
+(IMP-15 частина 2: рішення по рахунках, готовність, крок «Рахунки», власник рахунку, застосування по рахунках).
 
 `domain/imp01-batch-states.test.ts` (кожен перехід станів, дозволений і заборонений), `test/imp01-import-batches.it.test.ts`
 (маршрути на PostgreSQL), `test/imp01-import-batch-lifecycle.it.test.ts` (скасування, видалення, щоденне прибирання),

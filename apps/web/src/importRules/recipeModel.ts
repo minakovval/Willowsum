@@ -16,6 +16,7 @@ export const COLUMN_ROLES = [
   "counterparty",
   "reference",
   "status",
+  "account",
   "ignore",
 ] as const;
 export type ColumnRole = (typeof COLUMN_ROLES)[number];
