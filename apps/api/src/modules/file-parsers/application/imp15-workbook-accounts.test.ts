@@ -1,5 +1,6 @@
 import { crc32, deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { parseStatement } from "./parse-statement.ts";
 import { workbookAccounts } from "./workbook-accounts.ts";
 
 /** IMP-15@main-flows AC10, AC7: a workbook read sheet by sheet. Synthetic package built here. */
@@ -108,5 +109,32 @@ describe("IMP-15@main-flows: accounts of a workbook", () => {
       "Готівка",
       "Revolut EUR",
     ]);
+  });
+
+  it("IMP-15@main-flows FR 8: the file's card tells that «2024» and «2025» continue «2023» and that «Зведення» has no transactions", () => {
+    const bytes = book({
+      "2023": body,
+      "2024": body,
+      "2025": body,
+      Зведення: [
+        ["Рік", "Разом"],
+        ["2023", "завжди"],
+      ],
+    });
+    const out = parseStatement(bytes);
+    expect(out.checks.sheets).toEqual([
+      { sheet: "2024", reason: "continuation" },
+      { sheet: "2025", reason: "continuation" },
+      { sheet: "Зведення", reason: "no-transactions" },
+    ]);
+    // A skipped sheet makes no account row.
+    expect(out.checks.accounts).toBeUndefined();
+  });
+
+  it("IMP-15@main-flows FR 8: a workbook of one sheet, and a table that is no workbook, have no sheet notes", () => {
+    expect(parseStatement(book({ Рух: body })).checks.sheets).toBeUndefined();
+    expect(
+      parseStatement(new TextEncoder().encode("Дата;Сума\n01.03.2026;-1,00")).checks.sheets,
+    ).toBeUndefined();
   });
 });
