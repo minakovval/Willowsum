@@ -954,11 +954,14 @@ const DUPLICATE_PAIRS = `
 export async function duplicateCandidates(
   q: ModuleQueryRunner,
   householdId: string,
-  query: { readonly windowDays: number; readonly limit: number },
+  query: { readonly windowDays: number; readonly limit: number; readonly importBatchId?: string },
 ): Promise<{ readonly first: DuplicateSide; readonly second: DuplicateSide }[]> {
+  // FIN-03@main-flows FR 5 (G5): with a batch, the pairs one of whose sides the import batch wrote — the same records
+  // «До розбору» shows, so a decision there closes the import's item (nothing is stored twice).
   const { rows } = await q.query<DuplicateRow>(
-    `${DUPLICATE_PAIRS} ORDER BY b.occurred_on DESC, a.occurred_on DESC, a.id, b.id LIMIT $3`,
-    [householdId, query.windowDays, query.limit],
+    `${DUPLICATE_PAIRS} AND ($4::uuid IS NULL OR a.import_batch_id = $4::uuid OR b.import_batch_id = $4::uuid)
+     ORDER BY b.occurred_on DESC, a.occurred_on DESC, a.id, b.id LIMIT $3`,
+    [householdId, query.windowDays, query.limit, query.importBatchId ?? null],
   );
   return rows.map(duplicateSides);
 }

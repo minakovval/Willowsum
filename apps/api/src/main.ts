@@ -726,9 +726,11 @@ const server = buildServer({
               accountNames: createAccountNames(databases.for("accounts")),
             }),
             // FIN-03 FR 12: «Можливий дубль» pairs from the space's transactions.
-            duplicateMatching: createDuplicateMatchingServices({
-              candidates: createDuplicateCandidates(databases.for("transactions")),
-            }),
+            duplicateMatching: createDuplicateMatchingServices(
+              { candidates: createDuplicateCandidates(databases.for("transactions")) },
+              // IMP-04@main-flows FR 3, FR 5 (G5): the merge with the bank and the re-import of a table read the account.
+              { importCandidates: createImportCandidates(databases.for("transactions")) },
+            ),
             // FIN-03 FR 5, FR 6: proposals of transfers from the space's transactions at the official rates.
             transferMatching: createTransferMatchingServices({
               paired: refundPairLookup.pairedIds,

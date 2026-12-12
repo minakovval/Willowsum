@@ -112,7 +112,21 @@ export interface KnownTransaction {
    * so still a key match of its own row; never merged, replaced or offered again. Absent — not merged.
    */
   readonly merged?: boolean;
+  /**
+   * IMP-04@main-flows FR 5 (G5): the transaction comes from the user's own table only (no statement source). A statement
+   * row never matches it by the key and never takes it as «Можливий дубль»: the pair is judged by the merge of a statement
+   * with a table (`pairSides`), in any import order. Absent — not so.
+   */
+  readonly sheet?: boolean;
+  /** The table row's fingerprint (transactions `ImportCandidate`); with `statementSource` false it makes the row `sheet`. */
+  readonly sheetFingerprint?: string | null;
+  /** An imported one with a statement source; false with a fingerprint — a table row no statement is merged into. */
+  readonly statementSource?: boolean;
 }
+
+/** IMP-04@main-flows FR 5: from the user's table only — judged by the merge of a statement with a table, not the key. */
+export const isSheetOnly = (t: Pick<KnownTransaction, "sheet" | "sheetFingerprint" | "statementSource">) =>
+  t.sheet === true || (t.sheetFingerprint != null && t.statementSource === false);
 
 export const ROW_OUTCOMES = [
   "import",
@@ -262,7 +276,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
 
   // IMP-01 FR 16: the record of a «Невдала» row that reversed one is never matched (it is no operation).
   const existing = input.existing
-    .filter((t) => t.accountId === input.accountId && t.bankStatus !== "failed")
+    .filter((t) => t.accountId === input.accountId && t.bankStatus !== "failed" && !isSheetOnly(t))
     .sort(byDateThenId);
   // IMP-01 FR 16: a «в обробці» one (posted, owner 2026-12-05) is pending for the key and FR 6.
   const pendingLike = (t: {

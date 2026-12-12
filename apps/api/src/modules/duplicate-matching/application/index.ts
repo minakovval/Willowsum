@@ -2,3 +2,4 @@
 // Uses ports; adapters are wired in ../index.ts.
 export * from "./proposals.ts";
 export * from "./plan-import.ts";
+export * from "./sheet-plans.ts";
