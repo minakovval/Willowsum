@@ -81,6 +81,7 @@ import { BannerDemo } from "./BannerDemo.tsx";
 import { TransactionRowDemo } from "./TransactionRowDemo.tsx";
 import { TransactionDemo } from "./TransactionDemo.tsx";
 import { TableDemo } from "./TableDemo.tsx";
+import { TableVariantsDemo } from "./TableVariantsDemo.tsx";
 import { TabsDemo } from "./TabsDemo.tsx";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 
@@ -525,6 +526,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-table" component="CMP-26" title={t("gallery.table.title")}>
         <TableDemo />
+      </Section>
+
+      <Section id="g-table-variants" component="CMP-26" title={t("gallery.tableVariants.title")}>
+        <TableVariantsDemo />
       </Section>
 
       <Section id="g-card" component="CMP-53" title={t("gallery.card.title")}>
