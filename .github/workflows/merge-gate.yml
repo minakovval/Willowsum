@@ -1,0 +1,42 @@
+name: Merge gate
+
+# PRC-02, automation 5 (owner decision 2026-12-12: «роби всі автоматизації»). The merge-ready rules that need no
+# write access, as a GitHub check named `merge-gate`: the latest «Verdict: Ready» names the exact head, a
+# `sensitive` PR also has «Security verdict: Ready» on it, the owner-decision line, size, model and review-round
+# limits. CI of the other checks is NOT part of it (the gate would wait on itself). A draft PR is pending (exit 0
+# with a notice). Making it a required check on `main` is the owner's step: docs/ops/browser-tasks/11-merge-gate-required-check.md.
+# Trusted code: the checkout is the PR's merge ref (same trust as pr-checks; same-repo PRs only, no secrets here).
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions: {}
+
+concurrency:
+  group: merge-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  merge-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Merge-ready rules on the exact head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node tools/pr-rules/merge-gate.mjs "$PR_NUMBER" --head "$PR_HEAD"
