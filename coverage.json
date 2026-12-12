@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-12T01:11:13.893Z",
-  "sha": "27615c4e022351c254bd713cd9217dedf4f7ed29",
+  "generatedAt": "2026-12-12T01:18:02.134Z",
+  "sha": "c4d20ad3903e3941303fabd2acd08266949d1353",
   "releases": [
     {
       "release": "PoC",
@@ -26,14 +26,14 @@
     },
     {
       "release": "main-flows",
-      "slices": 14,
+      "slices": 21,
       "FR": {
         "covered": 0,
-        "total": 59
+        "total": 84
       },
       "AC": {
         "covered": 0,
-        "total": 113
+        "total": 133
       },
       "EC": {
         "covered": 0,
@@ -41,19 +41,19 @@
       },
       "items": {
         "covered": 0,
-        "total": 178
+        "total": 223
       }
     },
     {
       "release": "PoC v2",
-      "slices": 123,
+      "slices": 122,
       "FR": {
         "covered": 728,
-        "total": 1153
+        "total": 1148
       },
       "AC": {
         "covered": 734,
-        "total": 1118
+        "total": 1115
       },
       "EC": {
         "covered": 171,
@@ -61,7 +61,7 @@
       },
       "items": {
         "covered": 1633,
-        "total": 2540
+        "total": 2532
       }
     },
     {
@@ -69,11 +69,11 @@
       "slices": 344,
       "FR": {
         "covered": 644,
-        "total": 2932
+        "total": 2928
       },
       "AC": {
         "covered": 815,
-        "total": 3025
+        "total": 3023
       },
       "EC": {
         "covered": 161,
@@ -81,7 +81,7 @@
       },
       "items": {
         "covered": 1620,
-        "total": 6681
+        "total": 6675
       }
     },
     {
@@ -6763,14 +6763,14 @@
     "key": "accounts",
     "name": "Рахунки і графіки",
     "slice": "PoC v2",
-    "slices": 123,
+    "slices": 122,
     "FR": {
       "covered": 728,
-      "total": 1153
+      "total": 1148
     },
     "AC": {
       "covered": 734,
-      "total": 1118
+      "total": 1115
     },
     "EC": {
       "covered": 171,
@@ -6778,7 +6778,7 @@
     },
     "items": {
       "covered": 1633,
-      "total": 2540
+      "total": 2532
     },
     "features": [
       {
@@ -9330,31 +9330,6 @@
         },
         "fingerprintErrors": 0,
         "status": "готово"
-      },
-      {
-        "id": "IMP-15",
-        "title": "Кілька рахунків в одному файлі",
-        "section": "IMP",
-        "sectionName": "Імпорт",
-        "block": "import",
-        "FR": {
-          "covered": 0,
-          "total": 5
-        },
-        "AC": {
-          "covered": 0,
-          "total": 3
-        },
-        "EC": {
-          "covered": 0,
-          "total": 0
-        },
-        "items": {
-          "covered": 0,
-          "total": 8
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
       },
       {
         "id": "IMP-19",
