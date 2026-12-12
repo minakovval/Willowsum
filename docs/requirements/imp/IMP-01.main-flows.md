@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: IMP-01@PoC
-- Залежить від: FIN-01@PoC, FIN-03@PoC
+- Залежить від: FIN-01@PoC, FIN-03@main-flows
 - Дизайн: Files, Accounts, Unfinished
 - Спільні правила: П-8, П-10, П-21, П-24, ARC-06, NFR-01, NFR-12, NFR-15, CMP-74
 - Сценарії: UC-IMP-01, UC-IMP-02, UC-IMP-10, UC-IMP-17, UC-IMP-18, UC-IMP-21, UC-IMP-24

@@ -45,7 +45,7 @@
 - [лише PoC] Залежить від: BUD-01@PoC, BUD-14@PoC, DAT-03@PoC, FIN-03@PoC
 - [лише PoC] Дизайн: S-046, S-047, S-058
 - [main-flows] Розширює: BUD-12@PoC
-- [main-flows] Залежить від: BUD-01@main-flows, BUD-14@PoC, DAT-03@PoC, FIN-03@PoC, IMP-04@main-flows
+- [main-flows] Залежить від: BUD-01@main-flows, BUD-14@PoC, DAT-03@PoC, FIN-03@main-flows, IMP-04@main-flows
 - [main-flows] Дизайн: Result, ReviewDupes5
 - [лише PoC v2] Розширює: BUD-12@main-flows
 - [лише PoC v2] Залежить від: BUD-01@PoC v2, BUD-14@PoC v2, DAT-03@PoC, FIN-03@PoC v2

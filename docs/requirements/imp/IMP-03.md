@@ -36,7 +36,7 @@
 - [лише PoC] Дизайн: S-059
 - [лише PoC] Спільні правила: П-10, П-17, П-24, П-25, П-26
 - [main-flows] Розширює: IMP-03@PoC
-- [main-flows] Залежить від: FIN-03@PoC, FIN-04@PoC, IMP-01@main-flows, IMP-02@main-flows
+- [main-flows] Залежить від: FIN-03@main-flows, FIN-04@PoC, IMP-01@main-flows, IMP-02@main-flows
 - [лише PoC v2] Розширює: IMP-03@main-flows
 - [лише PoC v2] Залежить від: FIN-03@PoC v2, GRID-02@PoC v2, IMP-01@main-flows, IMP-02@PoC v2
 - [MVP] Розширює: IMP-03@PoC v2
