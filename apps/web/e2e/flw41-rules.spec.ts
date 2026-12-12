@@ -101,6 +101,7 @@ test("FLW-41@PoC FR 4, FLW-41@PoC FR 5: the dialog has conditions (field, operat
   await expect(dialog.getByLabel("Оператор").locator("option").filter({ hasNotText: "Оберіть" })).toHaveText([
     "дорівнює",
     "містить",
+    "одне з",
   ]);
   await dialog.getByLabel("Поле").selectOption({ label: "Сума" });
   await expect(dialog.getByLabel("Оператор").locator("option").filter({ hasNotText: "Оберіть" })).toHaveText([
