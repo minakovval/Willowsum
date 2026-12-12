@@ -11,6 +11,7 @@ import {
 import { isCurrencyCode } from "@willowsum/domain-kernel";
 import type { FileChecks } from "./account-balances.ts";
 import { createdAccountId, OWN_ACCOUNT } from "./account-ids.ts";
+import { categoryKey } from "./category-ids.ts";
 
 /**
  * The batch's review of its statements (IMP-05@PoC FR 2–4, FR 7, FR 10, FR 11; AC1, AC3, AC6–AC9): each file's checks
@@ -87,7 +88,33 @@ export type DecisionInput =
    * IMP-15@main-flows FR 7 (G2 part 3): «Підтвердити рахунки» — the person has looked at the accounts the columns of a
    * file in the wide format became. Until it is stored, no decision on those columns counts and their rows wait.
    */
-  | { readonly kind: "file-accounts-confirm"; readonly fileId: string };
+  | { readonly kind: "file-accounts-confirm"; readonly fileId: string }
+  /**
+   * IMP-08@main-flows FR 9, FR 10 (G3 part 3): the decision on one category the file's rows name (`value`, as the file
+   * prints it): «Створити категорію» (`create`; the apply makes it — nothing before it — in the space's group
+   * `groupId` or in a new group `newGroup`) or «Пропустити» (`skip`; the rows stay without a category). The slot is
+   * the label's key (a hash of the folded label).
+   */
+  | {
+      readonly kind: "file-category";
+      readonly fileId: string;
+      readonly value: string;
+      readonly action: FileCategoryAction;
+      /** With `create`: the name the category is made under; absent — the value. */
+      readonly name?: string;
+      /** With `create`: an existing group of the space (exactly one of `groupId` and `newGroup`). */
+      readonly groupId?: string;
+      readonly newGroup?: FileCategoryNewGroup;
+    };
+
+export const FILE_CATEGORY_ACTIONS = ["create", "skip"] as const;
+export type FileCategoryAction = (typeof FILE_CATEGORY_ACTIONS)[number];
+export interface FileCategoryNewGroup {
+  readonly name: string;
+  readonly type: "expense" | "income";
+}
+/** The longest category or group name (categories' `NAME_MAX`). */
+export const CATEGORY_NAME_MAX = 60;
 
 /** The balance for today of one currency of an account made or taken from a file. */
 export interface FileAccountBalance {
@@ -157,6 +184,8 @@ export function slotOf(d: DecisionInput): string {
       return `file-account:${scope}:${d.account}`;
     case "file-accounts-confirm":
       return `file-accounts-confirm:${scope}`;
+    case "file-category":
+      return `file-category:${scope}:${categoryKey(d.value)}`;
   }
 }
 
@@ -194,7 +223,9 @@ export type DecisionIssue =
   | "ACCOUNT_NAME_REQUIRED"
   | "ACCOUNT_CURRENCY_REQUIRED"
   /** IMP-08@main-flows FR 8: a balance with an unknown currency, a repeated one, more decimals than the currency has, or not a number. */
-  | "ACCOUNT_BALANCE_INVALID";
+  | "ACCOUNT_BALANCE_INVALID"
+  /** IMP-08@main-flows FR 9: «Створити категорію» with no value, a name or group name that is too long or empty, or with no group (or both). */
+  | "CATEGORY_INVALID";
 
 export class DecisionRefused extends Error {
   readonly issue: DecisionIssue;
@@ -313,6 +344,31 @@ export function checkDecision(
     }
     case "file-accounts-confirm":
       return file!.checks.accounts?.source === "wide" ? d : refuse();
+    case "file-category": {
+      const value = tidyName(d.value).slice(0, CATEGORY_NAME_MAX);
+      if (value === "") return refuse("CATEGORY_INVALID");
+      if (d.action === "skip") return { kind: d.kind, fileId: d.fileId, value, action: "skip" };
+      // IMP-08@main-flows FR 9: exactly one group — the space's own, or a new one the batch makes.
+      if ((d.groupId === undefined) === (d.newGroup === undefined)) return refuse("CATEGORY_INVALID");
+      const name = d.name === undefined ? value : tidyName(d.name);
+      const groupName = d.newGroup === undefined ? "" : tidyName(d.newGroup.name);
+      if (
+        name === "" ||
+        name.length > CATEGORY_NAME_MAX ||
+        (d.newGroup && (groupName === "" || groupName.length > CATEGORY_NAME_MAX))
+      )
+        return refuse("CATEGORY_INVALID");
+      return {
+        kind: d.kind,
+        fileId: d.fileId,
+        value,
+        action: "create",
+        name,
+        ...(d.groupId === undefined
+          ? { newGroup: { name: groupName, type: d.newGroup!.type } }
+          : { groupId: d.groupId.toLowerCase() }),
+      };
+    }
   }
 }
 

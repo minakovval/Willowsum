@@ -29,7 +29,7 @@ export {
 } from "./parse.ts";
 export type { ParseRefusalCode, ParseState } from "./parse.ts";
 export { maskNumbers } from "./mask.ts";
-export { ACCOUNT_MATCHES, accountFor } from "./account-match.ts";
+export { ACCOUNT_MATCHES, accountFor, reissuedFor, REISSUED_MAX } from "./account-match.ts";
 export type { AccountCandidate, AccountMatchKind, AccountPick } from "./account-match.ts";
 export {
   accountValues,

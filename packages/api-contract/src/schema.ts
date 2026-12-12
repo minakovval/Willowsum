@@ -1565,6 +1565,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/import/batches/{batchId}/created-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** IMP-08@main-flows FR 9, IMP-16@main-flows FR 3: the categories the batch's apply made from its files' category columns («створено цим пакетом»), at most 500; another space's batch is not found */
+        get: operations["listImportCreatedCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/import/batches/{batchId}/decisions": {
         parameters: {
             query?: never;
@@ -20127,6 +20144,7 @@ export interface operations {
                                 from: string;
                                 to: string;
                             } | null;
+                            reissuedOf: string[];
                             rowCount: number | null;
                             /** @enum {string} */
                             source: "column" | "sheet" | "block" | "statement";
@@ -20599,6 +20617,113 @@ export interface operations {
             };
         };
     };
+    listImportCreatedCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The categories the batch made, in the order of file and label key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        categories: {
+                            /** Format: uuid */
+                            categoryId: string;
+                            createdAt: string;
+                            /** Format: uuid */
+                            fileId: string;
+                            /** Format: uuid */
+                            groupId: string;
+                            groupMade: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listImportDecisions: {
         parameters: {
             query?: {
@@ -20695,6 +20820,22 @@ export interface operations {
                                 fileId: string;
                                 /** @constant */
                                 kind: "file-accounts-confirm";
+                            } | {
+                                /** @enum {string} */
+                                action: "create" | "skip";
+                                /** Format: uuid */
+                                fileId: string;
+                                /** Format: uuid */
+                                groupId?: string;
+                                /** @constant */
+                                kind: "file-category";
+                                name?: string;
+                                newGroup?: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "expense" | "income";
+                                };
+                                value: string;
                             };
                         }[];
                         nextCursor: string | null;
@@ -20861,6 +21002,22 @@ export interface operations {
                         fileId: string;
                         /** @constant */
                         kind: "file-accounts-confirm";
+                    } | {
+                        /** @enum {string} */
+                        action: "create" | "skip";
+                        /** Format: uuid */
+                        fileId: string;
+                        /** Format: uuid */
+                        groupId?: string;
+                        /** @constant */
+                        kind: "file-category";
+                        name?: string;
+                        newGroup?: {
+                            name: string;
+                            /** @enum {string} */
+                            type: "expense" | "income";
+                        };
+                        value: string;
                     })[];
                 };
             };
@@ -20946,6 +21103,22 @@ export interface operations {
                                 fileId: string;
                                 /** @constant */
                                 kind: "file-accounts-confirm";
+                            } | {
+                                /** @enum {string} */
+                                action: "create" | "skip";
+                                /** Format: uuid */
+                                fileId: string;
+                                /** Format: uuid */
+                                groupId?: string;
+                                /** @constant */
+                                kind: "file-category";
+                                name?: string;
+                                newGroup?: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "expense" | "income";
+                                };
+                                value: string;
                             };
                         }[];
                         nextCursor: string | null;
@@ -23265,6 +23438,7 @@ export interface operations {
                                 bankInDirectory?: boolean;
                                 currency?: string;
                                 mask?: string;
+                                reissuedAccountIds?: string[];
                             };
                             engineVersion: string;
                             /** Format: uuid */

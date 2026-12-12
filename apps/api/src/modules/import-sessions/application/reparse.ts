@@ -6,6 +6,7 @@ import {
 } from "../../file-parsers/index.ts";
 import {
   accountFor,
+  reissuedFor,
   PARSE_FILES_PER_HOUR,
   maskNumbers,
   matchRows,
@@ -427,10 +428,11 @@ async function readAgain(ctx: ReparseContext, cur: Current, choice: ReparseRecip
 /** The new reading's checks as recorded (masked, the detected account matched among the space's accounts). */
 async function checksOf(ctx: ReparseContext, parsed: StatementParse) {
   const institutions = ctx.ports.institutions?.() ?? [];
-  const match = ctx.ports.candidates
-    ? accountFor(checkedDetected(parsed.checks, institutions), await ctx.ports.candidates(ctx.householdId))
-    : null;
-  return withAccountBalances(withMatch(parsed.checks, institutions, match), parsed.events.events);
+  const candidates = ctx.ports.candidates ? await ctx.ports.candidates(ctx.householdId) : null;
+  const detected = checkedDetected(parsed.checks, institutions);
+  const match = candidates ? accountFor(detected, candidates) : null;
+  const reissued = candidates ? reissuedFor(detected, candidates) : [];
+  return withAccountBalances(withMatch(parsed.checks, institutions, match, reissued), parsed.events.events);
 }
 
 const filesWith = (reviews: readonly FileReview[], review: FileReview) =>
