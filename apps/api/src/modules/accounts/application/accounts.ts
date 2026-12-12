@@ -285,6 +285,7 @@ export interface AccountsDeps {
     | "reverse"
     | "liveEntries"
     | "latestOperationDate"
+    | "earliestOperationDate"
     | "hasLiveEntries"
     | "liveEntriesOn"
   >;
@@ -396,7 +397,10 @@ export async function createAccount(
   deps: AccountsDeps,
   tx: AccountsTx,
   caller: Caller,
-  input: NewAccountInput,
+  input: NewAccountInput & {
+    /** FIN-01@main-flows FR 2: the account is made for the transactions of a file — source `import`. */
+    readonly fromFile?: boolean | null | undefined;
+  },
 ): Promise<CreateResult> {
   const checked = checkForm(input, await deps.today(caller.householdId));
   if ("issues" in checked) return { kind: "invalid", issues: checked.issues };
@@ -430,7 +434,7 @@ export async function createAccount(
     openedOn: draft.openedOn,
     status: "active",
     closedOn: null,
-    source: "manual",
+    source: input.fromFile ? "import" : "manual",
     favourite: false,
     hidden: false,
     inNetWorth: true,
@@ -518,6 +522,11 @@ export interface AccountView {
     readonly balance: Money;
     readonly balanceDate: string;
     /**
+     * FIN-01@main-flows FR 2: false for an account created from a file whose balance is not given yet («Вказати
+     * залишок»: no «Початковий залишок» event); true for every other account.
+     */
+    readonly balanceSet: boolean;
+    /**
      * IMP-17@PoC FR 4 (server part; the card's UI is not built yet): a statement was applied without updating the balance and the balance on its end still differs
      * from it: the statement's closing balance (the field of «Оновити залишок»), its end and the difference
      * (statement minus account). Null — no such statement, or the balances agree now.
@@ -598,6 +607,10 @@ export async function accountView(
       currency: s.currency,
       balance: shownBalance(account.kind, ledgerBalance),
       balanceDate: s.balanceDate,
+      balanceSet:
+        account.source === "manual" ||
+        (await deps.ledger.liveEntries(householdId, { module: "accounts", id: s.id }, "opening-balance"))
+          .length > 0,
       statement,
     });
     const adjustment = await liveAdjustment(deps, householdId, s);

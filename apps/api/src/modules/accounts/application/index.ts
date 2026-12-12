@@ -43,6 +43,7 @@ export {
   statementAdjustment,
   reopenAccount,
   updateBalance,
+  setOpeningBalance,
   type CurrencyBalance,
   type ManageRefusal,
   type Settled,

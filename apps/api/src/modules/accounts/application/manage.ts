@@ -10,7 +10,7 @@ import {
   type LiveAdjustment,
 } from "../domain/index.ts";
 import type { AccountsDeps, AccountsTx, Caller, StoredAccount, StoredSubaccount } from "./accounts.ts";
-import { liveAdjustment, type AdjustmentView } from "./adjustments.ts";
+import { adjustmentOf, liveAdjustment, type AdjustmentView } from "./adjustments.ts";
 import {
   applyMoves,
   type HandOffMove,
@@ -508,6 +508,70 @@ export async function updateBalance(
     status: null,
   });
   return { kind: "updated", changed: true, handOff, adjustment: null, balance: target };
+}
+
+/**
+ * FIN-01@main-flows FR 2, AC1: the balance today of an account created from a file (source `import`). «Початковий
+ * залишок» is one event of the subaccount, dated the earliest transaction of the account (today when it has none), for
+ * «залишок на сьогодні − сума транзакцій рахунку» (the journal's balance without the opening event). Entered again, the
+ * same event is corrected. A manual account keeps the rule of its opening balance: it is refused here.
+ */
+export async function setOpeningBalance(
+  deps: AccountsDeps,
+  tx: AccountsTx,
+  caller: Caller,
+  accountId: string,
+  input: { readonly amount: string; readonly currency: string },
+  settled: Settled,
+): Promise<ManageRefusal | { readonly kind: "set"; readonly handOff: ManagedHandOff | null }> {
+  const { householdId } = caller;
+  const account = await managedAccount(deps, tx, householdId, accountId, settled);
+  if (refused(account)) return account;
+  if (account.source !== "import")
+    return { kind: "invalid", issues: [{ field: "accountId", issue: "not_from_file" }] };
+  const subaccount = (await tx.subaccounts(householdId, accountId)).find(
+    (s) => s.currency === input.currency,
+  );
+  if (!subaccount) return { kind: "invalid", issues: [{ field: "balance.currency", issue: "invalid" }] };
+  const target = typedBalance(account.kind, input.amount, input.currency);
+  if (!target) return { kind: "invalid", issues: [{ field: "balance.amount", issue: "invalid" }] };
+  const today = await deps.today(householdId);
+  if (!isCurrencyAcceptedOn(input.currency, today))
+    return { kind: "invalid", issues: [{ field: "balance.currency", issue: "invalid" }] };
+  const source = { module: "accounts", id: subaccount.id };
+  const [live] = await deps.ledger.liveEntries(householdId, source, "opening-balance");
+  const before = live ? adjustmentOf(live, subaccount).amount : Money.zero(subaccount.currency);
+  const { journal } = await balancesOn(deps, householdId, account, subaccount, today);
+  const opening = target.minus(journal.minus(before));
+  const date =
+    (await deps.ledger.earliestOperationDate(householdId, subaccount.ledgerAccountId, ["opening-balance"])) ??
+    today;
+  const plan: { kind: "post"; amount: string } | { kind: "correct"; entryId: string; amount: string } | null =
+    live
+      ? opening.equals(before) && live.operationDate === date
+        ? null
+        : { kind: "correct", entryId: live.id, amount: opening.toDecimalString() }
+      : opening.isZero()
+        ? null
+        : { kind: "post", amount: opening.toDecimalString() };
+  if (!plan) return { kind: "set", handOff: null };
+  const handOff = await handOver(deps, tx, householdId, {
+    accountId,
+    actor: actorOf(caller),
+    channel: "web",
+    moves: [
+      {
+        op: "opening",
+        subaccountId: subaccount.id,
+        currency: subaccount.currency,
+        ledgerAccountId: subaccount.ledgerAccountId,
+        date,
+        plan,
+      },
+    ],
+    status: null,
+  });
+  return { kind: "set", handOff };
 }
 
 /**
