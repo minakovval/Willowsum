@@ -36,7 +36,7 @@
 - [MVP] Сценарії: UC-IMP-01, UC-IMP-02, UC-IMP-10, UC-IMP-17, UC-IMP-18, UC-IMP-21, UC-IMP-24, UC-IMP-03
 - [MVP] Модуль: import-sessions, file-parsers, file-storage, transactions, ocr
 - [main-flows] Розширює: IMP-01@PoC
-- [main-flows] Залежить від: FIN-01@PoC, FIN-03@PoC
+- [main-flows] Залежить від: FIN-01@main-flows, FIN-03@PoC
 - [main-flows] Дизайн: Files, Accounts, Unfinished
 - [main-flows] Спільні правила: П-8, П-10, П-21, П-24, ARC-06, NFR-01, NFR-12, NFR-15, CMP-74
 - [main-flows] Сценарії: UC-IMP-01, UC-IMP-02, UC-IMP-10, UC-IMP-17, UC-IMP-18, UC-IMP-21, UC-IMP-24
