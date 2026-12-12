@@ -611,4 +611,12 @@ describe('dashboard audit (owner, 2026-12-12)', () => {
     assert.match(doc(w).getElementById('hero').textContent, /у відкритих рядках хвиль \(Текст 900 21, Текст 901 15 SP\)/u);
     assert.match(doc(w).getElementById('pacebox').textContent, /PR; SP: розробка 120/u);
   });
+  it('the price cells read the price of the actual SP and its weeks (#1589 shape of relPrice)', async () => {
+    const w = await open({ state: S });
+    const tiles = doc(w).getElementById('limtiles').textContent, note = doc(w).getElementById('relnote').textContent;
+    assert.match(tiles, /\$2,14 за SP за фактом × 1,16/u);
+    assert.match(note, /ціна SP за фактом \(\$2,14, медіана 4 тижнів ліміту/u);
+    assert.match(doc(w).getElementById('dataq').textContent, /Ціна оціненого SP[^]*?4 тижні/u);
+    assert.doesNotMatch(tiles + note, /undefined|NaN/u);
+  });
 });
