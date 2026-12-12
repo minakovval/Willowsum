@@ -97,12 +97,9 @@ const sum = (xs) => xs.reduce((a, w) => a + w.sp, 0);
 
 // ---- runway: open rows of every wave of a release not yet released (waves belong to releases since wave 8, so
 // «the two newest waves» left out the current release, 2026-12-12) ----
-const openRows = waveRows.filter((r) => !r.closed && statuses[rels.findIndex((x) => x.key === r.rel)] !== 'done');
-const freeSp = sum(openRows.filter((r) => !r.needsOwner));
 // Pace (`pace7`, `perDay`, `days`, `paceFrom`) is filled in below, once each merged PR has its actual SP.
-const runway = { freeSp, ownerSp: sum(openRows.filter((r) => r.needsOwner)), waves: [...new Set(openRows.map((r) => r.file.replace(/\.md$/, '')))],
-  rels: L.runwayByRelease(openRows.filter((r) => !r.needsOwner), rels),
-  ownerRows: openRows.filter((r) => r.needsOwner).map((r) => ({ file: r.file, row: r.row, title: r.title, sp: r.sp })) };
+const runway = L.runwayOf(waveRows, rels, statuses);
+const freeSp = runway.freeSp;
 
 // ---- current release ----
 const releases = rels.map((r, i) => ({ ...r, status: statuses[i] }));
@@ -229,9 +226,7 @@ const recTo = cost.recordedUntil ? Date.parse(cost.recordedUntil) : +now;
 const cap = L.limitCapacity(sessions, snaps.filter((x) => Date.parse(x.at) <= recTo));
 const usedRec = L.usdBetween(sessions, +lastReset, recTo);
 const rate = cost.usdPerDay7 / DAY;
-// Not below the latest reading of this week: the session record lags behind what Claude shows.
-const readUsd = cap && Date.parse(limit.at) > +lastReset ? cap * limit.weeklyUsedPct / 100 : 0;
-const usedEst = Math.max(readUsd, usedRec + rate * Math.max(0, +now - Math.max(recTo, +lastReset)));
+const usedEst = L.usedEstimate({ cap, pct: limit.weeklyUsedPct, readAt: limit.at, lastReset: +lastReset, usedRec, rate, now: +now, recTo });
 const exhaustAt = cap && usedEst < cap ? +now + (cap - usedEst) / rate : cap ? +now : null;
 const lo = priceSp?.lo ?? null, hi = priceSp?.hi ?? null;
 const ahead = releases.filter((r) => r.status !== 'done' && r.key !== 'poc').map((r) => ({ key: r.key, n: r.n, name: r.name, status: r.status,

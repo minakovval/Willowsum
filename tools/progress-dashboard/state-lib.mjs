@@ -127,6 +127,19 @@ export function releaseMatcher(releases) {
   };
   return { explicit, byWord };
 }
+// «п. 2 і 3», «п. 2, 4», «п. 2–4» → [2, 3] …
+const pointsIn = (t) => [...(t ?? '').matchAll(/\d+(?:\s*[–-]\s*\d+)?/gu)].flatMap(([x]) => {
+  const [a, b] = x.split(/\s*[–-]\s*/u).map(Number); return Array.from({ length: (b || a) - a + 1 }, (_, i) => a + i); });
+// Has the owner answered every point the rows wait for? head: «Питання власнику — п. 2 і 3 (відповіді 2026-12-05 …, у п. 2 і 3) … рядки N чекають»;
+// tail: the rest of the line («B0, тобто п. 2 і 3»). A dated answer that names no points answers them all.
+function answeredAll(head, tail) {
+  const ans = head.match(/\(([^()]*відповід[іь] \d{4}-\d\d-\d\d[^()]*)\)/u)?.[1];
+  if (!ans) return false;
+  const answered = new Set(pointsIn(ans.match(/п\.\s*([\d\s,іта–-]+)/u)?.[1]));
+  if (!answered.size) return true;
+  const waitFor = pointsIn(tail.match(/^[^;]*?п\.\s*([\d\s,іта–-]+)/u)?.[1] ?? head.match(/Питання власнику\s*—\s*п\.\s*([\d\s,іта–-]+)/u)?.[1]);
+  return waitFor.every((x) => answered.has(x));
+}
 export function parseWave(text, file, match) {
   const head = text.split('\n## ')[0];
   const fromHead = new Set(releaseKeysIn(head, match));
@@ -135,8 +148,9 @@ export function parseWave(text, file, match) {
   const titleRel = match.explicit(text.match(/^# [^\n]*\(реліз ([^\n]*)\)/mu)?.[1] ?? '');
   const waits = new Set();
   for (const m of text.matchAll(/Питання власнику[^\n]*?рядки ([\d,\s–-]+?) чекають( B0)?/gu)) {
-    // «(відповіді 2026-12-05 …)»: the owner has answered; the rows wait for the agents' B0, not for the owner (2026-12-12)
-    if (/відповід[іь] \d{4}-\d\d-\d\d/u.test(m[0])) continue;
+    // «(відповіді 2026-12-05 …)»: the owner has answered; the rows wait for the agents' B0, not for the owner (2026-12-12).
+    // Only the answered points: rows that wait for a point with no dated answer still wait for the owner.
+    if (answeredAll(m[0], text.slice(m.index + m[0].length).split('\n')[0])) continue;
     for (const part of m[1].split(',')) { const [a, b] = part.trim().split(/[–-]/).map(Number); for (let i = a; i <= (b || a); i++) waits.add(String(i)); }
     if (m[2]) waits.add('B0');
   }
@@ -435,7 +449,27 @@ export function limitCapacity(sessions, snaps) {
 export function runwayByRelease(rows, rels) {
   const by = new Map();
   for (const r of rows) by.set(r.rel, (by.get(r.rel) ?? 0) + r.sp);
-  return rels.filter((x) => by.get(x.key)).map((x) => ({ key: x.key, name: x.name, sp: by.get(x.key) }));
+  const known = new Set(rels.map((x) => x.key));
+  // A row of a release missing from releases.md still counts in `freeSp`, so it is listed too: the parts add up to the total.
+  return [...rels.filter((x) => by.get(x.key)).map((x) => ({ key: x.key, name: x.name, sp: by.get(x.key) })),
+    ...[...by].filter(([k, sp]) => sp && !known.has(k)).map(([k, sp]) => ({ key: String(k ?? ''), name: k ? String(k) : 'без релізу', sp }))];
+}
+// Runway (README §5.5): open rows of every wave whose release is not done. A row of a release missing from releases.md
+// has no status, so it counts as open. waveRows: [{ file, row, title, sp, rel, closed, needsOwner }]; statuses follow rels.
+export function runwayOf(waveRows, rels, statuses) {
+  const statusOf = (key) => { const i = rels.findIndex((x) => x.key === key); return i < 0 ? null : statuses[i]; };
+  const open = waveRows.filter((r) => !r.closed && statusOf(r.rel) !== 'done');
+  const free = open.filter((r) => !r.needsOwner), owner = open.filter((r) => r.needsOwner);
+  const sp = (xs) => xs.reduce((a, r) => a + r.sp, 0);
+  return { freeSp: sp(free), ownerSp: sp(owner), waves: [...new Set(open.map((r) => r.file.replace(/\.md$/, '')))],
+    rels: runwayByRelease(free, rels), ownerRows: owner.map((r) => ({ file: r.file, row: r.row, title: r.title, sp: r.sp })) };
+}
+// USD used this week (README §5.8): the #180 record plus the 7-day rate since it ends, but not below the latest limit
+// reading of this week priced at the median capacity (`cap × pct`), because the session record lags behind what Claude
+// shows. The floor is median capacity × the last reading, so it can differ from that week's own capacity.
+export function usedEstimate({ cap, pct, readAt, lastReset, usedRec, rate, now, recTo }) {
+  const readUsd = cap && Date.parse(readAt) > lastReset ? (cap * pct) / 100 : 0;
+  return Math.max(readUsd, usedRec + rate * Math.max(0, now - Math.max(recTo, lastReset)));
 }
 
 // SP a release still needs in the forecast (2026-12-12: the releases.md figure of a release in progress counted its
