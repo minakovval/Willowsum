@@ -35,6 +35,12 @@ export const OPERATORS: Readonly<Record<ConditionField, readonly Operator[]>> = 
   amount: ["equals", "greater", "less"],
   account: ["equals"],
 };
+const KNOWN_OPERATORS: Readonly<Record<Operator, true>> = {
+  equals: true,
+  contains: true,
+  greater: true,
+  less: true,
+};
 export const FIELDS: readonly ConditionField[] = ["merchant", "description", "amount", "account"];
 
 /** An account as the rule screens need it: its label («Поточний ··4417»), currencies and whether it is open. */
@@ -163,6 +169,8 @@ export function conditionText(
       : c.field === "account"
         ? (accounts.find((a) => a.id === c.value)?.label ?? t("rules.accounts.gone"))
         : c.value;
+  // ARC-07 FR 3: a later release may add an operator; an unknown one is shown as the API names it, never as a key.
+  if (!Object.hasOwn(KNOWN_OPERATORS, c.operator)) return `${field} ${String(c.operator)} ${value}`;
   return t(`rules.cond.${c.operator}` as MessageKey, { field, value });
 }
 

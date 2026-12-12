@@ -62,6 +62,42 @@ export const conditionSchema = z.discriminatedUnion("field", [
 ]);
 
 /**
+ * The conditions as sent (ARC-07 FR 3): a later release may add an operator, so a client must show an unknown one
+ * safely; the request keeps its fixed list.
+ */
+const extensibleOperator = (o: z.ZodType) => o.meta({ "x-extensible-enum": true });
+const conditionOutSchema = z.discriminatedUnion("field", [
+  z
+    .object({
+      field: z.literal("merchant"),
+      operator: extensibleOperator(z.enum(TEXT_OPERATORS)),
+      value: text,
+    })
+    .strict(),
+  z
+    .object({
+      field: z.literal("description"),
+      operator: extensibleOperator(z.enum(TEXT_OPERATORS)),
+      value: text,
+    })
+    .strict(),
+  z
+    .object({
+      field: z.literal("amount"),
+      operator: extensibleOperator(z.enum(AMOUNT_OPERATORS)),
+      value: moneySchema,
+    })
+    .strict(),
+  z
+    .object({
+      field: z.literal("account"),
+      operator: extensibleOperator(z.literal("equals")),
+      value: z.uuid(),
+    })
+    .strict(),
+]);
+
+/**
  * «Теги» of a rule (FR 5): each a tag's name as a transaction's (BUD-13 FR 2) — one line, the spaces at its ends trimmed,
  * 1–60 characters; the same tag (without regard to case) once, in the order first given; at most 20.
  */
@@ -96,7 +132,7 @@ const ruleSchema = z.object({
   id: z.uuid(),
   /** «#»: the priority, 1 — the highest (FR 4). */
   position: z.number().int(),
-  conditions: z.array(conditionSchema),
+  conditions: z.array(conditionOutSchema),
   accountIds: z.array(z.uuid()),
   categoryId: z.uuid(),
   /** «Увімкнено»: a disabled rule is not applied to new transactions (AC12). */
