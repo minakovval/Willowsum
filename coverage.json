@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-12T10:07:24.782Z",
-  "sha": "e34a63a7c15a6a8d556a255914e4cc5517c1e07d",
+  "generatedAt": "2026-12-12T10:15:00.899Z",
+  "sha": "5ac71b625c4347fcc20a43a4a48610ce65ab025b",
   "releases": [
     {
       "release": "PoC",
@@ -12,7 +12,7 @@
         "total": 1144
       },
       "AC": {
-        "covered": 1158,
+        "covered": 1159,
         "total": 1161
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 213
       },
       "items": {
-        "covered": 2509,
+        "covered": 2510,
         "total": 2518
       }
     },
@@ -52,7 +52,7 @@
         "total": 1113
       },
       "AC": {
-        "covered": 681,
+        "covered": 682,
         "total": 1063
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 248
       },
       "items": {
-        "covered": 1526,
+        "covered": 1527,
         "total": 2424
       }
     },
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2690,
-    "mentions": 13554
+    "covered": 2691,
+    "mentions": 13555
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1826,6 +1826,7 @@
     "FIN-01:21035a5b3d63a838",
     "FIN-01:30cd40c588d11dfe",
     "FIN-01:35691b2f4562ece6",
+    "FIN-01:3814d83d989a3482",
     "FIN-01:3ba3544f67b965ba",
     "FIN-01:410b4b8c27906d3b",
     "FIN-01:41925431d65950db",
@@ -1851,7 +1852,6 @@
     "FIN-01:8906e59d2eb61b0e",
     "FIN-01:8a9a9be58e327673",
     "FIN-01:8d111cddc2bcb26b",
-    "FIN-01:92ae79b3ee897a18",
     "FIN-01:95159a1bd70f16f3",
     "FIN-01:a9401d8b34277b0d",
     "FIN-01:abb97ceef5c2e345",
@@ -2100,6 +2100,7 @@
     "FLW-34:c75dc55d33098656",
     "FLW-34:c8a00a797af18fef",
     "FLW-34:c95119650be65e08",
+    "FLW-34:d12fa591f42a15de",
     "FLW-34:db2daa0b054b6efd",
     "FLW-34:e033efce9c5c25b9",
     "FLW-34:ff973f3ac9fdf259",
@@ -5595,7 +5596,7 @@
         "total": 7
       },
       "AC": {
-        "covered": 5,
+        "covered": 6,
         "total": 6
       },
       "EC": {
@@ -5603,11 +5604,11 @@
         "total": 1
       },
       "items": {
-        "covered": 13,
+        "covered": 14,
         "total": 14
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "FLW-35",
@@ -6795,7 +6796,7 @@
       "total": 1113
     },
     "AC": {
-      "covered": 681,
+      "covered": 682,
       "total": 1063
     },
     "EC": {
@@ -6803,7 +6804,7 @@
       "total": 248
     },
     "items": {
-      "covered": 1526,
+      "covered": 1527,
       "total": 2424
     },
     "features": [
@@ -8843,7 +8844,7 @@
           "total": 7
         },
         "AC": {
-          "covered": 5,
+          "covered": 6,
           "total": 6
         },
         "EC": {
@@ -8851,7 +8852,7 @@
           "total": 2
         },
         "items": {
-          "covered": 9,
+          "covered": 10,
           "total": 15
         },
         "fingerprintErrors": 0,
