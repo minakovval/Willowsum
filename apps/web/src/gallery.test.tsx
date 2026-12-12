@@ -205,6 +205,11 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(section("g-states").querySelector('[data-case="state-empty-area"]')).not.toBeNull();
     expect(document.getElementById("g-table")!.textContent).toBe("Таблиця");
     expect(section("g-table").querySelector('[data-case="table-wide"]')).not.toBeNull();
+    expect(document.getElementById("g-table-variants")!.textContent).toBe(
+      "Таблиця: порівняння, рішення, прийняття, питання",
+    );
+    for (const c of ["compare", "decision", "accept", "question", "amount"])
+      expect(section("g-table-variants").querySelector(`[data-case="table-${c}"]`)).not.toBeNull();
     expect(document.getElementById("g-dialog")!.textContent).toBe("Діалог");
     for (const c of ["delete", "form", "word", "error"])
       expect(section("g-dialog").querySelector(`button[data-case="${c}"]`)).not.toBeNull();

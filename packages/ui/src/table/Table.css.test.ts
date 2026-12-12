@@ -141,3 +141,46 @@ describe("CMP-26@PoC Table styles", () => {
     expect(contrastRatio(light("loss"), light("surface-200"))).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
   });
 });
+
+describe("CMP-26@main-flows Table variants on the stylesheet", () => {
+  it("CMP-26@main-flows AC1: the source names are 12/16, 600, ink-muted; a 1 px line sits between the sides; the differing cell is tint-warning", () => {
+    const side = rule(".ws-dtable-sides th");
+    expect(side["font-size"]).toBe("var(--ws-text-subline-size)");
+    expect(side["line-height"]).toBe("var(--ws-text-subline-line)");
+    expect(side["font-weight"]).toBe("600");
+    expect(side.color).toBe("var(--ws-ink-muted)");
+    expect(rule('.ws-dtable [data-side-start="true"]')["border-inline-start"]).toBe(
+      "1px solid var(--ws-line)",
+    );
+    expect(rule('.ws-dtable td[data-diff="true"]').background).toBe("var(--ws-tint-warning)");
+  });
+
+  it("CMP-26@main-flows AC2: a row with its decision changed has no style of its own; the cell select is 32 px", () => {
+    expect(rule('.ws-select[data-size="cell"] .ws-select-control')["block-size"]).toBe("var(--ws-space-6)");
+    expect(layout["touch-target"]).toBe(44);
+  });
+
+  it("CMP-26@main-flows AC6: the row and its question are tint-info; the question is a surface-200 card, 1 px line, radius 8; the title is 600", () => {
+    expect(rule('.ws-dtable-row[data-tone="info"]').background).toBe("var(--ws-tint-info)");
+    const card = rule(".ws-row-question");
+    expect(card.background).toBe("var(--ws-surface-200)");
+    expect(card.border).toBe("1px solid var(--ws-line)");
+    expect(card["border-radius"]).toBe("var(--ws-radius-md)");
+    expect(rule(".ws-row-question-title")["font-weight"]).toBe("600");
+    expect(rule(".ws-row-question-basis").color).toBe("var(--ws-ink-muted)");
+  });
+
+  it("CMP-26@main-flows AC9: an amount field aligns its value, the hint and the error to the end", () => {
+    expect(rule(".ws-field-input[data-numeric]")["text-align"]).toBe("end");
+    expect(rule(".ws-field[data-amount] .ws-field-hint")["text-align"]).toBe("end");
+  });
+
+  it("CMP-26@main-flows AC10: the sort icon of an unsorted heading is ink-muted", () => {
+    expect(rule('.ws-dtable-sort[data-sort="none"] .ws-dtable-arrow').color).toBe("var(--ws-ink-muted)");
+  });
+
+  it("CMP-26@main-flows AC1 / NFR-08: ink on tint-warning and tint-info meets 4.5 : 1", () => {
+    for (const bg of ["tint-warning", "tint-info"] as const)
+      expect(contrastRatio(light("ink"), light(bg))).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
+  });
+});

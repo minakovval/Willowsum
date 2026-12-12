@@ -98,4 +98,16 @@ describe('B2: the batch review sheet on the owner page', () => {
     assert.equal(doc.querySelectorAll('.bitem img').length, 0);
     assert.ok(doc.querySelector('.bitem h3').textContent.includes('<img src=x data-pwn>'));
   });
+  it('B2 (owner, 2026-12-12): the sheet is folded while no item has a snapshot and says why', async () => {
+    const { doc, errors } = await open(sheet([item('A1', { before: null, after: null }), item('A2', { before: null, after: null })]));
+    assert.deepEqual(errors, []);
+    assert.equal(doc.getElementById('batchfold').open, false);
+    assert.match(doc.getElementById('batchwhen').textContent, /знімків до\/після ще немає/u);
+    assert.equal(doc.querySelectorAll('.bitem').length, 2);
+  });
+  it('B2 (owner, 2026-12-12): the sheet opens once an item has a snapshot', async () => {
+    const { doc } = await open(sheet([item('A1', { before: null, after: null }), item('A2')]));
+    assert.equal(doc.getElementById('batchfold').open, true);
+    assert.doesNotMatch(doc.getElementById('batchwhen').textContent, /знімків/u);
+  });
 });
