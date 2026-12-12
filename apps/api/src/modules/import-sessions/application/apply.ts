@@ -40,6 +40,12 @@ import {
   type BatchHandOff,
   type Handed,
 } from "./batches.ts";
+import {
+  accountsToCreate,
+  ApplyAccountRefused,
+  type AccountToCreate,
+  type CreatedAccountsTx,
+} from "./created-accounts.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import type { StatementBalance } from "./statements.ts";
@@ -162,7 +168,7 @@ export interface ApplicationTx extends SkippedTx {
   sameFileApplied(batchFileId: string, accountId: string): Promise<string | null>;
 }
 
-export type ApplyBatchesTx = ReviewBatchesTx & ParseTx & ApplicationTx;
+export type ApplyBatchesTx = ReviewBatchesTx & ParseTx & ApplicationTx & CreatedAccountsTx;
 
 export interface ApplyPorts {
   /** This module's transaction bound to the caller's space. */
@@ -195,6 +201,13 @@ export interface ApplyPorts {
    * for the caller's space; absent — none. Used only for a file without a counterparty column.
    */
   readonly merchantsOf?: (descriptions: readonly (string | null)[]) => Promise<(string | null)[]>;
+  /**
+   * IMP-08@main-flows FR 8 (G3): module accounts' `FileAccountCreation.create` for the caller's space — «Створити
+   * рахунок». Absent — a batch with such a decision cannot be applied (the route answers 500).
+   */
+  readonly createAccount?: (
+    input: Pick<AccountToCreate, "accountId" | "name" | "bank" | "currency" | "number">,
+  ) => Promise<{ readonly kind: "created" | "exists" | "invalid" | "duplicate" }>;
   /** Module duplicate-matching's `planImport` for the caller's space. */
   readonly plan: (deps: PlanDeps, request: PlanRequest) => Promise<readonly RowOutcome[]>;
 }
@@ -474,6 +487,8 @@ interface Checked {
   readonly batch: Batch;
   readonly started: StoredApplication | null;
   readonly files: readonly ReadyFile[];
+  /** IMP-08@main-flows FR 8: the accounts this apply makes before it writes. */
+  readonly creates: readonly AccountToCreate[];
 }
 
 const DECIDING: ReadonlySet<BatchState> = new Set(["parsed", "needs-review"]);
@@ -492,8 +507,12 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
   // Every accepted file is checked (a refused parse has no checks and nothing to write).
   if (accepted.some((f) => !reviews.some((r) => r.batchFileId === f.id)))
     throw new BatchStateErrorFor(batch.state);
-  const r = readiness(reviews, await tx.decisions(batchId));
+  const decisions = await tx.decisions(batchId);
+  const r = readiness(reviews, decisions);
   if (!r.ready) throw new ApplyNotReady(r.refusals.map((x) => x.code));
+  // IMP-08@main-flows FR 8: an account the apply makes has no stored currency yet — the one it is made in stands for it.
+  const creates = accountsToCreate(reviews, decisions);
+  const madeIn = new Map(creates.map((c) => [c.accountId, c.currency]));
   const parses = new Map((await tx.parses(batchId, "all")).map((p) => [p.batchFileId, p]));
   const files: ReadyFile[] = [];
   for (const review of reviews) {
@@ -506,7 +525,7 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
       const targets = [...new Set(plan.accounts.flatMap((a) => (a.accountId ? [a.accountId] : [])))];
       for (const [i, accountId] of targets.entries()) {
         files.push({
-          review: { ...review, accountId },
+          review: { ...review, accountId, accountCurrency: madeIn.get(accountId) ?? review.accountCurrency },
           plan: {
             ...plan,
             accounts: plan.accounts.filter((a) => a.accountId === accountId),
@@ -521,6 +540,21 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
       }
       continue;
     }
+    // IMP-08@main-flows FR 8: a file that had no account goes where the person decided.
+    if (review.accountId === null && plan.ownAccountId !== undefined) {
+      if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
+      files.push({
+        review: {
+          ...review,
+          accountId: plan.ownAccountId,
+          accountCurrency: madeIn.get(plan.ownAccountId) ?? review.accountCurrency,
+        },
+        plan,
+        parse,
+        sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, plan.ownAccountId),
+      });
+      continue;
+    }
     // #637 item 1: a file without an account is never applied (readiness refuses it too).
     if (review.accountId === null) throw new ApplyNotReady(["confirm-account"]);
     if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
@@ -531,7 +565,7 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
       sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, review.accountId),
     });
   }
-  return { batch, started: stored, files };
+  return { batch, started: stored, files, creates };
 }
 
 export interface Applied {
@@ -739,6 +773,10 @@ export async function applyBatch(
     });
   }
   if (issues.length > 0) throw new ApplyRowsRefused(issues);
+
+  // IMP-08@main-flows FR 8: «Створити рахунок» — the accounts are made now, before anything of the batch is written, so
+  // a refusal leaves the batch as it was; recorded first (the batch's «створено цим пакетом»), made under the derived id.
+  if (checked.creates.length > 0) await makeAccounts(deps, ports, batchId, checked.creates);
 
   // A: the result «in progress», the batch «застосовано» — unless a crashed apply left it so (its attempt goes on).
   const at = deps.now();
@@ -974,6 +1012,28 @@ export async function applyBatch(
   };
 }
 
+/**
+ * IMP-08@main-flows FR 8 (G3): records the accounts the batch is about to make, then makes each (idempotent by its
+ * derived id: a retried or a concurrent apply finds the account the first try made). The module accounts refusing one —
+ * invalid data, or the space has the account already — is {@link ApplyAccountRefused}: the batch rows are not written. Accounts made before the refusal remain (each is its own
+ * accounts transaction); a retry finds them by their derived id.
+ */
+async function makeAccounts(
+  deps: Deps,
+  ports: Pick<ApplyPorts, "run" | "createAccount">,
+  batchId: string,
+  creates: readonly AccountToCreate[],
+): Promise<void> {
+  if (!ports.createAccount) throw new Error("The apply is not wired to make accounts");
+  const at = deps.now();
+  await ports.run((tx) => tx.recordCreatedAccounts(batchId, creates, at));
+  for (const c of creates) {
+    const made = await ports.createAccount(c);
+    if (made.kind === "invalid") throw new ApplyAccountRefused(c.fileId, c.key, "account-invalid");
+    if (made.kind === "duplicate") throw new ApplyAccountRefused(c.fileId, c.key, "account-duplicate");
+  }
+}
+
 /** IMP-17 FR 3, FR 4: the files that print a closing balance and the date it is at (the statement's end). */
 export function statementBalances(files: readonly ReadyFile[]): StatementBalance[] {
   const out: StatementBalance[] = [];
@@ -1042,13 +1102,19 @@ export async function recoverStuckApplications(
   let settled = 0;
   let failed = 0;
   for (const a of stuck) {
-    const accountIds = await ports.run(async (tx) => [
-      ...(await tx.reviews(a.batchId)).flatMap((r) => (r.accountId === null ? [] : [r.accountId])),
-      // IMP-15: the accounts a file with several was decided to go to.
-      ...(await tx.decisions(a.batchId)).flatMap(({ decision: d }) =>
-        d.kind === "file-account" && d.action === "existing" && d.accountId ? [d.accountId] : [],
-      ),
-    ]);
+    const accountIds = await ports.run(async (tx) => {
+      const reviews = await tx.reviews(a.batchId);
+      const decisions = await tx.decisions(a.batchId);
+      return [
+        ...reviews.flatMap((r) => (r.accountId === null ? [] : [r.accountId])),
+        // IMP-15: the accounts a file with several was decided to go to.
+        ...decisions.flatMap(({ decision: d }) =>
+          d.kind === "file-account" && d.action === "existing" && d.accountId ? [d.accountId] : [],
+        ),
+        // IMP-08@main-flows FR 8: the accounts this batch made, and the ones a file with none bound was decided to go to.
+        ...accountsToCreate(reviews, decisions).map((c) => c.accountId),
+      ];
+    });
     const counts = await giveUp(deps, ports, a.batchId, a.attemptId, accountIds);
     if (counts === undefined) {
       failed += 1;

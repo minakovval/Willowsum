@@ -23,6 +23,8 @@ import {
   PARSE_FILE_JOB,
   PARSE_HISTORY_JOB,
 } from "../queue/job.ts";
+import { createdAccountsTx } from "./created-accounts.ts";
+import type { CreatedAccountsTx } from "../../application/created-accounts.ts";
 import { applicationsTx } from "./applications.ts";
 
 interface BatchRow {
@@ -644,10 +646,13 @@ export function historyTx(q: HouseholdQueryRunner): HistoryTx {
 }
 
 /** The batch's transaction with the stored result of its apply (application/apply.ts). */
-export function applyTx(q: ViewerQueryRunner): ApplyBatchesTx & RollbackTx & PairingTx & ErrorFileTx {
+export function applyTx(
+  q: ViewerQueryRunner,
+): ApplyBatchesTx & CreatedAccountsTx & RollbackTx & PairingTx & ErrorFileTx {
   return {
     ...batchesTx(q),
     ...applicationsTx(q),
+    ...createdAccountsTx(q),
     // IMP-14@PoC FR 3: the batch of a file a signed link names (the space's own rows only: row-level security).
     async batchOfFile(batchFileId) {
       const { rows } = await q.query<{ batch_id: string }>(

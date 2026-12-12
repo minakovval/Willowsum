@@ -37,6 +37,7 @@ Moved out of SKILL.md §2 without change (size limit of the counted rules).
 **PoC requirements freeze**: new product features in PoC are frozen until stages 1–3 of `docs/plans/poc-wave-2.md`
 (Рахунки, Транзакції, Імпорт) are done. Not covered by the freeze: changes to the foundation the owner approved —
 A1, the scale foundation, the space time zone and review rows. Bug fixes, answers to questions that block the
-current stages and moving scope to a later release are allowed. A day's decision-log and requirement edits go into one docs PR,
-opened at the end of that day; answers that arrive while it is in review go to the next day's PR. A decision a running code PR needs goes at once
+current stages and moving scope to a later release are allowed. Decision-log files go as a separate commit in the PR the decision concerns, or, when that PR is merged, in the next PR under
+review (owner, 2026-12-12, [log](../../../../docs/decisions/log/2026-12-12-decision-log-in-pr.md)); there are no separate decision-log PRs. Requirement
+clean-ups stay as they are: one docs PR a day, opened at the end of that day. A decision a running code PR needs goes at once
 ([merge checklist](merge-checklist.md), «Order»).

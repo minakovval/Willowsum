@@ -63,7 +63,8 @@ import { DeletedToast } from "./DeletedToast.tsx";
 import { PairsPanel } from "./PairsPanel.tsx";
 import { TransactionDetailPanel } from "./TransactionDetailPanel.tsx";
 import { ReviewQueue } from "./ReviewQueue.tsx";
-import { recordName, transactionTableRow } from "./TransactionTableRow.tsx";
+import { transactionTableRow } from "./TransactionTableRow.tsx";
+import { shownName } from "./shown.ts";
 import { TransactionFilters } from "./TransactionFilters.tsx";
 import { BulkBanner } from "./BulkBanner.tsx";
 import { BulkDialog } from "./BulkDialog.tsx";
@@ -544,7 +545,7 @@ function TransactionsList({
 }
 
 /** The row's name as the list shows it, for the examples of «Що станеться». */
-const nameOf = (row: ListRow) => recordName(row.item, "—");
+const nameOf = (row: ListRow) => shownName(row.item, "—");
 
 /**
  * The totals above the table (FIN-03@PoC FR 13, DAT-01@PoC FR 12): «Надходження», «Списання» and «Різниця» in the

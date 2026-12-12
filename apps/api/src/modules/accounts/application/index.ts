@@ -3,6 +3,7 @@
 export {
   accountView,
   createAccount,
+  createFileAccount,
   createdAccountView,
   findDuplicate,
   NUMBER_FIELD,

@@ -20,3 +20,4 @@ export * from "./record.ts";
 export * from "./error-file.ts";
 export * from "./statements.ts";
 export * from "./account-rows.ts";
+export * from "./created-accounts.ts";

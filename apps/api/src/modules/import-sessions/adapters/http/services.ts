@@ -2,7 +2,7 @@ import type { Money } from "@willowsum/domain-kernel";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
-import type { AccountDirectory } from "../../../accounts/index.ts";
+import type { AccountDirectory, FileAccountCreation } from "../../../accounts/index.ts";
 import type { AuditLog } from "../../../audit/index.ts";
 import { PARSE_ENGINE_VERSION } from "../../../file-parsers/index.ts";
 import type { SpaceKeys } from "../../../household/index.ts";
@@ -137,6 +137,11 @@ export interface ParseServices {
 export interface ApplyServices {
   readonly transactions: ImportedTransactions;
   /**
+   * IMP-08@main-flows FR 8 (G3): module accounts' `FileAccountCreation` — «Створити рахунок» makes the account when the
+   * batch is applied. Omitted: a batch with such a decision answers 500 at the apply.
+   */
+  readonly accounts?: Pick<FileAccountCreation, "create">;
+  /**
    * BUD-14@PoC FR 19: module categorization's `ImportMerchants` (by shape) — a file without a counterparty column gets
    * each row's merchant from its description, by the rule of the history derivation. Omitted — none.
    */
@@ -251,6 +256,16 @@ export interface HistoryLabelsService {
   ): ReturnType<HistoryLabelsPort["confirm"]>;
 }
 
+/**
+ * IMP-08@main-flows FR 8 (owner, 2026-12-12; lead, 2026-12-12): making an account within an import needs the member's
+ * import permission and the space's `accounts.manual` (the release flag and the plan feature, as the accounts routes
+ * check them). `require` resolves when allowed and rejects with the route's problem (403 / 402) when not. Omitted: a
+ * «Створити рахунок» decision answers 500 — never allowed by default.
+ */
+export interface AccountCreationGate {
+  require(householdId: string): Promise<void>;
+}
+
 /** What the API process wires for the import-sessions routes (src/api.ts → `ctx.services`). */
 export interface ImportSessionsServices {
   readonly [BRAND]: true;
@@ -264,6 +279,7 @@ export interface ImportSessionsServices {
   readonly preview?: PreviewServices;
   readonly result?: ResultServices;
   readonly history?: HistoryServices;
+  readonly accountCreation?: AccountCreationGate;
 }
 
 /** The links to the error file of a batch file: the token names the file of the batch (kind `ef`). */
@@ -287,6 +303,7 @@ export function createImportSessionsServices(options: {
   readonly preview?: PreviewServices;
   readonly result?: ResultServices;
   readonly history?: HistoryServices;
+  readonly accountCreation?: AccountCreationGate;
 }): ImportSessionsServices {
   return {
     [BRAND]: true,
@@ -310,6 +327,7 @@ export function createImportSessionsServices(options: {
     ...(options.preview ? { preview: options.preview } : {}),
     ...(options.result ? { result: options.result } : {}),
     ...(options.history ? { history: options.history } : {}),
+    ...(options.accountCreation ? { accountCreation: options.accountCreation } : {}),
   };
 }
 
