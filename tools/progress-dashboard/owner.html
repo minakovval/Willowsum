@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5PGvTgSkVnqtQ+0CvNpWKQwieKuB63NXQqUJwD/ii4M='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FDdDipSQPlN10U2sysWbfpbKp1CHuNv0hy7f+/iK6f0='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -317,6 +317,9 @@ const fmt = (n, d = 0) => Number(n).toLocaleString("uk-UA", { maximumFractionDig
 const usd = (n) => "$" + fmt(n);
 const date = (s, o = { day: "numeric", month: "short" }) => new Date(s).toLocaleDateString("uk-UA", { timeZone: "UTC", ...o });
 const dt = (s) => new Date(s).toLocaleString("uk-UA", { timeZone: "UTC", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " UTC";
+// the releases whose open wave rows make the runway, largest first: «Головні флоу 177, Хмара 149 SP»
+const runwayRels = (r) => { const xs = [...(r.rels ?? [])].sort((a, b) => b.sp - a.sp);
+  return xs.length ? `${xs.map((x) => `${esc(x.name)} ${x.sp}`).join(", ")} SP` : "—"; };
 const plural = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 10 || h >= 20) ? b : c; };
 const days = (n) => `${fmt(n)} ${plural(Math.round(n), "день", "дні", "днів")}`;
 const TYPES = {
@@ -401,7 +404,7 @@ const askSt = (key) => `<p class="ans askst" data-ask="ask:${esc(key)}" hidden><
 {
   const r = D.runway, d = r.days;
   const cls = d < 2 ? "bad" : d < 5 ? "warn" : "good";
-  $("hero").innerHTML = `<div class="hero ${cls}"><b>≈ ${d == null ? "—" : fmt(d, 1)} дня</b><p>роботи лишилось агентам без ваших відповідей: ${r.freeSp} SP у відкритих рядках ${esc(r.waves.join(" і ").replace(/wave-/g, "хвилі "))} за темпу ≈ ${fmt(r.perDay)} SP на день. Ще <b style="font-size:inherit">${r.ownerSp} SP</b> чекають на вас.</p></div>`;
+  $("hero").innerHTML = `<div class="hero ${cls}"><b>≈ ${d == null ? "—" : fmt(d, 1)} дня</b><p>роботи лишилось агентам без ваших відповідей: ${r.freeSp} SP у відкритих рядках хвиль (${runwayRels(r)}) за темпу ≈ ${fmt(r.perDay)} SP на день. Ще <b style="font-size:inherit">${r.ownerSp} SP</b> чекають на вас.</p></div>`;
   // owner-key names the to-do items an issue answers, so the next build (and this page) can mark them answered
   const issue = (title, lines, key, label = "owner-answer") => `${GH}/issues/new?${new URLSearchParams({ title: title.slice(0, 120), body: [...(key ? [`<!-- owner-key: ${key} -->`] : []), ...lines, "", `_Надіслано з дашборда, дані на ${D.asOf.slice(0, 10)}._`].join("\n"), labels: label })}`;
   const go = (href, text, ghost) => { const l = { href }, ok = l.href.startsWith("#") || l.href.startsWith("https://github.com/");
@@ -928,7 +931,7 @@ ${ws.length > 1 ? `<p class="note">По тижнях: ${ws.map((w) => `${date(w.
 ${E.worst.length ? `<p class="note">Найбільші промахи за 2 тижні: ${E.worst.map((c) => `<a href="${GH}/pull/${c.n}" target="_blank" rel="noopener">#${c.n}</a> ${c.est}→${c.fact} SP`).join(" · ")}</p>` : ""}
 <p class="note">Факт — SP за рядками коду PR (без згенерованого); план — SP з рядка хвилі. Перевірка, чи справджуються дати релізів, з'явиться, коли назбирається історія прогнозу.</p>`;
   }
-  $("limnote").innerHTML = `Як рахується. <b>Ємність тижня</b> — скільки коштували (за цінами API) сесії від скидання до знімка ліміту, поділене на відсоток у знімку. <b>Прогноз</b> — релізи по черзі з <code>releases.md</code>: поточний — SP, що лишились у його рядках, наступні — орієнтир SP; × ціна оціненого SP = долари; долари кладуться в залишок цього тижня, далі — по повному тижню ліміту. Точка — тиждень, коли реліз закінчиться за середньою ціною; смуга — від найдешевшого до найдорожчого з останніх тижнів. Не враховано: простій через ваші питання, релізи без оцінки SP (пунктир), роботу поза планом понад звичну частку. <b>Слабке місце:</b> ${L.snapshots} ${plural(L.snapshots, "знімок", "знімки", "знімків")} ліміту (${L.snapshot.weeklyUsedPct}% на ${dt(L.snapshot.at)}, оцінка власника) — див. «Наскільки можна вірити цифрам».`;
+  $("limnote").innerHTML = `Як рахується. <b>Ємність тижня</b> — скільки коштували (за цінами API) сесії від скидання до знімка ліміту, поділене на відсоток у знімку. <b>Прогноз</b> — релізи по черзі з <code>releases.md</code>: реліз з рядками хвиль — SP, що лишились у його відкритих рядках, без рядків — орієнтир SP; × ціна оціненого SP = долари; долари кладуться в залишок цього тижня, далі — по повному тижню ліміту. Точка — тиждень, коли реліз закінчиться за середньою ціною; смуга — від найдешевшого до найдорожчого з останніх тижнів. Не враховано: простій через ваші питання, релізи без оцінки SP (пунктир), роботу поза планом понад звичну частку. <b>Слабке місце:</b> ${L.snapshots} ${plural(L.snapshots, "знімок", "знімки", "знімків")} ліміту (${L.snapshot.weeklyUsedPct}% на ${dt(L.snapshot.at)}, оцінка власника) — див. «Наскільки можна вірити цифрам».`;
 }
 
 // ---------- questions ----------
@@ -1038,8 +1041,8 @@ ${askSt(`q:${q.id}`)}</div></details>`;
 {
   const r = D.runway;
   $("pacebox").innerHTML = `<div class="tiles">
-<div class="tile"><span>SP злито за 7 днів</span><b>${r.pace7}</b><small>≈ ${fmt(r.perDay)} на день · ${r.paceMerged ?? 0} PR${r.paceCat ? ` (розробка ${r.paceCat.dev ?? 0} · дефекти ${r.paceCat.fix ?? 0} · процеси ${r.paceCat.proc ?? 0})` : ""}; лише факт за диффом — ${D.pace.spFact7}</small></div>
-<div class="tile"><span>Готово до роботи</span><b>${r.freeSp} SP</b><small>${esc(r.waves.join(" і ").replace(/wave-/g, "хвилі "))}, без ваших питань</small></div>
+<div class="tile"><span>SP злито за 7 днів</span><b>${r.pace7}</b><small>≈ ${fmt(r.perDay)} на день · ${r.paceMerged ?? 0} PR${r.paceCat ? `; SP: розробка ${r.paceCat.dev ?? 0} · дефекти ${r.paceCat.fix ?? 0} · процеси ${r.paceCat.proc ?? 0}` : ""}; лише факт за диффом — ${D.pace.spFact7} SP</small></div>
+<div class="tile"><span>Готово до роботи</span><b>${r.freeSp} SP</b><small>${runwayRels(r)}; без ваших питань</small></div>
 <div class="tile"><span>Чекає на вас</span><b>${r.ownerSp} SP</b><small>рядки ${r.ownerRows.map((x) => x.row).join(", ") || "—"}</small></div></div>
 <p class="note">Темп — SP усіх PR, злитих за 7 днів, за датою злиття, поділено на 7. SP кожного PR: оцінка з рядка SP у його тілі (${r.paceFrom?.line ?? 0} PR); без неї — SP рядка плану (${r.paceFrom?.plan ?? 0}); без обох — факт за формулою sp.md на змінених рядках, без згенерованих файлів (${r.paceFrom?.diff ?? 0})${r.paceFrom?.none ? `; без жодного — ${r.paceFrom.none}` : ""}. Графік виконання релізу (burn-up) з'явиться, коли журнал накопичить історію.</p>`;
 }
@@ -1178,8 +1181,9 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
 // ---------- releases ----------
 {
   const ST = { done: ["good", "випущено"], closing: ["warn", "закриття"], active: ["now", "у роботі"], preparing: ["idle", "підготовка"], planned: ["idle", "заплановано"] };
-  const PS = { done: ["good", "готово"], active: ["now", "йде"], todo: ["idle", "не почато"] };
-  const chip = (s) => `<span class="chip ${PS[s][0]}">${PS[s][1]}</span>`;
+  // planned: wave rows exist, none merged yet (a release's first waves, 2026-12-12); an unknown status shows as is, never throws
+  const PS = { done: ["good", "готово"], active: ["now", "йде"], planned: ["idle", "заплановано"], todo: ["idle", "не почато"] };
+  const chip = (s) => { const [c, l] = PS[s] ?? ["idle", String(s)]; return `<span class="chip ${c}">${esc(l)}</span>`; };
   const tick = (ok, t) => `<li class="${ok ? "ok" : "no"}">${ok ? "✓" : "○"} <span style="color:var(--text)">${t}</span></li>`;
   const usd = (v) => v == null ? null : "$" + (v >= 1000 ? (v / 1000).toFixed(1).replace(".", ",") + " тис." : Math.round(v));
   const RP = D.relPrice;
@@ -1198,9 +1202,9 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
       when = f.unknown ? `—<small>SP не оцінено</small>` : `до ≈${date(f.eta.mid)}<small>${f.status === "active" ? `${r.progress != null ? `${Math.round(r.progress * 100)}% · ` : ""}ще ${f.sp} SP` : f.eta.early === f.eta.late ? "тиждень ліміту" : `${date(f.eta.early)} – ${date(f.eta.late)}`}</small>`;
     } else {
       // not in the forecast: its development is done (the PoC stays on the chart, owner, 2026-12-07)
-      const fin = r.status === "done", built = pd.rows && pd.rowsClosed === pd.rows;
+      const fin = r.status === "done", built = pd.rows && pd.rowsClosed === pd.rows, closing = built || r.status === "closing";
       tl = `<span class="md ok" style="left:${x(Date.now())}"></span>`;
-      when = `${fin ? "готово" : built ? "закриття" : "у роботі"}<small>${fin ? "випущено" : built ? "розробку завершено" : `злито ${pd.rowsClosed} з ${pd.rows} рядків`}</small>`;
+      when = `${fin ? "готово" : closing ? "закриття" : "у роботі"}<small>${fin ? "випущено" : built ? "розробку завершено" : `злито ${pd.rowsClosed} з ${pd.rows} рядків`}</small>`;
     }
     return `<div class="fcl"><div class="tl">${grid}${tl}</div><span class="when">${when}</span></div>`;
   };
@@ -1209,8 +1213,10 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
     const [c, l] = ST[r.status], p = r.phases, e = r.est;
     const qB = waitingQ(r.key, true).length, qA = waitingQ(r.key).length;
     const q = qB ? `<span class="chip bad" title="блокуючих питань">${qB} пит.</span>` : qA ? `<span class="chip idle">${qA} пит.</span>` : "";
-    const spTxt = e.sp != null ? `${e.spFromItems ? "≈" : ""}${e.sp} SP` : p.dev.spFact ? `${p.dev.spFact} SP факт` : "SP —";
-    const meta = `<span class="meta"><span><b>${spTxt}</b>${e.usd ? ` · ≈${usd(e.usd)}` : ""}</span>${r.spent ? `<span>витрачено <b>${usd(r.spent)}</b>${e.usd ? ` з ≈${usd(e.usd)}` : ""}</span>` : ""}<span>хвиль: ${p.dev.waves.length ? `${p.dev.waves.length} (${esc(p.dev.waves.map((w) => w.name.replace("Хвиля ", "")).sort().join(", "))})` : esc(String(e.waves).replace(/\s*\(орієнтир\)/, ""))}</span></span>`;
+    // a release with wave rows shows their SP, the one the forecast and «Поточний реліз» use (owner, 2026-12-12)
+    const byPlan = r.key !== "poc" && e.plan != null && !e.spFromItems, eUsd = byPlan ? e.planUsd : e.usd;
+    const spTxt = byPlan ? `${e.plan} SP за планом` : e.sp != null ? `${e.spFromItems ? "≈" : ""}${e.sp} SP` : p.dev.spFact ? `${p.dev.spFact} SP факт` : "SP —";
+    const meta = `<span class="meta"><span><b>${spTxt}</b>${eUsd ? ` · ≈${usd(eUsd)}` : ""}</span>${r.spent ? `<span>витрачено <b>${usd(r.spent)}</b>${eUsd ? ` з ≈${usd(eUsd)}` : ""}</span>` : ""}<span>хвиль: ${p.dev.waves.length ? `${p.dev.waves.length} (${esc(p.dev.waves.map((w) => w.name.replace("Хвиля ", "")).sort().join(", "))})` : esc(String(e.waves).replace(/\s*\(орієнтир\)/, ""))}</span></span>`;
     // prep
     const prepAcc = p.prep.card ? (p.prep.cardPending ? "картка є, чекає затвердження власником" : "картку затверджено") : "картки ще немає";
     const prep = `<div class="ph"><h4>Підготовка ${chip(p.prep.status)}</h4><ul>${tick(p.prep.card && !p.prep.cardPending, esc(prepAcc))}${p.prep.rows.map((x) => tick(x.closed, `${esc(x.title.replace(/^PRC-02:\s*/, ""))} <small>${esc(x.wave.replace("Хвиля ", "х"))} №${esc(x.row)} · ${x.sp} SP</small>`)).join("")}${r.qAll ? tick(!r.qBlocking, `питання власнику: ${r.qAll}${r.qBlocking ? `, блокують ${r.qBlocking}` : ""}`) : ""}</ul>${!p.prep.rows.length && p.prep.status === "todo" ? `<p class="sub">Вимоги, оцінка, картка й пакет <code>--move</code> — коли закриється попередній реліз.</p>` : ""}</div>`;
