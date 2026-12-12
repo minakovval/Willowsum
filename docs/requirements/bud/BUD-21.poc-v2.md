@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: BUD-21@PoC
-- Залежить від: BUD-01@PoC v2, BUD-13@PoC v2, BUD-14@PoC v2, IMP-01@PoC, IMP-03@PoC v2, IMP-06@PoC v2, IMP-08@PoC v2
+- Залежить від: BUD-01@PoC v2, BUD-13@PoC v2, BUD-14@PoC v2, IMP-01@main-flows, IMP-03@PoC v2, IMP-06@PoC v2, IMP-08@PoC v2
 - Дизайн: —
 - Спільні правила: П-8, П-10, П-12, П-17, П-24, П-25, П-26
 - Сценарії: —

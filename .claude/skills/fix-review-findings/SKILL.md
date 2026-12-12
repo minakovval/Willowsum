@@ -57,6 +57,7 @@ included; run it as `cd <worktree> && pnpm typecheck`), `pnpm lint`, `pnpm test`
 `pnpm db:test run -- pnpm test:integration` when the database is involved (one run per cluster at a time;
 without Docker, as in cloud sessions, give the admin URL:
 `WS_TEST_PG_ADMIN_URL=postgres://postgres@127.0.0.1:5432/postgres pnpm db:test run -- pnpm test:integration`);
+a fix that changes a screen: the affected e2e specs (`implement-requirement` §4, «Screen change: affected e2e specs»);
 `node --test tools/pr-rules` / `tools/req-check` when those changed; when requirements, «Перевіряється» or
 `tools/req-check` changed, also `node tools/req-check/index.mjs --views` and `node tools/req-check/index.mjs --check-mentions` (0 errors,
 regenerated views committed; the traceability files and the req-check report are not committed, CI generates

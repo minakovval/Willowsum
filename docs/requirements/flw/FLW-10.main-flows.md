@@ -5,8 +5,8 @@
 
 **Зв'язки**
 - Розширює: FLW-10@PoC
-- Залежить від: BUD-21@PoC, FIN-01@PoC, IMP-01@PoC, IMP-04@PoC, IMP-06@PoC, IMP-07@PoC, IMP-08@main-flows, IMP-14@PoC, IMP-16@PoC, IMP-18@PoC
-- Дизайн: Entry, Files, Accounts, Categories, Review, Result, Unfinished, UnfinishedUndo
+- Залежить від: BUD-21@PoC, FIN-01@PoC, IMP-01@main-flows, IMP-04@main-flows, IMP-06@main-flows, IMP-07@main-flows, IMP-08@main-flows, IMP-14@PoC, IMP-16@PoC, IMP-18@PoC
+- Дизайн: Entry, Files, Unfinished, Accounts, Categories, CategoriesScaleZh, CategoriesPicker, Review, ReviewDupes5, Result, ResultA, UnfinishedUndo
 - Спільні правила: П-10, П-12, П-24, NFR-12, SCR-02
 - Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-17, UC-IMP-21
 - Модуль: import-sessions, file-parsers, import-recipes, transactions
@@ -47,3 +47,4 @@
 
 **Граничні випадки**
 - Файл без жодного рядка транзакцій — майстер показує помилку файлу з поясненням і не створює партію.
+- Однакові рядки в самому файлі — не помилка (Рішення власника (2026-12-01): схвалено — чат, «все як радиш» на питання 3, варіант б; [журнал](../../decisions/log/2026-12-01-owner-rules-merchant-dup-rows.md)): вони лишаються окремими транзакціями (вимоги до дублів імпорту), повтор отримує позначку «повтор у файлі» з номером повторення, а крок «Перевірка» показує попередження (не помилку), яке не блокує «Застосувати»; лічильник помилок такі рядки не збільшують.
