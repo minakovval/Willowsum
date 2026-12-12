@@ -55,6 +55,8 @@ export const COLUMN_ROLES = [
   "exchange-rate",
   "bank-category",
   "mcc",
+  // IMP-06@main-flows FR 1, IMP-15@main-flows FR 1: the column that names the account of a row.
+  "account",
   "ignore",
 ] as const;
 
@@ -110,6 +112,21 @@ export const recipeSchema = z.strictObject({
       footerRows: count.optional(),
       footerPattern: pattern.optional(),
     })
+    .optional(),
+  /**
+   * IMP-06@main-flows FR 1 (G2 part 2): how each sheet of a workbook is read — an account of its own, the continuation of
+   * the table above (sheets of years or months with the same columns), or skipped. Recorded with the recipe; the sheet
+   * the server reads is still its own choice (EC2) until the sheets' reading lands.
+   */
+  sheets: z
+    .array(
+      z.strictObject({
+        name: z.string().min(1).max(64),
+        use: z.enum(["account", "continuation", "skip"]).meta(extensible),
+      }),
+    )
+    .max(50)
+    .refine((list) => new Set(list.map((s) => s.name)).size === list.length)
     .optional(),
   columns: z
     .array(

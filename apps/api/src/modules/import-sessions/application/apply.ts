@@ -256,6 +256,9 @@ export function fileRows(
   const excluded = new Set(plan.excluded);
   const flipped = new Set(plan.flipped);
   const readings = new Map(plan.readings.map((r) => [r.row, r.value]));
+  // IMP-15 FR 3: of a file with several accounts, only the rows of the accounts of this part (a row in no account — an
+  // empty account column — and the rows of a skipped account are left out, counted as excluded).
+  const own = plan.accounts ? new Set(plan.accounts.map((a) => a.key)) : null;
   const rows: ApplyRow[] = [];
   const issues: { row: number; issue: RowIssue; detail?: RowIssueDetail }[] = [];
   let zero = 0;
@@ -263,7 +266,7 @@ export function fileRows(
   let failed = 0;
   const failedRows: IncomingRow[] = [];
   for (const e of events) {
-    if (excluded.has(e.row)) {
+    if (excluded.has(e.row) || (own && !own.has(e.account ?? ""))) {
       skipped += 1;
       continue;
     }
@@ -483,6 +486,20 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
   for (const review of reviews) {
     const plan = r.files.find((p) => p.fileId === review.batchFileId)!;
     const parse = parses.get(review.batchFileId);
+    if (plan.accounts) {
+      // IMP-15 FR 3, FR 4: a file with several accounts is applied as one part for each account it goes to (the rows
+      // of a skipped account are left out); all parts are of this batch and of this one original.
+      if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
+      for (const accountId of new Set(plan.accounts.flatMap((a) => (a.accountId ? [a.accountId] : [])))) {
+        files.push({
+          review: { ...review, accountId },
+          plan: { ...plan, accounts: plan.accounts.filter((a) => a.accountId === accountId) },
+          parse,
+          sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, accountId),
+        });
+      }
+      continue;
+    }
     // #637 item 1: a file without an account is never applied (readiness refuses it too).
     if (review.accountId === null) throw new ApplyNotReady(["confirm-account"]);
     if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
@@ -719,7 +736,7 @@ export async function applyBatch(
     }));
 
   // B: module transactions writes every file's rows, each file planned after the one before it is written.
-  const accountIds = prepared.map((p) => p.file.review.accountId);
+  const accountIds = [...new Set(prepared.map((p) => p.file.review.accountId))];
   let counts: ImportCounts;
   try {
     counts = (
@@ -729,7 +746,7 @@ export async function applyBatch(
           attemptId,
           actorId,
           accountIds,
-          fileIds: prepared.map((p) => p.file.review.batchFileId),
+          fileIds: [...new Set(prepared.map((p) => p.file.review.batchFileId))],
         },
         async (context) => {
           const outcomes: RowOutcome[] = [];
@@ -753,6 +770,8 @@ export async function applyBatch(
           for (const p of prepared) {
             const fileId = p.file.review.batchFileId;
             const accountId = p.file.review.accountId;
+            // IMP-15: the parts of one file each replace only their own account's skipped rows.
+            const only = p.file.plan.accounts ? accountId : undefined;
             const planOf = (sameFileAppliedIn: string | null) =>
               ports.plan(
                 { candidates },
@@ -802,12 +821,12 @@ export async function applyBatch(
                 const of = await tx.lockBatch(same);
                 if (!of || of.state !== "applied") return false;
               }
-              await tx.replaceSkipped(batchId, fileId, skippedOf(planned));
+              await tx.replaceSkipped(batchId, fileId, skippedOf(planned), only);
               return true;
             });
             if (!bound) {
               planned = await planOf(null);
-              await ports.run((tx) => tx.replaceSkipped(batchId, fileId, skippedOf(planned)));
+              await ports.run((tx) => tx.replaceSkipped(batchId, fileId, skippedOf(planned), only));
             }
             const create: ImportedRowInput[] = [];
             for (const o of planned) {
@@ -914,6 +933,8 @@ export async function applyBatch(
 export function statementBalances(files: readonly ReadyFile[]): StatementBalance[] {
   const out: StatementBalance[] = [];
   for (const { review, plan } of files) {
+    // IMP-15 FR 4: the printed balance of a file with several accounts belongs to none of them (per account: part 4).
+    if (plan.accounts) continue;
     const { bounds } = review.checks;
     const currency = bounds.currency ?? review.checks.currency ?? review.accountCurrency;
     if (!bounds.end || bounds.closing === null || !currency) continue;
@@ -976,9 +997,13 @@ export async function recoverStuckApplications(
   let settled = 0;
   let failed = 0;
   for (const a of stuck) {
-    const accountIds = (await ports.run((tx) => tx.reviews(a.batchId))).flatMap((r) =>
-      r.accountId === null ? [] : [r.accountId],
-    );
+    const accountIds = await ports.run(async (tx) => [
+      ...(await tx.reviews(a.batchId)).flatMap((r) => (r.accountId === null ? [] : [r.accountId])),
+      // IMP-15: the accounts a file with several was decided to go to.
+      ...(await tx.decisions(a.batchId)).flatMap(({ decision: d }) =>
+        d.kind === "file-account" && d.action === "existing" && d.accountId ? [d.accountId] : [],
+      ),
+    ]);
     const counts = await giveUp(deps, ports, a.batchId, a.attemptId, accountIds);
     if (counts === undefined) {
       failed += 1;
