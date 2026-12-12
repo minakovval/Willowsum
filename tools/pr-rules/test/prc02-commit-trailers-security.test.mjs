@@ -1,0 +1,72 @@
+// Створено: 2026-12-12
+// PRC-02, security review of #1672: commit messages are untrusted input of the commit-trailers check.
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { classify, problems } from '../lib/commit-trailers.mjs';
+
+const CLI = new URL('../commit-trailers.mjs', import.meta.url).pathname;
+const SESSION = 'Claude-Session: https://claude.ai/code/session_abc';
+const c = (base, body) => ({ sha: 'a'.repeat(40), authorEmail: 'noreply@anthropic.com', committerName: 'Claude', committerEmail: 'noreply@anthropic.com', parents: ['p'], subject: 's', ...base, body });
+
+test('a merge committed as «GitHub» with another e-mail is not GitHub\'s update-branch merge', () => {
+  const merge = { parents: ['a', 'b'], committerName: 'GitHub', committerEmail: 'noreply@anthropic.com', subject: "Merge branch 'main' into claude/x" };
+  assert.equal(classify(c(merge, "Merge branch 'main' into claude/x\n"), 'minakovval'), 'agent');
+});
+
+test('the session line needs an id and nothing after it', () => {
+  assert.ok(problems('S\n\nCo-Authored-By: Claude Opus\nClaude-Session: https://claude.ai/code/session_\n').length > 0, 'empty id');
+  assert.ok(problems(`S\n\nCo-Authored-By: Claude Opus\n${SESSION} extra\n`).length > 0, 'text after the id');
+});
+
+test('a control character in a shown line is escaped, so it cannot start a workflow command', () => {
+  const p = problems(`S\n\nCo-Authored-By: Claude Opus 5\r::warning::injected\n${SESSION}\n`);
+  assert.ok(p.length > 0);
+  for (const x of p) assert.doesNotMatch(x, /[\u0000-\u001f]/, x);
+});
+
+function repo() {
+  const dir = mkdtempSync(path.join(tmpdir(), 'trailers-sec-'));
+  const env = { ...process.env, GIT_AUTHOR_NAME: 'Claude', GIT_AUTHOR_EMAIL: 'noreply@anthropic.com', GIT_COMMITTER_NAME: 'Claude', GIT_COMMITTER_EMAIL: 'noreply@anthropic.com' };
+  const git = (...a) => execFileSync('git', ['-c', 'commit.gpgsign=false', ...a], { cwd: dir, encoding: 'utf8', env });
+  git('init', '-q', '-b', 'main');
+  writeFileSync(path.join(dir, 'a'), '1'); git('add', '.'); git('commit', '-qm', 'base');
+  git('checkout', '-q', '-b', 'pr');
+  const commit = (name, msg) => { writeFileSync(path.join(dir, name), name); writeFileSync(path.join(dir, '.msg'), msg); git('add', name); git('commit', '-q', '-F', '.msg'); };
+  return { dir, commit };
+}
+const run = (dir) => spawnSync('node', [CLI, 'main', 'pr'], { cwd: dir, encoding: 'utf8' });
+
+test('a record separator (0x1E) in a message neither hides the text after the trailers nor crashes the check', () => {
+  const r = repo();
+  try {
+    r.commit('b', `hidden tail\n\nCo-Authored-By: Claude Opus\n${SESSION}\n\x1e\nmore text after the trailers\n`);
+    const res = run(r.dir);
+    assert.equal(res.status, 1, res.stdout + res.stderr); // a wrong trailer, not a crash (2)
+    assert.match(res.stderr, /last two lines/);
+  } finally { rmSync(r.dir, { recursive: true, force: true }); }
+});
+
+test('a message that ends in a record separator after the trailers fails', () => {
+  const r = repo();
+  try {
+    r.commit('b', `tail\n\nCo-Authored-By: Claude Opus\n${SESSION}\n\x1e`);
+    assert.equal(run(r.dir).status, 1);
+  } finally { rmSync(r.dir, { recursive: true, force: true }); }
+});
+
+test('the workflow-command line escapes CR, LF and %', () => {
+  const r = repo();
+  try {
+    r.commit('b', `cr\n\nCo-Authored-By: Claude Opus 5 100%\r::warning::injected\n${SESSION}\n`);
+    const res = run(r.dir);
+    assert.equal(res.status, 1);
+    const line = res.stdout.split('\n').find((l) => l.startsWith('::error'));
+    assert.ok(line, res.stdout);
+    assert.doesNotMatch(line, /\r/);
+    assert.doesNotMatch(res.stdout + res.stderr, /\r::warning::/);
+  } finally { rmSync(r.dir, { recursive: true, force: true }); }
+});

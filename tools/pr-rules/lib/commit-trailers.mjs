@@ -14,6 +14,11 @@ const SESSION = /^Claude-Session: https:\/\/claude\.ai\/code\/session_[A-Za-z0-9
 const ANY_CLAUDE_CO_AUTHOR = /^[ \t]{0,8}co-authored-by:[ \t]{0,8}claude\b/i;
 const ANY_SESSION = /^[ \t]{0,8}claude-session:/i;
 const GITHUB_MERGE_SUBJECT = /^Merge branch '[^'\n]{1,250}' into \S{1,250}$/;
+// Rollout: commits whose committer date is before this instant are not checked (they were pushed before the rule existed and
+// cannot be reworded: no force-push). The lead sets it to the merge time of PRC-02.
+export const ROLLOUT_CUTOFF = '2026-12-13T06:00:00Z';
+// A later, valid agent commit may waive an older bad one of the same PR: a line `Trailer-Fix: <7-40 hex sha>` in its body.
+const TRAILER_FIX = /^Trailer-Fix: ([0-9a-f]{7,40})$/;
 const GITHUB_COMMITTER_EMAILS = new Set(['noreply@github.com']);
 
 /** Does this commit author count as the owner? Email `<login>@users.noreply.github.com` or `<id>+<login>@…`, or the login as name. */
@@ -26,6 +31,7 @@ export function isOwner(commit, ownerLogin) {
 
 /** GitHub's own merge from «Update branch»: two or more parents, committer GitHub, subject «Merge branch 'x' into y». */
 export function isGithubUpdateMerge(commit) {
+  // Git identities are free text, so this skip is a convention check, not an access boundary.
   return commit.parents.length > 1
     && GITHUB_COMMITTER_EMAILS.has(String(commit.committerEmail ?? '').toLowerCase())
     && commit.committerName === 'GitHub'
@@ -44,6 +50,9 @@ export function classify(commit, ownerLogin) {
   return 'agent';
 }
 
+// A message line as shown in the log: control characters (a lone CR could start a workflow command) as \\uXXXX.
+const show = (l) => l.replace(/[\u0000-\u001f\u007f]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
 /** What is wrong with the trailer of an agent commit: a list of sentences, empty when it is right. */
 export function problems(body) {
   const lines = body.replace(/\s+$/, '').split('\n').map((l) => l.replace(/\r$/, ''));
@@ -56,16 +65,17 @@ export function problems(body) {
   if (coIdx.length > 1) out.push(`${coIdx.length} Claude co-author lines (exactly one is allowed)`);
   if (sessIdx.length > 1) out.push(`${sessIdx.length} Claude-Session lines (exactly one is allowed)`);
   for (const i of coIdx) {
-    const l = lines[i];
-    if (CO_AUTHOR.test(l)) continue;
-    if (/<[^>]*>/.test(l) || /@/.test(l)) out.push(`the co-author line has an e-mail address: «${l}»`);
-    if (/\d/.test(l)) out.push(`the co-author line has a version number: «${l}»`);
-    const fam = /^[ \t]{0,8}co-authored-by:[ \t]{0,8}claude[ \t]{1,4}([A-Za-z]{1,30})/i.exec(l);
+    const raw = lines[i];
+    const l = show(raw); // shown in the messages; the tests read the raw line
+    if (CO_AUTHOR.test(raw)) continue;
+    if (/<[^>]*>/.test(raw) || /@/.test(raw)) out.push(`the co-author line has an e-mail address: «${l}»`);
+    if (/\d/.test(raw)) out.push(`the co-author line has a version number: «${l}»`);
+    const fam = /^[ \t]{0,8}co-authored-by:[ \t]{0,8}claude[ \t]{1,4}([A-Za-z]{1,30})/i.exec(raw);
     if (fam && !FAMILIES.includes(fam[1])) out.push(`unknown model family «${fam[1]}» (allowed: ${FAMILIES.join(', ')})`);
     if (!out.some((p) => p.endsWith(`«${l}»`) || p.startsWith('unknown model family'))) out.push(`the co-author line is not «Co-Authored-By: Claude <family>»: «${l}»`);
   }
   for (const i of sessIdx) {
-    if (!SESSION.test(lines[i])) out.push(`the session line is not «Claude-Session: https://claude.ai/code/session_…»: «${lines[i]}»`);
+    if (!SESSION.test(lines[i])) out.push(`the session line is not «Claude-Session: https://claude.ai/code/session_…»: «${show(lines[i])}»`);
   }
   if (out.length === 0) {
     if (coIdx[0] !== last - 1 || sessIdx[0] !== last) {
@@ -78,17 +88,27 @@ export function problems(body) {
 }
 
 /** Check commits; returns {checked, skipped:[{sha,kind}], failures:[{sha,subject,problems}]}. */
-export function checkCommits(commits, ownerLogin) {
+export function checkCommits(commits, ownerLogin, cutoff = ROLLOUT_CUTOFF) {
   const skipped = [];
-  const failures = [];
+  let failures = [];
+  const waived = new Set(); // sha prefixes named by a valid LATER commit
   let checked = 0;
-  for (const c of commits) {
+  const cut = Date.parse(cutoff);
+  const failedAt = new Map();
+  commits.forEach((c, idx) => {
     const kind = classify(c, ownerLogin);
-    if (kind !== 'agent') { skipped.push({ sha: c.sha, kind }); continue; }
+    if (kind !== 'agent') { skipped.push({ sha: c.sha, kind }); return; }
+    if (c.committerDate && Date.parse(c.committerDate) < cut) { skipped.push({ sha: c.sha, kind: 'skip-before-rollout' }); return; }
     checked += 1;
     const p = problems(c.body);
-    if (p.length > 0) failures.push({ sha: c.sha, subject: c.subject, problems: p });
-  }
+    if (p.length > 0) { failures.push({ sha: c.sha, subject: c.subject, problems: p }); failedAt.set(c.sha, idx); return; }
+    for (const l of c.body.split('\n')) {
+      const m = TRAILER_FIX.exec(l.replace(/\r$/, ''));
+      if (m) waived.add(`${idx}:${m[1]}`);
+    }
+  });
+  // a Trailer-Fix of a valid commit waives only an earlier failing commit (never itself, never a later one)
+  failures = failures.filter((f) => ![...waived].some((w) => { const [i, pre] = w.split(':'); return Number(i) > failedAt.get(f.sha) && f.sha.startsWith(pre); }));
   return { checked, skipped, failures };
 }
 
@@ -102,7 +122,7 @@ export function formatFailures(failures) {
   out.push('Every agent commit must end with exactly these two lines (AGENTS.md «Process» item 4), after a blank line:');
   for (const l of EXPECTED_LINES) out.push(`  ${l}`);
   out.push('<family> is one of Opus, Sonnet, Haiku, Fable: no version digits, no e-mail (not «Claude Opus 5.5 <noreply@anthropic.com>»).');
-  out.push('A pushed commit is not fixed by a new commit, and AGENTS.md forbids a force-push: report the commit to the lead, who decides how its message is corrected.');
+  out.push('A pushed commit cannot be reworded (no force-push): add a later commit with a valid trailer whose body has the line «Trailer-Fix: <sha of the bad commit>».');
   return out.join('\n');
 }
 
@@ -110,12 +130,15 @@ function git(args, cwd) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
-/** Commits reachable from `head` and not from `base` (base..head), oldest first. */
+/** Commits reachable from `head` and not from `base` (base..head), oldest first. Each commit is read on its own, so no
+ * byte of an untrusted message can split or forge a record (security review of #1672). */
 export function readCommits(base, head, cwd = process.cwd()) {
   for (const r of [base, head]) if (typeof r !== 'string' || r === '' || r.startsWith('-')) throw new Error(`bad ref «${r}»`);
-  const raw = git(['log', '--reverse', '--format=%H%x00%P%x00%an%x00%ae%x00%cn%x00%ce%x00%s%x00%B%x1e', `${base}..${head}`, '--'], cwd);
-  return raw.split('\x1e').map((s) => s.replace(/^\n/, '')).filter((s) => s !== '').map((rec) => {
-    const [sha, parents, authorName, authorEmail, committerName, committerEmail, subject, body] = rec.split('\0');
-    return { sha, parents: parents.split(' ').filter(Boolean), authorName, authorEmail, committerName, committerEmail, subject, body: body ?? '' };
+  const shas = git(['rev-list', '--reverse', `${base}..${head}`, '--'], cwd).split('\n').filter(Boolean);
+  return shas.map((sha) => {
+    if (!/^[0-9a-f]{40,64}$/.test(sha)) throw new Error(`bad commit id «${sha}»`);
+    const [parents, authorName, authorEmail, committerName, committerEmail, committerDate, subject] = git(['show', '-s', '--format=%P%n%an%n%ae%n%cn%n%ce%n%cI%n%s', sha, '--'], cwd).split('\n');
+    const body = git(['show', '-s', '--format=%B', sha, '--'], cwd).replace(/\n$/, '');
+    return { sha, parents: parents.split(' ').filter(Boolean), authorName, authorEmail, committerName, committerEmail, committerDate, subject, body };
   });
 }

@@ -91,7 +91,7 @@ errors) lives only in `packages/domain-kernel`.
    (`BUD-03: safe-to-spend widget`).
    Every agent commit ends with exactly two trailer lines: `Co-Authored-By: Claude <family>` with the model family
    only, no version digits and no email address (`Co-Authored-By: Claude Opus`), and
-   `Claude-Session: <session URL>`. This rule overrides the session's default attribution line (owner, 2026-12-04); CI checks it on every PR commit (job `requirements`, owner, 2026-12-12).
+   `Claude-Session: <session URL>`. This rule overrides the session's default attribution line (owner, 2026-12-04); CI checks it on every PR commit (job `requirements`, owner, 2026-12-12). A pushed bad commit is cleared by a later valid commit whose body has the line `Trailer-Fix: <sha>` (no force-push); commits before 2026-12-13T06:00:00Z are not checked (lead, 2026-12-12).
 5. Review in a **different** session: `review-pr`; PRs labelled `sensitive` (CI sets it from file paths: auth,
    permissions, encryption, money, schema, pipeline, infrastructure) also `security-review`. Every review
    names the full head SHA it reviewed and ends with a line of its own: `Verdict: Ready` or

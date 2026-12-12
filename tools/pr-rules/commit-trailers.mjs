@@ -17,7 +17,9 @@ try {
   const { checked, skipped, failures } = checkCommits(readCommits(base, head), owner);
   console.log(`commit-trailers: ${checked} agent commit(s) checked, ${skipped.length} skipped (${[...new Set(skipped.map((s) => s.kind))].join(', ') || 'none'})`);
   if (failures.length > 0) {
-    for (const f of failures) console.log(`::error title=Commit trailers::${f.sha.slice(0, 12)} ${f.problems[0]}`);
+    // Workflow-command data is escaped (GitHub docs: %, CR, LF), so a commit line cannot start a command of its own.
+    const esc = (s) => String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+    for (const f of failures) console.log(`::error title=Commit trailers::${esc(`${f.sha.slice(0, 12)} ${f.problems[0]}`)}`);
     console.error(formatFailures(failures));
     process.exit(1);
   }
