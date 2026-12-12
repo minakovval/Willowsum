@@ -27,7 +27,7 @@ import {
   type FileReview,
   type Readiness,
 } from "./review.ts";
-import { ACCOUNT_MATCHES, type BatchState } from "../domain/index.ts";
+import { ACCOUNT_MATCHES, REISSUED_MAX, type BatchState } from "../domain/index.ts";
 import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
 import { MAX_FILE_ACCOUNTS, TooManyFileAccounts } from "../domain/parse.ts";
 
@@ -133,6 +133,16 @@ export async function recordChecks(
   return { result: review, handOffs: [h] };
 }
 
+/** IMP-08@main-flows FR 7: the re-issue offers as kept — at most {@link REISSUED_MAX} ids; anything else the worker or a stored check holds is dropped. */
+export function reissuedOf(value: unknown): { reissuedAccountIds?: string[] } {
+  const ids = Array.isArray(value)
+    ? value
+        .filter((v): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v))
+        .slice(0, REISSUED_MAX)
+    : [];
+  return ids.length > 0 ? { reissuedAccountIds: ids.map((v) => v.toLowerCase()) } : {};
+}
+
 /**
  * IMP-05 FR 4 and its business rule, #637 item 3: the account evidence is kept masked whatever the parse step gave —
  * an IBAN or a card as «…» and at most its last 4 characters, a currency only as a code (or a list of codes). The boundary checks it again
@@ -183,6 +193,7 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
             (ACCOUNT_MATCHES as readonly string[]).includes(checks.detected.accountMatch)
               ? { accountMatch: checks.detected.accountMatch }
               : {}),
+            ...reissuedOf(checks.detected.reissuedAccountIds),
           },
         }
       : {}),

@@ -171,6 +171,24 @@ export const synthetic = [
         };
     },
   }),
+  // IMP-08@main-flows FR 9 (G3 part 3): the categories a batch made from a file's category column (ids and hashed keys only).
+  defineSyntheticTable({
+    table: "import_sessions.batch_created_categories",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", i),
+          file_id: key(household.id, "file", 0),
+          category_key: `${"0".repeat(31)}${(i % 16).toString(16)}`,
+          category_id: key(household.id, "created-category", i),
+          group_id: key(household.id, "created-group", i),
+          group_made: "false",
+          created_at: "2026-10-15T10:00:00Z",
+        };
+    },
+  }),
   // IMP-16 FR 7: rows an applied batch skipped as duplicates of another batch's transactions (ids and the row's key only).
   defineSyntheticTable({
     table: "import_sessions.skipped_rows",

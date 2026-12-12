@@ -24,6 +24,11 @@ export interface DetectedAccount {
    * after the parse, never by the parse worker (the worker does not see the accounts).
    */
   readonly accountMatch?: "picked" | "several" | "none";
+  /**
+   * IMP-08@main-flows FR 7 (G3 part 3): the space's accounts of this bank that a card number no account ends in may be
+   * the re-issue of (import-sessions' `reissuedFor`; at most 5, account ids of the space). Set by the import step.
+   */
+  readonly reissuedAccountIds?: readonly string[];
 }
 
 /** A bank of the directory as the caller gives it (accounts' NBU directory: the display name and the legal name). */
