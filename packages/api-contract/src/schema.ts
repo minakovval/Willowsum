@@ -1548,6 +1548,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/import/batches/{batchId}/created-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** IMP-08@main-flows FR 8, IMP-16@main-flows FR 3: the accounts the batch's apply made from its files' data («створено цим пакетом»), at most 500; another space's batch is not found */
+        get: operations["listImportCreatedAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/import/batches/{batchId}/decisions": {
         parameters: {
             query?: never;
@@ -20091,7 +20108,7 @@ export interface operations {
                             accountId: string | null;
                             awaitsConfirmation: boolean;
                             currency: string | null;
-                            decision: ("existing" | "merge" | "skip") | null;
+                            decision: ("existing" | "merge" | "skip" | "create") | null;
                             into: string | null;
                             name: string | null;
                             parts: {
@@ -20453,6 +20470,111 @@ export interface operations {
             };
         };
     };
+    listImportCreatedAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts the batch made, in the order of file and account key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accounts: {
+                            account: string;
+                            /** Format: uuid */
+                            accountId: string;
+                            createdAt: string;
+                            /** Format: uuid */
+                            fileId: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listImportDecisions: {
         parameters: {
             query?: {
@@ -20532,7 +20654,8 @@ export interface operations {
                                 /** Format: uuid */
                                 accountId?: string;
                                 /** @enum {string} */
-                                action: "existing" | "merge" | "skip";
+                                action: "existing" | "merge" | "skip" | "create";
+                                currency?: string;
                                 /** Format: uuid */
                                 fileId: string;
                                 into?: string;
@@ -20693,7 +20816,8 @@ export interface operations {
                         /** Format: uuid */
                         accountId?: string;
                         /** @enum {string} */
-                        action: "existing" | "merge" | "skip";
+                        action: "existing" | "merge" | "skip" | "create";
+                        currency?: string;
                         /** Format: uuid */
                         fileId: string;
                         into?: string;
@@ -20773,7 +20897,8 @@ export interface operations {
                                 /** Format: uuid */
                                 accountId?: string;
                                 /** @enum {string} */
-                                action: "existing" | "merge" | "skip";
+                                action: "existing" | "merge" | "skip" | "create";
+                                currency?: string;
                                 /** Format: uuid */
                                 fileId: string;
                                 into?: string;
