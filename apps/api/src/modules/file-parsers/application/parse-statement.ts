@@ -32,6 +32,7 @@ import {
   type RuleGroup,
   type RuleWarning,
 } from "../domain/index.ts";
+import { sheetNotes } from "./sheet-notes.ts";
 import { readDelimitedFile, type FileReading, type ReadOptions } from "./read-file.ts";
 
 /**
@@ -152,7 +153,9 @@ export function parseStatement(
       (c) =>
         ["amount", "debit", "credit", "balance"].includes(c.role.chosen.value) &&
         c.role.evidence.some((e) => ["header-word", "recipe-rule", "user-choice"].includes(e.code)),
-    ),
+    ) ||
+      // A trade journal's quantity and price columns are no accounts (IMP-06 v2 FR 13): the engine's own verdict stands.
+      read2.events.some((e) => e.flags.includes("not-cash-movement")),
   );
   const events =
     multi.wide !== null
@@ -173,6 +176,7 @@ export function parseStatement(
           };
   const preamble = rows.slice(firstRow, headerRow ?? firstRow);
   const account = binding ? matchAccount(preamble, binding.by, binding.value) : null;
+  const sheets = sheetNotes(bytes);
   const checks = reviewStatement({
     rows,
     firstRow,
@@ -198,6 +202,7 @@ export function parseStatement(
       detected,
       ...(userColumns.length > 0 ? { userColumns } : {}),
       ...(multi.summary ? { accounts: multi.summary } : {}),
+      ...(sheets.length > 0 ? { sheets } : {}),
     },
     recipe: rules
       ? recipeReport(

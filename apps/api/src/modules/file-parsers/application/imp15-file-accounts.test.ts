@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountDisplayName, readFileAccounts } from "../domain/index.ts";
+import { accountDisplayName, readFileAccounts, wideSourceRow } from "../domain/index.ts";
 import { parseStatement } from "./parse-statement.ts";
 
 /** IMP-15@main-flows FR 1, FR 2, FR 3, IMP-06@main-flows FR 1 (G2 part 2: the account of a row). Synthetic files. */
@@ -57,6 +57,7 @@ describe("IMP-15@main-flows FR 2: each row carries its account", () => {
     );
     expect(wide.summary?.accounts.map((a) => a.source)).toEqual(["wide", "wide"]);
     expect(wide.byRow.size).toBe(0);
+    expect(wide.wide?.map((e) => e.account)).toEqual(["a0", "a1", "a0", "a1"]);
   });
 
   it("IMP-15@main-flows FR 2: an IBAN or card number is kept as «…» and 4 characters", () => {
@@ -86,7 +87,38 @@ describe("IMP-15@main-flows FR 2: each row carries its account", () => {
     ]);
     expect(out.checks.accounts?.source).toBe("wide");
     expect(out.checks.accounts?.accounts.map((a) => a.name)).toEqual(["Моно чорна", "Готівка"]);
-    expect(out.events.events.every((e) => e.account === undefined)).toBe(true);
+  });
+
+  it("IMP-15@main-flows FR 7: each amount of a wide column is a row of its account, as decimal text, with a number of its own", () => {
+    const out = parse([
+      "Дата;Моно чорна;Готівка",
+      "13.03.2026;-45,00;",
+      "14.03.2026;;-120,50",
+      "15.03.2026;1 200,00;-3,00",
+      "16.03.2026;;-30,00",
+    ]);
+    const events = out.events.events;
+    expect(events.map((e) => [e.account, e.date, e.legs[0]!.amount])).toEqual([
+      ["a0", "2026-03-13", "-45.00"],
+      ["a1", "2026-03-14", "-120.50"],
+      ["a0", "2026-03-15", "1200.00"],
+      ["a1", "2026-03-15", "-3.00"],
+      ["a1", "2026-03-16", "-30.00"],
+    ]);
+    expect(new Set(events.map((e) => e.row)).size).toBe(events.length);
+    // The number says which file row it stands for: row = index * columns + column + 1.
+    expect(events.map((e) => wideSourceRow(e.row, 2))).toEqual([2, 3, 4, 4, 5]);
+    expect(out.checks.accounts?.accounts.map((a) => a.rowCount)).toEqual([2, 3]);
+  });
+
+  it("IMP-15@main-flows FR 7: more rows of columns than a row number takes is refused with the rows ceiling, never cut", () => {
+    const rows = [["Дата", "А", "Б"], ...Array.from({ length: 3 }, () => ["01.03.2026", "-1,00", "-2,00"])];
+    expect(() => readFileAccounts(rows, 0)).not.toThrow();
+    const wide = [
+      ["Дата", "А", "Б"],
+      ...Array.from({ length: 500_001 }, () => ["01.03.2026", "-1,00", "-2,00"]),
+    ];
+    expect(() => readFileAccounts(wide, 0)).toThrowError(/rows/);
   });
 
   it("IMP-15@main-flows FR 6: a statement whose amount columns the recipe named (debit, credit) is one account, not a wide file", () => {

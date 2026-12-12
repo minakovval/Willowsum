@@ -92,6 +92,15 @@ export interface StatementChecks {
    * blocks, the wide format); absent — one account (the file's own), or checks recorded before it.
    */
   readonly accounts?: FileAccounts;
+  /**
+   * IMP-15@main-flows FR 8 (G2 part 3): the sheets of a workbook that are not accounts, with the reason the file's card
+   * shows: `continuation` — read as the continuation of an earlier sheet's table (sheets of years or months with the
+   * same columns), `no-transactions` — a summary or an empty sheet. Absent — no workbook, one sheet, or nothing skipped.
+   */
+  readonly sheets?: readonly {
+    readonly sheet: string;
+    readonly reason: "continuation" | "no-transactions";
+  }[];
 }
 
 export interface ReviewInput {

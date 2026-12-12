@@ -162,7 +162,9 @@ export {
   isPeriodName,
   MULTI_ACCOUNT_LIMITS,
   normalizeAmount,
+  planFromSummaries,
   planSheets,
+  summarizeSheet,
   splitByAccountColumn,
   wideEntries,
 } from "./multi-account.ts";
