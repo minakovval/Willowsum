@@ -76,12 +76,12 @@ test('a card on a release key: «Зрізи» and the release line name the key 
 
 test('source parseTag: key tags — one key, a range with … or –, «лише», lists; the order is releases.md', () => {
   assert.deepEqual(parseTag('лише poc'), ['poc']);
-  assert.deepEqual(parseTag('budget…cloud'), ['budget', 'family', 'cloud']);
-  assert.deepEqual(parseTag('budget–cloud'), ['budget', 'family', 'cloud']);
+  assert.deepEqual(parseTag('budget…web-mobile'), ['budget', 'family', 'web-mobile']);
+  assert.deepEqual(parseTag('budget–web-mobile'), ['budget', 'family', 'web-mobile']);
   assert.deepEqual(parseTag('лише accounts, ds…screens'), ['accounts', 'ds', 'screens']);
   assert.deepEqual(parseTag('mobile-apps'), ['mobile-apps']);
   assert.deepEqual(parseTag('vault'), ['vault', 'mobile-apps']);
-  assert.equal(parseTag('cloud…budget'), null);
+  assert.equal(parseTag('web-mobile…budget'), null);
   assert.equal(parseTag('capital'), null);
   assert.equal(parseTag('PoC, accounts'), null, 'old values and keys do not mix in one tag');
   // old tags unchanged
@@ -106,9 +106,9 @@ test('fingerprints: the hash of an item text does not depend on release keys (pi
 });
 
 test('source splitTag: a malformed key tag on a plain line is source-tag-invalid, a bracket that is no tag stays text; the error names key tags', async () => {
-  for (const bad of ['cloud…budget', 'budgetx', 'лише vault budget']) assert.equal(splitTag(`[${bad}] Текст`).bad, bad, bad);
+  for (const bad of ['web-mobile…budget', 'budgetx', 'лише vault budget']) assert.equal(splitTag(`[${bad}] Текст`).bad, bad, bad);
   assert.equal(splitTag('[accounts] Текст').bad, null);
-  assert.equal(splitTag('[budget…cloud] Текст').bad, null);
+  assert.equal(splitTag('[budget…web-mobile] Текст').bad, null);
   assert.equal(splitTag('[див. «Реліз» vault] Текст').bad, null);
   const { readFileSync } = await import('node:fs');
   assert.match(readFileSync(new URL('../lib/checks/source.mjs', import.meta.url), 'utf8'), /release keys is \[accounts\]/);
