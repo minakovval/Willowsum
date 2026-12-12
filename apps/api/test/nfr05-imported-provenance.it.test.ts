@@ -7,6 +7,7 @@ import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
+import { leakText } from "./leak-text.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
@@ -707,11 +708,11 @@ describe("NFR-05@main-flows FR 1, AC1: the provenance of a record through the AP
     const id = await imported(space, a, "-65.00", "2026-10-10", undefined, { reference: "SYNTH-REF-66" });
     for (const res of [await provenanceOf(stranger, id), await provenanceOf(space, randomUUID())]) {
       expect(res.statusCode).toBe(404);
-      expect(res.body).not.toContain("SYNTH-REF-66");
+      expect(leakText(res.body)).not.toContain("SYNTH-REF-66");
     }
     const scoped = await provenanceOf(space, id, { role: "viewer", scoped: true });
     expect([403, 404]).toContain(scoped.statusCode);
-    expect(scoped.body).not.toContain("SYNTH-REF-66");
+    expect(leakText(scoped.body)).not.toContain("SYNTH-REF-66");
     // A viewer of the space reads it (household.data.read); the fingerprint shape is checked by the database.
     expect((await provenanceOf(space, id, { role: "viewer" })).statusCode).toBe(200);
     await expect(

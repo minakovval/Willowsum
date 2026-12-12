@@ -93,6 +93,11 @@ NFR-05@PoC v2 п. 7, частина імпортованих записів (х�
     `balanceAfter`, `importedFrom` (`batchId`, `fileId`, `row`), `originalAmount` (початкова сума й валюта зі знаком
     суми), `exchangeRate` (курс банку), `valueDate` (дата валютування), `bankReference`, `bankFee` (комісія банку всередині суми, додатна; IMP-02 п. 5, #698) — null у введеної вручну й там,
     де виписка їх не має; так само в елементах `GET /v1/transactions`. Лише в просторі транзакції (інший — 404).
+  - `GET /v1/transactions/{transactionId}/provenance` (`getTransactionProvenance`, `household.data.read`, не для учасника з
+    областю) — NFR-05@main-flows п. 1, AC1: `origin` (`manual`/`imported`), `sources` (`statement` з `externalId` банку,
+    `table` з `fingerprint` рядка таблиці — обидва, коли запис злито), `externalId`, `sheetFingerprint`, `importedAt` і
+    `manualFields`. Колонка `sheet_fingerprint` (міграція 0024) пишеться під час імпорту (`ImportedRowInput.sheetFingerprint`);
+    розрахунок відбитка — IMP-18 п. 1 (не тут). Чужий простір — 404.
   - `PATCH /v1/transactions/{transactionId}` (`updateTransaction`, `household.data.write`) — ті самі поля, кожне
     необов'язкове; `null` чи порожній текст знімає контрагента чи опис. Зміна рахунку, суми чи дати — `correct` журналу
     (сторно і новий запис); лише тексти — без запису журналу; без змін — нічого. `status`: `pending` сторнує запис,

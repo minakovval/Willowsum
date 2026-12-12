@@ -42,7 +42,7 @@
 - Модуль: —
 - [лише PoC] Перевіряється: apps/api/test/contract.test.ts, apps/api/test/api-routes.test.ts, apps/api/test/api-security.test.ts, packages/api-contract/src/index.test.ts, apps/api/test/arc04-queue.it.test.ts, apps/api/test/arc07-clients.test.ts, apps/api/test/nfr05-providers.test.ts, apps/api/test/nfr05-journal.it.test.ts, apps/api/test/nfr05-imported-provenance.it.test.ts, apps/api/src/modules/transactions/application/nfr05-manual-fields.test.ts
 - [PoC v2–MVP] Перевіряється: apps/api/test/contract.test.ts, apps/api/test/api-routes.test.ts, apps/api/test/api-security.test.ts, packages/api-contract/src/index.test.ts, apps/api/test/arc04-queue.it.test.ts, apps/api/test/arc07-clients.test.ts, apps/api/test/nfr05-providers.test.ts, apps/api/test/nfr05-journal.it.test.ts, apps/api/test/nfr05-imported-provenance.it.test.ts, apps/api/src/modules/transactions/application/nfr05-manual-fields.test.ts
-- [main-flows] Перевіряється: —
+- [main-flows] Перевіряється: apps/api/test/nfr05-imported-provenance.it.test.ts
 
 **Мета.** Як команда розробки, ми хочемо мати один задокументований API, надійний журнал фінансових подій і замінних зовнішніх провайдерів, щоб веб, мобільний застосунок та інтеграції поводилися однаково, а зміна провайдера не ламала клієнтів.
 
