@@ -55,6 +55,7 @@ export {
   PARSE_HISTORY_JOB,
   RESTORE_JOB,
   type ApplyServices,
+  type AccountCreationGate,
   type ImportSessionsServices,
   type ParseModules,
   type ParseServices,

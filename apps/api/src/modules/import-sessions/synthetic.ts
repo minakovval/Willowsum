@@ -155,6 +155,22 @@ export const synthetic = [
         };
     },
   }),
+  // IMP-08@main-flows FR 8 (G3): the accounts a batch made from a file's data (ids only).
+  defineSyntheticTable({
+    table: "import_sessions.batch_created_accounts",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", i),
+          file_id: key(household.id, "file", 0),
+          account_key: "own",
+          account_id: key(household.id, "created-account", i),
+          created_at: "2026-10-15T10:00:00Z",
+        };
+    },
+  }),
   // IMP-16 FR 7: rows an applied batch skipped as duplicates of another batch's transactions (ids and the row's key only).
   defineSyntheticTable({
     table: "import_sessions.skipped_rows",

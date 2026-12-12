@@ -25,6 +25,7 @@ import {
 import { logEvent } from "../../platform/telemetry/signals.ts";
 import {
   applyHandOff,
+  createFileAccount,
   ensureWallets,
   reconcileStatement,
   rollbackStatement,
@@ -210,6 +211,81 @@ export function createAccountStatements(db: ModuleDatabase, services: AccountsSe
       );
       await afterCommit(deps, householdId, handOff);
       return result;
+    },
+  };
+}
+
+/**
+ * IMP-08@main-flows FR 8 (G3, the apply of an import batch): «Створити рахунок» — the account made from a file's data
+ * when the batch is applied, never before. A current account in the file's currency, source `import`, with no opening
+ * balance (the balance for today is given later, FIN-01@main-flows FR 2). Idempotent by `id`: the batch derives it, so a
+ * retried apply finds the account its earlier try made (`exists`). One space per call; the hand-off follows the commit.
+ */
+export interface FileAccountCreation {
+  create(
+    householdId: string,
+    actorAccountId: string,
+    input: {
+      readonly id: string;
+      readonly name: string;
+      /** The bank as the file names it; null — none. */
+      readonly bank: string | null;
+      readonly currency: string;
+      /** The number or its last 4 characters from the file; null — none. */
+      readonly number: string | null;
+    },
+  ): Promise<
+    | { readonly kind: "created" | "exists"; readonly accountId: string }
+    /** A form the module refuses (name, currency or number) — nothing written. */
+    | { readonly kind: "invalid" }
+    /** The space has this account already (same bank, number and currency): the one to take instead. */
+    | { readonly kind: "duplicate"; readonly accountId: string }
+  >;
+}
+
+/** The country of a bank a file names: the file does not say, and the space's accounts are Ukrainian (ACC-06). */
+const FILE_BANK_COUNTRY = "UA";
+
+/** `db` is the accounts module's own database; `services` the same as the routes'. */
+export function createFileAccountCreation(
+  db: ModuleDatabase,
+  services: AccountsServices,
+): FileAccountCreation {
+  return {
+    async create(householdId, actorAccountId, input) {
+      const deps = await withTodayOnce(services.deps, householdId);
+      const today = await deps.today(householdId);
+      const result = await db.inHousehold(householdId, (q) =>
+        createFileAccount(
+          deps,
+          accountsTx(q),
+          { householdId, accountId: actorAccountId },
+          {
+            id: input.id,
+            kind: "current",
+            name: input.name,
+            institution: input.bank === null ? null : { name: input.bank, country: FILE_BANK_COUNTRY },
+            balance: { amount: "0", currency: input.currency },
+            balanceDate: today,
+            number: input.number,
+          },
+        ),
+      );
+      if (result.kind === "invalid") return { kind: "invalid" };
+      if (result.kind === "duplicate") return { kind: "duplicate", accountId: result.duplicate.accountId };
+      if (result.kind === "exists") return { kind: "exists", accountId: result.accountId };
+      await applyHandOff(
+        deps,
+        accountKinds((work) => db.inHousehold(householdId, work)),
+        householdId,
+        result.handOff,
+      ).catch((error: unknown) =>
+        logEvent("accounts.hand_off_deferred", "warn", {
+          "ws.module": "accounts",
+          "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
+        }),
+      );
+      return { kind: "created", accountId: result.accountId };
     },
   };
 }

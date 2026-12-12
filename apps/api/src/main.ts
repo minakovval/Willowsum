@@ -18,6 +18,7 @@ import {
   createAccountList,
   createAccountsServices,
   createAccountStatements,
+  createFileAccountCreation,
   createCreditAccounts,
 } from "./modules/accounts/index.ts";
 import {
@@ -45,6 +46,8 @@ import {
   createImportMerchants,
   createTransactionCategories,
 } from "./modules/categorization/index.ts";
+import { createAccountCreationGate } from "./account-creation-gate.ts";
+import { createEntitlements } from "./modules/plan-catalog/index.ts";
 import { createFlagRuntimeFor } from "./modules/feature-flags/index.ts";
 import { createDebtPayoffServices, createDebtPlannedExpenses } from "./modules/debt-payoff/index.ts";
 import { isolatedStatementParser } from "./modules/file-parsers/index.ts";
@@ -863,6 +866,11 @@ const server = buildServer({
                     audit,
                     clock: systemClock,
                     newId: randomUUID,
+                    // IMP-08 FR 8: «Створити рахунок» also needs the space's `accounts.manual` (flag and plan feature).
+                    accountCreation: createAccountCreationGate({
+                      flags,
+                      entitlements: createEntitlements(config.planEntitlements),
+                    }),
                     // The parse step: the recipes and accounts a request may name, the key of the parsed rows.
                     parse: {
                       recipes: createImportRecipesReader(databases.for("import-recipes")),
@@ -931,6 +939,8 @@ const server = buildServer({
                       }),
                       // BUD-01 FR 7: the batch's card payments from an own account become transfers at once.
                       cardPayments: cardPaymentTransfers,
+                      // IMP-08@main-flows FR 8: «Створити рахунок» makes the account when the batch is applied.
+                      accounts: createFileAccountCreation(databases.for("accounts"), accountsServices),
                       // BUD-14@PoC FR 19: the merchant from the description when the file has no counterparty column.
                       merchants: createImportMerchants(createMerchantDirectory(databases.for("merchants"))),
                     },

@@ -28,7 +28,9 @@ import {
   pairAndRecord,
   rerunPairing,
   hasFollowUp,
+  ApplyAccountRefused,
   ApplyNotReady,
+  CREATED_ACCOUNTS_MAX,
   ApplyRowsRefused,
   ApplyTooLarge,
   ReviewFilterRefused,
@@ -195,6 +197,11 @@ function refusal(error: unknown): unknown {
   if (error instanceof ApplyNotReady)
     return new ApiProblem("IMPORT_NOT_READY", {
       errors: error.codes.map((code) => ({ in: "path", path: "batchId", issue: code })),
+    });
+  // IMP-08@main-flows FR 8: an account the batch makes was refused — nothing of the batch is written.
+  if (error instanceof ApplyAccountRefused)
+    return new ApiProblem("IMPORT_ROWS_REFUSED", {
+      errors: [{ in: "path", path: `files[${error.fileId}].accounts[${error.key}]`, issue: error.issue }],
     });
   if (error instanceof ApplyRowsRefused)
     return new ApiProblem("IMPORT_ROWS_REFUSED", {
@@ -559,6 +566,7 @@ export const openImportOriginalRoute = defineRoute({
 const FLAG_CODES = Object.keys(FLAG_SEVERITY) as [BatchFlagCode, ...BatchFlagCode[]];
 const row = z.number().int().min(1).max(1_000_000);
 const fileId = z.uuid();
+const ACCOUNT_KEY = /^(a\d{1,3}|own)$/;
 const decisionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("row"), fileId, row, action: z.enum(ROW_ACTIONS) }),
   z.strictObject({
@@ -578,19 +586,28 @@ const decisionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("flag"), fileId: fileId.nullable(), code: z.enum(FLAG_CODES) }),
   z.strictObject({ kind: z.literal("account"), fileId }),
   z.strictObject({ kind: z.literal("balance"), fileId, choice: z.enum(BALANCE_CHOICES) }),
-  // IMP-15 FR 3: `account` is a key of the file's accounts (`a0`, `a1`…); `accountId` only with «existing», `into` with «merge».
+  // IMP-15 FR 3: `account` is a key of the file's accounts (`a0`, `a1`…) or `own` (the only account of a file with no list); `accountId` only with «existing», `into` with «merge», `name`/`currency` with «create».
   z.strictObject({
     kind: z.literal("file-account"),
     fileId,
-    account: z.string().regex(/^a\d{1,3}$/),
+    // The pattern is not in the contract (ARC-07 FR 3: a changed pattern is incompatible); the server refuses other forms.
+    account: z.string().refine((v) => ACCOUNT_KEY.test(v), "Not an account key"),
     action: z.enum(FILE_ACCOUNT_ACTIONS),
     accountId: z.uuid().optional(),
     into: z
       .string()
       .regex(/^a\d{1,3}$/)
       .optional(),
-    /** FR 7: the new name of a column of the wide format (at most 80 characters). */
+    /**
+     * FR 7: the new name of a column of the wide format (at most 80 characters); IMP-08@main-flows FR 8: with
+     * «create», the name the account is made under (required for a file's own account, `own`).
+     */
     name: z.string().min(1).max(200).optional(),
+    /** IMP-08@main-flows FR 8: with «create», the currency the account is made in; absent — the file's. */
+    currency: z
+      .string()
+      .regex(/^[A-Z]{3,10}$/)
+      .optional(),
   }),
   /** IMP-15 FR 7: «Підтвердити рахунки» of a file in the wide format. */
   z.strictObject({ kind: z.literal("file-accounts-confirm"), fileId }),
@@ -662,6 +679,12 @@ export const decideImportBatchRoute = defineRoute({
       const account = await parse.accounts.postingAccount(householdId, d.accountId);
       if (account?.status !== "active") throw refusal(new DecisionRefused("UNKNOWN_ACCOUNT", i));
     }
+    // IMP-08@main-flows FR 8: «Створити рахунок» also needs the space's `accounts.manual` (403 / 402); the others never.
+    if (body.decisions.some((d) => d.kind === "file-account" && d.action === "create")) {
+      const gate = importSessionsServices(ctx).accountCreation;
+      if (!gate) throw new ApiProblem("INTERNAL");
+      await gate.require(householdId);
+    }
     const { result, handOffs, version } = await guarded(() =>
       inSpace(ctx, async (q) => {
         const tx = batchesTx(q);
@@ -671,6 +694,51 @@ export const decideImportBatchRoute = defineRoute({
     );
     await handOffNow(audit, householdId, handOffs);
     return { version, decisions: result.map(presentDecided), nextCursor: null };
+  },
+});
+
+export const listImportCreatedAccountsRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/import/batches/{batchId}/created-accounts",
+  operationId: "listImportCreatedAccounts",
+  summary:
+    "IMP-08@main-flows FR 8, IMP-16@main-flows FR 3: the accounts the batch's apply made from its files' data («створено цим пакетом»), at most 500; another space's batch is not found",
+  access: READ,
+  request: { params: batchParams },
+  response: {
+    status: 200,
+    description: "The accounts the batch made, in the order of file and account key",
+    schema: z.object({
+      accounts: z.array(
+        z.object({
+          fileId: z.uuid(),
+          /** The account's key in the file (`a0`…), or `own`. */
+          account: z.string(),
+          accountId: z.uuid(),
+          createdAt: z.string(),
+        }),
+      ),
+    }),
+  },
+  handler: async ({ params }, ctx) => {
+    owner(ctx);
+    importSessionsServices(ctx);
+    return guarded(() =>
+      inSpace(ctx, async (q) => {
+        const tx = applyTx(q);
+        if (!(await tx.findBatch(params.batchId))) throw new BatchNotFoundError();
+        const rows = await tx.createdAccounts(params.batchId, CREATED_ACCOUNTS_MAX);
+        return {
+          accounts: rows.map((r) => ({
+            fileId: r.fileId,
+            account: r.key,
+            accountId: r.accountId,
+            createdAt: r.createdAt.toISOString(),
+          })),
+        };
+      }),
+    );
   },
 });
 
@@ -1281,6 +1349,23 @@ export const applyImportBatchRoute = defineRoute({
     const { deps, audit, parse, apply } = importSessionsServices(ctx);
     if (!parse || !apply) throw new ApiProblem("INTERNAL");
     const { householdId, userId } = ctx.principal;
+    // IMP-08@main-flows FR 8: asked again at the apply — the flag may have been turned off since the decision. A batch
+    // already applied only returns its stored result, which makes nothing.
+    const stored = await guarded(() =>
+      inSpace(ctx, async (q) => {
+        const tx = batchesTx(q);
+        const batch = await tx.findBatch(params.batchId);
+        if (!batch || batch.state === "applied") return false;
+        return (await decisionsOf(tx, params.batchId, { limit: 1_000_000 })).some(
+          (d) => d.decision.kind === "file-account" && d.decision.action === "create",
+        );
+      }),
+    );
+    if (stored) {
+      const gate = importSessionsServices(ctx).accountCreation;
+      if (!gate) throw new ApiProblem("INTERNAL");
+      await gate.require(householdId);
+    }
     const { result, handOffs } = await guarded(() =>
       applyBatch(
         deps,
@@ -1289,6 +1374,12 @@ export const applyImportBatchRoute = defineRoute({
           open: (purpose, sealed) => parse.keys.openBytes(householdId, purpose, sealed),
           write: (input, plan) => apply.transactions.write(householdId, input, plan),
           settle: (input) => apply.transactions.settle(householdId, input),
+          ...(apply.accounts
+            ? {
+                createAccount: ({ accountId, ...rest }) =>
+                  apply.accounts!.create(householdId, userId, { id: accountId, ...rest }),
+              }
+            : {}),
           plan: (planDeps, request) => planImport(planDeps, householdId, request),
           ...(apply.merchants
             ? { merchantsOf: (descriptions) => apply.merchants!.merchantsOf(householdId, descriptions) }
@@ -1660,6 +1751,7 @@ export const importSessionsRoutes = [
   openImportOriginalRoute,
   decideImportBatchRoute,
   listImportDecisionsRoute,
+  listImportCreatedAccountsRoute,
   listImportAccountsRoute,
   importBatchReadinessRoute,
   parseImportBatchRoute,

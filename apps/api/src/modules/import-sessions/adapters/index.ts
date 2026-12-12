@@ -24,6 +24,7 @@ export {
   fileOriginals,
   type ApplyServices,
   type HistoryServices,
+  type AccountCreationGate,
   type ImportSessionsServices,
   type ParseServices,
   type PreviewServices,
