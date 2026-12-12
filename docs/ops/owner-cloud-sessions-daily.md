@@ -18,9 +18,9 @@
 3. Для кожної решти: `get_session` з її `session_id`, результат зберегти у файл `$K/cloud-<id>.json` (не в репозиторії). Сесію, якої не було активної за добу `D`, пропустити, якщо її `updated_at` раніше за `D`.
 4. Спершу завантажити наявні коментарі #180 у локальний журнал, щоб записи попередніх діб були на місці й довга сесія не рахувалась двічі (без `--body`; тіло #180 — крок 5). Потім запустити (хмарна знімка накопичувальна; з `--jsonl` для сесії з попередніх діб рахується лише приріст):
    ```bash
+   git fetch origin main && git checkout --detach origin/main
    gh api repos/minakovval/Willowsum/issues/180/comments --paginate --slurp > "$K"/comments180.json
    node tools/token-report/index.mjs owner-import --comments "$K"/comments180.json --jsonl docs/metrics/token-report.jsonl
-   git fetch origin main && git checkout --detach origin/main
    node tools/token-report/index.mjs owner-day --date "$D" --cloud "$K"/cloud-<id1>.json "$K"/cloud-<id2>.json --jsonl docs/metrics/token-report.jsonl --post
    ```
    Без `--dry-run` команда допише рядок у локальну копію `docs/metrics/token-report.jsonl`: це допустимо, **не комітити**. `--post` залишає один коментар у #180. Без `gh` чи входу — зупинитися й написати про це одним рядком; надрукований текст коментаря вручну не вставляти.
