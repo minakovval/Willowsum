@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-12T01:54:46.380Z",
-  "sha": "677d098db01c0ea4ece9d2dc7407f42ee350b7cb",
+  "generatedAt": "2026-12-12T07:59:18.763Z",
+  "sha": "635215549b6fd0760ad4c5afb5ea258b6cf39d2e",
   "releases": [
     {
       "release": "PoC",
@@ -26,14 +26,14 @@
     },
     {
       "release": "main-flows",
-      "slices": 21,
+      "slices": 25,
       "FR": {
         "covered": 0,
-        "total": 84
+        "total": 107
       },
       "AC": {
         "covered": 0,
-        "total": 133
+        "total": 161
       },
       "EC": {
         "covered": 0,
@@ -41,27 +41,27 @@
       },
       "items": {
         "covered": 0,
-        "total": 223
+        "total": 274
       }
     },
     {
       "release": "PoC v2",
-      "slices": 122,
+      "slices": 121,
       "FR": {
-        "covered": 728,
-        "total": 1148
+        "covered": 695,
+        "total": 1113
       },
       "AC": {
-        "covered": 734,
-        "total": 1115
+        "covered": 682,
+        "total": 1063
       },
       "EC": {
-        "covered": 171,
-        "total": 269
+        "covered": 150,
+        "total": 248
       },
       "items": {
-        "covered": 1633,
-        "total": 2532
+        "covered": 1527,
+        "total": 2424
       }
     },
     {
@@ -6763,22 +6763,22 @@
     "key": "accounts",
     "name": "Рахунки і графіки",
     "slice": "PoC v2",
-    "slices": 122,
+    "slices": 121,
     "FR": {
-      "covered": 728,
-      "total": 1148
+      "covered": 695,
+      "total": 1113
     },
     "AC": {
-      "covered": 734,
-      "total": 1115
+      "covered": 682,
+      "total": 1063
     },
     "EC": {
-      "covered": 171,
-      "total": 269
+      "covered": 150,
+      "total": 248
     },
     "items": {
-      "covered": 1633,
-      "total": 2532
+      "covered": 1527,
+      "total": 2424
     },
     "features": [
       {
@@ -7555,31 +7555,6 @@
         },
         "fingerprintErrors": 0,
         "status": "не почато"
-      },
-      {
-        "id": "BUD-21",
-        "title": "Правила з історії розбору",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "rules",
-        "FR": {
-          "covered": 33,
-          "total": 35
-        },
-        "AC": {
-          "covered": 52,
-          "total": 52
-        },
-        "EC": {
-          "covered": 21,
-          "total": 21
-        },
-        "items": {
-          "covered": 106,
-          "total": 108
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
       },
       {
         "id": "CHT-00",
