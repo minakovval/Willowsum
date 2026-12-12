@@ -550,7 +550,7 @@ describe("sec1617: the history of what the system answered (IMP-05@main-flows FR
     const batch = await parsedBatch(space, [{ name: "bare.csv", bytes: BARE }]);
     const foreign = await call(other, "GET", `/v1/import/batches/${batch.batchId}/readiness`);
     expect(foreign.statusCode).toBe(404);
-    expect(foreign.body).not.toContain("system");
-    expect(foreign.body).not.toContain("openFlags");
+    expect(leakText(foreign.body)).not.toContain("system");
+    expect(leakText(foreign.body)).not.toContain("openFlags");
   });
 });

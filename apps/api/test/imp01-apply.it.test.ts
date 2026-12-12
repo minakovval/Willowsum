@@ -1017,6 +1017,12 @@ describe("sec-review #829: the history's original links and query validation", (
 });
 
 describe("IMP-05@main-flows AC1: the history of a batch applied with the system's answer", () => {
+  beforeAll(() => {
+    uploadFrom = "203.0.113.31";
+  });
+  afterAll(() => {
+    uploadFrom = undefined;
+  });
   it("IMP-05@main-flows AC1: a batch with an unanswered question applies, and its audit entry says the system answered", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [
