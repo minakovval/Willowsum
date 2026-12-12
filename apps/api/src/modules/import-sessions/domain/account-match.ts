@@ -105,3 +105,26 @@ export function accountFor(
   if (ofBank.length === 1) return picked(ofBank[0]!);
   return ofBank.length > 1 ? { kind: "several" } : { kind: "none" };
 }
+
+/** At most this many accounts are offered as the one a re-issued card belongs to. */
+export const REISSUED_MAX = 5;
+
+/**
+ * IMP-08@main-flows FR 7 (G3 part 3): the accounts a card the file shows may have been re-issued from — a file with a
+ * tail no account of the space ends in, from a bank the space has accounts of (several, or one with another number: the
+ * default stays «Створити рахунок», FR 7 and AC31). The caller offers them as «Це мій наявний»; nothing here chooses.
+ * An account that ends in the tail is not an offer (it is the file's account: `accountFor`). Pure; `[]` — none to offer.
+ */
+export function reissuedFor(
+  detected: { readonly bank?: string | undefined; readonly mask?: string | undefined },
+  candidates: readonly AccountCandidate[],
+): readonly string[] {
+  const tail = TAIL.exec(detected.mask ?? "")?.[1]?.toUpperCase() ?? null;
+  const bank = detected.bank ? folded(detected.bank) : "";
+  if (tail === null || bank === "") return [];
+  if (candidates.some((c) => c.last4 !== null && c.last4.toUpperCase() === tail)) return [];
+  return candidates
+    .filter((c) => c.institution !== null && mayBeSameBank(folded(c.institution), bank))
+    .slice(0, REISSUED_MAX)
+    .map((c) => c.accountId);
+}

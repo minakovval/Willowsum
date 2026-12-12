@@ -138,6 +138,7 @@
       "dependsOn": [
         "accounts",
         "audit",
+        "categories",
         "duplicate-matching",
         "file-parsers",
         "file-storage",
