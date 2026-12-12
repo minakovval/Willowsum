@@ -70,6 +70,16 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: node tools/req-check/index.mjs --check-decisions "origin/$BASE_REF"
+      # PRC-02 (owner, 2026-12-12): every agent commit of the PR (origin/<base>..head) ends with exactly
+      # `Co-Authored-By: Claude <family>` and `Claude-Session: <URL>` (AGENTS.md «Process» item 4). GitHub's own update-branch
+      # merges and the owner's commits without any Claude line are skipped. Event values go through env, never into `run:`.
+      - name: Agent commits end with the two trailer lines
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          OWNER_LOGIN: ${{ github.repository_owner }}
+        run: node tools/pr-rules/commit-trailers.mjs "origin/$BASE_REF" "$HEAD_SHA"
       # The lead's token and time report (#180, #196): zero dependencies and offline tests (a fake `gh`), about a
       # second, so they run here, in the job that runs on every PR, instead of behind a path filter.
       - name: Token report unit tests
