@@ -155,7 +155,8 @@ export function TransactionsPage({
       <PageHeaderTemplate
         title={title}
         actions={
-          tab === "list" && listEmpty ? undefined : (
+          // Board «Незавершений імпорт»: the inactive entry stays in the header while the list is empty and a draft exists.
+          tab === "list" && listEmpty && !draft ? undefined : (
             <>
               {draft ? (
                 // IMP-08@main-flows FR 2: while a draft exists the entry is inactive, with the hint about the unfinished import.

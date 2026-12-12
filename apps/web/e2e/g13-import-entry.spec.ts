@@ -139,10 +139,13 @@ test("IMP-08@main-flows AC24: the step «Файли» with long names wraps, cou
 }) => {
   await answer(page, null);
   await page.goto(`/#/import/${BATCH}`);
-  await expect(page.getByText(LONG)).toBeVisible();
+  // Scoped to the file list: the question dialog names the same file and may already be open.
+  await expect(page.getByRole("region", { name: "Файли імпорту" }).getByText(LONG)).toBeVisible();
   await expect(
     page
-      .getByText("Готових: 2 · потребує відповіді: 0 · розбирається: 1")
+      .getByText(
+        "Готових: 2 · потребує відповіді: 0 · розбирається: 1 — «Далі» стане доступним, коли розберемо всі файли",
+      )
       .or(page.getByText(/розбирається: 1/)),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /^Далі: / })).toHaveAttribute("aria-disabled", "true");
@@ -168,8 +171,14 @@ test("UX-09@main-flows AC1: the banner «Продовжити імпорт» is 
   const banner = page.getByRole("status").filter({ hasText: "Незавершений імпорт" });
   await expect(banner).toBeVisible();
   await expect(banner).toContainText("Чернетку буде видалено");
+  await expect(banner).toContainText(`${LONG} і ще 2 файли`);
   expect(await noSideways(page)).toBe(0);
   await page.screenshot({ path: shot("draft"), fullPage: true });
+  // CMP-01: the entry that is inactive while the draft exists is still reached by Tab, so its hint can be read.
+  const entry = page.getByRole("button", { name: "Додати дані з файлів" });
+  await expect(entry).toHaveAttribute("aria-disabled", "true");
+  await entry.focus();
+  await expect(entry).toBeFocused();
   const action = banner.getByRole("button", { name: "Продовжити імпорт" });
   await action.focus();
   await expect(action).toBeFocused();

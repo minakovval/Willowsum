@@ -61,10 +61,13 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
           <h1>{title}</h1>
           <p className="ws-muted">{t("accounts.subtitle")}</p>
         </div>
-        <div className="accounts-head-actions">
-          <Button label={t("action.importStatement")} icon="upload" href={hrefFor(IMPORT_WIZARD_PATH)} />
-          <AddButton primary onClick={add} />
-        </div>
+        {/* CMP-01 AC1: with no accounts the two actions live in the empty state (one primary there), not in the header too. */}
+        {none ? null : (
+          <div className="accounts-head-actions">
+            <Button label={t("action.importStatement")} icon="upload" href={hrefFor(IMPORT_WIZARD_PATH)} />
+            <AddButton primary onClick={add} />
+          </div>
+        )}
       </div>
       {off ? (
         <EmptyState icon={ACCOUNTS.icon} />

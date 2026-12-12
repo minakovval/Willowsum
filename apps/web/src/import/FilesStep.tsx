@@ -361,11 +361,12 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
       <WizardBar
         status={
           rows.length > 0
-            ? t("import.footer.status", {
+            ? // Board «Файли»: while a file is still parsed, the line says why «Далі» waits.
+              t("import.footer.status", {
                 ready: counts.ready,
                 action: counts.action,
                 parsing: counts.parsing,
-              })
+              }) + (counts.parsing > 0 ? ` — ${t("import.footer.waits")}` : "")
             : ""
         }
         primary={{

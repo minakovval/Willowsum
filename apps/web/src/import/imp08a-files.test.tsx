@@ -365,7 +365,11 @@ describe("IMP-08@main-flows AC24, FR 5 — the cards say what was found", () => 
     expect(stateOf("privat.csv").getByText(/^Виписка банку · картка ··4417 · 62 транзакції/)).toBeTruthy();
     expect(stateOf("accounts.xlsx").getByText("Потрібна відповідь")).toBeTruthy();
     expect(stateOf("later.csv").getByText("Розбираємо…")).toBeTruthy();
-    expect(screen.getByText("Готових: 1 · потребує відповіді: 1 · розбирається: 1")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Готових: 1 · потребує відповіді: 1 · розбирається: 1 — «Далі» стане доступним, коли розберемо всі файли",
+      ),
+    ).toBeTruthy();
     expect(disabled(nextButton())).toBe(true);
   });
 
@@ -1075,7 +1079,11 @@ describe("IMP-08@PoC FR 3 — the template of each file", () => {
     // No automatic move: the step stays on «Файли» until the person clicks.
     await new Promise((r) => setTimeout(r, 30));
     expect(window.location.hash).toBe(`#/import/${BATCH}`);
-    expect(screen.getByText("Ще файли? Перетягніть їх сюди або куди завгодно на екран")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Ще файли? Перетягніть їх сюди або куди завгодно на екран · кілька одразу · CSV, XLSX, XLS",
+      ),
+    ).toBeTruthy();
     fireEvent.click(fix);
     await waitFor(() => expect(window.location.hash).toBe(`#/import/${BATCH}/rules/${F1}`));
   });

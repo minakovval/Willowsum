@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useI18n, formatDate, formatDateTime, type MessageKey } from "@willowsum/i18n";
 import { Banner } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { spaceToday } from "../space/today.tsx";
+import { loadBatch } from "./api.ts";
 import { draftPath, openDraft, savedStep, type Draft } from "./draft.ts";
 
 const STEP_LABEL = {
@@ -28,6 +29,23 @@ export function DraftBanner({ draft }: { draft: Draft }) {
   const warn = draft.warnsOfDeletion
     ? ` ${t("import.draft.warn", { date: formatDate(locale, spaceToday(zone, new Date(draft.deleteAt))) })}`
     : "";
+  const firstFile = useFirstFile(draft.batch.id);
+  const accepted = draft.batch.files.accepted;
+  const rest = accepted - 1;
+  const form = new Intl.PluralRules(locale === "uk" ? "uk-UA" : "en-GB").select(rest);
+  // Board «Незавершений імпорт»: «finances-2023-2025.xlsx і ще 2 файли»; until the first name is read, the number of files.
+  const files =
+    firstFile === null
+      ? t("import.draft.files", { count: accepted })
+      : rest > 0
+        ? t(
+            `import.draft.more.${form === "one" || form === "few" || form === "many" ? form : "other"}` as MessageKey,
+            {
+              name: firstFile,
+              count: rest,
+            },
+          )
+        : firstFile;
   const open = () => {
     setBusy(true);
     setFailed(false);
@@ -45,7 +63,7 @@ export function DraftBanner({ draft }: { draft: Draft }) {
     <Banner
       tone="info"
       title={t("import.draft.title", { step: t(STEP_LABEL[step]) })}
-      text={`${t("import.draft.text", { count: draft.batch.files.accepted, saved })}${warn}`}
+      text={`${t("import.draft.text", { files, saved })}${warn}`}
       action={{ label: t("import.draft.continue"), onAction: open, loading: busy }}
     >
       {failed ? (
@@ -55,4 +73,25 @@ export function DraftBanner({ draft }: { draft: Draft }) {
       ) : null}
     </Banner>
   );
+}
+
+/** The name of the draft's first accepted file (the draft reply has only the counts); `null` while unknown or when the read fails. */
+function useFirstFile(batchId: string): string | null {
+  const api = useAuthApi();
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const o = await loadBatch(api, batchId);
+      if (!live || !o.ok) return;
+      const first = o.data.fileList
+        .filter((f) => f.status === "accepted")
+        .sort((a, b) => a.position - b.position)[0];
+      setName(first?.fileName ?? null);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [api, batchId]);
+  return name;
 }

@@ -616,6 +616,17 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(within(empty).getByRole("link", { name: "Додати дані з файлів" }).getAttribute("href")).toBe(
       "#/import",
     );
+    // CMP-01 AC1: one primary button on the screen, the board's «Додати дані з файлів»; the header pair is not shown.
+    expect(
+      document.querySelectorAll(
+        "main .ws-button-primary, #main .ws-button-primary, [role=main] .ws-button-primary",
+      ),
+    ).toHaveLength(1);
+    expect(within(empty).getByRole("link", { name: "Додати дані з файлів" }).className).toContain(
+      "ws-button-primary",
+    );
+    expect(screen.getAllByRole("link", { name: "Додати дані з файлів" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Додати рахунок" })).toBeNull();
     fireEvent.click(within(empty).getByRole("button", { name: "Додати рахунок вручну" }));
     expect(await screen.findByRole("dialog", { name: "Додати рахунок" })).toBeTruthy();
   });

@@ -99,6 +99,16 @@ function open(over: Over = {}, rows: unknown[] = [tx]) {
       body: { transactionId: tx.id, categoryId: null, source: "manual" },
     },
     "GET /v1/import/draft": { status: 200, body: { draft: null } },
+    [`GET /v1/import/batches/${BATCH}`]: {
+      status: 200,
+      body: {
+        ...draftBody().draft.batch,
+        fileList: [
+          { id: "f2", position: 2, fileName: "second.csv", status: "accepted" },
+          { id: "f1", position: 1, fileName: "finances-2023-2025.xlsx", status: "accepted" },
+        ],
+      },
+    },
     ...over,
   });
   renderAt("#/money/transactions", api.client);
@@ -144,7 +154,11 @@ describe("G13: the draft banner «Продовжити імпорт»", () => {
     });
     const region = await banner();
     expect(region.textContent).toContain("Незавершений імпорт · крок «Перевірка»");
-    expect(region.textContent).toContain("Файлів: 3");
+    // Board «Незавершений імпорт»: the first file's name and «і ще N файли».
+    await waitFor(() =>
+      expect(plain(region.textContent)).toContain("finances-2023-2025.xlsx і ще 2 файли · збережено"),
+    );
+    expect(region.textContent).toContain("Нічого ще не записано.");
     const entry = screen.getByRole("button", { name: "Додати дані з файлів" });
     expect(entry.getAttribute("aria-disabled")).toBe("true");
     expect(screen.queryByRole("link", { name: "Додати дані з файлів" })).toBeNull();
@@ -225,12 +239,24 @@ describe("G13: «Транзакції» without transactions", () => {
     expect(empty.textContent).toContain("CSV, XLSX, XLS · кілька файлів одразу");
   });
 
-  it("IMP-08@main-flows AC23: an empty list with a draft has no second way in: the banner is the way", async () => {
+  it("IMP-08@main-flows AC23: an empty list with a draft keeps the inactive header entry with its hint (board «Незавершений імпорт»); the banner is the way in", async () => {
     open({ "GET /v1/import/draft": { status: 200, body: draftBody() } }, []);
     const empty = await screen.findByRole("region", { name: "Транзакцій ще немає" });
     await banner();
+    const entry = screen.getByRole("button", { name: "Додати дані з файлів" });
+    expect(entry.getAttribute("aria-disabled")).toBe("true");
     expect(within(empty).queryByRole("link", { name: "Додати дані з файлів" })).toBeNull();
     expect(within(empty).queryByRole("button", { name: "Додати вручну" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Додати дані з файлів" })).toBeNull();
+  });
+
+  it("IMP-01@main-flows FR 9: a one-file draft names the file alone; before the name is read the banner shows the number of files", async () => {
+    open({
+      "GET /v1/import/draft": { status: 200, body: draftBody({}, { files: { accepted: 1, rejected: 0 } }) },
+      [`GET /v1/import/batches/${BATCH}`]: { status: 503, body: { code: "MODULE_UNAVAILABLE" } },
+    });
+    const region = await banner();
+    expect(region.textContent).toContain("Файлів: 1 · збережено");
   });
 });
 
