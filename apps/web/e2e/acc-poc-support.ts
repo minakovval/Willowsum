@@ -95,4 +95,8 @@ export async function apply(page: Page): Promise<void> {
   await applyLink.click();
   await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
   await expect(page.getByRole("heading", { name: "Імпорт завершено" })).toBeVisible({ timeout: 40_000 });
+  // The heading is also the title of the «Завантажуємо результат…» view, which shows before the apply is even sent; a
+  // caller that navigates away then (reload) aborts the apply (CI run 49005160777: «Нічого ще не записано»). The
+  // counters are the finished view: wait for them, so the transactions exist.
+  await expect(page.getByRole("list", { name: "Підсумок імпорту" })).toBeVisible({ timeout: 40_000 });
 }

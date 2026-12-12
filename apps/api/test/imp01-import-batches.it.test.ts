@@ -297,7 +297,7 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("IMP-19@PoC FR 1: a file within the ceilings is accepted and parsed later in the background, not in the upload request", async () => {
+  it("IMP-19@PoC FR 1, IMP-19@main-flows AC1: a file within the ceilings is accepted and parsed later in the background, not in the upload request", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const res = await upload(space, batchId, [{ name: "ok.csv", bytes: STATEMENT }]);
@@ -322,22 +322,22 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(50);
   });
 
-  it("IMP-01@PoC FR 13: a batch holds up to 150 MB of originals; a file past the batch's room is rejected with that ceiling (413)", async () => {
+  it("IMP-01@PoC FR 13, IMP-19@main-flows FR 2: a batch holds up to 600 MB of originals; a file past the batch's room is rejected with that ceiling (413)", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
-    // The batch already holds 150 MiB less 100 bytes of accepted originals (rows only: the ceiling counts their sizes).
+    // The batch already holds 600 MiB less 100 bytes of accepted originals (rows only: the ceiling counts their sizes).
     await db.owner.query(
       `INSERT INTO import_sessions.batch_files (household_id, id, batch_id, position, file_name, file_id, format, size_bytes)
        VALUES ($1, $2, $3, 1, 'held.csv', $4, 'csv', $5)`,
-      [space.householdId, randomUUID(), batchId, randomUUID(), 150 * 1024 * 1024 - 100],
+      [space.householdId, randomUUID(), batchId, randomUUID(), 600 * 1024 * 1024 - 100],
     );
     const res = await upload(space, batchId, [{ name: "a.csv", bytes: STATEMENT }]);
     expect(res.statusCode).toBe(413);
     expect(res.json()).toMatchObject({
       code: "FILE_TOO_LARGE",
-      rejection: { code: "BATCH_TOO_LARGE", ceiling: { name: "batchBytes", limit: 150 * 1024 * 1024 } },
+      rejection: { code: "BATCH_TOO_LARGE", ceiling: { name: "batchBytes", limit: 600 * 1024 * 1024 } },
     });
-    expect(res.json().detail).toMatch(/150 MB.*Split/);
+    expect(res.json().detail).toMatch(/600 MB.*Split/);
     expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
