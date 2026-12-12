@@ -27,7 +27,7 @@ async function addWallet(page: Page): Promise<void> {
   expect((await saved).status()).toBe(201);
 }
 
-test("FIN-01@main-flows AC2: a first manual account with 800 € and no budget in the space — «Гаманець» is created and the list «Рахунки» opens, not the creation of the budget", async ({
+test("FLW-34@PoC AC 4, FIN-01@main-flows AC2: a first manual account with 800 € and no budget in the space — «Гаманець» is created and the list «Рахунки» opens, not the creation of the budget", async ({
   browser,
 }) => {
   test.setTimeout(120_000);
