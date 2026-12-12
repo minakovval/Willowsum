@@ -8,14 +8,14 @@ import {
   type Translate,
 } from "@willowsum/i18n";
 import { Badge, Button, CategoryDisc, IconButton } from "@willowsum/ui";
-import { categoryOf, conditionText, counted, type Condition, type Refs, type RuleBody } from "../api.ts";
+import { categoryOf, conditionText, counted, type ConditionIn, type Refs, type RuleBody } from "../api.ts";
 import { conditionsOf, wordRuleHint, type GroupId, type Suggestion } from "./api.ts";
 
 /** «Якщо Мерчант = Сільпо · сума > 40,00 €»: the conditions of a suggestion as the rules table reads them. */
 export function conditionsText(
   t: Translate,
   locale: Locale,
-  conditions: readonly Condition[],
+  conditions: readonly ConditionIn[],
   refs: Refs,
 ): string {
   const parts = conditions.map((c, i) => conditionText(t, locale, c, refs.accounts, i === 0));
@@ -104,7 +104,7 @@ export function SuggestionRow({
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const panel = useId();
-  const conditions = edited ? (edited.conditions as Condition[]) : conditionsOf(s);
+  const conditions = edited ? (edited.conditions as ConditionIn[]) : conditionsOf(s);
   const text = conditionsText(t, locale, conditions, refs);
   const categoryId = edited?.categoryId ?? s.categoryId;
   const category = categoryOf(refs, categoryId);
