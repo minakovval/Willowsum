@@ -151,6 +151,19 @@ export function PillTabsDemo() {
       >
         <p>{t("gallery.pills.shown", { type: types[selected as keyof typeof types] })}</p>
       </PillTabs>
+      <h4>{t("gallery.pills.state.loading")}</h4>
+      <PillTabs
+        label={t("gallery.pills.label")}
+        tabs={[
+          { id: "all", label: types.all, count: 9 },
+          { id: "property", label: types.property, count: 3 },
+        ]}
+        selected="property"
+        onSelect={() => {}}
+        loading
+      >
+        {null}
+      </PillTabs>
     </div>
   );
 }

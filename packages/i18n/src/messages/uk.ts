@@ -1819,6 +1819,7 @@ export const uk = {
   "gallery.pills.art": "Мистецтво",
   "gallery.pills.long": "Нерухомістьпоєднаназдовгимсловомбезпробілів",
   "gallery.pills.shown": "Показано: {type}",
+  "gallery.pills.state.loading": "Завантаження списку",
   "gallery.columnPicker.intro":
     "Кнопка «Колонки» відкриває панель із прапорцями: зняття колонки одразу ховає її в таблиці, «Назва» обов’язкова, «Скинути до типових» повертає все.",
   "gallery.columnPicker.col.name": "Назва",

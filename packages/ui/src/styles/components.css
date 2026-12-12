@@ -5450,7 +5450,7 @@ button.ws-calendar-title:focus-visible,
   gap: var(--ws-space-1);
   color: var(--ws-ink-muted);
   font-size: var(--ws-text-label-size);
-  line-height: calc(var(--ws-space-4) + var(--ws-space-1) / 2 - var(--ws-space-1) / 4);
+  line-height: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
   font-weight: 500;
 }
 
@@ -5505,7 +5505,7 @@ button.ws-kpi:hover {
 }
 
 button.ws-kpi {
-  padding-block-end: calc(var(--ws-space-5) + var(--ws-space-1) / 2 + var(--ws-space-1) / 4);
+  padding-block-end: calc(var(--ws-space-5) + var(--ws-space-1) / 2);
   cursor: pointer;
 }
 

@@ -177,7 +177,7 @@ describe("CMP-70@main-flows «Плитка-перемикач»", () => {
     expect(handle).toMatch(/block-size:\s*var\(--ws-space-1\)/);
     expect(handle).toMatch(/inset-block-end:\s*var\(--ws-space-2\)/);
     expect(rule("button.ws-kpi")).toMatch(
-      /padding-block-end:\s*calc\(var\(--ws-space-5\) \+ var\(--ws-space-1\) \/ 2 \+ var\(--ws-space-1\) \/ 4\)/,
+      /padding-block-end:\s*calc\(var\(--ws-space-5\) \+ var\(--ws-space-1\) \/ 2\)\s*;/,
     );
     expect(rule("button.ws-kpi[data-open]")).toMatch(
       /block-size:\s*calc\(var\(--ws-kpi-height\) \+ var\(--ws-kpi-join\)/,

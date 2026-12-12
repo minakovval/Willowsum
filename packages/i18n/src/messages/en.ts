@@ -1832,6 +1832,7 @@ export const en: Messages = {
   "gallery.pills.art": "Art",
   "gallery.pills.long": "Propertycombinedwithalongwordwithoutspaces",
   "gallery.pills.shown": "Shown: {type}",
+  "gallery.pills.state.loading": "Loading the list",
   "gallery.columnPicker.intro":
     "The «Columns» button opens a panel of checkboxes: clearing a column hides it in the table at once, «Name» is required, «Reset to defaults» brings everything back.",
   "gallery.columnPicker.col.name": "Name",

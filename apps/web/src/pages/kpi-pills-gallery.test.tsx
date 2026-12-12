@@ -31,4 +31,13 @@ describe("CMP-70@main-flows, CMP-65@main-flows: gallery", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Нерухомість, 3" }));
     expect(screen.getByRole("tabpanel").textContent).toBe("Показано: Нерухомість");
   });
+
+  it("CMP-65@main-flows gallery: the loading state shows the selected pill and a skeleton", () => {
+    render(wrap(<PillTabsDemo />));
+    expect(screen.getByText("Завантаження списку")).toBeTruthy();
+    const tabs = screen.getAllByRole("tab", { name: "Нерухомість, 3", selected: true });
+    expect(tabs.length).toBe(1);
+    const panels = screen.getAllByRole("tabpanel");
+    expect(panels[1]!.querySelector(".ws-skeleton")).not.toBeNull();
+  });
 });
