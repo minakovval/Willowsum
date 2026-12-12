@@ -197,13 +197,13 @@ describe("IMP-02@PoC b) security review: the bounds of the worker's answer", () 
   });
 
   it(
-    "ARC-06@PoC FR 4: a file whose events pass 16 MiB is refused with a code and nothing of the file",
+    "ARC-06@PoC FR 4: a file whose events pass the answer's bound is refused with a code and nothing of the file",
     { timeout: 60_000 },
     async () => {
       const lines = ["Дата;Сума;Валюта;Опис"];
       // A backslash is two characters in JSON: 5 000 × 2 000 of them is a 10 MB file and a 20 MiB answer.
       for (let i = 0; i < 5000; i++) lines.push(`01.03.2026;-1,00;EUR;${"\\".repeat(2000)}`);
-      const error = await isolatedStatementParser()
+      const error = await isolatedStatementParser({ resultChars: 16 * 1024 * 1024 })
         .parse(enc(lines))
         .then(
           () => null,

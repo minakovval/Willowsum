@@ -1,16 +1,16 @@
 /**
  * Reading a delimited table (CSV, TSV) from decoded text (IMP-06@PoC FR 1: delimiter and quotes; FR 8: the delimiter's
- * alternatives). The text is untrusted: the reading is one pass over it, bounded by IMP-01@PoC FR 13's ceilings (20 000
- * rows, 2 million cells) and by the columns of a row and the characters of a cell, and stops with `TableLimitError` at
+ * alternatives). The text is untrusted: the reading is one pass over it, bounded by IMP-01@PoC FR 13's ceilings (100 000
+ * rows, 10 million cells) and by the columns of a row and the characters of a cell, and stops with `TableLimitError` at
  * the first one exceeded. A cell is text: «=…», «+…», «@…» are kept as written and never evaluated (no formulas run).
  */
 export const TABLE_LIMITS = {
   /** IMP-01@PoC FR 13 (file-storage's `PARSE_CEILINGS.rows`): records with a non-empty cell, the header too. */
-  maxRows: 20_000,
+  maxRows: 100_000,
   /** Lines of the file, the empty ones too: empty lines are not records, but each is stored as a row. */
-  maxLines: 40_000,
+  maxLines: 200_000,
   /** IMP-01@PoC FR 13 (file-storage's `PARSE_CEILINGS.cells`). */
-  maxCells: 2_000_000,
+  maxCells: 10_000_000,
   /** Columns of a row (lead decision, IMP-06). */
   maxColumns: 512,
   /** Characters of a cell (lead decision, IMP-06). */

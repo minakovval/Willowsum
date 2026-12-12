@@ -39,7 +39,7 @@ import {
   ParseRateLimited,
   ParseRefused,
   readsAsStatement,
-  SEALED_ROWS_MAX_BYTES,
+  SEALED_HISTORY_MAX_BYTES,
   stateOfParses,
   type ParseBatchesTx,
   type ParseJob,
@@ -298,6 +298,8 @@ async function handOff(
 
 /** FR 3: one file of up to 25 MiB (file-storage's ceiling of a file) per upload. */
 export const HISTORY_FILE_BYTES = 25 * 1024 * 1024;
+/** IMP-19 raised the ceiling of a statement to 100 000 rows; a history file keeps its 20 000 (BUD-21 FR 3). */
+export const HISTORY_ROWS_MAX = 20_000;
 
 /**
  * «Завантажити файл історії» (FR 3, AC5): the original is stored by file-storage (its checks run before anything is
@@ -683,8 +685,9 @@ export async function runHistoryParse(
     throw error;
   }
   if (parsed.rows.length === 0) return refuse("NO_TRANSACTIONS");
+  if (parsed.rows.length > HISTORY_ROWS_MAX) return refuse("TOO_MANY_ROWS");
   const plain = new TextEncoder().encode(JSON.stringify(parsed));
-  if (plain.length > SEALED_ROWS_MAX_BYTES) return refuse("CORRUPTED");
+  if (plain.length > SEALED_HISTORY_MAX_BYTES) return refuse("CORRUPTED");
   return endRead(deps, tx, batch, parse, {
     ...parse,
     state: "parsed",

@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { largeStatementCsv } from "@willowsum/synthetic";
 import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
@@ -245,7 +246,29 @@ afterAll(async () => {
 });
 
 describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the background", () => {
-  it("IMP-01@PoC FR 5, IMP-19@PoC FR 4, FR 5: the batch is «в обробці» until the worker parsed its files, then «розібрано»; the rows come back in exact decimals", async () => {
+  it("IMP-19@main-flows AC1, AC2: a table of 95 000 rows is accepted, parsed in the background — «в обробці» with the progress until the worker is done, then «розібрано» with every row", async () => {
+    const space = await newSpace();
+    // 95 000 rows of 80 MB and more (AC2): the long descriptions bring the file to its size.
+    const bytes = largeStatementCsv({ rows: 94_999, seed: "imp19-ac1", padding: 850 });
+    expect(bytes.length).toBeGreaterThanOrEqual(80 * 1024 * 1024);
+    const batch = await batchWith(space, [{ name: "velyke.csv", bytes }]);
+    const started = await parse(space, batch.batchId, {
+      files: batch.fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
+    });
+    expect(started.statusCode, started.body).toBe(200);
+    expect(started.json().state).toBe("processing");
+    const pending = (await view(space, batch.batchId)).json();
+    expect(pending.batch.state).toBe("processing");
+    expect(pending.progress).toEqual({ pending: 1, parsed: 0, failed: 0 });
+    await work(space.householdId);
+    const done = (await view(space, batch.batchId)).json();
+    // The batch left «в обробці»; a table with flags is «потребує перегляду», one without — «розібрано».
+    expect(["parsed", "needs-review"]).toContain(done.batch.state);
+    expect(done.progress).toEqual({ pending: 0, parsed: 1, failed: 0 });
+    expect(done.files[0]).toMatchObject({ state: "parsed", refusal: null, rowCount: 94_999 });
+  }, 300_000);
+
+  it("IMP-01@PoC FR 5, IMP-19@PoC FR 4, FR 5, IMP-19@main-flows FR 1, FR 4: the batch is «в обробці» until the worker parsed its files, then «розібрано»; the rows come back in exact decimals", async () => {
     const space = await newSpace();
     const batch = await batchWith(space, [
       { name: "berezen.csv", bytes: CLEAN },

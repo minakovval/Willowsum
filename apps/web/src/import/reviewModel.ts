@@ -99,6 +99,14 @@ export function bannersOf(file: ReviewFile, readiness: Readiness): Banner[] {
 /** The question tab lists these states, in this order (the API filters by one state); the other tab lists all rows. */
 export const QUESTION_FILTERS: readonly ReviewFilter[] = ["needs-clarification", "needs-review", "error"];
 
+/**
+ * IMP-19@main-flows AC1: a file with more rows than this shows only the rows with a question; the server refuses
+ * the other lists (`REVIEW_QUESTIONS_ONLY_ROWS`), the screen does not offer them.
+ */
+export const QUESTIONS_ONLY_ROWS = 20_000;
+
+export const isLargeFile = (review: FileReview): boolean => review.counts.rows > QUESTIONS_ONLY_ROWS;
+
 export function questionCount(review: FileReview): number {
   const s = review.counts.states;
   return s["needs-clarification"] + s["needs-review"] + s.error;

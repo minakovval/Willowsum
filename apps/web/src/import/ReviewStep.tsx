@@ -37,6 +37,7 @@ import {
   type FlagBanner,
   type ReviewFile,
   type RowView,
+  isLargeFile,
   type Tab,
 } from "./reviewModel.ts";
 import { rowsText } from "./model.ts";
@@ -582,6 +583,7 @@ function Panel({
   const questions = review ? questionCount(review) : 0;
   const listSize = review ? listTotal(review, step.tab, step.filter) : 0;
   const counts = review?.counts;
+  const onlyQuestions = review ? isLargeFile(review) : false;
 
   return (
     <section className="imp-panel" aria-labelledby={`${ids}-title`}>
@@ -634,23 +636,29 @@ function Panel({
         </ul>
       ) : null}
 
-      <Segmented
-        legend={t("importReview.tabs.label")}
-        options={[
-          {
-            value: "questions",
-            label: t("importReview.tab.questions", { count: formatNumber(locale, String(questions)) }),
-          },
-          { value: "all", label: t("importReview.tab.all") },
-        ]}
-        value={step.tab}
-        onChange={(v) => {
-          setSelected(null);
-          step.setTab(v as Tab);
-        }}
-      />
+      {onlyQuestions ? (
+        <p className="imp-note" role="note">
+          {t("importReview.largeFile", { count: formatNumber(locale, String(counts?.rows ?? 0)) })}
+        </p>
+      ) : (
+        <Segmented
+          legend={t("importReview.tabs.label")}
+          options={[
+            {
+              value: "questions",
+              label: t("importReview.tab.questions", { count: formatNumber(locale, String(questions)) }),
+            },
+            { value: "all", label: t("importReview.tab.all") },
+          ]}
+          value={step.tab}
+          onChange={(v) => {
+            setSelected(null);
+            step.setTab(v as Tab);
+          }}
+        />
+      )}
 
-      {step.tab === "all" && counts ? (
+      {step.tab === "all" && counts && !onlyQuestions ? (
         <Select
           label={t("importReview.filter.label")}
           value={step.filter}
@@ -684,7 +692,7 @@ function Panel({
 }
 
 function listTotal(review: FileReview, tab: Tab, filter: ReviewFilter | "all"): number {
-  if (tab === "questions") return questionCount(review);
+  if (tab === "questions" || isLargeFile(review)) return questionCount(review);
   return filter === "all" ? review.counts.rows : filterCount(review.counts, filter);
 }
 

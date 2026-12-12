@@ -319,6 +319,38 @@ describe("IMP-08@PoC AC1 — uploading and the result of each file", () => {
     expect(stateOf("privat-oct-2026.xls").getByText(/62 рядки/)).toBeTruthy();
   });
 
+  it("IMP-19@main-flows FR 1, AC1: a file of 95 000 rows is read in the background — its card shows the progress and «Далі» stays closed until the read ends", async () => {
+    let polls = 0;
+    const { client } = api({
+      "POST /v1/import/batches/{b}/files": {
+        status: 201,
+        body: { batch: batch("uploaded", 1), files: [file(F1, "velyke.csv")], refused: [] },
+      },
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: { ...batch("uploaded", 1), fileList: [file(F1, "velyke.csv")] },
+      },
+      "GET /v1/import/batches/{b}/parse": () => {
+        polls += 1;
+        return {
+          status: 200,
+          body:
+            polls < 3
+              ? view([parsed(F1, { state: "pending" })], 1)
+              : view([parsed(F1, { rowCount: 95_000 })]),
+        };
+      },
+    });
+    renderAt("#/import", client);
+    await screen.findByText("Обрати файли");
+    pick([sized("velyke.csv", 80 * 1024 * 1024)]);
+    const card = await waitFor(() => stateOf("velyke.csv").getByText("Розбираємо…").closest("li")!);
+    expect(within(card).getByRole("progressbar")).toBeTruthy();
+    expect(disabled(nextButton())).toBe(true);
+    await waitFor(() => expect(stateOf("velyke.csv").getByText("Готовий")).toBeTruthy());
+    expect(disabled(nextButton())).toBe(false);
+  });
+
   it("IMP-08@PoC FR 3: each file shows its size and its row count as the API gave them", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
@@ -1078,7 +1110,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     const { client } = api();
     renderAt("#/import", client);
     expect(
-      await screen.findByText("CSV, TSV, XLSX, XLS · до 25 МБ і 20 000 рядків у файлі · до 50 файлів"),
+      await screen.findByText("CSV, TSV, XLSX, XLS · до 100 МБ і 100 000 рядків у файлі · до 50 файлів"),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Обрати файли" })).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Файли імпорту" })).toBeNull();
@@ -1146,7 +1178,7 @@ describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
           status: 422,
           code: "FILE_REJECTED",
           supportId: SUPPORT_ID,
-          rejection: { code: "TOO_MANY_ROWS", ceiling: { name: "rows", limit: 20000 } },
+          rejection: { code: "TOO_MANY_ROWS", ceiling: { name: "rows", limit: 100000 } },
         },
         headers: { "content-type": "application/problem+json" },
       },
@@ -1160,25 +1192,25 @@ describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
         .closest("li")!,
     );
     const text = plain(row.textContent);
-    expect(text).toContain("до 20 000 рядків");
+    expect(text).toContain("до 100 000 рядків");
     expect(text).toContain("Розділіть файл, наприклад за періодом");
     expect(text).not.toMatch(/план|Plus|Family|Free/i);
     expect(within(row).getByText("Код: TOO_MANY_ROWS")).toBeTruthy();
   });
 
-  it("IMP-08@PoC FR 16: a file over 25 MB is refused before it is sent, with the ceiling and the advice to split it", async () => {
+  it("IMP-08@PoC FR 16: a file over 100 MB is refused before it is sent, with the ceiling and the advice to split it", async () => {
     const { client, of } = api();
     renderAt("#/import", client);
     await screen.findByText("Обрати файли");
-    pick([csv("huge.csv", 26 * 1024)]);
+    pick([sized("huge.csv", 101 * 1024 * 1024)]);
     const row = (await screen.findByText("huge.csv")).closest("li")!;
-    expect(plain(row.textContent)).toContain("Файл більший за 25 МБ. Розділіть файл, наприклад за періодом");
+    expect(plain(row.textContent)).toContain("Файл більший за 100 МБ. Розділіть файл, наприклад за періодом");
     expect(within(row).getByRole("button", { name: "Завантажте інший файл" })).toBeTruthy();
     expect(of("POST", "/v1/import/batches")).toHaveLength(0);
     expect(of("POST", "/v1/import/batches/{b}/files")).toHaveLength(0);
   });
 
-  it("IMP-08@PoC FR 16: the 25 MiB ceiling is exact: 25 MiB goes up, 25 MiB and one byte is refused before sending", async () => {
+  it("IMP-08@PoC FR 16: the 100 MiB ceiling is exact: 100 MiB goes up, 100 MiB and one byte is refused before sending", async () => {
     const { client, of } = api({
       "POST /v1/import/batches/{b}/files": {
         status: 201,
@@ -1192,9 +1224,9 @@ describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
     });
     renderAt("#/import", client);
     await screen.findByText("Обрати файли");
-    pick([sized("exact.csv", 25 * 1024 * 1024), sized("over.csv", 25 * 1024 * 1024 + 1)]);
+    pick([sized("exact.csv", 100 * 1024 * 1024), sized("over.csv", 100 * 1024 * 1024 + 1)]);
     const over = (await screen.findByText("over.csv")).closest("li")!;
-    expect(plain(over.textContent)).toContain("Файл більший за 25 МБ");
+    expect(plain(over.textContent)).toContain("Файл більший за 100 МБ");
     await waitFor(() => expect(of("POST", "/v1/import/batches/{b}/files")).toHaveLength(1));
     expect(of("POST", "/v1/import/batches/{b}/files")[0]!.parts).toBe(1);
     expect(plain(screen.getByText("exact.csv").closest("li")!.textContent)).not.toContain("Файл більший");
@@ -1265,7 +1297,7 @@ describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
                 refusal: {
                   code: "PARSE_TIMEOUT",
                   message: {
-                    uk: "Розбір триває занадто довго (понад 60 с). Розділіть файл, наприклад за періодом, і завантажте частини.",
+                    uk: "Розбір триває занадто довго (понад 10 хв). Розділіть файл, наприклад за періодом, і завантажте частини.",
                     en: "x",
                   },
                 },

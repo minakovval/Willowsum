@@ -19,11 +19,11 @@ import {
 
 /**
  * Parsing a statement in the isolated worker (IMP-06@PoC FR 8; ARC-06@PoC FR 4; #607 item 3): the file is read into
- * rows and analysed in a fresh worker thread with a heap limit (512 MiB) and a time limit (60 s), never in the API
+ * rows and analysed in a fresh worker thread with a heap limit (2 GiB, measured: IMP-19@main-flows FR 2) and a time limit (10 min, IMP-19@main-flows FR 2), never in the API
  * process — the same limits and the same platform runner as file-storage's upload check (row 38). A worker that runs
  * out of memory or time, or crashes, ends alone and the parse is refused with a code.
  */
-export const PARSE_LIMITS = { memoryMb: 512, timeoutMs: 60_000, concurrent: 2 } as const;
+export const PARSE_LIMITS = { memoryMb: 2048, timeoutMs: 600_000, concurrent: 2 } as const;
 
 /**
  * The engine's version, kept with each parsed file (IMP-01@PoC FR 9: the versions applied to each file). A change of
@@ -124,6 +124,11 @@ export interface StatementParserOptions {
    * file can take the 60 s on purpose); the others wait their turn, in order. Default `PARSE_LIMITS.concurrent`.
    */
   readonly concurrent?: number;
+  /**
+   * Characters of the answer as JSON at most (the worker's `RESULT_CHARS`, 256 MiB); a test passes a smaller bound to
+   * show the refusal without a file of 100 MiB.
+   */
+  readonly resultChars?: number;
   /** The worker script; tests pass one that misbehaves on purpose. */
   readonly workerUrl?: URL;
 }
@@ -194,7 +199,13 @@ export function isolatedStatementParser(
           const copy = new Uint8Array(bytes);
           outcome = await runIsolated<StatementParse>(
             url,
-            { bytes: copy, options: readOptions, statement, binding: sealed },
+            {
+              bytes: copy,
+              options: readOptions,
+              statement,
+              binding: sealed,
+              resultChars: options.resultChars,
+            },
             [copy.buffer, ...moved],
             limits,
           );

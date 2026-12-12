@@ -128,7 +128,7 @@ export const listImportReviewRowsRoute = defineRoute({
   path: "/v1/import/batches/{batchId}/files/{fileId}/review/rows",
   operationId: "listImportReviewRows",
   summary:
-    "The review of a parsed file's rows (IMP-08 FR 6, FR 7, FR 10): each row's state, the person's decision, whether its value was changed, its sign's basis and group, and the readings of an ambiguous amount with «чому так»; a page at a time in the order of the file",
+    "The review of a parsed file's rows (IMP-08 FR 6, FR 7, FR 10): each row's state, the person's decision, whether its value was changed, its sign's basis and group, and the readings of an ambiguous amount with «чому так»; a page at a time in the order of the file; a file over 20 000 rows lists only the rows with a question (400 VALIDATION_FAILED on `filter` otherwise, IMP-19 AC1)",
   access: READ,
   list: true,
   request: {

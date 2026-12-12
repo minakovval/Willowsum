@@ -476,6 +476,28 @@ describe("IMP-08@PoC AC3, FR 5 — the counters of the batch", () => {
   });
 });
 
+describe("IMP-19@main-flows AC1 — a large file lists only the rows with questions", () => {
+  it("IMP-19@main-flows AC1: a file of 100 000 rows offers no «Усі рядки» tab and no filter, says so, and asks only for the question states", async () => {
+    const server = longServer();
+    const small = server.counts.bind(server);
+    server.counts = () => ({ ...small(), rows: 100_000 });
+    const asked: (string | null)[] = [];
+    const page = server.page.bind(server);
+    server.page = (url: URL) => {
+      asked.push(url.searchParams.get("filter"));
+      return page(url);
+    };
+    const { client } = api(server);
+    renderAt(at(), client);
+    expect(await screen.findByRole("note")).toBeTruthy();
+    expect(plain(screen.getByRole("note").textContent)).toContain("Великий файл (100 000 рядків)");
+    expect(screen.queryByRole("radio", { name: "Усі рядки" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Показати" })).toBeNull();
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    for (const f of asked) expect(["needs-clarification", "needs-review", "error"]).toContain(f);
+  });
+});
+
 describe("IMP-08@PoC FR 6, AC6 — problem rows are marked by word and marker", () => {
   it("IMP-08@PoC FR 6: the question tab lists clarifications, then rows to review, then errors, each with its word", async () => {
     const { client } = api(longServer());

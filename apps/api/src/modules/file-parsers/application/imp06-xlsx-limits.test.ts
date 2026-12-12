@@ -82,10 +82,10 @@ const references = (rows: number, cols: number): string =>
 const sharedOf = (text: string) => `<si><t>${text}</t></si>`;
 
 describe("IMP-06@PoC FR 1: an XLSX sheet has the cell-length and total-text limits of a CSV", () => {
-  it("IMP-06@PoC FR 1: a sheet whose text is over 25 MiB is refused as too large", () => {
-    // 30 000 characters × 1 000 cells = 30 million characters, over 25 MiB; the package itself is a few KiB.
+  it("IMP-06@PoC FR 1: a sheet whose text is over 100 MiB is refused as too large", () => {
+    // 30 000 characters × 3 600 cells = 108 million characters, over 100 MiB; the package itself is a few KiB.
     const cell = "x".repeat(30_000);
-    const file = book(header + references(2, 500), sharedOf(cell));
+    const file = book(header + references(8, 450), sharedOf(cell));
     expect(file.length).toBeLessThan(64 * 1024);
     expect(() => excelRows(file)).toThrow(FileTooLargeError);
     expect(() => readDelimitedFile(file)).toThrow(FileTooLargeError);
@@ -103,30 +103,28 @@ describe("IMP-06@PoC FR 1: an XLSX sheet has the cell-length and total-text limi
     expect((thrown as TableLimitError).ceiling).toBe("cell-length");
   });
 
-  it("IMP-06@PoC FR 1: a sheet just under 25 MiB of text is still read", () => {
+  it("IMP-06@PoC FR 1: a sheet just under 100 MiB of text is still read", () => {
     const cell = "z".repeat(TABLE_LIMITS.maxCellChars);
-    // 2 + 700 cells of 32 768 characters ≈ 22.9 million characters: under 25 MiB.
-    const rows = excelRows(
-      book(header + references(1, 350) + references(1, 350).replace('r="2"', 'r="3"'), sharedOf(cell)),
-    );
-    expect(rows.length).toBe(3);
+    // 2 800 cells of 32 768 characters ≈ 91.7 million characters: under 100 MiB.
+    const rows = excelRows(book(header + references(8, 350), sharedOf(cell)));
+    expect(rows.length).toBe(9);
     expect(rows[1]![349]).toBe(cell);
-    expect(READ_LIMITS.fileBytes).toBe(25 * 1024 * 1024);
+    expect(READ_LIMITS.fileBytes).toBe(100 * 1024 * 1024);
   });
 
-  it("IMP-06@PoC FR 1: the 25 MiB bound counts UTF-8 bytes, so a Cyrillic sheet of 13 million characters is refused", () => {
-    // 410 cells × 32 000 «ж» = 13.1 million characters, 26.2 million UTF-8 bytes: over 25 MiB as a CSV would be.
-    const file = book(header + references(1, 410), sharedOf("ж".repeat(32_000)));
+  it("IMP-06@PoC FR 1: the 100 MiB bound counts UTF-8 bytes, so a Cyrillic sheet of 52 million characters is refused", () => {
+    // 1 640 cells × 32 000 «ж» = 52.5 million characters, 105 million UTF-8 bytes: over 100 MiB as a CSV would be.
+    const file = book(header + references(4, 410), sharedOf("ж".repeat(32_000)));
     expect(() => excelRows(file)).toThrow(FileTooLargeError);
     expect(() => readDelimitedFile(file)).toThrow(FileTooLargeError);
   });
 
-  it("IMP-06@PoC FR 1: quotes doubled in the delimited text do not take it past 25 MiB", () => {
-    // 410 cells of 32 000 quotes: 13.1 million characters in the sheet, 26.2 million bytes once each quote is doubled.
-    const file = book(header + references(1, 410), sharedOf('"'.repeat(32_000)));
-    expect(excelRows(file)).toHaveLength(2);
+  it("IMP-06@PoC FR 1: quotes doubled in the delimited text do not take it past 100 MiB", () => {
+    // 1 640 cells of 32 000 quotes: 52.5 million characters in the sheet, 105 million bytes once each quote is doubled.
+    const file = book(header + references(4, 410), sharedOf('"'.repeat(32_000)));
+    expect(excelRows(file)).toHaveLength(5);
     // `readDelimitedFile` goes through `excelAsDelimited`, so one call checks both; quoting 13 million characters
     // takes about 2 s per call (measured), and two calls plus the package build went past the 5 s default on CI.
     expect(() => readDelimitedFile(file)).toThrow(FileTooLargeError);
-  }, 20_000);
+  }, 120_000);
 });
