@@ -30,7 +30,7 @@
 - [лише PoC] Розширює: —
 - [лише PoC] Залежить від: IMP-01@PoC, IMP-04@PoC
 - [main-flows] Розширює: IMP-14@PoC
-- [main-flows] Залежить від: IMP-01@main-flows, IMP-04@PoC, IMP-08@main-flows
+- [main-flows] Залежить від: IMP-01@main-flows, IMP-04@main-flows, IMP-08@main-flows
 - [лише PoC v2] Розширює: IMP-14@main-flows
 - [лише PoC v2] Залежить від: IMP-01@main-flows, IMP-04@PoC v2
 - [MVP] Розширює: IMP-14@PoC v2

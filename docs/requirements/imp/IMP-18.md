@@ -26,7 +26,7 @@
 - [лише PoC] Розширює: —
 - [лише PoC] Залежить від: IMP-01@PoC, IMP-04@PoC
 - [main-flows] Розширює: IMP-18@PoC
-- [main-flows] Залежить від: IMP-01@main-flows, IMP-04@PoC
+- [main-flows] Залежить від: IMP-01@main-flows, IMP-04@main-flows
 - [MVP] Розширює: IMP-18@main-flows
 - [MVP] Залежить від: IMP-01@MVP, IMP-04@MVP
 - [PoC–MVP] Дизайн: S-171

@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: IMP-01@main-flows, IMP-03@PoC, IMP-05@main-flows
+- Залежить від: IMP-01@main-flows, IMP-03@main-flows, IMP-05@main-flows
 - Дизайн: Accounts
 - Спільні правила: П-24
 - Сценарії: UC-IMP-06, UC-IMP-30

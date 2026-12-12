@@ -24,7 +24,7 @@
 
 **Зв'язки**
 - [main-flows] Розширює: —
-- [main-flows] Залежить від: IMP-01@main-flows, IMP-03@PoC, IMP-05@main-flows
+- [main-flows] Залежить від: IMP-01@main-flows, IMP-03@main-flows, IMP-05@main-flows
 - [MVP] Розширює: IMP-15@main-flows
 - [MVP] Залежить від: IMP-01@MVP, IMP-03@MVP, IMP-05@MVP
 - [main-flows] Дизайн: Accounts
