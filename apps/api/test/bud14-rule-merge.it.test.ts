@@ -442,9 +442,14 @@ describe("BUD-14@main-flows FR 2, FR 4, AC2: the rules that can be merged, and �
   it("BUD-14@main-flows FR 4: a rule «Переказ» and a category rule with the same conditions are no conflict — nothing is offered, and «Об'єднати» cannot delete the working rule (lead decision #1621)", async () => {
     const space = await newSpace();
     const food = await category(space, "Продукти");
-    const transfer = await category(space, "Переказ");
-    const a = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: transfer });
+    // A rule «Переказ» exists only from a history acceptance (the editor refuses the service category): set it straight.
+    const a = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: food });
     const b = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: food });
+    await db.owner.query(
+      `UPDATE categorization.rules SET category_id = (SELECT id FROM categories.categories
+         WHERE household_id = $1 AND system_key = 'transfer') WHERE household_id = $1 AND id = $2`,
+      [space.householdId, a.id],
+    );
     expect((await groups(space)).count).toBe(0);
     const merged = await call(space, "POST", `${BASE}/merge`, { ruleIds: [a.id, b.id], keepRuleId: a.id });
     expect(merged.statusCode).toBe(409);
