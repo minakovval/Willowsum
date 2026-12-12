@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-12T16:29:07.454Z",
-  "sha": "9c87b23544ac8de5ce02af2f1712b84a83db50cd",
+  "generatedAt": "2026-12-12T16:33:50.312Z",
+  "sha": "62b37ea9ff6e227c73f1e3076fb69803f61ed04f",
   "releases": [
     {
       "release": "PoC",
@@ -28,11 +28,11 @@
       "release": "main-flows",
       "slices": 34,
       "FR": {
-        "covered": 20,
+        "covered": 22,
         "total": 142
       },
       "AC": {
-        "covered": 54,
+        "covered": 56,
         "total": 205
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 7
       },
       "items": {
-        "covered": 74,
+        "covered": 78,
         "total": 354
       }
     },
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2736,
-    "mentions": 13830
+    "covered": 2740,
+    "mentions": 13851
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1868,10 +1868,12 @@
     "FIN-01:8a9a9be58e327673",
     "FIN-01:8d111cddc2bcb26b",
     "FIN-01:95159a1bd70f16f3",
+    "FIN-01:a63e5805578907b0",
     "FIN-01:a9401d8b34277b0d",
     "FIN-01:abb97ceef5c2e345",
     "FIN-01:ac35965e3285932e",
     "FIN-01:b20b016fab3dc891",
+    "FIN-01:b4cb43c3283a60a5",
     "FIN-01:b59cdb9ad081c279",
     "FIN-01:c05797562ad3e867",
     "FIN-01:c47411fed4d76de1",
@@ -2735,8 +2737,10 @@
     "NFR-05:236049341af2831e",
     "NFR-05:27abbec85a7f2ef6",
     "NFR-05:365135cef1872625",
+    "NFR-05:61bb593859f4eddf",
     "NFR-05:7552a441b292f83f",
     "NFR-05:a429667c4b672204",
+    "NFR-05:aa25b8a4eab5183b",
     "NFR-05:dbcf5cf15c3e5682",
     "NFR-05:df051eb07d8536f4",
     "NFR-05:eb82e34d2cf54342",
