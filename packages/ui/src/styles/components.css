@@ -5693,3 +5693,273 @@ button.ws-calendar-title:focus-visible,
   margin-block-end: var(--ws-space-3);
   color: var(--ws-ink-muted);
 }
+
+/*
+ * CMP-70@main-flows KpiTile: 16 px padding, 1 px `line` frame, radius 8, `surface-200`, 4 px gap, 132 px high whatever
+ * the data. The label (13/18, 500, `ink-muted`, a 16 px icon) is top left; the value (amount-l) and the change (14/20,
+ * 500) bottom right. A link tile: hover — `ink` frame; focus — the 3 px ring with a 2 px offset. A toggle tile has the
+ * 32 × 4 px handle 8 px from the bottom (`border-control`) and 26 px of bottom padding; open — `ink` frame, `brand`
+ * handle, no bottom border, no bottom radii, taller by the row gap so that it joins the panel (the one exception to 132).
+ */
+.ws-kpi {
+  --ws-kpi-height: 132px;
+  --ws-kpi-row-gap: var(--ws-space-4);
+  --ws-kpi-join: calc(var(--ws-kpi-row-gap) + var(--ws-kpi-border));
+  --ws-kpi-border: 1px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--ws-space-1);
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: var(--ws-kpi-height);
+  margin: 0;
+  padding: var(--ws-space-4);
+  border: var(--ws-kpi-border) solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-200);
+  color: var(--ws-ink);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+.ws-kpi-label {
+  display: inline-flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--ws-space-1);
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-label-size);
+  line-height: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
+  font-weight: 500;
+}
+
+.ws-kpi-stale {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+.ws-kpi-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--ws-space-1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-block-start: auto;
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.ws-kpi-value {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  font-family: var(--ws-text-amount-l-family);
+  font-size: var(--ws-text-amount-l-size);
+  line-height: var(--ws-text-amount-l-line);
+  font-weight: 600;
+  color: var(--ws-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-kpi-change {
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A decrease is good (spending, liabilities): the change swaps its colours. */
+.ws-kpi[data-lower-better] .ws-delta.ws-gain {
+  color: var(--ws-loss);
+}
+
+.ws-kpi[data-lower-better] .ws-delta.ws-loss {
+  color: var(--ws-gain);
+}
+
+a.ws-kpi:hover,
+button.ws-kpi:hover {
+  border-color: var(--ws-ink);
+}
+
+/* A toggle tile is a control: its frame is `border-control` (3 : 1, WCAG 1.4.11, DS-06 AC2), not the decorative `line`. */
+button.ws-kpi {
+  padding-block-end: calc(var(--ws-space-5) + var(--ws-space-1) / 2);
+  border-color: var(--ws-border-control);
+  cursor: pointer;
+}
+
+/* The accessible reading of the change: without the -1px margin of `.ws-visually-hidden` (a hard-coded value the U1 baseline must not grow by). */
+.ws-kpi-change .ws-visually-hidden {
+  margin: 0;
+}
+
+a.ws-kpi:focus-visible,
+button.ws-kpi:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-kpi-handle {
+  position: absolute;
+  inset-block-end: var(--ws-space-2);
+  inset-inline-start: 50%;
+  inline-size: var(--ws-space-6);
+  block-size: var(--ws-space-1);
+  margin-inline-start: calc(var(--ws-space-6) / -2);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-border-control);
+}
+
+button.ws-kpi[data-open] {
+  z-index: var(--ws-layer-local-1);
+  block-size: calc(var(--ws-kpi-height) + var(--ws-kpi-join));
+  margin-block-end: calc(var(--ws-kpi-join) * -1);
+  border-color: var(--ws-ink);
+  border-block-end-color: transparent;
+  border-end-start-radius: var(--ws-radius-none);
+  border-end-end-radius: var(--ws-radius-none);
+}
+
+button.ws-kpi[data-open] .ws-kpi-handle {
+  background: var(--ws-brand);
+}
+
+.ws-kpi-skeleton {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--ws-space-2);
+  inline-size: calc(var(--ws-space-8) * 2);
+  max-inline-size: 100%;
+}
+
+.ws-kpi-skeleton-bar[data-bar="label"] {
+  inline-size: 40%;
+}
+
+.ws-kpi-skeleton-bar[data-bar="value"] {
+  inline-size: 70%;
+  block-size: var(--ws-space-5);
+}
+
+.ws-kpi-skeleton-bar[data-bar="change"] {
+  inline-size: 50%;
+}
+
+.ws-kpi-error {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  color: var(--ws-loss);
+  font-size: var(--ws-text-body-sm-size);
+  font-weight: 500;
+}
+
+/* The row: 3 of 12 columns each, four to a row (Expanded, Large); two in a row when it is narrower (Medium, Compact). */
+.ws-kpi-row-wrap {
+  container-type: inline-size;
+}
+
+.ws-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ws-space-4);
+  margin: 0 0 var(--ws-space-4);
+  padding: 0;
+  list-style: none;
+}
+
+@container (max-width: 800px) {
+  .ws-kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 359px) {
+  .ws-kpi-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ws-kpi-panel {
+  padding: var(--ws-space-4);
+  border: 1px solid var(--ws-ink);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-200);
+}
+
+/*
+ * CMP-65@main-flows PillTabs: 36 px pills (hit area 44 px), radius 999, 0 × 14 px, 8 px apart, 14/20 px in 500, no frame
+ * and no divider; the row wraps, no sideways scroll. Selected — surface-300, brand text in 600; hover — ink on surface-100;
+ * focus — the 3 px ring with a 2 px offset; disabled — disabled-ink. The count is 12/16 px, tabular digits.
+ */
+.ws-pill-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: var(--ws-space-1) 0;
+}
+
+.ws-pill-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+  min-block-size: calc(var(--ws-space-6) + var(--ws-space-1));
+  padding: 0 calc(var(--ws-space-3) + var(--ws-space-1) / 2);
+  border: 0;
+  border-radius: var(--ws-radius-pill);
+  background: transparent;
+  color: var(--ws-ink-muted);
+  font-family: var(--ws-text-body-sm-family);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The hit area is 44 px high: 4 px above and below the 36 px pill. */
+.ws-pill-tab::after {
+  content: "";
+  position: absolute;
+  inset-block: calc((var(--ws-touch-target) - var(--ws-space-6) - var(--ws-space-1)) / -2);
+  inset-inline: 0;
+}
+
+.ws-pill-tab:hover:not(:disabled) {
+  background: var(--ws-surface-100);
+  color: var(--ws-ink);
+}
+
+.ws-pill-tab[aria-selected="true"] {
+  background: var(--ws-surface-300);
+  color: var(--ws-brand);
+  font-weight: 600;
+}
+
+.ws-pill-tab:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-pill-tab:disabled {
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+.ws-pill-count {
+  font-size: var(--ws-text-subline-size);
+  line-height: var(--ws-text-subline-line);
+  font-weight: 500;
+}
+
+.ws-pill-panel {
+  margin-block-start: var(--ws-space-3);
+}
