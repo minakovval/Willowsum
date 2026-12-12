@@ -517,6 +517,56 @@ describe("FIN-01@main-flows FR 2, AC1; IMP-08@main-flows FR 8: the balance for t
     expect(await accountsOfSpace(space.householdId)).toEqual([]);
   });
 
+  const NEXT = text(["Дата;Опис;Сума;Валюта", "20.03.2026;Кава;-5.00;EUR"]);
+  async function fileAccountOf(space: Space): Promise<string> {
+    const first = await parsedBatch(space, [{ name: "odyn.csv", bytes: SINGLE }], false);
+    await decide(space, first.batchId, [
+      create(first.fileIds[0]!, "own", { name: "З файлу" }),
+      flag(first.fileIds[0]!),
+    ]);
+    expect((await apply(space, first.batchId)).statusCode).toBe(200);
+    return (await accountsOfSpace(space.householdId))[0]!.id;
+  }
+  const existing = (fileId: string, accountId: string, amount: string) => ({
+    kind: "file-account",
+    fileId,
+    account: "own",
+    action: "existing",
+    accountId,
+    balances: [{ currency: "EUR", amount }],
+  });
+
+  it("IMP-08@main-flows FR 8: a balance for an account of the space taken («existing») is refused at the decision when `accounts.manual` is off (403) or not in the plan (402), as POST /v1/accounts/{id}/opening-balance refuses it", async () => {
+    const space = await newSpace();
+    const fromFile = await fileAccountOf(space);
+    const batch = await parsedBatch(space, [{ name: "druhyi.csv", bytes: NEXT }], false);
+    const file = batch.fileIds[0]!;
+    manual.flag = false;
+    expect(
+      (await decide(space, batch.batchId, [existing(file, fromFile, "200"), flag(file)])).statusCode,
+    ).toBe(403);
+    manual.flag = true;
+    manual.plan = false;
+    expect(
+      (await decide(space, batch.batchId, [existing(file, fromFile, "200"), flag(file)])).statusCode,
+    ).toBe(402);
+    // Without a balance the same decision stands (the owner's rule: import offers the space's accounts).
+    const plain = { ...existing(file, fromFile, "1"), balances: undefined };
+    expect((await decide(space, batch.batchId, [plain, flag(file)])).statusCode).toBe(200);
+  });
+
+  it("IMP-08@main-flows FR 8: a balance of an «existing» decision stored while `accounts.manual` was on is not set by an apply after it is turned off (403, nothing written)", async () => {
+    const space = await newSpace();
+    const fromFile = await fileAccountOf(space);
+    const batch = await parsedBatch(space, [{ name: "druhyi.csv", bytes: NEXT }], false);
+    const file = batch.fileIds[0]!;
+    expect(
+      (await decide(space, batch.batchId, [existing(file, fromFile, "200"), flag(file)])).statusCode,
+    ).toBe(200);
+    manual.flag = false;
+    expect((await apply(space, batch.batchId)).statusCode).toBe(403);
+    expect(await openingEntries(fromFile)).toBe(0);
+  });
   it("IMP-08@main-flows FR 8 (counts of the step): rows, their decisions, the rows merged into an account, the file's closing balance as the offer and who lacks a balance", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);

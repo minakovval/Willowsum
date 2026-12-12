@@ -140,6 +140,28 @@ describe("IMP-08@main-flows FR 8: the balance for today in a decision", () => {
     expect(withoutBalance(accountsToCreate([f], d), balancesToSet([f], d))).toBe(1);
   });
 
+  it("FIN-01@main-flows FR 2: two accounts of a file taken as the same space account with different figures — the first one's figure is handed over, once", () => {
+    const f = review();
+    const d = decide(f, [
+      {
+        kind: "file-account",
+        fileId: FILE,
+        account: "a0",
+        action: "existing",
+        accountId: MINE,
+        balances: eur("3"),
+      },
+      {
+        kind: "file-account",
+        fileId: FILE,
+        account: "a1",
+        action: "existing",
+        accountId: MINE,
+        balances: eur("7"),
+      },
+    ] as DecisionInput[]);
+    expect(balancesToSet([f], d)).toEqual([{ accountId: MINE, currency: "EUR", amount: "3" }]);
+  });
   it("IMP-15@main-flows FR 7: the balance of a column of the wide format counts only after «Підтвердити рахунки»", () => {
     const wide = review();
     (wide.checks.accounts as { source: string }).source = "wide";

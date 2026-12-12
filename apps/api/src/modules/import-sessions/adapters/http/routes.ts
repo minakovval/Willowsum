@@ -696,8 +696,13 @@ export const decideImportBatchRoute = defineRoute({
       const account = await parse.accounts.postingAccount(householdId, d.accountId);
       if (account?.status !== "active") throw refusal(new DecisionRefused("UNKNOWN_ACCOUNT", i));
     }
-    // IMP-08@main-flows FR 8: «Створити рахунок» also needs the space's `accounts.manual` (403 / 402); the others never.
-    if (body.decisions.some((d) => d.kind === "file-account" && d.action === "create")) {
+    // IMP-08@main-flows FR 8: «Створити рахунок» also needs the space's `accounts.manual` (403 / 402), and so does a
+    // balance for today (FIN-01 FR 2: POST /v1/accounts/{id}/opening-balance is behind the same flag and feature).
+    if (
+      body.decisions.some(
+        (d) => d.kind === "file-account" && (d.action === "create" || (d.balances?.length ?? 0) > 0),
+      )
+    ) {
       const gate = importSessionsServices(ctx).accountCreation;
       if (!gate) throw new ApiProblem("INTERNAL");
       await gate.require(householdId);
@@ -1417,7 +1422,9 @@ export const applyImportBatchRoute = defineRoute({
         const batch = await tx.findBatch(params.batchId);
         if (!batch || batch.state === "applied") return false;
         return (await decisionsOf(tx, params.batchId, { limit: 1_000_000 })).some(
-          (d) => d.decision.kind === "file-account" && d.decision.action === "create",
+          (d) =>
+            d.decision.kind === "file-account" &&
+            (d.decision.action === "create" || (d.decision.balances?.length ?? 0) > 0),
         );
       }),
     );
