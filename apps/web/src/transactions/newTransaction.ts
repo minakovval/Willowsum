@@ -276,7 +276,7 @@ export type QuoteState =
   | { readonly kind: "invalid" }
   | { readonly kind: "failed"; readonly supportId?: string | undefined };
 
-/** FIN-03@PoC FR 36: the rate of the date (and, with both amounts, the deviation from it) — `transferQuote`. */
+/** FIN-03@PoC FR 37: the rate of the date (and, with both amounts, the deviation from it) — `transferQuote`. */
 export async function fetchTransferQuote(
   api: ApiClient,
   query: { from: string; to: string; date: string; sent?: string; received?: string },

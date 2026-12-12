@@ -2,13 +2,13 @@ import { expect, test } from "@playwright/test";
 import { World, eur } from "./world.ts";
 
 /**
- * FIN-03@PoC FR 37 (numbered 38 in the requirement now; AC32): the pencils of the merchant and of the description in the
+ * FIN-03@PoC FR 38 (AC32): the pencils of the merchant and of the description in the
  * details of a transaction on the real stack — the merchant and the description change for this transaction only, the
  * others of the same merchant stay. 1280 px with long texts; the screenshot of the dialog goes to `WS_SHOT`.
  */
 const LONG = "Надзвичайнодовганазвамерчантабезпробілівдляперевірки переносу рядка в діалозі редагування";
 
-test("FIN-03@PoC FR 37: change the merchant and the description of one transaction", async ({ browser }) => {
+test("FIN-03@PoC FR 38: change the merchant and the description of one transaction", async ({ browser }) => {
   test.setTimeout(120_000);
   const world = await World.create(browser);
   try {

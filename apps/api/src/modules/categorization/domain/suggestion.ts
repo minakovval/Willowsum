@@ -1,5 +1,5 @@
 /**
- * The category hints of the form «Нова транзакція» (FIN-03@PoC FR 30, FR 31; FR 15 for the order of the sources). Pure
+ * The category hints of the form «Нова транзакція» (FIN-03@PoC FR 31, FR 32; FR 15 for the order of the sources). Pure
  * rules, no I/O: the application reads the space's history and rules and passes them in.
  *
  * - FR 30: choosing a known counterparty fills in the category «за правилом» or, without a rule, the last category set

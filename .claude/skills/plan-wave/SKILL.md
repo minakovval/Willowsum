@@ -122,6 +122,10 @@ Follow `poc-wave-1.md`:
    `| # | PR | Що входить | Пункти | Клас | P10/P50/P90 | SP | Моделі | Ч |` (PR titled `<ID>: <що>`; what is left
    for later goes into «Що входить»), numbering on from 1, and a closing paragraph on the order inside and between
    sections.
+   The dashboard assigns every row to a release from the title's «(реліз <key>)»; a wave that mixes releases names the
+   other release in the `### X. …` part heading (by key or name), because a row's own text does not override the title.
+   An answered owner question keeps its date in the plan («(відповіді YYYY-MM-DD …, у п. N)»), so the dashboard stops
+   counting its rows as waiting for the owner.
 4. `## Гілки` — the branches and worktrees (AGENTS.md «Parallel branches»).
 5. `## Що потрібно від власника` — the numbered questions of step 4.
 6. `## Черга наступної хвилі` — rows that did not fit, then items found during the wave (§4a).

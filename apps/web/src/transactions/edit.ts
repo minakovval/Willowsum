@@ -1,6 +1,6 @@
 import type { Transaction } from "./api.ts";
 
-/** FIN-03@PoC FR 37: the longest «Опис» the server takes (apps/api transactions domain `DESCRIPTION_MAX`). */
+/** FIN-03@PoC FR 38: the longest «Опис» the server takes (apps/api transactions domain `DESCRIPTION_MAX`). */
 export const EDIT_DESCRIPTION_MAX = 1000;
 
 export type EditType = "expense" | "income" | "transfer";

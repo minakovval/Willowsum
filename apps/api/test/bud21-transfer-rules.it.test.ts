@@ -644,7 +644,7 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
     expect(await transferCategoryRows(space.householdId)).toBe(0);
   });
 
-  it("FIN-03@PoC FR 30, FIN-03@PoC v2 FR 31, BUD-21@PoC FR 16 (option а): the form hint shows «Продукти» of the lower rule, the same category the import gives", async () => {
+  it("FIN-03@PoC FR 31, FIN-03@PoC v2 FR 31, BUD-21@PoC FR 16 (option а): the form hint shows «Продукти» of the lower rule, the same category the import gives", async () => {
     const space = await newSpace();
     const { groceriesRuleId, groceries } = await twoRules(space);
     const res = await call(

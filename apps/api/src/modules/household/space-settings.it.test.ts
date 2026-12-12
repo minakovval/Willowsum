@@ -127,6 +127,30 @@ describe("ACC-08@PoC FR 5: the Owner renames the space in «Налаштуван
     });
   });
 
+  it("NFR-17@PoC FR 1: the region is fixed at creation («eu»); no request changes it, and the rename leaves it as it was", async () => {
+    const space = await newSpace("Марія Регіонова");
+    const regionOf = async () => {
+      const { rows } = await db.owner.query(
+        `SELECT data_region FROM household.households WHERE household_id = $1`,
+        [space.householdId],
+      );
+      return (rows[0] as { data_region: string }).data_region;
+    };
+    expect(await regionOf()).toBe("eu");
+    // A region sent along with the new name is not taken: the stored region and the answer stay «eu».
+    const res = await call(space, "PATCH", { name: "Нова назва", dataRegion: "us" });
+    expect(res.statusCode).not.toBe(500);
+    expect(await regionOf()).toBe("eu");
+    expect((await call(space, "GET")).json()).toMatchObject({ dataRegion: "eu" });
+    // The database itself refuses a region outside the known list.
+    await expect(
+      db.owner.query(`UPDATE household.households SET data_region = 'us' WHERE household_id = $1`, [
+        space.householdId,
+      ]),
+    ).rejects.toThrow();
+    expect(await regionOf()).toBe("eu");
+  });
+
   it("ACC-08@PoC AC5: an empty name or one over 60 characters is not saved (400; name and log unchanged)", async () => {
     const space = await newSpace("Ірина Коваль");
     for (const name of ["", "   ", "Д".repeat(61), "😀".repeat(61), "Коваль\nі батьки"]) {
