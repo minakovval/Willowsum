@@ -113,6 +113,13 @@ describe('wave plans → rows with a release and a phase', () => {
     const answered = L.parseWave(wave.replace('Питання власнику — рядки', 'Питання власнику — п. 2 і 3 (відповіді 2026-12-05 нижче); рядки'), 'wave-9.md', m);
     assert.deepEqual(answered.filter((r) => r.waitsOwner).map((r) => r.row), []);
   });
+  it('2026-12-12: rows that wait for a point with no dated answer still wait for the owner', () => {
+    const waits = (line) => L.parseWave(wave.replace('Питання власнику — рядки 3, 5–6 чекають B0.', line), 'wave-9.md', m).filter((r) => r.waitsOwner).map((r) => r.row);
+    assert.deepEqual(waits('Питання власнику — п. 2 і 4 (відповідь 2026-12-05 у п. 2); рядки 3, 5–6 чекають п. 4.'), ['3', '5', '6']);
+    assert.deepEqual(waits('Питання власнику — п. 2 і 4 (відповідь 2026-12-05 у п. 2); рядки 3, 5–6 чекають п. 2.'), []);
+    assert.deepEqual(waits('Питання власнику — п. 2 і 4 (відповідь 2026-12-05 у п. 2); рядки 3, 5–6 чекають B0.'), ['B0', '3', '5', '6'], 'no point named: they wait for all asked');
+    assert.deepEqual(waits('Питання власнику — п. 2 і 3 (відповіді 2026-12-05 нижче, у п. 2 і 3); рядки 3, 5–6 чекають B0, тобто п. 2 і 3.'), [], 'the wave-6 wording');
+  });
 });
 
 describe('wave plans with named columns (waves 7 and 8)', () => {
@@ -263,6 +270,28 @@ describe('dashboard audit (owner, 2026-12-12)', () => {
     assert.deepEqual(L.runwayByRelease(rows, rels), [{ key: 'poc', name: 'PoC', sp: 2 }, { key: 'main-flows', name: 'Головні флоу', sp: 13 }, { key: 'cloud', name: 'Хмара', sp: 13 }]);
     const S = read('tools/progress-dashboard/state.mjs');
     assert.doesNotMatch(S, /waveFiles\.slice\(-2\)/, 'the runway no longer takes only the two newest waves');
+  });
+  it('the runway leaves out closed rows and rows of a done release, splits rows waiting for the owner, and its parts add up', () => {
+    const rels = [{ key: 'poc', name: 'PoC' }, { key: 'main-flows', name: 'Головні флоу' }, { key: 'cloud', name: 'Хмара' }];
+    const row = (file, rel, sp, o = {}) => ({ file, row: String(sp), title: `t${sp}`, rel, sp, closed: false, needsOwner: false, ...o });
+    const rows = [row('poc-wave-1.md', 'poc', 3), row('wave-8.md', 'main-flows', 13), row('wave-8.md', 'main-flows', 5, { closed: true }),
+      row('wave-9.md', 'cloud', 8), row('wave-9.md', 'cloud', 2, { needsOwner: true }), row('wave-7.md', 'mystery', 1)];
+    const r = L.runwayOf(rows, rels, ['done', 'active', 'planned']);
+    assert.equal(r.freeSp, 13 + 8 + 1, 'the done PoC and the merged row are out; a release missing from releases.md counts');
+    assert.equal(r.ownerSp, 2);
+    assert.deepEqual(r.waves, ['wave-8', 'wave-9', 'wave-7']);
+    assert.deepEqual(r.ownerRows, [{ file: 'wave-9.md', row: '2', title: 't2', sp: 2 }]);
+    assert.deepEqual(r.rels.map((x) => [x.name, x.sp]), [['Головні флоу', 13], ['Хмара', 8], ['mystery', 1]]);
+    assert.equal(r.rels.reduce((a, x) => a + x.sp, 0), r.freeSp, 'the listed releases add up to the total');
+  });
+  it('the week’s used USD is the record plus the rate, not below the latest reading priced at the median capacity', () => {
+    const H = 3600e3, reset = Date.parse('2026-12-10T02:00:00Z'), now = reset + 48 * H;
+    const base = { cap: 1000, pct: 40, readAt: new Date(reset + 40 * H).toISOString(), lastReset: reset, usedRec: 200, rate: 2 / H, now, recTo: reset + 44 * H };
+    assert.equal(L.usedEstimate(base), 400, 'the reading (1000 × 40 %) beats the record 200 + 4 h × $2');
+    assert.equal(L.usedEstimate({ ...base, pct: 10 }), 208, 'a lower reading leaves the record plus the rate');
+    assert.equal(L.usedEstimate({ ...base, readAt: new Date(reset - H).toISOString() }), 208, 'a reading from before the reset is last week’s');
+    assert.equal(L.usedEstimate({ ...base, cap: null }), 208, 'no capacity, no floor');
+    assert.equal(L.usedEstimate({ ...base, pct: 0, recTo: reset - 10 * H }), 200 + 48 * 2, 'a record that ends before the reset runs the rate from the reset');
   });
   it('the forecast takes what is left of a release’s wave rows, the releases.md estimate only without rows', () => {
     const current = { key: 'main-flows', spTotal: 198, spDone: 21 };
@@ -846,9 +875,11 @@ describe('release card «Рядки наперед» → dev rows of a release w
     assert.equal(L.parseCount('1 200 пунктів'), 1200);
     assert.equal(L.parseCount('після брифу'), null);
   });
-  it('releases.md: no release reads above 1 000 SP or 2 000 items', () => {
+  it('releases.md: no release reads above 1 000 SP or 2 000 items, and every SP cell that starts with a number reads', () => {
     for (const r of L.parseReleases(read('docs/plans/releases.md'))) {
       assert.ok((L.parseSp(r.sp) ?? 0) < 1000, `${r.key}: SP ${r.sp}`);
+      // «≈ 120 SP (…)» would read as null and the release would fall back to its item count without a word (2026-12-09)
+      if (/^[≈~]?\s*\d/u.test(String(r.sp).trim())) assert.notEqual(L.parseSp(r.sp), null, `${r.key}: SP «${r.sp}» does not read`);
       assert.ok((L.parseCount(r.items) ?? 0) < 2000, `${r.key}: items ${r.items}`);
     }
   });
@@ -928,6 +959,13 @@ describe('estSpPrice: the price of an estimated SP comes from the actual SP of a
     const p = L.estSpPrice([wk(9), wk(2), wk(3)], null);
     assert.equal(p.mid, 3);
     assert.equal(p.factVsEst, 1);
+  });
+  it('with one finished week besides the first, that week is the price and the whole range', () => {
+    const p = L.estSpPrice([wk(9), wk(2.5), wk(1, { current: true })], 1.2);
+    assert.equal(p.weeks, 1);
+    assert.equal(p.fact, 2.5);
+    assert.equal(p.mid, 3);
+    assert.equal(p.lo, p.hi);
   });
   it('skips weeks without a price and gives null when none is left', () => {
     assert.equal(L.estSpPrice([wk(4), wk(null), wk(2, { current: true })], 1.2), null);

@@ -110,4 +110,15 @@ describe('B2: the batch review sheet on the owner page', () => {
     assert.equal(doc.getElementById('batchfold').open, true);
     assert.doesNotMatch(doc.getElementById('batchwhen').textContent, /знімків/u);
   });
+  it('B2 (owner, 2026-12-12): a sheet the owner opened stays open after «ОК» and the redraw that follows', async () => {
+    const { doc, opened } = await open(sheet([item('A1', { before: null, after: null }), item('A2', { before: null, after: null })]));
+    const fold = doc.getElementById('batchfold');
+    assert.equal(fold.open, false);
+    fold.open = true;
+    doc.querySelector('a[data-v=ok]').click();
+    assert.equal(opened.length, 1);
+    doc.defaultView.reBatch();
+    assert.equal(fold.open, true, 'the redraw keeps the owner’s choice');
+    assert.equal(doc.querySelectorAll('.bitem').length, 2);
+  });
 });
