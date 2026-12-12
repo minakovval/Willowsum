@@ -95,7 +95,7 @@ test("FIN-03@PoC FR 28: «Нова транзакція» at 1280 × 720 — at 
   await page.goto("/#/money/transactions/new");
   const dialog = page.getByRole("dialog", { name: "Нова транзакція" });
   await expect(dialog.getByRole("button", { name: /^Рахунок/ })).toContainText("Поточний");
-  await expect(dialog.getByRole("link", { name: "Імпортувати виписку" })).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Додати дані з файлів" })).toBeVisible();
   const amount = dialog.getByRole("textbox", { name: /Сума/ });
   await amount.fill("45,50");
   await amount.blur();

@@ -19,6 +19,8 @@ const DEFAULT_ZONE_OWNER = "space/api.ts";
 
 /** Files that use the device's zone for something that is not «сьогодні» of a space; each with its reason. */
 const NOT_A_SPACE_DAY: Readonly<Record<string, string>> = {
+  "import/DraftBanner.tsx":
+    "the moment the import draft was last touched and the day it is deleted, in the reader's zone",
   // The time of an event (a batch applied, a change of a transaction) shown in the reader's own zone: a moment, not a day.
   "import/resultModel.ts": "the moment a batch was applied, in the reader's zone",
   "importHistory/HistoryTab.tsx": "the moment a batch was applied, in the reader's zone",

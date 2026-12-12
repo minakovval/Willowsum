@@ -164,7 +164,7 @@ describe("BUD-11@PoC FR 2: a manual expense through the one form «Нова тр
     expect(
       screen.getAllByRole("dialog").map((d) => d.getAttribute("aria-label") ?? d.textContent),
     ).toHaveLength(1);
-    const link = within(dialog()).getByRole("link", { name: "Імпортувати виписку" });
+    const link = within(dialog()).getByRole("link", { name: "Додати дані з файлів" });
     expect(link.getAttribute("href")).toBe(`#${IMPORT_WIZARD_PATH}`);
     act(() => link.click());
     expect(screen.queryByRole("dialog")).toBeNull();

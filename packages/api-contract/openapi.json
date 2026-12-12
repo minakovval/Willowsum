@@ -28088,7 +28088,8 @@
                                       "enum": [
                                         "equals",
                                         "contains"
-                                      ]
+                                      ],
+                                      "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "string",
@@ -28114,7 +28115,8 @@
                                       "enum": [
                                         "equals",
                                         "contains"
-                                      ]
+                                      ],
+                                      "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "string",
@@ -28141,7 +28143,8 @@
                                         "equals",
                                         "greater",
                                         "less"
-                                      ]
+                                      ],
+                                      "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "object",
@@ -28178,7 +28181,8 @@
                                     },
                                     "operator": {
                                       "type": "string",
-                                      "const": "equals"
+                                      "const": "equals",
+                                      "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "string",
@@ -28582,7 +28586,8 @@
                                 "enum": [
                                   "equals",
                                   "contains"
-                                ]
+                                ],
+                                "x-extensible-enum": true
                               },
                               "value": {
                                 "type": "string",
@@ -28608,7 +28613,8 @@
                                 "enum": [
                                   "equals",
                                   "contains"
-                                ]
+                                ],
+                                "x-extensible-enum": true
                               },
                               "value": {
                                 "type": "string",
@@ -28635,7 +28641,8 @@
                                   "equals",
                                   "greater",
                                   "less"
-                                ]
+                                ],
+                                "x-extensible-enum": true
                               },
                               "value": {
                                 "type": "object",
@@ -28672,7 +28679,8 @@
                               },
                               "operator": {
                                 "type": "string",
-                                "const": "equals"
+                                "const": "equals",
+                                "x-extensible-enum": true
                               },
                               "value": {
                                 "type": "string",
@@ -29877,7 +29885,8 @@
                                 "enum": [
                                   "equals",
                                   "contains"
-                                ]
+                                ],
+                                "x-extensible-enum": true
                               },
                               "value": {
                                 "type": "string",
@@ -29903,7 +29912,8 @@
                                 "enum": [
                                   "equals",
                                   "contains"
-                                ]
+                                ],
+                                "x-extensible-enum": true
                               },
                               "value": {
                                 "type": "string",
@@ -29930,7 +29940,8 @@
                                   "equals",
                                   "greater",
                                   "less"
-                                ]
+                                ],
+                                "x-extensible-enum": true
                               },
                               "value": {
                                 "type": "object",
@@ -29967,7 +29978,8 @@
                               },
                               "operator": {
                                 "type": "string",
-                                "const": "equals"
+                                "const": "equals",
+                                "x-extensible-enum": true
                               },
                               "value": {
                                 "type": "string",
@@ -30549,7 +30561,8 @@
                                       "enum": [
                                         "equals",
                                         "contains"
-                                      ]
+                                      ],
+                                      "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "string",
@@ -30575,7 +30588,8 @@
                                       "enum": [
                                         "equals",
                                         "contains"
-                                      ]
+                                      ],
+                                      "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "string",
@@ -30602,7 +30616,8 @@
                                         "equals",
                                         "greater",
                                         "less"
-                                      ]
+                                      ],
+                                      "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "object",
@@ -30639,7 +30654,8 @@
                                     },
                                     "operator": {
                                       "type": "string",
-                                      "const": "equals"
+                                      "const": "equals",
+                                      "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "string",
@@ -40412,7 +40428,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "row"
+                                    "const": "row",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "type": "string",
@@ -40448,7 +40465,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "reading"
+                                    "const": "reading",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "type": "string",
@@ -40482,7 +40500,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "date-order"
+                                    "const": "date-order",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "type": "string",
@@ -40509,7 +40528,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "group"
+                                    "const": "group",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "anyOf": [
@@ -40552,7 +40572,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "flag"
+                                    "const": "flag",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "anyOf": [
@@ -40591,7 +40612,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "account"
+                                    "const": "account",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "type": "string",
@@ -40610,7 +40632,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "balance"
+                                    "const": "balance",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "type": "string",
@@ -40637,7 +40660,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "file-account"
+                                    "const": "file-account",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "type": "string",
@@ -41137,7 +41161,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "row"
+                                    "const": "row",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "type": "string",
@@ -41173,7 +41198,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "reading"
+                                    "const": "reading",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "type": "string",
@@ -41207,7 +41233,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "date-order"
+                                    "const": "date-order",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "type": "string",
@@ -41234,7 +41261,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "group"
+                                    "const": "group",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "anyOf": [
@@ -41277,7 +41305,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "flag"
+                                    "const": "flag",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "anyOf": [
@@ -41316,7 +41345,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "account"
+                                    "const": "account",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "type": "string",
@@ -41335,7 +41365,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "balance"
+                                    "const": "balance",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "type": "string",
@@ -41362,7 +41393,8 @@
                                 "properties": {
                                   "kind": {
                                     "type": "string",
-                                    "const": "file-account"
+                                    "const": "file-account",
+                                    "x-extensible-enum": true
                                   },
                                   "fileId": {
                                     "type": "string",
@@ -47883,7 +47915,8 @@
                             "properties": {
                               "code": {
                                 "type": "string",
-                                "const": "confirm-account"
+                                "const": "confirm-account",
+                                "x-extensible-enum": true
                               },
                               "message": {
                                 "type": "object",
@@ -47977,7 +48010,8 @@
                             "properties": {
                               "code": {
                                 "type": "string",
-                                "const": "clarifications"
+                                "const": "clarifications",
+                                "x-extensible-enum": true
                               },
                               "message": {
                                 "type": "object",
@@ -48044,7 +48078,8 @@
                             "properties": {
                               "code": {
                                 "type": "string",
-                                "const": "review-rows"
+                                "const": "review-rows",
+                                "x-extensible-enum": true
                               },
                               "message": {
                                 "type": "object",
@@ -48107,7 +48142,8 @@
                             "properties": {
                               "code": {
                                 "type": "string",
-                                "const": "flags"
+                                "const": "flags",
+                                "x-extensible-enum": true
                               },
                               "message": {
                                 "type": "object",
@@ -48350,7 +48386,8 @@
                           "clarifications",
                           "review-rows",
                           "flags"
-                        ]
+                        ],
+                        "x-extensible-enum": true
                       }
                     },
                     "files": {

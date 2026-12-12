@@ -1,6 +1,7 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@willowsum/i18n";
 import { FocusShell } from "@willowsum/ui";
+import { rememberStep } from "../import/draft.ts";
 import { FilesStep } from "../import/FilesStep.tsx";
 import { RulesEditor } from "../importRules/RulesEditor.tsx";
 import { ResultStep } from "../import/ResultStep.tsx";
@@ -31,6 +32,10 @@ export function ImportWizardPage({
   const t = useT();
   const title = t("page.importWizard");
   useDocumentTitle(title);
+  // IMP-08@main-flows FR 2: the step the user is on is the one «Продовжити імпорт» opens (kept on this device).
+  useEffect(() => {
+    if (batchId) rememberStep(batchId, step);
+  }, [batchId, step]);
   const leave = useCallback(() => {
     if (hasEarlierPage()) window.history.back();
     else window.location.replace(hrefFor(TRANSACTIONS.path));

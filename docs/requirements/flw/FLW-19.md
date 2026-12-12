@@ -56,7 +56,7 @@
 - [MVP] Модуль: transactions, categorization, transfer-matching, ledger, receipts, liabilities
 - [лише PoC] Перевіряється: `apps/api/test/bud01-import-categories.it.test.ts`, `apps/api/test/flw19-ac4-hide-imported-duplicate.it.test.ts`
 - [PoC v2–v1] Перевіряється: —
-- [main-flows] Перевіряється: —
+- [main-flows] Перевіряється: `apps/web/src/transactions/fin03c-transactions.test.tsx`
 
 [main-flows] **Мета.** Як Owner, я хочу мати чистий список операцій — правильні категорії, перекази і платежі по кредиту, без дублів — щоб бюджет був точним.
 [PoC–PoC v2] **Мета.** Як Owner, я хочу мати чистий список операцій — правильні категорії, перекази і платежі по кредитах, без дублів — щоб бюджет і net worth були точними.

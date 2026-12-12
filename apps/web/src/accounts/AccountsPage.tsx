@@ -61,10 +61,13 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
           <h1>{title}</h1>
           <p className="ws-muted">{t("accounts.subtitle")}</p>
         </div>
-        <div className="accounts-head-actions">
-          <Button label={t("action.importStatement")} icon="upload" href={hrefFor(IMPORT_WIZARD_PATH)} />
-          <AddButton primary onClick={add} />
-        </div>
+        {/* CMP-01 AC1: with no accounts the two actions live in the empty state (one primary there), not in the header too. */}
+        {none ? null : (
+          <div className="accounts-head-actions">
+            <Button label={t("action.importStatement")} icon="upload" href={hrefFor(IMPORT_WIZARD_PATH)} />
+            <AddButton primary onClick={add} />
+          </div>
+        )}
       </div>
       {off ? (
         <EmptyState icon={ACCOUNTS.icon} />
@@ -411,7 +414,7 @@ function AccountsError({ supportId, retry }: { supportId: string | undefined; re
   );
 }
 
-/** Empty: «Ще немає рахунків» with «Додати рахунок» and «Імпортувати виписку» (FIN-01, GRID-02 EC1). */
+/** Empty: «Рахунків ще немає» with «Додати дані з файлів» and «Додати рахунок вручну» (GRID-02@main-flows AC1, EC1). */
 function AccountsEmpty({ onAdd }: { onAdd: () => void }) {
   const t = useT();
   return (
@@ -422,9 +425,14 @@ function AccountsEmpty({ onAdd }: { onAdd: () => void }) {
       </h2>
       <p className="ws-muted">{t("accounts.empty.body")}</p>
       <div className="accounts-head-actions">
-        <Button label={t("action.importStatement")} icon="upload" href={hrefFor(IMPORT_WIZARD_PATH)} />
-        {/* One primary action per screen (CMP-01 AC1): the header's «Додати рахунок» is the primary one. */}
-        <AddButton onClick={onAdd} />
+        {/* GRID-02@main-flows AC1: «Додати дані з файлів» is the main action, «Додати рахунок вручну» the second one. */}
+        <Button
+          variant="primary"
+          label={t("action.importStatement")}
+          icon="upload"
+          href={hrefFor(IMPORT_WIZARD_PATH)}
+        />
+        <Button label={t("accounts.empty.manual")} onClick={onAdd} />
       </div>
     </section>
   );

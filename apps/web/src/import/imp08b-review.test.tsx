@@ -909,9 +909,9 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     const items = Array.from(steps.querySelectorAll("li"));
     expect(items).toHaveLength(3);
     expect(items.map((li) => li.textContent)).toEqual([
-      expect.stringContaining("Рахунок і файли"),
+      expect.stringContaining("Файли"),
       expect.stringContaining("Перевірка"),
-      expect.stringContaining("Результат"),
+      expect.stringContaining("Готово"),
     ]);
     // The review offers no transfers or categories to confirm; «Застосувати» leads to the result.
     const main = document.querySelector("main")!;
