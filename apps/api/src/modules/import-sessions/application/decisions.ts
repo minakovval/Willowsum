@@ -28,6 +28,8 @@ import {
   type Readiness,
 } from "./review.ts";
 import { ACCOUNT_MATCHES, type BatchState } from "../domain/index.ts";
+import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
+import { MAX_FILE_ACCOUNTS, TooManyFileAccounts } from "../domain/parse.ts";
 
 /**
  * IMP-05@PoC part 2 (wave 2 row 42): a file's checks are recorded while its batch is «в обробці» (the parse step); the
@@ -143,9 +145,14 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
   // letters only (every code in the kernel's registry is), so no run of digits from a card or an IBAN passes.
   const code = (value: string) => (/^[A-Z]{3,10}(?:, [A-Z]{3,10}){0,7}$/.test(value) ? value : masked(value));
   const bank = checks.detected?.bank !== undefined ? bankName(checks.detected.bank) : null;
-  const { userColumns, accounts, sheets, ...rest } = checks;
+  const { userColumns, accounts, sheets, accountBalances, ...rest } = checks as FileChecks;
+  const own = fileAccountsOf(accounts);
   return {
     ...rest,
+    // IMP-15 FR 4: each account's reconciliation, for the accounts the file really has.
+    ...(own.accounts
+      ? accountBalancesOf(accountBalances, new Set(own.accounts.accounts.map((a) => a.key)))
+      : {}),
     account: {
       ...checks.account,
       reasons: checks.account.reasons.map((r) =>
@@ -182,14 +189,13 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
     // BUD-21 FR 2 (row 243): the worker's answer is not trusted — column numbers and roles only, at most one per column.
     ...userColumnsOf(userColumns),
     // IMP-15 FR 1, FR 2: the same for the accounts the worker found in a file.
-    ...fileAccountsOf(accounts),
+    ...own,
     // IMP-15 FR 8: the same for the notes on skipped sheets.
     ...sheetNotesOf(sheets),
   };
 }
 
-/** The accounts a file has, as far as the boundary trusts the worker: more than one, the keys it made, names masked. */
-const MAX_FILE_ACCOUNTS = 200;
+/** The accounts a file has, as far as the boundary trusts the worker: more than one, the keys it made, names masked; over {@link MAX_FILE_ACCOUNTS} throws {@link TooManyFileAccounts}. */
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function fileAccountsOf(given: unknown): { readonly accounts: FileAccounts } | Record<string, never> {
@@ -200,9 +206,11 @@ function fileAccountsOf(given: unknown): { readonly accounts: FileAccounts } | R
     !(ACCOUNT_SOURCES as readonly unknown[]).includes(found.source)
   )
     return {};
+  // IMP-15@main-flows FR 4: the refusal comes before any of them is read, so no account is silently dropped.
+  if (found.accounts.length > MAX_FILE_ACCOUNTS) throw new TooManyFileAccounts(found.accounts.length);
   const keys = new Set<string>();
   const accounts: FileAccount[] = [];
-  for (const a of found.accounts.slice(0, MAX_FILE_ACCOUNTS) as Partial<FileAccount>[]) {
+  for (const a of found.accounts as Partial<FileAccount>[]) {
     if (typeof a?.key !== "string" || !/^a\d{1,3}$/.test(a.key) || keys.has(a.key)) continue;
     if (!(ACCOUNT_SOURCES as readonly unknown[]).includes(a.source) || typeof a.name !== "string") continue;
     keys.add(a.key);

@@ -16,6 +16,7 @@ import {
   type RecipeForParse,
 } from "../../import-recipes/index.ts";
 import { ParseRefused, type FileRejection, type ParsePorts, type ParseRecipe } from "../application/index.ts";
+import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
 
 /**
  * The parse step's ports over the other modules' public interfaces (ARC-01 FR 2): file-storage's originals, the
@@ -105,7 +106,7 @@ export function parsePorts(modules: ParseModules): ParsePorts {
     },
     async parse(householdId, bytes, options, statement, binding) {
       try {
-        return await modules.parser.parse(
+        const parsed = await modules.parser.parse(
           bytes,
           options,
           statement,
@@ -116,6 +117,11 @@ export function parsePorts(modules: ParseModules): ParsePorts {
               })
             : undefined,
         );
+        // IMP-15@main-flows FR 4: the one place every read of a statement passes (the first parse and a re-parse): a file
+        // with over 200 accounts is refused whole, never cut to the first ones.
+        if ((parsed.checks.accounts?.accounts.length ?? 0) > MAX_FILE_ACCOUNTS)
+          throw new ParseRefused("TOO_MANY_ACCOUNTS");
+        return parsed;
       } catch (error) {
         if (error instanceof StatementParseError) throw new ParseRefused(refusalCode(error));
         throw error;

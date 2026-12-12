@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StatementChecks, StatementEvent } from "../../file-parsers/index.ts";
 import { accountRows } from "./account-rows.ts";
 import { fileRows } from "./apply.ts";
+import { PARSE_REFUSALS, TooManyFileAccounts } from "../domain/parse.ts";
 import { maskedChecks } from "./decisions.ts";
 import { carryDecisions } from "./reparse.ts";
 import {
@@ -311,6 +312,23 @@ describe("IMP-15@main-flows FR 2: the accounts at the boundary", () => {
     expect(
       raw({ source: "invented", unassigned: 0, accounts: [acc("a0", "A"), acc("a1", "B")] }),
     ).toBeUndefined();
+  });
+});
+
+describe("IMP-15@main-flows FR 4: the ceiling of accounts per file", () => {
+  const many = (n: number) => ({
+    source: "column",
+    unassigned: 0,
+    accounts: Array.from({ length: n }, (_, i) => acc(`a${i}`, `Рахунок ${i}`)),
+  });
+  const raw = (accounts: unknown) =>
+    maskedChecks({ ...review().checks, accounts } as unknown as StatementChecks).accounts;
+
+  it("IMP-15@main-flows FR 4: 200 accounts are kept whole, 201 are refused (none is dropped silently)", () => {
+    expect(raw(many(200))?.accounts).toHaveLength(200);
+    expect(() => raw(many(201))).toThrow(TooManyFileAccounts);
+    expect(PARSE_REFUSALS.TOO_MANY_ACCOUNTS.status).toBe(422);
+    expect(new TooManyFileAccounts(201).code).toBe("TOO_MANY_ACCOUNTS");
   });
 });
 
