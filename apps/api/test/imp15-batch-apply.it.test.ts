@@ -18,6 +18,7 @@ import { createFileStorage, linkKey, type FileStorage } from "../src/modules/fil
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
+  createImportParsePorts,
   createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
@@ -296,7 +297,18 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
-          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+          parse: {
+            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+            accounts,
+            keys,
+            reparse: createImportParsePorts({
+              files,
+              keys,
+              recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+              accounts,
+              parser: isolatedStatementParser(),
+            }),
+          },
           apply: {
             transactions: createImportedTransactions(db.databases.for("transactions"), {
               accounts,
@@ -638,5 +650,29 @@ describe("IMP-15@main-flows FR 4: more than 200 accounts in a file", () => {
     } finally {
       reportAccounts = null;
     }
+  });
+});
+
+describe("IMP-15@main-flows FR 4: a re-parse of a file with several accounts", () => {
+  it("IMP-15@main-flows FR 4: read again, each account is still reconciled on its own — the mismatch names the account, the mixed balances never block", async () => {
+    const b = await parsed(BROKEN);
+    const again = await call(b.space, "POST", `/v1/import/batches/${b.batchId}/files/${b.file}/reparse`, {
+      recipe: { schemaVersion: 1, file: { delimiter: ";" } },
+      confirmed: true,
+      formatChangeReviewed: true,
+    });
+    expect(again.statusCode, again.body).toBe(200);
+    await decide(b.space, b.batchId, allThree(b, [b.mono, b.deposit, b.cash]));
+    const ready = (await readiness(b.space, b.batchId)).json();
+    expect(ready).toMatchObject({ ready: false, refusals: [{ code: "flags" }] });
+    const flags = ready.refusals[0].files[0].flags as { code: string; accounts?: unknown[] }[];
+    // One flag, the account's own: no file-level mismatch of the three accounts' mixed balances.
+    expect(flags).toEqual([
+      expect.objectContaining({
+        code: "checksum-mismatch",
+        accounts: [{ key: "a2", name: "Готівка", difference: "5.00", row: 7, breaks: 1 }],
+      }),
+    ]);
+    expect(await written(b.space.householdId)).toEqual([]);
   });
 });

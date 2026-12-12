@@ -1,5 +1,5 @@
 import { Decimal } from "@willowsum/domain-kernel";
-import type { StatementChecks, StatementEvent } from "../../file-parsers/index.ts";
+import { ACCOUNT_SOURCES, type StatementChecks, type StatementEvent } from "../../file-parsers/index.ts";
 
 /**
  * IMP-15@main-flows FR 4 (G2 part 4): the balance of a file with several accounts is reconciled for each account on
@@ -103,12 +103,14 @@ export function accountBalanceOf(key: string, events: readonly StatementEvent[])
  * reconciliation added. A file with one account is returned as it is.
  */
 export function withAccountBalances(checks: StatementChecks, events: readonly StatementEvent[]): FileChecks {
-  const found = checks.accounts;
-  if (!found) return checks;
-  const accountBalances = found.accounts.map((a) =>
+  // Only the accounts the boundary keeps (`maskedChecks`): with fewer than two the file stays a one-account file, and
+  // its own balance controls must stay with it.
+  const keys = keptKeys(checks.accounts);
+  if (keys.length < 2) return checks;
+  const accountBalances = keys.map((key) =>
     accountBalanceOf(
-      a.key,
-      events.filter((e) => e.account === a.key),
+      key,
+      events.filter((e) => e.account === key),
     ),
   );
   return {
@@ -123,6 +125,22 @@ export function withAccountBalances(checks: StatementChecks, events: readonly St
     ),
     accountBalances,
   };
+}
+
+const KEY = /^a\d{1,3}$/;
+
+/** The keys of the accounts `maskedChecks` keeps of the worker's answer (the same tests, in the same order). */
+function keptKeys(given: unknown): string[] {
+  const found = given as { source?: unknown; accounts?: unknown } | undefined;
+  const sources = ACCOUNT_SOURCES as readonly unknown[];
+  if (!found || !Array.isArray(found.accounts) || !sources.includes(found.source)) return [];
+  const keys = new Set<string>();
+  for (const a of found.accounts as { key?: unknown; source?: unknown; name?: unknown }[]) {
+    if (typeof a?.key !== "string" || !KEY.test(a.key) || keys.has(a.key)) continue;
+    if (!sources.includes(a.source) || typeof a.name !== "string") continue;
+    keys.add(a.key);
+  }
+  return [...keys];
 }
 
 const STATUSES: readonly unknown[] = ["verified", "mismatch", "not-checked"];

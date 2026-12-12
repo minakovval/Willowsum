@@ -232,3 +232,49 @@ describe("IMP-15@main-flows FR 4: the balance of each account on its own", () =>
     expect(kept.accountBalances).toHaveLength(2);
   });
 });
+
+describe("IMP-15@main-flows FR 4: what an account's reconciliation leaves out", () => {
+  const failed = (e: StatementEvent): StatementEvent => ({ ...e, bankStatus: "failed" }) as StatementEvent;
+  const inEur = (e: StatementEvent): StatementEvent =>
+    ({ ...e, legs: [{ ...e.legs[0]!, currency: "EUR" }] }) as StatementEvent;
+
+  it("IMP-15@main-flows FR 4: a row the bank did not carry out is no link of the chain", () => {
+    const b = accountBalanceOf("a0", [
+      row(1, "a0", "100.00", "100.00"),
+      failed(row(2, "a0", "-20.00", "100.00")),
+      row(3, "a0", "-30.00", "70.00"),
+    ]);
+    expect(b.status).toBe("verified");
+  });
+
+  it("IMP-15@main-flows FR 4: an account in several currencies is not checked rather than reported as a mismatch", () => {
+    const b = accountBalanceOf("a0", [
+      row(1, "a0", "100.00", "100.00"),
+      inEur(row(2, "a0", "10.00", "50.00")),
+    ]);
+    expect(b.status).toBe("not-checked");
+  });
+
+  it("IMP-15@main-flows FR 4: of the two orders the one with fewer broken links names the row and the difference", () => {
+    // Newest first, the newest balance 5.00 off: read from the bottom one link breaks, from the top two.
+    const b = accountBalanceOf("a0", [
+      row(1, "a0", "-10.00", "65.00"),
+      row(2, "a0", "-30.00", "70.00"),
+      row(3, "a0", "100.00", "100.00"),
+    ]);
+    expect(b).toEqual({ key: "a0", status: "mismatch", difference: "5.00", row: 1, breaks: 1 });
+  });
+
+  it("IMP-15@main-flows FR 4: accounts the boundary does not keep do not take the file's balance flag away", () => {
+    const one = parsedChecks() as unknown as { accounts: { accounts: unknown[] } };
+    // Two accounts as the worker reports them, one of them with a key the boundary drops: the file is a one-account file.
+    const reported = {
+      ...one,
+      accounts: { ...one.accounts, accounts: [acc("a0", "Моно"), acc("bad key", "Готівка")] },
+    } as unknown as StatementChecks;
+    const masked = maskedChecks(withAccountBalances(reported, rows("ok")));
+    expect(masked.accounts).toBeUndefined();
+    expect(masked.flags.map((f) => f.code)).toContain("checksum-mismatch");
+    expect(masked.controls.find((c) => c.kind === "balance-chain")?.status).toBe("mismatch");
+  });
+});
