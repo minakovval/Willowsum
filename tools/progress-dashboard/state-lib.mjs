@@ -135,6 +135,8 @@ export function parseWave(text, file, match) {
   const titleRel = match.explicit(text.match(/^# [^\n]*\(реліз ([^\n]*)\)/mu)?.[1] ?? '');
   const waits = new Set();
   for (const m of text.matchAll(/Питання власнику[^\n]*?рядки ([\d,\s–-]+?) чекають( B0)?/gu)) {
+    // «(відповіді 2026-12-05 …)»: the owner has answered; the rows wait for the agents' B0, not for the owner (2026-12-12)
+    if (/відповід[іь] \d{4}-\d\d-\d\d/u.test(m[0])) continue;
     for (const part of m[1].split(',')) { const [a, b] = part.trim().split(/[–-]/).map(Number); for (let i = a; i <= (b || a); i++) waits.add(String(i)); }
     if (m[2]) waits.add('B0');
   }
@@ -379,6 +381,12 @@ export function explainSpikes(split) {
     if (d.gap) { d.why = `Сума не записана: сесій цього дня без вартості в #180 — ${d.gaps}.`; continue; }
     if (prev.length < 3 || i === split.length - 1) continue;
     const base = med(prev.map((x) => x.total));
+    // a day with no session at all: not «100% less work» with a share shift of an empty day (2026-12-12)
+    if (!d.total && base >= 150) {
+      d.why = `$0 проти звичних ≈ $${Math.round(base)} (медіана 7 попередніх днів): сесій цього дня в #180 немає — агенти не працювали (наприклад, вичерпано тижневий ліміт).${prN(d) ? ` Злиті того дня PR (${prN(d)}) зроблено в сесіях, записаних на сусідні дні.` : ''}`;
+      d.whyNotes = [];
+      continue;
+    }
     const up = d.total > 1.6 * base && d.total - base >= 150, down = d.total < 0.45 * base && base - d.total >= 150;
     if (!up && !down) continue;
     const prevPr = prev.filter((x) => prN(x) > 0), basePr = med(prevPr.map(prN));
@@ -423,6 +431,26 @@ export function limitCapacity(sessions, snaps) {
 // Price of one estimated SP from the actual SP of every merged PR (owner, 2026-12-12: SP for all PRs, not the few with an estimate):
 // the median weekly price of one actual SP over finished weeks (the first, start-up week left out) × how much larger actual SP come out than estimates.
 // lo/hi: the cheapest and dearest of those weeks.
+// Work agents can take without the owner, per release in the order of releases.md: [{ key, name, sp }].
+export function runwayByRelease(rows, rels) {
+  const by = new Map();
+  for (const r of rows) by.set(r.rel, (by.get(r.rel) ?? 0) + r.sp);
+  return rels.filter((x) => by.get(x.key)).map((x) => ({ key: x.key, name: x.name, sp: by.get(x.key) }));
+}
+
+// SP a release still needs in the forecast (2026-12-12: the releases.md figure of a release in progress counted its
+// done work again). The current release — what is left of its rows. A release whose SP is in releases.md (prepared)
+// and that has wave rows — what is left of those. A release still sized from its item count has rows for a part of
+// it only — the larger of its open rows and the estimate less the SP already merged. Without rows — the estimate.
+export function forecastSp(r, current) {
+  const e = r.est;
+  if (r.key === current.key) return { sp: current.spTotal - current.spDone, unknown: false, from: 'rows' };
+  if (e.planLeft == null) return { sp: e.sp, unknown: e.sp == null, from: 'est' };
+  if (e.spFromItems && e.sp != null) { const rest = Math.max(0, e.sp - (e.plan - e.planLeft));
+    return rest > e.planLeft ? { sp: rest, unknown: false, from: 'est' } : { sp: e.planLeft, unknown: false, from: 'rows' }; }
+  return { sp: e.planLeft, unknown: false, from: 'rows' };
+}
+
 export function estSpPrice(weeks, factVsEst) {
   const ps = weeks.filter((w) => !w.current && w.perSp).slice(1).map((w) => w.perSp).sort((x, y) => x - y);
   if (!ps.length) return null;
