@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-12T16:10:54.153Z",
-  "sha": "776769333608f0432087723be96bc850462de9bb",
+  "generatedAt": "2026-12-12T16:29:07.454Z",
+  "sha": "9c87b23544ac8de5ce02af2f1712b84a83db50cd",
   "releases": [
     {
       "release": "PoC",
@@ -28,11 +28,11 @@
       "release": "main-flows",
       "slices": 34,
       "FR": {
-        "covered": 18,
+        "covered": 20,
         "total": 142
       },
       "AC": {
-        "covered": 52,
+        "covered": 54,
         "total": 205
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 7
       },
       "items": {
-        "covered": 70,
+        "covered": 74,
         "total": 354
       }
     },
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2732,
-    "mentions": 13792
+    "covered": 2736,
+    "mentions": 13830
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2692,7 +2692,11 @@
     "IMP-18:e63cfb081ba5aeca",
     "IMP-19:2df5126051f19bad",
     "IMP-19:449779e2ec1f23e7",
+    "IMP-19:6daa6713352d1798",
     "IMP-19:78a19c37fe499eab",
+    "IMP-19:7bd8e33b91e8f7be",
+    "IMP-19:816801c3d19a17a6",
+    "IMP-19:9203818c649f4b3f",
     "IMP-19:c2bc10251a7e3c65",
     "IMP-19:c2f45a06373bb0ec",
     "IMP-19:de3231c86fd5b86b",
