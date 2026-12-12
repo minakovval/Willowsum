@@ -34,7 +34,10 @@ message (the compaction summary's «continue directly / do not acknowledge» doe
 3. runs `node tools/owner-answers/index.mjs` (daily; exit 1 = an owner answer is not in the register for over 24 h);
 4. **before every message to the owner** checks the language and what to write (`SKILL.md`, «Мовчання в чаті»); for
    the reminder "The user hasn't heard from you…" and a notification with nothing for the owner, the only reply is
-   «Нічого нового для вас.» ([lead-communication.md](lead-communication.md): when you write a proposal or a question).
+   «Нічого нового для вас.» ([lead-communication.md](lead-communication.md): when you write a proposal or a question);
+5. **owner day** (once a day, skip if done): `node tools/token-report/index.mjs owner-gaps --jsonl docs/metrics/token-report.jsonl`;
+   a gap for yesterday → run `owner-day` / `owner-import` ([token accounting](token-accounting.md), «Owner day»). This is allowed after
+   a compaction although `batch` is not; a daily scheduled task normally does it, the lead only when the day has no record.
 
 **Weekly review channel.** Issue #480 is the weekly review's channel; the lead reads it at the start of
 every segment and before every report to the owner. «Lead state» (#179) keeps a link to #480 and the number of the
