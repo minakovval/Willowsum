@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { useI18n, useT, type MessageKey } from "@willowsum/i18n";
 import {
   Checkbox,
@@ -517,8 +517,9 @@ function Sides({
   const { state, reload } = useCounterparts(transactionId);
   const ready = state.kind === "ready" ? state.data : null;
   const items = useMemo(() => ready?.counterparts.items ?? [], [ready]);
-  // One candidate is chosen already; with none the last item is.
-  useEffect(() => {
+  // One candidate is chosen already; with none the last item is. A layout effect: the choice is in the same
+  // commit as the list, never a frame with the radios unchecked.
+  useLayoutEffect(() => {
     if (state.kind !== "ready" || side !== null) return;
     if (items.length === 0) onSide("external");
     else if (items.length === 1 && items[0]!.markable) onSide(items[0]!.transactionId);
