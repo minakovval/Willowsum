@@ -21,7 +21,7 @@ import { choicesOf } from "./ReviewQueue.tsx";
 import "./pairs.css";
 
 /**
- * E-4 «Деталь транзакції» (canvas ScreenTxDetail, rules 4, 6, 9, 10; FIN-03@PoC FR 37, BUD-14@PoC, IMP-03@PoC FR 24):
+ * E-4 «Деталь транзакції» (canvas ScreenTxDetail, rules 4, 6, 9, 10; FIN-03@PoC FR 38, BUD-14@PoC, IMP-03@PoC FR 24):
  * one pencil at the end of a row opens the dialog that changes that one value — there is no «Редагувати».
  */
 
@@ -118,7 +118,7 @@ export function DescriptionDialog({
 }
 
 /**
- * «Змінити мерчанта» (BUD-14@PoC FR 3, FIN-03@PoC FR 37; rule 9): the name, and the dialog itself asks where to change it —
+ * «Змінити мерчанта» (BUD-14@PoC FR 3, FIN-03@PoC FR 38; rule 9): the name, and the dialog itself asks where to change it —
  * «Лише в цій транзакції» (the counterparty of this one) or «В усіх N транзакціях …» (renames the merchant).
  */
 export function MerchantDialog({

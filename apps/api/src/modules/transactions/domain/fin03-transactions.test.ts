@@ -58,8 +58,8 @@ describe("FIN-03@PoC EC2: the currency picks the subaccount", () => {
   });
 });
 
-describe("FIN-03@PoC FR 28, FR 29: the fields of the form", () => {
-  it("FIN-03@PoC FR 29: «Дата» — a calendar date; refused as a future one only after the day after today (one-day margin, П-27)", () => {
+describe("FIN-03@PoC FR 29, FR 30: the fields of the form", () => {
+  it("FIN-03@PoC FR 30: «Дата» — a calendar date; refused as a future one only after the day after today (one-day margin, П-27)", () => {
     expect(checkDate("2026-10-17", "2026-10-17")).toBeNull();
     expect(checkDate("2026-10-16", "2026-10-17")).toBeNull();
     expect(checkDate("2026-10-18", "2026-10-17")).toBeNull();
@@ -71,7 +71,7 @@ describe("FIN-03@PoC FR 28, FR 29: the fields of the form", () => {
       expect(checkDate(bad, "2026-10-17"), bad).toBe("invalid");
   });
 
-  it("FIN-03@PoC FR 28: «Контрагент» is one line of up to 200 characters, «Опис» up to 1 000 with line feeds; empty — none", () => {
+  it("FIN-03@PoC FR 29: «Контрагент» is one line of up to 200 characters, «Опис» up to 1 000 with line feeds; empty — none", () => {
     expect(counterpartyText("  Сільпо  ")).toBe("Сільпо");
     expect(counterpartyText("")).toBeNull();
     expect(counterpartyText("а".repeat(200))).toHaveLength(200);

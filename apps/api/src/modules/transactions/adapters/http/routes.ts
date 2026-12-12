@@ -86,7 +86,7 @@ import { transactionRows } from "../queue/hand-off.ts";
 import { DUPLICATES_FLAG, STATES_FLAG, TRANSFERS_FLAG, transactionsServices } from "./services.ts";
 
 /**
- * Transactions entered by hand (FIN-03@PoC FR 1–3, FR 13, FR 16, FR 20, FR 22, FR 29, edge case 2; wave 2 row 15):
+ * Transactions entered by hand (FIN-03@PoC FR 1–3, FR 13, FR 16, FR 20, FR 22, FR 30, edge case 2; wave 2 row 15):
  * create, read, change and delete, each through the journal, and the list «Транзакції» on the universal list engine
  * (DAT-01). The space is the session's (П-5): a transaction or an account of another space is «not found». A scoped
  * member: «Транзакції» are closed by the visibility policy's default (00-general «Область доступу») — not found on
@@ -1410,7 +1410,7 @@ const positiveMoneyInput = moneyInput.extend({
 });
 
 /**
- * «Переказ між рахунками» of «Нова транзакція» (FIN-03@PoC FR 1, FR 28; issue #437): a transfer between two accounts of
+ * «Переказ між рахунками» of «Нова транзакція» (FIN-03@PoC FR 1, FR 29; issue #437): a transfer between two accounts of
  * the space in one request — both legs, their pair and the journal's one transfer event, or nothing (application
  * createTransfer). A create route: `Idempotency-Key` (ARC-07 FR 4), so a double submit makes one transfer.
  */
@@ -1606,7 +1606,7 @@ const queryIssue = (path: string, issue: string) =>
   new ApiProblem("VALIDATION_FAILED", { errors: [{ in: "query", path, issue }] });
 
 /**
- * FIN-03@PoC FR 36 (AC30): the official rate a manual transfer between accounts in two currencies is compared with, and
+ * FIN-03@PoC FR 37 (AC30): the official rate a manual transfer between accounts in two currencies is compared with, and
  * the deviation of the rate that follows from the entered amounts — the 5 % threshold is the server's. Read-only: the
  * stored NBU history of the space's module fx-rates (VAL-05), never the provider; a cross rate goes through the hryvnia
  * (VAL-04 FR 4). `from` → `to`: 1 unit of `from` (the debit's currency) = `rate` units of `to` (the credit's).

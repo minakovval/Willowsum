@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { transferReceived } from "./transfers.ts";
 
 /**
- * FIN-03@PoC FR 1, FR 28 (issue #437): «Переказ між рахунками» of «Нова транзакція» — what reaches the other account,
+ * FIN-03@PoC FR 1, FR 29 (issue #437): «Переказ між рахунками» of «Нова транзакція» — what reaches the other account,
  * without I/O. Synthetic amounts and rates.
  */
 const eur = (a: string) => Money.of(a, "EUR");
@@ -11,8 +11,8 @@ const DATE = "2026-10-14";
 /** 1 EUR = 43,5 UAH (official NBU rate of the date, VAL-04 FR 4). */
 const EUR_UAH = exchangeRate({ base: "EUR", quote: "UAH", rate: "43.5", date: DATE, source: "NBU" });
 
-describe("FIN-03@PoC FR 28: «Переказ між рахунками» — the credit of a transfer created in one action", () => {
-  it("FIN-03@PoC FR 28: in one currency the credit is the amount itself unless the user entered a smaller one (the fee, FR 8)", () => {
+describe("FIN-03@PoC FR 29: «Переказ між рахунками» — the credit of a transfer created in one action", () => {
+  it("FIN-03@PoC FR 29: in one currency the credit is the amount itself unless the user entered a smaller one (the fee, FR 8)", () => {
     expect(transferReceived(eur("100.00"), "EUR", null, null, DATE)).toEqual(eur("100.00"));
     expect(transferReceived(eur("100.00"), "EUR", eur("98.00"), null, DATE)).toEqual(eur("98.00"));
     expect(transferReceived(eur("100.00"), "EUR", eur("100.01"), null, DATE)).toEqual({

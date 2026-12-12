@@ -1,7 +1,7 @@
 import { currencyInfo, Decimal, isCurrencyCode, Money } from "@willowsum/domain-kernel";
 
 /**
- * Rules of a transaction entered by hand (FIN-03@PoC FR 2, FR 3, FR 28, FR 29, edge case 2), pure: what the form may
+ * Rules of a transaction entered by hand (FIN-03@PoC FR 2, FR 3, FR 29, FR 30, edge case 2), pure: what the form may
  * send and what each field becomes. The amount is signed in the account's currency — plus «надходження» (income),
  * minus «списання» (expense) — and never a float (Decimal of domain-kernel).
  */

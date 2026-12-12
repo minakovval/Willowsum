@@ -186,7 +186,7 @@ export function transferRateRequest(
 }
 
 /**
- * «Переказ між рахунками» of the form «Нова транзакція» (FIN-03@PoC FR 1, FR 28; issue #437): the credit of a transfer
+ * «Переказ між рахунками» of the form «Нова транзакція» (FIN-03@PoC FR 1, FR 29; issue #437): the credit of a transfer
  * created in one action from `sent` — the positive «Сума» in the currency of the account it leaves. `given` is the
  * credit the user entered, in the currency of the account it reaches: in one currency at most `sent` (the difference is
  * the fee, FR 8), in two currencies any positive amount (the actual amounts stay, FR 8). Without it: in one currency
@@ -239,11 +239,11 @@ export function creditFitsJournal(received: Money, rate: ExchangeRate, date: str
   }
 }
 
-/** FIN-03@PoC FR 36: the deviation of a manual transfer's own rate from the official one above which the form warns. */
+/** FIN-03@PoC FR 37: the deviation of a manual transfer's own rate from the official one above which the form warns. */
 export const TRANSFER_RATE_DEVIATION_THRESHOLD_PERCENT = "5";
 
 /**
- * FIN-03@PoC FR 36: how far the rate that follows from the entered amounts — `received` per `sent`, 1 unit of the debit's
+ * FIN-03@PoC FR 37: how far the rate that follows from the entered amounts — `received` per `sent`, 1 unit of the debit's
  * currency in the credit's — is from the official rate of the date (`official`: the same direction, 1 unit of the debit's
  * currency in the credit's). `percent` is the absolute deviation in percent of the official rate, rounded half to even to
  * two decimals; `exceeds` compares the unrounded value, strictly more than the threshold (exactly 5 % is no warning).

@@ -301,7 +301,7 @@ describe("UX-09@PoC navigation", () => {
     expect(h1()).toBe("Бюджет");
   });
 
-  it("UX-09 AC16: «Налаштування» opens from the profile menu; there is no «Ще» section", () => {
+  it("UX-09@PoC AC17, UX-09 AC16: «Налаштування» opens from the profile menu; there is no «Ще» section", () => {
     render(<App />);
     act(() =>
       within(nav())

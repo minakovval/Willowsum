@@ -8,7 +8,7 @@ import { categorizationTx } from "../db/store.ts";
 import { categorizationServices } from "./services.ts";
 
 /**
- * The category hints of «Нова транзакція» S-048, step 2 «Контрагент і категорія» (FIN-03@PoC FR 30, FR 31; FR 15;
+ * The category hints of «Нова транзакція» S-048, step 2 «Контрагент і категорія» (FIN-03@PoC FR 31, FR 32; FR 15;
  * issue #438 — the server part): the category the form fills in for the counterparty («підставлено з правила …» or
  * «як раніше»), the first group of the list «Категорія» («Часто для <мерчанта>» or «Нещодавні») and, for the list
  * «Контрагент», each known merchant's category. Read only. The space is the session's (П-5): nothing of another space
