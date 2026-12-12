@@ -255,15 +255,17 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/money/accounts"));
   });
 
-  it("FLW-34@PoC AC4: the account is saved and the space has no budget yet — the creation of the budget opens, not the list", async () => {
+  it("FIN-01@main-flows FR 1: the account is saved and the space has no budget yet — back to the list «Рахунки», the creation of the budget does not open", async () => {
     const fake = api({ "GET /v1/budget": { status: 200, body: { budget: null } } });
     await open(fake.client);
     await fillBasics("Гаманець", "800", "EUR");
     fireEvent.click(button("Додати рахунок"));
-    await waitFor(() => expect(window.location.hash).toBe("#/planning/budget/new"));
+    await waitFor(() => expect(fake.creates()).toHaveLength(1));
+    await waitFor(() => expect(window.location.hash).toBe("#/money/accounts"));
+    expect(window.location.hash).not.toBe("#/planning/budget/new");
   });
 
-  it("FIN-01@PoC FR 6: the first account of the space, no budget yet — the creation of the budget opens", async () => {
+  it("FIN-01@main-flows AC2: the first account of the space, no budget yet — the list «Рахунки» opens, no budget is read and none is created", async () => {
     const fake = api({
       "GET /v1/accounts": afterCreate([{ id: NEW_ID }]),
       "GET /v1/budget": { status: 200, body: { budget: null } },
@@ -271,57 +273,10 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     await open(fake.client);
     await fillBasics("Гаманець", "800", "EUR");
     fireEvent.click(button("Додати рахунок"));
-    await waitFor(() => expect(window.location.hash).toBe("#/planning/budget/new"));
-  });
-
-  it("FIN-01@PoC FR 6: the second account, the space still has no budget — back to the list «Рахунки», not to the budget", async () => {
-    const fake = api({
-      "GET /v1/accounts": afterCreate([{ id: EXISTING_ID }, { id: NEW_ID }]),
-      "GET /v1/budget": { status: 200, body: { budget: null } },
-    });
-    await open(fake.client);
-    await fillBasics("Гаманець", "800", "EUR");
-    fireEvent.click(button("Додати рахунок"));
     await waitFor(() => expect(fake.creates()).toHaveLength(1));
     await waitFor(() => expect(window.location.hash).toBe("#/money/accounts"));
     expect(window.location.hash).not.toBe("#/planning/budget/new");
-  });
-
-  it("FIN-01@PoC FR 6: the only other account of the space is closed — the count asks with includeClosed=true, so the list «Рахунки» opens, not the budget", async () => {
-    let reads = 0;
-    const fake = api({
-      "GET /v1/accounts": (call) => {
-        const withClosed = new URLSearchParams(call.query).get("includeClosed") === "true";
-        const items =
-          reads++ === 0 ? [] : withClosed ? [{ id: EXISTING_ID }, { id: NEW_ID }] : [{ id: NEW_ID }];
-        return {
-          status: 200,
-          body: { items: items.map((i) => ({ ...i, currencies: [] })), nextCursor: null },
-        };
-      },
-      "GET /v1/budget": { status: 200, body: { budget: null } },
-    });
-    await open(fake.client);
-    await fillBasics("Гаманець", "800", "EUR");
-    fireEvent.click(button("Додати рахунок"));
-    await waitFor(() => expect(fake.creates()).toHaveLength(1));
-    await waitFor(() => expect(window.location.hash).toBe("#/money/accounts"));
-    expect(window.location.hash).not.toBe("#/planning/budget/new");
-    // Read 1 is the page's own list; read 2 is the count after the save (the next ones reload the list).
-    const listReads = fake.sent.filter((c) => c.method === "GET" && c.path === "/v1/accounts");
-    expect(listReads.length).toBeGreaterThanOrEqual(2);
-    expect(new URLSearchParams(listReads[1]!.query).get("includeClosed")).toBe("true");
-  });
-
-  it("FLW-34@PoC AC4: the account is saved and the space already has a budget — back to the list «Рахунки»", async () => {
-    const fake = api({
-      "GET /v1/budget": { status: 200, body: { budget: { id: "00000000-0000-4000-8000-000000000303" } } },
-    });
-    await open(fake.client);
-    await fillBasics("Гаманець", "800", "EUR");
-    fireEvent.click(button("Додати рахунок"));
-    await waitFor(() => expect(fake.sent.some((c) => c.path === "/v1/budget")).toBe(true));
-    await waitFor(() => expect(window.location.hash).toBe("#/money/accounts"));
+    expect(fake.sent.some((c) => c.path === "/v1/budget")).toBe(false);
   });
 
   it("FIN-01@PoC AC22, FR 4: «Інша установа» takes a typed name and a country (Revolut, Литва); the directory is not changed", async () => {
