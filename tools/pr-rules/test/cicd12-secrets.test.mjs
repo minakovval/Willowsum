@@ -62,11 +62,19 @@ test('CICD-12@PoC FR 7: a scanner exception is never silent — every .gitleaksi
 const INFRA = 'infra.yml';
 const INFRA_SECRETS = ['OCI_EXCHANGE_CLIENT_SECRET', 'OCI_STATE_SECRET_KEY'];
 
+// The owner-answers PR workflow (PRC-02, owner decision 2026-12-12) reads one fine-grained, single-repo token (contents and
+// pull-requests write) to open the register PR so that the required checks run; absent, it creates nothing.
+const PR_WORKFLOW = 'owner-answers-pr.yml';
+
 test('CICD-12@PoC FR 6: no workflow reads a secret other than the run token, so no provider or production key reaches CI', () => {
   for (const { name, text } of workflows) {
     const used = [...code(text).matchAll(/\bsecrets\.([A-Za-z0-9_]+)/g)].map((m) => m[1]).filter((s) => s !== 'GITHUB_TOKEN');
     if (name === INFRA) {
       assert.deepEqual([...new Set(used)].sort(), INFRA_SECRETS, `${name}: exactly the two narrow secrets of the environment`);
+      continue;
+    }
+    if (name === PR_WORKFLOW) {
+      assert.deepEqual([...new Set(used)], ['OWNER_ANSWERS_PR_TOKEN'], `${name}: only the one narrow PR token`);
       continue;
     }
     assert.deepEqual(used, [], `${name} reads a repository secret`);

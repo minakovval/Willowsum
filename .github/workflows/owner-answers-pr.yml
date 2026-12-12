@@ -1,0 +1,92 @@
+name: Owner answers PR
+
+# PRC-02, owner decision 2026-12-12 («роби всі автоматизації», automation 4): SIMPLE owner answers (a pick without a comment,
+# the ones `tools/owner-answers` already turns into «відповідь (дата, «літера»): …») are written into
+# docs/plans/owner-questions-later.md by `index.mjs --apply` and sent as ONE PR from the fixed branch bot/owner-answers.
+# The PR must start the normal required checks, which a PR made with GITHUB_TOKEN does not; so it is created with the
+# fine-grained token OWNER_ANSWERS_PR_TOKEN (browser-task-10). Without that secret the job only prints a notice and creates
+# nothing: there is no fallback to GITHUB_TOKEN. The token is read only in the push/PR step, through env, never printed.
+# Issues are never closed here: the lead closes them after the merge. The read-only check is owner-answers.yml (unchanged).
+
+on:
+  schedule:
+    - cron: "37 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: owner-answers-pr
+  cancel-in-progress: false
+
+jobs:
+  owner-answers-pr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # the PR is pushed with the fine-grained token, not with GITHUB_TOKEN
+      issues: read
+    env:
+      HAS_PR_TOKEN: ${{ secrets.OWNER_ANSWERS_PR_TOKEN != '' }}
+    steps:
+      - name: Token present?
+        id: gate
+        run: |
+          if [ "$HAS_PR_TOKEN" = "true" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Owner answers PR::secret OWNER_ANSWERS_PR_TOKEN is not set, nothing is created (docs/ops/browser-tasks/10-owner-answers-pr-token.md)"
+          fi
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - if: steps.gate.outputs.run == 'true'
+        run: node --test tools/owner-answers/test/owner-answers.test.mjs
+      - name: Write the simple answers into the register
+        if: steps.gate.outputs.run == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/owner-answers/index.mjs --apply --body-file "$RUNNER_TEMP/pr-body.md"
+      - name: Push the branch and open or update the PR
+        if: steps.gate.outputs.run == 'true'
+        env:
+          PR_TOKEN: ${{ secrets.OWNER_ANSWERS_PR_TOKEN }}
+          REPO: ${{ github.repository }}
+          BRANCH: bot/owner-answers
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- docs/plans/owner-questions-later.md; then
+            echo "::notice title=Owner answers PR::no simple answer to carry over, nothing to do"
+            exit 0
+          fi
+          # the token reaches git and gh only here; masked before use, never echoed
+          auth="$(printf 'x-access-token:%s' "$PR_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          export GH_TOKEN="$PR_TOKEN"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b "$BRANCH"
+          git add docs/plans/owner-questions-later.md
+          git commit -q -m "PRC-02: simple owner answers into the register (bot)"
+          git fetch -q --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" || true
+          old="$(git rev-parse -q --verify "refs/remotes/origin/$BRANCH" || true)"
+          # the branch is rebuilt from main on every run, so it is replaced; the lease guards against a foreign push in between
+          if [ -z "$old" ] || [ "$(git rev-parse 'HEAD^{tree}')" != "$(git rev-parse "$old^{tree}")" ] || [ "$(git rev-parse HEAD^)" != "$(git rev-parse "$old^")" ]; then
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+              push -q --force-with-lease="$BRANCH:$old" origin "HEAD:refs/heads/$BRANCH"
+          fi
+          title="PRC-02: прості відповіді власника в реєстр (бот)"
+          n="$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty')"
+          if [ -n "$n" ]; then
+            gh api -X PATCH "repos/$REPO/pulls/$n" -f title="$title" -F body=@"$RUNNER_TEMP/pr-body.md" --silent
+            echo "::notice title=Owner answers PR::updated PR #$n"
+          else
+            n="$(gh api -X POST "repos/$REPO/pulls" -f title="$title" -f head="$BRANCH" -f base=main -F body=@"$RUNNER_TEMP/pr-body.md" --jq '.number')"
+            echo "::notice title=Owner answers PR::opened PR #$n"
+          fi

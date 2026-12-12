@@ -72,6 +72,42 @@ export const date = (iso) => iso.slice(0, 10);
 export function proposedEdit(r) {
   return `${r.key}: відкрите → відповідь (${date(r.created)}, «${r.letter}»): ${r.text} (#${r.n})`;
 }
+
+// --apply: carries the SIMPLE picks (classify().propose) into the register text. Only a row whose status cell is exactly
+// «відкрите» is edited (other open-status texts, a `|` in the option text, a duplicate row go to `skipped`); a second run
+// finds the row answered, so nothing proposed and nothing changes (idempotent). Never touches own / ask / comment / decall.
+export function applyEdits(registerText, propose) {
+  const lines = registerText.split('\n');
+  const applied = [];
+  const skipped = [];
+  for (const r of propose) {
+    const at = lines.flatMap((l, i) => (l.startsWith(`| ${r.key} |`) ? [i] : []));
+    const line = at.length === 1 ? lines[at[0]] : '';
+    const m = line.match(/^(.*\| )відкрите( \|\s*)$/u);
+    if (!m) { skipped.push({ ...r, why: at.length === 1 ? 'status is not exactly «відкрите»' : 'register row not unique' }); continue; }
+    if (/[|\n\r]/u.test(r.text)) { skipped.push({ ...r, why: 'option text has a table separator' }); continue; }
+    lines[at[0]] = `${m[1]}відповідь (${date(r.created)}, «${r.letter}»): ${r.text} (#${r.n})${m[2]}`;
+    applied.push(r);
+  }
+  return { text: lines.join('\n'), applied, skipped };
+}
+
+// The PR body: question ids and issue links only, no issue text (owner-answers-pr.yml). Ends with the lead's closing note.
+export function prBody(applied, repo, day) {
+  return [
+    '## Requirement', '',
+    `Автоматичний перенос простих відповідей власника в реєстр [owner-questions-later.md](docs/plans/owner-questions-later.md) (${day}); PRC-02. Генерується \`tools/owner-answers/index.mjs --apply\`, текст питань і відповідей з issues тут не копіюється: лише посилання.`, '',
+    '## Owner decision', '',
+    'Рішення власника (2026-12-12): схвалено — «роби всі автоматизації».', '',
+    'Відповіді (issues закриває ведучий після злиття; PR їх не закриває):', '',
+    ...applied.map((r) => `- ${r.key}, «${r.letter}»: ${link(repo, r.n)}`), '',
+    '## Acceptance criteria covered', '', 'n/a: правка реєстру відповідей, не вимога продукту.', '',
+    '## Size estimate (SP)', '', 'SP: 1 (P10 1 · P50 4 · P90 12 рядків)', '', 'Вид роботи: накладні', '',
+    '## How it was tested', '', '- [x] Правку реєстру зробив скрипт із тестами (`node --test tools/owner-answers`); зміст перевіряє ведучий', '',
+    '## Sensitive areas touched', '', '- [ ] Лише документ (реєстр питань), без коду', '',
+    '## Open questions for the product owner', '', 'Немає.',
+  ].join('\n');
+}
 const link = (repo, n) => `https://github.com/${repo}/issues/${n}`;
 
 export function render(c, repo, { check = false } = {}) {
