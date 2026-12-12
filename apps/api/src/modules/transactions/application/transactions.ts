@@ -17,7 +17,7 @@ import type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
 import { withManualEdit } from "./manual-fields.ts";
 
 /**
- * Transactions entered by hand (FIN-03@PoC FR 1–3, FR 16, FR 20, FR 30, edge case 2; wave 2 row 15): create, change
+ * Transactions entered by hand (FIN-03@PoC FR 1–3, FR 16, FR 20, FR 29, edge case 2; wave 2 row 15): create, change
  * and delete, each through the journal. A transaction is one `transaction` event of the ledger (source `transactions`
  * / its id): created by `post`, changed by `correct` (a reversal and the new entry in one journal transaction), deleted
  * by `reverse`.

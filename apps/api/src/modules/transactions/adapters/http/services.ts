@@ -161,7 +161,7 @@ export function createTransactionsServices(options: {
   /** BUD-06@PoC FR 9: module goals' spends, for the mark «з цілі»; without it no transaction carries the mark. */
   readonly goalSpends?: GoalSpendMarks;
   /**
-   * `today(space)` (module household, ARC-03@PoC FR 7, П-27; FIN-03@PoC FR 30, AC29): «сьогодні» in the space's own time zone. src/main.ts
+   * `today(space)` (module household, ARC-03@PoC FR 7, П-27; FIN-03@PoC FR 29, AC29): «сьогодні» in the space's own time zone. src/main.ts
    * always wires `createSpaceTodays`; without it (module tests) — household's `defaultZoneTodays`, never a zone of
    * this module's own.
    */

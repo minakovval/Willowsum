@@ -251,7 +251,7 @@ export const PROBLEMS = {
     title: "The transaction is merged with a duplicate; unmerge it first",
   },
   /**
-   * FIN-03@PoC FR 35 (owner, 2026-11-15, #281 item 4): duplicates are merged into the transaction («Об'єднано»), so its
+   * FIN-03@PoC FR 34 (owner, 2026-11-15, #281 item 4): duplicates are merged into the transaction («Об'єднано»), so its
    * amount and account change only after «Роз'єднати» (DELETE …/merge on it gives every duplicate back); its date and
    * texts change as usual; nothing was written.
    */
@@ -276,7 +276,7 @@ export const PROBLEMS = {
     title: "The merchant is merged into another; unmerge it first",
   },
   /**
-   * FIN-03@PoC FR 39 (owner, 2026-11-28): a manual transaction is merged into the bank's only once the bank has posted
+   * FIN-03@PoC FR 38 (owner, 2026-11-28): a manual transaction is merged into the bank's only once the bank has posted
    * it; while that one is «Очікує» the web shows «Очікує проведення» instead of «Об'єднати»; nothing was written.
    */
   TRANSACTION_PENDING: {

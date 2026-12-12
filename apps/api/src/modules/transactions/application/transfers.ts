@@ -295,7 +295,7 @@ export async function unmarkTransfer(
   });
 }
 
-/** «Переказ між рахунками» of the form «Нова транзакція» (FIN-03@PoC FR 1, FR 29; issue #437). */
+/** «Переказ між рахунками» of the form «Нова транзакція» (FIN-03@PoC FR 1, FR 28; issue #437). */
 export interface NewTransferInput {
   /** The account the money leaves («Рахунок*»). */
   readonly fromAccountId: string;
@@ -343,7 +343,7 @@ const isIssue = (v: unknown): v is FieldIssue =>
   typeof v === "object" && v !== null && "issue" in v && "field" in v;
 
 /**
- * «Переказ між рахунками» in one action (FIN-03@PoC FR 1, FR 29; FR 7, FR 8; issue #437): the debit on `fromAccountId`
+ * «Переказ між рахунками» in one action (FIN-03@PoC FR 1, FR 28; FR 7, FR 8; issue #437): the debit on `fromAccountId`
  * and the credit on `toAccountId`, both «Проведена», created as one transfer — in one transactions transaction both
  * rows, their pair and their two hand-offs, or nothing. The journal then has one `transfer` (one currency) or
  * `fx-transfer` (two currencies, at the official rate of the date, through «Валютна різниця») event for both legs,
