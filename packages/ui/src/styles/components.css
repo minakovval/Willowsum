@@ -429,6 +429,11 @@
   margin: 0;
 }
 
+/* The loading status of a Skeleton: without the -1px margin, so a page caught while loading adds no hard-coded value to the U1 check. */
+.ws-skeleton-status {
+  margin: 0;
+}
+
 /* The reason a control is disabled, beside it (DS-06 AC7; a form row, a dialog note — not a button): ordinary readable text. */
 .ws-disabled-reason {
   color: var(--ws-ink-muted);
