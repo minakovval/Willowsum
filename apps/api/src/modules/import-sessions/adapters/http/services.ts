@@ -3,6 +3,7 @@ import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import type { AccountDirectory, FileAccountCreation } from "../../../accounts/index.ts";
+import type { FileCategoryCreation } from "../../../categories/index.ts";
 import type { AuditLog } from "../../../audit/index.ts";
 import { PARSE_ENGINE_VERSION } from "../../../file-parsers/index.ts";
 import type { SpaceKeys } from "../../../household/index.ts";
@@ -142,6 +143,11 @@ export interface ApplyServices {
    */
   readonly accounts?: Pick<FileAccountCreation, "create" | "setOpeningBalance">;
   /**
+   * IMP-08@main-flows FR 9, FR 10 (G3 part 3): module categories' `FileCategoryCreation` — «Створити категорію» makes the
+   * category (and its new group) when the batch is applied; `groupUsable` checks the group at the decision.
+   */
+  readonly categories?: FileCategoryCreation;
+  /**
    * BUD-14@PoC FR 19: module categorization's `ImportMerchants` (by shape) — a file without a counterparty column gets
    * each row's merchant from its description, by the rule of the history derivation. Omitted — none.
    */
@@ -266,6 +272,15 @@ export interface AccountCreationGate {
   require(householdId: string): Promise<void>;
 }
 
+/**
+ * IMP-08@main-flows FR 9 (G3 part 3): making a category within an import needs the member's import permission and the
+ * space's `categories.tree` (flag and plan feature, as the categories routes check them); same shape and answers as
+ * {@link AccountCreationGate}. Omitted: a «Створити категорію» decision answers 500.
+ */
+export interface CategoryCreationGate {
+  require(householdId: string): Promise<void>;
+}
+
 /** What the API process wires for the import-sessions routes (src/api.ts → `ctx.services`). */
 export interface ImportSessionsServices {
   readonly [BRAND]: true;
@@ -280,6 +295,7 @@ export interface ImportSessionsServices {
   readonly result?: ResultServices;
   readonly history?: HistoryServices;
   readonly accountCreation?: AccountCreationGate;
+  readonly categoryCreation?: CategoryCreationGate;
 }
 
 /** The links to the error file of a batch file: the token names the file of the batch (kind `ef`). */
@@ -304,6 +320,7 @@ export function createImportSessionsServices(options: {
   readonly result?: ResultServices;
   readonly history?: HistoryServices;
   readonly accountCreation?: AccountCreationGate;
+  readonly categoryCreation?: CategoryCreationGate;
 }): ImportSessionsServices {
   return {
     [BRAND]: true,
@@ -328,6 +345,7 @@ export function createImportSessionsServices(options: {
     ...(options.result ? { result: options.result } : {}),
     ...(options.history ? { history: options.history } : {}),
     ...(options.accountCreation ? { accountCreation: options.accountCreation } : {}),
+    ...(options.categoryCreation ? { categoryCreation: options.categoryCreation } : {}),
   };
 }
 

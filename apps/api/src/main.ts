@@ -33,6 +33,7 @@ import { createAuditLog } from "./modules/audit/index.ts";
 import {
   createCategoriesServices,
   createCategoryDirectory,
+  createFileCategoryCreation,
   createHistoryLabels,
   FEE_CATEGORY_KEY,
 } from "./modules/categories/index.ts";
@@ -46,7 +47,7 @@ import {
   createImportMerchants,
   createTransactionCategories,
 } from "./modules/categorization/index.ts";
-import { createAccountCreationGate } from "./account-creation-gate.ts";
+import { createAccountCreationGate, createCategoryCreationGate } from "./account-creation-gate.ts";
 import { createEntitlements } from "./modules/plan-catalog/index.ts";
 import { createFlagRuntimeFor } from "./modules/feature-flags/index.ts";
 import { createDebtPayoffServices, createDebtPlannedExpenses } from "./modules/debt-payoff/index.ts";
@@ -58,6 +59,7 @@ import {
   createImportParsePorts,
   createImportSessionsServices,
   createOriginalService,
+  createImportSessionsCategoryUsage,
 } from "./modules/import-sessions/index.ts";
 import {
   createGoalFlows,
@@ -814,6 +816,7 @@ const server = buildServer({
                 ),
                 createBudgetCategoryUsage(databases.for("budget"), budgetServices),
                 createRecurringCategoryUsage(databases.for("recurring")),
+                createImportSessionsCategoryUsage(databases.for("import-sessions")),
               ],
             }),
             // BUD-02 a: the space's budget over the category tree, the accounts, the period's transactions with their
@@ -868,6 +871,11 @@ const server = buildServer({
                     newId: randomUUID,
                     // IMP-08 FR 8: «Створити рахунок» also needs the space's `accounts.manual` (flag and plan feature).
                     accountCreation: createAccountCreationGate({
+                      flags,
+                      entitlements: createEntitlements(config.planEntitlements),
+                    }),
+                    // IMP-08 FR 9: «Створити категорію» also needs the space's `categories.tree` (flag and plan feature).
+                    categoryCreation: createCategoryCreationGate({
                       flags,
                       entitlements: createEntitlements(config.planEntitlements),
                     }),
@@ -941,6 +949,12 @@ const server = buildServer({
                       cardPayments: cardPaymentTransfers,
                       // IMP-08@main-flows FR 8: «Створити рахунок» makes the account when the batch is applied.
                       accounts: createFileAccountCreation(databases.for("accounts"), accountsServices),
+                      // IMP-08@main-flows FR 9: «Створити категорію» makes the category (module categories) when the batch is applied.
+                      categories: createFileCategoryCreation({
+                        db: databases.for("categories"),
+                        audit,
+                        newId: randomUUID,
+                      }),
                       // BUD-14@PoC FR 19: the merchant from the description when the file has no counterparty column.
                       merchants: createImportMerchants(createMerchantDirectory(databases.for("merchants"))),
                     },
