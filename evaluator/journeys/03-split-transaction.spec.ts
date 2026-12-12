@@ -1,11 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { SONIA, addAccount, registerAndSignIn } from "../lib/flows.ts";
+import {
+  SONIA,
+  addAccount,
+  chooseDetailAction,
+  expectBackOnAccountsList,
+  registerAndSignIn,
+} from "../lib/flows.ts";
 
 // FIN-03@PoC FR 1, 28; BUD-13@PoC FR 6–8 and AC 3: one payment by hand, split by categories 85,00 + 35,00 + 12,40.
 test("транзакція з поділом: «Leroy Merlin» −132,40 € на три категорії", async ({ page, baseURL }) => {
   await registerAndSignIn(page, baseURL!, SONIA);
   await addAccount(page, { type: "Поточний", name: "Родинний поточний", balance: "25000", currency: "EUR" });
-  await expect(page.getByRole("heading", { name: "Новий бюджет" })).toBeVisible();
+  // FIN-01@main-flows FR 1 (П-18): the first account returns to «Рахунки» and does not open the budget wizard.
+  await expectBackOnAccountsList(page);
 
   await test.step("нова транзакція: списання −132,40 € з контрагентом і категорією «Дім»", async () => {
     await page.goto("/#/money/accounts");
@@ -37,7 +44,8 @@ test("транзакція з поділом: «Leroy Merlin» −132,40 € н�
 
   await test.step("«Розділити» → «За категоріями»: частини, калькулятор, залишок", async () => {
     await page.getByText("Leroy Merlin").first().click();
-    await page.getByRole("button", { name: "Розділити" }).click();
+    // FIN-03@PoC FR 27, BUD-13@PoC FR 1: «Розділити» is an item of the «…» menu of the detail.
+    await chooseDetailAction(page, "Розділити");
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("Розділити транзакцію")).toBeVisible();
     await expect(dialog).toContainText("Leroy Merlin");
@@ -72,7 +80,10 @@ test("транзакція з поділом: «Leroy Merlin» −132,40 € н�
     await expect(detail.getByText("−85,00 €")).toBeVisible();
     await expect(detail.getByText("−35,00 €")).toBeVisible();
     await expect(detail.getByText("−12,40 €")).toBeVisible();
-    await expect(detail.getByText("Об’єднати назад")).toBeVisible();
+    // BUD-13@PoC FR 8, UC-BUD 6а: the detail offers «Об'єднати назад»; FIN-03@PoC FR 27: actions on the whole transaction are in «…».
+    await page.getByRole("complementary").getByRole("button", { name: "Ще дії" }).click();
+    await expect(page.getByRole("menuitem", { name: /Об.єднати назад/ })).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(detail.getByText("−132,40 €").first()).toBeVisible();
   });
 
@@ -95,7 +106,7 @@ test("транзакція з поділом: «Leroy Merlin» −132,40 € н�
   await test.step("«Об’єднати назад» повертає одну категорію й не міняє суму", async () => {
     await page.goto("/#/money/transactions");
     await page.getByText("Leroy Merlin").first().click();
-    await page.getByRole("button", { name: "Об’єднати назад" }).click();
+    await chooseDetailAction(page, /Об.єднати назад/);
     const confirm = page.getByRole("dialog");
     if (await confirm.count())
       await confirm.getByRole("button", { name: /Об’єднати|Так|Підтвердити/ }).click();

@@ -39,7 +39,7 @@ import {
 } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * FIN-03@PoC FR 11, FR 38, EC3, AC33, AC34 (owner, 2026-11-28: «ок і ок»), through the real API on a real PostgreSQL:
+ * FIN-03@PoC FR 11, FR 39, EC3, AC33, AC34 (owner, 2026-11-28: «ок і ок»), through the real API on a real PostgreSQL:
  * «Роз'єднати» of a manual transaction merged into the bank's takes the category the bank's row took at the merge off
  * it again, so the expense is never counted twice in the category (unless that category was changed after the merge);
  * a manual one and the bank's «Очікує» one are merged only once the bank posts it — before that the server refuses
@@ -550,7 +550,7 @@ async function pendingPair() {
   return { space, a, hand, bank, cafe };
 }
 
-describe("FIN-03@PoC AC34, FR 38: a manual one and the bank's «Очікує» one are merged only once the bank posts it", () => {
+describe("FIN-03@PoC AC34, FR 39: a manual one and the bank's «Очікує» one are merged only once the bank posts it", () => {
   for (const from of ["manual", "pending"] as const)
     it(`FIN-03@PoC AC34: «Об'єднати» on the ${from} one is refused (409 TRANSACTION_PENDING); nothing changes, 70,00`, async () => {
       const { space, a, hand, bank, cafe } = await pendingPair();
@@ -619,7 +619,7 @@ describe("FIN-03@PoC AC34, FR 38: a manual one and the bank's «Очікує» o
     expect(await liveEntriesOf(space.householdId)).toEqual([hand]);
   });
 
-  it("FIN-03@PoC FR 38: a pending pair on another account or amount is refused for that reason (400), as before", async () => {
+  it("FIN-03@PoC FR 39: a pending pair on another account or amount is refused for that reason (400), as before", async () => {
     const { space, hand } = await pendingPair();
     const b = await createAccount(space, "100.00");
     const elsewhere = await pendingImported(space, b, "-30.00", "2026-10-11");

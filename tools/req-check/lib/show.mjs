@@ -44,9 +44,10 @@ export function decisionMentions(files, id, limit = 40) {
  * @param {object} slice resolved slice
  * @param {{note?: string|null, decisions: ReturnType<typeof decisionMentions>, coverageRow?: object, viewText: string}} extra
  */
-export function renderShow(model, slice, { note = null, decisions, coverageRow, viewText }) {
+export function renderShow(model, slice, { note = null, planRelease = null, decisions, coverageRow, viewText }) {
   const L = [`# ${slice.sid} — ${slice.doc.rel}`, ''];
   if (note) L.push(`Note: ${note}.`, '');
+  if (planRelease) L.push(`Реліз плану: ${planRelease} (карта міграції зрізів на ключі релізів, docs/requirements/release-map.json).`, '');
   if (!slice.explicit) L.push('Not migrated yet: this is the whole requirement file, without a link header.', '');
   L.push(viewText.trimEnd(), '', '---', '');
   const describe = (sid) => {

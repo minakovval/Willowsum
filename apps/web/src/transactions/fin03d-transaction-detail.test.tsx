@@ -584,7 +584,7 @@ describe("FIN-03@PoC d): S-047 «Деталь транзакції»", () => {
   });
 });
 
-describe("FIN-03@PoC FR 17, FR 38: «Об'єднати» of a «Можливий дубль» in the details (owner, 2026-11-28)", () => {
+describe("FIN-03@PoC FR 17, FR 39: «Об'єднати» of a «Можливий дубль» in the details (owner, 2026-11-28)", () => {
   const withPair = (other: Record<string, unknown>, over: Handlers = {}, row = tx()) =>
     handlers(
       {
@@ -636,7 +636,7 @@ describe("FIN-03@PoC FR 17, FR 38: «Об'єднати» of a «Можливий
     expect(await mergeButton()).toBeNull();
   });
 
-  it("FIN-03@PoC FR 38: once the bank has posted it the hint is gone and «Об’єднати» is there", async () => {
+  it("FIN-03@PoC FR 39: once the bank has posted it the hint is gone and «Об’єднати» is there", async () => {
     open(withPair({ source: "imported", status: "posted" }));
     await loaded();
     await waitFor(async () => expect(await mergeButton()).not.toBeNull());
@@ -666,7 +666,7 @@ describe("FIN-03@PoC FR 17, FR 38: «Об'єднати» of a «Можливий
     expect(api.calls.filter((c) => c.method === "POST" && c.path.endsWith("/merge"))).toHaveLength(1);
   });
 
-  it("FIN-03@PoC FR 38: a merge the server refuses (409 TRANSACTION_PENDING) shows «Не вдалося виконати дію» with «Код: …»", async () => {
+  it("FIN-03@PoC FR 39: a merge the server refuses (409 TRANSACTION_PENDING) shows «Не вдалося виконати дію» with «Код: …»", async () => {
     open(
       withPair(
         { source: "imported" },

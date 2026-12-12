@@ -230,6 +230,8 @@ const rowOf = (text: string) =>
   screen
     .getAllByRole("listitem")
     .find((li) => li.classList.contains("sug-row") && plain(li.textContent).includes(text))!;
+// The h1 is on screen while the page still loads (skeleton), so `ready()` does not mean the rows are there: wait for the row itself.
+const findRow = (text: string) => waitFor(() => expect(rowOf(text)).toBeTruthy()).then(() => rowOf(text));
 const bar = () => screen.getByRole("region", { name: "Панель вибору" });
 const acceptButton = () => within(bar()).getByRole("button", { name: "Прийняти вибране" });
 const dialog = () => screen.getByRole("dialog", { name: "Прийняти правила" });
@@ -575,7 +577,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
       status: 200,
       body: view([suggestion(2, { conditions: [merchant("АТБ")] }), conflicting(3)]),
     });
-    fireEvent.click(within(rowOf("Сільпо")).getByRole("button", { name: /Відхилити/ }));
+    fireEvent.click(within(await findRow("Сільпо")).getByRole("button", { name: /Відхилити/ }));
     expect(await screen.findByText("Пропозицію відхилено. Вона більше не з'являтиметься.")).toBeTruthy();
     await waitFor(() => expect(screen.queryByText(/Мерчант = Сільпо/)).toBeNull());
     expect(a.writes().map((w) => w.path)).toEqual([
@@ -602,7 +604,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     });
     open(a);
     await ready();
-    fireEvent.click(within(rowOf("Сільпо")).getByRole("button", { name: /Відхилити/ }));
+    fireEvent.click(within(await findRow("Сільпо")).getByRole("button", { name: /Відхилити/ }));
     expect(await screen.findByText("Не вдалося виконати дію. Спробуйте ще раз.")).toBeTruthy();
     expect(rowOf("Сільпо")).toBeTruthy();
   });

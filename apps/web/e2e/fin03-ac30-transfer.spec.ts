@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
 /**
- * FIN-03@PoC AC30, FR 28, FR 36 in a real browser at 1280 × 720 px: «Нова транзакція» in the mode «Переказ між
+ * FIN-03@PoC AC30, FR 29, FR 37 in a real browser at 1280 × 720 px: «Нова транзакція» in the mode «Переказ між
  * рахунками» with long account names, a credit in another currency and the warning about a deviation from the NBU
  * rate — the dialog stays within 624 px and nothing scrolls. Synthetic data, answered in the browser; the
  * screenshot goes to `WS_SHOT`.

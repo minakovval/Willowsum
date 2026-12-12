@@ -473,7 +473,7 @@ export function Card({
         />
       ) : null}
       {pair?.waitsForBank ? (
-        // FIN-03@PoC FR 38 (owner, 2026-11-28): a manual one and the bank's «Очікує» one wait for the bank — the hint
+        // FIN-03@PoC FR 39 (owner, 2026-11-28): a manual one and the bank's «Очікує» one wait for the bank — the hint
         // «Очікує проведення» stands in place of «Об'єднати» (CMP-28 «Дія можливого дубля») until it is posted.
         <p className="ws-muted txd-merge-pending">{t("txDetail.mergePending")}</p>
       ) : null}

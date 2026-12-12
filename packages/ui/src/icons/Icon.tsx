@@ -529,7 +529,7 @@ export const ICON_GROUPS = {
 export type IconGroup = keyof typeof ICON_GROUPS;
 
 /**
- * DS-12@PoC item 4, item 9: the PoC set. No asset-type, insurance or investment icons in this release (they stay in
+ * DS-12@PoC item 4, item 10: the PoC set. No asset-type, insurance or investment icons in this release (they stay in
  * `ICON_GROUPS` for PoC v2); money is the card and the mortgage, the other products reuse section glyphs
  * (`PRODUCT_ICONS`).
  */

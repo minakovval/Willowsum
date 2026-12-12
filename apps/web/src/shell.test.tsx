@@ -292,7 +292,7 @@ describe("UX-09@PoC navigation", () => {
     expect(new Set(glyphs).size).toBe(glyphs.length);
   });
 
-  it("UX-09 AC15: an unknown address shows «Сторінку не знайдено» with «На Бюджет» to «Планування › Бюджет»", () => {
+  it("UX-09@PoC AC16: an unknown address shows «Сторінку не знайдено» with «На Бюджет» to «Планування › Бюджет»", () => {
     window.location.hash = "#/assets";
     render(<App />);
     expect(h1()).toBe("Сторінку не знайдено");
@@ -301,7 +301,7 @@ describe("UX-09@PoC navigation", () => {
     expect(h1()).toBe("Бюджет");
   });
 
-  it("UX-09 AC16: «Налаштування» opens from the profile menu; there is no «Ще» section", () => {
+  it("UX-09@PoC AC17: «Налаштування» opens from the profile menu; there is no «Ще» section", () => {
     render(<App />);
     act(() =>
       within(nav())

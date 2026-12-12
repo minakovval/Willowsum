@@ -295,7 +295,7 @@ function TransactionsList({
     compact: openId !== null,
   });
 
-  // FIN-03@PoC FR 33: a link with `?account=` or `?merchant=` opens the list with that one filter, from page 1 (set
+  // FIN-03@PoC FR 34: a link with `?account=` or `?merchant=` opens the list with that one filter, from page 1 (set
   // while rendering, so no request goes out for the stored view first); the query is then dropped from the address
   // so that «назад» and a reload come back to the list as the user left it.
   const [linked, setLinked] = useState(() => filtersFromHash(window.location.hash));
@@ -539,7 +539,9 @@ function TransactionsList({
           </>
         )}
       </section>
-      {openId ? <TransactionDetailPanel transactionId={openId} onClose={closePanel} /> : null}
+      {openId ? (
+        <TransactionDetailPanel transactionId={openId} onClose={closePanel} onChanged={refresh} />
+      ) : null}
     </div>
   );
 }
