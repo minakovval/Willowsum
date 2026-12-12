@@ -85,6 +85,13 @@ export interface ReviewRow {
    * only, sorted as the parser gives them; empty — none.
    */
   readonly flags: readonly string[];
+  /**
+   * IMP-15 FR 7, AC8: the row is in a column of the wide format whose account the person has not confirmed yet — the «!»
+   * of the row; it keeps the state «потребує перегляду» until the accounts are confirmed.
+   */
+  readonly accountPending: boolean;
+  /** IMP-15: the key (`a0`…) of the row's account in a file with several; null — the file's one account. */
+  readonly account: string | null;
 }
 
 export interface FileReviewSummary {
@@ -130,8 +137,15 @@ export function reviewRows(
   const issues = new Map(found.map((i) => [i.row, i.issue]));
   const details = new Map(found.flatMap((i) => (i.detail ? [[i.row, i.detail] as const] : [])));
   const evidence = analysis.numbers?.evidence ?? [];
+  // IMP-15 FR 7: the rows of a wide file's columns wait for «Підтвердити рахунки».
+  const awaiting =
+    checks.accounts?.source === "wide" &&
+    !decisions.some(
+      (x) => x.decision.kind === "file-accounts-confirm" && x.decision.fileId === review.batchFileId,
+    );
   return events.map((e): ReviewRow => {
     const action = d.disposition(e.row);
+    const accountPending = awaiting && e.account !== undefined;
     const own = d.own(e.row);
     const question = questions.get(e.row);
     const value = chosen.get(e.row) ?? null;
@@ -140,7 +154,7 @@ export function reviewRows(
         ? "excluded"
         : question && value === null && !closesQuestion(action)
           ? "needs-clarification"
-          : unconfirmed.has(e.row) && action === null
+          : (unconfirmed.has(e.row) || accountPending) && action === null
             ? "needs-review"
             : issues.has(e.row)
               ? "error"
@@ -165,6 +179,8 @@ export function reviewRows(
       issueDetail: details.get(e.row) ?? null,
       bankStatus: e.bankStatus ?? null,
       flags: [...e.flags],
+      accountPending,
+      account: e.account ?? null,
     };
   });
 }

@@ -64,6 +64,8 @@ export function clarifications(
   analysis: StatementAnalysis,
   statement: StatementEvents,
   chainRows: ReadonlySet<number>,
+  /** IMP-15 FR 7: the wide format's events — their number is not their file row; each was read from one cell. */
+  sources: ReadonlyMap<number, { readonly index: number; readonly column: number }> | null = null,
 ): Clarification[] {
   const column = (role: Role): number =>
     analysis.columns.find((c) => c.role.chosen.value === role)?.column ?? 0;
@@ -74,8 +76,10 @@ export function clarifications(
     const amountColumns = (["amount", "debit", "credit"] as const).map(column).filter((c) => c > 0);
     for (const e of statement.events) {
       if (chainRows.has(e.row)) continue;
-      const row = rows[e.row - 1] ?? [];
-      for (const c of amountColumns) {
+      const source = sources?.get(e.row);
+      if (sources && !source) continue;
+      const row = rows[source ? source.index : e.row - 1] ?? [];
+      for (const c of source ? [source.column + 1] : amountColumns) {
         const cell = row[c - 1] ?? "";
         const n = numberCell(cell);
         if (!n || !isAmbiguousInteger(n)) continue;
@@ -89,7 +93,7 @@ export function clarifications(
   if (analysis.dates?.flags.includes("date-order-assumed")) {
     const c = column("date");
     const both = statement.events.flatMap((e) => {
-      const text = (rows[e.row - 1] ?? [])[c - 1] ?? "";
+      const text = (rows[sources?.get(e.row)?.index ?? e.row - 1] ?? [])[c - 1] ?? "";
       const d = c > 0 ? dateCell(text) : null;
       const dmy = d && readDate(d, "dmy");
       const mdy = d && readDate(d, "mdy");

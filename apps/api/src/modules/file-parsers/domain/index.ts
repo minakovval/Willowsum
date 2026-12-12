@@ -162,12 +162,14 @@ export {
   isPeriodName,
   MULTI_ACCOUNT_LIMITS,
   normalizeAmount,
+  planFromSummaries,
   planSheets,
+  summarizeSheet,
   splitByAccountColumn,
   wideEntries,
 } from "./multi-account.ts";
-export { accountDisplayName, readFileAccounts } from "./file-accounts.ts";
-export type { FileAccount, FileAccounts, ReadFileAccounts } from "./file-accounts.ts";
+export { accountDisplayName, readFileAccounts, wideRow, wideSourceRow } from "./file-accounts.ts";
+export type { FileAccount, FileAccounts, ReadFileAccounts, WideSource } from "./file-accounts.ts";
 export type {
   AccountColumn,
   AccountSlice,

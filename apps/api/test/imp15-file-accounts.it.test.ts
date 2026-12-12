@@ -334,10 +334,11 @@ describe("IMP-15@main-flows FR 2, FR 3, AC7: the «Рахунки» step and the
     ]);
   });
 
-  it("IMP-15@main-flows AC7: the wide format's columns read «column» in the step, await confirmation and take no decision here", async () => {
+  it("IMP-15@main-flows AC8: the wide format's columns read «column» in the step, await confirmation, and a decision before it does not open «Перевірка»", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
     await parsed(space, batch, several("wide"));
+    const file = batch.fileIds[0]!;
     const res = await call(space, "GET", `/v1/import/batches/${batch.batchId}/accounts`);
     expect(
       res
@@ -350,12 +351,40 @@ describe("IMP-15@main-flows FR 2, FR 3, AC7: the «Рахунки» step and the
       ["column", true],
       ["column", true],
     ]);
-    const refused = await decide(space, batch.batchId, [choose(batch.fileIds[0]!, "a0", openAccount(space))]);
-    expect(refused.statusCode, refused.body).toBe(422);
+    // Both columns decided, but not confirmed: still closed.
+    const stored = await decide(space, batch.batchId, [
+      choose(file, "a0", openAccount(space)),
+      choose(file, "a1", openAccount(space)),
+    ]);
+    expect(stored.statusCode, stored.body).toBe(200);
     expect((await readiness(space, batch.batchId)).json()).toMatchObject({
       ready: false,
       codes: ["file-accounts"],
     });
+  });
+
+  it("IMP-15@main-flows FR 7, AC9: a column taken out and the accounts confirmed — one row left, the file ready; the confirmation of a file with one account is refused", async () => {
+    const space = await newSpace();
+    const batch = await batchWithFile(space);
+    await parsed(space, batch, several("wide"));
+    const file = batch.fileIds[0]!;
+    const done = await decide(space, batch.batchId, [
+      { ...choose(file, "a0", openAccount(space)), name: "Моно нова" },
+      { kind: "file-account", fileId: file, account: "a1", action: "skip" },
+      { kind: "file-accounts-confirm", fileId: file },
+    ]);
+    expect(done.statusCode, done.body).toBe(200);
+    const rows = (await call(space, "GET", `/v1/import/batches/${batch.batchId}/accounts`)).json().accounts;
+    expect(rows).toMatchObject([{ name: "Моно нова", awaitsConfirmation: false, decision: "existing" }]);
+    expect((await readiness(space, batch.batchId)).json()).toMatchObject({ ready: true });
+
+    const one = await newSpace();
+    const other = await batchWithFile(one);
+    await parsed(one, other, several("column"));
+    const refused = await decide(one, other.batchId, [
+      { kind: "file-accounts-confirm", fileId: other.fileIds[0]! },
+    ]);
+    expect(refused.statusCode, refused.body).toBe(422);
   });
 
   it("IMP-15@main-flows FR 2: another space's batch has no step (404)", async () => {

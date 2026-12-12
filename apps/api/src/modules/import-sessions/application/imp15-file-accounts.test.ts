@@ -143,8 +143,11 @@ describe("IMP-15@main-flows FR 3: the decision on an account of the file", () =>
     expect(refused({ ...existing("a0", MINE), fileId: OTHER })).toBe("UNKNOWN_FILE");
   });
 
-  it("IMP-15@main-flows AC7: the wide format's columns take no decision here", () => {
-    expect(refused(existing("a0", MINE), review("wide"))).toBe("NOT_IN_CHECKS");
+  it("IMP-15@main-flows FR 7: the wide format's columns take the same decisions as any account, and a confirmation only for a wide file", () => {
+    expect(refused(existing("a0", MINE), review("wide"))).toBeNull();
+    const confirm: DecisionInput = { kind: "file-accounts-confirm", fileId: FILE };
+    expect(refused(confirm, review("wide"))).toBeNull();
+    expect(refused(confirm, review("column"))).toBe("NOT_IN_CHECKS");
   });
 });
 
@@ -185,9 +188,15 @@ describe("IMP-15@main-flows FR 3: the readiness of a file with several accounts"
     expect(out.refusals[0]).toMatchObject({ code: "file-accounts", files: [{ accounts: ["a0", "a1"] }] });
   });
 
-  it("IMP-15@main-flows AC7: the wide format never becomes ready until its own confirmation exists", () => {
+  it("IMP-15@main-flows AC8: the wide format is not ready until the accounts are confirmed, whatever else was decided", () => {
     const wide = [review("wide")];
-    const out = readiness(wide, []);
+    const out = readiness(
+      wide,
+      decided(wide, [existing("a0", MINE), existing("a1", CASH), existing("a2", MINE)]),
+    );
+    expect(out.ready).toBe(false);
+    expect(out.refusals).toMatchObject([{ code: "file-accounts", files: [{ wide: true }] }]);
+    expect(out.files[0]!.accounts).toEqual([]);
     expect(out.refusals).toEqual([
       {
         code: "file-accounts",
@@ -240,6 +249,7 @@ describe("IMP-15@main-flows FR 2, AC7: the rows of the «Рахунки» step",
   it("IMP-15@main-flows AC7: the `wide` and the `column` source both read «колонка» (the wide one awaits confirmation)", () => {
     const column = accountRows([review("column")], []);
     const wide = accountRows([review("wide")], []);
+    expect(wide.map((r) => r.decision)).toEqual([null, null, null]);
     expect(column.map((r) => r.source)).toEqual(["column", "column", "column"]);
     expect(wide.map((r) => r.source)).toEqual(["column", "column", "column"]);
     expect(column.every((r) => !r.awaitsConfirmation)).toBe(true);
