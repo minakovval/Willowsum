@@ -11,7 +11,7 @@
 //   in the helpers it imports from the e2e folder, plus the closure of the `apps/web/src` files it imports directly.
 // - A changed `apps/web/src` file selects the specs of every area whose static import closure contains it.
 // Fail safe — all specs — for: a changed file in the shell, one in no screen's closure (or no longer in the tree: deleted,
-// renamed), `packages/ui` and `packages/i18n` code (every screen imports them), `apps/web` outside src and e2e, the harness
+// renamed), workspace `packages/` code (the screens import ui, i18n, api-contract and domain-kernel; security review #1586), `apps/web` outside src and e2e, the harness
 // (any e2e file that is not a spec, EVERYTHING of ci-paths.mjs), a truncated or empty file list, an unreadable or
 // invalid screens.json, a spec name that is not a plain file name. A spec whose route cannot be told (a computed
 // `goto`, a route no area claims, no route at all) is «wide»: it runs on every selection, never silently skipped.
@@ -118,7 +118,7 @@ export function selectE2e(files, { root = process.cwd(), truncated = false } = {
       if (tree.has(n)) chosen.add(path.posix.basename(n)); // a deleted spec runs nothing
     } else if (n.startsWith('apps/web/src/')) {
       if (!TEST_FILE.test(n)) web.push(n);
-    } else if (/^packages\/(ui|i18n)\//.test(n)) {
+    } else if (n.startsWith('packages/')) {
       if (!TEST_FILE.test(n) && !/\.md$/.test(n)) return ALL;
     } else if (n.startsWith('apps/web/')) {
       if (!/\.md$|^apps\/web\/vitest\.config\.ts$/.test(n)) return ALL;

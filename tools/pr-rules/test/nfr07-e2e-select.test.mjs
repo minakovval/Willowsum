@@ -129,3 +129,9 @@ test('the real specs: every spec has a footprint and the selection of the PR job
   assert.equal(jobsToRun(f).e2e, false);
   assert.equal(selectE2e(f, { root: ROOT }).run, true);
 });
+
+test('every other workspace package the web app imports (api-contract, domain-kernel) selects every spec (fail safe)', () => {
+  for (const f of ['packages/api-contract/src/index.ts', 'packages/domain-kernel/src/index.ts', 'packages/new-package/src/x.ts']) {
+    assert.equal(selectE2e(files(f), { root: ROOT }).all, true, f);
+  }
+});
