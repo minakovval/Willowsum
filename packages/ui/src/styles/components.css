@@ -429,6 +429,11 @@
   margin: 0;
 }
 
+/* The loading status of a Skeleton: without the -1px margin, so a page caught while loading adds no hard-coded value to the U1 check. */
+.ws-skeleton-status {
+  margin: 0;
+}
+
 /* The reason a control is disabled, beside it (DS-06 AC7; a form row, a dialog note — not a button): ordinary readable text. */
 .ws-disabled-reason {
   color: var(--ws-ink-muted);
@@ -800,6 +805,11 @@
   white-space: normal;
 }
 
+/* The hidden label of a control in a cell: without the -1px margin, so the page adds no hard-coded value to the U1 check. */
+.ws-dtable .ws-field > .ws-visually-hidden {
+  margin: 0;
+}
+
 .ws-dtable th.ws-dtable-end,
 .ws-dtable td.ws-dtable-end {
   text-align: end;
@@ -834,6 +844,115 @@
   max-inline-size: 100%;
 }
 
+/* CMP-26@main-flows: the comparison variant. The source's name above each side, a 1 px line between the sides. */
+.ws-dtable-sides th,
+.ws-dtable-sides td {
+  padding-block: var(--ws-space-2) 0;
+  background: var(--ws-surface-100);
+  font-size: var(--ws-text-subline-size);
+  line-height: var(--ws-text-subline-line);
+  font-weight: 600;
+  letter-spacing: var(--ws-text-subline-tracking);
+  text-transform: none;
+  color: var(--ws-ink-muted);
+}
+
+.ws-dtable [data-side-start="true"] {
+  border-inline-start: 1px solid var(--ws-line);
+}
+
+/* A field the pair differs in: the tint is in the cell itself, the word «відрізняється» is in the match column. */
+.ws-dtable td[data-diff="true"] {
+  background: var(--ws-tint-warning);
+}
+
+.ws-dtable-row[data-tone="info"],
+.ws-dtable-detail[data-tone="info"],
+.ws-dtable-detail[data-tone="info"] td[colspan] {
+  background: var(--ws-tint-info);
+}
+
+/* The «рішення» column: the 32 px select fills the cell. */
+.ws-dtable td.ws-dtable-decision .ws-select {
+  inline-size: 100%;
+}
+
+.ws-select[data-size="cell"] .ws-select-control {
+  block-size: var(--ws-space-6);
+}
+
+/* The panel under the table: the status on the left, the primary button on the right. */
+.ws-dtable-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-4);
+  margin-block-start: var(--ws-space-3);
+  padding: var(--ws-space-3) var(--ws-space-4);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-200);
+}
+
+.ws-dtable-panel-status {
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The question under a row: a card on the row's tint. */
+.ws-row-question {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-3) var(--ws-space-4);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-200);
+  white-space: normal;
+}
+
+.ws-row-question-text {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.ws-row-question-title {
+  margin: 0;
+  font-size: var(--ws-text-action-size);
+  line-height: var(--ws-text-action-line);
+  font-weight: 600;
+  color: var(--ws-ink);
+}
+
+.ws-row-question-basis {
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+/* CMP-02@main-flows: an amount field aligns its value, the example and the text under it to the end. */
+.ws-field-input[data-numeric] {
+  text-align: end;
+}
+
+.ws-field[data-amount] .ws-field-probe + * {
+  margin-inline-start: 0;
+}
+
+.ws-field-input[data-numeric][data-abbreviated] {
+  margin-inline-start: auto;
+}
+
+.ws-field[data-amount] .ws-field-hint,
+.ws-field[data-amount] .ws-field-error {
+  justify-content: flex-end;
+  text-align: end;
+}
+
 .ws-dtable-row:hover {
   background: var(--ws-surface-100);
 }
@@ -865,6 +984,15 @@
   letter-spacing: inherit;
   text-transform: inherit;
   cursor: pointer;
+}
+
+.ws-dtable-arrow {
+  display: inline-flex;
+  flex: none;
+}
+
+.ws-dtable-sort[data-sort="none"] .ws-dtable-arrow {
+  color: var(--ws-ink-muted);
 }
 
 .ws-dtable-sort[data-sort="asc"],
@@ -2892,6 +3020,14 @@ button.ws-stepper-step[aria-disabled="true"] {
   align-items: center;
   gap: var(--ws-space-3);
   min-inline-size: 0;
+}
+
+/* The compact table beside the open detail panel: «date · account» under the name. */
+.ws-tx-sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ws-tx-cell {

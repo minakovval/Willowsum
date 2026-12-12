@@ -25,7 +25,7 @@ export function checkSources(corpus, out) {
         continue;
       }
       if (inLinks && !/^- /.test(l.text)) inLinks = false;
-      if (l.bad) add('source-tag-invalid', l.index, `tag:${l.index}`, `"[${l.bad}]" is not a release tag; write [PoC], [PoC v2–MVP], [лише PoC] or a comma-separated list of these; a tag of release keys is [accounts], [budget…cloud], [лише vault] or a list of these, never mixed with the old values`);
+      if (l.bad) add('source-tag-invalid', l.index, `tag:${l.index}`, `"[${l.bad}]" is not a release tag; write [PoC], [PoC v2–MVP], [лише PoC] or a comma-separated list of these; a tag of release keys is [accounts], [budget…web-mobile], [лише vault] or a list of these, never mixed with the old values`);
       if (l.releases && !l.releases.some((r) => s.releases.includes(r))) add('source-tag-no-view', l.index, `noview:${l.index}`, `tag [${l.tag}] selects none of the views (${s.releases.join(', ')}); the line appears nowhere`);
       if (!inLinks && FIELD_LINE_RE.test(l.text)) add('source-field-outside-links', l.index, `field:${l.index}`, `link field outside the «Зв'язки» block: "${l.text.slice(0, 60)}"`);
       if (!inLinks && !l.releases && !l.bad && ITEM_RE.test(l.text)) add('source-item-untagged', l.index, `item:${l.index}`, `list item without a release tag: "${l.text.slice(0, 60)}"; start it with [<release>], e.g. "#. [${s.releases[0] ?? 'PoC'}] …"`);

@@ -1,0 +1,573 @@
+import { useEffect, useId, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { useI18n, useT, type MessageKey } from "@willowsum/i18n";
+import {
+  Checkbox,
+  CategorySelect,
+  Dialog,
+  ErrorState,
+  Field,
+  IconButton,
+  Segmented,
+  Skeleton,
+} from "@willowsum/ui";
+import { outcome, useAuthApi } from "../auth/api.ts";
+import { changeFailure, type Transaction } from "./api.ts";
+import { editBody, EDIT_DESCRIPTION_MAX, typeChoices, type EditType } from "./edit.ts";
+import { Candidate, Difference } from "./ManualPairDialog.tsx";
+import { markPair, useCounterparts } from "./pairs.ts";
+import { frequentFor, loadCategories, type Categories } from "./review.ts";
+import { QuickCategory } from "./NewTransactionDialog.tsx";
+import { choicesOf } from "./ReviewQueue.tsx";
+import "./pairs.css";
+
+/**
+ * E-4 «Деталь транзакції» (canvas ScreenTxDetail, rules 4, 6, 9, 10; FIN-03@PoC FR 37, BUD-14@PoC, IMP-03@PoC FR 24):
+ * one pencil at the end of a row opens the dialog that changes that one value — there is no «Редагувати».
+ */
+
+/** A row «назва — значення» with the action over its one value as an icon at the end of the row (rule 4). */
+export function ValueRow({
+  label,
+  edit,
+  children,
+}: {
+  label: string;
+  edit?: { label: string; onClick: () => void } | null | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+      <dd className="txd-row-action">
+        {edit ? <IconButton icon="edit" label={edit.label} onClick={edit.onClick} /> : null}
+      </dd>
+    </div>
+  );
+}
+
+type Failure = { key: MessageKey; code?: string | undefined } | null;
+
+const errorText = (t: ReturnType<typeof useT>, f: Exclude<Failure, null>) =>
+  `${t(f.key)}${f.code ? ` ${t("state.error.code", { code: f.code })}` : ""}`;
+
+/** «Змінити опис»: the user's own description (the bank's text is never edited). */
+export function DescriptionDialog({
+  transaction,
+  onClose,
+  onSaved,
+}: {
+  transaction: Transaction;
+  onClose: () => void;
+  onSaved: (t: Transaction) => void;
+}) {
+  const t = useT();
+  const api = useAuthApi();
+  const [text, setText] = useState(transaction.description ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Failure>(null);
+  const tooLong = [...text].length > EDIT_DESCRIPTION_MAX;
+  const save = async () => {
+    const body = editBody(transaction, {
+      counterparty: transaction.counterparty ?? "",
+      description: text,
+      type: transaction.type === "income" ? "income" : "expense",
+    });
+    if (body === null) return onClose();
+    setBusy(true);
+    setError(null);
+    const o = await outcome(
+      api.PATCH("/v1/transactions/{transactionId}", {
+        params: { path: { transactionId: transaction.id } },
+        body: { description: body.description ?? "" },
+      }),
+    );
+    setBusy(false);
+    if (o.ok) onSaved(o.data);
+    else setError(changeFailure(o));
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t("txDetail.description.title")}
+      closeLabel={t("shell.close")}
+      align="start"
+      busy={busy}
+      error={error ? <p>{errorText(t, error)}</p> : undefined}
+      actions={[
+        { label: t("newTx.cancel"), onClick: onClose, variant: "secondary" },
+        {
+          label: t("txDetail.merchant.save"),
+          busyLabel: t("txDetail.merchant.saving"),
+          variant: "primary",
+          onClick: () => void save(),
+          disabled: tooLong,
+        },
+      ]}
+    >
+      <Field
+        label={t("newTx.description")}
+        value={text}
+        onChange={setText}
+        autoComplete="off"
+        error={tooLong ? t("txDetail.edit.descriptionLong") : undefined}
+      />
+    </Dialog>
+  );
+}
+
+/**
+ * «Змінити мерчанта» (BUD-14@PoC FR 3, FIN-03@PoC FR 37; rule 9): the name, and the dialog itself asks where to change it —
+ * «Лише в цій транзакції» (the counterparty of this one) or «В усіх N транзакціях …» (renames the merchant).
+ */
+export function MerchantDialog({
+  transaction,
+  merchant,
+  onClose,
+  onSaved,
+}: {
+  transaction: Transaction;
+  merchant: { id: string; name: string } | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const t = useT();
+  const api = useAuthApi();
+  const groupId = useId();
+  const [name, setName] = useState(merchant?.name ?? transaction.counterparty ?? "");
+  const [scope, setScope] = useState<"one" | "all">("one");
+  const [count, setCount] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Failure>(null);
+  const trimmed = name.trim();
+  const invalid = trimmed === "" || [...trimmed].length > 100 || /[\r\n]/.test(trimmed);
+
+  useEffect(() => {
+    if (!merchant) return;
+    let live = true;
+    void outcome(api.GET("/v1/merchants")).then((o) => {
+      if (live && o.ok) setCount(o.data.items.find((m) => m.id === merchant.id)?.transactionCount ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, merchant]);
+
+  const save = async () => {
+    if (invalid) return setError({ key: "txDetail.merchant.rename.invalid" });
+    setBusy(true);
+    setError(null);
+    const o =
+      scope === "all" && merchant
+        ? await outcome(
+            api.PATCH("/v1/merchants/{merchantId}", {
+              params: { path: { merchantId: merchant.id } },
+              body: { name: trimmed },
+            }),
+          )
+        : await outcome(
+            api.PATCH("/v1/transactions/{transactionId}", {
+              params: { path: { transactionId: transaction.id } },
+              body: { counterparty: trimmed },
+            }),
+          );
+    setBusy(false);
+    if (o.ok) onSaved();
+    else setError(o.kind === "problem" ? changeFailure(o) : { key: "txDetail.merchant.error" });
+  };
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t("txDetail.merchant.change")}
+      closeLabel={t("shell.close")}
+      align="start"
+      busy={busy}
+      error={error ? <p>{errorText(t, error)}</p> : undefined}
+      actions={[
+        { label: t("newTx.cancel"), onClick: onClose, variant: "secondary" },
+        {
+          label: t("txDetail.merchant.save"),
+          busyLabel: t("txDetail.merchant.saving"),
+          variant: "primary",
+          onClick: () => void save(),
+        },
+      ]}
+    >
+      <Field
+        label={t("txDetail.merchant.rename.field")}
+        required
+        value={name}
+        onChange={setName}
+        autoComplete="off"
+      />
+      {merchant ? (
+        <fieldset className="aclose-options">
+          <legend className="ws-field-label">{t("txDetail.merchant.scope")}</legend>
+          {(["one", "all"] as const).map((v) => (
+            <div key={v} className="aclose-option" data-checked={scope === v || undefined}>
+              <label className="aclose-option-head">
+                <input
+                  type="radio"
+                  name={`${groupId}-scope`}
+                  checked={scope === v}
+                  onChange={() => setScope(v)}
+                />
+                <span className="aclose-option-body">
+                  <b>
+                    {v === "one"
+                      ? t("txDetail.merchant.scope.one")
+                      : t("txDetail.merchant.scope.all", {
+                          count: String(count ?? "…"),
+                          name: merchant.name,
+                        })}
+                  </b>
+                  {v === "all" ? (
+                    <span className="ws-muted">{t("txDetail.merchant.scope.allHint")}</span>
+                  ) : null}
+                </span>
+              </label>
+            </div>
+          ))}
+        </fieldset>
+      ) : null}
+    </Dialog>
+  );
+}
+
+/**
+ * «Змінити категорію» (BUD-01@PoC FR 5, BUD-14@PoC FR 13; rule 6): the picker of «До розбору» with «Запам'ятати» (the
+ * rule for this merchant, for new transactions) and the switched-off «Змінити й у N уже розібраних» — a rule does not touch
+ * the reviewed ones, so that box is shown, not offered.
+ */
+export function CategoryChangeDialog({
+  transaction,
+  merchant,
+  currentId,
+  rulesOn,
+  reviewedCount,
+  onClose,
+  onSaved,
+}: {
+  transaction: Transaction;
+  merchant: string;
+  currentId: string | null;
+  rulesOn: boolean;
+  /** The other transactions of the merchant, `null` while not known. */
+  reviewedCount: number | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const t = useT();
+  const api = useAuthApi();
+  const [categories, setCategories] = useState<Categories | "loading" | "error">("loading");
+  const [frequent, setFrequent] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<string | null>(currentId);
+  const [remember, setRemember] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<"save" | "rule" | null>(null);
+  const [stamp, setStamp] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    void loadCategories(api).then((r) => {
+      if (live) setCategories(r.kind === "ready" ? r.data : "error");
+    });
+    void frequentFor(api, transaction.counterparty).then((ids) => live && setFrequent(ids));
+    return () => {
+      live = false;
+    };
+  }, [api, transaction.counterparty, stamp]);
+
+  const kind = transaction.type === "income" ? "income" : "expense";
+  const groups = useMemo(
+    () => (typeof categories === "string" ? [] : choicesOf(categories, kind)),
+    [categories, kind],
+  );
+  const top = useMemo(() => {
+    const all = new Map(groups.flatMap((g) => g.categories.map((c) => [c.value, c] as const)));
+    return frequent.flatMap((id) => {
+      const c = all.get(id);
+      return c ? [c] : [];
+    });
+  }, [groups, frequent]);
+  const name =
+    typeof categories === "string" || chosen === null ? null : (categories.byId.get(chosen)?.name ?? null);
+
+  const save = async () => {
+    if (busy || chosen === null) return;
+    setBusy(true);
+    setError(null);
+    const put = await outcome(
+      api.PUT("/v1/transactions/{transactionId}/category", {
+        params: { path: { transactionId: transaction.id } },
+        body: { categoryId: chosen },
+      }),
+    );
+    if (!put.ok) {
+      setBusy(false);
+      return setError("save");
+    }
+    if (remember && merchant) {
+      const rule = await outcome(
+        api.POST("/v1/category-rules", {
+          body: {
+            conditions: [{ field: "merchant", operator: "contains", value: merchant }],
+            categoryId: chosen,
+          },
+        }),
+      );
+      if (!rule.ok) {
+        setBusy(false);
+        setError("rule");
+        onSaved();
+        return;
+      }
+    }
+    setBusy(false);
+    onSaved();
+  };
+
+  if (creating && typeof categories !== "string")
+    return (
+      <QuickCategory
+        groups={categories.groups.filter((g) => g.kind !== "service" && g.kind === kind)}
+        onCancel={() => setCreating(false)}
+        onCreated={async (id) => {
+          setStamp((n) => n + 1);
+          setChosen(id);
+          setCreating(false);
+        }}
+      />
+    );
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t("txDetail.category.change")}
+      closeLabel={t("shell.close")}
+      align="start"
+      busy={busy}
+      error={
+        error ? (
+          <p>{t(error === "save" ? "txDetail.category.error" : "txDetail.category.ruleError")}</p>
+        ) : undefined
+      }
+      actions={[
+        { label: t("newTx.cancel"), onClick: onClose, variant: "secondary" },
+        {
+          label: t("txDetail.save"),
+          busyLabel: t("tx.saving"),
+          variant: "primary",
+          onClick: () => void save(),
+          disabled: chosen === null,
+        },
+      ]}
+    >
+      {categories === "loading" ? (
+        <div aria-busy="true">
+          <Skeleton variant="text" lines={3} />
+        </div>
+      ) : categories === "error" ? (
+        <p role="alert">{t("txDetail.category.error")}</p>
+      ) : (
+        <div className="review-picker">
+          <CategorySelect
+            label={t("newTx.category")}
+            value={chosen ?? ""}
+            onChange={setChosen}
+            merchant={merchant}
+            top={top}
+            groups={groups}
+            onCreate={() => setCreating(true)}
+            placeholder={t("transactionRow.uncategorized")}
+          />
+        </div>
+      )}
+      {rulesOn && merchant ? (
+        <div className="txd-oneoff">
+          <Checkbox
+            label={t("txDetail.category.remember", { merchant, category: name ?? "…" })}
+            checked={remember}
+            disabled={busy || chosen === null}
+            onChange={setRemember}
+          />
+          <Checkbox
+            label={t("txDetail.category.reviewed", { count: String(reviewedCount ?? "…") })}
+            hint={t("txDetail.category.reviewedHint")}
+            checked={false}
+            disabled
+            onChange={() => undefined}
+          />
+        </div>
+      ) : null}
+    </Dialog>
+  );
+}
+
+const TYPE_KEY = {
+  expense: "txDetail.edit.type.expense",
+  income: "txDetail.edit.type.income",
+  transfer: "txDetail.edit.type.transfer",
+} as const;
+
+/**
+ * «Змінити тип» (IMP-03@PoC FR 24, FR 78; rule 10): «Витрата» · «Дохід» · «Переказ». «Переказ» lists the candidates the
+ * server gives (the rule of 7 days and 5 % is the server's) and, always last, «Друга частина — на рахунку поза
+ * Willowsum». One candidate — chosen already; none — the last one is. «Зберегти» is off until a side is chosen.
+ */
+export function TypeDialog({
+  transaction,
+  onClose,
+  onSaved,
+}: {
+  transaction: Transaction;
+  onClose: () => void;
+  onSaved: (t: Transaction) => void;
+}) {
+  const t = useT();
+  const api = useAuthApi();
+  const choices = typeChoices(transaction);
+  const [type, setType] = useState<EditType>(transaction.type === "income" ? "income" : "expense");
+  const [side, setSide] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Failure>(null);
+
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    if (type === "transfer") {
+      const o =
+        side === "external"
+          ? await outcome(
+              api.PUT("/v1/transactions/{transactionId}/one-sided-transfer", {
+                params: { path: { transactionId: transaction.id } },
+                body: { isTransfer: true },
+              }),
+            )
+          : side
+            ? await markPair(api, transaction.id, side)
+            : null;
+      setBusy(false);
+      if (o?.ok) return onSaved(transaction);
+      return setError(o ? changeFailure(o) : { key: "pairs.manual.error" });
+    }
+    const body = editBody(transaction, {
+      counterparty: transaction.counterparty ?? "",
+      description: transaction.description ?? "",
+      type,
+    });
+    if (body === null) return onClose();
+    const o = await outcome(
+      api.PATCH("/v1/transactions/{transactionId}", {
+        params: { path: { transactionId: transaction.id } },
+        body: { amount: body.amount! },
+      }),
+    );
+    setBusy(false);
+    if (o.ok) onSaved(o.data);
+    else setError(changeFailure(o));
+  };
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t("txDetail.type.change")}
+      closeLabel={t("shell.close")}
+      align="start"
+      busy={busy}
+      error={error ? <p>{errorText(t, error)}</p> : undefined}
+      actions={[
+        { label: t("newTx.cancel"), onClick: onClose, variant: "secondary" },
+        {
+          label: t("txDetail.merchant.save"),
+          busyLabel: t("txDetail.merchant.saving"),
+          variant: "primary",
+          onClick: () => void save(),
+          disabled: type === "transfer" && side === null,
+        },
+      ]}
+    >
+      <Segmented
+        legend={t("txDetail.edit.type")}
+        options={choices.map((c) => ({ value: c, label: t(TYPE_KEY[c]) }))}
+        value={type}
+        onChange={(v) => setType(v as EditType)}
+      />
+      {type === "transfer" ? <Sides transactionId={transaction.id} side={side} onSide={setSide} /> : null}
+    </Dialog>
+  );
+}
+
+function Sides({
+  transactionId,
+  side,
+  onSide,
+}: {
+  transactionId: string;
+  side: string | null;
+  onSide: (id: string) => void;
+}) {
+  const { t } = useI18n();
+  const { state, reload } = useCounterparts(transactionId);
+  const ready = state.kind === "ready" ? state.data : null;
+  const items = useMemo(() => ready?.counterparts.items ?? [], [ready]);
+  // One candidate is chosen already; with none the last item is. A layout effect: the choice is in the same
+  // commit as the list, never a frame with the radios unchecked.
+  useLayoutEffect(() => {
+    if (state.kind !== "ready" || side !== null) return;
+    if (items.length === 0) onSide("external");
+    else if (items.length === 1 && items[0]!.markable) onSide(items[0]!.transactionId);
+  }, [state.kind, items, side, onSide]);
+  const picked = items.find((c) => c.transactionId === side) ?? null;
+  if (state.kind === "loading")
+    return (
+      <div aria-busy="true" aria-label={t("pairs.loading")}>
+        <Skeleton variant="row" lines={3} />
+      </div>
+    );
+  if (state.kind !== "ready")
+    return (
+      <ErrorState
+        placement="block"
+        text={t("pairs.manual.loadError")}
+        code={state.kind === "error" ? state.supportId : undefined}
+        onRetry={reload}
+      />
+    );
+  return (
+    <>
+      <fieldset className="pair-candidates">
+        <legend>{t("txDetail.type.otherSide")}</legend>
+        {items.length === 0 ? <p className="ws-muted">{t("pairs.manual.empty")}</p> : null}
+        {items.map((c) => (
+          <Candidate
+            key={c.transactionId}
+            c={c}
+            name={ready!.names.get(c.accountId) ?? "—"}
+            checked={side === c.transactionId}
+            onChoose={() => onSide(c.transactionId)}
+          />
+        ))}
+        <label className="pair-candidate">
+          <input
+            type="radio"
+            name="pair-candidate"
+            checked={side === "external"}
+            onChange={() => onSide("external")}
+          />
+          <span className="pair-candidate-text">
+            <span>{t("txDetail.type.external")}</span>
+            <span className="ws-muted">{t("txDetail.type.externalHint")}</span>
+          </span>
+        </label>
+      </fieldset>
+      {picked ? <Difference c={picked} /> : null}
+    </>
+  );
+}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8GL18Ob+icET5K1dJdOXprjhSHDf2eYW/76syf0phV0='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5PGvTgSkVnqtQ+0CvNpWKQwieKuB63NXQqUJwD/ii4M='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -94,6 +94,7 @@ body.tok .h-gh,body:not(.tok) .h-api{display:none}
 .sd-view{display:flex;align-items:center;gap:6px;padding:0 6px}.sd-view img{flex:1;min-width:0;max-height:70vh;object-fit:contain;border:1px solid var(--line,#ddd);border-radius:6px;background:#fff}
 .sd-nav{flex:none;width:40px;height:64px;font-size:30px;color:var(--accent);background:var(--accent-soft)}.sd-x:focus-visible,.sd-nav:focus-visible{outline:2px solid var(--accent)}
 .sd-cap{padding:10px 16px 14px;font-size:14px}.sd-cap p{margin:6px 0}.sd-cap p.wait{color:var(--text3)}.sd-cap small{color:var(--text3)}
+.bsheet{display:grid;gap:10px}.bitem{border:1px solid var(--line,#ddd);border-radius:8px;padding:10px}.bitem h3{font-size:15px;margin:0 0 6px}.bpair{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0}.bpair figure{margin:0;flex:1 1 260px;max-width:520px}.bpair img{width:100%;height:auto;border:1px solid var(--line,#ddd);border-radius:6px}.bpair figcaption{font-size:12px;color:var(--idle)}.bitem textarea{width:100%;min-height:54px;box-sizing:border-box;font:inherit}.bitem .bmsg{min-height:1.2em;margin:4px 0}
 .shots{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.shots a{display:block;width:180px}.shots img{width:100%;height:auto;max-height:240px;object-fit:cover;object-position:top;border:1px solid var(--line,#ddd);border-radius:6px;background:#fff}
 .lim input{width:5.5em}.fh{width:100%;border-collapse:collapse;font-size:13px}.fh td,.fh th{padding:4px 6px;border-bottom:1px solid var(--line,#e5e7eb);text-align:left}.fh .late{color:var(--bad,#b91c1c)}.fh .early{color:var(--good,#15803d)}.fh .whylink{font-size:12px;margin-left:4px}.fh .whyrow td{background:var(--idle-bg);font-size:12.5px}.whyl{margin:2px 0 4px;padding-left:18px}
 .scn:not(:has(input[value="ні"]:checked)) textarea,form[data-f=cond]:not(:has(input[value=no]:checked)) textarea{display:none}
@@ -263,6 +264,7 @@ a.tile.zero{opacity:.55}
 <section class="span2" id="waste"><h2>Гроші без результату</h2><div id="wastebox"></div></section>
 <section class="span2" id="scope"><h2>Що змінилось в обсязі релізів за тиждень</h2><div id="scopebox"></div></section>
 <section class="span2" id="decs"><h2>Рішення агентів без вашого схвалення <span class="chip idle" id="decwhen"></span></h2><div id="decbox"></div></section>
+<section class="span2" id="batch"><details class="fold" id="batchfold"><summary><h2>Аркуш перегляду партії</h2><span class="foldsum" id="batchwhen"></span></summary><div id="batchbox"></div></details></section>
 <section class="span2" id="news"><h2>Що нового в продукті за тиждень <span class="chip idle" id="newswhen"></span></h2><div id="newsbox"></div></section>
 <dialog id="shotdlg" aria-labelledby="sdpos"><div class="sd-top"><span id="sdpos"></span><button type="button" class="sd-x" id="sdclose" aria-label="Закрити">✕</button></div>
 <div class="sd-view"><button type="button" class="sd-nav" id="sdprev" aria-label="Попередній знімок">‹</button><img id="sdimg" alt=""><button type="button" class="sd-nav" id="sdnext" aria-label="Наступний знімок">›</button></div>
@@ -287,7 +289,7 @@ a.tile.zero{opacity:.55}
 <h3>Чому були перепади</h3><ol class="why collapsed" id="why"></ol><button class="btn ghost" id="whymore" type="button">Показати всі</button>
 <div class="tiles" id="sptiles" style="margin-top:14px"></div>
 <div class="duo"><div><h3>Сторі-поінти за фактом, по тижнях ліміту</h3><div class="chart" id="wchart"><svg id="wsvg" role="img" aria-label="SP по тижнях"></svg><div class="tip" id="wtip"></div></div></div>
-<div><h3>Ціна 1 SP по тижнях, за видами витрат</h3><div class="chart" id="pchart"><svg id="psvg" role="img" aria-label="Ціна одного SP по днях"></svg><div class="tip" id="ptip"></div></div></div></div>
+<div><h3>Ціна 1 SP за фактом по тижнях, за видами витрат</h3><div class="chart" id="pchart"><svg id="psvg" role="img" aria-label="Ціна одного SP по днях"></svg><div class="tip" id="ptip"></div></div></div></div>
 <p class="note" id="spnote"></p></section>
 <section class="span2" id="quality"><h2>Якість</h2><div class="tiles" id="qualtiles"></div>
 <div class="duo"><div><h3>Раунди рецензії, PR за 14 днів</h3><div id="rounds"></div></div>
@@ -528,7 +530,7 @@ ${send("dec", { file: f.file, date: f.date, title: f.title.slice(0, 60), n: f.it
   const stOf = (i) => (i.state === "closed" ? `ведучий обробив ${date(i.closed)}` : i.comments ? `ведучий відповів — ${i.comments} ${plural(i.comments, "коментар", "коментарі", "коментарів")}` : i.n ? "ведучий ще не обробив" : "чекає обробки") + (i.n ? ` · ${go(`${GH}/issues/${i.n}`, `#${i.n}`, true)}` : "");
   window.markAnswers = (list) => {
     if (list) live = list;
-    window.reQ?.(); window.reFocus?.(); // every count and list of what is waiting follows the answers at once
+    window.reQ?.(); window.reFocus?.(); window.reBatch?.(); // every count and list of what is waiting follows the answers at once
     const by = {}; for (const i of known().sort((a, b) => a.created.localeCompare(b.created))) for (const k of i.keys) by[k] = i;
     // an answer: a status line before the form, which hides; a request to clarify: its own line, the form stays open
     document.querySelectorAll("[data-key], [data-ask]").forEach((el) => {
@@ -656,6 +658,47 @@ let ownerApi = null; // the API call with the owner's key, if this browser has o
     }
   });
   box();
+}
+
+// ---------- B2: the batch review sheet (owner decision Q-073 «а»: one batch, an «ОК» on each board) ----------
+// «ОК» and «дефект» are prefilled `owner-answer` issues (the existing mechanism, no token and no write to the repository);
+// a defect names the register item, its board and its snapshots. The key `batch:<batch>:<item>` marks the item answered.
+{
+  const B = D.batch, SNAP = `https://raw.githubusercontent.com/${REPO}/`;
+  const snap = (u) => typeof u === "string" && u.startsWith(SNAP) && !/["'<>\s]/.test(u) ? u : null;
+  const key = (x) => `batch:${B.batch}:${x.id}`;
+  const issueUrl = (x, verdict, comment) => { const k = key(x), shots = [["до", snap(x.before)], ["після", snap(x.after)]].filter((s) => s[1]);
+    const lines = [`<!-- owner-key: ${k} -->`, `<!-- owner-answer batch ${B.batch} ${x.id} ${verdict} -->`, `**Партія ${B.batch}, пункт ${x.id}:** ${x.title}`, ...(x.board ? [`**Дошка:** ${x.board}`] : []),
+      ...shots.map((s) => `**Знімок «${s[0]}»:** ${s[1]}`), "", `**Відповідь:** ${verdict === "ok" ? "ОК" : "дефект"}`, "", `**Коментар:** ${comment || "—"}`, "", `_Надіслано з дашборда, дані на ${D.asOf.slice(0, 10)}._`];
+    return `${GH}/issues/new?${new URLSearchParams({ title: `${verdict === "ok" ? "ОК" : "Дефект"}: партія ${B.batch}, ${x.id} — ${x.title}`.slice(0, 120), body: lines.join("\n"), labels: "owner-answer" })}`; };
+  const shots = !!B?.items?.some((x) => snap(x.before) || snap(x.after));
+  const fig = (u, cap) => { const s = snap(u); return `<figure>${s ? `<a href="${esc(s)}" target="_blank" rel="noopener"><img src="${esc(s)}" alt="${esc(cap)}" loading="lazy"></a>` : `<p class="note">${esc(cap)}: знімка немає</p>`}<figcaption>${esc(cap)}</figcaption></figure>`; };
+  const draw = () => {
+    let html;
+    if (!B || !B.items.length) { $("batchwhen").textContent = "немає партії"; html = `<p>Реєстр партії порожній: ще нема пунктів для перегляду.</p>`; }
+    else {
+    const done = answeredKeys(), left = B.items.filter((x) => !done.has(key(x))).length;
+    $("batchwhen").textContent = `партія ${B.batch} · ${left} з ${B.items.length} чекає вашого «ОК»${shots ? "" : " · знімків до/після ще немає"}`;
+    html = `<p class="note">Кожен пункт реєстру партії: знімки до й після, «ОК» або «дефект» з коментарем. «Дефект» створює issue з прив’язкою до пункту й знімка. Пункт без дошки показується без знімків.</p><div class="bsheet">`
+      + B.items.map((x, i) => { const sent = done.has(key(x));
+        return `<div class="bitem" data-i="${i}"><h3>${esc(x.id)} · ${esc(x.title)} <span class="chip ${x.open ? "idle" : "good"}">${esc(x.status)}</span>${sent ? ` <span class="chip now">надіслано</span>` : ""}</h3>`
+          + `${x.board ? `<small>${esc(x.board)}</small>` : `<small>без дошки</small>`}${x.link ? ` <small>PR: ${esc(x.link)}</small>` : ""}`
+          + `<div class="bpair">${fig(x.before, "До")}${fig(x.after, "Після")}</div>`
+          + `<label>Коментар<textarea maxlength="2000" aria-label="Коментар до ${esc(x.id)}"></textarea></label><p class="bmsg" role="status"></p>`
+          + `<div class="act"><a class="btn" href="#" data-v="ok">ОК</a> <a class="btn ghost" href="#" data-v="defect">Дефект</a></div></div>`; }).join("") + `</div>`; }
+    $("batchbox").innerHTML = html;
+  };
+  // Folded while no item has a snapshot (owner, 2026-12-12): without «до / після» there is nothing to approve yet. Only the first draw
+  // decides, so a redraw after an answer does not close a sheet the owner opened.
+  $("batchfold").open = shots;
+  draw();
+  $("batchbox").addEventListener("click", (e) => { const a = e.target.closest("a[data-v]"); if (!a || !B) return; e.preventDefault();
+    const box = a.closest(".bitem"), x = B.items[Number(box.dataset.i)], c = box.querySelector("textarea").value.trim();
+    if (!x) return;
+    if (a.dataset.v === "defect" && !c) { box.querySelector(".bmsg").textContent = "Опишіть дефект у коментарі."; return; }
+    box.querySelector(".bmsg").textContent = "";
+    window.open(issueUrl(x, a.dataset.v, c), "_blank", "noopener"); });
+  window.reBatch = draw;
 }
 
 // ---------- what is new in the product: screenshots committed this week ----------
@@ -855,7 +898,7 @@ ${feats(X.poc, "Найбільші зміни в PoC")}
 <div class="tile"><span>Ємність тижня</span><b>≈${money(L.cap)}</b><small>за цінами API; з ${L.snapshots} ${plural(L.snapshots, "знімка", "знімків", "знімків")} ліміту</small></div>
 <div class="tile"><span>Лишилось до скидання</span><b>≈${money(Math.max(0, L.cap - L.usedEst))}</b><small>≈${fmt(Math.max(0, L.cap - L.usedEst) / P.mid)} оцінених SP</small></div>
 <div class="tile"><span>Тиждень ліміту дає</span><b>≈${fmt(L.spPerWeek.mid)} SP</b><small>оцінених SP плану; діапазон ${fmt(L.spPerWeek.lo)}–${fmt(L.spPerWeek.hi)}</small></div>
-<div class="tile"><span>Ціна оціненого SP</span><b>${money(P.mid)}</b><small>з ведучим, процесами, дефектами; ${money(P.lo)}–${money(P.hi)}</small></div>`;
+<div class="tile"><span>Ціна оціненого SP</span><b>${money(P.mid)}</b><small>${money(RP.factPrice)} за SP за фактом × ${fmt(RP.factVsEst, 2)} (факт більший за оцінку); ${money(P.lo)}–${money(P.hi)}</small></div>`;
   // forecast history: the point closest to a week ago (one point a day, kept by the build)
   { const H7 = D.fcHistory ?? [], wk = Date.parse(D.asOf) - 7 * DMS, today = D.asOf.slice(0, 10);
     const old = [...H7].reverse().find((h) => Date.parse(h.date) <= wk) ?? H7.find((h) => h.date !== today);
@@ -885,7 +928,7 @@ ${ws.length > 1 ? `<p class="note">По тижнях: ${ws.map((w) => `${date(w.
 ${E.worst.length ? `<p class="note">Найбільші промахи за 2 тижні: ${E.worst.map((c) => `<a href="${GH}/pull/${c.n}" target="_blank" rel="noopener">#${c.n}</a> ${c.est}→${c.fact} SP`).join(" · ")}</p>` : ""}
 <p class="note">Факт — SP за рядками коду PR (без згенерованого); план — SP з рядка хвилі. Перевірка, чи справджуються дати релізів, з'явиться, коли назбирається історія прогнозу.</p>`;
   }
-  $("limnote").innerHTML = `Як рахується. <b>Ємність тижня</b> — скільки коштували (за цінами API) сесії від скидання до знімка ліміту, поділене на відсоток у знімку. <b>Прогноз</b> — релізи по черзі з <code>releases.md</code>: поточний — SP, що лишились у його рядках, наступні — орієнтир SP; × ціна оціненого SP = долари; долари кладуться в залишок цього тижня, далі — по повному тижню ліміту. Точка — тиждень, коли реліз закінчиться за середньою ціною; смуга — від найдешевшого до найдорожчого з останніх тижнів. Не враховано: простій через ваші питання, релізи без оцінки SP (пунктир), роботу поза планом понад звичну частку. <b>Слабке місце:</b> ${L.snapshots} ${plural(L.snapshots, "знімок", "знімки", "знімків")} ліміту (${L.snapshot.weeklyUsedPct}% на ${dt(L.snapshot.at)}, оцінка власника) і ціна SP з ${RP.days.length} ${plural(RP.days.length, "дня", "днів", "днів")} — див. «Наскільки можна вірити цифрам».`;
+  $("limnote").innerHTML = `Як рахується. <b>Ємність тижня</b> — скільки коштували (за цінами API) сесії від скидання до знімка ліміту, поділене на відсоток у знімку. <b>Прогноз</b> — релізи по черзі з <code>releases.md</code>: поточний — SP, що лишились у його рядках, наступні — орієнтир SP; × ціна оціненого SP = долари; долари кладуться в залишок цього тижня, далі — по повному тижню ліміту. Точка — тиждень, коли реліз закінчиться за середньою ціною; смуга — від найдешевшого до найдорожчого з останніх тижнів. Не враховано: простій через ваші питання, релізи без оцінки SP (пунктир), роботу поза планом понад звичну частку. <b>Слабке місце:</b> ${L.snapshots} ${plural(L.snapshots, "знімок", "знімки", "знімків")} ліміту (${L.snapshot.weeklyUsedPct}% на ${dt(L.snapshot.at)}, оцінка власника) — див. «Наскільки можна вірити цифрам».`;
 }
 
 // ---------- questions ----------
@@ -1124,7 +1167,7 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
   const lastFull = WK.filter((w) => !w.current).at(-1);
   $("sptiles").innerHTML = `
 <div class="tile"><span>SP за останній повний тиждень</span><b>${fmt(lastFull.sp)}</b><small>з ${date(lastFull.start)} · ${lastFull.prs} PR</small></div>
-<div class="tile"><span>Ціна 1 SP — середня</span><b>$${fmt(prUsd / prSp, 2)}</b><small>усі витрати ÷ SP, дні з записаною сумою</small></div>
+<div class="tile"><span>Ціна 1 SP за фактом — середня</span><b>$${fmt(prUsd / prSp, 2)}</b><small>усі витрати ÷ SP за фактом, за весь час (дні з записаною сумою)</small></div>
 <div class="tile"><span>Оцінка проти факту</span><b>${acc.fact >= acc.est ? "+" : "−"}${Math.round(Math.abs(acc.fact / acc.est - 1) * 100)}%</b><small>факт ${acc.fact} SP проти оцінки ${acc.est} · ${acc.n} PR</small></div>`;
   const all = () => { draw(); drawW(); drawP(); };
   all();
@@ -1184,7 +1227,7 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
     const accept = `<div class="ph"><h4>Приймання і тег ${chip(r.status === "done" ? "done" : accSt === "active" && r.status !== "planned" ? "active" : "todo")}</h4><ul>${tick(acc.scen > 0, acc.scen ? `сценаріїв приймання в картці: ${acc.scen}` : "сценарії — у картці релізу")}${acc.rows.map((x) => tick(x.closed, `${esc(x.title.replace(/^[A-Z, -]+\d*:\s*/, ""))} <small>${esc(x.wave.replace("Хвиля ", "х"))} №${esc(x.row)}</small>`)).join("")}${tick(false, "приймання власником")}${tick(acc.tag, `тег <code>release-${esc(r.key)}</code>`)}</ul></div>`;
     return `<li class="${r.status === "active" ? "cur" : ""}"><details><summary><span class="n">${r.n}</span><span class="nm">${esc(r.name)}<small title="${esc(r.scope)}">${esc(r.scope)}</small></span>${meta}<span class="st">${q}<span class="chip ${c}">${l}</span></span>${fcl(r)}</summary><div class="phs">${prep}${dev}${cond}${accept}</div></details></li>`;
   }).join("");
-  $("relnote").innerHTML = `Як рахується орієнтир. Де в <code>docs/plans/releases.md</code> немає SP — ≈ пунктів × ${(RP.accRatio ?? 0).toFixed(2).replace(".", ",")} (співвідношення SP/пунктів релізів, де в плані є і те, і те), округлено до 5; це грубо. ≈$ = SP × ${"$" + (RP.priceEst ?? 0).toFixed(2).replace(".", ",")} — повна ціна одного <i>оціненого</i> SP (з ведучим, процесами й дефектами) за ${RP.days.length} ${plural(RP.days.length, "день", "дні", "днів")} з оцінками; фактичні SP виходять у середньому в ${(RP.factVsEst ?? 0).toFixed(2).replace(".", ",")} раза більшими за оцінку. Рядки хвиль позначено закритими за журналом і рядком «Рядок плану» в описі PR; рядки хвиль PoC (poc-wave-N) вважаються закритими: вони велися до журналу.`;
+  $("relnote").innerHTML = `Як рахується орієнтир. Де в <code>docs/plans/releases.md</code> немає SP — ≈ пунктів × ${(RP.accRatio ?? 0).toFixed(2).replace(".", ",")} (співвідношення SP/пунктів релізів, де в плані є і те, і те), округлено до 5; це грубо. ≈$ = SP × ${"$" + (RP.priceEst ?? 0).toFixed(2).replace(".", ",")} — повна ціна одного <i>оціненого</i> SP (з ведучим, процесами й дефектами): ціна SP за фактом ($${(RP.factPrice ?? 0).toFixed(2).replace(".", ",")}, медіана ${RP.weeks} ${plural(RP.weeks, "тижня", "тижнів", "тижнів")} ліміту, усі злиті PR) × ${(RP.factVsEst ?? 0).toFixed(2).replace(".", ",")}, бо фактичні SP виходять у середньому у стільки разів більшими за оцінку. Рядки хвиль позначено закритими за журналом і рядком «Рядок плану» в описі PR; рядки хвиль PoC (poc-wave-N) вважаються закритими: вони велися до журналу.`;
 }
 
 // ---------- cloud ----------
@@ -1245,7 +1288,7 @@ $("risksum").textContent = String(D.risks.defects ?? "").split(" — ")[0] + (D.
     row(ageH > 24 ? ["bad", "застаріло"] : ["good", "свіжі"], `Сторінку зібрано ${dt(D.asOf)}`, `збирання в CI після кожного злиття в main`),
     row(q.ledgerLagH > 12 ? ["warn", `${fmt(q.ledgerLagH)} год`] : ["good", `${fmt(q.ledgerLagH)} год`], `Журнал сесій <a href="${GH}/issues/180">#180</a> записано до ${dt(L.recordedUntil)}`, `витрати після цього — оцінка за середньою (≈$${fmt(L.perDay)}/день)${q.gaps7 ? `; сесій без суми за 7 днів: ${q.gaps7} з ${q.sessions7}` : ""}`),
     row(q.snapshots < 3 ? ["warn", `${q.snapshots} ${plural(q.snapshots, "знімок", "знімки", "знімків")}`] : ["good", `${q.snapshots}`], `Знімки тижневого ліміту`, `останній ${fmt(q.snapshotAgeD, 1)} дн. тому: ${L.snapshot.weeklyUsedPct}% (${esc(L.snapshot.note ?? "")}). На ньому — ємність тижня і весь прогноз. Знімок раз на день-два зробить прогноз надійним.`),
-    row(RP.days.length < 3 ? ["warn", `${RP.days.length} ${plural(RP.days.length, "день", "дні", "днів")}`] : ["good", `${RP.days.length} днів`], `Ціна оціненого SP`, `рахується лише за дні, де більшість PR мають оцінку SP у журналі; діапазон прогнозу взято з розкиду ціни по тижнях`),
+    row(RP.weeks < 3 ? ["warn", `${RP.weeks} ${plural(RP.weeks, "тиждень", "тижні", "тижнів")}`] : ["good", `${RP.weeks} ${plural(RP.weeks, "тиждень", "тижні", "тижнів")}`], `Ціна оціненого SP`, `ціна SP за фактом усіх злитих PR (медіана повних тижнів ліміту) × у скільки разів факт більший за оцінку; діапазон прогнозу — найдешевший і найдорожчий тиждень`),
     row(k.of && k.n / k.of < 0.5 ? ["bad", `${k.n} з ${k.of}`] : ["good", `${k.n} з ${k.of}`], `Рядок «Вид роботи:» в описі PR, 14 днів`, `з 7 грудня рядок обов'язковий (перевірка опису PR не пропускає PR без нього), тож частка зростатиме, поки старші PR виходять із 14-денного вікна. PR без рядка віднесено до розробки, процесів чи дефектів за назвою й мітками.`),
   ].join("");
 }

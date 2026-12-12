@@ -3,8 +3,9 @@
 // tests, how it was tested, and whether sensitive areas are touched.
 import fs from 'node:fs';
 import path from 'node:path';
+import { decisionProblems } from './decision-lines.mjs';
 import { dependencyProblems } from './dependencies.mjs';
-import { isFingerprintFile } from './paths.mjs';
+import { isFingerprintFile, OWNER_DECISION_LABEL, ownerDecisionFiles } from './paths.mjs';
 import { spProblems } from './sp-line.mjs';
 import { workKindProblems } from './work-kind.mjs';
 
@@ -59,10 +60,12 @@ const ticked = (line) => /^\s*[-*]\s+\[[xX]\]/.test(line);
  * Check a PR's title and body.
  * @param {{ title: string, body: string, ids: Set<string>, sensitive?: { sensitive: boolean, categories: string[] }, files?: { filename: string, previous_filename?: string }[] }} pr
  *   `files`: the PR's changed files (as the API lists them, with `patch`); without them the fingerprint and the
- *   dependency rules are not applied; `filesTruncated`: the API listed fewer files than the PR has
+ *   dependency rules are not applied; `filesTruncated`: the API listed fewer files than the PR has;
+ *   `labels`: label names (the `owner-decision` rule also fires on `files` that give the label);
+ *   `reviewIds`: ids of the reviews on the PR (strings); without them a «Технічне рішення» line is checked for format only
  * @returns {string[]} problems; empty when the description is fine
  */
-export function checkDescription({ title, body, ids, sensitive, files, filesTruncated = false }) {
+export function checkDescription({ title, body, ids, sensitive, files, filesTruncated = false, labels, reviewIds }) {
   const problems = [];
   const m = TITLE_ID.exec(title ?? '');
   if (!m) {
@@ -117,6 +120,9 @@ export function checkDescription({ title, body, ids, sensitive, files, filesTrun
   problems.push(...spProblems(body).problems);
   // Owner decision 2026-12-07: one «Вид роботи:» line in every PR body.
   problems.push(...workKindProblems(body));
+  // Owner decision 2026-12-11: `owner-decision` needs the owner's line; a technical decision cites the approving review.
+  const ownerDecision = Boolean(labels?.includes(OWNER_DECISION_LABEL)) || (files ? ownerDecisionFiles(files).length > 0 : false);
+  problems.push(...decisionProblems(body, { ownerDecision, reviewIds }));
   return problems;
 }
 

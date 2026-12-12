@@ -363,7 +363,8 @@
       "id": "ceiling-file-size",
       "title": "Import technical ceiling: file size",
       "allowed": [
-        "25 MB"
+        "25 MB",
+        "100 MB"
       ],
       "sources": [
         "IMP-01 FR 13",
@@ -379,7 +380,8 @@
       "id": "ceiling-rows",
       "title": "Import technical ceiling: rows per file",
       "allowed": [
-        "20 000 rows"
+        "20 000 rows",
+        "100 000 rows"
       ],
       "sources": [
         "IMP-01 FR 13",
@@ -395,7 +397,8 @@
       "id": "ceiling-parse-time",
       "title": "Import technical ceiling: parse time per file",
       "allowed": [
-        "60 s"
+        "60 s",
+        "10 min"
       ],
       "sources": [
         "IMP-01 FR 13",
@@ -403,7 +406,7 @@
       ],
       "patterns": [
         "(?<v>\\d+)\\s*(?<u>хв[\\p{L}]*|год[\\p{L}]*|с(?![\\p{L}])|сек[\\p{L}]*)\\s+на\\s+розбір\\s+файлу",
-        "розбір\\S*\\s+файлу\\s+до\\s+(?<v>\\d+)\\s*(?<u>хв[\\p{L}]*|год[\\p{L}]*|с(?![\\p{L}])|сек[\\p{L}]*)",
+        "розбір\\S*\\s+(?:одного\\s+)?файлу\\s+до\\s+(?<v>\\d+)\\s*(?<u>хв[\\p{L}]*|год[\\p{L}]*|с(?![\\p{L}])|сек[\\p{L}]*)",
         "стел\\S*\\s+розбору\\s+(?<v>\\d+)\\s*(?<u>хв[\\p{L}]*|год[\\p{L}]*|с(?![\\p{L}])|сек[\\p{L}]*)"
       ]
     },

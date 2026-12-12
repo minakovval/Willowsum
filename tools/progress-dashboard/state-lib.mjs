@@ -131,6 +131,8 @@ export function parseWave(text, file, match) {
   const head = text.split('\n## ')[0];
   const fromHead = new Set(releaseKeysIn(head, match));
   const waveRel = fromHead.size === 1 ? [...fromHead][0] : null;
+  // «# Хвиля 8: план PR (реліз main-flows …)»: the title's release holds for every row, unless its part heading names another.
+  const titleRel = match.explicit(text.match(/^# [^\n]*\(реліз ([^\n]*)\)/mu)?.[1] ?? '');
   const waits = new Set();
   for (const m of text.matchAll(/Питання власнику[^\n]*?рядки ([\d,\s–-]+?) чекають( B0)?/gu)) {
     for (const part of m[1].split(',')) { const [a, b] = part.trim().split(/[–-]/).map(Number); for (let i = a; i <= (b || a); i++) waits.add(String(i)); }
@@ -138,29 +140,64 @@ export function parseWave(text, file, match) {
   }
   const rows = [];
   let part = '';
+  let cols = LEGACY_COLS;
   for (const l of text.split('\n')) {
     const h = l.match(/^### [A-Z]\. (.+)/);
     if (h) { part = h[1]; continue; }
     const c = cells(l);
-    if (c.length !== 9 || !/^(\d+|[A-Z]\d)$/.test(c[0])) continue;
-    const rel = match.explicit(c[1]) ?? match.explicit(part) ?? match.byWord(part) ?? waveRel ?? match.byWord(c[1]) ?? 'poc';
-    rows.push({ file, row: c[0], title: clean(c[1]), part, note: c[2], sp: Number(c[6]) || 0, rel, phase: phaseOf(c[1]), waitsOwner: waits.has(c[0]) || /питання власнику/iu.test(c[2]) });
+    if (c[0] === '#') { cols = waveColumns(c); continue; }
+    if (!cols || c.length !== cols.width || !/^(\d+|[A-Z]\d)$/.test(c[0])) continue;
+    const note = cols.note.map((i) => c[i]).join(' · ');
+    const rel = (titleRel && (match.explicit(part) ?? titleRel)) ?? match.explicit(c[1]) ?? match.explicit(part) ?? match.byWord(part) ?? waveRel ?? match.byWord(c[1]) ?? 'poc';
+    rows.push({ file, row: c[0], title: clean(c[1]), part, note, sp: waveSp(c[cols.sp]), rel, phase: phaseOf(c[1]),
+      done: cols.status != null && /^злито(\s|$)/iu.test(c[cols.status]), waitsOwner: waits.has(c[0]) || /питання власнику/iu.test(note) });
   }
   return rows;
+}
+// The wave 3–6 layout `| # | PR | Що входить | Пункти | Клас | P10/P50/P90 | SP | Моделі | Ч |` (also a table with no header).
+const LEGACY_COLS = { width: 9, sp: 6, status: null, note: [2] };
+// Later waves name their columns: a row table has «SP…» and either «Статус» or the legacy layout.
+// Tables without them (PRs carried over, the end-of-wave report) are not plan rows.
+function waveColumns(head) {
+  const at = (re) => { const i = head.findIndex((x) => re.test(x)); return i < 0 ? null : i; };
+  const sp = at(/^SP\b/u);
+  const status = at(/^Статус$/u);
+  if (sp == null || sp < 2) return null;
+  if (status == null) return head.length === 9 && sp === 6 ? LEGACY_COLS : null;
+  const note = [at(/^Що входить$/u), status, at(/^Залежить від$/u)].filter((i) => i != null);
+  return { width: head.length, sp, status, note };
+}
+// A wave SP cell: «5», «5 (карт.)», «3 · 5 · 8» (P10 · P50 · P90 → P50), «2–3» (→ midpoint); anything else is 0.
+export function waveSp(cell) {
+  const t = String(cell ?? '').replace(/\([^)]*\)/g, '').trim();
+  const n = (x) => Number(x.trim().replace(',', '.'));
+  const three = t.split('·');
+  if (three.length === 3 && three.every((x) => /^\s*\d+([.,]\d+)?\s*$/.test(x))) return n(three[1]);
+  const range = t.match(/^(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)$/);
+  if (range) return (n(range[1]) + n(range[2])) / 2;
+  return /^\d+(?:[.,]\d+)?$/.test(t) ? n(t) : 0;
 }
 function releaseKeysIn(t, match) {
   return t.split(/\n/).map((l) => match.explicit(l)).filter(Boolean);
 }
 export const qIdsIn = (t) => t.match(/Q-\d{3}/g) ?? [];
 
-// SP cell of releases.md: a bare number, or «≈ A–B (…)» read as the midpoint of the range; anything else → null.
+// SP cell of releases.md: a bare number, «≈ A–B (…)» read as the midpoint of the range, or «≈ N (P10 … · P90 …)»
+// read as N (the P50); anything else → null. Only the leading number counts: the note in brackets never adds to it.
 export function parseSp(s) {
   const t = String(s ?? '').replace(/[\u00a0\u202f]/g, ' ').trim();
   if (/^\d+$/.test(t)) return Number(t);
-  const m = t.match(/^≈?\s*(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)/u);
+  const m = t.match(/^[≈~]?\s*(\d+(?:[.,]\d+)?)(?:\s*[–-]\s*(\d+(?:[.,]\d+)?))?(?=\s*(?:\(|$))/u);
   if (!m) return null;
-  const [a, b] = [m[1], m[2]].map((x) => Number(x.replace(',', '.')));
+  const [a, b] = [m[1], m[2] ?? m[1]].map((x) => Number(x.replace(',', '.')));
   return (a + b) / 2;
+}
+// Items cell of releases.md («~390», «≈ 350 (орієнтир: 175 нових AC …)», «1 вимога (DS-24)»): the first number only,
+// with a space as a thousands separator («1 200»); no number → null. Gluing every digit of the cell together made
+// «≈ 350 (… 175 …)» read as 350 175 items (owner, 2026-12-11: «250 695 SP перед ним у черзі»).
+export function parseCount(s) {
+  const m = String(s ?? '').replace(/[\u00a0\u202f]/g, ' ').match(/\d{1,3}(?: \d{3})+(?!\d)|\d+/u);
+  return m ? Number(m[0].replace(/ /g, '')) || null : null;
 }
 // Rows of the release card's «Рядки наперед» table (# / Рядок / PR / SP): dev rows for a release that has no wave
 // rows. «не робимо» and «не оцінено» rows do not count. A row is closed by a merged PR whose title starts with
@@ -375,11 +412,22 @@ export function usdBetween(sessions, a, b) {
 // Snapshots taken under 10 % into the week are too noisy and are skipped; the median of the rest is used.
 export function limitCapacity(sessions, snaps) {
   const caps = snaps.filter((s) => s.weeklyUsedPct >= 10).map((s) => {
+    // `resetAt` may be a reset before the reading (the dashboard copies the file's last one): the week is the one the reading falls in.
     let reset = Date.parse(s.resetAt);
     while (reset - 7 * DAY >= Date.parse(s.at)) reset -= 7 * DAY;
+    while (reset < Date.parse(s.at)) reset += 7 * DAY;
     return usdBetween(sessions, reset - 7 * DAY, Date.parse(s.at)) / (s.weeklyUsedPct / 100);
   }).filter((x) => x > 0).sort((x, y) => x - y);
   return caps.length ? caps[Math.floor(caps.length / 2)] : null;
+}
+// Price of one estimated SP from the actual SP of every merged PR (owner, 2026-12-12: SP for all PRs, not the few with an estimate):
+// the median weekly price of one actual SP over finished weeks (the first, start-up week left out) × how much larger actual SP come out than estimates.
+// lo/hi: the cheapest and dearest of those weeks.
+export function estSpPrice(weeks, factVsEst) {
+  const ps = weeks.filter((w) => !w.current && w.perSp).slice(1).map((w) => w.perSp).sort((x, y) => x - y);
+  if (!ps.length) return null;
+  const k = factVsEst > 0 ? factVsEst : 1, fact = ps[Math.floor(ps.length / 2)];
+  return { mid: fact * k, lo: ps[0] * k, hi: ps.at(-1) * k, fact, weeks: ps.length, factVsEst: k };
 }
 // Releases in order → the limit week each one ends in, for a low, a middle and a high price of one estimated SP.
 // `left` is this week's limit still unspent ($); `weekEnds` the reset times (ms) from the next one on.
@@ -585,7 +633,7 @@ export function estimateAccuracy(prRecs, merged, weeks, now) {
 // Only these two levels are filtered: the fields inside a section (focus, questions, waste…) are published as built, so
 // a new nested field carrying free text needs the same review as a new top-level key.
 export const STATE_KEYS = ['schema', 'asOf', 'sha', 'repo', 'focus', 'runway', 'questions', 'actions', 'pocTag', 'current', 'releases', 'relPrice', 'cost', 'risks',
-  'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope'];
+  'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope', 'batch'];
 export const DAY_KEYS = ['day', 'gap', 'gaps', 'total', 'dev', 'lead', 'proc', 'fix', 'leadEst', 'prs', 'sp', 'spF', 'priced', 'why', 'whyNotes'];
 export function publicState(s) {
   const extra = Object.keys(s).filter((k) => !STATE_KEYS.includes(k));
@@ -660,4 +708,33 @@ export function journalSessions(records, afterDay, cost, until) {
     name: `журнал ${d}`, start: new Date(`${d}T00:00:00Z`), end: d === last ? new Date(+until) : new Date(`${d}T23:59:00Z`),
     tok: x.tok / 1e6, usd: x.usd, leadShare: x.usd > 0 ? x.lead / x.usd : null,
     note: `з docs/metrics/token-report.jsonl: ${x.prs} PR${x.lead ? ', ведучий' : ''}` }));
+}
+
+// ---------- B2 (docs/plans/release-ui-base.md): the batch review sheet ----------
+// The owner reviews a batch of design changes on the page (owner decision Q-073 «а», 2026-12-11: one batch, an «ОК» on each
+// board). `register` is the B1 register (`loadRegister` of tools/screenshots/batch-register-lib.mjs), `shots` the optional
+// `items.<board file>.before|after` of the batch's register.json: addresses of the approved and the new snapshot. A snapshot
+// is published only as an https address inside this repository's raw.githubusercontent.com; anything else becomes null
+// (the page never puts an untrusted address into `src`). No register (a missing or unusable batch) -> null.
+export const RAW_HOST = 'https://raw.githubusercontent.com/';
+export function snapshotUrl(v, repo) {
+  if (typeof v !== 'string' || v.length > 300 || /[\s"'<>\\]/u.test(v)) return null;
+  let u;
+  try { u = new URL(v); } catch { return null; }
+  return u.protocol === 'https:' && u.hostname === 'raw.githubusercontent.com' && !u.username && !u.search && !u.hash && u.pathname.startsWith(`/${repo}/`) && !u.pathname.includes('..') ? u.href : null;
+}
+export function batchSheet(register, shots = {}, repo = 'minakovval/Willowsum') {
+  if (!register || !Array.isArray(register.items)) return null;
+  const items = register.items.map((x) => {
+    const s = (x.board && shots?.[String(x.board).split('/').pop()]) || {};
+    return { id: x.id, title: x.title, kind: x.kind, board: x.board ?? null, status: x.status, link: x.link ?? null, open: !!x.open,
+      before: snapshotUrl(s.before, repo), after: snapshotUrl(s.after, repo) };
+  });
+  return { batch: register.batch, counts: { items: items.length, open: items.filter((x) => x.open).length, rules: register.counts?.rules ?? 0, rulesNotUpdated: register.counts?.rulesNotUpdated ?? 0 }, items };
+}
+// The batch to show: the newest folder of design/canvas-proposals with at least one register item, or the one named.
+export function pickBatch(names, tryLoad, want = null) {
+  const cand = want ? [want] : names.filter((n) => /^\d{4}-\d{2}-\d{2}$/u.test(n)).sort().reverse();
+  for (const n of cand) { const r = tryLoad(n); if (r?.items?.length) return r; }
+  return null;
 }

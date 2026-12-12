@@ -1,4 +1,4 @@
-// Створено: 2026-11-27 · Оновлено: 2026-12-04
+// Створено: 2026-11-27 · Оновлено: 2026-12-11
 // Step 6 of the lead's merge checklist as one tool (owner, 2026-11-27, process review 35, item 2): one line per
 // condition and a final READY / NOT READY. REST only, through `gh api` (GraphQL is blocked). `gh` is injected so
 // the tests feed canned answers. `evaluate` writes nothing to GitHub; `syncConfirm` (`--sync-confirm`, process
@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { hasOwnerDecisionLine } from './decision-lines.mjs';
 import { STOP_LINE, prose, verdictOf } from './daily.mjs';
 import { classifyFiles } from './paths.mjs';
 import { mainMergesOnly, realGit, sensitiveSync, unchanged } from './sync-confirm.mjs';
@@ -53,24 +54,91 @@ export async function checkRuns(gh, sha) {
 }
 
 /**
+ * sec1563: the workflow run behind each check suite on `sha` → `{ path, created }` (the workflow file and the time of
+ * the event that started it; a re-run keeps both). Check runs carry no workflow, so `ciVerdict` needs this map to tell
+ * two runs of one job from two jobs with one name in different workflows, and to order runs by event, not by attempt.
+ */
+export async function workflowRuns(gh, sha) {
+  const pages = JSON.parse(await gh([`repos/{owner}/{repo}/actions/runs?head_sha=${sha}&per_page=100`, '--paginate', '--slurp']));
+  const m = new Map();
+  const prs = new Map();
+  for (const w of pages.flatMap((p) => p?.workflow_runs ?? [])) {
+    // sec1563 r2: `source` = event + head repository + head branch, so a run of another PR on the same commit (a fork,
+    // another branch) never replaces a run of this PR; any part missing → no source → nothing replaced.
+    const repo = w.head_repository?.id;
+    let source = typeof w.event === 'string' && repo != null && typeof w.head_branch === 'string' ? `${w.event}|${repo}|${w.head_branch}` : undefined;
+    // sec1563 r3: a second PR from the same head branch (another base; anyone may open one on a public repo) has the
+    // same source, so a PR event's source counts only while exactly one PR of this repo has that head.
+    if (source !== undefined && w.event.startsWith('pull_request')) {
+      const login = w.head_repository?.owner?.login;
+      const key = `${repo}|${w.head_branch}`;
+      if (typeof login !== 'string') source = undefined;
+      else {
+        if (!prs.has(key)) prs.set(key, await headPullCount(gh, login, w.head_branch, repo));
+        if (prs.get(key) !== 1) source = undefined;
+      }
+    }
+    if (w.check_suite_id != null && typeof w.path === 'string' && w.head_sha === sha) m.set(w.check_suite_id, { path: w.path, source, created: Date.parse(w.created_at ?? '') });
+  }
+  return m;
+}
+
+/** sec1563 r3: PRs of this repo (any state) whose head is `login:branch` in repository `repo`; NaN when the answer has any other head. */
+async function headPullCount(gh, login, branch, repo) {
+  const pages = JSON.parse(await gh([`repos/{owner}/{repo}/pulls?state=all&per_page=100&head=${encodeURIComponent(`${login}:${branch}`)}`, '--paginate', '--slurp']));
+  const list = pages.flat();
+  return list.every((p) => p?.head?.ref === branch && p?.head?.repo?.id === repo) ? list.length : NaN;
+}
+
+/** `ciVerdict` on `sha`; with an opt-in it first reads the workflow runs (on error: none, so nothing is replaced). */
+export async function ciOn(gh, sha, ciOptions = {}) {
+  const runs = await checkRuns(gh, sha);
+  let workflows = new Map();
+  if (ciOptions.acceptSuperseded === true) {
+    try { workflows = await workflowRuns(gh, sha); } catch { workflows = new Map(); }
+  }
+  return ciVerdict(runs, sha, { ...ciOptions, workflows });
+}
+
+/** PRC-02: conclusions a later green run of the same check replaces; the jobs whose failure it never replaces (sec1027). */
+const SUPERSEDABLE = new Set(['failure', 'timed_out', 'cancelled']);
+export const SECURITY_JOBS = new Set(['secrets', 'security']);
+
+/**
  * CI on `sha`. With `acceptCancelled` (automerge only), a `cancelled` run of any job counts as passed when a run of
- * the same name and app on the same head succeeded and started later: a newer replacement. Every PR workflow with
+ * the same name and app on the same head succeeded and started later: a newer replacement. An older
+ * `failure` / `timed_out` / `cancelled` run of any job (security jobs: `cancelled` only, `SECURITY_JOBS`) is replaced by a
+ * later event's green run only with `acceptSuperseded` (PRC-02; off by default, no caller sets it yet; sec1575: `acceptCancelled` alone, which automerge
+ * passes, never turns it on). Every PR workflow with
  * `concurrency: cancel-in-progress` (pr-checks, pr-sensitive-label, pr-description)
  * cancels its older run when a newer one starts on the same head (#1019, #1024, #1025). A cancelled run without
  * such a twin, or with a start time missing on either run, stays red.
  */
-export function ciVerdict(runs, sha, { acceptCancelled = false } = {}) {
+export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded = false, workflows = new Map() } = {}) {
   if (runs.length === 0) return { done: false, ok: false, text: `CI: no check runs yet on ${short(sha)} (not finished)` };
   const open = runs.filter((r) => r.status !== 'completed');
   if (open.length) return { done: false, ok: false, text: `CI: ${open.length} of ${runs.length} check runs not completed on ${short(sha)} (${open.map((r) => r.name).join(', ')})` };
   const startedAt = (r) => (r.started_at ? Date.parse(r.started_at) : NaN);
   const newer = (o, r) => Number.isFinite(startedAt(o)) && Number.isFinite(startedAt(r)) && startedAt(o) > startedAt(r);
   const twin = (r) => acceptCancelled === true && r.conclusion === 'cancelled' && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && newer(o, r));
-  const accepted = runs.filter(twin);
+  // PRC-02 (lead decision 2026-12-11): with `acceptSuperseded` only (sec1575), an older failure/timed_out/cancelled
+  // run is replaced by a later-started success of the same name and app on the same head (a re-run of an old PR-body
+  // event fails with the old body while the newest run is green). Security jobs (sec1027) stay red on failure/timed_out.
+  // sec1563: the replacing run must come from the same workflow file and a later event (the workflow run's created_at,
+  // which a re-run keeps): a re-run of an old event replays its old payload, and a job of another workflow may share the name.
+  const wf = (r) => (workflows instanceof Map ? workflows.get(r.check_suite?.id) : undefined);
+  const laterEvent = (o, r) => {
+    const a = wf(o);
+    const b = wf(r);
+    return !!a && !!b && a.path === b.path && typeof a.source === 'string' && a.source === b.source && Number.isFinite(a.created) && Number.isFinite(b.created) && a.created > b.created;
+  };
+  const supersede = (r) => acceptSuperseded === true && SUPERSEDABLE.has(r.conclusion) && (r.conclusion === 'cancelled' || !SECURITY_JOBS.has(r.name))
+    && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && laterEvent(o, r));
+  const accepted = runs.filter((r) => twin(r) || supersede(r));
   const bad = runs.filter((r) => r.conclusion !== 'success' && r.conclusion !== 'skipped' && !accepted.includes(r));
   if (bad.length) return { done: true, ok: false, text: `CI: not green on ${short(sha)}: ${bad.map((r) => `${r.name}=${r.conclusion}`).join(', ')}` };
   const skipped = runs.filter((r) => r.conclusion === 'skipped').length;
-  const extra = [skipped ? `${skipped} skipped` : '', accepted.length ? `cancelled ${accepted.map((r) => r.name).join(', ')} with a newer successful run of the same name` : ''].filter(Boolean).join('; ');
+  const extra = [skipped ? `${skipped} skipped` : '', accepted.length ? `${accepted.map((r) => `${r.conclusion} ${r.name}`).join(', ')} with a newer successful run of the same name` : ''].filter(Boolean).join('; ');
   return { done: true, ok: true, text: `CI: ${runs.length} check runs success/skipped on ${short(sha)}${extra ? ` (${extra})` : ''}` };
 }
 
@@ -266,7 +334,7 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
   const add = (ok, text) => lines.push({ ok, text });
   add(true, `head ${head}${sensitive ? ' (sensitive)' : ''}`);
 
-  const ci = ciVerdict(await checkRuns(gh, head), head, ciOptions);
+  const ci = await ciOn(gh, head, ciOptions);
   add(ci.ok, ci.text);
   const v = verdictLine(reviews, 'review', head);
   add(v.ok, v.text);
@@ -275,8 +343,8 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
     add(s.ok, s.text);
   }
   if (labels.includes('owner-decision')) {
-    const has = /^.*Рішення власника \(/m.test(pr.body ?? '');
-    add(has, has ? 'owner-decision: body has a «Рішення власника (» line (the decision log: lead checks)' : 'owner-decision: body has no «Рішення власника (» line');
+    const has = hasOwnerDecisionLine(pr.body);
+    add(has, has ? 'owner-decision: body has a «Рішення власника (YYYY-MM-DD): …» line (the decision log: lead checks)' : 'owner-decision: body has no «Рішення власника (» line (format: «Рішення власника (YYYY-MM-DD): …»)');
   }
   const state = await mergeState(gh, n, sleep);
   add(typeof state === 'string' && !['dirty', 'unknown', 'draft'].includes(state), `mergeable_state: ${state}${state === 'dirty' ? ' (conflict; CI does not run on it)' : state === 'unknown' ? ' (still unknown, ask again)' : ''}`);
@@ -341,7 +409,7 @@ export async function syncConfirm(n, { gh, git = realGit(ROOT), base = 'origin/m
   }
   const merges = mainMergesOnly(git, old, head, base);
   if (merges.length) return say(`not only mechanical merges of main since ${short(old)}: ${merges.join(' ')}; nothing posted (a reviewer agent confirms)`);
-  const ci = ciVerdict(await checkRuns(gh, head), head, ciOptions);
+  const ci = await ciOn(gh, head, ciOptions);
   if (!ci.ok) return say(`${ci.text}; nothing posted`);
   const same = unchanged(git, old, head, base);
   if (same !== 'unchanged') return say(`the PR's diff ${same} by the sync; nothing posted (a reviewer agent confirms)`);

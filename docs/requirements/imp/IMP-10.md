@@ -28,7 +28,7 @@
 - [лише PoC] Розширює: —
 - [лише PoC] Залежить від: IMP-06@PoC, IMP-07@PoC
 - [лише PoC v2] Розширює: IMP-10@PoC
-- [лише PoC v2] Залежить від: IMP-06@PoC v2, IMP-07@PoC
+- [лише PoC v2] Залежить від: IMP-06@PoC v2, IMP-07@main-flows
 - [PoC–PoC v2] Дизайн: —
 - [PoC–PoC v2] Спільні правила: П-10, П-24, П-25, П-26
 - [PoC–PoC v2] Сценарії: UC-IMP-27, UC-IMP-43, UC-IMP-44

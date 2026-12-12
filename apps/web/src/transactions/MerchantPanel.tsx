@@ -1,21 +1,18 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import type { ApiClient, paths } from "@willowsum/api-contract";
 import { useT } from "@willowsum/i18n";
-import { Button, Dialog, Field, Skeleton } from "@willowsum/ui";
+import { Dialog, Field, Skeleton } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 
 /**
  * FLW-41@PoC FR 1, FR 2 (BUD-14@PoC FR 2, FR 3) in S-047 «Деталь транзакції»: the merchant with its initials, «Оригінальний
- * опис: …» and the three actions that change the merchant for the space — «Перейменувати мерчанта», «Об'єднати з…»,
- * «Роз'єднати». The bank's description is never edited here. Texts: «Тексти» PocMoneyTxDetailTexts, section «Мерчант».
+ * опис: …» and the merge dialog; the actions «Об'єднати мерчанта з…» and «Роз'єднати» are items of «…» (E-4). The bank's description is never edited here. Texts: «Тексти» PocMoneyTxDetailTexts, section «Мерчант».
  */
 export type TxMerchant =
   paths["/v1/transactions/{transactionId}/merchant"]["get"]["responses"]["200"]["content"]["application/json"];
-type MerchantRow = NonNullable<TxMerchant["merchant"]>;
+export type MerchantRow = NonNullable<TxMerchant["merchant"]>;
 type Listed =
   paths["/v1/merchants"]["get"]["responses"]["200"]["content"]["application/json"]["items"][number];
-
-const NAME_MAX = 100;
 
 /** The merchant of the transaction as the space shows it; `null` while loading or when the flag is off or the read fails. */
 export function useTxMerchant(api: ApiClient, transactionId: string) {
@@ -36,140 +33,15 @@ export function useTxMerchant(api: ApiClient, transactionId: string) {
   return { data, reload };
 }
 
-/** «Оригінальний опис: …» and «Канал: …» under the name; the bank's text wraps, never clamps. */
-export function MerchantLines({ data }: { data: TxMerchant }) {
-  const t = useT();
-  return (
-    <>
-      {data.originalDescription ? (
-        <p className="ws-muted txd-bank-text">
-          {t("txDetail.merchant.original", { text: data.originalDescription })}
-        </p>
-      ) : null}
-      {data.channel ? (
-        <p className="ws-muted txd-bank-text">{t("txDetail.merchant.channel", { channel: data.channel })}</p>
-      ) : null}
-    </>
+/** «Роз’єднати» (BUD-14@PoC FR 3): the merchant that was joined to this one leaves it; `true` when the server did it. */
+export async function unmergeMerchant(api: ApiClient, joinedFromId: string): Promise<boolean> {
+  const o = await outcome(
+    api.POST("/v1/merchants/{merchantId}/unmerge", { params: { path: { merchantId: joinedFromId } } }),
   );
+  return o.ok;
 }
 
-type Open = "none" | "rename" | "merge";
-
-export function MerchantActions({ data, onChanged }: { data: TxMerchant; onChanged: () => void }) {
-  const t = useT();
-  const api = useAuthApi();
-  const [open, setOpen] = useState<Open>("none");
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const merchant = data.merchant;
-  if (!merchant) return null;
-
-  const unmerge = async () => {
-    if (busy || !data.joinedFrom) return;
-    setBusy(true);
-    setFailed(false);
-    const o = await outcome(
-      api.POST("/v1/merchants/{merchantId}/unmerge", {
-        params: { path: { merchantId: data.joinedFrom.id } },
-      }),
-    );
-    setBusy(false);
-    if (o.ok) onChanged();
-    else setFailed(true);
-  };
-  const done = () => {
-    setOpen("none");
-    onChanged();
-  };
-
-  return (
-    <>
-      <div className="txd-actions txd-attr-actions">
-        <Button label={t("txDetail.merchant.rename")} onClick={() => setOpen("rename")} />
-        <Button label={t("txDetail.merchant.merge")} onClick={() => setOpen("merge")} />
-        {data.joinedFrom ? (
-          <Button label={t("txDetail.merchant.unmerge")} loading={busy} onClick={() => void unmerge()} />
-        ) : null}
-      </div>
-      {failed ? (
-        <p className="txd-error" role="alert">
-          {t("txDetail.merchant.error")}
-        </p>
-      ) : null}
-      {open === "rename" ? (
-        <RenameDialog merchant={merchant} onClose={() => setOpen("none")} onDone={done} />
-      ) : null}
-      {open === "merge" ? (
-        <MergeDialog merchant={merchant} onClose={() => setOpen("none")} onDone={done} />
-      ) : null}
-    </>
-  );
-}
-
-function RenameDialog({
-  merchant,
-  onClose,
-  onDone,
-}: {
-  merchant: MerchantRow;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const t = useT();
-  const api = useAuthApi();
-  const [name, setName] = useState(merchant.name);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const trimmed = name.trim();
-  const invalid = trimmed === "" || [...trimmed].length > NAME_MAX || /[\r\n]/.test(trimmed);
-
-  const submit = async () => {
-    if (invalid) return setError(t("txDetail.merchant.rename.invalid"));
-    setBusy(true);
-    setError(null);
-    const o = await outcome(
-      api.PATCH("/v1/merchants/{merchantId}", {
-        params: { path: { merchantId: merchant.id } },
-        body: { name: trimmed },
-      }),
-    );
-    setBusy(false);
-    if (o.ok) onDone();
-    else setError(t("txDetail.merchant.error"));
-  };
-
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={t("txDetail.merchant.rename")}
-      text={t("txDetail.merchant.rename.text")}
-      closeLabel={t("shell.close")}
-      align="start"
-      busy={busy}
-      error={error ? <p>{error}</p> : undefined}
-      actions={[
-        { label: t("newTx.cancel"), onClick: onClose },
-        {
-          label: t("txDetail.merchant.save"),
-          variant: "primary",
-          busyLabel: t("txDetail.merchant.saving"),
-          onClick: () => void submit(),
-        },
-      ]}
-    >
-      <Field
-        label={t("txDetail.merchant.rename.field")}
-        required
-        value={name}
-        onChange={setName}
-        autoComplete="off"
-      />
-    </Dialog>
-  );
-}
-
-function MergeDialog({
+export function MergeDialog({
   merchant,
   onClose,
   onDone,

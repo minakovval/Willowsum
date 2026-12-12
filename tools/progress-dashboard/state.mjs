@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileKind, costOf as priceOf } from '../token-report/records.mjs';
 import * as L from './state-lib.mjs';
+import { loadRegister } from '../screenshots/batch-register-lib.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, x, i, all) => (x.startsWith('--') ? [...a, [x.slice(2), all[i + 1]]] : a), []));
 if (!args.out || !args.dashboard) { console.error('usage: state.mjs --dashboard <dashboard.json> --out <state.json>'); process.exit(2); }
@@ -82,7 +83,7 @@ for (const [file, kind, n] of waveFiles) {
   const created = sh('git', ['log', '--diff-filter=A', '--format=%as', '-1', '--', `docs/plans/${file}`]).trim();
   for (const w of L.parseWave(R(`docs/plans/${file}`), file, match)) {
     waveRows.push({ ...w, wave: `Хвиля ${n}`, created, rel: kind === 'poc-wave' ? 'poc' : w.rel,
-      closed: kind === 'poc-wave' || closedRows.has(`${file} ${w.row}`), needsOwner: w.waitsOwner || L.qIdsIn(w.note).some((q) => openQ.has(q)) });
+      closed: kind === 'poc-wave' || w.done || closedRows.has(`${file} ${w.row}`), needsOwner: w.waitsOwner || L.qIdsIn(w.note).some((q) => openQ.has(q)) });
   }
 }
 const hasCard = (key) => existsSync(`docs/plans/release-${key}.md`);
@@ -187,15 +188,12 @@ const merged7 = merged.filter((p) => now - new Date(p.merged_at) <= 7 * DAY).len
 // ---- releases by phase ----
 const relFact = {};
 for (const p of merged) { const k = L.planRowOf(p.body); const r = k ? waveRows.find((w) => `${w.file} ${w.row}` === k)?.rel ?? 'poc' : 'poc'; relFact[r] = (relFact[r] ?? 0) + p.spFact; }
-const numOf = (s) => Number(String(s).replace(/[^\d]/g, '')) || null;
+const numOf = L.parseCount;
 const sized = releases.filter((r) => r.key !== 'poc' && /^\d+$/.test(r.sp) && numOf(r.items));
 const accRatio = sized.length ? sized.reduce((a, r) => a + Number(r.sp), 0) / sized.reduce((a, r) => a + numOf(r.items), 0) : null;
-// loaded price of one estimated SP: all spending of fully recorded days where at least half the PRs carry an estimate
-const spFirst = Object.entries(prRecs.reduce((a, r) => ({ ...a, [r.at.slice(0, 10)]: (a[r.at.slice(0, 10)] ?? 0) + 1 }), {})).filter(([, n]) => n >= 5).map(([k]) => k).sort()[0] ?? '9999';
-const estDays = split.filter((d) => d.priced && d.day >= spFirst).map((d) => { const rs = prRecs.filter((r) => r.at.slice(0, 10) === d.day);
-  return { d, prs: rs.length, est: rs.reduce((a, r) => a + (r.sp?.sp ?? 0), 0), withSp: rs.filter((r) => r.sp?.sp).length }; }).filter((x) => x.prs && x.withSp / x.prs >= 0.5);
-const estSp = estDays.reduce((a, x) => a + x.est, 0);
-const priceEst = estSp ? estDays.reduce((a, x) => a + x.d.total, 0) / estSp : null;
+// loaded price of one estimated SP: the weekly price of actual SP (all merged PRs) × actual ÷ estimate
+const priceSp = L.estSpPrice(spend.weeks, accuracy.est ? accuracy.fact / accuracy.est : null);
+const priceEst = priceSp?.mid ?? null;
 const conds = L.releaseConditions(releasesMd, KEYS);
 for (const r of releases) {
   const rows = rowsOf(r.key), by = (ph) => rows.filter((w) => w.phase === ph);
@@ -227,11 +225,11 @@ const recTo = cost.recordedUntil ? Date.parse(cost.recordedUntil) : +now;
 const cap = L.limitCapacity(sessions, snaps.filter((x) => Date.parse(x.at) <= recTo));
 const usedRec = L.usdBetween(sessions, +lastReset, recTo);
 const rate = cost.usdPerDay7 / DAY;
-const usedEst = usedRec + rate * Math.max(0, +now - Math.max(recTo, +lastReset));
+// Not below the latest reading of this week: the session record lags behind what Claude shows.
+const readUsd = cap && Date.parse(limit.at) > +lastReset ? cap * limit.weeklyUsedPct / 100 : 0;
+const usedEst = Math.max(readUsd, usedRec + rate * Math.max(0, +now - Math.max(recTo, +lastReset)));
 const exhaustAt = cap && usedEst < cap ? +now + (cap - usedEst) / rate : cap ? +now : null;
-const wkPrice = spend.weeks.filter((w) => !w.current && w.perSp).slice(1).map((w) => w.perSp).sort((x, y) => x - y);
-const medP = wkPrice.length ? wkPrice[Math.floor(wkPrice.length / 2)] : null;
-const lo = priceEst && medP ? priceEst * (wkPrice[0] / medP) : priceEst, hi = priceEst && medP ? priceEst * (wkPrice.at(-1) / medP) : priceEst;
+const lo = priceSp?.lo ?? null, hi = priceSp?.hi ?? null;
 const ahead = releases.filter((r) => r.status !== 'done' && r.key !== 'poc').map((r) => ({ key: r.key, n: r.n, name: r.name, status: r.status,
   sp: r.key === current.key ? current.spTotal - current.spDone : r.est.sp, unknown: r.key !== current.key && r.est.sp == null }));
 const fc = L.limitForecast(ahead, { cap, left: Math.max(0, (cap ?? 0) - usedEst), price: priceEst, lo, hi, nextReset: reset });
@@ -347,6 +345,16 @@ const scope = (() => {
 const shots = sh('git', ['log', `--since=${new Date(+now - 7 * DAY).toISOString()}`, '--diff-filter=AM', '--name-only', '--format=@%cI%x09%s', '--', 'docs/validation/screenshots', 'docs/design', ':(exclude)docs/design/redesign-notes'])
   .split('\n@').map((b) => b.replace(/^@/u, '').trim()).filter(Boolean).map((b) => { const [head, ...files] = b.split('\n').filter(Boolean); const [at, subject] = head.split('\t');
     return { at, subject, pr: subject.match(/\(#(\d+)\)\s*$/u)?.[1] ?? null, files: files.filter((f) => /\.(png|jpe?g|webp)$/iu.test(f) && existsSync(f)) }; }).filter((x) => x.files.length);
+// ---- B2: the batch review sheet (the newest batch of design/canvas-proposals; --batch names another) ----
+const batch = (() => {
+  const dir = 'design/canvas-proposals';
+  const reg = (n) => { try { return loadRegister({ root: '.', batch: n }); } catch { return null; } };
+  const r = L.pickBatch(existsSync(dir) ? readdirSync(dir) : [], reg, args.batch ?? null);
+  if (!r) return null;
+  let shots = {};
+  try { shots = JSON.parse(R(`${dir}/${r.batch}/register.json`)).items ?? {}; } catch { /* no state file: no snapshots */ }
+  return L.batchSheet(r, shots, REPO);
+})();
 // ---- forecast history: one point a day, carried over from the previous state.json (--prev) ----
 let prev = null;
 try { prev = args.prev && existsSync(args.prev) ? JSON.parse(R(args.prev)) : null; } catch { /* a damaged published file: start the history again */ }
@@ -354,6 +362,6 @@ const today = now.toISOString().slice(0, 10);
 const fcHistory = L.mergeFcHistory(prev?.fcHistory, KEYS, today, Object.fromEntries(limitBox.forecast.filter((r) => r.eta).map((r) => [r.key, r.eta.mid.slice(0, 10)])), 120,
   L.fcWhy(limitBox.forecast, limitBox.spPerWeek?.mid));
 writeFileSync(args.out, `${JSON.stringify(L.publicState({ schema: 1, asOf: now.toISOString(), sha, repo: REPO, focus, runway, questions, actions, pocTag, current, releases,
-  relPrice: { priceEst, days: estDays.map((x) => x.d.day), factVsEst: accuracy.est ? accuracy.fact / accuracy.est : null, accRatio }, cost, risks,
-  pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, fcHistory, stuck, waste, estimates, scope }))}\n`);
+  relPrice: { priceEst, factPrice: priceSp?.fact ?? null, weeks: priceSp?.weeks ?? 0, factVsEst: priceSp?.factVsEst ?? null, accRatio }, cost, risks,
+  pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, batch, fcHistory, stuck, waste, estimates, scope }))}\n`);
 console.log(`state.json: ${questions.length} questions, ${merged.length} merged PRs, ${sessions.length} sessions, current release ${current.key}`);

@@ -128,7 +128,7 @@ describe("CMP-22@PoC Skeleton", () => {
   it("CMP-22@PoC AC4: the live region exists empty before «Завантаження» is put in it, outside the aria-busy container", async () => {
     // The first render (before effects) has the region with no text; the text arrives as a change, which is announced.
     expect(renderToStaticMarkup(<Skeleton variant="row" lines={1} />)).toContain(
-      '<span role="status" class="ws-visually-hidden"></span>',
+      '<span role="status" class="ws-visually-hidden ws-skeleton-status"></span>',
     );
     render(<Skeleton variant="row" lines={1} />);
     const status = screen.getByRole("status");

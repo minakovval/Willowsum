@@ -23,8 +23,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readBrowserTables } from './lib/browser-tables.mjs';
 import { jobsToRun, outputLines } from './lib/ci-paths.mjs';
+import { selectE2e } from './lib/e2e-select.mjs';
 import { baselines, decide } from './lib/e2e-main.mjs';
 import { checkDescription, requirementIds } from './lib/description.mjs';
+import { countedReviewIds, technicalDecisions } from './lib/decision-lines.mjs';
 import { evaluate, needsAlert, render } from './lib/daily.mjs';
 import { DAILY_CHECK, baseMapFor, closeAlertIssue, errorClass, fetchDailyInput, mayCloseAlert, upsertAlertIssue, windowAnnotation, windowStart } from './lib/fetch.mjs';
 import { client, ensureLabel } from './lib/github.mjs';
@@ -119,11 +121,20 @@ async function attachManifests(gh, files, baseSha) {
   }
 }
 
+/** Ids of the counted reviews on the PR, read only when the body has a «Технічне рішення» line (owner decision 2026-12-11). */
+async function reviewIdsFor(gh, pr) {
+  if (!technicalDecisions(pr.body).ok.length) return undefined;
+  const reviews = await gh.paginate(`/{repo}/pulls/${pr.number}/reviews?per_page=100`, { max: 1000 });
+  // Only reviews merge-ready counts (ADR-0008): the repo owner's account, submitted, not dismissed.
+  return countedReviewIds(reviews, pr.base?.repo?.owner?.login);
+}
+
 async function description() {
   const pr = pullRequestEvent();
   const gh = client();
   const { files, result: sensitive } = await classifyPr(gh, pr);
   await attachManifests(gh, files, pr.base.sha);
+  const reviewIds = await reviewIdsFor(gh, pr);
   const problems = checkDescription({
     title: pr.title,
     body: pr.body,
@@ -133,6 +144,8 @@ async function description() {
     // changed files and their patches.
     files,
     filesTruncated: files.length < (pr.changed_files ?? 0),
+    labels: (pr.labels ?? []).map((l) => l.name),
+    reviewIds,
   });
   for (const w of spProblems(pr.body).warnings) console.log(`::warning::${safeName(w)}`);
   if (!problems.length) {
@@ -147,14 +160,21 @@ async function description() {
 async function changes() {
   const pr = pullRequestEvent();
   let run;
+  let specs = ''; // the e2e specs to run, as Playwright filters; empty: every spec
   try {
     const files = await changedFiles(client(), pr.number);
-    run = jobsToRun(files, { truncated: files.length < (pr.changed_files ?? 0) });
+    const truncated = files.length < (pr.changed_files ?? 0);
+    run = jobsToRun(files, { truncated });
+    // NFR-07@PoC, owner 2026-12-12: the e2e specs the changed interface files affect (lib/e2e-select.mjs; never narrower than the old rule).
+    const sel = selectE2e(files, { truncated, root: process.env.GITHUB_WORKSPACE || process.cwd() });
+    run.e2e = run.e2e || sel.run;
+    if (!sel.all) specs = sel.specs.map((s) => `e2e/${s}`).join(' ');
+    if (!run.e2e) specs = '';
   } catch (e) {
     console.log(`::warning::Changed files unavailable (${safeName(errorClass(e))}); every job runs.`);
     run = jobsToRun([]);
   }
-  const lines = outputLines(run);
+  const lines = `${outputLines(run)}\ne2e_specs=${specs}`;
   console.log(lines);
   summary(`Задачі CI за шляхами файлів: ${lines.replace(/\n/g, ', ')}`);
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines}\n`);

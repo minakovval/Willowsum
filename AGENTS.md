@@ -121,12 +121,12 @@ errors) lives only in `packages/domain-kernel`.
      needs the label `size-exception` put on by the repo owner's own account; otherwise split it (`merge-ready.mjs` checks it).
 6. All CI checks green (jobs `requirements`, `changes`, `web`, `traceability`, `secrets`, `security`, `local-env`, `api`, `infra`, `e2e`;
    a job its path filter skips counts as passed; e2e runs in a PR only when it changes the specs, their harness or the pipeline, else in the hourly run on
-   main, when app code changed — [CI minutes](.claude/references/ci-minutes.md), read when you change a workflow). Never skip, disable or weaken a test to get green.
+   main (a PR that changes a screen also updates the e2e specs it touches: implement-requirement §4), when app code changed — [CI minutes](.claude/references/ci-minutes.md), read when you change a workflow). Never skip, disable or weaken a test to get green.
 7. The lead merges (squash) only when CI is green on the latest commit and both verdicts are Ready **on that
    exact head SHA**; any later commit needs a re-review, except a sync that leaves the PR's diff unchanged, which
    gets the lead's check and review instead. Which syncs qualify, and when a PR is synced with `main` at all:
    `pr-pipeline` merge checklist («The lead confirms a sync itself», «Sync only when needed»). PRs that change
-   requirements, AGENTS.md or skills (label `owner-decision`) need the owner's decision recorded in the body and
+   requirements, AGENTS.md or skills (label `owner-decision`) need the owner's decision recorded in the body (a line `Рішення власника (YYYY-MM-DD): …`, checked by CI) and
    the decision log. Only what acts on the cloud or production (`tofu apply`, deploy or release, the workflows
    and trust settings that do it, production DNS) needs the owner's approval on the PR. Agents never write
    «Схвалюю» or «Approved», and write `Рішення власника (YYYY-MM-DD): схвалено …` only for a decision the owner
@@ -200,7 +200,8 @@ change with other files, only with the owner's decision (`owner-decision`).
   agent decides, records in the PR body and the decision log, and tells the owner afterwards.
   Every decision made without the owner is a «Рішення ведучого» line with a weight `гроші|дані|обсяг|дрібне`;
   format and rules: [`pr-pipeline` §2](.claude/skills/pr-pipeline/SKILL.md).
-- **Tests are the spec:** never change an acceptance test to fit the code unless the requirement changed.
+  Critical technical decisions: approved by an independent reviewer, not the owner; see `pr-pipeline` §2.
+- **Tests are the spec:** updating an existing test is normal and expected when the requirement, a release or a list it checks changed, or when the test covers functionality that does not exist yet; name the requirement change that caused it in the commit message and the PR body (owner, 2026-12-11; [log](docs/decisions/log/2026-12-11-test-updates-on-requirement-change.md)). Weakening a test to get green, or changing an acceptance test to fit the code without a requirement change, stays forbidden.
 
 ## Definition of Done
 

@@ -61,14 +61,17 @@ const COLUMNS: readonly { key: SortKey; label: MessageKey }[] = [
   { key: "limit", label: "planning.budget.col.limit" },
   { key: "remaining", label: "planning.budget.col.remaining" },
 ];
-/** «грудня» — the month of a period in the form «з грудня» (genitive in Ukrainian, as the date «1 грудня» has it). */
 /** FR 7: the toast after a saved limit; `undo` puts the previous limit back with the budget's version at that time. */
 export interface LimitToast {
   readonly key: string;
   readonly text: string;
-  readonly undo: (version: number) => void;
+  /** Absent on an error toast: nothing to take back. */
+  readonly undo?: ((version: number) => void) | undefined;
+  /** `error` — the undo did not go through (CMP-20: an error stays until it is closed). */
+  readonly tone?: "error" | undefined;
 }
 
+/** «грудня» — the month of a period in the form «з грудня» (genitive in Ukrainian, as the date «1 грудня» has it). */
 function monthFrom(locale: string, period: string): string {
   const [year, month] = period.split("-").map(Number);
   const date = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, 1));
@@ -162,9 +165,20 @@ export function CategoriesCard({
           saved.previous === null
             ? removeLimit(api, version, saved.categoryId)
             : saveLimit(api, version, saved.categoryId, saved.previous).then((r) =>
-                r === "failed" ? { ok: false as const, kind: "failed" as const } : { ok: true as const },
+                r === "ok" ? { ok: true as const } : { ok: false as const, kind: "failed" as const },
               )
-        ).then(() => onChanged());
+        ).then((o) => {
+          onChanged();
+          // A failed undo or a conflict of versions (the budget changed in another window) is never silent.
+          if (!o.ok) {
+            toasts.current += 1;
+            onToast({
+              key: `${from}-${toasts.current}`,
+              text: t("planning.budget.cat.error"),
+              tone: "error",
+            });
+          }
+        });
       },
     });
   };

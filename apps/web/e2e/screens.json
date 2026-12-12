@@ -1,0 +1,76 @@
+{
+  "$comment": "Which source files each screen of the app is made of, for the e2e specs a PR runs (tools/pr-rules/lib/e2e-select.mjs, NFR-07@PoC, owner decision 2026-12-12). `routes`: hash-route prefixes of the area (a spec's goto(...) literals are matched to them). `entries`: the module of each screen App.tsx renders there; its static imports are the area's files. `shell`: the roots of everything every page needs; a change there runs every spec. A new screen missing here is shell: it runs every spec, never none. Changing this file runs every spec.",
+  "shell": ["apps/web/src/main.tsx"],
+  "areas": {
+    "auth": {
+      "routes": ["/login", "/signup", "/verify", "/password", "/not-me"],
+      "entries": [
+        "apps/web/src/auth/SignInPage.tsx",
+        "apps/web/src/auth/SignUpPage.tsx",
+        "apps/web/src/auth/CheckEmailPage.tsx",
+        "apps/web/src/auth/VerifyPage.tsx",
+        "apps/web/src/auth/PasswordResetPage.tsx",
+        "apps/web/src/auth/NotMePage.tsx"
+      ]
+    },
+    "transactions": {
+      "routes": ["/money/transactions"],
+      "entries": [
+        "apps/web/src/transactions/TransactionsPage.tsx",
+        "apps/web/src/transactions/TransactionDetailPage.tsx",
+        "apps/web/src/transactions/TransactionHistoryPage.tsx",
+        "apps/web/src/rules/suggestions/SuggestionsPage.tsx",
+        "apps/web/src/rules/history/HistoryReviewPage.tsx",
+        "apps/web/src/importTemplates/TemplatesPage.tsx"
+      ]
+    },
+    "import": {
+      "routes": ["/import"],
+      "entries": ["apps/web/src/pages/ImportWizardPage.tsx"]
+    },
+    "accounts": {
+      "routes": ["/money/accounts"],
+      "entries": ["apps/web/src/accounts/AccountsPage.tsx", "apps/web/src/accounts/AccountCardPage.tsx"]
+    },
+    "budget": {
+      "routes": ["/planning/budget"],
+      "entries": [
+        "apps/web/src/planning/BudgetPage.tsx",
+        "apps/web/src/planning/compare/ComparePage.tsx",
+        "apps/web/src/planning/plan/BudgetPlanPage.tsx",
+        "apps/web/src/planning/budget/WizardPage.tsx",
+        "apps/web/src/planning/budget/SettingsPage.tsx",
+        "apps/web/src/planning/flow/FlowPage.tsx",
+        "apps/web/src/planning/trend/TrendPage.tsx"
+      ]
+    },
+    "goals": {
+      "routes": ["/planning/goals"],
+      "entries": ["apps/web/src/planning/GoalsPage.tsx"]
+    },
+    "recurring": {
+      "routes": ["/planning/recurring"],
+      "entries": [
+        "apps/web/src/recurring/RecurringPage.tsx",
+        "apps/web/src/recurring/NewRecurringPaymentPage.tsx"
+      ]
+    },
+    "debts": {
+      "routes": ["/planning/debts"],
+      "entries": ["apps/web/src/debts/DebtsScreen.tsx"]
+    },
+    "settings": {
+      "routes": ["/settings"],
+      "entries": [
+        "apps/web/src/settings/SettingsPage.tsx",
+        "apps/web/src/settings/ProfilePage.tsx",
+        "apps/web/src/space/SpaceSettingsPage.tsx",
+        "apps/web/src/categories/CategoriesPage.tsx"
+      ]
+    },
+    "gallery": {
+      "routes": ["/gallery"],
+      "entries": ["apps/web/src/pages/GalleryTokensPage.tsx"]
+    }
+  }
+}

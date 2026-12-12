@@ -82,7 +82,7 @@ describe("CMP-26@PoC Table", () => {
     expect(container.querySelector("[style*='overflow']")).toBeNull();
   });
 
-  it("CMP-26@PoC AC3: pressing «Вартість» asks to sort; the descending column has «▼» and aria-sort=descending", () => {
+  it("CMP-26@PoC AC3: pressing «Вартість» asks to sort; the descending column has a chevron-down icon and aria-sort=descending", () => {
     const onSort = vi.fn();
     const { rerender } = render(ui({ onSort, sort: { key: "name", direction: "asc" } }));
     fireEvent.click(screen.getByRole("button", { name: /Вартість/ }));
@@ -90,23 +90,27 @@ describe("CMP-26@PoC Table", () => {
     rerender(ui({ onSort, sort: { key: "value", direction: "desc" } }));
     const head = screen.getByRole("columnheader", { name: /Вартість/ });
     expect(head.getAttribute("aria-sort")).toBe("descending");
-    expect(head.textContent).toContain("▼");
+    expect(head.querySelector('[data-icon="chevron-down"]')).not.toBeNull();
   });
 
-  it("CMP-26@PoC FR «Стани»: the same column flips ▲ and ▼, the active heading is ink, the others show «↕»", () => {
+  it("CMP-26@PoC FR «Стани»: the same column flips chevron-up and chevron-down, the active heading is ink, the others show chevrons-up-down", () => {
     const { container, rerender } = render(
       ui({ onSort: () => undefined, sort: { key: "when", direction: "asc" } }),
     );
     expect(screen.getByRole("columnheader", { name: /Дата і час/ }).getAttribute("aria-sort")).toBe(
       "ascending",
     );
-    expect(screen.getByRole("columnheader", { name: /Дата і час/ }).textContent).toContain("▲");
+    expect(
+      screen.getByRole("columnheader", { name: /Дата і час/ }).querySelector('[data-icon="chevron-up"]'),
+    ).not.toBeNull();
     const others = [...container.querySelectorAll('.ws-dtable-sort[data-sort="none"]')];
     expect(others).toHaveLength(2);
-    for (const b of others) expect(b.textContent).toContain("↕");
+    for (const b of others) expect(b.querySelector('[data-icon="chevrons-up-down"]')).not.toBeNull();
     expect(screen.getByRole("columnheader", { name: /Тип/ }).hasAttribute("aria-sort")).toBe(false);
     rerender(ui({ onSort: () => undefined, sort: { key: "when", direction: "desc" } }));
-    expect(screen.getByRole("columnheader", { name: /Дата і час/ }).textContent).toContain("▼");
+    expect(
+      screen.getByRole("columnheader", { name: /Дата і час/ }).querySelector('[data-icon="chevron-down"]'),
+    ).not.toBeNull();
   });
 
   it("CMP-26@PoC AC8: the sort is only in the headings — no sort menu or button outside the table", () => {
@@ -317,7 +321,7 @@ describe("CMP-26@PoC Table", () => {
     for (const b of container.querySelectorAll<HTMLButtonElement>(".ws-dtable-sort")) {
       expect(b.tabIndex).toBe(0);
       // The sort direction is the arrow and aria-sort, not only the ink colour (NFR-08 FR 4).
-      expect(b.textContent).toMatch(/[▲▼↕]/);
+      expect(b.querySelector("svg")).not.toBeNull();
     }
   });
 

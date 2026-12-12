@@ -22,6 +22,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  ChevronsUpDown,
   Coins,
   CirclePercent,
   CreditCard,
@@ -163,6 +164,7 @@ export type IconName =
   | "chevron-right"
   | "chevron-up"
   | "chevron-down"
+  | "chevrons-up-down"
   | "eye"
   | "eye-off"
   | "edit"
@@ -356,6 +358,7 @@ const GLYPHS: Record<IconName, Glyph> = {
   "chevron-right": lucide(ChevronRight),
   "chevron-up": lucide(ChevronUp),
   "chevron-down": lucide(ChevronDown),
+  "chevrons-up-down": lucide(ChevronsUpDown),
   eye: lucide(Eye),
   "eye-off": lucide(EyeOff),
   edit: lucide(Pencil),
@@ -479,6 +482,7 @@ export const ICON_GROUPS = {
     "chevron-right",
     "chevron-up",
     "chevron-down",
+    "chevrons-up-down",
     "eye",
     "eye-off",
     "edit",
