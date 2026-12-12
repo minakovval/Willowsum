@@ -65,8 +65,8 @@ describe("IMP-06@PoC: reading a statement file and its format fingerprint", () =
     expect(readDelimitedFile(head).replacementChars).toBe(0);
   });
 
-  it("IMP-06@PoC FR 1: a file over 25 MiB is refused before it is read", () => {
-    expect(READ_LIMITS.fileBytes).toBe(25 * 1024 * 1024);
+  it("IMP-06@PoC FR 1: a file over 100 MiB is refused before it is read", () => {
+    expect(READ_LIMITS.fileBytes).toBe(100 * 1024 * 1024);
     expect(() => readDelimitedFile(new Uint8Array(READ_LIMITS.fileBytes + 1))).toThrow(FileTooLargeError);
   });
 });

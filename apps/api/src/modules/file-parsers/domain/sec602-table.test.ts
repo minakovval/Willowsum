@@ -49,9 +49,9 @@ describe("IMP-06@PoC FR 1: the table reader's bounds (security review)", () => {
   // breaks is read into 2 million row arrays (peak ~0.5 GB, measured). With the patch (TABLE_LIMITS.maxLines) the
   // reading stops (fixed in review round 1; was `it.fails`).
   it("IMP-06@PoC FR 1: empty lines cannot pile up past the row ceiling", () => {
-    expect(refused("\n".repeat(100_000))).toBe("rows");
-    expect(refused(";\r\n".repeat(100_000))).toBe("rows");
-    expect(refused("\r".repeat(100_000), null)).toBe("rows");
+    expect(refused("\n".repeat(250_000))).toBe("rows");
+    expect(refused(";\r\n".repeat(250_000))).toBe("rows");
+    expect(refused("\r".repeat(250_000), null)).toBe("rows");
   });
 
   it("IMP-06@PoC FR 1: a statement with some empty lines is still read", () => {

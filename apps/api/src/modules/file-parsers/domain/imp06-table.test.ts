@@ -63,9 +63,9 @@ describe("IMP-06@PoC: reading a delimited table", () => {
   });
 
   it("IMP-06@PoC FR 1: the reading stops at the ceilings of IMP-01 (rows, cells) and at the column and cell bounds", () => {
-    expect(TABLE_LIMITS).toMatchObject({ maxRows: 20_000, maxCells: 2_000_000 });
+    expect(TABLE_LIMITS).toMatchObject({ maxRows: 100_000, maxCells: 10_000_000 });
     const rows = (n: number) => Array.from({ length: n }, (_, i) => `${i};x`).join("\n");
-    expect(readRows(rows(TABLE_LIMITS.maxRows), { delimiter: ";", quote: '"' }).rows).toHaveLength(20_000);
+    expect(readRows(rows(TABLE_LIMITS.maxRows), { delimiter: ";", quote: '"' }).rows).toHaveLength(100_000);
     const refused = (text: string) => {
       try {
         readRows(text, { delimiter: ";", quote: '"' });
@@ -75,13 +75,13 @@ describe("IMP-06@PoC: reading a delimited table", () => {
       }
       return null;
     };
-    expect(refused(rows(TABLE_LIMITS.maxRows + 1))).toEqual(["rows", 20_000]);
+    expect(refused(rows(TABLE_LIMITS.maxRows + 1))).toEqual(["rows", 100_000]);
     expect(refused(";".repeat(TABLE_LIMITS.maxColumns))).toEqual(["columns", TABLE_LIMITS.maxColumns]);
     expect(refused("x".repeat(TABLE_LIMITS.maxCellChars + 1))).toEqual([
       "cell-length",
       TABLE_LIMITS.maxCellChars,
     ]);
-    const wide = Array.from({ length: 4_000 }, () => ";".repeat(500)).join("\n");
-    expect(refused(wide)).toEqual(["cells", 2_000_000]);
+    const wide = Array.from({ length: 25_000 }, () => ";".repeat(500)).join("\n");
+    expect(refused(wide)).toEqual(["cells", 10_000_000]);
   });
 });

@@ -45,7 +45,7 @@
 - [MVP] Спільні правила: П-21, NFR-04
 - [MVP] Сценарії: UC-IMP-01, UC-IMP-02, UC-IMP-18, UC-IMP-23, UC-IMP-24
 - [MVP] Модуль: import-sessions, file-parsers, ocr, notification-delivery
-- [main-flows] Перевіряється: —
+- [main-flows] Перевіряється: apps/api/src/modules/file-parsers/imp19-large-file.test.ts, apps/api/src/modules/import-sessions/domain/imp01-batch-states.test.ts, apps/api/test/imp01-import-batches.it.test.ts, apps/api/test/imp01-parse-step.it.test.ts, apps/api/test/imp08-review-api.it.test.ts, apps/api/test/bud21-failure-states.it.test.ts, apps/api/test/imp01-import-batch-lifecycle.it.test.ts, apps/web/src/import/imp08a-files.test.tsx, apps/web/src/import/imp08b-review.test.tsx
 - [PoC–MVP] Перевіряється: apps/api/src/modules/import-sessions/domain/imp01-batch-states.test.ts, apps/api/test/imp01-import-batches.it.test.ts, apps/api/test/imp01-import-batch-lifecycle.it.test.ts, apps/api/src/modules/import-sessions/application/imp01-parse-step.test.ts, apps/api/test/imp01-parse-step.it.test.ts, apps/api/test/sec639-parse-step.it.test.ts, apps/api/src/modules/file-storage/imp19-ceilings.test.ts, apps/api/src/modules/file-storage/application/sec817-upload-drain.test.ts, apps/api/src/modules/import-sessions/domain/imp19-batch-ceilings.test.ts, apps/api/src/modules/file-parsers/imp19-table-ceilings.test.ts, apps/api/src/platform/http/upload-deadline.test.ts, apps/api/src/platform/process/upload-deadline.test.ts
 
 [main-flows] **Мета.** Як користувач, я хочу, щоб великий файл розбирався у фоні з видимим прогресом, а межі файлу були названі, щоб не чекати наосліп.

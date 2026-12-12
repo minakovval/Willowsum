@@ -20,17 +20,19 @@ import { AccountBindingError, openAccountBinding } from "./open-binding.ts";
 import type { SealedAccountBinding } from "./run.ts";
 
 /**
- * Characters of the parse as JSON: the reading and the analysis 2 MiB, the whole answer with the events 16 MiB (a 25 MiB file of
+ * Characters of the parse as JSON: the reading and the analysis 2 MiB, the whole answer with the events 256 MiB (a 100 MiB file of
  * ordinary rows fits); a larger answer is refused as CORRUPTED.
  */
 const ANALYSIS_CHARS = 2 * 1024 * 1024;
-const RESULT_CHARS = 16 * 1024 * 1024;
+const RESULT_CHARS = 256 * 1024 * 1024;
 
-const { bytes, options, statement, binding, history, original, table } = workerData as {
+const { bytes, options, statement, binding, history, original, table, resultChars } = workerData as {
   bytes: Uint8Array;
   options: ReadOptions;
   statement: StatementOptions;
   binding?: SealedAccountBinding;
+  /** A smaller bound of the statement's answer than `RESULT_CHARS` (tests). */
+  resultChars?: number;
   /** BUD-21 FR 3, FR 4: a history file's parse with the user's corrections (no binding, no statement options). */
   history?: HistoryReadOptions;
   /** IMP-08 FR 4: a page of the original's grid (the cells as text, bounded). */
@@ -53,7 +55,8 @@ await answerFromWorker(
     // The answer is copied into the API process: it stays bounded whatever the file holds.
     if (JSON.stringify({ reading: parse.reading, analysis: parse.analysis }).length > ANALYSIS_CHARS)
       throw new Error("result too large");
-    if (JSON.stringify(parse).length > RESULT_CHARS) throw new Error("result too large");
+    if (JSON.stringify(parse).length > Math.min(RESULT_CHARS, resultChars ?? RESULT_CHARS))
+      throw new Error("result too large");
     return parse;
   },
   (error) =>

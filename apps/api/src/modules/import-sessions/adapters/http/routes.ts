@@ -31,6 +31,7 @@ import {
   ApplyNotReady,
   ApplyRowsRefused,
   ApplyTooLarge,
+  ReviewFilterRefused,
   ApplyUnsupported,
   BALANCE_CHOICES,
   decide,
@@ -217,6 +218,10 @@ function refusal(error: unknown): unknown {
       ],
     });
   }
+  if (error instanceof ReviewFilterRefused)
+    return new ApiProblem("VALIDATION_FAILED", {
+      errors: [{ in: "query", path: "filter", issue: "large-file" }],
+    });
   if (error instanceof PlanTooLargeError) return new ApiProblem("IMPORT_PLAN_TOO_LARGE");
   // IMP-04 AC8: «Строк відкату минув»; a row of the batch held by another change — try again.
   if (error instanceof RollbackExpired) return new ApiProblem("IMPORT_ROLLBACK_EXPIRED");

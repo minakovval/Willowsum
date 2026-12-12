@@ -71,8 +71,8 @@ export function staleBefore(now: Date): Date {
   return new Date(now.getTime() - UNAPPLIED_RETENTION_DAYS * 24 * 60 * 60 * 1000);
 }
 
-/** FR 13: a batch holds up to 50 files and 150 MB of accepted originals together (binary units, as file-storage). */
-export const BATCH_LIMITS = Object.freeze({ files: 50, bytes: 150 * 1024 * 1024 });
+/** FR 13: a batch holds up to 50 files and 600 MB of accepted originals together (binary units, as file-storage). */
+export const BATCH_LIMITS = Object.freeze({ files: 50, bytes: 600 * 1024 * 1024 });
 
 /** The batch's own ceilings (FR 13): the text names the ceiling and advises splitting, never a plan. */
 export const BATCH_REJECTIONS = {
@@ -88,8 +88,8 @@ export const BATCH_REJECTIONS = {
     status: 413,
     ceiling: { name: "batchBytes", limit: BATCH_LIMITS.bytes },
     message: {
-      uk: "Файли партії разом більші за 150 МБ. Розділіть файли, наприклад за періодом, на кілька партій.",
-      en: "The files of a batch are larger than 150 MB together. Split them, for example by period, into several batches.",
+      uk: "Файли партії разом більші за 600 МБ. Розділіть файли, наприклад за періодом, на кілька партій.",
+      en: "The files of a batch are larger than 600 MB together. Split them, for example by period, into several batches.",
     },
   },
 } as const;

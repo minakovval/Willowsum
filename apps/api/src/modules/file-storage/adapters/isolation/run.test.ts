@@ -27,9 +27,9 @@ async function ping(): Promise<string> {
 }
 
 describe("parsing in a separate worker (ARC-06@PoC FR 4, IMP-01@PoC FR 13)", () => {
-  it("ARC-06@PoC FR 4: the limits of the parsing worker are 512 MiB and 60 s", () => {
-    expect(PARSE_CEILINGS.memoryMb).toBe(512);
-    expect(PARSE_CEILINGS.timeoutMs).toBe(60_000);
+  it("ARC-06@PoC FR 4: the limits of the parsing worker are 2 GiB and 10 min", () => {
+    expect(PARSE_CEILINGS.memoryMb).toBe(2048);
+    expect(PARSE_CEILINGS.timeoutMs).toBe(600_000);
   });
 
   it("ARC-06@PoC FR 4: an accepted file is inspected in the worker", async () => {
@@ -47,7 +47,7 @@ describe("parsing in a separate worker (ARC-06@PoC FR 4, IMP-01@PoC FR 13)", () 
     const err = await parse;
     expect(err).toBeInstanceOf(FileRejectedError);
     expect((err as FileRejectedError).code).toBe("PARSE_MEMORY");
-    expect((err as FileRejectedError).rejection.ceiling).toEqual({ name: "parseMemoryMb", limit: 512 });
+    expect((err as FileRejectedError).rejection.ceiling).toEqual({ name: "parseMemoryMb", limit: 2048 });
     expect(await ping()).toBe("ok");
     // The next file is parsed as usual.
     await expect(isolatedInspector().inspect(csv())).resolves.toMatchObject({ format: "csv" });
@@ -60,7 +60,7 @@ describe("parsing in a separate worker (ARC-06@PoC FR 4, IMP-01@PoC FR 13)", () 
     const err = await parse;
     expect((err as FileRejectedError).code).toBe("PARSE_TIMEOUT");
     expect((err as FileRejectedError).rejection.message.uk).toBe(
-      "Розбір триває занадто довго (понад 60 с). Розділіть файл, наприклад за періодом, і завантажте частини.",
+      "Розбір триває занадто довго (понад 10 хв). Розділіть файл, наприклад за періодом, і завантажте частини.",
     );
     expect(await ping()).toBe("ok");
   }, 30_000);

@@ -3771,7 +3771,7 @@ export const en: Messages = {
   "import.intro":
     "The account is detected from each file automatically — by card number, IBAN or bank name. If we are not sure, we will ask you to choose.",
   "import.drop.title": "Drop statement files here or choose them",
-  "import.drop.formats": "CSV, TSV, XLSX, XLS · up to 25 MB and 20,000 rows per file · up to 50 files",
+  "import.drop.formats": "CSV, TSV, XLSX, XLS · up to 100 MB and 100,000 rows per file · up to 50 files",
   "import.drop.choose": "Choose files",
   "import.drop.release": "Release the files to upload them",
   "import.drop.label": "Statement files",
@@ -3861,32 +3861,32 @@ export const en: Messages = {
   "import.next.question": "Answer the question about the history file.",
   "import.refused.code": "Code: {code}",
   "import.refused.tooLarge":
-    "The file is larger than 25 MB. Split the file, for example by period, and upload the parts.",
+    "The file is larger than 100 MB. Split the file, for example by period, and upload the parts.",
   "import.refused.UNSUPPORTED_FORMAT": "This format is not supported",
   "import.refused.ENCRYPTED": "The file is encrypted. Remove the password and upload it again",
   "import.refused.CORRUPTED": "The file is damaged",
   "import.refused.NO_TRANSACTIONS": "The file has no transactions",
   "import.refused.FILE_TOO_LARGE":
-    "The file is larger than 25 MB. Split the file, for example by period, and upload the parts.",
+    "The file is larger than 100 MB. Split the file, for example by period, and upload the parts.",
   "import.refused.REQUEST_TOO_LARGE":
-    "The files of one upload are larger than 150 MB together. Split the file, for example by period, and upload the parts.",
+    "The files of one upload are larger than 600 MB together. Split the file, for example by period, and upload the parts.",
   "import.refused.ARCHIVE_LIMIT":
     "The book is larger than 200 MB unpacked, has over 1,000 parts or is compressed over 100:1. Split the file, for example by period, and upload the parts.",
   "import.refused.TOO_MANY_ROWS":
-    "Too many rows: a file may have up to 20,000 rows. Split the file, for example by period, and upload the parts.",
+    "Too many rows: a file may have up to 100,000 rows. Split the file, for example by period, and upload the parts.",
   "import.refused.TOO_MANY_CELLS":
     "Too many cells: a file may have up to 2 million cells. Split the file, for example by period, and upload the parts.",
   "import.refused.TOO_MANY_SHEETS":
     "Too many sheets: an XLS book may have up to 20 sheets. Split the file, for example by period, and upload the parts.",
   "import.refused.PARSE_TIMEOUT":
-    "Parsing takes too long (over 60 s). Split the file, for example by period, and upload the parts.",
+    "Parsing takes too long (over 10 min). Split the file, for example by period, and upload the parts.",
   "import.refused.PARSE_MEMORY":
-    "Parsing the file needs over 512 MB of memory. Split the file, for example by period, and upload the parts.",
+    "Parsing the file needs over 2 GB of memory. Split the file, for example by period, and upload the parts.",
   "import.refused.SPACE_STORAGE_LIMIT": "The space's storage has reached its technical limit (100 GB)",
   "import.refused.BATCH_TOO_MANY_FILES":
     "A batch may have up to 50 files. Split the upload into several batches.",
   "import.refused.BATCH_TOO_LARGE":
-    "The files of a batch are larger than 150 MB together. Split them, for example by period, into several batches.",
+    "The files of a batch are larger than 600 MB together. Split them, for example by period, into several batches.",
   "import.footer.cancel": "Cancel",
   "import.footer.summary":
     "Ready: {ready} · parsing: {parsing} · action needed: {action} · with an error: {failed}",
@@ -3950,6 +3950,8 @@ export const en: Messages = {
   "importReview.tabs.label": "Rows",
   "importReview.tab.questions": "Questions · {count}",
   "importReview.tab.all": "All rows",
+  "importReview.largeFile":
+    "Large file ({count} rows): only the rows with questions are shown. The other rows are clear and are written as they are.",
   "importReview.filter.label": "Show",
   "importReview.filter.all": "All rows · {count}",
   "importReview.filter.option": "{label} · {count}",

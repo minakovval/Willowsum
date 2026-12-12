@@ -7,3 +7,5 @@ export type { GenerateOptions, GeneratedRow } from "./generate.ts";
 export { csvField, toCsv, toSql } from "./output.ts";
 export type { CsvChunk } from "./output.ts";
 export { loadModuleGenerators } from "./modules.ts";
+export { largeStatementChunks, largeStatementCsv } from "./large-statement.ts";
+export type { LargeStatementOptions } from "./large-statement.ts";

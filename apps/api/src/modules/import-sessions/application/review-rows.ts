@@ -277,6 +277,29 @@ async function openFile(
   return { state: batch.state, review, decisions, plan, parse, sealed };
 }
 
+/**
+ * IMP-19 AC1 (main-flows): a file with more rows than this shows on «Перевірка» only the rows with questions.
+ * Listing every row (`ok`, `excluded`, no filter) is refused by the server, the screen hides those tabs.
+ */
+export const REVIEW_QUESTIONS_ONLY_ROWS = 20_000;
+
+/** The filters that name a question; a large file lists only these. */
+export const REVIEW_QUESTION_FILTERS: readonly ReviewRowFilter[] = [
+  "needs-clarification",
+  "needs-review",
+  "error",
+  "sign-unconfirmed",
+  "changed",
+];
+
+/** The file is large and the filter would list rows without a question: 400 `VALIDATION_FAILED` (`filter`). */
+export class ReviewFilterRefused extends Error {
+  constructor() {
+    super("review filter refused for a large file");
+    this.name = "ReviewFilterRefused";
+  }
+}
+
 /** A page of the file's review rows, after the row `after`, those the filter takes. */
 export async function reviewRowsOf(
   tx: ReviewBatchesTx & ParseTx,
@@ -287,6 +310,11 @@ export async function reviewRowsOf(
 ): Promise<{ readonly rows: readonly ReviewRow[]; readonly more: boolean }> {
   const f = await openFile(tx, open, batchId, batchFileId);
   const all = reviewRows(f.sealed.events.events, f.sealed.analysis, f.review, f.decisions, f.plan);
+  if (
+    all.length > REVIEW_QUESTIONS_ONLY_ROWS &&
+    !(page.filter && REVIEW_QUESTION_FILTERS.includes(page.filter))
+  )
+    throw new ReviewFilterRefused();
   const after = all.filter((r) => r.row > page.after && matchesFilter(r, page.filter));
   return { rows: after.slice(0, page.limit), more: after.length > page.limit };
 }

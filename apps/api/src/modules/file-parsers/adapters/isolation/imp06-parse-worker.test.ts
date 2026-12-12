@@ -44,8 +44,8 @@ describe("IMP-06@PoC: the statement is read and analysed in the isolated parse w
     expect(parse.analysis.table.evidence.some((e) => e.code === "rows-before-header")).toBe(false);
   });
 
-  it("ARC-06@PoC FR 4: the parse worker has the limits of row 38 (512 MiB, 60 s)", () => {
-    expect(PARSE_LIMITS).toEqual({ memoryMb: 512, timeoutMs: 60_000, concurrent: 2 });
+  it("ARC-06@PoC FR 4: the parse worker has the limits of row 38 (2 GiB, 10 min)", () => {
+    expect(PARSE_LIMITS).toEqual({ memoryMb: 2048, timeoutMs: 600_000, concurrent: 2 });
   });
 
   it("ARC-06@PoC FR 4: a parse over the memory limit ends only its worker and is refused with PARSE_MEMORY", async () => {
@@ -62,9 +62,9 @@ describe("IMP-06@PoC: the statement is read and analysed in the isolated parse w
     expect((err as StatementParseError).code).toBe("PARSE_TIMEOUT");
   }, 30_000);
 
-  it("IMP-01@PoC FR 13: a file over 25 MiB is refused in the worker with FILE_TOO_LARGE", async () => {
+  it("IMP-01@PoC FR 13: a file over 100 MiB is refused in the worker with FILE_TOO_LARGE", async () => {
     const err = await isolatedStatementParser()
-      .parse(new Uint8Array(25 * 1024 * 1024 + 1))
+      .parse(new Uint8Array(100 * 1024 * 1024 + 1))
       .catch((e: unknown) => e);
     expect((err as StatementParseError).code).toBe("FILE_TOO_LARGE");
   }, 30_000);

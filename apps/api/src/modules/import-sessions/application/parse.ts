@@ -340,8 +340,13 @@ function needsReview(checks: StatementChecks, accountId: string | null): boolean
   );
 }
 
-/** `file_parses.rows_sealed` holds at most 32 MiB with the seal's 29 bytes (version, IV, tag). */
-export const SEALED_ROWS_MAX_BYTES = 32 * 1024 * 1024 - 29;
+/**
+ * `file_parses.rows_sealed` holds at most 256 MiB with the seal's 29 bytes (version, IV, tag): the rows of a file of
+ * 100 000 rows and 100 MiB (IMP-19@main-flows FR 2; measured, `tools/synthetic` large statement: ≤ 131 MiB).
+ */
+export const SEALED_ROWS_MAX_BYTES = 256 * 1024 * 1024 - 29;
+/** `history_files.parse_sealed` stays at 32 MiB with the seal's 29 bytes (a history file is read to at most 25 MiB). */
+export const SEALED_HISTORY_MAX_BYTES = 32 * 1024 * 1024 - 29;
 
 const DELIMITED: ReadonlySet<string> = new Set(["csv", "tsv"]);
 /** IMP-01 FR 4: the statement parse also reads an XLSX book as a table (the history file reads an XLSX book the same way). */

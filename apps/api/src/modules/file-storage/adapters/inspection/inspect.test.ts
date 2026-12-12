@@ -183,13 +183,13 @@ describe("ZIP package limits while unpacking (ARC-06@PoC FR 4, NFR-15@PoC FR 18)
   });
 
   it(
-    "ARC-06@PoC FR 4: more than 200 MiB after unpacking is refused while unpacking",
+    "ARC-06@PoC FR 4: more than 512 MiB after unpacking is refused while unpacking",
     async () => {
-      // Elements of runs of one random byte compress about 25:1 — under the ratio — and together pass 200 MiB.
+      // Elements of runs of one random byte compress about 25:1 — under the ratio — and together pass 512 MiB.
       const chunk = Buffer.alloc(8 * 1024 * 1024);
       const runs = randomBytes(chunk.length / 64);
       for (let at = 0; at < chunk.length; at += 64) chunk.fill(runs[at / 64]!, at, at + 64);
-      const parts = Array.from({ length: 26 }, (_, i) => ({ name: `xl/media/part${i}.xml`, data: chunk }));
+      const parts = Array.from({ length: 66 }, (_, i) => ({ name: `xl/media/part${i}.xml`, data: chunk }));
       const book = xlsx({ extraParts: parts });
       expect(book.length).toBeLessThan(FILE_LIMITS.fileBytes);
       expect(await rejectionOf(book)).toBe("ARCHIVE_LIMIT");
@@ -211,31 +211,32 @@ describe("ZIP package limits while unpacking (ARC-06@PoC FR 4, NFR-15@PoC FR 18)
 
 describe("ceilings of a statement file (IMP-01@PoC FR 13)", () => {
   it(
-    "IMP-01@PoC AC2: 25 001 rows are refused naming the 20 000-row ceiling and advising to split, without plan hints",
+    "IMP-01@PoC AC2: 100 001 rows are refused naming the 100 000-row ceiling and advising to split, without plan hints",
     async () => {
-      const rows = Array.from({ length: 25_001 }, (_, i) => [`2026-10-01`, `${i}.00`, "Синтетика"]);
+      const rows = Array.from({ length: 100_001 }, (_, i) => [`2026-10-01`, `${i}.00`, "Синтетика"]);
       for (const file of [csv(rows), xlsx({ sheetData: sheetXml(rows) })]) {
         const err = await inspectFile(file).catch((e: unknown) => e);
         expect(err).toBeInstanceOf(FileRejectedError);
         const { rejection } = err as FileRejectedError;
         expect(rejection.code).toBe("TOO_MANY_ROWS");
-        expect(rejection.ceiling).toEqual({ name: "rows", limit: 20_000 });
-        expect(rejection.message.uk).toContain("20 000");
+        expect(rejection.ceiling).toEqual({ name: "rows", limit: 100_000 });
+        expect(rejection.message.uk).toContain("100 000");
         expect(rejection.message.uk).toContain("Розділіть файл");
         expect(rejection.message.uk).not.toMatch(/план|тариф|Plus|Family/i);
         expect(rejection.message.en).not.toMatch(/plan|upgrade/i);
       }
-      const xlsRows = Array.from({ length: 20_001 }, (_, i) => [i]);
-      expect(await rejectionOf(xls({ sheets: [xlsRows] }))).toBe("TOO_MANY_ROWS");
-      await expect(inspectFile(csv(rows.slice(0, 20_000)))).resolves.toMatchObject({ rows: 20_000 });
+      // A legacy sheet has at most 65 536 rows: the book's rows are counted across its sheets.
+      const xlsRows = (n: number) => Array.from({ length: n }, (_, i) => [i]);
+      expect(await rejectionOf(xls({ sheets: [xlsRows(60_000), xlsRows(40_001)] }))).toBe("TOO_MANY_ROWS");
+      await expect(inspectFile(csv(rows.slice(0, 100_000)))).resolves.toMatchObject({ rows: 100_000 });
     },
     UNPACK_TIMEOUT_MS,
   );
 
   it(
-    "IMP-01@PoC FR 13: more than 2 million cells and more than 20 XLS sheets are refused",
+    "IMP-01@PoC FR 13: more than 10 million cells and more than 20 XLS sheets are refused",
     async () => {
-      const wide = Array.from({ length: 19_900 }, () => Array.from({ length: 101 }, () => "1"));
+      const wide = Array.from({ length: 99_000 }, () => Array.from({ length: 102 }, () => "1"));
       expect(await rejectionOf(csv(wide))).toBe("TOO_MANY_CELLS");
       const sheets = Array.from({ length: 21 }, () => [[1]]);
       expect(await rejectionOf(xls({ sheets }))).toBe("TOO_MANY_SHEETS");

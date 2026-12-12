@@ -27,9 +27,9 @@ describe("BUD-21@PoC FR 3: a history file is read in the isolated parse worker, 
     expect(again.rows.map((r) => r.date)).toEqual(["2026-01-03", "2026-02-03"]);
   });
 
-  it("BUD-21@PoC FR 3: more than 20 000 rows is refused with the ceiling, as a statement is", async () => {
+  it("BUD-21@PoC FR 3: more than 100 000 rows is refused with the ceiling, as a statement is", async () => {
     const lines = ["Дата;Сума;Опис;Категорія"];
-    for (let i = 0; i < 20_001; i++) lines.push(`01.03.2026;-1,00;Кава ${i};Кафе`);
+    for (let i = 0; i < 100_001; i++) lines.push(`01.03.2026;-1,00;Кава ${i};Кафе`);
     const refusal = await isolatedStatementParser()
       .parseHistory(csv(lines))
       .catch((e: unknown) => e);
