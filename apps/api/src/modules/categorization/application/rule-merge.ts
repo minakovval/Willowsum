@@ -6,14 +6,17 @@ import {
   groupSignature,
   mergedConditions,
   mergeOffer,
+  ruleMatches,
   type MergeGroup,
   type RuleMatcher,
 } from "../domain/index.ts";
 import {
   deleteAudit,
+  flagsOnly,
   listRules,
-  matchingTransactions,
+  namesOf,
   ruleAudit,
+  subjectOf,
   type AuditHandOff,
   type RuleDeps,
   type RuleFields,
@@ -97,7 +100,9 @@ export async function listMergeGroups(
   const listed = await listRules(tx, deps, householdId);
   const rules = listed.map((l) => l.rule);
   const skipped = new Set(listed.filter((l) => l.attention !== null).map((l) => l.rule.id));
-  const all = findMergeGroups(rules, skipped);
+  const flagging = new Set<string>();
+  for (const r of rules) if (await flagsOnly(deps, householdId, r)) flagging.add(r.id);
+  const all = findMergeGroups(rules, skipped, flagging);
   const closed = await tx.dismissals(householdId);
   const open = all.filter(
     (g) => includeClosed || closed.get(groupKey(g.ruleIds)) !== groupSignature(rules, g.ruleIds),
@@ -120,15 +125,15 @@ export async function affectedCounts(
   matchers: readonly RuleMatcher[],
   scanMax: number,
 ): Promise<{ counts: number[]; truncated: boolean }> {
-  const counts: number[] = [];
-  let truncated = false;
-  // One scan per group, bounded by `scanMax` (a rule is matched with the same bound as «Показати»).
-  for (const matcher of matchers) {
-    const m = await matchingTransactions(deps, householdId, matcher, scanMax);
-    counts.push(m.count);
-    truncated ||= m.truncated;
-  }
-  return { counts, truncated };
+  if (matchers.length === 0) return { counts: [], truncated: false };
+  // One read for all groups, bounded by `scanMax` as «Показати».
+  const { items, more } = await deps.inputs.candidates(householdId, scanMax);
+  const names = await namesOf(deps, householdId, items, true);
+  const subjects = items.map((row) => subjectOf(row, names));
+  return {
+    counts: matchers.map((m) => subjects.reduce((n, s) => n + (ruleMatches(m, s) ? 1 : 0), 0)),
+    truncated: more,
+  };
 }
 
 export type CloseResult = { readonly kind: "ok" } | { readonly kind: "not-found" };

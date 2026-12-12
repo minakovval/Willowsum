@@ -439,6 +439,18 @@ describe("BUD-14@main-flows FR 2, FR 4, AC2: the rules that can be merged, and �
     expect(rules.map((r) => [r.id, r.categoryId, r.position])).toEqual([[b.id, cafe, 1]]);
   });
 
+  it("BUD-14@main-flows FR 4: a rule «Переказ» and a category rule with the same conditions are no conflict — nothing is offered, and «Об'єднати» cannot delete the working rule (lead decision #1621)", async () => {
+    const space = await newSpace();
+    const food = await category(space, "Продукти");
+    const transfer = await category(space, "Переказ");
+    const a = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: transfer });
+    const b = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: food });
+    expect((await groups(space)).count).toBe(0);
+    const merged = await call(space, "POST", `${BASE}/merge`, { ruleIds: [a.id, b.id], keepRuleId: a.id });
+    expect(merged.statusCode).toBe(409);
+    expect((await listRules(space)).map((r) => r.id)).toEqual([a.id, b.id]);
+  });
+
   it("BUD-14@main-flows FR 4: a group that is not (or no longer) offered is refused with nothing written — 409 (404 for a rule that is not in the space)", async () => {
     const space = await newSpace();
     const food = await category(space, "Продукти");
@@ -559,7 +571,7 @@ describe("BUD-14@main-flows FR 5, AC6: «×» — a closed group is not offered 
     expect((await groups(space)).count).toBe(0);
   });
 
-  it("BUD-14@main-flows FR 5: a group that is not offered cannot be closed — 404; closing twice is harmless; after a merge and «Відмінити» the closed group stays closed", async () => {
+  it("BUD-14@main-flows FR 5: a group that is not offered cannot be closed — 404; closing twice is harmless", async () => {
     const space = await newSpace();
     const food = await category(space, "Продукти");
     const a = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: food });
@@ -736,5 +748,139 @@ describe("BUD-14@main-flows FR 2–FR 6: permissions, spaces and the release fla
       (await call(space, "POST", `${BASE}/merge-offer`, { conditions: [merchantEq("A")], categoryId: food }))
         .statusCode,
     ).toBe(404);
+  });
+});
+
+describe("BUD-14@main-flows FR 6: «Відмінити» under concurrent and later changes (security review)", () => {
+  it("BUD-14@main-flows FR 6: a rule created or deleted after the merge (the kept rule untouched) makes «Відмінити» 409 with nothing written", async () => {
+    const space = await newSpace();
+    const food = await category(space, "Продукти");
+    const a = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: food });
+    const b = await createRule(space, { conditions: [merchantEq("АТБ")], categoryId: food });
+    const cafe = await addCategory(space, "Кафе");
+    const c = await createRule(space, { conditions: [merchantEq("Фора")], categoryId: cafe });
+    const merged = await call(space, "POST", `${BASE}/merge`, { ruleIds: [a.id, b.id] });
+    expect(merged.statusCode, merged.body).toBe(200);
+    const url = `${BASE}/merges/${merged.json().mergeId}/undo`;
+
+    // Another rule is deleted: the kept rule's version is the same, only the order of the space changed.
+    expect((await call(space, "DELETE", `${BASE}/${c.id}`)).statusCode).toBeLessThan(300);
+    const afterDelete = shape(await listRules(space));
+    const refused = await call(space, "POST", url);
+    expect(refused.statusCode, refused.body).toBe(409);
+    expect(refused.json().code).toBe("RULE_MERGE_CHANGED");
+    expect(shape(await listRules(space))).toEqual(afterDelete);
+
+    // A new rule is created after a second merge: the same.
+    const d = await createRule(space, { conditions: [merchantEq("Ашан")], categoryId: food });
+    const e = await createRule(space, { conditions: [merchantEq("Метро")], categoryId: food });
+    const offered = (await groups(space)).items;
+    expect(offered.map((g) => g.ruleIds)).toEqual([[a.id, d.id, e.id]]);
+    const second = await call(space, "POST", `${BASE}/merge`, { ruleIds: [a.id, d.id, e.id] });
+    expect(second.statusCode, second.body).toBe(200);
+    await createRule(space, { conditions: [merchantEq("Велмарт")], categoryId: cafe });
+    const beforeUndo = shape(await listRules(space));
+    const again = await call(space, "POST", `${BASE}/merges/${second.json().mergeId}/undo`);
+    expect(again.statusCode, again.body).toBe(409);
+    expect(shape(await listRules(space))).toEqual(beforeUndo);
+  });
+
+  it("BUD-14@main-flows FR 6: two simultaneous «Відмінити» of one merge — one restores the rules, the other finds the merge gone (404); the rules come back once", async () => {
+    const space = await newSpace();
+    const food = await category(space, "Продукти");
+    const a = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: food });
+    await createRule(space, { conditions: [merchantEq("АТБ")], categoryId: food });
+    await createRule(space, { conditions: [merchantEq("Novus")], categoryId: food });
+    const before = shape(await listRules(space));
+    const merged = await call(space, "POST", `${BASE}/merge`, {
+      ruleIds: before.map((r) => r.id),
+    });
+    expect(merged.statusCode, merged.body).toBe(200);
+    const url = `${BASE}/merges/${merged.json().mergeId}/undo`;
+    const results = await Promise.all([call(space, "POST", url), call(space, "POST", url)]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 404]);
+    expect(
+      shape(await listRules(space)).map(({ id, position, conditions, categoryId }) => ({
+        id,
+        position,
+        conditions,
+        categoryId,
+      })),
+    ).toEqual(
+      before.map(({ id, position, conditions, categoryId }) => ({ id, position, conditions, categoryId })),
+    );
+    expect(a.id).toBe(before[0]!.id);
+  });
+});
+
+describe("BUD-14@main-flows FR 2–FR 5: guards the merge relies on (security review)", () => {
+  it("BUD-14@main-flows FR 4: a conflict merged into the rule of another category — the transactions of the deleted rule keep their category and name no rule", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const food = await category(space, "Продукти");
+    const cafe = await addCategory(space, "Кафе");
+    const higher = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: cafe });
+    const t = await purchase(space, account, "Сільпо");
+    await runWorker(space.householdId);
+    expect(await categoryOf(space, t)).toMatchObject({ categoryId: cafe, rule: { id: higher.id } });
+    const lower = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: food });
+    const merged = await call(space, "POST", `${BASE}/merge`, {
+      ruleIds: [higher.id, lower.id],
+      keepRuleId: lower.id,
+    });
+    expect(merged.statusCode, merged.body).toBe(200);
+    const after = await categoryOf(space, t);
+    expect(after.categoryId).toBe(cafe);
+    // «за правилом №» of a rule that gives another category would be false.
+    expect(after.rule).toBeUndefined();
+  });
+
+  it("BUD-14@main-flows FR 2: rules that need attention (their category deleted) are never offered nor merged", async () => {
+    const space = await newSpace();
+    const coffee = await addCategory(space, "Кава синт.");
+    const a = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: coffee });
+    const b = await createRule(space, { conditions: [merchantEq("АТБ")], categoryId: coffee });
+    expect((await groups(space)).count).toBe(1);
+    expect((await call(space, "DELETE", `/v1/categories/${coffee}`)).statusCode).toBe(200);
+    expect((await groups(space)).count).toBe(0);
+    expect((await call(space, "POST", `${BASE}/merge`, { ruleIds: [a.id, b.id] })).statusCode).toBe(409);
+    expect(await listRules(space)).toHaveLength(2);
+  });
+
+  it("BUD-14@main-flows FR 5: a closed group is offered again when the conditions of one of its rules change", async () => {
+    const space = await newSpace();
+    const food = await category(space, "Продукти");
+    const a = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: food });
+    const b = await createRule(space, { conditions: [merchantEq("АТБ")], categoryId: food });
+    expect(
+      (await call(space, "POST", `${BASE}/merge-groups/dismiss`, { ruleIds: [a.id, b.id] })).statusCode,
+    ).toBe(200);
+    expect((await groups(space)).count).toBe(0);
+    const edited = await call(space, "PATCH", `${BASE}/${b.id}`, { conditions: [merchantEq("Фора")] });
+    expect(edited.statusCode, edited.body).toBe(200);
+    const again = await groups(space);
+    expect(again.count).toBe(1);
+    expect(again.items[0]!.ruleIds).toEqual([a.id, b.id]);
+  });
+
+  it("BUD-14@main-flows FR 3: «Додати до правила» names a rule other than the offered one — 409, that rule is unchanged", async () => {
+    const space = await newSpace();
+    const food = await category(space, "Продукти");
+    const cafe = await addCategory(space, "Кафе");
+    const offered = await createRule(space, { conditions: [oneOf(["Сільпо", "АТБ"])], categoryId: food });
+    const other = await createRule(space, { conditions: [merchantEq("Кава")], categoryId: cafe });
+    const body = { conditions: [merchantEq("Варус")], categoryId: food };
+    const offer = await call(space, "POST", `${BASE}/merge-offer`, body);
+    expect(offer.json().offer).toMatchObject({ ruleId: offered.id });
+    const wrong = await call(space, "POST", `${BASE}/${other.id}/add-values`, body);
+    expect(wrong.statusCode, wrong.body).toBe(409);
+    const rules = await listRules(space);
+    expect(rules.find((r) => r.id === other.id)).toMatchObject({
+      categoryId: cafe,
+      conditions: [{ value: "Кава" }],
+    });
+    expect(rules.find((r) => r.id === offered.id)!.conditions[0]).toMatchObject({
+      values: ["Сільпо", "АТБ"],
+    });
   });
 });

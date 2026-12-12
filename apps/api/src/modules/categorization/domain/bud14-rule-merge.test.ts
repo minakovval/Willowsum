@@ -121,6 +121,18 @@ describe("BUD-14@main-flows FR 2: which rules can be merged", () => {
 });
 
 describe("BUD-14@main-flows FR 4: duplicates and conflicts", () => {
+  it("BUD-14@main-flows FR 4: rules of different kinds («Переказ» and a category rule) with the same conditions are no conflict (lead decision #1621)", () => {
+    fresh();
+    const flag = rule({ categoryId: TRANSPORT, conditions: [merchant("Сільпо")] });
+    const food = rule({ conditions: [merchant("Сільпо")] });
+    expect(findMergeGroups([flag, food], new Set(), new Set([flag.id]))).toEqual([]);
+    expect(findMergeGroups([flag, food])[0]).toMatchObject({ kind: "conflict" });
+    const flag2 = rule({ categoryId: TRANSPORT, conditions: [merchant("Сільпо")] });
+    expect(findMergeGroups([flag, flag2], new Set(), new Set([flag.id, flag2.id]))[0]).toMatchObject({
+      kind: "duplicate",
+    });
+  });
+
   it("BUD-14@main-flows AC4: two rules «Мерчант дорівнює Сільпо → Їжа › Продукти» are a duplicate; «Об'єднати» keeps the highest", () => {
     fresh();
     const a = rule({ conditions: [merchant("Сільпо")] });
@@ -188,5 +200,58 @@ describe("BUD-14@main-flows FR 5: the signature of a closed group", () => {
     expect(groupSignature([a, { ...b, conditions: [merchant("Novus")] }], ids)).not.toBe(sig);
     expect(groupSignature([a, { ...b, tags: ["x"] }], ids)).not.toBe(sig);
     expect(groupSignature([a, { ...b, enabled: false }], ids)).not.toBe(sig);
+  });
+});
+
+describe("BUD-14@main-flows FR 2, FR 3: a rule between is proved apart only when it cannot match (security review)", () => {
+  it("BUD-14@main-flows FR 2, Q2: a rule between with the same category but other tags that could match blocks the lower rule", () => {
+    fresh();
+    const a = rule({ conditions: [merchant("Сільпо")] });
+    const between = rule({ tags: ["акція"], conditions: [description("contains", "атб")] });
+    const b = rule({ conditions: [merchant("АТБ")] });
+    expect(findMergeGroups([a, between, b])).toEqual([]);
+  });
+
+  it("BUD-14@main-flows FR 2, Q2: the same «Лише для рахунків» on the rule between is no proof that it cannot match; other accounts are", () => {
+    fresh();
+    const a = rule({ accountIds: [ACC1], conditions: [merchant("Сільпо")] });
+    const between = rule({
+      accountIds: [ACC1],
+      categoryId: CAFE,
+      conditions: [description("contains", "атб")],
+    });
+    const b = rule({ accountIds: [ACC1], conditions: [merchant("АТБ")] });
+    expect(findMergeGroups([a, between, b])).toEqual([]);
+    fresh();
+    const a2 = rule({ accountIds: [ACC1], conditions: [merchant("Сільпо")] });
+    const apart = rule({
+      accountIds: [ACC2],
+      categoryId: CAFE,
+      conditions: [description("contains", "атб")],
+    });
+    const b2 = rule({ accountIds: [ACC1], conditions: [merchant("АТБ")] });
+    expect(findMergeGroups([a2, apart, b2])[0]?.ruleIds).toEqual([a2.id, b2.id]);
+  });
+
+  it("BUD-14@main-flows FR 2, Q2: a rule between with «дорівнює» of the lower rule's value and one more condition blocks it", () => {
+    fresh();
+    const a = rule({ conditions: [merchant("Сільпо")] });
+    const between = rule({
+      categoryId: CAFE,
+      conditions: [merchant("АТБ"), description("contains", "кава")],
+    });
+    const b = rule({ conditions: [merchant("АТБ")] });
+    expect(findMergeGroups([a, between, b])).toEqual([]);
+  });
+
+  it("BUD-14@main-flows FR 3: no offer when a rule below the existing one could match the new rule with another category", () => {
+    fresh();
+    const existing = rule({ conditions: [merchant("Сільпо")] });
+    const between = rule({ categoryId: CAFE, conditions: [description("contains", "варус")] });
+    const offer = mergeOffer(
+      { conditions: [merchant("Варус")], accountIds: [], categoryId: FOOD, enabled: true, tags: [] },
+      [existing, between],
+    );
+    expect(offer).toBeNull();
   });
 });

@@ -101,15 +101,15 @@ export const synthetic = [
     },
   }),
   defineSyntheticTable({
-    // BUD-14 FR 5: one closed group of two rules per space.
+    // BUD-14 FR 5: closed groups of two rules each (one per space by default); the key differs per row.
     table: "categorization.rule_merge_dismissals",
     perHousehold: 1,
     *rows({ household, count }) {
       for (let i = 0; i < count; i++)
         yield {
           household_id: household.id,
-          group_key: `${key(household.id, "rule", 0)},${key(household.id, "rule", 1)}`,
-          rule_ids: `{${key(household.id, "rule", 0)},${key(household.id, "rule", 1)}}`,
+          group_key: `${key(household.id, "rule", 2 * i)},${key(household.id, "rule", 2 * i + 1)}`,
+          rule_ids: `{${key(household.id, "rule", 2 * i)},${key(household.id, "rule", 2 * i + 1)}}`,
           signature: "[]",
           created_at: "2026-10-30T10:00:00Z",
         };

@@ -252,7 +252,7 @@ export const offerCategoryRuleMergeRoute = defineRoute({
         .object({
           /** The rule the values would go into. */
           ruleId: z.uuid(),
-          field: z.enum(["merchant", "description"]),
+          field: extensibleOperator(z.enum(["merchant", "description"])),
           /** The values the new rule adds. */
           addedValues: z.array(z.string()),
           /** The whole list of the rule after it. */

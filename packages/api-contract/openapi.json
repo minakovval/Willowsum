@@ -31232,7 +31232,8 @@
                               "enum": [
                                 "merchant",
                                 "description"
-                              ]
+                              ],
+                              "x-extensible-enum": true
                             },
                             "addedValues": {
                               "type": "array",

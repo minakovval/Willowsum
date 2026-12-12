@@ -134,12 +134,15 @@ interface Candidate {
 }
 
 /**
- * FR 2, FR 4: the groups to offer, the highest anchor first. `skipped` — rules that need attention (their category or
+ * FR 2, FR 4: the groups to offer, the highest anchor first. Rules of different kinds («Переказ» and a category rule) with
+ * the same conditions are no conflict: merging them would delete a rule that works. `skipped` — rules that need attention (their category or
  * an account is gone): they apply to nothing and are never offered. Disabled rules are never offered either.
  */
 export function findMergeGroups(
   allRules: readonly MergeRule[],
   skipped: ReadonlySet<string> = new Set(),
+  /** Rules «Переказ»: they only flag a transaction, so they never clash with a category rule (lead decision #1621). */
+  flagging: ReadonlySet<string> = new Set(),
 ): MergeGroup[] {
   const rules = [...allRules].sort((a, b) => a.position - b.position);
   const live = rules.filter((r) => r.enabled && !skipped.has(r.id));
@@ -149,7 +152,7 @@ export function findMergeGroups(
   // FR 4: the same condition — a duplicate (one category, one set of tags) or a conflict (several categories).
   const byKey = new Map<string, MergeRule[]>();
   for (const r of live) {
-    const k = conditionKey(r);
+    const k = `${flagging.has(r.id) ? "flag" : "category"}|${conditionKey(r)}`;
     byKey.set(k, [...(byKey.get(k) ?? []), r]);
   }
   for (const same of byKey.values()) {
@@ -270,7 +273,7 @@ export function mergeOffer(
 }
 
 /**
- * FR 5: what a closed group looks like — its members and what each decides by. The group is offered again as soon as
+ * FR 5: what a closed group looks like — its members and what each decides by. The group is offered again once
  * this changes (a rule's conditions, accounts, category, tags or «Увімкнено»; a moved rule is no change).
  */
 export function groupSignature(rules: readonly MergeRule[], ruleIds: readonly string[]): string {
