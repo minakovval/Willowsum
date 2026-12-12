@@ -154,6 +154,8 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
 - Anything the owner must do in a web console → a browser task (`browser-task`), never a request for keys in chat.
 - **PoC requirements freeze**, the daily requirements docs PR and where decision-log files go: [lead communication](references/lead-communication.md), «PoC
   requirements freeze» (read when the owner asks for a new PoC feature or a decision needs a docs PR).
+  Decision-log files go as a separate commit in the PR they concern, or in the next PR under review when that PR is already
+  merged; no separate decision-log PRs (owner, 2026-12-12). Requirement clean-up PRs: at most one a day.
 - Record every owner decision the same day in its own new file `docs/decisions/log/YYYY-MM-DD-<short-slug>.md` (AGENTS.md
   «Where things are»); the lead's small decisions of one day go into one file `YYYY-MM-DD-lead-<slug>.md` (owner, 2026-12-10, proposal 25); the line «швидкість, вартість, якість, увага, ризик» stands only in the owner's process decisions (proposal D5).
   In the PRs that implement an owner decision it is written as `Рішення власника (YYYY-MM-DD): схвалено …`. When the

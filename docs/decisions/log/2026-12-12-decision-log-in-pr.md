@@ -12,4 +12,4 @@
 
 **Рішення власника (2026-12-12):** файли журналу рішень ідуть окремим комітом у PR, якого рішення стосуються, а коли той PR уже злито — у найближчий PR на перевірці; окремих PR журналу немає. Чистки вимог лишаються як були.
 
-Змінено: `.claude/skills/pr-pipeline/references/lead-communication.md` («PoC requirements freeze», речення про один docs PR на день; його посилання з `pr-pipeline/SKILL.md` §2) — у брифі речення було назване в `SKILL.md` §2, але там його немає.
+Змінено: `.claude/skills/pr-pipeline/SKILL.md` §2 (пункт «PoC requirements freeze» — те саме правило), `.claude/skills/pr-pipeline/references/lead-communication.md` («PoC requirements freeze», речення про один docs PR на день; його посилання з `pr-pipeline/SKILL.md` §2) — у брифі речення було назване в `SKILL.md` §2, але там його немає.
