@@ -333,6 +333,19 @@ describe("IMP-08@main-flows FR 7, AC31: a re-issued card is offered as the exist
     expect((await parsedFile(empty)).detected.reissuedAccountIds).toBeUndefined();
   });
 
+  it("IMP-08@main-flows AC31: two accounts of the bank, one ending in the file's number: that one is picked, no re-issue offer (the other is not offered as new)", async () => {
+    const space = await newSpace();
+    const same = await accountWith(space, "Revolut Bank UAB", "9031", "Нова картка");
+    await accountWith(space, "Revolut Bank UAB", "4417", "Інша картка");
+    const f = await parsedFile(space);
+    expect(f.detected.reissuedAccountIds).toBeUndefined();
+    expect(f.detected.accountMatch).not.toBe("none");
+    const rows = await call(space, "GET", `/v1/import/batches/${f.batchId}/accounts`);
+    const list = rows.json().accounts as { accountId: string | null; reissuedOf: string[] }[];
+    expect(list.every((r) => r.reissuedOf.length === 0)).toBe(true);
+    expect(list.some((r) => r.accountId === same)).toBe(true);
+  });
+
   it("IMP-08@main-flows FR 7: another space's accounts are never offered", async () => {
     const space = await newSpace();
     const other = await newSpace();

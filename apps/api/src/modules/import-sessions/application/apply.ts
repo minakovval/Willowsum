@@ -1119,6 +1119,24 @@ async function makeCategories(
     const made = await ports.createCategory({ id: c.categoryId, name: c.name, group: c.group });
     if (made.kind === "invalid") throw new ApplyCategoryRefused(c.fileId, c.key, "category-invalid");
     if (made.kind === "duplicate") throw new ApplyCategoryRefused(c.fileId, c.key, "category-duplicate");
+    // Made now: the record names the group it was made in (a refused try may have recorded the group decided then).
+    if (made.kind === "created")
+      await ports.run((tx) =>
+        tx.recordCreatedCategories(
+          batchId,
+          [
+            {
+              fileId: c.fileId,
+              key: c.key,
+              categoryId: c.categoryId,
+              groupId: c.group.id,
+              groupMade: c.group.kind === "new",
+            },
+          ],
+          at,
+          true,
+        ),
+      );
   }
 }
 

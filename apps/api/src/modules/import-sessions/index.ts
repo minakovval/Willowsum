@@ -4,6 +4,7 @@ import { eraseHouseholdImports } from "./adapters/db/erasure.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
+import type { CategoryUsage } from "../categories/index.ts";
 import type { FileStorage } from "../file-storage/index.ts";
 import type { AccountDirectory } from "../accounts/index.ts";
 import type { SpaceKeys } from "../household/index.ts";
@@ -364,3 +365,16 @@ export function createImportSessionsErasure(db: ModuleDatabase): ImportSessionsE
 
 // NFR-01@PoC FR 3: the sealed values of a space, for the data-key rotation (scripts/kms-rotate-data-keys.ts).
 export { importSessionsResealPart } from "./adapters/db/reseal.ts";
+
+/**
+ * BUD-01@PoC FR 12 (wiring in src/main.ts): the batch's record of made categories (`batch_created_categories`) is a
+ * history, not a holder: it does not block the deletion of a category the batch made (the reader of the record checks
+ * that each id still exists). It answers the usage question with «none», so the module is named in the wiring.
+ */
+export function createImportSessionsCategoryUsage(db: ModuleDatabase): CategoryUsage {
+  return {
+    module: "import-sessions",
+    // The space's own database is entered (row-level security) and nothing is held.
+    used: (householdId) => db.inHousehold(householdId, async () => new Set<string>()),
+  };
+}

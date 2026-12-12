@@ -19,6 +19,7 @@ import { createFileStorage, linkKey, type FileStorage } from "../src/modules/fil
 import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
 import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
 import {
+  createImportSessionsErasure,
   createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
@@ -616,5 +617,23 @@ describe("IMP-08@main-flows FR 9, FR 10: categories made within the batch", () =
       tree.flag = true;
     }
     expect(await categoriesOf(space.householdId)).toHaveLength(1);
+  });
+
+  it("NFR-12@PoC FR 3, IMP-08@main-flows FR 9: erasure of the space empties the batch's record of made categories (and leaves another space's)", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    for (const sp of [space, other]) {
+      const b = await readyBatch(sp);
+      await decide(sp, b.batchId, [
+        ownAccount(b.file),
+        category(b.file, "Кава", { newGroup: { name: "Кав'ярні", type: "expense" } }),
+        flag(b.file),
+      ]);
+      expect((await apply(sp, b.batchId)).statusCode).toBe(200);
+      expect(await recorded(sp.householdId)).toHaveLength(1);
+    }
+    await createImportSessionsErasure(db.databases.for("import-sessions")).eraseHousehold(space.householdId);
+    expect(await recorded(space.householdId)).toEqual([]);
+    expect(await recorded(other.householdId)).toHaveLength(1);
   });
 });

@@ -59,6 +59,7 @@ import {
   createImportParsePorts,
   createImportSessionsServices,
   createOriginalService,
+  createImportSessionsCategoryUsage,
 } from "./modules/import-sessions/index.ts";
 import {
   createGoalFlows,
@@ -815,6 +816,7 @@ const server = buildServer({
                 ),
                 createBudgetCategoryUsage(databases.for("budget"), budgetServices),
                 createRecurringCategoryUsage(databases.for("recurring")),
+                createImportSessionsCategoryUsage(databases.for("import-sessions")),
               ],
             }),
             // BUD-02 a: the space's budget over the category tree, the accounts, the period's transactions with their

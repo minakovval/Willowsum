@@ -75,6 +75,11 @@ export interface CreatedCategoriesTx {
       readonly groupMade: boolean;
     }[],
     at: Date,
+    /**
+     * True — the category has just been made: the row takes the group it was made in (an earlier, refused apply may have
+     * recorded another group before the person changed the decision).
+     */
+    made?: boolean,
   ): Promise<void>;
   /** The batch's made categories, at most `limit`, in the order of file and key. */
   createdCategories(batchId: string, limit: number): Promise<readonly CreatedCategory[]>;

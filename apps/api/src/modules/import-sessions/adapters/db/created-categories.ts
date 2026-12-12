@@ -5,13 +5,17 @@ import type { CreatedCategoriesTx } from "../../application/created-categories.t
 export function createdCategoriesTx(q: HouseholdQueryRunner): CreatedCategoriesTx {
   const h = q.householdId;
   return {
-    async recordCreatedCategories(batchId, rows, at) {
+    async recordCreatedCategories(batchId, rows, at, made = false) {
       for (const r of rows)
         await q.query(
           `INSERT INTO batch_created_categories
              (household_id, batch_id, file_id, category_key, category_id, group_id, group_made, created_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-           ON CONFLICT (household_id, batch_id, file_id, category_key) DO NOTHING`,
+           ON CONFLICT (household_id, batch_id, file_id, category_key) ${
+             made
+               ? "DO UPDATE SET group_id = EXCLUDED.group_id, group_made = EXCLUDED.group_made"
+               : "DO NOTHING"
+           }`,
           [h, batchId, r.fileId, r.key, r.categoryId, r.groupId, r.groupMade, at],
         );
     },
