@@ -175,6 +175,12 @@ export type HandOffMove =
         | { readonly kind: "post"; readonly amount: string }
         | { readonly kind: "correct"; readonly entryId: string; readonly amount: string }
         | { readonly kind: "reverse"; readonly entryId: string };
+      /**
+       * FIN-01@main-flows FR 2 (П-10): the opening balance a person set on an account from a file, audited with its value
+       * and date before (null — none) and after; absent for a merge's, which the merge's own audit entry records.
+       */
+      readonly audit?:
+        { readonly before: { readonly amount: string; readonly date: string } | null } | undefined;
     }
   | {
       /** «Перенести на інший рахунок» (FIN-12 FR 7): one currency's balance to the other account. */
@@ -468,6 +474,31 @@ async function applyManaged(
   const actorAccountId = handOff.actor.kind === "user" ? handOff.actor.id : null;
   for (const [i, move] of handOff.moves.entries()) {
     const entry = made[i] ?? null;
+    if (move.op === "opening" && move.audit) {
+      if (actorAccountId === null) throw new Error("a set opening balance is the user's");
+      const field = (name: string) => `currencies.${move.currency}.${name}`;
+      await deps.audit.settingsChanged(
+        householdId,
+        actorAccountId,
+        handOff.accountId,
+        [
+          {
+            field: field("openingBalance"),
+            before: move.audit.before?.amount ?? null,
+            after: move.plan.kind === "reverse" ? null : move.plan.amount,
+            sensitive: false,
+          },
+          {
+            field: field("openingBalanceDate"),
+            before: move.audit.before?.date ?? null,
+            after: move.plan.kind === "reverse" ? null : move.date,
+            sensitive: false,
+          },
+        ],
+        `accounts.opening-set:${handOff.changeId}:${move.subaccountId}`,
+      );
+      continue;
+    }
     if (move.op === "opening" || move.op === "retransfer") continue;
     if (move.op === "transfer") {
       if (actorAccountId === null || entry === null)

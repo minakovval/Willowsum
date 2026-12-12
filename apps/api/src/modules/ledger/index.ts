@@ -23,6 +23,7 @@ import {
   hasLiveEntries,
   liveEntriesOn,
   latestOperationDate,
+  earliestOperationDate,
   liveEntries,
   openAccount,
   post,
@@ -107,6 +108,16 @@ export interface Ledger {
   /** The latest operation date of the account's entries (reversals included), or null without any. */
   latestOperationDate(householdId: string, accountId: string): Promise<string | null>;
   /**
+   * FIN-01@main-flows FR 2: the earliest operation date of the account's entries in effect (neither a reversal nor
+   * reversed) of an event type other than those given — the date of its first transaction, «Початковий залишок» left
+   * out; null without any.
+   */
+  earliestOperationDate(
+    householdId: string,
+    accountId: string,
+    exceptEventTypes: readonly LedgerEventType[],
+  ): Promise<string | null>;
+  /**
    * Whether the account has an entry in effect (neither a reversal nor reversed) of an event type other than those
    * given — e.g. a transaction besides «Початковий залишок» (FIN-12 FR 5).
    */
@@ -158,6 +169,8 @@ export function createLedger(db: ModuleDatabase): Ledger {
     reverse: (householdId, entryId, key) => reverse(deps, householdId, entryId, key),
     correct: (householdId, entryId, replacement) => correct(deps, householdId, entryId, replacement),
     latestOperationDate: (householdId, accountId) => latestOperationDate(deps, householdId, accountId),
+    earliestOperationDate: (householdId, accountId, except) =>
+      earliestOperationDate(deps, householdId, accountId, except),
     liveEntries: (householdId, source, eventType) => liveEntries(deps, householdId, source, eventType),
     hasLiveEntries: (householdId, accountId, except) => hasLiveEntries(deps, householdId, accountId, except),
     liveEntriesOn: (householdId, accountId, types) => liveEntriesOn(deps, householdId, accountId, types),

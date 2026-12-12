@@ -256,11 +256,18 @@ describe("IMP-17@PoC FR 4 / AC3: the mark on the account card", () => {
       ok(
         detail(DIFFERS, {
           currencies: [
-            { currency: "EUR", balance: eur("650.00"), balanceDate: TODAY, statement: DIFFERS },
+            {
+              currency: "EUR",
+              balance: eur("650.00"),
+              balanceDate: TODAY,
+              balanceSet: true,
+              statement: DIFFERS,
+            },
             {
               currency: "UAH",
               balance: { amount: "4300.00", currency: "UAH" },
               balanceDate: TODAY,
+              balanceSet: true,
               statement: {
                 balance: { amount: "4250.50", currency: "UAH" },
                 on: "2026-10-31",
@@ -298,6 +305,7 @@ describe("IMP-17@PoC FR 4 / AC3: the mark on the account card", () => {
                 currency: "EUR",
                 balance: eur("-640.00"),
                 balanceDate: TODAY,
+                balanceSet: true,
                 statement: { balance: eur("-600.00"), on: "2026-10-31", difference: eur("40.00") },
               },
             ],

@@ -11,6 +11,7 @@ export {
   hasLiveEntries,
   INTEGRITY_CHECKS,
   latestOperationDate,
+  earliestOperationDate,
   liveEntries,
   liveEntriesOn,
   openAccount,

@@ -1,3 +1,4 @@
+import type { ProvenanceRow } from "./provenance.ts";
 import { isCurrencyAcceptedOn, type Money } from "@willowsum/domain-kernel";
 import {
   checkDate,
@@ -51,6 +52,8 @@ export interface DeletedCopy {
 export interface TransactionsTx {
   insert(householdId: string, row: NewStoredTransaction): Promise<StoredTransaction>;
   find(householdId: string, id: string): Promise<StoredTransaction | null>;
+  /** NFR-05@main-flows FR 1: what the row holds of its provenance; null — no such transaction in the space. */
+  provenance(householdId: string, id: string): Promise<ProvenanceRow | null>;
   /** The row, locked until the transaction ends: one change of a transaction at a time. */
   lock(householdId: string, id: string): Promise<StoredTransaction | null>;
   /**

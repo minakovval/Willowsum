@@ -174,6 +174,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/accounts/{accountId}/opening-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The balance today of an account created from a file: «Початковий залишок» on the date of its first transaction (FIN-01@main-flows FR 2) */
+        post: operations["setOpeningBalanceOfAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/accounts/{accountId}/reopen": {
         parameters: {
             query?: never;
@@ -3184,6 +3201,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/transactions/{transactionId}/provenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where an imported transaction came from: the statement's external identifier, the table row's fingerprint, the date of the import and the fields changed by hand (NFR-05) */
+        get: operations["getTransactionProvenance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/transactions/{transactionId}/restore": {
         parameters: {
             query?: never;
@@ -3760,6 +3794,7 @@ export interface operations {
                         /** @description YYYY-MM-DD */
                         date: string;
                     }[] | null;
+                    fromFile?: boolean | null;
                     gracePeriodDays?: number | null;
                     institution?: {
                         /** @description ISO 3166-1 alpha-2 */
@@ -3821,6 +3856,7 @@ export interface operations {
                                 currency: string;
                             };
                             balanceDate: string;
+                            balanceSet: boolean;
                             currency: string;
                             statement?: {
                                 balance: {
@@ -4039,6 +4075,7 @@ export interface operations {
                                 currency: string;
                             };
                             balanceDate: string;
+                            balanceSet: boolean;
                             currency: string;
                             statement?: {
                                 balance: {
@@ -4256,6 +4293,7 @@ export interface operations {
                                 currency: string;
                             };
                             balanceDate: string;
+                            balanceSet: boolean;
                             currency: string;
                             statement?: {
                                 balance: {
@@ -4860,6 +4898,7 @@ export interface operations {
                                 currency: string;
                             };
                             balanceDate: string;
+                            balanceSet: boolean;
                             currency: string;
                             statement?: {
                                 balance: {
@@ -5213,6 +5252,7 @@ export interface operations {
                                 currency: string;
                             };
                             balanceDate: string;
+                            balanceSet: boolean;
                             currency: string;
                             statement?: {
                                 balance: {
@@ -5439,6 +5479,7 @@ export interface operations {
                                 currency: string;
                             };
                             balanceDate: string;
+                            balanceSet: boolean;
                             currency: string;
                             statement?: {
                                 balance: {
@@ -5658,6 +5699,7 @@ export interface operations {
                                     currency: string;
                                 };
                                 balanceDate: string;
+                                balanceSet: boolean;
                                 currency: string;
                                 statement?: {
                                     balance: {
@@ -5829,6 +5871,236 @@ export interface operations {
             };
         };
     };
+    setOpeningBalanceOfAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    balance: {
+                        /** @description A plain decimal, e.g. 1200.50; at most the currency's minor units */
+                        amount: string;
+                        /** @description ISO 4217 code */
+                        currency: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The account with its balances */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        adjustments: {
+                            amount: {
+                                amount: string;
+                                currency: string;
+                            };
+                            currency: string;
+                            date: string;
+                            /** Format: uuid */
+                            id: string;
+                            permanent: boolean;
+                        }[];
+                        closedOn: string | null;
+                        creditCard: {
+                            annualRate: string | null;
+                            available: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            cardExpiry: string | null;
+                            creditLimit: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            debt: {
+                                amount: string;
+                                currency: string;
+                            };
+                            gracePeriodDays: number | null;
+                        } | null;
+                        currencies: {
+                            balance: {
+                                amount: string;
+                                currency: string;
+                            };
+                            balanceDate: string;
+                            balanceSet: boolean;
+                            currency: string;
+                            statement?: {
+                                balance: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                difference: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                on: string;
+                            } | null;
+                        }[];
+                        deposit: {
+                            accrual: {
+                                accrued: {
+                                    amount: string;
+                                    currency: string;
+                                };
+                                days: number;
+                                daysToMaturity: number;
+                                matured: boolean;
+                            } | null;
+                            annualRate: string | null;
+                            maturesOn: string | null;
+                            openedOn: string | null;
+                        } | null;
+                        favourite: boolean;
+                        /** @enum {string} */
+                        group: "cash" | "credit";
+                        hidden: boolean;
+                        /** Format: uuid */
+                        id: string;
+                        includeInNetWorth: boolean;
+                        institution: {
+                            country: string;
+                            name: string;
+                        } | null;
+                        /** @enum {string} */
+                        kind: "current" | "savings" | "deposit" | "cash" | "credit-card" | "loan";
+                        loan: {
+                            annualRate: string | null;
+                            debt: {
+                                amount: string;
+                                currency: string;
+                            };
+                            monthlyPayment: {
+                                amount: string;
+                                currency: string;
+                            } | null;
+                            rateVariable: boolean;
+                            termsMissing: boolean;
+                        } | null;
+                        name: string;
+                        note: string | null;
+                        number: {
+                            last4: string;
+                            masked: string;
+                        } | null;
+                        openedOn: string;
+                        owners: {
+                            /** Format: uuid */
+                            ownerAccountId: string;
+                            /** @description Percent, a decimal string */
+                            share: string;
+                            validFrom: string;
+                            validTo: string | null;
+                        }[];
+                        savings: {
+                            annualRate: string | null;
+                        } | null;
+                        /** @enum {string} */
+                        source: "manual" | "import";
+                        /** @enum {string} */
+                        state: "active" | "hidden" | "closed";
+                        /** @enum {string} */
+                        status: "active" | "closed";
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The account is closed (ACCOUNT_CLOSED); Some of the account's transactions are still being posted; try again later (ACCOUNT_POSTINGS_PENDING) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     reopenAccount: {
         parameters: {
             query?: never;
@@ -5882,6 +6154,7 @@ export interface operations {
                                 currency: string;
                             };
                             balanceDate: string;
+                            balanceSet: boolean;
                             currency: string;
                             statement?: {
                                 balance: {
@@ -6113,6 +6386,7 @@ export interface operations {
                                 currency: string;
                             };
                             balanceDate: string;
+                            balanceSet: boolean;
                             currency: string;
                             statement?: {
                                 balance: {
@@ -6333,6 +6607,7 @@ export interface operations {
                                 currency: string;
                             };
                             balanceDate: string;
+                            balanceSet: boolean;
                             currency: string;
                             statement?: {
                                 balance: {
@@ -37553,6 +37828,118 @@ export interface operations {
             };
             /** @description The account is closed (ACCOUNT_CLOSED) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getTransactionProvenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transactionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The provenance; another space's transaction is not found */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        externalId: string | null;
+                        importedAt: string | null;
+                        manualFields: string[];
+                        /** @enum {string} */
+                        origin: "manual" | "imported";
+                        sheetFingerprint: string | null;
+                        sources: ({
+                            externalId: string;
+                            /** @constant */
+                            kind: "statement";
+                        } | {
+                            fingerprint: string;
+                            /** @constant */
+                            kind: "table";
+                        })[];
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
