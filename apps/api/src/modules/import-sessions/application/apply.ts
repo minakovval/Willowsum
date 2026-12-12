@@ -978,7 +978,7 @@ export async function applyBatch(
 export function statementBalances(files: readonly ReadyFile[]): StatementBalance[] {
   const out: StatementBalance[] = [];
   for (const { review, plan } of files) {
-    // IMP-15 FR 4: the printed balance of a file with several accounts belongs to none of them (per account: part 4).
+    // IMP-15 FR 4: the printed balance of a file with several accounts belongs to none of them (per account: a later part, it needs a step for each account — migration 0023).
     if (plan.accounts) continue;
     const { bounds } = review.checks;
     const currency = bounds.currency ?? review.checks.currency ?? review.accountCurrency;
