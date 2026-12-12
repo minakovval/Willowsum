@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-12T15:24:41.719Z",
-  "sha": "9149f6335030a17b121a13f082d5349f4d7beba8",
+  "generatedAt": "2026-12-12T15:57:00.846Z",
+  "sha": "8050c948b143be9a89e06d4a9f409954bc9f0666",
   "releases": [
     {
       "release": "PoC",
@@ -12,7 +12,7 @@
         "total": 1144
       },
       "AC": {
-        "covered": 1159,
+        "covered": 1158,
         "total": 1161
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 213
       },
       "items": {
-        "covered": 2509,
+        "covered": 2508,
         "total": 2518
       }
     },
@@ -28,11 +28,11 @@
       "release": "main-flows",
       "slices": 34,
       "FR": {
-        "covered": 16,
+        "covered": 18,
         "total": 142
       },
       "AC": {
-        "covered": 50,
+        "covered": 52,
         "total": 205
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 7
       },
       "items": {
-        "covered": 66,
+        "covered": 70,
         "total": 354
       }
     },
@@ -72,7 +72,7 @@
         "total": 2928
       },
       "AC": {
-        "covered": 815,
+        "covered": 814,
         "total": 3022
       },
       "EC": {
@@ -80,7 +80,7 @@
         "total": 724
       },
       "items": {
-        "covered": 1619,
+        "covered": 1618,
         "total": 6674
       }
     },
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2729,
-    "mentions": 13769
+    "covered": 2732,
+    "mentions": 13792
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2463,9 +2463,11 @@
     "IMP-05:0c16ef27fdda91c9",
     "IMP-05:3483b8a75b8e8068",
     "IMP-05:3ef7a097dc7883a6",
+    "IMP-05:492d21177b87892c",
+    "IMP-05:4a9667fc5a70b83f",
     "IMP-05:5595404896f8bc6c",
     "IMP-05:598b1ee558a3bd59",
-    "IMP-05:619ffa09f058623a",
+    "IMP-05:5f62b9cf5215e246",
     "IMP-05:685ba5251cbc5b1e",
     "IMP-05:775b81be83b126c1",
     "IMP-05:7dadc528ede9702c",
@@ -2477,6 +2479,7 @@
     "IMP-05:c9463b5a5fbf6b92",
     "IMP-05:e03468eae9078359",
     "IMP-05:e5a4221ab2b09874",
+    "IMP-05:fb81d2cc398b6bef",
     "IMP-05:fdab5cd4f6a09157",
     "IMP-05:ff5f3c22bc618e20",
     "IMP-06:05344171e50353c2",
@@ -6009,7 +6012,7 @@
         "total": 11
       },
       "AC": {
-        "covered": 9,
+        "covered": 8,
         "total": 9
       },
       "EC": {
@@ -6017,11 +6020,11 @@
         "total": 3
       },
       "items": {
-        "covered": 23,
+        "covered": 22,
         "total": 23
       },
       "fingerprintErrors": 0,
-      "status": "готово"
+      "status": "у роботі"
     },
     {
       "id": "IMP-06",
