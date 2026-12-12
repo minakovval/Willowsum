@@ -5,6 +5,17 @@ import {
   ownCategoryTransactions,
   takeCategoryFilters,
 } from "./category-filter.ts";
+import type { ListCondition } from "../../../../platform/lists/list-engine.ts";
+import {
+  BASE_AMOUNT_SORT,
+  SHOWN_NAME_SORT,
+  baseAmountSort,
+  readShownMaps,
+  shownNameSort,
+  shownSearchCondition,
+  takeSearchFilters,
+  usesShownSort,
+} from "./shown-sort.ts";
 import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { rateCoversDate } from "../../../fx-rates/index.ts";
@@ -939,10 +950,16 @@ export const listTransactionsRoute = defineRoute({
   request: {
     query: z.object({
       ...transactionsList.query,
+      sort: transactionsList.query.sort.meta({
+        description:
+          "Sort keys `field` or `-field` (descending), separated by commas: `date`, `recordedAt`, `amount`, " +
+          "`counterparty`, and (FIN-03@PoC FR 13) `shownName` — the name the row shows — and `baseAmount` — the amount " +
+          "in the space's currency; a row with no rate goes last in both directions",
+      }),
       filter: transactionsList.query.filter.meta({
         description:
           "Filter `<field>.<operator>:<value>` (repeatable; all must hold): `accountId` eq/in, `date` gte/lte, `type` eq " +
-          "(in/out), `amount` gte/lte (without sign), `counterparty` eq/has, `search` has, `status` eq/in, `split` eq, " +
+          "(in/out), `amount` gte/lte (without sign), `counterparty` eq/has, `search` has (also in the shown name), `status` eq/in, `split` eq, " +
           "`hidden` eq, `transfer` eq, `tag` eq/in, `review` eq/in, `category` eq/in — FIN-03 FR 22 «Категорії»: the " +
           "exact categories (no others); an unsplit transaction by its own category, a split one by its parts; " +
           `more than ${CATEGORY_FILTER_MAX} transactions in all category filters of a request is 422 LIMIT_REACHED`,
@@ -975,21 +992,56 @@ export const listTransactionsRoute = defineRoute({
   },
   handler: async ({ query }, ctx) => {
     refuseScoped(ctx);
-    const { totals, reportingCurrency, oneOffEnabled, categoryTransactions, spentFromGoal, deps } =
-      transactionsServices(ctx);
+    const {
+      totals,
+      reportingCurrency,
+      oneOffEnabled,
+      categoryTransactions,
+      spentFromGoal,
+      deps,
+      merchantNames,
+      accountNames,
+    } = transactionsServices(ctx);
     // DAT-01@PoC v2 FR 14: «сьогодні» of the space (П-27), the day a rate's age is counted from.
     const today = await deps.today(ctx.principal.householdId);
     const oneOffOn = await oneOffEnabled(ctx.principal.householdId);
     // FIN-03 FR 22 «Категорії»: the own categories are module categorization's, read before this module's transaction.
-    const { rest, categories } = takeCategoryFilters(shownUnlessAsked(query.filter));
+    const { rest: afterCategory, categories } = takeCategoryFilters(shownUnlessAsked(query.filter));
+    // FIN-03@PoC FR 13: the search also looks in the shown name (`search.has` is taken out of the whitelisted filters).
+    const { rest, terms } = takeSearchFilters(afterCategory);
     const own = await ownCategoryTransactions(categoryTransactions, ctx.principal.householdId, categories);
+    const householdId = ctx.principal.householdId;
+    // Step 1 (own short transaction): what the shown name and the space-currency amount take from other modules.
+    const byName = terms.length > 0 || usesShownSort(query.sort, SHOWN_NAME_SORT);
+    const byAmount = usesShownSort(query.sort, BASE_AMOUNT_SORT);
+    const { shown, amountSort } = await ctx.inHousehold(async (q) => ({
+      shown: byName
+        ? await readShownMaps(q, householdId, { merchantNames, accountNames })
+        : { merchants: {}, accounts: {} },
+      amountSort: byAmount
+        ? await baseAmountSort(q, householdId, { totals, reportingCurrency, today })
+        : null,
+    }));
+    const searchCondition = shownSearchCondition(shown, terms);
     const { page, parts, transfers, merged, names } = await ctx.inHousehold(async (q) => {
-      const condition = await categoryCondition(q, ctx.principal.householdId, categories, own);
+      const categoryOnly = await categoryCondition(q, ctx.principal.householdId, categories, own);
+      const condition: ListCondition | null =
+        categoryOnly && searchCondition
+          ? (first) => {
+              const a = categoryOnly(first);
+              const b = searchCondition(first + a.params.length);
+              return { sql: `(${a.sql}) AND (${b.sql})`, params: [...a.params, ...b.params] };
+            }
+          : (categoryOnly ?? searchCondition);
       const page = await transactionsList.run(q, {
         ...query,
         filter: rest,
         sort: dateAndTime(query.sort),
         condition: condition ?? undefined,
+        derivedSorts: {
+          [SHOWN_NAME_SORT]: shownNameSort(shown),
+          ...(amountSort ? { [BASE_AMOUNT_SORT]: amountSort } : {}),
+        },
       });
       const split = page.items.filter((r) => r["splitMode"] !== null).map((r) => String(r["id"]));
       const transferIds = page.items

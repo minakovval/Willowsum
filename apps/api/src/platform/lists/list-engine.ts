@@ -98,7 +98,20 @@ export interface ListRequest {
    * with AND to the whitelisted filters, so the page, the count and the totals keep one set of records.
    */
   readonly condition?: ListCondition | undefined;
+  /**
+   * Sort fields the route computes in code (FIN-03@PoC FR 13: the shown name, the amount in the space's currency —
+   * values that live in other modules): a `sort` key with one of these names (`-name` for descending) orders by the
+   * expression, rows with no value (SQL NULL) last in both directions, then by the later keys and the tie-breaker.
+   * The expression and its parameters come from the route's code only, never from the request.
+   */
+  readonly derivedSorts?: Readonly<Record<string, DerivedSort>> | undefined;
 }
+
+/** The SQL scalar expression of a derived sort, placeholders numbered from `firstParam` on, with their values. */
+export type DerivedSort = (firstParam: number) => {
+  readonly sql: string;
+  readonly params: readonly unknown[];
+};
 
 /**
  * The SQL of a `condition` with its placeholders numbered from `firstParam` on (`$n::uuid[]`), and their values in
@@ -230,7 +243,13 @@ export function defineList(spec: ListSpec): List {
       const pageSize = pageSizeOf(request.pageSize);
       const page = pageOf(request.page);
       // $1 is the household: the code-side filter next to the database policy.
-      const compiled = listQuery.compile({ filter: request.filter, sort: request.sort }, 2);
+      const derived = request.derivedSorts ?? {};
+      const sortKeys = (request.sort ?? "").split(",").filter((k) => k !== "");
+      const hasDerived = sortKeys.some((k) => Object.hasOwn(derived, k.startsWith("-") ? k.slice(1) : k));
+      const compiled = listQuery.compile(
+        { filter: request.filter, sort: hasDerived ? undefined : request.sort },
+        2,
+      );
       if (!checked) {
         const problem = await schemaProblem(q, spec);
         if (problem !== null) throw new Error(`list: ${problem}`);
@@ -240,7 +259,7 @@ export function defineList(spec: ListSpec): List {
       const where =
         `${quote(HOUSEHOLD_COLUMN)} = $1::uuid AND (${compiled.where})` +
         (extra === undefined ? "" : ` AND (${extra.sql})`);
-      const params = [q.householdId, ...compiled.params, ...(extra?.params ?? [])];
+      const params: unknown[] = [q.householdId, ...compiled.params, ...(extra?.params ?? [])];
 
       let count: number;
       let groups: AmountGroup[] = [];
@@ -286,13 +305,32 @@ export function defineList(spec: ListSpec): List {
         count = rows[0]?.count ?? 0;
       }
 
+      // The order's own parameters follow the filters' (the count above does not use them).
+      let orderBy = compiled.orderBy;
+      const orderParams: unknown[] = [];
+      if (hasDerived) {
+        if (sortKeys.length > 3)
+          throw new ApiProblem("VALIDATION_FAILED", {
+            errors: [{ in: "query", path: "sort", issue: "too_many_keys" }],
+          });
+        orderBy = sortKeys
+          .map((key) => {
+            const desc = key.startsWith("-");
+            const name = desc ? key.slice(1) : key;
+            if (!Object.hasOwn(derived, name)) return listQuery.compile({ sort: key }, 2).orderBy;
+            const part = derived[name]!(params.length + orderParams.length + 1);
+            orderParams.push(...part.params);
+            return `(${part.sql}) ${desc ? "DESC" : "ASC"} NULLS LAST`;
+          })
+          .join(", ");
+      }
       const offset = (page - 1) * pageSize;
-      const limitAt = params.length + 1;
+      const limitAt = params.length + orderParams.length + 1;
       const { rows: items } = await q.query<Record<string, unknown>>(
         `SELECT ${selectList} FROM ${table} WHERE ${where}
-          ORDER BY ${compiled.orderBy}, ${quote(spec.tieBreaker)} ASC
+          ORDER BY ${orderBy}, ${quote(spec.tieBreaker)} ASC
           LIMIT $${limitAt}::int OFFSET $${limitAt + 1}::int`,
-        [...params, pageSize, offset],
+        [...params, ...orderParams, pageSize, offset],
       );
       return {
         items,

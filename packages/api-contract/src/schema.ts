@@ -35966,13 +35966,13 @@ export interface operations {
     listTransactions: {
         parameters: {
             query?: {
-                /** @description Filter `<field>.<operator>:<value>` (repeatable; all must hold): `accountId` eq/in, `date` gte/lte, `type` eq (in/out), `amount` gte/lte (without sign), `counterparty` eq/has, `search` has, `status` eq/in, `split` eq, `hidden` eq, `transfer` eq, `tag` eq/in, `review` eq/in, `category` eq/in — FIN-03 FR 22 «Категорії»: the exact categories (no others); an unsplit transaction by its own category, a split one by its parts; more than 20000 transactions in all category filters of a request is 422 LIMIT_REACHED */
+                /** @description Filter `<field>.<operator>:<value>` (repeatable; all must hold): `accountId` eq/in, `date` gte/lte, `type` eq (in/out), `amount` gte/lte (without sign), `counterparty` eq/has, `search` has (also in the shown name), `status` eq/in, `split` eq, `hidden` eq, `transfer` eq, `tag` eq/in, `review` eq/in, `category` eq/in — FIN-03 FR 22 «Категорії»: the exact categories (no others); an unsplit transaction by its own category, a split one by its parts; more than 20000 transactions in all category filters of a request is 422 LIMIT_REACHED */
                 filter?: string | string[];
                 /** @description Page number, from 1. */
                 page?: string;
                 /** @description Records per page: 25, 50, 100. */
                 pageSize?: "25" | "50" | "100";
-                /** @description Sort keys `field` or `-field` (descending), separated by commas; from the list's whitelist */
+                /** @description Sort keys `field` or `-field` (descending), separated by commas: `date`, `recordedAt`, `amount`, `counterparty`, and (FIN-03@PoC FR 13) `shownName` — the name the row shows — and `baseAmount` — the amount in the space's currency; a row with no rate goes last in both directions */
                 sort?: string;
             };
             header?: never;
