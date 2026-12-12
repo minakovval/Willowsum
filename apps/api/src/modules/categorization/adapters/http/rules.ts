@@ -24,6 +24,8 @@ import {
   RULE_TAG_NAME_MAX,
   RULE_TAGS_MAX,
   RULES_MAX,
+  ONE_OF,
+  RULE_ONE_OF_MAX,
   TEXT_OPERATORS,
   type RuleCondition,
 } from "../../domain/index.ts";
@@ -39,6 +41,8 @@ import { categorizationServices, rulesAuditNow } from "./services.ts";
  * has. Behind the release flag `categorization.rules` (ships off) under the feature key of the same name («правила»);
  * no plan limit in this release (BUD-14 «Ліміти плану»), a technical one of `RULES_MAX` rules.
  */
+/** A rule body: up to RULE_ONE_OF_MAX values of 200 characters (4 bytes each at most) and the other fields. */
+const RULE_BODY_LIMIT = 128 * 1024;
 const MODULE = "categorization";
 const FEATURE = "categorization.rules";
 
@@ -54,9 +58,18 @@ const moneySchema = z.object({
   currency: z.string().regex(/^[A-Z]{3,5}$/),
 });
 
+/** BUD-14@main-flows FR 1: «одне з» — 1…RULE_ONE_OF_MAX texts, each as a text of the other operators. */
+const oneOfValues = z.array(text).min(1).max(RULE_ONE_OF_MAX);
+
+const textCondition = <F extends "merchant" | "description">(field: F) =>
+  z.discriminatedUnion("operator", [
+    z.object({ field: z.literal(field), operator: z.enum(TEXT_OPERATORS), value: text }).strict(),
+    z.object({ field: z.literal(field), operator: z.literal(ONE_OF), values: oneOfValues }).strict(),
+  ]);
+
 export const conditionSchema = z.discriminatedUnion("field", [
-  z.object({ field: z.literal("merchant"), operator: z.enum(TEXT_OPERATORS), value: text }).strict(),
-  z.object({ field: z.literal("description"), operator: z.enum(TEXT_OPERATORS), value: text }).strict(),
+  textCondition("merchant"),
+  textCondition("description"),
   z.object({ field: z.literal("amount"), operator: z.enum(AMOUNT_OPERATORS), value: moneySchema }).strict(),
   z.object({ field: z.literal("account"), operator: z.literal("equals"), value: z.uuid() }).strict(),
 ]);
@@ -87,7 +100,17 @@ export const tagsSchema = z
 
 export const matcherFields = {
   /** «Умови*»: all must hold (FR 5). «Сума» is compared without its sign, in its own currency. */
-  conditions: z.array(conditionSchema).min(1).max(RULE_CONDITIONS_MAX),
+  conditions: z
+    .array(conditionSchema)
+    .min(1)
+    .max(RULE_CONDITIONS_MAX)
+    // FR 1: the values of all «одне з» of a rule together are bounded — a rule is matched against every new transaction.
+    .refine(
+      (cs) =>
+        cs.reduce((n, c) => n + (c.field !== "amount" && c.operator === ONE_OF ? c.values.length : 0), 0) <=
+        RULE_ONE_OF_MAX,
+      { message: "too_many" },
+    ),
   /** «Додатково» → «Лише для рахунків»: empty — every account. */
   accountIds: z.array(z.uuid()).max(RULE_ACCOUNTS_MAX),
 };
@@ -124,7 +147,9 @@ const conditionsOut = (conditions: readonly RuleCondition[]) =>
           operator: c.operator,
           value: { amount: c.value.toDecimalString(), currency: c.value.currency },
         }
-      : c,
+      : c.operator === ONE_OF
+        ? { field: c.field, operator: c.operator, values: [...c.values] }
+        : c,
   );
 
 const present = (l: ListedRule): z.input<typeof ruleSchema> => ({
@@ -140,11 +165,25 @@ const present = (l: ListedRule): z.input<typeof ruleSchema> => ({
   origin: l.rule.origin ?? null,
 });
 
+/** FR 1: the values trimmed, each once without regard to case, in the order first given (as the tags of a rule). */
+function distinctValues(values: readonly string[]): string[] {
+  const byKey = new Map<string, string>();
+  for (const raw of values) {
+    const v = raw.trim();
+    if (!byKey.has(v.toLowerCase())) byKey.set(v.toLowerCase(), v);
+  }
+  return [...byKey.values()];
+}
+
 type ConditionInput = z.infer<typeof conditionSchema>;
 
 export function conditionsIn(conditions: readonly ConditionInput[]): RuleCondition[] {
   return conditions.map((c, i) => {
-    if (c.field !== "amount") return c.field === "account" ? c : { ...c, value: c.value.trim() };
+    if (c.field === "account") return c;
+    if (c.field !== "amount") {
+      if (c.operator === ONE_OF) return { ...c, values: distinctValues(c.values) };
+      return { ...c, value: c.value.trim() };
+    }
     try {
       const value = Money.of(c.value.amount, c.value.currency);
       if (value.isZero() || value.amount.decimalPlaces() > currencyInfo(value.currency).minorUnits)
@@ -219,7 +258,7 @@ export const createCategoryRuleRoute = defineRoute({
   summary:
     "«Зберегти правило» of «Нове правило»: the lowest priority; applies to new transactions only (BUD-14 FR 4, FR 7)",
   access: { permission: "household.data.write", feature: FEATURE },
-  bodyLimitBytes: 16 * 1024,
+  bodyLimitBytes: RULE_BODY_LIMIT,
   problems: ["LIMIT_REACHED"],
   request: {
     body: z
@@ -256,7 +295,7 @@ export const updateCategoryRuleRoute = defineRoute({
   summary:
     "«Змінити правило» and «Увімкнено»: new transactions follow the change, past ones keep their categories (BUD-14 FR 4, FR 7)",
   access: { permission: "household.data.write", feature: FEATURE },
-  bodyLimitBytes: 16 * 1024,
+  bodyLimitBytes: RULE_BODY_LIMIT,
   request: {
     params: ruleParams,
     body: z
@@ -382,7 +421,7 @@ export const matchCategoryRuleRoute = defineRoute({
   summary:
     "«Показати» and «Застосувати до N наявних транзакцій, що підходять»: the existing transactions the conditions match; nothing changes (BUD-14 FR 7)",
   access: { permission: "household.data.read", feature: FEATURE },
-  bodyLimitBytes: 16 * 1024,
+  bodyLimitBytes: RULE_BODY_LIMIT,
   request: {
     body: z.object({ ...matcherFields, accountIds: matcherFields.accountIds.default([]) }).strict(),
   },

@@ -526,7 +526,7 @@ describe("BUD-14@PoC S-198 «Правило категорії»", () => {
       [...within(within(dialog).getAllByRole("combobox", { name: "Оператор" })[i]!).getAllByRole("option")]
         .filter((o) => o.getAttribute("value"))
         .map((o) => o.textContent);
-    expect(operators(0)).toEqual(["дорівнює", "містить"]);
+    expect(operators(0)).toEqual(["дорівнює", "містить", "одне з"]);
     fireEvent.change(within(dialog).getAllByRole("combobox", { name: "Поле" })[0]!, {
       target: { value: "amount" },
     });
@@ -760,5 +760,69 @@ describe("BUD-14@PoC the run on existing transactions", () => {
       [`POST /v1/category-rules/${ruleId(7)}/apply`]: problem(409, "RULE_RUN_RUNNING"),
     });
     expect(await screen.findByText("Інший запуск ще триває. Зачекайте його завершення.")).toBeTruthy();
+  });
+});
+
+describe("BUD-14@main-flows FR 1: «одне з» in the screens", () => {
+  const anyOf = (values: string[]): Condition => ({ field: "merchant", operator: "oneOf", values });
+
+  it("BUD-14@main-flows FR 1: the table shows the count and the first values with «…», «Мерчант — одне з 12»; a short list shows all", async () => {
+    const twelve = Array.from({ length: 12 }, (_, i) => `Мерчант ${i + 1}`);
+    const a = api([
+      rule(1, [anyOf(twelve)], FOOD),
+      rule(2, [anyOf(["Київенерго", "Львівенергозбут"])], HOME),
+    ]);
+    open(a);
+    await loaded();
+    expect(plain(rowOf("одне з 12").textContent)).toContain(
+      "Мерчант — одне з 12: Мерчант 1, Мерчант 2, Мерчант 3…",
+    );
+    expect(plain(rowOf("одне з 2").textContent)).toContain("Мерчант — одне з 2: Київенерго, Львівенергозбут");
+  });
+
+  it("BUD-14@main-flows FR 1: the dialog offers «одне з» for «Мерчант», takes the values in the row of the condition and sends them as a list, each once", async () => {
+    const a = api(SIX(), {
+      "POST /v1/category-rules": (call) => ({
+        status: 201,
+        body: { ...rule(7, (call.body as { conditions: Condition[] }).conditions, SUBS), duplicateOf: null },
+      }),
+    });
+    open(a);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Нове правило" }));
+    const dialog = await screen.findByRole("dialog", { name: "Правило категорії" });
+    fireEvent.change(within(dialog).getAllByRole("combobox", { name: "Оператор" })[0]!, {
+      target: { value: "oneOf" },
+    });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Значення через «;»" }), {
+      target: { value: "Київенерго; Львівенергозбут ;київенерго; " },
+    });
+    choose(/Категорія/, "Підписки");
+    fireEvent.click(await screen.findByRole("button", { name: "Зберегти правило" }));
+    await waitFor(() => expect(sent(a, "POST", "/v1/category-rules")).toHaveLength(1));
+    expect(sent(a, "POST", "/v1/category-rules")[0]!.body).toMatchObject({
+      conditions: [{ field: "merchant", operator: "oneOf", values: ["Київенерго", "Львівенергозбут"] }],
+    });
+  });
+
+  it("BUD-14@main-flows FR 1: the pencil opens a rule with «одне з» with its values in the field and PATCH sends the edited list", async () => {
+    const a = api([rule(1, [anyOf(["Сільпо", "АТБ"])], FOOD)], {
+      [`PATCH /v1/category-rules/${ruleId(1)}`]: {
+        status: 200,
+        body: { ...rule(1, [anyOf(["Сільпо"])], FOOD), duplicateOf: null },
+      },
+    });
+    open(a);
+    await loaded();
+    fireEvent.click(within(rowOf("одне з 2")).getByRole("button", { name: "Змінити правило" }));
+    const dialog = await screen.findByRole("dialog", { name: "Правило категорії" });
+    const field = within(dialog).getByRole("textbox", { name: "Значення через «;»" }) as HTMLInputElement;
+    expect(field.value).toBe("Сільпо; АТБ");
+    fireEvent.change(field, { target: { value: "Сільпо" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти правило" }));
+    await waitFor(() => expect(sent(a, "PATCH")).toHaveLength(1));
+    expect(sent(a, "PATCH")[0]!.body).toMatchObject({
+      conditions: [{ field: "merchant", operator: "oneOf", values: ["Сільпо"] }],
+    });
   });
 });

@@ -10,6 +10,16 @@ import type { Money } from "@willowsum/domain-kernel";
  * «приховати» (FR 12).
  */
 
+/** BUD-14@main-flows FR 1: «одне з» — a text condition with a list of values, any of which equals the field. */
+export const ONE_OF = "oneOf" as const;
+/**
+ * Technical limits of the list (no plan limit): at most this many values in one condition (the table shows the count
+ * and the first ones), each 1–200 characters like a text of the other operators.
+ * Рішення ведучого (2026-12-12; власник не схвалював; G8 ч. 1): 100 values.
+ */
+export const RULE_ONE_OF_MAX = 100;
+export const RULE_TEXT_MAX = 200;
+
 export const RULE_FIELDS = ["merchant", "description", "amount", "account"] as const;
 export const TEXT_OPERATORS = ["equals", "contains"] as const;
 export const AMOUNT_OPERATORS = ["equals", "greater", "less"] as const;
@@ -28,6 +38,11 @@ export type RuleCondition =
       readonly field: "merchant" | "description";
       readonly operator: (typeof TEXT_OPERATORS)[number];
       readonly value: string;
+    }
+  | {
+      readonly field: "merchant" | "description";
+      readonly operator: typeof ONE_OF;
+      readonly values: readonly string[];
     }
   | { readonly field: "amount"; readonly operator: (typeof AMOUNT_OPERATORS)[number]; readonly value: Money }
   | { readonly field: "account"; readonly operator: "equals"; readonly value: string };
@@ -53,12 +68,26 @@ function textHolds(operator: "equals" | "contains", value: string, text: string 
   return operator === "equals" ? fold(text) === fold(value) : fold(text).includes(fold(value));
 }
 
+/** FR 1: the field equals any of the values, any case; the field is folded once, so the work is linear in the list. */
+function oneOfHolds(values: readonly string[], text: string | null): boolean {
+  if (text === null) return false;
+  const folded = fold(text);
+  return values.some((v) => fold(v) === folded);
+}
+
+function textConditionHolds(
+  c: Extract<RuleCondition, { field: "merchant" | "description" }>,
+  text: string | null,
+) {
+  return c.operator === ONE_OF ? oneOfHolds(c.values, text) : textHolds(c.operator, c.value, text);
+}
+
 function conditionHolds(condition: RuleCondition, subject: RuleSubject): boolean {
   switch (condition.field) {
     case "merchant":
-      return textHolds(condition.operator, condition.value, subject.merchant);
+      return textConditionHolds(condition, subject.merchant);
     case "description":
-      return textHolds(condition.operator, condition.value, subject.description);
+      return textConditionHolds(condition, subject.description);
     case "account":
       return subject.accountId === condition.value;
     case "amount": {
@@ -90,7 +119,10 @@ export function conditionKey(rule: RuleMatcher): string {
     .map((c) =>
       c.field === "amount"
         ? `amount:${c.operator}:${c.value.amount.toString()}:${c.value.currency}`
-        : `${c.field}:${c.operator}:${c.field === "account" ? c.value : fold(c.value)}`,
+        : c.operator === ONE_OF
+          ? // FR 1: the list is a set — its order, repeats, spacing and case do not matter.
+            `${c.field}:${c.operator}:${JSON.stringify([...new Set(c.values.map(fold))].sort())}`
+          : `${c.field}:${c.operator}:${c.field === "account" ? c.value : fold(c.value)}`,
     )
     .sort();
   return JSON.stringify([[...new Set(parts)], [...new Set(rule.accountIds)].sort()]);

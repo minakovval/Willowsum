@@ -1044,3 +1044,139 @@ describe("ARC-04@PoC FR 2–4: the audit entries of the rules, their dead job an
     expect(Number(left.rows[0].n)).toBe(0);
   });
 });
+
+const oneOf = (values: string[], field = "merchant") => ({ field, operator: "oneOf", values });
+
+describe("BUD-14@main-flows FR 1: «одне з» through the API", () => {
+  it("BUD-14@main-flows AC1: «Мерчант — одне з 2: Київенерго, Львівенергозбут → Підписки» sets the category of an imported «львівенергозбут»", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const target = await category(space, "Підписки");
+    const rule = await createRule(space, {
+      conditions: [oneOf(["Київенерго", "Львівенергозбут"])],
+      categoryId: target,
+    });
+    expect(rule.conditions).toEqual([oneOf(["Київенерго", "Львівенергозбут"])]);
+    const hit = await purchase(space, account, "львівенергозбут");
+    const miss = await purchase(space, account, "Львівенергозбут Плюс");
+    await runWorker(space.householdId);
+    expect(await categoryOf(space, hit)).toMatchObject({
+      categoryId: target,
+      source: "rule",
+      rule: { id: rule.id, position: 1 },
+    });
+    expect(await categoryOf(space, miss)).toMatchObject({ categoryId: null, source: "none" });
+  });
+
+  it("BUD-14@main-flows FR 1: the values are trimmed and kept once without regard to case; the list is stored and listed as given", async () => {
+    const space = await newSpace();
+    const rule = await createRule(space, {
+      conditions: [oneOf([" Сільпо ", "АТБ", "сільпо", "Novus"]), amountOver("10")],
+      categoryId: await category(space, "Продукти"),
+    });
+    expect(rule.conditions[0]).toEqual(oneOf(["Сільпо", "АТБ", "Novus"]));
+    const edited = await call(space, "PATCH", `/v1/category-rules/${rule.id}`, {
+      conditions: [oneOf(["Сільпо", "АТБ", "Novus", "Варус"])],
+    });
+    expect(edited.statusCode, edited.body).toBe(200);
+    expect((await listRules(space))[0]!.conditions).toEqual([oneOf(["Сільпо", "АТБ", "Novus", "Варус"])]);
+  });
+
+  it("BUD-14@main-flows FR 1: «Показати» counts the transactions of any value of the list", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    await purchase(space, account, "Сільпо", "-10.00");
+    await purchase(space, account, "АТБ", "-20.00");
+    await purchase(space, account, "Rozetka", "-30.00");
+    const found = await matches(space, { conditions: [oneOf(["сільпо", "атб"])], accountIds: [] });
+    expect(found.count).toBe(2);
+  });
+
+  it("BUD-14@main-flows FR 1: the same values in another order and case warn about an identical rule", async () => {
+    const space = await newSpace();
+    const groceries = await category(space, "Продукти");
+    const first = await createRule(space, {
+      conditions: [oneOf(["Сільпо", "АТБ", "Novus"])],
+      categoryId: groceries,
+    });
+    const second = await createRule(space, {
+      conditions: [oneOf(["novus", "атб", "СІЛЬПО"])],
+      categoryId: groceries,
+    });
+    expect(second.duplicateOf).toBe(first.id);
+    const other = await createRule(space, { conditions: [oneOf(["Сільпо", "АТБ"])], categoryId: groceries });
+    expect(other.duplicateOf).toBeNull();
+  });
+
+  it("BUD-14@main-flows FR 1: an empty list, more than 100 values, a value over 200 characters, a line break, «value» with «одне з», «одне з» on an amount — 400, nothing saved", async () => {
+    const space = await newSpace();
+    const groceries = await category(space, "Продукти");
+    const bad: unknown[] = [
+      oneOf([]),
+      oneOf(Array.from({ length: 101 }, (_, i) => `Мерчант ${i}`)),
+      oneOf(["я".repeat(201)]),
+      oneOf(["Сільпо\nАТБ"]),
+      oneOf(["  "]),
+      { field: "merchant", operator: "oneOf", value: "Сільпо" },
+      { field: "merchant", operator: "equals", values: ["Сільпо"] },
+      { field: "amount", operator: "oneOf", values: ["10"] },
+    ];
+    for (const condition of bad) {
+      const res = await call(space, "POST", "/v1/category-rules", {
+        conditions: [condition],
+        categoryId: groceries,
+      });
+      expect(res.statusCode, JSON.stringify(condition)).toBe(400);
+    }
+    const together = await call(space, "POST", "/v1/category-rules", {
+      conditions: [
+        oneOf(Array.from({ length: 60 }, (_, i) => `М ${i}`)),
+        oneOf(
+          Array.from({ length: 41 }, (_, i) => `О ${i}`),
+          "description",
+        ),
+      ],
+      categoryId: groceries,
+    });
+    expect(together.statusCode, together.body).toBe(400);
+    const largest = await call(space, "POST", "/v1/category-rules", {
+      conditions: [oneOf(Array.from({ length: 100 }, (_, i) => `${i}`.padStart(200, "я")))],
+      categoryId: groceries,
+    });
+    expect(largest.statusCode, largest.body).toBe(201);
+    expect(await listRules(space)).toHaveLength(1);
+  });
+
+  it("BUD-14@main-flows FR 1: «одне з» keeps the permissions of a rule — a viewer cannot create or change it, another space does not find it, a scoped member sees nothing", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const groceries = await category(space, "Продукти");
+    const body = { conditions: [oneOf(["Сільпо", "АТБ"])], categoryId: groceries };
+    expect((await call(space, "POST", "/v1/category-rules", body, { role: "viewer" })).statusCode).toBe(403);
+    expect(
+      (await call(space, "POST", "/v1/category-rules", body, { role: "editor", scoped: true })).statusCode,
+    ).toBe(403);
+    const rule = await createRule(space, body);
+    const patch = { conditions: [oneOf(["Сільпо"])] };
+    expect(
+      (await call(space, "PATCH", `/v1/category-rules/${rule.id}`, patch, { role: "viewer" })).statusCode,
+    ).toBe(403);
+    expect((await call(other, "PATCH", `/v1/category-rules/${rule.id}`, patch)).statusCode).toBe(404);
+    expect(await listRules(other)).toEqual([]);
+    expect(
+      (await call(space, "GET", "/v1/category-rules", undefined, { role: "editor", scoped: true }))
+        .statusCode,
+    ).toBe(404);
+  });
+
+  it("BUD-14@main-flows FR 1: the audit entry of a rule with «одне з» does not carry the values", async () => {
+    const space = await newSpace();
+    const rule = await createRule(space, {
+      conditions: [oneOf(["Таємний Мерчант Один", "Таємний Мерчант Два"])],
+      categoryId: await category(space, "Продукти"),
+    });
+    const entries = await audit.entriesFor(space.householdId, { type: "categorization.rule", id: rule.id });
+    expect(entries).toHaveLength(1);
+    expect(JSON.stringify(entries)).not.toContain("Таємний");
+  });
+});

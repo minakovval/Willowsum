@@ -423,7 +423,7 @@ function refine(rows: readonly Prepared[]): Split | null {
 
 /** What FR 20 orders by: a suggestion, or a rule made of one (its amounts as Money, which serialises the same). */
 export interface Orderable {
-  readonly conditions: readonly { readonly field: string; readonly value: unknown }[];
+  readonly conditions: readonly { readonly field: string; readonly value?: unknown }[];
   readonly matched: number;
   readonly categoryId: string;
   readonly rows: readonly number[];
@@ -441,7 +441,7 @@ function compareSuggestions(a: DerivedSuggestion, b: DerivedSuggestion): number 
 export function compareAcceptance(a: Orderable, b: Orderable): number {
   const label = (s: Orderable) => {
     const c = s.conditions[0];
-    return c && (c.field === "merchant" || c.field === "description") ? fold(String(c.value)) : "";
+    return c && (c.field === "merchant" || c.field === "description") ? fold(String(c.value ?? "")) : "";
   };
   return (
     b.conditions.length - a.conditions.length ||

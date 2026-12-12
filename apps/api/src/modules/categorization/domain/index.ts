@@ -25,9 +25,12 @@ export {
 } from "./transaction-category.ts";
 export {
   AMOUNT_OPERATORS,
+  ONE_OF,
   RULE_ACCOUNTS_MAX,
   RULE_CONDITIONS_MAX,
   RULE_FIELDS,
+  RULE_ONE_OF_MAX,
+  RULE_TEXT_MAX,
   RULE_TAG_NAME_MAX,
   RULE_TAGS_MAX,
   RULES_MAX,

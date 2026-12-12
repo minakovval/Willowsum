@@ -12,6 +12,7 @@ import { AUDIT_JOB } from "../queue/job.ts";
  */
 type StoredCondition =
   | { field: "merchant" | "description"; operator: "equals" | "contains"; value: string }
+  | { field: "merchant" | "description"; operator: "oneOf"; values: readonly string[] }
   | { field: "amount"; operator: "equals" | "greater" | "less"; value: { amount: string; currency: string } }
   | { field: "account"; operator: "equals"; value: string };
 
