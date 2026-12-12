@@ -78,7 +78,7 @@ test("FLW-37@PoC AC3: 199 € arrives on the envelope's account — not counted 
     await p.getByRole("button", { name: "Внести" }).click();
     const dialog = p.getByRole("dialog", { name: /Внести у/ });
     await dialog.getByLabel(/Сума/).fill("199");
-    await dialog.getByRole("button", { name: "Додати внесок" }).click();
+    await dialog.getByRole("button", { name: "Внести" }).click();
     await expect(dialog).toBeHidden();
     await expect(p.getByText(/1\s?199,00\s€/).first()).toBeVisible();
     expect(Number(await collected())).toBe(1199);

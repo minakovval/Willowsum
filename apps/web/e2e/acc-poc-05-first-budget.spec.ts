@@ -72,7 +72,7 @@ test("ACC-POC-05: «Створити за моїми витратами» gives 
     await page.getByRole("button", { name: "Внести" }).click();
     const deposit = page.getByRole("dialog", { name: /Внести у/ });
     await deposit.getByLabel(/Сума/).fill("500");
-    await deposit.getByRole("button", { name: "Додати внесок" }).click();
+    await deposit.getByRole("button", { name: "Внести" }).click();
     await expect(deposit).toBeHidden();
     await expect(page.getByText(/500,00\s€/).first()).toBeVisible();
 

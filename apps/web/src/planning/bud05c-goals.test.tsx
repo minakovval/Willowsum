@@ -486,10 +486,29 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
     )!;
     fireEvent.click(within(card).getByRole("button", { name: "Ще дії" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Закрити без витрати" }));
-    const dialog = await screen.findByRole("dialog", { name: "Закрити ціль «Ноутбук для Соні»?" });
-    fireEvent.click(within(dialog).getAllByRole("button", { name: "Закрити" }).at(-1)!);
+    const dialog = await screen.findByRole("dialog", { name: "Закрити без витрати «Ноутбук для Соні»?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Закрити без витрати" }));
     expect(await screen.findByRole("heading", { level: 2, name: "Додайте першу ціль" })).toBeTruthy();
     expect(fake.calls.some((c) => c.method === "POST" && c.path === `/v1/goals/${GOAL_C}/close`)).toBe(true);
+  });
+
+  it("Е-5 rule 3 (board ScreenGoals): «Закрити без витрати» is one name — the menu item, the dialog title and the main button of the dialog", async () => {
+    open(api([LAPTOP]));
+    const card = (await screen.findByRole("heading", { level: 2, name: "Ноутбук для Соні" })).closest(
+      "section",
+    )!;
+    fireEvent.click(within(card).getByRole("button", { name: "Ще дії" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Закрити без витрати" }));
+    const dialog = await screen.findByRole("dialog", { name: /^Закрити без витрати «Ноутбук для Соні»\?$/ });
+    expect(within(dialog).getByRole("button", { name: "Закрити без витрати" })).toBeTruthy();
+  });
+
+  it("Е-5 rule 3 (board ScreenGoals): «Внести» is one name — the button of the card, the title «Внести у …» and the main button of the popover", async () => {
+    open(api([VACATION]));
+    fireEvent.click(await screen.findByRole("button", { name: "Внести" }));
+    const dialog = screen.getByRole("dialog", { name: "Внести у «Відпустка в Італії»" });
+    expect(within(dialog).getByRole("button", { name: "Внести" })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Додати внесок" })).toBeNull();
   });
 
   it("BUD-05@PoC FR 13: «Видалити» asks first and deletes the goal; a failure keeps the dialog open", async () => {
@@ -507,7 +526,7 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
 });
 
 describe("CMP-61@PoC AC8: «Внести» opens a popover", () => {
-  it("CMP-61@PoC AC8: «Внести» opens a dialog without backdrop with «Сума», «Дата», «Скасувати» and «Додати внесок»; «Скасувати» closes it", async () => {
+  it("CMP-61@PoC AC8: «Внести» opens a dialog without backdrop with «Сума», «Дата», «Скасувати» and «Внести»; «Скасувати» closes it", async () => {
     open(api([VACATION]));
     fireEvent.click(await screen.findByRole("button", { name: "Внести" }));
     const dialog = screen.getByRole("dialog", { name: "Внести у «Відпустка в Італії»" });
@@ -520,7 +539,7 @@ describe("CMP-61@PoC AC8: «Внести» opens a popover", () => {
     expect(screen.queryByRole("dialog", { name: /Внести у/ })).toBeNull();
   });
 
-  it("CMP-61@PoC AC8, BUD-05@PoC FR 6: «Додати внесок» sends the amount and the date as a manual mark and the card reads the goals again (FLW-37@PoC FR 4)", async () => {
+  it("CMP-61@PoC AC8, BUD-05@PoC FR 6: «Внести» sends the amount and the date as a manual mark and the card reads the goals again (FLW-37@PoC FR 4)", async () => {
     let added = false;
     const fake = api([], {
       "GET /v1/goals": (() => ({
@@ -541,19 +560,19 @@ describe("CMP-61@PoC AC8: «Внести» opens a popover", () => {
     fireEvent.change(amount, { target: { value: "300" } });
     fireEvent.blur(amount);
     expect(plain(dialog.textContent)).toContain("Після внеску: 2 400,00 € з 4 000,00 € · 60 %");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Додати внесок" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Внести" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Внести у/ })).toBeNull());
     const post = fake.calls.find((c) => c.method === "POST")!;
     expect(post.body).toEqual({ amount: { amount: "300.00", currency: "EUR" }, date: "2026-11-02" });
     expect((await screen.findAllByText("60 %")).length).toBe(2);
   });
 
-  it("CMP-61@PoC AC8: «Додати внесок» without an amount shows «Обов’язкове поле» and sends nothing", async () => {
+  it("CMP-61@PoC AC8: «Внести» without an amount shows «Обов’язкове поле» and sends nothing", async () => {
     const fake = api([VACATION]);
     open(fake);
     fireEvent.click(await screen.findByRole("button", { name: "Внести" }));
     const dialog = screen.getByRole("dialog", { name: /Внести у/ });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Додати внесок" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Внести" }));
     expect(await within(dialog).findByText(/Обов.язкове поле/)).toBeTruthy();
     expect(fake.calls.some((c) => c.method === "POST")).toBe(false);
   });
@@ -568,7 +587,7 @@ describe("CMP-61@PoC AC8: «Внести» opens a popover", () => {
     const amount = within(dialog).getByLabelText(/Сума/);
     fireEvent.change(amount, { target: { value: "10" } });
     fireEvent.blur(amount);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Додати внесок" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Внести" }));
     expect(await within(dialog).findByRole("alert")).toBeTruthy();
   });
 
