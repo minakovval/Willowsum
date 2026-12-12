@@ -8,7 +8,7 @@ import { hrefFor } from "../../routing/useHashPath.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import { deleteHistoryFile } from "../history/api.ts";
 import { HistoryUploadDialog } from "../history/HistoryUploadDialog.tsx";
-import type { Condition, RuleBody } from "../api.ts";
+import type { ConditionIn, RuleBody } from "../api.ts";
 import { RuleDialog } from "../RuleDialog.tsx";
 import { AcceptDialog, AcceptNotice, type Done } from "./AcceptDialog.tsx";
 import {
@@ -328,7 +328,7 @@ function Body() {
           refs={refs}
           suggestion={{
             conditions:
-              (edits.get(editing.ordinal)?.conditions as Condition[] | undefined) ?? conditionsOf(editing),
+              (edits.get(editing.ordinal)?.conditions as ConditionIn[] | undefined) ?? conditionsOf(editing),
             categoryId: edits.get(editing.ordinal)?.categoryId ?? editing.categoryId,
             tags: tagsOf(editing),
           }}

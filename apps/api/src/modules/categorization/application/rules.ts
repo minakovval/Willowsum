@@ -249,7 +249,9 @@ const written = (rule: RuleMatcher) =>
     rule.conditions.map((c) =>
       c.field === "amount"
         ? [c.field, c.operator, c.value.toDecimalString(), c.value.currency]
-        : [c.field, c.operator, c.value],
+        : c.operator === "oneOf"
+          ? [c.field, c.operator, c.values]
+          : [c.field, c.operator, c.value],
     ),
     [...rule.accountIds].sort(),
   ]);

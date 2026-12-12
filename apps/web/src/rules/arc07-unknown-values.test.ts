@@ -9,9 +9,9 @@ const t = (key: Parameters<typeof translate>[1], params?: Parameters<typeof tran
 
 describe("ARC-07@PoC FR 3: a value of a /v1 response enum this build does not know is shown safely", () => {
   it("ARC-07@PoC FR 3: a rule condition with an unknown operator reads as the API names it, not as a key", () => {
-    const c = { field: "merchant", operator: "oneOf", value: "Silpo" } as unknown as Condition;
+    const c = { field: "merchant", operator: "startsWith", value: "Silpo" } as unknown as Condition;
     const text = conditionText(t, "en", c, [], true);
-    expect(text).toBe("Merchant oneOf Silpo");
+    expect(text).toBe("Merchant startsWith Silpo");
     expect(text).not.toContain("rules.cond");
     const known = { field: "merchant", operator: "contains", value: "Silpo" } as Condition;
     expect(conditionText(t, "en", known, [], true)).toBe("Merchant contains “Silpo”");

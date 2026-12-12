@@ -4,6 +4,9 @@ import {
   conditionKey,
   firstRule,
   moved,
+  RULE_ONE_OF_MAX,
+  RULE_TEXT_MAX,
+  RULES_MAX,
   RUN_FOREGROUND_MAX,
   rulesFor,
   ruleMatches,
@@ -215,4 +218,90 @@ describe("BUD-14@PoC FR 7: «Застосувати до N наявних тра
     expect(undoState({ status: "undoing", endedAt: ended }, ended + day)).toBe("undone");
     expect(undoState({ status: "running", endedAt: null }, ended)).toBe("running");
   });
+});
+
+describe("BUD-14@main-flows FR 1: «одне з»", () => {
+  const oneOf = (field: "merchant" | "description", values: string[]): RuleCondition => ({
+    field,
+    operator: "oneOf",
+    values,
+  });
+  const holds = (c: RuleCondition[], s: RuleSubject) => ruleMatches({ conditions: c, accountIds: [] }, s);
+
+  it("BUD-14@main-flows FR 1: the condition holds when «Мерчант» equals any value of the list, without regard to case and spaces", () => {
+    const c = [oneOf("merchant", ["Київенерго", "Львівенергозбут"])];
+    expect(holds(c, subject({ merchant: "львівенергозбут" }))).toBe(true);
+    expect(holds(c, subject({ merchant: " КИЇВЕНЕРГО " }))).toBe(true);
+    expect(holds(c, subject({ merchant: "Київенерго ТОВ" }))).toBe(false);
+    expect(holds(c, subject({ merchant: null }))).toBe(false);
+  });
+
+  it("BUD-14@main-flows FR 1: «Опис» takes «одне з» too, on the bank's original description", () => {
+    const c = [oneOf("description", ["paypal *adobe systems 4029357733", "other"])];
+    expect(holds(c, subject())).toBe(true);
+    expect(holds([oneOf("description", ["adobe"])], subject())).toBe(false);
+    expect(holds(c, subject({ description: null }))).toBe(false);
+  });
+
+  it("BUD-14@main-flows FR 1: conditions are still joined by «І» — «одне з» with another condition needs both", () => {
+    const c = [oneOf("merchant", ["Adobe", "Netflix"]), amountOver("50")];
+    expect(holds(c, subject())).toBe(true);
+    expect(holds(c, subject({ amount: eur("-10") }))).toBe(false);
+    expect(holds(c, subject({ merchant: "Spotify" }))).toBe(false);
+  });
+
+  it("BUD-14@main-flows FR 1: conditionKey does not depend on the order, repeats, spacing or case of the values", () => {
+    const key = (values: string[]) =>
+      conditionKey({ conditions: [oneOf("merchant", values)], accountIds: [] });
+    expect(key(["Сільпо", "АТБ", "Novus"])).toBe(key(["novus", " атб ", "СІЛЬПО", "АТБ"]));
+    expect(key(["Сільпо", "АТБ"])).not.toBe(key(["Сільпо", "Novus"]));
+    // «одне з» is not «дорівнює» with the same single value, and not «містить».
+    const single = conditionKey({ conditions: [merchantEquals("Сільпо")], accountIds: [] });
+    expect(key(["Сільпо"])).not.toBe(single);
+  });
+
+  it("BUD-14@main-flows FR 1: a list at the largest size and length matches its last value and misses a near one", () => {
+    const values = Array.from({ length: RULE_ONE_OF_MAX }, (_, i) => `${i}`.padStart(RULE_TEXT_MAX, "ш"));
+    const c = [oneOf("merchant", values)];
+    expect(holds(c, subject({ merchant: values[RULE_ONE_OF_MAX - 1]!.toUpperCase() }))).toBe(true);
+    expect(holds(c, subject({ merchant: `${values[0]!}я` }))).toBe(false);
+  });
+
+  it("BUD-14@main-flows FR 1: 500 rules × 100 values × 200 characters — matching one transaction against all of them does not stall", () => {
+    // On e0d1d7e every match folded every value again: 500 × 100 folds, about 30 ms per transaction (minutes for 20 000).
+    // Folded once per list it is about 0.3 ms; the bound is generous (200 transactions, 2 s) so a slow runner does not flake.
+    const rules = Array.from({ length: RULES_MAX }, (_, r) => ({
+      conditions: [
+        oneOf(
+          "merchant",
+          Array.from({ length: RULE_ONE_OF_MAX }, (_, i) => `${r}-${i}`.padStart(RULE_TEXT_MAX, "Ш")),
+        ),
+      ],
+      accountIds: [] as string[],
+    }));
+    const transactions = 200;
+    const started = performance.now();
+    let matched = 0;
+    for (let t = 0; t < transactions; t++) {
+      const s = subject({ merchant: `Мерчант ${t}` });
+      for (const rule of rules) if (ruleMatches(rule, s)) matched++;
+    }
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(matched).toBe(0);
+    // The last value of the last rule still matches, in any case.
+    const last = rules[RULES_MAX - 1]!.conditions[0] as Extract<RuleCondition, { operator: "oneOf" }>;
+    expect(
+      ruleMatches(
+        rules[RULES_MAX - 1]!,
+        subject({ merchant: last.values[RULE_ONE_OF_MAX - 1]!.toLowerCase() }),
+      ),
+    ).toBe(true);
+  });
+});
+
+const merchantEquals = (value: string): RuleCondition => ({ field: "merchant", operator: "equals", value });
+const amountOver = (amount: string): RuleCondition => ({
+  field: "amount",
+  operator: "greater",
+  value: eur(amount),
 });
