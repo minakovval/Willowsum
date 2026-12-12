@@ -108,7 +108,10 @@ function isoOf(cell: string, hints: ReadHints): string | null {
 export function normalizeAmount(cell: string, hints: ReadHints): string | null {
   const n = numberCell(cell);
   if (!n) return null;
-  return readNumber(n, hints.decimal)?.value ?? null;
+  const value = readNumber(n, hints.decimal)?.value ?? null;
+  // «(0,00)» is zero, not «-0.00»: part 2 compares and sums these strings.
+  if (value !== null && !/[1-9]/.test(value)) return "0.00";
+  return value;
 }
 
 function periodOf(
@@ -156,9 +159,14 @@ export function dateColumnOf(rows: Rows, headerRow: number | null, hints: ReadHi
 const ACCOUNT_HEADER_WORDS = new Set([
   "рахунок",
   "рахунки",
+  "рахунку",
+  "рахунків",
   "рах",
   "картка",
+  "картки",
+  "картку",
   "карта",
+  "карти",
   "гаманець",
   "account",
   "accounts",
@@ -502,14 +510,15 @@ export function planSheets(sheets: readonly SheetInput[]): SheetPlan {
   const bySignature = new Map<string, { sheets: string[] }>();
   for (const s of live) {
     const signature = headerSignature(s.rows);
-    const head = signature === null ? undefined : bySignature.get(signature);
-    if (head && signature !== null && isPeriodName(s.name) && head.sheets.every(isPeriodName)) {
+    const period = signature !== null && isPeriodName(s.name);
+    const head = period ? bySignature.get(signature) : undefined;
+    if (head) {
       head.sheets.push(s.name);
       continue;
     }
     const table = { sheets: [s.name] };
     tables.push(table);
-    if (signature !== null && !bySignature.has(signature)) bySignature.set(signature, table);
+    if (period && !bySignature.has(signature)) bySignature.set(signature, table);
   }
   return { tables, skipped };
 }

@@ -43,6 +43,13 @@ describe("IMP-15@main-flows FR 1: the account of a row", () => {
     expect(found.slices[0]!.period).toEqual({ from: "2026-03-01", to: "2026-03-05" });
   });
 
+  it("IMP-15@main-flows FR 1: inflected header words («Номер рахунку», «Картки») find the account column", () => {
+    for (const word of ["Номер рахунку", "Картки", "Номер картки"]) {
+      const rows = withColumn.map((r, i) => (i === 0 ? [r[0]!, word, r[2]!, r[3]!] : r));
+      expect(findAccountColumn(rows, findHeaderRow(rows, 0), hints)?.column).toBe(1);
+    }
+  });
+
   it("IMP-15@main-flows FR 1: the column is found by its header and values, not by a column of dates or of many names", () => {
     const header = findHeaderRow(withColumn, 0);
     expect(findAccountColumn(withColumn, header, hints)?.column).toBe(1);
@@ -106,6 +113,7 @@ describe("IMP-15@main-flows FR 6: the wide format, accounts as columns", () => {
     expect(normalizeAmount("−3,5", hints)).toBe("-3.5");
     expect(normalizeAmount("1,234.50", { dateOrder: "dmy", decimal: "." })).toBe("1234.50");
     expect(normalizeAmount("abc", hints)).toBeNull();
+    expect(normalizeAmount("(0,00)", hints)).toBe("0.00");
     const slices = detectWide(wide, 0, hints)!;
     const entries = wideEntries(wide, slices[0]!, 0, hints);
     expect(entries).toEqual([
@@ -161,6 +169,15 @@ describe("IMP-15@main-flows FR 8: sheets that are not accounts", () => {
     ]);
     expect(plan.tables).toEqual([{ sheets: ["Моно чорна"] }, { sheets: ["Revolut EUR"] }]);
     expect(plan.skipped).toEqual([]);
+  });
+
+  it("IMP-15@main-flows FR 8: a sheet that is not a period does not stop the period sheets from joining", () => {
+    const plan = planSheets([
+      { name: "Моно", rows: body },
+      { name: "2024", rows: body },
+      { name: "2025", rows: body },
+    ]);
+    expect(plan.tables).toEqual([{ sheets: ["Моно"] }, { sheets: ["2024", "2025"] }]);
   });
 
   it("IMP-15@main-flows FR 8: names of periods", () => {
