@@ -37,7 +37,7 @@
 - [лише PoC] Залежить від: FIN-03@PoC
 - [main-flows] Розширює: BUD-01@PoC
 - [лише PoC v2] Розширює: BUD-01@main-flows
-- [main-flows] Залежить від: FIN-03@PoC, IMP-03@main-flows, IMP-04@main-flows
+- [main-flows] Залежить від: FIN-03@main-flows, IMP-03@main-flows, IMP-04@main-flows
 - [лише PoC v2] Залежить від: FIN-03@PoC v2
 - [MVP] Розширює: BUD-01@PoC v2
 - [MVP] Залежить від: FIN-03@MVP

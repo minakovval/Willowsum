@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: BUD-01@PoC
-- Залежить від: FIN-03@PoC, IMP-03@main-flows, IMP-04@main-flows
+- Залежить від: FIN-03@main-flows, IMP-03@main-flows, IMP-04@main-flows
 - Дизайн: Files, Review, Result, ContextualTable2
 - Спільні правила: П-5, П-6, П-10, П-12, П-17, П-24
 - Сценарії: —
