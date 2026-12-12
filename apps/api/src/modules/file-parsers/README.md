@@ -189,6 +189,15 @@ IMP-06@PoC v2 FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 
 Схема `file_parsers`; міграції — `adapters/db/migrations/NNNN_slug.sql`.
 
+Кілька рахунків у файлі, частина 1 (IMP-15@main-flows FR 1, FR 6, FR 8; рядок G2 плану ГФ): шар розпізнавання, чисте й без
+побічних дій (`domain/multi-account.ts`). Чотири способи: колонка рахунку (за заголовком і значеннями; написання, що
+різняться регістром і пробілами, — один рахунок; рядок без значення лишається в `unassigned`), блок із ідентифікатором у шапці
+(IBAN, маска, «Рахунок: …»; два і більше блоки), широкий формат (колонка дати і дві та більше колонки сум, кожна — пропозиція
+рахунку з валютою із заголовка й періодом; нічого не створює, підтвердження — наступна частина) і аркуші (`planSheets`: аркуші
+років і місяців з однаковими колонками — одна таблиця, аркуш без операцій пропускається з причиною). Значення сум —
+десятковий текст (`normalizeAmount`), без чисел з плаваючою комою. `application/workbook-accounts.ts` читає аркуші книги
+(лише у воркері). У публічний інтерфейс і маршрути розпізнавання потрапить з частиною 2 (рахунок на рівні рядка в import-sessions).
+
 ## Тести
 
 `domain/imp06-safe-pattern.test.ts`, `domain/imp06-encoding.test.ts`, `domain/imp06-table.test.ts`,
@@ -202,3 +211,4 @@ IMP-06@PoC v2 FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 `application/bud21-history-sources.test.ts` (джерело дати, колонка суми, порожні позначки, вид операції),
 `application/bud21-statement-history.test.ts` (файл історії в майстрі виписок),
 `application/imp08-original-page.test.ts`, `adapters/isolation/imp08-original-worker.test.ts` (оригінал для панелі кроку перевірки).
+`domain/imp15-multi-account.test.ts`, `application/imp15-workbook-accounts.test.ts` (IMP-15 частина 1: колонка, блок, широкий формат, аркуші).
