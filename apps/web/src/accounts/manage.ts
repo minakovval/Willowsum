@@ -37,6 +37,19 @@ export const updateBalance = (
     }),
   );
 
+/** FIN-01@main-flows FR 2: `POST /v1/accounts/{id}/opening-balance` — the balance today of an account created from a file. */
+export const setOpeningBalance = (
+  api: ApiClient,
+  accountId: string,
+  balance: { readonly amount: string; readonly currency: string },
+): Promise<Outcome<unknown>> =>
+  outcome(
+    api.POST("/v1/accounts/{accountId}/opening-balance", {
+      params: { path: { accountId } },
+      body: { balance: { amount: balance.amount, currency: balance.currency } },
+    }),
+  );
+
 /** The issue the server gave a field of the request (`VALIDATION_FAILED`: `errors[].path` and `issue`). */
 export function fieldIssue(o: Outcome<unknown>, path: string): string | null {
   if (o.ok || o.kind !== "problem" || o.problem.code !== "VALIDATION_FAILED") return null;

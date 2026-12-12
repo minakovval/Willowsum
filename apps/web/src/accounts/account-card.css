@@ -341,3 +341,15 @@
 .acard-grid .acard-change {
   margin: 0 0 var(--ws-space-3);
 }
+
+/* FIN-01@main-flows FR 2: «Залишок не вказано» with «Вказати залишок». */
+.acard-nobalance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-3);
+}
+
+.acard-nobalance p {
+  margin: 0;
+}

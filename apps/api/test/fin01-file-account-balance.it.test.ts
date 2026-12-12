@@ -340,3 +340,32 @@ describe("FIN-01@main-flows FR 2 (security review #1620): the set balance is aud
     expect(balance.amount).toBe("900");
   });
 });
+describe("FIN-01@main-flows FR 2 (security confirmation #1620): the audit entry keeps the value before", () => {
+  it("FIN-01@main-flows FR 2, П-10 (security confirmation): a corrected balance is audited with the previous opening balance and date as «before» and the new ones as «after»", async () => {
+    const space = await newSpace();
+    const acc = await fileAccount(space);
+    await transaction(space, acc, "1", "2024-05-02", "-100.00");
+    expect((await setBalance(space, acc.id, "400.00")).statusCode).toBe(200);
+    // An earlier transaction moves the event's date: «before» must be the old value and date, not the new ones.
+    await transaction(space, acc, "2", "2024-03-01", "-50.00");
+    expect((await setBalance(space, acc.id, "450.00")).statusCode).toBe(200);
+    const { rows } = await db.owner.query<{
+      changes: { field: string; before: string | null; after: string | null }[];
+    }>(
+      `SELECT changes FROM audit.entries
+        WHERE household_id = $1 AND entity_type = 'accounts.account' AND entity_id = $2 AND action = 'update'
+        ORDER BY occurred_at, id`,
+      [space.householdId, acc.id],
+    );
+    const num = (v: string | null) => (v === null ? null : Number.parseFloat(v).toFixed(2));
+    const pick = (i: number, name: string) => {
+      const c = rows[i]!.changes.find((x) => x.field === `currencies.UAH.${name}`)!;
+      return [c.before, c.after];
+    };
+    expect(rows).toHaveLength(2);
+    expect(pick(0, "openingBalance").map(num)).toEqual([null, "500.00"]);
+    expect(pick(0, "openingBalanceDate")).toEqual([null, "2024-05-02"]);
+    expect(pick(1, "openingBalance").map(num)).toEqual(["500.00", "600.00"]);
+    expect(pick(1, "openingBalanceDate")).toEqual(["2024-05-02", "2024-03-01"]);
+  });
+});
