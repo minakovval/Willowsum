@@ -98,8 +98,12 @@ export interface SealedColumn {
       };
 }
 
-/** Byte payloads (up to 32 MiB each) are sealed again a few per transaction, whatever the batch size. */
-export const RESEAL_BYTES_BATCH_MAX = 8;
+/**
+ * Byte payloads are sealed again one per transaction, whatever the batch size: a parse is up to 256 MiB sealed
+ * (IMP-19@main-flows FR 2), so a transaction holds one such value read, opened and sealed again (security review of
+ * #1612; it was 8 values of up to 32 MiB).
+ */
+export const RESEAL_BYTES_BATCH_MAX = 1;
 
 /** A query runner of one space's transaction (`ModuleDatabase.inHousehold`). */
 export interface ResealQueries {

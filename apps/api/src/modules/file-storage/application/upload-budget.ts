@@ -2,10 +2,10 @@ import { FILE_LIMITS, reject } from "../domain/index.ts";
 
 /**
  * Sizes on the request stream (ARC-06@PoC FR 4, NFR-15@PoC FR 18): one budget per upload request, shared by its
- * files. A declared length of the request over 150 MiB refuses the first read before any byte is pulled (not the
+ * files. A declared length of the request over 600 MiB refuses the first read before any byte is pulled (not the
  * factory, so the space check of `storeFile` runs first and a full space gets its 100 GB message); each file is read
- * chunk by chunk and the reading stops — the stream is destroyed — the moment the file passes 25 MiB or the request
- * passes 150 MiB, before the rest is buffered or its type is checked. Every upload path reads files through a budget.
+ * chunk by chunk and the reading stops — the stream is destroyed — the moment the file passes 100 MiB or the request
+ * passes 600 MiB, before the rest is buffered or its type is checked. Every upload path reads files through a budget.
  */
 export interface UploadBudget {
   /** The file's bytes, read from the stream under both limits. */
