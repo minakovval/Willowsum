@@ -467,7 +467,12 @@ function Banners(p: {
             </section>
           );
         }
-        const base = FLAG_TEXT[b.code];
+        // A code this client does not know (the API's flag codes may grow) is shown with a generic text, never a crash.
+        const known = (FLAG_TEXT as Partial<Record<string, { title: MessageKey; text: MessageKey }>>)[b.code];
+        const base = known ?? {
+          title: "importReview.flag.unknown.title",
+          text: "importReview.flag.unknown.text",
+        };
         // IMP-14@PoC v2 FR 5: a corrected error file is not reconciled by design, which is not «no totals in the file».
         const text =
           b.code === "balance-not-checked" && p.file.corrected

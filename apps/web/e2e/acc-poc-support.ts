@@ -87,7 +87,9 @@ export async function apply(page: Page): Promise<void> {
   const unchecked = page
     .getByRole("region", { name: "Залишок не перевірявся." })
     .getByRole("button", { name: "Підтвердити" });
-  await expect(update.or(applyLink).or(unchecked)).toBeVisible();
+  // IMP-05@main-flows FR 6: an unchecked balance no longer blocks, so «Підтвердити» and «Застосувати» can show
+  // together; wait for any of them.
+  await expect(update.or(applyLink).or(unchecked).first()).toBeVisible();
   if (await update.isVisible()) await update.click();
   else if (await unchecked.isVisible()) await unchecked.click();
   await applyLink.click();

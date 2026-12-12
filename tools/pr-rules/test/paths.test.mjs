@@ -9,6 +9,7 @@ import {
   labelsFor,
   ownerApprovalNeeded,
   ownerDecisionFiles,
+  PLAN_RELEASE_KEYS,
   safeName,
   unionClassification,
 } from '../lib/paths.mjs';
@@ -210,6 +211,13 @@ test('review #87 item 3: rule and requirement changes need a recorded owner deci
   const taggedLine = '@@ -9,7 +9,7 @@\n - Модуль: —\n-- [лише PoC] Перевіряється: —\n+- [лише PoC] Перевіряється: a.test.ts\n \n';
   assert.deepEqual(ownerDecisionFiles([f('docs/requirements/arc/ARC-05.md', taggedLine)]), []);
   assert.deepEqual(ownerDecisionFiles([f('docs/requirements/arc/ARC-05.md', `${taggedLine}+- [лише PoC] Модуль: x\n`)]), ['docs/requirements/arc/ARC-05.md'], 'another tagged line is a change');
+  // A line tagged with a key of docs/plans/releases.md (#1620: `[main-flows]`) is the same.
+  const keyLine = '@@ -9,7 +9,7 @@\n-- [main-flows] Перевіряється: —\n+- [main-flows] Перевіряється: a.test.ts\n';
+  assert.deepEqual(ownerDecisionFiles([f('docs/requirements/nfr/NFR-05.md', keyLine)]), []);
+  assert.deepEqual(ownerDecisionFiles([f('docs/requirements/nfr/NFR-05.md', `${keyLine}+- [main-flows] Модуль: x\n`)]), ['docs/requirements/nfr/NFR-05.md'], 'another key-tagged line is a change');
+  const mobileLine = '@@ -9 +9 @@\n-- [лише v1-mobile] Перевіряється: —\n+- [лише v1-mobile] Перевіряється: a.test.ts\n';
+  assert.deepEqual(ownerDecisionFiles([f('docs/requirements/nfr/NFR-05.md', mobileLine)]), [], 'the old release v1-mobile');
+  assert.deepEqual(ownerDecisionFiles([f('docs/requirements/nfr/NFR-05.md', '@@ -9 +9 @@\n-- [no-such-key] Перевіряється: —\n+- [no-such-key] Перевіряється: a\n')]), ['docs/requirements/nfr/NFR-05.md'], 'an unknown key is free text');
   assert.deepEqual(ownerDecisionFiles([f('docs/requirements/arc/ARC-05.poc.md', `${testsLine}+3. New criterion\n`)]), ['docs/requirements/arc/ARC-05.poc.md']);
   assert.deepEqual(ownerDecisionFiles([f('docs/requirements/arc/ARC-05.poc.md', undefined)]), ['docs/requirements/arc/ARC-05.poc.md'], 'no patch: fails closed');
   assert.deepEqual(ownerDecisionFiles([f('docs/x.md', testsLine, { previous_filename: 'docs/requirements/arc/ARC-05.poc.md' })]), ['docs/requirements/arc/ARC-05.poc.md'], 'moved out');
@@ -270,4 +278,9 @@ test('PRC-02: owner-decision paths (#597): a nested rule file and another letter
   assert.deepEqual(ownerDecisionFiles([{ filename: 'apps/web/src/agents.tsx' }]), []);
   assert.deepEqual(categoriesOf('apps/web/e2e/playwright.config.ts'), ['pipeline']);
   assert.deepEqual(categoriesOf('apps/web/e2e/budget.spec.ts'), []);
+});
+
+test('#1620: the release keys of the owner-decision rule equal the requirements checker\'s', async () => {
+  const { PLAN_RELEASE_KEYS: checker } = await import('../../req-check/lib/config.mjs');
+  assert.deepEqual(PLAN_RELEASE_KEYS, checker);
 });
