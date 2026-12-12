@@ -5,7 +5,7 @@ import { parsePurpose } from "../../application/parse.ts";
 
 /**
  * NFR-01@PoC FR 3: the space's sealed parses (`file_parses.rows_sealed`, purpose `parse:<batch file id><parse id>`), sealed
- * again with the space's new data key by the data-key rotation, a few per transaction (each up to 32 MiB). The parse
+ * again with the space's new data key by the data-key rotation, one per transaction (each up to 256 MiB). The parse
  * keeps its id and state.
  */
 export function importSessionsResealPart(db: ModuleDatabase): ResealPart {

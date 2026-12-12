@@ -67,7 +67,7 @@ export function fileOriginals(
         throw error;
       }
     },
-    // One budget per upload request (file-storage): 25 MiB a file, the batch's room (≤ 150 MiB) for the request.
+    // One budget per upload request (file-storage): 100 MiB a file, the batch's room (≤ 600 MiB) for the request.
     budget: (declared, bytes) => uploadBudget(declared, { ...FILE_LIMITS, requestBytes: bytes }),
     cleanName: cleanFileName,
     async remove(householdId, fileId, actorId) {

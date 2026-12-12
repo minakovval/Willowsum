@@ -96,7 +96,7 @@ async function appliedBatch(tx: ApplyBatchesTx, batchId: string): Promise<Applie
   const application = await tx.application(batchId);
   if (!application || application.inProgress) throw new BatchStateErrorFor(batch.state);
   const reviews = await tx.reviews(batchId);
-  const parses = await tx.parses(batchId);
+  const parses = await tx.parses(batchId, "all");
   const plans = readiness(reviews, await tx.decisions(batchId)).files;
   return { reviews, parses, plans };
 }

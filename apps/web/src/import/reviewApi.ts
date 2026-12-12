@@ -27,8 +27,8 @@ export type DecisionInput = DecisionBody["decisions"][number];
 
 /** The rows of a page: a page of the review rows holds at most this many (ARC-07 FR 4; the API's ceiling is 100). */
 export const PAGE = 50;
-/** A file has at most 20 000 rows (IMP-01 FR 13): the most pages the values and the duplicates are read for. */
-const MAX_PAGES = 200;
+/** A file has at most 100 000 rows (IMP-19 FR 2), 100 a page: the most pages the values and the duplicates are read for. */
+const MAX_PAGES = 1000;
 
 export const loadReview = (api: ApiClient, batchId: string, fileId: string): Promise<Outcome<FileReview>> =>
   outcome(

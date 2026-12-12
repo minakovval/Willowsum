@@ -140,7 +140,7 @@ export interface Originals {
     /** The SHA-256 of the bytes, hex (IMP-04 FR 3: the same file). */
     readonly sha256: string;
   }>;
-  /** A budget of one upload request: at most `bytes` of files together (the batch's room, ≤ 150 MiB). */
+  /** A budget of one upload request: at most `bytes` of files together (the batch's room, ≤ 600 MiB). */
   budget(declaredBytes: number | undefined, bytes: number): OriginalsBudget;
   /** A file name as file-storage keeps it (one line, no path, ≤ 255 characters): a rejected file's too. */
   cleanName(name: string): string;
@@ -271,7 +271,7 @@ export interface UploadResult {
 
 /**
  * «Додати файли» (FR 3, FR 6, FR 7, FR 13): each file of the upload in turn. A file is checked against the batch's
- * ceilings (50 files, 150 MB) before it is read and again under the batch's lock after file-storage stored it (a
+ * ceilings (50 files, 600 MB) before it is read and again under the batch's lock after file-storage stored it (a
  * parallel upload cannot pass them); an original stored past them is removed again. The 50 files are the batch's rows,
  * accepted and rejected: a file the batch has no place for gets no row (#582 item 7), so a full batch never grows.
  */

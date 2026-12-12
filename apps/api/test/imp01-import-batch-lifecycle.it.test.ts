@@ -357,7 +357,7 @@ describe("IMP-01@PoC FR 12, EC4: «Видалити»", () => {
 });
 
 describe("IMP-01@PoC FR 20, IMP-19@PoC FR 6: the daily cleanup of unapplied batches", () => {
-  it("IMP-01@PoC AC9, IMP-19@PoC AC2: an open batch, a failed one and a cancelled one 30 days without an action go with their originals; applied, rolled-back and recent ones stay", async () => {
+  it("IMP-01@PoC AC9, IMP-19@PoC AC2, IMP-19@main-flows FR 4: an open batch, a failed one and a cancelled one 30 days without an action go with their originals; applied, rolled-back and recent ones stay", async () => {
     const space = await newSpace();
     const open = await newBatch(space);
     await upload(space, open, [{ name: "a.csv", bytes: STATEMENT }]);
