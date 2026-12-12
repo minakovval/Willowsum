@@ -47,9 +47,10 @@ export const DEFAULT_VIEW: ListView = {
 
 /** The columns the server sorts by (the whitelist of the list) and the field each one asks for. */
 const SORT_FIELD: Partial<Record<TransactionColumn, string>> = {
-  merchant: "counterparty",
+  // FIN-03@PoC FR 13: the server sorts by the name and the amount the row SHOWS (shown name; the amount in the space's currency).
+  merchant: "shownName",
   when: "date",
-  amount: "amount",
+  amount: "baseAmount",
 };
 export const SORTABLE = Object.keys(SORT_FIELD) as TransactionColumn[];
 
