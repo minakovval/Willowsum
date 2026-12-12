@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { accountDisplayName, readFileAccounts, wideSourceRow } from "../domain/index.ts";
+import { accountDisplayName, readFileAccounts, TableLimitError, wideSourceRow } from "../domain/index.ts";
+import { ROW_NUMBER_MAX } from "../domain/file-accounts.ts";
 import { parseStatement } from "./parse-statement.ts";
 
 /** IMP-15@main-flows FR 1, FR 2, FR 3, IMP-06@main-flows FR 1 (G2 part 2: the account of a row). Synthetic files. */
@@ -112,13 +113,22 @@ describe("IMP-15@main-flows FR 2: each row carries its account", () => {
   });
 
   it("IMP-15@main-flows FR 7: more rows of columns than a row number takes is refused with the rows ceiling, never cut", () => {
-    const rows = [["Дата", "А", "Б"], ...Array.from({ length: 3 }, () => ["01.03.2026", "-1,00", "-2,00"])];
-    expect(() => readFileAccounts(rows, 0)).not.toThrow();
-    const wide = [
-      ["Дата", "А", "Б"],
-      ...Array.from({ length: 500_001 }, () => ["01.03.2026", "-1,00", "-2,00"]),
+    // The widest file the engine reads (50 accounts) crosses the ceiling at the fewest rows. One amount in each row
+    // keeps the cells to read few: reading every cell of a million is the engine's linear cost, not what is asserted.
+    const accounts = 50;
+    const atCeiling = Math.floor(ROW_NUMBER_MAX / accounts);
+    const over = [
+      ["Дата", ...Array.from({ length: accounts }, (_, c) => `Рахунок ${c}`)],
+      ...Array.from({ length: atCeiling }, (_, r) => {
+        const row = ["01.03.2026", ...Array.from({ length: accounts }, () => "")];
+        row[(r % accounts) + 1] = "-1,00";
+        return row;
+      }),
     ];
-    expect(() => readFileAccounts(wide, 0)).toThrowError(/rows/);
+    // One row fewer is exactly the ceiling: read whole, every amount kept.
+    expect(readFileAccounts(over.slice(0, -1), 0).wide).toHaveLength(atCeiling - 1);
+    expect(() => readFileAccounts(over, 0)).toThrowError(TableLimitError);
+    expect(() => readFileAccounts(over, 0)).toThrowError(/rows/);
   });
 
   it("IMP-15@main-flows FR 6: a statement whose amount columns the recipe named (debit, credit) is one account, not a wide file", () => {
