@@ -51,6 +51,8 @@ interface Row {
 }
 
 const TEXT_MAX = 200;
+/** The server limit of the values of all «одне з» of a rule (RULE_ONE_OF_MAX). */
+const ONE_OF_MAX = 100;
 const TAGS_MAX = 20;
 const TAG_MAX = 60;
 /** How long the count of matching transactions waits after the last change of the conditions. */
@@ -76,6 +78,8 @@ function rowOf(c: Condition | null, key: number, refs: Refs, currency: string): 
       operator: "equals",
       accountId: refs.accounts.some((a) => a.id === c.value) ? c.value : "",
     };
+  if (c.operator === "oneOf")
+    return { ...base, field: c.field, operator: "oneOf", text: c.values.join("; ") };
   return { ...base, field: c.field, operator: c.operator, text: c.value };
 }
 
@@ -84,6 +88,18 @@ function conditionOf(r: Row): Condition | null {
   switch (r.field) {
     case "merchant":
     case "description": {
+      if (r.operator === "oneOf") {
+        // BUD-14@main-flows FR 1: the values of one line, separated by «;» — each once, any case.
+        const seen = new Set<string>();
+        const values = r.text
+          .normalize("NFC")
+          .split(";")
+          .map((v) => v.trim())
+          .filter((v) => v !== "" && !seen.has(FOLD(v)) && !!seen.add(FOLD(v)));
+        return values.length === 0 || values.length > ONE_OF_MAX || values.some((v) => v.length > TEXT_MAX)
+          ? null
+          : { field: r.field, operator: "oneOf", values };
+      }
       const value = r.text.normalize("NFC").trim();
       return value === "" || value.length > TEXT_MAX || /[\r\n]/.test(value)
         ? null
@@ -371,9 +387,9 @@ export function RuleDialog({
                     />
                   ) : (
                     <Field
-                      label={t("rules.value.label")}
+                      label={t(r.operator === "oneOf" ? "rules.value.listLabel" : "rules.value.label")}
                       value={r.text}
-                      maxLength={TEXT_MAX}
+                      maxLength={r.operator === "oneOf" ? undefined : TEXT_MAX}
                       onChange={(text) => patchRow(r.key, { text })}
                     />
                   )}

@@ -26160,56 +26160,120 @@
                               "items": {
                                 "oneOf": [
                                   {
-                                    "type": "object",
-                                    "properties": {
-                                      "field": {
-                                        "type": "string",
-                                        "const": "merchant"
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "type": "string",
+                                            "const": "merchant"
+                                          },
+                                          "operator": {
+                                            "type": "string",
+                                            "enum": [
+                                              "equals",
+                                              "contains"
+                                            ]
+                                          },
+                                          "value": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "operator",
+                                          "value"
+                                        ],
+                                        "additionalProperties": false
                                       },
-                                      "operator": {
-                                        "type": "string",
-                                        "enum": [
-                                          "equals",
-                                          "contains"
-                                        ]
-                                      },
-                                      "value": {
-                                        "type": "string",
-                                        "maxLength": 200
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "type": "string",
+                                            "const": "merchant"
+                                          },
+                                          "operator": {
+                                            "type": "string",
+                                            "const": "oneOf"
+                                          },
+                                          "values": {
+                                            "minItems": 1,
+                                            "maxItems": 100,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "maxLength": 200
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "operator",
+                                          "values"
+                                        ],
+                                        "additionalProperties": false
                                       }
-                                    },
-                                    "required": [
-                                      "field",
-                                      "operator",
-                                      "value"
-                                    ],
-                                    "additionalProperties": false
+                                    ]
                                   },
                                   {
-                                    "type": "object",
-                                    "properties": {
-                                      "field": {
-                                        "type": "string",
-                                        "const": "description"
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "type": "string",
+                                            "const": "description"
+                                          },
+                                          "operator": {
+                                            "type": "string",
+                                            "enum": [
+                                              "equals",
+                                              "contains"
+                                            ]
+                                          },
+                                          "value": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "operator",
+                                          "value"
+                                        ],
+                                        "additionalProperties": false
                                       },
-                                      "operator": {
-                                        "type": "string",
-                                        "enum": [
-                                          "equals",
-                                          "contains"
-                                        ]
-                                      },
-                                      "value": {
-                                        "type": "string",
-                                        "maxLength": 200
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "type": "string",
+                                            "const": "description"
+                                          },
+                                          "operator": {
+                                            "type": "string",
+                                            "const": "oneOf"
+                                          },
+                                          "values": {
+                                            "minItems": 1,
+                                            "maxItems": 100,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "maxLength": 200
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "operator",
+                                          "values"
+                                        ],
+                                        "additionalProperties": false
                                       }
-                                    },
-                                    "required": [
-                                      "field",
-                                      "operator",
-                                      "value"
-                                    ],
-                                    "additionalProperties": false
+                                    ]
                                   },
                                   {
                                     "type": "object",
@@ -26708,56 +26772,120 @@
                               "items": {
                                 "oneOf": [
                                   {
-                                    "type": "object",
-                                    "properties": {
-                                      "field": {
-                                        "type": "string",
-                                        "const": "merchant"
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "type": "string",
+                                            "const": "merchant"
+                                          },
+                                          "operator": {
+                                            "type": "string",
+                                            "enum": [
+                                              "equals",
+                                              "contains"
+                                            ]
+                                          },
+                                          "value": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "operator",
+                                          "value"
+                                        ],
+                                        "additionalProperties": false
                                       },
-                                      "operator": {
-                                        "type": "string",
-                                        "enum": [
-                                          "equals",
-                                          "contains"
-                                        ]
-                                      },
-                                      "value": {
-                                        "type": "string",
-                                        "maxLength": 200
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "type": "string",
+                                            "const": "merchant"
+                                          },
+                                          "operator": {
+                                            "type": "string",
+                                            "const": "oneOf"
+                                          },
+                                          "values": {
+                                            "minItems": 1,
+                                            "maxItems": 100,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "maxLength": 200
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "operator",
+                                          "values"
+                                        ],
+                                        "additionalProperties": false
                                       }
-                                    },
-                                    "required": [
-                                      "field",
-                                      "operator",
-                                      "value"
-                                    ],
-                                    "additionalProperties": false
+                                    ]
                                   },
                                   {
-                                    "type": "object",
-                                    "properties": {
-                                      "field": {
-                                        "type": "string",
-                                        "const": "description"
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "type": "string",
+                                            "const": "description"
+                                          },
+                                          "operator": {
+                                            "type": "string",
+                                            "enum": [
+                                              "equals",
+                                              "contains"
+                                            ]
+                                          },
+                                          "value": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "operator",
+                                          "value"
+                                        ],
+                                        "additionalProperties": false
                                       },
-                                      "operator": {
-                                        "type": "string",
-                                        "enum": [
-                                          "equals",
-                                          "contains"
-                                        ]
-                                      },
-                                      "value": {
-                                        "type": "string",
-                                        "maxLength": 200
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "field": {
+                                            "type": "string",
+                                            "const": "description"
+                                          },
+                                          "operator": {
+                                            "type": "string",
+                                            "const": "oneOf"
+                                          },
+                                          "values": {
+                                            "minItems": 1,
+                                            "maxItems": 100,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "maxLength": 200
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "field",
+                                          "operator",
+                                          "values"
+                                        ],
+                                        "additionalProperties": false
                                       }
-                                    },
-                                    "required": [
-                                      "field",
-                                      "operator",
-                                      "value"
-                                    ],
-                                    "additionalProperties": false
+                                    ]
                                   },
                                   {
                                     "type": "object",
@@ -28077,56 +28205,120 @@
                             "items": {
                               "oneOf": [
                                 {
-                                  "type": "object",
-                                  "properties": {
-                                    "field": {
-                                      "type": "string",
-                                      "const": "merchant"
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string",
+                                          "const": "merchant"
+                                        },
+                                        "operator": {
+                                          "type": "string",
+                                          "enum": [
+                                            "equals",
+                                            "contains"
+                                          ]
+                                        },
+                                        "value": {
+                                          "type": "string",
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "operator",
+                                        "value"
+                                      ],
+                                      "additionalProperties": false
                                     },
-                                    "operator": {
-                                      "type": "string",
-                                      "enum": [
-                                        "equals",
-                                        "contains"
-                                      ]
-                                    },
-                                    "value": {
-                                      "type": "string",
-                                      "maxLength": 200
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string",
+                                          "const": "merchant"
+                                        },
+                                        "operator": {
+                                          "type": "string",
+                                          "const": "oneOf"
+                                        },
+                                        "values": {
+                                          "minItems": 1,
+                                          "maxItems": 100,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "operator",
+                                        "values"
+                                      ],
+                                      "additionalProperties": false
                                     }
-                                  },
-                                  "required": [
-                                    "field",
-                                    "operator",
-                                    "value"
-                                  ],
-                                  "additionalProperties": false
+                                  ]
                                 },
                                 {
-                                  "type": "object",
-                                  "properties": {
-                                    "field": {
-                                      "type": "string",
-                                      "const": "description"
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string",
+                                          "const": "description"
+                                        },
+                                        "operator": {
+                                          "type": "string",
+                                          "enum": [
+                                            "equals",
+                                            "contains"
+                                          ]
+                                        },
+                                        "value": {
+                                          "type": "string",
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "operator",
+                                        "value"
+                                      ],
+                                      "additionalProperties": false
                                     },
-                                    "operator": {
-                                      "type": "string",
-                                      "enum": [
-                                        "equals",
-                                        "contains"
-                                      ]
-                                    },
-                                    "value": {
-                                      "type": "string",
-                                      "maxLength": 200
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string",
+                                          "const": "description"
+                                        },
+                                        "operator": {
+                                          "type": "string",
+                                          "const": "oneOf"
+                                        },
+                                        "values": {
+                                          "minItems": 1,
+                                          "maxItems": 100,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "operator",
+                                        "values"
+                                      ],
+                                      "additionalProperties": false
                                     }
-                                  },
-                                  "required": [
-                                    "field",
-                                    "operator",
-                                    "value"
-                                  ],
-                                  "additionalProperties": false
+                                  ]
                                 },
                                 {
                                   "type": "object",
@@ -28393,56 +28585,120 @@
                     "items": {
                       "oneOf": [
                         {
-                          "type": "object",
-                          "properties": {
-                            "field": {
-                              "type": "string",
-                              "const": "merchant"
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string",
+                                  "const": "merchant"
+                                },
+                                "operator": {
+                                  "type": "string",
+                                  "enum": [
+                                    "equals",
+                                    "contains"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "operator",
+                                "value"
+                              ],
+                              "additionalProperties": false
                             },
-                            "operator": {
-                              "type": "string",
-                              "enum": [
-                                "equals",
-                                "contains"
-                              ]
-                            },
-                            "value": {
-                              "type": "string",
-                              "maxLength": 200
+                            {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string",
+                                  "const": "merchant"
+                                },
+                                "operator": {
+                                  "type": "string",
+                                  "const": "oneOf"
+                                },
+                                "values": {
+                                  "minItems": 1,
+                                  "maxItems": 100,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "operator",
+                                "values"
+                              ],
+                              "additionalProperties": false
                             }
-                          },
-                          "required": [
-                            "field",
-                            "operator",
-                            "value"
-                          ],
-                          "additionalProperties": false
+                          ]
                         },
                         {
-                          "type": "object",
-                          "properties": {
-                            "field": {
-                              "type": "string",
-                              "const": "description"
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string",
+                                  "const": "description"
+                                },
+                                "operator": {
+                                  "type": "string",
+                                  "enum": [
+                                    "equals",
+                                    "contains"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "operator",
+                                "value"
+                              ],
+                              "additionalProperties": false
                             },
-                            "operator": {
-                              "type": "string",
-                              "enum": [
-                                "equals",
-                                "contains"
-                              ]
-                            },
-                            "value": {
-                              "type": "string",
-                              "maxLength": 200
+                            {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string",
+                                  "const": "description"
+                                },
+                                "operator": {
+                                  "type": "string",
+                                  "const": "oneOf"
+                                },
+                                "values": {
+                                  "minItems": 1,
+                                  "maxItems": 100,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "operator",
+                                "values"
+                              ],
+                              "additionalProperties": false
                             }
-                          },
-                          "required": [
-                            "field",
-                            "operator",
-                            "value"
-                          ],
-                          "additionalProperties": false
+                          ]
                         },
                         {
                           "type": "object",
@@ -28571,56 +28827,120 @@
                       "items": {
                         "oneOf": [
                           {
-                            "type": "object",
-                            "properties": {
-                              "field": {
-                                "type": "string",
-                                "const": "merchant"
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "field": {
+                                    "type": "string",
+                                    "const": "merchant"
+                                  },
+                                  "operator": {
+                                    "type": "string",
+                                    "enum": [
+                                      "equals",
+                                      "contains"
+                                    ]
+                                  },
+                                  "value": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "field",
+                                  "operator",
+                                  "value"
+                                ],
+                                "additionalProperties": false
                               },
-                              "operator": {
-                                "type": "string",
-                                "enum": [
-                                  "equals",
-                                  "contains"
-                                ]
-                              },
-                              "value": {
-                                "type": "string",
-                                "maxLength": 200
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "field": {
+                                    "type": "string",
+                                    "const": "merchant"
+                                  },
+                                  "operator": {
+                                    "type": "string",
+                                    "const": "oneOf"
+                                  },
+                                  "values": {
+                                    "minItems": 1,
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "field",
+                                  "operator",
+                                  "values"
+                                ],
+                                "additionalProperties": false
                               }
-                            },
-                            "required": [
-                              "field",
-                              "operator",
-                              "value"
-                            ],
-                            "additionalProperties": false
+                            ]
                           },
                           {
-                            "type": "object",
-                            "properties": {
-                              "field": {
-                                "type": "string",
-                                "const": "description"
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "field": {
+                                    "type": "string",
+                                    "const": "description"
+                                  },
+                                  "operator": {
+                                    "type": "string",
+                                    "enum": [
+                                      "equals",
+                                      "contains"
+                                    ]
+                                  },
+                                  "value": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "field",
+                                  "operator",
+                                  "value"
+                                ],
+                                "additionalProperties": false
                               },
-                              "operator": {
-                                "type": "string",
-                                "enum": [
-                                  "equals",
-                                  "contains"
-                                ]
-                              },
-                              "value": {
-                                "type": "string",
-                                "maxLength": 200
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "field": {
+                                    "type": "string",
+                                    "const": "description"
+                                  },
+                                  "operator": {
+                                    "type": "string",
+                                    "const": "oneOf"
+                                  },
+                                  "values": {
+                                    "minItems": 1,
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "field",
+                                  "operator",
+                                  "values"
+                                ],
+                                "additionalProperties": false
                               }
-                            },
-                            "required": [
-                              "field",
-                              "operator",
-                              "value"
-                            ],
-                            "additionalProperties": false
+                            ]
                           },
                           {
                             "type": "object",
@@ -29188,56 +29508,120 @@
                     "items": {
                       "oneOf": [
                         {
-                          "type": "object",
-                          "properties": {
-                            "field": {
-                              "type": "string",
-                              "const": "merchant"
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string",
+                                  "const": "merchant"
+                                },
+                                "operator": {
+                                  "type": "string",
+                                  "enum": [
+                                    "equals",
+                                    "contains"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "operator",
+                                "value"
+                              ],
+                              "additionalProperties": false
                             },
-                            "operator": {
-                              "type": "string",
-                              "enum": [
-                                "equals",
-                                "contains"
-                              ]
-                            },
-                            "value": {
-                              "type": "string",
-                              "maxLength": 200
+                            {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string",
+                                  "const": "merchant"
+                                },
+                                "operator": {
+                                  "type": "string",
+                                  "const": "oneOf"
+                                },
+                                "values": {
+                                  "minItems": 1,
+                                  "maxItems": 100,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "operator",
+                                "values"
+                              ],
+                              "additionalProperties": false
                             }
-                          },
-                          "required": [
-                            "field",
-                            "operator",
-                            "value"
-                          ],
-                          "additionalProperties": false
+                          ]
                         },
                         {
-                          "type": "object",
-                          "properties": {
-                            "field": {
-                              "type": "string",
-                              "const": "description"
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string",
+                                  "const": "description"
+                                },
+                                "operator": {
+                                  "type": "string",
+                                  "enum": [
+                                    "equals",
+                                    "contains"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "operator",
+                                "value"
+                              ],
+                              "additionalProperties": false
                             },
-                            "operator": {
-                              "type": "string",
-                              "enum": [
-                                "equals",
-                                "contains"
-                              ]
-                            },
-                            "value": {
-                              "type": "string",
-                              "maxLength": 200
+                            {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string",
+                                  "const": "description"
+                                },
+                                "operator": {
+                                  "type": "string",
+                                  "const": "oneOf"
+                                },
+                                "values": {
+                                  "minItems": 1,
+                                  "maxItems": 100,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "operator",
+                                "values"
+                              ],
+                              "additionalProperties": false
                             }
-                          },
-                          "required": [
-                            "field",
-                            "operator",
-                            "value"
-                          ],
-                          "additionalProperties": false
+                          ]
                         },
                         {
                           "type": "object",
@@ -29694,56 +30078,120 @@
                     "items": {
                       "oneOf": [
                         {
-                          "type": "object",
-                          "properties": {
-                            "field": {
-                              "type": "string",
-                              "const": "merchant"
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string",
+                                  "const": "merchant"
+                                },
+                                "operator": {
+                                  "type": "string",
+                                  "enum": [
+                                    "equals",
+                                    "contains"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "operator",
+                                "value"
+                              ],
+                              "additionalProperties": false
                             },
-                            "operator": {
-                              "type": "string",
-                              "enum": [
-                                "equals",
-                                "contains"
-                              ]
-                            },
-                            "value": {
-                              "type": "string",
-                              "maxLength": 200
+                            {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string",
+                                  "const": "merchant"
+                                },
+                                "operator": {
+                                  "type": "string",
+                                  "const": "oneOf"
+                                },
+                                "values": {
+                                  "minItems": 1,
+                                  "maxItems": 100,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "operator",
+                                "values"
+                              ],
+                              "additionalProperties": false
                             }
-                          },
-                          "required": [
-                            "field",
-                            "operator",
-                            "value"
-                          ],
-                          "additionalProperties": false
+                          ]
                         },
                         {
-                          "type": "object",
-                          "properties": {
-                            "field": {
-                              "type": "string",
-                              "const": "description"
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string",
+                                  "const": "description"
+                                },
+                                "operator": {
+                                  "type": "string",
+                                  "enum": [
+                                    "equals",
+                                    "contains"
+                                  ]
+                                },
+                                "value": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "operator",
+                                "value"
+                              ],
+                              "additionalProperties": false
                             },
-                            "operator": {
-                              "type": "string",
-                              "enum": [
-                                "equals",
-                                "contains"
-                              ]
-                            },
-                            "value": {
-                              "type": "string",
-                              "maxLength": 200
+                            {
+                              "type": "object",
+                              "properties": {
+                                "field": {
+                                  "type": "string",
+                                  "const": "description"
+                                },
+                                "operator": {
+                                  "type": "string",
+                                  "const": "oneOf"
+                                },
+                                "values": {
+                                  "minItems": 1,
+                                  "maxItems": 100,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "operator",
+                                "values"
+                              ],
+                              "additionalProperties": false
                             }
-                          },
-                          "required": [
-                            "field",
-                            "operator",
-                            "value"
-                          ],
-                          "additionalProperties": false
+                          ]
                         },
                         {
                           "type": "object",
@@ -29866,56 +30314,120 @@
                       "items": {
                         "oneOf": [
                           {
-                            "type": "object",
-                            "properties": {
-                              "field": {
-                                "type": "string",
-                                "const": "merchant"
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "field": {
+                                    "type": "string",
+                                    "const": "merchant"
+                                  },
+                                  "operator": {
+                                    "type": "string",
+                                    "enum": [
+                                      "equals",
+                                      "contains"
+                                    ]
+                                  },
+                                  "value": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "field",
+                                  "operator",
+                                  "value"
+                                ],
+                                "additionalProperties": false
                               },
-                              "operator": {
-                                "type": "string",
-                                "enum": [
-                                  "equals",
-                                  "contains"
-                                ]
-                              },
-                              "value": {
-                                "type": "string",
-                                "maxLength": 200
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "field": {
+                                    "type": "string",
+                                    "const": "merchant"
+                                  },
+                                  "operator": {
+                                    "type": "string",
+                                    "const": "oneOf"
+                                  },
+                                  "values": {
+                                    "minItems": 1,
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "field",
+                                  "operator",
+                                  "values"
+                                ],
+                                "additionalProperties": false
                               }
-                            },
-                            "required": [
-                              "field",
-                              "operator",
-                              "value"
-                            ],
-                            "additionalProperties": false
+                            ]
                           },
                           {
-                            "type": "object",
-                            "properties": {
-                              "field": {
-                                "type": "string",
-                                "const": "description"
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "field": {
+                                    "type": "string",
+                                    "const": "description"
+                                  },
+                                  "operator": {
+                                    "type": "string",
+                                    "enum": [
+                                      "equals",
+                                      "contains"
+                                    ]
+                                  },
+                                  "value": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "field",
+                                  "operator",
+                                  "value"
+                                ],
+                                "additionalProperties": false
                               },
-                              "operator": {
-                                "type": "string",
-                                "enum": [
-                                  "equals",
-                                  "contains"
-                                ]
-                              },
-                              "value": {
-                                "type": "string",
-                                "maxLength": 200
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "field": {
+                                    "type": "string",
+                                    "const": "description"
+                                  },
+                                  "operator": {
+                                    "type": "string",
+                                    "const": "oneOf"
+                                  },
+                                  "values": {
+                                    "minItems": 1,
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 200
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "field",
+                                  "operator",
+                                  "values"
+                                ],
+                                "additionalProperties": false
                               }
-                            },
-                            "required": [
-                              "field",
-                              "operator",
-                              "value"
-                            ],
-                            "additionalProperties": false
+                            ]
                           },
                           {
                             "type": "object",
@@ -30538,56 +31050,120 @@
                             "items": {
                               "oneOf": [
                                 {
-                                  "type": "object",
-                                  "properties": {
-                                    "field": {
-                                      "type": "string",
-                                      "const": "merchant"
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string",
+                                          "const": "merchant"
+                                        },
+                                        "operator": {
+                                          "type": "string",
+                                          "enum": [
+                                            "equals",
+                                            "contains"
+                                          ]
+                                        },
+                                        "value": {
+                                          "type": "string",
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "operator",
+                                        "value"
+                                      ],
+                                      "additionalProperties": false
                                     },
-                                    "operator": {
-                                      "type": "string",
-                                      "enum": [
-                                        "equals",
-                                        "contains"
-                                      ]
-                                    },
-                                    "value": {
-                                      "type": "string",
-                                      "maxLength": 200
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string",
+                                          "const": "merchant"
+                                        },
+                                        "operator": {
+                                          "type": "string",
+                                          "const": "oneOf"
+                                        },
+                                        "values": {
+                                          "minItems": 1,
+                                          "maxItems": 100,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "operator",
+                                        "values"
+                                      ],
+                                      "additionalProperties": false
                                     }
-                                  },
-                                  "required": [
-                                    "field",
-                                    "operator",
-                                    "value"
-                                  ],
-                                  "additionalProperties": false
+                                  ]
                                 },
                                 {
-                                  "type": "object",
-                                  "properties": {
-                                    "field": {
-                                      "type": "string",
-                                      "const": "description"
+                                  "oneOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string",
+                                          "const": "description"
+                                        },
+                                        "operator": {
+                                          "type": "string",
+                                          "enum": [
+                                            "equals",
+                                            "contains"
+                                          ]
+                                        },
+                                        "value": {
+                                          "type": "string",
+                                          "maxLength": 200
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "operator",
+                                        "value"
+                                      ],
+                                      "additionalProperties": false
                                     },
-                                    "operator": {
-                                      "type": "string",
-                                      "enum": [
-                                        "equals",
-                                        "contains"
-                                      ]
-                                    },
-                                    "value": {
-                                      "type": "string",
-                                      "maxLength": 200
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "field": {
+                                          "type": "string",
+                                          "const": "description"
+                                        },
+                                        "operator": {
+                                          "type": "string",
+                                          "const": "oneOf"
+                                        },
+                                        "values": {
+                                          "minItems": 1,
+                                          "maxItems": 100,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "field",
+                                        "operator",
+                                        "values"
+                                      ],
+                                      "additionalProperties": false
                                     }
-                                  },
-                                  "required": [
-                                    "field",
-                                    "operator",
-                                    "value"
-                                  ],
-                                  "additionalProperties": false
+                                  ]
                                 },
                                 {
                                   "type": "object",

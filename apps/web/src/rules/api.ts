@@ -27,11 +27,11 @@ export type Matches =
 export type RuleBody = paths["/v1/category-rules"]["post"]["requestBody"]["content"]["application/json"];
 
 export type ConditionField = Condition["field"];
-export type Operator = "equals" | "contains" | "greater" | "less";
+export type Operator = "equals" | "contains" | "oneOf" | "greater" | "less";
 /** The operators each field offers (BUD-14 FR 5): text — equals, contains; amount — equals, greater, less; account — equals. */
 export const OPERATORS: Readonly<Record<ConditionField, readonly Operator[]>> = {
-  merchant: ["equals", "contains"],
-  description: ["equals", "contains"],
+  merchant: ["equals", "contains", "oneOf"],
+  description: ["equals", "contains", "oneOf"],
   amount: ["equals", "greater", "less"],
   account: ["equals"],
 };
@@ -147,6 +147,9 @@ export function counted(
   return t(`${base}.${form}` as MessageKey, { count, ...more });
 }
 
+/** How many values of a «одне з» the table shows before «…» (lead decision G8 p.1; the full list is in the row's details). */
+const ONE_OF_SHOWN = 3;
+
 /** One condition as the table reads it: «Мерчант = Сільпо», «Опис містить «KYIVSTAR»», «Сума > 40,00 €». */
 export function conditionText(
   t: Translate,
@@ -157,6 +160,15 @@ export function conditionText(
 ): string {
   const name = t(`rules.field.${c.field}` as MessageKey);
   const field = first ? name : name.toLocaleLowerCase(formatLocaleOf(locale));
+  if (c.field !== "amount" && c.field !== "account" && c.operator === "oneOf") {
+    // BUD-14@main-flows FR 1: «Мерчант — одне з 12: Сільпо, АТБ, Novus…» — the count and the first values.
+    const shown = c.values.slice(0, ONE_OF_SHOWN).join(", ");
+    return t("rules.cond.oneOf", {
+      field,
+      count: c.values.length,
+      values: c.values.length > ONE_OF_SHOWN ? `${shown}…` : shown,
+    });
+  }
   const value =
     c.field === "amount"
       ? formatMoney(locale, c.value.amount, c.value.currency)

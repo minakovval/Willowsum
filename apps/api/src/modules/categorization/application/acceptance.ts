@@ -132,7 +132,7 @@ function indexed(matchers: readonly RuleMatcher[]) {
   const others: number[] = [];
   matchers.forEach((m, i) => {
     const merchant = m.conditions.find((c) => c.field === "merchant" && c.operator === "equals");
-    if (merchant && merchant.field === "merchant") {
+    if (merchant && merchant.field === "merchant" && merchant.operator === "equals") {
       const list = byMerchant.get(fold(merchant.value));
       if (list) list.push(i);
       else byMerchant.set(fold(merchant.value), [i]);
