@@ -43475,7 +43475,8 @@
                                   "merge",
                                   "skip",
                                   "create"
-                                ]
+                                ],
+                                "x-extensible-enum": true
                               },
                               {
                                 "type": "null"

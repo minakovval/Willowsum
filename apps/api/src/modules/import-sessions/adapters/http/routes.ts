@@ -918,7 +918,7 @@ const accountRowSchema = z.object({
   currency: z.string().nullable(),
   period: z.object({ from: z.string(), to: z.string() }).nullable(),
   rowCount: z.number().int().nullable(),
-  decision: z.enum(FILE_ACCOUNT_ACTIONS).nullable(),
+  decision: z.enum(FILE_ACCOUNT_ACTIONS).meta({ "x-extensible-enum": true }).nullable(),
   accountId: z.uuid().nullable(),
   into: z.string().nullable(),
   awaitsConfirmation: z.boolean(),
