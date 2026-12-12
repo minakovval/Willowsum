@@ -10,7 +10,7 @@
 - Спільні правила: П-5, П-6, П-8, П-10, П-18, П-24
 - Сценарії: —
 - Модуль: accounts, ledger
-- Перевіряється: apps/web/src/accounts/fin01c2-new-account.test.tsx, apps/web/e2e/flw34-first-manual-account.spec.ts, apps/api/test/fin01-file-account-balance.it.test.ts, apps/web/src/accounts/fin01-set-opening-balance.test.tsx
+- Перевіряється: apps/web/src/accounts/fin01c2-new-account.test.tsx, apps/web/e2e/flw34-first-manual-account.spec.ts, apps/api/test/fin01-file-account-balance.it.test.ts, apps/web/src/accounts/fin01-set-opening-balance.test.tsx, apps/api/test/imp08-opening-balances.it.test.ts, apps/api/src/modules/import-sessions/application/imp08-opening-balances.test.ts
 
 
 **Функціональні вимоги**

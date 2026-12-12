@@ -34,7 +34,54 @@ export interface AccountRow {
   readonly into: string | null;
   /** The wide format's column: the person has to confirm the accounts before «Перевірка» (FR 7); false once confirmed. */
   readonly awaitsConfirmation: boolean;
+  /** IMP-08@main-flows FR 8 (G3 part 2): the balance for today the person gave, by currency; empty — none. */
+  readonly balances: readonly { readonly currency: string; readonly amount: string }[];
+  /**
+   * IMP-08@main-flows FR 8: the file's own closing balance as the offer for the balance for today, with its date; null —
+   * the file prints none, or holds several accounts (a printed balance then belongs to none of them, IMP-15 FR 4).
+   */
+  readonly suggestedBalance: {
+    readonly amount: string;
+    readonly currency: string;
+    readonly source: "statement";
+    readonly date: string;
+  } | null;
+  /** «Додати до іншого…»: the rows other accounts of the file put into this one (already in `rowCount`). */
+  readonly mergedRows: number;
+  /** The keys of the accounts put into this one. */
+  readonly mergedFrom: readonly string[];
+  /** The account will be made and has no balance for today yet: its balance is incomplete until one is typed (FR 8). */
+  readonly balanceMissing: boolean;
 }
+
+/** The counts of the step (what the response sums up for its header and its buttons). */
+export interface AccountRowCounts {
+  readonly accounts: number;
+  readonly create: number;
+  readonly existing: number;
+  readonly merge: number;
+  readonly skip: number;
+  readonly undecided: number;
+  readonly lackingFigure: number;
+  readonly awaitingConfirmation: number;
+}
+
+export function accountRowCounts(rows: readonly AccountRow[]): AccountRowCounts {
+  const by = (action: FileAccountAction) => rows.filter((r) => r.decision === action).length;
+  return {
+    accounts: rows.length,
+    create: by("create"),
+    existing: by("existing"),
+    merge: by("merge"),
+    skip: by("skip"),
+    undecided: rows.filter((r) => r.decision === null).length,
+    lackingFigure: rows.filter((r) => r.balanceMissing).length,
+    awaitingConfirmation: rows.filter((r) => r.awaitsConfirmation).length,
+  };
+}
+
+const unionPeriod = (a: AccountRow["period"], b: AccountRow["period"]): AccountRow["period"] =>
+  a && b ? { from: a.from < b.from ? a.from : b.from, to: a.to > b.to ? a.to : b.to } : (a ?? b);
 
 export function accountRows(
   reviews: readonly FileReview[],
@@ -62,6 +109,19 @@ export function accountRows(
         accountId: decided?.action === "existing" ? (decided.accountId ?? null) : f.accountId,
         into: null,
         awaitsConfirmation: false,
+        balances: decided?.balances ?? [],
+        suggestedBalance:
+          f.checks.bounds.end && f.checks.bounds.closing !== null && f.checks.currency
+            ? {
+                amount: f.checks.bounds.closing,
+                currency: f.checks.bounds.currency ?? f.checks.currency,
+                source: "statement",
+                date: f.checks.bounds.end,
+              }
+            : null,
+        mergedRows: 0,
+        mergedFrom: [],
+        balanceMissing: decided?.action === "create" && (decided.balances ?? []).length === 0,
       });
       continue;
     }
@@ -86,8 +146,30 @@ export function accountRows(
         accountId: own?.action === "existing" ? (own.accountId ?? null) : null,
         into: own?.action === "merge" ? (own.into ?? null) : null,
         awaitsConfirmation: awaiting,
+        balances: own?.balances ?? [],
+        suggestedBalance: null,
+        mergedRows: 0,
+        mergedFrom: [],
+        balanceMissing: own?.action === "create" && (own.balances ?? []).length === 0,
       });
     }
+  }
+  // «Додати до іншого…» (FR 8): the rows and the period of the account put into another are counted in the other, and
+  // the figures of both are recounted from the decisions — taking the decision back (a new one in its slot) undoes it.
+  for (const r of rows) {
+    if (r.decision !== "merge" || r.into === null || r.rowCount === null) continue;
+    const part = r.parts[0]!;
+    const i = rows.findIndex((t) => t.parts[0]!.fileId === part.fileId && t.parts[0]!.key === r.into);
+    const target = i < 0 ? null : rows[i]!;
+    if (!target || target.rowCount === null || target.decision === "merge" || target.decision === "skip")
+      continue;
+    rows[i] = {
+      ...target,
+      rowCount: target.rowCount + r.rowCount,
+      period: unionPeriod(target.period, r.period),
+      mergedRows: target.mergedRows + r.rowCount,
+      mergedFrom: [...target.mergedFrom, part.key ?? ""],
+    };
   }
   // FR 2: the same space account from several files — one row.
   const merged: AccountRow[] = [];
@@ -105,13 +187,12 @@ export function accountRows(
       parts: [...first.parts, ...r.parts],
       rowCount: first.rowCount === null || r.rowCount === null ? null : first.rowCount + r.rowCount,
       currency: first.currency ?? r.currency,
-      period:
-        first.period && r.period
-          ? {
-              from: first.period.from < r.period.from ? first.period.from : r.period.from,
-              to: first.period.to > r.period.to ? first.period.to : r.period.to,
-            }
-          : (first.period ?? r.period),
+      period: unionPeriod(first.period, r.period),
+      // The balance is one per space account: the first part's figures, else the later part's.
+      balances: first.balances.length > 0 ? first.balances : r.balances,
+      mergedRows: first.mergedRows + r.mergedRows,
+      mergedFrom: [...first.mergedFrom, ...r.mergedFrom],
+      balanceMissing: first.balanceMissing && r.balanceMissing,
     };
   }
   return merged;

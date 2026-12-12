@@ -20107,9 +20107,16 @@ export interface operations {
                         accounts: {
                             accountId: string | null;
                             awaitsConfirmation: boolean;
+                            balanceMissing: boolean;
+                            balances: {
+                                amount: string;
+                                currency: string;
+                            }[];
                             currency: string | null;
                             decision: ("existing" | "merge" | "skip" | "create") | null;
                             into: string | null;
+                            mergedFrom: string[];
+                            mergedRows: number;
                             name: string | null;
                             parts: {
                                 /** Format: uuid */
@@ -20123,7 +20130,24 @@ export interface operations {
                             rowCount: number | null;
                             /** @enum {string} */
                             source: "column" | "sheet" | "block" | "statement";
+                            suggestedBalance: {
+                                amount: string;
+                                currency: string;
+                                date: string;
+                                /** @enum {string} */
+                                source: "statement";
+                            } | null;
                         }[];
+                        counts: {
+                            accounts: number;
+                            awaitingConfirmation: number;
+                            create: number;
+                            existing: number;
+                            lackingFigure: number;
+                            merge: number;
+                            skip: number;
+                            undecided: number;
+                        };
                     };
                 };
             };
@@ -20655,6 +20679,10 @@ export interface operations {
                                 accountId?: string;
                                 /** @enum {string} */
                                 action: "existing" | "merge" | "skip" | "create";
+                                balances?: {
+                                    amount: string;
+                                    currency: string;
+                                }[];
                                 currency?: string;
                                 /** Format: uuid */
                                 fileId: string;
@@ -20817,6 +20845,10 @@ export interface operations {
                         accountId?: string;
                         /** @enum {string} */
                         action: "existing" | "merge" | "skip" | "create";
+                        balances?: {
+                            amount: string;
+                            currency: string;
+                        }[];
                         currency?: string;
                         /** Format: uuid */
                         fileId: string;
@@ -20898,6 +20930,10 @@ export interface operations {
                                 accountId?: string;
                                 /** @enum {string} */
                                 action: "existing" | "merge" | "skip" | "create";
+                                balances?: {
+                                    amount: string;
+                                    currency: string;
+                                }[];
                                 currency?: string;
                                 /** Format: uuid */
                                 fileId: string;

@@ -43503,6 +43503,74 @@
                           },
                           "awaitsConfirmation": {
                             "type": "boolean"
+                          },
+                          "balances": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "amount": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "currency",
+                                "amount"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "suggestedBalance": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "amount": {
+                                    "type": "string"
+                                  },
+                                  "currency": {
+                                    "type": "string"
+                                  },
+                                  "source": {
+                                    "type": "string",
+                                    "enum": [
+                                      "statement"
+                                    ],
+                                    "x-extensible-enum": true
+                                  },
+                                  "date": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "amount",
+                                  "currency",
+                                  "source",
+                                  "date"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "mergedRows": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "mergedFrom": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "balanceMissing": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -43515,14 +43583,76 @@
                           "decision",
                           "accountId",
                           "into",
-                          "awaitsConfirmation"
+                          "awaitsConfirmation",
+                          "balances",
+                          "suggestedBalance",
+                          "mergedRows",
+                          "mergedFrom",
+                          "balanceMissing"
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "accounts": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "create": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "existing": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "merge": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "skip": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "undecided": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "lackingFigure": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "awaitingConfirmation": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "accounts",
+                        "create",
+                        "existing",
+                        "merge",
+                        "skip",
+                        "undecided",
+                        "lackingFigure",
+                        "awaitingConfirmation"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
-                    "accounts"
+                    "accounts",
+                    "counts"
                   ],
                   "additionalProperties": false
                 }
@@ -44623,6 +44753,29 @@
                                   "currency": {
                                     "type": "string",
                                     "pattern": "^[A-Z]{3,10}$"
+                                  },
+                                  "balances": {
+                                    "maxItems": 10,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string",
+                                          "pattern": "^[A-Z]{3,10}$"
+                                        },
+                                        "amount": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 32
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "amount"
+                                      ],
+                                      "additionalProperties": false
+                                    }
                                   }
                                 },
                                 "required": [
@@ -45078,6 +45231,29 @@
                             "currency": {
                               "type": "string",
                               "pattern": "^[A-Z]{3,10}$"
+                            },
+                            "balances": {
+                              "maxItems": 10,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "currency": {
+                                    "type": "string",
+                                    "pattern": "^[A-Z]{3,10}$"
+                                  },
+                                  "amount": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 32
+                                  }
+                                },
+                                "required": [
+                                  "currency",
+                                  "amount"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -45413,6 +45589,29 @@
                                   "currency": {
                                     "type": "string",
                                     "pattern": "^[A-Z]{3,10}$"
+                                  },
+                                  "balances": {
+                                    "maxItems": 10,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "currency": {
+                                          "type": "string",
+                                          "pattern": "^[A-Z]{3,10}$"
+                                        },
+                                        "amount": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 32
+                                        }
+                                      },
+                                      "required": [
+                                        "currency",
+                                        "amount"
+                                      ],
+                                      "additionalProperties": false
+                                    }
                                   }
                                 },
                                 "required": [

@@ -217,6 +217,8 @@ beforeAll(async () => {
         return forced === "invalid" ? { kind: "invalid" } : { kind: "duplicate", accountId: randomUUID() };
       return (handOffLedgerFails ? failing : real).create(householdId, actor, input);
     },
+    setOpeningBalance: (householdId, actor, accountId, balance) =>
+      real.setOpeningBalance(householdId, actor, accountId, balance),
   };
   app = buildServer({
     readiness: async () => ({ ready: true }),
