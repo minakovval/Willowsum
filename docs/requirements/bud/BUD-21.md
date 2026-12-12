@@ -56,7 +56,7 @@
 - [лише PoC] Розширює: —
 - [main-flows] Розширює: BUD-21@PoC
 - [лише PoC] Залежить від: BUD-01@PoC, BUD-13@PoC, BUD-14@PoC, IMP-01@PoC, IMP-03@PoC, IMP-06@PoC, IMP-08@PoC
-- [main-flows] Залежить від: BUD-01@main-flows, BUD-12@main-flows, BUD-13@PoC, BUD-14@PoC, IMP-01@main-flows, IMP-03@main-flows, IMP-06@main-flows, IMP-08@main-flows
+- [main-flows] Залежить від: BUD-01@main-flows, BUD-12@main-flows, BUD-13@PoC, BUD-14@main-flows, IMP-01@main-flows, IMP-03@main-flows, IMP-06@main-flows, IMP-08@main-flows
 - [лише PoC] Дизайн: —
 - [main-flows] Дизайн: Files, Result, RulesStep1, RulesStep2, RulesEdit, ContextualTable2
 - [лише PoC] Спільні правила: П-8, П-10, П-12, П-17, П-24, П-25, П-26
