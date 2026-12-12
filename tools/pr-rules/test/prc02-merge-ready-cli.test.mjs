@@ -64,3 +64,17 @@ test('PRC-02 CLI: the old failure alone (no later green run) stays FAIL', async 
   const r = await run([cr('traceability', 'failure', '2026-12-12T09:02:00Z', 1)], [OLD_EVENT]);
   assert.equal(r.code, 1);
 });
+
+test('PRC-02 CLI: --sync-confirm passes acceptSuperseded to syncConfirm (old failure replaced by a later event success)', async () => {
+  const OLD = 'b'.repeat(40);
+  const runs = [cr('traceability', 'failure', '2026-12-12T09:02:00Z', 1), cr('traceability', 'success', '2026-12-12T09:31:00Z', 2)];
+  const gh = world(runs, [OLD_EVENT, NEW_EVENT]);
+  const reviewsGh = async (args) => (args[0].includes('/reviews')
+    ? JSON.stringify([[{ id: 1, commit_id: OLD, body: 'Verdict: Ready', submitted_at: '2026-12-12T10:00:00Z', state: 'COMMENTED', user: OWNER }]])
+    : gh(args));
+  const lines = [];
+  await main(['7', '--sync-confirm'], { gh: reviewsGh, git: (a) => (a[0] === 'rev-list' ? (a.includes('--merges') ? 'm' : '') : a[0] === 'merge-tree' || a[0] === 'rev-parse' ? 'T' : ''), syncOptions: { fetch: false }, sleep: async () => {}, out: (s) => lines.push(s), err: () => {} });
+  const sync = lines.find((l) => l.startsWith('sync-confirm:'));
+  assert.ok(sync, lines.join('\n'));
+  assert.doesNotMatch(sync, /CI: not green/);
+});
