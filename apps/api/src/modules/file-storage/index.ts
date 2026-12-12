@@ -37,6 +37,7 @@ export const fileStorageModule = defineModule({
 export {
   FILE_LIMITS,
   FileRejectedError,
+  INSPECTION_LIMITS,
   PARSE_CEILINGS,
   REJECTION_CODES,
   rejection,

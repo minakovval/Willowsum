@@ -254,7 +254,7 @@ export function accountDetail(accountId) {
     adjustments: [],
     savings: null,
     deposit: null,
-    currencies: currencies.map((c) => ({ currency: c.currency, balance: c.amount, balanceDate: "2026-12-10", statement: null })),
+    currencies: currencies.map((c) => ({ currency: c.currency, balance: c.amount, balanceDate: "2026-12-10", balanceSet: true, statement: null })),
   };
 }
 

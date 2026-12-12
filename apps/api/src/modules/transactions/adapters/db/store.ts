@@ -334,6 +334,30 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
       );
       return row!;
     },
+    async provenance(householdId, id) {
+      const { rows } = await q.query<{
+        source: "manual" | "imported";
+        bank_reference: string | null;
+        external_id: string | null;
+        sheet_fingerprint: string | null;
+        created_at: Date;
+        manual_fields: string[];
+      }>(
+        `SELECT source, bank_reference, external_id, sheet_fingerprint, created_at, manual_fields::text[] AS manual_fields
+           FROM transactions WHERE household_id = $1 AND id = $2 AND ${LIVE}`,
+        [householdId, id],
+      );
+      const r = rows[0];
+      if (!r) return null;
+      return {
+        source: r.source,
+        bankReference: r.bank_reference,
+        externalId: r.external_id,
+        sheetFingerprint: r.sheet_fingerprint,
+        createdAt: r.created_at.toISOString(),
+        manualFields: manualFieldList(r.manual_fields),
+      };
+    },
     find: (householdId, id) =>
       one(`SELECT ${COLUMNS} FROM transactions WHERE household_id = $1 AND id = $2 AND ${LIVE}`, [
         householdId,

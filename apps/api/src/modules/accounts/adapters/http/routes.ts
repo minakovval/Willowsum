@@ -27,6 +27,7 @@ import {
   updateAccountDisplay,
   updateAccountSettings,
   updateBalance,
+  setOpeningBalance,
   type AccountListItem,
   type AdjustmentView,
   type ManageRefusal,
@@ -135,6 +136,8 @@ const accountSchema = z.object({
       currency: z.string(),
       balance: moneySchema,
       balanceDate: z.string(),
+      /** FIN-01@main-flows FR 2: false — an account created from a file has no balance yet, the card offers «Вказати залишок». */
+      balanceSet: z.boolean(),
       /** IMP-17 FR 4: «Залишок відрізняється від виписки на N»; `balance` is the statement's closing balance. */
       statement: z
         .object({ balance: moneySchema, on: z.string(), difference: moneySchema })
@@ -307,6 +310,8 @@ export const createAccountRoute = defineRoute({
         monthlyPayment: optional(typedAmount),
         /** «Кредит»: «Ставка змінна» (BUD-19 FR 9; FIN-01 FR 3), off by default. */
         rateVariable: optional(z.boolean()),
+        /** FIN-01@main-flows FR 2: created for the transactions of a file (source `import`): the balance is given later. */
+        fromFile: optional(z.boolean()),
       })
       .strict(),
   },
@@ -970,6 +975,41 @@ export const updateAccountBalanceRoute = defineRoute({
   },
 });
 
+export const setOpeningBalanceRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/accounts/{accountId}/opening-balance",
+  operationId: "setOpeningBalanceOfAccount",
+  summary:
+    "The balance today of an account created from a file: «Початковий залишок» on the date of its first transaction (FIN-01@main-flows FR 2)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  bodyLimitBytes: 4 * 1024,
+  problems: ["ACCOUNT_CLOSED", "ACCOUNT_POSTINGS_PENDING"],
+  request: {
+    params: accountParams,
+    body: z
+      .object({
+        /** «Залишок на сьогодні» in a currency of the account; a card's and a loan's debt as a positive amount. */
+        balance: z.object({ amount: typedAmount, currency }).strict(),
+      })
+      .strict(),
+  },
+  response: { status: 200, description: "The account with its balances", schema: accountSchema },
+  handler: async ({ params, body }, ctx) => {
+    refuseScoped(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
+    const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    const result = await settledChange(ctx, deps, params.accountId, (settled) =>
+      ctx.inHousehold((q) =>
+        setOpeningBalance(deps, accountsTx(q), caller, params.accountId, body.balance, settled),
+      ),
+    );
+    if (result.kind !== "set") throw refusal(result);
+    if (result.handOff) await handOffNow(ctx, deps, result.handOff);
+    return ctx.inHousehold((q) => presentAccount(deps, accountsTx(q), caller.householdId, params.accountId));
+  },
+});
+
 export const deleteBalanceAdjustmentRoute = defineRoute({
   module: MODULE,
   method: "DELETE",
@@ -1434,6 +1474,7 @@ export const accountsRoutes = [
   mergeAccountRoute,
   reopenAccountRoute,
   updateAccountBalanceRoute,
+  setOpeningBalanceRoute,
   deleteBalanceAdjustmentRoute,
   updateAccountRoute,
   updateAccountDetailsRoute,

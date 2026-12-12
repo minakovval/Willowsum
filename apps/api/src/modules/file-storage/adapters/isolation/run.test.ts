@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FileRejectedError, PARSE_CEILINGS } from "../../domain/index.ts";
+import { FileRejectedError, INSPECTION_LIMITS } from "../../domain/index.ts";
 import { csv, xlsx } from "../../synthetic-files.ts";
 import { isolatedInspector } from "./run.ts";
 
@@ -28,8 +28,8 @@ async function ping(): Promise<string> {
 
 describe("parsing in a separate worker (ARC-06@PoC FR 4, IMP-01@PoC FR 13)", () => {
   it("ARC-06@PoC FR 4: the limits of the parsing worker are 512 MiB and 60 s", () => {
-    expect(PARSE_CEILINGS.memoryMb).toBe(512);
-    expect(PARSE_CEILINGS.timeoutMs).toBe(60_000);
+    expect(INSPECTION_LIMITS.memoryMb).toBe(512);
+    expect(INSPECTION_LIMITS.timeoutMs).toBe(60_000);
   });
 
   it("ARC-06@PoC FR 4: an accepted file is inspected in the worker", async () => {

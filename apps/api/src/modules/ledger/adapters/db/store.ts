@@ -248,6 +248,18 @@ function tx(q: HouseholdQueryRunner): LedgerTx {
       );
       return rows[0]?.day ?? null;
     },
+    async earliestOperationDate(accountId, exceptEventTypes) {
+      const { rows } = await q.query<{ day: string | null }>(
+        `SELECT min(e.operation_date)::text AS day
+           FROM entries e
+          WHERE e.household_id = $1 AND e.reverses_entry_id IS NULL AND NOT (e.event_type = ANY($3::text[]))
+            AND EXISTS (SELECT 1 FROM postings p WHERE p.household_id = e.household_id AND p.entry_id = e.id
+                          AND (p.debit_account_id = $2 OR p.credit_account_id = $2))
+            AND NOT EXISTS (SELECT 1 FROM entries r WHERE r.household_id = e.household_id AND r.reverses_entry_id = e.id)`,
+        [q.householdId, accountId, [...exceptEventTypes]],
+      );
+      return rows[0]?.day ?? null;
+    },
     async hasLiveEntries(accountId, exceptEventTypes) {
       const { rows } = await q.query<{ found: boolean }>(
         `SELECT EXISTS (
