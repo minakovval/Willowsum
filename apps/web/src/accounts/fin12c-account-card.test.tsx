@@ -39,7 +39,7 @@ function detail(over: Partial<AccountDetail> = {}): AccountDetail {
     source: "import",
     openedOn: "2021-03-14",
     owners: [],
-    currencies: [{ currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02" }],
+    currencies: [{ currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02", balanceSet: true }],
     adjustments: [],
     savings: null,
     deposit: null,

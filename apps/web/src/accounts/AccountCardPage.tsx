@@ -40,6 +40,7 @@ import { BalanceChart, BalanceChartTools } from "./BalanceChart.tsx";
 import { CloseAccountDialog } from "./CloseAccountDialog.tsx";
 import { MergeAccountDialog } from "./MergeAccountDialog.tsx";
 import { StatementMarks } from "./StatementMark.tsx";
+import { SetOpeningBalanceDialog } from "./SetOpeningBalanceDialog.tsx";
 import { UpdateBalanceDialog } from "./UpdateBalanceDialog.tsx";
 import { filteredTransactionsPath } from "../transactions/filters.ts";
 import "./accounts.css";
@@ -115,7 +116,7 @@ function AccountCard({
 }
 
 /** Which dialog of the «…» menu is open (S-055, S-055a, S-055 «Об'єднати рахунки»). */
-type Open = "none" | "balance" | "merge" | "close";
+type Open = "none" | "balance" | "opening" | "merge" | "close";
 
 function Card({
   accountId,
@@ -134,6 +135,8 @@ function Card({
   const [open, setOpen] = useState<Open>("none");
   // IMP-17@PoC FR 4: the currency of the mark that opened «Оновити залишок».
   const [statementCurrency, setStatementCurrency] = useState<string | undefined>(undefined);
+  // FIN-01@main-flows FR 2: the currency whose «Вказати залишок» opened the dialog.
+  const [openingCurrency, setOpeningCurrency] = useState<string | undefined>(undefined);
   const t = useT();
   const ready = account.kind === "ready" ? account.data : null;
   const title = ready?.name ?? t("page.account");
@@ -175,6 +178,26 @@ function Card({
               )}
             </WithSpaceToday>
           ) : null}
+          {open === "opening" && openingCurrency ? (
+            <WithSpaceToday today={today}>
+              {(day) => (
+                <SetOpeningBalanceDialog
+                  account={account.data}
+                  currency={openingCurrency}
+                  today={day}
+                  onCancel={() => setOpen("none")}
+                  onSet={() => {
+                    setOpen("none");
+                    reload();
+                  }}
+                  onGone={() => {
+                    setOpen("none");
+                    reload();
+                  }}
+                />
+              )}
+            </WithSpaceToday>
+          ) : null}
           {open === "merge" ? (
             <MergeAccountDialog
               account={account.data}
@@ -198,7 +221,13 @@ function Card({
             </WithSpaceToday>
           ) : null}
           <div className="acard-grid">
-            <BalanceCard account={account.data} />
+            <BalanceCard
+              account={account.data}
+              onSetBalance={(currency) => {
+                setOpeningCurrency(currency);
+                setOpen("opening");
+              }}
+            />
             <InfoCard account={account.data} />
             <TransactionsCard accountId={accountId} />
             <div className="acard-side">
@@ -353,7 +382,13 @@ function IconLink({
  * account lists each currency under the main one. Beside the heading the chart's tools (GRID-02@PoC FR 16, AC9:
  * «1М · 3М · 1Р · Усе», «3М» by default, the inactive view button), under the balance its chart of the chosen period.
  */
-function BalanceCard({ account: a }: { account: AccountDetail }) {
+function BalanceCard({
+  account: a,
+  onSetBalance,
+}: {
+  account: AccountDetail;
+  onSetBalance: (currency: string) => void;
+}) {
   const { t, locale } = useI18n();
   const titleId = useId();
   const [range, setRange] = useState<BalanceRange>("3m");
@@ -377,18 +412,57 @@ function BalanceCard({ account: a }: { account: AccountDetail }) {
         </div>
         <BalanceChartTools range={range} onRange={setRange} />
       </header>
-      {main ? <p className="accounts-total">{money(locale, main.balance)}</p> : null}
+      {main ? (
+        main.balanceSet ? (
+          <p className="accounts-total">{money(locale, main.balance)}</p>
+        ) : (
+          <NoBalance currency={main.currency} closed={a.status === "closed"} onSet={onSetBalance} />
+        )
+      ) : null}
       {rest.length > 0 ? (
         <ul className="acard-currencies">
           {rest.map((c) => (
             <li key={c.currency} className="accounts-strong">
-              {money(locale, c.balance)}
+              {c.balanceSet ? (
+                money(locale, c.balance)
+              ) : (
+                <NoBalance currency={c.currency} closed={a.status === "closed"} onSet={onSetBalance} />
+              )}
             </li>
           ))}
         </ul>
       ) : null}
       <BalanceChart key={range} accountId={a.id} range={range} />
     </section>
+  );
+}
+
+/**
+ * FIN-01@main-flows FR 2: an account created from a file has no balance until the user gives it — instead of the
+ * balance the card shows «Залишок не вказано» and the action «Вказати залишок» (not on a closed account).
+ */
+function NoBalance({
+  currency,
+  closed,
+  onSet,
+}: {
+  currency: string;
+  closed: boolean;
+  onSet: (currency: string) => void;
+}) {
+  const t = useT();
+  return (
+    <div className="acard-nobalance">
+      <p className="accounts-strong">{t("accountCard.noBalance", { currency })}</p>
+      {closed ? null : (
+        <Button
+          label={t("accountOpening.action")}
+          variant="secondary"
+          onClick={() => onSet(currency)}
+          ariaLabel={t("accountOpening.actionFor", { currency })}
+        />
+      )}
+    </div>
   );
 }
 
