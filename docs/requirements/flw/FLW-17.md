@@ -60,7 +60,7 @@
 - [v1] Модуль: accounts, import-sessions, ocr, bank-sync, bank-monobank, bank-enablebanking, bank-saltedge, duplicate-matching, usage-limits
 - [лише PoC] Перевіряється: `apps/web/src/import/imp08a-files.test.tsx`, `apps/web/src/accounts/fin12c-account-card.test.tsx`, `apps/api/test/flw17-fr7.it.test.ts`
 - [PoC v2–v1] Перевіряється: —
-- [main-flows] Перевіряється: —
+- [main-flows] Перевіряється: `apps/web/src/accounts/fin01c-accounts.test.tsx`
 
 [main-flows] **Мета.** Як Owner, я хочу швидко отримати в продукті свої рахунки, залишки і транзакції — з файлів виписок і таблиць або вручну — щоб не вводити кожну операцію руками і бачити реальну картину грошей.
 [лише PoC] **Мета.** Як Owner, я хочу швидко отримати в продукті свої рахунки, залишки і транзакції — з файлу виписки або вручну — щоб не вводити кожну операцію руками і бачити реальну картину грошей.

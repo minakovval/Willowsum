@@ -9,6 +9,19 @@
   min-width: 0;
 }
 
+.imp-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* IMP-01@main-flows FR 7: «Почати заново» and «Видалити чернетку» sit under the list, quiet, and wrap on a narrow screen. */
+.imp-draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-3);
+}
+
 .imp-intro {
   margin: 0;
   max-inline-size: calc(var(--ws-space-8) * 12);
