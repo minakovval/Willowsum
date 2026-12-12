@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-12T18:28:21.942Z",
-  "sha": "f579f4a767187658e8640d23ed7482dfbd338c39",
+  "generatedAt": "2026-12-12T18:51:12.884Z",
+  "sha": "0fc8ed042fd5c65a3b628870146197c7f24670d7",
   "releases": [
     {
       "release": "PoC",
@@ -1340,8 +1340,8 @@
     "CMP-61:326b50a397fdb1b8",
     "CMP-61:4a4439b5bce7698f",
     "CMP-61:4e6e10f00f9b7ea5",
-    "CMP-61:533737d92ce8b9cb",
     "CMP-61:534a3ea56374250d",
+    "CMP-61:6cf209a8a70bb014",
     "CMP-61:7289fb5ded3a87c9",
     "CMP-61:9fad3eea5472db7d",
     "CMP-61:e230bfb13e953c26",
