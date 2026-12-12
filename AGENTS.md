@@ -121,7 +121,7 @@ errors) lives only in `packages/domain-kernel`.
      needs the label `size-exception` put on by the repo owner's own account; otherwise split it (`merge-ready.mjs` checks it).
 6. All CI checks green (jobs `requirements`, `changes`, `web`, `traceability`, `secrets`, `security`, `local-env`, `api`, `infra`, `e2e`;
    a job its path filter skips counts as passed; e2e runs in a PR only when it changes the specs, their harness or the pipeline, else in the hourly run on
-   main, when app code changed — [CI minutes](.claude/references/ci-minutes.md), read when you change a workflow). Never skip, disable or weaken a test to get green.
+   main (a PR that changes a screen also updates the e2e specs it touches: `implement-requirement` §4), when app code changed — [CI minutes](.claude/references/ci-minutes.md), read when you change a workflow). Never skip, disable or weaken a test to get green.
 7. The lead merges (squash) only when CI is green on the latest commit and both verdicts are Ready **on that
    exact head SHA**; any later commit needs a re-review, except a sync that leaves the PR's diff unchanged, which
    gets the lead's check and review instead. Which syncs qualify, and when a PR is synced with `main` at all:
