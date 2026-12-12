@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-12T10:44:31.522Z",
-  "sha": "6183d17e5876f22b4abe007362d2925b9e549f8d",
+  "generatedAt": "2026-12-12T11:05:03.893Z",
+  "sha": "774d7e0895e4bbddf0f44879b5d6960910860377",
   "releases": [
     {
       "release": "PoC",
@@ -26,14 +26,14 @@
     },
     {
       "release": "main-flows",
-      "slices": 33,
+      "slices": 34,
       "FR": {
         "covered": 9,
-        "total": 133
+        "total": 142
       },
       "AC": {
         "covered": 23,
-        "total": 192
+        "total": 205
       },
       "EC": {
         "covered": 0,
@@ -41,7 +41,7 @@
       },
       "items": {
         "covered": 32,
-        "total": 332
+        "total": 354
       }
     },
     {
@@ -53,7 +53,7 @@
       },
       "AC": {
         "covered": 682,
-        "total": 1063
+        "total": 1062
       },
       "EC": {
         "covered": 150,
@@ -61,7 +61,7 @@
       },
       "items": {
         "covered": 1527,
-        "total": 2424
+        "total": 2423
       }
     },
     {
@@ -73,7 +73,7 @@
       },
       "AC": {
         "covered": 815,
-        "total": 3023
+        "total": 3022
       },
       "EC": {
         "covered": 161,
@@ -81,7 +81,7 @@
       },
       "items": {
         "covered": 1620,
-        "total": 6675
+        "total": 6674
       }
     },
     {
@@ -113,7 +113,7 @@
       },
       "AC": {
         "covered": 209,
-        "total": 1671
+        "total": 1670
       },
       "EC": {
         "covered": 63,
@@ -121,7 +121,7 @@
       },
       "items": {
         "covered": 451,
-        "total": 3884
+        "total": 3883
       }
     },
     {
@@ -133,7 +133,7 @@
       },
       "AC": {
         "covered": 27,
-        "total": 466
+        "total": 465
       },
       "EC": {
         "covered": 11,
@@ -141,7 +141,7 @@
       },
       "items": {
         "covered": 76,
-        "total": 1220
+        "total": 1219
       }
     },
     {
@@ -6802,7 +6802,7 @@
     },
     "AC": {
       "covered": 682,
-      "total": 1063
+      "total": 1062
     },
     "EC": {
       "covered": 150,
@@ -6810,7 +6810,7 @@
     },
     "items": {
       "covered": 1527,
-      "total": 2424
+      "total": 2423
     },
     "features": [
       {
@@ -7475,7 +7475,7 @@
         },
         "AC": {
           "covered": 17,
-          "total": 24
+          "total": 23
         },
         "EC": {
           "covered": 6,
@@ -7483,7 +7483,7 @@
         },
         "items": {
           "covered": 38,
-          "total": 56
+          "total": 55
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
