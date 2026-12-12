@@ -619,4 +619,29 @@ describe('dashboard audit (owner, 2026-12-12)', () => {
     assert.match(doc(w).getElementById('dataq').textContent, /Ціна оціненого SP[^]*?4 тижні/u);
     assert.doesNotMatch(tiles + note, /undefined|NaN/u);
   });
+  // owner, 2026-12-12: «як рахується цей предікшн?» — the pace of this week, said where it comes from
+  it('the limit hero names the pace and where it comes from', async () => {
+    const T = structuredClone(STATE);
+    T.limit.pace = { from: 'reading', days: 2.73, pct: 63 }; T.limit.perDay = 350.3; T.limit.idleDays = 2.4; T.limit.exhaustAt = '2026-12-14T15:00:00.000Z';
+    const hero = (await open({ state: T })).document.getElementById('limhero').textContent;
+    assert.match(hero, /За темпом ≈\$350 на день \(63% ліміту за 2,7 дн\. від скидання\) ліміт закінчиться/u);
+    T.limit.pace = { from: 'record', days: 1.9, pct: null }; T.limit.idleDays = 0;
+    assert.match((await open({ state: T })).document.getElementById('limhero').textContent, /\(записані сесії за 1,9 дн\. від скидання\) ліміту вистачить до скидання/u);
+    T.limit.pace = { from: 'prevWeek', days: 7, pct: null };
+    assert.match((await open({ state: T })).document.getElementById('limhero').textContent, /\(минулий тиждень ліміту\)/u);
+  });
+  // owner, 2026-12-12: «це треба відображати на борді серед усіх інших витрат»
+  it('sessions outside the lead are a spend category, and the data check says when none are recorded', async () => {
+    const T = structuredClone(STATE);
+    T.spend.cats.other = 650; T.spend.split.at(-2).other = 40; T.dataq.other7 = 3; T.dataq.otherUsd7 = 120;
+    const w = await open({ state: T });
+    const tiles = doc(w).getElementById('cattiles').textContent;
+    assert.match(tiles, /Інші сесії\$650/u);
+    assert.match(doc(w).getElementById('dqbox').textContent, /Сесії поза ведучим за 7 днів≈\$120/u);
+    const old = await open({ state: STATE }); // built before the category: $0, not NaN
+    assert.match(doc(old).getElementById('cattiles').textContent, /Інші сесії\$0/u);
+    assert.match(doc(old).getElementById('dqbox').textContent, /записів owner-session немає/u);
+    for (const x of [w, old]) assert.doesNotMatch(['cattiles', 'ssvg', 'wsvg', 'psvg'].map((id) => doc(x).getElementById(id)?.outerHTML ?? '').join(''), /undefined|NaN/u,
+      'the SP chart has no «Інші сесії» part: those sessions merge no PRs');
+  });
 });

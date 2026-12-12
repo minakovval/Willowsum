@@ -29,6 +29,9 @@ import {
   rerunPairing,
   hasFollowUp,
   ApplyAccountRefused,
+  ApplyCategoryRefused,
+  CREATED_CATEGORIES_MAX,
+  FILE_CATEGORY_ACTIONS,
   ApplyNotReady,
   CREATED_ACCOUNTS_MAX,
   ApplyRowsRefused,
@@ -39,6 +42,7 @@ import {
   ApplyUnsupported,
   BALANCE_CHOICES,
   decide,
+  reissuedOf,
   DecisionRefused,
   DECISIONS_PER_REQUEST,
   FILE_ACCOUNT_ACTIONS,
@@ -203,6 +207,11 @@ function refusal(error: unknown): unknown {
   if (error instanceof ApplyAccountRefused)
     return new ApiProblem("IMPORT_ROWS_REFUSED", {
       errors: [{ in: "path", path: `files[${error.fileId}].accounts[${error.key}]`, issue: error.issue }],
+    });
+  // IMP-08@main-flows FR 9: a category the batch makes was refused — nothing of the batch is written.
+  if (error instanceof ApplyCategoryRefused)
+    return new ApiProblem("IMPORT_ROWS_REFUSED", {
+      errors: [{ in: "path", path: `files[${error.fileId}].categories[${error.key}]`, issue: error.issue }],
     });
   if (error instanceof ApplyRowsRefused)
     return new ApiProblem("IMPORT_ROWS_REFUSED", {
@@ -626,6 +635,22 @@ const decisionSchema = z.discriminatedUnion("kind", [
   }),
   /** IMP-15 FR 7: «Підтвердити рахунки» of a file in the wide format. */
   z.strictObject({ kind: z.literal("file-accounts-confirm"), fileId }),
+  /**
+   * IMP-08@main-flows FR 9, FR 10: a category the file's rows name (`value`, as the file prints it): «Створити категорію»
+   * (`create`; made by the apply, never before) in the space's group `groupId` or in the new group `newGroup` (exactly
+   * one of the two), under `name` (absent — the value), or «Пропустити» (`skip`).
+   */
+  z.strictObject({
+    kind: z.literal("file-category"),
+    fileId,
+    value: z.string().min(1).max(60),
+    action: z.enum(FILE_CATEGORY_ACTIONS),
+    name: z.string().min(1).max(200).optional(),
+    groupId: z.uuid().optional(),
+    newGroup: z
+      .strictObject({ name: z.string().min(1).max(200), type: z.enum(["expense", "income"]) })
+      .optional(),
+  }),
 ]);
 /** The decisions as sent (ARC-07 FR 3): a later release may add a kind; the request keeps its fixed list. */
 const decisionOutSchema = z.discriminatedUnion(
@@ -707,6 +732,20 @@ export const decideImportBatchRoute = defineRoute({
       if (!gate) throw new ApiProblem("INTERNAL");
       await gate.require(householdId);
     }
+    // IMP-08@main-flows FR 9: «Створити категорію» needs the space's `categories.tree` (403 / 402), and its group must be a
+    // group of this space (another space's, an unknown and a service group are one answer) — before anything is stored.
+    if (body.decisions.some((d) => d.kind === "file-category" && d.action === "create")) {
+      const gate = importSessionsServices(ctx).categoryCreation;
+      if (!gate) throw new ApiProblem("INTERNAL");
+      await gate.require(householdId);
+      for (const [i, d] of body.decisions.entries()) {
+        if (d.kind !== "file-category" || d.action !== "create" || d.groupId === undefined) continue;
+        const categories = importSessionsServices(ctx).apply?.categories;
+        if (!categories) throw new ApiProblem("INTERNAL");
+        if (!(await categories.groupUsable(householdId, d.groupId)))
+          throw refusal(new DecisionRefused("CATEGORY_INVALID", i));
+      }
+    }
     const { result, handOffs, version } = await guarded(() =>
       inSpace(ctx, async (q) => {
         const tx = batchesTx(q);
@@ -756,6 +795,53 @@ export const listImportCreatedAccountsRoute = defineRoute({
             fileId: r.fileId,
             account: r.key,
             accountId: r.accountId,
+            createdAt: r.createdAt.toISOString(),
+          })),
+        };
+      }),
+    );
+  },
+});
+
+export const listImportCreatedCategoriesRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/import/batches/{batchId}/created-categories",
+  operationId: "listImportCreatedCategories",
+  summary:
+    "IMP-08@main-flows FR 9, IMP-16@main-flows FR 3: the categories the batch's apply made from its files' category columns («створено цим пакетом»), at most 500; another space's batch is not found",
+  access: READ,
+  request: { params: batchParams },
+  response: {
+    status: 200,
+    description: "The categories the batch made, in the order of file and label key",
+    schema: z.object({
+      categories: z.array(
+        z.object({
+          fileId: z.uuid(),
+          categoryId: z.uuid(),
+          groupId: z.uuid(),
+          /** True — the batch made the group too (a new one). */
+          groupMade: z.boolean(),
+          createdAt: z.string(),
+        }),
+      ),
+    }),
+  },
+  handler: async ({ params }, ctx) => {
+    owner(ctx);
+    importSessionsServices(ctx);
+    return guarded(() =>
+      inSpace(ctx, async (q) => {
+        const tx = applyTx(q);
+        if (!(await tx.findBatch(params.batchId))) throw new BatchNotFoundError();
+        const rows = await tx.createdCategories(params.batchId, CREATED_CATEGORIES_MAX);
+        return {
+          categories: rows.map((r) => ({
+            fileId: r.fileId,
+            categoryId: r.categoryId,
+            groupId: r.groupId,
+            groupMade: r.groupMade,
             createdAt: r.createdAt.toISOString(),
           })),
         };
@@ -970,6 +1056,11 @@ const accountRowSchema = z.object({
   mergedRows: z.number().int(),
   /** The accounts «Додати до іншого…» put into this one (their keys, in the file's order). */
   mergedFrom: z.array(z.string()),
+  /**
+   * IMP-08@main-flows FR 7 (G3 part 3): the space's accounts a new card number of this row may be the re-issue of, at most
+   * 5; offered as «Це мій наявний» — the default stays «Створити рахунок».
+   */
+  reissuedOf: z.array(z.uuid()).max(5),
   /** The account's balance is incomplete: it will be made or taken and has no balance for today yet (FR 8). */
   balanceMissing: z.boolean(),
 });
@@ -1020,6 +1111,7 @@ export const listImportAccountsRoute = defineRoute({
         parts: a.parts.map((p) => ({ ...p })),
         balances: a.balances.map((b) => ({ ...b })),
         mergedFrom: [...a.mergedFrom],
+        reissuedOf: [...a.reissuedOf],
       })),
       counts: accountRowCounts(r),
     };
@@ -1164,6 +1256,11 @@ const parseFileSchema = z.object({
       currency: z.string().optional(),
       mask: z.string().optional(),
       accountMatch: z.enum(ACCOUNT_MATCHES).optional(),
+      /**
+       * IMP-08@main-flows FR 7 (G3 part 3): the space's accounts of the file's bank that a card number no account ends in
+       * may be the re-issue of (at most 5): offered as «Це мій наявний»; the default stays «Створити рахунок».
+       */
+      reissuedAccountIds: z.array(z.uuid()).max(5).optional(),
     })
     .optional(),
   /**
@@ -1210,6 +1307,7 @@ function presentDetected(
       ? { bank, ...(typeof d.bankInDirectory === "boolean" ? { bankInDirectory: d.bankInDirectory } : {}) }
       : {}),
     ...(match !== undefined ? { accountMatch: match } : {}),
+    ...reissuedOf(d.reissuedAccountIds),
     ...(currency !== undefined ? { currency } : {}),
     ...(mask !== undefined ? { mask } : {}),
   };
@@ -1420,16 +1518,26 @@ export const applyImportBatchRoute = defineRoute({
       inSpace(ctx, async (q) => {
         const tx = batchesTx(q);
         const batch = await tx.findBatch(params.batchId);
-        if (!batch || batch.state === "applied") return false;
-        return (await decisionsOf(tx, params.batchId, { limit: 1_000_000 })).some(
-          (d) =>
-            d.decision.kind === "file-account" &&
-            (d.decision.action === "create" || (d.decision.balances?.length ?? 0) > 0),
-        );
+        if (!batch || batch.state === "applied") return { accounts: false, categories: false };
+        const all = await decisionsOf(tx, params.batchId, { limit: 1_000_000 });
+        return {
+          accounts: all.some(
+            (d) =>
+              d.decision.kind === "file-account" &&
+              (d.decision.action === "create" || (d.decision.balances?.length ?? 0) > 0),
+          ),
+          // IMP-08@main-flows FR 9: the same at the apply for «Створити категорію».
+          categories: all.some((d) => d.decision.kind === "file-category" && d.decision.action === "create"),
+        };
       }),
     );
-    if (stored) {
+    if (stored.accounts) {
       const gate = importSessionsServices(ctx).accountCreation;
+      if (!gate) throw new ApiProblem("INTERNAL");
+      await gate.require(householdId);
+    }
+    if (stored.categories) {
+      const gate = importSessionsServices(ctx).categoryCreation;
       if (!gate) throw new ApiProblem("INTERNAL");
       await gate.require(householdId);
     }
@@ -1447,6 +1555,12 @@ export const applyImportBatchRoute = defineRoute({
                   apply.accounts!.create(householdId, userId, { id: accountId, ...rest }),
                 setOpeningBalance: ({ accountId, ...balance }) =>
                   apply.accounts!.setOpeningBalance(householdId, userId, accountId, balance),
+              }
+            : {}),
+          ...(apply.categories
+            ? {
+                createCategory: ({ id, ...rest }) =>
+                  apply.categories!.create(householdId, userId, { id, ...rest }),
               }
             : {}),
           plan: (planDeps, request) => planImport(planDeps, householdId, request),
@@ -1821,6 +1935,7 @@ export const importSessionsRoutes = [
   decideImportBatchRoute,
   listImportDecisionsRoute,
   listImportCreatedAccountsRoute,
+  listImportCreatedCategoriesRoute,
   listImportAccountsRoute,
   importBatchReadinessRoute,
   parseImportBatchRoute,
