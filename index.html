@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IC4GXApQ+1u608Zyf+jt6M8aWSNYtnFUhdSLCSt/Bgk='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5N9N/T+mff24+H+skqU/PTwOKpa7Ccv8Hr90BbmBm8o='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -897,7 +897,7 @@ ${feats(X.poc, "Найбільші зміни в PoC")}
   const cls = pct > 0.9 || L.idleDays > 1 ? "bad" : pct > 0.7 || L.idleDays > 0 ? "warn" : "good";
   const money = (v) => "$" + fmt(v, v < 10 ? 2 : 0);
   // README §5.8: this week's pace — from the latest reading, else the ledger since the reset, else the previous week
-  const pc = L.pace ?? {}, paceTxt = `≈${money(L.perDay)} на день (${pc.from === "reading" ? `${Math.round(pc.pct)}% ліміту за ${fmt(pc.days, 1)} дн. від скидання` : pc.from === "record" ? `записані сесії за ${fmt(pc.days, 1)} дн. від скидання` : "минулий тиждень ліміту"})`;
+  const pc = L.pace ?? {}, paceSrc = pc.from === "reading" ? `${Math.round(pc.pct)}% ліміту за ${fmt(pc.days, 1)} дн. від скидання` : pc.from === "record" ? `записані сесії за ${fmt(pc.days, 1)} дн. від скидання` : pc.from === "prevWeek" ? "минулий тиждень ліміту" : "", paceTxt = `≈${money(L.perDay)} на день${paceSrc ? ` (${paceSrc})` : ""}`;
   $("limhero").innerHTML = `<div class="hero ${cls}"><b>≈${Math.round(pct * 100)}%</b><p>тижневого ліміту використано (оцінка на зараз; за записаними сесіями — ${Math.round(L.pctRec * 100)}% до ${dt(L.recordedUntil)}). ${L.idleDays > 0 ? `За темпом ${paceTxt} ліміт закінчиться <b style="font-size:inherit">${dt(L.exhaustAt)}</b> — ≈${fmt(L.idleDays, 1)} дн. простою до скидання ${dt(L.nextReset)}.` : `За темпом ${paceTxt} ліміту вистачить до скидання ${dt(L.nextReset)}.`}</p></div>`;
   $("limtiles").innerHTML = `
 <div class="tile"><span>Ємність тижня</span><b>≈${money(L.cap)}</b><small>за цінами API; з ${L.snapshots} ${plural(L.snapshots, "знімка", "знімків", "знімків")} ліміту</small></div>
