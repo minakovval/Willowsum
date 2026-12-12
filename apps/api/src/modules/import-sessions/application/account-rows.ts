@@ -31,7 +31,7 @@ export interface AccountRow {
   readonly accountId: string | null;
   /** «Додати до іншого…»: the key of the account of the same file it is added to. */
   readonly into: string | null;
-  /** The wide format's column: the person has to confirm the account before «Перевірка» (FR 7, a later part). */
+  /** The wide format's column: the person has to confirm the accounts before «Перевірка» (FR 7); false once confirmed. */
   readonly awaitsConfirmation: boolean;
 }
 
@@ -61,12 +61,18 @@ export function accountRows(
       });
       continue;
     }
+    // FR 7: the wide format's columns wait for «Підтвердити рахунки»; until then nothing is decided for them.
+    const awaiting =
+      found.source === "wide" &&
+      at.get(`file-accounts-confirm:${f.batchFileId}`)?.kind !== "file-accounts-confirm";
     for (const a of found.accounts) {
       const d = at.get(`file-account:${f.batchFileId}:${a.key}`);
-      const own = d?.kind === "file-account" && found.source !== "wide" ? d : null;
+      const own = d?.kind === "file-account" ? d : null;
+      // AC9: a column the person took out of the accounts and confirmed is no row of the step (its rows are not imported).
+      if (found.source === "wide" && !awaiting && own?.action === "skip") continue;
       rows.push({
         parts: [{ fileId: f.batchFileId, key: a.key }],
-        name: a.name,
+        name: own?.name ?? a.name,
         // The wide format's columns read as «колонка» like an account column (AC7).
         source: a.source === "wide" ? "column" : a.source,
         currency: a.currency,
@@ -75,7 +81,7 @@ export function accountRows(
         decision: own?.action ?? null,
         accountId: own?.action === "existing" ? (own.accountId ?? null) : null,
         into: own?.action === "merge" ? (own.into ?? null) : null,
-        awaitsConfirmation: found.source === "wide",
+        awaitsConfirmation: awaiting,
       });
     }
   }

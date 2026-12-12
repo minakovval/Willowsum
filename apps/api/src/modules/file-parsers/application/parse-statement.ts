@@ -143,7 +143,7 @@ export function parseStatement(
   const feeReading = readFeeBasis(card.events, figures, analysis);
   const read2 = withFeeBasis(card.events, feeReading);
   // IMP-15 FR 1, FR 2: several accounts in the table — each row is tagged with its account (the recipe's role «рахунок»
-  // names the column; else the engine looks). The wide format tags no row: the columns are only proposed (FR 6).
+  // names the column; else the engine looks). The wide format's columns become the rows of their accounts (FR 6, FR 7).
   const multi = readFileAccounts(
     rows,
     headerRow,
@@ -155,15 +155,22 @@ export function parseStatement(
     ),
   );
   const events =
-    multi.byRow.size === 0
-      ? read2
-      : {
+    multi.wide !== null
+      ? // IMP-15 FR 6, FR 7: the columns of the wide format are rows of their accounts, waiting for confirmation.
+        {
           ...read2,
-          events: read2.events.map((e) => {
-            const account = multi.byRow.get(e.row - 1);
-            return account === undefined ? e : { ...e, account };
-          }),
-        };
+          events: multi.wide,
+          currencies: [...new Set(multi.wide.flatMap((e) => (e.currency ? [e.currency] : [])))].sort(),
+        }
+      : multi.byRow.size === 0
+        ? read2
+        : {
+            ...read2,
+            events: read2.events.map((e) => {
+              const account = multi.byRow.get(e.row - 1);
+              return account === undefined ? e : { ...e, account };
+            }),
+          };
   const preamble = rows.slice(firstRow, headerRow ?? firstRow);
   const account = binding ? matchAccount(preamble, binding.by, binding.value) : null;
   const checks = reviewStatement({
