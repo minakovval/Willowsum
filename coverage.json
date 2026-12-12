@@ -1,18 +1,18 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-12T21:51:32.506Z",
-  "sha": "3dd6c5470bd8c97f893c80d36d01d2035e42d309",
+  "generatedAt": "2026-12-12T22:02:25.604Z",
+  "sha": "88744e0c05b60cbacae7da99caafb2cc9da5c227",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
-        "covered": 1138,
+        "covered": 1143,
         "total": 1144
       },
       "AC": {
-        "covered": 1158,
+        "covered": 1159,
         "total": 1161
       },
       "EC": {
@@ -20,7 +20,7 @@
         "total": 213
       },
       "items": {
-        "covered": 2508,
+        "covered": 2514,
         "total": 2518
       }
     },
@@ -48,11 +48,11 @@
       "release": "PoC v2",
       "slices": 121,
       "FR": {
-        "covered": 695,
+        "covered": 699,
         "total": 1113
       },
       "AC": {
-        "covered": 682,
+        "covered": 683,
         "total": 1062
       },
       "EC": {
@@ -60,7 +60,7 @@
         "total": 248
       },
       "items": {
-        "covered": 1526,
+        "covered": 1531,
         "total": 2423
       }
     },
@@ -68,7 +68,7 @@
       "release": "MVP",
       "slices": 344,
       "FR": {
-        "covered": 644,
+        "covered": 647,
         "total": 2928
       },
       "AC": {
@@ -80,7 +80,7 @@
         "total": 724
       },
       "items": {
-        "covered": 1618,
+        "covered": 1621,
         "total": 6674
       }
     },
@@ -108,11 +108,11 @@
       "release": "v1",
       "slices": 170,
       "FR": {
-        "covered": 179,
+        "covered": 181,
         "total": 1721
       },
       "AC": {
-        "covered": 209,
+        "covered": 208,
         "total": 1670
       },
       "EC": {
@@ -120,7 +120,7 @@
         "total": 492
       },
       "items": {
-        "covered": 450,
+        "covered": 451,
         "total": 3883
       }
     },
@@ -128,7 +128,7 @@
       "release": "v2",
       "slices": 60,
       "FR": {
-        "covered": 38,
+        "covered": 39,
         "total": 576
       },
       "AC": {
@@ -140,7 +140,7 @@
         "total": 178
       },
       "items": {
-        "covered": 76,
+        "covered": 77,
         "total": 1219
       }
     },
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2765,
-    "mentions": 14134
+    "covered": 2771,
+    "mentions": 14136
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1086,6 +1086,7 @@
     "CMP-02:05ee47892d8df382",
     "CMP-02:0f3d831c75365617",
     "CMP-02:2368d479898fbfd2",
+    "CMP-02:2414cb751d306b78",
     "CMP-02:31c7404196fcc716",
     "CMP-02:44cf6f9e67c2ef71",
     "CMP-02:46c35176e4e3c3ca",
@@ -1724,6 +1725,7 @@
     "DS-12:5355cdae579f4508",
     "DS-12:5d658bc9496fa742",
     "DS-12:8f2ef742983c05c4",
+    "DS-12:9506d04fffaf2507",
     "DS-12:a663d07bf19e677a",
     "DS-12:b482d706ff0a5380",
     "DS-12:bed78c2af123b6b3",
@@ -1914,6 +1916,7 @@
     "FIN-03:2bf81dae6d5ed2df",
     "FIN-03:2c36fd3cd904e858",
     "FIN-03:2d511173df4f5ea4",
+    "FIN-03:3036afae07fa309e",
     "FIN-03:3331e293c97fec6a",
     "FIN-03:339fa903c9a8e581",
     "FIN-03:34a213af55aafea5",
@@ -2250,6 +2253,7 @@
     "GRID-02:059b55ef417d718c",
     "GRID-02:0675f66a11558efb",
     "GRID-02:0c997de27d08198d",
+    "GRID-02:2b3db22cdf346093",
     "GRID-02:2f5208ec0de26bb4",
     "GRID-02:312fcc644edfcc1f",
     "GRID-02:3a255c71c670a035",
@@ -2875,6 +2879,7 @@
     "NFR-15:f31e9a597ea0b459",
     "NFR-16:a064a0f1659a3f60",
     "NFR-17:b4bc5da4741145a9",
+    "NFR-17:f93817584cb6451f",
     "PRC-01:08bb2915d5e11a7b",
     "PRC-01:1e66a47ea0a23d9f",
     "PRC-01:1f0b3dfa3f440e8e",
@@ -2932,11 +2937,13 @@
     "UX-09:2a630791cdf2398f",
     "UX-09:2de2590050c82987",
     "UX-09:308eaa7c485b0064",
+    "UX-09:3673e3019fb8fe01",
     "UX-09:3cd21ae369a24a0d",
     "UX-09:3f394879afa2ddef",
     "UX-09:3f6bf838df0e2391",
     "UX-09:42f9d02f7e8b74ad",
     "UX-09:474ae2c60289c7c8",
+    "UX-09:4b6be53d28c10a21",
     "UX-09:4d88ef1603d3e208",
     "UX-09:51a4b0a940f51b1b",
     "UX-09:66506c1ff191851d",
@@ -2945,7 +2952,6 @@
     "UX-09:70ebd64d2c9d0199",
     "UX-09:72ce7964934ce8a4",
     "UX-09:7b856756a391ecaa",
-    "UX-09:86d4200c9c3d3b52",
     "UX-09:8acbeaf00e3c7e52",
     "UX-09:934564bb98520b86",
     "UX-09:93c3d8dd8d10a4f0",
@@ -3995,7 +4001,7 @@
         "total": 0
       },
       "AC": {
-        "covered": 12,
+        "covered": 13,
         "total": 13
       },
       "EC": {
@@ -4003,11 +4009,11 @@
         "total": 0
       },
       "items": {
-        "covered": 12,
+        "covered": 13,
         "total": 13
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "CMP-03",
@@ -5266,7 +5272,7 @@
       "sectionName": "Дизайн-система",
       "block": "screens",
       "FR": {
-        "covered": 13,
+        "covered": 14,
         "total": 14
       },
       "AC": {
@@ -5278,11 +5284,11 @@
         "total": 1
       },
       "items": {
-        "covered": 19,
+        "covered": 20,
         "total": 20
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "DS-13",
@@ -5466,7 +5472,7 @@
       "sectionName": "Фінанси",
       "block": "money",
       "FR": {
-        "covered": 38,
+        "covered": 39,
         "total": 39
       },
       "AC": {
@@ -5478,11 +5484,11 @@
         "total": 3
       },
       "items": {
-        "covered": 75,
+        "covered": 76,
         "total": 76
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "FIN-04",
@@ -5841,7 +5847,7 @@
       "sectionName": "Таблиці",
       "block": "screens",
       "FR": {
-        "covered": 19,
+        "covered": 20,
         "total": 20
       },
       "AC": {
@@ -5853,7 +5859,7 @@
         "total": 2
       },
       "items": {
-        "covered": 31,
+        "covered": 32,
         "total": 33
       },
       "fingerprintErrors": 0,
@@ -6666,7 +6672,7 @@
       "sectionName": "Нефункціональні вимоги",
       "block": "platform",
       "FR": {
-        "covered": 1,
+        "covered": 2,
         "total": 2
       },
       "AC": {
@@ -6678,11 +6684,11 @@
         "total": 0
       },
       "items": {
-        "covered": 1,
+        "covered": 2,
         "total": 2
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "NFR-18",
@@ -6791,7 +6797,7 @@
       "sectionName": "Взаємодія",
       "block": "screens",
       "FR": {
-        "covered": 19,
+        "covered": 20,
         "total": 20
       },
       "AC": {
@@ -6803,7 +6809,7 @@
         "total": 2
       },
       "items": {
-        "covered": 37,
+        "covered": 38,
         "total": 39
       },
       "fingerprintErrors": 0,
@@ -6866,11 +6872,11 @@
     "slice": "PoC v2",
     "slices": 121,
     "FR": {
-      "covered": 695,
+      "covered": 699,
       "total": 1113
     },
     "AC": {
-      "covered": 682,
+      "covered": 683,
       "total": 1062
     },
     "EC": {
@@ -6878,7 +6884,7 @@
       "total": 248
     },
     "items": {
-      "covered": 1526,
+      "covered": 1531,
       "total": 2423
     },
     "features": [
@@ -7793,7 +7799,7 @@
           "total": 0
         },
         "AC": {
-          "covered": 12,
+          "covered": 13,
           "total": 14
         },
         "EC": {
@@ -7801,7 +7807,7 @@
           "total": 0
         },
         "items": {
-          "covered": 12,
+          "covered": 13,
           "total": 14
         },
         "fingerprintErrors": 0,
@@ -8339,7 +8345,7 @@
         "sectionName": "Дизайн-система",
         "block": "screens",
         "FR": {
-          "covered": 8,
+          "covered": 9,
           "total": 14
         },
         "AC": {
@@ -8351,7 +8357,7 @@
           "total": 2
         },
         "items": {
-          "covered": 12,
+          "covered": 13,
           "total": 23
         },
         "fingerprintErrors": 0,
@@ -8639,7 +8645,7 @@
         "sectionName": "Фінанси",
         "block": "money",
         "FR": {
-          "covered": 31,
+          "covered": 32,
           "total": 41
         },
         "AC": {
@@ -8651,7 +8657,7 @@
           "total": 4
         },
         "items": {
-          "covered": 64,
+          "covered": 65,
           "total": 79
         },
         "fingerprintErrors": 0,
@@ -9764,7 +9770,7 @@
         "sectionName": "Нефункціональні вимоги",
         "block": "platform",
         "FR": {
-          "covered": 0,
+          "covered": 1,
           "total": 7
         },
         "AC": {
@@ -9776,11 +9782,11 @@
           "total": 1
         },
         "items": {
-          "covered": 0,
+          "covered": 1,
           "total": 8
         },
         "fingerprintErrors": 0,
-        "status": "не почато"
+        "status": "у роботі"
       },
       {
         "id": "NFR-18",
@@ -9864,7 +9870,7 @@
         "sectionName": "Взаємодія",
         "block": "screens",
         "FR": {
-          "covered": 12,
+          "covered": 13,
           "total": 21
         },
         "AC": {
@@ -9876,7 +9882,7 @@
           "total": 2
         },
         "items": {
-          "covered": 29,
+          "covered": 30,
           "total": 42
         },
         "fingerprintErrors": 0,
