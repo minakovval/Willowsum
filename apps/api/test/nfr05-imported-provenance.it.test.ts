@@ -71,13 +71,14 @@ function call(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   url: string,
   body?: unknown,
+  principal: { role?: string; scoped?: boolean } = {},
 ) {
   return app.inject({
     method,
     url,
     headers: {
       origin: WEB,
-      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId, ...principal }),
       ...(body !== undefined ? { "content-type": "application/json" } : {}),
     },
     ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
@@ -121,7 +122,11 @@ async function imported(
   amount: string,
   date: string,
   batch: Batch = { batchId: randomUUID(), fileId: randomUUID() },
-  link: { readonly replaces?: { readonly transactionId: string; readonly amount: Money } } = {},
+  link: {
+    readonly replaces?: { readonly transactionId: string; readonly amount: Money };
+    readonly reference?: string;
+    readonly sheetFingerprint?: string;
+  } = {},
 ): Promise<string> {
   await createImportedTransactions(db.databases.for("transactions"), {
     accounts: directory,
@@ -617,5 +622,102 @@ describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank'
     await expect(
       db.owner.query(`UPDATE transactions.transactions SET external_id = 'x' WHERE id = $1`, [id]),
     ).rejects.toThrow(/can only be updated to DEFAULT/);
+  });
+});
+
+const FINGERPRINT = "sha256:7f3a9c1d5e2b4a60";
+
+describe("NFR-05@main-flows FR 1, AC1: the provenance of a record through the API", () => {
+  const provenanceOf = (space: Space, id: string, principal?: unknown) =>
+    call(space, "GET", `/v1/transactions/${id}/provenance`, undefined, principal);
+
+  it("NFR-05@main-flows AC1: a record from a table row merged with a statement row shows both sources — the bank's external identifier and the row's fingerprint — and the fields changed by hand", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const id = await imported(space, a, "-65.00", "2026-10-10", undefined, {
+      reference: "SYNTH-REF-65",
+      sheetFingerprint: FINGERPRINT,
+    });
+    await patch(space, id, { description: "Кава з колегою", note: "синтетична" });
+    const res = await provenanceOf(space, id);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({
+      origin: "imported",
+      externalId: "ref:SYNTH-REF-65",
+      sheetFingerprint: FINGERPRINT,
+      sources: [
+        { kind: "statement", externalId: "ref:SYNTH-REF-65" },
+        { kind: "table", fingerprint: FINGERPRINT },
+      ],
+      importedAt: expect.stringMatching(/^2\d{3}-\d\d-\d\dT/),
+      manualFields: ["description", "note"],
+    });
+  });
+
+  it("NFR-05@main-flows FR 1: a statement row without a reference has the file and row as its identifier and no table source; the fingerprint stays through the person's changes", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const id = await imported(space, a, "-12.00", "2026-10-10");
+    const [row] = await provenance(space, "id = $2", [id]);
+    const res = await provenanceOf(space, id);
+    expect(res.json()).toMatchObject({
+      origin: "imported",
+      externalId: row!.external_id,
+      sheetFingerprint: null,
+      sources: [{ kind: "statement", externalId: row!.external_id }],
+      manualFields: [],
+    });
+    const withFingerprint = await imported(space, a, "-13.00", "2026-10-11", undefined, {
+      sheetFingerprint: FINGERPRINT,
+    });
+    await patch(space, withFingerprint, { description: "Інший опис" });
+    const merged = (await provenanceOf(space, withFingerprint)).json();
+    // A table row alone has no statement source; its fingerprint is kept apart from the person's change.
+    expect(merged).toMatchObject({
+      externalId: null,
+      sources: [{ kind: "table", fingerprint: FINGERPRINT }],
+      manualFields: ["description"],
+    });
+  });
+
+  it("NFR-05@main-flows FR 1: a manual transaction has no sources and no import date", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const made = await call(space, "POST", "/v1/transactions", {
+      accountId: a,
+      amount: { amount: "-5.00", currency: "EUR" },
+      date: "2026-10-10",
+      description: "Синтетичний",
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    expect((await provenanceOf(space, made.json().id)).json()).toEqual({
+      origin: "manual",
+      externalId: null,
+      sheetFingerprint: null,
+      sources: [],
+      importedAt: null,
+      manualFields: [],
+    });
+  });
+
+  it("NFR-05@main-flows FR 1: another space's transaction, an unknown one and a scoped member's request get 404 or 403 with no provenance", async () => {
+    const space = await newSpace();
+    const stranger = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const id = await imported(space, a, "-65.00", "2026-10-10", undefined, { reference: "SYNTH-REF-66" });
+    for (const res of [await provenanceOf(stranger, id), await provenanceOf(space, randomUUID())]) {
+      expect(res.statusCode).toBe(404);
+      expect(res.body).not.toContain("SYNTH-REF-66");
+    }
+    const scoped = await provenanceOf(space, id, { role: "viewer", scoped: true });
+    expect([403, 404]).toContain(scoped.statusCode);
+    expect(scoped.body).not.toContain("SYNTH-REF-66");
+    // A viewer of the space reads it (household.data.read); the fingerprint shape is checked by the database.
+    expect((await provenanceOf(space, id, { role: "viewer" })).statusCode).toBe(200);
+    await expect(
+      db.owner.query(`UPDATE transactions.transactions SET sheet_fingerprint = 'bad value' WHERE id = $1`, [
+        id,
+      ]),
+    ).rejects.toThrow(/check constraint/);
   });
 });
