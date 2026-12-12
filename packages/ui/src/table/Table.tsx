@@ -1,5 +1,6 @@
-import { Fragment, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { Fragment, useEffect, useRef, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
+import { IconSvg } from "../icons/Icon.tsx";
 import { EmptyState } from "../states/EmptyState.tsx";
 import { ErrorState } from "../states/ErrorState.tsx";
 import { Skeleton } from "../skeleton/Skeleton.tsx";
@@ -15,7 +16,13 @@ export interface TableColumn {
   /** `end` for amounts; text stays at the start. An `amount` column is always at the end. */
   align?: "start" | "end";
   /** `amount`: tabular digits, aligned to the end, never truncated by the table (the consumer abbreviates). */
-  type?: "text" | "amount" | "badge";
+  type?: "text" | "amount" | "badge" | "decision";
+  /**
+   * Comparison variant (CMP-26@main-flows): the id of the side (`TableProps.sides`) this column belongs to. The
+   * columns of one side are next to each other; a column without a side (the match column, the decision) follows
+   * the sides.
+   */
+  side?: string;
   /** A share of the container, «30%»: the schema decides, the cell text never does (CMP-26 «Вміст»). */
   width?: string;
   /** A column the ColumnPicker hid is not drawn. */
@@ -41,6 +48,18 @@ export interface TableRow {
    * `aria-expanded` in one of its cells) and passes `detail` only while the row is open.
    */
   detail?: ReactNode;
+  /** Columns whose cell this record differs in (comparison variant): the cell gets the `tint-warning` background. */
+  marks?: Readonly<Record<string, "diff">>;
+  /** `info`: the row and its `detail` are on `tint-info` (a row with an open question under it). */
+  tone?: "info";
+  /** The selection box of this row is off, and this is why (shown beside it as a tooltip and read with it). */
+  selectDisabled?: string;
+}
+
+/** A side of the comparison variant: its id (`TableColumn.side`) and the source's name above its columns. */
+export interface TableSide {
+  id: string;
+  label: string;
 }
 
 export interface TableProps {
@@ -53,6 +72,8 @@ export interface TableProps {
   sort?: { key: string; direction: TableSortDirection } | undefined;
   /** A heading was pressed: the consumer picks the direction (the same column flips it). */
   onSort?: ((key: string) => void) | undefined;
+  /** Comparison variant: two (or more) sides, each a group of mirrored columns under the source's name. */
+  sides?: readonly TableSide[] | undefined;
   /** The summary line over the table: the record count (formatted here) and the total (a cell from the consumer). */
   summary?: { count: number; total?: ReactNode } | undefined;
   /** Widget variant: 44 px rows, 12 px padding; rows stay rows in a narrow container. */
@@ -66,7 +87,15 @@ export interface TableProps {
          * The heading's box that ticks every row of the page («Вибрати сторінку»; DAT-03@PoC FR 1). Without it the
          * heading cell only names the column.
          */
-        page?: { checked: boolean; label: string; onChange: (checked: boolean) => void } | undefined;
+        page?:
+          | {
+              checked: boolean;
+              /** Some, not all: the box is mixed (`indeterminate`). */
+              indeterminate?: boolean | undefined;
+              label: string;
+              onChange: (checked: boolean) => void;
+            }
+          | undefined;
       }
     | undefined;
   /** The heading's page box (`selection.page`), for the focus after the selection is cleared. */
@@ -80,6 +109,39 @@ export interface TableProps {
   /** Pagination (CMP-13) or any footer under the table. */
   footer?: ReactNode;
   className?: string | undefined;
+}
+
+/** A box that can be mixed: `indeterminate` is a DOM property, not an attribute. */
+function PageCheck({
+  page,
+  boxRef,
+}: {
+  page: {
+    checked: boolean;
+    indeterminate?: boolean | undefined;
+    label: string;
+    onChange: (c: boolean) => void;
+  };
+  boxRef: Ref<HTMLInputElement> | undefined;
+}) {
+  const own = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    const box = own.current?.querySelector("input");
+    if (box) box.indeterminate = Boolean(page.indeterminate) && !page.checked;
+  }, [page.indeterminate, page.checked]);
+  return (
+    <span ref={own}>
+      <input
+        ref={boxRef}
+        type="checkbox"
+        className="ws-row-check"
+        checked={page.checked}
+        aria-checked={page.indeterminate && !page.checked ? "mixed" : undefined}
+        aria-label={page.label}
+        onChange={(e) => page.onChange(e.target.checked)}
+      />
+    </span>
+  );
 }
 
 /** The text of the first cell that is a string: the last name a selection box can take. */
@@ -116,6 +178,7 @@ export function Table({
   state = "ready",
   sort,
   onSort,
+  sides,
   summary,
   flat = false,
   selection,
@@ -140,6 +203,19 @@ export function Table({
   const cls = ["ws-dtable-wrap", flat ? "ws-dtable-wrap--flat" : "", className ?? ""]
     .filter(Boolean)
     .join(" ");
+  // The header row over the sides: one cell per run of columns of the same side (a column of no side is a blank).
+  const runs: { side: string | undefined; span: number }[] = [];
+  if (sides) {
+    for (const c of shown) {
+      const last = runs[runs.length - 1];
+      if (last && last.side === c.side) last.span += 1;
+      else runs.push({ side: c.side, span: 1 });
+    }
+  }
+  const sideStart = (c: TableColumn, i: number) => {
+    const prev = shown[i - 1];
+    return Boolean(sides && c.side && prev && prev.side !== c.side);
+  };
   const showSummary = summary && (state === "ready" || state === "empty");
 
   return (
@@ -182,24 +258,38 @@ export function Table({
               ))}
             </colgroup>
             <thead>
+              {sides && (
+                <tr className="ws-dtable-sides">
+                  {selection && <td aria-hidden="true" />}
+                  {runs.map((r, i) => {
+                    const side = sides.find((x) => x.id === r.side);
+                    return side ? (
+                      <th
+                        key={`${r.side}-${i}`}
+                        scope="colgroup"
+                        colSpan={r.span}
+                        className="ws-dtable-side"
+                        data-side-start={i > 0 ? "true" : undefined}
+                      >
+                        {side.label}
+                      </th>
+                    ) : (
+                      <td key={`blank-${i}`} colSpan={r.span} aria-hidden="true" />
+                    );
+                  })}
+                </tr>
+              )}
               <tr>
                 {selection && (
                   <th scope="col" className="ws-dtable-select">
                     {selection.page ? (
-                      <input
-                        ref={selectPageRef}
-                        type="checkbox"
-                        className="ws-row-check"
-                        checked={selection.page.checked}
-                        aria-label={selection.page.label}
-                        onChange={(e) => selection.page?.onChange(e.target.checked)}
-                      />
+                      <PageCheck page={selection.page} boxRef={selectPageRef} />
                     ) : (
                       <span className="ws-visually-hidden">{t("table.select")}</span>
                     )}
                   </th>
                 )}
-                {shown.map((c) => {
+                {shown.map((c, i) => {
                   const active = sort?.key === c.key ? sort.direction : undefined;
                   const end = c.align === "end" || c.type === "amount";
                   return (
@@ -207,6 +297,7 @@ export function Table({
                       key={c.key}
                       scope="col"
                       className={end ? "ws-dtable-end" : undefined}
+                      data-side-start={sideStart(c, i) ? "true" : undefined}
                       aria-sort={
                         c.sortable && onSort
                           ? active === "asc"
@@ -226,8 +317,27 @@ export function Table({
                           onClick={() => onSort(c.key)}
                         >
                           <span>{c.label}</span>
-                          <span className="ws-dtable-arrow" aria-hidden="true">
-                            {active === "asc" ? "▲" : active === "desc" ? "▼" : "↕"}
+                          <span
+                            className="ws-dtable-arrow"
+                            aria-hidden="true"
+                            data-icon={
+                              active === "asc"
+                                ? "chevron-up"
+                                : active === "desc"
+                                  ? "chevron-down"
+                                  : "chevrons-up-down"
+                            }
+                          >
+                            <IconSvg
+                              name={
+                                active === "asc"
+                                  ? "chevron-up"
+                                  : active === "desc"
+                                    ? "chevron-down"
+                                    : "chevrons-up-down"
+                              }
+                              px={12}
+                            />
                           </span>
                         </button>
                       ) : c.labelHidden ? (
@@ -249,7 +359,10 @@ export function Table({
                       className="ws-dtable-row"
                       data-selected={selected ? "true" : undefined}
                       data-open={onOpen ? "true" : undefined}
-                      tabIndex={onOpen ? 0 : undefined}
+                      data-tone={row.tone}
+                      data-row-id={row.id}
+                      // A row with a question under it takes the focus back when the question closes.
+                      tabIndex={onOpen ? 0 : row.detail ? -1 : undefined}
                       aria-label={onOpen ? row.label : undefined}
                       onKeyDown={onOpen ? (e) => rowKeys(e, row) : undefined}
                       onClick={
@@ -263,15 +376,19 @@ export function Table({
                     >
                       {selection && (
                         <td className="ws-dtable-select">
-                          <input
-                            type="checkbox"
-                            className="ws-row-check"
-                            checked={selected}
-                            aria-label={
-                              row.selectLabel ?? row.label ?? firstText(row, shown) ?? t("table.select")
-                            }
-                            onChange={(e) => selection.onChange(row.id, e.target.checked)}
-                          />
+                          <span title={row.selectDisabled}>
+                            <input
+                              type="checkbox"
+                              className="ws-row-check"
+                              checked={selected}
+                              disabled={row.selectDisabled !== undefined}
+                              aria-label={
+                                row.selectLabel ?? row.label ?? firstText(row, shown) ?? t("table.select")
+                              }
+                              aria-description={row.selectDisabled}
+                              onChange={(e) => selection.onChange(row.id, e.target.checked)}
+                            />
+                          </span>
                         </td>
                       )}
                       {shown.map((c, i) => {
@@ -282,10 +399,13 @@ export function Table({
                             key={c.key}
                             data-label={c.label}
                             data-first={i === 0 ? "true" : undefined}
+                            data-diff={row.marks?.[c.key] === "diff" ? "true" : undefined}
+                            data-side-start={sideStart(c, i) ? "true" : undefined}
                             className={
                               [
                                 end ? "ws-dtable-end ws-tabular" : "",
                                 c.type === "badge" ? "ws-dtable-badge" : "",
+                                c.type === "decision" ? "ws-dtable-decision" : "",
                               ]
                                 .filter(Boolean)
                                 .join(" ") || undefined
@@ -301,7 +421,7 @@ export function Table({
                       })}
                     </tr>
                     {row.detail !== undefined && row.detail !== null && row.detail !== false && (
-                      <tr className="ws-dtable-detail">
+                      <tr className="ws-dtable-detail" data-tone={row.tone}>
                         <td colSpan={shown.length + (selection ? 1 : 0)} data-first="true">
                           {row.detail}
                         </td>

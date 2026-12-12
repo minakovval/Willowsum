@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xg8Xkh4v3LOTfIqoj4SMAZJPCjInOUrFX1t/hsfPURw='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5PGvTgSkVnqtQ+0CvNpWKQwieKuB63NXQqUJwD/ii4M='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -264,7 +264,7 @@ a.tile.zero{opacity:.55}
 <section class="span2" id="waste"><h2>Гроші без результату</h2><div id="wastebox"></div></section>
 <section class="span2" id="scope"><h2>Що змінилось в обсязі релізів за тиждень</h2><div id="scopebox"></div></section>
 <section class="span2" id="decs"><h2>Рішення агентів без вашого схвалення <span class="chip idle" id="decwhen"></span></h2><div id="decbox"></div></section>
-<section class="span2" id="batch"><h2>Аркуш перегляду партії <span class="chip idle" id="batchwhen"></span></h2><div id="batchbox"></div></section>
+<section class="span2" id="batch"><details class="fold" id="batchfold"><summary><h2>Аркуш перегляду партії</h2><span class="foldsum" id="batchwhen"></span></summary><div id="batchbox"></div></details></section>
 <section class="span2" id="news"><h2>Що нового в продукті за тиждень <span class="chip idle" id="newswhen"></span></h2><div id="newsbox"></div></section>
 <dialog id="shotdlg" aria-labelledby="sdpos"><div class="sd-top"><span id="sdpos"></span><button type="button" class="sd-x" id="sdclose" aria-label="Закрити">✕</button></div>
 <div class="sd-view"><button type="button" class="sd-nav" id="sdprev" aria-label="Попередній знімок">‹</button><img id="sdimg" alt=""><button type="button" class="sd-nav" id="sdnext" aria-label="Наступний знімок">›</button></div>
@@ -671,13 +671,14 @@ let ownerApi = null; // the API call with the owner's key, if this browser has o
     const lines = [`<!-- owner-key: ${k} -->`, `<!-- owner-answer batch ${B.batch} ${x.id} ${verdict} -->`, `**Партія ${B.batch}, пункт ${x.id}:** ${x.title}`, ...(x.board ? [`**Дошка:** ${x.board}`] : []),
       ...shots.map((s) => `**Знімок «${s[0]}»:** ${s[1]}`), "", `**Відповідь:** ${verdict === "ok" ? "ОК" : "дефект"}`, "", `**Коментар:** ${comment || "—"}`, "", `_Надіслано з дашборда, дані на ${D.asOf.slice(0, 10)}._`];
     return `${GH}/issues/new?${new URLSearchParams({ title: `${verdict === "ok" ? "ОК" : "Дефект"}: партія ${B.batch}, ${x.id} — ${x.title}`.slice(0, 120), body: lines.join("\n"), labels: "owner-answer" })}`; };
+  const shots = !!B?.items?.some((x) => snap(x.before) || snap(x.after));
   const fig = (u, cap) => { const s = snap(u); return `<figure>${s ? `<a href="${esc(s)}" target="_blank" rel="noopener"><img src="${esc(s)}" alt="${esc(cap)}" loading="lazy"></a>` : `<p class="note">${esc(cap)}: знімка немає</p>`}<figcaption>${esc(cap)}</figcaption></figure>`; };
   const draw = () => {
     let html;
     if (!B || !B.items.length) { $("batchwhen").textContent = "немає партії"; html = `<p>Реєстр партії порожній: ще нема пунктів для перегляду.</p>`; }
     else {
     const done = answeredKeys(), left = B.items.filter((x) => !done.has(key(x))).length;
-    $("batchwhen").textContent = `партія ${B.batch} · ${left} з ${B.items.length} чекає вашого «ОК»`;
+    $("batchwhen").textContent = `партія ${B.batch} · ${left} з ${B.items.length} чекає вашого «ОК»${shots ? "" : " · знімків до/після ще немає"}`;
     html = `<p class="note">Кожен пункт реєстру партії: знімки до й після, «ОК» або «дефект» з коментарем. «Дефект» створює issue з прив’язкою до пункту й знімка. Пункт без дошки показується без знімків.</p><div class="bsheet">`
       + B.items.map((x, i) => { const sent = done.has(key(x));
         return `<div class="bitem" data-i="${i}"><h3>${esc(x.id)} · ${esc(x.title)} <span class="chip ${x.open ? "idle" : "good"}">${esc(x.status)}</span>${sent ? ` <span class="chip now">надіслано</span>` : ""}</h3>`
@@ -687,6 +688,9 @@ let ownerApi = null; // the API call with the owner's key, if this browser has o
           + `<div class="act"><a class="btn" href="#" data-v="ok">ОК</a> <a class="btn ghost" href="#" data-v="defect">Дефект</a></div></div>`; }).join("") + `</div>`; }
     $("batchbox").innerHTML = html;
   };
+  // Folded while no item has a snapshot (owner, 2026-12-12): without «до / після» there is nothing to approve yet. Only the first draw
+  // decides, so a redraw after an answer does not close a sheet the owner opened.
+  $("batchfold").open = shots;
   draw();
   $("batchbox").addEventListener("click", (e) => { const a = e.target.closest("a[data-v]"); if (!a || !B) return; e.preventDefault();
     const box = a.closest(".bitem"), x = B.items[Number(box.dataset.i)], c = box.querySelector("textarea").value.trim();

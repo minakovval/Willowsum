@@ -61,6 +61,7 @@ import { FilterBarDemo } from "./FilterBarDemo.tsx";
 import { ListToolbarDemo, ListToolbarFullDemo } from "./ListToolbarDemo.tsx";
 import { MoreActionsDemo } from "./MoreActionsDemo.tsx";
 import { TemplatesDemo } from "./TemplatesDemo.tsx";
+import { WizardDemo } from "./WizardDemo.tsx";
 import { SelectionBarDemo } from "./SelectionBarDemo.tsx";
 import { DateFieldDemo } from "./DateFieldDemo.tsx";
 import { PopoverDemo } from "./PopoverDemo.tsx";
@@ -80,6 +81,7 @@ import { BannerDemo } from "./BannerDemo.tsx";
 import { TransactionRowDemo } from "./TransactionRowDemo.tsx";
 import { TransactionDemo } from "./TransactionDemo.tsx";
 import { TableDemo } from "./TableDemo.tsx";
+import { TableVariantsDemo } from "./TableVariantsDemo.tsx";
 import { TabsDemo } from "./TabsDemo.tsx";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 
@@ -526,6 +528,10 @@ export function GalleryTokensPage() {
         <TableDemo />
       </Section>
 
+      <Section id="g-table-variants" component="CMP-26" title={t("gallery.tableVariants.title")}>
+        <TableVariantsDemo />
+      </Section>
+
       <Section id="g-card" component="CMP-53" title={t("gallery.card.title")}>
         <CardDemo />
       </Section>
@@ -632,6 +638,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-templates" component="CMP-10" title={t("gallery.templates.title")}>
         <TemplatesDemo />
+      </Section>
+
+      <Section id="g-wizard" component="CMP-14 DS-14" title={t("gallery.wizard.title")}>
+        <WizardDemo />
       </Section>
 
       <Section id="g-selection-bar" component="CMP-73" title={t("gallery.selectionBar.title")}>

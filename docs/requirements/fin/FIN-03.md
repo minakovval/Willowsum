@@ -52,7 +52,7 @@
 - [лише PoC] Розширює: —
 - [main-flows] Розширює: FIN-03@PoC
 - [лише PoC] Залежить від: DAT-01@PoC, DAT-03@PoC, FIN-01@PoC, FIN-04@PoC
-- [main-flows] Залежить від: BUD-14@PoC, CMP-26@main-flows, DAT-01@PoC, DAT-03@PoC, FIN-01@PoC, FIN-04@PoC
+- [main-flows] Залежить від: BUD-14@PoC, CMP-26@main-flows, DAT-01@PoC, DAT-03@PoC, FIN-01@main-flows, FIN-04@PoC
 - [лише PoC v2] Розширює: FIN-03@main-flows
 - [лише PoC v2] Залежить від: DAT-01@PoC v2, DAT-03@PoC, FIN-01@PoC v2, FIN-04@PoC v2
 - [main-flows] Дизайн: Entry, Unfinished, ResultC2, ContextualTable2, BankMergeDupes

@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: IMP-02@PoC
-- Залежить від: FIN-01@PoC, FIN-04@PoC, VAL-04@PoC
+- Залежить від: FIN-01@main-flows, FIN-04@PoC, VAL-04@PoC
 - Дизайн: Accounts
 - Спільні правила: П-10, П-13, П-24, ARC-11
 - Сценарії: UC-IMP-07, UC-IMP-08, UC-IMP-09, UC-IMP-11

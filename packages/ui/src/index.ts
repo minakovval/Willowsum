@@ -112,6 +112,20 @@ export { ConfirmDialog } from "./dialog/ConfirmDialog.tsx";
 export type { ConfirmDialogProps, ConfirmWord } from "./dialog/ConfirmDialog.tsx";
 export { Stepper } from "./stepper/Stepper.tsx";
 export type { StepperProps, StepperStep, StepState } from "./stepper/Stepper.tsx";
+export { StepMarker } from "./stepper/StepMarker.tsx";
+export type { StepMarkerProps, StepMarkerState } from "./stepper/StepMarker.tsx";
+export { WizardBar } from "./wizard/WizardBar.tsx";
+export type { WizardBarAction, WizardBarProps } from "./wizard/WizardBar.tsx";
+export {
+  buildStepRow,
+  diffStepRow,
+  finishActionStep,
+  finishBlocked,
+  reconcileDecisions,
+} from "./wizard/wizardSteps.ts";
+export type { ReconcileResult, StepRowDiff } from "./wizard/wizardSteps.ts";
+export { DecisionList } from "./decisions/DecisionList.tsx";
+export type { DecisionItem, DecisionListProps } from "./decisions/DecisionList.tsx";
 export { AmountField, Field } from "./field/Field.tsx";
 export { currencyPlaces } from "./field/amount.ts";
 export { DateField } from "./field/DateField.tsx";
@@ -178,7 +192,7 @@ export type { UsageStatusProps } from "./status/UsageStatus.tsx";
 export { DeviationMark } from "./status/DeviationMark.tsx";
 export type { DeviationMarkProps } from "./status/DeviationMark.tsx";
 export { Table } from "./table/Table.tsx";
-export type { TableColumn, TableProps, TableRow, TableSortDirection } from "./table/Table.tsx";
+export type { TableColumn, TableProps, TableRow, TableSide, TableSortDirection } from "./table/Table.tsx";
 export { BarChart } from "./chart/BarChart.tsx";
 export type { BarCategory, BarChartProps, BarSeries, ChartLine } from "./chart/BarChart.tsx";
 export { PERCENT as CHART_PERCENT } from "./chart/shared.tsx";
@@ -225,6 +239,12 @@ export { CardHeader } from "./templates/CardHeader.tsx";
 export type { CardHeaderProps } from "./templates/CardHeader.tsx";
 export { TableTemplate } from "./templates/TableTemplate.tsx";
 export type { TableTemplateProps } from "./templates/TableTemplate.tsx";
+export { AcceptTemplate } from "./templates/AcceptTemplate.tsx";
+export type { AcceptRow, AcceptTemplateProps } from "./templates/AcceptTemplate.tsx";
+export { TablePanel } from "./table/TablePanel.tsx";
+export type { TablePanelProps } from "./table/TablePanel.tsx";
+export { RowQuestion } from "./table/RowQuestion.tsx";
+export type { RowQuestionProps } from "./table/RowQuestion.tsx";
 export { ListRowTemplate } from "./templates/ListRowTemplate.tsx";
 export type { ListRowTemplateProps } from "./templates/ListRowTemplate.tsx";
 export { ListPanelTemplate } from "./templates/ListPanelTemplate.tsx";
