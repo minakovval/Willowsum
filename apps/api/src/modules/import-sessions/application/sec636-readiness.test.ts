@@ -120,10 +120,9 @@ describe("SEC-636 IMP-05@PoC FR 7, AC7: «застосувати до файлу
     const d = decided(files, [{ kind: "reading", fileId: FILE, row: 1, value: "1234", applyToFile: true }]);
     const r = readiness(files, d);
     expect(r.files[0]!.readings).toEqual([{ row: 1, value: "1234" }]);
-    expect(r.ready).toBe(false);
-    expect(r.refusals).toEqual([
-      { code: "clarifications", files: [{ fileId: FILE, rows: [3], count: 1, dateOrder: false }] },
-    ]);
+    // IMP-05@main-flows FR 6: the row stays a question with the system's reading; it does not block.
+    expect(r.ready).toBe(true);
+    expect(r.files[0]!.system!.reading).toBe(1);
   });
 });
 
@@ -205,16 +204,18 @@ describe("SEC-636 IMP-05@PoC FR 6, FR 7, FR 10, FR 11: survivors of the mutation
       }),
     ];
     const d = decided(files, [{ kind: "row", fileId: FILE, row: 1, action: "flip-sign" }]);
-    expect(readiness(files, d).refusals).toEqual([
-      { code: "clarifications", files: [{ fileId: FILE, rows: [1], count: 1, dateOrder: false }] },
-    ]);
+    expect(readiness(files, d).files[0]).toMatchObject({
+      readings: [],
+      flipped: [1],
+      system: { reading: 1 },
+    });
   });
 
   it("«прийняти» or «виключити» the group «потребує перегляду» does not confirm «знак картки»", () => {
     const files = [file(checks({ signs: unconfirmed(), flags: [cardSign] }))];
     for (const action of ["accept", "exclude"] as const) {
       const d = decided(files, [{ kind: "group", fileId: FILE, group: "review", action }]);
-      expect(readiness(files, d).refusals.map((x) => x.code)).toEqual(["flags"]);
+      expect(readiness(files, d).files[0]!.system!.flag).toBe(1);
     }
   });
 
@@ -223,7 +224,10 @@ describe("SEC-636 IMP-05@PoC FR 6, FR 7, FR 10, FR 11: survivors of the mutation
     const files = [file(checks({ flags: [flag] }), FILE), file(checks({ flags: [flag] }), OTHER)];
     const d = decided(files, [{ kind: "flag", fileId: FILE, code: "hidden-sheets" }]);
     const r = readiness(files, d);
-    expect(r.refusals.map((x) => [x.code, x.files.map((f) => f.fileId)])).toEqual([["flags", [OTHER]]]);
+    expect(r.files.map((f) => [f.fileId, f.system!.flag])).toEqual([
+      [FILE, 0],
+      [OTHER, 1],
+    ]);
   });
 
   it("a group or flag decision for a file the batch does not have is refused (no slot outside the batch's files)", () => {

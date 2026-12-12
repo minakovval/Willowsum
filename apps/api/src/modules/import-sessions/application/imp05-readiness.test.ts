@@ -122,23 +122,31 @@ describe("IMP-05@PoC FR 11: the readiness to apply", () => {
     expect(r.ready).toBe(true);
     expect(r.refusals).toEqual([]);
     expect(r.files).toEqual([
-      { fileId: FILE, balance: null, excluded: [], flipped: [], forced: [], readings: [], dateOrder: null },
+      {
+        fileId: FILE,
+        balance: null,
+        excluded: [],
+        flipped: [],
+        forced: [],
+        readings: [],
+        dateOrder: null,
+        system: { reading: 0, "date-order": 0, sign: 0, flag: 0 },
+      },
     ]);
   });
 
-  it("IMP-05@PoC AC8: an unanswered clarification refuses with «Потрібні уточнення»", () => {
+  it("IMP-05@main-flows FR 6, AC1: an unanswered clarification does not block; the system's reading stands and is counted", () => {
     const f = file(checks({ clarifications: [amountQuestion(2, "1.234", "1234", "1.234")] }), FILE, {
       checks: checks({ currency: null, clarifications: [amountQuestion(2, "1.234", "1234", "1.234")] }),
       accountCurrency: null,
     });
     const r = readiness([f], []);
-    expect(r.ready).toBe(false);
-    expect(r.refusals).toEqual([
-      { code: "clarifications", files: [{ fileId: FILE, rows: [2], count: 1, dateOrder: false }] },
-    ]);
+    expect(r.ready).toBe(true);
+    expect(r.refusals).toEqual([]);
+    expect(r.files[0]).toMatchObject({ readings: [], system: { reading: 1 } });
   });
 
-  it("IMP-05@PoC FR 8: an open order of day and month is a clarification of the file until it is answered", () => {
+  it("IMP-05@main-flows FR 6: an open order of day and month does not block; the engine's order stands until it is answered", () => {
     const c = checks({
       clarifications: [
         {
@@ -154,12 +162,13 @@ describe("IMP-05@PoC FR 11: the readiness to apply", () => {
         },
       ],
     });
-    expect(readiness([file(c)], []).refusals).toEqual([
-      { code: "clarifications", files: [{ fileId: FILE, rows: [], count: 0, dateOrder: true }] },
-    ]);
+    const open = readiness([file(c)], []);
+    expect(open.ready).toBe(true);
+    expect(open.files[0]).toMatchObject({ dateOrder: null, system: { "date-order": 1 } });
     const r = readiness([file(c)], decided([file(c)], [{ kind: "date-order", fileId: FILE, order: "mdy" }]));
     expect(r.ready).toBe(true);
     expect(r.files[0]!.dateOrder).toBe("mdy");
+    expect(r.files[0]!.system!["date-order"]).toBe(0);
   });
 
   it("IMP-05@PoC FR 8: a group decision on «потребує уточнення» never closes the order of day and month", () => {
@@ -184,23 +193,19 @@ describe("IMP-05@PoC FR 11: the readiness to apply", () => {
           [file(c)],
           decided([file(c)], [{ kind: "group", fileId, group: "clarify", action }]),
         );
-        expect(r.ready).toBe(false);
-        expect(r.refusals).toEqual([
-          { code: "clarifications", files: [{ fileId: FILE, rows: [], count: 0, dateOrder: true }] },
-        ]);
+        expect(r.ready).toBe(true);
         expect(r.files[0]!.dateOrder).toBeNull();
+        expect(r.files[0]!.system!["date-order"]).toBe(1);
       }
   });
 
-  it("IMP-05@PoC FR 11: rows whose sign is not confirmed refuse with «Потрібен перегляд рядків» until each has a decision", () => {
+  it("IMP-05@main-flows FR 6: rows whose sign is not confirmed do not block; each answered by a person leaves the system's count", () => {
     const c = checks({ signs: unconfirmedSigns([2, 3]) });
-    expect(readiness([file(c)], []).refusals).toEqual([
-      { code: "review-rows", files: [{ fileId: FILE, rows: [2, 3], count: 2 }] },
-    ]);
+    const none = readiness([file(c)], []);
+    expect(none.ready).toBe(true);
+    expect(none.files[0]!.system!.sign).toBe(2);
     const one = decided([file(c)], [{ kind: "row", fileId: FILE, row: 2, action: "flip-sign" }]);
-    expect(readiness([file(c)], one).refusals).toEqual([
-      { code: "review-rows", files: [{ fileId: FILE, rows: [3], count: 1 }] },
-    ]);
+    expect(readiness([file(c)], one).files[0]!.system!.sign).toBe(1);
     const both = decided(
       [file(c)],
       [
@@ -213,23 +218,21 @@ describe("IMP-05@PoC FR 11: the readiness to apply", () => {
     expect(r.files[0]).toMatchObject({ flipped: [2], excluded: [3] });
   });
 
-  it("IMP-05@PoC FR 11: an unconfirmed flag refuses with «Не підтверджені позначки»; a confirmation for the batch confirms it in every file", () => {
+  it("IMP-05@main-flows FR 5, FR 6: an unconfirmed flag other than the two blocking ones does not block; a confirmation for the batch takes it out of the system's answers in every file", () => {
     const flagged = checks({ flags: [{ code: "formula-cells", severity: "review", count: 2 }] });
     const files = [file(flagged), file(flagged, OTHER)];
     const r = readiness(files, []);
-    expect(r.refusals.map((x) => x.code)).toEqual(["flags"]);
-    expect(r.refusals[0]).toMatchObject({
-      files: [
-        { fileId: FILE, flags: [{ code: "formula-cells", count: 2 }] },
-        { fileId: OTHER, flags: [{ code: "formula-cells" }] },
-      ],
-    });
-    expect(
-      readiness(files, decided(files, [{ kind: "flag", fileId: null, code: "formula-cells" }])).ready,
-    ).toBe(true);
+    expect(r.ready).toBe(true);
+    expect(r.refusals).toEqual([]);
+    expect(r.files.map((f) => f.system!.flag)).toEqual([1, 1]);
+    const confirmed = readiness(
+      files,
+      decided(files, [{ kind: "flag", fileId: null, code: "formula-cells" }]),
+    );
+    expect(confirmed.files.map((f) => f.system!.flag)).toEqual([0, 0]);
   });
 
-  it("IMP-05@PoC FR 11: every unmet condition is named, in the order of FR 11", () => {
+  it("IMP-05@main-flows FR 5: of the unmet conditions only the account blocks; the rest is the system's answers", () => {
     const c = checks({
       account: { status: "mismatch", reasons: [{ kind: "iban", file: "…4821", account: "…1190" }] },
       clarifications: [amountQuestion(1, "1.234", "1234", "1.234")],
@@ -240,12 +243,9 @@ describe("IMP-05@PoC FR 11: the readiness to apply", () => {
       ],
       currency: null,
     });
-    expect(readiness([file(c, FILE, { accountCurrency: null })], []).refusals.map((x) => x.code)).toEqual([
-      "confirm-account",
-      "clarifications",
-      "review-rows",
-      "flags",
-    ]);
+    const r = readiness([file(c, FILE, { accountCurrency: null })], []);
+    expect(r.refusals.map((x) => x.code)).toEqual(["confirm-account"]);
+    expect(r.files[0]!.system).toEqual({ reading: 1, "date-order": 0, sign: 1, flag: 1 });
   });
 });
 
@@ -376,9 +376,10 @@ describe("IMP-05@PoC FR 7: readings of an ambiguous amount", () => {
     const one = decided(files, [
       { kind: "reading", fileId: FILE, row: 1, value: "1.234", applyToFile: false },
     ]);
-    expect(readiness(files, one).refusals).toEqual([
-      { code: "clarifications", files: [{ fileId: FILE, rows: [3], count: 1, dateOrder: false }] },
-    ]);
+    expect(readiness(files, one).files[0]).toMatchObject({
+      readings: [{ row: 1, value: "1.234" }],
+      system: { reading: 1 },
+    });
     const mixed = decided(files, [
       { kind: "reading", fileId: FILE, row: 3, value: "5.678", applyToFile: false },
       { kind: "reading", fileId: FILE, row: 1, value: "1234", applyToFile: true },
@@ -404,11 +405,7 @@ describe("IMP-05@PoC FR 7: readings of an ambiguous amount", () => {
       decided([f], [{ kind: "reading", fileId: FILE, row: 1, value: "1234", applyToFile: true }]),
     );
     expect(r.files[0]!.readings).toEqual([{ row: 1, value: "1234" }]);
-    expect(r.ready).toBe(false);
-    expect(r.refusals[0]).toMatchObject({
-      code: "clarifications",
-      files: [{ fileId: FILE, rows: [2], count: 1 }],
-    });
+    expect(r.files[0]!.system!.reading).toBe(1);
   });
 
   it("IMP-05@PoC AC7: with EUR a reading with three decimals is refused", () => {
@@ -480,7 +477,7 @@ describe("IMP-05@PoC FR 10: decisions on rows, groups, files and the batch", () 
       flags: [{ code: "card-sign", severity: "review", positive: 3, negative: 0 }],
     });
     const files = [file(card)];
-    expect(readiness(files, []).refusals.map((x) => x.code)).toEqual(["review-rows", "flags"]);
+    expect(readiness(files, []).files[0]!.system).toMatchObject({ sign: 3, flag: 1 });
     const flipped = readiness(
       files,
       decided(files, [{ kind: "group", fileId: FILE, group: "review", action: "flip-sign" }]),
@@ -501,7 +498,7 @@ describe("IMP-05@PoC FR 10: decisions on rows, groups, files and the batch", () 
       flags: [{ code: "card-sign", severity: "review", positive: 2, negative: 1 }],
     });
     const files = [file(card)];
-    expect(readiness(files, []).refusals.map((x) => x.code)).toEqual(["flags"]);
+    expect(readiness(files, []).files[0]!.system).toMatchObject({ sign: 0, flag: 1 });
     const flipped = readiness(
       files,
       decided(files, [

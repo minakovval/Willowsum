@@ -277,6 +277,9 @@ export type Refusal =
       }[];
     };
 
+export const SYSTEM_ANSWER_KINDS = ["reading", "date-order", "sign", "flag"] as const;
+export type SystemAnswerKind = (typeof SYSTEM_ANSWER_KINDS)[number];
+
 /** What the apply does with one file once the batch is ready (the apply step's input). */
 export interface FilePlan {
   readonly fileId: string;
@@ -288,6 +291,12 @@ export interface FilePlan {
   readonly forced: readonly number[];
   readonly readings: readonly { readonly row: number; readonly value: string }[];
   readonly dateOrder: "dmy" | "mdy" | null;
+  /**
+   * IMP-05@main-flows FR 6: what the system answered because no person did — the questions with a chosen variant that
+   * do not block the apply (amount readings, the order of day and month, unconfirmed signs, other flags), counted by
+   * kind. The apply records them in the batch's history.
+   */
+  readonly system?: Readonly<Record<SystemAnswerKind, number>>;
   /**
    * IMP-15 FR 3: for a file with several accounts, where each goes (`accountId` null — skipped); absent — one account,
    * the file's own.
@@ -392,24 +401,18 @@ function fileAccountPlan(
 }
 
 /**
- * FR 11, AC3, AC8, AC9: the batch may be applied only when every file's account is confirmed (FR 4), every
- * clarification answered (FR 7, FR 8), every row whose sign is not confirmed reviewed (FR 5), and every flag confirmed
- * (FR 2: a control-sum mismatch by its balance choice). With no flag, question or unconfirmed row it is ready with no
- * decision at all (AC9).
+ * FR 11, AC3, AC8, AC9; IMP-05@main-flows FR 5, FR 6 (the blocking-flags policy): the batch may be applied only when
+ * every file's account is confirmed (FR 4) and a control-sum mismatch has its balance choice (FR 2). Nothing else
+ * blocks: an unanswered clarification, an unconfirmed sign, the order of day and month and the other flags are
+ * questions with the system's chosen variant; the plan counts them in `system` (what the system answered).
+ * With no mismatch it is ready with no decision at all (AC9).
  */
 export function readiness(files: readonly FileReview[], decisions: readonly Decided[]): Readiness {
   const at = slotsOf(decisions);
   const accounts: Extract<Refusal, { code: "confirm-account" }>["files"][number][] = [];
-  const questions: (RowsLeft & { dateOrder: boolean })[] = [];
-  const review: RowsLeft[] = [];
   const flagsLeft: Extract<Refusal, { code: "flags" }>["files"][number][] = [];
   const undecided: Extract<Refusal, { code: "file-accounts" }>["files"][number][] = [];
   const plans: FilePlan[] = [];
-  const left = (fileId: string, rows: readonly number[]): RowsLeft => ({
-    fileId,
-    rows: rows.slice(0, LISTED_ROWS),
-    count: rows.length,
-  });
 
   for (const f of files) {
     const id = f.batchFileId;
@@ -458,11 +461,10 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
     // FR 8: the order of day and month needs its own answer; a group decision never closes it (it would leave the
     // engine's assumed order in the plan).
     const dateOpen = checks.clarifications.some((c) => c.kind === "date-order") && dateOrder === null;
-    if (unanswered.length > 0 || dateOpen) questions.push({ ...left(id, unanswered), dateOrder: dateOpen });
+    // IMP-05@main-flows FR 6: not blocking; the engine's reading and order stand, and the history says so.
 
     // FR 5, AC4: every row of «потребує перегляду» has a decision.
     const unreviewed = checks.signs.unconfirmed.filter((row) => disposition(row) === null);
-    if (unreviewed.length > 0) review.push(left(id, unreviewed));
 
     // FR 2, FR 6, FR 9: every flag but the account's is confirmed; a control-sum mismatch by its balance choice.
     const balanceDecision = at.get(`balance:${id}`);
@@ -479,7 +481,9 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
     const openFlags = open.map((flag) =>
       flag.code === "checksum-mismatch" ? { ...flag, choices: [...BALANCE_CHOICES] } : flag,
     );
-    if (open.length > 0) flagsLeft.push({ fileId: id, flags: openFlags });
+    // FR 5: of the flags only the control-sum mismatch blocks (the foreign account is the «confirm-account» refusal).
+    const blocking = openFlags.filter((flag) => flag.code === "checksum-mismatch");
+    if (blocking.length > 0) flagsLeft.push({ fileId: id, flags: blocking });
     // The same `flags` as the «flags» refusal's file carries, so the response's `files[]` item keeps the field (ARC-07).
     if (several && several.open.length > 0)
       undecided.push({
@@ -500,6 +504,12 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
       forced: by("import-anyway"),
       readings,
       dateOrder,
+      system: {
+        reading: unanswered.length,
+        "date-order": dateOpen ? 1 : 0,
+        sign: unreviewed.length,
+        flag: open.filter((flag) => flag.code !== "checksum-mismatch").length,
+      },
       ...(several ? { accounts: several.plan } : {}),
     });
   }
@@ -507,8 +517,6 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
   const refusals: Refusal[] = [];
   if (accounts.length > 0) refusals.push({ code: "confirm-account", files: accounts });
   if (undecided.length > 0) refusals.push({ code: "file-accounts", files: undecided });
-  if (questions.length > 0) refusals.push({ code: "clarifications", files: questions });
-  if (review.length > 0) refusals.push({ code: "review-rows", files: review });
   if (flagsLeft.length > 0) refusals.push({ code: "flags", files: flagsLeft });
   return { ready: refusals.length === 0, refusals, files: plans };
 }
