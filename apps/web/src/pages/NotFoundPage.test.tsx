@@ -7,7 +7,7 @@ import { resolveRoute, START_PATH } from "../routing/routes.ts";
 import { TransactionDetailPage } from "../transactions/TransactionDetailPage.tsx";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 
-/** UX-09@PoC «Сторінку не знайдено» (FR 19, AC 15, EC 2) and the start page (FR 5). */
+/** UX-09@PoC «Сторінку не знайдено» (FR 20, AC 16, EC 2) and the start page (FR 5). */
 const wrap = (node: React.ReactNode, client = fakeApi({}).client) =>
   render(
     <I18nProvider>
@@ -22,7 +22,7 @@ beforeEach(() => {
 });
 
 describe("UX-09@PoC «Сторінку не знайдено»", () => {
-  it("UX-09@PoC FR 19: a short explanation without a record name or count and «На Бюджет» to «Планування → Бюджет»", () => {
+  it("UX-09@PoC FR 20: a short explanation without a record name or count and «На Бюджет» to «Планування → Бюджет»", () => {
     wrap(<NotFoundPage />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Сторінку не знайдено");
     const body = screen.getByText("Можливо, адресу введено з помилкою.");

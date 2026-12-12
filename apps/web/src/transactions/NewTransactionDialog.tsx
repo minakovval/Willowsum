@@ -64,7 +64,7 @@ export interface NewTransactionDialogProps {
 }
 
 /**
- * S-048 «Нова транзакція» (FIN-03@PoC FR 1, FR 2, FR 28, FR 29, FR 32): the create-form dialog in three steps —
+ * S-048 «Нова транзакція» (FIN-03@PoC FR 1, FR 2, FR 29, FR 30, FR 33): the create-form dialog in three steps —
  * «1 Основне · 2 Контрагент і категорія · 3 Додатково». Every required field is on step 1, so the transaction can be
  * added from it; steps not opened keep their defaults (no counterparty or category, «Проведена»).
  */
@@ -694,7 +694,7 @@ export function CounterpartyField({
   value: string;
   onChange: (value: string) => void;
   count: (n: number) => string;
-  /** FIN-03@PoC FR 37: «Мерчант» in the details; «Контрагент» in the form. */
+  /** FIN-03@PoC FR 38: «Мерчант» in the details; «Контрагент» in the form. */
   label?: string;
 }) {
   const t = useT();

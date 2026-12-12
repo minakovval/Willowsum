@@ -745,7 +745,7 @@ describe("ARC-04@PoC FR 2–4: a merge's journal follows the commit, from the wo
 });
 
 describe("pr278-confirm: «Роз'єднати» checks the duplicate's own account", () => {
-  it("FIN-03@PoC FR 34: the one that stays is not moved to another account while a duplicate is merged into it (409), so «Роз'єднати» finds both on one account", async () => {
+  it("FIN-03@PoC FR 35: the one that stays is not moved to another account while a duplicate is merged into it (409), so «Роз'єднати» finds both on one account", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "0.00");
     const b = await createAccount(space, "1000.00");
@@ -761,8 +761,8 @@ describe("pr278-confirm: «Роз'єднати» checks the duplicate's own acco
   });
 });
 
-describe("FIN-03@PoC FR 12, FR 17, FR 35: «Не дубль» never leaves a hidden copy out of the balance", () => {
-  it("FIN-03@PoC FR 35: one copy hidden (100 − 30 = 70) — «Не дубль» on the pair, from either side, shows it again: 40", async () => {
+describe("FIN-03@PoC FR 12, FR 17, FR 36: «Не дубль» never leaves a hidden copy out of the balance", () => {
+  it("FIN-03@PoC FR 36: one copy hidden (100 − 30 = 70) — «Не дубль» on the pair, from either side, shows it again: 40", async () => {
     for (const fromHidden of [false, true]) {
       const space = await newSpace();
       const a = await createAccount(space, "100.00");
@@ -795,7 +795,7 @@ async function hiddenCopy() {
 const patch = (space: Space, id: string, body: unknown) =>
   call(space, "PATCH", `/v1/transactions/${id}`, body);
 
-describe("FIN-03@PoC FR 34: the amount and the account of a transaction others were merged into change only after «Роз'єднати»", () => {
+describe("FIN-03@PoC FR 35: the amount and the account of a transaction others were merged into change only after «Роз'єднати»", () => {
   it("FIN-03@PoC AC27: 100 − 30 − 30, one merged into the other (70): a new amount or account is refused (409) and nothing changes; the description changes; after «Роз'єднати» −25 is saved (45)", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
@@ -837,7 +837,7 @@ describe("FIN-03@PoC FR 34: the amount and the account of a transaction others w
     expect(await balance(space, a)).toBe("45");
   });
 
-  it("FIN-03@PoC FR 34: a merge and a change of the amount at once — either the change is refused or it went first and the merge is refused; the balance is one of the two", async () => {
+  it("FIN-03@PoC FR 35: a merge and a change of the amount at once — either the change is refused or it went first and the merge is refused; the balance is one of the two", async () => {
     for (let round = 0; round < 5; round++) {
       const { space, a, first, second } = await twice();
       const [merged, changed] = await Promise.all([
@@ -856,7 +856,7 @@ describe("FIN-03@PoC FR 34: the amount and the account of a transaction others w
   });
 });
 
-describe("FIN-03@PoC FR 35: a hidden copy whose pair is no duplicate any more is shown again and back in the balance", () => {
+describe("FIN-03@PoC FR 36: a hidden copy whose pair is no duplicate any more is shown again and back in the balance", () => {
   it("FIN-03@PoC AC28: the other copy deleted — the hidden one is shown again, the balance stays 70 (not 100), one journal event", async () => {
     const { space, a, first, second } = await hiddenCopy();
     const res = await call(space, "DELETE", `/v1/transactions/${first.id}`);
@@ -902,7 +902,7 @@ describe("FIN-03@PoC FR 35: a hidden copy whose pair is no duplicate any more is
     expect(await balance(space, a)).toBe("40");
   });
 
-  it("FIN-03@PoC FR 35: the other copy moved to another account or 4 days away — shown again; a change of its texts or state only — it stays hidden", async () => {
+  it("FIN-03@PoC FR 36: the other copy moved to another account or 4 days away — shown again; a change of its texts or state only — it stays hidden", async () => {
     for (const change of ["account", "date"] as const) {
       const { space, a, first, second } = await hiddenCopy();
       const b = await createAccount(space, "0.00");
@@ -918,7 +918,7 @@ describe("FIN-03@PoC FR 35: a hidden copy whose pair is no duplicate any more is
     expect(await balance(space, a)).toBe("100");
   });
 
-  it("FIN-03@PoC FR 35: the hidden copy itself changed so that it is no duplicate — shown again and in the balance (100 − 30 − 20 = 50)", async () => {
+  it("FIN-03@PoC FR 36: the hidden copy itself changed so that it is no duplicate — shown again and in the balance (100 − 30 − 20 = 50)", async () => {
     const { space, a, second } = await hiddenCopy();
     const res = await patch(space, second.id, { amount: { amount: "-20.00", currency: "EUR" } });
     expect(res.statusCode, res.body).toBe(200);
@@ -926,7 +926,7 @@ describe("FIN-03@PoC FR 35: a hidden copy whose pair is no duplicate any more is
     expect(await balance(space, a)).toBe("50");
   });
 
-  it("FIN-03@PoC FR 35: hiding one copy and deleting the other at once — whichever goes first, the copy left is shown and counted once (70)", async () => {
+  it("FIN-03@PoC FR 36: hiding one copy and deleting the other at once — whichever goes first, the copy left is shown and counted once (70)", async () => {
     for (let round = 0; round < 6; round++) {
       const { space, a, first, second } = await twice();
       const [hidden, deleted] = await Promise.all([
@@ -942,7 +942,7 @@ describe("FIN-03@PoC FR 35: a hidden copy whose pair is no duplicate any more is
     }
   });
 
-  it("FIN-03@PoC FR 35: hiding one copy and changing the other's amount at once — the copy left is shown: 1 000 − 25 − 30 = 945", async () => {
+  it("FIN-03@PoC FR 36: hiding one copy and changing the other's amount at once — the copy left is shown: 1 000 − 25 − 30 = 945", async () => {
     for (let round = 0; round < 6; round++) {
       const { space, a, first, second } = await twice();
       const [hidden, changed] = await Promise.all([
@@ -956,7 +956,7 @@ describe("FIN-03@PoC FR 35: a hidden copy whose pair is no duplicate any more is
     }
   });
 
-  it("FIN-03@PoC FR 35: hiding one copy and «Не дубль» on the pair at once — the copy is shown in the end: 940", async () => {
+  it("FIN-03@PoC FR 36: hiding one copy and «Не дубль» on the pair at once — the copy is shown in the end: 940", async () => {
     for (let round = 0; round < 6; round++) {
       const { space, a, first, second } = await twice();
       const [hidden, dismissed] = await Promise.all([
