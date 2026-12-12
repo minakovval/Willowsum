@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountFor, type AccountCandidate } from "./account-match.ts";
+import { accountFor, reissuedFor, REISSUED_MAX, type AccountCandidate } from "./account-match.ts";
 
 /**
  * IMP-08@PoC FR 2, AC 17 (Рішення власника (2026-11-26, чат), row 230b: «У користувача може бути багато рахунків в
@@ -93,5 +93,31 @@ describe("IMP-08@PoC FR 2 (row 230b): the account of a file among several of one
   it("IMP-08@PoC FR 2: a file that names neither a bank nor a number has nothing to match by", () => {
     expect(accountFor({}, [black])).toBeNull();
     expect(accountFor({ mask: "1234 5678 9012 3456" }, [black])).toBeNull();
+  });
+});
+
+describe("IMP-08@main-flows FR 7, AC31: the accounts a re-issued card may belong to", () => {
+  const old: AccountCandidate = { accountId: "a-old", institution: MONO, last4: "4417" };
+  it("IMP-08@main-flows FR 7: a new tail of a bank the space has accounts of offers those accounts", () => {
+    expect(reissuedFor({ bank: MONO, mask: "…9031" }, [old, pumb, cash])).toEqual(["a-old"]);
+    expect(reissuedFor({ bank: MONO, mask: "…9031" }, [old, black, white])).toEqual([
+      "a-old",
+      "a-black",
+      "a-white",
+    ]);
+  });
+  it("IMP-08@main-flows AC31: no offer when an account ends in the tail, the file names no bank or tail, or the bank is another", () => {
+    expect(reissuedFor({ bank: MONO, mask: "…1234" }, [old, black])).toEqual([]);
+    expect(reissuedFor({ mask: "…9031" }, [old])).toEqual([]);
+    expect(reissuedFor({ bank: MONO }, [old])).toEqual([]);
+    expect(reissuedFor({ bank: MONO, mask: "…9031" }, [pumb, cash])).toEqual([]);
+  });
+  it("IMP-08@main-flows FR 7: at most five accounts are offered", () => {
+    const many = Array.from({ length: 8 }, (_, i) => ({
+      accountId: `a${i}`,
+      institution: MONO,
+      last4: `000${i}`,
+    }));
+    expect(reissuedFor({ bank: MONO, mask: "…9031" }, many)).toHaveLength(REISSUED_MAX);
   });
 });

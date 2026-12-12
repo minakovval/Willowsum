@@ -46,6 +46,12 @@ import {
   type AccountToCreate,
   type CreatedAccountsTx,
 } from "./created-accounts.ts";
+import {
+  ApplyCategoryRefused,
+  categoriesToCreate,
+  type CategoryToCreate,
+  type CreatedCategoriesTx,
+} from "./created-categories.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import type { StatementBalance } from "./statements.ts";
@@ -169,7 +175,11 @@ export interface ApplicationTx extends SkippedTx {
   sameFileApplied(batchFileId: string, accountId: string): Promise<string | null>;
 }
 
-export type ApplyBatchesTx = ReviewBatchesTx & ParseTx & ApplicationTx & CreatedAccountsTx;
+export type ApplyBatchesTx = ReviewBatchesTx &
+  ParseTx &
+  ApplicationTx &
+  CreatedAccountsTx &
+  CreatedCategoriesTx;
 
 export interface ApplyPorts {
   /** This module's transaction bound to the caller's space. */
@@ -218,6 +228,15 @@ export interface ApplyPorts {
     readonly amount: string;
     readonly currency: string;
   }) => Promise<BalanceOutcome>;
+  /**
+   * IMP-08@main-flows FR 9, FR 10 (G3 part 3): module categories' `FileCategoryCreation.create` for the caller's space —
+   * «Створити категорію». Absent — a batch with such a decision cannot be applied (the route answers 500).
+   */
+  readonly createCategory?: (input: {
+    readonly id: string;
+    readonly name: string;
+    readonly group: CategoryToCreate["group"];
+  }) => Promise<{ readonly kind: "created" | "exists" | "invalid" | "duplicate" }>;
   /** Module duplicate-matching's `planImport` for the caller's space. */
   readonly plan: (deps: PlanDeps, request: PlanRequest) => Promise<readonly RowOutcome[]>;
 }
@@ -499,6 +518,8 @@ interface Checked {
   readonly files: readonly ReadyFile[];
   /** IMP-08@main-flows FR 8: the accounts this apply makes before it writes. */
   readonly creates: readonly AccountToCreate[];
+  /** IMP-08@main-flows FR 9: the categories this apply makes before it writes. */
+  readonly categories: readonly CategoryToCreate[];
   /** G3 part 2: the balances for today the decisions give (accounts made and accounts picked). */
   readonly balances: readonly BalanceToSet[];
 }
@@ -577,7 +598,14 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
       sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, review.accountId),
     });
   }
-  return { batch, started: stored, files, creates, balances: balancesToSet(reviews, decisions) };
+  return {
+    batch,
+    started: stored,
+    files,
+    creates,
+    categories: categoriesToCreate(reviews, decisions),
+    balances: balancesToSet(reviews, decisions),
+  };
 }
 
 export interface Applied {
@@ -790,6 +818,9 @@ export async function applyBatch(
   // a refusal leaves the batch as it was; recorded first (the batch's «створено цим пакетом»), made under the derived id.
   if (checked.creates.length > 0)
     await makeAccounts(deps, ports, batchId, withRowCurrencies(checked.creates, prepared));
+
+  // IMP-08@main-flows FR 9, FR 10: «Створити категорію» — the same way, after the accounts and before the rows.
+  if (checked.categories.length > 0) await makeCategories(deps, ports, batchId, checked.categories);
 
   // A: the result «in progress», the batch «застосовано» — unless a crashed apply left it so (its attempt goes on).
   const at = deps.now();
@@ -1054,6 +1085,40 @@ async function makeAccounts(
     const made = await ports.createAccount(c);
     if (made.kind === "invalid") throw new ApplyAccountRefused(c.fileId, c.key, "account-invalid");
     if (made.kind === "duplicate") throw new ApplyAccountRefused(c.fileId, c.key, "account-duplicate");
+  }
+}
+
+/**
+ * IMP-08@main-flows FR 9, FR 10 (G3 part 3): records the categories the batch is about to make (with whether the batch
+ * makes their group), then makes each — idempotent by its derived id, never changing a category that exists. The
+ * categories module refusing one (the space has the name, or the group is not usable) is {@link ApplyCategoryRefused}:
+ * the batch rows are not written; categories made before it remain and a retry finds them by their ids.
+ */
+async function makeCategories(
+  deps: Deps,
+  ports: Pick<ApplyPorts, "run" | "createCategory">,
+  batchId: string,
+  creates: readonly CategoryToCreate[],
+): Promise<void> {
+  if (!ports.createCategory) throw new Error("The apply is not wired to make categories");
+  const at = deps.now();
+  await ports.run((tx) =>
+    tx.recordCreatedCategories(
+      batchId,
+      creates.map((c) => ({
+        fileId: c.fileId,
+        key: c.key,
+        categoryId: c.categoryId,
+        groupId: c.group.id,
+        groupMade: c.group.kind === "new",
+      })),
+      at,
+    ),
+  );
+  for (const c of creates) {
+    const made = await ports.createCategory({ id: c.categoryId, name: c.name, group: c.group });
+    if (made.kind === "invalid") throw new ApplyCategoryRefused(c.fileId, c.key, "category-invalid");
+    if (made.kind === "duplicate") throw new ApplyCategoryRefused(c.fileId, c.key, "category-duplicate");
   }
 }
 

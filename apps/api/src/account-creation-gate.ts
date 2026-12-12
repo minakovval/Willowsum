@@ -1,4 +1,4 @@
-import type { AccountCreationGate } from "./modules/import-sessions/index.ts";
+import type { AccountCreationGate, CategoryCreationGate } from "./modules/import-sessions/index.ts";
 import { ApiProblem } from "./platform/http/problem.ts";
 
 /**
@@ -9,15 +9,26 @@ import { ApiProblem } from "./platform/http/problem.ts";
  */
 const FUNCTION = "accounts.manual";
 
-export function createAccountCreationGate(deps: {
+interface GateDeps {
   readonly flags: { isEnabled(householdId: string, flag: string): Promise<boolean> };
   readonly entitlements: { isEnabled(householdId: string, feature: string): Promise<boolean> };
-}): AccountCreationGate {
-  return {
-    async require(householdId) {
-      if (!(await deps.flags.isEnabled(householdId, FUNCTION))) throw new ApiProblem("FORBIDDEN");
-      if (!(await deps.entitlements.isEnabled(householdId, FUNCTION)))
-        throw new ApiProblem("PLAN_LIMIT_REACHED");
-    },
-  };
+}
+
+const gateOf = (fn: string, deps: GateDeps): AccountCreationGate => ({
+  async require(householdId) {
+    if (!(await deps.flags.isEnabled(householdId, fn))) throw new ApiProblem("FORBIDDEN");
+    if (!(await deps.entitlements.isEnabled(householdId, fn))) throw new ApiProblem("PLAN_LIMIT_REACHED");
+  },
+});
+
+export function createAccountCreationGate(deps: GateDeps): AccountCreationGate {
+  return gateOf(FUNCTION, deps);
+}
+
+/**
+ * IMP-08@main-flows FR 9 (G3 part 3): «Створити категорію» within an import needs the same two checks as the categories
+ * routes: the release flag `categories.tree` (off: 403 FORBIDDEN) and its plan feature (not in the plan: 402).
+ */
+export function createCategoryCreationGate(deps: GateDeps): CategoryCreationGate {
+  return gateOf("categories.tree", deps);
 }

@@ -33,6 +33,7 @@ import { createAuditLog } from "./modules/audit/index.ts";
 import {
   createCategoriesServices,
   createCategoryDirectory,
+  createFileCategoryCreation,
   createHistoryLabels,
   FEE_CATEGORY_KEY,
 } from "./modules/categories/index.ts";
@@ -46,7 +47,7 @@ import {
   createImportMerchants,
   createTransactionCategories,
 } from "./modules/categorization/index.ts";
-import { createAccountCreationGate } from "./account-creation-gate.ts";
+import { createAccountCreationGate, createCategoryCreationGate } from "./account-creation-gate.ts";
 import { createEntitlements } from "./modules/plan-catalog/index.ts";
 import { createFlagRuntimeFor } from "./modules/feature-flags/index.ts";
 import { createDebtPayoffServices, createDebtPlannedExpenses } from "./modules/debt-payoff/index.ts";
@@ -871,6 +872,11 @@ const server = buildServer({
                       flags,
                       entitlements: createEntitlements(config.planEntitlements),
                     }),
+                    // IMP-08 FR 9: «Створити категорію» also needs the space's `categories.tree` (flag and plan feature).
+                    categoryCreation: createCategoryCreationGate({
+                      flags,
+                      entitlements: createEntitlements(config.planEntitlements),
+                    }),
                     // The parse step: the recipes and accounts a request may name, the key of the parsed rows.
                     parse: {
                       recipes: createImportRecipesReader(databases.for("import-recipes")),
@@ -941,6 +947,12 @@ const server = buildServer({
                       cardPayments: cardPaymentTransfers,
                       // IMP-08@main-flows FR 8: «Створити рахунок» makes the account when the batch is applied.
                       accounts: createFileAccountCreation(databases.for("accounts"), accountsServices),
+                      // IMP-08@main-flows FR 9: «Створити категорію» makes the category (module categories) when the batch is applied.
+                      categories: createFileCategoryCreation({
+                        db: databases.for("categories"),
+                        audit,
+                        newId: randomUUID,
+                      }),
                       // BUD-14@PoC FR 19: the merchant from the description when the file has no counterparty column.
                       merchants: createImportMerchants(createMerchantDirectory(databases.for("merchants"))),
                     },

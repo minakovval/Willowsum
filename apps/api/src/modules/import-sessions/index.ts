@@ -56,6 +56,7 @@ export {
   RESTORE_JOB,
   type ApplyServices,
   type AccountCreationGate,
+  type CategoryCreationGate,
   type ImportSessionsServices,
   type ParseModules,
   type ParseServices,

@@ -343,6 +343,20 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 обмежений учасник — 404). Країна установи з файлу — `UA` (рішення ведучого). Рядки перевірки (`accountRows`) для ще не створеного
 рахунку не показують рядків до застосування.
 
+Категорії, створені в партії, і картка, перевидана під новим номером (IMP-08@main-flows FR 7, FR 9, FR 10; IMP-16@main-flows FR 3; G3 частина 3):
+рішення `file-category` (`create` — «Створити категорію» з `name` (типово значення), `groupId` наявної групи простору **або** `newGroup {name, type}`; `skip`;
+слот — ключ мітки `categoryKey`: sha256 згорнутої мітки, 32 hex; `CATEGORY_INVALID`). Значення не звіряється зі списком категорій файлу (його немає в перевірках; G6/G15).
+До «Застосувати» нічого не створено. `applyBatch` після рахунків і до кроку A записує `batch_created_categories` (0024: файл, ключ, `category_id`, `group_id`,
+`group_made`), потім створює категорію через порт `apply.categories` (`categories.createFileCategoryCreation`; id детерміновані: `createdCategoryId`, `createdGroupId` —
+sha256, біти версії 5; повтор або паралельне застосування знаходить ті самі id; наявна категорія не змінюється). Відмова (`invalid`, `duplicate` — назва вже є в просторі)
+— `IMPORT_ROWS_REFUSED` (`category-invalid` / `category-duplicate`, шлях `files[<файл>].categories[<ключ>]`), рядки не записано. «В одній транзакції з рядками» неможливо
+(окремі бази модулів, ARC-01): як і для рахунків — запис, потім ідемпотентне створення. Шлюз `CategoryCreationGate` (`categories.tree`: прапорець — 403, функція плану — 402)
+перевіряється при рішенні `create` і ще раз у `apply` (збережене рішення); `groupId` має бути не службовою групою цього простору (`FileCategoryCreation.groupUsable`).
+`GET /v1/import/batches/{batchId}/created-categories` — категорії, створені партією (до 500; чужий простір і обмежений учасник — 404).
+Перевидана картка: `detected.reissuedAccountIds` і `reissuedOf` у рядку `GET .../accounts` — до 5 рахунків простору того ж банку, якщо жоден не закінчується на номер файлу
+(`reissuedFor`); це лише пропозиція «Це мій наявний», типове лишається «Створити рахунок» (AC31); обраний рахунок не змінюється (номер, назва, злиття). Історії карток
+(«··9031 → ··4417», «Розділити») модуль рахунків не зберігає — окреме рішення.
+
 Кілька рахунків у файлі, частина 3 (IMP-15@main-flows FR 7, AC8, AC9, текст FR 8): колонки широкого формату стають рядками своїх
 рахунків уже при розборі (`readFileAccounts().wide`: подія на кожну суму колонки, номер події `wideRow` = рядок × кількість колонок
 
@@ -425,6 +439,8 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
   запуск задачі взяв читання (BUD-21 п. 30; `0018_history_read_started.sql`); іде разом з партією.
 - `batch_created_accounts` (0023) — рахунки, які створило застосування партії (`file_id`, ключ `a0`… або `own`, `account_id`); запис
   робиться до створення рахунку; іде разом з партією (`ON DELETE CASCADE`); читає G4 «Скасувати імпорт» і `GET …/created-accounts`.
+- `batch_created_categories` (0024) — категорії, які створило застосування партії (`file_id`, ключ мітки, `category_id`, `group_id`, `group_made` — групу теж створила партія);
+  запис робиться до створення категорії; іде разом з партією (`ON DELETE CASCADE`); читає G4 і `GET …/created-categories`.
 - `jobs`, `outbox_events` — черга модуля (ARC-04, міграція платформи дослівно); `idempotency_keys` — ключі ідемпотентності
   маршруту створення (ARC-07).
 
@@ -436,6 +452,8 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 `application/imp15-file-accounts.test.ts`, `test/imp15-file-accounts.it.test.ts`, `test/imp15-file-accounts-apply.it.test.ts`
 (IMP-15 частина 2: рішення по рахунках, готовність, крок «Рахунки», власник рахунку, застосування по рахунках),
 `application/imp08-created-accounts.test.ts`, `test/imp08-created-accounts.it.test.ts` (рахунки, створені в партії, G3 частина 1),
+`application/imp08-created-categories.test.ts`, `test/imp08-created-categories.it.test.ts`, `test/imp08-reissued-card.it.test.ts`
+(категорії, створені в партії, і перевидана картка, G3 частина 3),
 `application/imp15-wide-confirm.test.ts` (IMP-15 частина 3: підтвердження рахунків широкого формату),
 `application/imp15-account-balances.test.ts`, `test/imp15-batch-apply.it.test.ts` (IMP-15 частина 4: одна партія, звірка по рахунках).
 

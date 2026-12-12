@@ -1,4 +1,5 @@
 import { OWN_ACCOUNT } from "./account-ids.ts";
+import { reissuedOf } from "./decisions.ts";
 import type { Decided, FileAccountAction, FileReview } from "./review.ts";
 
 /**
@@ -50,6 +51,11 @@ export interface AccountRow {
   readonly mergedRows: number;
   /** The keys of the accounts put into this one. */
   readonly mergedFrom: readonly string[];
+  /**
+   * IMP-08@main-flows FR 7 (G3 part 3): the space's accounts a new card number of this row may be the re-issue of — offered
+   * as «Це мій наявний» (the default stays «Створити рахунок»); empty — none. Only the file's own account has them.
+   */
+  readonly reissuedOf: readonly string[];
   /** The account will be made and has no balance for today yet: its balance is incomplete until one is typed (FR 8). */
   readonly balanceMissing: boolean;
 }
@@ -121,6 +127,7 @@ export function accountRows(
             : null,
         mergedRows: 0,
         mergedFrom: [],
+        reissuedOf: reissuedOf(f.checks.detected?.reissuedAccountIds).reissuedAccountIds ?? [],
         balanceMissing: decided?.action === "create" && (decided.balances ?? []).length === 0,
       });
       continue;
@@ -150,6 +157,7 @@ export function accountRows(
         suggestedBalance: null,
         mergedRows: 0,
         mergedFrom: [],
+        reissuedOf: [],
         balanceMissing: own?.action === "create" && (own.balances ?? []).length === 0,
       });
     }
@@ -192,6 +200,7 @@ export function accountRows(
       balances: first.balances.length > 0 ? first.balances : r.balances,
       mergedRows: first.mergedRows + r.mergedRows,
       mergedFrom: [...first.mergedFrom, ...r.mergedFrom],
+      reissuedOf: [...new Set([...first.reissuedOf, ...r.reissuedOf])],
       balanceMissing: first.balanceMissing && r.balanceMissing,
     };
   }

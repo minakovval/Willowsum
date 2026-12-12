@@ -25,6 +25,7 @@ export {
   type ApplyServices,
   type HistoryServices,
   type AccountCreationGate,
+  type CategoryCreationGate,
   type ImportSessionsServices,
   type ParseServices,
   type PreviewServices,
