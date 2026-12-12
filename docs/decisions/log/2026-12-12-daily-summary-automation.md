@@ -12,4 +12,4 @@
 
 ## Що зроблено
 
-`tools/daily-summary`, `.github/workflows/daily-summary.yml`, [`docs/ops/daily-summary.md`](../../ops/daily-summary.md): щодня один коментар у #1669 «Денний підсумок для власника» (злиті PR, що можна натиснути, ≈ вартість сесій, тексти, що чекають погодження); повторний запуск за ту саму дату оновлює коментар.
+`tools/daily-summary`, `.github/workflows/daily-summary.yml`, [`docs/ops/daily-summary.md`](../../ops/daily-summary.md): щодня один коментар у #1669 «Денний підсумок для власника» (злиті PR, що можна натиснути, ≈ вартість сесій); повторний запуск за ту саму дату оновлює коментар.

@@ -6,8 +6,12 @@ import { costOf } from "../token-report/records.mjs";
 export const TARGET_ISSUE = 1669;
 export const SESSIONS_ISSUE = 180;
 export const TITLE = "Денний підсумок для власника";
-export const PENDING_MARK = "варіант від агента, потребує погодження";
-const RESOLVED = /знято|прибран|погоджено|погоджую|погодження не потрібне|не потрібне|прийнято|схвалено/;
+
+/** Автор, чиї коментарі скрипт може оновлювати (токен job у GitHub Actions). */
+export const BOT_LOGIN = "github-actions[bot]";
+
+/** Недовірений текст (назви PR, клітинки #180): без markdown, HTML, згадок і маркера. */
+export const safe = (s) => String(s ?? "").replace(/\s+/g, " ").replace(/[\\`*_[\]()<>!|#~&]/g, "\\$&").replace(/@/g, "@\u2060");
 
 export const marker = (date) => `<!-- daily-summary ${date} -->`;
 export const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
@@ -79,17 +83,12 @@ export function recordsCost(records, prices, date) {
   return found ? { usd: total, records: found, unpriced } : null;
 }
 
-/** Тексти з позначкою «потребує погодження», яку ще не знято (рядки-історія зі словами «знято», «погоджено» не рахуються). */
-export function pendingTexts(markdown) {
-  return String(markdown ?? "").split("\n").map((t, i) => ({ line: i + 1, text: t })).filter(({ text }) => text.includes(PENDING_MARK) && !RESOLVED.test(text));
-}
-
 const fmtUsd = (n) => n.toFixed(1).replace(".", ",");
-const link = (pr) => `[#${pr.number}](${pr.html_url ?? `https://github.com/minakovval/Willowsum/pull/${pr.number}`}) ${String(pr.title).replace(/\s+/g, " ")}`;
+const link = (pr) => `[#${pr.number}](${pr.html_url ?? `https://github.com/minakovval/Willowsum/pull/${pr.number}`}) ${safe(pr.title)}`;
 
 /**
  * Текст підсумку. Кожна група даних — { value } або { error: "причина" }; помилка дає рядок «немає даних: …».
- * data: { prs, webPaths (Map номер → шляхи), sessions (рядки #180), records, prices, pending }.
+ * data: { prs ({ value, truncated }), web (Map номер → чи змінено apps/web), sessions (рядки #180), records, prices }.
  */
 export function compose(date, data) {
   const out = [marker(date), `## ${TITLE}: ${date}`, "", `Доба UTC ${date}.`, ""];
@@ -97,6 +96,7 @@ export function compose(date, data) {
   if (data.prs.error) out.push(noData(`злиті PR: ${data.prs.error}`));
   else if (!data.prs.value.length) out.push("- Злитих PR за добу: 0.");
   else out.push(`- Злито PR: ${data.prs.value.length}.`, ...data.prs.value.map((p) => `  - ${link(p)}`));
+  if (data.prs.truncated) out.push(noData("перелік PR обрізано"));
   out.push("", "### Що власник може натиснути");
   if (data.prs.error) out.push(noData("без переліку злитих PR це неможливо визначити"));
   else if (!data.web || data.web.error) out.push(noData(`файли злитих PR: ${data.web?.error ?? "не прочитано"}`));
@@ -107,6 +107,7 @@ export function compose(date, data) {
     else out.push(...web.map((p) => `  - ${link(p)}`));
   }
   out.push("", "### Приблизна вартість сесій");
+  out.push("- Два нижні рядки — дві оцінки однієї вартості, не суми до додавання; рядки #180 віднесено до доби за датою початку періоду.");
   if (data.sessions.error) out.push(noData(`рядки «Сесії» #${SESSIONS_ISSUE}: ${data.sessions.error}`));
   else if (data.sessions.value === null) out.push(noData(`у тілі #${SESSIONS_ISSUE} немає таблиці «Сесії»`));
   else {
@@ -114,7 +115,7 @@ export function compose(date, data) {
     if (!rows.length) out.push(noData(`у «Сесіях» #${SESSIONS_ISSUE} немає рядка за ${date}`));
     else {
       const known = rows.filter((r) => r.usd !== null);
-      out.push(`- За рядками «Сесії» #${SESSIONS_ISSUE}: ≈ ${fmtUsd(known.reduce((a, r) => a + r.usd, 0))} USD (${rows.map((r) => r.session).join(", ")}).`);
+      out.push(`- За рядками «Сесії» #${SESSIONS_ISSUE}: ≈ ${fmtUsd(known.reduce((a, r) => a + r.usd, 0))} USD (${rows.map((r) => safe(r.session)).join(", ")}).`);
       if (known.length < rows.length) out.push(noData("у частині рядків «Сесії» немає ≈ USD"));
     }
   }
@@ -127,17 +128,13 @@ export function compose(date, data) {
       if (c.unpriced) out.push(noData(`для ${c.unpriced} записів немає ціни моделі, їх не враховано`));
     }
   }
-  out.push("", "### Тексти інтерфейсу, що чекають погодження");
-  if (data.pending.error) out.push(noData(`docs/design/ARTIFACTS.md: ${data.pending.error}`));
-  else if (!data.pending.value.length) out.push(`- Текстів із позначкою «${PENDING_MARK}» у docs/design/ARTIFACTS.md немає (власник, 2026-12-03: погодження не потрібне).`);
-  else out.push(...data.pending.value.map((p) => `- docs/design/ARTIFACTS.md, рядок ${p.line}: ${p.text.replace(/^[>\s-]+/, "").slice(0, 200)}`));
   out.push("", "_Складено автоматично: tools/daily-summary, docs/ops/daily-summary.md._");
   return out.join("\n");
 }
 
-/** Коментар цієї дати серед коментарів завдання: оновити (id) чи додати. */
-export function plan(comments, date) {
-  const m = marker(date);
-  const found = comments.find((c) => typeof c.body === "string" && c.body.includes(m));
+/** Коментар цієї дати серед коментарів завдання: оновити (id) чи додати. Лише власний коментар author з маркером на початку. */
+export function plan(comments, date, author = BOT_LOGIN) {
+  const m = `${marker(date)}\n`;
+  const found = comments.find((c) => c.user?.login === author && typeof c.body === "string" && c.body.startsWith(m));
   return found ? { action: "update", id: found.id } : { action: "create" };
 }

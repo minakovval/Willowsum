@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseRecords } from "../token-report/records.mjs";
-import { TARGET_ISSUE, SESSIONS_ISSUE, compose, dayWindow, inDay, isDate, parseSessions, pendingTexts, plan, today } from "./lib.mjs";
+import { BOT_LOGIN, TARGET_ISSUE, SESSIONS_ISSUE, compose, dayWindow, inDay, isDate, parseSessions, plan, today } from "./lib.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -48,17 +48,20 @@ async function pages(api, path, max = 5) {
 
 /** Дані доби: кожна група окремо, збій однієї не ховає решту. */
 export async function collect(api, repo, date, { readText = (p) => readFileSync(`${root}/${p}`, "utf8") } = {}) {
-  const prs = await attempt(async () => {
+  const found = await attempt(async () => {
     const { from } = dayWindow(date);
     const closed = [];
+    let truncated = false;
     for (let n = 1; n <= 5; n++) {
       const part = await api(`/repos/${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=${n}`);
       closed.push(...part);
       // відсортовано за оновленням: коли вся сторінка старша за початок доби, далі шукати нема чого
       if (part.length < 100 || part.every((p) => new Date(p.updated_at) < from)) break;
+      if (n === 5) truncated = true; // п'ята повна сторінка, а до початку доби не дійшли
     }
-    return closed.filter((p) => inDay(p.merged_at, date)).sort((a, b) => a.merged_at.localeCompare(b.merged_at));
+    return { list: closed.filter((p) => inDay(p.merged_at, date)).sort((a, b) => a.merged_at.localeCompare(b.merged_at)), truncated };
   });
+  const prs = found.error ? found : { value: found.value.list, truncated: found.value.truncated };
   const web = prs.error ? null : await attempt(async () => {
     const map = new Map();
     for (const p of prs.value) map.set(p.number, (await pages(api, `/repos/${repo}/pulls/${p.number}/files`, 10)).some((f) => f.filename.startsWith("apps/web/")));
@@ -67,14 +70,13 @@ export async function collect(api, repo, date, { readText = (p) => readFileSync(
   const sessions = await attempt(async () => parseSessions((await api(`/repos/${repo}/issues/${SESSIONS_ISSUE}`)).body));
   const records = await attempt(() => parseRecords(readText("docs/metrics/token-report.jsonl")));
   const prices = JSON.parse(readText("tools/token-report/prices.json"));
-  const pending = await attempt(() => pendingTexts(readText("docs/design/ARTIFACTS.md")));
-  return { prs, web, sessions, records, prices, pending };
+  return { prs, web, sessions, records, prices };
 }
 
 /** Додає коментар чи оновлює коментар цієї дати. */
-export async function publish(api, repo, date, text) {
+export async function publish(api, repo, date, text, author = BOT_LOGIN) {
   const comments = await pages(api, `/repos/${repo}/issues/${TARGET_ISSUE}/comments`, 20);
-  const p = plan(comments, date);
+  const p = plan(comments, date, author);
   if (p.action === "update") {
     await api(`/repos/${repo}/issues/comments/${p.id}`, { method: "PATCH", body: { body: text } });
     return `оновлено коментар ${p.id}`;
@@ -94,7 +96,9 @@ export async function main(argv, { api = makeApi(), out = (s) => process.stdout.
   if (!isDate(opts.date)) return out("--date: потрібен формат YYYY-MM-DD"), 2;
   const text = compose(opts.date, await collect(api, opts.repo, opts.date, readText ? { readText } : {}));
   if (opts.dryRun) return out(text), 0;
-  out(await publish(api, opts.repo, opts.date, text));
+  // у Actions пише github-actions[bot]; локально (gh чи власний токен) — власник токена
+  const author = process.env.GITHUB_ACTIONS === "true" ? BOT_LOGIN : (await api("/user")).login;
+  out(await publish(api, opts.repo, opts.date, text, author));
   return 0;
 }
 

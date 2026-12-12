@@ -1,13 +1,14 @@
 name: Daily summary
 
 # PRC-02: once a day the owner gets one comment on issue #1669 «Денний підсумок для власника»: merged PRs,
-# what the owner can click, the approximate cost of the sessions, UI texts waiting for approval
+# what the owner can click, the approximate cost of the sessions
 # (tools/daily-summary, docs/ops/daily-summary.md). A second run for the same date updates the comment.
 # The only write is that comment. No secrets beyond the job token; the date input goes through env, never into `run:`.
 
 on:
   schedule:
-    - cron: "37 21 * * *"
+    - cron: "37 21 * * *" # interim summary of today
+    - cron: "17 0 * * *" # final summary of yesterday (updates the 21:37 comment)
   workflow_dispatch:
     inputs:
       date:
@@ -41,4 +42,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SUMMARY_DATE: ${{ inputs.date }}
-        run: node tools/daily-summary/index.mjs ${SUMMARY_DATE:+--date "$SUMMARY_DATE"}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ -z "$SUMMARY_DATE" ] && [ "$SCHEDULE" = "17 0 * * *" ]; then SUMMARY_DATE="$(date -u -d yesterday +%F)"; fi
+          node tools/daily-summary/index.mjs ${SUMMARY_DATE:+--date "$SUMMARY_DATE"}
