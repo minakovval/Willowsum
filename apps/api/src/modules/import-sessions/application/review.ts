@@ -64,7 +64,14 @@ export type DecisionInput =
       readonly action: FileAccountAction;
       readonly accountId?: string;
       readonly into?: string;
-    };
+      /** FR 7 (the wide format's column only): the account's name as the person renamed it. */
+      readonly name?: string;
+    }
+  /**
+   * IMP-15@main-flows FR 7 (G2 part 3): «Підтвердити рахунки» — the person has looked at the accounts the columns of a
+   * file in the wide format became. Until it is stored, no decision on those columns counts and their rows wait.
+   */
+  | { readonly kind: "file-accounts-confirm"; readonly fileId: string };
 
 export const FILE_ACCOUNT_ACTIONS = ["existing", "merge", "skip"] as const;
 export type FileAccountAction = (typeof FILE_ACCOUNT_ACTIONS)[number];
@@ -123,6 +130,8 @@ export function slotOf(d: DecisionInput): string {
       return `balance:${scope}`;
     case "file-account":
       return `file-account:${scope}:${d.account}`;
+    case "file-accounts-confirm":
+      return `file-accounts-confirm:${scope}`;
   }
 }
 
@@ -198,19 +207,36 @@ export function checkDecision(
       return file!.checks.flags.some((x) => x.code === "checksum-mismatch") ? d : refuse();
     case "file-account": {
       const found = file!.checks.accounts;
-      // The wide format's columns are confirmed by the step of its own (FR 7), never by these decisions.
-      if (!found || found.source === "wide" || !found.accounts.some((a) => a.key === d.account))
-        return refuse();
+      if (!found || !found.accounts.some((a) => a.key === d.account)) return refuse();
+      // FR 7: only a column of the wide format can be renamed; the name is text as the person wrote it, cut and tidied.
+      const name = found.source === "wide" && d.name !== undefined ? tidyName(d.name) : "";
+      const named = name === "" ? {} : { name };
       if (d.action === "existing")
-        return d.accountId ? { ...d, accountId: d.accountId.toLowerCase() } : refuse();
+        return d.accountId
+          ? {
+              kind: d.kind,
+              fileId: d.fileId,
+              account: d.account,
+              action: d.action,
+              accountId: d.accountId.toLowerCase(),
+              ...named,
+            }
+          : refuse();
       if (d.action === "merge")
         return d.into !== undefined && d.into !== d.account && found.accounts.some((a) => a.key === d.into)
-          ? d
+          ? { kind: d.kind, fileId: d.fileId, account: d.account, action: d.action, into: d.into, ...named }
           : refuse();
       return { kind: d.kind, fileId: d.fileId, account: d.account, action: "skip" };
     }
+    case "file-accounts-confirm":
+      return file!.checks.accounts?.source === "wide" ? d : refuse();
   }
 }
+
+/** The name of a renamed account: spaces collapsed, cut to the length the step shows (file-parsers' `nameChars`). */
+const NAME_CHARS = 80;
+const tidyName = (name: string): string =>
+  name.normalize("NFKC").replace(/\s+/g, " ").trim().slice(0, NAME_CHARS);
 
 // ——— Readiness (FR 11) ———
 
@@ -365,21 +391,24 @@ function dispositionsAt(f: FileReview, at: ReadonlyMap<string, StoredDecision>):
 
 /**
  * IMP-15 FR 3, FR 7: where each account of a file with several goes. `open` — the keys with no usable decision: the
- * wide format's columns always (confirmed by their own step), a «додати до іншого» whose target is not an «наявний».
+ * wide format's columns until the person confirms the accounts, a «додати до іншого» whose target is not an «наявний».
  */
 function fileAccountPlan(
   fileId: string,
   found: NonNullable<StatementChecks["accounts"]>,
   at: ReadonlyMap<string, StoredDecision>,
 ): { plan: { key: string; accountId: string | null }[]; open: string[] } {
+  // FR 7: until the person confirms the accounts of a wide file, no decision on its columns counts.
+  const confirmed =
+    found.source !== "wide" || at.get(`file-accounts-confirm:${fileId}`)?.kind === "file-accounts-confirm";
   const decisionOf = (key: string) => {
     const d = at.get(`file-account:${fileId}:${key}`);
-    return d?.kind === "file-account" ? d : null;
+    return confirmed && d?.kind === "file-account" ? d : null;
   };
   const plan: { key: string; accountId: string | null }[] = [];
   const open: string[] = [];
   for (const { key } of found.accounts) {
-    const d = found.source === "wide" ? null : decisionOf(key);
+    const d = decisionOf(key);
     const target = d?.action === "merge" && d.into !== undefined ? decisionOf(d.into) : null;
     if (d?.action === "existing" && d.accountId) plan.push({ key, accountId: d.accountId });
     else if (d?.action === "skip") plan.push({ key, accountId: null });

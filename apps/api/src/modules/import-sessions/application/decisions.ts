@@ -143,7 +143,7 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
   // letters only (every code in the kernel's registry is), so no run of digits from a card or an IBAN passes.
   const code = (value: string) => (/^[A-Z]{3,10}(?:, [A-Z]{3,10}){0,7}$/.test(value) ? value : masked(value));
   const bank = checks.detected?.bank !== undefined ? bankName(checks.detected.bank) : null;
-  const { userColumns, accounts, ...rest } = checks;
+  const { userColumns, accounts, sheets, ...rest } = checks;
   return {
     ...rest,
     account: {
@@ -183,6 +183,8 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
     ...userColumnsOf(userColumns),
     // IMP-15 FR 1, FR 2: the same for the accounts the worker found in a file.
     ...fileAccountsOf(accounts),
+    // IMP-15 FR 8: the same for the notes on skipped sheets.
+    ...sheetNotesOf(sheets),
   };
 }
 
@@ -222,6 +224,23 @@ function fileAccountsOf(given: unknown): { readonly accounts: FileAccounts } | R
       unassigned: Number.isInteger(found.unassigned) && found.unassigned! >= 0 ? found.unassigned! : 0,
     },
   };
+}
+
+/** Sheets of one workbook the notes name, at most (file-parsers' `SHEET_NOTES_MAX_SHEETS`). */
+const MAX_SHEET_NOTES = 50;
+
+function sheetNotesOf(
+  given: unknown,
+): { readonly sheets: NonNullable<StatementChecks["sheets"]> } | Record<string, never> {
+  if (!Array.isArray(given)) return {};
+  const sheets = (given as { sheet?: unknown; reason?: unknown }[])
+    .slice(0, MAX_SHEET_NOTES)
+    .flatMap((n) =>
+      typeof n?.sheet === "string" && (n.reason === "continuation" || n.reason === "no-transactions")
+        ? [{ sheet: accountDisplayName(n.sheet), reason: n.reason as "continuation" | "no-transactions" }]
+        : [],
+    );
+  return sheets.length > 0 ? { sheets } : {};
 }
 
 /** Above any column a statement's table may have (file-parsers' `TABLE_LIMITS.maxColumns`). */

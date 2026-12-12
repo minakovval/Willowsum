@@ -8,15 +8,33 @@
  * the file prints it (cut), except a name that is an IBAN or a card number: that is kept as «…» and 4 characters, like
  * every other number of an account in the checks.
  */
+import type { StatementEvent } from "./events.ts";
 import { findHeaderRow } from "./format.ts";
 import {
   accountLabel,
+  dateColumnOf,
   detectSheetAccounts,
   inferHints,
   splitByAccountColumn,
+  wideEntries,
+  type AccountSlice,
   type AccountSource,
   type SheetAccounts,
 } from "./multi-account.ts";
+import { TableLimitError } from "./table.ts";
+
+/** The largest row number the import's decisions and rows take (the routes' `row` bound). */
+export const ROW_NUMBER_MAX = 1_000_000;
+
+/**
+ * The row number of the wide format's event of the account `account` (0-based among the `count` columns) on the file's
+ * row `index` (0-based). One file row holds an amount for each account, so each gets a number of its own: the rows of
+ * the apply, the duplicates and the review stay one event to one number.
+ */
+export const wideRow = (index: number, count: number, account: number): number => index * count + account + 1;
+
+/** The file's row (from 1) a wide event's number stands for. */
+export const wideSourceRow = (row: number, count: number): number => Math.floor((row - 1) / count) + 1;
 
 export interface FileAccount {
   /** `a0`, `a1`…: the key rows are tagged with and decisions name. */
@@ -51,9 +69,24 @@ export interface ReadFileAccounts {
   readonly summary: FileAccounts | null;
   /** The account key of each tagged row, by the row's index in the file (0-based). */
   readonly byRow: ReadonlyMap<number, string>;
+  /**
+   * IMP-15 FR 6, FR 7: the wide format's columns turned into rows, one event for each amount of each column, tagged with
+   * the column's account key; null — the table is not in the wide format. The rows wait for the person's confirmation.
+   */
+  readonly wide: readonly StatementEvent[] | null;
+  /**
+   * The cell each wide event was read from, by the event's number: `index` — the file's row (0-based), `column` — the
+   * account's column (0-based). The amount questions (IMP-05 FR 7) quote this cell, never the file row of the number.
+   */
+  readonly wideSources: ReadonlyMap<number, WideSource> | null;
 }
 
-const NONE: ReadFileAccounts = { summary: null, byRow: new Map() };
+export interface WideSource {
+  readonly index: number;
+  readonly column: number;
+}
+
+const NONE: ReadFileAccounts = { summary: null, byRow: new Map(), wide: null, wideSources: null };
 
 /**
  * The accounts of the table, when it holds two or more. `accountColumn` (1-based) is the column the recipe or the
@@ -95,5 +128,59 @@ export function readFileAccounts(
       rowCount: s.rows.length,
     };
   });
-  return { summary: { source: found.source, accounts, unassigned: found.unassigned.length }, byRow };
+  const read = found.source === "wide" ? wideEvents(rows, found.slices) : null;
+  return {
+    summary: { source: found.source, accounts, unassigned: found.unassigned.length },
+    byRow,
+    wide: read?.events ?? null,
+    wideSources: read?.sources ?? null,
+  };
+}
+
+/**
+ * The events of the wide format (FR 6, FR 7): for each account column, an event for each cell that is an amount. The
+ * amount is decimal text as printed (its sign is the file's own), the currency the column's header names (else none:
+ * the account the person picks decides it). More events than a row number can take is refused with the table's «rows»
+ * ceiling, never cut: a silently missing column would be a missing account.
+ */
+function wideEvents(
+  rows: readonly (readonly string[])[],
+  slices: readonly AccountSlice[],
+): { events: StatementEvent[]; sources: Map<number, WideSource> } {
+  const header = findHeaderRow(rows, 0);
+  const hints = inferHints(rows, header === null ? 0 : header + 1);
+  const dateColumn = dateColumnOf(rows, header, hints);
+  const count = slices.length;
+  if (rows.length * count > ROW_NUMBER_MAX)
+    throw new TableLimitError("rows", Math.floor(ROW_NUMBER_MAX / count));
+  const out: StatementEvent[] = [];
+  const sources = new Map<number, WideSource>();
+  slices.forEach((slice, account) => {
+    for (const e of wideEntries(rows, slice, dateColumn, hints)) {
+      const row = wideRow(e.row, count, account);
+      sources.set(row, { index: e.row, column: slice.column! });
+      out.push({
+        row,
+        date: e.date,
+        valueDate: null,
+        currency: slice.currency,
+        legs: [{ amount: e.amount, currency: slice.currency }],
+        fee: null,
+        balance: null,
+        original: null,
+        rate: null,
+        description: null,
+        counterparty: null,
+        reference: null,
+        currencyMark: null,
+        flags: [
+          ...(e.date === null ? (["date-unreadable"] as const) : []),
+          ...(slice.currency === null ? (["currency-missing"] as const) : []),
+        ],
+        account: `a${account}`,
+      });
+    }
+  });
+  // The file's order: by row, then by column.
+  return { events: out.sort((a, b) => a.row - b.row), sources };
 }

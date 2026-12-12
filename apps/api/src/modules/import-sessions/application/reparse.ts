@@ -213,7 +213,7 @@ function inputOf(d: Decided, row: number | undefined): DecisionInput | null {
   if (stored.kind === "row") return row === undefined ? null : { ...stored, row };
   // IMP-15: an account's key (`a0`…) is by order in the file, so in another reading it may be another account: the
   // person decides the accounts again.
-  if (stored.kind === "file-account") return null;
+  if (stored.kind === "file-account" || stored.kind === "file-accounts-confirm") return null;
   return stored;
 }
 

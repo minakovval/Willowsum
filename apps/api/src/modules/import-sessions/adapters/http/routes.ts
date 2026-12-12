@@ -584,7 +584,11 @@ const decisionSchema = z.discriminatedUnion("kind", [
       .string()
       .regex(/^a\d{1,3}$/)
       .optional(),
+    /** FR 7: the new name of a column of the wide format (at most 80 characters). */
+    name: z.string().min(1).max(200).optional(),
   }),
+  /** IMP-15 FR 7: «Підтвердити рахунки» of a file in the wide format. */
+  z.strictObject({ kind: z.literal("file-accounts-confirm"), fileId }),
 ]);
 /** The decisions as sent (ARC-07 FR 3): a later release may add a kind; the request keeps its fixed list. */
 const decisionOutSchema = z.discriminatedUnion(

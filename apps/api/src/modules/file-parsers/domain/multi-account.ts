@@ -503,26 +503,39 @@ export function hasTransactions(rows: Rows, hints: ReadHints): boolean {
  * with the same columns are one table. Any other sheet is a table of its own account; the caller reads each one.
  */
 export function planSheets(sheets: readonly SheetInput[]): SheetPlan {
+  return planFromSummaries(sheets.map(summarizeSheet));
+}
+
+/** What the plan needs of a sheet: whether it holds a transaction and its header; the rows may be let go after it. */
+export interface SheetSummary {
+  readonly name: string;
+  readonly live: boolean;
+  readonly signature: string | null;
+}
+
+export function summarizeSheet(s: SheetInput): SheetSummary {
+  const live = hasTransactions(s.rows, inferHints(s.rows, 0));
+  return { name: s.name, live, signature: live ? headerSignature(s.rows) : null };
+}
+
+export function planFromSummaries(sheets: readonly SheetSummary[]): SheetPlan {
   const skipped: { sheet: string; reason: SheetSkipReason }[] = [];
-  const live = sheets.filter((s) => {
-    const hints = inferHints(s.rows, 0);
-    if (hasTransactions(s.rows, hints)) return true;
-    skipped.push({ sheet: s.name, reason: "no-transactions" });
-    return false;
-  });
   const tables: { sheets: string[] }[] = [];
   const bySignature = new Map<string, { sheets: string[] }>();
-  for (const s of live) {
-    const signature = headerSignature(s.rows);
-    const period = signature !== null && isPeriodName(s.name);
-    const head = period ? bySignature.get(signature) : undefined;
+  for (const s of sheets) {
+    if (!s.live) {
+      skipped.push({ sheet: s.name, reason: "no-transactions" });
+      continue;
+    }
+    const period = s.signature !== null && isPeriodName(s.name);
+    const head = period ? bySignature.get(s.signature!) : undefined;
     if (head) {
       head.sheets.push(s.name);
       continue;
     }
     const table = { sheets: [s.name] };
     tables.push(table);
-    if (period && !bySignature.has(signature)) bySignature.set(signature, table);
+    if (period && !bySignature.has(s.signature!)) bySignature.set(s.signature!, table);
   }
   return { tables, skipped };
 }
