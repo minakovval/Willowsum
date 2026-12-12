@@ -1,0 +1,101 @@
+name: Evaluator scenarios
+
+# PRC-02 (owner, 2026-12-12, docs/decisions/log/2026-12-12-owner-tracking-fixes.md, change 4): the evaluator's independent
+# scenarios (`pnpm evaluator`, tools/evaluator/index.mjs; the folder `evaluator/` is the evaluator agent's, AGENTS.md
+# «Evaluator») run by themselves, so a scenario that a requirement change made stale shows the same day:
+# - every night (03:17 UTC, outside 06–09 Pacific time all year) on `main`: a failure turns the run red;
+# - on a PR that changes docs/requirements/**: informational only. This workflow is not in REQUIRED_WORKFLOWS
+#   (tools/pr-rules/lib/workflows.mjs), and the job's failure on a PR is not blocking (continue-on-error).
+# The result is the artifact `evaluator-results` (7 days) and a summary in the run page. Who reacts to a red nightly run:
+# .claude/references/evaluator-nightly.md. The app runs on the job's own PostgreSQL service through
+# WS_TEST_PG_ADMIN_URL (no Docker), as `pnpm local:dev` does locally.
+# Read-only: no write permission, no secrets, no external services; about 10 minutes a night.
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  pull_request:
+    paths:
+      - 'docs/requirements/**'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: evaluator-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evaluator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # A PR that changes requirements only gets the information; the nightly run on main is the one that fails.
+    continue-on-error: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
+    services:
+      postgres:
+        # Same pinned image as the local environment (infra/local/compose.yaml).
+        image: postgres:17.11-alpine@sha256:3540c0362c809df084ffac0ae69fe794515f9de92692f02178bcdce0ef0302ac
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Throw-away CI database server; not a secret. The runner creates its own database on it and drops it.
+      WS_TEST_PG_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Enable pnpm (version from package.json via corepack)
+        run: corepack enable
+      - name: pnpm store path
+        id: pnpm-store
+        run: echo "dir=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Cache the pnpm store (keyed by the lockfile)
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.dir }}
+          key: pnpm-store-${{ runner.os }}-node22-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-node22-
+      - run: pnpm install --frozen-lockfile
+      - name: Chromium with its system libraries
+        timeout-minutes: 12
+        run: pnpm --filter @willowsum/web exec playwright install --with-deps --only-shell chromium
+      - name: Run the evaluator scenarios
+        id: run
+        run: |
+          set +e
+          pnpm evaluator 2>&1 | tee "$RUNNER_TEMP/evaluator.log"
+          code=${PIPESTATUS[0]}
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          {
+            echo '## Evaluator scenarios'
+            case "$code" in
+              0) echo 'Every scenario passed.' ;;
+              1) echo 'A scenario failed. The lead hands it to the evaluator agent (scenario out of date) or to the author of the defect: `.claude/references/evaluator-nightly.md`.' ;;
+              *) echo "Nothing ran (exit code $code): no scenarios, a bad port, or the app did not start." ;;
+            esac
+            echo
+            echo '```'
+            tail -n 60 "$RUNNER_TEMP/evaluator.log"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: Results (report, traces, log)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: evaluator-results
+          path: infra/local/.state/evaluator/
+          if-no-files-found: ignore
+          retention-days: 7
