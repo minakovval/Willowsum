@@ -52,6 +52,7 @@ import { AmountFitDemo } from "./AmountFitDemo.tsx";
 import { DialogDemo } from "./DialogDemo.tsx";
 import { ButtonDemo } from "./ButtonDemo.tsx";
 import { HeaderChipDemo } from "./HeaderChipDemo.tsx";
+import { KpiTileDemo, PillTabsDemo } from "./KpiPillsDemo.tsx";
 import { PaginationDemo } from "./PaginationDemo.tsx";
 import { DataListDemo } from "./DataListDemo.tsx";
 import { PeriodPickerDemo } from "./PeriodPickerDemo.tsx";
@@ -886,6 +887,14 @@ export function GalleryTokensPage() {
 
       <Section id="g-column-picker" component="CMP-63" title={t("gallery.section.columnPicker")}>
         <ColumnPickerDemo />
+      </Section>
+
+      <Section id="g-kpi-tile" component="CMP-70" title={t("gallery.section.kpiTile")}>
+        <KpiTileDemo />
+      </Section>
+
+      <Section id="g-pill-tabs" component="CMP-65" title={t("gallery.section.pillTabs")}>
+        <PillTabsDemo />
       </Section>
 
       <Section id="g-header-chip" component="CMP-10 CMP-64" title={t("gallery.header.title.section")}>
