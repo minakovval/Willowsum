@@ -74,6 +74,11 @@ jobs:
     env:
       # Throw-away CI database; not a secret.
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      # Owner decision 2026-12-12 (docs/decisions/log/2026-12-12-e2e-in-ui-prs.md): a PR runs only the specs its changed interface files affect
+      # (`changes` output `e2e_specs`, tools/pr-rules/lib/e2e-select.mjs); empty = every spec, as always on main. Passed through the
+      # environment and never inlined into the script (security-review): the value is file names from the PR, validated as plain
+      # `e2e/<name>.spec.ts` words by the script; the step below only splits it into arguments.
+      E2E_SPECS: ""
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -146,7 +151,7 @@ jobs:
           echo "::error::install-deps failed 2 times"
           exit 1
       - name: End-to-end tests and route contrast (build, then Chromium at 1280 px)
-        run: pnpm test:e2e
+        run: pnpm test:e2e $E2E_SPECS
       - name: Report and traces on failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

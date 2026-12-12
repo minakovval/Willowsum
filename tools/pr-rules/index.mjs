@@ -23,6 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readBrowserTables } from './lib/browser-tables.mjs';
 import { jobsToRun, outputLines } from './lib/ci-paths.mjs';
+import { selectE2e } from './lib/e2e-select.mjs';
 import { baselines, decide } from './lib/e2e-main.mjs';
 import { checkDescription, requirementIds } from './lib/description.mjs';
 import { countedReviewIds, technicalDecisions } from './lib/decision-lines.mjs';
@@ -159,14 +160,21 @@ async function description() {
 async function changes() {
   const pr = pullRequestEvent();
   let run;
+  let specs = ''; // the e2e specs to run, as Playwright filters; empty: every spec
   try {
     const files = await changedFiles(client(), pr.number);
-    run = jobsToRun(files, { truncated: files.length < (pr.changed_files ?? 0) });
+    const truncated = files.length < (pr.changed_files ?? 0);
+    run = jobsToRun(files, { truncated });
+    // NFR-07@PoC, owner 2026-12-12: the e2e specs the changed interface files affect (lib/e2e-select.mjs; never narrower than the old rule).
+    const sel = selectE2e(files, { truncated, root: process.env.GITHUB_WORKSPACE || process.cwd() });
+    run.e2e = run.e2e || sel.run;
+    if (!sel.all) specs = sel.specs.map((s) => `e2e/${s}`).join(' ');
+    if (!run.e2e) specs = '';
   } catch (e) {
     console.log(`::warning::Changed files unavailable (${safeName(errorClass(e))}); every job runs.`);
     run = jobsToRun([]);
   }
-  const lines = outputLines(run);
+  const lines = `${outputLines(run)}\ne2e_specs=${specs}`;
   console.log(lines);
   summary(`Задачі CI за шляхами файлів: ${lines.replace(/\n/g, ', ')}`);
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines}\n`);
