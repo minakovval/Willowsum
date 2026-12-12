@@ -75,7 +75,7 @@ describe("IMP-01@PoC FR 12, FR 20: what «Видалити» and the daily clean
     ]);
   });
 
-  it("IMP-19@PoC FR 6: a batch is stale 30 days after its last action, by the task's clock", () => {
+  it("IMP-19@PoC FR 6, IMP-19@main-flows FR 4: a batch is stale 30 days after its last action, by the task's clock", () => {
     expect(UNAPPLIED_RETENTION_DAYS).toBe(30);
     const now = new Date("2026-12-19T10:00:00Z");
     expect(staleBefore(now).toISOString()).toBe("2026-11-19T10:00:00.000Z");

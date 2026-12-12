@@ -513,7 +513,7 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
   // IMP-08@main-flows FR 8: an account the apply makes has no stored currency yet — the one it is made in stands for it.
   const creates = accountsToCreate(reviews, decisions);
   const madeIn = new Map(creates.map((c) => [c.accountId, c.currency]));
-  const parses = new Map((await tx.parses(batchId)).map((p) => [p.batchFileId, p]));
+  const parses = new Map((await tx.parses(batchId, "all")).map((p) => [p.batchFileId, p]));
   const files: ReadyFile[] = [];
   for (const review of reviews) {
     const plan = r.files.find((p) => p.fileId === review.batchFileId)!;

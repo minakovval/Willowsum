@@ -44,6 +44,24 @@ export const PARSE_FILES_PER_HOUR = 200;
  * its reader is a later part; `FILE_MISSING`: the original is gone.
  */
 export const PARSE_REFUSALS = {
+  // IMP-19@main-flows FR 2, FR 3: the background parse's own ceilings (file-parsers' `PARSE_LIMITS`, 10 min and 2 GiB),
+  // not the upload inspection's 60 s / 512 MiB that file-storage's PARSE_TIMEOUT / PARSE_MEMORY name.
+  BACKGROUND_PARSE_TIMEOUT: {
+    status: 422,
+    ceiling: { name: "parseSeconds", limit: 600 },
+    message: {
+      uk: "Розбір триває занадто довго (понад 10 хв). Розділіть файл, наприклад за періодом, і завантажте частини.",
+      en: "Parsing takes too long (over 10 min). Split the file, for example by period, and upload the parts.",
+    },
+  },
+  BACKGROUND_PARSE_MEMORY: {
+    status: 422,
+    ceiling: { name: "parseMemoryMb", limit: 2048 },
+    message: {
+      uk: "Розбір файлу потребує понад 2 ГБ пам'яті. Розділіть файл, наприклад за періодом, і завантажте частини.",
+      en: "Parsing the file needs over 2 GB of memory. Split the file, for example by period, and upload the parts.",
+    },
+  },
   ACCOUNT_BINDING: {
     status: 422,
     message: {
