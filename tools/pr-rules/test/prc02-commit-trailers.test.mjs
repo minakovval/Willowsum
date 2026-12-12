@@ -75,7 +75,7 @@ test('checkCommits counts, skips and names the failing commit; the message gives
 
 function repo() {
   const dir = mkdtempSync(path.join(tmpdir(), 'trailers-'));
-  const git = (...a) => execFileSync('git', ['-c', 'commit.gpgsign=false', ...a], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 'Claude', GIT_AUTHOR_EMAIL: 'noreply@anthropic.com', GIT_COMMITTER_NAME: 'Claude', GIT_COMMITTER_EMAIL: 'noreply@anthropic.com' } });
+  const git = (...a) => execFileSync('git', ['-c', 'commit.gpgsign=false', ...a], { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 'Claude', GIT_AUTHOR_EMAIL: 'noreply@anthropic.com', GIT_COMMITTER_NAME: 'Claude', GIT_COMMITTER_EMAIL: 'noreply@anthropic.com', GIT_AUTHOR_DATE: '2027-01-01T00:00:00Z', GIT_COMMITTER_DATE: '2027-01-01T00:00:00Z' } });
   git('init', '-q', '-b', 'main');
   writeFileSync(path.join(dir, 'a'), '1');
   git('add', '.'); git('commit', '-qm', 'old commit without trailers'); // on the base: never checked
