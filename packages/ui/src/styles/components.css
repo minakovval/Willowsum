@@ -2551,6 +2551,165 @@ button.ws-stepper-step[aria-disabled="true"] {
 }
 
 /*
+ * DS-14@main-flows FR 1 «Маркер стану»: shared by the step indicator and the decision list. 24 px in `page`, 20 px in
+ * `dialog` and the list row; the same values as the step circles above.
+ */
+.ws-step-marker {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-surface-300);
+  font-size: var(--ws-text-badge-size);
+  line-height: 1;
+  font-weight: 700;
+}
+
+.ws-step-marker[data-size="page"] {
+  width: var(--ws-space-5);
+  height: var(--ws-space-5);
+  font-size: var(--ws-space-3);
+}
+
+.ws-step-marker[data-size="dialog"] {
+  width: calc(var(--ws-space-4) + var(--ws-space-1));
+  height: calc(var(--ws-space-4) + var(--ws-space-1));
+}
+
+.ws-step-marker svg {
+  width: var(--ws-space-3);
+  height: var(--ws-space-3);
+}
+
+.ws-step-marker[data-state="done"] {
+  background: var(--ws-gain);
+  color: var(--ws-surface-200);
+}
+
+.ws-step-marker[data-state="current"] {
+  background: var(--ws-brand);
+  color: var(--ws-on-brand);
+}
+
+/* The number of a step not started is `ink-muted` on the `surface-300` of the base rule (DS-14 FR 1), as the stepper's «доступний». */
+.ws-step-marker[data-state="pending"] {
+  color: var(--ws-ink-muted);
+}
+
+.ws-step-marker[data-state="error"] {
+  background: var(--ws-tint-warning);
+  color: var(--ws-on-warning);
+}
+
+/*
+ * SCR-02 «Майстер»: the bottom bar of a wizard page, at the end of the page flow (DS-14@PoC FR 4: nothing
+ * is pinned over the content). «Назад», the status line (Inter 14/20, `ink-muted`),
+ * the reason of an unavailable action, then the quiet and the primary action on the right.
+ */
+.ws-wizard-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-3) var(--ws-space-4);
+  border-block-start: 1px solid var(--ws-line);
+  background: var(--ws-surface-200);
+}
+
+.ws-wizard-bar-status,
+.ws-wizard-bar-reason {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-family: var(--ws-font-sans);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  overflow-wrap: anywhere;
+}
+
+.ws-wizard-bar-reason {
+  flex: 0 1 auto;
+}
+
+.ws-wizard-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ws-space-2);
+  margin-inline-start: auto;
+}
+
+/*
+ * DS-14@main-flows FR 2 «Список рішень»: heading with the counter, rows of marker · title with explanation · count ·
+ * one quiet action. The current row is on `tint-info`.
+ */
+.ws-decision-heading {
+  margin: 0 0 var(--ws-space-2);
+  font-family: var(--ws-font-sans);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
+  font-weight: var(--ws-text-action-weight);
+  color: var(--ws-ink);
+}
+
+.ws-decision-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ws-decision-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-3);
+  min-height: var(--ws-touch-target);
+  padding: var(--ws-space-1) var(--ws-space-3);
+  border-block-end: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-sm);
+}
+
+.ws-decision-row[data-state="current"] {
+  background: var(--ws-tint-info);
+}
+
+.ws-decision-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ws-decision-title {
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  overflow-wrap: anywhere;
+}
+
+.ws-decision-description {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-subline-size);
+  line-height: var(--ws-text-subline-line);
+  overflow-wrap: anywhere;
+}
+
+.ws-decision-count {
+  flex: none;
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-decision-empty {
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+/*
  * CMP-13@PoC Pagination: one right-aligned row «Рядків на сторінці [25 ˅] · 1–25 з 1 240 ‹ ›», Inter 14/20,
  * 12 px between the groups and 8 px between the arrows. Info and size label are ink-muted with tabular digits;
  * the arrows are secondary Buttons 44 px high; a disabled arrow keeps its place and its reason is read, not shown.

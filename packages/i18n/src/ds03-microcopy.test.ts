@@ -96,6 +96,9 @@ const NOT_A_VERB_ALLOWED: Readonly<Record<string, string>> = {
   "planning.goals.shortfall.next": "wizard step label «Далі»: fixed navigation word of the stepper pattern",
   "import.footer.next": "wizard step label «Далі»: fixed navigation word of the stepper pattern",
   "importReview.back": "wizard step label «Назад»: fixed navigation word of the stepper pattern",
+  "wizard.back": "wizard bottom bar «Назад»: fixed navigation word of the wizard pattern (SCR-02)",
+  "gallery.wizard.next":
+    "gallery sample of the bottom bar's primary action: it names the next step («До перевірки»), SCR-02 п. «Майстер з релізу main-flows»",
   "pagination.next":
     "pagination control «Наступна сторінка»: names the target page, the pattern of every pager",
   "importOriginal.next":
