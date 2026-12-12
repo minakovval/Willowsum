@@ -260,6 +260,7 @@ export type Refusal =
         readonly fileId: string;
         readonly accounts: readonly string[];
         readonly wide: boolean;
+        readonly flags: readonly (BatchFlag & { readonly choices?: readonly BalanceChoice[] })[];
       }[];
     }
   | {
@@ -417,8 +418,6 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
 
     // IMP-15 FR 3: a file with several accounts needs a decision for each; its own account is not asked for.
     const several = checks.accounts ? fileAccountPlan(id, checks.accounts, at) : null;
-    if (several && several.open.length > 0)
-      undecided.push({ fileId: id, accounts: several.open, wide: checks.accounts!.source === "wide" });
 
     // FR 4, AC3; a file with no account yet is never applied: the account is chosen first (`missing`).
     if (several) {
@@ -477,12 +476,17 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
       // FR 6: «знак картки» is confirmed, or the sign is flipped for the file.
       return !(confirmed || (flag.code === "card-sign" && group("review") === "flip-sign"));
     });
-    if (open.length > 0)
-      flagsLeft.push({
+    const openFlags = open.map((flag) =>
+      flag.code === "checksum-mismatch" ? { ...flag, choices: [...BALANCE_CHOICES] } : flag,
+    );
+    if (open.length > 0) flagsLeft.push({ fileId: id, flags: openFlags });
+    // The same `flags` as the «flags» refusal's file carries, so the response's `files[]` item keeps the field (ARC-07).
+    if (several && several.open.length > 0)
+      undecided.push({
         fileId: id,
-        flags: open.map((flag) =>
-          flag.code === "checksum-mismatch" ? { ...flag, choices: [...BALANCE_CHOICES] } : flag,
-        ),
+        accounts: several.open,
+        wide: checks.accounts!.source === "wide",
+        flags: openFlags,
       });
 
     const rows = new Set([...checks.signs.rows.map((r) => r.row), ...amountRows]);

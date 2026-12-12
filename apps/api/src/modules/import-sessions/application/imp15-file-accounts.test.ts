@@ -155,7 +155,7 @@ describe("IMP-15@main-flows FR 3: the readiness of a file with several accounts"
     const out = readiness(files, decided(files, [existing("a0", MINE)]));
     expect(out.ready).toBe(false);
     expect(out.refusals).toEqual([
-      { code: "file-accounts", files: [{ fileId: FILE, accounts: ["a1", "a2"], wide: false }] },
+      { code: "file-accounts", files: [{ fileId: FILE, accounts: ["a1", "a2"], wide: false, flags: [] }] },
     ]);
   });
 
@@ -189,7 +189,10 @@ describe("IMP-15@main-flows FR 3: the readiness of a file with several accounts"
     const wide = [review("wide")];
     const out = readiness(wide, []);
     expect(out.refusals).toEqual([
-      { code: "file-accounts", files: [{ fileId: FILE, accounts: ["a0", "a1", "a2"], wide: true }] },
+      {
+        code: "file-accounts",
+        files: [{ fileId: FILE, accounts: ["a0", "a1", "a2"], wide: true, flags: [] }],
+      },
     ]);
   });
 });

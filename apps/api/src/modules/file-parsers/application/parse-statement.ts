@@ -151,7 +151,7 @@ export function parseStatement(
     analysis.columns.some(
       (c) =>
         ["amount", "debit", "credit", "balance"].includes(c.role.chosen.value) &&
-        c.role.evidence.some((e) => e.code === "header-word"),
+        c.role.evidence.some((e) => ["header-word", "recipe-rule", "user-choice"].includes(e.code)),
     ),
   );
   const events =

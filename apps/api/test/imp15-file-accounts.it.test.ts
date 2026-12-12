@@ -297,7 +297,10 @@ describe("IMP-15@main-flows FR 2, FR 3, AC7: the «Рахунки» step and the
       ready: false,
       codes: ["file-accounts"],
       refusals: [
-        { code: "file-accounts", files: [{ fileId: batch.fileIds[0], accounts: ["a0", "a1"], wide: false }] },
+        {
+          code: "file-accounts",
+          files: [{ fileId: batch.fileIds[0], accounts: ["a0", "a1"], wide: false, flags: [] }],
+        },
       ],
     });
     const mine = openAccount(space);

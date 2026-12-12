@@ -263,7 +263,10 @@ export function splitByAccountColumn(
 // ——— Blocks (FR 1) ———
 
 const IBAN = /(?<![A-Z0-9])[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){11,30}(?![A-Z0-9])/;
-const MASK = /(?:[*xX•]{1,}[ -]?)+\d{4}(?!\d)/;
+// One separator between runs of mask characters: no nested quantifier, so a long run without digits fails in linear time.
+const MASK = /[*xX•]+(?:[ -][*xX•]+)*[ -]?\d{4}(?!\d)/;
+/** A block's head line is short (a label and an identifier); a longer line is never read as one. */
+const MAX_HEAD_CHARS = 200;
 const BLOCK_LABEL = /^(?:рахунок|картка|карта|account|card|iban|cuenta|konto|compte|conto)\b[\s:№#-]*(.*)$/iu;
 
 /** The identifier a block's head line carries: an IBAN, a masked card or the text after «Рахунок:». */
@@ -271,6 +274,7 @@ function blockHead(row: readonly string[]): { key: string; name: string } | null
   const cells = row.map((c) => c.trim()).filter((c) => c !== "");
   if (cells.length === 0 || cells.length > 2) return null;
   const text = cells.join(" ");
+  if (text.length > MAX_HEAD_CHARS) return null;
   const upper = text.normalize("NFKC").toUpperCase();
   const iban = IBAN.exec(upper)?.[0];
   if (iban) return { key: iban.replace(/ /g, ""), name: iban.replace(/ /g, "") };

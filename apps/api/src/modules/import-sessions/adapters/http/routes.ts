@@ -721,19 +721,6 @@ const refusalSchema = z.discriminatedUnion("code", [
     ),
   }),
   z.object({
-    code: z.literal("file-accounts"),
-    message,
-    files: z.array(
-      z.object({
-        fileId: z.uuid(),
-        /** The keys of the file's accounts with no decision (`a0`…). */
-        accounts: z.array(z.string()),
-        /** The columns of the wide format: confirmed by the step of their own, not by a decision. */
-        wide: z.boolean(),
-      }),
-    ),
-  }),
-  z.object({
     code: z.literal("clarifications"),
     message,
     files: z.array(z.object({ ...rowsLeft, dateOrder: z.boolean() })),
@@ -743,6 +730,21 @@ const refusalSchema = z.discriminatedUnion("code", [
     code: z.literal("flags"),
     message,
     files: z.array(z.object({ fileId: z.uuid(), flags: z.array(flagSchema) })),
+  }),
+  z.object({
+    code: z.literal("file-accounts"),
+    message,
+    files: z.array(
+      z.object({
+        fileId: z.uuid(),
+        /** The keys of the file's accounts with no decision (`a0`…). */
+        accounts: z.array(z.string()),
+        /** The columns of the wide format: confirmed by the step of their own, not by a decision. */
+        wide: z.boolean(),
+        /** The file's open flags, as in the «flags» refusal (kept so the readiness response's `files[]` stays compatible). */
+        flags: z.array(flagSchema),
+      }),
+    ),
   }),
 ]);
 

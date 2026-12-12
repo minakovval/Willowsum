@@ -22021,19 +22021,6 @@ export interface operations {
                             };
                         } | {
                             /** @constant */
-                            code: "file-accounts";
-                            files: {
-                                accounts: string[];
-                                /** Format: uuid */
-                                fileId: string;
-                                wide: boolean;
-                            }[];
-                            message: {
-                                en: string;
-                                uk: string;
-                            };
-                        } | {
-                            /** @constant */
                             code: "clarifications";
                             files: {
                                 count: number;
@@ -22077,6 +22064,31 @@ export interface operations {
                                     /** @enum {string} */
                                     severity: "block" | "review";
                                 }[];
+                            }[];
+                            message: {
+                                en: string;
+                                uk: string;
+                            };
+                        } | {
+                            /** @constant */
+                            code: "file-accounts";
+                            files: {
+                                accounts: string[];
+                                /** Format: uuid */
+                                fileId: string;
+                                flags: {
+                                    check?: string;
+                                    choices?: ("update" | "keep")[];
+                                    /** @enum {string} */
+                                    code: "checksum-mismatch" | "foreign-account" | "card-sign" | "formula-cells" | "hidden-sheets" | "balance-not-checked" | "no-transactions";
+                                    count?: number;
+                                    difference?: string;
+                                    negative?: number;
+                                    positive?: number;
+                                    /** @enum {string} */
+                                    severity: "block" | "review";
+                                }[];
+                                wide: boolean;
                             }[];
                             message: {
                                 en: string;

@@ -88,4 +88,24 @@ describe("IMP-15@main-flows FR 2: each row carries its account", () => {
     expect(out.checks.accounts?.accounts.map((a) => a.name)).toEqual(["Моно чорна", "Готівка"]);
     expect(out.events.events.every((e) => e.account === undefined)).toBe(true);
   });
+
+  it("IMP-15@main-flows FR 6: a statement whose amount columns the recipe named (debit, credit) is one account, not a wide file", () => {
+    const out = parse(
+      [
+        "Date,Payee,Out,In",
+        "2026-03-13,Coffee,45.00,",
+        "2026-03-14,Salary,,1000.00",
+        "2026-03-15,Bread,30.00,",
+      ],
+      {
+        columns: [
+          { column: 1, role: "date" },
+          { column: 2, role: "description" },
+          { column: 3, role: "debit" },
+          { column: 4, role: "credit" },
+        ],
+      },
+    );
+    expect(out.checks.accounts).toBeUndefined();
+  });
 });

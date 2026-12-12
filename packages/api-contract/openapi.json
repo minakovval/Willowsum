@@ -47977,65 +47977,6 @@
                             "properties": {
                               "code": {
                                 "type": "string",
-                                "const": "file-accounts"
-                              },
-                              "message": {
-                                "type": "object",
-                                "properties": {
-                                  "uk": {
-                                    "type": "string"
-                                  },
-                                  "en": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "uk",
-                                  "en"
-                                ],
-                                "additionalProperties": false
-                              },
-                              "files": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "properties": {
-                                    "fileId": {
-                                      "type": "string",
-                                      "format": "uuid",
-                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                                    },
-                                    "accounts": {
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string"
-                                      }
-                                    },
-                                    "wide": {
-                                      "type": "boolean"
-                                    }
-                                  },
-                                  "required": [
-                                    "fileId",
-                                    "accounts",
-                                    "wide"
-                                  ],
-                                  "additionalProperties": false
-                                }
-                              }
-                            },
-                            "required": [
-                              "code",
-                              "message",
-                              "files"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "code": {
-                                "type": "string",
                                 "const": "clarifications"
                               },
                               "message": {
@@ -48260,6 +48201,129 @@
                                   },
                                   "required": [
                                     "fileId",
+                                    "flags"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "code",
+                              "message",
+                              "files"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "code": {
+                                "type": "string",
+                                "const": "file-accounts"
+                              },
+                              "message": {
+                                "type": "object",
+                                "properties": {
+                                  "uk": {
+                                    "type": "string"
+                                  },
+                                  "en": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "uk",
+                                  "en"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "files": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "fileId": {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    "accounts": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "wide": {
+                                      "type": "boolean"
+                                    },
+                                    "flags": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "code": {
+                                            "type": "string",
+                                            "enum": [
+                                              "checksum-mismatch",
+                                              "foreign-account",
+                                              "card-sign",
+                                              "formula-cells",
+                                              "hidden-sheets",
+                                              "balance-not-checked",
+                                              "no-transactions"
+                                            ]
+                                          },
+                                          "severity": {
+                                            "type": "string",
+                                            "enum": [
+                                              "block",
+                                              "review"
+                                            ]
+                                          },
+                                          "difference": {
+                                            "type": "string"
+                                          },
+                                          "check": {
+                                            "type": "string"
+                                          },
+                                          "count": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "positive": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "negative": {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          "choices": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "enum": [
+                                                "update",
+                                                "keep"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "code",
+                                          "severity"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "fileId",
+                                    "accounts",
+                                    "wide",
                                     "flags"
                                   ],
                                   "additionalProperties": false
