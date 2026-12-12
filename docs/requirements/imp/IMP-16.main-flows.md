@@ -10,7 +10,7 @@
 - Спільні правила: П-8, П-10, П-24
 - Сценарії: UC-IMP-19, UC-IMP-20
 - Модуль: import-sessions, ledger
-- Перевіряється: —
+- Перевіряється: `apps/api/test/imp08-created-accounts.it.test.ts`, `apps/api/src/modules/import-sessions/application/imp08-created-accounts.test.ts`
 
 **Мета.** Як користувач, що помилково імпортував файли, я хочу скасувати весь імпорт однією дією, щоб залишки, бюджет і звіти стали такими, як до імпорту, а історія лишилася чесною.
 

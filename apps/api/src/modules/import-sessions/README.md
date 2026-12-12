@@ -323,6 +323,19 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 колонки й широкого формату, `sheet`, `block`, `statement`; той самий рахунок з кількох файлів — один рядок). Рішення цього виду не
 переносяться при повторному розборі.
 
+Рахунки, створені в партії, частина 1 (IMP-08@main-flows FR 6, FR 8, AC33; IMP-15@main-flows FR 3; IMP-16@main-flows FR 3, G3):
+рішення `file-account` має дію `create` («Створити рахунок», необов'язкові `name`, `currency`; назва й валюта фіксуються в рішенні
+з файлу або від людини) і ключ `own` для єдиного рахунку файлу без списку («Це мій наявний» — `existing` з `own`); `merge` («Додати до
+іншого…») може вказувати на створюваний рахунок. До «Застосувати» жоден рахунок не створено: `readiness` лише дає `FilePlan.accounts` /
+`ownAccountId` з **детермінованим** id (`createdAccountId`: sha256 від `import-account:<партія>:<файл>:<ключ>`, біти версії 5), а
+`applyBatch` після перевірки рядків і до кроку A спершу записує `batch_created_accounts` (0023), потім створює рахунок через порт
+`apply.accounts` (`accounts.createFileAccountCreation`; джерело `import`, без залишку; повтор або паралельне застосування знаходить
+той самий id і нічого не дублює). Відмова модуля рахунків (`invalid`, `duplicate`) — `IMPORT_ROWS_REFUSED` (`account-invalid` /
+`account-duplicate`, шлях `files[<файл>].accounts[<ключ>]`), партія лишається незміненою й рішення можна змінити.
+`GET /v1/import/batches/{batchId}/created-accounts` — рахунки, створені партією («створено цим пакетом», до 500; чужий простір і
+обмежений учасник — 404). Країна установи з файлу — `UA` (рішення ведучого). Рядки перевірки (`accountRows`) для ще не створеного
+рахунку не показують рядків до застосування.
+
 Кілька рахунків у файлі, частина 3 (IMP-15@main-flows FR 7, AC8, AC9, текст FR 8): колонки широкого формату стають рядками своїх
 рахунків уже при розборі (`readFileAccounts().wide`: подія на кожну суму колонки, номер події `wideRow` = рядок × кількість колонок
 
@@ -403,6 +416,8 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
   формати — без значень файлу), `parse_sealed` (колонки, рядки, значення колонки переказу; призначення `history:…`),
   `missing`, `answers_sealed` (відповіді підтвердження; `history-answers:…`), хто й коли підтвердив; `started_at` — коли
   запуск задачі взяв читання (BUD-21 п. 30; `0018_history_read_started.sql`); іде разом з партією.
+- `batch_created_accounts` (0023) — рахунки, які створило застосування партії (`file_id`, ключ `a0`… або `own`, `account_id`); запис
+  робиться до створення рахунку; іде разом з партією (`ON DELETE CASCADE`); читає G4 «Скасувати імпорт» і `GET …/created-accounts`.
 - `jobs`, `outbox_events` — черга модуля (ARC-04, міграція платформи дослівно); `idempotency_keys` — ключі ідемпотентності
   маршруту створення (ARC-07).
 
@@ -413,6 +428,7 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 
 `application/imp15-file-accounts.test.ts`, `test/imp15-file-accounts.it.test.ts`, `test/imp15-file-accounts-apply.it.test.ts`
 (IMP-15 частина 2: рішення по рахунках, готовність, крок «Рахунки», власник рахунку, застосування по рахунках),
+`application/imp08-created-accounts.test.ts`, `test/imp08-created-accounts.it.test.ts` (рахунки, створені в партії, G3 частина 1),
 `application/imp15-wide-confirm.test.ts` (IMP-15 частина 3: підтвердження рахунків широкого формату),
 `application/imp15-account-balances.test.ts`, `test/imp15-batch-apply.it.test.ts` (IMP-15 частина 4: одна партія, звірка по рахунках).
 
