@@ -15,7 +15,7 @@ import {
 import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
-import { createdCount, rowId, targetsOf, type Action, type Shown } from "./accountsModel.ts";
+import { createdCount, hasTarget, rowId, targetsOf, type Action, type Shown } from "./accountsModel.ts";
 import { useAccountsStep } from "./useAccountsStep.ts";
 import "./import.css";
 
@@ -123,7 +123,8 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const r = s.row;
     const id = s.id;
     const choice = choices.get(id) ?? s.choice;
-    const targets = targetsOf(r, step.rows, choices);
+    const canMerge = hasTarget(r, step.rows, choices);
+    const targets = choice.action === "merge" ? targetsOf(r, step.rows, choices) : [];
     const name = r.name ?? t("importAccounts.unnamed");
     const sourceLine = [
       `${t(SOURCE[r.source])}${r.currency ? ` · ${r.currency}` : ""}`,
@@ -160,7 +161,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
               options={ACTIONS.map((a) => ({
                 value: a,
                 label: t(ACTION_LABEL[a]),
-                disabled: (a === "create" && block !== null) || (a === "merge" && targets.length === 0),
+                disabled: (a === "create" && block !== null) || (a === "merge" && !canMerge),
               }))}
               onChange={(v) => {
                 const action = v as Action;

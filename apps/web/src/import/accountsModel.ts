@@ -68,13 +68,26 @@ export function targetsOf(
   rows: readonly AccountRow[],
   choices: ReadonlyMap<string, Choice>,
 ): readonly AccountRow[] {
+  return rows.filter(isTargetOf(source, choices));
+}
+
+/** Whether `source` has any target: stops at the first, so a long list is not walked for every row. */
+export function hasTarget(
+  source: AccountRow,
+  rows: readonly AccountRow[],
+  choices: ReadonlyMap<string, Choice>,
+): boolean {
+  return rows.some(isTargetOf(source, choices));
+}
+
+function isTargetOf(source: AccountRow, choices: ReadonlyMap<string, Choice>): (r: AccountRow) => boolean {
   const file = source.parts[0]!.fileId;
   const sid = rowId(source);
-  return rows.filter((r) => {
+  return (r) => {
     if (rowId(r) === sid || !r.parts.some((p) => p.fileId === file)) return false;
     const a = choices.get(rowId(r))?.action;
     return a === "create" || a === "existing";
-  });
+  };
 }
 
 /** What «Додати до іншого…» leaves: the rows still shown, the target with the count and period of all it took in. */
