@@ -56,6 +56,8 @@ import {
 } from "./list.ts";
 import { activeCount, filtersFromHash } from "./filters.ts";
 import { NewTransactionDialog } from "./NewTransactionDialog.tsx";
+import { DraftBanner } from "../import/DraftBanner.tsx";
+import { useImportDraft, type Draft } from "../import/draft.ts";
 import { DeletedToast } from "./DeletedToast.tsx";
 import { PairsPanel } from "./PairsPanel.tsx";
 import { TransactionDetailPanel } from "./TransactionDetailPanel.tsx";
@@ -107,6 +109,10 @@ export function TransactionsPage({
   const [adding, setAdding] = useState(newTransaction);
   const [created, setCreated] = useState(0);
   const counts = useTabCounts();
+  // IMP-08@main-flows FR 1, AC21: with no transactions the two actions are in the middle of the page, the header has none.
+  const [listEmpty, setListEmpty] = useState(false);
+  const { state: draftState } = useImportDraft();
+  const draft = draftState.kind === "ready" ? draftState.draft : null;
   // IMP-03@PoC AC17: the number of «Пари · N» follows the actions of the tab.
   const [pairsLive, setPairsLive] = useState<number | null>(null);
   const pairs = pairsLive ?? counts.pairs;
@@ -149,22 +155,44 @@ export function TransactionsPage({
       <PageHeaderTemplate
         title={title}
         actions={
-          <>
-            <Button icon="upload" label={t("action.importStatement")} href={hrefFor(IMPORT_WIZARD_PATH)} />
-            <Button
-              variant="tonal"
-              // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
-              icon="plus"
-              label={t("newTx.title")}
-              onClick={() => setAdding(true)}
-            />
-          </>
+          tab === "list" && listEmpty ? undefined : (
+            <>
+              {draft ? (
+                // IMP-08@main-flows FR 2: while a draft exists the entry is inactive, with the hint about the unfinished import.
+                <Button
+                  icon="upload"
+                  label={t("action.importStatement")}
+                  disabled
+                  disabledReason={t("import.draft.disabled")}
+                />
+              ) : (
+                <Button
+                  icon="upload"
+                  label={t("action.importStatement")}
+                  href={hrefFor(IMPORT_WIZARD_PATH)}
+                />
+              )}
+              <Button
+                variant="tonal"
+                // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+                icon="plus"
+                label={t("newTx.title")}
+                onClick={() => setAdding(true)}
+              />
+            </>
+          )
         }
         more={more}
         tabs={{ label: t("tx.tabs"), items: tabs, selected: tab, panelId: "tx-panel" }}
       >
+        {draft ? <DraftBanner draft={draft} /> : null}
         {tab === "list" ? (
-          <TransactionsList key={created} onAdd={() => setAdding(true)} />
+          <TransactionsList
+            key={created}
+            onAdd={() => setAdding(true)}
+            onEmpty={setListEmpty}
+            draft={draft}
+          />
         ) : tab === "review" ? (
           <ReviewQueue />
         ) : tab === "pairs" ? (
@@ -179,7 +207,15 @@ export function TransactionsPage({
   );
 }
 
-function TransactionsList({ onAdd }: { onAdd: () => void }) {
+function TransactionsList({
+  onAdd,
+  onEmpty,
+  draft,
+}: {
+  onAdd: () => void;
+  onEmpty: (empty: boolean) => void;
+  draft: Draft | null;
+}) {
   const { t, locale } = useI18n();
   // DAT-01@PoC FR 7, AC1: page, size, sort and search come back with the list; the scroll position once the rows are.
   const [shown, setShown] = useState(false);
@@ -190,6 +226,16 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
   const { state, refreshing, retry, refresh } = useTransactionsPage(view);
   if (state.kind === "ready" && !shown) setShown(true);
   const ready0 = state.kind === "ready" ? state.data : null;
+  const isEmpty =
+    ready0 !== null &&
+    ready0.count === 0 &&
+    view.search === "" &&
+    activeCount(view.filters) === 0 &&
+    !refreshing;
+  useEffect(() => {
+    onEmpty(isEmpty);
+    return () => onEmpty(false);
+  }, [isEmpty, onEmpty]);
 
   // DAT-03@PoC FR 1: the selection; it is cleared when the conditions of the list change (search, filters, sort) —
   // not on another page — and after an action ran.
@@ -277,7 +323,7 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
   const filtered = activeCount(view.filters) > 0;
   // FIN-03@PoC AC19: a space without transactions shows the empty state, without the toolbar.
   if (ready && ready.count === 0 && view.search === "" && !filtered && !refreshing)
-    return <ListEmpty onAdd={onAdd} />;
+    return <ListEmpty onAdd={onAdd} draft={draft !== null} />;
 
   // DAT-03@PoC FR 1, CMP-73: ticked rows, or «усі за фільтром» less the rows unticked by hand.
   const isSelected = (id: string) =>
@@ -546,7 +592,7 @@ function Totals({ summary }: { summary: ListSummary }) {
  * (S-197; the item shows the number of rules, and is not offered while the function is switched off for the space).
  */
 /** FIN-03@PoC AC19: «Транзакцій ще немає» with «Імпортувати виписку» and «Додати вручну». */
-function ListEmpty({ onAdd }: { onAdd: () => void }) {
+function ListEmpty({ onAdd, draft }: { onAdd: () => void; draft: boolean }) {
   const t = useT();
   return (
     <section className="ws-card tx-state" aria-labelledby="tx-empty-title">
@@ -554,11 +600,22 @@ function ListEmpty({ onAdd }: { onAdd: () => void }) {
       <h2 id="tx-empty-title" className="ws-text-heading-3">
         {t("tx.empty.title")}
       </h2>
-      <p className="ws-muted">{t("tx.empty.body")}</p>
-      <div className="app-page-actions">
-        <Button icon="upload" label={t("action.importStatement")} href={hrefFor(IMPORT_WIZARD_PATH)} />
-        <Button label={t("tx.empty.add")} onClick={onAdd} />
-      </div>
+      <p className="ws-muted">{t(draft ? "tx.empty.draftBody" : "tx.empty.body")}</p>
+      {draft ? null : (
+        <>
+          <div className="app-page-actions">
+            {/* One primary action per screen (CMP-01 AC1): «Додати дані з файлів», then «Додати вручну». */}
+            <Button
+              variant="primary"
+              icon="upload"
+              label={t("action.importStatement")}
+              href={hrefFor(IMPORT_WIZARD_PATH)}
+            />
+            <Button label={t("tx.empty.add")} onClick={onAdd} />
+          </div>
+          <p className="ws-muted">{t("tx.empty.formats")}</p>
+        </>
+      )}
     </section>
   );
 }

@@ -170,7 +170,7 @@ describe("FIN-12@PoC d) the «…» menu of S-053", () => {
     expect(screen.getByRole("menuitem", { name: "Налаштування рахунку" }).getAttribute("href")).toMatch(
       /\/settings$/,
     );
-    expect(within(actions as HTMLElement).getByRole("link", { name: "Імпортувати виписку" })).toBeTruthy();
+    expect(within(actions as HTMLElement).getByRole("link", { name: "Додати дані з файлів" })).toBeTruthy();
   });
 
   it("GRID-02@PoC FR 15: «Оновити залишок», «Об’єднати з іншим рахунком», then «Закрити рахунок» last, dangerous, after a separator", async () => {

@@ -153,7 +153,7 @@ describe("FIN-01@PoC FR 23: header and list toolbar of «Рахунки»", () =
     open();
     await screen.findByText("Євро");
     const head = document.querySelector(".accounts-head")!;
-    expect(within(head as HTMLElement).getByRole("link", { name: "Імпортувати виписку" })).toBeTruthy();
+    expect(within(head as HTMLElement).getByRole("link", { name: "Додати дані з файлів" })).toBeTruthy();
     const add = within(head as HTMLElement).getByRole("button", { name: "Додати рахунок" });
     expect(add.className).toContain("ws-button-primary");
     expect(within(head as HTMLElement).getAllByRole("button")).toHaveLength(1);

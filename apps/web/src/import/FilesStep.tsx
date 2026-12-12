@@ -10,16 +10,18 @@ import {
   Select,
   Skeleton,
   Stepper,
+  WizardBar,
+  buildStepRow,
   type BadgeTone,
 } from "@willowsum/ui";
 import { OriginalPane } from "./OriginalPane.tsx";
 import { NewAccountDialog } from "../accounts/NewAccountDialog.tsx";
 import { WithSpaceToday } from "../space/today.tsx";
 import {
-  childPath,
   historyReviewPath,
   importAccountOf,
   importForAccountPath,
+  IMPORT_WIZARD_PATH,
   importPath,
   rulesPath,
 } from "../routing/routes.ts";
@@ -30,8 +32,8 @@ import {
   choicesOf,
   countsOf,
   nextBlock,
-  rowsText,
   sizeText,
+  transactionsText,
   type Choice,
   type Detected,
   type FileRow,
@@ -86,7 +88,7 @@ function reasonText(t: Translate, locale: string, row: FileRow): string {
 }
 
 export function FilesStep({ batchId, onClose }: { batchId: string | null; onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // FLW-17@PoC FR 3: «Імпортувати виписку» of an account card puts its account in (`?account=<id>`), kept on reload.
   const [preset] = useState(() => importAccountOf(window.location.hash));
   const step = useImportStep(
@@ -107,15 +109,26 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
   const [answered, setAnswered] = useState(0);
   const [choice, setChoice] = useState<"rules" | "statement" | null>(null);
   const [saving, setSaving] = useState(false);
+  const [removeFailed, setRemoveFailed] = useState(false);
   const groupId = useId();
 
-  const steps = [
-    { label: t("import.step.files"), state: "current" as const },
-    { label: t("import.step.review"), state: "unavailable" as const },
-    { label: t("import.step.result"), state: "unavailable" as const },
-  ];
+  // CMP-14@main-flows «Крок, якого може не бути»: the row is built once from the steps that exist. «Рахунки» and
+  // «Категорії» (G14, G15) join it when their screens exist; until then the account is still chosen on each file's card.
+  const row = buildStepRow([
+    { id: "files", label: t("import.step.files"), exists: true },
+    { id: "accounts", label: t("import.step.accounts"), exists: false },
+    { id: "categories", label: t("import.step.categories"), exists: false },
+    { id: "review", label: t("import.step.review"), exists: true },
+    { id: "result", label: t("import.step.result"), exists: true },
+  ]);
+  const steps = row.map((r) => ({
+    label: r.label,
+    state: r.id === "files" ? ("current" as const) : ("unavailable" as const),
+  }));
+  const nextStep = row[1]?.label ?? "";
   const head = (
     <Stepper
+      size="page"
       steps={steps}
       label={t("import.steps.label")}
       onSelect={() => {
@@ -165,19 +178,6 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
         />
       </div>
     );
-  if (accounts.accounts.length === 0)
-    return (
-      <div className="imp">
-        {head}
-        <EmptyState
-          icon="accounts"
-          title={t("import.noAccounts.title")}
-          text={t("import.noAccounts.text")}
-          primary={{ label: t("import.noAccounts.action"), href: hrefFor(childPath("newAccount")) }}
-        />
-      </div>
-    );
-
   const choices = choicesOf(accounts.accounts);
   const byId = new Map(choices.map((c) => [c.id, c]));
   const counts = countsOf(rows);
@@ -205,15 +205,23 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
     setDragging(false);
     take(e.dataTransfer.files);
   };
-  const leave = async () => {
+  // IMP-01@main-flows FR 7: «Почати заново» closes the draft without writing anything (the batch is «скасовано») and
+  // opens an empty step; «Видалити чернетку» removes the unapplied batch with its originals and leaves the wizard.
+  const restart = async () => {
     await step.cancel();
-    onClose();
+    window.location.replace(hrefFor(IMPORT_WIZARD_PATH));
+  };
+  const remove = async () => {
+    setRemoveFailed(false);
+    if (await step.remove()) onClose();
+    else setRemoveFailed(true);
   };
 
   return (
     <div className="imp">
       {head}
-      <p className="imp-intro ws-muted">{t("import.intro")}</p>
+      <h2 className="imp-title ws-text-heading-3">{t("import.files.title", { count: rows.length })}</h2>
+      <p className="imp-intro ws-muted">{t("import.files.text")}</p>
 
       <div
         className="imp-drop"
@@ -228,7 +236,11 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
         <span className="imp-drop-icon" aria-hidden="true">
           <Icon name="upload" size={24} />
         </span>
-        <p className="imp-drop-title">{dragging ? t("import.drop.release") : t("import.drop.title")}</p>
+        <p className="imp-drop-title">
+          {dragging
+            ? t("import.drop.release")
+            : t(rows.length > 0 ? "import.drop.more" : "import.drop.title")}
+        </p>
         <p className="imp-drop-formats ws-muted">{t("import.drop.formats")}</p>
         <input
           ref={picker}
@@ -240,7 +252,10 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
           aria-label={t("import.drop.label")}
           onChange={(e) => take(e.target.files)}
         />
-        <Button label={t("import.drop.choose")} onClick={() => picker.current?.click()} />
+        <Button
+          label={t(rows.length > 0 ? "import.drop.chooseMore" : "import.drop.choose")}
+          onClick={() => picker.current?.click()}
+        />
       </div>
 
       {step.refreshFailed ? (
@@ -325,34 +340,41 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
         </section>
       ) : null}
 
-      <footer className="imp-footer">
-        <Button label={t("import.footer.cancel")} onClick={() => void leave()} />
-        <span className="imp-spacer" />
-        {rows.length > 0 ? (
-          <span className="imp-summary ws-muted" role="status">
-            {t("import.footer.summary", {
-              ready: counts.ready,
-              parsing: counts.parsing,
-              action: counts.action,
-              failed: counts.failed,
-            })}
-          </span>
-        ) : null}
-        {block === null && batchId ? (
+      {batchId ? (
+        <div className="imp-draft-actions">
           <Button
-            label={t("import.footer.next")}
-            variant="primary"
-            href={hrefFor(importPath(batchId, "review"))}
+            size="sm"
+            variant="quiet"
+            label={t("import.draft.restart")}
+            onClick={() => void restart()}
           />
-        ) : (
-          <Button
-            label={t("import.footer.next")}
-            variant="primary"
-            disabled
-            disabledReason={t(NEXT_REASON[block ?? "busy"])}
-          />
-        )}
-      </footer>
+          <Button size="sm" variant="quiet" label={t("import.draft.delete")} onClick={() => void remove()} />
+          {removeFailed ? (
+            <span role="alert" className="ws-muted">
+              {t("import.draft.deleteFailed")}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {/* IMP-08@main-flows FR 5, SCR-02: no «Назад» on the first step; the status line counts the files by state. */}
+      <WizardBar
+        status={
+          rows.length > 0
+            ? t("import.footer.status", {
+                ready: counts.ready,
+                action: counts.action,
+                parsing: counts.parsing,
+              })
+            : ""
+        }
+        primary={{
+          label: t("import.footer.nextTo", { step: nextStep.toLocaleLowerCase(locale) }),
+          onClick: () => batchId && window.location.assign(hrefFor(importPath(batchId, "review"))),
+          disabled: block !== null || !batchId,
+          reason: t(NEXT_REASON[block ?? "busy"]),
+        }}
+      />
 
       {asked ? (
         <Dialog
@@ -460,9 +482,13 @@ interface LineProps {
 function FileLine(p: LineProps) {
   const { t, locale } = useI18n();
   const { row } = p;
+  // IMP-08@main-flows FR 3: «що ми знайшли» — the type of data, the account the file names, the transactions.
+  const tail = maskTail(row.detected?.mask);
   const meta = [
+    row.kind ? t(row.kind === "statement" ? "import.card.statement" : "import.card.table") : null,
+    row.kind === "statement" && tail ? t("import.card.card", { tail }) : null,
+    row.rowCount !== null ? transactionsText(t, locale, row.rowCount) : null,
     row.sizeBytes !== null ? sizeText(t, locale, row.sizeBytes) : null,
-    row.rowCount !== null ? rowsText(t, locale, row.rowCount) : null,
   ].filter((x): x is string => x !== null);
   const refused = row.phase === "rejected" || row.phase === "failed" || row.phase === "network";
   const busy = row.phase === "uploading" || row.phase === "parsing";
