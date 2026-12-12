@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-12T09:12:25.917Z",
-  "sha": "a517e9fb9c806d2ec89a048e1fba2689decff84d",
+  "generatedAt": "2026-12-12T09:18:46.645Z",
+  "sha": "224706d5333ec64d62236f7ab4e1291ecf9c1522",
   "releases": [
     {
       "release": "PoC",
@@ -32,7 +32,7 @@
         "total": 133
       },
       "AC": {
-        "covered": 0,
+        "covered": 10,
         "total": 192
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 7
       },
       "items": {
-        "covered": 0,
+        "covered": 10,
         "total": 332
       }
     },
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2664,
-    "mentions": 13487
+    "covered": 2674,
+    "mentions": 13516
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1226,14 +1226,24 @@
     "CMP-25:e420badbc39edc0f",
     "CMP-26:06a8b34c00f47eb4",
     "CMP-26:259f5ccdb19dd371",
+    "CMP-26:29a756d5f74c9c96",
     "CMP-26:2a54c985fed7b27d",
+    "CMP-26:42a5903313fe4c86",
     "CMP-26:5a7ef65454f40368",
     "CMP-26:647b131f5bf9160b",
     "CMP-26:652426832f917d3c",
+    "CMP-26:978a111d145161ef",
+    "CMP-26:9cf08028b28b5691",
     "CMP-26:9f8819a7a4c62fa1",
+    "CMP-26:a077d1ff745efd84",
+    "CMP-26:a6307688b73f23d7",
     "CMP-26:c0abe1ab03f8fb3f",
+    "CMP-26:cb640a06e7379158",
     "CMP-26:d1db1f54d4a93e2c",
     "CMP-26:dad5fde30ea08cc4",
+    "CMP-26:e5bd9922d9c8062b",
+    "CMP-26:e866718e4003c7b4",
+    "CMP-26:f1a4b7bb443706da",
     "CMP-27:797018da69f09972",
     "CMP-27:c5622b94b91f6f27",
     "CMP-27:d17b0fe6d95fb041",
