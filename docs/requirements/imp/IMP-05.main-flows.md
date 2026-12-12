@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: IMP-05@PoC
-- Залежить від: IMP-01@main-flows, IMP-02@PoC
+- Залежить від: IMP-01@main-flows, IMP-02@main-flows
 - Дизайн: Review
 - Спільні правила: П-8, П-17, П-24
 - Сценарії: UC-IMP-11, UC-IMP-13, UC-IMP-14, UC-IMP-17

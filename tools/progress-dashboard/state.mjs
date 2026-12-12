@@ -228,7 +228,9 @@ const recTo = cost.recordedUntil ? Date.parse(cost.recordedUntil) : +now;
 const cap = L.limitCapacity(sessions, snaps.filter((x) => Date.parse(x.at) <= recTo));
 const usedRec = L.usdBetween(sessions, +lastReset, recTo);
 const rate = cost.usdPerDay7 / DAY;
-const usedEst = usedRec + rate * Math.max(0, +now - Math.max(recTo, +lastReset));
+// Not below the latest reading of this week: the session record lags behind what Claude shows.
+const readUsd = cap && Date.parse(limit.at) > +lastReset ? cap * limit.weeklyUsedPct / 100 : 0;
+const usedEst = Math.max(readUsd, usedRec + rate * Math.max(0, +now - Math.max(recTo, +lastReset)));
 const exhaustAt = cap && usedEst < cap ? +now + (cap - usedEst) / rate : cap ? +now : null;
 const wkPrice = spend.weeks.filter((w) => !w.current && w.perSp).slice(1).map((w) => w.perSp).sort((x, y) => x - y);
 const medP = wkPrice.length ? wkPrice[Math.floor(wkPrice.length / 2)] : null;

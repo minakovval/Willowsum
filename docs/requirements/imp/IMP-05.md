@@ -28,7 +28,7 @@
 - [MVP] Розширює: IMP-05@main-flows
 - [MVP] Залежить від: IMP-01@MVP, IMP-02@MVP
 - [main-flows] Розширює: IMP-05@PoC
-- [main-flows] Залежить від: IMP-01@main-flows, IMP-02@PoC
+- [main-flows] Залежить від: IMP-01@main-flows, IMP-02@main-flows
 - [main-flows] Дизайн: Review
 - [PoC–MVP] Дизайн: S-171
 - [лише PoC] Спільні правила: П-8, П-17, П-24, П-25, П-26
