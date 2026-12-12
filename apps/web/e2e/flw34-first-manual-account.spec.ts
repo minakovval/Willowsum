@@ -2,9 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { World } from "./world.ts";
 
 /**
- * FLW-34@PoC AC4 end to end (wave 2, row 148; the owner's decision 2026-12-03, point 3): the first manual account
- * «Гаманець» of the type «Готівка» with a balance of 800 € is saved in the form «Новий рахунок» — with no budget in the
- * space the creation of the budget opens (from scratch: the step «Вести вручну» does not exist), with a budget the person
+ * FIN-01@main-flows AC2 end to end (owner decision 2026-12-11, П-18): the first manual account «Гаманець» of the type
+ * «Готівка» with a balance of 800 € is saved in the form «Новий рахунок»; with or without a budget in the space the person
  * returns to the list «Рахунки». The real API and a real browser at 1280 px; synthetic data only.
  */
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -28,7 +27,7 @@ async function addWallet(page: Page): Promise<void> {
   expect((await saved).status()).toBe(201);
 }
 
-test("FLW-34@PoC AC4: a first manual account with 800 € and no budget in the space — «Гаманець» is created and the creation of the budget opens, from scratch", async ({
+test("FLW-34@PoC AC 4, FIN-01@main-flows AC2: a first manual account with 800 € and no budget in the space — «Гаманець» is created and the list «Рахунки» opens, not the creation of the budget", async ({
   browser,
 }) => {
   test.setTimeout(120_000);
@@ -52,16 +51,16 @@ test("FLW-34@PoC AC4: a first manual account with 800 € and no budget in the s
     expect(accounts[0]!.currencies[0]).toMatchObject({ currency: "EUR" });
     expect(accounts[0]!.currencies[0]!.amount.amount).toMatch(/^800(\.0+)?$/);
 
-    // The budget does not exist yet, so its creation opens — «Почати з нуля», with no step «Вести вручну».
-    await expect(p).toHaveURL(/#\/planning\/budget/);
-    await expect(p.getByRole("radio", { name: /^Почати з нуля/ })).toBeVisible();
-    await expect(p.getByText("Вести вручну")).toHaveCount(0);
+    // The budget does not exist yet, and its creation does not open (owner decision 2026-12-11, П-18).
+    await expect(p).toHaveURL(/#\/money\/accounts$/);
+    await expect(p.getByText("Гаманець").first()).toBeVisible();
+    expect((await world.api<{ budget: unknown }>("GET", "/v1/budget")).budget).toBeNull();
   } finally {
     await world.close();
   }
 });
 
-test("FLW-34@PoC AC4: the same account in a space that already has a budget — back to the list «Рахунки»", async ({
+test("FIN-01@main-flows FR 1: the same account in a space that already has a budget — back to the list «Рахунки»", async ({
   browser,
 }) => {
   test.setTimeout(120_000);

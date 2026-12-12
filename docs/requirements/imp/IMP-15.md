@@ -35,7 +35,7 @@
 - [MVP] Спільні правила: —
 - Сценарії: UC-IMP-06, UC-IMP-30
 - Модуль: import-sessions, file-parsers
-- Перевіряється: —
+- Перевіряється: apps/api/src/modules/file-parsers/domain/imp15-multi-account.test.ts, apps/api/src/modules/file-parsers/application/imp15-workbook-accounts.test.ts
 
 [main-flows] **Мета.** Як користувач, я хочу імпортувати виписку, що містить кілька рахунків або карток, щоб не ділити її вручну.
 [MVP] **Мета.** Як учасник, я хочу імпортувати виписку, що містить кілька рахунків або карток, щоб не ділити її вручну.

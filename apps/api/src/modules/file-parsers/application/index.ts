@@ -16,3 +16,5 @@ export {
   type TableWindowRequest,
 } from "./table-window.ts";
 export type { OriginalPage, OriginalRow } from "./original-rows.ts";
+export { workbookAccounts } from "./workbook-accounts.ts";
+export type { WorkbookAccounts } from "./workbook-accounts.ts";

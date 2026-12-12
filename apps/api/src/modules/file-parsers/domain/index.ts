@@ -150,3 +150,30 @@ export type {
   RuleWarning,
   RuleWarningCode,
 } from "./rules.ts";
+export {
+  ACCOUNT_SOURCES,
+  accountKey,
+  accountLabel,
+  detectBlocks,
+  detectSheetAccounts,
+  detectWide,
+  findAccountColumn,
+  inferHints,
+  isPeriodName,
+  MULTI_ACCOUNT_LIMITS,
+  normalizeAmount,
+  planSheets,
+  splitByAccountColumn,
+  wideEntries,
+} from "./multi-account.ts";
+export type {
+  AccountColumn,
+  AccountSlice,
+  AccountSource,
+  ReadHints,
+  SheetAccounts,
+  SheetInput,
+  SheetPlan,
+  SheetSkipReason,
+  WideEntry,
+} from "./multi-account.ts";

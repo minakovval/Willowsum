@@ -116,6 +116,20 @@ export { ConfirmDialog } from "./dialog/ConfirmDialog.tsx";
 export type { ConfirmDialogProps, ConfirmWord } from "./dialog/ConfirmDialog.tsx";
 export { Stepper } from "./stepper/Stepper.tsx";
 export type { StepperProps, StepperStep, StepState } from "./stepper/Stepper.tsx";
+export { StepMarker } from "./stepper/StepMarker.tsx";
+export type { StepMarkerProps, StepMarkerState } from "./stepper/StepMarker.tsx";
+export { WizardBar } from "./wizard/WizardBar.tsx";
+export type { WizardBarAction, WizardBarProps } from "./wizard/WizardBar.tsx";
+export {
+  buildStepRow,
+  diffStepRow,
+  finishActionStep,
+  finishBlocked,
+  reconcileDecisions,
+} from "./wizard/wizardSteps.ts";
+export type { ReconcileResult, StepRowDiff } from "./wizard/wizardSteps.ts";
+export { DecisionList } from "./decisions/DecisionList.tsx";
+export type { DecisionItem, DecisionListProps } from "./decisions/DecisionList.tsx";
 export { AmountField, Field } from "./field/Field.tsx";
 export { currencyPlaces } from "./field/amount.ts";
 export { DateField } from "./field/DateField.tsx";

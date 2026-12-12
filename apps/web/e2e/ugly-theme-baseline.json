@@ -78,6 +78,7 @@
     "figure.gallery-status__case > div.gallery-status__grid > div.ws-card|padding-*",
     "li > div.ws-progress > span.ws-visually-hidden|margin-*",
     "li.gallery-swatch > span.gallery-swatch-text > span.ws-muted.ws-tabular|color",
+    "li.ws-decision-row > span.ws-decision-body > span.ws-visually-hidden|margin-*",
     "li.ws-stepper-item > button.ws-stepper-step > span.ws-visually-hidden|margin-*",
     "li.ws-stepper-item > span.ws-stepper-step > span.ws-visually-hidden|margin-*",
     "main.gallery > section.gallery-section > div.gallery-filter-bar.ws-card|padding-*",

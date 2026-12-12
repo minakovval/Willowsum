@@ -1,5 +1,5 @@
 import { formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Icon } from "../icons/Icon.tsx";
+import { StepMarker, type StepMarkerState } from "./StepMarker.tsx";
 
 /**
  * The state of one step (CMP-14@PoC «Стани», CMP-21@PoC «Індикатор кроків»): `current`; `done` — passed, opens
@@ -12,6 +12,10 @@ export type StepState = "current" | "done" | "available" | "unavailable" | "erro
 export interface StepperStep {
   label: string;
   state: StepState;
+  /** `new` on an `error` step: new subjects appeared after a return to an earlier step; the name says «є нове» (CMP-14@main-flows). */
+  reason?: "new" | undefined;
+  /** A passed step after which the action is done (a bank connected, an import applied): shown passed, not pressable. */
+  locked?: boolean | undefined;
 }
 
 export interface StepperProps {
@@ -46,27 +50,26 @@ export function Stepper({ steps, label, onSelect, size = "dialog" }: StepperProp
     <ol className="ws-stepper" data-size={size} aria-label={label ?? t("stepper.form")}>
       {steps.map((step, i) => {
         const number = formatNumber(locale, String(i + 1));
-        const name = t(NAME[step.state], { number, step: step.label });
-        const marker =
-          step.state === "done" ? (
-            <Icon name="check" size={16} />
-          ) : step.state === "error" ? (
-            t("stepper.marker.error")
-          ) : (
-            number
-          );
+        const name = t(
+          step.state === "error" && step.reason === "new" ? "stepper.step.new" : NAME[step.state],
+          {
+            number,
+            step: step.label,
+          },
+        );
+        const markerState: StepMarkerState =
+          step.state === "available" || step.state === "unavailable" ? "pending" : step.state;
         const body = (
           <>
-            <span className="ws-stepper-mark" aria-hidden="true">
-              {marker}
-            </span>
+            <StepMarker state={markerState} number={number} size={size} className="ws-stepper-mark" />
             <span className="ws-stepper-label" aria-hidden="true">
               {step.label}
             </span>
             <span className="ws-visually-hidden">{name}</span>
           </>
         );
-        const pressable = step.state === "done" || step.state === "available" || step.state === "error";
+        const pressable =
+          !step.locked && (step.state === "done" || step.state === "available" || step.state === "error");
         return (
           <li key={i} className="ws-stepper-item">
             {i > 0 ? <span className="ws-stepper-dash" aria-hidden="true" /> : null}

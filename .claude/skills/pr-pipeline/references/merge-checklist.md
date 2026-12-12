@@ -12,7 +12,7 @@ Read when you are about to merge. The merge conditions and approvals themselves:
      are completed, then prints one line per condition and `READY` / `NOT READY` per PR. Every check run must be
      `success` or `skipped` (a head with no check runs yet counts as not finished). Without `--wait` the script
      checks once; it also reports the conditions below on the current head (verdicts, `owner-decision` line,
-     `mergeable_state`, sync check, size rule of AGENTS.md step 5 without `size-exception`, a third «Changes requested» round
+     `mergeable_state`, sync check, size rule of AGENTS.md step 5 without `size-exception` (put via the app: the owner-decision line in the body), a third «Changes requested» round
      of one kind: after it the PR is closed and the work is redone in smaller parts, no exception) and lists the comments since the last review; `READY` is not the merge itself: the lead still
      applies the rules in this file;
    - **The merge itself**, once the rules below hold: `node tools/pr-rules/automerge.mjs <PR> [--worktree <path>]
