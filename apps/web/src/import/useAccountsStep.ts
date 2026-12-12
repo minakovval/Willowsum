@@ -14,6 +14,8 @@ import {
 } from "./accountsModel.ts";
 import { failureOf, type Failure } from "./useReviewStep.ts";
 
+const MAX_DECISIONS = 200;
+
 type Failed = Exclude<Outcome<unknown>, { ok: true }>;
 
 /** Why «Створити рахунок» is not offered: 403 — the flag `accounts.manual` is off (or no right), 402 — the plan lacks it. */
@@ -79,17 +81,27 @@ export function useAccountsStep(batchId: string) {
           return c ? decisionsOf(r, c, all) : [];
         });
         if (decisions.length === 0) return true;
-        const out = await saveAccountDecisions(api, batchId, decisions.slice(0, 200));
-        if (!alive.current) return false;
-        if (out.ok) {
+        // The API takes up to 200 decisions a request: all of them go, in batches.
+        let refused: Failed | null = null;
+        for (let i = 0; i < decisions.length; i += MAX_DECISIONS) {
+          const chunk = decisions.slice(i, i + MAX_DECISIONS);
+          const out = await saveAccountDecisions(api, batchId, chunk);
+          if (!alive.current) return false;
+          if (!out.ok) {
+            const why = blockOf(out);
+            if (!why || !chunk.some((d) => d.action === "create")) {
+              setSaveFailed(true);
+              return false;
+            }
+            refused = out;
+            break;
+          }
+        }
+        if (!refused) {
           setSaveFailed(false);
           return true;
         }
-        const why = blockOf(out);
-        if (!why || !decisions.some((d) => d.action === "create")) {
-          setSaveFailed(true);
-          return false;
-        }
+        const why = blockOf(refused);
         setBlock(why);
         // The rows that had «Створити рахунок» have no choice now: the person picks another one.
         setChoices((old) => {

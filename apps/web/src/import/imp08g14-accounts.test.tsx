@@ -117,7 +117,7 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     ]);
     expect(names[1]).toContain("колонка рахунку · EUR");
     const first = body().getAllByRole("row")[1]!;
-    expect(within(first).getAllByRole("cell")[1]!.textContent).toContain("1420");
+    expect(within(first).getAllByRole("cell")[1]!.textContent).toMatch(/1\s420/);
     const options = within(within(first).getByRole("combobox", { name: /Що зробити з рахунком Моно чорна/ }))
       .getAllByRole("option")
       .map((o) => o.textContent);
@@ -196,6 +196,15 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     expect(screen.getByText("Нових рахунків не буде")).toBeTruthy();
   });
 
+  it("IMP-08@main-flows FR 7: the account of the file that matches an open one gets «Це мій наявний», the rest «Створити рахунок»", async () => {
+    const rows = [row(null, "··4417", 5, { source: "statement" }), row("a1", "Нова картка", 3)];
+    const { client } = api(rows, {}, [account(ACC1, "Моно чорна", "4417")]);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    const values = (body().getAllByRole("combobox") as HTMLSelectElement[]).map((c) => c.value);
+    expect(values).toEqual(["existing", ACC1, "create"]);
+  });
+
   it("IMP-08@main-flows AC30: a statement of Revolut in EUR with a card ··5678, the space has other accounts — «Створити рахунок» with the data of the file and no form", async () => {
     const rows = [row(null, "··5678", null, { source: "statement", currency: "EUR" })];
     const { client, calls } = api(rows, {}, [account(ACC1, "Monobank Чорна", "1234")]);
@@ -226,6 +235,9 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     await waitFor(() => expect(decisions(calls)).toHaveLength(4));
     const writes = calls.filter((c) => c.method !== "GET");
     expect(writes.every((c) => c.path === `/v1/import/batches/${BATCH}/decisions`)).toBe(true);
+    // The criterion's action: «×» closes the wizard, and still nothing is created or applied.
+    fireEvent.click(screen.getByRole("button", { name: "Закрити" }));
+    await waitFor(() => expect(window.location.hash).not.toBe(at));
     expect(
       calls.some((c) => c.path.endsWith("/apply") || (c.path === "/v1/accounts" && c.method === "POST")),
     ).toBe(false);
@@ -263,6 +275,31 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
       action: "skip",
     });
     expect(nextClosed()).toBe(false);
+  });
+
+  it("IMP-08@main-flows FR 8: more than 200 decisions are all saved, 200 a request, none dropped", async () => {
+    const many = Array.from({ length: 450 }, (_, i) => row(`v${i}`, `Рахунок ${i}`, 1000 - i));
+    const { client, calls } = api(many);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    await waitFor(() => expect(decisions(calls)).toHaveLength(450));
+    const sizes = calls
+      .filter((c) => c.method === "POST" && c.path.endsWith("/decisions"))
+      .map((c) => (c.body as { decisions: unknown[] }).decisions.length);
+    expect(sizes).toEqual([200, 200, 50]);
+    expect(new Set(decisions(calls).map((d) => d.account)).size).toBe(450);
+  });
+
+  it("IMP-08@main-flows FR 6: counts use the locale's number format — «1 420» in the row, «1 200» in the status", async () => {
+    const rows = [
+      ...Array.from({ length: 1200 }, (_, i) => row(`v${i}`, `Рахунок ${i}`, 2)),
+      row("big", "Велика", 1420),
+    ];
+    const { client } = api(rows);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    expect(screen.getByText(/Буде створено рахунків: 1\s201/)).toBeTruthy();
+    expect(screen.getAllByText(/^1\s420$/).length).toBeGreaterThan(0);
   });
 
   it("IMP-08@main-flows FR 8: the owner's decision of 2026-12-12 — a 403 (the flag is off) turns «Створити рахунок» off and says so, the rows wait for a choice", async () => {
@@ -329,7 +366,15 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     expect(nextClosed()).toBe(false);
   });
 
-  it("IMP-08@main-flows FR 5: «Назад» goes to the files, «Далі» to the check", async () => {
+  it("IMP-08@main-flows FR 5: «Назад» goes back to the files", async () => {
+    const { client } = api(SIX.slice(0, 1));
+    renderAt(at, client);
+    await screen.findByText("Буде створено рахунків: 1");
+    fireEvent.click(screen.getByRole("button", { name: "Назад" }));
+    await waitFor(() => expect(window.location.hash).toBe(`#${importPath(BATCH)}`));
+  });
+
+  it("IMP-08@main-flows FR 5: «Далі» goes to the check", async () => {
     const { client } = api(SIX.slice(0, 1));
     renderAt(at, client);
     await screen.findByText("Буде створено рахунків: 1");

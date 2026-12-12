@@ -1,4 +1,4 @@
-import { formatDate, useI18n, type MessageKey } from "@willowsum/i18n";
+import { formatDate, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
 import {
   Banner,
   Button,
@@ -146,7 +146,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
         ),
         count: (
           <span className="imp-acc-count">
-            <span>{s.rowCount === null ? "—" : String(s.rowCount)}</span>
+            <span>{s.rowCount === null ? "—" : formatNumber(locale, String(s.rowCount))}</span>
             {period ? <span className="imp-note">{period}</span> : null}
           </span>
         ),
@@ -268,7 +268,11 @@ export function AccountsStep({ batchId }: { batchId: string }) {
 
       <WizardBar
         onBack={back}
-        status={made > 0 ? t("importAccounts.status", { count: made }) : t("importAccounts.status.none")}
+        status={
+          made > 0
+            ? t("importAccounts.status", { count: formatNumber(locale, String(made)) })
+            : t("importAccounts.status.none")
+        }
         primary={{
           label: t("import.footer.nextTo", { step: (row[2]?.label ?? "").toLocaleLowerCase(locale) }),
           onClick: () => window.location.assign(hrefFor(importPath(batchId, "review"))),
