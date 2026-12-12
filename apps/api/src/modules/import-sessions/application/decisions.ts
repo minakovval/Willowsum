@@ -28,6 +28,7 @@ import {
   type Readiness,
 } from "./review.ts";
 import { ACCOUNT_MATCHES, type BatchState } from "../domain/index.ts";
+import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
 import { MAX_FILE_ACCOUNTS, TooManyFileAccounts } from "../domain/parse.ts";
 
 /**
@@ -144,9 +145,14 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
   // letters only (every code in the kernel's registry is), so no run of digits from a card or an IBAN passes.
   const code = (value: string) => (/^[A-Z]{3,10}(?:, [A-Z]{3,10}){0,7}$/.test(value) ? value : masked(value));
   const bank = checks.detected?.bank !== undefined ? bankName(checks.detected.bank) : null;
-  const { userColumns, accounts, sheets, ...rest } = checks;
+  const { userColumns, accounts, sheets, accountBalances, ...rest } = checks as FileChecks;
+  const own = fileAccountsOf(accounts);
   return {
     ...rest,
+    // IMP-15 FR 4: each account's reconciliation, for the accounts the file really has.
+    ...(own.accounts
+      ? accountBalancesOf(accountBalances, new Set(own.accounts.accounts.map((a) => a.key)))
+      : {}),
     account: {
       ...checks.account,
       reasons: checks.account.reasons.map((r) =>
@@ -183,7 +189,7 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
     // BUD-21 FR 2 (row 243): the worker's answer is not trusted — column numbers and roles only, at most one per column.
     ...userColumnsOf(userColumns),
     // IMP-15 FR 1, FR 2: the same for the accounts the worker found in a file.
-    ...fileAccountsOf(accounts),
+    ...own,
     // IMP-15 FR 8: the same for the notes on skipped sheets.
     ...sheetNotesOf(sheets),
   };

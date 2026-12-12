@@ -20,6 +20,7 @@ import {
   type BatchHandOff,
   type Handed,
 } from "./batches.ts";
+import { withAccountBalances } from "./account-balances.ts";
 import { TooManyFileAccounts } from "../domain/parse.ts";
 import { maskedChecks, recordChecks } from "./decisions.ts";
 import {
@@ -437,7 +438,7 @@ async function checksOf(ctx: ReparseContext, parsed: StatementParse) {
   const match = ctx.ports.candidates
     ? accountFor(checkedDetected(parsed.checks, institutions), await ctx.ports.candidates(ctx.householdId))
     : null;
-  return withMatch(parsed.checks, institutions, match);
+  return withAccountBalances(withMatch(parsed.checks, institutions, match), parsed.events.events);
 }
 
 const filesWith = (reviews: readonly FileReview[], review: FileReview) =>

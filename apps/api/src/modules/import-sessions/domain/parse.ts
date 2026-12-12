@@ -98,9 +98,11 @@ export const MAX_FILE_ACCOUNTS = 200;
 /** Thrown at the worker boundary when a file reports more than {@link MAX_FILE_ACCOUNTS} accounts. */
 export class TooManyFileAccounts extends Error {
   readonly code = "TOO_MANY_ACCOUNTS";
-  constructor(readonly count: number) {
+  readonly count: number;
+  constructor(count: number) {
     super(`A file has ${count} accounts, at most ${MAX_FILE_ACCOUNTS}`);
     this.name = "TooManyFileAccounts";
+    this.count = count;
   }
 }
 

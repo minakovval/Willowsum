@@ -37,6 +37,7 @@ import {
   type Handed,
 } from "./batches.ts";
 import { readCorrectedErrorFile } from "../domain/error-file-profile.ts";
+import { withAccountBalances } from "./account-balances.ts";
 import { TooManyFileAccounts } from "../domain/parse.ts";
 import { maskedChecks, recordChecks, type ReviewBatchesTx } from "./decisions.ts";
 import type { FileReview } from "./review.ts";
@@ -501,7 +502,7 @@ export async function runParse(
       currency: account && account.currencies.length === 1 ? account.currencies[0]! : null,
     },
     suggestedAccountId: suggested,
-    checks: withMatch(parsed.checks, institutions, match),
+    checks: withAccountBalances(withMatch(parsed.checks, institutions, match), parsed.events.events),
   });
   handOffs.push(...recorded.handOffs);
   handOffs.push(...(await finishBatch(deps, tx, job.batchId, parse.requestedBy)));

@@ -47822,6 +47822,41 @@
                                               "keep"
                                             ]
                                           }
+                                        },
+                                        "accounts": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "key": {
+                                                "type": "string"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              },
+                                              "difference": {
+                                                "type": "string"
+                                              },
+                                              "row": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              },
+                                              "breaks": {
+                                                "type": "integer",
+                                                "minimum": -9007199254740991,
+                                                "maximum": 9007199254740991
+                                              }
+                                            },
+                                            "required": [
+                                              "key",
+                                              "name",
+                                              "difference",
+                                              "row",
+                                              "breaks"
+                                            ],
+                                            "additionalProperties": false
+                                          }
                                         }
                                       },
                                       "required": [
@@ -48710,6 +48745,41 @@
                                                 "keep"
                                               ]
                                             }
+                                          },
+                                          "accounts": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "key": {
+                                                  "type": "string"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                },
+                                                "difference": {
+                                                  "type": "string"
+                                                },
+                                                "row": {
+                                                  "type": "integer",
+                                                  "minimum": -9007199254740991,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                "breaks": {
+                                                  "type": "integer",
+                                                  "minimum": -9007199254740991,
+                                                  "maximum": 9007199254740991
+                                                }
+                                              },
+                                              "required": [
+                                                "key",
+                                                "name",
+                                                "difference",
+                                                "row",
+                                                "breaks"
+                                              ],
+                                              "additionalProperties": false
+                                            }
                                           }
                                         },
                                         "required": [
@@ -48830,6 +48900,41 @@
                                                 "update",
                                                 "keep"
                                               ]
+                                            }
+                                          },
+                                          "accounts": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "key": {
+                                                  "type": "string"
+                                                },
+                                                "name": {
+                                                  "type": "string"
+                                                },
+                                                "difference": {
+                                                  "type": "string"
+                                                },
+                                                "row": {
+                                                  "type": "integer",
+                                                  "minimum": -9007199254740991,
+                                                  "maximum": 9007199254740991
+                                                },
+                                                "breaks": {
+                                                  "type": "integer",
+                                                  "minimum": -9007199254740991,
+                                                  "maximum": 9007199254740991
+                                                }
+                                              },
+                                              "required": [
+                                                "key",
+                                                "name",
+                                                "difference",
+                                                "row",
+                                                "breaks"
+                                              ],
+                                              "additionalProperties": false
                                             }
                                           }
                                         },
