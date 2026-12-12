@@ -332,6 +332,13 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 `apply.accounts` (`accounts.createFileAccountCreation`; джерело `import`, без залишку; повтор або паралельне застосування знаходить
 той самий id і нічого не дублює). Відмова модуля рахунків (`invalid`, `duplicate`) — `IMPORT_ROWS_REFUSED` (`account-invalid` /
 `account-duplicate`, шлях `files[<файл>].accounts[<ключ>]`), рядки партії не записано й рішення можна змінити; рахунки, створені до відмови, лишаються (повтор знаходить їх за id).
+Залишок на сьогодні (IMP-08@main-flows FR 8, FIN-01@main-flows FR 2; G3 частина 2): рішення `file-account` (`create`, `existing`) може нести `balances`
+(валюта + точний текст суми, до 10; `ACCOUNT_BALANCE_INVALID` — повтор валюти, невідома валюта, зайві знаки, не число). Після запису рядків і до `finish`
+`applyBatch` викликає `apply.accounts.setOpeningBalance` для кожної пари «рахунок, валюта» (`opening-balances.ts`): початковий залишок рахується назад, подію «opening-balance» дублювати не можна
+(та сама сума — нічого не робить); `postings-pending` пробується до 3 разів. Відмова (`not_from_file`, `invalid`, закритий) не зупиняє застосування: лічильники результату
+`balances-set`, `balances-refused`, `balances-pending`, `accounts-without-balance`. Рахунок, створений з рядками кількох валют, створюється з гаманцями (`otherCurrencies`).
+`GET .../accounts` повертає `{accounts, counts}`: у рядку — `balances`, `suggestedBalance` (кінцевий залишок виписки з датою), `mergedRows`, `mergedFrom`, `balanceMissing`.
+Відновлення завислого застосування (`recoverStuckApplications`) залишків не ставить.
 `GET /v1/import/batches/{batchId}/created-accounts` — рахунки, створені партією («створено цим пакетом», до 500; чужий простір і
 обмежений учасник — 404). Країна установи з файлу — `UA` (рішення ведучого). Рядки перевірки (`accountRows`) для ще не створеного
 рахунку не показують рядків до застосування.

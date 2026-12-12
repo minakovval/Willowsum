@@ -197,6 +197,7 @@ describe("IMP-08@main-flows FR 7, FR 8: a file's one account", () => {
       bank: "Монобанк",
       currency: "UAH",
       number: "4417",
+      otherCurrencies: [],
     });
     expect(last4Of("…4417")).toBe("4417");
     expect(last4Of("…17")).toBeNull();

@@ -95,12 +95,13 @@ const rowsOf = (key) => { const w = waveRows.filter((x) => x.rel === key); retur
 const statuses = L.releaseStatus(rels, tags, rowsOf, hasCard);
 const sum = (xs) => xs.reduce((a, w) => a + w.sp, 0);
 
-// ---- runway: open rows of the two newest waves ----
-const lastWaves = waveFiles.slice(-2).map((m) => m[0]);
-const openRows = waveRows.filter((r) => lastWaves.includes(r.file) && !r.closed);
+// ---- runway: open rows of every wave of a release not yet released (waves belong to releases since wave 8, so
+// «the two newest waves» left out the current release, 2026-12-12) ----
+const openRows = waveRows.filter((r) => !r.closed && statuses[rels.findIndex((x) => x.key === r.rel)] !== 'done');
 const freeSp = sum(openRows.filter((r) => !r.needsOwner));
 // Pace (`pace7`, `perDay`, `days`, `paceFrom`) is filled in below, once each merged PR has its actual SP.
-const runway = { freeSp, ownerSp: sum(openRows.filter((r) => r.needsOwner)), waves: lastWaves.map((f) => f.replace(/\.md$/, '')),
+const runway = { freeSp, ownerSp: sum(openRows.filter((r) => r.needsOwner)), waves: [...new Set(openRows.map((r) => r.file.replace(/\.md$/, '')))],
+  rels: L.runwayByRelease(openRows.filter((r) => !r.needsOwner), rels),
   ownerRows: openRows.filter((r) => r.needsOwner).map((r) => ({ file: r.file, row: r.row, title: r.title, sp: r.sp })) };
 
 // ---- current release ----
@@ -215,7 +216,10 @@ for (const r of releases) {
   };
   const spN = L.parseSp(r.sp), itemsN = numOf(r.items);
   const spEst = r.key === 'poc' ? null : spN ?? (itemsN && accRatio ? Math.round((itemsN * accRatio) / 5) * 5 : null);
-  r.est = { items: r.items, sp: spEst, spFromItems: !spN && !!spEst, waves: r.waves, usd: spEst && priceEst ? Math.round((spEst * priceEst) / 10) * 10 : null };
+  // a release with wave rows is measured by its rows: their SP, and what is left of them (owner, 2026-12-12)
+  const plan = dev.length ? sum(dev) : null;
+  r.est = { items: r.items, sp: spEst, spFromItems: !spN && !!spEst, waves: r.waves, usd: spEst && priceEst ? Math.round((spEst * priceEst) / 10) * 10 : null,
+    plan, planLeft: dev.length ? sum(dev.filter((w) => !w.closed)) : null, planUsd: plan && priceEst ? Math.round((plan * priceEst) / 10) * 10 : null };
   r.progress = r.key === current.key && current.spTotal ? current.spDone / current.spTotal : null;
 }
 
@@ -231,7 +235,7 @@ const usedEst = Math.max(readUsd, usedRec + rate * Math.max(0, +now - Math.max(r
 const exhaustAt = cap && usedEst < cap ? +now + (cap - usedEst) / rate : cap ? +now : null;
 const lo = priceSp?.lo ?? null, hi = priceSp?.hi ?? null;
 const ahead = releases.filter((r) => r.status !== 'done' && r.key !== 'poc').map((r) => ({ key: r.key, n: r.n, name: r.name, status: r.status,
-  sp: r.key === current.key ? current.spTotal - current.spDone : r.est.sp, unknown: r.key !== current.key && r.est.sp == null }));
+  ...L.forecastSp(r, current) }));
 const fc = L.limitForecast(ahead, { cap, left: Math.max(0, (cap ?? 0) - usedEst), price: priceEst, lo, hi, nextReset: reset });
 const weeksUse = spend.weeks.map((w) => { const u = split.filter((d) => `${d.day}T12:00:00Z` >= w.start && `${d.day}T12:00:00Z` < w.end).reduce((a, d) => a + d.total, 0);
   return { start: w.start, end: w.end, current: w.current, usd: u, pct: cap ? u / cap : null, partial: w.partial, sp: w.sp }; });

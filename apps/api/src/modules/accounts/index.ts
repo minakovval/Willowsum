@@ -29,6 +29,7 @@ import {
   ensureWallets,
   reconcileStatement,
   rollbackStatement,
+  setOpeningBalance,
   statementAdjustment,
   settlePending,
   type HandOffDeps,
@@ -233,6 +234,12 @@ export interface FileAccountCreation {
       readonly currency: string;
       /** The number or its last 4 characters from the file; null — none. */
       readonly number: string | null;
+      /**
+       * IMP-08@main-flows FR 8, IMP-02@main-flows FR 1 (G3 part 2): the other currencies the file's rows of this account
+       * hold — the account is multi-currency (one wallet each, no opening balance), never one account per currency.
+       * Absent or empty — a single-currency account.
+       */
+      readonly otherCurrencies?: readonly string[];
     },
   ): Promise<
     | { readonly kind: "created" | "exists"; readonly accountId: string }
@@ -241,6 +248,21 @@ export interface FileAccountCreation {
     /** The space has this account already (same bank, number and currency): the one to take instead. */
     | { readonly kind: "duplicate"; readonly accountId: string }
   >;
+  /**
+   * IMP-08@main-flows FR 8, FIN-01@main-flows FR 2 (G3 part 2): the balance for today of an account made from a file
+   * («Початковий залишок» dated its first transaction, `залишок − сума транзакцій`), once the batch's rows are written.
+   * Idempotent: the same figure again corrects the one event, never adds a second. `amount` is a decimal string in the
+   * currency's units. `postings-pending` — the journal has not taken the rows yet, try again; the others are final:
+   * `not-found` (also another space's), `closed`, `not-from-file` (a manual account keeps its own rule), `invalid`.
+   */
+  setOpeningBalance(
+    householdId: string,
+    actorAccountId: string,
+    accountId: string,
+    balance: { readonly amount: string; readonly currency: string },
+  ): Promise<{
+    readonly kind: "set" | "postings-pending" | "not-found" | "closed" | "not-from-file" | "invalid";
+  }>;
 }
 
 /** The country of a bank a file names: the file does not say, and the space's accounts are Ukrainian (ACC-06). */
@@ -252,6 +274,45 @@ export function createFileAccountCreation(
   services: AccountsServices,
 ): FileAccountCreation {
   return {
+    async setOpeningBalance(householdId, actorAccountId, accountId, balance) {
+      const deps = await withTodayOnce(services.deps, householdId);
+      // The other modules' postings of the account first (outside this module's transaction), then the change under the
+      // account's lock, which refuses one saved since (`postings-pending`) — as the route does.
+      const settled = await settlePending(deps, householdId, accountId);
+      if (settled.kind !== "settled") return { kind: "postings-pending" };
+      const result = await db.inHousehold(householdId, (q) =>
+        setOpeningBalance(
+          deps,
+          accountsTx(q),
+          { householdId, accountId: actorAccountId },
+          accountId,
+          balance,
+          settled,
+        ),
+      );
+      if (result.kind === "set") {
+        if (result.handOff)
+          await applyHandOff(
+            deps,
+            accountKinds((work) => db.inHousehold(householdId, work)),
+            householdId,
+            result.handOff,
+          ).catch((error: unknown) =>
+            logEvent("accounts.hand_off_deferred", "warn", {
+              "ws.module": "accounts",
+              "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
+            }),
+          );
+        return { kind: "set" };
+      }
+      if (result.kind === "invalid")
+        return result.issues.some((i) => i.issue === "not_from_file")
+          ? { kind: "not-from-file" }
+          : { kind: "invalid" };
+      if (result.kind === "not-found" || result.kind === "closed" || result.kind === "postings-pending")
+        return { kind: result.kind };
+      return { kind: "invalid" };
+    },
     async create(householdId, actorAccountId, input) {
       const deps = await withTodayOnce(services.deps, householdId);
       const today = await deps.today(householdId);
@@ -268,6 +329,15 @@ export function createFileAccountCreation(
             balance: { amount: "0", currency: input.currency },
             balanceDate: today,
             number: input.number,
+            ...(input.otherCurrencies && input.otherCurrencies.length > 0
+              ? {
+                  extraCurrencies: input.otherCurrencies.map((currency) => ({
+                    amount: "0",
+                    currency,
+                    date: today,
+                  })),
+                }
+              : {}),
           },
         ),
       );

@@ -49,6 +49,7 @@ import {
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import type { StatementBalance } from "./statements.ts";
+import { balancesToSet, setBalances, type BalanceOutcome, type BalanceToSet } from "./opening-balances.ts";
 import {
   readiness,
   SYSTEM_ANSWER_KINDS,
@@ -206,8 +207,17 @@ export interface ApplyPorts {
    * рахунок». Absent — a batch with such a decision cannot be applied (the route answers 500).
    */
   readonly createAccount?: (
-    input: Pick<AccountToCreate, "accountId" | "name" | "bank" | "currency" | "number">,
+    input: Pick<AccountToCreate, "accountId" | "name" | "bank" | "currency" | "number" | "otherCurrencies">,
   ) => Promise<{ readonly kind: "created" | "exists" | "invalid" | "duplicate" }>;
+  /**
+   * IMP-08@main-flows FR 8, FIN-01@main-flows FR 2 (G3 part 2): module accounts' `FileAccountCreation.setOpeningBalance`
+   * for the caller's space, after the rows are written. Absent — no balance is set (the account shows «Вказати залишок»).
+   */
+  readonly setOpeningBalance?: (input: {
+    readonly accountId: string;
+    readonly amount: string;
+    readonly currency: string;
+  }) => Promise<BalanceOutcome>;
   /** Module duplicate-matching's `planImport` for the caller's space. */
   readonly plan: (deps: PlanDeps, request: PlanRequest) => Promise<readonly RowOutcome[]>;
 }
@@ -489,6 +499,8 @@ interface Checked {
   readonly files: readonly ReadyFile[];
   /** IMP-08@main-flows FR 8: the accounts this apply makes before it writes. */
   readonly creates: readonly AccountToCreate[];
+  /** G3 part 2: the balances for today the decisions give (accounts made and accounts picked). */
+  readonly balances: readonly BalanceToSet[];
 }
 
 const DECIDING: ReadonlySet<BatchState> = new Set(["parsed", "needs-review"]);
@@ -565,7 +577,7 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
       sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, review.accountId),
     });
   }
-  return { batch, started: stored, files, creates };
+  return { batch, started: stored, files, creates, balances: balancesToSet(reviews, decisions) };
 }
 
 export interface Applied {
@@ -776,7 +788,8 @@ export async function applyBatch(
 
   // IMP-08@main-flows FR 8: «Створити рахунок» — the accounts are made now, before anything of the batch is written, so
   // a refusal leaves the batch as it was; recorded first (the batch's «створено цим пакетом»), made under the derived id.
-  if (checked.creates.length > 0) await makeAccounts(deps, ports, batchId, checked.creates);
+  if (checked.creates.length > 0)
+    await makeAccounts(deps, ports, batchId, withRowCurrencies(checked.creates, prepared));
 
   // A: the result «in progress», the batch «застосовано» — unless a crashed apply left it so (its attempt goes on).
   const at = deps.now();
@@ -986,6 +999,16 @@ export async function applyBatch(
     counts = settled;
   }
 
+  // G3 part 2: the balances for today, now that the rows are in the journal's way — each account dates its «Початковий
+  // залишок» at its first transaction. Idempotent, so a retried or joined apply sets the same figure again.
+  const setOpening = ports.setOpeningBalance;
+  if (setOpening && checked.balances.length > 0) {
+    const set = await setBalances(checked.balances, setOpening);
+    counts = { ...counts, ...set };
+  }
+  const without = withoutBalance(checked.creates, checked.balances);
+  if (without > 0) counts = { ...counts, "accounts-without-balance": without };
+
   // C: the counts, once; the audit entry (IMP-04 FR 10).
   // IMP-17 FR 3, FR 4: each file's closing balance and the user's choice are kept with the batch and queued in this same
   // transaction (statements.ts), so a rollback of the apply leaves no job and a crash after the commit loses none.
@@ -1032,6 +1055,36 @@ async function makeAccounts(
     if (made.kind === "invalid") throw new ApplyAccountRefused(c.fileId, c.key, "account-invalid");
     if (made.kind === "duplicate") throw new ApplyAccountRefused(c.fileId, c.key, "account-duplicate");
   }
+}
+
+/**
+ * IMP-08@main-flows FR 8, IMP-02@main-flows FR 1 (G3 part 2): an account whose rows hold more than one currency is made
+ * multi-currency — the decision's currency first, one wallet for each other currency of its rows (sorted, so the same
+ * batch always asks the same). Rows of other files going to the same account count too.
+ */
+export function withRowCurrencies(
+  creates: readonly AccountToCreate[],
+  prepared: readonly { file: ReadyFile; rows: readonly ApplyRow[] }[],
+): readonly AccountToCreate[] {
+  const seen = new Map<string, Set<string>>();
+  for (const p of prepared) {
+    const set = seen.get(p.file.review.accountId) ?? new Set<string>();
+    for (const r of p.rows) set.add(r.amount.currency);
+    seen.set(p.file.review.accountId, set);
+  }
+  return creates.map((c) => ({
+    ...c,
+    otherCurrencies: [...(seen.get(c.accountId) ?? [])].filter((x) => x !== c.currency).sort(),
+  }));
+}
+
+/** The accounts the batch makes that no balance was given for (a count of the result, FR 8: the balance is incomplete). */
+export function withoutBalance(
+  creates: readonly AccountToCreate[],
+  balances: readonly BalanceToSet[],
+): number {
+  const given = new Set(balances.map((b) => b.accountId));
+  return new Set(creates.map((c) => c.accountId).filter((id) => !given.has(id))).size;
 }
 
 /** IMP-17 FR 3, FR 4: the files that print a closing balance and the date it is at (the statement's end). */
