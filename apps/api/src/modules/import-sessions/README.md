@@ -317,11 +317,20 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 (`StatementEvent.account`), підсумок рахунків лежить у `file_checks.checks.accounts` (без міграції). Рішення `file-account`
 (`existing` / `merge` / `skip`, слот `file-account:<файл>:<ключ>`; маршрут рішень перевіряє кожен `accountId` через
 `accounts.postingAccount`, чужий, невідомий і закритий — 422 `IMPORT_DECISION_INVALID`); готовність відмовляє `file-accounts`,
-доки кожен рахунок без рішення (широкий формат — завжди, до частини 3), і дає `FilePlan.accounts`. Застосування розкладає такий
+доки кожен рахунок без рішення (широкий формат — доки не збережено підтвердження, див. частину 3), і дає `FilePlan.accounts`. Застосування розкладає такий
 файл на частини за цільовим рахунком (`check()`), `fileRows` лишає рядки лише власних рахунків, `replaceSkipped` стирає пропущені
 рядки лише цього рахунку. `GET /v1/import/batches/{batchId}/accounts` — рядки кроку «Рахунки» (`accountRows`: джерело `column` для
 колонки й широкого формату, `sheet`, `block`, `statement`; той самий рахунок з кількох файлів — один рядок). Рішення цього виду не
 переносяться при повторному розборі.
+
+Кілька рахунків у файлі, частина 3 (IMP-15@main-flows FR 7, AC8, AC9, текст FR 8): колонки широкого формату стають рядками своїх
+рахунків уже при розборі (`readFileAccounts().wide`: подія на кожну суму колонки, номер події `wideRow` = рядок × кількість колонок
++ колонка + 1; ліміт — 1 000 000, більше — відмова `TableLimitError`, без мовчазного відсікання). Доки немає рішення
+`file-accounts-confirm` («Підтвердити рахунки», слот `file-accounts-confirm:<файл>`, лише для широкого файлу), рішення по колонках не
+враховуються: готовність відмовляє `file-accounts` (`wide: true`), `accountRows` дає `awaitsConfirmation`, рядки перевірки мають
+`accountPending` («!», стан «потребує перегляду»). Після підтвердження колонки рішаються як звичайні рахунки; «пропустити» прибирає
+колонку з кроку «Рахунки», `name` у рішенні перейменовує рахунок. Підтвердження не переноситься при повторному розборі. Аркуші, що не
+рахунки (FR 8), пояснює `checks.sheets` (`continuation` / `no-transactions`); аркуш рядка кроку «Рахунки» не створює.
 
 ## Залежності
 
@@ -390,7 +399,8 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 розбір, IMP-07@PoC FR 8–12).
 
 `application/imp15-file-accounts.test.ts`, `test/imp15-file-accounts.it.test.ts`, `test/imp15-file-accounts-apply.it.test.ts`
-(IMP-15 частина 2: рішення по рахунках, готовність, крок «Рахунки», власник рахунку, застосування по рахунках).
+(IMP-15 частина 2: рішення по рахунках, готовність, крок «Рахунки», власник рахунку, застосування по рахунках),
+`application/imp15-wide-confirm.test.ts` (IMP-15 частина 3: підтвердження рахунків широкого формату).
 
 `domain/imp01-batch-states.test.ts` (кожен перехід станів, дозволений і заборонений), `test/imp01-import-batches.it.test.ts`
 (маршрути на PostgreSQL), `test/imp01-import-batch-lifecycle.it.test.ts` (скасування, видалення, щоденне прибирання),

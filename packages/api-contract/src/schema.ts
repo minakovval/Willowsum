@@ -19142,6 +19142,12 @@ export interface operations {
                                 into?: string;
                                 /** @constant */
                                 kind: "file-account";
+                                name?: string;
+                            } | {
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "file-accounts-confirm";
                             };
                         }[];
                         nextCursor: string | null;
@@ -19297,6 +19303,12 @@ export interface operations {
                         into?: string;
                         /** @constant */
                         kind: "file-account";
+                        name?: string;
+                    } | {
+                        /** Format: uuid */
+                        fileId: string;
+                        /** @constant */
+                        kind: "file-accounts-confirm";
                     })[];
                 };
             };
@@ -19371,6 +19383,12 @@ export interface operations {
                                 into?: string;
                                 /** @constant */
                                 kind: "file-account";
+                                name?: string;
+                            } | {
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "file-accounts-confirm";
                             };
                         }[];
                         nextCursor: string | null;
@@ -21110,6 +21128,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
+                            account: string | null;
+                            accountPending: boolean;
                             bankStatus: ("processing" | "failed") | null;
                             changed: boolean;
                             decision: {
