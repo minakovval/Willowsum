@@ -528,7 +528,7 @@ export function planMigration(root, mapDoc) {
   return { changes, unrecognised };
 }
 
-/** True when `expr` is a tag of plan keys (`poc`, `лише poc`, `budget…cloud`, comma-joined); null when it is not tag-shaped. */
+/** True when `expr` is a tag of plan keys (`poc`, `лише poc`, `budget…web-mobile`, comma-joined); null when it is not tag-shaped. */
 function isKeyTag(expr, plan) {
   const terms = expr.split(',').map((t) => t.trim());
   let shaped = true;
