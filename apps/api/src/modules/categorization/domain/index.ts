@@ -51,6 +51,16 @@ export {
   type RuleSubject,
 } from "./rule.ts";
 export {
+  findMergeGroups,
+  groupKey,
+  groupSignature,
+  mergedConditions,
+  mergeOffer,
+  withValues,
+  type MergeGroup,
+  type MergeRule,
+} from "./rule-merge.ts";
+export {
   TOP_CATEGORIES_MAX,
   frequentCategories,
   lastManualCategory,

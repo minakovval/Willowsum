@@ -164,7 +164,7 @@ JRN-00 — вступ до розділу JRN (як читати карти до
 | BUD-11 | Ручний режим без підключення банку | MVP | UC-BUD-55, UC-BUD-56, UC-BUD-57, UC-BUD-58, UC-BUD-59, UC-BUD-60, UC-BUD-61, UC-BUD-62 | сценарій |
 | BUD-12 | Розбір транзакцій | MVP | UC-BUD-63, UC-BUD-64, UC-BUD-65, UC-BUD-66, UC-BUD-67, UC-BUD-68, UC-BUD-69, UC-BUD-80 | сценарій |
 | BUD-13 | Атрибути транзакцій | MVP | UC-BUD-03, UC-BUD-70, UC-BUD-71, UC-BUD-72, UC-BUD-73, UC-BUD-74, UC-BUD-79, UC-BUD-80 | сценарій |
-| BUD-14 | Мерчанти і правила | MVP | UC-BUD-75, UC-BUD-76, UC-BUD-77, UC-BUD-78, UC-BUD-79, UC-BUD-80, UC-BUD-81 | сценарій |
+| BUD-14 | Мерчанти і правила | MVP | UC-BUD-75, UC-BUD-76, UC-BUD-77, UC-BUD-78, UC-BUD-79, UC-BUD-80, UC-BUD-81, UC-BUD-123 | сценарій |
 | BUD-15 | Чеки й замовлення | MVP | UC-BUD-82, UC-BUD-83, UC-BUD-84, UC-BUD-85, UC-BUD-86 | сценарій |
 | BUD-16 | Методи бюджетування | MVP | UC-BUD-87, UC-BUD-88, UC-BUD-89, UC-BUD-90, UC-BUD-91, UC-BUD-112 | сценарій |
 | BUD-17 | Керування планом | MVP | UC-BUD-21, UC-BUD-92, UC-BUD-93, UC-BUD-94, UC-BUD-95, UC-BUD-96, UC-BUD-97, UC-BUD-98, UC-BUD-113, UC-BUD-114 | сценарій |

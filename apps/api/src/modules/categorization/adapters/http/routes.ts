@@ -14,6 +14,7 @@ import { categorizationTx } from "../db/store.ts";
 import { derivationsRoutes } from "./derivations.ts";
 import { reviewRuleRoutes } from "./review-rule.ts";
 import { rulesRoutes } from "./rules.ts";
+import { ruleMergeRoutes } from "./rule-merge.ts";
 import { runsRoutes } from "./runs.ts";
 import { getCategorySuggestionsRoute } from "./suggestions.ts";
 import { categorizationServices, handOffNow } from "./services.ts";
@@ -172,6 +173,7 @@ export const categorizationRoutes = [
   getTransactionCategoryRoute,
   setTransactionCategoryRoute,
   ...rulesRoutes,
+  ...ruleMergeRoutes,
   ...runsRoutes,
   ...reviewRuleRoutes,
   getCategorySuggestionsRoute,
