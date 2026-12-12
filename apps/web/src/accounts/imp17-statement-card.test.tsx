@@ -55,6 +55,7 @@ function detail(statement?: Statement | null, over: Partial<AccountDetail> = {})
         currency: "EUR",
         balance: eur("650.00"),
         balanceDate: TODAY,
+        balanceSet: true,
         ...(statement === undefined ? {} : { statement }),
       },
     ],
