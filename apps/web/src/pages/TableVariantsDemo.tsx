@@ -76,9 +76,9 @@ function CompareCase() {
     ...(bankDate === mineDate ? {} : { marks: { bankDate: "diff", mineDate: "diff" } as const }),
   });
   const side = (s: "bank" | "mine"): TableColumn[] => [
-    { key: `${s}Date`, label: t("gallery.tableVariants.colDate"), side: s, width: "11%" },
-    { key: `${s}Text`, label: t("gallery.tableVariants.colText"), side: s, width: "13%" },
-    { key: `${s}Sum`, label: t("gallery.tableVariants.colSum"), side: s, type: "amount", width: "12%" },
+    { key: `${s}Date`, label: t("gallery.tableVariants.colDate"), side: s, width: "10%" },
+    { key: `${s}Text`, label: t("gallery.tableVariants.colText"), side: s, width: "9%" },
+    { key: `${s}Sum`, label: t("gallery.tableVariants.colSum"), side: s, type: "amount", width: "15%" },
   ];
   return (
     <Table
@@ -90,8 +90,8 @@ function CompareCase() {
       columns={[
         ...side("bank"),
         ...side("mine"),
-        { key: "match", label: t("gallery.tableVariants.colMatch"), type: "badge", width: "12%" },
-        { key: "decision", label: t("gallery.tableVariants.colDecision"), type: "decision", width: "20%" },
+        { key: "match", label: t("gallery.tableVariants.colMatch"), type: "badge", width: "10%" },
+        { key: "decision", label: t("gallery.tableVariants.colDecision"), type: "decision", width: "22%" },
       ]}
       rows={[
         pair("a", "12.11.2026", "13.11.2026", "Rozetka", "-1280.50"),

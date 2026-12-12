@@ -805,6 +805,11 @@
   white-space: normal;
 }
 
+/* The hidden label of a control in a cell: without the -1px margin, so the page adds no hard-coded value to the U1 check. */
+.ws-dtable .ws-field > .ws-visually-hidden {
+  margin: 0;
+}
+
 .ws-dtable th.ws-dtable-end,
 .ws-dtable td.ws-dtable-end {
   text-align: end;
