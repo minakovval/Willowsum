@@ -124,7 +124,7 @@ const prices = JSON.parse(R('tools/token-report/prices.json'));
 const costOf = (t) => priceOf(t, prices) ?? 0; // an unknown model family adds nothing
 const ledgerSessions = L.parseSessions(ledger);
 const ledgerEnd = ledgerSessions.length ? new Date(Math.max(...ledgerSessions.map((s) => +s.end))).toISOString().slice(0, 10) : '';
-const others = L.otherSessions(journal, now);
+const others = L.otherSessions(journal, now, (t) => priceOf(t, prices));
 const sessions = [...ledgerSessions, ...L.journalSessions(journal, ledgerEnd, costOf, now), ...others];
 const days = L.spreadDays(sessions, now);
 const first = [...days.keys()][0] ?? now.toISOString().slice(0, 10);
