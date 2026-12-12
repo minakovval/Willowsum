@@ -865,3 +865,17 @@ describe('paceByMerge: pace by merge date, SP from the body, the plan row or the
     assert.deepEqual(p.byCat, { dev: 4, proc: 2 });
   });
 });
+
+describe('limitCapacity: a reading counts the spend of its own limit week (defect: capacity ×3 after a reset)', () => {
+  // $100 a day from 3 Dec 02:00 to 12 Dec 02:00: the week of 3–10 Dec costs $700, 10–11 Dec 20:00 costs $175.
+  const sessions = [{ start: new Date('2026-12-03T02:00:00Z'), end: new Date('2026-12-12T02:00:00Z'), usd: 900 }];
+  const read = (at, pct, resetAt) => ({ at, weeklyUsedPct: pct, resetAt });
+  it('a reading after the stored reset is measured from that reset, not from the week before it', () => {
+    const cap = L.limitCapacity(sessions, [read('2026-12-11T20:00:00Z', 25, '2026-12-10T02:00:00Z')]);
+    assert.ok(Math.abs(cap - 175 / 0.25) < 1e-6); // 42 h × $100 / 24 h; the old code counted from 3 Dec: $875 / 0.25
+  });
+  it('a reading before the stored reset keeps the week that ends at it', () => {
+    const cap = L.limitCapacity(sessions, [read('2026-12-09T02:00:00Z', 60, '2026-12-10T02:00:00Z')]);
+    assert.ok(Math.abs(cap - 600 / 0.6) < 1e-6);
+  });
+});
