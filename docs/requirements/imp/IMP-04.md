@@ -28,7 +28,7 @@
 - [лише PoC] Розширює: —
 - [лише PoC] Залежить від: FIN-03@PoC, FIN-04@PoC, IMP-01@PoC
 - [main-flows] Розширює: IMP-04@PoC
-- [main-flows] Залежить від: FIN-03@PoC, FIN-04@PoC, IMP-01@main-flows
+- [main-flows] Залежить від: FIN-03@main-flows, FIN-04@PoC, IMP-01@main-flows
 - [лише PoC v2] Розширює: IMP-04@main-flows
 - [лише PoC v2] Залежить від: FIN-03@PoC v2, IMP-01@main-flows
 - [MVP] Розширює: IMP-04@PoC v2

@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: GRID-02@PoC
-- Залежить від: CMP-11@PoC, CMP-26@main-flows, CMP-28@PoC, CMP-32@PoC, CMP-59@PoC, CMP-60@PoC, FIN-03@PoC, GRID-00@PoC
+- Залежить від: CMP-11@PoC, CMP-26@main-flows, CMP-28@PoC, CMP-32@PoC, CMP-59@PoC, CMP-60@PoC, FIN-03@main-flows, GRID-00@PoC
 - Дизайн: Entry
 - Спільні правила: П-5, П-6, П-7, П-13, П-16, П-24
 - Сценарії: —

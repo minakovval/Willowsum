@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: FLW-17@PoC
-- Залежить від: BUD-01@main-flows, BUD-12@main-flows, FIN-01@main-flows, FIN-03@PoC, FIN-12@PoC, IMP-04@main-flows, IMP-08@main-flows
+- Залежить від: BUD-01@main-flows, BUD-12@main-flows, FIN-01@main-flows, FIN-03@main-flows, FIN-12@PoC, IMP-04@main-flows, IMP-08@main-flows
 - Дизайн: Entry, Accounts
 - Спільні правила: П-7, П-10, П-12, П-18, П-24
 - Сценарії: —

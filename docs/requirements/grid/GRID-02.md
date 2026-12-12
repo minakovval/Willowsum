@@ -40,7 +40,7 @@
 - [лише PoC] Розширює: —
 - [лише PoC] Залежить від: CMP-11@PoC, CMP-26@PoC, CMP-28@PoC, CMP-32@PoC, CMP-59@PoC, CMP-60@PoC, GRID-00@PoC
 - [main-flows] Розширює: GRID-02@PoC
-- [main-flows] Залежить від: CMP-11@PoC, CMP-26@main-flows, CMP-28@PoC, CMP-32@PoC, CMP-59@PoC, CMP-60@PoC, FIN-03@PoC, GRID-00@PoC
+- [main-flows] Залежить від: CMP-11@PoC, CMP-26@main-flows, CMP-28@PoC, CMP-32@PoC, CMP-59@PoC, CMP-60@PoC, FIN-03@main-flows, GRID-00@PoC
 - [лише PoC v2] Розширює: GRID-02@main-flows
 - [лише PoC v2] Залежить від: CMP-11@PoC v2, CMP-26@PoC v2, CMP-32@PoC v2, CMP-58@PoC v2, CMP-60@PoC v2, GRID-00@PoC
 - [лише MVP] Розширює: GRID-02@PoC v2
