@@ -7,7 +7,7 @@ import { resolveRoute, START_PATH } from "../routing/routes.ts";
 import { TransactionDetailPage } from "../transactions/TransactionDetailPage.tsx";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 
-/** UX-09@PoC «Сторінку не знайдено» (FR 20, AC 15, EC 2) and the start page (FR 5). */
+/** UX-09@PoC «Сторінку не знайдено» (FR 20, AC 16, EC 2) and the start page (FR 5). */
 const wrap = (node: React.ReactNode, client = fakeApi({}).client) =>
   render(
     <I18nProvider>
