@@ -86,6 +86,8 @@ export type {
 } from "./domain/index.ts";
 export {
   ACCOUNT_BINDINGS,
+  ACCOUNT_SOURCES,
+  accountDisplayName,
   bankName,
   CHECK_KINDS,
   EVENT_LIMITS,
@@ -108,6 +110,8 @@ export type {
   DateOrderClarification,
   DeclaredFigures,
   DetectedAccount,
+  FileAccount,
+  FileAccounts,
   HistoryGap,
   HistoryStatus,
   Institution,

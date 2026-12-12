@@ -5,7 +5,7 @@ import { World } from "./world.ts";
 
 /**
  * Acceptance scenario 3 of the release card `poc` (wave 4, row 3): «Рахунки й імпорт виписки» — a manual account,
- * «Імпортувати виписку» with a file of the synthetic family (`tools/synthetic/family.ts`, the Raiffeisen Україна CSV of
+ * «Додати дані з файлів» with a file of the synthetic family (`tools/synthetic/family.ts`, the Raiffeisen Україна CSV of
  * 2024), «Перевірка розпізнавання», «Результат», the same file again. The expected numbers come from the generator's
  * `truth.json`, never from what the product shows. Chromium at 1280 px, the real API and worker.
  */

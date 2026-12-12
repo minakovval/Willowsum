@@ -102,7 +102,8 @@ FIN-03@PoC (issue #438 — серверна частина S-048, крок 2): �
   `transactions.merchants`; дозвіл читання `household.data.read`, зміни — `household.data.write`; учасник з областю —
   404; правило, категорія чи рахунок іншого простору — як неіснуючі). Правило: `id`, `position` (1 — найвищий
   пріоритет), `conditions` (1–10: `merchant` / `description` — `equals` / `contains`, 1–200 символів одним рядком, без
-  урахування регістру; `amount` — `equals` / `greater` / `less`, `{ amount, currency }` додатне, не більше знаків, ніж у
+  урахування регістру; `oneOf` (BUD-14@main-flows п. 1, «одне з») — `values`, поле дорівнює будь-якому зі значень: 1–100
+  значень на всі умови правила разом, кожне як текст інших операторів, без повторів з точністю до регістру; `amount` — `equals` / `greater` / `less`, `{ amount, currency }` додатне, не більше знаків, ніж у
   валюти, порівнюється із сумою без знака в тій самій валюті; `account` — `equals`, ідентифікатор рахунку), `accountIds`
   («Лише для рахунків», до 20), `categoryId`, `enabled`, `needsAttention` (`category_deleted` / `account_deleted` / null),
   `appliedCount`, `tags` (п. 5: теги, які правило додає, за назвою — 0–20, кожен 1–60 символів одним рядком, той самий без

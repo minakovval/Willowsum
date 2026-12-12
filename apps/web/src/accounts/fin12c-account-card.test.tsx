@@ -277,7 +277,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(css).toContain("grid-template-columns: repeat(var(--ws-columns), minmax(0, 1fr));");
   });
 
-  it("DS-01@PoC FR 20, S-053 heading: breadcrumbs «Гроші › Рахунки › <назва>», institution, masked number and currency, «…» with «Налаштування рахунку» instead of a gear (UX-09 № 2) and «Імпортувати виписку»", async () => {
+  it("GRID-02@main-flows AC2, DS-01@PoC FR 20, S-053 heading: breadcrumbs «Гроші › Рахунки › <назва>», institution, masked number and currency, «…» with «Налаштування рахунку» instead of a gear (UX-09 № 2) and «Додати дані з файлів»; GRID-02@main-flows AC2", async () => {
     renderAt(at, api().client);
     await screen.findByRole("heading", { level: 1, name: "Щоденний" });
     const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });
@@ -296,7 +296,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(gear.getAttribute("href")).toBe(`#/money/accounts/${ACCOUNT_ID}/settings`);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     // FLW-17@PoC FR 3: the wizard opens with this account put in.
-    expect(screen.getByRole("link", { name: "Імпортувати виписку" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Додати дані з файлів" }).getAttribute("href")).toBe(
       `#/import?account=${ACCOUNT_ID}`,
     );
     expect(document.title).toContain("Щоденний");
@@ -560,7 +560,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(fake.urls.some((u) => u.pathname === "/v1/transactions")).toBe(false);
   });
 
-  it("FIN-12@PoC FR 8 (screen): a closed account shows «Закритий» and offers no «Імпортувати виписку»", async () => {
+  it("FIN-12@PoC FR 8 (screen): a closed account shows «Закритий» and offers no «Додати дані з файлів»", async () => {
     renderAt(
       at,
       api({
@@ -573,7 +573,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     const h1 = await screen.findByRole("heading", { level: 1 });
     expect(plain(h1.textContent)).toContain("Щоденний");
     expect(within(h1).getByText("Закритий")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Імпортувати виписку" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Додати дані з файлів" })).toBeNull();
     // UX-09 № 2: a closed account keeps «…» with the settings only (read only: no balance, merge or close).
     fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Налаштування рахунку"]);

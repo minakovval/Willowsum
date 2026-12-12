@@ -170,7 +170,7 @@ function api(files: Record<string, string>, parses: () => unknown[], over: Recor
   };
 }
 
-const nextButton = () => screen.getByText("Далі").closest("a, button") as HTMLElement;
+const nextButton = () => screen.getByText(/^Далі: /).closest("a, button") as HTMLElement;
 const rowOf = (name: string) => within(screen.getByText(name, { selector: "b" }).closest("li")!);
 
 beforeEach(() => {

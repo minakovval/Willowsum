@@ -445,12 +445,12 @@ describe("IMP-04@PoC FR 7 — a batch applied before is not applied again", () =
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
-  it("IMP-08@PoC FR 1: the wizard's steps show «Результат» as the current one", async () => {
+  it("IMP-08@PoC FR 1: the wizard's steps show «Готово» as the current one", async () => {
     const { client } = api();
     renderAt(at, client);
     await resultShown();
     const steps = screen.getByRole("list", { name: "Кроки імпорту" });
-    expect(steps.querySelector('[aria-current="step"]')?.textContent).toContain("Результат");
+    expect(steps.querySelector('[aria-current="step"]')?.textContent).toContain("Готово");
   });
 });
 

@@ -36,6 +36,11 @@ export interface FileRow {
   /** What the statement says about its own account (bank, currency, «…» and 4 characters): `null` before the parse. */
   readonly detected: Detected | null;
   /**
+   * IMP-01@main-flows FR 3: the type of data the card states as a fact — a bank statement (the file names its bank or
+   * its card) or the user's own table with a breakdown (a history file); `null` when the parse does not say.
+   */
+  readonly kind: "statement" | "table" | null;
+  /**
    * BUD-21@PoC FR 2: `asStatement` — the file looks like a history file and the person chose «імпортувати як виписку»;
    * `historyBatchId` — «вивести правила» moved it into the history batch of that id (the row then has phase «history»).
    */
@@ -89,6 +94,7 @@ export function rowsOf(s: Snapshot): FileRow[] {
     message: l.message,
     refusal: null,
     detected: null,
+    kind: null,
     asStatement: false,
     historyBatchId: null,
   }));
@@ -105,6 +111,7 @@ export function rowsOf(s: Snapshot): FileRow[] {
       message: null,
       refusal: null,
       detected: null,
+      kind: null,
       asStatement: false,
       historyBatchId: null,
     };
@@ -128,6 +135,8 @@ export function rowsOf(s: Snapshot): FileRow[] {
       recipeFormat: p.recipe?.format ?? null,
       refusal,
       detected: p.detected ?? null,
+      kind:
+        history?.looksLikeHistory === true ? ("table" as const) : p.detected ? ("statement" as const) : null,
       asStatement,
       phase:
         history?.looksLikeHistory === true && !history.asStatement
@@ -150,6 +159,7 @@ export function rowsOf(s: Snapshot): FileRow[] {
     message: null,
     refusal: null,
     detected: null,
+    kind: null,
     asStatement: false,
     historyBatchId: m.historyBatchId,
   }));
@@ -240,3 +250,10 @@ export const rowsText = (t: Translate, locale: string, count: number): string =>
 export function canCreateFor(row: FileRow): boolean {
   return row.phase === "needs-account" && row.fileId !== null && row.detected?.accountMatch === "none";
 }
+
+/** «186 транзакцій»: the plural form of the number of transactions a file holds (IMP-08@main-flows FR 3). */
+export const transactionsText = (t: Translate, locale: string, count: number): string => {
+  const rule = new Intl.PluralRules(locale === "uk" ? "uk-UA" : "en-GB").select(count);
+  const form = rule === "one" || rule === "few" || rule === "many" ? rule : "other";
+  return t(`import.card.tx.${form}` as MessageKey, { count });
+};

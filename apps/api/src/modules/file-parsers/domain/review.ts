@@ -2,6 +2,7 @@ import type { UserAnalysisColumn } from "./history.ts";
 import type { DetectedAccount } from "./detect.ts";
 import type { AccountBindingKind, AccountMatch } from "./account.ts";
 import type { StatementAnalysis } from "./analysis.ts";
+import type { FileAccounts } from "./file-accounts.ts";
 import type { CardDebt } from "./card-debt.ts";
 import { checkControls, type ControlCheck, type StatementBounds } from "./checks.ts";
 import { clarifications, type Clarification } from "./clarify.ts";
@@ -86,6 +87,11 @@ export interface StatementChecks {
    * never a value); absent — none, or checks recorded before it.
    */
   readonly userColumns?: readonly UserAnalysisColumn[];
+  /**
+   * IMP-15@main-flows FR 1, FR 2 (G2 part 2): the accounts the file holds when it holds several (an account column,
+   * blocks, the wide format); absent — one account (the file's own), or checks recorded before it.
+   */
+  readonly accounts?: FileAccounts;
 }
 
 export interface ReviewInput {

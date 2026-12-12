@@ -290,7 +290,7 @@ describe("IMP-09@PoC FR 2, FR 12, AC9 — the raw table as a grid", () => {
 });
 
 describe("IMP-09@PoC FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
-  it("IMP-09@PoC FR 3: each column has a role list of the twelve roles; an ignored column is grey and still says «Ігнорувати» (BUD-11@PoC EC4)", async () => {
+  it("IMP-09@PoC FR 3: each column has a role list of the thirteen roles (IMP-15 G2: with «Рахунок»); an ignored column is grey and still says «Ігнорувати» (BUD-11@PoC EC4)", async () => {
     const { client } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -310,6 +310,7 @@ describe("IMP-09@PoC FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
       "Контрагент",
       "Референс",
       "Статус",
+      "Рахунок",
       "Ігнорувати",
     ]);
     pick("E", "ignore");

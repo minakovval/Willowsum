@@ -111,7 +111,7 @@ describe("IMP-07@PoC FR 13 — the address and the tabs of «Імпорт»", ()
       "#/money/transactions/import",
     );
     expect(screen.getByRole("heading", { level: 1, name: "Імпорт" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Імпортувати виписку" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Додати дані з файлів" })).toBeTruthy();
   });
 
   it("IMP-07@PoC FR 13: «Історія» opens the page «Імпорт» on its own tab without asking for the templates", async () => {
@@ -185,7 +185,7 @@ describe("IMP-07@PoC FR 13 — the states of the tab", () => {
     open(api([]).client);
     expect(await screen.findByText("Шаблонів ще немає")).toBeTruthy();
     expect(screen.getByText("Виправте розпізнавання файлу і збережіть як шаблон")).toBeTruthy();
-    const imports = screen.getAllByRole("link", { name: "Імпортувати виписку" });
+    const imports = screen.getAllByRole("link", { name: "Додати дані з файлів" });
     expect(imports).toHaveLength(2);
     // Only one primary button on the page (CMP-01 AC1): the one in the empty state is secondary.
     expect(imports.filter((a) => a.classList.contains("ws-button-primary"))).toHaveLength(1);

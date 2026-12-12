@@ -574,7 +574,7 @@ describe("FIN-03@PoC c): header, tabs and toolbar", () => {
     open();
     await loaded();
     const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).closest("header")!;
-    const imp = within(header).getByRole("link", { name: "Імпортувати виписку" });
+    const imp = within(header).getByRole("link", { name: "Додати дані з файлів" });
     expect(imp.className).toContain("ws-button");
     expect(imp.className).not.toMatch(/ws-button-(primary|tonal|quiet)/);
     expect(imp.className).toContain("ws-button-with-icon");
@@ -707,15 +707,15 @@ describe("FIN-03@PoC c): the totals and the states of the list", () => {
     expect(plain(totals.textContent)).toContain("без 1 запису: немає курсу");
   });
 
-  it("FIN-03@PoC AC19: a space without transactions — «Транзакцій ще немає» with «Імпортувати виписку» and «Додати вручну», which opens «Нова транзакція»", async () => {
+  it("FLW-19@main-flows AC1, FIN-03@PoC AC19: a space without transactions — «Транзакцій ще немає» with «Додати дані з файлів» and «Додати вручну», which opens «Нова транзакція»", async () => {
     open(handlers([]));
     const empty = await screen.findByRole("region", { name: "Транзакцій ще немає" });
     expect(
       within(empty)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Імпортувати виписку"]);
-    expect(within(empty).getByRole("link", { name: "Імпортувати виписку" }).getAttribute("href")).toBe(
+    ).toEqual(["Додати дані з файлів"]);
+    expect(within(empty).getByRole("link", { name: "Додати дані з файлів" }).getAttribute("href")).toBe(
       "#/import",
     );
     expect(screen.queryByRole("toolbar")).toBeNull();
