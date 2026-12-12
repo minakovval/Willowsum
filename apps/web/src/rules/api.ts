@@ -13,7 +13,10 @@ import { failed, type Loaded } from "../transactions/list.ts";
  */
 export type Rule =
   paths["/v1/category-rules"]["get"]["responses"]["200"]["content"]["application/json"]["items"][number];
+/** A condition as the server sends it; for «одне з» `value` is the first of `values` (ARC-07 FR 3). */
 export type Condition = Rule["conditions"][number];
+/** A condition as the screen sends it: «одне з» carries `values` only. */
+export type ConditionIn = RuleBody["conditions"][number];
 export type RuleRun =
   paths["/v1/category-rule-runs/{runId}"]["get"]["responses"]["200"]["content"]["application/json"];
 /** The run of «Застосувати правила до транзакцій без категорії» (BUD-14 FR 18): its own resource, no `ruleId`. */
@@ -38,6 +41,7 @@ export const OPERATORS: Readonly<Record<ConditionField, readonly Operator[]>> = 
 const KNOWN_OPERATORS: Readonly<Record<Operator, true>> = {
   equals: true,
   contains: true,
+  oneOf: true,
   greater: true,
   less: true,
 };
@@ -160,7 +164,7 @@ const ONE_OF_SHOWN = 3;
 export function conditionText(
   t: Translate,
   locale: Locale,
-  c: Condition,
+  c: Condition | ConditionIn,
   accounts: readonly AccountRef[],
   first: boolean,
 ): string {
@@ -168,11 +172,12 @@ export function conditionText(
   const field = first ? name : name.toLocaleLowerCase(formatLocaleOf(locale));
   if (c.field !== "amount" && c.field !== "account" && c.operator === "oneOf") {
     // BUD-14@main-flows FR 1: «Мерчант — одне з 12: Сільпо, АТБ, Novus…» — the count and the first values.
-    const shown = c.values.slice(0, ONE_OF_SHOWN).join(", ");
+    const list = "values" in c && c.values ? c.values : "value" in c ? [c.value] : [];
+    const shown = list.slice(0, ONE_OF_SHOWN).join(", ");
     return t("rules.cond.oneOf", {
       field,
-      count: c.values.length,
-      values: c.values.length > ONE_OF_SHOWN ? `${shown}…` : shown,
+      count: list.length,
+      values: list.length > ONE_OF_SHOWN ? `${shown}…` : shown,
     });
   }
   const value =

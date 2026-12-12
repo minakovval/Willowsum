@@ -28215,13 +28215,23 @@
                                       "type": "string",
                                       "enum": [
                                         "equals",
-                                        "contains"
+                                        "contains",
+                                        "oneOf"
                                       ],
                                       "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "string",
                                       "maxLength": 200
+                                    },
+                                    "values": {
+                                      "minItems": 1,
+                                      "maxItems": 100,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "maxLength": 200
+                                      }
                                     }
                                   },
                                   "required": [
@@ -28242,13 +28252,23 @@
                                       "type": "string",
                                       "enum": [
                                         "equals",
-                                        "contains"
+                                        "contains",
+                                        "oneOf"
                                       ],
                                       "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "string",
                                       "maxLength": 200
+                                    },
+                                    "values": {
+                                      "minItems": 1,
+                                      "maxItems": 100,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "maxLength": 200
+                                      }
                                     }
                                   },
                                   "required": [
@@ -28777,13 +28797,23 @@
                                 "type": "string",
                                 "enum": [
                                   "equals",
-                                  "contains"
+                                  "contains",
+                                  "oneOf"
                                 ],
                                 "x-extensible-enum": true
                               },
                               "value": {
                                 "type": "string",
                                 "maxLength": 200
+                              },
+                              "values": {
+                                "minItems": 1,
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
                               }
                             },
                             "required": [
@@ -28804,13 +28834,23 @@
                                 "type": "string",
                                 "enum": [
                                   "equals",
-                                  "contains"
+                                  "contains",
+                                  "oneOf"
                                 ],
                                 "x-extensible-enum": true
                               },
                               "value": {
                                 "type": "string",
                                 "maxLength": 200
+                              },
+                              "values": {
+                                "minItems": 1,
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
                               }
                             },
                             "required": [
@@ -30204,13 +30244,23 @@
                                 "type": "string",
                                 "enum": [
                                   "equals",
-                                  "contains"
+                                  "contains",
+                                  "oneOf"
                                 ],
                                 "x-extensible-enum": true
                               },
                               "value": {
                                 "type": "string",
                                 "maxLength": 200
+                              },
+                              "values": {
+                                "minItems": 1,
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
                               }
                             },
                             "required": [
@@ -30231,13 +30281,23 @@
                                 "type": "string",
                                 "enum": [
                                   "equals",
-                                  "contains"
+                                  "contains",
+                                  "oneOf"
                                 ],
                                 "x-extensible-enum": true
                               },
                               "value": {
                                 "type": "string",
                                 "maxLength": 200
+                              },
+                              "values": {
+                                "minItems": 1,
+                                "maxItems": 100,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 200
+                                }
                               }
                             },
                             "required": [
@@ -30880,13 +30940,23 @@
                                       "type": "string",
                                       "enum": [
                                         "equals",
-                                        "contains"
+                                        "contains",
+                                        "oneOf"
                                       ],
                                       "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "string",
                                       "maxLength": 200
+                                    },
+                                    "values": {
+                                      "minItems": 1,
+                                      "maxItems": 100,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "maxLength": 200
+                                      }
                                     }
                                   },
                                   "required": [
@@ -30907,13 +30977,23 @@
                                       "type": "string",
                                       "enum": [
                                         "equals",
-                                        "contains"
+                                        "contains",
+                                        "oneOf"
                                       ],
                                       "x-extensible-enum": true
                                     },
                                     "value": {
                                       "type": "string",
                                       "maxLength": 200
+                                    },
+                                    "values": {
+                                      "minItems": 1,
+                                      "maxItems": 100,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "maxLength": 200
+                                      }
                                     }
                                   },
                                   "required": [

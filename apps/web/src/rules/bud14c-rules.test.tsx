@@ -764,7 +764,12 @@ describe("BUD-14@PoC the run on existing transactions", () => {
 });
 
 describe("BUD-14@main-flows FR 1: «одне з» in the screens", () => {
-  const anyOf = (values: string[]): Condition => ({ field: "merchant", operator: "oneOf", values });
+  const anyOf = (values: string[]): Condition => ({
+    field: "merchant",
+    operator: "oneOf",
+    value: values[0] ?? "",
+    values,
+  });
 
   it("BUD-14@main-flows FR 1: the table shows the count and the first values with «…», «Мерчант — одне з 12»; a short list shows all", async () => {
     const twelve = Array.from({ length: 12 }, (_, i) => `Мерчант ${i + 1}`);

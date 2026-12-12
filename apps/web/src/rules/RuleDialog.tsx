@@ -19,6 +19,7 @@ import {
   FIELDS,
   OPERATORS,
   type Condition,
+  type ConditionIn,
   type ConditionField,
   type Matches,
   type Operator,
@@ -60,7 +61,7 @@ const COUNT_DELAY_MS = 300;
 const FOLD = (s: string) => s.normalize("NFC").trim().toLocaleLowerCase("uk");
 
 /** The row of a stored condition (an account that no longer exists leaves the value empty: the user picks again). */
-function rowOf(c: Condition | null, key: number, refs: Refs, currency: string): Row {
+function rowOf(c: Condition | ConditionIn | null, key: number, refs: Refs, currency: string): Row {
   const base = { key, text: "", amount: null, currency, accountId: "" };
   if (c === null) return { ...base, field: "merchant", operator: "equals" };
   if (c.field === "amount")
@@ -79,12 +80,17 @@ function rowOf(c: Condition | null, key: number, refs: Refs, currency: string): 
       accountId: refs.accounts.some((a) => a.id === c.value) ? c.value : "",
     };
   if (c.operator === "oneOf")
-    return { ...base, field: c.field, operator: "oneOf", text: c.values.join("; ") };
+    return {
+      ...base,
+      field: c.field,
+      operator: "oneOf",
+      text: ("values" in c && c.values ? c.values : [(c as Condition & { value: string }).value]).join("; "),
+    };
   return { ...base, field: c.field, operator: c.operator, text: c.value };
 }
 
 /** A line the user has finished; the server checks the rest (amount > 0 and its digits, the account of the space). */
-function conditionOf(r: Row): Condition | null {
+function conditionOf(r: Row): ConditionIn | null {
   switch (r.field) {
     case "merchant":
     case "description": {
@@ -162,13 +168,13 @@ export function RuleDialog({
    * no box «Застосувати до N наявних транзакцій, що підходять».
    */
   suggestion?: {
-    readonly conditions: readonly Condition[];
+    readonly conditions: readonly ConditionIn[];
     readonly categoryId: string;
     readonly tags: readonly string[];
   };
   onSuggestion?: (body: RuleBody) => void;
   /** A new rule started from a merchant (BUD-14@PoC FR 13): its conditions come filled in; ignored when `rule` is set. */
-  prefill?: readonly Condition[];
+  prefill?: readonly ConditionIn[];
   refs: Refs;
   onClose: () => void;
   onSaved?: (saved: Saved) => void;
@@ -198,7 +204,7 @@ export function RuleDialog({
   const [error, setError] = useState<string | null>(null);
 
   const conditions = rows.map(conditionOf);
-  const complete = conditions.every((c): c is Condition => c !== null);
+  const complete = conditions.every((c): c is ConditionIn => c !== null);
   const tags = tagsOf(tagText);
   const tagsBroken = tags.length > TAGS_MAX || tags.some((x) => [...x].length > TAG_MAX);
   const accounts = accountIds.length > 0 ? accountIds : undefined;
@@ -209,7 +215,7 @@ export function RuleDialog({
     if (draft === "") return;
     let live = true;
     const timer = window.setTimeout(() => {
-      const [list, ids] = JSON.parse(draft) as [Condition[], string[]];
+      const [list, ids] = JSON.parse(draft) as [ConditionIn[], string[]];
       void outcome(
         api.POST("/v1/category-rules/matches", {
           body: { conditions: list, ...(ids.length > 0 ? { accountIds: ids } : {}) },
@@ -259,7 +265,7 @@ export function RuleDialog({
     if (busy || !complete || categoryId === "") return;
     setBusy(true);
     setError(null);
-    const list = conditions as Condition[];
+    const list = conditions as ConditionIn[];
     const body: RuleBody = {
       conditions: list,
       categoryId,

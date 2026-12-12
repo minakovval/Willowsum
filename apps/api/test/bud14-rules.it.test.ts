@@ -1046,6 +1046,8 @@ describe("ARC-04@PoC FR 2–4: the audit entries of the rules, their dead job an
 });
 
 const oneOf = (values: string[], field = "merchant") => ({ field, operator: "oneOf", values });
+/** A «одне з» as a response carries it: `value` is the first of `values` (ARC-07 FR 3, compatible within /v1). */
+const oneOfOut = (values: string[], field = "merchant") => ({ ...oneOf(values, field), value: values[0] });
 
 describe("BUD-14@main-flows FR 1: «одне з» through the API", () => {
   it("BUD-14@main-flows AC1: «Мерчант — одне з 2: Київенерго, Львівенергозбут → Підписки» sets the category of an imported «львівенергозбут»", async () => {
@@ -1056,7 +1058,7 @@ describe("BUD-14@main-flows FR 1: «одне з» through the API", () => {
       conditions: [oneOf(["Київенерго", "Львівенергозбут"])],
       categoryId: target,
     });
-    expect(rule.conditions).toEqual([oneOf(["Київенерго", "Львівенергозбут"])]);
+    expect(rule.conditions).toEqual([oneOfOut(["Київенерго", "Львівенергозбут"])]);
     const hit = await purchase(space, account, "львівенергозбут");
     const miss = await purchase(space, account, "Львівенергозбут Плюс");
     await runWorker(space.householdId);
@@ -1074,12 +1076,12 @@ describe("BUD-14@main-flows FR 1: «одне з» through the API", () => {
       conditions: [oneOf([" Сільпо ", "АТБ", "сільпо", "Novus"]), amountOver("10")],
       categoryId: await category(space, "Продукти"),
     });
-    expect(rule.conditions[0]).toEqual(oneOf(["Сільпо", "АТБ", "Novus"]));
+    expect(rule.conditions[0]).toEqual(oneOfOut(["Сільпо", "АТБ", "Novus"]));
     const edited = await call(space, "PATCH", `/v1/category-rules/${rule.id}`, {
       conditions: [oneOf(["Сільпо", "АТБ", "Novus", "Варус"])],
     });
     expect(edited.statusCode, edited.body).toBe(200);
-    expect((await listRules(space))[0]!.conditions).toEqual([oneOf(["Сільпо", "АТБ", "Novus", "Варус"])]);
+    expect((await listRules(space))[0]!.conditions).toEqual([oneOfOut(["Сільпо", "АТБ", "Novus", "Варус"])]);
   });
 
   it("BUD-14@main-flows FR 1: «Показати» counts the transactions of any value of the list", async () => {
@@ -1156,7 +1158,7 @@ describe("BUD-14@main-flows FR 1: «одне з» through the API", () => {
       categoryId: groceries,
     });
     expect(largest.statusCode, largest.body).toBe(201);
-    expect((largest.json() as RuleBody).conditions).toEqual([oneOf(values)]);
+    expect((largest.json() as RuleBody).conditions).toEqual([oneOfOut(values)]);
     const over = await call(space, "POST", "/v1/category-rules", {
       conditions: [oneOf(["Сільпо"])],
       categoryId: groceries,

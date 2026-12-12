@@ -13824,14 +13824,16 @@ export interface operations {
                                 /** @constant */
                                 field: "merchant";
                                 /** @enum {string} */
-                                operator: "equals" | "contains";
+                                operator: "equals" | "contains" | "oneOf";
                                 value: string;
+                                values?: string[];
                             } | {
                                 /** @constant */
                                 field: "description";
                                 /** @enum {string} */
-                                operator: "equals" | "contains";
+                                operator: "equals" | "contains" | "oneOf";
                                 value: string;
+                                values?: string[];
                             } | {
                                 /** @constant */
                                 field: "amount";
@@ -14013,14 +14015,16 @@ export interface operations {
                             /** @constant */
                             field: "merchant";
                             /** @enum {string} */
-                            operator: "equals" | "contains";
+                            operator: "equals" | "contains" | "oneOf";
                             value: string;
+                            values?: string[];
                         } | {
                             /** @constant */
                             field: "description";
                             /** @enum {string} */
-                            operator: "equals" | "contains";
+                            operator: "equals" | "contains" | "oneOf";
                             value: string;
+                            values?: string[];
                         } | {
                             /** @constant */
                             field: "amount";
@@ -14310,14 +14314,16 @@ export interface operations {
                             /** @constant */
                             field: "merchant";
                             /** @enum {string} */
-                            operator: "equals" | "contains";
+                            operator: "equals" | "contains" | "oneOf";
                             value: string;
+                            values?: string[];
                         } | {
                             /** @constant */
                             field: "description";
                             /** @enum {string} */
-                            operator: "equals" | "contains";
+                            operator: "equals" | "contains" | "oneOf";
                             value: string;
+                            values?: string[];
                         } | {
                             /** @constant */
                             field: "amount";
@@ -14591,14 +14597,16 @@ export interface operations {
                                 /** @constant */
                                 field: "merchant";
                                 /** @enum {string} */
-                                operator: "equals" | "contains";
+                                operator: "equals" | "contains" | "oneOf";
                                 value: string;
+                                values?: string[];
                             } | {
                                 /** @constant */
                                 field: "description";
                                 /** @enum {string} */
-                                operator: "equals" | "contains";
+                                operator: "equals" | "contains" | "oneOf";
                                 value: string;
+                                values?: string[];
                             } | {
                                 /** @constant */
                                 field: "amount";

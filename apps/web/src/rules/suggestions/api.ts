@@ -3,7 +3,7 @@ import type { ApiClient, operations } from "@willowsum/api-contract";
 import { outcome, useAuthApi, type Outcome } from "../../auth/api.ts";
 import { failed, type Loaded } from "../../transactions/list.ts";
 import { loadCategories } from "../../transactions/review.ts";
-import { loadAccounts, type Condition, type Refs, type RuleBody } from "../api.ts";
+import { loadAccounts, type ConditionIn, type Refs, type RuleBody } from "../api.ts";
 import { loadDerivation, loadHistoryFile, startDerivation, type Derivation } from "../history/api.ts";
 
 /**
@@ -179,7 +179,8 @@ export async function loadTagNames(api: ApiClient): Promise<ReadonlySet<string> 
 }
 
 /** The conditions of a suggestion as the rule table and the dialog read them. */
-export const conditionsOf = (s: Pick<Suggestion, "conditions">): Condition[] => s.conditions as Condition[];
+export const conditionsOf = (s: Pick<Suggestion, "conditions">): ConditionIn[] =>
+  s.conditions as ConditionIn[];
 
 /** The count on «Правила категорій» (BUD-14 FR 16): the suggestions not accepted yet; `null` — not read, `"off"` — off. */
 export function usePendingSuggestions(): number | null {

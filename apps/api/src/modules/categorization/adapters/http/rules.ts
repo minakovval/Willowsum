@@ -79,36 +79,6 @@ export const conditionSchema = z.discriminatedUnion("field", [
  * safely; the request keeps its fixed list.
  */
 const extensibleOperator = (o: z.ZodType) => o.meta({ "x-extensible-enum": true });
-const conditionOutSchema = z.discriminatedUnion("field", [
-  z
-    .object({
-      field: z.literal("merchant"),
-      operator: extensibleOperator(z.enum(TEXT_OPERATORS)),
-      value: text,
-    })
-    .strict(),
-  z
-    .object({
-      field: z.literal("description"),
-      operator: extensibleOperator(z.enum(TEXT_OPERATORS)),
-      value: text,
-    })
-    .strict(),
-  z
-    .object({
-      field: z.literal("amount"),
-      operator: extensibleOperator(z.enum(AMOUNT_OPERATORS)),
-      value: moneySchema,
-    })
-    .strict(),
-  z
-    .object({
-      field: z.literal("account"),
-      operator: extensibleOperator(z.literal("equals")),
-      value: z.uuid(),
-    })
-    .strict(),
-]);
 
 /**
  * «Теги» of a rule (FR 5): each a tag's name as a transaction's (BUD-13 FR 2) — one line, the spaces at its ends trimmed,
@@ -151,6 +121,39 @@ export const matcherFields = {
   accountIds: z.array(z.uuid()).max(RULE_ACCOUNTS_MAX),
 };
 
+/**
+ * A condition in a response (ARC-07 FR 3, backward-compatible within /v1): a text condition always carries `value` as
+ * before; for «одне з» it is the first of `values`, which holds the whole list.
+ */
+const textConditionOut = <F extends "merchant" | "description">(field: F) =>
+  z
+    .object({
+      field: z.literal(field),
+      operator: extensibleOperator(z.enum([...TEXT_OPERATORS, ONE_OF])),
+      value: text,
+      values: oneOfValues.optional(),
+    })
+    .strict();
+
+const conditionOutSchema = z.discriminatedUnion("field", [
+  textConditionOut("merchant"),
+  textConditionOut("description"),
+  z
+    .object({
+      field: z.literal("amount"),
+      operator: extensibleOperator(z.enum(AMOUNT_OPERATORS)),
+      value: moneySchema,
+    })
+    .strict(),
+  z
+    .object({
+      field: z.literal("account"),
+      operator: extensibleOperator(z.literal("equals")),
+      value: z.uuid(),
+    })
+    .strict(),
+]);
+
 const ruleSchema = z.object({
   id: z.uuid(),
   /** «#»: the priority, 1 — the highest (FR 4). */
@@ -184,7 +187,7 @@ const conditionsOut = (conditions: readonly RuleCondition[]) =>
           value: { amount: c.value.toDecimalString(), currency: c.value.currency },
         }
       : c.operator === ONE_OF
-        ? { field: c.field, operator: c.operator, values: [...c.values] }
+        ? { field: c.field, operator: c.operator, value: c.values[0] ?? "", values: [...c.values] }
         : c,
   );
 
