@@ -16,15 +16,15 @@ test('releaseIndex: main-flows is built after PoC and before PoC v2, MVP and eve
   assert.equal(releaseIndex('poc'), 0);
 });
 
-test('releaseIndex: every release has its own index, in the order PoC, main-flows, the old values, the other plan keys', () => {
-  const all = ['PoC', 'main-flows', ...SLICE_RELEASES.filter((r) => r !== 'PoC'), ...PLAN_RELEASE_KEYS.filter((k) => k !== 'poc' && k !== 'main-flows')];
+test('releaseIndex: every release has its own index, in the order PoC, main-flows, cloud, the old values, the other plan keys', () => {
+  const all = ['PoC', 'main-flows', 'cloud', ...SLICE_RELEASES.filter((r) => r !== 'PoC'), ...PLAN_RELEASE_KEYS.filter((k) => k !== 'poc' && k !== 'main-flows' && k !== 'cloud')];
   const order = all.map(releaseIndex);
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   assert.equal(new Set(order).size, order.length);
 });
 
 test('MODEL_RELEASES lists main-flows right after PoC', () => {
-  assert.deepEqual(MODEL_RELEASES.slice(0, 3), ['PoC', 'main-flows', 'PoC v2']);
+  assert.deepEqual(MODEL_RELEASES.slice(0, 4), ['PoC', 'main-flows', 'cloud', 'PoC v2']);
 });
 
 test('model: a card with slices PoC (old), main-flows (key) and PoC v2 (old) orders them PoC, main-flows, PoC v2', () => {
