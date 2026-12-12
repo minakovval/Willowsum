@@ -1,0 +1,34 @@
+import { createHash } from "node:crypto";
+
+/**
+ * IMP-08@main-flows FR 9, FR 10 (G3 part 3): the keys and ids of the categories a batch makes; a leaf file, so review.ts and
+ * created-categories.ts do not import each other. The label is what the file's category column prints.
+ */
+
+/** The label as it is compared: NFKC, lower case, spaces collapsed — the same label always has the same key. */
+export const foldedLabel = (label: string): string =>
+  label.normalize("NFKC").replace(/\s+/g, " ").trim().toLocaleLowerCase("uk");
+
+/** The label's key (the slot of its decision, the record's key): 32 hex characters, never the label. */
+export function categoryKey(label: string): string {
+  return createHash("sha256")
+    .update(`import-category-key:${foldedLabel(label)}`)
+    .digest("hex")
+    .slice(0, 32);
+}
+
+function derived(seed: string): string {
+  const h = createHash("sha256").update(seed).digest();
+  h[6] = (h[6]! & 0x0f) | 0x50;
+  h[8] = (h[8]! & 0x3f) | 0x80;
+  const x = h.subarray(0, 16).toString("hex");
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20, 32)}`;
+}
+
+/** The category's id: a name-based UUID of the batch, the file and the label's key — the same for the same decision. */
+export const createdCategoryId = (batchId: string, fileId: string, key: string): string =>
+  derived(`import-category:${batchId}:${fileId}:${key}`);
+
+/** The id of a new group of the batch: one for each type and folded name, whichever files and categories name it. */
+export const createdGroupId = (batchId: string, type: "expense" | "income", name: string): string =>
+  derived(`import-category-group:${batchId}:${type}:${foldedLabel(name)}`);

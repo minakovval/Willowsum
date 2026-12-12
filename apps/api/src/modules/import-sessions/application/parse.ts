@@ -16,6 +16,7 @@ import {
 } from "../../file-parsers/index.ts";
 import {
   accountFor,
+  reissuedFor,
   batchStateAfterParse,
   move,
   PARSE_FILES_PER_HOUR,
@@ -434,15 +435,16 @@ export async function runParse(
   let accountId = chosen ? parse.accountId : null;
   let read: Read;
   let match: AccountPick | null = null;
+  let reissued: readonly string[] = [];
   try {
     read = await readFile(ports, householdId, parse, bytes, statementFor(chosen), accountId);
     // IMP-08 FR 2 (row 230b): the file's account among the space's accounts (`accountFor`). A file the person chose no
     // account for gets the one that fits, and is parsed again for it (its currencies and kind change the checks).
     if (ports.candidates) {
-      match = accountFor(
-        checkedDetected(read.parsed.checks, institutions),
-        await ports.candidates(householdId),
-      );
+      const candidates = await ports.candidates(householdId);
+      match = accountFor(checkedDetected(read.parsed.checks, institutions), candidates);
+      // IMP-08@main-flows FR 7 (G3 part 3): the accounts a new card number may be the re-issue of.
+      reissued = reissuedFor(checkedDetected(read.parsed.checks, institutions), candidates);
       if (!chosen && match?.kind === "picked") {
         const found = await ports.account(householdId, match.accountId);
         if (found) {
@@ -504,7 +506,10 @@ export async function runParse(
       currency: account && account.currencies.length === 1 ? account.currencies[0]! : null,
     },
     suggestedAccountId: suggested,
-    checks: withAccountBalances(withMatch(parsed.checks, institutions, match), parsed.events.events),
+    checks: withAccountBalances(
+      withMatch(parsed.checks, institutions, match, reissued),
+      parsed.events.events,
+    ),
   });
   handOffs.push(...recorded.handOffs);
   handOffs.push(...(await finishBatch(deps, tx, job.batchId, parse.requestedBy)));
@@ -677,10 +682,16 @@ export function withMatch(
   checks: StatementChecks,
   institutions: readonly Institution[],
   match: AccountPick | null,
+  /** IMP-08@main-flows FR 7: the accounts a new card number may be the re-issue of (`reissuedFor`); none — no field. */
+  reissued: readonly string[] = [],
 ): StatementChecks {
   return {
     ...checks,
-    detected: { ...checkedDetected(checks, institutions), ...(match ? { accountMatch: match.kind } : {}) },
+    detected: {
+      ...checkedDetected(checks, institutions),
+      ...(match ? { accountMatch: match.kind } : {}),
+      ...(reissued.length > 0 ? { reissuedAccountIds: [...reissued] } : {}),
+    },
   };
 }
 
