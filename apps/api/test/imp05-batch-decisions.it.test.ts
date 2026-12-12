@@ -14,6 +14,7 @@ import {
   createImportSessionsServices,
 } from "../src/modules/import-sessions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -66,7 +67,9 @@ function call(space: Space, method: "GET" | "POST" | "DELETE", url: string, body
 
 /** A batch with one accepted synthetic CSV; returns the batch's and the batch file's ids. */
 async function batchWithFile(space: Space, count = 1): Promise<{ batchId: string; fileIds: string[] }> {
-  const created = await call(space, "POST", "/v1/import/batches", {});
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
   const boundary = `ws-${randomUUID()}`;

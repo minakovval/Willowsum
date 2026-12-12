@@ -25,6 +25,7 @@ import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -86,7 +87,9 @@ async function createAccount(space: Space, extra: readonly string[]): Promise<st
 }
 
 async function batchWith(space: Space, bytes: Buffer) {
-  const created = await call(space, "POST", "/v1/import/batches", {});
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
   const boundary = `ws-${randomUUID()}`;

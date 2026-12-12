@@ -1,3 +1,4 @@
+import { inSpace } from "./space.ts";
 import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute, DOWNLOAD_RESPONSE, type ProtectedContext } from "../../../../platform/http/route.ts";
@@ -28,7 +29,7 @@ const io = (ctx: ProtectedContext): ErrorFileOpen => {
 };
 
 const run = <T>(ctx: ProtectedContext, work: (tx: ReturnType<typeof applyTx>) => Promise<T>) =>
-  ctx.inHousehold((q) => work(applyTx(q)));
+  inSpace(ctx, (q) => work(applyTx(q)));
 
 export const linkImportErrorFileRoute = defineRoute({
   module: MODULE,
@@ -87,7 +88,7 @@ export const openImportErrorFileRoute = defineRoute({
     const batchFileId = errorLinks.verify(householdId, params.token);
     if (!batchFileId) throw new ApiProblem("NOT_FOUND");
     const opener = io(ctx);
-    const batchId = await ctx.inHousehold((q) => applyTx(q).batchOfFile(batchFileId));
+    const batchId = await inSpace(ctx, (q) => applyTx(q).batchOfFile(batchFileId));
     if (!batchId) throw new ApiProblem("NOT_FOUND");
     const file = await guarded(() =>
       run(ctx, (tx) => errorFileOf(tx, opener, batchId, batchFileId, query.locale)),

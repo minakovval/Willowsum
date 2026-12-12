@@ -17,6 +17,7 @@ import { STATEMENT_ROWS } from "../src/modules/file-storage/synthetic-files.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createImportSessionsServices } from "../src/modules/import-sessions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -101,7 +102,12 @@ function upload(
 }
 
 async function newBatch(space: Space, name?: string): Promise<string> {
-  const res = await call(space, "POST", "/v1/import/batches", name ? { name } : {});
+  const res = await createBatchBeside(
+    db.owner,
+    space,
+    () => call(space, "POST", "/v1/import/batches", name ? { name } : {}),
+    new Date(clock.now()),
+  );
   expect(res.statusCode, res.body).toBe(201);
   return res.json().id as string;
 }

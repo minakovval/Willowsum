@@ -1,3 +1,4 @@
+import { inSpace } from "./space.ts";
 import { z } from "zod";
 import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platform/http/pagination.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
@@ -47,6 +48,7 @@ import {
   type DecisionInput,
   type Refusal,
   BatchNotFoundError,
+  DraftExistsError,
   BatchStateErrorFor,
   cancelBatch,
   createBatch,
@@ -173,6 +175,7 @@ export function presentBatch(b: Batch, files: readonly BatchFile[]): z.input<typ
 function refusal(error: unknown): unknown {
   if (error instanceof BatchNotFoundError || error instanceof FileNotFoundError)
     return new ApiProblem("NOT_FOUND");
+  if (error instanceof DraftExistsError) return new ApiProblem("IMPORT_DRAFT_EXISTS");
   if (error instanceof BatchStateError || error instanceof BatchStateErrorFor)
     return new ApiProblem("BATCH_STATE_CONFLICT");
   // IMP-05 FR 7, AC7; the index and the issue's code only, never the value sent.
@@ -274,7 +277,7 @@ export async function guarded<T>(work: () => Promise<T>): Promise<T> {
 const routeTx =
   (ctx: ProtectedContext): SpaceTx =>
   (work) =>
-    ctx.inHousehold((q) => work(batchesTx(q)));
+    inSpace(ctx, (q) => work(batchesTx(q)));
 
 export function owner(ctx: ProtectedContext): void {
   if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
@@ -293,9 +296,11 @@ export const createImportBatchRoute = defineRoute({
   method: "POST",
   path: "/v1/import/batches",
   operationId: "createImportBatch",
-  summary: "Creates an import batch (FR 1): «завантажено», its name optional; files are uploaded to it next",
+  summary:
+    "Creates an import batch (FR 1): «завантажено», its name optional; files are uploaded to it next. One draft per space (IMP-01@main-flows FR 9): while the space has one, 409 IMPORT_DRAFT_EXISTS",
   access: WRITE,
   create: true,
+  problems: ["IMPORT_DRAFT_EXISTS"],
   bodyLimitBytes: 4 * 1024,
   request: { body: z.object({ name: z.string().trim().min(1).max(120).nullable().optional() }).strict() },
   response: { status: 201, description: "The new batch", schema: batchSchema },
@@ -303,8 +308,8 @@ export const createImportBatchRoute = defineRoute({
     owner(ctx);
     const { deps, audit } = importSessionsServices(ctx);
     const { householdId, userId } = ctx.principal;
-    const { result, handOffs } = await routeTx(ctx)((tx) =>
-      createBatch(deps, tx, userId, householdId, body.name ?? null),
+    const { result, handOffs } = await guarded(() =>
+      routeTx(ctx)((tx) => createBatch(deps, tx, userId, householdId, body.name ?? null)),
     );
     await handOffNow(audit, householdId, handOffs);
     return presentBatch(result, []);
@@ -620,7 +625,7 @@ export const decideImportBatchRoute = defineRoute({
     const { deps, audit } = importSessionsServices(ctx);
     const { householdId, userId } = ctx.principal;
     const { result, handOffs, version } = await guarded(() =>
-      ctx.inHousehold(async (q) => {
+      inSpace(ctx, async (q) => {
         const tx = batchesTx(q);
         const handed = await decide(deps, tx, userId, params.batchId, body.decisions as DecisionInput[]);
         return { ...handed, version: (await tx.findBatch(params.batchId))!.version };
@@ -646,7 +651,7 @@ export const listImportDecisionsRoute = defineRoute({
     importSessionsServices(ctx);
     const after = query.cursor ? decodeCursor(query.cursor, decisionCursor).s : undefined;
     return guarded(() =>
-      ctx.inHousehold(async (q) => {
+      inSpace(ctx, async (q) => {
         const tx = batchesTx(q);
         const rows = await decisionsOf(tx, params.batchId, {
           limit: query.limit + 1,
@@ -746,7 +751,7 @@ export const importBatchReadinessRoute = defineRoute({
   handler: async ({ params }, ctx) => {
     owner(ctx);
     importSessionsServices(ctx);
-    const r = await guarded(() => ctx.inHousehold((q) => readinessOf(batchesTx(q), params.batchId)));
+    const r = await guarded(() => inSpace(ctx, (q) => readinessOf(batchesTx(q), params.batchId)));
     const history = new Map(r.reviews.map((v) => [v.batchFileId, v.history]));
     return {
       ready: r.ready,
@@ -816,7 +821,7 @@ export const parseImportBatchRoute = defineRoute({
     }
     const run = routeTx(ctx);
     const { result, handOffs } = await guarded(() =>
-      ctx.inHousehold((q) => requestParse(deps, batchesTx(q), userId, params.batchId, requests)),
+      inSpace(ctx, (q) => requestParse(deps, batchesTx(q), userId, params.batchId, requests)),
     );
     await handOffNow(audit, householdId, handOffs);
     return presentBatch(result, await run((tx) => tx.files(result.id)));
@@ -1027,7 +1032,7 @@ export const getImportBatchParseRoute = defineRoute({
   handler: async ({ params }, ctx) => {
     owner(ctx);
     importSessionsServices(ctx);
-    const view = await guarded(() => ctx.inHousehold((q) => parseViewOf(batchesTx(q), params.batchId)));
+    const view = await guarded(() => inSpace(ctx, (q) => parseViewOf(batchesTx(q), params.batchId)));
     const files = view.files.map((f) => presentParse(f.fileId, f.position, f.parse, f.review));
     const all = await routeTx(ctx)((tx) => tx.files(view.batch.id));
     const count = (state: string) => files.filter((f) => f.state === state).length;
@@ -1078,7 +1083,7 @@ export const listImportFileRowsRoute = defineRoute({
     const after = query.cursor ? decodeCursor(query.cursor, z.object({ r: z.number().int().min(0) })).r : 0;
     const { householdId } = ctx.principal;
     const page = await guarded(() =>
-      ctx.inHousehold((q) =>
+      inSpace(ctx, (q) =>
         rowsOf(
           batchesTx(q),
           (purpose, sealed) => parse.keys.openBytes(householdId, purpose, sealed),
@@ -1153,7 +1158,7 @@ export const applyImportBatchRoute = defineRoute({
       applyBatch(
         deps,
         {
-          run: (work) => ctx.inHousehold((q) => work(applyTx(q))),
+          run: (work) => inSpace(ctx, (q) => work(applyTx(q))),
           open: (purpose, sealed) => parse.keys.openBytes(householdId, purpose, sealed),
           write: (input, plan) => apply.transactions.write(householdId, input, plan),
           settle: (input) => apply.transactions.settle(householdId, input),
@@ -1218,8 +1223,7 @@ async function pairing(
   const { deps, audit } = importSessionsServices(ctx);
   const { householdId, userId } = ctx.principal;
   const ports = {
-    run: <T>(work: (tx: ReturnType<typeof applyTx>) => Promise<T>) =>
-      ctx.inHousehold((q) => work(applyTx(q))),
+    run: <T>(work: (tx: ReturnType<typeof applyTx>) => Promise<T>) => inSpace(ctx, (q) => work(applyTx(q))),
     pair,
     failed: (error: unknown) => deferred("import_sessions.pairing_failed", error),
     // The apply's answer stands whatever happens here; «Шукати пари знову» answers the failure itself.
@@ -1302,7 +1306,7 @@ export const getImportBatchResultRoute = defineRoute({
     const run = routeTx(ctx);
     // The batch of the session's space only: another space's (or none) is «not found» before any module is asked.
     const { batch, application, rollback } = await guarded(() =>
-      ctx.inHousehold((q) => batchResult(applyTx(q), params.batchId)),
+      inSpace(ctx, (q) => batchResult(applyTx(q), params.batchId)),
     );
     // #673: a rolled-back batch has nothing left to do — no module is asked, and its old counts are not shown as current.
     const followUp = hasFollowUp(batch)
@@ -1428,7 +1432,7 @@ export const rollbackImportBatchRoute = defineRoute({
       rollbackBatch(
         deps,
         {
-          run: (work) => ctx.inHousehold((q) => work(applyTx(q))),
+          run: (work) => inSpace(ctx, (q) => work(applyTx(q))),
           rollback: (input) => apply.transactions.rollback(householdId, input),
           rolledBack: (batchId) => apply.transactions.rolledBack(householdId, batchId),
         },
@@ -1512,7 +1516,7 @@ export const getImportBatchRollbackRoute = defineRoute({
       batch: presentBatch(batch, await run((tx) => tx.files(batch.id))),
       rollback: preview && {
         ...preview,
-        skippedLater: await ctx.inHousehold((q) => applyTx(q).skippedCountOf(batch.id)),
+        skippedLater: await inSpace(ctx, (q) => applyTx(q).skippedCountOf(batch.id)),
       },
     };
   },

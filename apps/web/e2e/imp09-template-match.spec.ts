@@ -74,6 +74,13 @@ test("IMP-09@PoC AC5: read wrongly → fixed in the editor → saved as a templa
     const saved = templates.items.find((t) => t.name === "Синтетичний банк, CSV");
     expect(saved?.accountId).toBe(accountId);
 
+    // IMP-01@main-flows FR 9: one unapplied draft per space, so a second upload is refused (409) while the first batch is
+    // open. The wizard has no «Продовжити / Видалити» step yet (a later web slice), so the first batch is deleted the way
+    // the person would discard it; the template it left stays.
+    const firstBatch = /#\/import\/([0-9a-f-]{36})/.exec(page.url())?.[1];
+    expect(firstBatch).toBeTruthy();
+    await world.api("DELETE", `/v1/import/batches/${firstBatch}`);
+
     // 3. The next file of the format in the same account: the template is applied without being chosen.
     await upload("kviten.csv", APRIL);
     await expect(page.getByText("Застосовано шаблон")).toBeVisible({ timeout: 25_000 });

@@ -25,6 +25,7 @@ import {
 } from "../src/modules/transactions/adapters/db/import-candidates.ts";
 import { createImportCandidates } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -60,12 +61,14 @@ async function batchWithFile(space: Space, bytes: Buffer): Promise<{ batchId: st
     origin: WEB,
     ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
   };
-  const created = await app.inject({
-    method: "POST",
-    url: "/v1/import/batches",
-    headers: { ...headers, "content-type": "application/json" },
-    payload: "{}",
-  });
+  const created = await createBatchBeside(db.owner, space, () =>
+    app.inject({
+      method: "POST",
+      url: "/v1/import/batches",
+      headers: { ...headers, "content-type": "application/json" },
+      payload: "{}",
+    }),
+  );
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
   const boundary = `ws-${randomUUID()}`;
