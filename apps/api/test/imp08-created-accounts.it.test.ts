@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
@@ -24,6 +24,7 @@ import {
 } from "../src/modules/import-sessions/index.ts";
 import { createLedger } from "../src/modules/ledger/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
+import { createAccountCreationGate } from "../src/account-creation-gate.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
@@ -168,6 +169,8 @@ async function parsedBatch(
 /** Test switches: the next creations answer a refusal instead of the real accounts module; a failing ledger. */
 let forced: "invalid" | "duplicate" | null = null;
 let handOffLedgerFails = false;
+/** The space's `accounts.manual`: its release flag and its plan feature (the gate of «Створити рахунок», IMP-08 FR 8). */
+const manual = { flag: true, plan: true };
 
 beforeAll(async () => {
   db = await setupRealModules(8);
@@ -228,6 +231,10 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
+          accountCreation: createAccountCreationGate({
+            flags: { isEnabled: async (_h, f) => f !== "accounts.manual" || manual.flag },
+            entitlements: { isEnabled: async (_h, f) => f !== "accounts.manual" || manual.plan },
+          }),
           parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
           apply: {
             transactions: createImportedTransactions(db.databases.for("transactions"), {
@@ -571,5 +578,91 @@ describe("IMP-08@main-flows FR 8, IMP-16@main-flows FR 3: guards of accounts mad
     expect(kinds.filter((k) => k === "created")).toHaveLength(1);
     expect(kinds.filter((k) => k === "exists")).toHaveLength(5);
     expect(await accountsOfSpace(space.householdId)).toHaveLength(1);
+  });
+});
+
+describe("IMP-08@main-flows FR 8 (owner, 2026-12-12): creating accounts within an import needs the import permission and `accounts.manual`", () => {
+  afterEach(() => {
+    manual.flag = true;
+    manual.plan = true;
+  });
+
+  it("flag off: «create» is refused 403 at the decision (nothing stored); «existing» and «skip» still work", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    const file = batch.fileIds[0]!;
+    manual.flag = false;
+    const refused = await decide(space, batch.batchId, [create(file, "a0"), flag(file)]);
+    expect(refused.statusCode, refused.body).toBe(403);
+    expect(refused.json().code).toBe("FORBIDDEN");
+    const ok = await decide(space, batch.batchId, [
+      { kind: "file-account", fileId: file, account: "a0", action: "skip" },
+      { kind: "file-account", fileId: file, account: "a1", action: "skip" },
+      flag(file),
+    ]);
+    expect(ok.statusCode, ok.body).toBe(200);
+    const list = await call(space, "GET", `/v1/import/batches/${batch.batchId}/decisions`);
+    expect(JSON.stringify(list.json())).not.toContain('"create"');
+  });
+
+  it("plan feature off: «create» is refused 402 at the decision", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    manual.plan = false;
+    const refused = await decide(space, batch.batchId, [create(batch.fileIds[0]!, "a0")]);
+    expect(refused.statusCode, refused.body).toBe(402);
+    expect(refused.json().code).toBe("PLAN_LIMIT_REACHED");
+  });
+
+  it("both on: «create» is stored and the apply makes the accounts", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    const file = batch.fileIds[0]!;
+    expect(
+      (await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1"), flag(file)])).statusCode,
+    ).toBe(200);
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    expect(await accountsOfSpace(space.householdId)).toHaveLength(2);
+  });
+
+  it("the apply asks again: the flag turned off between the decision and the apply refuses 403, makes nothing; on again, it applies", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    const file = batch.fileIds[0]!;
+    expect(
+      (await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1"), flag(file)])).statusCode,
+    ).toBe(200);
+    manual.flag = false;
+    const refused = await apply(space, batch.batchId);
+    expect(refused.statusCode, refused.body).toBe(403);
+    expect(await accountsOfSpace(space.householdId)).toEqual([]);
+    expect(await recorded(space.householdId)).toEqual([]);
+    expect(await written(space.householdId)).toEqual([]);
+    manual.flag = true;
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    expect(await accountsOfSpace(space.householdId)).toHaveLength(2);
+    // An applied batch only returns its stored result, whatever the flag says now.
+    manual.flag = false;
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+  });
+
+  it("IMP-15 FR 3: the account key is checked by the server — a0, a999 and own pass the form check; other forms are 400", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    const file = batch.fileIds[0]!;
+    manual.flag = false;
+    const skipOf = (account: string) => ({ kind: "file-account", fileId: file, account, action: "skip" });
+    for (const account of ["a0", "a999", "own"]) {
+      const res = await decide(space, batch.batchId, [skipOf(account)]);
+      // The form is accepted; a key the file does not have is the batch's 422, not the request's 400.
+      expect(
+        res.statusCode === 200 || res.json().errors?.[0]?.issue === "NOT_IN_CHECKS",
+        `${account}: ${res.body}`,
+      ).toBe(true);
+    }
+    for (const account of ["a", "a1000", "A1", "b1", "a-1", "a1 ", " own", "owned", "", "a01x"]) {
+      const res = await decide(space, batch.batchId, [skipOf(account)]);
+      expect(res.statusCode, `${JSON.stringify(account)}: ${res.body}`).toBe(400);
+    }
   });
 });

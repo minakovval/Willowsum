@@ -256,6 +256,16 @@ export interface HistoryLabelsService {
   ): ReturnType<HistoryLabelsPort["confirm"]>;
 }
 
+/**
+ * IMP-08@main-flows FR 8 (owner, 2026-12-12; lead, 2026-12-12): making an account within an import needs the member's
+ * import permission and the space's `accounts.manual` (the release flag and the plan feature, as the accounts routes
+ * check them). `require` resolves when allowed and rejects with the route's problem (403 / 402) when not. Omitted: a
+ * «Створити рахунок» decision answers 500 — never allowed by default.
+ */
+export interface AccountCreationGate {
+  require(householdId: string): Promise<void>;
+}
+
 /** What the API process wires for the import-sessions routes (src/api.ts → `ctx.services`). */
 export interface ImportSessionsServices {
   readonly [BRAND]: true;
@@ -269,6 +279,7 @@ export interface ImportSessionsServices {
   readonly preview?: PreviewServices;
   readonly result?: ResultServices;
   readonly history?: HistoryServices;
+  readonly accountCreation?: AccountCreationGate;
 }
 
 /** The links to the error file of a batch file: the token names the file of the batch (kind `ef`). */
@@ -292,6 +303,7 @@ export function createImportSessionsServices(options: {
   readonly preview?: PreviewServices;
   readonly result?: ResultServices;
   readonly history?: HistoryServices;
+  readonly accountCreation?: AccountCreationGate;
 }): ImportSessionsServices {
   return {
     [BRAND]: true,
@@ -315,6 +327,7 @@ export function createImportSessionsServices(options: {
     ...(options.preview ? { preview: options.preview } : {}),
     ...(options.result ? { result: options.result } : {}),
     ...(options.history ? { history: options.history } : {}),
+    ...(options.accountCreation ? { accountCreation: options.accountCreation } : {}),
   };
 }
 

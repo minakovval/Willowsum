@@ -566,6 +566,7 @@ export const openImportOriginalRoute = defineRoute({
 const FLAG_CODES = Object.keys(FLAG_SEVERITY) as [BatchFlagCode, ...BatchFlagCode[]];
 const row = z.number().int().min(1).max(1_000_000);
 const fileId = z.uuid();
+const ACCOUNT_KEY = /^(a\d{1,3}|own)$/;
 const decisionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("row"), fileId, row, action: z.enum(ROW_ACTIONS) }),
   z.strictObject({
@@ -589,7 +590,8 @@ const decisionSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("file-account"),
     fileId,
-    account: z.string().regex(/^(a\d{1,3}|own)$/),
+    // The pattern is not in the contract (ARC-07 FR 3: a changed pattern is incompatible); the server refuses other forms.
+    account: z.string().refine((v) => ACCOUNT_KEY.test(v), "Not an account key"),
     action: z.enum(FILE_ACCOUNT_ACTIONS),
     accountId: z.uuid().optional(),
     into: z
@@ -676,6 +678,12 @@ export const decideImportBatchRoute = defineRoute({
       if (!parse) throw new ApiProblem("INTERNAL");
       const account = await parse.accounts.postingAccount(householdId, d.accountId);
       if (account?.status !== "active") throw refusal(new DecisionRefused("UNKNOWN_ACCOUNT", i));
+    }
+    // IMP-08@main-flows FR 8: «Створити рахунок» also needs the space's `accounts.manual` (403 / 402); the others never.
+    if (body.decisions.some((d) => d.kind === "file-account" && d.action === "create")) {
+      const gate = importSessionsServices(ctx).accountCreation;
+      if (!gate) throw new ApiProblem("INTERNAL");
+      await gate.require(householdId);
     }
     const { result, handOffs, version } = await guarded(() =>
       inSpace(ctx, async (q) => {
@@ -1341,6 +1349,23 @@ export const applyImportBatchRoute = defineRoute({
     const { deps, audit, parse, apply } = importSessionsServices(ctx);
     if (!parse || !apply) throw new ApiProblem("INTERNAL");
     const { householdId, userId } = ctx.principal;
+    // IMP-08@main-flows FR 8: asked again at the apply — the flag may have been turned off since the decision. A batch
+    // already applied only returns its stored result, which makes nothing.
+    const stored = await guarded(() =>
+      inSpace(ctx, async (q) => {
+        const tx = batchesTx(q);
+        const batch = await tx.findBatch(params.batchId);
+        if (!batch || batch.state === "applied") return false;
+        return (await decisionsOf(tx, params.batchId, { limit: 1_000_000 })).some(
+          (d) => d.decision.kind === "file-account" && d.decision.action === "create",
+        );
+      }),
+    );
+    if (stored) {
+      const gate = importSessionsServices(ctx).accountCreation;
+      if (!gate) throw new ApiProblem("INTERNAL");
+      await gate.require(householdId);
+    }
     const { result, handOffs } = await guarded(() =>
       applyBatch(
         deps,

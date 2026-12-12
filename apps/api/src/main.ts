@@ -46,6 +46,8 @@ import {
   createImportMerchants,
   createTransactionCategories,
 } from "./modules/categorization/index.ts";
+import { createAccountCreationGate } from "./account-creation-gate.ts";
+import { createEntitlements } from "./modules/plan-catalog/index.ts";
 import { createFlagRuntimeFor } from "./modules/feature-flags/index.ts";
 import { createDebtPayoffServices, createDebtPlannedExpenses } from "./modules/debt-payoff/index.ts";
 import { isolatedStatementParser } from "./modules/file-parsers/index.ts";
@@ -864,6 +866,11 @@ const server = buildServer({
                     audit,
                     clock: systemClock,
                     newId: randomUUID,
+                    // IMP-08 FR 8: «Створити рахунок» also needs the space's `accounts.manual` (flag and plan feature).
+                    accountCreation: createAccountCreationGate({
+                      flags,
+                      entitlements: createEntitlements(config.planEntitlements),
+                    }),
                     // The parse step: the recipes and accounts a request may name, the key of the parsed rows.
                     parse: {
                       recipes: createImportRecipesReader(databases.for("import-recipes")),
