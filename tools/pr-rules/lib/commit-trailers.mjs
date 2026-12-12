@@ -10,7 +10,7 @@ export const FAMILIES = ['Opus', 'Sonnet', 'Haiku', 'Fable'];
 export const EXPECTED_LINES = ['Co-Authored-By: Claude <family>', 'Claude-Session: https://claude.ai/code/session_<id>'];
 const CO_AUTHOR = new RegExp(`^Co-Authored-By: Claude (?:${FAMILIES.join('|')})$`);
 const SESSION = /^Claude-Session: https:\/\/claude\.ai\/code\/session_[A-Za-z0-9_-]{1,200}$/;
-// Any Claude co-author line, in any form (platform form «Claude Opus 5.5 <noreply@anthropic.com>», other case, spacing).
+// Any Claude co-author line, in any form (platform form with a version and an e-mail in angle brackets, other case, spacing).
 const ANY_CLAUDE_CO_AUTHOR = /^[ \t]{0,8}co-authored-by:[ \t]{0,8}claude\b/i;
 const ANY_SESSION = /^[ \t]{0,8}claude-session:/i;
 const GITHUB_MERGE_SUBJECT = /^Merge branch '[^'\n]{1,250}' into \S{1,250}$/;
@@ -19,13 +19,20 @@ const GITHUB_MERGE_SUBJECT = /^Merge branch '[^'\n]{1,250}' into \S{1,250}$/;
 export const ROLLOUT_CUTOFF = '2026-12-13T06:00:00Z';
 // A later, valid agent commit may waive an older bad one of the same PR: a line `Trailer-Fix: <7-40 hex sha>` in its body.
 const TRAILER_FIX = /^Trailer-Fix: ([0-9a-f]{7,40})$/;
-const GITHUB_COMMITTER_EMAILS = new Set(['noreply@github.com']);
+// Service identities the rule recognises: the domains live here once; the addresses are built from them (tests use the same).
+export const ANTHROPIC_NOREPLY_DOMAIN = 'anthropic.com';
+export const GITHUB_NOREPLY_DOMAIN = 'github.com';
+export const GITHUB_USER_NOREPLY_DOMAIN = 'users.noreply.github.com';
+/** `<local>@<domain>` for a service identity above (default local part `noreply`). */
+export const serviceEmail = (domain, local = 'noreply') => `${local}@${domain}`;
+const GITHUB_COMMITTER_EMAILS = new Set([serviceEmail(GITHUB_NOREPLY_DOMAIN)]);
+const OWNER_EMAIL = new RegExp(`^(?:\\d{1,20}\\+)?([a-z0-9-]{1,39})@${GITHUB_USER_NOREPLY_DOMAIN.replaceAll('.', '\\.')}$`);
 
-/** Does this commit author count as the owner? Email `<login>@users.noreply.github.com` or `<id>+<login>@…`, or the login as name. */
+/** Does this commit author count as the owner? Email `<login>@<GITHUB_USER_NOREPLY_DOMAIN>` or `<id>+<login>@…`, or the login as name. */
 export function isOwner(commit, ownerLogin) {
   const login = ownerLogin.toLowerCase();
   const email = String(commit.authorEmail ?? '').toLowerCase();
-  const m = /^(?:\d{1,20}\+)?([a-z0-9-]{1,39})@users\.noreply\.github\.com$/.exec(email);
+  const m = OWNER_EMAIL.exec(email);
   return m !== null && m[1] === login;
 }
 
@@ -121,7 +128,7 @@ export function formatFailures(failures) {
   }
   out.push('Every agent commit must end with exactly these two lines (AGENTS.md «Process» item 4), after a blank line:');
   for (const l of EXPECTED_LINES) out.push(`  ${l}`);
-  out.push('<family> is one of Opus, Sonnet, Haiku, Fable: no version digits, no e-mail (not «Claude Opus 5.5 <noreply@anthropic.com>»).');
+  out.push('<family> is one of Opus, Sonnet, Haiku, Fable: no version digits, no e-mail address in angle brackets (not the platform form «Claude Opus 5.5 <…>»).');
   out.push('A pushed commit cannot be reworded (no force-push): add a later commit with a valid trailer whose body has the line «Trailer-Fix: <sha of the bad commit>».');
   return out.join('\n');
 }

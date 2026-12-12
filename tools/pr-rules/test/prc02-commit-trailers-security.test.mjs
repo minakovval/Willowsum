@@ -7,13 +7,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { classify, problems } from '../lib/commit-trailers.mjs';
+import { ANTHROPIC_NOREPLY_DOMAIN, GITHUB_NOREPLY_DOMAIN, GITHUB_USER_NOREPLY_DOMAIN, serviceEmail } from '../lib/commit-trailers.mjs';
+const AGENT_EMAIL = serviceEmail(ANTHROPIC_NOREPLY_DOMAIN);
+const GITHUB_EMAIL = serviceEmail(GITHUB_NOREPLY_DOMAIN);
+const userEmail = (login, id) => serviceEmail(GITHUB_USER_NOREPLY_DOMAIN, id === undefined ? login : `${id}+${login}`);
 
 const CLI = new URL('../commit-trailers.mjs', import.meta.url).pathname;
 const SESSION = 'Claude-Session: https://claude.ai/code/session_abc';
-const c = (base, body) => ({ sha: 'a'.repeat(40), authorEmail: 'noreply@anthropic.com', committerName: 'Claude', committerEmail: 'noreply@anthropic.com', parents: ['p'], subject: 's', ...base, body });
+const c = (base, body) => ({ sha: 'a'.repeat(40), authorEmail: AGENT_EMAIL, committerName: 'Claude', committerEmail: AGENT_EMAIL, parents: ['p'], subject: 's', ...base, body });
 
 test('a merge committed as «GitHub» with another e-mail is not GitHub\'s update-branch merge', () => {
-  const merge = { parents: ['a', 'b'], committerName: 'GitHub', committerEmail: 'noreply@anthropic.com', subject: "Merge branch 'main' into claude/x" };
+  const merge = { parents: ['a', 'b'], committerName: 'GitHub', committerEmail: AGENT_EMAIL, subject: "Merge branch 'main' into claude/x" };
   assert.equal(classify(c(merge, "Merge branch 'main' into claude/x\n"), 'minakovval'), 'agent');
 });
 
@@ -30,7 +34,7 @@ test('a control character in a shown line is escaped, so it cannot start a workf
 
 function repo() {
   const dir = mkdtempSync(path.join(tmpdir(), 'trailers-sec-'));
-  const env = { ...process.env, GIT_AUTHOR_NAME: 'Claude', GIT_AUTHOR_EMAIL: 'noreply@anthropic.com', GIT_COMMITTER_NAME: 'Claude', GIT_COMMITTER_EMAIL: 'noreply@anthropic.com', GIT_AUTHOR_DATE: '2027-01-01T00:00:00Z', GIT_COMMITTER_DATE: '2027-01-01T00:00:00Z' };
+  const env = { ...process.env, GIT_AUTHOR_NAME: 'Claude', GIT_AUTHOR_EMAIL: AGENT_EMAIL, GIT_COMMITTER_NAME: 'Claude', GIT_COMMITTER_EMAIL: AGENT_EMAIL, GIT_AUTHOR_DATE: '2027-01-01T00:00:00Z', GIT_COMMITTER_DATE: '2027-01-01T00:00:00Z' };
   const git = (...a) => execFileSync('git', ['-c', 'commit.gpgsign=false', ...a], { cwd: dir, encoding: 'utf8', env });
   git('init', '-q', '-b', 'main');
   writeFileSync(path.join(dir, 'a'), '1'); git('add', '.'); git('commit', '-qm', 'base');

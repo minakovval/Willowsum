@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkCommits } from '../lib/commit-trailers.mjs';
+import { ANTHROPIC_NOREPLY_DOMAIN, checkCommits, serviceEmail } from '../lib/commit-trailers.mjs';
+
+const AGENT_EMAIL = serviceEmail(ANTHROPIC_NOREPLY_DOMAIN);
 const S = 'Claude-Session: https://claude.ai/code/session_x';
-const agent = { authorEmail: 'noreply@anthropic.com', committerName: 'Claude', committerEmail: 'noreply@anthropic.com', parents: ['p'], subject: 's' };
-const bad = 'S\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n' + S + '\n';
+const agent = { authorEmail: AGENT_EMAIL, committerName: 'Claude', committerEmail: AGENT_EMAIL, parents: ['p'], subject: 's' };
+const bad = 'S\n\nCo-Authored-By: Claude Opus 5.5 <' + AGENT_EMAIL + '>\n' + S + '\n';
 const ok = (extra = '') => `S\n\n${extra}\nCo-Authored-By: Claude Opus\n${S}\n`;
 const c = (sha, body, committerDate) => ({ ...agent, sha, body, committerDate });
 test('before the cutoff a bad commit is skipped; after it, checked', () => {
