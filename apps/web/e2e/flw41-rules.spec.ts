@@ -234,14 +234,13 @@ test("FLW-41@PoC FR 9: a transaction entered by hand passes the rules by priorit
     .toBe("rule 2");
 });
 
-test("FLW-41@PoC FR 3: the pencil «Змінити правило» in the details opens «Правило категорії» as a new rule filled in from the transaction (no merchant rule yet)", async () => {
+test("FLW-41@PoC FR 3: the details of a transaction categorised by a rule show the link «Відкрити правило», which opens the rules page, and no pencil «Змінити правило»", async () => {
+  test.setTimeout(90_000);
+  await workerIdle();
   const id = await spend("PRIO SHOP 4");
+  await expect.poll(async () => (await categoryOf(id)).source).toBe("rule");
   await p.goto(`/#/money/transactions/${id}`);
-  await p.getByRole("button", { name: "Змінити правило" }).click();
-  const dialog = p.getByRole("dialog", { name: "Правило категорії" });
-  await expect(dialog).toBeVisible();
-  // No rule of the merchant «Мерчант = …» yet: a new rule with the condition filled in from the transaction.
-  await expect(dialog.getByLabel("Поле")).toHaveValue("merchant");
-  await expect(dialog.getByLabel("Значення")).toHaveValue(/PRIO SHOP 4/i);
-  await expect(dialog.getByRole("button", { name: "Зберегти правило" })).toBeVisible();
+  await expect(p.getByRole("button", { name: "Змінити правило" })).toHaveCount(0);
+  await p.getByRole("link", { name: "Відкрити правило" }).click();
+  await expect(p).toHaveURL(/\/rules/);
 });
