@@ -101,6 +101,36 @@ export const synthetic = [
     },
   }),
   defineSyntheticTable({
+    // BUD-14 FR 5: one closed group of two rules per space.
+    table: "categorization.rule_merge_dismissals",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          group_key: `${key(household.id, "rule", 0)},${key(household.id, "rule", 1)}`,
+          rule_ids: `{${key(household.id, "rule", 0)},${key(household.id, "rule", 1)}}`,
+          signature: "[]",
+          created_at: "2026-10-30T10:00:00Z",
+        };
+    },
+  }),
+  defineSyntheticTable({
+    // BUD-14 FR 6: one merge per space that «Відмінити» can still take back.
+    table: "categorization.rule_merges",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          id: key(household.id, "rule-merge", i),
+          actor_account_id: key(household.id, "actor", 0),
+          snapshot: "{}",
+          created_at: "2026-10-30T10:00:00Z",
+        };
+    },
+  }),
+  defineSyntheticTable({
     // BUD-12 FR 14: one completed run of «Запам'ятати» of «До розбору» per space over 2 synthetic transactions.
     table: "categorization.review_rule_runs",
     perHousehold: 1,

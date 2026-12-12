@@ -299,7 +299,7 @@ function ruleChanges(before: StoredRule | null, after: StoredRule): AuditHandOff
   ];
 }
 
-function ruleAudit(
+export function ruleAudit(
   actorAccountId: string | null,
   before: StoredRule | null,
   after: StoredRule,
@@ -431,6 +431,24 @@ export async function moveRule(
   return { kind: "ok", rules: after, audit };
 }
 
+/** The entry of a deleted rule: `delete` with the fields before (conditions and tags masked). */
+export function deleteAudit(actorAccountId: string | null, current: StoredRule): AuditHandOff {
+  return {
+    key: `categorization.rule.delete:${current.id}:${current.version}`,
+    actorAccountId,
+    entity: "categorization.rule",
+    entityId: current.id,
+    action: "delete",
+    changes: [
+      { field: "conditions", before: CHANGED, after: null, sensitive: true },
+      ...(current.tags.length > 0 ? [{ field: "tags", before: CHANGED, after: null, sensitive: true }] : []),
+      { field: "position", before: current.position.toString(), after: null, sensitive: false },
+      { field: "categoryId", before: current.categoryId, after: null, sensitive: false },
+      { field: "enabled", before: String(current.enabled), after: null, sensitive: false },
+    ],
+  };
+}
+
 /**
  * «Видалити» (FR 15, AC17): the rule goes, the others keep their order (positions 1…n again); the transactions it
  * categorized or tagged keep their category and tags without «за правилом №…». The entry: `delete` with the fields
@@ -449,20 +467,7 @@ export async function deleteRule(
     input.householdId,
     rules.filter((r) => r.id !== input.id).map((r) => r.id),
   );
-  const audit: AuditHandOff = {
-    key: `categorization.rule.delete:${current.id}:${current.version}`,
-    actorAccountId: input.actorAccountId,
-    entity: "categorization.rule",
-    entityId: current.id,
-    action: "delete",
-    changes: [
-      { field: "conditions", before: CHANGED, after: null, sensitive: true },
-      ...(current.tags.length > 0 ? [{ field: "tags", before: CHANGED, after: null, sensitive: true }] : []),
-      { field: "position", before: current.position.toString(), after: null, sensitive: false },
-      { field: "categoryId", before: current.categoryId, after: null, sensitive: false },
-      { field: "enabled", before: String(current.enabled), after: null, sensitive: false },
-    ],
-  };
+  const audit = deleteAudit(input.actorAccountId, current);
   await tx.enqueueAudit(input.householdId, audit);
   return { kind: "ok", audit };
 }

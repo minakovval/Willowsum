@@ -42,7 +42,7 @@ import { categorizationServices, rulesAuditNow } from "./services.ts";
  * no plan limit in this release (BUD-14 «Ліміти плану»), a technical one of `RULES_MAX` rules.
  */
 /** A rule body: up to RULE_ONE_OF_MAX values of 200 characters (4 bytes each at most) and the other fields. */
-const RULE_BODY_LIMIT = 128 * 1024;
+export const RULE_BODY_LIMIT = 128 * 1024;
 const MODULE = "categorization";
 const FEATURE = "categorization.rules";
 
@@ -78,7 +78,7 @@ export const conditionSchema = z.discriminatedUnion("field", [
  * The conditions as sent (ARC-07 FR 3): a later release may add an operator, so a client must show an unknown one
  * safely; the request keeps its fixed list.
  */
-const extensibleOperator = (o: z.ZodType) => o.meta({ "x-extensible-enum": true });
+export const extensibleOperator = (o: z.ZodType) => o.meta({ "x-extensible-enum": true });
 
 /**
  * «Теги» of a rule (FR 5): each a tag's name as a transaction's (BUD-13 FR 2) — one line, the spaces at its ends trimmed,
@@ -135,7 +135,7 @@ const textConditionOut = <F extends "merchant" | "description">(field: F) =>
     })
     .strict();
 
-const conditionOutSchema = z.discriminatedUnion("field", [
+export const conditionOutSchema = z.discriminatedUnion("field", [
   textConditionOut("merchant"),
   textConditionOut("description"),
   z
@@ -154,7 +154,7 @@ const conditionOutSchema = z.discriminatedUnion("field", [
     .strict(),
 ]);
 
-const ruleSchema = z.object({
+export const ruleSchema = z.object({
   id: z.uuid(),
   /** «#»: the priority, 1 — the highest (FR 4). */
   position: z.number().int(),
@@ -173,12 +173,12 @@ const ruleSchema = z.object({
   origin: z.enum(["history"]).nullable(),
 });
 
-const savedSchema = ruleSchema.extend({
+export const savedSchema = ruleSchema.extend({
   /** FR 11, AC8: a rule with identical conditions that already exists — the warning links to it; null — none. */
   duplicateOf: z.uuid().nullable(),
 });
 
-const conditionsOut = (conditions: readonly RuleCondition[]) =>
+export const conditionsOut = (conditions: readonly RuleCondition[]) =>
   conditions.map((c) =>
     c.field === "amount"
       ? {
@@ -191,7 +191,7 @@ const conditionsOut = (conditions: readonly RuleCondition[]) =>
         : c,
   );
 
-const present = (l: ListedRule): z.input<typeof ruleSchema> => ({
+export const present = (l: ListedRule): z.input<typeof ruleSchema> => ({
   id: l.rule.id,
   position: l.rule.position,
   conditions: conditionsOut(l.rule.conditions),
@@ -236,23 +236,23 @@ export function conditionsIn(conditions: readonly ConditionInput[]): RuleConditi
   });
 }
 
-function refuseScoped(ctx: { principal: { scoped: boolean } }): void {
+export function refuseScoped(ctx: { principal: { scoped: boolean } }): void {
   if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
 }
 
-function rulesDeps(ctx: ProtectedContext) {
+export function rulesDeps(ctx: ProtectedContext) {
   const services = categorizationServices(ctx);
   if (!services.rules) throw new ApiProblem("INTERNAL");
   return { ...services.rules, audit: services.rulesAudit };
 }
 
-async function checked(ctx: ProtectedContext, fields: Partial<RuleFields>): Promise<void> {
+export async function checked(ctx: ProtectedContext, fields: Partial<RuleFields>): Promise<void> {
   const issue = await checkRule(rulesDeps(ctx).deps, ctx.principal.householdId, fields);
   if (issue) throw new ApiProblem("VALIDATION_FAILED", { errors: [{ in: "body", ...issue }] });
 }
 
 /** The saved rule as the list shows it, after the audit entry (right away; the worker writes it if this fails). */
-async function saved(
+export async function saved(
   ctx: ProtectedContext,
   rule: StoredRule,
   duplicateOf: string | null,
@@ -265,7 +265,7 @@ async function saved(
   return { ...present(listed.find((l) => l.rule.id === rule.id)!), duplicateOf };
 }
 
-const ruleParams = z.object({ ruleId: z.uuid() });
+export const ruleParams = z.object({ ruleId: z.uuid() });
 
 export const listCategoryRulesRoute = defineRoute({
   module: MODULE,

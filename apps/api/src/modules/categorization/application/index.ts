@@ -54,6 +54,20 @@ export {
   type StoredRule,
 } from "./rules.ts";
 export {
+  addValuesToRule,
+  affectedCounts,
+  dismissGroup,
+  groupId,
+  listMergeGroups,
+  mergeRules,
+  offerFor,
+  undoMerge,
+  type ListedGroup,
+  type MergePort,
+  type MergeRecord,
+  type MergeTx,
+} from "./rule-merge.ts";
+export {
   categorySuggestions,
   type CategorySuggestions,
   type Suggestion,
