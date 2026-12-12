@@ -297,7 +297,7 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("IMP-19@PoC FR 1, IMP-19@main-flows AC1: a file within the ceilings is accepted and parsed later in the background, not in the upload request", async () => {
+  it("IMP-19@PoC FR 1: a file within the ceilings is accepted and parsed later in the background, not in the upload request", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const res = await upload(space, batchId, [{ name: "ok.csv", bytes: STATEMENT }]);

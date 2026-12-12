@@ -30,7 +30,7 @@ const report = (what: string, bytes: Buffer, m: { ms: number; resultBytes: numbe
   );
 
 describe("IMP-19@main-flows FR 2: the ceilings are measured on a synthetic file", () => {
-  it("IMP-19@main-flows FR 2, AC1: a table of 100 000 rows (the header and 99 999 transactions) is parsed in the worker well under the 5-minute target and the 10-minute ceiling", async () => {
+  it("IMP-19@main-flows FR 2: a table of 100 000 rows (the header and 99 999 transactions) is parsed in the worker well under the 5-minute target and the 10-minute ceiling", async () => {
     const bytes = largeStatementCsv({ rows: PARSE_CEILINGS.rows - 1 });
     expect(bytes.length).toBeLessThan(FILE_LIMITS.fileBytes);
     const m = await measured(bytes);
