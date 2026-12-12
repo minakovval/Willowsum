@@ -34,6 +34,7 @@ import {
   ApplyRowsRefused,
   ApplyTooLarge,
   ReviewFilterRefused,
+  accountRowCounts,
   accountRows,
   ApplyUnsupported,
   BALANCE_CHOICES,
@@ -608,6 +609,20 @@ const decisionSchema = z.discriminatedUnion("kind", [
       .string()
       .regex(/^[A-Z]{3,10}$/)
       .optional(),
+    /**
+     * IMP-08@main-flows FR 8, FIN-01@main-flows FR 2: with «create» or «existing», the balance for today, one figure per
+     * currency of the account (decimal text in the currency's units; at most 10); the server refuses a repeated or
+     * unknown currency and more decimals than the currency has.
+     */
+    balances: z
+      .array(
+        z.strictObject({
+          currency: z.string().regex(/^[A-Z]{3,10}$/),
+          amount: z.string().min(1).max(32),
+        }),
+      )
+      .max(10)
+      .optional(),
   }),
   /** IMP-15 FR 7: «Підтвердити рахунки» of a file in the wide format. */
   z.strictObject({ kind: z.literal("file-accounts-confirm"), fileId }),
@@ -636,7 +651,9 @@ function presentDecided(d: Decided): z.input<typeof decidedSchema> {
           value: decision.value,
           applyToFile: decision.applyToFile,
         }
-      : decision;
+      : decision.kind === "file-account" && decision.balances
+        ? { ...decision, balances: decision.balances.map((b) => ({ ...b })) }
+        : (decision as z.input<typeof decidedSchema>["decision"]);
   return { decision: sent, decidedAt: d.decidedAt.toISOString() };
 }
 
@@ -679,8 +696,13 @@ export const decideImportBatchRoute = defineRoute({
       const account = await parse.accounts.postingAccount(householdId, d.accountId);
       if (account?.status !== "active") throw refusal(new DecisionRefused("UNKNOWN_ACCOUNT", i));
     }
-    // IMP-08@main-flows FR 8: «Створити рахунок» also needs the space's `accounts.manual` (403 / 402); the others never.
-    if (body.decisions.some((d) => d.kind === "file-account" && d.action === "create")) {
+    // IMP-08@main-flows FR 8: «Створити рахунок» also needs the space's `accounts.manual` (403 / 402), and so does a
+    // balance for today (FIN-01 FR 2: POST /v1/accounts/{id}/opening-balance is behind the same flag and feature).
+    if (
+      body.decisions.some(
+        (d) => d.kind === "file-account" && (d.action === "create" || (d.balances?.length ?? 0) > 0),
+      )
+    ) {
       const gate = importSessionsServices(ctx).accountCreation;
       if (!gate) throw new ApiProblem("INTERNAL");
       await gate.require(householdId);
@@ -930,6 +952,41 @@ const accountRowSchema = z.object({
   accountId: z.uuid().nullable(),
   into: z.string().nullable(),
   awaitsConfirmation: z.boolean(),
+  /** IMP-08@main-flows FR 8: the balance for today the person gave («create» / «existing»), by currency; empty — none. */
+  balances: z.array(z.object({ currency: z.string(), amount: z.string() })),
+  /**
+   * IMP-08@main-flows FR 8: the balance the file itself prints at the end of its statement, offered as the balance for
+   * today (with where it comes from and its date); null — the file prints none, or the account is one of several.
+   */
+  suggestedBalance: z
+    .object({
+      amount: z.string(),
+      currency: z.string(),
+      source: z.enum(["statement"]).meta({ "x-extensible-enum": true }),
+      date: z.string(),
+    })
+    .nullable(),
+  /** The rows added to this account by «Додати до іншого…» from other accounts of the file (included in `rowCount`). */
+  mergedRows: z.number().int(),
+  /** The accounts «Додати до іншого…» put into this one (their keys, in the file's order). */
+  mergedFrom: z.array(z.string()),
+  /** The account's balance is incomplete: it will be made or taken and has no balance for today yet (FR 8). */
+  balanceMissing: z.boolean(),
+});
+
+const accountCountsSchema = z.object({
+  /** Rows of the step (one per account value; the same space account of several files is one). */
+  accounts: z.number().int(),
+  create: z.number().int(),
+  existing: z.number().int(),
+  merge: z.number().int(),
+  skip: z.number().int(),
+  /** Rows with no decision yet. */
+  undecided: z.number().int(),
+  /** Accounts to be made or taken that have no balance for today. */
+  lackingFigure: z.number().int(),
+  /** Rows of the step's accounts that wait for «Підтвердити рахунки» (the wide format). */
+  awaitingConfirmation: z.number().int(),
 });
 
 export const listImportAccountsRoute = defineRoute({
@@ -945,7 +1002,7 @@ export const listImportAccountsRoute = defineRoute({
   response: {
     status: 200,
     description: "The step's rows",
-    schema: z.object({ accounts: z.array(accountRowSchema) }),
+    schema: z.object({ accounts: z.array(accountRowSchema), counts: accountCountsSchema }),
   },
   handler: async ({ params }, ctx) => {
     owner(ctx);
@@ -957,7 +1014,15 @@ export const listImportAccountsRoute = defineRoute({
         return accountRows(reviews, await tx.decisions(params.batchId));
       }),
     );
-    return { accounts: r.map((a) => ({ ...a, parts: a.parts.map((p) => ({ ...p })) })) };
+    return {
+      accounts: r.map((a) => ({
+        ...a,
+        parts: a.parts.map((p) => ({ ...p })),
+        balances: a.balances.map((b) => ({ ...b })),
+        mergedFrom: [...a.mergedFrom],
+      })),
+      counts: accountRowCounts(r),
+    };
   },
 });
 
@@ -1357,7 +1422,9 @@ export const applyImportBatchRoute = defineRoute({
         const batch = await tx.findBatch(params.batchId);
         if (!batch || batch.state === "applied") return false;
         return (await decisionsOf(tx, params.batchId, { limit: 1_000_000 })).some(
-          (d) => d.decision.kind === "file-account" && d.decision.action === "create",
+          (d) =>
+            d.decision.kind === "file-account" &&
+            (d.decision.action === "create" || (d.decision.balances?.length ?? 0) > 0),
         );
       }),
     );
@@ -1378,6 +1445,8 @@ export const applyImportBatchRoute = defineRoute({
             ? {
                 createAccount: ({ accountId, ...rest }) =>
                   apply.accounts!.create(householdId, userId, { id: accountId, ...rest }),
+                setOpeningBalance: ({ accountId, ...balance }) =>
+                  apply.accounts!.setOpeningBalance(householdId, userId, accountId, balance),
               }
             : {}),
           plan: (planDeps, request) => planImport(planDeps, householdId, request),

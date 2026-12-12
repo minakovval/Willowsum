@@ -8,6 +8,7 @@ import {
   type StatementBounds,
   type StatementChecks,
 } from "../../file-parsers/index.ts";
+import { isCurrencyCode } from "@willowsum/domain-kernel";
 import type { FileChecks } from "./account-balances.ts";
 import { createdAccountId, OWN_ACCOUNT } from "./account-ids.ts";
 
@@ -75,12 +76,27 @@ export type DecisionInput =
       readonly name?: string;
       /** IMP-08@main-flows FR 8 (G3), with `create`: the currency the account is made in; absent — the file's. */
       readonly currency?: string;
+      /**
+       * IMP-08@main-flows FR 8, FIN-01@main-flows FR 2 (G3 part 2), with `create` or `existing`: the balance for today
+       * of the account, one figure per currency (decimal text in the currency's units, never a float); absent or empty
+       * — none given, the account shows «Вказати залишок». The apply sets the opening balance back from it.
+       */
+      readonly balances?: readonly FileAccountBalance[];
     }
   /**
    * IMP-15@main-flows FR 7 (G2 part 3): «Підтвердити рахунки» — the person has looked at the accounts the columns of a
    * file in the wide format became. Until it is stored, no decision on those columns counts and their rows wait.
    */
   | { readonly kind: "file-accounts-confirm"; readonly fileId: string };
+
+/** The balance for today of one currency of an account made or taken from a file. */
+export interface FileAccountBalance {
+  readonly currency: string;
+  readonly amount: string;
+}
+
+/** At most this many currencies of one account carry a balance in a decision. */
+export const BALANCES_MAX = 10;
 
 export const FILE_ACCOUNT_ACTIONS = ["existing", "merge", "skip", "create"] as const;
 export type FileAccountAction = (typeof FILE_ACCOUNT_ACTIONS)[number];
@@ -144,6 +160,26 @@ export function slotOf(d: DecisionInput): string {
   }
 }
 
+/**
+ * G3 part 2: the balances of a decision as stored — each currency once, a known code, the amount a plain decimal with no
+ * more decimals than the currency has (the figure is money: never rounded here), at most {@link BALANCES_MAX}.
+ */
+function checkedBalances(
+  given: readonly FileAccountBalance[] | undefined,
+  refuse: (issue: DecisionIssue) => never,
+): readonly FileAccountBalance[] {
+  if (!given || given.length === 0) return [];
+  if (given.length > BALANCES_MAX) return refuse("ACCOUNT_BALANCE_INVALID");
+  const seen = new Set<string>();
+  return given.map(({ currency, amount }) => {
+    if (!isCurrencyCode(currency) || seen.has(currency) || !/^-?\d{1,15}(\.\d{1,8})?$/.test(amount))
+      return refuse("ACCOUNT_BALANCE_INVALID");
+    seen.add(currency);
+    if (!readingFits(amount.replace(/^-/, ""), currency)) return refuse("ACCOUNT_BALANCE_INVALID");
+    return { currency, amount };
+  });
+}
+
 /** Why a decision is refused (nothing of the request is written). */
 export type DecisionIssue =
   /** FR 7, AC7: the reading has more decimals than the currency allows. */
@@ -156,7 +192,9 @@ export type DecisionIssue =
   | "NOT_IN_CHECKS"
   /** IMP-08@main-flows FR 8: «Створити рахунок» has no name (a file's own account) or no currency to be made in. */
   | "ACCOUNT_NAME_REQUIRED"
-  | "ACCOUNT_CURRENCY_REQUIRED";
+  | "ACCOUNT_CURRENCY_REQUIRED"
+  /** IMP-08@main-flows FR 8: a balance with an unknown currency, a repeated one, more decimals than the currency has, or not a number. */
+  | "ACCOUNT_BALANCE_INVALID";
 
 export class DecisionRefused extends Error {
   readonly issue: DecisionIssue;
@@ -231,6 +269,10 @@ export function checkDecision(
       const name =
         (found?.source === "wide" || d.action === "create") && d.name !== undefined ? tidyName(d.name) : "";
       const named = name === "" ? {} : { name };
+      // G3 part 2: the balances belong to an account the batch writes to (made, or the space's own), no other.
+      const given =
+        d.action === "create" || d.action === "existing" ? checkedBalances(d.balances, refuse) : [];
+      const balances = given.length === 0 ? {} : { balances: given };
       if (d.action === "create") {
         // IMP-08@main-flows FR 8 (G3): the name and the currency the account is made under are fixed here, from the
         // person's or the file's, so the apply needs nothing else.
@@ -238,7 +280,15 @@ export function checkDecision(
         if (made === "") return refuse("ACCOUNT_NAME_REQUIRED");
         const currency = d.currency ?? listed?.currency ?? file!.checks.currency ?? null;
         if (currency === null) return refuse("ACCOUNT_CURRENCY_REQUIRED");
-        return { kind: d.kind, fileId: d.fileId, account: d.account, action: "create", name: made, currency };
+        return {
+          kind: d.kind,
+          fileId: d.fileId,
+          account: d.account,
+          action: "create",
+          name: made,
+          currency,
+          ...balances,
+        };
       }
       if (d.action === "existing")
         return d.accountId
@@ -249,6 +299,7 @@ export function checkDecision(
               action: d.action,
               accountId: d.accountId.toLowerCase(),
               ...named,
+              ...balances,
             }
           : refuse();
       if (d.action === "merge")
