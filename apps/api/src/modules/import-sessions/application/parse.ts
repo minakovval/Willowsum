@@ -38,8 +38,7 @@ import {
 } from "./batches.ts";
 import { readCorrectedErrorFile } from "../domain/error-file-profile.ts";
 import { withAccountBalances } from "./account-balances.ts";
-import { TooManyFileAccounts } from "../domain/parse.ts";
-import { maskedChecks, recordChecks, type ReviewBatchesTx } from "./decisions.ts";
+import { recordChecks, type ReviewBatchesTx } from "./decisions.ts";
 import type { FileReview } from "./review.ts";
 
 /**
@@ -449,13 +448,6 @@ export async function runParse(
   }
   const { recipe, recipeFormat } = read;
   if (read.parsed.events.events.length === 0) return refuse("NO_TRANSACTIONS");
-  // IMP-15@main-flows FR 4: a file with over 200 accounts is refused here, before anything is sealed.
-  try {
-    maskedChecks(read.parsed.checks);
-  } catch (error) {
-    if (error instanceof TooManyFileAccounts) return refuse(error.code);
-    throw error;
-  }
   // IMP-14@PoC v2 FR 4, FR 5: the batch this file corrects — one of this space only (the lookup is the space's) — and
   // its account, offered when the original's files were all for the one; the balance of a correction is not reconciled.
   const corrects =

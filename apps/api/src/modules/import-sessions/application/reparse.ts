@@ -21,7 +21,6 @@ import {
   type Handed,
 } from "./batches.ts";
 import { withAccountBalances } from "./account-balances.ts";
-import { TooManyFileAccounts } from "../domain/parse.ts";
 import { maskedChecks, recordChecks } from "./decisions.ts";
 import {
   checkedDetected,
@@ -416,13 +415,6 @@ async function readAgain(ctx: ReparseContext, cur: Current, choice: ReparseRecip
       : { ...choice.recipe, id: "editor", version: 0, fingerprint: null, binding: null };
   const parsed = await withRecipe(ctx.ports, ctx.householdId, bytes, statement, recipe);
   if (parsed.events.events.length === 0) throw new ParseRefused("NO_TRANSACTIONS");
-  // IMP-15@main-flows FR 4: over 200 accounts — refused, as at the first parse.
-  try {
-    maskedChecks(parsed.checks);
-  } catch (error) {
-    if (error instanceof TooManyFileAccounts) throw new ParseRefused(error.code);
-    throw error;
-  }
   const fp = parsed.reading.format?.fingerprint ?? null;
   const expected = choice.kind === "template" ? choice.recipe.fingerprint : null;
   return {

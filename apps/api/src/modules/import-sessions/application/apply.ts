@@ -265,6 +265,9 @@ export function fileRows(
   // IMP-15 FR 3: of a file with several accounts, only the rows of the accounts of this part (a row in no account — an
   // empty account column — and the rows of a skipped account are left out, counted as excluded).
   const own = plan.accounts ? new Set(plan.accounts.map((a) => a.key)) : null;
+  // The parts of one file add their `excluded` up: a row of another part's account is that part's to count, a row no part
+  // takes (a skipped account, no account) is counted by the leading part alone.
+  const elsewhere = new Set(plan.elsewhere ?? []);
   const rows: ApplyRow[] = [];
   const issues: { row: number; issue: RowIssue; detail?: RowIssueDetail }[] = [];
   let zero = 0;
@@ -272,7 +275,11 @@ export function fileRows(
   let failed = 0;
   const failedRows: IncomingRow[] = [];
   for (const e of events) {
-    if (excluded.has(e.row) || (own && !own.has(e.account ?? ""))) {
+    if (own && !own.has(e.account ?? "")) {
+      if (plan.leader !== false && !elsewhere.has(e.account ?? "")) skipped += 1;
+      continue;
+    }
+    if (excluded.has(e.row)) {
       skipped += 1;
       continue;
     }
@@ -496,10 +503,18 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
       // IMP-15 FR 3, FR 4: a file with several accounts is applied as one part for each account it goes to (the rows
       // of a skipped account are left out); all parts are of this batch and of this one original.
       if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
-      for (const accountId of new Set(plan.accounts.flatMap((a) => (a.accountId ? [a.accountId] : [])))) {
+      const targets = [...new Set(plan.accounts.flatMap((a) => (a.accountId ? [a.accountId] : [])))];
+      for (const [i, accountId] of targets.entries()) {
         files.push({
           review: { ...review, accountId },
-          plan: { ...plan, accounts: plan.accounts.filter((a) => a.accountId === accountId) },
+          plan: {
+            ...plan,
+            accounts: plan.accounts.filter((a) => a.accountId === accountId),
+            elsewhere: plan.accounts
+              .filter((a) => a.accountId !== null && a.accountId !== accountId)
+              .map((a) => a.key),
+            leader: i === 0,
+          },
           parse,
           sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, accountId),
         });

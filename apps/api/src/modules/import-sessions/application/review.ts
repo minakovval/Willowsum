@@ -364,6 +364,13 @@ export interface FilePlan {
    * the file's own.
    */
   readonly accounts?: readonly { readonly key: string; readonly accountId: string | null }[];
+  /**
+   * IMP-15 FR 4 (set by the apply for each part of such a file, never by `readiness`): the keys of the accounts the
+   * file's other parts take, and whether this part is the one that counts the rows no part takes — so the parts'
+   * `excluded` add up to each row once.
+   */
+  readonly elsewhere?: readonly string[];
+  readonly leader?: boolean;
 }
 
 export interface Readiness {
