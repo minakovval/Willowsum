@@ -609,3 +609,8 @@
   font-size: var(--ws-text-body-sm-size);
   line-height: var(--ws-text-body-sm-line);
 }
+
+/* Е-5 rule 5: while the transactions load, the dialog shows the rows it will have inside the frame of the list. */
+.goal-spend-skeleton {
+  padding: var(--ws-space-2) var(--ws-space-3);
+}
