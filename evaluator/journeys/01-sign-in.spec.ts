@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { confirmEmail, fillSignIn, OLENA, signUp } from "../lib/flows.ts";
 
-// JRN-05@PoC moment 1 («Після входу відкривається сторінка «Бюджет»»), ACC-01@PoC FR 3–5, 7, 9, 11, AC 1, 5, 7, 10, 13, 15,
+// JRN-05@PoC moment 1 («Після входу відкривається стартова сторінка»; для нового простору без транзакцій — «Транзакції», UX-09@main-flows FR 1), ACC-01@PoC FR 3–5, 7, 9, 11, AC 1, 5, 7, 10, 13, 15,
 // UJ-01 stage 2, UJ-02 stage 1. The owner of a new family signs up, cannot enter before confirming the e-mail, then signs in.
-test("вхід: реєстрація, непідтверджений акаунт, підтвердження і вхід у «Бюджет»", async ({
+test("вхід: реєстрація, непідтверджений акаунт, підтвердження і вхід на «Транзакції»", async ({
   page,
   baseURL,
 }) => {
@@ -51,8 +51,11 @@ test("вхід: реєстрація, непідтверджений акаун�
     await expect(field).toHaveAttribute("type", "password");
   });
 
-  await test.step("вхід: сторінка «Бюджет» простору «Родина Коваленко» без кроків онбордингу", async () => {
+  await test.step("вхід: сторінка «Транзакції» простору «Родина Коваленко» без кроків онбордингу, далі «Бюджет»", async () => {
     await fillSignIn(page, OLENA.email, OLENA.password);
+    await expect(page.getByRole("heading", { name: "Транзакції", level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(/money\/transactions/);
+    await page.getByRole("link", { name: "Бюджет", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Бюджет", level: 1 })).toBeVisible();
     await expect(page).toHaveURL(/planning\/budget/);
     await expect(page.getByText("Родина Коваленко").first()).toBeVisible();
