@@ -32,6 +32,7 @@ import {
   DERIVATION_FOREGROUND_MAX,
   HISTORY_CHECK_MAX_MONTHS,
   HISTORY_CHECK_MIN_ROWS,
+  HISTORY_SPLIT_MIN_ROWS,
   ruleConditions,
   RULES_MAX,
 } from "../../domain/index.ts";
@@ -164,6 +165,25 @@ const checkSchema = z.object({
    */
   months: z.number().int().nullable(),
   maxMonths: z.number().int(),
+  /**
+   * BUD-21@main-flows FR 6: the 80/20 check — the early 80 % of the rows teach, the late 20 % validate, confident rules
+   * only. `too_short` — under `minimum` validation rows: no numbers, an explanation; null — a check stored before it.
+   */
+  split: z
+    .object({
+      status: z.enum(["ready", "too_short"]),
+      /** The validation rows (the late 20 %). */
+      rows: z.number().int(),
+      /** Of `rows`, those a confident rule of the learning part gave a category; null — `too_short`. */
+      covered: z.number().int().nullable(),
+      /** Of `covered`, those whose category is the user's; null — `too_short`. */
+      agreeing: z.number().int().nullable(),
+      minimum: z.number().int(),
+      /** The period of the validation part, ISO dates; null — no rows. */
+      from: z.iso.date().nullable(),
+      to: z.iso.date().nullable(),
+    })
+    .nullable(),
 });
 
 /** FR 19, AC21 (row 237): the suggestions against the existing transactions of the space. */
@@ -191,11 +211,20 @@ export const presentRun = (r: DerivationRun): z.input<typeof runSchema> => ({
   endedAt: iso(r.endedAt),
 });
 
+const presentSplit = (r: DerivationRun): z.input<typeof checkSchema>["split"] => {
+  const split = r.check?.split;
+  if (!split) return null;
+  return split.status === "ready"
+    ? { ...split, minimum: HISTORY_SPLIT_MIN_ROWS }
+    : { ...split, covered: null, agreeing: null, minimum: HISTORY_SPLIT_MIN_ROWS };
+};
+
 const presentCheck = (r: DerivationRun): z.input<typeof checkSchema> | null =>
   !r.check
     ? null
     : r.check.status === "ready"
       ? {
+          split: presentSplit(r),
           status: "ready",
           rows: r.check.rows,
           covered: r.check.covered,
@@ -205,6 +234,7 @@ const presentCheck = (r: DerivationRun): z.input<typeof checkSchema> | null =>
           maxMonths: HISTORY_CHECK_MAX_MONTHS,
         }
       : {
+          split: presentSplit(r),
           status: "too_short",
           rows: r.check.rows,
           covered: null,
