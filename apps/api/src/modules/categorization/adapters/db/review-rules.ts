@@ -195,7 +195,7 @@ export function reviewRulesTx(q: HouseholdQueryRunner): ReviewRulesTx {
           inserts.push(id);
           continue;
         }
-        if (row.source === "manual") continue;
+        if (row.source === "manual" || row.source === "file") continue;
         if (row.category_id === categoryId && row.source === "rule" && row.rule_id === ruleId) continue;
         updates.push({ id, version: row.version });
         changed.push({
