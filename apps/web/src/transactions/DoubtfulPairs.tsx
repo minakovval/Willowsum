@@ -23,22 +23,25 @@ const REASONS: Readonly<Record<string, MessageKey>> = {
 export function DoubtfulPairs() {
   const { t } = useI18n();
   const { state, reload } = useDoubtful();
-  if (state.kind !== "ready" || state.data.pairs.items.length === 0) return null;
+  if (state.kind !== "ready") return null;
   const { pairs, names } = state.data;
+  // A pair without both sides cannot be shown or decided: it is left out, as an unreadable list is.
+  const items = pairs.items.filter((p) => p.first && p.second);
+  if (items.length === 0) return null;
   return (
     <section className="pairs" aria-labelledby="review-dupes-title">
       <h2 id="review-dupes-title" className="ws-text-heading-3">
         {t("review.dupes.title", { count: String(pairs.count) })}
       </h2>
       <ul className="pairs-list">
-        {pairs.items.map((p) => (
+        {items.map((p) => (
           <li key={`${p.first.transactionId}:${p.second.transactionId}`}>
             <Card pair={p} names={names} onDone={reload} />
           </li>
         ))}
       </ul>
       {pairs.more ? (
-        <p className="ws-muted">{t("review.dupes.more", { shown: String(pairs.items.length) })}</p>
+        <p className="ws-muted">{t("review.dupes.more", { shown: String(items.length) })}</p>
       ) : null}
     </section>
   );

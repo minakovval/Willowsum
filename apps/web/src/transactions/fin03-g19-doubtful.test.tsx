@@ -112,6 +112,14 @@ describe("FIN-03@main-flows FR 5: «Можливий дубль» pairs in «Д�
     expect(again.container.textContent).toBe("");
   });
 
+  it("FIN-03@main-flows FR 5: an item without both sides is left out and does not break the list", async () => {
+    const api = space({}, [{ reason: "amount" } as unknown as ReturnType<typeof pair>]);
+    show(api);
+    await waitFor(() => expect(api.calls.some((c) => c.path === "/v1/accounts")).toBe(true));
+    expect(screen.queryByRole("article")).toBeNull();
+    expect(screen.queryByRole("heading")).toBeNull();
+  });
+
   it("FIN-03@main-flows FR 5: the texts exist in English", async () => {
     show(space(), "en");
     const card = await screen.findByRole("article", { name: "Possible duplicate" });
