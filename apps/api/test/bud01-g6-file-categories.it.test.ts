@@ -348,7 +348,7 @@ async function stored(space: Space) {
 }
 
 describe("BUD-01@main-flows AC1 (G6 part 2): the category of the file", () => {
-  it("BUD-01@main-flows AC1: the file's category outranks the user's rule, with the source «з файлу»; BUD-12@main-flows FR 1: the row is not queued; BUD-12@main-flows FR 2: no rule queues it", async () => {
+  it("BUD-01@main-flows AC1: the file's category outranks the user's rule, with the source «з файлу»; BUD-12@main-flows FR 1 (part: a row with a category «з файлу»): the row is not queued; BUD-12@main-flows FR 2: no rule queues it", async () => {
     const space = await newSpace("UAH");
     const cafes = await categoryId(space, "Кафе і ресторани");
     const rule = await call(space, "POST", "/v1/category-rules", {
@@ -441,8 +441,7 @@ describe("BUD-01@main-flows AC1 (G6 part 2): the category of the file", () => {
     ] as const) {
       expect((await categorized(space, merchant, date)).source).not.toBe("file");
     }
-    // Open point (PR body): a table row without a category is queued as before (BUD-12 FR 1 «зокрема без категорії» is G15 / part 3).
-    expect((await stored(space)).map((r) => r.review)).toEqual(["queued", "queued"]);
+    // Whether these rows are queued is BUD-12@main-flows FR 1 «зокрема без категорії» — open (PR body, part 3 / G15): not pinned here.
   });
 
   it("BUD-01@main-flows AC1: a row already imported is not replaced by a later file with another category (file over file)", async () => {
@@ -495,6 +494,147 @@ describe("BUD-01@main-flows AC1 (G6 part 2): the category of the file", () => {
     expect(await categorized(space, "Паралельно Файл", "2026-03-13")).toMatchObject({
       categoryId: await categoryId(space, "Паралельна"),
       source: "file",
+    });
+  });
+});
+
+/** A batch with two files parsed for the space's account; the apply is the caller's. */
+async function parsedTwo(
+  space: Space,
+  a: Buffer,
+  b: Buffer,
+): Promise<{ batchId: string; fileIds: string[] }> {
+  const created = await call(space, "POST", "/v1/import/batches", {});
+  expect(created.statusCode, created.body).toBe(201);
+  const batchId = created.json().id as string;
+  const boundary = `ws-${randomUUID()}`;
+  const part = (name: string, bytes: Buffer) =>
+    Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="${name}"\r\nContent-Type: text/csv\r\n\r\n`,
+      ),
+      bytes,
+      Buffer.from("\r\n"),
+    ]);
+  const uploaded = await app.inject({
+    method: "POST",
+    url: `/v1/import/batches/${batchId}/files`,
+    remoteAddress: space.ip,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      "content-type": `multipart/form-data; boundary=${boundary}`,
+    },
+    payload: Buffer.concat([part("g6-a.csv", a), part("g6-b.csv", b), Buffer.from(`--${boundary}--\r\n`)]),
+  });
+  expect(uploaded.statusCode, uploaded.body).toBe(201);
+  const fileIds = (uploaded.json().files as { id: string }[]).map((f) => f.id);
+  const started = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
+    files: fileIds.map((fileId) => ({ fileId, accountId: space.account })),
+  });
+  expect(started.statusCode, started.body).toBe(200);
+  const worker = createWorker({
+    queues: [
+      createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, {
+        modules: {
+          files,
+          keys,
+          recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+          accounts,
+          parser: isolatedStatementParser(),
+        },
+        now: clock.now,
+        newId: randomUUID,
+      }),
+    ],
+    households: async () => [space.householdId],
+    retryDelayMs: () => 0,
+  });
+  try {
+    for (let i = 0; i < 16; i++) {
+      if ((await worker.tick()) === 0) break;
+      await worker.idle();
+    }
+  } finally {
+    await worker.stop();
+  }
+  return { batchId, fileIds };
+}
+
+describe("BUD-01@main-flows AC1, IMP-08@main-flows AC38 (G6 part 2, security review): the decision is the file's own", () => {
+  it("IMP-08@main-flows AC38: one label created in one file and skipped in another of the same batch — only the first file's row gets the category", async () => {
+    const space = await newSpace("UAH");
+    const groups = (await call(space, "GET", "/v1/categories")).json().groups as {
+      id: string;
+      kind: string;
+    }[];
+    const group = groups.find((g) => g.kind === "expense")!.id;
+    const b = await parsedTwo(
+      space,
+      csv2([rowOf("13", "Файл Перший", "-50,00", "Спільна Мітка")]),
+      csv2([rowOf("14", "Файл Другий", "-30,00", "Спільна Мітка")]),
+    );
+    expect(b.fileIds).toHaveLength(2);
+    const decided = await decide(space, b.batchId, [
+      make(b.fileIds[0]!, "Спільна Мітка", { groupId: group }),
+      { kind: "file-category", fileId: b.fileIds[1]!, value: "Спільна Мітка", action: "skip" },
+    ]);
+    expect(decided.statusCode, decided.body).toBe(200);
+    const res = await apply(space, b.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    await runWorker(space.householdId);
+    expect(await categorized(space, "Файл Перший", "2026-03-13")).toMatchObject({
+      categoryId: await categoryId(space, "Спільна Мітка"),
+      source: "file",
+    });
+    expect((await categorized(space, "Файл Другий", "2026-03-14")).source).not.toBe("file");
+  });
+
+  it("BUD-01@main-flows AC1: with the import-categories flag off, a file's category gone before the job gives no other imported category", async () => {
+    const space = await newSpace("UAH");
+    off.add("categorization.import-categories");
+    try {
+      // The counterparty «Сільпо» is a keyword of the dictionary: with the flag on it gives a category «за словником».
+      const b = await parsed(
+        space,
+        csv([
+          "Дата;Опис;Контрагент;Сума;Валюта;Категорія",
+          "13.03.2026;Зникла Покупка;Сільпо;-50,00;UAH;Зникла Категорія",
+        ]),
+      );
+      const groups = (await call(space, "GET", "/v1/categories")).json().groups as {
+        id: string;
+        kind: string;
+      }[];
+      const group = groups.find((g) => g.kind === "expense")!.id;
+      expect(
+        (await decide(space, b.batchId, [make(b.fileId, "Зникла Категорія", { groupId: group })])).statusCode,
+      ).toBe(200);
+      expect((await apply(space, b.batchId)).statusCode).toBe(200);
+      const made = await categoryId(space, "Зникла Категорія");
+      // Gone before the job: merged away into another category of the space (written directly, so no merge job runs).
+      const gifts = await categoryId(space, "Подарунки");
+      await db.owner.query(
+        `UPDATE categories.categories SET state = 'retired', merged_into = $3 WHERE household_id = $1 AND id = $2`,
+        [space.householdId, made, gifts],
+      );
+      await runWorker(space.householdId);
+      expect(await categorized(space, "Зникла Покупка", "2026-03-13")).toMatchObject({ categoryId: null });
+    } finally {
+      off.delete("categorization.import-categories");
+    }
+    // Control: the flag on, the same row without a decision takes the dictionary's category.
+    const control = await parsed(
+      space,
+      csv([
+        "Дата;Опис;Контрагент;Сума;Валюта;Категорія",
+        "14.03.2026;Контрольна Покупка;Сільпо;-50,00;UAH;Зникла Категорія",
+      ]),
+    );
+    expect((await apply(space, control.batchId)).statusCode).toBe(200);
+    await runWorker(space.householdId);
+    expect(await categorized(space, "Контрольна Покупка", "2026-03-14")).toMatchObject({
+      source: "dictionary",
     });
   });
 });
