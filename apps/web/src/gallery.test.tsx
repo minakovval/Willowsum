@@ -31,6 +31,7 @@ import { HeaderChipDemo } from "./pages/HeaderChipDemo.tsx";
 import { DateFieldDemo } from "./pages/DateFieldDemo.tsx";
 import { FieldDemo } from "./pages/FieldDemo.tsx";
 import { FilterBarDemo } from "./pages/FilterBarDemo.tsx";
+import { LinkDemo } from "./pages/LinkDemo.tsx";
 import { ListRowDemo } from "./pages/ListRowDemo.tsx";
 import { PaginationDemo } from "./pages/PaginationDemo.tsx";
 import { PeriodPickerDemo } from "./pages/PeriodPickerDemo.tsx";
@@ -257,6 +258,7 @@ describe("/gallery/tokens (DS-22)", () => {
       ["g-toast", ".gallery-toast"],
       ["g-select", '[data-case="default"]'],
       ["g-button", '[data-case="button-sizes"]'],
+      ["g-link", '[data-case="link-forms"]'],
       ["g-header-chip", '[data-case="toggle-chips"]'],
       ["g-pagination", '[data-case="pagination-live"]'],
       ["g-field", '[data-case^="field-"]'],
@@ -743,6 +745,31 @@ describe("/gallery/tokens (DS-22)", () => {
       "Порівняти з: Середнє за 3 міс.",
       "Вигляд: Повний",
     ]);
+  });
+
+  it("CMP-75@PoC v2 FR 1: the Link section shows four kinds in rest, hover, focus and disabled, the <a> and <button> forms, an external link, running text and a long text", () => {
+    const { container } = renderDemo("g-link", "gallery.link.title", <LinkDemo />);
+    expect(container.querySelector("#g-link")!.textContent).toBe("Посилання");
+    const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
+    for (const kind of ["default", "muted", "icon", "full"]) {
+      const row = at(`link-${kind}`);
+      expect(row.querySelectorAll("button.ws-text-link")).toHaveLength(4);
+      expect(row.querySelectorAll('[data-state="hover"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[data-state="focus"]')).toHaveLength(1);
+      expect(row.querySelectorAll("button:disabled")).toHaveLength(1);
+    }
+    expect(at("link-muted").querySelector(".ws-text-link-muted")).not.toBeNull();
+    expect(at("link-icon").querySelector(".ws-icon")).not.toBeNull();
+    expect(at("link-full").querySelector(".ws-text-link-full")).not.toBeNull();
+    const forms = at("link-forms");
+    expect(within(forms).getByRole("link", { name: "Відкрити кольори" }).tagName).toBe("A");
+    expect(within(forms).getByRole("link", { name: "Зовнішній ресурс" }).getAttribute("rel")).toBe(
+      "noopener noreferrer",
+    );
+    fireEvent.click(within(forms).getByRole("button", { name: "Позначити" }));
+    expect(within(forms).getByRole("status").textContent).toBe("Натискань: 1");
+    expect(at("link-inline").querySelector("a.ws-text-link-inline")).not.toBeNull();
+    expect(within(at("link-long")).getByRole("button").textContent).toContain("бюджету_без_пробілів_у_назві");
   });
 
   it("CMP-01@PoC gallery: the Button section shows each variant at rest, with an icon, disabled with its reason and loading; sizes, icon-only, a row and a live case", () => {

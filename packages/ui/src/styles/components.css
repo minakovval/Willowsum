@@ -4076,14 +4076,9 @@ button.ws-calendar-title:focus-visible,
   border-block-start: 1px solid var(--ws-line);
 }
 
-.ws-card-filter-reset {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ws-link);
-  font: inherit;
+.ws-text-link.ws-card-filter-reset {
   font-weight: 600;
-  cursor: pointer;
+  text-decoration: none;
 }
 
 /* A check box of a value among several (16 px, radius 4; checked — `brand` with a white check). */
@@ -4338,6 +4333,74 @@ button.ws-calendar-title:focus-visible,
   line-height: var(--ws-text-body-sm-line);
   font-variant-numeric: tabular-nums;
   user-select: all;
+}
+
+/*
+ * CMP-75@PoC v2 Link: a text link (`<a>`) or an action styled as a link (`<button>`), one look. A page's own class
+ * (loaded later, same specificity) sets its spacing and the few differences that keep the look of the replaced
+ * elements unchanged. A standalone link has a 44 px hit area on `::after` that takes no room in the layout;
+ * `ws-text-link-inline` (running text) is exempt.
+ */
+.ws-text-link {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ws-link);
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+  transition: color var(--ws-duration-interaction) var(--ws-easing-out);
+}
+
+.ws-text-link-muted {
+  color: var(--ws-ink-muted);
+}
+
+.ws-text-link:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--ws-space-1) * 1.5);
+}
+
+.ws-text-link-full {
+  display: block;
+  inline-size: 100%;
+}
+
+.ws-text-link:not(:disabled):hover,
+.ws-text-link[data-state="hover"] {
+  color: var(--ws-brand);
+  text-decoration-thickness: 2px;
+}
+
+.ws-text-link-muted:not(:disabled):hover,
+.ws-text-link-muted[data-state="hover"] {
+  color: var(--ws-ink);
+}
+
+.ws-text-link:focus-visible,
+.ws-text-link[data-state="focus"] {
+  outline: 3px solid var(--ws-focus);
+  outline-offset: 2px;
+}
+
+.ws-text-link:disabled {
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+.ws-text-link:not(.ws-text-link-inline)::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max(100%, var(--ws-touch-target));
+  height: max(100%, var(--ws-touch-target));
 }
 
 /*

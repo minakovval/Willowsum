@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { paths } from "@willowsum/api-contract";
 import { formatDateTime, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Icon } from "@willowsum/ui";
+import { Icon, Link } from "@willowsum/ui";
 import { START_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { outcome, useAuthApi } from "./api.ts";
@@ -185,9 +185,9 @@ function NotMeLink({ token }: { readonly token: string | null }) {
             {t("auth.notMe.secure")}
           </SubmitButton>
           <p className="auth-link-line">
-            <button type="button" className="auth-link-button" onClick={() => void itWasMe()}>
+            <Link className="auth-link-button" onClick={() => void itWasMe()}>
               {t("auth.notMe.itWasMe")}
-            </button>
+            </Link>
           </p>
           <p className="auth-footnote">{t("auth.notMe.oneTime")}</p>
         </AuthLayout>

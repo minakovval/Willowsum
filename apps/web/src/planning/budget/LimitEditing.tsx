@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { formatMoneyWhole, useI18n } from "@willowsum/i18n";
 import { Decimal } from "@willowsum/domain-kernel";
-import { AmountField, Checkbox, IconButton, SearchSelect, type SearchGroup } from "@willowsum/ui";
+import { AmountField, Checkbox, IconButton, Link, SearchSelect, type SearchGroup } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import type { Category } from "../../categories/api.ts";
 import type { BudgetView, Money, Row } from "./model.ts";
@@ -204,15 +204,9 @@ export function LimitCell({
             }}
           />
         ) : set ? (
-          <button
-            type="button"
-            className="ws-card-filter-reset"
-            aria-label={label}
-            data-limit-open={row.id}
-            onClick={open}
-          >
+          <Link className="ws-card-filter-reset" aria-label={label} data-limit-open={row.id} onClick={open}>
             {t("planning.budget.limit.set")}
-          </button>
+          </Link>
         ) : (
           <span className="bud-limit-value" onClick={open}>
             {shown}

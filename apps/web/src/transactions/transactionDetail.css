@@ -194,13 +194,8 @@
 .txd-add {
   min-block-size: var(--ws-touch-target);
   margin-block: calc((var(--ws-touch-target) - var(--ws-text-body-sm-line)) / -2);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ws-link);
-  font: inherit;
   font-weight: 500;
-  cursor: pointer;
+  text-decoration: none;
 }
 
 .txd-add-muted {

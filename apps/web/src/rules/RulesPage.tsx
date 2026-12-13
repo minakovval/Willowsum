@@ -10,6 +10,7 @@ import {
   IconButton,
   Skeleton,
   Toast,
+  Link,
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import { childPath } from "../routing/routes.ts";
@@ -261,13 +262,12 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
             {existing ? (
               <p className="rules-duplicate" role="status">
                 <Badge tone="attention" label={t("rules.duplicate", { position: existing.position })} />
-                <button
-                  type="button"
+                <Link
                   className="rules-link"
                   onClick={() => document.getElementById(`rule-${existing.id}`)?.focus()}
                 >
                   {t("rules.duplicate.show", { position: existing.position })}
-                </button>
+                </Link>
               </p>
             ) : null}
             {run ? (

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { useI18n } from "@willowsum/i18n";
-import { AmountField, Button, DateField, Field, Icon, IconButton, Select } from "@willowsum/ui";
+import { AmountField, Button, DateField, Field, Icon, IconButton, Select, Link } from "@willowsum/ui";
 import { accountSettingsPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useSavePlan, useScenario, type Calculation, type Debt, type Scenario } from "./api.ts";
@@ -189,15 +189,14 @@ function ScenarioPanel({
                   setNextId(nextId + 1);
                 }}
               />
-              <button
-                type="button"
+              <Link
                 className="debts-link"
                 aria-expanded={how}
                 aria-controls="debts-how"
                 onClick={() => setHow(!how)}
               >
                 {t("debts.plan.how")}
-              </button>
+              </Link>
             </div>
             {how ? (
               <p id="debts-how" className="ws-muted debts-small">

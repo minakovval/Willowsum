@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useT } from "@willowsum/i18n";
 import { Button } from "../button/Button.tsx";
 import { Icon } from "../icons/Icon.tsx";
+import { Link } from "../link/Link.tsx";
 import { useOutsidePress } from "../select/listbox.tsx";
 import { TruncatedText } from "../tooltip/Tooltip.tsx";
 import { FilterChipsHost, type FilterChipItem } from "./FilterBar.tsx";
@@ -165,9 +166,9 @@ export function CardFilter({
             </div>
           ))}
           <div className="ws-card-filter-foot">
-            <button type="button" className="ws-card-filter-reset" onClick={onReset}>
+            <Link className="ws-card-filter-reset" onClick={onReset}>
               {t("filter.card.reset")}
-            </button>
+            </Link>
             <span className="ws-muted" aria-live="polite">
               {t("filter.card.shown", { shown, total: all })}
             </span>

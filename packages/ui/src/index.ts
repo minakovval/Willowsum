@@ -136,6 +136,8 @@ export { DateField } from "./field/DateField.tsx";
 export type { DateChip, DateFieldProps } from "./field/DateField.tsx";
 export type { AmountFieldProps, FieldProps } from "./field/Field.tsx";
 export { amountInPlaces, displayAmount, editAmount, parseAmountInput } from "./field/amount.ts";
+export { Link, isRealHref } from "./link/Link.tsx";
+export type { LinkProps, LinkTone } from "./link/Link.tsx";
 export { Button, ButtonRow, primaryButtonViolations } from "./button/Button.tsx";
 export type { ButtonProps, ButtonSize, ButtonVariant } from "./button/Button.tsx";
 export { Badge } from "./badge/Badge.tsx";

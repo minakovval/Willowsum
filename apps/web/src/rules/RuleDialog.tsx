@@ -11,6 +11,7 @@ import {
   SearchSelect,
   Select,
   type SearchGroup,
+  Link,
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import {
@@ -410,14 +411,13 @@ export function RuleDialog({
                 </div>
               ))}
               <div className="rules-cond-foot">
-                <button
-                  type="button"
+                <Link
                   className="rules-link"
                   disabled={rows.length >= 10}
                   onClick={() => setRows((all) => [...all, rowOf(null, next.current++, refs, currency)])}
                 >
                   {t("rules.addCondition")}
-                </button>
+                </Link>
                 <span className="ws-muted">{t("rules.allMust")}</span>
               </div>
             </fieldset>
@@ -482,9 +482,9 @@ export function RuleDialog({
                       />
                       <span>{counted(t, locale, "rules.apply", matches.count)}</span>
                     </label>
-                    <button type="button" className="rules-link" onClick={() => setListing(true)}>
+                    <Link className="rules-link" onClick={() => setListing(true)}>
                       {t("rules.show")}
-                    </button>
+                    </Link>
                   </div>
                 )
               ) : null}

@@ -488,11 +488,8 @@
   padding: var(--ws-space-2) var(--ws-space-3);
   border: 0;
   border-block-start: 1px solid var(--ws-line);
-  background: transparent;
-  color: var(--ws-link);
-  font: inherit;
   text-align: center;
-  cursor: pointer;
+  text-decoration: none;
 }
 
 .goal-spend-note {
