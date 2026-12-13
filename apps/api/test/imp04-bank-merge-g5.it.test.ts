@@ -602,6 +602,25 @@ const decide = (space: Space, decisions: unknown[], principal: Principal = {}) =
   call(space, "POST", "/v1/import/sheet-decisions", { decisions }, principal);
 const hiddenOf = async (id: string) => (await rowOf(id)).hidden;
 
+describe("G5 part 2 «Зниклі» only within the window", () => {
+  it("IMP-04@main-flows AC4: a known row 10 days outside the new file's dates is missing, one 11 days outside is not counted", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const inside = await imported(space, a, "-5.00", "2025-11-20", {
+      sheetFingerprint: fp(a, "Кава", "-5.00", "2025-11-20"),
+    });
+    await imported(space, a, "-6.00", "2025-11-19", {
+      sheetFingerprint: fp(a, "Чай", "-6.00", "2025-11-19"),
+    });
+    const res = await comparison(space, {
+      accountId: a,
+      rows: [rowBody(sheetRow(a, "Нова", "-1.00", "2025-11-30"))],
+    });
+    expect(res.json().missing).toEqual([{ transactionId: inside, decision: "keep" }]);
+    expect(res.json().counts).toMatchObject({ missing: 1, new: 1, all: 2 });
+  });
+});
+
 describe("G5 part 2 «Прибрати» and «Взяти» on the re-import of a table", () => {
   it("IMP-04@main-flows AC9: a row missing from the table stays without a decision; «Прибрати» hides it as an imported one, its journal entry stays", async () => {
     const space = await newSpace();

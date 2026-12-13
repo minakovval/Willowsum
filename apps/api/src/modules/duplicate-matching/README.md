@@ -39,6 +39,7 @@ IMP-04@PoC a) (хвиля 2, рядок 43): п. 1–6 — план партії
   (пошук переглянув свої `CANDIDATES_MAX` = 500 пар). Query `batchId` (uuid) лишає пари, де одна з двох — рядок цієї
   партії імпорту: та сама сумнівна пара видна і в «Можливий дубль», і в «До розбору» (рішення в одному місці закриває
   друге, бо обидва списки читають ті самі живі дані; G5).
+- G5 частина 2: `planBatch` бере транзакцію лише з таблиці (імпортовану з відбитком, не приховану, не злиту, не переказ) партнером рядка виписки у вікні ± 3 дні — єдиний кандидат дає `merge`, кілька — «Можливий дубль». Запис — у модулі transactions (`mergeInto`, `POST /v1/import/sheet-decisions`).
 - G5, лише читання, дозвіл `household.data.write`, ключ `data.import`, область → 404, глядач → 403: `POST /v1/import/bank-merge-plan`
   (`planImportBankMerge`: `auto` — однозначні пари виписка↔таблиця/ручна; `doubtful` — з причиною `date`/`amount`/`ambiguous`/
   `refund`/`transfer`, типово «Лишити обидві»; `unpaired`) і `POST /v1/import/sheet-comparison` (`planImportSheetComparison`:
