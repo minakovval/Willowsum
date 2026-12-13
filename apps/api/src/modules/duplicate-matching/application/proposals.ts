@@ -15,7 +15,7 @@ export interface DuplicateDeps {
   readonly candidates: {
     candidatePairs(
       householdId: string,
-      query: { readonly windowDays: number; readonly limit: number },
+      query: { readonly windowDays: number; readonly limit: number; readonly importBatchId?: string },
     ): Promise<readonly DuplicatePair[]>;
   };
 }
@@ -23,10 +23,13 @@ export interface DuplicateDeps {
 export async function listDuplicates(
   deps: DuplicateDeps,
   householdId: string,
+  /** FIN-03@main-flows FR 5: only the pairs a side of which this import batch wrote (the import's «Лишилось вирішити»). */
+  importBatchId?: string,
 ): Promise<{ readonly pairs: readonly DuplicatePair[]; readonly more: boolean }> {
   const found = await deps.candidates.candidatePairs(householdId, {
     ...candidateQuery,
     limit: CANDIDATES_MAX + 1,
+    ...(importBatchId ? { importBatchId } : {}),
   });
   const pairs = found.slice(0, CANDIDATES_MAX).filter((p) => isPossibleDuplicate(p.first, p.second));
   return { pairs, more: found.length > CANDIDATES_MAX };

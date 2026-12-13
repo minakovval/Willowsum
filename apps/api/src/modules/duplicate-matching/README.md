@@ -36,7 +36,16 @@ IMP-04@PoC a) (хвиля 2, рядок 43): п. 1–6 — план партії
 - `duplicateMatchingModule` — опис модуля з маршрутом `GET /v1/duplicate-proposals` (`listDuplicateProposals`, дозвіл
   `household.data.read`, прапорець випуску і ключ функції `transactions.duplicates`; учасник з областю — 404): `items`
   (новіші спочатку; `first` — раніша, `second` — `transactionId`, `accountId`, `amount` зі знаком, `date`), `count`, `more`
-  (пошук переглянув свої `CANDIDATES_MAX` = 500 пар).
+  (пошук переглянув свої `CANDIDATES_MAX` = 500 пар). Query `batchId` (uuid) лишає пари, де одна з двох — рядок цієї
+  партії імпорту: та сама сумнівна пара видна і в «Можливий дубль», і в «До розбору» (рішення в одному місці закриває
+  друге, бо обидва списки читають ті самі живі дані; G5).
+- G5, лише читання, дозвіл `household.data.write`, ключ `data.import`, область → 404, глядач → 403: `POST /v1/import/bank-merge-plan`
+  (`planImportBankMerge`: `auto` — однозначні пари виписка↔таблиця/ручна; `doubtful` — з причиною `date`/`amount`/`ambiguous`/
+  `refund`/`transfer`, типово «Лишити обидві»; `unpaired`) і `POST /v1/import/sheet-comparison` (`planImportSheetComparison`:
+  нові / змінені / без змін / відсутні рядки таблиці, лічильники, типові «Взяти»). Службові: `planBankMerge`, `planSheetReimport`,
+  `SheetPlanDeps` (`importCandidates` — сторінкове читання transactions), `fingerprintRows`/`sheetFingerprint`/`parseFingerprint`
+  (відбиток рядка таблиці `s1:…`, IMP-18), `pairSides`, `compareSheet`, `defaultTake`; `KnownTransaction.sheet` / `isSheetOnly` —
+  рядок лише з таблиці не є ключовим дублем виписки (її пара — через план злиття).
 - `createDuplicateMatchingServices({ candidates })` → `DuplicateMatchingServices` (`src/api.ts` → `ctx.services`; `main.ts`):
   `createDuplicateCandidates` модуля transactions.
 - `createDuplicateCheck()` → `DuplicateCheck` модуля transactions (`windowDays` і `isPossibleDuplicate(pairs)`): правило,

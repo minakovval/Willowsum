@@ -32,6 +32,12 @@ export interface ImportCandidate {
   readonly merged: boolean;
   /** IMP-01 FR 16 (0022_bank_status.sql): the bank's status it was written with; absent — none. */
   readonly bankStatus?: "processing" | "failed";
+  /** IMP-18@main-flows FR 1 (0024): the fingerprint of the table row it came from; null — no table source. */
+  readonly sheetFingerprint: string | null;
+  /** IMP-04@main-flows FR 6: an imported one with a statement source (a statement row, or a table row merged with one). */
+  readonly statementSource: boolean;
+  /** Fields changed by hand (`manual_fields`, 0021), as the column names them. */
+  readonly manualFields: readonly string[];
 }
 
 export interface ImportCandidatesQuery {
@@ -59,12 +65,16 @@ interface Row {
   matched: boolean;
   merged: boolean;
   bank_status: "processing" | "failed" | null;
+  sheet_fingerprint: string | null;
+  statement_source: boolean;
+  manual_fields: string[];
 }
 
 /** The statement of one page (exported for the test of its plan on the index). */
 export const IMPORT_CANDIDATES_SQL = `SELECT t.id, t.account_id, t.amount::text AS amount, t.currency, t.occurred_on::text AS occurred_on,
           COALESCE(t.bank_description, t.description) AS description, t.balance_after::text AS balance_after,
-          t.status, t.source, t.import_batch_id, t.hidden, t.bank_status,
+          t.status, t.source, t.import_batch_id, t.hidden, t.bank_status, t.sheet_fingerprint, t.manual_fields,
+          (t.source = 'imported' AND (t.sheet_fingerprint IS NULL OR t.bank_reference IS NOT NULL)) AS statement_source,
           t.transfer_id IS NOT NULL AS transfer, t.merged_into IS NOT NULL AS merged,
           EXISTS (SELECT 1 FROM transactions m
                    WHERE m.household_id = t.household_id AND m.merged_into = t.id) AS matched
@@ -106,5 +116,8 @@ export async function importCandidates(
     matched: r.matched,
     merged: r.merged,
     ...(r.bank_status ? { bankStatus: r.bank_status } : {}),
+    sheetFingerprint: r.sheet_fingerprint,
+    statementSource: r.statement_source,
+    manualFields: r.manual_fields,
   }));
 }

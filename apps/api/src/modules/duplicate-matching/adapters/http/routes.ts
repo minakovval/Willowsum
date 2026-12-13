@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
-import { listDuplicates } from "../../application/index.ts";
+import { Money } from "@willowsum/domain-kernel";
+import {
+  planBankMerge,
+  planSheetReimport,
+  listDuplicates,
+  PlanTooLargeError,
+} from "../../application/index.ts";
 import type { DuplicateSide } from "../../domain/index.ts";
 import { duplicateMatchingServices } from "./services.ts";
 
@@ -48,10 +54,14 @@ export const listDuplicatesRoute = defineRoute({
       more: z.boolean(),
     }),
   },
-  handler: async (_input, ctx) => {
+  request: {
+    // FIN-03@main-flows FR 5: the import's «Лишилось вирішити» is this same list narrowed to the batch.
+    query: z.object({ batchId: z.uuid().optional() }).strict(),
+  },
+  handler: async ({ query }, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
     const { deps } = duplicateMatchingServices(ctx);
-    const { pairs, more } = await listDuplicates(deps, ctx.principal.householdId);
+    const { pairs, more } = await listDuplicates(deps, ctx.principal.householdId, query.batchId);
     return {
       items: pairs.map((p) => ({ first: side(p.first), second: side(p.second) })),
       count: pairs.length,
@@ -60,4 +70,160 @@ export const listDuplicatesRoute = defineRoute({
   },
 });
 
-export const duplicateMatchingRoutes = [listDuplicatesRoute];
+/** Rows a plan takes at once: a table's page of the review (IMP-19 ceilings are the apply's, not this read's). */
+const PLAN_ROWS_MAX = 5_000;
+const moneySchema = z.object({
+  amount: z.string().regex(/^-?\d{1,18}(\.\d{1,18})?$/),
+  currency: z.string().regex(/^[A-Z]{3}$/),
+});
+const day = z.iso.date();
+const money = (m: z.infer<typeof moneySchema>) => Money.of(m.amount, m.currency);
+/** The account's window or the pairs are too many for one plan: 422, nothing planned (as the import's own plan). */
+const tooLarge = (error: unknown) =>
+  error instanceof PlanTooLargeError ? new ApiProblem("IMPORT_PLAN_TOO_LARGE") : error;
+
+export const bankMergePlanRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/import/bank-merge-plan",
+  operationId: "planImportBankMerge",
+  summary:
+    "The merge of a statement with the user's table or a manual record, planned and nothing written: pairs merged automatically (one account, one amount and currency, ±3 days, a single candidate on both sides), doubtful pairs with the reason and the default «Обидві», and rows without a pair (IMP-04@main-flows FR 5–7)",
+  access: { permission: "household.data.write", feature: "data.import" },
+  problems: ["IMPORT_PLAN_TOO_LARGE"],
+  request: {
+    body: z
+      .object({
+        accountId: z.uuid(),
+        kind: z.enum(["statement", "table"]),
+        rows: z
+          .array(z.object({ row: z.number().int().min(1), date: day, amount: moneySchema }).strict())
+          .max(PLAN_ROWS_MAX),
+      })
+      .strict(),
+  },
+  response: {
+    status: 200,
+    description:
+      "The plan: `auto` pairs, `doubtful` pairs and `unpaired` rows (`row:<n>` for a row of the request)",
+    schema: z.object({
+      auto: z.array(z.object({ first: z.string(), second: z.string() })),
+      doubtful: z.array(
+        z.object({
+          first: z.string(),
+          second: z.string(),
+          reason: z.enum(["date", "amount", "ambiguous", "refund", "transfer"]),
+          amountDifference: moneySchema.optional(),
+          defaultKeep: z.literal("both"),
+        }),
+      ),
+      unpaired: z.array(z.string()),
+    }),
+  },
+  handler: async ({ body }, ctx) => {
+    if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
+    const { sheetDeps } = duplicateMatchingServices(ctx);
+    if (!sheetDeps) throw new ApiProblem("INTERNAL");
+    const plan = await planBankMerge(sheetDeps, ctx.principal.householdId, {
+      accountId: body.accountId,
+      kind: body.kind,
+      rows: body.rows.map((r) => ({ row: r.row, date: r.date, amount: money(r.amount) })),
+    }).catch((error: unknown) => {
+      throw tooLarge(error);
+    });
+    return {
+      auto: [...plan.auto],
+      doubtful: plan.doubtful.map((d) => ({
+        first: d.first,
+        second: d.second,
+        reason: d.reason,
+        ...(d.amountDifference ? { amountDifference: d.amountDifference.toJSON() } : {}),
+        defaultKeep: d.defaultKeep,
+      })),
+      unpaired: [...plan.unpaired],
+    };
+  },
+});
+
+export const sheetComparisonRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/import/sheet-comparison",
+  operationId: "planImportSheetComparison",
+  summary:
+    "The re-import of a table, planned and nothing written: each row «Без змін», «Змінені» (the one field, the default of «Взяти»), or «Нові», and the known rows «Зниклі з таблиці» (default «Лишити»), recognised by fingerprints, not by file name (IMP-04@main-flows FR 3; IMP-18@main-flows FR 1)",
+  access: { permission: "household.data.write", feature: "data.import" },
+  problems: ["IMPORT_PLAN_TOO_LARGE"],
+  request: {
+    body: z
+      .object({
+        accountId: z.uuid(),
+        rows: z
+          .array(
+            z
+              .object({
+                row: z.number().int().min(1),
+                date: day,
+                amount: moneySchema,
+                description: z.string().max(500).nullable(),
+                category: z.string().max(200).nullable(),
+                parts: z
+                  .array(z.object({ category: z.string().max(200).nullable(), amount: moneySchema }).strict())
+                  .max(50)
+                  .optional(),
+              })
+              .strict(),
+          )
+          .max(PLAN_ROWS_MAX),
+      })
+      .strict(),
+  },
+  response: {
+    status: 200,
+    description: "The groups of the new rows, the missing ones and the counts of the pills",
+    schema: z.object({
+      rows: z.array(
+        z.object({
+          row: z.number().int(),
+          kind: z.enum(["unchanged", "new", "changed"]),
+          of: z.uuid().optional(),
+          field: z.enum(["date", "amount", "description", "category"]).optional(),
+          take: z.enum(["sheet", "as-is", "bank"]).optional(),
+          yourChange: z.boolean().optional(),
+        }),
+      ),
+      missing: z.array(z.object({ transactionId: z.uuid(), decision: z.literal("keep") })),
+      counts: z.object({
+        all: z.number().int(),
+        changed: z.number().int(),
+        new: z.number().int(),
+        missing: z.number().int(),
+        unchanged: z.number().int(),
+      }),
+    }),
+  },
+  handler: async ({ body }, ctx) => {
+    if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
+    const { sheetDeps } = duplicateMatchingServices(ctx);
+    if (!sheetDeps) throw new ApiProblem("INTERNAL");
+    const result = await planSheetReimport(sheetDeps, ctx.principal.householdId, {
+      accountId: body.accountId,
+      rows: body.rows.map((r) => ({
+        row: r.row,
+        accountId: body.accountId,
+        date: r.date,
+        amount: money(r.amount),
+        description: r.description,
+        category: r.category,
+        ...(r.parts
+          ? { parts: r.parts.map((p) => ({ category: p.category, amount: money(p.amount) })) }
+          : {}),
+      })),
+    }).catch((error: unknown) => {
+      throw tooLarge(error);
+    });
+    return { rows: [...result.rows], missing: [...result.missing], counts: result.counts };
+  },
+});
+
+export const duplicateMatchingRoutes = [listDuplicatesRoute, bankMergePlanRoute, sheetComparisonRoute];

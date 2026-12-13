@@ -1,0 +1,486 @@
+import { randomUUID } from "node:crypto";
+import { Money } from "@willowsum/domain-kernel";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mountApi } from "../src/api.ts";
+import { buildServer } from "../src/platform/process/server.ts";
+import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
+import { createListTotals } from "../src/platform/lists/list-total.ts";
+import { createWorker } from "../src/platform/queue/index.ts";
+import { workerQueues } from "../src/wiring.ts";
+import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
+import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
+import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
+import { createLiabilities } from "../src/modules/liabilities/index.ts";
+import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
+import {
+  createAccountDirectory,
+  createAccountsServices,
+  type AccountDirectory,
+} from "../src/modules/accounts/index.ts";
+import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import {
+  createDuplicateCandidates,
+  createImportCandidates,
+  createImportedTransactions,
+  createTransactionsServices,
+  createTransferCandidates,
+} from "../src/modules/transactions/index.ts";
+import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
+import {
+  createDuplicateCheck,
+  createDuplicateMatchingServices,
+  fingerprintRows,
+  type SheetRow,
+} from "../src/modules/duplicate-matching/index.ts";
+
+/**
+ * G5 «Злиття з банком і повторний імпорт» (IMP-04@main-flows FR 3, FR 5–7, IMP-18@main-flows FR 1, FR 2, FIN-03@main-flows FR 5),
+ * through the real API on a real PostgreSQL: the merge plan of a statement with a table's transactions, the re-import
+ * comparison by fingerprints, and the import's share of «Можливий дубль» that one decision closes in both places. Every
+ * name and amount is synthetic; the clock is fixed.
+ */
+const WEB = "http://localhost:5173";
+const NOW = Date.parse("2026-10-17T10:00:00Z");
+
+let db: RealModulesDatabase;
+let spaces: HouseholdSpaces;
+let audit: AuditLog;
+let ledger: Ledger;
+let directory: AccountDirectory;
+let app: ReturnType<typeof buildServer>;
+
+interface Space {
+  readonly accountId: string;
+  readonly householdId: string;
+}
+interface Principal {
+  role?: string;
+  scoped?: boolean;
+}
+
+async function newSpace(): Promise<Space> {
+  const accountId = randomUUID();
+  const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
+  return { accountId, householdId };
+}
+
+function call(space: Space, method: "GET" | "POST", url: string, body?: unknown, principal: Principal = {}) {
+  return app.inject({
+    method,
+    url,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId, ...principal }),
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+    },
+    ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
+  });
+}
+
+async function runWorker(householdId: string): Promise<void> {
+  const worker = createWorker({ ...workerQueues(db.databases), households: async () => [householdId] });
+  try {
+    for (let i = 0; i < 20; i++) {
+      const handled = await worker.tick();
+      await worker.idle();
+      if (handled === 0) break;
+    }
+  } finally {
+    await worker.stop();
+  }
+}
+
+async function createAccount(space: Space): Promise<string> {
+  const res = await call(space, "POST", "/v1/accounts", {
+    kind: "current",
+    name: `Синтетичний EUR ${randomUUID().slice(0, 6)}`,
+    balance: { amount: "1000.00", currency: "EUR" },
+    balanceDate: "2026-01-01",
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  await runWorker(space.householdId);
+  return res.json().id as string;
+}
+
+const EUR = (a: string) => Money.of(a, "EUR");
+
+/** One row written by an import's apply step: a statement row, or a table row with its fingerprint. */
+async function imported(
+  space: Space,
+  accountId: string,
+  amount: string,
+  date: string,
+  options: { sheetFingerprint?: string; batchId?: string; description?: string } = {},
+): Promise<string> {
+  const batchId = options.batchId ?? randomUUID();
+  const fileId = randomUUID();
+  await createImportedTransactions(db.databases.for("transactions"), {
+    accounts: directory,
+    ledger,
+    audit,
+    newId: randomUUID,
+    now: () => NOW,
+  }).write(
+    space.householdId,
+    {
+      batchId,
+      attemptId: randomUUID(),
+      actorId: space.accountId,
+      accountIds: [accountId],
+      fileIds: [fileId],
+    },
+    async (context) => {
+      await context.create([
+        {
+          fileId,
+          row: 1,
+          accountId,
+          amount: EUR(amount),
+          date,
+          description: options.description ?? "SYNTH CAFE *0001",
+          counterparty: "SYNTH CAFE",
+          balanceAfter: null,
+          ...(options.sheetFingerprint ? { sheetFingerprint: options.sheetFingerprint } : {}),
+        },
+      ]);
+      return { imported: 1 };
+    },
+  );
+  await runWorker(space.householdId);
+  const { rows } = await db.owner.query<{ id: string }>(
+    `SELECT id FROM transactions.transactions WHERE household_id = $1 AND import_file_id = $2`,
+    [space.householdId, fileId],
+  );
+  expect(rows).toHaveLength(1);
+  return rows[0]!.id;
+}
+
+const money = (amount: string) => ({ amount, currency: "EUR" });
+const mergePlan = (space: Space, body: unknown, principal: Principal = {}) =>
+  call(space, "POST", "/v1/import/bank-merge-plan", body, principal);
+const comparison = (space: Space, body: unknown, principal: Principal = {}) =>
+  call(space, "POST", "/v1/import/sheet-comparison", body, principal);
+const transactionCount = async (space: Space) =>
+  Number(
+    (
+      await db.owner.query<{ n: string }>(
+        `SELECT count(*) AS n FROM transactions.transactions WHERE household_id = $1`,
+        [space.householdId],
+      )
+    ).rows[0]!.n,
+  );
+
+function sheetRow(
+  accountId: string,
+  description: string,
+  amount: string,
+  date: string,
+  category = "Їжа",
+): SheetRow {
+  return { accountId, date, amount: EUR(amount), description, category };
+}
+
+beforeAll(async () => {
+  db = await setupRealModules(6);
+  spaces = householdSpaces(db);
+  audit = createAuditLog(db.databases.for("audit"));
+  ledger = createLedger(db.databases.for("ledger"));
+  directory = createAccountDirectory(db.databases.for("accounts"));
+  const base = fakeFlags();
+  const fx = createFxRates({ db: db.databases.for("fx-rates"), now: () => NOW });
+  app = buildServer({
+    readiness: async () => ({ ready: true }),
+    api: (a) =>
+      mountApi(a, {
+        databases: db.databases,
+        entitlements: "all-enabled",
+        flags: { ...base, isEnabled: async () => true },
+        authenticate: testAuthenticate,
+        accounts: createAccountsServices({
+          walletUsage: [],
+          pendingPostings: [],
+          ledger,
+          liabilities: createLiabilities(db.databases.for("liabilities"), audit),
+          keys: createSpaceKeys(db.databases.for("household"), audit, localKeyManagement()),
+          fx: createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW }),
+          audit,
+          clock: { now: () => NOW },
+          newId: randomUUID,
+        }),
+        transactions: createTransactionsServices({
+          accounts: directory,
+          ledger,
+          totals: createListTotals({ rates: officialDatedRates(fx), now: () => NOW }),
+          audit,
+          clock: { now: () => NOW },
+          newId: randomUUID,
+          categories: createCategoryDirectory({
+            db: db.databases.for("categories"),
+            audit,
+            newId: randomUUID,
+          }),
+          flags: { isEnabled: async () => true },
+          rates: (requests) => fx.rates(requests),
+          duplicates: createDuplicateCheck(),
+        }),
+        duplicateMatching: createDuplicateMatchingServices(
+          { candidates: createDuplicateCandidates(db.databases.for("transactions")) },
+          { importCandidates: createImportCandidates(db.databases.for("transactions")) },
+        ),
+        transferMatching: createTransferMatchingServices({
+          candidates: createTransferCandidates(db.databases.for("transactions")),
+          rates: (requests) => fx.rates(requests),
+        }),
+        categories: createCategoriesServices({
+          audit,
+          clock: { now: () => NOW },
+          newId: randomUUID,
+          usage: [],
+        }),
+        allowedOrigins: new Set([WEB]),
+      }),
+  });
+  await app.ready();
+});
+
+afterAll(async () => {
+  await app?.close();
+  await db?.close();
+});
+
+describe("G5 the merge plan of a statement with a table", () => {
+  it("IMP-04@main-flows FR 6: a statement row exactly 3 days from a table's transaction pairs automatically; 4 days is doubtful", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const t3 = await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: fingerprintRows([sheetRow(a, "Онлайн", "-25.00", "2026-05-10")])[0]!,
+    });
+    const t4 = await imported(space, a, "-40.00", "2026-06-10", {
+      sheetFingerprint: fingerprintRows([sheetRow(a, "Інше", "-40.00", "2026-06-10")])[0]!,
+    });
+    const before = await transactionCount(space);
+    const res = await mergePlan(space, {
+      accountId: a,
+      kind: "statement",
+      rows: [
+        { row: 1, date: "2026-05-13", amount: money("-25.00") },
+        { row: 2, date: "2026-06-14", amount: money("-40.00") },
+      ],
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({
+      auto: [{ first: t3, second: "row:1" }],
+      doubtful: [{ first: t4, second: "row:2", reason: "date", defaultKeep: "both" }],
+      unpaired: [],
+    });
+    // The plan is read only, and asking again gives the same answer.
+    expect(await transactionCount(space)).toBe(before);
+    expect(
+      (
+        await mergePlan(space, {
+          accountId: a,
+          kind: "statement",
+          rows: [
+            { row: 1, date: "2026-05-13", amount: money("-25.00") },
+            { row: 2, date: "2026-06-14", amount: money("-40.00") },
+          ],
+        })
+      ).json(),
+    ).toEqual(res.json());
+  });
+
+  it("IMP-04@main-flows FR 6: the same amount in another currency is not a candidate", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: fingerprintRows([sheetRow(a, "Онлайн", "-25.00", "2026-05-10")])[0]!,
+    });
+    const res = await mergePlan(space, {
+      accountId: a,
+      kind: "statement",
+      rows: [{ row: 1, date: "2026-05-10", amount: { amount: "-25.00", currency: "USD" } }],
+    });
+    expect(res.json()).toEqual({ auto: [], doubtful: [], unpaired: ["row:1"] });
+  });
+
+  it("IMP-04@main-flows FR 5: a table's rows pair with an already imported statement transaction, in the other order", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const bank = await imported(space, a, "-1284.60", "2025-11-02");
+    const res = await mergePlan(space, {
+      accountId: a,
+      kind: "table",
+      rows: [{ row: 1, date: "2025-11-02", amount: money("-1284.60") }],
+    });
+    expect(res.json().auto).toEqual([{ first: bank, second: "row:1" }]);
+  });
+
+  it("IMP-04@main-flows FR 6: a manual entry made before «Застосувати» is the table row's partner", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const manual = await call(space, "POST", "/v1/transactions", {
+      accountId: a,
+      amount: money("-146.00"),
+      date: "2025-11-02",
+      counterparty: "Таксі",
+    });
+    expect(manual.statusCode, manual.body).toBe(201);
+    const res = await mergePlan(space, {
+      accountId: a,
+      kind: "table",
+      rows: [{ row: 1, date: "2025-11-02", amount: money("-146.00") }],
+    });
+    expect(res.json().auto).toEqual([{ first: manual.json().id, second: "row:1" }]);
+  });
+
+  it("IMP-04@main-flows FR 7: permission — a viewer is refused (403), a scoped member and another space see nothing", async () => {
+    const mine = await newSpace();
+    const theirs = await newSpace();
+    const a = await createAccount(mine);
+    const b = await createAccount(theirs);
+    await imported(theirs, b, "-25.00", "2026-05-10", {
+      sheetFingerprint: fingerprintRows([sheetRow(b, "Онлайн", "-25.00", "2026-05-10")])[0]!,
+    });
+    const body = {
+      accountId: b,
+      kind: "statement",
+      rows: [{ row: 1, date: "2026-05-10", amount: money("-25.00") }],
+    };
+    expect((await mergePlan(mine, body, { role: "viewer" })).statusCode).toBe(403);
+    expect((await mergePlan(mine, body, { role: "editor", scoped: true })).statusCode).toBe(403);
+    // Another space's account answers as an account without transactions: nothing of theirs is paired or named.
+    expect((await mergePlan(mine, body)).json()).toEqual({ auto: [], doubtful: [], unpaired: ["row:1"] });
+    expect((await mergePlan(mine, { ...body, accountId: a, extra: 1 })).statusCode).toBe(400);
+  });
+});
+
+describe("G5 the re-import of a table", () => {
+  it("IMP-18@main-flows AC2: the same table again is «без змін» for every row, and nothing is created", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const rows = [sheetRow(a, "Кава", "-65.00", "2025-11-03"), sheetRow(a, "Кава", "-65.00", "2025-11-03")];
+    const prints = fingerprintRows(rows);
+    const t1 = await imported(space, a, "-65.00", "2025-11-03", { sheetFingerprint: prints[0]! });
+    const t2 = await imported(space, a, "-65.00", "2025-11-03", { sheetFingerprint: prints[1]! });
+    const before = await transactionCount(space);
+    const body = {
+      accountId: a,
+      rows: rows.map((r, i) => ({
+        row: i + 1,
+        date: r.date,
+        amount: money("-65.00"),
+        description: r.description,
+        category: r.category,
+      })),
+    };
+    const res = await comparison(space, body);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().rows).toEqual([
+      { row: 1, kind: "unchanged", of: t1 },
+      { row: 2, kind: "unchanged", of: t2 },
+    ]);
+    expect(res.json().counts).toEqual({ all: 2, changed: 0, new: 0, missing: 0, unchanged: 2 });
+    expect(await transactionCount(space)).toBe(before);
+  });
+
+  it("IMP-04@main-flows AC8: a row with one changed field is «Змінені»; the row gone from the table is «Зниклі» and stays", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const cafe = sheetRow(a, "Кафе Львівська", "-180.00", "2025-11-07");
+    const netflix = sheetRow(a, "Netflix", "-8.99", "2025-11-04");
+    const tCafe = await imported(space, a, "-180.00", "2025-11-07", {
+      sheetFingerprint: fingerprintRows([cafe])[0]!,
+    });
+    const tNetflix = await imported(space, a, "-8.99", "2025-11-04", {
+      sheetFingerprint: fingerprintRows([netflix])[0]!,
+    });
+    const res = await comparison(space, {
+      accountId: a,
+      rows: [
+        {
+          row: 1,
+          date: cafe.date,
+          amount: money("-185.00"),
+          description: cafe.description,
+          category: cafe.category,
+        },
+      ],
+    });
+    expect(res.json().rows).toEqual([
+      { row: 1, kind: "changed", of: tCafe, field: "amount", take: "sheet", yourChange: false },
+    ]);
+    expect(res.json().missing).toEqual([{ transactionId: tNetflix, decision: "keep" }]);
+    expect(res.json().counts).toEqual({ all: 2, changed: 1, new: 0, missing: 1, unchanged: 0 });
+  });
+
+  it("IMP-04@main-flows FR 3: permission — a viewer is refused (403), a scoped member 403, another space's rows are never matched", async () => {
+    const mine = await newSpace();
+    const theirs = await newSpace();
+    const a = await createAccount(mine);
+    const b = await createAccount(theirs);
+    const row = sheetRow(b, "Кава", "-65.00", "2025-11-03");
+    await imported(theirs, b, "-65.00", "2025-11-03", { sheetFingerprint: fingerprintRows([row])[0]! });
+    const body = {
+      accountId: b,
+      rows: [{ row: 1, date: row.date, amount: money("-65.00"), description: "Кава", category: "Їжа" }],
+    };
+    expect((await comparison(mine, body, { role: "viewer" })).statusCode).toBe(403);
+    expect((await comparison(mine, body, { role: "editor", scoped: true })).statusCode).toBe(403);
+    expect((await comparison(mine, body)).json().rows).toEqual([{ row: 1, kind: "new" }]);
+    expect((await comparison(mine, { accountId: a, rows: [] })).json().counts.all).toBe(0);
+  });
+});
+
+describe("G5 one doubtful pair in two places", () => {
+  it("FIN-03@main-flows FR 5: the pair of an import batch is listed for the batch, and «Не дубль» in «До розбору» closes it there too", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const batchId = randomUUID();
+    const manual = await call(space, "POST", "/v1/transactions", {
+      accountId: a,
+      amount: money("-9.99"),
+      date: "2025-10-04",
+      counterparty: "Spotify",
+    });
+    const bank = await imported(space, a, "-9.99", "2025-10-05", { batchId });
+    const listed = async (query = "") =>
+      (await call(space, "GET", `/v1/duplicate-proposals${query}`)).json() as { count: number };
+    expect((await listed()).count).toBe(1);
+    expect((await listed(`?batchId=${batchId}`)).count).toBe(1);
+    expect((await listed(`?batchId=${randomUUID()}`)).count).toBe(0);
+    const closed = await call(space, "POST", `/v1/transactions/${manual.json().id}/not-duplicate`, {
+      counterpartId: bank,
+    });
+    expect(closed.statusCode, closed.body).toBe(200);
+    expect((await listed(`?batchId=${batchId}`)).count).toBe(0);
+    expect((await listed()).count).toBe(0);
+  });
+
+  it("FIN-03@main-flows FR 5: the batch filter sees only the caller's space, and a scoped member 404", async () => {
+    const mine = await newSpace();
+    const theirs = await newSpace();
+    const b = await createAccount(theirs);
+    const batchId = randomUUID();
+    await call(theirs, "POST", "/v1/transactions", {
+      accountId: b,
+      amount: money("-9.99"),
+      date: "2025-10-04",
+      counterparty: "Spotify",
+    });
+    await imported(theirs, b, "-9.99", "2025-10-05", { batchId });
+    expect(
+      ((await call(mine, "GET", `/v1/duplicate-proposals?batchId=${batchId}`)).json() as { count: number })
+        .count,
+    ).toBe(0);
+    expect(
+      (
+        await call(theirs, "GET", `/v1/duplicate-proposals?batchId=${batchId}`, undefined, {
+          role: "editor",
+          scoped: true,
+        })
+      ).statusCode,
+    ).toBe(404);
+  });
+});

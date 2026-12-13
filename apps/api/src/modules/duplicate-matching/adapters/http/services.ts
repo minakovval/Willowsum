@@ -1,6 +1,6 @@
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
-import type { DuplicateDeps } from "../../application/index.ts";
+import type { DuplicateDeps, SheetPlanDeps } from "../../application/index.ts";
 import { isPossibleDuplicate, MATCH_WINDOW_DAYS, type DuplicatePair } from "../../domain/index.ts";
 
 const BRAND = Symbol("willowsum-duplicate-matching-services");
@@ -12,10 +12,15 @@ const BRAND = Symbol("willowsum-duplicate-matching-services");
 export interface DuplicateMatchingServices {
   readonly [BRAND]: true;
   readonly deps: DuplicateDeps;
+  /** IMP-04@main-flows (G5): the transactions the merge and the re-import plans read; absent — those routes answer 500. */
+  readonly sheetDeps?: SheetPlanDeps;
 }
 
-export function createDuplicateMatchingServices(deps: DuplicateDeps): DuplicateMatchingServices {
-  return { [BRAND]: true, deps };
+export function createDuplicateMatchingServices(
+  deps: DuplicateDeps,
+  sheetDeps?: SheetPlanDeps,
+): DuplicateMatchingServices {
+  return { [BRAND]: true, deps, ...(sheetDeps ? { sheetDeps } : {}) };
 }
 
 /**
