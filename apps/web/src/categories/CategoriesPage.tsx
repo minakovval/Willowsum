@@ -1,6 +1,16 @@
 import { useState } from "react";
 import { useT } from "@willowsum/i18n";
-import { Badge, Button, CategoryDisc, Field, Icon, MenuButton, Skeleton, type MenuItem } from "@willowsum/ui";
+import {
+  Badge,
+  Button,
+  CategoryDisc,
+  Disclosure,
+  Field,
+  Icon,
+  MenuButton,
+  Skeleton,
+  type MenuItem,
+} from "@willowsum/ui";
 import { outcome, useAuthApi } from "../auth/api.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { EmptyState } from "../pages/SectionPage.tsx";
@@ -304,21 +314,20 @@ function GroupBlock({
     <section className="cat-group" aria-labelledby={`${listId}-name`}>
       <div className="cat-group-head">
         <h2 className="cat-group-title">
-          <button
-            type="button"
+          <Disclosure
+            variant="row"
             className="cat-group-toggle"
-            aria-expanded={expanded}
-            aria-controls={listId}
-            onClick={onToggle}
+            open={expanded}
+            controls={listId}
+            onToggle={onToggle}
           >
-            <Icon name={expanded ? "chevron-down" : "chevron-right"} size={16} />
             <span id={`${listId}-name`} className="cat-group-name">
               {group.name}
             </span>
             <span className="cat-group-meta">
               {t("categories.group.meta", { count: String(count), kind: t(KIND_KEYS[group.kind]) })}
             </span>
-          </button>
+          </Disclosure>
         </h2>
         {/* The service group is fixed: no custom categories in it, and its name is the product's. */}
         {group.kind !== "service" ? (

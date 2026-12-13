@@ -1,11 +1,6 @@
 {
   "comment": "DS-24 FR 5: only shrinks; key = rule | file | selector",
   "violations": {
-    "button | apps/web/src/categories/CategoriesPage.tsx | cat-group-toggle": 1,
-    "button | apps/web/src/import/ReviewStep.tsx | imp-r-line": 1,
-    "button | apps/web/src/importHistory/HistoryTab.tsx | imh-toggle": 1,
-    "button | apps/web/src/planning/period/PeriodSummary.tsx | ws-button per-more": 1,
-    "button | apps/web/src/planning/plan/PlanTable.tsx | plan-fold": 1,
     "css-layout | apps/web/src/accounts/account-card.css | .abal-diff { border: 1px dashed var(--ws-border-control) }": 1,
     "css-layout | apps/web/src/accounts/account-card.css | .abal-note { border: 1px solid var(--ws-line) }": 1,
     "css-layout | apps/web/src/accounts/account-card.css | .acard-all { border-block-start: 1px solid var(--ws-line) }": 1,

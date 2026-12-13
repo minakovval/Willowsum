@@ -9,7 +9,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Button, formatPeriodRange, Icon, Skeleton, StatusMark } from "@willowsum/ui";
+import { Button, Disclosure, formatPeriodRange, Icon, Skeleton, StatusMark } from "@willowsum/ui";
 import { failureOf } from "../../auth/failure.ts";
 import { useLoad } from "../../recurring/data.ts";
 import { chargeMark } from "../../recurring/status.tsx";
@@ -338,16 +338,11 @@ function Payments({
             ))}
           </ul>
           {items.length > PAYMENT_ROWS ? (
-            <button
-              type="button"
-              className="ws-button per-more"
-              aria-expanded={all}
-              onClick={() => setAll(!all)}
-            >
+            <Disclosure variant="toggle" className="per-more" open={all} onToggle={setAll}>
               {all
                 ? t("planning.period.payments.showLess")
                 : t("planning.period.payments.showAll", { count: items.length })}
-            </button>
+            </Disclosure>
           ) : null}
         </>
       )}

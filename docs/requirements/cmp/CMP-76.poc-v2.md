@@ -10,7 +10,7 @@
 - Спільні правила: П-13, П-16, П-24, П-25, П-26, DS-06, DS-14
 - Сценарії: —
 - Модуль: —
-- Перевіряється: —
+- Перевіряється: packages/ui/src/disclosure/Disclosure.test.tsx, packages/ui/src/disclosure/Disclosure.css.test.ts, apps/web/src/gallery.test.tsx, tools/ui-guards/disclosure-migration.test.mjs
 
 **Мета.** Як користувач, я хочу, щоб рядок, який розгортає додаткові відомості, однаково показував, розгорнутий він чи згорнутий, і працював з клавіатури, щоб я не губився в довгих списках.
 

@@ -32,6 +32,7 @@ import { DateFieldDemo } from "./pages/DateFieldDemo.tsx";
 import { FieldDemo } from "./pages/FieldDemo.tsx";
 import { FilterBarDemo } from "./pages/FilterBarDemo.tsx";
 import { ChoiceDemo } from "./pages/ChoiceDemo.tsx";
+import { DisclosureDemo } from "./pages/DisclosureDemo.tsx";
 import { LinkDemo } from "./pages/LinkDemo.tsx";
 import { SortHeaderDemo } from "./pages/SortHeaderDemo.tsx";
 import { ListRowDemo } from "./pages/ListRowDemo.tsx";
@@ -773,6 +774,32 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(forms).getByRole("status").textContent).toBe("Натискань: 1");
     expect(at("link-inline").querySelector("a.ws-text-link-inline")).not.toBeNull();
     expect(within(at("link-long")).getByRole("button").textContent).toContain("бюджету_без_пробілів_у_назві");
+  });
+
+  it("CMP-76@PoC v2 FR 1: the Disclosure section shows row, inline and show-all in collapsed, expanded, hover and focus; a live list, an empty one and a long heading", () => {
+    const { container } = renderDemo("g-disclosure", "gallery.disclosure.title", <DisclosureDemo />);
+    expect(container.querySelector("#g-disclosure")!.textContent).toBe("Розгортання рядка");
+    const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
+    for (const kind of ["row", "inline", "toggle"]) {
+      const row = at(`disclosure-${kind}`);
+      expect(row.querySelectorAll("button.ws-disclosure")).toHaveLength(4);
+      expect(row.querySelectorAll('[aria-expanded="true"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[data-state="hover"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[data-state="focus"]')).toHaveLength(1);
+    }
+    const list = within(at("disclosure-list"));
+    const first = list.getByRole("button", { name: "Продукти" });
+    fireEvent.click(first);
+    expect(first.getAttribute("aria-expanded")).toBe("true");
+    expect(list.getByText("Супермаркет, ринок, доставка.")).toBeTruthy();
+    expect(list.getByRole("button", { name: "Транспорт" }).getAttribute("aria-expanded")).toBe("false");
+    const more = within(at("disclosure-showAll")).getByRole("button", { name: "Показати всі" });
+    fireEvent.click(more);
+    expect(within(at("disclosure-showAll")).getByRole("button", { name: "Менше" })).toBeTruthy();
+    expect((within(at("disclosure-empty")).getByRole("button") as HTMLButtonElement).disabled).toBe(true);
+    expect(within(at("disclosure-long")).getByRole("button").textContent).toContain(
+      "витрат_без_пробілів_у_назві",
+    );
   });
 
   it("CMP-78@PoC v2 FR 1: the ChoiceCard section shows two kinds in not chosen, hover, focus, chosen and disabled; a live radiogroup and a live group of actions", () => {
