@@ -607,6 +607,50 @@ describe("IMP-16@PoC FR 5: what was merged into the batch's transactions comes b
     expect(category).toEqual([{ category_id: categoryId }]);
   });
 
+  it("IMP-04@main-flows AC15: cancelling the import of a statement undoes the merge it made with a table's transaction: the table side is back with its fingerprint, the bank's row gone, the balance counts it once", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const tableId = randomUUID();
+    await db.owner.query(
+      `INSERT INTO transactions.transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on,
+                                              description, note, source, import_batch_id, import_file_id, import_row,
+                                              sheet_fingerprint)
+       VALUES ($1, $2, $3, $4, -42.00, 'EUR', '2026-04-10', 'Обід', 'Обід з колегами', 'imported', $5, $6, 1,
+               'sheet-fingerprint-0001')`,
+      [space.householdId, tableId, space.eur, space.subaccountId, randomUUID(), randomUUID()],
+    );
+    await ledger.post(space.householdId, {
+      source: { module: "transactions", id: tableId },
+      idempotencyKey: `transactions.create:${tableId}`,
+      operationDate: "2026-04-10",
+      event: { type: "transaction", account: space.ledgerAccountId, amount: Money.of("-42.00", "EUR") },
+    });
+    const batchId = await applied(space, "kviten.csv", [
+      { date: "11.04.2026", amount: "-42.00", description: "CAFE CENTRAL" },
+      { date: "20.04.2026", amount: "10.00", description: "REFUND" },
+    ]);
+    const merged = (await transactions(space.householdId)).find((t) => t.id === tableId)!;
+    expect(merged.hidden).toBe(true);
+    expect(merged.merged_into).not.toBeNull();
+    expect(await balance(space)).toBe("-32.00");
+
+    const res = await rollback(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await transactions(space.householdId)).find((t) => t.id === tableId)).toMatchObject({
+      hidden: false,
+      merged_into: null,
+      note: "Обід з колегами",
+      rolled_back: false,
+    });
+    const { rows } = await db.owner.query<{ sheet_fingerprint: string | null }>(
+      `SELECT sheet_fingerprint FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+      [space.householdId, tableId],
+    );
+    expect(rows[0]!.sheet_fingerprint).toBe("sheet-fingerprint-0001");
+    expect(await balance(space)).toBe("-42.00");
+    expect(await balance(space)).toBe(new Decimal(await expectedBalance(space.householdId)).toFixed(2));
+  });
+
   it("IMP-16@PoC FR 5, IMP-16@main-flows FR 5: a pending row the batch's posted one replaced comes back, pending, with no journal event", async () => {
     nowMs = start;
     const space = await newSpace();

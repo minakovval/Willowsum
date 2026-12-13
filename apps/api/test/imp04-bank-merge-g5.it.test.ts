@@ -112,7 +112,12 @@ async function imported(
   accountId: string,
   amount: string,
   date: string,
-  options: { sheetFingerprint?: string; batchId?: string; description?: string } = {},
+  options: {
+    sheetFingerprint?: string;
+    batchId?: string;
+    description?: string;
+    mergeInto?: string;
+  } = {},
 ): Promise<string> {
   const batchId = options.batchId ?? randomUUID();
   const fileId = randomUUID();
@@ -143,6 +148,7 @@ async function imported(
           counterparty: "SYNTH CAFE",
           balanceAfter: null,
           ...(options.sheetFingerprint ? { sheetFingerprint: options.sheetFingerprint } : {}),
+          ...(options.mergeInto ? { mergeInto: options.mergeInto } : {}),
         },
       ]);
       return { imported: 1 };
@@ -482,5 +488,106 @@ describe("G5 one doubtful pair in two places", () => {
         })
       ).statusCode,
     ).toBe(404);
+  });
+});
+
+interface Row {
+  hidden: boolean;
+  merged_into: string | null;
+  sheet_fingerprint: string | null;
+  version: number;
+  description: string | null;
+  date: string;
+}
+const rowOf = async (id: string): Promise<Row> =>
+  (
+    await db.owner.query<Row>(
+      `SELECT hidden, merged_into, sheet_fingerprint, version, description, occurred_on::text AS date
+         FROM transactions.transactions WHERE id = $1`,
+      [id],
+    )
+  ).rows[0]!;
+/** What the books count: every shown posted row once, so a merged pair is not doubled. */
+const shownSum = async (space: Space): Promise<string> =>
+  (
+    await db.owner.query<{ s: string }>(
+      `SELECT coalesce(sum(amount), 0)::numeric(20,2)::text AS s FROM transactions.transactions
+        WHERE household_id = $1 AND NOT hidden AND merged_into IS NULL`,
+      [space.householdId],
+    )
+  ).rows[0]!.s;
+const fp = (accountId: string, description: string, amount: string, date: string) =>
+  fingerprintRows([sheetRow(accountId, description, amount, date)])[0]!;
+const unmerge = (space: Space, id: string, principal: Principal = {}) =>
+  call(space, "DELETE", `/v1/transactions/${id}/merge`, undefined, principal);
+
+describe("G5 part 2 the merge written in apply", () => {
+  it("IMP-04@main-flows AC14: a statement row 2 days from a table's transaction is merged on apply: the table side hidden, the fingerprint on the bank's row, the balance not doubled", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const key = fp(a, "Онлайн", "-25.00", "2026-05-10");
+    const table = await imported(space, a, "-25.00", "2026-05-10", { sheetFingerprint: key });
+    const bank = await imported(space, a, "-25.00", "2026-05-12", { mergeInto: table });
+    const kept = await rowOf(bank);
+    const twin = await rowOf(table);
+    expect(kept.hidden).toBe(false);
+    expect(kept.sheet_fingerprint).toBe(key);
+    expect(twin.hidden).toBe(true);
+    expect(twin.merged_into).toBe(bank);
+    expect(await shownSum(space)).toBe("-25.00");
+  });
+
+  it("IMP-04@main-flows AC1: the merged transaction has the bank's date and description", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const table = await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: fp(a, "Онлайн", "-25.00", "2026-05-10"),
+      description: "Онлайн",
+    });
+    const bank = await imported(space, a, "-25.00", "2026-05-12", {
+      mergeInto: table,
+      description: "SYNTH BANK *7",
+    });
+    expect(await rowOf(bank)).toMatchObject({ date: "2026-05-12", description: "SYNTH BANK *7" });
+  });
+
+  it("IMP-04@main-flows AC11: a table row applied onto an existing bank transaction hides itself and gives the bank's row its fingerprint", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const bank = await imported(space, a, "-25.00", "2026-05-12");
+    const key = fp(a, "Онлайн", "-25.00", "2026-05-10");
+    const table = await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: key,
+      mergeInto: bank,
+    });
+    expect((await rowOf(bank)).sheet_fingerprint).toBe(key);
+    expect(await rowOf(table)).toMatchObject({ hidden: true, merged_into: bank });
+    expect(await shownSum(space)).toBe("-25.00");
+  });
+
+  it("FIN-03@main-flows FR 4: «Роз'єднати» gives the table's twin back and takes the fingerprint off the bank's row", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const key = fp(a, "Онлайн", "-25.00", "2026-05-10");
+    const table = await imported(space, a, "-25.00", "2026-05-10", { sheetFingerprint: key });
+    const bank = await imported(space, a, "-25.00", "2026-05-12", { mergeInto: table });
+    const res = await unmerge(space, bank);
+    expect(res.statusCode, res.body).toBe(200);
+    await runWorker(space.householdId);
+    expect(await rowOf(bank)).toMatchObject({ sheet_fingerprint: null, hidden: false });
+    expect(await rowOf(table)).toMatchObject({ hidden: false, merged_into: null, sheet_fingerprint: key });
+    expect(await shownSum(space)).toBe("-50.00");
+  });
+
+  it("FIN-03@main-flows FR 4: permission — a viewer and a scoped member cannot «Роз'єднати», nothing changes", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const table = await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: fp(a, "Онлайн", "-25.00", "2026-05-10"),
+    });
+    const bank = await imported(space, a, "-25.00", "2026-05-12", { mergeInto: table });
+    expect((await unmerge(space, bank, { role: "viewer" })).statusCode).toBe(403);
+    expect((await unmerge(space, bank, { role: "editor", scoped: true })).statusCode).toBe(403);
+    expect((await rowOf(table)).hidden).toBe(true);
   });
 });
