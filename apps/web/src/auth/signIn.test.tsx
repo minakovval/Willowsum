@@ -53,7 +53,13 @@ describe("ACC-01@PoC S-004 sign-in", () => {
     // session (ACC-04@PoC: the session keeper), which neither extends nor signs in.
     // The start page «Бюджет» also reads the budget (BUD-02@PoC d)): a body-less GET.
     const notSpace = () =>
-      calls.filter((c) => !(c.method === "GET" && (c.path === "/v1/space" || c.path === "/v1/budget")));
+      calls.filter(
+        (c) =>
+          !(
+            c.method === "GET" &&
+            (c.path === "/v1/space" || c.path === "/v1/budget" || c.path === "/v1/transactions")
+          ),
+      );
     await waitFor(() => expect(notSpace()).toHaveLength(2));
     expect(notSpace()).toEqual([
       {
@@ -252,5 +258,53 @@ describe("ACC-01@PoC S-004 sign-in: review of #95 (security follow-ups 1 and 2)"
     await screen.findByText("Спершу підтвердіть email.");
     expect(password().value).toBe("");
     expect(email().value).toBe("olena@example.com");
+  });
+});
+
+describe("UX-09@main-flows FR 1: the start page after sign-in", () => {
+  const signIn = async (transactions: Parameters<typeof fakeApi>[0][string]) => {
+    const { client, calls } = fakeApi({
+      "POST /v1/sessions": { status: 200, body: { status: "signed-in" } },
+      "GET /v1/transactions": transactions,
+    });
+    renderAt("#/login", client);
+    fill();
+    fireEvent.click(signInButton());
+    return calls;
+  };
+
+  it("UX-09@main-flows FR 1: a space with no transaction opens «Гроші → Транзакції»", async () => {
+    const calls = await signIn({ status: 200, body: { items: [], count: 0 } });
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
+    expect(calls.filter((c) => c.path === "/v1/transactions").map((c) => c.method)).toContain("GET");
+  });
+
+  it("UX-09@main-flows FR 1: a space with a transaction opens «Планування → Бюджет»", async () => {
+    await signIn({ status: 200, body: { items: [], count: 1 } });
+    await waitFor(() => expect(window.location.hash).toBe("#/planning/budget"));
+  });
+
+  it("UX-09@main-flows FR 1: a list that cannot be read does not hold the person back — «Планування → Бюджет» opens", async () => {
+    await signIn("network");
+    await waitFor(() => expect(window.location.hash).toBe("#/planning/budget"));
+  });
+});
+
+describe("UX-09@main-flows FR 1: security review of #1720", () => {
+  it("UX-09@main-flows FR 1: while the start page is chosen, the button stays busy and a second click does not sign in again", async () => {
+    let release: (reply: { status: number; body: unknown }) => void = () => {};
+    const { client, calls } = fakeApi({
+      "POST /v1/sessions": { status: 200, body: { status: "signed-in" } },
+      "GET /v1/transactions": () => new Promise((resolve) => (release = resolve)),
+    });
+    renderAt("#/login", client);
+    fill();
+    fireEvent.click(signInButton());
+    await waitFor(() => expect(calls.some((c) => c.path === "/v1/transactions")).toBe(true));
+    fireEvent.click(signInButton());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/v1/sessions")).toHaveLength(1);
+    release({ status: 200, body: { items: [], count: 0 } });
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
   });
 });

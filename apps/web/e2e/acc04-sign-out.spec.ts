@@ -15,7 +15,7 @@ test("ACC-04@PoC AC3: «Вийти» from the profile menu ends the session on t
   await page.goto(await stack.confirmationLink(who.email));
   await expect(h1(page)).toHaveText("Email підтверджено");
   await signIn(page, who.email, who.password);
-  await expect(page).toHaveURL(/#\/planning\/budget$/);
+  await expect(page).toHaveURL(/#\/money\/transactions$/);
   const nav = page.getByRole("navigation", { name: "Основна навігація" });
   await expect(nav.getByText("Родина Синтетична")).toBeVisible();
 
