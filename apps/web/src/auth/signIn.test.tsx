@@ -289,3 +289,22 @@ describe("UX-09@main-flows FR 1: the start page after sign-in", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/planning/budget"));
   });
 });
+
+describe("UX-09@main-flows FR 1: security review of #1720", () => {
+  it("UX-09@main-flows FR 1: while the start page is chosen, the button stays busy and a second click does not sign in again", async () => {
+    let release: (reply: { status: number; body: unknown }) => void = () => {};
+    const { client, calls } = fakeApi({
+      "POST /v1/sessions": { status: 200, body: { status: "signed-in" } },
+      "GET /v1/transactions": () => new Promise((resolve) => (release = resolve)),
+    });
+    renderAt("#/login", client);
+    fill();
+    fireEvent.click(signInButton());
+    await waitFor(() => expect(calls.some((c) => c.path === "/v1/transactions")).toBe(true));
+    fireEvent.click(signInButton());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/v1/sessions")).toHaveLength(1);
+    release({ status: 200, body: { items: [], count: 0 } });
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
+  });
+});

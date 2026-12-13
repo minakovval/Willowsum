@@ -89,7 +89,9 @@ export function SignInPage({ captcha }: { readonly captcha?: CaptchaConfig | und
         body: { email: email.trim(), password, ...(captchaToken ? { captchaToken } : {}) },
       }),
     );
-    setBusy(null);
+    // Signed in: the button stays busy while the start page is chosen (UX-09@main-flows FR 1), so a second click does
+    // not sign in again.
+    if (!(result.ok && result.data.status === "signed-in")) setBusy(null);
     if (captchaNeeded) {
       setCaptchaToken(null);
       setCaptchaReset((n) => n + 1);
