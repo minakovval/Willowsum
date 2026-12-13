@@ -17,7 +17,7 @@ import { parseLines, readSteps, splitSession } from "./steps.mjs";
 import { applyCorrections, extraCells, leadDayRecord, RECORD_SCHEMA, UPDATE_REASON, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
 import { leadTurns, wakesTable } from "./wakes.mjs";
 import { runRetro } from "./retro.mjs";
-import { addToBodyTable, sameTotals, defectPrs, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, lazyHeads, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
+import { cloudGrowth, OWNER_ACCOUNTING_START, dayBefore, ownerGaps, addToBodyTable, sameTotals, defectPrs, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, lazyHeads, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
 
 export class UsageError extends Error {}
 
@@ -673,6 +673,7 @@ const USAGE = `usage:
       --run role=<author|fix|review|security|confirm>,log=<agent log>,ms=<duration_ms> [--run …]
       (--ci-runs <runs.json> | --branch <PR branch>) [--note <text>]
   node tools/token-report/index.mjs session <transcript.jsonl> [--since <ISO time>] [--until <ISO time>]
+  node tools/token-report/index.mjs owner-gaps --jsonl <file> [--from YYYY-MM-DD] [--to YYYY-MM-DD]
   node tools/token-report/index.mjs append --body <#180 body file> --row "<| … |>"
   node tools/token-report/index.mjs append --body <#180 body file> --sessions --segment "ведучий N"
       --start <get_session.json> --end <get_session.json> --prs <#a,#b | none> --lead <transcript.jsonl> [--note <text>]
@@ -1225,6 +1226,16 @@ export function main(argv, io) {
         }
         records.push(cloudSessionRecord(json, `--cloud file ${i + 1}`, opts.date, { prices, defects }));
       });
+      // a cloud snapshot is cumulative: with --jsonl a session of earlier days counts only its growth since its last record
+      if (opts.jsonl && exists0(opts.jsonl)) {
+        const journal = parseRecords(readFile(opts.jsonl), opts.jsonl);
+        records = records.flatMap((r) => {
+          if (r.source !== "cloud") return [r];
+          const g = cloudGrowth(r, journal);
+          if (g.drop) io.stderr(`skipped ${r.session} ${r.date}: no growth since the last record`);
+          return g.drop ? [] : [g.record];
+        });
+      }
       records = withCategory(records, overrides);
       for (const id of Object.keys(overrides)) if (!records.some((r) => r.session === id)) io.stderr(`warning: --category ${id}: no such session among today's records`);
       const explicit = new Set(Object.keys(overrides));
@@ -1253,6 +1264,18 @@ export function main(argv, io) {
         else io.stdout(`gh is not available or not logged in; paste this comment into #180:\n\n${text}`);
       }
       return 0;
+    }
+    if (mode === "owner-gaps") {
+      // Gap warning (owner, 2026-12-12): UTC days since 2026-12-11 with no `owner-session` record; exit 1 when there are any.
+      if (!opts.jsonl) throw new UsageError(`owner-gaps needs --jsonl <file>\n${USAGE}`);
+      const to = opts.to ?? dayBefore((io.now ? io.now() : new Date()).toISOString());
+      const gaps = ownerGaps(parseRecords(readFile(opts.jsonl), opts.jsonl), { from: opts.from, to });
+      if (gaps.length === 0) {
+        io.stdout(`Сесії власника: кожен день ${opts.from ?? OWNER_ACCOUNTING_START} … ${to} має запис.`);
+        return 0;
+      }
+      io.stdout(`Сесії власника: немає запису за ${gaps.length} дн.: ${gaps.join(", ")}. Закрити: owner-day (README, «Сесії власника»).`);
+      return 1;
     }
     if (mode === "owner-import") {
       // The lead reads the owner's #180 comments: `gh api repos/{owner}/{repo}/issues/180/comments --paginate --slurp > <file>`; only the owner's own comments count.
@@ -1459,6 +1482,7 @@ export function main(argv, io) {
         forecast: forecasts ? forecastCalibration(forecasts, { history, records, asOf, weeks }) : null,
         corridor: corridor(data.price.groups, { window }),
         cusum: cusum(data.calibration.rows),
+        ownerGaps: blocksAsOf ? ownerGaps(records, { to: dayBefore(blocksAsOf) }) : null,
       };
       blocks.push({ id: "b", lines: renderDashboardB(part) });
       // The PoC exit checklist, conditions 2–6 (owner, 2026-12-03): coverage JSON and tags are optional sources.

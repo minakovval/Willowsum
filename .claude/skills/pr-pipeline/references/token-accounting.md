@@ -30,6 +30,12 @@ node tools/token-report/index.mjs batch --lead <lead transcript.jsonl> --body ke
   --segment "ведучий <YYYY-MM-DD>" [--prs <#a,#b>] [--note "<текст>"] [--dry-run]
 gh api -X PATCH repos/{owner}/{repo}/issues/180 -F body=@keep/body180.md   # -F, not -f: -f erases the tables
 ```
+   **Owner day** (owner decision 2026-12-12, [log](../../../../docs/decisions/log/2026-12-12-owner-sessions-automation.md)): a daily
+   scheduled task runs `owner-day` for the owner's cloud sessions and `owner-import` for the #180 comments
+   ([runbook](../../../../docs/ops/owner-cloud-sessions-daily.md)); local sessions are counted by the `SessionEnd` hook. **The lead checks
+   it before the daily summary:** `node tools/token-report/index.mjs owner-gaps --jsonl docs/metrics/token-report.jsonl` (exit 1 =
+   a day since 2026-12-11 without an `owner-session` record); if yesterday has none, the lead runs the steps below itself. Unlike
+   `batch`, `owner-day` / `owner-import` / `owner-gaps` are allowed after a compaction (they read no lead log and no snapshot).
    **Owner sessions** (not started by the lead or its agents): `owner-day` / `owner-import` and the owner's `SessionEnd` hook
    put them in #180 as a row «Сесії власника» of their own; the day's total is the «Сесії» row plus that row (owner share named
    apart): `tools/token-report/README.md`, «Сесії власника».
