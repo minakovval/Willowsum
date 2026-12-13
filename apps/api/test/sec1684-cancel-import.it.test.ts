@@ -41,6 +41,7 @@ import {
 import { createAccountCreationGate, createCategoryCreationGate } from "../src/account-creation-gate.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
+import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -527,6 +528,6 @@ describe("IMP-16@main-flows FR 1, FR 6: the dialog for a scoped member", () => {
     const res = await preview(space, batchId, true);
     expect(res.statusCode).toBe(404);
     const [acc] = await accountRows(space.householdId);
-    expect(res.body).not.toContain(acc!.id);
+    expect(leakText(res.body)).not.toContain(acc!.id);
   });
 });
