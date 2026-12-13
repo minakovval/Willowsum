@@ -300,7 +300,9 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
     expect(screen.getByText(/Буде створено рахунків: 1\s201/)).toBeTruthy();
     expect(screen.getAllByText(/^1\s420$/).length).toBeGreaterThan(0);
-  });
+    // The status says «1 200» only with 1 201 accounts on the step, so the rows cannot be cut; the table
+    // is not virtualised and renders them all (~2 s here, over the 5 s default on the slower CI runner).
+  }, 20_000);
 
   it("IMP-08@main-flows FR 8: the owner's decision of 2026-12-12 — a 403 (the flag is off) turns «Створити рахунок» off and says so, the rows wait for a choice", async () => {
     const { client, calls } = api(
