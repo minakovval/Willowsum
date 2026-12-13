@@ -58,6 +58,7 @@ import {
 import { activeCount, filtersFromHash } from "./filters.ts";
 import { NewTransactionDialog } from "./NewTransactionDialog.tsx";
 import { DraftBanner } from "../import/DraftBanner.tsx";
+import { RemainingBanner } from "../import/RemainingBanner.tsx";
 import { useImportDraft, type Draft } from "../import/draft.ts";
 import { DeletedToast } from "./DeletedToast.tsx";
 import { PairsPanel } from "./PairsPanel.tsx";
@@ -189,6 +190,7 @@ export function TransactionsPage({
         tabs={{ label: t("tx.tabs"), items: tabs, selected: tab, panelId: "tx-panel" }}
       >
         {draft ? <DraftBanner draft={draft} /> : null}
+        <RemainingBanner />
         {tab === "list" ? (
           <TransactionsList
             key={created}

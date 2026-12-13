@@ -1,5 +1,6 @@
 import {
   categoryAllowed,
+  isProtectedSource,
   RUN_FOREGROUND_MAX,
   RUN_UNDO_MS,
   UNCATEGORIZED,
@@ -69,7 +70,11 @@ export interface ItemRule {
   readonly tags: readonly string[];
 }
 
-export type ItemResult = "pending" | "changed" | "unchanged" | "manual" | "unavailable";
+/** The result of an item whose category stays: «вручну» is `manual`, «з файлу» is `file`, any other source `unchanged`. */
+const skipResult = (source: CategorySource): ItemResult =>
+  source === "manual" ? "manual" : source === "file" ? "file" : "unchanged";
+
+export type ItemResult = "pending" | "changed" | "unchanged" | "manual" | "file" | "unavailable";
 
 export interface RunItem {
   readonly ordinal: number;
@@ -104,6 +109,8 @@ export interface RunCounts {
   readonly processed: number;
   readonly changed: number;
   readonly manual: number;
+  /** BUD-14@main-flows п. 8: «Пропущено: з файлу (N)» — the category taken from the user's table stays. */
+  readonly file: number;
   readonly unchanged: number;
   readonly unavailable: number;
   readonly undoPending: number;
@@ -286,6 +293,7 @@ function runAudit(run: RunRow, counts: RunCounts, undo: boolean): AuditHandOff {
           { field: "count", before: null, after: String(run.count), sensitive: false },
           { field: "changed", before: null, after: String(counts.changed), sensitive: false },
           { field: "skippedManual", before: null, after: String(counts.manual), sensitive: false },
+          { field: "skippedFile", before: null, after: String(counts.file), sensitive: false },
           // BUD-21 FR 22, FR 26: the run of an acceptance names its derivation (its rules are the accepted ones).
           ...(run.derivationId
             ? [{ field: "derivationId", before: null, after: run.derivationId, sensitive: false }]
@@ -445,7 +453,7 @@ async function applyItem(
       return withLeft(
         tx,
         householdId,
-        { ...item, result: seen.source === "manual" ? "manual" : "unchanged" },
+        { ...item, result: skipResult(seen.source) },
         deps.tags ? (await leftByRun(deps.tags, householdId, [{ item, rule }])).get(item.ordinal) : undefined,
       );
   }
@@ -478,7 +486,7 @@ async function applyItem(
   for (let attempt = 0; attempt < 2; attempt++) {
     const current = await tx.lock(householdId, item.transactionId);
     const seen = current ?? { ...UNCATEGORIZED, ruleId: null, version: 0 };
-    if (seen.source === "manual") return { ...item, ...tags, result: "manual" };
+    if (isProtectedSource(seen.source)) return { ...item, ...tags, result: skipResult(seen.source) };
     if (seen.categoryId === next.categoryId && seen.source === "rule" && seen.ruleId === next.ruleId)
       return { ...item, ...tags, result: "unchanged" };
     const outcome = await writeCategory(tx, householdId, item.transactionId, next);

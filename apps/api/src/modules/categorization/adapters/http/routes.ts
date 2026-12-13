@@ -37,7 +37,7 @@ const categorySchema = z.object({
   /** A category of the space's tree (`GET /v1/categories`); null — «Без категорії» (FR 1). */
   categoryId: z.uuid().nullable(),
   /**
-   * FR 4: «вручну» (`manual`), «за правилом» (`rule`), «як раніше» (`merchant`), «з банку» (`bank`), «за словником»
+   * FR 4: «вручну» (`manual`), «з файлу» (`file`), «за правилом» (`rule`), «як раніше» (`merchant`), «з банку» (`bank`), «за словником»
    * (`dictionary`), «немає» (`none` — «Без категорії»).
    */
   source: z.enum(CATEGORY_SOURCES).meta({ "x-extensible-enum": true }),

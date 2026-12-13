@@ -95,6 +95,8 @@ const NOT_A_VERB_ALLOWED: Readonly<Record<string, string>> = {
   "planning.budget.wizard.next": "wizard step label «Далі»: fixed navigation word of the stepper pattern",
   "planning.goals.shortfall.next": "wizard step label «Далі»: fixed navigation word of the stepper pattern",
   "import.footer.next": "wizard step label «Далі»: fixed navigation word of the stepper pattern",
+  "importDone.next":
+    "wizard step label «Далі: …»: fixed navigation word of the stepper pattern, followed by the next item and its count (IMP-08 FR 14)",
   "importReview.back": "wizard step label «Назад»: fixed navigation word of the stepper pattern",
   "wizard.back": "wizard bottom bar «Назад»: fixed navigation word of the wizard pattern (SCR-02)",
   "gallery.wizard.next":

@@ -38,6 +38,7 @@ const FIELD_KEYS: Readonly<Record<string, MessageKey>> = {
 };
 const SOURCE_VALUES: Readonly<Record<string, MessageKey>> = {
   manual: "txDetail.source.manual",
+  file: "txDetail.source.file",
   rule: "txDetail.source.rule",
   merchant: "txDetail.source.merchant",
   bank: "txDetail.source.bank",

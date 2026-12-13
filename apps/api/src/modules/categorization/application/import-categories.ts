@@ -1,6 +1,7 @@
 import {
   UNCATEGORIZED,
   categoryAllowed,
+  isProtectedSource,
   keyOfBankCategory,
   keyOfImportKeyword,
   keyOfMcc,
@@ -40,7 +41,7 @@ export async function applyImportCategories(
   // Only a row of a statement: a transaction entered by hand has the category the user chose (FR 4: «під час імпорту»).
   if (!row || !row.eligible || row.imported !== true) return "none";
   const current = (await tx.lock(householdId, transactionId)) ?? UNCATEGORIZED;
-  if (current.source === "manual" || current.source === "rule") return "none";
+  if (isProtectedSource(current.source) || current.source === "rule") return "none";
 
   const allowed = async (id: string | null | undefined): Promise<string | null> =>
     id !== null && id !== undefined && categoryAllowed(await deps.categories.category(householdId, id))

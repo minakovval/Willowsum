@@ -2,11 +2,17 @@
  * The category of a transaction (BUD-01@PoC FR 1, FR 4, FR 5, FR 9; FIN-03@PoC FR 15). Pure rules, no I/O.
  *
  * «Без категорії» is not a category but the state of a transaction without one (FR 1): no category and the source
- * «немає». Every category set keeps its source (FR 4): «вручну», «за правилом», «як раніше», «з банку», «за словником».
+ * «немає». Every category set keeps its source (FR 4): «вручну», «з файлу», «за правилом», «як раніше», «з банку»,
+ * «за словником».
  */
 
-/** FR 4: where a category came from, highest priority first; «немає» — «Без категорії». */
-export const CATEGORY_SOURCES = ["manual", "rule", "merchant", "bank", "dictionary", "none"] as const;
+/**
+ * BUD-01@main-flows FR 4 (the single description of the priority): where a category came from, highest priority first —
+ * «вручну» > «з файлу» (the category column of the user's own table, matched to a category of the space on the step
+ * «Категорії») > «за правилом» > «як раніше» > «з банку» > «за словником»; «немає» — «Без категорії». «З файлу» is a source
+ * of its own, never «вручну»: a category the user changes in Willowsum becomes «вручну».
+ */
+export const CATEGORY_SOURCES = ["manual", "file", "rule", "merchant", "bank", "dictionary", "none"] as const;
 export type CategorySource = (typeof CATEGORY_SOURCES)[number];
 
 /** A transaction's category as stored: null with the source `none` — «Без категорії». */
@@ -16,6 +22,15 @@ export interface TransactionCategory {
 }
 
 export const UNCATEGORIZED: TransactionCategory = Object.freeze({ categoryId: null, source: "none" });
+
+/**
+ * The sources the user decided, which no rule, import or dictionary overwrites (BUD-14@main-flows «Захист ручних змін»,
+ * BUD-01@main-flows FR 4): «вручну» and «з файлу».
+ */
+export const PROTECTED_SOURCES: readonly CategorySource[] = ["manual", "file"];
+
+/** Whether a category of this source is the user's own decision (see {@link PROTECTED_SOURCES}). */
+export const isProtectedSource = (source: CategorySource): boolean => PROTECTED_SOURCES.includes(source);
 
 /** The rank of a source (0 — «вручну», the highest; FR 4 «перше спрацювання вирішує»). */
 export function rankOf(source: CategorySource): number {
@@ -39,12 +54,12 @@ export function pickCategory(
 
 /**
  * Whether an automatic proposal (`next`, never «вручну») may replace the category a transaction has: only one of a
- * higher-priority source than the current one, and never a category set by hand (edge case «Банк змінив категорію після
+ * higher-priority source than the current one, and never a category set by hand or taken from the user's file (edge case «Банк змінив категорію після
  * ручної зміни — ручна категорія зберігається»). A change by the user (FR 5, AC8) is not a proposal: it always applies.
  */
 export function proposalApplies(current: TransactionCategory, next: TransactionCategory): boolean {
   if (next.source === "manual" || next.source === "none") return false;
-  if (current.source === "manual") return false;
+  if (isProtectedSource(current.source)) return false;
   return rankOf(next.source) <= rankOf(current.source);
 }
 

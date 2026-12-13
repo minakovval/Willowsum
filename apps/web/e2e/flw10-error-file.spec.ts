@@ -55,7 +55,9 @@ test("FLW-10@PoC AC2: rows with errors are shown at the review step and the erro
     await answerQuestions(page);
     await page.getByRole("button", { name: "Застосувати", exact: true }).click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
-    await expect(page.getByRole("heading", { name: "Імпорт завершено" })).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeVisible({
+      timeout: 25_000,
+    });
     const errors = page.getByRole("region", { name: "Файли помилок" });
     await expect(errors.getByRole("button", { name: "Завантажити файл помилок" })).toBeVisible({
       timeout: 25_000,

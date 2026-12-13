@@ -40,8 +40,12 @@ test("IMP-08@PoC AC11: a file is uploaded, its recognition reviewed and applied 
     await answerQuestions(page);
     await page.getByRole("button", { name: "Застосувати", exact: true }).click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
-    await expect(page.getByRole("heading", { name: "Імпорт завершено" })).toBeVisible({ timeout: 25_000 });
-    await expect(page.getByText("Створено", { exact: true })).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeVisible({
+      timeout: 25_000,
+    });
+    await expect(page.getByRole("region", { name: /^Транзакцій записано: / })).toBeVisible({
+      timeout: 25_000,
+    });
     const list = await world.api<{ items: { description: string | null }[] }>(
       "GET",
       `/v1/transactions?filter=accountId.eq:${accountId}`,
@@ -95,10 +99,12 @@ test("IMP-08@PoC AC10: a row the bank marked «Невдала» creates no trans
     await answerQuestions(page);
     await page.getByRole("button", { name: "Застосувати", exact: true }).click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
-    await expect(page.getByRole("heading", { name: "Імпорт завершено" })).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeVisible({
+      timeout: 25_000,
+    });
     const tiles = page.getByRole("list", { name: "Підсумок імпорту" });
     const tile = (label: string) => tiles.getByText(label, { exact: true }).locator("xpath=..");
-    await expect(tile("Створено")).toContainText("2");
+    await expect(page.getByRole("region", { name: "Транзакцій записано: 2" })).toBeVisible();
     await expect(tile("Невдалих, не створено")).toContainText("1");
     await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/imp08-result-failed-1280.png" });
     const list = await world.api<{ items: { description: string | null }[] }>(
@@ -165,7 +171,9 @@ test("IMP-08@PoC AC9: upload, review and apply are done with the keyboard alone,
     await expect(apply).toBeEnabled({ timeout: 25_000 });
     await tabTo(page, apply);
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: "Імпорт завершено" })).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeVisible({
+      timeout: 25_000,
+    });
   } finally {
     await world.close();
   }
