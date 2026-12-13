@@ -198,7 +198,7 @@ const table = () => document.querySelector<HTMLElement>(".tx-table")!;
 const loaded = () =>
   waitFor(() => expect(screen.getAllByRole("link", { name: /^Мерчант 3,/ }).length).toBe(1));
 const toolbar = () => screen.getByRole("toolbar", { name: "Керування списком" });
-const headButtons = () => [...table().querySelectorAll<HTMLButtonElement>(".ws-dtable-sort")];
+const headButtons = () => [...table().querySelectorAll<HTMLButtonElement>(".ws-sort-header")];
 const headButton = (name: string) => headButtons().find((b) => b.textContent?.startsWith(name))!;
 /** The heading text without the CMP-26 sort arrow («Дата і час▼» → «Дата і час»). */
 const headText = (el: Element) => el.textContent?.replace(/[▲▼↕]$/, "");

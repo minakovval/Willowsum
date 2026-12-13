@@ -22,7 +22,11 @@ test("ціль накопичення: «Відпустка в Карпатах�
   await test.step("FR 1, стан «Порожній»: «Нова ціль» і шаблони «Подорож», «Покупка», «Подушка безпеки», «Власна»", async () => {
     await openPlanningPage(page, "Цілі");
     await expect(page.getByRole("heading", { name: "Цілі", level: 1 })).toBeVisible();
-    const templates = page.getByRole("list", { name: "Шаблони цілі" });
+    // CMP-78 FR 2/AC6: the templates are a `group` named «Шаблони цілі». The `list` fallback is for main before CMP-78
+    // and goes away once CMP-78 is on main.
+    const templates = page
+      .getByRole("group", { name: "Шаблони цілі" })
+      .or(page.getByRole("list", { name: "Шаблони цілі" }));
     for (const name of ["Подорож", "Покупка", "Подушка безпеки", "Власна"]) {
       await expect(templates.getByRole("button", { name: new RegExp(`^${name}`) })).toHaveCount(1);
     }

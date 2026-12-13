@@ -103,7 +103,7 @@ describe("CMP-26@PoC Table", () => {
     expect(
       screen.getByRole("columnheader", { name: /Дата і час/ }).querySelector('[data-icon="chevron-up"]'),
     ).not.toBeNull();
-    const others = [...container.querySelectorAll('.ws-dtable-sort[data-sort="none"]')];
+    const others = [...container.querySelectorAll('.ws-sort-header[data-sort="none"]')];
     expect(others).toHaveLength(2);
     for (const b of others) expect(b.querySelector('[data-icon="chevrons-up-down"]')).not.toBeNull();
     expect(screen.getByRole("columnheader", { name: /Тип/ }).hasAttribute("aria-sort")).toBe(false);
@@ -318,7 +318,7 @@ describe("CMP-26@PoC Table", () => {
 
   it("CMP-26@PoC FR «Клавіатура і екранний читач»: the sort buttons are in the Tab order, a state is not carried by colour alone", () => {
     const { container } = render(ui({ onSort: () => undefined, sort: { key: "name", direction: "asc" } }));
-    for (const b of container.querySelectorAll<HTMLButtonElement>(".ws-dtable-sort")) {
+    for (const b of container.querySelectorAll<HTMLButtonElement>(".ws-sort-header")) {
       expect(b.tabIndex).toBe(0);
       // The sort direction is the arrow and aria-sort, not only the ink colour (NFR-08 FR 4).
       expect(b.querySelector("svg")).not.toBeNull();

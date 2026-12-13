@@ -498,6 +498,8 @@ function TransactionsList({
               columns={columns}
               rows={ready.rows.map((row) => transactionTableRow(t, locale, row, openId !== null))}
               sort={{ key: view.sort.column, direction: view.sort.direction }}
+              // the page announces every sort, from a heading or the menu, in its own live region
+              announceSort={false}
               onSort={(key) => pickSort(key as TransactionColumn)}
               selection={{
                 selected: new Set(ready.rows.filter((r) => isSelected(r.item.id)).map((r) => r.item.id)),

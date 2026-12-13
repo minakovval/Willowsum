@@ -16,6 +16,9 @@ import {
   type CardFilterSection,
   type FilterChipItem,
   Link,
+  SortHeader,
+  SortLiveRegion,
+  useSortAnnouncement,
 } from "@willowsum/ui";
 import { GroupMenu, RowMenu, useCategoryActions } from "./CategoryActions.tsx";
 import { UnbudgetedMark } from "./UnbudgetedMark.tsx";
@@ -217,6 +220,7 @@ export function CategoriesCard({
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort | undefined>(undefined);
+  const { message: sortMessage, announce } = useSortAnnouncement();
   const money = (m: Money) => formatMoneyWhole(locale, m.amount, m.currency);
   const limited = useMemo(() => view.sections.flatMap((s) => s.rows), [view]);
   const all = useMemo(() => [...limited, ...view.outside], [limited, view]);
@@ -322,8 +326,6 @@ export function CategoriesCard({
     setSort((s) =>
       s?.key === key ? { key, direction: s.direction === "asc" ? "desc" : "asc" } : { key, direction: "asc" },
     );
-  const ariaSort = (key: SortKey) =>
-    sort?.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : undefined;
   const columns = plan ? COLUMNS.filter((c) => c.key === "category" || c.key === "limit") : COLUMNS;
   const cell = (row: Row, key: SortKey) => {
     if (key === "spent") return row.spent ? money(row.spent) : "";
@@ -430,25 +432,28 @@ export function CategoriesCard({
           ) : null}
         </dl>
       )}
+      {plan ? null : <SortLiveRegion message={sortMessage} />}
       <table className="bud-table">
         <thead>
           <tr>
-            {columns.map((c) => (
-              <th key={c.key} scope="col" aria-sort={ariaSort(c.key)}>
-                {plan ? (
-                  t(c.key === "limit" ? "planning.budget.col.plan" : c.label)
-                ) : (
-                  <button
-                    type="button"
-                    className="bud-sort"
-                    aria-label={t("planning.budget.sort.by", { column: t(c.label) })}
-                    onClick={() => sortBy(c.key)}
-                  >
-                    {t(c.label)}
-                  </button>
-                )}
-              </th>
-            ))}
+            {columns.map((c) =>
+              plan ? (
+                <th key={c.key} scope="col">
+                  {t(c.key === "limit" ? "planning.budget.col.plan" : c.label)}
+                </th>
+              ) : (
+                <SortHeader
+                  key={c.key}
+                  label={t(c.label)}
+                  title={t("planning.budget.sort.by", { column: t(c.label) })}
+                  direction={sort?.key === c.key ? sort.direction : undefined}
+                  onSort={(next) => {
+                    sortBy(c.key);
+                    announce(t(c.label), next);
+                  }}
+                />
+              ),
+            )}
             <th scope="col">
               <span className="ws-visually-hidden">{t("categories.more")}</span>
             </th>

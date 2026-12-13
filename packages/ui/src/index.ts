@@ -247,6 +247,8 @@ export { TableTemplate } from "./templates/TableTemplate.tsx";
 export type { TableTemplateProps } from "./templates/TableTemplate.tsx";
 export { AcceptTemplate } from "./templates/AcceptTemplate.tsx";
 export type { AcceptRow, AcceptTemplateProps } from "./templates/AcceptTemplate.tsx";
+export { SortHeader, SortLiveRegion, nextDirection, useSortAnnouncement } from "./sort-header/SortHeader.tsx";
+export type { SortHeaderProps, SortDirection } from "./sort-header/SortHeader.tsx";
 export { TablePanel } from "./table/TablePanel.tsx";
 export type { TablePanelProps } from "./table/TablePanel.tsx";
 export { RowQuestion } from "./table/RowQuestion.tsx";
