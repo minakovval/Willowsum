@@ -15,7 +15,7 @@ test("ACC-05@PoC FR 5: «Змінити пароль» dialog at 1280 px — fie
   await page.goto(await stack.confirmationLink(who.email));
   await expect(h1(page)).toHaveText("Email підтверджено");
   await signIn(page, who.email, who.password);
-  await expect(page).toHaveURL(/#\/planning\/budget$/);
+  await expect(page).toHaveURL(/#\/money\/transactions$/);
   await page.goto("/#/settings/profile");
   await page.getByRole("button", { name: "Змінити пароль" }).click();
   const dialog = page.getByRole("dialog", { name: "Змінити пароль" });

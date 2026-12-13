@@ -86,7 +86,10 @@ export class World {
     await page.goto(await confirmationLinkFor(databaseUrl, who.email, baseUrl));
     await expect(h1(page)).toHaveText("Email підтверджено");
     await signIn(page, who.email, who.password);
-    await expect(page).toHaveURL(/#\/planning\/budget/);
+    // UX-09@main-flows FR 1: a space with no transaction starts at «Транзакції». The scenarios seed their data after
+    // this and open their own pages; leaving the empty list behind keeps a same-address visit from showing it stale.
+    await expect(page).toHaveURL(/#\/money\/transactions/);
+    await page.goto("/#/planning/budget");
     return new World(context, page, databaseUrl, baseUrl, who.email);
   }
 
