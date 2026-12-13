@@ -392,13 +392,17 @@ function Done({
         {left[0] && !gone ? (
           <Button
             label={t("importDone.next", {
-              item: t(ITEM_TITLE_KEY[left[0]], { count: num(done.counts[left[0]]) }).toLocaleLowerCase(
-                locale,
-              ),
+              // The title of «Без категорії» carries its own count: the short form avoids «… · 9 · 9».
+              item: t(
+                left[0] === "uncategorized" ? "importDone.item.uncategorized.short" : ITEM_TITLE_KEY[left[0]],
+                {
+                  count: num(done.counts[left[0]]),
+                },
+              ).toLocaleLowerCase(locale),
               count: num(done.counts[left[0]]),
             })}
             variant="primary"
-            onClick={() => window.location.assign(hrefFor(nextPath(left[0]!, done)))}
+            onClick={() => window.location.assign(hrefFor(nextPath(left[0]!)))}
           />
         ) : null}
       </footer>

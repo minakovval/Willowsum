@@ -191,6 +191,10 @@ type Kept = { id: string; reasons: readonly (keyof typeof REASON)[] }[];
 const reasonsOf = (t: Translate, kept: Kept): string =>
   [...new Set(kept.flatMap((k) => k.reasons))].map((r) => t(REASON[r])).join("; ");
 
+/** The UI knows of rules only from a kept account or category a rule points at (the counts carry no rules of the batch). */
+const hasRules = (removal: { accounts: { keep: Kept }; categories: { keep: Kept } } | null): boolean =>
+  !!removal && [...removal.accounts.keep, ...removal.categories.keep].some((k) => k.reasons.includes("rule"));
+
 /**
  * IMP-16@main-flows FR 6: «Що зникне» — transactions, pairs between them, accounts, categories and groups the import made
  * and nothing else uses; «Що лишиться» — what was changed by hand (with «Показати»), accounts and categories in use, each
@@ -250,7 +254,7 @@ function CancelBlocks({ counts, keepManual }: { counts: RollbackCounts; keepManu
               })}
             </li>
           ) : null}
-          <li>{t("importDone.dialog.keep.rules")}</li>
+          {hasRules(removal) ? <li>{t("importDone.dialog.keep.rules")}</li> : null}
         </ul>
       </section>
     </div>

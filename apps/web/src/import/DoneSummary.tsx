@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { formatMoney, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
 import { Button, DecisionList, KpiTileRow, Table, type DecisionItem, type KpiRowItem } from "@willowsum/ui";
-import { accountPath, ACCOUNTS, TRANSACTIONS } from "../routing/routes.ts";
+import { ACCOUNTS, TRANSACTIONS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
-import { categoryFigures, lacksBalance, listedItems, pairFigures, type ItemId } from "./doneModel.ts";
+import { categoryFigures, listedItems, pairFigures, type ItemId } from "./doneModel.ts";
 import type { DoneState } from "./useDone.ts";
 import type { BatchResult } from "./resultApi.ts";
 import { plural, tilesOf } from "./resultModel.ts";
@@ -49,7 +49,6 @@ export function DoneSummary({ result, done }: { result: BatchResult; done: DoneS
   const tiles = tilesOf(result.result.counts);
   const written = tiles.created + tiles.replaced;
   const made = data?.accounts ?? null;
-  const lacking = made ? made.filter((a) => lacksBalance(a.account)).length : 0;
   const cats = data?.categories ? categoryFigures(data.categories) : null;
   const pairs = data ? pairFigures(data.followUp, data.proposals) : null;
   const error = { state: "error" as const, onRetry: done.reload };
@@ -70,8 +69,7 @@ export function DoneSummary({ result, done }: { result: BatchResult; done: DoneS
             label: t("importDone.tile.accounts"),
             icon: "accounts",
             value: num(made.length),
-            note: t("importDone.tile.accounts.note", { count: num(lacking) }),
-            name: `${t("importDone.tile.accounts")}: ${num(made.length)}, ${t("importDone.tile.accounts.note", { count: num(lacking) })}`,
+            name: `${t("importDone.tile.accounts")}: ${num(made.length)}`,
             ...(made.length === 0
               ? { state: "empty" as const }
               : {
@@ -120,7 +118,7 @@ export function DoneSummary({ result, done }: { result: BatchResult; done: DoneS
     });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, locale, written, made, lacking, cats, pairs, done.loading, data]);
+  }, [t, locale, written, made, cats, pairs, done.loading, data]);
 
   const listed = listedItems(counts, done.seen);
   const firstOpen = listed.find((i) => !i.done)?.id;
@@ -139,7 +137,7 @@ export function DoneSummary({ result, done }: { result: BatchResult; done: DoneS
         <DecisionList
           items={items}
           loading={done.loading && !data}
-          onAction={(id) => window.location.assign(hrefFor(nextPath(id as ItemId, done)))}
+          onAction={(id) => window.location.assign(hrefFor(nextPath(id as ItemId)))}
         />
         <p className="imp-note">{t("importDone.list.hint")}</p>
       </div>
@@ -148,22 +146,16 @@ export function DoneSummary({ result, done }: { result: BatchResult; done: DoneS
 }
 
 /** Where an item leads: each to its own page (FR 14); «Без категорії» to the list of transactions (ПВ-36), not «До розбору». */
-export const nextPath = (id: ItemId, done: DoneState): string =>
+export const nextPath = (id: ItemId): string =>
   id === "pairs"
     ? `${TRANSACTIONS.path}/pairs`
     : id === "doubtful"
       ? `${TRANSACTIONS.path}/review`
       : id === "balances"
-        ? (firstLacking(done) ?? ACCOUNTS.path)
+        ? ACCOUNTS.path
         : TRANSACTIONS.path;
 
-/** The account page to set a balance on: the first account of this import without one. */
-function firstLacking(done: DoneState): string | null {
-  const a = done.data?.accounts?.find((x) => lacksBalance(x.account));
-  return a ? accountPath(a.id) : null;
-}
-
-/** «Рахунки» tile detail: the accounts this import made; one without a balance has «Вказати залишок» instead of a sum. */
+/** «Рахунки» tile detail: the accounts this import made; the balance is always shown. */
 function MadeAccountsTable({ made }: { made: NonNullable<DoneState["data"]>["accounts"] & object }) {
   const { t, locale } = useI18n();
   return (
@@ -186,17 +178,9 @@ function MadeAccountsTable({ made }: { made: NonNullable<DoneState["data"]>["acc
             account: m.account.name || t("importDone.accounts.unnamed"),
             kind: t(KIND[m.account.kind]),
             currency: m.account.currencies.map((c) => c.currency).join(", "),
-            balance: lacksBalance(m.account) ? (
-              <Button
-                label={t("importDone.accounts.setBalance")}
-                ariaLabel={`${t("importDone.accounts.setBalance")}: ${m.account.name}`}
-                variant="quiet"
-                size="sm"
-                href={hrefFor(accountPath(m.id))}
-              />
-            ) : (
-              m.account.currencies.map((c) => formatMoney(locale, c.amount.amount, c.currency)).join(" · ")
-            ),
+            balance: m.account.currencies
+              .map((c) => formatMoney(locale, c.amount.amount, c.currency))
+              .join(" · "),
           },
         }))}
       />

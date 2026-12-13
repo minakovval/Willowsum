@@ -7,6 +7,7 @@ import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, plain, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
+import { TransactionsPage } from "../transactions/TransactionsPage.tsx";
 import { RemainingBanner } from "./RemainingBanner.tsx";
 import { ResultStep } from "./ResultStep.tsx";
 import { armApply } from "./applyIntent.ts";
@@ -114,8 +115,8 @@ function api(over: Handlers = {}, fu = followUp()) {
       body: {
         items: [
           account(A1, "Картка Моно", "current", "1500.00"),
-          account(A2, "Накопичення Приват", "savings", "0.00"),
-          account(A3, "Інший рахунок", "cash", "0.00"),
+          account(A2, "Накопичення Приват", "savings", "320.00"),
+          account(A3, "Інший рахунок", "cash", "40.00"),
         ],
         nextCursor: null,
       },
@@ -138,15 +139,13 @@ beforeEach(() => {
 });
 
 describe("IMP-08@main-flows FR 14 — the tiles of «Готово»", () => {
-  it("IMP-08@main-flows FR 14, AC10: four tiles — transactions written, accounts created with the count without a balance, categories created with the new groups, pairs to confirm", async () => {
+  it("IMP-08@main-flows FR 14, AC10: four tiles — transactions written, accounts created (the count of those without a balance waits for the server flag), categories created with the new groups, pairs to confirm", async () => {
     const { client } = api();
     renderAt(at, client);
     await shown();
     const row = screen.getByRole("list", { name: "Що зробив цей імпорт" });
     expect(within(row).getByRole("region", { name: "Транзакцій записано: 179" })).toBeTruthy();
-    expect(
-      await within(row).findByRole("button", { name: "Рахунків створено: 2, 1 — без залишку" }),
-    ).toBeTruthy();
+    expect(await within(row).findByRole("button", { name: "Рахунків створено: 2" })).toBeTruthy();
     expect(within(row).getByRole("region", { name: "Категорій створено: 3, Нових груп: 1" })).toBeTruthy();
     // 5 proposals in the follow-up, 2 of them doubtful merges (their own item): 3 pairs to confirm.
     expect(within(row).getByRole("link", { name: "Пар на підтвердження: 3" }).getAttribute("href")).toBe(
@@ -154,16 +153,18 @@ describe("IMP-08@main-flows FR 14 — the tiles of «Готово»", () => {
     );
   });
 
-  it("IMP-08@main-flows FR 14, AC11: the accounts tile opens the table of the accounts made — «Вказати залишок» for the one without a balance, a link to every account", async () => {
+  it("IMP-08@main-flows FR 14, AC11: the accounts tile opens the table of the accounts made with every balance, a link to every account; no «Вказати залишок» (waits for the server flag)", async () => {
     const { client } = api();
     renderAt(at, client);
     await shown();
-    fireEvent.click(await screen.findByRole("button", { name: "Рахунків створено: 2, 1 — без залишку" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Рахунків створено: 2" }));
     const table = await screen.findByRole("table", { name: "Рахунки цього імпорту" });
     expect(within(table).getByText("Картка Моно")).toBeTruthy();
     expect(within(table).queryByText("Інший рахунок")).toBeNull();
-    const set = within(table).getByRole("link", { name: "Вказати залишок: Накопичення Приват" });
-    expect(set.getAttribute("href")).toBe(`#/money/accounts/${A2}`);
+    expect(within(table).getByText("Накопичення Приват")).toBeTruthy();
+    expect(within(table).getByText(/320/)).toBeTruthy();
+    expect(within(table).queryByText("Вказати залишок")).toBeNull();
+    expect(within(table).queryByRole("link", { name: /Вказати залишок/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Усі рахунки" }).getAttribute("href")).toBe("#/money/accounts");
   });
 
@@ -178,7 +179,7 @@ describe("IMP-08@main-flows FR 14 — the tiles of «Готово»", () => {
     renderAt(at, client);
     await shown();
     expect(await screen.findByRole("region", { name: "Пар на підтвердження: 0" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Рахунків створено: 0, 0 — без залишку" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Рахунків створено: 0" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Пар на підтвердження/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Рахунків створено/ })).toBeNull();
     // The item «Перекази на підтвердження» is not in the list at all (the import gave none).
@@ -202,7 +203,7 @@ describe("IMP-08@main-flows FR 14 — the tiles of «Готово»", () => {
 });
 
 describe("IMP-08@main-flows FR 14, ПВ-24, ПВ-25 — «Лишилось вирішити»", () => {
-  it("IMP-08@main-flows FR 14: the list holds pairs, doubtful merges, accounts without a balance and rows without a category, in that order, each with its count", async () => {
+  it("IMP-08@main-flows FR 14: the list holds pairs, doubtful merges and rows without a category, in that order (accounts without a balance wait for the server flag), each with its count", async () => {
     const { client } = api();
     renderAt(at, client);
     await shown();
@@ -210,15 +211,13 @@ describe("IMP-08@main-flows FR 14, ПВ-24, ПВ-25 — «Лишилось ви�
     const rows = within(list())
       .getAllByRole("listitem")
       .map((li) => plain(li.textContent));
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(3);
     expect(rows[0]).toContain("Перекази на підтвердження");
     expect(rows[0]).toContain("3 пари");
     expect(rows[1]).toContain("Сумнівні злиття з випискою");
     expect(rows[1]).toContain("2 пари");
-    expect(rows[2]).toContain("Рахунки без залишку");
-    expect(rows[2]).toContain("1 рахунок");
-    expect(rows[3]).toContain("Без категорії: 9");
-    expect(rows[3]).toContain("9 транзакцій");
+    expect(rows[2]).toContain("Без категорії: 9");
+    expect(rows[2]).toContain("9 транзакцій");
   });
 
   it("IMP-08@main-flows FR 14, ПВ-24: every action leads to its own page and nothing is confirmed on this step", async () => {
@@ -236,7 +235,6 @@ describe("IMP-08@main-flows FR 14, ПВ-24, ПВ-25 — «Лишилось ви�
     };
     await go("Підтвердити: Перекази на підтвердження", "#/money/transactions/pairs");
     await go("Переглянути: Сумнівні злиття з випискою", "#/money/transactions/review");
-    await go("Вказати залишок: Рахунки без залишку", `#/money/accounts/${A2}`);
     await go("Показати: Без категорії: 9", "#/money/transactions");
     expect(calls.filter((c) => c.method !== "GET" && !c.path.endsWith("/apply"))).toEqual([]);
   });
@@ -271,7 +269,7 @@ describe("IMP-08@main-flows FR 14, ПВ-24, ПВ-25 — «Лишилось ви�
     );
     const row = within(list()).getByText("Перекази на підтвердження").closest("li")!;
     expect(row.textContent).toContain("вирішено");
-    expect(screen.getByRole("heading", { name: /^Лишилось вирішити · 3\s+з\s+4$/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /^Лишилось вирішити · 2\s+з\s+3$/ })).toBeTruthy();
   });
 
   it("IMP-08@main-flows FR 14, ПВ-25: «Готово» of an import whose list is done does not open again by its address — it leads to «Транзакції»; on the first visit it shows", async () => {
@@ -457,6 +455,8 @@ describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the imp
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Залишити змінені вручну" }));
     expect(within(dialog).getByText("Рахунків, створених імпортом: 3")).toBeTruthy();
     expect(within(dialog).getByText("Транзакцій з цих файлів: 172")).toBeTruthy();
+    // No kept account or category has a rule behind it: the line about the rules is not shown.
+    expect(within(dialog).queryByText("Правила з цієї історії лишаються")).toBeNull();
   });
 });
 
@@ -478,10 +478,43 @@ describe("IMP-08@main-flows FR 14, ПВ-25 — the banner on «Транзакц�
     const { client } = api({ "GET /v1/import/batches": () => listReply() });
     withBanner(client);
     const banner = await screen.findByText("Лишилось вирішити після імпорту");
-    expect(plain(banner.closest("[role]")?.textContent)).toContain("Пунктів, що чекають: 4.");
+    expect(plain(banner.closest("[role]")?.textContent)).toContain("Пунктів, що чекають: 3.");
     expect(screen.queryByRole("button", { name: /Закрити|Close|×/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Продовжити розбір" }));
     await waitFor(() => expect(window.location.hash).toBe(at));
+  });
+
+  it("IMP-08@main-flows FR 14, AC15, ПВ-25: the page «Транзакції» itself mounts the banner (not only the component alone)", async () => {
+    const { client } = api({
+      "GET /v1/import/batches": () => listReply(),
+      "GET /v1/transactions": () => ({
+        status: 200,
+        body: {
+          items: [],
+          page: 1,
+          pageSize: 25,
+          count: 0,
+          from: 0,
+          to: 0,
+          summary: null,
+        },
+      }),
+      "GET /v1/transaction-tags": () => ({ status: 200, body: { items: [] } }),
+      "GET /v1/categories": () => ({ status: 200, body: { groups: [] } }),
+      "GET /v1/transaction-review": () => ({ status: 200, body: { count: 0 } }),
+      "GET /v1/transfer-proposals": () => ({ status: 200, body: { items: [], count: 0, more: false } }),
+    });
+    render(
+      <I18nProvider initialLocale="uk">
+        <AuthApiProvider value={client}>
+          <HideAmountsProvider initialHidden={false}>
+            <TransactionsPage />
+          </HideAmountsProvider>
+        </AuthApiProvider>
+      </I18nProvider>,
+    );
+    expect(await screen.findByText("Лишилось вирішити після імпорту")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Продовжити розбір" })).toBeTruthy();
   });
 
   it("IMP-08@main-flows FR 14, ПВ-25: no banner once the list is done, for a batch past its 7 days or rolled back", async () => {
@@ -532,9 +565,7 @@ describe("IMP-08@main-flows FR 14 — languages", () => {
       </I18nProvider>,
     );
     expect(await screen.findByRole("heading", { name: "Written · Your data is in Willowsum" })).toBeTruthy();
-    expect(
-      await screen.findByRole("button", { name: "Accounts created: 2, 1 — without a balance" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Accounts created: 2" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Categories created: 3, New groups: 1" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Pairs to confirm: 3" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Next: transfers to confirm · 3" })).toBeTruthy();

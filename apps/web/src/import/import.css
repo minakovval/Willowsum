@@ -961,13 +961,14 @@
 }
 
 .imp-cancel-blocks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--ws-space-5);
   margin-block-start: var(--ws-space-4);
 }
 
 .imp-cancel-blocks section {
+  flex: 1 1 14rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }

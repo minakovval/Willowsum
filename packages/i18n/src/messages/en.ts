@@ -4384,6 +4384,7 @@ export const en: Messages = {
   "importDone.item.balances": "Accounts without a balance",
   "importDone.item.balances.action": "Set balance",
   "importDone.item.uncategorized": "No category: {count}",
+  "importDone.item.uncategorized.short": "No category",
   "importDone.item.uncategorized.action": "Show",
   "importDone.pairs.one": "{count} pair",
   "importDone.pairs.few": "{count} pairs",

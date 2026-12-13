@@ -24,10 +24,6 @@ export const madeAccounts = (created: CreatedAccounts, space: SpaceAccounts): Ma
   });
 };
 
-/** The balance of every currency is zero: no opening balance was given (the API has no flag for it; `null` is not offered). */
-export const lacksBalance = (a: SpaceAccount): boolean =>
-  a.currencies.every((c) => /^[-+]?0*(\.0*)?$/.test(c.amount.amount));
-
 /** Categories this import made: how many, and how many of them started a new group (`groupMade`, counted once per group). */
 export const categoryFigures = (created: CreatedCategories): { categories: number; newGroups: number } => ({
   categories: created.length,

@@ -10,14 +10,7 @@ import {
   type DoubtfulProposals,
   type SpaceAccounts,
 } from "./doneApi.ts";
-import {
-  lacksBalance,
-  madeAccounts,
-  pairFigures,
-  type ItemCounts,
-  type ItemId,
-  type MadeAccount,
-} from "./doneModel.ts";
+import { madeAccounts, pairFigures, type ItemCounts, type ItemId, type MadeAccount } from "./doneModel.ts";
 import { loadResult, type FollowUp } from "./resultApi.ts";
 
 /** What one read of the step «Готово» got; a part that could not be read is `null` (its tile says so and offers a retry). */
@@ -44,7 +37,8 @@ export function countsOf(data: DoneData): ItemCounts {
   return {
     pairs: pairs.toConfirm,
     doubtful: pairs.doubtful,
-    balances: data.accounts ? data.accounts.filter((a) => lacksBalance(a.account)).length : 0,
+    // The API has no «no opening balance» flag (the balance includes the imported rows): 0 until it exists, FR 14.
+    balances: 0,
     uncategorized: data.followUp.uncategorized,
   };
 }
