@@ -379,6 +379,21 @@ sha256, біти версії 5; повтор або паралельне зас
 одного файлу пов'язує `pairAfterImport` після застосування (пропозиції, `followUp.transferProposals`); перекази, позначені в таблиці
 (AC4), — рядок плану G6. Оновлення залишку рахунку за випискою (IMP-17) для кількох рахунків — окрема частина (потрібна міграція 0023).
 
+### Скасувати імпорт (IMP-16@main-flows, G4)
+
+`POST …/{batchId}/rollback` (лише Власник; інший простір і обмежений учасник — 404/403 як раніше) — три кроки з передачами
+(ADR-0002): **A** перевірки під замком партії; **B** `ImportedTransactions.rollback` (транзакції, злиття, пари — пара, обидві
+сторони якої у партії, знімається цілою; «Залишити змінені вручну» лишає пару цілою, якщо сторону змінено); **B2**
+`cleanupImport` (`application/rollback-cleanup.ts`, ідемпотентно): повертає залишок наявного рахунку (`restoreOpeningBalance`),
+прибирає створені партією й не вжиті деінде рахунки (`removeImportedAccount`: закриття + `import_removed_at`) і категорії з
+порожніми групами (`ImportedCategoryRemoval`; категорія з правилом, бюджетом, регулярним платежем чи чужою транзакцією лишається з
+причиною); **C** `finishRollback` — результат зі лічильниками (`pairs`, `accountsRemoved/Kept`, `categoriesRemoved/Kept`,
+`groupsRemoved/Kept`), стан «відкочено», запис аудиту. `postings-pending` від accounts → `CleanupPending` (409
+`BATCH_STATE_CONFLICT`, партія лишається застосованою, повтор входить у B2). Добовий `recoverStuckRollbacks` виконує B2 перед
+завершенням. `GET …/{batchId}/rollback` віддає ще `pairs` і `removal` (для обох режимів: що зникне, що лишиться з причинами
+`changed | elsewhere | rule | recurring | budget | merged | system`). `recoverStuckApplications` тепер ставить залишки рахунків
+партії після збою (ідемпотентно).
+
 ## Залежності
 
 Шар: subject. Модулі: accounts (рахунок файлу: стан, валюти, тип), audit (записи про партії — стани, лічильники, формати й коди
@@ -441,10 +456,13 @@ sha256, біти версії 5; повтор або паралельне зас
   робиться до створення рахунку; іде разом з партією (`ON DELETE CASCADE`); читає G4 «Скасувати імпорт» і `GET …/created-accounts`.
 - `batch_created_categories` (0024) — категорії, які створило застосування партії (`file_id`, ключ мітки, `category_id`, `group_id`, `group_made` — групу теж створила партія);
   запис робиться до створення категорії; іде разом з партією (`ON DELETE CASCADE`); читає G4 і `GET …/created-categories`.
+- `batch_opening_balances` (0025) — що було на рахунку до залишку, який записало застосування партії (`account_id`, `currency`, `before_figure` — сума як текст або `NULL`, якщо залишку не було); запис робиться до запису залишку, повтор не перезаписує; іде разом з партією; читає «Скасувати імпорт» (повертає залишок наявного рахунку; issue #1653 п. 2).
 - `jobs`, `outbox_events` — черга модуля (ARC-04, міграція платформи дослівно); `idempotency_keys` — ключі ідемпотентності
   маршруту створення (ARC-07).
 
 ## Тести
+
+`application/imp16-cancel-cleanup.test.ts`, `test/imp16-cancel-import.it.test.ts` (скасування: рахунки, категорії, залишки, IMP-16@main-flows).
 
 `domain/imp07-row-identity.test.ts`, `application/imp07-reparse.test.ts`, `test/imp07-reparse.it.test.ts` (повторний
 розбір, IMP-07@PoC FR 8–12).

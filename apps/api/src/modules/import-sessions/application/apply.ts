@@ -55,7 +55,14 @@ import {
 import type { ReviewBatchesTx } from "./decisions.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import type { StatementBalance } from "./statements.ts";
-import { balancesToSet, setBalances, type BalanceOutcome, type BalanceToSet } from "./opening-balances.ts";
+import { recordOpeningsBefore, type OpeningBalancesTx } from "./rollback-cleanup.ts";
+import {
+  balancesToSet,
+  setBalances,
+  type BalanceCounts,
+  type BalanceOutcome,
+  type BalanceToSet,
+} from "./opening-balances.ts";
 import {
   readiness,
   SYSTEM_ANSWER_KINDS,
@@ -179,7 +186,8 @@ export type ApplyBatchesTx = ReviewBatchesTx &
   ParseTx &
   ApplicationTx &
   CreatedAccountsTx &
-  CreatedCategoriesTx;
+  CreatedCategoriesTx &
+  OpeningBalancesTx;
 
 export interface ApplyPorts {
   /** This module's transaction bound to the caller's space. */
@@ -228,6 +236,15 @@ export interface ApplyPorts {
     readonly amount: string;
     readonly currency: string;
   }) => Promise<BalanceOutcome>;
+  /**
+   * IMP-16@main-flows FR 3, issue #1653 item 2: module accounts' `openingBalanceOf` for the caller's space — the figure an
+   * account has now, kept with the batch before it is set so «Скасувати імпорт» can put it back. Absent — a balance is
+   * set without the record (a wiring without the cancel's cleanup).
+   */
+  readonly openingBalanceOf?: (
+    accountId: string,
+    currency: string,
+  ) => Promise<{ readonly kind: "read"; readonly amount: string | null } | { readonly kind: "not-found" }>;
   /**
    * IMP-08@main-flows FR 9, FR 10 (G3 part 3): module categories' `FileCategoryCreation.create` for the caller's space —
    * «Створити категорію». Absent — a batch with such a decision cannot be applied (the route answers 500).
@@ -606,6 +623,32 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
     categories: categoriesToCreate(reviews, decisions),
     balances: balancesToSet(reviews, decisions),
   };
+}
+
+/**
+ * The batch's balances for today (G3 part 2), each account's figure now kept with the batch first (issue #1653 item 2),
+ * then handed to module accounts. Idempotent: a retried apply, a joined one and the recovery set the same figure again
+ * (the earlier value recorded stays the first one). A figure whose earlier value could not be kept is not set.
+ */
+export async function setBatchBalances(
+  deps: Pick<Deps, "now">,
+  ports: Pick<ApplyPorts, "run" | "setOpeningBalance" | "openingBalanceOf">,
+  batchId: string,
+  balances: readonly BalanceToSet[],
+): Promise<BalanceCounts> {
+  const set = ports.setOpeningBalance;
+  if (!set || balances.length === 0) return {};
+  const read = ports.openingBalanceOf;
+  if (!read) return setBalances(balances, set);
+  const { ready, skipped } = await recordOpeningsBefore(
+    read,
+    (rows) => ports.run((tx) => tx.recordOpeningsBefore(batchId, rows, deps.now())),
+    balances,
+  );
+  const counts = await setBalances(ready, set);
+  return skipped > 0
+    ? { ...counts, "balances-pending": (counts["balances-pending"] ?? 0) + skipped }
+    : counts;
 }
 
 export interface Applied {
@@ -1032,11 +1075,8 @@ export async function applyBatch(
 
   // G3 part 2: the balances for today, now that the rows are in the journal's way — each account dates its «Початковий
   // залишок» at its first transaction. Idempotent, so a retried or joined apply sets the same figure again.
-  const setOpening = ports.setOpeningBalance;
-  if (setOpening && checked.balances.length > 0) {
-    const set = await setBalances(checked.balances, setOpening);
-    counts = { ...counts, ...set };
-  }
+  if (checked.balances.length > 0)
+    counts = { ...counts, ...(await setBatchBalances(deps, ports, batchId, checked.balances)) };
   const without = withoutBalance(checked.creates, checked.balances);
   if (without > 0) counts = { ...counts, "accounts-without-balance": without };
 
@@ -1230,7 +1270,10 @@ export async function ownSourcesOf(
  */
 export async function recoverStuckApplications(
   deps: Deps,
-  ports: Pick<ApplyPorts, "run" | "settle">,
+  ports: Pick<ApplyPorts, "run" | "settle"> & {
+    /** Issue #1653 item 1: the balance ports for the person who applied (module accounts); absent — none are set. */
+    readonly balances?: (actorId: string) => Pick<ApplyPorts, "setOpeningBalance" | "openingBalanceOf">;
+  },
 ): Promise<Handed<{ readonly settled: number; readonly failed: number }>> {
   const before = new Date(deps.now().getTime() - STUCK_AFTER_MS);
   const stuck = await ports.run((tx) => tx.stuckApplications(before, STUCK_PER_RUN));
@@ -1238,9 +1281,11 @@ export async function recoverStuckApplications(
   let settled = 0;
   let failed = 0;
   for (const a of stuck) {
+    let balances: readonly BalanceToSet[] = [];
     const accountIds = await ports.run(async (tx) => {
       const reviews = await tx.reviews(a.batchId);
       const decisions = await tx.decisions(a.batchId);
+      balances = balancesToSet(reviews, decisions);
       return [
         ...reviews.flatMap((r) => (r.accountId === null ? [] : [r.accountId])),
         // IMP-15: the accounts a file with several was decided to go to.
@@ -1257,7 +1302,16 @@ export async function recoverStuckApplications(
       continue;
     }
     if (counts) {
-      const done = await finish(deps, ports.run, a.batchId, a.attemptId, counts, a.appliedBy, []).catch(
+      // Issue #1653 item 1: the apply that crashed after its rows were written never set the batch's balances; the
+      // recovery does (idempotent: a figure set already is corrected to itself, the earlier value kept stays the first).
+      const set = await setBatchBalances(
+        deps,
+        { run: ports.run, ...(ports.balances?.(a.appliedBy) ?? {}) },
+        a.batchId,
+        balances,
+      ).catch(() => ({}));
+      const withBalances = { ...counts, ...set };
+      const done = await finish(deps, ports.run, a.batchId, a.attemptId, withBalances, a.appliedBy, []).catch(
         () => null,
       );
       if (!done) {

@@ -103,6 +103,8 @@ export interface CategoriesTx {
   mergedCount(householdId: string, id: string): Promise<number>;
   /** FR 12: the row of a custom category is removed; its name is free again. */
   deleteCategory(householdId: string, id: string): Promise<void>;
+  /** IMP-16@main-flows FR 3: a custom group without a category (any state) is removed; false — not removed. */
+  deleteEmptyGroup(householdId: string, id: string): Promise<boolean>;
   /** BUD-21 FR 7: holds the space's tree for the rest of the transaction (one confirmation of labels at a time). */
   lockTree(householdId: string): Promise<void>;
   /** BUD-21 FR 25: the confirmed matchings of these labels (by `labelHash`); `categoryId` null — a transfer. */
@@ -132,7 +134,12 @@ export interface CategoryUsage {
   /** The answering module, for the reader of the wiring. */
   readonly module: string;
   /** Which of `ids` this module's records of the space hold (they block the deletion); left out — none. */
-  used?(householdId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
+  used?(
+    householdId: string,
+    ids: readonly string[],
+    /** IMP-16@main-flows FR 3: transactions (lower-case ids) a rollback is about to take: they hold nothing. */
+    ignoring?: ReadonlySet<string>,
+  ): Promise<ReadonlySet<string>>;
   /**
    * BUD-02@PoC FR 23, AC 19; BUD-01@PoC FR 13: how many transactions of the space this module's records put in the
    * category — only the modules that keep transactions' categories (the transaction's own category, split parts)
@@ -255,8 +262,8 @@ export const CUSTOM_ICON = "shapes";
 const SERVICE_POSITION = 10_000;
 export const FIRST_CUSTOM_POSITION = 100;
 
-const groupValues = (g: StoredGroup): AuditValues => ({ name: g.name, kind: g.kind, tone: g.tone });
-const categoryValues = (c: StoredCategory): AuditValues => ({
+export const groupValues = (g: StoredGroup): AuditValues => ({ name: g.name, kind: g.kind, tone: g.tone });
+export const categoryValues = (c: StoredCategory): AuditValues => ({
   name: c.name,
   groupId: c.groupId,
   icon: c.icon,
@@ -594,11 +601,12 @@ export async function categoriesInUse(
   tx: CategoriesTx,
   householdId: string,
   ids: readonly string[],
+  ignoring?: ReadonlySet<string>,
 ): Promise<ReadonlySet<string>> {
   if (ids.length === 0) return new Set();
   const answers = await Promise.all([
     tx.mergeTargets(householdId, ids),
-    ...usage.map((u) => (u.used ? u.used(householdId, ids) : Promise.resolve(new Set<string>()))),
+    ...usage.map((u) => (u.used ? u.used(householdId, ids, ignoring) : Promise.resolve(new Set<string>()))),
   ]);
   return new Set(answers.flatMap((a) => [...a]));
 }

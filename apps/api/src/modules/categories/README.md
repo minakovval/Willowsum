@@ -124,6 +124,8 @@ labelMappings }`
 бюджету бере блокування бюджету, тож той, що чекав, теж прибирається). Лишається вузьке вікно: запис, що прочитав
 категорію в довіднику до коміту видалення, а блокування бюджету взяв лише після прибирання (follow-up).
 
+- `createImportedCategoryRemoval({ db, audit, newId, clock?, usage })` → `ImportedCategoryRemoval` (IMP-16@main-flows FR 3, G4): `plan(householdId, items, ignoring)` (без запису: `removed | gone | kept` з причинами `transactions | rule | recurring | budget | merged | system`, групи) і `remove(householdId, actor, items)` — видаляє створені партією категорії, які ніде не вжито (`usage` — модулі, що тримають id категорії; `ignoring` — транзакції, що відкочуються), і порожні групи, створені партією; запис аудиту `delete`; повтор безпечний.
+
 ## Залежності
 
 Шар: subject. Модулі: audit (`apps/api/module-rules.json`).

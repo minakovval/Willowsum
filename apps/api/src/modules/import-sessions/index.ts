@@ -4,9 +4,9 @@ import { eraseHouseholdImports } from "./adapters/db/erasure.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
-import type { CategoryUsage } from "../categories/index.ts";
+import type { CategoryUsage, ImportedCategoryRemoval } from "../categories/index.ts";
 import type { FileStorage } from "../file-storage/index.ts";
-import type { AccountDirectory } from "../accounts/index.ts";
+import type { AccountDirectory, FileAccountCreation, ImportedAccountRollback } from "../accounts/index.ts";
 import type { SpaceKeys } from "../household/index.ts";
 import { planImport } from "../duplicate-matching/index.ts";
 import type { ImportedTransactions } from "../transactions/index.ts";
@@ -31,6 +31,7 @@ import {
   derivationRows,
   readinessOf,
   recordChecks,
+  cleanupPortsFor,
   recoverStuckApplications,
   recoverStuckRollbacks,
   type BatchReadiness,
@@ -267,7 +268,20 @@ export function createImportSessionsHandOffRecovery(
  */
 export function createImportSessionsApplyRecovery(options: {
   readonly db: ModuleDatabase;
-  readonly transactions: Pick<ImportedTransactions, "settle" | "rolledBackSince" | "releasePairs">;
+  readonly transactions: Pick<
+    ImportedTransactions,
+    "settle" | "rolledBackSince" | "releasePairs" | "accountsHolding"
+  >;
+  /**
+   * G4 (IMP-16@main-flows FR 3, issue #1653): the accounts and categories steps of a cancel the request of which ended
+   * after the transactions were rolled back, and the balances of an apply that ended after its rows were written.
+   * Absent — those two steps are left to the person's retry.
+   */
+  readonly cleanup?: {
+    readonly accounts: Pick<FileAccountCreation, "setOpeningBalance"> &
+      Pick<ImportedAccountRollback, "restoreOpeningBalance" | "removeImportedAccount" | "openingBalanceOf">;
+    readonly categories: Pick<ImportedCategoryRemoval, "remove">;
+  };
   readonly audit: Pick<AuditLog, "record">;
   readonly households: () => Promise<readonly string[]>;
   readonly now: () => number;
@@ -286,6 +300,23 @@ export function createImportSessionsApplyRecovery(options: {
           const applies = await recoverStuckApplications(deps, {
             run,
             settle: (input) => options.transactions.settle(householdId, input),
+            ...(options.cleanup
+              ? {
+                  balances: (actorId: string) => ({
+                    setOpeningBalance: ({
+                      accountId,
+                      ...balance
+                    }: {
+                      accountId: string;
+                      amount: string;
+                      currency: string;
+                    }) =>
+                      options.cleanup!.accounts.setOpeningBalance(householdId, actorId, accountId, balance),
+                    openingBalanceOf: (accountId: string, currency: string) =>
+                      options.cleanup!.accounts.openingBalanceOf(householdId, accountId, currency),
+                  }),
+                }
+              : {}),
           });
           // The entries right away; a failure leaves them to the worker (the jobs are queued, ARC-04 FR 2).
           for (const h of applies.handOffs) await applyHandOff(audit, householdId, h).catch(() => undefined);
@@ -295,6 +326,13 @@ export function createImportSessionsApplyRecovery(options: {
             (since, before) => options.transactions.rolledBackSince(householdId, since, before),
             // IMP-16 FR 6: the refund and hold pairs of the rolled-back transactions are taken apart before the finish.
             (batchId, actorId) => options.transactions.releasePairs(householdId, batchId, actorId),
+            options.cleanup
+              ? cleanupPortsFor(householdId, {
+                  accounts: options.cleanup.accounts,
+                  categories: options.cleanup.categories,
+                  transactions: options.transactions,
+                })
+              : undefined,
           );
           for (const h of rollbacks.handOffs)
             await applyHandOff(audit, householdId, h).catch(() => undefined);

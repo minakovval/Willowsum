@@ -426,7 +426,13 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
     nowMs = start + 2 * DAY;
     const res = await rollback(space, batchId, "keep-changed");
     expect(res.statusCode, res.body).toBe(200);
-    expect(res.json().rollback.counts).toEqual({ rolledBack: 78, kept: 2, transfers: 0, restored: 0 });
+    expect(res.json().rollback.counts).toEqual({
+      rolledBack: 78,
+      kept: 2,
+      transfers: 0,
+      restored: 0,
+      pairs: 0,
+    });
     expect([...res.json().rollback.kept].sort()).toEqual([a, b].sort());
     // The two kept ones stay in the balance: −60,00 EUR.
     expect(await balance(space)).toBe("-60.00");
@@ -453,7 +459,14 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
     nowMs = start + 2 * DAY;
     const preview = await call(space, "GET", `/v1/import/batches/${batchId}/rollback`);
     expect(preview.statusCode, preview.body).toBe(200);
-    expect(preview.json().rollback).toEqual({ transactions: 78, changed: 2, transfers: 0, skippedLater: 0 });
+    expect(preview.json().rollback).toEqual({
+      transactions: 78,
+      changed: 2,
+      transfers: 0,
+      skippedLater: 0,
+      pairs: 0,
+      removal: null,
+    });
     expect(preview.json().batch).toMatchObject({ id: batchId, state: "applied" });
     expect(await journal(space.householdId)).toEqual({ entries: 80, reversals: 0 });
     const res = await rollback(space, batchId, "keep-changed");
@@ -491,6 +504,8 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
         changed: 0,
         transfers: 0,
         skippedLater: 0,
+        pairs: 0,
+        removal: null,
       });
     const scoped = await as({ role: "editor", scoped: true });
     expect(scoped.statusCode).toBe(404);
@@ -534,7 +549,7 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
 });
 
 describe("IMP-16@PoC FR 5: what was merged into the batch's transactions comes back", () => {
-  it("IMP-16@PoC FR 5: a manual −42,00 merged on apply comes back with its category, note and own journal event; the balance counts it once", async () => {
+  it("IMP-16@PoC FR 5, IMP-16@main-flows FR 5, IMP-16@main-flows AC2: a manual −42,00 («таблиця») merged on apply comes back with its amount, date, description, category, note and own journal event; the balance counts it once (the scale of one row, not 120)", async () => {
     nowMs = start;
     const space = await newSpace();
     const manualId = randomUUID();
@@ -564,13 +579,25 @@ describe("IMP-16@PoC FR 5: what was merged into the batch's transactions comes b
 
     const res = await rollback(space, batchId);
     expect(res.statusCode, res.body).toBe(200);
-    expect(res.json().rollback.counts).toEqual({ rolledBack: 2, kept: 0, transfers: 0, restored: 1 });
+    expect(res.json().rollback.counts).toEqual({
+      rolledBack: 2,
+      kept: 0,
+      transfers: 0,
+      restored: 1,
+      pairs: 0,
+    });
     expect((await transactions(space.householdId)).find((t) => t.id === manualId)).toMatchObject({
       hidden: false,
       merged_into: null,
       note: "Обід з колегами",
       rolled_back: false,
     });
+    const { rows: own } = await db.owner.query<{ amount: string; occurred_on: string; description: string }>(
+      `SELECT amount::text, occurred_on::text, description FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+      [space.householdId, manualId],
+    );
+    expect(own[0]).toMatchObject({ occurred_on: "2026-04-10", description: "Обід" });
+    expect(Number(own[0]!.amount)).toBe(-42);
     expect(await balance(space)).toBe("-42.00");
     expect(await balance(space)).toBe(new Decimal(await expectedBalance(space.householdId)).toFixed(2));
     const { rows: category } = await db.owner.query<{ category_id: string }>(
@@ -580,7 +607,7 @@ describe("IMP-16@PoC FR 5: what was merged into the batch's transactions comes b
     expect(category).toEqual([{ category_id: categoryId }]);
   });
 
-  it("IMP-16@PoC FR 5: a pending row the batch's posted one replaced comes back, pending, with no journal event", async () => {
+  it("IMP-16@PoC FR 5, IMP-16@main-flows FR 5: a pending row the batch's posted one replaced comes back, pending, with no journal event", async () => {
     nowMs = start;
     const space = await newSpace();
     const pendingId = randomUUID();
@@ -667,7 +694,13 @@ describe("IMP-16@PoC FR 6: a transfer whose other side is outside the batch is u
 
     const res = await rollback(space, batchId, "all");
     expect(res.statusCode, res.body).toBe(200);
-    expect(res.json().rollback.counts).toEqual({ rolledBack: 2, kept: 0, transfers: 0, restored: 0 });
+    expect(res.json().rollback.counts).toEqual({
+      rolledBack: 2,
+      kept: 0,
+      transfers: 0,
+      restored: 0,
+      pairs: 0,
+    });
     const after = await linked();
     expect(after.every((r) => r.transfer_id === null)).toBe(true);
     expect(after.find((r) => r.id === manualId)).toMatchObject({ review: "queued" });

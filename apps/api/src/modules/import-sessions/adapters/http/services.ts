@@ -2,8 +2,12 @@ import type { Money } from "@willowsum/domain-kernel";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import type { ProtectedContext } from "../../../../platform/http/route.ts";
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
-import type { AccountDirectory, FileAccountCreation } from "../../../accounts/index.ts";
-import type { FileCategoryCreation } from "../../../categories/index.ts";
+import type {
+  AccountDirectory,
+  FileAccountCreation,
+  ImportedAccountRollback,
+} from "../../../accounts/index.ts";
+import type { FileCategoryCreation, ImportedCategoryRemoval } from "../../../categories/index.ts";
 import type { AuditLog } from "../../../audit/index.ts";
 import { PARSE_ENGINE_VERSION } from "../../../file-parsers/index.ts";
 import type { SpaceKeys } from "../../../household/index.ts";
@@ -142,6 +146,18 @@ export interface ApplyServices {
    * batch is applied. Omitted: a batch with such a decision answers 500 at the apply.
    */
   readonly accounts?: Pick<FileAccountCreation, "create" | "setOpeningBalance">;
+  /**
+   * IMP-16@main-flows FR 3 (G4), issue #1653 item 2: what «Скасувати імпорт» does to the accounts, balances and categories
+   * the import made or set (`rollback-cleanup.ts`), and module accounts' read of the balance the apply records before it
+   * sets one. Omitted: the cancel rolls the transactions back only (a wiring without them; main.ts always passes them).
+   */
+  readonly cleanup?: {
+    readonly accounts: Pick<
+      ImportedAccountRollback,
+      "restoreOpeningBalance" | "removeImportedAccount" | "openingBalanceOf"
+    >;
+    readonly categories: Pick<ImportedCategoryRemoval, "remove" | "plan">;
+  };
   /**
    * IMP-08@main-flows FR 9, FR 10 (G3 part 3): module categories' `FileCategoryCreation` — «Створити категорію» makes the
    * category (and its new group) when the batch is applied; `groupUsable` checks the group at the decision.
