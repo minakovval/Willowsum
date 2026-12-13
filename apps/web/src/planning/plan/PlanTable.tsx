@@ -7,7 +7,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { displayAmount, Icon, StatusMark } from "@willowsum/ui";
+import { displayAmount, Disclosure, Icon, StatusMark } from "@willowsum/ui";
 import { NO_VALUE, PlanCellInput } from "./PlanCellInput.tsx";
 import type { Money, PlanCell, PlanRow, PlanSection, PlanView, RowLabel } from "./model.ts";
 
@@ -168,16 +168,9 @@ function SectionRows({
     <tbody id={id} data-section={section.id}>
       <tr className="plan-section">
         <th scope="row" className="plan-name">
-          <button
-            type="button"
-            className="plan-fold"
-            aria-expanded={!folded}
-            aria-controls={id}
-            onClick={onToggle}
-          >
-            <Icon name={folded ? "chevron-right" : "chevron-down"} size={16} />
+          <Disclosure className="plan-fold" open={!folded} controls={id} controlsInDom onToggle={onToggle}>
             {name}
-          </button>
+          </Disclosure>
           {section.approximate ? (
             <span className="plan-approx" title={hint} aria-label={hint} role="img">
               {t("planning.plan.approx.mark")}
