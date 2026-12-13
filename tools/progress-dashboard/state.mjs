@@ -59,8 +59,8 @@ const stuck = L.stuckPrs(openRaw, (p) => gh(`repos/{owner}/{repo}/commits/${p.he
 // ---- journal, plans, register ----
 const journal = R('docs/metrics/token-report.jsonl').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
 const prRecs = journal.filter((r) => r.kind === 'pr');
-const norm = (s) => String(s).replace(/\s*№\s*/, ' ').replace(/\s+/g, ' ');
-const closedRows = new Set([...prRecs.filter((r) => r.plan).map((r) => norm(r.plan)), ...merged.map((p) => L.planRowOf(p.body)).filter(Boolean)]);
+// a journal record's «plan» is read as a body line, so «wave-8.md №5 (частина 1)» is a part there too
+const planRefs = [...prRecs.filter((r) => r.plan).map((r) => L.planRefOf(`Рядок плану: ${r.plan}`)), ...merged.map((p) => L.planRefOf(p.body))];
 
 const releasesMd = R('docs/plans/releases.md');
 const rels = L.parseReleases(releasesMd);
@@ -83,8 +83,17 @@ for (const [file, kind, n] of waveFiles) {
   const created = sh('git', ['log', '--diff-filter=A', '--format=%as', '-1', '--', `docs/plans/${file}`]).trim();
   for (const w of L.parseWave(R(`docs/plans/${file}`), file, match)) {
     waveRows.push({ ...w, wave: `Хвиля ${n}`, created, rel: kind === 'poc-wave' ? 'poc' : w.rel,
-      closed: kind === 'poc-wave' || w.done || closedRows.has(`${file} ${w.row}`), needsOwner: w.waitsOwner || L.qIdsIn(w.note).some((q) => openQ.has(q)) });
+      closed: kind === 'poc-wave' || w.done, needsOwner: w.waitsOwner || L.qIdsIn(w.note).some((q) => openQ.has(q)) });
   }
+}
+// card row ids («release-main-flows.md G10») name wave rows; the last part of a row closes it, earlier parts leave it partial
+const rowAlias = L.rowAliases(waveRows);
+const rowKeyOf = (body) => { const k = L.planRowOf(body); return k ? rowAlias.get(k) ?? k : null; };
+const rowsBy = L.rowClosure(planRefs, rowAlias);
+for (const w of waveRows) {
+  const k = `${w.file} ${w.row}`;
+  if (rowsBy.closed.has(k)) w.closed = true;
+  else if (!w.closed && rowsBy.partial.has(k)) w.partial = [...new Set(rowsBy.partial.get(k).sort((a, b) => a.part - b.part).map((r) => (r.of ? `${r.part} з ${r.of}` : String(r.part))))];
 }
 const hasCard = (key) => existsSync(`docs/plans/release-${key}.md`);
 const reqOf = (key) => { const r = rels.find((x) => x.key === key); return (r?.items.match(/\b[A-Z]{2,4}-\d+\b/) ?? (hasCard(key) ? R(`docs/plans/release-${key}.md`) : '').match(/\b[A-Z]{2,4}-\d+\b/))?.[0]; };
@@ -109,7 +118,7 @@ const card = hasCard(cur.key) ? R(`docs/plans/release-${cur.key}.md`) : '';
 const current = {
   key: cur.key, name: cur.name, goal: L.clean(card.match(/\*\*Мета:\*\*\s*([^\n]+(?:\n[^\n#][^\n]*)*)/u)?.[1].replace(/\s+/g, ' ') ?? ''),
   spDone: sum(curRows.filter((r) => r.closed)), spTotal: sum(curRows), rowsDone: curRows.filter((r) => r.closed).length, rowsTotal: curRows.length,
-  open: curRows.filter((r) => !r.closed).map((r) => ({ row: `${r.file.replace('.md', '')} · ${r.row}`, title: r.title, sp: r.sp, needsOwner: r.needsOwner })),
+  open: curRows.filter((r) => !r.closed).map((r) => ({ row: `${r.file.replace('.md', '')} · ${r.row}`, title: r.title, sp: r.sp, needsOwner: r.needsOwner, parts: r.partial ?? null })),
 };
 
 // ---- PoC exit conditions (dashboard.json, block exit-poc) ----
@@ -158,14 +167,17 @@ const cost = {
 const lines = L.linesByPr(sh('git', ['log', 'HEAD', '--first-parent', '--numstat', '--format=@%s']), fileKind);
 for (const p of merged) { p.lines = lines.get(p.number) ?? null; p.spFact = p.lines == null ? 0 : L.spOfLines(p.lines); p.cat = L.categoryOf(p, bugLike); }
 const rowSp = new Map(waveRows.map((w) => [`${w.file} ${w.row}`, Number(w.sp) || 0]));
-const pace = L.paceByMerge(merged, (k) => rowSp.get(k) ?? 0, now);
+const pace = L.paceByMerge(merged, (k) => rowSp.get(rowAlias.get(k) ?? k) ?? 0, now);
 const sp7 = pace.sp;
 Object.assign(runway, { pace7: pace.sp, perDay: pace.perDay, days: pace.sp ? freeSp / pace.perDay : null, paceFrom: pace.from, paceMerged: pace.prs, paceCat: pace.byCat });
 const prCost = new Map(prRecs.map((r) => [r.pr, (r.tokens ?? []).reduce((a, t) => a + costOf(t), 0)]));
 const known = sessions.filter((x) => x.leadShare != null && x.usd);
 const avgLead = known.length ? known.reduce((a, x) => a + x.usd * x.leadShare, 0) / known.reduce((a, x) => a + x.usd, 0) : 0;
-const split = L.explainSpikes(L.splitDays(days, merged, prCost, avgLead));
 const recDay = cost.recordedUntil?.slice(0, 10) ?? '';
+// days after the last #180 record are not «$0, agents idle»: their sessions are not written yet (2026-12-13)
+const daysSplit = L.splitDays(days, merged, prCost, avgLead);
+for (const d of daysSplit) if (recDay && d.day > recDay) Object.assign(d, { gap: true, unrec: true });
+const split = L.explainSpikes(daysSplit);
 for (const d of split) d.priced = !d.gap && d.day < recDay;
 const weeks = [];
 for (let t = +lastReset; t + 7 * DAY > Date.parse(first); t -= 7 * DAY) {
@@ -187,7 +199,7 @@ const merged7 = merged.filter((p) => now - new Date(p.merged_at) <= 7 * DAY).len
 
 // ---- releases by phase ----
 const relFact = {};
-for (const p of merged) { const k = L.planRowOf(p.body); const r = k ? waveRows.find((w) => `${w.file} ${w.row}` === k)?.rel ?? 'poc' : 'poc'; relFact[r] = (relFact[r] ?? 0) + p.spFact; }
+for (const p of merged) { const k = rowKeyOf(p.body); const r = k ? waveRows.find((w) => `${w.file} ${w.row}` === k)?.rel ?? 'poc' : 'poc'; relFact[r] = (relFact[r] ?? 0) + p.spFact; }
 const numOf = L.parseCount;
 const sized = releases.filter((r) => r.key !== 'poc' && /^\d+$/.test(r.sp) && numOf(r.items));
 const accRatio = sized.length ? sized.reduce((a, r) => a + Number(r.sp), 0) / sized.reduce((a, r) => a + numOf(r.items), 0) : null;
@@ -256,7 +268,7 @@ questions.sort((a, b) => (a.blocking === b.blocking ? 0 : a.blocking ? -1 : 1) |
   || KEYS.indexOf(a.release) - KEYS.indexOf(b.release) || b.impact.sp - a.impact.sp || (b.days ?? 0) - (a.days ?? 0));
 
 // ---- what each release cost so far ----
-const relOfPr = (p) => { const k = L.planRowOf(p.body); return k ? waveRows.find((w) => `${w.file} ${w.row}` === k)?.rel ?? null : null; };
+const relOfPr = (p) => { const k = rowKeyOf(p.body); return k ? waveRows.find((w) => `${w.file} ${w.row}` === k)?.rel ?? null : null; };
 const relSpent = L.releaseSpend(split.filter((d) => d.priced), merged, relOfPr);
 for (const r of releases) r.spent = relSpent[r.key] ? Math.round(relSpent[r.key]) : null;
 
