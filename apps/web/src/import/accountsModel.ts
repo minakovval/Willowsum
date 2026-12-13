@@ -13,7 +13,19 @@ export interface Choice {
   readonly accountId?: string;
   /** The id of the row it is added to. */
   readonly into?: string;
+  /** FR 8: the balance for today of an account that will be made, by currency, as decimal text (never a number). */
+  readonly balances?: Readonly<Record<string, string>>;
 }
+
+/** The balance given or offered, as a choice's map: none — `undefined` (the key is absent, not an empty object). */
+const balancesOf = (
+  list: readonly { readonly currency: string; readonly amount: string }[],
+): Choice["balances"] =>
+  list.length === 0 ? undefined : Object.fromEntries(list.map((b) => [b.currency, b.amount]));
+
+/** FR 8: the file's own closing balance offered for a row that will be made (with its source and date in the screen). */
+export const offeredBalance = (r: AccountRow): Choice["balances"] =>
+  r.suggestedBalance ? balancesOf([r.suggestedBalance]) : undefined;
 
 /** The key of a file's only account (IMP-15 FR 3). */
 const OWN = "own";
@@ -37,6 +49,10 @@ export function savedChoice(r: AccountRow, ids: ReadonlyMap<string, string>): Ch
     const into = r.into === null ? undefined : ids.get(`${r.parts[0]!.fileId}|${r.into}`);
     return { action: "merge", ...(into ? { into } : {}) };
   }
+  if (r.decision === "create") {
+    const balances = balancesOf(r.balances ?? []);
+    return { action: "create", ...(balances ? { balances } : {}) };
+  }
   return { action: r.decision };
 }
 
@@ -54,7 +70,9 @@ export function defaultChoice(r: AccountRow, accounts: readonly AccountItem[]): 
     if (hit.length === 1) return { action: "existing", accountId: hit[0]!.id };
   }
   // A row with no name cannot be made (the account needs one): the person chooses.
-  return r.name ? { action: "create" } : { action: "existing" };
+  if (!r.name) return { action: "existing" };
+  const balances = offeredBalance(r);
+  return { action: "create", ...(balances ? { balances } : {}) };
 }
 
 /** A choice is complete when «Це мій наявний» has its account and «Додати до іншого…» its row. */
@@ -99,6 +117,8 @@ export interface Shown {
   readonly also: readonly string[];
   readonly rowCount: number | null;
   readonly period: AccountRow["period"];
+  /** FR 8: the currencies of the account that will be made — its own and those of the rows added to it. */
+  readonly currencies: readonly string[];
 }
 
 export function shownRows(
@@ -135,6 +155,13 @@ export function shownRows(
       also: taken.map((t) => t.name ?? ""),
       rowCount,
       period,
+      currencies: [
+        ...new Set(
+          [r.currency, ...taken.map((t) => t.currency), ...Object.keys(c?.balances ?? {})].filter(
+            (x): x is string => !!x,
+          ),
+        ),
+      ],
     });
   }
   return out;
@@ -143,6 +170,23 @@ export function shownRows(
 /** FR 8: the accounts that will be made — the rows shown with «Створити рахунок». */
 export const createdCount = (shown: readonly Shown[]): number =>
   shown.filter((s) => s.choice.action === "create").length;
+
+/** FR 8: the accounts that will be made with no balance for today in any currency (the balance is then incomplete). */
+export const lackingCount = (shown: readonly Shown[]): number =>
+  shown.filter((s) => s.choice.action === "create" && Object.keys(s.choice.balances ?? {}).length === 0)
+    .length;
+
+/** FR 6 (AC30): the bank and the card the file names for its one account, as row data. */
+export interface Facts {
+  readonly bank: string | null;
+  readonly card: string | null;
+}
+
+/** The last four letters or digits of a mask («…5678» gives «5678»), or null. */
+export const maskTail = (mask: string | undefined): string | null => {
+  const tail = (mask ?? "").replace(/[^\p{L}\p{N}]/gu, "").slice(-4);
+  return tail === "" ? null : tail;
+};
 
 /** The decisions of one row, one per part (the same space account from several files is one row). */
 export function decisionsOf(
@@ -158,12 +202,15 @@ export function decisionsOf(
       const part = into.parts.find((q) => q.fileId === p.fileId) ?? into.parts[0]!;
       return { ...base, into: part.key ?? OWN };
     }
-    if (c.action === "create")
+    if (c.action === "create") {
+      const balances = Object.entries(c.balances ?? {}).map(([currency, amount]) => ({ currency, amount }));
       return {
         ...base,
         ...(r.name ? { name: r.name } : {}),
         ...(r.currency ? { currency: r.currency } : {}),
+        ...(balances.length > 0 ? { balances } : {}),
       };
+    }
     return base;
   });
 }

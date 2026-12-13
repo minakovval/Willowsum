@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
-import { loadActiveAccounts, loadBatch, type AccountItem } from "./api.ts";
+import { loadActiveAccounts, loadBatch, loadParse, type AccountItem } from "./api.ts";
 import { loadAccountRows, saveAccountDecisions, type AccountRow } from "./accountsApi.ts";
 import {
   complete,
   decisionsOf,
   defaultChoice,
+  maskTail,
+  offeredBalance,
   rowId,
   savedChoice,
   shownRows,
   sortRows,
   type Choice,
+  type Facts,
 } from "./accountsModel.ts";
 import { failureOf, type Failure } from "./useReviewStep.ts";
 
@@ -54,6 +57,7 @@ export function useAccountsStep(batchId: string) {
   const [choices, setChoices] = useState<ReadonlyMap<string, Choice>>(new Map());
   const [block, setBlock] = useState<CreateBlock>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [facts, setFacts] = useState<ReadonlyMap<string, Facts>>(new Map());
   const [undo, setUndo] = useState<Undo | null>(null);
   const [round, setRound] = useState(0);
   const alive = useRef(true);
@@ -130,7 +134,11 @@ export function useAccountsStep(batchId: string) {
         );
         return;
       }
-      const [r, a] = await Promise.all([loadAccountRows(api, batchId), loadActiveAccounts(api)]);
+      const [r, a, p] = await Promise.all([
+        loadAccountRows(api, batchId),
+        loadActiveAccounts(api),
+        loadParse(api, batchId),
+      ]);
       if (!live) return;
       if (!r.ok) return setView({ kind: "error", failure: failureOf(r), where: "rows" });
       if (!a.ok) return setView({ kind: "error", failure: failureOf(a), where: "accounts" });
@@ -152,6 +160,14 @@ export function useAccountsStep(batchId: string) {
           fresh.set(rowId(row), d);
         }
       }
+      // AC30: the bank and the card the statement names. Only a help: when the read fails the rows show without them.
+      const named = new Map<string, Facts>();
+      if (p.ok)
+        for (const f of p.data.files) {
+          const tail = maskTail(f.detected?.mask);
+          if (f.detected?.bank || tail) named.set(f.fileId, { bank: f.detected?.bank ?? null, card: tail });
+        }
+      setFacts(named);
       setRows(sorted);
       setExisting(a.data);
       setChoices(initial);
@@ -164,15 +180,45 @@ export function useAccountsStep(batchId: string) {
   }, [api, batchId, round, save]);
 
   const choose = useCallback(
-    (id: string, choice: Choice, remember?: Undo) => {
+    (id: string, picked: Choice, remember?: Undo) => {
+      let choice = picked;
       const next = new Map(current.current);
       const old = next.get(id);
       if (choice.action === "merge" && old && old.action !== "merge") before.current.set(id, old);
-      next.set(id, choice);
+      // «Створити рахунок» again keeps the balance typed before, else the file's own closing balance (FR 8).
+      const row = rows.find((x) => rowId(x) === id);
+      const given =
+        choice.action === "create" && choice.balances === undefined
+          ? (old?.balances ?? (row ? offeredBalance(row) : undefined))
+          : undefined;
+      next.set(id, given ? { ...choice, balances: given } : choice);
       setChoices(next);
+      choice = next.get(id)!;
       setUndo(remember ?? null);
       // A choice that is not complete yet (an account or a row still to pick) is kept here and saved when it is.
       if (complete(choice)) void save(rows, new Map([[id, choice]]));
+    },
+    [rows, save],
+  );
+
+  /** FR 8: the typed balance of one currency (null — cleared) is kept at once and saved when the field is left. */
+  const setBalance = useCallback((id: string, currency: string, amount: string | null) => {
+    const old = current.current.get(id);
+    if (old?.action !== "create") return;
+    const rest = Object.fromEntries(Object.entries(old.balances ?? {}).filter(([c]) => c !== currency));
+    const balances = amount === null ? rest : { ...rest, [currency]: amount };
+    const next = new Map(current.current);
+    next.set(id, {
+      action: "create",
+      ...(Object.keys(balances).length > 0 ? { balances } : {}),
+    });
+    current.current = next;
+    setChoices(next);
+  }, []);
+  const commitBalance = useCallback(
+    (id: string) => {
+      const c = current.current.get(id);
+      if (c?.action === "create") void save(rows, new Map([[id, c]]));
     },
     [rows, save],
   );
@@ -207,7 +253,10 @@ export function useAccountsStep(batchId: string) {
     undo,
     unresolved,
     waiting,
+    facts,
     choose,
+    setBalance,
+    commitBalance,
     confirm,
     reload: () => {
       setView({ kind: "loading" });
