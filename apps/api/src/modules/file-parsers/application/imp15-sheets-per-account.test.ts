@@ -1,4 +1,6 @@
 import { generateMainFlows } from "@willowsum/synthetic";
+import { workbook } from "../../../../../../tools/synthetic/src/main-flows/workbook.ts";
+import type { XlsxCell } from "../../../../../../tools/synthetic/src/family/xlsx.ts";
 import { describe, expect, it } from "vitest";
 import { parseStatement } from "./parse-statement.ts";
 
@@ -30,5 +32,47 @@ describe("IMP-15@main-flows FR 1: sheet per account (#1723)", () => {
     for (const e of out.events.events) perKey.set(e.account, (perKey.get(e.account) ?? 0) + 1);
     expect([...perKey.values()].sort()).toEqual(fixture.file.sheets.map((s) => s.rows).sort());
     expect(perKey.has(undefined) || perKey.has(null)).toBe(false);
+  });
+});
+
+/**
+ * IMP-15@main-flows FR 1 (defect #1730): account sheets with DIFFERENT columns are read whole too — the columns of
+ * the sheets are joined by their header names, a cell with no column in a sheet is empty. Synthetic rows only.
+ */
+const T = (value: string): XlsxCell => ({ kind: "text", value });
+const D = (value: string): XlsxCell => ({ kind: "date", value });
+const N = (value: string): XlsxCell => ({ kind: "number", value });
+const differing = workbook([
+  {
+    name: "Картка A",
+    rows: [
+      [T("Date"), T("Description"), T("Amount")],
+      [D("2025-01-02"), T("Coffee shop"), N("-4.50")],
+      [D("2025-01-03"), T("Grocery"), N("-20.00")],
+      [D("2025-01-04"), T("Salary"), N("1000.00")],
+    ],
+  },
+  {
+    name: "Картка B",
+    rows: [
+      [T("Date"), T("Description"), T("Amount"), T("Category")],
+      [D("2025-01-05"), T("Bus ticket"), N("-1.20"), T("Transport")],
+      [D("2025-01-06"), T("Cinema"), N("-9.00"), T("Fun")],
+    ],
+  },
+]);
+
+describe("IMP-15@main-flows FR 1: sheets per account with different columns (#1730)", () => {
+  it("IMP-15@main-flows FR 1: rows of every sheet are read, not only the first sheet's", () => {
+    const out = parseStatement(new Uint8Array(differing));
+    expect(out.events.events).toHaveLength(5);
+  });
+
+  it("IMP-15@main-flows FR 1: each sheet is an account of its own with its rows", () => {
+    const out = parseStatement(new Uint8Array(differing));
+    expect(out.checks.accounts!.accounts.map((a) => [a.name, a.rowCount])).toEqual([
+      ["Картка A", 3],
+      ["Картка B", 2],
+    ]);
   });
 });
