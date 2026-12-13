@@ -212,4 +212,23 @@ describe("CMP-70@main-flows «Плитка-перемикач»", () => {
     expect(a.tagName).toBe("BUTTON");
     expect(a.getAttribute("type")).toBe("button");
   });
+
+  it("CMP-70@main-flows look: a tile of a count carries a plain muted note in the place of the change; a change wins over the note", () => {
+    render(
+      wrap(
+        <>
+          <KpiTile
+            label="Рахунків створено"
+            value="5"
+            name="Рахунків створено: 5, 2 — без залишку"
+            note="2 — без залишку"
+          />
+          <KpiTile {...NET} note="не для цього" />
+        </>,
+      ),
+    );
+    const counted = screen.getByRole("region", { name: "Рахунків створено: 5, 2 — без залишку" });
+    expect(within(counted).getByText("2 — без залишку").className).toContain("ws-muted");
+    expect(screen.getByRole("region", { name: NET.name }).textContent).not.toContain("не для цього");
+  });
 });

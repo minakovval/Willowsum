@@ -1,0 +1,578 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { I18nProvider } from "@willowsum/i18n";
+import { HideAmountsProvider } from "@willowsum/ui";
+import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { vi } from "vitest";
+import { AuthApiProvider } from "../auth/api.ts";
+import { fakeApi, plain, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
+import { importPath } from "../routing/routes.ts";
+import { resetNavigationSession } from "../routing/session.ts";
+import { TransactionsPage } from "../transactions/TransactionsPage.tsx";
+import { RemainingBanner } from "./RemainingBanner.tsx";
+import { ResultStep } from "./ResultStep.tsx";
+import { armApply } from "./applyIntent.ts";
+
+/**
+ * IMP-08@main-flows FR 14 (G17): the step «Готово» — the row of four tiles, the list «Лишилось вирішити», the cancel
+ * line; IMP-16@main-flows FR 1–6: the cancel dialog. Synthetic batches, accounts and rows only.
+ */
+const BATCH = "00000000-0000-4000-8000-0000000000b1";
+const A1 = "00000000-0000-4000-8000-0000000000a1";
+const A2 = "00000000-0000-4000-8000-0000000000a2";
+const A3 = "00000000-0000-4000-8000-0000000000a3";
+const G1 = "00000000-0000-4000-8000-0000000000c1";
+const FUTURE = new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString();
+const batch = (state = "applied") => ({
+  id: BATCH,
+  name: null,
+  state,
+  version: 3,
+  createdAt: "2026-11-02T10:00:00Z",
+  lastActionAt: "2026-11-02T10:00:00Z",
+  applying: false,
+  rollbackUntil: state === "applied" ? FUTURE : null,
+  files: { accepted: 2, rejected: 0 },
+});
+const followUp = (over: Record<string, unknown> = {}) => ({
+  cardPaymentTransfers: 0,
+  transferProposals: { count: 5, more: false },
+  uncategorized: 9,
+  ...over,
+});
+const resultOf = (fu: ReturnType<typeof followUp>) => ({
+  batch: batch(),
+  result: { counts: { import: 170, repeat: 2, merge: 3, "possible-duplicate": 1, replace: 3, duplicate: 4 } },
+  appliedAt: "2026-11-02T11:00:00Z",
+  followUp: fu,
+});
+const money = (amount: string) => ({ amount, currency: "EUR" });
+const account = (id: string, name: string, kind: string, amount: string) => ({
+  id,
+  name,
+  kind,
+  currencies: [{ currency: "EUR", amount: money(amount) }],
+});
+const SIDE = {
+  accounts: { keep: [], remove: [] },
+  categories: { keep: [], remove: [] },
+  groups: { keep: [], remove: [] },
+};
+const rollbackReply = (over: Record<string, unknown> = {}): Reply => ({
+  status: 200,
+  body: {
+    batch: batch(),
+    rollback: {
+      transactions: 170,
+      changed: 2,
+      transfers: 0,
+      skippedLater: 0,
+      pairs: 12,
+      removal: { keepChanged: SIDE, all: SIDE },
+      ...over,
+    },
+  },
+});
+
+type Handlers = Record<string, (c: Call, u: URL) => Reply | Promise<Reply>>;
+/** A batch applied before (opened by its address): two accounts made, one of them without a balance, one new group. */
+function api(over: Handlers = {}, fu = followUp()) {
+  return fakeApi({
+    [`GET /v1/import/batches/${BATCH}`]: () => ({
+      status: 200,
+      body: { ...batch("needs-review"), fileList: [] },
+    }),
+    [`POST /v1/import/batches/${BATCH}/apply`]: () => ({
+      status: 200,
+      body: { batch: batch(), result: resultOf(fu).result, appliedAt: "2026-11-02T11:00:00Z", first: true },
+    }),
+    [`GET /v1/import/batches/${BATCH}/result`]: () => ({ status: 200, body: resultOf(fu) }),
+    [`GET /v1/import/batches/${BATCH}/rollback`]: () => rollbackReply(),
+    [`GET /v1/import/batches/${BATCH}/created-accounts`]: () => ({
+      status: 200,
+      body: {
+        accounts: [
+          { account: "mono.csv", accountId: A1 },
+          { account: "privat.xls", accountId: A2 },
+        ],
+      },
+    }),
+    [`GET /v1/import/batches/${BATCH}/created-categories`]: () => ({
+      status: 200,
+      body: {
+        categories: [
+          { id: "c1", groupId: G1, groupMade: true },
+          { id: "c2", groupId: G1, groupMade: true },
+          { id: "c3", groupId: "g2", groupMade: false },
+        ],
+      },
+    }),
+    "GET /v1/duplicate-proposals": () => ({
+      status: 200,
+      body: { count: 2, items: [{ reason: "amount-differs" }, { reason: "date-differs" }] },
+    }),
+    "GET /v1/accounts": () => ({
+      status: 200,
+      body: {
+        items: [
+          account(A1, "Картка Моно", "current", "1500.00"),
+          account(A2, "Накопичення Приват", "savings", "320.00"),
+          account(A3, "Інший рахунок", "cash", "40.00"),
+        ],
+        nextCursor: null,
+      },
+    }),
+    ...over,
+  });
+}
+const at = `#${importPath(BATCH, "result")}`;
+const shown = async () => {
+  await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+  await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeNull());
+};
+const list = () => screen.getByRole("region", { name: /^Лишилось вирішити/ });
+
+beforeEach(() => {
+  armApply(BATCH);
+  installMatchMedia({ width: 1280 });
+  resetAuthState();
+  resetNavigationSession();
+});
+
+describe("IMP-08@main-flows FR 14 — the tiles of «Готово»", () => {
+  it("IMP-08@main-flows FR 14, AC10: four tiles — transactions written, accounts created (the count of those without a balance waits for the server flag), categories created with the new groups, pairs to confirm", async () => {
+    const { client } = api();
+    renderAt(at, client);
+    await shown();
+    const row = screen.getByRole("list", { name: "Що зробив цей імпорт" });
+    expect(within(row).getByRole("region", { name: "Транзакцій записано: 179" })).toBeTruthy();
+    expect(await within(row).findByRole("button", { name: "Рахунків створено: 2" })).toBeTruthy();
+    expect(within(row).getByRole("region", { name: "Категорій створено: 3, Нових груп: 1" })).toBeTruthy();
+    // 5 proposals in the follow-up, 2 of them doubtful merges (their own item): 3 pairs to confirm.
+    expect(within(row).getByRole("link", { name: "Пар на підтвердження: 3" }).getAttribute("href")).toBe(
+      "#/money/transactions/pairs",
+    );
+  });
+
+  it("IMP-08@main-flows FR 14, AC11: the accounts tile opens the table of the accounts made with every balance, a link to every account; no «Вказати залишок» (waits for the server flag)", async () => {
+    const { client } = api();
+    renderAt(at, client);
+    await shown();
+    fireEvent.click(await screen.findByRole("button", { name: "Рахунків створено: 2" }));
+    const table = await screen.findByRole("table", { name: "Рахунки цього імпорту" });
+    expect(within(table).getByText("Картка Моно")).toBeTruthy();
+    expect(within(table).queryByText("Інший рахунок")).toBeNull();
+    expect(within(table).getByText("Накопичення Приват")).toBeTruthy();
+    expect(within(table).getByText(/320/)).toBeTruthy();
+    expect(within(table).queryByText("Вказати залишок")).toBeNull();
+    expect(within(table).queryByRole("link", { name: /Вказати залишок/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Усі рахунки" }).getAttribute("href")).toBe("#/money/accounts");
+  });
+
+  it("IMP-08@main-flows FR 14, AC12: a tile with 0 is not pressable — no pairs to confirm and no account made", async () => {
+    const { client } = api(
+      {
+        [`GET /v1/import/batches/${BATCH}/created-accounts`]: () => ({ status: 200, body: { accounts: [] } }),
+        "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }),
+      },
+      followUp({ transferProposals: { count: 0, more: false } }),
+    );
+    renderAt(at, client);
+    await shown();
+    expect(await screen.findByRole("region", { name: "Пар на підтвердження: 0" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Рахунків створено: 0" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Пар на підтвердження/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Рахунків створено/ })).toBeNull();
+    // The item «Перекази на підтвердження» is not in the list at all (the import gave none).
+    expect(within(list()).queryByText("Перекази на підтвердження")).toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 14: a part that cannot be read gives its tile an error and a retry; the other tiles stay", async () => {
+    let fails = true;
+    const { client } = api({
+      [`GET /v1/import/batches/${BATCH}/created-categories`]: () =>
+        fails ? { status: 500, body: undefined } : { status: 200, body: { categories: [] } },
+    });
+    renderAt(at, client);
+    await shown();
+    const retry = await screen.findByRole("button", { name: /Спробувати ще раз/ });
+    expect(screen.getByRole("region", { name: "Транзакцій записано: 179" })).toBeTruthy();
+    fails = false;
+    fireEvent.click(retry);
+    expect(await screen.findByRole("region", { name: "Категорій створено: 0, Нових груп: 0" })).toBeTruthy();
+  });
+});
+
+describe("IMP-08@main-flows FR 14, ПВ-24, ПВ-25 — «Лишилось вирішити»", () => {
+  it("IMP-08@main-flows FR 14: the list holds pairs, doubtful merges and rows without a category, in that order (accounts without a balance wait for the server flag), each with its count", async () => {
+    const { client } = api();
+    renderAt(at, client);
+    await shown();
+    await within(list()).findByText("Сумнівні злиття з випискою");
+    const rows = within(list())
+      .getAllByRole("listitem")
+      .map((li) => plain(li.textContent));
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toContain("Перекази на підтвердження");
+    expect(rows[0]).toContain("3 пари");
+    expect(rows[1]).toContain("Сумнівні злиття з випискою");
+    expect(rows[1]).toContain("2 пари");
+    expect(rows[2]).toContain("Без категорії: 9");
+    expect(rows[2]).toContain("9 транзакцій");
+  });
+
+  it("IMP-08@main-flows FR 14, ПВ-24: every action leads to its own page and nothing is confirmed on this step", async () => {
+    const { client, calls } = api();
+    renderAt(at, client);
+    await shown();
+    await within(list()).findByText("Сумнівні злиття з випискою");
+    const go = async (name: string, hash: string) => {
+      fireEvent.click(within(list()).getByRole("button", { name }));
+      await waitFor(() => expect(window.location.hash).toBe(hash));
+      armApply(BATCH);
+      window.location.hash = at;
+      await shown();
+      await within(list()).findByText("Сумнівні злиття з випискою");
+    };
+    await go("Підтвердити: Перекази на підтвердження", "#/money/transactions/pairs");
+    await go("Переглянути: Сумнівні злиття з випискою", "#/money/transactions/review");
+    await go("Показати: Без категорії: 9", "#/money/transactions");
+    expect(calls.filter((c) => c.method !== "GET" && !c.path.endsWith("/apply"))).toEqual([]);
+  });
+
+  it("IMP-08@main-flows FR 14: «Далі» names the first item that waits and leads to its page; the status line says the list waits on «Транзакції»", async () => {
+    const { client } = api();
+    renderAt(at, client);
+    await shown();
+    const next = await screen.findByRole("button", { name: "Далі: перекази на підтвердження · 3" });
+    expect(screen.getByText(/Можна вийти будь-коли/)).toBeTruthy();
+    fireEvent.click(next);
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions/pairs"));
+  });
+
+  it("IMP-08@main-flows FR 14, ПВ-25: an item that was decided on its page turns «вирішено» with «Змінити» when the person comes back, and stays in the list", async () => {
+    let proposals = 5;
+    const { client } = api({
+      [`GET /v1/import/batches/${BATCH}/result`]: () => ({
+        status: 200,
+        body: resultOf(followUp({ transferProposals: { count: proposals, more: false } })),
+      }),
+    });
+    renderAt(at, client);
+    await shown();
+    await within(list()).findByText("Перекази на підтвердження");
+    proposals = 2; // all the 3 pairs to confirm are decided (the 2 doubtful ones stay)
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    await waitFor(() =>
+      expect(within(list()).getByRole("button", { name: "Змінити: Перекази на підтвердження" })).toBeTruthy(),
+    );
+    const row = within(list()).getByText("Перекази на підтвердження").closest("li")!;
+    expect(row.textContent).toContain("вирішено");
+    expect(screen.getByRole("heading", { name: /^Лишилось вирішити · 2\s+з\s+3$/ })).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows FR 14, ПВ-25: «Готово» of an import whose list is done does not open again by its address — it leads to «Транзакції»; on the first visit it shows", async () => {
+    const empty: Handlers = {
+      [`GET /v1/import/batches/${BATCH}/created-accounts`]: () => ({ status: 200, body: { accounts: [] } }),
+      "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }),
+    };
+    const nothing = followUp({ transferProposals: { count: 0, more: false }, uncategorized: 0 });
+    const replace = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...original, hash: original.hash, replace, assign: original.assign.bind(original) },
+    });
+    const visit = (client: ReturnType<typeof fakeApi>["client"]) =>
+      render(
+        <I18nProvider>
+          <AuthApiProvider value={client}>
+            <HideAmountsProvider initialHidden={false}>
+              <ResultStep batchId={BATCH} />
+            </HideAmountsProvider>
+          </AuthApiProvider>
+        </I18nProvider>,
+      );
+    try {
+      // The first visit (this click applied the batch): the step shows, even with nothing left to decide.
+      const first = visit(api(empty, nothing).client);
+      await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+      await new Promise((r) => setTimeout(r, 30));
+      expect(replace).not.toHaveBeenCalled();
+      first.unmount();
+      // Opened again by its address (the batch is applied already) with nothing left: leaves for «Транзакції».
+      const again = api(
+        {
+          ...empty,
+          [`POST /v1/import/batches/${BATCH}/apply`]: () => ({
+            status: 200,
+            body: {
+              batch: batch(),
+              result: resultOf(nothing).result,
+              appliedAt: "2026-11-02T11:00:00Z",
+              first: false,
+            },
+          }),
+        },
+        nothing,
+      );
+      armApply(BATCH);
+      visit(again.client);
+      await waitFor(() => expect(replace).toHaveBeenCalledWith("#/money/transactions"));
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: original });
+    }
+  });
+
+  it("IMP-08@main-flows FR 14, ПВ-25: opened again by its address while an item still waits, the step shows and the list is there", async () => {
+    const { client } = api({
+      [`POST /v1/import/batches/${BATCH}/apply`]: () => ({
+        status: 200,
+        body: {
+          batch: batch(),
+          result: resultOf(followUp()).result,
+          appliedAt: "2026-11-02T11:00:00Z",
+          first: false,
+        },
+      }),
+    });
+    renderAt(at, client);
+    await shown();
+    expect(await within(list()).findByText("Перекази на підтвердження")).toBeTruthy();
+    expect(window.location.hash).toBe(at);
+  });
+});
+
+describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the import", () => {
+  it("IMP-08@main-flows AC13: an import applied on 11 Dec 2026 says «Імпорт можна скасувати до 18 груд. 2026 р.» with the action «Скасувати імпорт» and has no «Відкотити»", async () => {
+    const until = "2026-12-18T10:00:00Z";
+    const later = { ...batch(), rollbackUntil: until };
+    const { client } = api({
+      [`GET /v1/import/batches/${BATCH}/result`]: () => ({
+        status: 200,
+        body: { ...resultOf(followUp()), batch: later },
+      }),
+      [`GET /v1/import/batches/${BATCH}/rollback`]: () => ({
+        status: 200,
+        body: {
+          batch: later,
+          rollback: {
+            transactions: 170,
+            changed: 0,
+            transfers: 0,
+            skippedLater: 0,
+            pairs: 0,
+            removal: { keepChanged: SIDE, all: SIDE },
+          },
+        },
+      }),
+    });
+    renderAt(at, client);
+    await shown();
+    expect(await screen.findByText(/Імпорт можна скасувати до 18 груд\. 2026 р\./)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Скасувати імпорт" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Відкотити/ })).toBeNull();
+  });
+
+  it("IMP-08@main-flows AC13, IMP-16@main-flows FR 6: the line names the date and what will vanish, with the counts; «Скасувати імпорт» opens the dialog", async () => {
+    const { client } = api({
+      [`GET /v1/import/batches/${BATCH}/rollback`]: () =>
+        rollbackReply({
+          removal: {
+            keepChanged: {
+              accounts: { keep: [], remove: [A1, A2] },
+              categories: { keep: [], remove: ["c1"] },
+              groups: { keep: [], remove: [G1] },
+            },
+            all: SIDE,
+          },
+        }),
+    });
+    renderAt(at, client);
+    await shown();
+    expect(
+      await screen.findByText(
+        /Імпорт можна скасувати до .*\. Зникнуть: транзакцій — 170, рахунків — 2, категорій — 1, груп категорій — 1\./,
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
+    expect(await screen.findByRole("dialog", { name: /^Скасувати імпорт від / })).toBeTruthy();
+  });
+
+  it("IMP-16@main-flows FR 6: the dialog has the blocks «Що зникне» and «Що лишиться» — pairs, accounts and categories to remove; the used ones to keep with the reason; the rules stay; «Не скасовувати» closes it", async () => {
+    const { client, calls } = api({
+      [`GET /v1/import/batches/${BATCH}/rollback`]: () =>
+        rollbackReply({
+          removal: {
+            keepChanged: {
+              accounts: { keep: [{ id: A3, reasons: ["changed", "rule"] }], remove: [A1] },
+              categories: { keep: [{ id: "c2", reasons: ["budget"] }], remove: ["c1"] },
+              groups: { keep: [], remove: [G1] },
+            },
+            all: SIDE,
+          },
+        }),
+    });
+    renderAt(at, client);
+    await shown();
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
+    const dialog = await screen.findByRole("dialog");
+    const vanish = await within(dialog).findByRole("heading", { name: "Що зникне" });
+    const vanishBlock = vanish.closest("section")!;
+    expect(plain(vanishBlock.textContent)).toContain("Транзакцій з цих файлів: 170");
+    expect(plain(vanishBlock.textContent)).toContain("Пар переказів між ними: 12");
+    expect(plain(vanishBlock.textContent)).toContain("Рахунків, створених імпортом: 1");
+    expect(plain(vanishBlock.textContent)).toContain("Категорій, створених імпортом і ніде не вжитих: 1");
+    expect(plain(vanishBlock.textContent)).toContain("Груп категорій, що стануть порожніми: 1");
+    const keepBlock = within(dialog).getByRole("heading", { name: "Що лишиться" }).closest("section")!;
+    expect(plain(keepBlock.textContent)).toContain("Транзакцій, змінених після імпорту: 2");
+    expect(plain(keepBlock.textContent)).toContain(
+      "Вжитих рахунків: 1 (є змінені вручну транзакції; на неї вказує правило)",
+    );
+    expect(plain(keepBlock.textContent)).toContain("Вжитих категорій: 1 (є в бюджеті)");
+    expect(plain(keepBlock.textContent)).toContain("Правила з цієї історії лишаються");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Не скасовувати" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls.filter((c) => c.method === "POST" && c.path.endsWith("/rollback"))).toHaveLength(0);
+  });
+
+  it("IMP-16@main-flows FR 6: with «Залишити змінені вручну» off the dialog lists what that mode removes", async () => {
+    const { client } = api({
+      [`GET /v1/import/batches/${BATCH}/rollback`]: () =>
+        rollbackReply({
+          removal: {
+            keepChanged: SIDE,
+            all: { ...SIDE, accounts: { keep: [], remove: [A1, A2, A3] } },
+          },
+        }),
+    });
+    renderAt(at, client);
+    await shown();
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText("Рахунків, створених імпортом: 0");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Залишити змінені вручну" }));
+    expect(within(dialog).getByText("Рахунків, створених імпортом: 3")).toBeTruthy();
+    expect(within(dialog).getByText("Транзакцій з цих файлів: 172")).toBeTruthy();
+    // No kept account or category has a rule behind it: the line about the rules is not shown.
+    expect(within(dialog).queryByText("Правила з цієї історії лишаються")).toBeNull();
+  });
+});
+
+describe("IMP-08@main-flows FR 14, ПВ-25 — the banner on «Транзакції»", () => {
+  const withBanner = (client: ReturnType<typeof fakeApi>["client"], locale: "uk" | "en" = "uk") =>
+    render(
+      <I18nProvider initialLocale={locale}>
+        <AuthApiProvider value={client}>
+          <RemainingBanner />
+        </AuthApiProvider>
+      </I18nProvider>,
+    );
+  const listReply = (over: Record<string, unknown> = {}): Reply => ({
+    status: 200,
+    body: { items: [{ ...batch(), ...over }], nextCursor: null },
+  });
+
+  it("IMP-08@main-flows FR 14, AC15, ПВ-25: while items wait, «Транзакції» show the banner with the count and «Продовжити розбір» to the step; it has no «×»", async () => {
+    const { client } = api({ "GET /v1/import/batches": () => listReply() });
+    withBanner(client);
+    const banner = await screen.findByText("Лишилось вирішити після імпорту");
+    expect(plain(banner.closest("[role]")?.textContent)).toContain("Пунктів, що чекають: 3.");
+    expect(screen.queryByRole("button", { name: /Закрити|Close|×/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Продовжити розбір" }));
+    await waitFor(() => expect(window.location.hash).toBe(at));
+  });
+
+  it("IMP-08@main-flows FR 14, AC15, ПВ-25: the page «Транзакції» itself mounts the banner (not only the component alone)", async () => {
+    const { client } = api({
+      "GET /v1/import/batches": () => listReply(),
+      "GET /v1/transactions": () => ({
+        status: 200,
+        body: {
+          items: [],
+          page: 1,
+          pageSize: 25,
+          count: 0,
+          from: 0,
+          to: 0,
+          summary: null,
+        },
+      }),
+      "GET /v1/transaction-tags": () => ({ status: 200, body: { items: [] } }),
+      "GET /v1/categories": () => ({ status: 200, body: { groups: [] } }),
+      "GET /v1/transaction-review": () => ({ status: 200, body: { count: 0 } }),
+      "GET /v1/transfer-proposals": () => ({ status: 200, body: { items: [], count: 0, more: false } }),
+    });
+    render(
+      <I18nProvider initialLocale="uk">
+        <AuthApiProvider value={client}>
+          <HideAmountsProvider initialHidden={false}>
+            <TransactionsPage />
+          </HideAmountsProvider>
+        </AuthApiProvider>
+      </I18nProvider>,
+    );
+    expect(await screen.findByText("Лишилось вирішити після імпорту")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Продовжити розбір" })).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows FR 14, ПВ-25: no banner once the list is done, for a batch past its 7 days or rolled back", async () => {
+    const done = api(
+      {
+        "GET /v1/import/batches": () => listReply(),
+        [`GET /v1/import/batches/${BATCH}/created-accounts`]: () => ({ status: 200, body: { accounts: [] } }),
+        "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }),
+      },
+      followUp({ transferProposals: { count: 0, more: false }, uncategorized: 0 }),
+    );
+    const a = withBanner(done.client);
+    await waitFor(() => expect(done.calls.some((c) => c.path === "/v1/accounts")).toBe(true));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByText("Лишилось вирішити після імпорту")).toBeNull();
+    a.unmount();
+    for (const over of [
+      { rollbackUntil: new Date(Date.now() - 1000).toISOString() },
+      { state: "rolled-back" },
+    ]) {
+      const old = api({ "GET /v1/import/batches": () => listReply(over) });
+      const b = withBanner(old.client);
+      await new Promise((r) => setTimeout(r, 30));
+      expect(screen.queryByText("Лишилось вирішити після імпорту")).toBeNull();
+      expect(old.calls.some((c) => c.path.endsWith("/result"))).toBe(false);
+      b.unmount();
+    }
+  });
+
+  it("IMP-08@main-flows FR 14: the banner reads in English too", async () => {
+    const { client } = api({ "GET /v1/import/batches": () => listReply() });
+    withBanner(client, "en");
+    expect(await screen.findByText("Left to decide after the import")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continue review" })).toBeTruthy();
+  });
+});
+
+describe("IMP-08@main-flows FR 14 — languages", () => {
+  it("IMP-08@main-flows FR 14: the step reads in English too: the title, the tiles, the list, «Next» and the cancel line", async () => {
+    const { client } = api();
+    render(
+      <I18nProvider initialLocale="en">
+        <AuthApiProvider value={client}>
+          <HideAmountsProvider initialHidden={false}>
+            <ResultStep batchId={BATCH} />
+          </HideAmountsProvider>
+        </AuthApiProvider>
+      </I18nProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "Written · Your data is in Willowsum" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Accounts created: 2" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Categories created: 3, New groups: 1" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Pairs to confirm: 3" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Next: transfers to confirm · 3" })).toBeTruthy();
+    expect(await screen.findByText(/This import can be cancelled until/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel import" }));
+    const dialog = await screen.findByRole("dialog", { name: /^Cancel the import from / });
+    expect(within(dialog).getByRole("button", { name: "Don't cancel" })).toBeTruthy();
+    expect(await within(dialog).findByRole("heading", { name: "What will disappear" })).toBeTruthy();
+  });
+});

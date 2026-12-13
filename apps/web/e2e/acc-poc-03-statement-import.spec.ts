@@ -43,9 +43,12 @@ test("ACC-POC-03: the account is found from the file, the batch creates the file
     const { page } = world;
     await upload(page, FILE, file);
     await apply(page);
-    await expect(
-      page.getByText("Створено", { exact: true }).locator("xpath=following-sibling::*[1]"),
-    ).toHaveText(String(transactions));
+    // IMP-08@main-flows FR 14: the tile «Транзакцій записано» (its name carries the number, without the thousands gap).
+    const written = page.getByRole("region", { name: /^Транзакцій записано: / });
+    await expect(written).toBeVisible();
+    expect(((await written.getAttribute("aria-label")) ?? "").replace(/\s/g, "")).toBe(
+      `Транзакційзаписано:${transactions}`,
+    );
     const count = async (): Promise<number> =>
       (await world.api<{ count: number }>("GET", "/v1/transactions")).count;
     expect(await count()).toBe(transactions);
