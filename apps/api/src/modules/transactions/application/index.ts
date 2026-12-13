@@ -13,3 +13,4 @@ export * from "./one-sided.ts";
 export * from "./account-merge.ts";
 export * from "./manual-fields.ts";
 export * from "./provenance.ts";
+export * from "./sheet-decisions.ts";

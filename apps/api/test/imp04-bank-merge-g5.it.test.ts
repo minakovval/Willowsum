@@ -66,7 +66,13 @@ async function newSpace(): Promise<Space> {
   return { accountId, householdId };
 }
 
-function call(space: Space, method: "GET" | "POST", url: string, body?: unknown, principal: Principal = {}) {
+function call(
+  space: Space,
+  method: "GET" | "POST" | "DELETE",
+  url: string,
+  body?: unknown,
+  principal: Principal = {},
+) {
   return app.inject({
     method,
     url,
@@ -591,3 +597,182 @@ describe("G5 part 2 the merge written in apply", () => {
     expect((await rowOf(table)).hidden).toBe(true);
   });
 });
+
+const decide = (space: Space, decisions: unknown[], principal: Principal = {}) =>
+  call(space, "POST", "/v1/import/sheet-decisions", { decisions }, principal);
+const hiddenOf = async (id: string) => (await rowOf(id)).hidden;
+
+describe("G5 part 2 «Прибрати» and «Взяти» on the re-import of a table", () => {
+  it("IMP-04@main-flows AC9: a row missing from the table stays without a decision; «Прибрати» hides it as an imported one, its journal entry stays", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const key = fp(a, "Netflix", "-8.99", "2025-11-04");
+    const netflix = await imported(space, a, "-8.99", "2025-11-04", { sheetFingerprint: key });
+    const plan = await comparison(space, {
+      accountId: a,
+      rows: [rowBody(sheetRow(a, "Кава", "-3.00", "2025-11-09"))],
+    });
+    expect(plan.json().missing).toEqual([{ transactionId: netflix, decision: "keep" }]);
+    expect(await hiddenOf(netflix)).toBe(false);
+    const res = await decide(space, [{ kind: "remove", transactionId: netflix }]);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({ applied: 1 });
+    expect(await hiddenOf(netflix)).toBe(true);
+    // Asking again changes nothing and is no error.
+    expect((await decide(space, [{ kind: "remove", transactionId: netflix }])).statusCode).toBe(200);
+  });
+
+  it("IMP-04@main-flows AC7: «З банку» leaves the amount and the row takes the new fingerprint, so the next re-import shows no change", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const old = sheetRow(a, "APTEKA", "-312.90", "2025-11-25");
+    const next = sheetRow(a, "APTEKA", "-321.90", "2025-11-25");
+    const t = await imported(space, a, "-312.90", "2025-11-25", {
+      sheetFingerprint: fingerprintRows([old])[0]!,
+    });
+    const before = await comparison(space, { accountId: a, rows: [rowBody(next)] });
+    expect(before.json().rows[0]).toMatchObject({ kind: "changed", of: t, field: "amount" });
+    const res = await decide(space, [
+      { kind: "take", transactionId: t, fingerprint: fingerprintRows([next])[0]!, take: "bank" },
+    ]);
+    expect(res.statusCode, res.body).toBe(200);
+    const kept = await db.owner.query<{ amount: string }>(
+      `SELECT trim_scale(amount)::text AS amount FROM transactions.transactions WHERE id = $1`,
+      [t],
+    );
+    expect(kept.rows[0]!.amount).toBe("-312.9");
+    expect((await rowOf(t)).sheet_fingerprint).toBe(fingerprintRows([next])[0]);
+    const after = await comparison(space, { accountId: a, rows: [rowBody(next)] });
+    expect(after.json().rows).toEqual([{ row: 1, kind: "unchanged", of: t }]);
+  });
+
+  it("IMP-04@main-flows FR 4: «З таблиці» writes the table's amount as an edit would — the balance follows — and the fingerprint is the new one", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const old = sheetRow(a, "Кафе", "-180.00", "2025-11-07");
+    const next = sheetRow(a, "Кафе", "-185.00", "2025-11-07");
+    const t = await imported(space, a, "-180.00", "2025-11-07", {
+      sheetFingerprint: fingerprintRows([old])[0]!,
+    });
+    const res = await decide(space, [
+      {
+        kind: "take",
+        transactionId: t,
+        fingerprint: fingerprintRows([next])[0]!,
+        take: "sheet",
+        amount: money("-185.00"),
+      },
+    ]);
+    expect(res.statusCode, res.body).toBe(200);
+    await runWorker(space.householdId);
+    expect(await shownSum(space)).toBe("-185.00");
+    expect((await rowOf(t)).sheet_fingerprint).toBe(fingerprintRows([next])[0]);
+  });
+
+  it("IMP-04@main-flows FR 4: all or nothing — one refused decision (a manual transaction) writes none of the others", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const t = await imported(space, a, "-8.99", "2025-11-04", {
+      sheetFingerprint: fp(a, "Netflix", "-8.99", "2025-11-04"),
+    });
+    const manual = await call(space, "POST", "/v1/transactions", {
+      accountId: a,
+      amount: money("-5.00"),
+      date: "2025-11-05",
+      counterparty: "Кава",
+    });
+    const res = await decide(space, [
+      { kind: "remove", transactionId: t },
+      { kind: "remove", transactionId: manual.json().id },
+    ]);
+    expect(res.statusCode).toBe(400);
+    expect(await hiddenOf(t)).toBe(false);
+  });
+
+  it("IMP-04@main-flows FR 4: a fingerprint another transaction already stands for is refused, nothing is written", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const keyA = fp(a, "Кафе", "-1.00", "2025-11-07");
+    const keyB = fp(a, "Кафе", "-2.00", "2025-11-07");
+    const t1 = await imported(space, a, "-1.00", "2025-11-07", { sheetFingerprint: keyA });
+    await imported(space, a, "-2.00", "2025-11-07", { sheetFingerprint: keyB });
+    const res = await decide(space, [{ kind: "take", transactionId: t1, fingerprint: keyB, take: "as-is" }]);
+    expect(res.statusCode).toBe(400);
+    expect((await rowOf(t1)).sheet_fingerprint).toBe(keyA);
+  });
+
+  it("IMP-04@main-flows FR 4: permission — a viewer is refused (403), a scoped member too, another space's row is not found; nothing changes", async () => {
+    const mine = await newSpace();
+    const theirs = await newSpace();
+    const a = await createAccount(mine);
+    const b = await createAccount(theirs);
+    const t = await imported(mine, a, "-8.99", "2025-11-04", {
+      sheetFingerprint: fp(a, "N", "-8.99", "2025-11-04"),
+    });
+    const other = await imported(theirs, b, "-8.99", "2025-11-04", {
+      sheetFingerprint: fp(b, "N", "-8.99", "2025-11-04"),
+    });
+    const body = [{ kind: "remove", transactionId: t }];
+    expect((await decide(mine, body, { role: "viewer" })).statusCode).toBe(403);
+    expect((await decide(mine, body, { role: "editor", scoped: true })).statusCode).toBeGreaterThanOrEqual(
+      403,
+    );
+    expect(await hiddenOf(t)).toBe(false);
+    expect((await decide(mine, [{ kind: "remove", transactionId: other }])).statusCode).toBe(404);
+    expect(await hiddenOf(other)).toBe(false);
+  });
+
+  it("IMP-04@main-flows FR 4: two applies of the same decisions at once end in one consistent state (no double write of the amount)", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const old = sheetRow(a, "Кафе", "-180.00", "2025-11-07");
+    const next = sheetRow(a, "Кафе", "-185.00", "2025-11-07");
+    const t = await imported(space, a, "-180.00", "2025-11-07", {
+      sheetFingerprint: fingerprintRows([old])[0]!,
+    });
+    const body = [
+      {
+        kind: "take",
+        transactionId: t,
+        fingerprint: fingerprintRows([next])[0]!,
+        take: "sheet",
+        amount: money("-185.00"),
+      },
+    ];
+    const [one, two] = await Promise.all([decide(space, body), decide(space, body)]);
+    expect([one.statusCode, two.statusCode]).toEqual([200, 200]);
+    await runWorker(space.householdId);
+    expect(await shownSum(space)).toBe("-185.00");
+    expect(await transactionCount(space)).toBe(1);
+  });
+
+  it("IMP-04@main-flows FR 4: «Прибрати» racing a «Взяти» of the same row ends consistent: hidden once, one fingerprint", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const old = sheetRow(a, "Кафе", "-180.00", "2025-11-07");
+    const next = sheetRow(a, "Кафе", "-185.00", "2025-11-07");
+    const t = await imported(space, a, "-180.00", "2025-11-07", {
+      sheetFingerprint: fingerprintRows([old])[0]!,
+    });
+    const [one, two] = await Promise.all([
+      decide(space, [{ kind: "remove", transactionId: t }]),
+      decide(space, [
+        { kind: "take", transactionId: t, fingerprint: fingerprintRows([next])[0]!, take: "as-is" },
+      ]),
+    ]);
+    expect([one.statusCode, two.statusCode]).toEqual([200, 200]);
+    const row = await rowOf(t);
+    expect(row.hidden).toBe(true);
+    expect(row.sheet_fingerprint).toBe(fingerprintRows([next])[0]);
+  });
+});
+
+function rowBody(r: SheetRow) {
+  return {
+    row: 1,
+    date: r.date,
+    amount: { amount: r.amount.toDecimalString(), currency: r.amount.currency },
+    description: r.description,
+    category: r.category,
+  };
+}

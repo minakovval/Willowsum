@@ -500,6 +500,14 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
         householdId,
       ]);
     },
+    async fingerprintHeld(householdId, fingerprint, exceptId) {
+      const { rows } = await q.query(
+        `SELECT 1 FROM transactions WHERE household_id = $1 AND sheet_fingerprint = $2 AND id <> $3
+            AND rolled_back_at IS NULL LIMIT 1`,
+        [householdId, fingerprint, exceptId],
+      );
+      return rows.length > 0;
+    },
     async duplicatesForHiding(householdId, id, _accountId, windowDays) {
       // Under the space's lock of duplicates (lockDuplicates, taken first by the caller): the other copy, hidden or
       // changed meanwhile, is seen once that one has committed. With each side's source (FR 17, FR 18).
