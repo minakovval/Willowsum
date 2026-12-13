@@ -795,3 +795,64 @@ function rowBody(r: SheetRow) {
     category: r.category,
   };
 }
+
+describe("G5 part 2 «Взяти» on a merged pair", () => {
+  it("IMP-04@main-flows FR 4, FIN-03@main-flows FR 4: «Взяти» on a merged bank row moves the twin to the new fingerprint, so «Роз'єднати» takes it off the bank's row", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const key = fp(a, "Онлайн", "-25.00", "2026-05-10");
+    const next = fp(a, "Онлайн2", "-25.00", "2026-05-10");
+    const table = await imported(space, a, "-25.00", "2026-05-10", { sheetFingerprint: key });
+    const bank = await imported(space, a, "-25.00", "2026-05-12", { mergeInto: table });
+    const res = await decide(space, [
+      { kind: "take", transactionId: bank, fingerprint: next, take: "as-is" },
+    ]);
+    expect(res.statusCode, res.body).toBe(200);
+    const un = await unmerge(space, bank);
+    expect(un.statusCode, un.body).toBe(200);
+    await runWorker(space.householdId);
+    expect((await rowOf(bank)).sheet_fingerprint).toBeNull();
+    expect((await rowOf(table)).sheet_fingerprint).toBe(next);
+  });
+});
+
+describe("SEC #1700 «Взяти» on a statement transaction a table's twin is merged into", () => {
+  it("FIN-03@main-flows FR 4, IMP-04@main-flows FR 4: after «З банку» with the table's new fingerprint the twin follows, and «Роз'єднати» still gives the table's values back", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const old = sheetRow(a, "Онлайн", "-25.00", "2026-05-10");
+    const next = sheetRow(a, "Онлайн оплата", "-25.00", "2026-05-10");
+    const table = await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: fingerprintRows([old])[0]!,
+    });
+    const bank = await imported(space, a, "-25.00", "2026-05-12", { mergeInto: table });
+    const res = await decide(space, [
+      { kind: "take", transactionId: bank, fingerprint: fingerprintRows([next])[0]!, take: "bank" },
+    ]);
+    expect(res.statusCode, res.body).toBe(200);
+    await runWorker(space.householdId);
+    // The statement transaction keeps a statement source: its twin stands for the same table row.
+    expect((await rowOf(table)).sheet_fingerprint).toBe(fingerprintRows([next])[0]);
+    const un = await unmerge(space, bank);
+    expect(un.statusCode, un.body).toBe(200);
+    await runWorker(space.householdId);
+    expect((await rowOf(bank)).sheet_fingerprint).toBeNull();
+    expect(await shownSum(space)).toBe("-50.00");
+  });
+});
+
+describe("SEC #1700 one row named twice in one «Застосувати»", () => {
+  it("IMP-04@main-flows FR 4: two decisions of one transaction are refused (400), nothing is written", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const keyA = fp(a, "Кафе", "-1.00", "2025-11-07");
+    const t = await imported(space, a, "-1.00", "2025-11-07", { sheetFingerprint: keyA });
+    const keyB = fp(a, "Кафе", "-1.50", "2025-11-07");
+    const res = await decide(space, [
+      { kind: "take", transactionId: t, fingerprint: keyB, take: "as-is" },
+      { kind: "remove", transactionId: t.toUpperCase() },
+    ]);
+    expect(res.statusCode).toBe(400);
+    expect(await rowOf(t)).toMatchObject({ hidden: false, sheet_fingerprint: keyA });
+  });
+});

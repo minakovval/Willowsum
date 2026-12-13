@@ -833,7 +833,7 @@ describe("IMP-16@PoC FR 6: a transfer whose other side is outside the batch is u
 });
 
 describe("IMP-16@PoC FR 1, FR 3: 7 days, once", () => {
-  it("IMP-04@PoC AC8, IMP-04@main-flows AC16, IMP-16@PoC AC4: applied 8 days ago — no «Відкотити» in the batch, the request refused with «Строк відкату минув», nothing changed (FLW-10@PoC AC5)", async () => {
+  it("IMP-04@PoC AC8, IMP-04@main-flows AC16 (server half: 409 IMPORT_ROLLBACK_EXPIRED, the server's text «Строк відкату минув»; the text «Строк скасування минув» is the web's), IMP-16@PoC AC4: applied 8 days ago — no «Відкотити» in the batch, the request refused, nothing changed (FLW-10@PoC AC5)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(2));

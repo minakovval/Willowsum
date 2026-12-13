@@ -1,5 +1,5 @@
 import type { Money } from "@willowsum/domain-kernel";
-import type { TransactionHandOff } from "./hand-off.ts";
+import { transactionAuditValues, type TransactionHandOff } from "./hand-off.ts";
 import {
   changeRow,
   setHidden,
@@ -117,6 +117,34 @@ export async function applySheetDecisions(
     );
     if (result.kind !== "ok") return refused(result);
     if (result.handOff) handOffs.push(result.handOff);
+    // FIN-03@main-flows FR 4, IMP-04@main-flows FR 6: a table's twin merged into this row stands for the same table row —
+    // it takes the new fingerprint too, so the row keeps its statement source and «Роз'єднати» or the cancel of the
+    // twin's batch still finds the twin (the same fingerprint) and gives the table's values back.
+    if (current.sheetFingerprint !== d.fingerprint)
+      for (const twinId of await tx.duplicatesOf(householdId, current.id)) {
+        const twin = await tx.lock(householdId, twinId);
+        if (
+          !twin ||
+          twin.mergedInto?.toLowerCase() !== current.id.toLowerCase() ||
+          twin.source !== "imported" ||
+          twin.sheetFingerprint !== current.sheetFingerprint
+        )
+          continue;
+        const moved = await tx.update(householdId, {
+          ...twin,
+          sheetFingerprint: d.fingerprint,
+          version: twin.version + 1,
+        });
+        const h: TransactionHandOff = {
+          transactionId: moved.id,
+          actorAccountId: caller.accountId,
+          action: "update",
+          version: moved.version,
+          audit: transactionAuditValues("update", twin, moved),
+        };
+        await tx.enqueueHandOff(householdId, h);
+        handOffs.push(h);
+      }
     applied += 1;
   }
   return { kind: "ok", handOffs, applied };
