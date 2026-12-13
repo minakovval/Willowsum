@@ -1032,9 +1032,15 @@ export async function applyBatch(
               // into (FR 5: merged with it, or a key match with it — a duplicate, still one operation in the balance);
               // the posted row in place of a pending one (FR 6). A duplicate of anything else, and «уже імпортовано», —
               // nothing.
-              const link: Pick<ImportedRowInput, "mergeInto" | "replaces" | "ifUnlinked"> | null =
+              const link: Pick<
+                ImportedRowInput,
+                "mergeInto" | "replaces" | "ifUnlinked" | "doubtful"
+              > | null =
                 o.kind === "import" || o.kind === "repeat" || o.kind === "possible-duplicate"
-                  ? {}
+                  ? // IMP-04@main-flows AC12: the doubtful pairs of a new transaction are stored with it.
+                    o.doubtful
+                    ? { doubtful: o.doubtful }
+                    : {}
                   : o.kind === "merge"
                     ? { mergeInto: o.with }
                     : o.kind === "duplicate" && o.merge

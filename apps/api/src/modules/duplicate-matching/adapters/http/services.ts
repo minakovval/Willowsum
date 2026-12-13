@@ -14,13 +14,19 @@ export interface DuplicateMatchingServices {
   readonly deps: DuplicateDeps;
   /** IMP-04@main-flows (G5): the transactions the merge and the re-import plans read; absent — those routes answer 500. */
   readonly sheetDeps?: SheetPlanDeps;
+  /**
+   * FIN-03@main-flows FR 5: whether a batch (`?batchId=`) is one of the space's; module import-sessions' directory. A
+   * batch of another space — not found, as one that does not exist. Absent — a `?batchId=` is not found (fail closed).
+   */
+  readonly batches?: { known(householdId: string, batchId: string): Promise<boolean> };
 }
 
 export function createDuplicateMatchingServices(
   deps: DuplicateDeps,
   sheetDeps?: SheetPlanDeps,
+  batches?: DuplicateMatchingServices["batches"],
 ): DuplicateMatchingServices {
-  return { [BRAND]: true, deps, ...(sheetDeps ? { sheetDeps } : {}) };
+  return { [BRAND]: true, deps, ...(sheetDeps ? { sheetDeps } : {}), ...(batches ? { batches } : {}) };
 }
 
 /**

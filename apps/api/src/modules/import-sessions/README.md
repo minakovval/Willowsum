@@ -346,6 +346,8 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 Категорії, створені в партії, і картка, перевидана під новим номером (IMP-08@main-flows FR 7, FR 9, FR 10; IMP-16@main-flows FR 3; G3 частина 3):
 рішення `file-category` (`create` — «Створити категорію» з `name` (типово значення), `groupId` наявної групи простору **або** `newGroup {name, type}`; `skip`;
 слот — ключ мітки `categoryKey`: sha256 згорнутої мітки, 32 hex; `CATEGORY_INVALID`). Значення не звіряється зі списком категорій файлу (його немає в перевірках; G6/G15).
+IMP-04@main-flows AC12 (G5, частина 3): `applyBatch` передає `doubtful` результату плану в `ImportedRowInput` (пара записується в transactions `doubtful_pairs`); `createImportBatchDirectory(db).known(householdId, batchId)` — публічне читання «партія цього простору існує» для `?batchId=` модуля duplicate-matching.
+
 До «Застосувати» нічого не створено. `applyBatch` після рахунків і до кроку A записує `batch_created_categories` (0024: файл, ключ, `category_id`, `group_id`,
 `group_made`), потім створює категорію через порт `apply.categories` (`categories.createFileCategoryCreation`; id детерміновані: `createdCategoryId`, `createdGroupId` —
 sha256, біти версії 5; повтор або паралельне застосування знаходить ті самі id; наявна категорія не змінюється). Відмова (`invalid`, `duplicate` — назва вже є в просторі)

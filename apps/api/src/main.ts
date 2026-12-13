@@ -58,6 +58,7 @@ import { createFileStorage, linkKey } from "./modules/file-storage/index.ts";
 import { createImportRecipesReader, createImportRecipesServices } from "./modules/import-recipes/index.ts";
 import {
   createHistoryDerivationRows,
+  createImportBatchDirectory,
   createImportParsePorts,
   createImportSessionsServices,
   createOriginalService,
@@ -751,6 +752,8 @@ const server = buildServer({
               { candidates: createDuplicateCandidates(databases.for("transactions")) },
               // IMP-04@main-flows FR 3, FR 5 (G5): the merge with the bank and the re-import of a table read the account.
               { importCandidates: createImportCandidates(databases.for("transactions")) },
+              // FIN-03@main-flows FR 5: `?batchId=` must be a batch of the space.
+              createImportBatchDirectory(databases.for("import-sessions")),
             ),
             // FIN-03 FR 5, FR 6: proposals of transfers from the space's transactions at the official rates.
             transferMatching: createTransferMatchingServices({

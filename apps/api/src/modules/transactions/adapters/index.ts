@@ -43,6 +43,7 @@ export {
   transfersDatedIn,
   budgetRows,
   duplicateCandidates,
+  type StoredDoubt,
   categoriesInParts,
   categorizableFacts,
   counterpartiesOf,

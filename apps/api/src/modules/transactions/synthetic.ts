@@ -193,6 +193,29 @@ export const synthetic = [
     },
   }),
   defineSyntheticTable({
+    table: "transactions.doubtful_pairs",
+    perHousehold: 1,
+    // IMP-04 FR 7 (G5 part 3): a doubtful pair of transactions 1 and 2 (amounts differ by 1,00), written by a batch;
+    // another would point at rows not loaded.
+    maxPerHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++) {
+        const [first, second] = [
+          key(household.id, "transaction", 1),
+          key(household.id, "transaction", 2),
+        ].sort();
+        yield {
+          household_id: household.id,
+          first_id: first!,
+          second_id: second!,
+          reason: "amount",
+          amount_difference: "1.000000000000000000",
+          import_batch_id: key(household.id, "batch", 300 + i),
+        };
+      }
+    },
+  }),
+  defineSyntheticTable({
     table: "transactions.transfer_dismissals",
     perHousehold: 1,
     // «Не пара» of transactions 1 and 2; another would point at rows not loaded.

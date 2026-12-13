@@ -35,6 +35,7 @@ import {
   transfersBetween,
   counterpartCandidates,
   duplicateCandidates,
+  type StoredDoubt,
   importBatchTransactions,
   reversalsPending,
   importCandidates,
@@ -564,7 +565,9 @@ export interface DuplicateCandidates {
   candidatePairs(
     householdId: string,
     query: { readonly windowDays: number; readonly limit: number; readonly importBatchId?: string },
-  ): Promise<{ readonly first: DuplicateSide; readonly second: DuplicateSide }[]>;
+  ): Promise<
+    { readonly first: DuplicateSide; readonly second: DuplicateSide; readonly doubt?: StoredDoubt }[]
+  >;
 }
 
 /** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
@@ -574,7 +577,7 @@ export function createDuplicateCandidates(db: ModuleDatabase): DuplicateCandidat
       db.inHousehold(householdId, (q) => duplicateCandidates(q, householdId, query)),
   };
 }
-export type { DuplicateSide };
+export type { DuplicateSide, StoredDoubt };
 export type { DuplicateCheck, DuplicatePairSides } from "./application/index.ts";
 
 /**

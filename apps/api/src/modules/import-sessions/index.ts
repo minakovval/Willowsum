@@ -165,6 +165,22 @@ export function createHistoryDerivationRows(options: {
   };
 }
 
+/** FIN-03@main-flows FR 5: whether a batch (any kind, not being deleted) is one of the space's. */
+export function createImportBatchDirectory(db: ModuleDatabase): {
+  known(householdId: string, batchId: string): Promise<boolean>;
+} {
+  return {
+    known: (householdId, batchId) =>
+      db.inHousehold(householdId, async (q) => {
+        const { rows } = await q.query(
+          `SELECT 1 FROM batches WHERE household_id = $1 AND id = $2 AND deleting_at IS NULL`,
+          [householdId, batchId],
+        );
+        return rows.length > 0;
+      }),
+  };
+}
+
 /** BUD-21@PoC FR 24 (row 235): which history batches a space still stores — for the daily sweep of derivations. */
 export function createHistoryBatchDirectory(db: ModuleDatabase): {
   existing(householdId: string, batchIds: readonly string[]): Promise<ReadonlySet<string>>;

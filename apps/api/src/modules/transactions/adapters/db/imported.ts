@@ -89,6 +89,26 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
       publishEvent({ ...q, householdId }, transactionImportMerged, merge).then(() => undefined),
     update: (householdId, row) => tx.update(householdId, row),
     duplicatesOf: (householdId, id) => tx.duplicatesOf(householdId, id),
+    async insertDoubtful(householdId, pair) {
+      const first = pair.newId < pair.otherId ? pair.newId : pair.otherId;
+      const second = pair.newId < pair.otherId ? pair.otherId : pair.newId;
+      // Only another shown transaction of the account that is no side of a merge or a rolled-back batch; the two rows are
+      // read here, so the difference is exact decimals of the stored amounts.
+      const { rowCount } = await q.query(
+        `INSERT INTO doubtful_pairs (household_id, first_id, second_id, reason, amount_difference, import_batch_id)
+         SELECT $1::uuid, $2::uuid, $3::uuid, $4::text, CASE WHEN $4::text = 'amount' THEN s.amount - f.amount END, $7::uuid
+           FROM transactions f
+           JOIN transactions s ON s.household_id = f.household_id AND s.id = $3::uuid
+          WHERE f.household_id = $1 AND f.id = $2::uuid
+            AND f.account_id = $5::uuid AND s.account_id = $5::uuid AND f.currency = s.currency AND $6::uuid IN (f.id, s.id)
+            AND EXISTS (SELECT 1 FROM transactions o
+                         WHERE o.household_id = $1 AND o.id = $8::uuid AND NOT o.hidden AND o.merged_into IS NULL
+                           AND o.rolled_back_at IS NULL)
+         ON CONFLICT DO NOTHING`,
+        [householdId, first, second, pair.reason, pair.accountId, pair.newId, pair.batchId, pair.otherId],
+      );
+      return (rowCount ?? 0) > 0;
+    },
     async insertImported(householdId, t) {
       const { rows } = await q.query<{ id: string }>(
         `INSERT INTO transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on,
