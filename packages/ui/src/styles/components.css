@@ -6060,14 +6060,13 @@ button.ws-kpi[data-open] .ws-kpi-handle {
   border-color: var(--ws-brand);
 }
 
-/* The chosen card: a 2 px frame (the padding gives the pixel back) and a check mark, never colour alone. */
-.ws-choice-card[aria-checked="true"] {
-  padding: calc(var(--ws-space-3) - 1px);
-  border-width: 2px;
+/* The chosen card: a 2 px frame (1 px border + 1 px inset ring, the box does not move) and a check mark, never colour alone. */
+.ws-choice-card:not(.ws-choice-card-number)[aria-checked="true"] {
   border-color: var(--ws-brand);
+  box-shadow: inset 0 0 0 1px var(--ws-brand);
 }
 
-.ws-choice-card[aria-checked="true"]::after {
+.ws-choice-card:not(.ws-choice-card-number)[aria-checked="true"]::after {
   content: "✓";
   position: absolute;
   inset-block-start: var(--ws-space-1);
@@ -6114,10 +6113,6 @@ button.ws-kpi[data-open] .ws-kpi-handle {
 .ws-choice-card-number[aria-checked="true"] {
   text-decoration: underline;
   text-underline-offset: 0.15em;
-}
-
-.ws-choice-card-number[aria-checked="true"]::after {
-  content: none;
 }
 
 .ws-choice-card-number:focus-visible,

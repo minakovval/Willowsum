@@ -1281,7 +1281,7 @@ describe("IMP-08@PoC FR 4, AC2, AC15 (the step with the pane «оригінал�
     await waitFor(() =>
       expect(current().map((r) => r.textContent)).toEqual([expect.stringContaining("SILPO 9")]),
     );
-    fireEvent.click(within(grid).getByRole("button", { name: "Рядок 15: показати у переліку" }));
+    fireEvent.click(within(grid).getByRole("radio", { name: "Рядок 15: показати у переліку" }));
     expect(screen.getByRole("button", { name: /SILPO 15\b/ }).getAttribute("aria-expanded")).toBe("true");
     await waitFor(() =>
       expect(current().map((r) => r.textContent)).toEqual([expect.stringContaining("SILPO 15")]),

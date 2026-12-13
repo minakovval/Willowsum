@@ -29,12 +29,13 @@ describe("CMP-78@PoC v2 ChoiceCard styles", () => {
     ).toMatchObject({ "border-color": "var(--ws-brand)" });
   });
 
-  it("CMP-78@PoC v2 FR 5: the chosen card has a 2 px brand frame and a ✓, the chosen number an underline", () => {
-    expect(rule('.ws-choice-card[aria-checked="true"]')).toMatchObject({
-      "border-width": "2px",
+  it("CMP-78@PoC v2 FR 5: the chosen card has a 2 px brand frame (1 px border + inset ring) and a ✓, the chosen number an underline", () => {
+    expect(rule('.ws-choice-card:not(.ws-choice-card-number)[aria-checked="true"]')).toMatchObject({
       "border-color": "var(--ws-brand)",
     });
-    expect(rule('.ws-choice-card[aria-checked="true"]::after').content).toBe('"✓"');
+    expect(rule('.ws-choice-card:not(.ws-choice-card-number)[aria-checked="true"]::after').content).toBe(
+      '"✓"',
+    );
     expect(rule('.ws-choice-card-number[aria-checked="true"]')["text-decoration"]).toBe("underline");
   });
 

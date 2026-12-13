@@ -150,9 +150,9 @@ describe("IMP-08@PoC AC2 (UI of the pane): the row open on the right is marked i
   it("IMP-08@PoC AC2: a row the review lists can be picked in the original; one it does not list has no button", async () => {
     const { picked } = mount();
     await screen.findByRole("table");
-    fireEvent.click(screen.getByRole("button", { name: "Рядок 9: показати у переліку" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Рядок 9: показати у переліку" }));
     expect(picked).toEqual([9]);
-    expect(screen.queryByRole("button", { name: "Рядок 4: показати у переліку" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Рядок 4: показати у переліку" })).toBeNull();
   });
 });
 
