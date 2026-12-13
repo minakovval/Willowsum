@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-13T10:12:19.445Z",
-  "sha": "5505966efc93976f59bc0f075a2a0a95fc299bde",
+  "generatedAt": "2026-12-13T10:54:48.521Z",
+  "sha": "6de71b02f28255ab013688e1cfceb536412de2dc",
   "releases": [
     {
       "release": "PoC",
@@ -48,19 +48,19 @@
       "release": "PoC v2",
       "slices": 125,
       "FR": {
-        "covered": 699,
+        "covered": 704,
         "total": 1133
       },
       "AC": {
-        "covered": 683,
+        "covered": 689,
         "total": 1092
       },
       "EC": {
-        "covered": 149,
+        "covered": 152,
         "total": 260
       },
       "items": {
-        "covered": 1531,
+        "covered": 1545,
         "total": 2485
       }
     },
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2815,
-    "mentions": 14473
+    "covered": 2829,
+    "mentions": 14497
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1409,6 +1409,20 @@
     "CMP-74:8ffe2e7aacf6774f",
     "CMP-74:a58338d209be1ab2",
     "CMP-74:e46b2dd5c488f55d",
+    "CMP-75:1bb3a1d32bb74988",
+    "CMP-75:1f63879dd582854e",
+    "CMP-75:3c8c57d231f7f39e",
+    "CMP-75:561a6c269a73601d",
+    "CMP-75:5b340915863f773c",
+    "CMP-75:5d075719134de035",
+    "CMP-75:737c6e3d9170bd74",
+    "CMP-75:74499cbcdd8be4d2",
+    "CMP-75:7a9889785374dd49",
+    "CMP-75:8e4ffc3140333856",
+    "CMP-75:9f0dfba3d531f89e",
+    "CMP-75:b4a12d3b6a8618d7",
+    "CMP-75:bafb8178899141a8",
+    "CMP-75:e375fcd70acebe54",
     "DAT-01:01319848990f3455",
     "DAT-01:04a83fd3b94d9bb2",
     "DAT-01:08d7d969b3546eb5",
@@ -1832,6 +1846,7 @@
     "DS-23:ecbe561a93626f43",
     "DS-24:05dc8562daebe7cb",
     "DS-24:1c30cf5c916cdca0",
+    "DS-24:2393277781710300",
     "DS-24:25a409c47c306684",
     "DS-24:725cb49dbf891c34",
     "DS-24:879076382f874039",
@@ -1840,7 +1855,6 @@
     "DS-24:db3186b4c9248233",
     "DS-24:e80720ae2b244959",
     "DS-24:eabb73be5394bdee",
-    "DS-24:ef53593d54833429",
     "FIN-01:019b9b200080a9f5",
     "FIN-01:022eb5caa2ed6e9d",
     "FIN-01:02db01cafc450164",
@@ -6916,19 +6930,19 @@
     "slice": "PoC v2",
     "slices": 125,
     "FR": {
-      "covered": 699,
+      "covered": 704,
       "total": 1133
     },
     "AC": {
-      "covered": 683,
+      "covered": 689,
       "total": 1092
     },
     "EC": {
-      "covered": 149,
+      "covered": 152,
       "total": 260
     },
     "items": {
-      "covered": 1531,
+      "covered": 1545,
       "total": 2485
     },
     "features": [
@@ -8239,23 +8253,23 @@
         "sectionName": "Компоненти інтерфейсу",
         "block": "screens",
         "FR": {
-          "covered": 0,
+          "covered": 5,
           "total": 5
         },
         "AC": {
-          "covered": 0,
+          "covered": 6,
           "total": 7
         },
         "EC": {
-          "covered": 0,
+          "covered": 3,
           "total": 3
         },
         "items": {
-          "covered": 0,
+          "covered": 14,
           "total": 15
         },
         "fingerprintErrors": 0,
-        "status": "не почато"
+        "status": "у роботі"
       },
       {
         "id": "CMP-76",
