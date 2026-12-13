@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   formatDelta,
   formatLocaleOf,
@@ -303,6 +303,7 @@ function Payments({
 }) {
   const { t, locale } = useI18n();
   const [all, setAll] = useState(false);
+  const listId = useId();
   const month = locale === "uk" ? t(monthKey(period)).toLocaleLowerCase("uk-UA") : t(monthKey(period));
   const sub =
     regular === null
@@ -332,13 +333,20 @@ function Payments({
         </p>
       ) : (
         <>
-          <ul className="per-payments">
+          <ul id={listId} className="per-payments">
             {shown.map((c) => (
               <PaymentRow key={`${c.paymentId}:${c.dueOn}`} charge={c} name={names.get(c.paymentId)} />
             ))}
           </ul>
           {items.length > PAYMENT_ROWS ? (
-            <Disclosure variant="toggle" className="per-more" open={all} onToggle={setAll}>
+            <Disclosure
+              variant="toggle"
+              className="per-more"
+              open={all}
+              controls={listId}
+              controlsInDom
+              onToggle={setAll}
+            >
               {all
                 ? t("planning.period.payments.showLess")
                 : t("planning.period.payments.showAll", { count: items.length })}
