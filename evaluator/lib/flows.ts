@@ -67,11 +67,16 @@ export async function fillSignIn(page: Page, email: string, password: string): P
   await page.getByRole("button", { name: "Увійти" }).click();
 }
 
-/** A new owner who is signed in and looking at «Планування → Бюджет». */
+/**
+ * A new owner who is signed in and looking at «Планування → Бюджет». The first sign-in into a space without a
+ * transaction opens «Гроші → Транзакції» (UX-09@main-flows FR 1); the owner reaches «Бюджет» through the menu.
+ */
 export async function registerAndSignIn(page: Page, baseURL: string, who: Person): Promise<void> {
   await signUp(page, who);
   await confirmEmail(page, baseURL, who);
   await fillSignIn(page, who.email, who.password);
+  await expect(page.getByRole("heading", { name: "Транзакції", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Бюджет", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Бюджет", level: 1 })).toBeVisible();
 }
 
