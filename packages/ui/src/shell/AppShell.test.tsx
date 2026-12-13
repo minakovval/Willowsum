@@ -250,6 +250,25 @@ describe("UX-09@PoC navigation items of the shell", () => {
     expect(new Set(l2.map((svg) => svg.innerHTML)).size).toBe(3);
   });
 
+  it("UX-09@PoC AC15: with the section «Гроші» active, its group label has no icon and is not clickable, and each of its L2 pages has its own 16 px icon", () => {
+    renderShell({ currentSectionId: "money", currentPageId: "accounts" });
+    const nav = screen.getByRole("navigation", { name: "Основна навігація" });
+    const group = within(nav).getByText("Гроші");
+    expect(group.classList.contains("ws-nav-group")).toBe(true);
+    expect(group.querySelector("svg")).toBeNull();
+    expect(group.closest("a, button")).toBeNull();
+    expect(group.getAttribute("tabindex")).toBeNull();
+    const icons = ["Транзакції", "Рахунки"].map((name) => {
+      const svg = within(nav)
+        .getByRole("link", { name: new RegExp(`^${name}`) })
+        .querySelector("svg");
+      expect(svg).toBeTruthy();
+      expect(svg!.getAttribute("width")).toBe("16");
+      return svg!.innerHTML;
+    });
+    expect(new Set(icons).size).toBe(2);
+  });
+
   it("UX-09@PoC FR 17: the collapse button beside the mark makes an icon-only rail; the choice is kept; a collapsed item is named by its label (tooltip)", () => {
     const { container, unmount } = renderApp();
     const brand = sidebar().querySelector(".ws-nav-brand")!;

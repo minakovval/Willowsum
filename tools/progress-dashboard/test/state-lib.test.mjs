@@ -314,6 +314,9 @@ describe('dashboard audit (owner, 2026-12-12)', () => {
     const early = L.limitPace({ ...live, readAt: new Date(reset - H).toISOString(), recTo: reset + 3 * H, usedRec: 40 });
     assert.deepEqual([early.from, early.perDay], ['prevWeek', 1500 / 7]);
     assert.equal(L.limitPace({ ...live, readAt: new Date(reset - H).toISOString(), usedRec: 0, prevWeekUsd: undefined }).perDay, 0);
+    const days = (Date.parse(live.readAt) - reset) / (24 * H);
+    assert.equal(L.limitPace({ ...live, pct: 120 }).perDay, (live.cap * 1.2) / days, 'over 100 % stays a finite pace');
+    assert.ok(L.limitPace({ ...live, pct: -5 }).perDay < 0, 'a negative reading gives a negative pace (state.mjs then shows no end)');
   });
   it('sessions outside the lead (owner-session records) are their own category, beside the lead’s ledger', () => {
     const until = new Date('2026-12-12T21:00:00Z');
@@ -339,6 +342,14 @@ describe('dashboard audit (owner, 2026-12-12)', () => {
     assert.equal(d11.dev + d11.lead + d11.proc + d11.fix + d11.other, d11.total);
     assert.deepEqual([d12.total, d12.other, d12.gap], [12, 12, true]);
     assert.ok(L.CATS.includes('other'));
+    const tok = (model) => [{ model, input: 0, cacheWrite: 0, cacheRead: 1e6, output: 0 }];
+    const price = (t) => (t.model === 'opus' ? t.cacheRead / 1e6 : null);
+    const priced = L.otherSessions([
+      { kind: 'owner-session', date: '2026-12-12', source: 'local', session: 'e', usd: null, tokens: tok('opus') },
+      { kind: 'owner-session', date: '2026-12-12', source: 'local', session: 'f', usd: null, tokens: tok('unknown') },
+      { kind: 'owner-session', date: '2026-12-12', source: 'cloud', session: 'g', usd: 0, tokens: tok('opus') },
+    ], until, price);
+    assert.deepEqual(priced.map((x) => x.usd), [1, null, 0], 'without usd the tokens are priced; an unknown model stays a gap; the record’s own usd wins, 0 included');
   });
   it('the forecast takes what is left of a release’s wave rows, the releases.md estimate only without rows', () => {
     const current = { key: 'main-flows', spTotal: 198, spDone: 21 };

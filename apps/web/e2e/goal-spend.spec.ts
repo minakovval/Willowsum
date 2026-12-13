@@ -145,6 +145,29 @@ test("BUD-05@PoC FR 8: «Списати з цілі» at 1280 × 880 — six row
   expect(m.bottom).toBeLessThanOrEqual(880);
 });
 
+test("BUD-05@PoC FR 8, Е-5 rule 5: while the transactions load, «Списати з цілі» shows the rows of the list at 1280 × 880 — long goal name, nothing scrolls", async ({
+  page,
+}) => {
+  const name = "Відпустка всією родиною в Італії наступного літа з поїздками до Риму, Флоренції та Венеції";
+  await answer(page, name);
+  await page.route("**/v1/goals/*/spendable**", () => {
+    /* never answered: the dialog stays in its loading state */
+  });
+  await page.goto("/#/planning/goals");
+  await page.getByRole("button", { name: "Списати з цілі" }).click();
+  const dialog = page.getByRole("dialog", { name: `Списати з цілі «${name}»` });
+  await expect(dialog.getByRole("status")).toHaveText("Завантажуємо транзакції…");
+  await expect(dialog.locator(".goal-spend-skeleton .ws-skeleton-row")).toHaveCount(4);
+  const m = await page.locator("dialog.ws-dialog[open]").evaluate((d) => {
+    const body = d.querySelector<HTMLElement>(".ws-dialog-body")!;
+    return { scroll: body.scrollHeight, client: body.clientHeight };
+  });
+  expect(m.scroll).toBeLessThanOrEqual(m.client);
+  await page.screenshot({
+    path: process.env["WS_SHOT"] ?? "test-results/goal-spend-skeleton-1280.png",
+  });
+});
+
 const LONG_NAME =
   "Відпустка всією родиною в Італії наступного літа з поїздками до Риму, Флоренції, Венеції та на узбережжя";
 
