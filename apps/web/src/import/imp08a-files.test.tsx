@@ -16,6 +16,7 @@ import {
 } from "../auth/testing.tsx";
 import { importPath, resolveRoute } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
+import { generateMainFlows } from "../../../../tools/synthetic/src/main-flows/index.ts";
 import { FilesStep } from "./FilesStep.tsx";
 import { POLLING } from "./useImportStep.ts";
 
@@ -1548,6 +1549,45 @@ describe("IMP-08@PoC — the footer: «Скасувати» and «Далі»", (
     renderAt(`#/import/${BATCH}`, client);
     expect(await screen.findByText("Готових: 1 · потребує відповіді: 1 · розбирається: 0")).toBeTruthy();
     expect(screen.getByText("Оберіть рахунок для кожного файлу.")).toBeTruthy();
+  });
+});
+
+describe("IMP-08@main-flows FR 6 — a file whose accounts come from a column needs no account on «Файли» (defect #1722)", () => {
+  // The real fixture of G20 part 1: the parse of it names three accounts (source «column»), the file itself has none bound.
+  const fixture = generateMainFlows().truth.files.find((f) => f.shape === "account-column")!;
+  const columnChecks = {
+    currency: null,
+    flags: [],
+    accounts: {
+      source: "column",
+      unassigned: 0,
+      accounts: fixture.accounts.map((a, i) => ({
+        key: `a${i}`,
+        name: a.name,
+        source: "column",
+        currency: a.currency,
+        period: null,
+        rowCount: a.rows,
+      })),
+    },
+  };
+
+  it("IMP-08@main-flows FR 6: «Далі» is open for the account-column file with no existing account", async () => {
+    expect(fixture.accounts.map((a) => a.rows).sort((a, b) => a - b)).toEqual([18, 22, 26]);
+    const { client } = api({
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: { ...batch("parsed", 1), fileList: [file(F1, fixture.path)] },
+      },
+      "GET /v1/import/batches/{b}/parse": {
+        status: 200,
+        body: view([parsed(F1, { accountId: null, rowCount: fixture.rowCount, checks: columnChecks })]),
+      },
+    });
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText(fixture.path);
+    await waitFor(() => expect(screen.queryByText("Оберіть рахунок для кожного файлу.")).toBeNull());
+    expect(disabled(nextButton())).toBe(false);
   });
 });
 
