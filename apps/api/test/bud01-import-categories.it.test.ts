@@ -66,7 +66,11 @@ interface Space {
   readonly accountId: string;
   readonly householdId: string;
   readonly account: string;
+  /** The space's own client address: the upload limit (NFR-14 FR 5, 30 a minute per address) counts per space, not per file. */
+  readonly ip: string;
 }
+
+let ips = 0;
 
 async function newSpace(currency: string, kind: "current" | "loan" = "current"): Promise<Space> {
   const accountId = randomUUID();
@@ -83,13 +87,14 @@ async function newSpace(currency: string, kind: "current" | "loan" = "current"):
     { module: "accounts", id: sub.subaccountId },
     { type: "asset", currency, id: sub.ledgerAccountId },
   );
-  return { accountId, householdId, account };
+  return { accountId, householdId, account, ip: `198.51.100.${(++ips % 250) + 1}` };
 }
 
 function call(space: Space, method: "GET" | "POST" | "PUT", url: string, body?: unknown, scoped = false) {
   return app.inject({
     method,
     url,
+    remoteAddress: space.ip,
     headers: {
       origin: WEB,
       ...principalHeader({
@@ -120,6 +125,7 @@ async function applied(
   const uploaded = await app.inject({
     method: "POST",
     url: `/v1/import/batches/${batchId}/files`,
+    remoteAddress: space.ip,
     headers: {
       origin: WEB,
       ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
