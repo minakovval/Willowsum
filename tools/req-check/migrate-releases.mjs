@@ -540,7 +540,7 @@ export function planMigration(root, mapDoc, { modules = null } = {}) {
       return `${lid}.${key}.md`;
     });
     out.split('\n').forEach((l, i) => {
-      if (l.includes('Реліз етапу:') && OLD_PROSE_RE.test(l)) miss(`${file}:${i + 1}`, `«Реліз етапу:» names an old release value; give it a key by hand`);
+      if (!scope && l.includes('Реліз етапу:') && OLD_PROSE_RE.test(l)) miss(`${file}:${i + 1}`, `«Реліз етапу:» names an old release value; give it a key by hand`);
     });
     if (out !== text) changes.push({ from: file, to: file, text: out, edits: n });
   }
