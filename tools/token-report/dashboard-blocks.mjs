@@ -197,8 +197,17 @@ export function issueList(pages) {
 
 const hasLabel = (issue, name) => (issue.labels ?? []).some((l) => (typeof l === "string" ? l : l?.name) === name);
 
+/** Body line patterns of the issue forms (.github/ISSUE_TEMPLATE/), shared with the tests. */
+export const FIELD_RES = {
+  severity: /^Серйозність: (S[123])[ \t]*$/gm,
+  release: /^Реліз: ([a-z0-9-]+)[ \t]*$/gm,
+  missed: /^Пропущено: (тестами і рецензією|тестами|рецензією)[ \t]*$/gm,
+  source: /^PR-джерело: #(\d+)[ \t]*$/gm,
+  sp: /^SP: (\d{1,2})(?=[ \t]|$)/gm,
+};
+
 /** One value of a body line «<field>: <value>»: the value, null when absent, "conflict" when two lines differ. */
-const fieldOf = (body, re) => {
+export const fieldOf = (body, re) => {
   const vals = [...new Set([...String(body ?? "").matchAll(re)].map((m) => m[1]))];
   return vals.length === 0 ? null : vals.length === 1 ? vals[0] : "conflict";
 };
@@ -228,11 +237,11 @@ export function defects({ issues, pulls, records, releases, asOf, labelExists = 
       open: i.state === "open",
       createdAt: i.created_at ?? null,
       days: utcDays(i.created_at, asOf),
-      severity: fieldOf(i.body, /^Серйозність: (S[123])[ \t]*$/gm),
-      release: fieldOf(i.body, /^Реліз: ([a-z0-9-]+)[ \t]*$/gm),
-      missed: fieldOf(i.body, /^Пропущено: (тестами і рецензією|тестами|рецензією)[ \t]*$/gm),
+      severity: fieldOf(i.body, FIELD_RES.severity),
+      release: fieldOf(i.body, FIELD_RES.release),
+      missed: fieldOf(i.body, FIELD_RES.missed),
       // D1 (review 57): the PR whose merge let the defect through; «PR-джерело: #N» next to «Пропущено:».
-      source: ((v) => (/^\d+$/.test(v ?? "") ? Number(v) : v))(fieldOf(i.body, /^PR-джерело: #(\d+)[ \t]*$/gm)),
+      source: ((v) => (/^\d+$/.test(v ?? "") ? Number(v) : v))(fieldOf(i.body, FIELD_RES.source)),
     }))
     .sort((a, b) => a.number - b.number);
   const openBugs = bugs.filter((b) => b.open);
@@ -316,7 +325,7 @@ export function techDebt({ issues, asOf, labelExists = true }) {
   const items = issues
     .filter((i) => hasLabel(i, "tech-debt"))
     .map((i) => {
-      const v = fieldOf(i.body, /^SP: (\d{1,2})(?=[ \t]|$)/gm);
+      const v = fieldOf(i.body, FIELD_RES.sp);
       const sp = v !== null && v !== "conflict" && FIB.has(Number(v)) ? Number(v) : null;
       return { number: i.number, open: i.state === "open", sp, createdAt: i.created_at ?? null, closedAt: i.closed_at ?? null };
     })

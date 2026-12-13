@@ -629,6 +629,10 @@ describe('dashboard audit (owner, 2026-12-12)', () => {
     assert.match((await open({ state: T })).document.getElementById('limhero').textContent, /\(записані сесії за 1,9 дн\. від скидання\) ліміту вистачить до скидання/u);
     T.limit.pace = { from: 'prevWeek', days: 7, pct: null };
     assert.match((await open({ state: T })).document.getElementById('limhero').textContent, /\(минулий тиждень ліміту\)/u);
+    delete T.limit.pace; // a state.json built before the pace: no source is named rather than a wrong one
+    const bare = (await open({ state: T })).document.getElementById('limhero').textContent;
+    assert.match(bare, /на день ліміту вистачить/u);
+    assert.doesNotMatch(bare, /минулий тиждень|\(\)|undefined/u);
   });
   // owner, 2026-12-12: «це треба відображати на борді серед усіх інших витрат»
   it('sessions outside the lead are a spend category, and the data check says when none are recorded', async () => {

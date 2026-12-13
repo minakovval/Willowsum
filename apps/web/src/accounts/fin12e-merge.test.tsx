@@ -138,6 +138,29 @@ describe("FIN-12@PoC FR 12 S-055 «Об'єднати рахунки»", () => {
     expect(within(dialog).queryByText(/Картка/)).toBeNull();
   });
 
+  it("FIN-12@PoC FR 12: while the accounts are read the dialog shows rows of the list (Е-5 rule 5), not bars of text", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    renderAt(
+      at,
+      api({
+        "GET /v1/accounts": async () => {
+          await gate;
+          return {
+            status: 200,
+            body: { items: [row(KEPT_ID, "Поточний", { source: "manual" })], nextCursor: null },
+          };
+        },
+      }).client,
+    );
+    const dialog = await openMerge();
+    expect(dialog.querySelectorAll(".ws-skeleton-row")).toHaveLength(3);
+    expect(dialog.querySelector("[aria-busy='true']")).toBeTruthy();
+    release();
+    expect(await within(dialog).findByText(/Немає іншого активного рахунку/)).toBeTruthy();
+    expect(dialog.querySelector(".ws-skeleton-row")).toBeNull();
+  });
+
   it("FIN-12@PoC FR 12: a pair with no other account of the group and kind says so and cannot be merged", async () => {
     renderAt(
       at,
