@@ -5343,6 +5343,8 @@ export const en: Messages = {
   "importQ.none.text": "All {rows} were read without doubt. You can apply.",
   "importQ.system": "System's choice",
   "importQ.openFile": "Open file",
+  "importQ.history.keep": "Record as is",
+  "importQ.history.add": "Add the missing file",
   "importQ.openFile.of": "Open file «{file}» at this question's row",
   "importQ.original.label": "The file's original",
   "importQ.original.close": "Close file",
