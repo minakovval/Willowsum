@@ -25,6 +25,8 @@ import {
 } from "../queue/job.ts";
 import { createdAccountsTx } from "./created-accounts.ts";
 import { createdCategoriesTx } from "./created-categories.ts";
+import { openingBalancesTx } from "./opening-balances.ts";
+import type { OpeningBalancesTx } from "../../application/rollback-cleanup.ts";
 import type { CreatedCategoriesTx } from "../../application/created-categories.ts";
 import type { CreatedAccountsTx } from "../../application/created-accounts.ts";
 import { applicationsTx } from "./applications.ts";
@@ -650,12 +652,19 @@ export function historyTx(q: HouseholdQueryRunner): HistoryTx {
 /** The batch's transaction with the stored result of its apply (application/apply.ts). */
 export function applyTx(
   q: ViewerQueryRunner,
-): ApplyBatchesTx & CreatedAccountsTx & CreatedCategoriesTx & RollbackTx & PairingTx & ErrorFileTx {
+): ApplyBatchesTx &
+  CreatedAccountsTx &
+  CreatedCategoriesTx &
+  OpeningBalancesTx &
+  RollbackTx &
+  PairingTx &
+  ErrorFileTx {
   return {
     ...batchesTx(q),
     ...applicationsTx(q),
     ...createdAccountsTx(q),
     ...createdCategoriesTx(q),
+    ...openingBalancesTx(q),
     // IMP-14@PoC FR 3: the batch of a file a signed link names (the space's own rows only: row-level security).
     async batchOfFile(batchFileId) {
       const { rows } = await q.query<{ batch_id: string }>(

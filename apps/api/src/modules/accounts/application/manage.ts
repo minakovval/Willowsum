@@ -578,6 +578,132 @@ export async function setOpeningBalance(
 }
 
 /**
+ * IMP-16@main-flows FR 3 (issue #1653 item 2): the opening balance of a currency as «Скасувати імпорт» finds it, a
+ * decimal string in the journal's sign, or null when the subaccount has no live opening event. A read: nothing changes.
+ */
+export async function openingBalanceOf(
+  deps: AccountsDeps,
+  tx: AccountsTx,
+  householdId: string,
+  accountId: string,
+  currency: string,
+): Promise<{ readonly kind: "read"; readonly amount: string | null } | { readonly kind: "not-found" }> {
+  const account = await tx.account(householdId, accountId);
+  if (!account) return { kind: "not-found" };
+  const subaccount = (await tx.subaccounts(householdId, accountId)).find((s) => s.currency === currency);
+  if (!subaccount) return { kind: "not-found" };
+  const [live] = await deps.ledger.liveEntries(
+    householdId,
+    { module: "accounts", id: subaccount.id },
+    "opening-balance",
+  );
+  return { kind: "read", amount: live ? adjustmentOf(live, subaccount).amount.toDecimalString() : null };
+}
+
+/**
+ * IMP-16@main-flows FR 3 (issue #1653 item 2): «Скасувати імпорт» puts the opening balance of a currency back to what it
+ * was before the batch set it (`amount`; null — there was none, so the event goes to zero). The one live event is
+ * corrected keeping its date, never a second added; the same figure again changes nothing (idempotent). Any account of
+ * the space, not only one made from a file: «Це мій наявний» takes the batch's opening balance too.
+ */
+export async function restoreOpeningBalance(
+  deps: AccountsDeps,
+  tx: AccountsTx,
+  caller: Caller,
+  accountId: string,
+  input: { readonly amount: string | null; readonly currency: string; readonly expected?: string | null },
+  settled: Settled,
+): Promise<
+  | ManageRefusal
+  | { readonly kind: "set"; readonly handOff: ManagedHandOff | null }
+  | { readonly kind: "changed" }
+> {
+  const { householdId } = caller;
+  const account = await managedAccount(deps, tx, householdId, accountId, settled);
+  if (refused(account)) return account;
+  const subaccount = (await tx.subaccounts(householdId, accountId)).find(
+    (s) => s.currency === input.currency,
+  );
+  if (!subaccount) return { kind: "invalid", issues: [{ field: "balance.currency", issue: "invalid" }] };
+  const [live] = await deps.ledger.liveEntries(
+    householdId,
+    { module: "accounts", id: subaccount.id },
+    "opening-balance",
+  );
+  // No event now and none before: nothing to put back.
+  if (!live) return { kind: "set", handOff: null };
+  const before = adjustmentOf(live, subaccount).amount;
+  const target = Money.of(input.amount ?? "0", subaccount.currency);
+  if (target.equals(before)) return { kind: "set", handOff: null };
+  // A figure other than the one the batch left was set since (by the person or a later batch): it stays.
+  if (
+    input.expected !== undefined &&
+    (input.expected === null || !Money.of(input.expected, subaccount.currency).equals(before))
+  )
+    return { kind: "changed" };
+  const handOff = await handOver(deps, tx, householdId, {
+    accountId,
+    actor: actorOf(caller),
+    channel: "web",
+    moves: [
+      {
+        op: "opening",
+        subaccountId: subaccount.id,
+        currency: subaccount.currency,
+        ledgerAccountId: subaccount.ledgerAccountId,
+        date: live.operationDate,
+        // A figure of zero is no journal event (it «moves no amount»): the live one is reversed instead, and a later
+        // «Вказати залишок» posts a new one.
+        plan: target.isZero()
+          ? { kind: "reverse", entryId: live.id }
+          : { kind: "correct", entryId: live.id, amount: target.toDecimalString() },
+        audit: { before: { amount: before.toDecimalString(), date: live.operationDate } },
+      },
+    ],
+    status: null,
+  });
+  return { kind: "set", handOff };
+}
+
+/**
+ * IMP-16@main-flows FR 3: an account the import made goes away with the import when nothing else lives on it. Accounts
+ * have no delete (the journal is only appended to): the account is closed today, as «Закрити» does with a zero balance,
+ * and marked `import_removed_at`, so the lists and the duplicate check skip it and a new import can make the account
+ * again. `kept` — the account holds money or movements that are not zero (the caller's own check names the reason);
+ * `already` — taken away before (a repeated cancel); `not-from-file` — a manual account is never taken away.
+ */
+export async function removeImportedAccount(
+  deps: AccountsDeps,
+  tx: AccountsTx,
+  caller: Caller,
+  accountId: string,
+  settled: Settled,
+): Promise<
+  | { readonly kind: "removed"; readonly handOff: ManagedHandOff }
+  | { readonly kind: "already" | "kept" | "not-found" | "not-from-file" | "postings-pending" }
+> {
+  const { householdId } = caller;
+  const row = await tx.lockAccount(householdId, accountId);
+  if (!row) return { kind: "not-found" };
+  if (row.source !== "import") return { kind: "not-from-file" };
+  if (row.status === "closed")
+    return (await tx.importRemoved(householdId, accountId)) ? { kind: "already" } : { kind: "kept" };
+  const today = await deps.today(householdId);
+  const result = await closeAccount(
+    deps,
+    tx,
+    caller,
+    accountId,
+    { closedOn: today, settlement: null },
+    settled,
+  );
+  if (result.kind === "postings-pending") return { kind: "postings-pending" };
+  if (result.kind !== "account-closed") return { kind: "kept" };
+  await tx.markImportRemoved(householdId, accountId);
+  return { kind: "removed", handOff: result.handOff };
+}
+
+/**
  * Deleting the adjustment (FIN-04 FR 11, AC7): its reversal brings the previous balance back. Only the adjustment in
  * effect is found by its id; one changed or deleted since is «not found». `balance` is the balance once the hand-off is
  * done.

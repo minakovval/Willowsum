@@ -129,7 +129,7 @@ function world(setup: Setup) {
             rolledBackBy: ACTOR,
             rolledBackAt: new Date(),
             mode: "all",
-            counts: { rolledBack: 0, kept: 0, transfers: 0, restored: 0 },
+            counts: { rolledBack: 0, kept: 0, transfers: 0, restored: 0, pairs: 0 },
             kept: [],
           }
         : null,
@@ -408,7 +408,7 @@ describe("IMP-16@PoC AC3: the rollback queues the restore in the transaction tha
         mode: "all",
         rolledBackBy: ACTOR,
         rolledBackAt: new Date(),
-        counts: { rolledBack: 0, kept: 0, transfers: 0, restored: 0 },
+        counts: { rolledBack: 0, kept: 0, transfers: 0, restored: 0, pairs: 0 },
         kept: [],
       },
     );

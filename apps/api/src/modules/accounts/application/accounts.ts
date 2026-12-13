@@ -201,6 +201,10 @@ export interface AccountsTx {
   groupOrder(householdId: string, kinds: readonly AccountKind[]): Promise<OrderedAccount[]>;
   /** The new positions of the accounts that move within their group. */
   setPositions(householdId: string, changes: readonly PositionChange[]): Promise<void>;
+  /** IMP-16@main-flows FR 3: whether «Скасувати імпорт» took the account away (it is closed and off the lists). */
+  importRemoved(householdId: string, accountId: string): Promise<boolean>;
+  /** IMP-16@main-flows FR 3: marks the closed account as taken away by «Скасувати імпорт»; idempotent. */
+  markImportRemoved(householdId: string, accountId: string): Promise<void>;
   /** «Закритий» with its date, or active again (FIN-12 FR 7–9). */
   setStatus(
     householdId: string,

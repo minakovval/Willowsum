@@ -545,6 +545,8 @@ accounts, рядок 198; #455, #409, #240, #290): кожен запис — с�
 доводить до журналу передачі, що вже в черзі (`createTransactionPendingPostings.settle`, FIN-01 граничний випадок 4), а
 під блокуванням питає `unsettled`, чи не з'явилася передача після того.
 
+IMP-16@main-flows (G4): `ImportedTransactions.accountsHolding(householdId, accountIds, ignoring)` — які з рахунків тримають транзакції, що не відкочуються (`ignoring` — ті, що відкочуються). `rollback` і `previewRollback` рахують `pairs` (пара, обидві сторони якої у партії, знімається цілою; зі «Залишити змінені вручну» пара зі зміненою стороною лишається) і віддають `rolling` (id для перегляду «що лишиться»; клієнту не передаються).
+
 ## Розгортання і прапорці
 
 Прапорці `transactions.states`, `transactions.transfers` і `transactions.duplicates` тримати вимкненими, доки всі процеси
