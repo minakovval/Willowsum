@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatDate, formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, FormDialog, Icon, type FormDialogState } from "@willowsum/ui";
+import { Button, FormDialog, Icon, SkeletonShapes, type FormDialogState } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../../auth/api.ts";
 import type { AccountLabel } from "../../recurring/data.ts";
 import type { Goal, Money } from "./model.ts";
@@ -190,9 +190,14 @@ export function SpendDialog({
             <p className="ws-muted goal-spend-caption">{t("planning.goals.spend.caption")}</p>
           </div>
           {rows.state === "loading" ? (
-            <p role="status" className="ws-muted">
-              {t("planning.goals.spend.loading")}
-            </p>
+            <div aria-busy="true">
+              <p role="status" className="ws-visually-hidden">
+                {t("planning.goals.spend.loading")}
+              </p>
+              <div className="goal-spend-list goal-spend-skeleton">
+                <SkeletonShapes variant="row" count={4} />
+              </div>
+            </div>
           ) : rows.state === "error" ? (
             <div role="alert" className="goal-spend-error">
               <p>{t("planning.goals.spend.error.load")}</p>
