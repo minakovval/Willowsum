@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-13T09:42:59.072Z",
-  "sha": "afc55a318d2bbe68a4c66cab6ff08d2d683a5335",
+  "generatedAt": "2026-12-13T10:12:19.445Z",
+  "sha": "5505966efc93976f59bc0f075a2a0a95fc299bde",
   "releases": [
     {
       "release": "PoC",
@@ -28,11 +28,11 @@
       "release": "main-flows",
       "slices": 34,
       "FR": {
-        "covered": 53,
+        "covered": 55,
         "total": 142
       },
       "AC": {
-        "covered": 84,
+        "covered": 91,
         "total": 205
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 7
       },
       "items": {
-        "covered": 137,
+        "covered": 146,
         "total": 354
       }
     },
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2806,
-    "mentions": 14443
+    "covered": 2815,
+    "mentions": 14473
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1950,6 +1950,7 @@
     "FIN-03:84c272b9f9e759f9",
     "FIN-03:85133e6a3da37148",
     "FIN-03:86fc0e0e365ef082",
+    "FIN-03:87b8283c60549e05",
     "FIN-03:8c50943862a4aab8",
     "FIN-03:96258cf9f9b911ea",
     "FIN-03:a30352df74c091c1",
@@ -2453,10 +2454,15 @@
     "IMP-03:f7efb63d59738f97",
     "IMP-04:07214309910f928c",
     "IMP-04:0f1f1936251d1d44",
+    "IMP-04:119b2e5a27cb54b1",
     "IMP-04:18c706d4b531dd99",
+    "IMP-04:2a0244c177d15fef",
     "IMP-04:2b29d692be537499",
+    "IMP-04:2dbc0a06dd4cfe7c",
+    "IMP-04:2f88e44c8b2bf41d",
     "IMP-04:391fe7b797eac02e",
     "IMP-04:3c076e3e0f0f0225",
+    "IMP-04:3ff1e69dfea510d8",
     "IMP-04:4143325fd6971d03",
     "IMP-04:4909416b122774f9",
     "IMP-04:4cce94922226af48",
@@ -2476,14 +2482,17 @@
     "IMP-04:ad39da686c499753",
     "IMP-04:ad4dcdd88d4a1251",
     "IMP-04:b736fea7f334d356",
-    "IMP-04:c216ae43842b919a",
+    "IMP-04:c045dff0e880811c",
     "IMP-04:c822063ed4e379fc",
     "IMP-04:ce0f5828a1e44f46",
     "IMP-04:cef3d17f3e7b4828",
+    "IMP-04:cffff6592131e4e7",
+    "IMP-04:d7c422b308024934",
     "IMP-04:d7d79ebfff7d1bfd",
     "IMP-04:e6551402baa3361c",
     "IMP-04:e80d456a71d9a234",
     "IMP-04:e9351403f41fa016",
+    "IMP-04:f16eb5f61d23872c",
     "IMP-04:f5ae27d43c28da3d",
     "IMP-04:fba6c4a00f68e033",
     "IMP-05:02c97baf4932a8de",
