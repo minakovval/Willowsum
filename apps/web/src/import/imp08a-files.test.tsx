@@ -1591,6 +1591,38 @@ describe("IMP-08@main-flows FR 3 — a file whose accounts come from a column ne
   });
 });
 
+describe("IMP-08@main-flows FR 3, FR 6 — a file with one account has no account choice on «Файли» (defect #1731)", () => {
+  const oneAccount = {
+    currency: null,
+    flags: [],
+    accounts: {
+      source: "column",
+      unassigned: 0,
+      accounts: [
+        { key: "a0", name: "Картка Моно", source: "column", currency: "UAH", period: null, rowCount: 12 },
+      ],
+    },
+  };
+
+  it("IMP-08@main-flows FR 3: a file whose column names one account shows no account choice and «Далі» is open", async () => {
+    const { client } = api({
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: { ...batch("parsed", 1), fileList: [file(F1, "one-account.csv")] },
+      },
+      "GET /v1/import/batches/{b}/parse": {
+        status: 200,
+        body: view([parsed(F1, { accountId: null, rowCount: 12, checks: oneAccount })]),
+      },
+    });
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("one-account.csv");
+    await waitFor(() => expect(screen.queryByText("Оберіть рахунок для кожного файлу.")).toBeNull());
+    expect(screen.queryByLabelText(/Рахунок для/)).toBeNull();
+    expect(disabled(nextButton())).toBe(false);
+  });
+});
+
 describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, no sideways scroll", () => {
   it("IMP-08@PoC FR 14: every control is a native button, link or select with an accessible name, and none takes a positive tabindex", async () => {
     const { client } = api({
