@@ -1,6 +1,13 @@
 import { Fragment, useId, useLayoutEffect, useRef, useState } from "react";
 import { formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Badge, IconButton, merchantInitials } from "@willowsum/ui";
+import {
+  Badge,
+  IconButton,
+  SortHeader,
+  SortLiveRegion,
+  merchantInitials,
+  useSortAnnouncement,
+} from "@willowsum/ui";
 import type { Account, AccountsSummary, MoneyValue } from "./api.ts";
 import { sortByBalance, type SortDirection } from "./filters.ts";
 import { counted, maskedNumber, money, negated, shortDate } from "./format.ts";
@@ -44,6 +51,7 @@ export function AccountGroup({
   favourite: { toggle: (account: Account) => void; pending: ReadonlySet<string> };
 }) {
   const { t, locale } = useI18n();
+  const { message, announce } = useSortAnnouncement();
   const titleId = useId();
   const active = accounts.filter((a) => a.status === "active").length;
   const profile =
@@ -81,6 +89,7 @@ export function AccountGroup({
           </div>
         ) : null}
       </header>
+      <SortLiveRegion message={message} />
       <div className="ws-table-wrap">
         <table className="ws-table accounts-table" aria-labelledby={titleId}>
           <thead>
@@ -89,20 +98,20 @@ export function AccountGroup({
               <th scope="col">{t("accounts.col.type")}</th>
               <th scope="col">{t("accounts.col.currency")}</th>
               <th scope="col">{t("accounts.col.source")}</th>
-              <th
-                scope="col"
+              <SortHeader
                 className="accounts-num"
-                aria-sort={sort === "asc" ? "ascending" : sort === "desc" ? "descending" : "none"}
-              >
-                <button type="button" className="ws-dtable-sort" data-sort={sort ?? "none"} onClick={onSort}>
-                  <span>
-                    {profile ? t("accounts.col.balanceIn", { currency: profile }) : t("accounts.col.balance")}
-                  </span>
-                  <span className="ws-dtable-arrow" aria-hidden="true">
-                    {sort === "asc" ? "▲" : sort === "desc" ? "▼" : "↕"}
-                  </span>
-                </button>
-              </th>
+                label={
+                  profile ? t("accounts.col.balanceIn", { currency: profile }) : t("accounts.col.balance")
+                }
+                direction={sort ?? undefined}
+                onSort={(next) => {
+                  onSort();
+                  announce(
+                    profile ? t("accounts.col.balanceIn", { currency: profile }) : t("accounts.col.balance"),
+                    next,
+                  );
+                }}
+              />
               <th scope="col">
                 <span className="ws-visually-hidden">{t("accounts.col.more")}</span>
               </th>

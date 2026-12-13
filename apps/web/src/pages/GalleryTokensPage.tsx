@@ -70,6 +70,7 @@ import { ChartsDemo } from "./ChartsDemo.tsx";
 import { BudgetChartDemo } from "./BudgetChartDemo.tsx";
 import { ViewSwitchDemo } from "./ViewSwitchDemo.tsx";
 import { LinkDemo } from "./LinkDemo.tsx";
+import { SortHeaderDemo } from "./SortHeaderDemo.tsx";
 import { ProgressDemo } from "./ProgressDemo.tsx";
 import { StatusDemo } from "./StatusDemo.tsx";
 import { SelectDemo } from "./SelectDemo.tsx";
@@ -603,6 +604,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-link" component="CMP-75" title={t("gallery.link.title")}>
         <LinkDemo />
+      </Section>
+
+      <Section id="g-sort-header" component="CMP-77" title={t("gallery.sortHeader.title")}>
+        <SortHeaderDemo />
       </Section>
 
       <Section id="g-pagination" component="CMP-13" title={t("gallery.pagination.title")}>

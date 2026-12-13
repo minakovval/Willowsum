@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
-import { IconSvg } from "../icons/Icon.tsx";
+import { SortHeader, SortLiveRegion, useSortAnnouncement } from "../sort-header/SortHeader.tsx";
 import { EmptyState } from "../states/EmptyState.tsx";
 import { ErrorState } from "../states/ErrorState.tsx";
 import { Skeleton } from "../skeleton/Skeleton.tsx";
@@ -108,6 +108,11 @@ export interface TableProps {
   error?: { onRetry: () => void; code?: string | undefined } | undefined;
   /** Pagination (CMP-13) or any footer under the table. */
   footer?: ReactNode;
+  /**
+   * The table's polite live region says «Відсортовано за: …» after a heading press (CMP-77 AC6). A page that
+   * announces the order itself, also for sorts from outside the table (a menu), turns it off.
+   */
+  announceSort?: boolean | undefined;
   className?: string | undefined;
 }
 
@@ -187,9 +192,21 @@ export function Table({
   empty,
   error,
   footer,
+  announceSort = true,
   className,
 }: TableProps) {
   const { t, locale } = useI18n();
+  const live = useSortAnnouncement();
+  // The label of the heading the user pressed, until the consumer's new `sort` arrives: the text says what the
+  // consumer really did (the direction), not what the table guessed.
+  const pressed = useRef<string | null>(null);
+  const { announce } = live;
+  useEffect(() => {
+    if (pressed.current !== null && sort) {
+      announce(pressed.current, sort.direction);
+      pressed.current = null;
+    }
+  }, [sort, announce]);
   const shown = columns.filter((c) => !c.hidden);
 
   const rowKeys = (e: KeyboardEvent<HTMLTableRowElement>, row: TableRow) => {
@@ -249,6 +266,7 @@ export function Table({
             onRetry={() => error?.onRetry()}
           />
         )}
+        {state === "ready" && announceSort && onSort && <SortLiveRegion message={live.message} />}
         {state === "ready" && (
           <table className="ws-dtable" aria-label={caption}>
             <colgroup>
@@ -292,59 +310,27 @@ export function Table({
                 {shown.map((c, i) => {
                   const active = sort?.key === c.key ? sort.direction : undefined;
                   const end = c.align === "end" || c.type === "amount";
-                  return (
+                  return c.sortable && onSort ? (
+                    <SortHeader
+                      key={c.key}
+                      label={c.label}
+                      direction={active}
+                      title={c.sortTitle}
+                      className={end ? "ws-dtable-end" : undefined}
+                      data-side-start={sideStart(c, i) ? "true" : undefined}
+                      onSort={() => {
+                        pressed.current = c.label;
+                        onSort(c.key);
+                      }}
+                    />
+                  ) : (
                     <th
                       key={c.key}
                       scope="col"
                       className={end ? "ws-dtable-end" : undefined}
                       data-side-start={sideStart(c, i) ? "true" : undefined}
-                      aria-sort={
-                        c.sortable && onSort
-                          ? active === "asc"
-                            ? "ascending"
-                            : active === "desc"
-                              ? "descending"
-                              : "none"
-                          : undefined
-                      }
                     >
-                      {c.sortable && onSort ? (
-                        <button
-                          type="button"
-                          className="ws-dtable-sort"
-                          data-sort={active ?? "none"}
-                          title={c.sortTitle}
-                          onClick={() => onSort(c.key)}
-                        >
-                          <span>{c.label}</span>
-                          <span
-                            className="ws-dtable-arrow"
-                            aria-hidden="true"
-                            data-icon={
-                              active === "asc"
-                                ? "chevron-up"
-                                : active === "desc"
-                                  ? "chevron-down"
-                                  : "chevrons-up-down"
-                            }
-                          >
-                            <IconSvg
-                              name={
-                                active === "asc"
-                                  ? "chevron-up"
-                                  : active === "desc"
-                                    ? "chevron-down"
-                                    : "chevrons-up-down"
-                              }
-                              px={12}
-                            />
-                          </span>
-                        </button>
-                      ) : c.labelHidden ? (
-                        <span className="ws-visually-hidden">{c.label}</span>
-                      ) : (
-                        c.label
-                      )}
+                      {c.labelHidden ? <span className="ws-visually-hidden">{c.label}</span> : c.label}
                     </th>
                   );
                 })}

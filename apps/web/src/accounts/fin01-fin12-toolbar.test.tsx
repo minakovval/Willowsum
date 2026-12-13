@@ -205,7 +205,7 @@ describe("FIN-12@PoC AC18: filters and sort of the accounts list", () => {
     expect(header.getAttribute("aria-sort")).toBe("none");
     fireEvent.click(within(header).getByRole("button"));
     expect(header.getAttribute("aria-sort")).toBe("ascending");
-    expect(header.textContent).toContain("▲");
+    expect(header.querySelector('[data-icon="chevron-up"]')).not.toBeNull();
     expect(names()).toEqual(["Мала гривня", "Велика гривня"]);
     fireEvent.click(within(header).getByRole("button"));
     expect(header.getAttribute("aria-sort")).toBe("descending");
