@@ -8,13 +8,14 @@ import { Card } from "./TransactionDetailPage.tsx";
 import type { DetailData } from "./detail.ts";
 
 /**
+ * BUD-11@main-flows AC 1: the category source «з файлу» on the detail of a transaction from a file.
  * BUD-14@PoC FR 13 (owner decision, PR #1549): on S-047 «Деталь транзакції» the pencil «Змінити правило» is replaced
  * by the link «Відкрити правило». Only the card of the detail is rendered, with the fake API. Synthetic data only.
  */
 const ACC = "00000000-0000-4000-8000-000000000001";
 const TX = "00000000-0000-4000-8000-0000000000aa";
 
-function detail(categorySource: "rule" | "none"): DetailData {
+function detail(categorySource: "rule" | "none" | "file"): DetailData {
   return {
     transaction: {
       id: TX,
@@ -46,7 +47,7 @@ function detail(categorySource: "rule" | "none"): DetailData {
   } as unknown as DetailData;
 }
 
-function show(categorySource: "rule" | "none") {
+function show(categorySource: "rule" | "none" | "file") {
   const fake = fakeApi({
     [`GET /v1/transactions/${TX}/merchant`]: {
       status: 200,
@@ -79,6 +80,15 @@ function show(categorySource: "rule" | "none") {
 beforeEach(() => {
   installMatchMedia({ width: 1280 });
   resetAuthState();
+});
+
+describe("BUD-11@main-flows AC 1: S-047 shows the source of the category", () => {
+  it("BUD-11@main-flows AC 1: a transaction from a file with the category «Продукти» shows the source «з файлу» beside it", () => {
+    show("file");
+    expect(screen.getByText("Продукти")).toBeTruthy();
+    expect(screen.getByText("з файлу")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Відкрити правило" })).toBeNull();
+  });
 });
 
 describe("BUD-14@PoC FR 13: S-047 «Відкрити правило»", () => {
