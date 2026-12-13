@@ -77,7 +77,7 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export const REQUEST_LIMIT = { ms: 20_000 };
 
 /** The request's outcome, or «no connection» once it has thrown or taken longer than {@link REQUEST_LIMIT}. */
-function bounded<T>(request: Promise<Outcome<T>>): Promise<Outcome<T>> {
+export function bounded<T>(request: Promise<Outcome<T>>): Promise<Outcome<T>> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<Outcome<T>>((resolve) => {
     timer = setTimeout(() => resolve({ ok: false, kind: "network" }), REQUEST_LIMIT.ms);

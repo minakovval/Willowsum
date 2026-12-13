@@ -9,7 +9,6 @@ import {
   fakeApi,
   plain,
   problem,
-  renderAt,
   resetAuthState,
   SUPPORT_ID,
   type Call,
@@ -29,6 +28,24 @@ import { REQUEST_LIMIT } from "./useReviewStep.ts";
  * Synthetic rows and files only. The pane «оригінал» next to the rows is tested in `imp08d-original.test.tsx`.
  */
 const dir = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * G16: the route of the step now shows the questions' layout (`QuestionsStep`, `g16-questions.test.tsx`); these tests are
+ * about `ReviewStep`, the earlier layout that the R8-2 work still holds, so they mount the component itself at the same
+ * address. Nothing they assert is changed.
+ */
+function renderAt(hash: string, client: ReturnType<typeof fakeApi>["client"]) {
+  window.location.hash = hash;
+  return render(
+    <I18nProvider>
+      <AuthApiProvider value={client}>
+        <main>
+          <ReviewStep batchId={BATCH} />
+        </main>
+      </AuthApiProvider>
+    </I18nProvider>,
+  );
+}
 const css = readFileSync(join(dir, "import.css"), "utf8");
 
 const BATCH = "00000000-0000-4000-8000-0000000000b1";

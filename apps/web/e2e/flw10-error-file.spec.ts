@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures.ts";
 import { eur, World } from "./world.ts";
-import { passAccounts } from "./acc-poc-support.ts";
+import { answerQuestions, passAccounts, questionsLoaded } from "./acc-poc-support.ts";
 import { csv } from "../../api/src/modules/file-storage/synthetic-files.ts";
 
 /**
@@ -47,19 +47,13 @@ test("FLW-10@PoC AC2: rows with errors are shown at the review step and the erro
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
     await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
-    await expect(page.getByText("Як ми прочитали")).toBeVisible({ timeout: 25_000 });
+    await questionsLoaded(page);
     await expect(page.getByText("Завантажити файл помилок")).toHaveCount(0);
-    await page.getByRole("button", { name: "Підтвердити" }).click();
-    const rows = page.getByRole("list", { name: "Рядки виписки" });
-    const bad = rows.getByRole("button", { name: /Рядок з помилкою дати/ });
-    await expect(bad).toBeVisible();
-    if ((await bad.getAttribute("aria-expanded")) !== "true") await bad.click();
-    await page.getByRole("button", { name: "Виключити" }).click();
-    await page
-      .getByRole("link", { name: "Застосувати" })
-      .or(page.getByRole("button", { name: "Застосувати" }))
-      .first()
-      .click();
+    // The row with the wrong date is a question: it is skipped, the file's balance mark is confirmed.
+    await expect(page.getByText(/Наприклад, рядок \d+/)).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Пропустити ці рядки" })).toBeVisible();
+    await answerQuestions(page);
+    await page.getByRole("button", { name: "Застосувати", exact: true }).click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
     await expect(page.getByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeVisible({
       timeout: 25_000,
