@@ -8,7 +8,7 @@ import {
   type PostingAccount,
 } from "../domain/index.ts";
 import { transactionAuditValues, type HandOffDeps, type TransactionHandOff } from "./hand-off.ts";
-import type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
+import { isTableOnly, type NewStoredTransaction, type StoredTransaction } from "./stored.ts";
 import { CARRIED_TO_POSTED, manualFieldList, type ManualField } from "./manual-fields.ts";
 
 /**
@@ -443,7 +443,7 @@ export async function writeImport(
     }
   };
   const handOff = async (
-    action: "create" | "merge",
+    action: "create" | "merge" | "update",
     before: StoredTransaction | null,
     after: StoredTransaction,
   ) => {
@@ -535,10 +535,15 @@ export async function writeImport(
           found.mergedInto === null &&
           found.transfer === null &&
           (r.mergeInto !== undefined
-            ? found.source === "manual" &&
+            ? (r.sheetFingerprint != null
+                ? // IMP-04@main-flows FR 6: a table row onto a statement transaction no table is merged into yet.
+                  found.source === "imported" &&
+                  found.statementSource !== false &&
+                  found.sheetFingerprint == null &&
+                  found.bankStatus === undefined
+                : (found.source === "manual" && found.split === null) || isTableOnly(found)) &&
               found.status === "posted" &&
               !found.hidden &&
-              found.split === null &&
               found.amount.equals(r.amount)
             : r.reverts !== undefined
               ? // IMP-01 FR 16: only a «в обробці» one, posted, still with the amount the plan compared.
@@ -558,13 +563,18 @@ export async function writeImport(
         }
       }
       // FR 5: the manual one merged into this row, which takes its note, tags and «До розбору» state.
-      const manual = other !== null && r.mergeInto !== undefined ? other : null;
+      const ontoStatement = other !== null && r.mergeInto !== undefined && r.sheetFingerprint != null;
+      const manual = other !== null && r.mergeInto !== undefined && !ontoStatement ? other : null;
+      // IMP-04@main-flows FR 6: the table's transaction a statement row is merged with — its values go on to the row
+      // (fingerprint, split, note, tags) and are given back by «Роз'єднати»; they are not changes by hand.
+      const table = manual !== null && isTableOnly(manual) ? manual : null;
       // IMP-01 FR 16: the «в обробці» one this «Невдала» row reverses.
       const reversed = other !== null && r.reverts !== undefined ? other : null;
       // BUD-12 EC 3: the pending row the user split and the bank posted with another amount — its split goes on to the
       // posted row, marked «потребує перегляду» (as a change of the amount of a split does, BUD-01 FR 6); the row is in
       // «До розбору» like every imported one.
-      const replaced = other !== null && manual === null && reversed === null ? other : null;
+      const replaced =
+        other !== null && manual === null && reversed === null && !ontoStatement ? other : null;
       // IMP-01 FR 16, NFR-05: a «в обробці» one replaced by its completed row was in the lists already — the person's
       // text, note, tags and «Одноразова витрата» go on to the posted row (the amount and date are the bank's).
       const processing = replaced?.bankStatus === "processing" ? replaced : null;
@@ -581,7 +591,7 @@ export async function writeImport(
       const byHand = new Set(
         replaced
           ? (replaced.manualFields ?? []).filter((f) => CARRIED_TO_POSTED.includes(f))
-          : manual
+          : manual && !table
             ? [
                 ...(manual.note !== null ? (["note"] as const) : []),
                 ...(manual.tagIds.length > 0 ? (["tags"] as const) : []),
@@ -612,8 +622,9 @@ export async function writeImport(
         status: reversed ? "pending" : "posted",
         source: "imported",
         hidden: reversed !== null,
-        split,
+        split: table?.split ?? split,
         transfer: null,
+        // IMP-04@main-flows FR 6: the row of a table merged onto a statement transaction is written as its hidden twin.
         mergedInto: null,
         // IMP-01 FR 16: a replaced «в обробці» one was in the lists already — its note, tags and «Одноразова витрата» go on.
         note: kept("note") ? replaced!.note : ((manual ?? processing)?.note ?? null),
@@ -649,7 +660,7 @@ export async function writeImport(
         rate,
         valueDate,
         reference,
-        sheetFingerprint,
+        sheetFingerprint: table?.sheetFingerprint ?? sheetFingerprint,
         bankCategory: importedBankCategory(r.bankCategory ?? null),
         mcc: importedMcc(r.mcc ?? null),
         ...(fee !== null ? { bankFee: fee } : {}),
@@ -679,6 +690,36 @@ export async function writeImport(
           mergeVersion: after.version,
         });
         merges.push({ transactionId: row.id, duplicateId: manual.id, mergeVersion: after.version });
+      }
+      if (ontoStatement && other) {
+        // IMP-04@main-flows FR 6: the table's row is the hidden twin of the statement transaction, which stays and takes
+        // its fingerprint, split, note and tags (its own values are kept); no event of the twin is ever posted. The
+        // twin's category is carried by module categorization (`transactions.import-merged`).
+        const twin = await tx.update(householdId, {
+          ...row,
+          hidden: true,
+          mergedInto: other.id,
+          version: row.version + 1,
+        });
+        await handOff("create", null, twin);
+        const stays = await tx.update(householdId, {
+          ...other,
+          sheetFingerprint: r.sheetFingerprint!,
+          split: other.split ?? row.split,
+          note: other.note ?? row.note,
+          tagIds: [...new Set([...other.tagIds, ...row.tagIds])],
+          oneOff: other.oneOff || row.oneOff,
+          version: other.version + 1,
+        });
+        await handOff("update", other, stays);
+        await tx.publishImportMerged(householdId, {
+          transactionId: other.id,
+          duplicateId: row.id,
+          actorAccountId: input.actorId,
+          mergeVersion: twin.version,
+        });
+        merges.push({ transactionId: other.id, duplicateId: row.id, mergeVersion: twin.version });
+        continue;
       }
       // IMP-01 FR 16: a posted «в обробці» one has its journal event — it is merged (its event reversed) before the row's
       // own event, so the operation never counts twice; reversed by a «Невдала» row, its amount leaves the balance.

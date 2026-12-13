@@ -1,6 +1,7 @@
 import { transactionAuditValues, type HandOffDeps, type TransactionHandOff } from "./hand-off.ts";
 import { ImportBusy, ImportWriteRefused, type ImportWriteTx } from "./imported.ts";
 import type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
+import { sameSplit, withoutTableValues } from "./duplicates.ts";
 
 /**
  * «Відкотити» an applied import batch (IMP-04@PoC FR 8, AC7, EC4; IMP-16@PoC FR 1–5, FR 9; wave 2 row 44). Nothing is
@@ -103,7 +104,10 @@ export interface ImportRollbackTx extends Pick<
     limit: number,
   ): Promise<readonly (Omit<ImportRollbackResult, "first"> & { readonly batchId: string })[]>;
   /** The ids and accounts of the batch's rows (rolled back ones too), unlocked. */
-  batchRows(householdId: string, batchId: string): Promise<readonly { id: string; accountId: string }[]>;
+  batchRows(
+    householdId: string,
+    batchId: string,
+  ): Promise<readonly { id: string; accountId: string; mergedInto?: string | null }[]>;
   /** IMP-16 FR 6: the other sides of the transfers `ids` are sides of (their ids, not those of `ids`), unlocked. */
   transferCounterparts(householdId: string, ids: readonly string[]): Promise<readonly string[]>;
   /** IMP-16 FR 6: the transfer's record removed (its two sides already carry no link). */
@@ -141,13 +145,25 @@ export function changedAfterApply(
   mergedManual: StoredTransaction | null,
   categories: ReadonlyMap<string, RollbackCategory>,
 ): boolean {
-  if (row.split !== null) return true;
+  // IMP-04@main-flows FR 8: the split and the note of the table's twin merged on apply are not a change either.
+  if (row.split !== null && !sameSplit(row.split, mergedManual?.split ?? null)) return true;
   if ((row.note ?? null) !== (mergedManual?.note ?? null)) return true;
   const category = categories.get(row.id);
   if (category?.source !== "manual") return false;
   const carried = mergedManual ? categories.get(mergedManual.id) : undefined;
   return !(carried?.source === "manual" && carried.categoryId === category.categoryId);
 }
+
+/** The manual transaction, or the table's twin (the same fingerprint), merged into a row on apply (IMP-04 FR 5, FR 6). */
+export const mergedTwin = (
+  merged: readonly StoredTransaction[],
+  row: Pick<StoredTransaction, "sheetFingerprint"> | undefined,
+): StoredTransaction | null =>
+  merged.find(
+    (m) =>
+      m.source === "manual" ||
+      (m.sheetFingerprint != null && row !== undefined && m.sheetFingerprint === row.sheetFingerprint),
+  ) ?? null;
 
 const otherSide = (link: { outflowId: string; inflowId: string }, id: string) =>
   link.outflowId.toLowerCase() === id.toLowerCase() ? link.inflowId : link.outflowId;
@@ -174,8 +190,20 @@ export async function rollbackImport(
   const merged = await tx.mergedInto(householdId, [...batchIds]);
   const sides = await tx.transferCounterparts(householdId, [...batchIds]);
   const sideIds = new Set(sides.map((i) => i.toLowerCase()));
-  const locked = await tx.lockRows(householdId, [...new Set([...batchIds, ...merged, ...sides])].sort());
+  // IMP-04@main-flows FR 8: a row of the batch merged into a transaction of another batch (the table's twin of a
+  // statement row) — that one gives back what it took, so it is locked with the rest.
+  const targets = unlocked
+    .map((r) => r.mergedInto?.toLowerCase())
+    .filter((id): id is string => id !== undefined && !batchIds.has(id));
+  const locked = await tx.lockRows(
+    householdId,
+    [...new Set([...batchIds, ...merged, ...sides, ...targets])].sort(),
+  );
   const byId = new Map(locked.map((r) => [r.id.toLowerCase(), r]));
+  // A batch row merged into another one after the unlocked read: the target is not locked in order — try again.
+  for (const r of locked)
+    if (batchIds.has(r.id.toLowerCase()) && r.mergedInto !== null && !byId.has(r.mergedInto.toLowerCase()))
+      throw new ImportRollbackBusy();
   // A row merged into one of the batch's, or paired with one, after the unlocked read: not in the order of ids — try again.
   for (const id of [
     ...(await tx.mergedInto(householdId, [...batchIds])),
@@ -203,7 +231,11 @@ export async function rollbackImport(
 
   const rows = locked.filter((r) => batchIds.has(r.id.toLowerCase()) && !r.rolledBack);
   const into = (id: string) => locked.filter((m) => m.mergedInto?.toLowerCase() === id.toLowerCase());
-  const manualOf = (id: string) => into(id).find((m) => m.source === "manual") ?? null;
+  const manualOf = (id: string) =>
+    mergedTwin(
+      into(id),
+      locked.find((r) => r.id === id),
+    );
   const categories =
     input.mode === "all"
       ? new Map<string, RollbackCategory>()
@@ -247,6 +279,19 @@ export async function rollbackImport(
       version: current.version + 1,
     };
     const after = await tx.update(householdId, next);
+    // The statement transaction this row was merged into gives back the fingerprint, split, note and tags it took.
+    const target = current.mergedInto !== null ? byId.get(current.mergedInto.toLowerCase()) : undefined;
+    if (
+      target &&
+      !batchIds.has(target.id.toLowerCase()) &&
+      target.sheetFingerprint === current.sheetFingerprint
+    ) {
+      const stripped = await tx.update(householdId, {
+        ...withoutTableValues(target, current),
+        version: target.version + 1,
+      });
+      await handOff("update", target, stripped);
+    }
     await tx.markRolledBack(householdId, row.id, at);
     await handOff("rollback", current, after, [
       { field: "rolledBack", before: null, after: input.batchId, sensitive: false },
@@ -387,8 +432,7 @@ export async function previewRollback(
     householdId,
     rows.flatMap((r) => [r.id, ...into(r.id).map((m) => m.id)]),
   );
-  const isChanged = (r: RollbackRow) =>
-    changedAfterApply(r, into(r.id).find((m) => m.source === "manual") ?? null, categories);
+  const isChanged = (r: RollbackRow) => changedAfterApply(r, mergedTwin(into(r.id), r), categories);
   // The same rule as `rollbackImport`: a pair inside the batch goes as one (kept whole when a side was changed); a
   // transfer whose other side cannot be found stays; any other row is its own.
   const inPair = (r: RollbackRow) => {

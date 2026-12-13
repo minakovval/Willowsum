@@ -74,7 +74,10 @@ interface Row {
 export const IMPORT_CANDIDATES_SQL = `SELECT t.id, t.account_id, t.amount::text AS amount, t.currency, t.occurred_on::text AS occurred_on,
           COALESCE(t.bank_description, t.description) AS description, t.balance_after::text AS balance_after,
           t.status, t.source, t.import_batch_id, t.hidden, t.bank_status, t.sheet_fingerprint, t.manual_fields,
-          (t.source = 'imported' AND (t.sheet_fingerprint IS NULL OR t.bank_reference IS NOT NULL)) AS statement_source,
+          (t.source = 'imported' AND (t.sheet_fingerprint IS NULL OR t.bank_reference IS NOT NULL
+             OR EXISTS (SELECT 1 FROM transactions twin
+                         WHERE twin.household_id = t.household_id AND twin.merged_into = t.id
+                           AND twin.sheet_fingerprint = t.sheet_fingerprint))) AS statement_source,
           t.transfer_id IS NOT NULL AS transfer, t.merged_into IS NOT NULL AS merged,
           EXISTS (SELECT 1 FROM transactions m
                    WHERE m.household_id = t.household_id AND m.merged_into = t.id) AS matched

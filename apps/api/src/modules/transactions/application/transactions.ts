@@ -82,6 +82,11 @@ export interface TransactionsTx {
    */
   lockDuplicates(householdId: string): Promise<void>;
   /**
+   * IMP-04@main-flows FR 4: another row of the space (not `exceptId`) already stands for the table row `fingerprint`
+   * (a row of a rolled-back batch does not).
+   */
+  fingerprintHeld(householdId: string, fingerprint: string, exceptId: string): Promise<boolean>;
+  /**
    * FIN-01@PoC EC4, FIN-12@PoC FR 7, FR 8 (wave 2 row 198): the money lock of the accounts `accountIds` (module accounts'
    * `lockAccounts`, the one its closing, «Оновити залишок» and wallet removal take), until the transaction ends. Taken
    * after the rows' locks, all the change's accounts at once, before their state is read from `AccountDirectory`, so a
