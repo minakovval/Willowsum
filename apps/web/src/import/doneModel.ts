@@ -1,0 +1,64 @@
+import type { CreatedAccounts, CreatedCategories, DoubtfulProposals, SpaceAccounts } from "./doneApi.ts";
+import type { FollowUp } from "./resultApi.ts";
+
+/**
+ * IMP-08@main-flows FR 14 (G17): the pure part of the step «Готово» — the figures of the four tiles and the items of
+ * «Лишилось вирішити». Whole-number counts only; no money is added up.
+ */
+
+export type SpaceAccount = SpaceAccounts[number];
+
+/** An account of this import with the figures of the space's list (a closed or hidden one is not in it: it is left out). */
+export interface MadeAccount {
+  readonly id: string;
+  readonly account: SpaceAccount;
+  /** The file's name for the account: what the import called it. */
+  readonly fileName: string;
+}
+
+export const madeAccounts = (created: CreatedAccounts, space: SpaceAccounts): MadeAccount[] => {
+  const byId = new Map(space.map((a) => [a.id, a]));
+  return created.flatMap((c) => {
+    const account = byId.get(c.accountId);
+    return account ? [{ id: c.accountId, account, fileName: c.account }] : [];
+  });
+};
+
+/** The balance of every currency is zero: no opening balance was given (the API has no flag for it; `null` is not offered). */
+export const lacksBalance = (a: SpaceAccount): boolean =>
+  a.currencies.every((c) => /^[-+]?0*(\.0*)?$/.test(c.amount.amount));
+
+/** Categories this import made: how many, and how many of them started a new group (`groupMade`, counted once per group). */
+export const categoryFigures = (created: CreatedCategories): { categories: number; newGroups: number } => ({
+  categories: created.length,
+  newGroups: new Set(created.filter((c) => c.groupMade).map((c) => c.groupId)).size,
+});
+
+/** The pairs the apply stored as doubtful (`reason`), and those left to confirm — the batch's proposals without one. */
+export const pairFigures = (
+  followUp: FollowUp,
+  proposals: DoubtfulProposals | null,
+): { toConfirm: number; more: boolean; doubtful: number } => {
+  const doubtful = proposals ? proposals.items.filter((i) => i.reason !== undefined).length : 0;
+  return {
+    toConfirm: Math.max(followUp.transferProposals.count - doubtful, 0),
+    more: followUp.transferProposals.more,
+    doubtful,
+  };
+};
+
+/** The items of the list in the recommended order (IMP-08@main-flows FR 14); an item is in the list while it has a count. */
+export const ITEM_ORDER = ["pairs", "doubtful", "balances", "uncategorized"] as const;
+export type ItemId = (typeof ITEM_ORDER)[number];
+export type ItemCounts = Readonly<Record<ItemId, number>>;
+
+/** Items the import gave: with a count now, or seen with one earlier on this visit (then they are «вирішено»). */
+export function listedItems(counts: ItemCounts, seen: ReadonlySet<ItemId>): { id: ItemId; done: boolean }[] {
+  return ITEM_ORDER.filter((id) => counts[id] > 0 || seen.has(id)).map((id) => ({
+    id,
+    done: counts[id] === 0,
+  }));
+}
+
+/** How many items are left (the banner on «Транзакції» shows while this is above zero). */
+export const itemsLeft = (counts: ItemCounts): number => ITEM_ORDER.filter((id) => counts[id] > 0).length;

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nProvider } from "@willowsum/i18n";
+import { HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, renderAt, resetAuthState, SUPPORT_ID, type Call, type Reply } from "../auth/testing.tsx";
@@ -49,6 +50,11 @@ function api(over: Handlers = {}) {
       body: result(failed, failed ? 0 : 2),
     }),
     [`GET /v1/import/batches/${BATCH}/rollback`]: () => ({ status: 200, body: { batch, rollback: null } }),
+    // IMP-08@main-flows FR 14 (G17): the step «Готово» also reads what the import made and what is doubtful.
+    [`GET /v1/import/batches/${BATCH}/created-accounts`]: () => ({ status: 200, body: { accounts: [] } }),
+    [`GET /v1/import/batches/${BATCH}/created-categories`]: () => ({ status: 200, body: { categories: [] } }),
+    "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }),
+    "GET /v1/accounts": () => ({ status: 200, body: { items: [], nextCursor: null } }),
     [`POST /v1/import/batches/${BATCH}/pairing`]: () => {
       failed = false;
       return { status: 200, body: { pairingFailed: false } };
@@ -75,8 +81,7 @@ describe("IMP-03@PoC AC12: the result after a failed pairing", () => {
     expect(banner.textContent).toContain("Транзакції імпортовано й збережено.");
     expect(within(banner).getByRole("button", { name: "Шукати пари знову" })).toBeTruthy();
     // The apply is kept: its tile is shown as for any applied batch.
-    const tiles = screen.getByRole("list", { name: "Підсумок імпорту" });
-    expect(within(tiles).getByText("Створено").parentElement!.textContent).toContain("12");
+    expect(screen.getByRole("region", { name: /^Транзакцій записано: 1[0-9]/ })).toBeTruthy();
     expect(posts(calls)).toEqual([]);
   });
 
@@ -84,7 +89,7 @@ describe("IMP-03@PoC AC12: the result after a failed pairing", () => {
     const { client, calls } = api();
     renderAt(at, client);
     fireEvent.click(await screen.findByRole("button", { name: "Шукати пари знову" }));
-    expect(await screen.findByText("2 пари переказів знайдено")).toBeTruthy();
+    expect(await screen.findByText("2 пари")).toBeTruthy();
     expect(screen.queryByText(/Пошук пар переказів після імпорту не вдався/)).toBeNull();
     expect(posts(calls).map((c) => c.path)).toEqual([`/v1/import/batches/${BATCH}/pairing`]);
     // The result was read twice: on opening and after the search.
@@ -134,7 +139,7 @@ describe("IMP-03@PoC AC12: the result after a failed pairing", () => {
       [`GET /v1/import/batches/${BATCH}/result`]: () => ({ status: 200, body: result(false, 1) }),
     });
     renderAt(at, client);
-    expect(await screen.findByText("1 пара переказів знайдено")).toBeTruthy();
+    expect(await screen.findByText("1 пара")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Шукати пари знову" })).toBeNull();
   });
 
@@ -143,7 +148,9 @@ describe("IMP-03@PoC AC12: the result after a failed pairing", () => {
     render(
       <I18nProvider initialLocale="en">
         <AuthApiProvider value={client}>
-          <ResultStep batchId={BATCH} />
+          <HideAmountsProvider initialHidden={false}>
+            <ResultStep batchId={BATCH} />
+          </HideAmountsProvider>
         </AuthApiProvider>
       </I18nProvider>,
     );

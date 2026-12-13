@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { formatNumber, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
 import { Button, EmptyState, ErrorState, Icon, Skeleton, Stepper } from "@willowsum/ui";
 import type { IconName } from "@willowsum/ui";
@@ -7,8 +7,11 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import { canRollback, plural, tilesOf, whenText, type RefusedRow } from "./resultModel.ts";
 import type { BatchResult, RollbackMode, RolledBack } from "./resultApi.ts";
 import { RollbackDialog, codeOf } from "./RollbackDialog.tsx";
+import { DoneSummary, ITEM_TITLE_KEY, nextPath } from "./DoneSummary.tsx";
+import { ITEM_ORDER } from "./doneModel.ts";
+import { useDone } from "./useDone.ts";
 import { useErrorFiles } from "./useErrorFiles.ts";
-import { useResultStep, type ResultView } from "./useResultStep.ts";
+import { useResultStep, useRollbackCounts, type ResultView } from "./useResultStep.ts";
 import type { Failure } from "./useReviewStep.ts";
 import { PAGE } from "./reviewApi.ts";
 import "./import.css";
@@ -292,15 +295,33 @@ function Done({
   const pending = result.rollback?.reversalsPending ?? 0;
   const tiles = tilesOf(result.result.counts);
   const files = plural(t, locale, "importResult.files", batch.files.accepted, num(batch.files.accepted));
+  const done = useDone(batchId, gone ? null : followUp);
+  const left = ITEM_ORDER.filter((id) => done.counts[id] > 0);
+  // IMP-08@main-flows FR 14, ПВ-25: once the list is done, «Готово» of this import is not opened again by its address.
+  const finished =
+    already &&
+    !gone &&
+    !done.loading &&
+    done.data !== null &&
+    done.seen.size === 0 &&
+    !followUp?.pairingFailed;
+  useEffect(() => {
+    if (finished) window.location.replace(hrefFor(TRANSACTIONS.path));
+  }, [finished]);
 
   return (
     <>
       <h2 className="imp-review-title">
-        {gone
-          ? t(pending > 0 ? "importResult.rollingBack.title" : "importResult.rolledBack.title")
-          : t("importResult.title")}
+        {gone ? (
+          t(pending > 0 ? "importResult.rollingBack.title" : "importResult.rolledBack.title")
+        ) : (
+          <>
+            <span aria-hidden="true">✓ </span>
+            {t("importDone.title")}
+          </>
+        )}
       </h2>
-      <p className="imp-intro imp-result-sub">{files}</p>
+      <p className="imp-intro imp-result-sub">{gone ? files : `${t("importDone.intro")} ${files}`}</p>
       {already && !gone ? (
         <p className="imp-banner imp-banner-ok" role="status">
           <Icon name="check" size={16} />
@@ -312,12 +333,12 @@ function Done({
         <RolledBackNote rolledBack={shown} pending={pending} onRefresh={onRefresh} />
       ) : (
         <>
-          <ul className="imp-result-tiles" aria-label={t("importResult.counts.label")}>
+          <DoneSummary result={result} done={done} />
+          <ul className="imp-result-tiles imp-done-extra" aria-label={t("importResult.counts.label")}>
             {(
               [
-                ["importResult.tile.created", tiles.created],
-                ["importResult.tile.replaced", tiles.replaced],
-                ["importResult.tile.skipped", tiles.skipped],
+                ...(tiles.replaced > 0 ? ([["importResult.tile.replaced", tiles.replaced]] as const) : []),
+                ...(tiles.skipped > 0 ? ([["importResult.tile.skipped", tiles.skipped]] as const) : []),
                 ...(tiles.failed > 0 ? ([["importResult.tile.failed", tiles.failed]] as const) : []),
                 ...(tiles.reverted > 0 ? ([["importResult.tile.reverted", tiles.reverted]] as const) : []),
               ] as const
@@ -333,65 +354,19 @@ function Done({
 
           {followUp?.pairingFailed ? <PairingFailed pairing={pairing} /> : null}
 
-          {followUp ? (
+          {followUp && followUp.cardPaymentTransfers > 0 ? (
             <section className="imp-result-follow" aria-label={t("importResult.follow.label")}>
               <FollowLine
-                icon="transactions"
-                text={
-                  followUp.transferProposals.more
-                    ? t("importResult.pairs.more", { count: num(followUp.transferProposals.count) })
-                    : plural(
-                        t,
-                        locale,
-                        "importResult.pairs",
-                        followUp.transferProposals.count,
-                        num(followUp.transferProposals.count),
-                      )
-                }
-                action={
-                  followUp.transferProposals.count > 0
-                    ? {
-                        label: t("importResult.pairs.link", {
-                          count: `${num(followUp.transferProposals.count)}${followUp.transferProposals.more ? "+" : ""}`,
-                        }),
-                        href: hrefFor(`${TRANSACTIONS.path}/pairs`),
-                        primary: false,
-                      }
-                    : null
-                }
-              />
-              <FollowLine
-                icon="tag"
+                icon="card"
                 text={plural(
                   t,
                   locale,
-                  "importResult.uncategorized",
-                  followUp.uncategorized,
-                  num(followUp.uncategorized),
+                  "importResult.cardTransfers",
+                  followUp.cardPaymentTransfers,
+                  num(followUp.cardPaymentTransfers),
                 )}
-                action={
-                  followUp.uncategorized > 0
-                    ? {
-                        label: t("importResult.uncategorized.link"),
-                        href: hrefFor(`${TRANSACTIONS.path}/review`),
-                        primary: true,
-                      }
-                    : null
-                }
+                action={null}
               />
-              {followUp.cardPaymentTransfers > 0 ? (
-                <FollowLine
-                  icon="card"
-                  text={plural(
-                    t,
-                    locale,
-                    "importResult.cardTransfers",
-                    followUp.cardPaymentTransfers,
-                    num(followUp.cardPaymentTransfers),
-                  )}
-                  action={null}
-                />
-              ) : null}
             </section>
           ) : null}
 
@@ -406,13 +381,26 @@ function Done({
       )}
 
       <footer className="imp-footer">
+        {gone ? null : <p className="imp-note imp-done-status">{t("importDone.status")}</p>}
         <span className="imp-spacer" />
         <Button label={t("importResult.again")} href={hrefFor("/import")} />
         <Button
           label={t("importResult.toTransactions")}
-          variant="primary"
+          variant={left.length > 0 && !gone ? "secondary" : "primary"}
           href={hrefFor(TRANSACTIONS.path)}
         />
+        {left[0] && !gone ? (
+          <Button
+            label={t("importDone.next", {
+              item: t(ITEM_TITLE_KEY[left[0]], { count: num(done.counts[left[0]]) }).toLocaleLowerCase(
+                locale,
+              ),
+              count: num(done.counts[left[0]]),
+            })}
+            variant="primary"
+            onClick={() => window.location.assign(hrefFor(nextPath(left[0]!, done)))}
+          />
+        ) : null}
       </footer>
     </>
   );
@@ -607,6 +595,22 @@ function RollbackLine({
   const [now] = useState(() => Date.now());
   const [open, setOpen] = useState(false);
   const { batch } = result;
+  const counts = useRollbackCounts(batch.id);
+  const { load } = counts;
+  useEffect(() => {
+    if (batch.state === "applied") load();
+  }, [batch.state, load]);
+  const num = (n: number) => formatNumber(locale, String(n));
+  // IMP-08@main-flows FR 14: the line says what disappears — the numbers of «Залишити змінені вручну» on (the default).
+  const gone =
+    counts.view.kind === "ready" && counts.view.counts.removal
+      ? {
+          transactions: num(counts.view.counts.transactions),
+          accounts: num(counts.view.counts.removal.keepChanged.accounts.remove.length),
+          categories: num(counts.view.counts.removal.keepChanged.categories.remove.length),
+          groups: num(counts.view.counts.removal.keepChanged.groups.remove.length),
+        }
+      : null;
   if (batch.state !== "applied") return null;
   if (!canRollback(batch, now))
     return (
@@ -618,11 +622,11 @@ function RollbackLine({
     <div className="imp-result-rollback">
       <Icon name="info" size={16} />
       <span>
-        {t("importResult.rollback.note")}{" "}
-        {t("importResult.rollback.until", { date: whenText(locale, batch.rollbackUntil!) })}
+        {t("importDone.cancel.until", { date: whenText(locale, batch.rollbackUntil!) })}{" "}
+        {gone ? t("importDone.cancel.vanish", gone) : null} {t("importDone.cancel.manual")}
       </span>
       <Button
-        label={t("importResult.rollback.action")}
+        label={t("importDone.cancel.action")}
         onClick={() => {
           onOpen();
           setOpen(true);
@@ -635,6 +639,7 @@ function RollbackLine({
         failure={failure}
         onClose={() => setOpen(false)}
         onRollback={onRollback}
+        cancel={{ appliedAt: result.appliedAt, until: batch.rollbackUntil! }}
       />
     </div>
   );

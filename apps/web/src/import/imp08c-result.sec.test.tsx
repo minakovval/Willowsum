@@ -81,6 +81,11 @@ const applied = (first = true) => ({
 
 type Handlers = Record<string, (c: Call, u: URL) => Reply | Promise<Reply>>;
 /** A batch that is parsed and reviewed (not applied yet); `over` replaces any route. */
+const SIDE = {
+  accounts: { keep: [], remove: [] },
+  categories: { keep: [], remove: [] },
+  groups: { keep: [], remove: [] },
+};
 function api(over: Handlers = {}, state = "needs-review") {
   return fakeApi({
     [`GET /v1/import/batches/${BATCH}`]: () => ({ status: 200, body: detail(state) }),
@@ -88,8 +93,22 @@ function api(over: Handlers = {}, state = "needs-review") {
     [`GET /v1/import/batches/${BATCH}/result`]: () => ({ status: 200, body: resultOf() }),
     [`GET /v1/import/batches/${BATCH}/rollback`]: () => ({
       status: 200,
-      body: { batch: batchOf("applied"), rollback: { transactions: 9, changed: 1, transfers: 0 } },
+      body: {
+        batch: batchOf("applied"),
+        rollback: {
+          transactions: 9,
+          changed: 1,
+          transfers: 0,
+          pairs: 0,
+          removal: { keepChanged: SIDE, all: SIDE },
+        },
+      },
     }),
+    // IMP-08@main-flows FR 14 (G17): the step «Готово» also reads what the import made and what is doubtful.
+    [`GET /v1/import/batches/${BATCH}/created-accounts`]: () => ({ status: 200, body: { accounts: [] } }),
+    [`GET /v1/import/batches/${BATCH}/created-categories`]: () => ({ status: 200, body: { categories: [] } }),
+    "GET /v1/duplicate-proposals": () => ({ status: 200, body: { count: 0, items: [] } }),
+    "GET /v1/accounts": () => ({ status: 200, body: { items: [], nextCursor: null } }),
     ...over,
   });
 }
@@ -133,7 +152,7 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
     a.unmount();
     renderAt(at, client, { strict: true });
     release({ status: 200, body: applied() });
-    expect(await screen.findByRole("heading", { name: "Імпорт завершено" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
@@ -147,7 +166,7 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
       }),
     });
     const a = renderAt(at, client, { strict: true });
-    await screen.findByRole("heading", { name: "Імпорт завершено" });
+    await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
     a.unmount();
     renderAt(at, client, { strict: true });
     await screen.findByText(/Партію вже застосовано/);
@@ -159,17 +178,17 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
     const gate = new Promise<Reply>((r) => (release = r));
     const { client, calls } = api({ [`POST /v1/import/batches/${BATCH}/rollback`]: () => gate });
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Імпорт завершено" });
-    fireEvent.click(screen.getByRole("button", { name: "Відкотити партію" }));
+    await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     let dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Залишити змінені вручну" }));
-    fireEvent.click(within(dialog).getByRole("button", { name: /Скасувати|Залишити/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: /Не скасовувати/ }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(posts(calls, "/rollback")).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Відкотити партію" }));
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     dialog = await screen.findByRole("dialog");
     await within(dialog).findByText(/Буде відкочено транзакцій/);
-    const ok = within(dialog).getByRole("button", { name: "Відкотити" });
+    const ok = within(dialog).getByRole("button", { name: "Скасувати імпорт" });
     fireEvent.click(ok);
     fireEvent.click(ok);
     await waitFor(() => expect(posts(calls, "/rollback")).toHaveLength(1));
@@ -186,8 +205,8 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
       }),
     });
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Імпорт завершено" });
-    expect(screen.queryByRole("button", { name: "Відкотити партію" })).toBeNull();
+    await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+    expect(screen.queryByRole("button", { name: "Скасувати імпорт" })).toBeNull();
   });
 
   it("P5 refused rows: issue codes and file names are text, never markup; an unknown file id is not looked up elsewhere", async () => {
@@ -211,7 +230,7 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
     await screen.findByRole("heading", { name: "Застосувати партію?" });
     expect(posts(calls, "/apply")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Застосувати" }));
-    expect(await screen.findByRole("heading", { name: "Імпорт завершено" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
@@ -226,7 +245,7 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
       "applied",
     );
     renderAt(at, client);
-    expect(await screen.findByRole("heading", { name: "Імпорт завершено" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
@@ -242,7 +261,7 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
     await waitFor(() => expect(posts(calls, "/apply")).toHaveLength(2));
     await screen.findByRole("heading", { name: "Застосовуємо партію…" });
     release({ status: 200, body: applied() });
-    expect(await screen.findByRole("heading", { name: "Імпорт завершено" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeTruthy();
     expect(posts(calls, "/apply")).toHaveLength(2);
   });
 
@@ -269,11 +288,11 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
       }),
     });
     renderAt(at, client);
-    await screen.findByRole("heading", { name: "Імпорт завершено" });
-    fireEvent.click(screen.getByRole("button", { name: "Відкотити партію" }));
+    await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByText(/Буде відкочено транзакцій/);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Відкотити" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати імпорт" }));
     await screen.findByRole("heading", { name: "Партію відкочено" });
     const link = within(screen.getByRole("list", { name: "Залишені змінені транзакції" })).getByRole("link");
     expect(link.getAttribute("href")).toContain(K);
@@ -326,7 +345,7 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
     fireEvent.click(b);
     await screen.findByRole("heading", { name: "Застосовуємо партію…" });
     release({ status: 200, body: applied() });
-    await screen.findByRole("heading", { name: "Імпорт завершено" });
+    await screen.findByRole("heading", { name: "Записано · Ваші дані в Willowsum" });
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 });

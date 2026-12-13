@@ -923,3 +923,56 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/*
+ * IMP-08@main-flows FR 14 (G17): the step «Готово» — the row of tiles, the list «Лишилось вирішити», the muted counts the
+ * tiles do not carry, the status line and the two blocks of the cancel dialog. Long names wrap; nothing scrolls sideways.
+ */
+.imp-done-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  margin-block-start: var(--ws-space-5);
+}
+
+.imp-done-extra {
+  margin-block-start: var(--ws-space-4);
+  color: var(--ws-ink-muted);
+}
+
+.imp-done-extra .imp-result-tile {
+  flex: 0 1 auto;
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-1) var(--ws-space-3);
+  background: transparent;
+}
+
+.imp-done-extra .imp-result-tile-n {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.imp-done-status {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.imp-cancel-blocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--ws-space-5);
+  margin-block-start: var(--ws-space-4);
+}
+
+.imp-cancel-blocks section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.imp-cancel-blocks ul {
+  margin: 0;
+  padding-inline-start: var(--ws-space-5);
+}
