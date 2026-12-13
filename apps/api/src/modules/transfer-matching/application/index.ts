@@ -9,3 +9,4 @@ export * from "./holds.ts";
 export * from "./confirmed-pairs.ts";
 export * from "./pair-release.ts";
 export * from "./manual-sides.ts";
+export * from "./table-transfers.ts";
