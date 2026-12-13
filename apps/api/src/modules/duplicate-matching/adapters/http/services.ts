@@ -16,7 +16,7 @@ export interface DuplicateMatchingServices {
   readonly sheetDeps?: SheetPlanDeps;
   /**
    * FIN-03@main-flows FR 5: whether a batch (`?batchId=`) is one of the space's; module import-sessions' directory. A
-   * batch of another space — not found, as one that does not exist. Absent — the batch is not checked (tests of the read).
+   * batch of another space — not found, as one that does not exist. Absent — a `?batchId=` is not found (fail closed).
    */
   readonly batches?: { known(householdId: string, batchId: string): Promise<boolean> };
 }

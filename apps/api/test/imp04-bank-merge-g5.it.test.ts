@@ -27,6 +27,7 @@ import {
   createTransactionsServices,
   createTransferCandidates,
 } from "../src/modules/transactions/index.ts";
+import { createImportBatchDirectory } from "../src/modules/import-sessions/index.ts";
 import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
 import {
   createDuplicateCheck,
@@ -169,6 +170,16 @@ async function imported(
   return rows[0]!.id;
 }
 
+/** An import-sessions batch of the space (as sec638-dedup-isolation writes one), so `?batchId=` names a real batch. */
+async function importBatch(space: Space): Promise<string> {
+  const batchId = randomUUID();
+  await db.owner.query(
+    `INSERT INTO import_sessions.batches (household_id, id, state, created_by) VALUES ($1, $2, 'parsed', $3)`,
+    [space.householdId, batchId, space.accountId],
+  );
+  return batchId;
+}
+
 const money = (amount: string) => ({ amount, currency: "EUR" });
 const mergePlan = (space: Space, body: unknown, principal: Principal = {}) =>
   call(space, "POST", "/v1/import/bank-merge-plan", body, principal);
@@ -240,6 +251,8 @@ beforeAll(async () => {
         duplicateMatching: createDuplicateMatchingServices(
           { candidates: createDuplicateCandidates(db.databases.for("transactions")) },
           { importCandidates: createImportCandidates(db.databases.for("transactions")) },
+          // FIN-03@main-flows FR 5: `?batchId=` must be a batch of the space — wired as main.ts does.
+          createImportBatchDirectory(db.databases.for("import-sessions")),
         ),
         transferMatching: createTransferMatchingServices({
           candidates: createTransferCandidates(db.databases.for("transactions")),
@@ -449,7 +462,7 @@ describe("G5 one doubtful pair in two places", () => {
   it("FIN-03@main-flows FR 5: the pair of an import batch is listed for the batch, and «Не дубль» in «До розбору» closes it there too", async () => {
     const space = await newSpace();
     const a = await createAccount(space);
-    const batchId = randomUUID();
+    const batchId = await importBatch(space);
     const manual = await call(space, "POST", "/v1/transactions", {
       accountId: a,
       amount: money("-9.99"),
@@ -461,7 +474,10 @@ describe("G5 one doubtful pair in two places", () => {
       (await call(space, "GET", `/v1/duplicate-proposals${query}`)).json() as { count: number };
     expect((await listed()).count).toBe(1);
     expect((await listed(`?batchId=${batchId}`)).count).toBe(1);
-    expect((await listed(`?batchId=${randomUUID()}`)).count).toBe(0);
+    // FIN-03@main-flows FR 5: a batch that does not exist is «not found».
+    expect((await call(space, "GET", `/v1/duplicate-proposals?batchId=${randomUUID()}`)).statusCode).toBe(
+      404,
+    );
     const closed = await call(space, "POST", `/v1/transactions/${manual.json().id}/not-duplicate`, {
       counterpartId: bank,
     });
@@ -474,7 +490,7 @@ describe("G5 one doubtful pair in two places", () => {
     const mine = await newSpace();
     const theirs = await newSpace();
     const b = await createAccount(theirs);
-    const batchId = randomUUID();
+    const batchId = await importBatch(theirs);
     await call(theirs, "POST", "/v1/transactions", {
       accountId: b,
       amount: money("-9.99"),
@@ -482,10 +498,8 @@ describe("G5 one doubtful pair in two places", () => {
       counterparty: "Spotify",
     });
     await imported(theirs, b, "-9.99", "2025-10-05", { batchId });
-    expect(
-      ((await call(mine, "GET", `/v1/duplicate-proposals?batchId=${batchId}`)).json() as { count: number })
-        .count,
-    ).toBe(0);
+    // FIN-03@main-flows FR 5: another space's batch is «not found», as one that does not exist.
+    expect((await call(mine, "GET", `/v1/duplicate-proposals?batchId=${batchId}`)).statusCode).toBe(404);
     expect(
       (
         await call(theirs, "GET", `/v1/duplicate-proposals?batchId=${batchId}`, undefined, {

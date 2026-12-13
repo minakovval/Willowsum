@@ -26,6 +26,7 @@ import {
   createDuplicateCandidates,
   createImportCandidates,
   createImportedTransactions,
+  createTransactionsErasure,
   createTransactionsServices,
 } from "../src/modules/transactions/index.ts";
 import {
@@ -38,6 +39,7 @@ import { createCategoryDirectory } from "../src/modules/categories/index.ts";
 import { createFxRates, officialDatedRates } from "../src/modules/fx-rates/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { createBatchBeside } from "./legacy-batches.ts";
+import { leakText } from "./leak-text.ts";
 import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { workerQueues } from "../src/wiring.ts";
@@ -631,5 +633,188 @@ describe("G5 part 3 the criteria that hold on the code of parts 1–2", () => {
     expect(again.json().rows).toEqual([{ row: 1, kind: "unchanged", of: bank.id }]);
     expect(again.json().counts).toMatchObject({ unchanged: 1, new: 0, changed: 0 });
     expect((await rows(space.householdId)).length).toBe(count);
+  });
+});
+
+/** PR #1704 security review: the properties of the new table and the batch counter, each with the guard it kills. */
+describe("PR #1704 security: doubtful_pairs isolation, policy, money and the batch's 404", () => {
+  it("IMP-04@main-flows AC12: the stored amount difference is exactly the second's amount minus the first's (sign kept, numeric column, no float)", async () => {
+    const space = await newSpace();
+    const table = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const res = await call(space, "GET", `/v1/duplicate-proposals?batchId=${batch.batchId}`);
+    const item = (
+      res.json() as {
+        items: {
+          first: { transactionId: string; amount: { amount: string } };
+          second: { transactionId: string; amount: { amount: string } };
+          amountDifference: { amount: string; currency: string };
+        }[];
+      }
+    ).items[0]!;
+    expect([item.first.transactionId, item.second.transactionId]).toContain(table);
+    const expected = new Decimal(item.second.amount.amount).minus(item.first.amount.amount);
+    expect(new Decimal(item.amountDifference.amount).equals(expected)).toBe(true);
+    expect(item.amountDifference.currency).toBe("EUR");
+    const { rows: type } = await db.owner.query<{ t: string }>(
+      `SELECT format_type(a.atttypid, a.atttypmod) AS t FROM pg_attribute a
+        WHERE a.attrelid = 'transactions.doubtful_pairs'::regclass AND a.attname = 'amount_difference'`,
+    );
+    expect(type[0]!.t).toBe("numeric(38,18)");
+  });
+
+  it("ARC-03 FR 2: doubtful_pairs has row security enabled and forced with the one household policy (USING and WITH CHECK on household_id)", async () => {
+    const { rows: found } = await db.owner.query<{
+      rls: boolean;
+      forced: boolean;
+      name: string;
+      cmd: string;
+      permissive: boolean;
+      using: string;
+      check: string;
+    }>(
+      `SELECT c.relrowsecurity AS rls, c.relforcerowsecurity AS forced, p.polname AS name, p.polcmd::text AS cmd,
+              p.polpermissive AS permissive, pg_get_expr(p.polqual, p.polrelid) AS using,
+              pg_get_expr(p.polwithcheck, p.polrelid) AS check
+         FROM pg_class c JOIN pg_policy p ON p.polrelid = c.oid
+        WHERE c.oid = 'transactions.doubtful_pairs'::regclass`,
+    );
+    expect(found).toHaveLength(1);
+    const p = found[0]!;
+    expect(p).toMatchObject({
+      rls: true,
+      forced: true,
+      name: "household_isolation",
+      cmd: "*",
+      permissive: true,
+    });
+    for (const expr of [p.using, p.check])
+      expect(expr).toMatch(/household_id = \(\s*SELECT platform_context\.current_household\(\)/);
+  });
+
+  it("ARC-03 FR 2: the module role in one space reads no doubtful pair of another and cannot write one under the other's household_id", async () => {
+    const mine = await newSpace();
+    const theirs = await newSpace();
+    await tableRow(theirs, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const batch = await parsedBatch(theirs, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    expect((await apply(theirs, batch.batchId)).statusCode).toBe(200);
+    expect(await storedPairs(theirs)).toBe(1);
+    const tx = db.databases.for("transactions");
+    const seen = await tx.inHousehold(mine.householdId, async (q) => {
+      const { rows: r } = await q.query<{ n: number }>(`SELECT count(*)::int AS n FROM doubtful_pairs`);
+      return r[0]!.n;
+    });
+    expect(seen).toBe(0);
+    const { rows: pair } = await db.owner.query<{ first_id: string; second_id: string }>(
+      `SELECT first_id, second_id FROM transactions.doubtful_pairs WHERE household_id = $1`,
+      [theirs.householdId],
+    );
+    const write = tx.inHousehold(mine.householdId, (q) =>
+      q.query(
+        `INSERT INTO doubtful_pairs (household_id, first_id, second_id, reason, import_batch_id)
+         VALUES ($1, $2, $3, 'date', $4)`,
+        [theirs.householdId, pair[0]!.first_id, pair[0]!.second_id, randomUUID()],
+      ),
+    );
+    await expect(write).rejects.toMatchObject({ code: "42501" });
+    const touched = await tx.inHousehold(
+      mine.householdId,
+      async (q) =>
+        (await q.query(`DELETE FROM doubtful_pairs WHERE household_id = $1`, [theirs.householdId])).rowCount,
+    );
+    expect(touched).toBe(0);
+    expect(await storedPairs(theirs)).toBe(1);
+  });
+
+  it("FIN-03@main-flows FR 5: another space's batch and an unknown batch give the same 404 body; a scoped member gets 404 without a batch too", async () => {
+    const mine = await newSpace();
+    const theirs = await newSpace();
+    await tableRow(theirs, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const batch = await parsedBatch(theirs, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    expect((await apply(theirs, batch.batchId)).statusCode).toBe(200);
+    const other = await call(mine, "GET", `/v1/duplicate-proposals?batchId=${batch.batchId}`);
+    const unknown = await call(mine, "GET", `/v1/duplicate-proposals?batchId=${randomUUID()}`);
+    expect([other.statusCode, unknown.statusCode]).toEqual([404, 404]);
+    const strip = (b: string) => {
+      const j = JSON.parse(b) as Record<string, unknown>;
+      delete j.instance;
+      delete j.traceId;
+      delete j.requestId;
+      delete j.supportId;
+      return j;
+    };
+    expect(strip(other.body)).toEqual(strip(unknown.body));
+    const scoped = await call(theirs, "GET", "/v1/duplicate-proposals", undefined, {
+      role: "editor",
+      scoped: true,
+    });
+    expect(scoped.statusCode).toBe(404);
+    expect(leakText(scoped.body)).not.toContain(batch.batchId);
+  });
+});
+
+describe("PR #1704 security: erasure of doubtful_pairs", () => {
+  it("NFR-12@PoC FR 3: the space's erasure of transactions leaves no doubtful pair of it and no pair of another space is touched", async () => {
+    const gone = await newSpace();
+    const kept = await newSpace();
+    for (const space of [gone, kept]) {
+      await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");
+      const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+      expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+      expect(await storedPairs(space)).toBe(1);
+    }
+    await createTransactionsErasure(db.databases.for("transactions")).eraseHousehold(gone.householdId);
+    expect(await storedPairs(gone)).toBe(0);
+    expect(await storedPairs(kept)).toBe(1);
+  });
+});
+
+describe("PR #1704 security: the write of a doubtful pair stores only a pair of the space and of the account, once", () => {
+  it("IMP-04@main-flows AC12: links repeated, of another space or unknown store one pair only, and the write does not fail", async () => {
+    const mine = await newSpace();
+    const theirs = await newSpace();
+    const table = await tableRow(mine, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const foreign = await tableRow(theirs, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const fileId = randomUUID();
+    await importedTransactions().write(
+      mine.householdId,
+      {
+        batchId: randomUUID(),
+        attemptId: randomUUID(),
+        actorId: mine.accountId,
+        accountIds: [mine.eur],
+        fileIds: [fileId],
+      },
+      async (context) => {
+        await context.create([
+          {
+            fileId,
+            row: 1,
+            accountId: mine.eur,
+            amount: Money.of("-10.99", "EUR"),
+            date: "2026-04-05",
+            description: "SYNTH BANK ROW",
+            counterparty: null,
+            balanceAfter: null,
+            doubtful: [
+              { with: table, reason: "amount" },
+              { with: table, reason: "date" },
+              { with: foreign, reason: "amount" },
+              { with: randomUUID(), reason: "amount" },
+            ],
+          },
+        ]);
+        return { imported: 1 };
+      },
+    );
+    expect(await storedPairs(mine)).toBe(1);
+    expect(await storedPairs(theirs)).toBe(0);
+    const { rows: stored } = await db.owner.query<{ reason: string; d: string }>(
+      `SELECT reason, amount_difference::text AS d FROM transactions.doubtful_pairs WHERE household_id = $1`,
+      [mine.householdId],
+    );
+    expect(stored[0]!.reason).toBe("amount");
+    expect(new Decimal(stored[0]!.d).abs().toFixed(2)).toBe("1.00");
   });
 });

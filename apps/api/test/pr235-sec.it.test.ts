@@ -210,6 +210,8 @@ describe("PR #235 security: isolation, whitelists, idempotency, erasure", () => 
     expect(rls).toEqual([
       // The copies of deleted transactions kept for «Відмінити» (DS-03@PoC AC10, migrations/0020_deleted_transactions.sql).
       { relname: "deleted_transactions", relrowsecurity: true, relforcerowsecurity: true },
+      // The doubtful pairs an import left to decide (IMP-04@main-flows AC12, migrations/0025_doubtful_pairs.sql).
+      { relname: "doubtful_pairs", relrowsecurity: true, relforcerowsecurity: true },
       // «Не дубль» pairs (FIN-03 b, migrations/0006_duplicates.sql).
       { relname: "duplicate_dismissals", relrowsecurity: true, relforcerowsecurity: true },
       { relname: "idempotency_keys", relrowsecurity: true, relforcerowsecurity: true },

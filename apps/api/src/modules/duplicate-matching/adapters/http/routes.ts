@@ -71,7 +71,9 @@ export const listDuplicatesRoute = defineRoute({
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
     const { deps, batches } = duplicateMatchingServices(ctx);
     // FIN-03@main-flows FR 5: a batch of another space is «not found», like one that does not exist.
-    if (query.batchId && batches && !(await batches.known(ctx.principal.householdId, query.batchId)))
+    // FIN-03@main-flows FR 5: a batch is listed only when the directory says it is the space's; without the directory
+    // (a wiring that forgot it) a batch is «not found» rather than unchecked.
+    if (query.batchId && !(batches && (await batches.known(ctx.principal.householdId, query.batchId))))
       throw new ApiProblem("NOT_FOUND");
     const { pairs, more } = await listDuplicates(deps, ctx.principal.householdId, query.batchId);
     return {
