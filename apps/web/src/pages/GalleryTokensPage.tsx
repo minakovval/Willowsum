@@ -70,6 +70,7 @@ import { ChartsDemo } from "./ChartsDemo.tsx";
 import { BudgetChartDemo } from "./BudgetChartDemo.tsx";
 import { ViewSwitchDemo } from "./ViewSwitchDemo.tsx";
 import { ChoiceDemo } from "./ChoiceDemo.tsx";
+import { DisclosureDemo } from "./DisclosureDemo.tsx";
 import { LinkDemo } from "./LinkDemo.tsx";
 import { SortHeaderDemo } from "./SortHeaderDemo.tsx";
 import { ProgressDemo } from "./ProgressDemo.tsx";
@@ -609,6 +610,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-choice-card" component="CMP-78" title={t("gallery.choice.title")}>
         <ChoiceDemo />
+      </Section>
+
+      <Section id="g-disclosure" component="CMP-76" title={t("gallery.disclosure.title")}>
+        <DisclosureDemo />
       </Section>
 
       <Section id="g-sort-header" component="CMP-77" title={t("gallery.sortHeader.title")}>
