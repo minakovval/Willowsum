@@ -69,6 +69,20 @@ export interface StoredTransaction {
    * (application/manual-fields.ts). Read only when there are any; absent in a write — kept as stored.
    */
   readonly manualFields?: readonly ManualField[] | undefined;
+  /**
+   * IMP-18@main-flows FR 1 (0024_sheet_fingerprint.sql): the fingerprint of the table row the transaction came from;
+   * absent — none. A write that names it (a string, or null to clear it) sets it; one that leaves it out keeps it.
+   */
+  readonly sheetFingerprint?: string | null | undefined;
+  /**
+   * IMP-04@main-flows FR 6: with a fingerprint, whether a statement is a source too (a bank reference, or a twin with the
+   * same fingerprint merged into it). Read with the fingerprint only; false — the row is from the table alone.
+   */
+  readonly statementSource?: boolean | undefined;
 }
+
+/** IMP-04@main-flows FR 6: an imported transaction from the user's table alone — a statement row is merged into it. */
+export const isTableOnly = (t: Pick<StoredTransaction, "source" | "sheetFingerprint" | "statementSource">) =>
+  t.source === "imported" && t.sheetFingerprint != null && t.statementSource === false;
 
 export type NewStoredTransaction = Omit<StoredTransaction, "createdAt">;
