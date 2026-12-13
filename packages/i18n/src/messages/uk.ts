@@ -2081,7 +2081,7 @@ export const uk = {
   "gallery.link.focus": "Фокус",
   "gallery.link.disabledState": "Вимкнено",
   "gallery.link.reset": "Скинути",
-  "gallery.link.back": "До бюджету",
+  "gallery.link.back": "Відкрити бюджет",
   "gallery.link.add": "Додати тег",
   "gallery.link.more": "Ще 3 транзакції",
   "gallery.link.forms": "Адреса, зовнішнє посилання, дія",

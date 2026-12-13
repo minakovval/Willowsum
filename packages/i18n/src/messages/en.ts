@@ -2097,7 +2097,7 @@ export const en: Messages = {
   "gallery.link.focus": "Focus",
   "gallery.link.disabledState": "Disabled",
   "gallery.link.reset": "Reset",
-  "gallery.link.back": "Back to the budget",
+  "gallery.link.back": "Open the budget",
   "gallery.link.add": "Add a tag",
   "gallery.link.more": "3 more transactions",
   "gallery.link.forms": "Address, external link, action",
