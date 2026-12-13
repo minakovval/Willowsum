@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-13T14:23:57.411Z",
-  "sha": "29588f98bca5d358b1d2b0aedc3d9f726527e663",
+  "generatedAt": "2026-12-13T15:46:28.241Z",
+  "sha": "519a09d6f620ff69a7f8ffab36d47af483eb426a",
   "releases": [
     {
       "release": "PoC",
@@ -28,11 +28,11 @@
       "release": "main-flows",
       "slices": 34,
       "FR": {
-        "covered": 55,
+        "covered": 59,
         "total": 142
       },
       "AC": {
-        "covered": 94,
+        "covered": 99,
         "total": 205
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 7
       },
       "items": {
-        "covered": 149,
+        "covered": 158,
         "total": 354
       }
     },
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2873,
-    "mentions": 14609
+    "covered": 2882,
+    "mentions": 14630
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -425,6 +425,7 @@
     "ARC-11:fb602e71f5786904",
     "ARC-11:fc4b859d76789fd2",
     "BUD-01:05daff2208f97b52",
+    "BUD-01:08dec9f4593cd895",
     "BUD-01:0c54f888553a0c78",
     "BUD-01:0ee00e137efe1f13",
     "BUD-01:115bad993d3c8f71",
@@ -441,10 +442,13 @@
     "BUD-01:5a77e6e2db550d31",
     "BUD-01:5d02cb85e61b3443",
     "BUD-01:604deb5e686f2157",
+    "BUD-01:6a300a11aafedf81",
     "BUD-01:6a6e867f47d631db",
+    "BUD-01:6fba4398da5cff98",
     "BUD-01:73bafee6856eae18",
     "BUD-01:755fa107458e3b68",
     "BUD-01:776b2804852dfc62",
+    "BUD-01:7cdecf46eda90fb4",
     "BUD-01:80067db626ece80f",
     "BUD-01:8d88e9af6559f69e",
     "BUD-01:8e8845edf469102d",
@@ -455,6 +459,7 @@
     "BUD-01:9d3368cfe3684ea0",
     "BUD-01:9d50f4fb2b9b90ea",
     "BUD-01:aa6d062ceafd4c32",
+    "BUD-01:beb3798505fad49c",
     "BUD-01:c1346941a1c7b345",
     "BUD-01:c217fa524525bd14",
     "BUD-01:c29be6d5d95f9bec",
@@ -763,6 +768,7 @@
     "BUD-14:0826e762c553353f",
     "BUD-14:097225317a959cf1",
     "BUD-14:0c8603065d30bbbb",
+    "BUD-14:11163a621717a2d6",
     "BUD-14:164e0602e25c1ddf",
     "BUD-14:18147d9c43006416",
     "BUD-14:190fe15b5abd8b0a",
@@ -796,8 +802,11 @@
     "BUD-14:7fabdb480dc1af82",
     "BUD-14:85024e556c611306",
     "BUD-14:8a17cbf1f53ac679",
+    "BUD-14:8db36c6f63d4b3fb",
     "BUD-14:936416490c189d1d",
     "BUD-14:988b624071cf03b1",
+    "BUD-14:9bc97364db9d23a2",
+    "BUD-14:a5ed4daa64cfd933",
     "BUD-14:b780e492b6b644b7",
     "BUD-14:b8091aa6eff436c6",
     "BUD-14:b98e78bcbe97cb00",
