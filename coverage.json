@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-13T08:48:25.230Z",
-  "sha": "97008d8e6ce5d4f1ae8a7dd70a55f476a090155c",
+  "generatedAt": "2026-12-13T09:42:59.072Z",
+  "sha": "afc55a318d2bbe68a4c66cab6ff08d2d683a5335",
   "releases": [
     {
       "release": "PoC",
@@ -46,22 +46,22 @@
     },
     {
       "release": "PoC v2",
-      "slices": 121,
+      "slices": 125,
       "FR": {
         "covered": 699,
-        "total": 1113
+        "total": 1133
       },
       "AC": {
         "covered": 683,
-        "total": 1062
+        "total": 1092
       },
       "EC": {
         "covered": 149,
-        "total": 248
+        "total": 260
       },
       "items": {
         "covered": 1531,
-        "total": 2423
+        "total": 2485
       }
     },
     {
@@ -6905,22 +6905,22 @@
     "key": "accounts",
     "name": "Рахунки і графіки",
     "slice": "PoC v2",
-    "slices": 121,
+    "slices": 125,
     "FR": {
       "covered": 699,
-      "total": 1113
+      "total": 1133
     },
     "AC": {
       "covered": 683,
-      "total": 1062
+      "total": 1092
     },
     "EC": {
       "covered": 149,
-      "total": 248
+      "total": 260
     },
     "items": {
       "covered": 1531,
-      "total": 2423
+      "total": 2485
     },
     "features": [
       {
@@ -8222,6 +8222,106 @@
         },
         "fingerprintErrors": 0,
         "status": "готово"
+      },
+      {
+        "id": "CMP-75",
+        "title": "Link — Посилання",
+        "section": "CMP",
+        "sectionName": "Компоненти інтерфейсу",
+        "block": "screens",
+        "FR": {
+          "covered": 0,
+          "total": 5
+        },
+        "AC": {
+          "covered": 0,
+          "total": 7
+        },
+        "EC": {
+          "covered": 0,
+          "total": 3
+        },
+        "items": {
+          "covered": 0,
+          "total": 15
+        },
+        "fingerprintErrors": 0,
+        "status": "не почато"
+      },
+      {
+        "id": "CMP-76",
+        "title": "Disclosure — Розгортання рядка",
+        "section": "CMP",
+        "sectionName": "Компоненти інтерфейсу",
+        "block": "screens",
+        "FR": {
+          "covered": 0,
+          "total": 5
+        },
+        "AC": {
+          "covered": 0,
+          "total": 6
+        },
+        "EC": {
+          "covered": 0,
+          "total": 3
+        },
+        "items": {
+          "covered": 0,
+          "total": 14
+        },
+        "fingerprintErrors": 0,
+        "status": "не почато"
+      },
+      {
+        "id": "CMP-77",
+        "title": "SortHeader — Заголовок сортування таблиці",
+        "section": "CMP",
+        "sectionName": "Компоненти інтерфейсу",
+        "block": "screens",
+        "FR": {
+          "covered": 0,
+          "total": 5
+        },
+        "AC": {
+          "covered": 0,
+          "total": 8
+        },
+        "EC": {
+          "covered": 0,
+          "total": 3
+        },
+        "items": {
+          "covered": 0,
+          "total": 16
+        },
+        "fingerprintErrors": 0,
+        "status": "не почато"
+      },
+      {
+        "id": "CMP-78",
+        "title": "ChoiceCard — Картка вибору варіанта",
+        "section": "CMP",
+        "sectionName": "Компоненти інтерфейсу",
+        "block": "screens",
+        "FR": {
+          "covered": 0,
+          "total": 5
+        },
+        "AC": {
+          "covered": 0,
+          "total": 9
+        },
+        "EC": {
+          "covered": 0,
+          "total": 3
+        },
+        "items": {
+          "covered": 0,
+          "total": 17
+        },
+        "fingerprintErrors": 0,
+        "status": "не почато"
       },
       {
         "id": "DAT-01",
