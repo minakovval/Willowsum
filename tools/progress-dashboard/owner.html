@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5N9N/T+mff24+H+skqU/PTwOKpa7Ccv8Hr90BbmBm8o='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-S6gHRUKSbew0Vx7pUUtG4Bs5jAzY5w9/4hKAvPck+20='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -39,6 +39,7 @@ section:has(>details.fold:not([open])){align-self:start}
 h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--text2);margin:0 0 12px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 h3{font-size:14px;margin:16px 0 6px}
 .note{color:var(--text3);font-size:12.5px;margin:8px 0 0}
+.callout{background:var(--warn-bg);color:var(--text);border-radius:8px;padding:8px 12px;font-size:13.5px;margin:0 0 10px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .tile{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .tile b{display:block;font-size:23px;font-variant-numeric:tabular-nums;line-height:1.2}
@@ -783,7 +784,8 @@ let ownerApi = null; // the API call with the owner's key, if this browser has o
 // ---------- money without result ----------
 {
   const W = D.waste, share = W.usd7 ? W.rework7 / W.usd7 : 0;
-  $("wastebox").innerHTML = `<div class="tiles">
+  const miss = W.merged7 != null && W.recorded7 < W.merged7;
+  $("wastebox").innerHTML = `${miss ? `<p class="callout">Вартість записана лише для ${W.recorded7} з ${W.merged7} PR, злитих за 7 днів${W.recordedMergeUntil ? ` (останній такий PR злито ${dt(W.recordedMergeUntil)})` : ""}: ведучий ще не записав у журнал пізніші PR. Суми й «Найдорожчий SP» нижче — лише за ці ${W.recorded7} PR.</p>` : ""}<div class="tiles">
 <div class="tile"><span>Переробка після рецензії</span><b>≈$${fmt(W.rework7)}</b><small>${fmt(share * 100)}% з $${fmt(W.usd7)}, які коштували ${W.prs7} PR за 7 днів (за цінами API)</small></div>
 <div class="tile"><span>PR з другим колом рецензії</span><b>${W.twoRounds7} з ${W.prs7}</b><small>друге коло — виправлення і повторна перевірка</small></div>
 <div class="tile"><span>Закрито без злиття</span><b>${W.unmerged.length}</b><small>${W.unmerged.length ? W.unmerged.map((p) => `<a href="${GH}/pull/${p.n}" target="_blank" rel="noopener">#${p.n}</a>`).join(", ") + " — вартість не записана, бо журнал пише лише злиті PR" : "за 7 днів"}</small></div></div>
@@ -1035,7 +1037,7 @@ ${askSt(`q:${q.id}`)}</div></details>`;
 <div class="big">${Math.round(p * 100)}%<small>${c.spDone} з ${c.spTotal} SP · ${c.rowsDone} з ${c.rowsTotal} PR</small></div>
 <div class="bar" role="img" aria-label="${Math.round(p * 100)}% SP злито"><i style="width:${p * 100}%"></i></div>
 <p class="note">${esc(c.goal ?? "")}</p>
-<h3>Відкриті рядки · ${c.open.length}</h3><ul class="rows">${c.open.map((r) => `<li><span>${esc(r.title.replace(/`/g, ""))}</span><span class="meta">${esc(r.row)} · ${r.sp} SP</span></li>`).join("")}</ul>
+<h3>Відкриті рядки · ${c.open.length}</h3><ul class="rows">${c.open.map((r) => `<li><span>${esc(r.title.replace(/`/g, ""))}</span><span class="meta">${esc(r.row)} · ${r.sp} SP${r.parts ? ` · частково, злиті частини: ${r.parts.map(esc).join(", ")}` : ""}</span></li>`).join("")}</ul>
 <p class="note">Далі: прохід сценаріїв приймання агентом → ваше «так» → тег <code>release-${esc(c.key)}</code>. ${ownQ.length ? `Блокують: ${ownQ.map((q) => `<a href="#${esc(q.id)}">${esc(q.id)}</a>`).join(", ")}.` : ""}</p>`;
 }
 
@@ -1069,7 +1071,7 @@ ${askSt(`q:${q.id}`)}</div></details>`;
   const CAP = D.limit.cap;
   const WEEKS = SP.weeks.map((w) => {
     const ds = days.filter((d) => d.day + "T12:00:00Z" >= w.start && d.day + "T12:00:00Z" < w.end);
-    const o = { w, ds, total: ds.reduce((a, d) => a + d.total, 0), gap: ds.some((d) => d.gap), sp: ds.reduce((a, d) => a + d.sp, 0), prs: { dev: 0, proc: 0, fix: 0 }, spikes: ds.filter((d) => d.no).map((d) => d.no) };
+    const o = { w, ds, total: ds.reduce((a, d) => a + d.total, 0), gap: ds.some((d) => d.gap), mixByCount: ds.some((d) => d.mixByCount), sp: ds.reduce((a, d) => a + d.sp, 0), prs: { dev: 0, proc: 0, fix: 0 }, spikes: ds.filter((d) => d.no).map((d) => d.no) };
     CAT.forEach(([k]) => { o[k] = ds.reduce((a, d) => a + d[k], 0); });
     ds.forEach((d) => { for (const k in o.prs) o.prs[k] += d.prs[k]; });
     return o;
@@ -1117,7 +1119,7 @@ ${askSt(`q:${q.id}`)}</div></details>`;
       const d = rows[i], n = d.prs.dev + d.prs.proc + d.prs.fix;
       svg.querySelector("#shl").setAttribute("x", L + i * bw); svg.querySelector("#shl").setAttribute("opacity", ".06");
       const head = wk ? `Тиждень з ${date(d.w.start, { day: "numeric", month: "long" })}${d.w.current ? " · триває" : ""}` : `${dd(d.day, { day: "numeric", month: "long" })}${d.day === today ? " · день триває" : ""}`;
-      tip.innerHTML = `<b>${head}</b> · ${d.gap && !d.total ? "сума не записана" : usd(d.total)}${wk && CAP ? ` · ${Math.round(d.total / CAP * 100)}% ліміту` : ""}<br>` + CAT.map(([k, nm]) => `<i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${col(k)}"></i> ${nm}: ${usd(d[k])}${d.total ? ` · ${Math.round(d[k] / d.total * 100)}%` : ""}`).join("<br>") + `<br>злито PR: ${n}${d.sp ? ` · ${d.sp} SP` : ""}${d.no ? `<br>перепад ${d.no} — пояснення нижче` : ""}${wk && d.spikes.length ? `<br>перепади: ${d.spikes.join(", ")}` : ""}${wk && d.gap ? "<br>* є дні без записаної суми" : ""}${wk ? "<br><i>натисніть — дні тижня</i>" : ""}`;
+      tip.innerHTML = `<b>${head}</b> · ${d.gap && !d.total ? "сума не записана" : usd(d.total)}${wk && CAP ? ` · ${Math.round(d.total / CAP * 100)}% ліміту` : ""}<br>` + CAT.map(([k, nm]) => `<i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${col(k)}"></i> ${nm}: ${usd(d[k])}${d.total ? ` · ${Math.round(d[k] / d.total * 100)}%` : ""}`).join("<br>") + `<br>злито PR: ${n}${d.sp ? ` · ${d.sp} SP` : ""}${d.no ? `<br>перепад ${d.no} — пояснення нижче` : ""}${wk && d.spikes.length ? `<br>перепади: ${d.spikes.join(", ")}` : ""}${wk && d.gap ? "<br>* є дні без записаної суми" : ""}${d.mixByCount ? "<br><i>розробку, процеси й дефекти поділено за кількістю PR: їхньої вартості в журналі ще немає</i>" : ""}${wk ? "<br><i>натисніть — дні тижня</i>" : ""}`;
       tip.style.left = `${Math.min(Math.max((L + (i + .5) * bw) * r.width / W, 95), r.width - 95)}px`; tip.style.top = `${T * r.height / H}px`; tip.style.opacity = 1;
     };
     svg.onmousemove = svg.ontouchmove = move;
