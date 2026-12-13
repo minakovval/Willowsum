@@ -91884,7 +91884,8 @@
                         "bank",
                         "dictionary",
                         "none"
-                      ]
+                      ],
+                      "x-extensible-enum": true
                     },
                     "rule": {
                       "type": "object",
@@ -92118,7 +92119,8 @@
                         "bank",
                         "dictionary",
                         "none"
-                      ]
+                      ],
+                      "x-extensible-enum": true
                     },
                     "rule": {
                       "type": "object",
