@@ -7,6 +7,7 @@ import {
   flagOneSidedTransfers,
   listProposals,
   markCardPayments,
+  markTableTransfers,
   releaseRolledBackPairs,
   type HoldDeps,
   type RefundDeps,
@@ -133,6 +134,16 @@ export function createCardPaymentTransfers(deps: CardPaymentDeps): CardPaymentTr
     const ownSources = "ownSources" in fresh && fresh.ownSources ? new Set(fresh.ownSources) : undefined;
     await flagOneSidedTransfers(deps, deps.oneSided, householdId, actorAccountId, ownSources);
   };
+  // IMP-03@main-flows FR 1, FR 2: the pairs the user's table marked, both sides in the batch — a confirmed transfer at once.
+  const tablePairs = async (householdId: string, actorAccountId: string, fresh: FreshSides) =>
+    deps.tableSides && "importBatchId" in fresh
+      ? markTableTransfers(
+          { ...deps, tableSides: deps.tableSides },
+          householdId,
+          actorAccountId,
+          fresh.importBatchId,
+        )
+      : 0;
   return {
     async ownSourceKeys(householdId, batchId, lines) {
       if (lines.length === 0 || !deps.oneSided?.ownNumbers || !(await deps.enabled(householdId))) return [];
@@ -152,7 +163,9 @@ export function createCardPaymentTransfers(deps: CardPaymentDeps): CardPaymentTr
       return [...named].filter(([, all]) => all).map(([key]) => key);
     },
     async markFor(householdId, actorAccountId, fresh) {
-      const marked = await markCardPayments(deps, householdId, actorAccountId, fresh);
+      const marked =
+        (await tablePairs(householdId, actorAccountId, fresh)) +
+        (await markCardPayments(deps, householdId, actorAccountId, fresh));
       // IMP-03@PoC FR 1, FR 14, FR 15 (row 242): then the one-sided transfers among the free transactions. A failure
       // never undoes the marks; «Шукати пари знову» flags them later (FR 16). Class only, never a value.
       try {
@@ -166,7 +179,9 @@ export function createCardPaymentTransfers(deps: CardPaymentDeps): CardPaymentTr
       return marked;
     },
     async pairAfterImport(householdId, actorAccountId, fresh) {
-      const marked = await markCardPayments(deps, householdId, actorAccountId, fresh);
+      const marked =
+        (await tablePairs(householdId, actorAccountId, fresh)) +
+        (await markCardPayments(deps, householdId, actorAccountId, fresh));
       await flagAfter(householdId, actorAccountId, fresh);
       return marked;
     },

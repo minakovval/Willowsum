@@ -1,0 +1,11 @@
+-- IMP-03@main-flows FR 1, FR 2, FR 3, AC1–AC4 (G6 part 3): the row of the user's own table that the table marked as a
+-- transfer (its transfer column; `isTransferMark`) is written with `table_transfer = true`. After the apply, module
+-- transfer-matching pairs the marked rows of one batch whose two sides are both there (a confirmed transfer at once, the
+-- transactions module's own mark) and treats a marked row left without a pair as a one-sided transfer (FR 3). Kept on the
+-- row, not read again from the sealed parse, so «Шукати пари знову» sees it and a repeated apply of the batch writes
+-- nothing twice (the row's unique key). Never set by a person or by a bank row; an edit of the row does not change it.
+--
+-- Expand only: one NOT NULL column with a constant default (no table rewrite on PostgreSQL 11+); the previous code never
+-- reads or writes it and the default is what it implies (false), so «old code + new schema» is unchanged. No index: it
+-- is read together with the batch's rows (`import_batch_id`). The table already has row-level security on household_id.
+ALTER TABLE transactions ADD COLUMN table_transfer boolean NOT NULL DEFAULT false;

@@ -116,9 +116,9 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
                                    import_file_id, import_row, bank_description, balance_after, note, tag_ids,
                                    one_off, original_amount, original_currency, exchange_rate, value_date,
                                    bank_reference, bank_fee, bank_fee_currency, bank_category, mcc, split_mode,
-                                   split_needs_review, hidden, bank_status, manual_fields, sheet_fingerprint)
+                                   split_needs_review, hidden, bank_status, manual_fields, sheet_fingerprint, table_transfer)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::uuid[],
-                 $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35::text[], $36)
+                 $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35::text[], $36, $37)
          ON CONFLICT (household_id, import_batch_id, import_file_id, import_row) WHERE import_file_id IS NOT NULL
          DO NOTHING RETURNING id`,
         [
@@ -165,6 +165,8 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
           [...(t.manualFields ?? [])],
           // NFR-05@main-flows FR 1 (0024_sheet_fingerprint.sql).
           t.sheetFingerprint,
+          // IMP-03@main-flows FR 1–3 (0026_table_transfer.sql).
+          t.tableTransfer,
         ],
       );
       // BUD-12 FR 14 (0023_merchant.sql): the merchant is determined at import, from the texts the row was written with.
