@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-13T12:25:57.772Z",
-  "sha": "cc849d22646c33ab90317abc8a5102851614aa79",
+  "generatedAt": "2026-12-13T12:42:16.925Z",
+  "sha": "1e17676d65757282c0ccdd6583304c35ebd668c0",
   "releases": [
     {
       "release": "PoC",
@@ -48,19 +48,19 @@
       "release": "PoC v2",
       "slices": 125,
       "FR": {
-        "covered": 704,
+        "covered": 709,
         "total": 1133
       },
       "AC": {
-        "covered": 689,
+        "covered": 696,
         "total": 1092
       },
       "EC": {
-        "covered": 152,
+        "covered": 153,
         "total": 260
       },
       "items": {
-        "covered": 1545,
+        "covered": 1558,
         "total": 2485
       }
     },
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2829,
-    "mentions": 14497
+    "covered": 2842,
+    "mentions": 14521
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1423,6 +1423,19 @@
     "CMP-75:b4a12d3b6a8618d7",
     "CMP-75:bafb8178899141a8",
     "CMP-75:e375fcd70acebe54",
+    "CMP-77:123d427204221413",
+    "CMP-77:170d6022518c690f",
+    "CMP-77:19f0d21f3b4513ee",
+    "CMP-77:1b0fd060618a4765",
+    "CMP-77:3095f5b863e8f5df",
+    "CMP-77:4fa4cb7c06ab6fd7",
+    "CMP-77:556c2891b1642179",
+    "CMP-77:8e7f367fb92452bb",
+    "CMP-77:933543dcdd819c31",
+    "CMP-77:af64162691811b68",
+    "CMP-77:b40f1b1680abc44c",
+    "CMP-77:e37736216ede6137",
+    "CMP-77:fe2fc3de397a10ee",
     "DAT-01:01319848990f3455",
     "DAT-01:04a83fd3b94d9bb2",
     "DAT-01:08d7d969b3546eb5",
@@ -6930,19 +6943,19 @@
     "slice": "PoC v2",
     "slices": 125,
     "FR": {
-      "covered": 704,
+      "covered": 709,
       "total": 1133
     },
     "AC": {
-      "covered": 689,
+      "covered": 696,
       "total": 1092
     },
     "EC": {
-      "covered": 152,
+      "covered": 153,
       "total": 260
     },
     "items": {
-      "covered": 1545,
+      "covered": 1558,
       "total": 2485
     },
     "features": [
@@ -8303,23 +8316,23 @@
         "sectionName": "Компоненти інтерфейсу",
         "block": "screens",
         "FR": {
-          "covered": 0,
+          "covered": 5,
           "total": 5
         },
         "AC": {
-          "covered": 0,
+          "covered": 7,
           "total": 8
         },
         "EC": {
-          "covered": 0,
+          "covered": 1,
           "total": 3
         },
         "items": {
-          "covered": 0,
+          "covered": 13,
           "total": 16
         },
         "fingerprintErrors": 0,
-        "status": "не почато"
+        "status": "у роботі"
       },
       {
         "id": "CMP-78",
