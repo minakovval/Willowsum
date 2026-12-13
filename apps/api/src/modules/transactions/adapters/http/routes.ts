@@ -43,6 +43,8 @@ import {
   splitCategoryKinds,
   unmarkTransfer,
   unmergeDuplicate,
+  applySheetDecisions,
+  type SheetDecision,
   updateTransaction,
   type DuplicateResult,
   type HandOffDeps,
@@ -1713,6 +1715,98 @@ export const transferRateRoute = defineRoute({
   },
 });
 
+/** The most decisions one «Застосувати» of a re-imported table writes (the table plan's own ceiling is 10 000 rows). */
+export const SHEET_DECISIONS_MAX = 500;
+
+export const applySheetDecisionsRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/import/sheet-decisions",
+  operationId: "applyImportSheetDecisions",
+  summary:
+    "«Застосувати» of the re-import of a table: «Прибрати» hides an imported transaction the table no longer has, «Взяти» takes the table's value («З таблиці») or leaves it («Як є», «З банку»); every taken row gets the new fingerprint, so the next re-import does not show the change again — one transaction, all or nothing (IMP-04@main-flows FR 4, AC6–AC9; IMP-18@main-flows FR 3)",
+  access: { permission: "household.data.write", feature: "data.import" },
+  bodyLimitBytes: 256 * 1024,
+  problems: ["ACCOUNT_CLOSED", "TRANSACTION_IN_TRANSFER", "TRANSACTION_MERGED", "TRANSACTION_NOT_HIDEABLE"],
+  request: {
+    body: z
+      .object({
+        decisions: z
+          .array(
+            z.discriminatedUnion("kind", [
+              z.object({ kind: z.literal("remove"), transactionId: z.uuid() }).strict(),
+              z
+                .object({
+                  kind: z.literal("take"),
+                  transactionId: z.uuid(),
+                  fingerprint: z.string().regex(/^[A-Za-z0-9:_-]{8,200}$/),
+                  take: z.enum(["sheet", "as-is", "bank"]),
+                  date: isoDate.optional(),
+                  amount: moneyInput.optional(),
+                  description: optionalText(DESCRIPTION_MAX),
+                })
+                .strict(),
+            ]),
+          )
+          .max(SHEET_DECISIONS_MAX),
+      })
+      .strict(),
+  },
+  response: {
+    status: 200,
+    description: "How many decisions were written",
+    schema: z.object({ applied: z.number().int() }),
+  },
+  handler: async ({ body }, ctx) => {
+    refuseScoped(ctx);
+    const { deps, transfers } = transactionsServices(ctx);
+    if (deps.duplicates === null) throw new ApiProblem("INTERNAL");
+    const decisions: SheetDecision[] = body.decisions.map((d) =>
+      d.kind === "remove"
+        ? d
+        : {
+            kind: "take",
+            transactionId: d.transactionId,
+            fingerprint: d.fingerprint,
+            take: d.take,
+            date: d.date,
+            amount: d.amount ? Money.of(d.amount.amount, d.amount.currency) : undefined,
+            description: d.description,
+          },
+    );
+    // All or nothing: a refusal throws inside the transaction, which rolls every earlier decision back.
+    class Refused extends Error {
+      readonly result: Parameters<typeof outcome>[0];
+      constructor(result: Parameters<typeof outcome>[0]) {
+        super("refused");
+        this.result = result;
+      }
+    }
+    let done: { handOffs: readonly TransactionHandOff[]; applied: number };
+    try {
+      done = await ctx.inHousehold(async (q) => {
+        const result = await applySheetDecisions(
+          deps,
+          transactionsTx(q),
+          caller(ctx),
+          decisions,
+          transfers?.inRefundPair,
+        );
+        if (result.kind === "refused") throw new Refused(result.result);
+        return result;
+      });
+    } catch (e) {
+      if (e instanceof Refused) {
+        outcome(e.result);
+        throw new ApiProblem("INTERNAL");
+      }
+      throw e;
+    }
+    await handOffNow(ctx, deps, done.handOffs);
+    return { applied: done.applied };
+  },
+});
+
 export const transactionsRoutes = [
   createTransactionRoute,
   listTransactionsRoute,
@@ -1735,4 +1829,5 @@ export const transactionsRoutes = [
   mergeDuplicateRoute,
   unmergeDuplicateRoute,
   dismissDuplicateRoute,
+  applySheetDecisionsRoute,
 ];

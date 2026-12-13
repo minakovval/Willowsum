@@ -94,7 +94,7 @@ async function newSpace(): Promise<Space> {
   };
 }
 
-function call(space: Space, method: "GET" | "POST", url: string, body?: unknown) {
+function call(space: Space, method: "GET" | "POST" | "DELETE", url: string, body?: unknown) {
   return app.inject({
     method,
     url,
@@ -607,6 +607,118 @@ describe("IMP-16@PoC FR 5: what was merged into the batch's transactions comes b
     expect(category).toEqual([{ category_id: categoryId }]);
   });
 
+  it("IMP-04@main-flows AC15: cancelling the import of a statement undoes the merge it made with a table's transaction: the table side is back with its fingerprint, the bank's row gone, the balance counts it once", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const tableId = randomUUID();
+    await db.owner.query(
+      `INSERT INTO transactions.transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on,
+                                              description, note, source, import_batch_id, import_file_id, import_row,
+                                              sheet_fingerprint)
+       VALUES ($1, $2, $3, $4, -42.00, 'EUR', '2026-04-10', 'Обід', 'Обід з колегами', 'imported', $5, $6, 1,
+               'sheet-fingerprint-0001')`,
+      [space.householdId, tableId, space.eur, space.subaccountId, randomUUID(), randomUUID()],
+    );
+    await ledger.post(space.householdId, {
+      source: { module: "transactions", id: tableId },
+      idempotencyKey: `transactions.create:${tableId}`,
+      operationDate: "2026-04-10",
+      event: { type: "transaction", account: space.ledgerAccountId, amount: Money.of("-42.00", "EUR") },
+    });
+    const batchId = await applied(space, "kviten.csv", [
+      { date: "11.04.2026", amount: "-42.00", description: "CAFE CENTRAL" },
+      { date: "20.04.2026", amount: "10.00", description: "REFUND" },
+    ]);
+    const merged = (await transactions(space.householdId)).find((t) => t.id === tableId)!;
+    expect(merged.hidden).toBe(true);
+    expect(merged.merged_into).not.toBeNull();
+    expect(await balance(space)).toBe("-32.00");
+
+    const res = await rollback(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await transactions(space.householdId)).find((t) => t.id === tableId)).toMatchObject({
+      hidden: false,
+      merged_into: null,
+      note: "Обід з колегами",
+      rolled_back: false,
+    });
+    const { rows } = await db.owner.query<{ sheet_fingerprint: string | null }>(
+      `SELECT sheet_fingerprint FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+      [space.householdId, tableId],
+    );
+    expect(rows[0]!.sheet_fingerprint).toBe("sheet-fingerprint-0001");
+    expect(await balance(space)).toBe("-42.00");
+    expect(await balance(space)).toBe(new Decimal(await expectedBalance(space.householdId)).toFixed(2));
+  });
+
+  it("IMP-04@main-flows FR 8: cancelling the import of a table's row that was merged into another batch's bank transaction takes its fingerprint and note off that transaction", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const bankId = randomUUID();
+    await db.owner.query(
+      `INSERT INTO transactions.transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on,
+                                              description, note, source, import_batch_id, import_file_id, import_row,
+                                              bank_reference, sheet_fingerprint)
+       VALUES ($1, $2, $3, $4, -20.00, 'EUR', '2026-04-02', 'BANK CAFE', 'з таблиці', 'imported', $5, $6, 1, 'REF-1',
+               'sheet-fingerprint-0002')`,
+      [space.householdId, bankId, space.eur, space.subaccountId, randomUUID(), randomUUID()],
+    );
+    const batchId = await applied(space, "kviten.csv", [
+      { date: "11.04.2026", amount: "-30.00", description: "SHOP" },
+      { date: "20.04.2026", amount: "10.00", description: "REFUND" },
+    ]);
+    const { rows: mine } = await db.owner.query<{ id: string }>(
+      `SELECT id FROM transactions.transactions WHERE household_id = $1 AND import_batch_id = $2 ORDER BY occurred_on LIMIT 1`,
+      [space.householdId, batchId],
+    );
+    // The batch's first row stands for the table row of the bank's transaction: its hidden twin.
+    await db.owner.query(
+      `UPDATE transactions.transactions SET hidden = true, merged_into = $2, sheet_fingerprint = 'sheet-fingerprint-0002', note = 'з таблиці'
+        WHERE household_id = $1 AND id = $3`,
+      [space.householdId, bankId, mine[0]!.id],
+    );
+    const res = await rollback(space, batchId, "all");
+    expect(res.statusCode, res.body).toBe(200);
+    const { rows } = await db.owner.query<{ sheet_fingerprint: string | null; note: string | null }>(
+      `SELECT sheet_fingerprint, note FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+      [space.householdId, bankId],
+    );
+    expect(rows[0]).toEqual({ sheet_fingerprint: null, note: null });
+  });
+
+  it("IMP-04@main-flows AC15: the cancel racing «Роз'єднати» of the same merged pair ends in one consistent state: the table's transaction shown once, the balance counts it once", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const tableId = randomUUID();
+    await db.owner.query(
+      `INSERT INTO transactions.transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on,
+                                              description, source, import_batch_id, import_file_id, import_row,
+                                              sheet_fingerprint)
+       VALUES ($1, $2, $3, $4, -42.00, 'EUR', '2026-04-10', 'Обід', 'imported', $5, $6, 1, 'sheet-fingerprint-0003')`,
+      [space.householdId, tableId, space.eur, space.subaccountId, randomUUID(), randomUUID()],
+    );
+    await ledger.post(space.householdId, {
+      source: { module: "transactions", id: tableId },
+      idempotencyKey: `transactions.create:${tableId}`,
+      operationDate: "2026-04-10",
+      event: { type: "transaction", account: space.ledgerAccountId, amount: Money.of("-42.00", "EUR") },
+    });
+    const batchId = await applied(space, "kviten.csv", [
+      { date: "11.04.2026", amount: "-42.00", description: "CAFE CENTRAL" },
+      { date: "20.04.2026", amount: "10.00", description: "REFUND" },
+    ]);
+    const merged = (await transactions(space.householdId)).find((t) => t.id === tableId)!;
+    const [cancelled, unmerged] = await Promise.all([
+      rollback(space, batchId),
+      call(space, "DELETE", `/v1/transactions/${merged.merged_into}/merge`),
+    ]);
+    expect([200, 409]).toContain(cancelled.statusCode);
+    expect([200, 404, 409]).toContain(unmerged.statusCode);
+    const after = (await transactions(space.householdId)).find((t) => t.id === tableId)!;
+    expect(after).toMatchObject({ hidden: false, merged_into: null });
+    expect(await balance(space)).toBe(new Decimal(await expectedBalance(space.householdId)).toFixed(2));
+  });
+
   it("IMP-16@PoC FR 5, IMP-16@main-flows FR 5: a pending row the batch's posted one replaced comes back, pending, with no journal event", async () => {
     nowMs = start;
     const space = await newSpace();
@@ -721,7 +833,7 @@ describe("IMP-16@PoC FR 6: a transfer whose other side is outside the batch is u
 });
 
 describe("IMP-16@PoC FR 1, FR 3: 7 days, once", () => {
-  it("IMP-04@PoC AC8, IMP-16@PoC AC4: applied 8 days ago — no «Відкотити» in the batch, the request refused with «Строк відкату минув», nothing changed (FLW-10@PoC AC5)", async () => {
+  it("IMP-04@PoC AC8, IMP-04@main-flows AC16 (server half: 409 IMPORT_ROLLBACK_EXPIRED, the server's text «Строк відкату минув»; the text «Строк скасування минув» is the web's), IMP-16@PoC AC4: applied 8 days ago — no «Відкотити» in the batch, the request refused, nothing changed (FLW-10@PoC AC5)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(2));

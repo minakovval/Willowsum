@@ -66,7 +66,13 @@ async function newSpace(): Promise<Space> {
   return { accountId, householdId };
 }
 
-function call(space: Space, method: "GET" | "POST", url: string, body?: unknown, principal: Principal = {}) {
+function call(
+  space: Space,
+  method: "GET" | "POST" | "DELETE",
+  url: string,
+  body?: unknown,
+  principal: Principal = {},
+) {
   return app.inject({
     method,
     url,
@@ -112,7 +118,12 @@ async function imported(
   accountId: string,
   amount: string,
   date: string,
-  options: { sheetFingerprint?: string; batchId?: string; description?: string } = {},
+  options: {
+    sheetFingerprint?: string;
+    batchId?: string;
+    description?: string;
+    mergeInto?: string;
+  } = {},
 ): Promise<string> {
   const batchId = options.batchId ?? randomUUID();
   const fileId = randomUUID();
@@ -143,6 +154,7 @@ async function imported(
           counterparty: "SYNTH CAFE",
           balanceAfter: null,
           ...(options.sheetFingerprint ? { sheetFingerprint: options.sheetFingerprint } : {}),
+          ...(options.mergeInto ? { mergeInto: options.mergeInto } : {}),
         },
       ]);
       return { imported: 1 };
@@ -482,5 +494,365 @@ describe("G5 one doubtful pair in two places", () => {
         })
       ).statusCode,
     ).toBe(404);
+  });
+});
+
+interface Row {
+  hidden: boolean;
+  merged_into: string | null;
+  sheet_fingerprint: string | null;
+  version: number;
+  description: string | null;
+  date: string;
+}
+const rowOf = async (id: string): Promise<Row> =>
+  (
+    await db.owner.query<Row>(
+      `SELECT hidden, merged_into, sheet_fingerprint, version, description, occurred_on::text AS date
+         FROM transactions.transactions WHERE id = $1`,
+      [id],
+    )
+  ).rows[0]!;
+/** What the books count: every shown posted row once, so a merged pair is not doubled. */
+const shownSum = async (space: Space): Promise<string> =>
+  (
+    await db.owner.query<{ s: string }>(
+      `SELECT coalesce(sum(amount), 0)::numeric(20,2)::text AS s FROM transactions.transactions
+        WHERE household_id = $1 AND NOT hidden AND merged_into IS NULL`,
+      [space.householdId],
+    )
+  ).rows[0]!.s;
+const fp = (accountId: string, description: string, amount: string, date: string) =>
+  fingerprintRows([sheetRow(accountId, description, amount, date)])[0]!;
+const unmerge = (space: Space, id: string, principal: Principal = {}) =>
+  call(space, "DELETE", `/v1/transactions/${id}/merge`, undefined, principal);
+
+describe("G5 part 2 the merge written in apply", () => {
+  it("IMP-04@main-flows AC14: a statement row 2 days from a table's transaction is merged on apply: the table side hidden, the fingerprint on the bank's row, the balance not doubled", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const key = fp(a, "Онлайн", "-25.00", "2026-05-10");
+    const table = await imported(space, a, "-25.00", "2026-05-10", { sheetFingerprint: key });
+    const bank = await imported(space, a, "-25.00", "2026-05-12", { mergeInto: table });
+    const kept = await rowOf(bank);
+    const twin = await rowOf(table);
+    expect(kept.hidden).toBe(false);
+    expect(kept.sheet_fingerprint).toBe(key);
+    expect(twin.hidden).toBe(true);
+    expect(twin.merged_into).toBe(bank);
+    expect(await shownSum(space)).toBe("-25.00");
+  });
+
+  it("IMP-04@main-flows AC1: the merged transaction has the bank's date and description", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const table = await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: fp(a, "Онлайн", "-25.00", "2026-05-10"),
+      description: "Онлайн",
+    });
+    const bank = await imported(space, a, "-25.00", "2026-05-12", {
+      mergeInto: table,
+      description: "SYNTH BANK *7",
+    });
+    expect(await rowOf(bank)).toMatchObject({ date: "2026-05-12", description: "SYNTH BANK *7" });
+  });
+
+  it("IMP-04@main-flows AC11: a table row applied onto an existing bank transaction hides itself and gives the bank's row its fingerprint", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const bank = await imported(space, a, "-25.00", "2026-05-12");
+    const key = fp(a, "Онлайн", "-25.00", "2026-05-10");
+    const table = await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: key,
+      mergeInto: bank,
+    });
+    expect((await rowOf(bank)).sheet_fingerprint).toBe(key);
+    expect(await rowOf(table)).toMatchObject({ hidden: true, merged_into: bank });
+    expect(await shownSum(space)).toBe("-25.00");
+  });
+
+  it("FIN-03@main-flows FR 4: «Роз'єднати» gives the table's twin back and takes the fingerprint off the bank's row", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const key = fp(a, "Онлайн", "-25.00", "2026-05-10");
+    const table = await imported(space, a, "-25.00", "2026-05-10", { sheetFingerprint: key });
+    const bank = await imported(space, a, "-25.00", "2026-05-12", { mergeInto: table });
+    const res = await unmerge(space, bank);
+    expect(res.statusCode, res.body).toBe(200);
+    await runWorker(space.householdId);
+    expect(await rowOf(bank)).toMatchObject({ sheet_fingerprint: null, hidden: false });
+    expect(await rowOf(table)).toMatchObject({ hidden: false, merged_into: null, sheet_fingerprint: key });
+    expect(await shownSum(space)).toBe("-50.00");
+  });
+
+  it("FIN-03@main-flows FR 4: permission — a viewer and a scoped member cannot «Роз'єднати», nothing changes", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const table = await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: fp(a, "Онлайн", "-25.00", "2026-05-10"),
+    });
+    const bank = await imported(space, a, "-25.00", "2026-05-12", { mergeInto: table });
+    expect((await unmerge(space, bank, { role: "viewer" })).statusCode).toBe(403);
+    expect((await unmerge(space, bank, { role: "editor", scoped: true })).statusCode).toBe(403);
+    expect((await rowOf(table)).hidden).toBe(true);
+  });
+});
+
+const decide = (space: Space, decisions: unknown[], principal: Principal = {}) =>
+  call(space, "POST", "/v1/import/sheet-decisions", { decisions }, principal);
+const hiddenOf = async (id: string) => (await rowOf(id)).hidden;
+
+describe("G5 part 2 «Зниклі» only within the window", () => {
+  it("IMP-04@main-flows AC4: a known row 10 days outside the new file's dates is missing, one 11 days outside is not counted", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const inside = await imported(space, a, "-5.00", "2025-11-20", {
+      sheetFingerprint: fp(a, "Кава", "-5.00", "2025-11-20"),
+    });
+    await imported(space, a, "-6.00", "2025-11-19", {
+      sheetFingerprint: fp(a, "Чай", "-6.00", "2025-11-19"),
+    });
+    const res = await comparison(space, {
+      accountId: a,
+      rows: [rowBody(sheetRow(a, "Нова", "-1.00", "2025-11-30"))],
+    });
+    expect(res.json().missing).toEqual([{ transactionId: inside, decision: "keep" }]);
+    expect(res.json().counts).toMatchObject({ missing: 1, new: 1, all: 2 });
+  });
+});
+
+describe("G5 part 2 «Прибрати» and «Взяти» on the re-import of a table", () => {
+  it("IMP-04@main-flows AC9: a row missing from the table stays without a decision; «Прибрати» hides it as an imported one, its journal entry stays", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const key = fp(a, "Netflix", "-8.99", "2025-11-04");
+    const netflix = await imported(space, a, "-8.99", "2025-11-04", { sheetFingerprint: key });
+    const plan = await comparison(space, {
+      accountId: a,
+      rows: [rowBody(sheetRow(a, "Кава", "-3.00", "2025-11-09"))],
+    });
+    expect(plan.json().missing).toEqual([{ transactionId: netflix, decision: "keep" }]);
+    expect(await hiddenOf(netflix)).toBe(false);
+    const res = await decide(space, [{ kind: "remove", transactionId: netflix }]);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({ applied: 1 });
+    expect(await hiddenOf(netflix)).toBe(true);
+    // Asking again changes nothing and is no error.
+    expect((await decide(space, [{ kind: "remove", transactionId: netflix }])).statusCode).toBe(200);
+  });
+
+  it("IMP-04@main-flows AC7: «З банку» leaves the amount and the row takes the new fingerprint, so the next re-import shows no change", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const old = sheetRow(a, "APTEKA", "-312.90", "2025-11-25");
+    const next = sheetRow(a, "APTEKA", "-321.90", "2025-11-25");
+    const t = await imported(space, a, "-312.90", "2025-11-25", {
+      sheetFingerprint: fingerprintRows([old])[0]!,
+    });
+    const before = await comparison(space, { accountId: a, rows: [rowBody(next)] });
+    expect(before.json().rows[0]).toMatchObject({ kind: "changed", of: t, field: "amount" });
+    const res = await decide(space, [
+      { kind: "take", transactionId: t, fingerprint: fingerprintRows([next])[0]!, take: "bank" },
+    ]);
+    expect(res.statusCode, res.body).toBe(200);
+    const kept = await db.owner.query<{ amount: string }>(
+      `SELECT trim_scale(amount)::text AS amount FROM transactions.transactions WHERE id = $1`,
+      [t],
+    );
+    expect(kept.rows[0]!.amount).toBe("-312.9");
+    expect((await rowOf(t)).sheet_fingerprint).toBe(fingerprintRows([next])[0]);
+    const after = await comparison(space, { accountId: a, rows: [rowBody(next)] });
+    expect(after.json().rows).toEqual([{ row: 1, kind: "unchanged", of: t }]);
+  });
+
+  it("IMP-04@main-flows FR 4: «З таблиці» writes the table's amount as an edit would — the balance follows — and the fingerprint is the new one", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const old = sheetRow(a, "Кафе", "-180.00", "2025-11-07");
+    const next = sheetRow(a, "Кафе", "-185.00", "2025-11-07");
+    const t = await imported(space, a, "-180.00", "2025-11-07", {
+      sheetFingerprint: fingerprintRows([old])[0]!,
+    });
+    const res = await decide(space, [
+      {
+        kind: "take",
+        transactionId: t,
+        fingerprint: fingerprintRows([next])[0]!,
+        take: "sheet",
+        amount: money("-185.00"),
+      },
+    ]);
+    expect(res.statusCode, res.body).toBe(200);
+    await runWorker(space.householdId);
+    expect(await shownSum(space)).toBe("-185.00");
+    expect((await rowOf(t)).sheet_fingerprint).toBe(fingerprintRows([next])[0]);
+  });
+
+  it("IMP-04@main-flows FR 4: all or nothing — one refused decision (a manual transaction) writes none of the others", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const t = await imported(space, a, "-8.99", "2025-11-04", {
+      sheetFingerprint: fp(a, "Netflix", "-8.99", "2025-11-04"),
+    });
+    const manual = await call(space, "POST", "/v1/transactions", {
+      accountId: a,
+      amount: money("-5.00"),
+      date: "2025-11-05",
+      counterparty: "Кава",
+    });
+    const res = await decide(space, [
+      { kind: "remove", transactionId: t },
+      { kind: "remove", transactionId: manual.json().id },
+    ]);
+    expect(res.statusCode).toBe(400);
+    expect(await hiddenOf(t)).toBe(false);
+  });
+
+  it("IMP-04@main-flows FR 4: a fingerprint another transaction already stands for is refused, nothing is written", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const keyA = fp(a, "Кафе", "-1.00", "2025-11-07");
+    const keyB = fp(a, "Кафе", "-2.00", "2025-11-07");
+    const t1 = await imported(space, a, "-1.00", "2025-11-07", { sheetFingerprint: keyA });
+    await imported(space, a, "-2.00", "2025-11-07", { sheetFingerprint: keyB });
+    const res = await decide(space, [{ kind: "take", transactionId: t1, fingerprint: keyB, take: "as-is" }]);
+    expect(res.statusCode).toBe(400);
+    expect((await rowOf(t1)).sheet_fingerprint).toBe(keyA);
+  });
+
+  it("IMP-04@main-flows FR 4: permission — a viewer is refused (403), a scoped member too, another space's row is not found; nothing changes", async () => {
+    const mine = await newSpace();
+    const theirs = await newSpace();
+    const a = await createAccount(mine);
+    const b = await createAccount(theirs);
+    const t = await imported(mine, a, "-8.99", "2025-11-04", {
+      sheetFingerprint: fp(a, "N", "-8.99", "2025-11-04"),
+    });
+    const other = await imported(theirs, b, "-8.99", "2025-11-04", {
+      sheetFingerprint: fp(b, "N", "-8.99", "2025-11-04"),
+    });
+    const body = [{ kind: "remove", transactionId: t }];
+    expect((await decide(mine, body, { role: "viewer" })).statusCode).toBe(403);
+    expect((await decide(mine, body, { role: "editor", scoped: true })).statusCode).toBeGreaterThanOrEqual(
+      403,
+    );
+    expect(await hiddenOf(t)).toBe(false);
+    expect((await decide(mine, [{ kind: "remove", transactionId: other }])).statusCode).toBe(404);
+    expect(await hiddenOf(other)).toBe(false);
+  });
+
+  it("IMP-04@main-flows FR 4: two applies of the same decisions at once end in one consistent state (no double write of the amount)", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const old = sheetRow(a, "Кафе", "-180.00", "2025-11-07");
+    const next = sheetRow(a, "Кафе", "-185.00", "2025-11-07");
+    const t = await imported(space, a, "-180.00", "2025-11-07", {
+      sheetFingerprint: fingerprintRows([old])[0]!,
+    });
+    const body = [
+      {
+        kind: "take",
+        transactionId: t,
+        fingerprint: fingerprintRows([next])[0]!,
+        take: "sheet",
+        amount: money("-185.00"),
+      },
+    ];
+    const [one, two] = await Promise.all([decide(space, body), decide(space, body)]);
+    expect([one.statusCode, two.statusCode]).toEqual([200, 200]);
+    await runWorker(space.householdId);
+    expect(await shownSum(space)).toBe("-185.00");
+    expect(await transactionCount(space)).toBe(1);
+  });
+
+  it("IMP-04@main-flows FR 4: «Прибрати» racing a «Взяти» of the same row ends consistent: hidden once, one fingerprint", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const old = sheetRow(a, "Кафе", "-180.00", "2025-11-07");
+    const next = sheetRow(a, "Кафе", "-185.00", "2025-11-07");
+    const t = await imported(space, a, "-180.00", "2025-11-07", {
+      sheetFingerprint: fingerprintRows([old])[0]!,
+    });
+    const [one, two] = await Promise.all([
+      decide(space, [{ kind: "remove", transactionId: t }]),
+      decide(space, [
+        { kind: "take", transactionId: t, fingerprint: fingerprintRows([next])[0]!, take: "as-is" },
+      ]),
+    ]);
+    expect([one.statusCode, two.statusCode]).toEqual([200, 200]);
+    const row = await rowOf(t);
+    expect(row.hidden).toBe(true);
+    expect(row.sheet_fingerprint).toBe(fingerprintRows([next])[0]);
+  });
+});
+
+function rowBody(r: SheetRow) {
+  return {
+    row: 1,
+    date: r.date,
+    amount: { amount: r.amount.toDecimalString(), currency: r.amount.currency },
+    description: r.description,
+    category: r.category,
+  };
+}
+
+describe("G5 part 2 «Взяти» on a merged pair", () => {
+  it("IMP-04@main-flows FR 4, FIN-03@main-flows FR 4: «Взяти» on a merged bank row moves the twin to the new fingerprint, so «Роз'єднати» takes it off the bank's row", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const key = fp(a, "Онлайн", "-25.00", "2026-05-10");
+    const next = fp(a, "Онлайн2", "-25.00", "2026-05-10");
+    const table = await imported(space, a, "-25.00", "2026-05-10", { sheetFingerprint: key });
+    const bank = await imported(space, a, "-25.00", "2026-05-12", { mergeInto: table });
+    const res = await decide(space, [
+      { kind: "take", transactionId: bank, fingerprint: next, take: "as-is" },
+    ]);
+    expect(res.statusCode, res.body).toBe(200);
+    const un = await unmerge(space, bank);
+    expect(un.statusCode, un.body).toBe(200);
+    await runWorker(space.householdId);
+    expect((await rowOf(bank)).sheet_fingerprint).toBeNull();
+    expect((await rowOf(table)).sheet_fingerprint).toBe(next);
+  });
+});
+
+describe("SEC #1700 «Взяти» on a statement transaction a table's twin is merged into", () => {
+  it("FIN-03@main-flows FR 4, IMP-04@main-flows FR 4: after «З банку» with the table's new fingerprint the twin follows, and «Роз'єднати» still gives the table's values back", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const old = sheetRow(a, "Онлайн", "-25.00", "2026-05-10");
+    const next = sheetRow(a, "Онлайн оплата", "-25.00", "2026-05-10");
+    const table = await imported(space, a, "-25.00", "2026-05-10", {
+      sheetFingerprint: fingerprintRows([old])[0]!,
+    });
+    const bank = await imported(space, a, "-25.00", "2026-05-12", { mergeInto: table });
+    const res = await decide(space, [
+      { kind: "take", transactionId: bank, fingerprint: fingerprintRows([next])[0]!, take: "bank" },
+    ]);
+    expect(res.statusCode, res.body).toBe(200);
+    await runWorker(space.householdId);
+    // The statement transaction keeps a statement source: its twin stands for the same table row.
+    expect((await rowOf(table)).sheet_fingerprint).toBe(fingerprintRows([next])[0]);
+    const un = await unmerge(space, bank);
+    expect(un.statusCode, un.body).toBe(200);
+    await runWorker(space.householdId);
+    expect((await rowOf(bank)).sheet_fingerprint).toBeNull();
+    expect(await shownSum(space)).toBe("-50.00");
+  });
+});
+
+describe("SEC #1700 one row named twice in one «Застосувати»", () => {
+  it("IMP-04@main-flows FR 4: two decisions of one transaction are refused (400), nothing is written", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const keyA = fp(a, "Кафе", "-1.00", "2025-11-07");
+    const t = await imported(space, a, "-1.00", "2025-11-07", { sheetFingerprint: keyA });
+    const keyB = fp(a, "Кафе", "-1.50", "2025-11-07");
+    const res = await decide(space, [
+      { kind: "take", transactionId: t, fingerprint: keyB, take: "as-is" },
+      { kind: "remove", transactionId: t.toUpperCase() },
+    ]);
+    expect(res.statusCode).toBe(400);
+    expect(await rowOf(t)).toMatchObject({ hidden: false, sheet_fingerprint: keyA });
   });
 });

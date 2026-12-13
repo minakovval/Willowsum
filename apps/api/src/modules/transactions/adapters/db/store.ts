@@ -60,6 +60,9 @@ interface Row {
   bank_description?: string | null;
   /** NFR-05@PoC v2 FR 7 (0021_manual_fields.sql); undefined in a read that does not select it. */
   manual_fields?: string[];
+  /** IMP-18@main-flows FR 1 (0024): the table row's fingerprint; `statement_ref` — a statement is a source too. */
+  sheet_fingerprint?: string | null;
+  statement_ref?: boolean;
 }
 
 interface TransferRow {
@@ -108,7 +111,12 @@ interface PartRow {
 const COLUMNS = `id, account_id, subaccount_id, amount::text AS amount, currency, occurred_on::text AS occurred_on,
   counterparty, description, status, source, hidden, split_mode, split_needs_review, transfer_id, merged_into, note,
   tag_ids::text[] AS tag_ids, one_off, review, version, created_at, bank_fee::text AS bank_fee,
-  bank_fee_currency, one_sided, one_sided_evidence, bank_status, bank_description, manual_fields::text[] AS manual_fields`;
+  bank_fee_currency, one_sided, one_sided_evidence, bank_status, bank_description, manual_fields::text[] AS manual_fields,
+  sheet_fingerprint,
+  (bank_reference IS NOT NULL OR EXISTS (SELECT 1 FROM transactions twin
+                                          WHERE twin.household_id = transactions.household_id
+                                            AND twin.merged_into = transactions.id
+                                            AND twin.sheet_fingerprint = transactions.sheet_fingerprint)) AS statement_ref`;
 
 /** The transfers `ids` (FR 7), read with their two sides (the rate's currencies, the date and the fee). */
 export async function transfersOf(
@@ -243,6 +251,10 @@ function stored(r: Row, parts: readonly PartRow[], transfer: TransferLink | null
     // NFR-05@PoC v2 FR 7: the fields a person changed on an imported row; only when there are any.
     ...(r.manual_fields && r.manual_fields.length > 0
       ? { manualFields: manualFieldList(r.manual_fields) }
+      : {}),
+    // IMP-18@main-flows FR 1: the table row's fingerprint, and whether a statement is a source of the row too.
+    ...(r.sheet_fingerprint
+      ? { sheetFingerprint: r.sheet_fingerprint, statementSource: r.statement_ref === true }
       : {}),
   };
 }
@@ -390,6 +402,7 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
                 one_sided = CASE WHEN $21::boolean THEN $22 ELSE one_sided END,
                 one_sided_evidence = CASE WHEN $21::boolean THEN $23::text[] ELSE one_sided_evidence END,
                 manual_fields = CASE WHEN $24::boolean THEN $25::text[] ELSE manual_fields END,
+                sheet_fingerprint = CASE WHEN $26::boolean THEN $27 ELSE sheet_fingerprint END,
                 -- BUD-12 FR 14 (0023_merchant.sql): a changed counterparty is a merchant to determine again.
                 merchant_key = CASE WHEN counterparty IS DISTINCT FROM $8 THEN NULL ELSE merchant_key END,
                 merchant_source = CASE WHEN counterparty IS DISTINCT FROM $8 THEN NULL ELSE merchant_source END,
@@ -424,6 +437,9 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
           // NFR-05@PoC v2 FR 7: a write that names the fields changed by hand sets them; one that leaves them out keeps them.
           t.manualFields !== undefined,
           t.manualFields ? [...t.manualFields] : null,
+          // IMP-18@main-flows FR 1: a write that names the fingerprint sets (or clears) it; one that leaves it out keeps it.
+          t.sheetFingerprint !== undefined,
+          t.sheetFingerprint ?? null,
         ],
       );
       return row!;
@@ -483,6 +499,14 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
       await q.query(`SELECT pg_advisory_xact_lock(hashtextextended('transactions.duplicates:' || $1, 0))`, [
         householdId,
       ]);
+    },
+    async fingerprintHeld(householdId, fingerprint, exceptId) {
+      const { rows } = await q.query(
+        `SELECT 1 FROM transactions WHERE household_id = $1 AND sheet_fingerprint = $2 AND id <> $3
+            AND rolled_back_at IS NULL LIMIT 1`,
+        [householdId, fingerprint, exceptId],
+      );
+      return rows.length > 0;
     },
     async duplicatesForHiding(householdId, id, _accountId, windowDays) {
       // Under the space's lock of duplicates (lockDuplicates, taken first by the caller): the other copy, hidden or

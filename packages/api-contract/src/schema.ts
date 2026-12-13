@@ -2184,6 +2184,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/import/sheet-decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** «Застосувати» of the re-import of a table: «Прибрати» hides an imported transaction the table no longer has, «Взяти» takes the table's value («З таблиці») or leaves it («Як є», «З банку»); every taken row gets the new fingerprint, so the next re-import does not show the change again — one transaction, all or nothing (IMP-04@main-flows FR 4, AC6–AC9; IMP-18@main-flows FR 3) */
+        post: operations["applyImportSheetDecisions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/list-columns/{list}": {
         parameters: {
             query?: never;
@@ -28870,6 +28887,139 @@ export interface operations {
             };
             /** @description The batch covers too many transactions of the account at once (IMPORT_PLAN_TOO_LARGE) */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    applyImportSheetDecisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    decisions: ({
+                        /** @constant */
+                        kind: "remove";
+                        /** Format: uuid */
+                        transactionId: string;
+                    } | {
+                        amount?: {
+                            /** @description A signed plain decimal, e.g. -45.50 */
+                            amount: string;
+                            /** @description ISO 4217 code; the account's (subaccount's) currency */
+                            currency: string;
+                        };
+                        /** @description YYYY-MM-DD; at most the day after today (one-day margin, FR 29) */
+                        date?: string;
+                        description?: string | null;
+                        fingerprint: string;
+                        /** @constant */
+                        kind: "take";
+                        /** @enum {string} */
+                        take: "sheet" | "as-is" | "bank";
+                        /** Format: uuid */
+                        transactionId: string;
+                    })[];
+                };
+            };
+        };
+        responses: {
+            /** @description How many decisions were written */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        applied: number;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The account is closed (ACCOUNT_CLOSED); The transaction is a side of a transfer; remove the mark first (TRANSACTION_IN_TRANSFER); The transaction is merged with a duplicate; unmerge it first (TRANSACTION_MERGED); Only a duplicate or a technical record can be hidden (TRANSACTION_NOT_HIDEABLE) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

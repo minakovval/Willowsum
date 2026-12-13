@@ -384,6 +384,20 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
     if (!t.hidden && !t.transfer && !t.merged && (t.source === "manual" || t.importBatchId !== input.batchId))
       push(shownByAmountDay, amountDay(t.amount, dayNumber(t.date)), t);
   }
+  // IMP-04@main-flows FR 6: a transaction from the user's table only (no statement source) is the partner of a statement
+  // row like a manual one — never a key match. Posted, shown, not a side of a transfer, not merged, of another batch.
+  const sheetOnly = input.existing.filter(
+    (t) =>
+      t.accountId === input.accountId &&
+      isSheetOnly(t) &&
+      t.status === "posted" &&
+      !t.hidden &&
+      !t.transfer &&
+      !t.merged &&
+      t.bankStatus !== "failed",
+  );
+  const sheetIds = new Set(sheetOnly.map((t) => t.transactionId));
+  for (const t of sheetOnly) push(shownByAmountDay, amountDay(t.amount, dayNumber(t.date)), t);
   let work = 0;
   const around = <K>(
     map: Map<K, KnownTransaction[]>,
@@ -402,7 +416,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
     return found;
   };
 
-  const matched = new Set(existing.filter((t) => t.matched).map((t) => t.transactionId));
+  const matched = new Set([...existing, ...sheetOnly].filter((t) => t.matched).map((t) => t.transactionId));
   const byId = new Map(existing.map((t) => [t.transactionId, t]));
   /** FR 5 (#637 item 6): a key match merged into the row — a manual one, shown, posted, matched with nothing. */
   const linkable = (t: KnownTransaction | undefined) =>
@@ -463,7 +477,8 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
       accountId: t.accountId,
       amount: t.amount,
       date: t.date,
-      source: t.source,
+      // A table-only transaction pairs like a manual one (FR 6).
+      source: sheetIds.has(t.transactionId) ? ("manual" as const) : t.source,
       matched: matched.has(t.transactionId),
     }));
     const decision = decideIncoming(

@@ -289,12 +289,12 @@ export function importRollbackTx(q: HouseholdQueryRunner): ImportRollbackTx {
       return rows.map(rollbackRecord);
     },
     async batchRows(householdId, batchId) {
-      const { rows } = await q.query<{ id: string; account_id: string }>(
-        `SELECT id, account_id FROM transactions
+      const { rows } = await q.query<{ id: string; account_id: string; merged_into: string | null }>(
+        `SELECT id, account_id, merged_into FROM transactions
           WHERE household_id = $1 AND import_batch_id = $2 AND import_file_id IS NOT NULL`,
         [householdId, batchId],
       );
-      return rows.map((r) => ({ id: r.id, accountId: r.account_id }));
+      return rows.map((r) => ({ id: r.id, accountId: r.account_id, mergedInto: r.merged_into }));
     },
     async mergedInto(householdId, ids) {
       if (ids.length === 0) return [];
