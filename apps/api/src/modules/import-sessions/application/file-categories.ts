@@ -1,4 +1,4 @@
-import { categoryKey, CATEGORY_NAME_MAX_LABEL } from "./category-ids.ts";
+import { categoryKey, cutLabel } from "./category-ids.ts";
 
 /**
  * BUD-01@main-flows FR 2, FR 4, IMP-08@main-flows FR 9 (G6 part 2): the category a table row names in the user's own
@@ -12,11 +12,7 @@ export function fileCategoryLabel(row: {
   readonly subcategory?: string | null;
 }): string | null {
   for (const cell of [row.subcategory, row.category]) {
-    const label = (cell ?? "")
-      .normalize("NFKC")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, CATEGORY_NAME_MAX_LABEL);
+    const label = cutLabel(cell ?? "");
     if (label !== "") return label;
   }
   return null;

@@ -11,7 +11,7 @@ import {
 import { isCurrencyCode } from "@willowsum/domain-kernel";
 import type { FileChecks } from "./account-balances.ts";
 import { createdAccountId, OWN_ACCOUNT } from "./account-ids.ts";
-import { categoryKey } from "./category-ids.ts";
+import { categoryKey, cutLabel } from "./category-ids.ts";
 
 /**
  * The batch's review of its statements (IMP-05@PoC FR 2–4, FR 7, FR 10, FR 11; AC1, AC3, AC6–AC8): each file's checks
@@ -196,7 +196,7 @@ export function slotOf(d: DecisionInput): string {
     case "file-accounts-confirm":
       return `file-accounts-confirm:${scope}`;
     case "file-category":
-      return `file-category:${scope}:${categoryKey(d.value)}`;
+      return `file-category:${scope}:${categoryKey(cutLabel(d.value))}`;
     case "file-categories":
       return `file-categories:${scope}`;
   }
@@ -360,7 +360,7 @@ export function checkDecision(
     case "file-categories":
       return { kind: d.kind, fileId: d.fileId, mode: d.mode };
     case "file-category": {
-      const value = tidyName(d.value).slice(0, CATEGORY_NAME_MAX);
+      const value = cutLabel(d.value);
       if (value === "") return refuse("CATEGORY_INVALID");
       if (d.action === "skip") return { kind: d.kind, fileId: d.fileId, value, action: "skip" };
       // G15 part 1: «зіставити з наявною» — one category of the space (the route checks it is the space's).

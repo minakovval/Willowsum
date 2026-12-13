@@ -175,6 +175,6 @@ export async function matchFileCategories(
   return {
     matches,
     named: pool.filter((c) => wanted.has(c.id)).map(named),
-    spaceCategories: pool.filter((c) => c.systemKey === null).length,
+    spaceCategories: pool.filter((c) => c.kind !== "service").length,
   };
 }
