@@ -486,6 +486,13 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
       );
       return (rowCount ?? 0) > 0;
     },
+    async hasDoubtful(householdId, firstId, secondId) {
+      const { rows } = await q.query(
+        `SELECT 1 FROM doubtful_pairs WHERE household_id = $1 AND first_id = $2 AND second_id = $3`,
+        [householdId, firstId, secondId],
+      );
+      return rows.length > 0;
+    },
     async insertTransferDismissal(householdId, outflowId, inflowId) {
       const { rowCount } = await q.query(
         `INSERT INTO transfer_dismissals (household_id, outflow_id, inflow_id) VALUES ($1, $2, $3)
@@ -974,12 +981,24 @@ const DUPLICATE_PAIRS = `
                       WHERE d.household_id = a.household_id
                         AND d.first_id = least(a.id, b.id) AND d.second_id = greatest(a.id, b.id))`;
 
-/** The possible duplicates of a space for module duplicate-matching: newest first, at most `limit` pairs. */
+/** IMP-04@main-flows AC12: why a stored pair is doubtful; `amountDifference` — the second's amount minus the first's. */
+export interface StoredDoubt {
+  readonly reason: "date" | "amount" | "ambiguous" | "refund" | "transfer";
+  readonly amountDifference?: Money;
+}
+
+/**
+ * The possible duplicates of a space for module duplicate-matching: newest first, at most `limit` pairs — the pairs the
+ * search finds, and (IMP-04@main-flows AC12) the doubtful pairs an import stored (`doubt`) that are still open: both
+ * sides shown (not hidden, merged or rolled back) and the pair not «Не дубль».
+ */
 export async function duplicateCandidates(
   q: ModuleQueryRunner,
   householdId: string,
   query: { readonly windowDays: number; readonly limit: number; readonly importBatchId?: string },
-): Promise<{ readonly first: DuplicateSide; readonly second: DuplicateSide }[]> {
+): Promise<
+  { readonly first: DuplicateSide; readonly second: DuplicateSide; readonly doubt?: StoredDoubt }[]
+> {
   // FIN-03@main-flows FR 5 (G5): with a batch, the pairs one of whose sides the import batch wrote — the same records
   // «До розбору» shows, so a decision there closes the import's item (nothing is stored twice).
   const { rows } = await q.query<DuplicateRow>(
@@ -987,7 +1006,53 @@ export async function duplicateCandidates(
      ORDER BY b.occurred_on DESC, a.occurred_on DESC, a.id, b.id LIMIT $3`,
     [householdId, query.windowDays, query.limit, query.importBatchId ?? null],
   );
-  return rows.map(duplicateSides);
+  const stored = await q.query<
+    DuplicateRow & { reason: StoredDoubt["reason"]; difference: string | null; b_amount: string }
+  >(
+    `SELECT d.first_id AS a_id, f.occurred_on::text AS a_date, d.second_id AS b_id, s.occurred_on::text AS b_date,
+            f.account_id, f.amount::text AS amount, f.currency, d.reason, d.amount_difference::text AS difference,
+            s.amount::text AS b_amount
+       FROM doubtful_pairs d
+       JOIN transactions f ON f.household_id = d.household_id AND f.id = d.first_id
+       JOIN transactions s ON s.household_id = d.household_id AND s.id = d.second_id
+      WHERE d.household_id = $1 AND NOT f.hidden AND NOT s.hidden AND f.merged_into IS NULL AND s.merged_into IS NULL
+        AND f.rolled_back_at IS NULL AND s.rolled_back_at IS NULL
+        AND ($3::uuid IS NULL OR d.import_batch_id = $3::uuid)
+        AND NOT EXISTS (SELECT 1 FROM duplicate_dismissals x
+                         WHERE x.household_id = d.household_id AND x.first_id = d.first_id AND x.second_id = d.second_id)
+      ORDER BY greatest(f.occurred_on, s.occurred_on) DESC, d.first_id, d.second_id LIMIT $2`,
+    [householdId, query.limit, query.importBatchId ?? null],
+  );
+  const found = rows.map(duplicateSides);
+  const doubtful = stored.rows.map((r) => {
+    const a = Money.of(r.amount, r.currency);
+    const b = Money.of(r.b_amount, r.currency);
+    const side = (transactionId: string, date: string, amount: Money) => ({
+      transactionId,
+      accountId: r.account_id,
+      amount,
+      date,
+    });
+    return {
+      first: side(r.a_id, r.a_date, a),
+      second: side(r.b_id, r.b_date, b),
+      doubt: {
+        reason: r.reason,
+        ...(r.difference !== null ? { amountDifference: Money.of(r.difference, r.currency) } : {}),
+      },
+    };
+  });
+  // Both lists newest first; a stored pair the search finds too (the same amount within 3 days) is the search's once.
+  const keyOf = (p: { first: DuplicateSide; second: DuplicateSide }) =>
+    [p.first.transactionId, p.second.transactionId].sort().join(":");
+  const seen = new Set(found.map(keyOf));
+  const all: { first: DuplicateSide; second: DuplicateSide; doubt?: StoredDoubt }[] = [
+    ...found,
+    ...doubtful.filter((p) => !seen.has(keyOf(p))),
+  ];
+  const newest = (p: (typeof all)[number]) => (p.first.date > p.second.date ? p.first.date : p.second.date);
+  all.sort((x, y) => (newest(x) < newest(y) ? 1 : newest(x) > newest(y) ? -1 : 0));
+  return all.slice(0, query.limit);
 }
 
 /**

@@ -31,6 +31,9 @@ export async function listDuplicates(
     limit: CANDIDATES_MAX + 1,
     ...(importBatchId ? { importBatchId } : {}),
   });
-  const pairs = found.slice(0, CANDIDATES_MAX).filter((p) => isPossibleDuplicate(p.first, p.second));
+  // A stored doubtful pair (AC12) is open by the import's own plan; the rest are judged by the rule.
+  const pairs = found
+    .slice(0, CANDIDATES_MAX)
+    .filter((p) => p.doubt !== undefined || isPossibleDuplicate(p.first, p.second));
   return { pairs, more: found.length > CANDIDATES_MAX };
 }

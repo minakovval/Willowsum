@@ -88,6 +88,9 @@ export interface IncomingRow {
 }
 
 /** A transaction of the account (transactions' `ImportCandidate`). */
+/** IMP-04@main-flows FR 7: why a statement row and a transaction of the account are a doubtful pair (`bank-merge.ts`). */
+export type DoubtReason = "date" | "amount" | "ambiguous" | "refund" | "transfer";
+
 export interface KnownTransaction {
   readonly transactionId: string;
   readonly accountId: string;
@@ -144,6 +147,12 @@ interface Common {
   readonly row: number;
   /** FR 2: the row's occurrence among the rows of the file with its key, from 1; 2 and more — «повтор у файлі». */
   readonly occurrence: number;
+  /**
+   * IMP-04@main-flows FR 7, AC12 (`withDoubts`): a row written as a new transaction (`import`, `repeat`,
+   * `possible-duplicate`) is a doubtful pair with these transactions of the account — both stay, the pair waits for a
+   * decision. Absent — none.
+   */
+  readonly doubtful?: readonly { readonly with: string; readonly reason: DoubtReason }[];
 }
 
 export type RowOutcome = Common &
