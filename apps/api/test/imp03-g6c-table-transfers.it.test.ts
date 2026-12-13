@@ -98,7 +98,7 @@ async function account(
 
 function call(
   space: Space,
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   url: string,
   body?: unknown,
   as: { readonly role?: "owner" | "viewer" | "editor"; readonly scoped?: boolean } = {},
@@ -564,5 +564,46 @@ describe("BUD-12@main-flows FR 1 (G6 part 3): the rows of the user's table are n
     expect(table.every((r) => r.review === null)).toBe(true);
     const statement = rows.find((r) => r.amount.startsWith("-12."));
     expect(statement?.review).toBe("queued");
+  });
+});
+
+describe("IMP-03@main-flows FR 2, FR 3 (security review #1733): which marked sides the table pairs", () => {
+  it("IMP-03@main-flows FR 2: a marked side of an earlier import and a marked side of this import are never recorded as a transfer by the table", async () => {
+    const first = await applied(["03.10.2026;Моно;На готівку;-50.00;EUR;Переказ;Так"]);
+    const second = await applied(["03.10.2026;Готівка;З Моно;50.00;EUR;Переказ;Так"], first.space);
+    expect(await transfersOf(first.space.householdId)).toBe(0);
+    const again = await call(second.space, "POST", `/v1/import/batches/${second.batchId}/pairing`, {});
+    expect(again.statusCode, again.body).toBe(200);
+    expect(await transfersOf(first.space.householdId)).toBe(0);
+  });
+
+  it("IMP-03@main-flows FR 2: the marked sides of a batch are read in its own space and in no other", async () => {
+    const b = await applied(["19.10.2026;Моно;На депозит;-100.00;EUR;Переказ;Так"]);
+    const other = await newSpace();
+    const candidates = createTransferCandidates(db.databases.for("transactions"));
+    expect(await candidates.tableTransferSides(b.space.householdId, b.batchId, 100)).toHaveLength(1);
+    expect(await candidates.tableTransferSides(other.householdId, b.batchId, 100)).toEqual([]);
+  });
+
+  it("IMP-03@main-flows FR 3: a side the person dismissed as «Це не переказ» is no candidate — «Шукати пари знову» pairs the one left and never the dismissed one", async () => {
+    const b = await applied([
+      "03.10.2026;Моно;На готівку;-50.00;EUR;Переказ;Так",
+      "03.10.2026;Моно;Ще на готівку;-50.00;EUR;Переказ;Так",
+      "03.10.2026;Готівка;З Моно;50.00;EUR;Переказ;Так",
+    ]);
+    expect(await transfersOf(b.space.householdId)).toBe(0);
+    const debits = (await written(b.space.householdId)).filter((r) => r.amount.startsWith("-50"));
+    expect(debits).toHaveLength(2);
+    const dismissed = debits[1]!;
+    const no = await call(b.space, "PUT", `/v1/transactions/${dismissed.id}/one-sided-transfer`, {
+      isTransfer: false,
+    });
+    expect(no.statusCode, no.body).toBe(200);
+    const again = await call(b.space, "POST", `/v1/import/batches/${b.batchId}/pairing`, {});
+    expect(again.statusCode, again.body).toBe(200);
+    expect(await transfersOf(b.space.householdId)).toBe(1);
+    const after = await written(b.space.householdId);
+    expect(after.find((r) => r.id === dismissed.id)!.transfer_id).toBeNull();
+    expect(after.find((r) => r.id === debits[0]!.id)!.transfer_id).not.toBeNull();
   });
 });
