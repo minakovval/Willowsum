@@ -15,10 +15,10 @@ function rule(selector: string): Record<string, string> {
 }
 
 describe("CMP-78@PoC v2 ChoiceCard styles", () => {
-  it("CMP-78@PoC v2 FR 3: the card is the goal template tile: space-3 padding, 1 px line, hover brand", () => {
+  it("CMP-78@PoC v2 FR 3: the card is the goal template tile: space-3 padding, 1 px border-control (DS-06 AC2: 3 : 1), hover brand", () => {
     expect(rule(".ws-choice-card")).toMatchObject({
       padding: "var(--ws-space-3)",
-      border: "1px solid var(--ws-line)",
+      border: "1px solid var(--ws-border-control)",
       "border-radius": "var(--ws-radius-lg)",
       background: "var(--ws-surface-200)",
     });

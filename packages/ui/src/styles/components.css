@@ -6034,7 +6034,7 @@ button.ws-kpi[data-open] .ws-kpi-handle {
   margin-block-start: var(--ws-space-3);
 }
 
-/* CMP-78@PoC v2 ChoiceCard: the look of the goal template tile (`card`) and the original-row number (`number`). */
+/* CMP-78@PoC v2 ChoiceCard: the frame is `border-control` (3 : 1, DS-06 AC2), not `line` (1.22 : 1); the look of the goal template tile (`card`) and the original-row number (`number`). */
 .ws-choice-group {
   display: contents;
 }
@@ -6046,7 +6046,7 @@ button.ws-kpi[data-open] .ws-kpi-handle {
   gap: var(--ws-space-1);
   inline-size: 100%;
   padding: var(--ws-space-3);
-  border: 1px solid var(--ws-line);
+  border: 1px solid var(--ws-border-control);
   border-radius: var(--ws-radius-lg);
   background: var(--ws-surface-200);
   color: inherit;
