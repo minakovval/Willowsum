@@ -556,6 +556,16 @@ describe("IMP-05@main-flows FR 2, FR 4 — the history question and the marks th
     }
   });
 
+  it("IMP-05@main-flows FR 2: an overlap in the history stays a question without «Додати пропущений файл»", async () => {
+    const { client } = api({
+      rows: 100,
+      history: { status: "overlap", range: { from: "2026-09-01", to: "2026-09-30" } },
+    });
+    show(client);
+    expect(await screen.findByText("Розрив в історії.")).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: /Додати пропущений файл/ })).toBeNull();
+  });
+
   it("IMP-05@main-flows FR 4: «клітинки з формулами», «приховані аркуші» and «залишок не перевірявся» are not questions of «Перевірка»", async () => {
     const { client } = api({
       rows: 100,
