@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { formatMoney, useI18n, useT } from "@willowsum/i18n";
-import { Badge, Button, IconButton } from "@willowsum/ui";
+import { Badge, Button, IconButton, Link } from "@willowsum/ui";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import type { Failure } from "../auth/failure.ts";
 import { changeFailure } from "./api.ts";
@@ -199,15 +199,9 @@ function TagsRow({
             <Button label={t("newTx.cancel")} size="sm" variant="quiet" onClick={close} />
           </span>
         ) : (
-          <button
-            ref={addRef}
-            type="button"
-            className="txd-add"
-            disabled={saving}
-            onClick={() => setAdding(true)}
-          >
+          <Link ref={addRef} className="txd-add" disabled={saving} onClick={() => setAdding(true)}>
             {t(tags.length === 0 ? "txDetail.tag.addFirst" : "txDetail.tag.add")}
-          </button>
+          </Link>
         )}
       </dd>
     </div>
@@ -295,9 +289,8 @@ function NoteRow({
           <>
             <span className="txd-note">{note}</span>
             {locked ? null : (
-              <button
+              <Link
                 ref={openerRef}
-                type="button"
                 className="txd-add"
                 disabled={saving}
                 onClick={() => {
@@ -306,13 +299,13 @@ function NoteRow({
                 }}
               >
                 {t("txDetail.note.edit")}
-              </button>
+              </Link>
             )}
           </>
         ) : locked ? null : (
-          <button
+          <Link
             ref={openerRef}
-            type="button"
+            tone="muted"
             className="txd-add txd-add-muted"
             disabled={saving}
             onClick={() => {
@@ -321,7 +314,7 @@ function NoteRow({
             }}
           >
             {t("txDetail.note.add")}
-          </button>
+          </Link>
         )}
       </dd>
     </div>

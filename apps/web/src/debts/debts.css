@@ -60,13 +60,6 @@
 
 .debts-link {
   min-height: var(--ws-touch-target);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ws-link);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 .debts-check {

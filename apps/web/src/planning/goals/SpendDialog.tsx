@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatDate, formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, FormDialog, Icon, SkeletonShapes, type FormDialogState } from "@willowsum/ui";
+import { Button, FormDialog, Link, Icon, SkeletonShapes, type FormDialogState } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../../auth/api.ts";
 import type { AccountLabel } from "../../recurring/data.ts";
 import type { Goal, Money } from "./model.ts";
@@ -246,14 +246,14 @@ export function SpendDialog({
               })}
               {rest > 0 ? (
                 <li>
-                  <button
-                    type="button"
+                  <Link
+                    fullWidth
                     className="goal-spend-more"
                     aria-busy={more === "loading" || undefined}
                     onClick={() => void showMore()}
                   >
                     {t(`planning.goals.spend.more.${plural(rest)}` as MessageKey, { count: String(rest) })}
-                  </button>
+                  </Link>
                   {more === "error" ? (
                     <p role="alert" className="ws-muted">
                       {t("planning.goals.spend.error.more")}

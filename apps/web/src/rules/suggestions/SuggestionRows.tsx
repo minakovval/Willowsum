@@ -7,7 +7,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Badge, Button, CategoryDisc, IconButton } from "@willowsum/ui";
+import { Badge, Button, CategoryDisc, IconButton, Link } from "@willowsum/ui";
 import { categoryOf, conditionText, counted, type ConditionIn, type Refs, type RuleBody } from "../api.ts";
 import { conditionsOf, wordRuleHint, type GroupId, type Suggestion } from "./api.ts";
 
@@ -160,15 +160,14 @@ export function SuggestionRow({
         )}
       </span>
       <div className="sug-actions">
-        <button
-          type="button"
+        <Link
           className="rules-link"
           aria-expanded={open}
           aria-controls={panel}
           onClick={() => setOpen((v) => !v)}
         >
           {t(open ? "suggestions.evidence.hide" : "suggestions.evidence.show")}
-        </button>
+        </Link>
         <IconButton icon="edit" label={`${t("suggestions.edit")}: ${text}`} onClick={onEdit} />
         <Button
           variant="quiet"

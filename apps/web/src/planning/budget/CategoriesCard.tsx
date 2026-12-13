@@ -15,6 +15,7 @@ import {
   UsageStatus,
   type CardFilterSection,
   type FilterChipItem,
+  Link,
 } from "@willowsum/ui";
 import { GroupMenu, RowMenu, useCategoryActions } from "./CategoryActions.tsx";
 import { UnbudgetedMark } from "./UnbudgetedMark.tsx";
@@ -583,8 +584,7 @@ export function CategoriesCard({
       {plan || (active === 0 && needle === "") ? null : (
         <p className="bud-foot">
           <span className="bud-note">{shownText(t, locale, shown, all.length)}</span>
-          <button
-            type="button"
+          <Link
             className="ws-card-filter-reset"
             onClick={() => {
               reset();
@@ -592,7 +592,7 @@ export function CategoriesCard({
             }}
           >
             {t("planning.budget.resetFilters")}
-          </button>
+          </Link>
         </p>
       )}
       {actions.dialogs}

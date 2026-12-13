@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "@willowsum/ui";
 import { useT, type Translate } from "@willowsum/i18n";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { outcome, useAuthApi } from "./api.ts";
@@ -109,14 +110,14 @@ export function CheckEmailPage() {
       </span>
       <LinkLine>
         {t("auth.checkEmail.wrongAddress")}{" "}
-        <button
-          type="button"
+        <Link
+          inline
           className="auth-link-button"
           aria-disabled={busy !== null || undefined}
           onClick={() => void changeEmail()}
         >
           {t("auth.checkEmail.changeEmail")}
-        </button>
+        </Link>
       </LinkLine>
       <LinkLine>
         {t("auth.checkEmail.alreadyConfirmed")}{" "}

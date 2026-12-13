@@ -65,13 +65,8 @@
 .rules-link {
   min-block-size: var(--ws-touch-target);
   padding: 0 var(--ws-space-1);
-  border: 0;
-  background: transparent;
   color: var(--ws-brand);
-  font: inherit;
   font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 .rules-link:focus-visible {
@@ -81,7 +76,6 @@
 
 .rules-link:disabled {
   color: var(--ws-disabled-ink);
-  cursor: not-allowed;
 }
 
 .rules-run {

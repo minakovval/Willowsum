@@ -69,6 +69,7 @@ import { PopoverDemo } from "./PopoverDemo.tsx";
 import { ChartsDemo } from "./ChartsDemo.tsx";
 import { BudgetChartDemo } from "./BudgetChartDemo.tsx";
 import { ViewSwitchDemo } from "./ViewSwitchDemo.tsx";
+import { LinkDemo } from "./LinkDemo.tsx";
 import { ProgressDemo } from "./ProgressDemo.tsx";
 import { StatusDemo } from "./StatusDemo.tsx";
 import { SelectDemo } from "./SelectDemo.tsx";
@@ -598,6 +599,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-button" component="CMP-01" title={t("gallery.button.title")}>
         <ButtonDemo />
+      </Section>
+
+      <Section id="g-link" component="CMP-75" title={t("gallery.link.title")}>
+        <LinkDemo />
       </Section>
 
       <Section id="g-pagination" component="CMP-13" title={t("gallery.pagination.title")}>

@@ -18,6 +18,7 @@ import {
   type DialogAction,
   type SearchGroup,
   type StepState,
+  Link,
 } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import { maskedNumber } from "../accounts/format.ts";
@@ -813,9 +814,9 @@ function SpaceFailureText({ day }: { day: Extract<SpaceDay, { kind: "error" }> }
   return (
     <>
       <ErrorText text={t(reason.key)} code={reason.code} />
-      <button type="button" className="app-quiet-link" onClick={day.retry}>
+      <Link tone="muted" className="app-quiet-link" onClick={day.retry}>
         {t("state.error.retry")}
-      </button>
+      </Link>
     </>
   );
 }
