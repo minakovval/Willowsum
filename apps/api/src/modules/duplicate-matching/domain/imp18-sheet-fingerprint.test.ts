@@ -9,7 +9,7 @@ import {
   type SheetRow,
 } from "./index.ts";
 
-/** IMP-18@main-flows FR 1, FR 2, AC1, AC2; IMP-04@main-flows FR 3, FR 4, AC4–AC9: the table row's fingerprint and the re-import. Synthetic. */
+/** IMP-18@main-flows FR 1, FR 2, AC2; IMP-04@main-flows FR 3, AC4, AC8 (the plan of the re-import; the apply step, its defaults chosen in the step and the fingerprint after it are part 2): the table row's fingerprint and the re-import. Synthetic. */
 const ACC = "11111111-1111-4111-8111-111111111111";
 const UAH = (a: string) => Money.of(a, "UAH");
 const coffee: SheetRow = {
@@ -67,7 +67,7 @@ describe("table row fingerprint", () => {
     expect(() => sheetFingerprint(coffee, 0)).toThrow(RangeError);
   });
 
-  it("IMP-18@main-flows AC1: a row merged with a statement row is «без змін» on the second import of the same table", () => {
+  it("plan of a re-import (apply is part 2): a row merged with a statement row is «без змін» on the second import of the same table", () => {
     // The merge never changes the fingerprint, so the table's row finds its transaction again.
     const result = compareSheet([incoming(1, coffee)], [known("t1", coffee, 1, { hasStatement: true })]);
     expect(result.rows).toEqual([{ row: 1, kind: "unchanged", of: "t1" }]);
@@ -151,7 +151,7 @@ describe("re-import of a table", () => {
     expect(r.counts.missing).toBe(1);
   });
 
-  it("IMP-04@main-flows AC5: a field changed by hand defaults to «Як є» with «ваша зміна»", () => {
+  it("plan of a re-import (apply is part 2): a field changed by hand defaults to «Як є» with «ваша зміна»", () => {
     const rozetka: SheetRow = { ...cafe, description: "Rozetka", category: "Покупки › Техніка" };
     const r = compareSheet(
       [incoming(1, { ...rozetka, category: "Дім › Побут" })],
@@ -160,13 +160,13 @@ describe("re-import of a table", () => {
     expect(r.rows[0]).toMatchObject({ kind: "changed", field: "category", take: "as-is", yourChange: true });
   });
 
-  it("IMP-04@main-flows AC6: a field nobody changed defaults to «З таблиці»", () => {
+  it("plan of a re-import (apply is part 2): a field nobody changed defaults to «З таблиці»", () => {
     const uklon: SheetRow = { ...cafe, description: "Uklon", category: "" };
     const r = compareSheet([incoming(1, { ...uklon, category: "Транспорт › Таксі" })], [known("t1", uklon)]);
     expect(r.rows[0]).toMatchObject({ kind: "changed", field: "category", take: "sheet", yourChange: false });
   });
 
-  it("IMP-04@main-flows AC7: an amount that came from the bank defaults to «З банку»", () => {
+  it("plan of a re-import (apply is part 2): an amount that came from the bank defaults to «З банку»", () => {
     const apteka: SheetRow = { ...cafe, description: "Apteka", amount: UAH("-312.90") };
     const r = compareSheet(
       [incoming(1, { ...apteka, amount: UAH("-321.90") })],
@@ -175,7 +175,7 @@ describe("re-import of a table", () => {
     expect(r.rows[0]).toMatchObject({ kind: "changed", field: "amount", take: "bank" });
   });
 
-  it("IMP-04@main-flows AC9: a row gone from the table is «Зниклий» and stays unless the person chooses otherwise", () => {
+  it("plan of a re-import (apply is part 2): a row gone from the table is «Зниклий» and stays unless the person chooses otherwise", () => {
     const r = compareSheet([], [known("t1", { ...cafe, description: "Netflix" })]);
     expect(r.missing).toEqual([{ transactionId: "t1", decision: "keep" }]);
     expect(r.counts).toMatchObject({ all: 1, missing: 1 });

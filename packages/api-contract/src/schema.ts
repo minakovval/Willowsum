@@ -2176,7 +2176,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** The re-import of a table, planned and nothing written: each row «Без змін», «Змінені» (the one field, the default of «Взяти»), or «Нові», and the known rows «Зниклі з таблиці» (default «Лишити»), recognised by fingerprints, not by file name (IMP-04@main-flows FR 3, FR 4; IMP-18@main-flows FR 1) */
+        /** The re-import of a table, planned and nothing written: each row «Без змін», «Змінені» (the one field, the default of «Взяти»), or «Нові», and the known rows «Зниклі з таблиці» (default «Лишити»), recognised by fingerprints, not by file name (IMP-04@main-flows FR 3; IMP-18@main-flows FR 1) */
         post: operations["planImportSheetComparison"];
         delete?: never;
         options?: never;
@@ -19680,6 +19680,7 @@ export interface operations {
                             amount: string;
                             currency: string;
                         };
+                        /** Format: date */
                         date: string;
                         row: number;
                     }[];
@@ -19752,6 +19753,15 @@ export interface operations {
             };
             /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The batch covers too many transactions of the account at once (IMPORT_PLAN_TOO_LARGE) */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28715,6 +28725,7 @@ export interface operations {
                             currency: string;
                         };
                         category: string | null;
+                        /** Format: date */
                         date: string;
                         description: string | null;
                         parts?: {
@@ -28803,6 +28814,15 @@ export interface operations {
             };
             /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The batch covers too many transactions of the account at once (IMPORT_PLAN_TOO_LARGE) */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

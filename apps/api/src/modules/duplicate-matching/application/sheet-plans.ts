@@ -17,8 +17,8 @@ import {
 import { PLAN_EXISTING_MAX, PLAN_PAGE, PlanTooLargeError } from "./plan-import.ts";
 
 /**
- * The server part of the merge with the bank and of the re-import of a table (IMP-04@main-flows FR 3–7, IMP-18@main-flows
- * FR 1–3; row G5). Both are read only plans over the account's transactions in the rows' window; the apply (the next
+ * The server part of the merge with the bank and of the re-import of a table (IMP-04@main-flows FR 3, FR 5–7, IMP-18@main-flows
+ * FR 1, FR 2; row G5). Both are read only plans over the account's transactions in the rows' window; the apply (the next
  * part) writes what they say. The transactions come through the transactions module's public `ImportCandidates`.
  */
 

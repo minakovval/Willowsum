@@ -36,7 +36,7 @@ import {
 } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * G5 «Злиття з банком і повторний імпорт» (IMP-04@main-flows FR 3–7, IMP-18@main-flows FR 1–3, FIN-03@main-flows FR 5),
+ * G5 «Злиття з банком і повторний імпорт» (IMP-04@main-flows FR 3, FR 5–7, IMP-18@main-flows FR 1, FR 2, FIN-03@main-flows FR 5),
  * through the real API on a real PostgreSQL: the merge plan of a statement with a table's transactions, the re-import
  * comparison by fingerprints, and the import's share of «Можливий дубль» that one decision closes in both places. Every
  * name and amount is synthetic; the clock is fixed.
@@ -317,7 +317,7 @@ describe("G5 the merge plan of a statement with a table", () => {
     expect(res.json().auto).toEqual([{ first: bank, second: "row:1" }]);
   });
 
-  it("IMP-04@main-flows FR 6: a manual entry made before «Застосувати» is the table row's partner (IMP-18@main-flows AC3)", async () => {
+  it("IMP-04@main-flows FR 6: a manual entry made before «Застосувати» is the table row's partner", async () => {
     const space = await newSpace();
     const a = await createAccount(space);
     const manual = await call(space, "POST", "/v1/transactions", {
@@ -357,7 +357,7 @@ describe("G5 the merge plan of a statement with a table", () => {
 });
 
 describe("G5 the re-import of a table", () => {
-  it("IMP-18@main-flows AC1: the same table again is «без змін» for every row, and nothing is created", async () => {
+  it("IMP-18@main-flows AC2: the same table again is «без змін» for every row, and nothing is created", async () => {
     const space = await newSpace();
     const a = await createAccount(space);
     const rows = [sheetRow(a, "Кава", "-65.00", "2025-11-03"), sheetRow(a, "Кава", "-65.00", "2025-11-03")];

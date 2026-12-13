@@ -1,4 +1,5 @@
 import { Decimal, type Money } from "@willowsum/domain-kernel";
+import { PlanTooLargeError } from "./import-plan.ts";
 import { MATCH_WINDOW_DAYS } from "./matching.ts";
 
 /**
@@ -20,6 +21,10 @@ import { MATCH_WINDOW_DAYS } from "./matching.ts";
 export const DOUBT_WINDOW_DAYS = 7;
 /** FR 7: another amount is a doubtful pair when it differs by at most this share of the larger absolute amount. */
 export const AMOUNT_DOUBT_SHARE = "0.1";
+/** The most side comparisons one merge plan makes (sides within `DOUBT_WINDOW_DAYS` of each other); more — refused. */
+export const MERGE_WORK_MAX = 20_000_000;
+/** The most doubtful pairs one merge plan answers; more — refused (`PlanTooLargeError`, the file is split). */
+export const MERGE_DOUBTFUL_MAX = 10_000;
 
 export type MergeKind = "statement" | "table" | "manual";
 
@@ -99,11 +104,33 @@ function doubt(a: MergeSide, b: MergeSide): Pick<DoubtfulPair, "reason" | "amoun
 
 export function pairSides(sides: readonly MergeSide[]): MergePlan {
   const ordered = [...sides].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  // Only sides within DOUBT_WINDOW_DAYS of each other can be exact or doubtful: scan a date-sorted window, bounded.
+  const dated = ordered.filter((s) => Number.isFinite(dayNumber(s.date)));
+  dated.sort((a, b) => dayNumber(a.date) - dayNumber(b.date));
+  const days = dated.map((s) => dayNumber(s.date));
+  let work = 0;
+  const near = (a: MergeSide, within: number): MergeSide[] => {
+    const d = dayNumber(a.date);
+    if (!Number.isFinite(d)) return [];
+    let lo = 0;
+    let hi = days.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (days[mid]! < d - within) lo = mid + 1;
+      else hi = mid;
+    }
+    const found: MergeSide[] = [];
+    for (let i = lo; i < dated.length && days[i]! <= d + within; i++) {
+      if (++work > MERGE_WORK_MAX) throw new PlanTooLargeError();
+      found.push(dated[i]!);
+    }
+    return found;
+  };
   const exactOf = new Map<string, MergeSide[]>();
   for (const a of ordered)
     exactOf.set(
       a.id,
-      ordered.filter((b) => exact(a, b)),
+      near(a, MATCH_WINDOW_DAYS).filter((b) => exact(a, b)),
     );
   const auto: MergePair[] = [];
   const paired = new Set<string>();
@@ -119,16 +146,23 @@ export function pairSides(sides: readonly MergeSide[]): MergePlan {
   }
   const doubtful: DoubtfulPair[] = [];
   const touched = new Set<string>(paired);
-  for (const a of ordered)
-    for (const b of ordered) {
-      if (a.id >= b.id || paired.has(a.id) || paired.has(b.id)) continue;
+  for (const a of ordered) {
+    if (paired.has(a.id)) continue;
+    for (const b of near(a, DOUBT_WINDOW_DAYS)) {
+      if (a.id >= b.id || paired.has(b.id)) continue;
       if (!a.incoming && !b.incoming) continue;
       const many = (exactOf.get(a.id)?.length ?? 0) > 1 || (exactOf.get(b.id)?.length ?? 0) > 1;
       const found = exact(a, b) ? (many ? { reason: "ambiguous" as const } : null) : doubt(a, b);
       if (!found) continue;
+      if (doubtful.length >= MERGE_DOUBTFUL_MAX) throw new PlanTooLargeError();
       doubtful.push({ first: a.id, second: b.id, defaultKeep: "both", ...found });
       touched.add(a.id).add(b.id);
     }
+  }
+  // The order of the full scan: by the first side, then the second.
+  doubtful.sort((x, y) =>
+    x.first < y.first ? -1 : x.first > y.first ? 1 : x.second < y.second ? -1 : x.second > y.second ? 1 : 0,
+  );
   return {
     auto,
     doubtful,

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { pairSides, planBatch, type IncomingRow, type MergeKind, type MergeSide } from "./index.ts";
 
 /**
- * IMP-04@main-flows FR 5–7, AC10–AC14; IMP-18@main-flows AC3; FIN-03@main-flows FR 3, FR 5: the merge of a bank statement
+ * IMP-04@main-flows FR 5–7, AC10, AC13; FIN-03@main-flows FR 3, FR 5: the merge of a bank statement
  * with the user's table or a manual record. Synthetic.
  */
 const ACC = "acc-eur";
@@ -145,7 +145,7 @@ describe("bank merge", () => {
     expect(outcomes.filter((o) => o.kind === "duplicate")).toHaveLength(0);
   });
 
-  it("IMP-04@main-flows AC11: a statement transaction and a table row with one candidate each merge without a question", () => {
+  it("plan of a merge (apply is part 2): a statement transaction and a table row with one candidate each merge without a question", () => {
     const plan = pairSides([
       existing("statement", EUR("-1284.60"), "2025-11-02", { id: "b" }),
       side("table", EUR("-1284.60"), "2025-11-02", { id: "t" }),
@@ -154,7 +154,7 @@ describe("bank merge", () => {
     expect(plan.doubtful).toEqual([]);
   });
 
-  it("IMP-04@main-flows AC12: Spotify −9,99 and −10,99 is doubtful with the difference 1,00 and the default «Обидві»", () => {
+  it("plan of a merge (apply is part 2): Spotify −9,99 and −10,99 is doubtful with the difference 1,00 and the default «Обидві»", () => {
     const plan = pairSides([
       existing("table", EUR("-9.99"), "2025-10-05", { id: "t" }),
       side("statement", EUR("-10.99"), "2025-10-05", { id: "b" }),
@@ -204,7 +204,7 @@ describe("bank merge", () => {
     expect(outcomes[0]).toMatchObject({ kind: "possible-duplicate", candidates: ["a"] });
   });
 
-  it("IMP-04@main-flows AC14: a table transaction and a statement row 2 days apart with one candidate merge automatically", () => {
+  it("plan of a merge (apply is part 2): a table transaction and a statement row 2 days apart with one candidate merge automatically", () => {
     expect(
       pairSides([
         existing("table", EUR("-25.00"), "2026-05-10", { id: "t" }),
@@ -213,7 +213,7 @@ describe("bank merge", () => {
     ).toEqual([{ first: "b", second: "t" }]);
   });
 
-  it("IMP-18@main-flows AC3: a manual entry added before «Застосувати» merges with the table's row", () => {
+  it("plan of a merge (apply is part 2): a manual entry added before «Застосувати» merges with the table's row", () => {
     const plan = pairSides([
       side("table", Money.of("-146.00", "UAH"), "2025-11-02", { id: "row:1", accountId: "cash" }),
       existing("manual", Money.of("-146.00", "UAH"), "2025-11-02", { id: "m1", accountId: "cash" }),

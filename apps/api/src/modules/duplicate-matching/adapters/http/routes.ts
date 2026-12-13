@@ -2,7 +2,12 @@ import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
 import { Money } from "@willowsum/domain-kernel";
-import { planBankMerge, planSheetReimport, listDuplicates } from "../../application/index.ts";
+import {
+  planBankMerge,
+  planSheetReimport,
+  listDuplicates,
+  PlanTooLargeError,
+} from "../../application/index.ts";
 import type { DuplicateSide } from "../../domain/index.ts";
 import { duplicateMatchingServices } from "./services.ts";
 
@@ -71,8 +76,11 @@ const moneySchema = z.object({
   amount: z.string().regex(/^-?\d{1,18}(\.\d{1,18})?$/),
   currency: z.string().regex(/^[A-Z]{3}$/),
 });
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const day = z.iso.date();
 const money = (m: z.infer<typeof moneySchema>) => Money.of(m.amount, m.currency);
+/** The account's window or the pairs are too many for one plan: 422, nothing planned (as the import's own plan). */
+const tooLarge = (error: unknown) =>
+  error instanceof PlanTooLargeError ? new ApiProblem("IMPORT_PLAN_TOO_LARGE") : error;
 
 export const bankMergePlanRoute = defineRoute({
   module: MODULE,
@@ -82,6 +90,7 @@ export const bankMergePlanRoute = defineRoute({
   summary:
     "The merge of a statement with the user's table or a manual record, planned and nothing written: pairs merged automatically (one account, one amount and currency, ±3 days, a single candidate on both sides), doubtful pairs with the reason and the default «Обидві», and rows without a pair (IMP-04@main-flows FR 5–7)",
   access: { permission: "household.data.write", feature: "data.import" },
+  problems: ["IMPORT_PLAN_TOO_LARGE"],
   request: {
     body: z
       .object({
@@ -119,6 +128,8 @@ export const bankMergePlanRoute = defineRoute({
       accountId: body.accountId,
       kind: body.kind,
       rows: body.rows.map((r) => ({ row: r.row, date: r.date, amount: money(r.amount) })),
+    }).catch((error: unknown) => {
+      throw tooLarge(error);
     });
     return {
       auto: [...plan.auto],
@@ -140,8 +151,9 @@ export const sheetComparisonRoute = defineRoute({
   path: "/v1/import/sheet-comparison",
   operationId: "planImportSheetComparison",
   summary:
-    "The re-import of a table, planned and nothing written: each row «Без змін», «Змінені» (the one field, the default of «Взяти»), or «Нові», and the known rows «Зниклі з таблиці» (default «Лишити»), recognised by fingerprints, not by file name (IMP-04@main-flows FR 3, FR 4; IMP-18@main-flows FR 1)",
+    "The re-import of a table, planned and nothing written: each row «Без змін», «Змінені» (the one field, the default of «Взяти»), or «Нові», and the known rows «Зниклі з таблиці» (default «Лишити»), recognised by fingerprints, not by file name (IMP-04@main-flows FR 3; IMP-18@main-flows FR 1)",
   access: { permission: "household.data.write", feature: "data.import" },
+  problems: ["IMPORT_PLAN_TOO_LARGE"],
   request: {
     body: z
       .object({
@@ -207,6 +219,8 @@ export const sheetComparisonRoute = defineRoute({
           ? { parts: r.parts.map((p) => ({ category: p.category, amount: money(p.amount) })) }
           : {}),
       })),
+    }).catch((error: unknown) => {
+      throw tooLarge(error);
     });
     return { rows: [...result.rows], missing: [...result.missing], counts: result.counts };
   },

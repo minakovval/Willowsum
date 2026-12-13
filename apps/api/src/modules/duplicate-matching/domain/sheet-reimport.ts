@@ -4,10 +4,14 @@ import {
   type FingerprintField,
   type FingerprintParts,
 } from "./sheet-fingerprint.ts";
+import { PlanTooLargeError } from "./import-plan.ts";
 import { MATCH_WINDOW_DAYS } from "./matching.ts";
 
+/** The most candidate checks one comparison makes; more — refused (`PlanTooLargeError`). */
+export const SHEET_WORK_MAX = 2_000_000;
+
 /**
- * The re-import of a table (IMP-04@main-flows FR 3, FR 4; IMP-18@main-flows FR 1), pure. The new version of a table is
+ * The re-import of a table (IMP-04@main-flows FR 3; IMP-18@main-flows FR 1), pure. The new version of a table is
  * compared with the account's rows imported from the table before, by fingerprints (never by file name):
  *
  * - «Без змін» — the fingerprint is among the known ones: skipped, nothing created;
@@ -103,6 +107,21 @@ export function compareSheet(
     }
   }
   const free = known.filter((k) => !taken.has(k.transactionId));
+  // The free known rows indexed by every field left out: a row's candidates share all the other parts with it.
+  const keyWithout = (p: FingerprintParts, left: FingerprintField) =>
+    [p.account, p.occurrence, ...FINGERPRINT_FIELDS.map((f) => (f === left ? "" : p[f]))].join("|");
+  const index = new Map<string, { k: KnownSheetRow; parts: FingerprintParts }[]>();
+  for (const k of free) {
+    const parts = parseFingerprint(k.fingerprint);
+    if (!parts) continue;
+    for (const f of FINGERPRINT_FIELDS) {
+      const key = keyWithout(parts, f);
+      const list = index.get(key);
+      if (list) list.push({ k, parts });
+      else index.set(key, [{ k, parts }]);
+    }
+  }
+  let work = 0;
   // A row's candidates: the free known rows differing in exactly one field. A candidate claimed by two rows is no one's.
   const candidatesOf = new Map<number, { k: KnownSheetRow; field: FingerprintField }[]>();
   const claims = new Map<string, number>();
@@ -111,12 +130,12 @@ export function compareSheet(
     const mine = parseFingerprint(r.fingerprint);
     const found: { k: KnownSheetRow; field: FingerprintField }[] = [];
     if (mine)
-      for (const k of free) {
-        if (k.accountId !== r.accountId) continue;
-        const theirs = parseFingerprint(k.fingerprint);
-        const field = theirs ? singleDifference(mine, theirs) : null;
-        if (field) found.push({ k, field });
-      }
+      for (const f of FINGERPRINT_FIELDS)
+        for (const { k, parts } of index.get(keyWithout(mine, f)) ?? []) {
+          if (++work > SHEET_WORK_MAX) throw new PlanTooLargeError();
+          if (k.accountId !== r.accountId) continue;
+          if (singleDifference(mine, parts) === f) found.push({ k, field: f });
+        }
     candidatesOf.set(r.row, found);
     for (const f of found) claims.set(f.k.transactionId, (claims.get(f.k.transactionId) ?? 0) + 1);
   }
