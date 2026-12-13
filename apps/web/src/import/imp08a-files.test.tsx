@@ -420,7 +420,7 @@ describe("IMP-08@main-flows AC24, FR 5 — the cards say what was found", () => 
 });
 
 describe("UX-09@main-flows AC1 — «×» keeps the draft", () => {
-  it("UX-09@main-flows AC1: «×» asks nothing, writes nothing and returns to where the user came from; the step is remembered for «Продовжити імпорт»", async () => {
+  it("UX-09@main-flows FR 2, UX-09@main-flows AC1: «×» asks nothing, writes nothing and returns to where the user came from; the step is remembered for «Продовжити імпорт»", async () => {
     const { client, sent } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -1012,7 +1012,7 @@ describe("FLW-17@PoC FR 3 — the wizard opened from an account card", () => {
     },
   } as const;
 
-  it("FLW-17@PoC FR 3: `/import?account=<id>` parses every file for the card's account, says «підставлено з картки рахунку» and keeps the account in the batch's address", async () => {
+  it("FLW-17@main-flows FR 2, FLW-17@PoC FR 3: `/import?account=<id>` parses every file for the card's account, says «підставлено з картки рахунку» and keeps the account in the batch's address", async () => {
     const { client, of } = api({
       ...uploaded,
       "GET /v1/import/batches/{b}/parse": {

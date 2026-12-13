@@ -1,9 +1,9 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { useT } from "@willowsum/i18n";
-import { START_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { forgetSpace } from "../space/api.ts";
 import { outcome, useAuthApi } from "./api.ts";
+import { startPathFor } from "./startPath.ts";
 import { AuthLayout, LinkLine, Notice, SubmitButton } from "./AuthLayout.tsx";
 import { Captcha } from "./captcha/Captcha.tsx";
 import type { CaptchaConfig } from "./captcha/config.ts";
@@ -89,7 +89,9 @@ export function SignInPage({ captcha }: { readonly captcha?: CaptchaConfig | und
         body: { email: email.trim(), password, ...(captchaToken ? { captchaToken } : {}) },
       }),
     );
-    setBusy(null);
+    // Signed in: the button stays busy while the start page is chosen (UX-09@main-flows FR 1), so a second click does
+    // not sign in again.
+    if (!(result.ok && result.data.status === "signed-in")) setBusy(null);
     if (captchaNeeded) {
       setCaptchaToken(null);
       setCaptchaReset((n) => n + 1);
@@ -98,7 +100,7 @@ export function SignInPage({ captcha }: { readonly captcha?: CaptchaConfig | und
       if (result.data.status === "signed-in") {
         markSignedIn();
         forgetSpace(api);
-        navigate(START_PATH);
+        navigate(await startPathFor(api));
         return;
       }
       // An unconfirmed account: the password is not kept, as on every other path that does not sign in.
