@@ -98,7 +98,7 @@ const run = (over: Partial<Run> = {}): Run => ({
   count: 14,
   processed: 14,
   changed: 14,
-  skipped: { manual: 0, unavailable: 0, unchanged: 0 },
+  skipped: { manual: 0, file: 0, unavailable: 0, unchanged: 0 },
   truncated: false,
   undo: { available: true, until: "2026-11-24T10:00:00Z", restored: 0, notRestored: 0 },
   createdAt: "2026-11-17T10:00:00Z",
@@ -657,7 +657,7 @@ describe("BUD-14@PoC the run on existing transactions", () => {
   }
 
   it("BUD-14@PoC AC4: the result shows «Пропущено: ручні зміни (1)»", async () => {
-    await saveWithRun(run({ changed: 13, skipped: { manual: 1, unavailable: 0, unchanged: 0 } }));
+    await saveWithRun(run({ changed: 13, skipped: { manual: 1, file: 0, unavailable: 0, unchanged: 0 } }));
     expect(await screen.findByText("Пропущено: ручні зміни (1)")).toBeTruthy();
     expect(screen.getByText("Правило застосовано: змінено 13 з 14")).toBeTruthy();
   });

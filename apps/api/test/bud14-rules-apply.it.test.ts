@@ -1159,4 +1159,82 @@ describe("Review of #492: a rule's tags create a tag only for a change that is m
     expect(await tagsOf(space, id)).toEqual([]);
     expect(await tagNamesOfSpace(space)).not.toContain("закритий-синтетичний");
   });
+
+  /** As the import of a table with a category column writes it (G6 part 2): the category with the source «з файлу». */
+  async function setSource(
+    space: Space,
+    id: string,
+    categoryId: string,
+    source: "file" | "dictionary" | "manual",
+  ) {
+    await db.owner.query(
+      `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (household_id, transaction_id)
+       DO UPDATE SET category_id = $3, source = $4, version = transaction_categories.version + 1`,
+      [space.householdId, id, categoryId, source],
+    );
+  }
+
+  it("BUD-14@main-flows FR 7, AC9: a transaction with the category «з файлу» keeps it when the rule is applied to the existing ones, yet the rule's tag is added", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const subscriptions = await category(space, "Підписки");
+    const cinema = await category(space, "Пальне");
+    const t = await purchase(space, account, "Netflix", "-44.90", "2026-10-10");
+    await runWorker(space.householdId);
+    await setSource(space, t, subscriptions, "file");
+    const rule = await createRule(space, {
+      conditions: [merchantIs("Netflix")],
+      categoryId: cinema,
+      tags: ["стрімінг"],
+    });
+    const report = await apply(space, rule.id);
+    expect(report).toMatchObject({ count: 1, skipped: { manual: 0, file: 1, unchanged: 0 } });
+    expect(await categoryOf(space, t)).toMatchObject({ categoryId: subscriptions, source: "file" });
+    expect(await tagsOf(space, t)).toEqual(["стрімінг"]);
+  });
+
+  it("BUD-14@main-flows FR 8, AC10, BUD-01@main-flows AC6: 14 Rozetka — 9 «з файлу», 1 «вручну», 4 «за словником»: the rule changes 4, the result counts «Пропущено: ручні зміни (1)» and «Пропущено: з файлу (9)»", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const home = await category(space, "Дім");
+    const tech = await category(space, "Продукти");
+    const ids = await purchases(space, account, "Rozetka", 14, "-10.00");
+    await runWorker(space.householdId);
+    for (const [i, id] of ids.entries())
+      await setSource(space, id, home, i < 9 ? "file" : i === 9 ? "manual" : "dictionary");
+    const rule = await createRule(space, { conditions: [merchantIs("Rozetka")], categoryId: tech });
+    const report = await apply(space, rule.id);
+    expect(report).toMatchObject({ count: 14, changed: 4, skipped: { manual: 1, file: 9, unchanged: 0 } });
+    expect(await categoryOf(space, ids[0]!)).toMatchObject({ categoryId: home, source: "file" });
+    expect(await categoryOf(space, ids[13]!)).toMatchObject({ categoryId: tech, source: "rule" });
+  });
+
+  it("BUD-14@main-flows FR 7, BUD-01@main-flows FR 2: a new transaction that already has the category «з файлу» is not given the rule's category", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const home = await category(space, "Дім");
+    const tech = await category(space, "Продукти");
+    const rule = await createRule(space, { conditions: [merchantIs("Rozetka")], categoryId: tech });
+    const t = await purchase(space, account, "Rozetka", "-10.00", "2026-10-10");
+    await setSource(space, t, home, "file");
+    await runWorker(space.householdId);
+    expect(await categoryOf(space, t)).toMatchObject({ categoryId: home, source: "file" });
+    expect(rule.id).toBeTruthy();
+  });
+
+  it("BUD-01@main-flows AC2: a user changes the category «з файлу» in the details — the source is «вручну»", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const groceries = await category(space, "Продукти");
+    const gifts = await category(space, "Пальне");
+    const t = await purchase(space, account, "Сільпо", "-20.00", "2026-10-10");
+    await runWorker(space.householdId);
+    await setSource(space, t, groceries, "file");
+    expect(await categoryOf(space, t)).toMatchObject({ categoryId: groceries, source: "file" });
+    const set = await call(space, "PUT", `/v1/transactions/${t}/category`, { categoryId: gifts });
+    expect(set.statusCode, set.body).toBe(200);
+    expect(await categoryOf(space, t)).toMatchObject({ categoryId: gifts, source: "manual" });
+  });
 });

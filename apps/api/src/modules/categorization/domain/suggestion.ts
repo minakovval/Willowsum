@@ -30,7 +30,12 @@ export function lastManualCategory(
   fits: (categoryId: string) => boolean,
 ): string | null {
   for (const row of history)
-    if (row.merchant === merchant && row.source === "manual" && fits(row.categoryId)) return row.categoryId;
+    if (
+      row.merchant === merchant &&
+      (row.source === "manual" || row.source === "file") &&
+      fits(row.categoryId)
+    )
+      return row.categoryId;
   return null;
 }
 

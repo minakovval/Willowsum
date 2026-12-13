@@ -30,7 +30,15 @@ describe("BUD-01@PoC FR 1: «Без категорії» is a state, not a categ
 
 describe("BUD-01@PoC FR 4: the priority of a transaction's category, its source kept", () => {
   it("BUD-01@PoC FR 4: manual > rule > the merchant's last manual > bank > dictionary > «Без категорії»; the first source with a category decides", () => {
-    expect(CATEGORY_SOURCES).toEqual(["manual", "rule", "merchant", "bank", "dictionary", "none"]);
+    // BUD-01@main-flows FR 2 (G6): «з файлу» stands right after «вручну»; the PoC order of the others is unchanged.
+    expect(CATEGORY_SOURCES.filter((s) => s !== "file")).toEqual([
+      "manual",
+      "rule",
+      "merchant",
+      "bank",
+      "dictionary",
+      "none",
+    ]);
     const all = { manual: RENT, rule: GROCERIES, merchant: CAFES, bank: SUPERMARKETS, dictionary: GROCERIES };
     expect(pickCategory(all)).toEqual({ categoryId: RENT, source: "manual" });
     expect(pickCategory({ ...all, manual: null })).toEqual({ categoryId: GROCERIES, source: "rule" });

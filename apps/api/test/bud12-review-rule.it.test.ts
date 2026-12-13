@@ -663,3 +663,35 @@ describe("BUD-12@PoC FR 14, FR 10 (server part 2): the new routes are the space'
     expect(await reviewOf(space, id)).toBe("queued");
   });
 });
+// Append at the end of the file (after the last `describe`). Kills the mutant: in
+// apps/api/src/modules/categorization/adapters/db/review-rules.ts, `applyRuleCategory`,
+// `if (row.source === "manual" || row.source === "file") continue;` -> `if (row.source === "manual") continue;`.
+
+describe("BUD-14@main-flows FR 7 (G6): «Запам'ятати» of a merchant group keeps a category «з файлу»", () => {
+  it("BUD-14@main-flows FR 7: the rule «Запам'ятати» makes does not replace the category «з файлу»; the rest of the group gets the rule's category", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) ids.push(await add(space, account, `-${i + 1}.00`, `SILPO ${1000 + i}`));
+    const fromFile = await add(space, account, "-7.00", "SILPO 1077");
+    await queue(space, [...ids, fromFile]);
+    const cafes = await category(space, "Кафе і ресторани");
+    // As the import of a table with a category column writes it (G6 part 2).
+    await db.owner.query(
+      `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+       VALUES ($1, $2, $3, 'file')
+       ON CONFLICT (household_id, transaction_id)
+       DO UPDATE SET category_id = $3, source = 'file', version = transaction_categories.version + 1`,
+      [space.householdId, fromFile, cafes],
+    );
+    await runWorker(space.householdId);
+    const groceries = await category(space, "Продукти");
+    const group = await groupOf(space, "Silpo");
+    const res = await remember(space, group.id, groceries);
+    expect(res.statusCode, res.body).toBe(201);
+    expect(res.json()).toMatchObject({ confirmed: 4, categorized: 3 });
+    const kept = (await call(space, "GET", `/v1/transactions/${fromFile}/category`)).json();
+    expect(kept).toMatchObject({ categoryId: cafes, source: "file" });
+    for (const id of ids) expect(await categoryOf(space, id)).toBe(groceries);
+  });
+});

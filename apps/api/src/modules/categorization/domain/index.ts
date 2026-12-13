@@ -12,6 +12,7 @@ export {
   CATEGORY_SOURCES,
   UNCATEGORIZED,
   categoryAllowed,
+  isProtectedSource,
   isTransferCategory,
   pickCategory,
   proposalApplies,
