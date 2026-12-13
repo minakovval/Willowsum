@@ -1552,7 +1552,7 @@ describe("IMP-08@PoC — the footer: «Скасувати» and «Далі»", (
   });
 });
 
-describe("IMP-08@main-flows FR 6 — a file whose accounts come from a column needs no account on «Файли» (defect #1722)", () => {
+describe("IMP-08@main-flows FR 3 — a file whose accounts come from a column needs no account on «Файли» (defect #1722)", () => {
   // The real fixture of G20 part 1: the parse of it names three accounts (source «column»), the file itself has none bound.
   const fixture = generateMainFlows().truth.files.find((f) => f.shape === "account-column")!;
   const columnChecks = {
@@ -1572,7 +1572,7 @@ describe("IMP-08@main-flows FR 6 — a file whose accounts come from a column ne
     },
   };
 
-  it("IMP-08@main-flows FR 6: «Далі» is open for the account-column file with no existing account", async () => {
+  it("IMP-08@main-flows FR 3: «Далі» is open for the account-column file with no existing account", async () => {
     expect(fixture.accounts.map((a) => a.rows).sort((a, b) => a - b)).toEqual([18, 22, 26]);
     const { client } = api({
       "GET /v1/import/batches/{b}": {
