@@ -282,7 +282,7 @@ describe("IMP-17@PoC FR 5: the balance choice is audited", () => {
 });
 
 describe("IMP-05@PoC FR 11: the readiness to apply", () => {
-  it("IMP-05@PoC AC9: a statement whose figures agree and that has no flag is ready with no decision", async () => {
+  it("IMP-05@PoC AC8: a statement whose figures agree and that has no flag is ready with no decision", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
     const parse = await statement([
