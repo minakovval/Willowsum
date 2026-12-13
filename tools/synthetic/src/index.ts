@@ -9,3 +9,4 @@ export type { CsvChunk } from "./output.ts";
 export { loadModuleGenerators } from "./modules.ts";
 export { largeStatementChunks, largeStatementCsv } from "./large-statement.ts";
 export type { LargeStatementOptions } from "./large-statement.ts";
+export { generateMainFlows, MAIN_FLOWS_ACCOUNTS } from "./main-flows/index.ts";
