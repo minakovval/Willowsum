@@ -903,8 +903,11 @@ describe('release card «Рядки наперед» → dev rows of a release w
     assert.equal(rows.filter((r) => r.row === 'U1').length, 1);
     assert.equal(by('U1').sp, 3);
   });
+  it('R8 is estimated now: it counts as an open dev row with its P50', () => {
+    assert.equal(by('R8').sp, 12);
+    assert.equal(by('R8').closed, false);
+  });
   it('rows «не робимо» and «не оцінено» do not count', () => {
-    assert.equal(by('R8'), undefined);
     assert.equal(by('R0'), undefined);
     assert.equal(by('W'), undefined);
   });
