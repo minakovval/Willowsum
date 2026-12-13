@@ -102,7 +102,15 @@ export function parseStatement(
   // BUD-21 FR 2, IMP-08 FR 17 (row 243): the columns of the user's own analysis, recognised as a history file's are;
   // for a file imported as a statement they are not read (each is «ignore» for the figures, the events and the checks).
   const userColumns = userAnalysisColumns(table, headerRow, firstRow, engine);
-  const own = statement.userColumns === "ignore" ? ignoringColumns(engine, userColumns) : engine;
+  // BUD-01@main-flows FR 4 (G6 part 2): for a file that is not imported as a statement the cells of the category and the
+  // subcategory are read apart (`userCells`, with the transfer mark) and are no part of the description.
+  const own =
+    statement.userColumns === "ignore"
+      ? ignoringColumns(engine, userColumns)
+      : ignoringColumns(
+          engine,
+          userColumns.filter((c) => c.role === "category" || c.role === "subcategory"),
+        );
   // IMP-06 FR 4: the overrides come right after the stage they belong to, where they differ from the engine's reading.
   const ruled = rules ? applyRules(own, rows, headerRow, firstRow, rules) : null;
   const analysis = ruled?.analysis ?? own;
@@ -129,7 +137,8 @@ export function parseStatement(
     headerRow,
     firstRow,
     analysis,
-    options2,
+    // BUD-01@main-flows FR 4 (G6 part 2): a file not imported as a statement has its own columns read into the events.
+    statement.userColumns === "ignore" ? options2 : { ...options2, userCells: userColumns },
     new Set([...labelled, ...exclude, ...zero]),
   );
   const extract = rules?.extract

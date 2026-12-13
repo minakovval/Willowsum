@@ -445,8 +445,10 @@ describe("BUD-21@PoC FR 2: «імпортувати як виписку» does n
       expect(res.statusCode, res.body).toBe(200);
       return leakText(res.body);
     };
-    // Read as usual, the category column is a part of the bank's description.
-    expect(await rowsText()).toContain("Супермаркети");
+    // Read as usual, the transfer-mark column is a part of the bank's description; the category cells no longer are
+    // (BUD-01@main-flows FR 4, G6 part 2: they are the row's category).
+    expect(await rowsText()).toContain("витрата");
+    expect(await rowsText()).not.toContain("Супермаркети");
 
     let res = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {
       files: [{ fileId: fileIds[0], asStatement: true }],
@@ -486,7 +488,7 @@ describe("BUD-21@PoC FR 2: «імпортувати як виписку» does n
     expect(res.statusCode, res.body).toBe(200);
     await work(space.householdId);
     expect((await parseView(space, batchId)).files[0]!.historyFile!.asStatement).toBe(false);
-    expect(await rowsText()).toContain("Супермаркети");
+    expect(await rowsText()).toContain("витрата");
     expect(await created(space.householdId)).toEqual({ transactions: 0, postings: 0 });
   });
 

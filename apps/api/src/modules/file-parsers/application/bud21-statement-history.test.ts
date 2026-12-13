@@ -61,9 +61,10 @@ describe("BUD-21@PoC FR 2: the wizard recognises a history file", () => {
 });
 
 describe("BUD-21@PoC FR 2: «імпортувати як виписку» does not read the user's analysis", () => {
-  it("BUD-21@PoC FR 2: read as usual, the category column is a part of the description; imported as a statement, no cell of the user's columns is read", () => {
+  it("BUD-21@PoC FR 2: read as usual, the category cell is the row's category (G6 part 2: no longer a part of the description); imported as a statement, no cell of the user's columns is read", () => {
     const usual = parseStatement(HISTORY);
-    expect(usual.events.events[0]!.description).toContain("Їжа");
+    expect(usual.events.events[0]!.description).not.toContain("Їжа");
+    expect(usual.events.events[0]).toMatchObject({ category: "Їжа", subcategory: "Супермаркети" });
 
     const p = parseStatement(HISTORY, {}, { userColumns: "ignore" });
     const roles = p.analysis.columns.map((c) => c.role.chosen.value);

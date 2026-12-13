@@ -8,7 +8,15 @@ import { defineEvent } from "../../platform/events/define.ts";
 export const transactionCreated = defineEvent({
   name: "transactions.created",
   version: 1,
-  schema: z.strictObject({ transactionId: z.uuid() }),
+  schema: z.strictObject({
+    transactionId: z.uuid(),
+    /**
+     * BUD-01@main-flows FR 4 (G6 part 2): the category of the space the user's own file names for an imported row — module
+     * categorization sets it with the source «з файлу». Additive: absent in an event written before it, and for any row
+     * without such a category.
+     */
+    fileCategoryId: z.uuid().optional(),
+  }),
 });
 
 export type TransactionCreated = z.infer<typeof transactionCreated.schema>;
