@@ -152,7 +152,7 @@ export function latestVerdict(reviews, kind) {
   return given.at(-1) ?? null;
 }
 
-function verdictLine(reviews, kind, head) {
+export function verdictLine(reviews, kind, head) {
   const name = kind === 'security' ? 'Security verdict' : 'Verdict';
   const v = latestVerdict(reviews, kind);
   if (!v) return { ok: false, text: `${name}: none on the PR` };
@@ -336,6 +336,31 @@ export async function prContext(gh, n) {
   return { pr, head, labels, prFileObjs, sensitive, owner, reviews };
 }
 
+/** The `owner-decision` label's condition: the PR body has a «Рішення власника (YYYY-MM-DD): …» line. */
+export function ownerDecisionLine(pr) {
+  const has = hasOwnerDecisionLine(pr.body);
+  return { ok: has, text: has ? 'owner-decision: body has a «Рішення власника (YYYY-MM-DD): …» line (the decision log: lead checks)' : 'owner-decision: body has no «Рішення власника (» line (format: «Рішення власника (YYYY-MM-DD): …»)' };
+}
+
+/** The size line; reads the `size-exception` label's event only when an exception is needed (fails closed on an API error). */
+export async function sizeCheck(gh, n, pr, prFileObjs, labels, owner) {
+  const over = needsSizeException(prFileObjs) && labels.includes(SIZE_EXCEPTION_LABEL);
+  let exception = { owner, body: pr.body };
+  if (over) {
+    try {
+      Object.assign(exception, await sizeExceptionEvent(gh, n));
+    } catch (e) {
+      exception = { owner, error: String(e.message ?? e).slice(0, 200) };
+    }
+  }
+  return sizeLine(prFileObjs, labels, exception);
+}
+
+/** The sensitive categories: the `sensitive:<category>` labels and the classified paths. */
+export function sensitiveCategories(labels, prFileObjs) {
+  return [...new Set([...labels.filter((l) => l.startsWith('sensitive:')).map((l) => l.slice('sensitive:'.length)), ...classifyFiles(prFileObjs, { truncated: prFileObjs.length >= 3000 }).categories])];
+}
+
 /**
  * Evaluate one PR. Returns `{ ready, lines, head }`; every line is `ok`, `FAIL` or `READ` (information for the lead).
  * `ci` goes to `ciVerdict` (automerge passes `acceptCancelled`).
@@ -355,26 +380,16 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
     add(s.ok, s.text);
   }
   if (labels.includes('owner-decision')) {
-    const has = hasOwnerDecisionLine(pr.body);
-    add(has, has ? 'owner-decision: body has a «Рішення власника (YYYY-MM-DD): …» line (the decision log: lead checks)' : 'owner-decision: body has no «Рішення власника (» line (format: «Рішення власника (YYYY-MM-DD): …»)');
+    const od = ownerDecisionLine(pr);
+    add(od.ok, od.text);
   }
   const state = await mergeState(gh, n, sleep);
   add(typeof state === 'string' && !['dirty', 'unknown', 'draft'].includes(state), `mergeable_state: ${state}${state === 'dirty' ? ' (conflict; CI does not run on it)' : state === 'unknown' ? ' (still unknown, ask again)' : ''}`);
   const sync = await syncLine(gh, head, prFileObjs);
   add(sync.ok, sync.text);
-  const over = needsSizeException(prFileObjs) && labels.includes(SIZE_EXCEPTION_LABEL);
-  let exception = { owner, body: pr.body };
-  if (over) {
-    try {
-      Object.assign(exception, await sizeExceptionEvent(gh, n));
-    } catch (e) {
-      exception = { owner, error: String(e.message ?? e).slice(0, 200) };
-    }
-  }
-  const size = sizeLine(prFileObjs, labels, exception);
+  const size = await sizeCheck(gh, n, pr, prFileObjs, labels, owner);
   add(size.ok, size.text);
-  const categories = [...new Set([...labels.filter((l) => l.startsWith('sensitive:')).map((l) => l.slice('sensitive:'.length)), ...classifyFiles(prFileObjs, { truncated: prFileObjs.length >= 3000 }).categories])];
-  const model = modelLine(reviews, categories, pr.created_at);
+  const model = modelLine(reviews, sensitiveCategories(labels, prFileObjs), pr.created_at);
   if (model) add(model.ok, model.text);
   const rounds = roundsLine(reviews);
   add(rounds.ok, rounds.text);
