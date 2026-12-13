@@ -89,7 +89,7 @@ export interface WideSource {
 const NONE: ReadFileAccounts = { summary: null, byRow: new Map(), wide: null, wideSources: null };
 
 /**
- * The accounts of the table, when it holds two or more. `accountColumn` (1-based) is the column the recipe or the
+ * The accounts of the table, when it names at least one (a column naming one account lists that one; block and wide need two). `accountColumn` (1-based) is the column the recipe or the
  * person gave the role «рахунок» (IMP-06@main-flows FR 1); without it the engine looks (FR 1: header and values).
  */
 export function readFileAccounts(
@@ -112,7 +112,7 @@ export function readFileAccounts(
   } else {
     found = detectSheetAccounts(rows);
   }
-  if (found.source === null || found.slices.length < 2) return NONE;
+  if (found.source === null || found.slices.length < 1) return NONE;
   if (found.source === "wide" && readsAsStatement) return NONE;
   const byRow = new Map<number, string>();
   const accounts = found.slices.map((s, i): FileAccount => {

@@ -267,13 +267,13 @@ describe("IMP-15@main-flows FR 4: what an account's reconciliation leaves out", 
 
   it("IMP-15@main-flows FR 4: accounts the boundary does not keep do not take the file's balance flag away", () => {
     const one = parsedChecks() as unknown as { accounts: { accounts: unknown[] } };
-    // Two accounts as the worker reports them, one of them with a key the boundary drops: the file is a one-account file.
+    // Two accounts as the worker reports them, one of them with a key the boundary drops: one account is left.
     const reported = {
       ...one,
       accounts: { ...one.accounts, accounts: [acc("a0", "Моно"), acc("bad key", "Готівка")] },
     } as unknown as StatementChecks;
     const masked = maskedChecks(withAccountBalances(reported, rows("ok")));
-    expect(masked.accounts).toBeUndefined();
+    expect(masked.accounts?.accounts.map((a) => a.key)).toEqual(["a0"]);
     expect(masked.flags.map((f) => f.code)).toContain("checksum-mismatch");
     expect(masked.controls.find((c) => c.kind === "balance-chain")?.status).toBe("mismatch");
   });

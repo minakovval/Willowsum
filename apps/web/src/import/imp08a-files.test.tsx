@@ -1592,6 +1592,8 @@ describe("IMP-08@main-flows FR 3 — a file whose accounts come from a column ne
 });
 
 describe("IMP-08@main-flows FR 3, FR 6 — a file with one account has no account choice on «Файли» (defect #1731)", () => {
+  // The shape the server sends for a one-account column file (`readFileAccounts`, file-accounts.ts): its own
+  // summary with that one account, the period read from the rows.
   const oneAccount = {
     currency: null,
     flags: [],
@@ -1599,7 +1601,14 @@ describe("IMP-08@main-flows FR 3, FR 6 — a file with one account has no accoun
       source: "column",
       unassigned: 0,
       accounts: [
-        { key: "a0", name: "Картка Моно", source: "column", currency: "UAH", period: null, rowCount: 12 },
+        {
+          key: "a0",
+          name: "Картка Моно",
+          source: "column",
+          currency: "UAH",
+          period: { from: "2026-03-01", to: "2026-03-31" },
+          rowCount: 12,
+        },
       ],
     },
   };
@@ -1620,6 +1629,29 @@ describe("IMP-08@main-flows FR 3, FR 6 — a file with one account has no accoun
     await waitFor(() => expect(screen.queryByText("Оберіть рахунок для кожного файлу.")).toBeNull());
     expect(screen.queryByLabelText(/Рахунок для/)).toBeNull();
     expect(disabled(nextButton())).toBe(false);
+  });
+
+  it("IMP-08@main-flows FR 3: a file whose accounts list is empty gets the usual account choice", async () => {
+    const { client } = api({
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: { ...batch("parsed", 1), fileList: [file(F1, "none.csv")] },
+      },
+      "GET /v1/import/batches/{b}/parse": {
+        status: 200,
+        body: view([
+          parsed(F1, {
+            accountId: null,
+            rowCount: 12,
+            checks: { ...oneAccount, accounts: { ...oneAccount.accounts, accounts: [] } },
+          }),
+        ]),
+      },
+    });
+    renderAt(`#/import/${BATCH}`, client);
+    await screen.findByText("none.csv");
+    expect(await screen.findByText("Оберіть рахунок для кожного файлу.")).toBeTruthy();
+    expect(disabled(nextButton())).toBe(true);
   });
 });
 
