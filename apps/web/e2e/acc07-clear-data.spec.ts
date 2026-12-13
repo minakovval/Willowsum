@@ -14,7 +14,7 @@ test("ACC-07@PoC v2 AC1, AC2, AC3, AC10: block, word, step-up, then «трива
   await page.goto(await stack.confirmationLink(who.email));
   await expect(h1(page)).toHaveText("Email підтверджено");
   await signIn(page, who.email, who.password);
-  await expect(page).toHaveURL(/#\/planning\/budget$/);
+  await expect(page).toHaveURL(/#\/money\/transactions$/);
   await page.goto("/#/settings");
   const block = page.getByRole("group", { name: "Очистити всі дані" });
   await expect(block.getByText(/не можна скасувати/)).toBeVisible();
@@ -54,7 +54,7 @@ test("ACC-07@PoC v2 AC1, AC7, FR 7: block, long error in the dialog, «трив�
   await page.goto(await stack.confirmationLink(who.email));
   await expect(h1(page)).toHaveText("Email підтверджено");
   await signIn(page, who.email, who.password);
-  await expect(page).toHaveURL(/#\/planning\/budget$/);
+  await expect(page).toHaveURL(/#\/money\/transactions$/);
   const WHEN = "2026-12-07T10:00:00.000Z";
   const REQ = "11111111-1111-4111-8111-111111111111";
   let state: Record<string, unknown> = { state: "idle", failed: false };
