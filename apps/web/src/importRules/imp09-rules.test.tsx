@@ -239,7 +239,7 @@ describe("IMP-09@PoC FR 2, FR 12, AC9 — the raw table as a grid", () => {
     const grid = screen.getByRole("region", { name: "Таблиця файлу" });
     for (const letter of ["A", "B", "C", "D", "E"])
       expect(within(grid).getByRole("columnheader", { name: letter })).toBeTruthy();
-    expect(within(grid).getByRole("button", { name: "Позначити рядок 7" })).toBeTruthy();
+    expect(within(grid).getByRole("radio", { name: "Позначити рядок 7" })).toBeTruthy();
     const sheet = screen.getByRole("combobox", { name: "Аркуш" });
     expect(
       within(sheet)
@@ -350,7 +350,7 @@ describe("IMP-09@PoC FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
     pick("C", "amount");
     const mark = screen.getByRole("group", { name: "Позначити рядок" });
     expect(isOff(within(mark).getByRole("button", { name: "Це заголовок" }))).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Позначити рядок 3" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Позначити рядок 3" }));
     fireEvent.click(within(mark).getByRole("button", { name: "Тут починається таблиця" }));
     await waitFor(() => expect(lastRows(calls).file).toEqual({ skipRows: 2, headerRow: null }));
     fireEvent.click(within(mark).getByRole("button", { name: "Це рядок підсумку" }));
@@ -363,11 +363,13 @@ describe("IMP-09@PoC FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
     pick("C", "amount");
-    fireEvent.click(screen.getByRole("button", { name: "Позначити рядок 7" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Позначити рядок 7" }));
     fireEvent.click(screen.getByRole("button", { name: "Це заголовок" }));
     await waitFor(() => expect(lastRows(calls).file).toEqual({ headerRow: 7 }));
     expect(screen.getByText(/рядок 7 — заголовки, пропускається/)).toBeTruthy();
-    expect(screen.getByRole("row", { name: /^7 / }).hasAttribute("data-header")).toBe(true);
+    expect(screen.getByRole("row", { name: /^(Позначити рядок )?7 / }).hasAttribute("data-header")).toBe(
+      true,
+    );
   });
 });
 
@@ -727,7 +729,10 @@ describe("IMP-09@PoC FR 11, AC7 — keyboard and accessible names", () => {
     ].filter((el) => !el.closest(".ws-stepper"));
     expect(controls.length).toBeGreaterThan(20);
     for (const el of controls) {
-      expect(el.getAttribute("tabindex"), el.outerHTML.slice(0, 160)).not.toBe("-1");
+      // CMP-78@PoC v2: the row numbers are radios with a roving tabindex: one tab stop in the group, the rest by arrows.
+      if (el.getAttribute("role") !== "radio") {
+        expect(el.getAttribute("tabindex"), el.outerHTML.slice(0, 160)).not.toBe("-1");
+      }
       const named = (v: string | null | undefined) => (v ?? "").trim();
       const name =
         named(el.getAttribute("aria-label")) ||
@@ -743,11 +748,12 @@ describe("IMP-09@PoC FR 11, AC7 — keyboard and accessible names", () => {
         );
       expect(name, el.outerHTML.slice(0, 160)).not.toBe("");
     }
-    const row = screen.getByRole("button", { name: "Позначити рядок 3" });
+    expect(document.querySelectorAll('.imr [role="radio"][tabindex="0"]')).toHaveLength(1);
+    const row = screen.getByRole("radio", { name: "Позначити рядок 3" });
     fireEvent.click(row);
-    expect(row.getAttribute("aria-pressed")).toBe("true");
+    expect(row.getAttribute("aria-checked")).toBe("true");
     fireEvent.keyDown(row, { key: "Escape" });
-    expect(row.getAttribute("aria-pressed")).toBe("false");
+    expect(row.getAttribute("aria-checked")).toBe("false");
   });
 });
 

@@ -229,8 +229,9 @@ test("IMP-08@PoC FR 4, AC2, AC15 (the pane in a real browser): at 1280 px the or
     // No sideways scroll of the page, the long cell wraps inside the grid.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByRole("radio", { name: "Усі рядки" }).check({ force: true });
+    // CMP-78@PoC v2 FR 2: in the original the number is a radio of a radiogroup.
     // A row picked in the original opens on the right and is marked in the original.
-    await pane.getByRole("button", { name: "Рядок 3: показати у переліку" }).click();
+    await pane.getByRole("radio", { name: "Рядок 3: показати у переліку" }).click();
     await expect(pane.locator("tr[aria-current='true']")).toHaveCount(1);
     await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/imp08-original-1280.png" });
   } finally {

@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, EmptyState, ErrorState, Select, Skeleton } from "@willowsum/ui";
+import { Button, ChoiceCard, ChoiceGroup, EmptyState, ErrorState, Select, Skeleton } from "@willowsum/ui";
 import { columnName } from "../import/OriginalPane.tsx";
 import { TABLE_ROWS, type Failed } from "./rulesApi.ts";
 import { COLUMN_ROLES, roleOf, type Recipe } from "./recipeModel.ts";
@@ -131,66 +131,72 @@ export function RulesGrid(props: {
       </div>
 
       <div className="imp-orig-scroll" role="region" aria-label={t("importRules.grid.label")} tabIndex={0}>
-        <table className="imp-orig-grid imr-grid">
-          <thead>
-            <tr>
-              <th scope="col" className="imp-orig-corner">
-                <span className="ws-visually-hidden">{t("importRules.grid.role")}</span>
-              </th>
-              {cols.map((c) => {
-                const role = roleOf(recipe, c);
-                return (
-                  <th key={c} scope="col" data-ignored={role === "ignore" || undefined}>
-                    <select
-                      className="auth-input imr-role"
-                      aria-label={t("importRules.role.label", { column: columnName(c - 1) })}
-                      aria-invalid={props.invalid.has(c) || undefined}
-                      value={role}
-                      onChange={(e) => props.onRole(c, e.target.value)}
-                    >
-                      <option value="">{t("importRules.role.none")}</option>
-                      {roleOptions}
-                    </select>
-                  </th>
-                );
-              })}
-            </tr>
-            <tr>
-              <th scope="col" className="imp-orig-corner" />
-              {cols.map((c) => (
-                <th key={c} scope="col" data-ignored={roleOf(recipe, c) === "ignore" || undefined}>
-                  {columnName(c - 1)}
+        <ChoiceGroup
+          mode="select"
+          clearable
+          label={t("importRules.grid.label")}
+          value={selected === null ? null : String(selected)}
+          onChange={(v) => props.onSelect(v === null ? null : Number(v))}
+        >
+          <table className="imp-orig-grid imr-grid">
+            <thead>
+              <tr>
+                <th scope="col" className="imp-orig-corner">
+                  <span className="ws-visually-hidden">{t("importRules.grid.role")}</span>
                 </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {g.rows.map((r) => (
-              <tr
-                key={r.row}
-                data-selected={r.row === selected || undefined}
-                data-header={r.row === header || undefined}
-              >
-                <th scope="row">
-                  <button
-                    type="button"
-                    className="imp-orig-pick"
-                    aria-pressed={r.row === selected}
-                    aria-label={t("importRules.row.pick", { row: number(r.row) })}
-                    onClick={() => props.onSelect(r.row === selected ? null : r.row)}
-                  >
-                    {number(r.row)}
-                  </button>
-                </th>
+                {cols.map((c) => {
+                  const role = roleOf(recipe, c);
+                  return (
+                    <th key={c} scope="col" data-ignored={role === "ignore" || undefined}>
+                      <select
+                        className="auth-input imr-role"
+                        aria-label={t("importRules.role.label", { column: columnName(c - 1) })}
+                        aria-invalid={props.invalid.has(c) || undefined}
+                        value={role}
+                        onChange={(e) => props.onRole(c, e.target.value)}
+                      >
+                        <option value="">{t("importRules.role.none")}</option>
+                        {roleOptions}
+                      </select>
+                    </th>
+                  );
+                })}
+              </tr>
+              <tr>
+                <th scope="col" className="imp-orig-corner" />
                 {cols.map((c) => (
-                  <td key={c} data-ignored={roleOf(recipe, c) === "ignore" || undefined}>
-                    {r.cells[c - 1] ?? ""}
-                  </td>
+                  <th key={c} scope="col" data-ignored={roleOf(recipe, c) === "ignore" || undefined}>
+                    {columnName(c - 1)}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {g.rows.map((r) => (
+                <tr
+                  key={r.row}
+                  data-selected={r.row === selected || undefined}
+                  data-header={r.row === header || undefined}
+                >
+                  <th scope="row">
+                    <ChoiceCard
+                      kind="number"
+                      value={String(r.row)}
+                      aria-label={t("importRules.row.pick", { row: number(r.row) })}
+                    >
+                      {number(r.row)}
+                    </ChoiceCard>
+                  </th>
+                  {cols.map((c) => (
+                    <td key={c} data-ignored={roleOf(recipe, c) === "ignore" || undefined}>
+                      {r.cells[c - 1] ?? ""}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ChoiceGroup>
       </div>
 
       <p className="imr-caption ws-muted" role="status">

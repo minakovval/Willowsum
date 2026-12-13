@@ -6047,3 +6047,91 @@ button.ws-kpi[data-open] .ws-kpi-handle {
 .ws-pill-panel {
   margin-block-start: var(--ws-space-3);
 }
+
+/* CMP-78@PoC v2 ChoiceCard: the frame is `border-control` (3 : 1, DS-06 AC2), not `line` (1.22 : 1); the look of the goal template tile (`card`) and the original-row number (`number`). */
+.ws-choice-group {
+  display: contents;
+}
+
+.ws-choice-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--ws-space-1);
+  inline-size: 100%;
+  padding: var(--ws-space-3);
+  border: 1px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-lg);
+  background: var(--ws-surface-200);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ws-choice-card:not(:disabled):not([aria-disabled="true"]):hover,
+.ws-choice-card[data-state="hover"] {
+  border-color: var(--ws-brand);
+}
+
+/* The chosen card: a 2 px frame (1 px border + 1 px inset ring, the box does not move) and a check mark, never colour alone. */
+.ws-choice-card:not(.ws-choice-card-number)[aria-checked="true"] {
+  border-color: var(--ws-brand);
+  box-shadow: inset 0 0 0 1px var(--ws-brand);
+}
+
+.ws-choice-card:not(.ws-choice-card-number)[aria-checked="true"]::after {
+  content: "✓";
+  position: absolute;
+  inset-block-start: var(--ws-space-1);
+  inset-inline-end: var(--ws-space-2);
+  color: var(--ws-brand);
+  font-weight: 600;
+}
+
+.ws-choice-card:focus-visible,
+.ws-choice-card[data-state="focus"] {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-choice-card:disabled,
+.ws-choice-card[aria-disabled="true"] {
+  background: var(--ws-disabled-bg);
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+.ws-choice-card-number {
+  position: static;
+  display: inline-block;
+  inline-size: auto;
+  min-inline-size: var(--ws-touch-target);
+  min-block-size: var(--ws-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+}
+
+.ws-choice-card-number:not(:disabled):not([aria-disabled="true"]):hover,
+.ws-choice-card-number[data-state="hover"],
+.ws-choice-card-number[aria-checked="true"] {
+  padding: 0;
+  border-width: 0;
+  background: var(--ws-surface-300);
+}
+
+/* Chosen: the same fill as the hover and an underline (the th around it has the same fill). */
+.ws-choice-card-number[aria-checked="true"] {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.ws-choice-card-number:focus-visible,
+.ws-choice-card-number[data-state="focus"] {
+  outline-width: 2px;
+  outline-offset: -2px;
+  outline-color: var(--ws-focus);
+}

@@ -270,25 +270,6 @@
   margin-block-start: var(--ws-space-4);
 }
 
-.goal-template {
-  display: grid;
-  align-content: start;
-  gap: var(--ws-space-1);
-  inline-size: 100%;
-  padding: var(--ws-space-3);
-  border: 1px solid var(--ws-line);
-  border-radius: var(--ws-radius-lg);
-  background: var(--ws-surface-200);
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.goal-template:hover {
-  border-color: var(--ws-brand);
-}
-
 .goal-form-note {
   margin: 0;
 }

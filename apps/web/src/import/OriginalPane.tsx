@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { EmptyState, ErrorState, IconButton, Skeleton } from "@willowsum/ui";
+import { ChoiceCard, ChoiceGroup, EmptyState, ErrorState, IconButton, Skeleton } from "@willowsum/ui";
 import { useI18n } from "@willowsum/i18n";
 import { useAuthApi } from "../auth/api.ts";
 import { loadOriginal, ORIGINAL_PAGE_ROWS, type OriginalPage } from "./originalApi.ts";
@@ -179,50 +179,56 @@ export function OriginalPane(props: {
             aria-label={t("importOriginal.grid.label")}
             tabIndex={0}
           >
-            <table className="imp-orig-grid" style={{ fontSize: `${zoom}%` }}>
-              <thead>
-                <tr>
-                  <th scope="col" className="imp-orig-corner" />
-                  {Array.from({ length: data.columns }, (_, c) => (
-                    <th key={c} scope="col">
-                      {columnName(c)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.rows.map((r) => (
-                  <tr
-                    key={r.row}
-                    data-selected={r.row === selected || undefined}
-                    data-header={r.row === data.headerRow || undefined}
-                    data-mark={r.row === marked || undefined}
-                    aria-current={r.row === selected ? "true" : undefined}
-                  >
-                    <th scope="row">
-                      {r.row === marked ? (
-                        <span className="ws-visually-hidden">{t("importOriginal.row.marked")} </span>
-                      ) : null}
-                      {known?.has(r.row) && onPick ? (
-                        <button
-                          type="button"
-                          className="imp-orig-pick"
-                          aria-label={t("importOriginal.row.pick", { row: number(r.row) })}
-                          onClick={() => onPick(r.row)}
-                        >
-                          {number(r.row)}
-                        </button>
-                      ) : (
-                        number(r.row)
-                      )}
-                    </th>
-                    {r.cells.map((cell, c) => (
-                      <td key={c}>{cell}</td>
+            <ChoiceGroup
+              mode="select"
+              label={t("importOriginal.grid.label")}
+              value={selected === null ? null : String(selected)}
+              onChange={(v) => (v === null ? undefined : onPick?.(Number(v)))}
+            >
+              <table className="imp-orig-grid" style={{ fontSize: `${zoom}%` }}>
+                <thead>
+                  <tr>
+                    <th scope="col" className="imp-orig-corner" />
+                    {Array.from({ length: data.columns }, (_, c) => (
+                      <th key={c} scope="col">
+                        {columnName(c)}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.rows.map((r) => (
+                    <tr
+                      key={r.row}
+                      data-selected={r.row === selected || undefined}
+                      data-header={r.row === data.headerRow || undefined}
+                      data-mark={r.row === marked || undefined}
+                      aria-current={r.row === selected ? "true" : undefined}
+                    >
+                      <th scope="row">
+                        {r.row === marked ? (
+                          <span className="ws-visually-hidden">{t("importOriginal.row.marked")} </span>
+                        ) : null}
+                        {known?.has(r.row) && onPick ? (
+                          <ChoiceCard
+                            kind="number"
+                            value={String(r.row)}
+                            aria-label={t("importOriginal.row.pick", { row: number(r.row) })}
+                          >
+                            {number(r.row)}
+                          </ChoiceCard>
+                        ) : (
+                          number(r.row)
+                        )}
+                      </th>
+                      {r.cells.map((cell, c) => (
+                        <td key={c}>{cell}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </ChoiceGroup>
           </div>
           {data.width > data.columns ? (
             <p className="imp-note ws-muted">
