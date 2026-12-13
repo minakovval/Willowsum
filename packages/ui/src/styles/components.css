@@ -6135,3 +6135,55 @@ button.ws-kpi[data-open] .ws-kpi-handle {
   outline-offset: -2px;
   outline-color: var(--ws-focus);
 }
+
+/*
+ * CMP-76@PoC v2 Disclosure: a button that shows and hides a block. The base is at zero specificity (`:where`), so
+ * the page's own layout class (grid columns, padding) wins; the look equals the replaced elements: no frame, no
+ * fill, ink text, the 16 px chevron, a 44 px target (the import review row 48 px, set by the page). The
+ * «show all / less» kind is the quiet `ws-button`.
+ */
+:where(.ws-disclosure:not(.ws-disclosure-toggle)) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+:where(.ws-disclosure-row) {
+  display: flex;
+  gap: var(--ws-space-2);
+  inline-size: 100%;
+  min-block-size: var(--ws-touch-target);
+  padding: 0 var(--ws-space-3);
+  color: var(--ws-ink);
+}
+
+.ws-disclosure:not(.ws-disclosure-toggle) > .ws-icon {
+  flex: none;
+}
+
+.ws-disclosure:focus-visible,
+.ws-disclosure[data-state="focus"] {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-disclosure-row:focus-visible,
+.ws-disclosure-row[data-state="focus"] {
+  outline-offset: calc(var(--ws-focus-ring-width) * -1);
+}
+
+.ws-disclosure:disabled {
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+.ws-disclosure-toggle[data-state="hover"] {
+  background: var(--ws-surface-300);
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { translate } from "@willowsum/i18n";
 import { bannersOf, type ReviewFile } from "../import/reviewModel.ts";
 import type { Readiness } from "../import/api.ts";
+import { categorySourceKey } from "../transactions/TransactionDetailPage.tsx";
 import { conditionText, type Condition } from "./api.ts";
 
 const t = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) =>
@@ -26,5 +27,11 @@ describe("ARC-07@PoC FR 3: a value of a /v1 response enum this build does not kn
       files: [],
     } as unknown as Readiness;
     expect(bannersOf(file, readiness)).toEqual([]);
+  });
+
+  it("ARC-07@PoC FR 3: a category source this build does not know has no label and no raw key", () => {
+    expect(categorySourceKey("file" as never)).toBeUndefined();
+    expect(categorySourceKey("toString" as never)).toBeUndefined();
+    expect(categorySourceKey("rule")).toBe("txDetail.source.rule");
   });
 });

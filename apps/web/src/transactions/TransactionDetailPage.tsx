@@ -65,7 +65,7 @@ import { OneOffSwitch } from "./OneOffSwitch.tsx";
 import { SplitDialog } from "./SplitDialog.tsx";
 import "./transactionDetail.css";
 
-const SOURCE_KEYS: Readonly<Record<Exclude<CategorySource, "none">, MessageKey>> = {
+const SOURCE_KEYS: Readonly<Record<string, MessageKey>> = {
   manual: "txDetail.source.manual",
   file: "txDetail.source.file",
   rule: "txDetail.source.rule",
@@ -73,6 +73,11 @@ const SOURCE_KEYS: Readonly<Record<Exclude<CategorySource, "none">, MessageKey>>
   bank: "txDetail.source.bank",
   dictionary: "txDetail.source.dictionary",
 };
+
+/** ARC-07 FR 3: a source this build does not know has no label, so the line is left out (never a raw key). */
+export function categorySourceKey(source: CategorySource): MessageKey | undefined {
+  return Object.hasOwn(SOURCE_KEYS, source) ? SOURCE_KEYS[source] : undefined;
+}
 
 /**
  * S-047 «Деталь транзакції» (FIN-03@PoC FR 11, FR 16, FR 18, FR 20, FR 27; canvas PocMoneyTxDetail,
@@ -273,12 +278,11 @@ export function Card({
   };
   const similar = tx.counterparty ? hrefFor(filteredTransactionsPath({ merchant: tx.counterparty })) : null;
 
+  const sourceKey = data.categorySource === "none" ? undefined : categorySourceKey(data.categorySource);
   const category = (
     <>
       <CategoryChip category={data.category} />
-      {data.categorySource !== "none" ? (
-        <span className="ws-muted">{t(SOURCE_KEYS[data.categorySource])}</span>
-      ) : null}
+      {sourceKey ? <span className="ws-muted">{t(sourceKey)}</span> : null}
       {data.categorySource === "rule" ? (
         // BUD-14@PoC FR 13: «Відкрити правило» — the page «Правила категорій», a tab of the transactions.
         <a href={hrefFor(`${TRANSACTIONS.path}/rules`)}>{t("txDetail.category.openRule")}</a>

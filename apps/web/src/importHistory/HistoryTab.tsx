@@ -5,7 +5,7 @@ import {
   Button,
   EmptyState as StateEmpty,
   ErrorState,
-  Icon,
+  Disclosure,
   Table,
   TruncatedText,
   type TableColumn,
@@ -285,17 +285,15 @@ function rowOf(
     cells: {
       date: (
         <span className="imh-date">
-          <button
-            type="button"
+          <Disclosure
             className="imh-toggle"
-            aria-expanded={isOpen}
-            aria-controls={isOpen ? detailId : undefined}
+            open={isOpen}
+            controls={detailId}
             aria-label={t("importHistory.details.toggle", { date: when })}
-            onClick={() => toggle(r.batch.id)}
+            onToggle={() => toggle(r.batch.id)}
           >
-            <Icon name={isOpen ? "chevron-down" : "chevron-right"} size={16} />
             <span className="imh-wrap">{when}</span>
-          </button>
+          </Disclosure>
           {r.batch.state === "rolled-back" ? (
             <Badge label={t("importHistory.state.rolledBack")} tone="neutral" />
           ) : null}
