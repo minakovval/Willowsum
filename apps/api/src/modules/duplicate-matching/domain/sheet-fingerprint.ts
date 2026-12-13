@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import type { Money } from "@willowsum/domain-kernel";
 import { normalizeDescription } from "./import-plan.ts";
+import { sha256Hex } from "./sha256.ts";
 
 /**
  * The fingerprint of a table row (IMP-18@main-flows FR 1, FR 2; IMP-04@main-flows FR 3), pure. A row of the user's own
@@ -37,7 +37,7 @@ export interface SheetRow {
   readonly parts?: readonly SheetPart[];
 }
 
-const hash = (text: string) => createHash("sha256").update(text, "utf8").digest("hex").slice(0, 10);
+const hash = (text: string) => sha256Hex(text).slice(0, 10);
 
 const categoryText = (row: Pick<SheetRow, "category" | "parts">) =>
   JSON.stringify([
