@@ -105,9 +105,20 @@ export type DecisionInput =
       /** With `create`: an existing group of the space (exactly one of `groupId` and `newGroup`). */
       readonly groupId?: string;
       readonly newGroup?: FileCategoryNewGroup;
-    };
+      /** With `map` (G15 part 1): the category of the space the rows of this label go to. */
+      readonly categoryId?: string;
+    }
+  /**
+   * IMP-08@main-flows FR 9, FR 10 (G15 part 1): «Імпортувати без категорій» (`none`) — the file's rows take no category,
+   * whatever the decisions on its labels say and whatever the names match — or the transfer of the file's own
+   * categories back (`carry`, the default). One decision for a file, the later replaces the earlier.
+   */
+  | { readonly kind: "file-categories"; readonly fileId: string; readonly mode: FileCategoriesMode };
 
-export const FILE_CATEGORY_ACTIONS = ["create", "skip"] as const;
+export const FILE_CATEGORIES_MODES = ["carry", "none"] as const;
+export type FileCategoriesMode = (typeof FILE_CATEGORIES_MODES)[number];
+
+export const FILE_CATEGORY_ACTIONS = ["create", "skip", "map"] as const;
 export type FileCategoryAction = (typeof FILE_CATEGORY_ACTIONS)[number];
 export interface FileCategoryNewGroup {
   readonly name: string;
@@ -186,6 +197,8 @@ export function slotOf(d: DecisionInput): string {
       return `file-accounts-confirm:${scope}`;
     case "file-category":
       return `file-category:${scope}:${categoryKey(d.value)}`;
+    case "file-categories":
+      return `file-categories:${scope}`;
   }
 }
 
@@ -344,10 +357,30 @@ export function checkDecision(
     }
     case "file-accounts-confirm":
       return file!.checks.accounts?.source === "wide" ? d : refuse();
+    case "file-categories":
+      return { kind: d.kind, fileId: d.fileId, mode: d.mode };
     case "file-category": {
       const value = tidyName(d.value).slice(0, CATEGORY_NAME_MAX);
       if (value === "") return refuse("CATEGORY_INVALID");
       if (d.action === "skip") return { kind: d.kind, fileId: d.fileId, value, action: "skip" };
+      // G15 part 1: «зіставити з наявною» — one category of the space (the route checks it is the space's).
+      if (d.action === "map") {
+        if (
+          d.categoryId === undefined ||
+          d.groupId !== undefined ||
+          d.newGroup !== undefined ||
+          d.name !== undefined
+        )
+          return refuse("CATEGORY_INVALID");
+        return {
+          kind: d.kind,
+          fileId: d.fileId,
+          value,
+          action: "map",
+          categoryId: d.categoryId.toLowerCase(),
+        };
+      }
+      if (d.categoryId !== undefined) return refuse("CATEGORY_INVALID");
       // IMP-08@main-flows FR 9: exactly one group — the space's own, or a new one the batch makes.
       if ((d.groupId === undefined) === (d.newGroup === undefined)) return refuse("CATEGORY_INVALID");
       const name = d.name === undefined ? value : tidyName(d.name);
