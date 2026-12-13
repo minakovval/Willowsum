@@ -497,16 +497,19 @@ const GROUP_KEYS = new Set(["project", "project_name", "group", "group_name", "w
 export function cloudInScope(json) {
   const s = json?.ccr ?? json;
   const strings = { title: [], repo: [], group: [] };
-  const walk = (v, depth) => {
-    if (!v || typeof v !== "object" || depth > 4) return;
+  // the real `get_session` shape: sources[].git_repository.url and outcomes[].git_repository.git_info.repo (depth 6–7);
+  // the saved events are not searched (their text is not the session's metadata)
+  const walk = (v, depth, parent = "") => {
+    if (!v || typeof v !== "object" || depth > 8) return;
     for (const [k, x] of Object.entries(v)) {
       const key = k.toLowerCase();
+      if (key === "events") continue;
       if (typeof x === "string") {
-        if (REPO_KEYS.has(key)) strings.repo.push(x);
+        if (REPO_KEYS.has(key) || (key === "url" && parent === "git_repository")) strings.repo.push(x);
         else if (GROUP_KEYS.has(key)) strings.group.push(x);
         // only the session's own title (the one that is published), not a title nested in its events or outputs
         else if (key === "title" && depth === 0) strings.title.push(x);
-      } else if (x && typeof x === "object") walk(x, depth + 1);
+      } else if (x && typeof x === "object") walk(x, depth + 1, Array.isArray(v) ? parent : key);
     }
   };
   walk(json, 0);
@@ -552,4 +555,40 @@ export function dayTotalLine(day, sessions, owner) {
   const o = owner ?? { count: 0, cacheRead: 0, output: 0, usd: 0 };
   const total = part(sessions.cacheRead + o.cacheRead, sessions.output + o.output, o.usd === null ? null : sessions.usd + o.usd);
   return `Разом за добу ${day}: ведучий + агенти ${part(sessions.cacheRead, sessions.output, sessions.usd)}; ${COMMENT_TITLE} ${owner ? `${o.count} сес., ${part(o.cacheRead, o.output, o.usd)}` : "немає"}; разом ${total}`;
+}
+
+// Owner decision 2026-12-12 (docs/decisions/log/2026-12-12-owner-sessions-automation.md): a day with no `owner-session`
+// record is a gap the lead or the daily scheduled task must close. Accounting began on 2026-12-11.
+export const OWNER_ACCOUNTING_START = "2026-12-11";
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const addDay = (d) => new Date(Date.parse(`${d}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+
+/** UTC days `from`..`to` (inclusive, both YYYY-MM-DD) with no `owner-session` record in `records`. */
+export function ownerGaps(records, { from = OWNER_ACCOUNTING_START, to }) {
+  if (!DAY.test(from) || !DAY.test(to ?? "")) throw new UsageError("owner-gaps: --from and --to must be YYYY-MM-DD");
+  const have = new Set(records.filter((r) => r.kind === "owner-session").map((r) => r.date));
+  const gaps = [];
+  for (let d = from; d <= to; d = addDay(d)) if (!have.has(d)) gaps.push(d);
+  return gaps;
+}
+
+/** The day before `at` (ISO time or date) in UTC: the last day that is complete. */
+export const dayBefore = (at) => new Date(Date.parse(`${at.slice(0, 10)}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+
+/**
+ * A cloud snapshot is cumulative for the session's whole life, so a session that spans several days would be counted in
+ * full on each day (the key is date + id). With the journal's earlier records of the same cloud session, the record of
+ * `date` keeps only the growth since them: totals minus the sum of those records (never below 0).
+ * → { record, drop } — `drop` when nothing grew since the last record.
+ */
+export function cloudGrowth(r, journal) {
+  const prior = journal.filter((x) => x.kind === "owner-session" && x.source === "cloud" && x.session === r.session && x.date < r.date);
+  if (!prior.length || r.tokens.length !== 1) return { record: r, drop: false };
+  const sum = (f) => prior.reduce((a, x) => a + x.tokens.reduce((b, t) => b + t[f], 0), 0);
+  const t = r.tokens[0];
+  const cacheRead = Math.max(0, t.cacheRead - sum("cacheRead"));
+  const output = Math.max(0, t.output - sum("output"));
+  const usd = r.usd === null || prior.some((x) => x.usd === null) ? r.usd : Math.max(0, Math.round((r.usd - prior.reduce((a, x) => a + x.usd, 0)) * 100) / 100);
+  if (cacheRead === 0 && output === 0 && !usd) return { record: r, drop: true };
+  return { record: { ...r, tokens: [{ ...t, cacheRead, output }], output, usd }, drop: false };
 }
