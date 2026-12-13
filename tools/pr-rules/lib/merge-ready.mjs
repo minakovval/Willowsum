@@ -103,13 +103,17 @@ export async function ciOn(gh, sha, ciOptions = {}) {
 /** PRC-02: conclusions a later green run of the same check replaces; the jobs whose failure it never replaces (sec1027). */
 const SUPERSEDABLE = new Set(['failure', 'timed_out', 'cancelled']);
 export const SECURITY_JOBS = new Set(['secrets', 'security']);
+const MERGE_GATE = { name: 'merge-gate', path: '.github/workflows/merge-gate.yml' };
 
 /**
  * CI on `sha`. With `acceptCancelled` (automerge only), a `cancelled` run of any job counts as passed when a run of
  * the same name and app on the same head succeeded and started later: a newer replacement. An older
  * `failure` / `timed_out` / `cancelled` run of any job (security jobs: `cancelled` only, `SECURITY_JOBS`) is replaced by a
  * later event's green run only with `acceptSuperseded` (PRC-02; off by default; the merge-ready CLI sets it, automerge does not; sec1575: `acceptCancelled` alone, which automerge
- * passes, never turns it on). Every PR workflow with
+ * passes, never turns it on). For the check `merge-gate` of `.github/workflows/merge-gate.yml` only (same `acceptSuperseded` switch):
+ * the `pull_request` run fails until the verdicts are posted and the `pull_request_review` run is green, so a later-created
+ * success of either event on the same head repository and branch replaces an older failure/cancelled run, and a cancelled run
+ * is replaced by a success of the same file and source created at the same second or later. Every PR workflow with
  * `concurrency: cancel-in-progress` (pr-checks, pr-sensitive-label, pr-description)
  * cancels its older run when a newer one starts on the same head (#1019, #1024, #1025). A cancelled run without
  * such a twin, or with a start time missing on either run, stays red.
@@ -132,8 +136,24 @@ export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded
     const b = wf(r);
     return !!a && !!b && a.path === b.path && typeof a.source === 'string' && a.source === b.source && Number.isFinite(a.created) && Number.isFinite(b.created) && a.created > b.created;
   };
+  // PRC-02 merge-gate re-run: the check `merge-gate` of `merge-gate.yml` runs on `pull_request` (red while no verdicts
+  // exist) and again on `pull_request_review` (green once they are posted); the sources differ only in the event. For
+  // that check alone, a later-created success of the same file with either event, same head repository and branch
+  // (the one-PR-per-head rule is already part of `source`), replaces an older failure/cancelled run; a cancelled run
+  // is also replaced by a success created at the same second (two reviews at once start two runs; one is cancelled).
+  const gateEvents = ['pull_request', 'pull_request_review'];
+  const gateRest = (src) => (typeof src === 'string' ? gateEvents.map((e) => (src.startsWith(`${e}|`) ? src.slice(e.length + 1) : undefined)).find((x) => x !== undefined) : undefined);
+  const isGate = (r) => r.name === MERGE_GATE.name && wf(r)?.path === MERGE_GATE.path;
+  const gateReplaces = (o, r) => {
+    const a = wf(o);
+    const b = wf(r);
+    if (!isGate(o) || !isGate(r) || !Number.isFinite(a.created) || !Number.isFinite(b.created)) return false;
+    const rest = gateRest(a.source);
+    if (rest === undefined || rest !== gateRest(b.source)) return false;
+    return a.created > b.created || (a.created === b.created && r.conclusion === 'cancelled');
+  };
   const supersede = (r) => acceptSuperseded === true && SUPERSEDABLE.has(r.conclusion) && (r.conclusion === 'cancelled' || !SECURITY_JOBS.has(r.name))
-    && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && laterEvent(o, r));
+    && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && (laterEvent(o, r) || gateReplaces(o, r)));
   const accepted = runs.filter((r) => twin(r) || supersede(r));
   const bad = runs.filter((r) => r.conclusion !== 'success' && r.conclusion !== 'skipped' && !accepted.includes(r));
   if (bad.length) return { done: true, ok: false, text: `CI: not green on ${short(sha)}: ${bad.map((r) => `${r.name}=${r.conclusion}`).join(', ')}` };
