@@ -24,7 +24,7 @@ export function workbookAsDelimited(bytes: Uint8Array): Uint8Array | null {
   const plan = planFromSummaries(read.map((s) => s.summary));
   if (plan.tables.length < 2) return null;
   const byName = new Map(read.map((s) => [s.name, s]));
-  const columns: string[] = [];
+  const columns: { key: string; label: string }[] = [];
   const out: { cells: Map<string, string>; account: string }[] = [];
   for (const table of plan.tables) {
     const account = table.sheets[0]!;
@@ -32,20 +32,26 @@ export function workbookAsDelimited(bytes: Uint8Array): Uint8Array | null {
       const rows = byName.get(n)!.rows;
       const at = findHeaderRow(rows, 0);
       if (at === null) return null;
-      const names = (rows[at] ?? []).map((c) => c.trim());
-      // A blank or repeated header cannot be joined by its name: not this shape, the first sheet is read as before.
-      if (names.some((c) => c === "" || c === SHEET_ACCOUNT_HEADER) || new Set(names).size !== names.length)
-        return null;
-      for (const c of names) if (!columns.includes(c)) columns.push(c);
+      const raw = (rows[at] ?? []).map((c) => c.trim());
+      if (raw.includes(SHEET_ACCOUNT_HEADER)) return null;
+      // A blank or repeated header is keyed by its name and its n-th occurrence, so equal headers still join column by column.
+      const seen = new Map<string, number>();
+      const names = raw.map((c) => {
+        const k = seen.get(c) ?? 0;
+        seen.set(c, k + 1);
+        return k === 0 && c !== "" ? c : `${c}\u0000${k}`;
+      });
+      for (const [i, c] of names.entries())
+        if (!columns.some((x) => x.key === c)) columns.push({ key: c, label: raw[i]! });
       for (const row of rows.slice(at + 1)) {
         if (row.every((c) => c.trim() === "")) continue;
         out.push({ cells: new Map(names.map((c, i) => [c, row[i] ?? ""])), account });
       }
     }
   }
-  const header = [...columns, SHEET_ACCOUNT_HEADER];
+  const header = [...columns.map((c) => c.label), SHEET_ACCOUNT_HEADER];
   return rowsAsDelimited([
     header,
-    ...out.map((r) => [...columns.map((c) => r.cells.get(c) ?? ""), r.account]),
+    ...out.map((r) => [...columns.map((c) => r.cells.get(c.key) ?? ""), r.account]),
   ]);
 }
