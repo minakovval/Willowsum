@@ -48,6 +48,14 @@ export function family(): Family {
   };
 }
 
+/** G14: «Рахунки» between «Файли» and «Перевірка»: the file's account is already chosen, «Далі» goes on (keyboard). */
+export async function passAccounts(page: Page): Promise<void> {
+  const go = page.getByRole("button", { name: /^Далі: / });
+  await expect(go).not.toHaveAttribute("aria-disabled", "true", { timeout: 25_000 });
+  await go.focus();
+  await page.keyboard.press("Enter");
+}
+
 const next = (page: Page) =>
   page.getByRole("link", { name: "Далі" }).or(page.getByRole("button", { name: "Далі" }));
 
@@ -63,6 +71,8 @@ export async function upload(page: Page, name: string, file: Buffer, account?: s
   else await page.getByLabel(`Рахунок для файлу ${name}`).selectOption({ label: account });
   await expect(next(page).first()).toBeEnabled({ timeout: 25_000 });
   await next(page).first().click();
+  await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
+  await passAccounts(page);
   await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
   await expect(page.getByText("Як ми прочитали")).toBeVisible({ timeout: 25_000 });
 }

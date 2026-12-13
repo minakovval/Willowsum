@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures.ts";
 import { eur, World } from "./world.ts";
+import { passAccounts } from "./acc-poc-support.ts";
 import { csv } from "../../api/src/modules/file-storage/synthetic-files.ts";
 
 /**
@@ -43,6 +44,8 @@ test("FLW-10@PoC AC2: rows with errors are shown at the review step and the erro
     await page.getByLabel(`Рахунок для файлу ${FILE}`).selectOption({ index: 1 });
     await expect(next.first()).toBeEnabled({ timeout: 25_000 });
     await next.first().click();
+    await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
+    await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
     await expect(page.getByText("Як ми прочитали")).toBeVisible({ timeout: 25_000 });
     await expect(page.getByText("Завантажити файл помилок")).toHaveCount(0);

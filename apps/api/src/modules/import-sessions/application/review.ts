@@ -14,7 +14,7 @@ import { createdAccountId, OWN_ACCOUNT } from "./account-ids.ts";
 import { categoryKey } from "./category-ids.ts";
 
 /**
- * The batch's review of its statements (IMP-05@PoC FR 2–4, FR 7, FR 10, FR 11; AC1, AC3, AC6–AC9): each file's checks
+ * The batch's review of its statements (IMP-05@PoC FR 2–4, FR 7, FR 10, FR 11; AC1, AC3, AC6–AC8): each file's checks
  * from the parse (`StatementChecks`, file-parsers) with its history gap against the last applied statement of the same
  * account, the person's decisions, and the readiness to apply. Pure: no clock, no I/O.
  *

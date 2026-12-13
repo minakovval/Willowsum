@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRegister, parseIssue, classify, render, proposedEdit, ownerIssues, chatMark, MARKER } from '../lib.mjs';
+import { parseRegister, parseIssue, classify, render, proposedEdit, ownerIssues, chatMark, applyEdits, prBody, MARKER } from '../lib.mjs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -14,7 +14,7 @@ const reg = parseRegister([
   '| Q-043 | Р | cloud | x | Питання? | а) a | до релізу | відкрите |',
 ].join('\n'));
 const q = (n, key, letter, text, created, comment = '—') => ({
-  number: n, created_at: created, title: `Відповідь ${key}`,
+  number: n, created_at: created, user: { login: 'minakovval' }, performed_via_github_app: null, title: `Відповідь ${key}`,
   body: `<!-- owner-key: q:${key} -->\n<!-- owner-answer ${key} ${letter} -->\n**Питання ${key}**\n\n**Відповідь:** ${letter}) ${text}\n\n**Коментар:** ${comment}\n\n_Надіслано з дашборда._`,
 });
 const dec = (n, created) => ({ number: n, created_at: created, title: 'Рішення', body: '<!-- owner-key: decall:2026-12-06 -->\n<!-- owner-decision all 2026-12-01 2026-12-06 ok -->\nтекст' });
@@ -121,5 +121,88 @@ test('mark.mjs (review #1412): an upper-case pick is stored lower-case; a flag w
     const r = spawnSync(process.execPath, [MARK, 'Q-055', ...a], { encoding: 'utf8' });
     assert.equal(r.status, 2, a.join(' '));
     assert.match(r.stderr, /needs a value/u);
+  }
+});
+
+// --apply (automation 4, owner decision 2026-12-12): only simple picks are written; the second run changes nothing
+const REG_TEXT = [
+  '| Q-034 | Р | family | #225 | Питання? | а) x; б) y | до релізу | відповідь: б (2026-12-06, #1298) |',
+  '| Q-035 | Р | family | #225 | Питання? | а) так | до релізу | відкрите |',
+  '| Q-042 | Р | cloud | x | Питання? | а) a | до релізу | відкрите |',
+  '| Q-043 | Р | cloud | x | Питання? | а) a | до релізу | відкрите |',
+  '| Q-044 | Р | cloud | x | Питання? | а) a | до релізу | відкрите (частково) |',
+  '| Q-045 | Р | cloud | x | Питання? | а) a | до релізу | відкрите |',
+].join('\n');
+const proposeOf = (issues, text = REG_TEXT) => classify(issues, parseRegister(text), '', NOW);
+
+test('apply: a simple answer is written into the status cell in the proposed format', () => {
+  const c = proposeOf([q(1381, 'Q-042', 'б', 'нове', '2026-12-10T10:00:00Z')]);
+  const a = applyEdits(REG_TEXT, c.propose);
+  assert.deepEqual(a.applied.map((r) => r.key), ['Q-042']);
+  const row = a.text.split('\n').find((l) => l.startsWith('| Q-042 |'));
+  assert.equal(row, '| Q-042 | Р | cloud | x | Питання? | а) a | до релізу | відповідь (2026-12-10, «б»): нове (#1381) |');
+  assert.equal(a.text.split('\n').filter((l, i) => l !== REG_TEXT.split('\n')[i]).length, 1, 'only that row changed');
+});
+
+test('apply: own / ask / comment / decall answers and unknown rows are never written', () => {
+  const own = q(8, 'Q-043', 'own', 'свій варіант (у коментарі)', '2026-12-10T10:00:00Z', 'лише щотижня');
+  const withC = q(9, 'Q-035', 'а', 'так', '2026-12-10T10:00:00Z', 'але лише Власник');
+  const ask = { number: 7, created_at: '2026-12-10T10:00:00Z', title: 'Уточнення', body: '<!-- owner-key: ask:q:Q-045 -->\n**Потрібне уточнення:** що?' };
+  const c = proposeOf([own, withC, ask, dec(1307, '2026-12-07T10:00:00Z'), q(10, 'Q-999', 'а', 'так', '2026-12-10T10:00:00Z')]);
+  const a = applyEdits(REG_TEXT, c.propose);
+  assert.equal(c.propose.length, 0);
+  assert.equal(a.applied.length, 0);
+  assert.equal(a.text, REG_TEXT);
+});
+
+test('apply: a status other than exactly «відкрите», a pipe in the text and a duplicate row are skipped, not edited', () => {
+  const issues = [q(1, 'Q-044', 'а', 'так', '2026-12-10T10:00:00Z'), q(2, 'Q-045', 'б', 'а | б', '2026-12-10T10:00:00Z')];
+  const a = applyEdits(REG_TEXT, proposeOf(issues).propose);
+  assert.equal(a.text, REG_TEXT);
+  assert.deepEqual(a.skipped.map((s) => [s.key, s.why]), [['Q-044', 'status is not exactly «відкрите»'], ['Q-045', 'option text has a table separator']]);
+  const dup = `${REG_TEXT}\n| Q-042 | Р | cloud | x | Питання? | а) a | до релізу | відкрите |`;
+  const d = applyEdits(dup, proposeOf([q(3, 'Q-042', 'а', 'так', '2026-12-10T10:00:00Z')], dup).propose);
+  assert.equal(d.text, dup);
+  assert.equal(d.skipped[0].why, 'register row not unique');
+});
+
+test('apply is idempotent: the second run proposes nothing and leaves the text identical', () => {
+  const issues = [q(1381, 'Q-042', 'б', 'нове', '2026-12-10T10:00:00Z'), q(1382, 'Q-043', 'а', 'так', '2026-12-10T11:00:00Z')];
+  const first = applyEdits(REG_TEXT, proposeOf(issues).propose);
+  assert.equal(first.applied.length, 2);
+  const again = proposeOf(issues, first.text);
+  assert.equal(again.propose.length, 0);
+  assert.equal(again.done.length, 2);
+  assert.equal(applyEdits(first.text, again.propose).text, first.text);
+});
+
+test('prBody: question ids and issue links only, no issue text', () => {
+  const c = proposeOf([q(1381, 'Q-042', 'б', 'СЕКРЕТНИЙ ТЕКСТ ВІДПОВІДІ', '2026-12-10T10:00:00Z')]);
+  const body = prBody(c.propose, 'o/r', '2026-12-12');
+  assert.match(body, /- Q-042, «б»: https:\/\/github\.com\/o\/r\/issues\/1381/u);
+  assert.doesNotMatch(body, /СЕКРЕТНИЙ/u);
+  assert.match(body, /^Вид роботи: накладні$/mu);
+  assert.match(body, /^SP: 1 \(P10 1 · P50 4 · P90 12 рядків\)$/mu);
+});
+
+test('apply (security review #1676): only an issue the owner opened himself is written — not another login, not via a GitHub App', () => {
+  const owner = q(1381, 'Q-042', 'б', 'нове', '2026-12-10T10:00:00Z');
+  const other = { ...q(1382, 'Q-043', 'а', 'так', '2026-12-10T10:00:00Z'), user: { login: 'someone-else' } };
+  const viaApp = { ...q(1383, 'Q-035', 'а', 'так', '2026-12-10T10:00:00Z'), performed_via_github_app: { slug: 'claude' } };
+  const noUser = { ...q(1384, 'Q-045', 'а', 'так', '2026-12-10T10:00:00Z'), user: undefined };
+  const a = applyEdits(REG_TEXT, proposeOf([owner, other, viaApp, noUser]).propose);
+  assert.deepEqual(a.applied.map((r) => r.key), ['Q-042']);
+  assert.deepEqual(a.skipped.map((s) => [s.key, s.why]).sort(), [
+    ['Q-035', 'issue not opened by the owner'], ['Q-043', 'issue not opened by the owner'], ['Q-045', 'issue not opened by the owner'],
+  ]);
+  assert.equal(a.text.split('\n').filter((l, i) => l !== REG_TEXT.split('\n')[i]).length, 1, 'only the owner row changed');
+});
+
+test('apply (security review #1676): a pick that is not one lower-case letter is skipped (it reaches the table and the PR body)', () => {
+  const bad = ['а|б', '@x', 'аб', '<!--'].map((l, k) => q(1390 + k, 'Q-042', l, 'так', '2026-12-10T10:00:00Z'));
+  for (const i of bad) {
+    const a = applyEdits(REG_TEXT, proposeOf([i]).propose);
+    assert.equal(a.text, REG_TEXT, i.body);
+    assert.equal(a.skipped[0].why, 'pick is not one letter');
   }
 });

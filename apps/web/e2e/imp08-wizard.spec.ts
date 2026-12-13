@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { eur, World } from "./world.ts";
+import { passAccounts } from "./acc-poc-support.ts";
 import { csv } from "../../api/src/modules/file-storage/synthetic-files.ts";
 
 /**
@@ -32,6 +33,8 @@ test("IMP-08@PoC AC11: a file is uploaded, its recognition reviewed and applied 
     await page.getByLabel("Рахунок для файлу vypyska.csv").selectOption({ index: 1 });
     await expect(next.first()).toBeEnabled({ timeout: 25_000 });
     await next.first().click();
+    await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
+    await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
     await expect(page.getByText("Як ми прочитали")).toBeVisible({ timeout: 25_000 });
     // The file has no totals to check the rows against: the person confirms that mark before applying.
@@ -90,6 +93,8 @@ test("IMP-08@PoC AC10: a row the bank marked «Невдала» creates no trans
     await page.getByLabel("Рахунок для файлу vypyska-status.csv").selectOption({ index: 1 });
     await expect(next.first()).toBeEnabled({ timeout: 25_000 });
     await next.first().click();
+    await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
+    await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
     await expect(page.getByText("Як ми прочитали")).toBeVisible({ timeout: 25_000 });
     await page.getByRole("button", { name: "Підтвердити" }).click();
@@ -158,6 +163,8 @@ test("IMP-08@PoC AC9: upload, review and apply are done with the keyboard alone,
     await expect(next).not.toHaveAttribute("aria-disabled", "true", { timeout: 25_000 });
     await tabTo(page, next);
     await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
+    await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
     // The balance mark: «Підтвердити», then «Застосувати», each reached by Tab and pressed with Enter.
     await tabTo(page, page.getByRole("button", { name: "Підтвердити" }));
@@ -205,6 +212,8 @@ test("IMP-08@PoC FR 4, AC2, AC15 (the pane in a real browser): at 1280 px the or
     const next = page.getByRole("link", { name: "Далі" }).or(page.getByRole("button", { name: "Далі" }));
     await expect(next.first()).toBeEnabled({ timeout: 25_000 });
     await next.first().click();
+    await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
+    await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
     const pane = page.locator(".imp-orig");
     await expect(pane).toBeVisible({ timeout: 25_000 });

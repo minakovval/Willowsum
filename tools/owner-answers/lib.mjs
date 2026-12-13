@@ -3,6 +3,11 @@
 import { ownerIssues as dashboardOwnerIssues } from '../progress-dashboard/state-lib.mjs'; // the dashboard's detection: label + owner's marked issues
 
 export const MARKER = '<!-- owner-key: ';
+// --apply writes an answer only from an issue the owner opened himself: author login and no GitHub App. Agents act under the
+// owner's login through the `claude` app (performed_via_github_app set), and a `owner-answer` label can be added by anyone
+// with triage, so neither the label nor the login alone is proof (security review #1676).
+export const OWNER_LOGIN = 'minakovval';
+export const ownerAuthored = (i) => i?.user?.login === OWNER_LOGIN && i.performed_via_github_app == null;
 export const STALE_H = 24;
 const HOUR = 36e5;
 
@@ -32,7 +37,7 @@ export function parseIssue(i) {
   const com = (b.match(/\*\*Коментар:\*\* ?([\s\S]*?)(?:\n\n_Надіслано|$)/u)?.[1] ?? '').trim();
   const range = b.match(/<!-- owner-decision all (\d{4}-\d\d-\d\d) (\d{4}-\d\d-\d\d) ok -->/u);
   return {
-    n: i.number, created: i.created_at, title: i.title,
+    n: i.number, created: i.created_at, title: i.title, byOwner: ownerAuthored(i),
     kind: q ? 'q' : dc ? 'decall' : ask ? 'ask' : 'other', key: q?.[1] ?? dc?.[1] ?? ask?.[1] ?? key,
     letter: pick, text: ans.replace(/^[а-яіїєa-z]\)\s*/iu, ''), comment: /^[—-]?$/u.test(com) ? '' : com,
     from: range?.[1] ?? null, to: range?.[2] ?? null,
@@ -71,6 +76,44 @@ export function classify(issues, register, logText, now) {
 export const date = (iso) => iso.slice(0, 10);
 export function proposedEdit(r) {
   return `${r.key}: відкрите → відповідь (${date(r.created)}, «${r.letter}»): ${r.text} (#${r.n})`;
+}
+
+// --apply: carries the SIMPLE picks (classify().propose) into the register text. Only a row whose status cell is exactly
+// «відкрите» is edited (other open-status texts, a `|` in the option text, a duplicate row go to `skipped`); a second run
+// finds the row answered, so nothing proposed and nothing changes (idempotent). Never touches own / ask / comment / decall.
+export function applyEdits(registerText, propose) {
+  const lines = registerText.split('\n');
+  const applied = [];
+  const skipped = [];
+  for (const r of propose) {
+    const at = lines.flatMap((l, i) => (l.startsWith(`| ${r.key} |`) ? [i] : []));
+    const line = at.length === 1 ? lines[at[0]] : '';
+    const m = line.match(/^(.*\| )відкрите( \|\s*)$/u);
+    if (!r.byOwner) { skipped.push({ ...r, why: 'issue not opened by the owner' }); continue; }
+    if (!/^[а-яіїєґa-z]$/u.test(r.letter ?? '')) { skipped.push({ ...r, why: 'pick is not one letter' }); continue; }
+    if (!m) { skipped.push({ ...r, why: at.length === 1 ? 'status is not exactly «відкрите»' : 'register row not unique' }); continue; }
+    if (/[|\n\r]/u.test(r.text)) { skipped.push({ ...r, why: 'option text has a table separator' }); continue; }
+    lines[at[0]] = `${m[1]}відповідь (${date(r.created)}, «${r.letter}»): ${r.text} (#${r.n})${m[2]}`;
+    applied.push(r);
+  }
+  return { text: lines.join('\n'), applied, skipped };
+}
+
+// The PR body: question ids and issue links only, no issue text (owner-answers-pr.yml). Ends with the lead's closing note.
+export function prBody(applied, repo, day) {
+  return [
+    '## Requirement', '',
+    `Автоматичний перенос простих відповідей власника в реєстр [owner-questions-later.md](docs/plans/owner-questions-later.md) (${day}); PRC-02. Генерується \`tools/owner-answers/index.mjs --apply\`, текст питань і відповідей з issues тут не копіюється: лише посилання.`, '',
+    '## Owner decision', '',
+    'Рішення власника (2026-12-12): схвалено — «роби всі автоматизації».', '',
+    'Відповіді (issues закриває ведучий після злиття; PR їх не закриває):', '',
+    ...applied.map((r) => `- ${r.key}, «${r.letter}»: ${link(repo, r.n)}`), '',
+    '## Acceptance criteria covered', '', 'n/a: правка реєстру відповідей, не вимога продукту.', '',
+    '## Size estimate (SP)', '', 'SP: 1 (P10 1 · P50 4 · P90 12 рядків)', '', 'Вид роботи: накладні', '',
+    '## How it was tested', '', '- [x] Правку реєстру зробив скрипт із тестами (`node --test tools/owner-answers`); зміст перевіряє ведучий', '',
+    '## Sensitive areas touched', '', '- [ ] Лише документ (реєстр питань), без коду', '',
+    '## Open questions for the product owner', '', 'Немає.',
+  ].join('\n');
 }
 const link = (repo, n) => `https://github.com/${repo}/issues/${n}`;
 

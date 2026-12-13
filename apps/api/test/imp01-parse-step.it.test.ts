@@ -346,7 +346,7 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
       expect(r.sealed.toString("latin1")).not.toContain("-60.00");
       expect(r.sealed.toString("utf8")).not.toContain("Зарплата");
     }
-    // The readiness of IMP-05 reads the recorded checks: nothing to decide (AC9).
+    // The readiness of IMP-05 reads the recorded checks: nothing to decide (AC8).
     const ready = await call(space, "GET", `/v1/import/batches/${batch.batchId}/readiness`);
     expect(ready.json()).toMatchObject({ ready: true, refusals: [] });
   });
