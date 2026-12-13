@@ -1,27 +1,27 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-13T00:59:51.772Z",
-  "sha": "60f83645f75693893ac26913c9ee97d5eb87e560",
+  "generatedAt": "2026-12-13T01:05:42.107Z",
+  "sha": "3ca9502fc11e09cb2c4167b2fbcb283498bcb168",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
         "covered": 1143,
-        "total": 1144
+        "total": 1143
       },
       "AC": {
-        "covered": 1160,
-        "total": 1161
+        "covered": 1159,
+        "total": 1159
       },
       "EC": {
         "covered": 213,
         "total": 213
       },
       "items": {
-        "covered": 2516,
-        "total": 2518
+        "covered": 2515,
+        "total": 2515
       }
     },
     {
@@ -52,15 +52,15 @@
         "total": 1113
       },
       "AC": {
-        "covered": 684,
+        "covered": 683,
         "total": 1062
       },
       "EC": {
-        "covered": 150,
+        "covered": 149,
         "total": 248
       },
       "items": {
-        "covered": 1533,
+        "covered": 1531,
         "total": 2423
       }
     },
@@ -68,7 +68,7 @@
       "release": "MVP",
       "slices": 344,
       "FR": {
-        "covered": 647,
+        "covered": 646,
         "total": 2928
       },
       "AC": {
@@ -76,11 +76,11 @@
         "total": 3022
       },
       "EC": {
-        "covered": 161,
+        "covered": 160,
         "total": 724
       },
       "items": {
-        "covered": 1623,
+        "covered": 1621,
         "total": 6674
       }
     },
@@ -116,11 +116,11 @@
         "total": 1670
       },
       "EC": {
-        "covered": 63,
+        "covered": 62,
         "total": 492
       },
       "items": {
-        "covered": 453,
+        "covered": 452,
         "total": 3883
       }
     },
@@ -227,7 +227,7 @@
     }
   ],
   "distinct": {
-    "covered": 2779,
+    "covered": 2778,
     "mentions": 14227
   },
   "itemKeys": [
@@ -303,7 +303,6 @@
     "ACC-05:d50e23ae79e823d2",
     "ACC-05:ed411a81c9b6233a",
     "ACC-05:edfe345732366d06",
-    "ACC-06:1392a27668ba5f41",
     "ACC-06:1ce0b6dcbfa21fc1",
     "ACC-06:1fa907dbdc064390",
     "ACC-06:3120d9a70640aebe",
@@ -2264,7 +2263,6 @@
     "GRID-02:512b896baf296564",
     "GRID-02:5367230adac8b63d",
     "GRID-02:615def4fc2ec8b5b",
-    "GRID-02:639dbcd1ed60018a",
     "GRID-02:6598ef7f227169b8",
     "GRID-02:6a191fd8abe7aafe",
     "GRID-02:77c579e46a88d039",
@@ -2285,6 +2283,7 @@
     "GRID-02:dd43d18904e7db7b",
     "GRID-02:ef1b67e09eeb98e7",
     "GRID-02:f3752b1171f46cb2",
+    "GRID-02:f3c0eb7ff98357c0",
     "GRID-02:feba38daeb0ab55f",
     "GRID-04:1cae262b3810faa6",
     "GRID-04:1ff00fc764170a02",
@@ -2477,7 +2476,6 @@
     "IMP-04:f5ae27d43c28da3d",
     "IMP-04:fba6c4a00f68e033",
     "IMP-05:02c97baf4932a8de",
-    "IMP-05:05fe6e3b02fe9820",
     "IMP-05:06503b44a42262f7",
     "IMP-05:06c3b7aa05cae23f",
     "IMP-05:0c16ef27fdda91c9",
@@ -2497,6 +2495,7 @@
     "IMP-05:b210f1dd6b1d063f",
     "IMP-05:b3768ac027e22b41",
     "IMP-05:c9463b5a5fbf6b92",
+    "IMP-05:dc1e65472e279987",
     "IMP-05:e03468eae9078359",
     "IMP-05:e5a4221ab2b09874",
     "IMP-05:fb81d2cc398b6bef",
@@ -3131,22 +3130,22 @@
       "block": "platform",
       "FR": {
         "covered": 3,
-        "total": 4
+        "total": 3
       },
       "AC": {
-        "covered": 6,
-        "total": 6
+        "covered": 5,
+        "total": 5
       },
       "EC": {
         "covered": 2,
         "total": 2
       },
       "items": {
-        "covered": 11,
-        "total": 12
+        "covered": 10,
+        "total": 10
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "ACC-08",
@@ -6060,7 +6059,7 @@
       },
       "AC": {
         "covered": 8,
-        "total": 9
+        "total": 8
       },
       "EC": {
         "covered": 3,
@@ -6068,10 +6067,10 @@
       },
       "items": {
         "covered": 22,
-        "total": 23
+        "total": 22
       },
       "fingerprintErrors": 0,
-      "status": "у роботі"
+      "status": "готово"
     },
     {
       "id": "IMP-06",
@@ -6884,15 +6883,15 @@
       "total": 1113
     },
     "AC": {
-      "covered": 684,
+      "covered": 683,
       "total": 1062
     },
     "EC": {
-      "covered": 150,
+      "covered": 149,
       "total": 248
     },
     "items": {
-      "covered": 1533,
+      "covered": 1531,
       "total": 2423
     },
     "features": [
@@ -6982,7 +6981,7 @@
           "total": 4
         },
         "AC": {
-          "covered": 6,
+          "covered": 5,
           "total": 7
         },
         "EC": {
@@ -6990,7 +6989,7 @@
           "total": 2
         },
         "items": {
-          "covered": 11,
+          "covered": 10,
           "total": 13
         },
         "fingerprintErrors": 0,
@@ -9161,11 +9160,11 @@
           "total": 11
         },
         "EC": {
-          "covered": 2,
+          "covered": 1,
           "total": 3
         },
         "items": {
-          "covered": 21,
+          "covered": 20,
           "total": 34
         },
         "fingerprintErrors": 0,
