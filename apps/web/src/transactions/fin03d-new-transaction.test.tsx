@@ -670,7 +670,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
 describe("FIN-03@PoC FR 1: the entry points of «Нова транзакція»", () => {
   const app = () => fakeApi(base()).client;
 
-  it("FIN-03@PoC FR 1: «Нова транзакція» in the header of «Гроші → Транзакції» opens the form over the page", async () => {
+  it("FIN-03@PoC FR 1, FLW-19@main-flows FR 2, GRID-02@main-flows FR 1: «Нова транзакція» in the header of «Гроші → Транзакції» opens the form over the page", async () => {
     renderAt("#/money/transactions", app());
     const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).closest("header")!;
     // The «…» (last; «Історія імпорту», «Шаблони імпорту») is the icon-only button after them (FIN-03@PoC FR 21).
