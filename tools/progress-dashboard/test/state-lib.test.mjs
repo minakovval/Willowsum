@@ -287,11 +287,69 @@ describe('dashboard audit (owner, 2026-12-12)', () => {
   it('the week’s used USD is the record plus the rate, not below the latest reading priced at the median capacity', () => {
     const H = 3600e3, reset = Date.parse('2026-12-10T02:00:00Z'), now = reset + 48 * H;
     const base = { cap: 1000, pct: 40, readAt: new Date(reset + 40 * H).toISOString(), lastReset: reset, usedRec: 200, rate: 2 / H, now, recTo: reset + 44 * H };
-    assert.equal(L.usedEstimate(base), 400, 'the reading (1000 × 40 %) beats the record 200 + 4 h × $2');
+    assert.equal(L.usedEstimate(base), 416, 'the reading (1000 × 40 %) plus 8 h × $2 since it beats the record 200 + 4 h × $2');
+    assert.equal(L.usedEstimate({ ...base, readAt: new Date(now).toISOString() }), 400, 'a reading taken now is the estimate');
     assert.equal(L.usedEstimate({ ...base, pct: 10 }), 208, 'a lower reading leaves the record plus the rate');
     assert.equal(L.usedEstimate({ ...base, readAt: new Date(reset - H).toISOString() }), 208, 'a reading from before the reset is last week’s');
     assert.equal(L.usedEstimate({ ...base, cap: null }), 208, 'no capacity, no floor');
     assert.equal(L.usedEstimate({ ...base, pct: 0, recTo: reset - 10 * H }), 200 + 48 * 2, 'a record that ends before the reset runs the rate from the reset');
+  });
+  // owner, 2026-12-12 («як рахується цей предікшн?»): the 7-day calendar average ($95 a day) counted the idle days after
+  // the previous limit ran out and today, not yet in the ledger, as $0, while this week used 63 % of the limit in 2.7 days
+  it('the limit pace is this week’s own: the latest reading, else the ledger since the reset, else the previous week', () => {
+    const H = 3600e3, reset = Date.parse('2026-12-10T02:00:00Z');
+    const live = { cap: 1518, pct: 63, readAt: '2026-12-12T19:27:57Z', lastReset: reset, usedRec: 555.7, recTo: Date.parse('2026-12-11T23:15:00Z'), prevWeekUsd: 1500 };
+    const p = L.limitPace(live);
+    assert.equal(p.from, 'reading');
+    assert.ok(Math.abs(p.days - 2.727) < 0.01);
+    assert.ok(Math.abs(p.perDay - (1518 * 0.63) / p.days) < 1e-9 && p.perDay > 340 && p.perDay < 360, `≈ $350 a day, not $95: ${p.perDay}`);
+    const left = 1518 * 0.37 / p.perDay;
+    assert.ok(left < 2, 'at this pace the rest of the limit lasts under 2 days, well before the reset on the 17th');
+    // a reading from last week, or one taken less than half a day into the week: the ledger since the reset
+    const rec = L.limitPace({ ...live, readAt: new Date(reset - H).toISOString() });
+    assert.deepEqual([rec.from, Math.round(rec.perDay)], ['record', Math.round(555.7 / ((live.recTo - reset) / (24 * H)))]);
+    assert.equal(L.limitPace({ ...live, readAt: new Date(reset + 6 * H).toISOString() }).from, 'record');
+    assert.equal(L.limitPace({ ...live, cap: null }).from, 'record', 'no capacity, no price for the reading');
+    // the first hours of a week: the previous week ÷ 7
+    const early = L.limitPace({ ...live, readAt: new Date(reset - H).toISOString(), recTo: reset + 3 * H, usedRec: 40 });
+    assert.deepEqual([early.from, early.perDay], ['prevWeek', 1500 / 7]);
+    assert.equal(L.limitPace({ ...live, readAt: new Date(reset - H).toISOString(), usedRec: 0, prevWeekUsd: undefined }).perDay, 0);
+    const days = (Date.parse(live.readAt) - reset) / (24 * H);
+    assert.equal(L.limitPace({ ...live, pct: 120 }).perDay, (live.cap * 1.2) / days, 'over 100 % stays a finite pace');
+    assert.ok(L.limitPace({ ...live, pct: -5 }).perDay < 0, 'a negative reading gives a negative pace (state.mjs then shows no end)');
+  });
+  it('sessions outside the lead (owner-session records) are their own category, beside the lead’s ledger', () => {
+    const until = new Date('2026-12-12T21:00:00Z');
+    const recs = [
+      { kind: 'pr', pr: 1, days: [{ date: '2026-12-12' }] },
+      { kind: 'owner-session', date: '2026-12-11', source: 'cloud', session: 'a', title: 'Дашборд', usd: 30 },
+      { kind: 'owner-session', date: '2026-12-12', source: 'local', session: 'b', title: '—', usd: 12 },
+      { kind: 'owner-session', date: '2026-12-12', source: 'cloud', session: 'c', title: 'x', usd: null },
+      { kind: 'owner-session', date: '2026-12-13', source: 'cloud', session: 'd', usd: 5 },
+      { kind: 'owner-session', date: 'bad', usd: 5 },
+    ];
+    const o = L.otherSessions(recs, until);
+    assert.deepEqual(o.map((x) => [x.start.toISOString().slice(0, 10), x.usd, x.other]), [['2026-12-11', 30, true], ['2026-12-12', 12, true], ['2026-12-12', null, true]],
+      'only owner-session records up to today; a record without a sum stays a gap');
+    assert.equal(+o[1].end, +until, 'today’s record ends now');
+    assert.match(o[0].note, /хмарна\): Дашборд/u);
+    assert.doesNotMatch(o[1].note, /—/u, 'a record without a title names none');
+    const lead = { name: 'ведучий', start: new Date('2026-12-11T00:00:00Z'), end: new Date('2026-12-11T23:59:00Z'), usd: 100, tok: 1, leadShare: 0.3 };
+    const days = L.spreadDays([lead, ...o], until);
+    const split = L.splitDays(days, [{ number: 1, merged_at: '2026-12-11T10:00:00Z', cat: 'dev', spFact: 3 }], new Map([[1, 70]]), 0.3);
+    const d11 = split.find((d) => d.day === '2026-12-11'), d12 = split.find((d) => d.day === '2026-12-12');
+    assert.deepEqual([d11.total, d11.other, d11.lead, d11.dev], [130, 30, 30, 70], 'the other sessions are not split into the lead and the PRs');
+    assert.equal(d11.dev + d11.lead + d11.proc + d11.fix + d11.other, d11.total);
+    assert.deepEqual([d12.total, d12.other, d12.gap], [12, 12, true]);
+    assert.ok(L.CATS.includes('other'));
+    const tok = (model) => [{ model, input: 0, cacheWrite: 0, cacheRead: 1e6, output: 0 }];
+    const price = (t) => (t.model === 'opus' ? t.cacheRead / 1e6 : null);
+    const priced = L.otherSessions([
+      { kind: 'owner-session', date: '2026-12-12', source: 'local', session: 'e', usd: null, tokens: tok('opus') },
+      { kind: 'owner-session', date: '2026-12-12', source: 'local', session: 'f', usd: null, tokens: tok('unknown') },
+      { kind: 'owner-session', date: '2026-12-12', source: 'cloud', session: 'g', usd: 0, tokens: tok('opus') },
+    ], until, price);
+    assert.deepEqual(priced.map((x) => x.usd), [1, null, 0], 'without usd the tokens are priced; an unknown model stays a gap; the record’s own usd wins, 0 included');
   });
   it('the forecast takes what is left of a release’s wave rows, the releases.md estimate only without rows', () => {
     const current = { key: 'main-flows', spTotal: 198, spDone: 21 };

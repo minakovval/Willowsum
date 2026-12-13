@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FDdDipSQPlN10U2sysWbfpbKp1CHuNv0hy7f+/iK6f0='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5N9N/T+mff24+H+skqU/PTwOKpa7Ccv8Hr90BbmBm8o='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -14,14 +14,14 @@
   color-scheme:light;
   --bg:#f4f4f2;--surface:#fff;--line:#e3e3df;--text:#191919;--text2:#5f5f5b;--text3:#85857f;
   --accent:#257de0;--accent-soft:#e6f0fc;
-  --c-dev:#257de0;--c-lead:#6a4ce2;--c-proc:#f2a600;--c-fix:#ec4647;
+  --c-dev:#257de0;--c-lead:#6a4ce2;--c-proc:#f2a600;--c-fix:#ec4647;--c-other:#1a9e8f;
   --good:#0a7a2a;--good-bg:#e5f4e8;--warn:#8a5a00;--warn-bg:#fdf1d8;--bad:#c42b2b;--bad-bg:#fde7e7;--idle:#6b6b66;--idle-bg:#eeeeea;
 }
 @media (prefers-color-scheme:dark){:root{
   color-scheme:dark;
   --bg:#121212;--surface:#1c1c1c;--line:#2e2e2e;--text:#efefef;--text2:#a9a9a4;--text3:#82827d;
   --accent:#338ced;--accent-soft:#1a2a3d;
-  --c-dev:#338ced;--c-lead:#9887ef;--c-proc:#d28e05;--c-fix:#eb6263;
+  --c-dev:#338ced;--c-lead:#9887ef;--c-proc:#d28e05;--c-fix:#eb6263;--c-other:#2bb5a4;
   --good:#4cc26a;--good-bg:#173320;--warn:#e0a83a;--warn-bg:#3a2d12;--bad:#f07272;--bad-bg:#3d1b1b;--idle:#9c9c97;--idle-bg:#2a2a2a;
 }}
 *{box-sizing:border-box}
@@ -896,7 +896,9 @@ ${feats(X.poc, "Найбільші зміни в PoC")}
   const L = D.limit, P = L.price, pct = L.pctEst, RP = D.relPrice;
   const cls = pct > 0.9 || L.idleDays > 1 ? "bad" : pct > 0.7 || L.idleDays > 0 ? "warn" : "good";
   const money = (v) => "$" + fmt(v, v < 10 ? 2 : 0);
-  $("limhero").innerHTML = `<div class="hero ${cls}"><b>≈${Math.round(pct * 100)}%</b><p>тижневого ліміту використано (оцінка на зараз; за записаними сесіями — ${Math.round(L.pctRec * 100)}% до ${dt(L.recordedUntil)}). ${L.idleDays > 0 ? `За нинішньої витрати ≈${money(L.perDay)} на день ліміт закінчиться <b style="font-size:inherit">${dt(L.exhaustAt)}</b> — ≈${fmt(L.idleDays, 1)} дн. простою до скидання ${dt(L.nextReset)}.` : `Ліміту вистачить до скидання ${dt(L.nextReset)}.`}</p></div>`;
+  // README §5.8: this week's pace — from the latest reading, else the ledger since the reset, else the previous week
+  const pc = L.pace ?? {}, paceSrc = pc.from === "reading" ? `${Math.round(pc.pct)}% ліміту за ${fmt(pc.days, 1)} дн. від скидання` : pc.from === "record" ? `записані сесії за ${fmt(pc.days, 1)} дн. від скидання` : pc.from === "prevWeek" ? "минулий тиждень ліміту" : "", paceTxt = `≈${money(L.perDay)} на день${paceSrc ? ` (${paceSrc})` : ""}`;
+  $("limhero").innerHTML = `<div class="hero ${cls}"><b>≈${Math.round(pct * 100)}%</b><p>тижневого ліміту використано (оцінка на зараз; за записаними сесіями — ${Math.round(L.pctRec * 100)}% до ${dt(L.recordedUntil)}). ${L.idleDays > 0 ? `За темпом ${paceTxt} ліміт закінчиться <b style="font-size:inherit">${dt(L.exhaustAt)}</b> — ≈${fmt(L.idleDays, 1)} дн. простою до скидання ${dt(L.nextReset)}.` : `За темпом ${paceTxt} ліміту вистачить до скидання ${dt(L.nextReset)}.`}</p></div>`;
   $("limtiles").innerHTML = `
 <div class="tile"><span>Ємність тижня</span><b>≈${money(L.cap)}</b><small>за цінами API; з ${L.snapshots} ${plural(L.snapshots, "знімка", "знімків", "знімків")} ліміту</small></div>
 <div class="tile"><span>Лишилось до скидання</span><b>≈${money(Math.max(0, L.cap - L.usedEst))}</b><small>≈${fmt(Math.max(0, L.cap - L.usedEst) / P.mid)} оцінених SP</small></div>
@@ -1049,8 +1051,9 @@ ${askSt(`q:${q.id}`)}</div></details>`;
 
 // ---------- where resources go ----------
 {
-  const SP = D.spend, CAT = [["dev", "Розробка", "PR з функціями, екранами, тестами"], ["proc", "Процеси", "PRC-, CICD- і «накладні» PR: правила, CI, інструменти, звіти"], ["fix", "Дефекти і стабілізація", "PR, що закривають bug, tech-debt, follow-up або мають fix / flaky / виправ… у назві"], ["lead", "Ведучий", "оркестратор: планування, бриф агентів, злиття, звіти"]];
+  const SP = D.spend, CAT = [["dev", "Розробка", "PR з функціями, екранами, тестами"], ["proc", "Процеси", "PRC-, CICD- і «накладні» PR: правила, CI, інструменти, звіти"], ["fix", "Дефекти і стабілізація", "PR, що закривають bug, tech-debt, follow-up або мають fix / flaky / виправ… у назві"], ["lead", "Ведучий", "оркестратор: планування, бриф агентів, злиття, звіти"], ["other", "Інші сесії", "сесії поза ведучим: власника (хмарні й локальні) і окремі сесії, які створює ведучий; записи owner-session"]];
   const col = (k) => `var(--c-${k})`;
+  for (const [k] of CAT) { SP.cats[k] ??= 0; for (const d of SP.split) d[k] ??= 0; } // a state.json built before «Інші сесії»
   const tot = CAT.reduce((a, [k]) => a + SP.cats[k], 0);
   $("cattiles").innerHTML = CAT.map(([k, n, h]) => `<div class="tile ctile" style="border-color:${col(k)}" title="${esc(h)}"><span>${n}</span><b>${usd(SP.cats[k])}</b><small>${Math.round(SP.cats[k] / tot * 100)}% усіх витрат</small></div>`).join("");
   $("mixbar").innerHTML = CAT.map(([k]) => `<i style="width:${SP.cats[k] / tot * 100}%;background:${col(k)}"></i>`).join("");
@@ -1097,7 +1100,7 @@ ${askSt(`q:${q.id}`)}</div></details>`;
       CAT.forEach(([k], j) => {
         const v = val(d, k); if (v <= 0) return;
         const y1 = y(acc + v), y0 = y(acc); acc += v;
-        s += `<rect x="${x}" y="${y1}" width="${w}" height="${Math.max(0, y0 - y1 - (j < 3 ? 1 : 0))}" fill="${col(k)}"${cur ? ' opacity=".55"' : ""}/>`;
+        s += `<rect x="${x}" y="${y1}" width="${w}" height="${Math.max(0, y0 - y1 - (j < CAT.length - 1 ? 1 : 0))}" fill="${col(k)}"${cur ? ' opacity=".55"' : ""}/>`;
       });
       if (wk && mode === "usd" && CAP) s += `<text x="${x + w / 2}" y="${y(d.total) - 6}" text-anchor="middle" style="fill:var(--text);font-weight:600">${Math.round(d.total / CAP * 100)}%${d.gap ? "*" : ""}</text>`;
       if (!wk && d.no) { const cy = Math.max(10, y(mode === "pct" ? 100 : d.total) - 11); s += `<g class="ann"><circle cx="${x + w / 2}" cy="${cy}" r="8"/><text x="${x + w / 2}" y="${cy + 4}" text-anchor="middle">${d.no}</text></g>`; }
@@ -1140,7 +1143,7 @@ ${d.whyNotes?.length ? `<details><summary>Що записано в журнал�
     const ds = days.filter((d) => d.priced && d.day + "T12:00:00Z" >= w.start && d.day + "T12:00:00Z" < w.end), sp = ds.reduce((a, d) => a + d.sp, 0);
     return { ...w, per: Object.fromEntries(CAT.map(([k]) => [k, sp ? ds.reduce((a, d) => a + d[k], 0) / sp : 0])), spPriced: sp };
   });
-  const SPC = CAT.filter(([k]) => k !== "lead");
+  const SPC = CAT.filter(([k]) => k !== "lead" && k !== "other"); // SP come from PRs only
   const weekLbl = (w) => `${date(w.start)}${w.current ? " · триває" : ""}`;
   const bars = (id, tipId, H, L, rows, segOf, totalOf, label, tipOf, fmtAxis) => {
     const box = $(id).parentElement, W = Math.max(280, box.clientWidth || 380), B = 24, T = 22, svgEl = $(id), tp = tipId && $(tipId);
@@ -1292,7 +1295,8 @@ $("risksum").textContent = String(D.risks.defects ?? "").split(" — ")[0] + (D.
   const ageH = (Date.now() - Date.parse(D.asOf)) / H;
   $("dqbox").innerHTML = [
     row(ageH > 24 ? ["bad", "застаріло"] : ["good", "свіжі"], `Сторінку зібрано ${dt(D.asOf)}`, `збирання в CI після кожного злиття в main`),
-    row(q.ledgerLagH > 12 ? ["warn", `${fmt(q.ledgerLagH)} год`] : ["good", `${fmt(q.ledgerLagH)} год`], `Журнал сесій <a href="${GH}/issues/180">#180</a> записано до ${dt(L.recordedUntil)}`, `витрати після цього — оцінка за середньою (≈$${fmt(L.perDay)}/день)${q.gaps7 ? `; сесій без суми за 7 днів: ${q.gaps7} з ${q.sessions7}` : ""}`),
+    row(q.ledgerLagH > 12 ? ["warn", `${fmt(q.ledgerLagH)} год`] : ["good", `${fmt(q.ledgerLagH)} год`], `Журнал сесій <a href="${GH}/issues/180">#180</a> записано до ${dt(L.recordedUntil)}`, `витрати після цього — оцінка за темпом цього тижня (≈$${fmt(L.perDay)}/день)${q.gaps7 ? `; сесій без суми за 7 днів: ${q.gaps7} з ${q.sessions7}` : ""}`),
+    row(q.other7 ? ["good", `${q.other7}`] : ["warn", "0"], `Сесії поза ведучим за 7 днів`, q.other7 ? `≈$${fmt(q.otherUsd7)}: сесії власника й окремі сесії, які створює ведучий (записи <code>owner-session</code>), — категорія «Інші сесії»` : `записів <code>owner-session</code> немає: витрати сесій власника й окремих сесій ведучого в суми не входять, тож вони занижені (ліміт і прогноз рахуються від ваших знімків і їх уже враховують)`),
     row(q.snapshots < 3 ? ["warn", `${q.snapshots} ${plural(q.snapshots, "знімок", "знімки", "знімків")}`] : ["good", `${q.snapshots}`], `Знімки тижневого ліміту`, `останній ${fmt(q.snapshotAgeD, 1)} дн. тому: ${L.snapshot.weeklyUsedPct}% (${esc(L.snapshot.note ?? "")}). На ньому — ємність тижня і весь прогноз. Знімок раз на день-два зробить прогноз надійним.`),
     row(RP.weeks < 3 ? ["warn", `${RP.weeks} ${plural(RP.weeks, "тиждень", "тижні", "тижнів")}`] : ["good", `${RP.weeks} ${plural(RP.weeks, "тиждень", "тижні", "тижнів")}`], `Ціна оціненого SP`, `ціна SP за фактом усіх злитих PR (медіана повних тижнів ліміту) × у скільки разів факт більший за оцінку; діапазон прогнозу — найдешевший і найдорожчий тиждень`),
     row(k.of && k.n / k.of < 0.5 ? ["bad", `${k.n} з ${k.of}`] : ["good", `${k.n} з ${k.of}`], `Рядок «Вид роботи:» в описі PR, 14 днів`, `з 7 грудня рядок обов'язковий (перевірка опису PR не пропускає PR без нього), тож частка зростатиме, поки старші PR виходять із 14-денного вікна. PR без рядка віднесено до розробки, процесів чи дефектів за назвою й мітками.`),

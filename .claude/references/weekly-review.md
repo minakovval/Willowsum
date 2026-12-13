@@ -1,6 +1,6 @@
 # Щотижневе об'єднане рев'ю: інструкція для рецензента
 
-**Створено:** 2026-11-17 · **Оновлено:** 2026-12-10
+**Створено:** 2026-11-17 · **Оновлено:** 2026-12-12
 
 Read when you set up or change the weekly scheduled task, check whether it ran, or you are the reviewer. One review
 replaces the former external review and the lead's process review.
@@ -20,6 +20,7 @@ replaces the former external review and the lead's process review.
   ```
 
   Старше 8 діб → один рядок власнику (проблема, «Мовчання в чаті» (c)): задача за розкладом не спрацювала.
+  Те саме щодня перевіряє `.github/workflows/housekeeping.yml` (`tools/housekeeping`): старше 8 діб — червоний запуск з `::error` (рішення власника 2026-12-12).
 
 ## Що передає задача за розкладом
 

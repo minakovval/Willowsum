@@ -124,7 +124,8 @@ const prices = JSON.parse(R('tools/token-report/prices.json'));
 const costOf = (t) => priceOf(t, prices) ?? 0; // an unknown model family adds nothing
 const ledgerSessions = L.parseSessions(ledger);
 const ledgerEnd = ledgerSessions.length ? new Date(Math.max(...ledgerSessions.map((s) => +s.end))).toISOString().slice(0, 10) : '';
-const sessions = [...ledgerSessions, ...L.journalSessions(journal, ledgerEnd, costOf, now)];
+const others = L.otherSessions(journal, now, (t) => priceOf(t, prices));
+const sessions = [...ledgerSessions, ...L.journalSessions(journal, ledgerEnd, costOf, now), ...others];
 const days = L.spreadDays(sessions, now);
 const first = [...days.keys()][0] ?? now.toISOString().slice(0, 10);
 const fileSnaps = R('docs/metrics/limit-snapshots.jsonl').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -146,7 +147,8 @@ const cost = {
   usdTotal: sessions.reduce((a, s) => a + (s.usd ?? 0), 0), tokTotal: sessions.reduce((a, s) => a + (s.tok ?? 0), 0) / 1000,
   usdSinceReset: since.reduce((a, s) => a + (s.usd ?? 0), 0), tokSinceReset: since.reduce((a, s) => a + (s.tok ?? 0), 0) / 1000,
   lastReset: lastReset.toISOString(), nextReset: new Date(reset).toISOString(), limitPct: limit.weeklyUsedPct, limitAt: limit.date,
-  recordedUntil: sessions.length ? new Date(Math.max(...sessions.map((s) => +s.end))).toISOString() : null,
+  // the lead's ledger and journal: an «other» session of today ends now and would hide how far the ledger lags
+  recordedUntil: sessions.some((s) => !s.other) ? new Date(Math.max(...sessions.filter((s) => !s.other).map((s) => +s.end))).toISOString() : null,
   gapSessions: sessions.filter((s) => s.usd == null).length, gapFrom: gapDays[0] ?? null, gapTo: gapDays.at(-1) ?? null, first,
   usdPerDay7: last7.reduce((a, d) => a + d[1], 0) / Math.max(1, last7.length), daily,
   resets: daily.map((d) => d[0]).filter((k) => Math.round((Date.parse(`${k}T00:00:00Z`) - Date.parse(lastReset.toISOString().slice(0, 10))) / DAY) % 7 === 0),
@@ -225,9 +227,12 @@ const recTo = cost.recordedUntil ? Date.parse(cost.recordedUntil) : +now;
 // a reading after the end of the #180 ledger would count only part of the money spent before it
 const cap = L.limitCapacity(sessions, snaps.filter((x) => Date.parse(x.at) <= recTo));
 const usedRec = L.usdBetween(sessions, +lastReset, recTo);
-const rate = cost.usdPerDay7 / DAY;
+// this week's own pace (owner, 2026-12-12), not the 7-day calendar average that counted idle and unrecorded days as $0
+const limPace = L.limitPace({ cap, pct: limit.weeklyUsedPct, readAt: limit.at, lastReset: +lastReset, usedRec, recTo,
+  prevWeekUsd: L.usdBetween(sessions, +lastReset - 7 * DAY, +lastReset) });
+const rate = limPace.perDay / DAY;
 const usedEst = L.usedEstimate({ cap, pct: limit.weeklyUsedPct, readAt: limit.at, lastReset: +lastReset, usedRec, rate, now: +now, recTo });
-const exhaustAt = cap && usedEst < cap ? +now + (cap - usedEst) / rate : cap ? +now : null;
+const exhaustAt = cap && usedEst < cap ? (rate > 0 ? +now + (cap - usedEst) / rate : null) : cap ? +now : null;
 const lo = priceSp?.lo ?? null, hi = priceSp?.hi ?? null;
 const ahead = releases.filter((r) => r.status !== 'done' && r.key !== 'poc').map((r) => ({ key: r.key, n: r.n, name: r.name, status: r.status,
   ...L.forecastSp(r, current) }));
@@ -236,7 +241,7 @@ const weeksUse = spend.weeks.map((w) => { const u = split.filter((d) => `${d.day
   return { start: w.start, end: w.end, current: w.current, usd: u, pct: cap ? u / cap : null, partial: w.partial, sp: w.sp }; });
 const limitBox = { cap, pctRec: cap ? usedRec / cap : null, pctEst: cap ? usedEst / cap : null, usedRec, usedEst, recordedUntil: cost.recordedUntil,
   snapshot: limit, snapshots: snaps.length, exhaustAt: exhaustAt && new Date(exhaustAt).toISOString(), nextReset: new Date(reset).toISOString(),
-  idleDays: exhaustAt && exhaustAt < reset ? (reset - exhaustAt) / DAY : 0, perDay: cost.usdPerDay7,
+  idleDays: exhaustAt && exhaustAt < reset ? (reset - exhaustAt) / DAY : 0, perDay: limPace.perDay, pace: { from: limPace.from, days: limPace.days, pct: limPace.pct ?? null },
   price: { mid: priceEst, lo, hi }, spPerWeek: cap && priceEst ? { mid: cap / priceEst, lo: cap / hi, hi: cap / lo } : null,
   forecast: fc.map((r) => ({ ...r, eta: r.eta && { early: new Date(r.eta.early).toISOString(), mid: new Date(r.eta.mid).toISOString(), late: new Date(r.eta.late).toISOString(), weeks: r.eta.weeks } })),
   weeks: weeksUse };
@@ -270,7 +275,8 @@ const quality = {
 // ---- data quality ----
 const lastWeek = sessions.filter((x) => now - x.start <= 7 * DAY);
 const recent14 = merged.filter((p) => now - new Date(p.merged_at) <= 14 * DAY);
-const dataq = { ledgerLagH: (+now - recTo) / 36e5, gaps7: lastWeek.filter((x) => x.usd == null).length, sessions7: lastWeek.length,
+const dataq = { ledgerLagH: (+now - recTo) / 36e5, gaps7: lastWeek.filter((x) => !x.other && x.usd == null).length, sessions7: lastWeek.filter((x) => !x.other).length,
+  other7: lastWeek.filter((x) => x.other).length, otherUsd7: lastWeek.filter((x) => x.other).reduce((a, x) => a + (x.usd ?? 0), 0),
   snapshotAgeD: (+now - Date.parse(limit.at)) / DAY, snapshots: snaps.length,
   kindExplicit: L.kindExplicit(recent14) };
 

@@ -285,7 +285,7 @@ export function spreadDays(sessions, until) {
   if (!sessions.length) return days;
   const first = new Date(Math.min(...sessions.map((s) => +s.start)));
   for (let d = Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), first.getUTCDate()); d <= +until; d += DAY) {
-    days.set(new Date(d).toISOString().slice(0, 10), { usd: 0, tok: 0, gap: false, gaps: 0, lead: 0, unk: 0, notes: new Set() });
+    days.set(new Date(d).toISOString().slice(0, 10), { usd: 0, tok: 0, gap: false, gaps: 0, lead: 0, unk: 0, other: 0, notes: new Set() });
   }
   for (const s of sessions) {
     const span = Math.max(1, s.end - s.start);
@@ -294,7 +294,7 @@ export function spreadDays(sessions, until) {
       const part = (Math.min(dayEnd, +s.end) - t) / span || 1;
       const d = days.get(x.toISOString().slice(0, 10));
       if (d) {
-        if (s.usd == null) { d.gap = true; d.gaps++; } else { d.usd += s.usd * part; if (s.leadShare == null) d.unk += s.usd * part; else d.lead += s.usd * part * s.leadShare; }
+        if (s.usd == null) { d.gap = true; d.gaps++; } else { d.usd += s.usd * part; if (s.other) d.other += s.usd * part; else if (s.leadShare == null) d.unk += s.usd * part; else d.lead += s.usd * part * s.leadShare; }
         if (s.tok != null) d.tok += s.tok * part;
         if (s.note && part > 0.15) d.notes.add(`${s.name}: ${s.note}`);
       }
@@ -362,12 +362,12 @@ export function paceByMerge(merged, planSpOf, now) {
 }
 
 // ---------- where the money went, by day ----------
-export const CATS = ['dev', 'lead', 'proc', 'fix'];
+export const CATS = ['dev', 'lead', 'proc', 'fix', 'other'];
 export function splitDays(days, merged, prCost, avgLead) {
   const split = [];
   for (const [k, v] of days) {
     const prs = merged.filter((p) => p.merged_at.slice(0, 10) === k);
-    const lead = v.lead + v.unk * avgLead, agents = v.usd - lead;
+    const lead = v.lead + v.unk * avgLead, other = v.other ?? 0, agents = v.usd - lead - other;
     const w = { dev: 0, proc: 0, fix: 0 }, n = { dev: 0, proc: 0, fix: 0 }, spF = { dev: 0, proc: 0, fix: 0 };
     const known = prs.filter((p) => prCost.has(p.number));
     const avg = known.length ? known.reduce((a, p) => a + prCost.get(p.number), 0) / known.length : 1;
@@ -378,14 +378,14 @@ export function splitDays(days, merged, prCost, avgLead) {
       W = w.dev + w.proc + w.fix;
     }
     const part = (c) => (W ? (agents * w[c]) / W : c === 'dev' ? agents : 0);
-    split.push({ day: k, gap: v.gap, gaps: v.gaps, total: Math.round(v.usd), dev: Math.round(part('dev')), lead: Math.round(lead), proc: Math.round(part('proc')), fix: Math.round(part('fix')),
+    split.push({ day: k, gap: v.gap, gaps: v.gaps, total: Math.round(v.usd), dev: Math.round(part('dev')), lead: Math.round(lead), proc: Math.round(part('proc')), fix: Math.round(part('fix')), other: Math.round(other),
       leadEst: v.unk > v.usd / 2, prs: n, sp: spF.dev + spF.proc + spF.fix, spF, notes: [...v.notes] });
   }
   return split;
 }
 const fmt1 = (v) => v.toFixed(1).replace('.', ',');
 const med = (xs) => { const a = [...xs].sort((x, y) => x - y); return a.length ? (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2 : 0; };
-const NAMES = { dev: 'розробка', lead: 'ведучий', proc: 'процеси', fix: 'дефекти і стабілізація' };
+const NAMES = { dev: 'розробка', lead: 'ведучий', proc: 'процеси', fix: 'дефекти і стабілізація', other: 'інші сесії' };
 // Sharp changes: a day above 1.6× or below 0.45× the median of the 7 days with data before it, by at least $150.
 export function explainSpikes(split) {
   const share = (d, c) => (d.total ? d[c] / d.total : 0);
@@ -464,12 +464,25 @@ export function runwayOf(waveRows, rels, statuses) {
   return { freeSp: sp(free), ownerSp: sp(owner), waves: [...new Set(open.map((r) => r.file.replace(/\.md$/, '')))],
     rels: runwayByRelease(free, rels), ownerRows: owner.map((r) => ({ file: r.file, row: r.row, title: r.title, sp: r.sp })) };
 }
-// USD used this week (README §5.8): the #180 record plus the 7-day rate since it ends, but not below the latest limit
-// reading of this week priced at the median capacity (`cap × pct`), because the session record lags behind what Claude
-// shows. The floor is median capacity × the last reading, so it can differ from that week's own capacity.
+// USD used this week (README §5.8): the #180 record plus the pace since it ends, but not below the latest limit reading
+// of this week priced at the median capacity (`cap × pct`) plus the pace since the reading, because the session record
+// lags behind what Claude shows. The floor is median capacity × the last reading, so it can differ from that week's own capacity.
 export function usedEstimate({ cap, pct, readAt, lastReset, usedRec, rate, now, recTo }) {
-  const readUsd = cap && Date.parse(readAt) > lastReset ? (cap * pct) / 100 : 0;
+  const read = Date.parse(readAt);
+  const readUsd = cap && read > lastReset ? (cap * pct) / 100 + rate * Math.max(0, now - read) : 0;
   return Math.max(readUsd, usedRec + rate * Math.max(0, now - Math.max(recTo, lastReset)));
+}
+// The pace of spend for the limit forecast, USD per day (owner, 2026-12-12: «як рахується цей предікшн?»). The average
+// of the last 7 calendar days counted days without sessions (the idle days after the previous week's limit ran out) and
+// today, not yet in the ledger, as $0: $95 a day against ≈23 % of the limit a day this week. So the pace is this week's
+// own: the latest limit reading of this week priced at the capacity ÷ the days since the reset (it includes sessions the
+// ledger does not hold); without a reading at least half a day into the week, the ledger since the reset ÷ its days;
+// earlier in the week, the previous week's spend ÷ 7.
+export function limitPace({ cap, pct, readAt, lastReset, usedRec, recTo, prevWeekUsd }) {
+  const MIN = DAY / 2, read = Date.parse(readAt);
+  if (cap && read - lastReset >= MIN) return { perDay: (cap * pct) / 100 / ((read - lastReset) / DAY), from: 'reading', days: (read - lastReset) / DAY, pct };
+  if (usedRec > 0 && recTo - lastReset >= MIN) return { perDay: usedRec / ((recTo - lastReset) / DAY), from: 'record', days: (recTo - lastReset) / DAY };
+  return { perDay: (prevWeekUsd ?? 0) / 7, from: 'prevWeek', days: 7 };
 }
 
 // SP a release still needs in the forecast (2026-12-12: the releases.md figure of a release in progress counted its
@@ -770,6 +783,28 @@ export function journalSessions(records, afterDay, cost, until) {
     name: `журнал ${d}`, start: new Date(`${d}T00:00:00Z`), end: d === last ? new Date(+until) : new Date(`${d}T23:59:00Z`),
     tok: x.tok / 1e6, usd: x.usd, leadShare: x.usd > 0 ? x.lead / x.usd : null,
     note: `з docs/metrics/token-report.jsonl: ${x.prs} PR${x.lead ? ', ведучий' : ''}` }));
+}
+
+// Sessions outside the lead (owner, 2026-12-12: «це треба відображати на борді серед усіх інших витрат»): the owner's
+// cloud and local sessions and the separate sessions the lead creates, written as `owner-session` records by
+// `token-report owner-day` / `owner-import` (docs/decisions/log/2026-12-11-owner-sessions-accounting.md). The #180
+// ledger holds only the lead's sessions with their agents, so these are added on top, whatever the ledger's last day.
+// One session per record (a session and a UTC day), `other: true` (its own category «інші сесії»); a record without `usd`
+// (model not in the price table) is a session without a sum, so its day is a gap.
+// usd: the record's own sum; without one (a local session with an unpriced model) the tokens priced by `price`
+// (`costOf` of token-report, null for an unknown model), as tools/daily-summary prices them; else a gap.
+const recordUsd = (r, price) => {
+  if (typeof r.usd === 'number' && Number.isFinite(r.usd)) return r.usd;
+  const cs = Array.isArray(r.tokens) && r.tokens.length && price ? r.tokens.map((t) => price(t)) : [null];
+  return cs.every((c) => typeof c === 'number' && Number.isFinite(c)) ? cs.reduce((a, c) => a + c, 0) : null;
+};
+export function otherSessions(records, until, price = null) {
+  const last = until.toISOString().slice(0, 10);
+  return records.filter((r) => r.kind === 'owner-session' && typeof r.date === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.date) && r.date <= last)
+    .sort((a, b) => a.date.localeCompare(b.date)).map((r) => ({
+      name: `інша сесія ${r.date}`, start: new Date(`${r.date}T00:00:00Z`), end: r.date === last ? new Date(+until) : new Date(`${r.date}T23:59:00Z`),
+      tok: null, usd: recordUsd(r, price), leadShare: null, other: true,
+      note: `поза ведучим (${r.source === 'local' ? 'локальна' : 'хмарна'})${r.title && r.title !== '—' ? `: ${r.title}` : ''}` }));
 }
 
 // ---------- B2 (docs/plans/release-ui-base.md): the batch review sheet ----------

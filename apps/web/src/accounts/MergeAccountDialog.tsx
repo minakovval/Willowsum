@@ -174,7 +174,7 @@ export function MergeAccountDialog({
     >
       {accounts.state.kind === "loading" ? (
         <div aria-busy="true">
-          <Skeleton variant="text" lines={3} />
+          <Skeleton variant="row" lines={3} leading="circle" />
         </div>
       ) : accounts.state.kind !== "ready" ? (
         <div className="aclose-error" role="alert">

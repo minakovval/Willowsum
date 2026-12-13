@@ -11,7 +11,10 @@ import {
 } from "./adapters/index.ts";
 import {
   confirmHistoryLabels,
+  createFileCategory,
   ensureTree,
+  type FileCategoryInput,
+  type FileCategoryResult,
   planHistoryLabels,
   transactionCount,
   type CategoryUsage,
@@ -166,6 +169,44 @@ export interface HistoryLabels {
     counts: readonly FileLabelCount[],
     choices: readonly LabelChoice[],
   ): Promise<LabelsResult<{ readonly resolved: readonly ResolvedLabel[] }>>;
+}
+
+/**
+ * IMP-08@main-flows FR 9, FR 10 (G3 part 3): «Створити категорію» of a batch, made when the batch is applied (module
+ * import-sessions; wired in src/main.ts). Idempotent by the id the batch derives. One space per call; never changes a
+ * category that exists.
+ */
+export interface FileCategoryCreation {
+  create(householdId: string, actorAccountId: string, input: FileCategoryInput): Promise<FileCategoryResult>;
+  /** Whether `groupId` is a group of the space that a category can be made in (not a service group); for the decision. */
+  groupUsable(householdId: string, groupId: string): Promise<boolean>;
+}
+
+export type { FileCategoryGroup, FileCategoryInput, FileCategoryResult } from "./application/index.ts";
+
+export function createFileCategoryCreation(options: {
+  readonly db: ModuleDatabase;
+  readonly audit: Pick<AuditLog, "record">;
+  readonly newId: () => string;
+  readonly clock?: { now(): number };
+}): FileCategoryCreation {
+  const clock = options.clock ?? systemClock;
+  const deps = { audit: categoriesAudit(options.audit), newId: options.newId, now: () => clock.now() };
+  return {
+    async groupUsable(householdId, groupId) {
+      await options.db.inHousehold(householdId, (q) => ensureTree(deps, categoriesTx(q), householdId));
+      const group = await options.db.inHousehold(householdId, (q) =>
+        categoriesTx(q).group(householdId, groupId),
+      );
+      return group !== null && group !== undefined && group.kind !== "service";
+    },
+    async create(householdId, actorAccountId, input) {
+      await options.db.inHousehold(householdId, (q) => ensureTree(deps, categoriesTx(q), householdId));
+      return options.db.inHousehold(householdId, (q) =>
+        createFileCategory(deps, categoriesTx(q), { householdId, accountId: actorAccountId }, input),
+      );
+    },
+  };
 }
 
 export function createHistoryLabels(options: {
