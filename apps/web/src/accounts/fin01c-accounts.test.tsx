@@ -607,7 +607,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(within(card).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
   });
 
-  it("GRID-02@PoC EC1, GRID-02@main-flows AC1: no accounts — «Рахунків ще немає» with the main action «Додати дані з файлів» that opens the wizard and the second «Додати рахунок вручну»", async () => {
+  it("GRID-02@main-flows EC1, UX-09@main-flows FR 3, GRID-02@PoC EC1, GRID-02@main-flows AC1: no accounts — «Рахунків ще немає» with the main action «Додати дані з файлів» that opens the wizard and the second «Додати рахунок вручну»", async () => {
     renderAt("#/money/accounts", api([]).client);
     const empty = await screen.findByRole("region", { name: "Рахунків ще немає" });
     expect(plain(empty.textContent)).toContain(
@@ -657,7 +657,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
 });
 
 describe("FIN-01@PoC S-051 «Додати рахунок»", () => {
-  it("FLW-17@main-flows AC1, FIN-01@PoC AC16: «Додати рахунок» opens the choice: «Додати дані з файлів» («Рекомендовано») first, then «Додати вручну»; no «Підключити банк» (FLW-17@PoC AC1)", async () => {
+  it("UX-09@main-flows FR 3, FLW-17@main-flows AC1, FIN-01@PoC AC16: «Додати рахунок» opens the choice: «Додати дані з файлів» («Рекомендовано») first, then «Додати вручну»; no «Підключити банк» (FLW-17@PoC AC1)", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
     const opener = screen.getByRole("button", { name: "Додати рахунок" });
@@ -756,7 +756,7 @@ describe("GRID-02@PoC «Рахунки» page grid", () => {
     expect(screen.queryByText("Підключення")).toBeNull();
   });
 
-  it("GRID-02@PoC FR 14: the page names its main action — «Імпортувати виписку» and «Додати рахунок», no «+ Додати» or «…» in the header", async () => {
+  it("GRID-02@main-flows FR 1, UX-09@main-flows FR 3, GRID-02@PoC FR 14: the page names its main action — «Імпортувати виписку» and «Додати рахунок», no «+ Додати» or «…» in the header", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
     const head = heading().closest(".accounts-head")!;
