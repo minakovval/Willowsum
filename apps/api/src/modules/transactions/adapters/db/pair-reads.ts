@@ -21,6 +21,8 @@ export interface PairListSide {
 /** A free single transaction for the check of FR 14, FR 15 (the bank's description in `description` too). */
 export interface SingleSide extends PairListSide {
   readonly importBatchId: string | null;
+  /** IMP-03@main-flows FR 3 (0026_table_transfer.sql): the user's table marked it as a transfer. */
+  readonly tableTransfer?: true;
 }
 
 export interface ConfirmedPair {
@@ -86,9 +88,9 @@ export async function pairingSingles(
   limit: number,
   after?: SinglesCursor,
 ): Promise<SingleSide[]> {
-  const { rows } = await q.query<SideRow & { import_batch_id: string | null }>(
+  const { rows } = await q.query<SideRow & { import_batch_id: string | null; table_transfer: boolean }>(
     `SELECT id, account_id, amount::text AS amount, currency, occurred_on::text AS occurred_on, counterparty,
-            NULLIF(concat_ws(' ', description, bank_description), '') AS description, import_batch_id
+            NULLIF(concat_ws(' ', description, bank_description), '') AS description, import_batch_id, table_transfer
        FROM transactions
       WHERE household_id = $1 AND ${FREE} AND one_sided IS NULL AND amount <> 0
         AND ($3::date IS NULL OR occurred_on < $3::date OR (occurred_on = $3::date AND id > $4::uuid))
@@ -96,7 +98,36 @@ export async function pairingSingles(
       LIMIT $2`,
     [householdId, limit, after?.date ?? null, after?.id ?? null],
   );
-  return rows.map((r) => ({ ...sideOf(r), importBatchId: r.import_batch_id }));
+  return rows.map((r) => ({
+    ...sideOf(r),
+    importBatchId: r.import_batch_id,
+    ...(r.table_transfer ? { tableTransfer: true as const } : {}),
+  }));
+}
+
+/**
+ * IMP-03@main-flows FR 1, FR 2 (G6 part 3): the free transactions the import batch `batchId` wrote from rows its user's
+ * table marked as transfers (0026_table_transfer.sql) — in no transfer, shown, posted, not split, not merged, not zero,
+ * not dismissed as «Це не переказ»; a flagged or marked one-sided one too (it may still be paired). Oldest first, at most
+ * `limit`. Read only; bound to the space.
+ */
+export async function tableTransferSides(
+  q: ModuleQueryRunner,
+  householdId: string,
+  batchId: string,
+  limit: number,
+): Promise<SingleSide[]> {
+  const { rows } = await q.query<SideRow & { import_batch_id: string | null }>(
+    `SELECT id, account_id, amount::text AS amount, currency, occurred_on::text AS occurred_on, counterparty,
+            NULLIF(concat_ws(' ', description, bank_description), '') AS description, import_batch_id
+       FROM transactions
+      WHERE household_id = $1 AND ${FREE} AND table_transfer AND import_batch_id = $2::uuid AND amount <> 0
+        AND (one_sided IS NULL OR one_sided <> 'dismissed')
+      ORDER BY occurred_on, id
+      LIMIT $3`,
+    [householdId, batchId, limit],
+  );
+  return rows.map((r) => ({ ...sideOf(r), importBatchId: r.import_batch_id, tableTransfer: true as const }));
 }
 
 /**

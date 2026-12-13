@@ -587,3 +587,24 @@ describe("DS-03@PoC AC10 (server): the deleted transaction is erased when the wi
     expect([await copies(a.householdId), await copies(b.householdId)]).toEqual([0, 1]);
   });
 });
+
+describe("DS-03@PoC AC10 (server, 0026_table_transfer.sql): a copy kept before the column comes back", () => {
+  it("DS-03@PoC AC10: a copy kept before 0026 has no table_transfer — «Відмінити» puts the row back, not marked", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space, "100.00");
+    const t = await add(space, a, "-30.00");
+    expect((await call(space, "DELETE", `/v1/transactions/${t.id}`)).statusCode).toBe(200);
+    await db.owner.query(
+      `UPDATE transactions.deleted_transactions SET row_data = row_data - 'table_transfer'
+        WHERE household_id = $1 AND transaction_id = $2`,
+      [space.householdId, t.id],
+    );
+    const res = await restore(space, t.id);
+    expect(res.statusCode, res.body).toBe(200);
+    const { rows } = await db.owner.query<{ table_transfer: boolean }>(
+      `SELECT table_transfer FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+      [space.householdId, t.id],
+    );
+    expect(rows).toEqual([{ table_transfer: false }]);
+  });
+});

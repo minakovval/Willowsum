@@ -7,6 +7,7 @@ import type { TransferSide } from "./matching.ts";
  * (FR 22) takes it out of income and expenses and «Це не переказ» drops the flag for good — both are the transactions
  * module's. Here: which free transactions get the flag.
  *
+ * - IMP-03@main-flows FR 3, AC4: a row the user's table marked as a transfer — no words needed — and no pair within 4 days.
  * - FR 14, AC9: the text says «переказ» and points to an own account, and no pair came within 4 days.
  * - FR 15, AC10: a positive line of a credit card that reads as its repayment («Payment received — thank you»,
  *   «Zahlungseingang», …) — flagged at once with the evidence «платіж на картку»; a refund, cashback, interest, a bonus,
@@ -20,7 +21,13 @@ import type { TransferSide } from "./matching.ts";
 export const ONE_SIDED_AFTER_DAYS = 4;
 
 /** Why a transaction is flagged (the evidence shown on «Односторонні»). */
-export type OneSidedEvidence = "transfer-words" | "own-account-words" | "card-payment" | "own-account-number";
+export type OneSidedEvidence =
+  | "transfer-words"
+  | "own-account-words"
+  | "card-payment"
+  | "own-account-number"
+  /** IMP-03@main-flows FR 3 (G6 part 3): the user's own table marked the row as a transfer. */
+  | "table-transfer";
 
 /**
  * IMP-03@PoC FR 15 (exception), AC15: an account of the space as its number is known: the IBAN or number in full
@@ -84,6 +91,8 @@ export function lineKey(line: {
 export interface SingleTransaction extends TransferSide {
   readonly counterparty: string | null;
   readonly description: string | null;
+  /** IMP-03@main-flows FR 3 (0026_table_transfer.sql): the user's table marked it as a transfer; absent — not. */
+  readonly tableTransfer?: true;
 }
 
 /** The text compared: lower case, every dash a hyphen, runs of spaces one space. */
@@ -207,6 +216,9 @@ export function oneSidedEvidence(
         namesOwnAccount(`${t.counterparty ?? ""} ${t.description ?? ""}`, t.accountId, context.numbers))
       ? ["card-payment", "own-account-number"]
       : ["card-payment"];
+  // IMP-03@main-flows FR 3 (G6 part 3): a row the user's table marked as a transfer needs no words — the mark says it.
+  if (t.tableTransfer === true)
+    return t.date > daysBefore(context.today, ONE_SIDED_AFTER_DAYS) ? null : ["table-transfer"];
   const text = textOf(t);
   if (!has(text, TRANSFER_WORDS) || !has(text, OWN_ACCOUNT_WORDS)) return null;
   // FR 14: «без пари протягом 4 днів» — dated at least 4 days before today.
