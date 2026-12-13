@@ -12,6 +12,10 @@ CREATE TABLE batch_opening_balances (
   account_id uuid NOT NULL,
   currency text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
   before_figure text CHECK (before_figure IS NULL OR before_figure ~ '^-?[0-9]+(\.[0-9]+)?$'),
+  -- The live figure right after the batch set it (NULL with `after_at` set: no live event); the cancel puts `before`
+  -- back only while the figure is still this one — a balance the person or a later batch set since stays.
+  after_figure text CHECK (after_figure IS NULL OR after_figure ~ '^-?[0-9]+(\.[0-9]+)?$'),
+  after_at timestamptz,
   recorded_at timestamptz NOT NULL,
   PRIMARY KEY (household_id, batch_id, account_id, currency),
   FOREIGN KEY (household_id, batch_id) REFERENCES batches (household_id, id) ON DELETE CASCADE

@@ -31,12 +31,23 @@ export interface OpeningBefore {
   readonly currency: string;
   /** Decimal text in the journal's sign. */
   readonly before: string | null;
+  /**
+   * The live figure right after the batch set it (null — no live event); left out — not recorded. The cancel puts
+   * `before` back only while the figure is still `after`: one the person or a later batch set since stays.
+   */
+  readonly after?: string | null;
 }
 
 /** The batch's record of the balances' earlier values (table `batch_opening_balances`). */
 export interface OpeningBalancesTx {
   /** Writes what the apply is about to overwrite; a row already there stays (a retried apply). */
   recordOpeningsBefore(batchId: string, rows: readonly OpeningBefore[], at: Date): Promise<void>;
+  /** Writes the figure the batch left (`after`); a row recorded already stays. */
+  recordOpeningsAfter(
+    batchId: string,
+    rows: readonly { readonly accountId: string; readonly currency: string; readonly after: string | null }[],
+    at: Date,
+  ): Promise<void>;
   openingsBefore(batchId: string): Promise<readonly OpeningBefore[]>;
 }
 
@@ -49,7 +60,11 @@ export interface CleanupPorts {
     readonly accountId: string;
     readonly currency: string;
     readonly amount: string | null;
-  }) => Promise<{ readonly kind: "set" | "postings-pending" | "not-found" | "closed" | "invalid" }>;
+    /** The figure the batch left: anything else now is the person's or a later batch's and stays (`changed`). */
+    readonly expected?: string | null;
+  }) => Promise<{
+    readonly kind: "set" | "changed" | "postings-pending" | "not-found" | "closed" | "invalid";
+  }>;
   /** Module accounts' `removeImportedAccount`. */
   readonly removeAccount: (accountId: string) => Promise<{
     readonly kind: "removed" | "already" | "kept" | "not-found" | "not-from-file" | "postings-pending";
@@ -75,8 +90,12 @@ export function cleanupPortsFor(
       accountIds.length === 0
         ? Promise.resolve(new Set<string>())
         : services.transactions.accountsHolding(householdId, accountIds, []),
-    restoreOpening: ({ accountId, currency, amount }) =>
-      services.accounts.restoreOpeningBalance(householdId, actorId, accountId, { amount, currency }),
+    restoreOpening: ({ accountId, currency, amount, expected }) =>
+      services.accounts.restoreOpeningBalance(householdId, actorId, accountId, {
+        amount,
+        currency,
+        ...(expected !== undefined ? { expected } : {}),
+      }),
     removeAccount: (accountId) => services.accounts.removeImportedAccount(householdId, actorId, accountId),
     removeCategories: (items) => services.categories.remove(householdId, actorId, items),
   });
@@ -99,6 +118,8 @@ export class CleanupPending extends BatchStateErrorFor {
 
 /** Counts of the step, named like the rollback's own (lower-case camel names kept in `StoredRollback.counts`). */
 export interface CleanupCounts {
+  /** Balances the person or a later batch changed since the apply: left as they are. */
+  readonly balancesKept?: number;
   readonly accountsRemoved?: number;
   readonly accountsKept?: number;
   readonly categoriesRemoved?: number;
@@ -112,7 +133,9 @@ export async function cleanupImport(ports: CleanupPorts, data: CleanupData): Pro
   const holding = await ports.accountsHolding([...made]);
   const staying = new Set([...holding].map((id) => id.toLowerCase()));
 
-  // 1. The opening balances: of the space's accounts the batch only gave a figure to, and of the accounts that go.
+  // 1. The opening balances: of the space's accounts the batch only gave a figure to, and of the accounts that go —
+  // only while the figure is still the one the batch left.
+  let balancesKept = 0;
   for (const o of data.openings) {
     const id = o.accountId.toLowerCase();
     if (made.has(id) && staying.has(id)) continue;
@@ -120,8 +143,10 @@ export async function cleanupImport(ports: CleanupPorts, data: CleanupData): Pro
       accountId: o.accountId,
       currency: o.currency,
       amount: o.before,
+      ...(o.after !== undefined ? { expected: o.after } : {}),
     });
     if (out.kind === "postings-pending") throw new CleanupPending();
+    if (out.kind === "changed") balancesKept += 1;
   }
 
   // 2. The accounts the batch made.
@@ -155,6 +180,7 @@ export async function cleanupImport(ports: CleanupPorts, data: CleanupData): Pro
     }
   }
   return {
+    ...(balancesKept > 0 ? { balancesKept } : {}),
     ...(accountsRemoved > 0 ? { accountsRemoved } : {}),
     ...(accountsKept > 0 ? { accountsKept } : {}),
     ...(categoriesRemoved > 0 ? { categoriesRemoved } : {}),

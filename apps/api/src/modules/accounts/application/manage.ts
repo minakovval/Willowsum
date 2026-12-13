@@ -611,9 +611,13 @@ export async function restoreOpeningBalance(
   tx: AccountsTx,
   caller: Caller,
   accountId: string,
-  input: { readonly amount: string | null; readonly currency: string },
+  input: { readonly amount: string | null; readonly currency: string; readonly expected?: string | null },
   settled: Settled,
-): Promise<ManageRefusal | { readonly kind: "set"; readonly handOff: ManagedHandOff | null }> {
+): Promise<
+  | ManageRefusal
+  | { readonly kind: "set"; readonly handOff: ManagedHandOff | null }
+  | { readonly kind: "changed" }
+> {
   const { householdId } = caller;
   const account = await managedAccount(deps, tx, householdId, accountId, settled);
   if (refused(account)) return account;
@@ -631,6 +635,12 @@ export async function restoreOpeningBalance(
   const before = adjustmentOf(live, subaccount).amount;
   const target = Money.of(input.amount ?? "0", subaccount.currency);
   if (target.equals(before)) return { kind: "set", handOff: null };
+  // A figure other than the one the batch left was set since (by the person or a later batch): it stays.
+  if (
+    input.expected !== undefined &&
+    (input.expected === null || !Money.of(input.expected, subaccount.currency).equals(before))
+  )
+    return { kind: "changed" };
   const handOff = await handOver(deps, tx, householdId, {
     accountId,
     actor: actorOf(caller),

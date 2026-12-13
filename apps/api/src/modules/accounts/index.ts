@@ -683,7 +683,7 @@ export interface ImportedAccountRollback {
     currency: string,
   ): Promise<{ readonly kind: "read"; readonly amount: string | null } | { readonly kind: "not-found" }>;
   /**
-   * IMP-16@main-flows FR 3: puts the opening balance back to `amount` (null — before there was none: zero). Idempotent:
+   * IMP-16@main-flows FR 3: puts the opening balance back to `amount` (null — before there was none: zero) while it is still `expected` (else `changed`, left as it is). Idempotent:
    * the one live event is corrected keeping its date. `postings-pending`, `closed` and `not-found` as for
    * `setOpeningBalance`; an account taken away already is `closed` (the caller counts that as done).
    */
@@ -691,8 +691,8 @@ export interface ImportedAccountRollback {
     householdId: string,
     actorAccountId: string,
     accountId: string,
-    balance: { readonly amount: string | null; readonly currency: string },
-  ): Promise<{ readonly kind: "set" | "postings-pending" | "not-found" | "closed" | "invalid" }>;
+    balance: { readonly amount: string | null; readonly currency: string; readonly expected?: string | null },
+  ): Promise<{ readonly kind: "set" | "changed" | "postings-pending" | "not-found" | "closed" | "invalid" }>;
   /**
    * IMP-16@main-flows FR 3: takes an account made from a file away (closed, off the lists, free for a new import of the
    * same account). `removed` or `already` — gone; `kept` — it still holds money; `not-from-file` — a manual account;
@@ -737,7 +737,12 @@ export function createImportedAccountRollback(
         if (result.handOff) await handOffAfterCommit(deps, db, householdId, result.handOff);
         return { kind: "set" };
       }
-      if (result.kind === "not-found" || result.kind === "closed" || result.kind === "postings-pending")
+      if (
+        result.kind === "not-found" ||
+        result.kind === "closed" ||
+        result.kind === "postings-pending" ||
+        result.kind === "changed"
+      )
         return { kind: result.kind };
       return { kind: "invalid" };
     },

@@ -477,6 +477,57 @@ describe("IMP-16@main-flows AC1: the cancel takes the import's own and leaves th
   });
 });
 
+describe("IMP-16@main-flows AC1 (dialog and storno): a person's own transaction on an account of the import", () => {
+  it("IMP-16@main-flows AC1: «Що зникне» counts the import's transactions, account and category, «Що лишиться» names the account the person's own transaction holds (reason «elsewhere»); after the cancel the import's rows are reversed, none deleted, the own one stays", async () => {
+    const space = await newSpace();
+    const batchId = await appliedBatch(space, { balance: "500" });
+    const [acc] = await accountRows(space.householdId);
+    const [first] = await txIds(space.householdId);
+    const copy = {
+      id: randomUUID(),
+      source: "manual",
+      import_batch_id: null,
+      import_file_id: null,
+      import_row: null,
+    };
+    const { rows: cols } = await db.owner.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'transactions' AND table_name = 'transactions' AND is_generated = 'NEVER'`,
+    );
+    const list = cols.map((c) => `"${c.column_name}"`).join(", ");
+    await db.owner.query(
+      `INSERT INTO transactions.transactions (${list})
+       SELECT ${list} FROM jsonb_populate_record(NULL::transactions.transactions, (
+         SELECT to_jsonb(t) || $3::jsonb FROM transactions.transactions t WHERE t.household_id = $1 AND t.id = $2))`,
+      [space.householdId, first, JSON.stringify(copy)],
+    );
+    const rowsBefore = (await txIds(space.householdId)).length;
+    const shown = (await preview(space, batchId)).json().rollback;
+    expect(shown).toMatchObject({ transactions: 2, changed: 0, pairs: 0 });
+    expect(shown.removal.keepChanged.accounts.remove).toEqual([]);
+    expect(shown.removal.keepChanged.accounts.keep).toEqual([{ id: acc!.id, reasons: ["elsewhere"] }]);
+    expect(shown.removal.keepChanged.categories.remove).toHaveLength(1);
+    const res = await cancel(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().rollback.counts).toMatchObject({
+      rolledBack: 2,
+      accountsKept: 1,
+      categoriesRemoved: 1,
+    });
+    expect(await txIds(space.householdId)).toHaveLength(rowsBefore);
+    const { rows } = await db.owner.query<{ rolled_back_at: Date | null; source: string }>(
+      `SELECT rolled_back_at, source FROM transactions.transactions WHERE household_id = $1`,
+      [space.householdId],
+    );
+    expect(rows.filter((r) => r.rolled_back_at !== null)).toHaveLength(2);
+    expect(rows.filter((r) => r.source === "manual" && r.rolled_back_at === null)).toHaveLength(1);
+    expect((await accountRows(space.householdId))[0]).toMatchObject({
+      status: "active",
+      import_removed_at: null,
+    });
+  });
+});
+
 describe("IMP-16@main-flows FR 3, AC4: what is used elsewhere stays, with the reason", () => {
   it("IMP-16@main-flows AC4: a category a rule points at stays (reason «rule»), and its group stays with it", async () => {
     const space = await newSpace();

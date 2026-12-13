@@ -646,6 +646,23 @@ export async function setBatchBalances(
     balances,
   );
   const counts = await setBalances(ready, set);
+  // The figure each account has now, the batch's, kept as well: the cancel puts the earlier one back only over it. A
+  // failure leaves the row without it (the cancel then puts the earlier figure back as before).
+  for (const b of ready) {
+    try {
+      const now = await read(b.accountId, b.currency);
+      if (now.kind === "read")
+        await ports.run((tx) =>
+          tx.recordOpeningsAfter(
+            batchId,
+            [{ accountId: b.accountId, currency: b.currency, after: now.amount }],
+            deps.now(),
+          ),
+        );
+    } catch {
+      // Left unrecorded.
+    }
+  }
   return skipped > 0
     ? { ...counts, "balances-pending": (counts["balances-pending"] ?? 0) + skipped }
     : counts;
