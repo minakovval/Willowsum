@@ -88,7 +88,7 @@ for (const locale of ["en-US", "de-DE", "ja-JP"]) {
       await page.goto(await stack.confirmationLink(who.email));
       await expect(h1(page)).toHaveText("Email підтверджено");
       await signIn(page, who.email, who.password);
-      await expect(page).toHaveURL(/#\/planning\/budget$/);
+      await expect(page).toHaveURL(/#\/money\/transactions$/);
 
       // The space was made with EUR, and the screens before the first budget offer no step «Валюта звітності».
       const space = await page.request.get("/v1/space");

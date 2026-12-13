@@ -5,7 +5,7 @@ import { expect, h1, signIn, signUp, test } from "./fixtures.ts";
  * end in Chromium and WebKit at 1280 px — the real API process and database behind the web app's own origin.
  */
 test.describe("NFR-07@PoC: sign-up and sign-in end to end", () => {
-  test("ACC-01@PoC AC1, AC5, AC24: sign up, confirm by the letter's link, sign in — «Планування → Бюджет» opens (FLW-01@PoC FR 3, FR 4, FR 5, AC1, AC3, EC1; FLW-02@PoC FR 2, FR 3, AC1)", async ({
+  test("ACC-01@PoC AC1, AC5, AC24: sign up, confirm by the letter's link, sign in — no transaction yet, so «Гроші → Транзакції» opens (UX-09@main-flows FR 1; FLW-01@PoC FR 3, FR 4, FR 5, AC1, AC3, EC1; FLW-02@PoC FR 2, FR 3, AC1)", async ({
     page,
     stack,
   }) => {
@@ -25,8 +25,8 @@ test.describe("NFR-07@PoC: sign-up and sign-in end to end", () => {
     await page.getByRole("link", { name: "Увійти" }).click();
     await expect(page).toHaveURL(/#\/login$/);
     await signIn(page, who.email, who.password);
-    await expect(page).toHaveURL(/#\/planning\/budget$/);
-    await expect(h1(page)).toHaveText("Бюджет");
+    await expect(page).toHaveURL(/#\/money\/transactions$/);
+    await expect(h1(page)).toHaveText("Транзакції");
     const session = await page.request.get("/v1/session");
     expect(session.status()).toBe(200);
     expect(await session.json()).toMatchObject({ email: who.email, name: who.name });

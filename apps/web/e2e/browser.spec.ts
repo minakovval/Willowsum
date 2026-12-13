@@ -62,7 +62,7 @@ test.describe("NFR-07@PoC EC1: unsupported browser", () => {
     await page.goto(await stack.confirmationLink(who.email));
     await expect(h1(page)).toHaveText("Email підтверджено");
     await signIn(page, who.email, who.password);
-    await expect(page).toHaveURL(/#\/planning\/budget$/);
+    await expect(page).toHaveURL(/#\/money\/transactions$/);
     expect((await page.request.get("/v1/session")).status()).toBe(200);
   });
 });

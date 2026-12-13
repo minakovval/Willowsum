@@ -605,7 +605,7 @@ describe("FIN-03@PoC c): header, tabs and toolbar", () => {
     expect(items.map((i) => i.textContent).join()).not.toMatch(/Параметри|валют/);
   });
 
-  it("FIN-03@PoC FR 21: the header has the secondary «Імпортувати виписку» and the tonal «Нова транзакція» (both an icon and a label), «…» last with «Історія імпорту» and «Шаблони імпорту», no link beside the buttons; under it the tabs «Транзакції» · «До розбору» · «Пари» · «Правила»; no «+ Додати» on the page (FLW-19@PoC FR 1)", async () => {
+  it("GRID-02@main-flows FR 1, FLW-19@main-flows FR 1, UX-09@main-flows FR 3, FIN-03@PoC FR 21: the header has the secondary «Імпортувати виписку» and the tonal «Нова транзакція» (both an icon and a label), «…» last with «Історія імпорту» and «Шаблони імпорту», no link beside the buttons; under it the tabs «Транзакції» · «До розбору» · «Пари» · «Правила»; no «+ Додати» on the page (FLW-19@PoC FR 1)", async () => {
     open();
     await loaded();
     const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).closest("header")!;
@@ -742,7 +742,7 @@ describe("FIN-03@PoC c): the totals and the states of the list", () => {
     expect(plain(totals.textContent)).toContain("без 1 запису: немає курсу");
   });
 
-  it("FLW-19@main-flows AC1, FIN-03@PoC AC19: a space without transactions — «Транзакцій ще немає» with «Додати дані з файлів» and «Додати вручну», which opens «Нова транзакція»", async () => {
+  it("GRID-02@main-flows FR 1, FLW-19@main-flows AC1, FIN-03@PoC AC19: a space without transactions — «Транзакцій ще немає» with «Додати дані з файлів» and «Додати вручну», which opens «Нова транзакція»", async () => {
     open(handlers([]));
     const empty = await screen.findByRole("region", { name: "Транзакцій ще немає" });
     expect(
