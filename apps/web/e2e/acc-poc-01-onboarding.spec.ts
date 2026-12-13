@@ -20,9 +20,9 @@ test("ACC-POC-01: sign up, confirm, first sign-in, wrong password, sign out, sig
   await page.goto(await stack.confirmationLink(who.email));
   await expect(h1(page)).toHaveText("Email підтверджено");
 
-  // The first sign-in: the space «Родина <Прізвище>» and «Планування → Бюджет».
+  // The first sign-in: the space «Родина <Прізвище>» and «Гроші → Транзакції» (UX-09@main-flows FR 1).
   await signIn(page, who.email, who.password);
-  await expect(page).toHaveURL(/#\/planning\/budget$/);
+  await expect(page).toHaveURL(/#\/money\/transactions$/);
   expect(await stack.spaces(who.email)).toEqual([{ name: "Родина Синтетична", role: "owner" }]);
   const origin = new URL(page.url()).origin;
   const created = await page.request.post("/v1/accounts", {
@@ -42,7 +42,7 @@ test("ACC-POC-01: sign up, confirm, first sign-in, wrong password, sign out, sig
   await signIn(page, who.email, `${who.password} wrong`);
   await expect(page.getByText("Невірний email або пароль")).toBeVisible();
   await signIn(page, who.email, who.password);
-  await expect(page).toHaveURL(/#\/planning\/budget$/);
+  await expect(page).toHaveURL(/#\/money\/transactions$/);
 
   // «Забули пароль?» → the request form → the letter's link (a fresh token in place of the live link's digest).
   await page.request.delete("/v1/session", { headers: { origin } });
@@ -75,7 +75,7 @@ test("ACC-POC-01: sign up, confirm, first sign-in, wrong password, sign out, sig
   await signIn(page, who.email, who.password);
   await expect(page.getByText("Невірний email або пароль")).toBeVisible();
   await signIn(page, who.email, fresh);
-  await expect(page).toHaveURL(/#\/planning\/budget$/);
+  await expect(page).toHaveURL(/#\/money\/transactions$/);
   await page.goto("/#/money/accounts");
   await expect(page.getByText("Гаманець")).toBeVisible();
 });
@@ -90,7 +90,7 @@ test("ACC-POC-01: after the first sign-in the app offers a sign-out control (def
   await signUp(page, who);
   await page.goto(await stack.confirmationLink(who.email));
   await signIn(page, who.email, who.password);
-  await expect(page).toHaveURL(/#\/planning\/budget$/);
+  await expect(page).toHaveURL(/#\/money\/transactions$/);
   // The control may sit in the profile menu (today: «Налаштування» only).
   await page.getByRole("button", { name: /Меню профілю/ }).click();
   const signOut = page

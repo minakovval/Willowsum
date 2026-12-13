@@ -25,10 +25,10 @@ describe("sec probes PR359", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/planning/budget"));
     await waitFor(() => expect(calls.length).toBeGreaterThan(1));
     expect(calls[0]!.method).toBe("POST");
-    // After it: the space reads and the session keeper's read (ACC-04@PoC), all body-less GETs.
+    // After it: the space reads and the session keeper's read (ACC-04@PoC), all body-less GETs (the start page reads one page of transactions, UX-09@main-flows FR 1).
     for (const c of calls.slice(1)) {
       expect(c).toMatchObject({ method: "GET", body: undefined });
-      expect(["/v1/space", "/v1/session", "/v1/budget"]).toContain(c.path);
+      expect(["/v1/space", "/v1/session", "/v1/budget", "/v1/transactions"]).toContain(c.path);
     }
     expect(calls.filter((c) => JSON.stringify(c.body ?? "").includes("pw pw"))).toHaveLength(1);
   });

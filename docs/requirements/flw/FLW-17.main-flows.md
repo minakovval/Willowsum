@@ -10,7 +10,7 @@
 - Спільні правила: П-7, П-10, П-12, П-18, П-24
 - Сценарії: —
 - Модуль: accounts, import-sessions, duplicate-matching
-- Перевіряється: `apps/web/src/accounts/fin01c-accounts.test.tsx`
+- Перевіряється: `apps/web/src/accounts/fin01c-accounts.test.tsx`, `apps/web/src/accounts/fin01c2-new-account.test.tsx`, `apps/web/src/accounts/fin12c-account-card.test.tsx`, `apps/web/src/import/imp08a-files.test.tsx`, `apps/web/src/shell.test.tsx`, `apps/api/test/fin01-accounts.it.test.ts`
 
 **Мета.** Як Owner, я хочу швидко отримати в продукті свої рахунки, залишки і транзакції — з файлів виписок і таблиць або вручну — щоб не вводити кожну операцію руками і бачити реальну картину грошей.
 

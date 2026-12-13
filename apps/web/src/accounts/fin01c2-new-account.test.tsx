@@ -255,7 +255,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/money/accounts"));
   });
 
-  it("FIN-01@main-flows FR 1: the account is saved and the space has no budget yet — back to the list «Рахунки», the creation of the budget does not open", async () => {
+  it("FLW-17@main-flows FR 1, FIN-01@main-flows FR 1: the account is saved and the space has no budget yet — back to the list «Рахунки», the creation of the budget does not open", async () => {
     const fake = api({ "GET /v1/budget": { status: 200, body: { budget: null } } });
     await open(fake.client);
     await fillBasics("Гаманець", "800", "EUR");

@@ -277,7 +277,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(css).toContain("grid-template-columns: repeat(var(--ws-columns), minmax(0, 1fr));");
   });
 
-  it("GRID-02@main-flows AC2, DS-01@PoC FR 20, S-053 heading: breadcrumbs «Гроші › Рахунки › <назва>», institution, masked number and currency, «…» with «Налаштування рахунку» instead of a gear (UX-09 № 2) and «Додати дані з файлів»; GRID-02@main-flows AC2", async () => {
+  it("FLW-17@main-flows FR 2, GRID-02@main-flows FR 2, GRID-02@main-flows AC2, DS-01@PoC FR 20, S-053 heading: breadcrumbs «Гроші › Рахунки › <назва>», institution, masked number and currency, «…» with «Налаштування рахунку» instead of a gear (UX-09 № 2) and «Додати дані з файлів»; GRID-02@main-flows AC2", async () => {
     renderAt(at, api().client);
     await screen.findByRole("heading", { level: 1, name: "Щоденний" });
     const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });

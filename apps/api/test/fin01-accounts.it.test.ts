@@ -133,7 +133,7 @@ beforeEach(() => off.clear());
 afterEach(() => vi.restoreAllMocks());
 
 describe("FIN-01@PoC FR 1, FR 7: an account is created with one ledger event «Початковий залишок»", () => {
-  it("FIN-01@PoC AC1: type, institution, country, currency and balance on a date: one opening event, the balance as entered, the Owner at 100 % (FLW-17@PoC FR 2, AC2)", async () => {
+  it("FLW-17@main-flows FR 1, FIN-01@PoC AC1: type, institution, country, currency and balance on a date: one opening event, the balance as entered, the Owner at 100 % (FLW-17@PoC FR 2, AC2)", async () => {
     const space = await newSpace();
     const res = await create(space, current);
     expect(res.statusCode).toBe(201);
