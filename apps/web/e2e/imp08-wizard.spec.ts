@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 import { eur, World } from "./world.ts";
-import { passAccounts } from "./acc-poc-support.ts";
+import { answerQuestions, passAccounts, questionsLoaded } from "./acc-poc-support.ts";
 import { csv } from "../../api/src/modules/file-storage/synthetic-files.ts";
 
 /**
@@ -36,14 +36,9 @@ test("IMP-08@PoC AC11: a file is uploaded, its recognition reviewed and applied 
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
     await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
-    await expect(page.getByText("Як ми прочитали")).toBeVisible({ timeout: 25_000 });
     // The file has no totals to check the rows against: the person confirms that mark before applying.
-    await page.getByRole("button", { name: "Підтвердити" }).click();
-    await page
-      .getByRole("link", { name: "Застосувати" })
-      .or(page.getByRole("button", { name: "Застосувати" }))
-      .first()
-      .click();
+    await answerQuestions(page);
+    await page.getByRole("button", { name: "Застосувати", exact: true }).click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
     await expect(page.getByRole("heading", { name: "Імпорт завершено" })).toBeVisible({ timeout: 25_000 });
     await expect(page.getByText("Створено", { exact: true })).toBeVisible({ timeout: 25_000 });
@@ -96,13 +91,9 @@ test("IMP-08@PoC AC10: a row the bank marked «Невдала» creates no trans
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
     await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
-    await expect(page.getByText("Як ми прочитали")).toBeVisible({ timeout: 25_000 });
-    await page.getByRole("button", { name: "Підтвердити" }).click();
-    await page
-      .getByRole("link", { name: "Застосувати" })
-      .or(page.getByRole("button", { name: "Застосувати" }))
-      .first()
-      .click();
+    // The file has no totals to check the rows against: the person confirms that mark before applying.
+    await answerQuestions(page);
+    await page.getByRole("button", { name: "Застосувати", exact: true }).click();
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
     await expect(page.getByRole("heading", { name: "Імпорт завершено" })).toBeVisible({ timeout: 25_000 });
     const tiles = page.getByRole("list", { name: "Підсумок імпорту" });
@@ -166,12 +157,12 @@ test("IMP-08@PoC AC9: upload, review and apply are done with the keyboard alone,
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
     await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
-    // The balance mark: «Підтвердити», then «Застосувати», each reached by Tab and pressed with Enter.
-    await tabTo(page, page.getByRole("button", { name: "Підтвердити" }));
-    await page.keyboard.press("Enter");
-    // Until the mark is confirmed «Застосувати» is a visible but disabled button; only the link is the enabled one.
-    const apply = page.getByRole("link", { name: "Застосувати" });
-    await expect(apply).toBeVisible({ timeout: 25_000 });
+    // The balance mark: «Підтвердити» (a radio, chosen with Space), then «Застосувати», each reached by Tab.
+    await questionsLoaded(page);
+    await tabTo(page, page.getByRole("radio", { name: "Підтвердити" }));
+    await page.keyboard.press("Space");
+    const apply = page.getByRole("button", { name: "Застосувати", exact: true });
+    await expect(apply).toBeEnabled({ timeout: 25_000 });
     await tabTo(page, apply);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Імпорт завершено" })).toBeVisible({ timeout: 25_000 });
@@ -215,24 +206,24 @@ test("IMP-08@PoC FR 4, AC2, AC15 (the pane in a real browser): at 1280 px the or
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
     await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
+    // G16: the original opens from a question, in the place beside the questions.
+    await questionsLoaded(page);
+    await page
+      .getByRole("button", { name: /^Відкрити файл/ })
+      .first()
+      .click();
     const pane = page.locator(".imp-orig");
     await expect(pane).toBeVisible({ timeout: 25_000 });
-    await expect(pane.getByText("1 / 2")).toBeVisible();
     await expect(pane.getByText("100 %")).toBeVisible();
     await expect(pane.getByRole("table").getByText("Кав'ярня «Синтетика» 5", { exact: true })).toBeVisible();
-    const panel = page.locator(".imp-panel");
-    await expect(panel.getByRole("heading", { name: "Як ми прочитали" })).toBeVisible();
-    const [p, o] = await Promise.all([panel.boundingBox(), pane.boundingBox()]);
-    expect(Math.round(p!.width)).toBe(400);
-    expect(o!.x + o!.width).toBeLessThanOrEqual(p!.x);
-    expect(o!.width).toBeGreaterThan(600);
+    const [aside, o] = await Promise.all([
+      page.getByLabel("Оригінал файлу").boundingBox(),
+      pane.boundingBox(),
+    ]);
+    expect(o!.x + o!.width).toBeLessThanOrEqual(aside!.x + aside!.width + 1);
+    expect(o!.width).toBeGreaterThan(400);
     // No sideways scroll of the page, the long cell wraps inside the grid.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.getByRole("radio", { name: "Усі рядки" }).check({ force: true });
-    // CMP-78@PoC v2 FR 2: in the original the number is a radio of a radiogroup.
-    // A row picked in the original opens on the right and is marked in the original.
-    await pane.getByRole("radio", { name: "Рядок 3: показати у переліку" }).click();
-    await expect(pane.locator("tr[aria-current='true']")).toHaveCount(1);
     await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/imp08-original-1280.png" });
   } finally {
     await world.close();

@@ -99,3 +99,24 @@ export const decide = (
       body: { decisions: [...decisions] },
     }),
   );
+
+/** G16: the answers given so far (`GET …/decisions`, a page of 100 at a time), so a chosen variant is shown chosen after a reload. */
+export async function loadDecisions(
+  api: ApiClient,
+  batchId: string,
+): Promise<Outcome<readonly DecisionInput[]>> {
+  const items: DecisionInput[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 30; page++) {
+    const o = await outcome(
+      api.GET("/v1/import/batches/{batchId}/decisions", {
+        params: { path: { batchId }, query: { limit: 100, ...(cursor ? { cursor } : {}) } },
+      }),
+    );
+    if (!o.ok) return o;
+    items.push(...o.data.decisions.map((d) => d.decision as DecisionInput));
+    cursor = o.data.nextCursor ?? undefined;
+    if (!cursor) break;
+  }
+  return { ok: true, data: items };
+}

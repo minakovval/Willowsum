@@ -1,0 +1,505 @@
+import { useState, type ReactNode } from "react";
+import {
+  formatDate,
+  formatMoney,
+  formatNumber,
+  useI18n,
+  type Locale,
+  type MessageKey,
+} from "@willowsum/i18n";
+import {
+  Badge,
+  Banner,
+  Button,
+  ChoiceCard,
+  ChoiceGroup,
+  EmptyState,
+  ErrorState,
+  Skeleton,
+  Stepper,
+  WizardBar,
+  buildStepRow,
+} from "@willowsum/ui";
+import { hrefFor } from "../routing/useHashPath.ts";
+import { importPath, rulesPath } from "../routing/routes.ts";
+import { ReparseDialog } from "../importTemplates/ReparseDialog.tsx";
+import { armApply } from "./applyIntent.ts";
+import { DuplicatesCompare } from "./DuplicatesCompare.tsx";
+import { rowsText } from "./model.ts";
+import { OriginalPane } from "./OriginalPane.tsx";
+import {
+  decisionOf,
+  type DateOrder,
+  type Decimal,
+  type Question,
+  type SignAction,
+} from "./questionsModel.ts";
+import type { DecisionInput } from "./reviewApi.ts";
+import { useQuestionsStep } from "./useQuestionsStep.ts";
+import "./import.css";
+
+type T = (key: MessageKey, params?: Record<string, string | number>) => string;
+
+/** «3 питання»: the plural form of a question count (uk: one, few, many, other). */
+const questionsText = (t: T, locale: Locale, count: number): string => {
+  const rule = new Intl.PluralRules(locale === "uk" ? "uk-UA" : "en-GB").select(count);
+  const form = rule === "one" || rule === "few" || rule === "many" ? rule : "other";
+  return t(`importQ.count.${form}` as MessageKey, { count });
+};
+
+const FLAG_KNOWN = ["card-sign", "formula-cells", "hidden-sheets", "balance-not-checked", "no-transactions"];
+
+/**
+ * IMP-08@main-flows FR 12, FR 13, AC 2–9 (G16; boards «Review» and «ReviewDupes5»): the step «Перевірка» — only the
+ * questions whose answer changes what is written, each with the variant the system chose already marked, «Відкрити
+ * файл» at the question's row, the comparison of duplicates and «Застосувати». The rows read without a doubt are one
+ * line. Every answer is a decision of the import API; nothing is written before «Застосувати».
+ */
+export function QuestionsStep({ batchId }: { batchId: string }) {
+  const { t, locale } = useI18n();
+  const step = useQuestionsStep(batchId);
+  const { view, questions } = step;
+  const [open, setOpen] = useState<{ fileId: string; row: number | null } | null>(null);
+  const [compare, setCompare] = useState<string | null>(null);
+  // IMP-07@PoC FR 8–12: «Перечитати іншим шаблоном» of a file stays on this step; `opened` renews the dialog's state.
+  const [reparse, setReparse] = useState<{ fileId: string; n: number } | null>(null);
+  const [opened, setOpened] = useState(0);
+  const [done, setDone] = useState<{ changed: number; added: number; removed: number } | null>(null);
+
+  const row = buildStepRow([
+    { id: "files", label: t("import.step.files"), exists: true },
+    { id: "accounts", label: t("import.step.accounts"), exists: true },
+    { id: "categories", label: t("import.step.categories"), exists: false },
+    { id: "review", label: t("import.step.review"), exists: true },
+    { id: "result", label: t("import.step.result"), exists: true },
+  ]);
+  const head = (
+    <Stepper
+      size="page"
+      steps={row.map((r) => ({
+        label: r.label,
+        state:
+          r.id === "review"
+            ? ("current" as const)
+            : r.id === "result"
+              ? ("unavailable" as const)
+              : ("done" as const),
+      }))}
+      label={t("import.steps.label")}
+      onSelect={(i) => {
+        if (i === 0) window.location.assign(hrefFor(importPath(batchId)));
+        if (i === 1) window.location.assign(hrefFor(importPath(batchId, "accounts")));
+      }}
+    />
+  );
+  const back = () => window.location.assign(hrefFor(importPath(batchId, "accounts")));
+
+  if (view.kind === "loading")
+    return (
+      <div className="imp" aria-busy="true">
+        {head}
+        <Skeleton variant="row" lines={3} />
+      </div>
+    );
+  if (view.kind === "missing")
+    return (
+      <div className="imp">
+        {head}
+        <EmptyState
+          icon="upload"
+          title={t("import.notFound.title")}
+          text={t("import.notFound.text")}
+          primary={{ label: t("import.notFound.action"), href: hrefFor("/import") }}
+        />
+      </div>
+    );
+  if (view.kind === "closed")
+    return (
+      <div className="imp">
+        {head}
+        <EmptyState
+          icon="check"
+          title={t("importQ.closed.title")}
+          text={t("importQ.closed.text")}
+          primary={{ label: t("importQ.closed.action"), href: hrefFor(importPath(batchId, "result")) }}
+        />
+      </div>
+    );
+  if (view.kind === "error")
+    return (
+      <div className="imp">
+        {head}
+        <ErrorState text={t("importQ.error")} code={view.failure.supportId} onRetry={step.reload} />
+      </div>
+    );
+
+  const nameOf = (fileId: string) => view.files.find((f) => f.fileId === fileId)?.name ?? "";
+  const open1 = questions.filter((q) => q.blocking);
+  const rows = view.files.reduce((n, f) => n + (view.data.get(f.fileId)?.review.counts.rows ?? 0), 0);
+  const errorRows = questions.reduce((n, q) => n + (q.kind === "errors" && !q.excluded ? q.rows : 0), 0);
+  const refusal = view.readiness.refusals[0];
+  const reason = refusal
+    ? refusal.message[locale === "uk" ? "uk" : "en"]
+    : errorRows > 0
+      ? t("importQ.apply.errors")
+      : null;
+  const answer = (d: readonly DecisionInput[]) => void step.answer(d);
+  const num = (n: number) => formatNumber(locale, String(n));
+  const money = (fileId: string, v: string | null) => {
+    if (v === null) return "";
+    const currency = view.files.find((f) => f.fileId === fileId)?.currency;
+    return currency ? formatMoney(locale, v, currency) : formatNumber(locale, v);
+  };
+
+  const card = (q: Question): ReactNode => {
+    const file = nameOf(q.fileId);
+    const busy = step.deciding;
+    const openFile = (
+      <Button
+        label={t("importQ.openFile")}
+        onClick={() => setOpen({ fileId: q.fileId, row: q.row })}
+        aria-label={t("importQ.openFile.of", { file })}
+      />
+    );
+    const frame = (title: string, text: ReactNode, body: ReactNode, extra?: ReactNode) => (
+      <section
+        key={q.id}
+        className="ws-card imp-q"
+        aria-labelledby={`${q.id}-h`}
+        data-blocking={q.blocking || undefined}
+      >
+        <h3 id={`${q.id}-h`}>{title}</h3>
+        <p className="imp-q-text">{text}</p>
+        {body}
+        <div className="imp-q-foot">
+          {extra}
+          {openFile}
+        </div>
+      </section>
+    );
+    const group = (
+      label: string,
+      value: string | null,
+      options: readonly Option[],
+      onPick: (v: string) => void,
+    ) => (
+      <ChoiceGroup
+        mode="select"
+        label={label}
+        value={value}
+        onChange={(v) => v !== null && !busy && onPick(v)}
+      >
+        <div className="imp-q-options">
+          {options.map((o) => (
+            <ChoiceCard key={o.value} value={o.value} disabled={o.disabled ?? false}>
+              <span className="imp-q-option">
+                <strong>{o.label}</strong>
+                {o.note ? <span className="imp-note">{o.note}</span> : null}
+                {o.system ? <Badge tone="info" label={t("importQ.system")} /> : null}
+                {o.disabled && o.reason ? <span className="imp-note">{o.reason}</span> : null}
+              </span>
+            </ChoiceCard>
+          ))}
+        </div>
+      </ChoiceGroup>
+    );
+
+    switch (q.kind) {
+      case "account":
+        return frame(
+          t("importQ.account.title", { file }),
+          q.reasons.length > 0
+            ? q.reasons
+                .map((r) =>
+                  t(`importQ.account.${r.kind}` as MessageKey, { file: r.file, account: r.account }),
+                )
+                .join(" ")
+            : t("importQ.account.text"),
+          group(
+            t("importQ.account.title", { file }),
+            q.answered ? "confirm" : null,
+            [{ value: "confirm", label: t("importQ.account.confirm") }],
+            () => answer([decisionOf.account(q.fileId)]),
+          ),
+        );
+      case "date-order": {
+        const ex = q.example;
+        const day = (iso: string) => formatDate(locale, iso);
+        return frame(
+          t("importQ.date.title", { cell: ex.cell, dmy: day(ex.dmy), mdy: day(ex.mdy) }),
+          t("importQ.date.text", { file, count: q.dates === null ? "" : num(q.dates) }),
+          group(
+            t("importQ.date.title", { cell: ex.cell, dmy: day(ex.dmy), mdy: day(ex.mdy) }),
+            q.selected,
+            (["dmy", "mdy"] as const).map((o) => ({
+              value: o,
+              label: day(o === "dmy" ? ex.dmy : ex.mdy),
+              note: t(o === "dmy" ? "importReview.dateOrder.dmy" : "importReview.dateOrder.mdy"),
+              system: q.system === o,
+            })),
+            (v) => answer([decisionOf.dateOrder(q.fileId, v as DateOrder)]),
+          ),
+        );
+      }
+      case "number": {
+        const byDecimal = (d: Decimal) => q.sample.readings.find((r) => r.decimal === d);
+        return frame(
+          t("importQ.number.title", { file }),
+          t("importQ.number.text", { cell: q.sample.cell, rows: rowsText(t, locale, q.rows) }),
+          group(
+            t("importQ.number.title", { file }),
+            q.selected,
+            q.sample.readings.map((r) => ({
+              value: r.decimal,
+              label: t(r.decimal === "," ? "importQ.number.comma" : "importQ.number.dot"),
+              note: `${q.sample.cell} → ${money(q.fileId, r.value)}`,
+              system: q.system === r.decimal,
+            })),
+            (v) => {
+              const r = byDecimal(v as Decimal);
+              if (r) answer([decisionOf.number(q.fileId, q.sampleRow, r.value)]);
+            },
+          ),
+        );
+      }
+      case "sign":
+        return frame(
+          t("importQ.sign.title", { file }),
+          t("importQ.sign.text", { rows: rowsText(t, locale, q.rows) }),
+          group(
+            t("importQ.sign.title", { file }),
+            q.selected,
+            [
+              { value: "accept", label: t("importQ.sign.accept"), system: true },
+              { value: "flip-sign", label: t("importQ.sign.flip") },
+            ],
+            (v) => answer([decisionOf.sign(q.fileId, v as SignAction)]),
+          ),
+        );
+      case "duplicates":
+        return frame(
+          t("importQ.dups.title", { count: num(q.pairs) }),
+          q.repeats > 0
+            ? t("importQ.dups.textRepeats", {
+                doubtful: num(q.doubtful),
+                repeats: rowsText(t, locale, q.repeats),
+              })
+            : t("importQ.dups.text", { doubtful: num(q.doubtful) }),
+          group(
+            t("importQ.dups.title", { count: num(q.pairs) }),
+            "one",
+            [
+              { value: "one", label: t("importQ.dups.one", { count: num(q.kept) }), system: true },
+              {
+                value: "both",
+                label: t("importQ.dups.both"),
+                disabled: true,
+                reason: t("importQ.dups.bothWaits"),
+              },
+            ],
+            () => undefined,
+          ),
+          <Button
+            key="cmp"
+            label={t("importQ.dups.compare")}
+            onClick={() => setCompare(compare === q.fileId ? null : q.fileId)}
+          />,
+        );
+      case "errors": {
+        const ex = q.example;
+        return frame(
+          q.excluded
+            ? t("importQ.errors.titleDone", { rows: rowsText(t, locale, q.rows) })
+            : t("importQ.errors.title", { rows: rowsText(t, locale, q.rows) }),
+          ex
+            ? t("importQ.errors.example", {
+                row: ex.row,
+                text:
+                  [ex.text, ex.date ? formatDate(locale, ex.date) : null].filter(Boolean).join(", ") || "—",
+              })
+            : t("importQ.errors.text"),
+          group(
+            t("importQ.errors.title", { rows: rowsText(t, locale, q.rows) }),
+            q.excluded ? "skip" : null,
+            [{ value: "skip", label: t("importQ.errors.skip"), system: true }],
+            () => void step.skipErrors(q.fileId),
+          ),
+          <Button
+            key="dl"
+            label={t("importQ.errors.download", { rows: rowsText(t, locale, q.rows) })}
+            disabled
+            disabledReason={t("importQ.errors.downloadWaits")}
+          />,
+        );
+      }
+      case "checksum":
+        return frame(
+          t("importReview.flag.checksum-mismatch.title"),
+          t("importReview.flag.checksum-mismatch.text", { difference: money(q.fileId, q.difference) }),
+          group(
+            t("importReview.flag.checksum-mismatch.title"),
+            q.selected,
+            q.choices.map((c) => ({
+              value: c,
+              label: t(`importReview.flag.checksum-mismatch.${c}` as MessageKey),
+            })),
+            (v) => answer([decisionOf.balance(q.fileId, v === "keep" ? "keep" : "update")]),
+          ),
+        );
+      case "flag": {
+        const known = FLAG_KNOWN.includes(q.code);
+        const base = known ? `importReview.flag.${q.code}` : "importReview.flag.unknown";
+        const options: Option[] = [{ value: "confirm", label: t("importReview.flag.confirm"), system: true }];
+        if (q.code === "card-sign") options.push({ value: "flip", label: t("importQ.sign.flip") });
+        return frame(
+          t(`${base}.title` as MessageKey),
+          t(`${base}.text` as MessageKey, {
+            difference: money(q.fileId, q.difference),
+            positive: q.positive ?? 0,
+            negative: q.negative ?? 0,
+          }),
+          group(t(`${base}.title` as MessageKey), q.confirmed ? "confirm" : null, options, (v) =>
+            answer([
+              v === "flip" ? decisionOf.sign(q.fileId, "flip-sign") : decisionOf.flag(q.fileId, q.code),
+            ]),
+          ),
+        );
+      }
+      case "history": {
+        const h = q.history;
+        return frame(
+          t("importReview.history.title"),
+          [
+            h.status === "gap" ? t("importReview.history.gap") : t("importReview.history.overlap"),
+            h.range
+              ? t("importReview.history.range", {
+                  from: formatDate(locale, h.range.from),
+                  to: formatDate(locale, h.range.to),
+                })
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
+          null,
+        );
+      }
+    }
+  };
+
+  const files = view.files.length;
+  const status = t("importQ.status", { rows: rowsText(t, locale, rows), files: num(files) });
+  const compareQ = compare
+    ? questions.find((q) => q.kind === "duplicates" && q.fileId === compare)
+    : undefined;
+  const dups = compare ? (view.data.get(compare)?.duplicates ?? []) : [];
+
+  return (
+    <div className="imp" aria-busy={step.deciding || undefined}>
+      {head}
+      <h2 className="imp-q-title">
+        {questions.length > 0
+          ? t("importQ.title", { questions: questionsText(t, locale, questions.length) })
+          : t("importQ.none.title")}
+      </h2>
+      <p className="imp-note">
+        {questions.length > 0
+          ? t("importQ.summary", { rows: rowsText(t, locale, step.clear) })
+          : t("importQ.none.text", { rows: rowsText(t, locale, step.clear) })}
+      </p>
+      <ul className="imp-q-files" aria-label={t("importQ.files.label")}>
+        {view.files.map((f) => (
+          <li key={f.fileId}>
+            <b>{f.name}</b>
+            <Button
+              label={t("reparse.open")}
+              onClick={() => {
+                setOpened((n) => n + 1);
+                setReparse({ fileId: f.fileId, n: opened + 1 });
+              }}
+            />
+            <Button label={t("importRules.open")} href={hrefFor(rulesPath(batchId, f.fileId))} />
+          </li>
+        ))}
+      </ul>
+      {done ? (
+        <Banner
+          tone="success"
+          title={t("reparse.done", {
+            changed: String(done.changed),
+            added: String(done.added),
+            removed: String(done.removed),
+          })}
+        />
+      ) : null}
+      {reparse ? (
+        <ReparseDialog
+          key={reparse.n}
+          batchId={batchId}
+          fileId={reparse.fileId}
+          open
+          onClose={() => setReparse(null)}
+          onDone={(result) => {
+            setReparse(null);
+            setDone(result);
+            step.reload();
+          }}
+        />
+      ) : null}
+      {step.decisionFailure ? (
+        <Banner
+          tone="error"
+          title={t(
+            step.decisionFailure.network
+              ? "importReview.error.decisionNetwork"
+              : "importReview.error.decision",
+          )}
+        />
+      ) : null}
+      <div className={open ? "imp-q-body imp-q-body-open" : "imp-q-body"}>
+        <div className="imp-q-list">
+          {questions.map((q) => (
+            <div key={q.id}>
+              {card(q)}
+              {compareQ && compareQ.id === q.id ? (
+                <DuplicatesCompare
+                  batchId={batchId}
+                  fileId={compareQ.fileId}
+                  items={dups}
+                  onClose={() => setCompare(null)}
+                />
+              ) : null}
+            </div>
+          ))}
+        </div>
+        {open ? (
+          <aside className="imp-q-original" aria-label={t("importQ.original.label")}>
+            <Button label={t("importQ.original.close")} onClick={() => setOpen(null)} />
+            <OriginalPane batchId={batchId} fileId={open.fileId} selected={open.row} />
+          </aside>
+        ) : null}
+      </div>
+      <WizardBar
+        onBack={back}
+        status={status}
+        primary={{
+          label: t("importReview.apply"),
+          disabled: reason !== null || open1.length > 0 || step.deciding,
+          reason: reason ?? (open1.length > 0 ? t("importQ.apply.waits") : undefined),
+          onClick: () => {
+            armApply(batchId);
+            window.location.assign(hrefFor(importPath(batchId, "result")));
+          },
+        }}
+      />
+    </div>
+  );
+}
+
+interface Option {
+  readonly value: string;
+  readonly label: string;
+  readonly note?: string;
+  readonly system?: boolean;
+  readonly disabled?: boolean;
+  readonly reason?: string;
+}
