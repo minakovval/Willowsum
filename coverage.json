@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-13T12:42:16.925Z",
-  "sha": "1e17676d65757282c0ccdd6583304c35ebd668c0",
+  "generatedAt": "2026-12-13T13:18:06.103Z",
+  "sha": "13504ba22755a6210553375732d6e334aa1c492a",
   "releases": [
     {
       "release": "PoC",
@@ -48,19 +48,19 @@
       "release": "PoC v2",
       "slices": 125,
       "FR": {
-        "covered": 709,
+        "covered": 714,
         "total": 1133
       },
       "AC": {
-        "covered": 696,
+        "covered": 704,
         "total": 1092
       },
       "EC": {
-        "covered": 153,
+        "covered": 156,
         "total": 260
       },
       "items": {
-        "covered": 1558,
+        "covered": 1574,
         "total": 2485
       }
     },
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2842,
-    "mentions": 14521
+    "covered": 2858,
+    "mentions": 14550
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1436,6 +1436,22 @@
     "CMP-77:b40f1b1680abc44c",
     "CMP-77:e37736216ede6137",
     "CMP-77:fe2fc3de397a10ee",
+    "CMP-78:0406a079878e0e66",
+    "CMP-78:090acdbe8cd7a57f",
+    "CMP-78:2a32b442d42fdb10",
+    "CMP-78:4565d05138790f33",
+    "CMP-78:4960c1116ba4947e",
+    "CMP-78:4bd7bae0e08a8a41",
+    "CMP-78:70c46162efba8e2a",
+    "CMP-78:7de26b2539fe557b",
+    "CMP-78:84ac37a6013a0f14",
+    "CMP-78:96218a8153884634",
+    "CMP-78:9b446d16a7b497a0",
+    "CMP-78:ad5a28a4c5af29a6",
+    "CMP-78:c207d0c3f03a18d4",
+    "CMP-78:c2d703a161cbcc29",
+    "CMP-78:cb7181ead7882bea",
+    "CMP-78:e3cc45fb62979e7d",
     "DAT-01:01319848990f3455",
     "DAT-01:04a83fd3b94d9bb2",
     "DAT-01:08d7d969b3546eb5",
@@ -6943,19 +6959,19 @@
     "slice": "PoC v2",
     "slices": 125,
     "FR": {
-      "covered": 709,
+      "covered": 714,
       "total": 1133
     },
     "AC": {
-      "covered": 696,
+      "covered": 704,
       "total": 1092
     },
     "EC": {
-      "covered": 153,
+      "covered": 156,
       "total": 260
     },
     "items": {
-      "covered": 1558,
+      "covered": 1574,
       "total": 2485
     },
     "features": [
@@ -8341,23 +8357,23 @@
         "sectionName": "Компоненти інтерфейсу",
         "block": "screens",
         "FR": {
-          "covered": 0,
+          "covered": 5,
           "total": 5
         },
         "AC": {
-          "covered": 0,
+          "covered": 8,
           "total": 9
         },
         "EC": {
-          "covered": 0,
+          "covered": 3,
           "total": 3
         },
         "items": {
-          "covered": 0,
+          "covered": 16,
           "total": 17
         },
         "fingerprintErrors": 0,
-        "status": "не почато"
+        "status": "у роботі"
       },
       {
         "id": "DAT-01",
