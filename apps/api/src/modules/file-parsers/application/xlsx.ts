@@ -282,10 +282,13 @@ const DELIMITER = ";";
 
 /** The first sheet as delimited UTF-8 text the engine's reader takes (the delimiter and quotes are the CSV's). */
 export function excelAsDelimited(bytes: Uint8Array): Uint8Array {
+  return rowsAsDelimited(excelRows(bytes));
+}
+
+/** Rows of cells as delimited UTF-8 text the engine's reader takes. */
+export function rowsAsDelimited(rows: readonly (readonly string[])[]): Uint8Array {
   const quote = (cell: string) => (/[;"\r\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell);
-  const text = excelRows(bytes)
-    .map((r) => r.map(quote).join(DELIMITER))
-    .join("\r\n");
+  const text = rows.map((r) => r.map(quote).join(DELIMITER)).join("\r\n");
   const delimited = Buffer.from(text + "\r\n", "utf8");
   // Quotes doubled and empty cells filled in add to the text counted in `excelRows`: the bound is the CSV's, as written.
   if (delimited.length > READ_LIMITS.fileBytes) throw new FileTooLargeError();

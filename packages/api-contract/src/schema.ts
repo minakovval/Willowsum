@@ -13257,6 +13257,16 @@ export interface operations {
                             minimum: number;
                             months: number | null;
                             rows: number;
+                            split: {
+                                agreeing: number | null;
+                                covered: number | null;
+                                from: string | null;
+                                minimum: number;
+                                rows: number;
+                                /** @enum {string} */
+                                status: "ready" | "too_short";
+                                to: string | null;
+                            } | null;
                             /** @enum {string} */
                             status: "ready" | "too_short";
                         } | null;
