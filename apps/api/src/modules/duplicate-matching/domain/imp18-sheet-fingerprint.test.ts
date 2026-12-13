@@ -1,13 +1,18 @@
+import { createHash } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import {
   compareSheet,
-  fingerprintRows,
+  fingerprintRows as fingerprintRowsWith,
   parseFingerprint,
-  sheetFingerprint,
+  sheetFingerprint as sheetFingerprintWith,
   type KnownSheetRow,
   type SheetRow,
 } from "./index.ts";
+
+const sha256Hex = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
+const sheetFingerprint = (row: SheetRow, n: number) => sheetFingerprintWith(row, n, sha256Hex);
+const fingerprintRows = (rows: readonly SheetRow[]) => fingerprintRowsWith(rows, sha256Hex);
 
 /** IMP-18@main-flows FR 1, FR 2, AC2; IMP-04@main-flows FR 3, AC4, AC8 (the plan of the re-import; the apply step, its defaults chosen in the step and the fingerprint after it are part 2): the table row's fingerprint and the re-import. Synthetic. */
 const ACC = "11111111-1111-4111-8111-111111111111";

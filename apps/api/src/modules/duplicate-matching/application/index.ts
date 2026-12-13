@@ -3,3 +3,4 @@
 export * from "./proposals.ts";
 export * from "./plan-import.ts";
 export * from "./sheet-plans.ts";
+export * from "./fingerprints.ts";

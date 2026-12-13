@@ -2,7 +2,6 @@ import type { Money } from "@willowsum/domain-kernel";
 import {
   compareSheet,
   FINGERPRINT_FIELDS,
-  fingerprintRows,
   pairSides,
   planWindow,
   type FingerprintField,
@@ -14,6 +13,7 @@ import {
   type SheetComparison,
   type SheetRow,
 } from "../domain/index.ts";
+import { fingerprintRows } from "./fingerprints.ts";
 import { PLAN_EXISTING_MAX, PLAN_PAGE, PlanTooLargeError } from "./plan-import.ts";
 
 /**

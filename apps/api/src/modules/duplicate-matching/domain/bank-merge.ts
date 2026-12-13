@@ -127,11 +127,17 @@ export function pairSides(sides: readonly MergeSide[]): MergePlan {
     return found;
   };
   const exactOf = new Map<string, MergeSide[]>();
-  for (const a of ordered)
-    exactOf.set(
-      a.id,
-      near(a, MATCH_WINDOW_DAYS).filter((b) => exact(a, b)),
-    );
+  // A side with several exact candidates makes every one of its pairs doubtful («ambiguous»), so the doubtful bound is
+  // checked while the candidates are found: a plan that will be refused stops before the pairs of every side are scored.
+  let ambiguousPairs = 0;
+  for (const a of ordered) {
+    const mine = near(a, MATCH_WINDOW_DAYS).filter((b) => exact(a, b));
+    exactOf.set(a.id, mine);
+    if (mine.length > 1) {
+      for (const b of mine) if (a.id < b.id && (a.incoming || b.incoming)) ambiguousPairs++;
+      if (ambiguousPairs > MERGE_DOUBTFUL_MAX) throw new PlanTooLargeError();
+    }
+  }
   const auto: MergePair[] = [];
   const paired = new Set<string>();
   for (const a of ordered) {

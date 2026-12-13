@@ -1,13 +1,18 @@
+import { createHash } from "node:crypto";
 import { Money } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import {
   AMOUNT_DOUBT_SHARE,
   compareSheet,
-  fingerprintRows,
+  fingerprintRows as fingerprintRowsWith,
   pairSides,
   PlanTooLargeError,
   type MergeSide,
+  type SheetRow,
 } from "./index.ts";
+
+const fingerprintRows = (rows: readonly SheetRow[]) =>
+  fingerprintRowsWith(rows, (t) => createHash("sha256").update(t, "utf8").digest("hex"));
 
 /**
  * Security review of PR #1681 (G5): the read-only plans run inside the API process, so a request of the allowed size

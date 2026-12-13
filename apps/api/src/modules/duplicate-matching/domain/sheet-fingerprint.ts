@@ -1,6 +1,5 @@
 import type { Money } from "@willowsum/domain-kernel";
 import { normalizeDescription } from "./import-plan.ts";
-import { sha256Hex } from "./sha256.ts";
 
 /**
  * The fingerprint of a table row (IMP-18@main-flows FR 1, FR 2; IMP-04@main-flows FR 3), pure. A row of the user's own
@@ -37,7 +36,11 @@ export interface SheetRow {
   readonly parts?: readonly SheetPart[];
 }
 
-const hash = (text: string) => sha256Hex(text).slice(0, 10);
+/**
+ * The digest the fingerprint is built with: lower-case hex SHA-256 of the UTF-8 text. The domain has no cryptography
+ * and no I/O (ARC-01 FR 5; NFR-15 FR 24); the application layer passes `node:crypto`'s digest in.
+ */
+export type Sha256Hex = (text: string) => string;
 
 const categoryText = (row: Pick<SheetRow, "category" | "parts">) =>
   JSON.stringify([
@@ -49,7 +52,8 @@ const categoryText = (row: Pick<SheetRow, "category" | "parts">) =>
   ]);
 
 /** The fingerprint of the row's `occurrence`-th appearance (from 1) among identical rows. */
-export function sheetFingerprint(row: SheetRow, occurrence: number): string {
+export function sheetFingerprint(row: SheetRow, occurrence: number, sha256Hex: Sha256Hex): string {
+  const hash = (text: string) => sha256Hex(text).slice(0, 10);
   if (!Number.isInteger(occurrence) || occurrence < 1) throw new RangeError("occurrence starts at 1");
   return [
     FINGERPRINT_VERSION,
@@ -63,10 +67,10 @@ export function sheetFingerprint(row: SheetRow, occurrence: number): string {
 }
 
 /** The fingerprints of a table's rows in the order given: identical rows get 1, 2, … in that order (FR 2). */
-export function fingerprintRows(rows: readonly SheetRow[]): readonly string[] {
+export function fingerprintRows(rows: readonly SheetRow[], sha256Hex: Sha256Hex): readonly string[] {
   const seen = new Map<string, number>();
   return rows.map((row) => {
-    const base = sheetFingerprint(row, 1).split(":").slice(0, -1).join(":");
+    const base = sheetFingerprint(row, 1, sha256Hex).split(":").slice(0, -1).join(":");
     const n = (seen.get(base) ?? 0) + 1;
     seen.set(base, n);
     return `${base}:${n}`;

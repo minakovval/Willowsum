@@ -23,6 +23,8 @@ export {
   type PlanRequest,
   planBankMerge,
   planSheetReimport,
+  fingerprintRows,
+  sheetFingerprint,
   type SheetPlanDeps,
   type SheetCandidate,
 } from "./application/index.ts";
@@ -51,8 +53,6 @@ export {
   compareSheet,
   defaultTake,
   singleDifference,
-  fingerprintRows,
-  sheetFingerprint,
   parseFingerprint,
   FINGERPRINT_FIELDS,
   FINGERPRINT_VERSION,
