@@ -25,7 +25,7 @@
 - Спільні правила: П-13, П-16, П-24, П-25, П-26, DS-06, DS-14
 - Сценарії: —
 - Модуль: —
-- Перевіряється: —
+- Перевіряється: packages/ui/src/choice/ChoiceCard.test.tsx, packages/ui/src/choice/ChoiceCard.css.test.ts, apps/web/src/gallery.test.tsx, apps/web/src/planning/e5-goals.test.tsx, apps/web/src/importRules/imp09-rules.test.tsx, tools/ui-guards/choice-migration.test.mjs
 
 **Мета.** Як користувач, я хочу вибрати один варіант з кількох, натискаючи картку чи рядок, і одразу бачити, який варіант вибрано, щоб не сумніватися, що саме буде застосовано.
 

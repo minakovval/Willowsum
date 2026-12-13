@@ -31,6 +31,7 @@ import { HeaderChipDemo } from "./pages/HeaderChipDemo.tsx";
 import { DateFieldDemo } from "./pages/DateFieldDemo.tsx";
 import { FieldDemo } from "./pages/FieldDemo.tsx";
 import { FilterBarDemo } from "./pages/FilterBarDemo.tsx";
+import { ChoiceDemo } from "./pages/ChoiceDemo.tsx";
 import { LinkDemo } from "./pages/LinkDemo.tsx";
 import { ListRowDemo } from "./pages/ListRowDemo.tsx";
 import { PaginationDemo } from "./pages/PaginationDemo.tsx";
@@ -259,6 +260,7 @@ describe("/gallery/tokens (DS-22)", () => {
       ["g-select", '[data-case="default"]'],
       ["g-button", '[data-case="button-sizes"]'],
       ["g-link", '[data-case="link-forms"]'],
+      ["g-choice-card", '[data-case="choice-select"]'],
       ["g-header-chip", '[data-case="toggle-chips"]'],
       ["g-pagination", '[data-case="pagination-live"]'],
       ["g-field", '[data-case^="field-"]'],
@@ -770,6 +772,36 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(forms).getByRole("status").textContent).toBe("Натискань: 1");
     expect(at("link-inline").querySelector("a.ws-text-link-inline")).not.toBeNull();
     expect(within(at("link-long")).getByRole("button").textContent).toContain("бюджету_без_пробілів_у_назві");
+  });
+
+  it("CMP-78@PoC v2 FR 1: the ChoiceCard section shows two kinds in not chosen, hover, focus, chosen and disabled; a live radiogroup and a live group of actions", () => {
+    const { container } = renderDemo("g-choice-card", "gallery.choice.title", <ChoiceDemo />);
+    expect(container.querySelector("#g-choice-card")!.textContent).toBe("Картка вибору");
+    const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
+    for (const kind of ["card", "number"]) {
+      const row = at(`choice-${kind}`);
+      expect(row.querySelectorAll("button.ws-choice-card")).toHaveLength(5);
+      expect(row.querySelectorAll('[data-state="hover"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[data-state="focus"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[aria-checked="true"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[aria-disabled="true"]')).toHaveLength(1);
+    }
+    const live = within(at("choice-select"));
+    const first = live.getByRole("radio", { name: "Накопичити на авто" });
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(live.getByRole("radio", { name: "Накопичити на ремонт" }).getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    expect(live.getByRole("radio", { name: "Накопичити на відпустку" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+    expect(live.getByRole("status").textContent).toBe("Вибрано: b");
+    const action = within(at("choice-action"));
+    expect(action.queryByRole("radio")).toBeNull();
+    fireEvent.click(action.getByRole("button", { name: "Накопичити на авто" }));
+    expect(action.getByRole("status").textContent).toBe("Натискань: 1");
+    expect(within(at("choice-long")).getByRole("button").textContent).toContain("гір_без_пробілів_у_назві");
   });
 
   it("CMP-01@PoC gallery: the Button section shows each variant at rest, with an icon, disabled with its reason and loading; sizes, icon-only, a row and a live case", () => {

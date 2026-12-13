@@ -277,3 +277,5 @@ export type {
 } from "./datalist/dataListModel.ts";
 export { SavedViewsBar } from "./datalist/SavedViews.tsx";
 export type { SaveResult, SavedViewItem, SavedViewsController } from "./datalist/SavedViews.tsx";
+export { ChoiceCard, ChoiceGroup } from "./choice/ChoiceCard.tsx";
+export type { ChoiceCardProps, ChoiceGroupProps } from "./choice/ChoiceCard.tsx";

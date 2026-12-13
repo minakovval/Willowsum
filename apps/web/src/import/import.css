@@ -435,21 +435,6 @@
   padding: var(--ws-space-1) var(--ws-space-2);
 }
 
-.imp-orig-pick {
-  min-inline-size: var(--ws-touch-target);
-  min-block-size: var(--ws-touch-target);
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.imp-orig-pick:focus-visible {
-  outline: 2px solid var(--ws-focus);
-  outline-offset: -2px;
-}
-
 .imp-orig-grid tr[data-header] td {
   font-weight: 600;
 }
