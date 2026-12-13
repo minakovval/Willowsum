@@ -414,7 +414,7 @@ describe("IMP-16@main-flows FR 3, issue #1653 item 2: the balance the batch over
   });
 });
 
-describe("IMP-04@main-flows FR 8, issue #1653 item 1: the recovery of an apply that crashed after its rows were written sets the batch's balances", () => {
+describe("IMP-04@main-flows FR 8 (issue #1653, first finding): the recovery of an apply that crashed after its rows were written sets the batch's balances", () => {
   const stuck = {
     batchId: BATCH,
     result: { counts: {} },
