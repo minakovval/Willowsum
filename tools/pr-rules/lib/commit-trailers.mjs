@@ -45,14 +45,24 @@ export function isGithubUpdateMerge(commit) {
     && GITHUB_MERGE_SUBJECT.test(commit.subject);
 }
 
+/** The commit of the workflow bot (.github/workflows/owner-answers-pr.yml, branch bot/owner-answers): author and committer are
+ * the github-actions[bot] noreply identity and the message has no Claude line at all. Not an agent: nothing to sign. */
+const BOT_EMAIL = '41898282+github-actions[bot]@users.noreply.github.com';
+export function isWorkflowBot(commit) {
+  return commit.parents.length === 1
+    && String(commit.authorEmail ?? '').toLowerCase() === BOT_EMAIL
+    && String(commit.committerEmail ?? '').toLowerCase() === BOT_EMAIL;
+}
+
 /**
- * Kind of a commit: `skip-github-merge`, `skip-human` (no Claude co-author line at all and the author is the owner),
+ * Kind of a commit: `skip-github-merge`, `skip-bot`, `skip-human` (no Claude co-author line at all and the author is the owner),
  * or `agent` (everything else: it must match exactly).
  */
 export function classify(commit, ownerLogin) {
   if (isGithubUpdateMerge(commit)) return 'skip-github-merge';
   const lines = commit.body.split('\n');
   const hasClaude = lines.some((l) => ANY_CLAUDE_CO_AUTHOR.test(l)) || lines.some((l) => ANY_SESSION.test(l));
+  if (!hasClaude && isWorkflowBot(commit)) return 'skip-bot';
   if (!hasClaude && isOwner(commit, ownerLogin)) return 'skip-human';
   return 'agent';
 }

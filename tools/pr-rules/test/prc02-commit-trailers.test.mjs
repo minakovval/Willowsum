@@ -130,3 +130,15 @@ test('the PR checks workflow runs the check on base..head, from event values pas
   assert.match(m[1], /run: node tools\/pr-rules\/commit-trailers\.mjs "origin\/\$BASE_REF" "\$HEAD_SHA"/);
   assert.doesNotMatch(m[1].split('run:')[1], /\$\{\{/);
 });
+
+// The owner-answers workflow commit (bot/owner-answers, PRC-02 automation 4) has no Claude line and is not an agent commit.
+const BOT = '41898282+github-actions[bot]@users.noreply.github.com';
+const bot = { authorEmail: BOT, committerName: 'github-actions[bot]', committerEmail: BOT, parents: ['p'], subject: 's' };
+test('the workflow bot commit without a Claude line is skipped; a bot-looking commit WITH a Claude line, a merge, a foreign email and a lookalike are not', () => {
+  assert.equal(classify(c(bot, 'PRC-02: simple owner answers into the register (bot)'), 'minakovval'), 'skip-bot');
+  assert.deepEqual(checkCommits([c(bot, 'x')], 'minakovval').failures, []);
+  assert.equal(classify(c(bot, `x\n\nCo-Authored-By: Claude Opus 5.5 <${AGENT_EMAIL}>\n${SESSION}`), 'minakovval'), 'agent');
+  assert.equal(classify(c({ ...bot, parents: ['p', 'q'] }, 'x'), 'minakovval'), 'agent');
+  assert.equal(classify(c({ ...bot, committerEmail: AGENT_EMAIL }, 'x'), 'minakovval'), 'agent');
+  assert.equal(classify(c({ ...bot, authorEmail: '1+github-actions[bot]@users.noreply.github.com.evil.io' }, 'x'), 'minakovval'), 'agent');
+});
