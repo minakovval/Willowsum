@@ -20,6 +20,7 @@ import {
   type StatementOptions,
   ignoringColumns,
   userAnalysisColumns,
+  looksLikeHistory,
   EVENT_LIMITS,
   applyExtract,
   alignToTable,
@@ -198,6 +199,10 @@ export function parseStatement(
     cardInFile: hasCardMask(preamble),
     cardDebt: debt,
     sources: multi.wideSources,
+    // IMP-05@main-flows AC 3: a user's table (not imported as a statement) carries no «залишок не перевірявся».
+    userTable:
+      statement.userColumns !== "ignore" &&
+      (looksLikeHistory(userColumns) || multi.wide !== null || multi.byRow.size > 0),
   });
   // IMP-08 FR 2 (row 230): the bank, the one currency and the masked number the file names for its own account.
   const fileCurrencies = [...events.currencies, ...(figures.currency ? [figures.currency] : [])];
