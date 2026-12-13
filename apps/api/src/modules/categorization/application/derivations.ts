@@ -3,6 +3,7 @@ import {
   derivationStalled,
   deriveSuggestions,
   historyCheck,
+  historySplitCheck,
   rowMerchants,
   type HistoryCheck,
   type DerivationRow,
@@ -423,7 +424,8 @@ async function deriveRun(
   }));
   const suggestions = deriveSuggestions(prepared, transferId);
   // FR 18 (row 237): the check on the history — the suggestions above are from the whole array all the same.
-  const check = historyCheck(prepared, transferId);
+  // BUD-21@main-flows FR 6: the 80/20 check rides with the rolling one (the PoC screen reads the rolling one).
+  const check = { ...historyCheck(prepared, transferId), split: historySplitCheck(prepared, transferId) };
   await inSpace(householdId, async (tx) => {
     const locked = await tx.run(householdId, runId, true);
     if (locked?.status !== "running") return;

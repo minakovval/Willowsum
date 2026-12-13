@@ -1,5 +1,6 @@
 import { cardPaymentsOf, isCardPayment } from "../domain/index.ts";
 import type { OneSidedDeps } from "./one-sided.ts";
+import type { TableTransferDeps } from "./table-transfers.ts";
 import { listProposals, type ProposalDeps } from "./proposals.ts";
 
 /**
@@ -43,6 +44,11 @@ export interface CardPaymentDeps extends ProposalDeps {
    * transactions (index.ts `createCardPaymentTransfers`); left out — none.
    */
   readonly oneSided?: OneSidedDeps;
+  /**
+   * IMP-03@main-flows FR 1, FR 2 (G6 part 3): the sides the user's own table marked as transfers, for `markTableTransfers`
+   * (the transactions module's `TransferCandidates.tableTransferSides`); left out — none.
+   */
+  readonly tableSides?: TableTransferDeps["tableSides"];
 }
 
 /** Which sides are new: the ids given, or the sides an import batch wrote. */
