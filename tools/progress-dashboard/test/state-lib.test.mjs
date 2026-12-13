@@ -703,7 +703,7 @@ describe('mergeFcHistory (#1293)', () => {
 // ---------- what state.json publishes (#1290) ----------
 describe('publicState (#1290)', () => {
   const day = { day: '2026-12-05', gap: false, gaps: 0, total: 3, dev: 1, lead: 1, proc: 0.5, fix: 0.5, leadEst: false, prs: [1], sp: 2, spF: { dev: 2 }, priced: true,
-    why: ['spike'], whyNotes: 'короткий уривок', notes: 'нотатка сесії з #180' };
+    why: ['spike'], whyNotes: 'короткий уривок', unrec: false, mixByCount: true, notes: 'нотатка сесії з #180' };
   const base = Object.fromEntries(L.STATE_KEYS.map((k) => [k, k === 'spend' ? { split: [day], weeks: [] } : null]));
   it('PRC-02 (owner, 2026-12-06): the top-level keys are exactly the ones the page shows', () => {
     assert.deepEqual(Object.keys(L.publicState(base)), L.STATE_KEYS);
@@ -1030,5 +1030,68 @@ describe('estSpPrice: the price of an estimated SP comes from the actual SP of a
   });
   it('skips weeks without a price and gives null when none is left', () => {
     assert.equal(L.estSpPrice([wk(4), wk(null), wk(2, { current: true })], 1.2), null);
+  });
+});
+
+describe('honest gaps of the release and spending sections (owner, 2026-12-13)', () => {
+  const page = read('tools/progress-dashboard/owner.html');
+  it('a plan row is read as a card id, from a path in backticks, with its part', () => {
+    assert.deepEqual(L.planRefOf('Рядок плану: release-main-flows.md G10 (частина 3 з 3)'), { key: 'release-main-flows.md G10', part: 3, of: 3 });
+    assert.equal(L.planRowOf('Рядок плану: release-main-flows.md №G13'), 'release-main-flows.md G13');
+    assert.equal(L.planRowOf('Рядок плану: `docs/plans/release-main-flows.md` G12б. Чернетка'), 'release-main-flows.md G12б');
+    assert.equal(L.planRowOf('Рядок плану: `docs/plans/release-main-flows.md`, G11.'), 'release-main-flows.md G11');
+    assert.deepEqual(L.planRefOf('Рядок плану: wave-8.md №3 (G0в, частина 2; [release-main-flows.md](x)'), { key: 'wave-8.md 3', part: 2, of: null });
+    assert.deepEqual(L.planRefOf('Рядок плану: wave-8.md №1 (G0а). Вимоги'), { key: 'wave-8.md 1', part: null, of: null });
+    assert.equal(L.planRowOf('Рядок плану: release-ui-base.md R8-5'), 'release-ui-base.md R8');
+    assert.equal(L.planRowOf('без рядка'), null);
+  });
+  it('card ids name wave rows; the last part closes a row, earlier parts leave it partial', () => {
+    const rows = [{ file: 'wave-8.md', row: '13', title: 'G10: Один вхід', rel: 'main-flows' }, { file: 'wave-8.md', row: '11', title: 'G8: BUD-14', rel: 'main-flows' },
+      { file: 'wave-8.md', row: '12', title: 'G9: Великий файл', rel: 'main-flows' }, { file: 'wave-5.md', row: '2', title: 'Без картки', rel: 'poc' }];
+    const alias = L.rowAliases(rows);
+    assert.equal(alias.get('release-main-flows.md G10'), 'wave-8.md 13');
+    assert.equal(alias.size, 3);
+    const ref = (s) => L.planRefOf(`Рядок плану: ${s}`);
+    const c = L.rowClosure([ref('release-main-flows.md G10 (частина 1 з 3)'), ref('release-main-flows.md G10 (частина 3 з 3)'), ref('wave-8.md №11 (частина 1)'),
+      ref('release-main-flows.md G9'), null], alias);
+    assert.deepEqual([...c.closed].sort(), ['wave-8.md 12', 'wave-8.md 13']);
+    assert.deepEqual([...c.partial.keys()], ['wave-8.md 11']);
+  });
+  it('state.mjs closes wave rows through the aliases, and the page shows a partial row', () => {
+    const st = read('tools/progress-dashboard/state.mjs');
+    assert.match(st, /const rowsBy = L\.rowClosure\(planRefs, rowAlias\);/);
+    assert.match(st, /rowSp\.get\(rowAlias\.get\(k\) \?\? k\)/);
+    assert.match(page, /частково, злиті частини:/);
+  });
+  it('days after the last #180 record are «not written yet», not «$0, agents did not work»', () => {
+    const day = (usd) => ({ usd, tok: 0, gap: false, gaps: 0, lead: usd * 0.3, unk: 0, notes: new Set() });
+    const days = new Map([['2026-12-08', day(300)], ['2026-12-09', day(300)], ['2026-12-10', day(300)], ['2026-12-11', day(300)], ['2026-12-12', day(0)], ['2026-12-13', day(0)]]);
+    const merged = [{ number: 9, merged_at: '2026-12-12T10:00:00Z', cat: 'dev', spFact: 3 }];
+    const sp = L.splitDays(days, merged, new Map(), 0.3);
+    for (const d of sp) if (d.day > '2026-12-11') Object.assign(d, { gap: true, unrec: true });
+    const s = L.explainSpikes(sp);
+    assert.match(s[4].why, /ще не записано в #180/);
+    assert.doesNotMatch(s[4].why, /агенти не працювали/);
+    assert.match(read('tools/progress-dashboard/state.mjs'), /if \(recDay && d\.day > recDay\) Object\.assign\(d, \{ gap: true, unrec: true \}\)/);
+  });
+  it('a day whose PRs have no cost record is split by PR count, and says so', () => {
+    const day = { usd: 100, tok: 0, gap: false, gaps: 0, lead: 20, unk: 0, notes: new Set() };
+    const merged = [{ number: 1, merged_at: '2026-12-12T10:00:00Z', cat: 'dev', spFact: 1 }, { number: 2, merged_at: '2026-12-12T11:00:00Z', cat: 'proc', spFact: 1 }];
+    const [none] = L.splitDays(new Map([['2026-12-12', day]]), merged, new Map(), 0);
+    assert.equal(none.mixByCount, true);
+    assert.equal(none.dev, 40);
+    const [some] = L.splitDays(new Map([['2026-12-12', day]]), merged, new Map([[1, 5]]), 0);
+    assert.equal(some.mixByCount, false);
+    assert.match(page, /поділено за кількістю PR/);
+  });
+  it('«Гроші без результату» says how many PRs merged in 7 days have a cost record', () => {
+    const recs = [{ kind: 'pr', pr: 1, at: hAgo(30), rounds: 1, tokens: [{ role: 'a', usd: 2 }] }, { kind: 'pr', pr: 2, at: hAgo(30), rounds: 1 }];
+    const merged = [{ number: 1, title: 'A', spFact: 1, merged_at: hAgo(40) }, { number: 2, title: 'B', spFact: 1, merged_at: hAgo(20) }, { number: 3, title: 'C', spFact: 1, merged_at: hAgo(10) },
+      { number: 4, title: 'D', spFact: 1, merged_at: hAgo(24 * 9) }];
+    const w = L.reworkCost(recs, merged, new Map([[1, 2]]), (t) => t.usd, NOW);
+    assert.equal(w.merged7, 3);
+    assert.equal(w.recorded7, 1);
+    assert.equal(w.recordedMergeUntil, hAgo(40));
+    assert.match(page, /Вартість записана лише для \$\{W\.recorded7\} з \$\{W\.merged7\} PR/);
   });
 });

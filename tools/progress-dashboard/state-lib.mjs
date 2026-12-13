@@ -339,7 +339,38 @@ export function categoryOf(pr, bugLike) {
 }
 /** PRs whose body has a valid «Вид роботи:» line, of all (dashboard «Наскільки можна вірити цифрам»). */
 export const kindExplicit = (prs) => ({ n: prs.filter((p) => readWorkKind(p.body).value).length, of: prs.length });
-export const planRowOf = (body) => { const m = String(body ?? '').match(/Рядок плану:\s*([\w.-]+\.md)\s*№?\s*(\d+|[A-Z]\d)/u); return m ? `${m[1]} ${m[2]}` : null; };
+// «Рядок плану:» of a PR body. The row is a wave row number («wave-8.md №13») or a release card's row id
+// («release-main-flows.md G10», «№G13», «G12б»), the file maybe as a path in backticks; «(частина k з n)» after it
+// marks a part of the row (2026-12-13: card ids and parts were not read, so done rows stayed open and part 1 closed a row).
+const PLAN_ROW = /Рядок плану:\s*`?(?:[\w./-]*\/)?([\w.-]+\.md)`?[\s,]*№?\s*(\d+|[A-Z]\d+[а-яa-z]?)(?![\wа-я])(?:[^\n]{0,40}?(?<![а-яіїє])частина\s+(\d+)(?:\s+з\s+(\d+))?)?/u;
+export function planRefOf(body) {
+  const m = String(body ?? '').match(PLAN_ROW);
+  if (!m) return null;
+  return { key: `${m[1]} ${m[2]}`, part: m[3] ? Number(m[3]) : null, of: m[4] ? Number(m[4]) : null };
+}
+export const planRowOf = (body) => planRefOf(body)?.key ?? null;
+// A wave row whose PR cell starts with a card row id («G4: …») is also named «release-<rel>.md G4».
+export function rowAliases(waveRows) {
+  const a = new Map();
+  for (const w of waveRows) {
+    const id = w.title.match(/^([A-Z]\d+[а-яa-z]?):/u)?.[1];
+    if (id && w.rel) a.set(`release-${w.rel}.md ${id}`, `${w.file} ${w.row}`);
+  }
+  return a;
+}
+// Rows closed by merged PRs: a reference with no part, or the last part («частина n з n»), closes its row; other parts
+// make it partial. `refs` are planRefOf results, `alias` maps card ids to wave rows.
+export function rowClosure(refs, alias) {
+  const closed = new Set(), partial = new Map();
+  for (const r of refs) {
+    if (!r) continue;
+    const key = alias.get(r.key) ?? r.key;
+    if (r.part == null || (r.of != null && r.part >= r.of)) closed.add(key);
+    else partial.set(key, [...(partial.get(key) ?? []), r]);
+  }
+  for (const k of closed) partial.delete(k);
+  return { closed, partial };
+}
 
 // ---------- pace: SP of merged PRs by merge date (owner 2026-12-11) ----------
 // Every PR merged in the last 7 days counts once, on its merge date. Its SP: the body's SP line (the estimate made
@@ -379,7 +410,9 @@ export function splitDays(days, merged, prCost, avgLead) {
     }
     const part = (c) => (W ? (agents * w[c]) / W : c === 'dev' ? agents : 0);
     split.push({ day: k, gap: v.gap, gaps: v.gaps, total: Math.round(v.usd), dev: Math.round(part('dev')), lead: Math.round(lead), proc: Math.round(part('proc')), fix: Math.round(part('fix')), other: Math.round(other),
-      leadEst: v.unk > v.usd / 2, prs: n, sp: spF.dev + spF.proc + spF.fix, spF, notes: [...v.notes] });
+      leadEst: v.unk > v.usd / 2, prs: n, sp: spF.dev + spF.proc + spF.fix, spF, notes: [...v.notes],
+      // no merged PR of the day has a cost record: development, processes and defects are split by PR count, not by cost
+      mixByCount: agents > 0 && !known.length });
   }
   return split;
 }
@@ -392,6 +425,7 @@ export function explainSpikes(split) {
   const prN = (x) => x.prs.dev + x.prs.proc + x.prs.fix;
   for (let i = 0; i < split.length; i++) {
     const d = split[i], prev = split.slice(0, i).filter((x) => !x.gap && x.total > 0).slice(-7);
+    if (d.unrec) { d.why = 'Витрати цього дня ще не записано в #180: ведучий ще не запускав підрахунок.'; continue; }
     if (d.gap) { d.why = `Сума не записана: сесій цього дня без вартості в #180 — ${d.gaps}.`; continue; }
     if (prev.length < 3 || i === split.length - 1) continue;
     const base = med(prev.map((x) => x.total));
@@ -684,7 +718,16 @@ export function reworkCost(prRecs, merged, prCost, costOf, now) {
   const wk = prRecs.filter((r) => now - new Date(byN.get(r.pr)?.merged_at ?? r.at) <= 7 * DAY && r.tokens);
   return { usd7: wk.reduce((a, r) => a + usd(r), 0), rework7: wk.reduce((a, r) => a + usd(r, ['f', 'c']), 0), prs7: wk.length, twoRounds7: wk.filter((r) => r.rounds >= 2).length,
     dear: wk.map((r) => { const p = byN.get(r.pr); return { n: r.pr, title: p?.title ?? '', usd: usd(r), sp: p?.spFact ?? null, rework: usd(r, ['f', 'c']), rounds: r.rounds }; })
-      .filter((x) => x.sp).sort((a, b) => b.usd / b.sp - a.usd / a.sp).slice(0, 6) };
+      .filter((x) => x.sp).sort((a, b) => b.usd / b.sp - a.usd / a.sp).slice(0, 6),
+    // how much of the week the journal covers: the sums above are only for PRs with a record (2026-12-13: records stopped
+    // on 10.12, and the section showed 6–10.12 as «the week» without saying so)
+    ...journalCover(prRecs, merged, now) };
+}
+export function journalCover(prRecs, merged, now) {
+  const has = new Set(prRecs.filter((r) => r.tokens).map((r) => r.pr));
+  const m7 = merged.filter((p) => now - new Date(p.merged_at) <= 7 * DAY);
+  const last = merged.filter((p) => has.has(p.number)).map((p) => p.merged_at).sort().at(-1) ?? null;
+  return { merged7: m7.length, recorded7: m7.filter((p) => has.has(p.number)).length, recordedMergeUntil: last };
 }
 // How good the SP estimates are: plan (record's sp) against fact (spFact of the merged PR), within ×0.5–×2, by week,
 // the five furthest off in 14 days, and whether the line count fell into the estimate's P10–P90.
@@ -709,7 +752,7 @@ export function estimateAccuracy(prRecs, merged, weeks, now) {
 // a new nested field carrying free text needs the same review as a new top-level key.
 export const STATE_KEYS = ['schema', 'asOf', 'sha', 'repo', 'focus', 'runway', 'questions', 'actions', 'pocTag', 'current', 'releases', 'relPrice', 'cost', 'risks',
   'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope', 'batch'];
-export const DAY_KEYS = ['day', 'gap', 'gaps', 'total', 'dev', 'lead', 'proc', 'fix', 'leadEst', 'prs', 'sp', 'spF', 'priced', 'why', 'whyNotes'];
+export const DAY_KEYS = ['day', 'gap', 'gaps', 'total', 'dev', 'lead', 'proc', 'fix', 'leadEst', 'prs', 'sp', 'spF', 'priced', 'why', 'whyNotes', 'unrec', 'mixByCount'];
 export function publicState(s) {
   const extra = Object.keys(s).filter((k) => !STATE_KEYS.includes(k));
   if (extra.length) throw new Error(`state.json: keys not on the list of what the page shows: ${extra.join(', ')}`);
