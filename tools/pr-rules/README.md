@@ -19,5 +19,5 @@
 — їх і далі перевіряє `merge-ready.mjs` ведучого. Чернетка PR — не червона: код 0 і повідомлення `::notice::`.
 Помилка API — червона (fail closed). Права: лише читання (`contents`, `pull-requests`).
 
-Зробити перевірку обов'язковою для `main` може лише власник у налаштуваннях GitHub:
+Перевірку зроблено обов'язковою для `main` (шоста; власник у налаштуваннях GitHub, 2026-12-13):
 [browser-task-11](../../docs/ops/browser-tasks/11-merge-gate-required-check.md).
