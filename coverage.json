@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-13T13:35:31.589Z",
-  "sha": "cdaaa550b11e903fb8cf3eae33b94b8c4821fe95",
+  "generatedAt": "2026-12-13T13:56:12.916Z",
+  "sha": "c910c0dcb8b05a2c64ad16bbc89e844b8c87486d",
   "releases": [
     {
       "release": "PoC",
@@ -48,19 +48,19 @@
       "release": "PoC v2",
       "slices": 125,
       "FR": {
-        "covered": 714,
+        "covered": 719,
         "total": 1133
       },
       "AC": {
-        "covered": 704,
+        "covered": 709,
         "total": 1092
       },
       "EC": {
-        "covered": 156,
+        "covered": 158,
         "total": 260
       },
       "items": {
-        "covered": 1574,
+        "covered": 1586,
         "total": 2485
       }
     },
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2861,
-    "mentions": 14587
+    "covered": 2873,
+    "mentions": 14608
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1423,6 +1423,18 @@
     "CMP-75:b4a12d3b6a8618d7",
     "CMP-75:bafb8178899141a8",
     "CMP-75:e375fcd70acebe54",
+    "CMP-76:01ed6f372ae11265",
+    "CMP-76:0caa2386c84dc46e",
+    "CMP-76:0fc1b2720d8f8929",
+    "CMP-76:1c98f845339557a3",
+    "CMP-76:67c78eb2db5f26d8",
+    "CMP-76:7b088b1a42c020f1",
+    "CMP-76:7e8bf38729de8ba8",
+    "CMP-76:882c541082b257cb",
+    "CMP-76:95aea793d4836ab8",
+    "CMP-76:e3161af32337c88c",
+    "CMP-76:f677943656964178",
+    "CMP-76:f82acb49edcc6391",
     "CMP-77:123d427204221413",
     "CMP-77:170d6022518c690f",
     "CMP-77:19f0d21f3b4513ee",
@@ -6962,19 +6974,19 @@
     "slice": "PoC v2",
     "slices": 125,
     "FR": {
-      "covered": 714,
+      "covered": 719,
       "total": 1133
     },
     "AC": {
-      "covered": 704,
+      "covered": 709,
       "total": 1092
     },
     "EC": {
-      "covered": 156,
+      "covered": 158,
       "total": 260
     },
     "items": {
-      "covered": 1574,
+      "covered": 1586,
       "total": 2485
     },
     "features": [
@@ -8310,23 +8322,23 @@
         "sectionName": "Компоненти інтерфейсу",
         "block": "screens",
         "FR": {
-          "covered": 0,
+          "covered": 5,
           "total": 5
         },
         "AC": {
-          "covered": 0,
+          "covered": 5,
           "total": 6
         },
         "EC": {
-          "covered": 0,
+          "covered": 2,
           "total": 3
         },
         "items": {
-          "covered": 0,
+          "covered": 12,
           "total": 14
         },
         "fingerprintErrors": 0,
-        "status": "не почато"
+        "status": "у роботі"
       },
       {
         "id": "CMP-77",
