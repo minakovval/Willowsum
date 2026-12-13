@@ -36,28 +36,42 @@ export async function applyImportCategories(
   deps: ImportCategoryDeps,
   householdId: string,
   transactionId: string,
+  /**
+   * BUD-01@main-flows FR 2, FR 4, AC1 (G6 part 2): the category of the space the user's own file names for the row
+   * (`transactions.created`); it is the first source — above the rule, «як раніше», the bank and the dictionary — and
+   * with `only` (the import-categories flag is off) the only one tried.
+   */
+  file?: { readonly categoryId: string; readonly only: boolean },
 ): Promise<"applied" | "none" | "conflict"> {
   const row = (await deps.inputs.inputs(householdId, [transactionId])).get(transactionId);
   // Only a row of a statement: a transaction entered by hand has the category the user chose (FR 4: «під час імпорту»).
   if (!row || !row.eligible || row.imported !== true) return "none";
   const current = (await tx.lock(householdId, transactionId)) ?? UNCATEGORIZED;
-  if (isProtectedSource(current.source) || current.source === "rule") return "none";
+  // A rule's category stays under the later sources, but never over the file's (FR 2: «з файлу» is above «за правилом»).
+  if (isProtectedSource(current.source) || (current.source === "rule" && !file)) return "none";
 
   const allowed = async (id: string | null | undefined): Promise<string | null> =>
     id !== null && id !== undefined && categoryAllowed(await deps.categories.category(householdId, id))
       ? id
       : null;
+  const fromFile = file ? await allowed(file.categoryId) : null;
+  if (fromFile === null && file?.only) return "none";
   const tree = deps.systemCategories ? await deps.systemCategories(householdId) : new Map<string, string>();
   const byKey = async (key: string | null) => (key === null ? null : allowed(tree.get(key)));
 
   // IMP-01 FR 17: the bank's interest is a loan statement's operation — only an account of the kind «Кредит» has it.
   const loan = (await deps.accounts.kindOf?.(householdId, row.accountId)) === "loan";
-  const merchant = await lastManualOfMerchant(tx, deps, householdId, row.id, row.counterparty);
+  const merchant =
+    fromFile !== null ? null : await lastManualOfMerchant(tx, deps, householdId, row.id, row.counterparty);
   const next = pickCategory({
+    file: fromFile,
     merchant,
-    bank: merchant !== null ? null : await byKey(keyOfBankCategory(row.bankCategory ?? null)),
+    bank:
+      merchant !== null || fromFile !== null
+        ? null
+        : await byKey(keyOfBankCategory(row.bankCategory ?? null)),
     dictionary:
-      merchant !== null
+      merchant !== null || fromFile !== null
         ? null
         : ((await byKey(keyOfMcc(row.mcc ?? null))) ??
           (await byKey(keyOfImportKeyword(row.counterparty, row.amount, loan)))),

@@ -77,6 +77,12 @@ export interface ImportedRowInput {
   /** BUD-01 FR 4: the merchant category code, four digits; null — none. */
   readonly mcc?: string | null;
   /**
+   * BUD-01@main-flows FR 4, BUD-12@main-flows FR 1 (G6 part 2): the category of the space the user's own file names for the
+   * row; the row is not put into «До розбору» and `transactions.created` carries it, so module categorization sets it with
+   * the source «з файлу». Absent — none.
+   */
+  readonly fileCategoryId?: string;
+  /**
    * IMP-02 FR 5 (#698): the bank's fee included in `amount` — the fee charged, positive, in the amount's currency; the
    * journal event gets a separate fee leg (`bankFee`). Null or absent — none.
    */
@@ -330,7 +336,7 @@ export interface ImportWriteTx {
     at: Date,
   ): Promise<void>;
   enqueueHandOff(householdId: string, handOff: TransactionHandOff): Promise<void>;
-  publishCreated(householdId: string, transactionId: string): Promise<void>;
+  publishCreated(householdId: string, transactionId: string, fileCategoryId?: string): Promise<void>;
   /** FR 5 (#658): «Злито з імпортом» (`transactions.import-merged`) in the outbox, in this transaction. */
   publishImportMerged(
     householdId: string,
@@ -683,7 +689,7 @@ export async function writeImport(
                   changedByHand &&
                   replaced.amount.equals(r.amount)
                 ? "confirmed"
-                : reviewOnCreate({ importedFromStatement: true }),
+                : reviewOnCreate({ importedFromStatement: r.fileCategoryId === undefined }),
         version: 1,
         importBatchId: input.batchId,
         importFileId: r.fileId,
@@ -790,7 +796,7 @@ export async function writeImport(
         }
       }
       // The record of a reversal is never «Нова транзакція» (no category rules on it).
-      if (!reversed) await tx.publishCreated(householdId, row.id);
+      if (!reversed) await tx.publishCreated(householdId, row.id, r.fileCategoryId);
       await handOff("create", null, row);
       if (other && !manual && !posted) {
         // FR 6: «замінено» — the pending one merged into the posted row (hidden, kept for the batch's rollback).

@@ -162,13 +162,17 @@ export function categorizationWorkerQueue(
           // Another writer inserted the row first (a change by hand): run again, which then sees it.
           if (outcome === "conflict") throw new Error("categorization.transaction-created: version conflict");
           // BUD-01 FR 4, AC1, AC9–AC11: after the rules — «як раніше», the bank's category, the dictionary.
-          if (rules.importEnabled && (await rules.importEnabled(job.householdId))) {
+          // G6 part 2: the category the user's file names is set whatever the flag says (the row is not in «До розбору»).
+          const full = !!rules.importEnabled && (await rules.importEnabled(job.householdId));
+          const fileCategoryId = job.payload.fileCategoryId;
+          if (full || fileCategoryId !== undefined) {
             const imported = await applyImportCategories(
               categorizationTx(q),
               rulesTx(q),
               rules.deps,
               job.householdId,
               job.payload.transactionId,
+              fileCategoryId === undefined ? undefined : { categoryId: fileCategoryId, only: !full },
             );
             if (imported === "conflict")
               throw new Error("categorization.transaction-created: version conflict");

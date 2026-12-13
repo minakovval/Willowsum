@@ -1216,12 +1216,11 @@ describe("Review of #492: a rule's tags create a tag only for a change that is m
     const account = await createAccount(space);
     const home = await category(space, "Дім");
     const tech = await category(space, "Продукти");
-    const rule = await createRule(space, { conditions: [merchantIs("Rozetka")], categoryId: tech });
+    await createRule(space, { conditions: [merchantIs("Rozetka")], categoryId: tech });
     const t = await purchase(space, account, "Rozetka", "-10.00", "2026-10-10");
     await setSource(space, t, home, "file");
     await runWorker(space.householdId);
     expect(await categoryOf(space, t)).toMatchObject({ categoryId: home, source: "file" });
-    expect(rule.id).toBeTruthy();
   });
 
   it("BUD-01@main-flows AC2: a user changes the category «з файлу» in the details — the source is «вручну»", async () => {

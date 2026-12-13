@@ -201,7 +201,7 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
       );
     },
     enqueueHandOff: (householdId, handOff) => tx.enqueueHandOff(householdId, handOff),
-    publishCreated: (householdId, id) => tx.publishCreated(householdId, id),
+    publishCreated: (householdId, id, fileCategoryId) => tx.publishCreated(householdId, id, fileCategoryId),
     candidates: { page: (householdId, query) => importCandidates(q, householdId, query) },
   };
 }

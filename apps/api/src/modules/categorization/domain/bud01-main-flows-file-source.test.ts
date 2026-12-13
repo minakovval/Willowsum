@@ -53,7 +53,7 @@ describe("BUD-01@main-flows FR 2: the source «з файлу» (G6)", () => {
     ).toBeNull();
   });
 
-  it("IMP-04@main-flows FR 5: a merge carries the table's category to a bank row without a category, not over «вручну» or «з файлу»", () => {
+  it("IMP-04@main-flows FR 5: a merge carries the table's category to a bank row without a category or of a weaker source, not over «вручну», nor a weaker source over «з файлу»", () => {
     const file = { categoryId: A, source: "file" as const };
     expect(carryTakes(file, { categoryId: B, source: "rule", version: 2 }, null)).toBe(true);
     expect(carryTakes(file, { categoryId: B, source: "manual", version: 2 }, null)).toBe(false);
@@ -64,5 +64,14 @@ describe("BUD-01@main-flows FR 2: the source «з файлу» (G6)", () => {
         null,
       ),
     ).toBe(false);
+  });
+
+  it("IMP-04@main-flows FR 5, BUD-01@main-flows FR 2 (G6 part 2, N1): a later file's category against an earlier «з файлу» — an import never replaces it (a protected source), a merge of the two tables takes the later one (equal rank)", () => {
+    const earlier = { categoryId: A, source: "file" as const };
+    const later = { categoryId: B, source: "file" as const };
+    expect(proposalApplies(earlier, later)).toBe(false);
+    expect(carryTakes(later, { ...earlier, version: 2 }, null)).toBe(true);
+    // «вручну» stays over both ways.
+    expect(carryTakes(later, { categoryId: A, source: "manual", version: 2 }, null)).toBe(false);
   });
 });

@@ -138,7 +138,7 @@ export interface TransactionsTx {
   /** DS-03@PoC AC10: the kept row back with the next version; the copy is gone. Under `lockDeleted`. */
   restoreDeleted(householdId: string, id: string): Promise<StoredTransaction>;
   /** BUD-14 FR 8: «Нова транзакція» (`transactions.created`) in the outbox, in this transaction. */
-  publishCreated(householdId: string, transactionId: string): Promise<void>;
+  publishCreated(householdId: string, transactionId: string, fileCategoryId?: string): Promise<void>;
   /**
    * FIN-03 FR 11, FR 17: a manual transaction (`duplicateId`) merged by the user into the bank's (`transactionId`) —
    * `transactions.import-merged` in the outbox, in this transaction; module categorization carries the manual one's

@@ -5,6 +5,9 @@ import { createHash } from "node:crypto";
  * created-categories.ts do not import each other. The label is what the file's category column prints.
  */
 
+/** The longest label of a decision (`CATEGORY_NAME_MAX` of review.ts, kept here so the leaf files do not import it). */
+export const CATEGORY_NAME_MAX_LABEL = 60;
+
 /** The label as it is compared: NFKC, lower case, spaces collapsed — the same label always has the same key. */
 export const foldedLabel = (label: string): string =>
   label.normalize("NFKC").replace(/\s+/g, " ").trim().toLocaleLowerCase("uk");
