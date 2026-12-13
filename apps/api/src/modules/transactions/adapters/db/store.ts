@@ -589,8 +589,11 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
       if (!row) throw new Error("the restored transaction is not there");
       return row;
     },
-    async publishCreated(householdId, transactionId) {
-      await publishEvent({ ...q, householdId }, transactionCreated, { transactionId });
+    async publishCreated(householdId, transactionId, fileCategoryId) {
+      await publishEvent({ ...q, householdId }, transactionCreated, {
+        transactionId,
+        ...(fileCategoryId === undefined ? {} : { fileCategoryId }),
+      });
     },
     async publishImportMerged(householdId, merge) {
       await publishEvent({ ...q, householdId }, transactionImportMerged, merge);

@@ -53,6 +53,7 @@ import {
   type CreatedCategoriesTx,
 } from "./created-categories.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
+import { fileCategoryKey } from "./file-categories.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import type { StatementBalance } from "./statements.ts";
 import { recordOpeningsBefore, type OpeningBalancesTx } from "./rollback-cleanup.ts";
@@ -271,6 +272,12 @@ export interface ApplyRow extends IncomingRow {
   /** BUD-01 FR 4: the bank's own category (masked as the description is) and the merchant category code; null — none. */
   readonly bankCategory: string | null;
   readonly mcc: string | null;
+  /**
+   * BUD-01@main-flows FR 4 (G6 part 2): the key of the category the user's own column names for the row (`fileCategoryKey`);
+   * absent — none. `fileCategoryId` — the category of the space it becomes (set by the apply from the batch's decisions).
+   */
+  readonly fileCategoryKey?: string;
+  readonly fileCategoryId?: string;
   /** IMP-02 FR 5: the bank's fee in `amount` (the fee charged, positive); null — none. */
   readonly fee: Money | null;
 }
@@ -463,6 +470,7 @@ export function fileRows(
         maskNumbers(e.bankCategory?.replace(/[\p{Cc}\p{Cf}]/gu, " ") ?? null),
       ),
       mcc: importedMcc(e.mcc ?? null),
+      ...(fileCategoryKey(e) === null ? {} : { fileCategoryKey: fileCategoryKey(e)! }),
     });
   }
   return { rows, excluded: skipped, zero, failed, failedRows, raw, issues };
@@ -516,6 +524,7 @@ export function importedRowInput(fileId: string, accountId: string, r: ApplyRow)
     bankCategory: r.bankCategory,
     mcc: r.mcc,
     ...(r.fee !== null ? { fee: r.fee } : {}),
+    ...(r.fileCategoryId !== undefined ? { fileCategoryId: r.fileCategoryId } : {}),
     // IMP-01 FR 16: the origin «в обробці» kept on the posted transaction.
     ...(r.bankStatus === "processing" ? { bankStatus: "processing" as const } : {}),
   };
@@ -853,12 +862,30 @@ export async function applyBatch(
     const engineOrder = sealed.analysis.dates?.chosen.value.order ?? null;
     if (file.plan.dateOrder !== null && file.plan.dateOrder !== engineOrder)
       throw new ApplyUnsupported("date-order");
-    const out = await withDescriptionMerchants(
+    const merged = await withDescriptionMerchants(
       fileRows(sealed.events.events, file.plan, file.review),
       sealed.analysis,
       ports,
     );
-    for (const i of out.issues) issues.push({ fileId: file.review.batchFileId, row: i.row, issue: i.issue });
+    for (const i of merged.issues)
+      issues.push({ fileId: file.review.batchFileId, row: i.row, issue: i.issue });
+    // BUD-01@main-flows FR 4 (G6 part 2): a row whose label the person decided «Створити категорію» takes that category
+    // with the source «з файлу»; a label «Пропустити» or without a decision leaves the row without one.
+    const made = new Map(
+      checked.categories
+        .filter((c) => c.fileId === file.review.batchFileId)
+        .map((c) => [c.key, c.categoryId]),
+    );
+    const out =
+      made.size === 0
+        ? merged
+        : {
+            ...merged,
+            rows: merged.rows.map((r) => {
+              const id = r.fileCategoryKey === undefined ? undefined : made.get(r.fileCategoryKey);
+              return id === undefined ? r : { ...r, fileCategoryId: id };
+            }),
+          };
     total += out.rows.length;
     // #654: one apply writes at most APPLY_ROWS_MAX rows (checked before anything is stored).
     if (total > APPLY_ROWS_MAX) throw new ApplyTooLarge();
