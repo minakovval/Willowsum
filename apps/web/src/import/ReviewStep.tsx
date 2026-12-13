@@ -12,6 +12,7 @@ import {
   Banner as BannerMessage,
   Button,
   EmptyState,
+  Disclosure,
   ErrorState,
   Icon,
   Segmented,
@@ -878,12 +879,14 @@ function RowItem({
   const badge = STATE_BADGE[row.state];
   return (
     <li className="imp-r" data-state={row.state} data-open={open || undefined}>
-      <button
-        type="button"
+      <Disclosure
+        variant="row"
+        indicator={false}
         className="imp-r-line"
-        aria-expanded={open}
-        aria-controls={detail}
-        onClick={onToggle}
+        open={open}
+        controls={detail}
+        controlsInDom
+        onToggle={onToggle}
       >
         <span className="imp-r-date">{view.date ?? t("importReview.row.n", { row: row.row })}</span>
         <span className="imp-r-text">{view.text ?? ""}</span>
@@ -901,7 +904,7 @@ function RowItem({
           ) : null}
           {view.duplicate ? <Badge tone="attention" label={t(DUPLICATE_BADGE[view.duplicate.kind])} /> : null}
         </span>
-      </button>
+      </Disclosure>
       <div id={detail} className="imp-r-detail" hidden={!open}>
         {open ? <RowDetail view={view} step={step} /> : null}
       </div>

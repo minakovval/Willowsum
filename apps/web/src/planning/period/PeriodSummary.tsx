@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   formatDelta,
   formatLocaleOf,
@@ -9,7 +9,7 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Button, formatPeriodRange, Icon, Skeleton, StatusMark } from "@willowsum/ui";
+import { Button, Disclosure, formatPeriodRange, Icon, Skeleton, StatusMark } from "@willowsum/ui";
 import { failureOf } from "../../auth/failure.ts";
 import { useLoad } from "../../recurring/data.ts";
 import { chargeMark } from "../../recurring/status.tsx";
@@ -303,6 +303,7 @@ function Payments({
 }) {
   const { t, locale } = useI18n();
   const [all, setAll] = useState(false);
+  const listId = useId();
   const month = locale === "uk" ? t(monthKey(period)).toLocaleLowerCase("uk-UA") : t(monthKey(period));
   const sub =
     regular === null
@@ -332,22 +333,24 @@ function Payments({
         </p>
       ) : (
         <>
-          <ul className="per-payments">
+          <ul id={listId} className="per-payments">
             {shown.map((c) => (
               <PaymentRow key={`${c.paymentId}:${c.dueOn}`} charge={c} name={names.get(c.paymentId)} />
             ))}
           </ul>
           {items.length > PAYMENT_ROWS ? (
-            <button
-              type="button"
-              className="ws-button per-more"
-              aria-expanded={all}
-              onClick={() => setAll(!all)}
+            <Disclosure
+              variant="toggle"
+              className="per-more"
+              open={all}
+              controls={listId}
+              controlsInDom
+              onToggle={setAll}
             >
               {all
                 ? t("planning.period.payments.showLess")
                 : t("planning.period.payments.showAll", { count: items.length })}
-            </button>
+            </Disclosure>
           ) : null}
         </>
       )}
