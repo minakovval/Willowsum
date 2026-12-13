@@ -17352,6 +17352,10 @@ export interface operations {
                     "application/json": {
                         count: number;
                         items: {
+                            amountDifference?: {
+                                amount: string;
+                                currency: string;
+                            };
                             first: {
                                 /** Format: uuid */
                                 accountId: string;
@@ -17363,6 +17367,8 @@ export interface operations {
                                 /** Format: uuid */
                                 transactionId: string;
                             };
+                            /** @enum {string} */
+                            reason?: "date" | "amount" | "ambiguous" | "refund" | "transfer";
                             second: {
                                 /** Format: uuid */
                                 accountId: string;

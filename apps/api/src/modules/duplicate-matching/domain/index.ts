@@ -5,3 +5,4 @@ export * from "./import-plan.ts";
 export * from "./sheet-fingerprint.ts";
 export * from "./sheet-reimport.ts";
 export * from "./bank-merge.ts";
+export * from "./doubtful.ts";

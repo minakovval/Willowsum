@@ -1,0 +1,635 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { Decimal, Money } from "@willowsum/domain-kernel";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { mountApi } from "../src/api.ts";
+import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
+import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
+import { buildServer } from "../src/platform/process/server.ts";
+import { createWorker } from "../src/platform/queue/index.ts";
+import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
+import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
+import { isolatedStatementParser } from "../src/modules/file-parsers/index.ts";
+import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
+import { createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "../src/modules/household/index.ts";
+import { createImportRecipesReader } from "../src/modules/import-recipes/index.ts";
+import {
+  createImportBatchDirectory,
+  createImportSessionsServices,
+  createImportSessionsWorkerQueue,
+} from "../src/modules/import-sessions/index.ts";
+import {
+  createImportCategoryCarry,
+  createTransactionCategoryRead,
+} from "../src/modules/categorization/index.ts";
+import { createLedger } from "../src/modules/ledger/index.ts";
+import {
+  createDuplicateCandidates,
+  createImportCandidates,
+  createImportedTransactions,
+  createTransactionsServices,
+} from "../src/modules/transactions/index.ts";
+import {
+  createDuplicateCheck,
+  createDuplicateMatchingServices,
+  fingerprintRows,
+} from "../src/modules/duplicate-matching/index.ts";
+import { createListTotals } from "../src/platform/lists/list-total.ts";
+import { createCategoryDirectory } from "../src/modules/categories/index.ts";
+import { createFxRates, officialDatedRates } from "../src/modules/fx-rates/index.ts";
+import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
+import { seedPostingAccount } from "./posting-account-rows.ts";
+import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
+import { workerQueues } from "../src/wiring.ts";
+import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
+
+testTelemetryForFile();
+
+/**
+ * G5 part 3 (IMP-04@main-flows FR 7, AC12; FIN-03@main-flows FR 5): the doubtful pairs of an import — written by the real
+ * apply beside a table's transaction, listed for the batch («Лишилось вирішити»), closed by «Не дубль» and by a merge,
+ * gone with a rollback — on a real PostgreSQL through the real API. Synthetic data only; the clock is the test's.
+ */
+const WEB = "http://localhost:5173";
+const now = Date.parse("2026-11-20T10:00:00Z");
+const clock = { now: () => now };
+
+let db: RealModulesDatabase;
+let spaces: HouseholdSpaces;
+let audit: AuditLog;
+let files: FileStorage;
+let keys: SpaceKeys;
+let app: ReturnType<typeof buildServer>;
+const accountsOf = new Map<string, PostingAccount>();
+const accounts: Pick<AccountDirectory, "postingAccount"> = {
+  postingAccount: async (householdId, accountId) => accountsOf.get(`${householdId}/${accountId}`) ?? null,
+};
+
+interface Space {
+  readonly accountId: string;
+  readonly householdId: string;
+  readonly eur: string;
+  readonly subaccountId: string;
+  readonly ledgerAccountId: string;
+}
+
+async function newSpace(): Promise<Space> {
+  const accountId = randomUUID();
+  const { householdId } = await spaces.ensureFirstSpace({ accountId, displayName: "Олена Синтетична" });
+  const eur = randomUUID();
+  const sub = { subaccountId: randomUUID(), currency: "EUR", ledgerAccountId: randomUUID() };
+  const posting: PostingAccount = { accountId: eur, kind: "current", status: "active", subaccounts: [sub] };
+  accountsOf.set(`${householdId}/${eur}`, posting);
+  // The worker as src/wiring.ts wires it reads module accounts' own tables for the transactions hand-off (#1026).
+  await seedPostingAccount(db.owner, householdId, posting);
+  // The account's journal account exists (as module accounts opens it), so the rows' entries are posted.
+  await createLedger(db.databases.for("ledger")).openAccount(
+    householdId,
+    { module: "accounts", id: sub.subaccountId },
+    { type: "asset", currency: "EUR", id: sub.ledgerAccountId },
+  );
+  return {
+    accountId,
+    householdId,
+    eur,
+    subaccountId: sub.subaccountId,
+    ledgerAccountId: sub.ledgerAccountId,
+  };
+}
+
+function call(
+  space: Space,
+  method: "GET" | "POST" | "DELETE",
+  url: string,
+  body?: unknown,
+  principal: { role?: string; scoped?: boolean } = {},
+) {
+  return app.inject({
+    method,
+    url,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId, ...principal }),
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+    },
+    ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
+  });
+}
+
+const text = (lines: readonly string[]) => Buffer.from(lines.join("\r\n") + "\r\n", "utf8");
+
+/**
+ * A statement whose figures agree: 1 000,00 EUR, the row, then a refund of 10,00 on 20.04 (its day past 12 fixes the
+ * order of day and month, so the batch needs no clarification).
+ */
+function statement(date: string, amount: string, description: string): Buffer {
+  const closing = new Decimal("1000.00").plus(amount).plus("10.00");
+  return text([
+    "Вхідний залишок:;1000.00 EUR",
+    "Дата;Сума;Опис",
+    `${date};${amount};${description}`,
+    "20.04.2026;10.00;Повернення",
+    `Кінцевий залишок:;${closing.toFixed(2)} EUR`,
+  ]);
+}
+
+async function batchWith(space: Space, parts: readonly { name: string; bytes: Buffer }[]) {
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
+  expect(created.statusCode, created.body).toBe(201);
+  const batchId = created.json().id as string;
+  const boundary = `ws-${randomUUID()}`;
+  const body = Buffer.concat([
+    ...parts.map((p) =>
+      Buffer.concat([
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="files"; filename="${p.name}"\r\nContent-Type: text/csv\r\n\r\n`,
+        ),
+        p.bytes,
+        Buffer.from("\r\n"),
+      ]),
+    ),
+    Buffer.from(`--${boundary}--\r\n`),
+  ]);
+  const res = await app.inject({
+    method: "POST",
+    url: `/v1/import/batches/${batchId}/files`,
+    headers: {
+      origin: WEB,
+      ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+      "content-type": `multipart/form-data; boundary=${boundary}`,
+    },
+    payload: body,
+  });
+  expect(res.statusCode, res.body).toBe(201);
+  return { batchId, fileIds: (res.json().files as { id: string }[]).map((f) => f.id) };
+}
+
+/** Runs the space's import queue until nothing is due (the parse jobs, then their audit hand-offs). */
+async function work(householdId: string): Promise<void> {
+  const worker = createWorker({
+    queues: [
+      createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, {
+        modules: {
+          files,
+          keys,
+          recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+          accounts,
+          parser: isolatedStatementParser(),
+        },
+        now: clock.now,
+        newId: randomUUID,
+      }),
+    ],
+    households: async () => [householdId],
+    retryDelayMs: () => 0,
+  });
+  try {
+    for (let i = 0; i < 8; i++) {
+      if ((await worker.tick()) === 0) break;
+      await worker.idle();
+    }
+  } finally {
+    await worker.stop();
+  }
+}
+
+async function parsedBatch(space: Space, name: string, bytes: Buffer) {
+  const batch = await batchWith(space, [{ name, bytes }]);
+  const started = await call(space, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
+    files: batch.fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
+  });
+  expect(started.statusCode, started.body).toBe(200);
+  await work(space.householdId);
+  return batch;
+}
+
+const apply = (space: Space, batchId: string) =>
+  call(space, "POST", `/v1/import/batches/${batchId}/apply`, undefined);
+
+interface Row {
+  id: string;
+  amount: string;
+  occurred_on: string;
+  source: string;
+  status: string;
+  hidden: boolean;
+  merged_into: string | null;
+  review: string | null;
+  note: string | null;
+  version: number;
+  bank_description: string | null;
+}
+
+async function rows(householdId: string): Promise<Row[]> {
+  const { rows: found } = await db.owner.query<Row>(
+    `SELECT id, trim_scale(amount)::text AS amount, occurred_on::text AS occurred_on, source, status, hidden,
+            merged_into, review, note, version, bank_description
+       FROM transactions.transactions WHERE household_id = $1 ORDER BY source, occurred_on, id`,
+    [householdId],
+  );
+  return found;
+}
+
+/** The live (not reversed) journal entries of one transaction. */
+async function liveEntries(householdId: string, transactionId: string): Promise<number> {
+  const { rows: found } = await db.owner.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM ledger.entries e
+      WHERE e.household_id = $1 AND e.source_module = 'transactions' AND e.source_id = $2
+        AND e.reverses_entry_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM ledger.entries r WHERE r.household_id = e.household_id
+                          AND r.reverses_entry_id = e.id)`,
+    [householdId, transactionId],
+  );
+  return found[0]!.n;
+}
+beforeAll(async () => {
+  db = await setupRealModules(8);
+  spaces = householdSpaces(db);
+  audit = createAuditLog(db.databases.for("audit"));
+  keys = createSpaceKeys(db.databases.for("household"), audit, localKeyManagement());
+  files = createFileStorage({
+    db: db.databases.for("file-storage"),
+    audit,
+    keys,
+    objects: memoryObjectStorage(),
+    linkKey: linkKey(randomBytes(32)),
+    now: () => new Date(clock.now()),
+  });
+  const fx = createFxRates({ db: db.databases.for("fx-rates"), now: clock.now });
+  app = buildServer({
+    readiness: async () => ({ ready: true }),
+    api: (a) =>
+      mountApi(a, {
+        databases: db.databases,
+        entitlements: "all-enabled",
+        flags: fakeFlags(),
+        authenticate: testAuthenticate,
+        importSessions: createImportSessionsServices({
+          files,
+          audit,
+          clock,
+          newId: randomUUID,
+          parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+          apply: { transactions: importedTransactions() },
+          preview: { candidates: createImportCandidates(db.databases.for("transactions")) },
+        }),
+        transactions: createTransactionsServices({
+          accounts: accounts as AccountDirectory,
+          ledger: createLedger(db.databases.for("ledger")),
+          totals: createListTotals({ rates: officialDatedRates(fx), now: clock.now }),
+          audit,
+          clock,
+          newId: randomUUID,
+          categories: createCategoryDirectory({
+            db: db.databases.for("categories"),
+            audit,
+            newId: randomUUID,
+          }),
+          flags: { isEnabled: async () => true },
+          rates: (requests) => fx.rates(requests),
+          duplicates: createDuplicateCheck(),
+        }),
+        duplicateMatching: createDuplicateMatchingServices(
+          { candidates: createDuplicateCandidates(db.databases.for("transactions")) },
+          { importCandidates: createImportCandidates(db.databases.for("transactions")) },
+          createImportBatchDirectory(db.databases.for("import-sessions")),
+        ),
+        allowedOrigins: new Set([WEB]),
+      }),
+  });
+  await app.ready();
+});
+
+afterAll(async () => {
+  await app?.close();
+  await db?.close();
+});
+
+function importedTransactions() {
+  return createImportedTransactions(db.databases.for("transactions"), {
+    accounts,
+    ledger: createLedger(db.databases.for("ledger")),
+    audit,
+    newId: randomUUID,
+    now: clock.now,
+    merged: createImportCategoryCarry(db.databases.for("categorization")),
+    categories: createTransactionCategoryRead(db.databases.for("categorization")),
+  });
+}
+
+async function drain(householdId: string): Promise<void> {
+  for (let pass = 0; pass < 10; pass++) {
+    const worker = createWorker({ ...workerQueues(db.databases), households: async () => [householdId] });
+    try {
+      if ((await worker.tick()) === 0) return;
+      await worker.idle();
+    } finally {
+      await worker.stop();
+    }
+  }
+}
+
+/** A transaction written by the apply of a table's rows: a fingerprint and no statement behind it. */
+async function tableRow(space: Space, amount: string, date: string, fingerprint: string): Promise<string> {
+  const fileId = randomUUID();
+  await importedTransactions().write(
+    space.householdId,
+    {
+      batchId: randomUUID(),
+      attemptId: randomUUID(),
+      actorId: space.accountId,
+      accountIds: [space.eur],
+      fileIds: [fileId],
+    },
+    async (context) => {
+      await context.create([
+        {
+          fileId,
+          row: 1,
+          accountId: space.eur,
+          amount: Money.of(amount, "EUR"),
+          date,
+          description: "SYNTH TABLE ROW",
+          counterparty: null,
+          balanceAfter: null,
+          sheetFingerprint: fingerprint,
+        },
+      ]);
+      return { imported: 1 };
+    },
+  );
+  await drain(space.householdId);
+  const { rows: found } = await db.owner.query<{ id: string }>(
+    `SELECT id FROM transactions.transactions WHERE household_id = $1 AND import_file_id = $2`,
+    [space.householdId, fileId],
+  );
+  return found[0]!.id;
+}
+
+interface Proposal {
+  first: { transactionId: string };
+  second: { transactionId: string };
+  reason?: string;
+  amountDifference?: { amount: string; currency: string };
+}
+const proposals = async (space: Space, batchId?: string) => {
+  const res = await call(space, "GET", `/v1/duplicate-proposals${batchId ? `?batchId=${batchId}` : ""}`);
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json() as { items: Proposal[]; count: number };
+};
+const sidesOf = (p: Proposal) => [p.first.transactionId, p.second.transactionId].sort();
+const storedPairs = async (space: Space) =>
+  Number(
+    (
+      await db.owner.query<{ n: string }>(
+        `SELECT count(*) AS n FROM transactions.doubtful_pairs WHERE household_id = $1`,
+        [space.householdId],
+      )
+    ).rows[0]!.n,
+  );
+/** The bank's row of an apply: the imported, shown row with this amount. */
+const bankRow = async (space: Space, amount: string, notId?: string) =>
+  (await rows(space.householdId)).find(
+    (r) => r.source === "imported" && r.bank_description !== null && r.amount === amount && r.id !== notId,
+  )!;
+
+describe("IMP-04@main-flows AC12: doubtful pairs written by the apply", () => {
+  it("IMP-04@main-flows AC12: a table's −9,99 EUR and the bank's −10,99 EUR of the same day — two transactions, the pair «Сума ±1,00 €» waits in the batch's «Лишилось вирішити»", async () => {
+    const space = await newSpace();
+    const table = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().result.counts).toMatchObject({ import: 2, merge: 0 });
+
+    const bank = await bankRow(space, "-10.99");
+    expect(bank).toMatchObject({ hidden: false, merged_into: null });
+    expect(await rows(space.householdId).then((r) => r.find((x) => x.id === table))).toMatchObject({
+      hidden: false,
+      merged_into: null,
+    });
+    const listed = await proposals(space, batch.batchId);
+    expect(listed.count).toBe(1);
+    expect(sidesOf(listed.items[0]!)).toEqual([bank.id, table].sort());
+    expect(listed.items[0]).toMatchObject({ reason: "amount" });
+    expect(new Decimal(listed.items[0]!.amountDifference!.amount).abs().toFixed(2)).toBe("1.00");
+    expect(listed.items[0]!.amountDifference!.currency).toBe("EUR");
+    // The same list without the batch has it too; the books count both rows.
+    expect((await proposals(space)).count).toBe(1);
+  });
+
+  it("IMP-04@main-flows FR 7: the same amount 5 days from a table's transaction is doubtful by «date»; 2 days apart it merges and nothing is stored", async () => {
+    const space = await newSpace();
+    const far = await tableRow(space, "-25.00", "2026-04-01", "table:online-2026-04-a");
+    const near = await tableRow(space, "-30.00", "2026-04-20", "table:online-2026-04-b");
+    const batch = await parsedBatch(space, "kviten.csv", statement("06.04.2026", "-25.00", "SHOP ONLINE"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const listed = await proposals(space, batch.batchId);
+    expect(listed.items.map((i) => i.reason)).toEqual(["date"]);
+    expect(sidesOf(listed.items[0]!)).toContain(far);
+
+    const second = await parsedBatch(space, "traven.csv", statement("22.04.2026", "-30.00", "SHOP TWO"));
+    expect((await apply(space, second.batchId)).json().result.counts).toMatchObject({ merge: 1 });
+    expect((await proposals(space, second.batchId)).count).toBe(0);
+    expect((await rows(space.householdId)).find((r) => r.id === near)).toMatchObject({ hidden: true });
+    expect(await storedPairs(space)).toBe(1);
+  });
+
+  it("FIN-03@main-flows FR 5: the counter «Лишилось вирішити» is scoped by `?batchId=` — one batch's pair is not the other's", async () => {
+    const space = await newSpace();
+    await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    await tableRow(space, "-50.00", "2026-04-12", "table:gym-2026-04");
+    const one = await parsedBatch(space, "a.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    const two = await parsedBatch(space, "b.csv", statement("12.04.2026", "-52.00", "GYM"));
+    expect((await apply(space, one.batchId)).statusCode).toBe(200);
+    expect((await apply(space, two.batchId)).statusCode).toBe(200);
+    expect((await proposals(space, one.batchId)).count).toBe(1);
+    expect((await proposals(space, two.batchId)).count).toBe(1);
+    expect((await proposals(space)).count).toBe(2);
+    expect(await storedPairs(space)).toBe(2);
+  });
+
+  it("FIN-03@main-flows FR 5: a batch of another space or an unknown one is «not found» (404), a scoped member too; the other space's pairs are not listed", async () => {
+    const mine = await newSpace();
+    const theirs = await newSpace();
+    await tableRow(theirs, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const batch = await parsedBatch(theirs, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    expect((await apply(theirs, batch.batchId)).statusCode).toBe(200);
+    expect((await call(mine, "GET", `/v1/duplicate-proposals?batchId=${batch.batchId}`)).statusCode).toBe(
+      404,
+    );
+    expect((await call(mine, "GET", `/v1/duplicate-proposals?batchId=${randomUUID()}`)).statusCode).toBe(404);
+    expect((await proposals(mine)).count).toBe(0);
+    expect(
+      (
+        await call(theirs, "GET", `/v1/duplicate-proposals?batchId=${batch.batchId}`, undefined, {
+          role: "editor",
+          scoped: true,
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect((await proposals(theirs, batch.batchId)).count).toBe(1);
+  });
+
+  it("IMP-04@main-flows AC12: «Обидві» — «Не дубль» on a pair with two amounts closes it in the batch and in the whole list; asked again it changes nothing", async () => {
+    const space = await newSpace();
+    const table = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const bank = await bankRow(space, "-10.99", table);
+    for (const attempt of [1, 2]) {
+      const closed = await call(space, "POST", `/v1/transactions/${table}/not-duplicate`, {
+        counterpartId: bank.id,
+      });
+      expect(closed.statusCode, `attempt ${attempt}: ${closed.body}`).toBe(200);
+    }
+    expect((await proposals(space, batch.batchId)).count).toBe(0);
+    expect((await proposals(space)).count).toBe(0);
+    // Both stay shown: «Обидві» hides nothing.
+    const all = await rows(space.householdId);
+    expect(all.filter((r) => r.id === table || r.id === bank.id).map((r) => r.hidden)).toEqual([
+      false,
+      false,
+    ]);
+  });
+
+  it("IMP-04@main-flows FR 7: «Не дубль» still refuses two transactions of different amounts when no import stored the pair", async () => {
+    const space = await newSpace();
+    const a = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const b = await tableRow(space, "-10.99", "2026-04-05", "table:spotify-2026-05");
+    const res = await call(space, "POST", `/v1/transactions/${a}/not-duplicate`, { counterpartId: b });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("IMP-04@main-flows FR 7: «Одну» — the merge of a pair of one amount closes the pair: one side is hidden, the list is empty", async () => {
+    const space = await newSpace();
+    const table = await tableRow(space, "-25.00", "2026-04-01", "table:online-2026-04-a");
+    const batch = await parsedBatch(space, "kviten.csv", statement("06.04.2026", "-25.00", "SHOP ONLINE"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const bank = await bankRow(space, "-25", table);
+    const merged = await call(space, "POST", `/v1/transactions/${bank.id}/merge`, { duplicateId: table });
+    expect(merged.statusCode, `${table} ${bank.id} ${merged.body}`).toBe(200);
+    expect((await proposals(space, batch.batchId)).count).toBe(0);
+    expect((await rows(space.householdId)).find((r) => r.id === table)).toMatchObject({
+      hidden: true,
+      merged_into: bank.id,
+    });
+  });
+
+  it("IMP-04@main-flows AC12, IMP-16@main-flows FR 3: rolling the batch back takes its doubtful pairs out of the list; the table's transaction stays shown", async () => {
+    const space = await newSpace();
+    const table = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    expect((await proposals(space, batch.batchId)).count).toBe(1);
+    const back = await call(space, "POST", `/v1/import/batches/${batch.batchId}/rollback`, {});
+    expect(back.statusCode, back.body).toBe(200);
+    expect((await proposals(space, batch.batchId)).count).toBe(0);
+    expect((await proposals(space)).count).toBe(0);
+    expect((await rows(space.householdId)).find((r) => r.id === table)).toMatchObject({ hidden: false });
+  });
+
+  it("IMP-04@main-flows AC12: two applies of one batch at once store the pair once and the bank's row counts once in the ledger", async () => {
+    const space = await newSpace();
+    const table = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const ledger = createLedger(db.databases.for("ledger"));
+    const balance = async () =>
+      new Decimal(
+        (await ledger.balanceAt(space.householdId, space.ledgerAccountId, "2026-12-31")).toDecimalString(),
+      );
+    const before = await balance();
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    const both = await Promise.all([apply(space, batch.batchId), apply(space, batch.batchId)]);
+    expect(both.map((r) => r.statusCode).sort()).toEqual([200, 200]);
+    expect(await storedPairs(space)).toBe(1);
+    expect((await proposals(space, batch.batchId)).count).toBe(1);
+    const bank = await bankRow(space, "-10.99", table);
+    expect(await liveEntries(space.householdId, bank.id)).toBe(1);
+    // The ledger balance, not a row sum: it moved once by the statement (its −10,99 row and the +10,00 row of the helper) — twice would be −1,98.
+    expect((await balance()).minus(before).toFixed(2)).toBe("-0.99");
+  });
+});
+
+/** A statement of several rows (the figures agree: opening 1 000,00 EUR, the closing balance as the rows say). */
+function rowsFile(lines: readonly { date: string; amount: string; description: string }[]): Buffer {
+  const closing = lines.reduce((sum, l) => sum.plus(l.amount), new Decimal("1000.00"));
+  return text([
+    "Вхідний залишок:;1000.00 EUR",
+    "Дата;Сума;Опис",
+    ...lines.map((l) => `${l.date};${l.amount};${l.description}`),
+    `Кінцевий залишок:;${closing.toFixed(2)} EUR`,
+  ]);
+}
+
+describe("G5 part 3 the criteria that hold on the code of parts 1–2", () => {
+  it("IMP-04@main-flows AC3: two equal rows «Кава −3,20 EUR» of one day — a warning «повтор у файлі» (2) in the review that is no error and does not block «Застосувати»; two transactions result", async () => {
+    const space = await newSpace();
+    const row = { date: "04.05.2026", amount: "-3.20", description: "Кава" };
+    const batch = await parsedBatch(
+      space,
+      "kava.csv",
+      rowsFile([row, row, { date: "20.05.2026", amount: "-1.00", description: "Інше" }]),
+    );
+    const fileId = batch.fileIds[0]!;
+    const review = await call(space, "GET", `/v1/import/batches/${batch.batchId}/files/${fileId}/review`);
+    expect(review.statusCode, review.body).toBe(200);
+    expect(review.json().counts.states.error).toBe(0);
+    const preview = await call(
+      space,
+      "GET",
+      `/v1/import/batches/${batch.batchId}/files/${fileId}/duplicates`,
+    );
+    expect(preview.statusCode, preview.body).toBe(200);
+    expect(preview.json().items).toMatchObject([{ kind: "repeat", occurrence: 2, transactionIds: [] }]);
+
+    const res = await apply(space, batch.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().result.counts).toMatchObject({ import: 2, repeat: 1 });
+    const made = (await rows(space.householdId)).filter((r) => r.amount === "-3.2");
+    expect(made).toHaveLength(2);
+    expect(made.every((r) => !r.hidden)).toBe(true);
+  });
+
+  it("IMP-18@main-flows AC1: a table row merged on apply with the bank's row is «без змін» when the same table is imported again — found by the fingerprint, which the bank's row carries; nothing is created", async () => {
+    const space = await newSpace();
+    const sheet = {
+      accountId: space.eur,
+      date: "2026-04-03",
+      amount: Money.of("-65.00", "EUR"),
+      description: "Кава",
+      category: "Їжа",
+    };
+    const print = fingerprintRows([sheet])[0]!;
+    const table = await tableRow(space, "-65.00", "2026-04-03", print);
+    const batch = await parsedBatch(
+      space,
+      "kava.csv",
+      rowsFile([{ date: "05.04.2026", amount: "-65.00", description: "AROMA KAVA" }]),
+    );
+    expect((await apply(space, batch.batchId)).json().result.counts).toMatchObject({ merge: 1 });
+    const bank = await bankRow(space, "-65", table);
+    const all = await rows(space.householdId);
+    // Both twins: the table's side is hidden under the bank's, which carries the fingerprint.
+    expect(all.find((r) => r.id === table)).toMatchObject({ hidden: true, merged_into: bank.id });
+    const count = all.length;
+
+    const again = await call(space, "POST", "/v1/import/sheet-comparison", {
+      accountId: space.eur,
+      rows: [
+        {
+          row: 1,
+          date: sheet.date,
+          amount: { amount: "-65.00", currency: "EUR" },
+          description: "Кава",
+          category: "Їжа",
+        },
+      ],
+    });
+    expect(again.statusCode, again.body).toBe(200);
+    expect(again.json().rows).toEqual([{ row: 1, kind: "unchanged", of: bank.id }]);
+    expect(again.json().counts).toMatchObject({ unchanged: 1, new: 0, changed: 0 });
+    expect((await rows(space.householdId)).length).toBe(count);
+  });
+});

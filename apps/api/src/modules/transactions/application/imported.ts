@@ -112,6 +112,25 @@ export interface ImportedRowInput {
    * `ImportCreated.unlinked`.
    */
   readonly ifUnlinked?: "write" | "skip";
+  /**
+   * IMP-04@main-flows FR 7, AC12 (0025_doubtful_pairs.sql): the transactions of the account this row is a doubtful pair
+   * with — a date beyond ±3 days, another amount, a refund, a transfer, several candidates. The row is written as a
+   * transaction of its own beside them and each pair is stored for the person's decision (at most `DOUBTFUL_PER_ROW`).
+   * A transaction that is hidden, merged, or not in the account when the row is written is not stored.
+   */
+  readonly doubtful?: readonly DoubtfulLink[];
+}
+
+/** The most doubtful pairs stored for one row. */
+export const DOUBTFUL_PER_ROW = 10;
+
+export const DOUBT_REASONS = ["date", "amount", "ambiguous", "refund", "transfer"] as const;
+export type DoubtReason = (typeof DOUBT_REASONS)[number];
+
+/** A transaction a new row is a doubtful pair with, and why. */
+export interface DoubtfulLink {
+  readonly with: string;
+  readonly reason: DoubtReason;
 }
 
 /** What `ImportPlanContext.create` did beyond writing each row once. */
@@ -281,6 +300,21 @@ export interface ImportWriteTx {
   lockAccounts(householdId: string, accountIds: readonly string[]): Promise<void>;
   /** The row unless the batch's file row is written already (then null). */
   insertImported(householdId: string, row: ImportedRow): Promise<StoredTransaction | null>;
+  /**
+   * IMP-04@main-flows AC12: stores the doubtful pair of the new row `newId` with `link.with` (one shown transaction of
+   * `accountId`, not merged; otherwise nothing is stored). The amount difference of an `amount` pair is read from the two
+   * rows (the second's minus the first's, in the order of their ids). True when stored.
+   */
+  insertDoubtful(
+    householdId: string,
+    pair: {
+      readonly newId: string;
+      readonly otherId: string;
+      readonly accountId: string;
+      readonly reason: DoubtReason;
+      readonly batchId: string;
+    },
+  ): Promise<boolean>;
   /** IMP-04 FR 5, FR 6: the other transaction of a link, locked until the transaction ends (as a merge locks it). */
   lock(householdId: string, id: string): Promise<StoredTransaction | null>;
   /** The transaction as it is now (read after its lock, in this transaction). */
@@ -673,6 +707,18 @@ export async function writeImport(
       // Written already by this batch (the unique key): never twice.
       if (!row) continue;
       created += 1;
+      // IMP-04@main-flows AC12: the doubtful pairs of the new row, stored for the decision; written in this transaction.
+      for (const link of (r.doubtful ?? []).slice(0, DOUBTFUL_PER_ROW)) {
+        if (!DOUBT_REASONS.includes(link.reason) || link.with.toLowerCase() === row.id.toLowerCase())
+          continue;
+        await tx.insertDoubtful(householdId, {
+          newId: row.id,
+          otherId: link.with,
+          accountId: account.accountId,
+          reason: link.reason,
+          batchId: input.batchId,
+        });
+      }
       if (manual) {
         // FR 5: «Злиття» — the manual one hidden, merged into the bank's row; its own event reversed first, so the
         // operation never counts twice (the hand-offs run in order). «Роз'єднати» gives it back.

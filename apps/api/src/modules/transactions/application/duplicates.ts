@@ -240,7 +240,12 @@ export async function dismissDuplicate(
     const [current, counterpart] = await lockBoth(tx, householdId, id, counterpartId);
     if (!current) return { kind: "not-found" };
     if (!counterpart) return { kind: "invalid", issues: [{ field: "counterpartId", issue: "not_found" }] };
-    const issues = dismissIssues(current, counterpart);
+    const [first, second] = dismissalPair(id, counterpartId);
+    // IMP-04@main-flows AC12: a pair an import stored as doubtful may differ in amount — «Обидві» is the person's answer.
+    const stored = await tx.hasDoubtful(householdId, first, second);
+    const issues = dismissIssues(current, counterpart).filter(
+      (i) => !(stored && i.issue === "amount_mismatch"),
+    );
     for (const [field, side] of [
       ["transactionId", current],
       ["counterpartId", counterpart],
@@ -248,7 +253,6 @@ export async function dismissDuplicate(
       if (side.mergedInto !== null) issues.push({ field, issue: "merged" });
     if (issues.length > 0) return { kind: "invalid", issues };
     if (await anyClosed(deps, tx, householdId, [current])) return { kind: "closed" };
-    const [first, second] = dismissalPair(id, counterpartId);
     if (!(await tx.insertDismissal(householdId, first, second)))
       return { kind: "ok", transaction: current, handOffs: [] };
     const row = await tx.update(householdId, { ...current, version: current.version + 1 });

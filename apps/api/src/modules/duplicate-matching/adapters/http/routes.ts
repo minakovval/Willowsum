@@ -48,7 +48,16 @@ export const listDuplicatesRoute = defineRoute({
     description:
       "The pairs, newest first; «Об'єднати» is POST /v1/transactions/{first}/merge with the second as the duplicate, «Не дубль» POST /v1/transactions/{first}/not-duplicate",
     schema: z.object({
-      items: z.array(z.object({ first: sideSchema, second: sideSchema })),
+      items: z.array(
+        z.object({
+          first: sideSchema,
+          second: sideSchema,
+          /** IMP-04@main-flows AC12: an import stored the pair as doubtful — why (the sides' amounts may differ). */
+          reason: z.enum(["date", "amount", "ambiguous", "refund", "transfer"]).optional(),
+          /** `amount`: the second's amount minus the first's. */
+          amountDifference: z.object({ amount: z.string(), currency: z.string() }).optional(),
+        }),
+      ),
       count: z.number().int(),
       /** The search looked at its most pairs; older ones come once these are decided. */
       more: z.boolean(),
@@ -60,10 +69,22 @@ export const listDuplicatesRoute = defineRoute({
   },
   handler: async ({ query }, ctx) => {
     if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
-    const { deps } = duplicateMatchingServices(ctx);
+    const { deps, batches } = duplicateMatchingServices(ctx);
+    // FIN-03@main-flows FR 5: a batch of another space is «not found», like one that does not exist.
+    if (query.batchId && batches && !(await batches.known(ctx.principal.householdId, query.batchId)))
+      throw new ApiProblem("NOT_FOUND");
     const { pairs, more } = await listDuplicates(deps, ctx.principal.householdId, query.batchId);
     return {
-      items: pairs.map((p) => ({ first: side(p.first), second: side(p.second) })),
+      items: pairs.map((p) => ({
+        first: side(p.first),
+        second: side(p.second),
+        ...(p.doubt
+          ? {
+              reason: p.doubt.reason,
+              ...(p.doubt.amountDifference ? { amountDifference: p.doubt.amountDifference.toJSON() } : {}),
+            }
+          : {}),
+      })),
       count: pairs.length,
       more,
     };

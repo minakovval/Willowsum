@@ -33,6 +33,7 @@ IMP-04@PoC a) (хвиля 2, рядок 43): п. 1–6 — план партії
 
 `index.ts`:
 
+- IMP-04@main-flows AC12 (G5, частина 3): `planImport` додає до результатів `import`/`repeat`/`possible-duplicate` поле `doubtful` (`withDoubts` у `domain/doubtful.ts`: `pairSides` над рядками виписки і наявними транзакціями лише з таблиці чи ручними; поради, без помилки на завеликому вікні); `GET /v1/duplicate-proposals?batchId=` відповідає 404 на чужу чи невідому партію (`batches.known`, `createImportBatchDirectory`) і віддає `reason`/`amountDifference`.
 - `duplicateMatchingModule` — опис модуля з маршрутом `GET /v1/duplicate-proposals` (`listDuplicateProposals`, дозвіл
   `household.data.read`, прапорець випуску і ключ функції `transactions.duplicates`; учасник з областю — 404): `items`
   (новіші спочатку; `first` — раніша, `second` — `transactionId`, `accountId`, `amount` зі знаком, `date`), `count`, `more`

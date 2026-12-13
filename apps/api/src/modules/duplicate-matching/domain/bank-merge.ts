@@ -1,5 +1,5 @@
 import { Decimal, type Money } from "@willowsum/domain-kernel";
-import { PlanTooLargeError } from "./import-plan.ts";
+import { PlanTooLargeError, type DoubtReason } from "./import-plan.ts";
 import { MATCH_WINDOW_DAYS } from "./matching.ts";
 
 /**
@@ -43,7 +43,7 @@ export interface MergeSide {
   readonly incoming?: boolean;
 }
 
-export type DoubtReason = "date" | "amount" | "ambiguous" | "refund" | "transfer";
+export type { DoubtReason };
 
 export interface MergePair {
   readonly first: string;
