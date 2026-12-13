@@ -51,6 +51,8 @@ export const reportSchema = z.object({
   skipped: z.object({
     /** «Пропущено: ручні зміни (N)»: the category set by hand stays (FR 9; the rule's tags still apply). */
     manual: z.number().int(),
+    /** «Пропущено: з файлу (N)» (BUD-14@main-flows п. 8): the category taken from the user's table stays. */
+    file: z.number().int(),
     /** Already as the rule sets it. */
     unchanged: z.number().int(),
     /** Gone, hidden, split, merged or a side of a transfer by now, or the rule deleted meanwhile. */
@@ -88,7 +90,12 @@ const presentFields = (r: RunReport) => ({
   count: r.run.count,
   processed: r.counts.processed,
   changed: r.counts.changed,
-  skipped: { manual: r.counts.manual, unchanged: r.counts.unchanged, unavailable: r.counts.unavailable },
+  skipped: {
+    manual: r.counts.manual,
+    file: r.counts.file,
+    unchanged: r.counts.unchanged,
+    unavailable: r.counts.unavailable,
+  },
   truncated: r.run.truncated,
   undo: {
     available: r.undo.available,

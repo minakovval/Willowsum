@@ -25330,6 +25330,11 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "file": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "unchanged": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -25343,6 +25348,7 @@
                       },
                       "required": [
                         "manual",
+                        "file",
                         "unchanged",
                         "unavailable"
                       ],
@@ -25615,6 +25621,11 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "file": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "unchanged": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -25628,6 +25639,7 @@
                       },
                       "required": [
                         "manual",
+                        "file",
                         "unchanged",
                         "unavailable"
                       ],
@@ -27322,6 +27334,11 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "file": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
                                 "unchanged": {
                                   "type": "integer",
                                   "minimum": -9007199254740991,
@@ -27335,6 +27352,7 @@
                               },
                               "required": [
                                 "manual",
+                                "file",
                                 "unchanged",
                                 "unavailable"
                               ],
@@ -28215,6 +28233,11 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "file": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
                               "unchanged": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -28228,6 +28251,7 @@
                             },
                             "required": [
                               "manual",
+                              "file",
                               "unchanged",
                               "unavailable"
                             ],
@@ -28501,6 +28525,11 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "file": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "unchanged": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -28514,6 +28543,7 @@
                       },
                       "required": [
                         "manual",
+                        "file",
                         "unchanged",
                         "unavailable"
                       ],
@@ -28792,6 +28822,11 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "file": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "unchanged": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -28805,6 +28840,7 @@
                       },
                       "required": [
                         "manual",
+                        "file",
                         "unchanged",
                         "unavailable"
                       ],
@@ -30030,6 +30066,11 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "file": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "unchanged": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -30043,6 +30084,7 @@
                       },
                       "required": [
                         "manual",
+                        "file",
                         "unchanged",
                         "unavailable"
                       ],
@@ -34015,6 +34057,11 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "file": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
                         "unchanged": {
                           "type": "integer",
                           "minimum": -9007199254740991,
@@ -34028,6 +34075,7 @@
                       },
                       "required": [
                         "manual",
+                        "file",
                         "unchanged",
                         "unavailable"
                       ],
@@ -91879,6 +91927,7 @@
                       "type": "string",
                       "enum": [
                         "manual",
+                        "file",
                         "rule",
                         "merchant",
                         "bank",
@@ -92113,6 +92162,7 @@
                       "type": "string",
                       "enum": [
                         "manual",
+                        "file",
                         "rule",
                         "merchant",
                         "bank",

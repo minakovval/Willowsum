@@ -710,6 +710,7 @@ export const en: Messages = {
   "txDetail.unsplit": "Merge back",
   "txDetail.similar": "Similar transactions",
   "txDetail.source.manual": "set by hand",
+  "txDetail.source.file": "from your file",
   "txDetail.source.rule": "by rule",
   "txDetail.source.merchant": "as before",
   "txDetail.source.bank": "from the bank",

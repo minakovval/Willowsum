@@ -12741,6 +12741,7 @@ export interface operations {
                         id: string;
                         processed: number;
                         skipped: {
+                            file: number;
                             manual: number;
                             unavailable: number;
                             unchanged: number;
@@ -12866,6 +12867,7 @@ export interface operations {
                         id: string;
                         processed: number;
                         skipped: {
+                            file: number;
                             manual: number;
                             unavailable: number;
                             unchanged: number;
@@ -13506,6 +13508,7 @@ export interface operations {
                             /** Format: uuid */
                             ruleId: string;
                             skipped: {
+                                file: number;
                                 manual: number;
                                 unavailable: number;
                                 unchanged: number;
@@ -13926,6 +13929,7 @@ export interface operations {
                             /** Format: uuid */
                             ruleId: string;
                             skipped: {
+                                file: number;
                                 manual: number;
                                 unavailable: number;
                                 unchanged: number;
@@ -14050,6 +14054,7 @@ export interface operations {
                         /** Format: uuid */
                         ruleId: string;
                         skipped: {
+                            file: number;
                             manual: number;
                             unavailable: number;
                             unchanged: number;
@@ -14177,6 +14182,7 @@ export interface operations {
                         /** Format: uuid */
                         ruleId: string;
                         skipped: {
+                            file: number;
                             manual: number;
                             unavailable: number;
                             unchanged: number;
@@ -15144,6 +15150,7 @@ export interface operations {
                         /** Format: uuid */
                         ruleId: string;
                         skipped: {
+                            file: number;
                             manual: number;
                             unavailable: number;
                             unchanged: number;
@@ -15423,6 +15430,7 @@ export interface operations {
                         id: string;
                         processed: number;
                         skipped: {
+                            file: number;
                             manual: number;
                             unavailable: number;
                             unchanged: number;
@@ -37920,7 +37928,7 @@ export interface operations {
                             position: number;
                         };
                         /** @enum {string} */
-                        source: "manual" | "rule" | "merchant" | "bank" | "dictionary" | "none";
+                        source: "manual" | "file" | "rule" | "merchant" | "bank" | "dictionary" | "none";
                         /** Format: uuid */
                         transactionId: string;
                     };
@@ -38038,7 +38046,7 @@ export interface operations {
                             position: number;
                         };
                         /** @enum {string} */
-                        source: "manual" | "rule" | "merchant" | "bank" | "dictionary" | "none";
+                        source: "manual" | "file" | "rule" | "merchant" | "bank" | "dictionary" | "none";
                         /** Format: uuid */
                         transactionId: string;
                     };

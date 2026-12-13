@@ -67,6 +67,7 @@ import "./transactionDetail.css";
 
 const SOURCE_KEYS: Readonly<Record<Exclude<CategorySource, "none">, MessageKey>> = {
   manual: "txDetail.source.manual",
+  file: "txDetail.source.file",
   rule: "txDetail.source.rule",
   merchant: "txDetail.source.merchant",
   bank: "txDetail.source.bank",

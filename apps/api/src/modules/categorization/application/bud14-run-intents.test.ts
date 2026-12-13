@@ -34,6 +34,7 @@ function fakeRuns(run: RunRow, items: Stored[]) {
       processed: items.filter((i) => i.result !== "pending").length,
       changed: items.filter((i) => i.result === "changed").length,
       manual: 0,
+      file: 0,
       unchanged: items.filter((i) => i.result === "unchanged").length,
       unavailable: items.filter((i) => i.result === "unavailable").length,
       undoPending: items.filter((i) => i.undo === "pending").length,

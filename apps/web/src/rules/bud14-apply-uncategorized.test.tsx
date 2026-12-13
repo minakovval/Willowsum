@@ -59,7 +59,7 @@ const run = (over: Partial<Run> = {}): Run => ({
   count: 1,
   processed: 1,
   changed: 1,
-  skipped: { manual: 0, unavailable: 0, unchanged: 0 },
+  skipped: { manual: 0, file: 0, unavailable: 0, unchanged: 0 },
   truncated: false,
   undo: { available: true, until: "2026-12-08T10:00:00Z", restored: 0, notRestored: 0 },
   createdAt: "2026-12-01T10:00:00Z",

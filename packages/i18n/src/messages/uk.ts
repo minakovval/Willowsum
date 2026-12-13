@@ -707,6 +707,7 @@ export const uk = {
   "txDetail.unsplit": "Об’єднати назад",
   "txDetail.similar": "Схожі транзакції",
   "txDetail.source.manual": "вручну",
+  "txDetail.source.file": "з файлу",
   "txDetail.source.rule": "за правилом",
   "txDetail.source.merchant": "як раніше",
   "txDetail.source.bank": "від банку",
