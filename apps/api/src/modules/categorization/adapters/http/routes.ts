@@ -40,7 +40,7 @@ const categorySchema = z.object({
    * FR 4: «вручну» (`manual`), «за правилом» (`rule`), «як раніше» (`merchant`), «з банку» (`bank`), «за словником»
    * (`dictionary`), «немає» (`none` — «Без категорії»).
    */
-  source: z.enum(CATEGORY_SOURCES),
+  source: z.enum(CATEGORY_SOURCES).meta({ "x-extensible-enum": true }),
   /**
    * BUD-14 FR 8, FR 13: «за правилом №…» — the rule that set the category (`source` «rule») and its place in the order
    * now; absent — no rule (or it is no longer there).
