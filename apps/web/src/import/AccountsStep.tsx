@@ -1,0 +1,334 @@
+import { formatDate, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
+import {
+  AmountField,
+  Banner,
+  Button,
+  EmptyState,
+  ErrorState,
+  Select,
+  Skeleton,
+  Stepper,
+  Table,
+  WizardBar,
+  buildStepRow,
+  type TableRow,
+} from "@willowsum/ui";
+import { hrefFor } from "../routing/useHashPath.ts";
+import { importPath } from "../routing/routes.ts";
+import type { AccountItem } from "./api.ts";
+import {
+  createdCount,
+  hasTarget,
+  lackingCount,
+  rowId,
+  targetsOf,
+  type Action,
+  type Shown,
+} from "./accountsModel.ts";
+import { useAccountsStep } from "./useAccountsStep.ts";
+import "./import.css";
+
+const SOURCE = {
+  column: "importAccounts.source.column",
+  sheet: "importAccounts.source.sheet",
+  block: "importAccounts.source.block",
+  statement: "importAccounts.source.statement",
+} as const satisfies Record<string, MessageKey>;
+
+const ACTIONS: readonly Action[] = ["create", "existing", "merge", "skip"];
+const ACTION_LABEL = {
+  create: "importAccounts.action.create",
+  existing: "importAccounts.action.existing",
+  merge: "importAccounts.action.merge",
+  skip: "importAccounts.action.skip",
+} as const satisfies Record<Action, MessageKey>;
+
+/** The name of an open account in the list, with the marks of a credit card and of a credit (FR 6). */
+function accountLabel(a: AccountItem, t: (k: MessageKey) => string): string {
+  const mark =
+    a.kind === "credit-card"
+      ? t("importAccounts.mark.creditCard")
+      : a.kind === "loan"
+        ? t("importAccounts.mark.loan")
+        : "";
+  return [a.name, a.number?.masked, mark].filter(Boolean).join(" · ");
+}
+
+/**
+ * IMP-08@main-flows FR 6–8 (G14 parts 1–2; canvas «Рахунки», v2 board of Q-073): the step «Рахунки» — one table of the
+ * accounts of all files of the batch, in CMP-26's «рішення» column: «Створити рахунок», «Це мій наявний», «Додати до
+ * іншого…», «Пропустити». The answers go to the decisions API; nothing is made before «Застосувати». Part 2:
+ * the bank and card of a statement's account, the balance for today of an account to be made (one field per currency,
+ * the file's closing balance offered), «без залишку: N». The split of a re-issued card is part 3 (#1640).
+ */
+export function AccountsStep({ batchId }: { batchId: string }) {
+  const { t, locale } = useI18n();
+  const step = useAccountsStep(batchId);
+  const { view, shown, existing, choices, block } = step;
+
+  const row = buildStepRow([
+    { id: "files", label: t("import.step.files"), exists: true },
+    { id: "accounts", label: t("import.step.accounts"), exists: true },
+    { id: "categories", label: t("import.step.categories"), exists: false },
+    { id: "review", label: t("import.step.review"), exists: true },
+    { id: "result", label: t("import.step.result"), exists: true },
+  ]);
+  const head = (
+    <Stepper
+      size="page"
+      steps={row.map((r) => ({
+        label: r.label,
+        state:
+          r.id === "files"
+            ? ("done" as const)
+            : r.id === "accounts"
+              ? ("current" as const)
+              : ("unavailable" as const),
+      }))}
+      label={t("import.steps.label")}
+      onSelect={(i) => {
+        if (i === 0) window.location.assign(hrefFor(importPath(batchId)));
+      }}
+    />
+  );
+  const back = () => window.location.assign(hrefFor(importPath(batchId)));
+
+  if (view.kind === "loading")
+    return (
+      <div className="imp" aria-busy="true">
+        {head}
+        <Skeleton variant="row" lines={3} />
+      </div>
+    );
+  if (view.kind === "missing")
+    return (
+      <div className="imp">
+        {head}
+        <EmptyState
+          icon="upload"
+          title={t("import.notFound.title")}
+          text={t("import.notFound.text")}
+          primary={{ label: t("import.notFound.action"), href: hrefFor("/import") }}
+        />
+      </div>
+    );
+  if (view.kind === "error")
+    return (
+      <div className="imp">
+        {head}
+        <ErrorState
+          text={t(view.where === "accounts" ? "import.error.accounts" : "importAccounts.error.rows")}
+          code={view.failure.supportId}
+          onRetry={step.reload}
+        />
+      </div>
+    );
+
+  const accountOptions = existing.map((a) => ({ value: a.id, label: accountLabel(a, t) }));
+  const made = createdCount(shown);
+  const lacking = lackingCount(shown);
+  const blocked = step.waiting.length > 0 || step.unresolved > 0;
+  const reason = step.waiting.length > 0 ? t("importAccounts.next.confirm") : t("importAccounts.next.choose");
+
+  const tableRows: TableRow[] = shown.map((s: Shown) => {
+    const r = s.row;
+    const id = s.id;
+    const choice = choices.get(id) ?? s.choice;
+    const canMerge = hasTarget(r, step.rows, choices);
+    const targets = choice.action === "merge" ? targetsOf(r, step.rows, choices) : [];
+    const name = r.name ?? t("importAccounts.unnamed");
+    // AC30: the bank and the card of the statement's one account are data of the row.
+    const fact = r.parts[0]!.key === null ? step.facts.get(r.parts[0]!.fileId) : undefined;
+    const sourceLine = [
+      `${t(SOURCE[r.source])}${r.currency ? ` · ${r.currency}` : ""}`,
+      fact?.bank ?? "",
+      fact?.card ? t("importAccounts.card", { tail: fact.card }) : "",
+      // FR 8: where the offered balance comes from, while it is the one in the field.
+      choice.action === "create" &&
+      r.suggestedBalance &&
+      choice.balances?.[r.suggestedBalance.currency] === r.suggestedBalance.amount
+        ? t("importAccounts.balance.fromFile", { date: formatDate(locale, r.suggestedBalance.date) })
+        : "",
+      s.also.length > 0 ? t("importAccounts.also", { names: s.also.join(", ") }) : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const period = s.period
+      ? `${formatDate(locale, s.period.from)} – ${formatDate(locale, s.period.to)}`
+      : "";
+    return {
+      id,
+      label: name,
+      cells: {
+        account: (
+          <span className="imp-acc-name">
+            <strong>{name}</strong>
+            <span className="imp-note">{sourceLine}</span>
+          </span>
+        ),
+        count: (
+          <span className="imp-acc-count">
+            <span>{s.rowCount === null ? "—" : formatNumber(locale, String(s.rowCount))}</span>
+            {period ? <span className="imp-note">{period}</span> : null}
+          </span>
+        ),
+        decision: (
+          <span className="imp-acc-decision">
+            <Select
+              size="cell"
+              labelHidden
+              label={t("importAccounts.decision.label", { name })}
+              value={choice.action}
+              options={ACTIONS.map((a) => ({
+                value: a,
+                label: t(ACTION_LABEL[a]),
+                disabled: (a === "create" && block !== null) || (a === "merge" && !canMerge),
+              }))}
+              onChange={(v) => {
+                const action = v as Action;
+                step.choose(id, { action });
+              }}
+            />
+            {choice.action === "existing" ? (
+              <Select
+                size="cell"
+                labelHidden
+                label={t("importAccounts.existing.label", { name })}
+                value={choice.accountId ?? ""}
+                placeholder={t("importAccounts.existing.placeholder")}
+                options={accountOptions}
+                onChange={(v) => step.choose(id, { action: "existing", accountId: v })}
+              />
+            ) : null}
+            {choice.action === "merge" ? (
+              <Select
+                size="cell"
+                labelHidden
+                label={t("importAccounts.merge.label", { name })}
+                value={choice.into ?? ""}
+                placeholder={t("importAccounts.merge.placeholder")}
+                options={targets.map((x) => ({
+                  value: rowId(x),
+                  label: x.name ?? t("importAccounts.unnamed"),
+                }))}
+                onChange={(v) => {
+                  const target = targets.find((x) => rowId(x) === v);
+                  step.choose(
+                    id,
+                    { action: "merge", into: v },
+                    {
+                      id,
+                      name,
+                      target: target?.name ?? t("importAccounts.unnamed"),
+                    },
+                  );
+                }}
+              />
+            ) : null}
+            {choice.action === "create"
+              ? s.currencies.map((cur) => (
+                  <AmountField
+                    key={cur}
+                    size="cell"
+                    labelHidden
+                    label={t("importAccounts.balance.label", { name, currency: cur })}
+                    currency={cur}
+                    value={choice.balances?.[cur] ?? null}
+                    placeholder={t("importAccounts.balance.placeholder")}
+                    onChange={(v, problem) => {
+                      if (problem === null) step.setBalance(id, cur, v);
+                    }}
+                    onBlur={() => step.commitBalance(id)}
+                  />
+                ))
+              : null}
+            {choice.action === "create" && s.currencies.length > 1 ? (
+              <span className="imp-note">
+                {t("importAccounts.balance.multi", { currencies: s.currencies.join(", ") })}
+              </span>
+            ) : null}
+          </span>
+        ),
+      },
+    };
+  });
+
+  return (
+    <div className="imp imp-accounts">
+      {head}
+      <h2 className="imp-title">{t("importAccounts.title")}</h2>
+      <p className="imp-intro">{t("importAccounts.intro", { count: shown.length })}</p>
+
+      {block ? (
+        <Banner
+          tone="warning"
+          inline
+          title={t(
+            block === "forbidden"
+              ? "importAccounts.blocked.forbidden.title"
+              : "importAccounts.blocked.plan.title",
+          )}
+          text={t(
+            block === "forbidden"
+              ? "importAccounts.blocked.forbidden.text"
+              : "importAccounts.blocked.plan.text",
+          )}
+        />
+      ) : null}
+      {step.saveFailed ? <Banner tone="error" inline title={t("importAccounts.saveFailed")} /> : null}
+      {step.waiting.length > 0 ? (
+        <Banner
+          tone="info"
+          inline
+          title={t("importAccounts.confirm.title")}
+          text={t("importAccounts.confirm.text")}
+          action={{ label: t("importAccounts.confirm.action"), onAction: () => void step.confirm() }}
+        />
+      ) : null}
+
+      <Table
+        caption={t("importAccounts.table")}
+        columns={[
+          { key: "account", label: t("importAccounts.col.account"), width: "36%" },
+          { key: "count", label: t("importAccounts.col.count"), width: "28%" },
+          { key: "decision", label: t("importAccounts.col.decision"), type: "decision", width: "36%" },
+        ]}
+        rows={tableRows}
+        state={tableRows.length === 0 ? "empty" : "ready"}
+        empty={<p className="imp-note">{t("importAccounts.empty")}</p>}
+      />
+
+      {step.undo ? (
+        <p className="imp-note" role="status">
+          {t("importAccounts.undo.text", { name: step.undo.name, target: step.undo.target })}{" "}
+          <Button
+            label={t("importAccounts.undo.action")}
+            variant="quiet"
+            onClick={() => step.undoMerge(step.undo!.id)}
+          />
+        </p>
+      ) : null}
+      <p className="imp-note">{t("importAccounts.transfers")}</p>
+
+      <WizardBar
+        onBack={back}
+        status={
+          made === 0
+            ? t("importAccounts.status.none")
+            : lacking === 0
+              ? t("importAccounts.status", { count: formatNumber(locale, String(made)) })
+              : t("importAccounts.status.lacking", {
+                  count: formatNumber(locale, String(made)),
+                  lacking: formatNumber(locale, String(lacking)),
+                })
+        }
+        primary={{
+          label: t("import.footer.nextTo", { step: (row[2]?.label ?? "").toLocaleLowerCase(locale) }),
+          onClick: () => window.location.assign(hrefFor(importPath(batchId, "review"))),
+          disabled: blocked,
+          reason,
+        }}
+      />
+    </div>
+  );
+}

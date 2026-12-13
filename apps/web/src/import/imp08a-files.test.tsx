@@ -199,6 +199,12 @@ describe("IMP-08@PoC FR 1 — the address of the step", () => {
       batchId: BATCH,
       step: "review",
     });
+    // G14: «Рахунки» is a step of its own (IMP-08@main-flows FR 6).
+    expect(resolveRoute(`/import/${BATCH}/accounts`)).toEqual({
+      kind: "importWizard",
+      batchId: BATCH,
+      step: "accounts",
+    });
     expect(resolveRoute(`/import/${BATCH}/result`)).toEqual({
       kind: "importWizard",
       batchId: BATCH,
@@ -1271,7 +1277,7 @@ describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
     // The refused file does not stop the step: «Далі» is available for the CSV.
     expect(disabled(nextButton())).toBe(false);
     fireEvent.click(nextButton());
-    await waitFor(() => expect(window.location.hash).toBe(`#/import/${BATCH}/review`));
+    await waitFor(() => expect(window.location.hash).toBe(`#/import/${BATCH}/accounts`));
   });
 
   it("IMP-01@PoC AC2: a file over the row ceiling is refused with the ceiling and the advice to split it, without a plan hint", async () => {

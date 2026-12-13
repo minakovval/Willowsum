@@ -359,12 +359,15 @@ export async function categoriesInUse(
   transactions: TransactionFactsPort,
   householdId: string,
   ids: readonly string[],
+  /** IMP-16@main-flows FR 3: transactions (lower-case ids) a rollback is about to take — they hold no category. */
+  ignoring?: ReadonlySet<string>,
 ): Promise<ReadonlySet<string>> {
   const rows = await tx.withCategories(householdId, ids);
   if (rows.size === 0) return new Set();
   const existing = await transactions.facts(householdId, [...rows.keys()]);
   const used = new Set<string>();
-  for (const [transactionId, categoryId] of rows) if (existing.has(transactionId)) used.add(categoryId);
+  for (const [transactionId, categoryId] of rows)
+    if (existing.has(transactionId) && !ignoring?.has(transactionId.toLowerCase())) used.add(categoryId);
   return used;
 }
 

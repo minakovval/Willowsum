@@ -5,7 +5,9 @@ import { test } from 'node:test';
 import { keyOfSlice, validateReleaseMap, describeKey, renderReleaseMap, TO_REVIEW } from '../lib/release-map.mjs';
 
 const PLAN = ['poc', 'main-flows', 'accounts', 'import', 'family'];
-const sl = (id, release) => ({ id, release, sid: `${id}@${release}` });
+// A slice with a view of two FR, one AC and one EC (items are read from its lines, as in the real model).
+const LINES = ['# x', '', '**Функціональні вимоги**', '1. Перша.', '2. Друга.', '', '**Критерії приймання**', '1. **Given** a **When** b **Then** c.', '', '**Граничні випадки**', '- Випадок.', ''];
+const sl = (id, release) => ({ id, release, sid: `${id}@${release}`, doc: { lines: LINES }, feature: { doc: { lines: [] } } });
 const model = (...s) => ({ slices: new Map(s.map((x) => [x.sid, x])) });
 const M = model(sl('BUD-01', 'PoC'), sl('BUD-01', 'PoC v2'), sl('BUD-01', 'MVP'), sl('IMP-08', 'main-flows'));
 
@@ -38,6 +40,15 @@ test('validateReleaseMap: unknown field, key, slice, item, both decided and open
   };
   const bad = validateReleaseMap(map, PLAN, M).join('\n');
   for (const re of [/unknown field «extra»/, /«nowhere» is not in the plan/, /BUD-99@MVP»: no such slice/, /not «<ID>@<old value> FR\|AC\|EC n»/, /both decided and open/, /BUD-01@v1»: no such slice/, /the note is empty/]) assert.match(bad, re);
+});
+
+test('validateReleaseMap: an item that the slice does not have (a typo) is a problem', () => {
+  const ok = { items: { 'BUD-01@MVP FR 2': 'import', 'BUD-01@MVP AC 1': 'import', 'BUD-01@MVP EC 1': 'import' } }; // req-check-ignore-mention
+  assert.deepEqual(validateReleaseMap(ok, PLAN, M), []);
+  const typo = { items: { 'BUD-01@MVP FR 7': 'import', 'BUD-01@MVP AC 2': 'import', 'BUD-01@MVP EC 3': 'import' } }; // req-check-ignore-mention
+  const bad = validateReleaseMap(typo, PLAN, M);
+  assert.equal(bad.length, 3);
+  assert.match(bad[0], /items «BUD-01@MVP FR 7»: the slice BUD-01@MVP has no item «FR 7»/); // req-check-ignore-mention
 });
 
 test('validateReleaseMap: slices of one requirement need distinct keys in plan order', () => {

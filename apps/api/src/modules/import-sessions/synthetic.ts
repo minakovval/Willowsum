@@ -171,6 +171,24 @@ export const synthetic = [
         };
     },
   }),
+  // IMP-16@main-flows FR 3 (G4): the opening balance an account had before the batch set it, and the figure the batch left (decimal text).
+  defineSyntheticTable({
+    table: "import_sessions.batch_opening_balances",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", i),
+          account_id: key(household.id, "created-account", i),
+          currency: "UAH",
+          before_figure: "0",
+          after_figure: "1500.00",
+          after_at: "2026-10-15T10:00:00Z",
+          recorded_at: "2026-10-15T10:00:00Z",
+        };
+    },
+  }),
   // IMP-08@main-flows FR 9 (G3 part 3): the categories a batch made from a file's category column (ids and hashed keys only).
   defineSyntheticTable({
     table: "import_sessions.batch_created_categories",

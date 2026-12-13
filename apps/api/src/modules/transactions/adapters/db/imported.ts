@@ -202,7 +202,8 @@ const rollbackRecord = (r: RollbackRecordRow) => ({
   mode: r.mode,
   rolledBackBy: r.rolled_back_by,
   rolledBackAt: r.rolled_back_at,
-  counts: r.counts,
+  // Records written before IMP-16@main-flows FR 6 have no `pairs`.
+  counts: { ...r.counts, pairs: r.counts.pairs ?? 0 },
   kept: r.kept,
 });
 

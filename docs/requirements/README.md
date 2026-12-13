@@ -263,7 +263,7 @@ and `node tools/req-check/index.mjs --check-mentions` (a test named by an item i
 words, «criterion «CSP без небезпечних джерел»»; a fixture line in the checker's own tests carries the marker
 `req-check-ignore-mention`), and `node tools/req-check/index.mjs --check-fingerprints` (an item whose text changed
 since its fingerprint; see «Text fingerprints»).
-CI jobs: `requirements` (these checks), `traceability` (PR title starts with a requirement ID), `web`, `secrets`,
+CI jobs: `requirements` (these checks, and the trailers of every agent commit in the PR: `node tools/pr-rules/commit-trailers.mjs origin/main HEAD`, AGENTS.md «Process» item 4), `traceability` (PR title starts with a requirement ID), `web`, `secrets`,
 `security`, `local-env`, `api`, `infra`, `e2e`.
 
 **Change process (PRC-02).** Edit only sources: move scope between releases with `--move`, reword in the

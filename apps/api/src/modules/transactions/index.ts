@@ -714,6 +714,15 @@ export interface ImportedTransactions {
    */
   rollbackPreview(householdId: string, batchId: string): Promise<RollbackPreview | null>;
   /**
+   * IMP-16@main-flows FR 3 (G4): of `accountIds`, those that hold a transaction not rolled back other than `ignoring`
+   * (the ones a rollback takes) — the accounts «вжито деінде». Read only.
+   */
+  accountsHolding(
+    householdId: string,
+    accountIds: readonly string[],
+    ignoring: readonly string[],
+  ): Promise<ReadonlySet<string>>;
+  /**
    * The rollbacks recorded in `[since, before)` (at most `ROLLBACK_RECOVERY_LISTED`, earliest first), for module
    * import-sessions' recovery of a request that ended before it marked its batch. Read only.
    */
@@ -884,6 +893,18 @@ export function createImportedTransactions(
         previewRollback({ categories }, importRollbackTx(q), householdId, batchId),
       );
     },
+    accountsHolding: (householdId, accountIds, ignoring) =>
+      accountIds.length === 0
+        ? Promise.resolve(new Set<string>())
+        : db.inHousehold(householdId, async (q) => {
+            const { rows } = await q.query<{ account_id: string }>(
+              `SELECT DISTINCT account_id FROM transactions
+                WHERE household_id = $1 AND account_id = ANY($2::uuid[]) AND rolled_back_at IS NULL
+                  AND NOT (id = ANY($3::uuid[]))`,
+              [householdId, accountIds, ignoring],
+            );
+            return new Set(rows.map((r) => r.account_id.toLowerCase()));
+          }),
     rolledBackSince: (householdId, since, before) =>
       db.inHousehold(householdId, (q) =>
         importRollbackTx(q).rolledBackSince(householdId, since, before, ROLLBACK_RECOVERY_LISTED),

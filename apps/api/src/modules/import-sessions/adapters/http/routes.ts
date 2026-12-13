@@ -79,6 +79,8 @@ import {
   RollbackExpired,
   rollbackBatch,
   rollbackUntil,
+  cleanupPortsFor,
+  previewCleanup,
   type FileParse,
   type FileReview,
   type ParseRequest,
@@ -1555,6 +1557,13 @@ export const applyImportBatchRoute = defineRoute({
                   apply.accounts!.create(householdId, userId, { id: accountId, ...rest }),
                 setOpeningBalance: ({ accountId, ...balance }) =>
                   apply.accounts!.setOpeningBalance(householdId, userId, accountId, balance),
+                // Issue #1653 item 2: the figure now, kept with the batch before it is set (the cancel puts it back).
+                ...(apply.cleanup
+                  ? {
+                      openingBalanceOf: (accountId: string, currency: string) =>
+                        apply.cleanup!.accounts.openingBalanceOf(householdId, accountId, currency),
+                    }
+                  : {}),
               }
             : {}),
           ...(apply.categories
@@ -1836,6 +1845,15 @@ export const rollbackImportBatchRoute = defineRoute({
           run: (work) => inSpace(ctx, (q) => work(applyTx(q))),
           rollback: (input) => apply.transactions.rollback(householdId, input),
           rolledBack: (batchId) => apply.transactions.rolledBack(householdId, batchId),
+          ...(apply.cleanup
+            ? {
+                cleanup: cleanupPortsFor(householdId, {
+                  accounts: apply.cleanup.accounts,
+                  categories: apply.cleanup.categories,
+                  transactions: apply.transactions,
+                }),
+              }
+            : {}),
         },
         userId,
         params.batchId,
@@ -1865,6 +1883,42 @@ export const rollbackImportBatchRoute = defineRoute({
  * of the space, a scoped member — 404): only counts of what the reader may see already; the rollback itself stays the
  * Owner's (`POST …/rollback`).
  */
+const stayEntrySchema = z.object({
+  id: z.uuid(),
+  /** `changed` — only transactions «змінені вручну» (kept by the flag) hold it; `elsewhere` — transactions not from this import. */
+  reasons: z.array(z.enum(["changed", "elsewhere", "rule", "recurring", "budget", "merged", "system"])),
+});
+const cleanupPlanSchema = z.object({
+  accounts: z.object({ remove: z.array(z.uuid()), keep: z.array(stayEntrySchema) }),
+  categories: z.object({ remove: z.array(z.uuid()), keep: z.array(stayEntrySchema) }),
+  groups: z.object({ remove: z.array(z.uuid()), keep: z.array(z.uuid()) }),
+});
+
+/** The dialog's «Що зникне» / «Що лишиться»: module records, transactions and categories read only (FR 3, FR 6). */
+async function removalPreview(
+  ctx: ProtectedContext,
+  batchId: string,
+  rolling: { readonly keepChanged: readonly string[]; readonly all: readonly string[] },
+  apply: NonNullable<ReturnType<typeof importSessionsServices>["apply"]>,
+) {
+  const { householdId } = ctx.principal;
+  const data = await inSpace(ctx, async (q) => {
+    const tx = applyTx(q);
+    return {
+      accounts: await tx.createdAccounts(batchId, CREATED_ACCOUNTS_MAX),
+      categories: await tx.createdCategories(batchId, CREATED_CATEGORIES_MAX),
+    };
+  });
+  return previewCleanup(
+    {
+      accountsHolding: (ids, ignoring) => apply.transactions.accountsHolding(householdId, ids, ignoring),
+      planCategories: (items, ignoring) => apply.cleanup!.categories.plan(householdId, items, ignoring),
+    },
+    data,
+    rolling,
+  );
+}
+
 export const getImportBatchRollbackRoute = defineRoute({
   module: MODULE,
   method: "GET",
@@ -1893,6 +1947,13 @@ export const getImportBatchRollbackRoute = defineRoute({
            * (a row whose original «Залишити змінені вручну» keeps is not). The same with the flag on and off.
            */
           skippedLater: z.number().int(),
+          /** IMP-16@main-flows FR 6: sides of pairs both of whose sides are in the batch: they go as one (`transactions` counts both sides). */
+          pairs: z.number().int(),
+          /**
+           * IMP-16@main-flows FR 3, FR 6, AC3, AC4: what the cancel removes («Що зникне») and what stays with the reason
+           * («Що лишиться»), with «Залишити змінені вручну» on (`keepChanged`) and off (`all`); null — no cleanup wired.
+           */
+          removal: z.object({ keepChanged: cleanupPlanSchema, all: cleanupPlanSchema }).nullable(),
         })
         .nullable(),
     }),
@@ -1916,8 +1977,12 @@ export const getImportBatchRollbackRoute = defineRoute({
     return {
       batch: presentBatch(batch, await run((tx) => tx.files(batch.id))),
       rollback: preview && {
-        ...preview,
+        transactions: preview.transactions,
+        changed: preview.changed,
+        transfers: preview.transfers,
+        pairs: preview.pairs,
         skippedLater: await inSpace(ctx, (q) => applyTx(q).skippedCountOf(batch.id)),
+        removal: apply.cleanup ? await removalPreview(ctx, batch.id, preview.rolling, apply) : null,
       },
     };
   },

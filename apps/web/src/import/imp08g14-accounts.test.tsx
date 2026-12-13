@@ -1,0 +1,399 @@
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
+import { importPath } from "../routing/routes.ts";
+import { resetNavigationSession } from "../routing/session.ts";
+
+/**
+ * G14 part 1 (release main-flows): the step «Рахунки» of the import wizard (IMP-08@main-flows FR 6–8, AC28, AC30, AC32–AC34,
+ * canvas «Рахунки», v2 board of Q-073) on the merged server of #1638: `GET …/accounts`, `POST …/decisions`
+ * (`file-account`: create, existing, merge, skip). Synthetic batches only; every request of the page is answered.
+ */
+const BATCH = "00000000-0000-4000-8000-0000000000b1";
+const F1 = "00000000-0000-4000-8000-0000000000f1";
+const F2 = "00000000-0000-4000-8000-0000000000f2";
+const ACC1 = "00000000-0000-4000-8000-000000000a01";
+const ACC2 = "00000000-0000-4000-8000-000000000a02";
+const at = `#${importPath(BATCH, "accounts")}`;
+
+const batch = {
+  id: BATCH,
+  name: null,
+  state: "needs-review",
+  version: 3,
+  createdAt: "2026-11-02T10:00:00Z",
+  lastActionAt: "2026-11-02T10:00:00Z",
+  applying: false,
+  rollbackUntil: null,
+  files: { accepted: 2, rejected: 0 },
+  fileList: [],
+};
+
+const row = (key: string | null, name: string, count: number | null, over: Record<string, unknown> = {}) => ({
+  parts: [{ fileId: F1, key }],
+  name,
+  source: "column",
+  currency: "UAH",
+  period: { from: "2023-01-10", to: "2025-11-20" },
+  rowCount: count,
+  decision: null,
+  accountId: null,
+  into: null,
+  awaitsConfirmation: false,
+  ...over,
+});
+
+const SIX = [
+  row("a3", "Старий", 9),
+  row("a0", "Моно чорна", 1420, {
+    suggestedBalance: { amount: "1500.00", currency: "UAH", source: "statement", date: "2025-11-20" },
+  }),
+  row("a4", "ПриватБанк 2023", 8),
+  row("a1", "Revolut EUR", 790, { currency: "EUR" }),
+  row("a2", "Готівка", 610),
+  row("a5", "Дружина — картка", 3),
+];
+
+const account = (id: string, name: string, last4: string, kind = "current") => ({
+  id,
+  kind,
+  group: kind === "credit-card" ? "credit" : "cash",
+  name,
+  institution: null,
+  number: { last4, masked: `··${last4}` },
+  status: "active",
+  closedOn: null,
+  source: "manual",
+  updatedOn: "2026-11-01",
+  favourite: false,
+  hidden: false,
+  includeInNetWorth: true,
+  state: "active",
+  inProfileCurrency: { total: null, approximate: false, unavailableCount: 0 },
+  currencies: [],
+  creditCard: null,
+});
+
+type Handlers = Record<string, (c: Call) => Reply | Promise<Reply>>;
+function api(rows: unknown[], over: Handlers = {}, accounts: unknown[] = []) {
+  return fakeApi({
+    [`GET /v1/import/batches/${BATCH}`]: () => ({ status: 200, body: batch }),
+    [`GET /v1/import/batches/${BATCH}/accounts`]: () => ({ status: 200, body: { accounts: rows } }),
+    [`POST /v1/import/batches/${BATCH}/decisions`]: () => ({ status: 200, body: { version: 4 } }),
+    "GET /v1/accounts": () => ({ status: 200, body: { items: accounts, nextCursor: null } }),
+    ...over,
+  });
+}
+const decisions = (calls: Call[]) =>
+  calls
+    .filter((c) => c.method === "POST" && c.path.endsWith("/decisions"))
+    .flatMap((c) => (c.body as { decisions: Record<string, unknown>[] }).decisions);
+const nextClosed = () =>
+  screen.getByRole("button", { name: "Далі: перевірка" }).getAttribute("aria-disabled") === "true";
+const body = () => within(screen.getByRole("table"));
+
+beforeEach(() => {
+  installMatchMedia({ width: 1280 });
+  resetAuthState();
+  resetNavigationSession();
+});
+afterEach(cleanup);
+
+describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
+  it("IMP-08@main-flows FR 6: one row per account value, by the number of transactions, with source, currency, period and the four choices", async () => {
+    const { client } = api(SIX);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    const names = body()
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => within(r).getAllByRole("cell")[0]!.textContent ?? "");
+    expect(names.map((n) => n.split("колонка")[0])).toEqual([
+      "Моно чорна",
+      "Revolut EUR",
+      "Готівка",
+      "Старий",
+      "ПриватБанк 2023",
+      "Дружина — картка",
+    ]);
+    expect(names[1]).toContain("колонка рахунку · EUR");
+    const first = body().getAllByRole("row")[1]!;
+    expect(within(first).getAllByRole("cell")[1]!.textContent).toMatch(/1\s420/);
+    const options = within(within(first).getByRole("combobox", { name: /Що зробити з рахунком Моно чорна/ }))
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+    expect(options).toEqual(
+      expect.arrayContaining(["Створити рахунок", "Це мій наявний", "Додати до іншого…", "Пропустити"]),
+    );
+    expect(screen.getByText(/Перекази між цими рахунками позначимо після застосування/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Назад" })).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows AC32: six values with 1 420, 790, 610, 9, 8 and 3 rows — six rows, each «Створити рахунок», and the status line counts six accounts", async () => {
+    const { client, calls } = api(SIX);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    const selects = body().getAllByRole("combobox") as HTMLSelectElement[];
+    expect(selects).toHaveLength(6);
+    expect(selects.every((s) => s.value === "create")).toBe(true);
+    await screen.findByText("Буде створено рахунків: 6 · без залишку: 5");
+    // FR 8: the defaults are saved as the batch's decisions; nothing is made (no account, no apply).
+    await waitFor(() => expect(decisions(calls)).toHaveLength(6));
+    expect(decisions(calls).every((d) => d.kind === "file-account" && d.action === "create")).toBe(true);
+    expect(calls.some((c) => c.method === "POST" && !c.path.endsWith("/decisions"))).toBe(false);
+  });
+
+  it("IMP-08@main-flows AC33: «Додати до іншого…» for the row of 9 with the row of 610 — the first row is gone, the second shows 619 and the added name, the status says five; «Відмінити» brings it back", async () => {
+    const { client, calls } = api(SIX);
+    renderAt(at, client);
+    await screen.findByText("Буде створено рахунків: 6 · без залишку: 5");
+    const small = body().getByRole("combobox", { name: /Що зробити з рахунком Старий/ });
+    fireEvent.change(small, { target: { value: "merge" } });
+    const target = await screen.findByRole("combobox", { name: /До якого рядка додати Старий/ });
+    fireEvent.change(target, { target: { value: `${F1}|a2` } });
+    await screen.findByText("Буде створено рахунків: 5 · без залишку: 4");
+    expect(body().queryByText("Старий")).toBeNull();
+    const cash = body().getByText("Готівка").closest("tr")!;
+    expect(within(cash).getAllByRole("cell")[1]!.textContent).toContain("619");
+    expect(within(cash).getAllByRole("cell")[0]!.textContent).toContain("також Старий");
+    expect(decisions(calls)).toContainEqual({
+      kind: "file-account",
+      fileId: F1,
+      account: "a3",
+      action: "merge",
+      into: "a2",
+    });
+    expect(screen.getByText("Додано «Старий» до «Готівка».")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Відмінити" }));
+    await screen.findByText("Буде створено рахунків: 6 · без залишку: 5");
+    expect(body().getByText("Старий")).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows AC28: two statements whose accounts are in the space — two rows with «Це мій наявний» and the account chosen", async () => {
+    const rows = [
+      row(null, "··4417", null, { source: "statement" }),
+      { ...row(null, "··9021", null, { source: "statement" }), parts: [{ fileId: F2, key: null }] },
+    ];
+    const { client } = api(rows, {}, [
+      account(ACC1, "Моно чорна", "4417"),
+      account(ACC2, "Кредитна", "9021", "credit-card"),
+    ]);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    const [a, b] = body()
+      .getAllByRole("combobox")
+      .filter((c) => (c as HTMLSelectElement).value === "existing") as HTMLSelectElement[];
+    expect(a).toBeTruthy();
+    expect(b).toBeTruthy();
+    const accounts = body().getByRole("combobox", {
+      name: /Наявний рахунок для ··9021/,
+    }) as HTMLSelectElement;
+    expect(accounts.value).toBe(ACC2);
+    // FR 6: the list marks a credit card.
+    expect(
+      within(accounts).getByRole("option", { name: "Кредитна · ··9021 · кредитна картка" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("!")).toBeNull();
+    expect(screen.getByText("Нових рахунків не буде")).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows FR 7: the account of the file that matches an open one gets «Це мій наявний», the rest «Створити рахунок»", async () => {
+    const rows = [row(null, "··4417", 5, { source: "statement" }), row("a1", "Нова картка", 3)];
+    const { client } = api(rows, {}, [account(ACC1, "Моно чорна", "4417")]);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    const values = (body().getAllByRole("combobox") as HTMLSelectElement[]).map((c) => c.value);
+    expect(values).toEqual(["existing", ACC1, "create"]);
+  });
+
+  it("IMP-08@main-flows AC30: a statement of Revolut in EUR with a card ··5678, the space has other accounts — «Створити рахунок» with the data of the file and no form", async () => {
+    const rows = [row(null, "··5678", null, { source: "statement", currency: "EUR" })];
+    const { client, calls } = api(rows, {}, [account(ACC1, "Monobank Чорна", "1234")]);
+    renderAt(at, client);
+    await screen.findByText(/^Буде створено рахунків: 1( · без залишку: \d+)?$/);
+    const select = body().getByRole("combobox") as HTMLSelectElement;
+    expect(select.value).toBe("create");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(body().getByText(/виписка · EUR/)).toBeTruthy();
+    await waitFor(() =>
+      expect(decisions(calls)).toEqual([
+        {
+          kind: "file-account",
+          fileId: F1,
+          account: "own",
+          action: "create",
+          name: "··5678",
+          currency: "EUR",
+        },
+      ]),
+    );
+  });
+
+  it("IMP-08@main-flows AC34: with four accounts on «Створити рахунок», nothing is created and nothing is applied until «Застосувати»", async () => {
+    const { client, calls } = api(SIX.slice(0, 4));
+    renderAt(at, client);
+    await screen.findByText(/^Буде створено рахунків: 4( · без залишку: \d+)?$/);
+    await waitFor(() => expect(decisions(calls)).toHaveLength(4));
+    const writes = calls.filter((c) => c.method !== "GET");
+    expect(writes.every((c) => c.path === `/v1/import/batches/${BATCH}/decisions`)).toBe(true);
+    // The criterion's action: «×» closes the wizard, and still nothing is created or applied.
+    fireEvent.click(screen.getByRole("button", { name: "Закрити" }));
+    await waitFor(() => expect(window.location.hash).not.toBe(at));
+    expect(
+      calls.some((c) => c.path.endsWith("/apply") || (c.path === "/v1/accounts" && c.method === "POST")),
+    ).toBe(false);
+  });
+
+  it("IMP-08@main-flows FR 6: «Пропустити» and «Це мій наявний» are sent as the row's decision", async () => {
+    const { client, calls } = api([SIX[1]!, SIX[3]!], {}, [account(ACC1, "Моно чорна", "4417")]);
+    renderAt(at, client);
+    await screen.findByText(/^Буде створено рахунків: 2( · без залишку: \d+)?$/);
+    fireEvent.change(body().getByRole("combobox", { name: /Що зробити з рахунком Моно чорна/ }), {
+      target: { value: "skip" },
+    });
+    await screen.findByText(/^Буде створено рахунків: 1( · без залишку: \d+)?$/);
+    fireEvent.change(body().getByRole("combobox", { name: /Що зробити з рахунком Revolut EUR/ }), {
+      target: { value: "existing" },
+    });
+    // «Це мій наявний» without an account is not an answer yet: «Далі» waits.
+    expect(nextClosed()).toBe(true);
+    fireEvent.change(await screen.findByRole("combobox", { name: /Наявний рахунок для Revolut EUR/ }), {
+      target: { value: ACC1 },
+    });
+    await waitFor(() =>
+      expect(decisions(calls)).toContainEqual({
+        kind: "file-account",
+        fileId: F1,
+        account: "a1",
+        action: "existing",
+        accountId: ACC1,
+      }),
+    );
+    expect(decisions(calls)).toContainEqual({
+      kind: "file-account",
+      fileId: F1,
+      account: "a0",
+      action: "skip",
+    });
+    expect(nextClosed()).toBe(false);
+  });
+
+  it("IMP-08@main-flows FR 8: more than 200 decisions are all saved, 200 a request, none dropped", async () => {
+    const many = Array.from({ length: 450 }, (_, i) => row(`v${i}`, `Рахунок ${i}`, 1000 - i));
+    const { client, calls } = api(many);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    await waitFor(() => expect(decisions(calls)).toHaveLength(450));
+    const sizes = calls
+      .filter((c) => c.method === "POST" && c.path.endsWith("/decisions"))
+      .map((c) => (c.body as { decisions: unknown[] }).decisions.length);
+    expect(sizes).toEqual([200, 200, 50]);
+    expect(new Set(decisions(calls).map((d) => d.account)).size).toBe(450);
+  });
+
+  it("IMP-08@main-flows FR 6: counts use the locale's number format — «1 420» in the row, «1 200» in the status", async () => {
+    const rows = [
+      ...Array.from({ length: 1200 }, (_, i) => row(`v${i}`, `Рахунок ${i}`, 2)),
+      row("big", "Велика", 1420),
+    ];
+    const { client } = api(rows);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    expect(screen.getByText(/Буде створено рахунків: 1\s201/)).toBeTruthy();
+    expect(screen.getAllByText(/^1\s420$/).length).toBeGreaterThan(0);
+    // The status says «1 200» only with 1 201 accounts on the step, so the rows cannot be cut; the table
+    // is not virtualised and renders them all (~2 s here, over the 5 s default on the slower CI runner).
+  }, 20_000);
+
+  it("IMP-08@main-flows FR 8: the owner's decision of 2026-12-12 — a 403 (the flag is off) turns «Створити рахунок» off and says so, the rows wait for a choice", async () => {
+    const { client, calls } = api(
+      [SIX[1]!, SIX[3]!],
+      {
+        [`POST /v1/import/batches/${BATCH}/decisions`]: (c) =>
+          (c.body as { decisions: { action: string }[] }).decisions.some((d) => d.action === "create")
+            ? problem(403, "FORBIDDEN")
+            : { status: 200, body: { version: 4 } },
+      },
+      [account(ACC1, "Моно чорна", "4417")],
+    );
+    renderAt(at, client);
+    await screen.findByText("Створити рахунок тут не можна");
+    const select = body().getAllByRole("combobox")[0] as HTMLSelectElement;
+    expect(
+      (within(select).getByRole("option", { name: "Створити рахунок" }) as HTMLOptionElement).disabled,
+    ).toBe(true);
+    expect(nextClosed()).toBe(true);
+    // «Пропустити» and an existing account still work.
+    fireEvent.change(body().getByRole("combobox", { name: /Що зробити з рахунком Моно чорна/ }), {
+      target: { value: "skip" },
+    });
+    await waitFor(() =>
+      expect(decisions(calls)).toContainEqual({
+        kind: "file-account",
+        fileId: F1,
+        account: "a0",
+        action: "skip",
+      }),
+    );
+  });
+
+  it("IMP-08@main-flows FR 8: a 402 (the plan has no account creation) says so with the plan's own words", async () => {
+    const { client } = api(SIX.slice(0, 1), {
+      [`POST /v1/import/batches/${BATCH}/decisions`]: () => problem(402, "PLAN_LIMIT_REACHED"),
+    });
+    renderAt(at, client);
+    await screen.findByText("Створити рахунок не дозволяє тариф");
+    expect(screen.getByText(/У вашому тарифі немає створення рахунків/)).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows FR 6: the wide format's columns wait for «Підтвердити рахунки»; «Далі» is unavailable until then", async () => {
+    let confirmed = false;
+    const { client, calls } = api([], {
+      [`GET /v1/import/batches/${BATCH}/accounts`]: () => ({
+        status: 200,
+        body: { accounts: [row("a0", "Моно", 5, { awaitsConfirmation: !confirmed })] },
+      }),
+      [`POST /v1/import/batches/${BATCH}/decisions`]: () => (
+        (confirmed = true),
+        { status: 200, body: { version: 4 } }
+      ),
+    });
+    renderAt(at, client);
+    await screen.findByText("Підтвердьте рахунки з колонок");
+    expect(nextClosed()).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Підтвердити рахунки" }));
+    await waitFor(() =>
+      expect(decisions(calls)).toContainEqual({ kind: "file-accounts-confirm", fileId: F1 }),
+    );
+    await screen.findByText(/^Буде створено рахунків: 1( · без залишку: \d+)?$/);
+    expect(nextClosed()).toBe(false);
+  });
+
+  it("IMP-08@main-flows FR 5: «Назад» goes back to the files", async () => {
+    const { client } = api(SIX.slice(0, 1));
+    renderAt(at, client);
+    await screen.findByText(/^Буде створено рахунків: 1( · без залишку: \d+)?$/);
+    fireEvent.click(screen.getByRole("button", { name: "Назад" }));
+    await waitFor(() => expect(window.location.hash).toBe(`#${importPath(BATCH)}`));
+  });
+
+  it("IMP-08@main-flows FR 5: «Далі» goes to the check", async () => {
+    const { client } = api(SIX.slice(0, 1));
+    renderAt(at, client);
+    await screen.findByText(/^Буде створено рахунків: 1( · без залишку: \d+)?$/);
+    fireEvent.click(screen.getByRole("button", { name: "Далі: перевірка" }));
+    await waitFor(() => expect(window.location.hash).toBe(`#${importPath(BATCH, "review")}`));
+  });
+
+  it("IMP-08@main-flows FR 6: another space's or unknown batch is «не знайдено»; a failed read shows the retry and the code", async () => {
+    const a = api([], { [`GET /v1/import/batches/${BATCH}`]: () => problem(404, "NOT_FOUND") });
+    renderAt(at, a.client);
+    await screen.findByText(/не знайдено|Не знайдено/i);
+    cleanup();
+    const b = api([], { [`GET /v1/import/batches/${BATCH}/accounts`]: () => problem(403, "FORBIDDEN") });
+    renderAt(at, b.client);
+    await screen.findByText("Не вдалося завантажити рахунки з файлів.");
+    expect(screen.getByRole("button", { name: /Спробувати/ })).toBeTruthy();
+  });
+});

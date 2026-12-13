@@ -9,6 +9,7 @@
 // This module only reads and validates; it never changes a requirement. No I/O except `loadReleaseMap`.
 import fs from 'node:fs';
 import path from 'node:path';
+import { itemsOfSlice } from './items.mjs';
 import { readReleasePlan } from './release-plan.mjs';
 
 export const RELEASE_MAP_PATH = 'docs/requirements/release-map.json';
@@ -41,6 +42,11 @@ export function validateReleaseMap(map, planKeys, model) {
   if (!map || typeof map !== 'object' || Array.isArray(map)) return [`${RELEASE_MAP_PATH}: must be a JSON object`];
   for (const f of Object.keys(map)) if (!FIELDS.includes(f)) bad.push(`unknown field «${f}» (only ${FIELDS.join(', ')})`);
   const have = new Set([...model.slices.values()].map(sliceKey));
+  const itemsOfKey = new Map();
+  for (const s of model.slices.values()) {
+    const k = sliceKey(s);
+    itemsOfKey.set(k, new Set([...(itemsOfKey.get(k) ?? []), ...itemsOfSlice(s).map((it) => `${it.kind} ${it.n}`)]));
+  }
   const slices = map.slices ?? {};
   const open = map.open ?? {};
   for (const [s, key] of Object.entries(slices)) {
@@ -58,6 +64,7 @@ export function validateReleaseMap(map, planKeys, model) {
     const m = ITEM_RE.exec(i);
     if (!m) bad.push(`items «${i}»: not «<ID>@<old value> FR|AC|EC n»`);
     else if (!have.has(`${m[1]}@${m[2]}`)) bad.push(`items «${i}»: no such slice`);
+    else if (!itemsOfKey.get(`${m[1]}@${m[2]}`).has(m[3])) bad.push(`items «${i}»: the slice ${m[1]}@${m[2]} has no item «${m[3]}»`);
     if (key !== TO_REVIEW && !planKeys.includes(key)) bad.push(`items «${i}»: key «${key}» is not in the plan`);
   }
   // Per requirement, decided slices in build order: distinct keys, plan order (poc and keys already in the tree count).

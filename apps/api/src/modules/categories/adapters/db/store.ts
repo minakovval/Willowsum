@@ -254,6 +254,14 @@ export function categoriesTx(q: HouseholdQueryRunner): CategoriesTx {
         id,
       ]);
     },
+    async deleteEmptyGroup(householdId, id) {
+      const r = await q.query(
+        `DELETE FROM category_groups g WHERE g.household_id = $1 AND g.id = $2 AND g.system_key IS NULL
+            AND NOT EXISTS (SELECT 1 FROM categories c WHERE c.household_id = g.household_id AND c.group_id = g.id)`,
+        [householdId, id],
+      );
+      return (r.rowCount ?? 0) > 0;
+    },
     async lockTree(householdId) {
       await q.query(
         `SELECT 1 FROM category_groups WHERE household_id = $1 AND system_key = 'service' FOR UPDATE`,

@@ -103,13 +103,17 @@ export async function ciOn(gh, sha, ciOptions = {}) {
 /** PRC-02: conclusions a later green run of the same check replaces; the jobs whose failure it never replaces (sec1027). */
 const SUPERSEDABLE = new Set(['failure', 'timed_out', 'cancelled']);
 export const SECURITY_JOBS = new Set(['secrets', 'security']);
+const MERGE_GATE = { name: 'merge-gate', path: '.github/workflows/merge-gate.yml' };
 
 /**
  * CI on `sha`. With `acceptCancelled` (automerge only), a `cancelled` run of any job counts as passed when a run of
  * the same name and app on the same head succeeded and started later: a newer replacement. An older
  * `failure` / `timed_out` / `cancelled` run of any job (security jobs: `cancelled` only, `SECURITY_JOBS`) is replaced by a
  * later event's green run only with `acceptSuperseded` (PRC-02; off by default; the merge-ready CLI sets it, automerge does not; sec1575: `acceptCancelled` alone, which automerge
- * passes, never turns it on). Every PR workflow with
+ * passes, never turns it on). For the check `merge-gate` of `.github/workflows/merge-gate.yml` only (same `acceptSuperseded` switch):
+ * the `pull_request` run fails until the verdicts are posted and the `pull_request_review` run is green, so a later-created
+ * success of either event on the same head repository and branch replaces an older failure/cancelled run, and a cancelled run
+ * is replaced by a success of the same file and source created at the same second or later. Every PR workflow with
  * `concurrency: cancel-in-progress` (pr-checks, pr-sensitive-label, pr-description)
  * cancels its older run when a newer one starts on the same head (#1019, #1024, #1025). A cancelled run without
  * such a twin, or with a start time missing on either run, stays red.
@@ -132,8 +136,24 @@ export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded
     const b = wf(r);
     return !!a && !!b && a.path === b.path && typeof a.source === 'string' && a.source === b.source && Number.isFinite(a.created) && Number.isFinite(b.created) && a.created > b.created;
   };
+  // PRC-02 merge-gate re-run: the check `merge-gate` of `merge-gate.yml` runs on `pull_request` (red while no verdicts
+  // exist) and again on `pull_request_review` (green once they are posted); the sources differ only in the event. For
+  // that check alone, a later-created success of the same file with either event, same head repository and branch
+  // (the one-PR-per-head rule is already part of `source`), replaces an older failure/cancelled run; a cancelled run
+  // is also replaced by a success created at the same second (two reviews at once start two runs; one is cancelled).
+  const gateEvents = ['pull_request', 'pull_request_review'];
+  const gateRest = (src) => (typeof src === 'string' ? gateEvents.map((e) => (src.startsWith(`${e}|`) ? src.slice(e.length + 1) : undefined)).find((x) => x !== undefined) : undefined);
+  const isGate = (r) => r.name === MERGE_GATE.name && wf(r)?.path === MERGE_GATE.path;
+  const gateReplaces = (o, r) => {
+    const a = wf(o);
+    const b = wf(r);
+    if (!isGate(o) || !isGate(r) || !Number.isFinite(a.created) || !Number.isFinite(b.created)) return false;
+    const rest = gateRest(a.source);
+    if (rest === undefined || rest !== gateRest(b.source)) return false;
+    return a.created > b.created || (a.created === b.created && r.conclusion === 'cancelled');
+  };
   const supersede = (r) => acceptSuperseded === true && SUPERSEDABLE.has(r.conclusion) && (r.conclusion === 'cancelled' || !SECURITY_JOBS.has(r.name))
-    && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && laterEvent(o, r));
+    && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && (laterEvent(o, r) || gateReplaces(o, r)));
   const accepted = runs.filter((r) => twin(r) || supersede(r));
   const bad = runs.filter((r) => r.conclusion !== 'success' && r.conclusion !== 'skipped' && !accepted.includes(r));
   if (bad.length) return { done: true, ok: false, text: `CI: not green on ${short(sha)}: ${bad.map((r) => `${r.name}=${r.conclusion}`).join(', ')}` };
@@ -152,7 +172,7 @@ export function latestVerdict(reviews, kind) {
   return given.at(-1) ?? null;
 }
 
-function verdictLine(reviews, kind, head) {
+export function verdictLine(reviews, kind, head) {
   const name = kind === 'security' ? 'Security verdict' : 'Verdict';
   const v = latestVerdict(reviews, kind);
   if (!v) return { ok: false, text: `${name}: none on the PR` };
@@ -336,6 +356,31 @@ export async function prContext(gh, n) {
   return { pr, head, labels, prFileObjs, sensitive, owner, reviews };
 }
 
+/** The `owner-decision` label's condition: the PR body has a «Рішення власника (YYYY-MM-DD): …» line. */
+export function ownerDecisionLine(pr) {
+  const has = hasOwnerDecisionLine(pr.body);
+  return { ok: has, text: has ? 'owner-decision: body has a «Рішення власника (YYYY-MM-DD): …» line (the decision log: lead checks)' : 'owner-decision: body has no «Рішення власника (» line (format: «Рішення власника (YYYY-MM-DD): …»)' };
+}
+
+/** The size line; reads the `size-exception` label's event only when an exception is needed (fails closed on an API error). */
+export async function sizeCheck(gh, n, pr, prFileObjs, labels, owner) {
+  const over = needsSizeException(prFileObjs) && labels.includes(SIZE_EXCEPTION_LABEL);
+  let exception = { owner, body: pr.body };
+  if (over) {
+    try {
+      Object.assign(exception, await sizeExceptionEvent(gh, n));
+    } catch (e) {
+      exception = { owner, error: String(e.message ?? e).slice(0, 200) };
+    }
+  }
+  return sizeLine(prFileObjs, labels, exception);
+}
+
+/** The sensitive categories: the `sensitive:<category>` labels and the classified paths. */
+export function sensitiveCategories(labels, prFileObjs) {
+  return [...new Set([...labels.filter((l) => l.startsWith('sensitive:')).map((l) => l.slice('sensitive:'.length)), ...classifyFiles(prFileObjs, { truncated: prFileObjs.length >= 3000 }).categories])];
+}
+
 /**
  * Evaluate one PR. Returns `{ ready, lines, head }`; every line is `ok`, `FAIL` or `READ` (information for the lead).
  * `ci` goes to `ciVerdict` (automerge passes `acceptCancelled`).
@@ -355,26 +400,16 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
     add(s.ok, s.text);
   }
   if (labels.includes('owner-decision')) {
-    const has = hasOwnerDecisionLine(pr.body);
-    add(has, has ? 'owner-decision: body has a «Рішення власника (YYYY-MM-DD): …» line (the decision log: lead checks)' : 'owner-decision: body has no «Рішення власника (» line (format: «Рішення власника (YYYY-MM-DD): …»)');
+    const od = ownerDecisionLine(pr);
+    add(od.ok, od.text);
   }
   const state = await mergeState(gh, n, sleep);
   add(typeof state === 'string' && !['dirty', 'unknown', 'draft'].includes(state), `mergeable_state: ${state}${state === 'dirty' ? ' (conflict; CI does not run on it)' : state === 'unknown' ? ' (still unknown, ask again)' : ''}`);
   const sync = await syncLine(gh, head, prFileObjs);
   add(sync.ok, sync.text);
-  const over = needsSizeException(prFileObjs) && labels.includes(SIZE_EXCEPTION_LABEL);
-  let exception = { owner, body: pr.body };
-  if (over) {
-    try {
-      Object.assign(exception, await sizeExceptionEvent(gh, n));
-    } catch (e) {
-      exception = { owner, error: String(e.message ?? e).slice(0, 200) };
-    }
-  }
-  const size = sizeLine(prFileObjs, labels, exception);
+  const size = await sizeCheck(gh, n, pr, prFileObjs, labels, owner);
   add(size.ok, size.text);
-  const categories = [...new Set([...labels.filter((l) => l.startsWith('sensitive:')).map((l) => l.slice('sensitive:'.length)), ...classifyFiles(prFileObjs, { truncated: prFileObjs.length >= 3000 }).categories])];
-  const model = modelLine(reviews, categories, pr.created_at);
+  const model = modelLine(reviews, sensitiveCategories(labels, prFileObjs), pr.created_at);
   if (model) add(model.ok, model.text);
   const rounds = roundsLine(reviews);
   add(rounds.ok, rounds.text);

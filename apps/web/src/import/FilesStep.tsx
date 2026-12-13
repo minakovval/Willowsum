@@ -112,11 +112,11 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
   const [removeFailed, setRemoveFailed] = useState(false);
   const groupId = useId();
 
-  // CMP-14@main-flows «Крок, якого може не бути»: the row is built once from the steps that exist. «Рахунки» and
-  // «Категорії» (G14, G15) join it when their screens exist; until then the account is still chosen on each file's card.
+  // CMP-14@main-flows «Крок, якого може не бути»: the row is built once from the steps that exist. «Рахунки» (G14)
+  // is a step now; «Категорії» (G15) joins it when its screen exists. Until G14 part 2 the account is still chosen on each file's card.
   const row = buildStepRow([
     { id: "files", label: t("import.step.files"), exists: true },
-    { id: "accounts", label: t("import.step.accounts"), exists: false },
+    { id: "accounts", label: t("import.step.accounts"), exists: true },
     { id: "categories", label: t("import.step.categories"), exists: false },
     { id: "review", label: t("import.step.review"), exists: true },
     { id: "result", label: t("import.step.result"), exists: true },
@@ -371,7 +371,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
         }
         primary={{
           label: t("import.footer.nextTo", { step: nextStep.toLocaleLowerCase(locale) }),
-          onClick: () => batchId && window.location.assign(hrefFor(importPath(batchId, "review"))),
+          onClick: () => batchId && window.location.assign(hrefFor(importPath(batchId, "accounts"))),
           disabled: block !== null || !batchId,
           reason: t(NEXT_REASON[block ?? "busy"]),
         }}

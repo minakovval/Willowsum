@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@willowsum/i18n";
 import { FocusShell } from "@willowsum/ui";
 import { rememberStep } from "../import/draft.ts";
+import { AccountsStep } from "../import/AccountsStep.tsx";
 import { FilesStep } from "../import/FilesStep.tsx";
 import { RulesEditor } from "../importRules/RulesEditor.tsx";
 import { ResultStep } from "../import/ResultStep.tsx";
@@ -65,6 +66,8 @@ export function ImportWizardPage({
     <FocusShell title={title} closeLabel={t("shell.close")} onClose={close} unsaved={unsaved}>
       {step === "files" ? (
         <FilesStep batchId={batchId} onClose={leave} />
+      ) : step === "accounts" && batchId ? (
+        <AccountsStep batchId={batchId} />
       ) : step === "rules" && batchId && fileId ? (
         // S-172 «Правила розбору» (IMP-09@PoC, row 141): `/import/<batch>/rules/<file>[/<template>]`, from «Виправити правила».
         <RulesEditor

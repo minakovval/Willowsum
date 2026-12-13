@@ -30,6 +30,9 @@ import {
   reconcileStatement,
   rollbackStatement,
   setOpeningBalance,
+  openingBalanceOf,
+  restoreOpeningBalance,
+  removeImportedAccount,
   statementAdjustment,
   settlePending,
   type HandOffDeps,
@@ -130,6 +133,26 @@ export interface AccountsErasure {
   eraseHousehold(
     householdId: string,
   ): Promise<{ readonly accounts: number; readonly idempotencyKeys: number; readonly jobs: number }>;
+}
+
+/** The hand-off follows the commit; a failure is logged and finished later by the recurring pass (ARC-04). */
+async function handOffAfterCommit(
+  deps: Parameters<typeof applyHandOff>[0],
+  db: ModuleDatabase,
+  householdId: string,
+  handOff: Parameters<typeof applyHandOff>[3],
+): Promise<void> {
+  await applyHandOff(
+    deps,
+    accountKinds((work) => db.inHousehold(householdId, work)),
+    householdId,
+    handOff,
+  ).catch((error: unknown) =>
+    logEvent("accounts.hand_off_deferred", "warn", {
+      "ws.module": "accounts",
+      "error.type": error instanceof Error ? error.constructor.name || error.name : typeof error,
+    }),
+  );
 }
 
 /** `db` is the accounts module's own database (`ModuleDatabases.for("accounts")`). */
@@ -640,6 +663,108 @@ export function createCreditAccounts(db: ModuleDatabase): CreditAccounts {
   return {
     list: (householdId) => read(householdId, false),
     listWithClosed: (householdId) => read(householdId, true),
+  };
+}
+
+/**
+ * IMP-16@main-flows FR 3, issue #1653 item 2: what «Скасувати імпорт» does to the accounts of the batch — the opening
+ * balance put back to what it was, and an account the import made taken away when nothing else lives on it. Every
+ * step is idempotent, so a cancel that crashed is finished by running it again.
+ */
+export interface ImportedAccountRollback {
+  /**
+   * IMP-16@main-flows FR 3 (issue #1653 item 2): the live opening balance of a currency of any account of the space,
+   * a decimal string in the journal's sign; `amount: null` — no opening event yet. Read before the batch sets it, so
+   * «Скасувати імпорт» can put it back.
+   */
+  openingBalanceOf(
+    householdId: string,
+    accountId: string,
+    currency: string,
+  ): Promise<{ readonly kind: "read"; readonly amount: string | null } | { readonly kind: "not-found" }>;
+  /**
+   * IMP-16@main-flows FR 3: puts the opening balance back to `amount` (null — before there was none: zero) while it is still `expected` (else `changed`, left as it is). Idempotent:
+   * the one live event is corrected keeping its date. `postings-pending`, `closed` and `not-found` as for
+   * `setOpeningBalance`; an account taken away already is `closed` (the caller counts that as done).
+   */
+  restoreOpeningBalance(
+    householdId: string,
+    actorAccountId: string,
+    accountId: string,
+    balance: { readonly amount: string | null; readonly currency: string; readonly expected?: string | null },
+  ): Promise<{ readonly kind: "set" | "changed" | "postings-pending" | "not-found" | "closed" | "invalid" }>;
+  /**
+   * IMP-16@main-flows FR 3: takes an account made from a file away (closed, off the lists, free for a new import of the
+   * same account). `removed` or `already` — gone; `kept` — it still holds money; `not-from-file` — a manual account;
+   * `postings-pending` — try again. Idempotent.
+   */
+  removeImportedAccount(
+    householdId: string,
+    actorAccountId: string,
+    accountId: string,
+  ): Promise<{
+    readonly kind: "removed" | "already" | "kept" | "not-found" | "not-from-file" | "postings-pending";
+  }>;
+}
+
+/** `db` is the accounts module's own database; `services` the same as the routes'. */
+export function createImportedAccountRollback(
+  db: ModuleDatabase,
+  services: AccountsServices,
+): ImportedAccountRollback {
+  return {
+    async openingBalanceOf(householdId, accountId, currency) {
+      const deps = await withTodayOnce(services.deps, householdId);
+      return db.inHousehold(householdId, (q) =>
+        openingBalanceOf(deps, accountsTx(q), householdId, accountId, currency),
+      );
+    },
+    async restoreOpeningBalance(householdId, actorAccountId, accountId, balance) {
+      const deps = await withTodayOnce(services.deps, householdId);
+      const settled = await settlePending(deps, householdId, accountId);
+      if (settled.kind !== "settled") return { kind: "postings-pending" };
+      const result = await db.inHousehold(householdId, (q) =>
+        restoreOpeningBalance(
+          deps,
+          accountsTx(q),
+          { householdId, accountId: actorAccountId },
+          accountId,
+          balance,
+          settled,
+        ),
+      );
+      if (result.kind === "set") {
+        if (result.handOff) await handOffAfterCommit(deps, db, householdId, result.handOff);
+        return { kind: "set" };
+      }
+      if (
+        result.kind === "not-found" ||
+        result.kind === "closed" ||
+        result.kind === "postings-pending" ||
+        result.kind === "changed"
+      )
+        return { kind: result.kind };
+      return { kind: "invalid" };
+    },
+    async removeImportedAccount(householdId, actorAccountId, accountId) {
+      const deps = await withTodayOnce(services.deps, householdId);
+      const settled = await settlePending(deps, householdId, accountId);
+      if (settled.kind !== "settled") return { kind: "postings-pending" };
+      const result = await db.inHousehold(householdId, (q) =>
+        removeImportedAccount(
+          deps,
+          accountsTx(q),
+          { householdId, accountId: actorAccountId },
+          accountId,
+          settled,
+        ),
+      );
+      if (result.kind === "removed") {
+        await handOffAfterCommit(deps, db, householdId, result.handOff);
+        return { kind: "removed" };
+      }
+      return { kind: result.kind };
+    },
   };
 }
 

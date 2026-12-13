@@ -16,7 +16,7 @@ const FIRST_ACTOR = "00000000-0000-4000-8000-0000000000c1";
 const RETRY_ACTOR = "00000000-0000-4000-8000-0000000000c2";
 const APPLIED = new Date("2026-11-20T10:00:00Z");
 const DONE_AT = new Date("2026-11-21T10:00:00Z");
-const COUNTS = { rolledBack: 2, kept: 0, transfers: 0, restored: 0 };
+const COUNTS = { rolledBack: 2, kept: 0, transfers: 0, restored: 0, pairs: 0 };
 
 const recorded = (batchId: string): TransactionsRollback & { batchId: string } => ({
   batchId,

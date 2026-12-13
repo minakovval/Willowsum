@@ -24320,6 +24320,53 @@ export interface operations {
                         };
                         rollback: {
                             changed: number;
+                            pairs: number;
+                            removal: {
+                                all: {
+                                    accounts: {
+                                        keep: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            reasons: ("changed" | "elsewhere" | "rule" | "recurring" | "budget" | "merged" | "system")[];
+                                        }[];
+                                        remove: string[];
+                                    };
+                                    categories: {
+                                        keep: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            reasons: ("changed" | "elsewhere" | "rule" | "recurring" | "budget" | "merged" | "system")[];
+                                        }[];
+                                        remove: string[];
+                                    };
+                                    groups: {
+                                        keep: string[];
+                                        remove: string[];
+                                    };
+                                };
+                                keepChanged: {
+                                    accounts: {
+                                        keep: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            reasons: ("changed" | "elsewhere" | "rule" | "recurring" | "budget" | "merged" | "system")[];
+                                        }[];
+                                        remove: string[];
+                                    };
+                                    categories: {
+                                        keep: {
+                                            /** Format: uuid */
+                                            id: string;
+                                            reasons: ("changed" | "elsewhere" | "rule" | "recurring" | "budget" | "merged" | "system")[];
+                                        }[];
+                                        remove: string[];
+                                    };
+                                    groups: {
+                                        keep: string[];
+                                        remove: string[];
+                                    };
+                                };
+                            } | null;
                             skippedLater: number;
                             transactions: number;
                             transfers: number;

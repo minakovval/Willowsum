@@ -297,9 +297,9 @@ export function createCategorizationCategoryUsage(
     module: "categorization",
     // A category rule does not hold its category (lead decision 2026-11-26, row 221): deleting the category sends the
     // rule to «Потребує уваги» (BUD-14 FR 10); the count is in `holds` for the dialog's text only.
-    used: (householdId, ids) =>
+    used: (householdId, ids, ignoring) =>
       db.inHousehold(householdId, (q) =>
-        categoriesInUse(categorizationTx(q), transactions, householdId, ids),
+        categoriesInUse(categorizationTx(q), transactions, householdId, ids, ignoring),
       ),
     // BUD-02@PoC FR 23: the transactions with the category as their own (a split one counts by its parts).
     transactions: (householdId, categoryId) =>

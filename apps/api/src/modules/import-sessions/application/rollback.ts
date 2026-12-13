@@ -7,6 +7,14 @@ import {
   type BatchHandOff,
   type Handed,
 } from "./batches.ts";
+import {
+  cleanupImport,
+  type CleanupCounts,
+  type CleanupPorts,
+  type OpeningBalancesTx,
+} from "./rollback-cleanup.ts";
+import { CREATED_ACCOUNTS_MAX, type CreatedAccountsTx } from "./created-accounts.ts";
+import { CREATED_CATEGORIES_MAX, type CreatedCategoriesTx } from "./created-categories.ts";
 
 /**
  * «Відкотити» an applied batch (IMP-04@PoC FR 8, FR 10, AC7, AC8, AC12, EC4; IMP-16@PoC FR 1–5, FR 9, AC1, AC2, AC4, AC5;
@@ -17,8 +25,11 @@ import {
  *    `RollbackExpired`, unless module transactions has rolled it back already: a crash between B and C is finished).
  * B. Module transactions rolls the batch's transactions back in one of its transactions under the import and money
  *    locks of the batch's accounts (`ImportedTransactions.rollback`, once per batch by its own record).
+ * B2. (IMP-16@main-flows FR 3, G4) What the import made besides the transactions: the balances it set go back, the accounts
+ *    and categories it made go when nothing else lives on them (`cleanupImport`). Idempotent, run again by a retry and by
+ *    the recovery.
  * C. The batch «відкочено» with the result in this module's transaction, and the audit entry (FR 9): who (the entry's
- *    actor), when, how many rolled back, kept and restored.
+ *    actor), when, how many rolled back, kept and restored — and how many accounts and categories went or stayed.
  *
  * A crash after B leaves the batch «застосовано»: the next «Відкотити» (past the 7 days too) or the daily recovery
  * (`recoverStuckRollbacks`) finishes it with the mode, actor and time module transactions recorded (B changes nothing
@@ -51,6 +62,8 @@ export interface StoredRollback {
   readonly kept: readonly string[];
 }
 
+export type RollbackTxFull = RollbackTx & CreatedAccountsTx & CreatedCategoriesTx & OpeningBalancesTx;
+
 export interface RollbackTx {
   rollbackOf(batchId: string): Promise<StoredRollback | null>;
   recordRollback(batchId: string, rollback: StoredRollback): Promise<void>;
@@ -58,11 +71,35 @@ export interface RollbackTx {
 
 export interface RollbackPorts {
   /** This module's transaction bound to the caller's space. */
-  readonly run: <T>(work: (tx: ApplyBatchesTx & RollbackTx) => Promise<T>) => Promise<T>;
+  readonly run: <T>(work: (tx: ApplyBatchesTx & RollbackTxFull) => Promise<T>) => Promise<T>;
   /** Module transactions' `ImportedTransactions.rollback`. */
   readonly rollback: (input: ImportRollbackInput) => Promise<ImportRollbackResult>;
   /** Module transactions' `ImportedTransactions.rolledBack`. */
   readonly rolledBack: (batchId: string) => Promise<TransactionsRollback | null>;
+  /**
+   * Step B2: the other modules' steps for the accounts, balances and categories of the batch (bound to the space).
+   * Absent — nothing is cleaned (a wiring without them; the routes always pass it).
+   */
+  readonly cleanup?: (actorId: string) => CleanupPorts;
+}
+
+/**
+ * Step B2: reads what the batch made and set, and has it cleaned (`cleanupImport`); the counts go into the rollback's.
+ * Nothing is written by this module here, so it is run again by any retry. `actorId` is the person who cancels.
+ */
+export async function cleanBatch(
+  ports: Pick<RollbackPorts, "run" | "cleanup">,
+  batchId: string,
+  actorId: string,
+): Promise<CleanupCounts> {
+  if (!ports.cleanup) return {};
+  const cleanup = ports.cleanup(actorId);
+  const data = await ports.run(async (tx) => ({
+    accounts: await tx.createdAccounts(batchId, CREATED_ACCOUNTS_MAX),
+    categories: await tx.createdCategories(batchId, CREATED_CATEGORIES_MAX),
+    openings: await tx.openingsBefore(batchId),
+  }));
+  return cleanupImport(cleanup, data);
 }
 
 /** The rollback as module transactions recorded it: its first request's mode, actor and time. */
@@ -108,8 +145,11 @@ export async function rollbackBatch(
     result = await ports.rollback({ batchId, actorId, accountIds: checked.accountIds, mode });
   }
 
+  // B2: the accounts, balances and categories of the batch (once more on a retry: idempotent).
+  const cleaned = await cleanBatch(ports, batchId, actorId);
+
   // C: the batch «відкочено», the result kept with it, the audit entry (FR 9) — once.
-  return finishRollback(deps, ports.run, batchId, result);
+  return finishRollback(deps, ports.run, batchId, result, cleaned);
 }
 
 /**
@@ -121,6 +161,7 @@ export async function finishRollback(
   run: RollbackPorts["run"],
   batchId: string,
   result: TransactionsRollback,
+  cleaned: CleanupCounts = {},
 ): Promise<Handed<RolledBack>> {
   return run(async (tx) => {
     const batch = await tx.lockBatch(batchId);
@@ -133,7 +174,7 @@ export async function finishRollback(
       rolledBackBy: result.rolledBackBy,
       rolledBackAt: result.rolledBackAt,
       mode: result.mode,
-      counts: { ...result.counts },
+      counts: { ...result.counts, ...cleaned },
       kept: [...result.kept],
     };
     await tx.recordRollback(batchId, rollback);
@@ -146,7 +187,7 @@ export async function finishRollback(
     const changes = [
       { field: "state", before: "applied", after: "rolled-back" },
       { field: "rollback.mode", before: null, after: result.mode },
-      ...Object.entries(result.counts).map(([name, n]) => ({
+      ...Object.entries(rollback.counts).map(([name, n]) => ({
         field: `rollback.${name}`,
         before: null,
         after: String(n),
@@ -189,6 +230,7 @@ export async function recoverStuckRollbacks(
     before: Date,
   ) => Promise<readonly (TransactionsRollback & { batchId: string })[]>,
   release?: (batchId: string, actorId: string) => Promise<void>,
+  cleanup?: (actorId: string) => CleanupPorts,
 ): Promise<Handed<{ readonly finished: number; readonly failed: number }>> {
   const now = deps.now().getTime();
   const done = await rolledBackSince(
@@ -207,7 +249,15 @@ export async function recoverStuckRollbacks(
         continue;
       }
     }
-    const out = await finishRollback(deps, run, r.batchId, r).catch((e: unknown) =>
+    // B2 for a request that ended before it (or after it: idempotent); a failure leaves the batch for the next day.
+    let cleaned: CleanupCounts;
+    try {
+      cleaned = await cleanBatch({ run, ...(cleanup ? { cleanup } : {}) }, r.batchId, r.rolledBackBy);
+    } catch {
+      failed += 1;
+      continue;
+    }
+    const out = await finishRollback(deps, run, r.batchId, r, cleaned).catch((e: unknown) =>
       e instanceof BatchNotFoundError ? null : undefined,
     );
     if (out === undefined) failed += 1;

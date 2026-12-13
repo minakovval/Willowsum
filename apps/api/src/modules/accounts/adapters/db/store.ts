@@ -130,6 +130,7 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
                        WHERE s.household_id = a.household_id AND s.account_id = a.id ORDER BY s.position) AS currencies
            FROM accounts a
           WHERE a.household_id = $1 AND a.institution_key = $2 AND a.number_last4 = $3
+            AND a.import_removed_at IS NULL
           ORDER BY a.created_at, a.id`,
         [householdId, institutionKey, last4],
       );
@@ -334,6 +335,20 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
         [householdId, accountId, keptId, closedOn],
       );
     },
+    async importRemoved(householdId, accountId) {
+      const { rows } = await q.query<{ import_removed_at: Date | null }>(
+        `SELECT import_removed_at FROM accounts WHERE household_id = $1 AND id = $2`,
+        [householdId, accountId],
+      );
+      return rows[0]?.import_removed_at != null;
+    },
+    async markImportRemoved(householdId, accountId) {
+      await q.query(
+        `UPDATE accounts SET import_removed_at = now(), updated_at = now()
+          WHERE household_id = $1 AND id = $2 AND import_removed_at IS NULL`,
+        [householdId, accountId],
+      );
+    },
     async setStatus(householdId, accountId, status, closedOn) {
       await q.query(`UPDATE accounts SET status = $3, closed_on = $4 WHERE household_id = $1 AND id = $2`, [
         householdId,
@@ -388,7 +403,7 @@ export function accountsListTx(q: ModuleQueryRunner): AccountsListTx {
       const params: unknown[] = [householdId];
       const where = ["household_id = $1"];
       // FIN-12 FR 12, AC8: an account merged into another leaves the list, «Показати закриті» too.
-      where.push(`merged_into IS NULL`);
+      where.push(`merged_into IS NULL`, `import_removed_at IS NULL`);
       if (!filter.includeClosed) where.push(`status = 'active'`);
       // FIN-12@PoC v2 FR 10: «Приховані · N» expands the hidden accounts of a group; the default lists both. The filter
       // follows the state, not the flag: a closed account is «Закритий» whatever «Приховати» (FR 8, FR 11), so

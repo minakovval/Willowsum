@@ -19,6 +19,7 @@ import {
   createAccountsServices,
   createAccountStatements,
   createFileAccountCreation,
+  createImportedAccountRollback,
   createCreditAccounts,
 } from "./modules/accounts/index.ts";
 import {
@@ -34,6 +35,7 @@ import {
   createCategoriesServices,
   createCategoryDirectory,
   createFileCategoryCreation,
+  createImportedCategoryRemoval,
   createHistoryLabels,
   FEE_CATEGORY_KEY,
 } from "./modules/categories/index.ts";
@@ -627,6 +629,25 @@ const accountsServices = createAccountsServices({
 // IMP-17 FR 3, FR 4: the applied statement's closing balance against the accounts.
 const accountStatements = createAccountStatements(databases.for("accounts"), accountsServices);
 
+// IMP-16@main-flows FR 3 (G4): «Скасувати імпорт» takes away the accounts and categories the import made — the accounts'
+// own steps and the categories' removal, which asks every module that keeps a category id (as the category's deletion).
+const importedAccounts = createImportedAccountRollback(databases.for("accounts"), accountsServices);
+const importedCategories = createImportedCategoryRemoval({
+  db: databases.for("categories"),
+  audit,
+  newId: randomUUID,
+  usage: [
+    createTransactionCategoryUsage(databases.for("transactions")),
+    createCategorizationCategoryUsage(
+      databases.for("categorization"),
+      createTransactionLookup(databases.for("transactions")),
+    ),
+    createBudgetCategoryUsage(databases.for("budget"), budgetServices),
+    createRecurringCategoryUsage(databases.for("recurring")),
+    createImportSessionsCategoryUsage(databases.for("import-sessions")),
+  ],
+});
+
 const lifecycle = createLifecycle(config.shutdownTimeoutMs);
 // Stop hooks run in reverse order: telemetry is flushed last, after the server and the pools.
 lifecycle.onStop(() => telemetry.shutdown());
@@ -951,6 +972,8 @@ const server = buildServer({
                       cardPayments: cardPaymentTransfers,
                       // IMP-08@main-flows FR 8: «Створити рахунок» makes the account when the batch is applied.
                       accounts: createFileAccountCreation(databases.for("accounts"), accountsServices),
+                      // IMP-16@main-flows FR 3 (G4): «Скасувати імпорт» — the balances, accounts and categories of the batch.
+                      cleanup: { accounts: importedAccounts, categories: importedCategories },
                       // IMP-08@main-flows FR 9: «Створити категорію» makes the category (module categories) when the batch is applied.
                       categories: createFileCategoryCreation({
                         db: databases.for("categories"),
@@ -1091,6 +1114,14 @@ if (config.role === "scheduler") {
       ...(files ? { files } : {}),
       ...(alertMail ? { alertMail } : {}),
       ...(erasureLogPort ? { erasureLog: erasureLogPort } : {}),
+      // G4, issue #1653: the recovery finishes the balances of an apply and the cleanup of a cancel that crashed.
+      importCleanup: {
+        accounts: {
+          ...createFileAccountCreation(databases.for("accounts"), accountsServices),
+          ...importedAccounts,
+        },
+        categories: importedCategories,
+      },
     }),
   );
   lifecycle.onStop(() => daily.stop());

@@ -926,3 +926,15 @@
   box-shadow: inset 3px 0 0 var(--ws-link);
   font-weight: 600;
 }
+
+/* IMP-08@main-flows FR 6 (G14): the step «Рахунки» — the name over its source, the count over its period, the choice
+   over the account it needs; long names wrap inside their column. */
+.imp-acc-name,
+.imp-acc-count,
+.imp-acc-decision {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

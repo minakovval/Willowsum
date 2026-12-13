@@ -139,7 +139,7 @@ export const synthetic = [
           household_id: household.id,
           import_batch_id: key(household.id, "batch", 200 + i),
           mode: i % 2 === 0 ? "keep-changed" : "all",
-          counts: JSON.stringify({ rolledBack: 2, kept: 1, transfers: 0, restored: 0 }),
+          counts: JSON.stringify({ rolledBack: 2, kept: 1, transfers: 0, restored: 0, pairs: 0 }),
           kept: `{${key(household.id, "transaction", 1)}}`,
           rolled_back_by: key(household.id, "account", 0),
           rolled_back_at: "2026-10-16T10:00:00Z",

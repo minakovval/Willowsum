@@ -330,6 +330,8 @@ export function schedulerDailyTasks(deps: {
   readonly files?: Pick<FileStorage, "store" | "remove" | "link" | "open">;
   /** The erasure log: the spaces of pending «clear all data» requests, whose dead jobs the daily task puts back. */
   readonly erasureLog?: ErasureLog;
+  /** G4 (IMP-16@main-flows FR 3, issue #1653): module accounts' and categories' steps for the import recovery below. */
+  readonly importCleanup?: NonNullable<Parameters<typeof createImportSessionsApplyRecovery>[0]["cleanup"]>;
 }): DailyTask[] {
   const now = deps.now ?? Date.now;
   const maintenance = createIdentityMaintenance({
@@ -517,6 +519,7 @@ export function schedulerDailyTasks(deps: {
         const settled = await createImportSessionsApplyRecovery({
           db: deps.databases.for("import-sessions"),
           transactions: importedTransactionsFor({ databases: deps.databases, audit: deps.audit, now }),
+          ...(deps.importCleanup ? { cleanup: deps.importCleanup } : {}),
           audit: deps.audit,
           households: () => deps.spaces.spaceIds(),
           now,

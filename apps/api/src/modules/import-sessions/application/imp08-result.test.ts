@@ -78,7 +78,7 @@ describe("IMP-08@PoC FR 11: the batch whose result is read", () => {
     rolledBackBy: "u1",
     rolledBackAt: new Date(1000),
     mode: "keep-changed",
-    counts: { rolledBack: 1, kept: 1, transfers: 0, restored: 0 },
+    counts: { rolledBack: 1, kept: 1, transfers: 0, restored: 0, pairs: 0 },
     kept: ["t2"],
   };
   const tx = (b: Batch | null, a: StoredApplication | null, r: StoredRollback | null = null) => ({

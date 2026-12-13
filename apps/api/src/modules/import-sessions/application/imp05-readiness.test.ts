@@ -119,7 +119,7 @@ const unconfirmedSigns = (rows: readonly number[]): StatementChecks["signs"] => 
 });
 
 describe("IMP-05@PoC FR 11: the readiness to apply", () => {
-  it("IMP-05@PoC AC9: everything agrees and nothing is flagged — ready with no decision", () => {
+  it("IMP-05@PoC AC8: everything agrees and nothing is flagged — ready with no decision", () => {
     const r = readiness([file(checks())], []);
     expect(r.ready).toBe(true);
     expect(r.refusals).toEqual([]);

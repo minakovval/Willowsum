@@ -70,6 +70,16 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: node tools/req-check/index.mjs --check-decisions "origin/$BASE_REF"
+      # PRC-02 (owner, 2026-12-12): every agent commit of the PR (origin/<base>..head) ends with exactly
+      # `Co-Authored-By: Claude <family>` and `Claude-Session: <URL>` (AGENTS.md «Process» item 4). GitHub's own update-branch
+      # merges and the owner's commits without any Claude line are skipped. Event values go through env, never into `run:`.
+      - name: Agent commits end with the two trailer lines
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          OWNER_LOGIN: ${{ github.repository_owner }}
+        run: node tools/pr-rules/commit-trailers.mjs "origin/$BASE_REF" "$HEAD_SHA"
       # The lead's token and time report (#180, #196): zero dependencies and offline tests (a fake `gh`), about a
       # second, so they run here, in the job that runs on every PR, instead of behind a path filter.
       - name: Token report unit tests
@@ -98,7 +108,10 @@ jobs:
       # Structure, release/priority, self-containedness, acceptance criteria, the fact registry
       # (tools/req-check/facts.json) and release slices with their link headers. Known findings are in tools/req-check/baseline.json; new ones fail.
       - name: Check docs/requirements
-        run: node tools/req-check/index.mjs --report "$RUNNER_TEMP/req-check-report.md"
+        run: |
+          node tools/req-check/index.mjs --report "$RUNNER_TEMP/req-check-report.md"
+          # The migration map slice → release key (docs/requirements/release-map.json): keys, slices and items must exist.
+          node tools/req-check/index.mjs --release-map
       # Release views (check 7: <ID>.<release>.md is generated from <ID>.md) are committed: regenerate them and fail
       # when the committed files differ (PRC-02). The traceability files (docs/traceability/) and the report are NOT
       # committed (owner, 2026-11-13; .gitignore): this step only checks that they generate with 0 errors. Main

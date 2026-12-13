@@ -16,6 +16,9 @@ import {
   type FileCategoryInput,
   type FileCategoryResult,
   planHistoryLabels,
+  removeImportedCategories,
+  type ImportedCategoriesResult,
+  type ImportedCategory,
   transactionCount,
   type CategoryUsage,
   type TransactionCounts,
@@ -206,6 +209,67 @@ export function createFileCategoryCreation(options: {
         createFileCategory(deps, categoriesTx(q), { householdId, accountId: actorAccountId }, input),
       );
     },
+  };
+}
+
+export type {
+  CategoryKeepReason,
+  ImportedCategoriesResult,
+  ImportedCategory,
+  ImportedCategoryOutcome,
+  ImportedGroupOutcome,
+} from "./application/index.ts";
+
+/**
+ * IMP-16@main-flows FR 3 (G4): the categories (and groups) an import made, removed by «Скасувати імпорт» when nothing holds
+ * them. `plan` is read only (the dialog: `ignoring` — the transactions the rollback is about to take, lower-case ids);
+ * `remove` removes what nothing holds and returns what stays with the reason. Idempotent; one space per call.
+ */
+export interface ImportedCategoryRemoval {
+  plan(
+    householdId: string,
+    items: readonly ImportedCategory[],
+    ignoring: ReadonlySet<string>,
+  ): Promise<ImportedCategoriesResult>;
+  remove(
+    householdId: string,
+    actorAccountId: string,
+    items: readonly ImportedCategory[],
+  ): Promise<ImportedCategoriesResult>;
+}
+
+export function createImportedCategoryRemoval(options: {
+  readonly db: ModuleDatabase;
+  readonly audit: Pick<AuditLog, "record">;
+  readonly newId: () => string;
+  readonly clock?: { now(): number };
+  readonly usage: readonly CategoryUsage[];
+}): ImportedCategoryRemoval {
+  const clock = options.clock ?? systemClock;
+  const deps = { audit: categoriesAudit(options.audit), newId: options.newId, now: () => clock.now() };
+  return {
+    plan: (householdId, items, ignoring) =>
+      options.db.inHousehold(householdId, (q) =>
+        removeImportedCategories(
+          deps,
+          options.usage,
+          categoriesTx(q),
+          { householdId, accountId: householdId },
+          items,
+          { dryRun: true, ignoring },
+        ),
+      ),
+    remove: (householdId, actorAccountId, items) =>
+      options.db.inHousehold(householdId, (q) =>
+        removeImportedCategories(
+          deps,
+          options.usage,
+          categoriesTx(q),
+          { householdId, accountId: actorAccountId },
+          items,
+          { dryRun: false },
+        ),
+      ),
   };
 }
 
