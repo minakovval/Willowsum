@@ -83,6 +83,7 @@ import {
   oneSidedTransfers,
   pairingSingles,
   pairingTexts,
+  tableTransferSides,
   type ConfirmedPair,
   type ManualSidesQuery,
   type OneSidedSide,
@@ -242,6 +243,12 @@ export interface TransferCandidates {
     after?: { readonly date: string; readonly id: string },
   ): Promise<readonly SingleSide[]>;
   /**
+   * IMP-03@main-flows FR 1, FR 2 (G6 part 3): the free transactions the import batch wrote from rows the user's table
+   * marked as transfers — the sides module transfer-matching pairs right after the apply. Oldest first, at most `limit`.
+   * Read only.
+   */
+  tableTransferSides(householdId: string, batchId: string, limit: number): Promise<readonly SingleSide[]>;
+  /**
    * IMP-03@PoC FR 15 (BUD-01@PoC FR 7, #731): the texts of the transactions `ids` of the space (the counterparty; the
    * description as typed or imported with the bank's own one) — whether a card's credit reads as its repayment. An id
    * outside the space is absent. Read only.
@@ -305,6 +312,8 @@ export function createTransferCandidates(db: ModuleDatabase): TransferCandidates
       db.inHousehold(householdId, (q) => counterpartCandidates(q, householdId, transactionId, query)),
     singles: (householdId, limit, after) =>
       db.inHousehold(householdId, (q) => pairingSingles(q, householdId, limit, after)),
+    tableTransferSides: (householdId, batchId, limit) =>
+      db.inHousehold(householdId, (q) => tableTransferSides(q, householdId, batchId, limit)),
     pairingTexts: (householdId, ids) => db.inHousehold(householdId, (q) => pairingTexts(q, householdId, ids)),
     manualSides: (householdId, query) =>
       db.inHousehold(householdId, (q) => manualPairSides(q, householdId, query)),

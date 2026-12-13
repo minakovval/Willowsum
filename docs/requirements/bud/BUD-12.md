@@ -67,7 +67,7 @@
 - Модуль: transactions, categorization
 - [лише PoC] Перевіряється: apps/api/src/modules/transactions/domain/bud12-review.test.ts, apps/api/test/bud12-review.it.test.ts, apps/api/src/modules/merchants/domain/bud12-merchant-groups.test.ts, apps/api/test/bud12-merchant-groups.it.test.ts, apps/api/test/bud12-review-rule.it.test.ts, apps/api/test/bud12-import-queue.it.test.ts, apps/web/src/transactions/bud12b-review.test.tsx, apps/web/src/transactions/bud12-remember.test.tsx, apps/web/e2e/bud12-remember.spec.ts, packages/ui/src/toast/Toast.test.tsx, apps/web/src/gallery.test.tsx
 - [PoC v2–v1] Перевіряється: apps/api/src/modules/transactions/domain/bud12-review.test.ts, apps/api/test/bud12-review.it.test.ts, apps/api/src/modules/merchants/domain/bud12-merchant-groups.test.ts, apps/api/test/bud12-merchant-groups.it.test.ts, apps/api/test/bud12-review-rule.it.test.ts, apps/api/test/bud12-import-queue.it.test.ts, apps/web/src/transactions/bud12b-review.test.tsx, apps/web/src/transactions/bud12-remember.test.tsx, apps/web/e2e/bud12-remember.spec.ts, packages/ui/src/toast/Toast.test.tsx, apps/web/src/gallery.test.tsx
-- [main-flows] Перевіряється: `apps/api/test/bud01-g6-file-categories.it.test.ts`
+- [main-flows] Перевіряється: `apps/api/test/bud01-g6-file-categories.it.test.ts`, `apps/api/test/imp03-g6c-table-transfers.it.test.ts`, `apps/api/src/modules/import-sessions/application/imp03-main-flows-table-rows.test.ts`
 
 **Мета.** Як власник бюджету, я хочу швидко переглядати нові транзакції в черзі «До розбору» і підтверджувати або виправляти їхню категорію, щоб бюджет і звіти спиралися на перевірені дані.
 
