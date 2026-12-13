@@ -30,8 +30,9 @@ describe("ARC-07@PoC FR 3: a value of a /v1 response enum this build does not kn
   });
 
   it("ARC-07@PoC FR 3: a category source this build does not know has no label and no raw key", () => {
-    expect(categorySourceKey("file" as never)).toBeUndefined();
+    expect(categorySourceKey("from-the-future" as never)).toBeUndefined();
     expect(categorySourceKey("toString" as never)).toBeUndefined();
     expect(categorySourceKey("rule")).toBe("txDetail.source.rule");
+    expect(categorySourceKey("file")).toBe("txDetail.source.file");
   });
 });
