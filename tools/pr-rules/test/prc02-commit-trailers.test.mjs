@@ -142,3 +142,10 @@ test('the workflow bot commit without a Claude line is skipped; a bot-looking co
   assert.equal(classify(c({ ...bot, committerEmail: AGENT_EMAIL }, 'x'), 'minakovval'), 'agent');
   assert.equal(classify(c({ ...bot, authorEmail: '1+github-actions[bot]@users.noreply.github.com.evil.io' }, 'x'), 'minakovval'), 'agent');
 });
+
+// The bot skip needs the exact bot committer: a bot author with another GitHub noreply committer is an agent commit.
+// Addresses are built at runtime (NFR-15 FR 23), with the userEmail helper above.
+test('the bot skip needs the exact bot committer: a bot author with another GitHub noreply committer is an agent commit', () => {
+  assert.equal(classify(c({ ...bot, committerEmail: userEmail('owner', 1) }, 'x'), 'minakovval'), 'agent');
+  assert.equal(classify(c({ ...bot, committerEmail: userEmail('other-bot[bot]', 1) }, 'x'), 'minakovval'), 'agent');
+});
