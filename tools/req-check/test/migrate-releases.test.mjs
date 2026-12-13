@@ -282,6 +282,7 @@ test('migrate-releases: refuses a PoC slice mapped elsewhere, keys out of plan o
     [{ slices: { 'BUD-90@PoC v2': 'family', 'BUD-90@MVP': 'family' } }, /must be distinct and in the order/],
     [{ slices: { 'MVP': 'family' } }, /is not «<ID>@/],
     [{ default: 'family' }, /unknown field «default»/],
+    [{ slices: { 'BUD-90@MVP': 'family' }, items: { 'BUD-90@MVP FR 1': 'cloud' } }, /BUD-90@MVP is in «slices», but it has an item that goes to another key; run --move for the item first/], // req-check-ignore-mention
   ];
   for (const [map, re] of cases) {
     const r = run(root, map, '--write');
@@ -334,4 +335,10 @@ test('migrate-releases: --root without a value exits with code 2 and a usage mes
   const err2 = [];
   assert.equal(main(['--root', '/nonexistent', '--map'], { log() {}, err: (s) => err2.push(s) }), 2);
   assert.match(err2.join('\n'), /--map <map\.json> is required/);
+});
+
+test('migrate-releases: an item entry of a slice that is not in «slices» is accepted (the item is moved by --move)', () => {
+  const root = makeTree();
+  const r = run(root, { ...MAP, items: { 'BUD-91@v1 FR 1': 'cloud', 'BUD-91@v1 AC 2': 'family' } }); // req-check-ignore-mention
+  assert.equal(r.code, 0, r.err);
 });

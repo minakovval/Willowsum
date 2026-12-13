@@ -62,6 +62,7 @@ const PREFIX_RE = /^(\s*(?:(?:\d+\.|#\.|[-*+]) |\| )?)/u;
 const TAG_RE = /^\[([^\][]*)\](?: |$)/u;
 const OLD_OR_ONLY_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])(${OLD_ALT}|${ONLY})${NOT_WORD}`, 'u');
 const SLICE_KEY_RE = new RegExp(`^([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)@(${OLD_ALT})$`, 'u');
+const ITEM_KEY_RE = new RegExp(`^([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)@(${OLD_ALT}) (?:FR|AC|EC) \\d+$`, 'u');
 const FP_KEY_RE = /^([^/]+)\/(FR|AC|EC) (\d+)$/;
 /** An old release value other than «PoC» (the release name of key poc) in prose; not global, safe for .test(). */
 const OLD_PROSE_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])(PoC v2|v1-mobile|MVP|v1|v2)${NOT_WORD}`, 'u');
@@ -135,6 +136,13 @@ export function readMap(doc, plan) {
     if (m[2] === 'PoC' && key !== 'poc') throw new Refusal(`map «${s} → ${key}»: a PoC slice keeps the key poc`);
     if (slices.has(id) && slices.get(id) !== key) throw new Refusal(`map «${s}»: MVP and Сейф name one slice, with two keys`);
     slices.set(id, key);
+  }
+  // Fail closed: the script renames whole slices and does not read `items`; an item split of a slice it renames would be lost.
+  for (const i of Object.keys(doc.items ?? {})) {
+    const m = ITEM_KEY_RE.exec(i);
+    if (m && slices.has(`${m[1]}@${sliceOf(m[2])}`)) {
+      throw new Refusal(`map «${i}»: the slice ${m[1]}@${sliceOf(m[2])} is in «slices», but it has an item that goes to another key; run --move for the item first (docs/requirements/README.md), then map the slice`);
+    }
   }
   const rules = new Map();
   for (const [r, v] of Object.entries(doc.rules ?? {})) {
