@@ -31,6 +31,11 @@ export interface KpiTileProps {
   staleText?: string | undefined;
   /** A link tile: the whole tile is one link. */
   href?: string | undefined;
+  /**
+   * A short caption in the place of the change, for a tile of a count («5 — без залишку»); a `delta` wins. Plain text,
+   * muted, never a colour sign (IMP-08@main-flows FR 14).
+   */
+  note?: string | undefined;
 }
 
 interface Toggle {
@@ -103,7 +108,7 @@ export function KpiTile(props: KpiTileProps & { toggle?: Toggle | undefined }) {
           <FitAmount value={value} compact={compact} size="amount-l" />
         </span>
         <span className="ws-kpi-change">
-          {delta ? <Delta {...delta} /> : <span className="ws-muted">—</span>}
+          {delta ? <Delta {...delta} /> : <span className="ws-muted">{props.note ?? "—"}</span>}
         </span>
       </>
     );
