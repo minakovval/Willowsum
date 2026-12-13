@@ -12,9 +12,11 @@ export function fileCategoryLabel(row: {
   readonly subcategory?: string | null;
 }): string | null {
   for (const cell of [row.subcategory, row.category]) {
-    const label = Array.from((cell ?? "").normalize("NFKC").replace(/\s+/g, " ").trim())
-      .slice(0, CATEGORY_NAME_MAX_LABEL)
-      .join("");
+    const label = (cell ?? "")
+      .normalize("NFKC")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, CATEGORY_NAME_MAX_LABEL);
     if (label !== "") return label;
   }
   return null;

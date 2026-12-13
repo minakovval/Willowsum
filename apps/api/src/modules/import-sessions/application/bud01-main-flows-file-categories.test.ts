@@ -17,4 +17,12 @@ describe("BUD-01@main-flows FR 4 (G6 part 2): the label a table row names", () =
     expect(fileCategoryLabel({ category: long })).toHaveLength(60);
     expect(fileCategoryKey({ category: long })).toBe(categoryKey("а".repeat(60)));
   });
+
+  it("BUD-01@main-flows FR 4: a label with characters outside the BMP is cut as the decision cuts it and stays within the category name limit", () => {
+    // review.ts cuts a decision's value and checks a category name in UTF-16 units (CATEGORY_NAME_MAX); the row's label
+    // must be cut the same way, or the decision's slot never matches its rows and the created name is refused.
+    const cell = "Їжа 🍔".repeat(12); // 72 UTF-16 units, 60 code points
+    expect(fileCategoryLabel({ category: cell })!.length).toBeLessThanOrEqual(60);
+    expect(fileCategoryKey({ category: cell })).toBe(categoryKey(cell.slice(0, 60)));
+  });
 });
