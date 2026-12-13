@@ -137,8 +137,8 @@ const bot = { authorEmail: BOT, committerName: 'github-actions[bot]', committerE
 test('the workflow bot commit without a Claude line is skipped; a bot-looking commit WITH a Claude line, a merge, a foreign email and a lookalike are not', () => {
   assert.equal(classify(c(bot, 'PRC-02: simple owner answers into the register (bot)'), 'minakovval'), 'skip-bot');
   assert.deepEqual(checkCommits([c(bot, 'x')], 'minakovval').failures, []);
-  assert.equal(classify(c(bot, `x\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n${SESSION}`), 'minakovval'), 'agent');
+  assert.equal(classify(c(bot, `x\n\nCo-Authored-By: Claude Opus 5.5 <${AGENT_EMAIL}>\n${SESSION}`), 'minakovval'), 'agent');
   assert.equal(classify(c({ ...bot, parents: ['p', 'q'] }, 'x'), 'minakovval'), 'agent');
-  assert.equal(classify(c({ ...bot, committerEmail: 'noreply@anthropic.com' }, 'x'), 'minakovval'), 'agent');
+  assert.equal(classify(c({ ...bot, committerEmail: AGENT_EMAIL }, 'x'), 'minakovval'), 'agent');
   assert.equal(classify(c({ ...bot, authorEmail: '1+github-actions[bot]@users.noreply.github.com.evil.io' }, 'x'), 'minakovval'), 'agent');
 });
