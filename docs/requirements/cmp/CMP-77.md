@@ -25,7 +25,7 @@
 - Спільні правила: П-13, П-16, П-24, П-25, П-26, DS-06, DS-14
 - Сценарії: —
 - Модуль: —
-- Перевіряється: —
+- Перевіряється: packages/ui/src/sort-header/SortHeader.test.tsx, packages/ui/src/sort-header/SortHeader.css.test.ts, apps/web/src/sort-header.test.tsx, apps/web/src/gallery.test.tsx, tools/ui-guards/sort-header-migration.test.mjs
 
 **Мета.** Як користувач, я хочу сортувати таблицю натисканням заголовка колонки і бачити, за якою колонкою й у якому напрямку вона відсортована, щоб швидко знаходити потрібні записи.
 

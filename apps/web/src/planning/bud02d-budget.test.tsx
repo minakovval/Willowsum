@@ -417,7 +417,7 @@ describe("BUD-02@PoC d) «Стани інтерфейсу»", () => {
 describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Категорії»", () => {
   it("BUD-02@PoC AC11: a heading sorts the categories inside each group; the groups keep their place", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Сортувати за: Залишок" }));
+    fireEvent.click(screen.getByRole("button", { name: "Залишок" }));
     expect(names("9a000000-0000-4000-8000-000000000002")).toEqual([
       "Кафе і ресторани",
       "Транспорт",
@@ -434,7 +434,7 @@ describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Кат
       "Родина",
     ]);
     expect(screen.getByRole("columnheader", { name: /Залишок/ }).getAttribute("aria-sort")).toBe("ascending");
-    fireEvent.click(screen.getByRole("button", { name: "Сортувати за: Залишок" }));
+    fireEvent.click(screen.getByRole("button", { name: "Залишок" }));
     expect(names("9a000000-0000-4000-8000-000000000002")[0]).toBe("Продукти");
   });
 

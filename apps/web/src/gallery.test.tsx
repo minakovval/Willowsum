@@ -32,6 +32,7 @@ import { DateFieldDemo } from "./pages/DateFieldDemo.tsx";
 import { FieldDemo } from "./pages/FieldDemo.tsx";
 import { FilterBarDemo } from "./pages/FilterBarDemo.tsx";
 import { LinkDemo } from "./pages/LinkDemo.tsx";
+import { SortHeaderDemo } from "./pages/SortHeaderDemo.tsx";
 import { ListRowDemo } from "./pages/ListRowDemo.tsx";
 import { PaginationDemo } from "./pages/PaginationDemo.tsx";
 import { PeriodPickerDemo } from "./pages/PeriodPickerDemo.tsx";
@@ -770,6 +771,26 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(forms).getByRole("status").textContent).toBe("Натискань: 1");
     expect(at("link-inline").querySelector("a.ws-text-link-inline")).not.toBeNull();
     expect(within(at("link-long")).getByRole("button").textContent).toContain("бюджету_без_пробілів_у_назві");
+  });
+
+  it("CMP-77@PoC v2 FR 1: the SortHeader section shows inactive, ascending, descending, hover and focus, a long column name and a live table with its polite region", () => {
+    const { container } = renderDemo("g-sort-header", "gallery.sortHeader.title", <SortHeaderDemo />);
+    expect(container.querySelector("#g-sort-header")!.textContent).toBe("Заголовок сортування");
+    const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
+    expect(at("sort-header-inactive").getAttribute("aria-sort")).toBe("none");
+    expect(at("sort-header-asc").getAttribute("aria-sort")).toBe("ascending");
+    expect(at("sort-header-desc").getAttribute("aria-sort")).toBe("descending");
+    expect(at("sort-header-hover").querySelector("button")!.getAttribute("data-state")).toBe("hover");
+    expect(at("sort-header-focus").querySelector("button")!.getAttribute("data-state")).toBe("focus");
+    expect(at("sort-header-long").textContent).toContain("Загальна_сума_витрат_без_пробілів");
+    const live = at("sort-header-live");
+    fireEvent.click(within(live).getByRole("button", { name: "Сума" }));
+    expect(within(live).getByRole("columnheader", { name: "Сума" }).getAttribute("aria-sort")).toBe(
+      "ascending",
+    );
+    expect(container.querySelector('[aria-live="polite"]')!.textContent).toBe(
+      "Відсортовано за: Сума, за зростанням",
+    );
   });
 
   it("CMP-01@PoC gallery: the Button section shows each variant at rest, with an icon, disabled with its reason and loading; sizes, icon-only, a row and a live case", () => {

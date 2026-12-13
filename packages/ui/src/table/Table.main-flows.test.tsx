@@ -333,7 +333,7 @@ describe("CMP-26@main-flows AC10: sort icons", () => {
     );
     expect(icon(0)).toBe("chevron-down");
     expect(container.textContent).not.toMatch(/[▲▼↕]/);
-    const svg = container.querySelector(".ws-dtable-arrow svg")!;
+    const svg = container.querySelector(".ws-sort-header-arrow svg")!;
     expect(svg.getAttribute("width")).toBe("12");
   });
 });

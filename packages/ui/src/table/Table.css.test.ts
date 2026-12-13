@@ -75,12 +75,12 @@ describe("CMP-26@PoC Table styles", () => {
   it("CMP-26@PoC FR «Стани»: hover surface-100, selected surface-300, 3 px focus ring inside the row and the heading", () => {
     expect(rule(".ws-dtable-row:hover").background).toBe("var(--ws-surface-100)");
     expect(rule('.ws-dtable-row[data-selected="true"]').background).toBe("var(--ws-surface-300)");
-    for (const sel of [".ws-dtable-row:focus-visible", ".ws-dtable-sort:focus-visible"]) {
+    for (const sel of [".ws-dtable-row:focus-visible", ".ws-sort-header:focus-visible"]) {
       expect(rule(sel).outline).toBe("var(--ws-focus-ring-width) solid var(--ws-focus-ring-color)");
       expect(rule(sel)["outline-offset"]).toBe("calc(var(--ws-focus-ring-width) * -1)");
     }
-    expect(rule('.ws-dtable-sort[data-sort="desc"]').color).toBe("var(--ws-ink)");
-    expect(rule(".ws-dtable-sort")["min-block-size"]).toBe("var(--ws-touch-target)");
+    expect(rule('.ws-sort-header[data-sort="desc"]').color).toBe("var(--ws-ink)");
+    expect(rule(".ws-sort-header")["min-block-size"]).toBe("var(--ws-touch-target)");
   });
 
   it("CMP-26@PoC AC1: below 520 px of the container (a container query, not the window) a row is a card", () => {
@@ -176,7 +176,7 @@ describe("CMP-26@main-flows Table variants on the stylesheet", () => {
   });
 
   it("CMP-26@main-flows AC10: the sort icon of an unsorted heading is ink-muted", () => {
-    expect(rule('.ws-dtable-sort[data-sort="none"] .ws-dtable-arrow').color).toBe("var(--ws-ink-muted)");
+    expect(rule('.ws-sort-header[data-sort="none"] .ws-sort-header-arrow').color).toBe("var(--ws-ink-muted)");
   });
 
   it("CMP-26@main-flows AC1 / NFR-08: ink on tint-warning and tint-info meets 4.5 : 1", () => {

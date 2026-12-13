@@ -98,21 +98,6 @@
   text-transform: uppercase;
 }
 
-.bud-sort {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-transform: inherit;
-  cursor: pointer;
-}
-
-.bud-sort:focus-visible {
-  outline: 3px solid var(--ws-focus);
-  outline-offset: 2px;
-}
-
 .bud-group th {
   padding-block-start: var(--ws-space-5);
   text-align: start;
