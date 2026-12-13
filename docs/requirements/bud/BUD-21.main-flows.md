@@ -10,7 +10,7 @@
 - Спільні правила: П-8, П-10, П-12, П-16, П-17, П-24
 - Сценарії: —
 - Модуль: categorization, categories, import-recipes, import-sessions, merchants, transfer-matching
-- Перевіряється: —
+- Перевіряється: apps/api/src/modules/categorization/application/bud21-main-flows-split.test.ts, apps/api/src/modules/categorization/application/bud21-main-flows-split-sec.test.ts
 
 **Мета.** Як власник бюджету, який уже вів облік у власній таблиці, я хочу завантажити свою історію транзакцій разом із тим, як я їх розібрав (категорії, підкатегорії, перекази, теги), щоб сервіс вивів із неї правила і далі розбирав нові виписки так, як я розбирав їх сам.
 

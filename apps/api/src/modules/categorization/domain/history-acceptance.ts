@@ -38,8 +38,42 @@ export type HistoryCheck =
        * before the rolling one (it tested the latest 20 % of the rows on rules from the earlier 80 %).
        */
       readonly months?: number;
+      /** BUD-21@main-flows FR 6: the 80/20 check of the same array; absent — a check stored before it. */
+      readonly split?: HistorySplitCheck;
     }
-  | { readonly status: "too_short"; readonly rows: number; readonly months?: number };
+  | {
+      readonly status: "too_short";
+      readonly rows: number;
+      readonly months?: number;
+      readonly split?: HistorySplitCheck;
+    };
+
+/** BUD-21@main-flows FR 6: under this many rows in the validation part the history is too short for the check. */
+export const HISTORY_SPLIT_MIN_ROWS = 50;
+/** BUD-21@main-flows FR 6: the early part (learning) is this share of the array, in percent, rounded down. */
+export const HISTORY_SPLIT_LEARN_PERCENT = 80;
+
+/**
+ * BUD-21@main-flows FR 6: the early 80 % of the rows (by date) teach, the late 20 % validate. `rows` is the size of the
+ * validation part; `from`/`to` its period (ISO dates; null for an empty array). Counts only — the client shows shares.
+ */
+export type HistorySplitCheck =
+  | {
+      readonly status: "ready";
+      readonly rows: number;
+      /** Of the validation rows, those the confident rules of the learning part gave a category. */
+      readonly covered: number;
+      /** Of the covered, those whose category is the user's. */
+      readonly agreeing: number;
+      readonly from: string;
+      readonly to: string;
+    }
+  | {
+      readonly status: "too_short";
+      readonly rows: number;
+      readonly from: string | null;
+      readonly to: string | null;
+    };
 
 /** A suggestion's conditions as a rule's (an amount as Money in its currency). */
 export function ruleConditions(conditions: readonly SuggestionCondition[]): RuleCondition[] {
@@ -117,6 +151,37 @@ export function historyCheck(
     }
   }
   return { status: "ready", rows: tested, covered, agreeing, months: checked.length };
+}
+
+/**
+ * BUD-21@main-flows FR 6, AC5, AC6, AC8: the array by date (then by the file's row); the early 80 % (rounded down) of
+ * its rows teach, the late 20 % validate. The confident rules of the learning part only (an unconfident rule never
+ * becomes a rule, so it neither covers nor agrees), each validation row taking the category of the first rule that
+ * matches, as the engine orders them. Under 50 validation rows the history is too short — no numbers, the period is
+ * still known. Deterministic: the same rows in any order give the same result.
+ */
+export function historySplitCheck(
+  rows: readonly DerivationRow[],
+  transferCategoryId: string | null = null,
+): HistorySplitCheck {
+  const sorted = [...rows].sort(byDate);
+  const learnCount = Math.floor((sorted.length * HISTORY_SPLIT_LEARN_PERCENT) / 100);
+  const learning = sorted.slice(0, learnCount);
+  const validation = sorted.slice(learnCount);
+  const from = validation[0]?.date ?? null;
+  const to = validation[validation.length - 1]?.date ?? null;
+  if (validation.length < HISTORY_SPLIT_MIN_ROWS || from === null || to === null)
+    return { status: "too_short", rows: validation.length, from, to };
+  const rules = checkRules(learning, transferCategoryId);
+  let covered = 0;
+  let agreeing = 0;
+  for (const row of validation) {
+    const rule = rules.find((r) => rowMatches(r.matcher, row));
+    if (!rule) continue;
+    covered += 1;
+    if (rule.categoryId === row.categoryId) agreeing += 1;
+  }
+  return { status: "ready", rows: validation.length, covered, agreeing, from, to };
 }
 
 /**

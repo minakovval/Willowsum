@@ -104,5 +104,12 @@
   "PoC/EC 18": "5048250d4d823ae1",
   "PoC/EC 19": "09801330ca2ce0b1",
   "PoC/EC 20": "ec0567e3dcc31d46",
-  "PoC/EC 21": "1e279440fa003771"
+  "PoC/EC 21": "1e279440fa003771",
+  "main-flows/FR 4": "115db112a88198b3",
+  "main-flows/FR 5": "873a705eca3b9935",
+  "main-flows/FR 6": "161e3f94713ad4c2",
+  "main-flows/AC 5": "b6ad06f3d419e4ea",
+  "main-flows/AC 6": "b9f350a9adddc16d",
+  "main-flows/AC 7": "4d303481de805fb6",
+  "main-flows/AC 8": "f566af0c9b320211"
 }

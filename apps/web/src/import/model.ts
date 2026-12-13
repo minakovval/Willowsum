@@ -141,7 +141,7 @@ export function rowsOf(s: Snapshot): FileRow[] {
       phase:
         history?.looksLikeHistory === true && !history.asStatement
           ? ("question" as const)
-          : p.accountId === null || refusal !== null
+          : (p.accountId === null && !accountsFromFile(p)) || refusal !== null
             ? ("needs-account" as const)
             : ("ready" as const),
     };
@@ -164,6 +164,15 @@ export function rowsOf(s: Snapshot): FileRow[] {
     historyBatchId: m.historyBatchId,
   }));
   return [...server, ...moved, ...local];
+}
+
+/**
+ * IMP-08@main-flows FR 3, FR 5, IMP-15 FR 2: the file's accounts come from the file itself (a column, sheets, wide columns —
+ * the parse lists two or more), so «Рахунки» decides them and «Файли» does not ask for one account.
+ */
+function accountsFromFile(p: FileParse): boolean {
+  const found = (p.checks as { accounts?: { accounts?: unknown } } | null | undefined)?.accounts?.accounts;
+  return Array.isArray(found) && found.length >= 2;
 }
 
 export interface Counts {
