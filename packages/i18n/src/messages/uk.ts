@@ -3830,6 +3830,13 @@ export const uk = {
   "importAccounts.transfers":
     "Перекази між цими рахунками позначимо після застосування. Рахунки можна злити і пізніше, у «Рахунках».",
   "importAccounts.status": "Буде створено рахунків: {count}",
+  "importAccounts.status.lacking": "Буде створено рахунків: {count} · без залишку: {lacking}",
+  "importAccounts.card": "картка ··{tail}",
+  "importAccounts.balance.label": "Залишок на сьогодні, {currency}, для рахунку {name}",
+  "importAccounts.balance.placeholder": "Залишок на сьогодні",
+  "importAccounts.balance.fromFile": "З виписки, на {date}",
+  "importAccounts.balance.multi":
+    "Кілька валют: {currencies}. Буде створено один рахунок із залишком у кожній.",
   "importAccounts.status.none": "Нових рахунків не буде",
   "importAccounts.undo.text": "Додано «{name}» до «{target}».",
   "importAccounts.undo.action": "Відмінити",

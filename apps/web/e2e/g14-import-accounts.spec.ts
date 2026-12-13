@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures.ts";
 import type { Page, Route } from "@playwright/test";
 
 /**
- * G14 part 1 (release-main-flows) in a real browser at 1280 px: the step «Рахунки» with six synthetic accounts and long
+ * G14 parts 1–2 (release-main-flows) in a real browser at 1280 px: the step «Рахунки» with six synthetic accounts and long
  * names, and the same step when the server refuses «Створити рахунок» with 403 (IMP-08@main-flows FR 6, AC32; FR 8).
  * Answered in the browser; the screenshots go to `WS_SHOT` (a folder) or `test-results/`.
  */
@@ -10,6 +10,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 const BATCH = "00000000-0000-4000-8000-0000000000b1";
 const F1 = "00000000-0000-4000-8000-0000000000f1";
+const F2 = "00000000-0000-4000-8000-0000000000f2";
 const LONG =
   "Дуже довга назва рахунку з файлу синтетичної родини зі словом БезЖодногоПропускуІБезПробілівУНазві";
 
@@ -36,9 +37,24 @@ const row = (key: string, name: string, count: number, currency = "UAH") => ({
   accountId: null,
   into: null,
   awaitsConfirmation: false,
+  balances: [],
+  suggestedBalance: null,
+  mergedRows: 0,
+  mergedFrom: [],
+  reissuedOf: [],
+  balanceMissing: false,
 });
+const statement = {
+  ...row("a6", "Картка Revolut", 40, "EUR"),
+  parts: [{ fileId: F2, key: null }],
+  source: "statement",
+};
 const rows = [
-  row("a0", LONG, 1420),
+  {
+    ...row("a0", LONG, 1420),
+    suggestedBalance: { amount: "1500.00", currency: "UAH", source: "statement", date: "2025-11-20" },
+  },
+  statement,
   row("a1", "Revolut EUR", 790, "EUR"),
   row("a2", "Готівка", 610),
   row("a3", "Старий", 9),
@@ -66,6 +82,10 @@ async function answer(page: Page, forbidCreate: boolean) {
           })
         : send(200, { version: 4 });
     if (path === `/v1/import/batches/${BATCH}/accounts`) return send(200, { accounts: rows });
+    if (path === `/v1/import/batches/${BATCH}/parse`)
+      return send(200, {
+        files: [{ fileId: F2, detected: { bank: "Revolut", currency: "EUR", mask: "…5678" } }],
+      });
     if (path === `/v1/import/batches/${BATCH}`) return send(200, batch);
     if (path === "/v1/accounts") return send(200, { items: [], nextCursor: null });
     if (path === "/v1/space")
@@ -78,14 +98,17 @@ const shot = (name: string) => `${process.env["WS_SHOT"] ?? "test-results"}/g14-
 const noSideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("IMP-08@main-flows AC32: the step «Рахунки» lists six accounts by transactions, each «Створити рахунок», long names wrap", async ({
+test("IMP-08@main-flows AC32: the step «Рахунки» lists seven accounts by transactions, each «Створити рахунок», long names wrap", async ({
   page,
 }) => {
   await answer(page, false);
   await page.goto(`/#/import/${BATCH}/accounts`);
   await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
-  await expect(page.getByText("Буде створено рахунків: 6")).toBeVisible();
-  await expect(page.getByRole("combobox", { name: /Що зробити з рахунком/ })).toHaveCount(6);
+  await expect(page.getByText("Буде створено рахунків: 7 · без залишку: 6")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: /Що зробити з рахунком/ })).toHaveCount(7);
+  // AC30: the bank and the card of the statement, the balance of the first account from its file.
+  await expect(page.getByText("картка ··5678")).toBeVisible();
+  await expect(page.getByText(/З виписки, на/)).toBeVisible();
   expect(await noSideways(page)).toBe(0);
   await page.screenshot({ path: shot("accounts"), fullPage: true });
 });

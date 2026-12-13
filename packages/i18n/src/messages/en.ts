@@ -3853,6 +3853,13 @@ export const en: Messages = {
   "importAccounts.transfers":
     "We will mark transfers between these accounts after you apply. You can merge accounts later, in “Accounts”.",
   "importAccounts.status": "Accounts to be created: {count}",
+  "importAccounts.status.lacking": "Accounts to be created: {count} · no balance: {lacking}",
+  "importAccounts.card": "card ··{tail}",
+  "importAccounts.balance.label": "Balance for today, {currency}, for account {name}",
+  "importAccounts.balance.placeholder": "Balance for today",
+  "importAccounts.balance.fromFile": "From the statement, as of {date}",
+  "importAccounts.balance.multi":
+    "Several currencies: {currencies}. One account will be created with a balance in each.",
   "importAccounts.status.none": "No new accounts",
   "importAccounts.undo.text": "Added “{name}” to “{target}”.",
   "importAccounts.undo.action": "Undo",

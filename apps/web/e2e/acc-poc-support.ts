@@ -50,8 +50,11 @@ export function family(): Family {
 
 /** G14: «Рахунки» between «Файли» and «Перевірка»: the file's account is already chosen, «Далі» goes on (keyboard). */
 export async function passAccounts(page: Page): Promise<void> {
-  const go = page.getByRole("button", { name: /^Далі: / });
-  await expect(go).not.toHaveAttribute("aria-disabled", "true", { timeout: 25_000 });
+  // Named by its target: «Файли» has «Далі: рахунки», and for a few ms after the address changes that page is still
+  // on screen. A negated check on a missing button passes at once, so the button must be seen and enabled first.
+  const go = page.getByRole("button", { name: /^Далі: перевірка/i });
+  await expect(go).toBeVisible({ timeout: 25_000 });
+  await expect(go).toBeEnabled({ timeout: 25_000 });
   await go.focus();
   await page.keyboard.press("Enter");
 }

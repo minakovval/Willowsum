@@ -1,5 +1,6 @@
 import { formatDate, formatNumber, useI18n, type MessageKey } from "@willowsum/i18n";
 import {
+  AmountField,
   Banner,
   Button,
   EmptyState,
@@ -15,7 +16,15 @@ import {
 import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
-import { createdCount, hasTarget, rowId, targetsOf, type Action, type Shown } from "./accountsModel.ts";
+import {
+  createdCount,
+  hasTarget,
+  lackingCount,
+  rowId,
+  targetsOf,
+  type Action,
+  type Shown,
+} from "./accountsModel.ts";
 import { useAccountsStep } from "./useAccountsStep.ts";
 import "./import.css";
 
@@ -46,10 +55,11 @@ function accountLabel(a: AccountItem, t: (k: MessageKey) => string): string {
 }
 
 /**
- * IMP-08@main-flows FR 6–8 (G14 part 1; canvas «Рахунки», v2 board of Q-073): the step «Рахунки» — one table of the
+ * IMP-08@main-flows FR 6–8 (G14 parts 1–2; canvas «Рахунки», v2 board of Q-073): the step «Рахунки» — one table of the
  * accounts of all files of the batch, in CMP-26's «рішення» column: «Створити рахунок», «Це мій наявний», «Додати до
- * іншого…», «Пропустити». The answers go to the decisions API; nothing is made before «Застосувати». The balance for
- * today, the multi-currency account and the split of a re-issued card are part 2 (the server of #1639, #1640).
+ * іншого…», «Пропустити». The answers go to the decisions API; nothing is made before «Застосувати». Part 2:
+ * the bank and card of a statement's account, the balance for today of an account to be made (one field per currency,
+ * the file's closing balance offered), «без залишку: N». The split of a re-issued card is part 3 (#1640).
  */
 export function AccountsStep({ batchId }: { batchId: string }) {
   const { t, locale } = useI18n();
@@ -116,6 +126,7 @@ export function AccountsStep({ batchId }: { batchId: string }) {
 
   const accountOptions = existing.map((a) => ({ value: a.id, label: accountLabel(a, t) }));
   const made = createdCount(shown);
+  const lacking = lackingCount(shown);
   const blocked = step.waiting.length > 0 || step.unresolved > 0;
   const reason = step.waiting.length > 0 ? t("importAccounts.next.confirm") : t("importAccounts.next.choose");
 
@@ -126,8 +137,18 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const canMerge = hasTarget(r, step.rows, choices);
     const targets = choice.action === "merge" ? targetsOf(r, step.rows, choices) : [];
     const name = r.name ?? t("importAccounts.unnamed");
+    // AC30: the bank and the card of the statement's one account are data of the row.
+    const fact = r.parts[0]!.key === null ? step.facts.get(r.parts[0]!.fileId) : undefined;
     const sourceLine = [
       `${t(SOURCE[r.source])}${r.currency ? ` · ${r.currency}` : ""}`,
+      fact?.bank ?? "",
+      fact?.card ? t("importAccounts.card", { tail: fact.card }) : "",
+      // FR 8: where the offered balance comes from, while it is the one in the field.
+      choice.action === "create" &&
+      r.suggestedBalance &&
+      choice.balances?.[r.suggestedBalance.currency] === r.suggestedBalance.amount
+        ? t("importAccounts.balance.fromFile", { date: formatDate(locale, r.suggestedBalance.date) })
+        : "",
       s.also.length > 0 ? t("importAccounts.also", { names: s.also.join(", ") }) : "",
     ]
       .filter(Boolean)
@@ -204,6 +225,28 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 }}
               />
             ) : null}
+            {choice.action === "create"
+              ? s.currencies.map((cur) => (
+                  <AmountField
+                    key={cur}
+                    size="cell"
+                    labelHidden
+                    label={t("importAccounts.balance.label", { name, currency: cur })}
+                    currency={cur}
+                    value={choice.balances?.[cur] ?? null}
+                    placeholder={t("importAccounts.balance.placeholder")}
+                    onChange={(v, problem) => {
+                      if (problem === null) step.setBalance(id, cur, v);
+                    }}
+                    onBlur={() => step.commitBalance(id)}
+                  />
+                ))
+              : null}
+            {choice.action === "create" && s.currencies.length > 1 ? (
+              <span className="imp-note">
+                {t("importAccounts.balance.multi", { currencies: s.currencies.join(", ") })}
+              </span>
+            ) : null}
           </span>
         ),
       },
@@ -270,9 +313,14 @@ export function AccountsStep({ batchId }: { batchId: string }) {
       <WizardBar
         onBack={back}
         status={
-          made > 0
-            ? t("importAccounts.status", { count: formatNumber(locale, String(made)) })
-            : t("importAccounts.status.none")
+          made === 0
+            ? t("importAccounts.status.none")
+            : lacking === 0
+              ? t("importAccounts.status", { count: formatNumber(locale, String(made)) })
+              : t("importAccounts.status.lacking", {
+                  count: formatNumber(locale, String(made)),
+                  lacking: formatNumber(locale, String(lacking)),
+                })
         }
         primary={{
           label: t("import.footer.nextTo", { step: (row[2]?.label ?? "").toLocaleLowerCase(locale) }),

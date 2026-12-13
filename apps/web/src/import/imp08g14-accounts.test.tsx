@@ -46,7 +46,9 @@ const row = (key: string | null, name: string, count: number | null, over: Recor
 
 const SIX = [
   row("a3", "Старий", 9),
-  row("a0", "Моно чорна", 1420),
+  row("a0", "Моно чорна", 1420, {
+    suggestedBalance: { amount: "1500.00", currency: "UAH", source: "statement", date: "2025-11-20" },
+  }),
   row("a4", "ПриватБанк 2023", 8),
   row("a1", "Revolut EUR", 790, { currency: "EUR" }),
   row("a2", "Готівка", 610),
@@ -135,7 +137,7 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     const selects = body().getAllByRole("combobox") as HTMLSelectElement[];
     expect(selects).toHaveLength(6);
     expect(selects.every((s) => s.value === "create")).toBe(true);
-    await screen.findByText("Буде створено рахунків: 6");
+    await screen.findByText("Буде створено рахунків: 6 · без залишку: 5");
     // FR 8: the defaults are saved as the batch's decisions; nothing is made (no account, no apply).
     await waitFor(() => expect(decisions(calls)).toHaveLength(6));
     expect(decisions(calls).every((d) => d.kind === "file-account" && d.action === "create")).toBe(true);
@@ -145,12 +147,12 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
   it("IMP-08@main-flows AC33: «Додати до іншого…» for the row of 9 with the row of 610 — the first row is gone, the second shows 619 and the added name, the status says five; «Відмінити» brings it back", async () => {
     const { client, calls } = api(SIX);
     renderAt(at, client);
-    await screen.findByText("Буде створено рахунків: 6");
+    await screen.findByText("Буде створено рахунків: 6 · без залишку: 5");
     const small = body().getByRole("combobox", { name: /Що зробити з рахунком Старий/ });
     fireEvent.change(small, { target: { value: "merge" } });
     const target = await screen.findByRole("combobox", { name: /До якого рядка додати Старий/ });
     fireEvent.change(target, { target: { value: `${F1}|a2` } });
-    await screen.findByText("Буде створено рахунків: 5");
+    await screen.findByText("Буде створено рахунків: 5 · без залишку: 4");
     expect(body().queryByText("Старий")).toBeNull();
     const cash = body().getByText("Готівка").closest("tr")!;
     expect(within(cash).getAllByRole("cell")[1]!.textContent).toContain("619");
@@ -164,7 +166,7 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     });
     expect(screen.getByText("Додано «Старий» до «Готівка».")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Відмінити" }));
-    await screen.findByText("Буде створено рахунків: 6");
+    await screen.findByText("Буде створено рахунків: 6 · без залишку: 5");
     expect(body().getByText("Старий")).toBeTruthy();
   });
 
@@ -209,7 +211,7 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     const rows = [row(null, "··5678", null, { source: "statement", currency: "EUR" })];
     const { client, calls } = api(rows, {}, [account(ACC1, "Monobank Чорна", "1234")]);
     renderAt(at, client);
-    await screen.findByText("Буде створено рахунків: 1");
+    await screen.findByText(/^Буде створено рахунків: 1( · без залишку: \d+)?$/);
     const select = body().getByRole("combobox") as HTMLSelectElement;
     expect(select.value).toBe("create");
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -231,7 +233,7 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
   it("IMP-08@main-flows AC34: with four accounts on «Створити рахунок», nothing is created and nothing is applied until «Застосувати»", async () => {
     const { client, calls } = api(SIX.slice(0, 4));
     renderAt(at, client);
-    await screen.findByText("Буде створено рахунків: 4");
+    await screen.findByText(/^Буде створено рахунків: 4( · без залишку: \d+)?$/);
     await waitFor(() => expect(decisions(calls)).toHaveLength(4));
     const writes = calls.filter((c) => c.method !== "GET");
     expect(writes.every((c) => c.path === `/v1/import/batches/${BATCH}/decisions`)).toBe(true);
@@ -246,11 +248,11 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
   it("IMP-08@main-flows FR 6: «Пропустити» and «Це мій наявний» are sent as the row's decision", async () => {
     const { client, calls } = api([SIX[1]!, SIX[3]!], {}, [account(ACC1, "Моно чорна", "4417")]);
     renderAt(at, client);
-    await screen.findByText("Буде створено рахунків: 2");
+    await screen.findByText(/^Буде створено рахунків: 2( · без залишку: \d+)?$/);
     fireEvent.change(body().getByRole("combobox", { name: /Що зробити з рахунком Моно чорна/ }), {
       target: { value: "skip" },
     });
-    await screen.findByText("Буде створено рахунків: 1");
+    await screen.findByText(/^Буде створено рахунків: 1( · без залишку: \d+)?$/);
     fireEvent.change(body().getByRole("combobox", { name: /Що зробити з рахунком Revolut EUR/ }), {
       target: { value: "existing" },
     });
@@ -364,14 +366,14 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     await waitFor(() =>
       expect(decisions(calls)).toContainEqual({ kind: "file-accounts-confirm", fileId: F1 }),
     );
-    await screen.findByText("Буде створено рахунків: 1");
+    await screen.findByText(/^Буде створено рахунків: 1( · без залишку: \d+)?$/);
     expect(nextClosed()).toBe(false);
   });
 
   it("IMP-08@main-flows FR 5: «Назад» goes back to the files", async () => {
     const { client } = api(SIX.slice(0, 1));
     renderAt(at, client);
-    await screen.findByText("Буде створено рахунків: 1");
+    await screen.findByText(/^Буде створено рахунків: 1( · без залишку: \d+)?$/);
     fireEvent.click(screen.getByRole("button", { name: "Назад" }));
     await waitFor(() => expect(window.location.hash).toBe(`#${importPath(BATCH)}`));
   });
@@ -379,7 +381,7 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
   it("IMP-08@main-flows FR 5: «Далі» goes to the check", async () => {
     const { client } = api(SIX.slice(0, 1));
     renderAt(at, client);
-    await screen.findByText("Буде створено рахунків: 1");
+    await screen.findByText(/^Буде створено рахунків: 1( · без залишку: \d+)?$/);
     fireEvent.click(screen.getByRole("button", { name: "Далі: перевірка" }));
     await waitFor(() => expect(window.location.hash).toBe(`#${importPath(BATCH, "review")}`));
   });
