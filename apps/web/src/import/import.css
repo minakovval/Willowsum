@@ -925,6 +925,100 @@
 }
 
 /*
+ * IMP-08@main-flows FR 12 (G16): the step «Перевірка» — cards of questions. A card is a block of one question: the title,
+ * the ground, the variants (CMP-78 cards) and the actions; «Відкрити файл» opens the original in a column beside the cards.
+ */
+.imp-q-title {
+  margin: 0;
+}
+.imp-q-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ws-space-4);
+  align-items: start;
+}
+.imp-q-body-open {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.imp-q-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  min-width: 0;
+}
+.imp-q {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.imp-q h3,
+.imp-q-text {
+  margin: 0;
+}
+.imp-q-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+}
+.imp-q-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-1);
+  align-items: flex-start;
+  max-width: 100%;
+}
+.imp-q-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+  justify-content: flex-end;
+}
+.imp-q-original {
+  position: sticky;
+  top: var(--ws-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  min-width: 0;
+  max-height: 100vh;
+  overflow: auto;
+}
+.imp-q-compare {
+  margin-top: var(--ws-space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  min-width: 0;
+}
+.imp-q-compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-3);
+  align-items: center;
+}
+.imp-q-compare-head h3 {
+  margin: 0;
+  margin-right: auto;
+}
+.imp-q-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.imp-q-files li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+/*
  * IMP-08@main-flows FR 14 (G17): the step «Готово» — the row of tiles, the list «Лишилось вирішити», the muted counts the
  * tiles do not carry, the status line and the two blocks of the cancel dialog. Long names wrap; nothing scrolls sideways.
  */

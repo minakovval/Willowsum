@@ -149,6 +149,8 @@ function api(o: Over = {}) {
       status: 200,
       body: { ready: true, refusals: [], codes: [], files: [{ fileId: F1, balance: null, history: null }] },
     },
+    // G16: the step «Перевірка» also reads the answers given so far.
+    [`GET /v1/import/batches/${BATCH}/decisions`]: { status: 200, body: { decisions: [], nextCursor: null } },
     [`GET ${BASE}/review`]: {
       status: 200,
       body: {

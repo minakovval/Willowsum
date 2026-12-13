@@ -6,7 +6,7 @@ import { AccountsStep } from "../import/AccountsStep.tsx";
 import { FilesStep } from "../import/FilesStep.tsx";
 import { RulesEditor } from "../importRules/RulesEditor.tsx";
 import { ResultStep } from "../import/ResultStep.tsx";
-import { ReviewStep } from "../import/ReviewStep.tsx";
+import { QuestionsStep } from "../import/QuestionsStep.tsx";
 import { type ImportStep, importPath, TRANSACTIONS } from "../routing/routes.ts";
 import { hasEarlierPage } from "../routing/session.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
@@ -80,7 +80,7 @@ export function ImportWizardPage({
           onLeave={leave}
         />
       ) : step === "review" && batchId ? (
-        <ReviewStep batchId={batchId} />
+        <QuestionsStep batchId={batchId} />
       ) : step === "result" && batchId ? (
         // «Результат» (row 138): `/import/<batch>/result`, where «Застосувати» of the review leads; it applies the batch.
         <ResultStep batchId={batchId} />

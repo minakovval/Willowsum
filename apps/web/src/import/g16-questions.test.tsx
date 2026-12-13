@@ -1,0 +1,559 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { I18nProvider } from "@willowsum/i18n";
+import { installMatchMedia } from "@willowsum/ui/test-utils";
+import { AuthApiProvider } from "../auth/api.ts";
+import { fakeApi, plain, problem, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
+import { importPath } from "../routing/routes.ts";
+import { resetNavigationSession } from "../routing/session.ts";
+import { takeApplyIntent } from "./applyIntent.ts";
+import { QuestionsStep } from "./QuestionsStep.tsx";
+import { POLLING } from "./useImportStep.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The page holds a wizard bar, a stepper and several cards: role queries on it take a while in jsdom.
+vi.setConfig({ testTimeout: 30_000 });
+
+/**
+ * IMP-08@main-flows FR 12, FR 13, AC2–AC5, AC7, AC9, FR 17, FR 19 (G16): the step «Перевірка» as a list of questions on the
+ * import API (`…/review`, `…/review/rows`, `…/rows`, `…/duplicates`, `…/decisions`, `…/readiness`, `GET /v1/transactions/{id}`).
+ * Synthetic data only; every request of the page is answered.
+ */
+const BATCH = "00000000-0000-4000-8000-0000000000b1";
+const F1 = "00000000-0000-4000-8000-0000000000f1";
+const ACCOUNT = "00000000-0000-4000-8000-000000000001";
+const TX = "00000000-0000-4000-8000-0000000000c1";
+const FILE = `/v1/import/batches/${BATCH}/files/${F1}`;
+
+interface Model {
+  rows: number;
+  states?: Partial<Record<"ok" | "needs-review" | "needs-clarification" | "error" | "excluded", number>>;
+  signRows?: number;
+  signAction?: string | null;
+  dateOrder?: boolean;
+  /** The row the date question's example stands in (its ISO date). */
+  duplicates?: { row: number; kind: string }[];
+  clarifying?: number[];
+  errorRows?: number[];
+  refusals?: unknown[];
+  flags?: { code: string; severity?: string; difference?: string }[];
+  decisions?: Record<string, unknown>[];
+}
+
+const dateEvidence = (m: Model) =>
+  m.dateOrder
+    ? {
+        chosen: {
+          label: "день.місяць",
+          score: 1,
+          value: { order: "dmy" },
+          examples: [{ cell: "03.04.2024", reads: "2024-04-03" }],
+        },
+        alternatives: [
+          {
+            label: "місяць.день",
+            score: 0.5,
+            value: { order: "mdy" },
+            examples: [{ cell: "03.04.2024", reads: "2024-03-04" }],
+          },
+        ],
+        evidence: [{ code: "no-day-over-12", count: 40 }],
+        flags: ["date-order-assumed"],
+      }
+    : null;
+
+function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise<Reply>> = {}) {
+  const decisions: Record<string, unknown>[] = [...(m.decisions ?? [])];
+  const errors = [...(m.errorRows ?? [])];
+  const states = {
+    ok: m.rows,
+    "needs-review": 0,
+    "needs-clarification": m.clarifying?.length ?? 0,
+    error: 0,
+    excluded: 0,
+    ...m.states,
+  };
+  const rowOf = (n: number) => ({
+    row: n,
+    date: n === 118 ? "2024-04-03" : "2024-04-05",
+    valueDate: null,
+    currency: "EUR",
+    legs: [{ amount: "-38.10", currency: "EUR" }],
+    fee: null,
+    balance: null,
+    original: null,
+    rate: null,
+    description: `SILPO ${n}`,
+    counterparty: `SILPO ${n}`,
+    reference: null,
+    currencyMark: null,
+    flags: [],
+  });
+  const handlers: Record<string, (c: Call, u: URL) => Reply | Promise<Reply>> = {
+    [`GET /v1/import/batches/${BATCH}`]: () => ({
+      status: 200,
+      body: {
+        id: BATCH,
+        name: null,
+        state: "parsed",
+        version: 1,
+        createdAt: "2026-11-02T10:00:00Z",
+        lastActionAt: "2026-11-02T10:00:00Z",
+        applying: false,
+        files: { accepted: 1, rejected: 0 },
+        fileList: [
+          {
+            id: F1,
+            position: 1,
+            fileName: "privat-oct-2026-with-a-very-long-name-of-the-statement.xlsx",
+            status: "accepted",
+            format: "xlsx",
+            sizeBytes: 1000,
+            rejectionCode: null,
+            createdAt: "2026-11-02T10:00:00Z",
+            rejection: null,
+          },
+        ],
+      },
+    }),
+    [`GET /v1/import/batches/${BATCH}/parse`]: () => ({
+      status: 200,
+      body: {
+        batch: { id: BATCH, state: "parsed" },
+        progress: { pending: 0, parsed: 1, failed: 0 },
+        files: [
+          {
+            fileId: F1,
+            position: 1,
+            state: "parsed",
+            refusal: null,
+            recipe: null,
+            accountId: ACCOUNT,
+            engineVersion: "1",
+            rowCount: m.rows,
+            checks: { currency: "EUR", flags: (m.flags ?? []).map((f) => ({ severity: "review", ...f })) },
+            history: null,
+            previousFileId: null,
+          },
+        ],
+      },
+    }),
+    [`GET /v1/import/batches/${BATCH}/readiness`]: () => ({
+      status: 200,
+      body: {
+        ready: (m.refusals ?? []).length === 0,
+        refusals: m.refusals ?? [],
+        codes: [],
+        files: [{ fileId: F1, balance: null, history: null, system: {}, openFlags: [] }],
+      },
+    }),
+    [`GET /v1/import/batches/${BATCH}/decisions`]: () => ({
+      status: 200,
+      body: {
+        decisions: decisions.map((d) => ({ decision: d, decidedAt: "2026-11-02T10:00:00Z" })),
+        nextCursor: null,
+      },
+    }),
+    [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
+      for (const d of (c.body as { decisions: Record<string, unknown>[] }).decisions) {
+        decisions.push(d);
+        if (d["kind"] === "row" && d["action"] === "exclude") {
+          const at = errors.indexOf(d["row"] as number);
+          if (at >= 0) {
+            errors.splice(at, 1);
+            states.error -= 0;
+          }
+        }
+      }
+      return { status: 200, body: { version: 2, decisions: [], nextCursor: null } };
+    },
+    [`GET ${FILE}/review`]: () => ({
+      status: 200,
+      body: {
+        counts: {
+          rows: m.rows,
+          states: { ...states, error: errors.length, excluded: states.excluded },
+          changed: 0,
+          signUnconfirmed: m.signRows ?? 0,
+        },
+        signGroup: { rows: m.signRows ?? 0, action: m.signAction ?? null },
+        analysis: {
+          table: { headerRow: 1, dataRows: m.rows, evidence: [] },
+          columns: [],
+          dates: dateEvidence(m),
+          numbers: null,
+          sign: null,
+          currency: { mode: "file", code: "EUR", evidence: [] },
+        },
+        encoding: null,
+        delimiter: null,
+      },
+    }),
+    [`GET ${FILE}/review/rows`]: (_c, u) => {
+      const f = u.searchParams.get("filter");
+      const mk = (row: number, extra: Record<string, unknown> = {}) => ({
+        row,
+        state: "ok",
+        decision: null,
+        changed: false,
+        signUnconfirmed: false,
+        sign: null,
+        reading: null,
+        issue: null,
+        issueDetail: null,
+        bankStatus: null,
+        ...extra,
+      });
+      const items =
+        f === "needs-clarification"
+          ? (m.clarifying ?? []).map((n) =>
+              mk(n, {
+                state: "needs-clarification",
+                reading: {
+                  cell: "1.234",
+                  readings: [
+                    { decimal: ".", value: "1.234" },
+                    { decimal: ",", value: "1234" },
+                  ],
+                  chosen: null,
+                  evidence: [],
+                },
+              }),
+            )
+          : f === "error"
+            ? errors.map((n) => mk(n, { state: "error", issue: "unreadable" }))
+            : f === "sign-unconfirmed" && m.signRows
+              ? [mk(14, { state: "needs-review", signUnconfirmed: true })]
+              : [];
+      return { status: 200, body: { items, nextCursor: null } };
+    },
+    [`GET ${FILE}/rows`]: () => ({
+      status: 200,
+      body: {
+        items: Array.from({ length: Math.min(m.rows, 200) }, (_, i) => rowOf(i + 1)),
+        nextCursor: null,
+      },
+    }),
+    [`GET ${FILE}/duplicates`]: () => ({
+      status: 200,
+      body: {
+        items: (m.duplicates ?? []).map((d) => ({
+          row: d.row,
+          occurrence: 1,
+          kind: d.kind,
+          transactionIds: d.kind === "repeat" ? [] : [TX],
+          batchId: null,
+          merge: false,
+        })),
+        nextCursor: null,
+        accountId: ACCOUNT,
+        afterEarlierFile: false,
+      },
+    }),
+    [`GET ${FILE}/review/original`]: (_c, u) => {
+      const page = Number(u.searchParams.get("page") ?? "1");
+      return {
+        status: 200,
+        body: {
+          page,
+          pages: 3,
+          lines: 150,
+          headerRow: null,
+          columns: 1,
+          width: 1,
+          rows: Array.from({ length: 50 }, (_, i) => ({
+            row: (page - 1) * 50 + i + 1,
+            cells: [`рядок файлу ${(page - 1) * 50 + i + 1}`],
+          })),
+        },
+      };
+    },
+    [`GET /v1/transactions/${TX}`]: () => ({
+      status: 200,
+      body: {
+        id: TX,
+        accountId: ACCOUNT,
+        amount: { amount: "-38.10", currency: "EUR" },
+        date: "2024-04-05",
+        description: "SILPO book",
+        counterparty: "SILPO book",
+      },
+    }),
+    ...over,
+  };
+  return { ...fakeApi(handlers), decisions };
+}
+
+const show = (client: ReturnType<typeof api>["client"], locale: "uk" | "en" = "uk") => {
+  window.location.hash = `#${importPath(BATCH, "review")}`;
+  return render(
+    <I18nProvider initialLocale={locale}>
+      <AuthApiProvider value={client}>
+        <main>
+          <QuestionsStep batchId={BATCH} />
+        </main>
+      </AuthApiProvider>
+    </I18nProvider>,
+  );
+};
+const posted = (calls: Call[]) =>
+  calls.filter((c) => c.method === "POST" && c.path.endsWith("/decisions")).map((c) => c.body);
+const applyButton = () => screen.getByText("Застосувати").closest("a, button") as HTMLElement;
+const isDisabled = (el: HTMLElement) => el.getAttribute("aria-disabled") === "true";
+
+beforeEach(() => {
+  installMatchMedia({ width: 1280 });
+  resetAuthState();
+  resetNavigationSession();
+  POLLING.ms = 5;
+});
+afterEach(cleanup);
+
+describe("IMP-08@main-flows FR 12 — the heading and the summary", () => {
+  it("IMP-08@main-flows FR 12: the heading counts the questions and the summary says how many rows were read without doubt", async () => {
+    const { client } = api({
+      rows: 2828,
+      dateOrder: true,
+      signRows: 14,
+      duplicates: [{ row: 5, kind: "duplicate" }],
+    });
+    show(client);
+    expect(
+      await screen.findByRole("heading", { level: 2, name: /^3\s+питання перед записом$/ }),
+    ).toBeTruthy();
+    expect(plain(screen.getByText(/прочитано без сумнівів/).textContent)).toMatch(/2\s?828\s+рядків/);
+  });
+});
+
+describe("IMP-08@main-flows AC2 — the question about the order of day and month", () => {
+  it("IMP-08@main-flows AC2: the question names the cell and both dates, the system's variant is chosen with its ground and «Застосувати» is available", async () => {
+    const { client, calls } = api({ rows: 200, dateOrder: true });
+    show(client);
+    await screen.findByRole("heading", { name: /Дати: «03.04.2024»/ });
+    const group = screen.getByRole("radiogroup", { name: /Дати: «03.04.2024»/ });
+    const radios = within(group).getAllByRole("radio");
+    expect(radios).toHaveLength(2);
+    expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
+    expect(plain(radios[0]!.textContent)).toContain("Вибір системи");
+    expect(plain(radios[0]!.textContent)).toContain("День-місяць");
+    expect(radios[1]!.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText(/немає дати з числом більше 12/)).toBeTruthy();
+    expect(isDisabled(applyButton())).toBe(false);
+    expect(posted(calls)).toHaveLength(0);
+    // Another variant is one decision of the API and is chosen after the answers are read again.
+    fireEvent.click(radios[1]!);
+    await waitFor(() =>
+      expect(posted(calls)).toEqual([{ decisions: [{ kind: "date-order", fileId: F1, order: "mdy" }] }]),
+    );
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("radiogroup", { name: /Дати/ }))
+          .getAllByRole("radio")[1]!
+          .getAttribute("aria-checked"),
+      ).toBe("true"),
+    );
+  });
+
+  it("IMP-08@main-flows FR 17: the variants are a group of radio buttons: the arrow key moves the choice", async () => {
+    const { client, calls } = api({ rows: 200, dateOrder: true });
+    show(client);
+    const group = await screen.findByRole("radiogroup", { name: /Дати/ });
+    const first = within(group).getAllByRole("radio")[0]!;
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    await waitFor(() => expect(posted(calls)).toHaveLength(1));
+    expect(JSON.stringify(posted(calls))).toContain('"order":"mdy"');
+  });
+});
+
+describe("IMP-08@main-flows AC3 — duplicates", () => {
+  const items = [
+    ...Array.from({ length: 166 }, (_, i) => ({ row: i + 1, kind: "duplicate" })),
+    ...Array.from({ length: 5 }, (_, i) => ({ row: 170 + i, kind: "possible-duplicate" })),
+  ];
+
+  it("IMP-08@main-flows AC3: 171 rows already in Willowsum, 5 doubtful: «Залишити по одній · 166» is chosen and «Порівняти пари» opens «Усі 171» and «Сумнівні 5»", async () => {
+    const { client, calls } = api({ rows: 400, duplicates: items });
+    show(client);
+    const group = await screen.findByRole("radiogroup", { name: /171\s+дублів/ });
+    const [one, both] = within(group).getAllByRole("radio");
+    expect(plain(one!.textContent)).toContain("Залишити по одній · 166");
+    expect(one!.getAttribute("aria-checked")).toBe("true");
+    expect(both!.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Порівняти пари" }));
+    const region = await screen.findByRole("region", { name: "Порівняння пар" });
+    expect(within(region).getByRole("radio", { name: "Усі 171" })).toBeTruthy();
+    fireEvent.click(within(region).getByRole("radio", { name: "Сумнівні 5" }));
+    expect(await within(region).findAllByText("Можливий дубль")).toHaveLength(5);
+    expect(calls.some((c) => c.path === `/v1/transactions/${TX}`)).toBe(true);
+    // The comparison changes nothing.
+    expect(posted(calls)).toHaveLength(0);
+  });
+});
+
+describe("IMP-08@main-flows AC4 — the account question", () => {
+  const refusal = {
+    code: "confirm-account",
+    message: { uk: "Підтвердіть рахунок", en: "Confirm the account" },
+    files: [
+      {
+        fileId: F1,
+        missing: false,
+        reasons: [{ kind: "iban", file: "UA21…1180", account: "UA55…0044" }],
+        suggestedAccountId: null,
+      },
+    ],
+  };
+
+  it("IMP-08@main-flows AC4: an IBAN that differs from the account of the step «Рахунки» is a question with no variant chosen and «Застосувати» waits for the answer", async () => {
+    const { client, calls } = api({ rows: 50, refusals: [refusal] });
+    show(client);
+    const group = await screen.findByRole("radiogroup", { name: /Рахунок у файлі/ });
+    expect(
+      within(group)
+        .getAllByRole("radio")
+        .every((r) => r.getAttribute("aria-checked") === "false"),
+    ).toBe(true);
+    expect(screen.getByText(/IBAN у файлі — UA21…1180, в рахунку — UA55…0044/)).toBeTruthy();
+    expect(isDisabled(applyButton())).toBe(true);
+    expect(screen.getByText("Підтвердіть рахунок")).toBeTruthy();
+    fireEvent.click(within(group).getByRole("radio"));
+    await waitFor(() => expect(posted(calls)).toEqual([{ decisions: [{ kind: "account", fileId: F1 }] }]));
+  });
+});
+
+describe("IMP-08@main-flows AC5 — a step without questions", () => {
+  it("IMP-08@main-flows AC5: a file with no doubtful row shows «Питань немає» and «Застосувати» is available and opens the result", async () => {
+    const { client } = api({ rows: 120 });
+    show(client);
+    expect(await screen.findByRole("heading", { level: 2, name: "Питань немає" })).toBeTruthy();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    const apply = applyButton();
+    expect(isDisabled(apply)).toBe(false);
+    fireEvent.click(apply);
+    expect(window.location.hash).toBe(`#${importPath(BATCH, "result")}`);
+    // Only this click arms the write.
+    expect(takeApplyIntent(BATCH)).toBe(true);
+  });
+});
+
+describe("IMP-08@main-flows AC7 — «Відкрити файл»", () => {
+  it("IMP-08@main-flows AC7: «Відкрити файл» of the date question opens the original at the row of the example and marks it", async () => {
+    const { client } = api({ rows: 150, dateOrder: true });
+    show(client);
+    await screen.findByRole("radiogroup", { name: /Дати/ });
+    fireEvent.click(screen.getByRole("button", { name: /Відкрити файл/ }));
+    const pane = await screen.findByRole("complementary", { name: "Оригінал файлу" });
+    const marked = await waitFor(() => {
+      const el = pane.querySelector('[aria-current="true"]');
+      if (!el) throw new Error("no marked row");
+      return el;
+    });
+    expect(marked.textContent).toContain("118");
+    fireEvent.click(within(pane).getByRole("button", { name: "Закрити файл" }));
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+});
+
+describe("IMP-08@main-flows AC9 — the sign of a group", () => {
+  it("IMP-08@main-flows AC9: a group of 14 rows with an unconfirmed sign: «Перевернути знак» is one group decision", async () => {
+    const { client, calls } = api({ rows: 300, signRows: 14 });
+    show(client);
+    const group = await screen.findByRole("radiogroup", { name: /Знак сум/ });
+    const [keep, flip] = within(group).getAllByRole("radio");
+    expect(keep!.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText(/Не підтверджено знак у 14 рядків/)).toBeTruthy();
+    fireEvent.click(flip!);
+    await waitFor(() =>
+      expect(posted(calls)).toEqual([
+        { decisions: [{ kind: "group", fileId: F1, group: "review", action: "flip-sign" }] },
+      ]),
+    );
+  });
+});
+
+describe("IMP-08@main-flows FR 12 — numbers and rows with an error", () => {
+  it("IMP-08@main-flows FR 12: an amount that reads two ways is one question for the file: the answer is a reading decision with applyToFile", async () => {
+    const { client, calls } = api({ rows: 100, clarifying: [7] });
+    show(client);
+    const group = await screen.findByRole("radiogroup", { name: /Як читати суми/ });
+    fireEvent.click(within(group).getByRole("radio", { name: /Кома — десяткова/ }));
+    await waitFor(() =>
+      expect(posted(calls)).toEqual([
+        { decisions: [{ kind: "reading", fileId: F1, row: 7, value: "1234", applyToFile: true }] },
+      ]),
+    );
+  });
+
+  it("IMP-08@main-flows FR 12: rows with an error are «пропустимо»: the answer excludes each of them, the error file is offered after the apply", async () => {
+    const { client, calls } = api({ rows: 100, errorRows: [10, 20, 30], states: {} });
+    show(client);
+    const group = await screen.findByRole("radiogroup", { name: /3\s+рядки без суми/ });
+    expect(isDisabled(applyButton())).toBe(true);
+    expect(
+      screen.getByRole("button", { name: /^Завантажити 3\s+рядки$/ }).getAttribute("aria-disabled"),
+    ).toBe("true");
+    expect(screen.getByText(/Наприклад, рядок 10: SILPO 10/)).toBeTruthy();
+    fireEvent.click(within(group).getByRole("radio"));
+    await waitFor(() =>
+      expect(posted(calls)).toEqual([
+        {
+          decisions: [10, 20, 30].map((row) => ({ kind: "row", fileId: F1, row, action: "exclude" })),
+        },
+      ]),
+    );
+  });
+
+  it("IMP-08@main-flows FR 12: a control-sum mismatch is a blocking question with the two ways to apply", async () => {
+    const { client, calls } = api({
+      rows: 100,
+      flags: [{ code: "checksum-mismatch", severity: "block", difference: "12.50" }],
+      refusals: [
+        {
+          code: "flags",
+          message: { uk: "Розбіжність підсумків", en: "Totals differ" },
+          files: [
+            {
+              fileId: F1,
+              flags: [{ code: "checksum-mismatch", severity: "block", choices: ["update", "keep"] }],
+            },
+          ],
+        },
+      ],
+    });
+    show(client);
+    const group = await screen.findByRole("radiogroup", { name: "Підсумки не збігаються." });
+    expect(isDisabled(applyButton())).toBe(true);
+    fireEvent.click(within(group).getByRole("radio", { name: /без оновлення залишку/ }));
+    await waitFor(() =>
+      expect(posted(calls)).toEqual([{ decisions: [{ kind: "balance", fileId: F1, choice: "keep" }] }]),
+    );
+  });
+});
+
+describe("IMP-08@main-flows FR 19 — states and languages", () => {
+  it("IMP-08@main-flows FR 19: a lost connection is an error with «Спробувати ще»; an unknown batch is «не знайдено»", async () => {
+    const { client } = api(
+      { rows: 10 },
+      { [`GET /v1/import/batches/${BATCH}`]: () => problem(500, "INTERNAL") },
+    );
+    show(client);
+    expect(await screen.findByText("Не вдалося завантажити питання перевірки.")).toBeTruthy();
+    cleanup();
+    const missing = api(
+      { rows: 10 },
+      { [`GET /v1/import/batches/${BATCH}`]: () => problem(404, "NOT_FOUND") },
+    );
+    show(missing.client);
+    expect(await screen.findByText("Імпорт не знайдено")).toBeTruthy();
+  });
+
+  it("IMP-08@main-flows FR 19: the step reads in English", async () => {
+    const { client } = api({ rows: 200, dateOrder: true });
+    show(client, "en");
+    expect(
+      await screen.findByRole("heading", { level: 2, name: /^1\s+question before writing$/ }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Open file/ })).toBeTruthy();
+    expect(screen.getByText("Apply")).toBeTruthy();
+  });
+});
