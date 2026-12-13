@@ -1,0 +1,102 @@
+import { expect, test } from "./fixtures.ts";
+import type { Page, Route } from "@playwright/test";
+
+/**
+ * G14 part 1 (release-main-flows) in a real browser at 1280 px: the step «Рахунки» with six synthetic accounts and long
+ * names, and the same step when the server refuses «Створити рахунок» with 403 (IMP-08@main-flows FR 6, AC32; FR 8).
+ * Answered in the browser; the screenshots go to `WS_SHOT` (a folder) or `test-results/`.
+ */
+test.use({ viewport: { width: 1280, height: 800 } });
+
+const BATCH = "00000000-0000-4000-8000-0000000000b1";
+const F1 = "00000000-0000-4000-8000-0000000000f1";
+const LONG =
+  "Дуже довга назва рахунку з файлу синтетичної родини зі словом БезЖодногоПропускуІБезПробілівУНазві";
+
+const batch = {
+  id: BATCH,
+  name: null,
+  state: "parsed",
+  version: 3,
+  createdAt: "2026-11-02T09:00:00Z",
+  lastActionAt: "2026-11-02T09:14:00Z",
+  applying: false,
+  rollbackUntil: null,
+  files: { accepted: 1, rejected: 0 },
+  fileList: [],
+};
+const row = (key: string, name: string, count: number, currency = "UAH") => ({
+  parts: [{ fileId: F1, key }],
+  name,
+  source: "column",
+  currency,
+  period: { from: "2023-01-10", to: "2025-11-20" },
+  rowCount: count,
+  decision: null,
+  accountId: null,
+  into: null,
+  awaitsConfirmation: false,
+});
+const rows = [
+  row("a0", LONG, 1420),
+  row("a1", "Revolut EUR", 790, "EUR"),
+  row("a2", "Готівка", 610),
+  row("a3", "Старий", 9),
+  row("a4", "ПриватБанк 2023", 8),
+  row("a5", "Дружина — картка", 3),
+];
+
+async function answer(page: Page, forbidCreate: boolean) {
+  await page.route("**/v1/**", (route: Route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    const send = (status: number, body: unknown) =>
+      route.fulfill({
+        status,
+        contentType: status >= 400 ? "application/problem+json" : "application/json",
+        body: JSON.stringify(body),
+      });
+    if (path === `/v1/import/batches/${BATCH}/decisions` && route.request().method() === "POST")
+      return forbidCreate
+        ? send(403, {
+            type: "urn:willowsum:problem:forbidden",
+            title: "FORBIDDEN",
+            status: 403,
+            code: "FORBIDDEN",
+          })
+        : send(200, { version: 4 });
+    if (path === `/v1/import/batches/${BATCH}/accounts`) return send(200, { accounts: rows });
+    if (path === `/v1/import/batches/${BATCH}`) return send(200, batch);
+    if (path === "/v1/accounts") return send(200, { items: [], nextCursor: null });
+    if (path === "/v1/space")
+      return send(200, { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" });
+    return send(200, {});
+  });
+}
+
+const shot = (name: string) => `${process.env["WS_SHOT"] ?? "test-results"}/g14-${name}-1280.png`;
+const noSideways = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test("IMP-08@main-flows AC32: the step «Рахунки» lists six accounts by transactions, each «Створити рахунок», long names wrap", async ({
+  page,
+}) => {
+  await answer(page, false);
+  await page.goto(`/#/import/${BATCH}/accounts`);
+  await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
+  await expect(page.getByText("Буде створено рахунків: 6")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: /Що зробити з рахунком/ })).toHaveCount(6);
+  expect(await noSideways(page)).toBe(0);
+  await page.screenshot({ path: shot("accounts"), fullPage: true });
+});
+
+test("IMP-08@main-flows FR 8: a 403 on «Створити рахунок» says why and keeps «Далі» closed until every row has an answer", async ({
+  page,
+}) => {
+  await answer(page, true);
+  await page.goto(`/#/import/${BATCH}/accounts`);
+  await expect(page.getByText("Створити рахунок тут не можна")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Далі: / })).toHaveAttribute("aria-disabled", "true");
+  expect(await noSideways(page)).toBe(0);
+  await page.screenshot({ path: shot("accounts-forbidden"), fullPage: true });
+});

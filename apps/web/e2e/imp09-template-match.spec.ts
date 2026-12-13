@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures.ts";
 import { eur, World } from "./world.ts";
+import { passAccounts } from "./acc-poc-support.ts";
 
 /**
  * IMP-09@PoC AC5 in a real browser: a file read wrongly is fixed in the rule editor, saved as a template of scope
@@ -51,6 +52,8 @@ test("IMP-09@PoC AC5: read wrongly → fixed in the editor → saved as a templa
     await upload("berezen.csv", MARCH);
     await expect(page.getByText("Застосовано шаблон")).toHaveCount(0);
     await next.first().click();
+    await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
+    await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
 
     // 2. «Виправити правила»: the second column is «Сума»; saved as a template of the file's account.
