@@ -58,8 +58,7 @@ test("IMP-01@main-flows FR 9: «×» keeps the draft without a dialog, and on «
     const batchId = /#\/import\/([0-9a-f-]{36})/.exec(page.url())![1];
     await page.getByRole("button", { name: "Закрити" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    // Where «×» lands is not checked here: it goes one step back, not to the page the wizard was opened from
-    // (IMP-08@main-flows FR 2) — a defect noted in the PR. The person opens «Транзакції» themselves.
+    // Where «×» lands is covered by the unit test of IMP-08@main-flows FR 2 (#1727); here the person opens «Транзакції».
     await page.goto("/#/money/transactions");
     const banner = page.getByRole("status").filter({ hasText: "Незавершений імпорт" });
     await expect(banner).toContainText(/Незавершений імпорт · крок «[^»]+»/);
@@ -70,6 +69,11 @@ test("IMP-01@main-flows FR 9: «×» keeps the draft without a dialog, and on «
     await banner.getByRole("button", { name: "Продовжити імпорт" }).click();
     await expect(page).toHaveURL(new RegExp(`#/import/${batchId}`));
     await expect(page.getByRole("heading", { name: "Імпорт даних" })).toBeVisible();
+    // The draft keeps the step it was left on (IMP-01@main-flows FR 9): «Рахунки», not the first step. The file is
+    // kept too: the step «Файли» shows it.
+    await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: "Крок 2: Рахунки — поточний" })).toBeVisible();
+    await page.getByRole("button", { name: /^Крок 1: Файли/ }).click();
     await expect(page.getByText(FILE).first()).toBeVisible();
   } finally {
     await world.close();
