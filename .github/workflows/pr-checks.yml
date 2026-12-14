@@ -217,7 +217,11 @@ jobs:
             echo '{"violations":null}' > "$RUNNER_TEMP/base-baseline.json"
           fi
           node tools/ui-guards/index.mjs --against "$RUNNER_TEMP/base-baseline.json"
-      - run: pnpm test
+      # Every package's unit tests except the API's: those run in the job `api`, part `checks`, in parallel. In this job
+      # they ran beside the web tests on the same two cores: web 551 s + api 580 s together took 11-12 min of the
+      # 15-min limit (run 49225691510, cancelled at the limit with every test green). Alone each takes about 4-6 min.
+      - name: Unit tests of every package but the API (coverage gate included)
+        run: pnpm -r --filter '!@willowsum/api' run test
       # `pnpm evaluator` (wave-4 rows 5–6): its config lists only evaluator/ specs, no scenarios → exit 2. No browser or database.
       - name: Evaluator runner unit tests (tools/evaluator)
         run: node --test 'tools/evaluator/**/*.test.mjs'
@@ -396,6 +400,11 @@ jobs:
       - name: Feature flags have an owner and a review date; none past it or fully enabled over 30 days (CICD-06)
         if: matrix.part == 'checks'
         run: pnpm check:flags
+      # Moved here from the job `web` (`pnpm test` ran every package's unit tests there, the API's and the web's on the
+      # same two cores). Same command and same coverage gate (CI=true) as before, in a part that runs in parallel.
+      - name: API unit tests and the coverage gate (CICD-02 FR 5, NFR-11 FR 3)
+        if: matrix.part == 'checks'
+        run: pnpm --filter @willowsum/api test
       - name: Integration tests on PostgreSQL 17 (shard ${{ matrix.shard }})
         if: matrix.shard
         env:

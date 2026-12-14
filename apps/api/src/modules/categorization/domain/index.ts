@@ -95,8 +95,12 @@ export {
   DERIVATION_ROWS_MAX,
   descriptionWords,
   deriveSuggestions,
+  MAIN_FLOWS_UNCERTAIN_FROM_PERCENT,
+  POC_MIXED_FROM_PERCENT,
   type DerivationRow,
   type DerivedSuggestion,
+  totalsOf,
   type SuggestionCondition,
   type SuggestionKind,
+  type SuggestionTotal,
 } from "./history-derivation.ts";
