@@ -37529,6 +37529,18 @@
                               },
                               "date": {
                                 "type": "string"
+                              },
+                              "counterparty": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "description": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
@@ -37570,6 +37582,18 @@
                               },
                               "date": {
                                 "type": "string"
+                              },
+                              "counterparty": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "description": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
@@ -71225,6 +71249,9 @@
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
                           },
+                          "fingerprint": {
+                            "type": "string"
+                          },
                           "kind": {
                             "type": "string",
                             "enum": [
@@ -71261,6 +71288,7 @@
                         },
                         "required": [
                           "row",
+                          "fingerprint",
                           "kind"
                         ],
                         "additionalProperties": false

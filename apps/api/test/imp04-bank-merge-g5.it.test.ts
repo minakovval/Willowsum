@@ -403,8 +403,8 @@ describe("G5 the re-import of a table", () => {
     const res = await comparison(space, body);
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json().rows).toEqual([
-      { row: 1, kind: "unchanged", of: t1 },
-      { row: 2, kind: "unchanged", of: t2 },
+      { row: 1, fingerprint: expect.any(String), kind: "unchanged", of: t1 },
+      { row: 2, fingerprint: expect.any(String), kind: "unchanged", of: t2 },
     ]);
     expect(res.json().counts).toEqual({ all: 2, changed: 0, new: 0, missing: 0, unchanged: 2 });
     expect(await transactionCount(space)).toBe(before);
@@ -434,7 +434,15 @@ describe("G5 the re-import of a table", () => {
       ],
     });
     expect(res.json().rows).toEqual([
-      { row: 1, kind: "changed", of: tCafe, field: "amount", take: "sheet", yourChange: false },
+      {
+        row: 1,
+        fingerprint: expect.any(String),
+        kind: "changed",
+        of: tCafe,
+        field: "amount",
+        take: "sheet",
+        yourChange: false,
+      },
     ]);
     expect(res.json().missing).toEqual([{ transactionId: tNetflix, decision: "keep" }]);
     expect(res.json().counts).toEqual({ all: 2, changed: 1, new: 0, missing: 1, unchanged: 0 });
@@ -453,7 +461,9 @@ describe("G5 the re-import of a table", () => {
     };
     expect((await comparison(mine, body, { role: "viewer" })).statusCode).toBe(403);
     expect((await comparison(mine, body, { role: "editor", scoped: true })).statusCode).toBe(403);
-    expect((await comparison(mine, body)).json().rows).toEqual([{ row: 1, kind: "new" }]);
+    expect((await comparison(mine, body)).json().rows).toEqual([
+      { row: 1, fingerprint: expect.any(String), kind: "new" },
+    ]);
     expect((await comparison(mine, { accountId: a, rows: [] })).json().counts.all).toBe(0);
   });
 });
@@ -665,9 +675,10 @@ describe("G5 part 2 «Прибрати» and «Взяти» on the re-import of 
     });
     const before = await comparison(space, { accountId: a, rows: [rowBody(next)] });
     expect(before.json().rows[0]).toMatchObject({ kind: "changed", of: t, field: "amount" });
-    const res = await decide(space, [
-      { kind: "take", transactionId: t, fingerprint: fingerprintRows([next])[0]!, take: "bank" },
-    ]);
+    // IMP-04@main-flows FR 4: the plan hands the screen the new fingerprint it sends back with «Взяти».
+    const planned = before.json().rows[0].fingerprint as string;
+    expect(planned).toBe(fingerprintRows([next])[0]);
+    const res = await decide(space, [{ kind: "take", transactionId: t, fingerprint: planned, take: "bank" }]);
     expect(res.statusCode, res.body).toBe(200);
     const kept = await db.owner.query<{ amount: string }>(
       `SELECT trim_scale(amount)::text AS amount FROM transactions.transactions WHERE id = $1`,
@@ -676,7 +687,9 @@ describe("G5 part 2 «Прибрати» and «Взяти» on the re-import of 
     expect(kept.rows[0]!.amount).toBe("-312.9");
     expect((await rowOf(t)).sheet_fingerprint).toBe(fingerprintRows([next])[0]);
     const after = await comparison(space, { accountId: a, rows: [rowBody(next)] });
-    expect(after.json().rows).toEqual([{ row: 1, kind: "unchanged", of: t }]);
+    expect(after.json().rows).toEqual([
+      { row: 1, fingerprint: expect.any(String), kind: "unchanged", of: t },
+    ]);
   });
 
   it("IMP-04@main-flows FR 4: «З таблиці» writes the table's amount as an edit would — the balance follows — and the fingerprint is the new one", async () => {
