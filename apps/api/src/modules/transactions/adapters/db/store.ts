@@ -507,6 +507,11 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
         householdId,
       ]);
     },
+    async lockFingerprints(householdId) {
+      await q.query(`SELECT pg_advisory_xact_lock(hashtextextended('transactions.fingerprints:' || $1, 0))`, [
+        householdId,
+      ]);
+    },
     async fingerprintHeld(householdId, fingerprint, exceptId) {
       const { rows } = await q.query(
         `SELECT 1 FROM transactions WHERE household_id = $1 AND sheet_fingerprint = $2 AND id <> $3

@@ -33,6 +33,8 @@ import {
   createDuplicateCheck,
   createDuplicateMatchingServices,
   fingerprintRows,
+  outcomeCounts,
+  planImport,
   type SheetRow,
 } from "../src/modules/duplicate-matching/index.ts";
 
@@ -881,5 +883,95 @@ describe("SEC #1700 one row named twice in one «Застосувати»", () =
     ]);
     expect(res.statusCode).toBe(400);
     expect(await rowOf(t)).toMatchObject({ hidden: false, sheet_fingerprint: keyA });
+  });
+});
+
+const accountBalance = async (space: Space, accountId: string): Promise<string> => {
+  const res = await call(space, "GET", `/v1/accounts/${accountId}`);
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json().currencies[0].balance.amount as string;
+};
+
+describe("G5 part 3 (#1705) the bank's date in the duplicate key, one fingerprint under two applies", () => {
+  it("IMP-04@PoC AC2: a merged transaction whose date the person changed is still the duplicate of its bank row — the key and the window use the bank's date", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const t = await imported(space, a, "-42.00", "2026-05-04", { description: "SHOP ONLINE" });
+    // The person moves it far out of the statement's window and the dates no longer agree.
+    const edit = await call(space, "PATCH", `/v1/transactions/${t}`, { date: "2026-05-30" });
+    expect(edit.statusCode, edit.body).toBe(200);
+    const stored = await db.owner.query<{ bank_date: string; occurred_on: string }>(
+      `SELECT bank_date::text, occurred_on::text FROM transactions.transactions WHERE id = $1`,
+      [t],
+    );
+    expect(stored.rows[0]).toEqual({ bank_date: "2026-05-04", occurred_on: "2026-05-30" });
+    const candidates = createImportCandidates(db.databases.for("transactions"));
+    const out = await planImport({ candidates }, space.householdId, {
+      batchId: randomUUID(),
+      accountId: a,
+      rows: [
+        {
+          row: 1,
+          date: "2026-05-04",
+          amount: EUR("-42.00"),
+          description: "SHOP ONLINE",
+          balance: null,
+          status: "posted",
+        },
+      ],
+      sameFileAppliedIn: null,
+    });
+    expect(outcomeCounts(out).duplicate).toBe(1);
+    expect(outcomeCounts(out).import).toBe(0);
+  });
+
+  it("IMP-04@PoC AC2: a row written before the bank date existed (no value) is read at its own date", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const t = await imported(space, a, "-7.00", "2026-05-04", { description: "OLD ROW" });
+    await db.owner.query(`UPDATE transactions.transactions SET bank_date = NULL WHERE id = $1`, [t]);
+    const candidates = createImportCandidates(db.databases.for("transactions"));
+    const page = await candidates.page(space.householdId, {
+      accountId: a,
+      from: "2026-05-01",
+      to: "2026-05-10",
+      limit: 10,
+    });
+    expect(page.map((c) => c.date)).toEqual(["2026-05-04"]);
+  });
+
+  it("IMP-04@main-flows FR 4: two applies at once that take the same fingerprint for two rows — one wins, the other is refused, the account balance moves by the winner only", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const key1 = fp(a, "Кафе", "-1.00", "2025-11-07");
+    const key2 = fp(a, "Кафе", "-2.00", "2025-11-07");
+    const target = fp(a, "Кафе", "-9.00", "2025-11-07");
+    const t1 = await imported(space, a, "-1.00", "2025-11-07", { sheetFingerprint: key1 });
+    const t2 = await imported(space, a, "-2.00", "2025-11-07", { sheetFingerprint: key2 });
+    await runWorker(space.householdId);
+    const before = await accountBalance(space, a);
+    const take = (id: string, amount: string) => [
+      { kind: "take", transactionId: id, fingerprint: target, take: "sheet", amount: money(amount) },
+    ];
+    const [one, two] = await Promise.all([
+      decide(space, take(t1, "-11.00")),
+      decide(space, take(t2, "-22.00")),
+    ]);
+    expect([one.statusCode, two.statusCode].sort()).toEqual([200, 400]);
+    await runWorker(space.householdId);
+    const held = await db.owner.query<{ id: string; amount: string }>(
+      `SELECT id, trim_scale(amount)::text AS amount FROM transactions.transactions
+        WHERE household_id = $1 AND sheet_fingerprint = $2`,
+      [space.householdId, target],
+    );
+    expect(held.rows).toHaveLength(1);
+    const winner = held.rows[0]!;
+    expect(winner.id).toBe(one.statusCode === 200 ? t1 : t2);
+    // The loser is untouched; the balance moved by the winner's change only.
+    const loser = winner.id === t1 ? t2 : t1;
+    expect((await rowOf(loser)).sheet_fingerprint).toBe(winner.id === t1 ? key2 : key1);
+    const delta = winner.id === t1 ? -10 : -20;
+    expect(Number(await accountBalance(space, a))).toBe(Number(before) + delta);
+    expect(await shownSum(space)).toBe(winner.id === t1 ? "-13.00" : "-23.00");
   });
 });
