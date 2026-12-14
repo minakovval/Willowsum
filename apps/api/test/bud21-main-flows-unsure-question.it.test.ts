@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { mountApi } from "../src/api.ts";
 import { buildServer } from "../src/platform/process/server.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
@@ -52,6 +52,8 @@ let audit: AuditLog;
 let app: ReturnType<typeof buildServer>;
 let clockNow = NOW;
 const off = new Set<string>();
+/** What a request reads of the space's learning set: whole-set reads and the texts sent to the merchants' cleaning. */
+const reads = { learning: 0, texts: 0 };
 const isEnabled = async (_householdId: string, flag: string) => !off.has(flag);
 
 interface Space {
@@ -171,6 +173,7 @@ beforeAll(async () => {
   audit = createAuditLog(db.databases.for("audit"));
   const ledger = createLedger(db.databases.for("ledger"));
   const base = fakeFlags();
+  const merchantDirectory = createMerchantDirectory(db.databases.for("merchants"));
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
   const fx = createFxReporting({ db: db.databases.for("fx-rates"), now: () => NOW });
   app = buildServer({
@@ -219,7 +222,13 @@ beforeAll(async () => {
           audit,
           rules: categorizationRulePorts({
             accounts: createAccountDirectory(db.databases.for("accounts")),
-            merchants: createMerchantDirectory(db.databases.for("merchants")),
+            merchants: {
+              ...merchantDirectory,
+              knownMerchants: (householdId, texts) => {
+                reads.texts += texts.length;
+                return merchantDirectory.knownMerchants(householdId, texts);
+              },
+            },
             inputs: createTransactionRuleInputs(db.databases.for("transactions")),
           }),
           clock: { now: () => clockNow },
@@ -231,10 +240,16 @@ beforeAll(async () => {
             ),
             confirmations: createReviewConfirmations(db.databases.for("transactions")),
             queue: createReviewQueueState(db.databases.for("transactions")),
-            learning: createSpaceLearningRows({
-              db: db.databases.for("categorization"),
-              inputs: createTransactionRuleInputs(db.databases.for("transactions")),
-            }),
+            learning: (() => {
+              const rows = createSpaceLearningRows({
+                db: db.databases.for("categorization"),
+                inputs: createTransactionRuleInputs(db.databases.for("transactions")),
+              });
+              return (householdId: string) => {
+                reads.learning += 1;
+                return rows(householdId);
+              };
+            })(),
           },
         }),
         merchants: createMerchantsServices({
@@ -257,6 +272,8 @@ afterAll(async () => {
 beforeEach(() => {
   clockNow = NOW;
   off.clear();
+  reads.learning = 0;
+  reads.texts = 0;
 });
 
 const QUESTION = (id: string) => `/v1/transaction-review/transactions/${id}/rule-question`;
@@ -384,6 +401,137 @@ describe("BUD-21@main-flows FR 13: the question under a row of «До розбо
   });
 });
 
+describe("BUD-21@main-flows FR 13: the cost of the question", () => {
+  /** Adds `n` more purchases of other merchants to the learning set in one statement (real PostgreSQL, 5 000 rows). */
+  async function grow(space: Space, from: string, n: number): Promise<void> {
+    const groceries = await category(space, "Продукти");
+    await db.owner.query(
+      `WITH t AS (SELECT * FROM transactions.transactions WHERE household_id = $1 AND id = $2),
+            ins AS (
+              INSERT INTO transactions.transactions
+                (household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty, source, status)
+              SELECT $1, gen_random_uuid(), t.account_id, t.subaccount_id, -5, 'EUR',
+                     date '2025-01-01' + (g % 300), 'SHOP ' || (g % 60) || ' KYIV', 'manual', 'posted'
+                FROM t, generate_series(1, $3::int) g
+              RETURNING id)
+       INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+       SELECT $1, id, $4, 'file' FROM ins`,
+      [space.householdId, from, n, groceries],
+    );
+  }
+
+  it("BUD-21@main-flows FR 13: the question of a space with 5 000 learning rows reads the set once, then the next requests read none and clean only the transaction's own texts", async () => {
+    const space = await newSpace();
+    const { id } = await unsure(space);
+    await grow(space, id, 5000);
+    const first = await call(space, "GET", QUESTION(id));
+    expect(first.statusCode, first.body).toBe(200);
+    expect(reads.learning).toBe(1);
+    expect(reads.texts).toBeGreaterThan(5000);
+    reads.learning = 0;
+    reads.texts = 0;
+    for (let i = 0; i < 3; i++) {
+      const again = await call(space, "GET", QUESTION(id));
+      expect(again.json()).toEqual(first.json());
+    }
+    expect(reads.learning).toBe(0);
+    // Only the transaction's own two texts (counterparty, description) go to the cleaning, per request.
+    expect(reads.texts).toBeLessThanOrEqual(3 * 2);
+  });
+
+  it("BUD-21@main-flows FR 13: a new «з файлу» category of the space, or the end of the 30 seconds, reads the set again; the answer always reads it", async () => {
+    const space = await newSpace();
+    const { account, id } = await unsure(space);
+    expect((await call(space, "GET", QUESTION(id))).json().matched).toBe(20);
+    expect(reads.learning).toBe(1);
+    // Another purchase «з файлу»: the next question counts it at once.
+    const more = await add(space, account, "-10.00", "ROZETKA 2001", { date: "2026-02-01" });
+    await db.owner.query(
+      `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+       VALUES ($1, $2, $3, 'file')`,
+      [space.householdId, more, await category(space, "Продукти")],
+    );
+    const counted = await call(space, "GET", QUESTION(id));
+    expect([counted.json().agreeing, counted.json().matched]).toEqual([13, 21]);
+    expect(reads.learning).toBe(2);
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(200);
+    expect(reads.learning).toBe(2);
+    const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31_000);
+    try {
+      expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(200);
+    } finally {
+      later.mockRestore();
+    }
+    expect(reads.learning).toBe(3);
+    expect((await call(space, "POST", ANSWER(id), {})).statusCode).toBe(200);
+    expect(reads.learning).toBe(4);
+  });
+
+  it("BUD-21@main-flows FR 13, SEC: the memory is per space — another space with the same history reads its own set, and cannot ask about the first space's transaction", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const mine = await unsure(space);
+    expect((await call(space, "GET", QUESTION(mine.id))).json().matched).toBe(20);
+    const theirs = await unsure(other);
+    await db.owner.query(
+      `DELETE FROM categorization.transaction_categories WHERE household_id = $1 AND transaction_id IN (
+         SELECT id FROM transactions.transactions WHERE household_id = $1 ORDER BY id LIMIT 5)`,
+      [other.householdId],
+    );
+    const reply = await call(other, "GET", QUESTION(theirs.id));
+    expect(reply.json().matched).toBeLessThan(20);
+    expect((await call(other, "GET", QUESTION(mine.id))).statusCode).toBe(404);
+    expect(
+      (await call(other, "GET", QUESTION(mine.id), undefined, { role: "viewer", scoped: true })).statusCode,
+    ).toBe(404);
+  });
+});
+
+describe("BUD-21@main-flows FR 13: the checks before the question", () => {
+  it("BUD-21@main-flows FR 13: a disabled rule of the merchant does not answer the question; the answer makes an enabled one", async () => {
+    const space = await newSpace();
+    const { id } = await unsure(space);
+    const groceries = await category(space, "Продукти");
+    const made = await call(space, "POST", "/v1/category-rules", {
+      conditions: [{ field: "merchant", operator: "equals", value: "Rozetka" }],
+      categoryId: groceries,
+    });
+    expect(made.statusCode, made.body).toBe(201);
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(404);
+    const off_ = await call(space, "PATCH", `/v1/category-rules/${made.json().id}`, { enabled: false });
+    expect(off_.statusCode, off_.body).toBe(200);
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(200);
+    const answer = await call(space, "POST", ANSWER(id), {});
+    expect(answer.statusCode, answer.body).toBe(200);
+    expect(answer.json().created).toBe(true);
+    expect(answer.json().ruleId).not.toBe(made.json().id);
+  });
+
+  it("BUD-21@main-flows FR 13: a side of a transfer has no question and no answer", async () => {
+    const space = await newSpace();
+    const { id } = await unsure(space);
+    await db.owner.query(
+      `UPDATE transactions.transactions SET transfer_id = gen_random_uuid() WHERE household_id = $1 AND id = $2`,
+      [space.householdId, id],
+    );
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(404);
+    expect((await call(space, "POST", ANSWER(id), {})).statusCode).toBe(404);
+    expect(await ruleList(space)).toEqual([]);
+  });
+
+  it("BUD-21@main-flows FR 14: a split transaction has no question and no answer", async () => {
+    const space = await newSpace();
+    const { id } = await unsure(space);
+    await db.owner.query(
+      `UPDATE transactions.transactions SET split_mode = 'categories' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, id],
+    );
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(404);
+    expect((await call(space, "POST", ANSWER(id), {})).statusCode).toBe(404);
+    expect(await ruleList(space)).toEqual([]);
+  });
+});
+
 describe("BUD-21@main-flows FR 14: no hint waits for a decision", () => {
   it("BUD-21@main-flows FR 14: an unsure merchant leaves no rule and nothing stored while the question is open", async () => {
     const space = await newSpace();
@@ -431,6 +579,32 @@ describe("BUD-21@main-flows FR 13: «Створити правило»", () => {
     expect([a.json().created, b.json().created].sort()).toEqual([false, true]);
     expect(a.json().ruleId).toBe(b.json().ruleId);
     expect(await ruleList(space)).toHaveLength(2);
+  });
+
+  it("BUD-21@main-flows FR 13, SEC: the answer reads the space's rules only under the rules lock — two answers queued behind a held lock make one rule", async () => {
+    const space = await newSpace();
+    const { id } = await unsure(space);
+    // Another change of the space's rules holds the lock: both answers derive their question and then wait for it.
+    await db.owner.query("BEGIN");
+    type Reply = Awaited<ReturnType<typeof call>>;
+    let answers: Promise<[Reply, Reply]>;
+    try {
+      await db.owner.query(
+        `SELECT pg_advisory_xact_lock(hashtextextended('categorization.rules:' || $1, 0))`,
+        [space.householdId],
+      );
+      answers = Promise.all([call(space, "POST", ANSWER(id), {}), call(space, "POST", ANSWER(id), {})]);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await db.owner.query("COMMIT");
+    } catch (error) {
+      await db.owner.query("ROLLBACK");
+      throw error;
+    }
+    const [a, b] = await answers;
+    expect([a.statusCode, b.statusCode], `${a.body} ${b.body}`).toEqual([200, 200]);
+    expect([a.json().created, b.json().created].sort()).toEqual([false, true]);
+    expect(a.json().ruleId).toBe(b.json().ruleId);
+    expect(await ruleList(space)).toHaveLength(1);
   });
 
   it("BUD-21@main-flows FR 13: the answer needs the write permission; no question — 404; another space's transaction — 404; a malformed id — 400", async () => {
