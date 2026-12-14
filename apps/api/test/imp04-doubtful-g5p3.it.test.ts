@@ -630,7 +630,9 @@ describe("G5 part 3 the criteria that hold on the code of parts 1–2", () => {
       ],
     });
     expect(again.statusCode, again.body).toBe(200);
-    expect(again.json().rows).toEqual([{ row: 1, kind: "unchanged", of: bank.id }]);
+    expect(again.json().rows).toEqual([
+      { row: 1, fingerprint: expect.any(String), kind: "unchanged", of: bank.id },
+    ]);
     expect(again.json().counts).toMatchObject({ unchanged: 1, new: 0, changed: 0 });
     expect((await rows(space.householdId)).length).toBe(count);
   });

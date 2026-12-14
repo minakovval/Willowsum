@@ -140,7 +140,12 @@ export async function planSheetReimport(
   deps: SheetPlanDeps,
   householdId: string,
   request: { readonly accountId: string; readonly rows: readonly (SheetRow & { readonly row: number })[] },
-): Promise<SheetComparison & { readonly fingerprints: readonly string[] }> {
+): Promise<
+  SheetComparison & {
+    readonly fingerprints: readonly string[];
+    readonly fingerprintOfRow: ReadonlyMap<number, string>;
+  }
+> {
   const ordered = [...request.rows].sort((a, b) => a.row - b.row);
   const fingerprints = fingerprintRows(ordered);
   const all = await readAccount(deps, householdId, request.accountId, ordered);
@@ -159,5 +164,9 @@ export async function planSheetReimport(
     ordered.map((r, i) => ({ row: r.row, accountId: request.accountId, fingerprint: fingerprints[i]! })),
     known,
   );
-  return { ...comparison, fingerprints };
+  return {
+    ...comparison,
+    fingerprints,
+    fingerprintOfRow: new Map(ordered.map((r, i) => [r.row, fingerprints[i]!])),
+  };
 }

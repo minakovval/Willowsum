@@ -29080,6 +29080,7 @@ export interface operations {
                         rows: {
                             /** @enum {string} */
                             field?: "date" | "amount" | "description" | "category";
+                            fingerprint: string;
                             /** @enum {string} */
                             kind: "unchanged" | "new" | "changed";
                             /** Format: uuid */

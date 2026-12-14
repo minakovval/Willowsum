@@ -213,6 +213,8 @@ export const sheetComparisonRoute = defineRoute({
       rows: z.array(
         z.object({
           row: z.number().int(),
+          /** IMP-04@main-flows FR 4: the row's new fingerprint — what «Взяти» of a changed row sends back to be stored. */
+          fingerprint: z.string(),
           kind: z.enum(["unchanged", "new", "changed"]),
           of: z.uuid().optional(),
           field: z.enum(["date", "amount", "description", "category"]).optional(),
@@ -250,7 +252,11 @@ export const sheetComparisonRoute = defineRoute({
     }).catch((error: unknown) => {
       throw tooLarge(error);
     });
-    return { rows: [...result.rows], missing: [...result.missing], counts: result.counts };
+    return {
+      rows: result.rows.map((r) => ({ ...r, fingerprint: result.fingerprintOfRow.get(r.row) ?? "" })),
+      missing: [...result.missing],
+      counts: result.counts,
+    };
   },
 });
 
