@@ -83,7 +83,7 @@ beforeEach(() => {
 });
 
 describe("BUD-11@main-flows AC 1: S-047 shows the source of the category", () => {
-  it("BUD-11@main-flows AC 1: a transaction from a file with the category «Продукти» shows the source «з файлу» beside it", () => {
+  it("BUD-11@main-flows AC 1, FIN-03@main-flows AC 5: a transaction from a file with the category «Продукти» shows the source «з файлу» beside it", () => {
     show("file");
     expect(screen.getByText("Продукти")).toBeTruthy();
     expect(screen.getByText("з файлу")).toBeTruthy();
