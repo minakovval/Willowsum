@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-13T23:29:33.380Z",
-  "sha": "20b274a97b1c0eb346666babc1b0dcb6e71695f9",
+  "generatedAt": "2026-12-14T00:06:55.470Z",
+  "sha": "069f57bf84636abcdd9772ba482e977ad1853151",
   "releases": [
     {
       "release": "PoC",
@@ -32,7 +32,7 @@
         "total": 142
       },
       "AC": {
-        "covered": 118,
+        "covered": 120,
         "total": 205
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 7
       },
       "items": {
-        "covered": 201,
+        "covered": 203,
         "total": 354
       }
     },
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2925,
-    "mentions": 14866
+    "covered": 2927,
+    "mentions": 14877
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1980,6 +1980,7 @@
     "FIN-03:02dc5e5b18269995",
     "FIN-03:0a1022f5c56b61d6",
     "FIN-03:0b57cc220f0bdced",
+    "FIN-03:0b8beca54b3567fc",
     "FIN-03:17466d5a9f693cfe",
     "FIN-03:17d24c64a4a287cc",
     "FIN-03:1893a94792cade37",
@@ -2038,6 +2039,7 @@
     "FIN-03:be4005136193de40",
     "FIN-03:becab82dc61b8c46",
     "FIN-03:bfeb1f16a16a1890",
+    "FIN-03:c1107429bc852230",
     "FIN-03:c40395adccd5e95c",
     "FIN-03:c5356d6de741d437",
     "FIN-03:c7c53b18d6f08ba8",
