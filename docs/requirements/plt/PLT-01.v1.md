@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: PLT-01@v1-mobile
-- Залежить від: ACC-10@MVP, ACC-11@MVP, BUD-03@v1-mobile, BUD-12@v1, FIN-01@v1, FIN-03@v1, SUB-01@v1, SUB-07@v1
+- Залежить від: ACC-10@MVP, ACC-11@MVP, BUD-03@v1-mobile, BUD-12@v1-mobile, FIN-01@v1, FIN-03@v1, SUB-01@v1, SUB-07@v1
 - Дизайн: S-280
 - Спільні правила: П-5, П-6, П-10, П-18, П-21, NFR-01, NFR-07, NFR-13
 - Сценарії: UC-PLT-01, UC-PLT-02, UC-PLT-03, UC-PLT-04

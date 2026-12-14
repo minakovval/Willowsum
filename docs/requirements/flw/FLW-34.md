@@ -35,7 +35,7 @@
 - [лише MVP] Розширює: FLW-34@PoC v2
 - [лише MVP] Залежить від: BUD-01@MVP, BUD-02@MVP, BUD-03@MVP, BUD-12@MVP, BUD-16@MVP, FIN-01@MVP, IMP-08@MVP, IMP-13@MVP, UX-01@MVP
 - [v1] Розширює: FLW-34@MVP
-- [v1] Залежить від: BUD-01@MVP, BUD-02@v1, BUD-03@v1-mobile, BUD-12@v1, BUD-16@v1, FIN-01@v1, IMP-08@MVP, IMP-13@MVP, SUB-07@v1, UX-01@v1
+- [v1] Залежить від: BUD-01@MVP, BUD-02@v1, BUD-03@v1-mobile, BUD-12@v1-mobile, BUD-16@v1, FIN-01@v1, IMP-08@MVP, IMP-13@MVP, SUB-07@v1, UX-01@v1
 - [MVP] Дизайн: S-040, S-051, S-052, S-121, S-122, S-123, S-124, S-170, S-196, S-287
 - [лише MVP] Спільні правила: П-1, П-3, П-17, SCR-02
 - [v1] Спільні правила: П-1, П-3, П-17, П-21, SCR-02

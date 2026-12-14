@@ -24,7 +24,7 @@
 - [лише MVP] Розширює: —
 - [лише MVP] Залежить від: AST-01@MVP, AST-03@MVP, VAL-01@MVP, VAL-02@MVP, VAL-07@MVP
 - [v1] Розширює: AST-02@MVP
-- [v1] Залежить від: AST-01@v1, AST-03@v1, AST-16@v1, SUB-07@v1, VAL-01@MVP, VAL-02@MVP, VAL-07@MVP
+- [v1] Залежить від: AST-01@v1-mobile, AST-03@v1-mobile, AST-16@v1, SUB-07@v1, VAL-01@MVP, VAL-02@MVP, VAL-07@MVP
 - Дизайн: S-070, S-072, S-075
 - [лише MVP] Спільні правила: П-5, П-6, П-10, NFR-01
 - [v1] Спільні правила: П-5, П-6, П-10, П-21, NFR-01
