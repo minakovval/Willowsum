@@ -349,6 +349,7 @@ export const uk = {
   "table.decision.panel": "Рішення по рядках",
   "table.decision.status": "Змінено рішень: {count}",
   "gallery.tableVariants.title": "Таблиця: порівняння, рішення, прийняття, питання",
+  "gallery.reimport.title": "Повторний імпорт таблиці: порівняння та рішення",
   "gallery.tableVariants.intro":
     "Нові варіанти CMP-26 на синтетичних записах: порівняння двох джерел, колонка «рішення» з панеллю під таблицею, «Прийняти пропозиції» і питання під рядком; нижче — поле суми в клітинці.",
   "gallery.tableVariants.compare": "Порівняння: пара відрізняється датою",
@@ -5385,7 +5386,7 @@ export const uk = {
   "reimport.group.unchanged": "Без змін",
   "reimport.side.sheet": "У таблиці тепер",
   "reimport.side.books": "У Willowsum",
-  "reimport.col.row": "Рядок",
+  "reimport.col.row": "№",
   "reimport.col.group": "Група",
   "reimport.col.date": "Дата",
   "reimport.col.text": "Опис",

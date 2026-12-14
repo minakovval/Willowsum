@@ -348,6 +348,7 @@ export const en: Messages = {
   "table.decision.panel": "Decisions by row",
   "table.decision.status": "Decisions changed: {count}",
   "gallery.tableVariants.title": "Table: comparison, decision, accept, question",
+  "gallery.reimport.title": "Re-import of a table: comparison and decisions",
   "gallery.tableVariants.intro":
     "The new CMP-26 variants on synthetic records: comparing two sources, the «decision» column with the panel under the table, «Accept suggestions» and the question under a row; below it, the amount field in a cell.",
   "gallery.tableVariants.compare": "Comparison: the pair differs by date",
@@ -5425,7 +5426,7 @@ export const en: Messages = {
   "reimport.group.unchanged": "Unchanged",
   "reimport.side.sheet": "In the table now",
   "reimport.side.books": "In Willowsum",
-  "reimport.col.row": "Row",
+  "reimport.col.row": "#",
   "reimport.col.group": "Group",
   "reimport.col.date": "Date",
   "reimport.col.text": "Description",

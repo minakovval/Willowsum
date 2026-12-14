@@ -84,8 +84,12 @@ export function ReimportCompare(props: {
       label: r.row ? t("reimport.rowLabel", { row: r.row }) : booksText,
       marks,
       cells: {
-        row: r.row ? String(r.row) : "—",
-        group: <Badge tone={GROUP_TONE[r.group]} label={t(GROUP_LABEL[r.group])} />,
+        row: (
+          <span className="imp-reimport-row">
+            <span>{r.row ? String(r.row) : "—"}</span>
+            <Badge tone={GROUP_TONE[r.group]} label={t(GROUP_LABEL[r.group])} />
+          </span>
+        ),
         sDate: day(r.sheet?.date),
         sText: sheetText,
         sAmount: money(r.sheet?.amount),
@@ -164,10 +168,9 @@ export function ReimportCompare(props: {
                 { id: "books", label: t("reimport.side.books") },
               ]}
               columns={[
-                { key: "row", label: t("reimport.col.row"), width: "5%" },
-                { key: "group", label: t("reimport.col.group"), type: "badge", width: "10%" },
-                { key: "sDate", label: t("reimport.col.date"), side: "sheet", width: "8%" },
-                { key: "sText", label: t("reimport.col.text"), side: "sheet", width: "13%" },
+                { key: "row", label: t("reimport.col.row"), width: "11%" },
+                { key: "sDate", label: t("reimport.col.date"), side: "sheet", width: "11%" },
+                { key: "sText", label: t("reimport.col.text"), side: "sheet", width: "12%" },
                 {
                   key: "sAmount",
                   label: t("reimport.col.amount"),
@@ -176,8 +179,8 @@ export function ReimportCompare(props: {
                   width: "10%",
                 },
                 { key: "sCategory", label: t("reimport.col.category"), side: "sheet", width: "11%" },
-                { key: "bDate", label: t("reimport.col.date"), side: "books", width: "8%" },
-                { key: "bText", label: t("reimport.col.text"), side: "books", width: "13%" },
+                { key: "bDate", label: t("reimport.col.date"), side: "books", width: "11%" },
+                { key: "bText", label: t("reimport.col.text"), side: "books", width: "12%" },
                 {
                   key: "bAmount",
                   label: t("reimport.col.amount"),
