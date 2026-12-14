@@ -215,6 +215,13 @@ describe("CMP-01@PoC Button", () => {
     expect(screen.getByRole("button", { name: "Додати" }).getAttribute("aria-expanded")).toBe("true");
   });
 
+  it('CMP-01@PoC AC7 (current): `current="step"` is `aria-current="step"` on the button, absent when not given', () => {
+    const { rerender } = render(<Button label="Далі" />);
+    expect(screen.getByRole("button", { name: "Далі" }).hasAttribute("aria-current")).toBe(false);
+    rerender(<Button label="Далі" current="step" />);
+    expect(screen.getByRole("button", { name: "Далі" }).getAttribute("aria-current")).toBe("step");
+  });
+
   it("CMP-01@PoC AC7: `tonal` is a class on the native button", () => {
     render(<Button label="Нова транзакція" variant="tonal" icon="plus" />);
     expect(screen.getByRole("button", { name: "Нова транзакція" }).className).toBe(

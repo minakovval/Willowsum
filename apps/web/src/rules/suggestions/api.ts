@@ -26,11 +26,9 @@ export type AcceptMatches = Json<operations["matchHistorySuggestions"]>;
 export type AcceptBody = operations["acceptHistorySuggestions"]["requestBody"]["content"]["application/json"];
 export type AcceptItem = AcceptBody["suggestions"][number];
 
-/** The groups of the page (FR 21): «Переказ» by its action, the others by the suggestion's kind. */
-export type GroupId = "confident" | "conflicting" | "transfer";
-export const GROUPS: readonly GroupId[] = ["confident", "conflicting", "transfer"];
-export const groupOf = (s: Suggestion): GroupId =>
-  s.action === "transfer" ? "transfer" : s.kind === "conflicting" ? "conflicting" : "confident";
+/** BUD-21@main-flows FR 8, FR 10: the two steps of the page — «Впевнені» and «Невпевнені». */
+export type Step = "confident" | "unsure";
+export const stepOf = (s: Suggestion): Step => (s.kind === "conflicting" ? "unsure" : "confident");
 
 /**
  * FR 33: a word rule (only «Опис містить» conditions) that the thresholds of FR 13 would call «впевнена» is
@@ -48,10 +46,20 @@ export function wordRuleHint(s: Suggestion): WordRuleHint | null {
 }
 
 /**
- * FR 21: «Впевнені» come selected, «Суперечливі» do not; the server's `selected` (confident, no conflict with a rule,
- * the category there) decides it. «Переказ» comes not selected, as the board shows it: a rule «Переказ» is a choice.
+ * BUD-21@main-flows FR 10: every confident rule is ticked, the unsure ones are not; the server's `selected` (confident, no
+ * conflict with a rule of the space, its category there) decides it.
  */
-export const selectedByDefault = (s: Suggestion): boolean => s.action !== "transfer" && s.selected;
+export const selectedByDefault = (s: Suggestion): boolean => s.selected;
+
+/** FR 10: «що ви ставили раніше» — the rule's category with its count, then the other categories the rows had. */
+export function before(s: Suggestion): {
+  readonly counts: ReadonlyMap<string, number>;
+  readonly more: boolean;
+} {
+  const counts = new Map<string, number>([[s.categoryId, s.agreeing]]);
+  for (const x of s.exceptions.items) counts.set(x.categoryId, (counts.get(x.categoryId) ?? 0) + 1);
+  return { counts, more: s.exceptions.items.length < s.exceptions.count };
+}
 
 /** The newest derivation, or `null`: the page shows the file the user uploaded last. */
 export function newest(list: Derivations): Derivations["items"][number] | null {
@@ -135,15 +143,6 @@ function fail(o: Extract<Outcome<unknown>, { ok: false }>): Page {
 
 /** «Повторити» after a failed derivation: the same file is derived again (FR 10). */
 export const restartDerivation = (api: ApiClient, batchId: string) => startDerivation(api, batchId);
-
-/** FR 23: «Відхилити» — this conditions-and-category pair is not offered again. */
-export const rejectSuggestion = (api: ApiClient, derivationId: string, ordinal: number) =>
-  outcome(
-    api.POST("/v1/category-rule-derivations/{derivationId}/suggestions/{ordinal}/reject", {
-      params: { path: { derivationId, ordinal } },
-      body: {},
-    }),
-  );
 
 /** One suggestion as the accept requests send it: its ordinal, and its changed rule when the pencil saved one. */
 export const itemOf = (ordinal: number, rule: RuleBody | undefined): AcceptItem =>
