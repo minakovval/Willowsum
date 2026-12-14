@@ -1071,3 +1071,49 @@
   margin: 0;
   padding-inline-start: var(--ws-space-5);
 }
+
+.imp-cat-file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  margin-block-end: var(--ws-space-6);
+}
+
+.imp-cat-name {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.imp-cat-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ws-space-3);
+  min-width: 0;
+}
+
+.imp-cat-badge {
+  min-inline-size: calc(var(--ws-space-8) * 3);
+  justify-content: center;
+}
+
+.imp-cat-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-3);
+  min-width: 0;
+}
+
+.imp-cat-new > * {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.imp-cat-off,
+.imp-cat-unchanged {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-3);
+  overflow-wrap: anywhere;
+}
