@@ -20,7 +20,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: ACC-03@v1-mobile, ACC-10@MVP, ADV-04@v2, AST-01@v1, AST-11@MVP, BUD-02@v1, BUD-08@v1, FIN-12@v1, SUB-01@v2, SUB-07@v1, VAL-04@MVP, VAL-08@v1, VAL-09@v1
+- Залежить від: ACC-03@v1-mobile, ACC-10@MVP, ADV-04@v2, AST-01@v1-mobile, AST-11@MVP, BUD-02@v1, BUD-08@v1, FIN-12@v1, SUB-01@v2, SUB-07@v1, VAL-04@MVP, VAL-08@v1, VAL-09@v1
 - Дизайн: S-152
 - Спільні правила: П-5, П-6, П-10, П-17, П-19, П-21
 - Сценарії: UC-PLN-01, UC-PLN-02, UC-PLN-03, UC-PLN-04, UC-PLN-05, UC-PLN-06, UC-PLN-07

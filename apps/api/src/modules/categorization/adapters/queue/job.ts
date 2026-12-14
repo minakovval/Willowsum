@@ -120,6 +120,7 @@ const auditSchema = z.strictObject({
           "tagsCreated",
           "runId",
           "rejected",
+          "undone",
         ]),
         before: z.string().max(1000).nullable(),
         after: z.string().max(1000).nullable(),

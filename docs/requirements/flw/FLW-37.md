@@ -41,7 +41,7 @@
 - [лише MVP] Розширює: FLW-37@PoC v2
 - [лише MVP] Залежить від: AST-01@MVP, BUD-03@MVP, BUD-04@MVP, BUD-05@MVP, NOT-01@MVP, UX-01@MVP
 - [v1] Розширює: FLW-37@MVP
-- [v1] Залежить від: AST-01@v1, BUD-03@v1-mobile, BUD-04@v1, BUD-05@v1, NOT-01@v1-mobile, SUB-07@v1, UX-01@v1
+- [v1] Залежить від: AST-01@v1-mobile, BUD-03@v1-mobile, BUD-04@v1, BUD-05@v1, NOT-01@v1-mobile, SUB-07@v1, UX-01@v1
 - [MVP] Дизайн: S-136, S-137, S-138, S-139, S-140
 - [лише MVP] Спільні правила: П-17, П-18, SCR-02
 - [v1] Спільні правила: П-17, П-18, П-21, SCR-02

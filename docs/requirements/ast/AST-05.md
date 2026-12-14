@@ -24,7 +24,7 @@
 - [лише MVP] Розширює: —
 - [лише MVP] Залежить від: AST-01@MVP, FIN-01@MVP, FIN-03@MVP, FIN-04@MVP, VAL-04@MVP
 - [v1] Розширює: AST-05@MVP
-- [v1] Залежить від: AST-01@v1, FIN-01@v1, FIN-03@v1, FIN-04@MVP, VAL-04@MVP
+- [v1] Залежить від: AST-01@v1-mobile, FIN-01@v1, FIN-03@v1, FIN-04@MVP, VAL-04@MVP
 - Дизайн: S-082
 - Спільні правила: П-5, П-6, П-10, ARC-11, NFR-01
 - [лише MVP] Сценарії: UC-AST-13, UC-AST-17, UC-AST-18
