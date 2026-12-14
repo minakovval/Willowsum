@@ -8,7 +8,7 @@ import {
   type PlanRequest,
   type RowOutcome,
 } from "../../duplicate-matching/index.ts";
-import type { StatementEvent } from "../../file-parsers/index.ts";
+import { isTransferMark, type StatementEvent } from "../../file-parsers/index.ts";
 import {
   ImportBusy,
   importedRate,
@@ -294,6 +294,13 @@ export interface ApplyRow extends IncomingRow {
    */
   readonly fileCategoryKey?: string;
   readonly fileCategoryId?: string;
+  /**
+   * BUD-12@main-flows FR 1, IMP-03@main-flows FR 1 (G6 part 3): the row is a row of the user's own table (the file has a
+   * category, subcategory or transfer column), not of a bank statement; `tableTransfer` — its transfer column marks it
+   * (`isTransferMark`, as the history review reads it). Absent — a statement row.
+   */
+  readonly fromTable?: true;
+  readonly tableTransfer?: true;
   /** IMP-02 FR 5: the bank's fee in `amount` (the fee charged, positive); null — none. */
   readonly fee: Money | null;
 }
@@ -311,6 +318,15 @@ function originalOf(e: StatementEvent, amount: Money): Money | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * BUD-12@main-flows FR 1 (G6 part 3): a row of the user's own table — the parse read its category, subcategory or
+ * transfer cell (`StatementOptions.userCells`: present, also as null, only for such a file) — as against a bank statement
+ * row, which has none of them.
+ */
+export function isTableRow(e: Pick<StatementEvent, "category" | "subcategory" | "transferMark">): boolean {
+  return e.category !== undefined || e.subcategory !== undefined || e.transferMark !== undefined;
 }
 
 /** The writable rows of one file under its plan, or the issues of the rows that are not. Pure. */
@@ -487,6 +503,10 @@ export function fileRows(
       ),
       mcc: importedMcc(e.mcc ?? null),
       ...(fileCategoryKey(e) === null ? {} : { fileCategoryKey: fileCategoryKey(e)! }),
+      ...(isTableRow(e) ? { fromTable: true as const } : {}),
+      ...(e.transferMark != null && isTransferMark(e.transferMark, true)
+        ? { tableTransfer: true as const }
+        : {}),
     });
   }
   return { rows, excluded: skipped, zero, failed, failedRows, raw, issues };
@@ -541,6 +561,8 @@ export function importedRowInput(fileId: string, accountId: string, r: ApplyRow)
     mcc: r.mcc,
     ...(r.fee !== null ? { fee: r.fee } : {}),
     ...(r.fileCategoryId !== undefined ? { fileCategoryId: r.fileCategoryId } : {}),
+    ...(r.fromTable ? { fromTable: true } : {}),
+    ...(r.tableTransfer ? { tableTransfer: true } : {}),
     // IMP-01 FR 16: the origin «в обробці» kept on the posted transaction.
     ...(r.bankStatus === "processing" ? { bankStatus: "processing" as const } : {}),
   };

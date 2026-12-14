@@ -66,6 +66,7 @@ export {
   directedAmount,
   looksLikeHistory,
   OPERATION_KINDS,
+  isTransferMark,
   operationKind,
   USER_ANALYSIS_ROLES,
 } from "./domain/index.ts";
