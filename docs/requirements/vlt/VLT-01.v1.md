@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: VLT-01@v1-mobile
-- Залежить від: ACC-03@v1-mobile, ACC-08@v1, ACC-09@v1, DOC-01@v1, INS-01@MVP, SUB-01@v1, SUB-07@v1, VLT-04@v1-mobile
+- Залежить від: ACC-03@v1-mobile, ACC-08@v1-mobile, ACC-09@v1, DOC-01@v1, INS-01@MVP, SUB-01@v1, SUB-07@v1, VLT-04@v1-mobile
 - Дизайн: S-109, S-220
 - Спільні правила: П-5, П-6, П-10, П-21, NFR-01, NFR-02
 - Сценарії: UC-VLT-01, UC-VLT-02, UC-VLT-03, UC-VLT-09, UC-VLT-10, UC-VLT-11, UC-VLT-14, UC-VLT-16, UC-VLT-17, UC-VLT-18, UC-VLT-34

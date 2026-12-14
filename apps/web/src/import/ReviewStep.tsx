@@ -889,8 +889,12 @@ function RowItem({
         onToggle={onToggle}
       >
         <span className="imp-r-date">{view.date ?? t("importReview.row.n", { row: row.row })}</span>
-        <span className="imp-r-text">{view.text ?? ""}</span>
-        <span className="imp-r-amount">{view.amount ?? ""}</span>
+        <span className="imp-r-text">
+          <bdi>{view.text ?? ""}</bdi>
+        </span>
+        <span className="imp-r-amount">
+          <bdi>{view.amount ?? ""}</bdi>
+        </span>
         <span className="imp-r-marks">
           {badge ? <Badge tone={badge.tone} label={t(badge.key)} /> : null}
           {row.changed ? <Badge tone="info" label={t("importReview.state.changed")} /> : null}

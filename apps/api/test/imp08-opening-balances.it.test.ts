@@ -267,6 +267,7 @@ const FILE = text([
 
 const decide = (space: Space, batchId: string, decisions: unknown[]) =>
   call(space, "POST", `/v1/import/batches/${batchId}/decisions`, { decisions });
+// IMP-05@main-flows AC3: a table with an account column (FILE) has no «залишок не перевірявся» to confirm; a plain statement (SINGLE) still has.
 const flag = (fileId: string) => ({ kind: "flag", fileId, code: "balance-not-checked" });
 const create = (fileId: string, account: string, extra: object = {}) => ({
   kind: "file-account",
@@ -362,7 +363,6 @@ describe("FIN-01@main-flows FR 2, AC1; IMP-08@main-flows FR 8: the balance for t
     await decide(space, batch.batchId, [
       create(file, "a0", { balances: [{ currency: "EUR", amount: "500" }] }),
       create(file, "a1"),
-      flag(file),
     ]);
     expect((await apply(space, batch.batchId)).statusCode).toBe(200);
     const made = await accountsOfSpace(space.householdId);
@@ -574,7 +574,6 @@ describe("FIN-01@main-flows FR 2, AC1; IMP-08@main-flows FR 8: the balance for t
     await decide(space, batch.batchId, [
       create(file, "a0", { balances: [{ currency: "EUR", amount: "10" }] }),
       { kind: "file-account", fileId: file, account: "a1", action: "merge", into: "a0" },
-      flag(file),
     ]);
     const res = await call(space, "GET", `/v1/import/batches/${batch.batchId}/accounts`);
     expect(res.statusCode, res.body).toBe(200);
