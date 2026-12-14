@@ -744,10 +744,13 @@ export const decideImportBatchRoute = defineRoute({
       if (account?.status !== "active") throw refusal(new DecisionRefused("UNKNOWN_ACCOUNT", i));
     }
     // IMP-08@main-flows FR 8: «Створити рахунок» also needs the space's `accounts.manual` (403 / 402), and so does a
-    // balance for today (FIN-01 FR 2: POST /v1/accounts/{id}/opening-balance is behind the same flag and feature).
+    // balance for today (FIN-01 FR 2: POST /v1/accounts/{id}/opening-balance is behind the same flag and feature), and so
+    // does «+ додати ще валюту» (IMP-02@main-flows FR 3: the same action as POST /v1/accounts/{id}/wallets).
     if (
       body.decisions.some(
-        (d) => d.kind === "file-account" && (d.action === "create" || (d.balances?.length ?? 0) > 0),
+        (d) =>
+          d.kind === "file-account" &&
+          (d.action === "create" || (d.balances?.length ?? 0) > 0 || (d.addCurrencies?.length ?? 0) > 0),
       )
     ) {
       const gate = importSessionsServices(ctx).accountCreation;
@@ -1661,7 +1664,9 @@ export const applyImportBatchRoute = defineRoute({
           accounts: all.some(
             (d) =>
               d.decision.kind === "file-account" &&
-              (d.decision.action === "create" || (d.decision.balances?.length ?? 0) > 0),
+              (d.decision.action === "create" ||
+                (d.decision.balances?.length ?? 0) > 0 ||
+                (d.decision.addCurrencies?.length ?? 0) > 0),
           ),
           // IMP-08@main-flows FR 9: the same at the apply for «Створити категорію».
           categories: all.some((d) => d.decision.kind === "file-category" && d.decision.action === "create"),

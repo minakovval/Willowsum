@@ -24,6 +24,7 @@ import {
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
+import { createAccountCreationGate } from "../src/account-creation-gate.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
@@ -224,6 +225,11 @@ beforeAll(async () => {
           audit,
           clock,
           newId: randomUUID,
+          // «+ додати ще валюту» needs the space's accounts.manual, as the accounts route (sec1781): both on here.
+          accountCreation: createAccountCreationGate({
+            flags: { isEnabled: async () => true },
+            entitlements: { isEnabled: async () => true },
+          }),
           parse: {
             recipes: createImportRecipesReader(db.databases.for("import-recipes")),
             accounts: directory,
