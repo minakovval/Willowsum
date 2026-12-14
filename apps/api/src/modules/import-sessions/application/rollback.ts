@@ -102,6 +102,7 @@ export async function cleanBatch(
   const data = await ports.run(async (tx) => ({
     accounts: await tx.createdAccounts(batchId, CREATED_ACCOUNTS_MAX),
     wallets: await tx.addedWallets(batchId, ADDED_WALLETS_MAX),
+    restoring: [...new Set((await tx.skippedOf(batchId)).map((r) => r.accountId.toLowerCase()))],
     categories: await tx.createdCategories(batchId, CREATED_CATEGORIES_MAX),
     openings: await tx.openingsBefore(batchId),
   }));

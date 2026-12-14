@@ -120,6 +120,11 @@ export interface CleanupData {
   readonly accounts: readonly Pick<CreatedAccount, "accountId">[];
   /** The wallets the batch added to accounts that existed (empty — none recorded). */
   readonly wallets?: readonly AddedWallet[];
+  /**
+   * IMP-16 FR 7 (sec1792): accounts into which rows later batches skipped as duplicates of this batch are still to be
+   * written after the cancel; a wallet the batch added to such an account stays (those rows need it).
+   */
+  readonly restoring?: readonly string[];
   readonly categories: readonly Pick<CreatedCategory, "categoryId" | "groupId" | "groupMade">[];
   readonly openings: readonly OpeningBefore[];
 }
@@ -185,8 +190,13 @@ export async function cleanupImport(ports: CleanupPorts, data: CleanupData): Pro
   // are rolled back; one with another record stays. A repeat reports the same (`already` counts as removed).
   let walletsRemoved = 0;
   let walletsKept = 0;
+  const restoring = new Set((data.restoring ?? []).map((id) => id.toLowerCase()));
   for (const w of data.wallets ?? []) {
     if (made.has(w.accountId.toLowerCase())) continue;
+    if (restoring.has(w.accountId.toLowerCase())) {
+      walletsKept += 1;
+      continue;
+    }
     const out = await ports.removeWallet(w.accountId, w.currency);
     if (out.kind === "postings-pending") throw new CleanupPending();
     if (out.kind === "removed" || out.kind === "already") walletsRemoved += 1;
@@ -303,7 +313,9 @@ export interface CleanupPreviewPorts {
  */
 export async function previewCleanup(
   ports: CleanupPreviewPorts,
-  data: Pick<CleanupData, "accounts" | "categories"> & { readonly wallets?: readonly WalletRef[] },
+  data: Pick<CleanupData, "accounts" | "categories" | "restoring"> & {
+    readonly wallets?: readonly WalletRef[];
+  },
   rolling: { readonly keepChanged: readonly string[]; readonly all: readonly string[] },
 ): Promise<{ readonly keepChanged: CleanupPlan; readonly all: CleanupPlan }> {
   const ids = data.accounts.map((a) => a.accountId);
@@ -314,10 +326,16 @@ export async function previewCleanup(
   const walletsKeep = wallets.length
     ? await ports.walletsHolding(wallets, rolling.keepChanged)
     : new Set<string>();
+  const restoring = new Set((data.restoring ?? []).map((id) => id.toLowerCase()));
   const walletKey = (w: WalletRef) => `${w.accountId.toLowerCase()}/${w.currency}`;
+  // IMP-16 FR 7 (sec1792): a later batch's skipped rows are written into the account after the cancel.
+  const stays = (held: ReadonlySet<string>, w: WalletRef) =>
+    held.has(walletKey(w)) || restoring.has(w.accountId.toLowerCase());
   const walletsPlan = (held: ReadonlySet<string>, reason: (w: WalletRef) => StayReason) => ({
-    remove: wallets.filter((w) => !held.has(walletKey(w))),
-    keep: wallets.filter((w) => held.has(walletKey(w))).map((w) => ({ ...w, reasons: [reason(w)] })),
+    remove: wallets.filter((w) => !stays(held, w)),
+    keep: wallets
+      .filter((w) => stays(held, w))
+      .map((w) => ({ ...w, reasons: [restoring.has(w.accountId.toLowerCase()) ? "elsewhere" : reason(w)] })),
   });
   const lower = (s: ReadonlySet<string>) => new Set([...s].map((x) => x.toLowerCase()));
   const all = lower(heldAll);

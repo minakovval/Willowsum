@@ -200,6 +200,7 @@ function world(options: {
     createdCategories: async () => DATA.categories,
     openingsBefore: async () => DATA.openings,
     addedWallets: async () => [],
+    skippedOf: async () => [],
     recordRollback: async (_b: string, r: StoredRollback) => {
       options.calls.order.push("record");
       stored = r;

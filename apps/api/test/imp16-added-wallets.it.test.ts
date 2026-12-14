@@ -135,17 +135,35 @@ async function batchWith(space: Space, bytes: Buffer) {
 async function work(householdId: string): Promise<void> {
   const worker = createWorker({
     queues: [
-      createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, {
-        modules: {
-          files,
-          keys,
-          recipes: createImportRecipesReader(db.databases.for("import-recipes")),
-          accounts: createAccountDirectory(db.databases.for("accounts")),
-          parser: isolatedStatementParser(),
+      createImportSessionsWorkerQueue(
+        db.databases.for("import-sessions"),
+        audit,
+        {
+          modules: {
+            files,
+            keys,
+            recipes: createImportRecipesReader(db.databases.for("import-recipes")),
+            accounts: createAccountDirectory(db.databases.for("accounts")),
+            parser: isolatedStatementParser(),
+          },
+          now: clock.now,
+          newId: randomUUID,
         },
-        now: clock.now,
-        newId: randomUUID,
-      }),
+        {
+          // IMP-16 FR 7: the restore of rows later batches skipped as duplicates (sec1792).
+          keys,
+          transactions: createImportedTransactions(db.databases.for("transactions"), {
+            accounts: createAccountDirectory(db.databases.for("accounts")),
+            ledger,
+            categories: createTransactionCategoryRead(db.databases.for("categorization")),
+            audit,
+            newId: randomUUID,
+            now: clock.now,
+          }),
+          now: clock.now,
+          newId: randomUUID,
+        },
+      ),
       createAccountsWorkerQueue(db.databases.for("accounts"), {
         ledger,
         liabilities: createLiabilities(db.databases.for("liabilities"), audit),
@@ -543,5 +561,123 @@ describe("IMP-16@main-flows FR 3 (#1782): a currency the import added to an exis
       kind: "kept",
     });
     expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
+  });
+});
+
+describe("IMP-16@main-flows FR 3 (sec1792): records besides the import's own keep the added wallet", () => {
+  it("IMP-16@main-flows FR 3: the person updated the GBP balance after the import — the adjustment is another record, so the cancel keeps the wallet", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, []);
+    const batchId = await appliedWithGbp(space, account);
+    const updated = await call(space, "POST", `/v1/accounts/${account}/balance`, {
+      balance: { amount: "40.00", currency: "GBP" },
+    });
+    expect(updated.statusCode, updated.body).toBe(200);
+    await work(space.householdId);
+    const res = await cancel(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().rollback.counts.walletsRemoved).toBeUndefined();
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
+  });
+
+  it("IMP-16@main-flows FR 3, FR 7: a later import skipped GBP rows as duplicates of this one — after the cancel those rows are written in GBP, so the wallet is not taken away from under them", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, []);
+    const first = await appliedWithGbp(space, account);
+    const later = await parsedBatch(
+      space,
+      account,
+      text([
+        HEADER,
+        "18.03.2026;-7.50;GBP;92.50;Pub Test",
+        "19.03.2026;-2.25;GBP;90.25;Pub Test Two",
+        "21.03.2026;-3.00;EUR;87.25;Каса Тест Два",
+      ]),
+    );
+    const applied = await apply(space, later.batchId);
+    expect(applied.statusCode, applied.body).toBe(200);
+    await work(space.householdId);
+    const skipped = await db.owner.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM import_sessions.skipped_rows WHERE household_id = $1 AND of_batch_id = $2`,
+      [space.householdId, first],
+    );
+    expect(skipped.rows[0]!.n).toBe("2");
+    const shown = (await preview(space, first)).json().rollback;
+    expect(shown.removal.all.wallets).toEqual({
+      remove: [],
+      keep: [{ accountId: account, currency: "GBP", reasons: ["elsewhere"] }],
+    });
+    const res = await cancel(space, first);
+    expect(res.statusCode, res.body).toBe(200);
+    await work(space.householdId);
+    // The later batch's GBP rows are in force again, in a GBP wallet that exists.
+    expect(await liveGbp(space.householdId, account)).toEqual(["-2.25", "-7.5"]);
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
+    const { rows } = await db.owner.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM transactions.transactions t
+        WHERE t.household_id = $1 AND t.rolled_back_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM accounts.subaccounts s WHERE s.household_id = t.household_id AND s.id = t.subaccount_id)`,
+      [space.householdId],
+    );
+    expect(rows[0]!.n).toBe("0");
+  });
+
+  it("IMP-16@main-flows FR 3: an empty main-currency wallet and an empty wallet of a closed account are still never removed by the wallet cleanup", async () => {
+    const space = await newSpace();
+    const rollback = createImportedAccountRollback(db.databases.for("accounts"), accountsServices);
+    // Nothing else holds them, so only the guard keeps them.
+    const plain = await createAccount(space, []);
+    expect(await rollback.removeImportedWallet(space.householdId, space.accountId, plain, "EUR")).toEqual({
+      kind: "kept",
+    });
+    expect((await wallets(space.householdId, plain)).map((w) => w.currency)).toEqual(["EUR"]);
+    const closed = await createAccount(space, ["GBP"]);
+    await db.owner.query(
+      `UPDATE accounts.accounts SET status = 'closed', closed_on = '2026-11-21' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, closed],
+    );
+    expect(await rollback.removeImportedWallet(space.householdId, space.accountId, closed, "GBP")).toEqual({
+      kind: "kept",
+    });
+    expect((await wallets(space.householdId, closed)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
+  });
+
+  it("IMP-16@main-flows FR 3: the person set a GBP opening balance after the import — a non-zero balance is another record, so the cancel keeps the wallet", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, []);
+    // «Залишок на сьогодні» is offered for an account made from a file (FIN-01@main-flows FR 2): one an earlier import made.
+    await db.owner.query(
+      `UPDATE accounts.accounts SET source = 'import' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, account],
+    );
+    const batchId = await appliedWithGbp(space, account);
+    const set = await call(space, "POST", `/v1/accounts/${account}/opening-balance`, {
+      balance: { amount: "40.00", currency: "GBP" },
+    });
+    expect(set.statusCode, set.body).toBe(200);
+    await work(space.householdId);
+    const res = await cancel(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().rollback.counts.walletsRemoved).toBeUndefined();
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
+  });
+
+  it("IMP-16@main-flows FR 3: the person added a GBP record «Очікує» (not in the journal yet) after the import — it is another record, so the cancel keeps the wallet and the record", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, []);
+    const batchId = await appliedWithGbp(space, account);
+    const pending = await call(space, "POST", "/v1/transactions", {
+      accountId: account,
+      amount: { amount: "-10.00", currency: "GBP" },
+      date: "2026-03-20",
+      counterparty: "Синтетичний паб",
+      status: "pending",
+    });
+    expect(pending.statusCode, pending.body).toBe(201);
+    const res = await cancel(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().rollback.counts.walletsRemoved).toBeUndefined();
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
+    expect(await liveGbp(space.householdId, account)).toEqual(["-10"]);
   });
 });
