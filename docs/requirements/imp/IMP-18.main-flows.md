@@ -10,7 +10,7 @@
 - Спільні правила: П-10, П-24
 - Сценарії: UC-IMP-12, UC-IMP-17
 - Модуль: duplicate-matching, import-sessions
-- Перевіряється: `apps/api/src/modules/duplicate-matching/domain/imp18-sheet-fingerprint.test.ts`, `apps/api/test/imp04-bank-merge-g5.it.test.ts`, `apps/api/test/imp04-doubtful-g5p3.it.test.ts`
+- Перевіряється: `apps/api/src/modules/duplicate-matching/domain/imp18-sheet-fingerprint.test.ts`, `apps/api/test/imp04-bank-merge-g5.it.test.ts`, `apps/api/test/imp04-doubtful-g5p3.it.test.ts`, `apps/web/e2e/acc-main-flows-05-updated-table.spec.ts`
 
 **Мета.** Як користувач, я хочу, щоб повторний імпорт тієї самої таблиці впізнавав рядки, а перекриті виписки й ручні записи не давали дублів, щоб операції не дублювались.
 
