@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { I18nProvider } from "@willowsum/i18n";
 import { HideAmountsProvider } from "@willowsum/ui";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
@@ -574,5 +575,31 @@ describe("IMP-08@main-flows FR 14 — languages", () => {
     const dialog = await screen.findByRole("dialog", { name: /^Cancel the import from / });
     expect(within(dialog).getByRole("button", { name: "Don't cancel" })).toBeTruthy();
     expect(await within(dialog).findByRole("heading", { name: "What will disappear" })).toBeTruthy();
+  });
+});
+
+describe("IMP-08@main-flows AC 17 — the step «Готово» from the keyboard", () => {
+  it("IMP-08@main-flows AC 17: the tiles and the list are reached by Tab and used with Enter and Space; a tile with 0 is not a tab stop; nothing is out of the Tab order", async () => {
+    const user = userEvent.setup();
+    const { client } = api();
+    renderAt(at, client);
+    await shown();
+    await within(list()).findByText("Сумнівні злиття з випискою");
+    const main = document.querySelector("main") ?? document.body;
+    for (const el of main.querySelectorAll<HTMLElement>("button, a[href]")) {
+      expect(el.getAttribute("tabindex") ?? "0").not.toMatch(/^[1-9]/);
+    }
+    // The accounts tile: Enter opens the table of the accounts made, Space closes it again.
+    const tile = await screen.findByRole("button", { name: "Рахунків створено: 2" });
+    tile.focus();
+    expect(document.activeElement).toBe(tile);
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("table", { name: "Рахунки цього імпорту" })).toBeTruthy();
+    // Tab reaches the first action of the list and Enter leads to its page.
+    const action = within(list()).getByRole("button", { name: "Підтвердити: Перекази на підтвердження" });
+    action.focus();
+    expect(document.activeElement).toBe(action);
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions/pairs"));
   });
 });

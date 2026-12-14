@@ -13,12 +13,14 @@ import {
   type TableRow,
 } from "@willowsum/ui";
 import { hrefFor } from "../routing/useHashPath.ts";
-import { importPath } from "../routing/routes.ts";
+import { accountPath, importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
 import {
   createdCount,
   hasTarget,
   lackingCount,
+  missingCurrencies,
+  rowCurrencies,
   rowId,
   targetsOf,
   type Action,
@@ -126,8 +128,14 @@ export function AccountsStep({ batchId }: { batchId: string }) {
     const name = r.name ?? t("importAccounts.unnamed");
     // AC30: the bank and the card of the statement's one account are data of the row.
     const fact = r.parts[0]!.key === null ? step.facts.get(r.parts[0]!.fileId) : undefined;
+    // IMP-02@main-flows FR 3, AC3: «Це мій наявний» with a one-currency account the file has more currencies than.
+    const taken = choice.action === "existing" ? existing.find((a) => a.id === choice.accountId) : undefined;
+    const accountCodes = taken?.currencies.map((c) => c.currency) ?? [];
+    const lacks = taken
+      ? missingCurrencies([...new Set([...rowCurrencies(r), ...s.currencies])], accountCodes)
+      : [];
     const sourceLine = [
-      `${t(SOURCE[r.source])}${r.currency ? ` · ${r.currency}` : ""}`,
+      `${t(SOURCE[r.source])}${s.currencies.length > 0 ? ` · ${s.currencies.join(", ")}` : ""}`,
       fact?.bank ?? "",
       fact?.card ? t("importAccounts.card", { tail: fact.card }) : "",
       // FR 8: where the offered balance comes from, while it is the one in the field.
@@ -230,8 +238,30 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 ))
               : null}
             {choice.action === "create" && s.currencies.length > 1 ? (
+              <>
+                <fieldset className="imp-acc-wallets">
+                  <legend className="ws-visually-hidden">
+                    {t("importAccounts.wallets.legend", { name })}
+                  </legend>
+                  <label>
+                    <input type="radio" name={`wallets-${id}`} checked readOnly />{" "}
+                    {t("importAccounts.wallets.one")}
+                  </label>
+                  <label>
+                    <input type="radio" name={`wallets-${id}`} checked={false} disabled readOnly />{" "}
+                    {t("importAccounts.wallets.each")}
+                  </label>
+                </fieldset>
+                <span className="imp-note">
+                  {t("importAccounts.balance.multi", { currencies: s.currencies.join(", ") })}
+                </span>
+              </>
+            ) : null}
+            {taken && lacks.length > 0 ? (
               <span className="imp-note">
-                {t("importAccounts.balance.multi", { currencies: s.currencies.join(", ") })}
+                <strong>{[...accountCodes, ...lacks].join(" + ")}</strong>{" "}
+                {t("importAccounts.addCurrency.text", { added: lacks.join(", ") })}{" "}
+                <a href={hrefFor(accountPath(taken.id))}>{t("importAccounts.addCurrency.action")}</a>
               </span>
             ) : null}
           </span>

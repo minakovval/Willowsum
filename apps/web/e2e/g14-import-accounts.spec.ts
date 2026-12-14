@@ -62,7 +62,12 @@ const rows = [
   row("a5", "Дружина — картка", 3),
 ];
 
-async function answer(page: Page, forbidCreate: boolean) {
+async function answer(
+  page: Page,
+  forbidCreate: boolean,
+  stepRows: unknown[] = rows,
+  accounts: unknown[] = [],
+) {
   await page.route("**/v1/**", (route: Route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
@@ -81,13 +86,13 @@ async function answer(page: Page, forbidCreate: boolean) {
             code: "FORBIDDEN",
           })
         : send(200, { version: 4 });
-    if (path === `/v1/import/batches/${BATCH}/accounts`) return send(200, { accounts: rows });
+    if (path === `/v1/import/batches/${BATCH}/accounts`) return send(200, { accounts: stepRows });
     if (path === `/v1/import/batches/${BATCH}/parse`)
       return send(200, {
         files: [{ fileId: F2, detected: { bank: "Revolut", currency: "EUR", mask: "…5678" } }],
       });
     if (path === `/v1/import/batches/${BATCH}`) return send(200, batch);
-    if (path === "/v1/accounts") return send(200, { items: [], nextCursor: null });
+    if (path === "/v1/accounts") return send(200, { items: accounts, nextCursor: null });
     if (path === "/v1/space")
       return send(200, { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" });
     return send(200, {});
@@ -122,4 +127,48 @@ test("IMP-08@main-flows FR 8: a 403 on «Створити рахунок» says 
   await expect(page.getByRole("button", { name: /^Далі: / })).toHaveAttribute("aria-disabled", "true");
   expect(await noSideways(page)).toBe(0);
   await page.screenshot({ path: shot("accounts-forbidden"), fullPage: true });
+});
+
+test("IMP-02@main-flows AC1: «Wise» in EUR and PLN shows «EUR, PLN» with the wallets choice; AC3: «Revolut» in EUR with GBP rows shows «EUR + GBP» and «+ додати ще валюту»", async ({
+  page,
+}) => {
+  const REVOLUT = "00000000-0000-4000-8000-0000000000a1";
+  await answer(
+    page,
+    false,
+    [
+      {
+        ...row("a0", "Wise " + LONG, 120, "EUR"),
+        currencies: ["EUR", "PLN"],
+        source: "statement",
+        parts: [{ fileId: F1, key: null }],
+      },
+      {
+        ...row("a1", "Revolut", 80, "EUR"),
+        currencies: ["EUR", "GBP"],
+        parts: [{ fileId: F2, key: null }],
+        decision: "existing",
+        accountId: REVOLUT,
+      },
+    ],
+    [
+      {
+        id: REVOLUT,
+        kind: "current",
+        name: "Revolut",
+        status: "active",
+        number: null,
+        currencies: [{ currency: "EUR" }],
+      },
+    ],
+  );
+  await page.goto(`/#/import/${BATCH}/accounts`);
+  await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
+  await expect(page.getByText(/виписка · EUR, PLN/)).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Один рахунок з гаманцями" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /Окремий рахунок на кожну валюту/ })).toBeDisabled();
+  await expect(page.getByText("EUR + GBP")).toBeVisible();
+  await expect(page.getByRole("link", { name: "+ додати ще валюту" })).toBeVisible();
+  expect(await noSideways(page)).toBe(0);
+  await page.screenshot({ path: shot("currencies"), fullPage: true });
 });

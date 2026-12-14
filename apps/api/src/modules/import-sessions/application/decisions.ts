@@ -155,10 +155,11 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
   // letters only (every code in the kernel's registry is), so no run of digits from a card or an IBAN passes.
   const code = (value: string) => (/^[A-Z]{3,10}(?:, [A-Z]{3,10}){0,7}$/.test(value) ? value : masked(value));
   const bank = checks.detected?.bank !== undefined ? bankName(checks.detected.bank) : null;
-  const { userColumns, accounts, sheets, accountBalances, ...rest } = checks as FileChecks;
+  const { userColumns, accounts, sheets, accountBalances, currencies, ...rest } = checks as FileChecks;
   const own = fileAccountsOf(accounts);
   return {
     ...rest,
+    ...currenciesOf(currencies),
     // IMP-15 FR 4: each account's reconciliation, for the accounts the file really has.
     ...(own.accounts
       ? accountBalancesOf(accountBalances, new Set(own.accounts.accounts.map((a) => a.key)))
@@ -204,6 +205,21 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
     // IMP-15 FR 8: the same for the notes on skipped sheets.
     ...sheetNotesOf(sheets),
   };
+}
+
+/**
+ * IMP-02@main-flows FR 1 (G14): the file's currencies as the boundary keeps them — known-shaped codes only, each once,
+ * sorted, at most {@link MAX_FILE_CURRENCIES}; nothing — no key (the worker's answer is not trusted).
+ */
+const MAX_FILE_CURRENCIES = 20;
+function currenciesOf(given: unknown): { readonly currencies: readonly string[] } | Record<string, never> {
+  if (!Array.isArray(given)) return {};
+  const codes = [
+    ...new Set(given.filter((c): c is string => typeof c === "string" && /^[A-Z]{3,10}$/.test(c))),
+  ]
+    .sort()
+    .slice(0, MAX_FILE_CURRENCIES);
+  return codes.length > 0 ? { currencies: codes } : {};
 }
 
 /** The accounts a file has, as far as the boundary trusts the worker: more than one, the keys it made, names masked; over {@link MAX_FILE_ACCOUNTS} throws {@link TooManyFileAccounts}. */

@@ -184,3 +184,27 @@ describe("IMP-08@PoC FR 16 (UI of the pane): loading, error and empty states of 
     expect(await screen.findByText("У файлі немає рядків.")).toBeTruthy();
   });
 });
+
+describe("IMP-08@main-flows FR 16 (UI of the pane): the cells of the original are isolated for bidirectional text", () => {
+  it("IMP-08@main-flows FR 16: every cell of the original is wrapped in a bdi, so an Arabic cell does not reorder the cells beside it", async () => {
+    const arabic = "مقهى الصنوبر";
+    const { client } = fakeApi({
+      [`GET ${URL_PATH}`]: () => ({
+        status: 200,
+        body: { ...page(1), rows: [{ row: 1, cells: [arabic, "-12.50", "EUR"] }] },
+      }),
+    });
+    resetAuthState();
+    render(
+      <I18nProvider initialLocale="uk">
+        <AuthApiProvider value={client}>
+          <OriginalPane batchId={BATCH} fileId={FILE} selected={null} />
+        </AuthApiProvider>
+      </I18nProvider>,
+    );
+    const cell = await screen.findByText(arabic);
+    expect(cell.tagName).toBe("BDI");
+    expect(cell.parentElement?.tagName).toBe("TD");
+    expect(within(cell.closest("tr")!).getByText("-12.50").tagName).toBe("BDI");
+  });
+});

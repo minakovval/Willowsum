@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -617,5 +618,42 @@ describe("IMP-08@main-flows G15 part 2: the step «Категорії»", () => 
     expect(screen.getByRole("button", { name: "Import without categories" })).toBeTruthy();
     expect(screen.getByRole("tab", { name: "To check, 1" })).toBeTruthy();
     expect(screen.getByText(/Unchanged · 2/)).toBeTruthy();
+  });
+});
+
+describe("IMP-08@main-flows AC 17 — the step «Категорії» from the keyboard", () => {
+  it("IMP-08@main-flows AC 17: Tab goes from a row's field to the next row's field, Enter opens the picker, the search and the arrow keys choose, the focus is on a control all the way and nothing is out of the Tab order", async () => {
+    const user = userEvent.setup();
+    const srv = server();
+    const { client } = api(srv);
+    show(client);
+    await screen.findByRole("heading", { name: "Ваші категорії" });
+    const fields = within(screen.getByRole("table")).getAllByRole("button", {
+      name: /Категорія Willowsum для/,
+    });
+    expect(fields.length).toBeGreaterThan(1);
+    for (const el of document.querySelectorAll<HTMLElement>("main button, main a[href], main input")) {
+      expect(el.getAttribute("tabindex") ?? "0").not.toMatch(/^[1-9]/);
+    }
+    // Tab moves on from the first field to the second one (other controls of the row may lie between them).
+    fields[0]!.focus();
+    for (let i = 0; i < 12 && document.activeElement !== fields[1]; i += 1) await user.tab();
+    expect(document.activeElement).toBe(fields[1]);
+    // The row of «Подарунки»: Enter opens the picker, the search takes the focus, ArrowDown + Enter map the row.
+    const field = within(rowOf("Подарунки")).getByRole("button", { name: /Категорія Willowsum для/ });
+    field.focus();
+    await user.keyboard("{Enter}");
+    const search = await screen.findByRole("combobox", { name: "Знайти категорію" });
+    expect(document.activeElement).toBe(search);
+    await user.keyboard("таксі{ArrowDown}{Enter}");
+    await waitFor(() =>
+      expect(saved(srv)).toContainEqual({
+        kind: "file-category",
+        fileId: F1,
+        value: "Подарунки",
+        action: "map",
+        categoryId: C_TAXI,
+      }),
+    );
   });
 });
