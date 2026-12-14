@@ -46,6 +46,9 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
         );
       await q.query(`SELECT set_config('lock_timeout', $1, true)`, [rows[0]!.before]);
     },
+    lockFingerprints: (householdId) => tx.lockFingerprints(householdId),
+    fingerprintHeld: (householdId, fingerprint, exceptId) =>
+      tx.fingerprintHeld(householdId, fingerprint, exceptId),
     async written(householdId, batchId) {
       const { rows } = await q.query<{ counts: ImportCounts }>(
         `SELECT counts FROM import_writes WHERE household_id = $1 AND import_batch_id = $2`,

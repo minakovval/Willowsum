@@ -126,6 +126,8 @@ async function imported(
     batchId?: string;
     description?: string;
     mergeInto?: string;
+    /** The write may skip the row (its fingerprint is held already): then "" is returned. */
+    mayBeSkipped?: boolean;
   } = {},
 ): Promise<string> {
   const batchId = options.batchId ?? randomUUID();
@@ -168,6 +170,7 @@ async function imported(
     `SELECT id FROM transactions.transactions WHERE household_id = $1 AND import_file_id = $2`,
     [space.householdId, fileId],
   );
+  if (options.mayBeSkipped && rows.length === 0) return "";
   expect(rows).toHaveLength(1);
   return rows[0]!.id;
 }
@@ -970,8 +973,15 @@ describe("G5 part 3 (#1705) the bank's date in the duplicate key, one fingerprin
     // The loser is untouched; the balance moved by the winner's change only.
     const loser = winner.id === t1 ? t2 : t1;
     expect((await rowOf(loser)).sheet_fingerprint).toBe(winner.id === t1 ? key2 : key1);
-    const delta = winner.id === t1 ? -10 : -20;
-    expect(Number(await accountBalance(space, a))).toBe(Number(before) + delta);
+    // Exact decimals, never `Number`: the balance is compared as the database adds it.
+    const delta = winner.id === t1 ? "-10.00" : "-20.00";
+    const expected = await db.owner.query<{ sum: string }>(
+      `SELECT ($1::numeric + $2::numeric)::text AS sum`,
+      [before, delta],
+    );
+    expect(
+      Money.of(await accountBalance(space, a), "EUR").equals(Money.of(expected.rows[0]!.sum, "EUR")),
+    ).toBe(true);
     expect(await shownSum(space)).toBe(winner.id === t1 ? "-13.00" : "-23.00");
   });
 });
@@ -1073,5 +1083,26 @@ describe("SEC #1794 the space's lock of fingerprints", () => {
       [t],
     );
     expect(rows[0]).toEqual({ bank_date: "2025-11-07", occurred_on: "2025-11-09" });
+  });
+
+  it("IMP-04@main-flows FR 4: two imports of the same sheet at once — the fingerprint is written once, the balance moves once", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const key = fp(a, "Кафе", "-5.00", "2025-11-07");
+    const before = await accountBalance(space, a);
+    const [one, two] = await Promise.all([
+      imported(space, a, "-5.00", "2025-11-07", { sheetFingerprint: key, mayBeSkipped: true }),
+      imported(space, a, "-5.00", "2025-11-07", { sheetFingerprint: key, mayBeSkipped: true }),
+    ]);
+    expect([one, two].filter((id) => id !== "")).toHaveLength(1);
+    const held = await db.owner.query(
+      `SELECT 1 FROM transactions.transactions WHERE household_id = $1 AND sheet_fingerprint = $2`,
+      [space.householdId, key],
+    );
+    expect(held.rows).toHaveLength(1);
+    const expected = await db.owner.query<{ sum: string }>(`SELECT ($1::numeric - 5)::text AS sum`, [before]);
+    expect(
+      Money.of(await accountBalance(space, a), "EUR").equals(Money.of(expected.rows[0]!.sum, "EUR")),
+    ).toBe(true);
   });
 });

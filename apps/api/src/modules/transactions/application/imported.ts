@@ -312,6 +312,13 @@ export interface ImportWriteTx {
   enterImport(householdId: string): Promise<boolean>;
   /** Step 1: the import lock of each account until the transaction ends. */
   lockImport(householdId: string, accountIds: readonly string[]): Promise<void>;
+  /**
+   * IMP-04@main-flows FR 4 (#1705, #1798): the space's lock of table fingerprints (the one an apply of «Порівняння з
+   * таблицею» takes) until the transaction ends; taken before any row's lock by a write of rows with a fingerprint.
+   */
+  lockFingerprints(householdId: string): Promise<void>;
+  /** IMP-04@main-flows FR 4: another row of the space (not `exceptId`) already stands for the fingerprint. */
+  fingerprintHeld(householdId: string, fingerprint: string, exceptId: string): Promise<boolean>;
   /** Step 2: the counts of the batch's earlier write; null — not written. */
   written(householdId: string, batchId: string): Promise<ImportCounts | null>;
   /** IMP-16 FR 7: the batch is rolled back (its rollback record exists). */
@@ -442,6 +449,9 @@ export function importedValueDate(value: string | null): string | null {
   return value !== null && isCalendarDay(value) ? value : null;
 }
 
+/** No row: the fingerprint check of a row not written yet excepts none. */
+const NO_ROW = "00000000-0000-0000-0000-000000000000";
+
 export async function writeImport(
   deps: ImportWriteDeps,
   tx: ImportWriteTx,
@@ -521,6 +531,9 @@ export async function writeImport(
   };
   const create = async (rows: readonly ImportedRowInput[]): Promise<ImportCreated> => {
     const unlinked: { fileId: string; row: number }[] = [];
+    // IMP-04@main-flows FR 4 (#1798): the fingerprint is checked and written under the space's lock of fingerprints,
+    // before any row's lock (the order of an apply of the comparison): two imports of one sheet at once never both insert.
+    if (rows.some((r) => r.sheetFingerprint != null)) await tx.lockFingerprints(householdId);
     await lockLinks(
       rows.flatMap((r) => {
         const id = r.mergeInto ?? r.replaces?.transactionId ?? r.reverts?.transactionId;
@@ -587,6 +600,14 @@ export async function writeImport(
       const sheetFingerprint = r.sheetFingerprint ?? null;
       if (sheetFingerprint !== null && !SHEET_FINGERPRINT.test(sheetFingerprint))
         throw new ImportWriteRefused("text", at);
+      // A table row whose fingerprint another row of the space stands for already (a concurrent import of the same
+      // sheet, committed first): not written twice.
+      if (
+        sheetFingerprint !== null &&
+        r.mergeInto === undefined &&
+        (await tx.fingerprintHeld(householdId, sheetFingerprint, NO_ROW))
+      )
+        continue;
       // IMP-04 FR 5, FR 6: the other side of the link, locked above and checked as it is now (a change since the plan
       // read it, or a row another transaction holds out of order — no link: the row is written on its own, or not at
       // all, as the caller asked).
