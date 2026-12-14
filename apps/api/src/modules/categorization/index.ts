@@ -55,7 +55,10 @@ import {
   categoriesInUse,
   countWithCategory,
   forgetGoneBatches,
+  spaceLearningRows,
   withSpaceLearningSet,
+  type HistorySourceRow,
+  type SpaceHistoryPorts,
   type HistoryRowsSource,
   type RuleDeps,
 } from "./application/index.ts";
@@ -101,10 +104,29 @@ export function createSpaceLearningSource(
   source: HistoryRowsSource,
   deps: { readonly db: ModuleDatabase; readonly inputs: Pick<TransactionRuleInputs, "inputs"> },
 ): HistoryRowsSource {
-  return withSpaceLearningSet(source, {
+  return withSpaceLearningSet(source, spaceHistoryPorts(deps));
+}
+
+function spaceHistoryPorts(deps: {
+  readonly db: ModuleDatabase;
+  readonly inputs: Pick<TransactionRuleInputs, "inputs">;
+}): SpaceHistoryPorts {
+  return {
     fileCategorised: spaceHistoryIds(deps.db),
     inputs: (householdId, ids) => deps.inputs.inputs(householdId, ids),
-  });
+  };
+}
+
+/**
+ * BUD-21@main-flows FR 5, FR 13: the space's learning set as rows (date order), for the question of an unsure rule —
+ * the rows themselves, with no history file to name.
+ */
+export function createSpaceLearningRows(deps: {
+  readonly db: ModuleDatabase;
+  readonly inputs: Pick<TransactionRuleInputs, "inputs">;
+}): (householdId: string) => Promise<readonly HistorySourceRow[]> {
+  const ports = spaceHistoryPorts(deps);
+  return (householdId) => spaceLearningRows(ports, householdId);
 }
 
 /** The derivation as module import-sessions' confirmation shows it (`GET /v1/category-rule-derivations/{id}`). */

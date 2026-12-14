@@ -102,6 +102,7 @@ export {
   failIfStalled,
   runStalled,
   forgetGoneBatches,
+  merchantsOfRows,
   startDerivation,
   withTransferCategory,
   type DerivationDeps,
@@ -162,3 +163,11 @@ export {
   type ReviewRuleTx,
   type UndoReviewRuleResult,
 } from "./review-rule.ts";
+export {
+  answerUnsureQuestion,
+  unsureQuestion,
+  type AnswerResult,
+  type ReviewQueueState,
+  type UnsureQuestion,
+  type UnsureQuestionPorts,
+} from "./unsure-question.ts";

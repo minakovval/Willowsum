@@ -46,6 +46,7 @@ import {
   createCategorizationServices,
   createRefundCategories,
   createHistoryDerivations,
+  createSpaceLearningRows,
   createSpaceLearningSource,
   createImportMerchants,
   createTransactionCategories,
@@ -120,6 +121,7 @@ import {
   createTransactionRuleInputs,
   createTransactionRuleTags,
   createReviewConfirmations,
+  createReviewQueueState,
   createTransactionTexts,
   createImportBatchTransactions,
   createImportCandidates,
@@ -829,6 +831,12 @@ const server = buildServer({
                 ),
                 confirmations: createReviewConfirmations(databases.for("transactions")),
                 newId: randomUUID,
+                // BUD-21@main-flows FR 13: the question of an unsure rule under a row of «До розбору».
+                queue: createReviewQueueState(databases.for("transactions")),
+                learning: createSpaceLearningRows({
+                  db: databases.for("categorization"),
+                  inputs: createTransactionRuleInputs(databases.for("transactions")),
+                }),
               },
               // BUD-21 e: the acceptance of suggestions writes rules — behind `categorization.rules` too.
               flags,

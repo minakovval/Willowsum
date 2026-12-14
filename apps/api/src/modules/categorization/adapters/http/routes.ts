@@ -13,6 +13,7 @@ import { rulesTx } from "../db/rules.ts";
 import { categorizationTx } from "../db/store.ts";
 import { derivationsRoutes } from "./derivations.ts";
 import { reviewRuleRoutes } from "./review-rule.ts";
+import { unsureQuestionRoutes } from "./unsure-question.ts";
 import { rulesRoutes } from "./rules.ts";
 import { ruleMergeRoutes } from "./rule-merge.ts";
 import { runsRoutes } from "./runs.ts";
@@ -176,6 +177,7 @@ export const categorizationRoutes = [
   ...ruleMergeRoutes,
   ...runsRoutes,
   ...reviewRuleRoutes,
+  ...unsureQuestionRoutes,
   getCategorySuggestionsRoute,
   ...derivationsRoutes,
 ];

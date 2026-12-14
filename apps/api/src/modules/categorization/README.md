@@ -329,6 +329,19 @@ FIN-03@PoC (issue #438 — серверна частина S-048, крок 2): �
   версія запису); `restore` — «Роз'єднати» повертає попередню категорію, якщо запис не змінено після пари. Кожна дія пише запис і
   передачу в аудит (`categorization.hand-off`) у своїй транзакції categorization.
 
+Питання про невпевнене правило під рядком «До розбору» (BUD-21@main-flows п. 13, п. 14; прапорці `transactions.review` і
+`categorization.rules`; читання — `household.data.read`, відповідь — `household.data.write`; учасник з областю — 404 на
+читанні, 403 на записі; нічого не зберігається, окремого лічильника немає):
+- `GET /v1/transaction-review/transactions/{transactionId}/rule-question` (`getTransactionReviewRuleQuestion`) → 200
+  `{ transactionId, merchant, categoryId, agreeing, matched }` («в agreeing з matched») або 404, коли питання немає: транзакція
+  не в черзі, не категоризована (переказ, розбита, злита), мерчант не «невпевнений» (рушій `deriveSuggestions` з порогом 40 %
+  на навчальному масиві простору, п. 5) або для мерчанта вже є ввімкнене правило «Мерчант дорівнює».
+- `POST …/rule-question/create-rule` (`createTransactionReviewQuestionRule`, тіло `{}`) → 200 `{ ruleId, created }`: правило
+  «Мерчант дорівнює <назва>» → найчастіша категорія під замком правил простору; друга відповідь (і одночасна) знаходить правило,
+  `created: false`; ліміт `RULES_MAX` — 422. «Закрити» — на боці екрана, сервер нічого не зберігає.
+- Порти: `ReviewRulePortsOf.queue` (`createReviewQueueState` модуля transactions, лише читання), `.learning`
+  (`createSpaceLearningRows`: навчальний масив рядками).
+
 «Запам'ятати» з «До розбору» (BUD-12@PoC п. 14, п. 6, AC8, AC12; прапорці `transactions.review` і `categorization.rules`,
 ключ функції `categorization.rules`; дозвіл `household.data.write` (читання запуску — `household.data.read`); учасник з
 областю — 404 на читанні, 403 на записі; ліміту плану немає):
