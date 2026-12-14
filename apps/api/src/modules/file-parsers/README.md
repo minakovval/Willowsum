@@ -219,4 +219,4 @@ IMP-06@PoC v2 FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 `application/imp08-original-page.test.ts`, `adapters/isolation/imp08-original-worker.test.ts` (оригінал для панелі кроку перевірки).
 `domain/imp15-multi-account.test.ts`, `application/imp15-workbook-accounts.test.ts` (IMP-15 частина 1: колонка, блок, широкий формат, аркуші).
 `application/imp15-file-accounts.test.ts` (IMP-15 частина 2: мітка рядка, роль «рахунок», широкий формат, маска).
-`application/imp15-sheets-per-account.test.ts` (IMP-15 FR 1, дефект #1723: книга «аркуш на рахунок» читається вся; `application/workbook-delimited.ts` додає колонку «Рахунок» з назвою аркуша, коли таблиці плану аркушів мають однакові колонки).
+`application/imp15-sheets-per-account.test.ts` (IMP-15 FR 1, дефекти #1723, #1730: книга «аркуш на рахунок» читається вся; `application/workbook-delimited.ts` додає колонку «Рахунок» з назвою аркуша; таблиці з різними колонками з’єднуються за назвами заголовків, клітинка без колонки в аркуші порожня).
