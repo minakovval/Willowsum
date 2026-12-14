@@ -215,6 +215,29 @@ export function useAccountsStep(batchId: string) {
     current.current = next;
     setChoices(next);
   }, []);
+  /**
+   * IMP-02@main-flows FR 3, AC3 (G14 part 2): «+ додати ще валюту» — one currency of the file is added to, or taken off, the
+   * currencies the apply gives the chosen account as wallets; saved at once as the row's decision.
+   */
+  const toggleCurrency = useCallback(
+    (id: string, currency: string, on: boolean) => {
+      const old = current.current.get(id);
+      if (old?.action !== "existing" || !old.accountId) return;
+      const rest = (old.addCurrencies ?? []).filter((c) => c !== currency);
+      const list = (on ? [...rest, currency] : rest).sort();
+      const choice: Choice = {
+        action: "existing",
+        accountId: old.accountId,
+        ...(list.length > 0 ? { addCurrencies: list } : {}),
+      };
+      const next = new Map(current.current);
+      next.set(id, choice);
+      current.current = next;
+      setChoices(next);
+      void save(rows, new Map([[id, choice]]));
+    },
+    [rows, save],
+  );
   const commitBalance = useCallback(
     (id: string) => {
       const c = current.current.get(id);
@@ -256,6 +279,7 @@ export function useAccountsStep(batchId: string) {
     facts,
     choose,
     setBalance,
+    toggleCurrency,
     commitBalance,
     confirm,
     reload: () => {

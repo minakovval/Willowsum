@@ -168,7 +168,7 @@ test("IMP-02@main-flows AC1: «Wise» in EUR and PLN shows «EUR, PLN» with the
   await expect(page.getByRole("radio", { name: "Один рахунок з гаманцями" })).toBeChecked();
   await expect(page.getByRole("radio", { name: /Окремий рахунок на кожну валюту/ })).toBeDisabled();
   await expect(page.getByText("EUR + GBP")).toBeVisible();
-  await expect(page.getByRole("link", { name: "+ додати ще валюту" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "+ додати ще валюту GBP" })).toBeVisible();
   expect(await noSideways(page)).toBe(0);
   await page.screenshot({ path: shot("currencies"), fullPage: true });
 });
