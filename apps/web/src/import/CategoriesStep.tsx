@@ -7,6 +7,7 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  Icon,
   PillTabs,
   SearchSelect,
   Select,
@@ -40,7 +41,7 @@ const FILTER_LABEL = {
   existing: "importCat.filter.existing",
   new: "importCat.filter.new",
   transfer: "importCat.filter.transfer",
-  skip: "importCat.filter.skip",
+  skip: "importCat.filter.without",
 } as const satisfies Record<Filter, MessageKey>;
 
 const NEW_GROUP = "__new";
@@ -258,7 +259,11 @@ export function CategoriesStep({ batchId }: { batchId: string }) {
                   {t("importCat.similar", { name: e.category.name, group: e.category.groupName })}
                 </span>
               ) : null}
-              {item.transfer ? <span className="imp-note">{t("importCat.transfer.note")}</span> : null}
+              {item.transfer ? (
+                <span className="imp-note" data-testid="imp-cat-transfer-mark">
+                  <Icon name="warning" size={16} /> {t("importCat.transfer.note")}
+                </span>
+              ) : null}
             </span>
           ),
           count: <span>{num(locale, item.count)}</span>,
@@ -269,7 +274,7 @@ export function CategoriesStep({ batchId }: { batchId: string }) {
                   {item.transfer ? (
                     <Badge tone="attention" label={t("importCat.badge.transfer")} />
                   ) : e.action === "skip" ? (
-                    <Badge tone="neutral" label={t("importCat.badge.skip")} />
+                    <Badge tone="neutral" label={t("importCat.badge.without")} />
                   ) : e.action === "create" ? (
                     <Badge tone="info" label={t("importCat.badge.new")} />
                   ) : item.status === "same" ? (
@@ -346,7 +351,7 @@ export function CategoriesStep({ batchId }: { batchId: string }) {
               <div className="imp-cat-off">
                 <p>{t("importCat.off.text", { count: num(locale, sm.transactions) })}</p>
                 <Button
-                  label={t("importCat.off.undo")}
+                  label={t("importCat.off.again")}
                   variant="secondary"
                   disabled={step.busy}
                   onClick={() => void step.setMode([s.fileId], "carry")}

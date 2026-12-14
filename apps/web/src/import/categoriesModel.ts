@@ -109,7 +109,7 @@ export function groupsFor(
   for (const g of tree.groups) {
     if (g.kind === "service") continue;
     const options = g.categories
-      .filter((c) => !c.hidden && c.kind !== "service")
+      .filter((c) => !c.hidden && c.kind !== "service" && c.id !== like?.categoryId)
       .map((c) => ({ value: `map:${c.id}`, label: c.name }));
     if (options.length > 0) out.push({ id: g.id, title: g.name, options });
   }
