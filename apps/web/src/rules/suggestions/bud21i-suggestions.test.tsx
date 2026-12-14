@@ -590,6 +590,46 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(sent.suggestions.map((x) => x.ordinal)).toEqual([1, 2, 3]);
   });
 
+  const accept37 = (hash: string) => {
+    const a = fake({
+      ...serve(Array.from({ length: 37 }, (_, i) => suggestion(i + 1))),
+      [MATCHES]: { status: 200, body: { count: 62, withoutCategory: 113, transfers: 0, truncated: false } },
+      [ACCEPT]: { status: 201, body: accepted(37, { run: run({ changed: 62 }) }) },
+      [`POST /v1/category-rule-acceptances/${ACCEPTANCE}/undo`]: {
+        status: 200,
+        body: { derivationId: RUN, batchId: BATCH, rulesRemoved: 37, run: null },
+      },
+    });
+    open(a, hash);
+    return a;
+  };
+
+  it("BUD-21@main-flows FR 10, FR 11, AC13: opened from «Готово» of an import, the acceptance returns to «Готово» with the toast «37 правил і 62 транзакції» and «Відмінити»", async () => {
+    const a = accept37(`${PATH}?from=${BATCH}`);
+    await ready();
+    await findRow("Мерчант 1");
+    expect(plain(bar().textContent)).toContain("Позначено 37 з 37");
+    await screen.findByText(/прийняті правила підходять до 62 з них/);
+    fireEvent.click(acceptButton());
+    expect(await screen.findByText("Прийнято правил: 37. Категорію отримали транзакції: 62.")).toBeTruthy();
+    expect(window.location.hash).toBe(`#/import/${BATCH}/result`);
+    expect(screen.getByRole("button", { name: "Відмінити" })).toBeTruthy();
+    expect(a.of("POST", `/v1/category-rule-derivations/${RUN}/accept`)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Відмінити" }));
+    expect(await screen.findByText("Прийняття відмінено, правил прибрано: 37.")).toBeTruthy();
+  });
+
+  it("BUD-21@main-flows FR 11, AC14: opened by «Навчити з історії» on the tab «Правила», the acceptance returns to the tab «Правила» with the same toast", async () => {
+    accept37(PATH);
+    await ready();
+    await findRow("Мерчант 1");
+    await screen.findByText(/прийняті правила підходять до 62 з них/);
+    fireEvent.click(acceptButton());
+    expect(await screen.findByText("Прийнято правил: 37. Категорію отримали транзакції: 62.")).toBeTruthy();
+    expect(window.location.hash).toBe("#/money/transactions/rules");
+    expect(screen.getByRole("button", { name: "Відмінити" })).toBeTruthy();
+  });
+
   it("BUD-21@PoC AC 44: a suggestion of a file with an MCC column shows «MCC 4900 — 12 рядків» among its evidence; without the column no such line (evidence part)", async () => {
     const a = fake(
       serve([
