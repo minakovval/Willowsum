@@ -151,6 +151,8 @@ export interface DerivationDeps {
   readonly enabled?: (householdId: string) => Promise<boolean>;
   /** FR 30: told of the internal error a run ended failed on (the adapters log its class only). */
   readonly failed?: (error: unknown) => void;
+  /** BUD-21@main-flows FR 4: the share from which a candidate is «невпевнене»; absent — the PoC's 60 %. */
+  readonly mixedFromPercent?: number;
 }
 
 /** The batch is not a confirmed history file of the space (or it is gone): nothing to derive from. */
@@ -422,7 +424,7 @@ async function deriveRun(
     tags: r.tags,
     mcc: r.mcc ?? null,
   }));
-  const suggestions = deriveSuggestions(prepared, transferId);
+  const suggestions = deriveSuggestions(prepared, transferId, deps.mixedFromPercent);
   // FR 18 (row 237): the check on the history — the suggestions above are from the whole array all the same.
   // BUD-21@main-flows FR 6: the 80/20 check rides with the rolling one (the PoC screen reads the rolling one).
   const check = { ...historyCheck(prepared, transferId), split: historySplitCheck(prepared, transferId) };

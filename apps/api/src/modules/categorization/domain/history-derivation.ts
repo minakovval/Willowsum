@@ -143,13 +143,20 @@ function topCategory(rows: readonly Prepared[]): { readonly categoryId: string; 
 }
 
 /**
+ * The share from which N ≥ 5 is «суперечлива» / «невпевнене»: 60 % in the PoC (BUD-21@PoC FR 13), 40 % in main-flows
+ * (BUD-21@main-flows FR 4, owner decision 2026-12-13). The PoC value is the default of `deriveSuggestions`.
+ */
+export const POC_MIXED_FROM_PERCENT = 60;
+export const MAIN_FLOWS_UNCERTAIN_FROM_PERCENT = 40;
+
+/**
  * FR 13: «впевнена» — N ≥ 5 and a share of at least 90 %, or N of 3–4 all of one category; N ≥ 5 with a share of 60 %
  * to under 90 % may be «суперечлива» (`too-mixed` until FR 12's refinements were tried); else none. Integers only.
  */
-function verdictOf(n: number, top: number): Verdict {
+function verdictOf(n: number, top: number, mixedFromPercent: number): Verdict {
   if (n >= 5 && top * 10 >= n * 9) return "confident";
   if (n >= 3 && n <= 4 && top === n) return "confident";
-  if (n >= 5 && top * 10 >= n * 6) return "too-mixed";
+  if (n >= 5 && top * 100 >= n * mixedFromPercent) return "too-mixed";
   return "none";
 }
 
@@ -158,7 +165,7 @@ function verdictOf(n: number, top: number): Verdict {
  * one category other than the most frequent of all time, with no other category after the first of them — scores the
  * candidate on the rows from that date only; the older rows are no exceptions.
  */
-function scoreOf(rows: readonly Prepared[]): Score {
+function scoreOf(rows: readonly Prepared[], mixedFromPercent: number): Score {
   const top = topCategory(rows);
   let window: readonly Prepared[] = rows;
   let since: string | null = null;
@@ -176,7 +183,7 @@ function scoreOf(rows: readonly Prepared[]): Score {
   }
   const inWindow = since === null ? top : topCategory(window);
   return {
-    verdict: verdictOf(window.length, inWindow.count),
+    verdict: verdictOf(window.length, inWindow.count, mixedFromPercent),
     categoryId: inWindow.categoryId,
     since,
     window,
@@ -492,6 +499,7 @@ function original(row: Prepared, start: number, end: number): string {
 export function deriveSuggestions(
   input: readonly DerivationRow[],
   transferCategoryId: string | null = null,
+  mixedFromPercent: number = POC_MIXED_FROM_PERCENT,
 ): DerivedSuggestion[] {
   const rows: Prepared[] = input
     .map((r) => ({
@@ -517,7 +525,7 @@ export function deriveSuggestions(
       operator: "equals",
       value: merchantRows[0]!.merchant!.trim(),
     };
-    const alone = scoreOf(merchantRows);
+    const alone = scoreOf(merchantRows, mixedFromPercent);
     if (alone.verdict === "confident") {
       out.push(suggestionOf("confident", [merchant], alone));
       explain(merchantRows);
@@ -527,7 +535,7 @@ export function deriveSuggestions(
     const split = new Set(merchantRows.map((r) => r.categoryId)).size > 1 ? refine(merchantRows) : null;
     const refined = (split?.groups ?? []).map((g) => {
       const groupRows = [...g.rows].sort(byDate);
-      return { condition: g.condition, rows: groupRows, score: scoreOf(groupRows) };
+      return { condition: g.condition, rows: groupRows, score: scoreOf(groupRows, mixedFromPercent) };
     });
     const confident = refined.filter((g) => g.score.verdict === "confident");
     const mixed = refined.filter((g) => g.score.verdict === "too-mixed");
@@ -560,7 +568,7 @@ export function deriveSuggestions(
   for (const [word] of words) {
     const holds = open.filter((r) => explained[r.index] === 0 && r.text!.includes(word));
     if (holds.length < 3 || sources(holds) < 2) continue;
-    const score = scoreOf(holds);
+    const score = scoreOf(holds, mixedFromPercent);
     if (score.verdict !== "confident" && score.verdict !== "too-mixed") continue;
     const condition: SuggestionCondition = {
       field: "description",
