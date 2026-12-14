@@ -373,6 +373,19 @@ describe("IMP-14@PoC the error file of an import", () => {
     expect(scoped.statusCode, scoped.body).toBe(404);
   });
 
+  it("IMP-14@main-flows FR 2: an apply under way has no error file — 409, nothing of it is returned", async () => {
+    const space = await newSpace();
+    const batch = await appliedWithErrors(space);
+    // The apply's step A left the result «in progress» (a crash between A and C); the batch is «applied» meanwhile.
+    await db.owner.query(
+      `UPDATE import_sessions.batch_applications SET in_progress = true WHERE household_id = $1 AND batch_id = $2`,
+      [space.householdId, batch.batchId],
+    );
+    const res = await linkOf(space, batch.batchId, batch.fileIds[0]!);
+    expect(res.statusCode, res.body).toBe(409);
+    expect(leakText(res.body)).not.toContain("10.5555");
+  });
+
   it("IMP-14@main-flows FR 2: a parsed file with no row that will not be imported has no file before the write — not found", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
