@@ -8,7 +8,7 @@ inside jobs that already exist.
 ## Coverage (CICD-02 FR 5, NFR-11 FR 3)
 
 - [`coverage.mjs`](coverage.mjs) gives the vitest `coverage` settings of `apps/api` and `packages/domain-kernel`
-  (their `vitest.config.ts`). Coverage is on when `CI` is set (GitHub Actions; the job `web` runs `pnpm test`) or
+  (their `vitest.config.ts`). Coverage is on when `CI` is set (GitHub Actions; the jobs `web` and `api` run the unit tests) or
   with `WS_COVERAGE=1`; a local run of a few files is not judged.
 - Line coverage of unit tests per layer, in [`coverage-baseline.json`](coverage-baseline.json):
 
