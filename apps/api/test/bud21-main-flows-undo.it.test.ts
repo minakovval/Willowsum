@@ -24,6 +24,9 @@ import {
 import { rulesTx } from "../src/modules/categorization/adapters/db/rules.ts";
 import { runsTx } from "../src/modules/categorization/adapters/db/runs.ts";
 import { acceptSuggestions } from "../src/modules/categorization/application/acceptance.ts";
+import { acceptancesTx } from "../src/modules/categorization/adapters/db/acceptances.ts";
+import { undoAcceptance } from "../src/modules/categorization/application/acceptance-undo.ts";
+import { startRun } from "../src/modules/categorization/application/runs.ts";
 import type { RuleCondition } from "../src/modules/categorization/domain/rule.ts";
 import { createFileStorage, linkKey, type FileStorage } from "../src/modules/file-storage/index.ts";
 import { createFxRates, createFxReporting, officialDatedRates } from "../src/modules/fx-rates/index.ts";
@@ -672,5 +675,54 @@ describe("BUD-21@main-flows FR 11: «Відмінити» of an accepted accepta
     const entries = await auditRows(space.householdId, "categorization.history-derivation");
     const undone = entries.filter((e) => e.changes.undone !== undefined);
     expect(undone).toEqual([{ entityId: derivationId, action: "update", changes: { undone: "2" } }]);
+  });
+});
+
+describe("BUD-21@main-flows FR 11: «Відмінити» while a run of the space starts", () => {
+  it("BUD-21@main-flows FR 11: the undo takes the rules lock before the run's undo — a run started meanwhile does not deadlock with it; the undo is told `running` and changes nothing", async () => {
+    const { space, accepted: result } = await accepted(true);
+    await runWorker(space.householdId);
+    const ruleId = (await listRules(space))[0]!.id;
+    let undoAtRulesLock!: () => void;
+    let startHoldsRulesLock!: () => void;
+    const undoWaits = new Promise<void>((r) => (undoAtRulesLock = r));
+    const startHolds = new Promise<void>((r) => (startHoldsRulesLock = r));
+    const categorization = db.databases.for("categorization");
+    const undoing = categorization.inHousehold(space.householdId, async (q) => {
+      const real = rulesTx(q);
+      // The undo reaches the rules lock only after the run's start holds it.
+      const gated = {
+        ...real,
+        lockRules: async (householdId: string) => {
+          undoAtRulesLock();
+          await startHolds;
+          return real.lockRules(householdId);
+        },
+      };
+      return undoAcceptance(acceptancesTx(q), gated, runsTx(q), {
+        householdId: space.householdId,
+        actorAccountId: space.accountId,
+        acceptanceId: result.acceptanceId,
+        now: NOW + 1000,
+      });
+    });
+    const starting = categorization.inHousehold(space.householdId, async (q) => {
+      await undoWaits;
+      await rulesTx(q).lockRules(space.householdId);
+      startHoldsRulesLock();
+      return startRun(rulesTx(q), runsTx(q), {
+        householdId: space.householdId,
+        actorAccountId: space.accountId,
+        id: randomUUID(),
+        ruleId,
+        transactionIds: [],
+        truncated: false,
+        now: NOW + 1000,
+      });
+    });
+    const [undone, started] = await Promise.all([undoing, starting]);
+    expect(started.kind).toBe("ok");
+    expect(undone.kind).toBe("running");
+    expect(await listRules(space)).toHaveLength(2);
   });
 });
