@@ -2,6 +2,9 @@
 // handlers; the worker role wires the stores, handlers and event subscriptions (src/wiring.ts).
 export {
   DEFAULT_LEASE_MS,
+  DEFER_DELAY_MS,
+  DEFER_MAX_WAIT_MS,
+  JobDeferred,
   MAX_ATTEMPTS,
   RETRY_BASE_MS,
   RETRY_MAX_MS,

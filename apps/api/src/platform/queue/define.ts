@@ -52,6 +52,31 @@ export const RETRY_BASE_MS = 10_000;
 export const RETRY_MAX_MS = 60 * 60 * 1000;
 export const DEFAULT_LEASE_MS = 5 * 60 * 1000;
 export const DEDUPE_KEY_MAX = 200;
+/** A deferred job waits this long before it runs again (fixed, not growing), unless the handler names another delay. */
+export const DEFER_DELAY_MS = 5_000;
+/** A job may be deferred for at most this long counted from its creation; after that the deferral is a failure. */
+export const DEFER_MAX_WAIT_MS = 30 * 60 * 1000;
+
+/**
+ * Thrown by a handler that waits for a precondition another module has not met yet (the journal hand-offs a balance
+ * job needs): the job is not failed but put back for a short fixed delay, and the attempt it used is given back, so
+ * waiting never exhausts the 8 attempts that are meant for real failures (ARC-04 FR 4, #1158). The wait is bounded:
+ * once the job is older than `maxWaitMs` the deferral counts as a failure, with backoff and attempts as any other.
+ * The handler's work in its transaction is rolled back, as for a failure.
+ */
+export class JobDeferred extends Error {
+  readonly delayMs: number | undefined;
+  readonly maxWaitMs: number;
+  constructor(options: { delayMs?: number; maxWaitMs?: number } = {}) {
+    super("job deferred");
+    this.name = "JobDeferred";
+    this.delayMs = options.delayMs;
+    this.maxWaitMs = options.maxWaitMs ?? DEFER_MAX_WAIT_MS;
+    if (this.delayMs !== undefined && !(this.delayMs >= 0))
+      throw new RangeError("delayMs must not be negative");
+    if (!(this.maxWaitMs >= 0)) throw new RangeError("maxWaitMs must not be negative");
+  }
+}
 
 const JOB_NAME_RE = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
 
