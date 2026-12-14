@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-14T13:08:07.520Z",
-  "sha": "cdbb8508f3d9563631999a4506b7ad89214eed52",
+  "generatedAt": "2026-12-14T13:39:56.094Z",
+  "sha": "78a9f66fa2d85889a69cd51980c86629c05bac59",
   "releases": [
     {
       "release": "PoC",
@@ -28,11 +28,11 @@
       "release": "main-flows",
       "slices": 34,
       "FR": {
-        "covered": 96,
+        "covered": 97,
         "total": 142
       },
       "AC": {
-        "covered": 133,
+        "covered": 136,
         "total": 205
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 7
       },
       "items": {
-        "covered": 231,
+        "covered": 235,
         "total": 354
       }
     },
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2955,
-    "mentions": 15131
+    "covered": 2959,
+    "mentions": 15168
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -1994,6 +1994,7 @@
     "FIN-03:2bf81dae6d5ed2df",
     "FIN-03:2c36fd3cd904e858",
     "FIN-03:2d511173df4f5ea4",
+    "FIN-03:2db07233c82a9e63",
     "FIN-03:3036afae07fa309e",
     "FIN-03:3331e293c97fec6a",
     "FIN-03:339fa903c9a8e581",
@@ -2013,6 +2014,7 @@
     "FIN-03:592d29290c3d5203",
     "FIN-03:5e36f05b7d3b249b",
     "FIN-03:60305e1e7fd5aff5",
+    "FIN-03:6143a84adb6ee70f",
     "FIN-03:647f5f11b49fca55",
     "FIN-03:65c11a355d29e9e3",
     "FIN-03:672c6ae2df8245c0",
@@ -2025,6 +2027,7 @@
     "FIN-03:72ca0abe677bdec7",
     "FIN-03:76323164c4b0160b",
     "FIN-03:77a1c5850ef8bd36",
+    "FIN-03:7aa7c9d02d6b4a04",
     "FIN-03:84c272b9f9e759f9",
     "FIN-03:85133e6a3da37148",
     "FIN-03:86fc0e0e365ef082",
@@ -2551,6 +2554,7 @@
     "IMP-03:f66dde2d8b7ed661",
     "IMP-03:f7efb63d59738f97",
     "IMP-04:07214309910f928c",
+    "IMP-04:08dbf97dcc1e7250",
     "IMP-04:0f1f1936251d1d44",
     "IMP-04:119b2e5a27cb54b1",
     "IMP-04:18c706d4b531dd99",
