@@ -339,6 +339,16 @@ export async function merchantsOfRows(
   source: readonly HistorySourceRow[],
   progress?: (done: number) => Promise<void>,
 ): Promise<(string | null)[]> {
+  return rowMerchants(await cleanedTextsOf(merchants, householdId, source, progress));
+}
+
+/** FR 9: each row's cleaned text columns (module merchants, read only), `DERIVATION_PART_ROWS` rows at a time. */
+export async function cleanedTextsOf(
+  merchants: DerivationMerchants,
+  householdId: string,
+  source: readonly HistorySourceRow[],
+  progress?: (done: number) => Promise<void>,
+): Promise<(string | null)[][]> {
   const cleaned: (string | null)[][] = [];
   for (let at = 0; at < source.length; at += DERIVATION_PART_ROWS) {
     const part = source.slice(at, at + DERIVATION_PART_ROWS);
@@ -349,7 +359,7 @@ export async function merchantsOfRows(
     for (const r of part) cleaned.push(textsOf(r).map((t) => (t === "" ? null : (names.get(t) ?? null))));
     await progress?.(cleaned.length);
   }
-  return rowMerchants(cleaned);
+  return cleaned;
 }
 
 /**
