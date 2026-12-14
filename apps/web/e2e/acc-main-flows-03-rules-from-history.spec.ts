@@ -14,7 +14,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 test("BUD-21@main-flows scenario 3: «Правила з вашої історії» has the confident rules ticked and «Прийняти N правил» saves them", async ({
   browser,
 }) => {
-  test.fixme(
+  test.skip(
     true,
     "BUD-21@main-flows (G18): the screen is still «Пропозиції правил» with «Прийняти вибране»; «Правила з вашої історії» and «Прийняти N правил» are not built",
   );
@@ -38,7 +38,7 @@ test("BUD-21@main-flows scenario 3: «Правила з вашої історі�
 test("BUD-21@main-flows scenario 3: after the rules are accepted the past transactions without a category are sorted, «Відмінити» takes it back, an unsure rule asks in «До розбору»", async ({
   browser,
 }) => {
-  test.fixme(
+  test.skip(
     true,
     "BUD-21@main-flows (G18): the sorting of past transactions, «Відмінити» and the unsure question in «До розбору» are not built",
   );

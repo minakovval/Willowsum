@@ -108,7 +108,7 @@ test.describe.serial("scenario 1: a new person, a table with the account column"
   test("FLW-10@main-flows FR 3: a table with the person's categories gets the step «Категорії» between «Рахунки» and «Перевірка»", async ({
     browser,
   }) => {
-    test.fixme(
+    test.skip(
       true,
       "FLW-10@main-flows FR 3: the step «Категорії» has no screen yet (G15: only the server part is on main); «Файли» asks the history question instead",
     );

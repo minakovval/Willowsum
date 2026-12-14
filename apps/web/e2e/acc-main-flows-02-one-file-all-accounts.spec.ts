@@ -81,7 +81,7 @@ test("IMP-15@main-flows scenario 2, the sheets: a sheet per account gives a row 
 test("IMP-15@main-flows scenario 2, the sheets: «Застосувати» writes one batch, each account has its own transactions", async ({
   browser,
 }) => {
-  test.fixme(
+  test.skip(
     true,
     "IMP-15@main-flows: sheets-by-account.xlsx reaches «Перевірка» with 0 rows and «Застосувати» closed («Визначте рахунки файлу»)",
   );
@@ -124,7 +124,7 @@ test("IMP-15@main-flows AC7, AC8: a wide table gives a row per account column, n
 test("IMP-15@main-flows AC9: removing the column «Synthetic Cash» from the accounts leaves two rows and imports none of its rows", async ({
   browser,
 }) => {
-  test.fixme(
+  test.skip(
     true,
     "IMP-15@main-flows AC9: the step «Рахунки» has no way to remove an account column (only «Пропустити» per row)",
   );
@@ -143,7 +143,7 @@ test("IMP-15@main-flows AC9: removing the column «Synthetic Cash» from the acc
 test("IMP-15@main-flows AC10: a workbook with a sheet per year reads as one table and the step «Рахунки» has no row per sheet", async ({
   browser,
 }) => {
-  test.fixme(
+  test.skip(
     true,
     "IMP-15@main-flows AC10: only the first sheet of sheets-by-year.xlsx is read (20 of 69 rows) and the card asks for an account instead of explaining the three sheets",
   );
@@ -165,7 +165,7 @@ test("IMP-15@main-flows AC10: a workbook with a sheet per year reads as one tabl
 test("IMP-15@main-flows scenario 2, accounts as columns: after «Підтвердити рахунки» the review reads the rows of every account column and «Застосувати» writes them", async ({
   browser,
 }) => {
-  test.fixme(
+  test.skip(
     true,
     "IMP-15@main-flows AC7: the wide table reaches «Перевірка» with 0 rows and «Застосувати» closed («Визначте рахунки файлу»)",
   );
@@ -186,7 +186,7 @@ test("IMP-15@main-flows scenario 2, accounts as columns: after «Підтвер�
 test("IMP-15@main-flows scenario 2, the sheets: the step «Рахунки» of a workbook with a sheet per account shows no error", async ({
   browser,
 }) => {
-  test.fixme(
+  test.skip(
     true,
     "IMP-08@main-flows FR 8: «Помилка: не вдалося зберегти рішення» shows on «Рахунки» as soon as sheets-by-account.xlsx is opened, with every row still unanswered",
   );

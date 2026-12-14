@@ -45,7 +45,7 @@ function statement(data: MainFlowsFiles): Buffer {
 test("IMP-04@main-flows scenario 4: a bank statement after the table merges the unambiguous pairs, queues the doubtful one and «Роз’єднати» returns two records", async ({
   browser,
 }) => {
-  test.fixme(
+  test.skip(
     true,
     "IMP-04/IMP-18@main-flows: the statement rows are written next to the table's (73 transactions, not 68), «Перевірка» asks «5 дублів» with «Залишити обидві» unavailable; nothing is merged",
   );

@@ -18,7 +18,7 @@ const TABLE = "account-column.csv";
 test("IMP-18@main-flows scenario 5: the updated table skips the rows that are there, adds the new ones, shows the changed one and keeps the vanished", async ({
   browser,
 }) => {
-  test.fixme(
+  test.skip(
     true,
     "IMP-04/IMP-18@main-flows: the second import of the same table offers «Створити рахунок» again and writes all 66 rows once more (132 transactions, 6 accounts); no «пропущено / нові / змінені / зниклі»",
   );

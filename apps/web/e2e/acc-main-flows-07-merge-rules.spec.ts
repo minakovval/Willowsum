@@ -38,7 +38,7 @@ test("BUD-14@main-flows FR 1: a rule with the condition «одне з» shows it
 test("BUD-14@main-flows scenario 7: two rules with one category show «Можна об'єднати», «Об'єднати» joins them, «Відмінити» brings both back", async ({
   browser,
 }) => {
-  test.fixme(
+  test.skip(
     true,
     "BUD-14@main-flows (G18): «Правила категорій» has no «Можна об'єднати», «Об'єднати» or «Відмінити» for rules yet",
   );
@@ -63,7 +63,7 @@ test("BUD-14@main-flows scenario 7: two rules with one category show «Можн�
 test("BUD-14@main-flows scenario 7: two rules that conflict show both and are not offered for joining", async ({
   browser,
 }) => {
-  test.fixme(
+  test.skip(
     true,
     "BUD-14@main-flows (G18): the conflict of two «одне з» rules is not shown on «Правила категорій» yet",
   );
