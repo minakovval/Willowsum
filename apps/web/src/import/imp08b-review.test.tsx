@@ -442,7 +442,7 @@ describe("IMP-08@PoC — the address of the step", () => {
     const { client, calls } = api(longServer());
     renderAt(at(), client);
     expect(await screen.findByRole("heading", { name: "Перевірка розпізнавання" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Як ми прочитали" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Як ми прочитали" })).toBeTruthy();
     expect(await screen.findByRole("radio", { name: "Питання · 15" })).toHaveProperty("checked", true);
     expect(screen.getByRole("radio", { name: "Усі рядки" })).toHaveProperty("checked", false);
     // Nothing was created or parsed again on the way in.

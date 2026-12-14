@@ -126,6 +126,12 @@ export interface ReviewInput {
   readonly profileSign?: boolean;
   /** `readCardDebt`'s outcome: `events` and `figures` are then its reading (inverted when the chain confirmed it). */
   readonly cardDebt?: CardDebt | null;
+  /**
+   * IMP-05@main-flows FR 4, AC 3, EC 1: the file is a user's table with its own analysis (a column of categories or of
+   * transfer marks read as the user's, an account column, blocks or the wide format), not a bank statement: «залишок не
+   * перевірявся» is a fact about a statement only, so a table has no such flag.
+   */
+  readonly userTable?: boolean;
   /** IMP-15 FR 7: the cell of each wide event (`readFileAccounts().wideSources`); absent — an event's number is its file row. */
   readonly sources?: ReadonlyMap<number, { readonly index: number; readonly column: number }> | null;
 }
@@ -194,7 +200,10 @@ export function reviewStatement(input: ReviewInput): StatementChecks {
     for (const cell of rows[i]!) if (FORMULA.test(cell.trim())) formulas++;
   if (formulas > 0) add("formula-cells", { count: formulas });
   if ((input.hiddenSheets ?? 0) > 0) add("hidden-sheets", { count: input.hiddenSheets! });
-  if (controls.checks.find((c) => c.kind === "balance-equation")!.status === "not-checked")
+  if (
+    input.userTable !== true &&
+    controls.checks.find((c) => c.kind === "balance-equation")!.status === "not-checked"
+  )
     add("balance-not-checked");
   if (events.events.length === 0) add("no-transactions");
   return {
