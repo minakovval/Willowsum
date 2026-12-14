@@ -223,9 +223,9 @@ describe("UX-09@PoC navigation", () => {
     follow(screen.getByRole("link", { name: "Додати дані з файлів" }));
     expect(window.location.hash).toBe("#/import");
     expect(screen.queryByRole("navigation", { name: "Основна навігація" })).toBeNull();
-    const back = vi.spyOn(window.history, "back").mockImplementation(() => go("#/money/transactions"));
     act(() => screen.getByRole("button", { name: "Закрити" }).click());
-    expect(back).toHaveBeenCalledTimes(1);
+    go(window.location.hash);
+    expect(window.location.hash).toBe("#/money/transactions");
     expect(h1()).toBe("Транзакції");
   });
 

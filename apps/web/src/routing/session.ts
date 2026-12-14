@@ -3,7 +3,7 @@ import type { SectionId } from "./routes.ts";
 /**
  * Navigation state for this session (UX-09@PoC items 6 and 10):
  * - the last L2 page opened in each section, kept in sessionStorage so it lasts for the tab;
- * - whether this page view has an earlier in-app page, so «×» in focus mode can go back by history.
+ * - the page the import wizard was opened from, so «×» in focus mode leads there.
  */
 const LAST_PAGE_KEY = "ws-nav-last-page";
 
@@ -38,8 +38,17 @@ export function recordVisit(path: string): void {
   if (visited[visited.length - 1] !== path) visited = [...visited, path];
 }
 
-/** True when the current page was reached from another page of this app in this page view. */
-export const hasEarlierPage = (): boolean => visited.length > 1;
+/**
+ * The page the wizard was opened from (IMP-08@main-flows FR 2): the last visited path that is not a step of the
+ * import wizard, so «×» on any step leads there and not to the previous step. `null` when the wizard was opened directly.
+ */
+export function pageBeforeWizard(): string | null {
+  for (let i = visited.length - 1; i >= 0; i--) {
+    const path = visited[i]!;
+    if (path !== "/import" && !path.startsWith("/import/")) return path;
+  }
+  return null;
+}
 
 /** Tests only. */
 export function resetNavigationSession(): void {
