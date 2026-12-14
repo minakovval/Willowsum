@@ -205,3 +205,111 @@ describe("BUD-21@main-flows FR 5: the source of a run", () => {
     expect(await withSpaceLearningSet(base(true), ports([])).rows(HH, id(7))).toBe(file);
   });
 });
+
+describe("BUD-21@main-flows FR 5: перекази з таблиці й теги", () => {
+  const transferIn = (n: number, date: string, over: Partial<RuleInputRow> = {}) =>
+    input(n, date, { eligible: false, tableTransfer: true, ...over });
+
+  /** Ports with the file-categorised rows and, apart, the table's transfer rows. */
+  function withTransfers(
+    list: readonly { readonly input: RuleInputRow; readonly categoryId: string }[],
+    transfers: readonly RuleInputRow[],
+  ): SpaceHistoryPorts {
+    const base = ports([...list, ...transfers.map((t) => ({ input: t, categoryId: TECH }))]);
+    const fileOnly = new Set(list.map((e) => e.input.id));
+    return {
+      inputs: base.inputs,
+      async fileCategorised(h, after, limit) {
+        return (await base.fileCategorised(h, null, 10 ** 6))
+          .filter((r) => fileOnly.has(r.transactionId) || transfers.some((t) => t.id === r.transactionId))
+          .filter((r) => after === null || r.transactionId > after)
+          .slice(0, limit);
+      },
+      async tableTransfers(h, after, limit) {
+        expect(h).toBe(HH);
+        return transfers
+          .map((t) => t.id)
+          .sort()
+          .filter((i) => after === null || i > after)
+          .slice(0, limit);
+      },
+    };
+  }
+
+  it("BUD-21@main-flows FR 5: a table transfer row is a transfer row of the set, with no category, even if not eligible as a plain row", async () => {
+    const rows = await spaceLearningRows(
+      withTransfers(
+        [{ input: input(1, "2024-01-01"), categoryId: TECH }],
+        [transferIn(2, "2024-01-02", { currency: "USD", amount: "-5.00" })],
+      ),
+      HH,
+    );
+    expect(rows.map((r) => [r.row, r.transfer, r.categoryId, r.currency])).toEqual([
+      [1, false, TECH, "UAH"],
+      [2, true, null, "USD"],
+    ]);
+  });
+
+  it("BUD-21@main-flows FR 5: a row not marked as a table transfer, or gone, is not added by the transfer read", async () => {
+    const plain = input(3, "2024-01-03");
+    const p = withTransfers([], [plain]);
+    const rows = await spaceLearningRows(
+      { ...p, tableTransfers: async () => [plain.id, id(98)], fileCategorised: async () => [] },
+      HH,
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it("BUD-21@main-flows FR 5: a transfer that also carries a category is one transfer row", async () => {
+    const t = transferIn(4, "2024-01-04");
+    const rows = await spaceLearningRows(
+      withTransfers([{ input: { ...t, eligible: true }, categoryId: TECH }], [t]),
+      HH,
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ transfer: true, categoryId: null });
+  });
+
+  it("BUD-21@main-flows FR 5: more table transfers than a page are read to the end", async () => {
+    const total = SPACE_HISTORY_PAGE + 2;
+    const transfers = Array.from({ length: total }, (_, i) => transferIn(i + 1, "2024-02-01"));
+    expect(await spaceLearningRows(withTransfers([], transfers), HH)).toHaveLength(total);
+  });
+
+  it("BUD-21@main-flows FR 5: the tags of a row come from its transaction; none — an empty list", async () => {
+    const rows = await spaceLearningRows(
+      ports([
+        { input: input(1, "2024-01-01", { tags: ["Відпустка", "Подорож"] }), categoryId: TECH },
+        { input: input(2, "2024-01-02"), categoryId: TECH },
+      ]),
+      HH,
+    );
+    expect(rows.map((r) => r.tags)).toEqual([["Відпустка", "Подорож"], []]);
+  });
+
+  it("BUD-21@main-flows FR 5: transfer rows derive a rule «Переказ», never a spending category; tags shared by 90 % come along", async () => {
+    const TRANSFER = "00000000-0000-4000-8000-0000000000f1";
+    const transfers = [1, 2, 3, 4, 5].map((n) =>
+      transferIn(n, `2024-03-0${n}`, { counterparty: "Mono Savings" }),
+    );
+    const rows = await spaceLearningRows(withTransfers([], transfers), HH);
+    const derived = deriveSuggestions(
+      rows.map((r) => ({
+        row: r.row,
+        date: r.date,
+        amount: r.amount,
+        currency: r.currency,
+        merchant: r.counterparty,
+        description: null,
+        accountId: null,
+        categoryId: r.transfer ? TRANSFER : r.categoryId!,
+        tags: ["Накопичення"],
+      })),
+      TRANSFER,
+    );
+    expect(derived.map((s) => [s.kind, s.categoryId, s.matched, s.tags])).toEqual([
+      ["confident", TRANSFER, 5, ["Накопичення"]],
+    ]);
+    expect(derived[0]!.totals).toEqual([{ currency: "UAH", amount: "500.00" }]);
+  });
+});
