@@ -83,6 +83,16 @@ export interface ImportedRowInput {
    */
   readonly fileCategoryId?: string;
   /**
+   * BUD-12@main-flows FR 1 (G6 part 3): the row comes from the user's own table (a file with its category, subcategory or
+   * transfer column) — never put into «До розбору», with or without a category. Absent — a statement row.
+   */
+  readonly fromTable?: boolean;
+  /**
+   * IMP-03@main-flows FR 1–3 (G6 part 3, 0026_table_transfer.sql): the table marked the row as a transfer; module
+   * transfer-matching pairs it after the apply. Absent — not marked.
+   */
+  readonly tableTransfer?: boolean;
+  /**
    * IMP-02 FR 5 (#698): the bank's fee included in `amount` — the fee charged, positive, in the amount's currency; the
    * journal event gets a separate fee leg (`bankFee`). Null or absent — none.
    */
@@ -285,6 +295,8 @@ export interface ImportedRow extends NewStoredTransaction {
   readonly reference: string | null;
   /** NFR-05@main-flows FR 1: the fingerprint of the table row (0024); null — none. */
   readonly sheetFingerprint: string | null;
+  /** IMP-03@main-flows FR 1–3 (0026_table_transfer.sql): the user's table marked the row as a transfer. */
+  readonly tableTransfer: boolean;
   /** BUD-01 FR 4 (0019_bank_category.sql): the bank's category and the merchant category code of the row. */
   readonly bankCategory: string | null;
   readonly mcc: string | null;
@@ -689,7 +701,9 @@ export async function writeImport(
                   changedByHand &&
                   replaced.amount.equals(r.amount)
                 ? "confirmed"
-                : reviewOnCreate({ importedFromStatement: r.fileCategoryId === undefined }),
+                : reviewOnCreate({
+                    importedFromStatement: r.fileCategoryId === undefined && r.fromTable !== true,
+                  }),
         version: 1,
         importBatchId: input.batchId,
         importFileId: r.fileId,
@@ -701,6 +715,7 @@ export async function writeImport(
         valueDate,
         reference,
         sheetFingerprint: table?.sheetFingerprint ?? sheetFingerprint,
+        tableTransfer: r.tableTransfer === true,
         bankCategory: importedBankCategory(r.bankCategory ?? null),
         mcc: importedMcc(r.mcc ?? null),
         ...(fee !== null ? { bankFee: fee } : {}),
