@@ -136,7 +136,7 @@ describe("IMP-02@main-flows G14: the currencies of an account", () => {
     expect(box.checked).toBe(false);
     expect(screen.queryByText(/Помилк/)).toBeNull();
     // Before «Застосувати» the account is not touched: no write but the saved choice.
-    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+    expect(calls.filter((c) => c.method !== "GET" && c.path !== "/v1/import/draft/step")).toEqual([]);
   });
 
   it("IMP-02@main-flows AC3: choosing «+ додати ще валюту GBP» saves the decision «Це мій наявний» with the currency to add; taking it back saves none", async () => {

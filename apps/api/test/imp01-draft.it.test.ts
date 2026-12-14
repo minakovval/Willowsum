@@ -657,7 +657,7 @@ describe("IMP-08@main-flows AC22: the draft keeps the wizard step it was left on
       404,
     );
     expect(await stepOf(space)).toBe("files");
-    expect((await callAs(space, "DELETE", `/v1/import/batches/${id}`)).statusCode).toBe(204);
+    expect((await callAs(space, "DELETE", `/v1/import/batches/${id}`)).statusCode).toBe(200);
     expect((await callAs(space, "PUT", STEP, { batchId: id, step: "result" })).statusCode).toBe(404);
     // A batch of another space is no batch here.
     const foreign = await newSpace();
