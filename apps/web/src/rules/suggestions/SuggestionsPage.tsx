@@ -40,12 +40,12 @@ import { categoryPath, conditionsText, Group, SuggestionRow, totalsText } from "
 import "./suggestions.css";
 
 /**
- * S-301 «Гроші › Транзакції › Правила › Пропозиції» (BUD-21@PoC i), FR 21–23, AC20, AC21, AC24–AC26; BUD-14 FR 16;
- * canvas PocMoneySuggestions, PocMoneySuggestionsStates and the «Тексти» board PocMoneySuggestionsTexts): the check on
- * the user's history, the groups «Впевнені», «Суперечливі» and «Переказ» with the evidence and exceptions of each
- * suggestion, the pencil (S-198 changes only the suggestion), «Відхилити», «Видалити файл» and the bar «Прийняти вибране».
- * A suggestion is not a rule: nothing is created before the acceptance (S-302). The server decides what is selected,
- * matched and in conflict; the page holds the user's choices and sends them in one request.
+ * S-301 «Гроші › Транзакції › Правила › Правила з вашої історії» (BUD-21@main-flows FR 8–10, FR 12, AC6, AC8, AC11,
+ * AC15–AC17; BUD-21@PoC FR 21, FR 22, AC20, AC21, AC25, AC26; BUD-14 FR 16): the check on the user's history, two steps
+ * «Впевнені» and «Невпевнені», rules grouped by category with the sum per currency, the pencil (S-198 changes only the
+ * row), «Видалити файл», the flag «Розібрати й минулі транзакції без категорії» and the panel with «Прийняти N правил».
+ * There is no «Відхилити» (FR 10): a rule without a tick is not created. The server decides what is selected, matched and
+ * in conflict; the page holds the user's choices and sends them in one request.
  */
 export function SuggestionsPage() {
   const t = useT();
@@ -326,17 +326,13 @@ function Body() {
               <ol className="sug-steps" aria-label={t("suggestions.steps")}>
                 {(["confident", "unsure"] as const).map((id, i) => (
                   <li key={id}>
-                    <button
-                      type="button"
-                      className="sug-step"
-                      aria-current={id === step ? "step" : undefined}
+                    <Button
+                      variant={id === step ? "tonal" : "quiet"}
+                      size="sm"
+                      current={id === step ? "step" : undefined}
+                      label={`${i + 1} ${t(`suggestions.step.${id}`)} ${id === "confident" ? confident.length : unsure.length}`}
                       onClick={() => setChosenStep(id)}
-                    >
-                      {i + 1} {t(`suggestions.step.${id}`)}{" "}
-                      <span className="ws-muted">
-                        {id === "confident" ? confident.length : unsure.length}
-                      </span>
-                    </button>
+                    />
                   </li>
                 ))}
               </ol>

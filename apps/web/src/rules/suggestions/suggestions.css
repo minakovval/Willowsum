@@ -363,5 +363,5 @@
   flex-wrap: wrap;
   align-items: end;
   justify-content: space-between;
-  gap: var(--space-12);
+  gap: var(--ws-space-4);
 }
