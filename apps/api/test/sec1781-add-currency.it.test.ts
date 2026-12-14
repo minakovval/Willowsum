@@ -25,6 +25,7 @@ import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import { createLiabilities } from "../src/modules/liabilities/index.ts";
 import { createImportedTransactions } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { leakText } from "./leak-text.ts";
 import { createAccountCreationGate } from "../src/account-creation-gate.ts";
 import type { Principal } from "../src/platform/http/route.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
@@ -382,8 +383,8 @@ describe("sec1781: «+ додати ще валюту» in the import — roles,
       scoped,
     );
     expect([403, 404]).toContain(decided.statusCode);
-    expect(decided.body).not.toContain(account);
-    expect(decided.body).not.toContain("GBP");
+    expect(leakText(decided.body)).not.toContain(account);
+    expect(leakText(decided.body)).not.toContain("GBP");
     expect(
       (
         await decide(space, batch.batchId, [
@@ -412,7 +413,7 @@ describe("sec1781: «+ додати ще валюту» in the import — roles,
     expect(foreign.statusCode).toBe(422);
     expect(unknown.statusCode).toBe(422);
     expect(foreign.json().code).toBe(unknown.json().code);
-    expect(foreign.body).not.toContain("Wise");
+    expect(leakText(foreign.body)).not.toContain("Wise");
     expect((await wallets(mine.householdId, account)).map((w) => w.currency)).toEqual(["EUR"]);
   });
 
@@ -468,7 +469,7 @@ describe("sec1781: «+ додати ще валюту» in the import — roles,
     try {
       const failed = await apply(space, batch.batchId);
       expect(failed.statusCode).not.toBe(200);
-      expect(failed.body).not.toContain("sec1781");
+      expect(leakText(failed.body)).not.toContain("sec1781");
     } finally {
       failing.write = false;
     }
@@ -491,7 +492,7 @@ describe("sec1781: «+ додати ще валюту» in the import — roles,
     const foreign = await decide(theirs, batch.batchId, [pickExisting(batch.fileIds[0]!, account, ["GBP"])]);
     expect(foreign.statusCode, foreign.body).toBe(422);
     const list = await call(theirs, "GET", `/v1/import/batches/${batch.batchId}/decisions`);
-    expect(list.body).not.toContain(account);
+    expect(leakText(list.body)).not.toContain(account);
     await apply(theirs, batch.batchId);
     expect((await wallets(mine.householdId, account)).map((w) => w.currency)).toEqual(["EUR"]);
   });
