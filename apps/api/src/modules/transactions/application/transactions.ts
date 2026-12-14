@@ -84,6 +84,12 @@ export interface TransactionsTx {
    */
   lockDuplicates(householdId: string): Promise<void>;
   /**
+   * IMP-04@main-flows FR 4 (#1705): the space's lock of table fingerprints until the transaction ends, taken before any
+   * row's lock (and before `lockDuplicates`) by an apply that gives rows a fingerprint, so `fingerprintHeld` and the
+   * write that follows it are one step: two applies at once never give the same fingerprint to two rows.
+   */
+  lockFingerprints(householdId: string): Promise<void>;
+  /**
    * IMP-04@main-flows FR 4: another row of the space (not `exceptId`) already stands for the table row `fingerprint`
    * (a row of a rolled-back batch does not).
    */

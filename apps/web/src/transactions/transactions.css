@@ -493,3 +493,29 @@
 .tx-skeleton-head {
   block-size: var(--ws-space-5);
 }
+
+/* BUD-21@main-flows FR 13: the question under the decided row of «До розбору». */
+.review-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-3);
+}
+.review-question-body {
+  flex: 1 1 24rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.review-question-title {
+  font-weight: 600;
+}
+.review-question-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+}
+.review-question-actions button {
+  min-width: var(--ws-touch-target);
+  min-height: var(--ws-touch-target);
+}

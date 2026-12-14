@@ -196,7 +196,7 @@ const hasRules = (removal: { accounts: { keep: Kept }; categories: { keep: Kept 
   !!removal && [...removal.accounts.keep, ...removal.categories.keep].some((k) => k.reasons.includes("rule"));
 
 /**
- * IMP-16@main-flows FR 6: «Що зникне» — transactions, pairs between them, accounts, categories and groups the import made
+ * IMP-16@main-flows FR 6: «Що зникне» — transactions, pairs between them, accounts, currencies added to existing accounts, categories and groups the import made
  * and nothing else uses; «Що лишиться» — what was changed by hand (with «Показати»), accounts and categories in use, each
  * with the reason, and the rules from this history. The counts are the API's (`GET …/rollback`), for the box's state.
  */
@@ -222,6 +222,7 @@ function CancelBlocks({ counts, keepManual }: { counts: RollbackCounts; keepManu
               <li>
                 {t("importDone.dialog.vanish.accounts", { count: num(removal.accounts.remove.length) })}
               </li>
+              <li>{t("importDone.dialog.vanish.wallets", { count: num(removal.wallets.remove.length) })}</li>
               <li>
                 {t("importDone.dialog.vanish.categories", { count: num(removal.categories.remove.length) })}
               </li>
@@ -243,6 +244,20 @@ function CancelBlocks({ counts, keepManual }: { counts: RollbackCounts; keepManu
               {t("importDone.dialog.keep.accounts", {
                 count: num(removal.accounts.keep.length),
                 reasons: reasonsOf(t, removal.accounts.keep),
+              })}
+            </li>
+          ) : null}
+          {removal && removal.wallets.keep.length > 0 ? (
+            <li>
+              {t("importDone.dialog.keep.wallets", {
+                count: num(removal.wallets.keep.length),
+                reasons: reasonsOf(
+                  t,
+                  removal.wallets.keep.map((w) => ({
+                    id: `${w.accountId}/${w.currency}`,
+                    reasons: w.reasons,
+                  })),
+                ),
               })}
             </li>
           ) : null}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import type { StatementChecks } from "../../file-parsers/index.ts";
 import { accountRows } from "./account-rows.ts";
 import { maskedChecks } from "./decisions.ts";
@@ -90,5 +91,34 @@ describe("IMP-02@main-flows G14: the currencies of an account's rows", () => {
         Array.from({ length: 30 }, (_, i) => `AB${String.fromCharCode(65 + (i % 26))}${i > 25 ? "X" : ""}`),
       )!.length,
     ).toBeLessThanOrEqual(20);
+  });
+
+  it("IMP-02@main-flows FR 1: a value that only prints as a code (a nested list, an object) is not kept", () => {
+    const kept = (currencies: unknown) =>
+      (
+        maskedChecks({
+          currency: null,
+          account: { status: "match", reasons: [] },
+          flags: [],
+          currencies,
+        } as unknown as StatementChecks) as { currencies?: readonly string[] }
+      ).currencies;
+    expect(kept([["EUR"], { toString: () => "PLN" }])).toBeUndefined();
+  });
+
+  it("IMP-02@main-flows FR 3: the union of one space account's files is cut to the route's 20 codes, so the step's GET is not refused", () => {
+    const codes = (from: number) =>
+      Array.from({ length: 20 }, (_, i) => {
+        const n = from + i;
+        return `X${String.fromCharCode(65 + Math.floor(n / 26))}${String.fromCharCode(65 + (n % 26))}`;
+      });
+    const rows = accountRows(
+      [review(FILE, { currencies: codes(0) }, MINE), review(FILE2, { currencies: codes(20) }, MINE)],
+      [],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.currencies).toHaveLength(20);
+    // The route's response schema allows at most 20 codes (accountRowSchema.currencies).
+    expect(z.array(z.string()).max(20).safeParse(rows[0]!.currencies).success).toBe(true);
   });
 });

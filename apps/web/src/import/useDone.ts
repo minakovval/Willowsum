@@ -4,6 +4,7 @@ import {
   loadBatchProposals,
   loadCreatedAccounts,
   loadCreatedCategories,
+  loadHistoryPending,
   loadSpaceAccounts,
   type CreatedAccounts,
   type CreatedCategories,
@@ -11,6 +12,7 @@ import {
   type SpaceAccounts,
 } from "./doneApi.ts";
 import { madeAccounts, pairFigures, type ItemCounts, type ItemId, type MadeAccount } from "./doneModel.ts";
+import { RULES_CHANGED } from "../rules/suggestions/acceptedNotice.ts";
 import { loadResult, type FollowUp } from "./resultApi.ts";
 
 /** What one read of the step «Готово» got; a part that could not be read is `null` (its tile says so and offers a retry). */
@@ -19,6 +21,8 @@ export interface DoneData {
   readonly categories: CreatedCategories | null;
   readonly proposals: DoubtfulProposals | null;
   readonly followUp: FollowUp;
+  /** BUD-21@main-flows FR 8: rules from the import's history left to accept; `null` — the import has none, `undefined` — unread. */
+  readonly historyPending: number | null | undefined;
 }
 
 export interface DoneState {
@@ -30,11 +34,12 @@ export interface DoneState {
   readonly reload: () => void;
 }
 
-const ZERO: ItemCounts = { pairs: 0, doubtful: 0, balances: 0, uncategorized: 0 };
+const ZERO: ItemCounts = { history: 0, pairs: 0, doubtful: 0, balances: 0, uncategorized: 0 };
 
 export function countsOf(data: DoneData): ItemCounts {
   const pairs = pairFigures(data.followUp, data.proposals);
   return {
+    history: data.historyPending ?? 0,
     pairs: pairs.toConfirm,
     doubtful: pairs.doubtful,
     // The API has no «no opening balance» flag (the balance includes the imported rows): 0 until it exists, FR 14.
@@ -60,13 +65,14 @@ export function useDone(batchId: string, followUp: FollowUp | null): DoneState {
     if (!followUp) return;
     const mine = ++latest.current;
     void (async () => {
-      const [r, a, c, p, s] = await Promise.all([
+      const [r, a, c, p, s, h] = await Promise.all([
         // The result is read again too: «Пари» and «Без категорії» change on other pages (round 0 has it from the step).
         round === 0 ? Promise.resolve(null) : loadResult(api, batchId).catch(() => null),
         loadCreatedAccounts(api, batchId).catch(() => null),
         loadCreatedCategories(api, batchId).catch(() => null),
         loadBatchProposals(api, batchId).catch(() => null),
         loadSpaceAccounts(api).catch(() => null),
+        loadHistoryPending(api, batchId).catch(() => undefined),
       ]);
       if (mine !== latest.current) return;
       const made =
@@ -78,11 +84,14 @@ export function useDone(batchId: string, followUp: FollowUp | null): DoneState {
         categories: c?.ok ? c.data.categories : null,
         proposals: p?.ok ? p.data : null,
         followUp: (r?.ok ? r.data.followUp : null) ?? followUp,
+        historyPending: h,
       };
       const counts = countsOf(next);
       setSeen((old) => {
         const grown = new Set(old);
         for (const id of Object.keys(counts) as ItemId[]) if (counts[id] > 0) grown.add(id);
+        // AC13: an import that has learned rules keeps the item once they are accepted — «вирішено», not gone.
+        if (next.historyPending !== null && next.historyPending !== undefined) grown.add("history");
         return grown.size === old.size ? old : grown;
       });
       setData(next);
@@ -97,7 +106,12 @@ export function useDone(batchId: string, followUp: FollowUp | null): DoneState {
   useEffect(() => {
     const onFocus = () => reload();
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    // FR 11: «Відмінити» of the acceptance brings the rules back to the list.
+    window.addEventListener(RULES_CHANGED, onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener(RULES_CHANGED, onFocus);
+    };
   }, [reload]);
 
   return { loading: loading && followUp !== null, data, counts: data ? countsOf(data) : ZERO, seen, reload };

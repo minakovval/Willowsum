@@ -23,11 +23,13 @@ import {
   PARSE_FILE_JOB,
   PARSE_HISTORY_JOB,
 } from "../queue/job.ts";
+import { addedWalletsTx } from "./added-wallets.ts";
 import { createdAccountsTx } from "./created-accounts.ts";
 import { createdCategoriesTx } from "./created-categories.ts";
 import { openingBalancesTx } from "./opening-balances.ts";
 import type { OpeningBalancesTx } from "../../application/rollback-cleanup.ts";
 import type { CreatedCategoriesTx } from "../../application/created-categories.ts";
+import type { AddedWalletsTx } from "../../application/added-wallets.ts";
 import type { CreatedAccountsTx } from "../../application/created-accounts.ts";
 import { applicationsTx } from "./applications.ts";
 
@@ -654,6 +656,7 @@ export function applyTx(
   q: ViewerQueryRunner,
 ): ApplyBatchesTx &
   CreatedAccountsTx &
+  AddedWalletsTx &
   CreatedCategoriesTx &
   OpeningBalancesTx &
   RollbackTx &
@@ -663,6 +666,7 @@ export function applyTx(
     ...batchesTx(q),
     ...applicationsTx(q),
     ...createdAccountsTx(q),
+    ...addedWalletsTx(q),
     ...createdCategoriesTx(q),
     ...openingBalancesTx(q),
     // IMP-14@PoC FR 3: the batch of a file a signed link names (the space's own rows only: row-level security).

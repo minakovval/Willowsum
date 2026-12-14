@@ -124,6 +124,7 @@ const SIDE = {
   accounts: { keep: [], remove: [] },
   categories: { keep: [], remove: [] },
   groups: { keep: [], remove: [] },
+  wallets: { keep: [], remove: [] },
 };
 const REMOVAL = { keepChanged: SIDE, all: SIDE };
 const at = `#${importPath(BATCH, "result")}`;

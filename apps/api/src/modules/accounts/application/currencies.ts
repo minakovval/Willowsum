@@ -18,7 +18,7 @@ import {
   type StoredSubaccount,
 } from "./accounts.ts";
 import { openSubaccount, type AuditChange, type HandOff, type HandOffSubaccount } from "./hand-off.ts";
-import { finishPending } from "./manage.ts";
+import { finishPending, nothingSince, type Settled } from "./manage.ts";
 
 /**
  * The currencies (wallets) of an existing account (IMP-02@PoC FR 1, FR 13–15, AC13, AC14; FIN-01@PoC FR 12; FIN-12@PoC
@@ -150,6 +150,8 @@ export async function walletsWithTransactions(
   householdId: string,
   accountId: string,
   wallets: readonly Pick<StoredSubaccount, "id" | "ledgerAccountId">[],
+  /** IMP-16@main-flows FR 3: a transaction rolled back does not count (a module that cannot tell counts it). */
+  liveOnly = false,
 ): Promise<boolean> {
   const ids = new Set(wallets.map((w) => w.id));
   for (const pending of await tx.pendingOpenings(householdId, accountId))
@@ -158,7 +160,10 @@ export async function walletsWithTransactions(
 
   for (const w of wallets)
     if (await deps.ledger.hasLiveEntries(householdId, w.ledgerAccountId, NOT_TRANSACTIONS)) return true;
-  for (const usage of deps.walletUsage) if ((await usage.used(householdId, [...ids])).size > 0) return true;
+  for (const usage of deps.walletUsage) {
+    const used = liveOnly && usage.live ? usage.live : usage.used;
+    if ((await used.call(usage, householdId, [...ids])).size > 0) return true;
+  }
   return false;
 }
 
@@ -184,7 +189,20 @@ export async function removeCurrency(
   const issue = removalIssue(subaccount.position, used);
   if (issue === "has_transactions") return { kind: "has-transactions" };
   if (issue === "main_currency") return { kind: "main-currency" };
+  return dropWallet(deps, tx, caller, account, subaccount);
+}
 
+/** Takes the wallet away (the caller checked it may go): its opening balance is reversed by the hand-off. */
+async function dropWallet(
+  deps: Pick<AccountsDeps, "ledger" | "newId">,
+  tx: AccountsTx,
+  caller: Caller,
+  account: { readonly kind: Parameters<typeof ledgerTypeOf>[0] },
+  subaccount: StoredSubaccount,
+): Promise<Extract<CurrencyResult, { kind: "removed" }>> {
+  const { householdId } = caller;
+  const accountId = subaccount.accountId;
+  const currency = subaccount.currency;
   const [opening] = await deps.ledger.liveEntries(
     householdId,
     { module: "accounts", id: subaccount.id },
@@ -304,4 +322,45 @@ export async function ensureWallets(
     });
   }
   return { added: created.map((c) => c.currency) };
+}
+
+/**
+ * IMP-16@main-flows FR 3 (owner, 2026-12-14, #1782): a currency (wallet) an import added to an existing account goes
+ * with the import's cancel when it has no other records. Called after the batch's transactions are rolled back and
+ * their postings settled (`settled`, as for an imported account). The wallet stays (`kept`) when it is the main one,
+ * has a transaction that is not rolled back, a live entry besides «Початковий залишок», or a non-zero opening balance
+ * (the person's or a later batch's); `already` — it is not there (a repeated cancel). Idempotent. The caller's
+ * account row lock is taken here; the wallet's removal and its audit entry are the same as «Прибрати валюту».
+ */
+export async function removeImportedWallet(
+  deps: Pick<AccountsDeps, "ledger" | "newId" | "walletUsage" | "pendingPostings">,
+  tx: AccountsTx,
+  caller: Caller,
+  accountId: string,
+  currency: string,
+  settled: Settled,
+): Promise<
+  | Extract<CurrencyResult, { kind: "removed" }>
+  | { readonly kind: "already" | "kept" | "not-found" | "postings-pending" }
+> {
+  const { householdId } = caller;
+  const account = await tx.lockAccount(householdId, accountId);
+  if (!account) return { kind: "not-found" };
+  const subaccount = (await tx.subaccounts(householdId, accountId)).find((s) => s.currency === currency);
+  if (!subaccount) return { kind: "already" };
+  if (account.status === "closed" || subaccount.position === 0) return { kind: "kept" };
+  if (
+    (await tx.mergePending(householdId, accountId)) ||
+    !(await nothingSince(deps, householdId, accountId, settled))
+  )
+    return { kind: "postings-pending" };
+  if (await walletsWithTransactions(deps, tx, householdId, accountId, [subaccount], true))
+    return { kind: "kept" };
+  const [opening] = await deps.ledger.liveEntries(
+    householdId,
+    { module: "accounts", id: subaccount.id },
+    "opening-balance",
+  );
+  if (opening && !adjustmentOf(opening, subaccount).amount.isZero()) return { kind: "kept" };
+  return dropWallet(deps, tx, caller, account, subaccount);
 }

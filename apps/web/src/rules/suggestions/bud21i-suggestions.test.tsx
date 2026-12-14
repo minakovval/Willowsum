@@ -5,6 +5,7 @@ import { AuthApiProvider, createAuthClient } from "../../auth/api.ts";
 import { App } from "../../App.tsx";
 import { plain, resetAuthState } from "../../auth/testing.tsx";
 import { resetNavigationSession } from "../../routing/session.ts";
+import { announceAccepted } from "./acceptedNotice.ts";
 import { resetReviewCount } from "../../transactions/reviewCount.ts";
 
 /**
@@ -187,8 +188,13 @@ const serve = (suggestions: unknown[], over: Record<string, unknown> = {}): Reco
   [DERIVATIONS]: { status: 200, body: list(suggestions.length) },
   [ONE]: { status: 200, body: view(suggestions, over) },
 });
+const ACCEPTANCE = "00000000-0000-4000-8000-0000000000a1";
+const UNTIL = plain(formatDate("uk", "2099-12-04"));
 const accepted = (count: number, over: Record<string, unknown> = {}) => ({
   rules: Array.from({ length: count }, (_, i) => ({ id: `r${i}`, position: 4 + i })),
+  acceptanceId: ACCEPTANCE,
+  summary: { rules: count, categorized: (over.run as { changed?: number } | undefined)?.changed ?? 0 },
+  undoUntil: "2099-12-04T10:00:00Z",
   tagsCreated: 0,
   transfers: 0,
   run: null,
@@ -216,6 +222,7 @@ beforeEach(() => {
   resetAuthState();
   resetNavigationSession();
   resetReviewCount();
+  announceAccepted(null);
 });
 
 function open(a: Fake, hash = PATH) {
@@ -477,7 +484,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     a.set(MATCHES, { status: 200, body: { count: 0, withoutCategory: 0, transfers: 0, truncated: false } });
     a.set(ACCEPT, { status: 201, body: accepted(2) });
     fireEvent.click(acceptButton());
-    await screen.findByText(/Створено правил: 2/);
+    await screen.findByText(/Прийнято правил: 2\./);
     const sent = a.of("POST", `/v1/category-rule-derivations/${RUN}/accept`)[0]!.body as {
       suggestions: { ordinal: number; rule?: { conditions: unknown[]; categoryId: string } }[];
     };
@@ -519,7 +526,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     fireEvent.click(acceptButton());
     expect(
       await screen.findByText(
-        "Створено правил: 40. Категорії отримали 175 транзакцій, пропущено через ручні зміни: 5.",
+        `Прийнято правил: 40. Категорію отримали транзакції: 175. Пропущено через ручні зміни: 5. Скасувати можна до ${UNTIL}`,
       ),
     ).toBeTruthy();
   });
@@ -542,16 +549,14 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     a.set(DERIVATIONS, { status: 200, body: list(6) });
     a.set(ONE, { status: 200, body: view(clash) });
     fireEvent.click(acceptButton());
-    expect(
-      await screen.findByText("Створено правил: 40. Категорії наявних транзакцій не змінено."),
-    ).toBeTruthy();
+    expect(await screen.findByText("Прийнято правил: 40. Категорію отримали транзакції: 0.")).toBeTruthy();
     const accepts = a.of("POST", `/v1/category-rule-derivations/${RUN}/accept`);
     expect(accepts).toHaveLength(1);
     const body = accepts[0]!.body as { suggestions: { ordinal: number }[]; apply?: boolean };
     expect(body.suggestions.map((x) => x.ordinal)).toEqual(confident.map((x) => x.ordinal));
     expect(body.apply).toBeUndefined();
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Переглянути невпевнені" })).toBeNull());
-    expect((await screen.findAllByText(/Мерчант 41/)).length).toBeGreaterThan(0);
+    // FR 11: the acceptance returns to the tab «Правила», not to the page of the suggestions.
+    await waitFor(() => expect(window.location.hash).toBe("#/money/transactions/rules"));
   });
 
   it("BUD-21@main-flows FR 10, AC17: «Пропустити правила» unticks the confident rules and opens the unsure step, where the flag «Розібрати й минулі транзакції без категорії» is on (AC17); one unsure rule ticked plus the confident ones are accepted together (AC11)", async () => {
@@ -581,11 +586,59 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(plain(bar().textContent)).toContain("Впевнених 2 + позначено 1 з 1");
     expect(await screen.findByText(/які підійшли б під позначені правила, немає/)).toBeTruthy();
     fireEvent.click(acceptButton());
-    await screen.findByText(/Створено правил: 3/);
+    await screen.findByText(/Прийнято правил: 3\./);
     const sent = a.of("POST", `/v1/category-rule-derivations/${RUN}/accept`)[0]!.body as {
       suggestions: { ordinal: number }[];
     };
     expect(sent.suggestions.map((x) => x.ordinal)).toEqual([1, 2, 3]);
+  });
+
+  const accept37 = (hash: string) => {
+    const a = fake({
+      ...serve(Array.from({ length: 37 }, (_, i) => suggestion(i + 1))),
+      [MATCHES]: { status: 200, body: { count: 62, withoutCategory: 113, transfers: 0, truncated: false } },
+      [ACCEPT]: { status: 201, body: accepted(37, { run: run({ changed: 62 }) }) },
+      [`POST /v1/category-rule-acceptances/${ACCEPTANCE}/undo`]: {
+        status: 200,
+        body: { derivationId: RUN, batchId: BATCH, rulesRemoved: 37, run: null },
+      },
+    });
+    open(a, hash);
+    return a;
+  };
+
+  it("BUD-21@main-flows FR 10, FR 11, AC13: opened from «Готово» of an import, the acceptance returns to «Готово» with the toast «37 правил і 62 транзакції» and «Відмінити»", async () => {
+    const a = accept37(`${PATH}?from=${BATCH}`);
+    await ready();
+    await findRow("Мерчант 1");
+    expect(plain(bar().textContent)).toContain("Позначено 37 з 37");
+    await screen.findByText(/прийняті правила підходять до 62 з них/);
+    fireEvent.click(acceptButton());
+    expect(
+      await screen.findByText(
+        `Прийнято правил: 37. Категорію отримали транзакції: 62. Пропущено через ручні зміни: 5. Скасувати можна до ${UNTIL}`,
+      ),
+    ).toBeTruthy();
+    expect(window.location.hash).toBe(`#/import/${BATCH}/result`);
+    expect(screen.getByRole("button", { name: "Відмінити" })).toBeTruthy();
+    expect(a.of("POST", `/v1/category-rule-derivations/${RUN}/accept`)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Відмінити" }));
+    expect(await screen.findByText("Прийняття відмінено, правил прибрано: 37.")).toBeTruthy();
+  });
+
+  it("BUD-21@main-flows FR 11, AC14: opened by «Навчити з історії» on the tab «Правила», the acceptance returns to the tab «Правила» with the same toast", async () => {
+    accept37(PATH);
+    await ready();
+    await findRow("Мерчант 1");
+    await screen.findByText(/прийняті правила підходять до 62 з них/);
+    fireEvent.click(acceptButton());
+    expect(
+      await screen.findByText(
+        `Прийнято правил: 37. Категорію отримали транзакції: 62. Пропущено через ручні зміни: 5. Скасувати можна до ${UNTIL}`,
+      ),
+    ).toBeTruthy();
+    expect(window.location.hash).toBe("#/money/transactions/rules");
+    expect(screen.getByRole("button", { name: "Відмінити" })).toBeTruthy();
   });
 
   it("BUD-21@PoC AC 44: a suggestion of a file with an MCC column shows «MCC 4900 — 12 рядків» among its evidence; without the column no such line (evidence part)", async () => {
@@ -608,12 +661,9 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
       ...serve([suggestion(1), suggestion(2, { action: "transfer", categoryId: TRANSFER, conflict: null })]),
       [MATCHES]: { status: 200, body: { count: 180, withoutCategory: 200, transfers: 4, truncated: false } },
       [ACCEPT]: { status: 201, body: accepted(2, { transfers: 4, run: run() }) },
-      [`POST /v1/category-rule-runs/${APPLY}/undo`]: {
+      [`POST /v1/category-rule-acceptances/${ACCEPTANCE}/undo`]: {
         status: 200,
-        body: run({
-          status: "undone",
-          undo: { available: false, until: null, restored: 175, notRestored: 0 },
-        }),
+        body: { derivationId: RUN, batchId: BATCH, rulesRemoved: 2, run: null },
       },
       [`GET /v1/category-rule-runs/${APPLY}`]: { status: 200, body: run() },
     });
@@ -622,20 +672,18 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(plain(bar().textContent)).toContain("Позначено 2 з 2");
     await screen.findByText(/прийняті правила підходять до 180 з них/);
     fireEvent.click(acceptButton());
+    // AC25: the toast says how many a manual edit kept out, the transfers left alone and until when it can be undone.
     const notice = await screen.findByText(
-      "Створено правил: 2. Категорії отримали 175 транзакцій, пропущено через ручні зміни: 5.",
+      `Прийнято правил: 2. Категорію отримали транзакції: 175. Пропущено через ручні зміни: 5. Пропущено через правила «Переказ»: 4. Скасувати можна до ${UNTIL}`,
     );
+    expect(notice).toBeTruthy();
     expect(
       (a.of("POST", `/v1/category-rule-derivations/${RUN}/accept`)[0]!.body as { apply?: boolean }).apply,
     ).toBe(true);
-    const card = notice.closest("section")!;
-    expect(within(card).getByText("Пропущено через правила «Переказ»: 4.")).toBeTruthy();
-    expect(
-      within(card).getByText(`Скасувати можна до ${plain(formatDate("uk", "2026-12-04"))}`),
-    ).toBeTruthy();
-    fireEvent.click(within(card).getByRole("button", { name: "Скасувати застосування" }));
-    expect(await screen.findByText(/Запуск відмінено: відновлено 175/)).toBeTruthy();
-    expect(a.of("POST", `/v1/category-rule-runs/${APPLY}/undo`)).toHaveLength(1);
+    // FR 11: «Відмінити» undoes the whole acceptance (its rules and its run) in one request.
+    fireEvent.click(screen.getByRole("button", { name: "Відмінити" }));
+    expect(await screen.findByText("Прийняття відмінено, правил прибрано: 2.")).toBeTruthy();
+    expect(a.of("POST", `/v1/category-rule-acceptances/${ACCEPTANCE}/undo`)).toHaveLength(1);
   });
 
   it("BUD-21@PoC FR 22 (progress): a run over more than 500 transactions shows «Застосовуємо правила до наявних транзакцій · X з N» until it ends", async () => {
@@ -660,7 +708,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(
       (await screen.findAllByText("Застосовуємо правила до наявних транзакцій · 420 з 900")).length,
     ).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: "Скасувати застосування" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Відмінити" })).toBeNull();
   });
 
   it("BUD-21@PoC FR 22 (refusals): a deleted category, a changed list, the rule limit and a failure each say so, nothing is created", async () => {

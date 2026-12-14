@@ -57,6 +57,7 @@ const SIDE = {
   accounts: { keep: [], remove: [] },
   categories: { keep: [], remove: [] },
   groups: { keep: [], remove: [] },
+  wallets: { keep: [], remove: [] },
 };
 const rollbackReply = (over: Record<string, unknown> = {}): Reply => ({
   status: 200,
@@ -385,6 +386,7 @@ describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the imp
               accounts: { keep: [], remove: [A1, A2] },
               categories: { keep: [], remove: ["c1"] },
               groups: { keep: [], remove: [G1] },
+              wallets: { keep: [], remove: [] },
             },
             all: SIDE,
           },
@@ -410,6 +412,7 @@ describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the imp
               accounts: { keep: [{ id: A3, reasons: ["changed", "rule"] }], remove: [A1] },
               categories: { keep: [{ id: "c2", reasons: ["budget"] }], remove: ["c1"] },
               groups: { keep: [], remove: [G1] },
+              wallets: { keep: [], remove: [] },
             },
             all: SIDE,
           },
@@ -436,6 +439,34 @@ describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the imp
     fireEvent.click(within(dialog).getByRole("button", { name: "Не скасовувати" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls.filter((c) => c.method === "POST" && c.path.endsWith("/rollback"))).toHaveLength(0);
+  });
+
+  it("IMP-16@main-flows FR 6 (#1782): the dialog lists the currencies the import added to existing accounts — the empty one under «Що зникне», the one with another record under «Що лишиться» with the reason", async () => {
+    const { client } = api({
+      [`GET /v1/import/batches/${BATCH}/rollback`]: () =>
+        rollbackReply({
+          removal: {
+            keepChanged: {
+              ...SIDE,
+              wallets: {
+                remove: [{ accountId: A1, currency: "GBP" }],
+                keep: [{ accountId: A1, currency: "USD", reasons: ["elsewhere"] }],
+              },
+            },
+            all: SIDE,
+          },
+        }),
+    });
+    renderAt(at, client);
+    await shown();
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
+    const dialog = await screen.findByRole("dialog");
+    const vanishBlock = (await within(dialog).findByRole("heading", { name: "Що зникне" })).closest(
+      "section",
+    )!;
+    expect(plain(vanishBlock.textContent)).toContain("Валют, доданих імпортом до наявних рахунків: 1");
+    const keepBlock = within(dialog).getByRole("heading", { name: "Що лишиться" }).closest("section")!;
+    expect(plain(keepBlock.textContent)).toContain("Вжитих доданих валют: 1 (");
   });
 
   it("IMP-16@main-flows FR 6: with «Залишити змінені вручну» off the dialog lists what that mode removes", async () => {
@@ -601,5 +632,72 @@ describe("IMP-08@main-flows AC 17 — the step «Готово» from the keyboar
     expect(document.activeElement).toBe(action);
     await user.keyboard("{Enter}");
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions/pairs"));
+  });
+});
+
+describe("BUD-21@main-flows FR 8, FR 11: «Правила з історії» in «Лишилось вирішити»", () => {
+  const DERIVATIONS = "GET /v1/category-rule-derivations";
+  const derivations =
+    (pending: number, batchId = BATCH) =>
+    () => ({
+      status: 200,
+      body: {
+        items: [
+          {
+            derivation: {
+              id: "00000000-0000-4000-8000-0000000000d1",
+              batchId,
+              status: "completed",
+              background: false,
+              count: 600,
+              processed: 600,
+              createdAt: "2026-11-02T11:00:00Z",
+              endedAt: "2026-11-02T11:01:00Z",
+            },
+            pending,
+          },
+        ],
+        nextCursor: null,
+        pending,
+      },
+    });
+
+  it("BUD-21@main-flows FR 8, AC10: the first item is «Правила з історії» with the number of rules the learning gave; «Навчити з історії» opens the page of rules with this import as the way back", async () => {
+    const { client } = api({ [DERIVATIONS]: derivations(50) });
+    renderAt(at, client);
+    await shown();
+    const item = await within(list()).findByText("Правила з вашої історії: 50");
+    const rows = within(list()).getAllByRole("listitem");
+    expect(rows[0]!.contains(item)).toBe(true);
+    expect(plain(rows[0]!.textContent)).toContain("50 правил");
+    fireEvent.click(
+      within(list()).getByRole("button", { name: "Навчити з історії: Правила з вашої історії: 50" }),
+    );
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/money/transactions/rules/suggestions?from=${BATCH}`),
+    );
+  });
+
+  it("BUD-21@main-flows FR 11, AC13: after the rules are accepted «Готово» shows the item as done — «Змінити», not gone — and the number is read again when «Відмінити» brings the rules back", async () => {
+    let pending = 0;
+    const { client } = api({ [DERIVATIONS]: () => derivations(pending)() });
+    renderAt(at, client);
+    await shown();
+    const done = await within(list()).findByText(/Правила з вашої історії/);
+    expect(within(list()).getByRole("button", { name: /^Змінити: Правила з вашої історії/ })).toBeTruthy();
+    expect(done.closest("li")!.getAttribute("data-state") ?? "").not.toBe("pending");
+    pending = 37;
+    act(() => void window.dispatchEvent(new Event("ws:rules-changed")));
+    expect(await within(list()).findByText("Правила з вашої історії: 37")).toBeTruthy();
+  });
+
+  it("BUD-21@main-flows FR 8: an import without a finished learning has no such item", async () => {
+    const { client } = api({
+      [DERIVATIONS]: () => ({ status: 200, body: { items: [], nextCursor: null, pending: 0 } }),
+    });
+    renderAt(at, client);
+    await shown();
+    await within(list()).findByText("Сумнівні злиття з випискою");
+    expect(within(list()).queryByText(/Правила з вашої історії/)).toBeNull();
   });
 });
