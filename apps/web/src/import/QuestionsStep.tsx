@@ -18,7 +18,6 @@ import {
   Skeleton,
   Stepper,
   WizardBar,
-  buildStepRow,
 } from "@willowsum/ui";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { importPath, rulesPath } from "../routing/routes.ts";
@@ -36,6 +35,7 @@ import {
 } from "./questionsModel.ts";
 import type { DecisionInput } from "./reviewApi.ts";
 import { useQuestionsStep } from "./useQuestionsStep.ts";
+import { neighbour, stepHref, stepperState, stepRow, useHasCategories } from "./useStepRow.ts";
 import "./import.css";
 
 type T = (key: MessageKey, params?: Record<string, string | number>) => string;
@@ -66,33 +66,19 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   const [opened, setOpened] = useState(0);
   const [done, setDone] = useState<{ changed: number; added: number; removed: number } | null>(null);
 
-  const row = buildStepRow([
-    { id: "files", label: t("import.step.files"), exists: true },
-    { id: "accounts", label: t("import.step.accounts"), exists: true },
-    { id: "categories", label: t("import.step.categories"), exists: false },
-    { id: "review", label: t("import.step.review"), exists: true },
-    { id: "result", label: t("import.step.result"), exists: true },
-  ]);
+  const row = stepRow(t, useHasCategories(batchId));
   const head = (
     <Stepper
       size="page"
-      steps={row.map((r) => ({
-        label: r.label,
-        state:
-          r.id === "review"
-            ? ("current" as const)
-            : r.id === "result"
-              ? ("unavailable" as const)
-              : ("done" as const),
-      }))}
+      steps={stepperState(row, "review")}
       label={t("import.steps.label")}
       onSelect={(i) => {
-        if (i === 0) window.location.assign(hrefFor(importPath(batchId)));
-        if (i === 1) window.location.assign(hrefFor(importPath(batchId, "accounts")));
+        const r = row[i];
+        if (r && r.id !== "review" && r.id !== "result") window.location.assign(stepHref(batchId, r.id));
       }}
     />
   );
-  const back = () => window.location.assign(hrefFor(importPath(batchId, "accounts")));
+  const back = () => window.location.assign(stepHref(batchId, neighbour(row, "review", -1) ?? "accounts"));
 
   if (view.kind === "loading")
     return (

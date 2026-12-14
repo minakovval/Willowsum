@@ -3,6 +3,7 @@ import { useT } from "@willowsum/i18n";
 import { FocusShell } from "@willowsum/ui";
 import { rememberStep } from "../import/draft.ts";
 import { AccountsStep } from "../import/AccountsStep.tsx";
+import { CategoriesStep } from "../import/CategoriesStep.tsx";
 import { FilesStep } from "../import/FilesStep.tsx";
 import { RulesEditor } from "../importRules/RulesEditor.tsx";
 import { ResultStep } from "../import/ResultStep.tsx";
@@ -68,6 +69,9 @@ export function ImportWizardPage({
         <FilesStep batchId={batchId} onClose={leave} />
       ) : step === "accounts" && batchId ? (
         <AccountsStep batchId={batchId} />
+      ) : step === "categories" && batchId ? (
+        // IMP-08@main-flows FR 9–11 (G15): `/import/<batch>/categories`, only for a file with the user's category column.
+        <CategoriesStep batchId={batchId} />
       ) : step === "rules" && batchId && fileId ? (
         // S-172 «Правила розбору» (IMP-09@PoC, row 141): `/import/<batch>/rules/<file>[/<template>]`, from «Виправити правила».
         <RulesEditor
