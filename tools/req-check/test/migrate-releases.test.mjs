@@ -342,3 +342,62 @@ test('migrate-releases: an item entry of a slice that is not in «slices» is ac
   const r = run(root, { ...MAP, items: { 'BUD-91@v1 FR 1': 'cloud', 'BUD-91@v1 AC 2': 'family' } }); // req-check-ignore-mention
   assert.equal(r.code, 0, r.err);
 });
+
+const ACC_FILES = {
+  'docs/requirements/acc/ACC-90.md': [
+    '# ACC-90 · Друга синтетична вимога',
+    '',
+    '**Реліз:** PoC (основа); MVP (решта) · **Пріоритет:** M',
+    '',
+    '## Джерело зрізів',
+    '',
+    '[лише PoC] **Реліз:** PoC · **Пріоритет:** M',
+    '[MVP] **Реліз:** MVP · **Пріоритет:** M',
+    '',
+    '- [MVP] Залежить від: BUD-90@MVP',
+    '',
+  ].join('\n'),
+  'docs/requirements/acc/ACC-90.poc.md': '# ACC-90\n\n**Реліз:** PoC · **Пріоритет:** M\n',
+  'docs/requirements/acc/ACC-90.mvp.md': '# ACC-90\n\n**Реліз:** MVP · **Пріоритет:** M\n',
+  'apps/web/src/acc.test.ts': 'it("ACC-90@MVP AC1: x and BUD-90@MVP EC1", () => {});\n',
+};
+const ACC_MAP = { slices: { ...MAP.slices, 'ACC-90@MVP': 'family' }, rules: MAP.rules };
+
+test('migrate-releases: --modules migrates only the listed modules; every other file stays byte-identical', () => {
+  const root = makeTree({ ...TREE, ...ACC_FILES });
+  const before = snapshot(root);
+  const r = run(root, ACC_MAP, '--modules', 'ACC', '--write');
+  assert.equal(r.code, 0, r.err);
+  const after = snapshot(root);
+  assert.ok('docs/requirements/acc/ACC-90.family.md' in after && !('docs/requirements/acc/ACC-90.mvp.md' in after), 'the ACC slice is renamed');
+  assert.ok('docs/requirements/acc/ACC-90.poc.md' in after, 'the ACC PoC slice keeps its key');
+  assert.match(after['docs/requirements/acc/ACC-90.md'], /^\*\*Реліз:\*\* poc \(основа\); family \(решта\)/m);
+  assert.match(after['docs/requirements/acc/ACC-90.md'], /- \[family\] Залежить від: BUD-90@MVP/, 'a reference to another module is not rewritten');
+  assert.equal(after['apps/web/src/acc.test.ts'], 'it("ACC-90@family AC1: x and BUD-90@MVP EC1", () => {});\n');
+  for (const f of Object.keys(before)) {
+    if (f.startsWith('docs/requirements/acc/') || f === 'apps/web/src/acc.test.ts') continue;
+    assert.equal(after[f], before[f], `${f} unchanged`);
+  }
+  for (const f of Object.keys(after)) if (!(f in before)) assert.ok(f.startsWith('docs/requirements/acc/'), `${f} is a new file of the module`);
+});
+
+test('migrate-releases: a reference to a migrated module slice is rewritten in other modules; without --modules both modules migrate', () => {
+  const files = { ...TREE, ...ACC_FILES, 'docs/requirements/bud/BUD-91.md': `${TREE['docs/requirements/bud/BUD-91.md']}- Залежить від: ACC-90@MVP\n` };
+  const scopedRoot = makeTree(files);
+  assert.equal(run(scopedRoot, ACC_MAP, '--modules', 'acc', '--write').code, 0);
+  assert.match(read(scopedRoot, 'docs/requirements/bud/BUD-91.md'), /ACC-90@family/);
+  assert.match(read(scopedRoot, 'docs/requirements/bud/BUD-91.md'), /\[лише PoC\]/, 'BUD-91 tags stay old');
+
+  const fullRoot = makeTree(files);
+  assert.equal(run(fullRoot, ACC_MAP, '--write').code, 0);
+  const full = snapshot(fullRoot);
+  assert.ok('docs/requirements/bud/BUD-90.family.md' in full && 'docs/requirements/acc/ACC-90.family.md' in full);
+  assert.match(full['docs/requirements/00-general.md'], /release-table:begin/);
+});
+
+test('migrate-releases: --modules without a value exits with code 2', () => {
+  const root = makeTree();
+  const r = run(root, MAP, '--modules');
+  assert.equal(r.code, 2);
+  assert.match(r.err, /--modules needs module prefixes/);
+});

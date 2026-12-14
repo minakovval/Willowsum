@@ -28,7 +28,7 @@
 - [лише v1-mobile] Розширює: VLT-01@MVP
 - [лише v1-mobile] Залежить від: ACC-03@v1-mobile, ACC-08@v1-mobile, ACC-09@MVP, DOC-01@v1-mobile, INS-01@MVP, SUB-01@v1-mobile, VLT-04@v1-mobile
 - [v1] Розширює: VLT-01@v1-mobile
-- [v1] Залежить від: ACC-03@v1-mobile, ACC-08@v1, ACC-09@v1, DOC-01@v1, INS-01@MVP, SUB-01@v1, SUB-07@v1, VLT-04@v1-mobile
+- [v1] Залежить від: ACC-03@v1-mobile, ACC-08@v1-mobile, ACC-09@v1, DOC-01@v1, INS-01@MVP, SUB-01@v1, SUB-07@v1, VLT-04@v1-mobile
 - Дизайн: S-109, S-220
 - [MVP–v1-mobile] Спільні правила: П-5, П-6, П-10, NFR-01, NFR-02
 - [лише MVP] Сценарії: UC-VLT-01, UC-VLT-02, UC-VLT-03, UC-VLT-09, UC-VLT-10, UC-VLT-11, UC-VLT-14, UC-VLT-16, UC-VLT-34
