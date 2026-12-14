@@ -87,6 +87,33 @@ export interface DerivedSuggestion {
   readonly mcc: { readonly code: string; readonly rows: number } | null;
   /** FR 14: the rows that match but have another category — «винятки у файлі», by date. */
   readonly exceptions: readonly number[];
+  /**
+   * BUD-21@main-flows FR 7: the total amount of the matching rows (the unsigned amounts, as the amount conditions read
+   * them), one entry per currency, ordered by currency code; a row without a currency is in none.
+   */
+  readonly totals: readonly SuggestionTotal[];
+}
+
+/** One currency's share of the total of FR 7: `amount` is a decimal string in the currency's minor units. */
+export interface SuggestionTotal {
+  readonly currency: string;
+  readonly amount: string;
+}
+
+/** FR 7: the total of `rows` per currency (Decimal, never a float), the currencies in code order. */
+export function totalsOf(
+  rows: readonly { readonly unsigned: Decimal; readonly currencyCode: string | null }[],
+): SuggestionTotal[] {
+  const sums = new Map<string, Decimal>();
+  for (const r of rows)
+    if (r.currencyCode !== null)
+      sums.set(r.currencyCode, (sums.get(r.currencyCode) ?? new Decimal("0")).plus(r.unsigned));
+  return [...sums]
+    .sort((a, b) => byCodePoints(a[0], b[0]))
+    .map(([currency, sum]) => ({
+      currency,
+      amount: sum.toFixed(Math.max(currencyInfo(currency).minorUnits, sum.decimalPlaces())),
+    }));
 }
 
 /** The candidate's verdict of FR 13. */
@@ -241,6 +268,7 @@ function suggestionOf(
     mcc: topMcc(agreeing),
     rows: agreeing.map((r) => r.row),
     exceptions: score.window.filter((r) => r.categoryId !== score.categoryId).map((r) => r.row),
+    totals: totalsOf(score.window),
   };
 }
 

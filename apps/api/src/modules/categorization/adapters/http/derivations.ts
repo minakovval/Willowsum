@@ -18,6 +18,7 @@ import {
   RunRunning,
   shownSuggestions,
   startDerivation,
+  undoAcceptance,
   withTransferCategory,
   type AcceptItem,
   type AcceptResult,
@@ -35,10 +36,13 @@ import {
   HISTORY_SPLIT_MIN_ROWS,
   ruleConditions,
   RULES_MAX,
+  RUN_UNDO_MS,
 } from "../../domain/index.ts";
+import { acceptancesTx } from "../db/acceptances.ts";
 import { derivationsTx } from "../db/derivations.ts";
 import { rulesTx } from "../db/rules.ts";
 import { runsTx } from "../db/runs.ts";
+import { categorizationTx } from "../db/store.ts";
 import { conditionsIn, matcherFields, tagsSchema } from "./rules.ts";
 import { foreground, report, reportSchema } from "./runs.ts";
 import { categorizationServices, rulesAuditNow } from "./services.ts";
@@ -135,6 +139,8 @@ const suggestionSchema = z.object({
   mcc: z.object({ code: z.string(), rows: z.number().int() }).nullable(),
   /** FR 14: «винятки у файлі» — matching rows of another category (the first 100); nothing needs correcting. */
   exceptions: z.object({ items: z.array(fileRowSchema), count: z.number().int() }),
+  /** BUD-21@main-flows FR 7: the total amount of the matching transactions, one entry per currency (decimal strings). */
+  totals: z.array(z.object({ currency: z.string(), amount: z.string() })),
   /** FR 19, AC21 (row 237): how many existing transactions of the space its conditions match. */
   existing: z.number().int(),
   /**
@@ -279,6 +285,7 @@ function presentSuggestion(
           : [];
       }),
     },
+    totals: s.totals.map((t) => ({ ...t })),
     existing,
     conflict: s.conflict === null ? null : { ruleId: s.conflict.id, position: s.conflict.position },
     selected: s.selected,
@@ -597,6 +604,13 @@ async function acceptance(
   return result.rules;
 }
 
+/** BUD-21@main-flows FR 12: which of these transactions already have a category (file, hand or rule). */
+const withCategoryOf = (ctx: ProtectedContext, householdId: string) => (ids: readonly string[]) =>
+  ctx.inHousehold(async (q) => {
+    const rows = await categorizationTx(q).read(householdId, ids);
+    return new Set([...rows].filter(([, row]) => row.categoryId !== null).map(([id]) => id));
+  });
+
 const derivationParams = z.object({ derivationId: z.uuid() });
 
 export const matchHistorySuggestionsRoute = defineRoute({
@@ -618,8 +632,10 @@ export const matchHistorySuggestionsRoute = defineRoute({
     status: 200,
     description: "N, and the transactions a rule «Переказ» would leave as they are",
     schema: z.object({
-      /** The existing transactions the accepted rules would apply to (the manual ones are skipped then). */
+      /** BUD-21@main-flows FR 12: the existing transactions without a category the accepted rules would give one. */
       count: z.number().int(),
+      /** FR 12: the eligible transactions without a category (the flag's «скільки без категорії»). */
+      withoutCategory: z.number().int(),
       /** Lead decision (row 237): matched first by a rule «категорія „Переказ“» — left as they are. */
       transfers: z.number().int(),
       truncated: z.boolean(),
@@ -630,8 +646,19 @@ export const matchHistorySuggestionsRoute = defineRoute({
     const found = await loaded(ctx, params.derivationId);
     const householdId = ctx.principal.householdId;
     const rules = await acceptance(found, householdId, accepting(body.suggestions));
-    const plan = await acceptancePlan(found.rules, householdId, rules, found.services.scanMax);
-    return { count: plan.transactionIds.length, transfers: plan.transfers, truncated: plan.truncated };
+    const plan = await acceptancePlan(
+      found.rules,
+      householdId,
+      rules,
+      withCategoryOf(ctx, householdId),
+      found.services.scanMax,
+    );
+    return {
+      count: plan.transactionIds.length,
+      withoutCategory: plan.withoutCategory,
+      transfers: plan.transfers,
+      truncated: plan.truncated,
+    };
   },
 });
 
@@ -665,6 +692,16 @@ export const acceptHistorySuggestionsRoute = defineRoute({
       "The rules written, the tags created and the run of «Застосувати до наявних» (null without it)",
     schema: z.object({
       rules: z.array(z.object({ id: z.uuid(), position: z.number().int() })),
+      /** BUD-21@main-flows FR 11: the acceptance's id — «Відмінити» of the toast (`undoCategoryRuleAcceptance`). */
+      acceptanceId: z.uuid(),
+      /** FR 11: the toast's numbers. */
+      summary: z.object({
+        rules: z.number().int(),
+        /** The transactions given a category: the run's `changed` once it has ended, else the planned count. */
+        categorized: z.number().int(),
+      }),
+      /** FR 11, FR 12: «Відмінити» for 7 days after the acceptance. */
+      undoUntil: z.iso.datetime(),
       tagsCreated: z.number().int(),
       /** Lead decision (row 237): existing transactions matched first by a rule «Переказ» — left as they are. */
       transfers: z.number().int(),
@@ -679,20 +716,33 @@ export const acceptHistorySuggestionsRoute = defineRoute({
     const actorAccountId = ctx.principal.userId;
     const rules = await acceptance(found, householdId, accepting(body.suggestions));
     const plan = body.apply
-      ? await acceptancePlan(found.rules, householdId, rules, found.services.scanMax)
+      ? await acceptancePlan(
+          found.rules,
+          householdId,
+          rules,
+          withCategoryOf(ctx, householdId),
+          found.services.scanMax,
+        )
       : null;
+    const acceptanceId = randomUUID();
     let result: AcceptResult;
     try {
       result = await ctx.inHousehold((q) =>
-        acceptSuggestions(rulesTx(q), runsTx(q), {
-          householdId,
-          actorAccountId,
-          derivationId: found.run.id,
-          rules,
-          plan,
-          runId: randomUUID(),
-          now: found.services.clock.now(),
-        }),
+        acceptSuggestions(
+          rulesTx(q),
+          runsTx(q),
+          {
+            householdId,
+            actorAccountId,
+            derivationId: found.run.id,
+            rules,
+            plan,
+            runId: randomUUID(),
+            acceptanceId,
+            now: found.services.clock.now(),
+          },
+          acceptancesTx(q),
+        ),
       );
     } catch (error) {
       if (!(error instanceof RunRunning)) throw error;
@@ -722,6 +772,12 @@ export const acceptHistorySuggestionsRoute = defineRoute({
     }
     return {
       rules: result.rules.map((r) => ({ id: r.id, position: r.position })),
+      acceptanceId,
+      summary: {
+        rules: result.rules.length,
+        categorized: run === null ? 0 : run.status === "completed" ? run.changed : run.count,
+      },
+      undoUntil: new Date(found.services.clock.now() + RUN_UNDO_MS).toISOString(),
       tagsCreated,
       transfers: plan?.transfers ?? 0,
       run,
@@ -769,6 +825,66 @@ export const rejectHistorySuggestionRoute = defineRoute({
   },
 });
 
+export const undoHistoryAcceptanceRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/category-rule-acceptances/{acceptanceId}/undo",
+  operationId: "undoCategoryRuleAcceptance",
+  summary:
+    "«Відмінити» of the toast after accepting rules «з історії»: the accepted rules are taken back and the transactions the acceptance categorized get their earlier values (those changed since stay); within 7 days, once (BUD-21@main-flows FR 11, FR 12)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  bodyLimitBytes: 1024,
+  problems: ["RULE_RUN_RUNNING", "RULE_RUN_UNDO_EXPIRED", "RULE_RUN_UNDONE"],
+  request: { params: z.object({ acceptanceId: z.uuid() }), body: z.strictObject({}) },
+  response: {
+    status: 200,
+    description:
+      "The rules are gone; `batchId` — the history file whose «Готово» the page returns to (null: the file is gone); `run` — the undo of the run, when the acceptance applied the rules",
+    schema: z.object({
+      derivationId: z.uuid(),
+      batchId: z.uuid().nullable(),
+      rulesRemoved: z.number().int(),
+      run: reportSchema.nullable(),
+    }),
+  },
+  handler: async ({ params }, ctx) => {
+    if (ctx.principal.scoped) throw new ApiProblem("NOT_FOUND");
+    await rulesOn(ctx);
+    const services = categorizationServices(ctx);
+    const householdId = ctx.principal.householdId;
+    const result = await ctx.inHousehold((q) =>
+      undoAcceptance(acceptancesTx(q), rulesTx(q), runsTx(q), {
+        householdId,
+        actorAccountId: ctx.principal.userId,
+        acceptanceId: params.acceptanceId,
+        now: services.clock.now(),
+      }),
+    );
+    if (result.kind !== "ok")
+      throw new ApiProblem(
+        {
+          "not-found": "NOT_FOUND",
+          running: "RULE_RUN_RUNNING",
+          expired: "RULE_RUN_UNDO_EXPIRED",
+          undone: "RULE_RUN_UNDONE",
+        }[result.kind] as "NOT_FOUND",
+      );
+    for (const entry of result.audit) await rulesAuditNow(services.rulesAudit, householdId, entry);
+    let run = null;
+    if (result.runId !== null) {
+      await foreground(ctx, result.runId);
+      run = await report(ctx, result.runId);
+    }
+    const derivation = await ctx.inHousehold((q) => derivationsTx(q).run(householdId, result.derivationId));
+    return {
+      derivationId: result.derivationId,
+      batchId: derivation?.batchId ?? null,
+      rulesRemoved: result.rulesRemoved,
+      run,
+    };
+  },
+});
+
 export const derivationsRoutes = [
   startHistoryDerivationRoute,
   listHistoryDerivationsRoute,
@@ -776,4 +892,5 @@ export const derivationsRoutes = [
   matchHistorySuggestionsRoute,
   acceptHistorySuggestionsRoute,
   rejectHistorySuggestionRoute,
+  undoHistoryAcceptanceRoute,
 ];

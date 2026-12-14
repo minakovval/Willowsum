@@ -757,6 +757,23 @@ export type paths = {
         patch: operations["renameCategoryGroup"];
         trace?: never;
     };
+    "/v1/category-rule-acceptances/{acceptanceId}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** «Відмінити» of the toast after accepting rules «з історії»: the accepted rules are taken back and the transactions the acceptance categorized get their earlier values (those changed since stay); within 7 days, once (BUD-21@main-flows FR 11, FR 12) */
+        post: operations["undoCategoryRuleAcceptance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/category-rule-bulk-runs/{runId}": {
         parameters: {
             query?: never;
@@ -12729,6 +12746,149 @@ export interface operations {
             };
         };
     };
+    undoCategoryRuleAcceptance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                acceptanceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The rules are gone; `batchId` — the history file whose «Готово» the page returns to (null: the file is gone); `run` — the undo of the run, when the acceptance applied the rules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        batchId: string | null;
+                        /** Format: uuid */
+                        derivationId: string;
+                        rulesRemoved: number;
+                        run: {
+                            background: boolean;
+                            changed: number;
+                            count: number;
+                            /** Format: date-time */
+                            createdAt: string;
+                            derivationId: string | null;
+                            endedAt: string | null;
+                            /** Format: uuid */
+                            id: string;
+                            processed: number;
+                            /** Format: uuid */
+                            ruleId: string;
+                            skipped: {
+                                file: number;
+                                manual: number;
+                                unavailable: number;
+                                unchanged: number;
+                            };
+                            /** @enum {string} */
+                            status: "running" | "completed" | "undoing" | "undone";
+                            truncated: boolean;
+                            undo: {
+                                available: boolean;
+                                notRestored: number;
+                                restored: number;
+                                until: string | null;
+                            };
+                        } | null;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN), or the request comes from a page of another site (ORIGIN_NOT_ALLOWED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Another run of a category rule is still running (RULE_RUN_RUNNING); The time to undo this run is over (RULE_RUN_UNDO_EXPIRED); This run was undone already (RULE_RUN_UNDONE) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     getCategoryRuleBulkRun: {
         parameters: {
             query?: never;
@@ -13360,6 +13520,10 @@ export interface operations {
                             selected: boolean;
                             since: string | null;
                             tags: string[];
+                            totals: {
+                                amount: string;
+                                currency: string;
+                            }[];
                         }[];
                     };
                 };
@@ -13516,6 +13680,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** Format: uuid */
+                        acceptanceId: string;
                         rules: {
                             /** Format: uuid */
                             id: string;
@@ -13550,8 +13716,14 @@ export interface operations {
                                 until: string | null;
                             };
                         } | null;
+                        summary: {
+                            categorized: number;
+                            rules: number;
+                        };
                         tagsCreated: number;
                         transfers: number;
+                        /** Format: date-time */
+                        undoUntil: string;
                     };
                 };
             };
@@ -13726,6 +13898,7 @@ export interface operations {
                         count: number;
                         transfers: number;
                         truncated: boolean;
+                        withoutCategory: number;
                     };
                 };
             };

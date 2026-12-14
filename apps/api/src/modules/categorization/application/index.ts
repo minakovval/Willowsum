@@ -116,6 +116,18 @@ export {
 } from "./derivations.ts";
 export { rejectionKey } from "./derivations.ts";
 export {
+  SPACE_HISTORY_PAGE,
+  spaceLearningRows,
+  withSpaceLearningSet,
+  type SpaceHistoryPorts,
+} from "./space-history.ts";
+export {
+  undoAcceptance,
+  type AcceptanceRow,
+  type AcceptancesTx,
+  type AcceptanceUndoResult,
+} from "./acceptance-undo.ts";
+export {
   acceptancePlan,
   acceptedRules,
   RunRunning,

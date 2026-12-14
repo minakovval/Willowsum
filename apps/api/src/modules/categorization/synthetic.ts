@@ -223,6 +223,24 @@ export const synthetic = [
     },
   }),
   defineSyntheticTable({
+    // BUD-21@main-flows FR 11: one recorded acceptance per space (no rules, no run).
+    table: "categorization.history_acceptances",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          id: key(household.id, "acceptance", i),
+          derivation_id: key(household.id, "derivation", 0),
+          actor_account_id: key(household.id, "actor", 0),
+          rule_ids: "{}",
+          run_id: null,
+          created_at: "2026-10-30T10:00:03Z",
+          undone_at: null,
+        };
+    },
+  }),
+  defineSyntheticTable({
     // BUD-21 e: one rejected suggestion per space — «Опис містить синтетика» → its second category.
     table: "categorization.history_rejections",
     perHousehold: 1,
