@@ -44,6 +44,7 @@ import {
   transactionsWithCategories,
   transferCategoryOf,
   ruleCount,
+  spaceHistoryIds,
   type HistoryPorts,
 } from "./adapters/index.ts";
 import {
@@ -54,6 +55,7 @@ import {
   categoriesInUse,
   countWithCategory,
   forgetGoneBatches,
+  withSpaceLearningSet,
   type HistoryRowsSource,
   type RuleDeps,
 } from "./application/index.ts";
@@ -89,6 +91,21 @@ export {
 };
 
 export type { HistoryRowsSource, HistorySourceRow } from "./application/index.ts";
+
+/**
+ * BUD-21@main-flows FR 4, FR 5: the derivation of rules learns from the whole space's history — the transactions with a
+ * category «з файлу» over the whole period — instead of one file. `source` still names the file the run belongs to;
+ * `db` is the categorization database, `inputs` module transactions' rule inputs (read only).
+ */
+export function createSpaceLearningSource(
+  source: HistoryRowsSource,
+  deps: { readonly db: ModuleDatabase; readonly inputs: Pick<TransactionRuleInputs, "inputs"> },
+): HistoryRowsSource {
+  return withSpaceLearningSet(source, {
+    fileCategorised: spaceHistoryIds(deps.db),
+    inputs: (householdId, ids) => deps.inputs.inputs(householdId, ids),
+  });
+}
 
 /** The derivation as module import-sessions' confirmation shows it (`GET /v1/category-rule-derivations/{id}`). */
 export interface HistoryDerivationStarted {

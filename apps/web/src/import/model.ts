@@ -168,11 +168,11 @@ export function rowsOf(s: Snapshot): FileRow[] {
 
 /**
  * IMP-08@main-flows FR 3, FR 5, IMP-15 FR 2: the file's accounts come from the file itself (a column, sheets, wide columns —
- * the parse lists two or more), so «Рахунки» decides them and «Файли» does not ask for one account.
+ * the parse lists one or more), so «Рахунки» decides them and «Файли» does not ask for one account.
  */
 function accountsFromFile(p: FileParse): boolean {
   const found = (p.checks as { accounts?: { accounts?: unknown } } | null | undefined)?.accounts?.accounts;
-  return Array.isArray(found) && found.length >= 2;
+  return Array.isArray(found) && found.length >= 1;
 }
 
 export interface Counts {

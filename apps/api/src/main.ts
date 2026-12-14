@@ -46,6 +46,7 @@ import {
   createCategorizationServices,
   createRefundCategories,
   createHistoryDerivations,
+  createSpaceLearningSource,
   createImportMerchants,
   createTransactionCategories,
 } from "./modules/categorization/index.ts";
@@ -368,11 +369,15 @@ if (identity) {
 }
 
 // BUD-21 c: a confirmed history file's rows (import-sessions) for the derivation of rules (categorization).
-const historyRows = createHistoryDerivationRows({
-  db: databases.for("import-sessions"),
-  keys: createSpaceKeys(databases.for("household"), audit, kms),
-  accounts: createAccountDirectory(databases.for("accounts")),
-});
+// BUD-21@main-flows FR 5: the rules learn from the whole space's history (the transactions «з файлу»), not one file.
+const historyRows = createSpaceLearningSource(
+  createHistoryDerivationRows({
+    db: databases.for("import-sessions"),
+    keys: createSpaceKeys(databases.for("household"), audit, kms),
+    accounts: createAccountDirectory(databases.for("accounts")),
+  }),
+  { db: databases.for("categorization"), inputs: createTransactionRuleInputs(databases.for("transactions")) },
+);
 
 // ARC-03@PoC FR 7, П-27: «сьогодні» of a space in its own time zone (module household) — the one `today(space)` of
 // transactions, recurring, goals, budget, accounts, cashflow and debt-payoff.

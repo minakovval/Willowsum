@@ -235,7 +235,7 @@ function fileAccountsOf(given: unknown): { readonly accounts: FileAccounts } | R
       rowCount: Number.isInteger(a.rowCount) && a.rowCount! >= 0 ? a.rowCount! : 0,
     });
   }
-  if (accounts.length < 2) return {};
+  if (accounts.length < 1) return {};
   return {
     accounts: {
       source: found.source!,
