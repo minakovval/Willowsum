@@ -8,14 +8,14 @@ import { RulesEditor } from "../importRules/RulesEditor.tsx";
 import { ResultStep } from "../import/ResultStep.tsx";
 import { QuestionsStep } from "../import/QuestionsStep.tsx";
 import { type ImportStep, importPath, TRANSACTIONS } from "../routing/routes.ts";
-import { hasEarlierPage } from "../routing/session.ts";
+import { pageBeforeWizard } from "../routing/session.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { EmptyState } from "./SectionPage.tsx";
 
 /**
- * The statement import wizard in focus mode (UX-09@PoC items 10, 14; IMP-08@PoC FR 1): no navigation; «×» goes back
- * by history to the page the user came from, or to «Гроші → Транзакції» when opened directly. Each step has its own
+ * The statement import wizard in focus mode (UX-09@PoC items 10, 14; IMP-08@PoC FR 1): no navigation; «×» goes
+ * to the page the user came from (never one step back), or to «Гроші → Транзакції» when opened directly. Each step has its own
  * address (`/import`, `/import/<batch>`, `/import/<batch>/review`, `/import/<batch>/result`). «Рахунок і файли» is
  * wave 2 row 136; «Перевірка розпізнавання» is row 137 (`ReviewStep`); «Результат» is row 138 (`ResultStep`).
  */
@@ -38,8 +38,8 @@ export function ImportWizardPage({
     if (batchId) rememberStep(batchId, step);
   }, [batchId, step]);
   const leave = useCallback(() => {
-    if (hasEarlierPage()) window.history.back();
-    else window.location.replace(hrefFor(TRANSACTIONS.path));
+    // IMP-08@main-flows FR 2: the page the wizard was opened from, not the previous step (#1727).
+    window.location.replace(hrefFor(pageBeforeWizard() ?? TRANSACTIONS.path));
   }, []);
   // UX-09@PoC AC6 (owner decision 2026-12-01): the steps are saved on the server as they go, so «×» asks «Зберегти зміни?»
   // only while the current step holds unsaved local changes (the rule editor's recipe). «Зберегти» starts that step's own
