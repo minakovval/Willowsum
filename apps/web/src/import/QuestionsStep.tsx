@@ -47,6 +47,24 @@ const questionsText = (t: T, locale: Locale, count: number): string => {
   return t(`importQ.count.${form}` as MessageKey, { count });
 };
 
+/**
+ * IMP-08@main-flows FR 16: a sentence with text from the file or an amount in it. The values of `isolated` are
+ * wrapped in `<bdi>`, so an Arabic or Hebrew text does not reorder the words and the numbers around it.
+ */
+const isolating = (
+  t: T,
+  key: MessageKey,
+  params: Record<string, string | number>,
+  isolated: readonly string[],
+): ReactNode => {
+  const marked: Record<string, string | number> = { ...params };
+  for (const name of isolated) marked[name] = `\u0000${name}\u0000`;
+  const parts = t(key, marked).split("\u0000");
+  return parts.map((part, i) =>
+    i % 2 === 1 ? <bdi key={i}>{String(params[part] ?? "")}</bdi> : part === "" ? null : part,
+  );
+};
+
 const FLAG_KNOWN = ["card-sign", "no-transactions"];
 
 /**
@@ -147,7 +165,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
         aria-label={t("importQ.openFile.of", { file })}
       />
     );
-    const frame = (title: string, text: ReactNode, body: ReactNode, extra?: ReactNode) => (
+    const frame = (title: ReactNode, text: ReactNode, body: ReactNode, extra?: ReactNode) => (
       <section
         key={q.id}
         className="ws-card imp-q"
@@ -193,13 +211,19 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     switch (q.kind) {
       case "account":
         return frame(
-          t("importQ.account.title", { file }),
+          isolating(t, "importQ.account.title", { file }, ["file"]),
           q.reasons.length > 0
-            ? q.reasons
-                .map((r) =>
-                  t(`importQ.account.${r.kind}` as MessageKey, { file: r.file, account: r.account }),
-                )
-                .join(" ")
+            ? q.reasons.map((r, i) => (
+                <span key={i}>
+                  {i > 0 ? " " : null}
+                  {isolating(
+                    t,
+                    `importQ.account.${r.kind}` as MessageKey,
+                    { file: r.file, account: r.account },
+                    ["file", "account"],
+                  )}
+                </span>
+              ))
             : t("importQ.account.text"),
           group(
             t("importQ.account.title", { file }),
@@ -230,15 +254,21 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       case "number": {
         const byDecimal = (d: Decimal) => q.sample.readings.find((r) => r.decimal === d);
         return frame(
-          t("importQ.number.title", { file }),
-          t("importQ.number.text", { cell: q.sample.cell, rows: rowsText(t, locale, q.rows) }),
+          isolating(t, "importQ.number.title", { file }, ["file"]),
+          isolating(t, "importQ.number.text", { cell: q.sample.cell, rows: rowsText(t, locale, q.rows) }, [
+            "cell",
+          ]),
           group(
             t("importQ.number.title", { file }),
             q.selected,
             q.sample.readings.map((r) => ({
               value: r.decimal,
               label: t(r.decimal === "," ? "importQ.number.comma" : "importQ.number.dot"),
-              note: `${q.sample.cell} → ${money(q.fileId, r.value)}`,
+              note: (
+                <>
+                  <bdi>{q.sample.cell}</bdi> → <bdi>{money(q.fileId, r.value)}</bdi>
+                </>
+              ),
               system: q.system === r.decimal,
             })),
             (v) => {
@@ -250,7 +280,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       }
       case "sign":
         return frame(
-          t("importQ.sign.title", { file }),
+          isolating(t, "importQ.sign.title", { file }, ["file"]),
           t("importQ.sign.text", { rows: rowsText(t, locale, q.rows) }),
           group(
             t("importQ.sign.title", { file }),
@@ -298,11 +328,16 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
             ? t("importQ.errors.titleDone", { rows: rowsText(t, locale, q.rows) })
             : t("importQ.errors.title", { rows: rowsText(t, locale, q.rows) }),
           ex
-            ? t("importQ.errors.example", {
-                row: ex.row,
-                text:
-                  [ex.text, ex.date ? formatDate(locale, ex.date) : null].filter(Boolean).join(", ") || "—",
-              })
+            ? isolating(
+                t,
+                "importQ.errors.example",
+                {
+                  row: ex.row,
+                  text:
+                    [ex.text, ex.date ? formatDate(locale, ex.date) : null].filter(Boolean).join(", ") || "—",
+                },
+                ["text"],
+              )
             : t("importQ.errors.text"),
           group(
             t("importQ.errors.title", { rows: rowsText(t, locale, q.rows) }),
@@ -321,7 +356,12 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       case "checksum":
         return frame(
           t("importReview.flag.checksum-mismatch.title"),
-          t("importReview.flag.checksum-mismatch.text", { difference: money(q.fileId, q.difference) }),
+          isolating(
+            t,
+            "importReview.flag.checksum-mismatch.text",
+            { difference: money(q.fileId, q.difference) },
+            ["difference"],
+          ),
           group(
             t("importReview.flag.checksum-mismatch.title"),
             q.selected,
@@ -408,7 +448,9 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
       <ul className="imp-q-files" aria-label={t("importQ.files.label")}>
         {view.files.map((f) => (
           <li key={f.fileId}>
-            <b>{f.name}</b>
+            <b>
+              <bdi>{f.name}</bdi>
+            </b>
             <Button
               label={t("reparse.open")}
               onClick={() => {
@@ -497,7 +539,7 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
 interface Option {
   readonly value: string;
   readonly label: string;
-  readonly note?: string;
+  readonly note?: ReactNode;
   readonly system?: boolean;
   readonly disabled?: boolean;
   readonly reason?: string;
