@@ -1,0 +1,216 @@
+import { useState } from "react";
+import { formatDate, formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
+import {
+  Badge,
+  Button,
+  EmptyState,
+  PillTabs,
+  Select,
+  Table,
+  type SelectOption,
+  type TableRow,
+} from "@willowsum/ui";
+import {
+  keepOf,
+  pillRows,
+  type Books,
+  type Choice,
+  type Group,
+  type Pill,
+  type ShownRow,
+  type Status,
+} from "./reimportModel.ts";
+
+/** The rows drawn at once: the screen is a check, and a table may hold thousands of rows. */
+export const SHOWN = 100;
+
+const GROUP_TONE = { changed: "attention", new: "positive", missing: "neutral", unchanged: "info" } as const;
+const GROUP_LABEL: Record<Group, MessageKey> = {
+  changed: "reimport.group.changed",
+  new: "reimport.group.new",
+  missing: "reimport.group.missing",
+  unchanged: "reimport.group.unchanged",
+};
+const PILL_LABEL: Record<Pill, MessageKey> = {
+  all: "reimport.pill.all",
+  changed: "reimport.pill.changed",
+  new: "reimport.pill.new",
+  missing: "reimport.pill.missing",
+  unchanged: "reimport.pill.unchanged",
+};
+const PILLS: readonly Pill[] = ["all", "changed", "new", "missing", "unchanged"];
+
+/**
+ * IMP-04@main-flows FR 3, FR 4; IMP-18@main-flows AC4 (G19 part 2): the comparison table of the re-import of a table.
+ * Over it the pills «Усі», «Змінені», «Нові», «Зниклі з таблиці», «Без змін» with the counts; a changed row has the
+ * table's values on the left («У таблиці тепер») and Willowsum's on the right («У Willowsum»), the differing field
+ * marked, and the decision «Взяти» («З таблиці» / «Як є» / «З банку»); a missing row has «Лишити» / «Прибрати». The
+ * line under the table says what the apply does. The screen draws what the server planned and decides nothing itself.
+ */
+export function ReimportCompare(props: {
+  shown: readonly ShownRow[];
+  counts: Readonly<Record<Pill, number>>;
+  books: Books;
+  choices: ReadonlyMap<string, Choice>;
+  status: Status;
+  onChoose: (id: string, choice: Choice) => void;
+  busy?: boolean;
+  onApply: () => void;
+  applyError?: string | null;
+}) {
+  const { shown, counts, books, choices, status, onChoose, busy, onApply, applyError } = props;
+  const { t, locale } = useI18n();
+  const [pill, setPill] = useState<Pill>("all");
+  const listed = pillRows(shown, pill);
+  const drawn = listed.slice(0, SHOWN);
+
+  const money = (m: { amount: string; currency: string } | undefined) =>
+    m ? formatMoney(locale, m.amount, m.currency) : "—";
+  const day = (iso: string | undefined) => (iso ? formatDate(locale, iso) : "—");
+
+  const rows: TableRow[] = drawn.map((r) => {
+    const tx = r.transactionId ? books.get(r.transactionId) : undefined;
+    const booksText = tx ? (tx.counterparty ?? tx.description ?? "—") : "—";
+    const sheetText = r.sheet ? (r.sheet.description ?? "—") : "—";
+    const marks: Record<string, "diff"> = {};
+    if (r.group === "changed") {
+      if (r.field === "date") marks["sDate"] = marks["bDate"] = "diff";
+      if (r.field === "description") marks["sText"] = marks["bText"] = "diff";
+      if (r.field === "amount") marks["sAmount"] = marks["bAmount"] = "diff";
+      if (r.field === "category") marks["sCategory"] = "diff";
+    }
+    return {
+      id: r.id,
+      label: r.row ? t("reimport.rowLabel", { row: r.row }) : booksText,
+      marks,
+      cells: {
+        row: r.row ? String(r.row) : "—",
+        group: <Badge tone={GROUP_TONE[r.group]} label={t(GROUP_LABEL[r.group])} />,
+        sDate: day(r.sheet?.date),
+        sText: sheetText,
+        sAmount: money(r.sheet?.amount),
+        sCategory: r.sheet?.category ?? "—",
+        bDate: day(tx?.date),
+        bText: booksText,
+        bAmount: money(tx?.amount),
+        decision: decisionCell(r),
+      },
+    };
+  });
+
+  function decisionCell(r: ShownRow) {
+    if (r.group === "changed") {
+      // A changed category stays with Willowsum's value here: the category is written by categorization (G6).
+      const keep: SelectOption = {
+        value: keepOf(r),
+        label: t(keepOf(r) === "bank" ? "reimport.take.bank" : "reimport.take.asIs"),
+      };
+      const options: SelectOption[] =
+        r.field === "category" ? [keep] : [{ value: "sheet", label: t("reimport.take.sheet") }, keep];
+      return (
+        <span className="imp-reimport-decision">
+          <Select
+            size="cell"
+            labelHidden
+            label={t("reimport.col.take")}
+            options={options}
+            value={choices.get(r.id) ?? keep.value}
+            onChange={(v) => onChoose(r.id, v as Choice)}
+          />
+          {r.yourChange ? <Badge tone="info" label={t("reimport.yourChange")} /> : null}
+        </span>
+      );
+    }
+    if (r.group === "missing")
+      return (
+        <Select
+          size="cell"
+          labelHidden
+          label={t("reimport.col.take")}
+          options={[
+            { value: "keep", label: t("reimport.missing.keep") },
+            { value: "remove", label: t("reimport.missing.remove") },
+          ]}
+          value={choices.get(r.id) ?? "keep"}
+          onChange={(v) => onChoose(r.id, v as Choice)}
+        />
+      );
+    return (
+      <span className="ws-muted">
+        {r.group === "new" ? t("reimport.decision.new") : t("reimport.decision.same")}
+      </span>
+    );
+  }
+
+  return (
+    <section className="imp-reimport" aria-label={t("reimport.title")}>
+      <div className="imp-reimport-head">
+        <h3>{t("reimport.title")}</h3>
+      </div>
+      <div>
+        <PillTabs
+          label={t("reimport.filter")}
+          tabs={PILLS.map((id) => ({ id, label: t(PILL_LABEL[id]), count: counts[id] }))}
+          selected={pill}
+          onSelect={(id) => setPill(id as Pill)}
+        >
+          {drawn.length === 0 ? (
+            <EmptyState icon="check" title={t("reimport.empty")} text="" />
+          ) : (
+            <Table
+              caption={t("reimport.title")}
+              sides={[
+                { id: "sheet", label: t("reimport.side.sheet") },
+                { id: "books", label: t("reimport.side.books") },
+              ]}
+              columns={[
+                { key: "row", label: t("reimport.col.row"), width: "5%" },
+                { key: "group", label: t("reimport.col.group"), type: "badge", width: "10%" },
+                { key: "sDate", label: t("reimport.col.date"), side: "sheet", width: "8%" },
+                { key: "sText", label: t("reimport.col.text"), side: "sheet", width: "13%" },
+                {
+                  key: "sAmount",
+                  label: t("reimport.col.amount"),
+                  side: "sheet",
+                  type: "amount",
+                  width: "10%",
+                },
+                { key: "sCategory", label: t("reimport.col.category"), side: "sheet", width: "11%" },
+                { key: "bDate", label: t("reimport.col.date"), side: "books", width: "8%" },
+                { key: "bText", label: t("reimport.col.text"), side: "books", width: "13%" },
+                {
+                  key: "bAmount",
+                  label: t("reimport.col.amount"),
+                  side: "books",
+                  type: "amount",
+                  width: "10%",
+                },
+                { key: "decision", label: t("reimport.col.take"), type: "decision", width: "12%" },
+              ]}
+              rows={rows}
+            />
+          )}
+        </PillTabs>
+      </div>
+      {listed.length > SHOWN ? (
+        <p className="imp-note">{t("reimport.first", { shown: String(SHOWN) })}</p>
+      ) : null}
+      <p className="imp-reimport-status" role="status" data-testid="reimport-status">
+        {t("reimport.status", {
+          add: String(status.add),
+          merge: String(status.merge),
+          update: String(status.update),
+          same: String(status.same),
+        })}
+      </p>
+      {applyError ? (
+        <p role="alert" className="ws-error-text">
+          {applyError}
+        </p>
+      ) : null}
+      <div className="imp-reimport-actions">
+        <Button label={t("reimport.apply")} loading={busy === true} onClick={onApply} />
+      </div>
+    </section>
+  );
+}
