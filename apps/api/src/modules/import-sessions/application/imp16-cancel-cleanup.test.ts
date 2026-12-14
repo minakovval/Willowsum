@@ -199,6 +199,7 @@ function world(options: {
       DATA.accounts.map((a) => ({ ...a, fileId: "f", key: "own", createdAt: APPLIED })),
     createdCategories: async () => DATA.categories,
     openingsBefore: async () => DATA.openings,
+    addedWallets: async () => [],
     recordRollback: async (_b: string, r: StoredRollback) => {
       options.calls.order.push("record");
       stored = r;
