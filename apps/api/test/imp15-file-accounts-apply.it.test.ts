@@ -291,6 +291,7 @@ describe("IMP-15@main-flows FR 2, FR 3: a file with several accounts is applied 
     expect(await imported(space.householdId)).toEqual([]);
   });
 
+  // IMP-05@main-flows AC3: a table with an account column has no «залишок не перевірявся» to confirm.
   it("IMP-15@main-flows FR 3: each account's rows go to the account chosen for it; the row with no account and the skipped account are not written", async () => {
     const space = await newSpace();
     const cash = await extraAccount(space);
@@ -300,7 +301,6 @@ describe("IMP-15@main-flows FR 2, FR 3: a file with several accounts is applied 
       choose(file, "a0", space.eur),
       choose(file, "a1", cash),
       { kind: "file-account", fileId: file, account: "a2", action: "skip" },
-      { kind: "flag", fileId: file, code: "balance-not-checked" },
     ]);
     expect(res.statusCode, res.body).toBe(200);
     const done = await apply(space, batch.batchId);
@@ -332,7 +332,6 @@ describe("IMP-15@main-flows FR 2, FR 3: a file with several accounts is applied 
       choose(file, "a0", space.eur),
       choose(file, "a1", cash),
       { kind: "file-account", fileId: file, account: "a2", action: "skip" },
-      { kind: "flag", fileId: file, code: "balance-not-checked" },
     ]);
     accountsOf.set(`${space.householdId}/${cash}`, {
       ...accountsOf.get(`${space.householdId}/${cash}`)!,

@@ -275,6 +275,7 @@ const SINGLE = text(["Дата;Опис;Сума;Валюта", "13.03.2026;Ка
 
 const decide = (space: Space, batchId: string, decisions: unknown[]) =>
   call(space, "POST", `/v1/import/batches/${batchId}/decisions`, { decisions });
+// IMP-05@main-flows AC3: a table with an account column (FILE) has no «залишок не перевірявся» to confirm; a plain statement (SINGLE) still has.
 const flag = (fileId: string) => ({ kind: "flag", fileId, code: "balance-not-checked" });
 const create = (fileId: string, account: string, extra: object = {}) => ({
   kind: "file-account",
@@ -318,7 +319,6 @@ describe("IMP-08@main-flows FR 6, FR 8, AC33: accounts made within the batch", (
     const res = await decide(space, batch.batchId, [
       create(file, "a0"),
       create(file, "a1", { name: "Готівка дома" }),
-      flag(file),
     ]);
     expect(res.statusCode, res.body).toBe(200);
     expect(await accountsOfSpace(space.householdId)).toEqual([]);
@@ -329,11 +329,7 @@ describe("IMP-08@main-flows FR 6, FR 8, AC33: accounts made within the batch", (
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
     const file = batch.fileIds[0]!;
-    await decide(space, batch.batchId, [
-      create(file, "a0"),
-      create(file, "a1", { name: "Готівка дома" }),
-      flag(file),
-    ]);
+    await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1", { name: "Готівка дома" })]);
     const done = await apply(space, batch.batchId);
     expect(done.statusCode, done.body).toBe(200);
     const made = await accountsOfSpace(space.householdId);
@@ -355,7 +351,7 @@ describe("IMP-08@main-flows FR 6, FR 8, AC33: accounts made within the batch", (
     const other = await newSpace();
     const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
     const file = batch.fileIds[0]!;
-    await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1"), flag(file)]);
+    await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1")]);
     expect((await apply(space, batch.batchId)).statusCode).toBe(200);
     const list = await call(space, "GET", `/v1/import/batches/${batch.batchId}/created-accounts`);
     expect(list.statusCode, list.body).toBe(200);
@@ -381,7 +377,7 @@ describe("IMP-08@main-flows FR 6, FR 8, AC33: accounts made within the batch", (
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
     const file = batch.fileIds[0]!;
-    await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1"), flag(file)]);
+    await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1")]);
     const both = await Promise.all([apply(space, batch.batchId), apply(space, batch.batchId)]);
     expect(both.some((r) => r.statusCode === 200)).toBe(true);
     const again = await apply(space, batch.batchId);
@@ -398,7 +394,6 @@ describe("IMP-08@main-flows FR 6, FR 8, AC33: accounts made within the batch", (
     const res = await decide(space, batch.batchId, [
       create(file, "a0"),
       { kind: "file-account", fileId: file, account: "a1", action: "merge", into: "a0" },
-      flag(file),
     ]);
     expect(res.statusCode, res.body).toBe(200);
     expect((await apply(space, batch.batchId)).statusCode).toBe(200);
@@ -433,7 +428,7 @@ describe("IMP-08@main-flows FR 6, FR 8, AC33: accounts made within the batch", (
       const space = await newSpace();
       const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
       const file = batch.fileIds[0]!;
-      await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1"), flag(file)]);
+      await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1")]);
       forced = kind;
       let refused;
       try {
@@ -535,7 +530,7 @@ describe("IMP-08@main-flows FR 8, IMP-16@main-flows FR 3: guards of accounts mad
     const other = await newSpace();
     const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
     const file = batch.fileIds[0]!;
-    await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1"), flag(file)]);
+    await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1")]);
     expect((await apply(other, batch.batchId)).statusCode).toBe(404);
     expect([403, 404]).toContain((await apply(space, batch.batchId, true)).statusCode);
     expect(await accountsOfSpace(space.householdId)).toEqual([]);
@@ -594,13 +589,12 @@ describe("IMP-08@main-flows FR 8 (owner, 2026-12-12): creating accounts within a
     const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
     const file = batch.fileIds[0]!;
     manual.flag = false;
-    const refused = await decide(space, batch.batchId, [create(file, "a0"), flag(file)]);
+    const refused = await decide(space, batch.batchId, [create(file, "a0")]);
     expect(refused.statusCode, refused.body).toBe(403);
     expect(refused.json().code).toBe("FORBIDDEN");
     const ok = await decide(space, batch.batchId, [
       { kind: "file-account", fileId: file, account: "a0", action: "skip" },
       { kind: "file-account", fileId: file, account: "a1", action: "skip" },
-      flag(file),
     ]);
     expect(ok.statusCode, ok.body).toBe(200);
     const list = await call(space, "GET", `/v1/import/batches/${batch.batchId}/decisions`);
@@ -620,9 +614,9 @@ describe("IMP-08@main-flows FR 8 (owner, 2026-12-12): creating accounts within a
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
     const file = batch.fileIds[0]!;
-    expect(
-      (await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1"), flag(file)])).statusCode,
-    ).toBe(200);
+    expect((await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1")])).statusCode).toBe(
+      200,
+    );
     expect((await apply(space, batch.batchId)).statusCode).toBe(200);
     expect(await accountsOfSpace(space.householdId)).toHaveLength(2);
   });
@@ -631,9 +625,9 @@ describe("IMP-08@main-flows FR 8 (owner, 2026-12-12): creating accounts within a
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
     const file = batch.fileIds[0]!;
-    expect(
-      (await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1"), flag(file)])).statusCode,
-    ).toBe(200);
+    expect((await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1")])).statusCode).toBe(
+      200,
+    );
     manual.flag = false;
     const refused = await apply(space, batch.batchId);
     expect(refused.statusCode, refused.body).toBe(403);

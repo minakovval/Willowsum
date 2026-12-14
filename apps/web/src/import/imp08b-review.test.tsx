@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { I18nProvider } from "@willowsum/i18n";
+import { CATALOGUES, I18nProvider, PSEUDO_LOCALE, pseudoCatalogue } from "@willowsum/i18n";
+import userEvent from "@testing-library/user-event";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
 import {
@@ -441,7 +442,7 @@ describe("IMP-08@PoC — the address of the step", () => {
     const { client, calls } = api(longServer());
     renderAt(at(), client);
     expect(await screen.findByRole("heading", { name: "Перевірка розпізнавання" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Як ми прочитали" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Як ми прочитали" })).toBeTruthy();
     expect(await screen.findByRole("radio", { name: "Питання · 15" })).toHaveProperty("checked", true);
     expect(screen.getByRole("radio", { name: "Усі рядки" })).toHaveProperty("checked", false);
     // Nothing was created or parsed again on the way in.
@@ -966,13 +967,41 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     expect(applyButton().getAttribute("href")).toBe(`#${importPath(BATCH, "result")}`);
   });
 
-  it("IMP-08@PoC FR 13: in the PoC amounts and original texts are plain text of one language: no bidirectional isolation is wrapped around them (it comes with PoC v2)", async () => {
+  // IMP-08@PoC FR 13 deferred the isolation to PoC v2; IMP-08@main-flows FR 16 (and AC 18) now require it, so this
+  // test asserts the isolation instead of its absence (requirement change, not a test weakening).
+  it("IMP-08@PoC FR 13: a row's amount and original text are each isolated for bidirectional text (the rule moved to main-flows FR 16)", async () => {
     const { client } = api(new Server([row(1, { text: "Кав'ярня «Синтетика»" })]));
     renderAt(at(), client);
     fireEvent.click(await screen.findByRole("radio", { name: "Усі рядки" }));
     const line = await waitFor(() => lineOf("Кав'ярня «Синтетика»"));
-    expect(line.querySelector("bdi, bdo, [dir]")).toBeNull();
-    expect(css).not.toMatch(/unicode-bidi/);
+    expect(line.querySelector(".imp-r-text > bdi")?.textContent).toBe("Кав'ярня «Синтетика»");
+    expect(line.querySelector(".imp-r-amount > bdi")).not.toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 16: the original text and the amount of a row are isolated, so an Arabic text does not reorder the amount", async () => {
+    const arabic = "مقهى الصنوبر";
+    const { client } = api(new Server([row(1, { text: arabic, amount: "-12.50" })]));
+    renderAt(at(), client);
+    fireEvent.click(await screen.findByRole("radio", { name: "Усі рядки" }));
+    const line = await waitFor(() => lineOf(arabic));
+    const text = line.querySelector(".imp-r-text bdi");
+    const amount = line.querySelector(".imp-r-amount bdi");
+    expect(text?.textContent).toBe(arabic);
+    expect(amount?.textContent).toMatch(/12[,.]50/);
+    expect(text).not.toBe(amount);
+    expect(text?.parentElement).not.toBe(amount?.parentElement);
+  });
+
+  it("IMP-08@main-flows AC 18: an Arabic description beside its amount keeps the amount outside the text's isolate", async () => {
+    const arabic = "مقهى الصنوبر";
+    const { client } = api(new Server([row(1, { text: arabic, amount: "-12.50" })]));
+    renderAt(at(), client);
+    fireEvent.click(await screen.findByRole("radio", { name: "Усі рядки" }));
+    const line = await waitFor(() => lineOf(arabic));
+    expect(within(line).getByText(arabic).tagName).toBe("BDI");
+    const amount = line.querySelector(".imp-r-amount bdi")!;
+    expect(amount.textContent).toMatch(/12[,.]50/);
+    expect(within(line).getByText(arabic).contains(amount)).toBe(false);
   });
 
   it("IMP-08@PoC FR 16: an unknown or foreign batch is «Імпорт не знайдено» with a way to start again", async () => {
@@ -1157,6 +1186,53 @@ describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, long texts", () => {
     expect(screen.getByText("The amount «1.234» can be read in two ways.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "It is 1,234" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Back" })).toBeTruthy();
+  });
+});
+
+describe("IMP-08@main-flows AC 17, FR 18 — keyboard and the localisation system", () => {
+  it("IMP-08@main-flows AC 17: the step «Перевірка» works from the keyboard: the tabs are a radio group, a row opens with Enter, an answer with Space, nothing is out of the Tab order", async () => {
+    const user = userEvent.setup();
+    const { client, calls } = api(longServer());
+    renderAt(at(), client);
+    const first = await screen.findByRole("button", { name: /SILPO 3\b/ });
+    const second = screen.getByRole("button", { name: /SILPO 9\b/ });
+    expect(screen.getByRole("radiogroup")).toBeTruthy();
+    second.focus();
+    await user.keyboard("{Enter}");
+    expect(second.getAttribute("aria-expanded")).toBe("true");
+    expect(first.getAttribute("aria-expanded")).toBe("false");
+    const main = document.querySelector("main")!;
+    for (const el of main.querySelectorAll<HTMLElement>("button, a[href], select")) {
+      expect(el.getAttribute("tabindex") ?? "0").not.toMatch(/^[1-9]/);
+    }
+    // Tab reaches a control and Space answers a question without a pointer.
+    const answer = screen.getAllByRole("button").find((b) => /^Це /.test(plain(b.textContent ?? "")));
+    expect(answer).toBeTruthy();
+    answer!.focus();
+    expect(document.activeElement).toBe(answer);
+    await user.keyboard(" ");
+    await waitFor(() => expect(decisionsOf(calls).length).toBeGreaterThan(0));
+  });
+
+  it("IMP-08@main-flows FR 18: the strings of the step come from the catalogues: uk, en and the pseudo-locale each show their own value of the same keys", async () => {
+    const shown = async (locale: "uk" | "en" | typeof PSEUDO_LOCALE) => {
+      cleanup();
+      const { client } = api(new Server([ambiguous(1)]));
+      render(
+        <I18nProvider initialLocale={locale}>
+          <AuthApiProvider value={client}>
+            <ReviewStep batchId={BATCH} />
+          </AuthApiProvider>
+        </I18nProvider>,
+      );
+      return (await screen.findByRole("heading", { name: CATALOGUES[locale]["importReview.title"] }))
+        .textContent;
+    };
+    const key = "importReview.title" as const;
+    expect(await shown("uk")).toBe(CATALOGUES.uk[key]);
+    expect(await shown("en")).toBe(CATALOGUES.en[key]);
+    expect(await shown(PSEUDO_LOCALE)).toBe(pseudoCatalogue(CATALOGUES.en)[key]);
+    expect(CATALOGUES.uk[key]).not.toBe(CATALOGUES.en[key]);
   });
 });
 

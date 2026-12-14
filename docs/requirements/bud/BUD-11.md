@@ -50,7 +50,7 @@
 - Модуль: transactions, duplicate-matching
 - [лише PoC] Перевіряється: apps/api/test/bud11-manual-mode.it.test.ts, apps/api/test/bud11-manual-import.it.test.ts, apps/api/test/bud11-absent.test.ts, apps/api/src/modules/file-parsers/application/bud11-statement-file.test.ts, apps/web/src/transactions/bud11-manual-mode.test.tsx, apps/web/e2e/bud11-similar-hint.spec.ts, apps/api/src/modules/duplicate-matching/domain/imp04-import-plan.test.ts, apps/api/test/imp04-apply-c.it.test.ts
 - [PoC v2–v1-mobile] Перевіряється: apps/api/test/bud11-manual-mode.it.test.ts, apps/api/test/bud11-manual-import.it.test.ts, apps/api/test/bud11-absent.test.ts, apps/api/src/modules/file-parsers/application/bud11-statement-file.test.ts, apps/web/src/transactions/bud11-manual-mode.test.tsx, apps/web/e2e/bud11-similar-hint.spec.ts, apps/api/src/modules/duplicate-matching/domain/imp04-import-plan.test.ts, apps/api/test/imp04-apply-c.it.test.ts
-- [main-flows] Перевіряється: —
+- [main-flows] Перевіряється: apps/web/src/transactions/bud14-rule-from-detail.test.tsx
 
 **Мета.** Як користувач, що не хоче або не може підключити банк, я хочу швидко вносити витрати вручну та мати той самий бюджет і цілі.
 
