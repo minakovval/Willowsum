@@ -168,8 +168,12 @@ export function createWorker(options: WorkerOptions): Worker {
   const wanted = new Set<string>();
   let sweepAll = true;
   let lastSweep = Number.NEGATIVE_INFINITY;
-  // The spaces that found no free slot in their last step: a job that ends wakes the worker for them.
-  const slotWaiting = new Set<string>();
+  // The spaces that found no free slot in their last step, with the modules that waited: a job that ends wakes the
+  // worker for them, and the next pass asks only those modules (#1743: a pass over every module of a space costs
+  // dozens of round trips, and one such pass per freed slot kept a backlog at ~4 jobs a second on a CI runner).
+  const slotWaiting = new Map<string, Set<string>>();
+  // The same, handed to the next pass (taken and cleared there).
+  const slotWanted = new Map<string, Set<string>>();
   let waiting = false;
   let wakeNow: (() => void) | undefined;
   const unsubscribe = options.wakeups?.subscribe((householdId) => {
@@ -261,7 +265,11 @@ export function createWorker(options: WorkerOptions): Worker {
       inFlight.delete(run);
       // A space that found every slot busy has more work: a freed slot serves it now. Without this the idle worker
       // slept pollMs after such a pass, and a backlog went at one batch of `concurrency` per second (#915).
-      for (const h of slotWaiting) wanted.add(h);
+      for (const [h, modules] of slotWaiting) {
+        const next = slotWanted.get(h) ?? new Set<string>();
+        for (const m of modules) next.add(m);
+        slotWanted.set(h, next);
+      }
       if (slotWaiting.size > 0) {
         slotWaiting.clear();
         wakeNow?.();
@@ -292,8 +300,10 @@ export function createWorker(options: WorkerOptions): Worker {
       if (names.length === 0) continue;
       if (free <= 0) {
         if (background) backgroundBlockedSince ??= clock();
-        active.add(householdId); // waits for a slot: served again in the next pass
-        slotWaiting.add(householdId); // and at once when a job ends (below), not after pollMs
+        // Waits for a slot: served again, in this module only, at once when a job ends (below), not after pollMs.
+        const waiting = slotWaiting.get(householdId) ?? new Set<string>();
+        waiting.add(store.module);
+        slotWaiting.set(householdId, waiting);
         continue;
       }
       const { claimed, exhausted } = await store.claim(householdId, {
@@ -331,10 +341,17 @@ export function createWorker(options: WorkerOptions): Worker {
     const sweep = !options.wakeups || sweepAll || now - lastSweep >= sweepMs;
     const serve = new Set(wanted);
     wanted.clear();
+    // The spaces that only waited for a slot: a pass asks the modules that waited, no other module and no outbox, unless
+    // the space is also woken, active or swept (then all of its modules).
+    const slotOnly = new Map(slotWanted);
+    slotWanted.clear();
     if (sweep) {
       sweepAll = false;
       lastSweep = now;
-    } else households = households.filter((h) => serve.has(h) || active.has(h));
+    } else households = households.filter((h) => serve.has(h) || active.has(h) || slotOnly.has(h));
+    const restricted = new Map<string, Set<string>>();
+    if (!sweep)
+      for (const [h, modules] of slotOnly) if (!serve.has(h) && !active.has(h)) restricted.set(h, modules);
     active = new Set();
     if (households.length === 0) return 0;
     // FR 5, fair distribution: spaces take turns — the pass starts with the space after the one that last started a job,
@@ -407,11 +424,14 @@ export function createWorker(options: WorkerOptions): Worker {
       const first0 = nextModule[tier]! % tierModules.length;
       const orderedModules = tierModules.map((_, i) => tierModules[(first0 + i) % tierModules.length]!);
       for (const [k, { store, handlers }] of orderedModules.entries()) {
+        const asked = (h: string) => restricted.get(h)?.has(store.module) ?? true;
+        if (!ordered.some(asked)) continue;
         const available = await isAvailable(store.module);
         for (const householdId of ordered) {
           if (stopped) return handled;
           if (agedTurn && agedLeft <= 0) break;
-          if (!background)
+          if (!asked(householdId)) continue;
+          if (!background && !restricted.has(householdId))
             await step(store.module, async () => {
               const n = await dispatch(store, householdId);
               if (n > 0) active.add(householdId);
@@ -421,6 +441,13 @@ export function createWorker(options: WorkerOptions): Worker {
             await step(store.module, async () => {
               const n = await claimAndRun(store, handlers, householdId, background, agedLeft);
               if (agedTurn) agedLeft -= n;
+              if (n > 0 && restricted.has(householdId)) {
+                // The module has more to start: the next pass asks it again, not every module of the space.
+                active.delete(householdId);
+                const again = slotWanted.get(householdId) ?? new Set<string>();
+                again.add(store.module);
+                slotWanted.set(householdId, again);
+              }
               if (n > 0) nextModule[tier] = (first0 + k + 1) % tierModules.length;
               return n;
             });
