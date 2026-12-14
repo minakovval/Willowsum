@@ -60,9 +60,9 @@
 | VLT-17@MVP | vault | № 23: «Сейф» |
 | VLT-17@v1-mobile | mobile-apps | № 24: критерії з позначкою «(v1-mobile)» |
 | VLT-18@MVP | vault | № 23: «Сейф» |
-| VLT-19@v2 | vault | № 23: «Сейф» (картка в гаманці, перевірка особи, автозаповнення — функції Сейфу; пізнішого релізу в плані немає) |
-| VLT-20@v2 | vault | № 23: «Сейф» (картка в гаманці, перевірка особи, автозаповнення — функції Сейфу; пізнішого релізу в плані немає) |
-| VLT-21@v2 | vault | № 23: «Сейф» (картка в гаманці, перевірка особи, автозаповнення — функції Сейфу; пізнішого релізу в плані немає) |
+| VLT-19@v2 | mobile-apps | залежить від VLT-02@v1 і VLT-04@v1-mobile (mobile-apps); не раніше за залежності (картка в гаманці, перевірка особи, автозаповнення) |
+| VLT-20@v2 | mobile-apps | залежить від VLT-04@v1-mobile і VLT-15@v1 (mobile-apps); не раніше за залежності |
+| VLT-21@v2 | mobile-apps | залежить від VLT-02@v1 і VLT-20@v2 (mobile-apps); не раніше за залежності |
 | WGT-00@MVP, WGT-01@MVP, WGT-02@MVP, WGT-10@MVP, WGT-11@MVP, WGT-12@MVP, WGT-13@MVP, WGT-14@MVP, WGT-15@MVP, WGT-16@MVP, WGT-17@MVP, WGT-18@MVP, WGT-19@MVP, WGT-20@MVP, WGT-21@MVP, WGT-22@MVP, WGT-24@MVP, WGT-26@MVP, WGT-27@MVP, WGT-29@MVP, WGT-30@MVP, WGT-31@MVP | capital-1 | за темою: каркас і базові віджети, net worth, рахунки, бюджет, транзакції → capital-1 «Основа» (базові віджети) |
 | WGT-00@v1, WGT-01@v1, WGT-02@v1, WGT-10@v1, WGT-11@v1, WGT-12@v1, WGT-13@v1, WGT-14@v1, WGT-15@v1, WGT-16@v1, WGT-17@v1, WGT-18@v1, WGT-19@v1, WGT-20@v1, WGT-21@v1, WGT-22@v1, WGT-23@v1, WGT-24@v1, WGT-25@v1, WGT-26@v1, WGT-27@v1, WGT-28@v1, WGT-29@v1, WGT-30@v1, WGT-31@v1 | billing | стан «Вимкнено планом» (ліміти плану) — № 22 «Плани, ліміти, оплата» |
 | WGT-23@MVP | capital-2 | за темою (releases.md: «віджети WGT-10–31 розподілено між capital-1…capital-5 за темою»): колекції, фізичні активи → capital-2 |
