@@ -1149,3 +1149,14 @@
   gap: var(--ws-space-3);
   overflow-wrap: anywhere;
 }
+
+/* IMP-02@main-flows FR 1 (G14): the choice «Один рахунок з гаманцями» / «Окремий рахунок на кожну валюту». */
+.imp-acc-wallets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--ws-font-sm, 0.875rem);
+}

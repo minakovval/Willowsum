@@ -68,7 +68,16 @@ export async function undoAcceptance(
       startRunUndo = state === "available";
     }
   }
+  // The rules lock before the run's undo, as every start of a run takes it (rules lock, then the running-runs index):
+  // the other order deadlocks with a run started meanwhile.
   await rulesTx.lockRules(householdId);
+  // The run's undo first: `startUndo` refuses while another run of the space is running, and then nothing may be
+  // written (the route answers 409 RULE_RUN_RUNNING; the transaction would still commit earlier writes).
+  if (startRunUndo && acceptance.runId !== null) {
+    if (!(await runsTx.startUndo(householdId, acceptance.runId, input.actorAccountId)))
+      return { kind: "running" };
+    await runsTx.enqueuePart(householdId, acceptance.runId, "undoing", 0);
+  }
   const rules = await rulesTx.rules(householdId);
   const mine = new Set(acceptance.ruleIds);
   const removed = rules.filter((r) => mine.has(r.id));
@@ -84,11 +93,6 @@ export async function undoAcceptance(
       householdId,
       rules.filter((r) => !mine.has(r.id)).map((r) => r.id),
     );
-  if (startRunUndo && acceptance.runId !== null) {
-    if (!(await runsTx.startUndo(householdId, acceptance.runId, input.actorAccountId)))
-      return { kind: "running" };
-    await runsTx.enqueuePart(householdId, acceptance.runId, "undoing", 0);
-  }
   await acceptances.markUndone(householdId, acceptance.id, input.now);
   const entry: AuditHandOff = {
     key: `categorization.history-undo:${acceptance.id}`,

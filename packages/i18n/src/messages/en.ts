@@ -3970,6 +3970,12 @@ export const en: Messages = {
   "importAccounts.balance.fromFile": "From the statement, as of {date}",
   "importAccounts.balance.multi":
     "Several currencies: {currencies}. One account will be created with a balance in each.",
+  "importAccounts.wallets.legend": "How to make the multi-currency account {name}",
+  "importAccounts.wallets.one": "One account with wallets",
+  "importAccounts.wallets.each": "A separate account for each currency (not available yet)",
+  "importAccounts.addCurrency.text":
+    "The file has rows in {added} that the account does not hold. To import them, make the account multi-currency:",
+  "importAccounts.addCurrency.action": "+ add another currency",
   "importAccounts.status.none": "No new accounts",
   "importAccounts.undo.text": "Added “{name}” to “{target}”.",
   "importAccounts.undo.action": "Undo",
