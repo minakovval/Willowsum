@@ -515,3 +515,7 @@
   align-items: center;
   gap: var(--ws-space-2, 8px);
 }
+.review-question-actions button {
+  min-width: 44px;
+  min-height: 44px;
+}
