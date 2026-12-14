@@ -62,13 +62,15 @@ describe("CICD-02@PoC FR 5: the unit-test coverage gate", () => {
     expect(() => thresholdOf({ glob: "x", required: 190, baseline: 0 })).toThrow(/percent/);
   });
 
-  it("CICD-02@PoC FR 5: coverage is on in CI (CI=true, the job web runs `pnpm test`) and off for a local run of a few files", () => {
+  it("CICD-02@PoC FR 5: coverage is on in CI (CI=true; the job web runs the other packages' unit tests, the job api part checks the API's) and off for a local run of a few files", () => {
     expect(coverageConfig("api", { env: { CI: "true" } }).enabled).toBe(true);
     expect(coverageConfig("api", { env: { WS_COVERAGE: "1" } }).enabled).toBe(true);
     expect(coverageConfig("api", { env: {} }).enabled).toBe(false);
     const wf = readFileSync(join(ROOT, ".github/workflows/pr-checks.yml"), "utf8");
     const web = /^ {2}web:\n((?: {4,}.*\n|\s*\n)*)/m.exec(wf)?.[1] ?? "";
-    expect(web).toMatch(/- run: pnpm test\n/);
+    expect(web).toMatch(/run: pnpm -r --filter '!@willowsum\/api' run test\n/);
+    const apiParts = /^ {2}api-parts:\n((?: {4,}.*\n|\s*\n)*)/m.exec(wf)?.[1] ?? "";
+    expect(apiParts).toMatch(/if: matrix\.part == 'checks'\n\s+run: pnpm --filter @willowsum\/api test\n/);
     for (const pkg of ["apps/api", "packages/domain-kernel"]) {
       const scripts = JSON.parse(readFileSync(join(ROOT, pkg, "package.json"), "utf8")).scripts;
       expect(scripts.test).toBe("vitest run");

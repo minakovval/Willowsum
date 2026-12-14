@@ -1,7 +1,7 @@
 // CICD-02@PoC FR 6: property tests for money, the journal of entries and the owners' shares exist and run. Each area
 // needs at least one test file in its place (AREAS) with a describe or it title that says «property tests», in a file a
 // CI suite runs (unit: *.test.ts; integration on PostgreSQL: *.it.test.ts) and with nothing skipped or left to do.
-// That those tests are green is the job of the suites themselves (`pnpm test` in job web, integration in job api).
+// That those tests are green is the job of the suites themselves (unit tests in jobs web and api, integration in job api).
 import fs from 'node:fs';
 import path from 'node:path';
 

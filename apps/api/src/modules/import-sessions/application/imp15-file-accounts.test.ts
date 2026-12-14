@@ -293,7 +293,7 @@ describe("IMP-15@main-flows FR 2: the accounts at the boundary", () => {
     maskedChecks({ ...review().checks, accounts } as unknown as StatementChecks).accounts;
   const IBAN = ["UA", "21", "3223", "1300", "0002", "6007", "2335", "6600", "1"].join("");
 
-  it("IMP-15@main-flows FR 2: whatever the worker gives, an IBAN as a name is masked, bad keys and sources are dropped, one account is no list", () => {
+  it("IMP-15@main-flows FR 2: whatever the worker gives, an IBAN as a name is masked, bad keys and sources are dropped, one account is a list of one", () => {
     const out = raw({
       source: "column",
       unassigned: 2,
@@ -308,7 +308,10 @@ describe("IMP-15@main-flows FR 2: the accounts at the boundary", () => {
       ["a1", "Готівка", null, 0],
     ]);
     expect(JSON.stringify(out)).not.toContain(IBAN.slice(4, 14));
-    expect(raw({ source: "column", unassigned: 0, accounts: [acc("a0", "Один")] })).toBeUndefined();
+    expect(
+      raw({ source: "column", unassigned: 0, accounts: [acc("a0", "Один")] })?.accounts.map((a) => a.key),
+    ).toEqual(["a0"]);
+    expect(raw({ source: "column", unassigned: 0, accounts: [] })).toBeUndefined();
     expect(
       raw({ source: "invented", unassigned: 0, accounts: [acc("a0", "A"), acc("a1", "B")] }),
     ).toBeUndefined();
