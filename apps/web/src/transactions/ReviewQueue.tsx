@@ -32,6 +32,7 @@ import { TRANSACTIONS, transactionPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import type { Loaded, TransactionItem } from "./list.ts";
 import { QuickCategory } from "./NewTransactionDialog.tsx";
+import { RuleQuestion } from "./RuleQuestion.tsx";
 import { refreshReviewCount, useReviewCount, useReviewSum } from "./reviewCount.ts";
 import {
   confirmCard,
@@ -110,6 +111,8 @@ export function ReviewQueue() {
   const [chosen, setChosen] = useState<Mode | null>(null);
   const [done, setDone] = useState(0);
   const [toast, setToast] = useState<ToastState | null>(null);
+  /** BUD-21@main-flows FR 13: the transaction just decided; its question (if the server has one) is shown under the queue. */
+  const [decided, setDecided] = useState<string | null>(null);
   const modeId = useId();
 
   useEffect(() => {
@@ -293,6 +296,7 @@ export function ReviewQueue() {
           ungrouped={ungrouped}
           categories={categories}
           onCardConfirmed={confirmed}
+          onDecided={setDecided}
           show={show}
           reloadCount={reloadCount}
           onConfirmed={async (n, reports) => {
@@ -357,11 +361,20 @@ export function ReviewQueue() {
         <CardsView
           categories={categories}
           onConfirmed={confirmed}
+          onDecided={setDecided}
           show={show}
           reloadCategories={reloadCategories}
           reloadCount={reloadCount}
         />
       )}
+      {decided ? (
+        <RuleQuestion
+          key={decided}
+          transactionId={decided}
+          categories={categories}
+          onClose={() => setDecided(null)}
+        />
+      ) : null}
       {toastView}
     </div>
   );
@@ -487,6 +500,7 @@ function GroupsView({
   categories,
   onConfirmed,
   onCardConfirmed,
+  onDecided,
   show,
   reloadCount,
   reloadCategories,
@@ -498,6 +512,7 @@ function GroupsView({
   categories: Categories;
   onConfirmed: (count: number, reports: BulkReport[]) => Promise<void>;
   onCardConfirmed: (n: number) => void;
+  onDecided: (transactionId: string) => void;
   show: (text: string, undo?: () => void, tone?: ToastTone) => void;
   reloadCount: () => void;
   reloadCategories: () => Promise<void>;
@@ -536,6 +551,7 @@ function GroupsView({
                 truncated={groups.truncated}
                 categories={categories}
                 onConfirmed={onConfirmed}
+                onDecided={onDecided}
                 reloadCategories={reloadCategories}
                 onRemembered={onRemembered}
               />
@@ -562,6 +578,7 @@ function GroupsView({
             source={{ count: ungrouped.count }}
             categories={categories}
             onConfirmed={onCardConfirmed}
+            onDecided={onDecided}
             show={show}
             reloadCategories={reloadCategories}
             reloadCount={reloadCount}
@@ -582,6 +599,7 @@ function GroupItem({
   truncated,
   categories,
   onConfirmed,
+  onDecided,
   reloadCategories,
   onRemembered,
 }: {
@@ -591,6 +609,7 @@ function GroupItem({
   truncated: boolean;
   categories: Categories;
   onConfirmed: (count: number, reports: BulkReport[]) => Promise<void>;
+  onDecided: (transactionId: string) => void;
   reloadCategories: () => Promise<void>;
   onRemembered: (toastText: string, run: RuleRun) => Promise<void>;
 }) {
@@ -641,6 +660,7 @@ function GroupItem({
     if (!confirmedAll.ok) return fail(confirmedAll);
     const changed = confirmedAll.data.reduce((n, r) => n + r.changed, 0);
     await onConfirmed(changed, [...setReports, ...confirmedAll.data]);
+    onDecided(ids[0]!);
     setBusy(false);
   };
 
@@ -952,6 +972,7 @@ function CardsView({
   source,
   categories,
   onConfirmed,
+  onDecided,
   show,
   reloadCategories,
   reloadCount,
@@ -960,6 +981,7 @@ function CardsView({
   source?: { count: number };
   categories: Categories;
   onConfirmed: (n: number) => void;
+  onDecided: (transactionId: string) => void;
   show: (text: string, undo?: () => void, tone?: ToastTone) => void;
   reloadCategories: () => Promise<void>;
   reloadCount: () => void;
@@ -1070,6 +1092,7 @@ function CardsView({
     if (o.ok) {
       put(rest);
       onConfirmed(1);
+      onDecided(card.item.id);
       reloadCount();
       const after = o.data as TransactionItem;
       const was: ReviewCard = {
