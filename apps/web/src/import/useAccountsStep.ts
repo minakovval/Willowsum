@@ -65,9 +65,14 @@ export function useAccountsStep(batchId: string) {
   /** The choice a row had before «Додати до іншого…», for «Відмінити». */
   const before = useRef(new Map<string, Choice>());
 
-  useEffect(() => {
-    current.current = choices;
-  }, [choices]);
+  /**
+   * Keeps the choices and, at once, the ref the handlers read: a handler can run between a commit and the passive
+   * effect that would copy the state (a response that lands outside an event), and would then act on a stale map.
+   */
+  const put = useCallback((next: ReadonlyMap<string, Choice>) => {
+    current.current = next;
+    setChoices(next);
+  }, []);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -108,17 +113,16 @@ export function useAccountsStep(batchId: string) {
         const why = blockOf(refused);
         setBlock(why);
         // The rows that had «Створити рахунок» have no choice now: the person picks another one.
-        setChoices((old) => {
-          const next = new Map(old);
-          for (const [id, c] of old) if (c.action === "create") next.set(id, { action: "existing" });
-          return next;
-        });
+        const refusedNext = new Map(current.current);
+        for (const [id, c] of current.current)
+          if (c.action === "create") refusedNext.set(id, { action: "existing" });
+        put(refusedNext);
         // The other answers of the same request were refused with it (all or none): they are saved without it.
         pending = new Map([...pending].filter(([, c]) => c.action !== "create"));
       }
       return false;
     },
-    [api, batchId],
+    [api, batchId, put],
   );
 
   useEffect(() => {
@@ -170,7 +174,7 @@ export function useAccountsStep(batchId: string) {
       setFacts(named);
       setRows(sorted);
       setExisting(a.data);
-      setChoices(initial);
+      put(initial);
       setView({ kind: "ready" });
       await save(sorted, fresh);
     })();
@@ -192,7 +196,7 @@ export function useAccountsStep(batchId: string) {
           ? (old?.balances ?? (row ? offeredBalance(row) : undefined))
           : undefined;
       next.set(id, given ? { ...choice, balances: given } : choice);
-      setChoices(next);
+      put(next);
       choice = next.get(id)!;
       setUndo(remember ?? null);
       // A choice that is not complete yet (an account or a row still to pick) is kept here and saved when it is.
@@ -215,6 +219,29 @@ export function useAccountsStep(batchId: string) {
     current.current = next;
     setChoices(next);
   }, []);
+  /**
+   * IMP-02@main-flows FR 3, AC3 (G14 part 2): «+ додати ще валюту» — one currency of the file is added to, or taken off, the
+   * currencies the apply gives the chosen account as wallets; saved at once as the row's decision.
+   */
+  const toggleCurrency = useCallback(
+    (id: string, currency: string, on: boolean) => {
+      const old = current.current.get(id);
+      if (old?.action !== "existing" || !old.accountId) return;
+      const rest = (old.addCurrencies ?? []).filter((c) => c !== currency);
+      const list = (on ? [...rest, currency] : rest).sort();
+      const choice: Choice = {
+        action: "existing",
+        accountId: old.accountId,
+        ...(list.length > 0 ? { addCurrencies: list } : {}),
+      };
+      const next = new Map(current.current);
+      next.set(id, choice);
+      current.current = next;
+      setChoices(next);
+      void save(rows, new Map([[id, choice]]));
+    },
+    [rows, save],
+  );
   const commitBalance = useCallback(
     (id: string) => {
       const c = current.current.get(id);
@@ -256,6 +283,7 @@ export function useAccountsStep(batchId: string) {
     facts,
     choose,
     setBalance,
+    toggleCurrency,
     commitBalance,
     confirm,
     reload: () => {

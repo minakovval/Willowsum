@@ -3951,7 +3951,7 @@ export const uk = {
   "importAccounts.wallets.one": "Один рахунок з гаманцями",
   "importAccounts.wallets.each": "Окремий рахунок на кожну валюту (ще не доступно)",
   "importAccounts.addCurrency.text":
-    "У файлі є рядки в {added}, яких немає в рахунку. Щоб їх імпортувати, зробіть рахунок мультивалютним:",
+    "У файлі є рядки в {added}, яких немає в рахунку. Щоб їх імпортувати, додайте валюту — гаманець з’явиться після «Застосувати»:",
   "importAccounts.addCurrency.action": "+ додати ще валюту",
   "importAccounts.status.none": "Нових рахунків не буде",
   "importAccounts.undo.text": "Додано «{name}» до «{target}».",

@@ -8,8 +8,9 @@ import { missingCurrencies } from "./accountsModel.ts";
 
 /**
  * IMP-02@main-flows G14: the currencies of an account of the step «Рахунки». Synthetic batches only; every request of
- * the page is answered. The split into separate accounts (FR 1 second choice, FR 2, AC2) and the apply of a second
- * currency on a taken account (FR 3) wait for the server (follow-ups of the PR).
+ * the page is answered. The split into separate accounts (FR 1 second choice, FR 2, AC2) waits for the server
+ * (follow-ups of the PR #1770). G14 part 2: «+ додати ще валюту» is a checkbox of the row «Це мій наявний» that saves the
+ * decision (the apply makes the wallets; the server tests are in apps/api).
  */
 const BATCH = "00000000-0000-4000-8000-0000000000b1";
 const F1 = "00000000-0000-4000-8000-0000000000f1";
@@ -42,6 +43,7 @@ const row = (name: string, over: Record<string, unknown> = {}) => ({
   into: null,
   awaitsConfirmation: false,
   balances: [],
+  addCurrencies: [],
   suggestedBalance: null,
   mergedRows: 0,
   mergedFrom: [],
@@ -115,7 +117,7 @@ describe("IMP-02@main-flows G14: the currencies of an account", () => {
     expect(await screen.findByText(/виписка · UAH/)).toBeTruthy();
   });
 
-  it("IMP-02@main-flows AC3: «Це мій наявний: Revolut» in EUR with GBP rows in the file — the row shows «EUR + GBP» and «+ додати ще валюту», nothing is changed", async () => {
+  it("IMP-02@main-flows AC3: «Це мій наявний: Revolut» in EUR with GBP rows in the file — the row shows «EUR + GBP» and «+ додати ще валюту GBP» (not chosen), nothing is changed", async () => {
     const { client, calls } = api(
       [
         row("Revolut", {
@@ -130,11 +132,86 @@ describe("IMP-02@main-flows G14: the currencies of an account", () => {
     renderAt(at, client);
     await ready();
     expect(await screen.findByText("EUR + GBP")).toBeTruthy();
-    const link = table().getByRole("link", { name: "+ додати ще валюту" });
-    expect(link.getAttribute("href")).toBe(`#/money/accounts/${REVOLUT}`);
+    const box = table().getByRole("checkbox", { name: "+ додати ще валюту GBP" }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
     expect(screen.queryByText(/Помилк/)).toBeNull();
     // Before «Застосувати» the account is not touched: no write but the saved choice.
     expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+  });
+
+  it("IMP-02@main-flows AC3: choosing «+ додати ще валюту GBP» saves the decision «Це мій наявний» with the currency to add; taking it back saves none", async () => {
+    const { client, calls } = api(
+      [
+        row("Revolut", {
+          currencies: ["EUR", "GBP"],
+          decision: "existing",
+          accountId: REVOLUT,
+        }),
+      ],
+      [account(["EUR"])],
+    );
+    renderAt(at, client);
+    await ready();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "+ додати ще валюту GBP" }));
+    await screen.findByRole("checkbox", { name: "+ додати ще валюту GBP", checked: true });
+    expect(decisions(calls)).toEqual([
+      {
+        kind: "file-account",
+        fileId: F1,
+        account: "own",
+        action: "existing",
+        accountId: REVOLUT,
+        addCurrencies: ["GBP"],
+      },
+    ]);
+    fireEvent.click(table().getByRole("checkbox", { name: "+ додати ще валюту GBP" }));
+    await screen.findByRole("checkbox", { name: "+ додати ще валюту GBP", checked: false });
+    expect(decisions(calls).at(-1)).toEqual({
+      kind: "file-account",
+      fileId: F1,
+      account: "own",
+      action: "existing",
+      accountId: REVOLUT,
+    });
+  });
+
+  it("IMP-02@main-flows AC3: a saved choice of the currency to add is shown as chosen; a failed save shows the error and keeps the screen", async () => {
+    const chosen = api(
+      [
+        row("Revolut", {
+          currencies: ["EUR", "GBP"],
+          decision: "existing",
+          accountId: REVOLUT,
+          addCurrencies: ["GBP"],
+        }),
+      ],
+      [account(["EUR"])],
+    );
+    renderAt(at, chosen.client);
+    await ready();
+    expect(
+      (await screen.findByRole("checkbox", { name: "+ додати ще валюту GBP" })) as HTMLInputElement,
+    ).toHaveProperty("checked", true);
+    cleanup();
+    resetAuthState();
+    const failing = fakeApi({
+      [`GET /v1/import/batches/${BATCH}`]: () => ({ status: 200, body: batch }),
+      [`GET /v1/import/batches/${BATCH}/accounts`]: () => ({
+        status: 200,
+        body: {
+          accounts: [
+            row("Revolut", { currencies: ["EUR", "GBP"], decision: "existing", accountId: REVOLUT }),
+          ],
+        },
+      }),
+      [`GET /v1/import/batches/${BATCH}/parse`]: () => ({ status: 200, body: { files: [] } }),
+      [`POST /v1/import/batches/${BATCH}/decisions`]: () => ({ status: 500, body: {} }),
+      "GET /v1/accounts": () => ({ status: 200, body: { items: [account(["EUR"])], nextCursor: null } }),
+    });
+    renderAt(at, failing.client);
+    await ready();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "+ додати ще валюту GBP" }));
+    expect(await screen.findByText("Помилка: не вдалося зберегти рішення. Спробуйте ще раз.")).toBeTruthy();
   });
 
   it("IMP-02@main-flows FR 3: an account that has the file's currencies already has no proposal; a multi-currency one has none either", async () => {
@@ -145,7 +222,7 @@ describe("IMP-02@main-flows G14: the currencies of an account", () => {
     renderAt(at, same.client);
     await ready();
     await screen.findByText(/виписка · EUR/);
-    expect(table().queryByRole("link", { name: "+ додати ще валюту" })).toBeNull();
+    expect(table().queryByRole("checkbox", { name: /\+ додати ще валюту/ })).toBeNull();
     cleanup();
     resetAuthState();
     const multi = api(
@@ -155,7 +232,7 @@ describe("IMP-02@main-flows G14: the currencies of an account", () => {
     renderAt(at, multi.client);
     await ready();
     await screen.findByText(/виписка · EUR, GBP/);
-    expect(table().queryByRole("link", { name: "+ додати ще валюту" })).toBeNull();
+    expect(table().queryByRole("checkbox", { name: /\+ додати ще валюту/ })).toBeNull();
   });
 
   it("IMP-02@main-flows FR 3: «Створити рахунок» chosen again for a row with several currencies keeps the choice of wallets on screen", async () => {
@@ -169,7 +246,7 @@ describe("IMP-02@main-flows G14: the currencies of an account", () => {
       target: { value: "create" },
     });
     expect(await screen.findByRole("radio", { name: "Один рахунок з гаманцями" })).toBeTruthy();
-    expect(table().queryByRole("link", { name: "+ додати ще валюту" })).toBeNull();
+    expect(table().queryByRole("checkbox", { name: /\+ додати ще валюту/ })).toBeNull();
   });
 
   it("IMP-02@main-flows FR 3: missingCurrencies — only a one-currency account lacks a currency", () => {

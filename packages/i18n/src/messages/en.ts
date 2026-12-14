@@ -3974,7 +3974,7 @@ export const en: Messages = {
   "importAccounts.wallets.one": "One account with wallets",
   "importAccounts.wallets.each": "A separate account for each currency (not available yet)",
   "importAccounts.addCurrency.text":
-    "The file has rows in {added} that the account does not hold. To import them, make the account multi-currency:",
+    "The file has rows in {added} that the account does not hold. To import them, add the currency — the wallet appears after «Apply»:",
   "importAccounts.addCurrency.action": "+ add another currency",
   "importAccounts.status.none": "No new accounts",
   "importAccounts.undo.text": "Added “{name}” to “{target}”.",
