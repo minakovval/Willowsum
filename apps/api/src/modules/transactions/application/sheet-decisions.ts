@@ -20,7 +20,7 @@ import {
  *   (the journal event is corrected); «Як є» and «З банку» leave the values. Whatever the choice, the row takes the
  *   new fingerprint, so the next re-import does not show the same change again (AC7).
  *
- * The rows are locked in the order of their ids, the space's lock of duplicates first (as hiding takes it), so two
+ * The space's lock of fingerprints is taken first (a «Взяти» checks the new fingerprint is free and writes it). The rows are locked in the order of their ids, the space's lock of duplicates first (as hiding takes it), so two
  * applies of one comparison, or one with a rollback, never wait for each other in a circle.
  */
 export type SheetDecision =
@@ -70,6 +70,11 @@ export async function applySheetDecisions(
       };
     seen.add(id);
   }
+  // A fingerprint is checked (`fingerprintHeld`) and written under the space's lock of fingerprints, taken before any
+  // row's lock: two applies at once that take the same fingerprint for two rows wait for each other, and the second
+  // sees the first's write and is refused. A partial unique index would not do: the two sides of a merged pair hold
+  // the same fingerprint by design, and rows written before it may already share one.
+  if (decisions.some((d) => d.kind === "take")) await tx.lockFingerprints(householdId);
   // Hiding takes the space's lock of duplicates before any row's; one request takes it once, first.
   if (decisions.some((d) => d.kind === "remove")) await tx.lockDuplicates(householdId);
   const order = decisions
