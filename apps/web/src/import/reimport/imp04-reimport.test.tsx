@@ -138,7 +138,7 @@ const decisionsOf = (api: ReturnType<typeof fakeApi>) =>
 const rowOf = (label: string): HTMLElement => {
   const n = label.replace("Рядок ", "");
   const found = [...document.querySelectorAll<HTMLElement>("tbody tr")].find(
-    (tr) => tr.querySelector('td[data-label="№"]')?.textContent === n,
+    (tr) => tr.querySelector('td[data-label="№"] .imp-reimport-row > span:first-child')?.textContent === n,
   );
   if (!found) throw new Error(`no row ${n}`);
   return found;
