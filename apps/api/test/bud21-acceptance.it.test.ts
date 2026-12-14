@@ -689,7 +689,7 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
   });
 
   it(
-    "BUD-21@PoC AC25: accepted with «Застосувати до наявних» over 180 matching transactions, 5 of them set by hand — 175 categorized in one run, 5 skipped as manual, «Відмінити» for 7 days",
+    "BUD-21@PoC AC25: accepted with «Застосувати до наявних» over 180 matching transactions, 5 of them set by hand — 175 categorized in one run, the 5 set by hand are not even in the run (BUD-21@main-flows FR 12), «Відмінити» for 7 days",
     { timeout: 180_000 },
     async () => {
       const space = await newSpace();
@@ -715,7 +715,7 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
         suggestions: selectedOf(got),
       });
       expect(matches.statusCode, matches.body).toBe(200);
-      expect(matches.json()).toEqual({ count: 180, transfers: 0, truncated: false });
+      expect(matches.json()).toEqual({ count: 175, withoutCategory: 175, transfers: 0, truncated: false });
 
       const res = await accept(space, derivationId, { suggestions: selectedOf(got), apply: true });
       expect(res.statusCode, res.body).toBe(201);
@@ -723,9 +723,9 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
       expect(run).toMatchObject({
         derivationId,
         status: "completed",
-        count: 180,
+        count: 175,
         changed: 175,
-        skipped: { manual: 5, unchanged: 0, unavailable: 0 },
+        skipped: { manual: 0, unchanged: 0, unavailable: 0 },
         undo: { available: true, until: new Date(Date.parse(run.endedAt) + 7 * DAY).toISOString() },
       });
       const rules = await listRules(space);

@@ -236,6 +236,15 @@ FIN-03@PoC (issue #438 — серверна частина S-048, крок 2): �
   - `POST /v1/category-rule-derivations/{derivationId}/suggestions/{ordinal}/reject` (`rejectHistorySuggestion`, п. 23,
     AC28) → `{ rejected }`: ключ умов і категорія в `history_rejections` — пропозиція не показується ні тут, ні в
     наступних виведеннях (також після видалення файлу); запис аудиту з `rejected` і замаскованими умовами.
+  - `POST /v1/category-rule-acceptances/{acceptanceId}/undo` (`undoCategoryRuleAcceptance`, BUD-21@main-flows FR 11):
+    «Відмінити» прийняття «з історії» → `{ derivationId, batchId, rulesRemoved, run }`; видаляє ще наявні правила цього
+    прийняття і запускає відміну запуску (категорії, не змінені після запуску, повертаються; решта лишається). Право
+    `household.data.write`, обмежений доступ — 403, прапорець `categorization.rules` вимкнено — 404; 409
+    `RULE_RUN_RUNNING` / `RULE_RUN_UNDO_EXPIRED` (7 днів від прийняття) / `RULE_RUN_UNDONE`. Запис аудиту
+    `categorization.history-derivation` / `update` (`undone` — скільки правил видалено).
+  - `/matches` має `withoutCategory`; `/accept` повертає `acceptanceId`, `summary { rules, categorized }`, `undoUntil`.
+    FR 12: застосування лише до транзакцій без категорії (також у фоновій частині — запис, що отримав категорію
+    після плану, пропускається).
   - Ці три маршрути — також за прапорцем `categorization.rules` (перевірка в обробнику,
     `createCategorizationServices({ …, flags })`; вимкнено — 404).
   - Рушій — `deriveSuggestions` (domain/history-derivation.ts): мерчанти, уточнення змішаного мерчанта (поріг суми,
@@ -387,6 +396,7 @@ transactions; повтор нічого не додає; запис аудиту
 | `review_rule_runs`, `review_rule_run_items` | BUD-12 п. 14: запуск «Запам'ятати» з «До розбору» (мерчант, правило і чи його зробив запуск, категорія, стан `completed` / `undone`, кількість підтверджених, зі зміненою категорією, повернених, не повернених, автор і час) і його рядки (версія транзакції після підтвердження, категорія й джерело до, версія запису категорії після) (`0013_review_rule_runs.sql`) |
 | `history_derivations`, `history_suggestions` | BUD-21 c: виведення правил з партії файлу історії модуля import-sessions (за ідентифікатором; хто, стан — одне `running` на партію, N, «оброблено X» і коли воно змінилось — `progress_at`, п. 30, `0009_derivation_progress_at.sql` —, час) і його пропозиції по порядку (вид, умови, категорія, N, скільки збігаються, дата зміни звички, теги, номери рядків файлу — доказів і винятків; самих рядків тут немає) (`0005_history_derivations.sql`) |
 | `history_rejections`                         | BUD-21 e, п. 23: відхилені пропозиції простору — канонічний ключ умов і категорія, хто, коли; не залежать від файлу (`0006_history_acceptance.sql`); також `history_derivations.history_check` (п. 18), `rules.origin` (`history` — прийнята пропозиція), `rule_runs.derivation_id` і `rule_run_items.rule_id`, `category_id`, `tag_rule_id`, `tags` — запуск кількох правил прийняття                                                               |
+| `history_acceptances`                        | BUD-21@main-flows FR 11: прийняття «з історії» (правила, запуск) для відміни; міграція 0017 |
 | `rule_merge_dismissals`, `rule_merges`       | BUD-14@main-flows п. 5, 6: закриті групи «Можна об'єднати» (ключ групи, правила, підпис) і знімки об'єднань для «Відмінити» (JSON: правила до, порядок до і після, версія залишеного) (`0014_rule_merge.sql`) |
 | `rules`                                      | Правило категорії: позиція (пріоритет, 1…n без пропусків, унікальна — перевіряється при коміті), умови (JSON), «Лише для рахунків», категорія, «Увімкнено», канонічний ключ умов (п. 11), версія (`0003_rules.sql`); `transaction_categories.rule_id` — правило, що задало категорію                                                                                                                                                                 |
 
