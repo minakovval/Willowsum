@@ -307,7 +307,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(document.querySelector(".ws-tx-row")).toBeNull();
   });
 
-  it("FIN-03@PoC FR 13: a row shows the counterparty with its marks, the category chip («Без категорії» dashed), the account «Поточний ··4417», the date with the time under it and the signed amount on the right", async () => {
+  it("FIN-03@PoC FR 13, FIN-03@main-flows FR 8: a row shows the counterparty with its marks, the category chip («Без категорії» dashed), the account «Поточний ··4417», the date with the time under it and the signed amount on the right", async () => {
     open();
     await loaded();
     const first = screen.getByRole("link", { name: /^Сільпо,/ });
@@ -337,7 +337,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(split.closest("tr")!.textContent).toContain("Кредитна ··9021");
   });
 
-  it("FIN-03@PoC FR 13, FIN-03@PoC AC 23: the column «Тип» before «Сума» has a type for every row: «витрата» for a debit −12,50 €, «дохід» for a credit +1 200,00 €, «переказ» for a side of a transfer (the type the list returns; no extra request)", async () => {
+  it("FIN-03@PoC FR 13, FIN-03@PoC AC 23, FIN-03@main-flows AC15: the column «Тип» before «Сума» has a type for every row: «витрата» for a debit −12,50 €, «дохід» for a credit +1 200,00 €, «переказ» for a side of a transfer (the type the list returns; no extra request)", async () => {
     const rows = [
       tx(3, { counterparty: "Кав’ярня", amount: eur("-12.50") }),
       tx(4, { counterparty: "Зарплата", amount: eur("1200.00"), type: "income" }),
@@ -383,6 +383,10 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(tagOf(/^Зарплата,/).amount).toContain("1 200,00 €");
     const moved = tagOf(/^На накопичення,/);
     expect(moved.tag).toBe("переказ");
+    // FIN-03@main-flows AC15: no badge «переказ» beside the name — the word is the column's alone.
+    const nameCell = moved.row.querySelector<HTMLElement>('td[data-label="Отримувач / платник"]')!;
+    expect(nameCell).toBeTruthy();
+    expect(within(nameCell).queryByText("переказ")).toBeNull();
     // BUD-21 FR 16 (option а): a confirmed one-sided transfer reads «переказ»; a flagged one still counts as usual.
     expect(tagOf(/^Своя картка,/).tag).toBe("переказ");
     expect(tagOf(/^Позначена,/).tag).toBe("витрата");
@@ -605,7 +609,7 @@ describe("FIN-03@PoC c): header, tabs and toolbar", () => {
     expect(items.map((i) => i.textContent).join()).not.toMatch(/Параметри|валют/);
   });
 
-  it("GRID-02@main-flows FR 1, FLW-19@main-flows FR 1, UX-09@main-flows FR 3, FIN-03@PoC FR 21: the header has the secondary «Імпортувати виписку» and the tonal «Нова транзакція» (both an icon and a label), «…» last with «Історія імпорту» and «Шаблони імпорту», no link beside the buttons; under it the tabs «Транзакції» · «До розбору» · «Пари» · «Правила»; no «+ Додати» on the page (FLW-19@PoC FR 1)", async () => {
+  it("GRID-02@main-flows FR 1, FLW-19@main-flows FR 1, UX-09@main-flows FR 3, FIN-03@main-flows FR 7, FIN-03@PoC FR 21: the header has the secondary «Імпортувати виписку» and the tonal «Нова транзакція» (both an icon and a label), «…» last with «Історія імпорту» and «Шаблони імпорту», no link beside the buttons; under it the tabs «Транзакції» · «До розбору» · «Пари» · «Правила»; no «+ Додати» on the page (FLW-19@PoC FR 1)", async () => {
     open();
     await loaded();
     const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).closest("header")!;
@@ -742,7 +746,7 @@ describe("FIN-03@PoC c): the totals and the states of the list", () => {
     expect(plain(totals.textContent)).toContain("без 1 запису: немає курсу");
   });
 
-  it("GRID-02@main-flows FR 1, FLW-19@main-flows AC1, FIN-03@PoC AC19: a space without transactions — «Транзакцій ще немає» with «Додати дані з файлів» and «Додати вручну», which opens «Нова транзакція»", async () => {
+  it("GRID-02@main-flows FR 1, FLW-19@main-flows AC1, FIN-03@main-flows AC1, FIN-03@PoC AC19: a space without transactions — «Транзакцій ще немає» with «Додати дані з файлів» and «Додати вручну», which opens «Нова транзакція»", async () => {
     open(handlers([]));
     const empty = await screen.findByRole("region", { name: "Транзакцій ще немає" });
     expect(

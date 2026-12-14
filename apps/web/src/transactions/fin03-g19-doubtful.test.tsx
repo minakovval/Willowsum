@@ -112,6 +112,33 @@ describe("FIN-03@main-flows FR 5: «Можливий дубль» pairs in «Д�
     expect(again.container.textContent).toBe("");
   });
 
+  it("FIN-03@main-flows FR 5: both sides of a pair show their text, the description or else the counterparty, so two like pairs are told apart", async () => {
+    const api = space({}, [
+      pair({
+        first: {
+          transactionId: A,
+          accountId: ACC,
+          amount: eur("-9.99"),
+          date: "2025-10-05",
+          counterparty: null,
+          description: "Spotify (таблиця)",
+        },
+        second: {
+          transactionId: B,
+          accountId: ACC,
+          amount: eur("-10.99"),
+          date: "2025-10-05",
+          counterparty: "SPOTIFY AB",
+          description: null,
+        },
+      }),
+    ]);
+    show(api);
+    const card = await screen.findByRole("article", { name: "Можливий дубль" });
+    expect(within(card).getByText("Spotify (таблиця)")).toBeTruthy();
+    expect(within(card).getByText("SPOTIFY AB")).toBeTruthy();
+  });
+
   it("FIN-03@main-flows FR 5: an item without both sides is left out and does not break the list", async () => {
     const api = space({}, [{ reason: "amount" } as unknown as ReturnType<typeof pair>]);
     show(api);

@@ -630,7 +630,9 @@ describe("G5 part 3 the criteria that hold on the code of parts 1–2", () => {
       ],
     });
     expect(again.statusCode, again.body).toBe(200);
-    expect(again.json().rows).toEqual([{ row: 1, kind: "unchanged", of: bank.id }]);
+    expect(again.json().rows).toEqual([
+      { row: 1, fingerprint: expect.any(String), kind: "unchanged", of: bank.id },
+    ]);
     expect(again.json().counts).toMatchObject({ unchanged: 1, new: 0, changed: 0 });
     expect((await rows(space.householdId)).length).toBe(count);
   });
@@ -662,6 +664,26 @@ describe("PR #1704 security: doubtful_pairs isolation, policy, money and the bat
         WHERE a.attrelid = 'transactions.doubtful_pairs'::regclass AND a.attname = 'amount_difference'`,
     );
     expect(type[0]!.t).toBe("numeric(38,18)");
+  });
+
+  it("FIN-03@main-flows FR 5: the list of pairs carries the counterparty and the description of both sides, so a pair is told apart by name", async () => {
+    const space = await newSpace();
+    const table = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const bank = await bankRow(space, "-10.99");
+    const listed = (await call(space, "GET", `/v1/duplicate-proposals?batchId=${batch.batchId}`)).json() as {
+      items: {
+        first: { transactionId: string; counterparty: string | null; description: string | null };
+        second: { transactionId: string; counterparty: string | null; description: string | null };
+      }[];
+    };
+    expect(listed.items).toHaveLength(1);
+    const sides = [listed.items[0]!.first, listed.items[0]!.second];
+    const tableSide = sides.find((x) => x.transactionId === table)!;
+    const bankSide = sides.find((x) => x.transactionId === bank.id)!;
+    expect(tableSide).toMatchObject({ counterparty: null, description: "SYNTH TABLE ROW" });
+    expect(`${bankSide.counterparty ?? ""} ${bankSide.description ?? ""}`).toContain("SPOTIFY");
   });
 
   it("ARC-03 FR 2: doubtful_pairs has row security enabled and forced with the one household policy (USING and WITH CHECK on household_id)", async () => {

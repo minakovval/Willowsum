@@ -942,6 +942,9 @@ export interface DuplicateSide {
   readonly accountId: string;
   readonly amount: Money;
   readonly date: string;
+  /** FIN-03@main-flows FR 5: the text of the record, for the list of pairs (absent before the read adds them). */
+  readonly counterparty?: string | null;
+  readonly description?: string | null;
 }
 
 interface DuplicateRow {
@@ -1055,7 +1058,21 @@ export async function duplicateCandidates(
   ];
   const newest = (p: (typeof all)[number]) => (p.first.date > p.second.date ? p.first.date : p.second.date);
   all.sort((x, y) => (newest(x) < newest(y) ? 1 : newest(x) > newest(y) ? -1 : 0));
-  return all.slice(0, query.limit);
+  const kept = all.slice(0, query.limit);
+  // FIN-03@main-flows FR 5: the counterparty and the description of both sides, read once for the pairs kept.
+  const ids = [...new Set(kept.flatMap((p) => [p.first.transactionId, p.second.transactionId]))];
+  if (ids.length === 0) return kept;
+  const texts = await q.query<{ id: string; counterparty: string | null; description: string | null }>(
+    `SELECT id, counterparty, description FROM transactions WHERE household_id = $1 AND id = ANY($2::uuid[])`,
+    [householdId, ids],
+  );
+  const textOf = new Map(texts.rows.map((r) => [r.id, r]));
+  const withText = (s: DuplicateSide): DuplicateSide => ({
+    ...s,
+    counterparty: textOf.get(s.transactionId)?.counterparty ?? null,
+    description: textOf.get(s.transactionId)?.description ?? null,
+  });
+  return kept.map((p) => ({ ...p, first: withText(p.first), second: withText(p.second) }));
 }
 
 /**
