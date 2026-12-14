@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@willowsum/i18n";
 import { FocusShell } from "@willowsum/ui";
-import { rememberStep } from "../import/draft.ts";
+import { useAuthApi } from "../auth/api.ts";
+import { rememberStep, saveDraftStep } from "../import/draft.ts";
 import { AccountsStep } from "../import/AccountsStep.tsx";
 import { CategoriesStep } from "../import/CategoriesStep.tsx";
 import { FilesStep } from "../import/FilesStep.tsx";
@@ -32,12 +33,16 @@ export function ImportWizardPage({
   templateId?: string | undefined;
 }) {
   const t = useT();
+  const api = useAuthApi();
   const title = t("page.importWizard");
   useDocumentTitle(title);
   // IMP-08@main-flows FR 2: the step the user is on is the one «Продовжити імпорт» opens (kept on this device).
   useEffect(() => {
-    if (batchId) rememberStep(batchId, step);
-  }, [batchId, step]);
+    if (!batchId) return;
+    rememberStep(batchId, step);
+    // AC22: the server keeps the step too, so another device opens the draft where it was left.
+    if (step !== "rules") void saveDraftStep(api, batchId, step);
+  }, [api, batchId, step]);
   const leave = useCallback(() => {
     // IMP-08@main-flows FR 2: the page the wizard was opened from, not the previous step (#1727).
     window.location.replace(hrefFor(pageBeforeWizard() ?? TRANSACTIONS.path));

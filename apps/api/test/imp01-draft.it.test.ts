@@ -210,7 +210,7 @@ const member = (space: Space, role: "editor" | "admin" | "viewer" = "editor"): S
 
 function callAs(
   who_: Space & { role?: string },
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   url: string,
   body?: unknown,
 ) {
@@ -618,4 +618,60 @@ describe("IMP-01@main-flows FR 9: another user sees no draft in any unapplied st
       expect(leakText(refused.body)).not.toContain(id);
     });
   }
+});
+
+describe("IMP-08@main-flows AC22: the draft keeps the wizard step it was left on", () => {
+  const STEP = "/v1/import/draft/step";
+  const stepOf = async (who_: Space & { role?: string }) =>
+    ((await callAs(who_, "GET", "/v1/import/draft")).json().draft as { step: string } | null)?.step;
+
+  it("IMP-08@main-flows AC22: «×» on «Категорії» keeps the draft on «Категорії»: the draft read and «Продовжити імпорт» return it", async () => {
+    const space = await newSpace();
+    const id = await newBatch(space);
+    expect(await stepOf(space)).toBe("files");
+    const moved = await callAs(space, "PUT", STEP, { batchId: id, step: "categories" });
+    expect(moved.statusCode, moved.body).toBe(200);
+    expect(moved.json()).toEqual({ batchId: id, step: "categories" });
+    expect(await stepOf(space)).toBe("categories");
+    const opened = await callAs(space, "POST", "/v1/import/draft/open", {});
+    expect(opened.json().draft.step).toBe("categories");
+    await callAs(space, "PUT", STEP, { batchId: id, step: "accounts" });
+    expect(await stepOf(space)).toBe("accounts");
+  });
+
+  it("IMP-08@main-flows AC22: moving between steps does not restart the draft's 30 days", async () => {
+    const space = await newSpace();
+    const id = await newBatch(space);
+    const before = (await draftOf(space))!.deleteAt;
+    now += 3 * DAY;
+    expect((await callAs(space, "PUT", STEP, { batchId: id, step: "review" })).statusCode).toBe(200);
+    expect((await draftOf(space))!.deleteAt).toBe(before);
+  });
+
+  it("IMP-08@main-flows AC22: another user of the space, an unknown batch and a closed draft are 404 and change nothing", async () => {
+    const space = await newSpace();
+    const id = await newBatch(space);
+    const other = member(space);
+    expect((await callAs(other, "PUT", STEP, { batchId: id, step: "result" })).statusCode).toBe(404);
+    expect((await callAs(space, "PUT", STEP, { batchId: randomUUID(), step: "result" })).statusCode).toBe(
+      404,
+    );
+    expect(await stepOf(space)).toBe("files");
+    expect((await callAs(space, "DELETE", `/v1/import/batches/${id}`)).statusCode).toBe(204);
+    expect((await callAs(space, "PUT", STEP, { batchId: id, step: "result" })).statusCode).toBe(404);
+    // A batch of another space is no batch here.
+    const foreign = await newSpace();
+    const foreignId = await newBatch(foreign);
+    expect((await callAs(space, "PUT", STEP, { batchId: foreignId, step: "result" })).statusCode).toBe(404);
+    expect(await stepOf(foreign)).toBe("files");
+  });
+
+  it("IMP-08@main-flows AC22: a viewer cannot move the step (household.data.write), a step outside the row is 400", async () => {
+    const space = await newSpace();
+    const id = await newBatch(space);
+    const viewer = await callAs({ ...space, role: "viewer" }, "PUT", STEP, { batchId: id, step: "review" });
+    expect([401, 403]).toContain(viewer.statusCode);
+    expect((await callAs(space, "PUT", STEP, { batchId: id, step: "rules" })).statusCode).toBe(400);
+    expect(await stepOf(space)).toBe("files");
+  });
 });
