@@ -34,6 +34,7 @@ import {
   FILE_CATEGORIES_MODES,
   FILE_CATEGORY_ACTIONS,
   ApplyNotReady,
+  ADDED_WALLETS_MAX,
   CREATED_ACCOUNTS_MAX,
   ApplyRowsRefused,
   ApplyTooLarge,
@@ -1702,6 +1703,9 @@ export const applyImportBatchRoute = defineRoute({
                   ? {
                       openingBalanceOf: (accountId: string, currency: string) =>
                         apply.cleanup!.accounts.openingBalanceOf(householdId, accountId, currency),
+                      // IMP-16@main-flows FR 3 (#1782): the wallets the rows add are recorded before they are made.
+                      walletCurrencies: (accountId: string) =>
+                        apply.cleanup!.accounts.walletCurrencies(householdId, accountId),
                     }
                   : {}),
               }
@@ -2030,8 +2034,14 @@ const stayEntrySchema = z.object({
   /** `changed` — only transactions «змінені вручну» (kept by the flag) hold it; `elsewhere` — transactions not from this import. */
   reasons: z.array(z.enum(["changed", "elsewhere", "rule", "recurring", "budget", "merged", "system"])),
 });
+const walletRefSchema = z.object({ accountId: z.uuid(), currency: z.string() });
 const cleanupPlanSchema = z.object({
   accounts: z.object({ remove: z.array(z.uuid()), keep: z.array(stayEntrySchema) }),
+  /** IMP-16@main-flows FR 3 (#1782): currencies (wallets) the import added to existing accounts. */
+  wallets: z.object({
+    remove: z.array(walletRefSchema),
+    keep: z.array(walletRefSchema.extend({ reasons: stayEntrySchema.shape.reasons })),
+  }),
   categories: z.object({ remove: z.array(z.uuid()), keep: z.array(stayEntrySchema) }),
   groups: z.object({ remove: z.array(z.uuid()), keep: z.array(z.uuid()) }),
 });
@@ -2048,15 +2058,22 @@ async function removalPreview(
     const tx = applyTx(q);
     return {
       accounts: await tx.createdAccounts(batchId, CREATED_ACCOUNTS_MAX),
+      wallets: await tx.addedWallets(batchId, ADDED_WALLETS_MAX),
       categories: await tx.createdCategories(batchId, CREATED_CATEGORIES_MAX),
     };
   });
+  // Only a wallet that is there now can go: a recorded one the write never made names nothing.
+  const have = new Map<string, readonly string[]>();
+  for (const id of new Set(data.wallets.map((w) => w.accountId)))
+    have.set(id, (await apply.cleanup!.accounts.walletCurrencies(householdId, id)) ?? []);
+  const wallets = data.wallets.filter((w) => have.get(w.accountId)?.includes(w.currency));
   return previewCleanup(
     {
       accountsHolding: (ids, ignoring) => apply.transactions.accountsHolding(householdId, ids, ignoring),
+      walletsHolding: (items, ignoring) => apply.transactions.walletsHolding(householdId, items, ignoring),
       planCategories: (items, ignoring) => apply.cleanup!.categories.plan(householdId, items, ignoring),
     },
-    data,
+    { ...data, wallets },
     rolling,
   );
 }

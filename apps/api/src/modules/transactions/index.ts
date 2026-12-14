@@ -21,6 +21,8 @@ import {
   recurringHistory,
   recurringMatching,
   subaccountsInUse,
+  subaccountsInLiveUse,
+  walletsInLiveUse,
   eraseHouseholdTransactions,
   HAND_OFF_JOB,
   requeueDeadHandOffs,
@@ -736,6 +738,15 @@ export interface ImportedTransactions {
     ignoring: readonly string[],
   ): Promise<ReadonlySet<string>>;
   /**
+   * IMP-16@main-flows FR 3 (owner, 2026-12-14, #1782): of `wallets` (account and currency), those that hold a transaction
+   * not rolled back other than `ignoring`, as `accountId/CURRENCY` keys (account id lower-case). Read only.
+   */
+  walletsHolding(
+    householdId: string,
+    wallets: readonly { readonly accountId: string; readonly currency: string }[],
+    ignoring: readonly string[],
+  ): Promise<ReadonlySet<string>>;
+  /**
    * The rollbacks recorded in `[since, before)` (at most `ROLLBACK_RECOVERY_LISTED`, earliest first), for module
    * import-sessions' recovery of a request that ended before it marked its batch. Read only.
    */
@@ -918,6 +929,8 @@ export function createImportedTransactions(
             );
             return new Set(rows.map((r) => r.account_id.toLowerCase()));
           }),
+    walletsHolding: (householdId, wallets, ignoring) =>
+      db.inHousehold(householdId, (q) => walletsInLiveUse(q, householdId, wallets, ignoring)),
     rolledBackSince: (householdId, since, before) =>
       db.inHousehold(householdId, (q) =>
         importRollbackTx(q).rolledBackSince(householdId, since, before, ROLLBACK_RECOVERY_LISTED),
@@ -1440,6 +1453,7 @@ export function createTransactionWalletUsage(db: ModuleDatabase): WalletUsage {
   return {
     module: "transactions",
     used: (householdId, ids) => db.inHousehold(householdId, (q) => subaccountsInUse(q, householdId, ids)),
+    live: (householdId, ids) => db.inHousehold(householdId, (q) => subaccountsInLiveUse(q, householdId, ids)),
   };
 }
 

@@ -154,7 +154,11 @@ export interface ApplyServices {
   readonly cleanup?: {
     readonly accounts: Pick<
       ImportedAccountRollback,
-      "restoreOpeningBalance" | "removeImportedAccount" | "openingBalanceOf"
+      | "restoreOpeningBalance"
+      | "removeImportedAccount"
+      | "removeImportedWallet"
+      | "openingBalanceOf"
+      | "walletCurrencies"
     >;
     readonly categories: Pick<ImportedCategoryRemoval, "remove" | "plan">;
   };

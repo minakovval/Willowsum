@@ -49,6 +49,7 @@ function cleanupPorts(
       calls.restored.push(i);
       return { kind: "set" };
     },
+    removeWallet: async () => ({ kind: "already" }),
     removeAccount: async (id) => {
       calls.order.push("remove-account");
       if (options.pending?.remove) return { kind: "postings-pending" };
@@ -128,6 +129,7 @@ describe("IMP-16@main-flows FR 6, AC3, AC4: the dialog's «Що зникне» a
     const plan = await previewCleanup(
       {
         // The account holds the changed transaction, which only the mode «Відкотити все» takes.
+        walletsHolding: async () => new Set<string>(),
         accountsHolding: async (ids, ignoring) => new Set(ignoring.includes(CHANGED) ? [] : ids.slice(0, 1)),
         planCategories: async (items, ignoring) => ({
           categories: items.map((c) =>
@@ -155,6 +157,7 @@ describe("IMP-16@main-flows FR 6, AC3, AC4: the dialog's «Що зникне» a
   it("IMP-16@main-flows FR 3: a transaction that is not the import's holds the account and the category in both modes («вжито деінде»)", async () => {
     const plan = await previewCleanup(
       {
+        walletsHolding: async () => new Set<string>(),
         accountsHolding: async (ids) => new Set(ids.slice(0, 1)),
         planCategories: async (items) => ({
           categories: items.map((c) => ({

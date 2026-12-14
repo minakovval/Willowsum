@@ -15,6 +15,7 @@ function ports(seen: Parameters<CleanupPorts["restoreOpening"]>[0][], changed: b
       seen.push(i);
       return { kind: changed ? "changed" : "set" };
     },
+    removeWallet: async () => ({ kind: "already" }),
     removeAccount: async () => ({ kind: "removed" }),
     removeCategories: async () => ({ categories: [], groups: [] }),
   };
