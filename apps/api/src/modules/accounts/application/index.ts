@@ -74,6 +74,7 @@ export {
   ensureWallets,
   removeCurrency,
   removeImportedWallet,
+  walletsKeptByAccounts,
   type CurrencyRefusal,
   type CurrencyResult,
 } from "./currencies.ts";
