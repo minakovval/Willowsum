@@ -19,6 +19,7 @@ import {
   ImportWriteRefused,
   ImportWriteVoided,
   type ImportCounts,
+  type ImportCreated,
   type ImportedRowInput,
   type ImportPlanContext,
   type ImportWriteInput,
@@ -1169,12 +1170,68 @@ export async function applyBatch(
             // IMP-16@main-flows FR 3 (#1782): the wallets these rows add to an account that existed are recorded before
             // they are made (inside the write, another database), so a write that fails afterwards leaves the record.
             await recordAddedWallets(deps, ports, batchId, accountId, create, checked);
-            const { unlinked } = await context.create(create);
+            const written = await context.create(create);
+            const unlinked = [...written.unlinked];
+            // IMP-04@main-flows FR 4 (#1798): a table row another row of the space already stands for (by its
+            // fingerprint, written meanwhile by another import or a «Взяти») is not written: it is a duplicate of that
+            // row, and, when that row is another batch's, kept with this batch's skipped rows (IMP-16 FR 7), so the
+            // rollback of that batch restores it. The holder's batch is locked while the row is bound to it, as for
+            // «уже імпортовано» above; one rolled back meanwhile — the rows are written again (its rows are gone now).
+            const heldAt = new Map<number, string>();
+            const boundHeld: SkippedRow[] = [];
+            const bindHeld = async (held: ImportCreated["held"]): Promise<ReadonlySet<string>> => {
+              const others = [
+                ...new Set(
+                  held.flatMap((h) => (h.ofBatchId !== null && h.ofBatchId !== batchId ? [h.ofBatchId] : [])),
+                ),
+              ].sort();
+              return ports.run(async (tx) => {
+                const gone = new Set<string>();
+                for (const id of others) {
+                  const of = await tx.lockBatch(id);
+                  if (!of || of.state !== "applied") gone.add(id);
+                }
+                for (const h of held) {
+                  if (h.ofBatchId !== null && gone.has(h.ofBatchId)) continue;
+                  heldAt.set(h.row, h.of);
+                  if (h.ofBatchId !== null && h.ofBatchId !== batchId)
+                    boundHeld.push({
+                      batchFileId: fileId,
+                      row: h.row,
+                      accountId,
+                      ofTransactionId: h.of,
+                      ofBatchId: h.ofBatchId,
+                    });
+                }
+                if (boundHeld.length > 0)
+                  await tx.replaceSkipped(batchId, fileId, [...skippedOf(planned), ...boundHeld], only);
+                return gone;
+              });
+            };
+            const heldHere = written.held.filter((h) => h.fileId === fileId);
+            if (heldHere.length > 0) {
+              const gone = await bindHeld(heldHere);
+              const again = new Set(
+                heldHere.flatMap((h) => (h.ofBatchId !== null && gone.has(h.ofBatchId) ? [h.row] : [])),
+              );
+              if (again.size > 0) {
+                const retried = await context.create(
+                  create.filter((c) => c.fileId === fileId && again.has(c.row)),
+                );
+                unlinked.push(...retried.unlinked);
+                // Held again (a third row took the fingerprint meanwhile): a duplicate of it, bound if its batch stands.
+                const heldAgain = retried.held.filter((h) => h.fileId === fileId);
+                if (heldAgain.length > 0) await bindHeld(heldAgain);
+              }
+            }
             // A link the other transaction no longer takes (it changed since the plan): a merge is written as
             // «Можливий дубль» of it, a replacement as a new transaction, a key match stays a duplicate (nothing written).
             const missed = new Set(unlinked.filter((u) => u.fileId === fileId).map((u) => u.row));
             for (const o of planned) {
-              if (!missed.has(o.row)) outcomes.push(o);
+              const holder = heldAt.get(o.row);
+              if (holder !== undefined)
+                outcomes.push({ row: o.row, occurrence: o.occurrence, kind: "duplicate", of: holder });
+              else if (!missed.has(o.row)) outcomes.push(o);
               else if (o.kind === "merge")
                 outcomes.push({
                   row: o.row,
