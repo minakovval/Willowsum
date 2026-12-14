@@ -18,6 +18,7 @@ import {
   type Handed,
 } from "./batches.ts";
 import {
+  ADD_CURRENCIES_MAX,
   checkDecision,
   historyOf,
   readiness,
@@ -209,16 +210,15 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
 
 /**
  * IMP-02@main-flows FR 1 (G14): the file's currencies as the boundary keeps them — known-shaped codes only, each once,
- * sorted, at most {@link MAX_FILE_CURRENCIES}; nothing — no key (the worker's answer is not trusted).
+ * sorted, at most {@link ADD_CURRENCIES_MAX}; nothing — no key (the worker's answer is not trusted).
  */
-const MAX_FILE_CURRENCIES = 20;
 function currenciesOf(given: unknown): { readonly currencies: readonly string[] } | Record<string, never> {
   if (!Array.isArray(given)) return {};
   const codes = [
     ...new Set(given.filter((c): c is string => typeof c === "string" && /^[A-Z]{3,10}$/.test(c))),
   ]
     .sort()
-    .slice(0, MAX_FILE_CURRENCIES);
+    .slice(0, ADD_CURRENCIES_MAX);
   return codes.length > 0 ? { currencies: codes } : {};
 }
 
