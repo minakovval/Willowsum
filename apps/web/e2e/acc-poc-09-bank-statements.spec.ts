@@ -156,6 +156,72 @@ async function dumpDiagnostics(world: World): Promise<void> {
   );
 }
 
+// WIP diag round 2 (PR 1743, temporary): every 15 s during the last test, the queue of ALL spaces (not only this one), what
+// PostgreSQL's sessions wait for, the machine's load and its busiest processes. Aggregates only.
+function startSampler(world: World): () => void {
+  const schemas = [
+    "import_sessions",
+    "transactions",
+    "accounts",
+    "categorization",
+    "goals",
+    "budget",
+    "liabilities",
+  ];
+  const queueSql = schemas
+    .map(
+      (sc) =>
+        `SELECT '${sc}' AS module, name, state, count(*)::int AS n, count(DISTINCT household_id)::int AS spaces,
+                min(created_at) AS oldest FROM ${sc}.jobs WHERE state IN ('queued', 'running') GROUP BY name, state`,
+    )
+    .join(" UNION ALL ");
+  let busy = false;
+  const t0 = Date.now();
+  const tick = async (): Promise<void> => {
+    if (busy) return;
+    busy = true;
+    const at = `t+${Math.round((Date.now() - t0) / 1000)}s`;
+    const run = async (title: string, sql: string): Promise<void> => {
+      try {
+        console.log(`DIAG ${at} ${title}: ${JSON.stringify(await ownerQuery(world.databaseUrl, sql))}`);
+      } catch (e) {
+        console.log(`DIAG ${at} ${title}: failed ${String(e).slice(0, 200)}`);
+      }
+    };
+    await run("queue of all spaces", queueSql);
+    await run(
+      "sessions",
+      `SELECT state, wait_event_type, wait_event, count(*)::int AS n FROM pg_stat_activity
+        WHERE datname = current_database() GROUP BY 1, 2, 3 ORDER BY n DESC`,
+    );
+    await run(
+      "done last 15 s",
+      `SELECT 'transactions' AS module, count(*)::int AS n FROM transactions.jobs WHERE finished_at > now() - interval '15 seconds'
+       UNION ALL SELECT 'goals', count(*)::int FROM goals.jobs WHERE finished_at > now() - interval '15 seconds'
+       UNION ALL SELECT 'categorization', count(*)::int FROM categorization.jobs WHERE finished_at > now() - interval '15 seconds'
+       UNION ALL SELECT 'import_sessions', count(*)::int FROM import_sessions.jobs WHERE finished_at > now() - interval '15 seconds'`,
+    );
+    try {
+      const { execFileSync } = await import("node:child_process");
+      const load = (await import("node:os")).loadavg().map((n) => n.toFixed(2));
+      const top = execFileSync("ps", ["-eo", "pcpu,rss,args", "--sort=-pcpu", "--no-headers"], {
+        encoding: "utf8",
+      })
+        .split("\n")
+        .slice(0, 6)
+        .map((l) => l.trim().slice(0, 90));
+      console.log(
+        `DIAG ${at} load ${load.join(" ")} cpus ${(await import("node:os")).cpus().length} top ${JSON.stringify(top)}`,
+      );
+    } catch (e) {
+      console.log(`DIAG ${at} load: failed ${String(e).slice(0, 120)}`);
+    }
+    busy = false;
+  };
+  const timer = setInterval(() => void tick(), 15_000);
+  return () => clearInterval(timer);
+}
+
 // Known defect #1125 (the walkthrough report of wave 4, row 3): the two Revolut rows of state REVERTED are imported as
 // expenses, so the balance is 58,00 € below the statement's. The generator's `truth.json` says these rows are skipped.
 test("ACC-POC-09: the Revolut EUR statement — the reverted rows are not imported, the balance is the statement's", async ({
@@ -248,6 +314,7 @@ test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each
   test.setTimeout(420_000);
   const data = family();
   const world = await World.create(browser);
+  const stopSampler = startSampler(world);
   try {
     const { page } = world;
     for (const p of PLAN) await addAccount(world, data, p);
@@ -289,6 +356,7 @@ test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each
     await apply(page);
     expect((await world.api<{ count: number }>("GET", "/v1/transactions")).count).toBe(imported);
   } finally {
+    stopSampler();
     await world.close();
     data.remove();
   }
