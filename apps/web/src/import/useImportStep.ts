@@ -208,7 +208,7 @@ export function useImportStep(
           const d = await openDraft(api, hashes);
           if (!alive.current) return;
           if (d.ok) {
-            window.location.replace(hrefFor(draftPath(d.data.draft.batch.id)));
+            window.location.replace(hrefFor(draftPath(d.data.draft.batch.id, d.data.draft.step)));
             return;
           }
         }

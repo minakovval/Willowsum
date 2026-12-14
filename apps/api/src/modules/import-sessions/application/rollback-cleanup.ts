@@ -299,6 +299,11 @@ export interface CleanupPreviewPorts {
     wallets: readonly WalletRef[],
     ignoring: readonly string[],
   ) => Promise<ReadonlySet<string>>;
+  /**
+   * Module accounts' `walletsKept` (#1801): the wallets (`accountId/CURRENCY` keys) the cancel's step keeps for the
+   * accounts module's own reasons — the same checks as the step. Absent — none.
+   */
+  readonly walletsKeptByAccounts?: (wallets: readonly WalletRef[]) => Promise<ReadonlySet<string>>;
   readonly planCategories: (
     items: readonly ImportedCategory[],
     ignoring: ReadonlySet<string>,
@@ -328,14 +333,26 @@ export async function previewCleanup(
     : new Set<string>();
   const restoring = new Set((data.restoring ?? []).map((id) => id.toLowerCase()));
   const walletKey = (w: WalletRef) => `${w.accountId.toLowerCase()}/${w.currency}`;
+  // #1801: what the accounts module keeps itself (an adjustment, a non-zero opening balance, the main currency) holds
+  // the wallet in both modes, as in the step.
+  const own =
+    wallets.length && ports.walletsKeptByAccounts
+      ? await ports.walletsKeptByAccounts(wallets)
+      : new Set<string>();
+  const ownKeys = own;
   // IMP-16 FR 7 (sec1792): a later batch's skipped rows are written into the account after the cancel.
   const stays = (held: ReadonlySet<string>, w: WalletRef) =>
-    held.has(walletKey(w)) || restoring.has(w.accountId.toLowerCase());
+    held.has(walletKey(w)) || ownKeys.has(walletKey(w)) || restoring.has(w.accountId.toLowerCase());
   const walletsPlan = (held: ReadonlySet<string>, reason: (w: WalletRef) => StayReason) => ({
     remove: wallets.filter((w) => !stays(held, w)),
     keep: wallets
       .filter((w) => stays(held, w))
-      .map((w) => ({ ...w, reasons: [restoring.has(w.accountId.toLowerCase()) ? "elsewhere" : reason(w)] })),
+      .map((w) => ({
+        ...w,
+        reasons: [
+          restoring.has(w.accountId.toLowerCase()) || ownKeys.has(walletKey(w)) ? "elsewhere" : reason(w),
+        ],
+      })),
   });
   const lower = (s: ReadonlySet<string>) => new Set([...s].map((x) => x.toLowerCase()));
   const all = lower(heldAll);

@@ -204,6 +204,20 @@ export const synthetic = [
         };
     },
   }),
+  // IMP-08@main-flows FR 2, AC22: the wizard step a batch's draft was left on (one row per batch).
+  defineSyntheticTable({
+    table: "import_sessions.batch_draft_steps",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", i),
+          step: "categories",
+          updated_at: "2026-10-15T10:00:00Z",
+        };
+    },
+  }),
   // IMP-08@main-flows FR 9 (G3 part 3): the categories a batch made from a file's category column (ids and hashed keys only).
   defineSyntheticTable({
     table: "import_sessions.batch_created_categories",
