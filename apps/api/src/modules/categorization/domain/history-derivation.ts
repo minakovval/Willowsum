@@ -110,7 +110,10 @@ export function totalsOf(
       sums.set(r.currencyCode, (sums.get(r.currencyCode) ?? new Decimal("0")).plus(r.unsigned));
   return [...sums]
     .sort((a, b) => byCodePoints(a[0], b[0]))
-    .map(([currency, sum]) => ({ currency, amount: sum.toFixed(currencyInfo(currency).minorUnits) }));
+    .map(([currency, sum]) => ({
+      currency,
+      amount: sum.toFixed(Math.max(currencyInfo(currency).minorUnits, sum.decimalPlaces())),
+    }));
 }
 
 /** The candidate's verdict of FR 13. */
