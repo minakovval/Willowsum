@@ -394,7 +394,7 @@ async function addedRows(householdId: string, batchId: string) {
 }
 
 describe("IMP-16@main-flows FR 3 (#1782): a currency the import added to an existing account is part of the cancel", () => {
-  it("IMP-16@main-flows FR 3: GBP added by the import and with no other record — the dialog lists it under «зникне», the cancel removes the GBP wallet, EUR stays", async () => {
+  it("IMP-16@main-flows FR 3, AC5: GBP added by the import and with no other record — the dialog lists it under «зникне», the cancel removes the GBP wallet, EUR stays", async () => {
     const space = await newSpace();
     const account = await createAccount(space, []);
     const batchId = await appliedWithGbp(space, account);
@@ -414,7 +414,7 @@ describe("IMP-16@main-flows FR 3 (#1782): a currency the import added to an exis
     expect(await call(space, "GET", `/v1/accounts/${account}`).then((r) => r.statusCode)).toBe(200);
   });
 
-  it("IMP-16@main-flows FR 3: the person added a GBP record of their own to that wallet — the dialog lists it under «лишиться» with the reason, the cancel keeps the wallet and the record", async () => {
+  it("IMP-16@main-flows FR 3, AC6: the person added a GBP record of their own to that wallet — the dialog lists it under «лишиться» with the reason, the cancel keeps the wallet and the record", async () => {
     const space = await newSpace();
     const account = await createAccount(space, []);
     const batchId = await appliedWithGbp(space, account);
@@ -522,5 +522,26 @@ describe("IMP-16@main-flows FR 3 (#1782): a currency the import added to an exis
     const res = await cancel(space, batchId);
     expect(res.statusCode, res.body).toBe(200);
     expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR"]);
+  });
+
+  it("IMP-16@main-flows FR 3: the account's main currency, a wallet that is not there any more and a closed account are never removed by the wallet cleanup", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, []);
+    await appliedWithGbp(space, account);
+    const rollback = createImportedAccountRollback(db.databases.for("accounts"), accountsServices);
+    expect(await rollback.removeImportedWallet(space.householdId, space.accountId, account, "EUR")).toEqual({
+      kind: "kept",
+    });
+    expect(await rollback.removeImportedWallet(space.householdId, space.accountId, account, "USD")).toEqual({
+      kind: "already",
+    });
+    await db.owner.query(
+      `UPDATE accounts.accounts SET status = 'closed', closed_on = '2026-11-21' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, account],
+    );
+    expect(await rollback.removeImportedWallet(space.householdId, space.accountId, account, "GBP")).toEqual({
+      kind: "kept",
+    });
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
   });
 });
