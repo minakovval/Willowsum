@@ -30,9 +30,23 @@ describe("IMP-15@main-flows FR 2: each row carries its account", () => {
     expect(parse(TWO).checks.accounts?.unassigned).toBe(1);
   });
 
-  it("IMP-15@main-flows FR 2: a file with one account has no summary and no tags (it goes as before)", () => {
+  it("IMP-15@main-flows FR 2: a file whose column names one account lists that one account and tags its rows (#1731)", () => {
     const one = TWO.filter((l) => !l.includes("Готівка") && !l.includes("готівка"));
     const out = parse(one);
+    expect(out.checks.accounts?.accounts.map((a) => [a.key, a.name, a.source, a.rowCount])).toEqual([
+      ["a0", "Моно чорна", "column", 2],
+    ]);
+    expect(out.events.events.map((e) => e.account)).toEqual(["a0", "a0", undefined]);
+  });
+
+  it("IMP-15@main-flows FR 2: a file with no account column has no summary and no tags (it goes as before)", () => {
+    const none = TWO.map((l) =>
+      l
+        .split(";")
+        .filter((_, i) => i !== 1)
+        .join(";"),
+    );
+    const out = parse(none);
     expect(out.checks.accounts).toBeUndefined();
     expect(out.events.events.every((e) => e.account === undefined)).toBe(true);
   });
