@@ -8,10 +8,10 @@ export const SHEET_ACCOUNT_HEADER = "Рахунок";
 /**
  * IMP-15@main-flows FR 1 (#1723): a workbook with a sheet for each account as one table with an account column. Every
  * table of the sheet plan (sheets of years or months with the same columns are one table, empty or summary sheets are
- * skipped: FR 8) that has the same columns as the others becomes the rows of an account named for its first sheet; the
+ * skipped: FR 8) becomes the rows of an account named for its first sheet; the
  * account column is added after the last column, so the rest of the reading — the engine, the accounts step — is the
- * one for a table with an account column. Null — not this shape (one table, or tables with different columns: which
- * one is the statement is the person's choice), the first sheet is read as before. A sheet is read, its rows kept and
+ * one for a table with an account column. Tables with different columns (#1730) are joined by the header names: a cell with no column in a sheet is empty.
+ * Null — not this shape (one table, or a blank or repeated header name), the first sheet is read as before. A sheet is read, its rows kept and
  * let go with the table; the bound of the text is the CSV's.
  */
 export function workbookAsDelimited(bytes: Uint8Array): Uint8Array | null {
@@ -24,27 +24,34 @@ export function workbookAsDelimited(bytes: Uint8Array): Uint8Array | null {
   const plan = planFromSummaries(read.map((s) => s.summary));
   if (plan.tables.length < 2) return null;
   const byName = new Map(read.map((s) => [s.name, s]));
-  const signature = byName.get(plan.tables[0]!.sheets[0]!)!.summary.signature;
-  if (signature === null) return null;
-  const same = plan.tables.every((t) =>
-    t.sheets.every((n) => byName.get(n)!.summary.signature === signature),
-  );
-  if (!same) return null;
-  let header: string[] | null = null;
-  const out: string[][] = [];
+  const columns: { key: string; label: string }[] = [];
+  const out: { cells: Map<string, string>; account: string }[] = [];
   for (const table of plan.tables) {
     const account = table.sheets[0]!;
     for (const n of table.sheets) {
       const rows = byName.get(n)!.rows;
       const at = findHeaderRow(rows, 0);
       if (at === null) return null;
-      header ??= [...(rows[at] ?? []), SHEET_ACCOUNT_HEADER];
-      const width = header.length - 1;
+      const raw = (rows[at] ?? []).map((c) => c.trim());
+      if (raw.includes(SHEET_ACCOUNT_HEADER)) return null;
+      // A blank or repeated header is keyed by its name and its n-th occurrence, so equal headers still join column by column.
+      const seen = new Map<string, number>();
+      const names = raw.map((c) => {
+        const k = seen.get(c) ?? 0;
+        seen.set(c, k + 1);
+        return k === 0 && c !== "" ? c : `${c}\u0000${k}`;
+      });
+      for (const [i, c] of names.entries())
+        if (!columns.some((x) => x.key === c)) columns.push({ key: c, label: raw[i]! });
       for (const row of rows.slice(at + 1)) {
         if (row.every((c) => c.trim() === "")) continue;
-        out.push([...Array.from({ length: width }, (_, i) => row[i] ?? ""), account]);
+        out.push({ cells: new Map(names.map((c, i) => [c, row[i] ?? ""])), account });
       }
     }
   }
-  return header === null ? null : rowsAsDelimited([header, ...out]);
+  const header = [...columns.map((c) => c.label), SHEET_ACCOUNT_HEADER];
+  return rowsAsDelimited([
+    header,
+    ...out.map((r) => [...columns.map((c) => r.cells.get(c.key) ?? ""), r.account]),
+  ]);
 }

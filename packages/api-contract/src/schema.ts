@@ -1677,7 +1677,7 @@ export type paths = {
         };
         get?: never;
         put?: never;
-        /** A short signed link to the error file of an applied batch's file (IMP-14 FR 3): valid for at most 15 minutes, this space only; not found when the file has no error row */
+        /** A short signed link to the error file of a batch's file — before the write, on the step «Перевірка» (a parsed batch; IMP-14@main-flows FR 2), or after it (IMP-14 FR 3): valid for at most 15 minutes, this space only; not found when the file has no error row */
         post: operations["linkImportErrorFile"];
         delete?: never;
         options?: never;

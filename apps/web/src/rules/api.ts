@@ -99,6 +99,7 @@ export function useRules(): {
   const [attempt, setAttempt] = useState(0);
   const [rules, setRules] = useState<Loaded<readonly Rule[]>>({ kind: "loading" });
   const [refs, setRefs] = useState<Refs>({ categories: null, accounts: [] });
+  const [refsRead, setRefsRead] = useState(false);
   useEffect(() => {
     let live = true;
     void outcome(api.GET("/v1/category-rules")).then((o) => {
@@ -111,14 +112,17 @@ export function useRules(): {
   useEffect(() => {
     let live = true;
     void Promise.all([loadCategories(api), loadAccounts(api)]).then(([c, accounts]) => {
-      if (live) setRefs({ categories: c.kind === "ready" ? c.data : null, accounts });
+      if (!live) return;
+      setRefs({ categories: c.kind === "ready" ? c.data : null, accounts });
+      setRefsRead(true);
     });
     return () => {
       live = false;
     };
   }, [api, attempt]);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  return { rules, refs, reload };
+  // The table waits for the names it shows (a failed read of them counts as read): rows never flash «—» for a category.
+  return { rules: refsRead ? rules : { kind: "loading" }, refs, reload };
 }
 
 /**
