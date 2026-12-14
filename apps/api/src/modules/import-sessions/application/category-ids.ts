@@ -8,6 +8,18 @@ import { createHash } from "node:crypto";
 /** The longest label of a decision (`CATEGORY_NAME_MAX` of review.ts, kept here so the leaf files do not import it). */
 export const CATEGORY_NAME_MAX_LABEL = 60;
 
+/**
+ * A label as the decisions and the list name it: NFKC, spaces collapsed, trimmed, cut to {@link CATEGORY_NAME_MAX_LABEL}
+ * UTF-16 units (the limit of a category's name, which the categories module counts the same way) without leaving half of a
+ * surrogate pair at the end — a lone surrogate cannot be stored. The one cut of a label: `fileCategoryLabel` and the
+ * decision's `value` both use it, so the label the list shows is the value that fills the same slot.
+ */
+export function cutLabel(label: string): string {
+  const tidy = label.normalize("NFKC").replace(/\s+/g, " ").trim();
+  const cut = tidy.slice(0, CATEGORY_NAME_MAX_LABEL);
+  return /[\uD800-\uDBFF]$/.test(cut) && tidy.length > cut.length ? cut.slice(0, -1) : cut;
+}
+
 /** The label as it is compared: NFKC, lower case, spaces collapsed — the same label always has the same key. */
 export const foldedLabel = (label: string): string =>
   label.normalize("NFKC").replace(/\s+/g, " ").trim().toLocaleLowerCase("uk");

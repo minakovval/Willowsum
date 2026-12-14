@@ -274,7 +274,7 @@ interface Opened {
 }
 
 /** The file's parse opened and its plan under the batch's decisions; 404 for a file not of the batch, 409 unparsed. */
-async function openFile(
+export async function openFile(
   tx: ReviewBatchesTx & ParseTx,
   open: (purpose: string, sealed: Uint8Array) => Promise<Uint8Array>,
   batchId: string,
