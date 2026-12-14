@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-14T17:42:39.737Z",
-  "sha": "5406f93cb4baa1e1f92b4d3065e381d2959db685",
+  "generatedAt": "2026-12-14T18:01:36.292Z",
+  "sha": "a6cf4cce4631fa33122f8e74e9c94ede82b75c48",
   "releases": [
     {
       "release": "PoC",
@@ -28,11 +28,11 @@
       "release": "main-flows",
       "slices": 34,
       "FR": {
-        "covered": 101,
+        "covered": 104,
         "total": 142
       },
       "AC": {
-        "covered": 138,
+        "covered": 142,
         "total": 205
       },
       "EC": {
@@ -40,7 +40,7 @@
         "total": 7
       },
       "items": {
-        "covered": 241,
+        "covered": 248,
         "total": 354
       }
     },
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2965,
-    "mentions": 15286
+    "covered": 2972,
+    "mentions": 15301
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -888,8 +888,10 @@
     "BUD-21:0a2f3a896caa3705",
     "BUD-21:0c0f7d12711de729",
     "BUD-21:0f83b12db391bfc1",
+    "BUD-21:0fa70da70038bd8c",
     "BUD-21:10493ca648462a44",
     "BUD-21:145a8faad7c41ee2",
+    "BUD-21:147c922f733bea11",
     "BUD-21:159c2e7591e821cc",
     "BUD-21:161e3f94713ad4c2",
     "BUD-21:17a051e273726698",
@@ -909,6 +911,7 @@
     "BUD-21:363843815d0fa977",
     "BUD-21:377d80fe98c4a395",
     "BUD-21:3f750c311e568fdc",
+    "BUD-21:438a8b1d44a365b2",
     "BUD-21:4408d4ef4d21c42b",
     "BUD-21:447eaf8275c9eaae",
     "BUD-21:44be1be9772501f7",
@@ -932,6 +935,7 @@
     "BUD-21:5e9fb2071b98aa67",
     "BUD-21:604ce7b52dab0c90",
     "BUD-21:6073861df8237252",
+    "BUD-21:62a5f50235977341",
     "BUD-21:658582a0793aec0f",
     "BUD-21:6864cac39fec9014",
     "BUD-21:6d94db88541dca7c",
@@ -958,12 +962,14 @@
     "BUD-21:9aa9e8d8bf8c924d",
     "BUD-21:9b008240356cc300",
     "BUD-21:9b91e53b17223ff3",
+    "BUD-21:a75d831c5c1899f7",
     "BUD-21:a7832493e179633c",
     "BUD-21:aa31a3d317d3ffb1",
     "BUD-21:aabbe7c7a1befa36",
     "BUD-21:ab4575a8f5a0bb35",
     "BUD-21:acdc22514b11c201",
     "BUD-21:ae6005fa7ee0a748",
+    "BUD-21:b0c565fe15e8921f",
     "BUD-21:b19e57c47e397319",
     "BUD-21:b47baa37c2d5de41",
     "BUD-21:b6ad06f3d419e4ea",
@@ -976,6 +982,7 @@
     "BUD-21:c3578aa974d878d7",
     "BUD-21:c7dfaf1dbf42857e",
     "BUD-21:c81bf9091eb78b3b",
+    "BUD-21:c97bd3af8d38a7ee",
     "BUD-21:cadf45eef34b220e",
     "BUD-21:cba4e2979537bef9",
     "BUD-21:cc05ce19137c59be",
