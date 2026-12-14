@@ -1703,11 +1703,15 @@ export const applyImportBatchRoute = defineRoute({
                   ? {
                       openingBalanceOf: (accountId: string, currency: string) =>
                         apply.cleanup!.accounts.openingBalanceOf(householdId, accountId, currency),
-                      // IMP-16@main-flows FR 3 (#1782): the wallets the rows add are recorded before they are made.
-                      walletCurrencies: (accountId: string) =>
-                        apply.cleanup!.accounts.walletCurrencies(householdId, accountId),
                     }
                   : {}),
+              }
+            : {}),
+          // IMP-16@main-flows FR 3 (#1782): the wallets the rows add are recorded before they are made.
+          ...(apply.cleanup
+            ? {
+                walletCurrencies: (accountId: string) =>
+                  apply.cleanup!.accounts.walletCurrencies(householdId, accountId),
               }
             : {}),
           ...(apply.categories
