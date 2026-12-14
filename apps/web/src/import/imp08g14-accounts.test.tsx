@@ -366,6 +366,9 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     await waitFor(() =>
       expect(decisions(calls)).toContainEqual({ kind: "file-accounts-confirm", fileId: F1 }),
     );
+    // The count line is on screen before the answer (a row waiting for the confirmation counts as «Створити рахунок»),
+    // so the step is confirmed when the banner of the confirmation is gone.
+    await waitFor(() => expect(screen.queryByText("Підтвердьте рахунки з колонок")).toBeNull());
     await screen.findByText(/^Буде створено рахунків: 1( · без залишку: \d+)?$/);
     expect(nextClosed()).toBe(false);
   });
