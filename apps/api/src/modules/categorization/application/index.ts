@@ -165,8 +165,10 @@ export {
 } from "./review-rule.ts";
 export {
   answerUnsureQuestion,
+  createLearningMemo,
   unsureQuestion,
   type AnswerResult,
+  type LearningMemo,
   type ReviewQueueState,
   type UnsureQuestion,
   type UnsureQuestionPorts,
