@@ -289,7 +289,7 @@ describe("IMP-04@PoC FR 2: «повтор у файлі»", () => {
     expect(created(out)).toBe(2);
   });
 
-  it("FLW-10@PoC EC1, FLW-10@main-flows EC2: identical rows in a file are not an error: both are written as transactions, the repeat carries its occurrence, and no outcome blocks the apply", () => {
+  it("FLW-10@PoC EC1, FLW-10@main-flows EC2, IMP-04@main-flows FR 2: identical rows in a file are not an error: both are written as transactions, the repeat carries its occurrence, and no outcome blocks the apply", () => {
     const rows = [1, 2, 3].map(() => row({ amount: EUR("-3.20"), date: "2026-05-04", description: "Кава" }));
     const out = plan(rows);
     expect(out.map((o) => [o.kind, o.occurrence])).toEqual([
