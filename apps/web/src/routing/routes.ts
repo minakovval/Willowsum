@@ -90,10 +90,10 @@ export const IMPORT_WIZARD_PATH = "/import";
  * `/import` (nothing uploaded yet), `/import/<batch>` («Рахунок і файли», wave 2 row 136), `/import/<batch>/review`
  * («Перевірка розпізнавання», row 137) and `/import/<batch>/result` («Результат», row 138).
  */
-export type ImportStep = "files" | "accounts" | "review" | "result" | "rules";
+export type ImportStep = "files" | "accounts" | "categories" | "review" | "result" | "rules";
 const UUID = "[0-9a-fA-F-]{36}";
 const IMPORT_STEP_PATH = new RegExp(
-  `^/import/(${UUID})(?:/(accounts|review|result)|/rules/(${UUID})(?:/(${UUID}))?)?$`,
+  `^/import/(${UUID})(?:/(accounts|categories|review|result)|/rules/(${UUID})(?:/(${UUID}))?)?$`,
 );
 /**
  * IMP-09@PoC FR 1 (S-172): «Виправити правила» of the step «Перевірка розпізнавання» opens `/import/<batch>/rules/<file>`;

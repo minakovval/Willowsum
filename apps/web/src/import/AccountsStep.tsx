@@ -10,7 +10,6 @@ import {
   Stepper,
   Table,
   WizardBar,
-  buildStepRow,
   type TableRow,
 } from "@willowsum/ui";
 import { hrefFor } from "../routing/useHashPath.ts";
@@ -26,6 +25,7 @@ import {
   type Shown,
 } from "./accountsModel.ts";
 import { useAccountsStep } from "./useAccountsStep.ts";
+import { neighbour, stepHref, stepperState, stepRow, useHasCategories } from "./useStepRow.ts";
 import "./import.css";
 
 const SOURCE = {
@@ -66,31 +66,18 @@ export function AccountsStep({ batchId }: { batchId: string }) {
   const step = useAccountsStep(batchId);
   const { view, shown, existing, choices, block } = step;
 
-  const row = buildStepRow([
-    { id: "files", label: t("import.step.files"), exists: true },
-    { id: "accounts", label: t("import.step.accounts"), exists: true },
-    { id: "categories", label: t("import.step.categories"), exists: false },
-    { id: "review", label: t("import.step.review"), exists: true },
-    { id: "result", label: t("import.step.result"), exists: true },
-  ]);
+  const row = stepRow(t, useHasCategories(batchId));
   const head = (
     <Stepper
       size="page"
-      steps={row.map((r) => ({
-        label: r.label,
-        state:
-          r.id === "files"
-            ? ("done" as const)
-            : r.id === "accounts"
-              ? ("current" as const)
-              : ("unavailable" as const),
-      }))}
+      steps={stepperState(row, "accounts")}
       label={t("import.steps.label")}
       onSelect={(i) => {
         if (i === 0) window.location.assign(hrefFor(importPath(batchId)));
       }}
     />
   );
+  const next = neighbour(row, "accounts", 1) ?? "review";
   const back = () => window.location.assign(hrefFor(importPath(batchId)));
 
   if (view.kind === "loading")
@@ -323,8 +310,10 @@ export function AccountsStep({ batchId }: { batchId: string }) {
                 })
         }
         primary={{
-          label: t("import.footer.nextTo", { step: (row[2]?.label ?? "").toLocaleLowerCase(locale) }),
-          onClick: () => window.location.assign(hrefFor(importPath(batchId, "review"))),
+          label: t("import.footer.nextTo", {
+            step: (row.find((r) => r.id === next)?.label ?? "").toLocaleLowerCase(locale),
+          }),
+          onClick: () => window.location.assign(stepHref(batchId, next)),
           disabled: blocked,
           reason,
         }}

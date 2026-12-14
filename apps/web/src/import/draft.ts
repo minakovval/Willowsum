@@ -53,7 +53,7 @@ export function useImportDraft(): { state: DraftState; retry: () => void } {
 }
 
 const STEP_KEY = (batchId: string) => `ws.import.step.${batchId}`;
-const STEPS = ["files", "accounts", "review", "result"] as const;
+const STEPS = ["files", "accounts", "categories", "review", "result"] as const;
 
 /**
  * The step the user left the draft on, kept on this device: the server keeps the draft's files and decisions, the

@@ -11,7 +11,6 @@ import {
   Skeleton,
   Stepper,
   WizardBar,
-  buildStepRow,
   type BadgeTone,
 } from "@willowsum/ui";
 import { OriginalPane } from "./OriginalPane.tsx";
@@ -41,6 +40,7 @@ import {
 import type { FileParse } from "./api.ts";
 import "./import.css";
 import { useImportStep } from "./useImportStep.ts";
+import { stepperState, stepRow, useHasCategories } from "./useStepRow.ts";
 
 const ACCEPT = ".csv,.tsv,.xlsx,.xls";
 const NEXT_REASON = {
@@ -113,19 +113,15 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
   const [removeFailed, setRemoveFailed] = useState(false);
   const groupId = useId();
 
-  // CMP-14@main-flows «Крок, якого може не бути»: the row is built once from the steps that exist. «Рахунки» (G14)
-  // is a step now; «Категорії» (G15) joins it when its screen exists. Until G14 part 2 the account is still chosen on each file's card.
-  const row = buildStepRow([
-    { id: "files", label: t("import.step.files"), exists: true },
-    { id: "accounts", label: t("import.step.accounts"), exists: true },
-    { id: "categories", label: t("import.step.categories"), exists: false },
-    { id: "review", label: t("import.step.review"), exists: true },
-    { id: "result", label: t("import.step.result"), exists: true },
-  ]);
-  const steps = row.map((r) => ({
-    label: r.label,
-    state: r.id === "files" ? ("current" as const) : ("unavailable" as const),
-  }));
+  // CMP-14@main-flows «Крок, якого може не бути»: the row is built from the steps that exist. «Категорії» (IMP-08@main-flows
+  // FR 5) is in it when one of the parsed files has the user's category column; it is asked once every file is parsed.
+  const parsed = rows.every((r) => r.phase !== "uploading" && r.phase !== "parsing")
+    ? rows
+        .filter((r) => r.fileId !== null && ["ready", "needs-account", "question"].includes(r.phase))
+        .map((r) => r.fileId!)
+    : [];
+  const row = stepRow(t, useHasCategories(batchId, parsed));
+  const steps = stepperState(row, "files");
   const nextStep = row[1]?.label ?? "";
   const head = (
     <Stepper

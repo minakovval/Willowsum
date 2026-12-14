@@ -10,6 +10,7 @@ import { draftPath, openDraft, savedStep, type Draft } from "./draft.ts";
 const STEP_LABEL = {
   files: "import.step.files",
   accounts: "import.step.accounts",
+  categories: "import.step.categories",
   review: "import.step.review",
   result: "import.step.result",
 } as const satisfies Record<string, MessageKey>;
