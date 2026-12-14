@@ -150,7 +150,14 @@ test("IMP-08@PoC AC9: upload, review and apply are done with the keyboard alone,
     await page.locator('input[type="file"]').setInputFiles({
       name: "vypyska.csv",
       mimeType: "text/csv",
-      buffer: csv(),
+      // IMP-05@main-flows FR 4: the file has no balance question any more («залишок не перевірявся» is a fact on the
+      // card), so the one question of the review is the row with a wrong date.
+      buffer: csv([
+        ["Дата", "Сума", "Опис"],
+        ["2026-10-01", "-120.50", "Кав'ярня «Синтетика»"],
+        ["2026-10-02", "2500.00", "Зарплата ТОВ «Вигадка»"],
+        ["2026-13-45", "-45.00", "Рядок з помилкою дати"],
+      ]),
     });
     const select = page.getByLabel("Рахунок для файлу vypyska.csv");
     await expect(select).toBeVisible({ timeout: 25_000 });
@@ -163,9 +170,9 @@ test("IMP-08@PoC AC9: upload, review and apply are done with the keyboard alone,
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
     await passAccounts(page);
     await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
-    // The balance mark: «Підтвердити» (a radio, chosen with Space), then «Застосувати», each reached by Tab.
+    // The row with the wrong date: «Пропустити ці рядки» (a radio, chosen with Space), then «Застосувати», each reached by Tab.
     await questionsLoaded(page);
-    await tabTo(page, page.getByRole("radio", { name: "Підтвердити" }));
+    await tabTo(page, page.getByRole("radio", { name: "Пропустити ці рядки" }));
     await page.keyboard.press("Space");
     const apply = page.getByRole("button", { name: "Застосувати", exact: true });
     await expect(apply).toBeEnabled({ timeout: 25_000 });
@@ -199,7 +206,7 @@ test("IMP-08@PoC FR 4, AC2, AC15 (the pane in a real browser): at 1280 px the or
         `2026-10-${String((i % 28) + 1).padStart(2, "0")}`,
         `-${(i + 1).toFixed(2)}`,
         i === 1 ? long : `Кав'ярня «Синтетика» ${i + 1}`,
-      ]),
+      ]).map((r, i) => (i === 4 ? ["2026-13-45", r[1]!, r[2]!] : r)), // IMP-05@main-flows FR 4: a wrong date is the question the original opens from
     ];
     await page.goto("/#/import");
     await page.locator('input[type="file"]').setInputFiles({

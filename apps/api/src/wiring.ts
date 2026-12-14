@@ -33,6 +33,7 @@ import {
   createCategorizationRecovery,
   createCategorizationWorkerQueue,
   createHistoryDerivationCleanup,
+  createSpaceLearningSource,
   createCategoryBulkActions,
   createImportCategoryCarry,
   createRefundCategories,
@@ -677,11 +678,18 @@ export function workerQueues(
         // BUD-21 c: the background derivation of rules reads the confirmed history file's rows (import-sessions).
         importParse
           ? {
-              source: createHistoryDerivationRows({
-                db: databases.for("import-sessions"),
-                keys: importParse.keys,
-                accounts: createAccountDirectory(databases.for("accounts")),
-              }),
+              // BUD-21@main-flows FR 5: the rules learn from the whole space's history, not one file.
+              source: createSpaceLearningSource(
+                createHistoryDerivationRows({
+                  db: databases.for("import-sessions"),
+                  keys: importParse.keys,
+                  accounts: createAccountDirectory(databases.for("accounts")),
+                }),
+                {
+                  db: databases.for("categorization"),
+                  inputs: createTransactionRuleInputs(databases.for("transactions")),
+                },
+              ),
               newId: randomUUID,
               // BUD-21 d: the file's transfer rows take «Переказ» of the space (module categories).
               transfers: createCategoryDirectory({

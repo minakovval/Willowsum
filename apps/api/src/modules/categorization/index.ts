@@ -44,6 +44,7 @@ import {
   transactionsWithCategories,
   transferCategoryOf,
   ruleCount,
+  spaceHistoryIds,
   type HistoryPorts,
 } from "./adapters/index.ts";
 import {
@@ -54,6 +55,7 @@ import {
   categoriesInUse,
   countWithCategory,
   forgetGoneBatches,
+  withSpaceLearningSet,
   type HistoryRowsSource,
   type RuleDeps,
 } from "./application/index.ts";
@@ -67,6 +69,7 @@ export const categorizationModule = defineModule({
 
 export { createCategorizationServices, type CategorizationServices } from "./adapters/index.ts";
 export { SET_CATEGORY_ACTION, TRANSACTIONS_ENTITY } from "./adapters/index.ts";
+import { MAIN_FLOWS_UNCERTAIN_FROM_PERCENT } from "./domain/index.ts";
 export { CATEGORY_SOURCES, pickCategory, proposalApplies, RULES_MAX } from "./domain/index.ts";
 export { RULE_SCAN_MAX } from "./adapters/index.ts";
 export type { CategorySource, TransactionCategory } from "./domain/index.ts";
@@ -88,6 +91,21 @@ export {
 };
 
 export type { HistoryRowsSource, HistorySourceRow } from "./application/index.ts";
+
+/**
+ * BUD-21@main-flows FR 4, FR 5: the derivation of rules learns from the whole space's history — the transactions with a
+ * category «з файлу» over the whole period — instead of one file. `source` still names the file the run belongs to;
+ * `db` is the categorization database, `inputs` module transactions' rule inputs (read only).
+ */
+export function createSpaceLearningSource(
+  source: HistoryRowsSource,
+  deps: { readonly db: ModuleDatabase; readonly inputs: Pick<TransactionRuleInputs, "inputs"> },
+): HistoryRowsSource {
+  return withSpaceLearningSet(source, {
+    fileCategorised: spaceHistoryIds(deps.db),
+    inputs: (householdId, ids) => deps.inputs.inputs(householdId, ids),
+  });
+}
 
 /** The derivation as module import-sessions' confirmation shows it (`GET /v1/category-rule-derivations/{id}`). */
 export interface HistoryDerivationStarted {
@@ -373,6 +391,8 @@ export function createCategorizationWorkerQueue(
           enabled: async (householdId) =>
             flags ? flags.isEnabled(householdId, "categorization.history-rules") : false,
           failed: derivationFailed,
+          // BUD-21@main-flows FR 4 (owner, 2026-12-13): «невпевнене» from 40 %.
+          mixedFromPercent: MAIN_FLOWS_UNCERTAIN_FROM_PERCENT,
         }
       : undefined,
     transactions,

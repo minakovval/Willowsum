@@ -37,6 +37,8 @@ interface Model {
   refusals?: unknown[];
   flags?: { code: string; severity?: string; difference?: string }[];
   decisions?: Record<string, unknown>[];
+  /** The history gap of the file against its previous statement (readiness `files[].history`). */
+  history?: Record<string, unknown>;
 }
 
 const dateEvidence = (m: Model) =>
@@ -143,7 +145,7 @@ function api(m: Model, over: Record<string, (c: Call, u: URL) => Reply | Promise
         ready: (m.refusals ?? []).length === 0,
         refusals: m.refusals ?? [],
         codes: [],
-        files: [{ fileId: F1, balance: null, history: null, system: {}, openFlags: [] }],
+        files: [{ fileId: F1, balance: null, history: m.history ?? null, system: {}, openFlags: [] }],
       },
     }),
     [`GET /v1/import/batches/${BATCH}/decisions`]: () => ({
@@ -527,6 +529,53 @@ describe("IMP-08@main-flows FR 12 — numbers and rows with an error", () => {
     await waitFor(() =>
       expect(posted(calls)).toEqual([{ decisions: [{ kind: "balance", fileId: F1, choice: "keep" }] }]),
     );
+  });
+});
+
+describe("IMP-05@main-flows FR 2, FR 4 — the history question and the marks that are not questions", () => {
+  it("IMP-05@main-flows FR 2: a gap in the history is a question with «Записати так» chosen by the system and «Додати пропущений файл» that returns to «Файли»", async () => {
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", { configurable: true, value: { ...original, assign } });
+    try {
+      const { client, calls } = api({
+        rows: 100,
+        history: { status: "gap", range: { from: "2026-09-01", to: "2026-09-30" } },
+      });
+      show(client);
+      const group = await screen.findByRole("radiogroup", { name: "Розрив в історії." });
+      const keep = within(group).getByRole("radio", { name: /Записати так/ });
+      expect(keep.getAttribute("aria-checked")).toBe("true");
+      expect(within(group).getByText("Вибір системи")).toBeTruthy();
+      expect(isDisabled(applyButton())).toBe(false);
+      fireEvent.click(within(group).getByRole("radio", { name: /Додати пропущений файл/ }));
+      await waitFor(() => expect(assign).toHaveBeenCalledWith(`#${importPath(BATCH)}`));
+      expect(posted(calls)).toEqual([]);
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: original });
+    }
+  });
+
+  it("IMP-05@main-flows FR 2: an overlap in the history stays a question without «Додати пропущений файл»", async () => {
+    const { client } = api({
+      rows: 100,
+      history: { status: "overlap", range: { from: "2026-09-01", to: "2026-09-30" } },
+    });
+    show(client);
+    expect(await screen.findByText("Розрив в історії.")).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: /Додати пропущений файл/ })).toBeNull();
+  });
+
+  it("IMP-05@main-flows FR 4: «клітинки з формулами», «приховані аркуші» and «залишок не перевірявся» are not questions of «Перевірка»", async () => {
+    const { client } = api({
+      rows: 100,
+      flags: [{ code: "formula-cells" }, { code: "hidden-sheets" }, { code: "balance-not-checked" }],
+    });
+    show(client);
+    expect(await screen.findByText("Питань немає")).toBeTruthy();
+    expect(screen.queryByText("Клітинки з формулами.")).toBeNull();
+    expect(screen.queryByText("Приховані аркуші.")).toBeNull();
+    expect(screen.queryByText("Залишок не перевірявся.")).toBeNull();
   });
 });
 
