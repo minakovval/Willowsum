@@ -453,6 +453,26 @@ describe("BUD-21@main-flows FR 13: the cost of the question", () => {
     expect(reads.learning).toBe(3);
   });
 
+  it("BUD-21@main-flows FR 13, SEC: a set that grows over the row limit drops the space's kept set — the same change token afterwards reads it again", async () => {
+    const space = await newSpace();
+    const { id } = await unsure(space);
+    await grow(space, id, 10_000 - 20);
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(200);
+    await grow(space, id, 1);
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(200);
+    expect(reads.learning).toBe(2);
+    // The added row goes again: the count and the last change are back to the kept set's token.
+    await db.owner.query(
+      `DELETE FROM categorization.transaction_categories
+        WHERE household_id = $1 AND source = 'file'
+          AND updated_at = (SELECT max(updated_at) FROM categorization.transaction_categories
+                             WHERE household_id = $1 AND source = 'file')`,
+      [space.householdId],
+    );
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(200);
+    expect(reads.learning).toBe(3);
+  });
+
   it("BUD-21@main-flows FR 13: a new «з файлу» category of the space, or the end of the 30 seconds, reads the set again; the answer always reads it", async () => {
     const space = await newSpace();
     const { account, id } = await unsure(space);
