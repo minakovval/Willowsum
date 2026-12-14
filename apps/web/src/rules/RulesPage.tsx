@@ -191,7 +191,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
             <a className="ws-button rules-suggestions" href={hrefFor(childPath("ruleSuggestions"))}>
               {pending !== null && pending > 0
                 ? t("rules.suggestions.link", { count: pending })
-                : t("suggestions.title")}
+                : t("suggestions.crumb")}
             </a>
             <Button
               icon="upload"

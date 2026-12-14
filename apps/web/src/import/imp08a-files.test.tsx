@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { vi } from "vitest";
 import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider, createAuthClient } from "../auth/api.ts";
@@ -1681,5 +1683,72 @@ describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, no sideways scroll", () =
     expect(css).toMatch(/\.imp-name[^{]*\{[^}]*overflow-wrap: anywhere/s);
     expect(css).toMatch(/minmax\(0, 1fr\)/);
     expect(css).not.toMatch(/overflow-x:\s*(scroll|auto)/);
+  });
+});
+
+describe("IMP-08@main-flows AC 17 — the step «Файли» from the keyboard", () => {
+  it("IMP-08@main-flows AC 17: «Обрати файли», removing a refused file and «Далі» are reached by Tab and used with Enter; the focus ring is the global :focus-visible one and nothing is out of the Tab order", async () => {
+    const user = userEvent.setup();
+    const refused = file(F2, "macro.xlsx", {
+      status: "rejected",
+      format: null,
+      sizeBytes: null,
+      rejectionCode: "UNSUPPORTED_FORMAT",
+      rejection: { code: "UNSUPPORTED_FORMAT", message: { uk: "Формат не підтримується", en: "x" } },
+    });
+    const { client, of } = api({
+      "POST /v1/import/batches/{b}/files": {
+        status: 201,
+        body: { batch: batch("uploaded", 1, 1), files: [file(F1, "ok.csv"), refused], refused: [] },
+      },
+      "GET /v1/import/batches/{b}": {
+        status: 200,
+        body: { ...batch("uploaded", 1, 1), fileList: [file(F1, "ok.csv"), refused] },
+      },
+      "GET /v1/import/batches/{b}/parse": { status: 200, body: view([parsed(F1)]) },
+    });
+    renderAt("#/import", client);
+    const choose = await screen.findByRole("button", { name: "Обрати файли" });
+    const main = document.querySelector("main") ?? document.body;
+    const noPositive = () => {
+      for (const el of main.querySelectorAll<HTMLElement>("button, a[href], input, select")) {
+        expect(el.getAttribute("tabindex") ?? "0").not.toMatch(/^[1-9]/);
+      }
+    };
+    noPositive();
+    // The hidden file input is not a tab stop; the visible button opens the picker with Enter and Space.
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(input.getAttribute("tabindex")).toBe("-1");
+    const opened = vi.spyOn(input, "click");
+    choose.focus();
+    expect(document.activeElement).toBe(choose);
+    await user.keyboard("{Enter}");
+    await user.keyboard(" ");
+    expect(opened).toHaveBeenCalledTimes(2);
+    pick([csv("ok.csv"), csv("macro.xlsx")]);
+    await waitFor(() => expect(stateOf("ok.csv").getByText("Готовий")).toBeTruthy());
+    noPositive();
+    // Tab from the picker button reaches the refused file's button, then the draft actions and «Далі».
+    const another = stateOf("macro.xlsx").getByRole("button", { name: "Завантажте інший файл" });
+    const next = nextButton();
+    expect(disabled(next)).toBe(false);
+    choose.focus();
+    const reached: Element[] = [];
+    for (let i = 0; i < 12 && document.activeElement !== next; i += 1) {
+      await user.tab();
+      reached.push(document.activeElement!);
+    }
+    expect(reached).toContain(another);
+    expect(reached).toContain(screen.getByRole("button", { name: "Видалити чернетку" }));
+    expect(document.activeElement).toBe(next);
+    // The focus ring is the global rule of the design system and the step does not turn it off.
+    expect(css).not.toMatch(/outline:\s*(none|0)/);
+    // Enter on «Далі» leads to the next step; Enter on the refused file's button takes the file off the list.
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(window.location.hash).toBe(`#/import/${BATCH}/accounts`));
+    another.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByText("macro.xlsx")).toBeNull());
+    expect(of("POST", "/v1/import/batches/{b}/files")).toHaveLength(1);
   });
 });
