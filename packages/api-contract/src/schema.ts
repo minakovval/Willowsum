@@ -13360,6 +13360,10 @@ export interface operations {
                             selected: boolean;
                             since: string | null;
                             tags: string[];
+                            totals: {
+                                amount: string;
+                                currency: string;
+                            }[];
                         }[];
                     };
                 };

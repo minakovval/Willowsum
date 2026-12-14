@@ -26868,6 +26868,25 @@
                             ],
                             "additionalProperties": false
                           },
+                          "totals": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "amount": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "currency",
+                                "amount"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
                           "existing": {
                             "type": "integer",
                             "minimum": -9007199254740991,
@@ -26920,6 +26939,7 @@
                           "evidence",
                           "mcc",
                           "exceptions",
+                          "totals",
                           "existing",
                           "conflict",
                           "selected",
