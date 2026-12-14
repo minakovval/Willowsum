@@ -120,7 +120,7 @@
 
 .sug-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, calc(var(--ws-space-8) * 4)) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, calc(var(--ws-space-8) * 4)) auto;
   align-items: center;
   gap: var(--ws-space-3);
   padding: var(--ws-space-3) var(--ws-space-4);
@@ -307,4 +307,61 @@
 .sug-accept-live {
   display: grid;
   gap: var(--ws-space-2);
+}
+
+/* BUD-21@main-flows FR 8–10: the two steps, the search, the sum column, «що ви ставили раніше», the panel with the flag. */
+.sug-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sug-step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  color: var(--ws-ink-muted);
+}
+
+.sug-step[aria-current="step"] {
+  color: var(--ws-ink);
+  font-weight: 600;
+}
+
+.sug-search {
+  inline-size: min(100%, calc(var(--ws-space-8) * 5));
+  margin-inline-start: auto;
+}
+
+.sug-total,
+.sug-row .sug-before {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.sug-row .sug-before {
+  text-align: start;
+}
+
+.sug-apply-box {
+  display: grid;
+  gap: var(--ws-space-1);
+  padding: var(--ws-space-3) var(--ws-space-4);
+}
+
+.sug-apply-box p {
+  margin: 0;
+}
+
+.sug-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-12);
 }
