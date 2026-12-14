@@ -235,7 +235,8 @@ async function handOver(
  * their ledger accounts and writes the audit entry. A currency the account has already is left alone, so a retry adds
  * nothing. Only an account of kind `current` takes more currencies (as «+ додати ще валюту»); another kind, a closed
  * or an unknown account — `null`, nothing changed. The caller holds the import lock of the account; the account's row
- * lock and money lock are taken here (`lockAccount`).
+ * lock and money lock are taken here (`lockAccount`). A single-currency account takes only the currencies in `decided`
+ * (IMP-02@main-flows FR 3, AC3: the person's «+ додати ще валюту»; at most 10 currencies as everywhere).
  */
 export async function ensureWallets(
   deps: Pick<AccountsDeps, "newId">,
@@ -243,6 +244,7 @@ export async function ensureWallets(
   caller: Caller,
   accountId: string,
   currencies: readonly string[],
+  decided: readonly string[] = [],
 ): Promise<{ readonly added: readonly string[] } | null> {
   const { householdId } = caller;
   const account = await tx.lockAccount(householdId, accountId);
@@ -253,7 +255,8 @@ export async function ensureWallets(
   if (wanted.length === 0) return { added: [] };
   // IMP-02 FR 3: a single-currency account (one wallet, as the parse reads it: `multiCurrency` is more than one) never
   // takes a currency from a file, also when the person confirmed the account despite its currency — the row is refused.
-  if (subaccounts.length < 2) return null;
+  // G14 part 2 (IMP-02@main-flows FR 3, AC3): except for a currency the person decided to add («+ додати ще валюту»).
+  if (subaccounts.length < 2 && !wanted.every((c) => decided.includes(c))) return null;
   const taken = subaccounts.map((s) => s.position);
   const created: StoredSubaccount[] = [];
   for (const currency of wanted) {

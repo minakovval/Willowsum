@@ -11,6 +11,8 @@ import {
   type CategoryHandOff,
   type DerivationDeps,
   type HistoryRowsSource,
+  type HistorySourceRow,
+  type ReviewQueueState,
   type RuleDeps,
   type ReviewRuleConfirmations,
   type ReviewRuleGroups,
@@ -53,6 +55,10 @@ export interface ReviewRulePortsOf {
   readonly groups: ReviewRuleGroups;
   readonly confirmations: ReviewRuleConfirmations;
   readonly newId?: () => string;
+  /** BUD-21@main-flows FR 13: the queue's state of a transaction; absent — the question's routes answer 500. */
+  readonly queue?: ReviewQueueState;
+  /** BUD-21@main-flows FR 5, FR 13: the space's learning set as rows; absent — the question's routes answer 500. */
+  readonly learning?: (householdId: string) => Promise<readonly HistorySourceRow[]>;
 }
 
 /** BUD-21 c, FR 16: what the derivation of rules needs besides the rules' ports. */

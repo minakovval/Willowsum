@@ -329,6 +329,30 @@ export function descriptionOf(r: HistorySourceRow): string | null {
 export const DERIVATION_PART_ROWS = 1000;
 
 /**
+ * FR 9: each text column's cleaned value (module merchants, read only), then the merchant over the whole array — a
+ * «загальна фраза банку» is known only once every row is read. `progress` is told after each part of
+ * `DERIVATION_PART_ROWS` rows how many are done.
+ */
+export async function merchantsOfRows(
+  merchants: DerivationMerchants,
+  householdId: string,
+  source: readonly HistorySourceRow[],
+  progress?: (done: number) => Promise<void>,
+): Promise<(string | null)[]> {
+  const cleaned: (string | null)[][] = [];
+  for (let at = 0; at < source.length; at += DERIVATION_PART_ROWS) {
+    const part = source.slice(at, at + DERIVATION_PART_ROWS);
+    const names = await merchants.knownNames(
+      householdId,
+      part.flatMap((r) => textsOf(r).filter((t) => t !== "")),
+    );
+    for (const r of part) cleaned.push(textsOf(r).map((t) => (t === "" ? null : (names.get(t) ?? null))));
+    await progress?.(cleaned.length);
+  }
+  return rowMerchants(cleaned);
+}
+
+/**
  * FR 30, AC38: a run of the derivation (`deriveRun`) that an internal error stopped ends failed at once — no suggestions
  * are written, and «Повторити» starts a new run. Only when even that cannot be written does the error go on (the job is
  * retried, a dead one goes back with the daily recovery).
@@ -396,21 +420,14 @@ async function deriveRun(
   const background = read.length > DERIVATION_FOREGROUND_MAX;
   // FR 9: each text column's cleaned value (module merchants, read only), then the merchant over the whole file — a
   // «загальна фраза банку» is known only once every row is read.
-  const cleaned: (string | null)[][] = [];
-  for (let at = 0; at < source.length; at += DERIVATION_PART_ROWS) {
-    const part = source.slice(at, at + DERIVATION_PART_ROWS);
-    const names = await deps.merchants.knownNames(
-      householdId,
-      part.flatMap((r) => textsOf(r).filter((t) => t !== "")),
-    );
-    for (const r of part) cleaned.push(textsOf(r).map((t) => (t === "" ? null : (names.get(t) ?? null))));
-    // «оброблено X з N»: all N only once the suggestions are written.
-    if (background)
-      await inSpace(householdId, (tx) =>
-        tx.setProgress(householdId, runId, Math.min(cleaned.length, source.length - 1), deps.now()),
-      );
-  }
-  const merchants = rowMerchants(cleaned);
+  const merchants = await merchantsOfRows(deps.merchants, householdId, source, (done) =>
+    background
+      ? // «оброблено X з N»: all N only once the suggestions are written.
+        inSpace(householdId, (tx) =>
+          tx.setProgress(householdId, runId, Math.min(done, source.length - 1), deps.now()),
+        )
+      : Promise.resolve(),
+  );
   const prepared: DerivationRow[] = source.map((r, i) => ({
     row: r.row,
     date: r.date,
