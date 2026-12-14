@@ -24,6 +24,11 @@ export interface AccountRow {
   readonly name: string | null;
   readonly source: AccountRowSource;
   readonly currency: string | null;
+  /**
+   * IMP-02@main-flows FR 1, FR 3 (G14): every currency the account's rows print (sorted; the same account of several
+   * files — all of them); [] — not known. The apply makes an account with more than one a multi-currency one.
+   */
+  readonly currencies: readonly string[];
   readonly period: { readonly from: string; readonly to: string } | null;
   /** Rows of the account; null — not known without opening the file's rows (a file with its one account). */
   readonly rowCount: number | null;
@@ -106,6 +111,7 @@ export function accountRows(
         name: decided?.action === "create" ? (decided.name ?? null) : (f.checks.detected?.mask ?? null),
         source: "statement",
         currency: f.checks.currency,
+        currencies: f.checks.currencies ?? (f.checks.currency ? [f.checks.currency] : []),
         period:
           f.checks.bounds.start && f.checks.bounds.end
             ? { from: f.checks.bounds.start, to: f.checks.bounds.end }
@@ -147,6 +153,7 @@ export function accountRows(
         // The wide format's columns read as «колонка» like an account column (AC7).
         source: a.source === "wide" ? "column" : a.source,
         currency: a.currency,
+        currencies: a.currency ? [a.currency] : [],
         period: a.period,
         rowCount: a.rowCount,
         decision: own?.action ?? null,
@@ -195,6 +202,7 @@ export function accountRows(
       parts: [...first.parts, ...r.parts],
       rowCount: first.rowCount === null || r.rowCount === null ? null : first.rowCount + r.rowCount,
       currency: first.currency ?? r.currency,
+      currencies: [...new Set([...first.currencies, ...r.currencies])].sort(),
       period: unionPeriod(first.period, r.period),
       // The balance is one per space account: the first part's figures, else the later part's.
       balances: first.balances.length > 0 ? first.balances : r.balances,
