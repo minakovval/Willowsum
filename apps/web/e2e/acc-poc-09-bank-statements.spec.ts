@@ -198,19 +198,11 @@ test("ACC-POC-09: «Рахунки» after the BBVA loan statement — «Кре�
 });
 
 // Keep this test last in the file: its import leaves ~1 400 journal hand-offs queued on the worker shared by the whole
-// run (defect #1158), and a test that follows waits for its own balance behind them (CI run 47441129380: the Revolut EUR
-// balance was 1585,34 of 1808,87 after 60 s).
-// Known defect #1158 (the walkthrough of wave 4, row 3): the balances on «Рахунки» lag behind the imported rows.
-// ARC-04 round robin (the modules take turns for free slots) fixed the 2-bank test at :119, but this 3-bank test still
-// exceeds the balance poll in CI (job 145488654549: the poll timed out after 240 s with stale balances, BBVA EUR
-// 5771,05 of 4148,60). When it is fixed, this test passes and `test.fail` turns it red: remove the marker.
+// run, and a test that follows would wait for its own balance behind them. Defect #1158 (balances lagging the import)
+// is fixed by the ARC-04 background tier (#1191, #1269): the hand-off is no longer starved by categorization.
 test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each account the statement's closing balance and the transfers between own accounts as pairs; a file again creates nothing", async ({
   browser,
 }) => {
-  test.skip(
-    true,
-    "turned off until issue 1158 is fixed (owner decision 2026-12-05, docs/decisions/log/2026-12-05-owner-skip-acc-poc-09-206.md)",
-  );
   test.setTimeout(420_000);
   const data = family();
   const world = await World.create(browser);
@@ -240,7 +232,9 @@ test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each
     // The same file again: every row is a duplicate and nothing is created.
     const again = PLAN[0]!;
     await upload(page, again.file.split("/").pop()!, data.read(again.file), label(again));
-    await expect(page.getByText(`Вже імпортовано: ${data.transactions(again.file)}`)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: `${data.transactions(again.file)} дублів` }),
+    ).toBeVisible();
     await apply(page);
     expect((await world.api<{ count: number }>("GET", "/v1/transactions")).count).toBe(imported);
   } finally {
