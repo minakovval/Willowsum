@@ -34,7 +34,14 @@ export function categoriesToCreate(
   decisions: readonly Decided[],
 ): readonly CategoryToCreate[] {
   const out: CategoryToCreate[] = [];
+  // G15 part 1: «Імпортувати без категорій» — nothing of the file is made, whatever its labels were decided.
+  const off = new Set(
+    decisions.flatMap((d) =>
+      d.decision.kind === "file-categories" && d.decision.mode === "none" ? [d.decision.fileId] : [],
+    ),
+  );
   for (const f of reviews) {
+    if (off.has(f.batchFileId)) continue;
     const own = decisions
       .flatMap((d) =>
         d.decision.kind === "file-category" && d.decision.fileId === f.batchFileId ? [d.decision] : [],

@@ -61,6 +61,7 @@ import { DraftBanner } from "../import/DraftBanner.tsx";
 import { RemainingBanner } from "../import/RemainingBanner.tsx";
 import { useImportDraft, type Draft } from "../import/draft.ts";
 import { DeletedToast } from "./DeletedToast.tsx";
+import { DoubtfulPairs } from "./DoubtfulPairs.tsx";
 import { PairsPanel } from "./PairsPanel.tsx";
 import { TransactionDetailPanel } from "./TransactionDetailPanel.tsx";
 import { ReviewQueue } from "./ReviewQueue.tsx";
@@ -199,7 +200,10 @@ export function TransactionsPage({
             draft={draft}
           />
         ) : tab === "review" ? (
-          <ReviewQueue />
+          <>
+            <DoubtfulPairs />
+            <ReviewQueue />
+          </>
         ) : tab === "pairs" ? (
           <PairsPanel onCount={setPairsLive} />
         ) : (

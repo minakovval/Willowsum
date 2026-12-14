@@ -1,9 +1,11 @@
+import { labelKey, similarCategories, type CategoryKind } from "../domain/index.ts";
 import {
   createCategory,
   createGroup,
   type CategoriesDeps,
   type CategoriesTx,
   type Caller,
+  type StoredCategory,
 } from "./categories.ts";
 
 /**
@@ -69,4 +71,110 @@ export async function createFileCategory(
   if (made.kind === "name-taken") return { kind: "duplicate" };
   if (made.kind !== "ok") return { kind: "invalid" };
   return { kind: "created", categoryId: made.value.id };
+}
+
+/**
+ * IMP-08@main-flows FR 11 (G15 part 1): a label the file's category column prints against the space's tree. The rules are
+ * the history import's (BUD-21 FR 7): the same name without case, diacritics and extra spaces — `same`; a similar category
+ * (another language, a few letters apart) — `similar`, to be checked; none — `none` (a new category). Read only.
+ */
+export interface FileCategoryMatch {
+  /** The label as asked. */
+  readonly label: string;
+  readonly kind: "same" | "similar" | "none";
+  /** The category it matches; null with `none`. */
+  readonly categoryId: string | null;
+  readonly name: string | null;
+  readonly groupName: string | null;
+  /** The match is «Переказ» (FR 10: transfers are not counted in the expenses). */
+  readonly transfer: boolean;
+}
+
+/** One category of the space as the picker and the summary name it. */
+export interface FileCategoryNamed {
+  readonly id: string;
+  readonly name: string;
+  readonly groupName: string;
+  readonly transfer: boolean;
+}
+
+export interface FileCategoryMatches {
+  /** One for each asked label, in the order asked. */
+  readonly matches: readonly FileCategoryMatch[];
+  /** The asked ids that name a category a file's label can be mapped to (the others are not in the list). */
+  readonly named: readonly FileCategoryNamed[];
+  /** How many categories of the space a label can be mapped to. */
+  readonly spaceCategories: number;
+}
+
+/** A label is never matched to these: merged away or the balance adjustment. */
+const mappable = (c: StoredCategory): boolean => c.state !== "retired" && c.systemKey !== "adjustment";
+
+export async function matchFileCategories(
+  tx: CategoriesTx,
+  householdId: string,
+  labels: readonly string[],
+  ids: readonly string[],
+): Promise<FileCategoryMatches> {
+  const [groups, categories] = await Promise.all([
+    tx.groups(householdId),
+    tx.categories(householdId, { withRetired: true }),
+  ]);
+  const groupName = new Map(groups.map((g) => [g.id, g.name]));
+  const pool = categories.filter(mappable);
+  const named = (c: StoredCategory): FileCategoryNamed => ({
+    id: c.id,
+    name: c.name,
+    groupName: groupName.get(c.groupId) ?? "",
+    transfer: c.systemKey === "transfer",
+  });
+  const plan = categories.map((c) => ({
+    id: c.id,
+    groupId: c.groupId,
+    name: c.name,
+    kind: c.kind,
+    state: c.state,
+    systemKey: c.systemKey,
+    mergedInto: c.mergedInto,
+  }));
+  const byId = new Map(pool.map((c) => [c.id, c]));
+  const kinds = new Set<CategoryKind>(["expense", "income", "service"]);
+  const matches = labels.map((label): FileCategoryMatch => {
+    const none: FileCategoryMatch = {
+      label,
+      kind: "none",
+      categoryId: null,
+      name: null,
+      groupName: null,
+      transfer: false,
+    };
+    const key = labelKey(label);
+    if (key === "") return none;
+    const pick = (c: StoredCategory, kind: "same" | "similar"): FileCategoryMatch => ({
+      label,
+      kind,
+      categoryId: c.id,
+      name: c.name,
+      groupName: groupName.get(c.groupId) ?? "",
+      transfer: c.systemKey === "transfer",
+    });
+    // Deterministic: by name, then id — the same label and tree always give the same category.
+    const order = (a: StoredCategory, b: StoredCategory) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    const same = pool.filter((c) => labelKey(c.name) === key).sort(order);
+    // One category of the name is a sure match; two of the same name (two groups) are for the person to look at.
+    if (same.length === 1) return pick(same[0]!, "same");
+    if (same.length > 1) return pick(same[0]!, "similar");
+    const similar = similarCategories(label, kinds, plan)
+      .map((p) => byId.get(p.id))
+      .filter((c): c is StoredCategory => c !== undefined)
+      .sort(order);
+    return similar.length > 0 ? pick(similar[0]!, "similar") : none;
+  });
+  const wanted = new Set(ids);
+  return {
+    matches,
+    named: pool.filter((c) => wanted.has(c.id)).map(named),
+    spaceCategories: pool.filter((c) => c.kind !== "service").length,
+  };
 }
