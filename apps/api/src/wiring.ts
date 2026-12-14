@@ -760,6 +760,16 @@ export function workerQueues(
                 audit,
                 now: () => systemClock.now(),
               }),
+              // #1802: the wallets an account has now, to make again one the cancelled batch added.
+              accounts: {
+                walletCurrencies: async (householdId, accountId) => {
+                  const account = await createAccountDirectory(databases.for("accounts")).postingAccount(
+                    householdId,
+                    accountId,
+                  );
+                  return account === null ? null : account.subaccounts.map((s) => s.currency);
+                },
+              },
               now: () => systemClock.now(),
               newId: randomUUID,
             }

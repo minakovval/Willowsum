@@ -833,7 +833,12 @@ export function createImportedTransactions(
     async restore(householdId, input, plan) {
       const { handOffs, created, first } = await db.inHousehold(householdId, (q) =>
         restoreImport(
-          { accounts: ports.accounts, newId: ports.newId, now: () => new Date(ports.now()) },
+          {
+            accounts: ports.accounts,
+            ...(ports.wallets ? { wallets: ports.wallets } : {}),
+            newId: ports.newId,
+            now: () => new Date(ports.now()),
+          },
           importWriteTx(q),
           householdId,
           input,
