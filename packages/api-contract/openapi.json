@@ -55482,6 +55482,74 @@
                                           ],
                                           "additionalProperties": false
                                         },
+                                        "wallets": {
+                                          "type": "object",
+                                          "properties": {
+                                            "remove": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "accountId": {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                  },
+                                                  "currency": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "accountId",
+                                                  "currency"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            },
+                                            "keep": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "accountId": {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                  },
+                                                  "currency": {
+                                                    "type": "string"
+                                                  },
+                                                  "reasons": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "changed",
+                                                        "elsewhere",
+                                                        "rule",
+                                                        "recurring",
+                                                        "budget",
+                                                        "merged",
+                                                        "system"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "required": [
+                                                  "accountId",
+                                                  "currency",
+                                                  "reasons"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "remove",
+                                            "keep"
+                                          ],
+                                          "additionalProperties": false
+                                        },
                                         "categories": {
                                           "type": "object",
                                           "properties": {
@@ -55562,6 +55630,7 @@
                                       },
                                       "required": [
                                         "accounts",
+                                        "wallets",
                                         "categories",
                                         "groups"
                                       ],
@@ -55621,6 +55690,74 @@
                                           ],
                                           "additionalProperties": false
                                         },
+                                        "wallets": {
+                                          "type": "object",
+                                          "properties": {
+                                            "remove": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "accountId": {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                  },
+                                                  "currency": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "accountId",
+                                                  "currency"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            },
+                                            "keep": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "accountId": {
+                                                    "type": "string",
+                                                    "format": "uuid",
+                                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                  },
+                                                  "currency": {
+                                                    "type": "string"
+                                                  },
+                                                  "reasons": {
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "changed",
+                                                        "elsewhere",
+                                                        "rule",
+                                                        "recurring",
+                                                        "budget",
+                                                        "merged",
+                                                        "system"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                "required": [
+                                                  "accountId",
+                                                  "currency",
+                                                  "reasons"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "remove",
+                                            "keep"
+                                          ],
+                                          "additionalProperties": false
+                                        },
                                         "categories": {
                                           "type": "object",
                                           "properties": {
@@ -55701,6 +55838,7 @@
                                       },
                                       "required": [
                                         "accounts",
+                                        "wallets",
                                         "categories",
                                         "groups"
                                       ],

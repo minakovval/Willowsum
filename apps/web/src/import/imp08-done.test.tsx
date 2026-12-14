@@ -57,6 +57,7 @@ const SIDE = {
   accounts: { keep: [], remove: [] },
   categories: { keep: [], remove: [] },
   groups: { keep: [], remove: [] },
+  wallets: { keep: [], remove: [] },
 };
 const rollbackReply = (over: Record<string, unknown> = {}): Reply => ({
   status: 200,
@@ -385,6 +386,7 @@ describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the imp
               accounts: { keep: [], remove: [A1, A2] },
               categories: { keep: [], remove: ["c1"] },
               groups: { keep: [], remove: [G1] },
+              wallets: { keep: [], remove: [] },
             },
             all: SIDE,
           },
@@ -410,6 +412,7 @@ describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the imp
               accounts: { keep: [{ id: A3, reasons: ["changed", "rule"] }], remove: [A1] },
               categories: { keep: [{ id: "c2", reasons: ["budget"] }], remove: ["c1"] },
               groups: { keep: [], remove: [G1] },
+              wallets: { keep: [], remove: [] },
             },
             all: SIDE,
           },
@@ -436,6 +439,34 @@ describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the imp
     fireEvent.click(within(dialog).getByRole("button", { name: "Не скасовувати" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls.filter((c) => c.method === "POST" && c.path.endsWith("/rollback"))).toHaveLength(0);
+  });
+
+  it("IMP-16@main-flows FR 6 (#1782): the dialog lists the currencies the import added to existing accounts — the empty one under «Що зникне», the one with another record under «Що лишиться» with the reason", async () => {
+    const { client } = api({
+      [`GET /v1/import/batches/${BATCH}/rollback`]: () =>
+        rollbackReply({
+          removal: {
+            keepChanged: {
+              ...SIDE,
+              wallets: {
+                remove: [{ accountId: A1, currency: "GBP" }],
+                keep: [{ accountId: A1, currency: "USD", reasons: ["elsewhere"] }],
+              },
+            },
+            all: SIDE,
+          },
+        }),
+    });
+    renderAt(at, client);
+    await shown();
+    fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
+    const dialog = await screen.findByRole("dialog");
+    const vanishBlock = (await within(dialog).findByRole("heading", { name: "Що зникне" })).closest(
+      "section",
+    )!;
+    expect(plain(vanishBlock.textContent)).toContain("Валют, доданих імпортом до наявних рахунків: 1");
+    const keepBlock = within(dialog).getByRole("heading", { name: "Що лишиться" }).closest("section")!;
+    expect(plain(keepBlock.textContent)).toContain("Вжитих доданих валют: 1 (");
   });
 
   it("IMP-16@main-flows FR 6: with «Залишити змінені вручну» off the dialog lists what that mode removes", async () => {

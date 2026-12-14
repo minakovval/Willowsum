@@ -507,6 +507,11 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
         householdId,
       ]);
     },
+    async lockFingerprints(householdId) {
+      await q.query(`SELECT pg_advisory_xact_lock(hashtextextended('transactions.fingerprints:' || $1, 0))`, [
+        householdId,
+      ]);
+    },
     async fingerprintHeld(householdId, fingerprint, exceptId) {
       const { rows } = await q.query(
         `SELECT 1 FROM transactions WHERE household_id = $1 AND sheet_fingerprint = $2 AND id <> $3
@@ -1499,6 +1504,46 @@ export async function subaccountsInUse(
     [householdId, ids],
   );
   return new Set(rows.map((r) => r.id));
+}
+
+/**
+ * IMP-16@main-flows FR 3: of the subaccounts `ids`, those with a transaction that is not rolled back (a rolled-back one
+ * has its journal entries reversed, so it does not keep a wallet).
+ */
+export async function subaccountsInLiveUse(
+  q: ModuleQueryRunner,
+  householdId: string,
+  ids: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (ids.length === 0) return new Set();
+  const { rows } = await q.query<{ id: string }>(
+    `SELECT DISTINCT subaccount_id AS id FROM transactions
+      WHERE household_id = $1 AND subaccount_id = ANY($2::uuid[]) AND rolled_back_at IS NULL`,
+    [householdId, ids],
+  );
+  return new Set(rows.map((r) => r.id));
+}
+
+/**
+ * IMP-16@main-flows FR 3 (the rollback dialog): of the wallets `wallets` (account, currency), those holding a transaction
+ * that is not rolled back other than `ignoring` (the ones the rollback takes), as `account_id/CURRENCY` keys, the
+ * account's id lower-case. Read only.
+ */
+export async function walletsInLiveUse(
+  q: ModuleQueryRunner,
+  householdId: string,
+  wallets: readonly { readonly accountId: string; readonly currency: string }[],
+  ignoring: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (wallets.length === 0) return new Set();
+  const { rows } = await q.query<{ account_id: string; currency: string }>(
+    `SELECT DISTINCT t.account_id, t.currency FROM transactions t
+       JOIN unnest($2::uuid[], $3::text[]) AS w(account_id, currency)
+         ON w.account_id = t.account_id AND w.currency = t.currency
+      WHERE t.household_id = $1 AND t.rolled_back_at IS NULL AND NOT (t.id = ANY($4::uuid[]))`,
+    [householdId, wallets.map((w) => w.accountId), wallets.map((w) => w.currency), ignoring],
+  );
+  return new Set(rows.map((r) => `${r.account_id.toLowerCase()}/${r.currency}`));
 }
 
 /**

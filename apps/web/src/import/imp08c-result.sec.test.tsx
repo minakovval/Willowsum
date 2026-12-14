@@ -85,6 +85,7 @@ const SIDE = {
   accounts: { keep: [], remove: [] },
   categories: { keep: [], remove: [] },
   groups: { keep: [], remove: [] },
+  wallets: { keep: [], remove: [] },
 };
 function api(over: Handlers = {}, state = "needs-review") {
   return fakeApi({

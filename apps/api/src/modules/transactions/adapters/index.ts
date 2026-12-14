@@ -53,6 +53,8 @@ export {
   recurringHistory,
   recurringMatching,
   subaccountsInUse,
+  subaccountsInLiveUse,
+  walletsInLiveUse,
   transactionsList,
   transactionsTx,
   transactionsWithPartIn,

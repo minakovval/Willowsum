@@ -396,7 +396,9 @@ sha256, біти версії 5; повтор або паралельне зас
 `cleanupImport` (`application/rollback-cleanup.ts`, ідемпотентно): повертає залишок наявного рахунку (`restoreOpeningBalance`),
 прибирає створені партією й не вжиті деінде рахунки (`removeImportedAccount`: закриття + `import_removed_at`) і категорії з
 порожніми групами (`ImportedCategoryRemoval`; категорія з правилом, бюджетом, регулярним платежем чи чужою транзакцією лишається з
-причиною); **C** `finishRollback` — результат зі лічильниками (`pairs`, `accountsRemoved/Kept`, `categoriesRemoved/Kept`,
+причиною); крок **2b** — валюти, додані партією до наявних рахунків (`removeImportedWallet`: гаманець без жодного іншого запису
+(`WalletUsage.live` — не рахує відкочених) зникає, інакше лишається; лічильники `walletsRemoved/Kept`; «Що зникне / лишиться»
+показує їх у `removal.*.wallets`; перегляд перевіряє лише транзакції, дію остаточно вирішує крок); **C** `finishRollback` — результат зі лічильниками (`pairs`, `accountsRemoved/Kept`, `categoriesRemoved/Kept`,
 `groupsRemoved/Kept`), стан «відкочено», запис аудиту. `postings-pending` від accounts → `CleanupPending` (409
 `BATCH_STATE_CONFLICT`, партія лишається застосованою, повтор входить у B2). Добовий `recoverStuckRollbacks` виконує B2 перед
 завершенням. `GET …/{batchId}/rollback` віддає ще `pairs` і `removal` (для обох режимів: що зникне, що лишиться з причинами
@@ -466,6 +468,11 @@ sha256, біти версії 5; повтор або паралельне зас
 - `batch_created_categories` (0024) — категорії, які створило застосування партії (`file_id`, ключ мітки, `category_id`, `group_id`, `group_made` — групу теж створила партія);
   запис робиться до створення категорії; іде разом з партією (`ON DELETE CASCADE`); читає G4 і `GET …/created-categories`.
 - `batch_opening_balances` (0025) — що було на рахунку до залишку, який записало застосування партії (`account_id`, `currency`, `before_figure` — сума як текст або `NULL`, якщо залишку не було); запис робиться до запису залишку, повтор не перезаписує; іде разом з партією; читає «Скасувати імпорт» (повертає залишок наявного рахунку; issue #1653 п. 2).
+- `batch_added_wallets` (0026) — валюти (гаманці), які застосування партії додає до рахунків, що вже були (`account_id`, `currency`;
+  PK з `household_id`, `batch_id`); `applyBatch` пише їх (`recordAddedWallets`, `application/added-wallets.ts`) перед записом рядків
+  партії — гаманець створює accounts в окремій транзакції всередині запису, тож збій після нього лишає запис; повтор не дублює
+  (`ON CONFLICT DO NOTHING`); рахунок, який створила сама партія, не записується (його прибирають цілим). Іде разом з партією;
+  читає «Скасувати імпорт» (IMP-16@main-flows FR 3, #1782) і `GET …/rollback` (розділ `wallets` у `removal`).
 - `jobs`, `outbox_events` — черга модуля (ARC-04, міграція платформи дослівно); `idempotency_keys` — ключі ідемпотентності
   маршруту створення (ARC-07).
 

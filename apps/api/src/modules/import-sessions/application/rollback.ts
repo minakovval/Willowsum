@@ -14,6 +14,7 @@ import {
   type OpeningBalancesTx,
 } from "./rollback-cleanup.ts";
 import { CREATED_ACCOUNTS_MAX, type CreatedAccountsTx } from "./created-accounts.ts";
+import { ADDED_WALLETS_MAX, type AddedWalletsTx } from "./added-wallets.ts";
 import { CREATED_CATEGORIES_MAX, type CreatedCategoriesTx } from "./created-categories.ts";
 
 /**
@@ -62,7 +63,11 @@ export interface StoredRollback {
   readonly kept: readonly string[];
 }
 
-export type RollbackTxFull = RollbackTx & CreatedAccountsTx & CreatedCategoriesTx & OpeningBalancesTx;
+export type RollbackTxFull = RollbackTx &
+  CreatedAccountsTx &
+  AddedWalletsTx &
+  CreatedCategoriesTx &
+  OpeningBalancesTx;
 
 export interface RollbackTx {
   rollbackOf(batchId: string): Promise<StoredRollback | null>;
@@ -96,6 +101,8 @@ export async function cleanBatch(
   const cleanup = ports.cleanup(actorId);
   const data = await ports.run(async (tx) => ({
     accounts: await tx.createdAccounts(batchId, CREATED_ACCOUNTS_MAX),
+    wallets: await tx.addedWallets(batchId, ADDED_WALLETS_MAX),
+    restoring: [...new Set((await tx.skippedOf(batchId)).map((r) => r.accountId.toLowerCase()))],
     categories: await tx.createdCategories(batchId, CREATED_CATEGORIES_MAX),
     openings: await tx.openingsBefore(batchId),
   }));

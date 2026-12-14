@@ -295,7 +295,10 @@ export function createImportSessionsApplyRecovery(options: {
    */
   readonly cleanup?: {
     readonly accounts: Pick<FileAccountCreation, "setOpeningBalance"> &
-      Pick<ImportedAccountRollback, "restoreOpeningBalance" | "removeImportedAccount" | "openingBalanceOf">;
+      Pick<
+        ImportedAccountRollback,
+        "restoreOpeningBalance" | "removeImportedAccount" | "removeImportedWallet" | "openingBalanceOf"
+      >;
     readonly categories: Pick<ImportedCategoryRemoval, "remove">;
   };
   readonly audit: Pick<AuditLog, "record">;
