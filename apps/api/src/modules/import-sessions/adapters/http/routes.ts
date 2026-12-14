@@ -86,6 +86,7 @@ import {
   rollbackUntil,
   cleanupPortsFor,
   previewCleanup,
+  ADD_CURRENCIES_MAX,
   type FileParse,
   type FileReview,
   type ParseRequest,
@@ -645,7 +646,7 @@ const decisionSchema = z.discriminatedUnion("kind", [
      */
     addCurrencies: z
       .array(z.string().regex(/^[A-Z]{3,10}$/))
-      .max(20)
+      .max(ADD_CURRENCIES_MAX)
       .optional(),
   }),
   /** IMP-15 FR 7: «Підтвердити рахунки» of a file in the wide format. */
@@ -1076,7 +1077,7 @@ const accountRowSchema = z.object({
   source: z.enum(["column", "sheet", "block", "statement"]),
   currency: z.string().nullable(),
   /** IMP-02@main-flows FR 1, FR 3 (G14): every currency the account's rows print, sorted; [] — not known. */
-  currencies: z.array(z.string()).max(20),
+  currencies: z.array(z.string()).max(ADD_CURRENCIES_MAX),
   period: z.object({ from: z.string(), to: z.string() }).nullable(),
   rowCount: z.number().int().nullable(),
   decision: z.enum(FILE_ACCOUNT_ACTIONS).meta({ "x-extensible-enum": true }).nullable(),
@@ -1086,7 +1087,7 @@ const accountRowSchema = z.object({
   /** IMP-08@main-flows FR 8: the balance for today the person gave («create» / «existing»), by currency; empty — none. */
   balances: z.array(z.object({ currency: z.string(), amount: z.string() })),
   /** IMP-02@main-flows FR 3, AC3 (G14 part 2): with «Це мій наявний», the currencies chosen to be added to the account; empty — none. */
-  addCurrencies: z.array(z.string()).max(20),
+  addCurrencies: z.array(z.string()).max(ADD_CURRENCIES_MAX),
   /**
    * IMP-08@main-flows FR 8: the balance the file itself prints at the end of its statement, offered as the balance for
    * today (with where it comes from and its date); null — the file prints none, or the account is one of several.
