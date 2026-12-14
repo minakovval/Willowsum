@@ -4471,11 +4471,13 @@ export const uk = {
   "importDone.dialog.vanish.transactions": "Транзакцій з цих файлів: {count}",
   "importDone.dialog.vanish.pairs": "Пар переказів між ними: {count}",
   "importDone.dialog.vanish.accounts": "Рахунків, створених імпортом: {count}",
+  "importDone.dialog.vanish.wallets": "Валют, доданих імпортом до наявних рахунків: {count}",
   "importDone.dialog.vanish.categories": "Категорій, створених імпортом і ніде не вжитих: {count}",
   "importDone.dialog.vanish.groups": "Груп категорій, що стануть порожніми: {count}",
   "importDone.dialog.keep.changed": "Транзакцій, змінених після імпорту: {count}",
   "importDone.dialog.keep.changed.show": "Показати",
   "importDone.dialog.keep.accounts": "Вжитих рахунків: {count} ({reasons})",
+  "importDone.dialog.keep.wallets": "Вжитих доданих валют: {count} ({reasons})",
   "importDone.dialog.keep.categories": "Вжитих категорій: {count} ({reasons})",
   "importDone.dialog.keep.rules":
     "Правила з цієї історії лишаються: видалити їх можна на сторінці «Правила».",

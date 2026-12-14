@@ -73,6 +73,7 @@ export {
   addCurrency,
   ensureWallets,
   removeCurrency,
+  removeImportedWallet,
   type CurrencyRefusal,
   type CurrencyResult,
 } from "./currencies.ts";
