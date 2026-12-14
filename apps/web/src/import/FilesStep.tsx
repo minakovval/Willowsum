@@ -38,6 +38,7 @@ import {
   type Detected,
   type FileRow,
 } from "./model.ts";
+import type { FileParse } from "./api.ts";
 import "./import.css";
 import { useImportStep } from "./useImportStep.ts";
 
@@ -308,6 +309,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
                 canCreate={canCreateFor(row)}
                 createdAccount={row.fileId ? byId.get(created.get(row.fileId) ?? "") : undefined}
                 preset={preset !== null && byId.has(preset) ? preset : null}
+                facts={factsOf(t, row, row.fileId ? step.parse.get(row.fileId) : undefined)}
                 onCreate={() =>
                   row.fileId && row.detected && setCreating({ fileId: row.fileId, detected: row.detected })
                 }
@@ -471,6 +473,8 @@ interface LineProps {
   createdAccount: Choice | undefined;
   /** The account the account card put in (FLW-17@PoC FR 3): a file of it says «підставлено з картки рахунку». */
   preset: string | null;
+  /** IMP-05@main-flows FR 4: the marks of the parse stated as facts on the card. */
+  facts: readonly string[];
   onCreate: () => void;
   onEdit: () => void;
   onChoose: (accountId: string) => void;
@@ -478,6 +482,24 @@ interface LineProps {
   onRetryUpload: () => void;
   onRetryParse: () => void;
   onAnother: () => void;
+}
+
+/**
+ * IMP-05@main-flows FR 4, AC 3, EC 1: «клітинки з формулами», «приховані аркуші» and, for a statement, «залишок не
+ * перевірявся» stand on the file's card as facts; a statement whose totals agree says so. A table of the user's own
+ * never shows «залишок не перевірявся».
+ */
+function factsOf(t: Translate, row: FileRow, parse: FileParse | undefined): string[] {
+  if (!parse || parse.state === "pending" || parse.state === "failed") return [];
+  const flags = new Set((parse.checks?.flags ?? []).map((f) => f.code));
+  const out: string[] = [];
+  if (flags.has("formula-cells")) out.push(t("importReview.flag.formula-cells.title"));
+  if (flags.has("hidden-sheets")) out.push(t("importReview.flag.hidden-sheets.title"));
+  if (row.kind === "statement") {
+    if (flags.has("balance-not-checked")) out.push(t("importReview.flag.balance-not-checked.title"));
+    else if (!flags.has("checksum-mismatch") && parse.checks) out.push(t("importReview.sums.ok"));
+  }
+  return out;
 }
 
 function FileLine(p: LineProps) {
@@ -510,6 +532,11 @@ function FileLine(p: LineProps) {
       <span className="imp-c-file imp-file">
         <b className="imp-name">{row.name}</b>
         {meta.length > 0 ? <span className="imp-meta ws-muted">{meta.join(" · ")}</span> : null}
+        {p.facts.map((fact) => (
+          <span key={fact} className="imp-meta ws-muted">
+            {fact}
+          </span>
+        ))}
       </span>
 
       <span className="imp-c-account">
