@@ -11,6 +11,8 @@ export * from "./apply.ts";
 export * from "./rollback.ts";
 export * from "./rollback-cleanup.ts";
 export * from "./review-rows.ts";
+export * from "./file-category-list.ts";
+export * from "./file-category-choices.ts";
 export * from "./reparse.ts";
 export * from "./result.ts";
 export * from "./pairing.ts";
