@@ -25,4 +25,5 @@ export * from "./statements.ts";
 export * from "./account-rows.ts";
 export * from "./opening-balances.ts";
 export * from "./created-accounts.ts";
+export * from "./added-wallets.ts";
 export * from "./created-categories.ts";

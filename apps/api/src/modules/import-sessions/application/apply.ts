@@ -40,6 +40,7 @@ import {
   type BatchHandOff,
   type Handed,
 } from "./batches.ts";
+import { walletsAdded, type AddedWalletsTx } from "./added-wallets.ts";
 import {
   accountsToCreate,
   ApplyAccountRefused,
@@ -189,6 +190,7 @@ export type ApplyBatchesTx = ReviewBatchesTx &
   ParseTx &
   ApplicationTx &
   CreatedAccountsTx &
+  AddedWalletsTx &
   CreatedCategoriesTx &
   OpeningBalancesTx;
 
@@ -272,6 +274,12 @@ export interface ApplyPorts {
     }[];
     readonly named: readonly { readonly id: string }[];
   }>;
+  /**
+   * IMP-16@main-flows FR 3 (#1782): module accounts' `walletCurrencies` for the caller's space — the currencies an
+   * existing account has wallets for now, so the apply records the wallets its rows add before they are written. Absent
+   * — none is recorded (a wiring without the cancel's cleanup).
+   */
+  readonly walletCurrencies?: (accountId: string) => Promise<readonly string[] | null>;
   /** Module duplicate-matching's `planImport` for the caller's space. */
   readonly plan: (deps: PlanDeps, request: PlanRequest) => Promise<readonly RowOutcome[]>;
 }
@@ -1158,6 +1166,9 @@ export async function applyBatch(
               if (link === null) continue;
               create.push({ ...importedRowInput(fileId, accountId, r), ...link });
             }
+            // IMP-16@main-flows FR 3 (#1782): the wallets these rows add to an account that existed are recorded before
+            // they are made (inside the write, another database), so a write that fails afterwards leaves the record.
+            await recordAddedWallets(deps, ports, batchId, accountId, create, checked);
             const { unlinked } = await context.create(create);
             // A link the other transaction no longer takes (it changed since the plan): a merge is written as
             // «Можливий дубль» of it, a replacement as a new transaction, a key match stays a duplicate (nothing written).
@@ -1355,6 +1366,34 @@ async function makeCategories(
         ),
       );
   }
+}
+
+/**
+ * IMP-16@main-flows FR 3 (#1782): records the wallets the rows `create` add to `accountId` (an account that existed
+ * before the batch; one the batch makes is taken away whole). A recorded row stays on a retry, though the wallet exists
+ * by then and adds nothing. A failure of the account read is not swallowed: the write does not start.
+ */
+async function recordAddedWallets(
+  deps: Deps,
+  ports: Pick<ApplyPorts, "run" | "walletCurrencies">,
+  batchId: string,
+  accountId: string,
+  create: readonly Pick<ImportedRowInput, "amount">[],
+  checked: Pick<Checked, "creates" | "addCurrencies">,
+): Promise<void> {
+  if (!ports.walletCurrencies || create.length === 0) return;
+  const id = accountId.toLowerCase();
+  if (checked.creates.some((c) => c.accountId.toLowerCase() === id)) return;
+  const decided = Object.entries(checked.addCurrencies).find(([k]) => k.toLowerCase() === id)?.[1] ?? [];
+  const wallets = walletsAdded(
+    accountId,
+    await ports.walletCurrencies(accountId),
+    create.map((r) => r.amount.currency),
+    decided,
+  );
+  if (wallets.length === 0) return;
+  const at = deps.now();
+  await ports.run((tx) => tx.recordAddedWallets(batchId, wallets, at));
 }
 
 /**

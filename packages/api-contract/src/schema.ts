@@ -24824,6 +24824,19 @@ export interface operations {
                                         keep: string[];
                                         remove: string[];
                                     };
+                                    wallets: {
+                                        keep: {
+                                            /** Format: uuid */
+                                            accountId: string;
+                                            currency: string;
+                                            reasons: ("changed" | "elsewhere" | "rule" | "recurring" | "budget" | "merged" | "system")[];
+                                        }[];
+                                        remove: {
+                                            /** Format: uuid */
+                                            accountId: string;
+                                            currency: string;
+                                        }[];
+                                    };
                                 };
                                 keepChanged: {
                                     accounts: {
@@ -24845,6 +24858,19 @@ export interface operations {
                                     groups: {
                                         keep: string[];
                                         remove: string[];
+                                    };
+                                    wallets: {
+                                        keep: {
+                                            /** Format: uuid */
+                                            accountId: string;
+                                            currency: string;
+                                            reasons: ("changed" | "elsewhere" | "rule" | "recurring" | "budget" | "merged" | "system")[];
+                                        }[];
+                                        remove: {
+                                            /** Format: uuid */
+                                            accountId: string;
+                                            currency: string;
+                                        }[];
                                     };
                                 };
                             } | null;

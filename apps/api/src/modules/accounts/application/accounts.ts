@@ -236,6 +236,11 @@ export interface WalletUsage {
   /** The answering module, for the reader of the wiring. */
   readonly module: string;
   used(householdId: string, subaccountIds: readonly string[]): Promise<ReadonlySet<string>>;
+  /**
+   * IMP-16@main-flows FR 3: the same, without the transactions rolled back (their journal entries are reversed). Absent —
+   * the module cannot tell, and `used` counts.
+   */
+  live?(householdId: string, subaccountIds: readonly string[]): Promise<ReadonlySet<string>>;
 }
 
 /**
