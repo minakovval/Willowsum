@@ -664,6 +664,26 @@ describe("PR #1704 security: doubtful_pairs isolation, policy, money and the bat
     expect(type[0]!.t).toBe("numeric(38,18)");
   });
 
+  it("FIN-03@main-flows FR 5: the list of pairs carries the counterparty and the description of both sides, so a pair is told apart by name", async () => {
+    const space = await newSpace();
+    const table = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const bank = await bankRow(space, "-10.99");
+    const listed = (await call(space, "GET", `/v1/duplicate-proposals?batchId=${batch.batchId}`)).json() as {
+      items: {
+        first: { transactionId: string; counterparty: string | null; description: string | null };
+        second: { transactionId: string; counterparty: string | null; description: string | null };
+      }[];
+    };
+    expect(listed.items).toHaveLength(1);
+    const sides = [listed.items[0]!.first, listed.items[0]!.second];
+    const tableSide = sides.find((x) => x.transactionId === table)!;
+    const bankSide = sides.find((x) => x.transactionId === bank.id)!;
+    expect(tableSide).toMatchObject({ counterparty: null, description: "SYNTH TABLE ROW" });
+    expect(`${bankSide.counterparty ?? ""} ${bankSide.description ?? ""}`).toContain("SPOTIFY");
+  });
+
   it("ARC-03 FR 2: doubtful_pairs has row security enabled and forced with the one household policy (USING and WITH CHECK on household_id)", async () => {
     const { rows: found } = await db.owner.query<{
       rls: boolean;

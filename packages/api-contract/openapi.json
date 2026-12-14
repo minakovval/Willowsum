@@ -37122,6 +37122,18 @@
                               },
                               "date": {
                                 "type": "string"
+                              },
+                              "counterparty": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "description": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
@@ -37163,6 +37175,18 @@
                               },
                               "date": {
                                 "type": "string"
+                              },
+                              "counterparty": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "description": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [

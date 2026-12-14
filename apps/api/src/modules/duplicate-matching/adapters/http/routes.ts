@@ -26,6 +26,9 @@ const sideSchema = z.object({
   /** Signed, in the account's currency; the same in both sides. */
   amount: z.object({ amount: z.string(), currency: z.string() }),
   date: z.string(),
+  /** FIN-03@main-flows FR 5: the text of the record, as the transaction list shows it. */
+  counterparty: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
 });
 
 const side = (s: DuplicateSide): z.input<typeof sideSchema> => ({
@@ -33,6 +36,8 @@ const side = (s: DuplicateSide): z.input<typeof sideSchema> => ({
   accountId: s.accountId,
   amount: s.amount.toJSON(),
   date: s.date,
+  counterparty: s.counterparty ?? null,
+  description: s.description ?? null,
 });
 
 export const listDuplicatesRoute = defineRoute({

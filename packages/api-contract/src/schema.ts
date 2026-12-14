@@ -17398,7 +17398,9 @@ export interface operations {
                                     amount: string;
                                     currency: string;
                                 };
+                                counterparty?: string | null;
                                 date: string;
+                                description?: string | null;
                                 /** Format: uuid */
                                 transactionId: string;
                             };
@@ -17411,7 +17413,9 @@ export interface operations {
                                     amount: string;
                                     currency: string;
                                 };
+                                counterparty?: string | null;
                                 date: string;
+                                description?: string | null;
                                 /** Format: uuid */
                                 transactionId: string;
                             };
