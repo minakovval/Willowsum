@@ -13,14 +13,20 @@ import {
 } from "@willowsum/ui";
 import { useAuthApi } from "../../auth/api.ts";
 import { AppLayout } from "../../pages/AppLayout.tsx";
-import { childPath, TRANSACTIONS } from "../../routing/routes.ts";
+import {
+  childPath,
+  importPath,
+  suggestionsOriginOf,
+  TRANSACTIONS,
+} from "../../routing/routes.ts";
 import { hrefFor } from "../../routing/useHashPath.ts";
 import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import { deleteHistoryFile } from "../history/api.ts";
 import { HistoryUploadDialog } from "../history/HistoryUploadDialog.tsx";
 import { codeOf, counted, type ConditionIn, type RuleBody } from "../api.ts";
 import { RuleDialog } from "../RuleDialog.tsx";
-import { AcceptNotice, REFUSED, type Done } from "./AcceptDialog.tsx";
+import { REFUSED } from "./AcceptDialog.tsx";
+import { announceAccepted } from "./acceptedNotice.ts";
 import {
   acceptSelected,
   conditionsOf,
@@ -120,7 +126,6 @@ function Body() {
   const api = useAuthApi();
   const { page, refs, reload, retry } = useSuggestions();
   const [open, setOpen] = useState<Open>({ kind: "none" });
-  const [done, setDone] = useState<Done | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | undefined>();
   const [chosenStep, setChosenStep] = useState<Step | null>(null);
@@ -206,11 +211,11 @@ function Body() {
       if (codeOf(o) === "HISTORY_SUGGESTIONS_CHANGED") reload();
       return;
     }
-    setDone(o.data);
-    setTouched(new Map());
-    setEdits(new Map());
-    setChosenStep(null);
-    reload();
+    // FR 11: the acceptance returns to where the page was opened from — «Готово» of the import, or the tab «Правила» —
+    // and the toast with «Відмінити» is shown there.
+    announceAccepted(o.data);
+    const from = suggestionsOriginOf(window.location.hash);
+    window.location.assign(hrefFor(from ? importPath(from, "result") : childPath("rules")));
   };
 
   const remove = async (run: DerivationRun) => {
@@ -407,9 +412,6 @@ function Body() {
   return (
     <>
       {header}
-      {done ? (
-        <AcceptNotice done={done} onChange={setDone} onDismiss={() => setDone(null)} onReload={reload} />
-      ) : null}
       {content}
       {view && suggestions.length > 0 ? (
         <>

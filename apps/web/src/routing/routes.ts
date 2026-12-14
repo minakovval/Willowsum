@@ -120,6 +120,20 @@ export function importAccountOf(hash: string): string | null {
   return id !== null && UUID_ONLY.test(id) ? id : null;
 }
 
+/**
+ * BUD-21@main-flows FR 8, FR 11: «Навчити з історії» on «Готово» opens the page of rules with the import it came from
+ * (`?from=<batch>` of the hash; the route ignores the query), so the acceptance returns there. Without it — the tab «Правила».
+ */
+export const suggestionsPath = (fromBatchId?: string): string =>
+  `${TRANSACTIONS.path}/rules/suggestions${fromBatchId ? `?${new URLSearchParams({ from: fromBatchId }).toString()}` : ""}`;
+/** The import the page of rules was opened from (`?from=<batch>` of the hash), or `null`. */
+export function suggestionsOriginOf(hash: string): string | null {
+  const at = hash.indexOf("?");
+  if (at < 0) return null;
+  const id = new URLSearchParams(hash.slice(at + 1)).get("from");
+  return id !== null && UUID_ONLY.test(id) ? id : null;
+}
+
 /** Pages below an L2 page: they open from that page or from «+ Додати», not from the menu. */
 export type ChildId =
   | "importHistory"

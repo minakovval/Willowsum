@@ -30,3 +30,15 @@ export const loadBatchProposals = (api: ApiClient, batchId: string): Promise<Out
 
 export const loadSpaceAccounts = (api: ApiClient): Promise<Outcome<Json<operations["listAccounts"]>>> =>
   outcome(api.GET("/v1/accounts", { params: { query: { limit: 100 } } }));
+
+/**
+ * BUD-21@main-flows FR 8 (G18): the rules the learning from this import's history left to accept — the unaccepted
+ * suggestions of the batch's derivation (`GET /v1/category-rule-derivations`, `pending`). `undefined`: not read; `null`: this batch has no
+ * finished derivation, so «Правила з історії» is not in its list; `0`: all of them were accepted (the item is «вирішено»).
+ */
+export async function loadHistoryPending(api: ApiClient, batchId: string): Promise<number | null | undefined> {
+  const o = await outcome(api.GET("/v1/category-rule-derivations"));
+  if (!o.ok) return undefined;
+  const own = o.data.items.find((i) => i.derivation.batchId === batchId && i.derivation.status === "completed");
+  return own ? own.pending : null;
+}
