@@ -20533,6 +20533,7 @@ export interface operations {
                     "application/json": {
                         accounts: {
                             accountId: string | null;
+                            addCurrencies: string[];
                             awaitsConfirmation: boolean;
                             balanceMissing: boolean;
                             balances: {
@@ -21215,6 +21216,7 @@ export interface operations {
                                 accountId?: string;
                                 /** @enum {string} */
                                 action: "existing" | "merge" | "skip" | "create";
+                                addCurrencies?: string[];
                                 balances?: {
                                     amount: string;
                                     currency: string;
@@ -21406,6 +21408,7 @@ export interface operations {
                         accountId?: string;
                         /** @enum {string} */
                         action: "existing" | "merge" | "skip" | "create";
+                        addCurrencies?: string[];
                         balances?: {
                             amount: string;
                             currency: string;
@@ -21516,6 +21519,7 @@ export interface operations {
                                 accountId?: string;
                                 /** @enum {string} */
                                 action: "existing" | "merge" | "skip" | "create";
+                                addCurrencies?: string[];
                                 balances?: {
                                     amount: string;
                                     currency: string;

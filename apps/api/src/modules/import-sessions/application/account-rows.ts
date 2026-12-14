@@ -61,6 +61,8 @@ export interface AccountRow {
    * as «Це мій наявний» (the default stays «Створити рахунок»); empty — none. Only the file's own account has them.
    */
   readonly reissuedOf: readonly string[];
+  /** IMP-02@main-flows FR 3 (G14 part 2): with «Це мій наявний», the currencies chosen to be added to the account; none — empty. */
+  readonly addCurrencies: readonly string[];
   /** The account will be made and has no balance for today yet: its balance is incomplete until one is typed (FR 8). */
   readonly balanceMissing: boolean;
 }
@@ -122,6 +124,7 @@ export function accountRows(
         into: null,
         awaitsConfirmation: false,
         balances: decided?.balances ?? [],
+        addCurrencies: decided?.action === "existing" ? (decided.addCurrencies ?? []) : [],
         suggestedBalance:
           f.checks.bounds.end && f.checks.bounds.closing !== null && f.checks.currency
             ? {
@@ -161,6 +164,7 @@ export function accountRows(
         into: own?.action === "merge" ? (own.into ?? null) : null,
         awaitsConfirmation: awaiting,
         balances: own?.balances ?? [],
+        addCurrencies: own?.action === "existing" ? (own.addCurrencies ?? []) : [],
         suggestedBalance: null,
         mergedRows: 0,
         mergedFrom: [],
@@ -206,6 +210,7 @@ export function accountRows(
       period: unionPeriod(first.period, r.period),
       // The balance is one per space account: the first part's figures, else the later part's.
       balances: first.balances.length > 0 ? first.balances : r.balances,
+      addCurrencies: [...new Set([...first.addCurrencies, ...r.addCurrencies])].sort(),
       mergedRows: first.mergedRows + r.mergedRows,
       mergedFrom: [...first.mergedFrom, ...r.mergedFrom],
       reissuedOf: [...new Set([...first.reissuedOf, ...r.reissuedOf])],
