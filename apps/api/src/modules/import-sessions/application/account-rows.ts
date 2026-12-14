@@ -206,7 +206,7 @@ export function accountRows(
       parts: [...first.parts, ...r.parts],
       rowCount: first.rowCount === null || r.rowCount === null ? null : first.rowCount + r.rowCount,
       currency: first.currency ?? r.currency,
-      currencies: [...new Set([...first.currencies, ...r.currencies])].sort(),
+      currencies: [...new Set([...first.currencies, ...r.currencies])].sort().slice(0, 20),
       period: unionPeriod(first.period, r.period),
       // The balance is one per space account: the first part's figures, else the later part's.
       balances: first.balances.length > 0 ? first.balances : r.balances,
