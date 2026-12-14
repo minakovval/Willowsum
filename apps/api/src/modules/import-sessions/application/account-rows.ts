@@ -1,6 +1,6 @@
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import { reissuedOf } from "./decisions.ts";
-import type { Decided, FileAccountAction, FileReview } from "./review.ts";
+import { ADD_CURRENCIES_MAX, type Decided, type FileAccountAction, type FileReview } from "./review.ts";
 
 /**
  * The rows of the «Рахунки» step (IMP-15@main-flows FR 2, FR 3; G2 part 2): every account of every file of the batch
@@ -206,11 +206,13 @@ export function accountRows(
       parts: [...first.parts, ...r.parts],
       rowCount: first.rowCount === null || r.rowCount === null ? null : first.rowCount + r.rowCount,
       currency: first.currency ?? r.currency,
-      currencies: [...new Set([...first.currencies, ...r.currencies])].sort().slice(0, 20),
+      currencies: [...new Set([...first.currencies, ...r.currencies])].sort().slice(0, ADD_CURRENCIES_MAX),
       period: unionPeriod(first.period, r.period),
       // The balance is one per space account: the first part's figures, else the later part's.
       balances: first.balances.length > 0 ? first.balances : r.balances,
-      addCurrencies: [...new Set([...first.addCurrencies, ...r.addCurrencies])].sort(),
+      addCurrencies: [...new Set([...first.addCurrencies, ...r.addCurrencies])]
+        .sort()
+        .slice(0, ADD_CURRENCIES_MAX),
       mergedRows: first.mergedRows + r.mergedRows,
       mergedFrom: [...first.mergedFrom, ...r.mergedFrom],
       reissuedOf: [...new Set([...first.reissuedOf, ...r.reissuedOf])],
