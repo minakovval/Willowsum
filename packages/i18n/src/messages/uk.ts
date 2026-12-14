@@ -5313,6 +5313,8 @@ export const uk = {
   "importQ.none.text": "Усі {rows} прочитано без сумнівів. Можна застосовувати.",
   "importQ.system": "Вибір системи",
   "importQ.openFile": "Відкрити файл",
+  "importQ.history.keep": "Записати так",
+  "importQ.history.add": "Додати пропущений файл",
   "importQ.openFile.of": "Відкрити файл «{file}» на рядку цього питання",
   "importQ.original.label": "Оригінал файлу",
   "importQ.original.close": "Закрити файл",

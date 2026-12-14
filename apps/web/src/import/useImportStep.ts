@@ -423,6 +423,7 @@ export function useImportStep(
     refreshAccounts,
     batch,
     rows,
+    parse,
     refreshFailed,
     retryResume,
     saveFailed,
