@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-14T12:03:22.907Z",
-  "sha": "5a0505543814374fa42be9041dc67efac5365c58",
+  "generatedAt": "2026-12-14T12:10:56.134Z",
+  "sha": "b6e0e3f9681f1f96ae9b486622492194266b34f2",
   "releases": [
     {
       "release": "PoC",
@@ -88,40 +88,40 @@
       "release": "v1-mobile",
       "slices": 65,
       "FR": {
-        "covered": 55,
+        "covered": 54,
         "total": 694
       },
       "AC": {
         "covered": 51,
-        "total": 677
+        "total": 680
       },
       "EC": {
         "covered": 29,
-        "total": 210
+        "total": 212
       },
       "items": {
-        "covered": 135,
-        "total": 1581
+        "covered": 134,
+        "total": 1586
       }
     },
     {
       "release": "v1",
-      "slices": 169,
+      "slices": 163,
       "FR": {
-        "covered": 181,
-        "total": 1713
-      },
-      "AC": {
-        "covered": 204,
+        "covered": 175,
         "total": 1634
       },
+      "AC": {
+        "covered": 199,
+        "total": 1551
+      },
       "EC": {
-        "covered": 61,
-        "total": 487
+        "covered": 59,
+        "total": 460
       },
       "items": {
-        "covered": 446,
-        "total": 3834
+        "covered": 433,
+        "total": 3645
       }
     },
     {
