@@ -150,7 +150,7 @@ async function work(householdId: string): Promise<void> {
           newId: randomUUID,
         },
         {
-          // IMP-16 FR 7: the restore of rows later batches skipped as duplicates (sec1792).
+          // IMP-16@PoC FR 7: the restore of rows later batches skipped as duplicates (sec1792).
           keys,
           transactions: createImportedTransactions(db.databases.for("transactions"), {
             accounts: createAccountDirectory(db.databases.for("accounts")),
@@ -580,7 +580,7 @@ describe("IMP-16@main-flows FR 3 (sec1792): records besides the import's own kee
     expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
   });
 
-  it("IMP-16@main-flows FR 3, FR 7: a later import skipped GBP rows as duplicates of this one — after the cancel those rows are written in GBP, so the wallet is not taken away from under them", async () => {
+  it("IMP-16@main-flows FR 3, IMP-16@PoC FR 7: a later import skipped GBP rows as duplicates of this one — after the cancel those rows are written in GBP, so the wallet is not taken away from under them", async () => {
     const space = await newSpace();
     const account = await createAccount(space, []);
     const first = await appliedWithGbp(space, account);
