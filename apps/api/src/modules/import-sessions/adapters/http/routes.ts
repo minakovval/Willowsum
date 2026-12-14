@@ -638,6 +638,14 @@ const decisionSchema = z.discriminatedUnion("kind", [
       )
       .max(10)
       .optional(),
+    /**
+     * IMP-02@main-flows FR 3, AC3 (G14 part 2): with «existing», the currencies of the file the apply adds to the account
+     * as wallets («+ додати ще валюту»); at most 20 codes; the server refuses a code the file does not have.
+     */
+    addCurrencies: z
+      .array(z.string().regex(/^[A-Z]{3,10}$/))
+      .max(20)
+      .optional(),
   }),
   /** IMP-15 FR 7: «Підтвердити рахунки» of a file in the wide format. */
   z.strictObject({ kind: z.literal("file-accounts-confirm"), fileId }),
@@ -686,8 +694,12 @@ function presentDecided(d: Decided): z.input<typeof decidedSchema> {
           value: decision.value,
           applyToFile: decision.applyToFile,
         }
-      : decision.kind === "file-account" && decision.balances
-        ? { ...decision, balances: decision.balances.map((b) => ({ ...b })) }
+      : decision.kind === "file-account" && (decision.balances || decision.addCurrencies)
+        ? ({
+            ...decision,
+            ...(decision.balances ? { balances: decision.balances.map((b) => ({ ...b })) } : {}),
+            ...(decision.addCurrencies ? { addCurrencies: [...decision.addCurrencies] } : {}),
+          } as z.input<typeof decidedSchema>["decision"])
         : (decision as z.input<typeof decidedSchema>["decision"]);
   return { decision: sent, decidedAt: d.decidedAt.toISOString() };
 }
@@ -732,10 +744,13 @@ export const decideImportBatchRoute = defineRoute({
       if (account?.status !== "active") throw refusal(new DecisionRefused("UNKNOWN_ACCOUNT", i));
     }
     // IMP-08@main-flows FR 8: «Створити рахунок» also needs the space's `accounts.manual` (403 / 402), and so does a
-    // balance for today (FIN-01 FR 2: POST /v1/accounts/{id}/opening-balance is behind the same flag and feature).
+    // balance for today (FIN-01 FR 2: POST /v1/accounts/{id}/opening-balance is behind the same flag and feature), and so
+    // does «+ додати ще валюту» (IMP-02@main-flows FR 3: the same action as POST /v1/accounts/{id}/wallets).
     if (
       body.decisions.some(
-        (d) => d.kind === "file-account" && (d.action === "create" || (d.balances?.length ?? 0) > 0),
+        (d) =>
+          d.kind === "file-account" &&
+          (d.action === "create" || (d.balances?.length ?? 0) > 0 || (d.addCurrencies?.length ?? 0) > 0),
       )
     ) {
       const gate = importSessionsServices(ctx).accountCreation;
@@ -1069,6 +1084,8 @@ const accountRowSchema = z.object({
   awaitsConfirmation: z.boolean(),
   /** IMP-08@main-flows FR 8: the balance for today the person gave («create» / «existing»), by currency; empty — none. */
   balances: z.array(z.object({ currency: z.string(), amount: z.string() })),
+  /** IMP-02@main-flows FR 3, AC3 (G14 part 2): with «Це мій наявний», the currencies chosen to be added to the account; empty — none. */
+  addCurrencies: z.array(z.string()).max(20),
   /**
    * IMP-08@main-flows FR 8: the balance the file itself prints at the end of its statement, offered as the balance for
    * today (with where it comes from and its date); null — the file prints none, or the account is one of several.
@@ -1140,6 +1157,7 @@ export const listImportAccountsRoute = defineRoute({
         parts: a.parts.map((p) => ({ ...p })),
         currencies: [...a.currencies],
         balances: a.balances.map((b) => ({ ...b })),
+        addCurrencies: [...a.addCurrencies],
         mergedFrom: [...a.mergedFrom],
         reissuedOf: [...a.reissuedOf],
       })),
@@ -1646,7 +1664,9 @@ export const applyImportBatchRoute = defineRoute({
           accounts: all.some(
             (d) =>
               d.decision.kind === "file-account" &&
-              (d.decision.action === "create" || (d.decision.balances?.length ?? 0) > 0),
+              (d.decision.action === "create" ||
+                (d.decision.balances?.length ?? 0) > 0 ||
+                (d.decision.addCurrencies?.length ?? 0) > 0),
           ),
           // IMP-08@main-flows FR 9: the same at the apply for «Створити категорію».
           categories: all.some((d) => d.decision.kind === "file-category" && d.decision.action === "create"),

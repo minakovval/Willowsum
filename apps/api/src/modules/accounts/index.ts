@@ -461,6 +461,8 @@ export interface WalletProvisioner {
     actorAccountId: string,
     accountId: string,
     currencies: readonly string[],
+    /** IMP-02@main-flows FR 3 (G14 part 2): the currencies a single-currency account may take — the person's decision. */
+    added?: readonly string[],
   ): Promise<PostingAccount | null>;
 }
 
@@ -471,7 +473,7 @@ export function createWalletProvisioner(
 ): WalletProvisioner {
   const directory = createAccountDirectory(db);
   return {
-    async ensureWallets(householdId, actorAccountId, accountId, currencies) {
+    async ensureWallets(householdId, actorAccountId, accountId, currencies, added = []) {
       const done = await db.inHousehold(householdId, (q) =>
         ensureWallets(
           ports,
@@ -479,6 +481,7 @@ export function createWalletProvisioner(
           { householdId, accountId: actorAccountId },
           accountId,
           currencies,
+          added,
         ),
       );
       return done === null ? null : directory.postingAccount(householdId, accountId);
