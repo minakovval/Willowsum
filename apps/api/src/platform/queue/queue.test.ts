@@ -835,6 +835,70 @@ describe("ARC-04@PoC FR 2 / ARC-02@PoC FR 2: wake-ups never serve a space outsid
   });
 });
 
+describe("ARC-04@PoC FR 5 / #1743: a freed slot is offered to the module that waited, not to every module of the space", () => {
+  it("ARC-04@PoC FR 5: a backlog of one module drains with a few asks of the ten idle modules, not one ask per finished job", async () => {
+    // On a CI runner every round trip costs ~1 ms: a pass over all modules per freed slot (about 60 round trips) kept a
+    // backlog of 1 000 hand-offs at ~4 jobs a second (PR 1743, ACC-POC-09 closing balances). Idle modules are asked at
+    // the wake-up and by the sweep only.
+    const busy = memoryStore("reports");
+    const idle = Array.from({ length: 10 }, (_, i) => memoryStore(`idle${i}`));
+    let asks = 0;
+    for (const store of idle) {
+      const claim = store.claim.bind(store);
+      const pending = store.pendingEvents.bind(store);
+      store.claim = async (h, r) => (asks++, claim(h, r));
+      store.pendingEvents = async (h, n) => (asks++, pending(h, n));
+    }
+    let wake: ((h: string | null) => void) | undefined;
+    const worker = createWorker({
+      queues: [
+        {
+          store: busy,
+          handlers: [defineJobHandler({ job: sum, run: async () => new Promise((r) => setTimeout(r, 5)) })],
+        },
+        ...idle.map((store, i) => ({
+          store,
+          handlers: [
+            defineJobHandler({
+              job: defineJob({ name: `idle${i}.noop`, schema: z.object({ n: z.number().int() }) }),
+              run: async () => undefined,
+            }),
+          ],
+        })),
+      ],
+      households: async () => ["h1"],
+      wakeups: { subscribe: (l) => ((wake = l), () => undefined) },
+      concurrency: 2,
+      sweepMs: 60_000,
+      pollMs: 60_000,
+    });
+    worker.start();
+    try {
+      await new Promise((r) => setTimeout(r, 50)); // the first sweep is done
+      const before = asks;
+      for (let i = 0; i < 40; i++)
+        await busy.enqueue("h1", {
+          name: sum.name,
+          key: `n${i}`,
+          payload: { n: 1 },
+          heavy: false,
+          traceparent: null,
+        });
+      wake?.("h1");
+      await expect
+        .poll(() => [...busy.jobs.values()].filter((j) => j.state === "done").length, {
+          timeout: 3_000,
+          interval: 10,
+        })
+        .toBe(40);
+      // The wake-up's own pass asks every module (twenty asks, a few passes); 40 finished jobs must not ask 800 times.
+      expect(asks - before).toBeLessThan(100);
+    } finally {
+      await worker.stop();
+    }
+  });
+});
+
 describe("ARC-04@PoC v2 FR 5: a space's heavy jobs have their own limit, and spaces take turns", () => {
   const put = (store: ReturnType<typeof memoryStore>, h: string, job: typeof sum, key: string) =>
     store.enqueue(h, {

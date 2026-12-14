@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { ownerQuery } from "../../api/test/e2e-support.ts";
 import { apply, family, upload } from "./acc-poc-support.ts";
 import { test } from "./fixtures.ts";
 import { World } from "./world.ts";
@@ -115,113 +114,6 @@ async function balances(world: World): Promise<Record<string, string>> {
   return Object.fromEntries(list.items.map((a) => [a.name, cents(a.currencies[0]!.amount.amount)]));
 }
 
-// WIP diag (PR 1743, temporary): aggregates of the queue and the ledger of the households that own a «BBVA EUR» account,
-// logged when the closing-balance poll fails. No fixture contents, no amounts of single rows.
-async function dumpDiagnostics(world: World): Promise<void> {
-  const q = async (title: string, sql: string): Promise<void> => {
-    try {
-      console.log(`DIAG ${title}: ${JSON.stringify(await ownerQuery(world.databaseUrl, sql))}`);
-    } catch (e) {
-      console.log(`DIAG ${title}: query failed ${String(e)}`);
-    }
-  };
-  const hh = `(SELECT household_id FROM accounts.accounts WHERE name = 'BBVA EUR')`;
-  await q("now", `SELECT now() AS now`);
-  for (const schema of ["import_sessions", "transactions", "accounts", "categorization", "goals"])
-    await q(
-      `jobs ${schema}`,
-      `SELECT name, state, attempts, count(*)::int AS n, min(created_at) AS first_created, max(created_at) AS last_created,
-              min(run_after) AS min_run_after, max(finished_at) AS last_finished, max(last_error) AS last_error
-         FROM ${schema}.jobs WHERE household_id IN ${hh} GROUP BY name, state, attempts ORDER BY name, state, attempts`,
-    );
-  await q(
-    "entries by kind",
-    `SELECT source_module, event_type, is_reversal, count(*)::int AS n, min(recorded_at) AS first_at, max(recorded_at) AS last_at
-       FROM ledger.entries WHERE household_id IN ${hh} GROUP BY 1, 2, 3 ORDER BY 1, 2, 3`,
-  );
-  await q(
-    "ledger accounts of the household (type, currency, owner, postings, debit and credit sums)",
-    `SELECT a.type, a.currency, a.owner_module, a.service_kind, count(p.*)::int AS postings,
-            sum(p.amount) FILTER (WHERE p.debit_account_id = a.id) AS debits,
-            sum(p.amount) FILTER (WHERE p.credit_account_id = a.id) AS credits
-       FROM ledger.accounts a LEFT JOIN ledger.postings p
-         ON p.household_id = a.household_id AND (p.debit_account_id = a.id OR p.credit_account_id = a.id)
-      WHERE a.household_id IN ${hh} GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4`,
-  );
-  await q(
-    "balance cache",
-    `SELECT b.version, b.last_recorded_at, b.changed_at, a.currency, a.type, a.owner_module
-       FROM ledger.balance_versions b JOIN ledger.accounts a ON a.household_id = b.household_id AND a.id = b.account_id
-      WHERE b.household_id IN ${hh} ORDER BY a.type, a.currency`,
-  );
-}
-
-// WIP diag round 2 (PR 1743, temporary): every 15 s during the last test, the queue of ALL spaces (not only this one), what
-// PostgreSQL's sessions wait for, the machine's load and its busiest processes. Aggregates only.
-function startSampler(world: World): () => void {
-  const schemas = [
-    "import_sessions",
-    "transactions",
-    "accounts",
-    "categorization",
-    "goals",
-    "budget",
-    "liabilities",
-  ];
-  const queueSql = schemas
-    .map(
-      (sc) =>
-        `SELECT '${sc}' AS module, name, state, count(*)::int AS n, count(DISTINCT household_id)::int AS spaces,
-                min(created_at) AS oldest FROM ${sc}.jobs WHERE state IN ('queued', 'running') GROUP BY name, state`,
-    )
-    .join(" UNION ALL ");
-  let busy = false;
-  const t0 = Date.now();
-  const tick = async (): Promise<void> => {
-    if (busy) return;
-    busy = true;
-    const at = `t+${Math.round((Date.now() - t0) / 1000)}s`;
-    const run = async (title: string, sql: string): Promise<void> => {
-      try {
-        console.log(`DIAG ${at} ${title}: ${JSON.stringify(await ownerQuery(world.databaseUrl, sql))}`);
-      } catch (e) {
-        console.log(`DIAG ${at} ${title}: failed ${String(e).slice(0, 200)}`);
-      }
-    };
-    await run("queue of all spaces", queueSql);
-    await run(
-      "sessions",
-      `SELECT state, wait_event_type, wait_event, count(*)::int AS n FROM pg_stat_activity
-        WHERE datname = current_database() GROUP BY 1, 2, 3 ORDER BY n DESC`,
-    );
-    await run(
-      "done last 15 s",
-      `SELECT 'transactions' AS module, count(*)::int AS n FROM transactions.jobs WHERE finished_at > now() - interval '15 seconds'
-       UNION ALL SELECT 'goals', count(*)::int FROM goals.jobs WHERE finished_at > now() - interval '15 seconds'
-       UNION ALL SELECT 'categorization', count(*)::int FROM categorization.jobs WHERE finished_at > now() - interval '15 seconds'
-       UNION ALL SELECT 'import_sessions', count(*)::int FROM import_sessions.jobs WHERE finished_at > now() - interval '15 seconds'`,
-    );
-    try {
-      const { execFileSync } = await import("node:child_process");
-      const load = (await import("node:os")).loadavg().map((n) => n.toFixed(2));
-      const top = execFileSync("ps", ["-eo", "pcpu,rss,args", "--sort=-pcpu", "--no-headers"], {
-        encoding: "utf8",
-      })
-        .split("\n")
-        .slice(0, 6)
-        .map((l) => l.trim().slice(0, 90));
-      console.log(
-        `DIAG ${at} load ${load.join(" ")} cpus ${(await import("node:os")).cpus().length} top ${JSON.stringify(top)}`,
-      );
-    } catch (e) {
-      console.log(`DIAG ${at} load: failed ${String(e).slice(0, 120)}`);
-    }
-    busy = false;
-  };
-  const timer = setInterval(() => void tick(), 15_000);
-  return () => clearInterval(timer);
-}
-
 // Known defect #1125 (the walkthrough report of wave 4, row 3): the two Revolut rows of state REVERTED are imported as
 // expenses, so the balance is 58,00 € below the statement's. The generator's `truth.json` says these rows are skipped.
 test("ACC-POC-09: the Revolut EUR statement — the reverted rows are not imported, the balance is the statement's", async ({
@@ -314,7 +206,6 @@ test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each
   test.setTimeout(420_000);
   const data = family();
   const world = await World.create(browser);
-  const stopSampler = startSampler(world);
   try {
     const { page } = world;
     for (const p of PLAN) await addAccount(world, data, p);
@@ -324,18 +215,9 @@ test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each
     }
     // The balance follows the ledger some seconds after the last batch (the cache is refreshed in the background).
     // The expected numbers are the statements': a loan and a card are shown as the debt, with the minus (#1126).
-    try {
-      await expect
-        .poll(async () => await balances(world), { timeout: 240_000 })
-        .toEqual(Object.fromEntries(PLAN.map((p) => [p.name, data.entry(p.file).closingBalance])));
-    } catch (e) {
-      await dumpDiagnostics(world);
-      console.log(`DIAG balances at failure: ${JSON.stringify(await balances(world))}`);
-      await new Promise((r) => setTimeout(r, 30_000));
-      await dumpDiagnostics(world);
-      console.log(`DIAG balances 30 s later: ${JSON.stringify(await balances(world))}`);
-      throw e;
-    }
+    await expect
+      .poll(async () => await balances(world), { timeout: 240_000 })
+      .toEqual(Object.fromEntries(PLAN.map((p) => [p.name, data.entry(p.file).closingBalance])));
     const imported = (await world.api<{ count: number }>("GET", "/v1/transactions")).count;
     expect(imported).toBe(PLAN.reduce((n, p) => n + data.transactions(p.file), 0));
     await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/acc-poc-09-accounts-1280.png" });
@@ -356,7 +238,6 @@ test("ACC-POC-09: the 2024 statements of monobank, BBVA and Raiffeisen give each
     await apply(page);
     expect((await world.api<{ count: number }>("GET", "/v1/transactions")).count).toBe(imported);
   } finally {
-    stopSampler();
     await world.close();
     data.remove();
   }
