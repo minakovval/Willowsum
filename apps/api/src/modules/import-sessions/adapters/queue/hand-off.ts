@@ -1,5 +1,6 @@
 import type { ModuleDatabase } from "../../../../platform/db/module-db.ts";
 import {
+  JobDeferred,
   defineJobHandler,
   postgresJobStore,
   requeueDeadJobs,
@@ -13,6 +14,7 @@ import {
   restoreSkippedRows,
   runParse,
   runStatementStep,
+  StatementStepRefused,
   type BatchesAudit,
   type BatchesDeps,
   type ParsePorts,
@@ -71,16 +73,24 @@ export function batchesWorkerQueue(
               // The job's own transaction holds the step's row while the account is asked; the step's «before» is kept in
               // a committed transaction first. A failure repeats the job; a finished step is not run again.
               run: async (job, q) => {
-                await runStatementStep(
-                  {
-                    accounts: statements.accounts,
-                    own: (work) => db.inHousehold(job.householdId, (own) => work(stepTx(own))),
-                    newId: statements.newId,
-                  },
-                  stepTx(q),
-                  job.householdId,
-                  job.payload,
-                );
+                try {
+                  await runStatementStep(
+                    {
+                      accounts: statements.accounts,
+                      own: (work) => db.inHousehold(job.householdId, (own) => work(stepTx(own))),
+                      newId: statements.newId,
+                    },
+                    stepTx(q),
+                    job.householdId,
+                    job.payload,
+                  );
+                } catch (error) {
+                  // The journal hand-offs of the account are not finished: wait, do not fail (no backoff, no attempt
+                  // used; #1158). Past the queue's bound the deferral fails the job visibly, as before.
+                  if (error instanceof StatementStepRefused && error.refusal === "postings-pending")
+                    throw new JobDeferred();
+                  throw error;
+                }
               },
             }),
           ]
