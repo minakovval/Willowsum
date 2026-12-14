@@ -538,7 +538,7 @@ export function GalleryTokensPage() {
         <TableVariantsDemo />
       </Section>
 
-      <Section id="g-reimport" component="IMP-04" title={t("gallery.reimport.title")}>
+      <Section id="g-reimport" component="CMP-26" title={t("gallery.reimport.title")}>
         <ReimportDemo />
       </Section>
 

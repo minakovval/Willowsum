@@ -5449,7 +5449,7 @@ export const en: Messages = {
   "reimport.status": "Add {add} · merge with the statement {merge} · update {update} · skip {same} unchanged",
   "reimport.apply": "Apply",
   "reimport.applied": "Decisions applied: {count}.",
-  "reimport.error.load": "Could not compare the table with Willowsum.",
+  "reimport.error.load": "Error. Could not compare the table with Willowsum",
   "reimport.error.apply": "Could not apply the decisions. Nothing was changed, try again.",
   "reimport.error.tooMany": "Too many decisions at once: at most {max}.",
   "importQ.files.label": "Files of the batch",

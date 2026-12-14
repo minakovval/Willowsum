@@ -5410,7 +5410,7 @@ export const uk = {
     "Додамо {add} · зіллємо з випискою {merge} · оновимо {update} · {same} без змін пропустимо",
   "reimport.apply": "Застосувати",
   "reimport.applied": "Рішення застосовано: {count}.",
-  "reimport.error.load": "Не вдалося порівняти таблицю з Willowsum.",
+  "reimport.error.load": "Помилка. Не вдалося порівняти таблицю з Willowsum",
   "reimport.error.apply": "Не вдалося застосувати рішення. Нічого не змінено, спробуйте ще раз.",
   "reimport.error.tooMany": "Забагато рішень за раз: не більше {max}.",
   "importQ.files.label": "Файли партії",

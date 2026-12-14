@@ -326,7 +326,7 @@ describe("IMP-04@main-flows FR 4: failures and the texts", () => {
         ok ? { status: 200, body: plan } : { status: 500, body: {} },
     });
     show(api);
-    expect(await screen.findByText("Не вдалося порівняти таблицю з Willowsum.")).toBeTruthy();
+    expect(await screen.findByText("Помилка. Не вдалося порівняти таблицю з Willowsum")).toBeTruthy();
     ok = true;
     await act(async () => screen.getByRole("button", { name: /Спробувати ще раз|Повторити/ }).click());
     expect(await screen.findByRole("tablist")).toBeTruthy();
