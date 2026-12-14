@@ -48,6 +48,7 @@ import {
   transactionRows,
   ruleCandidates,
   ruleInputsOf,
+  tableTransferIds,
   distinctCounterparties,
   idsOfCounterparties,
   confirmGroup,
@@ -1500,6 +1501,11 @@ export interface TransactionRuleInputs {
   counterparties(householdId: string): Promise<readonly string[]>;
   /** BUD-01 FR 4, AC10: the ids of the transactions of any of the counterparties. */
   idsOfCounterparties(householdId: string, counterparties: readonly string[]): Promise<readonly string[]>;
+  /**
+   * BUD-21@main-flows FR 5 (G7 part 5): the ids of the rows the user's table marked as transfers (shown, not split,
+   * not merged away), after `after` in id order, at most `limit`.
+   */
+  tableTransfers(householdId: string, after: string | null, limit: number): Promise<readonly string[]>;
 }
 export type { RuleInput };
 
@@ -1523,6 +1529,8 @@ export function createTransactionRuleInputs(db: ModuleDatabase): TransactionRule
       db.inHousehold(householdId, (q) => distinctCounterparties(q, householdId)),
     idsOfCounterparties: (householdId, counterparties) =>
       db.inHousehold(householdId, (q) => idsOfCounterparties(q, householdId, counterparties)),
+    tableTransfers: (householdId, after, limit) =>
+      db.inHousehold(householdId, (q) => tableTransferIds(q, householdId, after, limit)),
   };
 }
 

@@ -5,6 +5,7 @@ export {
   idsOfCounterparties,
   ruleCandidates,
   ruleInputsOf,
+  tableTransferIds,
   type RuleInput,
 } from "./db/rule-inputs.ts";
 export {

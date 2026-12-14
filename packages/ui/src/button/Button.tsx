@@ -41,6 +41,8 @@ interface ButtonBase {
   tooltip?: string | undefined;
   /** A disclosure or menu trigger's state (`aria-expanded`); leave out for a plain action. */
   expanded?: boolean | undefined;
+  /** The button is the current item of a set of steps (`aria-current="step"`), e.g. a step of a wizard page. */
+  current?: "step" | undefined;
   /** Called when a disabled (not busy) button is pressed, e.g. to show what is missing in a form. */
   onDisabledClick?: (() => void) | undefined;
 }
@@ -82,6 +84,7 @@ export function Button({
   disabledReason,
   describedBy,
   expanded,
+  current,
   tooltip: tooltipText,
   onDisabledClick,
   ...rest
@@ -146,6 +149,7 @@ export function Button({
     "aria-disabled": disabled || undefined,
     "aria-busy": loading || undefined,
     "aria-expanded": expanded,
+    "aria-current": current,
     onClick: handleClick,
   };
 

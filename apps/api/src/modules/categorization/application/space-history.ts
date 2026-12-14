@@ -6,7 +6,9 @@ import type { RuleInputRow } from "./rules.ts";
  * eligible transaction whose category has the source «з файлу», over the whole period, not the rows of one file. The
  * ids come from the module's own table (`transaction_categories`), the transaction itself from module transactions'
  * rule inputs (read only). Eligible are the transactions the rules see (`eligible`: not hidden, not a transfer pair,
- * not split, not merged away); the table's transfer rows are left for the next part of G7.
+ * not split, not merged away). G7 part 5 adds the rest of FR 5: the rows the user's table marked as transfers
+ * (`tableTransfers`; paired or one-sided, they count as transfers and never as a category) and the tags of the rows
+ * (their names, in order). Everything is read for one space; a tag or a transfer of another space never gets in.
  */
 export interface SpaceHistoryPorts {
   /**
@@ -18,6 +20,11 @@ export interface SpaceHistoryPorts {
     after: string | null,
     limit: number,
   ): Promise<readonly { readonly transactionId: string; readonly categoryId: string }[]>;
+  /**
+   * The rows the user's table marked as transfers (shown, not split, not merged away), by transaction id, the ones
+   * after `after` first, at most `limit`; absent — the space has no such reads (a test double).
+   */
+  tableTransfers?(householdId: string, after: string | null, limit: number): Promise<readonly string[]>;
   inputs(householdId: string, ids: readonly string[]): Promise<ReadonlyMap<string, RuleInputRow>>;
 }
 
@@ -31,8 +38,26 @@ export async function spaceLearningRows(
   ports: SpaceHistoryPorts,
   householdId: string,
 ): Promise<HistorySourceRow[]> {
-  const found: { id: string; categoryId: string; input: RuleInputRow }[] = [];
+  const found: { id: string; categoryId: string | null; transfer: boolean; input: RuleInputRow }[] = [];
+  const transferIds = new Set<string>();
   let after: string | null = null;
+  if (ports.tableTransfers) {
+    for (;;) {
+      const ids: readonly string[] = await ports.tableTransfers(householdId, after, SPACE_HISTORY_PAGE);
+      if (ids.length === 0) break;
+      const inputs = await ports.inputs(householdId, ids);
+      for (const id of ids) {
+        const input = inputs.get(id);
+        if (input?.tableTransfer === true) {
+          transferIds.add(id);
+          found.push({ id, categoryId: null, transfer: true, input });
+        }
+      }
+      after = ids[ids.length - 1]!;
+      if (ids.length < SPACE_HISTORY_PAGE) break;
+    }
+    after = null;
+  }
   for (;;) {
     const page = await ports.fileCategorised(householdId, after, SPACE_HISTORY_PAGE);
     if (page.length === 0) break;
@@ -42,13 +67,16 @@ export async function spaceLearningRows(
     );
     for (const p of page) {
       const input = inputs.get(p.transactionId);
-      if (input?.eligible) found.push({ id: p.transactionId, categoryId: p.categoryId, input });
+      // A row the table marked as a transfer is a transfer, never the category it may also carry.
+      if (input?.eligible && !transferIds.has(p.transactionId)) {
+        found.push({ id: p.transactionId, categoryId: p.categoryId, transfer: false, input });
+      }
     }
     after = page[page.length - 1]!.transactionId;
     if (page.length < SPACE_HISTORY_PAGE) break;
   }
   found.sort((a, b) => byCodePoints(a.input.date, b.input.date) || byCodePoints(a.id, b.id));
-  return found.map(({ categoryId, input }, i) => ({
+  return found.map(({ categoryId, transfer, input }, i) => ({
     row: i + 1,
     date: input.date,
     amount: input.amount,
@@ -59,8 +87,8 @@ export async function spaceLearningRows(
     shown: null,
     accountId: input.accountId,
     categoryId,
-    transfer: false,
-    tags: [],
+    transfer,
+    tags: input.tags ?? [],
     mcc: input.mcc ?? null,
     texts: [input.counterparty ?? "", input.bankDescription ?? ""],
   }));

@@ -10,7 +10,7 @@
 - Спільні правила: П-8, П-10, П-12, П-16, П-17, П-24
 - Сценарії: —
 - Модуль: categorization, categories, import-recipes, import-sessions, merchants, transfer-matching
-- Перевіряється: apps/api/src/modules/categorization/application/bud21-main-flows-split.test.ts, apps/api/src/modules/categorization/application/bud21-main-flows-split-sec.test.ts, apps/api/src/modules/categorization/application/bud21-main-flows-history.test.ts, apps/api/test/bud21-main-flows-history.it.test.ts, apps/api/src/modules/categorization/application/bud21-main-flows-undo.test.ts, apps/api/test/bud21-main-flows-undo.it.test.ts, apps/api/test/bud21-main-flows-unsure-question.it.test.ts
+- Перевіряється: apps/api/src/modules/categorization/application/bud21-main-flows-split.test.ts, apps/api/src/modules/categorization/application/bud21-main-flows-split-sec.test.ts, apps/api/src/modules/categorization/application/bud21-main-flows-history.test.ts, apps/api/test/bud21-main-flows-history.it.test.ts, apps/api/src/modules/categorization/application/bud21-main-flows-undo.test.ts, apps/api/test/bud21-main-flows-undo.it.test.ts, apps/web/src/rules/suggestions/bud21i-suggestions.test.tsx, apps/api/test/bud21-main-flows-unsure-question.it.test.ts, apps/api/test/bud21-main-flows-learning-set.it.test.ts
 
 **Мета.** Як власник бюджету, який уже вів облік у власній таблиці, я хочу завантажити свою історію транзакцій разом із тим, як я їх розібрав (категорії, підкатегорії, перекази, теги), щоб сервіс вивів із неї правила і далі розбирав нові виписки так, як я розбирав їх сам.
 
@@ -63,7 +63,7 @@
 15. **Given** 113 транзакцій без категорії, 62 з них підходять під позначені правила, і 2 828 транзакцій з категорією «з файлу», 40 з яких теж підходять **When** людина приймає правила з прапорцем «Розібрати й минулі транзакції без категорії» **Then** категорію поставлено 62 транзакціям, а категорії 2 828 транзакцій «з файлу» не змінились.
 16. **Given** ті самі дані **When** людина приймає правила без прапорця **Then** категорії наявних транзакцій не змінились.
 17. **Given** людина відкрила крок «Невпевнені» **When** панель показано **Then** прапорець «Розібрати й минулі транзакції без категорії» увімкнено.
-18. **Given** невпевнене правило Rozetka не прийняте, а 9 з 26 минулих покупок мають «Дім › Побут» **When** з виписки за грудень 2025 р. прийшла транзакція Rozetka −2 499,00 ₴ і людина в «До розбору» обирає в рядку «Дім › Побут» **Then** під рядком питання, чи ставити «Дім › Побут» для Rozetka завжди, з підставою «в 9 з 26», діями «Створити правило» і закрити; у списку «Транзакції» цього питання немає.
+18. **Given** невпевнене правило Rozetka не прийняте, а 11 з 26 минулих покупок мають «Дім › Побут» **When** з виписки за грудень 2025 р. прийшла транзакція Rozetka −2 499,00 ₴ і людина в «До розбору» обирає в рядку «Дім › Побут» **Then** під рядком питання, чи ставити «Дім › Побут» для Rozetka завжди, з підставою «в 11 з 26», діями «Створити правило» і закрити; у списку «Транзакції» цього питання немає.
 19. **Given** таблицю з розбором з 600 рядками і колонкою «Рахунок» зі значеннями «Моно» і «Готівка» застосовано **When** користувач відкриває «Транзакції» і «Рахунки» **Then** є 600 транзакцій з категоріями з файлу і рахунки «Моно» і «Готівка», а правил ще немає, доки їх не прийнято на екрані «Правила з вашої історії».
 
 **Граничні випадки**
