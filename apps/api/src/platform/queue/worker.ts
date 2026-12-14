@@ -4,6 +4,8 @@ import { runJob } from "../telemetry/jobs.ts";
 import { logEvent } from "../telemetry/signals.ts";
 import {
   DEFAULT_LEASE_MS,
+  DEFER_DELAY_MS,
+  JobDeferred,
   MAX_ATTEMPTS,
   retryDelayMs,
   type JobDefinition,
@@ -55,6 +57,8 @@ export interface WorkerOptions {
   readonly pollMs?: number;
   /** Delay before the next attempt (default `retryDelayMs`; tests pass 0). */
   readonly retryDelayMs?: (failedAttempt: number) => number;
+  /** Delay before a deferred job (JobDeferred) runs again (default: the job's own, else DEFER_DELAY_MS; tests pass 0). */
+  readonly deferDelayMs?: number;
   /** Events taken from one outbox in one pass (default 100). */
   readonly dispatchBatch?: number;
   /**
@@ -231,6 +235,14 @@ export function createWorker(options: WorkerOptions): Worker {
         if (stopped) {
           await store.release(job, owner).catch(() => undefined);
           return;
+        }
+        // A handler waiting for a precondition: back after a fixed delay with its attempt given back, while it is
+        // younger than its bound; an older one is failed below, with backoff and attempts as any failure.
+        if (error instanceof JobDeferred) {
+          const outcome = await store
+            .defer(job, owner, options.deferDelayMs ?? error.delayMs ?? DEFER_DELAY_MS, error.maxWaitMs)
+            .catch(() => "lost" as const);
+          if (outcome !== "expired") return;
         }
         const cls = errorClass(error);
         const outcome = await store
