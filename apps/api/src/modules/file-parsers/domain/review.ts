@@ -68,6 +68,11 @@ export interface AccountEvidence {
 
 export interface StatementChecks {
   readonly currency: string | null;
+  /**
+   * IMP-02@main-flows FR 1 (G14): every currency the file's rows and its figures print, sorted; the step «Рахунки» shows
+   * them. Absent in checks recorded before it (the step then has the one `currency`).
+   */
+  readonly currencies?: readonly string[];
   readonly figures: DeclaredFigures;
   readonly controls: readonly ControlCheck[];
   readonly bounds: StatementBounds;
@@ -208,6 +213,7 @@ export function reviewStatement(input: ReviewInput): StatementChecks {
   if (events.events.length === 0) add("no-transactions");
   return {
     currency: controls.currency,
+    currencies: fileCurrencies,
     figures,
     controls: controls.checks,
     bounds: controls.bounds,

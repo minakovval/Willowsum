@@ -44297,6 +44297,13 @@
                               "null"
                             ]
                           },
+                          "currencies": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "period": {
                             "anyOf": [
                               {
@@ -44453,6 +44460,7 @@
                           "name",
                           "source",
                           "currency",
+                          "currencies",
                           "period",
                           "rowCount",
                           "decision",
