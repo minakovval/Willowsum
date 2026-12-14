@@ -854,6 +854,44 @@ describe("IMP-04@main-flows FR 4 (#1798): a row the write skips because another 
   });
 });
 
+describe("IMP-04@main-flows FR 4 (#1798): the holder of the fingerprint is a row kept by a rollback", () => {
+  const KEY = "sec1808:a-kept-table-line";
+  it("IMP-04@main-flows FR 4: a row held by a kept row of a rolled-back batch is a duplicate of it, never counted as imported", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    fingerprintOf = (r) =>
+      new Decimal(r.amount.toDecimalString()).toFixed(2) === "-10.00" ? KEY : undefined;
+    try {
+      const first = await applied(space, "kviten.csv", [
+        { date: "13.04.2026", amount: "-10.00", description: `${DESCRIPTION} 1` },
+      ]);
+      const original = (await transactions(space.householdId)).find((t) => t.import_batch_id === first)!;
+      await db.owner.query(
+        `UPDATE transactions.transactions SET note = 'Своя' WHERE household_id = $1 AND id = $2`,
+        [space.householdId, original.id],
+      );
+      expect((await rollback(space, first, "keep-changed")).statusCode).toBe(200);
+      await drain(space);
+      const later = await parsedBatch(
+        space,
+        "kviten-2.csv",
+        statement([
+          { date: "25.04.2026", amount: "-10.00", description: "Інший опис" },
+          { date: "26.04.2026", amount: "-3.00", description: "Нова" },
+        ]),
+      );
+      const res = await call(space, "POST", `/v1/import/batches/${later}/apply`);
+      expect(res.statusCode, res.body).toBe(200);
+      const counts = (res.json().result?.counts ?? res.json().counts) as Record<string, number>;
+      const written = (await ofBatch(space, later)).map((t) => t.amount);
+      expect(written).toEqual(["-3"]);
+      expect(counts).toMatchObject({ import: 1, duplicate: 1 });
+    } finally {
+      fingerprintOf = null;
+    }
+  });
+});
+
 const preview = async (space: Space, batchId: string) =>
   (await call(space, "GET", `/v1/import/batches/${batchId}/rollback`)).json().rollback;
 

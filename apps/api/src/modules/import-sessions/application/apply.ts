@@ -1179,7 +1179,12 @@ export async function applyBatch(
             // «уже імпортовано» above; one rolled back meanwhile — the rows are written again (its rows are gone now).
             const heldAt = new Map<number, string>();
             const boundHeld: SkippedRow[] = [];
-            const bindHeld = async (held: ImportCreated["held"]): Promise<ReadonlySet<string>> => {
+            // `last`: a row held again after the retry is a duplicate of its holder (a live row: a kept one of a rolled-back
+            // batch, too), never counted as written; bound only to a batch that stands.
+            const bindHeld = async (
+              held: ImportCreated["held"],
+              last = false,
+            ): Promise<ReadonlySet<string>> => {
               const others = [
                 ...new Set(
                   held.flatMap((h) => (h.ofBatchId !== null && h.ofBatchId !== batchId ? [h.ofBatchId] : [])),
@@ -1192,9 +1197,10 @@ export async function applyBatch(
                   if (!of || of.state !== "applied") gone.add(id);
                 }
                 for (const h of held) {
-                  if (h.ofBatchId !== null && gone.has(h.ofBatchId)) continue;
+                  const ofGone = h.ofBatchId !== null && gone.has(h.ofBatchId);
+                  if (ofGone && !last) continue;
                   heldAt.set(h.row, h.of);
-                  if (h.ofBatchId !== null && h.ofBatchId !== batchId)
+                  if (!ofGone && h.ofBatchId !== null && h.ofBatchId !== batchId)
                     boundHeld.push({
                       batchFileId: fileId,
                       row: h.row,
@@ -1221,7 +1227,7 @@ export async function applyBatch(
                 unlinked.push(...retried.unlinked);
                 // Held again (a third row took the fingerprint meanwhile): a duplicate of it, bound if its batch stands.
                 const heldAgain = retried.held.filter((h) => h.fileId === fileId);
-                if (heldAgain.length > 0) await bindHeld(heldAgain);
+                if (heldAgain.length > 0) await bindHeld(heldAgain, true);
               }
             }
             // A link the other transaction no longer takes (it changed since the plan): a merge is written as
