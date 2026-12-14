@@ -685,7 +685,7 @@ describe("IMP-08@main-flows AC22: the step belongs to one draft of its own user 
     expect((await callAs(space, "PUT", STEP, { batchId: id, step: "review" })).statusCode).toBe(200);
     const admin = await callAs(member(space, "admin"), "PUT", STEP, { batchId: id, step: "result" });
     expect(admin.statusCode).toBe(404);
-    expect(admin.body).not.toContain(id);
+    expect(leakText(admin.body)).not.toContain(id);
     expect((await draftOf(space)) as unknown as { step: string }).toMatchObject({ step: "review" });
   });
 
