@@ -447,7 +447,8 @@ async function applyItem(
 ): Promise<RunItem> {
   // BUD-14 FR 18: only a transaction without a category — one that got a category since the plan (by hand, by another
   // rule) is left as it is, with its tags.
-  if (run.uncategorized) {
+  // BUD-21@main-flows FR 12: the same for the run of an acceptance — only transactions without a category.
+  if (run.uncategorized || run.derivationId) {
     const seen = await tx.lock(householdId, item.transactionId);
     if (seen !== null && seen.categoryId !== null)
       return withLeft(

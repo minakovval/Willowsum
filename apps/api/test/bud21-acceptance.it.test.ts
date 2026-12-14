@@ -1188,6 +1188,7 @@ describe("BUD-21@PoC FR 22: the run of an acceptance in the background", () => {
             { ruleId: ruleB, categoryId: pharmacy, tagRuleId: null, tags: [] },
           ],
           transfers: 0,
+          withoutCategory: 0,
           truncated: false,
         },
         runId,
