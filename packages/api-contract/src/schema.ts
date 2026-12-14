@@ -1634,6 +1634,23 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    "/v1/import/batches/{batchId}/files/{fileId}/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** IMP-08@main-flows FR 9–11: the step «Категорії» of a parsed file — the categories its rows name with their counts, the system's match with the space's categories, the person's decisions, duplicates and the summary; nothing is written */
+        get: operations["getImportFileCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/import/batches/{batchId}/files/{fileId}/duplicates": {
         parameters: {
             query?: never;
@@ -21038,7 +21055,9 @@ export interface operations {
                                 kind: "file-accounts-confirm";
                             } | {
                                 /** @enum {string} */
-                                action: "create" | "skip";
+                                action: "create" | "skip" | "map";
+                                /** Format: uuid */
+                                categoryId?: string;
                                 /** Format: uuid */
                                 fileId: string;
                                 /** Format: uuid */
@@ -21052,6 +21071,13 @@ export interface operations {
                                     type: "expense" | "income";
                                 };
                                 value: string;
+                            } | {
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "file-categories";
+                                /** @enum {string} */
+                                mode: "carry" | "none";
                             };
                         }[];
                         nextCursor: string | null;
@@ -21220,7 +21246,9 @@ export interface operations {
                         kind: "file-accounts-confirm";
                     } | {
                         /** @enum {string} */
-                        action: "create" | "skip";
+                        action: "create" | "skip" | "map";
+                        /** Format: uuid */
+                        categoryId?: string;
                         /** Format: uuid */
                         fileId: string;
                         /** Format: uuid */
@@ -21234,6 +21262,13 @@ export interface operations {
                             type: "expense" | "income";
                         };
                         value: string;
+                    } | {
+                        /** Format: uuid */
+                        fileId: string;
+                        /** @constant */
+                        kind: "file-categories";
+                        /** @enum {string} */
+                        mode: "carry" | "none";
                     })[];
                 };
             };
@@ -21321,7 +21356,9 @@ export interface operations {
                                 kind: "file-accounts-confirm";
                             } | {
                                 /** @enum {string} */
-                                action: "create" | "skip";
+                                action: "create" | "skip" | "map";
+                                /** Format: uuid */
+                                categoryId?: string;
                                 /** Format: uuid */
                                 fileId: string;
                                 /** Format: uuid */
@@ -21335,6 +21372,13 @@ export interface operations {
                                     type: "expense" | "income";
                                 };
                                 value: string;
+                            } | {
+                                /** Format: uuid */
+                                fileId: string;
+                                /** @constant */
+                                kind: "file-categories";
+                                /** @enum {string} */
+                                mode: "carry" | "none";
                             };
                         }[];
                         nextCursor: string | null;
@@ -21601,6 +21645,186 @@ export interface operations {
                 };
             };
             /** @description Too many requests from this client in the current minute (RATE_LIMITED; 30 per minute for this route) */
+            429: {
+                headers: {
+                    /** @description Seconds until the current one-minute window ends */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The function is temporarily unavailable (MODULE_UNAVAILABLE): its module is switched off; retry later */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Any other error, as problem details */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getImportFileCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file's categories, most rows first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        applicable: boolean;
+                        items: {
+                            count: number;
+                            decision: ({
+                                /** @constant */
+                                action: "skip";
+                            } | {
+                                /** @constant */
+                                action: "map";
+                                category: {
+                                    /** Format: uuid */
+                                    categoryId: string;
+                                    groupName: string;
+                                    name: string;
+                                } | null;
+                            } | {
+                                /** @constant */
+                                action: "create";
+                                groupId: string | null;
+                                name: string;
+                                newGroup: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    type: "expense" | "income";
+                                } | null;
+                            }) | null;
+                            duplicate: ("existing" | "file") | null;
+                            key: string;
+                            label: string;
+                            /** @enum {string} */
+                            status: "same" | "similar" | "none";
+                            suggestion: {
+                                /** @constant */
+                                action: "map";
+                                category: {
+                                    /** Format: uuid */
+                                    categoryId: string;
+                                    groupName: string;
+                                    name: string;
+                                };
+                            } | {
+                                /** @constant */
+                                action: "create";
+                                name: string;
+                            };
+                            transfer: boolean;
+                        }[];
+                        /** @enum {string} */
+                        mode: "carry" | "none";
+                        summary: {
+                            carried: number;
+                            existing: number;
+                            fileCategories: number;
+                            newCategories: number;
+                            newGroups: number;
+                            spaceCategories: number;
+                            transactions: number;
+                            transfers: number;
+                            withCategory: number;
+                            withoutCategory: number;
+                        };
+                        unchanged: {
+                            category: {
+                                /** Format: uuid */
+                                categoryId: string;
+                                groupName: string;
+                                name: string;
+                            };
+                            count: number;
+                            key: string;
+                            label: string;
+                        }[];
+                        version: number;
+                    };
+                };
+            };
+            /** @description The request is not valid (VALIDATION_FAILED, MALFORMED_REQUEST, INVALID_CURSOR) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not signed in (UNAUTHENTICATED) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The plan of the space does not include this (PLAN_LIMIT_REACHED) */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The role or scope does not allow this (FORBIDDEN) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found (NOT_FOUND): the record does not exist for the caller, or the function is off for the space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The batch's state does not allow this (BATCH_STATE_CONFLICT) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests from this client in the current minute (RATE_LIMITED; 600 per minute for this route) */
             429: {
                 headers: {
                     /** @description Seconds until the current one-minute window ends */

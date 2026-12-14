@@ -5,7 +5,7 @@ import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
 import { buildServer } from "../src/platform/process/server.ts";
-import { createWorker } from "../src/platform/queue/index.ts";
+import { MAX_ATTEMPTS, createWorker } from "../src/platform/queue/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
@@ -339,9 +339,10 @@ async function drain(space: Space): Promise<void> {
     ],
     households: async () => [space.householdId],
     retryDelayMs: () => 0,
+    deferDelayMs: 0,
   });
   try {
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 40; i++) {
       if ((await worker.tick()) === 0) break;
       await worker.idle();
     }
@@ -486,7 +487,7 @@ describe("IMP-17@PoC FR 3: the balance step is a job queued with the apply", () 
     expect(await jobs(space.householdId)).toEqual([]);
   });
 
-  it("IMP-17@PoC FR 3: «postings-pending» fails the job and it is retried until the account answers; one recount lands, one adjustment", async () => {
+  it("IMP-17@PoC FR 3: «postings-pending» keeps the job waiting until the account answers; one recount lands, one adjustment", async () => {
     const space = await newSpace();
     await appliedWithUpdate(space);
     script = [() => ({ kind: "postings-pending" }), () => ({ kind: "postings-pending" })];
@@ -496,6 +497,17 @@ describe("IMP-17@PoC FR 3: the balance step is a job queued with the apply", () 
     expect([...adjustments.values()]).toEqual([{ amount: "10", date: "2026-04-20" }]);
     // The step's «before» was kept once, before the account was touched, and not overwritten by the retries.
     expect((await steps(space.householdId))[0]).toMatchObject({ before_recorded: true, before_delta: null });
+  });
+
+  it("IMP-17@PoC FR 3 / #1158: «postings-pending» defers the job — more than 8 waits burn no attempt, the job is never dead and lands one adjustment once the hand-offs finish", async () => {
+    const space = await newSpace();
+    await appliedWithUpdate(space);
+    script = Array.from({ length: MAX_ATTEMPTS + 3 }, () => () => ({ kind: "postings-pending" }));
+    await drain(space);
+    expect(calls.filter((c) => c.op === "reconcile")).toHaveLength(MAX_ATTEMPTS + 4);
+    expect(await jobs(space.householdId)).toMatchObject([{ state: "done", attempts: 1 }]);
+    expect(await steps(space.householdId)).toMatchObject([{ state: "done" }]);
+    expect([...adjustments.values()]).toEqual([{ amount: "10", date: "2026-04-20" }]);
   });
 
   it("IMP-17@PoC FR 3: a job that runs again after the step finished changes nothing and asks the account nothing", async () => {
