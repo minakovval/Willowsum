@@ -47,7 +47,7 @@ const questionsText = (t: T, locale: Locale, count: number): string => {
   return t(`importQ.count.${form}` as MessageKey, { count });
 };
 
-const FLAG_KNOWN = ["card-sign", "formula-cells", "hidden-sheets", "balance-not-checked", "no-transactions"];
+const FLAG_KNOWN = ["card-sign", "no-transactions"];
 
 /**
  * IMP-08@main-flows FR 12, FR 13, AC 2–9 (G16; boards «Review» and «ReviewDupes5»): the step «Перевірка» — only the
@@ -366,7 +366,20 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
           ]
             .filter(Boolean)
             .join(" "),
-          null,
+          // IMP-05@main-flows FR 2: a gap offers «Записати так» (chosen by the system) and «Додати пропущений файл» (back to «Файли»).
+          h.status === "gap"
+            ? group(
+                t("importReview.history.title"),
+                "keep",
+                [
+                  { value: "keep", label: t("importQ.history.keep"), system: true },
+                  { value: "add", label: t("importQ.history.add") },
+                ],
+                (v) => {
+                  if (v === "add") window.location.assign(hrefFor(importPath(batchId)));
+                },
+              )
+            : null,
         );
       }
     }
