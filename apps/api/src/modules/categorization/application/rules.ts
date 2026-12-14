@@ -104,6 +104,13 @@ export interface RuleInputRow {
   readonly mcc?: string | null;
   /** BUD-21 FR 9: the statement's text of an imported row besides the counterparty; null or absent — none. */
   readonly bankDescription?: string | null;
+  /**
+   * BUD-21@main-flows FR 5 (G7 part 5): the user's table marked the row as a transfer and it still counts (shown, not
+   * split, not merged away); absent — not.
+   */
+  readonly tableTransfer?: boolean;
+  /** BUD-21@main-flows FR 5: the names of the row's tags in order; absent — none. */
+  readonly tags?: readonly string[];
 }
 
 export interface RuleDeps {
