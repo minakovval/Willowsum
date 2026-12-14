@@ -13,7 +13,7 @@ import {
   type TableRow,
 } from "@willowsum/ui";
 import { hrefFor } from "../routing/useHashPath.ts";
-import { accountPath, importPath } from "../routing/routes.ts";
+import { importPath } from "../routing/routes.ts";
 import type { AccountItem } from "./api.ts";
 import {
   createdCount,
@@ -258,11 +258,22 @@ export function AccountsStep({ batchId }: { batchId: string }) {
               </>
             ) : null}
             {taken && lacks.length > 0 ? (
-              <span className="imp-note">
-                <strong>{[...accountCodes, ...lacks].join(" + ")}</strong>{" "}
-                {t("importAccounts.addCurrency.text", { added: lacks.join(", ") })}{" "}
-                <a href={hrefFor(accountPath(taken.id))}>{t("importAccounts.addCurrency.action")}</a>
-              </span>
+              <fieldset className="imp-acc-wallets">
+                <legend className="imp-note">
+                  <strong>{[...accountCodes, ...lacks].join(" + ")}</strong>{" "}
+                  {t("importAccounts.addCurrency.text", { added: lacks.join(", ") })}
+                </legend>
+                {lacks.map((cur) => (
+                  <label key={cur}>
+                    <input
+                      type="checkbox"
+                      checked={choice.addCurrencies?.includes(cur) ?? false}
+                      onChange={(e) => step.toggleCurrency(id, cur, e.target.checked)}
+                    />{" "}
+                    {t("importAccounts.addCurrency.action")} {cur}
+                  </label>
+                ))}
+              </fieldset>
             ) : null}
           </span>
         ),

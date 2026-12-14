@@ -51,6 +51,7 @@ import {
   confirmGroup,
   reopenConfirmed,
   type ConfirmedRow,
+  isQueued,
   reviewQueueMembers,
   reviewQueueSlices,
   reviewQueueTexts,
@@ -1327,6 +1328,19 @@ export function createReviewConfirmations(db: ModuleDatabase): ReviewConfirmatio
         await between(result.restored);
         return result;
       }),
+  };
+}
+
+/**
+ * BUD-21@main-flows FR 13: module categorization asks whether a transaction waits in «До розбору» (read only). `db` is
+ * the transactions module's own database.
+ */
+export function createReviewQueueState(db: ModuleDatabase): {
+  isQueued(householdId: string, transactionId: string): Promise<boolean>;
+} {
+  return {
+    isQueued: (householdId, transactionId) =>
+      db.inHousehold(householdId, (q) => isQueued(q, householdId, transactionId)),
   };
 }
 

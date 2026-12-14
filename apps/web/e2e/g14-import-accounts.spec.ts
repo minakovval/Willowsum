@@ -133,6 +133,7 @@ test("IMP-02@main-flows AC1: «Wise» in EUR and PLN shows «EUR, PLN» with the
   page,
 }) => {
   const REVOLUT = "00000000-0000-4000-8000-0000000000a1";
+  const LONGACC = "00000000-0000-4000-8000-0000000000a2";
   await answer(
     page,
     false,
@@ -150,8 +151,23 @@ test("IMP-02@main-flows AC1: «Wise» in EUR and PLN shows «EUR, PLN» with the
         decision: "existing",
         accountId: REVOLUT,
       },
+      {
+        ...row("a2", "Мій наявний " + LONG, 60, "EUR"),
+        currencies: ["EUR", "GBP", "PLN"],
+        parts: [{ fileId: F2, key: "a2" }],
+        decision: "existing",
+        accountId: LONGACC,
+      },
     ],
     [
+      {
+        id: LONGACC,
+        kind: "current",
+        name: "Мій наявний " + LONG,
+        status: "active",
+        number: null,
+        currencies: [{ currency: "EUR" }],
+      },
       {
         id: REVOLUT,
         kind: "current",
@@ -167,8 +183,16 @@ test("IMP-02@main-flows AC1: «Wise» in EUR and PLN shows «EUR, PLN» with the
   await expect(page.getByText(/виписка · EUR, PLN/)).toBeVisible();
   await expect(page.getByRole("radio", { name: "Один рахунок з гаманцями" })).toBeChecked();
   await expect(page.getByRole("radio", { name: /Окремий рахунок на кожну валюту/ })).toBeDisabled();
-  await expect(page.getByText("EUR + GBP")).toBeVisible();
-  await expect(page.getByRole("link", { name: "+ додати ще валюту" })).toBeVisible();
+  await expect(page.getByText("EUR + GBP", { exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "+ додати ще валюту GBP" })).toHaveCount(2);
   expect(await noSideways(page)).toBe(0);
   await page.screenshot({ path: shot("currencies"), fullPage: true });
+  // IMP-02@main-flows AC3: the checkbox of a lacking currency of an existing account, unchecked then checked, long names.
+  const gbp = page.getByRole("checkbox", { name: "+ додати ще валюту GBP" }).first();
+  await expect(gbp).not.toBeChecked();
+  await page.screenshot({ path: shot("add-currency-unchecked"), fullPage: true });
+  await gbp.check();
+  await expect(gbp).toBeChecked();
+  expect(await noSideways(page)).toBe(0);
+  await page.screenshot({ path: shot("add-currency-checked"), fullPage: true });
 });
