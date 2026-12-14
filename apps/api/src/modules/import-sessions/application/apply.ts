@@ -8,7 +8,7 @@ import {
   type PlanRequest,
   type RowOutcome,
 } from "../../duplicate-matching/index.ts";
-import type { StatementEvent } from "../../file-parsers/index.ts";
+import { isTransferMark, type StatementEvent } from "../../file-parsers/index.ts";
 import {
   ImportBusy,
   importedRate,
@@ -53,7 +53,8 @@ import {
   type CreatedCategoriesTx,
 } from "./created-categories.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
-import { fileCategoryKey } from "./file-categories.ts";
+import { fileCategoryKey, fileCategoryLabel } from "./file-categories.ts";
+import { fileCategoryChoices, type FileCategoryChoices } from "./file-category-choices.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import type { StatementBalance } from "./statements.ts";
 import { recordOpeningsBefore, type OpeningBalancesTx } from "./rollback-cleanup.ts";
@@ -255,6 +256,21 @@ export interface ApplyPorts {
     readonly name: string;
     readonly group: CategoryToCreate["group"];
   }) => Promise<{ readonly kind: "created" | "exists" | "invalid" | "duplicate" }>;
+  /**
+   * IMP-08@main-flows FR 9, FR 11 (G15 part 1): module categories' `FileCategoryCreation.match` for the caller's space — the
+   * categories a label's name matches (a sure match takes the rows without a decision) and which of the mapped ids are
+   * the space's. Absent — a batch with a «зіставити з наявною» decision cannot be applied (the route answers 500).
+   */
+  readonly matchCategories?: (
+    labels: readonly string[],
+    ids: readonly string[],
+  ) => Promise<{
+    readonly matches: readonly {
+      readonly kind: "same" | "similar" | "none";
+      readonly categoryId: string | null;
+    }[];
+    readonly named: readonly { readonly id: string }[];
+  }>;
   /** Module duplicate-matching's `planImport` for the caller's space. */
   readonly plan: (deps: PlanDeps, request: PlanRequest) => Promise<readonly RowOutcome[]>;
 }
@@ -278,6 +294,13 @@ export interface ApplyRow extends IncomingRow {
    */
   readonly fileCategoryKey?: string;
   readonly fileCategoryId?: string;
+  /**
+   * BUD-12@main-flows FR 1, IMP-03@main-flows FR 1 (G6 part 3): the row is a row of the user's own table (the file has a
+   * category, subcategory or transfer column), not of a bank statement; `tableTransfer` — its transfer column marks it
+   * (`isTransferMark`, as the history review reads it). Absent — a statement row.
+   */
+  readonly fromTable?: true;
+  readonly tableTransfer?: true;
   /** IMP-02 FR 5: the bank's fee in `amount` (the fee charged, positive); null — none. */
   readonly fee: Money | null;
 }
@@ -295,6 +318,15 @@ function originalOf(e: StatementEvent, amount: Money): Money | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * BUD-12@main-flows FR 1 (G6 part 3): a row of the user's own table — the parse read its category, subcategory or
+ * transfer cell (`StatementOptions.userCells`: present, also as null, only for such a file) — as against a bank statement
+ * row, which has none of them.
+ */
+export function isTableRow(e: Pick<StatementEvent, "category" | "subcategory" | "transferMark">): boolean {
+  return e.category !== undefined || e.subcategory !== undefined || e.transferMark !== undefined;
 }
 
 /** The writable rows of one file under its plan, or the issues of the rows that are not. Pure. */
@@ -471,6 +503,10 @@ export function fileRows(
       ),
       mcc: importedMcc(e.mcc ?? null),
       ...(fileCategoryKey(e) === null ? {} : { fileCategoryKey: fileCategoryKey(e)! }),
+      ...(isTableRow(e) ? { fromTable: true as const } : {}),
+      ...(e.transferMark != null && isTransferMark(e.transferMark, true)
+        ? { tableTransfer: true as const }
+        : {}),
     });
   }
   return { rows, excluded: skipped, zero, failed, failedRows, raw, issues };
@@ -525,6 +561,8 @@ export function importedRowInput(fileId: string, accountId: string, r: ApplyRow)
     mcc: r.mcc,
     ...(r.fee !== null ? { fee: r.fee } : {}),
     ...(r.fileCategoryId !== undefined ? { fileCategoryId: r.fileCategoryId } : {}),
+    ...(r.fromTable ? { fromTable: true } : {}),
+    ...(r.tableTransfer ? { tableTransfer: true } : {}),
     // IMP-01 FR 16: the origin «в обробці» kept on the posted transaction.
     ...(r.bankStatus === "processing" ? { bankStatus: "processing" as const } : {}),
   };
@@ -546,6 +584,8 @@ interface Checked {
   readonly creates: readonly AccountToCreate[];
   /** IMP-08@main-flows FR 9: the categories this apply makes before it writes. */
   readonly categories: readonly CategoryToCreate[];
+  /** G15 part 1: «зіставити з наявною» and «Імпортувати без категорій». */
+  readonly categoryChoices: FileCategoryChoices;
   /** G3 part 2: the balances for today the decisions give (accounts made and accounts picked). */
   readonly balances: readonly BalanceToSet[];
 }
@@ -630,6 +670,7 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
     files,
     creates,
     categories: categoriesToCreate(reviews, decisions),
+    categoryChoices: fileCategoryChoices(reviews, decisions),
     balances: balancesToSet(reviews, decisions),
   };
 }
@@ -870,19 +911,30 @@ export async function applyBatch(
     for (const i of merged.issues)
       issues.push({ fileId: file.review.batchFileId, row: i.row, issue: i.issue });
     // BUD-01@main-flows FR 4 (G6 part 2): a row whose label the person decided «Створити категорію» takes that category
-    // with the source «з файлу»; a label «Пропустити» or without a decision leaves the row without one.
+    // with the source «з файлу»; G15 part 1: «зіставити з наявною» takes the space's category, a label whose name the
+    // space has without a decision takes it too (a sure match, IMP-08 FR 9), «Імпортувати без категорій» takes none; a
+    // label «Пропустити» or a similar name without a decision leaves the row without one.
+    const fileId = file.review.batchFileId;
     const made = new Map(
-      checked.categories
-        .filter((c) => c.fileId === file.review.batchFileId)
-        .map((c) => [c.key, c.categoryId]),
+      checked.categories.filter((c) => c.fileId === fileId).map((c) => [c.key, c.categoryId]),
     );
+    const targets = checked.categoryChoices.off.has(fileId)
+      ? new Map<string, string>()
+      : await categoryTargets(
+          ports,
+          fileId,
+          merged.rows,
+          sealed.events.events,
+          made,
+          checked.categoryChoices,
+        );
     const out =
-      made.size === 0
+      targets.size === 0
         ? merged
         : {
             ...merged,
             rows: merged.rows.map((r) => {
-              const id = r.fileCategoryKey === undefined ? undefined : made.get(r.fileCategoryKey);
+              const id = r.fileCategoryKey === undefined ? undefined : targets.get(r.fileCategoryKey);
               return id === undefined ? r : { ...r, fileCategoryId: id };
             }),
           };
@@ -1184,6 +1236,53 @@ async function makeAccounts(
  * categories module refusing one (the space has the name, or the group is not usable) is {@link ApplyCategoryRefused}:
  * the batch rows are not written; categories made before it remain and a retry finds them by their ids.
  */
+/**
+ * G15 part 1: the category of the space each label of the file's rows goes to — the ones the batch makes, the ones the
+ * person mapped (each must be the space's own: else {@link ApplyCategoryRefused}) and the sure matches of the labels
+ * nobody decided. Nothing is written.
+ */
+async function categoryTargets(
+  ports: Pick<ApplyPorts, "matchCategories">,
+  fileId: string,
+  rows: readonly { readonly fileCategoryKey?: string }[],
+  events: readonly { readonly category?: string | null; readonly subcategory?: string | null }[],
+  made: ReadonlyMap<string, string>,
+  choices: FileCategoryChoices,
+): Promise<Map<string, string>> {
+  const targets = new Map(made);
+  const mapped = choices.mapped.get(fileId) ?? new Map<string, string>();
+  const decided = choices.decided.get(fileId) ?? new Set<string>();
+  const present = new Set(rows.flatMap((r) => (r.fileCategoryKey === undefined ? [] : [r.fileCategoryKey])));
+  // The labels of the rows, once each, by key (the first spelling in the file).
+  const labels = new Map<string, string>();
+  for (const e of events) {
+    const label = fileCategoryLabel(e);
+    const key = fileCategoryKey(e);
+    if (label !== null && key !== null && present.has(key) && !labels.has(key)) labels.set(key, label);
+  }
+  const open = [...labels].filter(([key]) => !decided.has(key)).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  if (mapped.size === 0 && open.length === 0) return targets;
+  if (!ports.matchCategories) {
+    if (mapped.size > 0) throw new Error("The apply is not wired to map categories");
+    return targets;
+  }
+  const ids = [...new Set(mapped.values())].sort();
+  const found = await ports.matchCategories(
+    open.map(([, label]) => label),
+    ids,
+  );
+  const usable = new Set(found.named.map((n) => n.id));
+  for (const [key, id] of [...mapped].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    if (!usable.has(id)) throw new ApplyCategoryRefused(fileId, key, "category-invalid");
+    targets.set(key, id);
+  }
+  for (const [i, [key]] of open.entries()) {
+    const m = found.matches[i];
+    if (m?.kind === "same" && m.categoryId !== null) targets.set(key, m.categoryId);
+  }
+  return targets;
+}
+
 async function makeCategories(
   deps: Deps,
   ports: Pick<ApplyPorts, "run" | "createCategory">,

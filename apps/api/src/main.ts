@@ -446,6 +446,9 @@ const cardPaymentTransfers = createCardPaymentTransfers({
   paired: refundPairLookup.pairedIds,
   oneSided: oneSidedTransfers,
   candidates: createTransferCandidates(databases.for("transactions")),
+  // IMP-03@main-flows FR 1, FR 2 (G6 part 3): the sides the user's table marked as transfers.
+  tableSides: (householdId, batchId, limit) =>
+    createTransferCandidates(databases.for("transactions")).tableTransferSides(householdId, batchId, limit),
   // IMP-03 FR 15 (#731): whether a card's credit reads as its repayment.
   texts: (householdId, ids) =>
     createTransferCandidates(databases.for("transactions")).pairingTexts(householdId, ids),
