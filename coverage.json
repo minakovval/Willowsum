@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-14T21:06:58.993Z",
-  "sha": "f31dfc16eabe4b43d0dae4c5d18a9d20448bfbca",
+  "generatedAt": "2026-12-14T21:25:06.219Z",
+  "sha": "991428495f2d32d90ee1a4df23495cf817c9c0fe",
   "releases": [
     {
       "release": "PoC",
@@ -32,16 +32,16 @@
         "total": 142
       },
       "AC": {
-        "covered": 142,
-        "total": 205
+        "covered": 144,
+        "total": 207
       },
       "EC": {
         "covered": 2,
         "total": 7
       },
       "items": {
-        "covered": 249,
-        "total": 354
+        "covered": 251,
+        "total": 356
       }
     },
     {
@@ -227,8 +227,8 @@
     }
   ],
   "distinct": {
-    "covered": 2973,
-    "mentions": 15324
+    "covered": 2975,
+    "mentions": 15360
   },
   "itemKeys": [
     "ACC-01:00852764932c0adc",
@@ -2867,16 +2867,17 @@
     "IMP-15:9c587e5258fc1d69",
     "IMP-15:e0a096267a6815f8",
     "IMP-15:ef305789820755e6",
-    "IMP-16:04db87c6f5e749f1",
     "IMP-16:14b2c77601e1a72f",
     "IMP-16:1bd184561635111b",
     "IMP-16:1ed6d3360d47de0f",
     "IMP-16:2ef6b6a8a865d075",
     "IMP-16:538ac123a2ead3c2",
+    "IMP-16:5457d1a08d47b904",
     "IMP-16:625a74f11c5ee7db",
     "IMP-16:6af2900f452f4082",
     "IMP-16:70862c70a206885c",
     "IMP-16:7946b92b15c8223f",
+    "IMP-16:79ae06d80838f792",
     "IMP-16:8f0cc68a1ce5e314",
     "IMP-16:9311ec9edec645d1",
     "IMP-16:94c088ab62ef50a0",
@@ -2884,8 +2885,9 @@
     "IMP-16:ad4dcdd88d4a1251",
     "IMP-16:b9a15a16d6d15baf",
     "IMP-16:c7b7da761ebdf5e7",
-    "IMP-16:cb36eead508aaec7",
     "IMP-16:d637836e11bad931",
+    "IMP-16:d6da32db8f4caf47",
+    "IMP-16:de2244bd669d7d39",
     "IMP-16:e36d9c16ddfe3a39",
     "IMP-16:e5bda0cc06bafe77",
     "IMP-16:fc5bbc603e2ae30e",
