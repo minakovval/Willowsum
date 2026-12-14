@@ -363,6 +363,9 @@ export function checkDecision(
       const given =
         d.action === "create" || d.action === "existing" ? checkedBalances(d.balances, refuse) : [];
       const balances = given.length === 0 ? {} : { balances: given };
+      // G14 part 2: only «Це мій наявний» takes currencies to add.
+      if (d.action !== "existing" && d.addCurrencies !== undefined && d.addCurrencies.length > 0)
+        return refuse("ADD_CURRENCY_INVALID");
       if (d.action === "create") {
         // IMP-08@main-flows FR 8 (G3): the name and the currency the account is made under are fixed here, from the
         // person's or the file's, so the apply needs nothing else.
@@ -397,7 +400,6 @@ export function checkDecision(
           ...(added.length > 0 ? { addCurrencies: added } : {}),
         };
       }
-      if (d.addCurrencies !== undefined && d.addCurrencies.length > 0) return refuse("ADD_CURRENCY_INVALID");
       if (d.action === "merge")
         return listed &&
           d.into !== undefined &&
