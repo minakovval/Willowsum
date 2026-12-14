@@ -42,7 +42,7 @@
 - [лише v1-mobile] Розширює: FLW-35@MVP
 - [лише v1-mobile] Залежить від: BUD-03@v1-mobile, BUD-10@v1-mobile, BUD-11@v1-mobile, BUD-12@v1-mobile, BUD-13@MVP, FIN-03@MVP, NOT-01@v1-mobile, PLT-01@v1-mobile, UX-01@MVP
 - [v1] Розширює: FLW-35@v1-mobile
-- [v1] Залежить від: BUD-03@v1-mobile, BUD-10@v1-mobile, BUD-11@v1-mobile, BUD-12@v1, BUD-13@v1, BUD-14@v1, FIN-03@v1, NOT-01@v1-mobile, PLT-01@v1, UX-01@v1
+- [v1] Залежить від: BUD-03@v1-mobile, BUD-10@v1-mobile, BUD-11@v1-mobile, BUD-12@v1-mobile, BUD-13@v1, BUD-14@v1, FIN-03@v1, NOT-01@v1-mobile, PLT-01@v1, UX-01@v1
 - [MVP] Дизайн: S-040, S-047, S-049, S-058, S-280
 - [MVP] Спільні правила: П-5, П-6, П-10, П-11, П-17, SCR-02
 - [лише MVP] Сценарії: UC-BUD-01, UC-BUD-02, UC-BUD-03, UC-BUD-14, UC-BUD-59, UC-BUD-63, UC-BUD-64, UC-BUD-65, UC-BUD-66, UC-BUD-67, UC-BUD-72, UC-FIN-34, UC-FIN-39, UC-IMP-12, UC-IMP-30, UC-IMP-31, UC-IMP-32, UC-IMP-33, UC-IMP-34, UC-IMP-35, UC-NOT-01, UC-WGT-14, UC-WGT-17, UC-WGT-18
