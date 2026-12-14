@@ -675,3 +675,26 @@ describe("IMP-08@main-flows AC22: the draft keeps the wizard step it was left on
     expect(await stepOf(space)).toBe("files");
   });
 });
+
+describe("IMP-08@main-flows AC22: the step belongs to one draft of its own user (security review #1791)", () => {
+  const STEP = "/v1/import/draft/step";
+
+  it("IMP-08@main-flows AC22: an admin of the space cannot move another user's draft step, and the owner's step stays", async () => {
+    const space = await newSpace();
+    const id = await newBatch(space);
+    expect((await callAs(space, "PUT", STEP, { batchId: id, step: "review" })).statusCode).toBe(200);
+    const admin = await callAs(member(space, "admin"), "PUT", STEP, { batchId: id, step: "result" });
+    expect(admin.statusCode).toBe(404);
+    expect(admin.body).not.toContain(id);
+    expect((await draftOf(space)) as unknown as { step: string }).toMatchObject({ step: "review" });
+  });
+
+  it("IMP-08@main-flows AC22: a discarded draft's step never reaches the next draft", async () => {
+    const space = await newSpace();
+    const id = await newBatch(space);
+    expect((await callAs(space, "PUT", STEP, { batchId: id, step: "categories" })).statusCode).toBe(200);
+    expect((await callAs(space, "DELETE", `/v1/import/batches/${id}`)).statusCode).toBe(200);
+    await newBatch(space);
+    expect((await draftOf(space)) as unknown as { step: string }).toMatchObject({ step: "files" });
+  });
+});
