@@ -763,3 +763,40 @@ describe("IMP-16@main-flows FR 3 (sec1792): records besides the import's own kee
     expect(await liveGbp(space.householdId, account)).toEqual(["-10"]);
   });
 });
+
+describe("IMP-16@main-flows FR 3 (sec1809): the restore makes no wallet the cancelled batch did not record", () => {
+  it("IMP-16@main-flows FR 3, IMP-16@PoC FR 7: a multi-currency account whose GBP wallet the cancelled batch did not add (it existed) and the person removed — the restore leaves no GBP wallet without a record of the later batch", async () => {
+    const space = await newSpace();
+    // EUR, GBP and USD before any import: the first batch's GBP rows add nothing (no record).
+    const account = await createAccount(space, ["GBP", "USD"]);
+    const first = await parsedBatch(space, account, text(FILE_ROWS));
+    expect((await apply(space, first.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    expect(await addedRows(space.householdId, first.batchId)).toEqual([]);
+    const later = await parsedBatch(
+      space,
+      account,
+      text([
+        HEADER,
+        "18.03.2026;-7.50;GBP;92.50;Pub Test",
+        "19.03.2026;-2.25;GBP;90.25;Pub Test Two",
+        "21.03.2026;-3.00;EUR;87.25;Каса Тест Два",
+      ]),
+    );
+    expect((await apply(space, later.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    const res = await cancel(space, first.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    const rollback = createImportedAccountRollback(db.databases.for("accounts"), accountsServices);
+    expect(
+      await rollback.removeImportedWallet(space.householdId, space.accountId, account, "GBP"),
+    ).toMatchObject({ kind: "removed" });
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "USD"]);
+    await work(space.householdId);
+    const now = (await wallets(space.householdId, account)).map((w) => w.currency);
+    const recorded = (await addedRows(space.householdId, later.batchId)).map((r) => r.currency);
+    // Every wallet the restore made is one the cancelled batch recorded, and is recorded under the later batch.
+    expect(now.filter((c) => c === "GBP" && !recorded.includes("GBP"))).toEqual([]);
+    expect(now).toEqual(["EUR", "USD"]);
+  });
+});

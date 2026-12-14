@@ -470,6 +470,13 @@ describe("IMP-16@main-flows FR 3 (#1802, owner 2026-12-14): the restore makes ag
     expect(usd.recorded).toEqual([]);
   });
 
+  it("IMP-16@main-flows FR 3 (sec1809): a multi-currency account the cancelled batch added GBP to — a CHF row the record does not name is never added or recorded", async () => {
+    const w = gbp({ currency: "CHF", have: ["EUR", "USD"] });
+    await w.run();
+    expect(w.recorded).toEqual([]);
+    expect(w.written[0]!.input).not.toHaveProperty("addCurrencies");
+  });
+
   it("IMP-16@main-flows FR 3: an account that is not the space's (no wallets answer) gets no wallet", async () => {
     const w = gbp({ have: null });
     await w.run();
