@@ -4,12 +4,13 @@ import {
   deriveSuggestions,
   MAIN_FLOWS_UNCERTAIN_FROM_PERCENT,
   refusal,
+  rowMerchants,
   type DerivationRow,
   type RuleCondition,
 } from "../domain/index.ts";
 import {
+  cleanedTextsOf,
   descriptionOf,
-  merchantsOfRows,
   type DerivationMerchants,
   type HistorySourceRow,
 } from "./derivations.ts";
@@ -50,7 +51,40 @@ export interface ReviewQueueState {
   isQueued(householdId: string, transactionId: string): Promise<boolean>;
 }
 
+/** What the question reads of the space's learning set (FR 5) and keeps for a while: the rows and their cleaned texts. */
+interface LearningEntry {
+  readonly at: number;
+  readonly version: string;
+  readonly rows: readonly HistorySourceRow[];
+  readonly cleaned: readonly (readonly (string | null)[])[];
+}
+
+/** The question's cache stays this long (ms) when nothing in the categories of the space changed. */
+export const LEARNING_MEMO_TTL_MS = 30_000;
+/** At most this many spaces are kept; the oldest goes first. */
+export const LEARNING_MEMO_SPACES = 64;
+
+/**
+ * Per-space memory of the learning set for `GET` of the question (G18 shows the question under every row of
+ * «До розбору», so a request must not read the whole set each time). An entry is used while the space's
+ * `version` (the count and the last change of its «з файлу» categories, one aggregate query) is the same and it is
+ * younger than `LEARNING_MEMO_TTL_MS` (the transactions' own texts and the merchants' names change without a
+ * category row). The answer never reads it: «Створити правило» derives the question from the fresh set.
+ */
+export interface LearningMemo {
+  readonly entries: Map<string, LearningEntry>;
+}
+
+export const createLearningMemo = (): LearningMemo => ({ entries: new Map() });
+
 export interface UnsureQuestionPorts {
+  /** The memory of the learning set for the question; absent — every request reads the set (the answer always does). */
+  readonly memo?: {
+    readonly cache: LearningMemo;
+    /** The space's change token of its learning categories. */
+    readonly version: (householdId: string) => Promise<string>;
+    readonly now: () => number;
+  };
   readonly queue: ReviewQueueState;
   readonly facts: TransactionFactsPort;
   readonly deps: Pick<RuleDeps, "categories" | "accounts" | "inputs">;
@@ -102,7 +136,7 @@ export async function unsureQuestion(
   householdId: string,
   transactionId: string,
 ): Promise<UnsureQuestion | null> {
-  const found = await candidateOf(ports, householdId, transactionId);
+  const found = await candidateOf(ports, householdId, transactionId, true);
   return found !== null && found.covering === null ? found.question : null;
 }
 
@@ -111,19 +145,20 @@ async function candidateOf(
   ports: UnsureQuestionPorts,
   householdId: string,
   transactionId: string,
+  cached = false,
 ): Promise<{ readonly question: UnsureQuestion; readonly covering: string | null } | null> {
   const input = (await ports.deps.inputs.inputs(householdId, [transactionId])).get(transactionId);
   if (!input?.eligible) return null;
   const fact = (await ports.facts.facts(householdId, [transactionId])).get(transactionId);
   if (!fact || refusal(fact) !== null) return null;
   if (!(await ports.queue.isQueued(householdId, transactionId))) return null;
-  const learning = await ports.learning(householdId);
+  const { rows: learning, cleaned } = await learningOf(ports, householdId, cached);
   if (learning.length === 0) return null;
   // The merchant is read over the learning set and the transaction together (a bank's general phrase is known only
   // once every row is read, FR 9); the transaction is the last row.
-  const merchants = await merchantsOfRows(ports.merchants, householdId, [
-    ...learning,
-    targetRow(input, learning.length + 1),
+  const merchants = rowMerchants([
+    ...cleaned,
+    ...(await cleanedTextsOf(ports.merchants, householdId, [targetRow(input, learning.length + 1)])),
   ]);
   const merchant = merchants[learning.length] ?? null;
   if (merchant === null || fold(merchant) === "") return null;
@@ -168,6 +203,30 @@ async function candidateOf(
     },
     covering,
   };
+}
+
+async function learningOf(
+  ports: UnsureQuestionPorts,
+  householdId: string,
+  cached: boolean,
+): Promise<Pick<LearningEntry, "rows" | "cleaned">> {
+  const memo = cached ? ports.memo : undefined;
+  const now = memo?.now() ?? 0;
+  const version = memo ? await memo.version(householdId) : "";
+  const kept = memo?.cache.entries.get(householdId);
+  if (memo && kept && kept.version === version && now - kept.at >= 0 && now - kept.at < LEARNING_MEMO_TTL_MS)
+    return kept;
+  const rows = await ports.learning(householdId);
+  const cleaned = await cleanedTextsOf(ports.merchants, householdId, rows);
+  if (memo) {
+    memo.cache.entries.delete(householdId);
+    memo.cache.entries.set(householdId, { at: now, version, rows, cleaned });
+    for (const oldest of memo.cache.entries.keys()) {
+      if (memo.cache.entries.size <= LEARNING_MEMO_SPACES) break;
+      memo.cache.entries.delete(oldest);
+    }
+  }
+  return { rows, cleaned };
 }
 
 export type AnswerResult =

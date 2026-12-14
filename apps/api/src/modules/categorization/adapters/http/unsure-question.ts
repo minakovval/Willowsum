@@ -4,7 +4,9 @@ import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
 import {
   answerUnsureQuestion,
+  createLearningMemo,
   unsureQuestion,
+  type LearningMemo,
   type UnsureQuestion,
   type UnsureQuestionPorts,
 } from "../../application/index.ts";
@@ -56,11 +58,28 @@ async function enabled(ctx: ProtectedContext): Promise<void> {
     throw new ApiProblem("NOT_FOUND");
 }
 
+/** One memory per wired review: the learning sets of the spaces it served, each under its own space id. */
+const memos = new WeakMap<object, LearningMemo>();
+
+/** The space's «з файлу» categories: how many and the last change — one aggregate query in the space's transaction. */
+const learningVersion = (ctx: ProtectedContext) => (householdId: string) =>
+  ctx.inHousehold(async (q) => {
+    const { rows } = await q.query<{ n: string; last: string | null }>(
+      `SELECT count(*)::text AS n, max(updated_at)::text AS last FROM transaction_categories
+        WHERE household_id = $1 AND source = 'file' AND category_id IS NOT NULL`,
+      [householdId],
+    );
+    return `${rows[0]!.n}|${rows[0]!.last ?? ""}`;
+  });
+
 function portsOf(ctx: ProtectedContext): UnsureQuestionPorts {
   const services = categorizationServices(ctx);
   const review = services.reviewRule;
   if (!services.rules || !review?.queue || !review.learning) throw new ApiProblem("INTERNAL");
+  let memo = memos.get(review);
+  if (!memo) memos.set(review, (memo = createLearningMemo()));
   return {
+    memo: { cache: memo, version: learningVersion(ctx), now: () => Date.now() },
     queue: review.queue,
     facts: services.deps.transactions,
     deps: services.rules.deps,
