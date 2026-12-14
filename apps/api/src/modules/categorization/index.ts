@@ -67,6 +67,7 @@ export const categorizationModule = defineModule({
 
 export { createCategorizationServices, type CategorizationServices } from "./adapters/index.ts";
 export { SET_CATEGORY_ACTION, TRANSACTIONS_ENTITY } from "./adapters/index.ts";
+import { MAIN_FLOWS_UNCERTAIN_FROM_PERCENT } from "./domain/index.ts";
 export { CATEGORY_SOURCES, pickCategory, proposalApplies, RULES_MAX } from "./domain/index.ts";
 export { RULE_SCAN_MAX } from "./adapters/index.ts";
 export type { CategorySource, TransactionCategory } from "./domain/index.ts";
@@ -373,6 +374,8 @@ export function createCategorizationWorkerQueue(
           enabled: async (householdId) =>
             flags ? flags.isEnabled(householdId, "categorization.history-rules") : false,
           failed: derivationFailed,
+          // BUD-21@main-flows FR 4 (owner, 2026-12-13): «невпевнене» from 40 %.
+          mixedFromPercent: MAIN_FLOWS_UNCERTAIN_FROM_PERCENT,
         }
       : undefined,
     transactions,
