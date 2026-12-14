@@ -71,7 +71,7 @@ async function newSpace(): Promise<Space> {
 
 function call(
   space: Space,
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST" | "PATCH" | "DELETE",
   url: string,
   body?: unknown,
   principal: Principal = {},
@@ -973,5 +973,105 @@ describe("G5 part 3 (#1705) the bank's date in the duplicate key, one fingerprin
     const delta = winner.id === t1 ? -10 : -20;
     expect(Number(await accountBalance(space, a))).toBe(Number(before) + delta);
     expect(await shownSum(space)).toBe(winner.id === t1 ? "-13.00" : "-23.00");
+  });
+});
+
+const LOCK_KEY = `SELECT hashtextextended('transactions.fingerprints:' || $1, 0) AS k`;
+/** Settles within `ms`, or "pending". */
+const within = <T>(p: Promise<T>, ms: number): Promise<T | "pending"> =>
+  Promise.race([p, new Promise<"pending">((r) => setTimeout(() => r("pending"), ms))]);
+
+describe("SEC #1794 the space's lock of fingerprints", () => {
+  it("IMP-04@main-flows FR 4: the lock is per space — an apply waits on its own space's lock and never on another space's", async () => {
+    const a = await newSpace();
+    const b = await newSpace();
+    const accA = await createAccount(a);
+    const accB = await createAccount(b);
+    const tA = await imported(a, accA, "-1.00", "2025-11-07", {
+      sheetFingerprint: fp(accA, "Кафе", "-1.00", "2025-11-07"),
+    });
+    const tB = await imported(b, accB, "-1.00", "2025-11-07", {
+      sheetFingerprint: fp(accB, "Кафе", "-1.00", "2025-11-07"),
+    });
+    const take = (id: string, key: string) => [
+      { kind: "take", transactionId: id, fingerprint: key, take: "as-is" },
+    ];
+    // Space A's lock held by another transaction (the owner's session), as a running apply would hold it.
+    await db.owner.query("BEGIN");
+    let applyA: ReturnType<typeof decide> | undefined;
+    try {
+      const { rows } = await db.owner.query<{ k: string }>(LOCK_KEY, [a.householdId]);
+      await db.owner.query("SELECT pg_advisory_xact_lock($1::bigint)", [rows[0]!.k]);
+      applyA = decide(a, take(tA, fp(accA, "Кафе", "-3.00", "2025-11-07")));
+      const resB = await within(decide(b, take(tB, fp(accB, "Кафе", "-3.00", "2025-11-07"))), 5_000);
+      expect(resB === "pending" ? "pending" : resB.statusCode).toBe(200);
+      expect(await within(applyA, 500)).toBe("pending");
+    } finally {
+      await db.owner.query("COMMIT");
+    }
+    expect((await applyA!).statusCode).toBe(200);
+  });
+
+  it("IMP-04@main-flows FR 4: a refused apply releases the space's lock with its transaction", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const key1 = fp(a, "Кафе", "-1.00", "2025-11-07");
+    const key2 = fp(a, "Кафе", "-2.00", "2025-11-07");
+    const t1 = await imported(space, a, "-1.00", "2025-11-07", { sheetFingerprint: key1 });
+    await imported(space, a, "-2.00", "2025-11-07", { sheetFingerprint: key2 });
+    // key2 is another row's: refused, all rolled back.
+    const refused = await decide(space, [
+      { kind: "take", transactionId: t1, fingerprint: key2, take: "as-is" },
+    ]);
+    expect(refused.statusCode).toBe(400);
+    const { rows } = await db.owner.query<{ k: string }>(LOCK_KEY, [space.householdId]);
+    await db.owner.query("BEGIN");
+    try {
+      const got = await db.owner.query<{ ok: boolean }>(
+        "SELECT pg_try_advisory_xact_lock($1::bigint) AS ok",
+        [rows[0]!.k],
+      );
+      expect(got.rows[0]!.ok).toBe(true);
+    } finally {
+      await db.owner.query("COMMIT");
+    }
+  });
+
+  it("IMP-04@main-flows FR 4: another space's row with the same fingerprint never refuses a «Взяти» here", async () => {
+    const a = await newSpace();
+    const b = await newSpace();
+    const accA = await createAccount(a);
+    const accB = await createAccount(b);
+    const shared = fp(accA, "Кафе", "-9.00", "2025-11-07");
+    await imported(b, accB, "-9.00", "2025-11-07", { sheetFingerprint: shared });
+    const tA = await imported(a, accA, "-1.00", "2025-11-07", {
+      sheetFingerprint: fp(accA, "Кафе", "-1.00", "2025-11-07"),
+    });
+    const res = await decide(a, [{ kind: "take", transactionId: tA, fingerprint: shared, take: "as-is" }]);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await rowOf(tA)).sheet_fingerprint).toBe(shared);
+  });
+
+  it("IMP-04@PoC AC2: «З таблиці» with a date changes the date shown, never the bank's date", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const t = await imported(space, a, "-4.00", "2025-11-07", {
+      sheetFingerprint: fp(a, "Кафе", "-4.00", "2025-11-07"),
+    });
+    const res = await decide(space, [
+      {
+        kind: "take",
+        transactionId: t,
+        fingerprint: fp(a, "Кафе", "-4.00", "2025-11-09"),
+        take: "sheet",
+        date: "2025-11-09",
+      },
+    ]);
+    expect(res.statusCode, res.body).toBe(200);
+    const { rows } = await db.owner.query<{ bank_date: string; occurred_on: string }>(
+      `SELECT bank_date::text, occurred_on::text FROM transactions.transactions WHERE id = $1`,
+      [t],
+    );
+    expect(rows[0]).toEqual({ bank_date: "2025-11-07", occurred_on: "2025-11-09" });
   });
 });
