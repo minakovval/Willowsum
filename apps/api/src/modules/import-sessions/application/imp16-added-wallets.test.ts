@@ -122,6 +122,28 @@ describe("IMP-16@main-flows FR 6: the dialog lists the added wallets under «з�
     });
   });
 
+  it("IMP-16@main-flows FR 6 (#1801): a wallet the accounts module keeps itself (an adjustment, a non-zero opening balance) is listed under «лишиться» in both modes, not «зникне»", async () => {
+    const asked: string[] = [];
+    const plan = await previewCleanup(
+      {
+        accountsHolding: async () => new Set<string>(),
+        walletsHolding: async () => new Set<string>(),
+        walletsKeptByAccounts: async (wallets) => {
+          asked.push(...wallets.map((w) => w.currency));
+          return new Set([`${ACCOUNT.toLowerCase()}/USD`]);
+        },
+        planCategories: async () => ({ categories: [], groups: [] }),
+      },
+      { accounts: [], categories: [], wallets: WALLETS },
+      { keepChanged: [], all: [] },
+    );
+    expect(asked).toEqual(["GBP", "USD", "CZK"]);
+    for (const mode of [plan.keepChanged, plan.all]) {
+      expect(mode.wallets.remove.map((w) => w.currency)).toEqual(["GBP", "CZK"]);
+      expect(mode.wallets.keep).toEqual([{ accountId: ACCOUNT, currency: "USD", reasons: ["elsewhere"] }]);
+    }
+  });
+
   it("IMP-16@main-flows FR 6: a batch with no added wallet lists none and asks nobody", async () => {
     const plan = await previewCleanup(
       {

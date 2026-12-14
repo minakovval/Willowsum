@@ -34,6 +34,7 @@ import {
   restoreOpeningBalance,
   removeImportedAccount,
   removeImportedWallet,
+  walletsKeptByAccounts,
   statementAdjustment,
   settlePending,
   type HandOffDeps,
@@ -722,6 +723,16 @@ export interface ImportedAccountRollback {
     currency: string,
   ): Promise<{ readonly kind: "removed" | "already" | "kept" | "not-found" | "postings-pending" }>;
   /**
+   * IMP-16@main-flows FR 3 (#1801): of `wallets` (account, currency), those `removeImportedWallet` keeps for the
+   * accounts module's own reasons (the main currency, a closed account, an adjustment, a non-zero opening balance), as
+   * `accountId/CURRENCY` keys (account id lower-case) — the dialog's read of the same checks. Read only; another space's
+   * account is not in the set.
+   */
+  walletsKept(
+    householdId: string,
+    wallets: readonly { readonly accountId: string; readonly currency: string }[],
+  ): Promise<ReadonlySet<string>>;
+  /**
    * IMP-16@main-flows FR 3: the currencies an account of the space has wallets for now (the apply records which ones its
    * rows add); null — no such account in the space. Read only.
    */
@@ -785,6 +796,13 @@ export function createImportedAccountRollback(
         return { kind: "removed" };
       }
       return { kind: result.kind };
+    },
+    async walletsKept(householdId, wallets) {
+      if (wallets.length === 0) return new Set<string>();
+      const deps = await withTodayOnce(services.deps, householdId);
+      return db.inHousehold(householdId, (q) =>
+        walletsKeptByAccounts(deps, accountsTx(q), householdId, wallets),
+      );
     },
     async walletCurrencies(householdId, accountId) {
       const account = await createAccountDirectory(db).postingAccount(householdId, accountId);

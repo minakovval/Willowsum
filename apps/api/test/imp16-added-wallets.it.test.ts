@@ -724,6 +724,48 @@ describe("IMP-16@main-flows FR 3 (sec1792): records besides the import's own kee
     expect((await wallets(space.householdId, closed)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
   });
 
+  it("IMP-16@main-flows FR 6 (#1801): the person updated the GBP balance — the dialog lists the wallet under «лишиться» in both modes, the same as the cancel keeps it", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, []);
+    const batchId = await appliedWithGbp(space, account);
+    const updated = await call(space, "POST", `/v1/accounts/${account}/balance`, {
+      balance: { amount: "40.00", currency: "GBP" },
+    });
+    expect(updated.statusCode, updated.body).toBe(200);
+    await work(space.householdId);
+    const { removal } = (await preview(space, batchId)).json().rollback;
+    for (const mode of [removal.keepChanged, removal.all]) {
+      expect(mode.wallets.remove).toEqual([]);
+      expect(mode.wallets.keep).toEqual([{ accountId: account, currency: "GBP", reasons: ["elsewhere"] }]);
+    }
+    const res = await cancel(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().rollback.counts).toMatchObject({ walletsKept: 1 });
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
+  });
+
+  it("IMP-16@main-flows FR 6 (#1801): the person set a GBP opening balance — the dialog lists the wallet under «лишиться», the same as the cancel keeps it", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, []);
+    await db.owner.query(
+      `UPDATE accounts.accounts SET source = 'import' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, account],
+    );
+    const batchId = await appliedWithGbp(space, account);
+    const set = await call(space, "POST", `/v1/accounts/${account}/opening-balance`, {
+      balance: { amount: "40.00", currency: "GBP" },
+    });
+    expect(set.statusCode, set.body).toBe(200);
+    await work(space.householdId);
+    const { removal } = (await preview(space, batchId)).json().rollback;
+    expect(removal.all.wallets.remove).toEqual([]);
+    expect(removal.keepChanged.wallets.keep).toEqual([
+      { accountId: account, currency: "GBP", reasons: ["elsewhere"] },
+    ]);
+    const res = await cancel(space, batchId);
+    expect(res.json().rollback.counts).toMatchObject({ walletsKept: 1 });
+  });
+
   it("IMP-16@main-flows FR 3: the person set a GBP opening balance after the import — a non-zero balance is another record, so the cancel keeps the wallet", async () => {
     const space = await newSpace();
     const account = await createAccount(space, []);
