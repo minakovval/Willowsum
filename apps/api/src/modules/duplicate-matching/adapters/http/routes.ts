@@ -26,6 +26,9 @@ const sideSchema = z.object({
   /** Signed, in the account's currency; the same in both sides. */
   amount: z.object({ amount: z.string(), currency: z.string() }),
   date: z.string(),
+  /** FIN-03@main-flows FR 5: the text of the record, as the transaction list shows it. */
+  counterparty: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
 });
 
 const side = (s: DuplicateSide): z.input<typeof sideSchema> => ({
@@ -33,6 +36,8 @@ const side = (s: DuplicateSide): z.input<typeof sideSchema> => ({
   accountId: s.accountId,
   amount: s.amount.toJSON(),
   date: s.date,
+  counterparty: s.counterparty ?? null,
+  description: s.description ?? null,
 });
 
 export const listDuplicatesRoute = defineRoute({
@@ -208,6 +213,8 @@ export const sheetComparisonRoute = defineRoute({
       rows: z.array(
         z.object({
           row: z.number().int(),
+          /** IMP-04@main-flows FR 4: the row's new fingerprint — what «Взяти» of a changed row sends back to be stored. */
+          fingerprint: z.string(),
           kind: z.enum(["unchanged", "new", "changed"]),
           of: z.uuid().optional(),
           field: z.enum(["date", "amount", "description", "category"]).optional(),
@@ -245,7 +252,11 @@ export const sheetComparisonRoute = defineRoute({
     }).catch((error: unknown) => {
       throw tooLarge(error);
     });
-    return { rows: [...result.rows], missing: [...result.missing], counts: result.counts };
+    return {
+      rows: result.rows.map((r) => ({ ...r, fingerprint: result.fingerprintOfRow.get(r.row) ?? "" })),
+      missing: [...result.missing],
+      counts: result.counts,
+    };
   },
 });
 

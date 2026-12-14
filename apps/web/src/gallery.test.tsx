@@ -214,6 +214,11 @@ describe("/gallery/tokens (DS-22)", () => {
     );
     for (const c of ["compare", "decision", "accept", "question", "amount"])
       expect(section("g-table-variants").querySelector(`[data-case="table-${c}"]`)).not.toBeNull();
+    // IMP-04@main-flows FR 4 (G19 part 2): the comparison of a re-imported table.
+    expect(document.getElementById("g-reimport")!.textContent).toBe(
+      "Повторний імпорт таблиці: порівняння та рішення",
+    );
+    expect(section("g-reimport").querySelector('[data-case="reimport"] table')).not.toBeNull();
     expect(document.getElementById("g-dialog")!.textContent).toBe("Діалог");
     for (const c of ["delete", "form", "word", "error"])
       expect(section("g-dialog").querySelector(`button[data-case="${c}"]`)).not.toBeNull();
