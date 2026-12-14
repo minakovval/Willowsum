@@ -1489,3 +1489,84 @@ describe("BUD-12@PoC E-3 (#1499): «лишилось N на <сума>», the op
     await screen.findByRole("region", { name: "Без мерчанта" });
   });
 });
+
+describe("BUD-21@main-flows FR 13, FR 14: the unsure question under the decided row of «До розбору»", () => {
+  const QUESTION = `GET /v1/transaction-review/transactions/${txId(1)}/rule-question`;
+  const CREATE = `POST /v1/transaction-review/transactions/${txId(1)}/rule-question/create-rule`;
+  const question = {
+    transactionId: txId(1),
+    merchant: "Rozetka",
+    categoryId: HOME,
+    agreeing: 11,
+    matched: 26,
+  };
+  const decide = async (api: ReturnType<typeof fakeApi>) => {
+    open(api);
+    const one = await screen.findByRole("radio", { name: "По одній" });
+    act(() => one.click());
+    await screen.findByRole("region", { name: "Starbucks" });
+    await act(async () => within(card()).getByRole("button", { name: "Підтвердити" }).click());
+  };
+
+  it("BUD-21@main-flows FR 13, AC18: after the person decides the row, the question «в 11 з 26» asks whether to put the category for the merchant always, with «Створити правило» and a close; «Створити правило» creates it once", async () => {
+    const { api } = space({
+      queue: twelve(),
+      groups: groupsOfTwelve(),
+      over: {
+        [QUESTION]: { status: 200, body: question },
+        [CREATE]: { status: 200, body: { ruleId: RULE, created: true } },
+      },
+    });
+    await decide(api);
+    const asked = await screen.findByRole("region", { name: "Питання про правило" });
+    expect(within(asked).getByText("Ставити «Дім» для Rozetka завжди?")).toBeTruthy();
+    expect(plain(asked.textContent)).toContain("в 11 з 26 минулих покупок");
+    expect(within(asked).getByRole("button", { name: "Закрити питання" })).toBeTruthy();
+    expect(posts(api, CREATE.replace("POST ", ""))).toHaveLength(0);
+    await act(async () => within(asked).getByRole("button", { name: "Створити правило" }).click());
+    expect(await within(asked).findByText("Правило створено: Rozetka → Дім.")).toBeTruthy();
+    expect(posts(api, CREATE.replace("POST ", ""))).toHaveLength(1);
+  });
+
+  it("BUD-21@main-flows FR 13: the close removes the question and creates nothing", async () => {
+    const { api } = space({
+      queue: twelve(),
+      groups: groupsOfTwelve(),
+      over: { [QUESTION]: { status: 200, body: question } },
+    });
+    await decide(api);
+    const asked = await screen.findByRole("region", { name: "Питання про правило" });
+    fireEvent.click(within(asked).getByRole("button", { name: "Закрити питання" }));
+    expect(screen.queryByRole("region", { name: "Питання про правило" })).toBeNull();
+    expect(posts(api, CREATE.replace("POST ", ""))).toHaveLength(0);
+  });
+
+  it("BUD-21@main-flows FR 14: a row without an unsure rule of its merchant (the server answers 404) has no question, and there is no counter «Потребують рішення»", async () => {
+    const { api } = space({
+      queue: twelve(),
+      groups: groupsOfTwelve(),
+      over: {
+        [QUESTION]: {
+          status: 404,
+          body: { type: "about:blank", title: "n", status: 404, code: "NOT_FOUND" },
+        },
+      },
+    });
+    await decide(api);
+    await screen.findByRole("region", { name: "Amazon" });
+    expect(screen.queryByRole("region", { name: "Питання про правило" })).toBeNull();
+    expect(screen.queryByText(/Потребують рішення/)).toBeNull();
+  });
+
+  it("BUD-21@main-flows AC18: the list «Транзакції» never shows the question and never asks for it", async () => {
+    const { api } = space({
+      queue: twelve(),
+      groups: groupsOfTwelve(),
+      over: { [QUESTION]: { status: 200, body: question } },
+    });
+    renderAt("#/money/transactions", api.client);
+    await screen.findByRole("tab", { name: nm("До розбору · 12") });
+    expect(screen.queryByRole("region", { name: "Питання про правило" })).toBeNull();
+    expect(api.calls.filter((c) => c.path.endsWith("/rule-question"))).toHaveLength(0);
+  });
+});
