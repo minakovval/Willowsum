@@ -295,6 +295,8 @@ export function questionsOf(
     const stillOpen = new Set([...open.map((f) => f.code), ...(plan?.openFlags ?? [])]);
     for (const f of file.flags) {
       if (f.code === "foreign-account" || f.code === "checksum-mismatch") continue;
+      // IMP-05@main-flows FR 4: these marks are facts on the file card on «Файли», not questions.
+      if (CARD_FACTS.includes(f.code)) continue;
       out.push({
         id: `flag:${file.fileId}:${f.code}`,
         kind: "flag",
@@ -321,6 +323,9 @@ export function questionsOf(
   }
   return out;
 }
+
+/** Flags that the file card states as facts (IMP-05@main-flows FR 4). */
+export const CARD_FACTS: readonly string[] = ["formula-cells", "hidden-sheets", "balance-not-checked"];
 
 /** Rows read without a doubt: the file's rows less those a question names (the summary under the heading). */
 export function clearRows(files: readonly ReviewFile[], data: ReadonlyMap<string, FileData>): number {

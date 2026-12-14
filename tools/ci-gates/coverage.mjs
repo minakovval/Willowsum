@@ -1,7 +1,7 @@
 // CICD-02@PoC FR 5 and NFR-11@PoC FR 3: the coverage gate of the unit tests. Each package's vitest config takes its
 // coverage settings from here; vitest fails the run when a layer is below its threshold. The threshold of a layer is
 // max(required, baseline): the requirement, and «coverage never decreases» against the last value on main
-// (coverage-baseline.json). Coverage runs in CI (GitHub sets CI=true, `pnpm test` of the job `web`) or with
+// (coverage-baseline.json). Coverage runs in CI (GitHub sets CI=true; the API's unit tests run in the job `api`, part `checks`, the others in the job `web`) or with
 // WS_COVERAGE=1, so a local run of a few test files is not judged as the whole suite.
 import fs from 'node:fs';
 

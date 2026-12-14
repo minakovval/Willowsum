@@ -95,6 +95,8 @@ export {
   DERIVATION_ROWS_MAX,
   descriptionWords,
   deriveSuggestions,
+  MAIN_FLOWS_UNCERTAIN_FROM_PERCENT,
+  POC_MIXED_FROM_PERCENT,
   type DerivationRow,
   type DerivedSuggestion,
   type SuggestionCondition,
