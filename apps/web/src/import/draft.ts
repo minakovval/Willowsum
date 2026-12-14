@@ -24,6 +24,17 @@ export const openDraft = (
     }),
   );
 
+/**
+ * IMP-08@main-flows AC22: the wizard moved to `step`; the server keeps the draft on it. A failed save leaves the step
+ * kept on this device (`rememberStep`), so the answer is not needed by the screen.
+ */
+export const saveDraftStep = (
+  api: ApiClient,
+  batchId: string,
+  step: Exclude<ImportStep, "rules">,
+): Promise<Outcome<Json<operations["moveImportDraftStep"]>>> =>
+  outcome(api.PUT("/v1/import/draft/step", { body: { batchId, step } }));
+
 export type DraftState =
   | { readonly kind: "loading" }
   | { readonly kind: "none" }
@@ -68,7 +79,10 @@ export function rememberStep(batchId: string, step: ImportStep): void {
   }
 }
 
-export function savedStep(batchId: string): Exclude<ImportStep, "rules"> {
+export function savedStep(batchId: string, serverStep?: string): Exclude<ImportStep, "rules"> {
+  // IMP-08@main-flows AC22: the server's step is the one every device opens; this device's is the fallback.
+  const fromServer = STEPS.find((s) => s === serverStep);
+  if (fromServer) return fromServer;
   let value: string | null = null;
   try {
     value = window.localStorage.getItem(STEP_KEY(batchId));
@@ -79,7 +93,8 @@ export function savedStep(batchId: string): Exclude<ImportStep, "rules"> {
 }
 
 /** The address «Продовжити імпорт» opens: the draft's batch on the step it was left on. */
-export const draftPath = (batchId: string): string => importPath(batchId, savedStep(batchId));
+export const draftPath = (batchId: string, serverStep?: string): string =>
+  importPath(batchId, savedStep(batchId, serverStep));
 
 /** SHA-256 of a file as lower-case hex (the key «the same file again» opens the draft by). */
 export async function sha256Hex(file: File): Promise<string> {

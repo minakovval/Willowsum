@@ -239,7 +239,7 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     renderAt(at, client);
     await screen.findByText(/^Буде створено рахунків: 4( · без залишку: \d+)?$/);
     await waitFor(() => expect(decisions(calls)).toHaveLength(4));
-    const writes = calls.filter((c) => c.method !== "GET");
+    const writes = calls.filter((c) => c.method !== "GET" && c.path !== "/v1/import/draft/step");
     expect(writes.every((c) => c.path === `/v1/import/batches/${BATCH}/decisions`)).toBe(true);
     // The criterion's action: «×» closes the wizard, and still nothing is created or applied.
     fireEvent.click(screen.getByRole("button", { name: "Закрити" }));
