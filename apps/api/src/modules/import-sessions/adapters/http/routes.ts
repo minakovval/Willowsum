@@ -31,6 +31,7 @@ import {
   ApplyAccountRefused,
   ApplyCategoryRefused,
   CREATED_CATEGORIES_MAX,
+  FILE_CATEGORIES_MODES,
   FILE_CATEGORY_ACTIONS,
   ApplyNotReady,
   CREATED_ACCOUNTS_MAX,
@@ -76,6 +77,9 @@ import {
   parseViewOf,
   requestParse,
   rowsOf,
+  composeFileCategories,
+  fileCategoryQuestions,
+  fileCategoryRead,
   RollbackExpired,
   rollbackBatch,
   rollbackUntil,
@@ -652,7 +656,11 @@ const decisionSchema = z.discriminatedUnion("kind", [
     newGroup: z
       .strictObject({ name: z.string().min(1).max(200), type: z.enum(["expense", "income"]) })
       .optional(),
+    /** With `map` (G15 part 1): the category of the space the label goes to. */
+    categoryId: z.uuid().optional(),
   }),
+  /** IMP-08@main-flows FR 9, FR 10 (G15 part 1): «Імпортувати без категорій» (`none`) or the transfer back (`carry`). */
+  z.strictObject({ kind: z.literal("file-categories"), fileId, mode: z.enum(FILE_CATEGORIES_MODES) }),
 ]);
 /** The decisions as sent (ARC-07 FR 3): a later release may add a kind; the request keeps its fixed list. */
 const decisionOutSchema = z.discriminatedUnion(
@@ -747,6 +755,23 @@ export const decideImportBatchRoute = defineRoute({
         if (!(await categories.groupUsable(householdId, d.groupId)))
           throw refusal(new DecisionRefused("CATEGORY_INVALID", i));
       }
+    }
+    // G15 part 1: «зіставити з наявною» — the category must be one of this space (another space's, an unknown, a merged
+    // away one and the balance adjustment are one answer), before anything is stored.
+    const mapped = body.decisions.flatMap((d, i) =>
+      d.kind === "file-category" && d.action === "map" && d.categoryId !== undefined
+        ? [{ i, id: d.categoryId.toLowerCase() }]
+        : [],
+    );
+    if (mapped.length > 0) {
+      const categories = importSessionsServices(ctx).apply?.categories;
+      if (!categories) throw new ApiProblem("INTERNAL");
+      const own = new Set(
+        (await categories.match(householdId, [], [...new Set(mapped.map((m) => m.id))])).named.map(
+          (n) => n.id,
+        ),
+      );
+      for (const m of mapped) if (!own.has(m.id)) throw refusal(new DecisionRefused("CATEGORY_INVALID", m.i));
     }
     const { result, handOffs, version } = await guarded(() =>
       inSpace(ctx, async (q) => {
@@ -1477,6 +1502,98 @@ export const listImportFileRowsRoute = defineRoute({
   },
 });
 
+const categoryTargetSchema = z.object({ categoryId: z.uuid(), name: z.string(), groupName: z.string() });
+const fileCategoryItemSchema = z.object({
+  key: z.string(),
+  /** The label as the decision names it back (`value`). */
+  label: z.string(),
+  count: z.number().int(),
+  /** FR 11: `same` — a sure match, `similar` — to be checked, `none` — new. */
+  status: z.enum(["same", "similar", "none"]),
+  /** FR 10: goes to «Переказ» (decided or suggested). */
+  transfer: z.boolean(),
+  suggestion: z.discriminatedUnion("action", [
+    z.object({ action: z.literal("map"), category: categoryTargetSchema }),
+    z.object({ action: z.literal("create"), name: z.string() }),
+  ]),
+  decision: z
+    .discriminatedUnion("action", [
+      z.object({ action: z.literal("skip") }),
+      z.object({ action: z.literal("map"), category: categoryTargetSchema.nullable() }),
+      z.object({
+        action: z.literal("create"),
+        name: z.string(),
+        groupId: z.uuid().nullable(),
+        newGroup: z.object({ name: z.string(), type: z.enum(["expense", "income"]) }).nullable(),
+      }),
+    ])
+    .nullable(),
+  duplicate: z.enum(["existing", "file"]).nullable(),
+});
+
+export const getImportFileCategoriesRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/import/batches/{batchId}/files/{fileId}/categories",
+  operationId: "getImportFileCategories",
+  summary:
+    "IMP-08@main-flows FR 9–11: the step «Категорії» of a parsed file — the categories its rows name with their counts, the system's match with the space's categories, the person's decisions, duplicates and the summary; nothing is written",
+  access: READ,
+  request: { params: fileParams },
+  problems: ["BATCH_STATE_CONFLICT"],
+  response: {
+    status: 200,
+    description: "The file's categories, most rows first",
+    schema: z.object({
+      version: z.number().int(),
+      /** False — the file has no category column of the user's own: there is no such step. */
+      applicable: z.boolean(),
+      mode: z.enum(FILE_CATEGORIES_MODES),
+      summary: z.object({
+        transactions: z.number().int(),
+        withCategory: z.number().int(),
+        carried: z.number().int(),
+        withoutCategory: z.number().int(),
+        fileCategories: z.number().int(),
+        spaceCategories: z.number().int(),
+        existing: z.number().int(),
+        newCategories: z.number().int(),
+        newGroups: z.number().int(),
+        transfers: z.number().int(),
+      }),
+      unchanged: z.array(
+        z.object({
+          key: z.string(),
+          label: z.string(),
+          count: z.number().int(),
+          category: categoryTargetSchema,
+        }),
+      ),
+      items: z.array(fileCategoryItemSchema),
+    }),
+  },
+  handler: async ({ params }, ctx) => {
+    owner(ctx);
+    const { parse, apply } = importSessionsServices(ctx);
+    if (!parse || !apply?.categories) throw new ApiProblem("INTERNAL");
+    const { householdId } = ctx.principal;
+    const read = await guarded(() =>
+      inSpace(ctx, (q) =>
+        fileCategoryRead(
+          batchesTx(q),
+          (purpose, sealed) => parse.keys.openBytes(householdId, purpose, sealed),
+          params.batchId,
+          params.fileId,
+        ),
+      ),
+    );
+    const asked = fileCategoryQuestions(read);
+    const answer = await apply.categories.match(householdId, asked.labels, asked.ids);
+    const list = composeFileCategories(read, answer);
+    return { ...list, unchanged: [...list.unchanged], items: list.items.map((i) => ({ ...i })) };
+  },
+});
+
 // ——— «Застосувати» (IMP-01@PoC FR 11; IMP-04@PoC FR 7, AC9; #637) ———
 
 export const applyImportBatchRoute = defineRoute({
@@ -1568,6 +1685,8 @@ export const applyImportBatchRoute = defineRoute({
             : {}),
           ...(apply.categories
             ? {
+                matchCategories: (labels: readonly string[], ids: readonly string[]) =>
+                  apply.categories!.match(householdId, labels, ids),
                 createCategory: ({ id, ...rest }) =>
                   apply.categories!.create(householdId, userId, { id, ...rest }),
               }
@@ -2006,6 +2125,7 @@ export const importSessionsRoutes = [
   parseImportBatchRoute,
   getImportBatchParseRoute,
   listImportFileRowsRoute,
+  getImportFileCategoriesRoute,
   applyImportBatchRoute,
   getImportBatchResultRoute,
   rerunImportBatchPairingRoute,
