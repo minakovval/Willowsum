@@ -112,8 +112,8 @@ const statementSchema = z.strictObject({
 /**
  * IMP-17@PoC FR 3, FR 4: the closing balance of an applied file goes to its account (`direction: "apply"`), and a rollback
  * of the batch gives the adjustment back (`"rollback"`; application/statements.ts). Queued in the transaction of the apply
- * and of the rollback, so none is lost and a rolled-back transaction leaves none; light; retried like any job
- * («postings-pending» fails it on purpose), and a dead one goes back daily (`import-sessions.hand-off-recovery`).
+ * and of the rollback, so none is lost and a rolled-back transaction leaves none; light; retried like any job, but «postings-pending» defers it
+ * (a fixed short delay, no attempt used, bounded in time; `JobDeferred`, #1158), and a dead one goes back daily (`import-sessions.hand-off-recovery`).
  */
 export const STATEMENT_JOB = defineJob({
   name: "import-sessions.statement-balance",
