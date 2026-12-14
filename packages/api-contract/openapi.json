@@ -44420,6 +44420,13 @@
                               "additionalProperties": false
                             }
                           },
+                          "addCurrencies": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "suggestedBalance": {
                             "anyOf": [
                               {
@@ -44492,6 +44499,7 @@
                           "into",
                           "awaitsConfirmation",
                           "balances",
+                          "addCurrencies",
                           "suggestedBalance",
                           "mergedRows",
                           "mergedFrom",
@@ -45856,6 +45864,14 @@
                                       ],
                                       "additionalProperties": false
                                     }
+                                  },
+                                  "addCurrencies": {
+                                    "maxItems": 20,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "pattern": "^[A-Z]{3,10}$"
+                                    }
                                   }
                                 },
                                 "required": [
@@ -46434,6 +46450,14 @@
                                 ],
                                 "additionalProperties": false
                               }
+                            },
+                            "addCurrencies": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[A-Z]{3,10}$"
+                              }
                             }
                           },
                           "required": [
@@ -46889,6 +46913,14 @@
                                         "amount"
                                       ],
                                       "additionalProperties": false
+                                    }
+                                  },
+                                  "addCurrencies": {
+                                    "maxItems": 20,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "pattern": "^[A-Z]{3,10}$"
                                     }
                                   }
                                 },

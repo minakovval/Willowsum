@@ -69,6 +69,7 @@ import {
   readiness,
   SYSTEM_ANSWER_KINDS,
   type FilePlan,
+  type Decided,
   type FileReview,
   type ReadinessCode,
 } from "./review.ts";
@@ -588,6 +589,31 @@ interface Checked {
   readonly categoryChoices: FileCategoryChoices;
   /** G3 part 2: the balances for today the decisions give (accounts made and accounts picked). */
   readonly balances: readonly BalanceToSet[];
+  /** IMP-02@main-flows FR 3, AC3 (G14 part 2): the currencies «+ додати ще валюту» adds to each existing account. */
+  readonly addCurrencies: Readonly<Record<string, readonly string[]>>;
+}
+
+/**
+ * IMP-02@main-flows FR 3, AC3 (G14 part 2): the currencies each existing account takes from the batch as wallets, by the
+ * person's decisions «Це мій наявний» with «+ додати ще валюту» (codes only, each once, sorted; an account decided twice
+ * in different files takes the union). Pure.
+ */
+export function currenciesToAdd(
+  reviews: readonly Pick<FileReview, "batchFileId">[],
+  decisions: readonly Decided[],
+): Readonly<Record<string, readonly string[]>> {
+  const files = new Set(reviews.map((r) => r.batchFileId));
+  const by = new Map<string, Set<string>>();
+  for (const { decision: d } of decisions) {
+    if (d.kind !== "file-account" || d.action !== "existing" || !d.accountId || !files.has(d.fileId))
+      continue;
+    if (!d.addCurrencies || d.addCurrencies.length === 0) continue;
+    const id = d.accountId.toLowerCase();
+    const set = by.get(id) ?? new Set<string>();
+    for (const c of d.addCurrencies) set.add(c);
+    by.set(id, set);
+  }
+  return Object.fromEntries([...by].map(([id, set]) => [id, [...set].sort()]));
 }
 
 const DECIDING: ReadonlySet<BatchState> = new Set(["parsed", "needs-review"]);
@@ -672,6 +698,7 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
     categories: categoriesToCreate(reviews, decisions),
     categoryChoices: fileCategoryChoices(reviews, decisions),
     balances: balancesToSet(reviews, decisions),
+    addCurrencies: currenciesToAdd(reviews, decisions),
   };
 }
 
@@ -1004,6 +1031,7 @@ export async function applyBatch(
           actorId,
           accountIds,
           fileIds: [...new Set(prepared.map((p) => p.file.review.batchFileId))],
+          ...(Object.keys(checked.addCurrencies).length > 0 ? { addCurrencies: checked.addCurrencies } : {}),
         },
         async (context) => {
           const outcomes: RowOutcome[] = [];

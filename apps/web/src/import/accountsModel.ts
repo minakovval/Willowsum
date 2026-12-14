@@ -15,6 +15,11 @@ export interface Choice {
   readonly into?: string;
   /** FR 8: the balance for today of an account that will be made, by currency, as decimal text (never a number). */
   readonly balances?: Readonly<Record<string, string>>;
+  /**
+   * IMP-02@main-flows FR 3, AC3 (G14 part 2): with «Це мій наявний», the currencies of the file chosen to be added to the
+   * account as wallets («+ додати ще валюту»); codes only, nothing is changed before «Застосувати».
+   */
+  readonly addCurrencies?: readonly string[];
 }
 
 /** The balance given or offered, as a choice's map: none — `undefined` (the key is absent, not an empty object). */
@@ -60,7 +65,11 @@ export function sortRows(rows: readonly AccountRow[]): readonly AccountRow[] {
 export function savedChoice(r: AccountRow, ids: ReadonlyMap<string, string>): Choice | null {
   if (r.decision === null) return null;
   if (r.decision === "existing")
-    return { action: "existing", ...(r.accountId ? { accountId: r.accountId } : {}) };
+    return {
+      action: "existing",
+      ...(r.accountId ? { accountId: r.accountId } : {}),
+      ...(r.addCurrencies && r.addCurrencies.length > 0 ? { addCurrencies: r.addCurrencies } : {}),
+    };
   if (r.decision === "merge") {
     const into = r.into === null ? undefined : ids.get(`${r.parts[0]!.fileId}|${r.into}`);
     return { action: "merge", ...(into ? { into } : {}) };
@@ -213,7 +222,12 @@ export function decisionsOf(
   const into = c.into ? rows.find((x) => rowId(x) === c.into) : undefined;
   return r.parts.map((p) => {
     const base = { kind: "file-account" as const, fileId: p.fileId, account: p.key ?? OWN, action: c.action };
-    if (c.action === "existing" && c.accountId) return { ...base, accountId: c.accountId };
+    if (c.action === "existing" && c.accountId)
+      return {
+        ...base,
+        accountId: c.accountId,
+        ...(c.addCurrencies && c.addCurrencies.length > 0 ? { addCurrencies: [...c.addCurrencies] } : {}),
+      };
     if (c.action === "merge" && into) {
       const part = into.parts.find((q) => q.fileId === p.fileId) ?? into.parts[0]!;
       return { ...base, into: part.key ?? OWN };

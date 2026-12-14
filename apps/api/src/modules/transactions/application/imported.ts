@@ -249,6 +249,11 @@ export interface ImportWriteInput {
   /** The batch's files, in their order; a row of another file is refused. */
   readonly fileIds: readonly string[];
   /**
+   * IMP-02@main-flows FR 3, AC3 (G14 part 2): the currencies the person decided to add to an existing account («+ додати
+   * ще валюту»), by account id; a single-currency account takes a wallet only for a currency listed here.
+   */
+  readonly addCurrencies?: Readonly<Record<string, readonly string[]>>;
+  /**
    * IMP-16 FR 7 (`restoreImport`): the rows are written into a batch written before, after the rollback of the batch
    * they were skipped as duplicates of — no write record is made, the batch's earlier one is the proof it was written.
    */
@@ -375,6 +380,8 @@ export interface ImportWriteDeps {
       actorAccountId: string,
       accountId: string,
       currencies: readonly string[],
+      /** IMP-02@main-flows FR 3 (G14 part 2): the currencies a single-currency account may take (the person's decision). */
+      added?: readonly string[],
     ): Promise<PostingAccount | null>;
   };
   readonly newId: () => string;
@@ -473,6 +480,9 @@ export async function writeImport(
   };
   const accounts = await readAccounts();
   const files = new Set(input.fileIds);
+  const decided = new Map(
+    Object.entries(input.addCurrencies ?? {}).map(([id, list]) => [id.toLowerCase(), list] as const),
+  );
   const handOffs: TransactionHandOff[] = [];
   // The wallet each (account, currency) of the rows went to: checked again under the money lock (step 5).
   const wallets = new Map<string, { accountId: string; currency: string; subaccountId: string }>();
@@ -527,9 +537,13 @@ export async function writeImport(
         // IMP-02 FR 2: a wallet for the new currency, made when the batch is applied (before the money lock, step 5;
         // the account's own transaction: a currency it has already adds nothing, so a retry is safe). A single-currency
         // account, a closed one — the same refusal as without it.
-        const grown = await deps.wallets.ensureWallets(householdId, input.actorId, account.accountId, [
-          r.amount.currency,
-        ]);
+        const grown = await deps.wallets.ensureWallets(
+          householdId,
+          input.actorId,
+          account.accountId,
+          [r.amount.currency],
+          decided.get(account.accountId.toLowerCase()) ?? [],
+        );
         if (grown !== null) {
           accounts.set(r.accountId.toLowerCase(), grown);
           account = grown;
