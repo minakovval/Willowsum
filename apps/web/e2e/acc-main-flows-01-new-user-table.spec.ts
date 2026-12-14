@@ -7,15 +7,13 @@ import { addFiles, createAccounts, toAccountsStep } from "./main-flows-support.t
 /**
  * Acceptance scenario 1 of the release card `main-flows` (G20 part 3): «Новий користувач, таблиця з розбором (С1)» —
  * a space with no accounts: «Додати дані з файлів» → «Файли» → «Рахунки» (created) → «Категорії» → «Перевірка» →
- * «Застосувати» → «Готово» with the numbers, no precondition (FLW-10@main-flows FR 1–6, IMP-08@main-flows AC20). The
+ * «Застосувати» → «Готово» with the numbers, no precondition (FLW-10@main-flows FR 1–2, 4–6, IMP-08@main-flows AC20). The
  * invented file `account-column.csv` (`tools/synthetic/main-flows.ts`; its `truth.json` gives the expected numbers).
- * «Категорії» needs a table with the person's categories (`category-breakdown.csv`): FR 3 is its own test.
  * One space for the walk, the tests run in order. Chromium at 1280 px, the real API and worker.
  */
 test.use({ viewport: { width: 1280, height: 800 } });
 
 const FILE = "account-column.csv";
-const CATEGORY_FILE = "category-breakdown.csv";
 
 test.describe.serial("scenario 1: a new person, a table with the account column", () => {
   let data: MainFlowsFiles;
@@ -103,22 +101,5 @@ test.describe.serial("scenario 1: a new person, a table with the account column"
     await expect(page.getByText(/Лишилось вирішити/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Скасувати імпорт" })).toBeVisible();
     await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/acc-main-flows-01-done-1280.png" });
-  });
-
-  test("FLW-10@main-flows FR 3: a table with the person's categories gets the step «Категорії» between «Рахунки» and «Перевірка»", async ({
-    browser,
-  }) => {
-    test.skip(
-      true,
-      "FLW-10@main-flows FR 3: the step «Категорії» has no screen yet (G15: only the server part is on main); «Файли» asks the history question instead",
-    );
-    test.setTimeout(90_000);
-    const own = await World.create(browser);
-    try {
-      await addFiles(own.page, data, [CATEGORY_FILE]);
-      await expect(own.page.getByRole("listitem").filter({ hasText: "Категорії" })).toBeVisible();
-    } finally {
-      await own.close();
-    }
   });
 });
