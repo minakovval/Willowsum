@@ -5020,6 +5020,7 @@ export const uk = {
   "suggestions.accept.undoUntil": "Скасувати можна до {date}",
   "suggestions.accept.progress": "Застосовуємо правила до наявних транзакцій · {done} з {total}",
   "suggestions.toast.done": "Прийнято правил: {rules}. Категорію отримали транзакції: {categorized}.",
+  "suggestions.toast.skipped": "Пропущено через ручні зміни: {skipped}.",
   "suggestions.toast.undone": "Прийняття відмінено, правил прибрано: {rules}.",
   "suggestions.toast.undoFailed": "Не вдалося відмінити прийняття. Спробуйте ще раз.",
   "ruleQuestion.label": "Питання про правило",

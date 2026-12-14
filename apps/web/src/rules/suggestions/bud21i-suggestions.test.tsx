@@ -189,6 +189,7 @@ const serve = (suggestions: unknown[], over: Record<string, unknown> = {}): Reco
   [ONE]: { status: 200, body: view(suggestions, over) },
 });
 const ACCEPTANCE = "00000000-0000-4000-8000-0000000000a1";
+const UNTIL = plain(formatDate("uk", "2099-12-04"));
 const accepted = (count: number, over: Record<string, unknown> = {}) => ({
   rules: Array.from({ length: count }, (_, i) => ({ id: `r${i}`, position: 4 + i })),
   acceptanceId: ACCEPTANCE,
@@ -524,7 +525,9 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     a.set(ONE, { status: 200, body: view(clash) });
     fireEvent.click(acceptButton());
     expect(
-      await screen.findByText("Прийнято правил: 40. Категорію отримали транзакції: 175."),
+      await screen.findByText(
+        `Прийнято правил: 40. Категорію отримали транзакції: 175. Пропущено через ручні зміни: 5. Скасувати можна до ${UNTIL}`,
+      ),
     ).toBeTruthy();
   });
 
@@ -611,7 +614,11 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(plain(bar().textContent)).toContain("Позначено 37 з 37");
     await screen.findByText(/прийняті правила підходять до 62 з них/);
     fireEvent.click(acceptButton());
-    expect(await screen.findByText("Прийнято правил: 37. Категорію отримали транзакції: 62.")).toBeTruthy();
+    expect(
+      await screen.findByText(
+        `Прийнято правил: 37. Категорію отримали транзакції: 62. Пропущено через ручні зміни: 5. Скасувати можна до ${UNTIL}`,
+      ),
+    ).toBeTruthy();
     expect(window.location.hash).toBe(`#/import/${BATCH}/result`);
     expect(screen.getByRole("button", { name: "Відмінити" })).toBeTruthy();
     expect(a.of("POST", `/v1/category-rule-derivations/${RUN}/accept`)).toHaveLength(1);
@@ -625,7 +632,11 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     await findRow("Мерчант 1");
     await screen.findByText(/прийняті правила підходять до 62 з них/);
     fireEvent.click(acceptButton());
-    expect(await screen.findByText("Прийнято правил: 37. Категорію отримали транзакції: 62.")).toBeTruthy();
+    expect(
+      await screen.findByText(
+        `Прийнято правил: 37. Категорію отримали транзакції: 62. Пропущено через ручні зміни: 5. Скасувати можна до ${UNTIL}`,
+      ),
+    ).toBeTruthy();
     expect(window.location.hash).toBe("#/money/transactions/rules");
     expect(screen.getByRole("button", { name: "Відмінити" })).toBeTruthy();
   });
@@ -661,7 +672,11 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(plain(bar().textContent)).toContain("Позначено 2 з 2");
     await screen.findByText(/прийняті правила підходять до 180 з них/);
     fireEvent.click(acceptButton());
-    await screen.findByText("Прийнято правил: 2. Категорію отримали транзакції: 175.");
+    // AC25: the toast says how many a manual edit kept out, the transfers left alone and until when it can be undone.
+    const notice = await screen.findByText(
+      `Прийнято правил: 2. Категорію отримали транзакції: 175. Пропущено через ручні зміни: 5. Пропущено через правила «Переказ»: 4. Скасувати можна до ${UNTIL}`,
+    );
+    expect(notice).toBeTruthy();
     expect(
       (a.of("POST", `/v1/category-rule-derivations/${RUN}/accept`)[0]!.body as { apply?: boolean }).apply,
     ).toBe(true);

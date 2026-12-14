@@ -1493,7 +1493,13 @@ describe("BUD-12@PoC E-3 (#1499): «лишилось N на <сума>», the op
 describe("BUD-21@main-flows FR 13, FR 14: the unsure question under the decided row of «До розбору»", () => {
   const QUESTION = `GET /v1/transaction-review/transactions/${txId(1)}/rule-question`;
   const CREATE = `POST /v1/transaction-review/transactions/${txId(1)}/rule-question/create-rule`;
-  const question = { transactionId: txId(1), merchant: "Rozetka", categoryId: HOME, agreeing: 11, matched: 26 };
+  const question = {
+    transactionId: txId(1),
+    merchant: "Rozetka",
+    categoryId: HOME,
+    agreeing: 11,
+    matched: 26,
+  };
   const decide = async (api: ReturnType<typeof fakeApi>) => {
     open(api);
     const one = await screen.findByRole("radio", { name: "По одній" });
@@ -1539,7 +1545,12 @@ describe("BUD-21@main-flows FR 13, FR 14: the unsure question under the decided 
     const { api } = space({
       queue: twelve(),
       groups: groupsOfTwelve(),
-      over: { [QUESTION]: { status: 404, body: { type: "about:blank", title: "n", status: 404, code: "NOT_FOUND" } } },
+      over: {
+        [QUESTION]: {
+          status: 404,
+          body: { type: "about:blank", title: "n", status: 404, code: "NOT_FOUND" },
+        },
+      },
     });
     await decide(api);
     await screen.findByRole("region", { name: "Amazon" });

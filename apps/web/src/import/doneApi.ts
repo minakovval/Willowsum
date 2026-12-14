@@ -36,9 +36,14 @@ export const loadSpaceAccounts = (api: ApiClient): Promise<Outcome<Json<operatio
  * suggestions of the batch's derivation (`GET /v1/category-rule-derivations`, `pending`). `undefined`: not read; `null`: this batch has no
  * finished derivation, so «Правила з історії» is not in its list; `0`: all of them were accepted (the item is «вирішено»).
  */
-export async function loadHistoryPending(api: ApiClient, batchId: string): Promise<number | null | undefined> {
+export async function loadHistoryPending(
+  api: ApiClient,
+  batchId: string,
+): Promise<number | null | undefined> {
   const o = await outcome(api.GET("/v1/category-rule-derivations"));
   if (!o.ok) return undefined;
-  const own = o.data.items.find((i) => i.derivation.batchId === batchId && i.derivation.status === "completed");
+  const own = o.data.items.find(
+    (i) => i.derivation.batchId === batchId && i.derivation.status === "completed",
+  );
   return own ? own.pending : null;
 }

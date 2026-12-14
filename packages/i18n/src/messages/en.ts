@@ -5059,6 +5059,7 @@ export const en: Messages = {
   "suggestions.accept.undoUntil": "You can undo until {date}",
   "suggestions.accept.progress": "Applying the rules to existing transactions · {done} of {total}",
   "suggestions.toast.done": "Rules accepted: {rules}. Transactions that got a category: {categorized}.",
+  "suggestions.toast.skipped": "Skipped because of a manual edit: {skipped}.",
   "suggestions.toast.undone": "Acceptance undone, rules removed: {rules}.",
   "suggestions.toast.undoFailed": "Could not undo the acceptance. Try again.",
   "ruleQuestion.label": "Question about a rule",

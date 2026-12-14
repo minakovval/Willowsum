@@ -606,28 +606,30 @@ describe("IMP-08@main-flows AC 17 — the step «Готово» from the keyboar
 
 describe("BUD-21@main-flows FR 8, FR 11: «Правила з історії» in «Лишилось вирішити»", () => {
   const DERIVATIONS = "GET /v1/category-rule-derivations";
-  const derivations = (pending: number, batchId = BATCH) => () => ({
-    status: 200,
-    body: {
-      items: [
-        {
-          derivation: {
-            id: "00000000-0000-4000-8000-0000000000d1",
-            batchId,
-            status: "completed",
-            background: false,
-            count: 600,
-            processed: 600,
-            createdAt: "2026-11-02T11:00:00Z",
-            endedAt: "2026-11-02T11:01:00Z",
+  const derivations =
+    (pending: number, batchId = BATCH) =>
+    () => ({
+      status: 200,
+      body: {
+        items: [
+          {
+            derivation: {
+              id: "00000000-0000-4000-8000-0000000000d1",
+              batchId,
+              status: "completed",
+              background: false,
+              count: 600,
+              processed: 600,
+              createdAt: "2026-11-02T11:00:00Z",
+              endedAt: "2026-11-02T11:01:00Z",
+            },
+            pending,
           },
-          pending,
-        },
-      ],
-      nextCursor: null,
-      pending,
-    },
-  });
+        ],
+        nextCursor: null,
+        pending,
+      },
+    });
 
   it("BUD-21@main-flows FR 8, AC10: the first item is «Правила з історії» with the number of rules the learning gave; «Навчити з історії» opens the page of rules with this import as the way back", async () => {
     const { client } = api({ [DERIVATIONS]: derivations(50) });
@@ -637,7 +639,9 @@ describe("BUD-21@main-flows FR 8, FR 11: «Правила з історії» in
     const rows = within(list()).getAllByRole("listitem");
     expect(rows[0]!.contains(item)).toBe(true);
     expect(plain(rows[0]!.textContent)).toContain("50 правил");
-    fireEvent.click(within(list()).getByRole("button", { name: "Навчити з історії: Правила з вашої історії: 50" }));
+    fireEvent.click(
+      within(list()).getByRole("button", { name: "Навчити з історії: Правила з вашої історії: 50" }),
+    );
     await waitFor(() =>
       expect(window.location.hash).toBe(`#/money/transactions/rules/suggestions?from=${BATCH}`),
     );
@@ -657,7 +661,9 @@ describe("BUD-21@main-flows FR 8, FR 11: «Правила з історії» in
   });
 
   it("BUD-21@main-flows FR 8: an import without a finished learning has no such item", async () => {
-    const { client } = api({ [DERIVATIONS]: { status: 200, body: { items: [], nextCursor: null, pending: 0 } } });
+    const { client } = api({
+      [DERIVATIONS]: () => ({ status: 200, body: { items: [], nextCursor: null, pending: 0 } }),
+    });
     renderAt(at, client);
     await shown();
     await within(list()).findByText("Сумнівні злиття з випискою");

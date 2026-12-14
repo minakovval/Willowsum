@@ -154,12 +154,12 @@ export const nextPath = (id: ItemId, batchId: string): string =>
   id === "history"
     ? suggestionsPath(batchId)
     : id === "pairs"
-    ? `${TRANSACTIONS.path}/pairs`
-    : id === "doubtful"
-      ? `${TRANSACTIONS.path}/review`
-      : id === "balances"
-        ? ACCOUNTS.path
-        : TRANSACTIONS.path;
+      ? `${TRANSACTIONS.path}/pairs`
+      : id === "doubtful"
+        ? `${TRANSACTIONS.path}/review`
+        : id === "balances"
+          ? ACCOUNTS.path
+          : TRANSACTIONS.path;
 
 /** «Рахунки» tile detail: the accounts this import made; the balance is always shown. */
 function MadeAccountsTable({ made }: { made: NonNullable<DoneState["data"]>["accounts"] & object }) {

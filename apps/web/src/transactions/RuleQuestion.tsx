@@ -75,7 +75,9 @@ export function RuleQuestion({
     <section className="ws-card review-question" aria-label={t("ruleQuestion.label")}>
       <div className="review-question-body">
         {answered ? (
-          <p role="status">{t(state === "created" ? "ruleQuestion.created" : "ruleQuestion.exists", names)}</p>
+          <p role="status">
+            {t(state === "created" ? "ruleQuestion.created" : "ruleQuestion.exists", names)}
+          </p>
         ) : (
           <>
             <p className="review-question-title">{t("ruleQuestion.title", names)}</p>

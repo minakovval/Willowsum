@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useI18n } from "@willowsum/i18n";
+import { formatDate, useI18n } from "@willowsum/i18n";
 import { Toast } from "@willowsum/ui";
 import { outcome, useAuthApi } from "../../auth/api.ts";
 import { POLL_MS } from "../../transactions/bulk.ts";
@@ -17,8 +17,15 @@ export function AcceptedToast() {
   return shown ? <Shown key={shown.serial} notice={shown.notice} /> : null;
 }
 
+/** The calendar day of an instant in the user's time zone (the deadline of «Відмінити»). */
+const localDay = (iso: string): string => {
+  const d = new Date(iso);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+};
+
 function Shown({ notice }: { notice: AcceptedNotice }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const api = useAuthApi();
   const [run, setRun] = useState<Run | null>(notice.run as Run | null);
   const [undone, setUndone] = useState<number | null>(null);
@@ -77,7 +84,29 @@ function Shown({ notice }: { notice: AcceptedNotice }) {
         ? t("suggestions.toast.undoFailed")
         : run && active
           ? t("suggestions.accept.progress", { done: String(run.processed), total: String(run.count) })
-          : t("suggestions.toast.done", { rules: String(notice.summary.rules), categorized: String(categorized) });
+          : [
+              t("suggestions.toast.done", {
+                rules: String(notice.summary.rules),
+                categorized: String(categorized),
+              }),
+              // BUD-21@PoC AC25: after a run over past transactions — how many a manual edit kept out, the transfers
+              // left alone, and until when the acceptance can be undone.
+              ...(run
+                ? [
+                    t("suggestions.toast.skipped", { skipped: String(run.skipped.manual) }),
+                    ...(notice.transfers > 0
+                      ? [t("suggestions.accept.doneTransfers", { transfers: String(notice.transfers) })]
+                      : []),
+                    ...(canUndo
+                      ? [
+                          t("suggestions.accept.undoUntil", {
+                            date: formatDate(locale, localDay(notice.undoUntil)),
+                          }),
+                        ]
+                      : []),
+                  ]
+                : []),
+            ].join(" ");
   return (
     <Toast
       text={text}

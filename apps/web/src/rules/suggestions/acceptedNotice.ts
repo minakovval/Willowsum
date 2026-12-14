@@ -6,7 +6,7 @@ import type { Accepted } from "./api.ts";
  * tab «Правила». The page of rules fills it in just before it navigates; the toast host of the app shows it there, with
  * «Відмінити» (the undo of the whole acceptance). One notice at a time; a new acceptance replaces the older one.
  */
-export type AcceptedNotice = Pick<Accepted, "acceptanceId" | "summary" | "undoUntil" | "run">;
+export type AcceptedNotice = Pick<Accepted, "acceptanceId" | "summary" | "undoUntil" | "run" | "transfers">;
 
 let current: { readonly notice: AcceptedNotice; readonly serial: number } | null = null;
 let serial = 0;
