@@ -39,7 +39,7 @@ type Loaded =
     };
 
 /**
- * IMP-04@main-flows FR 3, FR 4; IMP-18@main-flows AC4 (G19 part 2): the screen of the re-import of a table into one
+ * IMP-04@main-flows FR 3, FR 4; IMP-18@main-flows AC1, AC2 (G19 part 2): the screen of the re-import of a table into one
  * account. It asks the server for the plan (nothing is written), reads the records «У Willowsum» of the rows it
  * draws, keeps the user's decisions and sends them once with «Застосувати». The rows of the new file come from the
  * caller (the import step); the new rows are written by the import's own apply, not here.

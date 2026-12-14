@@ -8,7 +8,7 @@ import { ReimportScreen } from "./ReimportScreen.tsx";
 import type { SheetRowInput } from "./reimportApi.ts";
 
 /**
- * G19 part 2 (IMP-04@main-flows FR 3, FR 4, AC5, AC7, AC9; IMP-18@main-flows AC1, AC4): the screen of the re-import of a
+ * G19 part 2 (IMP-04@main-flows FR 3, FR 4, AC5, AC7, AC9; IMP-18@main-flows AC1): the screen of the re-import of a
  * table on the server's plan (`POST /v1/import/sheet-comparison`, read only) and the one apply
  * (`POST /v1/import/sheet-decisions`). The fake API answers as the server does. Synthetic data only. The board for this
  * screen is not recorded as approved in docs/design/ARTIFACTS.md: the layout is CMP-26's comparison variant.
@@ -150,7 +150,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("IMP-04@main-flows FR 3: the pills of the comparison", () => {
-  it("IMP-04@main-flows FR 3, IMP-18@main-flows AC4: the pills «Усі», «Змінені», «Нові», «Зниклі з таблиці», «Без змін» carry the server's counts; a pill filters the rows", async () => {
+  it("IMP-04@main-flows FR 3: the pills «Усі», «Змінені», «Нові», «Зниклі з таблиці», «Без змін» carry the server's counts; a pill filters the rows", async () => {
     const api = space();
     show(api);
     const tabs = await screen.findByRole("tablist", { name: "Які рядки показати" });

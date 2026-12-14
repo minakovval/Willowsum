@@ -41,7 +41,7 @@ const PILL_LABEL: Record<Pill, MessageKey> = {
 const PILLS: readonly Pill[] = ["all", "changed", "new", "missing", "unchanged"];
 
 /**
- * IMP-04@main-flows FR 3, FR 4; IMP-18@main-flows AC4 (G19 part 2): the comparison table of the re-import of a table.
+ * IMP-04@main-flows FR 3, FR 4; IMP-18@main-flows AC1 (G19 part 2): the comparison table of the re-import of a table.
  * Over it the pills «Усі», «Змінені», «Нові», «Зниклі з таблиці», «Без змін» with the counts; a changed row has the
  * table's values on the left («У таблиці тепер») and Willowsum's on the right («У Willowsum»), the differing field
  * marked, and the decision «Взяти» («З таблиці» / «Як є» / «З банку»); a missing row has «Лишити» / «Прибрати». The
