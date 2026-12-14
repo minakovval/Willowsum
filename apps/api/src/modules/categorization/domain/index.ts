@@ -99,6 +99,8 @@ export {
   POC_MIXED_FROM_PERCENT,
   type DerivationRow,
   type DerivedSuggestion,
+  totalsOf,
   type SuggestionCondition,
   type SuggestionKind,
+  type SuggestionTotal,
 } from "./history-derivation.ts";

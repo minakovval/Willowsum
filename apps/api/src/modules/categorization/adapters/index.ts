@@ -6,6 +6,7 @@ export {
   transactionsCategoryTarget,
 } from "./bulk/transactions.ts";
 export { derivationsRun } from "./db/derivations.ts";
+export { spaceHistoryIds } from "./db/space-history.ts";
 export { eraseHouseholdCategorization } from "./db/erasure.ts";
 export { presentRun, startAndDerive } from "./http/derivations.ts";
 export { ruleCount, rulesTx } from "./db/rules.ts";

@@ -135,6 +135,8 @@ const suggestionSchema = z.object({
   mcc: z.object({ code: z.string(), rows: z.number().int() }).nullable(),
   /** FR 14: «винятки у файлі» — matching rows of another category (the first 100); nothing needs correcting. */
   exceptions: z.object({ items: z.array(fileRowSchema), count: z.number().int() }),
+  /** BUD-21@main-flows FR 7: the total amount of the matching transactions, one entry per currency (decimal strings). */
+  totals: z.array(z.object({ currency: z.string(), amount: z.string() })),
   /** FR 19, AC21 (row 237): how many existing transactions of the space its conditions match. */
   existing: z.number().int(),
   /**
@@ -279,6 +281,7 @@ function presentSuggestion(
           : [];
       }),
     },
+    totals: s.totals.map((t) => ({ ...t })),
     existing,
     conflict: s.conflict === null ? null : { ruleId: s.conflict.id, position: s.conflict.position },
     selected: s.selected,
