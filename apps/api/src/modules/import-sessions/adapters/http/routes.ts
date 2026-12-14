@@ -1059,6 +1059,8 @@ const accountRowSchema = z.object({
   /** «колонка» for an account column and for the columns of the wide format (AC7); «виписка» — a file's own account. */
   source: z.enum(["column", "sheet", "block", "statement"]),
   currency: z.string().nullable(),
+  /** IMP-02@main-flows FR 1, FR 3 (G14): every currency the account's rows print, sorted; [] — not known. */
+  currencies: z.array(z.string()).max(20),
   period: z.object({ from: z.string(), to: z.string() }).nullable(),
   rowCount: z.number().int().nullable(),
   decision: z.enum(FILE_ACCOUNT_ACTIONS).meta({ "x-extensible-enum": true }).nullable(),
@@ -1136,6 +1138,7 @@ export const listImportAccountsRoute = defineRoute({
       accounts: r.map((a) => ({
         ...a,
         parts: a.parts.map((p) => ({ ...p })),
+        currencies: [...a.currencies],
         balances: a.balances.map((b) => ({ ...b })),
         mergedFrom: [...a.mergedFrom],
         reissuedOf: [...a.reissuedOf],

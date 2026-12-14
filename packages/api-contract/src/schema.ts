@@ -20539,6 +20539,7 @@ export interface operations {
                                 amount: string;
                                 currency: string;
                             }[];
+                            currencies: string[];
                             currency: string | null;
                             decision: ("existing" | "merge" | "skip" | "create") | null;
                             into: string | null;

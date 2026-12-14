@@ -27,6 +27,22 @@ const balancesOf = (
 export const offeredBalance = (r: AccountRow): Choice["balances"] =>
   r.suggestedBalance ? balancesOf([r.suggestedBalance]) : undefined;
 
+/**
+ * IMP-02@main-flows FR 1 (G14): the currencies the rows of an account print, as the server lists them; a row from an
+ * older answer (no list) has its one currency. Currency codes only, never an amount.
+ */
+export const rowCurrencies = (r: AccountRow): readonly string[] =>
+  r.currencies && r.currencies.length > 0 ? r.currencies : r.currency ? [r.currency] : [];
+
+/**
+ * IMP-02@main-flows FR 3, AC3 (G14): the currencies of a file's rows that a single-currency open account lacks, in the
+ * file's order; none for an account with several currencies (the apply gives it the wallets, IMP-02 FR 2) or one whose
+ * currency is not known. Pure: the account's own currencies come as codes.
+ */
+export function missingCurrencies(file: readonly string[], account: readonly string[]): readonly string[] {
+  return account.length === 1 ? file.filter((c) => !account.includes(c)) : [];
+}
+
 /** The key of a file's only account (IMP-15 FR 3). */
 const OWN = "own";
 
@@ -156,11 +172,11 @@ export function shownRows(
       rowCount,
       period,
       currencies: [
-        ...new Set(
-          [r.currency, ...taken.map((t) => t.currency), ...Object.keys(c?.balances ?? {})].filter(
-            (x): x is string => !!x,
-          ),
-        ),
+        ...new Set([
+          ...rowCurrencies(r),
+          ...taken.flatMap((t) => rowCurrencies(t)),
+          ...Object.keys(c?.balances ?? {}),
+        ]),
       ],
     });
   }
