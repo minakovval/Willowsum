@@ -267,7 +267,7 @@ function ProposalCard({
   );
 }
 
-function Side({
+export function Side({
   side: s,
   names,
   label,

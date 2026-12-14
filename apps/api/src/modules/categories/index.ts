@@ -14,6 +14,8 @@ import {
   createFileCategory,
   ensureTree,
   type FileCategoryInput,
+  type FileCategoryMatches,
+  matchFileCategories,
   type FileCategoryResult,
   planHistoryLabels,
   removeImportedCategories,
@@ -183,9 +185,21 @@ export interface FileCategoryCreation {
   create(householdId: string, actorAccountId: string, input: FileCategoryInput): Promise<FileCategoryResult>;
   /** Whether `groupId` is a group of the space that a category can be made in (not a service group); for the decision. */
   groupUsable(householdId: string, groupId: string): Promise<boolean>;
+  /**
+   * IMP-08@main-flows FR 11 (G15 part 1): the categories of the space the labels of a file match (the history import's
+   * rules), and the names of `ids` (those a decision maps to). Read only; one space per call.
+   */
+  match(householdId: string, labels: readonly string[], ids: readonly string[]): Promise<FileCategoryMatches>;
 }
 
-export type { FileCategoryGroup, FileCategoryInput, FileCategoryResult } from "./application/index.ts";
+export type {
+  FileCategoryGroup,
+  FileCategoryInput,
+  FileCategoryMatch,
+  FileCategoryMatches,
+  FileCategoryNamed,
+  FileCategoryResult,
+} from "./application/index.ts";
 
 export function createFileCategoryCreation(options: {
   readonly db: ModuleDatabase;
@@ -202,6 +216,12 @@ export function createFileCategoryCreation(options: {
         categoriesTx(q).group(householdId, groupId),
       );
       return group !== null && group !== undefined && group.kind !== "service";
+    },
+    async match(householdId, labels, ids) {
+      await options.db.inHousehold(householdId, (q) => ensureTree(deps, categoriesTx(q), householdId));
+      return options.db.inHousehold(householdId, (q) =>
+        matchFileCategories(categoriesTx(q), householdId, labels, ids),
+      );
     },
     async create(householdId, actorAccountId, input) {
       await options.db.inHousehold(householdId, (q) => ensureTree(deps, categoriesTx(q), householdId));

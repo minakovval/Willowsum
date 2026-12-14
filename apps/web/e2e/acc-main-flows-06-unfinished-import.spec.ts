@@ -10,8 +10,8 @@ import { mainFlowsFiles, type MainFlowsFiles } from "./main-flows-files.ts";
  * AC22/AC23); «Скасувати імпорт» within 7 days removes the transactions and the accounts the import created and still
  * unused, and the dialog says what remains (IMP-16@main-flows FR 6). The invented file `account-column.csv`
  * (`tools/synthetic/main-flows.ts`; its `truth.json` gives the expected numbers). Chromium at 1280 px, real API and worker.
- * The file is chosen against an existing account on «Файли» (a defect of the file with an account column keeps «Далі»
- * closed otherwise: issue #1722); the decisions of «Рахунки» then create the three accounts of the file.
+ * «Файли» asks for no account (the file names its own: IMP-08@main-flows FR 3, #1728); the decisions of «Рахунки» create
+ * the three accounts of the file.
  */
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -24,7 +24,6 @@ async function toAccounts(page: Page, data: MainFlowsFiles): Promise<void> {
     .locator('input[type="file"]')
     .setInputFiles({ name: FILE, mimeType: "text/csv", buffer: data.read(FILE) });
   await expect(page.getByText(/Готових: \d/)).toBeVisible({ timeout: 25_000 });
-  await page.getByLabel(`Рахунок для файлу ${FILE}`).selectOption({ index: 1 });
   const next = page.getByRole("button", { name: /^Далі: рахунки/ });
   await expect(next).toBeEnabled({ timeout: 25_000 });
   await next.click();
