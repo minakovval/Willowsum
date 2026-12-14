@@ -54,7 +54,7 @@
 - [лише MVP] Розширює: FIN-01@PoC v2
 - [лише MVP] Залежить від: ACC-08@MVP, AST-11@MVP, FIN-04@MVP, NOT-01@MVP, VAL-04@MVP, VAL-05@MVP, VAL-07@MVP
 - [v1] Розширює: FIN-01@MVP
-- [v1] Залежить від: ACC-08@v1, AST-11@MVP, FIN-04@MVP, NOT-01@v1-mobile, VAL-04@MVP, VAL-05@v1, VAL-07@MVP
+- [v1] Залежить від: ACC-08@v1-mobile, AST-11@MVP, FIN-04@MVP, NOT-01@v1-mobile, VAL-04@MVP, VAL-05@v1, VAL-07@MVP
 - [лише PoC] Дизайн: S-050, S-051, S-052, S-053
 - [PoC v2–v1] Дизайн: S-050, S-051, S-052, S-053
 - [PoC–PoC v2] Спільні правила: П-5, П-6, П-8, П-10, П-24, П-25, П-26, CMP-22, CMP-32, CMP-60

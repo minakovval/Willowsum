@@ -45,7 +45,7 @@
 - [лише MVP] Розширює: ACC-06@PoC v2
 - [лише MVP] Залежить від: ACC-08@MVP, VAL-04@MVP, VAL-05@MVP
 - [v1] Розширює: ACC-06@MVP
-- [v1] Залежить від: ACC-08@v1, SUB-01@v1, VAL-04@MVP, VAL-05@v1
+- [v1] Залежить від: ACC-08@v1-mobile, SUB-01@v1, VAL-04@MVP, VAL-05@v1
 - [MVP] Дизайн: S-014, S-200
 - [MVP] Спільні правила: П-1, П-2, П-3, П-15, П-22
 - [MVP] Сценарії: UC-ACC-31, UC-ACC-32, UC-ACC-33, UC-ACC-34

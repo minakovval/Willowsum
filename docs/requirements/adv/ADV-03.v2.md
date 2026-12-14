@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: ACC-01@MVP, ACC-08@v1, ACC-09@v1, ACC-11@MVP, ADV-01@v2, ADV-04@v2, NOT-01@v1-mobile, SUB-02@v1, SUB-04@v2
+- Залежить від: ACC-01@MVP, ACC-08@v1-mobile, ACC-09@v1, ACC-11@MVP, ADV-01@v2, ADV-04@v2, NOT-01@v1-mobile, SUB-02@v1, SUB-04@v2
 - Дизайн: S-251, S-257, S-258
 - Спільні правила: П-5, П-6, П-8, П-10, П-17, П-18, П-21, NFR-01
 - Сценарії: UC-ADV-06, UC-ADV-07, UC-ADV-10, UC-ADV-11, UC-ADV-12, UC-ADV-13, UC-ADV-14, UC-ADV-15, UC-ADV-23
