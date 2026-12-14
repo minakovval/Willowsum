@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { StatementChecks } from "../../file-parsers/index.ts";
 import { accountRows } from "./account-rows.ts";
 import { maskedChecks } from "./decisions.ts";
-import type { FileReview } from "./review.ts";
+import { ADD_CURRENCIES_MAX, type Decided, type FileReview } from "./review.ts";
 
 /** IMP-02@main-flows FR 1, FR 3, AC1 (G14): the currencies of an account's rows on the step «Рахунки». Pure; synthetic checks. */
 const FILE = "00000000-0000-4000-8000-000000000001";
@@ -108,17 +108,50 @@ describe("IMP-02@main-flows G14: the currencies of an account's rows", () => {
 
   it("IMP-02@main-flows FR 3: the union of one space account's files is cut to the route's 20 codes, so the step's GET is not refused", () => {
     const codes = (from: number) =>
-      Array.from({ length: 20 }, (_, i) => {
+      Array.from({ length: ADD_CURRENCIES_MAX }, (_, i) => {
         const n = from + i;
         return `X${String.fromCharCode(65 + Math.floor(n / 26))}${String.fromCharCode(65 + (n % 26))}`;
       });
     const rows = accountRows(
-      [review(FILE, { currencies: codes(0) }, MINE), review(FILE2, { currencies: codes(20) }, MINE)],
+      [
+        review(FILE, { currencies: codes(0) }, MINE),
+        review(FILE2, { currencies: codes(ADD_CURRENCIES_MAX) }, MINE),
+      ],
       [],
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.currencies).toHaveLength(20);
+    expect(rows[0]!.currencies).toHaveLength(ADD_CURRENCIES_MAX);
     // The route's response schema allows at most 20 codes (accountRowSchema.currencies).
-    expect(z.array(z.string()).max(20).safeParse(rows[0]!.currencies).success).toBe(true);
+    expect(z.array(z.string()).max(ADD_CURRENCIES_MAX).safeParse(rows[0]!.currencies).success).toBe(true);
+  });
+
+  it("IMP-02@main-flows FR 3: two files of one space account, each adding 20 different codes, give exactly 20 in addCurrencies, so the step's GET is not refused", () => {
+    const codes = (from: number) =>
+      Array.from({ length: ADD_CURRENCIES_MAX }, (_, i) => {
+        const n = from + i;
+        return `X${String.fromCharCode(65 + Math.floor(n / 26))}${String.fromCharCode(65 + (n % 26))}`;
+      });
+    const decided = (fileId: string, addCurrencies: string[]): Decided =>
+      ({
+        slot: `file-account:${fileId}:own`,
+        fileId,
+        decision: {
+          kind: "file-account",
+          fileId,
+          account: "own",
+          action: "existing",
+          accountId: MINE,
+          addCurrencies,
+        },
+        decidedBy: "u",
+        decidedAt: new Date("2026-01-01T00:00:00Z"),
+      }) as unknown as Decided;
+    const rows = accountRows(
+      [review(FILE, {}, MINE), review(FILE2, {}, MINE)],
+      [decided(FILE, codes(0)), decided(FILE2, codes(ADD_CURRENCIES_MAX))],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.addCurrencies).toHaveLength(ADD_CURRENCIES_MAX);
+    expect(z.array(z.string()).max(ADD_CURRENCIES_MAX).safeParse(rows[0]!.addCurrencies).success).toBe(true);
   });
 });

@@ -12,6 +12,7 @@ import { AccountCardPage } from "./accounts/AccountCardPage.tsx";
 import { AccountsPage } from "./accounts/AccountsPage.tsx";
 import { CategoriesPage } from "./categories/CategoriesPage.tsx";
 import { HistoryReviewPage } from "./rules/history/HistoryReviewPage.tsx";
+import { AcceptedToast } from "./rules/suggestions/AcceptedToast.tsx";
 import { SuggestionsPage } from "./rules/suggestions/SuggestionsPage.tsx";
 import { DebtsScreen, type DebtsTab } from "./debts/DebtsScreen.tsx";
 import { GalleryTokensPage } from "./pages/GalleryTokensPage.tsx";
@@ -91,6 +92,8 @@ function Router() {
       {/* ACC-04@PoC: the app's own pages keep the session; sign-in, sign-up and «Не знайдено» do not. */}
       {route.kind !== "auth" && route.kind !== "notFound" && <SessionKeeper />}
       {appPage(route)}
+      {/* BUD-21@main-flows FR 11: the notice of an acceptance, on the page it returned to. */}
+      {route.kind !== "auth" && route.kind !== "notFound" && <AcceptedToast />}
     </HideAmountsProvider>
   );
 }

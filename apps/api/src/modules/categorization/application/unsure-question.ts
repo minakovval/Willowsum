@@ -63,6 +63,8 @@ interface LearningEntry {
 export const LEARNING_MEMO_TTL_MS = 30_000;
 /** At most this many spaces are kept; the oldest goes first. */
 export const LEARNING_MEMO_SPACES = 64;
+/** A learning set with more rows than this is never kept (its raw texts would sit in memory); each request reads it. */
+export const LEARNING_MEMO_ROWS = 10_000;
 
 /**
  * Per-space memory of the learning set for `GET` of the question (G18 shows the question under every row of
@@ -218,8 +220,8 @@ async function learningOf(
     return kept;
   const rows = await ports.learning(householdId);
   const cleaned = await cleanedTextsOf(ports.merchants, householdId, rows);
-  if (memo) {
-    memo.cache.entries.delete(householdId);
+  if (memo) memo.cache.entries.delete(householdId);
+  if (memo && rows.length <= LEARNING_MEMO_ROWS) {
     memo.cache.entries.set(householdId, { at: now, version, rows, cleaned });
     for (const oldest of memo.cache.entries.keys()) {
       if (memo.cache.entries.size <= LEARNING_MEMO_SPACES) break;

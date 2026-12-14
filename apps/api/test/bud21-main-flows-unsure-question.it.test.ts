@@ -184,6 +184,8 @@ beforeAll(async () => {
         entitlements: "all-enabled",
         flags: { ...base, isEnabled },
         authenticate: testAuthenticate,
+        // The file makes hundreds of requests from one address within a minute (the default class would answer 429).
+        rateLimits: "off",
         accounts: createAccountsServices({
           walletUsage: [],
           pendingPostings: [],
@@ -439,6 +441,38 @@ describe("BUD-21@main-flows FR 13: the cost of the question", () => {
     expect(reads.texts).toBeLessThanOrEqual(3 * 2);
   });
 
+  it("BUD-21@main-flows FR 13, SEC: a space whose learning set is over the row limit is never kept — every request reads it again, a set at the limit is kept", async () => {
+    const space = await newSpace();
+    const { id } = await unsure(space);
+    await grow(space, id, 10_000 - 20);
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(200);
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(200);
+    expect(reads.learning).toBe(1);
+    await grow(space, id, 1);
+    for (let i = 0; i < 2; i++) expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(200);
+    expect(reads.learning).toBe(3);
+  });
+
+  it("BUD-21@main-flows FR 13, SEC: a set that grows over the row limit drops the space's kept set — the same change token afterwards reads it again", async () => {
+    const space = await newSpace();
+    const { id } = await unsure(space);
+    await grow(space, id, 10_000 - 20);
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(200);
+    await grow(space, id, 1);
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(200);
+    expect(reads.learning).toBe(2);
+    // The added row goes again: the count and the last change are back to the kept set's token.
+    await db.owner.query(
+      `DELETE FROM categorization.transaction_categories
+        WHERE household_id = $1 AND source = 'file'
+          AND updated_at = (SELECT max(updated_at) FROM categorization.transaction_categories
+                             WHERE household_id = $1 AND source = 'file')`,
+      [space.householdId],
+    );
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(200);
+    expect(reads.learning).toBe(3);
+  });
+
   it("BUD-21@main-flows FR 13: a new «з файлу» category of the space, or the end of the 30 seconds, reads the set again; the answer always reads it", async () => {
     const space = await newSpace();
     const { account, id } = await unsure(space);
@@ -484,6 +518,46 @@ describe("BUD-21@main-flows FR 13: the cost of the question", () => {
     expect(
       (await call(other, "GET", QUESTION(mine.id), undefined, { role: "viewer", scoped: true })).statusCode,
     ).toBe(404);
+  });
+
+  it("BUD-21@main-flows FR 13, SEC: the memory is keyed by the space — two spaces with the same change token of their «з файлу» categories each get their own question", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const mine = await unsure(space);
+    const theirs = await unsure(other);
+    // The same count and the same last change in both spaces: the token alone cannot tell them apart.
+    await db.owner.query(
+      `UPDATE categorization.transaction_categories SET updated_at = timestamptz '2026-01-01 00:00:00+00'
+        WHERE household_id = ANY($1::uuid[]) AND source = 'file'`,
+      [[space.householdId, other.householdId]],
+    );
+    const first = await call(space, "GET", QUESTION(mine.id));
+    expect(first.statusCode, first.body).toBe(200);
+    const reply = await call(other, "GET", QUESTION(theirs.id));
+    expect(reply.statusCode, reply.body).toBe(200);
+    expect(reply.json()).toEqual({
+      transactionId: theirs.id,
+      merchant: "Rozetka",
+      categoryId: await category(other, "Продукти"),
+      agreeing: 12,
+      matched: 20,
+    });
+    expect(reads.learning).toBe(2);
+  });
+
+  it("BUD-21@main-flows FR 13, SEC: the answer never uses the memory — a change the change token does not see still reaches «Створити правило» at once", async () => {
+    const space = await newSpace();
+    const { id } = await unsure(space);
+    expect((await call(space, "GET", QUESTION(id))).statusCode).toBe(200);
+    // Every past purchase now «Продукти», with the same count and the same last change: the memory still holds 12 of 20.
+    await db.owner.query(
+      `UPDATE categorization.transaction_categories SET category_id = $2, updated_at = updated_at
+        WHERE household_id = $1 AND source = 'file'`,
+      [space.householdId, await category(space, "Продукти")],
+    );
+    const answer = await call(space, "POST", ANSWER(id), {});
+    expect(answer.statusCode, answer.body).toBe(404);
+    expect(await ruleList(space)).toEqual([]);
   });
 });
 
