@@ -21,6 +21,7 @@ export {
 export { importRollbackTx, importWriteTx, rolledBackAmong, rolledBackBatchIds } from "./db/imported.ts";
 export {
   reviewQueueMembers,
+  isQueued,
   reviewQueueSlices,
   reviewQueueTexts,
   type ReviewQueueSlice,

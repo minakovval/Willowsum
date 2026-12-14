@@ -136,3 +136,16 @@ export async function reviewQueueTexts(
     more: rows.length > REVIEW_TEXTS_MAX,
   };
 }
+
+/** BUD-21@main-flows FR 13: is a shown transaction of the space waiting in the queue. */
+export async function isQueued(
+  q: ModuleQueryRunner,
+  householdId: string,
+  transactionId: string,
+): Promise<boolean> {
+  const { rows } = await q.query(
+    `SELECT 1 FROM transactions WHERE household_id = $1 AND id = $2 AND review = 'queued' AND NOT hidden`,
+    [householdId, transactionId],
+  );
+  return rows.length > 0;
+}
