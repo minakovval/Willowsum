@@ -402,7 +402,7 @@ function Done({
               count: num(done.counts[left[0]]),
             })}
             variant="primary"
-            onClick={() => window.location.assign(hrefFor(nextPath(left[0]!)))}
+            onClick={() => window.location.assign(hrefFor(nextPath(left[0]!, batchId)))}
           />
         ) : null}
       </footer>
