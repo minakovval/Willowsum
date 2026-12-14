@@ -44,7 +44,7 @@ IMP-04@PoC a) (хвиля 2, рядок 43): п. 1–6 — план партії
 - G5, лише читання, дозвіл `household.data.write`, ключ `data.import`, область → 404, глядач → 403: `POST /v1/import/bank-merge-plan`
   (`planImportBankMerge`: `auto` — однозначні пари виписка↔таблиця/ручна; `doubtful` — з причиною `date`/`amount`/`ambiguous`/
   `refund`/`transfer`, типово «Лишити обидві»; `unpaired`) і `POST /v1/import/sheet-comparison` (`planImportSheetComparison`:
-  нові / змінені / без змін / відсутні рядки таблиці, лічильники, типові «Взяти»). Службові: `planBankMerge`, `planSheetReimport`,
+  нові / змінені / без змін / відсутні рядки таблиці, лічильники, типові «Взяти»; кожен рядок несе новий відбиток `fingerprint` для рішення «Взяти», G19 частина 2). Службові: `planBankMerge`, `planSheetReimport`,
   `SheetPlanDeps` (`importCandidates` — сторінкове читання transactions), `fingerprintRows`/`sheetFingerprint`/`parseFingerprint`
   (відбиток рядка таблиці `s1:…`, IMP-18), `pairSides`, `compareSheet`, `defaultTake`; `KnownTransaction.sheet` / `isSheetOnly` —
   рядок лише з таблиці не є ключовим дублем виписки (її пара — через план злиття).
@@ -87,3 +87,4 @@ IMP-04@PoC a) (хвиля 2, рядок 43): п. 1–6 — план партії
 
 Схема `duplicate_matching`; міграції — `adapters/db/migrations/NNNN_slug.sql`. Таблиць поки немає: пари «Не дубль» —
 у `transactions.duplicate_dismissals` (їх читають пошук і список у SQL модуля transactions).
+- FIN-03@main-flows FR 5 (G19, частина 2): обидві сторони пари в `GET /v1/duplicate-proposals` несуть `counterparty` і `description` (з `transactions`, у межах простору; пусті — `null`).
