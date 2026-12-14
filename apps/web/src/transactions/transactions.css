@@ -500,7 +500,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ws-space-3, 12px);
+  gap: var(--ws-space-3);
 }
 .review-question-body {
   flex: 1 1 24rem;
@@ -513,9 +513,9 @@
 .review-question-actions {
   display: flex;
   align-items: center;
-  gap: var(--ws-space-2, 8px);
+  gap: var(--ws-space-2);
 }
 .review-question-actions button {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--ws-touch-target);
+  min-height: var(--ws-touch-target);
 }
