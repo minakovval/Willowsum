@@ -171,7 +171,7 @@ describe("BUD-21@main-flows FR 11: «Відмінити» of an acceptance", () 
       ["1", 1],
       ["3", 2],
     ]);
-    expect(s.log).toEqual(["delete:2", "delete:4", "startUndo", "part:undoing", "markUndone"]);
+    expect(s.log).toEqual(["startUndo", "part:undoing", "delete:2", "delete:4", "markUndone"]);
   });
 
   it("BUD-21@main-flows FR 11: an acceptance without «Застосувати до наявних» has no run — only the rules go", async () => {
