@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   deriveSuggestions,
+  MAIN_FLOWS_UNCERTAIN_FROM_PERCENT,
   historySplitCheck,
   type DerivationRow,
   type DerivedSuggestion,
@@ -131,7 +132,11 @@ describe("BUD-21@main-flows FR 4: оцінка кандидата правила
     );
   };
   const verdict = (cats: string[]): string | null =>
-    deriveSuggestions(rows(1, cats.length, "Мерчант", (i) => cats[i]!))[0]?.kind ?? null;
+    deriveSuggestions(
+      rows(1, cats.length, "Мерчант", (i) => cats[i]!),
+      null,
+      MAIN_FLOWS_UNCERTAIN_FROM_PERCENT,
+    )[0]?.kind ?? null;
 
   it("BUD-21@main-flows FR 4: впевнене — N ≥ 5 і частка ≥ 90 %", () => {
     expect(verdict(mixed(9, 10))).toBe("confident");
@@ -145,14 +150,37 @@ describe("BUD-21@main-flows FR 4: оцінка кандидата правила
     expect(verdict(mixed(2, 2))).toBeNull();
   });
 
-  it("BUD-21@main-flows FR 4: невпевнене — N ≥ 5 і частка від 60 % до менше ніж 90 %; нижче 60 % правила немає", () => {
+  it("BUD-21@main-flows FR 4: невпевнене — N ≥ 5 і частка від 40 % до менше ніж 90 %; нижче 40 % правила немає (див. 39 %)", () => {
     expect(verdict(mixed(8, 10))).toBe("conflicting");
     expect(verdict(mixed(6, 10))).toBe("conflicting");
-    expect(verdict(mixed(5, 10))).toBeNull();
+    expect(verdict(mixed(5, 10))).toBe("conflicting");
+    expect(verdict(mixed(4, 10))).toBe("conflicting");
+  });
+
+  it("BUD-21@main-flows FR 4: межа 40 % — 39 % правила немає, 40 % невпевнене; N = 4 з 10 — це 40 %", () => {
+    expect(verdict(mixed(39, 100))).toBeNull();
+    expect(verdict(mixed(40, 100))).toBe("conflicting");
+    expect(verdict(mixed(2, 5))).toBe("conflicting");
+  });
+
+  it("BUD-21@main-flows FR 4: межа 90 % — 89 % невпевнене, 90 % впевнене", () => {
+    expect(verdict(mixed(89, 100))).toBe("conflicting");
+    expect(verdict(mixed(90, 100))).toBe("confident");
+  });
+
+  it("BUD-21@main-flows FR 4: приклад Rozetka — 12 з 26 (46 %) невпевнене, а в PoC (60 %) правила немає", () => {
+    const cats = mixed(12, 26);
+    const poc = deriveSuggestions(rows(1, 26, "Мерчант", (i) => cats[i]!))[0]?.kind ?? null;
+    expect(verdict(cats)).toBe("conflicting");
+    expect(poc).toBeNull();
   });
 
   it("BUD-21@main-flows FR 4: категорія невпевненого правила — найчастіша", () => {
-    const [s] = deriveSuggestions(rows(1, 10, "Мерчант", (i) => mixed(7, 10)[i]!));
+    const [s] = deriveSuggestions(
+      rows(1, 10, "Мерчант", (i) => mixed(7, 10)[i]!),
+      null,
+      MAIN_FLOWS_UNCERTAIN_FROM_PERCENT,
+    );
     expect(s).toMatchObject({ kind: "conflicting", categoryId: CAT.groceries, matched: 10, agreeing: 7 });
   });
 });

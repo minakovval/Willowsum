@@ -300,7 +300,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(boxes(glovo).checked).toBe(true);
     expect(boxes(rowOf("Spotify")).checked).toBe(false);
     expect(boxes(rowOf("На свою картку")).checked).toBe(false);
-    expect(screen.getByText("Вибрано: 2")).toBeTruthy();
+    expect(await screen.findByText("Вибрано: 2")).toBeTruthy();
 
     // The evidence and the exceptions open under the row.
     expect(within(silpo).queryByText(/Винятки у файлі/)).toBeNull();
@@ -316,7 +316,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     // «Вибрати всі в групі» selects the conflicting group; nothing is written by selecting.
     const all = within(group(/Суперечливі/)).getByLabelText("Вибрати всі в групі");
     fireEvent.click(all);
-    expect(screen.getByText("Вибрано: 3")).toBeTruthy();
+    expect(await screen.findByText("Вибрано: 3")).toBeTruthy();
     expect(a.writes()).toEqual([]);
   });
 
@@ -372,7 +372,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     });
     open(a);
     await ready();
-    expect(screen.getByText("Вибрано: 40")).toBeTruthy();
+    expect(await screen.findByText("Вибрано: 40")).toBeTruthy();
     fireEvent.click(acceptButton());
     const box = await screen.findByRole("dialog", { name: "Прийняти правила" });
     expect(
@@ -442,7 +442,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     open(a);
     await ready();
     fireEvent.click(within(group(/Переказ/)).getAllByRole("checkbox")[0]!);
-    expect(screen.getByText("Вибрано: 2")).toBeTruthy();
+    expect(await screen.findByText("Вибрано: 2")).toBeTruthy();
     fireEvent.click(acceptButton());
     const box = await screen.findByRole("dialog", { name: "Прийняти правила" });
     expect(
@@ -732,7 +732,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(box.disabled).toBe(true);
     expect(within(row).getByText("Категорію видалено: змініть пропозицію або відхиліть її")).toBeTruthy();
     // Only the suggestion with a category is counted in the bar.
-    expect(screen.getByText("Вибрано: 1")).toBeTruthy();
+    expect(await screen.findByText("Вибрано: 1")).toBeTruthy();
   });
 });
 
