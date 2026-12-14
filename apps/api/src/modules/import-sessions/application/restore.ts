@@ -216,15 +216,18 @@ async function missingWallets(
   for (const accountId of [...new Set(files.map((f) => f.accountId))].sort()) {
     const id = accountId.toLowerCase();
     const decided = recorded.filter((w) => w.accountId.toLowerCase() === id).map((w) => w.currency);
-    if (decided.length === 0) continue;
     const have = await ports.walletCurrencies(accountId);
+    if (have === null) return none;
     const currencies = files
       .filter((f) => f.accountId === accountId)
       .flatMap((f) => f.rows.map((r) => r.amount.currency));
-    const made = walletsAdded(accountId, have, currencies, decided).filter((w) =>
-      decided.includes(w.currency),
-    );
-    if (made.length === 0) continue;
+    const missing = [...new Set(currencies)].filter((c) => !have.includes(c));
+    // sec1809 round 2: a currency the record does not name refuses the whole write (module transactions). The wallets
+    // are made in module accounts' own transaction and the record in the job's, so a wallet made before that refusal
+    // would stay without a record: then nothing is made at all.
+    if (missing.some((c) => !decided.includes(c))) return none;
+    if (missing.length === 0) continue;
+    const made = walletsAdded(accountId, have, currencies, decided);
     wallets.push(...made);
     add[accountId] = made.map((w) => w.currency);
   }

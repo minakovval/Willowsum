@@ -800,3 +800,42 @@ describe("IMP-16@main-flows FR 3 (sec1809): the restore makes no wallet the canc
     expect(now).toEqual(["EUR", "USD"]);
   });
 });
+
+describe("IMP-16@main-flows FR 3 (sec1809, round 2): the restore grows an account only by the currency the record names", () => {
+  it("IMP-16@main-flows FR 3, IMP-16@PoC FR 7: the cancelled batch added GBP to an EUR/USD account; the person removed the USD wallet too — the restore, refused for USD, leaves no wallet without a record of the later batch (neither USD nor GBP)", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, ["USD"]);
+    // A multi-currency account takes a new currency without a decision; the batch records the GBP wallet it made.
+    const first = await parsedBatch(
+      space,
+      account,
+      text([...FILE_ROWS, "20.03.2026;-4.00;USD;86.25;Shop Test"]),
+    );
+    expect((await apply(space, first.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    expect((await addedRows(space.householdId, first.batchId)).map((r) => r.currency)).toEqual(["GBP"]);
+    const later = await parsedBatch(
+      space,
+      account,
+      text([
+        HEADER,
+        "18.03.2026;-7.50;GBP;92.50;Pub Test",
+        "20.03.2026;-4.00;USD;86.25;Shop Test",
+        "21.03.2026;-3.00;EUR;87.25;Каса Тест Два",
+      ]),
+    );
+    expect((await apply(space, later.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    expect((await cancel(space, first.batchId)).statusCode).toBe(200);
+    const rollback = createImportedAccountRollback(db.databases.for("accounts"), accountsServices);
+    for (const currency of ["GBP", "USD"])
+      expect(
+        await rollback.removeImportedWallet(space.householdId, space.accountId, account, currency),
+      ).toMatchObject({ kind: "removed" });
+    await work(space.householdId);
+    const now = (await wallets(space.householdId, account)).map((w) => w.currency);
+    const recorded = (await addedRows(space.householdId, later.batchId)).map((r) => r.currency);
+    expect(now.filter((c) => c !== "EUR" && !recorded.includes(c))).toEqual([]);
+    expect(now).not.toContain("USD");
+  });
+});
