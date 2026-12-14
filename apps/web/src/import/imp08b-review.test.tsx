@@ -969,7 +969,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
 
   // IMP-08@PoC FR 13 deferred the isolation to PoC v2; IMP-08@main-flows FR 16 (and AC 18) now require it, so this
   // test asserts the isolation instead of its absence (requirement change, not a test weakening).
-  it("IMP-08@PoC FR 13: a row's amount and original text are each isolated for bidirectional text (the rule moved to main-flows FR 16)", async () => {
+  it("IMP-08@main-flows FR 16: a row's amount and original text are each isolated for bidirectional text (the rule moved from PoC FR 13)", async () => {
     const { client } = api(new Server([row(1, { text: "Кав'ярня «Синтетика»" })]));
     renderAt(at(), client);
     fireEvent.click(await screen.findByRole("radio", { name: "Усі рядки" }));
