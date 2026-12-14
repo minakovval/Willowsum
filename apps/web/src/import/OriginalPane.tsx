@@ -222,7 +222,9 @@ export function OriginalPane(props: {
                         )}
                       </th>
                       {r.cells.map((cell, c) => (
-                        <td key={c}>{cell}</td>
+                        <td key={c}>
+                          <bdi>{cell}</bdi>
+                        </td>
                       ))}
                     </tr>
                   ))}

@@ -69,6 +69,16 @@ export interface JobStore {
     delayMs: number,
     maxAttempts: number,
   ): Promise<"retry" | "dead" | "lost">;
+  /**
+   * A handler deferred the job (JobDeferred): back to the queue after `delayMs` with the attempt given back — unless the
+   * job was created more than `maxWaitMs` ago: then nothing changes and the answer is «expired» (the worker fails it).
+   */
+  defer(
+    job: ClaimedJob,
+    owner: string,
+    delayMs: number,
+    maxWaitMs: number,
+  ): Promise<"deferred" | "expired" | "lost">;
   /** The worker stops: the job goes back to the queue now, without using an attempt. */
   release(job: ClaimedJob, owner: string): Promise<void>;
   enqueue(householdId: string, job: NewJob): Promise<boolean>;
@@ -205,6 +215,24 @@ export function postgresJobStore(db: ModuleDatabase): JobStore {
         );
         if (rows.length === 0) return "lost" as const;
         return rows[0]!.state === "dead" ? ("dead" as const) : ("retry" as const);
+      }),
+
+    defer: (job, owner, delayMs, maxWaitMs) =>
+      db.inHousehold(job.householdId, async (q) => {
+        const { rowCount } = await q.query(
+          `UPDATE jobs SET state = 'queued', attempts = greatest(attempts - 1, 0),
+             run_after = now() + make_interval(secs => $4::double precision / 1000),
+             lease_owner = NULL, lease_until = NULL
+           WHERE household_id = $1 AND id = $2 AND state = 'running' AND lease_owner = $3
+             AND created_at + make_interval(secs => $5::double precision / 1000) > now()`,
+          [q.householdId, job.id, owner, delayMs, maxWaitMs],
+        );
+        if (rowCount === 1) return "deferred" as const;
+        const { rowCount: held } = await q.query(
+          `SELECT 1 FROM jobs WHERE household_id = $1 AND id = $2 AND state = 'running' AND lease_owner = $3`,
+          [q.householdId, job.id, owner],
+        );
+        return held === 1 ? ("expired" as const) : ("lost" as const);
       }),
 
     release: (job, owner) =>
