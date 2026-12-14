@@ -17,12 +17,12 @@ const PARSE = "00000000-0000-4000-8000-0000000000a2";
 const ACCOUNT = "00000000-0000-4000-8000-0000000000ac";
 const tx = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
-const event = (row: number, amount: string) => ({
+const event = (row: number, amount: string, currency = "EUR") => ({
   row,
   date: "2026-03-15",
   valueDate: null,
-  currency: "EUR",
-  legs: [{ amount, currency: "EUR" }],
+  currency,
+  legs: [{ amount, currency }],
   fee: null,
   balance: null,
   original: null,
@@ -89,6 +89,11 @@ interface Setup {
   readonly rolledBack: readonly number[];
   readonly laterState?: string;
   readonly laterInProgress?: boolean;
+  /** #1802: the currency of the later batch's rows (EUR if absent). */
+  readonly currency?: string;
+  /** #1802: the wallets the rolled-back batch added (its record), and the currencies the account has now. */
+  readonly added?: readonly { accountId: string; currency: string }[];
+  readonly have?: readonly string[] | null;
 }
 
 function world(setup: Setup) {
@@ -107,7 +112,7 @@ function world(setup: Setup) {
     JSON.stringify({
       v: 1,
       analysis: { dates: null },
-      events: { events: setup.amounts.map((a, i) => event(i + 1, a)) },
+      events: { events: setup.amounts.map((a, i) => event(i + 1, a, setup.currency)) },
     }),
   );
   const review = {
@@ -161,17 +166,22 @@ function world(setup: Setup) {
       return n;
     },
     enqueueHandOff: async (h: (typeof audit)[number]) => void audit.push(h),
+    addedWallets: async (id: string) => (id === EARLIER ? (setup.added ?? []) : []),
+    recordAddedWallets: async (id: string, rows: { accountId: string; currency: string }[]) =>
+      void recorded.push({ batchId: id, rows }),
   };
+  const recorded: { batchId: string; rows: { accountId: string; currency: string }[] }[] = [];
   const memory = memoryTransactions([], written);
   const ports: RestorePorts = {
     open: async () => sealed,
     rolledBackAmong: async (ids) => new Set(ids.filter((i) => setup.rolledBack.some((n) => tx(n) === i))),
     ...memory,
+    ...(setup.have === undefined ? {} : { walletCurrencies: async () => setup.have! }),
   };
   let n = 0;
   const deps = { now: () => new Date("2026-11-21T10:00:00Z"), newId: () => `change-${++n}` } as never;
   const run = () => restoreSkippedRows(deps, db as never, ports, { batchId: EARLIER });
-  return { run, written, audit, skipped };
+  return { run, written, audit, skipped, recorded };
 }
 
 describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are written after the rollback", () => {
@@ -417,5 +427,53 @@ describe("IMP-16@PoC AC3: the rollback queues the restore in the transaction tha
 
   it("IMP-16@PoC AC3: the restore job is queued after the batch is «відкочено», with the batch's id", async () => {
     expect(await finish(true)).toEqual(["record", "state", `restore:${EARLIER}`]);
+  });
+});
+
+describe("IMP-16@main-flows FR 3 (#1802, owner 2026-12-14): the restore makes again the wallet the cancelled import added", () => {
+  const GBP = [{ accountId: ACCOUNT, currency: "GBP" }];
+  const gbp = (over: Partial<Setup> = {}) =>
+    world({
+      amounts: ["-1.50", "-2.50"],
+      skipped: [
+        { row: 1, of: 100 },
+        { row: 2, of: 101 },
+      ],
+      rolledBack: [100, 101],
+      currency: "GBP",
+      added: GBP,
+      have: ["EUR"],
+      ...over,
+    });
+
+  it("IMP-16@main-flows FR 3: the GBP wallet the cancelled batch added is gone — the rows are written with GBP allowed for the account and the wallet is recorded as added by the later batch", async () => {
+    const w = gbp();
+    expect(await w.run()).toEqual({ restored: 2 });
+    expect(w.written[0]!.input).toMatchObject({ batchId: LATER, addCurrencies: { [ACCOUNT]: ["GBP"] } });
+    expect(w.recorded).toEqual([{ batchId: LATER, rows: [{ accountId: ACCOUNT, currency: "GBP" }] }]);
+  });
+
+  it("IMP-16@main-flows FR 3: the wallet is still there (the guard kept it) — nothing is added or recorded", async () => {
+    const w = gbp({ have: ["EUR", "GBP"] });
+    expect(await w.run()).toEqual({ restored: 2 });
+    expect(w.written[0]!.input).not.toHaveProperty("addCurrencies");
+    expect(w.recorded).toEqual([]);
+  });
+
+  it("IMP-16@main-flows FR 3: a currency the cancelled batch did not add, or an account it did not touch, is never made", async () => {
+    const other = gbp({ added: [{ accountId: "00000000-0000-4000-8000-0000000000ad", currency: "GBP" }] });
+    await other.run();
+    expect(other.written[0]!.input).not.toHaveProperty("addCurrencies");
+    expect(other.recorded).toEqual([]);
+    const usd = gbp({ added: [{ accountId: ACCOUNT, currency: "USD" }] });
+    await usd.run();
+    expect(usd.recorded).toEqual([]);
+  });
+
+  it("IMP-16@main-flows FR 3: an account that is not the space's (no wallets answer) gets no wallet", async () => {
+    const w = gbp({ have: null });
+    await w.run();
+    expect(w.recorded).toEqual([]);
+    expect(w.written[0]!.input).not.toHaveProperty("addCurrencies");
   });
 });

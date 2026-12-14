@@ -154,12 +154,15 @@ async function work(householdId: string): Promise<void> {
           keys,
           transactions: createImportedTransactions(db.databases.for("transactions"), {
             accounts: createAccountDirectory(db.databases.for("accounts")),
+            wallets: createWalletProvisioner(db.databases.for("accounts"), { newId: randomUUID }),
             ledger,
             categories: createTransactionCategoryRead(db.databases.for("categorization")),
             audit,
             newId: randomUUID,
             now: clock.now,
           }),
+          // #1802: the restore makes again the wallet the cancelled import added.
+          accounts: createImportedAccountRollback(db.databases.for("accounts"), accountsServices),
           now: clock.now,
           newId: randomUUID,
         },
@@ -618,6 +621,85 @@ describe("IMP-16@main-flows FR 3 (sec1792): records besides the import's own kee
         WHERE t.household_id = $1 AND t.rolled_back_at IS NULL
           AND NOT EXISTS (SELECT 1 FROM accounts.subaccounts s WHERE s.household_id = t.household_id AND s.id = t.subaccount_id)`,
       [space.householdId],
+    );
+    expect(rows[0]!.n).toBe("0");
+  });
+
+  /** The later import's two GBP rows skipped as duplicates of the first; the first is cancelled; then the GBP wallet is removed before the restore job runs. */
+  async function cancelledWithoutWallet(space: Space, account: string) {
+    const first = await appliedWithGbp(space, account);
+    const later = await parsedBatch(
+      space,
+      account,
+      text([
+        HEADER,
+        "18.03.2026;-7.50;GBP;92.50;Pub Test",
+        "19.03.2026;-2.25;GBP;90.25;Pub Test Two",
+        "21.03.2026;-3.00;EUR;87.25;Каса Тест Два",
+      ]),
+    );
+    expect((await apply(space, later.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    const res = await cancel(space, first);
+    expect(res.statusCode, res.body).toBe(200);
+    // The restore job is queued, not run: the wallet is empty and the person removes it («Прибрати валюту»).
+    const rollback = createImportedAccountRollback(db.databases.for("accounts"), accountsServices);
+    expect(
+      await rollback.removeImportedWallet(space.householdId, space.accountId, account, "GBP"),
+    ).toMatchObject({
+      kind: "removed",
+    });
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR"]);
+    return { first, later: later.batchId };
+  }
+
+  it("IMP-16@main-flows FR 3, IMP-16@PoC FR 7: the GBP wallet is gone when the restore runs — it is made again, the later batch's GBP rows point at it and no row names a missing wallet", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, []);
+    const { later } = await cancelledWithoutWallet(space, account);
+    await work(space.householdId);
+    const now = await wallets(space.householdId, account);
+    expect(now.map((w) => w.currency)).toEqual(["EUR", "GBP"]);
+    expect(await liveGbp(space.householdId, account)).toEqual(["-2.25", "-7.5"]);
+    const { rows } = await db.owner.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM transactions.transactions t
+        WHERE t.household_id = $1 AND t.rolled_back_at IS NULL AND t.currency = 'GBP'
+          AND t.subaccount_id = (SELECT id FROM accounts.subaccounts WHERE household_id = $1 AND account_id = $2 AND currency = 'GBP')`,
+      [space.householdId, account],
+    );
+    expect(rows[0]!.n).toBe("2");
+    const record = await db.owner.query<{ batch_id: string }>(
+      `SELECT batch_id FROM import_sessions.batch_added_wallets WHERE household_id = $1 AND account_id = $2 AND currency = 'GBP' AND batch_id = $3`,
+      [space.householdId, account, later],
+    );
+    expect(record.rowCount).toBe(1);
+  });
+
+  it("IMP-16@main-flows FR 3: cancel, restore, cancel — the second cancel (of the later batch) takes the made-again wallet away once more", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, []);
+    const { later } = await cancelledWithoutWallet(space, account);
+    await work(space.householdId);
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
+    const res = await cancel(space, later);
+    expect(res.statusCode, res.body).toBe(200);
+    await work(space.householdId);
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR"]);
+    expect(await liveGbp(space.householdId, account)).toEqual([]);
+  });
+
+  it("IMP-16@main-flows FR 3: another space — the restore of one space makes no wallet in the other and records nothing there", async () => {
+    const mine = await newSpace();
+    const other = await newSpace();
+    const mineAccount = await createAccount(mine, []);
+    const otherAccount = await createAccount(other, []);
+    await cancelledWithoutWallet(mine, mineAccount);
+    await work(mine.householdId);
+    expect((await wallets(mine.householdId, mineAccount)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
+    expect((await wallets(other.householdId, otherAccount)).map((w) => w.currency)).toEqual(["EUR"]);
+    const { rows } = await db.owner.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM import_sessions.batch_added_wallets WHERE household_id = $1`,
+      [other.householdId],
     );
     expect(rows[0]!.n).toBe("0");
   });
