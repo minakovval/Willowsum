@@ -2077,6 +2077,7 @@ async function removalPreview(
     {
       accountsHolding: (ids, ignoring) => apply.transactions.accountsHolding(householdId, ids, ignoring),
       walletsHolding: (items, ignoring) => apply.transactions.walletsHolding(householdId, items, ignoring),
+      walletsKeptByAccounts: (items) => apply.cleanup!.accounts.walletsKept(householdId, items),
       planCategories: (items, ignoring) => apply.cleanup!.categories.plan(householdId, items, ignoring),
     },
     { ...data, wallets },

@@ -348,7 +348,7 @@ export async function removeImportedWallet(
   if (!account) return { kind: "not-found" };
   const subaccount = (await tx.subaccounts(householdId, accountId)).find((s) => s.currency === currency);
   if (!subaccount) return { kind: "already" };
-  if (account.status === "closed" || subaccount.position === 0) return { kind: "kept" };
+  if (walletIsFixed(account, subaccount)) return { kind: "kept" };
   if (
     (await tx.mergePending(householdId, accountId)) ||
     !(await nothingSince(deps, householdId, accountId, settled))
@@ -356,11 +356,60 @@ export async function removeImportedWallet(
     return { kind: "postings-pending" };
   if (await walletsWithTransactions(deps, tx, householdId, accountId, [subaccount], true))
     return { kind: "kept" };
+  if (await walletHasOwnRecords(deps, householdId, subaccount)) return { kind: "kept" };
+  return dropWallet(deps, tx, caller, account, subaccount);
+}
+
+/** IMP-16@main-flows FR 3 (#1801): the main wallet and a closed account's wallet are never taken away by a cancel. */
+function walletIsFixed(
+  account: { readonly status: string },
+  subaccount: Pick<StoredSubaccount, "position">,
+): boolean {
+  return account.status === "closed" || subaccount.position === 0;
+}
+
+/**
+ * IMP-16@main-flows FR 3 (#1801): the records the accounts module itself keeps on a wallet — a live entry besides
+ * «Початковий залишок», or a non-zero opening balance (the person's or a later batch's). The one check the cancel's step
+ * and its dialog share, so the dialog never says «зникне» about a wallet the step keeps.
+ */
+async function walletHasOwnRecords(
+  deps: Pick<AccountsDeps, "ledger">,
+  householdId: string,
+  subaccount: StoredSubaccount,
+): Promise<boolean> {
+  if (await deps.ledger.hasLiveEntries(householdId, subaccount.ledgerAccountId, NOT_TRANSACTIONS))
+    return true;
   const [opening] = await deps.ledger.liveEntries(
     householdId,
     { module: "accounts", id: subaccount.id },
     "opening-balance",
   );
-  if (opening && !adjustmentOf(opening, subaccount).amount.isZero()) return { kind: "kept" };
-  return dropWallet(deps, tx, caller, account, subaccount);
+  return !!opening && !adjustmentOf(opening, subaccount).amount.isZero();
+}
+
+/**
+ * IMP-16@main-flows FR 3 (#1801), the dialog's read: of `wallets` (account, currency), those `removeImportedWallet` keeps
+ * for the accounts module's own reasons (main or closed, own entries, non-zero opening), as `accountId/CURRENCY` keys, the
+ * account's id lower-case. Read only; a wallet not there is not in the set.
+ */
+export async function walletsKeptByAccounts(
+  deps: Pick<AccountsDeps, "ledger">,
+  tx: AccountsTx,
+  householdId: string,
+  wallets: readonly { readonly accountId: string; readonly currency: string }[],
+): Promise<ReadonlySet<string>> {
+  const kept = new Set<string>();
+  for (const accountId of new Set(wallets.map((w) => w.accountId))) {
+    const account = await tx.account(householdId, accountId);
+    if (!account) continue;
+    const subaccounts = await tx.subaccounts(householdId, accountId);
+    for (const w of wallets) {
+      if (w.accountId !== accountId) continue;
+      const sub = subaccounts.find((s) => s.currency === w.currency);
+      if (sub && (walletIsFixed(account, sub) || (await walletHasOwnRecords(deps, householdId, sub))))
+        kept.add(`${accountId.toLowerCase()}/${w.currency}`);
+    }
+  }
+  return kept;
 }

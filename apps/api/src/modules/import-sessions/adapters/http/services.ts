@@ -159,6 +159,7 @@ export interface ApplyServices {
       | "removeImportedWallet"
       | "openingBalanceOf"
       | "walletCurrencies"
+      | "walletsKept"
     >;
     readonly categories: Pick<ImportedCategoryRemoval, "remove" | "plan">;
   };
