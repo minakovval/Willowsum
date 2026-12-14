@@ -331,7 +331,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
       "Позначено 3 з 3 · далі — 2 правила, де ви розбирали по-різному",
     );
     expect(within(bar()).getByRole("button", { name: "Пропустити правила" })).toBeTruthy();
-    expect(within(bar()).getByRole("button", { name: "Далі: невпевнені" })).toBeTruthy();
+    expect(within(bar()).getByRole("button", { name: "Переглянути невпевнені" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Відхилити/ })).toBeNull();
 
     // The evidence and the exceptions open under the row.
@@ -343,7 +343,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(plain(exceptions.textContent)).toContain("Пальне");
 
     // The step «Невпевнені»: what the user set before with the counts, nothing ticked, the group «Переказ».
-    fireEvent.click(within(bar()).getByRole("button", { name: "Далі: невпевнені" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Переглянути невпевнені" }));
     expect(await screen.findByText(/Такі транзакції ви розбирали по-різному/)).toBeTruthy();
     const spotify = rowOf("Spotify");
     expect(plain(spotify.textContent)).toContain(
@@ -356,7 +356,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(plain(bar().textContent)).toContain(
       "Впевнених 3 + позначено 0 з 2 · про решту 2 спитаємо, коли така транзакція з’явиться",
     );
-    expect(within(bar()).getByRole("button", { name: "Назад" })).toBeTruthy();
+    expect(within(bar()).getByRole("button", { name: "Переглянути впевнені" })).toBeTruthy();
 
     // «Вибрати всі в групі» ticks the group; nothing is written by ticking.
     fireEvent.click(within(group(/Щоденне › Розваги/)).getByLabelText("Вибрати всі в групі"));
@@ -502,7 +502,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     await findRow("Мерчант 1");
     expect(plain(bar().textContent)).toContain("Позначено 40 з 40 · далі — 6 правил");
     // The unsure step: the flag is on by default and says how many transactions it changes.
-    fireEvent.click(within(bar()).getByRole("button", { name: "Далі: невпевнені" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Переглянути невпевнені" }));
     const flag = (await screen.findByRole("checkbox", {
       name: "Розібрати й минулі транзакції без категорії",
     })) as HTMLInputElement;
@@ -535,7 +535,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     open(a);
     await ready();
     await findRow("Мерчант 1");
-    fireEvent.click(within(bar()).getByRole("button", { name: "Далі: невпевнені" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Переглянути невпевнені" }));
     fireEvent.click(
       await screen.findByRole("checkbox", { name: "Розібрати й минулі транзакції без категорії" }),
     );
@@ -550,7 +550,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     const body = accepts[0]!.body as { suggestions: { ordinal: number }[]; apply?: boolean };
     expect(body.suggestions.map((x) => x.ordinal)).toEqual(confident.map((x) => x.ordinal));
     expect(body.apply).toBeUndefined();
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Далі: невпевнені" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Переглянути невпевнені" })).toBeNull());
     expect((await screen.findAllByText(/Мерчант 41/)).length).toBeGreaterThan(0);
   });
 
@@ -574,9 +574,9 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(
       (screen.getByLabelText("Розібрати й минулі транзакції без категорії") as HTMLInputElement).checked,
     ).toBe(true);
-    fireEvent.click(within(bar()).getByRole("button", { name: "Назад" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Переглянути впевнені" }));
     fireEvent.click(within(group(/Щоденне › Продукти/)).getByLabelText("Вибрати всі в групі"));
-    fireEvent.click(within(bar()).getByRole("button", { name: "Далі: невпевнені" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Переглянути невпевнені" }));
     fireEvent.click(within(rowOf("Spotify")).getAllByRole("checkbox")[0]!);
     expect(plain(bar().textContent)).toContain("Впевнених 2 + позначено 1 з 1");
     expect(await screen.findByText(/які підійшли б під позначені правила, немає/)).toBeTruthy();
