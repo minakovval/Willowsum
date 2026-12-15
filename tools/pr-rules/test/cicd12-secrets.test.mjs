@@ -65,6 +65,8 @@ const INFRA_SECRETS = ['OCI_EXCHANGE_CLIENT_SECRET', 'OCI_STATE_SECRET_KEY'];
 // The owner-answers PR workflow (PRC-02, owner decision 2026-12-12) reads one fine-grained, single-repo token (contents and
 // pull-requests write) to open the register PR so that the required checks run; absent, it creates nothing.
 const PR_WORKFLOW = 'owner-answers-pr.yml';
+// plan-status-sync.yml (PRC-02, owner decision 2026-12-15) sends the plan statuses the same way, with the same token.
+const PR_WORKFLOWS = [PR_WORKFLOW, 'plan-status-sync.yml'];
 
 test('CICD-12@PoC FR 6: no workflow reads a secret other than the run token, so no provider or production key reaches CI', () => {
   for (const { name, text } of workflows) {
@@ -73,7 +75,7 @@ test('CICD-12@PoC FR 6: no workflow reads a secret other than the run token, so 
       assert.deepEqual([...new Set(used)].sort(), INFRA_SECRETS, `${name}: exactly the two narrow secrets of the environment`);
       continue;
     }
-    if (name === PR_WORKFLOW) {
+    if (PR_WORKFLOWS.includes(name)) {
       assert.deepEqual([...new Set(used)], ['OWNER_ANSWERS_PR_TOKEN'], `${name}: only the one narrow PR token`);
       continue;
     }
@@ -109,7 +111,8 @@ test('CICD-12@PoC FR 6: the check catches a violation (not hollow)', () => {
 });
 
 test('CICD-12@PoC FR 6 (security review #1676): the owner-answers PR token reaches only the push step, through env', () => {
-  const { text } = workflows.find((w) => w.name === PR_WORKFLOW);
+  for (const wf of PR_WORKFLOWS) {
+  const { text } = workflows.find((w) => w.name === wf);
   const src = code(text);
   assert.doesNotMatch(src, /pull_request_target|workflow_run/u, 'no trigger that runs with a foreign ref');
   assert.match(src, /persist-credentials: false/u);
@@ -122,9 +125,12 @@ test('CICD-12@PoC FR 6 (security review #1676): the owner-answers PR token reach
     const run = s.split(/\n\s+run: \|?\n?/u)[1] ?? '';
     assert.doesNotMatch(run, /\$\{\{/u, `no expression inside run: ${s.split('\n')[0]}`);
   }
+  }
 });
 
-test('CICD-12@PoC FR 6 (review #1676): the owner-answers PR job runs only from main', () => {
-  const { text } = workflows.find((w) => w.name === PR_WORKFLOW);
-  assert.match(code(text), /^ {4}if: github\.ref == 'refs\/heads\/main'/mu);
+test('CICD-12@PoC FR 6 (review #1676): the owner-answers and plan-status PR jobs run only from main', () => {
+  for (const wf of PR_WORKFLOWS) {
+    const { text } = workflows.find((w) => w.name === wf);
+    assert.match(code(text), /^ {4}if: github\.ref == 'refs\/heads\/main'/mu, wf);
+  }
 });

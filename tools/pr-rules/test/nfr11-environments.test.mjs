@@ -129,8 +129,9 @@ test('NFR-11@PoC FR 5, FR 6: no workflow deploys or releases to an environment; 
       continue;
     }
     // owner-answers-pr.yml (PRC-02, owner decision 2026-12-12) uses one narrow repo token to open a docs PR: only that reason
-    if (path.basename(w) === 'owner-answers-pr.yml') {
-      assert.deepEqual(found.reasons, ['.github/workflows/owner-answers-pr.yml: uses a secret other than GITHUB_TOKEN'], w);
+    // plan-status-sync.yml (PRC-02, owner decision 2026-12-15) sends the plan statuses the same way
+    if (['owner-answers-pr.yml', 'plan-status-sync.yml'].includes(path.basename(w))) {
+      assert.deepEqual(found.reasons, [`.github/workflows/${path.basename(w)}: uses a secret other than GITHUB_TOKEN`], w);
       continue;
     }
     assert.deepEqual(found.reasons, [], `${w} acts on the cloud or production`);
