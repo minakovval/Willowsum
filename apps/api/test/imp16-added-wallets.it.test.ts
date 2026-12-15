@@ -154,12 +154,15 @@ async function work(householdId: string): Promise<void> {
           keys,
           transactions: createImportedTransactions(db.databases.for("transactions"), {
             accounts: createAccountDirectory(db.databases.for("accounts")),
+            wallets: createWalletProvisioner(db.databases.for("accounts"), { newId: randomUUID }),
             ledger,
             categories: createTransactionCategoryRead(db.databases.for("categorization")),
             audit,
             newId: randomUUID,
             now: clock.now,
           }),
+          // #1802: the restore makes again the wallet the cancelled import added.
+          accounts: createImportedAccountRollback(db.databases.for("accounts"), accountsServices),
           now: clock.now,
           newId: randomUUID,
         },
@@ -622,6 +625,85 @@ describe("IMP-16@main-flows FR 3 (sec1792): records besides the import's own kee
     expect(rows[0]!.n).toBe("0");
   });
 
+  /** The later import's two GBP rows skipped as duplicates of the first; the first is cancelled; then the GBP wallet is removed before the restore job runs. */
+  async function cancelledWithoutWallet(space: Space, account: string) {
+    const first = await appliedWithGbp(space, account);
+    const later = await parsedBatch(
+      space,
+      account,
+      text([
+        HEADER,
+        "18.03.2026;-7.50;GBP;92.50;Pub Test",
+        "19.03.2026;-2.25;GBP;90.25;Pub Test Two",
+        "21.03.2026;-3.00;EUR;87.25;Каса Тест Два",
+      ]),
+    );
+    expect((await apply(space, later.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    const res = await cancel(space, first);
+    expect(res.statusCode, res.body).toBe(200);
+    // The restore job is queued, not run: the wallet is empty and the person removes it («Прибрати валюту»).
+    const rollback = createImportedAccountRollback(db.databases.for("accounts"), accountsServices);
+    expect(
+      await rollback.removeImportedWallet(space.householdId, space.accountId, account, "GBP"),
+    ).toMatchObject({
+      kind: "removed",
+    });
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR"]);
+    return { first, later: later.batchId };
+  }
+
+  it("IMP-16@main-flows FR 3, IMP-16@PoC FR 7: the GBP wallet is gone when the restore runs — it is made again, the later batch's GBP rows point at it and no row names a missing wallet", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, []);
+    const { later } = await cancelledWithoutWallet(space, account);
+    await work(space.householdId);
+    const now = await wallets(space.householdId, account);
+    expect(now.map((w) => w.currency)).toEqual(["EUR", "GBP"]);
+    expect(await liveGbp(space.householdId, account)).toEqual(["-2.25", "-7.5"]);
+    const { rows } = await db.owner.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM transactions.transactions t
+        WHERE t.household_id = $1 AND t.rolled_back_at IS NULL AND t.currency = 'GBP'
+          AND t.subaccount_id = (SELECT id FROM accounts.subaccounts WHERE household_id = $1 AND account_id = $2 AND currency = 'GBP')`,
+      [space.householdId, account],
+    );
+    expect(rows[0]!.n).toBe("2");
+    const record = await db.owner.query<{ batch_id: string }>(
+      `SELECT batch_id FROM import_sessions.batch_added_wallets WHERE household_id = $1 AND account_id = $2 AND currency = 'GBP' AND batch_id = $3`,
+      [space.householdId, account, later],
+    );
+    expect(record.rowCount).toBe(1);
+  });
+
+  it("IMP-16@main-flows FR 3: cancel, restore, cancel — the second cancel (of the later batch) takes the made-again wallet away once more", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, []);
+    const { later } = await cancelledWithoutWallet(space, account);
+    await work(space.householdId);
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
+    const res = await cancel(space, later);
+    expect(res.statusCode, res.body).toBe(200);
+    await work(space.householdId);
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR"]);
+    expect(await liveGbp(space.householdId, account)).toEqual([]);
+  });
+
+  it("IMP-16@main-flows FR 3: another space — the restore of one space makes no wallet in the other and records nothing there", async () => {
+    const mine = await newSpace();
+    const other = await newSpace();
+    const mineAccount = await createAccount(mine, []);
+    const otherAccount = await createAccount(other, []);
+    await cancelledWithoutWallet(mine, mineAccount);
+    await work(mine.householdId);
+    expect((await wallets(mine.householdId, mineAccount)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
+    expect((await wallets(other.householdId, otherAccount)).map((w) => w.currency)).toEqual(["EUR"]);
+    const { rows } = await db.owner.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM import_sessions.batch_added_wallets WHERE household_id = $1`,
+      [other.householdId],
+    );
+    expect(rows[0]!.n).toBe("0");
+  });
+
   it("IMP-16@main-flows FR 3: an empty main-currency wallet and an empty wallet of a closed account are still never removed by the wallet cleanup", async () => {
     const space = await newSpace();
     const rollback = createImportedAccountRollback(db.databases.for("accounts"), accountsServices);
@@ -721,5 +803,81 @@ describe("IMP-16@main-flows FR 3 (sec1792): records besides the import's own kee
     expect(res.json().rollback.counts.walletsRemoved).toBeUndefined();
     expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
     expect(await liveGbp(space.householdId, account)).toEqual(["-10"]);
+  });
+});
+
+describe("IMP-16@main-flows FR 3 (sec1809): the restore makes no wallet the cancelled batch did not record", () => {
+  it("IMP-16@main-flows FR 3, IMP-16@PoC FR 7: a multi-currency account whose GBP wallet the cancelled batch did not add (it existed) and the person removed — the restore leaves no GBP wallet without a record of the later batch", async () => {
+    const space = await newSpace();
+    // EUR, GBP and USD before any import: the first batch's GBP rows add nothing (no record).
+    const account = await createAccount(space, ["GBP", "USD"]);
+    const first = await parsedBatch(space, account, text(FILE_ROWS));
+    expect((await apply(space, first.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    expect(await addedRows(space.householdId, first.batchId)).toEqual([]);
+    const later = await parsedBatch(
+      space,
+      account,
+      text([
+        HEADER,
+        "18.03.2026;-7.50;GBP;92.50;Pub Test",
+        "19.03.2026;-2.25;GBP;90.25;Pub Test Two",
+        "21.03.2026;-3.00;EUR;87.25;Каса Тест Два",
+      ]),
+    );
+    expect((await apply(space, later.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    const res = await cancel(space, first.batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    const rollback = createImportedAccountRollback(db.databases.for("accounts"), accountsServices);
+    expect(
+      await rollback.removeImportedWallet(space.householdId, space.accountId, account, "GBP"),
+    ).toMatchObject({ kind: "removed" });
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "USD"]);
+    await work(space.householdId);
+    const now = (await wallets(space.householdId, account)).map((w) => w.currency);
+    const recorded = (await addedRows(space.householdId, later.batchId)).map((r) => r.currency);
+    // Every wallet the restore made is one the cancelled batch recorded, and is recorded under the later batch.
+    expect(now.filter((c) => c === "GBP" && !recorded.includes("GBP"))).toEqual([]);
+    expect(now).toEqual(["EUR", "USD"]);
+  });
+});
+
+describe("IMP-16@main-flows FR 3 (sec1809, round 2): the restore grows an account only by the currency the record names", () => {
+  it("IMP-16@main-flows FR 3, IMP-16@PoC FR 7: the cancelled batch added GBP to an EUR/USD account; the person removed the USD wallet too — the restore, refused for USD, leaves no wallet without a record of the later batch (neither USD nor GBP)", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, ["USD"]);
+    // A multi-currency account takes a new currency without a decision; the batch records the GBP wallet it made.
+    const first = await parsedBatch(
+      space,
+      account,
+      text([...FILE_ROWS, "20.03.2026;-4.00;USD;86.25;Shop Test"]),
+    );
+    expect((await apply(space, first.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    expect((await addedRows(space.householdId, first.batchId)).map((r) => r.currency)).toEqual(["GBP"]);
+    const later = await parsedBatch(
+      space,
+      account,
+      text([
+        HEADER,
+        "18.03.2026;-7.50;GBP;92.50;Pub Test",
+        "20.03.2026;-4.00;USD;86.25;Shop Test",
+        "21.03.2026;-3.00;EUR;87.25;Каса Тест Два",
+      ]),
+    );
+    expect((await apply(space, later.batchId)).statusCode).toBe(200);
+    await work(space.householdId);
+    expect((await cancel(space, first.batchId)).statusCode).toBe(200);
+    const rollback = createImportedAccountRollback(db.databases.for("accounts"), accountsServices);
+    for (const currency of ["GBP", "USD"])
+      expect(
+        await rollback.removeImportedWallet(space.householdId, space.accountId, account, currency),
+      ).toMatchObject({ kind: "removed" });
+    await work(space.householdId);
+    const now = (await wallets(space.householdId, account)).map((w) => w.currency);
+    const recorded = (await addedRows(space.householdId, later.batchId)).map((r) => r.currency);
+    expect(now.filter((c) => c !== "EUR" && !recorded.includes(c))).toEqual([]);
+    expect(now).not.toContain("USD");
   });
 });

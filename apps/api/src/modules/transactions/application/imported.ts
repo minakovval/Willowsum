@@ -560,7 +560,11 @@ export async function writeImport(
       let account = accounts.get(r.accountId.toLowerCase());
       if (!account) throw new ImportWriteRefused("account-not-found", at);
       let subaccount = subaccountFor(account, r.amount.currency);
-      if (subaccount === "currency_mismatch" && deps.wallets) {
+      // #1802 (sec1809): the restore of skipped rows makes only a wallet the rolled-back batch recorded (`addCurrencies`),
+      // never another currency of a multi-currency account — that one would have no record and outlive the cancel.
+      const mayGrow =
+        !input.restore || (decided.get(account.accountId.toLowerCase()) ?? []).includes(r.amount.currency);
+      if (subaccount === "currency_mismatch" && deps.wallets && mayGrow) {
         // IMP-02 FR 2: a wallet for the new currency, made when the batch is applied (before the money lock, step 5;
         // the account's own transaction: a currency it has already adds nothing, so a retry is safe). A single-currency
         // account, a closed one — the same refusal as without it.

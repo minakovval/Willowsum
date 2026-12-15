@@ -225,6 +225,10 @@ export function createImportSessionsWorkerQueue(
   restore?: {
     readonly keys: Pick<SpaceKeys, "openBytes">;
     readonly transactions: Pick<ImportedTransactions, "restore" | "rolledBackAmong">;
+    /** #1802: module accounts' wallets of an account, to make again a wallet the cancelled batch added. */
+    readonly accounts?: {
+      walletCurrencies(householdId: string, accountId: string): Promise<readonly string[] | null>;
+    };
     readonly now: () => number;
     readonly newId: () => string;
   },
@@ -251,6 +255,12 @@ export function createImportSessionsWorkerQueue(
             rolledBackAmong: (ids: readonly string[]) =>
               restore.transactions.rolledBackAmong(householdId, ids),
             plan: (deps, request) => planImport(deps, householdId, request),
+            ...(restore.accounts
+              ? {
+                  walletCurrencies: (accountId: string) =>
+                    restore.accounts!.walletCurrencies(householdId, accountId),
+                }
+              : {}),
             restore: (input, plan) => restore.transactions.restore(householdId, input, plan),
           }),
           deps: { newId: restore.newId, now: () => new Date(restore.now()) },
