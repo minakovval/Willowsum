@@ -8,7 +8,7 @@ import {
   type PostingAccount,
 } from "../domain/index.ts";
 import { transactionAuditValues, type HandOffDeps, type TransactionHandOff } from "./hand-off.ts";
-import type { NewStoredTransaction, StoredTransaction } from "./stored.ts";
+import { isTableOnly, type NewStoredTransaction, type StoredTransaction } from "./stored.ts";
 import { CARRIED_TO_POSTED, manualFieldList, type ManualField } from "./manual-fields.ts";
 
 /**
@@ -41,6 +41,9 @@ import { CARRIED_TO_POSTED, manualFieldList, type ManualField } from "./manual-f
 /** #654: at most this many applies of one space are in the write (one writing, the rest waiting for its locks). */
 export const IMPORT_WAITERS_MAX = 4;
 
+/** NFR-05@main-flows FR 1: the shape of a table row's fingerprint (the CHECK of 0024_sheet_fingerprint.sql). */
+const SHEET_FINGERPRINT = /^[A-Za-z0-9:_-]{8,200}$/;
+
 /** One row of a statement file to create as a transaction. */
 export interface ImportedRowInput {
   /** The batch file of module import-sessions. */
@@ -64,10 +67,31 @@ export interface ImportedRowInput {
   readonly valueDate?: string | null;
   /** IMP-02 FR 4: the bank's reference of the operation (masked by the caller); null — none. */
   readonly reference?: string | null;
+  /**
+   * NFR-05@main-flows FR 1 (0024_sheet_fingerprint.sql): the fingerprint of the table row this row stands for, a hash of
+   * letters, digits, `:`, `_`, `-` (8–200); kept apart from the bank's values. Null or absent — no table source.
+   */
+  readonly sheetFingerprint?: string | null;
   /** BUD-01 FR 4 (0019_bank_category.sql): the bank's own category as printed (masked by the caller); null — none. */
   readonly bankCategory?: string | null;
   /** BUD-01 FR 4: the merchant category code, four digits; null — none. */
   readonly mcc?: string | null;
+  /**
+   * BUD-01@main-flows FR 4, BUD-12@main-flows FR 1 (G6 part 2): the category of the space the user's own file names for the
+   * row; the row is not put into «До розбору» and `transactions.created` carries it, so module categorization sets it with
+   * the source «з файлу». Absent — none.
+   */
+  readonly fileCategoryId?: string;
+  /**
+   * BUD-12@main-flows FR 1 (G6 part 3): the row comes from the user's own table (a file with its category, subcategory or
+   * transfer column) — never put into «До розбору», with or without a category. Absent — a statement row.
+   */
+  readonly fromTable?: boolean;
+  /**
+   * IMP-03@main-flows FR 1–3 (G6 part 3, 0026_table_transfer.sql): the table marked the row as a transfer; module
+   * transfer-matching pairs it after the apply. Absent — not marked.
+   */
+  readonly tableTransfer?: boolean;
   /**
    * IMP-02 FR 5 (#698): the bank's fee included in `amount` — the fee charged, positive, in the amount's currency; the
    * journal event gets a separate fee leg (`bankFee`). Null or absent — none.
@@ -104,12 +128,41 @@ export interface ImportedRowInput {
    * `ImportCreated.unlinked`.
    */
   readonly ifUnlinked?: "write" | "skip";
+  /**
+   * IMP-04@main-flows FR 7, AC12 (0025_doubtful_pairs.sql): the transactions of the account this row is a doubtful pair
+   * with — a date beyond ±3 days, another amount, a refund, a transfer, several candidates. The row is written as a
+   * transaction of its own beside them and each pair is stored for the person's decision (at most `DOUBTFUL_PER_ROW`).
+   * A transaction that is hidden, merged, or not in the account when the row is written is not stored.
+   */
+  readonly doubtful?: readonly DoubtfulLink[];
+}
+
+/** The most doubtful pairs stored for one row. */
+export const DOUBTFUL_PER_ROW = 10;
+
+export const DOUBT_REASONS = ["date", "amount", "ambiguous", "refund", "transfer"] as const;
+export type DoubtReason = (typeof DOUBT_REASONS)[number];
+
+/** A transaction a new row is a doubtful pair with, and why. */
+export interface DoubtfulLink {
+  readonly with: string;
+  readonly reason: DoubtReason;
 }
 
 /** What `ImportPlanContext.create` did beyond writing each row once. */
 export interface ImportCreated {
   /** The rows (file, row) whose `mergeInto`, `replaces` or `reverts` was not made. */
   readonly unlinked: readonly { readonly fileId: string; readonly row: number }[];
+  /**
+   * IMP-04@main-flows FR 4 (#1798): the table rows not written because another row of the space already stands for
+   * their fingerprint — with that row (`of`) and its batch, so the caller reports a duplicate, never a written row.
+   */
+  readonly held: readonly {
+    readonly fileId: string;
+    readonly row: number;
+    readonly of: string;
+    readonly ofBatchId: string | null;
+  }[];
 }
 
 export type ImportWriteIssue =
@@ -206,6 +259,11 @@ export interface ImportWriteInput {
   /** The batch's files, in their order; a row of another file is refused. */
   readonly fileIds: readonly string[];
   /**
+   * IMP-02@main-flows FR 3, AC3 (G14 part 2): the currencies the person decided to add to an existing account («+ додати
+   * ще валюту»), by account id; a single-currency account takes a wallet only for a currency listed here.
+   */
+  readonly addCurrencies?: Readonly<Record<string, readonly string[]>>;
+  /**
    * IMP-16 FR 7 (`restoreImport`): the rows are written into a batch written before, after the rollback of the batch
    * they were skipped as duplicates of — no write record is made, the batch's earlier one is the proof it was written.
    */
@@ -250,6 +308,10 @@ export interface ImportedRow extends NewStoredTransaction {
   readonly rate: string | null;
   readonly valueDate: string | null;
   readonly reference: string | null;
+  /** NFR-05@main-flows FR 1: the fingerprint of the table row (0024); null — none. */
+  readonly sheetFingerprint: string | null;
+  /** IMP-03@main-flows FR 1–3 (0026_table_transfer.sql): the user's table marked the row as a transfer. */
+  readonly tableTransfer: boolean;
   /** BUD-01 FR 4 (0019_bank_category.sql): the bank's category and the merchant category code of the row. */
   readonly bankCategory: string | null;
   readonly mcc: string | null;
@@ -260,6 +322,17 @@ export interface ImportWriteTx {
   enterImport(householdId: string): Promise<boolean>;
   /** Step 1: the import lock of each account until the transaction ends. */
   lockImport(householdId: string, accountIds: readonly string[]): Promise<void>;
+  /**
+   * IMP-04@main-flows FR 4 (#1705, #1798): the space's lock of table fingerprints (the one an apply of «Порівняння з
+   * таблицею» takes) until the transaction ends; taken once by every write, right after the import lock and before any
+   * row's lock of any of its files.
+   */
+  lockFingerprints(householdId: string): Promise<void>;
+  /** IMP-04@main-flows FR 4: the row of the space (not rolled back) that already stands for the fingerprint, if any. */
+  fingerprintHolder(
+    householdId: string,
+    fingerprint: string,
+  ): Promise<{ readonly id: string; readonly batchId: string | null } | null>;
   /** Step 2: the counts of the batch's earlier write; null — not written. */
   written(householdId: string, batchId: string): Promise<ImportCounts | null>;
   /** IMP-16 FR 7: the batch is rolled back (its rollback record exists). */
@@ -271,6 +344,21 @@ export interface ImportWriteTx {
   lockAccounts(householdId: string, accountIds: readonly string[]): Promise<void>;
   /** The row unless the batch's file row is written already (then null). */
   insertImported(householdId: string, row: ImportedRow): Promise<StoredTransaction | null>;
+  /**
+   * IMP-04@main-flows AC12: stores the doubtful pair of the new row `newId` with `link.with` (one shown transaction of
+   * `accountId`, not merged; otherwise nothing is stored). The amount difference of an `amount` pair is read from the two
+   * rows (the second's minus the first's, in the order of their ids). True when stored.
+   */
+  insertDoubtful(
+    householdId: string,
+    pair: {
+      readonly newId: string;
+      readonly otherId: string;
+      readonly accountId: string;
+      readonly reason: DoubtReason;
+      readonly batchId: string;
+    },
+  ): Promise<boolean>;
   /** IMP-04 FR 5, FR 6: the other transaction of a link, locked until the transaction ends (as a merge locks it). */
   lock(householdId: string, id: string): Promise<StoredTransaction | null>;
   /** The transaction as it is now (read after its lock, in this transaction). */
@@ -286,7 +374,7 @@ export interface ImportWriteTx {
     at: Date,
   ): Promise<void>;
   enqueueHandOff(householdId: string, handOff: TransactionHandOff): Promise<void>;
-  publishCreated(householdId: string, transactionId: string): Promise<void>;
+  publishCreated(householdId: string, transactionId: string, fileCategoryId?: string): Promise<void>;
   /** FR 5 (#658): «Злито з імпортом» (`transactions.import-merged`) in the outbox, in this transaction. */
   publishImportMerged(
     householdId: string,
@@ -313,6 +401,8 @@ export interface ImportWriteDeps {
       actorAccountId: string,
       accountId: string,
       currencies: readonly string[],
+      /** IMP-02@main-flows FR 3 (G14 part 2): the currencies a single-currency account may take (the person's decision). */
+      added?: readonly string[],
     ): Promise<PostingAccount | null>;
   };
   readonly newId: () => string;
@@ -398,6 +488,11 @@ export async function writeImport(
     if (earlier) return { first: false, counts: earlier, created: 0, handOffs: [], merges: [] };
     if (await tx.voided(householdId, input.batchId, input.attemptId)) throw new ImportWriteVoided();
   }
+  // IMP-04@main-flows FR 4 (#1798): a table row's fingerprint is checked and written under the space's lock of
+  // fingerprints. One lock step for the whole write (all its files, a restore too), before any row's lock: the order of
+  // an apply of the comparison («Взяти»: fingerprints, then rows), so the two never wait for each other in a cycle, and
+  // two imports of one sheet at once never both insert. A rollback takes no fingerprint lock.
+  await tx.lockFingerprints(householdId);
   const readAccounts = async () => {
     const found = new Map<string, PostingAccount>();
     for (const accountId of accountIds) {
@@ -411,6 +506,9 @@ export async function writeImport(
   };
   const accounts = await readAccounts();
   const files = new Set(input.fileIds);
+  const decided = new Map(
+    Object.entries(input.addCurrencies ?? {}).map(([id, list]) => [id.toLowerCase(), list] as const),
+  );
   const handOffs: TransactionHandOff[] = [];
   // The wallet each (account, currency) of the rows went to: checked again under the money lock (step 5).
   const wallets = new Map<string, { accountId: string; currency: string; subaccountId: string }>();
@@ -433,7 +531,7 @@ export async function writeImport(
     }
   };
   const handOff = async (
-    action: "create" | "merge",
+    action: "create" | "merge" | "update",
     before: StoredTransaction | null,
     after: StoredTransaction,
   ) => {
@@ -449,6 +547,7 @@ export async function writeImport(
   };
   const create = async (rows: readonly ImportedRowInput[]): Promise<ImportCreated> => {
     const unlinked: { fileId: string; row: number }[] = [];
+    const heldRows: { fileId: string; row: number; of: string; ofBatchId: string | null }[] = [];
     await lockLinks(
       rows.flatMap((r) => {
         const id = r.mergeInto ?? r.replaces?.transactionId ?? r.reverts?.transactionId;
@@ -461,13 +560,21 @@ export async function writeImport(
       let account = accounts.get(r.accountId.toLowerCase());
       if (!account) throw new ImportWriteRefused("account-not-found", at);
       let subaccount = subaccountFor(account, r.amount.currency);
-      if (subaccount === "currency_mismatch" && deps.wallets) {
+      // #1802 (sec1809): the restore of skipped rows makes only a wallet the rolled-back batch recorded (`addCurrencies`),
+      // never another currency of a multi-currency account — that one would have no record and outlive the cancel.
+      const mayGrow =
+        !input.restore || (decided.get(account.accountId.toLowerCase()) ?? []).includes(r.amount.currency);
+      if (subaccount === "currency_mismatch" && deps.wallets && mayGrow) {
         // IMP-02 FR 2: a wallet for the new currency, made when the batch is applied (before the money lock, step 5;
         // the account's own transaction: a currency it has already adds nothing, so a retry is safe). A single-currency
         // account, a closed one — the same refusal as without it.
-        const grown = await deps.wallets.ensureWallets(householdId, input.actorId, account.accountId, [
-          r.amount.currency,
-        ]);
+        const grown = await deps.wallets.ensureWallets(
+          householdId,
+          input.actorId,
+          account.accountId,
+          [r.amount.currency],
+          decided.get(account.accountId.toLowerCase()) ?? [],
+        );
         if (grown !== null) {
           accounts.set(r.accountId.toLowerCase(), grown);
           account = grown;
@@ -508,6 +615,18 @@ export async function writeImport(
       const reference = importedText(r.reference ?? null, "reference");
       if (description === undefined || counterparty === undefined || reference === undefined)
         throw new ImportWriteRefused("text", at);
+      const sheetFingerprint = r.sheetFingerprint ?? null;
+      if (sheetFingerprint !== null && !SHEET_FINGERPRINT.test(sheetFingerprint))
+        throw new ImportWriteRefused("text", at);
+      // A table row whose fingerprint another row of the space stands for already (a concurrent import of the same
+      // sheet, committed first): not written twice.
+      if (sheetFingerprint !== null && r.mergeInto === undefined) {
+        const holder = await tx.fingerprintHolder(householdId, sheetFingerprint);
+        if (holder !== null) {
+          heldRows.push({ fileId: r.fileId, row: r.row, of: holder.id, ofBatchId: holder.batchId });
+          continue;
+        }
+      }
       // IMP-04 FR 5, FR 6: the other side of the link, locked above and checked as it is now (a change since the plan
       // read it, or a row another transaction holds out of order — no link: the row is written on its own, or not at
       // all, as the caller asked).
@@ -522,10 +641,15 @@ export async function writeImport(
           found.mergedInto === null &&
           found.transfer === null &&
           (r.mergeInto !== undefined
-            ? found.source === "manual" &&
+            ? (r.sheetFingerprint != null
+                ? // IMP-04@main-flows FR 6: a table row onto a statement transaction no table is merged into yet.
+                  found.source === "imported" &&
+                  found.statementSource !== false &&
+                  found.sheetFingerprint == null &&
+                  found.bankStatus === undefined
+                : (found.source === "manual" && found.split === null) || isTableOnly(found)) &&
               found.status === "posted" &&
               !found.hidden &&
-              found.split === null &&
               found.amount.equals(r.amount)
             : r.reverts !== undefined
               ? // IMP-01 FR 16: only a «в обробці» one, posted, still with the amount the plan compared.
@@ -545,13 +669,18 @@ export async function writeImport(
         }
       }
       // FR 5: the manual one merged into this row, which takes its note, tags and «До розбору» state.
-      const manual = other !== null && r.mergeInto !== undefined ? other : null;
+      const ontoStatement = other !== null && r.mergeInto !== undefined && r.sheetFingerprint != null;
+      const manual = other !== null && r.mergeInto !== undefined && !ontoStatement ? other : null;
+      // IMP-04@main-flows FR 6: the table's transaction a statement row is merged with — its values go on to the row
+      // (fingerprint, split, note, tags) and are given back by «Роз'єднати»; they are not changes by hand.
+      const table = manual !== null && isTableOnly(manual) ? manual : null;
       // IMP-01 FR 16: the «в обробці» one this «Невдала» row reverses.
       const reversed = other !== null && r.reverts !== undefined ? other : null;
       // BUD-12 EC 3: the pending row the user split and the bank posted with another amount — its split goes on to the
       // posted row, marked «потребує перегляду» (as a change of the amount of a split does, BUD-01 FR 6); the row is in
       // «До розбору» like every imported one.
-      const replaced = other !== null && manual === null && reversed === null ? other : null;
+      const replaced =
+        other !== null && manual === null && reversed === null && !ontoStatement ? other : null;
       // IMP-01 FR 16, NFR-05: a «в обробці» one replaced by its completed row was in the lists already — the person's
       // text, note, tags and «Одноразова витрата» go on to the posted row (the amount and date are the bank's).
       const processing = replaced?.bankStatus === "processing" ? replaced : null;
@@ -568,7 +697,7 @@ export async function writeImport(
       const byHand = new Set(
         replaced
           ? (replaced.manualFields ?? []).filter((f) => CARRIED_TO_POSTED.includes(f))
-          : manual
+          : manual && !table
             ? [
                 ...(manual.note !== null ? (["note"] as const) : []),
                 ...(manual.tagIds.length > 0 ? (["tags"] as const) : []),
@@ -599,8 +728,9 @@ export async function writeImport(
         status: reversed ? "pending" : "posted",
         source: "imported",
         hidden: reversed !== null,
-        split,
+        split: table?.split ?? split,
         transfer: null,
+        // IMP-04@main-flows FR 6: the row of a table merged onto a statement transaction is written as its hidden twin.
         mergedInto: null,
         // IMP-01 FR 16: a replaced «в обробці» one was in the lists already — its note, tags and «Одноразова витрата» go on.
         note: kept("note") ? replaced!.note : ((manual ?? processing)?.note ?? null),
@@ -625,7 +755,9 @@ export async function writeImport(
                   changedByHand &&
                   replaced.amount.equals(r.amount)
                 ? "confirmed"
-                : reviewOnCreate({ importedFromStatement: true }),
+                : reviewOnCreate({
+                    importedFromStatement: r.fileCategoryId === undefined && r.fromTable !== true,
+                  }),
         version: 1,
         importBatchId: input.batchId,
         importFileId: r.fileId,
@@ -636,6 +768,8 @@ export async function writeImport(
         rate,
         valueDate,
         reference,
+        sheetFingerprint: table?.sheetFingerprint ?? sheetFingerprint,
+        tableTransfer: r.tableTransfer === true,
         bankCategory: importedBankCategory(r.bankCategory ?? null),
         mcc: importedMcc(r.mcc ?? null),
         ...(fee !== null ? { bankFee: fee } : {}),
@@ -648,6 +782,18 @@ export async function writeImport(
       // Written already by this batch (the unique key): never twice.
       if (!row) continue;
       created += 1;
+      // IMP-04@main-flows AC12: the doubtful pairs of the new row, stored for the decision; written in this transaction.
+      for (const link of (r.doubtful ?? []).slice(0, DOUBTFUL_PER_ROW)) {
+        if (!DOUBT_REASONS.includes(link.reason) || link.with.toLowerCase() === row.id.toLowerCase())
+          continue;
+        await tx.insertDoubtful(householdId, {
+          newId: row.id,
+          otherId: link.with,
+          accountId: account.accountId,
+          reason: link.reason,
+          batchId: input.batchId,
+        });
+      }
       if (manual) {
         // FR 5: «Злиття» — the manual one hidden, merged into the bank's row; its own event reversed first, so the
         // operation never counts twice (the hand-offs run in order). «Роз'єднати» gives it back.
@@ -665,6 +811,36 @@ export async function writeImport(
           mergeVersion: after.version,
         });
         merges.push({ transactionId: row.id, duplicateId: manual.id, mergeVersion: after.version });
+      }
+      if (ontoStatement && other) {
+        // IMP-04@main-flows FR 6: the table's row is the hidden twin of the statement transaction, which stays and takes
+        // its fingerprint, split, note and tags (its own values are kept); no event of the twin is ever posted. The
+        // twin's category is carried by module categorization (`transactions.import-merged`).
+        const twin = await tx.update(householdId, {
+          ...row,
+          hidden: true,
+          mergedInto: other.id,
+          version: row.version + 1,
+        });
+        await handOff("create", null, twin);
+        const stays = await tx.update(householdId, {
+          ...other,
+          sheetFingerprint: r.sheetFingerprint!,
+          split: other.split ?? row.split,
+          note: other.note ?? row.note,
+          tagIds: [...new Set([...other.tagIds, ...row.tagIds])],
+          oneOff: other.oneOff || row.oneOff,
+          version: other.version + 1,
+        });
+        await handOff("update", other, stays);
+        await tx.publishImportMerged(householdId, {
+          transactionId: other.id,
+          duplicateId: row.id,
+          actorAccountId: input.actorId,
+          mergeVersion: twin.version,
+        });
+        merges.push({ transactionId: other.id, duplicateId: row.id, mergeVersion: twin.version });
+        continue;
       }
       // IMP-01 FR 16: a posted «в обробці» one has its journal event — it is merged (its event reversed) before the row's
       // own event, so the operation never counts twice; reversed by a «Невдала» row, its amount leaves the balance.
@@ -689,7 +865,7 @@ export async function writeImport(
         }
       }
       // The record of a reversal is never «Нова транзакція» (no category rules on it).
-      if (!reversed) await tx.publishCreated(householdId, row.id);
+      if (!reversed) await tx.publishCreated(householdId, row.id, r.fileCategoryId);
       await handOff("create", null, row);
       if (other && !manual && !posted) {
         // FR 6: «замінено» — the pending one merged into the posted row (hidden, kept for the batch's rollback).
@@ -702,7 +878,7 @@ export async function writeImport(
         await handOff("merge", other, after);
       }
     }
-    return { unlinked };
+    return { unlinked, held: heldRows };
   };
   const counts = await plan({
     candidates: tx.candidates,

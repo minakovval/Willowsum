@@ -44,7 +44,9 @@ IMP-02@PoC a) (хвиля 2, рядок 18 — серверна частина):
 початкового залишку, з датою відкриття рахунку) на кожну валюту, якої бракує, в одній транзакції цього модуля; рахунок
 журналу й запис аудиту — зі звичайною передачею (`currency-changed`, по одній на гаманець). Валюта, що вже є, нічого не
 додає (повторне застосування безпечне); інший вид, закритий чи чужий рахунок — `null`. Викликає модуль `transactions`
-під час запису партії (`writeImport`), до замка грошей рахунку.
+під час запису партії (`writeImport`), до замка грошей рахунку. IMP-02@main-flows п. 3, AC3 (G14 ч. 2): п'ятий параметр
+`added` — валюти, які людина вирішила додати («+ додати ще валюту»): однавалютний рахунок бере гаманець лише для валюти з
+цього списку (без нього — `null`, як раніше); багатовалютний — як раніше.
 FIN-12@PoC e) (хвиля 2, рядок 18b; #244 п. 7): у «Реквізити» — ставка й платіж кредиту і кредитний ліміт картки, що діють
 з дати зміни (AC10; умови й їхня історія — модуль `liabilities`).
 Далі: об'єднання рахунків (FIN-12 п. 12, AC8, граничний випадок 2) — після транзакцій з описами (модуль `transactions`,
@@ -146,6 +148,12 @@ maskedNumber } | null }` — для «Такий рахунок уже є: <ус
     → `{ changed, adjustment, balance }`; різниця нуль — `changed: false`, нічого не записано. Закритий — 409 `ACCOUNT_CLOSED`.
     Залишок читається так само, як у закритті (рядок 198, #409 п. 4): спершу передачі транзакцій рахунку в черзі
     (`PendingPostings`), далі під блокуванням грошей рахунку; не довести — 409 `ACCOUNT_POSTINGS_PENDING`, нічого не записано.
+  - `POST /v1/accounts/{accountId}/opening-balance` (`setOpeningBalanceOfAccount`, `household.data.write`, не для учасника з областю)
+    `{ balance: { amount, currency } }` — FIN-01@main-flows п. 2, AC1: залишок на сьогодні рахунку, створеного з файлу
+    (`POST /v1/accounts` з `fromFile: true` дає `source: import` і нульовий залишок). Одна подія «Початковий залишок» на
+    дату найранішої транзакції рахунку (сьогодні, якщо їх немає), на суму «залишок на сьогодні − сума транзакцій»; повторно —
+    та сама подія виправляється. Ручний рахунок — 400 (`accountId`: `not_from_file`). У відповіді рахунок; поле
+    `currencies[].balanceSet` — `false`, доки залишок не вказано («Вказати залишок»).
   - `DELETE /v1/accounts/{accountId}/balance-adjustments/{adjustmentId}` (`deleteBalanceAdjustment`) — видалення коригування
     (FIN-04 AC7): його сторно; змінене чи видалене раніше — 404. → `{ balance }`.
   - `PATCH /v1/accounts/{accountId}` (`updateAccount`, дозвіл `household.data.write`) `{ name?, kind? }` — «Налаштування»
@@ -205,6 +213,8 @@ includeInNetWorth? }` — «Показ»: зірочка «Обране» (FIN-0
     відповідає `transactions`, проводка в `src/main.ts`), — 409 `ACCOUNT_CURRENCY_HAS_TRANSACTIONS`; невідома валюта — 404.
     Рядок субрахунку видаляється, рахунок журналу лишається з нулем. → 200 рахунок.
     Нові маршрути: учасник з областю — 403 (дозвіл `household.data.write`, до обробника), рахунок іншого простору — 404, як неіснуючий.
+- `createFileAccountCreation(db, services)` → `FileAccountCreation.create(householdId, actorAccountId, {id, name, bank, currency, number})` (IMP-08@main-flows FR 8, G3 частина 1): створює рахунок «з файлу» (вид `current`, джерело `import`, без залишку) під id, який дав import-sessions; повторний виклик з тим самим id повертає `exists`, `invalid` / `duplicate` — відмова; країна установи `UA`; збій передачі (`hand-off`) лише логується (`accounts.hand_off_deferred`). `input.otherCurrencies` — рахунок з гаманцями (IMP-02@main-flows FR 1). `setOpeningBalance(householdId, actor, accountId, {amount, currency})` (G3 частина 2) — `setOpeningBalanceOfAccount` для рахунку джерела `import`: `set` | `postings-pending` | `not-found` | `closed` | `not-from-file` | `invalid`; повтор тієї самої суми нічого не змінює.
+- `createImportedAccountRollback(db, services)` → `ImportedAccountRollback` (IMP-16@main-flows FR 3, G4): `openingBalanceOf(householdId, accountId, currency)` → `read {amount|null}` | `not-found`; `restoreOpeningBalance(householdId, actor, accountId, {amount|null, currency})` — «виправляє» живу подію початкового залишку до попередньої суми (нуль — сторнує її; дата та сама); `removeImportedAccount(householdId, actor, accountId)` → `removed | already | kept | not-found | not-from-file | postings-pending` — закриває рахунок джерела `import` сьогодні й ставить `import_removed_at`; списки й пошук дублів такі рахунки пропускають; `removeImportedWallet(householdId, actor, accountId, currency)` → `removed | already | kept | not-found | postings-pending` (IMP-16@main-flows FR 3, #1782) — прибирає валюту (гаманець), яку додав імпорт, лише якщо в ній немає жодного живого запису: основна валюта, закритий рахунок, жива транзакція (`WalletUsage.live` не рахує відкочених), ненульовий залишок → `kept`; `walletsKept(householdId, wallets)` → ключі `accountId/CURRENCY` гаманців, які крок `removeImportedWallet` лишає з власних причин (основна валюта, закритий рахунок, коригування, ненульовий залишок; #1801) — та сама перевірка для діалогу, лише читання; `walletCurrencies(householdId, accountId)` → валюти рахунку або `null` (чужий простір).
 - `createAccountStatements(db, services)` → `AccountStatements.reconcile(householdId, { accountId, statementEnd,
 closingBalance })` — перерахунок тимчасового коригування випискою з кінцевим залишком (FIN-12 п. 15, AC15) для імпорту
   виписок: нова різниця = залишок банку − залишок без коригування на кінець виписки; нуль — коригування видалено
@@ -387,6 +397,8 @@ FIN-01 п. 4: файл `adapters/banks/nbu-banks.json` у репозиторії
 ## Власні таблиці
 
 Схема `accounts`; міграції — `adapters/db/migrations/NNNN_slug.sql`. Усі таблиці — під політикою простору.
+
+`accounts.import_removed_at` (`0012`, NULL) — рахунок прибрано скасуванням імпорту; старий код колонку ігнорує.
 
 | Таблиця                 | Що                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

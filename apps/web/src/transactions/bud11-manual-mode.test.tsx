@@ -155,7 +155,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("BUD-11@PoC FR 2: a manual expense through the one form «Нова транзакція»", () => {
-  it("BUD-11@PoC FR 2: «+ Додати → Транзакція» on «Бюджет» opens «Нова транзакція» with «Імпортувати виписку», which opens the import wizard; there is no other quick-add form", async () => {
+  it("BUD-11@PoC FR 2, BUD-11@main-flows FR 1: «+ Додати → Транзакція» on «Бюджет» opens «Нова транзакція» with «Імпортувати виписку», which opens the import wizard; there is no other quick-add form", async () => {
     renderAt("#/planning/budget", fakeApi(handlers({ status: 200, body: { similar: false } })).client);
     act(() => screen.getByRole("button", { name: "Додати" }).click());
     const menu = screen.getByRole("menu", { name: "Додати" });
@@ -164,7 +164,7 @@ describe("BUD-11@PoC FR 2: a manual expense through the one form «Нова тр
     expect(
       screen.getAllByRole("dialog").map((d) => d.getAttribute("aria-label") ?? d.textContent),
     ).toHaveLength(1);
-    const link = within(dialog()).getByRole("link", { name: "Імпортувати виписку" });
+    const link = within(dialog()).getByRole("link", { name: "Додати дані з файлів" });
     expect(link.getAttribute("href")).toBe(`#${IMPORT_WIZARD_PATH}`);
     act(() => link.click());
     expect(screen.queryByRole("dialog")).toBeNull();

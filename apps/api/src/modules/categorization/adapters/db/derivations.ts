@@ -9,7 +9,12 @@ import {
   type DerivationStatus,
   type StoredSuggestion,
 } from "../../application/index.ts";
-import type { HistoryCheck, SuggestionCondition, SuggestionKind } from "../../domain/index.ts";
+import type {
+  HistoryCheck,
+  SuggestionCondition,
+  SuggestionKind,
+  SuggestionTotal,
+} from "../../domain/index.ts";
 import { AUDIT_JOB, HISTORY_DERIVATION_JOB } from "../queue/job.ts";
 
 /**
@@ -42,6 +47,7 @@ interface SuggestionDbRow {
   exception_rows: number[];
   mcc_code: string | null;
   mcc_rows: number | null;
+  totals: SuggestionTotal[];
 }
 
 const RUN_COLUMNS = `id, batch_id, actor_account_id, status, row_count, processed, created_at, ended_at,
@@ -152,12 +158,12 @@ export function derivationsTx(q: HouseholdQueryRunner): DerivationsTx {
         await q.query(
           `INSERT INTO history_suggestions (household_id, derivation_id, ordinal, kind, conditions, category_id, matched,
                                             agreeing, since, tags, evidence_rows, exception_rows,
-                                            mcc_code, mcc_rows)
+                                            mcc_code, mcc_rows, totals)
            SELECT $1, $2, s.ordinal, s.kind, s.conditions, s.category_id, s.matched, s.agreeing, s.since, s.tags,
-                  s.evidence_rows, s.exception_rows, s.mcc_code, s.mcc_rows
+                  s.evidence_rows, s.exception_rows, s.mcc_code, s.mcc_rows, s.totals
              FROM jsonb_to_recordset($3::jsonb) AS s(ordinal int, kind text, conditions jsonb, category_id uuid,
                   matched int, agreeing int, since date, tags text[], evidence_rows int[], exception_rows int[],
-                  mcc_code text, mcc_rows int)`,
+                  mcc_code text, mcc_rows int, totals jsonb)`,
           [
             householdId,
             id,
@@ -175,6 +181,7 @@ export function derivationsTx(q: HouseholdQueryRunner): DerivationsTx {
                 exception_rows: s.exceptions,
                 mcc_code: s.mcc?.code ?? null,
                 mcc_rows: s.mcc?.rows ?? null,
+                totals: s.totals,
               })),
             ),
           ],
@@ -191,7 +198,7 @@ export function derivationsTx(q: HouseholdQueryRunner): DerivationsTx {
     async suggestions(householdId, derivationId) {
       const { rows } = await q.query<SuggestionDbRow>(
         `SELECT ordinal, kind, conditions, category_id, matched, agreeing, to_char(since, 'YYYY-MM-DD') AS since, tags,
-                evidence_rows, exception_rows, mcc_code, mcc_rows
+                evidence_rows, exception_rows, mcc_code, mcc_rows, totals
            FROM history_suggestions WHERE household_id = $1 AND derivation_id = $2 ORDER BY ordinal`,
         [householdId, derivationId],
       );
@@ -206,6 +213,7 @@ export function derivationsTx(q: HouseholdQueryRunner): DerivationsTx {
         tags: r.tags,
         rows: r.evidence_rows,
         exceptions: r.exception_rows,
+        totals: r.totals,
         mcc: r.mcc_code === null || r.mcc_rows === null ? null : { code: r.mcc_code, rows: r.mcc_rows },
       }));
     },

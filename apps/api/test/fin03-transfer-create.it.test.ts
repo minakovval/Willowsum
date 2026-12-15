@@ -21,7 +21,7 @@ import { createTransferMatchingServices } from "../src/modules/transfer-matching
 import { leakText } from "./leak-text.ts";
 
 /**
- * FIN-03@PoC FR 1, FR 28 (issue #437), through the real API on a real PostgreSQL: «Переказ між рахунками» of «Нова
+ * FIN-03@PoC FR 1, FR 29 (issue #437), through the real API on a real PostgreSQL: «Переказ між рахунками» of «Нова
  * транзакція» — a transfer between two own accounts in one request (`POST /v1/transactions/transfers`): both legs and
  * one journal event or nothing, in one currency and in two (the official rate of the date, FR 8), audited (FR 20),
  * the space's own (AC11) and never on a closed account; idempotent by the Idempotency-Key (ARC-07@PoC FR 4). Every
@@ -285,8 +285,8 @@ async function runWorker(householdId: string): Promise<void> {
   }
 }
 
-describe("FIN-03@PoC FR 1, FR 28: «Переказ між рахунками» — a transfer between two accounts in one action", () => {
-  it("FIN-03@PoC FR 28: 120 EUR from A to B — the debit and the credit as one transfer, one journal event, neither income nor expense", async () => {
+describe("FIN-03@PoC FR 1, FR 29: «Переказ між рахунками» — a transfer between two accounts in one action", () => {
+  it("FIN-03@PoC FR 29: 120 EUR from A to B — the debit and the credit as one transfer, one journal event, neither income nor expense", async () => {
     const { space, a, b } = await twoAccounts();
     const res = await transfer(space, body(a, b));
     expect(res.statusCode, res.body).toBe(201);
@@ -396,7 +396,7 @@ describe("FIN-03@PoC FR 1, FR 28: «Переказ між рахунками» �
     expect(await written(space.householdId)).toEqual(NOTHING);
   });
 
-  it("FIN-03@PoC FR 36 (server part): a manual transfer is never «Очікує» — with the states switched on a single transaction may be pending, but the transfer takes no status and both legs are posted at once, also at a rate 5 % off the official one (the form's warning is not tested here)", async () => {
+  it("FIN-03@PoC FR 37 (server part): a manual transfer is never «Очікує» — with the states switched on a single transaction may be pending, but the transfer takes no status and both legs are posted at once, also at a rate 5 % off the official one (the form's warning is not tested here)", async () => {
     const space = await newSpace();
     const eur = await createAccount(space, "2000.00");
     const uah = await createAccount(space, "0.00", "UAH");
@@ -444,7 +444,7 @@ describe("FIN-03@PoC FR 1, FR 28: «Переказ між рахунками» �
     expect([await balance(space, eur), await balance(space, uah)]).toEqual(["1900", "4600"]);
   });
 
-  it("FIN-03@PoC FR 28: the form's fields are checked — another currency, one account, a negative or zero amount, a future date; nothing is written", async () => {
+  it("FIN-03@PoC FR 29: the form's fields are checked — another currency, one account, a negative or zero amount, a future date; nothing is written", async () => {
     const { space, a, b } = await twoAccounts();
     const cases: [Record<string, unknown>, string, string][] = [
       [{ amount: { amount: "10.00", currency: "UAH" } }, "amount.currency", "currency_mismatch"],
@@ -465,7 +465,7 @@ describe("FIN-03@PoC FR 1, FR 28: «Переказ між рахунками» �
     expect([await balance(space, a), await balance(space, b)]).toEqual(["1000", "0"]);
   });
 
-  it("FIN-03@PoC FR 28 (#501 item 1): a transfer from an account to itself, one id in upper case, is refused same_account (400); nothing is written", async () => {
+  it("FIN-03@PoC FR 29 (#501 item 1): a transfer from an account to itself, one id in upper case, is refused same_account (400); nothing is written", async () => {
     const { space, a, b } = await twoAccounts();
     for (const [from, to] of [
       [a, a.toUpperCase()],
@@ -499,8 +499,8 @@ describe("FIN-03@PoC FR 1, FR 28: «Переказ між рахунками» �
   });
 });
 
-describe("FIN-03@PoC FR 1, FR 28: both legs or none", () => {
-  it("FIN-03@PoC FR 28: a failure while the credit is written leaves neither leg, no pair and no journal event", async () => {
+describe("FIN-03@PoC FR 1, FR 29: both legs or none", () => {
+  it("FIN-03@PoC FR 29: a failure while the credit is written leaves neither leg, no pair and no journal event", async () => {
     const { space, a, b } = await twoAccounts();
     await db.owner.query(
       `CREATE OR REPLACE FUNCTION transactions.fin03_fail_credit() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -554,7 +554,7 @@ describe("ARC-07@PoC FR 4: «Переказ між рахунками» is idemp
     expect([await balance(space, a), await balance(space, b)]).toEqual(["880", "120"]);
   });
 
-  it("FIN-03@PoC FR 28: a concurrent double submit with one Idempotency-Key makes one transfer", async () => {
+  it("FIN-03@PoC FR 29: a concurrent double submit with one Idempotency-Key makes one transfer", async () => {
     const { space, a, b } = await twoAccounts();
     const key = randomUUID();
     const results = await Promise.all([transfer(space, body(a, b), key), transfer(space, body(a, b), key)]);
@@ -568,7 +568,7 @@ describe("ARC-07@PoC FR 4: «Переказ між рахунками» is idemp
     expect([await balance(space, a), await balance(space, b)]).toEqual(["880", "120"]);
   });
 
-  it("FIN-03@PoC FR 28: two different transfers from one account at once both count — no lost update", async () => {
+  it("FIN-03@PoC FR 29: two different transfers from one account at once both count — no lost update", async () => {
     const { space, a, b } = await twoAccounts();
     const results = await Promise.all([transfer(space, body(a, b)), transfer(space, body(a, b))]);
     expect(results.map((r) => r.statusCode)).toEqual([201, 201]);

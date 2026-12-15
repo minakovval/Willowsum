@@ -100,8 +100,14 @@ const noGoals = () =>
 describe("Е-5 «Цілі»: the empty state, the templates", () => {
   it("BUD-05@PoC FR 1: the four templates are one row of one height and «Нова ціль» stands under them with a gap", async () => {
     renderAt("#/planning/goals", noGoals());
-    const list = await screen.findByRole("list", { name: "Шаблони цілі" });
+    const group = await screen.findByRole("group", { name: "Шаблони цілі" });
+    const list = within(group).getByRole("list");
     const tiles = within(list).getAllByRole("button");
+    // CMP-78@PoC v2 AC6: a group of buttons, no radio semantics, every tile a tab stop.
+    expect(within(group).queryByRole("radio")).toBeNull();
+    expect(tiles.every((b) => b.getAttribute("type") === "button" && !b.hasAttribute("aria-checked"))).toBe(
+      true,
+    );
     expect(tiles.map((b) => within(b).getByText(/./, { selector: "b" }).textContent)).toEqual([
       "Подорож",
       "Покупка",
@@ -123,7 +129,7 @@ describe("Е-5 «Цілі»: the empty state, the templates", () => {
 
   it("BUD-05@PoC FR 1: a template opens «Нова ціль» with that template and Escape returns focus to it", async () => {
     renderAt("#/planning/goals", noGoals());
-    const tile = within(await screen.findByRole("list", { name: "Шаблони цілі" })).getByRole("button", {
+    const tile = within(await screen.findByRole("group", { name: "Шаблони цілі" })).getByRole("button", {
       name: /Покупка/,
     });
     tile.focus();
@@ -165,12 +171,12 @@ describe("Е-5 «Цілі»: «Де лежать гроші», the hint", () => 
   it("BUD-05@PoC AC15: the top-up hint names the account, the mask follows the name, and the phrase never breaks off", () => {
     card(goal("account"));
     expect(screen.getByRole("note").textContent).toContain(
-      "Щоб поповнити ціль, переведіть гроші на BBVA Val ··5106 Додати переказ",
+      "Щоб поповнити ціль, додайте переказ на рахунок «BBVA Val ··5106». Додати переказ",
     );
     cleanup();
     card(goal("account"), new Map());
     const note = screen.getByRole("note").textContent ?? "";
-    expect(note).toContain("Щоб поповнити ціль, переведіть гроші на її рахунок Додати переказ");
+    expect(note).toContain("Щоб поповнити ціль, додайте переказ на її рахунок. Додати переказ");
     expect(note).not.toMatch(/\{|undefined|на рахунок\s*Додати/);
   });
 });

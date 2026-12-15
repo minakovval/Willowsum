@@ -5,6 +5,17 @@ import {
   ownCategoryTransactions,
   takeCategoryFilters,
 } from "./category-filter.ts";
+import type { ListCondition } from "../../../../platform/lists/list-engine.ts";
+import {
+  BASE_AMOUNT_SORT,
+  SHOWN_NAME_SORT,
+  baseAmountSort,
+  readShownMaps,
+  shownNameSort,
+  shownSearchCondition,
+  takeSearchFilters,
+  usesShownSort,
+} from "./shown-sort.ts";
 import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { rateCoversDate } from "../../../fx-rates/index.ts";
@@ -22,6 +33,7 @@ import {
   dismissDuplicate,
   dismissTransfer,
   markTransfer,
+  provenanceOf,
   mergeDuplicate,
   removeSplit,
   restoreTransaction,
@@ -31,6 +43,8 @@ import {
   splitCategoryKinds,
   unmarkTransfer,
   unmergeDuplicate,
+  applySheetDecisions,
+  type SheetDecision,
   updateTransaction,
   type DuplicateResult,
   type HandOffDeps,
@@ -607,6 +621,44 @@ export const getTransactionRoute = defineRoute({
   },
 });
 
+export const getTransactionProvenanceRoute = defineRoute({
+  module: MODULE,
+  method: "GET",
+  path: "/v1/transactions/{transactionId}/provenance",
+  operationId: "getTransactionProvenance",
+  summary:
+    "Where an imported transaction came from: the statement's external identifier, the table row's fingerprint, the date of the import and the fields changed by hand (NFR-05)",
+  access: { permission: "household.data.read", feature: FEATURE },
+  request: { params },
+  response: {
+    status: 200,
+    description: "The provenance; another space's transaction is not found",
+    schema: z.object({
+      origin: z.enum(["manual", "imported"]),
+      externalId: z.string().nullable(),
+      sheetFingerprint: z.string().nullable(),
+      sources: z.array(
+        z.discriminatedUnion("kind", [
+          z.object({ kind: z.literal("statement"), externalId: z.string() }),
+          z.object({ kind: z.literal("table"), fingerprint: z.string() }),
+        ]),
+      ),
+      importedAt: z.string().nullable(),
+      manualFields: z.array(z.string()),
+    }),
+  },
+  handler: async ({ params }, ctx) => {
+    refuseScoped(ctx);
+    transactionsServices(ctx);
+    const row = await ctx.inHousehold((q) =>
+      transactionsTx(q).provenance(ctx.principal.householdId, params.transactionId),
+    );
+    if (!row) throw new ApiProblem("NOT_FOUND");
+    const p = provenanceOf(row);
+    return { ...p, sources: [...p.sources], manualFields: [...p.manualFields] };
+  },
+});
+
 export const updateTransactionRoute = defineRoute({
   module: MODULE,
   method: "PATCH",
@@ -900,10 +952,16 @@ export const listTransactionsRoute = defineRoute({
   request: {
     query: z.object({
       ...transactionsList.query,
+      sort: transactionsList.query.sort.meta({
+        description:
+          "Sort keys `field` or `-field` (descending), separated by commas: `date`, `recordedAt`, `amount`, " +
+          "`counterparty`, and (FIN-03@PoC FR 13) `shownName` — the name the row shows — and `baseAmount` — the amount " +
+          "in the space's currency; a row with no rate goes last in both directions",
+      }),
       filter: transactionsList.query.filter.meta({
         description:
           "Filter `<field>.<operator>:<value>` (repeatable; all must hold): `accountId` eq/in, `date` gte/lte, `type` eq " +
-          "(in/out), `amount` gte/lte (without sign), `counterparty` eq/has, `search` has, `status` eq/in, `split` eq, " +
+          "(in/out), `amount` gte/lte (without sign), `counterparty` eq/has, `search` has (also in the shown name), `status` eq/in, `split` eq, " +
           "`hidden` eq, `transfer` eq, `tag` eq/in, `review` eq/in, `category` eq/in — FIN-03 FR 22 «Категорії»: the " +
           "exact categories (no others); an unsplit transaction by its own category, a split one by its parts; " +
           `more than ${CATEGORY_FILTER_MAX} transactions in all category filters of a request is 422 LIMIT_REACHED`,
@@ -936,21 +994,56 @@ export const listTransactionsRoute = defineRoute({
   },
   handler: async ({ query }, ctx) => {
     refuseScoped(ctx);
-    const { totals, reportingCurrency, oneOffEnabled, categoryTransactions, spentFromGoal, deps } =
-      transactionsServices(ctx);
+    const {
+      totals,
+      reportingCurrency,
+      oneOffEnabled,
+      categoryTransactions,
+      spentFromGoal,
+      deps,
+      merchantNames,
+      accountNames,
+    } = transactionsServices(ctx);
     // DAT-01@PoC v2 FR 14: «сьогодні» of the space (П-27), the day a rate's age is counted from.
     const today = await deps.today(ctx.principal.householdId);
     const oneOffOn = await oneOffEnabled(ctx.principal.householdId);
     // FIN-03 FR 22 «Категорії»: the own categories are module categorization's, read before this module's transaction.
-    const { rest, categories } = takeCategoryFilters(shownUnlessAsked(query.filter));
+    const { rest: afterCategory, categories } = takeCategoryFilters(shownUnlessAsked(query.filter));
+    // FIN-03@PoC FR 13: the search also looks in the shown name (`search.has` is taken out of the whitelisted filters).
+    const { rest, terms } = takeSearchFilters(afterCategory);
     const own = await ownCategoryTransactions(categoryTransactions, ctx.principal.householdId, categories);
+    const householdId = ctx.principal.householdId;
+    // Step 1 (own short transaction): what the shown name and the space-currency amount take from other modules.
+    const byName = terms.length > 0 || usesShownSort(query.sort, SHOWN_NAME_SORT);
+    const byAmount = usesShownSort(query.sort, BASE_AMOUNT_SORT);
+    const { shown, amountSort } = await ctx.inHousehold(async (q) => ({
+      shown: byName
+        ? await readShownMaps(q, householdId, { merchantNames, accountNames })
+        : { merchants: {}, accounts: {} },
+      amountSort: byAmount
+        ? await baseAmountSort(q, householdId, { totals, reportingCurrency, today })
+        : null,
+    }));
+    const searchCondition = shownSearchCondition(shown, terms);
     const { page, parts, transfers, merged, names } = await ctx.inHousehold(async (q) => {
-      const condition = await categoryCondition(q, ctx.principal.householdId, categories, own);
+      const categoryOnly = await categoryCondition(q, ctx.principal.householdId, categories, own);
+      const condition: ListCondition | null =
+        categoryOnly && searchCondition
+          ? (first) => {
+              const a = categoryOnly(first);
+              const b = searchCondition(first + a.params.length);
+              return { sql: `(${a.sql}) AND (${b.sql})`, params: [...a.params, ...b.params] };
+            }
+          : (categoryOnly ?? searchCondition);
       const page = await transactionsList.run(q, {
         ...query,
         filter: rest,
         sort: dateAndTime(query.sort),
         condition: condition ?? undefined,
+        derivedSorts: {
+          [SHOWN_NAME_SORT]: shownNameSort(shown),
+          ...(amountSort ? { [BASE_AMOUNT_SORT]: amountSort } : {}),
+        },
       });
       const split = page.items.filter((r) => r["splitMode"] !== null).map((r) => String(r["id"]));
       const transferIds = page.items
@@ -1622,10 +1715,103 @@ export const transferRateRoute = defineRoute({
   },
 });
 
+/** The most decisions one «Застосувати» of a re-imported table writes (the table plan's own ceiling is 10 000 rows). */
+export const SHEET_DECISIONS_MAX = 500;
+
+export const applySheetDecisionsRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/import/sheet-decisions",
+  operationId: "applyImportSheetDecisions",
+  summary:
+    "«Застосувати» of the re-import of a table: «Прибрати» hides an imported transaction the table no longer has, «Взяти» takes the table's value («З таблиці») or leaves it («Як є», «З банку»); every taken row gets the new fingerprint, so the next re-import does not show the change again — one transaction, all or nothing (IMP-04@main-flows FR 4, AC6–AC9; IMP-18@main-flows FR 3)",
+  access: { permission: "household.data.write", feature: "data.import" },
+  bodyLimitBytes: 256 * 1024,
+  problems: ["ACCOUNT_CLOSED", "TRANSACTION_IN_TRANSFER", "TRANSACTION_MERGED", "TRANSACTION_NOT_HIDEABLE"],
+  request: {
+    body: z
+      .object({
+        decisions: z
+          .array(
+            z.discriminatedUnion("kind", [
+              z.object({ kind: z.literal("remove"), transactionId: z.uuid() }).strict(),
+              z
+                .object({
+                  kind: z.literal("take"),
+                  transactionId: z.uuid(),
+                  fingerprint: z.string().regex(/^[A-Za-z0-9:_-]{8,200}$/),
+                  take: z.enum(["sheet", "as-is", "bank"]),
+                  date: isoDate.optional(),
+                  amount: moneyInput.optional(),
+                  description: optionalText(DESCRIPTION_MAX),
+                })
+                .strict(),
+            ]),
+          )
+          .max(SHEET_DECISIONS_MAX),
+      })
+      .strict(),
+  },
+  response: {
+    status: 200,
+    description: "How many decisions were written",
+    schema: z.object({ applied: z.number().int() }),
+  },
+  handler: async ({ body }, ctx) => {
+    refuseScoped(ctx);
+    const { deps, transfers } = transactionsServices(ctx);
+    if (deps.duplicates === null) throw new ApiProblem("INTERNAL");
+    const decisions: SheetDecision[] = body.decisions.map((d) =>
+      d.kind === "remove"
+        ? d
+        : {
+            kind: "take",
+            transactionId: d.transactionId,
+            fingerprint: d.fingerprint,
+            take: d.take,
+            date: d.date,
+            amount: d.amount ? Money.of(d.amount.amount, d.amount.currency) : undefined,
+            description: d.description,
+          },
+    );
+    // All or nothing: a refusal throws inside the transaction, which rolls every earlier decision back.
+    class Refused extends Error {
+      readonly result: Parameters<typeof outcome>[0];
+      constructor(result: Parameters<typeof outcome>[0]) {
+        super("refused");
+        this.result = result;
+      }
+    }
+    let done: { handOffs: readonly TransactionHandOff[]; applied: number };
+    try {
+      done = await ctx.inHousehold(async (q) => {
+        const result = await applySheetDecisions(
+          deps,
+          transactionsTx(q),
+          caller(ctx),
+          decisions,
+          transfers?.inRefundPair,
+        );
+        if (result.kind === "refused") throw new Refused(result.result);
+        return result;
+      });
+    } catch (e) {
+      if (e instanceof Refused) {
+        outcome(e.result);
+        throw new ApiProblem("INTERNAL");
+      }
+      throw e;
+    }
+    await handOffNow(ctx, deps, done.handOffs);
+    return { applied: done.applied };
+  },
+});
+
 export const transactionsRoutes = [
   createTransactionRoute,
   listTransactionsRoute,
   getTransactionRoute,
+  getTransactionProvenanceRoute,
   updateTransactionRoute,
   deleteTransactionRoute,
   restoreTransactionRoute,
@@ -1643,4 +1829,5 @@ export const transactionsRoutes = [
   mergeDuplicateRoute,
   unmergeDuplicateRoute,
   dismissDuplicateRoute,
+  applySheetDecisionsRoute,
 ];

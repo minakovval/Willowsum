@@ -8,7 +8,7 @@ import {
   type HistoryRow,
 } from "./index.ts";
 
-/** FIN-03@PoC FR 30, FR 31: the category hints of «Нова транзакція», pure rules. Synthetic names only. */
+/** FIN-03@PoC FR 31, FR 32: the category hints of «Нова транзакція», pure rules. Synthetic names only. */
 const all = () => true;
 const row = (
   merchant: string | null,
@@ -20,8 +20,8 @@ const row = (
   source,
 });
 
-describe("FIN-03@PoC FR 30: «як раніше» — the last category set by hand for the merchant", () => {
-  it("FIN-03@PoC FR 30: the newest row of the merchant set by hand decides; a rule's or the bank's category does not", () => {
+describe("FIN-03@PoC FR 31: «як раніше» — the last category set by hand for the merchant", () => {
+  it("FIN-03@PoC FR 31: the newest row of the merchant set by hand decides; a rule's or the bank's category does not", () => {
     const history = [
       row("Синт Маркет", "c-rule", "rule"),
       row("Інший Синт", "c-other"),
@@ -33,14 +33,14 @@ describe("FIN-03@PoC FR 30: «як раніше» — the last category set by h
     expect(lastManualCategory(history, "Невідомий", all)).toBeNull();
   });
 
-  it("FIN-03@PoC FR 30: a category that no longer fits (hidden, merged, another type) is skipped for an older one", () => {
+  it("FIN-03@PoC FR 31: a category that no longer fits (hidden, merged, another type) is skipped for an older one", () => {
     const history = [row("Синт Маркет", "c-hidden"), row("Синт Маркет", "c-ok")];
     expect(lastManualCategory(history, "Синт Маркет", (id) => id !== "c-hidden")).toBe("c-ok");
   });
 });
 
-describe("FIN-03@PoC FR 31: the first group of «Категорія»", () => {
-  it("FIN-03@PoC FR 31: «Часто для <мерчанта>» — the most used first, a tie to the most recent, at most 3", () => {
+describe("FIN-03@PoC FR 32: the first group of «Категорія»", () => {
+  it("FIN-03@PoC FR 32: «Часто для <мерчанта>» — the most used first, a tie to the most recent, at most 3", () => {
     const history = [
       row("Синт Маркет", "c-b", "rule"),
       row("Синт Маркет", "c-a"),
@@ -59,7 +59,7 @@ describe("FIN-03@PoC FR 31: the first group of «Категорія»", () => {
     });
   });
 
-  it("FIN-03@PoC FR 31: «Нещодавні» without a known counterparty — distinct, newest first, only those that fit", () => {
+  it("FIN-03@PoC FR 32: «Нещодавні» without a known counterparty — distinct, newest first, only those that fit", () => {
     const history = [
       row("А", "c-1"),
       row("Б", "c-1"),
@@ -77,7 +77,7 @@ describe("FIN-03@PoC FR 31: the first group of «Категорія»", () => {
     });
   });
 
-  it("FIN-03@PoC FR 31: a known merchant with nothing to show gives «Нещодавні» (an empty group is not shown)", () => {
+  it("FIN-03@PoC FR 32: a known merchant with nothing to show gives «Нещодавні» (an empty group is not shown)", () => {
     const history = [row("Інший Синт", "c-x")];
     expect(topCategories(history, "Синт Маркет", all)).toEqual({
       kind: "recent",

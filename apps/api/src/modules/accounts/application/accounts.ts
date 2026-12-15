@@ -201,6 +201,10 @@ export interface AccountsTx {
   groupOrder(householdId: string, kinds: readonly AccountKind[]): Promise<OrderedAccount[]>;
   /** The new positions of the accounts that move within their group. */
   setPositions(householdId: string, changes: readonly PositionChange[]): Promise<void>;
+  /** IMP-16@main-flows FR 3: whether «Скасувати імпорт» took the account away (it is closed and off the lists). */
+  importRemoved(householdId: string, accountId: string): Promise<boolean>;
+  /** IMP-16@main-flows FR 3: marks the closed account as taken away by «Скасувати імпорт»; idempotent. */
+  markImportRemoved(householdId: string, accountId: string): Promise<void>;
   /** «Закритий» with its date, or active again (FIN-12 FR 7–9). */
   setStatus(
     householdId: string,
@@ -232,6 +236,11 @@ export interface WalletUsage {
   /** The answering module, for the reader of the wiring. */
   readonly module: string;
   used(householdId: string, subaccountIds: readonly string[]): Promise<ReadonlySet<string>>;
+  /**
+   * IMP-16@main-flows FR 3: the same, without the transactions rolled back (their journal entries are reversed). Absent —
+   * the module cannot tell, and `used` counts.
+   */
+  live?(householdId: string, subaccountIds: readonly string[]): Promise<ReadonlySet<string>>;
 }
 
 /**
@@ -285,6 +294,7 @@ export interface AccountsDeps {
     | "reverse"
     | "liveEntries"
     | "latestOperationDate"
+    | "earliestOperationDate"
     | "hasLiveEntries"
     | "liveEntriesOn"
   >;
@@ -396,7 +406,12 @@ export async function createAccount(
   deps: AccountsDeps,
   tx: AccountsTx,
   caller: Caller,
-  input: NewAccountInput,
+  input: NewAccountInput & {
+    /** FIN-01@main-flows FR 2: the account is made for the transactions of a file — source `import`. */
+    readonly fromFile?: boolean | null | undefined;
+  },
+  /** IMP-08@main-flows FR 8 (G3): the id the account is made under, so a retry of the same step finds it. */
+  accountId?: string,
 ): Promise<CreateResult> {
   const checked = checkForm(input, await deps.today(caller.householdId));
   if ("issues" in checked) return { kind: "invalid", issues: checked.issues };
@@ -413,7 +428,7 @@ export async function createAccount(
   if (duplicate) return { kind: "duplicate", duplicate };
 
   const account: StoredAccount = {
-    id: deps.newId(),
+    id: accountId ?? deps.newId(),
     kind: draft.kind,
     name: draft.name,
     institutionName: draft.institution?.name ?? null,
@@ -430,7 +445,7 @@ export async function createAccount(
     openedOn: draft.openedOn,
     status: "active",
     closedOn: null,
-    source: "manual",
+    source: input.fromFile ? "import" : "manual",
     favourite: false,
     hidden: false,
     inNetWorth: true,
@@ -489,6 +504,22 @@ export async function createAccount(
   return { kind: "created", accountId: account.id, handOff, created: { account, subaccounts, owner } };
 }
 
+/**
+ * IMP-08@main-flows FR 8 (G3, module import-sessions' apply): the account the batch's «Створити рахунок» makes, under
+ * the id the batch derived for it, idempotent: an account with that id is the one an earlier try made (`exists`; its
+ * hand-off job is in the queue already), nothing more is written. Source `import`, the balance not given yet.
+ */
+export async function createFileAccount(
+  deps: AccountsDeps,
+  tx: AccountsTx,
+  caller: Caller,
+  input: NewAccountInput & { readonly id: string },
+): Promise<CreateResult | { readonly kind: "exists"; readonly accountId: string }> {
+  await tx.lockCreations(caller.householdId);
+  if (await tx.account(caller.householdId, input.id)) return { kind: "exists", accountId: input.id };
+  return createAccount(deps, tx, caller, { ...input, fromFile: true }, input.id);
+}
+
 /** An account as the API answers it: the number only by its last 4 characters (FIN-01 AC7). */
 export interface AccountView {
   readonly id: string;
@@ -517,6 +548,11 @@ export interface AccountView {
     readonly currency: string;
     readonly balance: Money;
     readonly balanceDate: string;
+    /**
+     * FIN-01@main-flows FR 2: false for an account created from a file whose balance is not given yet («Вказати
+     * залишок»: no «Початковий залишок» event); true for every other account.
+     */
+    readonly balanceSet: boolean;
     /**
      * IMP-17@PoC FR 4 (server part; the card's UI is not built yet): a statement was applied without updating the balance and the balance on its end still differs
      * from it: the statement's closing balance (the field of «Оновити залишок»), its end and the difference
@@ -598,6 +634,10 @@ export async function accountView(
       currency: s.currency,
       balance: shownBalance(account.kind, ledgerBalance),
       balanceDate: s.balanceDate,
+      balanceSet:
+        account.source === "manual" ||
+        (await deps.ledger.liveEntries(householdId, { module: "accounts", id: s.id }, "opening-balance"))
+          .length > 0,
       statement,
     });
     const adjustment = await liveAdjustment(deps, householdId, s);

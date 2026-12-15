@@ -2,6 +2,7 @@ import type { UserAnalysisColumn } from "./history.ts";
 import type { DetectedAccount } from "./detect.ts";
 import type { AccountBindingKind, AccountMatch } from "./account.ts";
 import type { StatementAnalysis } from "./analysis.ts";
+import type { FileAccounts } from "./file-accounts.ts";
 import type { CardDebt } from "./card-debt.ts";
 import { checkControls, type ControlCheck, type StatementBounds } from "./checks.ts";
 import { clarifications, type Clarification } from "./clarify.ts";
@@ -67,6 +68,11 @@ export interface AccountEvidence {
 
 export interface StatementChecks {
   readonly currency: string | null;
+  /**
+   * IMP-02@main-flows FR 1 (G14): every currency the file's rows and its figures print, sorted; the step «Рахунки» shows
+   * them. Absent in checks recorded before it (the step then has the one `currency`).
+   */
+  readonly currencies?: readonly string[];
   readonly figures: DeclaredFigures;
   readonly controls: readonly ControlCheck[];
   readonly bounds: StatementBounds;
@@ -86,6 +92,20 @@ export interface StatementChecks {
    * never a value); absent — none, or checks recorded before it.
    */
   readonly userColumns?: readonly UserAnalysisColumn[];
+  /**
+   * IMP-15@main-flows FR 1, FR 2 (G2 part 2): the accounts the file holds when it holds several (an account column,
+   * blocks, the wide format); absent — one account (the file's own), or checks recorded before it.
+   */
+  readonly accounts?: FileAccounts;
+  /**
+   * IMP-15@main-flows FR 8 (G2 part 3): the sheets of a workbook that are not accounts, with the reason the file's card
+   * shows: `continuation` — read as the continuation of an earlier sheet's table (sheets of years or months with the
+   * same columns), `no-transactions` — a summary or an empty sheet. Absent — no workbook, one sheet, or nothing skipped.
+   */
+  readonly sheets?: readonly {
+    readonly sheet: string;
+    readonly reason: "continuation" | "no-transactions";
+  }[];
 }
 
 export interface ReviewInput {
@@ -111,6 +131,14 @@ export interface ReviewInput {
   readonly profileSign?: boolean;
   /** `readCardDebt`'s outcome: `events` and `figures` are then its reading (inverted when the chain confirmed it). */
   readonly cardDebt?: CardDebt | null;
+  /**
+   * IMP-05@main-flows FR 4, AC 3, EC 1: the file is a user's table with its own analysis (a column of categories or of
+   * transfer marks read as the user's, an account column, blocks or the wide format), not a bank statement: «залишок не
+   * перевірявся» is a fact about a statement only, so a table has no such flag.
+   */
+  readonly userTable?: boolean;
+  /** IMP-15 FR 7: the cell of each wide event (`readFileAccounts().wideSources`); absent — an event's number is its file row. */
+  readonly sources?: ReadonlyMap<number, { readonly index: number; readonly column: number }> | null;
 }
 
 /** A cell a spreadsheet would run: «=…», «@…», or a function after a sign («+SUM(», «-cmd|»). Never run here. */
@@ -177,17 +205,21 @@ export function reviewStatement(input: ReviewInput): StatementChecks {
     for (const cell of rows[i]!) if (FORMULA.test(cell.trim())) formulas++;
   if (formulas > 0) add("formula-cells", { count: formulas });
   if ((input.hiddenSheets ?? 0) > 0) add("hidden-sheets", { count: input.hiddenSheets! });
-  if (controls.checks.find((c) => c.kind === "balance-equation")!.status === "not-checked")
+  if (
+    input.userTable !== true &&
+    controls.checks.find((c) => c.kind === "balance-equation")!.status === "not-checked"
+  )
     add("balance-not-checked");
   if (events.events.length === 0) add("no-transactions");
   return {
     currency: controls.currency,
+    currencies: fileCurrencies,
     figures,
     controls: controls.checks,
     bounds: controls.bounds,
     account,
     signs,
-    clarifications: clarifications(rows, analysis, events, controls.chainRows),
+    clarifications: clarifications(rows, analysis, events, controls.chainRows, input.sources ?? null),
     flags,
     cardDebt: input.cardDebt ?? null,
   };

@@ -66,7 +66,11 @@ interface Space {
   readonly accountId: string;
   readonly householdId: string;
   readonly account: string;
+  /** The space's own client address: the upload limit (NFR-14 FR 5, 30 a minute per address) counts per space, not per file. */
+  readonly ip: string;
 }
+
+let ips = 0;
 
 async function newSpace(currency: string, kind: "current" | "loan" = "current"): Promise<Space> {
   const accountId = randomUUID();
@@ -83,13 +87,14 @@ async function newSpace(currency: string, kind: "current" | "loan" = "current"):
     { module: "accounts", id: sub.subaccountId },
     { type: "asset", currency, id: sub.ledgerAccountId },
   );
-  return { accountId, householdId, account };
+  return { accountId, householdId, account, ip: `198.51.100.${(++ips % 250) + 1}` };
 }
 
 function call(space: Space, method: "GET" | "POST" | "PUT", url: string, body?: unknown, scoped = false) {
   return app.inject({
     method,
     url,
+    remoteAddress: space.ip,
     headers: {
       origin: WEB,
       ...principalHeader({
@@ -120,6 +125,7 @@ async function applied(
   const uploaded = await app.inject({
     method: "POST",
     url: `/v1/import/batches/${batchId}/files`,
+    remoteAddress: space.ip,
     headers: {
       origin: WEB,
       ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
@@ -767,6 +773,35 @@ describe("IMP-01@PoC FR 17: the bank's interest operations of a loan statement",
     ]);
     expect(await categorized(space, "Нараховані відсотки за кредитом", "2026-03-13")).toMatchObject({
       categoryId: null,
+    });
+  });
+});
+// Append at the end of the file. Kills the mutant: in
+// apps/api/src/modules/categorization/adapters/db/store.ts, `manualAmong`,
+// `source IN ('manual', 'file')` -> `source = 'manual'`.
+
+describe("BUD-01@main-flows FR 2 (G6): «як раніше» takes a category «з файлу»", () => {
+  it("BUD-01@main-flows FR 2, AC3: the merchant's last category «з файлу» is used «як раніше» for its next imported transaction, over the bank's category", async () => {
+    const space = await newSpace("UAH");
+    await importedMore(space, [["13.03.2026 10:00:00", "Silpo 1234", "", "", "-50,00"]]);
+    const first = await categorized(space, "Silpo 1234", "2026-03-13");
+    const cafes = await categoryId(space, "Кафе і ресторани");
+    // As the import of a table with a category column writes it (G6 part 2).
+    await db.owner.query(
+      `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+       VALUES ($1, $2, $3, 'file')
+       ON CONFLICT (household_id, transaction_id)
+       DO UPDATE SET category_id = $3, source = 'file', version = transaction_categories.version + 1`,
+      [space.householdId, first.id, cafes],
+    );
+    await importedMore(space, [["20.03.2026 10:00:00", "Silpo 1234", "", "Супермаркети", "-70,00"]]);
+    expect(await categorized(space, "Silpo 1234", "2026-03-20")).toMatchObject({
+      categoryId: cafes,
+      source: "merchant",
+    });
+    expect(await categorized(space, "Silpo 1234", "2026-03-13")).toMatchObject({
+      categoryId: cafes,
+      source: "file",
     });
   });
 });

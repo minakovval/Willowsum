@@ -625,7 +625,7 @@ describe("sec767: «Застосувати до наявних» never leaves th
     expect(got.suggestions[0]!.existing).toBe(2);
     const body = { suggestions: selectedOf(got) };
     const matches = await call(space, "POST", `/v1/category-rule-derivations/${derivationId}/matches`, body);
-    expect(matches.json()).toEqual({ count: 2, transfers: 0, truncated: false });
+    expect(matches.json()).toEqual({ count: 2, withoutCategory: 2, transfers: 0, truncated: false });
 
     const res = await accept(space, derivationId, { ...body, apply: true });
     expect(res.statusCode, res.body).toBe(201);
@@ -681,6 +681,7 @@ describe("sec767: «Застосувати до наявних» never leaves th
           transactionIds: [shown!, hiddenLater!, foreign],
           rules: [record, record, record],
           transfers: 0,
+          withoutCategory: 0,
           truncated: false,
         },
         runId,
@@ -751,6 +752,7 @@ describe("sec767: an accepted rule deleted before its part of the run", () => {
             { ruleId: ruleB, categoryId: pharmacy, tagRuleId: ruleB, tags: ["сек767"] },
           ],
           transfers: 0,
+          withoutCategory: 0,
           truncated: false,
         },
         runId,
@@ -771,7 +773,7 @@ describe("sec767: an accepted rule deleted before its part of the run", () => {
 });
 
 describe("sec767: «Відмінити» of an acceptance's run", () => {
-  it("sec767: gives back exactly what was there — an earlier rule's category, no category, the tags — except what changed since; each change has its audit entry; a second «Відмінити» does nothing", async () => {
+  it("sec767: gives back exactly what was there — no category, the tags (a category from an earlier rule is not changed by the acceptance, BUD-21@main-flows FR 12) — except what changed since; each change has its audit entry; a second «Відмінити» does nothing", async () => {
     const space = await newSpace();
     const { derivationId } = await confirmed(
       space,
@@ -805,11 +807,12 @@ describe("sec767: «Відмінити» of an acceptance's run", () => {
     });
     expect(res.statusCode, res.body).toBe(201);
     const run = res.json().run;
-    expect(run).toMatchObject({ count: 4, changed: 4 });
-    expect((await categoryOf(space, spotify)).rule?.id).not.toBe(earlier);
+    // BUD-21@main-flows FR 12: «SPOTIFY» has a category from an earlier rule — the acceptance does not change it.
+    expect(run).toMatchObject({ count: 3, changed: 3 });
+    expect((await categoryOf(space, spotify)).rule?.id).toBe(earlier);
     expect(await tagsOf(space, netflix)).toEqual(["родина"]);
     await runWorker(space.householdId);
-    expect((await categoryAudits(space.householdId)).length - auditsBefore).toBe(4);
+    expect((await categoryAudits(space.householdId)).length - auditsBefore).toBe(3);
 
     // Changed by hand since the run: «Відмінити» leaves it.
     const set = await call(space, "PUT", `/v1/transactions/${silpo[1]}/category`, { categoryId: home });
@@ -824,14 +827,14 @@ describe("sec767: «Відмінити» of an acceptance's run", () => {
     const report = (await call(space, "GET", `/v1/category-rule-runs/${run.id}`)).json();
     expect(report).toMatchObject({
       status: "undone",
-      undo: { available: false, restored: 3, notRestored: 1 },
+      undo: { available: false, restored: 2, notRestored: 1 },
     });
     expect(await categoryOf(space, spotify)).toEqual(before.spotify);
     expect(await categoryOf(space, netflix)).toEqual(before.netflix);
     expect(await categoryOf(space, silpo[0]!)).toEqual(before.silpo);
     expect(await categoryOf(space, silpo[1]!)).toMatchObject({ categoryId: home, source: "manual" });
     expect(await tagsOf(space, netflix)).toEqual([]);
-    expect((await categoryAudits(space.householdId)).length - auditsApplied).toBe(3);
+    expect((await categoryAudits(space.householdId)).length - auditsApplied).toBe(2);
     const again = await call(space, "POST", url, {});
     expect(again.statusCode).toBe(409);
     expect(again.json().code).toBe("RULE_RUN_UNDONE");
@@ -988,7 +991,14 @@ describe("sec767: the space's erasure (NFR-12 FR 3)", () => {
       ...times(5, { description: "SILPO", category: "Продукти" }),
       ...times(5, { description: "EPICENTR", category: "Дім" }),
     ]);
-    const tables = ["history_rejections", "rule_runs", "rule_run_items", "rules", "history_suggestions"];
+    const tables = [
+      "history_rejections",
+      "history_acceptances",
+      "rule_runs",
+      "rule_run_items",
+      "rules",
+      "history_suggestions",
+    ];
     const left = async (householdId: string) => {
       const out: Record<string, number> = {};
       for (const table of tables) {
@@ -1018,11 +1028,19 @@ describe("sec767: the space's erasure (NFR-12 FR 3)", () => {
       );
       expect(reject.json()).toEqual({ rejected: true });
     }
-    const full = { history_rejections: 1, rule_runs: 1, rule_run_items: 1, rules: 1, history_suggestions: 2 };
+    const full = {
+      history_rejections: 1,
+      history_acceptances: 1,
+      rule_runs: 1,
+      rule_run_items: 1,
+      rules: 1,
+      history_suggestions: 2,
+    };
     expect(await left(space.householdId)).toEqual(full);
     await createCategorizationErasure(db.databases.for("categorization")).eraseHousehold(space.householdId);
     expect(await left(space.householdId)).toEqual({
       history_rejections: 0,
+      history_acceptances: 0,
       rule_runs: 0,
       rule_run_items: 0,
       rules: 0,

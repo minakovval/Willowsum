@@ -133,7 +133,7 @@ beforeEach(() => off.clear());
 afterEach(() => vi.restoreAllMocks());
 
 describe("FIN-01@PoC FR 1, FR 7: an account is created with one ledger event «Початковий залишок»", () => {
-  it("FIN-01@PoC AC1: type, institution, country, currency and balance on a date: one opening event, the balance as entered, the Owner at 100 % (FLW-17@PoC FR 2, AC2)", async () => {
+  it("FLW-17@main-flows FR 1, FIN-01@PoC AC1: type, institution, country, currency and balance on a date: one opening event, the balance as entered, the Owner at 100 % (FLW-17@PoC FR 2, AC2)", async () => {
     const space = await newSpace();
     const res = await create(space, current);
     expect(res.statusCode).toBe(201);
@@ -220,6 +220,7 @@ describe("#210 follow-up: a balance dated past the П-27 (6) margin never makes 
         balance: { amount: "1000", currency: "EUR" },
         balanceDate: "2026-10-17",
         statement: null,
+        balanceSet: true,
       },
     ]);
   });
@@ -259,12 +260,14 @@ describe("#290 item 7: a currency code of more than 3 letters (a crypto-asset) g
         balance: { amount: "250.123456", currency: "USDT" },
         balanceDate: "2026-10-01",
         statement: null,
+        balanceSet: true,
       },
       {
         currency: "BTC",
         balance: { amount: "0.0125", currency: "BTC" },
         balanceDate: "2026-10-02",
         statement: null,
+        balanceSet: true,
       },
     ]);
     expect((await openingEntries(space.householdId)).map((e) => e.event_type)).toEqual([
@@ -477,12 +480,14 @@ describe("FIN-01@PoC FR 12: a multi-currency current account has a subaccount pe
         balance: { amount: "1000", currency: "EUR" },
         balanceDate: "2026-10-01",
         statement: null,
+        balanceSet: true,
       },
       {
         currency: "UAH",
         balance: { amount: "4300", currency: "UAH" },
         balanceDate: "2026-10-02",
         statement: null,
+        balanceSet: true,
       },
     ]);
     expect(await count("accounts.subaccounts", space.householdId)).toBe(2);

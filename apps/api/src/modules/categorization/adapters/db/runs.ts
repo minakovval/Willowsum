@@ -170,6 +170,7 @@ export function runsTx(q: HouseholdQueryRunner): RunsTx {
         `SELECT count(*) FILTER (WHERE result <> 'pending')::int AS processed,
                 count(*) FILTER (WHERE category_changed OR tags_changed)::int AS changed,
                 count(*) FILTER (WHERE result = 'manual')::int AS manual,
+                count(*) FILTER (WHERE result = 'file')::int AS file,
                 count(*) FILTER (WHERE result = 'unchanged' AND NOT tags_changed)::int AS unchanged,
                 count(*) FILTER (WHERE result = 'unavailable')::int AS unavailable,
                 count(*) FILTER (WHERE undo_result = 'pending')::int AS "undoPending",

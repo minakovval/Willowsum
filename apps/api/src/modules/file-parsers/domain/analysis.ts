@@ -56,6 +56,9 @@ export const ROLES = [
   // BUD-01@PoC FR 4 (AC1, AC9–AC11): the bank's own category and the merchant category code of the operation.
   "bank-category",
   "mcc",
+  // IMP-06@main-flows FR 1, IMP-15@main-flows FR 1: the column that names the account of a row. Never given by the
+  // engine's header words (the accounts' detection finds such a column on its own); the recipe or the person sets it.
+  "account",
   "ignore",
 ] as const;
 export type Role = (typeof ROLES)[number];
@@ -454,6 +457,7 @@ const HEADER_WORDS: Readonly<Record<Exclude<Role, "ignore">, readonly string[]>>
   // and stays a text column; the user can give the role to any column by hand.
   "bank-category": ["категорія банку", "категорія операції", "bank category", "transaction category"],
   mcc: ["mcc", "mcc код", "mcc code", "merchant category code"],
+  account: [],
 };
 
 /**
@@ -511,6 +515,7 @@ const EXPECTS: Readonly<Record<Role, readonly Kind[]>> = {
   status: ["text"],
   "bank-category": ["text"],
   mcc: ["number", "text"],
+  account: ["text"],
   ignore: ["date", "number", "currency", "text", "empty"],
 };
 

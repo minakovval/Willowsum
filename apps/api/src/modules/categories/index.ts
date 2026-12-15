@@ -11,8 +11,16 @@ import {
 } from "./adapters/index.ts";
 import {
   confirmHistoryLabels,
+  createFileCategory,
   ensureTree,
+  type FileCategoryInput,
+  type FileCategoryMatches,
+  matchFileCategories,
+  type FileCategoryResult,
   planHistoryLabels,
+  removeImportedCategories,
+  type ImportedCategoriesResult,
+  type ImportedCategory,
   transactionCount,
   type CategoryUsage,
   type TransactionCounts,
@@ -166,6 +174,123 @@ export interface HistoryLabels {
     counts: readonly FileLabelCount[],
     choices: readonly LabelChoice[],
   ): Promise<LabelsResult<{ readonly resolved: readonly ResolvedLabel[] }>>;
+}
+
+/**
+ * IMP-08@main-flows FR 9, FR 10 (G3 part 3): «Створити категорію» of a batch, made when the batch is applied (module
+ * import-sessions; wired in src/main.ts). Idempotent by the id the batch derives. One space per call; never changes a
+ * category that exists.
+ */
+export interface FileCategoryCreation {
+  create(householdId: string, actorAccountId: string, input: FileCategoryInput): Promise<FileCategoryResult>;
+  /** Whether `groupId` is a group of the space that a category can be made in (not a service group); for the decision. */
+  groupUsable(householdId: string, groupId: string): Promise<boolean>;
+  /**
+   * IMP-08@main-flows FR 11 (G15 part 1): the categories of the space the labels of a file match (the history import's
+   * rules), and the names of `ids` (those a decision maps to). Read only; one space per call.
+   */
+  match(householdId: string, labels: readonly string[], ids: readonly string[]): Promise<FileCategoryMatches>;
+}
+
+export type {
+  FileCategoryGroup,
+  FileCategoryInput,
+  FileCategoryMatch,
+  FileCategoryMatches,
+  FileCategoryNamed,
+  FileCategoryResult,
+} from "./application/index.ts";
+
+export function createFileCategoryCreation(options: {
+  readonly db: ModuleDatabase;
+  readonly audit: Pick<AuditLog, "record">;
+  readonly newId: () => string;
+  readonly clock?: { now(): number };
+}): FileCategoryCreation {
+  const clock = options.clock ?? systemClock;
+  const deps = { audit: categoriesAudit(options.audit), newId: options.newId, now: () => clock.now() };
+  return {
+    async groupUsable(householdId, groupId) {
+      await options.db.inHousehold(householdId, (q) => ensureTree(deps, categoriesTx(q), householdId));
+      const group = await options.db.inHousehold(householdId, (q) =>
+        categoriesTx(q).group(householdId, groupId),
+      );
+      return group !== null && group !== undefined && group.kind !== "service";
+    },
+    async match(householdId, labels, ids) {
+      await options.db.inHousehold(householdId, (q) => ensureTree(deps, categoriesTx(q), householdId));
+      return options.db.inHousehold(householdId, (q) =>
+        matchFileCategories(categoriesTx(q), householdId, labels, ids),
+      );
+    },
+    async create(householdId, actorAccountId, input) {
+      await options.db.inHousehold(householdId, (q) => ensureTree(deps, categoriesTx(q), householdId));
+      return options.db.inHousehold(householdId, (q) =>
+        createFileCategory(deps, categoriesTx(q), { householdId, accountId: actorAccountId }, input),
+      );
+    },
+  };
+}
+
+export type {
+  CategoryKeepReason,
+  ImportedCategoriesResult,
+  ImportedCategory,
+  ImportedCategoryOutcome,
+  ImportedGroupOutcome,
+} from "./application/index.ts";
+
+/**
+ * IMP-16@main-flows FR 3 (G4): the categories (and groups) an import made, removed by «Скасувати імпорт» when nothing holds
+ * them. `plan` is read only (the dialog: `ignoring` — the transactions the rollback is about to take, lower-case ids);
+ * `remove` removes what nothing holds and returns what stays with the reason. Idempotent; one space per call.
+ */
+export interface ImportedCategoryRemoval {
+  plan(
+    householdId: string,
+    items: readonly ImportedCategory[],
+    ignoring: ReadonlySet<string>,
+  ): Promise<ImportedCategoriesResult>;
+  remove(
+    householdId: string,
+    actorAccountId: string,
+    items: readonly ImportedCategory[],
+  ): Promise<ImportedCategoriesResult>;
+}
+
+export function createImportedCategoryRemoval(options: {
+  readonly db: ModuleDatabase;
+  readonly audit: Pick<AuditLog, "record">;
+  readonly newId: () => string;
+  readonly clock?: { now(): number };
+  readonly usage: readonly CategoryUsage[];
+}): ImportedCategoryRemoval {
+  const clock = options.clock ?? systemClock;
+  const deps = { audit: categoriesAudit(options.audit), newId: options.newId, now: () => clock.now() };
+  return {
+    plan: (householdId, items, ignoring) =>
+      options.db.inHousehold(householdId, (q) =>
+        removeImportedCategories(
+          deps,
+          options.usage,
+          categoriesTx(q),
+          { householdId, accountId: householdId },
+          items,
+          { dryRun: true, ignoring },
+        ),
+      ),
+    remove: (householdId, actorAccountId, items) =>
+      options.db.inHousehold(householdId, (q) =>
+        removeImportedCategories(
+          deps,
+          options.usage,
+          categoriesTx(q),
+          { householdId, accountId: actorAccountId },
+          items,
+          { dryRun: false },
+        ),
+      ),
+  };
 }
 
 export function createHistoryLabels(options: {

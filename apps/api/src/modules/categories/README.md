@@ -91,6 +91,11 @@ FLW-34@PoC лише читає дерево («типові групи без с
 "adjustment")`. Записує системне дерево, якщо його ще немає. `holding(householdId, id, run)` — `run` з категорією (або
   null) під `FOR SHARE` рядка в транзакції модуля: видалення чи об'єднання категорії чекає, доки `run` не завершиться (запис
   комісії переказу в transactions; `run` не викликає categories).
+- `createFileCategoryCreation({ db, audit, newId, clock? })` → `FileCategoryCreation` (IMP-08@main-flows FR 9, FR 10; G3 частина 3) — для
+  `import-sessions` (apply): `create(householdId, actorAccountId, { id, name, group })` під блокуванням дерева створює категорію (і нову групу з наданим id) під id,
+  який дає партія: наявний id → `exists` (не змінюється), назва зайнята → `duplicate`, службова чи чужа група → `invalid`; `groupUsable(householdId, groupId)` — чи група
+  цього простору, не службова. Шлюз `categories.tree` перевіряє виклик (import-sessions).
+  `match(householdId, labels, ids)` (G15 частина 1, IMP-08@main-flows FR 9, FR 11, AC35, AC39, AC40) — лише читає: для кожної мітки файлу — `same` (одна наявна категорія з тією самою назвою без регістру, діакритики й зайвих пробілів — `labelKey`, правила BUD-21@PoC п. 7), `similar` (кілька однакових назв або схожа назва того самого типу — `similarCategories`; перша за назвою, потім за id) чи `none`; `transfer` — збіг із службовою «Переказ»; `named` — категорії простору за переданими id (для рішення «зіставити»); `spaceCategories` — число неслужбових категорій простору. Службові й вилучені не беруть участі.
 - `createHistoryLabels({ db, audit, newId, clock? })` → `HistoryLabels` (BUD-21@PoC п. 7, 8, 25, EC 1–5, 12; хвиля 2,
   рядок 234) — для `import-sessions` (файл історії): `plan(householdId, counts, choices)` — мітки файлу (як надруковано, зі
   знаками рядків) проти дерева простору, нічого не пише; `confirm({ householdId, actorId }, batchId, counts, choices)` —
@@ -119,6 +124,8 @@ labelMappings }`
 Запис ліміту чи клітинки, збережений бюджетом між цими комітами, прибирає `sweepBudgetEntries` після коміту (запис
 бюджету бере блокування бюджету, тож той, що чекав, теж прибирається). Лишається вузьке вікно: запис, що прочитав
 категорію в довіднику до коміту видалення, а блокування бюджету взяв лише після прибирання (follow-up).
+
+- `createImportedCategoryRemoval({ db, audit, newId, clock?, usage })` → `ImportedCategoryRemoval` (IMP-16@main-flows FR 3, G4): `plan(householdId, items, ignoring)` (без запису: `removed | gone | kept` з причинами `transactions | rule | recurring | budget | merged | system`, групи) і `remove(householdId, actor, items)` — видаляє створені партією категорії, які ніде не вжито (`usage` — модулі, що тримають id категорії; `ignoring` — транзакції, що відкочуються), і порожні групи, створені партією; запис аудиту `delete`; повтор безпечний.
 
 ## Залежності
 

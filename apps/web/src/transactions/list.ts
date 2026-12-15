@@ -47,9 +47,10 @@ export const DEFAULT_VIEW: ListView = {
 
 /** The columns the server sorts by (the whitelist of the list) and the field each one asks for. */
 const SORT_FIELD: Partial<Record<TransactionColumn, string>> = {
-  merchant: "counterparty",
+  // FIN-03@PoC FR 13: the server sorts by the name and the amount the row SHOWS (shown name; the amount in the space's currency).
+  merchant: "shownName",
   when: "date",
-  amount: "amount",
+  amount: "baseAmount",
 };
 export const SORTABLE = Object.keys(SORT_FIELD) as TransactionColumn[];
 
@@ -192,7 +193,9 @@ export async function loadPage(api: ApiClient, view: ListView): Promise<Loaded<L
   for (const [i, item] of items.entries()) {
     const c = categories[i]!;
     if (!c.ok) return failed(c);
-    const id = c.data.categoryId;
+    // FIN-03@PoC FR 23, BUD-13@PoC FR 8: a split by categories shows its first part, whatever category the
+    // transaction itself kept; a split over months has one category in all its shares.
+    const id = item.split?.parts[0]?.categoryId ?? c.data.categoryId;
     rows.push({ item, category: id ? (index.get(id) ?? null) : null, account: names.get(item.accountId) });
   }
   return { kind: "ready", data: { rows, count: list.data.count, summary: list.data.summary } };

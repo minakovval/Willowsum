@@ -452,3 +452,14 @@
 .newacc-variable {
   white-space: nowrap;
 }
+
+/* Е-5 rule 5: the loading skeleton fills the same grid cards as the loaded page; padding as a card, rows as a list. */
+.accounts-skeleton {
+  display: grid;
+  gap: var(--ws-space-3);
+  align-content: start;
+}
+
+.accounts-group.accounts-skeleton {
+  padding: var(--ws-space-3) var(--ws-space-4);
+}

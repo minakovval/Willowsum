@@ -466,6 +466,27 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     expect(disabled(button("Списати з цілі"))).toBe(true);
   });
 
+  it("BUD-05@PoC FR 8: while the transactions load the dialog shows the shape of the list (four rows of the list frame), announced once and hidden from the tree", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const fake = api(all, {
+      [LIST]: (async () => {
+        await gate;
+        return spendable([]);
+      }) as never,
+    });
+    open(fake);
+    const box = dialog();
+    expect(within(box).getByRole("status").textContent).toBe("Завантажуємо транзакції…");
+    const shape = box.querySelector(".goal-spend-skeleton");
+    expect(shape?.querySelector("[aria-hidden='true']")).toBeTruthy();
+    expect(shape?.querySelectorAll(".ws-skeleton-row")).toHaveLength(4);
+    expect(box.querySelector("[aria-busy='true']")).toBeTruthy();
+    release();
+    expect(await within(box).findByText("Немає вихідних транзакцій, які можна списати з цілі")).toBeTruthy();
+    expect(box.querySelector(".goal-spend-skeleton")).toBeNull();
+  });
+
   it("BUD-05@PoC FR 8: the checkbox rows have accessible names with the merchant and the amount, and 44 px targets are the row", async () => {
     open(api());
     const box = await within(dialog()).findByRole("checkbox", { name: /Booking\.com, −640,00\s€/ });

@@ -98,6 +98,24 @@ test("S1 item 3: the same page shot twice gives the same bytes and the same mani
   }
 });
 
+test("S1 `click` step: a target with `click` is shot after the click opens the detail panel; targets without it carry no step", () => {
+  const all = targets();
+  const panel = all.find((t) => t.id === "transaction-detail-panel");
+  assert.ok(panel, "the panel page is a shot target");
+  assert.equal(typeof panel.click, "string");
+  assert.equal(panel.path, all.find((t) => t.id === "transactions").path, "the same list page, opened by the click");
+  assert.ok(all.filter((t) => t.id !== "transaction-detail-panel").every((t) => !("click" in t)), "only the panel page clicks");
+  const out = capture("transactions,transaction-detail-panel");
+  try {
+    const manifest = JSON.parse(readFileSync(path.join(out, "manifest.json"), "utf8"));
+    const sha = (id) => manifest.shots.find((s) => s.id === id)?.sha256;
+    assert.ok(sha("transactions") && sha("transaction-detail-panel"), "both pages are shot");
+    assert.notEqual(sha("transactions"), sha("transaction-detail-panel"), "the click changed the page (the panel is open)");
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test("S1л: the library sheet of a real run has every gallery entry, labelled, and the manifest registers it", () => {
   const out = capture("gallery");
   try {

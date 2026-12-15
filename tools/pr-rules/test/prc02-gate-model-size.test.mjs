@@ -12,11 +12,11 @@ const review = (id, body, user = OWNER, state = 'COMMENTED') => ({ id, commit_id
 const SEC = (model) => `${model === undefined ? '' : `Model: ${model}\n`}Security verdict: Ready`;
 const NEW = '2026-12-10T00:00:00Z';
 
-function fakeGh({ labels = [], reviews = [], events, created_at = NEW, additions = 10, deletions = 0 } = {}) {
+function fakeGh({ labels = [], reviews = [], events, created_at = NEW, additions = 10, deletions = 0, body = '' } = {}) {
   const eventCalls = [];
   const gh = async (args) => {
     const p = args[0];
-    if (/\/pulls\/\d+$/.test(p)) return JSON.stringify({ head: { sha: A }, base: { repo: { owner: OWNER } }, labels: labels.map((name) => ({ name })), body: '', mergeable_state: 'clean', additions, deletions, created_at });
+    if (/\/pulls\/\d+$/.test(p)) return JSON.stringify({ head: { sha: A }, base: { repo: { owner: OWNER } }, labels: labels.map((name) => ({ name })), body, mergeable_state: 'clean', additions, deletions, created_at });
     if (p.includes('/reviews')) return JSON.stringify([[review(1, 'Verdict: Ready'), ...reviews]]);
     if (p.includes('/check-runs')) return JSON.stringify([{ check_runs: [{ name: 'web', status: 'completed', conclusion: 'success' }] }]);
     if (p.includes('/compare/')) return JSON.stringify({ files: [] });
@@ -36,7 +36,7 @@ const run = (over) => {
   return evaluate(5, { gh: f.gh, sleep: async () => {} }).then((r) => ({ ...r, ...f }));
 };
 const find = (r, re) => r.lines.find((l) => re.test(l));
-const labeled = (login, label = 'size-exception', at = '2026-12-11T10:00:00Z') => ({ event: 'labeled', label: { name: label }, actor: { login }, created_at: at });
+const labeled = (login, label = 'size-exception', at = '2026-12-11T10:00:00Z', app = null) => ({ event: 'labeled', label: { name: label }, actor: { login }, created_at: at, performed_via_github_app: app });
 
 // ---- proposal 6: the model of the first security review
 
@@ -115,7 +115,7 @@ test('size: one module over 800 lines is ok without the label', () => {
 test('size: two modules over 800 counted lines need the label from the owner', () => {
   const files = [F('apps/api/src/modules/budget/a.ts', 500), F('apps/web/b.ts', 400)];
   assert.equal(sizeLine(files, []).ok, false);
-  assert.equal(sizeLine(files, ['size-exception'], { owner: 'o', actor: 'o' }).ok, true);
+  assert.equal(sizeLine(files, ['size-exception'], { owner: 'o', actor: 'o', viaApp: false }).ok, true);
   assert.equal(sizeLine(files, ['size-exception'], { owner: 'o', actor: 'x' }).ok, false);
   assert.equal(needsSizeException(files), true);
 });
@@ -140,7 +140,7 @@ test('size: tests and the generated contract are not counted (900 test lines + 1
 
 test('size: a missing, truncated (3000 files) or count-less list fails closed', () => {
   assert.equal(sizeLine(undefined, []).ok, false);
-  assert.equal(sizeLine(null, ['size-exception'], { owner: 'o', actor: 'o' }).ok, false);
+  assert.equal(sizeLine(null, ['size-exception'], { owner: 'o', actor: 'o', viaApp: false }).ok, false);
   assert.equal(sizeLine(Array.from({ length: 3000 }, (_, i) => F(`docs/x${i}.md`, 1)), []).ok, false);
   assert.equal(sizeLine([{ filename: 'apps/web/a.ts' }], []).ok, false);
   assert.equal(needsSizeException(null), true);
@@ -159,6 +159,33 @@ test('size: size-exception put by the owner passes', async () => {
   const r = await run({ additions: 900, labels: ['size-exception'], events: [labeled('owner')] });
   assert.match(find(r, /size/), /^ok\s+size: 900 lines .*over 800.*owner/);
   assert.equal(r.eventCalls.length, 1);
+});
+
+const APP = { slug: 'claude' };
+const DECISION = 'Рішення власника (2026-12-12): схвалено варіант «б», мітку size-exception ставить ведучий. Відповідь власника: «б».';
+
+test('size: size-exception put via an app counts only with the owner-decision line that mentions it', async () => {
+  const events = [labeled('owner', 'size-exception', '2026-12-11T10:00:00Z', APP)];
+  const ok = await run({ additions: 900, labels: ['size-exception'], events, body: `text\n${DECISION}\n` });
+  assert.match(find(ok, /size/), /^ok\s+size: .*via an app.*owner/);
+  const none = await run({ additions: 900, labels: ['size-exception'], events, body: 'no line' });
+  assert.match(find(none, /size/), /^FAIL size: .*via an app.*no «Рішення власника/);
+  const other = await run({ additions: 900, labels: ['size-exception'], events, body: 'Рішення власника (2026-12-12): інше рішення' });
+  assert.match(find(other, /size/), /^FAIL size: .*via an app/);
+  const notOwner = await run({ additions: 900, labels: ['size-exception'], events: [labeled('mallory', 'size-exception', '2026-12-11T10:00:00Z', APP)], body: DECISION });
+  assert.match(find(notOwner, /size/), /^FAIL size: .*mallory.*not the owner/);
+  const noField = await run({ additions: 900, labels: ['size-exception'], events: [{ ...labeled('owner'), performed_via_github_app: undefined }], body: DECISION });
+  assert.match(find(noField, /size/), /^FAIL size: .*performed_via_github_app unreadable/);
+});
+
+test('size: sizeLine with an app needs the body line; without an app the owner alone counts', () => {
+  const files = [{ filename: 'apps/web/a.ts', additions: 900, deletions: 0 }, { filename: 'docs/b.md', additions: 0, deletions: 0 }];
+  assert.equal(sizeLine(files, ['size-exception'], { owner: 'o', actor: 'o', viaApp: false }).ok, true);
+  assert.equal(sizeLine(files, ['size-exception'], { owner: 'o', actor: 'o', viaApp: true, body: DECISION }).ok, true);
+  assert.equal(sizeLine(files, ['size-exception'], { owner: 'o', actor: 'o', viaApp: true, body: 'x' }).ok, false);
+  assert.equal(sizeLine(files, ['size-exception'], { owner: 'o', actor: 'o', viaApp: true }).ok, false);
+  assert.equal(sizeLine(files, ['size-exception'], { owner: 'o', actor: 'x', viaApp: true, body: DECISION }).ok, false);
+  assert.equal(sizeLine(files, ['size-exception'], { owner: 'o', actor: 'o', viaApp: null, body: DECISION }).ok, false);
 });
 
 test('size: size-exception put by another actor fails; the last labeled event decides', async () => {
@@ -187,4 +214,18 @@ test('size: the label check reads every page of the issue events (a PR with more
   const gh = async (args) => (args[0].includes('/issues/') ? JSON.stringify(pages) : fakeGh({ additions: 900, labels: ['size-exception'] }).gh(args));
   const r = await evaluate(5, { gh, sleep: async () => {} });
   assert.match(find(r, /size/), /^FAIL size: .*mallory.*not the owner/);
+});
+
+
+test('size (sec1603): via an app, only a prose «Рішення власника (…)» line that names size-exception counts', () => {
+  const files = [{ filename: 'apps/web/a.ts', additions: 900, deletions: 0 }, { filename: 'docs/b.md', additions: 0, deletions: 0 }];
+  const viaApp = (body) => sizeLine(files, ['size-exception'], { owner: 'o', actor: 'o', viaApp: true, body }).ok;
+  assert.equal(viaApp(DECISION), true);
+  // A mention of the label outside an owner-decision line is no decision.
+  assert.equal(viaApp('Ведучий поставив size-exception: власник погодив у чаті.'), false);
+  assert.equal(viaApp('- Follow-ups: size-exception for the next PR'), false);
+  // The decision line inside code, a quote or an HTML comment does not count.
+  assert.equal(viaApp('```\n' + DECISION + '\n```'), false);
+  assert.equal(viaApp('> ' + DECISION), false);
+  assert.equal(viaApp('<!--\n' + DECISION + '\n-->'), false);
 });

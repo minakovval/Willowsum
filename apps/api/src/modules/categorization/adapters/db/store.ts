@@ -69,7 +69,7 @@ export function categorizationTx(q: HouseholdQueryRunner): CategorizationTx {
       if (ids.length === 0) return [];
       const { rows } = await q.query<{ transaction_id: string; category_id: string }>(
         `SELECT transaction_id, category_id FROM transaction_categories
-          WHERE household_id = $1 AND transaction_id = ANY($2::uuid[]) AND source = 'manual' AND category_id IS NOT NULL
+          WHERE household_id = $1 AND transaction_id = ANY($2::uuid[]) AND source IN ('manual', 'file') AND category_id IS NOT NULL
           ORDER BY updated_at DESC, transaction_id`,
         [householdId, ids],
       );

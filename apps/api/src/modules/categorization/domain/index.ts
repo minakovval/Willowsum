@@ -12,6 +12,7 @@ export {
   CATEGORY_SOURCES,
   UNCATEGORIZED,
   categoryAllowed,
+  isProtectedSource,
   isTransferCategory,
   pickCategory,
   proposalApplies,
@@ -25,9 +26,12 @@ export {
 } from "./transaction-category.ts";
 export {
   AMOUNT_OPERATORS,
+  ONE_OF,
   RULE_ACCOUNTS_MAX,
   RULE_CONDITIONS_MAX,
   RULE_FIELDS,
+  RULE_ONE_OF_MAX,
+  RULE_TEXT_MAX,
   RULE_TAG_NAME_MAX,
   RULE_TAGS_MAX,
   RULES_MAX,
@@ -48,6 +52,16 @@ export {
   type RuleSubject,
 } from "./rule.ts";
 export {
+  findMergeGroups,
+  groupKey,
+  groupSignature,
+  mergedConditions,
+  mergeOffer,
+  withValues,
+  type MergeGroup,
+  type MergeRule,
+} from "./rule-merge.ts";
+export {
   TOP_CATEGORIES_MAX,
   frequentCategories,
   lastManualCategory,
@@ -64,6 +78,9 @@ export {
   againstRules,
   descriptionsDiffer,
   historyCheck,
+  historySplitCheck,
+  HISTORY_SPLIT_MIN_ROWS,
+  type HistorySplitCheck,
   ruleConditions,
   suggestionKey,
   type ExistingRule,
@@ -78,8 +95,12 @@ export {
   DERIVATION_ROWS_MAX,
   descriptionWords,
   deriveSuggestions,
+  MAIN_FLOWS_UNCERTAIN_FROM_PERCENT,
+  POC_MIXED_FROM_PERCENT,
   type DerivationRow,
   type DerivedSuggestion,
+  totalsOf,
   type SuggestionCondition,
   type SuggestionKind,
+  type SuggestionTotal,
 } from "./history-derivation.ts";

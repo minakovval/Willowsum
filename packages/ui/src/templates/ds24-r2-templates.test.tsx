@@ -43,7 +43,7 @@ describe("DS-24@PoC v2 FR 1: table template", () => {
     render(<TableTemplate caption="Транзакції" columns={columns} rows={rows} onSort={vi.fn()} />);
     const table = screen.getByRole("table", { name: "Транзакції" });
     const heads = within(table).getAllByRole("columnheader");
-    expect(heads.map((h) => h.textContent)).toEqual(["Отримувач / платник↕", "Сума", "Дії"]);
+    expect(heads.map((h) => h.textContent)).toEqual(["Отримувач / платник", "Сума", "Дії"]);
     expect(heads[2]!.querySelector(".ws-visually-hidden")?.textContent).toBe("Дії");
     const first = within(table).getAllByRole("row")[1]!;
     const cells = within(first).getAllByRole("cell");

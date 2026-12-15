@@ -101,6 +101,36 @@ export const synthetic = [
     },
   }),
   defineSyntheticTable({
+    // BUD-14 FR 5: closed groups of two rules each (one per space by default); the key differs per row.
+    table: "categorization.rule_merge_dismissals",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          group_key: `${key(household.id, "rule", 2 * i)},${key(household.id, "rule", 2 * i + 1)}`,
+          rule_ids: `{${key(household.id, "rule", 2 * i)},${key(household.id, "rule", 2 * i + 1)}}`,
+          signature: "[]",
+          created_at: "2026-10-30T10:00:00Z",
+        };
+    },
+  }),
+  defineSyntheticTable({
+    // BUD-14 FR 6: one merge per space that «Відмінити» can still take back.
+    table: "categorization.rule_merges",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          id: key(household.id, "rule-merge", i),
+          actor_account_id: key(household.id, "actor", 0),
+          snapshot: "{}",
+          created_at: "2026-10-30T10:00:00Z",
+        };
+    },
+  }),
+  defineSyntheticTable({
     // BUD-12 FR 14: one completed run of «Запам'ятати» of «До розбору» per space over 2 synthetic transactions.
     table: "categorization.review_rule_runs",
     perHousehold: 1,
@@ -189,6 +219,24 @@ export const synthetic = [
           tags: "{}",
           evidence_rows: i === 0 ? "{1,2,3,4,5}" : "{7,8,9}",
           exception_rows: i === 0 ? "{6}" : "{}",
+        };
+    },
+  }),
+  defineSyntheticTable({
+    // BUD-21@main-flows FR 11: one recorded acceptance per space (no rules, no run).
+    table: "categorization.history_acceptances",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          id: key(household.id, "acceptance", i),
+          derivation_id: key(household.id, "derivation", 0),
+          actor_account_id: key(household.id, "actor", 0),
+          rule_ids: "{}",
+          run_id: null,
+          created_at: "2026-10-30T10:00:03Z",
+          undone_at: null,
         };
     },
   }),

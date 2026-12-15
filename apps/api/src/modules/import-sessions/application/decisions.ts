@@ -1,6 +1,10 @@
 import {
+  ACCOUNT_SOURCES,
+  accountDisplayName,
   bankName,
   USER_ANALYSIS_ROLES,
+  type FileAccount,
+  type FileAccounts,
   type StatementBounds,
   type StatementChecks,
   type UserAnalysisColumn,
@@ -14,6 +18,7 @@ import {
   type Handed,
 } from "./batches.ts";
 import {
+  ADD_CURRENCIES_MAX,
   checkDecision,
   historyOf,
   readiness,
@@ -23,7 +28,9 @@ import {
   type FileReview,
   type Readiness,
 } from "./review.ts";
-import { ACCOUNT_MATCHES, type BatchState } from "../domain/index.ts";
+import { ACCOUNT_MATCHES, REISSUED_MAX, type BatchState } from "../domain/index.ts";
+import { accountBalancesOf, type FileChecks } from "./account-balances.ts";
+import { MAX_FILE_ACCOUNTS, TooManyFileAccounts } from "../domain/parse.ts";
 
 /**
  * IMP-05@PoC part 2 (wave 2 row 42): a file's checks are recorded while its batch is «в обробці» (the parse step); the
@@ -127,6 +134,16 @@ export async function recordChecks(
   return { result: review, handOffs: [h] };
 }
 
+/** IMP-08@main-flows FR 7: the re-issue offers as kept — at most {@link REISSUED_MAX} ids; anything else the worker or a stored check holds is dropped. */
+export function reissuedOf(value: unknown): { reissuedAccountIds?: string[] } {
+  const ids = Array.isArray(value)
+    ? value
+        .filter((v): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v))
+        .slice(0, REISSUED_MAX)
+    : [];
+  return ids.length > 0 ? { reissuedAccountIds: ids.map((v) => v.toLowerCase()) } : {};
+}
+
 /**
  * IMP-05 FR 4 and its business rule, #637 item 3: the account evidence is kept masked whatever the parse step gave —
  * an IBAN or a card as «…» and at most its last 4 characters, a currency only as a code (or a list of codes). The boundary checks it again
@@ -139,9 +156,15 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
   // letters only (every code in the kernel's registry is), so no run of digits from a card or an IBAN passes.
   const code = (value: string) => (/^[A-Z]{3,10}(?:, [A-Z]{3,10}){0,7}$/.test(value) ? value : masked(value));
   const bank = checks.detected?.bank !== undefined ? bankName(checks.detected.bank) : null;
-  const { userColumns, ...rest } = checks;
+  const { userColumns, accounts, sheets, accountBalances, currencies, ...rest } = checks as FileChecks;
+  const own = fileAccountsOf(accounts);
   return {
     ...rest,
+    ...currenciesOf(currencies),
+    // IMP-15 FR 4: each account's reconciliation, for the accounts the file really has.
+    ...(own.accounts
+      ? accountBalancesOf(accountBalances, new Set(own.accounts.accounts.map((a) => a.key)))
+      : {}),
     account: {
       ...checks.account,
       reasons: checks.account.reasons.map((r) =>
@@ -172,12 +195,87 @@ export function maskedChecks(checks: StatementChecks): StatementChecks {
             (ACCOUNT_MATCHES as readonly string[]).includes(checks.detected.accountMatch)
               ? { accountMatch: checks.detected.accountMatch }
               : {}),
+            ...reissuedOf(checks.detected.reissuedAccountIds),
           },
         }
       : {}),
     // BUD-21 FR 2 (row 243): the worker's answer is not trusted — column numbers and roles only, at most one per column.
     ...userColumnsOf(userColumns),
+    // IMP-15 FR 1, FR 2: the same for the accounts the worker found in a file.
+    ...own,
+    // IMP-15 FR 8: the same for the notes on skipped sheets.
+    ...sheetNotesOf(sheets),
   };
+}
+
+/**
+ * IMP-02@main-flows FR 1 (G14): the file's currencies as the boundary keeps them — known-shaped codes only, each once,
+ * sorted, at most {@link ADD_CURRENCIES_MAX}; nothing — no key (the worker's answer is not trusted).
+ */
+function currenciesOf(given: unknown): { readonly currencies: readonly string[] } | Record<string, never> {
+  if (!Array.isArray(given)) return {};
+  const codes = [
+    ...new Set(given.filter((c): c is string => typeof c === "string" && /^[A-Z]{3,10}$/.test(c))),
+  ]
+    .sort()
+    .slice(0, ADD_CURRENCIES_MAX);
+  return codes.length > 0 ? { currencies: codes } : {};
+}
+
+/** The accounts a file has, as far as the boundary trusts the worker: more than one, the keys it made, names masked; over {@link MAX_FILE_ACCOUNTS} throws {@link TooManyFileAccounts}. */
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function fileAccountsOf(given: unknown): { readonly accounts: FileAccounts } | Record<string, never> {
+  const found = given as Partial<FileAccounts> | undefined;
+  if (
+    !found ||
+    !Array.isArray(found.accounts) ||
+    !(ACCOUNT_SOURCES as readonly unknown[]).includes(found.source)
+  )
+    return {};
+  // IMP-15@main-flows FR 4: the refusal comes before any of them is read, so no account is silently dropped.
+  if (found.accounts.length > MAX_FILE_ACCOUNTS) throw new TooManyFileAccounts(found.accounts.length);
+  const keys = new Set<string>();
+  const accounts: FileAccount[] = [];
+  for (const a of found.accounts as Partial<FileAccount>[]) {
+    if (typeof a?.key !== "string" || !/^a\d{1,3}$/.test(a.key) || keys.has(a.key)) continue;
+    if (!(ACCOUNT_SOURCES as readonly unknown[]).includes(a.source) || typeof a.name !== "string") continue;
+    keys.add(a.key);
+    const p = a.period;
+    accounts.push({
+      key: a.key,
+      name: accountDisplayName(a.name),
+      source: a.source!,
+      currency: typeof a.currency === "string" && /^[A-Z]{3,10}$/.test(a.currency) ? a.currency : null,
+      period: p && DATE.test(p.from) && DATE.test(p.to) ? { from: p.from, to: p.to } : null,
+      rowCount: Number.isInteger(a.rowCount) && a.rowCount! >= 0 ? a.rowCount! : 0,
+    });
+  }
+  if (accounts.length < 1) return {};
+  return {
+    accounts: {
+      source: found.source!,
+      accounts,
+      unassigned: Number.isInteger(found.unassigned) && found.unassigned! >= 0 ? found.unassigned! : 0,
+    },
+  };
+}
+
+/** Sheets of one workbook the notes name, at most (file-parsers' `SHEET_NOTES_MAX_SHEETS`). */
+const MAX_SHEET_NOTES = 50;
+
+function sheetNotesOf(
+  given: unknown,
+): { readonly sheets: NonNullable<StatementChecks["sheets"]> } | Record<string, never> {
+  if (!Array.isArray(given)) return {};
+  const sheets = (given as { sheet?: unknown; reason?: unknown }[])
+    .slice(0, MAX_SHEET_NOTES)
+    .flatMap((n) =>
+      typeof n?.sheet === "string" && (n.reason === "continuation" || n.reason === "no-transactions")
+        ? [{ sheet: accountDisplayName(n.sheet), reason: n.reason as "continuation" | "no-transactions" }]
+        : [],
+    );
+  return sheets.length > 0 ? { sheets } : {};
 }
 
 /** Above any column a statement's table may have (file-parsers' `TABLE_LIMITS.maxColumns`). */

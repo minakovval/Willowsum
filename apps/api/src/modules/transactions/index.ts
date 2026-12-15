@@ -21,6 +21,8 @@ import {
   recurringHistory,
   recurringMatching,
   subaccountsInUse,
+  subaccountsInLiveUse,
+  walletsInLiveUse,
   eraseHouseholdTransactions,
   HAND_OFF_JOB,
   requeueDeadHandOffs,
@@ -35,6 +37,7 @@ import {
   transfersBetween,
   counterpartCandidates,
   duplicateCandidates,
+  type StoredDoubt,
   importBatchTransactions,
   reversalsPending,
   importCandidates,
@@ -45,11 +48,13 @@ import {
   transactionRows,
   ruleCandidates,
   ruleInputsOf,
+  tableTransferIds,
   distinctCounterparties,
   idsOfCounterparties,
   confirmGroup,
   reopenConfirmed,
   type ConfirmedRow,
+  isQueued,
   reviewQueueMembers,
   reviewQueueSlices,
   reviewQueueTexts,
@@ -82,6 +87,7 @@ import {
   oneSidedTransfers,
   pairingSingles,
   pairingTexts,
+  tableTransferSides,
   type ConfirmedPair,
   type ManualSidesQuery,
   type OneSidedSide,
@@ -241,6 +247,12 @@ export interface TransferCandidates {
     after?: { readonly date: string; readonly id: string },
   ): Promise<readonly SingleSide[]>;
   /**
+   * IMP-03@main-flows FR 1, FR 2 (G6 part 3): the free transactions the import batch wrote from rows the user's table
+   * marked as transfers — the sides module transfer-matching pairs right after the apply. Oldest first, at most `limit`.
+   * Read only.
+   */
+  tableTransferSides(householdId: string, batchId: string, limit: number): Promise<readonly SingleSide[]>;
+  /**
    * IMP-03@PoC FR 15 (BUD-01@PoC FR 7, #731): the texts of the transactions `ids` of the space (the counterparty; the
    * description as typed or imported with the bank's own one) — whether a card's credit reads as its repayment. An id
    * outside the space is absent. Read only.
@@ -304,6 +316,8 @@ export function createTransferCandidates(db: ModuleDatabase): TransferCandidates
       db.inHousehold(householdId, (q) => counterpartCandidates(q, householdId, transactionId, query)),
     singles: (householdId, limit, after) =>
       db.inHousehold(householdId, (q) => pairingSingles(q, householdId, limit, after)),
+    tableTransferSides: (householdId, batchId, limit) =>
+      db.inHousehold(householdId, (q) => tableTransferSides(q, householdId, batchId, limit)),
     pairingTexts: (householdId, ids) => db.inHousehold(householdId, (q) => pairingTexts(q, householdId, ids)),
     manualSides: (householdId, query) =>
       db.inHousehold(householdId, (q) => manualPairSides(q, householdId, query)),
@@ -563,8 +577,10 @@ export function createOneSidedFlagging(
 export interface DuplicateCandidates {
   candidatePairs(
     householdId: string,
-    query: { readonly windowDays: number; readonly limit: number },
-  ): Promise<{ readonly first: DuplicateSide; readonly second: DuplicateSide }[]>;
+    query: { readonly windowDays: number; readonly limit: number; readonly importBatchId?: string },
+  ): Promise<
+    { readonly first: DuplicateSide; readonly second: DuplicateSide; readonly doubt?: StoredDoubt }[]
+  >;
 }
 
 /** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
@@ -574,7 +590,7 @@ export function createDuplicateCandidates(db: ModuleDatabase): DuplicateCandidat
       db.inHousehold(householdId, (q) => duplicateCandidates(q, householdId, query)),
   };
 }
-export type { DuplicateSide };
+export type { DuplicateSide, StoredDoubt };
 export type { DuplicateCheck, DuplicatePairSides } from "./application/index.ts";
 
 /**
@@ -714,6 +730,24 @@ export interface ImportedTransactions {
    */
   rollbackPreview(householdId: string, batchId: string): Promise<RollbackPreview | null>;
   /**
+   * IMP-16@main-flows FR 3 (G4): of `accountIds`, those that hold a transaction not rolled back other than `ignoring`
+   * (the ones a rollback takes) — the accounts «вжито деінде». Read only.
+   */
+  accountsHolding(
+    householdId: string,
+    accountIds: readonly string[],
+    ignoring: readonly string[],
+  ): Promise<ReadonlySet<string>>;
+  /**
+   * IMP-16@main-flows FR 3 (owner, 2026-12-14, #1782): of `wallets` (account and currency), those that hold a transaction
+   * not rolled back other than `ignoring`, as `accountId/CURRENCY` keys (account id lower-case). Read only.
+   */
+  walletsHolding(
+    householdId: string,
+    wallets: readonly { readonly accountId: string; readonly currency: string }[],
+    ignoring: readonly string[],
+  ): Promise<ReadonlySet<string>>;
+  /**
    * The rollbacks recorded in `[since, before)` (at most `ROLLBACK_RECOVERY_LISTED`, earliest first), for module
    * import-sessions' recovery of a request that ended before it marked its batch. Read only.
    */
@@ -799,7 +833,12 @@ export function createImportedTransactions(
     async restore(householdId, input, plan) {
       const { handOffs, created, first } = await db.inHousehold(householdId, (q) =>
         restoreImport(
-          { accounts: ports.accounts, newId: ports.newId, now: () => new Date(ports.now()) },
+          {
+            accounts: ports.accounts,
+            ...(ports.wallets ? { wallets: ports.wallets } : {}),
+            newId: ports.newId,
+            now: () => new Date(ports.now()),
+          },
           importWriteTx(q),
           householdId,
           input,
@@ -884,6 +923,20 @@ export function createImportedTransactions(
         previewRollback({ categories }, importRollbackTx(q), householdId, batchId),
       );
     },
+    accountsHolding: (householdId, accountIds, ignoring) =>
+      accountIds.length === 0
+        ? Promise.resolve(new Set<string>())
+        : db.inHousehold(householdId, async (q) => {
+            const { rows } = await q.query<{ account_id: string }>(
+              `SELECT DISTINCT account_id FROM transactions
+                WHERE household_id = $1 AND account_id = ANY($2::uuid[]) AND rolled_back_at IS NULL
+                  AND NOT (id = ANY($3::uuid[]))`,
+              [householdId, accountIds, ignoring],
+            );
+            return new Set(rows.map((r) => r.account_id.toLowerCase()));
+          }),
+    walletsHolding: (householdId, wallets, ignoring) =>
+      db.inHousehold(householdId, (q) => walletsInLiveUse(q, householdId, wallets, ignoring)),
     rolledBackSince: (householdId, since, before) =>
       db.inHousehold(householdId, (q) =>
         importRollbackTx(q).rolledBackSince(householdId, since, before, ROLLBACK_RECOVERY_LISTED),
@@ -1297,6 +1350,19 @@ export function createReviewConfirmations(db: ModuleDatabase): ReviewConfirmatio
   };
 }
 
+/**
+ * BUD-21@main-flows FR 13: module categorization asks whether a transaction waits in «До розбору» (read only). `db` is
+ * the transactions module's own database.
+ */
+export function createReviewQueueState(db: ModuleDatabase): {
+  isQueued(householdId: string, transactionId: string): Promise<boolean>;
+} {
+  return {
+    isQueued: (householdId, transactionId) =>
+      db.inHousehold(householdId, (q) => isQueued(q, householdId, transactionId)),
+  };
+}
+
 export type { ConfirmedRow };
 
 /** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
@@ -1393,6 +1459,7 @@ export function createTransactionWalletUsage(db: ModuleDatabase): WalletUsage {
   return {
     module: "transactions",
     used: (householdId, ids) => db.inHousehold(householdId, (q) => subaccountsInUse(q, householdId, ids)),
+    live: (householdId, ids) => db.inHousehold(householdId, (q) => subaccountsInLiveUse(q, householdId, ids)),
   };
 }
 
@@ -1439,6 +1506,11 @@ export interface TransactionRuleInputs {
   counterparties(householdId: string): Promise<readonly string[]>;
   /** BUD-01 FR 4, AC10: the ids of the transactions of any of the counterparties. */
   idsOfCounterparties(householdId: string, counterparties: readonly string[]): Promise<readonly string[]>;
+  /**
+   * BUD-21@main-flows FR 5 (G7 part 5): the ids of the rows the user's table marked as transfers (shown, not split,
+   * not merged away), after `after` in id order, at most `limit`.
+   */
+  tableTransfers(householdId: string, after: string | null, limit: number): Promise<readonly string[]>;
 }
 export type { RuleInput };
 
@@ -1462,6 +1534,8 @@ export function createTransactionRuleInputs(db: ModuleDatabase): TransactionRule
       db.inHousehold(householdId, (q) => distinctCounterparties(q, householdId)),
     idsOfCounterparties: (householdId, counterparties) =>
       db.inHousehold(householdId, (q) => idsOfCounterparties(q, householdId, counterparties)),
+    tableTransfers: (householdId, after, limit) =>
+      db.inHousehold(householdId, (q) => tableTransferIds(q, householdId, after, limit)),
   };
 }
 

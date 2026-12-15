@@ -10,12 +10,13 @@ import { AUDIT_JOB } from "../queue/job.ts";
  * The category rules through the module's own role (migrations/0003_rules.sql). The row policy binds the space; SQL
  * filters it too. A condition is stored as JSON: an amount as its decimal string and currency.
  */
-type StoredCondition =
+export type StoredCondition =
   | { field: "merchant" | "description"; operator: "equals" | "contains"; value: string }
+  | { field: "merchant" | "description"; operator: "oneOf"; values: readonly string[] }
   | { field: "amount"; operator: "equals" | "greater" | "less"; value: { amount: string; currency: string } }
   | { field: "account"; operator: "equals"; value: string };
 
-interface Row {
+export interface Row {
   id: string;
   position: number;
   conditions: StoredCondition[];
@@ -28,7 +29,7 @@ interface Row {
   origin: "history" | null;
 }
 
-const toJson = (conditions: readonly RuleCondition[]): StoredCondition[] =>
+export const toJson = (conditions: readonly RuleCondition[]): StoredCondition[] =>
   conditions.map((c) =>
     c.field === "amount"
       ? {
@@ -39,12 +40,12 @@ const toJson = (conditions: readonly RuleCondition[]): StoredCondition[] =>
       : { ...c },
   );
 
-const fromJson = (conditions: readonly StoredCondition[]): RuleCondition[] =>
+export const fromJson = (conditions: readonly StoredCondition[]): RuleCondition[] =>
   conditions.map((c) =>
     c.field === "amount" ? { ...c, value: Money.of(c.value.amount, c.value.currency) } : c,
   );
 
-const stored = (r: Row): StoredRule => ({
+export const stored = (r: Row): StoredRule => ({
   id: r.id,
   position: r.position,
   conditions: fromJson(r.conditions),

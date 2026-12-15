@@ -5,6 +5,7 @@
 //   node tools/req-check/index.mjs --report <file.md>    also write a Markdown report
 //   node tools/req-check/index.mjs --update-baseline     accept all current errors into baseline.json
 //   node tools/req-check/index.mjs --traceability        also write docs/traceability/ (matrix, releases, coverage)
+//   node tools/req-check/index.mjs --release-map        the migration map slice → plan release key: counts, open slices, errors
 //   node tools/req-check/index.mjs --impact <target>     list what depends on a requirement, slice, screen, board,
 //                                                        П-rule, use case or module (transitively), then exit
 //   node tools/req-check/index.mjs --views               write the release views generated from the requirement sources
@@ -69,6 +70,7 @@ import { SLICE_FILE_KEYS_RE } from './lib/config.mjs';
 import { resolveSlice, decisionMentions, renderShow } from './lib/show.mjs';
 import { buildModel } from './lib/model.mjs';
 import { RELEASE_PLAN_PATH, readReleasePlan } from './lib/release-plan.mjs';
+import { loadReleaseMap, validateReleaseMap, keyOfSlice, describeKey, renderReleaseMap, planKeysOf } from './lib/release-map.mjs';
 import { FINGERPRINT_FILE_RE, fingerprintFileName, fingerprintable, checkFingerprints, updateFingerprints, parseFingerprints, renderFingerprints } from './lib/fingerprints.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -152,6 +154,7 @@ export function parseArgs(argv) {
     else if (a === '--quiet') opts.quiet = true;
     else if (a === '--migrated-base') opts.migratedBase = next();
     else if (a === '--releases') opts.releases = true;
+    else if (a === '--release-map') opts.releaseMap = true;
     else if (a === '--help' || a === '-h') opts.help = true;
     else throw new Error(`unknown option ${a}`);
   }
@@ -293,7 +296,7 @@ export function main(argv = process.argv.slice(2), log = console.log) {
   }
   const opts = parseArgs(argv);
   if (opts.help) {
-    log('usage: node tools/req-check/index.mjs [--report file.md] [--impact ID|S-id|board|П-n|UC-id|module] [--traceability] [--traceability-dir dir] [--views] [--show ID@release] [--coverage] [--coverage-json file.json [--sha commit]] [--check-mentions] [--check-fingerprints [--require-fingerprints]] [--update-fingerprints ID [items…]] [--update-baseline] [--no-baseline] [--migrated-base base-migrated.json] [--releases] [--root dir]');
+    log('usage: node tools/req-check/index.mjs [--report file.md] [--impact ID|S-id|board|П-n|UC-id|module] [--traceability] [--traceability-dir dir] [--views] [--show ID@release] [--coverage] [--coverage-json file.json [--sha commit]] [--check-mentions] [--check-fingerprints [--require-fingerprints]] [--update-fingerprints ID [items…]] [--update-baseline] [--no-baseline] [--migrated-base base-migrated.json] [--releases] [--release-map] [--root dir]');
     return 0;
   }
   if (opts.releases) {
@@ -302,7 +305,7 @@ export function main(argv = process.argv.slice(2), log = console.log) {
   }
   // The plain check run also checks the release table of docs/plans/releases.md when the file exists (fixture roots
   // have none); the modes below (--show, --impact, --coverage…) do not depend on it.
-  const checkRun = !opts.convert && !opts.move && !opts.impact && !opts.show && !opts.updateFingerprints && !opts.checkFingerprints && !opts.coverageJson && !opts.coverage && !opts.checkMentions;
+  const checkRun = !opts.convert && !opts.move && !opts.impact && !opts.show && !opts.releaseMap && !opts.updateFingerprints && !opts.checkFingerprints && !opts.coverageJson && !opts.coverage && !opts.checkMentions;
   if (checkRun && fs.existsSync(path.resolve(opts.root, RELEASE_PLAN_PATH))) readReleasePlan(opts.root);
   if (opts.convert) {
     const { done, exceptions } = convertAll(opts.root, opts.requirements, opts.convert);
@@ -339,6 +342,14 @@ export function main(argv = process.argv.slice(2), log = console.log) {
     return 0;
   }
 
+  if (opts.releaseMap) {
+    const planKeys = readReleasePlan(opts.root);
+    const map = loadReleaseMap(opts.root);
+    const problems = map ? validateReleaseMap(map, planKeys, result.model) : [`${'docs/requirements/release-map.json'}: not found`];
+    log(renderReleaseMap(map, planKeys, result.model, problems));
+    return problems.length ? 1 : 0;
+  }
+
   if (opts.show) {
     const r = resolveSlice(result.model, opts.show);
     if (!r) throw new Error(`--show: "${opts.show}" is not a known requirement or slice (write it as BUD-16@PoC)`);
@@ -346,6 +357,7 @@ export function main(argv = process.argv.slice(2), log = console.log) {
     log(
       renderShow(result.model, r.slice, {
         note: r.note,
+        planRelease: describeKey(keyOfSlice(loadReleaseMap(opts.root), r.slice, planKeysOf(opts.root))),
         viewText: fs.readFileSync(reqPath(opts.root, r.slice.doc.rel), 'utf8'),
         decisions: decisionMentions(loadDecisionFiles(opts.root), r.slice.id),
         coverageRow: cov.rows.find((x) => x.sid === r.slice.sid),

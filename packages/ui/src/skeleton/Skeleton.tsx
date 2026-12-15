@@ -56,7 +56,7 @@ export function Skeleton({
   return (
     <>
       {/* One polite status, filled once after mount: announced once; the slow line below is not live. */}
-      <span role="status" className="ws-visually-hidden">
+      <span role="status" className="ws-visually-hidden ws-skeleton-status">
         {announce ? t("skeleton.loading") : ""}
       </span>
       <div

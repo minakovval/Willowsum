@@ -94,7 +94,7 @@ async function newSpace(): Promise<Space> {
   };
 }
 
-function call(space: Space, method: "GET" | "POST", url: string, body?: unknown) {
+function call(space: Space, method: "GET" | "POST" | "DELETE", url: string, body?: unknown) {
   return app.inject({
     method,
     url,
@@ -415,7 +415,7 @@ describe("IMP-16@PoC FR 2: the rollback reverses each transaction in the journal
 });
 
 describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () => {
-  it("IMP-16@PoC AC2: two transactions of the batch with a category set by hand — the rollback with «Залишити змінені вручну» on (`keep-changed`): 78 rolled back, 2 kept and named (FLW-10@PoC AC7)", async () => {
+  it("IMP-16@PoC AC2: two transactions of the batch with a category set by hand — the rollback with «Залишити змінені вручну» on (`keep-changed`): 78 rolled back, 2 kept and named (FLW-10@PoC AC7, FLW-10@main-flows AC7)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "berezen.csv", purchases(80));
@@ -426,7 +426,13 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
     nowMs = start + 2 * DAY;
     const res = await rollback(space, batchId, "keep-changed");
     expect(res.statusCode, res.body).toBe(200);
-    expect(res.json().rollback.counts).toEqual({ rolledBack: 78, kept: 2, transfers: 0, restored: 0 });
+    expect(res.json().rollback.counts).toEqual({
+      rolledBack: 78,
+      kept: 2,
+      transfers: 0,
+      restored: 0,
+      pairs: 0,
+    });
     expect([...res.json().rollback.kept].sort()).toEqual([a, b].sort());
     // The two kept ones stay in the balance: −60,00 EUR.
     expect(await balance(space)).toBe("-60.00");
@@ -440,7 +446,7 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
     ).toEqual([a, b].sort());
   });
 
-  it("IMP-16@PoC FR 4: before the rollback the dialog shows how many were changed by hand — 2 of 80; reading it changes nothing, and the rollback then agrees (FLW-10@PoC AC7)", async () => {
+  it("IMP-16@PoC FR 4: before the rollback the dialog shows how many were changed by hand — 2 of 80; reading it changes nothing, and the rollback then agrees (FLW-10@PoC AC7, FLW-10@main-flows AC7)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "berezen.csv", purchases(80));
@@ -453,7 +459,14 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
     nowMs = start + 2 * DAY;
     const preview = await call(space, "GET", `/v1/import/batches/${batchId}/rollback`);
     expect(preview.statusCode, preview.body).toBe(200);
-    expect(preview.json().rollback).toEqual({ transactions: 78, changed: 2, transfers: 0, skippedLater: 0 });
+    expect(preview.json().rollback).toEqual({
+      transactions: 78,
+      changed: 2,
+      transfers: 0,
+      skippedLater: 0,
+      pairs: 0,
+      removal: null,
+    });
     expect(preview.json().batch).toMatchObject({ id: batchId, state: "applied" });
     expect(await journal(space.householdId)).toEqual({ entries: 80, reversals: 0 });
     const res = await rollback(space, batchId, "keep-changed");
@@ -491,6 +504,8 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
         changed: 0,
         transfers: 0,
         skippedLater: 0,
+        pairs: 0,
+        removal: null,
       });
     const scoped = await as({ role: "editor", scoped: true });
     expect(scoped.statusCode).toBe(404);
@@ -516,7 +531,7 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
     expect(await journal(space.householdId)).toEqual({ entries: 5, reversals: 2 });
   });
 
-  it("IMP-16@PoC FR 4: «Відкотити все» rolls back the changed ones too; a note of the person's own also counts as a change (FLW-10@PoC AC7)", async () => {
+  it("IMP-16@PoC FR 4: «Відкотити все» rolls back the changed ones too; a note of the person's own also counts as a change (FLW-10@PoC AC7, FLW-10@main-flows AC7)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(4));
@@ -534,7 +549,7 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
 });
 
 describe("IMP-16@PoC FR 5: what was merged into the batch's transactions comes back", () => {
-  it("IMP-16@PoC FR 5: a manual −42,00 merged on apply comes back with its category, note and own journal event; the balance counts it once", async () => {
+  it("IMP-16@PoC FR 5, IMP-16@main-flows FR 5, IMP-16@main-flows AC2: a manual −42,00 («таблиця») merged on apply comes back with its amount, date, description, category, note and own journal event; the balance counts it once (the scale of one row, not 120)", async () => {
     nowMs = start;
     const space = await newSpace();
     const manualId = randomUUID();
@@ -564,13 +579,25 @@ describe("IMP-16@PoC FR 5: what was merged into the batch's transactions comes b
 
     const res = await rollback(space, batchId);
     expect(res.statusCode, res.body).toBe(200);
-    expect(res.json().rollback.counts).toEqual({ rolledBack: 2, kept: 0, transfers: 0, restored: 1 });
+    expect(res.json().rollback.counts).toEqual({
+      rolledBack: 2,
+      kept: 0,
+      transfers: 0,
+      restored: 1,
+      pairs: 0,
+    });
     expect((await transactions(space.householdId)).find((t) => t.id === manualId)).toMatchObject({
       hidden: false,
       merged_into: null,
       note: "Обід з колегами",
       rolled_back: false,
     });
+    const { rows: own } = await db.owner.query<{ amount: string; occurred_on: string; description: string }>(
+      `SELECT amount::text, occurred_on::text, description FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+      [space.householdId, manualId],
+    );
+    expect(own[0]).toMatchObject({ occurred_on: "2026-04-10", description: "Обід" });
+    expect(Number(own[0]!.amount)).toBe(-42);
     expect(await balance(space)).toBe("-42.00");
     expect(await balance(space)).toBe(new Decimal(await expectedBalance(space.householdId)).toFixed(2));
     const { rows: category } = await db.owner.query<{ category_id: string }>(
@@ -580,7 +607,119 @@ describe("IMP-16@PoC FR 5: what was merged into the batch's transactions comes b
     expect(category).toEqual([{ category_id: categoryId }]);
   });
 
-  it("IMP-16@PoC FR 5: a pending row the batch's posted one replaced comes back, pending, with no journal event", async () => {
+  it("IMP-04@main-flows AC15: cancelling the import of a statement undoes the merge it made with a table's transaction: the table side is back with its fingerprint, the bank's row gone, the balance counts it once", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const tableId = randomUUID();
+    await db.owner.query(
+      `INSERT INTO transactions.transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on,
+                                              description, note, source, import_batch_id, import_file_id, import_row,
+                                              sheet_fingerprint)
+       VALUES ($1, $2, $3, $4, -42.00, 'EUR', '2026-04-10', 'Обід', 'Обід з колегами', 'imported', $5, $6, 1,
+               'sheet-fingerprint-0001')`,
+      [space.householdId, tableId, space.eur, space.subaccountId, randomUUID(), randomUUID()],
+    );
+    await ledger.post(space.householdId, {
+      source: { module: "transactions", id: tableId },
+      idempotencyKey: `transactions.create:${tableId}`,
+      operationDate: "2026-04-10",
+      event: { type: "transaction", account: space.ledgerAccountId, amount: Money.of("-42.00", "EUR") },
+    });
+    const batchId = await applied(space, "kviten.csv", [
+      { date: "11.04.2026", amount: "-42.00", description: "CAFE CENTRAL" },
+      { date: "20.04.2026", amount: "10.00", description: "REFUND" },
+    ]);
+    const merged = (await transactions(space.householdId)).find((t) => t.id === tableId)!;
+    expect(merged.hidden).toBe(true);
+    expect(merged.merged_into).not.toBeNull();
+    expect(await balance(space)).toBe("-32.00");
+
+    const res = await rollback(space, batchId);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await transactions(space.householdId)).find((t) => t.id === tableId)).toMatchObject({
+      hidden: false,
+      merged_into: null,
+      note: "Обід з колегами",
+      rolled_back: false,
+    });
+    const { rows } = await db.owner.query<{ sheet_fingerprint: string | null }>(
+      `SELECT sheet_fingerprint FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+      [space.householdId, tableId],
+    );
+    expect(rows[0]!.sheet_fingerprint).toBe("sheet-fingerprint-0001");
+    expect(await balance(space)).toBe("-42.00");
+    expect(await balance(space)).toBe(new Decimal(await expectedBalance(space.householdId)).toFixed(2));
+  });
+
+  it("IMP-04@main-flows FR 8: cancelling the import of a table's row that was merged into another batch's bank transaction takes its fingerprint and note off that transaction", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const bankId = randomUUID();
+    await db.owner.query(
+      `INSERT INTO transactions.transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on,
+                                              description, note, source, import_batch_id, import_file_id, import_row,
+                                              bank_reference, sheet_fingerprint)
+       VALUES ($1, $2, $3, $4, -20.00, 'EUR', '2026-04-02', 'BANK CAFE', 'з таблиці', 'imported', $5, $6, 1, 'REF-1',
+               'sheet-fingerprint-0002')`,
+      [space.householdId, bankId, space.eur, space.subaccountId, randomUUID(), randomUUID()],
+    );
+    const batchId = await applied(space, "kviten.csv", [
+      { date: "11.04.2026", amount: "-30.00", description: "SHOP" },
+      { date: "20.04.2026", amount: "10.00", description: "REFUND" },
+    ]);
+    const { rows: mine } = await db.owner.query<{ id: string }>(
+      `SELECT id FROM transactions.transactions WHERE household_id = $1 AND import_batch_id = $2 ORDER BY occurred_on LIMIT 1`,
+      [space.householdId, batchId],
+    );
+    // The batch's first row stands for the table row of the bank's transaction: its hidden twin.
+    await db.owner.query(
+      `UPDATE transactions.transactions SET hidden = true, merged_into = $2, sheet_fingerprint = 'sheet-fingerprint-0002', note = 'з таблиці'
+        WHERE household_id = $1 AND id = $3`,
+      [space.householdId, bankId, mine[0]!.id],
+    );
+    const res = await rollback(space, batchId, "all");
+    expect(res.statusCode, res.body).toBe(200);
+    const { rows } = await db.owner.query<{ sheet_fingerprint: string | null; note: string | null }>(
+      `SELECT sheet_fingerprint, note FROM transactions.transactions WHERE household_id = $1 AND id = $2`,
+      [space.householdId, bankId],
+    );
+    expect(rows[0]).toEqual({ sheet_fingerprint: null, note: null });
+  });
+
+  it("IMP-04@main-flows AC15: the cancel racing «Роз'єднати» of the same merged pair ends in one consistent state: the table's transaction shown once, the balance counts it once", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const tableId = randomUUID();
+    await db.owner.query(
+      `INSERT INTO transactions.transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on,
+                                              description, source, import_batch_id, import_file_id, import_row,
+                                              sheet_fingerprint)
+       VALUES ($1, $2, $3, $4, -42.00, 'EUR', '2026-04-10', 'Обід', 'imported', $5, $6, 1, 'sheet-fingerprint-0003')`,
+      [space.householdId, tableId, space.eur, space.subaccountId, randomUUID(), randomUUID()],
+    );
+    await ledger.post(space.householdId, {
+      source: { module: "transactions", id: tableId },
+      idempotencyKey: `transactions.create:${tableId}`,
+      operationDate: "2026-04-10",
+      event: { type: "transaction", account: space.ledgerAccountId, amount: Money.of("-42.00", "EUR") },
+    });
+    const batchId = await applied(space, "kviten.csv", [
+      { date: "11.04.2026", amount: "-42.00", description: "CAFE CENTRAL" },
+      { date: "20.04.2026", amount: "10.00", description: "REFUND" },
+    ]);
+    const merged = (await transactions(space.householdId)).find((t) => t.id === tableId)!;
+    const [cancelled, unmerged] = await Promise.all([
+      rollback(space, batchId),
+      call(space, "DELETE", `/v1/transactions/${merged.merged_into}/merge`),
+    ]);
+    expect([200, 409]).toContain(cancelled.statusCode);
+    expect([200, 404, 409]).toContain(unmerged.statusCode);
+    const after = (await transactions(space.householdId)).find((t) => t.id === tableId)!;
+    expect(after).toMatchObject({ hidden: false, merged_into: null });
+    expect(await balance(space)).toBe(new Decimal(await expectedBalance(space.householdId)).toFixed(2));
+  });
+
+  it("IMP-16@PoC FR 5, IMP-16@main-flows FR 5: a pending row the batch's posted one replaced comes back, pending, with no journal event", async () => {
     nowMs = start;
     const space = await newSpace();
     const pendingId = randomUUID();
@@ -667,7 +806,13 @@ describe("IMP-16@PoC FR 6: a transfer whose other side is outside the batch is u
 
     const res = await rollback(space, batchId, "all");
     expect(res.statusCode, res.body).toBe(200);
-    expect(res.json().rollback.counts).toEqual({ rolledBack: 2, kept: 0, transfers: 0, restored: 0 });
+    expect(res.json().rollback.counts).toEqual({
+      rolledBack: 2,
+      kept: 0,
+      transfers: 0,
+      restored: 0,
+      pairs: 0,
+    });
     const after = await linked();
     expect(after.every((r) => r.transfer_id === null)).toBe(true);
     expect(after.find((r) => r.id === manualId)).toMatchObject({ review: "queued" });
@@ -688,7 +833,7 @@ describe("IMP-16@PoC FR 6: a transfer whose other side is outside the batch is u
 });
 
 describe("IMP-16@PoC FR 1, FR 3: 7 days, once", () => {
-  it("IMP-04@PoC AC8, IMP-16@PoC AC4: applied 8 days ago — no «Відкотити» in the batch, the request refused with «Строк відкату минув», nothing changed (FLW-10@PoC AC5)", async () => {
+  it("IMP-04@PoC AC8, IMP-04@main-flows AC16 (server half: 409 IMPORT_ROLLBACK_EXPIRED, the server's text «Строк відкату минув»; the text «Строк скасування минув» is the web's), IMP-16@PoC AC4: applied 8 days ago — no «Відкотити» in the batch, the request refused, nothing changed (FLW-10@PoC AC5)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(2));

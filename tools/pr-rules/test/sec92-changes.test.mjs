@@ -29,6 +29,7 @@ async function changes({ status = 200, files, changedFiles }) {
     GITHUB_TOKEN: 'test-token-not-real',
     GITHUB_EVENT_PATH: event,
     GITHUB_OUTPUT: output,
+    GITHUB_WORKSPACE: new URL('../../../', import.meta.url).pathname,
   };
   const code = await new Promise((resolve) => execFile(process.execPath, [INDEX, 'changes'], { env }, (err) => resolve(err?.code ?? 0)));
   server.close();
@@ -37,7 +38,7 @@ async function changes({ status = 200, files, changedFiles }) {
   return { code, out };
 }
 
-const ALL = 'web=true\napi=true\nlocal-env=true\ninfra=true\ne2e=true\n';
+const ALL = 'web=true\napi=true\nlocal-env=true\ninfra=true\ne2e=true\ne2e_specs=\n';
 
 test('sec92: the files API failing runs every heavy job', async () => {
   for (const status of [500, 403, 404]) {
@@ -49,5 +50,15 @@ test('sec92: the files API failing runs every heavy job', async () => {
 test('sec92: a list shorter than changed_files (the 3000-file cap) runs every heavy job', async () => {
   const docs = [{ filename: 'docs/x.md', status: 'modified' }];
   assert.equal((await changes({ files: docs, changedFiles: 3001 })).out, ALL);
-  assert.equal((await changes({ files: docs, changedFiles: 1 })).out, 'web=false\napi=false\nlocal-env=false\ninfra=false\ne2e=false\n');
+  assert.equal((await changes({ files: docs, changedFiles: 1 })).out, 'web=false\napi=false\nlocal-env=false\ninfra=false\ne2e=false\ne2e_specs=\n');
+});
+
+test('NFR-07 (owner 2026-12-12): a PR that changes the FIN-03 details screen gets e2e=true and the affected specs as a list', async () => {
+  const f = [{ filename: 'apps/web/src/transactions/TransactionDetailPage.tsx', status: 'modified' }];
+  const r = await changes({ files: f, changedFiles: 1 });
+  assert.match(r.out, /\ne2e=true\ne2e_specs=e2e\/[^\n]*\be2e\/fin03e-edit-transaction\.spec\.ts\b[^\n]*\be2e\/flw41-merchants\.spec\.ts\b/);
+  assert.doesNotMatch(r.out, /e2e_specs=\n/);
+  // the shell: every spec (an empty list)
+  const g = await changes({ files: [{ filename: 'apps/web/src/App.tsx', status: 'modified' }], changedFiles: 1 });
+  assert.match(g.out, /\ne2e=true\ne2e_specs=\n$/);
 });

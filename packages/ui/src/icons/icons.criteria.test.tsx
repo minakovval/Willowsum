@@ -203,7 +203,7 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
     expect(screen.getByRole("img", { name: "Пошук" })).toBeTruthy();
   });
 
-  it("DS-12@PoC AC5, FR 13: a tile with a 24 px icon and a long label in a narrow cell — the icon stays 24 px, the label wraps under it", () => {
+  it("DS-12@PoC AC5, FR 14: a tile with a 24 px icon and a long label in a narrow cell — the icon stays 24 px, the label wraps under it", () => {
     render(
       <div style={{ inlineSize: "64px" }}>
         <IconTile icon="recurring" label="Регулярні платежі і передплати родини" />
@@ -247,7 +247,7 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
     }
   });
 
-  it("DS-12@PoC FR 4, FR 9: the PoC set — 22 sections, money = card and mortgage, no asset-type, insurance or investment icons", () => {
+  it("DS-12@PoC FR 4, FR 10: the PoC set — 22 sections, money = card and mortgage, no asset-type, insurance or investment icons", () => {
     expect(POC_ICON_GROUPS.sections).toHaveLength(22);
     expect(POC_ICON_GROUPS.money).toEqual(["card", "mortgage"]);
     const poc = new Set<string>(Object.values(POC_ICON_GROUPS).flat());

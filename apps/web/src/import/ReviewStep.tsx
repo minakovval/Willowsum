@@ -12,6 +12,7 @@ import {
   Banner as BannerMessage,
   Button,
   EmptyState,
+  Disclosure,
   ErrorState,
   Icon,
   Segmented,
@@ -37,6 +38,7 @@ import {
   type FlagBanner,
   type ReviewFile,
   type RowView,
+  isLargeFile,
   type Tab,
 } from "./reviewModel.ts";
 import { rowsText } from "./model.ts";
@@ -467,7 +469,12 @@ function Banners(p: {
             </section>
           );
         }
-        const base = FLAG_TEXT[b.code];
+        // A code this client does not know (the API's flag codes may grow) is shown with a generic text, never a crash.
+        const known = (FLAG_TEXT as Partial<Record<string, { title: MessageKey; text: MessageKey }>>)[b.code];
+        const base = known ?? {
+          title: "importReview.flag.unknown.title",
+          text: "importReview.flag.unknown.text",
+        };
         // IMP-14@PoC v2 FR 5: a corrected error file is not reconciled by design, which is not «no totals in the file».
         const text =
           b.code === "balance-not-checked" && p.file.corrected
@@ -582,6 +589,7 @@ function Panel({
   const questions = review ? questionCount(review) : 0;
   const listSize = review ? listTotal(review, step.tab, step.filter) : 0;
   const counts = review?.counts;
+  const onlyQuestions = review ? isLargeFile(review) : false;
 
   return (
     <section className="imp-panel" aria-labelledby={`${ids}-title`}>
@@ -634,23 +642,29 @@ function Panel({
         </ul>
       ) : null}
 
-      <Segmented
-        legend={t("importReview.tabs.label")}
-        options={[
-          {
-            value: "questions",
-            label: t("importReview.tab.questions", { count: formatNumber(locale, String(questions)) }),
-          },
-          { value: "all", label: t("importReview.tab.all") },
-        ]}
-        value={step.tab}
-        onChange={(v) => {
-          setSelected(null);
-          step.setTab(v as Tab);
-        }}
-      />
+      {onlyQuestions ? (
+        <p className="imp-note" role="note">
+          {t("importReview.largeFile", { count: formatNumber(locale, String(counts?.rows ?? 0)) })}
+        </p>
+      ) : (
+        <Segmented
+          legend={t("importReview.tabs.label")}
+          options={[
+            {
+              value: "questions",
+              label: t("importReview.tab.questions", { count: formatNumber(locale, String(questions)) }),
+            },
+            { value: "all", label: t("importReview.tab.all") },
+          ]}
+          value={step.tab}
+          onChange={(v) => {
+            setSelected(null);
+            step.setTab(v as Tab);
+          }}
+        />
+      )}
 
-      {step.tab === "all" && counts ? (
+      {step.tab === "all" && counts && !onlyQuestions ? (
         <Select
           label={t("importReview.filter.label")}
           value={step.filter}
@@ -684,7 +698,7 @@ function Panel({
 }
 
 function listTotal(review: FileReview, tab: Tab, filter: ReviewFilter | "all"): number {
-  if (tab === "questions") return questionCount(review);
+  if (tab === "questions" || isLargeFile(review)) return questionCount(review);
   return filter === "all" ? review.counts.rows : filterCount(review.counts, filter);
 }
 
@@ -865,16 +879,22 @@ function RowItem({
   const badge = STATE_BADGE[row.state];
   return (
     <li className="imp-r" data-state={row.state} data-open={open || undefined}>
-      <button
-        type="button"
+      <Disclosure
+        variant="row"
+        indicator={false}
         className="imp-r-line"
-        aria-expanded={open}
-        aria-controls={detail}
-        onClick={onToggle}
+        open={open}
+        controls={detail}
+        controlsInDom
+        onToggle={onToggle}
       >
         <span className="imp-r-date">{view.date ?? t("importReview.row.n", { row: row.row })}</span>
-        <span className="imp-r-text">{view.text ?? ""}</span>
-        <span className="imp-r-amount">{view.amount ?? ""}</span>
+        <span className="imp-r-text">
+          <bdi>{view.text ?? ""}</bdi>
+        </span>
+        <span className="imp-r-amount">
+          <bdi>{view.amount ?? ""}</bdi>
+        </span>
         <span className="imp-r-marks">
           {badge ? <Badge tone={badge.tone} label={t(badge.key)} /> : null}
           {row.changed ? <Badge tone="info" label={t("importReview.state.changed")} /> : null}
@@ -888,7 +908,7 @@ function RowItem({
           ) : null}
           {view.duplicate ? <Badge tone="attention" label={t(DUPLICATE_BADGE[view.duplicate.kind])} /> : null}
         </span>
-      </button>
+      </Disclosure>
       <div id={detail} className="imp-r-detail" hidden={!open}>
         {open ? <RowDetail view={view} step={step} /> : null}
       </div>

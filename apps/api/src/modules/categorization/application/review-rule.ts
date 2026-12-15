@@ -54,7 +54,7 @@ export interface ReviewRuleItem {
   readonly afterVersion: number;
   readonly categoryChanged: boolean;
   readonly beforeCategoryId: string | null;
-  readonly beforeSource: "manual" | "rule" | "merchant" | "bank" | "dictionary" | "none" | null;
+  readonly beforeSource: "manual" | "file" | "rule" | "merchant" | "bank" | "dictionary" | "none" | null;
   readonly beforeRuleId: string | null;
   /** The version of the category row after the run set it; null — not changed by the run. */
   readonly afterCategoryVersion: number | null;
@@ -64,7 +64,7 @@ export interface ReviewRuleItem {
 export interface CategoryApplied {
   readonly transactionId: string;
   readonly beforeCategoryId: string | null;
-  readonly beforeSource: "manual" | "rule" | "merchant" | "bank" | "dictionary" | "none";
+  readonly beforeSource: "manual" | "file" | "rule" | "merchant" | "bank" | "dictionary" | "none";
   readonly beforeRuleId: string | null;
   readonly afterCategoryVersion: number;
 }

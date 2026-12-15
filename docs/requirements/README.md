@@ -1,6 +1,6 @@
 # Product requirements / Вимоги до продукту
 
-**Створено:** 2026-11-01 · **Оновлено:** 2026-12-04
+**Створено:** 2026-11-01 · **Оновлено:** 2026-12-12
 
 **English.** This folder is the single source of truth for Willowsum product requirements. It is a
 versioned copy of the product specification: one file per requirement, plus
@@ -42,6 +42,12 @@ override blocks; a later slice restates what it keeps. A slice stays in effect u
 next slice. A slice exists for each release on the «Реліз» line, and also for a release from which
 behaviour that the general rules exclude from earlier releases starts (П-25 and П-26 for PoC and PoC v2;
 plan limits from v1).
+
+**Migration map (owner, 2026-12-12).** The old slice values (PoC v2, MVP, v1-mobile, v1, v2) are to be renamed to the
+release keys of `docs/plans/releases.md` in several PRs, without changing the text. The map «slice → key» is the data
+file `docs/requirements/release-map.json` (decided slices, items that go to another key than their slice, open
+slices); `node tools/req-check/index.mjs --release-map` counts it and checks it against the plan, and `--show`
+prints the plan release of a slice. A slice with no decision is **open**: it is a question to the owner, not a default.
 
 **Link header.** Right after the «Реліз» line, one field per line, fields in this fixed order; values are
 comma-separated IDs, `—` for an empty list:
@@ -257,7 +263,7 @@ and `node tools/req-check/index.mjs --check-mentions` (a test named by an item i
 words, «criterion «CSP без небезпечних джерел»»; a fixture line in the checker's own tests carries the marker
 `req-check-ignore-mention`), and `node tools/req-check/index.mjs --check-fingerprints` (an item whose text changed
 since its fingerprint; see «Text fingerprints»).
-CI jobs: `requirements` (these checks), `traceability` (PR title starts with a requirement ID), `web`, `secrets`,
+CI jobs: `requirements` (these checks, and the trailers of every agent commit in the PR: `node tools/pr-rules/commit-trailers.mjs origin/main HEAD`, AGENTS.md «Process» item 4), `traceability` (PR title starts with a requirement ID), `web`, `secrets`,
 `security`, `local-env`, `api`, `infra`, `e2e`.
 
 **Change process (PRC-02).** Edit only sources: move scope between releases with `--move`, reword in the
@@ -286,7 +292,7 @@ Each module folder has a `README.md` with the module intro and a table of its re
 (ID, title, release, priority). Text from a specification tab that is not part of any single
 requirement is kept in the README of that module.
 
-## Modules (438 requirements)
+## Modules (442 requirements)
 
 | Code | Folder | Scope | Requirements | Release mix |
 | --- | --- | --- | --- | --- |
@@ -303,10 +309,10 @@ requirement is kept in the README of that module.
 | DOC | [doc/](doc/README.md) | Document storage, document types, expiry dates and links, OCR migration | 3 | MVP 2, v2 1 |
 | INS | [ins/](ins/README.md) | Insurance policies, coverage analysis and insurance schedule | 2 | MVP 2 |
 | NOT | [not/](not/README.md) | Reminders, notifications and notification triggers | 2 | MVP 1, v1 1 |
-| DAT | [dat/](dat/README.md) | Universal list, global search, bulk actions, shared data rules | 5 | PoC 3, PoC v2 1, MVP 1 |
+| DAT | [dat/](dat/README.md) | Universal list, global search, bulk actions, shared data rules | 5 | PoC 3, MVP 2 |
 | SUP | [sup/](sup/README.md) | Support and help centre | 1 | PoC v2 1 |
 | RPT | [rpt/](rpt/README.md) | Standard reports and report schedules | 2 | MVP 1, v2 1 |
-| IMP | [imp/](imp/README.md) | File import engine: uploads, batches, multi-currency events, pairing, recipes | 19 | PoC 15, PoC v2 1, MVP 3 |
+| IMP | [imp/](imp/README.md) | File import engine: uploads, batches, multi-currency events, pairing, recipes | 19 | PoC 15, MVP 3, main-flows 1 |
 | UX | [ux/](ux/README.md) | Onboarding, complexity levels, navigation, home screen, hide amounts, personalisation | 9 | PoC 1, MVP 5, v2 3 |
 | PLT | [plt/](plt/README.md) | Widgets, quick actions and other platforms | 2 | v1-mobile 1, v2 1 |
 | GRID | [grid/](grid/README.md) | Layout grid, navigation shell and page templates | 8 | PoC 5, MVP 3 |
@@ -321,7 +327,7 @@ requirement is kept in the README of that module.
 | ADV | [adv/](adv/README.md) | Financial adviser workspace (B2B) | 7 | v2 7 |
 | NFR | [nfr/](nfr/README.md) | Non-functional requirements: security, compliance, availability, performance, DoD | 19 | PoC 15, MVP 2, PoC v2 1, v1-mobile 1 |
 | DS | [ds/](ds/README.md) | Design system foundations: principles, brand, tokens, charts, status dictionary | 24 | PoC 16, PoC v2 2, MVP 6 |
-| CMP | [cmp/](cmp/README.md) | UI components (one requirement per component) | 74 | PoC 40, MVP 26, v1 3, PoC v2 5 |
+| CMP | [cmp/](cmp/README.md) | UI components (one requirement per component) | 78 | PoC 40, MVP 26, v1 3, PoC v2 9 |
 | FLW | [flw/](flw/README.md) | End-to-end user flows | 58 | PoC 11, MVP 28, v1 5, v2 9, PoC v2 5 |
 | JRN | [jrn/](jrn/README.md) | User journeys | 9 | PoC 2, MVP 3, v2 2, n/a 2 |
 | SCR | [scr/](scr/README.md) | Screen inventory and screen rules | 2 | n/a 2 |

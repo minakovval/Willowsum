@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: AST-05@MVP
-- Залежить від: AST-01@v1, FIN-01@v1, FIN-03@v1, FIN-04@MVP, VAL-04@MVP
+- Залежить від: AST-01@v1-mobile, FIN-01@v1, FIN-03@v1, FIN-04@MVP, VAL-04@MVP
 - Дизайн: S-082
 - Спільні правила: П-5, П-6, П-10, ARC-11, NFR-01
 - Сценарії: UC-AST-13, UC-AST-17, UC-AST-18, UC-AST-19

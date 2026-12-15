@@ -6,7 +6,7 @@
  * the key of the release the old value «PoC» names.
  */
 export const PLAN_RELEASE_KEYS = [
-  'poc', 'main-flows', 'accounts', 'import', 'ui-base', 'ds', 'screens', 'budget', 'family', 'cloud', 'web-mobile', 'capital-1', 'capital-2',
+  'poc', 'main-flows', 'cloud', 'accounts', 'import', 'ui-base', 'ds', 'screens', 'budget', 'family', 'web-mobile', 'capital-1', 'capital-2',
   'capital-3', 'capital-4', 'capital-5', 'analytics', 'beta', 'ocr-ltr', 'ocr-rtl-cjk', 'aggregators', 'billing', 'vault',
   'mobile-apps',
 ];
@@ -96,21 +96,28 @@ export const SLICE_FILE_KEYS_RE = new RegExp(
 );
 
 /**
- * Every release a slice of the model can have, in build order: the old values, then the plan keys other than `poc`
- * (which the model names «PoC»). What the per-release lists (coverage, traceability) iterate.
+ * Plan keys built between «PoC» and the old value «PoC v2» (owner decision 2026-12-11: main-flows is № 2 of the plan, cloud № 3
+ * (owner decision 2026-12-11), before accounts, which takes the slices of «PoC v2»). A slice can carry such a key before the migration, next to
+ * old values; the other plan keys follow the old values (the migration maps old values onto them in plan order).
  */
-export const MODEL_RELEASES = [...SLICE_RELEASES, ...PLAN_RELEASE_KEYS.filter((k) => k !== 'poc')];
+export const KEYS_BEFORE_POC_V2 = ['main-flows', 'cloud'];
+
+/**
+ * Every release a slice of the model can have, in build order: PoC, the keys of KEYS_BEFORE_POC_V2, the other old
+ * values, then the other plan keys. What the per-release lists (coverage, traceability) iterate.
+ */
+export const MODEL_RELEASES = [
+  SLICE_RELEASES[0], ...KEYS_BEFORE_POC_V2, ...SLICE_RELEASES.slice(1),
+  ...PLAN_RELEASE_KEYS.filter((k) => k !== 'poc' && !KEYS_BEFORE_POC_V2.includes(k)),
+];
 
 /**
  * Order of a requirement slice release in SLICE_RELEASES («Сейф» counts as MVP); -1 when unknown. The order of the
  * plan releases (poc, accounts, …) is `releaseIndex` of release-plan.mjs, read from docs/plans/releases.md.
  */
 export function releaseIndex(r) {
-  const old = SLICE_RELEASES.indexOf(r === 'Сейф' ? 'MVP' : r);
-  if (old >= 0) return old;
-  const k = PLAN_RELEASE_KEYS.indexOf(r);
-  if (k < 0) return -1;
-  return k === 0 ? 0 : SLICE_RELEASES.length + k - 1; // poc is PoC; the other keys follow the old values in plan order
+  if (r === 'poc') return 0; // poc is PoC
+  return MODEL_RELEASES.indexOf(r === 'Сейф' ? 'MVP' : r);
 }
 
 /**

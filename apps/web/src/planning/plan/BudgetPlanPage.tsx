@@ -1,14 +1,6 @@
 import { useCallback, useState } from "react";
 import { formatMoneyWhole, useI18n, type Locale } from "@willowsum/i18n";
-import {
-  Button,
-  currencyPlaces,
-  displayAmount,
-  Icon,
-  PageTabs,
-  parseAmountInput,
-  Skeleton,
-} from "@willowsum/ui";
+import { Button, currencyPlaces, displayAmount, Icon, parseAmountInput, Skeleton } from "@willowsum/ui";
 import { Decimal } from "@willowsum/domain-kernel";
 import { AppLayout } from "../../pages/AppLayout.tsx";
 import { BUDGET, childPath } from "../../routing/routes.ts";
@@ -17,7 +9,7 @@ import { useDocumentTitle } from "../../useDocumentTitle.ts";
 import { useAuthApi, outcome } from "../../auth/api.ts";
 import { failureOf } from "../../auth/failure.ts";
 import { useLoad } from "../../recurring/data.ts";
-import { useBudgetTabs } from "../trend/tabs.ts";
+import { BudgetShell } from "../BudgetShell.tsx";
 import "../budget/budget.css";
 import "./plan.css";
 import { NO_VALUE } from "./PlanCellInput.tsx";
@@ -77,7 +69,6 @@ export function BudgetPlanPage({ today }: { today?: string }) {
 function BudgetPlanPageBody({ today }: { today: string }) {
   const { t, locale } = useI18n();
   const api = useAuthApi();
-  const tabs = useBudgetTabs();
   const title = t(BUDGET.label);
   useDocumentTitle(title);
   const { result, reload } = useLoad(loadPlan);
@@ -168,25 +159,10 @@ function BudgetPlanPageBody({ today }: { today: string }) {
 
   return (
     <AppLayout sectionId={BUDGET.sectionId} pageId={BUDGET.id}>
-      <div className="app-page-head bud-head">
-        <div className="plan-head">
-          <h1>{title}</h1>
-          {view ? (
-            <p className="ws-muted">{t("planning.plan.subtitle", { currency: view.currency })}</p>
-          ) : null}
-        </div>
-        {data && data.kind !== "none" ? (
-          <a
-            className="ws-icon-button"
-            href={hrefFor(childPath("budgetGeneral"))}
-            aria-label={t("planning.budget.settings.open")}
-            title={t("planning.budget.settings.open")}
-          >
-            <Icon name="settings" size={20} />
-          </a>
+      <BudgetShell selected="plan" menu={data?.kind !== "none"} onDeleted={reload}>
+        {view ? (
+          <p className="ws-muted plan-subtitle">{t("planning.plan.subtitle", { currency: view.currency })}</p>
         ) : null}
-      </div>
-      <PageTabs label={tabs.label} panelId="budget-panel" selected="plan" tabs={tabs.tabs}>
         {result.state === "error" && failure ? (
           <section className="ws-card bud-card" role="alert" aria-labelledby="plan-error-title">
             <h2 id="plan-error-title" className="ws-text-heading-3 bud-card-title">
@@ -238,7 +214,7 @@ function BudgetPlanPageBody({ today }: { today: string }) {
             <PlanTable view={view} pending={pending} onCommit={commit} />
           </section>
         )}
-      </PageTabs>
+      </BudgetShell>
     </AppLayout>
   );
 }

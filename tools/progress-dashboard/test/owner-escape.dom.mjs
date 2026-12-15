@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { JSDOM, VirtualConsole } from 'jsdom';
 // The page's views (periods, scope in SP, the PoC forecast row) run with this probe, in the same CI step (#1310).
 import './owner-views.dom.mjs';
+import './batch-sheet.dom.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PAGE = readFileSync(join(HERE, '..', 'owner.html'), 'utf8');
@@ -30,8 +31,9 @@ const PAGE_RUN = PAGE.replace(ESC_CALL, (m, at) => {
 const HOSTILE = '<i data-pwn>" data-pwn="&amp;', PLAIN = HOSTILE.replace(/[^ ]/gu, 'z');
 // Not suffixed: dates (the page parses them), numbers in text, the enumerations the page looks up in its own tables,
 // and `repo`, which the page checks for the owner/name shape (the run with the key breaks it on purpose).
+// `before` / `after` (B2) are snapshot addresses the build and the page check against raw.githubusercontent.com of the repository; a tainted one would only be rejected.
 // `why` is an enumeration only in a stuck PR (owner, lead, ci, idle); a day's `why` is free text and is suffixed (sec review #1294).
-const DATE = /^\d{4}-\d\d-\d\d/u, NUM = /^[\d\s.,%+−–-]*$/u, ENUM = new Set(['kind', 'status', 'cat', 'repo']), WHY = new Set(['owner', 'lead', 'ci', 'idle']);
+const DATE = /^\d{4}-\d\d-\d\d/u, NUM = /^[\d\s.,%+−–-]*$/u, ENUM = new Set(['kind', 'status', 'cat', 'repo', 'before', 'after']), WHY = new Set(['owner', 'lead', 'ci', 'idle']);
 const taint = (v, sfx, k) => {
   if (Array.isArray(v)) return v.map((x) => taint(x, sfx, k));
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, taint(x, sfx, kk)]));

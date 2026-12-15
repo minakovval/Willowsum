@@ -85,6 +85,13 @@ export interface ReviewRow {
    * only, sorted as the parser gives them; empty — none.
    */
   readonly flags: readonly string[];
+  /**
+   * IMP-15 FR 7, AC8: the row is in a column of the wide format whose account the person has not confirmed yet — the «!»
+   * of the row; it keeps the state «потребує перегляду» until the accounts are confirmed.
+   */
+  readonly accountPending: boolean;
+  /** IMP-15: the key (`a0`…) of the row's account in a file with several; null — the file's one account. */
+  readonly account: string | null;
 }
 
 export interface FileReviewSummary {
@@ -130,8 +137,15 @@ export function reviewRows(
   const issues = new Map(found.map((i) => [i.row, i.issue]));
   const details = new Map(found.flatMap((i) => (i.detail ? [[i.row, i.detail] as const] : [])));
   const evidence = analysis.numbers?.evidence ?? [];
+  // IMP-15 FR 7: the rows of a wide file's columns wait for «Підтвердити рахунки».
+  const awaiting =
+    checks.accounts?.source === "wide" &&
+    !decisions.some(
+      (x) => x.decision.kind === "file-accounts-confirm" && x.decision.fileId === review.batchFileId,
+    );
   return events.map((e): ReviewRow => {
     const action = d.disposition(e.row);
+    const accountPending = awaiting && e.account !== undefined;
     const own = d.own(e.row);
     const question = questions.get(e.row);
     const value = chosen.get(e.row) ?? null;
@@ -140,7 +154,7 @@ export function reviewRows(
         ? "excluded"
         : question && value === null && !closesQuestion(action)
           ? "needs-clarification"
-          : unconfirmed.has(e.row) && action === null
+          : (unconfirmed.has(e.row) || accountPending) && action === null
             ? "needs-review"
             : issues.has(e.row)
               ? "error"
@@ -165,6 +179,8 @@ export function reviewRows(
       issueDetail: details.get(e.row) ?? null,
       bankStatus: e.bankStatus ?? null,
       flags: [...e.flags],
+      accountPending,
+      account: e.account ?? null,
     };
   });
 }
@@ -258,7 +274,7 @@ interface Opened {
 }
 
 /** The file's parse opened and its plan under the batch's decisions; 404 for a file not of the batch, 409 unparsed. */
-async function openFile(
+export async function openFile(
   tx: ReviewBatchesTx & ParseTx,
   open: (purpose: string, sealed: Uint8Array) => Promise<Uint8Array>,
   batchId: string,
@@ -266,7 +282,7 @@ async function openFile(
 ): Promise<Opened> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
-  const parse = (await tx.parses(batchId)).find((p) => p.batchFileId === batchFileId);
+  const parse = (await tx.parses(batchId, batchFileId)).find((p) => p.batchFileId === batchFileId);
   if (!parse) throw new BatchNotFoundError();
   const review = (await tx.reviews(batchId)).find((r) => r.batchFileId === batchFileId);
   if (parse.state !== "parsed" || !parse.rowsSealed || !review) throw new BatchStateErrorFor(batch.state);
@@ -275,6 +291,29 @@ async function openFile(
   const plain = await open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
   const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
   return { state: batch.state, review, decisions, plan, parse, sealed };
+}
+
+/**
+ * IMP-19 AC1 (main-flows): a file with more rows than this shows on «Перевірка» only the rows with questions.
+ * Listing every row (`ok`, `excluded`, no filter) is refused by the server, the screen hides those tabs.
+ */
+export const REVIEW_QUESTIONS_ONLY_ROWS = 20_000;
+
+/** The filters that name a question; a large file lists only these. */
+export const REVIEW_QUESTION_FILTERS: readonly ReviewRowFilter[] = [
+  "needs-clarification",
+  "needs-review",
+  "error",
+  "sign-unconfirmed",
+  "changed",
+];
+
+/** The file is large and the filter would list rows without a question: 400 `VALIDATION_FAILED` (`filter`). */
+export class ReviewFilterRefused extends Error {
+  constructor() {
+    super("review filter refused for a large file");
+    this.name = "ReviewFilterRefused";
+  }
 }
 
 /** A page of the file's review rows, after the row `after`, those the filter takes. */
@@ -287,6 +326,11 @@ export async function reviewRowsOf(
 ): Promise<{ readonly rows: readonly ReviewRow[]; readonly more: boolean }> {
   const f = await openFile(tx, open, batchId, batchFileId);
   const all = reviewRows(f.sealed.events.events, f.sealed.analysis, f.review, f.decisions, f.plan);
+  if (
+    all.length > REVIEW_QUESTIONS_ONLY_ROWS &&
+    !(page.filter && REVIEW_QUESTION_FILTERS.includes(page.filter))
+  )
+    throw new ReviewFilterRefused();
   const after = all.filter((r) => r.row > page.after && matchesFilter(r, page.filter));
   return { rows: after.slice(0, page.limit), more: after.length > page.limit };
 }

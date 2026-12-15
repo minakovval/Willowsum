@@ -6,6 +6,7 @@ import {
 } from "../../file-parsers/index.ts";
 import {
   accountFor,
+  reissuedFor,
   PARSE_FILES_PER_HOUR,
   maskNumbers,
   matchRows,
@@ -20,6 +21,7 @@ import {
   type BatchHandOff,
   type Handed,
 } from "./batches.ts";
+import { withAccountBalances } from "./account-balances.ts";
 import { maskedChecks, recordChecks } from "./decisions.ts";
 import {
   checkedDetected,
@@ -211,6 +213,9 @@ function inputOf(d: Decided, row: number | undefined): DecisionInput | null {
     };
   }
   if (stored.kind === "row") return row === undefined ? null : { ...stored, row };
+  // IMP-15: an account's key (`a0`…) is by order in the file, so in another reading it may be another account: the
+  // person decides the accounts again.
+  if (stored.kind === "file-account" || stored.kind === "file-accounts-confirm") return null;
   return stored;
 }
 
@@ -371,7 +376,7 @@ async function current(
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   const file = (await tx.files(batchId)).find((f) => f.id === batchFileId);
-  const parse = (await tx.parses(batchId)).find((p) => p.batchFileId === batchFileId);
+  const parse = (await tx.parses(batchId, batchFileId)).find((p) => p.batchFileId === batchFileId);
   if (!file?.fileId) throw new BatchNotFoundError();
   if (batch.state === "applied" || batch.state === "rolled-back") throw new BatchAppliedError();
   if (!DECIDING.has(batch.state) || parse?.state !== "parsed" || !parse.rowsSealed)
@@ -423,10 +428,11 @@ async function readAgain(ctx: ReparseContext, cur: Current, choice: ReparseRecip
 /** The new reading's checks as recorded (masked, the detected account matched among the space's accounts). */
 async function checksOf(ctx: ReparseContext, parsed: StatementParse) {
   const institutions = ctx.ports.institutions?.() ?? [];
-  const match = ctx.ports.candidates
-    ? accountFor(checkedDetected(parsed.checks, institutions), await ctx.ports.candidates(ctx.householdId))
-    : null;
-  return withMatch(parsed.checks, institutions, match);
+  const candidates = ctx.ports.candidates ? await ctx.ports.candidates(ctx.householdId) : null;
+  const detected = checkedDetected(parsed.checks, institutions);
+  const match = candidates ? accountFor(detected, candidates) : null;
+  const reissued = candidates ? reissuedFor(detected, candidates) : [];
+  return withAccountBalances(withMatch(parsed.checks, institutions, match, reissued), parsed.events.events);
 }
 
 const filesWith = (reviews: readonly FileReview[], review: FileReview) =>

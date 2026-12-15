@@ -1,3 +1,4 @@
+import { inSpace } from "./space.ts";
 import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute, DOWNLOAD_RESPONSE, type ProtectedContext } from "../../../../platform/http/route.ts";
@@ -9,7 +10,7 @@ import { guarded, owner } from "./routes.ts";
 import { importSessionsServices } from "./services.ts";
 
 /**
- * The error file of an import (IMP-14@PoC FR 1–3, plan row 52 — the server part; the screens are row 140). Two routes:
+ * The error file of an import (IMP-14@PoC FR 1–3, IMP-14@main-flows FR 2 — also of a parsed batch before the apply, plan row 52 — the server part; the screens are row 140). Two routes:
  * `POST .../files/{fileId}/errors/link` (a short signed link, ≤ 15 minutes, and how many rows the file holds) and
  * `GET /v1/import/error-files/{token}` (the CSV as a download). Both need `household.data.read`; the space is the
  * session's (П-5): a batch, a file or a link of another space, a file with no error row, or a scoped member — «not
@@ -28,7 +29,7 @@ const io = (ctx: ProtectedContext): ErrorFileOpen => {
 };
 
 const run = <T>(ctx: ProtectedContext, work: (tx: ReturnType<typeof applyTx>) => Promise<T>) =>
-  ctx.inHousehold((q) => work(applyTx(q)));
+  inSpace(ctx, (q) => work(applyTx(q)));
 
 export const linkImportErrorFileRoute = defineRoute({
   module: MODULE,
@@ -36,7 +37,7 @@ export const linkImportErrorFileRoute = defineRoute({
   path: "/v1/import/batches/{batchId}/files/{fileId}/errors/link",
   operationId: "linkImportErrorFile",
   summary:
-    "A short signed link to the error file of an applied batch's file (IMP-14 FR 3): valid for at most 15 minutes, this space only; not found when the file has no error row",
+    "A short signed link to the error file of a batch's file — before the write, on the step «Перевірка» (a parsed batch; IMP-14@main-flows FR 2), or after it (IMP-14 FR 3): valid for at most 15 minutes, this space only; not found when the file has no error row",
   access: READ,
   request: { params: fileParams },
   problems: ["BATCH_STATE_CONFLICT", "IMPORT_PLAN_TOO_LARGE"],
@@ -87,7 +88,7 @@ export const openImportErrorFileRoute = defineRoute({
     const batchFileId = errorLinks.verify(householdId, params.token);
     if (!batchFileId) throw new ApiProblem("NOT_FOUND");
     const opener = io(ctx);
-    const batchId = await ctx.inHousehold((q) => applyTx(q).batchOfFile(batchFileId));
+    const batchId = await inSpace(ctx, (q) => applyTx(q).batchOfFile(batchFileId));
     if (!batchId) throw new ApiProblem("NOT_FOUND");
     const file = await guarded(() =>
       run(ctx, (tx) => errorFileOf(tx, opener, batchId, batchFileId, query.locale)),

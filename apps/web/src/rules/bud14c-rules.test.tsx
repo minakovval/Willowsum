@@ -98,7 +98,7 @@ const run = (over: Partial<Run> = {}): Run => ({
   count: 14,
   processed: 14,
   changed: 14,
-  skipped: { manual: 0, unavailable: 0, unchanged: 0 },
+  skipped: { manual: 0, file: 0, unavailable: 0, unchanged: 0 },
   truncated: false,
   undo: { available: true, until: "2026-11-24T10:00:00Z", restored: 0, notRestored: 0 },
   createdAt: "2026-11-17T10:00:00Z",
@@ -194,12 +194,12 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     const a = api(SIX());
     open(a);
     await loaded();
-    expect(screen.getByRole("heading", { level: 1, name: "Правила категорій" })).toBeTruthy();
-    const crumbs = within(screen.getByRole("navigation", { name: "Хлібні крихти" }));
-    expect(crumbs.getByRole("link", { name: "Транзакції" }).getAttribute("href")).toBe(
-      "#/money/transactions",
-    );
-    expect(crumbs.getByText("Правила").getAttribute("aria-current")).toBe("page");
+    // UX-09 № 32: «Правила» is a tab of the page «Транзакції»: the same head, no breadcrumbs, no second heading.
+    expect(screen.getByRole("heading", { level: 1, name: "Транзакції" })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Хлібні крихти" })).toBeNull();
+    const tab = screen.getByRole("tab", { name: "Правила" });
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+    expect(tab.getAttribute("href")).toBe("#/money/transactions/rules");
     expect(
       within(table())
         .getAllByRole("columnheader")
@@ -220,15 +220,31 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     expect(a.calls.every((c) => c.method === "GET")).toBe(true);
   });
 
-  it("BUD-14@PoC FR 4: «Транзакції» → «…» → «Правила категорій · 6» opens the page", async () => {
+  it("UX-09@PoC № 32: «Правила» is the fourth tab of «Транзакції» (after «Пари»), and «…» does not hold the rules any more", async () => {
     const a = api(SIX(), {
       "GET /v1/transactions": { status: 599 as never },
     });
     open(a, "#/money/transactions");
-    const more = await screen.findByRole("button", { name: "Ще дії" });
-    fireEvent.click(more);
-    const item = await screen.findByRole("menuitem", { name: "Правила категорій · 6" });
-    expect(item.getAttribute("href")).toBe("#/money/transactions/rules");
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs.map((t) => t.textContent?.split(" · ")[0])).toEqual([
+      "Транзакції",
+      "До розбору",
+      "Пари",
+      "Правила",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
+    expect(screen.queryByRole("menuitem", { name: /Правила/ })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: "Історія імпорту" })).toBeTruthy();
+  });
+
+  it("UX-09@PoC № 32: the tab «Правила» has the one heading «Транзакції»; its tab panel holds the rules and the actions «Нове правило»", async () => {
+    open(api(SIX()));
+    await loaded();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).getByRole("button", { name: "Нове правило" })).toBeTruthy();
+    expect(within(panel).getByRole("table")).toBeTruthy();
+    expect(document.title).toContain("Правила категорій");
   });
 
   it("BUD-14@PoC FR 4: a space without rules shows «Правил ще немає» with «Нове правило»", async () => {
@@ -510,7 +526,7 @@ describe("BUD-14@PoC S-198 «Правило категорії»", () => {
       [...within(within(dialog).getAllByRole("combobox", { name: "Оператор" })[i]!).getAllByRole("option")]
         .filter((o) => o.getAttribute("value"))
         .map((o) => o.textContent);
-    expect(operators(0)).toEqual(["дорівнює", "містить"]);
+    expect(operators(0)).toEqual(["дорівнює", "містить", "одне з"]);
     fireEvent.change(within(dialog).getAllByRole("combobox", { name: "Поле" })[0]!, {
       target: { value: "amount" },
     });
@@ -641,7 +657,7 @@ describe("BUD-14@PoC the run on existing transactions", () => {
   }
 
   it("BUD-14@PoC AC4: the result shows «Пропущено: ручні зміни (1)»", async () => {
-    await saveWithRun(run({ changed: 13, skipped: { manual: 1, unavailable: 0, unchanged: 0 } }));
+    await saveWithRun(run({ changed: 13, skipped: { manual: 1, file: 0, unavailable: 0, unchanged: 0 } }));
     expect(await screen.findByText("Пропущено: ручні зміни (1)")).toBeTruthy();
     expect(screen.getByText("Правило застосовано: змінено 13 з 14")).toBeTruthy();
   });
@@ -744,5 +760,74 @@ describe("BUD-14@PoC the run on existing transactions", () => {
       [`POST /v1/category-rules/${ruleId(7)}/apply`]: problem(409, "RULE_RUN_RUNNING"),
     });
     expect(await screen.findByText("Інший запуск ще триває. Зачекайте його завершення.")).toBeTruthy();
+  });
+});
+
+describe("BUD-14@main-flows FR 1: «одне з» in the screens", () => {
+  const anyOf = (values: string[]): Condition => ({
+    field: "merchant",
+    operator: "oneOf",
+    value: values[0] ?? "",
+    values,
+  });
+
+  it("BUD-14@main-flows FR 1: the table shows the count and the first values with «…», «Мерчант — одне з 12»; a short list shows all", async () => {
+    const twelve = Array.from({ length: 12 }, (_, i) => `Мерчант ${i + 1}`);
+    const a = api([
+      rule(1, [anyOf(twelve)], FOOD),
+      rule(2, [anyOf(["Київенерго", "Львівенергозбут"])], HOME),
+    ]);
+    open(a);
+    await loaded();
+    expect(plain(rowOf("одне з 12").textContent)).toContain(
+      "Мерчант — одне з 12: Мерчант 1, Мерчант 2, Мерчант 3…",
+    );
+    expect(plain(rowOf("одне з 2").textContent)).toContain("Мерчант — одне з 2: Київенерго, Львівенергозбут");
+  });
+
+  it("BUD-14@main-flows FR 1: the dialog offers «одне з» for «Мерчант», takes the values in the row of the condition and sends them as a list, each once", async () => {
+    const a = api(SIX(), {
+      "POST /v1/category-rules": (call) => ({
+        status: 201,
+        body: { ...rule(7, (call.body as { conditions: Condition[] }).conditions, SUBS), duplicateOf: null },
+      }),
+    });
+    open(a);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Нове правило" }));
+    const dialog = await screen.findByRole("dialog", { name: "Правило категорії" });
+    fireEvent.change(within(dialog).getAllByRole("combobox", { name: "Оператор" })[0]!, {
+      target: { value: "oneOf" },
+    });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Значення через «;»" }), {
+      target: { value: "Київенерго; Львівенергозбут ;київенерго; " },
+    });
+    choose(/Категорія/, "Підписки");
+    fireEvent.click(await screen.findByRole("button", { name: "Зберегти правило" }));
+    await waitFor(() => expect(sent(a, "POST", "/v1/category-rules")).toHaveLength(1));
+    expect(sent(a, "POST", "/v1/category-rules")[0]!.body).toMatchObject({
+      conditions: [{ field: "merchant", operator: "oneOf", values: ["Київенерго", "Львівенергозбут"] }],
+    });
+  });
+
+  it("BUD-14@main-flows FR 1: the pencil opens a rule with «одне з» with its values in the field and PATCH sends the edited list", async () => {
+    const a = api([rule(1, [anyOf(["Сільпо", "АТБ"])], FOOD)], {
+      [`PATCH /v1/category-rules/${ruleId(1)}`]: {
+        status: 200,
+        body: { ...rule(1, [anyOf(["Сільпо"])], FOOD), duplicateOf: null },
+      },
+    });
+    open(a);
+    await loaded();
+    fireEvent.click(within(rowOf("одне з 2")).getByRole("button", { name: "Змінити правило" }));
+    const dialog = await screen.findByRole("dialog", { name: "Правило категорії" });
+    const field = within(dialog).getByRole("textbox", { name: "Значення через «;»" }) as HTMLInputElement;
+    expect(field.value).toBe("Сільпо; АТБ");
+    fireEvent.change(field, { target: { value: "Сільпо" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Зберегти правило" }));
+    await waitFor(() => expect(sent(a, "PATCH")).toHaveLength(1));
+    expect(sent(a, "PATCH")[0]!.body).toMatchObject({
+      conditions: [{ field: "merchant", operator: "oneOf", values: ["Сільпо"] }],
+    });
   });
 });

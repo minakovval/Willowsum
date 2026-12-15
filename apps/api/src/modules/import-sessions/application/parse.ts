@@ -16,6 +16,7 @@ import {
 } from "../../file-parsers/index.ts";
 import {
   accountFor,
+  reissuedFor,
   batchStateAfterParse,
   move,
   PARSE_FILES_PER_HOUR,
@@ -37,6 +38,7 @@ import {
   type Handed,
 } from "./batches.ts";
 import { readCorrectedErrorFile } from "../domain/error-file-profile.ts";
+import { withAccountBalances } from "./account-balances.ts";
 import { recordChecks, type ReviewBatchesTx } from "./decisions.ts";
 import type { FileReview } from "./review.ts";
 
@@ -105,7 +107,12 @@ export interface ParseJob {
 
 export interface ParseTx {
   upsertParse(parse: FileParse): Promise<void>;
-  parses(batchId: string): Promise<FileParse[]>;
+  /**
+   * The batch's parses. A parse's sealed rows (up to 256 MiB, IMP-19@main-flows FR 2) are read only for `rowsOf`: one
+   * batch file's id, or `"all"`; every other parse comes with `rowsSealed: null` (security review of #1612: a list of
+   * the batch, polled every second, never carries every file's rows).
+   */
+  parses(batchId: string, rowsOf?: string): Promise<FileParse[]>;
   /** One file's parse, locked for the rest of the transaction. */
   lockParse(batchFileId: string): Promise<FileParse | null>;
   enqueueParse(job: ParseJob): Promise<void>;
@@ -340,8 +347,13 @@ function needsReview(checks: StatementChecks, accountId: string | null): boolean
   );
 }
 
-/** `file_parses.rows_sealed` holds at most 32 MiB with the seal's 29 bytes (version, IV, tag). */
-export const SEALED_ROWS_MAX_BYTES = 32 * 1024 * 1024 - 29;
+/**
+ * `file_parses.rows_sealed` holds at most 256 MiB with the seal's 29 bytes (version, IV, tag): the rows of a file of
+ * 100 000 rows and 100 MiB (IMP-19@main-flows FR 2; measured, `tools/synthetic` large statement: ≤ 131 MiB).
+ */
+export const SEALED_ROWS_MAX_BYTES = 256 * 1024 * 1024 - 29;
+/** `history_files.parse_sealed` stays at 32 MiB with the seal's 29 bytes (a history file is read to at most 25 MiB). */
+export const SEALED_HISTORY_MAX_BYTES = 32 * 1024 * 1024 - 29;
 
 const DELIMITED: ReadonlySet<string> = new Set(["csv", "tsv"]);
 /** IMP-01 FR 4: the statement parse also reads an XLSX book as a table (the history file reads an XLSX book the same way). */
@@ -423,15 +435,16 @@ export async function runParse(
   let accountId = chosen ? parse.accountId : null;
   let read: Read;
   let match: AccountPick | null = null;
+  let reissued: readonly string[] = [];
   try {
     read = await readFile(ports, householdId, parse, bytes, statementFor(chosen), accountId);
     // IMP-08 FR 2 (row 230b): the file's account among the space's accounts (`accountFor`). A file the person chose no
     // account for gets the one that fits, and is parsed again for it (its currencies and kind change the checks).
     if (ports.candidates) {
-      match = accountFor(
-        checkedDetected(read.parsed.checks, institutions),
-        await ports.candidates(householdId),
-      );
+      const candidates = await ports.candidates(householdId);
+      match = accountFor(checkedDetected(read.parsed.checks, institutions), candidates);
+      // IMP-08@main-flows FR 7 (G3 part 3): the accounts a new card number may be the re-issue of.
+      reissued = reissuedFor(checkedDetected(read.parsed.checks, institutions), candidates);
       if (!chosen && match?.kind === "picked") {
         const found = await ports.account(householdId, match.accountId);
         if (found) {
@@ -493,7 +506,10 @@ export async function runParse(
       currency: account && account.currencies.length === 1 ? account.currencies[0]! : null,
     },
     suggestedAccountId: suggested,
-    checks: withMatch(parsed.checks, institutions, match),
+    checks: withAccountBalances(
+      withMatch(parsed.checks, institutions, match, reissued),
+      parsed.events.events,
+    ),
   });
   handOffs.push(...recorded.handOffs);
   handOffs.push(...(await finishBatch(deps, tx, job.batchId, parse.requestedBy)));
@@ -666,10 +682,16 @@ export function withMatch(
   checks: StatementChecks,
   institutions: readonly Institution[],
   match: AccountPick | null,
+  /** IMP-08@main-flows FR 7: the accounts a new card number may be the re-issue of (`reissuedFor`); none — no field. */
+  reissued: readonly string[] = [],
 ): StatementChecks {
   return {
     ...checks,
-    detected: { ...checkedDetected(checks, institutions), ...(match ? { accountMatch: match.kind } : {}) },
+    detected: {
+      ...checkedDetected(checks, institutions),
+      ...(match ? { accountMatch: match.kind } : {}),
+      ...(reissued.length > 0 ? { reissuedAccountIds: [...reissued] } : {}),
+    },
   };
 }
 
@@ -790,7 +812,7 @@ export async function rowsOf(
 ): Promise<{ readonly rows: readonly StatementEvent[]; readonly more: boolean; readonly state: BatchState }> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
-  const parse = (await tx.parses(batchId)).find((p) => p.batchFileId === batchFileId);
+  const parse = (await tx.parses(batchId, batchFileId)).find((p) => p.batchFileId === batchFileId);
   if (!parse) throw new BatchNotFoundError();
   if (parse.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
   const plain = await open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);

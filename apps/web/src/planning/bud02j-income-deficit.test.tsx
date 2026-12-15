@@ -1304,6 +1304,68 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     });
   });
 
+  /** Sets a limit of a category and returns once the toast is shown; `undoReply` answers the second PATCH. */
+  async function saveThenUndo(name: string, amount: string, undoReply: Reply) {
+    let patches = 0;
+    const api = open({
+      "PATCH /v1/budget/plan": () => (++patches === 1 ? { status: 200, body: budget.budget } : undoReply),
+    });
+    await screen.findByRole("table");
+    const open_ = within(rowFor(name)).queryByRole("button", { name: `Задати ліміт «${name}»` });
+    fireEvent.click(open_ ?? within(rowFor(name)).getByRole("button", { name: `Змінити ліміт «${name}»` }));
+    const cell = rowFor(name).querySelector<HTMLElement>(".bud-limit-cell")!;
+    fireEvent.change(within(cell).getByRole("textbox", { name: "Ліміт" }), { target: { value: amount } });
+    fireEvent.click(within(cell).getByRole("button", { name: "Зберегти (Enter)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Скасувати" }));
+    await waitFor(() => expect(api.calls.filter((c) => c.method === "PATCH")).toHaveLength(2));
+    return api;
+  }
+
+  it("BUD-02@PoC FR 7: «Скасувати» in the toast of the first limit of a category (no previous value) removes the limit and reads the page again, with no error", async () => {
+    const api = await saveThenUndo("Подорожі", "150", { status: 200, body: budget.budget });
+    expect(api.calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({
+      version: 7,
+      limits: [{ categoryId: TRAVEL.id, amount: null }],
+    });
+    await waitFor(() =>
+      expect(
+        api.calls.filter((c) => c.method === "GET" && c.path === "/v1/budget/periods/2026-11"),
+      ).toHaveLength(3),
+    );
+    expect(screen.queryByText("Не вдалося змінити бюджет. Спробуйте ще раз")).toBeNull();
+  });
+
+  it("BUD-02@PoC FR 7: a refused «Скасувати» of the limit toast says so in an error toast that stays until it is closed; the previous limit is not restored silently", async () => {
+    const api = await saveThenUndo("Продукти", "450", problem(503, "MODULE_UNAVAILABLE"));
+    expect(api.calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({
+      version: 7,
+      limits: [{ categoryId: PRODUCTS.id, amount: expect.anything() }],
+    });
+    const text = await screen.findByText("Не вдалося змінити бюджет. Спробуйте ще раз");
+    expect(text.closest("[data-tone]")?.getAttribute("data-tone")).toBe("error");
+    expect(screen.queryByRole("button", { name: "Скасувати" })).toBeNull();
+  });
+
+  it("BUD-02@PoC FR 7: «Скасувати» of the limit toast on a conflict of versions (the budget changed in another window) says so, and the page is read again", async () => {
+    const api = await saveThenUndo("Подорожі", "150", problem(409, "VERSION_CONFLICT"));
+    expect(await screen.findByText("Не вдалося змінити бюджет. Спробуйте ще раз")).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        api.calls.filter((c) => c.method === "GET" && c.path === "/v1/budget/periods/2026-11"),
+      ).toHaveLength(3),
+    );
+  });
+
+  it("BUD-02@PoC FR 7: «Скасувати» of a limit that had a previous value, on a conflict of versions, shows the error toast and reads the page again", async () => {
+    const api = await saveThenUndo("Продукти", "450", problem(409, "VERSION_CONFLICT"));
+    expect(await screen.findByText("Не вдалося змінити бюджет. Спробуйте ще раз")).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        api.calls.filter((c) => c.method === "GET" && c.path === "/v1/budget/periods/2026-11"),
+      ).toHaveLength(3),
+    );
+  });
+
   it("BUD-02@PoC FR 7: «Додати категорію» in the heading of a group adds an editable row first in the group — the list («Поза планом · є витрати», then the categories without a limit, then «Нова категорія…»), the limit with the 3-month average in the field, «обов’язкова», ✓ and ✕", async () => {
     const api = open({
       "GET /v1/categories": { status: 200, body: tree([...CATS, TRAVEL, FUN, HIDDEN]) },

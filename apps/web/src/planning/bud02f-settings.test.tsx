@@ -213,7 +213,7 @@ describe("BUD-02@PoC f) S-288 «Загальне»", () => {
 });
 
 describe("BUD-02@PoC f) the way in", () => {
-  it("BUD-02@PoC FR 17: the gear «Налаштування бюджету» in the heading of «Бюджет» opens «Загальне» as on the board", async () => {
+  it("BUD-02@PoC FR 17: «Ще дії» in the heading of «Бюджет» (UX-09 № 2, instead of the gear) opens the accounts of the budget", async () => {
     const api = fakeApi({
       "GET /v1/budget": { status: 200, body: BUDGET },
       "GET /v1/categories": { status: 200, body: { groups: [] } },
@@ -226,8 +226,10 @@ describe("BUD-02@PoC f) the way in", () => {
         </AuthApiProvider>
       </I18nProvider>,
     );
-    const gear = await screen.findByRole("link", { name: "Налаштування бюджету: рахунки, загальне" });
-    expect(gear.getAttribute("href")).toBe("#/planning/budget/settings/general");
+    expect(screen.queryByRole("link", { name: /Налаштування бюджету/ })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Ще дії" }));
+    const item = screen.getByRole("menuitem", { name: "Рахунки в бюджеті…" });
+    expect(item.getAttribute("href")).toBe("#/planning/budget/settings/accounts");
   });
 
   it("BUD-02@PoC FR 17: «Налаштування бюджету» has two addresses under «Бюджет», one per tab", () => {

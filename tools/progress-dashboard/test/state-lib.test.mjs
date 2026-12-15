@@ -109,6 +109,56 @@ describe('wave plans → rows with a release and a phase', () => {
     assert.deepEqual(rows.filter((r) => r.waitsOwner).map((r) => r.row), ['B0', '3', '5', '6']);
     assert.deepEqual(L.qIdsIn(rows[3].note), ['Q-777']);
   });
+  it('2026-12-12: once the plan records the owner’s answers, the rows wait for B0 (agents), not for the owner', () => {
+    const answered = L.parseWave(wave.replace('Питання власнику — рядки', 'Питання власнику — п. 2 і 3 (відповіді 2026-12-05 нижче); рядки'), 'wave-9.md', m);
+    assert.deepEqual(answered.filter((r) => r.waitsOwner).map((r) => r.row), []);
+  });
+  it('2026-12-12: rows that wait for a point with no dated answer still wait for the owner', () => {
+    const waits = (line) => L.parseWave(wave.replace('Питання власнику — рядки 3, 5–6 чекають B0.', line), 'wave-9.md', m).filter((r) => r.waitsOwner).map((r) => r.row);
+    assert.deepEqual(waits('Питання власнику — п. 2 і 4 (відповідь 2026-12-05 у п. 2); рядки 3, 5–6 чекають п. 4.'), ['3', '5', '6']);
+    assert.deepEqual(waits('Питання власнику — п. 2 і 4 (відповідь 2026-12-05 у п. 2); рядки 3, 5–6 чекають п. 2.'), []);
+    assert.deepEqual(waits('Питання власнику — п. 2 і 4 (відповідь 2026-12-05 у п. 2); рядки 3, 5–6 чекають B0.'), ['B0', '3', '5', '6'], 'no point named: they wait for all asked');
+    assert.deepEqual(waits('Питання власнику — п. 2 і 3 (відповіді 2026-12-05 нижче, у п. 2 і 3); рядки 3, 5–6 чекають B0, тобто п. 2 і 3.'), [], 'the wave-6 wording');
+  });
+});
+
+describe('wave plans with named columns (waves 7 and 8)', () => {
+  const m = L.releaseMatcher(RELEASES);
+  const wave = ['# Хвиля 10: план PR (реліз import)', '', '## Порядок PR', '### A. Основа',
+    '| # | Рядок | Статус | P10/P50/P90 | SP | Моделі | Ч |', '| ---: | --- | --- | --- | ---: | --- | :---: |',
+    '| 1 | Z1: Копія прототипів | злито #1350 | 1 (карт.) | 1 | — | — |',
+    '| 2 | R2: Шаблони | частково: #1451 злито; решта не почато | 2 · 3 · 5 | 3 (карт.) | — | — |',
+    '| 3 | R3: Меню | не почато | не оцінено | не оцінено | — | — |',
+    '### B. Сервер',
+    '| # | PR | Що входить | Статус | Клас | P10/P50/P90 рядків | SP (P10 · P50 · P90) | Моделі | Ч | Залежить від |',
+    '| ---: | --- | --- | --- | --- | --- | --- | --- | :---: | --- |',
+    '| 4 | Розбір CSV | IMP-01, Q-777 | не почато | standard | 600/900/1500 | 3 · 5 · 8 | S | — | 1 |',
+    '| 5 | Розбір XLSX | IMP-02 | не почато | standard | — | 2–3 | S | — | 4 |',
+    '', '## Звіт', '| # | PR | SP | Що лишилось і куди |', '| --- | --- | --- | --- |', '| 6 | #1 | 5 | — |'].join('\n');
+  const rows = L.parseWave(wave, 'wave-10.md', m);
+  it('reads every row table by its header and skips tables that are not plan rows', () => {
+    assert.deepEqual(rows.map((r) => r.row), ['1', '2', '3', '4', '5']);
+  });
+  it('reads SP as a number, P50 of «P10 · P50 · P90», the midpoint of a range, 0 when not estimated', () => {
+    assert.deepEqual(rows.map((r) => r.sp), [1, 3, 0, 5, 2.5]);
+  });
+  it('a row whose status starts with «злито» is done; a partly merged row stays open', () => {
+    assert.deepEqual(rows.map((r) => r.done), [true, false, false, false, false]);
+  });
+  it('the note holds the scope, status and dependencies, so question IDs are found', () => {
+    assert.deepEqual(L.qIdsIn(rows[3].note), ['Q-777']);
+  });
+  it('every row belongs to the release named in the wave title, even when its text names another', () => {
+    assert.deepEqual(rows.map((r) => r.rel), ['import', 'import', 'import', 'import', 'import']);
+    const other = L.parseWave(wave.replace('| 1 | Z1: Копія прототипів', '| 1 | Z1: Копія прототипів accounts'), 'wave-10.md', m);
+    assert.equal(other[0].rel, 'import');
+  });
+});
+
+describe('wave SP cell', () => {
+  it('reads the plain, annotated, three-point and range forms', () => {
+    assert.deepEqual(['5', '5 (заднім числом)', '3 · 5 · 8 (сліпа 2026-12-10)', '2–3 (карт.)', 'не оцінено', '', '1,5'].map(L.waveSp), [5, 5, 5, 2.5, 0, 0, 1.5]);
+  });
 });
 
 describe('release status', () => {
@@ -200,6 +250,116 @@ describe('where the money went, and why a day jumps', () => {
     assert.equal(d.whyNotes.length, 1);
     assert.ok(d.whyNotes[0].length <= 170, `${d.whyNotes[0].length} characters`);
     assert.ok(d.whyNotes[0].startsWith('s: щщ') && d.whyNotes[0].endsWith('…'));
+  });
+});
+
+describe('dashboard audit (owner, 2026-12-12)', () => {
+  it('a day with no session says agents did not work, not «100% less» with a share shift', () => {
+    const day = (usd) => ({ usd, tok: 0, gap: false, gaps: 0, lead: usd * 0.37, unk: 0, notes: new Set() });
+    const days = new Map([['2026-12-03', day(300)], ['2026-12-04', day(300)], ['2026-12-05', day(300)], ['2026-12-06', day(0)], ['2026-12-07', day(0)], ['2026-12-08', day(300)]]);
+    const merged = [{ number: 9, merged_at: '2026-12-06T10:00:00Z', cat: 'dev', spFact: 3 }];
+    const s = L.explainSpikes(L.splitDays(days, merged, new Map(), 0.37));
+    assert.match(s[3].why, /^\$0 проти звичних ≈ \$300 .*сесій цього дня в #180 немає/);
+    assert.match(s[3].why, /Злиті того дня PR \(1\)/);
+    assert.doesNotMatch(s[3].why, /на 100% менше|частка/);
+    assert.doesNotMatch(s[4].why, /Злиті того дня/);
+  });
+  it('the runway counts open rows of every release not yet released, per release, largest first on the page', () => {
+    const rels = [{ key: 'poc', name: 'PoC' }, { key: 'main-flows', name: 'Головні флоу' }, { key: 'cloud', name: 'Хмара' }];
+    const rows = [{ rel: 'cloud', sp: 8 }, { rel: 'main-flows', sp: 13 }, { rel: 'cloud', sp: 5 }, { rel: 'poc', sp: 2 }];
+    assert.deepEqual(L.runwayByRelease(rows, rels), [{ key: 'poc', name: 'PoC', sp: 2 }, { key: 'main-flows', name: 'Головні флоу', sp: 13 }, { key: 'cloud', name: 'Хмара', sp: 13 }]);
+    const S = read('tools/progress-dashboard/state.mjs');
+    assert.doesNotMatch(S, /waveFiles\.slice\(-2\)/, 'the runway no longer takes only the two newest waves');
+  });
+  it('the runway leaves out closed rows and rows of a done release, splits rows waiting for the owner, and its parts add up', () => {
+    const rels = [{ key: 'poc', name: 'PoC' }, { key: 'main-flows', name: 'Головні флоу' }, { key: 'cloud', name: 'Хмара' }];
+    const row = (file, rel, sp, o = {}) => ({ file, row: String(sp), title: `t${sp}`, rel, sp, closed: false, needsOwner: false, ...o });
+    const rows = [row('poc-wave-1.md', 'poc', 3), row('wave-8.md', 'main-flows', 13), row('wave-8.md', 'main-flows', 5, { closed: true }),
+      row('wave-9.md', 'cloud', 8), row('wave-9.md', 'cloud', 2, { needsOwner: true }), row('wave-7.md', 'mystery', 1)];
+    const r = L.runwayOf(rows, rels, ['done', 'active', 'planned']);
+    assert.equal(r.freeSp, 13 + 8 + 1, 'the done PoC and the merged row are out; a release missing from releases.md counts');
+    assert.equal(r.ownerSp, 2);
+    assert.deepEqual(r.waves, ['wave-8', 'wave-9', 'wave-7']);
+    assert.deepEqual(r.ownerRows, [{ file: 'wave-9.md', row: '2', title: 't2', sp: 2 }]);
+    assert.deepEqual(r.rels.map((x) => [x.name, x.sp]), [['Головні флоу', 13], ['Хмара', 8], ['mystery', 1]]);
+    assert.equal(r.rels.reduce((a, x) => a + x.sp, 0), r.freeSp, 'the listed releases add up to the total');
+  });
+  it('the week’s used USD is the record plus the rate, not below the latest reading priced at the median capacity', () => {
+    const H = 3600e3, reset = Date.parse('2026-12-10T02:00:00Z'), now = reset + 48 * H;
+    const base = { cap: 1000, pct: 40, readAt: new Date(reset + 40 * H).toISOString(), lastReset: reset, usedRec: 200, rate: 2 / H, now, recTo: reset + 44 * H };
+    assert.equal(L.usedEstimate(base), 416, 'the reading (1000 × 40 %) plus 8 h × $2 since it beats the record 200 + 4 h × $2');
+    assert.equal(L.usedEstimate({ ...base, readAt: new Date(now).toISOString() }), 400, 'a reading taken now is the estimate');
+    assert.equal(L.usedEstimate({ ...base, pct: 10 }), 208, 'a lower reading leaves the record plus the rate');
+    assert.equal(L.usedEstimate({ ...base, readAt: new Date(reset - H).toISOString() }), 208, 'a reading from before the reset is last week’s');
+    assert.equal(L.usedEstimate({ ...base, cap: null }), 208, 'no capacity, no floor');
+    assert.equal(L.usedEstimate({ ...base, pct: 0, recTo: reset - 10 * H }), 200 + 48 * 2, 'a record that ends before the reset runs the rate from the reset');
+  });
+  // owner, 2026-12-12 («як рахується цей предікшн?»): the 7-day calendar average ($95 a day) counted the idle days after
+  // the previous limit ran out and today, not yet in the ledger, as $0, while this week used 63 % of the limit in 2.7 days
+  it('the limit pace is this week’s own: the latest reading, else the ledger since the reset, else the previous week', () => {
+    const H = 3600e3, reset = Date.parse('2026-12-10T02:00:00Z');
+    const live = { cap: 1518, pct: 63, readAt: '2026-12-12T19:27:57Z', lastReset: reset, usedRec: 555.7, recTo: Date.parse('2026-12-11T23:15:00Z'), prevWeekUsd: 1500 };
+    const p = L.limitPace(live);
+    assert.equal(p.from, 'reading');
+    assert.ok(Math.abs(p.days - 2.727) < 0.01);
+    assert.ok(Math.abs(p.perDay - (1518 * 0.63) / p.days) < 1e-9 && p.perDay > 340 && p.perDay < 360, `≈ $350 a day, not $95: ${p.perDay}`);
+    const left = 1518 * 0.37 / p.perDay;
+    assert.ok(left < 2, 'at this pace the rest of the limit lasts under 2 days, well before the reset on the 17th');
+    // a reading from last week, or one taken less than half a day into the week: the ledger since the reset
+    const rec = L.limitPace({ ...live, readAt: new Date(reset - H).toISOString() });
+    assert.deepEqual([rec.from, Math.round(rec.perDay)], ['record', Math.round(555.7 / ((live.recTo - reset) / (24 * H)))]);
+    assert.equal(L.limitPace({ ...live, readAt: new Date(reset + 6 * H).toISOString() }).from, 'record');
+    assert.equal(L.limitPace({ ...live, cap: null }).from, 'record', 'no capacity, no price for the reading');
+    // the first hours of a week: the previous week ÷ 7
+    const early = L.limitPace({ ...live, readAt: new Date(reset - H).toISOString(), recTo: reset + 3 * H, usedRec: 40 });
+    assert.deepEqual([early.from, early.perDay], ['prevWeek', 1500 / 7]);
+    assert.equal(L.limitPace({ ...live, readAt: new Date(reset - H).toISOString(), usedRec: 0, prevWeekUsd: undefined }).perDay, 0);
+    const days = (Date.parse(live.readAt) - reset) / (24 * H);
+    assert.equal(L.limitPace({ ...live, pct: 120 }).perDay, (live.cap * 1.2) / days, 'over 100 % stays a finite pace');
+    assert.ok(L.limitPace({ ...live, pct: -5 }).perDay < 0, 'a negative reading gives a negative pace (state.mjs then shows no end)');
+  });
+  it('sessions outside the lead (owner-session records) are their own category, beside the lead’s ledger', () => {
+    const until = new Date('2026-12-12T21:00:00Z');
+    const recs = [
+      { kind: 'pr', pr: 1, days: [{ date: '2026-12-12' }] },
+      { kind: 'owner-session', date: '2026-12-11', source: 'cloud', session: 'a', title: 'Дашборд', usd: 30 },
+      { kind: 'owner-session', date: '2026-12-12', source: 'local', session: 'b', title: '—', usd: 12 },
+      { kind: 'owner-session', date: '2026-12-12', source: 'cloud', session: 'c', title: 'x', usd: null },
+      { kind: 'owner-session', date: '2026-12-13', source: 'cloud', session: 'd', usd: 5 },
+      { kind: 'owner-session', date: 'bad', usd: 5 },
+    ];
+    const o = L.otherSessions(recs, until);
+    assert.deepEqual(o.map((x) => [x.start.toISOString().slice(0, 10), x.usd, x.other]), [['2026-12-11', 30, true], ['2026-12-12', 12, true], ['2026-12-12', null, true]],
+      'only owner-session records up to today; a record without a sum stays a gap');
+    assert.equal(+o[1].end, +until, 'today’s record ends now');
+    assert.match(o[0].note, /хмарна\): Дашборд/u);
+    assert.doesNotMatch(o[1].note, /—/u, 'a record without a title names none');
+    const lead = { name: 'ведучий', start: new Date('2026-12-11T00:00:00Z'), end: new Date('2026-12-11T23:59:00Z'), usd: 100, tok: 1, leadShare: 0.3 };
+    const days = L.spreadDays([lead, ...o], until);
+    const split = L.splitDays(days, [{ number: 1, merged_at: '2026-12-11T10:00:00Z', cat: 'dev', spFact: 3 }], new Map([[1, 70]]), 0.3);
+    const d11 = split.find((d) => d.day === '2026-12-11'), d12 = split.find((d) => d.day === '2026-12-12');
+    assert.deepEqual([d11.total, d11.other, d11.lead, d11.dev], [130, 30, 30, 70], 'the other sessions are not split into the lead and the PRs');
+    assert.equal(d11.dev + d11.lead + d11.proc + d11.fix + d11.other, d11.total);
+    assert.deepEqual([d12.total, d12.other, d12.gap], [12, 12, true]);
+    assert.ok(L.CATS.includes('other'));
+    const tok = (model) => [{ model, input: 0, cacheWrite: 0, cacheRead: 1e6, output: 0 }];
+    const price = (t) => (t.model === 'opus' ? t.cacheRead / 1e6 : null);
+    const priced = L.otherSessions([
+      { kind: 'owner-session', date: '2026-12-12', source: 'local', session: 'e', usd: null, tokens: tok('opus') },
+      { kind: 'owner-session', date: '2026-12-12', source: 'local', session: 'f', usd: null, tokens: tok('unknown') },
+      { kind: 'owner-session', date: '2026-12-12', source: 'cloud', session: 'g', usd: 0, tokens: tok('opus') },
+    ], until, price);
+    assert.deepEqual(priced.map((x) => x.usd), [1, null, 0], 'without usd the tokens are priced; an unknown model stays a gap; the record’s own usd wins, 0 included');
+  });
+  it('the forecast takes what is left of a release’s wave rows, the releases.md estimate only without rows', () => {
+    const current = { key: 'main-flows', spTotal: 198, spDone: 21 };
+    assert.deepEqual(L.forecastSp({ key: 'main-flows', est: { sp: 185, plan: 198, planLeft: 177 } }, current), { sp: 177, unknown: false, from: 'rows' });
+    assert.deepEqual(L.forecastSp({ key: 'accounts', est: { sp: 63, plan: 73, planLeft: 25 } }, current), { sp: 25, unknown: false, from: 'rows' });
+    // sized from items (not prepared yet): its rows cover a part of it
+    assert.deepEqual(L.forecastSp({ key: 'import', est: { sp: 280, spFromItems: true, plan: 37, planLeft: 18 } }, current), { sp: 261, unknown: false, from: 'est' });
+    assert.deepEqual(L.forecastSp({ key: 'import', est: { sp: 20, spFromItems: true, plan: 37, planLeft: 18 } }, current), { sp: 18, unknown: false, from: 'rows' });
+    assert.deepEqual(L.forecastSp({ key: 'budget', est: { sp: 90, plan: null, planLeft: null } }, current), { sp: 90, unknown: false, from: 'est' });
+    assert.deepEqual(L.forecastSp({ key: 'vault', est: { sp: null, plan: null, planLeft: null } }, current), { sp: null, unknown: true, from: 'est' });
   });
 });
 
@@ -543,11 +703,11 @@ describe('mergeFcHistory (#1293)', () => {
 // ---------- what state.json publishes (#1290) ----------
 describe('publicState (#1290)', () => {
   const day = { day: '2026-12-05', gap: false, gaps: 0, total: 3, dev: 1, lead: 1, proc: 0.5, fix: 0.5, leadEst: false, prs: [1], sp: 2, spF: { dev: 2 }, priced: true,
-    why: ['spike'], whyNotes: 'короткий уривок', notes: 'нотатка сесії з #180' };
+    why: ['spike'], whyNotes: 'короткий уривок', unrec: false, mixByCount: true, notes: 'нотатка сесії з #180' };
   const base = Object.fromEntries(L.STATE_KEYS.map((k) => [k, k === 'spend' ? { split: [day], weeks: [] } : null]));
   it('PRC-02 (owner, 2026-12-06): the top-level keys are exactly the ones the page shows', () => {
     assert.deepEqual(Object.keys(L.publicState(base)), L.STATE_KEYS);
-    assert.deepEqual([...L.STATE_KEYS].sort(), ['actions', 'answers', 'asOf', 'cloud', 'cost', 'current', 'dataq', 'decisions', 'estimates', 'fcHistory', 'focus', 'limit', 'pace', 'pocTag',
+    assert.deepEqual([...L.STATE_KEYS].sort(), ['actions', 'answers', 'asOf', 'batch', 'cloud', 'cost', 'current', 'dataq', 'decisions', 'estimates', 'fcHistory', 'focus', 'limit', 'pace', 'pocTag',
       'questions', 'recent', 'releases', 'relPrice', 'repo', 'risks', 'runway', 'schema', 'scope', 'sha', 'shots', 'spend', 'stuck', 'quality', 'waste'].sort());
   });
   it('PRC-02 (owner, 2026-12-06): the session notes of #180 stay out; a day keeps only its allowlisted fields', () => {
@@ -743,8 +903,11 @@ describe('release card «Рядки наперед» → dev rows of a release w
     assert.equal(rows.filter((r) => r.row === 'U1').length, 1);
     assert.equal(by('U1').sp, 3);
   });
+  it('R8 is estimated now: it counts as an open dev row with its P50', () => {
+    assert.equal(by('R8').sp, 12);
+    assert.equal(by('R8').closed, false);
+  });
   it('rows «не робимо» and «не оцінено» do not count', () => {
-    assert.equal(by('R8'), undefined);
     assert.equal(by('R0'), undefined);
     assert.equal(by('W'), undefined);
   });
@@ -760,6 +923,26 @@ describe('release card «Рядки наперед» → dev rows of a release w
     assert.equal(L.parseSp('63'), 63);
     assert.equal(L.parseSp('не оцінено'), null);
     assert.equal(L.parseSp('≈ 52–56 (…)') != null, true);
+  });
+  it('SP «≈ N (P10 … · P90 …; …)» is N: the numbers in the note never count (main-flows, owner 2026-12-11)', () => {
+    assert.equal(L.parseSp('≈ 117 (P10 73 · P90 171; з них ≈ 9 SP — рядки 11–13 хвилі 6)'), 117);
+    assert.equal(L.parseSp('~40'), 40);
+    assert.equal(L.parseSp('117 SP'), null, 'a word after the number is not a known form');
+  });
+  it('items: the first number of the cell, not every digit glued together', () => {
+    assert.equal(L.parseCount('≈ 350 (орієнтир: 175 нових AC чернетки, FR і EC за оцінкою)'), 350);
+    assert.equal(L.parseCount('~390'), 390);
+    assert.equal(L.parseCount('1 вимога (DS-24)'), 1);
+    assert.equal(L.parseCount('1 200 пунктів'), 1200);
+    assert.equal(L.parseCount('після брифу'), null);
+  });
+  it('releases.md: no release reads above 1 000 SP or 2 000 items, and every SP cell that starts with a number reads', () => {
+    for (const r of L.parseReleases(read('docs/plans/releases.md'))) {
+      assert.ok((L.parseSp(r.sp) ?? 0) < 1000, `${r.key}: SP ${r.sp}`);
+      // «≈ 120 SP (…)» would read as null and the release would fall back to its item count without a word (2026-12-09)
+      if (/^[≈~]?\s*\d/u.test(String(r.sp).trim())) assert.notEqual(L.parseSp(r.sp), null, `${r.key}: SP «${r.sp}» does not read`);
+      assert.ok((L.parseCount(r.items) ?? 0) < 2000, `${r.key}: items ${r.items}`);
+    }
   });
   it('releases.md: ui-base is «у розробці» and its SP reads as 54', () => {
     const r = L.parseReleases(read('docs/plans/releases.md')).find((x) => x.key === 'ui-base');
@@ -806,5 +989,109 @@ describe('paceByMerge: pace by merge date, SP from the body, the plan row or the
       { ...pr('2026-12-10T00:00:00Z', 'x', 1), cat: 'dev' },
     ], planSp, now);
     assert.deepEqual(p.byCat, { dev: 4, proc: 2 });
+  });
+});
+
+describe('limitCapacity: a reading counts the spend of its own limit week (defect: capacity ×3 after a reset)', () => {
+  // $100 a day from 3 Dec 02:00 to 12 Dec 02:00: the week of 3–10 Dec costs $700, 10–11 Dec 20:00 costs $175.
+  const sessions = [{ start: new Date('2026-12-03T02:00:00Z'), end: new Date('2026-12-12T02:00:00Z'), usd: 900 }];
+  const read = (at, pct, resetAt) => ({ at, weeklyUsedPct: pct, resetAt });
+  it('a reading after the stored reset is measured from that reset, not from the week before it', () => {
+    const cap = L.limitCapacity(sessions, [read('2026-12-11T20:00:00Z', 25, '2026-12-10T02:00:00Z')]);
+    assert.ok(Math.abs(cap - 175 / 0.25) < 1e-6); // 42 h × $100 / 24 h; the old code counted from 3 Dec: $875 / 0.25
+  });
+  it('a reading before the stored reset keeps the week that ends at it', () => {
+    const cap = L.limitCapacity(sessions, [read('2026-12-09T02:00:00Z', 60, '2026-12-10T02:00:00Z')]);
+    assert.ok(Math.abs(cap - 600 / 0.6) < 1e-6);
+  });
+});
+
+describe('estSpPrice: the price of an estimated SP comes from the actual SP of all PRs (defect: $3,67 from one day, PRs without an estimate counted in cost only)', () => {
+  const wk = (perSp, extra = {}) => ({ perSp, current: false, ...extra });
+  it('takes the median of finished weeks without the first one, × actual ÷ estimate', () => {
+    const p = L.estSpPrice([wk(5.78), wk(1.76), wk(2.99), wk(1.84), wk(2.14), wk(1.21, { current: true })], 1.16);
+    assert.equal(p.weeks, 4);
+    assert.equal(p.fact, 2.14);
+    assert.ok(Math.abs(p.mid - 2.14 * 1.16) < 1e-9);
+    assert.ok(Math.abs(p.lo - 1.76 * 1.16) < 1e-9);
+    assert.ok(Math.abs(p.hi - 2.99 * 1.16) < 1e-9);
+  });
+  it('without an estimate ratio uses the actual price as is', () => {
+    const p = L.estSpPrice([wk(9), wk(2), wk(3)], null);
+    assert.equal(p.mid, 3);
+    assert.equal(p.factVsEst, 1);
+  });
+  it('with one finished week besides the first, that week is the price and the whole range', () => {
+    const p = L.estSpPrice([wk(9), wk(2.5), wk(1, { current: true })], 1.2);
+    assert.equal(p.weeks, 1);
+    assert.equal(p.fact, 2.5);
+    assert.equal(p.mid, 3);
+    assert.equal(p.lo, p.hi);
+  });
+  it('skips weeks without a price and gives null when none is left', () => {
+    assert.equal(L.estSpPrice([wk(4), wk(null), wk(2, { current: true })], 1.2), null);
+  });
+});
+
+describe('honest gaps of the release and spending sections (owner, 2026-12-13)', () => {
+  const page = read('tools/progress-dashboard/owner.html');
+  it('a plan row is read as a card id, from a path in backticks, with its part', () => {
+    assert.deepEqual(L.planRefOf('Рядок плану: release-main-flows.md G10 (частина 3 з 3)'), { key: 'release-main-flows.md G10', part: 3, of: 3 });
+    assert.equal(L.planRowOf('Рядок плану: release-main-flows.md №G13'), 'release-main-flows.md G13');
+    assert.equal(L.planRowOf('Рядок плану: `docs/plans/release-main-flows.md` G12б. Чернетка'), 'release-main-flows.md G12б');
+    assert.equal(L.planRowOf('Рядок плану: `docs/plans/release-main-flows.md`, G11.'), 'release-main-flows.md G11');
+    assert.deepEqual(L.planRefOf('Рядок плану: wave-8.md №3 (G0в, частина 2; [release-main-flows.md](x)'), { key: 'wave-8.md 3', part: 2, of: null });
+    assert.deepEqual(L.planRefOf('Рядок плану: wave-8.md №1 (G0а). Вимоги'), { key: 'wave-8.md 1', part: null, of: null });
+    assert.equal(L.planRowOf('Рядок плану: release-ui-base.md R8-5'), 'release-ui-base.md R8');
+    assert.equal(L.planRowOf('без рядка'), null);
+  });
+  it('card ids name wave rows; the last part closes a row, earlier parts leave it partial', () => {
+    const rows = [{ file: 'wave-8.md', row: '13', title: 'G10: Один вхід', rel: 'main-flows' }, { file: 'wave-8.md', row: '11', title: 'G8: BUD-14', rel: 'main-flows' },
+      { file: 'wave-8.md', row: '12', title: 'G9: Великий файл', rel: 'main-flows' }, { file: 'wave-5.md', row: '2', title: 'Без картки', rel: 'poc' }];
+    const alias = L.rowAliases(rows);
+    assert.equal(alias.get('release-main-flows.md G10'), 'wave-8.md 13');
+    assert.equal(alias.size, 3);
+    const ref = (s) => L.planRefOf(`Рядок плану: ${s}`);
+    const c = L.rowClosure([ref('release-main-flows.md G10 (частина 1 з 3)'), ref('release-main-flows.md G10 (частина 3 з 3)'), ref('wave-8.md №11 (частина 1)'),
+      ref('release-main-flows.md G9'), null], alias);
+    assert.deepEqual([...c.closed].sort(), ['wave-8.md 12', 'wave-8.md 13']);
+    assert.deepEqual([...c.partial.keys()], ['wave-8.md 11']);
+  });
+  it('state.mjs closes wave rows through the aliases, and the page shows a partial row', () => {
+    const st = read('tools/progress-dashboard/state.mjs');
+    assert.match(st, /const rowsBy = L\.rowClosure\(planRefs, rowAlias\);/);
+    assert.match(st, /rowSp\.get\(rowAlias\.get\(k\) \?\? k\)/);
+    assert.match(page, /частково, злиті частини:/);
+  });
+  it('days after the last #180 record are «not written yet», not «$0, agents did not work»', () => {
+    const day = (usd) => ({ usd, tok: 0, gap: false, gaps: 0, lead: usd * 0.3, unk: 0, notes: new Set() });
+    const days = new Map([['2026-12-08', day(300)], ['2026-12-09', day(300)], ['2026-12-10', day(300)], ['2026-12-11', day(300)], ['2026-12-12', day(0)], ['2026-12-13', day(0)]]);
+    const merged = [{ number: 9, merged_at: '2026-12-12T10:00:00Z', cat: 'dev', spFact: 3 }];
+    const sp = L.splitDays(days, merged, new Map(), 0.3);
+    for (const d of sp) if (d.day > '2026-12-11') Object.assign(d, { gap: true, unrec: true });
+    const s = L.explainSpikes(sp);
+    assert.match(s[4].why, /ще не записано в #180/);
+    assert.doesNotMatch(s[4].why, /агенти не працювали/);
+    assert.match(read('tools/progress-dashboard/state.mjs'), /if \(recDay && d\.day > recDay\) Object\.assign\(d, \{ gap: true, unrec: true \}\)/);
+  });
+  it('a day whose PRs have no cost record is split by PR count, and says so', () => {
+    const day = { usd: 100, tok: 0, gap: false, gaps: 0, lead: 20, unk: 0, notes: new Set() };
+    const merged = [{ number: 1, merged_at: '2026-12-12T10:00:00Z', cat: 'dev', spFact: 1 }, { number: 2, merged_at: '2026-12-12T11:00:00Z', cat: 'proc', spFact: 1 }];
+    const [none] = L.splitDays(new Map([['2026-12-12', day]]), merged, new Map(), 0);
+    assert.equal(none.mixByCount, true);
+    assert.equal(none.dev, 40);
+    const [some] = L.splitDays(new Map([['2026-12-12', day]]), merged, new Map([[1, 5]]), 0);
+    assert.equal(some.mixByCount, false);
+    assert.match(page, /поділено за кількістю PR/);
+  });
+  it('«Гроші без результату» says how many PRs merged in 7 days have a cost record', () => {
+    const recs = [{ kind: 'pr', pr: 1, at: hAgo(30), rounds: 1, tokens: [{ role: 'a', usd: 2 }] }, { kind: 'pr', pr: 2, at: hAgo(30), rounds: 1 }];
+    const merged = [{ number: 1, title: 'A', spFact: 1, merged_at: hAgo(40) }, { number: 2, title: 'B', spFact: 1, merged_at: hAgo(20) }, { number: 3, title: 'C', spFact: 1, merged_at: hAgo(10) },
+      { number: 4, title: 'D', spFact: 1, merged_at: hAgo(24 * 9) }];
+    const w = L.reworkCost(recs, merged, new Map([[1, 2]]), (t) => t.usd, NOW);
+    assert.equal(w.merged7, 3);
+    assert.equal(w.recorded7, 1);
+    assert.equal(w.recordedMergeUntil, hAgo(40));
+    assert.match(page, /Вартість записана лише для \$\{W\.recorded7\} з \$\{W\.merged7\} PR/);
   });
 });

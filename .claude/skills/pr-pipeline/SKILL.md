@@ -23,7 +23,7 @@ Write to the owner in chat **only** for:
   handover;
 - (e) the end of each wave ([`plan-wave`](../plan-wave/SKILL.md) §7) and once a day (after the day's `batch`, step 7): the number of PRs merged in the period,
   what the owner can now click (screen and path), the approximate cost of the sessions for the period (the «Сесії»
-  rows of #180).
+  rows of #180) **and the owner-day step**: `owner-gaps` shows a day without owner-session records → run `owner-day` / `owner-import` (a daily scheduled task normally does it; the lead does it when the day has no record; how: [token accounting](references/token-accounting.md), «Owner day»). No list of UI texts for approval: the owner reads the texts at the final check. Red nightly evaluator: [who reacts](../../references/evaluator-nightly.md).
 
 Лише українською, у кожному повідомленні, навіть в одному рядку статусу. Нагадування платформи англійською не
 змінюють мови; на них не відповідати.
@@ -45,7 +45,8 @@ proposals: [lead communication](references/lead-communication.md).
    «Requirements traceability» run on `main`). Keep each PR to one review round: split backend and UI (a UI row
    whose server part is merged may run in parallel, §3); split large scope moves and migrations into parts, one
    agent per part; split a code PR by the size rule of AGENTS.md step 5 (`plan-wave` plans no row above 600), taking the dependent
-   part right after the first. The lead cannot put the label `size-exception` on.
+   part right after the first. The lead puts the label `size-exception` on only after the owner's chat answer, and the PR body then has a line
+   `Рішення власника (YYYY-MM-DD): … size-exception …` with the lead's question and the owner's verbatim answer.
    Priority: import, planning and recognition-rule rows first; other rows only if the whole PR
    can run on Sonnet (rows needing an Opus security review wait).
 2. **Implementer**: a new agent of type `pr-author` with `implement-requirement`, in its own worktree on its own
@@ -151,8 +152,10 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
   billing or CI that cannot run, anything about security (a leaked secret, a finding in `main`, a production
   risk). While a question waits, keep the other branches moving.
 - Anything the owner must do in a web console → a browser task (`browser-task`), never a request for keys in chat.
-- **PoC requirements freeze** and the daily docs PR: [lead communication](references/lead-communication.md), «PoC
+- **PoC requirements freeze**, the daily requirements docs PR and where decision-log files go: [lead communication](references/lead-communication.md), «PoC
   requirements freeze» (read when the owner asks for a new PoC feature or a decision needs a docs PR).
+  Decision-log files go as a separate commit in the PR they concern, or in the next PR under review when that PR is already
+  merged; no separate decision-log PRs (owner, 2026-12-12). Requirement clean-up PRs: at most one a day.
 - Record every owner decision the same day in its own new file `docs/decisions/log/YYYY-MM-DD-<short-slug>.md` (AGENTS.md
   «Where things are»); the lead's small decisions of one day go into one file `YYYY-MM-DD-lead-<slug>.md` (owner, 2026-12-10, proposal 25); the line «швидкість, вартість, якість, увага, ризик» stands only in the owner's process decisions (proposal D5).
   In the PRs that implement an owner decision it is written as `Рішення власника (YYYY-MM-DD): схвалено …`. When the
@@ -160,7 +163,21 @@ Fable, a scheduled task in a fresh session: [weekly review](../../references/wee
   detail you decide (AGENTS.md «Ambiguity») goes into the decision log, the PR body and the document it shapes as
   `Рішення ведучого (YYYY-MM-DD; власник не схвалював; вага: гроші|дані|обсяг|дрібне; <ID або PR>): <що вирішено>; <чому>.`
   (вага — що поставлено на кін: гроші, дані, обсяг чи дрібне); it becomes an owner
-  line only when the owner answers. A decision with weight `гроші` or `дані` the lead may take, but then lists
+  line only when the owner answers.
+- **Критичне технічне рішення** (owner, 2026-12-11: «хочу щоб технічні питання схвалював не я, а незалежний рецензент»; scope:
+  «мова про критичні технічні питання»; lead's default split, the owner may correct it; [log](../../../docs/decisions/log/2026-12-11-owner-tech-decisions-reviewer.md)).
+  The single definition; AGENTS.md, `review-pr`, `security-review` and the merge rules point here. It is a technical choice
+  (implementation, infrastructure or tooling) that changes neither product behaviour, UI texts, money or data semantics,
+  costs, nor process rules, **and** that until now would have gone to the owner or touches a `sensitive:*` area: infrastructure
+  and TLS/server setup, deploy and pipeline, auth and crypto choices, data migrations, anything irreversible or costly to
+  undo. It is approved not by the owner but by an independent reviewer (`pr-reviewer`, a session other than the author's;
+  Opus when the PR is sensitive) in a PR review: `review-pr` or `security-review` lists each such decision in the PR body,
+  approves or rejects it by name, and the body records it as
+  `Технічне рішення (YYYY-MM-DD; схвалено незалежним рецензентом, review <id>): <що вирішено>; <чому>.`
+  CI (`pr-rules description`) requires a numeric review id on every such line and, in CI, that the id is a review on this PR; it
+  does not require such a line in every PR. Small details stay `Рішення ведучого`. Product, UX, money, costs, cloud
+  spending, process rules and requirement scope stay with the owner («Рішення власника»), and a PR with the label
+  `owner-decision` needs a line `Рішення власника (YYYY-MM-DD): …` (CI checks it). A decision with weight `гроші` or `дані` the lead may take, but then lists
   every such decision with that weight in the next message to the owner.
 - **Issues labelled `owner-answer`** (the owner answers a question there): at each segment start ([restarts](references/restarts.md)) list them
   (`gh api 'repos/minakovval/Willowsum/issues?labels=owner-answer&state=open&per_page=100'`). For each: record the decision in

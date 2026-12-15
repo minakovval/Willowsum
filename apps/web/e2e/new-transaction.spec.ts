@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
 /**
- * FIN-03@PoC FR 28 with CMP-21@PoC AC13, AC21: S-048 «Нова транзакція» on the smallest supported desktop window,
+ * FIN-03@PoC FR 29 with CMP-21@PoC AC13, AC21: S-048 «Нова транзакція» on the smallest supported desktop window,
  * 1280 × 720 px — at most 624 px, nothing scrolls, the same height and bar position on every step. The API is answered
  * in the browser with synthetic data (one account, one merchant, one category group), so the layout alone is measured.
  */
@@ -88,14 +88,14 @@ async function box(page: Page) {
   });
 }
 
-test("FIN-03@PoC FR 28: «Нова транзакція» at 1280 × 720 — at most 624 px, no scrolling, the same height and bar position on all three steps", async ({
+test("FIN-03@PoC FR 29: «Нова транзакція» at 1280 × 720 — at most 624 px, no scrolling, the same height and bar position on all three steps", async ({
   page,
 }) => {
   await answerApi(page);
   await page.goto("/#/money/transactions/new");
   const dialog = page.getByRole("dialog", { name: "Нова транзакція" });
   await expect(dialog.getByRole("button", { name: /^Рахунок/ })).toContainText("Поточний");
-  await expect(dialog.getByRole("link", { name: "Імпортувати виписку" })).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Додати дані з файлів" })).toBeVisible();
   const amount = dialog.getByRole("textbox", { name: /Сума/ });
   await amount.fill("45,50");
   await amount.blur();

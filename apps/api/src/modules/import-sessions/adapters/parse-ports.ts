@@ -16,6 +16,7 @@ import {
   type RecipeForParse,
 } from "../../import-recipes/index.ts";
 import { ParseRefused, type FileRejection, type ParsePorts, type ParseRecipe } from "../application/index.ts";
+import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
 
 /**
  * The parse step's ports over the other modules' public interfaces (ARC-01 FR 2): file-storage's originals, the
@@ -60,7 +61,7 @@ function recipeOf(found: RecipeForParse | null): ParseRecipe | null {
 }
 
 /** A parse refusal as the file's rejection code (IMP-01 FR 13, FR 15: the ceiling's own text). */
-function refusalCode(error: StatementParseError): string {
+export function refusalCode(error: StatementParseError): string {
   switch (error.code) {
     case "TABLE_LIMIT":
       return error.ceiling === "rows"
@@ -68,9 +69,12 @@ function refusalCode(error: StatementParseError): string {
         : error.ceiling === "cells"
           ? "TOO_MANY_CELLS"
           : "CORRUPTED";
-    case "FILE_TOO_LARGE":
+    // IMP-19@main-flows FR 3: the background parse names its own 10 min / 2 GiB, not the upload inspection's limits.
     case "PARSE_MEMORY":
+      return "BACKGROUND_PARSE_MEMORY";
     case "PARSE_TIMEOUT":
+      return "BACKGROUND_PARSE_TIMEOUT";
+    case "FILE_TOO_LARGE":
     case "CORRUPTED":
     case "ACCOUNT_BINDING":
       return error.code;
@@ -105,7 +109,7 @@ export function parsePorts(modules: ParseModules): ParsePorts {
     },
     async parse(householdId, bytes, options, statement, binding) {
       try {
-        return await modules.parser.parse(
+        const parsed = await modules.parser.parse(
           bytes,
           options,
           statement,
@@ -116,6 +120,11 @@ export function parsePorts(modules: ParseModules): ParsePorts {
               })
             : undefined,
         );
+        // IMP-15@main-flows FR 4: the one place every read of a statement passes (the first parse and a re-parse): a file
+        // with over 200 accounts is refused whole, never cut to the first ones.
+        if ((parsed.checks.accounts?.accounts.length ?? 0) > MAX_FILE_ACCOUNTS)
+          throw new ParseRefused("TOO_MANY_ACCOUNTS");
+        return parsed;
       } catch (error) {
         if (error instanceof StatementParseError) throw new ParseRefused(refusalCode(error));
         throw error;

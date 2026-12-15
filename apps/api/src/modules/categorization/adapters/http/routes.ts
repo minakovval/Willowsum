@@ -13,7 +13,9 @@ import { rulesTx } from "../db/rules.ts";
 import { categorizationTx } from "../db/store.ts";
 import { derivationsRoutes } from "./derivations.ts";
 import { reviewRuleRoutes } from "./review-rule.ts";
+import { unsureQuestionRoutes } from "./unsure-question.ts";
 import { rulesRoutes } from "./rules.ts";
+import { ruleMergeRoutes } from "./rule-merge.ts";
 import { runsRoutes } from "./runs.ts";
 import { getCategorySuggestionsRoute } from "./suggestions.ts";
 import { categorizationServices, handOffNow } from "./services.ts";
@@ -36,10 +38,10 @@ const categorySchema = z.object({
   /** A category of the space's tree (`GET /v1/categories`); null — «Без категорії» (FR 1). */
   categoryId: z.uuid().nullable(),
   /**
-   * FR 4: «вручну» (`manual`), «за правилом» (`rule`), «як раніше» (`merchant`), «з банку» (`bank`), «за словником»
+   * FR 4: «вручну» (`manual`), «з файлу» (`file`), «за правилом» (`rule`), «як раніше» (`merchant`), «з банку» (`bank`), «за словником»
    * (`dictionary`), «немає» (`none` — «Без категорії»).
    */
-  source: z.enum(CATEGORY_SOURCES),
+  source: z.enum(CATEGORY_SOURCES).meta({ "x-extensible-enum": true }),
   /**
    * BUD-14 FR 8, FR 13: «за правилом №…» — the rule that set the category (`source` «rule») and its place in the order
    * now; absent — no rule (or it is no longer there).
@@ -172,8 +174,10 @@ export const categorizationRoutes = [
   getTransactionCategoryRoute,
   setTransactionCategoryRoute,
   ...rulesRoutes,
+  ...ruleMergeRoutes,
   ...runsRoutes,
   ...reviewRuleRoutes,
+  ...unsureQuestionRoutes,
   getCategorySuggestionsRoute,
   ...derivationsRoutes,
 ];

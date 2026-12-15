@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { I18nProvider } from "@willowsum/i18n";
+import { CATALOGUES, I18nProvider, PSEUDO_LOCALE, pseudoCatalogue } from "@willowsum/i18n";
+import userEvent from "@testing-library/user-event";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
 import {
   fakeApi,
   plain,
   problem,
-  renderAt,
   resetAuthState,
   SUPPORT_ID,
   type Call,
@@ -29,6 +29,24 @@ import { REQUEST_LIMIT } from "./useReviewStep.ts";
  * Synthetic rows and files only. The pane «оригінал» next to the rows is tested in `imp08d-original.test.tsx`.
  */
 const dir = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * G16: the route of the step now shows the questions' layout (`QuestionsStep`, `g16-questions.test.tsx`); these tests are
+ * about `ReviewStep`, the earlier layout that the R8-2 work still holds, so they mount the component itself at the same
+ * address. Nothing they assert is changed.
+ */
+function renderAt(hash: string, client: ReturnType<typeof fakeApi>["client"]) {
+  window.location.hash = hash;
+  return render(
+    <I18nProvider>
+      <AuthApiProvider value={client}>
+        <main>
+          <ReviewStep batchId={BATCH} />
+        </main>
+      </AuthApiProvider>
+    </I18nProvider>,
+  );
+}
 const css = readFileSync(join(dir, "import.css"), "utf8");
 
 const BATCH = "00000000-0000-4000-8000-0000000000b1";
@@ -235,33 +253,15 @@ class Server {
   readiness(): Reply {
     const refusals: unknown[] = [];
     const msg = (uk: string, en: string) => ({ uk, en });
-    const questions = this.rows.filter((r) => r.state === "needs-clarification").map((r) => r.row);
-    if (questions.length > 0 || this.dateOrder)
-      refusals.push({
-        code: "clarifications",
-        message: msg("Потрібні уточнення", "Clarifications needed"),
-        files: [{ fileId: F1, rows: questions, count: questions.length, dateOrder: this.dateOrder }],
-      });
-    const review = this.rows.filter((r) => r.state === "needs-review").map((r) => r.row);
-    if (review.length > 0)
-      refusals.push({
-        code: "review-rows",
-        message: msg("Потрібен перегляд рядків", "Rows need review"),
-        files: [{ fileId: F1, rows: review, count: review.length }],
-      });
+    // IMP-05@main-flows FR 5, FR 6: only the control-sum mismatch blocks; the other flags and the order of day and
+    // month wait with the system's variant (`openFlags`, `system`).
     const open = this.flags.filter((f) => this.open.has(f.code));
-    if (open.length > 0)
+    const blocking = open.filter((f) => f.code === "checksum-mismatch");
+    if (blocking.length > 0)
       refusals.push({
         code: "flags",
-        message: msg("Не підтверджені позначки", "Flags not confirmed"),
-        files: [
-          {
-            fileId: F1,
-            flags: open.map((f) =>
-              f.code === "checksum-mismatch" ? { ...f, choices: ["update", "keep"] } : f,
-            ),
-          },
-        ],
+        message: msg("Розбіжність підсумків", "Totals do not match"),
+        files: [{ fileId: F1, flags: blocking.map((f) => ({ ...f, choices: ["update", "keep"] })) }],
       });
     return {
       status: 200,
@@ -269,7 +269,15 @@ class Server {
         ready: refusals.length === 0,
         refusals,
         codes: refusals.map((r) => (r as { code: string }).code),
-        files: [{ fileId: F1, balance: null, history: this.history }],
+        files: [
+          {
+            fileId: F1,
+            balance: null,
+            history: this.history,
+            system: { reading: 0, "date-order": this.dateOrder ? 1 : 0, sign: 0, flag: 0 },
+            openFlags: open.filter((f) => f.code !== "checksum-mismatch").map((f) => f.code),
+          },
+        ],
       },
     };
   }
@@ -434,7 +442,7 @@ describe("IMP-08@PoC — the address of the step", () => {
     const { client, calls } = api(longServer());
     renderAt(at(), client);
     expect(await screen.findByRole("heading", { name: "Перевірка розпізнавання" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Як ми прочитали" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Як ми прочитали" })).toBeTruthy();
     expect(await screen.findByRole("radio", { name: "Питання · 15" })).toHaveProperty("checked", true);
     expect(screen.getByRole("radio", { name: "Усі рядки" })).toHaveProperty("checked", false);
     // Nothing was created or parsed again on the way in.
@@ -473,6 +481,28 @@ describe("IMP-08@PoC AC3, FR 5 — the counters of the batch", () => {
     await screen.findByText("SILPO 5");
     expect(screen.queryByText("SILPO 6")).toBeNull();
     expect(calls.some((c) => c.path.endsWith("/review/rows") && c.path.includes(F1))).toBe(true);
+  });
+});
+
+describe("IMP-19@main-flows AC1 — a large file lists only the rows with questions", () => {
+  it("IMP-19@main-flows AC1: a file of 100 000 rows offers no «Усі рядки» tab and no filter, says so, and asks only for the question states", async () => {
+    const server = longServer();
+    const small = server.counts.bind(server);
+    server.counts = () => ({ ...small(), rows: 100_000 });
+    const asked: (string | null)[] = [];
+    const page = server.page.bind(server);
+    server.page = (url: URL) => {
+      asked.push(url.searchParams.get("filter"));
+      return page(url);
+    };
+    const { client } = api(server);
+    renderAt(at(), client);
+    expect(await screen.findByRole("note")).toBeTruthy();
+    expect(plain(screen.getByRole("note").textContent)).toContain("Великий файл (100 000 рядків)");
+    expect(screen.queryByRole("radio", { name: "Усі рядки" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Показати" })).toBeNull();
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    for (const f of asked) expect(["needs-clarification", "needs-review", "error"]).toContain(f);
   });
 });
 
@@ -632,7 +662,23 @@ describe("IMP-08@PoC AC5, FR 6 — the group «знак не підтвердж�
 });
 
 describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
-  it("IMP-08@PoC FR 9: a control-sum mismatch names the difference and asks for the balance choice; the answer confirms it (IMP-17@PoC FR 2)", async () => {
+  it("IMP-05@main-flows FR 6: a flag with no answer does not disable «Застосувати»; it keeps its «Підтвердити» and an unknown flag code is shown with a generic text", async () => {
+    const server = new Server([row(1)]);
+    server.flags = [
+      { code: "formula-cells", severity: "review" },
+      { code: "future-flag", severity: "review" } as never,
+    ];
+    server.open.add("formula-cells");
+    server.open.add("future-flag");
+    const { client } = api(server);
+    renderAt(at(), client);
+    const banner = await screen.findByRole("region", { name: "Клітинки з формулами." });
+    expect(within(banner).getByRole("button", { name: "Підтвердити" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Позначка від системи." })).toBeTruthy();
+    await waitFor(() => expect(isDisabled(applyButton())).toBe(false));
+  });
+
+  it("IMP-05@main-flows AC2: the mismatch has no chosen variant and «Застосувати» waits with «Розбіжність підсумків»; IMP-08@PoC FR 9: a control-sum mismatch names the difference and asks for the balance choice; the answer confirms it (IMP-17@PoC FR 2)", async () => {
     const server = new Server([row(1)]);
     server.flags = [{ code: "checksum-mismatch", severity: "review", difference: "46.20" }];
     server.open.add("checksum-mismatch");
@@ -642,7 +688,7 @@ describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
     expect(plain(banner.textContent)).toContain("46,20 €");
     expect(plain(banner.textContent)).toContain("Перегляд");
     expect(isDisabled(applyButton())).toBe(true);
-    expect(screen.getByText("Не підтверджені позначки")).toBeTruthy();
+    expect(screen.getByText("Розбіжність підсумків")).toBeTruthy();
     fireEvent.click(within(banner).getByRole("button", { name: "Застосувати без оновлення залишку" }));
     await waitFor(() => expect(screen.getByText("Підтверджено.")).toBeTruthy());
     expect(decisionsOf(calls)).toEqual([{ decisions: [{ kind: "balance", fileId: F1, choice: "keep" }] }]);
@@ -852,7 +898,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     expect(isDisabled(applyButton())).toBe(true);
   });
 
-  it("IMP-08@PoC FR 16: a batch with no problem rows says «Питань немає» and «Застосувати» is available at once (EC2)", async () => {
+  it("IMP-08@PoC FR 16, IMP-08@main-flows EC2: a batch with no problem rows says «Питань немає» and «Застосувати» is available at once (EC2)", async () => {
     const { client } = api(new Server([row(1), row(2)]));
     renderAt(at(), client);
     expect(await screen.findByText("Питань немає")).toBeTruthy();
@@ -909,9 +955,9 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     const items = Array.from(steps.querySelectorAll("li"));
     expect(items).toHaveLength(3);
     expect(items.map((li) => li.textContent)).toEqual([
-      expect.stringContaining("Рахунок і файли"),
+      expect.stringContaining("Файли"),
       expect.stringContaining("Перевірка"),
-      expect.stringContaining("Результат"),
+      expect.stringContaining("Готово"),
     ]);
     // The review offers no transfers or categories to confirm; «Застосувати» leads to the result.
     const main = document.querySelector("main")!;
@@ -921,13 +967,41 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     expect(applyButton().getAttribute("href")).toBe(`#${importPath(BATCH, "result")}`);
   });
 
-  it("IMP-08@PoC FR 13: in the PoC amounts and original texts are plain text of one language: no bidirectional isolation is wrapped around them (it comes with PoC v2)", async () => {
+  // IMP-08@PoC FR 13 deferred the isolation to PoC v2; IMP-08@main-flows FR 16 (and AC 18) now require it, so this
+  // test asserts the isolation instead of its absence (requirement change, not a test weakening).
+  it("IMP-08@main-flows FR 16: a row's amount and original text are each isolated for bidirectional text (the rule moved from PoC FR 13)", async () => {
     const { client } = api(new Server([row(1, { text: "Кав'ярня «Синтетика»" })]));
     renderAt(at(), client);
     fireEvent.click(await screen.findByRole("radio", { name: "Усі рядки" }));
     const line = await waitFor(() => lineOf("Кав'ярня «Синтетика»"));
-    expect(line.querySelector("bdi, bdo, [dir]")).toBeNull();
-    expect(css).not.toMatch(/unicode-bidi/);
+    expect(line.querySelector(".imp-r-text > bdi")?.textContent).toBe("Кав'ярня «Синтетика»");
+    expect(line.querySelector(".imp-r-amount > bdi")).not.toBeNull();
+  });
+
+  it("IMP-08@main-flows FR 16: the original text and the amount of a row are isolated, so an Arabic text does not reorder the amount", async () => {
+    const arabic = "مقهى الصنوبر";
+    const { client } = api(new Server([row(1, { text: arabic, amount: "-12.50" })]));
+    renderAt(at(), client);
+    fireEvent.click(await screen.findByRole("radio", { name: "Усі рядки" }));
+    const line = await waitFor(() => lineOf(arabic));
+    const text = line.querySelector(".imp-r-text bdi");
+    const amount = line.querySelector(".imp-r-amount bdi");
+    expect(text?.textContent).toBe(arabic);
+    expect(amount?.textContent).toMatch(/12[,.]50/);
+    expect(text).not.toBe(amount);
+    expect(text?.parentElement).not.toBe(amount?.parentElement);
+  });
+
+  it("IMP-08@main-flows AC 18: an Arabic description beside its amount keeps the amount outside the text's isolate", async () => {
+    const arabic = "مقهى الصنوبر";
+    const { client } = api(new Server([row(1, { text: arabic, amount: "-12.50" })]));
+    renderAt(at(), client);
+    fireEvent.click(await screen.findByRole("radio", { name: "Усі рядки" }));
+    const line = await waitFor(() => lineOf(arabic));
+    expect(within(line).getByText(arabic).tagName).toBe("BDI");
+    const amount = line.querySelector(".imp-r-amount bdi")!;
+    expect(amount.textContent).toMatch(/12[,.]50/);
+    expect(within(line).getByText(arabic).contains(amount)).toBe(false);
   });
 
   it("IMP-08@PoC FR 16: an unknown or foreign batch is «Імпорт не знайдено» with a way to start again", async () => {
@@ -1115,6 +1189,53 @@ describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, long texts", () => {
   });
 });
 
+describe("IMP-08@main-flows AC 17, FR 18 — keyboard and the localisation system", () => {
+  it("IMP-08@main-flows AC 17: the step «Перевірка» works from the keyboard: the tabs are a radio group, a row opens with Enter, an answer with Space, nothing is out of the Tab order", async () => {
+    const user = userEvent.setup();
+    const { client, calls } = api(longServer());
+    renderAt(at(), client);
+    const first = await screen.findByRole("button", { name: /SILPO 3\b/ });
+    const second = screen.getByRole("button", { name: /SILPO 9\b/ });
+    expect(screen.getByRole("radiogroup")).toBeTruthy();
+    second.focus();
+    await user.keyboard("{Enter}");
+    expect(second.getAttribute("aria-expanded")).toBe("true");
+    expect(first.getAttribute("aria-expanded")).toBe("false");
+    const main = document.querySelector("main")!;
+    for (const el of main.querySelectorAll<HTMLElement>("button, a[href], select")) {
+      expect(el.getAttribute("tabindex") ?? "0").not.toMatch(/^[1-9]/);
+    }
+    // Tab reaches a control and Space answers a question without a pointer.
+    const answer = screen.getAllByRole("button").find((b) => /^Це /.test(plain(b.textContent ?? "")));
+    expect(answer).toBeTruthy();
+    answer!.focus();
+    expect(document.activeElement).toBe(answer);
+    await user.keyboard(" ");
+    await waitFor(() => expect(decisionsOf(calls).length).toBeGreaterThan(0));
+  });
+
+  it("IMP-08@main-flows FR 18: the strings of the step come from the catalogues: uk, en and the pseudo-locale each show their own value of the same keys", async () => {
+    const shown = async (locale: "uk" | "en" | typeof PSEUDO_LOCALE) => {
+      cleanup();
+      const { client } = api(new Server([ambiguous(1)]));
+      render(
+        <I18nProvider initialLocale={locale}>
+          <AuthApiProvider value={client}>
+            <ReviewStep batchId={BATCH} />
+          </AuthApiProvider>
+        </I18nProvider>,
+      );
+      return (await screen.findByRole("heading", { name: CATALOGUES[locale]["importReview.title"] }))
+        .textContent;
+    };
+    const key = "importReview.title" as const;
+    expect(await shown("uk")).toBe(CATALOGUES.uk[key]);
+    expect(await shown("en")).toBe(CATALOGUES.en[key]);
+    expect(await shown(PSEUDO_LOCALE)).toBe(pseudoCatalogue(CATALOGUES.en)[key]);
+    expect(CATALOGUES.uk[key]).not.toBe(CATALOGUES.en[key]);
+  });
+});
+
 describe("IMP-08@PoC FR 16 — a request that fails or never answers is an error, never a lasting wait (#698)", () => {
   const limit = REQUEST_LIMIT.ms;
   beforeEach(() => {
@@ -1253,7 +1374,7 @@ describe("IMP-08@PoC FR 4, AC2, AC15 (the step with the pane «оригінал�
     await waitFor(() =>
       expect(current().map((r) => r.textContent)).toEqual([expect.stringContaining("SILPO 9")]),
     );
-    fireEvent.click(within(grid).getByRole("button", { name: "Рядок 15: показати у переліку" }));
+    fireEvent.click(within(grid).getByRole("radio", { name: "Рядок 15: показати у переліку" }));
     expect(screen.getByRole("button", { name: /SILPO 15\b/ }).getAttribute("aria-expanded")).toBe("true");
     await waitFor(() =>
       expect(current().map((r) => r.textContent)).toEqual([expect.stringContaining("SILPO 15")]),

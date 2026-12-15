@@ -34,7 +34,7 @@
 - [лише MVP] Розширює: DAT-03@PoC
 - [лише MVP] Залежить від: AST-01@MVP, AST-12@MVP, CMP-73@MVP, DAT-01@MVP, VAL-07@MVP
 - [v1] Розширює: DAT-03@MVP
-- [v1] Залежить від: AST-01@v1, AST-10@v1, AST-12@MVP, CMP-73@MVP, DAT-01@v1-mobile, SUB-07@v1, VAL-07@MVP
+- [v1] Залежить від: AST-01@v1-mobile, AST-10@v1, AST-12@MVP, CMP-73@MVP, DAT-01@v1-mobile, SUB-07@v1, VAL-07@MVP
 - [MVP] Дизайн: S-036, S-046, S-070
 - [лише MVP] Спільні правила: П-5, П-6, П-10, П-11
 - [v1] Спільні правила: П-5, П-6, П-10, П-11, П-21

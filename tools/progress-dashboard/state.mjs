@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileKind, costOf as priceOf } from '../token-report/records.mjs';
 import * as L from './state-lib.mjs';
+import { loadRegister } from '../screenshots/batch-register-lib.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, x, i, all) => (x.startsWith('--') ? [...a, [x.slice(2), all[i + 1]]] : a), []));
 if (!args.out || !args.dashboard) { console.error('usage: state.mjs --dashboard <dashboard.json> --out <state.json>'); process.exit(2); }
@@ -58,8 +59,8 @@ const stuck = L.stuckPrs(openRaw, (p) => gh(`repos/{owner}/{repo}/commits/${p.he
 // ---- journal, plans, register ----
 const journal = R('docs/metrics/token-report.jsonl').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
 const prRecs = journal.filter((r) => r.kind === 'pr');
-const norm = (s) => String(s).replace(/\s*№\s*/, ' ').replace(/\s+/g, ' ');
-const closedRows = new Set([...prRecs.filter((r) => r.plan).map((r) => norm(r.plan)), ...merged.map((p) => L.planRowOf(p.body)).filter(Boolean)]);
+// a journal record's «plan» is read as a body line, so «wave-8.md №5 (частина 1)» is a part there too
+const planRefs = [...prRecs.filter((r) => r.plan).map((r) => L.planRefOf(`Рядок плану: ${r.plan}`)), ...merged.map((p) => L.planRefOf(p.body))];
 
 const releasesMd = R('docs/plans/releases.md');
 const rels = L.parseReleases(releasesMd);
@@ -82,8 +83,17 @@ for (const [file, kind, n] of waveFiles) {
   const created = sh('git', ['log', '--diff-filter=A', '--format=%as', '-1', '--', `docs/plans/${file}`]).trim();
   for (const w of L.parseWave(R(`docs/plans/${file}`), file, match)) {
     waveRows.push({ ...w, wave: `Хвиля ${n}`, created, rel: kind === 'poc-wave' ? 'poc' : w.rel,
-      closed: kind === 'poc-wave' || closedRows.has(`${file} ${w.row}`), needsOwner: w.waitsOwner || L.qIdsIn(w.note).some((q) => openQ.has(q)) });
+      closed: kind === 'poc-wave' || w.done, needsOwner: w.waitsOwner || L.qIdsIn(w.note).some((q) => openQ.has(q)) });
   }
+}
+// card row ids («release-main-flows.md G10») name wave rows; the last part of a row closes it, earlier parts leave it partial
+const rowAlias = L.rowAliases(waveRows);
+const rowKeyOf = (body) => { const k = L.planRowOf(body); return k ? rowAlias.get(k) ?? k : null; };
+const rowsBy = L.rowClosure(planRefs, rowAlias);
+for (const w of waveRows) {
+  const k = `${w.file} ${w.row}`;
+  if (rowsBy.closed.has(k)) w.closed = true;
+  else if (!w.closed && rowsBy.partial.has(k)) w.partial = [...new Set(rowsBy.partial.get(k).sort((a, b) => a.part - b.part).map((r) => (r.of ? `${r.part} з ${r.of}` : String(r.part))))];
 }
 const hasCard = (key) => existsSync(`docs/plans/release-${key}.md`);
 const reqOf = (key) => { const r = rels.find((x) => x.key === key); return (r?.items.match(/\b[A-Z]{2,4}-\d+\b/) ?? (hasCard(key) ? R(`docs/plans/release-${key}.md`) : '').match(/\b[A-Z]{2,4}-\d+\b/))?.[0]; };
@@ -94,13 +104,11 @@ const rowsOf = (key) => { const w = waveRows.filter((x) => x.rel === key); retur
 const statuses = L.releaseStatus(rels, tags, rowsOf, hasCard);
 const sum = (xs) => xs.reduce((a, w) => a + w.sp, 0);
 
-// ---- runway: open rows of the two newest waves ----
-const lastWaves = waveFiles.slice(-2).map((m) => m[0]);
-const openRows = waveRows.filter((r) => lastWaves.includes(r.file) && !r.closed);
-const freeSp = sum(openRows.filter((r) => !r.needsOwner));
+// ---- runway: open rows of every wave of a release not yet released (waves belong to releases since wave 8, so
+// «the two newest waves» left out the current release, 2026-12-12) ----
 // Pace (`pace7`, `perDay`, `days`, `paceFrom`) is filled in below, once each merged PR has its actual SP.
-const runway = { freeSp, ownerSp: sum(openRows.filter((r) => r.needsOwner)), waves: lastWaves.map((f) => f.replace(/\.md$/, '')),
-  ownerRows: openRows.filter((r) => r.needsOwner).map((r) => ({ file: r.file, row: r.row, title: r.title, sp: r.sp })) };
+const runway = L.runwayOf(waveRows, rels, statuses);
+const freeSp = runway.freeSp;
 
 // ---- current release ----
 const releases = rels.map((r, i) => ({ ...r, status: statuses[i] }));
@@ -110,7 +118,7 @@ const card = hasCard(cur.key) ? R(`docs/plans/release-${cur.key}.md`) : '';
 const current = {
   key: cur.key, name: cur.name, goal: L.clean(card.match(/\*\*Мета:\*\*\s*([^\n]+(?:\n[^\n#][^\n]*)*)/u)?.[1].replace(/\s+/g, ' ') ?? ''),
   spDone: sum(curRows.filter((r) => r.closed)), spTotal: sum(curRows), rowsDone: curRows.filter((r) => r.closed).length, rowsTotal: curRows.length,
-  open: curRows.filter((r) => !r.closed).map((r) => ({ row: `${r.file.replace('.md', '')} · ${r.row}`, title: r.title, sp: r.sp, needsOwner: r.needsOwner })),
+  open: curRows.filter((r) => !r.closed).map((r) => ({ row: `${r.file.replace('.md', '')} · ${r.row}`, title: r.title, sp: r.sp, needsOwner: r.needsOwner, parts: r.partial ?? null })),
 };
 
 // ---- PoC exit conditions (dashboard.json, block exit-poc) ----
@@ -125,7 +133,8 @@ const prices = JSON.parse(R('tools/token-report/prices.json'));
 const costOf = (t) => priceOf(t, prices) ?? 0; // an unknown model family adds nothing
 const ledgerSessions = L.parseSessions(ledger);
 const ledgerEnd = ledgerSessions.length ? new Date(Math.max(...ledgerSessions.map((s) => +s.end))).toISOString().slice(0, 10) : '';
-const sessions = [...ledgerSessions, ...L.journalSessions(journal, ledgerEnd, costOf, now)];
+const others = L.otherSessions(journal, now, (t) => priceOf(t, prices));
+const sessions = [...ledgerSessions, ...L.journalSessions(journal, ledgerEnd, costOf, now), ...others];
 const days = L.spreadDays(sessions, now);
 const first = [...days.keys()][0] ?? now.toISOString().slice(0, 10);
 const fileSnaps = R('docs/metrics/limit-snapshots.jsonl').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -147,7 +156,8 @@ const cost = {
   usdTotal: sessions.reduce((a, s) => a + (s.usd ?? 0), 0), tokTotal: sessions.reduce((a, s) => a + (s.tok ?? 0), 0) / 1000,
   usdSinceReset: since.reduce((a, s) => a + (s.usd ?? 0), 0), tokSinceReset: since.reduce((a, s) => a + (s.tok ?? 0), 0) / 1000,
   lastReset: lastReset.toISOString(), nextReset: new Date(reset).toISOString(), limitPct: limit.weeklyUsedPct, limitAt: limit.date,
-  recordedUntil: sessions.length ? new Date(Math.max(...sessions.map((s) => +s.end))).toISOString() : null,
+  // the lead's ledger and journal: an «other» session of today ends now and would hide how far the ledger lags
+  recordedUntil: sessions.some((s) => !s.other) ? new Date(Math.max(...sessions.filter((s) => !s.other).map((s) => +s.end))).toISOString() : null,
   gapSessions: sessions.filter((s) => s.usd == null).length, gapFrom: gapDays[0] ?? null, gapTo: gapDays.at(-1) ?? null, first,
   usdPerDay7: last7.reduce((a, d) => a + d[1], 0) / Math.max(1, last7.length), daily,
   resets: daily.map((d) => d[0]).filter((k) => Math.round((Date.parse(`${k}T00:00:00Z`) - Date.parse(lastReset.toISOString().slice(0, 10))) / DAY) % 7 === 0),
@@ -157,14 +167,17 @@ const cost = {
 const lines = L.linesByPr(sh('git', ['log', 'HEAD', '--first-parent', '--numstat', '--format=@%s']), fileKind);
 for (const p of merged) { p.lines = lines.get(p.number) ?? null; p.spFact = p.lines == null ? 0 : L.spOfLines(p.lines); p.cat = L.categoryOf(p, bugLike); }
 const rowSp = new Map(waveRows.map((w) => [`${w.file} ${w.row}`, Number(w.sp) || 0]));
-const pace = L.paceByMerge(merged, (k) => rowSp.get(k) ?? 0, now);
+const pace = L.paceByMerge(merged, (k) => rowSp.get(rowAlias.get(k) ?? k) ?? 0, now);
 const sp7 = pace.sp;
 Object.assign(runway, { pace7: pace.sp, perDay: pace.perDay, days: pace.sp ? freeSp / pace.perDay : null, paceFrom: pace.from, paceMerged: pace.prs, paceCat: pace.byCat });
 const prCost = new Map(prRecs.map((r) => [r.pr, (r.tokens ?? []).reduce((a, t) => a + costOf(t), 0)]));
 const known = sessions.filter((x) => x.leadShare != null && x.usd);
 const avgLead = known.length ? known.reduce((a, x) => a + x.usd * x.leadShare, 0) / known.reduce((a, x) => a + x.usd, 0) : 0;
-const split = L.explainSpikes(L.splitDays(days, merged, prCost, avgLead));
 const recDay = cost.recordedUntil?.slice(0, 10) ?? '';
+// days after the last #180 record are not «$0, agents idle»: their sessions are not written yet (2026-12-13)
+const daysSplit = L.splitDays(days, merged, prCost, avgLead);
+for (const d of daysSplit) if (recDay && d.day > recDay) Object.assign(d, { gap: true, unrec: true });
+const split = L.explainSpikes(daysSplit);
 for (const d of split) d.priced = !d.gap && d.day < recDay;
 const weeks = [];
 for (let t = +lastReset; t + 7 * DAY > Date.parse(first); t -= 7 * DAY) {
@@ -186,16 +199,13 @@ const merged7 = merged.filter((p) => now - new Date(p.merged_at) <= 7 * DAY).len
 
 // ---- releases by phase ----
 const relFact = {};
-for (const p of merged) { const k = L.planRowOf(p.body); const r = k ? waveRows.find((w) => `${w.file} ${w.row}` === k)?.rel ?? 'poc' : 'poc'; relFact[r] = (relFact[r] ?? 0) + p.spFact; }
-const numOf = (s) => Number(String(s).replace(/[^\d]/g, '')) || null;
+for (const p of merged) { const k = rowKeyOf(p.body); const r = k ? waveRows.find((w) => `${w.file} ${w.row}` === k)?.rel ?? 'poc' : 'poc'; relFact[r] = (relFact[r] ?? 0) + p.spFact; }
+const numOf = L.parseCount;
 const sized = releases.filter((r) => r.key !== 'poc' && /^\d+$/.test(r.sp) && numOf(r.items));
 const accRatio = sized.length ? sized.reduce((a, r) => a + Number(r.sp), 0) / sized.reduce((a, r) => a + numOf(r.items), 0) : null;
-// loaded price of one estimated SP: all spending of fully recorded days where at least half the PRs carry an estimate
-const spFirst = Object.entries(prRecs.reduce((a, r) => ({ ...a, [r.at.slice(0, 10)]: (a[r.at.slice(0, 10)] ?? 0) + 1 }), {})).filter(([, n]) => n >= 5).map(([k]) => k).sort()[0] ?? '9999';
-const estDays = split.filter((d) => d.priced && d.day >= spFirst).map((d) => { const rs = prRecs.filter((r) => r.at.slice(0, 10) === d.day);
-  return { d, prs: rs.length, est: rs.reduce((a, r) => a + (r.sp?.sp ?? 0), 0), withSp: rs.filter((r) => r.sp?.sp).length }; }).filter((x) => x.prs && x.withSp / x.prs >= 0.5);
-const estSp = estDays.reduce((a, x) => a + x.est, 0);
-const priceEst = estSp ? estDays.reduce((a, x) => a + x.d.total, 0) / estSp : null;
+// loaded price of one estimated SP: the weekly price of actual SP (all merged PRs) × actual ÷ estimate
+const priceSp = L.estSpPrice(spend.weeks, accuracy.est ? accuracy.fact / accuracy.est : null);
+const priceEst = priceSp?.mid ?? null;
 const conds = L.releaseConditions(releasesMd, KEYS);
 for (const r of releases) {
   const rows = rowsOf(r.key), by = (ph) => rows.filter((w) => w.phase === ph);
@@ -217,7 +227,10 @@ for (const r of releases) {
   };
   const spN = L.parseSp(r.sp), itemsN = numOf(r.items);
   const spEst = r.key === 'poc' ? null : spN ?? (itemsN && accRatio ? Math.round((itemsN * accRatio) / 5) * 5 : null);
-  r.est = { items: r.items, sp: spEst, spFromItems: !spN && !!spEst, waves: r.waves, usd: spEst && priceEst ? Math.round((spEst * priceEst) / 10) * 10 : null };
+  // a release with wave rows is measured by its rows: their SP, and what is left of them (owner, 2026-12-12)
+  const plan = dev.length ? sum(dev) : null;
+  r.est = { items: r.items, sp: spEst, spFromItems: !spN && !!spEst, waves: r.waves, usd: spEst && priceEst ? Math.round((spEst * priceEst) / 10) * 10 : null,
+    plan, planLeft: dev.length ? sum(dev.filter((w) => !w.closed)) : null, planUsd: plan && priceEst ? Math.round((plan * priceEst) / 10) * 10 : null };
   r.progress = r.key === current.key && current.spTotal ? current.spDone / current.spTotal : null;
 }
 
@@ -226,20 +239,21 @@ const recTo = cost.recordedUntil ? Date.parse(cost.recordedUntil) : +now;
 // a reading after the end of the #180 ledger would count only part of the money spent before it
 const cap = L.limitCapacity(sessions, snaps.filter((x) => Date.parse(x.at) <= recTo));
 const usedRec = L.usdBetween(sessions, +lastReset, recTo);
-const rate = cost.usdPerDay7 / DAY;
-const usedEst = usedRec + rate * Math.max(0, +now - Math.max(recTo, +lastReset));
-const exhaustAt = cap && usedEst < cap ? +now + (cap - usedEst) / rate : cap ? +now : null;
-const wkPrice = spend.weeks.filter((w) => !w.current && w.perSp).slice(1).map((w) => w.perSp).sort((x, y) => x - y);
-const medP = wkPrice.length ? wkPrice[Math.floor(wkPrice.length / 2)] : null;
-const lo = priceEst && medP ? priceEst * (wkPrice[0] / medP) : priceEst, hi = priceEst && medP ? priceEst * (wkPrice.at(-1) / medP) : priceEst;
+// this week's own pace (owner, 2026-12-12), not the 7-day calendar average that counted idle and unrecorded days as $0
+const limPace = L.limitPace({ cap, pct: limit.weeklyUsedPct, readAt: limit.at, lastReset: +lastReset, usedRec, recTo,
+  prevWeekUsd: L.usdBetween(sessions, +lastReset - 7 * DAY, +lastReset) });
+const rate = limPace.perDay / DAY;
+const usedEst = L.usedEstimate({ cap, pct: limit.weeklyUsedPct, readAt: limit.at, lastReset: +lastReset, usedRec, rate, now: +now, recTo });
+const exhaustAt = cap && usedEst < cap ? (rate > 0 ? +now + (cap - usedEst) / rate : null) : cap ? +now : null;
+const lo = priceSp?.lo ?? null, hi = priceSp?.hi ?? null;
 const ahead = releases.filter((r) => r.status !== 'done' && r.key !== 'poc').map((r) => ({ key: r.key, n: r.n, name: r.name, status: r.status,
-  sp: r.key === current.key ? current.spTotal - current.spDone : r.est.sp, unknown: r.key !== current.key && r.est.sp == null }));
+  ...L.forecastSp(r, current) }));
 const fc = L.limitForecast(ahead, { cap, left: Math.max(0, (cap ?? 0) - usedEst), price: priceEst, lo, hi, nextReset: reset });
 const weeksUse = spend.weeks.map((w) => { const u = split.filter((d) => `${d.day}T12:00:00Z` >= w.start && `${d.day}T12:00:00Z` < w.end).reduce((a, d) => a + d.total, 0);
   return { start: w.start, end: w.end, current: w.current, usd: u, pct: cap ? u / cap : null, partial: w.partial, sp: w.sp }; });
 const limitBox = { cap, pctRec: cap ? usedRec / cap : null, pctEst: cap ? usedEst / cap : null, usedRec, usedEst, recordedUntil: cost.recordedUntil,
   snapshot: limit, snapshots: snaps.length, exhaustAt: exhaustAt && new Date(exhaustAt).toISOString(), nextReset: new Date(reset).toISOString(),
-  idleDays: exhaustAt && exhaustAt < reset ? (reset - exhaustAt) / DAY : 0, perDay: cost.usdPerDay7,
+  idleDays: exhaustAt && exhaustAt < reset ? (reset - exhaustAt) / DAY : 0, perDay: limPace.perDay, pace: { from: limPace.from, days: limPace.days, pct: limPace.pct ?? null },
   price: { mid: priceEst, lo, hi }, spPerWeek: cap && priceEst ? { mid: cap / priceEst, lo: cap / hi, hi: cap / lo } : null,
   forecast: fc.map((r) => ({ ...r, eta: r.eta && { early: new Date(r.eta.early).toISOString(), mid: new Date(r.eta.mid).toISOString(), late: new Date(r.eta.late).toISOString(), weeks: r.eta.weeks } })),
   weeks: weeksUse };
@@ -254,7 +268,7 @@ questions.sort((a, b) => (a.blocking === b.blocking ? 0 : a.blocking ? -1 : 1) |
   || KEYS.indexOf(a.release) - KEYS.indexOf(b.release) || b.impact.sp - a.impact.sp || (b.days ?? 0) - (a.days ?? 0));
 
 // ---- what each release cost so far ----
-const relOfPr = (p) => { const k = L.planRowOf(p.body); return k ? waveRows.find((w) => `${w.file} ${w.row}` === k)?.rel ?? null : null; };
+const relOfPr = (p) => { const k = rowKeyOf(p.body); return k ? waveRows.find((w) => `${w.file} ${w.row}` === k)?.rel ?? null : null; };
 const relSpent = L.releaseSpend(split.filter((d) => d.priced), merged, relOfPr);
 for (const r of releases) r.spent = relSpent[r.key] ? Math.round(relSpent[r.key]) : null;
 
@@ -273,7 +287,8 @@ const quality = {
 // ---- data quality ----
 const lastWeek = sessions.filter((x) => now - x.start <= 7 * DAY);
 const recent14 = merged.filter((p) => now - new Date(p.merged_at) <= 14 * DAY);
-const dataq = { ledgerLagH: (+now - recTo) / 36e5, gaps7: lastWeek.filter((x) => x.usd == null).length, sessions7: lastWeek.length,
+const dataq = { ledgerLagH: (+now - recTo) / 36e5, gaps7: lastWeek.filter((x) => !x.other && x.usd == null).length, sessions7: lastWeek.filter((x) => !x.other).length,
+  other7: lastWeek.filter((x) => x.other).length, otherUsd7: lastWeek.filter((x) => x.other).reduce((a, x) => a + (x.usd ?? 0), 0),
   snapshotAgeD: (+now - Date.parse(limit.at)) / DAY, snapshots: snaps.length,
   kindExplicit: L.kindExplicit(recent14) };
 
@@ -347,6 +362,16 @@ const scope = (() => {
 const shots = sh('git', ['log', `--since=${new Date(+now - 7 * DAY).toISOString()}`, '--diff-filter=AM', '--name-only', '--format=@%cI%x09%s', '--', 'docs/validation/screenshots', 'docs/design', ':(exclude)docs/design/redesign-notes'])
   .split('\n@').map((b) => b.replace(/^@/u, '').trim()).filter(Boolean).map((b) => { const [head, ...files] = b.split('\n').filter(Boolean); const [at, subject] = head.split('\t');
     return { at, subject, pr: subject.match(/\(#(\d+)\)\s*$/u)?.[1] ?? null, files: files.filter((f) => /\.(png|jpe?g|webp)$/iu.test(f) && existsSync(f)) }; }).filter((x) => x.files.length);
+// ---- B2: the batch review sheet (the newest batch of design/canvas-proposals; --batch names another) ----
+const batch = (() => {
+  const dir = 'design/canvas-proposals';
+  const reg = (n) => { try { return loadRegister({ root: '.', batch: n }); } catch { return null; } };
+  const r = L.pickBatch(existsSync(dir) ? readdirSync(dir) : [], reg, args.batch ?? null);
+  if (!r) return null;
+  let shots = {};
+  try { shots = JSON.parse(R(`${dir}/${r.batch}/register.json`)).items ?? {}; } catch { /* no state file: no snapshots */ }
+  return L.batchSheet(r, shots, REPO);
+})();
 // ---- forecast history: one point a day, carried over from the previous state.json (--prev) ----
 let prev = null;
 try { prev = args.prev && existsSync(args.prev) ? JSON.parse(R(args.prev)) : null; } catch { /* a damaged published file: start the history again */ }
@@ -354,6 +379,6 @@ const today = now.toISOString().slice(0, 10);
 const fcHistory = L.mergeFcHistory(prev?.fcHistory, KEYS, today, Object.fromEntries(limitBox.forecast.filter((r) => r.eta).map((r) => [r.key, r.eta.mid.slice(0, 10)])), 120,
   L.fcWhy(limitBox.forecast, limitBox.spPerWeek?.mid));
 writeFileSync(args.out, `${JSON.stringify(L.publicState({ schema: 1, asOf: now.toISOString(), sha, repo: REPO, focus, runway, questions, actions, pocTag, current, releases,
-  relPrice: { priceEst, days: estDays.map((x) => x.d.day), factVsEst: accuracy.est ? accuracy.fact / accuracy.est : null, accRatio }, cost, risks,
-  pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, fcHistory, stuck, waste, estimates, scope }))}\n`);
+  relPrice: { priceEst, factPrice: priceSp?.fact ?? null, weeks: priceSp?.weeks ?? 0, factVsEst: priceSp?.factVsEst ?? null, accRatio }, cost, risks,
+  pace: { sp7, spFact7, merged7 }, cloud, spend, limit: limitBox, recent, quality, dataq, decisions, answers, shots, batch, fcHistory, stuck, waste, estimates, scope }))}\n`);
 console.log(`state.json: ${questions.length} questions, ${merged.length} merged PRs, ${sessions.length} sessions, current release ${current.key}`);

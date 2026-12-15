@@ -14,7 +14,7 @@ import {
   Icon,
   ListPanelTemplate,
   MenuButton,
-  PageTabs,
+  PageHeaderTemplate,
   Pagination,
   SelectionBar,
   Table,
@@ -25,10 +25,11 @@ import {
   type TransactionColumn,
 } from "@willowsum/ui";
 import { ListParams } from "./ListParams.tsx";
+import { TransactionsSkeleton } from "./TransactionsSkeleton.tsx";
 import { useSavedSort, useSortKey } from "./sortStore.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { EmptyState } from "../pages/SectionPage.tsx";
-import { useRuleCount } from "../rules/api.ts";
+import { RulesPanel } from "../rules/RulesPage.tsx";
 import {
   childPath,
   IMPORT_WIZARD_PATH,
@@ -56,11 +57,16 @@ import {
 } from "./list.ts";
 import { activeCount, filtersFromHash } from "./filters.ts";
 import { NewTransactionDialog } from "./NewTransactionDialog.tsx";
+import { DraftBanner } from "../import/DraftBanner.tsx";
+import { RemainingBanner } from "../import/RemainingBanner.tsx";
+import { useImportDraft, type Draft } from "../import/draft.ts";
 import { DeletedToast } from "./DeletedToast.tsx";
+import { DoubtfulPairs } from "./DoubtfulPairs.tsx";
 import { PairsPanel } from "./PairsPanel.tsx";
 import { TransactionDetailPanel } from "./TransactionDetailPanel.tsx";
 import { ReviewQueue } from "./ReviewQueue.tsx";
-import { recordName, transactionTableRow } from "./TransactionTableRow.tsx";
+import { transactionTableRow } from "./TransactionTableRow.tsx";
+import { shownName } from "./shown.ts";
 import { TransactionFilters } from "./TransactionFilters.tsx";
 import { BulkBanner } from "./BulkBanner.tsx";
 import { BulkDialog } from "./BulkDialog.tsx";
@@ -75,7 +81,7 @@ import {
 import "./transactions.css";
 import "./transactionDetail.css";
 
-export type TransactionsTab = "list" | "review" | "pairs";
+export type TransactionsTab = "list" | "review" | "pairs" | "rules";
 
 /** How long the search waits after the last key before it asks the server. */
 const SEARCH_DELAY_MS = 300;
@@ -103,10 +109,14 @@ export function TransactionsPage({
 }) {
   const t = useT();
   const title = t(TRANSACTIONS.label);
-  useDocumentTitle(title);
+  useDocumentTitle(tab === "rules" ? t("rules.title") : title);
   const [adding, setAdding] = useState(newTransaction);
   const [created, setCreated] = useState(0);
   const counts = useTabCounts();
+  // IMP-08@main-flows FR 1, AC21: with no transactions the two actions are in the middle of the page, the header has none.
+  const [listEmpty, setListEmpty] = useState(false);
+  const { state: draftState } = useImportDraft();
+  const draft = draftState.kind === "ready" ? draftState.draft : null;
   // IMP-03@PoC AC17: the number of «Пари · N» follows the actions of the tab.
   const [pairsLive, setPairsLive] = useState<number | null>(null);
   const pairs = pairsLive ?? counts.pairs;
@@ -127,39 +137,94 @@ export function TransactionsPage({
       label: pairs ? t("tx.tab.pairsCount", { count: pairs }) : t("tx.tab.pairs"),
       href: hrefFor(childPath("pairs")),
     },
+    { id: "rules", label: t("tx.tab.rules"), href: hrefFor(childPath("rules")) },
+  ];
+  // UX-09 № 32: «Історія імпорту» is in «…» (two items, so it is the menu, not a lone button — CMP-61 AC11).
+  const more: MenuItem[] = [
+    {
+      id: "history",
+      label: t("action.importHistory"),
+      icon: "documents",
+      href: hrefFor(childPath("importHistory")),
+    },
+    {
+      id: "templates",
+      label: t("action.importTemplates"),
+      icon: "list",
+      href: hrefFor(childPath("importTemplates")),
+    },
   ];
   return (
     <AppLayout sectionId="money" pageId={TRANSACTIONS.id}>
-      <div className="app-page-head">
-        <h1>{title}</h1>
-        <div className="app-page-actions">
-          <Button icon="upload" label={t("action.importStatement")} href={hrefFor(IMPORT_WIZARD_PATH)} />
-          <Button
-            variant="tonal"
-            // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
-            icon="plus"
-            label={t("newTx.title")}
-            onClick={() => setAdding(true)}
-          />
-          <MoreMenu />
-        </div>
-      </div>
-      <PageTabs label={t("tx.tabs")} tabs={tabs} selected={tab} panelId="tx-panel">
+      <PageHeaderTemplate
+        title={title}
+        actions={
+          // Board «Незавершений імпорт»: the inactive entry stays in the header while the list is empty and a draft exists.
+          tab === "list" && listEmpty && !draft ? undefined : (
+            <>
+              {draft ? (
+                // IMP-08@main-flows FR 2: while a draft exists the entry is inactive, with the hint about the unfinished import.
+                <Button
+                  icon="upload"
+                  label={t("action.importStatement")}
+                  disabled
+                  disabledReason={t("import.draft.disabled")}
+                />
+              ) : (
+                <Button
+                  icon="upload"
+                  label={t("action.importStatement")}
+                  href={hrefFor(IMPORT_WIZARD_PATH)}
+                />
+              )}
+              <Button
+                variant="tonal"
+                // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+                icon="plus"
+                label={t("newTx.title")}
+                onClick={() => setAdding(true)}
+              />
+            </>
+          )
+        }
+        more={more}
+        tabs={{ label: t("tx.tabs"), items: tabs, selected: tab, panelId: "tx-panel" }}
+      >
+        {draft ? <DraftBanner draft={draft} /> : null}
+        <RemainingBanner />
         {tab === "list" ? (
-          <TransactionsList key={created} onAdd={() => setAdding(true)} />
+          <TransactionsList
+            key={created}
+            onAdd={() => setAdding(true)}
+            onEmpty={setListEmpty}
+            draft={draft}
+          />
         ) : tab === "review" ? (
-          <ReviewQueue />
-        ) : (
+          <>
+            <DoubtfulPairs />
+            <ReviewQueue />
+          </>
+        ) : tab === "pairs" ? (
           <PairsPanel onCount={setPairsLive} />
+        ) : (
+          <RulesPanel />
         )}
-      </PageTabs>
+      </PageHeaderTemplate>
       <DeletedToast onRestored={() => setCreated((n) => n + 1)} />
       <NewTransactionDialog open={adding} onClose={close} onCreated={() => setCreated((n) => n + 1)} />
     </AppLayout>
   );
 }
 
-function TransactionsList({ onAdd }: { onAdd: () => void }) {
+function TransactionsList({
+  onAdd,
+  onEmpty,
+  draft,
+}: {
+  onAdd: () => void;
+  onEmpty: (empty: boolean) => void;
+  draft: Draft | null;
+}) {
   const { t, locale } = useI18n();
   // DAT-01@PoC FR 7, AC1: page, size, sort and search come back with the list; the scroll position once the rows are.
   const [shown, setShown] = useState(false);
@@ -170,6 +235,16 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
   const { state, refreshing, retry, refresh } = useTransactionsPage(view);
   if (state.kind === "ready" && !shown) setShown(true);
   const ready0 = state.kind === "ready" ? state.data : null;
+  const isEmpty =
+    ready0 !== null &&
+    ready0.count === 0 &&
+    view.search === "" &&
+    activeCount(view.filters) === 0 &&
+    !refreshing;
+  useEffect(() => {
+    onEmpty(isEmpty);
+    return () => onEmpty(false);
+  }, [isEmpty, onEmpty]);
 
   // DAT-03@PoC FR 1: the selection; it is cleared when the conditions of the list change (search, filters, sort) —
   // not on another page — and after an action ran.
@@ -220,9 +295,13 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
       }),
     );
   };
-  const columns = useTransactionTableColumns({ withAsset: false, sortable: SORTABLE });
+  const columns = useTransactionTableColumns({
+    withAsset: false,
+    sortable: SORTABLE,
+    compact: openId !== null,
+  });
 
-  // FIN-03@PoC FR 33: a link with `?account=` or `?merchant=` opens the list with that one filter, from page 1 (set
+  // FIN-03@PoC FR 34: a link with `?account=` or `?merchant=` opens the list with that one filter, from page 1 (set
   // while rendering, so no request goes out for the stored view first); the query is then dropped from the address
   // so that «назад» and a reload come back to the list as the user left it.
   const [linked, setLinked] = useState(() => filtersFromHash(window.location.hash));
@@ -253,7 +332,7 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
   const filtered = activeCount(view.filters) > 0;
   // FIN-03@PoC AC19: a space without transactions shows the empty state, without the toolbar.
   if (ready && ready.count === 0 && view.search === "" && !filtered && !refreshing)
-    return <ListEmpty onAdd={onAdd} />;
+    return <ListEmpty onAdd={onAdd} draft={draft !== null} />;
 
   // DAT-03@PoC FR 1, CMP-73: ticked rows, or «усі за фільтром» less the rows unticked by hand.
   const isSelected = (id: string) =>
@@ -380,13 +459,7 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
       >
         {toolbar}
         {!ready ? (
-          <Table
-            caption={t(TRANSACTIONS.label)}
-            columns={columns}
-            rows={[]}
-            state="loading"
-            className="tx-table"
-          />
+          <TransactionsSkeleton rows={view.pageSize} />
         ) : ready.count === 0 ? (
           <NoResults query={view.search} />
         ) : (
@@ -429,8 +502,10 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
               caption={t(TRANSACTIONS.label)}
               className="tx-table"
               columns={columns}
-              rows={ready.rows.map((row) => transactionTableRow(t, locale, row))}
+              rows={ready.rows.map((row) => transactionTableRow(t, locale, row, openId !== null))}
               sort={{ key: view.sort.column, direction: view.sort.direction }}
+              // the page announces every sort, from a heading or the menu, in its own live region
+              announceSort={false}
               onSort={(key) => pickSort(key as TransactionColumn)}
               selection={{
                 selected: new Set(ready.rows.filter((r) => isSelected(r.item.id)).map((r) => r.item.id)),
@@ -472,13 +547,15 @@ function TransactionsList({ onAdd }: { onAdd: () => void }) {
           </>
         )}
       </section>
-      {openId ? <TransactionDetailPanel transactionId={openId} onClose={closePanel} /> : null}
+      {openId ? (
+        <TransactionDetailPanel transactionId={openId} onClose={closePanel} onChanged={refresh} />
+      ) : null}
     </div>
   );
 }
 
 /** The row's name as the list shows it, for the examples of «Що станеться». */
-const nameOf = (row: ListRow) => recordName(row.item, "—");
+const nameOf = (row: ListRow) => shownName(row.item, "—");
 
 /**
  * The totals above the table (FIN-03@PoC FR 13, DAT-01@PoC FR 12): «Надходження», «Списання» and «Різниця» in the
@@ -521,44 +598,8 @@ function Totals({ summary }: { summary: ListSummary }) {
  * FIN-03@PoC FR 21: the last button of the header row, «…» → «Історія імпорту» and (BUD-14@PoC FR 4) «Правила категорій»
  * (S-197; the item shows the number of rules, and is not offered while the function is switched off for the space).
  */
-function MoreMenu() {
-  const t = useT();
-  const count = useRuleCount();
-  const items: MenuItem[] = [
-    {
-      id: "history",
-      label: t("action.importHistory"),
-      icon: "documents",
-      href: hrefFor(childPath("importHistory")),
-    },
-    ...(count === "off"
-      ? []
-      : [
-          {
-            id: "rules",
-            label: count === null ? t("rules.menu.item") : t("rules.menu.itemCount", { count }),
-            icon: "list" as const,
-            href: hrefFor(childPath("rules")),
-          },
-        ]),
-  ];
-  return (
-    <MenuButton
-      menuLabel={t("rules.menu.label")}
-      ariaLabel={t("rules.menu.label")}
-      title={t("rules.menu.label")}
-      placement="down"
-      align="end"
-      className="ws-icon-button"
-      items={items}
-    >
-      <Icon name="more" size={16} inButton />
-    </MenuButton>
-  );
-}
-
 /** FIN-03@PoC AC19: «Транзакцій ще немає» with «Імпортувати виписку» and «Додати вручну». */
-function ListEmpty({ onAdd }: { onAdd: () => void }) {
+function ListEmpty({ onAdd, draft }: { onAdd: () => void; draft: boolean }) {
   const t = useT();
   return (
     <section className="ws-card tx-state" aria-labelledby="tx-empty-title">
@@ -566,11 +607,22 @@ function ListEmpty({ onAdd }: { onAdd: () => void }) {
       <h2 id="tx-empty-title" className="ws-text-heading-3">
         {t("tx.empty.title")}
       </h2>
-      <p className="ws-muted">{t("tx.empty.body")}</p>
-      <div className="app-page-actions">
-        <Button icon="upload" label={t("action.importStatement")} href={hrefFor(IMPORT_WIZARD_PATH)} />
-        <Button label={t("tx.empty.add")} onClick={onAdd} />
-      </div>
+      <p className="ws-muted">{t(draft ? "tx.empty.draftBody" : "tx.empty.body")}</p>
+      {draft ? null : (
+        <>
+          <div className="app-page-actions">
+            {/* One primary action per screen (CMP-01 AC1): «Додати дані з файлів», then «Додати вручну». */}
+            <Button
+              variant="primary"
+              icon="upload"
+              label={t("action.importStatement")}
+              href={hrefFor(IMPORT_WIZARD_PATH)}
+            />
+            <Button label={t("tx.empty.add")} onClick={onAdd} />
+          </div>
+          <p className="ws-muted">{t("tx.empty.formats")}</p>
+        </>
+      )}
     </section>
   );
 }

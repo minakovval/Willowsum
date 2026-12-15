@@ -180,6 +180,10 @@ export interface FieldStateProps {
   /** The text of the empty value; default «Оберіть…». */
   placeholder?: string | undefined;
   className?: string | undefined;
+  /** `cell`: the 32 px control inside a table cell (the «рішення» column of CMP-26), as the buttons beside it. */
+  size?: "default" | "cell" | undefined;
+  /** The label is read, not shown: a select in a table cell, whose column heading says what it chooses. */
+  labelHidden?: boolean | undefined;
 }
 
 export interface FieldIds {
@@ -226,9 +230,13 @@ export function SelectFrame({
     ) : null;
   const describedBy = [note && ids.note, reason && ids.reason].filter(Boolean).join(" ") || undefined;
   return (
-    <div className={["ws-select", className].filter(Boolean).join(" ")}>
+    <div className={["ws-select", className].filter(Boolean).join(" ")} data-size={props.size}>
       {/* While loading there is no control yet: a `for` without its field is an error of the page (#698). */}
-      <label id={ids.label} htmlFor={loading ? undefined : ids.control} className="ws-select-label">
+      <label
+        id={ids.label}
+        htmlFor={loading ? undefined : ids.control}
+        className={props.labelHidden ? "ws-visually-hidden" : "ws-select-label"}
+      >
         {label}
         {required ? (
           <>

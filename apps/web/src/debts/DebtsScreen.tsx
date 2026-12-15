@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useT } from "@willowsum/i18n";
-import { Button, Icon, PageTabs, Skeleton } from "@willowsum/ui";
-import { childPath, DEBTS, rootOf, SECTIONS } from "../routing/routes.ts";
+import { Button, Icon, PageHeaderTemplate, Skeleton } from "@willowsum/ui";
+import { childPath, DEBTS } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { PlanGrid, PlanRegion } from "../planning/PlanGrid.tsx";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
@@ -22,7 +22,7 @@ const PANEL_ID = "debts-panel";
 /**
  * BUD-19@PoC FR 11: the page «Борги» of «Планування» with the tabs «Борги · План погашення · Стратегія · Прогрес»
  * (S-143…S-146). The menu item is always there; without debts the page is one empty state «Боргів не додано»
- * (FR 11, AC10). No «›» in the heading and no link to «Активи › Зобов'язання».
+ * (FR 11, AC10). The heading is «Борги» on every tab, no breadcrumbs (UX-09 №№ 15–17).
  */
 export function DebtsScreen({ tab }: { tab: DebtsTab }) {
   const t = useT();
@@ -30,52 +30,38 @@ export function DebtsScreen({ tab }: { tab: DebtsTab }) {
   const def = TABS.find((x) => x.id === tab)!;
   const title = t(def.label);
   useDocumentTitle(title);
-  const planning = SECTIONS.find((s) => s.id === "planning")!;
   const empty = state.kind === "ready" && state.debts.length === 0;
 
   return (
     <AppLayout sectionId="planning" pageId={DEBTS.id}>
-      <nav className="ws-breadcrumbs" aria-label={t("shell.breadcrumbs")}>
-        <ol>
-          <li>
-            <a href={hrefFor(rootOf(planning).path)}>{t(planning.label)}</a>
-          </li>
-          {tab === "list" ? (
-            <li aria-current="page">{t(DEBTS.label)}</li>
-          ) : (
-            <>
-              <li>
-                <a href={hrefFor(DEBTS.path)}>{t(DEBTS.label)}</a>
-              </li>
-              <li aria-current="page">{title}</li>
-            </>
-          )}
-        </ol>
-      </nav>
-      <div className="debts-head">
-        <h1>{title}</h1>
-        {state.kind !== "off" ? (
-          <p className="ws-muted">{t(empty ? "debts.subtitle.empty" : def.subtitle)}</p>
-        ) : null}
-      </div>
       {state.kind === "off" ? (
         <EmptyState icon="debts" />
-      ) : empty ? (
-        <DebtsEmpty />
       ) : (
-        <PageTabs
-          label={t("debts.tabs")}
-          panelId={PANEL_ID}
-          selected={tab}
-          tabs={TABS.map((x) => ({ id: x.id, label: t(x.label), href: hrefFor(tabPath(x.id)) }))}
+        <PageHeaderTemplate
+          title={t(DEBTS.label)}
+          subtitle={t(empty ? "debts.subtitle.empty" : def.subtitle)}
+          {...(empty
+            ? {}
+            : {
+                tabs: {
+                  label: t("debts.tabs"),
+                  panelId: PANEL_ID,
+                  selected: tab,
+                  items: TABS.map((x) => ({ id: x.id, label: t(x.label), href: hrefFor(tabPath(x.id)) })),
+                },
+              })}
         >
-          {/* GRID-04@PoC: S-143 is one column of 12: the summary, the warning and the table, one under another. */}
-          <PlanGrid page="debts">
-            <PlanRegion name="content" span={12}>
-              <TabContent tab={tab} state={state} retry={retry} refresh={refresh} />
-            </PlanRegion>
-          </PlanGrid>
-        </PageTabs>
+          {empty ? (
+            <DebtsEmpty />
+          ) : (
+            /* GRID-04@PoC: S-143 is one column of 12: the summary, the warning and the table, one under another. */
+            <PlanGrid page="debts">
+              <PlanRegion name="content" span={12}>
+                <TabContent tab={tab} state={state} retry={retry} refresh={refresh} />
+              </PlanRegion>
+            </PlanGrid>
+          )}
+        </PageHeaderTemplate>
       )}
     </AppLayout>
   );

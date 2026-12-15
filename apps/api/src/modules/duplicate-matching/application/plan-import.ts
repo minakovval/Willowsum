@@ -2,6 +2,7 @@ import {
   PlanTooLargeError,
   planBatch,
   planWindow,
+  withDoubts,
   type IncomingRow,
   type KnownTransaction,
   type RowOutcome,
@@ -70,5 +71,6 @@ export async function planImport(
       if (page.length < PLAN_PAGE || !last) break;
       after = { date: last.date, id: last.transactionId };
     }
-  return planBatch({ ...request, existing });
+  // IMP-04@main-flows AC12: the doubtful pairs of the rows written as new transactions, for the decision.
+  return withDoubts(request.accountId, request.rows, existing, planBatch({ ...request, existing }));
 }

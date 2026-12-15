@@ -63,7 +63,7 @@ ACC-08@PoC AC1 (особа-власник Person у `household.persons`; ріш�
   - `seal(householdId, field, text)` → `ws1.…` — AES-256-GCM ключем простору, прив'язано до простору й поля (до 4096 символів);
   - `open(householdId, field, sealed)` → текст; інакше `SpaceKeyError` (`SEALED_VALUE_INVALID`, `SPACE_KEY_MISSING`,
     `SPACE_KEY_DESTROYED`, `SPACE_KEY_ROTATING` — ключ даних простору саме замінюється);
-  - `sealBytes(householdId, purpose, bytes)` / `openBytes(householdId, purpose, sealed)` — байти файлу (≤ 32 МіБ) ключем
+  - `sealBytes(householdId, purpose, bytes)` / `openBytes(householdId, purpose, sealed)` — байти файлу (≤ 256 МіБ) ключем
     простору, AES-256-GCM, прив'язано до простору й призначення `<вид>:<id>` (ARC-06@PoC п. 4; file-storage: `file:<id>`);
     чуже призначення чи простір — `SEALED_VALUE_INVALID`;
   - `rewrapAll()` → `{ rewrapped, provisioned, failed }` — щоденна задача `household.space-keys` (`src/wiring.ts`); нова

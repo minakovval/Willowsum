@@ -31,6 +31,10 @@ import { HeaderChipDemo } from "./pages/HeaderChipDemo.tsx";
 import { DateFieldDemo } from "./pages/DateFieldDemo.tsx";
 import { FieldDemo } from "./pages/FieldDemo.tsx";
 import { FilterBarDemo } from "./pages/FilterBarDemo.tsx";
+import { ChoiceDemo } from "./pages/ChoiceDemo.tsx";
+import { DisclosureDemo } from "./pages/DisclosureDemo.tsx";
+import { LinkDemo } from "./pages/LinkDemo.tsx";
+import { SortHeaderDemo } from "./pages/SortHeaderDemo.tsx";
 import { ListRowDemo } from "./pages/ListRowDemo.tsx";
 import { PaginationDemo } from "./pages/PaginationDemo.tsx";
 import { PeriodPickerDemo } from "./pages/PeriodPickerDemo.tsx";
@@ -205,6 +209,16 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(section("g-states").querySelector('[data-case="state-empty-area"]')).not.toBeNull();
     expect(document.getElementById("g-table")!.textContent).toBe("Таблиця");
     expect(section("g-table").querySelector('[data-case="table-wide"]')).not.toBeNull();
+    expect(document.getElementById("g-table-variants")!.textContent).toBe(
+      "Таблиця: порівняння, рішення, прийняття, питання",
+    );
+    for (const c of ["compare", "decision", "accept", "question", "amount"])
+      expect(section("g-table-variants").querySelector(`[data-case="table-${c}"]`)).not.toBeNull();
+    // IMP-04@main-flows FR 4 (G19 part 2): the comparison of a re-imported table.
+    expect(document.getElementById("g-reimport")!.textContent).toBe(
+      "Повторний імпорт таблиці: порівняння та рішення",
+    );
+    expect(section("g-reimport").querySelector('[data-case="reimport"] table')).not.toBeNull();
     expect(document.getElementById("g-dialog")!.textContent).toBe("Діалог");
     for (const c of ["delete", "form", "word", "error"])
       expect(section("g-dialog").querySelector(`button[data-case="${c}"]`)).not.toBeNull();
@@ -252,6 +266,8 @@ describe("/gallery/tokens (DS-22)", () => {
       ["g-toast", ".gallery-toast"],
       ["g-select", '[data-case="default"]'],
       ["g-button", '[data-case="button-sizes"]'],
+      ["g-link", '[data-case="link-forms"]'],
+      ["g-choice-card", '[data-case="choice-select"]'],
       ["g-header-chip", '[data-case="toggle-chips"]'],
       ["g-pagination", '[data-case="pagination-live"]'],
       ["g-field", '[data-case^="field-"]'],
@@ -421,7 +437,7 @@ describe("/gallery/tokens (DS-22)", () => {
     }
   });
 
-  it("CMP-33@PoC, DS-12@PoC FR 9: «Іконки» shows the PoC set — no asset-type, insurance or investment icons; products end with «Інше»", () => {
+  it("CMP-33@PoC, DS-12@PoC FR 10: «Іконки» shows the PoC set — no asset-type, insurance or investment icons; products end with «Інше»", () => {
     // The set the Icons section lists (POC_ICON_GROUPS, PRODUCT_ICONS) rendered with its captions, not the whole gallery.
     const { container } = render(
       <I18nProvider initialLocale="uk">
@@ -738,6 +754,107 @@ describe("/gallery/tokens (DS-22)", () => {
       "Порівняти з: Середнє за 3 міс.",
       "Вигляд: Повний",
     ]);
+  });
+
+  it("CMP-75@PoC v2 FR 1: the Link section shows four kinds in rest, hover, focus and disabled, the <a> and <button> forms, an external link, running text and a long text", () => {
+    const { container } = renderDemo("g-link", "gallery.link.title", <LinkDemo />);
+    expect(container.querySelector("#g-link")!.textContent).toBe("Посилання");
+    const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
+    for (const kind of ["default", "muted", "icon", "full"]) {
+      const row = at(`link-${kind}`);
+      expect(row.querySelectorAll("button.ws-text-link")).toHaveLength(4);
+      expect(row.querySelectorAll('[data-state="hover"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[data-state="focus"]')).toHaveLength(1);
+      expect(row.querySelectorAll("button:disabled")).toHaveLength(1);
+    }
+    expect(at("link-muted").querySelector(".ws-text-link-muted")).not.toBeNull();
+    expect(at("link-icon").querySelector(".ws-icon")).not.toBeNull();
+    expect(at("link-full").querySelector(".ws-text-link-full")).not.toBeNull();
+    const forms = at("link-forms");
+    expect(within(forms).getByRole("link", { name: "Відкрити кольори" }).tagName).toBe("A");
+    expect(within(forms).getByRole("link", { name: "Зовнішній ресурс" }).getAttribute("rel")).toBe(
+      "noopener noreferrer",
+    );
+    fireEvent.click(within(forms).getByRole("button", { name: "Позначити" }));
+    expect(within(forms).getByRole("status").textContent).toBe("Натискань: 1");
+    expect(at("link-inline").querySelector("a.ws-text-link-inline")).not.toBeNull();
+    expect(within(at("link-long")).getByRole("button").textContent).toContain("бюджету_без_пробілів_у_назві");
+  });
+
+  it("CMP-76@PoC v2 FR 1: the Disclosure section shows row, inline and show-all in collapsed, expanded, hover and focus; a live list, an empty one and a long heading", () => {
+    const { container } = renderDemo("g-disclosure", "gallery.disclosure.title", <DisclosureDemo />);
+    expect(container.querySelector("#g-disclosure")!.textContent).toBe("Розгортання рядка");
+    const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
+    for (const kind of ["row", "inline", "toggle"]) {
+      const row = at(`disclosure-${kind}`);
+      expect(row.querySelectorAll("button.ws-disclosure")).toHaveLength(4);
+      expect(row.querySelectorAll('[aria-expanded="true"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[data-state="hover"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[data-state="focus"]')).toHaveLength(1);
+    }
+    const list = within(at("disclosure-list"));
+    const first = list.getByRole("button", { name: "Продукти" });
+    fireEvent.click(first);
+    expect(first.getAttribute("aria-expanded")).toBe("true");
+    expect(list.getByText("Супермаркет, ринок, доставка.")).toBeTruthy();
+    expect(list.getByRole("button", { name: "Транспорт" }).getAttribute("aria-expanded")).toBe("false");
+    const more = within(at("disclosure-showAll")).getByRole("button", { name: "Показати всі" });
+    fireEvent.click(more);
+    expect(within(at("disclosure-showAll")).getByRole("button", { name: "Менше" })).toBeTruthy();
+    expect((within(at("disclosure-empty")).getByRole("button") as HTMLButtonElement).disabled).toBe(true);
+    expect(within(at("disclosure-long")).getByRole("button").textContent).toContain(
+      "витрат_без_пробілів_у_назві",
+    );
+  });
+
+  it("CMP-78@PoC v2 FR 1: the ChoiceCard section shows two kinds in not chosen, hover, focus, chosen and disabled; a live radiogroup and a live group of actions", () => {
+    const { container } = renderDemo("g-choice-card", "gallery.choice.title", <ChoiceDemo />);
+    expect(container.querySelector("#g-choice-card")!.textContent).toBe("Картка вибору");
+    const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
+    for (const kind of ["card", "number"]) {
+      const row = at(`choice-${kind}`);
+      expect(row.querySelectorAll("button.ws-choice-card")).toHaveLength(5);
+      expect(row.querySelectorAll('[data-state="hover"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[data-state="focus"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[aria-checked="true"]')).toHaveLength(1);
+      expect(row.querySelectorAll('[aria-disabled="true"]')).toHaveLength(1);
+    }
+    const live = within(at("choice-select"));
+    const first = live.getByRole("radio", { name: "Накопичити на авто" });
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(live.getByRole("radio", { name: "Накопичити на ремонт" }).getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    expect(live.getByRole("radio", { name: "Накопичити на відпустку" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+    expect(live.getByRole("status").textContent).toBe("Вибрано: b");
+    const action = within(at("choice-action"));
+    expect(action.queryByRole("radio")).toBeNull();
+    fireEvent.click(action.getByRole("button", { name: "Накопичити на авто" }));
+    expect(action.getByRole("status").textContent).toBe("Натискань: 1");
+    expect(within(at("choice-long")).getByRole("button").textContent).toContain("гір_без_пробілів_у_назві");
+  });
+
+  it("CMP-77@PoC v2 FR 1: the SortHeader section shows inactive, ascending, descending, hover and focus, a long column name and a live table with its polite region", () => {
+    const { container } = renderDemo("g-sort-header", "gallery.sortHeader.title", <SortHeaderDemo />);
+    expect(container.querySelector("#g-sort-header")!.textContent).toBe("Заголовок сортування");
+    const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
+    expect(at("sort-header-inactive").getAttribute("aria-sort")).toBe("none");
+    expect(at("sort-header-asc").getAttribute("aria-sort")).toBe("ascending");
+    expect(at("sort-header-desc").getAttribute("aria-sort")).toBe("descending");
+    expect(at("sort-header-hover").querySelector("button")!.getAttribute("data-state")).toBe("hover");
+    expect(at("sort-header-focus").querySelector("button")!.getAttribute("data-state")).toBe("focus");
+    expect(at("sort-header-long").textContent).toContain("Загальна_сума_витрат_без_пробілів");
+    const live = at("sort-header-live");
+    fireEvent.click(within(live).getByRole("button", { name: "Сума" }));
+    expect(within(live).getByRole("columnheader", { name: "Сума" }).getAttribute("aria-sort")).toBe(
+      "ascending",
+    );
+    expect(container.querySelector('[aria-live="polite"]')!.textContent).toBe(
+      "Відсортовано за: Сума, за зростанням",
+    );
   });
 
   it("CMP-01@PoC gallery: the Button section shows each variant at rest, with an icon, disabled with its reason and loading; sizes, icon-only, a row and a live case", () => {

@@ -222,8 +222,8 @@ export function wipeFieldOpener(opener: FieldOpener): void {
   if (opener?.key instanceof ArrayBuffer && opener.key.byteLength > 0) new Uint8Array(opener.key).fill(0);
 }
 
-/** The largest byte payload one call may seal: a stored file (ARC-06 FR 4) is at most 25 MiB. */
-export const SEAL_BYTES_MAX = 32 * 1024 * 1024;
+/** The largest byte payload one call may seal: a stored file (ARC-06 FR 4, IMP-19@main-flows FR 2) is at most 100 MiB, a statement's parsed rows (`file_parses.rows_sealed`) up to 256 MiB. */
+export const SEAL_BYTES_MAX = 256 * 1024 * 1024;
 const BYTES_VERSION = 1;
 const PURPOSE_RE = /^[a-z][a-z0-9-]{0,30}:[A-Za-z0-9-]{1,64}$/;
 

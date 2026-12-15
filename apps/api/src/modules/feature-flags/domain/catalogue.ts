@@ -219,7 +219,7 @@ export const FLAGS = {
     reviewBy: "2027-02-17",
     requires: "categorization.rules",
     description:
-      "Підказки категорії форми «Нова транзакція» (FIN-03@PoC FR 30, FR 31): категорія за правилом або «як раніше», «Часто для <мерчанта>», «Нещодавні»; маршрут /v1/category-suggestions",
+      "Підказки категорії форми «Нова транзакція» (FIN-03@PoC FR 31, FR 32): категорія за правилом або «як раніше», «Часто для <мерчанта>», «Нещодавні»; маршрут /v1/category-suggestions",
   },
   "recurring.payments": {
     kind: "release",

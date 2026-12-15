@@ -20,6 +20,8 @@ whether the security properties the requirement claims really hold. This review 
   and style, the owner decision and the owner's approval for cloud or production are `review-pr`'s; generic checks
   are CI's: do not re-run req-check, `--views`, `--coverage`, typecheck, lint or formatting, and do not report on
   them.
+- **Critical technical decisions** in the PR body (definition: `pr-pipeline` §2) that touch security (auth, crypto, infrastructure,
+  pipeline, migrations): approve or reject each by name in your review; the author records its id in the `Технічне рішення` line.
 - **Mutation testing of a `sensitive` PR is yours alone** (§4): the `review-pr` session does none.
 - **Light confirmation**: when the PR is `sensitive` only because test titles or comments changed in sensitive
   paths (no logic), confirm that with a diff check instead of a full review: for every sensitive file,

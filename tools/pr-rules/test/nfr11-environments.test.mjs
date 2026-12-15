@@ -128,6 +128,11 @@ test('NFR-11@PoC FR 5, FR 6: no workflow deploys or releases to an environment; 
       assert.equal(found.required, true, `${w} must ask for the owner's approval`);
       continue;
     }
+    // owner-answers-pr.yml (PRC-02, owner decision 2026-12-12) uses one narrow repo token to open a docs PR: only that reason
+    if (path.basename(w) === 'owner-answers-pr.yml') {
+      assert.deepEqual(found.reasons, ['.github/workflows/owner-answers-pr.yml: uses a secret other than GITHUB_TOKEN'], w);
+      continue;
+    }
     assert.deepEqual(found.reasons, [], `${w} acts on the cloud or production`);
   }
   // A change that would deploy asks for the owner's approval on the pull request (AGENTS.md step 7).

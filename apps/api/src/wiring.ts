@@ -33,6 +33,7 @@ import {
   createCategorizationRecovery,
   createCategorizationWorkerQueue,
   createHistoryDerivationCleanup,
+  createSpaceLearningSource,
   createCategoryBulkActions,
   createImportCategoryCarry,
   createRefundCategories,
@@ -330,6 +331,8 @@ export function schedulerDailyTasks(deps: {
   readonly files?: Pick<FileStorage, "store" | "remove" | "link" | "open">;
   /** The erasure log: the spaces of pending «clear all data» requests, whose dead jobs the daily task puts back. */
   readonly erasureLog?: ErasureLog;
+  /** G4 (IMP-16@main-flows FR 3, issue #1653): module accounts' and categories' steps for the import recovery below. */
+  readonly importCleanup?: NonNullable<Parameters<typeof createImportSessionsApplyRecovery>[0]["cleanup"]>;
 }): DailyTask[] {
   const now = deps.now ?? Date.now;
   const maintenance = createIdentityMaintenance({
@@ -517,6 +520,7 @@ export function schedulerDailyTasks(deps: {
         const settled = await createImportSessionsApplyRecovery({
           db: deps.databases.for("import-sessions"),
           transactions: importedTransactionsFor({ databases: deps.databases, audit: deps.audit, now }),
+          ...(deps.importCleanup ? { cleanup: deps.importCleanup } : {}),
           audit: deps.audit,
           households: () => deps.spaces.spaceIds(),
           now,
@@ -674,11 +678,18 @@ export function workerQueues(
         // BUD-21 c: the background derivation of rules reads the confirmed history file's rows (import-sessions).
         importParse
           ? {
-              source: createHistoryDerivationRows({
-                db: databases.for("import-sessions"),
-                keys: importParse.keys,
-                accounts: createAccountDirectory(databases.for("accounts")),
-              }),
+              // BUD-21@main-flows FR 5: the rules learn from the whole space's history, not one file.
+              source: createSpaceLearningSource(
+                createHistoryDerivationRows({
+                  db: databases.for("import-sessions"),
+                  keys: importParse.keys,
+                  accounts: createAccountDirectory(databases.for("accounts")),
+                }),
+                {
+                  db: databases.for("categorization"),
+                  inputs: createTransactionRuleInputs(databases.for("transactions")),
+                },
+              ),
               newId: randomUUID,
               // BUD-21 d: the file's transfer rows take «Переказ» of the space (module categories).
               transfers: createCategoryDirectory({
@@ -749,6 +760,16 @@ export function workerQueues(
                 audit,
                 now: () => systemClock.now(),
               }),
+              // #1802: the wallets an account has now, to make again one the cancelled batch added.
+              accounts: {
+                walletCurrencies: async (householdId, accountId) => {
+                  const account = await createAccountDirectory(databases.for("accounts")).postingAccount(
+                    householdId,
+                    accountId,
+                  );
+                  return account === null ? null : account.subaccounts.map((s) => s.currency);
+                },
+              },
               now: () => systemClock.now(),
               newId: randomUUID,
             }

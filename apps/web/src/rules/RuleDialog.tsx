@@ -11,6 +11,7 @@ import {
   SearchSelect,
   Select,
   type SearchGroup,
+  Link,
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
 import {
@@ -19,6 +20,7 @@ import {
   FIELDS,
   OPERATORS,
   type Condition,
+  type ConditionIn,
   type ConditionField,
   type Matches,
   type Operator,
@@ -51,6 +53,8 @@ interface Row {
 }
 
 const TEXT_MAX = 200;
+/** The server limit of the values of all «одне з» of a rule (RULE_ONE_OF_MAX). */
+const ONE_OF_MAX = 100;
 const TAGS_MAX = 20;
 const TAG_MAX = 60;
 /** How long the count of matching transactions waits after the last change of the conditions. */
@@ -58,7 +62,7 @@ const COUNT_DELAY_MS = 300;
 const FOLD = (s: string) => s.normalize("NFC").trim().toLocaleLowerCase("uk");
 
 /** The row of a stored condition (an account that no longer exists leaves the value empty: the user picks again). */
-function rowOf(c: Condition | null, key: number, refs: Refs, currency: string): Row {
+function rowOf(c: Condition | ConditionIn | null, key: number, refs: Refs, currency: string): Row {
   const base = { key, text: "", amount: null, currency, accountId: "" };
   if (c === null) return { ...base, field: "merchant", operator: "equals" };
   if (c.field === "amount")
@@ -76,14 +80,33 @@ function rowOf(c: Condition | null, key: number, refs: Refs, currency: string): 
       operator: "equals",
       accountId: refs.accounts.some((a) => a.id === c.value) ? c.value : "",
     };
+  if (c.operator === "oneOf")
+    return {
+      ...base,
+      field: c.field,
+      operator: "oneOf",
+      text: ("values" in c && c.values ? c.values : [(c as Condition & { value: string }).value]).join("; "),
+    };
   return { ...base, field: c.field, operator: c.operator, text: c.value };
 }
 
 /** A line the user has finished; the server checks the rest (amount > 0 and its digits, the account of the space). */
-function conditionOf(r: Row): Condition | null {
+function conditionOf(r: Row): ConditionIn | null {
   switch (r.field) {
     case "merchant":
     case "description": {
+      if (r.operator === "oneOf") {
+        // BUD-14@main-flows FR 1: the values of one line, separated by «;» — each once, any case.
+        const seen = new Set<string>();
+        const values = r.text
+          .normalize("NFC")
+          .split(";")
+          .map((v) => v.trim())
+          .filter((v) => v !== "" && !seen.has(FOLD(v)) && !!seen.add(FOLD(v)));
+        return values.length === 0 || values.length > ONE_OF_MAX || values.some((v) => v.length > TEXT_MAX)
+          ? null
+          : { field: r.field, operator: "oneOf", values };
+      }
       const value = r.text.normalize("NFC").trim();
       return value === "" || value.length > TEXT_MAX || /[\r\n]/.test(value)
         ? null
@@ -146,13 +169,13 @@ export function RuleDialog({
    * no box «Застосувати до N наявних транзакцій, що підходять».
    */
   suggestion?: {
-    readonly conditions: readonly Condition[];
+    readonly conditions: readonly ConditionIn[];
     readonly categoryId: string;
     readonly tags: readonly string[];
   };
   onSuggestion?: (body: RuleBody) => void;
   /** A new rule started from a merchant (BUD-14@PoC FR 13): its conditions come filled in; ignored when `rule` is set. */
-  prefill?: readonly Condition[];
+  prefill?: readonly ConditionIn[];
   refs: Refs;
   onClose: () => void;
   onSaved?: (saved: Saved) => void;
@@ -182,7 +205,7 @@ export function RuleDialog({
   const [error, setError] = useState<string | null>(null);
 
   const conditions = rows.map(conditionOf);
-  const complete = conditions.every((c): c is Condition => c !== null);
+  const complete = conditions.every((c): c is ConditionIn => c !== null);
   const tags = tagsOf(tagText);
   const tagsBroken = tags.length > TAGS_MAX || tags.some((x) => [...x].length > TAG_MAX);
   const accounts = accountIds.length > 0 ? accountIds : undefined;
@@ -193,7 +216,7 @@ export function RuleDialog({
     if (draft === "") return;
     let live = true;
     const timer = window.setTimeout(() => {
-      const [list, ids] = JSON.parse(draft) as [Condition[], string[]];
+      const [list, ids] = JSON.parse(draft) as [ConditionIn[], string[]];
       void outcome(
         api.POST("/v1/category-rules/matches", {
           body: { conditions: list, ...(ids.length > 0 ? { accountIds: ids } : {}) },
@@ -243,7 +266,7 @@ export function RuleDialog({
     if (busy || !complete || categoryId === "") return;
     setBusy(true);
     setError(null);
-    const list = conditions as Condition[];
+    const list = conditions as ConditionIn[];
     const body: RuleBody = {
       conditions: list,
       categoryId,
@@ -371,9 +394,9 @@ export function RuleDialog({
                     />
                   ) : (
                     <Field
-                      label={t("rules.value.label")}
+                      label={t(r.operator === "oneOf" ? "rules.value.listLabel" : "rules.value.label")}
                       value={r.text}
-                      maxLength={TEXT_MAX}
+                      maxLength={r.operator === "oneOf" ? undefined : TEXT_MAX}
                       onChange={(text) => patchRow(r.key, { text })}
                     />
                   )}
@@ -388,14 +411,13 @@ export function RuleDialog({
                 </div>
               ))}
               <div className="rules-cond-foot">
-                <button
-                  type="button"
+                <Link
                   className="rules-link"
                   disabled={rows.length >= 10}
                   onClick={() => setRows((all) => [...all, rowOf(null, next.current++, refs, currency)])}
                 >
                   {t("rules.addCondition")}
-                </button>
+                </Link>
                 <span className="ws-muted">{t("rules.allMust")}</span>
               </div>
             </fieldset>
@@ -460,9 +482,9 @@ export function RuleDialog({
                       />
                       <span>{counted(t, locale, "rules.apply", matches.count)}</span>
                     </label>
-                    <button type="button" className="rules-link" onClick={() => setListing(true)}>
+                    <Link className="rules-link" onClick={() => setListing(true)}>
                       {t("rules.show")}
-                    </button>
+                    </Link>
                   </div>
                 )
               ) : null}

@@ -52,6 +52,7 @@ import { AmountFitDemo } from "./AmountFitDemo.tsx";
 import { DialogDemo } from "./DialogDemo.tsx";
 import { ButtonDemo } from "./ButtonDemo.tsx";
 import { HeaderChipDemo } from "./HeaderChipDemo.tsx";
+import { KpiTileDemo, PillTabsDemo } from "./KpiPillsDemo.tsx";
 import { PaginationDemo } from "./PaginationDemo.tsx";
 import { DataListDemo } from "./DataListDemo.tsx";
 import { PeriodPickerDemo } from "./PeriodPickerDemo.tsx";
@@ -61,12 +62,17 @@ import { FilterBarDemo } from "./FilterBarDemo.tsx";
 import { ListToolbarDemo, ListToolbarFullDemo } from "./ListToolbarDemo.tsx";
 import { MoreActionsDemo } from "./MoreActionsDemo.tsx";
 import { TemplatesDemo } from "./TemplatesDemo.tsx";
+import { WizardDemo } from "./WizardDemo.tsx";
 import { SelectionBarDemo } from "./SelectionBarDemo.tsx";
 import { DateFieldDemo } from "./DateFieldDemo.tsx";
 import { PopoverDemo } from "./PopoverDemo.tsx";
 import { ChartsDemo } from "./ChartsDemo.tsx";
 import { BudgetChartDemo } from "./BudgetChartDemo.tsx";
 import { ViewSwitchDemo } from "./ViewSwitchDemo.tsx";
+import { ChoiceDemo } from "./ChoiceDemo.tsx";
+import { DisclosureDemo } from "./DisclosureDemo.tsx";
+import { LinkDemo } from "./LinkDemo.tsx";
+import { SortHeaderDemo } from "./SortHeaderDemo.tsx";
 import { ProgressDemo } from "./ProgressDemo.tsx";
 import { StatusDemo } from "./StatusDemo.tsx";
 import { SelectDemo } from "./SelectDemo.tsx";
@@ -80,6 +86,8 @@ import { BannerDemo } from "./BannerDemo.tsx";
 import { TransactionRowDemo } from "./TransactionRowDemo.tsx";
 import { TransactionDemo } from "./TransactionDemo.tsx";
 import { TableDemo } from "./TableDemo.tsx";
+import { ReimportDemo } from "./ReimportDemo.tsx";
+import { TableVariantsDemo } from "./TableVariantsDemo.tsx";
 import { TabsDemo } from "./TabsDemo.tsx";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 
@@ -526,6 +534,14 @@ export function GalleryTokensPage() {
         <TableDemo />
       </Section>
 
+      <Section id="g-table-variants" component="CMP-26" title={t("gallery.tableVariants.title")}>
+        <TableVariantsDemo />
+      </Section>
+
+      <Section id="g-reimport" component="CMP-26" title={t("gallery.reimport.title")}>
+        <ReimportDemo />
+      </Section>
+
       <Section id="g-card" component="CMP-53" title={t("gallery.card.title")}>
         <CardDemo />
       </Section>
@@ -593,6 +609,22 @@ export function GalleryTokensPage() {
         <ButtonDemo />
       </Section>
 
+      <Section id="g-link" component="CMP-75" title={t("gallery.link.title")}>
+        <LinkDemo />
+      </Section>
+
+      <Section id="g-choice-card" component="CMP-78" title={t("gallery.choice.title")}>
+        <ChoiceDemo />
+      </Section>
+
+      <Section id="g-disclosure" component="CMP-76" title={t("gallery.disclosure.title")}>
+        <DisclosureDemo />
+      </Section>
+
+      <Section id="g-sort-header" component="CMP-77" title={t("gallery.sortHeader.title")}>
+        <SortHeaderDemo />
+      </Section>
+
       <Section id="g-pagination" component="CMP-13" title={t("gallery.pagination.title")}>
         <PaginationDemo />
       </Section>
@@ -632,6 +664,10 @@ export function GalleryTokensPage() {
 
       <Section id="g-templates" component="CMP-10" title={t("gallery.templates.title")}>
         <TemplatesDemo />
+      </Section>
+
+      <Section id="g-wizard" component="CMP-14 DS-14" title={t("gallery.wizard.title")}>
+        <WizardDemo />
       </Section>
 
       <Section id="g-selection-bar" component="CMP-73" title={t("gallery.selectionBar.title")}>
@@ -876,6 +912,14 @@ export function GalleryTokensPage() {
 
       <Section id="g-column-picker" component="CMP-63" title={t("gallery.section.columnPicker")}>
         <ColumnPickerDemo />
+      </Section>
+
+      <Section id="g-kpi-tile" component="CMP-70" title={t("gallery.section.kpiTile")}>
+        <KpiTileDemo />
+      </Section>
+
+      <Section id="g-pill-tabs" component="CMP-65" title={t("gallery.section.pillTabs")}>
+        <PillTabsDemo />
       </Section>
 
       <Section id="g-header-chip" component="CMP-10 CMP-64" title={t("gallery.header.title.section")}>

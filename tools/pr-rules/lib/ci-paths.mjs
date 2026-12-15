@@ -21,7 +21,7 @@ export function isDocsOnly(filename) {
 }
 
 /** Changes that run every heavy job: the pipeline itself, this filter, the toolchain and the root manifest. */
-const EVERYTHING = /^(\.github\/|tools\/pr-rules\/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.nvmrc$|\.npmrc$)/;
+export const EVERYTHING = /^(\.github\/|tools\/pr-rules\/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.nvmrc$|\.npmrc$)/;
 
 /**
  * Path prefixes of the narrow jobs; `web` and `api` check the whole workspace and run on any non-docs change. `e2e`
@@ -35,12 +35,14 @@ const NARROW = {
 /**
  * `e2e` (NFR-07@PoC; owner 2026-12-07) does not run for app code: it runs on `main`, hourly and only when app code
  * changed (owner 2026-12-10; .github/workflows/e2e-main.yml, `e2eMainNeeded` below). A PR runs it only when it changes the specs or their harness (this regex), or
- * the pipeline and toolchain (EVERYTHING above, fail closed). Pages assemble several modules, so there is no
- * selection by section.
+ * the pipeline and toolchain (EVERYTHING above, fail closed). Since the owner's decision of 2026-12-12 (option «б») a PR also
+ * runs the specs that its changed interface files affect: that selection needs the checkout, so it is lib/e2e-select.mjs and
+ * the `changes` job takes the union (`jobsToRun(...).e2e || selectE2e(...).run`). This function stays the lower bound the
+ * daily check of main uses for «skipped is acceptable».
  */
 // specs, helpers and playwright.config.ts; the API side of the harness the specs import (e2e-support.ts); the
 // web package manifest, whose `e2e` script is what `pnpm test:e2e` runs (security review #1327).
-const E2E_HARNESS = /^(apps\/web\/e2e\/|apps\/api\/test\/e2e-support\.ts$|apps\/web\/package\.json$)/;
+export const E2E_HARNESS = /^(apps\/web\/e2e\/|apps\/api\/test\/e2e-support\.ts$|apps\/web\/package\.json$)/;
 
 /**
  * «e2e on main» (owner 2026-12-10, option «г»; .github/workflows/e2e-main.yml) runs hourly, and only when app code

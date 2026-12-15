@@ -181,7 +181,7 @@ describe("UX-09@PoC navigation", () => {
     expect(document.querySelector(".ws-nav-bottom, .ws-nav-rail")).toBeNull();
   });
 
-  it("UX-09 AC10: «+ Додати» has only «Транзакція», «Рахунок», «Ціль» with icons; «T» opens the transaction form, «A» opens nothing", () => {
+  it("UX-09@main-flows FR 3, UX-09 AC10: «+ Додати» has only «Транзакція», «Рахунок», «Ціль» with icons; «T» opens the transaction form, «A» opens nothing", () => {
     render(<App />);
     act(() => screen.getByRole("button", { name: "Додати" }).click());
     const menu = screen.getByRole("menu", { name: "Додати" });
@@ -206,30 +206,30 @@ describe("UX-09@PoC navigation", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("UX-09 AC8: «+ Додати → Транзакція» opens the quick-add form with «Імпортувати виписку», which opens the import wizard in focus mode", () => {
+  it("UX-09@main-flows FR 3, FLW-19@main-flows FR 2, UX-09@main-flows AC2, UX-09 AC8: «+ Додати → Транзакція» opens the quick-add form with «Додати дані з файлів», which opens the import wizard in focus mode", () => {
     render(<App />);
     act(() => screen.getByRole("button", { name: "Додати" }).click());
     follow(screen.getByRole("menuitem", { name: "Транзакція" }));
     const form = screen.getByRole("dialog", { name: "Нова транзакція" });
-    follow(within(form).getByRole("link", { name: "Імпортувати виписку" }));
+    follow(within(form).getByRole("link", { name: "Додати дані з файлів" }));
     expect(window.location.hash).toBe("#/import");
-    expect(h1()).toBe("Імпорт виписки");
+    expect(h1()).toBe("Імпорт даних");
     expect(screen.queryByRole("navigation", { name: "Основна навігація" })).toBeNull();
   });
 
-  it("UX-09 AC9 / AC5: «Імпортувати виписку» on «Транзакції» opens the same wizard; «×» goes back by history; focus mode has no navigation", () => {
+  it("UX-09@main-flows FR 2, UX-09@main-flows FR 3, FLW-17@main-flows FR 2, UX-09@main-flows AC3, UX-09 AC9 / AC5: «Додати дані з файлів» on «Транзакції» opens the same wizard; «×» goes back by history; focus mode has no navigation", () => {
     window.location.hash = "#/money/transactions";
     render(<App />);
-    follow(screen.getByRole("link", { name: "Імпортувати виписку" }));
+    follow(screen.getByRole("link", { name: "Додати дані з файлів" }));
     expect(window.location.hash).toBe("#/import");
     expect(screen.queryByRole("navigation", { name: "Основна навігація" })).toBeNull();
-    const back = vi.spyOn(window.history, "back").mockImplementation(() => go("#/money/transactions"));
     act(() => screen.getByRole("button", { name: "Закрити" }).click());
-    expect(back).toHaveBeenCalledTimes(1);
+    go(window.location.hash);
+    expect(window.location.hash).toBe("#/money/transactions");
     expect(h1()).toBe("Транзакції");
   });
 
-  it("UX-09 item 10: «×» on a directly opened wizard (no earlier page) goes to «Гроші › Транзакції»", () => {
+  it("UX-09@main-flows FR 2, UX-09 item 10: «×» on a directly opened wizard (no earlier page) goes to «Гроші › Транзакції»", () => {
     window.location.hash = "#/import";
     render(<App />);
     const back = vi.spyOn(window.history, "back");
@@ -239,7 +239,7 @@ describe("UX-09@PoC navigation", () => {
     expect(window.location.hash).toBe("#/money/transactions");
   });
 
-  it("UX-09 item 2: «Історія імпорту» in the «…» of the «Транзакції» header opens the «Імпорт» page", () => {
+  it("UX-09@main-flows FR 3, UX-09 item 2: «Історія імпорту» in the «…» of the «Транзакції» header opens the «Імпорт» page", () => {
     window.location.hash = "#/money/transactions";
     render(<App />);
     act(() => screen.getByRole("button", { name: "Ще дії" }).click());
@@ -292,7 +292,7 @@ describe("UX-09@PoC navigation", () => {
     expect(new Set(glyphs).size).toBe(glyphs.length);
   });
 
-  it("UX-09 AC15: an unknown address shows «Сторінку не знайдено» with «На Бюджет» to «Планування › Бюджет»", () => {
+  it("UX-09@PoC AC16: an unknown address shows «Сторінку не знайдено» with «На Бюджет» to «Планування › Бюджет»", () => {
     window.location.hash = "#/assets";
     render(<App />);
     expect(h1()).toBe("Сторінку не знайдено");
@@ -301,7 +301,7 @@ describe("UX-09@PoC navigation", () => {
     expect(h1()).toBe("Бюджет");
   });
 
-  it("UX-09 AC16: «Налаштування» opens from the profile menu; there is no «Ще» section", () => {
+  it("UX-09@PoC AC17: «Налаштування» opens from the profile menu; there is no «Ще» section", () => {
     render(<App />);
     act(() =>
       within(nav())

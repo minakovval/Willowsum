@@ -17,6 +17,7 @@ import { STATEMENT_ROWS } from "../src/modules/file-storage/synthetic-files.ts";
 import { createSpaceKeys, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createImportSessionsServices } from "../src/modules/import-sessions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -101,7 +102,12 @@ function upload(
 }
 
 async function newBatch(space: Space, name?: string): Promise<string> {
-  const res = await call(space, "POST", "/v1/import/batches", name ? { name } : {});
+  const res = await createBatchBeside(
+    db.owner,
+    space,
+    () => call(space, "POST", "/v1/import/batches", name ? { name } : {}),
+    new Date(clock.now()),
+  );
   expect(res.statusCode, res.body).toBe(201);
   return res.json().id as string;
 }
@@ -351,7 +357,7 @@ describe("IMP-01@PoC FR 12, EC4: «Видалити»", () => {
 });
 
 describe("IMP-01@PoC FR 20, IMP-19@PoC FR 6: the daily cleanup of unapplied batches", () => {
-  it("IMP-01@PoC AC9, IMP-19@PoC AC2: an open batch, a failed one and a cancelled one 30 days without an action go with their originals; applied, rolled-back and recent ones stay", async () => {
+  it("IMP-01@PoC AC9, IMP-19@PoC AC2, IMP-19@main-flows FR 4: an open batch, a failed one and a cancelled one 30 days without an action go with their originals; applied, rolled-back and recent ones stay", async () => {
     const space = await newSpace();
     const open = await newBatch(space);
     await upload(space, open, [{ name: "a.csv", bytes: STATEMENT }]);

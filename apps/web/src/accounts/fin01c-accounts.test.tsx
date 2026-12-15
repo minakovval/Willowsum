@@ -568,7 +568,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(await screen.findByText("Старий")).toBeTruthy();
     expect(within(rowOf("Старий")).getByText("Закритий")).toBeTruthy();
     // Closed accounts are not «no accounts yet».
-    expect(screen.queryByText("Ще немає рахунків")).toBeNull();
+    expect(screen.queryByText("Рахунків ще немає")).toBeNull();
   });
 
   it("FIN-01@PoC «Стани інтерфейсу»: loading shows the skeleton of the list", () => {
@@ -607,14 +607,27 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(within(card).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
   });
 
-  it("GRID-02@PoC EC1: no accounts — «Ще немає рахунків» with adding by hand or importing", async () => {
+  it("GRID-02@main-flows EC1, UX-09@main-flows FR 3, GRID-02@PoC EC1, GRID-02@main-flows AC1: no accounts — «Рахунків ще немає» with the main action «Додати дані з файлів» that opens the wizard and the second «Додати рахунок вручну»", async () => {
     renderAt("#/money/accounts", api([]).client);
-    const empty = await screen.findByRole("region", { name: "Ще немає рахунків" });
-    expect(plain(empty.textContent)).toContain("Додайте перший вручну або імпортуйте виписку.");
-    expect(within(empty).getByRole("link", { name: "Імпортувати виписку" }).getAttribute("href")).toBe(
+    const empty = await screen.findByRole("region", { name: "Рахунків ще немає" });
+    expect(plain(empty.textContent)).toContain(
+      "Рахунки створяться з файлів — нічого не треба готувати заздалегідь.",
+    );
+    expect(within(empty).getByRole("link", { name: "Додати дані з файлів" }).getAttribute("href")).toBe(
       "#/import",
     );
-    fireEvent.click(within(empty).getByRole("button", { name: "Додати рахунок" }));
+    // CMP-01 AC1: one primary button on the screen, the board's «Додати дані з файлів»; the header pair is not shown.
+    expect(
+      document.querySelectorAll(
+        "main .ws-button-primary, #main .ws-button-primary, [role=main] .ws-button-primary",
+      ),
+    ).toHaveLength(1);
+    expect(within(empty).getByRole("link", { name: "Додати дані з файлів" }).className).toContain(
+      "ws-button-primary",
+    );
+    expect(screen.getAllByRole("link", { name: "Додати дані з файлів" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Додати рахунок" })).toBeNull();
+    fireEvent.click(within(empty).getByRole("button", { name: "Додати рахунок вручну" }));
     expect(await screen.findByRole("dialog", { name: "Додати рахунок" })).toBeTruthy();
   });
 
@@ -644,7 +657,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
 });
 
 describe("FIN-01@PoC S-051 «Додати рахунок»", () => {
-  it("FIN-01@PoC AC16: «Додати рахунок» opens the choice: «Імпортувати виписку» («Рекомендовано») first, then «Додати вручну»; no «Підключити банк» (FLW-17@PoC AC1)", async () => {
+  it("UX-09@main-flows FR 3, FLW-17@main-flows AC1, FIN-01@PoC AC16: «Додати рахунок» opens the choice: «Додати дані з файлів» («Рекомендовано») first, then «Додати вручну»; no «Підключити банк» (FLW-17@PoC AC1)", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
     const opener = screen.getByRole("button", { name: "Додати рахунок" });
@@ -653,7 +666,7 @@ describe("FIN-01@PoC S-051 «Додати рахунок»", () => {
     const dialog = await screen.findByRole("dialog", { name: "Додати рахунок" });
     const ways = within(dialog).getAllByRole("link");
     expect(ways.map((w) => plain(w.textContent))).toEqual([
-      "Імпортувати виписку" +
+      "Додати дані з файлів" +
         "iРекомендовано" +
         "CSV, TSV, XLSX, XLS — рахунок визначиться з файлу, транзакції додадуться разом",
       "Додати вручну" + "Готівка, депозит, кредит або банк — назва, валюта і залишок",
@@ -743,12 +756,12 @@ describe("GRID-02@PoC «Рахунки» page grid", () => {
     expect(screen.queryByText("Підключення")).toBeNull();
   });
 
-  it("GRID-02@PoC FR 14: the page names its main action — «Імпортувати виписку» and «Додати рахунок», no «+ Додати» or «…» in the header", async () => {
+  it("GRID-02@main-flows FR 1, UX-09@main-flows FR 3, GRID-02@PoC FR 14: the page names its main action — «Імпортувати виписку» and «Додати рахунок», no «+ Додати» or «…» in the header", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
     const head = heading().closest(".accounts-head")!;
     const actions = [...head.querySelectorAll("a, button")].map((b) => plain(b.textContent));
-    expect(actions).toEqual(["Імпортувати виписку", "Додати рахунок"]);
+    expect(actions).toEqual(["Додати дані з файлів", "Додати рахунок"]);
     expect(head.querySelector(".ws-button-primary")?.textContent).toBe("Додати рахунок");
   });
 
@@ -780,7 +793,7 @@ describe("GRID-02@PoC «Рахунки» page grid", () => {
     // No «…» (more actions) in the page header: only its two named actions.
     const head = heading().closest(".accounts-head")!;
     const controls = [...head.querySelectorAll("a, button")];
-    expect(controls.map((b) => plain(b.textContent))).toEqual(["Імпортувати виписку", "Додати рахунок"]);
+    expect(controls.map((b) => plain(b.textContent))).toEqual(["Додати дані з файлів", "Додати рахунок"]);
     for (const control of controls) {
       expect(plain(control.textContent)).not.toMatch(/…|\.\.\./);
       expect(control.getAttribute("aria-haspopup")).toBeNull();

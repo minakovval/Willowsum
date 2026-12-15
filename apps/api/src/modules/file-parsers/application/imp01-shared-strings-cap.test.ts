@@ -94,8 +94,8 @@ const strings = (padding: number): Buffer => {
 
 describe("IMP-01@PoC FR 13: the shared strings of an XLSX book have a size cap", () => {
   it("IMP-01@PoC FR 13: the cap is its own, under the unpacked-package bound", () => {
-    expect(READ_LIMITS.sharedStringsBytes).toBe(64 * 1024 * 1024);
-    expect(READ_LIMITS.sharedStringsBytes).toBeLessThan(200 * 1024 * 1024);
+    expect(READ_LIMITS.sharedStringsBytes).toBe(160 * 1024 * 1024);
+    expect(READ_LIMITS.sharedStringsBytes).toBeLessThan(512 * 1024 * 1024);
   });
 
   it("IMP-01@PoC FR 13: a book under the cap is read as before", () => {
@@ -115,7 +115,7 @@ describe("IMP-01@PoC FR 13: the shared strings of an XLSX book have a size cap",
 
   it("IMP-01@PoC FR 13: a part that unpacks past the cap is refused, whatever size it declares", () => {
     const file = book({ xml: strings(READ_LIMITS.sharedStringsBytes), declared: 1024 });
-    expect(file.length).toBeLessThan(1024 * 1024);
+    expect(file.length).toBeLessThan(2 * 1024 * 1024);
     expect(() => excelRows(file)).toThrow(FileTooLargeError);
   }, 20_000);
 

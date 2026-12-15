@@ -188,8 +188,17 @@ export function categoriesOf(path) {
   return COMPILED.filter(([, matches]) => matches(path)).map(([category]) => category);
 }
 
-/** One release term of a tag: `PoC`, `лише MVP`, `PoC–PoC v2` (tools/req-check/lib/source.mjs `parseTag`). */
-const RELEASE = '(?:PoC v2|PoC|MVP|v1|v2)';
+/**
+ * The release keys of docs/plans/releases.md (`main-flows`), as tools/req-check/lib/config.mjs `PLAN_RELEASE_KEYS`; a
+ * test keeps the two equal. Not imported: the daily check loads this file from the base commit on its own.
+ */
+export const PLAN_RELEASE_KEYS = [
+  'poc', 'main-flows', 'cloud', 'accounts', 'import', 'ui-base', 'ds', 'screens', 'budget', 'family', 'web-mobile', 'capital-1', 'capital-2',
+  'capital-3', 'capital-4', 'capital-5', 'analytics', 'beta', 'ocr-ltr', 'ocr-rtl-cjk', 'aggregators', 'billing', 'vault',
+  'mobile-apps',
+];
+/** One release term of a tag: `PoC`, `лише MVP`, `PoC–PoC v2`, `v1-mobile`, `main-flows` (tools/req-check/lib/source.mjs `parseTag`). */
+const RELEASE = `(?:PoC v2|PoC|MVP|v1-mobile|v1|v2|${[...PLAN_RELEASE_KEYS].sort((a, b) => b.length - a.length).join('|')})`;
 /**
  * The «Перевіряється» field line, untagged or with a release tag only. Free text in the brackets would be
  * requirement prose added without the owner decision, so anything else in them is a requirement change.

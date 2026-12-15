@@ -50,6 +50,10 @@
   color: var(--ws-ink);
 }
 
+button.app-quiet-link {
+  text-decoration: none;
+}
+
 /* BUD-19@PoC «Борги» (S-143, S-146): canvas boards PocPlanDebts, PocPlanDebtsEmpty, PocPlanDebtProgress. */
 .debts-head {
   display: grid;
@@ -851,14 +855,7 @@ code {
 }
 
 .auth-link-button {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
   font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-  cursor: pointer;
 }
 
 .auth-link-button[aria-disabled="true"] {
@@ -1607,6 +1604,10 @@ code {
   font-weight: 500;
 }
 
+.gallery-link__narrow {
+  inline-size: calc(var(--ws-space-8) * 5);
+}
+
 .gallery-button__disabled {
   display: flex;
   flex-direction: column;
@@ -1997,23 +1998,10 @@ code {
 }
 
 .tx-link-button {
-  display: inline-flex;
-  align-items: center;
   align-self: flex-start;
-  gap: calc(var(--ws-space-1) * 1.5);
   min-height: var(--ws-touch-target);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ws-link);
-  font: inherit;
   font-weight: 500;
-  cursor: pointer;
-}
-
-.tx-link-button:disabled {
-  color: var(--ws-disabled-ink);
-  cursor: not-allowed;
+  text-decoration: none;
 }
 
 .tx-note {

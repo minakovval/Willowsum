@@ -17,7 +17,7 @@ Scope: UI components (one requirement per component). Source: tab 11 of the Will
 - «Зменшений рух» — системне налаштування користувача; тоді анімації вимикаються або замінюються миттєвою зміною.
 - Тексти інтерфейсу в прикладах — українською; суми — в EUR або UAH у форматі uk-UA «128 450,00 €» (нерозривний пробіл між тисячами, кома перед копійками, символ валюти після числа — DS-04).
 
-**Вимоги вкладки:** CMP-01 Button, CMP-02 Field, CMP-03 Select, CMP-04 Checkbox, CMP-05 Switch, CMP-06 Dropzone, CMP-07 Amount, CMP-08 Delta, CMP-09 GoalProgress, CMP-10 PageHeader, CMP-11 Tabs, CMP-12 Segmented, CMP-13 Pagination, CMP-14 Stepper, CMP-15 Checklist, CMP-16 CommandPalette, CMP-17 Tree, CMP-18 Badge, CMP-19 Banner, CMP-20 Toast, CMP-21 Dialog, CMP-22 Skeleton, CMP-23 EmptyState, CMP-24 ErrorState, CMP-25 Tooltip, CMP-26 Table, CMP-27 ListRow, CMP-28 TransactionRow, CMP-29 NotificationItem, CMP-30 Avatar, CMP-31 Timeline, CMP-32 FilterBar, CMP-33 Icon, CMP-34 AssetPlaceholder, CMP-35 AssetMap, CMP-36 AssetGallery, CMP-37 PhotoGallery, CMP-38 AssetMapWidget, CMP-39 AssetGalleryWidget, CMP-40 SummaryWidget, CMP-41 AssetTypeWidget, CMP-42 LineChart, CMP-43 SmallMultiples, CMP-44 Sparkline, CMP-45 Treemap, CMP-46 InvestmentChart, CMP-47 BarChart, CMP-48 DonutChart, CMP-49 RingProgress, CMP-50 Waterfall, CMP-51 Heatmap, CMP-52 AllocationBar, CMP-53 Card, CMP-54 Widget, CMP-55 BudgetRow, CMP-56 ConnectionCard, CMP-57 PlanCard, CMP-58 ViewSwitch, CMP-59 IconButton, CMP-60 Toolbar, CMP-61 Menu, CMP-62 SortMenu, CMP-63 ColumnPicker, CMP-64 Chip, CMP-65 PillTabs, CMP-66 GroupHeader, CMP-67 FolderCard, CMP-68 MiniMap, CMP-69 AppNavigation, CMP-70 KpiTile, CMP-71 BrandMark, CMP-72 PeriodPicker, CMP-73 SelectionBar, CMP-74 Progress.
+**Вимоги вкладки:** CMP-01 Button, CMP-02 Field, CMP-03 Select, CMP-04 Checkbox, CMP-05 Switch, CMP-06 Dropzone, CMP-07 Amount, CMP-08 Delta, CMP-09 GoalProgress, CMP-10 PageHeader, CMP-11 Tabs, CMP-12 Segmented, CMP-13 Pagination, CMP-14 Stepper, CMP-15 Checklist, CMP-16 CommandPalette, CMP-17 Tree, CMP-18 Badge, CMP-19 Banner, CMP-20 Toast, CMP-21 Dialog, CMP-22 Skeleton, CMP-23 EmptyState, CMP-24 ErrorState, CMP-25 Tooltip, CMP-26 Table, CMP-27 ListRow, CMP-28 TransactionRow, CMP-29 NotificationItem, CMP-30 Avatar, CMP-31 Timeline, CMP-32 FilterBar, CMP-33 Icon, CMP-34 AssetPlaceholder, CMP-35 AssetMap, CMP-36 AssetGallery, CMP-37 PhotoGallery, CMP-38 AssetMapWidget, CMP-39 AssetGalleryWidget, CMP-40 SummaryWidget, CMP-41 AssetTypeWidget, CMP-42 LineChart, CMP-43 SmallMultiples, CMP-44 Sparkline, CMP-45 Treemap, CMP-46 InvestmentChart, CMP-47 BarChart, CMP-48 DonutChart, CMP-49 RingProgress, CMP-50 Waterfall, CMP-51 Heatmap, CMP-52 AllocationBar, CMP-53 Card, CMP-54 Widget, CMP-55 BudgetRow, CMP-56 ConnectionCard, CMP-57 PlanCard, CMP-58 ViewSwitch, CMP-59 IconButton, CMP-60 Toolbar, CMP-61 Menu, CMP-62 SortMenu, CMP-63 ColumnPicker, CMP-64 Chip, CMP-65 PillTabs, CMP-66 GroupHeader, CMP-67 FolderCard, CMP-68 MiniMap, CMP-69 AppNavigation, CMP-70 KpiTile, CMP-71 BrandMark, CMP-72 PeriodPicker, CMP-73 SelectionBar, CMP-74 Progress, CMP-75 Link, CMP-76 Disclosure, CMP-77 SortHeader, CMP-78 ChoiceCard.
 
 <!-- spec-text:end -->
 
@@ -38,7 +38,7 @@ Scope: UI components (one requirement per component). Source: tab 11 of the Will
 | [CMP-11](CMP-11.md) | Tabs — Вкладки | PoC (десктоп від 1280 px, світла тема); PoC v2 (варіант «Вкладки картки» з підкресленням); MVP (вузькі й середні ширини) | M |
 | [CMP-12](CMP-12.md) | Segmented — Сегментований перемикач | PoC (десктоп від 1280 px, світла тема); MVP (вузькі й середні ширини, темна тема) | M |
 | [CMP-13](CMP-13.md) | Pagination — Пагінація | PoC (десктоп від 1280 px, світла тема); MVP (вузькі й середні ширини) | M |
-| [CMP-14](CMP-14.md) | Stepper — Індикатор кроків | PoC (десктоп від 1280 px, світла тема); MVP (вузькі й середні ширини) | M |
+| [CMP-14](CMP-14.md) | Stepper — Індикатор кроків | PoC (десктоп від 1280 px, світла тема); MVP (вузькі й середні ширини); main-flows (повернення на ранній крок, крок, якого може не бути) | M |
 | [CMP-15](CMP-15.md) | Checklist — Список налаштування | MVP | M |
 | [CMP-16](CMP-16.md) | CommandPalette — Командна панель | MVP | S |
 | [CMP-17](CMP-17.md) | Tree — Дерево | MVP | M |
@@ -50,7 +50,7 @@ Scope: UI components (one requirement per component). Source: tab 11 of the Will
 | [CMP-23](CMP-23.md) | EmptyState — Порожній стан | PoC (десктоп від 1280 px; без різновиду з прикладом); MVP (ролі й учасники простору; різновид із прикладом для сторінки «Активи», вузькі ширини); v1 (дія, недоступна за лімітом плану) | M |
 | [CMP-24](CMP-24.md) | ErrorState — Стан помилки | PoC (без «Довідка і підтримка»; десктоп від 1280 px); PoC v2 (кнопка «Довідка і підтримка» з кодом запиту); MVP (вузькі ширини) | M |
 | [CMP-25](CMP-25.md) | Tooltip — Підказка | PoC (десктоп від 1280 px, світла тема); MVP (сенсорні екрани, темна тема, режим «Приховати суми») | M |
-| [CMP-26](CMP-26.md) | Table — Таблиця | PoC (десктоп від 1280 px, світла тема; один вигляд — таблиця); PoC v2 (вигляд карток поруч із таблицею, вибір вигляду для кожного списку); MVP (вузькі й середні ширини, режим «Приховати суми») | M |
+| [CMP-26](CMP-26.md) | Table — Таблиця | PoC (десктоп від 1280 px, світла тема; один вигляд — таблиця); PoC v2 (вигляд карток поруч із таблицею, вибір вигляду для кожного списку); MVP (вузькі й середні ширини, режим «Приховати суми»); main-flows (варіант «порівняння», колонка «рішення», прийняття пропозицій, питання під рядком, поле суми, іконки сортування) | M |
 | [CMP-27](CMP-27.md) | ListRow — Рядок списку | PoC (десктоп від 1280 px, світла тема); MVP (вузькі й середні ширини, режим «Приховати суми») | M |
 | [CMP-28](CMP-28.md) | TransactionRow — Рядок транзакції | PoC (десктоп від 1280 px, світла тема); PoC v2 (позначка «скріпка» для вкладень); MVP (вузькі й середні ширини, режим «Приховати суми») | M |
 | [CMP-29](CMP-29.md) | NotificationItem — Сповіщення в центрі сповіщень | MVP; v1-mobile (push-сповіщення на заблокованому екрані) | M |
@@ -89,13 +89,17 @@ Scope: UI components (one requirement per component). Source: tab 11 of the Will
 | [CMP-62](CMP-62.md) | SortMenu — Меню сортування | PoC (десктоп від 1280 px, світла тема); MVP (вузькі й середні ширини, режим «Приховати суми») | M |
 | [CMP-63](CMP-63.md) | ColumnPicker — Вибір колонок | PoC v2 (десктоп від 1280 px, світла тема); MVP (вузькі й середні ширини, темна тема) | M |
 | [CMP-64](CMP-64.md) | Chip — Чип | PoC (десктоп від 1280 px, світла тема); MVP (вузькі й середні ширини, темна тема, режим «Приховати суми») | M |
-| [CMP-65](CMP-65.md) | PillTabs — Вкладки-пігулки | MVP | M |
+| [CMP-65](CMP-65.md) | PillTabs — Вкладки-пігулки | MVP; main-flows (пігулки-фільтри над таблицями імпорту, без вузьких ширин) | M |
 | [CMP-66](CMP-66.md) | GroupHeader — Заголовок групи активів | MVP | M |
 | [CMP-67](CMP-67.md) | FolderCard — Картка папки | MVP | M |
 | [CMP-68](CMP-68.md) | MiniMap — Міні-мапа | MVP | S |
 | [CMP-69](CMP-69.md) | AppNavigation — Навігація застосунку | PoC (лише розділи «Гроші» і «Планування»; розділу «Ще» немає: «Налаштування» відкриваються з меню профілю, «Імпорт» — зі сторінки «Транзакції» і з «+ Додати»; стартова сторінка і ціль кнопки «На Бюджет» — «Планування → Бюджет»; бічна панель від 1280 px; без Головної, Активів і нижньої панелі); PoC v2 (перемикач простору і «Довідка і підтримка» в меню профілю); ролі й учасники простору і решта — MVP | M |
-| [CMP-70](CMP-70.md) | KpiTile — Плитка показника | MVP; v1 (стан недоступності за планом) | M |
+| [CMP-70](CMP-70.md) | KpiTile — Плитка показника | MVP; v1 (стан недоступності за планом); main-flows (плитка-перемикач і підсумок «Готово» майстра імпорту) | M |
 | [CMP-71](CMP-71.md) | BrandMark — Знак і назва продукту | PoC (десктоп від 1280 px, світла тема); MVP (вузькі й середні ширини, темна тема) | M |
 | [CMP-72](CMP-72.md) | PeriodPicker — Вибір періоду аналітичної таблиці | PoC (десктоп від 1280 px, світла тема, типи «Місяць», «Квартал», «З початку року», «Рік»); MVP (тип «Власний» з вибором дат; ролі й учасники простору; вузькі й середні ширини, режим «Приховати суми») | M |
 | [CMP-73](CMP-73.md) | SelectionBar — Панель вибору | PoC (десктоп від 1280 px, світла тема); MVP (вузькі й середні ширини, темна тема, режим «Приховати суми», ролі) | M |
 | [CMP-74](CMP-74.md) | Progress — Прогрес процесу | PoC (десктоп від 1280 px, світла тема) | M |
+| [CMP-75](CMP-75.md) | Link — Посилання | PoC v2 (десктоп від 1280 px, світла тема) | M |
+| [CMP-76](CMP-76.md) | Disclosure — Розгортання рядка | PoC v2 (десктоп від 1280 px, світла тема) | M |
+| [CMP-77](CMP-77.md) | SortHeader — Заголовок сортування таблиці | PoC v2 (десктоп від 1280 px, світла тема) | M |
+| [CMP-78](CMP-78.md) | ChoiceCard — Картка вибору варіанта | PoC v2 (десктоп від 1280 px, світла тема) | M |

@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { largeStatementCsv } from "@willowsum/synthetic";
 import { mountApi } from "../src/api.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
 import { memoryObjectStorage } from "../src/platform/adapters/object-storage/index.ts";
@@ -26,7 +27,9 @@ import {
   PARSE_FILE_JOB,
   PARSE_FILES_PER_HOUR,
 } from "../src/modules/import-sessions/index.ts";
+import { asViewer, batchesTx } from "../src/modules/import-sessions/adapters/db/store.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
@@ -119,7 +122,9 @@ async function batchWith(
   space: Space,
   parts: readonly { name: string; bytes: Buffer; type?: string }[],
 ): Promise<{ batchId: string; fileIds: string[] }> {
-  const created = await call(space, "POST", "/v1/import/batches", {});
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
   const boundary = `ws-${randomUUID()}`;
@@ -242,7 +247,29 @@ afterAll(async () => {
 });
 
 describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the background", () => {
-  it("IMP-01@PoC FR 5, IMP-19@PoC FR 4, FR 5: the batch is «в обробці» until the worker parsed its files, then «розібрано»; the rows come back in exact decimals", async () => {
+  it("IMP-19@main-flows AC1, AC2: a table of 95 000 rows is accepted, parsed in the background — «в обробці» with the progress until the worker is done, then «розібрано» with every row", async () => {
+    const space = await newSpace();
+    // 95 000 rows of 80 MB and more (AC2): the long descriptions bring the file to its size.
+    const bytes = largeStatementCsv({ rows: 94_999, seed: "imp19-ac1", padding: 850 });
+    expect(bytes.length).toBeGreaterThanOrEqual(80 * 1024 * 1024);
+    const batch = await batchWith(space, [{ name: "velyke.csv", bytes }]);
+    const started = await parse(space, batch.batchId, {
+      files: batch.fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
+    });
+    expect(started.statusCode, started.body).toBe(200);
+    expect(started.json().state).toBe("processing");
+    const pending = (await view(space, batch.batchId)).json();
+    expect(pending.batch.state).toBe("processing");
+    expect(pending.progress).toEqual({ pending: 1, parsed: 0, failed: 0 });
+    await work(space.householdId);
+    const done = (await view(space, batch.batchId)).json();
+    // The batch left «в обробці»; a table with flags is «потребує перегляду», one without — «розібрано».
+    expect(["parsed", "needs-review"]).toContain(done.batch.state);
+    expect(done.progress).toEqual({ pending: 0, parsed: 1, failed: 0 });
+    expect(done.files[0]).toMatchObject({ state: "parsed", refusal: null, rowCount: 94_999 });
+  }, 300_000);
+
+  it("IMP-01@PoC FR 5, IMP-19@PoC FR 4, FR 5, IMP-19@main-flows FR 1, FR 4: the batch is «в обробці» until the worker parsed its files, then «розібрано»; the rows come back in exact decimals", async () => {
     const space = await newSpace();
     const batch = await batchWith(space, [
       { name: "berezen.csv", bytes: CLEAN },
@@ -319,7 +346,7 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
       expect(r.sealed.toString("latin1")).not.toContain("-60.00");
       expect(r.sealed.toString("utf8")).not.toContain("Зарплата");
     }
-    // The readiness of IMP-05 reads the recorded checks: nothing to decide (AC9).
+    // The readiness of IMP-05 reads the recorded checks: nothing to decide (AC8).
     const ready = await call(space, "GET", `/v1/import/batches/${batch.batchId}/readiness`);
     expect(ready.json()).toMatchObject({ ready: true, refusals: [] });
   });
@@ -358,7 +385,7 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     expect((await view(space, batch.batchId)).json().progress).toEqual({ pending: 2, parsed: 0, failed: 0 });
   });
 
-  it("FLW-10@PoC EC2: a file with no transaction row (only its header) — the wizard gets the file's error with its explanation and no batch is made: nothing is applied or written", async () => {
+  it("FLW-10@PoC EC2, FLW-10@main-flows EC1: a file with no transaction row (only its header) — the wizard gets the file's error with its explanation and no batch is made: nothing is applied or written", async () => {
     const space = await newSpace();
     const batch = await batchWith(space, [{ name: "porozhnia.csv", bytes: text(["Дата;Сума;Опис"]) }]);
     expect((await parse(space, batch.batchId)).statusCode).toBe(200);
@@ -870,4 +897,43 @@ describe("IMP-06@PoC FR 4, FR 5, FR 6: the recipe's rules change the rows of a r
     expect(JSON.stringify(rows[0])).toMatch(/implausible/);
     expect(JSON.stringify(rows[1])).not.toMatch(/implausible/);
   });
+});
+
+describe("Security review of #1612 (IMP-19@main-flows FR 2): a list of a batch's parses never carries every file's sealed rows", () => {
+  it("IMP-19@main-flows FR 2: the batch's list of parses (the parse view polled every second, the history page, the batch's end) leaves the sealed rows in the database; one file's read carries only that file's rows, «all» carries each", async () => {
+    const space = await newSpace();
+    const second = text([
+      "Вхідний залишок:;1440.00 EUR",
+      "Дата;Сума;Опис",
+      "02.04.2026;-40.00;Кав'ярня «Вигадана»",
+      "Кінцевий залишок:;1400.00 EUR",
+    ]);
+    const batch = await batchWith(space, [
+      { name: "berezen.csv", bytes: CLEAN },
+      { name: "kviten.csv", bytes: second },
+    ]);
+    const started = await parse(space, batch.batchId, {
+      files: batch.fileIds.map((fileId) => ({ fileId, accountId: space.eur })),
+    });
+    expect(started.statusCode, started.body).toBe(200);
+    await work(space.householdId);
+    const read = (rowsOf?: string) =>
+      db.databases
+        .for("import-sessions")
+        .inHousehold(space.householdId, (q) =>
+          batchesTx(asViewer(q, space.accountId)).parses(batch.batchId, rowsOf),
+        );
+    const listed = await read();
+    expect(listed.map((p) => p.state)).toEqual(["parsed", "parsed"]);
+    expect(listed.map((p) => p.rowsSealed)).toEqual([null, null]);
+    const [first, other] = [batch.fileIds[0]!, batch.fileIds[1]!];
+    const one = await read(first);
+    expect(one.find((p) => p.batchFileId === first)?.rowsSealed?.length).toBeGreaterThan(29);
+    expect(one.find((p) => p.batchFileId === other)?.rowsSealed).toBeNull();
+    const all = await read("all");
+    expect(all.every((p) => (p.rowsSealed?.length ?? 0) > 29)).toBe(true);
+    // The parse view still answers with both files parsed.
+    const done = (await view(space, batch.batchId)).json();
+    expect(done.progress).toEqual({ pending: 0, parsed: 2, failed: 0 });
+  }, 120_000);
 });

@@ -270,25 +270,6 @@
   margin-block-start: var(--ws-space-4);
 }
 
-.goal-template {
-  display: grid;
-  align-content: start;
-  gap: var(--ws-space-1);
-  inline-size: 100%;
-  padding: var(--ws-space-3);
-  border: 1px solid var(--ws-line);
-  border-radius: var(--ws-radius-lg);
-  background: var(--ws-surface-200);
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.goal-template:hover {
-  border-color: var(--ws-brand);
-}
-
 .goal-form-note {
   margin: 0;
 }
@@ -488,11 +469,8 @@
   padding: var(--ws-space-2) var(--ws-space-3);
   border: 0;
   border-block-start: 1px solid var(--ws-line);
-  background: transparent;
-  color: var(--ws-link);
-  font: inherit;
   text-align: center;
-  cursor: pointer;
+  text-decoration: none;
 }
 
 .goal-spend-note {
@@ -608,4 +586,9 @@
 .goal-bar-status {
   font-size: var(--ws-text-body-sm-size);
   line-height: var(--ws-text-body-sm-line);
+}
+
+/* Е-5 rule 5: while the transactions load, the dialog shows the rows it will have inside the frame of the list. */
+.goal-spend-skeleton {
+  padding: var(--ws-space-2) var(--ws-space-3);
 }

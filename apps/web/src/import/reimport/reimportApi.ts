@@ -1,0 +1,78 @@
+import type { ApiClient, operations } from "@willowsum/api-contract";
+import { outcome, type Outcome } from "../../auth/api.ts";
+import type { Json } from "../api.ts";
+
+/**
+ * IMP-04@main-flows FR 3, FR 4 and IMP-18@main-flows FR 1 (G19 part 2): what the screen of the re-import of a table reads
+ * and sends — the server's plan (`POST /v1/import/sheet-comparison`, read only), the merge of the new rows with the
+ * bank's (`POST /v1/import/bank-merge-plan`, read only), the records «У Willowsum» and the one apply
+ * (`POST /v1/import/sheet-decisions`, all or nothing). The screen does no money arithmetic.
+ */
+export type Comparison = Json<operations["planImportSheetComparison"]>;
+export type ComparedRow = Comparison["rows"][number];
+export type MissingRow = Comparison["missing"][number];
+export type Take = NonNullable<ComparedRow["take"]>;
+export type Field = NonNullable<ComparedRow["field"]>;
+export type BooksTransaction = Json<operations["getTransaction"]>;
+
+type DecisionBody = NonNullable<
+  operations["applyImportSheetDecisions"]["requestBody"]
+>["content"]["application/json"];
+export type SheetDecision = DecisionBody["decisions"][number];
+
+export interface Money {
+  readonly amount: string;
+  readonly currency: string;
+}
+
+/** One row of the table as the new file has it; the order and the numbers are the file's. */
+export interface SheetRowInput {
+  readonly row: number;
+  readonly date: string;
+  readonly amount: Money;
+  readonly description: string | null;
+  readonly category: string | null;
+  readonly parts?: readonly { readonly category: string | null; readonly amount: Money }[];
+}
+
+const bodyRows = (rows: readonly SheetRowInput[]) =>
+  rows.map((r) => ({
+    row: r.row,
+    date: r.date,
+    amount: { ...r.amount },
+    description: r.description,
+    category: r.category,
+    ...(r.parts ? { parts: r.parts.map((p) => ({ category: p.category, amount: { ...p.amount } })) } : {}),
+  }));
+
+export const planComparison = (
+  api: ApiClient,
+  accountId: string,
+  rows: readonly SheetRowInput[],
+): Promise<Outcome<Comparison>> =>
+  outcome(api.POST("/v1/import/sheet-comparison", { body: { accountId, rows: bodyRows(rows) } }));
+
+/** The new rows of the table against the bank's: `auto` pairs are «зіллємо з випискою». */
+export const planNewMerge = (
+  api: ApiClient,
+  accountId: string,
+  rows: readonly SheetRowInput[],
+): Promise<Outcome<Json<operations["planImportBankMerge"]>>> =>
+  outcome(
+    api.POST("/v1/import/bank-merge-plan", {
+      body: {
+        accountId,
+        kind: "table",
+        rows: rows.map((r) => ({ row: r.row, date: r.date, amount: { ...r.amount } })),
+      },
+    }),
+  );
+
+export const loadBooksTransaction = (api: ApiClient, id: string): Promise<Outcome<BooksTransaction>> =>
+  outcome(api.GET("/v1/transactions/{transactionId}", { params: { path: { transactionId: id } } }));
+
+export const applyDecisions = (
+  api: ApiClient,
+  decisions: readonly SheetDecision[],
+): Promise<Outcome<Json<operations["applyImportSheetDecisions"]>>> =>
+  outcome(api.POST("/v1/import/sheet-decisions", { body: { decisions: [...decisions] } }));

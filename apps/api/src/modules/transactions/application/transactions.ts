@@ -1,3 +1,4 @@
+import type { ProvenanceRow } from "./provenance.ts";
 import { isCurrencyAcceptedOn, type Money } from "@willowsum/domain-kernel";
 import {
   checkDate,
@@ -51,6 +52,8 @@ export interface DeletedCopy {
 export interface TransactionsTx {
   insert(householdId: string, row: NewStoredTransaction): Promise<StoredTransaction>;
   find(householdId: string, id: string): Promise<StoredTransaction | null>;
+  /** NFR-05@main-flows FR 1: what the row holds of its provenance; null — no such transaction in the space. */
+  provenance(householdId: string, id: string): Promise<ProvenanceRow | null>;
   /** The row, locked until the transaction ends: one change of a transaction at a time. */
   lock(householdId: string, id: string): Promise<StoredTransaction | null>;
   /**
@@ -70,6 +73,8 @@ export interface TransactionsTx {
   duplicatesOf(householdId: string, id: string): Promise<string[]>;
   /** «Не дубль» (FR 12): the pair stored in the order of its ids; false — it was stored already. */
   insertDismissal(householdId: string, firstId: string, secondId: string): Promise<boolean>;
+  /** IMP-04@main-flows AC12: an import stored this pair (in the order of its ids) as doubtful. */
+  hasDoubtful(householdId: string, firstId: string, secondId: string): Promise<boolean>;
   /** IMP-03@PoC FR 12 «Не пара»: the pair stored as (outflow, inflow); false — it was stored already. */
   insertTransferDismissal(householdId: string, outflowId: string, inflowId: string): Promise<boolean>;
   /**
@@ -78,6 +83,17 @@ export interface TransactionsTx {
    * hidden while its pair changes, and two copies are never hidden at once.
    */
   lockDuplicates(householdId: string): Promise<void>;
+  /**
+   * IMP-04@main-flows FR 4 (#1705): the space's lock of table fingerprints until the transaction ends, taken before any
+   * row's lock (and before `lockDuplicates`) by an apply that gives rows a fingerprint, so `fingerprintHeld` and the
+   * write that follows it are one step: two applies at once never give the same fingerprint to two rows.
+   */
+  lockFingerprints(householdId: string): Promise<void>;
+  /**
+   * IMP-04@main-flows FR 4: another row of the space (not `exceptId`) already stands for the table row `fingerprint`
+   * (a row of a rolled-back batch does not).
+   */
+  fingerprintHeld(householdId: string, fingerprint: string, exceptId: string): Promise<boolean>;
   /**
    * FIN-01@PoC EC4, FIN-12@PoC FR 7, FR 8 (wave 2 row 198): the money lock of the accounts `accountIds` (module accounts'
    * `lockAccounts`, the one its closing, «Оновити залишок» and wallet removal take), until the transaction ends. Taken
@@ -128,7 +144,7 @@ export interface TransactionsTx {
   /** DS-03@PoC AC10: the kept row back with the next version; the copy is gone. Under `lockDeleted`. */
   restoreDeleted(householdId: string, id: string): Promise<StoredTransaction>;
   /** BUD-14 FR 8: «Нова транзакція» (`transactions.created`) in the outbox, in this transaction. */
-  publishCreated(householdId: string, transactionId: string): Promise<void>;
+  publishCreated(householdId: string, transactionId: string, fileCategoryId?: string): Promise<void>;
   /**
    * FIN-03 FR 11, FR 17: a manual transaction (`duplicateId`) merged by the user into the bank's (`transactionId`) —
    * `transactions.import-merged` in the outbox, in this transaction; module categorization carries the manual one's

@@ -18,6 +18,8 @@ import {
   createAccountList,
   createAccountsServices,
   createAccountStatements,
+  createFileAccountCreation,
+  createImportedAccountRollback,
   createCreditAccounts,
 } from "./modules/accounts/index.ts";
 import {
@@ -32,6 +34,8 @@ import { createAuditLog } from "./modules/audit/index.ts";
 import {
   createCategoriesServices,
   createCategoryDirectory,
+  createFileCategoryCreation,
+  createImportedCategoryRemoval,
   createHistoryLabels,
   FEE_CATEGORY_KEY,
 } from "./modules/categories/index.ts";
@@ -42,9 +46,13 @@ import {
   createCategorizationServices,
   createRefundCategories,
   createHistoryDerivations,
+  createSpaceLearningRows,
+  createSpaceLearningSource,
   createImportMerchants,
   createTransactionCategories,
 } from "./modules/categorization/index.ts";
+import { createAccountCreationGate, createCategoryCreationGate } from "./account-creation-gate.ts";
+import { createEntitlements } from "./modules/plan-catalog/index.ts";
 import { createFlagRuntimeFor } from "./modules/feature-flags/index.ts";
 import { createDebtPayoffServices, createDebtPlannedExpenses } from "./modules/debt-payoff/index.ts";
 import { isolatedStatementParser } from "./modules/file-parsers/index.ts";
@@ -52,9 +60,11 @@ import { createFileStorage, linkKey } from "./modules/file-storage/index.ts";
 import { createImportRecipesReader, createImportRecipesServices } from "./modules/import-recipes/index.ts";
 import {
   createHistoryDerivationRows,
+  createImportBatchDirectory,
   createImportParsePorts,
   createImportSessionsServices,
   createOriginalService,
+  createImportSessionsCategoryUsage,
 } from "./modules/import-sessions/index.ts";
 import {
   createGoalFlows,
@@ -111,6 +121,7 @@ import {
   createTransactionRuleInputs,
   createTransactionRuleTags,
   createReviewConfirmations,
+  createReviewQueueState,
   createTransactionTexts,
   createImportBatchTransactions,
   createImportCandidates,
@@ -360,11 +371,15 @@ if (identity) {
 }
 
 // BUD-21 c: a confirmed history file's rows (import-sessions) for the derivation of rules (categorization).
-const historyRows = createHistoryDerivationRows({
-  db: databases.for("import-sessions"),
-  keys: createSpaceKeys(databases.for("household"), audit, kms),
-  accounts: createAccountDirectory(databases.for("accounts")),
-});
+// BUD-21@main-flows FR 5: the rules learn from the whole space's history (the transactions «з файлу»), not one file.
+const historyRows = createSpaceLearningSource(
+  createHistoryDerivationRows({
+    db: databases.for("import-sessions"),
+    keys: createSpaceKeys(databases.for("household"), audit, kms),
+    accounts: createAccountDirectory(databases.for("accounts")),
+  }),
+  { db: databases.for("categorization"), inputs: createTransactionRuleInputs(databases.for("transactions")) },
+);
 
 // ARC-03@PoC FR 7, П-27: «сьогодні» of a space in its own time zone (module household) — the one `today(space)` of
 // transactions, recurring, goals, budget, accounts, cashflow and debt-payoff.
@@ -438,6 +453,9 @@ const cardPaymentTransfers = createCardPaymentTransfers({
   paired: refundPairLookup.pairedIds,
   oneSided: oneSidedTransfers,
   candidates: createTransferCandidates(databases.for("transactions")),
+  // IMP-03@main-flows FR 1, FR 2 (G6 part 3): the sides the user's table marked as transfers.
+  tableSides: (householdId, batchId, limit) =>
+    createTransferCandidates(databases.for("transactions")).tableTransferSides(householdId, batchId, limit),
   // IMP-03 FR 15 (#731): whether a card's credit reads as its repayment.
   texts: (householdId, ids) =>
     createTransferCandidates(databases.for("transactions")).pairingTexts(householdId, ids),
@@ -622,6 +640,25 @@ const accountsServices = createAccountsServices({
 // IMP-17 FR 3, FR 4: the applied statement's closing balance against the accounts.
 const accountStatements = createAccountStatements(databases.for("accounts"), accountsServices);
 
+// IMP-16@main-flows FR 3 (G4): «Скасувати імпорт» takes away the accounts and categories the import made — the accounts'
+// own steps and the categories' removal, which asks every module that keeps a category id (as the category's deletion).
+const importedAccounts = createImportedAccountRollback(databases.for("accounts"), accountsServices);
+const importedCategories = createImportedCategoryRemoval({
+  db: databases.for("categories"),
+  audit,
+  newId: randomUUID,
+  usage: [
+    createTransactionCategoryUsage(databases.for("transactions")),
+    createCategorizationCategoryUsage(
+      databases.for("categorization"),
+      createTransactionLookup(databases.for("transactions")),
+    ),
+    createBudgetCategoryUsage(databases.for("budget"), budgetServices),
+    createRecurringCategoryUsage(databases.for("recurring")),
+    createImportSessionsCategoryUsage(databases.for("import-sessions")),
+  ],
+});
+
 const lifecycle = createLifecycle(config.shutdownTimeoutMs);
 // Stop hooks run in reverse order: telemetry is flushed last, after the server and the pools.
 lifecycle.onStop(() => telemetry.shutdown());
@@ -721,9 +758,13 @@ const server = buildServer({
               accountNames: createAccountNames(databases.for("accounts")),
             }),
             // FIN-03 FR 12: «Можливий дубль» pairs from the space's transactions.
-            duplicateMatching: createDuplicateMatchingServices({
-              candidates: createDuplicateCandidates(databases.for("transactions")),
-            }),
+            duplicateMatching: createDuplicateMatchingServices(
+              { candidates: createDuplicateCandidates(databases.for("transactions")) },
+              // IMP-04@main-flows FR 3, FR 5 (G5): the merge with the bank and the re-import of a table read the account.
+              { importCandidates: createImportCandidates(databases.for("transactions")) },
+              // FIN-03@main-flows FR 5: `?batchId=` must be a batch of the space.
+              createImportBatchDirectory(databases.for("import-sessions")),
+            ),
             // FIN-03 FR 5, FR 6: proposals of transfers from the space's transactions at the official rates.
             transferMatching: createTransferMatchingServices({
               paired: refundPairLookup.pairedIds,
@@ -790,6 +831,12 @@ const server = buildServer({
                 ),
                 confirmations: createReviewConfirmations(databases.for("transactions")),
                 newId: randomUUID,
+                // BUD-21@main-flows FR 13: the question of an unsure rule under a row of «До розбору».
+                queue: createReviewQueueState(databases.for("transactions")),
+                learning: createSpaceLearningRows({
+                  db: databases.for("categorization"),
+                  inputs: createTransactionRuleInputs(databases.for("transactions")),
+                }),
               },
               // BUD-21 e: the acceptance of suggestions writes rules — behind `categorization.rules` too.
               flags,
@@ -811,6 +858,7 @@ const server = buildServer({
                 ),
                 createBudgetCategoryUsage(databases.for("budget"), budgetServices),
                 createRecurringCategoryUsage(databases.for("recurring")),
+                createImportSessionsCategoryUsage(databases.for("import-sessions")),
               ],
             }),
             // BUD-02 a: the space's budget over the category tree, the accounts, the period's transactions with their
@@ -863,6 +911,16 @@ const server = buildServer({
                     audit,
                     clock: systemClock,
                     newId: randomUUID,
+                    // IMP-08 FR 8: «Створити рахунок» also needs the space's `accounts.manual` (flag and plan feature).
+                    accountCreation: createAccountCreationGate({
+                      flags,
+                      entitlements: createEntitlements(config.planEntitlements),
+                    }),
+                    // IMP-08 FR 9: «Створити категорію» also needs the space's `categories.tree` (flag and plan feature).
+                    categoryCreation: createCategoryCreationGate({
+                      flags,
+                      entitlements: createEntitlements(config.planEntitlements),
+                    }),
                     // The parse step: the recipes and accounts a request may name, the key of the parsed rows.
                     parse: {
                       recipes: createImportRecipesReader(databases.for("import-recipes")),
@@ -931,6 +989,16 @@ const server = buildServer({
                       }),
                       // BUD-01 FR 7: the batch's card payments from an own account become transfers at once.
                       cardPayments: cardPaymentTransfers,
+                      // IMP-08@main-flows FR 8: «Створити рахунок» makes the account when the batch is applied.
+                      accounts: createFileAccountCreation(databases.for("accounts"), accountsServices),
+                      // IMP-16@main-flows FR 3 (G4): «Скасувати імпорт» — the balances, accounts and categories of the batch.
+                      cleanup: { accounts: importedAccounts, categories: importedCategories },
+                      // IMP-08@main-flows FR 9: «Створити категорію» makes the category (module categories) when the batch is applied.
+                      categories: createFileCategoryCreation({
+                        db: databases.for("categories"),
+                        audit,
+                        newId: randomUUID,
+                      }),
                       // BUD-14@PoC FR 19: the merchant from the description when the file has no counterparty column.
                       merchants: createImportMerchants(createMerchantDirectory(databases.for("merchants"))),
                     },
@@ -1065,6 +1133,14 @@ if (config.role === "scheduler") {
       ...(files ? { files } : {}),
       ...(alertMail ? { alertMail } : {}),
       ...(erasureLogPort ? { erasureLog: erasureLogPort } : {}),
+      // G4, issue #1653: the recovery finishes the balances of an apply and the cleanup of a cancel that crashed.
+      importCleanup: {
+        accounts: {
+          ...createFileAccountCreation(databases.for("accounts"), accountsServices),
+          ...importedAccounts,
+        },
+        categories: importedCategories,
+      },
     }),
   );
   lifecycle.onStop(() => daily.stop());

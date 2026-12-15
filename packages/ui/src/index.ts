@@ -75,6 +75,10 @@ export { Progress } from "./progress/Progress.tsx";
 export type { ProgressProps, ProgressState } from "./progress/Progress.tsx";
 export { PageTabs } from "./tabs/PageTabs.tsx";
 export type { PageTab } from "./tabs/PageTabs.tsx";
+export { PillTabs } from "./tabs/PillTabs.tsx";
+export type { PillTab } from "./tabs/PillTabs.tsx";
+export { KpiTile, KpiTileRow } from "./kpi/KpiTile.tsx";
+export type { KpiTileProps, KpiTileState, KpiRowItem } from "./kpi/KpiTile.tsx";
 export { Tabs } from "./tabs/Tabs.tsx";
 export type { TabItem } from "./tabs/Tabs.tsx";
 export { Select } from "./select/Select.tsx";
@@ -112,12 +116,28 @@ export { ConfirmDialog } from "./dialog/ConfirmDialog.tsx";
 export type { ConfirmDialogProps, ConfirmWord } from "./dialog/ConfirmDialog.tsx";
 export { Stepper } from "./stepper/Stepper.tsx";
 export type { StepperProps, StepperStep, StepState } from "./stepper/Stepper.tsx";
+export { StepMarker } from "./stepper/StepMarker.tsx";
+export type { StepMarkerProps, StepMarkerState } from "./stepper/StepMarker.tsx";
+export { WizardBar } from "./wizard/WizardBar.tsx";
+export type { WizardBarAction, WizardBarProps } from "./wizard/WizardBar.tsx";
+export {
+  buildStepRow,
+  diffStepRow,
+  finishActionStep,
+  finishBlocked,
+  reconcileDecisions,
+} from "./wizard/wizardSteps.ts";
+export type { ReconcileResult, StepRowDiff } from "./wizard/wizardSteps.ts";
+export { DecisionList } from "./decisions/DecisionList.tsx";
+export type { DecisionItem, DecisionListProps } from "./decisions/DecisionList.tsx";
 export { AmountField, Field } from "./field/Field.tsx";
 export { currencyPlaces } from "./field/amount.ts";
 export { DateField } from "./field/DateField.tsx";
 export type { DateChip, DateFieldProps } from "./field/DateField.tsx";
 export type { AmountFieldProps, FieldProps } from "./field/Field.tsx";
 export { amountInPlaces, displayAmount, editAmount, parseAmountInput } from "./field/amount.ts";
+export { Link, isRealHref } from "./link/Link.tsx";
+export type { LinkProps, LinkTone } from "./link/Link.tsx";
 export { Button, ButtonRow, primaryButtonViolations } from "./button/Button.tsx";
 export type { ButtonProps, ButtonSize, ButtonVariant } from "./button/Button.tsx";
 export { Badge } from "./badge/Badge.tsx";
@@ -178,7 +198,7 @@ export type { UsageStatusProps } from "./status/UsageStatus.tsx";
 export { DeviationMark } from "./status/DeviationMark.tsx";
 export type { DeviationMarkProps } from "./status/DeviationMark.tsx";
 export { Table } from "./table/Table.tsx";
-export type { TableColumn, TableProps, TableRow, TableSortDirection } from "./table/Table.tsx";
+export type { TableColumn, TableProps, TableRow, TableSide, TableSortDirection } from "./table/Table.tsx";
 export { BarChart } from "./chart/BarChart.tsx";
 export type { BarCategory, BarChartProps, BarSeries, ChartLine } from "./chart/BarChart.tsx";
 export { PERCENT as CHART_PERCENT } from "./chart/shared.tsx";
@@ -225,6 +245,14 @@ export { CardHeader } from "./templates/CardHeader.tsx";
 export type { CardHeaderProps } from "./templates/CardHeader.tsx";
 export { TableTemplate } from "./templates/TableTemplate.tsx";
 export type { TableTemplateProps } from "./templates/TableTemplate.tsx";
+export { AcceptTemplate } from "./templates/AcceptTemplate.tsx";
+export type { AcceptRow, AcceptTemplateProps } from "./templates/AcceptTemplate.tsx";
+export { SortHeader, SortLiveRegion, nextDirection, useSortAnnouncement } from "./sort-header/SortHeader.tsx";
+export type { SortHeaderProps, SortDirection } from "./sort-header/SortHeader.tsx";
+export { TablePanel } from "./table/TablePanel.tsx";
+export type { TablePanelProps } from "./table/TablePanel.tsx";
+export { RowQuestion } from "./table/RowQuestion.tsx";
+export type { RowQuestionProps } from "./table/RowQuestion.tsx";
 export { ListRowTemplate } from "./templates/ListRowTemplate.tsx";
 export type { ListRowTemplateProps } from "./templates/ListRowTemplate.tsx";
 export { ListPanelTemplate } from "./templates/ListPanelTemplate.tsx";
@@ -251,3 +279,7 @@ export type {
 } from "./datalist/dataListModel.ts";
 export { SavedViewsBar } from "./datalist/SavedViews.tsx";
 export type { SaveResult, SavedViewItem, SavedViewsController } from "./datalist/SavedViews.tsx";
+export { ChoiceCard, ChoiceGroup } from "./choice/ChoiceCard.tsx";
+export type { ChoiceCardProps, ChoiceGroupProps } from "./choice/ChoiceCard.tsx";
+export { Disclosure } from "./disclosure/Disclosure.tsx";
+export type { DisclosureProps, DisclosureVariant } from "./disclosure/Disclosure.tsx";

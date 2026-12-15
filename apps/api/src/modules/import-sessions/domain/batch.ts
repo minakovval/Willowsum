@@ -71,8 +71,8 @@ export function staleBefore(now: Date): Date {
   return new Date(now.getTime() - UNAPPLIED_RETENTION_DAYS * 24 * 60 * 60 * 1000);
 }
 
-/** FR 13: a batch holds up to 50 files and 150 MB of accepted originals together (binary units, as file-storage). */
-export const BATCH_LIMITS = Object.freeze({ files: 50, bytes: 150 * 1024 * 1024 });
+/** FR 13: a batch holds up to 50 files and 600 MB of accepted originals together (binary units, as file-storage). */
+export const BATCH_LIMITS = Object.freeze({ files: 50, bytes: 600 * 1024 * 1024 });
 
 /** The batch's own ceilings (FR 13): the text names the ceiling and advises splitting, never a plan. */
 export const BATCH_REJECTIONS = {
@@ -88,9 +88,41 @@ export const BATCH_REJECTIONS = {
     status: 413,
     ceiling: { name: "batchBytes", limit: BATCH_LIMITS.bytes },
     message: {
-      uk: "Файли партії разом більші за 150 МБ. Розділіть файли, наприклад за періодом, на кілька партій.",
-      en: "The files of a batch are larger than 150 MB together. Split them, for example by period, into several batches.",
+      uk: "Файли партії разом більші за 600 МБ. Розділіть файли, наприклад за періодом, на кілька партій.",
+      en: "The files of a batch are larger than 600 MB together. Split them, for example by period, into several batches.",
     },
   },
 } as const;
 export type BatchRejectionCode = keyof typeof BATCH_REJECTIONS;
+
+/**
+ * IMP-01@main-flows FR 9: the import draft is the space's unapplied, not yet closed statement batch — «завантажено»,
+ * «в обробці», «розібрано», «потребує перегляду» or «не вдалося розібрати». A cancelled one is closed (it waits for its
+ * own deletion), an applied or rolled-back one is history. One draft per space.
+ */
+export const DRAFT_STATES: readonly BatchState[] = [
+  "uploaded",
+  "processing",
+  "parsed",
+  "needs-review",
+  "failed",
+];
+
+export function isDraftState(state: BatchState): boolean {
+  return DRAFT_STATES.includes(state);
+}
+
+/** IMP-01@main-flows FR 9 (ПВ-51): the banner tells the day of the deletion for the last 3 days before it. */
+export const DRAFT_WARNING_DAYS = 3;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The moment the draft is deleted with its originals: 30 days after it was last opened or changed. */
+export function draftDeletionAt(lastActionAt: Date): Date {
+  return new Date(lastActionAt.getTime() + UNAPPLIED_RETENTION_DAYS * DAY_MS);
+}
+
+/** The banner names the deletion day from 3 days before it (inclusive). */
+export function draftWarns(lastActionAt: Date, now: Date): boolean {
+  return now.getTime() >= draftDeletionAt(lastActionAt).getTime() - DRAFT_WARNING_DAYS * DAY_MS;
+}

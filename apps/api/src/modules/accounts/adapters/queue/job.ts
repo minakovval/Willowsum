@@ -27,6 +27,8 @@ const moveSchema = z.discriminatedUnion("op", [
       z.strictObject({ kind: z.literal("correct"), entryId: uuid, amount: decimal }),
       z.strictObject({ kind: z.literal("reverse"), entryId: uuid }),
     ]),
+    /** FIN-01@main-flows FR 2 (П-10): a set opening balance's audit; absent for a merge's. */
+    audit: z.strictObject({ before: z.strictObject({ amount: decimal, date }).nullable() }).optional(),
   }),
   z.strictObject({
     op: z.literal("retransfer"),

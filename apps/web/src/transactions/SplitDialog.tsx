@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Decimal } from "@willowsum/domain-kernel";
 import { formatLocaleOf, formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, DateField, Icon, IconButton } from "@willowsum/ui";
+import { Button, DateField, Icon, IconButton, Link } from "@willowsum/ui";
 import type { Outcome } from "../auth/api.ts";
 import type { Failure } from "../auth/failure.ts";
 import { EXPRESSION_MAX_LENGTH, evaluate } from "./calc.ts";
@@ -299,8 +299,9 @@ export function SplitDialog({
               <p id={`${titleId}-calc`} className="tx-hint">
                 {t("tx.split.calcHint")}
               </p>
-              <button
-                type="button"
+              <Link
+                // eslint-disable-next-line no-restricted-syntax -- «plus» is the icon name, not a plan
+                icon="plus"
                 className="tx-link-button"
                 disabled={rows.length >= PARTS_MAX}
                 onClick={() =>
@@ -310,9 +311,8 @@ export function SplitDialog({
                   ])
                 }
               >
-                <Icon name="plus" size={16} />
                 {t("tx.split.addPart")}
-              </button>
+              </Link>
               <Note done={rest.isZero()}>
                 {rest.isZero() ? (
                   <>

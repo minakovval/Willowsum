@@ -104,6 +104,7 @@ const auditSchema = z.strictObject({
           "count",
           "changed",
           "skippedManual",
+          "skippedFile",
           // BUD-14 FR 18: «без категорії» — the run of all the enabled rules.
           "scope",
           "status",
@@ -119,6 +120,7 @@ const auditSchema = z.strictObject({
           "tagsCreated",
           "runId",
           "rejected",
+          "undone",
         ]),
         before: z.string().max(1000).nullable(),
         after: z.string().max(1000).nullable(),

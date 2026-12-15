@@ -155,6 +155,87 @@ export const synthetic = [
         };
     },
   }),
+  // IMP-08@main-flows FR 8 (G3): the accounts a batch made from a file's data (ids only).
+  defineSyntheticTable({
+    table: "import_sessions.batch_created_accounts",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", i),
+          file_id: key(household.id, "file", 0),
+          account_key: "own",
+          account_id: key(household.id, "created-account", i),
+          created_at: "2026-10-15T10:00:00Z",
+        };
+    },
+  }),
+  // IMP-16@main-flows FR 3 (#1782): the currencies a batch added to existing accounts (ids and codes only).
+  defineSyntheticTable({
+    table: "import_sessions.batch_added_wallets",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", i),
+          account_id: key(household.id, "account", 0),
+          currency: "GBP",
+          created_at: "2026-10-15T10:00:00Z",
+        };
+    },
+  }),
+  // IMP-16@main-flows FR 3 (G4): the opening balance an account had before the batch set it, and the figure the batch left (decimal text).
+  defineSyntheticTable({
+    table: "import_sessions.batch_opening_balances",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", i),
+          account_id: key(household.id, "created-account", i),
+          currency: "UAH",
+          before_figure: "0",
+          after_figure: "1500.00",
+          after_at: "2026-10-15T10:00:00Z",
+          recorded_at: "2026-10-15T10:00:00Z",
+        };
+    },
+  }),
+  // IMP-08@main-flows FR 2, AC22: the wizard step a batch's draft was left on (one row per batch).
+  defineSyntheticTable({
+    table: "import_sessions.batch_draft_steps",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", i),
+          step: "categories",
+          updated_at: "2026-10-15T10:00:00Z",
+        };
+    },
+  }),
+  // IMP-08@main-flows FR 9 (G3 part 3): the categories a batch made from a file's category column (ids and hashed keys only).
+  defineSyntheticTable({
+    table: "import_sessions.batch_created_categories",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", i),
+          file_id: key(household.id, "file", 0),
+          category_key: `${"0".repeat(31)}${(i % 16).toString(16)}`,
+          category_id: key(household.id, "created-category", i),
+          group_id: key(household.id, "created-group", i),
+          group_made: "false",
+          created_at: "2026-10-15T10:00:00Z",
+        };
+    },
+  }),
   // IMP-16 FR 7: rows an applied batch skipped as duplicates of another batch's transactions (ids and the row's key only).
   defineSyntheticTable({
     table: "import_sessions.skipped_rows",

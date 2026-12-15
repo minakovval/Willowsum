@@ -394,6 +394,16 @@ async function auditFields(householdId: string, entity: string, entityId: string
   return rows;
 }
 
+describe("IMP-19@main-flows FR 2: a history file keeps its own 20 000 rows", () => {
+  it("IMP-19@main-flows FR 2: a history file of 20 001 rows is refused as TOO_MANY_ROWS though a statement may have 100 000", async () => {
+    const space = await newSpace();
+    const batchId = await uploaded(space, big(20_001));
+    await work(space.householdId, false);
+    const failed = await viewOf(space, batchId);
+    expect(failed.parse).toMatchObject({ state: "failed", refusal: { code: "TOO_MANY_ROWS" } });
+  }, 120_000);
+});
+
 describe("BUD-21@PoC AC37: the read stopped by an internal error", () => {
   it("BUD-21@PoC AC37: the read's internal error shows «Невдала» at once with «Прочитати ще раз» and «Видалити файл»; the retry reads the file again with its job, and the read ends", async () => {
     const space = await newSpace();

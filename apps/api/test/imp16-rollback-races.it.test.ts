@@ -344,6 +344,7 @@ describe("decision 9 (#674): a category set by hand at the moment of the rollbac
       rolledBack: 1,
       kept: 0,
       transfers: 0,
+      pairs: 0,
       restored: 0,
     });
     const res = await setCategory(s, ids[0]!, category);

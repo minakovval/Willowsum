@@ -1,6 +1,6 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { formatMoney, useI18n, type MessageKey } from "@willowsum/i18n";
-import { Button, Icon, Skeleton, SkeletonShapes, Toast } from "@willowsum/ui";
+import { Button, ChoiceCard, ChoiceGroup, Icon, Skeleton, SkeletonShapes, Toast } from "@willowsum/ui";
 import { AppLayout } from "../pages/AppLayout.tsx";
 import { PlanEmpty } from "./PlanEmpty.tsx";
 import { GOALS } from "../routing/routes.ts";
@@ -49,19 +49,21 @@ function GoalsEmpty({ onPick }: { onPick: (template?: Goal["template"]) => void 
   const { t } = useI18n();
   return (
     <PlanEmpty icon={GOALS.icon} page="goals" wide>
-      <ul className="goal-templates" aria-label={t("planning.goals.new.templates")}>
-        {TEMPLATES.map((x) => (
-          <li key={x}>
-            <button type="button" className="goal-template" onClick={() => onPick(x)}>
-              <span className="goal-row-icon" aria-hidden="true">
-                <Icon name={TEMPLATE_ICON[x]} size={20} />
-              </span>
-              <b>{t(`planning.goals.template.${x}` as MessageKey)}</b>
-              <span className="ws-muted">{t(`planning.goals.new.template.${x}` as MessageKey)}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <ChoiceGroup mode="action" label={t("planning.goals.new.templates")}>
+        <ul className="goal-templates">
+          {TEMPLATES.map((x) => (
+            <li key={x}>
+              <ChoiceCard className="goal-template" onChoose={() => onPick(x)}>
+                <span className="goal-row-icon" aria-hidden="true">
+                  <Icon name={TEMPLATE_ICON[x]} size={20} />
+                </span>
+                <b>{t(`planning.goals.template.${x}` as MessageKey)}</b>
+                <span className="ws-muted">{t(`planning.goals.new.template.${x}` as MessageKey)}</span>
+              </ChoiceCard>
+            </li>
+          ))}
+        </ul>
+      </ChoiceGroup>
       <div className="goal-empty-new">
         <Button variant="primary" label={t("planning.goals.new.open")} onClick={() => onPick()} />
       </div>
@@ -96,6 +98,9 @@ function GoalsPageBody({ today }: { today: string }) {
   // DS-03@PoC FR 9, AC7: «Ціль збережено» after a create or an edit; a new save gives a new key, which replaces it.
   const [saved, setSaved] = useState(0);
   const saySaved = useCallback(() => setSaved((n) => n + 1), []);
+  // UX-09@PoC FR 9 (№ 52): «Переказ додано» lives here, not in the card: the card is replaced while the goal reloads.
+  const [transferred, setTransferred] = useState(0);
+  const sayTransferred = useCallback(() => setTransferred((n) => n + 1), []);
   const data = result.state === "ready" ? result.data : null;
   const goals = data?.goals ?? [];
   const wanted = goalFromHash(hash);
@@ -186,6 +191,7 @@ function GoalsPageBody({ today }: { today: string }) {
                   goals={goals}
                   onChanged={reload}
                   onSaved={saySaved}
+                  onTransferred={sayTransferred}
                   onGone={reload}
                 >
                   <GoalLinks goal={goal} accounts={data.accounts} />
@@ -206,6 +212,14 @@ function GoalsPageBody({ today }: { today: string }) {
           text={t("planning.goals.saved")}
           closeLabel={t("planning.goals.dialog.close")}
           onDismiss={() => setSaved(0)}
+        />
+      ) : null}
+      {transferred > 0 ? (
+        <Toast
+          key={transferred}
+          text={t("planning.goals.transfer.added")}
+          closeLabel={t("planning.goals.dialog.close")}
+          onDismiss={() => setTransferred(0)}
         />
       ) : null}
     </AppLayout>

@@ -49,15 +49,19 @@ const parseSchema = z.strictObject({
   parseId: z.uuid(),
 }) satisfies z.ZodType<ParseJob>;
 
+/** The parse runs in its worker for up to PARSE_LIMITS.timeoutMs (10 min, IMP-19@main-flows FR 2); the lease must outlive it plus the seal and the write. */
+const PARSE_LEASE_MS = 15 * 60 * 1000;
+
 /**
  * The parse of one accepted file of a batch (IMP-01 FR 5; IMP-19 FR 4: in the background). Heavy (ARC-04 FR 5): the
- * worker runs at most its heavy limit of them at a time across all spaces (#624: each parse worker takes up to 512 MiB
- * and 60 s). Retried like any job; a dead one goes back daily (`import-sessions.hand-off-recovery`).
+ * worker runs at most its heavy limit of them at a time across all spaces (each parse worker takes up to 2 GiB and
+ * 10 min, `PARSE_LIMITS`). Retried like any job; a dead one goes back daily (`import-sessions.hand-off-recovery`).
  */
 export const PARSE_FILE_JOB = defineJob({
   name: "import-sessions.parse-file",
   schema: parseSchema,
   heavy: true,
+  leaseMs: PARSE_LEASE_MS,
 });
 
 /** Enqueues the parse in the caller's import-sessions transaction; one job per request and file. */
@@ -73,6 +77,7 @@ export const PARSE_HISTORY_JOB = defineJob({
   name: "import-sessions.parse-history",
   schema: parseSchema,
   heavy: true,
+  leaseMs: PARSE_LEASE_MS,
 });
 
 /** Enqueues the history file's read in the caller's import-sessions transaction; one job per read. */
@@ -107,8 +112,8 @@ const statementSchema = z.strictObject({
 /**
  * IMP-17@PoC FR 3, FR 4: the closing balance of an applied file goes to its account (`direction: "apply"`), and a rollback
  * of the batch gives the adjustment back (`"rollback"`; application/statements.ts). Queued in the transaction of the apply
- * and of the rollback, so none is lost and a rolled-back transaction leaves none; light; retried like any job
- * («postings-pending» fails it on purpose), and a dead one goes back daily (`import-sessions.hand-off-recovery`).
+ * and of the rollback, so none is lost and a rolled-back transaction leaves none; light; retried like any job, but «postings-pending» defers it
+ * (a fixed short delay, no attempt used, bounded in time; `JobDeferred`, #1158), and a dead one goes back daily (`import-sessions.hand-off-recovery`).
  */
 export const STATEMENT_JOB = defineJob({
   name: "import-sessions.statement-balance",

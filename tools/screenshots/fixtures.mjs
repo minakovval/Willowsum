@@ -27,6 +27,9 @@ export const ANSWERS = [
   { method: "GET", path: /^\/v1\/accounts\/summary$/, contract: "/v1/accounts/summary", answer: ok(d.ACCOUNTS_SUMMARY) },
   { method: "GET", path: /^\/v1\/categories$/, contract: "/v1/categories", answer: ok(d.CATEGORIES) },
   { method: "GET", path: /^\/v1\/transactions$/, contract: "/v1/transactions", answer: ok(d.TRANSACTIONS_PAGE) },
+  // E-4 «Деталь транзакції» (S1): the detail of a transaction of the list (its detail has no merchantName, pairAccount, baseAmount).
+  { method: "GET", path: /^\/v1\/transactions\/([^/]+)$/, contract: "/v1/transactions/{transactionId}", answer: ([, id]) => ok(d.transactionDetail(id)) },
+  { method: "GET", path: /^\/v1\/accounts\/([^/]+)$/, contract: "/v1/accounts/{accountId}", answer: ([, id]) => ok(d.accountDetail(id)) },
   { method: "GET", path: /^\/v1\/transaction-review$/, contract: "/v1/transaction-review", answer: ok(d.REVIEW_COUNT) },
   { method: "GET", path: /^\/v1\/budget$/, contract: "/v1/budget", answer: ok(d.BUDGET) },
   { method: "GET", path: /^\/v1\/budget\/periods\/[^/]+$/, contract: "/v1/budget/periods/{period}", answer: ok(d.BUDGET_PERIOD) },

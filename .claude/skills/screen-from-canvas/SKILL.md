@@ -70,7 +70,7 @@ keyboard operation, accessible name and role, «колір не єдина оз�
    but П-15 applies in full). While the screen is not built, each `uk.ts` string is, word for word, the chosen text of the proposal's «Тексти»
    block; `en.ts` translates `uk.ts`. From the build on, `uk.ts` is the source of the screen's texts and the board is
    not updated (owner, 2026-12-10, proposal 5б; `docs/design/ARTIFACTS.md`, «Тексти інтерфейсу»). A text the block lacks:
-   write it yourself per the text rules, put it in `uk.ts` and `en.ts` (no approval mark, no owner approval) and list it
+   write it yourself per the text rules, put it in `uk.ts` and `en.ts` (no approval mark, no owner approval; the owner reads the texts at the final check) and list it
    in the PR body; a text the requirement still holds moves to `uk.ts` (on a difference the approved board's block wins;
    note it in the PR body). No hard-coded string (NFR-09 FR 1;
    `apps/web/src/i18n/noHardcodedStrings.test.ts` and the lint rule check it).
@@ -136,7 +136,7 @@ place of the rule; other skills and the PR template point here.
 Scratchpad files only under a prefix unique to the PR and role (`pr153-ui/`: screenshots, scripts, PR body),
 never a generic name like `body.md`; before PATCHing a PR body from a file, check that it is the one you wrote.
 
-Verify as `implement-requirement` §4. Before every push and every body change:
+Verify as `implement-requirement` §4, including «Screen change: affected e2e specs». Before every push and every body change:
 
 ```
 git fetch origin main

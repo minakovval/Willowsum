@@ -1,3 +1,4 @@
+import { inSpace } from "./space.ts";
 import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
@@ -75,7 +76,7 @@ const params = z.object({ batchId: z.uuid() });
 const runHistory =
   (ctx: ProtectedContext): HistorySpaceTx =>
   (work) =>
-    ctx.inHousehold((q) => work(historyTx(q)));
+    inSpace(ctx, (q) => work(historyTx(q)));
 
 function historyServices(ctx: ProtectedContext) {
   const services = importSessionsServices(ctx);
@@ -986,7 +987,7 @@ export const moveToHistoryFileRoute = defineRoute({
     const { deps, originals, audit, open } = historyServices(ctx);
     const { householdId, userId } = ctx.principal;
     const run: MoveSpaceTx = (work) =>
-      ctx.inHousehold((q) => work({ statement: batchesTx(q), history: historyTx(q) }));
+      inSpace(ctx, (q) => work({ statement: batchesTx(q), history: historyTx(q) }));
     const handed = await uploadRefusal(() =>
       moveToHistoryFile(
         deps,
@@ -1001,7 +1002,7 @@ export const moveToHistoryFileRoute = defineRoute({
     const { batch, statement } = handed.result;
     const view = await historied(() => runHistory(ctx)((tx) => historyViewOf(tx, open, batch.id)));
     const shown = await presentView(ctx, view);
-    const files = await ctx.inHousehold((q) => batchesTx(q).files(statement.id));
+    const files = await inSpace(ctx, (q) => batchesTx(q).files(statement.id));
     return {
       batch: shown.batch,
       parseId: shown.parseId,

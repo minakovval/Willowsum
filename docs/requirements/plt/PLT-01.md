@@ -24,7 +24,7 @@
 - [лише v1-mobile] Розширює: —
 - [лише v1-mobile] Залежить від: ACC-10@MVP, ACC-11@MVP, FIN-01@MVP, FIN-03@MVP
 - [v1] Розширює: PLT-01@v1-mobile
-- [v1] Залежить від: ACC-10@MVP, ACC-11@MVP, BUD-03@v1-mobile, BUD-12@v1, FIN-01@v1, FIN-03@v1, SUB-01@v1, SUB-07@v1
+- [v1] Залежить від: ACC-10@MVP, ACC-11@MVP, BUD-03@v1-mobile, BUD-12@v1-mobile, FIN-01@v1, FIN-03@v1, SUB-01@v1, SUB-07@v1
 - Дизайн: S-280
 - [лише v1-mobile] Спільні правила: П-5, П-6, П-10, П-18, NFR-01, NFR-07, NFR-13
 - [v1] Спільні правила: П-5, П-6, П-10, П-18, П-21, NFR-01, NFR-07, NFR-13

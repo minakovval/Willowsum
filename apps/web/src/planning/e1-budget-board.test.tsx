@@ -170,7 +170,7 @@ describe("Е-1 «Бюджет»: plan grid, limit cell and add row (board № 10
   const budget = css("budget/budget.css");
   const ui = readFileSync(join(here, "../../../../packages/ui/src/styles/components.css"), "utf8");
 
-  it("BUD-17@PoC FR 7 (Е-1 № 13): the rows of the plan grid are 36 px, a number ends 10 px from the column edge, the header row has its own background and uppercase", () => {
+  it("BUD-17@PoC FR 1 (Е-1 № 13, row geometry): the rows of the plan grid are 36 px, a number ends 10 px from the column edge, the header row has its own background and uppercase", () => {
     const cells = rule(plan, ".plan-table td");
     expect(cells).toContain("block-size: calc(var(--ws-space-1) * 9)");
     expect(cells).toContain("padding: calc(var(--ws-space-1) / 2)");

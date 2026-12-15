@@ -14,10 +14,10 @@ rewrites.
 | --- | --- | --- |
 | `/` | `#/` | Opens `/planning/budget` (start page, UX-09@PoC item 5) |
 | `/money`, `/planning` | `#/money` … | Open the section root (`/money/transactions`, `/planning/budget`) |
-| `/money/transactions`, `/money/accounts` | | «Гроші» L2 pages (placeholders); «Транзакції» has «Імпортувати виписку» and «Історія імпорту» |
+| `/money/transactions`, `/money/accounts` | | «Гроші» L2 pages (placeholders); «Транзакції» has «Додати дані з файлів» and «Історія імпорту» |
 | `/planning/budget`, `/planning/goals`, `/planning/recurring`, `/planning/afford`, `/planning/debts` | | «Планування» L2 pages (placeholders) |
 | `/money/transactions/import` | | «Імпорт» (import history), with breadcrumbs |
-| `/money/transactions/new`, `/money/accounts/new`, `/planning/goals/new` | | «+ Додати» targets (placeholders); the transaction one has «Імпортувати виписку» |
+| `/money/transactions/new`, `/money/accounts/new`, `/planning/goals/new` | | «+ Додати» targets (placeholders); the transaction one has «Додати дані з файлів» |
 | `/import` | | Statement import wizard in focus mode (no navigation; «×» goes back by history) |
 | `/settings` | | «Налаштування», from the profile menu |
 | `/signup` | `#/signup` | S-001 «Реєстрація» (focus mode, no navigation) |

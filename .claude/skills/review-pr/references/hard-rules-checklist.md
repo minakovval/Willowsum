@@ -37,6 +37,9 @@ Moved out of `review-pr` SKILL.md without change (owner, 2026-11-13). Read when 
   requires (a CI job name in the job list, a skill's name with its own `description` line in «Skills») needs
   no owner decision, only a note in the body. Confirm from the diff that a claimed mechanical sync changes
   only those list names or entries; anything else needs the owner's decision (blocking otherwise).
+- Screen change: the PR body lists the e2e specs it ran or updated, or says why none apply
+  (`implement-requirement` §4, «Screen change: affected e2e specs»); a spec that still names a changed text,
+  route or element, or an assertion deleted instead of replaced, is blocking.
 - Tests: any skipped, disabled or weakened test; acceptance tests edited to fit the code. «Load», «flake» or
   «timeout under load» is not an explanation of an intermittent failure (owner, 2026-11-13): a skip,
   quarantine or raised timeout without a stated root cause (reproduced, compared with `main`) or a separately

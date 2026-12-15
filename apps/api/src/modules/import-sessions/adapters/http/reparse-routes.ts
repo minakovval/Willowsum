@@ -1,3 +1,4 @@
+import { inSpace } from "./space.ts";
 import { z } from "zod";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
 import { defineRoute, type ProtectedContext } from "../../../../platform/http/route.ts";
@@ -181,7 +182,7 @@ async function reparseOf(
     choice,
     context: {
       deps,
-      run: (work) => ctx.inHousehold((q) => work(batchesTx(q))),
+      run: (work) => inSpace(ctx, (q) => work(batchesTx(q))),
       open: (purpose, sealed) => parse.keys.openBytes(householdId, purpose, sealed),
       ports: parse.reparse,
       householdId,

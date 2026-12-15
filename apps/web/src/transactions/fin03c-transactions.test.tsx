@@ -198,7 +198,7 @@ const table = () => document.querySelector<HTMLElement>(".tx-table")!;
 const loaded = () =>
   waitFor(() => expect(screen.getAllByRole("link", { name: /^Мерчант 3,/ }).length).toBe(1));
 const toolbar = () => screen.getByRole("toolbar", { name: "Керування списком" });
-const headButtons = () => [...table().querySelectorAll<HTMLButtonElement>(".ws-dtable-sort")];
+const headButtons = () => [...table().querySelectorAll<HTMLButtonElement>(".ws-sort-header")];
 const headButton = (name: string) => headButtons().find((b) => b.textContent?.startsWith(name))!;
 /** The heading text without the CMP-26 sort arrow («Дата і час▼» → «Дата і час»). */
 const headText = (el: Element) => el.textContent?.replace(/[▲▼↕]$/, "");
@@ -248,6 +248,41 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(screen.queryByRole("button", { name: /^Сортувати$/ })).toBeNull();
   });
 
+  it("GRID-02@PoC FR 9: the list toolbar has no column picker and no «Картки / Таблиця» switch; a table sorts by its headers only, the toolbar's sort button is hidden but for the card form, and its menu is a keyboard one", async () => {
+    open();
+    await loaded();
+    const bar = toolbar();
+    // One view — the table: no switch of the view and no choice of columns anywhere in the toolbar.
+    const names = within(bar)
+      .getAllByRole("button", { hidden: true })
+      .map((b) => b.getAttribute("aria-label") ?? b.textContent ?? "");
+    expect(names.filter((n) => /колонк|картк|таблиц|вигляд|розкладк/i.test(n))).toEqual([]);
+    expect(within(bar).queryByRole("radio")).toBeNull();
+    expect(within(bar).queryByRole("switch")).toBeNull();
+    // The table sorts by its headers (the sortable ones are buttons).
+    expect(headButtons().length).toBeGreaterThan(0);
+    // The toolbar's sort button shows only in the card form: hidden by default, shown by the narrow container.
+    const dir = dirname(fileURLToPath(import.meta.url));
+    const css = readFileSync(join(dir, "transactions.css"), "utf8").replace(/\s+/g, " ");
+    expect(css).toMatch(/\.tx-sort \{ display: none; \}/);
+    expect(css).toMatch(/@container \(max-width: 519px\) \{ \.tx-sort \{ display: contents; \} \}/);
+    // The menu opens from the keyboard, the arrows move over its items, Escape closes it and returns the focus.
+    const sort = within(bar).getByRole("button", { name: "Сортування", hidden: true });
+    sort.focus();
+    fireEvent.keyDown(sort, { key: "ArrowDown" });
+    const menu = await screen.findByRole("menu", { name: "Сортування" });
+    const items = within(menu).getAllByRole("menuitemcheckbox");
+    expect(items.length).toBeGreaterThan(1);
+    const first = document.activeElement as HTMLElement;
+    expect(menu.contains(first)).toBe(true);
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    expect(document.activeElement).not.toBe(first);
+    expect(menu.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu", { name: "Сортування" })).toBeNull());
+    expect(document.activeElement).toBe(sort);
+  });
+
   it("DAT-01@PoC FR 1: the list of transactions is drawn by the shared CMP-26 Table — one semantic table «Транзакції» in its frame, th scope=col, every cell named by its column for the card form", async () => {
     open();
     await loaded();
@@ -272,7 +307,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(document.querySelector(".ws-tx-row")).toBeNull();
   });
 
-  it("FIN-03@PoC FR 13: a row shows the counterparty with its marks, the category chip («Без категорії» dashed), the account «Поточний ··4417», the date with the time under it and the signed amount on the right", async () => {
+  it("FIN-03@PoC FR 13, FIN-03@main-flows FR 8: a row shows the counterparty with its marks, the category chip («Без категорії» dashed), the account «Поточний ··4417», the date with the time under it and the signed amount on the right", async () => {
     open();
     await loaded();
     const first = screen.getByRole("link", { name: /^Сільпо,/ });
@@ -302,7 +337,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(split.closest("tr")!.textContent).toContain("Кредитна ··9021");
   });
 
-  it("FIN-03@PoC FR 13, FIN-03@PoC AC 23: the column «Тип» before «Сума» has a type for every row: «витрата» for a debit −12,50 €, «дохід» for a credit +1 200,00 €, «переказ» for a side of a transfer (the type the list returns; no extra request)", async () => {
+  it("FIN-03@PoC FR 13, FIN-03@PoC AC 23, FIN-03@main-flows AC15: the column «Тип» before «Сума» has a type for every row: «витрата» for a debit −12,50 €, «дохід» for a credit +1 200,00 €, «переказ» for a side of a transfer (the type the list returns; no extra request)", async () => {
     const rows = [
       tx(3, { counterparty: "Кав’ярня", amount: eur("-12.50") }),
       tx(4, { counterparty: "Зарплата", amount: eur("1200.00"), type: "income" }),
@@ -348,6 +383,10 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(tagOf(/^Зарплата,/).amount).toContain("1 200,00 €");
     const moved = tagOf(/^На накопичення,/);
     expect(moved.tag).toBe("переказ");
+    // FIN-03@main-flows AC15: no badge «переказ» beside the name — the word is the column's alone.
+    const nameCell = moved.row.querySelector<HTMLElement>('td[data-label="Отримувач / платник"]')!;
+    expect(nameCell).toBeTruthy();
+    expect(within(nameCell).queryByText("переказ")).toBeNull();
     // BUD-21 FR 16 (option а): a confirmed one-sided transfer reads «переказ»; a flagged one still counts as usual.
     expect(tagOf(/^Своя картка,/).tag).toBe("переказ");
     expect(tagOf(/^Позначена,/).tag).toBe("витрата");
@@ -375,19 +414,19 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     expect(row.querySelector(".ws-row-money .ws-tx-type:not(.ws-tx-type-card)")).toBeNull();
   });
 
-  it("DAT-01@PoC FR 3: a press on a header sorts by it ascending, the next press descending; the arrow follows", async () => {
+  it("DAT-01@PoC FR 3, FIN-03@PoC FR 13 (sort): «Отримувач / платник» sorts by `shownName` and «Сума» by `baseAmount`; a press on a header sorts by it ascending, the next press descending; the arrow follows", async () => {
     const { lastQuery } = open();
     await loaded();
     act(() => headButton("Отримувач / платник").click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("counterparty"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("shownName"));
     expect(headButton("Отримувач / платник").dataset.sort).toBe("asc");
     expect(spokenSort("Отримувач / платник")).toBe("ascending");
     expect(headButton("Дата і час").dataset.sort).toBe("none");
     act(() => headButton("Отримувач / платник").click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("-counterparty"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("-shownName"));
     expect(headButton("Отримувач / платник").dataset.sort).toBe("desc");
     act(() => headButton("Сума").click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("amount"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("baseAmount"));
   });
 
   it("FIN-03@PoC AC14: 42 transactions, 25 a page — one block right under the table «Рядків на сторінці 25 ˅ · 1–25 з 42 ‹ ›», «‹» unavailable; «›» opens «26–42 з 42» (FLW-19@PoC FR 1)", async () => {
@@ -439,7 +478,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     fireEvent.change(within(toolbar()).getByRole("searchbox"), { target: { value: "Мерчант" } });
     await waitFor(() => expect(lastQuery().get("filter")).toBe("search.has:Мерчант"));
     act(() => headButton("Сума").click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("amount"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("baseAmount"));
     const nav = () => screen.getByRole("navigation", { name: "Сторінки списку" });
     await waitFor(() =>
       expect(
@@ -462,7 +501,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     go("#/money/transactions");
     await waitFor(() => expect(screen.getByRole("link", { name: /^Мерчант 30,/ })).toBeTruthy());
     expect(lastQuery().get("page")).toBe("2");
-    expect(lastQuery().get("sort")).toBe("amount");
+    expect(lastQuery().get("sort")).toBe("baseAmount");
     expect(lastQuery().get("filter")).toBe("search.has:Мерчант");
     expect((within(toolbar()).getByRole("searchbox") as HTMLInputElement).value).toBe("Мерчант");
     expect(headButton("Сума").dataset.sort).toBe("asc");
@@ -493,7 +532,7 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
     const first = open();
     await loaded();
     act(() => headButton("Отримувач / платник").click());
-    await waitFor(() => expect(first.lastQuery().get("sort")).toBe("counterparty"));
+    await waitFor(() => expect(first.lastQuery().get("sort")).toBe("shownName"));
     go("#/money/accounts");
     go("#/money/transactions");
     await waitFor(() => expect(headButton("Отримувач / платник").dataset.sort).toBe("asc"));
@@ -558,26 +597,23 @@ describe("FIN-03@PoC c): the table of «Транзакції» (S-046)", () => {
 });
 
 describe("FIN-03@PoC c): header, tabs and toolbar", () => {
-  it("FIN-03@PoC AC 24: while the list has no parameter menu item the toolbar has no «Параметри» button, and the list parameters are not in the page header «…» (it holds «Історія імпорту» and «Правила категорій» only)", async () => {
+  it("FIN-03@PoC AC 24: while the list has no parameter menu item the toolbar has no «Параметри» button, and the list parameters are not in the page header «…» (it holds «Історія імпорту» and «Шаблони імпорту» only; UX-09 № 32)", async () => {
     open();
     await loaded();
     expect(within(toolbar()).queryByRole("button", { name: "Параметри" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Параметри" })).toBeNull();
-    const header = screen.getByRole("heading", { level: 1 }).parentElement!;
+    const header = screen.getByRole("heading", { level: 1 }).closest("header")!;
     await act(async () => within(header).getByRole("button", { name: "Ще дії" }).click());
     const items = within(screen.getByRole("menu", { name: "Ще дії" })).getAllByRole("menuitem");
-    expect(items.map((i) => i.textContent)).toEqual([
-      "Історія імпорту",
-      expect.stringMatching(/^Правила категорій/),
-    ]);
+    expect(items.map((i) => i.textContent)).toEqual(["Історія імпорту", "Шаблони імпорту"]);
     expect(items.map((i) => i.textContent).join()).not.toMatch(/Параметри|валют/);
   });
 
-  it("FIN-03@PoC FR 21: the header has the secondary «Імпортувати виписку» and the tonal «Нова транзакція» (both an icon and a label), «…» last with «Історія імпорту» and «Правила категорій», no link beside the buttons; under it the tabs «Транзакції» · «До розбору» · «Пари»; no «+ Додати» on the page (FLW-19@PoC FR 1)", async () => {
+  it("GRID-02@main-flows FR 1, FLW-19@main-flows FR 1, UX-09@main-flows FR 3, FIN-03@main-flows FR 7, FIN-03@PoC FR 21: the header has the secondary «Імпортувати виписку» and the tonal «Нова транзакція» (both an icon and a label), «…» last with «Історія імпорту» and «Шаблони імпорту», no link beside the buttons; under it the tabs «Транзакції» · «До розбору» · «Пари» · «Правила»; no «+ Додати» on the page (FLW-19@PoC FR 1)", async () => {
     open();
     await loaded();
-    const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).parentElement!;
-    const imp = within(header).getByRole("link", { name: "Імпортувати виписку" });
+    const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).closest("header")!;
+    const imp = within(header).getByRole("link", { name: "Додати дані з файлів" });
     expect(imp.className).toContain("ws-button");
     expect(imp.className).not.toMatch(/ws-button-(primary|tonal|quiet)/);
     expect(imp.className).toContain("ws-button-with-icon");
@@ -597,16 +633,21 @@ describe("FIN-03@PoC c): header, tabs and toolbar", () => {
       within(screen.getByRole("menu", { name: "Ще дії" }))
         .getAllByRole("menuitem")
         .map((i) => i.textContent),
-    ).toEqual(["Історія імпорту", expect.stringMatching(/^Правила категорій/)]);
+    ).toEqual(["Історія імпорту", "Шаблони імпорту"]);
     const tabs = within(screen.getByRole("tablist", { name: "Розділи транзакцій" })).getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent?.split(" · ")[0])).toEqual(["Транзакції", "До розбору", "Пари"]);
+    expect(tabs.map((tab) => tab.textContent?.split(" · ")[0])).toEqual([
+      "Транзакції",
+      "До розбору",
+      "Пари",
+      "Правила",
+    ]);
     expect(tabs[0]!.getAttribute("aria-selected")).toBe("true");
   });
 
   it("FIN-03@PoC AC22: «Історія імпорту» in «…» opens «Імпорт», not the import wizard", async () => {
     open();
     await loaded();
-    const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).parentElement!;
+    const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).closest("header")!;
     await act(async () => within(header).getByRole("button", { name: "Ще дії" }).click());
     const link = within(screen.getByRole("menu", { name: "Ще дії" })).getByRole("menuitem", {
       name: "Історія імпорту",
@@ -626,7 +667,7 @@ describe("FIN-03@PoC c): header, tabs and toolbar", () => {
       within(tabs)
         .getAllByRole("tab")
         .map((t) => t.textContent),
-    ).toEqual(["Транзакції", "До розбору", "Пари"]);
+    ).toEqual(["Транзакції", "До розбору", "Пари", "Правила"]);
     expect(document.querySelector(".tx-totals")!.textContent).not.toContain("До розбору");
     cleanup();
     const h = handlers(ALL, {
@@ -646,7 +687,7 @@ describe("FIN-03@PoC c): header, tabs and toolbar", () => {
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
-  it("FIN-03@PoC FR 13: one row above the table holds the search «Пошук за мерчантом, описом»; no «Колонки», no «Картки / Таблиця»; the page header has the «…» of «Правила категорій» only (BUD-14@PoC FR 4)", async () => {
+  it("FIN-03@PoC FR 13: one row above the table holds the search «Пошук за мерчантом, описом»; no «Колонки», no «Картки / Таблиця»; the page header has one «…» (BUD-14@PoC FR 4, UX-09 № 32: «Правила» is a tab)", async () => {
     open();
     await loaded();
     const bar = toolbar();
@@ -656,8 +697,7 @@ describe("FIN-03@PoC c): header, tabs and toolbar", () => {
     );
     expect(within(bar).queryByRole("button", { name: "Колонки" })).toBeNull();
     expect(within(bar).queryByRole("radiogroup")).toBeNull();
-    const header = screen.getByRole("heading", { level: 1 }).parentElement!;
-    // BUD-14@PoC FR 4: the «…» of the header holds one item, «Правила категорій» (S-197).
+    const header = screen.getByRole("heading", { level: 1 }).closest("header")!;
     expect(within(header).getAllByRole("button", { name: "Ще дії" })).toHaveLength(1);
   });
 
@@ -706,15 +746,15 @@ describe("FIN-03@PoC c): the totals and the states of the list", () => {
     expect(plain(totals.textContent)).toContain("без 1 запису: немає курсу");
   });
 
-  it("FIN-03@PoC AC19: a space without transactions — «Транзакцій ще немає» with «Імпортувати виписку» and «Додати вручну», which opens «Нова транзакція»", async () => {
+  it("GRID-02@main-flows FR 1, FLW-19@main-flows AC1, FIN-03@main-flows AC1, FIN-03@PoC AC19: a space without transactions — «Транзакцій ще немає» with «Додати дані з файлів» and «Додати вручну», which opens «Нова транзакція»", async () => {
     open(handlers([]));
     const empty = await screen.findByRole("region", { name: "Транзакцій ще немає" });
     expect(
       within(empty)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Імпортувати виписку"]);
-    expect(within(empty).getByRole("link", { name: "Імпортувати виписку" }).getAttribute("href")).toBe(
+    ).toEqual(["Додати дані з файлів"]);
+    expect(within(empty).getByRole("link", { name: "Додати дані з файлів" }).getAttribute("href")).toBe(
       "#/import",
     );
     expect(screen.queryByRole("toolbar")).toBeNull();
@@ -734,6 +774,25 @@ describe("FIN-03@PoC c): the totals and the states of the list", () => {
     await waitFor(() => expect(lastQuery().get("filter")).toBeNull());
     await loaded();
     expect((within(toolbar()).getByRole("searchbox") as HTMLInputElement).value).toBe("");
+  });
+
+  it("CMP-22@PoC, Е-5 rule 5: the skeleton of the list repeats the loaded page — totals strip, table header and the 25 rows of a page under the toolbar, one «Завантаження» announcement, shapes hidden from screen readers", async () => {
+    const h = handlers(ALL, { "GET /v1/transactions": () => new Promise<Reply>(() => undefined) });
+    open(h);
+    const region = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>(".tx-skeleton");
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(region.getAttribute("aria-busy")).toBe("true");
+    expect(within(region).getAllByRole("status")).toHaveLength(1);
+    expect(within(region).getByRole("status").textContent).toBe("Завантаження");
+    expect(region.querySelectorAll(".tx-skeleton-totals .ws-skeleton")).toHaveLength(3);
+    expect(region.querySelector(".tx-skeleton-head")).toBeTruthy();
+    expect(region.querySelectorAll(".ws-skeleton-row")).toHaveLength(25);
+    expect(region.querySelectorAll("[aria-hidden='true']").length).toBeGreaterThanOrEqual(3);
+    // The toolbar stays above it, as on the loaded page.
+    expect(screen.getByRole("toolbar")).toBeTruthy();
   });
 
   it("FIN-03@PoC «Стани інтерфейсу»: loading — skeleton rows under the toolbar, no spinner; an error — «Не вдалося завантажити транзакції», «Спробувати ще раз» and the support code, and the retry loads again and replaces the error with the list without a reload (CMP-24@PoC AC4)", async () => {
@@ -775,7 +834,7 @@ describe("GRID-02@PoC the layout of «Транзакції» on Expanded", () =>
     open();
     await loaded();
     const h1 = screen.getByRole("heading", { level: 1, name: "Транзакції" });
-    const head = h1.closest<HTMLElement>(".app-page-head")!;
+    const head = h1.closest<HTMLElement>("header")!;
     const tabs = screen.getByRole("tablist", { name: "Розділи транзакцій" });
     const list = table().closest<HTMLElement>(".tx-list")!;
     const before = (a: Element, b: Element) =>
@@ -855,7 +914,7 @@ describe("GRID-02@PoC the sort button of «Транзакції» in the card fo
     await loaded();
     act(() => sortButton().click());
     act(() => screen.getByRole("menuitemcheckbox", { name: "Сортувати за: отримувач / платник" }).click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("counterparty"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("shownName"));
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(sortButton());
     expect(headButton("Отримувач / платник").dataset.sort).toBe("asc");
@@ -863,7 +922,7 @@ describe("GRID-02@PoC the sort button of «Транзакції» in the card fo
     const active = screen.getByRole("menuitemcheckbox", { name: "Сортувати за: отримувач / платник" });
     expect(active.getAttribute("aria-checked")).toBe("true");
     act(() => active.click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("-counterparty"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("-shownName"));
   });
 
   it("GRID-02@PoC AC 7: the menu opens from the keyboard, the arrow moves between the options, Esc closes it and the focus returns to the button", async () => {
@@ -904,7 +963,7 @@ describe("GRID-02@PoC the «Гроші» section: root, menu and tabs", () => {
     expect(document.querySelector(".ws-nav-page .ws-nav-badge")).toBeNull();
     const tabs = within(screen.getByRole("tablist", { name: "Розділи транзакцій" })).getAllByRole("tab");
     await waitFor(() =>
-      expect(tabs.map((t) => t.textContent)).toEqual(["Транзакції", "До розбору", "Пари · 2"]),
+      expect(tabs.map((t) => t.textContent)).toEqual(["Транзакції", "До розбору", "Пари · 2", "Правила"]),
     );
   });
 
@@ -940,7 +999,7 @@ describe("UX-09@PoC FR 3: the page tabs of «Гроші → Транзакції
       within(list)
         .getAllByRole("tab")
         .map((t) => t.textContent),
-    ).toEqual(["Транзакції", "До розбору · 5", "Пари · 3"]);
+    ).toEqual(["Транзакції", "До розбору · 5", "Пари · 3", "Правила"]);
     expect(list.className).toBe("ws-page-tabs");
     // The tabs stay inside the section: each goes to a sub-page of «Транзакції» (its own address), never to another section.
     for (const tab of within(list).getAllByRole("tab"))
@@ -972,7 +1031,7 @@ describe("CMP-62@PoC the sort of «Транзакції»: «Сума», «Ві�
       "GET /v1/transactions": (call: Call, url: URL) => {
         const sort = url.searchParams.get("sort") ?? "-date";
         const reply = base(call, url) as Reply & { body: { items: ReturnType<typeof tx>[] } };
-        if (sort.endsWith("amount")) {
+        if (sort.endsWith("baseAmount")) {
           const dir = sort.startsWith("-") ? -1 : 1;
           const value = (r: ReturnType<typeof tx>) => Number(r.amount.amount);
           reply.body.items = ALL.slice()
@@ -1004,10 +1063,10 @@ describe("CMP-62@PoC the sort of «Транзакції»: «Сума», «Ві�
     expect(screen.queryByTestId("sort-dot")).toBeNull();
     act(() => sortButton().click());
     act(() => screen.getByRole("menuitemcheckbox", { name: "Сортувати за: сума" }).click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("amount"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("baseAmount"));
     act(() => sortButton().click());
     act(() => screen.getByRole("menuitemcheckbox", { name: "Сортувати за: сума" }).click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("-amount"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("-baseAmount"));
     await waitFor(() => expect(shownNames()).toEqual(LARGER_FIRST));
     expect(screen.getByTestId("sort-dot")).toBeTruthy();
     expect(screen.getByTestId("sort-announcement").textContent).toBe("Відсортовано за сумою, за спаданням");
@@ -1021,9 +1080,9 @@ describe("CMP-62@PoC the sort of «Транзакції»: «Сума», «Ві�
       act(() => screen.getByRole("menuitemcheckbox", { name: "Сортувати за: сума" }).click());
     };
     await pick();
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("amount"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("baseAmount"));
     await pick();
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("-amount"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("-baseAmount"));
     await waitFor(() => expect(spokenSort("Сума")).toBe("descending"));
     expect(headButton("Сума").dataset.sort).toBe("desc");
     expect(spokenSort("Дата і час")).not.toBe("descending");
@@ -1042,7 +1101,7 @@ describe("CMP-62@PoC the sort of «Транзакції»: «Сума», «Ві�
     await waitFor(() => expect(shownNames()).toHaveLength(25));
     act(() => headButton("Сума").click());
     act(() => headButton("Сума").click());
-    await waitFor(() => expect(lastQuery().get("sort")).toBe("-amount"));
+    await waitFor(() => expect(lastQuery().get("sort")).toBe("-baseAmount"));
   };
 
   it("CMP-62@PoC AC3: the sort the user chose is kept in localStorage and is there the next day, in a new tab session, for the same user", async () => {
@@ -1057,7 +1116,7 @@ describe("CMP-62@PoC the sort of «Транзакції»: «Сума», «Ві�
       sessionStorage.clear();
       vi.setSystemTime(new Date("2026-12-04T09:00:00Z"));
       const next = open(sorting_(SESSION("ada@example.test")));
-      await waitFor(() => expect(next.lastQuery().get("sort")).toBe("-amount"));
+      await waitFor(() => expect(next.lastQuery().get("sort")).toBe("-baseAmount"));
       await waitFor(() => expect(spokenSort("Сума")).toBe("descending"));
       expect(screen.getByTestId("sort-dot")).toBeTruthy();
     } finally {
@@ -1078,7 +1137,7 @@ describe("CMP-62@PoC the sort of «Транзакції»: «Сума», «Ві�
     cleanup();
     sessionStorage.clear();
     const again = open(sorting_(SESSION("ada@example.test")));
-    await waitFor(() => expect(again.lastQuery().get("sort")).toBe("-amount"));
+    await waitFor(() => expect(again.lastQuery().get("sort")).toBe("-baseAmount"));
   });
 
   it("CMP-62@PoC AC3: when localStorage throws, sorting still works for the visit and nothing breaks", async () => {

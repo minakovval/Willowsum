@@ -8,7 +8,7 @@ import { rollbackBatch, rollbackUntil, type RollbackPorts, type StoredRollback }
 const BATCH = "00000000-0000-4000-8000-0000000000b0";
 const ACTOR = "00000000-0000-4000-8000-0000000000c1";
 const APPLIED = new Date("2026-11-20T10:00:00Z");
-const COUNTS = { rolledBack: 3, kept: 1, transfers: 0, restored: 2 };
+const COUNTS = { rolledBack: 3, kept: 1, transfers: 0, restored: 2, pairs: 0 };
 
 function world(options: {
   state?: string;
@@ -122,6 +122,7 @@ describe("IMP-16@PoC FR 1, FR 3, FR 9: the batch's state, once, the audit entry 
       ["rollback.kept", "1"],
       ["rollback.transfers", "0"],
       ["rollback.restored", "2"],
+      ["rollback.pairs", "0"],
     ]);
     expect(w.audit.every((a) => a.actorAccountId === ACTOR)).toBe(true);
     const again = await w.run("keep-changed");

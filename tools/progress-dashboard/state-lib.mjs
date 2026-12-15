@@ -127,40 +127,93 @@ export function releaseMatcher(releases) {
   };
   return { explicit, byWord };
 }
+// «п. 2 і 3», «п. 2, 4», «п. 2–4» → [2, 3] …
+const pointsIn = (t) => [...(t ?? '').matchAll(/\d+(?:\s*[–-]\s*\d+)?/gu)].flatMap(([x]) => {
+  const [a, b] = x.split(/\s*[–-]\s*/u).map(Number); return Array.from({ length: (b || a) - a + 1 }, (_, i) => a + i); });
+// Has the owner answered every point the rows wait for? head: «Питання власнику — п. 2 і 3 (відповіді 2026-12-05 …, у п. 2 і 3) … рядки N чекають»;
+// tail: the rest of the line («B0, тобто п. 2 і 3»). A dated answer that names no points answers them all.
+function answeredAll(head, tail) {
+  const ans = head.match(/\(([^()]*відповід[іь] \d{4}-\d\d-\d\d[^()]*)\)/u)?.[1];
+  if (!ans) return false;
+  const answered = new Set(pointsIn(ans.match(/п\.\s*([\d\s,іта–-]+)/u)?.[1]));
+  if (!answered.size) return true;
+  const waitFor = pointsIn(tail.match(/^[^;]*?п\.\s*([\d\s,іта–-]+)/u)?.[1] ?? head.match(/Питання власнику\s*—\s*п\.\s*([\d\s,іта–-]+)/u)?.[1]);
+  return waitFor.every((x) => answered.has(x));
+}
 export function parseWave(text, file, match) {
   const head = text.split('\n## ')[0];
   const fromHead = new Set(releaseKeysIn(head, match));
   const waveRel = fromHead.size === 1 ? [...fromHead][0] : null;
+  // «# Хвиля 8: план PR (реліз main-flows …)»: the title's release holds for every row, unless its part heading names another.
+  const titleRel = match.explicit(text.match(/^# [^\n]*\(реліз ([^\n]*)\)/mu)?.[1] ?? '');
   const waits = new Set();
   for (const m of text.matchAll(/Питання власнику[^\n]*?рядки ([\d,\s–-]+?) чекають( B0)?/gu)) {
+    // «(відповіді 2026-12-05 …)»: the owner has answered; the rows wait for the agents' B0, not for the owner (2026-12-12).
+    // Only the answered points: rows that wait for a point with no dated answer still wait for the owner.
+    if (answeredAll(m[0], text.slice(m.index + m[0].length).split('\n')[0])) continue;
     for (const part of m[1].split(',')) { const [a, b] = part.trim().split(/[–-]/).map(Number); for (let i = a; i <= (b || a); i++) waits.add(String(i)); }
     if (m[2]) waits.add('B0');
   }
   const rows = [];
   let part = '';
+  let cols = LEGACY_COLS;
   for (const l of text.split('\n')) {
     const h = l.match(/^### [A-Z]\. (.+)/);
     if (h) { part = h[1]; continue; }
     const c = cells(l);
-    if (c.length !== 9 || !/^(\d+|[A-Z]\d)$/.test(c[0])) continue;
-    const rel = match.explicit(c[1]) ?? match.explicit(part) ?? match.byWord(part) ?? waveRel ?? match.byWord(c[1]) ?? 'poc';
-    rows.push({ file, row: c[0], title: clean(c[1]), part, note: c[2], sp: Number(c[6]) || 0, rel, phase: phaseOf(c[1]), waitsOwner: waits.has(c[0]) || /питання власнику/iu.test(c[2]) });
+    if (c[0] === '#') { cols = waveColumns(c); continue; }
+    if (!cols || c.length !== cols.width || !/^(\d+|[A-Z]\d)$/.test(c[0])) continue;
+    const note = cols.note.map((i) => c[i]).join(' · ');
+    const rel = (titleRel && (match.explicit(part) ?? titleRel)) ?? match.explicit(c[1]) ?? match.explicit(part) ?? match.byWord(part) ?? waveRel ?? match.byWord(c[1]) ?? 'poc';
+    rows.push({ file, row: c[0], title: clean(c[1]), part, note, sp: waveSp(c[cols.sp]), rel, phase: phaseOf(c[1]),
+      done: cols.status != null && /^злито(\s|$)/iu.test(c[cols.status]), waitsOwner: waits.has(c[0]) || /питання власнику/iu.test(note) });
   }
   return rows;
+}
+// The wave 3–6 layout `| # | PR | Що входить | Пункти | Клас | P10/P50/P90 | SP | Моделі | Ч |` (also a table with no header).
+const LEGACY_COLS = { width: 9, sp: 6, status: null, note: [2] };
+// Later waves name their columns: a row table has «SP…» and either «Статус» or the legacy layout.
+// Tables without them (PRs carried over, the end-of-wave report) are not plan rows.
+function waveColumns(head) {
+  const at = (re) => { const i = head.findIndex((x) => re.test(x)); return i < 0 ? null : i; };
+  const sp = at(/^SP\b/u);
+  const status = at(/^Статус$/u);
+  if (sp == null || sp < 2) return null;
+  if (status == null) return head.length === 9 && sp === 6 ? LEGACY_COLS : null;
+  const note = [at(/^Що входить$/u), status, at(/^Залежить від$/u)].filter((i) => i != null);
+  return { width: head.length, sp, status, note };
+}
+// A wave SP cell: «5», «5 (карт.)», «3 · 5 · 8» (P10 · P50 · P90 → P50), «2–3» (→ midpoint); anything else is 0.
+export function waveSp(cell) {
+  const t = String(cell ?? '').replace(/\([^)]*\)/g, '').trim();
+  const n = (x) => Number(x.trim().replace(',', '.'));
+  const three = t.split('·');
+  if (three.length === 3 && three.every((x) => /^\s*\d+([.,]\d+)?\s*$/.test(x))) return n(three[1]);
+  const range = t.match(/^(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)$/);
+  if (range) return (n(range[1]) + n(range[2])) / 2;
+  return /^\d+(?:[.,]\d+)?$/.test(t) ? n(t) : 0;
 }
 function releaseKeysIn(t, match) {
   return t.split(/\n/).map((l) => match.explicit(l)).filter(Boolean);
 }
 export const qIdsIn = (t) => t.match(/Q-\d{3}/g) ?? [];
 
-// SP cell of releases.md: a bare number, or «≈ A–B (…)» read as the midpoint of the range; anything else → null.
+// SP cell of releases.md: a bare number, «≈ A–B (…)» read as the midpoint of the range, or «≈ N (P10 … · P90 …)»
+// read as N (the P50); anything else → null. Only the leading number counts: the note in brackets never adds to it.
 export function parseSp(s) {
   const t = String(s ?? '').replace(/[\u00a0\u202f]/g, ' ').trim();
   if (/^\d+$/.test(t)) return Number(t);
-  const m = t.match(/^≈?\s*(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)/u);
+  const m = t.match(/^[≈~]?\s*(\d+(?:[.,]\d+)?)(?:\s*[–-]\s*(\d+(?:[.,]\d+)?))?(?=\s*(?:\(|$))/u);
   if (!m) return null;
-  const [a, b] = [m[1], m[2]].map((x) => Number(x.replace(',', '.')));
+  const [a, b] = [m[1], m[2] ?? m[1]].map((x) => Number(x.replace(',', '.')));
   return (a + b) / 2;
+}
+// Items cell of releases.md («~390», «≈ 350 (орієнтир: 175 нових AC …)», «1 вимога (DS-24)»): the first number only,
+// with a space as a thousands separator («1 200»); no number → null. Gluing every digit of the cell together made
+// «≈ 350 (… 175 …)» read as 350 175 items (owner, 2026-12-11: «250 695 SP перед ним у черзі»).
+export function parseCount(s) {
+  const m = String(s ?? '').replace(/[\u00a0\u202f]/g, ' ').match(/\d{1,3}(?: \d{3})+(?!\d)|\d+/u);
+  return m ? Number(m[0].replace(/ /g, '')) || null : null;
 }
 // Rows of the release card's «Рядки наперед» table (# / Рядок / PR / SP): dev rows for a release that has no wave
 // rows. «не робимо» and «не оцінено» rows do not count. A row is closed by a merged PR whose title starts with
@@ -232,7 +285,7 @@ export function spreadDays(sessions, until) {
   if (!sessions.length) return days;
   const first = new Date(Math.min(...sessions.map((s) => +s.start)));
   for (let d = Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), first.getUTCDate()); d <= +until; d += DAY) {
-    days.set(new Date(d).toISOString().slice(0, 10), { usd: 0, tok: 0, gap: false, gaps: 0, lead: 0, unk: 0, notes: new Set() });
+    days.set(new Date(d).toISOString().slice(0, 10), { usd: 0, tok: 0, gap: false, gaps: 0, lead: 0, unk: 0, other: 0, notes: new Set() });
   }
   for (const s of sessions) {
     const span = Math.max(1, s.end - s.start);
@@ -241,7 +294,7 @@ export function spreadDays(sessions, until) {
       const part = (Math.min(dayEnd, +s.end) - t) / span || 1;
       const d = days.get(x.toISOString().slice(0, 10));
       if (d) {
-        if (s.usd == null) { d.gap = true; d.gaps++; } else { d.usd += s.usd * part; if (s.leadShare == null) d.unk += s.usd * part; else d.lead += s.usd * part * s.leadShare; }
+        if (s.usd == null) { d.gap = true; d.gaps++; } else { d.usd += s.usd * part; if (s.other) d.other += s.usd * part; else if (s.leadShare == null) d.unk += s.usd * part; else d.lead += s.usd * part * s.leadShare; }
         if (s.tok != null) d.tok += s.tok * part;
         if (s.note && part > 0.15) d.notes.add(`${s.name}: ${s.note}`);
       }
@@ -286,7 +339,38 @@ export function categoryOf(pr, bugLike) {
 }
 /** PRs whose body has a valid «Вид роботи:» line, of all (dashboard «Наскільки можна вірити цифрам»). */
 export const kindExplicit = (prs) => ({ n: prs.filter((p) => readWorkKind(p.body).value).length, of: prs.length });
-export const planRowOf = (body) => { const m = String(body ?? '').match(/Рядок плану:\s*([\w.-]+\.md)\s*№?\s*(\d+|[A-Z]\d)/u); return m ? `${m[1]} ${m[2]}` : null; };
+// «Рядок плану:» of a PR body. The row is a wave row number («wave-8.md №13») or a release card's row id
+// («release-main-flows.md G10», «№G13», «G12б»), the file maybe as a path in backticks; «(частина k з n)» after it
+// marks a part of the row (2026-12-13: card ids and parts were not read, so done rows stayed open and part 1 closed a row).
+const PLAN_ROW = /Рядок плану:\s*`?(?:[\w./-]*\/)?([\w.-]+\.md)`?[\s,]*№?\s*(\d+|[A-Z]\d+[а-яa-z]?)(?![\wа-я])(?:[^\n]{0,40}?(?<![а-яіїє])частина\s+(\d+)(?:\s+з\s+(\d+))?)?/u;
+export function planRefOf(body) {
+  const m = String(body ?? '').match(PLAN_ROW);
+  if (!m) return null;
+  return { key: `${m[1]} ${m[2]}`, part: m[3] ? Number(m[3]) : null, of: m[4] ? Number(m[4]) : null };
+}
+export const planRowOf = (body) => planRefOf(body)?.key ?? null;
+// A wave row whose PR cell starts with a card row id («G4: …») is also named «release-<rel>.md G4».
+export function rowAliases(waveRows) {
+  const a = new Map();
+  for (const w of waveRows) {
+    const id = w.title.match(/^([A-Z]\d+[а-яa-z]?):/u)?.[1];
+    if (id && w.rel) a.set(`release-${w.rel}.md ${id}`, `${w.file} ${w.row}`);
+  }
+  return a;
+}
+// Rows closed by merged PRs: a reference with no part, or the last part («частина n з n»), closes its row; other parts
+// make it partial. `refs` are planRefOf results, `alias` maps card ids to wave rows.
+export function rowClosure(refs, alias) {
+  const closed = new Set(), partial = new Map();
+  for (const r of refs) {
+    if (!r) continue;
+    const key = alias.get(r.key) ?? r.key;
+    if (r.part == null || (r.of != null && r.part >= r.of)) closed.add(key);
+    else partial.set(key, [...(partial.get(key) ?? []), r]);
+  }
+  for (const k of closed) partial.delete(k);
+  return { closed, partial };
+}
 
 // ---------- pace: SP of merged PRs by merge date (owner 2026-12-11) ----------
 // Every PR merged in the last 7 days counts once, on its merge date. Its SP: the body's SP line (the estimate made
@@ -309,12 +393,12 @@ export function paceByMerge(merged, planSpOf, now) {
 }
 
 // ---------- where the money went, by day ----------
-export const CATS = ['dev', 'lead', 'proc', 'fix'];
+export const CATS = ['dev', 'lead', 'proc', 'fix', 'other'];
 export function splitDays(days, merged, prCost, avgLead) {
   const split = [];
   for (const [k, v] of days) {
     const prs = merged.filter((p) => p.merged_at.slice(0, 10) === k);
-    const lead = v.lead + v.unk * avgLead, agents = v.usd - lead;
+    const lead = v.lead + v.unk * avgLead, other = v.other ?? 0, agents = v.usd - lead - other;
     const w = { dev: 0, proc: 0, fix: 0 }, n = { dev: 0, proc: 0, fix: 0 }, spF = { dev: 0, proc: 0, fix: 0 };
     const known = prs.filter((p) => prCost.has(p.number));
     const avg = known.length ? known.reduce((a, p) => a + prCost.get(p.number), 0) / known.length : 1;
@@ -325,23 +409,32 @@ export function splitDays(days, merged, prCost, avgLead) {
       W = w.dev + w.proc + w.fix;
     }
     const part = (c) => (W ? (agents * w[c]) / W : c === 'dev' ? agents : 0);
-    split.push({ day: k, gap: v.gap, gaps: v.gaps, total: Math.round(v.usd), dev: Math.round(part('dev')), lead: Math.round(lead), proc: Math.round(part('proc')), fix: Math.round(part('fix')),
-      leadEst: v.unk > v.usd / 2, prs: n, sp: spF.dev + spF.proc + spF.fix, spF, notes: [...v.notes] });
+    split.push({ day: k, gap: v.gap, gaps: v.gaps, total: Math.round(v.usd), dev: Math.round(part('dev')), lead: Math.round(lead), proc: Math.round(part('proc')), fix: Math.round(part('fix')), other: Math.round(other),
+      leadEst: v.unk > v.usd / 2, prs: n, sp: spF.dev + spF.proc + spF.fix, spF, notes: [...v.notes],
+      // no merged PR of the day has a cost record: development, processes and defects are split by PR count, not by cost
+      mixByCount: agents > 0 && !known.length });
   }
   return split;
 }
 const fmt1 = (v) => v.toFixed(1).replace('.', ',');
 const med = (xs) => { const a = [...xs].sort((x, y) => x - y); return a.length ? (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2 : 0; };
-const NAMES = { dev: 'розробка', lead: 'ведучий', proc: 'процеси', fix: 'дефекти і стабілізація' };
+const NAMES = { dev: 'розробка', lead: 'ведучий', proc: 'процеси', fix: 'дефекти і стабілізація', other: 'інші сесії' };
 // Sharp changes: a day above 1.6× or below 0.45× the median of the 7 days with data before it, by at least $150.
 export function explainSpikes(split) {
   const share = (d, c) => (d.total ? d[c] / d.total : 0);
   const prN = (x) => x.prs.dev + x.prs.proc + x.prs.fix;
   for (let i = 0; i < split.length; i++) {
     const d = split[i], prev = split.slice(0, i).filter((x) => !x.gap && x.total > 0).slice(-7);
+    if (d.unrec) { d.why = 'Витрати цього дня ще не записано в #180: ведучий ще не запускав підрахунок.'; continue; }
     if (d.gap) { d.why = `Сума не записана: сесій цього дня без вартості в #180 — ${d.gaps}.`; continue; }
     if (prev.length < 3 || i === split.length - 1) continue;
     const base = med(prev.map((x) => x.total));
+    // a day with no session at all: not «100% less work» with a share shift of an empty day (2026-12-12)
+    if (!d.total && base >= 150) {
+      d.why = `$0 проти звичних ≈ $${Math.round(base)} (медіана 7 попередніх днів): сесій цього дня в #180 немає — агенти не працювали (наприклад, вичерпано тижневий ліміт).${prN(d) ? ` Злиті того дня PR (${prN(d)}) зроблено в сесіях, записаних на сусідні дні.` : ''}`;
+      d.whyNotes = [];
+      continue;
+    }
     const up = d.total > 1.6 * base && d.total - base >= 150, down = d.total < 0.45 * base && base - d.total >= 150;
     if (!up && !down) continue;
     const prevPr = prev.filter((x) => prN(x) > 0), basePr = med(prevPr.map(prN));
@@ -375,11 +468,75 @@ export function usdBetween(sessions, a, b) {
 // Snapshots taken under 10 % into the week are too noisy and are skipped; the median of the rest is used.
 export function limitCapacity(sessions, snaps) {
   const caps = snaps.filter((s) => s.weeklyUsedPct >= 10).map((s) => {
+    // `resetAt` may be a reset before the reading (the dashboard copies the file's last one): the week is the one the reading falls in.
     let reset = Date.parse(s.resetAt);
     while (reset - 7 * DAY >= Date.parse(s.at)) reset -= 7 * DAY;
+    while (reset < Date.parse(s.at)) reset += 7 * DAY;
     return usdBetween(sessions, reset - 7 * DAY, Date.parse(s.at)) / (s.weeklyUsedPct / 100);
   }).filter((x) => x > 0).sort((x, y) => x - y);
   return caps.length ? caps[Math.floor(caps.length / 2)] : null;
+}
+// Price of one estimated SP from the actual SP of every merged PR (owner, 2026-12-12: SP for all PRs, not the few with an estimate):
+// the median weekly price of one actual SP over finished weeks (the first, start-up week left out) × how much larger actual SP come out than estimates.
+// lo/hi: the cheapest and dearest of those weeks.
+// Work agents can take without the owner, per release in the order of releases.md: [{ key, name, sp }].
+export function runwayByRelease(rows, rels) {
+  const by = new Map();
+  for (const r of rows) by.set(r.rel, (by.get(r.rel) ?? 0) + r.sp);
+  const known = new Set(rels.map((x) => x.key));
+  // A row of a release missing from releases.md still counts in `freeSp`, so it is listed too: the parts add up to the total.
+  return [...rels.filter((x) => by.get(x.key)).map((x) => ({ key: x.key, name: x.name, sp: by.get(x.key) })),
+    ...[...by].filter(([k, sp]) => sp && !known.has(k)).map(([k, sp]) => ({ key: String(k ?? ''), name: k ? String(k) : 'без релізу', sp }))];
+}
+// Runway (README §5.5): open rows of every wave whose release is not done. A row of a release missing from releases.md
+// has no status, so it counts as open. waveRows: [{ file, row, title, sp, rel, closed, needsOwner }]; statuses follow rels.
+export function runwayOf(waveRows, rels, statuses) {
+  const statusOf = (key) => { const i = rels.findIndex((x) => x.key === key); return i < 0 ? null : statuses[i]; };
+  const open = waveRows.filter((r) => !r.closed && statusOf(r.rel) !== 'done');
+  const free = open.filter((r) => !r.needsOwner), owner = open.filter((r) => r.needsOwner);
+  const sp = (xs) => xs.reduce((a, r) => a + r.sp, 0);
+  return { freeSp: sp(free), ownerSp: sp(owner), waves: [...new Set(open.map((r) => r.file.replace(/\.md$/, '')))],
+    rels: runwayByRelease(free, rels), ownerRows: owner.map((r) => ({ file: r.file, row: r.row, title: r.title, sp: r.sp })) };
+}
+// USD used this week (README §5.8): the #180 record plus the pace since it ends, but not below the latest limit reading
+// of this week priced at the median capacity (`cap × pct`) plus the pace since the reading, because the session record
+// lags behind what Claude shows. The floor is median capacity × the last reading, so it can differ from that week's own capacity.
+export function usedEstimate({ cap, pct, readAt, lastReset, usedRec, rate, now, recTo }) {
+  const read = Date.parse(readAt);
+  const readUsd = cap && read > lastReset ? (cap * pct) / 100 + rate * Math.max(0, now - read) : 0;
+  return Math.max(readUsd, usedRec + rate * Math.max(0, now - Math.max(recTo, lastReset)));
+}
+// The pace of spend for the limit forecast, USD per day (owner, 2026-12-12: «як рахується цей предікшн?»). The average
+// of the last 7 calendar days counted days without sessions (the idle days after the previous week's limit ran out) and
+// today, not yet in the ledger, as $0: $95 a day against ≈23 % of the limit a day this week. So the pace is this week's
+// own: the latest limit reading of this week priced at the capacity ÷ the days since the reset (it includes sessions the
+// ledger does not hold); without a reading at least half a day into the week, the ledger since the reset ÷ its days;
+// earlier in the week, the previous week's spend ÷ 7.
+export function limitPace({ cap, pct, readAt, lastReset, usedRec, recTo, prevWeekUsd }) {
+  const MIN = DAY / 2, read = Date.parse(readAt);
+  if (cap && read - lastReset >= MIN) return { perDay: (cap * pct) / 100 / ((read - lastReset) / DAY), from: 'reading', days: (read - lastReset) / DAY, pct };
+  if (usedRec > 0 && recTo - lastReset >= MIN) return { perDay: usedRec / ((recTo - lastReset) / DAY), from: 'record', days: (recTo - lastReset) / DAY };
+  return { perDay: (prevWeekUsd ?? 0) / 7, from: 'prevWeek', days: 7 };
+}
+
+// SP a release still needs in the forecast (2026-12-12: the releases.md figure of a release in progress counted its
+// done work again). The current release — what is left of its rows. A release whose SP is in releases.md (prepared)
+// and that has wave rows — what is left of those. A release still sized from its item count has rows for a part of
+// it only — the larger of its open rows and the estimate less the SP already merged. Without rows — the estimate.
+export function forecastSp(r, current) {
+  const e = r.est;
+  if (r.key === current.key) return { sp: current.spTotal - current.spDone, unknown: false, from: 'rows' };
+  if (e.planLeft == null) return { sp: e.sp, unknown: e.sp == null, from: 'est' };
+  if (e.spFromItems && e.sp != null) { const rest = Math.max(0, e.sp - (e.plan - e.planLeft));
+    return rest > e.planLeft ? { sp: rest, unknown: false, from: 'est' } : { sp: e.planLeft, unknown: false, from: 'rows' }; }
+  return { sp: e.planLeft, unknown: false, from: 'rows' };
+}
+
+export function estSpPrice(weeks, factVsEst) {
+  const ps = weeks.filter((w) => !w.current && w.perSp).slice(1).map((w) => w.perSp).sort((x, y) => x - y);
+  if (!ps.length) return null;
+  const k = factVsEst > 0 ? factVsEst : 1, fact = ps[Math.floor(ps.length / 2)];
+  return { mid: fact * k, lo: ps[0] * k, hi: ps.at(-1) * k, fact, weeks: ps.length, factVsEst: k };
 }
 // Releases in order → the limit week each one ends in, for a low, a middle and a high price of one estimated SP.
 // `left` is this week's limit still unspent ($); `weekEnds` the reset times (ms) from the next one on.
@@ -561,7 +718,16 @@ export function reworkCost(prRecs, merged, prCost, costOf, now) {
   const wk = prRecs.filter((r) => now - new Date(byN.get(r.pr)?.merged_at ?? r.at) <= 7 * DAY && r.tokens);
   return { usd7: wk.reduce((a, r) => a + usd(r), 0), rework7: wk.reduce((a, r) => a + usd(r, ['f', 'c']), 0), prs7: wk.length, twoRounds7: wk.filter((r) => r.rounds >= 2).length,
     dear: wk.map((r) => { const p = byN.get(r.pr); return { n: r.pr, title: p?.title ?? '', usd: usd(r), sp: p?.spFact ?? null, rework: usd(r, ['f', 'c']), rounds: r.rounds }; })
-      .filter((x) => x.sp).sort((a, b) => b.usd / b.sp - a.usd / a.sp).slice(0, 6) };
+      .filter((x) => x.sp).sort((a, b) => b.usd / b.sp - a.usd / a.sp).slice(0, 6),
+    // how much of the week the journal covers: the sums above are only for PRs with a record (2026-12-13: records stopped
+    // on 10.12, and the section showed 6–10.12 as «the week» without saying so)
+    ...journalCover(prRecs, merged, now) };
+}
+export function journalCover(prRecs, merged, now) {
+  const has = new Set(prRecs.filter((r) => r.tokens).map((r) => r.pr));
+  const m7 = merged.filter((p) => now - new Date(p.merged_at) <= 7 * DAY);
+  const last = merged.filter((p) => has.has(p.number)).map((p) => p.merged_at).sort().at(-1) ?? null;
+  return { merged7: m7.length, recorded7: m7.filter((p) => has.has(p.number)).length, recordedMergeUntil: last };
 }
 // How good the SP estimates are: plan (record's sp) against fact (spFact of the merged PR), within ×0.5–×2, by week,
 // the five furthest off in 14 days, and whether the line count fell into the estimate's P10–P90.
@@ -585,8 +751,8 @@ export function estimateAccuracy(prRecs, merged, weeks, now) {
 // Only these two levels are filtered: the fields inside a section (focus, questions, waste…) are published as built, so
 // a new nested field carrying free text needs the same review as a new top-level key.
 export const STATE_KEYS = ['schema', 'asOf', 'sha', 'repo', 'focus', 'runway', 'questions', 'actions', 'pocTag', 'current', 'releases', 'relPrice', 'cost', 'risks',
-  'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope'];
-export const DAY_KEYS = ['day', 'gap', 'gaps', 'total', 'dev', 'lead', 'proc', 'fix', 'leadEst', 'prs', 'sp', 'spF', 'priced', 'why', 'whyNotes'];
+  'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope', 'batch'];
+export const DAY_KEYS = ['day', 'gap', 'gaps', 'total', 'dev', 'lead', 'proc', 'fix', 'leadEst', 'prs', 'sp', 'spF', 'priced', 'why', 'whyNotes', 'unrec', 'mixByCount'];
 export function publicState(s) {
   const extra = Object.keys(s).filter((k) => !STATE_KEYS.includes(k));
   if (extra.length) throw new Error(`state.json: keys not on the list of what the page shows: ${extra.join(', ')}`);
@@ -660,4 +826,55 @@ export function journalSessions(records, afterDay, cost, until) {
     name: `журнал ${d}`, start: new Date(`${d}T00:00:00Z`), end: d === last ? new Date(+until) : new Date(`${d}T23:59:00Z`),
     tok: x.tok / 1e6, usd: x.usd, leadShare: x.usd > 0 ? x.lead / x.usd : null,
     note: `з docs/metrics/token-report.jsonl: ${x.prs} PR${x.lead ? ', ведучий' : ''}` }));
+}
+
+// Sessions outside the lead (owner, 2026-12-12: «це треба відображати на борді серед усіх інших витрат»): the owner's
+// cloud and local sessions and the separate sessions the lead creates, written as `owner-session` records by
+// `token-report owner-day` / `owner-import` (docs/decisions/log/2026-12-11-owner-sessions-accounting.md). The #180
+// ledger holds only the lead's sessions with their agents, so these are added on top, whatever the ledger's last day.
+// One session per record (a session and a UTC day), `other: true` (its own category «інші сесії»); a record without `usd`
+// (model not in the price table) is a session without a sum, so its day is a gap.
+// usd: the record's own sum; without one (a local session with an unpriced model) the tokens priced by `price`
+// (`costOf` of token-report, null for an unknown model), as tools/daily-summary prices them; else a gap.
+const recordUsd = (r, price) => {
+  if (typeof r.usd === 'number' && Number.isFinite(r.usd)) return r.usd;
+  const cs = Array.isArray(r.tokens) && r.tokens.length && price ? r.tokens.map((t) => price(t)) : [null];
+  return cs.every((c) => typeof c === 'number' && Number.isFinite(c)) ? cs.reduce((a, c) => a + c, 0) : null;
+};
+export function otherSessions(records, until, price = null) {
+  const last = until.toISOString().slice(0, 10);
+  return records.filter((r) => r.kind === 'owner-session' && typeof r.date === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.date) && r.date <= last)
+    .sort((a, b) => a.date.localeCompare(b.date)).map((r) => ({
+      name: `інша сесія ${r.date}`, start: new Date(`${r.date}T00:00:00Z`), end: r.date === last ? new Date(+until) : new Date(`${r.date}T23:59:00Z`),
+      tok: null, usd: recordUsd(r, price), leadShare: null, other: true,
+      note: `поза ведучим (${r.source === 'local' ? 'локальна' : 'хмарна'})${r.title && r.title !== '—' ? `: ${r.title}` : ''}` }));
+}
+
+// ---------- B2 (docs/plans/release-ui-base.md): the batch review sheet ----------
+// The owner reviews a batch of design changes on the page (owner decision Q-073 «а», 2026-12-11: one batch, an «ОК» on each
+// board). `register` is the B1 register (`loadRegister` of tools/screenshots/batch-register-lib.mjs), `shots` the optional
+// `items.<board file>.before|after` of the batch's register.json: addresses of the approved and the new snapshot. A snapshot
+// is published only as an https address inside this repository's raw.githubusercontent.com; anything else becomes null
+// (the page never puts an untrusted address into `src`). No register (a missing or unusable batch) -> null.
+export const RAW_HOST = 'https://raw.githubusercontent.com/';
+export function snapshotUrl(v, repo) {
+  if (typeof v !== 'string' || v.length > 300 || /[\s"'<>\\]/u.test(v)) return null;
+  let u;
+  try { u = new URL(v); } catch { return null; }
+  return u.protocol === 'https:' && u.hostname === 'raw.githubusercontent.com' && !u.username && !u.search && !u.hash && u.pathname.startsWith(`/${repo}/`) && !u.pathname.includes('..') ? u.href : null;
+}
+export function batchSheet(register, shots = {}, repo = 'minakovval/Willowsum') {
+  if (!register || !Array.isArray(register.items)) return null;
+  const items = register.items.map((x) => {
+    const s = (x.board && shots?.[String(x.board).split('/').pop()]) || {};
+    return { id: x.id, title: x.title, kind: x.kind, board: x.board ?? null, status: x.status, link: x.link ?? null, open: !!x.open,
+      before: snapshotUrl(s.before, repo), after: snapshotUrl(s.after, repo) };
+  });
+  return { batch: register.batch, counts: { items: items.length, open: items.filter((x) => x.open).length, rules: register.counts?.rules ?? 0, rulesNotUpdated: register.counts?.rulesNotUpdated ?? 0 }, items };
+}
+// The batch to show: the newest folder of design/canvas-proposals with at least one register item, or the one named.
+export function pickBatch(names, tryLoad, want = null) {
+  const cand = want ? [want] : names.filter((n) => /^\d{4}-\d{2}-\d{2}$/u.test(n)).sort().reverse();
+  for (const n of cand) { const r = tryLoad(n); if (r?.items?.length) return r; }
+  return null;
 }

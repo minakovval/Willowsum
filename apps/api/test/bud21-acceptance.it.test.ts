@@ -526,6 +526,17 @@ describe("BUD-21@PoC FR 18: the rolling monthly check on the history", () => {
       minimum: 50,
       months: 9,
       maxMonths: 12,
+      // BUD-21@main-flows FR 6: the 80/20 check of the same 1 000 rows — 800 teach (months 1–8), the 200 of months 9–10 validate.
+      // The rules of months 1–8 cover all 200 («ROZETKA» is in months 6–8); only the 20 «GLOVO» of month 10 disagree.
+      split: {
+        status: "ready",
+        rows: 200,
+        covered: 200,
+        agreeing: 180,
+        minimum: 50,
+        from: "2024-09-01",
+        to: "2024-10-28",
+      },
     });
     // The suggestions are from the whole array: «ROZETKA» has one though month 1 never had it.
     expect(named(got, "rozetka")).toBeDefined();
@@ -540,6 +551,37 @@ describe("BUD-21@PoC FR 18: the rolling monthly check on the history", () => {
       minimum: 50,
       months: 1,
       maxMonths: 12,
+      // 40 rows: 32 teach, 8 validate (2 to 9 February) — under 50, no numbers.
+      split: {
+        status: "too_short",
+        rows: 8,
+        covered: null,
+        agreeing: null,
+        minimum: 50,
+        from: "2024-02-02",
+        to: "2024-02-09",
+      },
+    });
+  });
+});
+
+describe("BUD-21@main-flows FR 6: the 80/20 check in the derivation response", () => {
+  it("BUD-21@main-flows FR 6: a check stored before the 80/20 one comes back with `split: null`, the other keys as they were", async () => {
+    const space = await newSpace();
+    const run = await confirmed(space, history(times(40, { description: "APTEKA", category: "Здоров'я" })));
+    await db.owner.query(
+      `UPDATE categorization.history_derivations SET history_check = history_check - 'split' WHERE id = $1`,
+      [run.derivationId],
+    );
+    expect((await derivation(space, run.derivationId)).check).toEqual({
+      status: "too_short",
+      rows: 9,
+      covered: null,
+      agreeing: null,
+      minimum: 50,
+      months: 1,
+      maxMonths: 12,
+      split: null,
     });
   });
 });
@@ -647,7 +689,7 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
   });
 
   it(
-    "BUD-21@PoC AC25: accepted with «Застосувати до наявних» over 180 matching transactions, 5 of them set by hand — 175 categorized in one run, 5 skipped as manual, «Відмінити» for 7 days",
+    "BUD-21@PoC AC25: accepted with «Застосувати до наявних» over 180 matching transactions, 5 of them set by hand — 175 categorized in one run, the 5 set by hand are not even in the run (BUD-21@main-flows FR 12), «Відмінити» for 7 days",
     { timeout: 180_000 },
     async () => {
       const space = await newSpace();
@@ -673,7 +715,7 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
         suggestions: selectedOf(got),
       });
       expect(matches.statusCode, matches.body).toBe(200);
-      expect(matches.json()).toEqual({ count: 180, transfers: 0, truncated: false });
+      expect(matches.json()).toEqual({ count: 175, withoutCategory: 175, transfers: 0, truncated: false });
 
       const res = await accept(space, derivationId, { suggestions: selectedOf(got), apply: true });
       expect(res.statusCode, res.body).toBe(201);
@@ -681,9 +723,9 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
       expect(run).toMatchObject({
         derivationId,
         status: "completed",
-        count: 180,
+        count: 175,
         changed: 175,
-        skipped: { manual: 5, unchanged: 0, unavailable: 0 },
+        skipped: { manual: 0, unchanged: 0, unavailable: 0 },
         undo: { available: true, until: new Date(Date.parse(run.endedAt) + 7 * DAY).toISOString() },
       });
       const rules = await listRules(space);
@@ -1146,6 +1188,7 @@ describe("BUD-21@PoC FR 22: the run of an acceptance in the background", () => {
             { ruleId: ruleB, categoryId: pharmacy, tagRuleId: null, tags: [] },
           ],
           transfers: 0,
+          withoutCategory: 0,
           truncated: false,
         },
         runId,

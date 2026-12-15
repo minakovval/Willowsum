@@ -60,6 +60,9 @@ interface Row {
   bank_description?: string | null;
   /** NFR-05@PoC v2 FR 7 (0021_manual_fields.sql); undefined in a read that does not select it. */
   manual_fields?: string[];
+  /** IMP-18@main-flows FR 1 (0024): the table row's fingerprint; `statement_ref` — a statement is a source too. */
+  sheet_fingerprint?: string | null;
+  statement_ref?: boolean;
 }
 
 interface TransferRow {
@@ -108,7 +111,12 @@ interface PartRow {
 const COLUMNS = `id, account_id, subaccount_id, amount::text AS amount, currency, occurred_on::text AS occurred_on,
   counterparty, description, status, source, hidden, split_mode, split_needs_review, transfer_id, merged_into, note,
   tag_ids::text[] AS tag_ids, one_off, review, version, created_at, bank_fee::text AS bank_fee,
-  bank_fee_currency, one_sided, one_sided_evidence, bank_status, bank_description, manual_fields::text[] AS manual_fields`;
+  bank_fee_currency, one_sided, one_sided_evidence, bank_status, bank_description, manual_fields::text[] AS manual_fields,
+  sheet_fingerprint,
+  (bank_reference IS NOT NULL OR EXISTS (SELECT 1 FROM transactions twin
+                                          WHERE twin.household_id = transactions.household_id
+                                            AND twin.merged_into = transactions.id
+                                            AND twin.sheet_fingerprint = transactions.sheet_fingerprint)) AS statement_ref`;
 
 /** The transfers `ids` (FR 7), read with their two sides (the rate's currencies, the date and the fee). */
 export async function transfersOf(
@@ -244,6 +252,10 @@ function stored(r: Row, parts: readonly PartRow[], transfer: TransferLink | null
     ...(r.manual_fields && r.manual_fields.length > 0
       ? { manualFields: manualFieldList(r.manual_fields) }
       : {}),
+    // IMP-18@main-flows FR 1: the table row's fingerprint, and whether a statement is a source of the row too.
+    ...(r.sheet_fingerprint
+      ? { sheetFingerprint: r.sheet_fingerprint, statementSource: r.statement_ref === true }
+      : {}),
   };
 }
 
@@ -334,6 +346,30 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
       );
       return row!;
     },
+    async provenance(householdId, id) {
+      const { rows } = await q.query<{
+        source: "manual" | "imported";
+        bank_reference: string | null;
+        external_id: string | null;
+        sheet_fingerprint: string | null;
+        created_at: Date;
+        manual_fields: string[];
+      }>(
+        `SELECT source, bank_reference, external_id, sheet_fingerprint, created_at, manual_fields::text[] AS manual_fields
+           FROM transactions WHERE household_id = $1 AND id = $2 AND ${LIVE}`,
+        [householdId, id],
+      );
+      const r = rows[0];
+      if (!r) return null;
+      return {
+        source: r.source,
+        bankReference: r.bank_reference,
+        externalId: r.external_id,
+        sheetFingerprint: r.sheet_fingerprint,
+        createdAt: r.created_at.toISOString(),
+        manualFields: manualFieldList(r.manual_fields),
+      };
+    },
     find: (householdId, id) =>
       one(`SELECT ${COLUMNS} FROM transactions WHERE household_id = $1 AND id = $2 AND ${LIVE}`, [
         householdId,
@@ -366,6 +402,7 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
                 one_sided = CASE WHEN $21::boolean THEN $22 ELSE one_sided END,
                 one_sided_evidence = CASE WHEN $21::boolean THEN $23::text[] ELSE one_sided_evidence END,
                 manual_fields = CASE WHEN $24::boolean THEN $25::text[] ELSE manual_fields END,
+                sheet_fingerprint = CASE WHEN $26::boolean THEN $27 ELSE sheet_fingerprint END,
                 -- BUD-12 FR 14 (0023_merchant.sql): a changed counterparty is a merchant to determine again.
                 merchant_key = CASE WHEN counterparty IS DISTINCT FROM $8 THEN NULL ELSE merchant_key END,
                 merchant_source = CASE WHEN counterparty IS DISTINCT FROM $8 THEN NULL ELSE merchant_source END,
@@ -400,6 +437,9 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
           // NFR-05@PoC v2 FR 7: a write that names the fields changed by hand sets them; one that leaves them out keeps them.
           t.manualFields !== undefined,
           t.manualFields ? [...t.manualFields] : null,
+          // IMP-18@main-flows FR 1: a write that names the fingerprint sets (or clears) it; one that leaves it out keeps it.
+          t.sheetFingerprint !== undefined,
+          t.sheetFingerprint ?? null,
         ],
       );
       return row!;
@@ -446,6 +486,13 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
       );
       return (rowCount ?? 0) > 0;
     },
+    async hasDoubtful(householdId, firstId, secondId) {
+      const { rows } = await q.query(
+        `SELECT 1 FROM doubtful_pairs WHERE household_id = $1 AND first_id = $2 AND second_id = $3`,
+        [householdId, firstId, secondId],
+      );
+      return rows.length > 0;
+    },
     async insertTransferDismissal(householdId, outflowId, inflowId) {
       const { rowCount } = await q.query(
         `INSERT INTO transfer_dismissals (household_id, outflow_id, inflow_id) VALUES ($1, $2, $3)
@@ -459,6 +506,19 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
       await q.query(`SELECT pg_advisory_xact_lock(hashtextextended('transactions.duplicates:' || $1, 0))`, [
         householdId,
       ]);
+    },
+    async lockFingerprints(householdId) {
+      await q.query(`SELECT pg_advisory_xact_lock(hashtextextended('transactions.fingerprints:' || $1, 0))`, [
+        householdId,
+      ]);
+    },
+    async fingerprintHeld(householdId, fingerprint, exceptId) {
+      const { rows } = await q.query(
+        `SELECT 1 FROM transactions WHERE household_id = $1 AND sheet_fingerprint = $2 AND id <> $3
+            AND rolled_back_at IS NULL LIMIT 1`,
+        [householdId, fingerprint, exceptId],
+      );
+      return rows.length > 0;
     },
     async duplicatesForHiding(householdId, id, _accountId, windowDays) {
       // Under the space's lock of duplicates (lockDuplicates, taken first by the caller): the other copy, hidden or
@@ -534,8 +594,11 @@ export function transactionsTx(q: ModuleQueryRunner): TransactionsTx {
       if (!row) throw new Error("the restored transaction is not there");
       return row;
     },
-    async publishCreated(householdId, transactionId) {
-      await publishEvent({ ...q, householdId }, transactionCreated, { transactionId });
+    async publishCreated(householdId, transactionId, fileCategoryId) {
+      await publishEvent({ ...q, householdId }, transactionCreated, {
+        transactionId,
+        ...(fileCategoryId === undefined ? {} : { fileCategoryId }),
+      });
     },
     async publishImportMerged(householdId, merge) {
       await publishEvent({ ...q, householdId }, transactionImportMerged, merge);
@@ -884,6 +947,9 @@ export interface DuplicateSide {
   readonly accountId: string;
   readonly amount: Money;
   readonly date: string;
+  /** FIN-03@main-flows FR 5: the text of the record, for the list of pairs (absent before the read adds them). */
+  readonly counterparty?: string | null;
+  readonly description?: string | null;
 }
 
 interface DuplicateRow {
@@ -926,17 +992,92 @@ const DUPLICATE_PAIRS = `
                       WHERE d.household_id = a.household_id
                         AND d.first_id = least(a.id, b.id) AND d.second_id = greatest(a.id, b.id))`;
 
-/** The possible duplicates of a space for module duplicate-matching: newest first, at most `limit` pairs. */
+/** IMP-04@main-flows AC12: why a stored pair is doubtful; `amountDifference` — the second's amount minus the first's. */
+export interface StoredDoubt {
+  readonly reason: "date" | "amount" | "ambiguous" | "refund" | "transfer";
+  readonly amountDifference?: Money;
+}
+
+/**
+ * The possible duplicates of a space for module duplicate-matching: newest first, at most `limit` pairs — the pairs the
+ * search finds, and (IMP-04@main-flows AC12) the doubtful pairs an import stored (`doubt`) that are still open: both
+ * sides shown (not hidden, merged or rolled back) and the pair not «Не дубль».
+ */
 export async function duplicateCandidates(
   q: ModuleQueryRunner,
   householdId: string,
-  query: { readonly windowDays: number; readonly limit: number },
-): Promise<{ readonly first: DuplicateSide; readonly second: DuplicateSide }[]> {
+  query: { readonly windowDays: number; readonly limit: number; readonly importBatchId?: string },
+): Promise<
+  { readonly first: DuplicateSide; readonly second: DuplicateSide; readonly doubt?: StoredDoubt }[]
+> {
+  // FIN-03@main-flows FR 5 (G5): with a batch, the pairs one of whose sides the import batch wrote — the same records
+  // «До розбору» shows, so a decision there closes the import's item (nothing is stored twice).
   const { rows } = await q.query<DuplicateRow>(
-    `${DUPLICATE_PAIRS} ORDER BY b.occurred_on DESC, a.occurred_on DESC, a.id, b.id LIMIT $3`,
-    [householdId, query.windowDays, query.limit],
+    `${DUPLICATE_PAIRS} AND ($4::uuid IS NULL OR a.import_batch_id = $4::uuid OR b.import_batch_id = $4::uuid)
+     ORDER BY b.occurred_on DESC, a.occurred_on DESC, a.id, b.id LIMIT $3`,
+    [householdId, query.windowDays, query.limit, query.importBatchId ?? null],
   );
-  return rows.map(duplicateSides);
+  const stored = await q.query<
+    DuplicateRow & { reason: StoredDoubt["reason"]; difference: string | null; b_amount: string }
+  >(
+    `SELECT d.first_id AS a_id, f.occurred_on::text AS a_date, d.second_id AS b_id, s.occurred_on::text AS b_date,
+            f.account_id, f.amount::text AS amount, f.currency, d.reason, d.amount_difference::text AS difference,
+            s.amount::text AS b_amount
+       FROM doubtful_pairs d
+       JOIN transactions f ON f.household_id = d.household_id AND f.id = d.first_id
+       JOIN transactions s ON s.household_id = d.household_id AND s.id = d.second_id
+      WHERE d.household_id = $1 AND NOT f.hidden AND NOT s.hidden AND f.merged_into IS NULL AND s.merged_into IS NULL
+        AND f.rolled_back_at IS NULL AND s.rolled_back_at IS NULL
+        AND ($3::uuid IS NULL OR d.import_batch_id = $3::uuid)
+        AND NOT EXISTS (SELECT 1 FROM duplicate_dismissals x
+                         WHERE x.household_id = d.household_id AND x.first_id = d.first_id AND x.second_id = d.second_id)
+      ORDER BY greatest(f.occurred_on, s.occurred_on) DESC, d.first_id, d.second_id LIMIT $2`,
+    [householdId, query.limit, query.importBatchId ?? null],
+  );
+  const found = rows.map(duplicateSides);
+  const doubtful = stored.rows.map((r) => {
+    const a = Money.of(r.amount, r.currency);
+    const b = Money.of(r.b_amount, r.currency);
+    const side = (transactionId: string, date: string, amount: Money) => ({
+      transactionId,
+      accountId: r.account_id,
+      amount,
+      date,
+    });
+    return {
+      first: side(r.a_id, r.a_date, a),
+      second: side(r.b_id, r.b_date, b),
+      doubt: {
+        reason: r.reason,
+        ...(r.difference !== null ? { amountDifference: Money.of(r.difference, r.currency) } : {}),
+      },
+    };
+  });
+  // Both lists newest first; a stored pair the search finds too (the same amount within 3 days) is the search's once.
+  const keyOf = (p: { first: DuplicateSide; second: DuplicateSide }) =>
+    [p.first.transactionId, p.second.transactionId].sort().join(":");
+  const seen = new Set(found.map(keyOf));
+  const all: { first: DuplicateSide; second: DuplicateSide; doubt?: StoredDoubt }[] = [
+    ...found,
+    ...doubtful.filter((p) => !seen.has(keyOf(p))),
+  ];
+  const newest = (p: (typeof all)[number]) => (p.first.date > p.second.date ? p.first.date : p.second.date);
+  all.sort((x, y) => (newest(x) < newest(y) ? 1 : newest(x) > newest(y) ? -1 : 0));
+  const kept = all.slice(0, query.limit);
+  // FIN-03@main-flows FR 5: the counterparty and the description of both sides, read once for the pairs kept.
+  const ids = [...new Set(kept.flatMap((p) => [p.first.transactionId, p.second.transactionId]))];
+  if (ids.length === 0) return kept;
+  const texts = await q.query<{ id: string; counterparty: string | null; description: string | null }>(
+    `SELECT id, counterparty, description FROM transactions WHERE household_id = $1 AND id = ANY($2::uuid[])`,
+    [householdId, ids],
+  );
+  const textOf = new Map(texts.rows.map((r) => [r.id, r]));
+  const withText = (s: DuplicateSide): DuplicateSide => ({
+    ...s,
+    counterparty: textOf.get(s.transactionId)?.counterparty ?? null,
+    description: textOf.get(s.transactionId)?.description ?? null,
+  });
+  return kept.map((p) => ({ ...p, first: withText(p.first), second: withText(p.second) }));
 }
 
 /**
@@ -1363,6 +1504,46 @@ export async function subaccountsInUse(
     [householdId, ids],
   );
   return new Set(rows.map((r) => r.id));
+}
+
+/**
+ * IMP-16@main-flows FR 3: of the subaccounts `ids`, those with a transaction that is not rolled back (a rolled-back one
+ * has its journal entries reversed, so it does not keep a wallet).
+ */
+export async function subaccountsInLiveUse(
+  q: ModuleQueryRunner,
+  householdId: string,
+  ids: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (ids.length === 0) return new Set();
+  const { rows } = await q.query<{ id: string }>(
+    `SELECT DISTINCT subaccount_id AS id FROM transactions
+      WHERE household_id = $1 AND subaccount_id = ANY($2::uuid[]) AND rolled_back_at IS NULL`,
+    [householdId, ids],
+  );
+  return new Set(rows.map((r) => r.id));
+}
+
+/**
+ * IMP-16@main-flows FR 3 (the rollback dialog): of the wallets `wallets` (account, currency), those holding a transaction
+ * that is not rolled back other than `ignoring` (the ones the rollback takes), as `account_id/CURRENCY` keys, the
+ * account's id lower-case. Read only.
+ */
+export async function walletsInLiveUse(
+  q: ModuleQueryRunner,
+  householdId: string,
+  wallets: readonly { readonly accountId: string; readonly currency: string }[],
+  ignoring: readonly string[],
+): Promise<ReadonlySet<string>> {
+  if (wallets.length === 0) return new Set();
+  const { rows } = await q.query<{ account_id: string; currency: string }>(
+    `SELECT DISTINCT t.account_id, t.currency FROM transactions t
+       JOIN unnest($2::uuid[], $3::text[]) AS w(account_id, currency)
+         ON w.account_id = t.account_id AND w.currency = t.currency
+      WHERE t.household_id = $1 AND t.rolled_back_at IS NULL AND NOT (t.id = ANY($4::uuid[]))`,
+    [householdId, wallets.map((w) => w.accountId), wallets.map((w) => w.currency), ignoring],
+  );
+  return new Set(rows.map((r) => `${r.account_id.toLowerCase()}/${r.currency}`));
 }
 
 /**

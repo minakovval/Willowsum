@@ -1,0 +1,7 @@
+{
+  "name": "@willowsum/plan-status",
+  "private": true,
+  "description": "PRC-02 (owner, 2026-12-12): the state of plan rows and release exit conditions is generated from merged PRs (git log) and test coverage (req-check --coverage), not written by hand. Zero dependencies; `node --test tools/plan-status` runs the tests.",
+  "type": "module",
+  "main": "test/all.mjs"
+}

@@ -15,7 +15,7 @@
 оцінками, роздільник з альтернативами, лапки, рядки, рядок заголовка; відбиток формату (SHA-256 нормалізованого заголовка,
 кількості колонок і міток шапки) і міра схожості; безпечний діалект регулярних виразів рецепта з власним лінійним
 виконавцем (Pike VM; без `RegExp`/`eval`). Чисте і детерміноване: без годинника, мережі й випадковості; файл — недовірені
-дані: межі 25 МіБ, 20 000 записів, 2 млн клітинок, 512 колонок, 32 768 символів клітинки; формули не виконуються (клітинка —
+дані: межі 100 МіБ, 100 000 записів, 10 млн клітинок, 512 колонок, 32 768 символів клітинки; формули не виконуються (клітинка —
 текст). Застосування рецепта — наступні частини. Таблиць, маршрутів і подій немає.
 
 Частина 2 (IMP-06@PoC b, рядок 41, частина 1): рішення рушія щодо таблиці — роль кожної колонки, формат дат, формат чисел і
@@ -102,7 +102,7 @@ BUD-01@PoC (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
 - `fileParsersModule`.
 - `StatementOptions.legacyCurrencies` (IMP-02@PoC v2 FR 9, FR 10; прапор функції `import.legacy-currencies`, типово вимкнено): локальні назви валют («гривня», «Schweizer Franken») читаються, застарілий код (HRK з 2023-01-01, BGN з 2026-01-01) лишається як надруковано з позначкою `currency-withdrawn` і `currencyMark.candidates = [наступник]`, RUR читається як RUB; суми не конвертуються. Заголовок суми з кодом («Сума (RUR)») читається так само (#1257): RUR — RUB, HRK/BGN — за датою рядка; невідомий код лишається «невідома валюта». Код колонки валюти перечитується лише з прапором. Без прапора — поведінка PoC («невідома валюта»). Прапор у воркер розбору передає `import-sessions` (порт `ParsePorts.legacyCurrencies`).
 - `isolatedStatementParser(options?)` → `StatementParser.parse(bytes, readOptions?, statement?, binding?)` → `StatementParse`: у свіжому воркері
-  (`platform/process/isolated.ts`, 512 МіБ, 60 с — `PARSE_LIMITS`, як у file-storage) читання файлу (`reading`: кодування
+  (`platform/process/isolated.ts`, 2 ГіБ, 10 хв — `PARSE_LIMITS`, як у file-storage) читання файлу (`reading`: кодування
   з альтернативами й причиною `bom` / `content` / `recipe`, роздільник, `unclosedQuote`, `replacementChars`, `format` з
   `fingerprint` «fp1:…»), `events` (`StatementEvents`: `events[]` — `StatementEvent` з `legs`, `fee`, `feeIncluded` (є лише з комісією: `true` — сума рядка містить комісію, як у monobank; `false` — сума без неї), `original`, `rate`,
   `valueDate`, `description`, `currencyMark`, `flags` (`EventFlag`); `currencies` — гаманці партії; `country`) і `analysis` (`StatementAnalysis`: `table`, `columns[].role`, `dates`, `numbers`, `sign` —
@@ -114,7 +114,7 @@ BUD-01@PoC (імпорт, AC1, AC9–AC11): ролі стовпців `mcc` (з�
   відкривач не відкриває (чужий простір чи поле, неправильний чи вже використаний ключ), — відмова `ACCOUNT_BINDING`,
   розбору без прив'язки не буває. Результат: `account` (`AccountMatch`) або null без прив'язки; `checks`
   (`StatementChecks`, IMP-05: `figures`, `controls`, `bounds`, `account`, `signs`, `clarifications`, `flags`, `cardDebt`).
-- Не більше `PARSE_LIMITS.concurrent` (2; параметр `concurrent`) воркерів розбору одного парсера водночас, решта чекає черги
+- Не більше `PARSE_LIMITS.concurrent` (1: один воркер на процес, API і черга окремо; параметр `concurrent`) воркерів розбору одного парсера водночас, решта чекає черги
   (#624); `binding` може бути функцією, що повертає прив'язку: відкривач поля береться лише тоді, коли настала черга воркера.
   `PARSE_ENGINE_VERSION` — версія рушія, яку партія зберігає з кожним файлом (IMP-01 п. 9).
 - `HistoryParser.parseHistory(bytes, options?, corrections?)` → `HistoryParse` (BUD-21@PoC п. 4–6; той самий ізольований
@@ -189,6 +189,21 @@ IMP-06@PoC v2 FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 
 Схема `file_parsers`; міграції — `adapters/db/migrations/NNNN_slug.sql`.
 
+Кілька рахунків у файлі, частина 1 (IMP-15@main-flows FR 1, FR 6, FR 8; рядок G2 плану ГФ): шар розпізнавання, чисте й без
+побічних дій (`domain/multi-account.ts`). Чотири способи: колонка рахунку (за заголовком і значеннями; написання, що
+різняться регістром і пробілами, — один рахунок; рядок без значення лишається в `unassigned`), блок із ідентифікатором у шапці
+(IBAN, маска, «Рахунок: …»; два і більше блоки), широкий формат (колонка дати і дві та більше колонки сум, кожна — пропозиція
+рахунку з валютою із заголовка й періодом; нічого не створює, підтвердження — наступна частина) і аркуші (`planSheets`: аркуші
+років і місяців з однаковими колонками — одна таблиця, аркуш без операцій пропускається з причиною). Значення сум —
+десятковий текст (`normalizeAmount`), без чисел з плаваючою комою. `application/workbook-accounts.ts` читає аркуші книги
+(лише у воркері).
+
+Кілька рахунків у файлі, частина 2 (IMP-15@main-flows FR 2, FR 3; IMP-06@main-flows FR 1): `readFileAccounts` (`domain/file-accounts.ts`)
+перетворює розпізнавання на підсумок `StatementChecks.accounts` (`FileAccounts`: ключ `a0`…, ім'я — число IBAN чи картки маскується
+(`accountDisplayName`), джерело, валюта, період, рядків) і мітку `StatementEvent.account` для кожного рядка; без другого рахунку
+підсумку немає. Широкий формат лише перелічується, рядки не позначаються. Роль колонки `account` (рецепт, `ParseRules.columns`)
+називає колонку рахунку; без неї шукає рушій. Публічне: `ACCOUNT_SOURCES`, `accountDisplayName`, типи `FileAccount`, `FileAccounts`.
+
 ## Тести
 
 `domain/imp06-safe-pattern.test.ts`, `domain/imp06-encoding.test.ts`, `domain/imp06-table.test.ts`,
@@ -202,3 +217,6 @@ IMP-06@PoC v2 FR 10, FR 11, FR 13: `StatementOptions.locale` (BCP 47) — під
 `application/bud21-history-sources.test.ts` (джерело дати, колонка суми, порожні позначки, вид операції),
 `application/bud21-statement-history.test.ts` (файл історії в майстрі виписок),
 `application/imp08-original-page.test.ts`, `adapters/isolation/imp08-original-worker.test.ts` (оригінал для панелі кроку перевірки).
+`domain/imp15-multi-account.test.ts`, `application/imp15-workbook-accounts.test.ts` (IMP-15 частина 1: колонка, блок, широкий формат, аркуші).
+`application/imp15-file-accounts.test.ts` (IMP-15 частина 2: мітка рядка, роль «рахунок», широкий формат, маска).
+`application/imp15-sheets-per-account.test.ts` (IMP-15 FR 1, дефекти #1723, #1730: книга «аркуш на рахунок» читається вся; `application/workbook-delimited.ts` додає колонку «Рахунок» з назвою аркуша; таблиці з різними колонками з’єднуються за назвами заголовків, клітинка без колонки в аркуші порожня).

@@ -96,6 +96,15 @@ export interface BatchesTx {
   staleBatches(before: Date, limit: number): Promise<string[]>;
   /** Batches marked for deletion (a deletion stopped half-way). */
   deletingBatches(limit: number): Promise<string[]>;
+  /** IMP-01@main-flows FR 9: serialises the creation of the space's drafts (one draft per space). */
+  lockDrafts(): Promise<void>;
+  /**
+   * The space's draft whoever started it (null: none); the caller decides what of it the viewer may know. Not
+   * filtered by the viewer, so that «one per space» holds across members.
+   */
+  draft(): Promise<Batch | null>;
+  /** IMP-01@main-flows FR 9: whether one of the batch's accepted files has this content hash. */
+  hasContent(batchId: string, sha256: readonly string[]): Promise<boolean>;
 }
 
 /** A transaction of the module bound to the caller's space. */
@@ -131,7 +140,7 @@ export interface Originals {
     /** The SHA-256 of the bytes, hex (IMP-04 FR 3: the same file). */
     readonly sha256: string;
   }>;
-  /** A budget of one upload request: at most `bytes` of files together (the batch's room, ≤ 150 MiB). */
+  /** A budget of one upload request: at most `bytes` of files together (the batch's room, ≤ 600 MiB). */
   budget(declaredBytes: number | undefined, bytes: number): OriginalsBudget;
   /** A file name as file-storage keeps it (one line, no path, ≤ 255 characters): a rejected file's too. */
   cleanName(name: string): string;
@@ -171,6 +180,17 @@ export class BatchNotFoundError extends Error {
   }
 }
 
+/**
+ * IMP-01@main-flows FR 9: the space already has a draft. Never names it or its author: the author finds it with
+ * `GET /v1/import/draft`, anyone else has no business with it.
+ */
+export class DraftExistsError extends Error {
+  constructor() {
+    super("The space already has an import draft");
+    this.name = "DraftExistsError";
+  }
+}
+
 export interface BatchesDeps {
   readonly newId: () => string;
   readonly now: () => Date;
@@ -193,7 +213,7 @@ async function handOff(
 
 const stateChange = (before: BatchState, after: BatchState) => ({ field: "state", before, after });
 
-/** «Створити партію» (FR 1): the Owner's batch, its name optional, in «завантажено». */
+/** «Створити партію» (FR 1): the Owner's batch, its name optional, in «завантажено»; one draft per space (FR 9). */
 export async function createBatch(
   deps: BatchesDeps,
   tx: BatchesTx,
@@ -202,6 +222,10 @@ export async function createBatch(
   name: string | null,
 ): Promise<Handed<Batch>> {
   const at = deps.now();
+  // FR 9: one draft per space; two simultaneous creations meet at this lock.
+  await tx.lockDrafts();
+  const existing = await tx.draft();
+  if (existing) throw new DraftExistsError();
   const batch: Batch = {
     id: deps.newId(),
     householdId,
@@ -247,7 +271,7 @@ export interface UploadResult {
 
 /**
  * «Додати файли» (FR 3, FR 6, FR 7, FR 13): each file of the upload in turn. A file is checked against the batch's
- * ceilings (50 files, 150 MB) before it is read and again under the batch's lock after file-storage stored it (a
+ * ceilings (50 files, 600 MB) before it is read and again under the batch's lock after file-storage stored it (a
  * parallel upload cannot pass them); an original stored past them is removed again. The 50 files are the batch's rows,
  * accepted and rejected: a file the batch has no place for gets no row (#582 item 7), so a full batch never grows.
  */

@@ -8,7 +8,7 @@ import {
   type PlanRequest,
   type RowOutcome,
 } from "../../duplicate-matching/index.ts";
-import type { StatementEvent } from "../../file-parsers/index.ts";
+import { isTransferMark, type StatementEvent } from "../../file-parsers/index.ts";
 import {
   ImportBusy,
   importedRate,
@@ -19,6 +19,7 @@ import {
   ImportWriteRefused,
   ImportWriteVoided,
   type ImportCounts,
+  type ImportCreated,
   type ImportedRowInput,
   type ImportPlanContext,
   type ImportWriteInput,
@@ -40,10 +41,40 @@ import {
   type BatchHandOff,
   type Handed,
 } from "./batches.ts";
+import { walletsAdded, type AddedWalletsTx } from "./added-wallets.ts";
+import {
+  accountsToCreate,
+  ApplyAccountRefused,
+  type AccountToCreate,
+  type CreatedAccountsTx,
+} from "./created-accounts.ts";
+import {
+  ApplyCategoryRefused,
+  categoriesToCreate,
+  type CategoryToCreate,
+  type CreatedCategoriesTx,
+} from "./created-categories.ts";
 import type { ReviewBatchesTx } from "./decisions.ts";
+import { fileCategoryKey, fileCategoryLabel } from "./file-categories.ts";
+import { fileCategoryChoices, type FileCategoryChoices } from "./file-category-choices.ts";
 import { parsePurpose, type FileParse, type ParseTx, type SealedParse } from "./parse.ts";
 import type { StatementBalance } from "./statements.ts";
-import { readiness, type FilePlan, type FileReview, type ReadinessCode } from "./review.ts";
+import { recordOpeningsBefore, type OpeningBalancesTx } from "./rollback-cleanup.ts";
+import {
+  balancesToSet,
+  setBalances,
+  type BalanceCounts,
+  type BalanceOutcome,
+  type BalanceToSet,
+} from "./opening-balances.ts";
+import {
+  readiness,
+  SYSTEM_ANSWER_KINDS,
+  type FilePlan,
+  type Decided,
+  type FileReview,
+  type ReadinessCode,
+} from "./review.ts";
 
 /**
  * «Застосувати» (IMP-01@PoC FR 11; IMP-04@PoC FR 7, AC9; wave 2, the apply step, part a; #637). Nothing is written to
@@ -156,7 +187,13 @@ export interface ApplicationTx extends SkippedTx {
   sameFileApplied(batchFileId: string, accountId: string): Promise<string | null>;
 }
 
-export type ApplyBatchesTx = ReviewBatchesTx & ParseTx & ApplicationTx;
+export type ApplyBatchesTx = ReviewBatchesTx &
+  ParseTx &
+  ApplicationTx &
+  CreatedAccountsTx &
+  AddedWalletsTx &
+  CreatedCategoriesTx &
+  OpeningBalancesTx;
 
 export interface ApplyPorts {
   /** This module's transaction bound to the caller's space. */
@@ -189,6 +226,61 @@ export interface ApplyPorts {
    * for the caller's space; absent — none. Used only for a file without a counterparty column.
    */
   readonly merchantsOf?: (descriptions: readonly (string | null)[]) => Promise<(string | null)[]>;
+  /**
+   * IMP-08@main-flows FR 8 (G3): module accounts' `FileAccountCreation.create` for the caller's space — «Створити
+   * рахунок». Absent — a batch with such a decision cannot be applied (the route answers 500).
+   */
+  readonly createAccount?: (
+    input: Pick<AccountToCreate, "accountId" | "name" | "bank" | "currency" | "number" | "otherCurrencies">,
+  ) => Promise<{ readonly kind: "created" | "exists" | "invalid" | "duplicate" }>;
+  /**
+   * IMP-08@main-flows FR 8, FIN-01@main-flows FR 2 (G3 part 2): module accounts' `FileAccountCreation.setOpeningBalance`
+   * for the caller's space, after the rows are written. Absent — no balance is set (the account shows «Вказати залишок»).
+   */
+  readonly setOpeningBalance?: (input: {
+    readonly accountId: string;
+    readonly amount: string;
+    readonly currency: string;
+  }) => Promise<BalanceOutcome>;
+  /**
+   * IMP-16@main-flows FR 3, issue #1653 item 2: module accounts' `openingBalanceOf` for the caller's space — the figure an
+   * account has now, kept with the batch before it is set so «Скасувати імпорт» can put it back. Absent — a balance is
+   * set without the record (a wiring without the cancel's cleanup).
+   */
+  readonly openingBalanceOf?: (
+    accountId: string,
+    currency: string,
+  ) => Promise<{ readonly kind: "read"; readonly amount: string | null } | { readonly kind: "not-found" }>;
+  /**
+   * IMP-08@main-flows FR 9, FR 10 (G3 part 3): module categories' `FileCategoryCreation.create` for the caller's space —
+   * «Створити категорію». Absent — a batch with such a decision cannot be applied (the route answers 500).
+   */
+  readonly createCategory?: (input: {
+    readonly id: string;
+    readonly name: string;
+    readonly group: CategoryToCreate["group"];
+  }) => Promise<{ readonly kind: "created" | "exists" | "invalid" | "duplicate" }>;
+  /**
+   * IMP-08@main-flows FR 9, FR 11 (G15 part 1): module categories' `FileCategoryCreation.match` for the caller's space — the
+   * categories a label's name matches (a sure match takes the rows without a decision) and which of the mapped ids are
+   * the space's. Absent — a batch with a «зіставити з наявною» decision cannot be applied (the route answers 500).
+   */
+  readonly matchCategories?: (
+    labels: readonly string[],
+    ids: readonly string[],
+  ) => Promise<{
+    readonly matches: readonly {
+      readonly kind: "same" | "similar" | "none";
+      readonly categoryId: string | null;
+    }[];
+    readonly named: readonly { readonly id: string }[];
+  }>;
+  /**
+   * IMP-16@main-flows FR 3 (#1782): module accounts' `walletCurrencies` for the caller's space — the currencies an
+   * existing account has wallets for now, so the apply records the wallets its rows add before they are written. Absent
+   * — none is recorded (a wiring without the cancel's cleanup).
+   */
+  readonly walletCurrencies?: (accountId: string) => Promise<readonly string[] | null>;
   /** Module duplicate-matching's `planImport` for the caller's space. */
   readonly plan: (deps: PlanDeps, request: PlanRequest) => Promise<readonly RowOutcome[]>;
 }
@@ -206,6 +298,19 @@ export interface ApplyRow extends IncomingRow {
   /** BUD-01 FR 4: the bank's own category (masked as the description is) and the merchant category code; null — none. */
   readonly bankCategory: string | null;
   readonly mcc: string | null;
+  /**
+   * BUD-01@main-flows FR 4 (G6 part 2): the key of the category the user's own column names for the row (`fileCategoryKey`);
+   * absent — none. `fileCategoryId` — the category of the space it becomes (set by the apply from the batch's decisions).
+   */
+  readonly fileCategoryKey?: string;
+  readonly fileCategoryId?: string;
+  /**
+   * BUD-12@main-flows FR 1, IMP-03@main-flows FR 1 (G6 part 3): the row is a row of the user's own table (the file has a
+   * category, subcategory or transfer column), not of a bank statement; `tableTransfer` — its transfer column marks it
+   * (`isTransferMark`, as the history review reads it). Absent — a statement row.
+   */
+  readonly fromTable?: true;
+  readonly tableTransfer?: true;
   /** IMP-02 FR 5: the bank's fee in `amount` (the fee charged, positive); null — none. */
   readonly fee: Money | null;
 }
@@ -223,6 +328,15 @@ function originalOf(e: StatementEvent, amount: Money): Money | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * BUD-12@main-flows FR 1 (G6 part 3): a row of the user's own table — the parse read its category, subcategory or
+ * transfer cell (`StatementOptions.userCells`: present, also as null, only for such a file) — as against a bank statement
+ * row, which has none of them.
+ */
+export function isTableRow(e: Pick<StatementEvent, "category" | "subcategory" | "transferMark">): boolean {
+  return e.category !== undefined || e.subcategory !== undefined || e.transferMark !== undefined;
 }
 
 /** The writable rows of one file under its plan, or the issues of the rows that are not. Pure. */
@@ -256,6 +370,12 @@ export function fileRows(
   const excluded = new Set(plan.excluded);
   const flipped = new Set(plan.flipped);
   const readings = new Map(plan.readings.map((r) => [r.row, r.value]));
+  // IMP-15 FR 3: of a file with several accounts, only the rows of the accounts of this part (a row in no account — an
+  // empty account column — and the rows of a skipped account are left out, counted as excluded).
+  const own = plan.accounts ? new Set(plan.accounts.map((a) => a.key)) : null;
+  // The parts of one file add their `excluded` up: a row of another part's account is that part's to count, a row no part
+  // takes (a skipped account, no account) is counted by the leading part alone.
+  const elsewhere = new Set(plan.elsewhere ?? []);
   const rows: ApplyRow[] = [];
   const issues: { row: number; issue: RowIssue; detail?: RowIssueDetail }[] = [];
   let zero = 0;
@@ -263,6 +383,10 @@ export function fileRows(
   let failed = 0;
   const failedRows: IncomingRow[] = [];
   for (const e of events) {
+    if (own && !own.has(e.account ?? "")) {
+      if (plan.leader !== false && !elsewhere.has(e.account ?? "")) skipped += 1;
+      continue;
+    }
     if (excluded.has(e.row)) {
       skipped += 1;
       continue;
@@ -388,6 +512,11 @@ export function fileRows(
         maskNumbers(e.bankCategory?.replace(/[\p{Cc}\p{Cf}]/gu, " ") ?? null),
       ),
       mcc: importedMcc(e.mcc ?? null),
+      ...(fileCategoryKey(e) === null ? {} : { fileCategoryKey: fileCategoryKey(e)! }),
+      ...(isTableRow(e) ? { fromTable: true as const } : {}),
+      ...(e.transferMark != null && isTransferMark(e.transferMark, true)
+        ? { tableTransfer: true as const }
+        : {}),
     });
   }
   return { rows, excluded: skipped, zero, failed, failedRows, raw, issues };
@@ -441,6 +570,9 @@ export function importedRowInput(fileId: string, accountId: string, r: ApplyRow)
     bankCategory: r.bankCategory,
     mcc: r.mcc,
     ...(r.fee !== null ? { fee: r.fee } : {}),
+    ...(r.fileCategoryId !== undefined ? { fileCategoryId: r.fileCategoryId } : {}),
+    ...(r.fromTable ? { fromTable: true } : {}),
+    ...(r.tableTransfer ? { tableTransfer: true } : {}),
     // IMP-01 FR 16: the origin «в обробці» kept on the posted transaction.
     ...(r.bankStatus === "processing" ? { bankStatus: "processing" as const } : {}),
   };
@@ -458,6 +590,39 @@ interface Checked {
   readonly batch: Batch;
   readonly started: StoredApplication | null;
   readonly files: readonly ReadyFile[];
+  /** IMP-08@main-flows FR 8: the accounts this apply makes before it writes. */
+  readonly creates: readonly AccountToCreate[];
+  /** IMP-08@main-flows FR 9: the categories this apply makes before it writes. */
+  readonly categories: readonly CategoryToCreate[];
+  /** G15 part 1: «зіставити з наявною» and «Імпортувати без категорій». */
+  readonly categoryChoices: FileCategoryChoices;
+  /** G3 part 2: the balances for today the decisions give (accounts made and accounts picked). */
+  readonly balances: readonly BalanceToSet[];
+  /** IMP-02@main-flows FR 3, AC3 (G14 part 2): the currencies «+ додати ще валюту» adds to each existing account. */
+  readonly addCurrencies: Readonly<Record<string, readonly string[]>>;
+}
+
+/**
+ * IMP-02@main-flows FR 3, AC3 (G14 part 2): the currencies each existing account takes from the batch as wallets, by the
+ * person's decisions «Це мій наявний» with «+ додати ще валюту» (codes only, each once, sorted; an account decided twice
+ * in different files takes the union). Pure.
+ */
+export function currenciesToAdd(
+  reviews: readonly Pick<FileReview, "batchFileId">[],
+  decisions: readonly Decided[],
+): Readonly<Record<string, readonly string[]>> {
+  const files = new Set(reviews.map((r) => r.batchFileId));
+  const by = new Map<string, Set<string>>();
+  for (const { decision: d } of decisions) {
+    if (d.kind !== "file-account" || d.action !== "existing" || !d.accountId || !files.has(d.fileId))
+      continue;
+    if (!d.addCurrencies || d.addCurrencies.length === 0) continue;
+    const id = d.accountId.toLowerCase();
+    const set = by.get(id) ?? new Set<string>();
+    for (const c of d.addCurrencies) set.add(c);
+    by.set(id, set);
+  }
+  return Object.fromEntries([...by].map(([id, set]) => [id, [...set].sort()]));
 }
 
 const DECIDING: ReadonlySet<BatchState> = new Set(["parsed", "needs-review"]);
@@ -476,13 +641,54 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
   // Every accepted file is checked (a refused parse has no checks and nothing to write).
   if (accepted.some((f) => !reviews.some((r) => r.batchFileId === f.id)))
     throw new BatchStateErrorFor(batch.state);
-  const r = readiness(reviews, await tx.decisions(batchId));
+  const decisions = await tx.decisions(batchId);
+  const r = readiness(reviews, decisions);
   if (!r.ready) throw new ApplyNotReady(r.refusals.map((x) => x.code));
-  const parses = new Map((await tx.parses(batchId)).map((p) => [p.batchFileId, p]));
+  // IMP-08@main-flows FR 8: an account the apply makes has no stored currency yet — the one it is made in stands for it.
+  const creates = accountsToCreate(reviews, decisions);
+  const madeIn = new Map(creates.map((c) => [c.accountId, c.currency]));
+  const parses = new Map((await tx.parses(batchId, "all")).map((p) => [p.batchFileId, p]));
   const files: ReadyFile[] = [];
   for (const review of reviews) {
     const plan = r.files.find((p) => p.fileId === review.batchFileId)!;
     const parse = parses.get(review.batchFileId);
+    if (plan.accounts) {
+      // IMP-15 FR 3, FR 4: a file with several accounts is applied as one part for each account it goes to (the rows
+      // of a skipped account are left out); all parts are of this batch and of this one original.
+      if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
+      const targets = [...new Set(plan.accounts.flatMap((a) => (a.accountId ? [a.accountId] : [])))];
+      for (const [i, accountId] of targets.entries()) {
+        files.push({
+          review: { ...review, accountId, accountCurrency: madeIn.get(accountId) ?? review.accountCurrency },
+          plan: {
+            ...plan,
+            accounts: plan.accounts.filter((a) => a.accountId === accountId),
+            elsewhere: plan.accounts
+              .filter((a) => a.accountId !== null && a.accountId !== accountId)
+              .map((a) => a.key),
+            leader: i === 0,
+          },
+          parse,
+          sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, accountId),
+        });
+      }
+      continue;
+    }
+    // IMP-08@main-flows FR 8: a file that had no account goes where the person decided.
+    if (review.accountId === null && plan.ownAccountId !== undefined) {
+      if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
+      files.push({
+        review: {
+          ...review,
+          accountId: plan.ownAccountId,
+          accountCurrency: madeIn.get(plan.ownAccountId) ?? review.accountCurrency,
+        },
+        plan,
+        parse,
+        sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, plan.ownAccountId),
+      });
+      continue;
+    }
     // #637 item 1: a file without an account is never applied (readiness refuses it too).
     if (review.accountId === null) throw new ApplyNotReady(["confirm-account"]);
     if (parse?.state !== "parsed" || !parse.rowsSealed) throw new BatchStateErrorFor(batch.state);
@@ -493,7 +699,59 @@ async function check(tx: ApplyBatchesTx, batchId: string): Promise<Checked | Sto
       sameFileAppliedIn: await tx.sameFileApplied(review.batchFileId, review.accountId),
     });
   }
-  return { batch, started: stored, files };
+  return {
+    batch,
+    started: stored,
+    files,
+    creates,
+    categories: categoriesToCreate(reviews, decisions),
+    categoryChoices: fileCategoryChoices(reviews, decisions),
+    balances: balancesToSet(reviews, decisions),
+    addCurrencies: currenciesToAdd(reviews, decisions),
+  };
+}
+
+/**
+ * The batch's balances for today (G3 part 2), each account's figure now kept with the batch first (issue #1653 item 2),
+ * then handed to module accounts. Idempotent: a retried apply, a joined one and the recovery set the same figure again
+ * (the earlier value recorded stays the first one). A figure whose earlier value could not be kept is not set.
+ */
+export async function setBatchBalances(
+  deps: Pick<Deps, "now">,
+  ports: Pick<ApplyPorts, "run" | "setOpeningBalance" | "openingBalanceOf">,
+  batchId: string,
+  balances: readonly BalanceToSet[],
+): Promise<BalanceCounts> {
+  const set = ports.setOpeningBalance;
+  if (!set || balances.length === 0) return {};
+  const read = ports.openingBalanceOf;
+  if (!read) return setBalances(balances, set);
+  const { ready, skipped } = await recordOpeningsBefore(
+    read,
+    (rows) => ports.run((tx) => tx.recordOpeningsBefore(batchId, rows, deps.now())),
+    balances,
+  );
+  const counts = await setBalances(ready, set);
+  // The figure each account has now, the batch's, kept as well: the cancel puts the earlier one back only over it. A
+  // failure leaves the row without it (the cancel then puts the earlier figure back as before).
+  for (const b of ready) {
+    try {
+      const now = await read(b.accountId, b.currency);
+      if (now.kind === "read")
+        await ports.run((tx) =>
+          tx.recordOpeningsAfter(
+            batchId,
+            [{ accountId: b.accountId, currency: b.currency, after: now.amount }],
+            deps.now(),
+          ),
+        );
+    } catch {
+      // Left unrecorded.
+    }
+  }
+  return skipped > 0
+    ? { ...counts, "balances-pending": (counts["balances-pending"] ?? 0) + skipped }
+    : counts;
 }
 
 export interface Applied {
@@ -552,6 +810,18 @@ async function giveUp(
   return null;
 }
 
+/**
+ * IMP-05@main-flows FR 6: «reading:2,sign:1» — the answers the system gave in the batch's files (a file of several
+ * accounts counts once), empty when a person answered everything.
+ */
+export function systemAnswers(plans: readonly FilePlan[]): string {
+  const once = [...new Map(plans.map((p) => [p.fileId, p])).values()];
+  return SYSTEM_ANSWER_KINDS.flatMap((kind) => {
+    const n = once.reduce((sum, p) => sum + (p.system?.[kind] ?? 0), 0);
+    return n > 0 ? [`${kind}:${n}`] : [];
+  }).join(",");
+}
+
 /** C: the counts of the attempt, once; the audit entry (IMP-04 FR 10) by `actorId`. */
 async function finish(
   deps: Deps,
@@ -561,6 +831,7 @@ async function finish(
   counts: ImportCounts,
   actorId: string,
   statements: readonly StatementBalance[],
+  system: string = "",
 ): Promise<Handed<Applied>> {
   return run(async (tx) => {
     const batch = await tx.lockBatch(batchId);
@@ -584,6 +855,8 @@ async function finish(
       { field: "state", before: stored.fromState ?? null, after: "applied" },
       { field: "engine", before: null, after: engines.slice(0, 64) },
       ...recipes.map((id) => ({ field: "recipe", before: null, after: id })),
+      // IMP-05@main-flows FR 6: what the system answered because no person did (counts by kind), kept in the history.
+      ...(system === "" ? [] : [{ field: "answers.system", before: null, after: system.slice(0, 64) }]),
       ...Object.entries(result.counts)
         .filter(([name, n]) => n > 0 || COUNTED.has(name))
         // A field name has no hyphen: «already-imported» is «rows.alreadyImported».
@@ -666,12 +939,41 @@ export async function applyBatch(
     const engineOrder = sealed.analysis.dates?.chosen.value.order ?? null;
     if (file.plan.dateOrder !== null && file.plan.dateOrder !== engineOrder)
       throw new ApplyUnsupported("date-order");
-    const out = await withDescriptionMerchants(
+    const merged = await withDescriptionMerchants(
       fileRows(sealed.events.events, file.plan, file.review),
       sealed.analysis,
       ports,
     );
-    for (const i of out.issues) issues.push({ fileId: file.review.batchFileId, row: i.row, issue: i.issue });
+    for (const i of merged.issues)
+      issues.push({ fileId: file.review.batchFileId, row: i.row, issue: i.issue });
+    // BUD-01@main-flows FR 4 (G6 part 2): a row whose label the person decided «Створити категорію» takes that category
+    // with the source «з файлу»; G15 part 1: «зіставити з наявною» takes the space's category, a label whose name the
+    // space has without a decision takes it too (a sure match, IMP-08 FR 9), «Імпортувати без категорій» takes none; a
+    // label «Пропустити» or a similar name without a decision leaves the row without one.
+    const fileId = file.review.batchFileId;
+    const made = new Map(
+      checked.categories.filter((c) => c.fileId === fileId).map((c) => [c.key, c.categoryId]),
+    );
+    const targets = checked.categoryChoices.off.has(fileId)
+      ? new Map<string, string>()
+      : await categoryTargets(
+          ports,
+          fileId,
+          merged.rows,
+          sealed.events.events,
+          made,
+          checked.categoryChoices,
+        );
+    const out =
+      targets.size === 0
+        ? merged
+        : {
+            ...merged,
+            rows: merged.rows.map((r) => {
+              const id = r.fileCategoryKey === undefined ? undefined : targets.get(r.fileCategoryKey);
+              return id === undefined ? r : { ...r, fileCategoryId: id };
+            }),
+          };
     total += out.rows.length;
     // #654: one apply writes at most APPLY_ROWS_MAX rows (checked before anything is stored).
     if (total > APPLY_ROWS_MAX) throw new ApplyTooLarge();
@@ -686,6 +988,14 @@ export async function applyBatch(
     });
   }
   if (issues.length > 0) throw new ApplyRowsRefused(issues);
+
+  // IMP-08@main-flows FR 8: «Створити рахунок» — the accounts are made now, before anything of the batch is written, so
+  // a refusal leaves the batch as it was; recorded first (the batch's «створено цим пакетом»), made under the derived id.
+  if (checked.creates.length > 0)
+    await makeAccounts(deps, ports, batchId, withRowCurrencies(checked.creates, prepared));
+
+  // IMP-08@main-flows FR 9, FR 10: «Створити категорію» — the same way, after the accounts and before the rows.
+  if (checked.categories.length > 0) await makeCategories(deps, ports, batchId, checked.categories);
 
   // A: the result «in progress», the batch «застосовано» — unless a crashed apply left it so (its attempt goes on).
   const at = deps.now();
@@ -719,7 +1029,7 @@ export async function applyBatch(
     }));
 
   // B: module transactions writes every file's rows, each file planned after the one before it is written.
-  const accountIds = prepared.map((p) => p.file.review.accountId);
+  const accountIds = [...new Set(prepared.map((p) => p.file.review.accountId))];
   let counts: ImportCounts;
   try {
     counts = (
@@ -729,7 +1039,8 @@ export async function applyBatch(
           attemptId,
           actorId,
           accountIds,
-          fileIds: prepared.map((p) => p.file.review.batchFileId),
+          fileIds: [...new Set(prepared.map((p) => p.file.review.batchFileId))],
+          ...(Object.keys(checked.addCurrencies).length > 0 ? { addCurrencies: checked.addCurrencies } : {}),
         },
         async (context) => {
           const outcomes: RowOutcome[] = [];
@@ -753,6 +1064,8 @@ export async function applyBatch(
           for (const p of prepared) {
             const fileId = p.file.review.batchFileId;
             const accountId = p.file.review.accountId;
+            // IMP-15: the parts of one file each replace only their own account's skipped rows.
+            const only = p.file.plan.accounts ? accountId : undefined;
             const planOf = (sameFileAppliedIn: string | null) =>
               ports.plan(
                 { candidates },
@@ -802,12 +1115,12 @@ export async function applyBatch(
                 const of = await tx.lockBatch(same);
                 if (!of || of.state !== "applied") return false;
               }
-              await tx.replaceSkipped(batchId, fileId, skippedOf(planned));
+              await tx.replaceSkipped(batchId, fileId, skippedOf(planned), only);
               return true;
             });
             if (!bound) {
               planned = await planOf(null);
-              await ports.run((tx) => tx.replaceSkipped(batchId, fileId, skippedOf(planned)));
+              await ports.run((tx) => tx.replaceSkipped(batchId, fileId, skippedOf(planned), only));
             }
             const create: ImportedRowInput[] = [];
             for (const o of planned) {
@@ -835,9 +1148,15 @@ export async function applyBatch(
               // into (FR 5: merged with it, or a key match with it — a duplicate, still one operation in the balance);
               // the posted row in place of a pending one (FR 6). A duplicate of anything else, and «уже імпортовано», —
               // nothing.
-              const link: Pick<ImportedRowInput, "mergeInto" | "replaces" | "ifUnlinked"> | null =
+              const link: Pick<
+                ImportedRowInput,
+                "mergeInto" | "replaces" | "ifUnlinked" | "doubtful"
+              > | null =
                 o.kind === "import" || o.kind === "repeat" || o.kind === "possible-duplicate"
-                  ? {}
+                  ? // IMP-04@main-flows AC12: the doubtful pairs of a new transaction are stored with it.
+                    o.doubtful
+                    ? { doubtful: o.doubtful }
+                    : {}
                   : o.kind === "merge"
                     ? { mergeInto: o.with }
                     : o.kind === "duplicate" && o.merge
@@ -848,12 +1167,77 @@ export async function applyBatch(
               if (link === null) continue;
               create.push({ ...importedRowInput(fileId, accountId, r), ...link });
             }
-            const { unlinked } = await context.create(create);
+            // IMP-16@main-flows FR 3 (#1782): the wallets these rows add to an account that existed are recorded before
+            // they are made (inside the write, another database), so a write that fails afterwards leaves the record.
+            await recordAddedWallets(deps, ports, batchId, accountId, create, checked);
+            const written = await context.create(create);
+            const unlinked = [...written.unlinked];
+            // IMP-04@main-flows FR 4 (#1798): a table row another row of the space already stands for (by its
+            // fingerprint, written meanwhile by another import or a «Взяти») is not written: it is a duplicate of that
+            // row, and, when that row is another batch's, kept with this batch's skipped rows (IMP-16 FR 7), so the
+            // rollback of that batch restores it. The holder's batch is locked while the row is bound to it, as for
+            // «уже імпортовано» above; one rolled back meanwhile — the rows are written again (its rows are gone now).
+            const heldAt = new Map<number, string>();
+            const boundHeld: SkippedRow[] = [];
+            // `last`: a row held again after the retry is a duplicate of its holder (a live row: a kept one of a rolled-back
+            // batch, too), never counted as written; bound only to a batch that stands.
+            const bindHeld = async (
+              held: ImportCreated["held"],
+              last = false,
+            ): Promise<ReadonlySet<string>> => {
+              const others = [
+                ...new Set(
+                  held.flatMap((h) => (h.ofBatchId !== null && h.ofBatchId !== batchId ? [h.ofBatchId] : [])),
+                ),
+              ].sort();
+              return ports.run(async (tx) => {
+                const gone = new Set<string>();
+                for (const id of others) {
+                  const of = await tx.lockBatch(id);
+                  if (!of || of.state !== "applied") gone.add(id);
+                }
+                for (const h of held) {
+                  const ofGone = h.ofBatchId !== null && gone.has(h.ofBatchId);
+                  if (ofGone && !last) continue;
+                  heldAt.set(h.row, h.of);
+                  if (!ofGone && h.ofBatchId !== null && h.ofBatchId !== batchId)
+                    boundHeld.push({
+                      batchFileId: fileId,
+                      row: h.row,
+                      accountId,
+                      ofTransactionId: h.of,
+                      ofBatchId: h.ofBatchId,
+                    });
+                }
+                if (boundHeld.length > 0)
+                  await tx.replaceSkipped(batchId, fileId, [...skippedOf(planned), ...boundHeld], only);
+                return gone;
+              });
+            };
+            const heldHere = written.held.filter((h) => h.fileId === fileId);
+            if (heldHere.length > 0) {
+              const gone = await bindHeld(heldHere);
+              const again = new Set(
+                heldHere.flatMap((h) => (h.ofBatchId !== null && gone.has(h.ofBatchId) ? [h.row] : [])),
+              );
+              if (again.size > 0) {
+                const retried = await context.create(
+                  create.filter((c) => c.fileId === fileId && again.has(c.row)),
+                );
+                unlinked.push(...retried.unlinked);
+                // Held again (a third row took the fingerprint meanwhile): a duplicate of it, bound if its batch stands.
+                const heldAgain = retried.held.filter((h) => h.fileId === fileId);
+                if (heldAgain.length > 0) await bindHeld(heldAgain, true);
+              }
+            }
             // A link the other transaction no longer takes (it changed since the plan): a merge is written as
             // «Можливий дубль» of it, a replacement as a new transaction, a key match stays a duplicate (nothing written).
             const missed = new Set(unlinked.filter((u) => u.fileId === fileId).map((u) => u.row));
             for (const o of planned) {
-              if (!missed.has(o.row)) outcomes.push(o);
+              const holder = heldAt.get(o.row);
+              if (holder !== undefined)
+                outcomes.push({ row: o.row, occurrence: o.occurrence, kind: "duplicate", of: holder });
+              else if (!missed.has(o.row)) outcomes.push(o);
               else if (o.kind === "merge")
                 outcomes.push({
                   row: o.row,
@@ -893,11 +1277,27 @@ export async function applyBatch(
     counts = settled;
   }
 
+  // G3 part 2: the balances for today, now that the rows are in the journal's way — each account dates its «Початковий
+  // залишок» at its first transaction. Idempotent, so a retried or joined apply sets the same figure again.
+  if (checked.balances.length > 0)
+    counts = { ...counts, ...(await setBatchBalances(deps, ports, batchId, checked.balances)) };
+  const without = withoutBalance(checked.creates, checked.balances);
+  if (without > 0) counts = { ...counts, "accounts-without-balance": without };
+
   // C: the counts, once; the audit entry (IMP-04 FR 10).
   // IMP-17 FR 3, FR 4: each file's closing balance and the user's choice are kept with the batch and queued in this same
   // transaction (statements.ts), so a rollback of the apply leaves no job and a crash after the commit loses none.
   const statements = statementBalances(prepared.map((p) => p.file));
-  const finished = await finish(deps, ports.run, batchId, attemptId, counts, actorId, statements);
+  const finished = await finish(
+    deps,
+    ports.run,
+    batchId,
+    attemptId,
+    counts,
+    actorId,
+    statements,
+    systemAnswers(prepared.map((p) => p.file.plan)),
+  );
   // IMP-03 FR 15, AC15: which card payments named a full own number in the original text (before the mask) — read only
   // now, so a failure here never touches the apply (the lines are flagged for review instead).
   const ownSources = await ownSourcesOf(ports, prepared);
@@ -910,10 +1310,191 @@ export async function applyBatch(
   };
 }
 
+/**
+ * IMP-08@main-flows FR 8 (G3): records the accounts the batch is about to make, then makes each (idempotent by its
+ * derived id: a retried or a concurrent apply finds the account the first try made). The module accounts refusing one —
+ * invalid data, or the space has the account already — is {@link ApplyAccountRefused}: the batch rows are not written. Accounts made before the refusal remain (each is its own
+ * accounts transaction); a retry finds them by their derived id.
+ */
+async function makeAccounts(
+  deps: Deps,
+  ports: Pick<ApplyPorts, "run" | "createAccount">,
+  batchId: string,
+  creates: readonly AccountToCreate[],
+): Promise<void> {
+  if (!ports.createAccount) throw new Error("The apply is not wired to make accounts");
+  const at = deps.now();
+  await ports.run((tx) => tx.recordCreatedAccounts(batchId, creates, at));
+  for (const c of creates) {
+    const made = await ports.createAccount(c);
+    if (made.kind === "invalid") throw new ApplyAccountRefused(c.fileId, c.key, "account-invalid");
+    if (made.kind === "duplicate") throw new ApplyAccountRefused(c.fileId, c.key, "account-duplicate");
+  }
+}
+
+/**
+ * IMP-08@main-flows FR 9, FR 10 (G3 part 3): records the categories the batch is about to make (with whether the batch
+ * makes their group), then makes each — idempotent by its derived id, never changing a category that exists. The
+ * categories module refusing one (the space has the name, or the group is not usable) is {@link ApplyCategoryRefused}:
+ * the batch rows are not written; categories made before it remain and a retry finds them by their ids.
+ */
+/**
+ * G15 part 1: the category of the space each label of the file's rows goes to — the ones the batch makes, the ones the
+ * person mapped (each must be the space's own: else {@link ApplyCategoryRefused}) and the sure matches of the labels
+ * nobody decided. Nothing is written.
+ */
+async function categoryTargets(
+  ports: Pick<ApplyPorts, "matchCategories">,
+  fileId: string,
+  rows: readonly { readonly fileCategoryKey?: string }[],
+  events: readonly { readonly category?: string | null; readonly subcategory?: string | null }[],
+  made: ReadonlyMap<string, string>,
+  choices: FileCategoryChoices,
+): Promise<Map<string, string>> {
+  const targets = new Map(made);
+  const mapped = choices.mapped.get(fileId) ?? new Map<string, string>();
+  const decided = choices.decided.get(fileId) ?? new Set<string>();
+  const present = new Set(rows.flatMap((r) => (r.fileCategoryKey === undefined ? [] : [r.fileCategoryKey])));
+  // The labels of the rows, once each, by key (the first spelling in the file).
+  const labels = new Map<string, string>();
+  for (const e of events) {
+    const label = fileCategoryLabel(e);
+    const key = fileCategoryKey(e);
+    if (label !== null && key !== null && present.has(key) && !labels.has(key)) labels.set(key, label);
+  }
+  const open = [...labels].filter(([key]) => !decided.has(key)).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  if (mapped.size === 0 && open.length === 0) return targets;
+  if (!ports.matchCategories) {
+    if (mapped.size > 0) throw new Error("The apply is not wired to map categories");
+    return targets;
+  }
+  const ids = [...new Set(mapped.values())].sort();
+  const found = await ports.matchCategories(
+    open.map(([, label]) => label),
+    ids,
+  );
+  const usable = new Set(found.named.map((n) => n.id));
+  for (const [key, id] of [...mapped].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    if (!usable.has(id)) throw new ApplyCategoryRefused(fileId, key, "category-invalid");
+    targets.set(key, id);
+  }
+  for (const [i, [key]] of open.entries()) {
+    const m = found.matches[i];
+    if (m?.kind === "same" && m.categoryId !== null) targets.set(key, m.categoryId);
+  }
+  return targets;
+}
+
+async function makeCategories(
+  deps: Deps,
+  ports: Pick<ApplyPorts, "run" | "createCategory">,
+  batchId: string,
+  creates: readonly CategoryToCreate[],
+): Promise<void> {
+  if (!ports.createCategory) throw new Error("The apply is not wired to make categories");
+  const at = deps.now();
+  await ports.run((tx) =>
+    tx.recordCreatedCategories(
+      batchId,
+      creates.map((c) => ({
+        fileId: c.fileId,
+        key: c.key,
+        categoryId: c.categoryId,
+        groupId: c.group.id,
+        groupMade: c.group.kind === "new",
+      })),
+      at,
+    ),
+  );
+  for (const c of creates) {
+    const made = await ports.createCategory({ id: c.categoryId, name: c.name, group: c.group });
+    if (made.kind === "invalid") throw new ApplyCategoryRefused(c.fileId, c.key, "category-invalid");
+    if (made.kind === "duplicate") throw new ApplyCategoryRefused(c.fileId, c.key, "category-duplicate");
+    // Made now: the record names the group it was made in (a refused try may have recorded the group decided then).
+    if (made.kind === "created")
+      await ports.run((tx) =>
+        tx.recordCreatedCategories(
+          batchId,
+          [
+            {
+              fileId: c.fileId,
+              key: c.key,
+              categoryId: c.categoryId,
+              groupId: c.group.id,
+              groupMade: c.group.kind === "new",
+            },
+          ],
+          at,
+          true,
+        ),
+      );
+  }
+}
+
+/**
+ * IMP-16@main-flows FR 3 (#1782): records the wallets the rows `create` add to `accountId` (an account that existed
+ * before the batch; one the batch makes is taken away whole). A recorded row stays on a retry, though the wallet exists
+ * by then and adds nothing. A failure of the account read is not swallowed: the write does not start.
+ */
+async function recordAddedWallets(
+  deps: Deps,
+  ports: Pick<ApplyPorts, "run" | "walletCurrencies">,
+  batchId: string,
+  accountId: string,
+  create: readonly Pick<ImportedRowInput, "amount">[],
+  checked: Pick<Checked, "creates" | "addCurrencies">,
+): Promise<void> {
+  if (!ports.walletCurrencies || create.length === 0) return;
+  const id = accountId.toLowerCase();
+  if (checked.creates.some((c) => c.accountId.toLowerCase() === id)) return;
+  const decided = Object.entries(checked.addCurrencies).find(([k]) => k.toLowerCase() === id)?.[1] ?? [];
+  const wallets = walletsAdded(
+    accountId,
+    await ports.walletCurrencies(accountId),
+    create.map((r) => r.amount.currency),
+    decided,
+  );
+  if (wallets.length === 0) return;
+  const at = deps.now();
+  await ports.run((tx) => tx.recordAddedWallets(batchId, wallets, at));
+}
+
+/**
+ * IMP-08@main-flows FR 8, IMP-02@main-flows FR 1 (G3 part 2): an account whose rows hold more than one currency is made
+ * multi-currency — the decision's currency first, one wallet for each other currency of its rows (sorted, so the same
+ * batch always asks the same). Rows of other files going to the same account count too.
+ */
+export function withRowCurrencies(
+  creates: readonly AccountToCreate[],
+  prepared: readonly { file: ReadyFile; rows: readonly ApplyRow[] }[],
+): readonly AccountToCreate[] {
+  const seen = new Map<string, Set<string>>();
+  for (const p of prepared) {
+    const set = seen.get(p.file.review.accountId) ?? new Set<string>();
+    for (const r of p.rows) set.add(r.amount.currency);
+    seen.set(p.file.review.accountId, set);
+  }
+  return creates.map((c) => ({
+    ...c,
+    otherCurrencies: [...(seen.get(c.accountId) ?? [])].filter((x) => x !== c.currency).sort(),
+  }));
+}
+
+/** The accounts the batch makes that no balance was given for (a count of the result, FR 8: the balance is incomplete). */
+export function withoutBalance(
+  creates: readonly AccountToCreate[],
+  balances: readonly BalanceToSet[],
+): number {
+  const given = new Set(balances.map((b) => b.accountId));
+  return new Set(creates.map((c) => c.accountId).filter((id) => !given.has(id))).size;
+}
+
 /** IMP-17 FR 3, FR 4: the files that print a closing balance and the date it is at (the statement's end). */
 export function statementBalances(files: readonly ReadyFile[]): StatementBalance[] {
   const out: StatementBalance[] = [];
   for (const { review, plan } of files) {
+    // IMP-15 FR 4: the printed balance of a file with several accounts belongs to none of them (per account: a later part, it needs a step for each account — migration 0023).
+    if (plan.accounts) continue;
     const { bounds } = review.checks;
     const currency = bounds.currency ?? review.checks.currency ?? review.accountCurrency;
     if (!bounds.end || bounds.closing === null || !currency) continue;
@@ -968,7 +1549,10 @@ export async function ownSourcesOf(
  */
 export async function recoverStuckApplications(
   deps: Deps,
-  ports: Pick<ApplyPorts, "run" | "settle">,
+  ports: Pick<ApplyPorts, "run" | "settle"> & {
+    /** Issue #1653 item 1: the balance ports for the person who applied (module accounts); absent — none are set. */
+    readonly balances?: (actorId: string) => Pick<ApplyPorts, "setOpeningBalance" | "openingBalanceOf">;
+  },
 ): Promise<Handed<{ readonly settled: number; readonly failed: number }>> {
   const before = new Date(deps.now().getTime() - STUCK_AFTER_MS);
   const stuck = await ports.run((tx) => tx.stuckApplications(before, STUCK_PER_RUN));
@@ -976,16 +1560,37 @@ export async function recoverStuckApplications(
   let settled = 0;
   let failed = 0;
   for (const a of stuck) {
-    const accountIds = (await ports.run((tx) => tx.reviews(a.batchId))).flatMap((r) =>
-      r.accountId === null ? [] : [r.accountId],
-    );
+    let balances: readonly BalanceToSet[] = [];
+    const accountIds = await ports.run(async (tx) => {
+      const reviews = await tx.reviews(a.batchId);
+      const decisions = await tx.decisions(a.batchId);
+      balances = balancesToSet(reviews, decisions);
+      return [
+        ...reviews.flatMap((r) => (r.accountId === null ? [] : [r.accountId])),
+        // IMP-15: the accounts a file with several was decided to go to.
+        ...decisions.flatMap(({ decision: d }) =>
+          d.kind === "file-account" && d.action === "existing" && d.accountId ? [d.accountId] : [],
+        ),
+        // IMP-08@main-flows FR 8: the accounts this batch made, and the ones a file with none bound was decided to go to.
+        ...accountsToCreate(reviews, decisions).map((c) => c.accountId),
+      ];
+    });
     const counts = await giveUp(deps, ports, a.batchId, a.attemptId, accountIds);
     if (counts === undefined) {
       failed += 1;
       continue;
     }
     if (counts) {
-      const done = await finish(deps, ports.run, a.batchId, a.attemptId, counts, a.appliedBy, []).catch(
+      // Issue #1653 item 1: the apply that crashed after its rows were written never set the batch's balances; the
+      // recovery does (idempotent: a figure set already is corrected to itself, the earlier value kept stays the first).
+      const set = await setBatchBalances(
+        deps,
+        { run: ports.run, ...(ports.balances?.(a.appliedBy) ?? {}) },
+        a.batchId,
+        balances,
+      ).catch(() => ({}));
+      const withBalances = { ...counts, ...set };
+      const done = await finish(deps, ports.run, a.batchId, a.attemptId, withBalances, a.appliedBy, []).catch(
         () => null,
       );
       if (!done) {

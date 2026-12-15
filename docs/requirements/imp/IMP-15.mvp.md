@@ -4,24 +4,18 @@
 **Реліз:** MVP · **Пріоритет:** S
 
 **Зв'язки**
-- Розширює: IMP-15@PoC v2
+- Розширює: IMP-15@main-flows
 - Залежить від: IMP-01@MVP, IMP-03@MVP, IMP-05@MVP
 - Дизайн: S-170, S-171
 - Спільні правила: —
 - Сценарії: UC-IMP-06, UC-IMP-30
 - Модуль: import-sessions, file-parsers
-- Перевіряється: —
+- Перевіряється: apps/api/src/modules/file-parsers/domain/imp15-multi-account.test.ts, apps/api/src/modules/file-parsers/application/imp15-workbook-accounts.test.ts, apps/api/src/modules/file-parsers/application/imp15-file-accounts.test.ts, apps/api/src/modules/import-sessions/application/imp15-file-accounts.test.ts, apps/api/test/imp15-file-accounts.it.test.ts, apps/api/src/modules/import-sessions/application/imp15-wide-confirm.test.ts, apps/api/test/imp15-file-accounts-apply.it.test.ts, apps/api/src/modules/import-sessions/application/imp15-account-balances.test.ts, apps/api/test/imp15-batch-apply.it.test.ts, `apps/api/test/imp08-created-accounts.it.test.ts`, `apps/api/src/modules/import-sessions/application/imp08-created-accounts.test.ts`, apps/api/src/modules/file-parsers/application/imp15-sheets-per-account.test.ts, apps/web/e2e/acc-main-flows-02-one-file-all-accounts.spec.ts
 
 **Мета.** Як учасник, я хочу імпортувати виписку, що містить кілька рахунків або карток, щоб не ділити її вручну.
 
 **Функціональні вимоги**
-1. Система повинна визначати розділи файлу з різними ідентифікаторами рахунку: кілька полів `:25:` у MT940, кілька виписок у CAMT, кілька рахунків у OFX, аркуш або блок на рахунок у таблиці, розділ на картку в PDF.
-2. Майстер показує кожен розділ окремо: ідентифікатор (IBAN або маска картки), період, кількість рядків і рахунок простору, з яким він зіставлений за ідентифікатором.
-3. Розділ без збігу можна зіставити з наявним рахунком, створити для нього новий рахунок або пропустити. Захист від імпорту в чужий рахунок (незбіг IBAN або маски) діє для кожного розділу.
-4. Кожен розділ стає окремою партією зі спільним посиланням на один оригінал. Звірка залишку, дублі, застосування і відкат виконуються на рівні партії.
-5. Перекази між рахунками з того самого файлу паруються за звичайними правилами парування.
+1. Система повинна визначати розділи файлу з різними ідентифікаторами рахунку: кілька полів `:25:` у MT940, кілька виписок у CAMT, кілька рахунків у OFX, колонка рахунку в рядку, аркуш або блок на рахунок у таблиці, розділ на картку в PDF.
 
 **Критерії приймання**
-1. **Given** MT940 із двома рахунками, обидва IBAN є в просторі **When** файл розібрано **Then** створено дві партії, кожна в свій рахунок, зі своєю звіркою залишку.
-2. **Given** другий IBAN не належить простору **When** користувач натискає «Пропустити» **Then** імпортується лише перший розділ, а звіт показує пропущений розділ.
-3. **Given** таблиця з двома аркушами на дві картки і переказом 500 EUR між ними **When** обидві партії застосовані **Then** переказ спаровано і він не входить у витрати чи доходи.
+1. **Given** MT940 із двома рахунками, обидва IBAN є в просторі **When** файл розібрано **Then** створено одну партію з двома рахунками зі своєю звіркою залишку для кожного.

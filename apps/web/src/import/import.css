@@ -9,6 +9,24 @@
   min-width: 0;
 }
 
+/* IMP-01 defect #1636: the row of steps keeps a gap under the page title (the title's box ended where the chips began). */
+.imp > .ws-stepper {
+  margin-block-start: var(--ws-space-3);
+}
+
+.imp-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* IMP-01@main-flows FR 7: «Почати заново» and «Видалити чернетку» sit under the list, quiet, and wrap on a narrow screen. */
+.imp-draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-3);
+}
+
 .imp-intro {
   margin: 0;
   max-inline-size: calc(var(--ws-space-8) * 12);
@@ -420,21 +438,6 @@
 
 .imp-orig-grid tbody th:not(:has(button)) {
   padding: var(--ws-space-1) var(--ws-space-2);
-}
-
-.imp-orig-pick {
-  min-inline-size: var(--ws-touch-target);
-  min-block-size: var(--ws-touch-target);
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.imp-orig-pick:focus-visible {
-  outline: 2px solid var(--ws-focus);
-  outline-offset: -2px;
 }
 
 .imp-orig-grid tr[data-header] td {
@@ -912,4 +915,253 @@
   background: var(--ws-tint-info);
   box-shadow: inset 3px 0 0 var(--ws-link);
   font-weight: 600;
+}
+
+/* IMP-08@main-flows FR 6 (G14): the step «Рахунки» — the name over its source, the count over its period, the choice
+   over the account it needs; long names wrap inside their column. */
+.imp-acc-name,
+.imp-acc-count,
+.imp-acc-decision {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * IMP-08@main-flows FR 12 (G16): the step «Перевірка» — cards of questions. A card is a block of one question: the title,
+ * the ground, the variants (CMP-78 cards) and the actions; «Відкрити файл» opens the original in a column beside the cards.
+ */
+.imp-q-title {
+  margin: 0;
+}
+.imp-q-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ws-space-4);
+  align-items: start;
+}
+.imp-q-body-open {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.imp-q-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  min-width: 0;
+}
+.imp-q {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.imp-q h3,
+.imp-q-text {
+  margin: 0;
+}
+.imp-q-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+}
+.imp-q-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-1);
+  align-items: flex-start;
+  max-width: 100%;
+}
+.imp-q-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+  justify-content: flex-end;
+}
+.imp-q-original {
+  position: sticky;
+  top: var(--ws-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  min-width: 0;
+  max-height: 100vh;
+  overflow: auto;
+}
+.imp-q-compare {
+  margin-top: var(--ws-space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  min-width: 0;
+}
+.imp-q-compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-3);
+  align-items: center;
+}
+.imp-q-compare-head h3 {
+  margin: 0;
+  margin-right: auto;
+}
+.imp-q-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.imp-q-files li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * IMP-08@main-flows FR 14 (G17): the step «Готово» — the row of tiles, the list «Лишилось вирішити», the muted counts the
+ * tiles do not carry, the status line and the two blocks of the cancel dialog. Long names wrap; nothing scrolls sideways.
+ */
+.imp-done-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  margin-block-start: var(--ws-space-5);
+}
+
+.imp-done-extra {
+  margin-block-start: var(--ws-space-4);
+  color: var(--ws-ink-muted);
+}
+
+.imp-done-extra .imp-result-tile {
+  flex: 0 1 auto;
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-1) var(--ws-space-3);
+  background: transparent;
+}
+
+.imp-done-extra .imp-result-tile-n {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.imp-done-status {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.imp-cancel-blocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-5);
+  margin-block-start: var(--ws-space-4);
+}
+
+.imp-cancel-blocks section {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.imp-cancel-blocks ul {
+  margin: 0;
+  padding-inline-start: var(--ws-space-5);
+}
+
+/* IMP-04@main-flows FR 4 (G19 part 2): the comparison table of the re-import of a table. */
+.imp-reimport {
+  margin-top: var(--ws-space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  min-width: 0;
+}
+.imp-reimport-head h3 {
+  margin: 0;
+}
+.imp-reimport-decision {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-1);
+  align-items: center;
+}
+.imp-reimport-status {
+  margin: 0;
+}
+.imp-reimport-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.imp-reimport-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ws-space-1);
+}
+
+.imp-cat-file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-3);
+  margin-block-end: var(--ws-space-6);
+}
+
+.imp-cat-name {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.imp-cat-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ws-space-3);
+  min-width: 0;
+}
+
+.imp-cat-badge {
+  min-inline-size: calc(var(--ws-space-8) * 3);
+  justify-content: center;
+}
+
+.imp-cat-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-3);
+  min-width: 0;
+}
+
+.imp-cat-new > * {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.imp-cat-off,
+.imp-cat-unchanged {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-3);
+  overflow-wrap: anywhere;
+}
+
+/* IMP-02@main-flows FR 1 (G14): the choice «Один рахунок з гаманцями» / «Окремий рахунок на кожну валюту». */
+.imp-acc-wallets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--ws-font-sm, 0.875rem);
 }

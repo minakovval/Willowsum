@@ -25,6 +25,7 @@ import {
 } from "../src/modules/transactions/adapters/db/import-candidates.ts";
 import { createImportCandidates } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
@@ -60,12 +61,14 @@ async function batchWithFile(space: Space, bytes: Buffer): Promise<{ batchId: st
     origin: WEB,
     ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
   };
-  const created = await app.inject({
-    method: "POST",
-    url: "/v1/import/batches",
-    headers: { ...headers, "content-type": "application/json" },
-    payload: "{}",
-  });
+  const created = await createBatchBeside(db.owner, space, () =>
+    app.inject({
+      method: "POST",
+      url: "/v1/import/batches",
+      headers: { ...headers, "content-type": "application/json" },
+      payload: "{}",
+    }),
+  );
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
   const boundary = `ws-${randomUUID()}`;
@@ -237,7 +240,7 @@ describe("IMP-04@PoC FR 1, FR 4: the plan on an account with thousands of transa
     expect(elapsed).toBeLessThan(10_000);
   });
 
-  it("IMP-04@PoC FR 1: the window query is served by the index by account and date", async () => {
+  it("IMP-04@PoC FR 1: the window query is served by the index by account and bank date", async () => {
     const space = await newSpace();
     const account = randomUUID();
     await seedImported(space.householdId, account, randomUUID(), 3_000);
@@ -257,7 +260,7 @@ describe("IMP-04@PoC FR 1, FR 4: the plan on an account with thousands of transa
       return explained;
     });
     const plan = JSON.stringify(rows[0]!["QUERY PLAN"]);
-    expect(plan).toMatch(/"Index Name":"transactions_by_account"/u);
+    expect(plan).toMatch(/"Index Name":"transactions_by_bank_date"/u);
     expect(plan).not.toMatch(/"Seq Scan"/u);
   });
 

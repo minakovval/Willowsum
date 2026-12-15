@@ -21,6 +21,7 @@ import {
   PARSE_FILES_PER_HOUR,
 } from "../src/modules/import-sessions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import {
   createImportSessionsCleanup,
   createImportSessionsReview,
@@ -115,7 +116,9 @@ async function batchWith(
   space: Space,
   parts: readonly { name: string; bytes: Buffer; type?: string }[],
 ): Promise<{ batchId: string; fileIds: string[] }> {
-  const created = await call(space, "POST", "/v1/import/batches", {});
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
   const boundary = `ws-${randomUUID()}`;
@@ -339,9 +342,9 @@ describe("#624: the hourly ceiling of parse requests", () => {
 });
 
 describe("IMP-01@PoC FR 13: a file whose parse does not fit is refused, never retried for good", () => {
-  it("IMP-01@PoC FR 13, IMP-19@PoC FR 5: an answer under the worker's 16M characters and over the stored 32 MiB as UTF-8 fails the file with a code; the batch leaves «в обробці» and the job is done", async () => {
+  it("IMP-01@PoC FR 13, IMP-19@PoC FR 5: an answer under the worker's 256M characters and over the stored 256 MiB as UTF-8 fails the file with a code; the batch leaves «в обробці» and the job is done", async () => {
     const space = await newSpace();
-    // windows-1251: one byte a character; «€» is three bytes as UTF-8, so 12.4M characters seal as 37 MiB.
+    // windows-1251: one byte a character; «€» is three bytes as UTF-8, so a file of 90 MiB seals as over 256 MiB.
     const cp1251 = (t: string) =>
       Buffer.from(
         [...t].map((ch) => {
@@ -350,7 +353,7 @@ describe("IMP-01@PoC FR 13: a file whose parse does not fit is refused, never re
         }),
       );
     const row = Buffer.concat([cp1251("15.03.2026;1.00;Оплата "), Buffer.alloc(1900, 0x88), cp1251("\r\n")]);
-    const bytes = Buffer.concat([cp1251("Дата;Сума;Опис\r\n"), ...Array.from({ length: 6500 }, () => row)]);
+    const bytes = Buffer.concat([cp1251("Дата;Сума;Опис\r\n"), ...Array.from({ length: 48_000 }, () => row)]);
     const batch = await batchWith(space, [{ name: "a.csv", bytes }]);
     expect((await parse(space, batch.batchId)).statusCode).toBe(200);
     await work(space.householdId);
@@ -362,7 +365,7 @@ describe("IMP-01@PoC FR 13: a file whose parse does not fit is refused, never re
       [space.householdId, PARSE_FILE_JOB.name],
     );
     expect(rows).toEqual([{ state: "done", attempts: 1 }]);
-  }, 120_000);
+  }, 300_000);
 });
 
 describe("ARC-04@PoC FR 3: a parse job run again, or queued in another space, changes nothing", () => {

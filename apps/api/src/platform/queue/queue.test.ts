@@ -3,6 +3,9 @@ import { z } from "zod";
 import type { HouseholdQueryRunner } from "../db/module-db.ts";
 import { exportedText, testTelemetryForFile } from "../telemetry/testing.ts";
 import {
+  DEFER_DELAY_MS,
+  DEFER_MAX_WAIT_MS,
+  JobDeferred,
   MAX_ATTEMPTS,
   RETRY_BASE_MS,
   RETRY_MAX_MS,
@@ -20,7 +23,12 @@ import {
  */
 function memoryStore(
   module: string,
-): JobStore & { jobs: Map<string, ClaimedJob & { state: string; attempts: number }> } {
+  deferOutcome: "deferred" | "expired" | "lost" | "throw" = "deferred",
+): JobStore & {
+  jobs: Map<string, ClaimedJob & { state: string; attempts: number }>;
+  calls: { op: string; delayMs: number; maxWaitMs?: number }[];
+} {
+  const calls: { op: string; delayMs: number; maxWaitMs?: number }[] = [];
   const jobs = new Map<string, ClaimedJob & { state: string; attempts: number }>();
   const q = {
     householdId: "",
@@ -29,6 +37,7 @@ function memoryStore(
   return {
     module,
     jobs,
+    calls,
     claim: async (householdId, r) => {
       const claimed: ClaimedJob[] = [];
       for (const job of jobs.values())
@@ -48,10 +57,20 @@ function memoryStore(
       await work({ ...q, householdId: job.householdId });
       jobs.get(job.id)!.state = "done";
     },
-    fail: async (job, _owner, _cls, _delay, max) => {
+    fail: async (job, _owner, _cls, delay, max) => {
+      calls.push({ op: "fail", delayMs: delay });
       const stored = jobs.get(job.id)!;
       stored.state = stored.attempts >= max ? "dead" : "queued";
       return stored.state === "dead" ? "dead" : "retry";
+    },
+    defer: async (job, _owner, delayMs, maxWaitMs) => {
+      calls.push({ op: "defer", delayMs, maxWaitMs });
+      if (deferOutcome === "throw") throw new Error("database away");
+      if (deferOutcome !== "deferred") return deferOutcome;
+      const stored = jobs.get(job.id)!;
+      stored.state = "queued";
+      stored.attempts = Math.max(stored.attempts - 1, 0);
+      return "deferred";
     },
     release: async (job) => {
       const stored = jobs.get(job.id)!;
@@ -816,6 +835,70 @@ describe("ARC-04@PoC FR 2 / ARC-02@PoC FR 2: wake-ups never serve a space outsid
   });
 });
 
+describe("ARC-04@PoC FR 5 / #1743: a freed slot is offered to the module that waited, not to every module of the space", () => {
+  it("ARC-04@PoC FR 5: a backlog of one module drains with a few asks of the ten idle modules, not one ask per finished job", async () => {
+    // On a CI runner every round trip costs ~1 ms: a pass over all modules per freed slot (about 60 round trips) kept a
+    // backlog of 1 000 hand-offs at ~4 jobs a second (PR 1743, ACC-POC-09 closing balances). Idle modules are asked at
+    // the wake-up and by the sweep only.
+    const busy = memoryStore("reports");
+    const idle = Array.from({ length: 10 }, (_, i) => memoryStore(`idle${i}`));
+    let asks = 0;
+    for (const store of idle) {
+      const claim = store.claim.bind(store);
+      const pending = store.pendingEvents.bind(store);
+      store.claim = async (h, r) => (asks++, claim(h, r));
+      store.pendingEvents = async (h, n) => (asks++, pending(h, n));
+    }
+    let wake: ((h: string | null) => void) | undefined;
+    const worker = createWorker({
+      queues: [
+        {
+          store: busy,
+          handlers: [defineJobHandler({ job: sum, run: async () => new Promise((r) => setTimeout(r, 5)) })],
+        },
+        ...idle.map((store, i) => ({
+          store,
+          handlers: [
+            defineJobHandler({
+              job: defineJob({ name: `idle${i}.noop`, schema: z.object({ n: z.number().int() }) }),
+              run: async () => undefined,
+            }),
+          ],
+        })),
+      ],
+      households: async () => ["h1"],
+      wakeups: { subscribe: (l) => ((wake = l), () => undefined) },
+      concurrency: 2,
+      sweepMs: 60_000,
+      pollMs: 60_000,
+    });
+    worker.start();
+    try {
+      await new Promise((r) => setTimeout(r, 50)); // the first sweep is done
+      const before = asks;
+      for (let i = 0; i < 40; i++)
+        await busy.enqueue("h1", {
+          name: sum.name,
+          key: `n${i}`,
+          payload: { n: 1 },
+          heavy: false,
+          traceparent: null,
+        });
+      wake?.("h1");
+      await expect
+        .poll(() => [...busy.jobs.values()].filter((j) => j.state === "done").length, {
+          timeout: 3_000,
+          interval: 10,
+        })
+        .toBe(40);
+      // The wake-up's own pass asks every module (twenty asks, a few passes); 40 finished jobs must not ask 800 times.
+      expect(asks - before).toBeLessThan(100);
+    } finally {
+      await worker.stop();
+    }
+  });
+});
+
 describe("ARC-04@PoC v2 FR 5: a space's heavy jobs have their own limit, and spaces take turns", () => {
   const put = (store: ReturnType<typeof memoryStore>, h: string, job: typeof sum, key: string) =>
     store.enqueue(h, {
@@ -1183,5 +1266,130 @@ describe("ARC-04@PoC FR 5 / #1191 (security review): the background tier keeps t
     expect(started).toEqual(["h2/hand-off"]);
     open();
     await worker.idle();
+  });
+});
+
+describe("ARC-04@PoC FR 4 / #1158: a job waiting for a precondition is deferred, not failed", () => {
+  const enqueueOne = (store: JobStore) =>
+    store.enqueue("h1", { name: sum.name, key: "a", payload: { n: 1 }, heavy: false, traceparent: null });
+  const run = async (store: ReturnType<typeof memoryStore>, handler: ReturnType<typeof defineJobHandler>) => {
+    await enqueueOne(store);
+    const worker = createWorker({
+      queues: [{ store, handlers: [handler] }],
+      households: async () => ["h1"],
+    });
+    await worker.tick();
+    await worker.idle();
+    return store.jobs.get("h1/reports.sum/a")!;
+  };
+
+  it("ARC-04@PoC FR 4: a deferral puts the job back with a fixed delay and gives the attempt back, however often it repeats", async () => {
+    const store = memoryStore("reports");
+    let waits = 0;
+    const handler = defineJobHandler({
+      job: sum,
+      run: async () => {
+        waits += 1;
+        if (waits <= MAX_ATTEMPTS + 3) throw new JobDeferred();
+      },
+    });
+    await enqueueOne(store);
+    const worker = createWorker({ queues: [{ store, handlers: [handler] }], households: async () => ["h1"] });
+    for (let i = 0; i < MAX_ATTEMPTS + 4; i++) {
+      await worker.tick();
+      await worker.idle();
+    }
+    const job = store.jobs.get("h1/reports.sum/a")!;
+    expect(waits).toBe(MAX_ATTEMPTS + 4);
+    expect(job.state).toBe("done");
+    expect(job.attempts).toBe(1);
+    const defers = store.calls.filter((c) => c.op === "defer");
+    expect(defers).toHaveLength(MAX_ATTEMPTS + 3);
+    expect(new Set(defers.map((c) => c.delayMs))).toEqual(new Set([DEFER_DELAY_MS]));
+    expect(store.calls.some((c) => c.op === "fail")).toBe(false);
+  });
+
+  it("ARC-04@PoC FR 4: the delay is the handler's own or the worker's override, and the bound is the handler's or the default", async () => {
+    const own = await (async () => {
+      const store = memoryStore("reports");
+      await run(
+        store,
+        defineJobHandler({
+          job: sum,
+          run: async () => {
+            throw new JobDeferred({ delayMs: 1234, maxWaitMs: 99 });
+          },
+        }),
+      );
+      return store.calls[0];
+    })();
+    expect(own).toEqual({ op: "defer", delayMs: 1234, maxWaitMs: 99 });
+    const store = memoryStore("reports");
+    const handler = defineJobHandler({
+      job: sum,
+      run: async () => {
+        throw new JobDeferred();
+      },
+    });
+    await enqueueOne(store);
+    const worker = createWorker({
+      queues: [{ store, handlers: [handler] }],
+      households: async () => ["h1"],
+      deferDelayMs: 0,
+    });
+    await worker.tick();
+    await worker.idle();
+    expect(store.calls).toEqual([{ op: "defer", delayMs: 0, maxWaitMs: DEFER_MAX_WAIT_MS }]);
+    expect(() => new JobDeferred({ delayMs: -1 })).toThrow(RangeError);
+    expect(() => new JobDeferred({ maxWaitMs: -1 })).toThrow(RangeError);
+  });
+
+  it("ARC-04@PoC FR 4: past the time bound the deferral fails the job with the backoff and the attempt it used", async () => {
+    const store = memoryStore("reports", "expired");
+    const job = await run(
+      store,
+      defineJobHandler({
+        job: sum,
+        run: async () => {
+          throw new JobDeferred();
+        },
+      }),
+    );
+    expect(store.calls.map((c) => c.op)).toEqual(["defer", "fail"]);
+    expect(store.calls[1]!.delayMs).toBe(retryDelayMs(1));
+    expect(job.state).toBe("queued");
+    expect(job.attempts).toBe(1);
+  });
+
+  it("ARC-04@PoC FR 4: a job that lost its lease while deferring, or whose deferral cannot be stored, is not failed", async () => {
+    for (const outcome of ["lost", "throw"] as const) {
+      const store = memoryStore("reports", outcome);
+      await run(
+        store,
+        defineJobHandler({
+          job: sum,
+          run: async () => {
+            throw new JobDeferred();
+          },
+        }),
+      );
+      expect(store.calls.map((c) => c.op)).toEqual(["defer"]);
+    }
+  });
+
+  it("ARC-04@PoC FR 4: a real failure still uses the backoff and the attempt, and a dead job is not deferred", async () => {
+    const store = memoryStore("reports");
+    const job = await run(
+      store,
+      defineJobHandler({
+        job: sum,
+        run: async () => {
+          throw new Error("boom");
+        },
+      }),
+    );
+    expect(store.calls).toEqual([{ op: "fail", delayMs: retryDelayMs(1) }]);
+    expect(job.state).toBe("queued");
+    expect(job.attempts).toBe(1);
   });
 });

@@ -87,6 +87,33 @@ export interface DerivedSuggestion {
   readonly mcc: { readonly code: string; readonly rows: number } | null;
   /** FR 14: the rows that match but have another category — «винятки у файлі», by date. */
   readonly exceptions: readonly number[];
+  /**
+   * BUD-21@main-flows FR 7: the total amount of the matching rows (the unsigned amounts, as the amount conditions read
+   * them), one entry per currency, ordered by currency code; a row without a currency is in none.
+   */
+  readonly totals: readonly SuggestionTotal[];
+}
+
+/** One currency's share of the total of FR 7: `amount` is a decimal string in the currency's minor units. */
+export interface SuggestionTotal {
+  readonly currency: string;
+  readonly amount: string;
+}
+
+/** FR 7: the total of `rows` per currency (Decimal, never a float), the currencies in code order. */
+export function totalsOf(
+  rows: readonly { readonly unsigned: Decimal; readonly currencyCode: string | null }[],
+): SuggestionTotal[] {
+  const sums = new Map<string, Decimal>();
+  for (const r of rows)
+    if (r.currencyCode !== null)
+      sums.set(r.currencyCode, (sums.get(r.currencyCode) ?? new Decimal("0")).plus(r.unsigned));
+  return [...sums]
+    .sort((a, b) => byCodePoints(a[0], b[0]))
+    .map(([currency, sum]) => ({
+      currency,
+      amount: sum.toFixed(Math.max(currencyInfo(currency).minorUnits, sum.decimalPlaces())),
+    }));
 }
 
 /** The candidate's verdict of FR 13. */
@@ -143,13 +170,20 @@ function topCategory(rows: readonly Prepared[]): { readonly categoryId: string; 
 }
 
 /**
+ * The share from which N ≥ 5 is «суперечлива» / «невпевнене»: 60 % in the PoC (BUD-21@PoC FR 13), 40 % in main-flows
+ * (BUD-21@main-flows FR 4, owner decision 2026-12-13). The PoC value is the default of `deriveSuggestions`.
+ */
+export const POC_MIXED_FROM_PERCENT = 60;
+export const MAIN_FLOWS_UNCERTAIN_FROM_PERCENT = 40;
+
+/**
  * FR 13: «впевнена» — N ≥ 5 and a share of at least 90 %, or N of 3–4 all of one category; N ≥ 5 with a share of 60 %
  * to under 90 % may be «суперечлива» (`too-mixed` until FR 12's refinements were tried); else none. Integers only.
  */
-function verdictOf(n: number, top: number): Verdict {
+function verdictOf(n: number, top: number, mixedFromPercent: number): Verdict {
   if (n >= 5 && top * 10 >= n * 9) return "confident";
   if (n >= 3 && n <= 4 && top === n) return "confident";
-  if (n >= 5 && top * 10 >= n * 6) return "too-mixed";
+  if (n >= 5 && top * 100 >= n * mixedFromPercent) return "too-mixed";
   return "none";
 }
 
@@ -158,7 +192,7 @@ function verdictOf(n: number, top: number): Verdict {
  * one category other than the most frequent of all time, with no other category after the first of them — scores the
  * candidate on the rows from that date only; the older rows are no exceptions.
  */
-function scoreOf(rows: readonly Prepared[]): Score {
+function scoreOf(rows: readonly Prepared[], mixedFromPercent: number): Score {
   const top = topCategory(rows);
   let window: readonly Prepared[] = rows;
   let since: string | null = null;
@@ -176,7 +210,7 @@ function scoreOf(rows: readonly Prepared[]): Score {
   }
   const inWindow = since === null ? top : topCategory(window);
   return {
-    verdict: verdictOf(window.length, inWindow.count),
+    verdict: verdictOf(window.length, inWindow.count, mixedFromPercent),
     categoryId: inWindow.categoryId,
     since,
     window,
@@ -234,6 +268,7 @@ function suggestionOf(
     mcc: topMcc(agreeing),
     rows: agreeing.map((r) => r.row),
     exceptions: score.window.filter((r) => r.categoryId !== score.categoryId).map((r) => r.row),
+    totals: totalsOf(score.window),
   };
 }
 
@@ -423,7 +458,7 @@ function refine(rows: readonly Prepared[]): Split | null {
 
 /** What FR 20 orders by: a suggestion, or a rule made of one (its amounts as Money, which serialises the same). */
 export interface Orderable {
-  readonly conditions: readonly { readonly field: string; readonly value: unknown }[];
+  readonly conditions: readonly { readonly field: string; readonly value?: unknown }[];
   readonly matched: number;
   readonly categoryId: string;
   readonly rows: readonly number[];
@@ -441,7 +476,7 @@ function compareSuggestions(a: DerivedSuggestion, b: DerivedSuggestion): number 
 export function compareAcceptance(a: Orderable, b: Orderable): number {
   const label = (s: Orderable) => {
     const c = s.conditions[0];
-    return c && (c.field === "merchant" || c.field === "description") ? fold(String(c.value)) : "";
+    return c && (c.field === "merchant" || c.field === "description") ? fold(String(c.value ?? "")) : "";
   };
   return (
     b.conditions.length - a.conditions.length ||
@@ -492,6 +527,7 @@ function original(row: Prepared, start: number, end: number): string {
 export function deriveSuggestions(
   input: readonly DerivationRow[],
   transferCategoryId: string | null = null,
+  mixedFromPercent: number = POC_MIXED_FROM_PERCENT,
 ): DerivedSuggestion[] {
   const rows: Prepared[] = input
     .map((r) => ({
@@ -517,7 +553,7 @@ export function deriveSuggestions(
       operator: "equals",
       value: merchantRows[0]!.merchant!.trim(),
     };
-    const alone = scoreOf(merchantRows);
+    const alone = scoreOf(merchantRows, mixedFromPercent);
     if (alone.verdict === "confident") {
       out.push(suggestionOf("confident", [merchant], alone));
       explain(merchantRows);
@@ -527,7 +563,7 @@ export function deriveSuggestions(
     const split = new Set(merchantRows.map((r) => r.categoryId)).size > 1 ? refine(merchantRows) : null;
     const refined = (split?.groups ?? []).map((g) => {
       const groupRows = [...g.rows].sort(byDate);
-      return { condition: g.condition, rows: groupRows, score: scoreOf(groupRows) };
+      return { condition: g.condition, rows: groupRows, score: scoreOf(groupRows, mixedFromPercent) };
     });
     const confident = refined.filter((g) => g.score.verdict === "confident");
     const mixed = refined.filter((g) => g.score.verdict === "too-mixed");
@@ -560,7 +596,7 @@ export function deriveSuggestions(
   for (const [word] of words) {
     const holds = open.filter((r) => explained[r.index] === 0 && r.text!.includes(word));
     if (holds.length < 3 || sources(holds) < 2) continue;
-    const score = scoreOf(holds);
+    const score = scoreOf(holds, mixedFromPercent);
     if (score.verdict !== "confident" && score.verdict !== "too-mixed") continue;
     const condition: SuggestionCondition = {
       field: "description",

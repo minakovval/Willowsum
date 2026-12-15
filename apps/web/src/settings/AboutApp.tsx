@@ -30,11 +30,14 @@ export function AboutAppSection() {
       >
         <Button label={t("settings.about.copy")} onClick={copy} />
       </Row>
-      {state === "idle" ? null : (
-        <p className="settings-about-status" role="status">
-          {state === "copied" ? t("settings.about.copied") : t("settings.about.copyFailed")}
-        </p>
-      )}
+      {/* The live region is always there, so a screen reader announces the text when it appears (#1477). */}
+      <p className="settings-about-status" role="status">
+        {state === "idle"
+          ? ""
+          : state === "copied"
+            ? t("settings.about.copied")
+            : t("settings.about.copyFailed")}
+      </p>
     </Section>
   );
 }

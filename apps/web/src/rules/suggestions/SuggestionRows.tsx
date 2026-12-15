@@ -7,31 +7,49 @@ import {
   type MessageKey,
   type Translate,
 } from "@willowsum/i18n";
-import { Badge, Button, CategoryDisc, IconButton } from "@willowsum/ui";
-import { categoryOf, conditionText, counted, type Condition, type Refs, type RuleBody } from "../api.ts";
-import { conditionsOf, wordRuleHint, type GroupId, type Suggestion } from "./api.ts";
+import { Badge, CategoryDisc, IconButton, Link } from "@willowsum/ui";
+import { categoryOf, conditionText, counted, type ConditionIn, type Refs, type RuleBody } from "../api.ts";
+import { before, conditionsOf, wordRuleHint, type Suggestion } from "./api.ts";
 
 /** «Якщо Мерчант = Сільпо · сума > 40,00 €»: the conditions of a suggestion as the rules table reads them. */
 export function conditionsText(
   t: Translate,
   locale: Locale,
-  conditions: readonly Condition[],
+  conditions: readonly ConditionIn[],
   refs: Refs,
 ): string {
   const parts = conditions.map((c, i) => conditionText(t, locale, c, refs.accounts, i === 0));
   return t("rules.cond.if", { conditions: parts.join(" · ") });
 }
 
-/** One group of the page (FR 21): «Впевнені», «Суперечливі» or «Переказ», with «Вибрати всі в групі». */
+/** «Дім › Побут»: the group of a category and its name; `undefined` when the category is gone or the tree did not load. */
+export function categoryPath(refs: Refs, id: string): string | undefined {
+  for (const g of refs.categories?.groups ?? []) {
+    const c = g.categories.find((x) => x.id === id);
+    if (c) return `${g.name} › ${c.name}`;
+  }
+  return undefined;
+}
+
+/** The totals of a rule per currency, each with its own currency and never summed across them; none — no text at all (FR 9). */
+export function totalsText(locale: Locale, totals: Suggestion["totals"]): string {
+  return totals.map((x) => formatMoney(locale, x.amount, x.currency)).join(" · ");
+}
+
+/** One group of the table (BUD-21@main-flows FR 9): a category with its rules, transactions and sum, «Вибрати всі в групі». */
 export function Group({
   id,
+  title,
+  meta,
   rows,
   isSelected,
   canSelect,
   onSelectAll,
   children,
 }: {
-  id: GroupId;
+  id: string;
+  title: string;
+  meta: string;
   rows: readonly Suggestion[];
   isSelected: (s: Suggestion) => boolean;
   canSelect: (s: Suggestion) => boolean;
@@ -61,11 +79,9 @@ export function Group({
           onChange={(e) => onSelectAll(e.target.checked)}
         />
         <h2 id={headingId} className="sug-group-title">
-          {t(`suggestions.group.${id}` as MessageKey, { count: rows.length })}
+          {title}
         </h2>
-        {id === "conflicting" && rows.length > 0 && rows.every((r) => wordRuleHint(r) !== null) ? null : (
-          <span className="sug-group-hint ws-muted">{t(`suggestions.group.${id}.hint` as MessageKey)}</span>
-        )}
+        <span className="sug-group-hint ws-muted">{meta}</span>
         <label htmlFor={boxId} className="sug-group-all ws-muted">
           {t("suggestions.group.all")}
         </label>
@@ -86,25 +102,24 @@ export function SuggestionRow({
   checked,
   disabled,
   edited,
-  busy,
+  unsure,
   onToggle,
   onEdit,
-  onReject,
 }: {
   s: Suggestion;
   refs: Refs;
   checked: boolean;
   disabled: boolean;
   edited: RuleBody | undefined;
-  busy: boolean;
+  /** The step «Невпевнені»: the row shows what the user set before (FR 10). */
+  unsure: boolean;
   onToggle: (on: boolean) => void;
   onEdit: () => void;
-  onReject: () => void;
 }) {
   const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const panel = useId();
-  const conditions = edited ? (edited.conditions as Condition[]) : conditionsOf(s);
+  const conditions = edited ? (edited.conditions as ConditionIn[]) : conditionsOf(s);
   const text = conditionsText(t, locale, conditions, refs);
   const categoryId = edited?.categoryId ?? s.categoryId;
   const category = categoryOf(refs, categoryId);
@@ -127,6 +142,7 @@ export function SuggestionRow({
           {counted(t, locale, "suggestions.match", s.agreeing)} ·{" "}
           {t("suggestions.existing", { count: s.existing })}
         </span>
+        {unsure ? <Before s={s} refs={refs} /> : null}
         {s.since ? (
           <span className="sug-since">{t("suggestions.since", { date: formatDate(locale, s.since) })}</span>
         ) : null}
@@ -136,6 +152,11 @@ export function SuggestionRow({
         {s.conflict ? (
           <span className="sug-notes">
             <Badge tone="attention" label={t("suggestions.conflict", { number: s.conflict.position })} />
+          </span>
+        ) : null}
+        {edited ? (
+          <span className="sug-notes">
+            <Badge tone="info" label={t("suggestions.row.edited")} />
           </span>
         ) : null}
         {gone ? (
@@ -149,6 +170,9 @@ export function SuggestionRow({
           </span>
         ) : null}
       </div>
+      <span className="sug-total" aria-label={t("suggestions.col.total")}>
+        {totalsText(locale, s.totals)}
+      </span>
       <span className="sug-category">
         {category && !gone ? (
           <span className="rules-category-chip">
@@ -160,27 +184,31 @@ export function SuggestionRow({
         )}
       </span>
       <div className="sug-actions">
-        <button
-          type="button"
+        <Link
           className="rules-link"
           aria-expanded={open}
           aria-controls={panel}
           onClick={() => setOpen((v) => !v)}
         >
           {t(open ? "suggestions.evidence.hide" : "suggestions.evidence.show")}
-        </button>
+        </Link>
         <IconButton icon="edit" label={`${t("suggestions.edit")}: ${text}`} onClick={onEdit} />
-        <Button
-          variant="quiet"
-          size="sm"
-          label={t("suggestions.reject")}
-          ariaLabel={`${t("suggestions.reject")}: ${text}`}
-          disabled={busy}
-          onClick={onReject}
-        />
       </div>
       {open ? <Evidence id={panel} s={s} refs={refs} /> : null}
     </li>
+  );
+}
+
+/** FR 10: «що ви ставили раніше: Дім › Побут 9 · Свята › Подарунки 5», the rule's own category first. */
+function Before({ s, refs }: { s: Suggestion; refs: Refs }) {
+  const { t } = useI18n();
+  const { counts, more } = before(s);
+  const list = [...counts].map(([id, n]) => `${categoryPath(refs, id) ?? "—"} ${n}`).join(" · ");
+  return (
+    <span className="sug-before ws-muted">
+      {t("suggestions.before", { list })}
+      {more ? ` · ${t("suggestions.before.more")}` : ""}
+    </span>
   );
 }
 

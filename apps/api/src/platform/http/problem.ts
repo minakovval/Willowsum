@@ -308,6 +308,11 @@ export const PROBLEMS = {
   FILE_TOO_LARGE: { status: 413, title: "The file is over a technical ceiling" },
   /** IMP-01@PoC FR 10: the batch's state does not allow this step; nothing was written. */
   BATCH_STATE_CONFLICT: { status: 409, title: "The batch's state does not allow this" },
+  /**
+   * IMP-01@main-flows FR 9: the space already has an import draft (one per space); a new batch is not created. The
+   * answer never names the draft or its author — the author reads it from `GET /v1/import/draft`.
+   */
+  IMPORT_DRAFT_EXISTS: { status: 409, title: "The space already has an import draft" },
   /** IMP-07@PoC FR 10, AC6: an applied batch is never read again with another recipe — «Партію вже застосовано». */
   IMPORT_BATCH_APPLIED: { status: 409, title: "The batch is already applied" },
   /**
@@ -397,6 +402,11 @@ export const PROBLEMS = {
    * applied only after it is saved again from the editor.
    */
   TEMPLATE_STALE: { status: 409, title: "The template is out of date; save it again from the editor" },
+  /**
+   * BUD-14@main-flows FR 4, FR 6 (row G8 part 2): «Об'єднати», «×», «Додати до правила» or «Відмінити» on rules that
+   * changed since the screen read them (an edit, a move, a delete, another merge): nothing was written; reload.
+   */
+  RULE_MERGE_CHANGED: { status: 409, title: "The rules changed since they were offered; reload them" },
   /** DAT-01@PoC v2 FR 7: the user already has a saved view of this list with this name (case-insensitive). */
   SAVED_VIEW_NAME_TAKEN: { status: 409, title: "A saved view with this name already exists" },
   UNSUPPORTED_MEDIA_TYPE: { status: 415, title: "The request body must be application/json" },

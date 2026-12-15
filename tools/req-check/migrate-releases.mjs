@@ -62,6 +62,7 @@ const PREFIX_RE = /^(\s*(?:(?:\d+\.|#\.|[-*+]) |\| )?)/u;
 const TAG_RE = /^\[([^\][]*)\](?: |$)/u;
 const OLD_OR_ONLY_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])(${OLD_ALT}|${ONLY})${NOT_WORD}`, 'u');
 const SLICE_KEY_RE = new RegExp(`^([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)@(${OLD_ALT})$`, 'u');
+const ITEM_KEY_RE = new RegExp(`^([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)@(${OLD_ALT}) (?:FR|AC|EC) \\d+$`, 'u');
 const FP_KEY_RE = /^([^/]+)\/(FR|AC|EC) (\d+)$/;
 /** An old release value other than «PoC» (the release name of key poc) in prose; not global, safe for .test(). */
 const OLD_PROSE_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])(PoC v2|v1-mobile|MVP|v1|v2)${NOT_WORD}`, 'u');
@@ -122,7 +123,7 @@ export function readPlan(root) {
 /** Validate the map against the plan. Throws Refusal; returns {slices: Map<"ID@Rel", key>, rules: Map<"П-N", string|object>}. */
 export function readMap(doc, plan) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw new Refusal('the map must be a JSON object { "slices": {…}, "rules": {…} }');
-  for (const f of Object.keys(doc)) if (f !== 'slices' && f !== 'rules') throw new Refusal(`the map has an unknown field «${f}» (only «slices» and «rules»)`);
+  for (const f of Object.keys(doc)) if (!['slices', 'rules', 'items', 'open', '$comment'].includes(f)) throw new Refusal(`the map has an unknown field «${f}» (only «slices», «rules», «items», «open»)`);
   const known = (key, what) => {
     if (typeof key !== 'string' || !plan.keys.includes(key)) throw new Refusal(`${what}: key «${key}» is not in ${RELEASE_PLAN_PATH}`);
   };
@@ -135,6 +136,13 @@ export function readMap(doc, plan) {
     if (m[2] === 'PoC' && key !== 'poc') throw new Refusal(`map «${s} → ${key}»: a PoC slice keeps the key poc`);
     if (slices.has(id) && slices.get(id) !== key) throw new Refusal(`map «${s}»: MVP and Сейф name one slice, with two keys`);
     slices.set(id, key);
+  }
+  // Fail closed: the script renames whole slices and does not read `items`; an item split of a slice it renames would be lost.
+  for (const i of Object.keys(doc.items ?? {})) {
+    const m = ITEM_KEY_RE.exec(i);
+    if (m && slices.has(`${m[1]}@${sliceOf(m[2])}`)) {
+      throw new Refusal(`map «${i}»: the slice ${m[1]}@${sliceOf(m[2])} is in «slices», but it has an item that goes to another key; run --move for the item first (docs/requirements/README.md), then map the slice`);
+    }
   }
   const rules = new Map();
   for (const [r, v] of Object.entries(doc.rules ?? {})) {
@@ -215,16 +223,21 @@ function scanDocs(root) {
  * @returns {{changes: {from: string, to: string, text: string|null, edits: number}[], unrecognised: string[]}}
  *   `text` null = a rename only; from ≠ to = a rename (with its new text).
  */
-export function planMigration(root, mapDoc) {
+export function planMigration(root, mapDoc, { modules = null } = {}) {
   const plan = readPlan(root);
   const map = readMap(mapDoc, plan);
+  // --modules: only requirements whose ID prefix is listed are migrated; every other file, reference and rule stays as it is.
+  const scope = modules?.length ? new Set(modules.map((m) => m.toUpperCase())) : null;
+  const scoped = (id) => !scope || scope.has(id.split('-')[0]);
+  if (scope) for (const s of [...map.slices.keys()]) if (!scoped(s)) map.slices.delete(s);
   const ids = scanRequirements(root, plan);
   const unrecognised = [];
   const miss = (where, what) => unrecognised.push(`${where}: ${what}`);
-  const keyOf = (id, release) => (sliceOf(release) === 'PoC' ? 'poc' : map.slices.get(`${id}@${sliceOf(release)}`));
+  const keyOf = (id, release) => (!scoped(id) ? null : sliceOf(release) === 'PoC' ? 'poc' : map.slices.get(`${id}@${sliceOf(release)}`));
 
   // Per requirement: its slices in build order must map to distinct keys in plan order.
   for (const r of ids.values()) {
+    if (!scoped(r.id)) continue;
     const mapped = r.views.map((v) => ({ v, key: keyOf(r.id, v.release) })).filter((x) => x.key);
     for (let i = 1; i < mapped.length; i++) {
       const a = mapped[i - 1];
@@ -248,6 +261,7 @@ export function planMigration(root, mapDoc) {
     let n = 0;
     const out = text.replace(REF_RE, (all, id, release, at) => {
       const key = keyOf(id, release);
+      if (!scoped(id)) return all;
       if (!key) {
         miss(`${file}:${lineNo(text, at)}`, `${all} has no map entry`);
         return all;
@@ -259,7 +273,7 @@ export function planMigration(root, mapDoc) {
   };
 
   /** One requirement file (source or view) of requirement `id`, with the view releases `views` (build order). */
-  const requirementText = (file, id, text, views) => {
+  const requirementText = (file, id, text, views, newViews) => {
     let n = 0;
     const isSource = ID_FILE_RE.test(path.basename(file));
     let inSource = false;
@@ -268,12 +282,12 @@ export function planMigration(root, mapDoc) {
       if (isSource && line.startsWith(SOURCE_MARKER)) inSource = true;
       let l = line;
       if (inSource) {
-        const t = retag(l, id, views, where);
+        const t = retag(l, id, views, newViews, where);
         if (t !== l) n++;
         l = t;
       }
       const row = ROW_RE.exec(l);
-      if (row) {
+      if (row && scoped(row[2])) {
         const key = keyOf(row[2], row[1]);
         if (key) {
           l = `| ${key}${l.slice(row[1].length + 2)}`;
@@ -289,7 +303,7 @@ export function planMigration(root, mapDoc) {
     n += r.n;
     out = r.out.replace(LINK_RE, (all, lid, fileKey) => {
       const key = keyOf(lid, FILE_KEY_TO_SLICE[fileKey]);
-      if (!key) return all; // reported with its slice
+      if (!key) return all; // reported with its slice (or out of scope)
       if (key === fileKey) return all;
       n++;
       return `${lid}.${key}.md`;
@@ -352,7 +366,7 @@ export function planMigration(root, mapDoc) {
   };
 
   /** A tagged source line: an old tag → a key tag over the requirement's views; a key tag stays. */
-  const retag = (line, id, views, where) => {
+  const retag = (line, id, views, newViews, where) => {
     const prefix = PREFIX_RE.exec(line)[1];
     const m = TAG_RE.exec(line.slice(prefix.length));
     if (!m) return line;
@@ -363,8 +377,12 @@ export function planMigration(root, mapDoc) {
       if (keyTag === false || (keyTag === null && OLD_OR_ONLY_RE.test(expr))) miss(where, `tag [${expr}] is not recognised`);
       return line;
     }
-    const keys = views.map((v) => keyOf(id, v.release));
-    const idx = views.map((v, i) => (present.includes(v.release) ? i : -1)).filter((i) => i >= 0);
+    // The slices of the requirement in build order: the old-value ones (to be renamed) and the ones that already carry
+    // a key (main-flows) between them. A tag reads over the old family or the key family, so its set is matched by name.
+    const all = [...views.map((v) => ({ name: v.release, key: keyOf(id, v.release) })), ...newViews.map((v) => ({ name: v.key, key: v.key }))]
+      .sort((a, b) => (a.key && b.key ? plan.index(a.key) - plan.index(b.key) : 0));
+    const keys = all.map((v) => v.key);
+    const idx = all.map((v, i) => (present.includes(v.name) || (v.key === 'poc' && present.includes('poc')) ? i : -1)).filter((i) => i >= 0);
     if (!idx.length || idx.some((i) => !keys[i])) {
       miss(where, `tag [${expr}] of ${id}: ${idx.length ? 'a slice it names has no map entry' : 'names no slice file of the requirement'}`);
       return line;
@@ -376,7 +394,7 @@ export function planMigration(root, mapDoc) {
       else runs.push({ start: i, end: i });
     }
     const tag = runs
-      .map(({ start, end }) => (end === views.length - 1 ? keys[start] : start === end ? `${ONLY} ${keys[start]}` : `${keys[start]}${RANGE}${keys[end]}`))
+      .map(({ start, end }) => (end === all.length - 1 ? keys[start] : start === end ? `${ONLY} ${keys[start]}` : `${keys[start]}${RANGE}${keys[end]}`))
       .join(', ');
     return `${prefix}[${tag}]${line.slice(prefix.length + m[0].length - (m[0].endsWith(' ') ? 1 : 0))}`;
   };
@@ -384,6 +402,19 @@ export function planMigration(root, mapDoc) {
   // Requirement sources and slice files.
   const counts = new Map(plan.keys.map((k) => [k, 0]));
   for (const r of ids.values()) {
+    if (!scoped(r.id)) {
+      // another module's file: only its references and links to migrated slices follow them
+      for (const f of [r.source, ...r.views.map((v) => v.path), ...r.newViews.map((v) => v.path)].filter(Boolean)) {
+        const text = fs.readFileSync(path.join(root, f), 'utf8');
+        const res = refs(f, text);
+        const out = res.out.replace(LINK_RE, (all, lid, fileKey) => {
+          const key = keyOf(lid, FILE_KEY_TO_SLICE[fileKey]);
+          return key && key !== fileKey ? `${lid}.${key}.md` : all;
+        });
+        if (out !== text) changes.push({ from: f, to: f, text: out, edits: res.n });
+      }
+      continue;
+    }
     for (const v of r.newViews) counts.set(v.key, counts.get(v.key) + 1);
     // a slice file already named by a key (ANL-01.analytics.md) keeps its name; its references to old slices are rewritten
     const files = [
@@ -393,7 +424,7 @@ export function planMigration(root, mapDoc) {
     ];
     for (const f of files) {
       const text = fs.readFileSync(path.join(root, f.path), 'utf8');
-      const res = requirementText(f.path, r.id, text, r.views);
+      const res = requirementText(f.path, r.id, text, r.views, r.newViews);
       let to = f.path;
       if (f.view) {
         const key = keyOf(r.id, f.view.release);
@@ -430,7 +461,7 @@ export function planMigration(root, mapDoc) {
   /** Main release of a requirement file before and after the migration, by folder. */
   const mains = new Map();
   for (const r of ids.values()) {
-    if (!r.source) continue;
+    if (!r.source || !scoped(r.id)) continue;
     const folder = r.source.split('/')[2];
     const old = parseReleaseLine(fs.readFileSync(path.join(root, r.source), 'utf8').split('\n'));
     const before = !old ? 'n/a' : old.release ?? 'other';
@@ -448,7 +479,7 @@ export function planMigration(root, mapDoc) {
       .split('\n')
       .map((line, i) => {
         const m = README_ROW_RE.exec(line);
-        if (!m) return line;
+        if (!m || !scoped(m[2])) return line;
         const cell = refield(`**Реліз:** ${m[3]}`, m[2], `${file}:${i + 1}`).slice('**Реліз:** '.length);
         if (cell === m[3]) return line;
         n++;
@@ -468,6 +499,7 @@ export function planMigration(root, mapDoc) {
         const m = INDEX_ROW_RE.exec(line);
         if (!m) return line;
         const files = mains.get(m[2]) ?? [];
+        if (scope && !files.length) return line;
         const declared = new Map(m[3].split(',').map((x) => /^\s*(.+?)\s+(\d+)\s*$/.exec(x)).filter(Boolean).map((x) => [x[1], Number(x[2])]));
         const count = (k) => files.reduce((acc, f) => acc.set(f[k], (acc.get(f[k]) ?? 0) + 1), new Map());
         const before = count('before');
@@ -498,6 +530,7 @@ export function planMigration(root, mapDoc) {
     let n = res.n;
     const out = res.out.replace(LINK_RE, (all, lid, fileKey) => {
       const key = keyOf(lid, FILE_KEY_TO_SLICE[fileKey]);
+      if (!key && !scoped(lid)) return all;
       if (!key) {
         miss(file, `link ${all} has no map entry`);
         return all;
@@ -507,14 +540,16 @@ export function planMigration(root, mapDoc) {
       return `${lid}.${key}.md`;
     });
     out.split('\n').forEach((l, i) => {
-      if (l.includes('Реліз етапу:') && OLD_PROSE_RE.test(l)) miss(`${file}:${i + 1}`, `«Реліз етапу:» names an old release value; give it a key by hand`);
+      if (!scope && l.includes('Реліз етапу:') && OLD_PROSE_RE.test(l)) miss(`${file}:${i + 1}`, `«Реліз етапу:» names an old release value; give it a key by hand`);
     });
     if (out !== text) changes.push({ from: file, to: file, text: out, edits: n });
   }
 
   // 00-general.md: П-rules and the generated release table.
   const gp = path.join(root, GENERAL);
-  if (fs.existsSync(gp) && fs.lstatSync(gp).isSymbolicLink()) miss(GENERAL, 'is a symbolic link; skipped');
+  if (scope) {
+    // a scoped run leaves the П-rules and the generated release table to the full run
+  } else if (fs.existsSync(gp) && fs.lstatSync(gp).isSymbolicLink()) miss(GENERAL, 'is a symbolic link; skipped');
   else if (fs.existsSync(gp)) {
     const text = fs.readFileSync(gp, 'utf8');
     const res = general(text, map, plan, counts, miss);
@@ -524,7 +559,7 @@ export function planMigration(root, mapDoc) {
   return { changes, unrecognised };
 }
 
-/** True when `expr` is a tag of plan keys (`poc`, `лише poc`, `budget…cloud`, comma-joined); null when it is not tag-shaped. */
+/** True when `expr` is a tag of plan keys (`poc`, `лише poc`, `budget…web-mobile`, comma-joined); null when it is not tag-shaped. */
 function isKeyTag(expr, plan) {
   const terms = expr.split(',').map((t) => t.trim());
   let shaped = true;
@@ -654,11 +689,16 @@ export function main(argv, { log = console.log, err = console.error } = {}) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--write') args.write = true;
+    else if (a === '--modules') args.modules = (argv[++i] ?? '').split(',').map((x) => x.trim()).filter(Boolean);
     else if (a === '--map' || a === '--root') args[a.slice(2)] = argv[++i];
     else {
-      err(`migrate-releases: unknown argument «${a}» (usage: --map <map.json> [--root <dir>] [--write])`);
+      err(`migrate-releases: unknown argument «${a}» (usage: --map <map.json> [--root <dir>] [--modules ACC,BUD] [--write])`);
       return 2;
     }
+  }
+  if (args.modules && !args.modules.length) {
+    err('migrate-releases: --modules needs module prefixes, e.g. --modules ACC,BUD');
+    return 2;
   }
   if (!args.map) {
     err('migrate-releases: --map <map.json> is required');
@@ -676,7 +716,7 @@ export function main(argv, { log = console.log, err = console.error } = {}) {
       throw new Refusal(`the map ${args.map}: ${e.message}`);
     }
     const root = path.resolve(args.root);
-    const { changes, unrecognised } = planMigration(root, doc);
+    const { changes, unrecognised } = planMigration(root, doc, { modules: args.modules });
     log(args.write ? 'Release migration (applied):' : 'Release migration (dry run; --write applies it):');
     for (const c of changes) log(c.to !== c.from ? `- rename ${c.from} → ${path.posix.basename(c.to)}${c.edits ? ` (${c.edits} edits)` : ''}` : `- edit ${c.from} (${c.edits} edits)`);
     log(`${changes.length} files${changes.length ? '' : ': nothing to change'}.`);

@@ -1,4 +1,4 @@
-// Створено: 2026-11-27 · Оновлено: 2026-12-04
+// Створено: 2026-11-27 · Оновлено: 2026-12-11
 // Step 6 of the lead's merge checklist as one tool (owner, 2026-11-27, process review 35, item 2): one line per
 // condition and a final READY / NOT READY. REST only, through `gh api` (GraphQL is blocked). `gh` is injected so
 // the tests feed canned answers. `evaluate` writes nothing to GitHub; `syncConfirm` (`--sync-confirm`, process
@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { hasOwnerDecisionLine, hasSizeExceptionDecisionLine } from './decision-lines.mjs';
 import { STOP_LINE, prose, verdictOf } from './daily.mjs';
 import { classifyFiles } from './paths.mjs';
 import { mainMergesOnly, realGit, sensitiveSync, unchanged } from './sync-confirm.mjs';
@@ -53,24 +54,111 @@ export async function checkRuns(gh, sha) {
 }
 
 /**
+ * sec1563: the workflow run behind each check suite on `sha` → `{ path, created }` (the workflow file and the time of
+ * the event that started it; a re-run keeps both). Check runs carry no workflow, so `ciVerdict` needs this map to tell
+ * two runs of one job from two jobs with one name in different workflows, and to order runs by event, not by attempt.
+ */
+export async function workflowRuns(gh, sha) {
+  const pages = JSON.parse(await gh([`repos/{owner}/{repo}/actions/runs?head_sha=${sha}&per_page=100`, '--paginate', '--slurp']));
+  const m = new Map();
+  const prs = new Map();
+  for (const w of pages.flatMap((p) => p?.workflow_runs ?? [])) {
+    // sec1563 r2: `source` = event + head repository + head branch, so a run of another PR on the same commit (a fork,
+    // another branch) never replaces a run of this PR; any part missing → no source → nothing replaced.
+    const repo = w.head_repository?.id;
+    let source = typeof w.event === 'string' && repo != null && typeof w.head_branch === 'string' ? `${w.event}|${repo}|${w.head_branch}` : undefined;
+    // sec1563 r3: a second PR from the same head branch (another base; anyone may open one on a public repo) has the
+    // same source, so a PR event's source counts only while exactly one PR of this repo has that head.
+    if (source !== undefined && w.event.startsWith('pull_request')) {
+      const login = w.head_repository?.owner?.login;
+      const key = `${repo}|${w.head_branch}`;
+      if (typeof login !== 'string') source = undefined;
+      else {
+        if (!prs.has(key)) prs.set(key, await headPullCount(gh, login, w.head_branch, repo));
+        if (prs.get(key) !== 1) source = undefined;
+      }
+    }
+    if (w.check_suite_id != null && typeof w.path === 'string' && w.head_sha === sha) m.set(w.check_suite_id, { path: w.path, source, created: Date.parse(w.created_at ?? '') });
+  }
+  return m;
+}
+
+/** sec1563 r3: PRs of this repo (any state) whose head is `login:branch` in repository `repo`; NaN when the answer has any other head. */
+async function headPullCount(gh, login, branch, repo) {
+  const pages = JSON.parse(await gh([`repos/{owner}/{repo}/pulls?state=all&per_page=100&head=${encodeURIComponent(`${login}:${branch}`)}`, '--paginate', '--slurp']));
+  const list = pages.flat();
+  return list.every((p) => p?.head?.ref === branch && p?.head?.repo?.id === repo) ? list.length : NaN;
+}
+
+/** `ciVerdict` on `sha`; with an opt-in it first reads the workflow runs (on error: none, so nothing is replaced). */
+export async function ciOn(gh, sha, ciOptions = {}) {
+  const runs = await checkRuns(gh, sha);
+  let workflows = new Map();
+  if (ciOptions.acceptSuperseded === true) {
+    try { workflows = await workflowRuns(gh, sha); } catch { workflows = new Map(); }
+  }
+  return ciVerdict(runs, sha, { ...ciOptions, workflows });
+}
+
+/** PRC-02: conclusions a later green run of the same check replaces; the jobs whose failure it never replaces (sec1027). */
+const SUPERSEDABLE = new Set(['failure', 'timed_out', 'cancelled']);
+export const SECURITY_JOBS = new Set(['secrets', 'security']);
+const MERGE_GATE = { name: 'merge-gate', path: '.github/workflows/merge-gate.yml' };
+
+/**
  * CI on `sha`. With `acceptCancelled` (automerge only), a `cancelled` run of any job counts as passed when a run of
- * the same name and app on the same head succeeded and started later: a newer replacement. Every PR workflow with
+ * the same name and app on the same head succeeded and started later: a newer replacement. An older
+ * `failure` / `timed_out` / `cancelled` run of any job (security jobs: `cancelled` only, `SECURITY_JOBS`) is replaced by a
+ * later event's green run only with `acceptSuperseded` (PRC-02; off by default; the merge-ready CLI sets it, automerge does not; sec1575: `acceptCancelled` alone, which automerge
+ * passes, never turns it on). For the check `merge-gate` of `.github/workflows/merge-gate.yml` only (same `acceptSuperseded` switch):
+ * the `pull_request` run fails until the verdicts are posted and the `pull_request_review` run is green, so a later-created
+ * success of either event on the same head repository and branch replaces an older failure/cancelled run, and a cancelled run
+ * is replaced by a success of the same file and source created at the same second or later. Every PR workflow with
  * `concurrency: cancel-in-progress` (pr-checks, pr-sensitive-label, pr-description)
  * cancels its older run when a newer one starts on the same head (#1019, #1024, #1025). A cancelled run without
  * such a twin, or with a start time missing on either run, stays red.
  */
-export function ciVerdict(runs, sha, { acceptCancelled = false } = {}) {
+export function ciVerdict(runs, sha, { acceptCancelled = false, acceptSuperseded = false, workflows = new Map() } = {}) {
   if (runs.length === 0) return { done: false, ok: false, text: `CI: no check runs yet on ${short(sha)} (not finished)` };
   const open = runs.filter((r) => r.status !== 'completed');
   if (open.length) return { done: false, ok: false, text: `CI: ${open.length} of ${runs.length} check runs not completed on ${short(sha)} (${open.map((r) => r.name).join(', ')})` };
   const startedAt = (r) => (r.started_at ? Date.parse(r.started_at) : NaN);
   const newer = (o, r) => Number.isFinite(startedAt(o)) && Number.isFinite(startedAt(r)) && startedAt(o) > startedAt(r);
   const twin = (r) => acceptCancelled === true && r.conclusion === 'cancelled' && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && newer(o, r));
-  const accepted = runs.filter(twin);
+  // PRC-02 (lead decision 2026-12-11): with `acceptSuperseded` only (sec1575), an older failure/timed_out/cancelled
+  // run is replaced by a later-started success of the same name and app on the same head (a re-run of an old PR-body
+  // event fails with the old body while the newest run is green). Security jobs (sec1027) stay red on failure/timed_out.
+  // sec1563: the replacing run must come from the same workflow file and a later event (the workflow run's created_at,
+  // which a re-run keeps): a re-run of an old event replays its old payload, and a job of another workflow may share the name.
+  const wf = (r) => (workflows instanceof Map ? workflows.get(r.check_suite?.id) : undefined);
+  const laterEvent = (o, r) => {
+    const a = wf(o);
+    const b = wf(r);
+    return !!a && !!b && a.path === b.path && typeof a.source === 'string' && a.source === b.source && Number.isFinite(a.created) && Number.isFinite(b.created) && a.created > b.created;
+  };
+  // PRC-02 merge-gate re-run: the check `merge-gate` of `merge-gate.yml` runs on `pull_request` (red while no verdicts
+  // exist) and again on `pull_request_review` (green once they are posted); the sources differ only in the event. For
+  // that check alone, a later-created success of the same file with either event, same head repository and branch
+  // (the one-PR-per-head rule is already part of `source`), replaces an older failure/cancelled run; a cancelled run
+  // is also replaced by a success created at the same second (two reviews at once start two runs; one is cancelled).
+  const gateEvents = ['pull_request', 'pull_request_review'];
+  const gateRest = (src) => (typeof src === 'string' ? gateEvents.map((e) => (src.startsWith(`${e}|`) ? src.slice(e.length + 1) : undefined)).find((x) => x !== undefined) : undefined);
+  const isGate = (r) => r.name === MERGE_GATE.name && wf(r)?.path === MERGE_GATE.path;
+  const gateReplaces = (o, r) => {
+    const a = wf(o);
+    const b = wf(r);
+    if (!isGate(o) || !isGate(r) || !Number.isFinite(a.created) || !Number.isFinite(b.created)) return false;
+    const rest = gateRest(a.source);
+    if (rest === undefined || rest !== gateRest(b.source)) return false;
+    return a.created > b.created || (a.created === b.created && r.conclusion === 'cancelled');
+  };
+  const supersede = (r) => acceptSuperseded === true && SUPERSEDABLE.has(r.conclusion) && (r.conclusion === 'cancelled' || !SECURITY_JOBS.has(r.name))
+    && runs.some((o) => o !== r && o.name === r.name && o.app?.id === r.app?.id && o.conclusion === 'success' && (laterEvent(o, r) || gateReplaces(o, r)));
+  const accepted = runs.filter((r) => twin(r) || supersede(r));
   const bad = runs.filter((r) => r.conclusion !== 'success' && r.conclusion !== 'skipped' && !accepted.includes(r));
   if (bad.length) return { done: true, ok: false, text: `CI: not green on ${short(sha)}: ${bad.map((r) => `${r.name}=${r.conclusion}`).join(', ')}` };
   const skipped = runs.filter((r) => r.conclusion === 'skipped').length;
-  const extra = [skipped ? `${skipped} skipped` : '', accepted.length ? `cancelled ${accepted.map((r) => r.name).join(', ')} with a newer successful run of the same name` : ''].filter(Boolean).join('; ');
+  const extra = [skipped ? `${skipped} skipped` : '', accepted.length ? `${accepted.map((r) => `${r.conclusion} ${r.name}`).join(', ')} with a newer successful run of the same name` : ''].filter(Boolean).join('; ');
   return { done: true, ok: true, text: `CI: ${runs.length} check runs success/skipped on ${short(sha)}${extra ? ` (${extra})` : ''}` };
 }
 
@@ -84,7 +172,7 @@ export function latestVerdict(reviews, kind) {
   return given.at(-1) ?? null;
 }
 
-function verdictLine(reviews, kind, head) {
+export function verdictLine(reviews, kind, head) {
   const name = kind === 'security' ? 'Security verdict' : 'Verdict';
   const v = latestVerdict(reviews, kind);
   if (!v) return { ok: false, text: `${name}: none on the PR` };
@@ -94,14 +182,20 @@ function verdictLine(reviews, kind, head) {
 }
 
 /**
- * The actor of the latest `labeled` event of `size-exception` on PR `n` (the issue events API): a login, or null when
- * no such event is listed. Throws when the events cannot be read (the caller fails closed).
+ * The latest `labeled` event of `size-exception` on PR `n` (the issue events API): `{ actor, viaApp }` (the login, and
+ * whether the event has `performed_via_github_app`: true, false, or null when the field is missing), or `{ actor: null }`
+ * when no such event is listed. Throws when the events cannot be read (the caller fails closed).
  */
-export async function sizeExceptionActor(gh, n) {
+export async function sizeExceptionEvent(gh, n) {
   const events = await paged(gh, `repos/{owner}/{repo}/issues/${n}/events?per_page=100`);
   const last = events.filter((e) => e.event === 'labeled' && e.label?.name === SIZE_EXCEPTION_LABEL).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).at(-1);
-  return last?.actor?.login ?? null;
+  if (!last) return { actor: null, viaApp: null };
+  const app = last.performed_via_github_app;
+  return { actor: last.actor?.login ?? null, viaApp: app === null ? false : app && typeof app === 'object' ? true : null };
 }
+
+/** The actor of the latest `labeled` event of `size-exception`: a login, or null when no such event is listed. */
+export const sizeExceptionActor = async (gh, n) => (await sizeExceptionEvent(gh, n)).actor;
 
 const TEST_PATH = /(^|\/)(test|tests|__tests__|e2e)\/|\.(test|spec)\./;
 const GENERATED_CONTRACT = ['packages/api-contract/openapi.json', 'packages/api-contract/src/schema.ts'];
@@ -144,8 +238,10 @@ export function needsSizeException(files) {
 /**
  * The size limit of AGENTS.md step 5: `{ ok, text }` from the PR files list and labels. The label is required only
  * for more than one module and more than `SIZE_LIMIT` lines (added plus deleted, without tests and the generated
- * contract). The label is no exception by itself: `exception` = `{ owner, actor }` (the label's last actor) or
- * `{ error }` (events unread). An unreadable or truncated list fails closed.
+ * contract). The label is no exception by itself: `exception` = `{ owner, actor, viaApp, body }` (the label's last actor,
+ * whether it was put via a GitHub app, and the PR body) or `{ error }` (events unread). Counts when the actor is the
+ * owner and either no app was used, or an app was used and the body has a «Рішення власника (…)» line that mentions
+ * `size-exception` (AGENTS.md step 5: the lead put the label on the owner's verbatim chat answer). An unreadable or truncated list fails closed.
  */
 export function sizeLine(files, labels, exception = {}) {
   const s = sizeOfFiles(files);
@@ -159,7 +255,11 @@ export function sizeLine(files, labels, exception = {}) {
   if (!owner) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} cannot be verified, no known repo owner` };
   if (!actor) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} has no «labeled» event in the issue events` };
   if (actor !== owner) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} was put by ${actor}, not the owner ${owner}` };
-  return { ok: true, text: `${head} over ${SIZE_LIMIT}, label ${SIZE_EXCEPTION_LABEL} put by the owner ${owner}` };
+  const { viaApp, body } = exception;
+  if (viaApp === false) return { ok: true, text: `${head} over ${SIZE_LIMIT}, label ${SIZE_EXCEPTION_LABEL} put by the owner ${owner}` };
+  if (viaApp !== true) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} cannot be verified, the event does not say whether an app put it (performed_via_github_app unreadable)` };
+  if (!hasSizeExceptionDecisionLine(body)) return { ok: false, text: `${head} over ${SIZE_LIMIT}: the label ${SIZE_EXCEPTION_LABEL} was put via an app (not by the owner's own hand) and the PR body has no «Рішення власника (YYYY-MM-DD): … ${SIZE_EXCEPTION_LABEL} …» line with the owner's verbatim answer` };
+  return { ok: true, text: `${head} over ${SIZE_LIMIT}, label ${SIZE_EXCEPTION_LABEL} put via an app on the owner ${owner}'s account, the PR body quotes the owner's decision` };
 }
 
 /** The `Model:` name of a review body (prose only: not code, quotes or comments), or null. */
@@ -256,6 +356,31 @@ export async function prContext(gh, n) {
   return { pr, head, labels, prFileObjs, sensitive, owner, reviews };
 }
 
+/** The `owner-decision` label's condition: the PR body has a «Рішення власника (YYYY-MM-DD): …» line. */
+export function ownerDecisionLine(pr) {
+  const has = hasOwnerDecisionLine(pr.body);
+  return { ok: has, text: has ? 'owner-decision: body has a «Рішення власника (YYYY-MM-DD): …» line (the decision log: lead checks)' : 'owner-decision: body has no «Рішення власника (» line (format: «Рішення власника (YYYY-MM-DD): …»)' };
+}
+
+/** The size line; reads the `size-exception` label's event only when an exception is needed (fails closed on an API error). */
+export async function sizeCheck(gh, n, pr, prFileObjs, labels, owner) {
+  const over = needsSizeException(prFileObjs) && labels.includes(SIZE_EXCEPTION_LABEL);
+  let exception = { owner, body: pr.body };
+  if (over) {
+    try {
+      Object.assign(exception, await sizeExceptionEvent(gh, n));
+    } catch (e) {
+      exception = { owner, error: String(e.message ?? e).slice(0, 200) };
+    }
+  }
+  return sizeLine(prFileObjs, labels, exception);
+}
+
+/** The sensitive categories: the `sensitive:<category>` labels and the classified paths. */
+export function sensitiveCategories(labels, prFileObjs) {
+  return [...new Set([...labels.filter((l) => l.startsWith('sensitive:')).map((l) => l.slice('sensitive:'.length)), ...classifyFiles(prFileObjs, { truncated: prFileObjs.length >= 3000 }).categories])];
+}
+
 /**
  * Evaluate one PR. Returns `{ ready, lines, head }`; every line is `ok`, `FAIL` or `READ` (information for the lead).
  * `ci` goes to `ciVerdict` (automerge passes `acceptCancelled`).
@@ -266,7 +391,7 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
   const add = (ok, text) => lines.push({ ok, text });
   add(true, `head ${head}${sensitive ? ' (sensitive)' : ''}`);
 
-  const ci = ciVerdict(await checkRuns(gh, head), head, ciOptions);
+  const ci = await ciOn(gh, head, ciOptions);
   add(ci.ok, ci.text);
   const v = verdictLine(reviews, 'review', head);
   add(v.ok, v.text);
@@ -275,26 +400,16 @@ export async function evaluate(n, { gh, sleep = sleepReal, ci: ciOptions = {} } 
     add(s.ok, s.text);
   }
   if (labels.includes('owner-decision')) {
-    const has = /^.*Рішення власника \(/m.test(pr.body ?? '');
-    add(has, has ? 'owner-decision: body has a «Рішення власника (» line (the decision log: lead checks)' : 'owner-decision: body has no «Рішення власника (» line');
+    const od = ownerDecisionLine(pr);
+    add(od.ok, od.text);
   }
   const state = await mergeState(gh, n, sleep);
   add(typeof state === 'string' && !['dirty', 'unknown', 'draft'].includes(state), `mergeable_state: ${state}${state === 'dirty' ? ' (conflict; CI does not run on it)' : state === 'unknown' ? ' (still unknown, ask again)' : ''}`);
   const sync = await syncLine(gh, head, prFileObjs);
   add(sync.ok, sync.text);
-  const over = needsSizeException(prFileObjs) && labels.includes(SIZE_EXCEPTION_LABEL);
-  let exception = { owner };
-  if (over) {
-    try {
-      exception.actor = await sizeExceptionActor(gh, n);
-    } catch (e) {
-      exception = { owner, error: String(e.message ?? e).slice(0, 200) };
-    }
-  }
-  const size = sizeLine(prFileObjs, labels, exception);
+  const size = await sizeCheck(gh, n, pr, prFileObjs, labels, owner);
   add(size.ok, size.text);
-  const categories = [...new Set([...labels.filter((l) => l.startsWith('sensitive:')).map((l) => l.slice('sensitive:'.length)), ...classifyFiles(prFileObjs, { truncated: prFileObjs.length >= 3000 }).categories])];
-  const model = modelLine(reviews, categories, pr.created_at);
+  const model = modelLine(reviews, sensitiveCategories(labels, prFileObjs), pr.created_at);
   if (model) add(model.ok, model.text);
   const rounds = roundsLine(reviews);
   add(rounds.ok, rounds.text);
@@ -341,7 +456,7 @@ export async function syncConfirm(n, { gh, git = realGit(ROOT), base = 'origin/m
   }
   const merges = mainMergesOnly(git, old, head, base);
   if (merges.length) return say(`not only mechanical merges of main since ${short(old)}: ${merges.join(' ')}; nothing posted (a reviewer agent confirms)`);
-  const ci = ciVerdict(await checkRuns(gh, head), head, ciOptions);
+  const ci = await ciOn(gh, head, ciOptions);
   if (!ci.ok) return say(`${ci.text}; nothing posted`);
   const same = unchanged(git, old, head, base);
   if (same !== 'unchanged') return say(`the PR's diff ${same} by the sync; nothing posted (a reviewer agent confirms)`);
@@ -399,11 +514,13 @@ export async function main(argv, { gh = ghApi, git, sleep = sleepReal, out = (s)
     return 2;
   }
   if (wait) await waitCi(numbers, { gh, sleep, log: err, intervalMs });
+  // PRC-02 (lead decision 2026-12-12): the CLI, plain and `--wait`, lets a later event's green run replace an old failure.
+  const ci = { acceptSuperseded: true };
   let all = true;
   for (const n of numbers) {
     if (numbers.length > 1) out(`== PR #${n}`);
-    if (confirm) (await syncConfirm(n, { gh, ...(git ? { git } : {}), ...syncOptions })).lines.forEach((l) => out(l));
-    const r = await evaluate(n, { gh, sleep });
+    if (confirm) (await syncConfirm(n, { gh, ci, ...(git ? { git } : {}), ...syncOptions })).lines.forEach((l) => out(l));
+    const r = await evaluate(n, { gh, sleep, ci });
     r.lines.forEach((l) => out(l));
     all &&= r.ready;
   }

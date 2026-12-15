@@ -25,6 +25,7 @@ import {
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import { createImportedTransactions, createTransactionsServices } from "../src/modules/transactions/index.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { leakText } from "./leak-text.ts";
 
@@ -129,7 +130,9 @@ const purchases = (n: number, prefix = "SHOP"): Line[] =>
   }));
 
 async function parsedBatch(space: Space, name: string, bytes: Buffer): Promise<string> {
-  const created = await call(space, "POST", "/v1/import/batches", {});
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
   const boundary = `ws-${randomUUID()}`;
@@ -386,6 +389,8 @@ describe("IMP-16@PoC FR 4: the rollback dialog's counts (security review #728)",
       changed: 1,
       transfers: 0,
       skippedLater: 0,
+      pairs: 0,
+      removal: null,
     });
   });
 
@@ -404,12 +409,16 @@ describe("IMP-16@PoC FR 4: the rollback dialog's counts (security review #728)",
       changed: 0,
       transfers: 0,
       skippedLater: 0,
+      pairs: 0,
+      removal: null,
     });
     expect((await as(space, "GET", `/v1/import/batches/${second}/rollback`)).json().rollback).toEqual({
       transactions: 5,
       changed: 0,
       transfers: 0,
       skippedLater: 0,
+      pairs: 0,
+      removal: null,
     });
     expect((await as(space, "GET", `/v1/import/batches/${theirs}/rollback`)).statusCode).toBe(404);
   });

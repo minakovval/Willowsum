@@ -44,6 +44,7 @@ import {
   transactionsWithCategories,
   transferCategoryOf,
   ruleCount,
+  spaceHistoryIds,
   type HistoryPorts,
 } from "./adapters/index.ts";
 import {
@@ -54,6 +55,10 @@ import {
   categoriesInUse,
   countWithCategory,
   forgetGoneBatches,
+  spaceLearningRows,
+  withSpaceLearningSet,
+  type HistorySourceRow,
+  type SpaceHistoryPorts,
   type HistoryRowsSource,
   type RuleDeps,
 } from "./application/index.ts";
@@ -67,6 +72,7 @@ export const categorizationModule = defineModule({
 
 export { createCategorizationServices, type CategorizationServices } from "./adapters/index.ts";
 export { SET_CATEGORY_ACTION, TRANSACTIONS_ENTITY } from "./adapters/index.ts";
+import { MAIN_FLOWS_UNCERTAIN_FROM_PERCENT } from "./domain/index.ts";
 export { CATEGORY_SOURCES, pickCategory, proposalApplies, RULES_MAX } from "./domain/index.ts";
 export { RULE_SCAN_MAX } from "./adapters/index.ts";
 export type { CategorySource, TransactionCategory } from "./domain/index.ts";
@@ -88,6 +94,44 @@ export {
 };
 
 export type { HistoryRowsSource, HistorySourceRow } from "./application/index.ts";
+
+/**
+ * BUD-21@main-flows FR 4, FR 5: the derivation of rules learns from the whole space's history — the transactions with a
+ * category «з файлу» over the whole period — instead of one file. `source` still names the file the run belongs to;
+ * `db` is the categorization database, `inputs` module transactions' rule inputs (read only).
+ */
+export function createSpaceLearningSource(
+  source: HistoryRowsSource,
+  deps: {
+    readonly db: ModuleDatabase;
+    readonly inputs: Pick<TransactionRuleInputs, "inputs" | "tableTransfers">;
+  },
+): HistoryRowsSource {
+  return withSpaceLearningSet(source, spaceHistoryPorts(deps));
+}
+
+function spaceHistoryPorts(deps: {
+  readonly db: ModuleDatabase;
+  readonly inputs: Pick<TransactionRuleInputs, "inputs" | "tableTransfers">;
+}): SpaceHistoryPorts {
+  return {
+    fileCategorised: spaceHistoryIds(deps.db),
+    tableTransfers: (householdId, after, limit) => deps.inputs.tableTransfers(householdId, after, limit),
+    inputs: (householdId, ids) => deps.inputs.inputs(householdId, ids),
+  };
+}
+
+/**
+ * BUD-21@main-flows FR 5, FR 13: the space's learning set as rows (date order), for the question of an unsure rule —
+ * the rows themselves, with no history file to name.
+ */
+export function createSpaceLearningRows(deps: {
+  readonly db: ModuleDatabase;
+  readonly inputs: Pick<TransactionRuleInputs, "inputs" | "tableTransfers">;
+}): (householdId: string) => Promise<readonly HistorySourceRow[]> {
+  const ports = spaceHistoryPorts(deps);
+  return (householdId) => spaceLearningRows(ports, householdId);
+}
 
 /** The derivation as module import-sessions' confirmation shows it (`GET /v1/category-rule-derivations/{id}`). */
 export interface HistoryDerivationStarted {
@@ -297,9 +341,9 @@ export function createCategorizationCategoryUsage(
     module: "categorization",
     // A category rule does not hold its category (lead decision 2026-11-26, row 221): deleting the category sends the
     // rule to «Потребує уваги» (BUD-14 FR 10); the count is in `holds` for the dialog's text only.
-    used: (householdId, ids) =>
+    used: (householdId, ids, ignoring) =>
       db.inHousehold(householdId, (q) =>
-        categoriesInUse(categorizationTx(q), transactions, householdId, ids),
+        categoriesInUse(categorizationTx(q), transactions, householdId, ids, ignoring),
       ),
     // BUD-02@PoC FR 23: the transactions with the category as their own (a split one counts by its parts).
     transactions: (householdId, categoryId) =>
@@ -373,6 +417,8 @@ export function createCategorizationWorkerQueue(
           enabled: async (householdId) =>
             flags ? flags.isEnabled(householdId, "categorization.history-rules") : false,
           failed: derivationFailed,
+          // BUD-21@main-flows FR 4 (owner, 2026-12-13): «невпевнене» from 40 %.
+          mixedFromPercent: MAIN_FLOWS_UNCERTAIN_FROM_PERCENT,
         }
       : undefined,
     transactions,

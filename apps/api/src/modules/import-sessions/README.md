@@ -1,6 +1,6 @@
 # Модуль import-sessions
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-03 (IMP-09@PoC FR 8: підпис формату зберігається, лише коли вписується в контракт; раніше, 2026-12-01 (IMP-09@PoC FR 2: `…/review/table`); раніше 2026-11-30)
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-12 (IMP-01@main-flows FR 9: чернетка імпорту — одна на простір, лише тому, хто почав); раніше 2026-12-03 (IMP-09@PoC FR 8: підпис формату зберігається, лише коли вписується в контракт; раніше, 2026-12-01 (IMP-09@PoC FR 2: `…/review/table`); раніше 2026-11-30)
 
 Картка модуля (ARC-01). Робота з модулем починається з неї; оновлюйте її в тому ж PR, що й інтерфейс.
 
@@ -33,9 +33,11 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
 обраним рахунком; відкривач поля прив'язки береться лише тоді, коли настала черга воркера. Розібрані рядки (читання, аналіз,
 рядки-події) запечатуються ключем простору (`sealBytes`, призначення `parse:<id розбору>`), як оригінали у file-storage;
 перевірки — `recordChecks` з розривом історії (масковані значення перевіряються ще раз на межі, #637 п. 3). Печатка прив'язана до файлу й розбору (`parse:<id файлу><id розбору>`); розбір понад
-32 МіБ як UTF-8 відхиляється з `CORRUPTED`; годинна стеля рахується під рекомендаційним замком простору. Останній файл
+256 МіБ як UTF-8 відхиляється з `CORRUPTED`; годинна стеля рахується під рекомендаційним замком простору. Останній файл
 переводить партію в «розібрано», «потребує перегляду» (є відхилений файл, файл без рахунку, позначка, уточнення чи
 непідтверджений знак) або «не вдалося розібрати» (відхилено всі). Книга XLSX читається як таблиця (IMP-01 п. 4); XLS поки відхиляється з `FORMAT_NOT_PARSED`.
+
+Чернетка імпорту (IMP-01@main-flows FR 9, рядок G1): чернетка — єдина незастосована й незакрита партія виписок простору («завантажено», «в обробці», «розібрано», «потребує перегляду», «не вдалося розібрати»; `DRAFT_STATES`). Друга партія не створюється: `POST /v1/import/batches` → 409 `IMPORT_DRAFT_EXISTS` (без назви чернетки й автора; створення серіалізує рекомендаційний замок простору). Незастосовану партію виписок бачить і відкриває лише той, хто її почав: `batchesTx` у маршрутах (`inSpace(ctx, …)`, `ViewerQueryRunner.viewerId`) не повертає чужу незастосовану партію виписок (список, партія, кроки — 404); застосовані й відкочені — історія простору. `GET /v1/import/draft` — власна чернетка з `deleteAt` (остання дія + 30 днів) і `warnsOfDeletion` (останні 3 дні, `DRAFT_WARNING_DAYS`) або `null`; `POST /v1/import/draft/open` (`contentSha256[]` необов'язково) відкриває чернетку: остання дія — зараз (30 днів спочатку), запис аудиту `opened`; з хешами — лише якщо один з них належить файлу чернетки (`matched`). Щоденне очищення (30 днів) — як було. Поточний крок чернетки й банер — рядок G13 (веб). Крок майстра, на якому лишено чернетку (IMP-08@main-flows AC22, issue #1615): таблиця `batch_draft_steps` (0027; рядка немає — `files`), `step` у `GET /v1/import/draft` і `POST /v1/import/draft/open`, `PUT /v1/import/draft/step` `{batchId, step}` (`household.data.write`, лише власна чернетка, інакше 404; 30 днів не починає спочатку); `application/draft-step.ts`.
 
 ## Вимоги
 
@@ -123,6 +125,7 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   версії рушія і набору профілів банків, стан звірки залишку (`agrees`, `not-checked`, `mismatch-kept`,
   `mismatch-updated`, `mismatch` — за позначкою `checksum-mismatch` і вибором залишку). Посилання на оригінал — за
   файлом, `linkImportOriginal`. Нічого з рядків і жодного номера рахунку. Файл помилок (IMP-14) — окремі маршрути нижче; у записі історії — `errorRows` для кожного файлу: скільки його рядків потрапило у файл помилок (IMP-01 п. 9, IMP-14 п. 1; ті самі рядки, що й `…/errors/link`, рахується з розбору файлу, окремо від `counts.failed` — «Невдала» рядків банку; 0 — файлу помилок немає, UI не показує кнопку).
+- Файл помилок доступний і до запису (IMP-14@main-flows п. 2, FLW-10@main-flows AC 2): для партії в стані `parsed` чи `needs-review` рядки ті самі, що й після застосування (без рішень про виключення); партія, що ще не розібрана, чи застосування в процесі — 409. Кнопка «Завантажити N рядків» у вебі — окремий PR.
 - `POST /v1/import/batches/{batchId}/files/{fileId}/errors/link` (`linkImportErrorFile`) і `GET /v1/import/error-files/{token}?locale=uk|en`
   (`openImportErrorFile`; IMP-14@PoC п. 1–4, AC1–AC3, план рядок 52; дозвіл `household.data.read`, учасник з областю і
   простір іншої партії — 404): файл помилок — CSV (UTF-8 з BOM, кома, CRLF) рядків файлу застосованої партії, які не стали
@@ -214,7 +217,7 @@ IMP-19 п. 6; частина 2 рядка 39). Розбір рядків — р�
   Межа простору (#624, рецензія безпеки #803): розбори години плюс повторні розбори години — до `PARSE_FILES_PER_HOUR`,
   водночас до 2 повторних розборів простору (`createReparseGate`, у процесі); понад — 429 `RATE_LIMITED`.
 - Крок «Перевірка розпізнавання» (IMP-08@PoC FR 6, FR 7, AC3–AC6; IMP-06@PoC FR 8; рядок 137, серверна частина 1 з 2; лише
-  читання, `adapters/http/review-routes.ts`): `GET …/files/{fileId}/review/rows` (сторінка за рядком, `filter` — стан,
+  читання, `adapters/http/review-routes.ts`): `GET …/files/{fileId}/review/rows` (сторінка за рядком, `filter` — стан; файл понад `REVIEW_QUESTIONS_ONLY_ROWS` (20 000) рядків віддає лише рядки з питаннями — `needs-clarification`, `needs-review`, `error`, `sign-unconfirmed`, `changed`, інакше 400 `VALIDATION_FAILED` на `filter` з `issue: large-file`, IMP-19@main-flows AC1;
   `sign-unconfirmed`, `changed`): стан рядка (`ok`, `needs-review`, `needs-clarification`, `error` — причина `ROW_ISSUES`
   застосування, `excluded`), рішення людини (власне чи групи), `changed` (знак перевернуто чи обрано інше прочитання), основа
   знака, прочитання суми з кандидатами для рішення `reading` і доказами «чому так», `flags` (коди позначок розбору рядка, наприклад `currency-withdrawn`; лише коди, без значень; IMP-02 п. 10, #1265), `bankStatus` (`processing` / `failed` зі
@@ -295,7 +298,7 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
   той самий SHA-256 — наявна партія (`existing`); стан партії — з решти файлів (`stateAfterFileLeft`; без прийнятих
   файлів — «скасовано»); «в обробці» — 409; інший простір, учасник з областю, партія файлу історії — 404. Відповідь —
   партія файлу історії, `parseId`, `existing` і партія виписок.
-- `BATCH_LIMITS` (50 файлів — рядків партії, прийнятих і відхилених; 150 МіБ), `BATCH_STATES`, `canMove`,
+- `BATCH_LIMITS` (50 файлів — рядків партії, прийнятих і відхилених; 600 МіБ), `BATCH_STATES`, `canMove`,
   `UNAPPLIED_RETENTION_DAYS`; тип `BatchState`.
 
 Залишок виписки після застосування (IMP-17@PoC п. 3, п. 4; раунд 1 рев'ю #876): крок C застосування в тій самій транзакції
@@ -310,6 +313,97 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 `AccountStatements.rollback` повертає коригування, яким воно було до партії (створене — сторнується, змінене — попередня сума й
 дата), якщо людина не змінила його після (тоді `revert-skipped`), з аудитом `statement.adjustment` / `statement.rollback`.
 Застосування, завершене щоденним відновленням (`recoverStuckApplications`), кроків не створює.
+
+Кілька рахунків у файлі, частина 2 (IMP-15@main-flows FR 2, FR 3, AC7): рядок розбору несе ключ рахунку файлу
+(`StatementEvent.account`), підсумок рахунків лежить у `file_checks.checks.accounts` (без міграції). Рішення `file-account`
+(`existing` / `merge` / `skip`, слот `file-account:<файл>:<ключ>`; маршрут рішень перевіряє кожен `accountId` через
+`accounts.postingAccount`, чужий, невідомий і закритий — 422 `IMPORT_DECISION_INVALID`); готовність відмовляє `file-accounts`,
+доки кожен рахунок без рішення (широкий формат — доки не збережено підтвердження, див. частину 3), і дає `FilePlan.accounts`. Застосування розкладає такий
+файл на частини за цільовим рахунком (`check()`), `fileRows` лишає рядки лише власних рахунків, `replaceSkipped` стирає пропущені
+рядки лише цього рахунку. `GET /v1/import/batches/{batchId}/accounts` — рядки кроку «Рахунки» (`accountRows`: джерело `column` для
+колонки й широкого формату, `sheet`, `block`, `statement`; той самий рахунок з кількох файлів — один рядок). IMP-02@main-flows п. 3, AC3
+(G14 ч. 2, без міграції — рішення лежить у `decisions.decision`): `file-account` з `existing` має `addCurrencies` (коди валют файлу,
+до 20, без повторів; інша дія з переліком — `ADD_CURRENCY_INVALID`); для файлу, уже прив'язаного до рахунку з розбіжністю лише за
+валютою, рішення має ключ `own` і той самий рахунок, а мітка `foreign-account` не вимагає «Так, це правильний рахунок», коли
+додано кожну чужу валюту; застосування (`currenciesToAdd`) передає перелік у `writeImport`, де `ensureWallets` дає гаманці. Рішення цього виду не
+переносяться при повторному розборі.
+
+Рахунки, створені в партії, частина 1 (IMP-08@main-flows FR 6, FR 8, AC33; IMP-15@main-flows FR 3; IMP-16@main-flows FR 3, G3):
+рішення `file-account` має дію `create` («Створити рахунок», необов'язкові `name`, `currency`; назва й валюта фіксуються в рішенні
+з файлу або від людини) і ключ `own` для єдиного рахунку файлу без списку («Це мій наявний» — `existing` з `own`); `merge` («Додати до
+іншого…») може вказувати на створюваний рахунок. До «Застосувати» жоден рахунок не створено: `readiness` лише дає `FilePlan.accounts` /
+`ownAccountId` з **детермінованим** id (`createdAccountId`: sha256 від `import-account:<партія>:<файл>:<ключ>`, біти версії 5), а
+`applyBatch` після перевірки рядків і до кроку A спершу записує `batch_created_accounts` (0023), потім створює рахунок через порт
+`apply.accounts` (`accounts.createFileAccountCreation`; джерело `import`, без залишку; повтор або паралельне застосування знаходить
+той самий id і нічого не дублює). Відмова модуля рахунків (`invalid`, `duplicate`) — `IMPORT_ROWS_REFUSED` (`account-invalid` /
+`account-duplicate`, шлях `files[<файл>].accounts[<ключ>]`), рядки партії не записано й рішення можна змінити; рахунки, створені до відмови, лишаються (повтор знаходить їх за id).
+Залишок на сьогодні (IMP-08@main-flows FR 8, FIN-01@main-flows FR 2; G3 частина 2): рішення `file-account` (`create`, `existing`) може нести `balances`
+(валюта + точний текст суми, до 10; `ACCOUNT_BALANCE_INVALID` — повтор валюти, невідома валюта, зайві знаки, не число). Після запису рядків і до `finish`
+`applyBatch` викликає `apply.accounts.setOpeningBalance` для кожної пари «рахунок, валюта» (`opening-balances.ts`): початковий залишок рахується назад, подію «opening-balance» дублювати не можна
+(та сама сума — нічого не робить); `postings-pending` пробується до 3 разів. Відмова (`not_from_file`, `invalid`, закритий) не зупиняє застосування: лічильники результату
+`balances-set`, `balances-refused`, `balances-pending`, `accounts-without-balance`. Рахунок, створений з рядками кількох валют, створюється з гаманцями (`otherCurrencies`).
+`GET .../accounts` повертає `{accounts, counts}`: у рядку — `balances`, `suggestedBalance` (кінцевий залишок виписки з датою), `mergedRows`, `mergedFrom`, `balanceMissing`.
+Відновлення завислого застосування (`recoverStuckApplications`) залишків не ставить.
+`GET /v1/import/batches/{batchId}/created-accounts` — рахунки, створені партією («створено цим пакетом», до 500; чужий простір і
+обмежений учасник — 404). Країна установи з файлу — `UA` (рішення ведучого). Рядки перевірки (`accountRows`) для ще не створеного
+рахунку не показують рядків до застосування.
+
+Категорії, створені в партії, і картка, перевидана під новим номером (IMP-08@main-flows FR 7, FR 9, FR 10; IMP-16@main-flows FR 3; G3 частина 3):
+рішення `file-category` (`create` — «Створити категорію» з `name` (типово значення), `groupId` наявної групи простору **або** `newGroup {name, type}`; `skip`;
+слот — ключ мітки `categoryKey`: sha256 згорнутої мітки, 32 hex; `CATEGORY_INVALID`). Значення не звіряється зі списком категорій файлу (його немає в перевірках; G6/G15).
+BUD-01@main-flows п. 2, п. 4, IMP-08@main-flows AC38 (G6 ч. 2): розбір передає колонки категорії, підкатегорії й позначки переказу користувача в `StatementEvent` (`category`, `subcategory`, `transferMark`; позначка лише переноситься — пари з двох рядків таблиці в частині 3); мітка рядка — підкатегорія, інакше категорія (`fileCategoryLabel`, `file-categories.ts`, до 60 символів; слот рішення `file-category` — `categoryKey(мітка)`). `applyBatch` дає рядку `fileCategoryId` лише для мітки з рішенням `create` (`skip` або без рішення — «імпорт без категорій»: категорій немає), `ImportedRowInput.fileCategoryId` не ставить рядок у «До розбору» й несе категорію в подію `transactions.created`. G15 частина 1 (IMP-08@main-flows FR 9, FR 11, AC35–AC40): рішення `file-category` має дію `map` з `categoryId` наявної категорії простору («зіставити з наявною»; без `name`, груп; id чужого простору — 422 `IMPORT_DECISION_INVALID`; слот той самий, що в `create`/`skip`, пізніше рішення замінює раніше) і нове рішення файлу `file-categories {fileId, mode: carry|none}` («Перенести з вашими категоріями» / «Імпортувати без категорій»; слот `file-categories:<файл>`; `none` — категорій не створюють і не переносять). Мітка скрізь ріжеться однією `cutLabel` (`category-ids.ts`: NFKC, пробіли, 60 одиниць UTF-16, без залишеного половинного сурогата). `GET /v1/import/batches/{batchId}/files/{fileId}/categories` (`getImportFileCategories`, читання; права простору, чужа партія — 404) — список міток файлу з лічильниками, стан `same|similar|none`, пропозиція, рішення, дубль (`existing` — назва наявної, `file` — двічі в файлі), «Переказ» і підсумок; мітки з тією самою назвою, що й наявна категорія, без рішення — в `unchanged`, і `applyBatch` зіставляє їх сам; `similar` і `none` без рішення категорії не отримують. Порядок: за кількістю, потім за ключем.
+
+IMP-04@main-flows AC12 (G5, частина 3): `applyBatch` передає `doubtful` результату плану в `ImportedRowInput` (пара записується в transactions `doubtful_pairs`); `createImportBatchDirectory(db).known(householdId, batchId)` — публічне читання «партія цього простору існує» для `?batchId=` модуля duplicate-matching.
+
+До «Застосувати» нічого не створено. `applyBatch` після рахунків і до кроку A записує `batch_created_categories` (0024: файл, ключ, `category_id`, `group_id`,
+`group_made`), потім створює категорію через порт `apply.categories` (`categories.createFileCategoryCreation`; id детерміновані: `createdCategoryId`, `createdGroupId` —
+sha256, біти версії 5; повтор або паралельне застосування знаходить ті самі id; наявна категорія не змінюється). Відмова (`invalid`, `duplicate` — назва вже є в просторі)
+— `IMPORT_ROWS_REFUSED` (`category-invalid` / `category-duplicate`, шлях `files[<файл>].categories[<ключ>]`), рядки не записано. «В одній транзакції з рядками» неможливо
+(окремі бази модулів, ARC-01): як і для рахунків — запис, потім ідемпотентне створення. Шлюз `CategoryCreationGate` (`categories.tree`: прапорець — 403, функція плану — 402)
+перевіряється при рішенні `create` і ще раз у `apply` (збережене рішення); `groupId` має бути не службовою групою цього простору (`FileCategoryCreation.groupUsable`).
+`GET /v1/import/batches/{batchId}/created-categories` — категорії, створені партією (до 500; чужий простір і обмежений учасник — 404).
+Перевидана картка: `detected.reissuedAccountIds` і `reissuedOf` у рядку `GET .../accounts` — до 5 рахунків простору того ж банку, якщо жоден не закінчується на номер файлу
+(`reissuedFor`); це лише пропозиція «Це мій наявний», типове лишається «Створити рахунок» (AC31); обраний рахунок не змінюється (номер, назва, злиття). Історії карток
+(«··9031 → ··4417», «Розділити») модуль рахунків не зберігає — окреме рішення.
+
+Кілька рахунків у файлі, частина 3 (IMP-15@main-flows FR 7, AC8, AC9, текст FR 8): колонки широкого формату стають рядками своїх
+рахунків уже при розборі (`readFileAccounts().wide`: подія на кожну суму колонки, номер події `wideRow` = рядок × кількість колонок
+
+- колонка + 1; ліміт — 1 000 000, більше — відмова `TableLimitError`, без мовчазного відсікання). Доки немає рішення
+  `file-accounts-confirm` («Підтвердити рахунки», слот `file-accounts-confirm:<файл>`, лише для широкого файлу), рішення по колонках не
+  враховуються: готовність відмовляє `file-accounts` (`wide: true`), `accountRows` дає `awaitsConfirmation`, рядки перевірки мають
+  `accountPending` («!», стан «потребує перегляду»). Після підтвердження колонки рішаються як звичайні рахунки; «пропустити» прибирає
+  колонку з кроку «Рахунки», `name` у рішенні перейменовує рахунок. Підтвердження не переноситься при повторному розборі. Аркуші, що не
+  рахунки (FR 8), пояснює `checks.sheets` (`continuation` / `no-transactions`); аркуш рядка кроку «Рахунки» не створює.
+
+Кілька рахунків у файлі, частина 4 (IMP-15@main-flows FR 4, FR 5, AC2, AC3, AC5, AC6): усі рахунки файлу — одна партія (одне
+застосування, один відкат, одна спроба); частини файлу мають `plan.elsewhere` / `plan.leader`, щоб `excluded` частин складалось
+по одному разу на рядок. Залишки звіряються по кожному рахунку окремо: `application/account-balances.ts` (`withAccountBalances`, при
+розборі й повторному розборі) відкладає файлові контролі залишку (вони змішують рахунки) і записує `checks.accountBalances`
+(`verified` / `mismatch` / `not-checked`: ланцюжок залишків рахунку за порядком файлу або в зворотному; без залишку в рядку, з комісією,
+у кількох валютах або з одним рядком — `not-checked`). Розбіжність рахунку, що йде в партію, блокує всю партію: відмова готовності
+`flags` з `checksum-mismatch` і `accounts[{key, name, difference, row, breaks}]`, вихід — рішення `balance` (`keep`) або «пропустити»
+цей рахунок. Дублі шукаються по рахунку (планування йде по `accountId`). Файл з понад 200 рахунками відхиляється при розборі кодом
+`TOO_MANY_ACCOUNTS` (`parse-ports.ts`; `fileAccountsOf` на межі кидає `TooManyFileAccounts`, а не відсікає). Переноси між рахунками
+одного файлу пов'язує `pairAfterImport` після застосування (пропозиції, `followUp.transferProposals`); перекази, позначені в таблиці
+(AC4), — рядок плану G6. Оновлення залишку рахунку за випискою (IMP-17) для кількох рахунків — окрема частина (потрібна міграція 0023).
+
+### Скасувати імпорт (IMP-16@main-flows, G4)
+
+`POST …/{batchId}/rollback` (лише Власник; інший простір і обмежений учасник — 404/403 як раніше) — три кроки з передачами
+(ADR-0002): **A** перевірки під замком партії; **B** `ImportedTransactions.rollback` (транзакції, злиття, пари — пара, обидві
+сторони якої у партії, знімається цілою; «Залишити змінені вручну» лишає пару цілою, якщо сторону змінено); **B2**
+`cleanupImport` (`application/rollback-cleanup.ts`, ідемпотентно): повертає залишок наявного рахунку (`restoreOpeningBalance`),
+прибирає створені партією й не вжиті деінде рахунки (`removeImportedAccount`: закриття + `import_removed_at`) і категорії з
+порожніми групами (`ImportedCategoryRemoval`; категорія з правилом, бюджетом, регулярним платежем чи чужою транзакцією лишається з
+причиною); крок **2b** — валюти, додані партією до наявних рахунків (`removeImportedWallet`: гаманець без жодного іншого запису
+(`WalletUsage.live` — не рахує відкочених) зникає, інакше лишається; лічильники `walletsRemoved/Kept`; «Що зникне / лишиться»
+показує їх у `removal.*.wallets`; перегляд перевіряє лише транзакції, дію остаточно вирішує крок); **C** `finishRollback` — результат зі лічильниками (`pairs`, `accountsRemoved/Kept`, `categoriesRemoved/Kept`,
+`groupsRemoved/Kept`), стан «відкочено», запис аудиту. `postings-pending` від accounts → `CleanupPending` (409
+`BATCH_STATE_CONFLICT`, партія лишається застосованою, повтор входить у B2). Добовий `recoverStuckRollbacks` виконує B2 перед
+завершенням. `GET …/{batchId}/rollback` віддає ще `pairs` і `removal` (для обох режимів: що зникне, що лишиться з причинами
+`changed | elsewhere | rule | recurring | budget | merged | system`). `recoverStuckApplications` тепер ставить залишки рахунків
+партії після збою (ідемпотентно).
 
 ## Залежності
 
@@ -369,13 +463,34 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
   формати — без значень файлу), `parse_sealed` (колонки, рядки, значення колонки переказу; призначення `history:…`),
   `missing`, `answers_sealed` (відповіді підтвердження; `history-answers:…`), хто й коли підтвердив; `started_at` — коли
   запуск задачі взяв читання (BUD-21 п. 30; `0018_history_read_started.sql`); іде разом з партією.
+- `batch_created_accounts` (0023) — рахунки, які створило застосування партії (`file_id`, ключ `a0`… або `own`, `account_id`); запис
+  робиться до створення рахунку; іде разом з партією (`ON DELETE CASCADE`); читає G4 «Скасувати імпорт» і `GET …/created-accounts`.
+- `batch_created_categories` (0024) — категорії, які створило застосування партії (`file_id`, ключ мітки, `category_id`, `group_id`, `group_made` — групу теж створила партія);
+  запис робиться до створення категорії; іде разом з партією (`ON DELETE CASCADE`); читає G4 і `GET …/created-categories`.
+- `batch_opening_balances` (0025) — що було на рахунку до залишку, який записало застосування партії (`account_id`, `currency`, `before_figure` — сума як текст або `NULL`, якщо залишку не було); запис робиться до запису залишку, повтор не перезаписує; іде разом з партією; читає «Скасувати імпорт» (повертає залишок наявного рахунку; issue #1653 п. 2).
+- `batch_added_wallets` (0026) — валюти (гаманці), які застосування партії додає до рахунків, що вже були (`account_id`, `currency`;
+  PK з `household_id`, `batch_id`); `applyBatch` пише їх (`recordAddedWallets`, `application/added-wallets.ts`) перед записом рядків
+  партії — гаманець створює accounts в окремій транзакції всередині запису, тож збій після нього лишає запис; повтор не дублює
+  (`ON CONFLICT DO NOTHING`); рахунок, який створила сама партія, не записується (його прибирають цілим). Іде разом з партією;
+  читає «Скасувати імпорт» (IMP-16@main-flows FR 3, #1782) і `GET …/rollback` (розділ `wallets` у `removal`).
+  Відновлення пропущених рядків (`restoreSkippedRows`, #1802): якщо гаманця, який додала відкочена партія, вже немає, воно створює його заново (`walletCurrencies` + `ensureWallets` через `addCurrencies`) і записує як доданий пізнішою партією — її скасування прибере його знову.
 - `jobs`, `outbox_events` — черга модуля (ARC-04, міграція платформи дослівно); `idempotency_keys` — ключі ідемпотентності
   маршруту створення (ARC-07).
 
 ## Тести
 
+`application/imp16-cancel-cleanup.test.ts`, `test/imp16-cancel-import.it.test.ts` (скасування: рахунки, категорії, залишки, IMP-16@main-flows).
+
 `domain/imp07-row-identity.test.ts`, `application/imp07-reparse.test.ts`, `test/imp07-reparse.it.test.ts` (повторний
 розбір, IMP-07@PoC FR 8–12).
+
+`application/imp15-file-accounts.test.ts`, `test/imp15-file-accounts.it.test.ts`, `test/imp15-file-accounts-apply.it.test.ts`
+(IMP-15 частина 2: рішення по рахунках, готовність, крок «Рахунки», власник рахунку, застосування по рахунках),
+`application/imp08-created-accounts.test.ts`, `test/imp08-created-accounts.it.test.ts` (рахунки, створені в партії, G3 частина 1),
+`application/imp08-created-categories.test.ts`, `test/imp08-created-categories.it.test.ts`, `test/imp08-reissued-card.it.test.ts`
+(категорії, створені в партії, і перевидана картка, G3 частина 3),
+`application/imp15-wide-confirm.test.ts` (IMP-15 частина 3: підтвердження рахунків широкого формату),
+`application/imp15-account-balances.test.ts`, `test/imp15-batch-apply.it.test.ts` (IMP-15 частина 4: одна партія, звірка по рахунках).
 
 `domain/imp01-batch-states.test.ts` (кожен перехід станів, дозволений і заборонений), `test/imp01-import-batches.it.test.ts`
 (маршрути на PostgreSQL), `test/imp01-import-batch-lifecycle.it.test.ts` (скасування, видалення, щоденне прибирання),
@@ -401,3 +516,7 @@ history? })`; `ParseModules.history` — `HistoryParser` модуля file-parse
 `domain/bud21-file-leaves.test.ts`, `test/bud21-wizard-history.it.test.ts` (файл історії в майстрі виписок: ознака,
 перенесення без повторного завантаження, той самий файл, два запити одночасно, «імпортувати як виписку», інший простір,
 прапорець, аудит).
+
+Переказ з таблиці, частина 3 (IMP-03@main-flows, BUD-12@main-flows п. 1; G6 ч. 3): `fileRows` ставить `ApplyRow.fromTable` рядку, що несе колонку категорії,
+підкатегорії або позначки переказу (`isTableRow`), і `tableTransfer`, якщо позначка — слово «Переказ» або «так» (`isTransferMark`). Рядок таблиці не потрапляє в «До розбору».
+Пари складає transfer-matching після застосування. Зіставлення категорії «Переказ» з «⇄ Перекази між рахунками» на кроці «Категорії» (IMP-03 AC3) — G15.

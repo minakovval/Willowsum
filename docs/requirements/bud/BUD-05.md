@@ -50,7 +50,7 @@
 - [лише MVP] Розширює: BUD-05@PoC v2
 - [лише MVP] Залежить від: AST-01@MVP, FIN-01@MVP, FIN-03@MVP, NOT-01@MVP
 - [v1] Розширює: BUD-05@MVP
-- [v1] Залежить від: AST-01@v1, FIN-01@v1, FIN-03@v1, NOT-01@v1-mobile, SUB-07@v1
+- [v1] Залежить від: AST-01@v1-mobile, FIN-01@v1, FIN-03@v1, NOT-01@v1-mobile, SUB-07@v1
 - [MVP] Дизайн: S-136, S-137, S-138, S-140, S-139
 - [MVP] Спільні правила: П-10, П-17, П-18, П-21, DS-01, NFR-01
 - [лише MVP] Сценарії: UC-BUD-22, UC-BUD-23, UC-BUD-24, UC-BUD-25, UC-BUD-26, UC-BUD-27, UC-BUD-29, UC-BUD-30, UC-BUD-118, UC-BUD-119, UC-BUD-28

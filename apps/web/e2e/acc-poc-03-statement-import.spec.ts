@@ -5,7 +5,7 @@ import { World } from "./world.ts";
 
 /**
  * Acceptance scenario 3 of the release card `poc` (wave 4, row 3): «Рахунки й імпорт виписки» — a manual account,
- * «Імпортувати виписку» with a file of the synthetic family (`tools/synthetic/family.ts`, the Raiffeisen Україна CSV of
+ * «Додати дані з файлів» with a file of the synthetic family (`tools/synthetic/family.ts`, the Raiffeisen Україна CSV of
  * 2024), «Перевірка розпізнавання», «Результат», the same file again. The expected numbers come from the generator's
  * `truth.json`, never from what the product shows. Chromium at 1280 px, the real API and worker.
  */
@@ -43,9 +43,12 @@ test("ACC-POC-03: the account is found from the file, the batch creates the file
     const { page } = world;
     await upload(page, FILE, file);
     await apply(page);
-    await expect(
-      page.getByText("Створено", { exact: true }).locator("xpath=following-sibling::*[1]"),
-    ).toHaveText(String(transactions));
+    // IMP-08@main-flows FR 14: the tile «Транзакцій записано» (its name carries the number, without the thousands gap).
+    const written = page.getByRole("region", { name: /^Транзакцій записано: / });
+    await expect(written).toBeVisible();
+    expect(((await written.getAttribute("aria-label")) ?? "").replace(/\s/g, "")).toBe(
+      `Транзакційзаписано:${transactions}`,
+    );
     const count = async (): Promise<number> =>
       (await world.api<{ count: number }>("GET", "/v1/transactions")).count;
     expect(await count()).toBe(transactions);
@@ -61,7 +64,8 @@ test("ACC-POC-03: the account is found from the file, the batch creates the file
 
     // The same file again: every row is a duplicate and nothing is created.
     await upload(page, FILE, file);
-    await expect(page.getByText(`Вже імпортовано: ${transactions}`)).toBeVisible();
+    // G16: the review step asks about the duplicates: «N дублів» (every row of the file matches a transaction).
+    await expect(page.getByRole("heading", { name: `${transactions} дублів` })).toBeVisible();
     await apply(page);
     expect(await count()).toBe(transactions);
     // TEMPORARY, as above (#1158, #1191): back to 30 s when #1191 lands.
@@ -84,8 +88,10 @@ test("ACC-POC-03: the counters of «Перевірка розпізнаванн�
   try {
     await upload(world.page, FILE, file);
     expect(entry.rows.filter((r) => r.skip === "summary")).toHaveLength(2);
-    await expect(world.page.getByText(`${transactions} розібрано`)).toBeVisible();
-    await expect(world.page.getByText("0 відхилено")).toBeVisible();
+    // G16: the step shows only questions; all the file's rows are read (the count in the summary) and none is
+    // rejected (no «без суми» question for the summary rows).
+    await expect(world.page.getByText(new RegExp(`Усі ${transactions}\\s+рядк`))).toBeVisible();
+    await expect(world.page.getByText(/без суми/)).toHaveCount(0);
     await expect(world.page.getByText("Підсумки не збігаються")).toHaveCount(0);
   } finally {
     await world.close();

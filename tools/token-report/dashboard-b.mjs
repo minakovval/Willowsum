@@ -267,5 +267,11 @@ export function renderDashboardB(data) {
   if (c.reason) L.push(`Немає даних: ${c.reason}.`, "");
   else if (!c.signal) L.push(`Сигналу немає (${c.n} PR, основа — перші ${CUSUM_BASE}).`, "");
   else L.push(`Підказка: після PR #${c.signal.pr} (${c.signal.at.slice(0, 10)}) відношення факт ÷ P50 зсунулось ${c.signal.direction}. Це привід перевірити незаписану зміну (наприклад, нову версію моделі), а не висновок.`, "");
+  if (data.ownerGaps !== undefined) {
+    L.push("## Облік сесій власника", "");
+    if (data.ownerGaps === null) L.push("Немає даних: дата дашборду невідома.", "");
+    else if (data.ownerGaps.length === 0) L.push("Кожен день від 2026-12-11 має запис про сесії власника.", "");
+    else L.push(`Немає запису про сесії власника за ${data.ownerGaps.length} дн.: ${data.ownerGaps.join(", ")}. Закрити: \`owner-day\` (\`tools/token-report/README.md\`, «Сесії власника»).`, "");
+  }
   return L;
 }

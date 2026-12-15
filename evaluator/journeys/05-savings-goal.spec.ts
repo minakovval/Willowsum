@@ -1,5 +1,11 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { LIZA, addAccount, registerAndSignIn } from "../lib/flows.ts";
+import {
+  LIZA,
+  addAccount,
+  expectBackOnAccountsList,
+  openPlanningPage,
+  registerAndSignIn,
+} from "../lib/flows.ts";
 
 // BUD-05@PoC FR 1–6 and AC 4; JRN-05 stage 4 «Ціль і рішення» («Ціль із підказкою внеску»): Ліза saves 4 000,00 € for
 // a holiday in an envelope on the savings account, sees the monthly contribution, marks a contribution, and cannot
@@ -10,15 +16,14 @@ test("ціль накопичення: «Відпустка в Карпатах�
 }) => {
   await registerAndSignIn(page, baseURL!, LIZA);
   await addAccount(page, { type: "Ощадний", name: "Ощадний", balance: "5000", currency: "EUR" });
-  // The first account opens the budget wizard (BUD-01); this journey is about goals only.
-  await expect(page.getByRole("heading", { name: "Новий бюджет" })).toBeVisible();
-  await page.getByRole("button", { name: "Закрити" }).click();
+  // FIN-01@main-flows FR 1 (П-18): the first account returns to «Рахунки»; this journey is about goals only.
+  await expectBackOnAccountsList(page);
 
   await test.step("FR 1, стан «Порожній»: «Нова ціль» і шаблони «Подорож», «Покупка», «Подушка безпеки», «Власна»", async () => {
-    await page.getByRole("link", { name: "Планування" }).click();
-    await page.getByRole("link", { name: "Цілі" }).first().click();
+    await openPlanningPage(page, "Цілі");
     await expect(page.getByRole("heading", { name: "Цілі", level: 1 })).toBeVisible();
-    const templates = page.getByRole("list", { name: "Шаблони цілі" });
+    // CMP-78 FR 2/AC6: the templates are a `group` named «Шаблони цілі».
+    const templates = page.getByRole("group", { name: "Шаблони цілі" });
     for (const name of ["Подорож", "Покупка", "Подушка безпеки", "Власна"]) {
       await expect(templates.getByRole("button", { name: new RegExp(`^${name}`) })).toHaveCount(1);
     }
@@ -99,9 +104,12 @@ test("ціль накопичення: «Відпустка в Карпатах�
     await card.getByRole("button", { name: "Внести" }).click();
     const dialog = page.getByRole("dialog", { name: "Внести у «Відпустка в Карпатах»" });
     await expect(dialog).toContainText("позначка внеску; гроші не переказуються");
-    await expect(dialog.getByRole("button", { name: /сьогодні/ })).toBeVisible();
+    // CMP-02@PoC, type «дата»: today's date carries the grey suffix «· сьогодні»; the calendar opens from its button.
+    await expect(dialog.getByRole("textbox", { name: /^Дата/ })).toHaveValue(/\d{4}\sр\./);
+    await expect(dialog.getByText(/сьогодні/)).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Відкрити календар" })).toBeVisible();
     await dialog.getByLabel(/^Сума/).fill("300");
-    await dialog.getByRole("button", { name: "Додати внесок" }).click();
+    await dialog.getByRole("button", { name: "Внести", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(card).toContainText(/1\s300,00\s€\s*з\s4\s000,00\s€/);
     await expect(card).toContainText(/32,5\s%/);
@@ -116,7 +124,8 @@ test("ціль накопичення: «Відпустка в Карпатах�
 
 /** «Дата» → the picker: `months` times «Наступний місяць», then day 1. */
 async function pickFirstOfMonthAhead(page: Page, dialog: Locator, months: number): Promise<void> {
-  await dialog.getByRole("button", { name: /^Дата/ }).click();
+  // CMP-02@PoC, type «дата»: a text field with the button «Відкрити календар».
+  await dialog.getByRole("button", { name: "Відкрити календар" }).click();
   const picker = page.getByRole("dialog", { name: "Оберіть дату" });
   for (let i = 0; i < months; i++) await picker.getByRole("button", { name: "Наступний місяць" }).click();
   await picker.getByRole("gridcell", { name: /^1 / }).first().click();

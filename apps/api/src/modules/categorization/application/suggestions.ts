@@ -12,7 +12,7 @@ import { attentionOf, flagsOnly, memoized, type RuleDeps, type StoredRule } from
 import type { StoredTransactionCategory } from "./transaction-categories.ts";
 
 /**
- * The category hints of «Нова транзакція» (FIN-03@PoC FR 30, FR 31; FR 15; wave 2 row 116, issue #438 — the server
+ * The category hints of «Нова транзакція» (FIN-03@PoC FR 31, FR 32; FR 15; wave 2 row 116, issue #438 — the server
  * part): for the counterparty being entered, the category the form fills in and the first group of the list
  * «Категорія»; for each known merchant of the space, the category the list «Контрагент» shows next to it. Read only:
  * nothing is written and no merchant is born. Every read is bound to the caller's space (П-5).

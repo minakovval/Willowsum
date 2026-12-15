@@ -324,12 +324,72 @@ describe("IMP-14@PoC the error file of an import", () => {
     expect((await linkOf(space, batch.batchId, batch.fileIds[0]!)).statusCode).toBe(404);
   });
 
-  it("IMP-14@PoC FR 3: a batch that is not applied has no error file yet — 409, nothing of it is returned", async () => {
+  it("IMP-14@PoC FR 3: a batch that cannot have an error file yet (not parsed) — 409, nothing of it is returned", async () => {
     const space = await newSpace();
-    const batch = await parsedBatch(space, [{ name: "kviten.csv", bytes: ERRORS }]);
+    const batch = await batchWith(space, [{ name: "kviten.csv", bytes: ERRORS }]);
     const res = await linkOf(space, batch.batchId, batch.fileIds[0]!);
     expect(res.statusCode, res.body).toBe(409);
     expect(leakText(res.body)).not.toContain("10.5555");
+  });
+
+  it("IMP-14@main-flows FR 2, AC2, FLW-10@main-flows AC2 (server part): on the step «Перевірка», before the write, the file holds the rows that will not be imported — nothing is written", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "kviten.csv", bytes: ERRORS }]);
+    const link = await linkOf(space, batch.batchId, batch.fileIds[0]!);
+    expect(link.statusCode, link.body).toBe(200);
+    expect(link.json().rows).toBe(2);
+    const res = await call(space, "GET", `/v1/import/error-files/${link.json().token}?locale=en`);
+    expect(res.statusCode, res.body).toBe(200);
+    const lines = res.rawPayload
+      .subarray(3)
+      .toString("utf8")
+      .split("\r\n")
+      .filter((l) => l.length > 0);
+    expect(lines).toHaveLength(3);
+    expect(lines[1]!.startsWith("3,amount,too-precise,")).toBe(true);
+    expect(lines[2]!.startsWith("5,amount,too-precise,")).toBe(true);
+    expect(lines.join("\n")).not.toContain("Кава");
+    // The same batch still applies afterwards, and its file is the same (FLW-10@main-flows AC2: also on «Готово»).
+    const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
+      decisions: [
+        ...[3, 5].map((row) => ({ kind: "row", fileId: batch.fileIds[0], row, action: "exclude" })),
+        { kind: "flag", fileId: batch.fileIds[0], code: "formula-cells" },
+      ],
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const after = await linkOf(space, batch.batchId, batch.fileIds[0]!);
+    expect(after.json().rows).toBe(2);
+  });
+
+  it("IMP-14@main-flows FR 2: before the write another space and a scoped member get «not found» — no row, count or amount", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "kviten.csv", bytes: ERRORS }]);
+    const asOther = await linkOf(other, batch.batchId, batch.fileIds[0]!);
+    expect(asOther.statusCode).toBe(404);
+    expect(leakText(asOther.body)).not.toContain("10.5555");
+    const scoped = await linkOf(space, batch.batchId, batch.fileIds[0]!, true);
+    expect(scoped.statusCode, scoped.body).toBe(404);
+  });
+
+  it("IMP-14@main-flows FR 2: an apply under way has no error file — 409, nothing of it is returned", async () => {
+    const space = await newSpace();
+    const batch = await appliedWithErrors(space);
+    // The apply's step A left the result «in progress» (a crash between A and C); the batch is «applied» meanwhile.
+    await db.owner.query(
+      `UPDATE import_sessions.batch_applications SET in_progress = true WHERE household_id = $1 AND batch_id = $2`,
+      [space.householdId, batch.batchId],
+    );
+    const res = await linkOf(space, batch.batchId, batch.fileIds[0]!);
+    expect(res.statusCode, res.body).toBe(409);
+    expect(leakText(res.body)).not.toContain("10.5555");
+  });
+
+  it("IMP-14@main-flows FR 2: a parsed file with no row that will not be imported has no file before the write — not found", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space);
+    expect((await linkOf(space, batch.batchId, batch.fileIds[0]!)).statusCode).toBe(404);
   });
 
   it("IMP-14@PoC FR 3: a link expires after 15 minutes, a tampered or another kind of token is not found", async () => {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import {
   cancelBatch,
+  deleteBatch,
   confirmAccount,
   createBatch,
   loadActiveAccounts,
@@ -18,6 +19,8 @@ import {
   type BatchDetail,
   type FileParse,
 } from "./api.ts";
+import { draftPath, openDraft, sha256Hex } from "./draft.ts";
+import { hrefFor } from "../routing/useHashPath.ts";
 import { rowsOf, type FileRow, type Local, type Moved } from "./model.ts";
 
 /** How often the parse is read while a file is pending; tests set it low. */
@@ -198,6 +201,17 @@ export function useImportStep(
       if (!id) {
         const c = await createBatch(api);
         if (!alive.current) return;
+        if (!c.ok && c.kind === "problem" && c.problem.code === "IMPORT_DRAFT_EXISTS") {
+          // IMP-01@main-flows FR 9: the space has a draft — the same file again opens it (its 30 days start again),
+          // and so does any other file: there is one draft per space and it is the user's own.
+          const hashes = await Promise.all(sending.flatMap((l) => (l.file ? [sha256Hex(l.file)] : [])));
+          const d = await openDraft(api, hashes);
+          if (!alive.current) return;
+          if (d.ok) {
+            window.location.replace(hrefFor(draftPath(d.data.draft.batch.id, d.data.draft.step)));
+            return;
+          }
+        }
         if (!c.ok) {
           mark(
             c.kind === "network" ? "network" : "rejected",
@@ -390,6 +404,14 @@ export function useImportStep(
     if (id) await cancelBatch(api, id);
   }, [api]);
 
+  /** «Видалити чернетку» (IMP-01@main-flows FR 7): the unapplied batch goes with its originals. `false` when it stays. */
+  const remove = useCallback(async (): Promise<boolean> => {
+    const id = batchId.current;
+    if (!id) return true;
+    const o = await deleteBatch(api, id);
+    return o.ok;
+  }, [api]);
+
   const rows: FileRow[] = useMemo(
     () => rowsOf({ files, parse, refusals, locals, moved }),
     [files, parse, refusals, locals, moved],
@@ -401,6 +423,7 @@ export function useImportStep(
     refreshAccounts,
     batch,
     rows,
+    parse,
     refreshFailed,
     retryResume,
     saveFailed,
@@ -412,6 +435,7 @@ export function useImportStep(
     answerHistory,
     answerFailed,
     cancel,
+    remove,
   };
 }
 

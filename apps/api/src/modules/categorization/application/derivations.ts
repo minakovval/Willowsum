@@ -3,6 +3,7 @@ import {
   derivationStalled,
   deriveSuggestions,
   historyCheck,
+  historySplitCheck,
   rowMerchants,
   type HistoryCheck,
   type DerivationRow,
@@ -150,6 +151,8 @@ export interface DerivationDeps {
   readonly enabled?: (householdId: string) => Promise<boolean>;
   /** FR 30: told of the internal error a run ended failed on (the adapters log its class only). */
   readonly failed?: (error: unknown) => void;
+  /** BUD-21@main-flows FR 4: the share from which a candidate is «невпевнене»; absent — the PoC's 60 %. */
+  readonly mixedFromPercent?: number;
 }
 
 /** The batch is not a confirmed history file of the space (or it is gone): nothing to derive from. */
@@ -326,6 +329,40 @@ export function descriptionOf(r: HistorySourceRow): string | null {
 export const DERIVATION_PART_ROWS = 1000;
 
 /**
+ * FR 9: each text column's cleaned value (module merchants, read only), then the merchant over the whole array — a
+ * «загальна фраза банку» is known only once every row is read. `progress` is told after each part of
+ * `DERIVATION_PART_ROWS` rows how many are done.
+ */
+export async function merchantsOfRows(
+  merchants: DerivationMerchants,
+  householdId: string,
+  source: readonly HistorySourceRow[],
+  progress?: (done: number) => Promise<void>,
+): Promise<(string | null)[]> {
+  return rowMerchants(await cleanedTextsOf(merchants, householdId, source, progress));
+}
+
+/** FR 9: each row's cleaned text columns (module merchants, read only), `DERIVATION_PART_ROWS` rows at a time. */
+export async function cleanedTextsOf(
+  merchants: DerivationMerchants,
+  householdId: string,
+  source: readonly HistorySourceRow[],
+  progress?: (done: number) => Promise<void>,
+): Promise<(string | null)[][]> {
+  const cleaned: (string | null)[][] = [];
+  for (let at = 0; at < source.length; at += DERIVATION_PART_ROWS) {
+    const part = source.slice(at, at + DERIVATION_PART_ROWS);
+    const names = await merchants.knownNames(
+      householdId,
+      part.flatMap((r) => textsOf(r).filter((t) => t !== "")),
+    );
+    for (const r of part) cleaned.push(textsOf(r).map((t) => (t === "" ? null : (names.get(t) ?? null))));
+    await progress?.(cleaned.length);
+  }
+  return cleaned;
+}
+
+/**
  * FR 30, AC38: a run of the derivation (`deriveRun`) that an internal error stopped ends failed at once — no suggestions
  * are written, and «Повторити» starts a new run. Only when even that cannot be written does the error go on (the job is
  * retried, a dead one goes back with the daily recovery).
@@ -393,21 +430,14 @@ async function deriveRun(
   const background = read.length > DERIVATION_FOREGROUND_MAX;
   // FR 9: each text column's cleaned value (module merchants, read only), then the merchant over the whole file — a
   // «загальна фраза банку» is known only once every row is read.
-  const cleaned: (string | null)[][] = [];
-  for (let at = 0; at < source.length; at += DERIVATION_PART_ROWS) {
-    const part = source.slice(at, at + DERIVATION_PART_ROWS);
-    const names = await deps.merchants.knownNames(
-      householdId,
-      part.flatMap((r) => textsOf(r).filter((t) => t !== "")),
-    );
-    for (const r of part) cleaned.push(textsOf(r).map((t) => (t === "" ? null : (names.get(t) ?? null))));
-    // «оброблено X з N»: all N only once the suggestions are written.
-    if (background)
-      await inSpace(householdId, (tx) =>
-        tx.setProgress(householdId, runId, Math.min(cleaned.length, source.length - 1), deps.now()),
-      );
-  }
-  const merchants = rowMerchants(cleaned);
+  const merchants = await merchantsOfRows(deps.merchants, householdId, source, (done) =>
+    background
+      ? // «оброблено X з N»: all N only once the suggestions are written.
+        inSpace(householdId, (tx) =>
+          tx.setProgress(householdId, runId, Math.min(done, source.length - 1), deps.now()),
+        )
+      : Promise.resolve(),
+  );
   const prepared: DerivationRow[] = source.map((r, i) => ({
     row: r.row,
     date: r.date,
@@ -421,9 +451,10 @@ async function deriveRun(
     tags: r.tags,
     mcc: r.mcc ?? null,
   }));
-  const suggestions = deriveSuggestions(prepared, transferId);
+  const suggestions = deriveSuggestions(prepared, transferId, deps.mixedFromPercent);
   // FR 18 (row 237): the check on the history — the suggestions above are from the whole array all the same.
-  const check = historyCheck(prepared, transferId);
+  // BUD-21@main-flows FR 6: the 80/20 check rides with the rolling one (the PoC screen reads the rolling one).
+  const check = { ...historyCheck(prepared, transferId), split: historySplitCheck(prepared, transferId) };
   await inSpace(householdId, async (tx) => {
     const locked = await tx.run(householdId, runId, true);
     if (locked?.status !== "running") return;

@@ -12,6 +12,7 @@ import {
   type RuleCondition,
   type RuleMatcher,
 } from "../domain/index.ts";
+import type { AcceptancesTx } from "./acceptance-undo.ts";
 import {
   rejectionKey,
   type DerivationRun,
@@ -132,7 +133,7 @@ function indexed(matchers: readonly RuleMatcher[]) {
   const others: number[] = [];
   matchers.forEach((m, i) => {
     const merchant = m.conditions.find((c) => c.field === "merchant" && c.operator === "equals");
-    if (merchant && merchant.field === "merchant") {
+    if (merchant && merchant.field === "merchant" && merchant.operator === "equals") {
       const list = byMerchant.get(fold(merchant.value));
       if (list) list.push(i);
       else byMerchant.set(fold(merchant.value), [i]);
@@ -261,21 +262,29 @@ export interface AcceptancePlan {
    * they are (no category, no flag); a new transaction is flagged as before (FR 16). Owner question in the PR.
    */
   readonly transfers: number;
+  /** BUD-21@main-flows FR 12: the eligible transactions without a category among those read — the flag's «скільки без категорії». */
+  readonly withoutCategory: number;
   readonly truncated: boolean;
 }
 
 /**
  * FR 22, AC25: the existing transactions the accepted rules match, each by the first of them (in their order) that
  * sets its category and the first with tags that sets its tags (BUD-14 FR 8) — the rules being applied, as «Застосувати
- * до N наявних» of one rule (BUD-14 FR 7) applies its own. The manual categories are skipped by the run itself.
+ * до N наявних» of one rule (BUD-14 FR 7) applies its own. BUD-21@main-flows FR 12: only transactions without a category.
  */
 export async function acceptancePlan(
   deps: Pick<RuleDeps, "merchants" | "inputs">,
   householdId: string,
   rules: readonly AcceptedRule[],
+  /** Which of these transactions have a category (module categorization's own rows): file, hand or rule — all stay. */
+  withCategory: (ids: readonly string[]) => Promise<ReadonlySet<string>>,
   scanMax: number,
 ): Promise<AcceptancePlan> {
-  const { items, more } = await deps.inputs.candidates(householdId, scanMax);
+  const { items: candidates, more } = await deps.inputs.candidates(householdId, scanMax);
+  // BUD-21@main-flows FR 12: only the transactions without a category — a category from the file, by hand or by a rule
+  // is never changed by the acceptance.
+  const had = candidates.length === 0 ? new Set<string>() : await withCategory(candidates.map((r) => r.id));
+  const items = candidates.filter((r) => !had.has(r.id));
   const names = await namesOf(deps, householdId, items, true);
   const transactionIds: string[] = [];
   const records: ItemRule[] = [];
@@ -298,7 +307,7 @@ export async function acceptancePlan(
       tags: tags?.tags ?? [],
     });
   }
-  return { transactionIds, rules: records, transfers, truncated: more };
+  return { transactionIds, rules: records, transfers, withoutCategory: items.length, truncated: more };
 }
 
 /** The acceptance's entry (FR 26): how many rules, whether applied — ids and counts only. */
@@ -354,11 +363,15 @@ export async function acceptSuggestions(
     readonly householdId: string;
     readonly actorAccountId: string;
     readonly derivationId: string;
+    /** BUD-21@main-flows FR 11: the id the acceptance is recorded under for «Відмінити» (with `acceptances`). */
+    readonly acceptanceId?: string;
     readonly rules: readonly AcceptedRule[];
     readonly plan: AcceptancePlan | null;
     readonly runId: string;
     readonly now: number;
   },
+  /** BUD-21@main-flows FR 11: where the acceptance is recorded; absent — not recorded, no «Відмінити» of it. */
+  acceptances: AcceptancesTx | null = null,
 ): Promise<AcceptResult> {
   const { householdId } = input;
   await rulesTx.lockRules(householdId);
@@ -407,6 +420,16 @@ export async function acceptSuggestions(
       throw new RunRunning();
     await runsTx.enqueuePart(householdId, run.id, "running", 0);
   }
+  if (acceptances && input.acceptanceId)
+    await acceptances.insert(householdId, {
+      id: input.acceptanceId,
+      derivationId: input.derivationId,
+      actorAccountId: input.actorAccountId,
+      ruleIds: written.map((r) => r.id),
+      runId: run?.id ?? null,
+      createdAt: input.now,
+      undoneAt: null,
+    });
   const entry = acceptanceAudit(input.derivationId, input.actorAccountId, written, run?.id ?? null);
   await rulesTx.enqueueAudit(householdId, entry);
   return { kind: "ok", rules: written, run, audit: [...audit, entry] };

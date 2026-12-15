@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: ACC-09@MVP
-- Залежить від: ACC-01@MVP, ACC-03@v1-mobile, ACC-08@v1, SUB-07@v1
+- Залежить від: ACC-01@MVP, ACC-03@v1-mobile, ACC-08@v1-mobile, SUB-07@v1
 - Дизайн: S-010, S-204, S-205
 - Спільні правила: П-5, П-6, П-7, П-10, П-21, NFR-01
 - Сценарії: UC-ACC-03, UC-ACC-17, UC-ACC-49, UC-ACC-50, UC-ACC-51, UC-ACC-52, UC-ACC-53, UC-ACC-54, UC-ACC-55, UC-ACC-56, UC-ACC-57, UC-ACC-61

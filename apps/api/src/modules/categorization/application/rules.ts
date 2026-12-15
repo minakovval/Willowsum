@@ -104,6 +104,13 @@ export interface RuleInputRow {
   readonly mcc?: string | null;
   /** BUD-21 FR 9: the statement's text of an imported row besides the counterparty; null or absent — none. */
   readonly bankDescription?: string | null;
+  /**
+   * BUD-21@main-flows FR 5 (G7 part 5): the user's table marked the row as a transfer and it still counts (shown, not
+   * split, not merged away); absent — not.
+   */
+  readonly tableTransfer?: boolean;
+  /** BUD-21@main-flows FR 5: the names of the row's tags in order; absent — none. */
+  readonly tags?: readonly string[];
 }
 
 export interface RuleDeps {
@@ -249,7 +256,9 @@ const written = (rule: RuleMatcher) =>
     rule.conditions.map((c) =>
       c.field === "amount"
         ? [c.field, c.operator, c.value.toDecimalString(), c.value.currency]
-        : [c.field, c.operator, c.value],
+        : c.operator === "oneOf"
+          ? [c.field, c.operator, c.values]
+          : [c.field, c.operator, c.value],
     ),
     [...rule.accountIds].sort(),
   ]);
@@ -297,7 +306,7 @@ function ruleChanges(before: StoredRule | null, after: StoredRule): AuditHandOff
   ];
 }
 
-function ruleAudit(
+export function ruleAudit(
   actorAccountId: string | null,
   before: StoredRule | null,
   after: StoredRule,
@@ -429,6 +438,24 @@ export async function moveRule(
   return { kind: "ok", rules: after, audit };
 }
 
+/** The entry of a deleted rule: `delete` with the fields before (conditions and tags masked). */
+export function deleteAudit(actorAccountId: string | null, current: StoredRule): AuditHandOff {
+  return {
+    key: `categorization.rule.delete:${current.id}:${current.version}`,
+    actorAccountId,
+    entity: "categorization.rule",
+    entityId: current.id,
+    action: "delete",
+    changes: [
+      { field: "conditions", before: CHANGED, after: null, sensitive: true },
+      ...(current.tags.length > 0 ? [{ field: "tags", before: CHANGED, after: null, sensitive: true }] : []),
+      { field: "position", before: current.position.toString(), after: null, sensitive: false },
+      { field: "categoryId", before: current.categoryId, after: null, sensitive: false },
+      { field: "enabled", before: String(current.enabled), after: null, sensitive: false },
+    ],
+  };
+}
+
 /**
  * «Видалити» (FR 15, AC17): the rule goes, the others keep their order (positions 1…n again); the transactions it
  * categorized or tagged keep their category and tags without «за правилом №…». The entry: `delete` with the fields
@@ -447,20 +474,7 @@ export async function deleteRule(
     input.householdId,
     rules.filter((r) => r.id !== input.id).map((r) => r.id),
   );
-  const audit: AuditHandOff = {
-    key: `categorization.rule.delete:${current.id}:${current.version}`,
-    actorAccountId: input.actorAccountId,
-    entity: "categorization.rule",
-    entityId: current.id,
-    action: "delete",
-    changes: [
-      { field: "conditions", before: CHANGED, after: null, sensitive: true },
-      ...(current.tags.length > 0 ? [{ field: "tags", before: CHANGED, after: null, sensitive: true }] : []),
-      { field: "position", before: current.position.toString(), after: null, sensitive: false },
-      { field: "categoryId", before: current.categoryId, after: null, sensitive: false },
-      { field: "enabled", before: String(current.enabled), after: null, sensitive: false },
-    ],
-  };
+  const audit = deleteAudit(input.actorAccountId, current);
   await tx.enqueueAudit(input.householdId, audit);
   return { kind: "ok", audit };
 }

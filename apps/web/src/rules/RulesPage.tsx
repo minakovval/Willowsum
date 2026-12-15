@@ -10,12 +10,11 @@ import {
   IconButton,
   Skeleton,
   Toast,
+  Link,
 } from "@willowsum/ui";
 import { outcome, useAuthApi, type Outcome } from "../auth/api.ts";
-import { AppLayout } from "../pages/AppLayout.tsx";
-import { childPath, TRANSACTIONS } from "../routing/routes.ts";
+import { childPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
-import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { categoryOf, codeOf, counted, ruleText, useRules, type Refs, type Rule, type Run } from "./api.ts";
 import { HistoryUploadDialog } from "./history/HistoryUploadDialog.tsx";
 import { usePendingSuggestions } from "./suggestions/api.ts";
@@ -25,32 +24,15 @@ import "./rules.css";
 
 /**
  * S-197 «Гроші › Транзакції › Правила» (BUD-14@PoC c), FR 4, 8, 10, 11, 15; canvas PocMoneyRules and its «Тексти»
- * board PocMoneyRulesTexts): the rules in priority order — «#», «Умова», «Категорія», «Застосовано», «Увімкнено», the
- * pencil «Змінити правило» (S-198) and «Видалити» — a search, «Нове правило», and the order by the handle or by «Вище» /
- * «Нижче». The server decides everything (it applies the first matching rule, keeps the order, writes the audit); the
- * screen holds no money logic.
+ * board PocMoneyRulesTexts), the panel of the tab «Правила» of «Транзакції» (UX-09 № 32): the rules in priority
+ * order — «#», «Умова», «Категорія», «Застосовано», «Увімкнено», the pencil «Змінити правило» (S-198) and
+ * «Видалити» — a search, «Нове правило», and the order by the handle or by «Вище» / «Нижче». The server decides
+ * everything (it applies the first matching rule, keeps the order, writes the audit); the screen holds no money
+ * logic. The heading and the tabs are the page header of «Транзакції».
  */
-export function RulesPage() {
+export function RulesPanel() {
   const t = useT();
-  const title = t("rules.title");
-  useDocumentTitle(title);
-  const state = useRules();
-  return (
-    <AppLayout sectionId="money" pageId={TRANSACTIONS.id}>
-      <div className="rules-page">
-        <nav className="ws-breadcrumbs" aria-label={t("shell.breadcrumbs")}>
-          <ol>
-            <li>{t("shell.nav.money")}</li>
-            <li>
-              <a href={hrefFor(TRANSACTIONS.path)}>{t(TRANSACTIONS.label)}</a>
-            </li>
-            <li aria-current="page">{t("rules.crumb")}</li>
-          </ol>
-        </nav>
-        <RulesBody {...state} title={title} />
-      </div>
-    </AppLayout>
-  );
+  return <RulesBody {...useRules()} title={t("rules.title")} />;
 }
 
 type Open =
@@ -198,10 +180,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
   return (
     <>
       <div className="rules-head">
-        <div className="rules-head-text">
-          <h1>{title}</h1>
-          <p className="ws-muted">{t("rules.subtitle")}</p>
-        </div>
+        <p className="ws-muted rules-head-text">{t("rules.subtitle")}</p>
         {rules.kind === "off" ? null : (
           <div
             className="rules-head-actions"
@@ -212,7 +191,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
             <a className="ws-button rules-suggestions" href={hrefFor(childPath("ruleSuggestions"))}>
               {pending !== null && pending > 0
                 ? t("rules.suggestions.link", { count: pending })
-                : t("suggestions.title")}
+                : t("suggestions.crumb")}
             </a>
             <Button
               icon="upload"
@@ -283,13 +262,12 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
             {existing ? (
               <p className="rules-duplicate" role="status">
                 <Badge tone="attention" label={t("rules.duplicate", { position: existing.position })} />
-                <button
-                  type="button"
+                <Link
                   className="rules-link"
                   onClick={() => document.getElementById(`rule-${existing.id}`)?.focus()}
                 >
                   {t("rules.duplicate.show", { position: existing.position })}
-                </button>
+                </Link>
               </p>
             ) : null}
             {run ? (

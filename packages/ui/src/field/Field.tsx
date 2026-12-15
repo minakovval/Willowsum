@@ -217,7 +217,11 @@ function FieldView({
   };
 
   return (
-    <div className={className ? `ws-field ${className}` : "ws-field"} data-state={state}>
+    <div
+      className={className ? `ws-field ${className}` : "ws-field"}
+      data-state={state}
+      data-amount={numeric || undefined}
+    >
       <label className={labelHidden ? "ws-visually-hidden" : "ws-field-label"} htmlFor={id}>
         {label}
         {required && (

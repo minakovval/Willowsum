@@ -13,7 +13,7 @@
 
 ## Owner decision
 
-<!-- For changes to requirements, AGENTS.md or skills: the owner decision this PR implements (date, quote,
+<!-- For changes to requirements, AGENTS.md or skills: a line `Рішення власника (YYYY-MM-DD): …` (CI checks it) with the decision this PR implements (date, quote,
      link) — also recorded in docs/decisions/. Small details decided by the lead: list them here. -->
 
 ## Impact (requirement changes)

@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { main as reqCheck } from '../index.mjs';
 import { main as migrate } from '../migrate-releases.mjs';
+import { SLICE_RELEASES, PLAN_RELEASE_KEYS, KEYS_BEFORE_POC_V2, MODEL_RELEASES, RELEASE_KEY } from '../lib/config.mjs';
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
 /** The old slice values → one key each (the shape of the owner's map; the test only needs a valid one). Valid means in
@@ -18,6 +19,25 @@ const ROOT = new URL('../../../', import.meta.url).pathname;
  * the keys), so v1 and v2 map before `analytics`. */
 const KEY_OF = { 'PoC v2': 'accounts', MVP: 'budget', 'v1-mobile': 'web-mobile', v1: 'capital-1', v2: 'capital-2' };
 const OLD_OF_FILE = { 'poc-v2': 'PoC v2', mvp: 'MVP', 'v1-mobile': 'v1-mobile', v1: 'v1', v2: 'v2' };
+
+/** The build order of the releases, composed here from the config's primitives (not read from MODEL_RELEASES, so a broken
+ * MODEL_RELEASES fails the tests): PoC, the keys built before «PoC v2», the other old values, the other plan keys. */
+const BUILD_ORDER = [
+  SLICE_RELEASES[0], ...KEYS_BEFORE_POC_V2, ...SLICE_RELEASES.slice(1),
+  ...PLAN_RELEASE_KEYS.filter((k) => k !== 'poc' && !KEYS_BEFORE_POC_V2.includes(k)),
+];
+
+/** The releases that have a slice file in the tree, in build order (read from the file names, not from req-check). */
+function presentReleases(root) {
+  const byKey = Object.fromEntries(Object.entries(RELEASE_KEY).map(([release, key]) => [key, release]));
+  const found = new Set();
+  const req = path.join(root, 'docs/requirements');
+  for (const f of fs.readdirSync(req, { recursive: true })) {
+    const m = /^[A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?\.([a-z0-9-]+)\.md$/.exec(path.basename(f));
+    if (m && byKey[m[1]]) found.add(byKey[m[1]]);
+  }
+  return BUILD_ORDER.filter((r) => found.has(r));
+}
 
 /** Copy what req-check and the migration read: requirements, the release plan, docs/ux, every test file, and every
  * other path a «Перевіряється» line names (link-unknown-test checks that each exists). */
@@ -137,24 +157,28 @@ test('relkeys-2 criterion (1): after the migration --check-mentions and --check-
 });
 
 test('relkeys-2 criterion (1): the same counts before and after — files, slices, fingerprinted items, coverage per release, traceability rows', () => {
-  const { a, b } = trees();
+  const { a, b, after } = trees();
   assert.equal(a.summary, b.summary);
   assert.equal(a.fingerprinted, b.fingerprinted);
-  const rename = { PoC: 'PoC', analytics: 'analytics', ...KEY_OF };
-  assert.deepEqual(a.releases, b.releases.map((r) => ({ ...r, release: rename[r.release] })));
+  const rename = (r) => KEY_OF[r] ?? r; // the old values get their key; PoC and the keys already in the tree stay
+  assert.deepEqual(a.releases, b.releases.map((r) => ({ ...r, release: rename(r.release) })));
+  assert.deepEqual(a.releases.map((r) => r.release), presentReleases(after));
   assert.deepEqual(a.untestable, b.untestable);
   assert.deepEqual(a.distinct, b.distinct);
   assert.deepEqual(a.itemKeys, b.itemKeys);
   assert.equal(a.matrixRows, b.matrixRows);
-  assert.deepEqual(a.traceFiles, ['README.md', 'coverage.md', 'matrix.md', 'release-accounts.md', 'release-analytics.md', 'release-budget.md', 'release-capital-1.md', 'release-capital-2.md', 'release-poc.md', 'release-web-mobile.md']);
+  const files = ['README.md', 'coverage.md', 'matrix.md', ...presentReleases(after).map((r) => `release-${RELEASE_KEY[r]}.md`)];
+  assert.deepEqual(a.traceFiles, files.sort());
 });
 
 test('relkeys-2 criterion (2): the unmigrated copy passes every check unchanged, and the real tree keeps its old slice files', () => {
-  const { b } = trees();
+  const { b, before } = trees();
   assert.equal(b.check.code, 0);
   assert.equal(b.fp.code, 0);
   assert.match(b.summary, / 0 new errors \(.*; 0 warnings;/);
-  assert.deepEqual(b.releases.map((r) => r.release), ['PoC', 'PoC v2', 'MVP', 'v1-mobile', 'v1', 'v2', 'analytics']);
+  const present = presentReleases(before);
+  assert.ok(present.includes('PoC') && present.includes('PoC v2'), present.join(', '));
+  assert.deepEqual(b.releases.map((r) => r.release), present);
   assert.ok(fs.existsSync(path.join(ROOT, 'docs/requirements/bud/BUD-16.poc-v2.md')));
   assert.ok(!fs.existsSync(path.join(ROOT, 'docs/requirements/bud/BUD-16.accounts.md')));
 });
@@ -183,4 +207,16 @@ test('relkeys-2 CLI exit code: a wrong «Розширює» in the migrated copy
     fs.writeFileSync(p, text);
     run(after, '--views');
   }
+});
+
+test('MODEL_RELEASES is the build order: PoC, KEYS_BEFORE_POC_V2, the other old values, the other plan keys, each once', () => {
+  assert.deepEqual(MODEL_RELEASES, BUILD_ORDER);
+  assert.equal(new Set(MODEL_RELEASES).size, MODEL_RELEASES.length);
+});
+
+test('MODEL_RELEASES lists the plan keys of docs/plans/releases.md in the row order of its release table', () => {
+  const rows = fs.readFileSync(path.join(ROOT, 'docs/plans/releases.md'), 'utf8').split('\n')
+    .map((l) => /^\| (\d+) \| ([a-z0-9-]+) \|/.exec(l)).filter(Boolean).map((m) => m[2]);
+  assert.ok(rows.length > 2, rows.join(', '));
+  assert.deepEqual(MODEL_RELEASES.map((r) => RELEASE_KEY[r]).filter((k) => rows.includes(k)), rows); // «PoC» is the key `poc`
 });

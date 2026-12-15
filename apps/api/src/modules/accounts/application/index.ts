@@ -3,6 +3,7 @@
 export {
   accountView,
   createAccount,
+  createFileAccount,
   createdAccountView,
   findDuplicate,
   NUMBER_FIELD,
@@ -43,6 +44,10 @@ export {
   statementAdjustment,
   reopenAccount,
   updateBalance,
+  setOpeningBalance,
+  openingBalanceOf,
+  restoreOpeningBalance,
+  removeImportedAccount,
   type CurrencyBalance,
   type ManageRefusal,
   type Settled,
@@ -68,6 +73,8 @@ export {
   addCurrency,
   ensureWallets,
   removeCurrency,
+  removeImportedWallet,
+  walletsKeptByAccounts,
   type CurrencyRefusal,
   type CurrencyResult,
 } from "./currencies.ts";

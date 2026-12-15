@@ -136,7 +136,7 @@ export async function unmergeDuplicate(
       const row = await tx.lock(householdId, rowId);
       if (row) locked.set(rowId, row);
     }
-    const kept = locked.get(keptId);
+    let kept = locked.get(keptId);
     const duplicates = named
       .map((d) => locked.get(d))
       .filter((d): d is StoredTransaction => d?.mergedInto === keptId);
@@ -156,9 +156,21 @@ export async function unmergeDuplicate(
         version: duplicate.version + 1,
       });
       handOffs.push(await enqueue(tx, caller, "unmerge", duplicate, row));
+      // IMP-04@main-flows FR 6, FIN-03@main-flows FR 4: the table's twin gives back what the statement side took from
+      // it — the fingerprint, the split, the note and the tags it did not have of its own and nobody changed by hand.
+      const twin = isTableTwin(kept, duplicate);
+      if (twin) {
+        const next = withoutTableValues(kept, duplicate);
+        if (next !== kept) {
+          const stripped = await tx.update(householdId, { ...next, version: kept.version + 1 });
+          handOffs.push(await enqueue(tx, caller, "update", kept, stripped));
+          kept = stripped;
+          if (kept.id === id) result = stripped;
+        }
+      }
       // FR 11, edge case 4 (owner, 2026-11-28): the category the bank's transaction took from the manual one at the
       // merge is taken off it again (module categorization), so the expense is not counted twice in the category.
-      if (kept.source === "imported" && duplicate.source === "manual")
+      if (kept.source === "imported" && (duplicate.source === "manual" || twin))
         await tx.publishImportUnmerged(householdId, {
           transactionId: kept.id,
           duplicateId: duplicate.id,
@@ -169,6 +181,43 @@ export async function unmergeDuplicate(
     }
     return { kind: "ok", transaction: result, handOffs };
   });
+}
+
+/** IMP-04@main-flows FR 6: the duplicate is the table's twin of the transaction that stays (the same fingerprint). */
+const isTableTwin = (kept: StoredTransaction, duplicate: StoredTransaction): boolean =>
+  duplicate.source === "imported" &&
+  kept.source === "imported" &&
+  duplicate.sheetFingerprint != null &&
+  kept.sheetFingerprint === duplicate.sheetFingerprint;
+
+export const sameSplit = (a: StoredTransaction["split"], b: StoredTransaction["split"]): boolean =>
+  a !== null &&
+  b !== null &&
+  a.mode === b.mode &&
+  a.parts.length === b.parts.length &&
+  a.parts.every(
+    (p, i) =>
+      p.categoryId === b.parts[i]!.categoryId &&
+      p.month === b.parts[i]!.month &&
+      p.amount.equals(b.parts[i]!.amount),
+  );
+
+/**
+ * FIN-03@main-flows FR 4: what the statement's transaction took from the table's twin goes back with «Роз'єднати» — its
+ * fingerprint, a split, a note, tags and «Одноразова витрата» that are still the twin's (a value changed by hand after the
+ * merge stays on the statement's side, and so does one it had of its own). Returns `kept` itself when nothing changes.
+ */
+export function withoutTableValues(kept: StoredTransaction, twin: StoredTransaction): StoredTransaction {
+  const byHand = new Set(kept.manualFields ?? []);
+  const tagIds = byHand.has("tags") ? kept.tagIds : kept.tagIds.filter((t) => !twin.tagIds.includes(t));
+  return {
+    ...kept,
+    sheetFingerprint: null,
+    split: !byHand.has("split") && sameSplit(kept.split, twin.split) ? null : kept.split,
+    note: !byHand.has("note") && twin.note !== null && kept.note === twin.note ? null : kept.note,
+    tagIds,
+    oneOff: !byHand.has("oneOff") && twin.oneOff ? false : kept.oneOff,
+  };
 }
 
 /**
@@ -191,7 +240,12 @@ export async function dismissDuplicate(
     const [current, counterpart] = await lockBoth(tx, householdId, id, counterpartId);
     if (!current) return { kind: "not-found" };
     if (!counterpart) return { kind: "invalid", issues: [{ field: "counterpartId", issue: "not_found" }] };
-    const issues = dismissIssues(current, counterpart);
+    const [first, second] = dismissalPair(id, counterpartId);
+    // IMP-04@main-flows AC12: a pair an import stored as doubtful may differ in amount — «Обидві» is the person's answer.
+    const stored = await tx.hasDoubtful(householdId, first, second);
+    const issues = dismissIssues(current, counterpart).filter(
+      (i) => !(stored && i.issue === "amount_mismatch"),
+    );
     for (const [field, side] of [
       ["transactionId", current],
       ["counterpartId", counterpart],
@@ -199,7 +253,6 @@ export async function dismissDuplicate(
       if (side.mergedInto !== null) issues.push({ field, issue: "merged" });
     if (issues.length > 0) return { kind: "invalid", issues };
     if (await anyClosed(deps, tx, householdId, [current])) return { kind: "closed" };
-    const [first, second] = dismissalPair(id, counterpartId);
     if (!(await tx.insertDismissal(householdId, first, second)))
       return { kind: "ok", transaction: current, handOffs: [] };
     const row = await tx.update(householdId, { ...current, version: current.version + 1 });

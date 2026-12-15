@@ -197,7 +197,7 @@ afterAll(async () => {
 beforeEach(() => off.clear());
 
 describe("FIN-03@PoC FR 1–3: «Нова транзакція» is one journal event; the balance is recounted at once", () => {
-  it("FIN-03@PoC AC1: 1 000 EUR, the Owner adds −45,50 EUR with date, counterparty, description, «Проведена» → in the list, balance 954,50 EUR (FLW-19@PoC FR 3)", async () => {
+  it("FLW-19@main-flows FR 2, FIN-03@PoC AC1: 1 000 EUR, the Owner adds −45,50 EUR with date, counterparty, description, «Проведена» → in the list, balance 954,50 EUR (FLW-19@PoC FR 3)", async () => {
     const space = await newSpace();
     const account = await createAccount(space, { name: "Щоденний", amount: "1000.00" });
     const created = await add(
@@ -293,7 +293,7 @@ describe("FIN-03@PoC FR 1–3: «Нова транзакція» is one journal 
     expect(await balance(space, account)).toBe("1000");
   });
 
-  it("FIN-03@PoC FR 29: «Дата» may be today or the day after (one-day margin), never later; FR 32: «Рахунок» is required and must be the space's; 0 and malformed amounts are refused", async () => {
+  it("FIN-03@PoC FR 30: «Дата» may be today or the day after (one-day margin), never later; FR 33: «Рахунок» is required and must be the space's; 0 and malformed amounts are refused", async () => {
     const space = await newSpace();
     const account = await createAccount(space, { name: "Щоденний", amount: "10.00" });
     expect(

@@ -57,7 +57,7 @@
   letter-spacing: -0.02em;
 }
 
-/* DS-12@PoC item 13: a tile — the icon keeps its size, the label stands under it and wraps, never over it. */
+/* DS-12@PoC item 14: a tile — the icon keeps its size, the label stands under it and wraps, never over it. */
 .ws-icon-tile {
   display: inline-flex;
   flex-direction: column;
@@ -426,6 +426,11 @@
 
 /* The loading status of a select or date field (its Skeleton): the same, without the -1px margin. */
 .ws-select > .ws-visually-hidden {
+  margin: 0;
+}
+
+/* The loading status of a Skeleton: without the -1px margin, so a page caught while loading adds no hard-coded value to the U1 check. */
+.ws-skeleton-status {
   margin: 0;
 }
 
@@ -800,6 +805,11 @@
   white-space: normal;
 }
 
+/* The hidden label of a control in a cell: without the -1px margin, so the page adds no hard-coded value to the U1 check. */
+.ws-dtable .ws-field > .ws-visually-hidden {
+  margin: 0;
+}
+
 .ws-dtable th.ws-dtable-end,
 .ws-dtable td.ws-dtable-end {
   text-align: end;
@@ -834,6 +844,115 @@
   max-inline-size: 100%;
 }
 
+/* CMP-26@main-flows: the comparison variant. The source's name above each side, a 1 px line between the sides. */
+.ws-dtable-sides th,
+.ws-dtable-sides td {
+  padding-block: var(--ws-space-2) 0;
+  background: var(--ws-surface-100);
+  font-size: var(--ws-text-subline-size);
+  line-height: var(--ws-text-subline-line);
+  font-weight: 600;
+  letter-spacing: var(--ws-text-subline-tracking);
+  text-transform: none;
+  color: var(--ws-ink-muted);
+}
+
+.ws-dtable [data-side-start="true"] {
+  border-inline-start: 1px solid var(--ws-line);
+}
+
+/* A field the pair differs in: the tint is in the cell itself, the word «відрізняється» is in the match column. */
+.ws-dtable td[data-diff="true"] {
+  background: var(--ws-tint-warning);
+}
+
+.ws-dtable-row[data-tone="info"],
+.ws-dtable-detail[data-tone="info"],
+.ws-dtable-detail[data-tone="info"] td[colspan] {
+  background: var(--ws-tint-info);
+}
+
+/* The «рішення» column: the 32 px select fills the cell. */
+.ws-dtable td.ws-dtable-decision .ws-select {
+  inline-size: 100%;
+}
+
+.ws-select[data-size="cell"] .ws-select-control {
+  block-size: var(--ws-space-6);
+}
+
+/* The panel under the table: the status on the left, the primary button on the right. */
+.ws-dtable-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-4);
+  margin-block-start: var(--ws-space-3);
+  padding: var(--ws-space-3) var(--ws-space-4);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-200);
+}
+
+.ws-dtable-panel-status {
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The question under a row: a card on the row's tint. */
+.ws-row-question {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-3) var(--ws-space-4);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-200);
+  white-space: normal;
+}
+
+.ws-row-question-text {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.ws-row-question-title {
+  margin: 0;
+  font-size: var(--ws-text-action-size);
+  line-height: var(--ws-text-action-line);
+  font-weight: 600;
+  color: var(--ws-ink);
+}
+
+.ws-row-question-basis {
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+/* CMP-02@main-flows: an amount field aligns its value, the example and the text under it to the end. */
+.ws-field-input[data-numeric] {
+  text-align: end;
+}
+
+.ws-field[data-amount] .ws-field-probe + * {
+  margin-inline-start: 0;
+}
+
+.ws-field-input[data-numeric][data-abbreviated] {
+  margin-inline-start: auto;
+}
+
+.ws-field[data-amount] .ws-field-hint,
+.ws-field[data-amount] .ws-field-error {
+  justify-content: flex-end;
+  text-align: end;
+}
+
 .ws-dtable-row:hover {
   background: var(--ws-surface-100);
 }
@@ -851,7 +970,7 @@
   outline-offset: calc(var(--ws-focus-ring-width) * -1);
 }
 
-.ws-dtable-sort {
+.ws-sort-header {
   display: inline-flex;
   align-items: center;
   gap: var(--ws-space-1);
@@ -867,12 +986,35 @@
   cursor: pointer;
 }
 
-.ws-dtable-sort[data-sort="asc"],
-.ws-dtable-sort[data-sort="desc"] {
+/* The live region of a table that sorts: hidden like .ws-visually-hidden, with no margin (U1: no new literal). */
+.ws-sort-live {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ws-sort-header-arrow {
+  display: inline-flex;
+  flex: none;
+}
+
+.ws-sort-header[data-sort="none"] .ws-sort-header-arrow {
+  color: var(--ws-ink-muted);
+}
+
+.ws-sort-header[data-sort="asc"],
+.ws-sort-header[data-sort="desc"] {
   color: var(--ws-ink);
 }
 
-.ws-dtable-sort:focus-visible {
+.ws-sort-header:focus-visible,
+.ws-sort-header[data-state="focus"] {
   outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
   outline-offset: calc(var(--ws-focus-ring-width) * -1);
 }
@@ -2423,6 +2565,165 @@ button.ws-stepper-step[aria-disabled="true"] {
 }
 
 /*
+ * DS-14@main-flows FR 1 «Маркер стану»: shared by the step indicator and the decision list. 24 px in `page`, 20 px in
+ * `dialog` and the list row; the same values as the step circles above.
+ */
+.ws-step-marker {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: var(--ws-radius-pill);
+  background: var(--ws-surface-300);
+  font-size: var(--ws-text-badge-size);
+  line-height: 1;
+  font-weight: 700;
+}
+
+.ws-step-marker[data-size="page"] {
+  width: var(--ws-space-5);
+  height: var(--ws-space-5);
+  font-size: var(--ws-space-3);
+}
+
+.ws-step-marker[data-size="dialog"] {
+  width: calc(var(--ws-space-4) + var(--ws-space-1));
+  height: calc(var(--ws-space-4) + var(--ws-space-1));
+}
+
+.ws-step-marker svg {
+  width: var(--ws-space-3);
+  height: var(--ws-space-3);
+}
+
+.ws-step-marker[data-state="done"] {
+  background: var(--ws-gain);
+  color: var(--ws-surface-200);
+}
+
+.ws-step-marker[data-state="current"] {
+  background: var(--ws-brand);
+  color: var(--ws-on-brand);
+}
+
+/* The number of a step not started is `ink-muted` on the `surface-300` of the base rule (DS-14 FR 1), as the stepper's «доступний». */
+.ws-step-marker[data-state="pending"] {
+  color: var(--ws-ink-muted);
+}
+
+.ws-step-marker[data-state="error"] {
+  background: var(--ws-tint-warning);
+  color: var(--ws-on-warning);
+}
+
+/*
+ * SCR-02 «Майстер»: the bottom bar of a wizard page, at the end of the page flow (DS-14@PoC FR 4: nothing
+ * is pinned over the content). «Назад», the status line (Inter 14/20, `ink-muted`),
+ * the reason of an unavailable action, then the quiet and the primary action on the right.
+ */
+.ws-wizard-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-3);
+  padding: var(--ws-space-3) var(--ws-space-4);
+  border-block-start: 1px solid var(--ws-line);
+  background: var(--ws-surface-200);
+}
+
+.ws-wizard-bar-status,
+.ws-wizard-bar-reason {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-family: var(--ws-font-sans);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  overflow-wrap: anywhere;
+}
+
+.ws-wizard-bar-reason {
+  flex: 0 1 auto;
+}
+
+.ws-wizard-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ws-space-2);
+  margin-inline-start: auto;
+}
+
+/*
+ * DS-14@main-flows FR 2 «Список рішень»: heading with the counter, rows of marker · title with explanation · count ·
+ * one quiet action. The current row is on `tint-info`.
+ */
+.ws-decision-heading {
+  margin: 0 0 var(--ws-space-2);
+  font-family: var(--ws-font-sans);
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
+  font-weight: var(--ws-text-action-weight);
+  color: var(--ws-ink);
+}
+
+.ws-decision-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ws-decision-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ws-space-3);
+  min-height: var(--ws-touch-target);
+  padding: var(--ws-space-1) var(--ws-space-3);
+  border-block-end: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-sm);
+}
+
+.ws-decision-row[data-state="current"] {
+  background: var(--ws-tint-info);
+}
+
+.ws-decision-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ws-decision-title {
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  overflow-wrap: anywhere;
+}
+
+.ws-decision-description {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-subline-size);
+  line-height: var(--ws-text-subline-line);
+  overflow-wrap: anywhere;
+}
+
+.ws-decision-count {
+  flex: none;
+  color: var(--ws-ink);
+  font-size: var(--ws-text-body-sm-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-decision-empty {
+  margin: 0;
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+/*
  * CMP-13@PoC Pagination: one right-aligned row «Рядків на сторінці [25 ˅] · 1–25 з 1 240 ‹ ›», Inter 14/20,
  * 12 px between the groups and 8 px between the arrows. Info and size label are ink-muted with tabular digits;
  * the arrows are secondary Buttons 44 px high; a disabled arrow keeps its place and its reason is read, not shown.
@@ -2678,6 +2979,13 @@ button.ws-stepper-step[aria-disabled="true"] {
   white-space: nowrap;
 }
 
+/* FIN-03@PoC FR 13 (E-2): the smaller line under the main amount — the own-currency amount or «немає курсу». */
+.ws-row-money-sub {
+  font-size: var(--ws-text-label-size);
+  line-height: var(--ws-text-label-line);
+  white-space: nowrap;
+}
+
 .ws-row-money button,
 .ws-row-money [tabindex] {
   pointer-events: auto;
@@ -2892,6 +3200,14 @@ button.ws-stepper-step[aria-disabled="true"] {
   align-items: center;
   gap: var(--ws-space-3);
   min-inline-size: 0;
+}
+
+/* The compact table beside the open detail panel: «date · account» under the name. */
+.ws-tx-sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ws-tx-cell {
@@ -3774,14 +4090,9 @@ button.ws-calendar-title:focus-visible,
   border-block-start: 1px solid var(--ws-line);
 }
 
-.ws-card-filter-reset {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ws-link);
-  font: inherit;
+.ws-text-link.ws-card-filter-reset {
   font-weight: 600;
-  cursor: pointer;
+  text-decoration: none;
 }
 
 /* A check box of a value among several (16 px, radius 4; checked — `brand` with a white check). */
@@ -4036,6 +4347,74 @@ button.ws-calendar-title:focus-visible,
   line-height: var(--ws-text-body-sm-line);
   font-variant-numeric: tabular-nums;
   user-select: all;
+}
+
+/*
+ * CMP-75@PoC v2 Link: a text link (`<a>`) or an action styled as a link (`<button>`), one look. A page's own class
+ * (loaded later, same specificity) sets its spacing and the few differences that keep the look of the replaced
+ * elements unchanged. A standalone link has a 44 px hit area on `::after` that takes no room in the layout;
+ * `ws-text-link-inline` (running text) is exempt.
+ */
+.ws-text-link {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ws-link);
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+  transition: color var(--ws-duration-interaction) var(--ws-easing-out);
+}
+
+.ws-text-link-muted {
+  color: var(--ws-ink-muted);
+}
+
+.ws-text-link:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--ws-space-1) * 1.5);
+}
+
+.ws-text-link-full {
+  display: block;
+  inline-size: 100%;
+}
+
+.ws-text-link:not(:disabled):hover,
+.ws-text-link[data-state="hover"] {
+  color: var(--ws-brand);
+  text-decoration-thickness: 2px;
+}
+
+.ws-text-link-muted:not(:disabled):hover,
+.ws-text-link-muted[data-state="hover"] {
+  color: var(--ws-ink);
+}
+
+.ws-text-link:focus-visible,
+.ws-text-link[data-state="focus"] {
+  outline: 3px solid var(--ws-focus);
+  outline-offset: 2px;
+}
+
+.ws-text-link:disabled {
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+.ws-text-link:not(.ws-text-link-inline)::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max(100%, var(--ws-touch-target));
+  height: max(100%, var(--ws-touch-target));
 }
 
 /*
@@ -5397,4 +5776,414 @@ button.ws-calendar-title:focus-visible,
 .ws-datalist__total {
   margin-block-end: var(--ws-space-3);
   color: var(--ws-ink-muted);
+}
+
+/*
+ * CMP-70@main-flows KpiTile: 16 px padding, 1 px `line` frame, radius 8, `surface-200`, 4 px gap, 132 px high whatever
+ * the data. The label (13/18, 500, `ink-muted`, a 16 px icon) is top left; the value (amount-l) and the change (14/20,
+ * 500) bottom right. A link tile: hover — `ink` frame; focus — the 3 px ring with a 2 px offset. A toggle tile has the
+ * 32 × 4 px handle 8 px from the bottom (`border-control`) and 26 px of bottom padding; open — `ink` frame, `brand`
+ * handle, no bottom border, no bottom radii, taller by the row gap so that it joins the panel (the one exception to 132).
+ */
+.ws-kpi {
+  --ws-kpi-height: 132px;
+  --ws-kpi-row-gap: var(--ws-space-4);
+  --ws-kpi-join: calc(var(--ws-kpi-row-gap) + var(--ws-kpi-border));
+  --ws-kpi-border: 1px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--ws-space-1);
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: var(--ws-kpi-height);
+  margin: 0;
+  padding: var(--ws-space-4);
+  border: var(--ws-kpi-border) solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-200);
+  color: var(--ws-ink);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+}
+
+.ws-kpi-label {
+  display: inline-flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--ws-space-1);
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-label-size);
+  line-height: calc(var(--ws-space-4) + var(--ws-space-1) / 2);
+  font-weight: 500;
+}
+
+.ws-kpi-stale {
+  color: var(--ws-ink-muted);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+}
+
+.ws-kpi-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--ws-space-1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-block-start: auto;
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.ws-kpi-value {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  font-family: var(--ws-text-amount-l-family);
+  font-size: var(--ws-text-amount-l-size);
+  line-height: var(--ws-text-amount-l-line);
+  font-weight: 600;
+  color: var(--ws-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ws-kpi-change {
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A decrease is good (spending, liabilities): the change swaps its colours. */
+.ws-kpi[data-lower-better] .ws-delta.ws-gain {
+  color: var(--ws-loss);
+}
+
+.ws-kpi[data-lower-better] .ws-delta.ws-loss {
+  color: var(--ws-gain);
+}
+
+a.ws-kpi:hover,
+button.ws-kpi:hover {
+  border-color: var(--ws-ink);
+}
+
+/* A toggle tile is a control: its frame is `border-control` (3 : 1, WCAG 1.4.11, DS-06 AC2), not the decorative `line`. */
+button.ws-kpi {
+  padding-block-end: calc(var(--ws-space-5) + var(--ws-space-1) / 2);
+  border-color: var(--ws-border-control);
+  cursor: pointer;
+}
+
+/* The accessible reading of the change: without the -1px margin of `.ws-visually-hidden` (a hard-coded value the U1 baseline must not grow by). */
+.ws-kpi-change .ws-visually-hidden {
+  margin: 0;
+}
+
+a.ws-kpi:focus-visible,
+button.ws-kpi:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-kpi-handle {
+  position: absolute;
+  inset-block-end: var(--ws-space-2);
+  inset-inline-start: 50%;
+  inline-size: var(--ws-space-6);
+  block-size: var(--ws-space-1);
+  margin-inline-start: calc(var(--ws-space-6) / -2);
+  border-radius: var(--ws-radius-sm);
+  background: var(--ws-border-control);
+}
+
+button.ws-kpi[data-open] {
+  z-index: var(--ws-layer-local-1);
+  block-size: calc(var(--ws-kpi-height) + var(--ws-kpi-join));
+  margin-block-end: calc(var(--ws-kpi-join) * -1);
+  border-color: var(--ws-ink);
+  border-block-end-color: transparent;
+  border-end-start-radius: var(--ws-radius-none);
+  border-end-end-radius: var(--ws-radius-none);
+}
+
+button.ws-kpi[data-open] .ws-kpi-handle {
+  background: var(--ws-brand);
+}
+
+.ws-kpi-skeleton {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--ws-space-2);
+  inline-size: calc(var(--ws-space-8) * 2);
+  max-inline-size: 100%;
+}
+
+.ws-kpi-skeleton-bar[data-bar="label"] {
+  inline-size: 40%;
+}
+
+.ws-kpi-skeleton-bar[data-bar="value"] {
+  inline-size: 70%;
+  block-size: var(--ws-space-5);
+}
+
+.ws-kpi-skeleton-bar[data-bar="change"] {
+  inline-size: 50%;
+}
+
+.ws-kpi-error {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-2);
+  color: var(--ws-loss);
+  font-size: var(--ws-text-body-sm-size);
+  font-weight: 500;
+}
+
+/* The row: 3 of 12 columns each, four to a row (Expanded, Large); two in a row when it is narrower (Medium, Compact). */
+.ws-kpi-row-wrap {
+  container-type: inline-size;
+}
+
+.ws-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ws-space-4);
+  margin: 0 0 var(--ws-space-4);
+  padding: 0;
+  list-style: none;
+}
+
+@container (max-width: 800px) {
+  .ws-kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 359px) {
+  .ws-kpi-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ws-kpi-panel {
+  padding: var(--ws-space-4);
+  border: 1px solid var(--ws-ink);
+  border-radius: var(--ws-radius-md);
+  background: var(--ws-surface-200);
+}
+
+/*
+ * CMP-65@main-flows PillTabs: 36 px pills (hit area 44 px), radius 999, 0 × 14 px, 8 px apart, 14/20 px in 500, no frame
+ * and no divider; the row wraps, no sideways scroll. Selected — surface-300, brand text in 600; hover — ink on surface-100;
+ * focus — the 3 px ring with a 2 px offset; disabled — disabled-ink. The count is 12/16 px, tabular digits.
+ */
+.ws-pill-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: var(--ws-space-1) 0;
+}
+
+.ws-pill-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+  min-block-size: calc(var(--ws-space-6) + var(--ws-space-1));
+  padding: 0 calc(var(--ws-space-3) + var(--ws-space-1) / 2);
+  border: 0;
+  border-radius: var(--ws-radius-pill);
+  background: transparent;
+  color: var(--ws-ink-muted);
+  font-family: var(--ws-text-body-sm-family);
+  font-size: var(--ws-text-body-sm-size);
+  line-height: var(--ws-text-body-sm-line);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The hit area is 44 px high: 4 px above and below the 36 px pill. */
+.ws-pill-tab::after {
+  content: "";
+  position: absolute;
+  inset-block: calc((var(--ws-touch-target) - var(--ws-space-6) - var(--ws-space-1)) / -2);
+  inset-inline: 0;
+}
+
+.ws-pill-tab:hover:not(:disabled) {
+  background: var(--ws-surface-100);
+  color: var(--ws-ink);
+}
+
+.ws-pill-tab[aria-selected="true"] {
+  background: var(--ws-surface-300);
+  color: var(--ws-brand);
+  font-weight: 600;
+}
+
+.ws-pill-tab:focus-visible {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-pill-tab:disabled {
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+.ws-pill-count {
+  font-size: var(--ws-text-subline-size);
+  line-height: var(--ws-text-subline-line);
+  font-weight: 500;
+}
+
+.ws-pill-panel {
+  margin-block-start: var(--ws-space-3);
+}
+
+/* CMP-78@PoC v2 ChoiceCard: the frame is `border-control` (3 : 1, DS-06 AC2), not `line` (1.22 : 1); the look of the goal template tile (`card`) and the original-row number (`number`). */
+.ws-choice-group {
+  display: contents;
+}
+
+.ws-choice-card {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--ws-space-1);
+  inline-size: 100%;
+  padding: var(--ws-space-3);
+  border: 1px solid var(--ws-border-control);
+  border-radius: var(--ws-radius-lg);
+  background: var(--ws-surface-200);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ws-choice-card:not(:disabled):not([aria-disabled="true"]):hover,
+.ws-choice-card[data-state="hover"] {
+  border-color: var(--ws-brand);
+}
+
+/* The chosen card: a 2 px frame (1 px border + 1 px inset ring, the box does not move) and a check mark, never colour alone. */
+.ws-choice-card:not(.ws-choice-card-number)[aria-checked="true"] {
+  border-color: var(--ws-brand);
+  box-shadow: inset 0 0 0 1px var(--ws-brand);
+}
+
+.ws-choice-card:not(.ws-choice-card-number)[aria-checked="true"]::after {
+  content: "✓";
+  position: absolute;
+  inset-block-start: var(--ws-space-1);
+  inset-inline-end: var(--ws-space-2);
+  color: var(--ws-brand);
+  font-weight: 600;
+}
+
+.ws-choice-card:focus-visible,
+.ws-choice-card[data-state="focus"] {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-choice-card:disabled,
+.ws-choice-card[aria-disabled="true"] {
+  background: var(--ws-disabled-bg);
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+.ws-choice-card-number {
+  position: static;
+  display: inline-block;
+  inline-size: auto;
+  min-inline-size: var(--ws-touch-target);
+  min-block-size: var(--ws-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+}
+
+.ws-choice-card-number:not(:disabled):not([aria-disabled="true"]):hover,
+.ws-choice-card-number[data-state="hover"],
+.ws-choice-card-number[aria-checked="true"] {
+  padding: 0;
+  border-width: 0;
+  background: var(--ws-surface-300);
+}
+
+/* Chosen: the same fill as the hover and an underline (the th around it has the same fill). */
+.ws-choice-card-number[aria-checked="true"] {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.ws-choice-card-number:focus-visible,
+.ws-choice-card-number[data-state="focus"] {
+  outline-width: 2px;
+  outline-offset: -2px;
+  outline-color: var(--ws-focus);
+}
+
+/*
+ * CMP-76@PoC v2 Disclosure: a button that shows and hides a block. The base is at zero specificity (`:where`), so
+ * the page's own layout class (grid columns, padding) wins; the look equals the replaced elements: no frame, no
+ * fill, ink text, the 16 px chevron, a 44 px target (the import review row 48 px, set by the page). The
+ * «show all / less» kind is the quiet `ws-button`.
+ */
+:where(.ws-disclosure:not(.ws-disclosure-toggle)) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ws-space-1);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+:where(.ws-disclosure-row) {
+  display: flex;
+  gap: var(--ws-space-2);
+  inline-size: 100%;
+  min-block-size: var(--ws-touch-target);
+  padding: 0 var(--ws-space-3);
+  color: var(--ws-ink);
+}
+
+.ws-disclosure:not(.ws-disclosure-toggle) > .ws-icon {
+  flex: none;
+}
+
+.ws-disclosure:focus-visible,
+.ws-disclosure[data-state="focus"] {
+  outline: var(--ws-focus-ring-width) solid var(--ws-focus-ring-color);
+  outline-offset: var(--ws-focus-ring-offset);
+}
+
+.ws-disclosure-row:focus-visible,
+.ws-disclosure-row[data-state="focus"] {
+  outline-offset: calc(var(--ws-focus-ring-width) * -1);
+}
+
+.ws-disclosure:disabled {
+  color: var(--ws-disabled-ink);
+  cursor: not-allowed;
+}
+
+.ws-disclosure-toggle[data-state="hover"] {
+  background: var(--ws-surface-300);
 }

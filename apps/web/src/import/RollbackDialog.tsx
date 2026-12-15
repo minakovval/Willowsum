@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useI18n, type Translate } from "@willowsum/i18n";
+import { formatNumber, useI18n, type MessageKey, type Translate } from "@willowsum/i18n";
 import { Button, Dialog } from "@willowsum/ui";
-import type { RollbackMode } from "./resultApi.ts";
+import type { RollbackCounts, RollbackMode } from "./resultApi.ts";
+import { whenText } from "./resultModel.ts";
 import { useRollbackCounts, type CountsView } from "./useResultStep.ts";
 import type { Failure } from "./useReviewStep.ts";
 
@@ -20,6 +21,11 @@ export function RollbackDialog(props: {
   failure: Failure | null;
   onClose: () => void;
   onRollback: (mode: RollbackMode) => Promise<boolean>;
+  /**
+   * IMP-16@main-flows FR 6 (G17): the wording and the two blocks of «Скасувати імпорт» — «Що зникне» and «Що лишиться».
+   * Without it the dialog is the PoC «Відкотити партію» of the history tab.
+   */
+  cancel?: { appliedAt: string; until: string } | undefined;
 }) {
   // Mounted only while open: each opening starts with the box on and reads the counts again.
   return props.open ? <OpenRollbackDialog {...props} /> : null;
@@ -32,6 +38,7 @@ function OpenRollbackDialog({
   failure,
   onClose,
   onRollback,
+  cancel,
 }: {
   batchId: string;
   open: boolean;
@@ -39,8 +46,9 @@ function OpenRollbackDialog({
   failure: Failure | null;
   onClose: () => void;
   onRollback: (mode: RollbackMode) => Promise<boolean>;
+  cancel?: { appliedAt: string; until: string } | undefined;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   // IMP-04@PoC FR 8, IMP-16@PoC FR 4 (owner, 2026-11-26): the box is on by default; off rolls back every transaction.
   const [keepManual, setKeepManual] = useState(true);
   const counts = useRollbackCounts(batchId);
@@ -52,8 +60,16 @@ function OpenRollbackDialog({
     <Dialog
       open={open}
       onClose={() => (rolling ? undefined : onClose())}
-      title={t("importResult.rollback.dialog.title")}
-      text={t("importResult.rollback.dialog.text")}
+      title={
+        cancel
+          ? t("importDone.dialog.title", { date: whenText(locale, cancel.appliedAt) })
+          : t("importResult.rollback.dialog.title")
+      }
+      text={
+        cancel
+          ? t("importDone.dialog.text", { until: whenText(locale, cancel.until) })
+          : t("importResult.rollback.dialog.text")
+      }
       icon="warning"
       tone="warning"
       align="start"
@@ -61,9 +77,13 @@ function OpenRollbackDialog({
       busy={rolling}
       error={failure ? rollbackError(t, failure) : undefined}
       actions={[
-        { label: t("importResult.rollback.cancel"), onClick: onClose, variant: "secondary" },
         {
-          label: t("importResult.rollback.confirm"),
+          label: cancel ? t("importDone.dialog.dismiss") : t("importResult.rollback.cancel"),
+          onClick: onClose,
+          variant: "secondary",
+        },
+        {
+          label: cancel ? t("importDone.dialog.confirm") : t("importResult.rollback.confirm"),
           busyLabel: t("importResult.rollback.busy"),
           variant: "danger",
           disabled: counts.view.kind !== "ready",
@@ -80,6 +100,9 @@ function OpenRollbackDialog({
         <span>{t("importResult.rollback.keepManual")}</span>
       </label>
       <RollbackCountsNote view={counts.view} keepManual={keepManual} onRetry={load} />
+      {cancel && counts.view.kind === "ready" ? (
+        <CancelBlocks counts={counts.view.counts} keepManual={keepManual} />
+      ) : null}
     </Dialog>
   );
 }
@@ -150,4 +173,105 @@ function rollbackError(t: Translate, f: Failure): ReactNode {
         : t("importResult.rollback.error");
   const code = codeOf(f);
   return code ? `${text} ${t("import.refused.code", { code })}` : text;
+}
+
+const REASON = {
+  changed: "importDone.reason.changed",
+  elsewhere: "importDone.reason.elsewhere",
+  rule: "importDone.reason.rule",
+  recurring: "importDone.reason.recurring",
+  budget: "importDone.reason.budget",
+  merged: "importDone.reason.merged",
+  system: "importDone.reason.system",
+} as const satisfies Record<string, MessageKey>;
+
+type Kept = { id: string; reasons: readonly (keyof typeof REASON)[] }[];
+
+/** The reasons of the kept ones, each named once, in the order they first occur. */
+const reasonsOf = (t: Translate, kept: Kept): string =>
+  [...new Set(kept.flatMap((k) => k.reasons))].map((r) => t(REASON[r])).join("; ");
+
+/** The UI knows of rules only from a kept account or category a rule points at (the counts carry no rules of the batch). */
+const hasRules = (removal: { accounts: { keep: Kept }; categories: { keep: Kept } } | null): boolean =>
+  !!removal && [...removal.accounts.keep, ...removal.categories.keep].some((k) => k.reasons.includes("rule"));
+
+/**
+ * IMP-16@main-flows FR 6: «Що зникне» — transactions, pairs between them, accounts, currencies added to existing accounts, categories and groups the import made
+ * and nothing else uses; «Що лишиться» — what was changed by hand (with «Показати»), accounts and categories in use, each
+ * with the reason, and the rules from this history. The counts are the API's (`GET …/rollback`), for the box's state.
+ */
+function CancelBlocks({ counts, keepManual }: { counts: RollbackCounts; keepManual: boolean }) {
+  const { t, locale } = useI18n();
+  const num = (n: number) => formatNumber(locale, String(n));
+  const removal = counts.removal ? (keepManual ? counts.removal.keepChanged : counts.removal.all) : null;
+  return (
+    <div className="imp-cancel-blocks">
+      <section aria-labelledby="imp-cancel-vanish">
+        <h3 id="imp-cancel-vanish" className="imp-result-heading">
+          {t("importDone.dialog.vanish")}
+        </h3>
+        <ul>
+          <li>
+            {t("importDone.dialog.vanish.transactions", {
+              count: num(keepManual ? counts.transactions : counts.transactions + counts.changed),
+            })}
+          </li>
+          <li>{t("importDone.dialog.vanish.pairs", { count: num(counts.pairs) })}</li>
+          {removal ? (
+            <>
+              <li>
+                {t("importDone.dialog.vanish.accounts", { count: num(removal.accounts.remove.length) })}
+              </li>
+              <li>{t("importDone.dialog.vanish.wallets", { count: num(removal.wallets.remove.length) })}</li>
+              <li>
+                {t("importDone.dialog.vanish.categories", { count: num(removal.categories.remove.length) })}
+              </li>
+              <li>{t("importDone.dialog.vanish.groups", { count: num(removal.groups.remove.length) })}</li>
+            </>
+          ) : null}
+        </ul>
+      </section>
+      <section aria-labelledby="imp-cancel-keep">
+        <h3 id="imp-cancel-keep" className="imp-result-heading">
+          {t("importDone.dialog.keep")}
+        </h3>
+        <ul>
+          {keepManual && counts.changed > 0 ? (
+            <li>{t("importDone.dialog.keep.changed", { count: num(counts.changed) })}</li>
+          ) : null}
+          {removal && removal.accounts.keep.length > 0 ? (
+            <li>
+              {t("importDone.dialog.keep.accounts", {
+                count: num(removal.accounts.keep.length),
+                reasons: reasonsOf(t, removal.accounts.keep),
+              })}
+            </li>
+          ) : null}
+          {removal && removal.wallets.keep.length > 0 ? (
+            <li>
+              {t("importDone.dialog.keep.wallets", {
+                count: num(removal.wallets.keep.length),
+                reasons: reasonsOf(
+                  t,
+                  removal.wallets.keep.map((w) => ({
+                    id: `${w.accountId}/${w.currency}`,
+                    reasons: w.reasons,
+                  })),
+                ),
+              })}
+            </li>
+          ) : null}
+          {removal && removal.categories.keep.length > 0 ? (
+            <li>
+              {t("importDone.dialog.keep.categories", {
+                count: num(removal.categories.keep.length),
+                reasons: reasonsOf(t, removal.categories.keep),
+              })}
+            </li>
+          ) : null}
+          {hasRules(removal) ? <li>{t("importDone.dialog.keep.rules")}</li> : null}
+        </ul>
+      </section>
+    </div>
+  );
 }

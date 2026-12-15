@@ -39,7 +39,7 @@ function detail(over: Partial<AccountDetail> = {}): AccountDetail {
     source: "import",
     openedOn: "2021-03-14",
     owners: [],
-    currencies: [{ currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02" }],
+    currencies: [{ currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02", balanceSet: true }],
     adjustments: [],
     savings: null,
     deposit: null,
@@ -277,7 +277,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(css).toContain("grid-template-columns: repeat(var(--ws-columns), minmax(0, 1fr));");
   });
 
-  it("DS-01@PoC FR 20, S-053 heading: breadcrumbs «Гроші › Рахунки › <назва>», institution, masked number and currency, the gear «Налаштування рахунку» without a text label and «Імпортувати виписку»", async () => {
+  it("FLW-17@main-flows FR 2, GRID-02@main-flows FR 2, GRID-02@main-flows AC2, DS-01@PoC FR 20, S-053 heading: breadcrumbs «Гроші › Рахунки › <назва>», institution, masked number and currency, «…» with «Налаштування рахунку» instead of a gear (UX-09 № 2) and «Додати дані з файлів»; GRID-02@main-flows AC2", async () => {
     renderAt(at, api().client);
     await screen.findByRole("heading", { level: 1, name: "Щоденний" });
     const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });
@@ -290,13 +290,13 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
       "#/money/accounts",
     );
     expect(screen.getByText(/Ощадбанк · ··4417 · EUR/)).toBeTruthy();
-    const gear = screen.getByRole("link", { name: "Налаштування рахунку" });
+    expect(screen.queryByRole("link", { name: "Налаштування рахунку" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
+    const gear = screen.getByRole("menuitem", { name: "Налаштування рахунку" });
     expect(gear.getAttribute("href")).toBe(`#/money/accounts/${ACCOUNT_ID}/settings`);
-    expect(gear.textContent).toBe("");
-    fireEvent.focus(gear);
-    expect(plain((await screen.findByRole("tooltip")).textContent)).toBe("Налаштування рахунку");
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     // FLW-17@PoC FR 3: the wizard opens with this account put in.
-    expect(screen.getByRole("link", { name: "Імпортувати виписку" }).getAttribute("href")).toBe(
+    expect(screen.getByRole("link", { name: "Додати дані з файлів" }).getAttribute("href")).toBe(
       `#/import?account=${ACCOUNT_ID}`,
     );
     expect(document.title).toContain("Щоденний");
@@ -325,8 +325,13 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
   it("S-053 «Баланс»: the balance of its day in the account's currency; a multi-currency account lists each currency", async () => {
     const multi = detail({
       currencies: [
-        { currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02" },
-        { currency: "UAH", balance: { amount: "4300.00", currency: "UAH" }, balanceDate: "2026-11-02" },
+        { currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02", balanceSet: true },
+        {
+          currency: "UAH",
+          balance: { amount: "4300.00", currency: "UAH" },
+          balanceDate: "2026-11-02",
+          balanceSet: true,
+        },
       ],
     });
     renderAt(at, api({ [`/v1/accounts/${ACCOUNT_ID}`]: { status: 200, body: multi } }).client);
@@ -355,6 +360,49 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(list.searchParams.get("filter")).toBe(`accountId.eq:${ACCOUNT_ID}`);
     // At most one category read per shown row.
     expect(fake.urls.filter((u) => u.pathname.endsWith("/category"))).toHaveLength(6);
+  });
+
+  it("FIN-03@PoC FR 13: a row of the card shows the name the list shows (pair account, merchant, counterparty, bank description) and the amount in the space's currency, «немає курсу» with no rate", async () => {
+    const usd = (amount: string) => ({ amount, currency: "USD" });
+    const base = (amount: { amount: string; currency: string } | null) => ({
+      amount,
+      converted: true,
+      approximate: false,
+      rate: amount ? { source: "NBU", date: "2026-11-09" } : null,
+      unavailable: amount ? null : "no-rate",
+    });
+    const items = [
+      tx(1, {
+        counterparty: "SILPO KYIV",
+        merchantName: "Сільпо",
+        baseAmount: base(eur("-9.20")),
+        amount: usd("-10.00"),
+      }),
+      tx(2, { counterparty: "SILPO", pairAccount: { id: OTHER_ID, name: "Накопичувальна" } }),
+      tx(3, {
+        counterparty: null,
+        bankDescription: "Оплата Bolt",
+        amount: usd("-5.00"),
+        baseAmount: base(null),
+      }),
+    ];
+    const fake = api({
+      "/v1/transactions": {
+        status: 200,
+        body: { items, page: 1, pageSize: 25, count: 3, from: 1, to: 3, summary: null },
+      },
+    });
+    renderAt(at, fake.client);
+    const block = await screen.findByRole("region", { name: "Транзакції" });
+    await within(block).findByText("Сільпо");
+    expect(within(block).queryByText("SILPO KYIV")).toBeNull();
+    expect(within(block).getByText("Накопичувальна")).toBeTruthy();
+    expect(within(block).getByText("Оплата Bolt")).toBeTruthy();
+    const text = plain(block.textContent);
+    // The converted amount is the main one, the own-currency amount under it; no rate: the own amount and the mark.
+    expect(text).toContain("−9,20 €");
+    expect(text).toContain("−10,00 $");
+    expect(text).toContain("немає курсу");
   });
 
   it("GRID-02@PoC FR 6, FR 17, AC3: the account's transactions are a compact list of CMP-28 rows as on PocMoneyAccount — category icons, amounts on the right, no header, sort or selection of the full table", async () => {
@@ -560,7 +608,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(fake.urls.some((u) => u.pathname === "/v1/transactions")).toBe(false);
   });
 
-  it("FIN-12@PoC FR 8 (screen): a closed account shows «Закритий» and offers no «Імпортувати виписку»", async () => {
+  it("FIN-12@PoC FR 8 (screen): a closed account shows «Закритий» and offers no «Додати дані з файлів»", async () => {
     renderAt(
       at,
       api({
@@ -573,8 +621,10 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     const h1 = await screen.findByRole("heading", { level: 1 });
     expect(plain(h1.textContent)).toContain("Щоденний");
     expect(within(h1).getByText("Закритий")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Імпортувати виписку" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Налаштування рахунку" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Додати дані з файлів" })).toBeNull();
+    // UX-09 № 2: a closed account keeps «…» with the settings only (read only: no balance, merge or close).
+    fireEvent.click(screen.getByRole("button", { name: "Ще дії" }));
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Налаштування рахунку"]);
   });
 
   it("S-053 route: `/money/accounts/<id>` is the card, `/money/accounts/new` and the settings path are not", () => {
@@ -715,8 +765,13 @@ describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart",
   it("GRID-02@PoC FR 16: a multi-currency account has a line and a change per currency, without conversion", async () => {
     const multi = detail({
       currencies: [
-        { currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02" },
-        { currency: "UAH", balance: { amount: "4300.00", currency: "UAH" }, balanceDate: "2026-11-02" },
+        { currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02", balanceSet: true },
+        {
+          currency: "UAH",
+          balance: { amount: "4300.00", currency: "UAH" },
+          balanceDate: "2026-11-02",
+          balanceSet: true,
+        },
       ],
     });
     const uah = (amount: string) => ({ amount, currency: "UAH" });

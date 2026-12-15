@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useAuthApi, outcome } from "../auth/api.ts";
 import { useT, type MessageKey } from "@willowsum/i18n";
 import {
   Button,
@@ -10,9 +9,9 @@ import {
   FilterRow,
   Icon,
   ListPanelTemplate,
-  Skeleton,
+  SkeletonShapes,
 } from "@willowsum/ui";
-import { ACCOUNTS, IMPORT_WIZARD_PATH, childPath } from "../routing/routes.ts";
+import { ACCOUNTS, IMPORT_WIZARD_PATH } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
 import { useDocumentTitle } from "../useDocumentTitle.ts";
 import { AppLayout } from "../pages/AppLayout.tsx";
@@ -41,7 +40,6 @@ import "./accounts.css";
  */
 export function AccountsPage({ creating = false, today }: { creating?: boolean; today?: string }) {
   const t = useT();
-  const api = useAuthApi();
   const title = t(ACCOUNTS.label);
   useDocumentTitle(title);
   const [showClosed, setShowClosed] = useState(false);
@@ -63,10 +61,13 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
           <h1>{title}</h1>
           <p className="ws-muted">{t("accounts.subtitle")}</p>
         </div>
-        <div className="accounts-head-actions">
-          <Button label={t("action.importStatement")} icon="upload" href={hrefFor(IMPORT_WIZARD_PATH)} />
-          <AddButton primary onClick={add} />
-        </div>
+        {/* CMP-01 AC1: with no accounts the two actions live in the empty state (one primary there), not in the header too. */}
+        {none ? null : (
+          <div className="accounts-head-actions">
+            <Button label={t("action.importStatement")} icon="upload" href={hrefFor(IMPORT_WIZARD_PATH)} />
+            <AddButton primary onClick={add} />
+          </div>
+        )}
       </div>
       {off ? (
         <EmptyState icon={ACCOUNTS.icon} />
@@ -128,11 +129,8 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
                 window.location.hash = hrefFor(ACCOUNTS.path);
               }}
               onCreated={() => {
-                // FLW-34@PoC AC4 (owner decision 2026-12-03) with FIN-01@PoC FR 6: only the first account of a space
-                // with no budget yet opens its creation; every later account returns to the list.
-                void firstAccountWithoutBudget(api).then((open) => {
-                  window.location.hash = hrefFor(open ? childPath("budgetNew") : ACCOUNTS.path);
-                });
+                // FIN-01@main-flows: a saved account always returns to the list; no budget creation follows.
+                window.location.hash = hrefFor(ACCOUNTS.path);
                 accounts.retry();
                 summary.retry();
               }}
@@ -142,21 +140,6 @@ export function AccountsPage({ creating = false, today }: { creating?: boolean; 
       ) : null}
     </AppLayout>
   );
-}
-
-/** The account just saved is the only one of the space and the space has no budget (read errors: no). */
-async function firstAccountWithoutBudget(api: ReturnType<typeof useAuthApi>): Promise<boolean> {
-  const list = await outcome(
-    api.GET("/v1/accounts", { params: { query: { limit: 2, includeClosed: "true" } } }),
-  );
-  if (!list.ok || list.data.items.length > 1) return false;
-  return (await budgetExists(api)) === false;
-}
-
-/** Whether the space has a budget; `null` when it cannot be read (then the person returns to «Рахунки»). */
-async function budgetExists(api: ReturnType<typeof useAuthApi>): Promise<boolean | null> {
-  const o = await outcome(api.GET("/v1/budget"));
-  return o.ok ? o.data.budget !== null : null;
 }
 
 /** `#/money/accounts/new?type=loan` («Додати кредит» of «Борги») opens the form with that kind chosen. */
@@ -386,14 +369,37 @@ function Groups({
   );
 }
 
-/** Loading: the skeleton of the list, as many rows as are expected (CMP-22). */
+/**
+ * FIN-01@PoC (loading), CMP-22@PoC, GRID-02@PoC FR 1 and Е-5 rule 5: the skeleton repeats the loaded page — «Гроші разом»
+ * 8 and «Джерела даних» 4 (text lines), then the «Готівкові» and «Кредитні» groups of 12 (a head and rows) — in the
+ * same grid and cards, so nothing moves when the accounts arrive. One announcement («Завантаження») for the page.
+ */
 function AccountsLoading() {
+  const t = useT();
   return (
-    <div className="ws-card accounts-loading">
-      <Skeleton variant="row" lines={4} />
+    <div className="accounts-loading">
+      <div className="accounts-grid" aria-busy="true">
+        <span role="status" className="ws-visually-hidden">
+          {t("skeleton.loading")}
+        </span>
+        <section className="ws-card accounts-money accounts-skeleton" aria-hidden="true">
+          <SkeletonShapes variant="text" count={3} />
+        </section>
+        <section className="ws-card accounts-sources accounts-skeleton" aria-hidden="true">
+          <SkeletonShapes variant="text" count={3} />
+        </section>
+        {GROUPS.map((group) => (
+          <section key={group} className="ws-card accounts-group accounts-skeleton" aria-hidden="true">
+            <SkeletonShapes variant="text" count={1} />
+            <SkeletonShapes variant="row" count={group === "cash" ? 3 : 2} />
+          </section>
+        ))}
+      </div>
     </div>
   );
 }
+
+const GROUPS = ["cash", "credit"] as const;
 
 /** Error: «✕ Помилка», what failed, «Спробувати ще раз» and «Код: …» (PocStates); saved data is not touched. */
 function AccountsError({ supportId, retry }: { supportId: string | undefined; retry: () => void }) {
@@ -408,7 +414,7 @@ function AccountsError({ supportId, retry }: { supportId: string | undefined; re
   );
 }
 
-/** Empty: «Ще немає рахунків» with «Додати рахунок» and «Імпортувати виписку» (FIN-01, GRID-02 EC1). */
+/** Empty: «Рахунків ще немає» with «Додати дані з файлів» and «Додати рахунок вручну» (GRID-02@main-flows AC1, EC1). */
 function AccountsEmpty({ onAdd }: { onAdd: () => void }) {
   const t = useT();
   return (
@@ -419,9 +425,14 @@ function AccountsEmpty({ onAdd }: { onAdd: () => void }) {
       </h2>
       <p className="ws-muted">{t("accounts.empty.body")}</p>
       <div className="accounts-head-actions">
-        <Button label={t("action.importStatement")} icon="upload" href={hrefFor(IMPORT_WIZARD_PATH)} />
-        {/* One primary action per screen (CMP-01 AC1): the header's «Додати рахунок» is the primary one. */}
-        <AddButton onClick={onAdd} />
+        {/* GRID-02@main-flows AC1: «Додати дані з файлів» is the main action, «Додати рахунок вручну» the second one. */}
+        <Button
+          variant="primary"
+          label={t("action.importStatement")}
+          icon="upload"
+          href={hrefFor(IMPORT_WIZARD_PATH)}
+        />
+        <Button label={t("accounts.empty.manual")} onClick={onAdd} />
       </div>
     </section>
   );

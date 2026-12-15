@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, plain, problem, resetAuthState, type Reply } from "../auth/testing.tsx";
@@ -374,10 +374,86 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
   // Criterion 15 stays open: the form «Нова транзакція» does not read `type`/`to` yet (FIN-03 follow-up), so no AC claim.
   it("BUD-05@PoC FR 6: a goal on a separate account has no «Внести»; the hint names the account and «Додати переказ» links to a transfer to it (FLW-37@PoC FR 2, FR 4)", async () => {
     open(api([CUSHION]));
-    const hint = await screen.findByText(/Щоб поповнити ціль, переведіть гроші на Резерв ПриватБанк ··5562/);
+    const hint = await screen.findByText(
+      /Щоб поповнити ціль, додайте переказ на рахунок «Резерв ПриватБанк ··5562»\./,
+    );
     expect(screen.queryByRole("button", { name: "Внести" })).toBeNull();
-    const link = within(hint.closest("p")!).getByRole("link", { name: "Додати переказ" });
-    expect(link.getAttribute("href")).toBe(`#/money/transactions/new?type=transfer&to=${ACC_RESERVE}`);
+    expect(within(hint.closest("p")!).getByRole("button", { name: "Додати переказ" })).toBeTruthy();
+  });
+
+  it("UX-09@PoC FR 9: «Додати переказ» opens «Новий переказ» over the goal; closing it leaves the same goal on screen (№ 52)", async () => {
+    open(
+      api([CUSHION], {
+        "GET /v1/merchants": { status: 200, body: { items: [] } },
+        "GET /v1/categories": { status: 200, body: { groups: [] } },
+      }),
+    );
+    await screen.findByText(/Щоб поповнити ціль, додайте переказ на рахунок «Резерв ПриватБанк ··5562»\./);
+    fireEvent.click(screen.getByRole("button", { name: "Додати переказ" }));
+    const dialog = await screen.findByRole("dialog", { name: "Новий переказ" });
+    expect(window.location.hash).toBe("#/planning/goals");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Закрити" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Новий переказ" })).toBeNull());
+    expect(screen.getByRole("heading", { level: 2, name: "Подушка безпеки" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/planning/goals");
+  });
+
+  it("UX-09@PoC FR 9: saving «Новий переказ» from the goal sends the transfer to the goal's account, shows «Переказ додано» and keeps the goal on screen (№ 52)", async () => {
+    // The form takes the accounts it can pick from, so they carry the full shape (kind, group, currencies).
+    const full = (id: string, name: string, last4: string) => ({
+      ...account(id, name, last4),
+      kind: "current",
+      group: "cash",
+      institution: null,
+      number: { last4, masked: `••${last4}` },
+      closedOn: null,
+      source: "manual",
+      updatedOn: "2026-11-02",
+      inProfileCurrency: { total: eur("5600.00"), approximate: false, unavailableCount: 0 },
+      currencies: [
+        {
+          currency: "EUR",
+          amount: eur("5600.00"),
+          equivalent: eur("5600.00"),
+          rateDate: null,
+          approximate: false,
+          restricted: false,
+        },
+      ],
+      creditCard: null,
+      loan: null,
+    });
+    const fake = api([CUSHION], {
+      "GET /v1/accounts": {
+        status: 200,
+        body: {
+          items: [full(ACC_SAVE, "Ощадний", "5106"), full(ACC_RESERVE, "Резерв ПриватБанк", "5562")],
+          nextCursor: null,
+        },
+      },
+      "GET /v1/merchants": { status: 200, body: { items: [] } },
+      "GET /v1/categories": { status: 200, body: { groups: [] } },
+      "POST /v1/transactions/transfers": { status: 201, body: { outflow: {}, inflow: {} } },
+    });
+    open(fake);
+    await screen.findByText(/Щоб поповнити ціль, додайте переказ/);
+    fireEvent.click(screen.getByRole("button", { name: "Додати переказ" }));
+    const dialog = await screen.findByRole("dialog", { name: "Новий переказ" });
+    const amount = await within(dialog).findByRole("textbox", { name: /Сума/ });
+    fireEvent.focus(amount);
+    fireEvent.change(amount, { target: { value: "100" } });
+    fireEvent.blur(amount);
+    const save = within(dialog).getByRole("button", { name: "Додати транзакцію" });
+    await waitFor(() => expect(save.getAttribute("aria-disabled")).not.toBe("true"));
+    await act(async () => save.click());
+    await waitFor(() => expect(fake.calls.some((c) => c.method === "POST")).toBe(true));
+    const post = fake.calls.find((c) => c.method === "POST")!;
+    expect(post.path).toBe("/v1/transactions/transfers");
+    expect((post.body as { toAccountId: string }).toAccountId).toBe(ACC_RESERVE);
+    expect(await screen.findByText("Переказ додано", {}, { timeout: 2000 })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Новий переказ" })).toBeNull());
+    expect(screen.getByRole("heading", { level: 2, name: "Подушка безпеки" })).toBeTruthy();
+    expect(window.location.hash).toBe("#/planning/goals");
   });
 
   // Criterion 7 in part (the menu with «Змінити ціль», the quiet «Внести»); its main action «Витратити» is row 129, so the tests name FR 13.
@@ -410,10 +486,29 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
     )!;
     fireEvent.click(within(card).getByRole("button", { name: "Ще дії" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Закрити без витрати" }));
-    const dialog = await screen.findByRole("dialog", { name: "Закрити ціль «Ноутбук для Соні»?" });
-    fireEvent.click(within(dialog).getAllByRole("button", { name: "Закрити" }).at(-1)!);
+    const dialog = await screen.findByRole("dialog", { name: "Закрити без витрати «Ноутбук для Соні»?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Закрити без витрати" }));
     expect(await screen.findByRole("heading", { level: 2, name: "Додайте першу ціль" })).toBeTruthy();
     expect(fake.calls.some((c) => c.method === "POST" && c.path === `/v1/goals/${GOAL_C}/close`)).toBe(true);
+  });
+
+  it("Е-5 rule 3 (board ScreenGoals): «Закрити без витрати» is one name — the menu item, the dialog title and the main button of the dialog", async () => {
+    open(api([LAPTOP]));
+    const card = (await screen.findByRole("heading", { level: 2, name: "Ноутбук для Соні" })).closest(
+      "section",
+    )!;
+    fireEvent.click(within(card).getByRole("button", { name: "Ще дії" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Закрити без витрати" }));
+    const dialog = await screen.findByRole("dialog", { name: /^Закрити без витрати «Ноутбук для Соні»\?$/ });
+    expect(within(dialog).getByRole("button", { name: "Закрити без витрати" })).toBeTruthy();
+  });
+
+  it("Е-5 rule 3 (board ScreenGoals): «Внести» is one name — the button of the card, the title «Внести у …» and the main button of the popover", async () => {
+    open(api([VACATION]));
+    fireEvent.click(await screen.findByRole("button", { name: "Внести" }));
+    const dialog = screen.getByRole("dialog", { name: "Внести у «Відпустка в Італії»" });
+    expect(within(dialog).getByRole("button", { name: "Внести" })).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Додати внесок" })).toBeNull();
   });
 
   it("BUD-05@PoC FR 13: «Видалити» asks first and deletes the goal; a failure keeps the dialog open", async () => {
@@ -431,7 +526,7 @@ describe("BUD-05@PoC FR 4, FR 6, FR 13: the card", () => {
 });
 
 describe("CMP-61@PoC AC8: «Внести» opens a popover", () => {
-  it("CMP-61@PoC AC8: «Внести» opens a dialog without backdrop with «Сума», «Дата», «Скасувати» and «Додати внесок»; «Скасувати» closes it", async () => {
+  it("CMP-61@PoC AC8: «Внести» opens a dialog without backdrop with «Сума», «Дата», «Скасувати» and «Внести»; «Скасувати» closes it", async () => {
     open(api([VACATION]));
     fireEvent.click(await screen.findByRole("button", { name: "Внести" }));
     const dialog = screen.getByRole("dialog", { name: "Внести у «Відпустка в Італії»" });
@@ -444,7 +539,7 @@ describe("CMP-61@PoC AC8: «Внести» opens a popover", () => {
     expect(screen.queryByRole("dialog", { name: /Внести у/ })).toBeNull();
   });
 
-  it("CMP-61@PoC AC8, BUD-05@PoC FR 6: «Додати внесок» sends the amount and the date as a manual mark and the card reads the goals again (FLW-37@PoC FR 4)", async () => {
+  it("CMP-61@PoC AC8, BUD-05@PoC FR 6: «Внести» sends the amount and the date as a manual mark and the card reads the goals again (FLW-37@PoC FR 4)", async () => {
     let added = false;
     const fake = api([], {
       "GET /v1/goals": (() => ({
@@ -465,19 +560,19 @@ describe("CMP-61@PoC AC8: «Внести» opens a popover", () => {
     fireEvent.change(amount, { target: { value: "300" } });
     fireEvent.blur(amount);
     expect(plain(dialog.textContent)).toContain("Після внеску: 2 400,00 € з 4 000,00 € · 60 %");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Додати внесок" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Внести" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Внести у/ })).toBeNull());
     const post = fake.calls.find((c) => c.method === "POST")!;
     expect(post.body).toEqual({ amount: { amount: "300.00", currency: "EUR" }, date: "2026-11-02" });
     expect((await screen.findAllByText("60 %")).length).toBe(2);
   });
 
-  it("CMP-61@PoC AC8: «Додати внесок» without an amount shows «Обов’язкове поле» and sends nothing", async () => {
+  it("CMP-61@PoC AC8: «Внести» without an amount shows «Обов’язкове поле» and sends nothing", async () => {
     const fake = api([VACATION]);
     open(fake);
     fireEvent.click(await screen.findByRole("button", { name: "Внести" }));
     const dialog = screen.getByRole("dialog", { name: /Внести у/ });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Додати внесок" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Внести" }));
     expect(await within(dialog).findByText(/Обов.язкове поле/)).toBeTruthy();
     expect(fake.calls.some((c) => c.method === "POST")).toBe(false);
   });
@@ -492,7 +587,7 @@ describe("CMP-61@PoC AC8: «Внести» opens a popover", () => {
     const amount = within(dialog).getByLabelText(/Сума/);
     fireEvent.change(amount, { target: { value: "10" } });
     fireEvent.blur(amount);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Додати внесок" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Внести" }));
     expect(await within(dialog).findByRole("alert")).toBeTruthy();
   });
 

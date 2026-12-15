@@ -1,3 +1,4 @@
+import { inSpace } from "./space.ts";
 import { z } from "zod";
 import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platform/http/pagination.ts";
 import { ApiProblem } from "../../../../platform/http/problem.ts";
@@ -96,6 +97,10 @@ const reviewRowSchema = z.object({
   bankStatus: z.enum(BANK_STATUSES).nullable(),
   /** IMP-02@PoC v2 FR 10: the parser's flags of the row (`currency-withdrawn`, …); empty — none. */
   flags: z.array(z.string().meta(extensible)),
+  /** IMP-15 FR 7, AC8: «!» — the row's column is an account the person has not confirmed yet; its file cannot go on to «Перевірка». */
+  accountPending: z.boolean(),
+  /** IMP-15: the key of the row's account in a file with several accounts; null — the file's one account. */
+  account: z.string().nullable(),
 });
 
 function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
@@ -118,6 +123,8 @@ function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
     issueDetail: r.issueDetail,
     bankStatus: r.bankStatus,
     flags: [...r.flags],
+    accountPending: r.accountPending,
+    account: r.account,
   };
 }
 
@@ -127,7 +134,7 @@ export const listImportReviewRowsRoute = defineRoute({
   path: "/v1/import/batches/{batchId}/files/{fileId}/review/rows",
   operationId: "listImportReviewRows",
   summary:
-    "The review of a parsed file's rows (IMP-08 FR 6, FR 7, FR 10): each row's state, the person's decision, whether its value was changed, its sign's basis and group, and the readings of an ambiguous amount with «чому так»; a page at a time in the order of the file",
+    "The review of a parsed file's rows (IMP-08 FR 6, FR 7, FR 10): each row's state, the person's decision, whether its value was changed, its sign's basis and group, and the readings of an ambiguous amount with «чому так»; a page at a time in the order of the file; a file over 20 000 rows lists only the rows with a question (400 VALIDATION_FAILED on `filter` otherwise, IMP-19 AC1)",
   access: READ,
   list: true,
   request: {
@@ -141,7 +148,7 @@ export const listImportReviewRowsRoute = defineRoute({
     const open = opener(ctx);
     const after = query.cursor ? decodeCursor(query.cursor, rowCursor).r : 0;
     const page = await guarded(() =>
-      ctx.inHousehold((q) =>
+      inSpace(ctx, (q) =>
         reviewRowsOf(batchesTx(q), open, params.batchId, params.fileId, {
           limit: query.limit,
           after,
@@ -228,7 +235,7 @@ export const getImportFileReviewRoute = defineRoute({
     owner(ctx);
     const open = opener(ctx);
     const review = await guarded(() =>
-      ctx.inHousehold((q) => fileReviewOf(batchesTx(q), open, params.batchId, params.fileId)),
+      inSpace(ctx, (q) => fileReviewOf(batchesTx(q), open, params.batchId, params.fileId)),
     );
     // Plain data of the analysis (readonly arrays), checked against the schema on the way out.
     return structuredClone(review) as unknown as z.input<typeof fileReviewSchema>;
@@ -302,7 +309,7 @@ export const listImportDuplicatePreviewRoute = defineRoute({
     const after = query.cursor ? decodeCursor(query.cursor, rowCursor).r : 0;
     const out = await guarded(() =>
       duplicatePreviewOf(
-        (work) => ctx.inHousehold((q) => work(applyTx(q))),
+        (work) => inSpace(ctx, (q) => work(applyTx(q))),
         open,
         {
           plan: (deps, request) => planImport(deps, householdId, request),
@@ -361,7 +368,7 @@ export const getImportFileOriginalRoute = defineRoute({
     if (!parse?.original) throw new ApiProblem("INTERNAL");
     const { householdId } = ctx.principal;
     const target = await guarded(() =>
-      ctx.inHousehold((q) => originalTarget(batchesTx(q), open, params.batchId, params.fileId)),
+      inSpace(ctx, (q) => originalTarget(batchesTx(q), open, params.batchId, params.fileId)),
     );
     const page = await parse.original.page(
       householdId,
@@ -416,7 +423,7 @@ export const getImportFileTableRoute = defineRoute({
     if (!parse?.original) throw new ApiProblem("INTERNAL");
     const { householdId } = ctx.principal;
     const target = await guarded(() =>
-      ctx.inHousehold((q) => originalTarget(batchesTx(q), open, params.batchId, params.fileId)),
+      inSpace(ctx, (q) => originalTarget(batchesTx(q), open, params.batchId, params.fileId)),
     );
     const window = await parse.original.table(householdId, target.fileId, {
       ...(query.sheet !== undefined ? { sheet: query.sheet } : {}),

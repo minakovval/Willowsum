@@ -12,6 +12,7 @@ import {
   type AccountBindingKind,
   type AccountMatch,
   readEvents,
+  readFileAccounts,
   readFeeBasis,
   withFeeBasis,
   type StatementAnalysis,
@@ -19,6 +20,7 @@ import {
   type StatementOptions,
   ignoringColumns,
   userAnalysisColumns,
+  looksLikeHistory,
   EVENT_LIMITS,
   applyExtract,
   alignToTable,
@@ -31,6 +33,7 @@ import {
   type RuleGroup,
   type RuleWarning,
 } from "../domain/index.ts";
+import { sheetNotes } from "./sheet-notes.ts";
 import { readDelimitedFile, type FileReading, type ReadOptions } from "./read-file.ts";
 
 /**
@@ -100,7 +103,15 @@ export function parseStatement(
   // BUD-21 FR 2, IMP-08 FR 17 (row 243): the columns of the user's own analysis, recognised as a history file's are;
   // for a file imported as a statement they are not read (each is «ignore» for the figures, the events and the checks).
   const userColumns = userAnalysisColumns(table, headerRow, firstRow, engine);
-  const own = statement.userColumns === "ignore" ? ignoringColumns(engine, userColumns) : engine;
+  // BUD-01@main-flows FR 4 (G6 part 2): for a file that is not imported as a statement the cells of the category and the
+  // subcategory are read apart (`userCells`, with the transfer mark) and are no part of the description.
+  const own =
+    statement.userColumns === "ignore"
+      ? ignoringColumns(engine, userColumns)
+      : ignoringColumns(
+          engine,
+          userColumns.filter((c) => c.role === "category" || c.role === "subcategory"),
+        );
   // IMP-06 FR 4: the overrides come right after the stage they belong to, where they differ from the engine's reading.
   const ruled = rules ? applyRules(own, rows, headerRow, firstRow, rules) : null;
   const analysis = ruled?.analysis ?? own;
@@ -127,7 +138,8 @@ export function parseStatement(
     headerRow,
     firstRow,
     analysis,
-    options2,
+    // BUD-01@main-flows FR 4 (G6 part 2): a file not imported as a statement has its own columns read into the events.
+    statement.userColumns === "ignore" ? options2 : { ...options2, userCells: userColumns },
     new Set([...labelled, ...exclude, ...zero]),
   );
   const extract = rules?.extract
@@ -140,9 +152,41 @@ export function parseStatement(
   const { figures, debt } = card;
   // IMP-02 FR 5 (#698): whether the amounts include their fees; the checks count what the account moved.
   const feeReading = readFeeBasis(card.events, figures, analysis);
-  const events = withFeeBasis(card.events, feeReading);
+  const read2 = withFeeBasis(card.events, feeReading);
+  // IMP-15 FR 1, FR 2: several accounts in the table — each row is tagged with its account (the recipe's role «рахунок»
+  // names the column; else the engine looks). The wide format's columns become the rows of their accounts (FR 6, FR 7).
+  const multi = readFileAccounts(
+    rows,
+    headerRow,
+    analysis.columns.find((c) => c.role.chosen.value === "account")?.column,
+    analysis.columns.some(
+      (c) =>
+        ["amount", "debit", "credit", "balance"].includes(c.role.chosen.value) &&
+        c.role.evidence.some((e) => ["header-word", "recipe-rule", "user-choice"].includes(e.code)),
+    ) ||
+      // A trade journal's quantity and price columns are no accounts (IMP-06 v2 FR 13): the engine's own verdict stands.
+      read2.events.some((e) => e.flags.includes("not-cash-movement")),
+  );
+  const events =
+    multi.wide !== null
+      ? // IMP-15 FR 6, FR 7: the columns of the wide format are rows of their accounts, waiting for confirmation.
+        {
+          ...read2,
+          events: multi.wide,
+          currencies: [...new Set(multi.wide.flatMap((e) => (e.currency ? [e.currency] : [])))].sort(),
+        }
+      : multi.byRow.size === 0
+        ? read2
+        : {
+            ...read2,
+            events: read2.events.map((e) => {
+              const account = multi.byRow.get(e.row - 1);
+              return account === undefined ? e : { ...e, account };
+            }),
+          };
   const preamble = rows.slice(firstRow, headerRow ?? firstRow);
   const account = binding ? matchAccount(preamble, binding.by, binding.value) : null;
+  const sheets = sheetNotes(bytes);
   const checks = reviewStatement({
     rows,
     firstRow,
@@ -154,6 +198,11 @@ export function parseStatement(
     masked: binding ? maskedMismatch(preamble, binding.by, binding.value) : null,
     cardInFile: hasCardMask(preamble),
     cardDebt: debt,
+    sources: multi.wideSources,
+    // IMP-05@main-flows AC 3: a user's table (not imported as a statement) carries no «залишок не перевірявся».
+    userTable:
+      statement.userColumns !== "ignore" &&
+      (looksLikeHistory(userColumns) || multi.wide !== null || multi.byRow.size > 0),
   });
   // IMP-08 FR 2 (row 230): the bank, the one currency and the masked number the file names for its own account.
   const fileCurrencies = [...events.currencies, ...(figures.currency ? [figures.currency] : [])];
@@ -163,7 +212,13 @@ export function parseStatement(
     analysis,
     events,
     account,
-    checks: { ...checks, detected, ...(userColumns.length > 0 ? { userColumns } : {}) },
+    checks: {
+      ...checks,
+      detected,
+      ...(userColumns.length > 0 ? { userColumns } : {}),
+      ...(multi.summary ? { accounts: multi.summary } : {}),
+      ...(sheets.length > 0 ? { sheets } : {}),
+    },
     recipe: rules
       ? recipeReport(
           rules,

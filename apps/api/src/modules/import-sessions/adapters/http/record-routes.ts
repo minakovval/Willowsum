@@ -1,3 +1,4 @@
+import { inSpace } from "./space.ts";
 import { z } from "zod";
 import { decodeCursor, encodeCursor, pageOf, pageQuery } from "../../../../platform/http/pagination.ts";
 import { defineRoute } from "../../../../platform/http/route.ts";
@@ -76,7 +77,7 @@ export const listImportHistoryRoute = defineRoute({
   handler: async ({ query }, ctx) => {
     owner(ctx);
     const after = query.cursor ? decodeCursor(query.cursor, position) : null;
-    const rows = await ctx.inHousehold((q) =>
+    const rows = await inSpace(ctx, (q) =>
       batchRecords(
         { ...batchesTx(q), ...applicationsTx(q) },
         query.limit,
@@ -92,7 +93,7 @@ export const listImportHistoryRoute = defineRoute({
     };
     const errorRows = new Map<string, number>();
     if (opener)
-      await ctx.inHousehold(async (q) => {
+      await inSpace(ctx, async (q) => {
         const tx = applyTx(q);
         // One read of each batch's parses for all its files.
         for (const r of page)

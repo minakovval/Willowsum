@@ -90,13 +90,20 @@ interface AppliedBatch {
   readonly plans: readonly FilePlan[];
 }
 
+/** The states of a batch on the step «Перевірка» (IMP-14@main-flows FR 2). */
+const REVIEWABLE: ReadonlySet<string> = new Set(["parsed", "needs-review"]);
+
 async function appliedBatch(tx: ApplyBatchesTx, batchId: string): Promise<AppliedBatch> {
   const batch = await tx.findBatch(batchId);
   if (!batch) throw new BatchNotFoundError();
   const application = await tx.application(batchId);
-  if (!application || application.inProgress) throw new BatchStateErrorFor(batch.state);
+  // IMP-14@main-flows FR 2: the file is there before the write too — on the step «Перевірка» (a parsed batch, or one that
+  // needs review) the rows come from the same rule; after it, from the applied (or rolled-back) batch. An apply under way,
+  // or a batch that is not parsed yet (or failed, cancelled), has none.
+  if (application ? application.inProgress : !REVIEWABLE.has(batch.state))
+    throw new BatchStateErrorFor(batch.state);
   const reviews = await tx.reviews(batchId);
-  const parses = await tx.parses(batchId);
+  const parses = await tx.parses(batchId, "all");
   const plans = readiness(reviews, await tx.decisions(batchId)).files;
   return { reviews, parses, plans };
 }

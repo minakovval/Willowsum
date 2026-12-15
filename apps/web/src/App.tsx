@@ -12,8 +12,8 @@ import { AccountCardPage } from "./accounts/AccountCardPage.tsx";
 import { AccountsPage } from "./accounts/AccountsPage.tsx";
 import { CategoriesPage } from "./categories/CategoriesPage.tsx";
 import { HistoryReviewPage } from "./rules/history/HistoryReviewPage.tsx";
+import { AcceptedToast } from "./rules/suggestions/AcceptedToast.tsx";
 import { SuggestionsPage } from "./rules/suggestions/SuggestionsPage.tsx";
-import { RulesPage } from "./rules/RulesPage.tsx";
 import { DebtsScreen, type DebtsTab } from "./debts/DebtsScreen.tsx";
 import { GalleryTokensPage } from "./pages/GalleryTokensPage.tsx";
 import { ImportWizardPage } from "./pages/ImportWizardPage.tsx";
@@ -92,6 +92,8 @@ function Router() {
       {/* ACC-04@PoC: the app's own pages keep the session; sign-in, sign-up and «Не знайдено» do not. */}
       {route.kind !== "auth" && route.kind !== "notFound" && <SessionKeeper />}
       {appPage(route)}
+      {/* BUD-21@main-flows FR 11: the notice of an acceptance, on the page it returned to. */}
+      {route.kind !== "auth" && route.kind !== "notFound" && <AcceptedToast />}
     </HideAmountsProvider>
   );
 }
@@ -135,7 +137,7 @@ function appPage(route: Exclude<Route, { kind: "gallery" }>) {
       if (route.child.id === "transaction") return <TransactionDetailPage />;
       if (route.child.id === "transactionHistory") return <TransactionHistoryPage />;
       // BUD-14@PoC c): S-197 «Правила категорій» (S-198 opens over it).
-      if (route.child.id === "rules") return <RulesPage />;
+      if (route.child.id === "rules") return <TransactionsPage tab="rules" />;
       // BUD-21@PoC i): S-301 «Пропозиції правил» (S-302 and S-198 open over it).
       if (route.child.id === "ruleSuggestions") return <SuggestionsPage />;
       // BUD-21@PoC g): S-299 «Файл історії · Перевірка розпізнавання».

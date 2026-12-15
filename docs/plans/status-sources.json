@@ -1,0 +1,26 @@
+{
+  "description": "PRC-02 (owner, 2026-12-12): inputs of tools/plan-status. The link «plan row → delivering PR numbers» and the text of release exit conditions are data written here; whether a PR is merged, how many items tests cover and whether the owner confirmed are computed (node tools/plan-status/index.mjs --write) and never typed in the plan files.",
+  "files": {
+    "docs/plans/release-main-flows.md": { "tag": { "idPattern": "G\\d+[а-яa-z]?" } },
+    "docs/plans/poc-wave-2.md": {
+      "rows": [
+        { "id": "176", "what": "ARC-03 / ACC-08 c): часовий пояс простору і `today(space)` — серверна частина", "prs": [856, 965, 994, 1088, 1341] },
+        { "id": "178", "what": "PRC-02 / ARC-03: модулі на «сьогодні» простору", "prs": [965, 1088, 1233, 1341, 1351] },
+        { "id": "195 б)", "what": "JRN / FLW / CICD-04: подорожі оцінювача на `pnpm local:dev` і Playwright", "prs": [1145, 1166, 1208] }
+      ]
+    }
+  },
+  "releases": {
+    "poc": {
+      "rowsFile": "docs/plans/poc-wave-2.md",
+      "conditions": [
+        { "text": "1. Злито всі рядки PoC", "source": { "type": "all", "of": [{ "type": "coverage", "release": "PoC" }, { "type": "rows", "rows": ["176", "178"] }] } },
+        { "text": "2. Власник проходить наскрізні сценарії рядків 144–150", "source": { "type": "owner", "n": 2 } },
+        { "text": "3. Подорожі агента-оцінювача на локальному стеку", "source": { "type": "rows", "rows": ["195 б)"] } },
+        { "text": "4. Справжні виписки імпортовано, залишки збігаються", "source": { "type": "owner", "n": 4 } },
+        { "text": "5. Немає відкритих follow-up про гроші чи втрату даних; цілісність журналу без порушень", "source": { "type": "owner", "n": 5 } },
+        { "text": "6. Локальну базу можна зберегти і відновити", "source": { "type": "owner", "n": 6 } }
+      ]
+    }
+  }
+}

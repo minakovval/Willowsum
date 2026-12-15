@@ -88,6 +88,9 @@ export interface IncomingRow {
 }
 
 /** A transaction of the account (transactions' `ImportCandidate`). */
+/** IMP-04@main-flows FR 7: why a statement row and a transaction of the account are a doubtful pair (`bank-merge.ts`). */
+export type DoubtReason = "date" | "amount" | "ambiguous" | "refund" | "transfer";
+
 export interface KnownTransaction {
   readonly transactionId: string;
   readonly accountId: string;
@@ -112,7 +115,21 @@ export interface KnownTransaction {
    * so still a key match of its own row; never merged, replaced or offered again. Absent — not merged.
    */
   readonly merged?: boolean;
+  /**
+   * IMP-04@main-flows FR 5 (G5): the transaction comes from the user's own table only (no statement source). A statement
+   * row never matches it by the key and never takes it as «Можливий дубль»: the pair is judged by the merge of a statement
+   * with a table (`pairSides`), in any import order. Absent — not so.
+   */
+  readonly sheet?: boolean;
+  /** The table row's fingerprint (transactions `ImportCandidate`); with `statementSource` false it makes the row `sheet`. */
+  readonly sheetFingerprint?: string | null;
+  /** An imported one with a statement source; false with a fingerprint — a table row no statement is merged into. */
+  readonly statementSource?: boolean;
 }
+
+/** IMP-04@main-flows FR 5: from the user's table only — judged by the merge of a statement with a table, not the key. */
+export const isSheetOnly = (t: Pick<KnownTransaction, "sheet" | "sheetFingerprint" | "statementSource">) =>
+  t.sheet === true || (t.sheetFingerprint != null && t.statementSource === false);
 
 export const ROW_OUTCOMES = [
   "import",
@@ -130,6 +147,12 @@ interface Common {
   readonly row: number;
   /** FR 2: the row's occurrence among the rows of the file with its key, from 1; 2 and more — «повтор у файлі». */
   readonly occurrence: number;
+  /**
+   * IMP-04@main-flows FR 7, AC12 (`withDoubts`): a row written as a new transaction (`import`, `repeat`,
+   * `possible-duplicate`) is a doubtful pair with these transactions of the account — both stay, the pair waits for a
+   * decision. Absent — none.
+   */
+  readonly doubtful?: readonly { readonly with: string; readonly reason: DoubtReason }[];
 }
 
 export type RowOutcome = Common &
@@ -262,7 +285,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
 
   // IMP-01 FR 16: the record of a «Невдала» row that reversed one is never matched (it is no operation).
   const existing = input.existing
-    .filter((t) => t.accountId === input.accountId && t.bankStatus !== "failed")
+    .filter((t) => t.accountId === input.accountId && t.bankStatus !== "failed" && !isSheetOnly(t))
     .sort(byDateThenId);
   // IMP-01 FR 16: a «в обробці» one (posted, owner 2026-12-05) is pending for the key and FR 6.
   const pendingLike = (t: {
@@ -370,6 +393,20 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
     if (!t.hidden && !t.transfer && !t.merged && (t.source === "manual" || t.importBatchId !== input.batchId))
       push(shownByAmountDay, amountDay(t.amount, dayNumber(t.date)), t);
   }
+  // IMP-04@main-flows FR 6: a transaction from the user's table only (no statement source) is the partner of a statement
+  // row like a manual one — never a key match. Posted, shown, not a side of a transfer, not merged, of another batch.
+  const sheetOnly = input.existing.filter(
+    (t) =>
+      t.accountId === input.accountId &&
+      isSheetOnly(t) &&
+      t.status === "posted" &&
+      !t.hidden &&
+      !t.transfer &&
+      !t.merged &&
+      t.bankStatus !== "failed",
+  );
+  const sheetIds = new Set(sheetOnly.map((t) => t.transactionId));
+  for (const t of sheetOnly) push(shownByAmountDay, amountDay(t.amount, dayNumber(t.date)), t);
   let work = 0;
   const around = <K>(
     map: Map<K, KnownTransaction[]>,
@@ -388,7 +425,7 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
     return found;
   };
 
-  const matched = new Set(existing.filter((t) => t.matched).map((t) => t.transactionId));
+  const matched = new Set([...existing, ...sheetOnly].filter((t) => t.matched).map((t) => t.transactionId));
   const byId = new Map(existing.map((t) => [t.transactionId, t]));
   /** FR 5 (#637 item 6): a key match merged into the row — a manual one, shown, posted, matched with nothing. */
   const linkable = (t: KnownTransaction | undefined) =>
@@ -449,7 +486,8 @@ export function planBatch(input: PlanInput): readonly RowOutcome[] {
       accountId: t.accountId,
       amount: t.amount,
       date: t.date,
-      source: t.source,
+      // A table-only transaction pairs like a manual one (FR 6).
+      source: sheetIds.has(t.transactionId) ? ("manual" as const) : t.source,
       matched: matched.has(t.transactionId),
     }));
     const decision = decideIncoming(

@@ -137,6 +137,15 @@ export interface StatementEvent {
   /** BUD-01 FR 4: the merchant category code, four digits; null — none or not a code. */
   readonly mcc?: string | null;
   /**
+   * BUD-01@main-flows FR 4, IMP-08@main-flows FR 9 (G6 part 2): what the user's own columns of a table print for the row,
+   * as printed (cut like the texts; null — an empty cell). Present (also as null) only when the file has such a column
+   * and was not imported «як виписка» (`StatementOptions.userCells`); absent — the file has none, or it is a statement.
+   * `transferMark` is only carried here: its pairing is G6 part 3.
+   */
+  readonly category?: string | null;
+  readonly subcategory?: string | null;
+  readonly transferMark?: string | null;
+  /**
    * IMP-01 FR 16: the bank's status of the row when it says the operation is still «в обробці» (`processing`) or
    * «невдалий» (`failed`); null or absent — none. Informational: it blocks nothing and flags nothing.
    */
@@ -144,6 +153,11 @@ export interface StatementEvent {
   /** What the user decides on an ambiguous or unknown currency: the mark as printed and the candidates. */
   readonly currencyMark: { readonly text: string; readonly candidates: readonly string[] } | null;
   readonly flags: readonly EventFlag[];
+  /**
+   * IMP-15@main-flows FR 1 (G2 part 2): the key (`a0`, `a1`…, `FileAccount.key`) of the account the row belongs to in a
+   * file with several; absent — the file has one account, or the row is in none (an account column left empty).
+   */
+  readonly account?: string;
 }
 
 export interface StatementOptions {
@@ -168,6 +182,11 @@ export interface StatementOptions {
    * the columns of the user's own analysis (category, subcategory, transfer mark, tags) are not read.
    */
   readonly userColumns?: "ignore";
+  /**
+   * BUD-01@main-flows FR 4 (G6 part 2): the user's own columns (`userAnalysisColumns`) of a file that is not imported as
+   * a statement — their cells go to `StatementEvent.category`, `subcategory` and `transferMark`.
+   */
+  readonly userCells?: readonly { readonly column: number; readonly role: string }[];
   /** IMP-06 FR 9, FR 10: today's date (YYYY-MM-DD) from the server — the engine reads no clock. Without it years are not judged. */
   readonly today?: string;
   /** IMP-06 FR 1 `dates.baseYear`: the year a two-digit year is read near (the latest year up to base + 2); default today's. */
@@ -255,6 +274,21 @@ export function readEvents(
     return c > 0 ? (row[c - 1] ?? "") : "";
   };
   // FR 4 (S-047): every description column of the row (its other text columns, its notes), in the file's order.
+  // G6 part 2: the user's own columns, by role; a role the file has not is left out of the event.
+  const userColumn = (role: string): number | null =>
+    options.userCells?.find((c) => c.role === role)?.column ?? null;
+  const userCells = (row: readonly string[], cut: (cell: string) => string | null) => {
+    const out: { category?: string | null; subcategory?: string | null; transferMark?: string | null } = {};
+    for (const [key, role] of [
+      ["category", "category"],
+      ["subcategory", "subcategory"],
+      ["transferMark", "transfer-flag"],
+    ] as const) {
+      const c = userColumn(role);
+      if (c !== null) out[key] = cut(row[c - 1] ?? "");
+    }
+    return out;
+  };
   const descriptionColumns = analysis.columns
     .filter((c) => c.role.chosen.value === "description" && c.column > 0)
     .map((c) => c.column)
@@ -573,6 +607,7 @@ export function readEvents(
       reference: cut(at(r, "reference")),
       bankCategory: cut(at(r, "bank-category")),
       mcc: mccOf(at(r, "mcc")),
+      ...userCells(r, (cell) => cut(cell)),
       // Left out when there is none: a parse's answer is bounded in characters (#627).
       ...(bankStatus ? { bankStatus } : {}),
       currencyMark,

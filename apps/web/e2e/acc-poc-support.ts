@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Steps shared by the acceptance specs of the release card `poc` (wave 4, row 3, `acc-poc-*.spec.ts`): the files of the
@@ -48,6 +48,17 @@ export function family(): Family {
   };
 }
 
+/** G14: «Рахунки» between «Файли» and «Перевірка»: the file's account is already chosen, «Далі» goes on (keyboard). */
+export async function passAccounts(page: Page): Promise<void> {
+  // Named by its target: «Файли» has «Далі: рахунки», and for a few ms after the address changes that page is still
+  // on screen. A negated check on a missing button passes at once, so the button must be seen and enabled first.
+  const go = page.getByRole("button", { name: /^Далі: перевірка/i });
+  await expect(go).toBeVisible({ timeout: 25_000 });
+  await expect(go).toBeEnabled({ timeout: 25_000 });
+  await go.focus();
+  await page.keyboard.press("Enter");
+}
+
 const next = (page: Page) =>
   page.getByRole("link", { name: "Далі" }).or(page.getByRole("button", { name: "Далі" }));
 
@@ -63,34 +74,52 @@ export async function upload(page: Page, name: string, file: Buffer, account?: s
   else await page.getByLabel(`Рахунок для файлу ${name}`).selectOption({ label: account });
   await expect(next(page).first()).toBeEnabled({ timeout: 25_000 });
   await next(page).first().click();
+  await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/accounts$/, { timeout: 25_000 });
+  await passAccounts(page);
   await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/review$/, { timeout: 25_000 });
-  await expect(page.getByText("Як ми прочитали")).toBeVisible({ timeout: 25_000 });
+  await questionsLoaded(page);
 }
 
-/** The review's way to «Результат»: rows the product cannot read are excluded, the balance question is answered. */
-export async function apply(page: Page): Promise<void> {
-  await expect(page.getByText(/^\d+ розібрано/)).toBeVisible({ timeout: 25_000 });
-  // The counter «відхилено» is there with the counters; rows rejected need a decision before «Застосувати».
-  const rejected = page
-    .getByRole("list", { name: "Рядки виписки" })
-    .getByRole("button", { name: /^Рядок \d+/ });
-  if (await page.getByText(/^[1-9]\d* відхилено/).isVisible()) {
-    await expect(rejected.first()).toBeVisible();
-    if ((await rejected.first().getAttribute("aria-expanded")) !== "true") await rejected.first().click();
-    await page.getByRole("button", { name: "Виключити" }).click();
-    await expect(page.getByText(/^[1-9]\d* виключено/)).toBeVisible();
+/** G16: the step «Перевірка» is loaded when its heading («N питань перед записом» or «Питань немає») shows. */
+export async function questionsLoaded(page: Page): Promise<void> {
+  await expect(page.getByRole("heading", { level: 2, name: /перед записом|Питань немає/ })).toBeVisible({
+    timeout: 25_000,
+  });
+}
+
+/** A choice card is a radio button: press it and wait until the answer is saved and the card is the chosen one. */
+async function choose(card: Locator): Promise<void> {
+  if ((await card.getAttribute("aria-checked")) === "true") return;
+  await card.click();
+  await expect(card).toHaveAttribute("aria-checked", "true", { timeout: 25_000 });
+}
+
+/**
+ * G16: answers every question the step «Перевірка» asks, each with the answer that lets the apply go on: rows the
+ * product cannot read are skipped, the balance question and the marks are confirmed.
+ */
+export async function answerQuestions(page: Page): Promise<void> {
+  await questionsLoaded(page);
+  const skip = page.getByRole("radio", { name: "Пропустити ці рядки" });
+  if (await skip.count()) await choose(skip.first());
+  for (const name of ["Застосувати й оновити залишок до виписки", "Підтвердити"]) {
+    const options = page.getByRole("radio", { name });
+    for (let i = 0; i < (await options.count()); i++) await choose(options.nth(i));
   }
-  const update = page.getByRole("button", { name: "Застосувати й оновити залишок до виписки" });
-  // Either the question about the balance comes first, or «Застосувати» (a link once enabled) is there at once.
-  const applyLink = page.getByRole("link", { name: "Застосувати", exact: true });
-  // A file with no balance column asks to confirm that the balance was not checked.
-  const unchecked = page
-    .getByRole("region", { name: "Залишок не перевірявся." })
-    .getByRole("button", { name: "Підтвердити" });
-  await expect(update.or(applyLink).or(unchecked)).toBeVisible();
-  if (await update.isVisible()) await update.click();
-  else if (await unchecked.isVisible()) await unchecked.click();
-  await applyLink.click();
+}
+
+/** The review's way to «Результат»: rows the product cannot read are skipped, the questions are answered. */
+export async function apply(page: Page): Promise<void> {
+  await answerQuestions(page);
+  const applyButton = page.getByRole("button", { name: "Застосувати", exact: true });
+  await expect(applyButton).toBeEnabled({ timeout: 25_000 });
+  await applyButton.click();
   await expect(page).toHaveURL(/#\/import\/[0-9a-f-]{36}\/result$/, { timeout: 25_000 });
-  await expect(page.getByRole("heading", { name: "Імпорт завершено" })).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByRole("heading", { name: "Записано · Ваші дані в Willowsum" })).toBeVisible({
+    timeout: 40_000,
+  });
+  // The heading is also the title of the «Завантажуємо результат…» view, which shows before the apply is even sent; a
+  // caller that navigates away then (reload) aborts the apply (CI run 49005160777: «Нічого ще не записано»). The
+  // counters are the finished view: wait for them, so the transactions exist.
+  await expect(page.getByRole("region", { name: /^Транзакцій записано: / })).toBeVisible({ timeout: 40_000 });
 }

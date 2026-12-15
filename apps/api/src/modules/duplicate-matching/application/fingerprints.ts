@@ -1,0 +1,17 @@
+import { createHash } from "node:crypto";
+import {
+  fingerprintRows as fingerprintRowsWith,
+  sheetFingerprint as sheetFingerprintWith,
+  type SheetRow,
+} from "../domain/index.ts";
+
+/** Lower-case hex SHA-256 of the UTF-8 text, by `node:crypto` (the domain holds no cryptography: ARC-01 FR 5, NFR-15 FR 24). */
+export const sha256Hex = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
+
+/** The fingerprint of the row's `occurrence`-th appearance (IMP-18@main-flows FR 1, FR 2). */
+export const sheetFingerprint = (row: SheetRow, occurrence: number): string =>
+  sheetFingerprintWith(row, occurrence, sha256Hex);
+
+/** The fingerprints of a table's rows in the order given. */
+export const fingerprintRows = (rows: readonly SheetRow[]): readonly string[] =>
+  fingerprintRowsWith(rows, sha256Hex);

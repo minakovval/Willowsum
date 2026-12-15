@@ -1,0 +1,198 @@
+import { expect, test } from "./fixtures.ts";
+import type { Page, Route } from "@playwright/test";
+
+/**
+ * G14 parts 1–2 (release-main-flows) in a real browser at 1280 px: the step «Рахунки» with six synthetic accounts and long
+ * names, and the same step when the server refuses «Створити рахунок» with 403 (IMP-08@main-flows FR 6, AC32; FR 8).
+ * Answered in the browser; the screenshots go to `WS_SHOT` (a folder) or `test-results/`.
+ */
+test.use({ viewport: { width: 1280, height: 800 } });
+
+const BATCH = "00000000-0000-4000-8000-0000000000b1";
+const F1 = "00000000-0000-4000-8000-0000000000f1";
+const F2 = "00000000-0000-4000-8000-0000000000f2";
+const LONG =
+  "Дуже довга назва рахунку з файлу синтетичної родини зі словом БезЖодногоПропускуІБезПробілівУНазві";
+
+const batch = {
+  id: BATCH,
+  name: null,
+  state: "parsed",
+  version: 3,
+  createdAt: "2026-11-02T09:00:00Z",
+  lastActionAt: "2026-11-02T09:14:00Z",
+  applying: false,
+  rollbackUntil: null,
+  files: { accepted: 1, rejected: 0 },
+  fileList: [],
+};
+const row = (key: string, name: string, count: number, currency = "UAH") => ({
+  parts: [{ fileId: F1, key }],
+  name,
+  source: "column",
+  currency,
+  period: { from: "2023-01-10", to: "2025-11-20" },
+  rowCount: count,
+  decision: null,
+  accountId: null,
+  into: null,
+  awaitsConfirmation: false,
+  balances: [],
+  suggestedBalance: null,
+  mergedRows: 0,
+  mergedFrom: [],
+  reissuedOf: [],
+  balanceMissing: false,
+});
+const statement = {
+  ...row("a6", "Картка Revolut", 40, "EUR"),
+  parts: [{ fileId: F2, key: null }],
+  source: "statement",
+};
+const rows = [
+  {
+    ...row("a0", LONG, 1420),
+    suggestedBalance: { amount: "1500.00", currency: "UAH", source: "statement", date: "2025-11-20" },
+  },
+  statement,
+  row("a1", "Revolut EUR", 790, "EUR"),
+  row("a2", "Готівка", 610),
+  row("a3", "Старий", 9),
+  row("a4", "ПриватБанк 2023", 8),
+  row("a5", "Дружина — картка", 3),
+];
+
+async function answer(
+  page: Page,
+  forbidCreate: boolean,
+  stepRows: unknown[] = rows,
+  accounts: unknown[] = [],
+) {
+  await page.route("**/v1/**", (route: Route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    const send = (status: number, body: unknown) =>
+      route.fulfill({
+        status,
+        contentType: status >= 400 ? "application/problem+json" : "application/json",
+        body: JSON.stringify(body),
+      });
+    if (path === `/v1/import/batches/${BATCH}/decisions` && route.request().method() === "POST")
+      return forbidCreate
+        ? send(403, {
+            type: "urn:willowsum:problem:forbidden",
+            title: "FORBIDDEN",
+            status: 403,
+            code: "FORBIDDEN",
+          })
+        : send(200, { version: 4 });
+    if (path === `/v1/import/batches/${BATCH}/accounts`) return send(200, { accounts: stepRows });
+    if (path === `/v1/import/batches/${BATCH}/parse`)
+      return send(200, {
+        files: [{ fileId: F2, detected: { bank: "Revolut", currency: "EUR", mask: "…5678" } }],
+      });
+    if (path === `/v1/import/batches/${BATCH}`) return send(200, batch);
+    if (path === "/v1/accounts") return send(200, { items: accounts, nextCursor: null });
+    if (path === "/v1/space")
+      return send(200, { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" });
+    return send(200, {});
+  });
+}
+
+const shot = (name: string) => `${process.env["WS_SHOT"] ?? "test-results"}/g14-${name}-1280.png`;
+const noSideways = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test("IMP-08@main-flows AC32: the step «Рахунки» lists seven accounts by transactions, each «Створити рахунок», long names wrap", async ({
+  page,
+}) => {
+  await answer(page, false);
+  await page.goto(`/#/import/${BATCH}/accounts`);
+  await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
+  await expect(page.getByText("Буде створено рахунків: 7 · без залишку: 6")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: /Що зробити з рахунком/ })).toHaveCount(7);
+  // AC30: the bank and the card of the statement, the balance of the first account from its file.
+  await expect(page.getByText("картка ··5678")).toBeVisible();
+  await expect(page.getByText(/З виписки, на/)).toBeVisible();
+  expect(await noSideways(page)).toBe(0);
+  await page.screenshot({ path: shot("accounts"), fullPage: true });
+});
+
+test("IMP-08@main-flows FR 8: a 403 on «Створити рахунок» says why and keeps «Далі» closed until every row has an answer", async ({
+  page,
+}) => {
+  await answer(page, true);
+  await page.goto(`/#/import/${BATCH}/accounts`);
+  await expect(page.getByText("Створити рахунок тут не можна")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Далі: / })).toHaveAttribute("aria-disabled", "true");
+  expect(await noSideways(page)).toBe(0);
+  await page.screenshot({ path: shot("accounts-forbidden"), fullPage: true });
+});
+
+test("IMP-02@main-flows AC1: «Wise» in EUR and PLN shows «EUR, PLN» with the wallets choice; AC3: «Revolut» in EUR with GBP rows shows «EUR + GBP» and «+ додати ще валюту»", async ({
+  page,
+}) => {
+  const REVOLUT = "00000000-0000-4000-8000-0000000000a1";
+  const LONGACC = "00000000-0000-4000-8000-0000000000a2";
+  await answer(
+    page,
+    false,
+    [
+      {
+        ...row("a0", "Wise " + LONG, 120, "EUR"),
+        currencies: ["EUR", "PLN"],
+        source: "statement",
+        parts: [{ fileId: F1, key: null }],
+      },
+      {
+        ...row("a1", "Revolut", 80, "EUR"),
+        currencies: ["EUR", "GBP"],
+        parts: [{ fileId: F2, key: null }],
+        decision: "existing",
+        accountId: REVOLUT,
+      },
+      {
+        ...row("a2", "Мій наявний " + LONG, 60, "EUR"),
+        currencies: ["EUR", "GBP", "PLN"],
+        parts: [{ fileId: F2, key: "a2" }],
+        decision: "existing",
+        accountId: LONGACC,
+      },
+    ],
+    [
+      {
+        id: LONGACC,
+        kind: "current",
+        name: "Мій наявний " + LONG,
+        status: "active",
+        number: null,
+        currencies: [{ currency: "EUR" }],
+      },
+      {
+        id: REVOLUT,
+        kind: "current",
+        name: "Revolut",
+        status: "active",
+        number: null,
+        currencies: [{ currency: "EUR" }],
+      },
+    ],
+  );
+  await page.goto(`/#/import/${BATCH}/accounts`);
+  await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
+  await expect(page.getByText(/виписка · EUR, PLN/)).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Один рахунок з гаманцями" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /Окремий рахунок на кожну валюту/ })).toBeDisabled();
+  await expect(page.getByText("EUR + GBP", { exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "+ додати ще валюту GBP" })).toHaveCount(2);
+  expect(await noSideways(page)).toBe(0);
+  await page.screenshot({ path: shot("currencies"), fullPage: true });
+  // IMP-02@main-flows AC3: the checkbox of a lacking currency of an existing account, unchecked then checked, long names.
+  const gbp = page.getByRole("checkbox", { name: "+ додати ще валюту GBP" }).first();
+  await expect(gbp).not.toBeChecked();
+  await page.screenshot({ path: shot("add-currency-unchecked"), fullPage: true });
+  await gbp.check();
+  await expect(gbp).toBeChecked();
+  expect(await noSideways(page)).toBe(0);
+  await page.screenshot({ path: shot("add-currency-checked"), fullPage: true });
+});

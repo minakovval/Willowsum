@@ -52,7 +52,19 @@ export function spokenDelta(locale: Locale, t: Translate, hidden: boolean, delta
  * of the row, abbreviated by `FitAmount` when it does not fit. It sits above the row's open area, so a hidden
  * amount can still be revealed (DS-18) while the rest of the area opens the record.
  */
-export function RowAmount({ amount, children }: { amount: RowMoney; children?: ReactNode }) {
+export function RowAmount({
+  amount,
+  secondary,
+  note,
+  children,
+}: {
+  amount: RowMoney;
+  /** FIN-03@PoC FR 13: the smaller line under the main amount — the amount in the record's own currency. */
+  secondary?: RowMoney | undefined;
+  /** A short grey line under the main amount instead of `secondary` («немає курсу»). */
+  note?: string | undefined;
+  children?: ReactNode;
+}) {
   const { locale } = useI18n();
   const { hidden } = useHideAmounts();
   const full = formatMoney(locale, amount.value, amount.currency);
@@ -69,6 +81,16 @@ export function RowAmount({ amount, children }: { amount: RowMoney; children?: R
         )}
         <FitAmount value={full} compact={compact} size="amount-s" />
       </span>
+      {secondary && !hidden ? (
+        <span className="ws-row-money-sub ws-muted ws-tabular" aria-hidden="true">
+          {keepNumbersTogether(formatMoney(locale, secondary.value, secondary.currency))}
+        </span>
+      ) : null}
+      {note ? (
+        <span className="ws-row-money-sub ws-muted" aria-hidden="true">
+          {note}
+        </span>
+      ) : null}
       {children}
     </span>
   );

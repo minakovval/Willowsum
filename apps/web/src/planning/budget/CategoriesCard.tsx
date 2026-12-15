@@ -15,6 +15,10 @@ import {
   UsageStatus,
   type CardFilterSection,
   type FilterChipItem,
+  Link,
+  SortHeader,
+  SortLiveRegion,
+  useSortAnnouncement,
 } from "@willowsum/ui";
 import { GroupMenu, RowMenu, useCategoryActions } from "./CategoryActions.tsx";
 import { UnbudgetedMark } from "./UnbudgetedMark.tsx";
@@ -61,14 +65,17 @@ const COLUMNS: readonly { key: SortKey; label: MessageKey }[] = [
   { key: "limit", label: "planning.budget.col.limit" },
   { key: "remaining", label: "planning.budget.col.remaining" },
 ];
-/** «грудня» — the month of a period in the form «з грудня» (genitive in Ukrainian, as the date «1 грудня» has it). */
 /** FR 7: the toast after a saved limit; `undo` puts the previous limit back with the budget's version at that time. */
 export interface LimitToast {
   readonly key: string;
   readonly text: string;
-  readonly undo: (version: number) => void;
+  /** Absent on an error toast: nothing to take back. */
+  readonly undo?: ((version: number) => void) | undefined;
+  /** `error` — the undo did not go through (CMP-20: an error stays until it is closed). */
+  readonly tone?: "error" | undefined;
 }
 
+/** «грудня» — the month of a period in the form «з грудня» (genitive in Ukrainian, as the date «1 грудня» has it). */
 function monthFrom(locale: string, period: string): string {
   const [year, month] = period.split("-").map(Number);
   const date = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, 1));
@@ -162,9 +169,20 @@ export function CategoriesCard({
           saved.previous === null
             ? removeLimit(api, version, saved.categoryId)
             : saveLimit(api, version, saved.categoryId, saved.previous).then((r) =>
-                r === "failed" ? { ok: false as const, kind: "failed" as const } : { ok: true as const },
+                r === "ok" ? { ok: true as const } : { ok: false as const, kind: "failed" as const },
               )
-        ).then(() => onChanged());
+        ).then((o) => {
+          onChanged();
+          // A failed undo or a conflict of versions (the budget changed in another window) is never silent.
+          if (!o.ok) {
+            toasts.current += 1;
+            onToast({
+              key: `${from}-${toasts.current}`,
+              text: t("planning.budget.cat.error"),
+              tone: "error",
+            });
+          }
+        });
       },
     });
   };
@@ -202,6 +220,7 @@ export function CategoriesCard({
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort | undefined>(undefined);
+  const { message: sortMessage, announce } = useSortAnnouncement();
   const money = (m: Money) => formatMoneyWhole(locale, m.amount, m.currency);
   const limited = useMemo(() => view.sections.flatMap((s) => s.rows), [view]);
   const all = useMemo(() => [...limited, ...view.outside], [limited, view]);
@@ -307,8 +326,6 @@ export function CategoriesCard({
     setSort((s) =>
       s?.key === key ? { key, direction: s.direction === "asc" ? "desc" : "asc" } : { key, direction: "asc" },
     );
-  const ariaSort = (key: SortKey) =>
-    sort?.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : undefined;
   const columns = plan ? COLUMNS.filter((c) => c.key === "category" || c.key === "limit") : COLUMNS;
   const cell = (row: Row, key: SortKey) => {
     if (key === "spent") return row.spent ? money(row.spent) : "";
@@ -415,25 +432,28 @@ export function CategoriesCard({
           ) : null}
         </dl>
       )}
+      {plan ? null : <SortLiveRegion message={sortMessage} />}
       <table className="bud-table">
         <thead>
           <tr>
-            {columns.map((c) => (
-              <th key={c.key} scope="col" aria-sort={ariaSort(c.key)}>
-                {plan ? (
-                  t(c.key === "limit" ? "planning.budget.col.plan" : c.label)
-                ) : (
-                  <button
-                    type="button"
-                    className="bud-sort"
-                    aria-label={t("planning.budget.sort.by", { column: t(c.label) })}
-                    onClick={() => sortBy(c.key)}
-                  >
-                    {t(c.label)}
-                  </button>
-                )}
-              </th>
-            ))}
+            {columns.map((c) =>
+              plan ? (
+                <th key={c.key} scope="col">
+                  {t(c.key === "limit" ? "planning.budget.col.plan" : c.label)}
+                </th>
+              ) : (
+                <SortHeader
+                  key={c.key}
+                  label={t(c.label)}
+                  title={t("planning.budget.sort.by", { column: t(c.label) })}
+                  direction={sort?.key === c.key ? sort.direction : undefined}
+                  onSort={(next) => {
+                    sortBy(c.key);
+                    announce(t(c.label), next);
+                  }}
+                />
+              ),
+            )}
             <th scope="col">
               <span className="ws-visually-hidden">{t("categories.more")}</span>
             </th>
@@ -569,8 +589,7 @@ export function CategoriesCard({
       {plan || (active === 0 && needle === "") ? null : (
         <p className="bud-foot">
           <span className="bud-note">{shownText(t, locale, shown, all.length)}</span>
-          <button
-            type="button"
+          <Link
             className="ws-card-filter-reset"
             onClick={() => {
               reset();
@@ -578,7 +597,7 @@ export function CategoriesCard({
             }}
           >
             {t("planning.budget.resetFilters")}
-          </button>
+          </Link>
         </p>
       )}
       {actions.dialogs}

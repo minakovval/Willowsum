@@ -70,7 +70,7 @@ function formatter(currency: string | null, printed: readonly string[]): (d: Dec
   const scale =
     currency !== null && isCurrencyCode(currency)
       ? currencyInfo(currency).minorUnits
-      : Math.max(0, ...printed.map(scaleOf));
+      : printed.reduce((widest, text) => Math.max(widest, scaleOf(text)), 0);
   return (d) => (d.isZero() ? zero : d).toFixed(Math.max(scale, d.decimalPlaces()));
 }
 

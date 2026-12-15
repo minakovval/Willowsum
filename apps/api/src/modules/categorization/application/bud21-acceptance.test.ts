@@ -62,6 +62,7 @@ function stored(
     rows: [1, 2, 3],
     mcc: null,
     exceptions: [],
+    totals: [],
     ...over,
   } satisfies StoredSuggestion;
 }

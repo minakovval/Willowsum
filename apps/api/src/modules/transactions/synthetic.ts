@@ -139,7 +139,7 @@ export const synthetic = [
           household_id: household.id,
           import_batch_id: key(household.id, "batch", 200 + i),
           mode: i % 2 === 0 ? "keep-changed" : "all",
-          counts: JSON.stringify({ rolledBack: 2, kept: 1, transfers: 0, restored: 0 }),
+          counts: JSON.stringify({ rolledBack: 2, kept: 1, transfers: 0, restored: 0, pairs: 0 }),
           kept: `{${key(household.id, "transaction", 1)}}`,
           rolled_back_by: key(household.id, "account", 0),
           rolled_back_at: "2026-10-16T10:00:00Z",
@@ -189,6 +189,29 @@ export const synthetic = [
           key(household.id, "transaction", 2),
         ].sort();
         yield { household_id: household.id, first_id: first!, second_id: second! };
+      }
+    },
+  }),
+  defineSyntheticTable({
+    table: "transactions.doubtful_pairs",
+    perHousehold: 1,
+    // IMP-04 FR 7 (G5 part 3): a doubtful pair of transactions 1 and 2 (amounts differ by 1,00), written by a batch;
+    // another would point at rows not loaded.
+    maxPerHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++) {
+        const [first, second] = [
+          key(household.id, "transaction", 1),
+          key(household.id, "transaction", 2),
+        ].sort();
+        yield {
+          household_id: household.id,
+          first_id: first!,
+          second_id: second!,
+          reason: "amount",
+          amount_difference: "1.000000000000000000",
+          import_batch_id: key(household.id, "batch", 300 + i),
+        };
       }
     },
   }),

@@ -54,6 +54,20 @@ export {
   type StoredRule,
 } from "./rules.ts";
 export {
+  addValuesToRule,
+  affectedCounts,
+  dismissGroup,
+  groupId,
+  listMergeGroups,
+  mergeRules,
+  offerFor,
+  undoMerge,
+  type ListedGroup,
+  type MergePort,
+  type MergeRecord,
+  type MergeTx,
+} from "./rule-merge.ts";
+export {
   categorySuggestions,
   type CategorySuggestions,
   type Suggestion,
@@ -88,6 +102,7 @@ export {
   failIfStalled,
   runStalled,
   forgetGoneBatches,
+  merchantsOfRows,
   startDerivation,
   withTransferCategory,
   type DerivationDeps,
@@ -101,6 +116,18 @@ export {
   type StoredSuggestion,
 } from "./derivations.ts";
 export { rejectionKey } from "./derivations.ts";
+export {
+  SPACE_HISTORY_PAGE,
+  spaceLearningRows,
+  withSpaceLearningSet,
+  type SpaceHistoryPorts,
+} from "./space-history.ts";
+export {
+  undoAcceptance,
+  type AcceptanceRow,
+  type AcceptancesTx,
+  type AcceptanceUndoResult,
+} from "./acceptance-undo.ts";
 export {
   acceptancePlan,
   acceptedRules,
@@ -136,3 +163,13 @@ export {
   type ReviewRuleTx,
   type UndoReviewRuleResult,
 } from "./review-rule.ts";
+export {
+  answerUnsureQuestion,
+  createLearningMemo,
+  unsureQuestion,
+  type AnswerResult,
+  type LearningMemo,
+  type ReviewQueueState,
+  type UnsureQuestion,
+  type UnsureQuestionPorts,
+} from "./unsure-question.ts";

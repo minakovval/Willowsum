@@ -44,6 +44,24 @@ export const PARSE_FILES_PER_HOUR = 200;
  * its reader is a later part; `FILE_MISSING`: the original is gone.
  */
 export const PARSE_REFUSALS = {
+  // IMP-19@main-flows FR 2, FR 3: the background parse's own ceilings (file-parsers' `PARSE_LIMITS`, 10 min and 2 GiB),
+  // not the upload inspection's 60 s / 512 MiB that file-storage's PARSE_TIMEOUT / PARSE_MEMORY name.
+  BACKGROUND_PARSE_TIMEOUT: {
+    status: 422,
+    ceiling: { name: "parseSeconds", limit: 600 },
+    message: {
+      uk: "Розбір триває занадто довго (понад 10 хв). Розділіть файл, наприклад за періодом, і завантажте частини.",
+      en: "Parsing takes too long (over 10 min). Split the file, for example by period, and upload the parts.",
+    },
+  },
+  BACKGROUND_PARSE_MEMORY: {
+    status: 422,
+    ceiling: { name: "parseMemoryMb", limit: 2048 },
+    message: {
+      uk: "Розбір файлу потребує понад 2 ГБ пам'яті. Розділіть файл, наприклад за періодом, і завантажте частини.",
+      en: "Parsing the file needs over 2 GB of memory. Split the file, for example by period, and upload the parts.",
+    },
+  },
   ACCOUNT_BINDING: {
     status: 422,
     message: {
@@ -81,8 +99,30 @@ export const PARSE_REFUSALS = {
       en: "Reading the file stopped: its progress did not change for 5 minutes. Read it again or delete the file.",
     },
   },
+  // IMP-15@main-flows FR 4: a file with more accounts than the batch carries is refused, never cut to the first ones.
+  TOO_MANY_ACCOUNTS: {
+    status: 422,
+    message: {
+      uk: "У файлі понад 200 рахунків — це забагато для одного імпорту. Розділіть файл і завантажте частинами.",
+      en: "The file has more than 200 accounts, too many for one import. Split the file and upload the parts.",
+    },
+  },
 } as const;
 export type ParseRefusalCode = keyof typeof PARSE_REFUSALS;
+
+/** Accounts one file may have (IMP-15@main-flows FR 4): more is refused as `TOO_MANY_ACCOUNTS`. */
+export const MAX_FILE_ACCOUNTS = 200;
+
+/** Thrown at the worker boundary when a file reports more than {@link MAX_FILE_ACCOUNTS} accounts. */
+export class TooManyFileAccounts extends Error {
+  readonly code = "TOO_MANY_ACCOUNTS";
+  readonly count: number;
+  constructor(count: number) {
+    super(`A file has ${count} accounts, at most ${MAX_FILE_ACCOUNTS}`);
+    this.name = "TooManyFileAccounts";
+    this.count = count;
+  }
+}
 
 /**
  * BUD-21@PoC FR 2, IMP-08@PoC FR 17 (wave 2 row 243): the statements' batches a file may leave for a history batch of

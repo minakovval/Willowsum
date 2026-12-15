@@ -26,6 +26,7 @@ import { unmergeDuplicate } from "../src/modules/transactions/application/index.
 import { transactionsTx } from "../src/modules/transactions/adapters/index.ts";
 import { transactionAudit } from "../src/modules/transactions/adapters/http/services.ts";
 import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
+import { createBatchBeside } from "./legacy-batches.ts";
 import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
@@ -113,7 +114,9 @@ function statement(date: string, amount: string, description: string): Buffer {
 }
 
 async function batchWith(space: Space, parts: readonly { name: string; bytes: Buffer }[]) {
-  const created = await call(space, "POST", "/v1/import/batches", {});
+  const created = await createBatchBeside(db.owner, space, () =>
+    call(space, "POST", "/v1/import/batches", {}),
+  );
   expect(created.statusCode, created.body).toBe(201);
   const batchId = created.json().id as string;
   const boundary = `ws-${randomUUID()}`;
@@ -765,7 +768,7 @@ describe("IMP-01@PoC FR 16, IMP-04@PoC FR 6 (security review of #1143): a row «
     return done;
   }
 
-  it("IMP-01@PoC v2 FR 16: the «в обробці» row is no longer «в обробці» between the plan and the write — no reversal; the row is counted unlinked and the posted one stays in the balance", async () => {
+  it("IMP-01@PoC FR 16: the «в обробці» row is no longer «в обробці» between the plan and the write — no reversal; the row is counted unlinked and the posted one stays in the balance", async () => {
     const space = await newSpace();
     const { held } = await firstApplied(space);
     const second = await parsedBatch(space, "kviten.csv", withStatus("08.04.2026", "-30.00", "Невдала"));
@@ -779,7 +782,7 @@ describe("IMP-01@PoC FR 16, IMP-04@PoC FR 6 (security review of #1143): a row «
     expect(await liveEntries(space.householdId, held.id)).toBe(1);
   });
 
-  it("IMP-01@PoC v2 FR 16: the amount of the «в обробці» row changes between the plan and the write — no reversal of a row that is not the one compared", async () => {
+  it("IMP-01@PoC FR 16: the amount of the «в обробці» row changes between the plan and the write — no reversal of a row that is not the one compared", async () => {
     const space = await newSpace();
     const { held } = await firstApplied(space);
     const second = await parsedBatch(space, "kviten.csv", withStatus("08.04.2026", "-30.00", "Невдала"));

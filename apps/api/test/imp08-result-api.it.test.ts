@@ -424,7 +424,7 @@ describe("IMP-08@PoC FR 11: a batch rolled back or still being applied (#673)", 
       // #674: the counts that are current for the batch — its rollback's, the same as the rollback's response.
       rollback: {
         mode: "keep-changed",
-        counts: { rolledBack: 3, kept: 0, transfers: 0, restored: 0 },
+        counts: { rolledBack: 3, kept: 0, transfers: 0, restored: 0, pairs: 0 },
         kept: [],
         rolledBackAt: rolled.json().rollback.rolledBackAt,
         // #976: the hand-offs of the reversals are queued; until the worker has run them the batch is «відкочується».
@@ -444,7 +444,7 @@ describe("IMP-08@PoC FR 11: a batch rolled back or still being applied (#673)", 
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json().rollback).toEqual({
       mode: "all",
-      counts: { rolledBack: 3, kept: 0, transfers: 0, restored: 0 },
+      counts: { rolledBack: 3, kept: 0, transfers: 0, restored: 0, pairs: 0 },
       kept: [],
       rolledBackAt: rolled.json().rollback.rolledBackAt,
       reversalsPending: 3,

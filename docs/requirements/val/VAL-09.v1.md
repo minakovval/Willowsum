@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: VAL-09@MVP
-- Залежить від: AST-01@v1, AST-11@MVP, VAL-01@MVP, VAL-02@MVP, VAL-03@v1, VAL-04@MVP, VAL-07@MVP, VAL-08@v1, WGT-00@v1
+- Залежить від: AST-01@v1-mobile, AST-11@MVP, VAL-01@MVP, VAL-02@MVP, VAL-03@v1, VAL-04@MVP, VAL-07@MVP, VAL-08@v1, WGT-00@v1
 - Дизайн: S-040, S-041
 - Спільні правила: П-5, П-6, П-10, П-14, NFR-01
 - Сценарії: UC-VAL-25, UC-VAL-29, UC-VAL-30, UC-VAL-31, UC-VAL-32, UC-VAL-33

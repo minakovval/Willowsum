@@ -43,6 +43,13 @@ export interface TransactionRowProps extends RowOpen {
   category?: TransactionCategory | null | undefined;
   /** A decimal string with its sign: spending «-42.90» (shown with a real minus), income «2400.00» (no sign). */
   amount: RowMoney;
+  /**
+   * FIN-03@PoC FR 13 (E-2): the amount in the record's own currency, shown smaller under `amount` when `amount` is
+   * the converted one (the space currency). Nothing: one line.
+   */
+  secondaryAmount?: RowMoney | undefined;
+  /** FIN-03@PoC FR 13: no rate on the date — `amount` is in the record's currency and «немає курсу» stands under it. */
+  noRate?: boolean | undefined;
   /** Needs review: a 6 px left stripe, the «! Перевірити» badge instead of the category, «Підтвердити» and «Змінити категорію». */
   review?: boolean | undefined;
   /** The bank authorised but did not post the operation; the amount may change. */
@@ -73,6 +80,11 @@ export interface TransactionRowProps extends RowOpen {
   withAsset?: boolean | undefined;
   account?: string | undefined;
   time?: string | undefined;
+  /**
+   * FIN-03@PoC FR 13 (E-4, remark 29): the compact table beside the open detail panel — the name with «date · account»
+   * under it; the columns «Рахунок» and «Дата і час» are left out (`useTransactionTableColumns({ compact })`).
+   */
+  compact?: boolean | undefined;
   /** The table's selection checkbox. */
   selected?: boolean | undefined;
   onSelectedChange?: ((selected: boolean) => void) | undefined;
@@ -153,6 +165,9 @@ function transactionName(
     | "date"
     | "category"
     | "amount"
+    | "secondaryAmount"
+    | "noRate"
+    | "transfer"
     | "review"
     | "type"
     | "tags"
@@ -171,8 +186,11 @@ function transactionName(
     p.table && p.withAsset && p.asset,
     p.table && p.account,
     spokenRowAmount(locale, t, hidden, p.amount),
-    // A transfer is already named by its mark beside the merchant.
-    p.type && p.type !== "transfer" && t(TYPE_TEXT[p.type]),
+    p.secondaryAmount &&
+      t("transactionRow.ownCurrency", { amount: spokenRowAmount(locale, t, hidden, p.secondaryAmount) }),
+    p.noRate && t("transactionRow.noRate"),
+    // A transfer marked beside the merchant is already named by its mark.
+    p.type && !(p.type === "transfer" && p.transfer) && t(TYPE_TEXT[p.type]),
     p.review && t("transactionRow.needsReview"),
     ...marks.map((m) => m.text),
     tagList && t("transactionRow.tags", { tags: tagList.join(", ") }),
@@ -248,6 +266,8 @@ export function TransactionRow({
   date,
   category,
   amount,
+  secondaryAmount,
+  noRate = false,
   review = false,
   pending = false,
   possibleDuplicate = false,
@@ -300,6 +320,9 @@ export function TransactionRow({
     date,
     category,
     amount,
+    secondaryAmount,
+    noRate,
+    transfer,
     review,
     type,
     tags,
@@ -385,7 +408,13 @@ export function TransactionRow({
         <span className="ws-tx-cell ws-tx-cell-text">{account ?? "—"}</span>
         <TransactionWhen date={date} time={time} className="ws-tx-cell" />
         <TypeCell type={type} />
-        <RowAmount amount={amount}>{type && <TypeTag type={type} card />}</RowAmount>
+        <RowAmount
+          amount={amount}
+          secondary={secondaryAmount}
+          note={noRate ? t("transactionRow.noRate") : undefined}
+        >
+          {type && <TypeTag type={type} card />}
+        </RowAmount>
       </div>
     );
 
@@ -414,7 +443,13 @@ export function TransactionRow({
           )}
         </span>
       )}
-      <RowAmount amount={amount}>{typeTag}</RowAmount>
+      <RowAmount
+        amount={amount}
+        secondary={secondaryAmount}
+        note={noRate ? t("transactionRow.noRate") : undefined}
+      >
+        {typeTag}
+      </RowAmount>
     </div>
   );
 }
@@ -544,6 +579,7 @@ export function ReviewAnnouncement({ remaining }: { remaining: number | null }) 
   );
 }
 
+const COMPACT_HIDDEN: ReadonlySet<TransactionColumn> = new Set(["asset", "account", "when"]);
 const TABLE_COLUMNS: readonly TransactionColumn[] = [
   "merchant",
   "category",
@@ -566,6 +602,15 @@ const TABLE_WIDTH: Record<"withAsset" | "noAsset", Partial<Record<TransactionCol
   },
   noAsset: { merchant: "26%", category: "17%", account: "13%", when: "15%", type: "11%", amount: "18%" },
 };
+/**
+ * The compact table beside the detail panel (FIN-03 FR 37): «Отримувач / платник» has no width of the schema and takes
+ * what is left after the fixed selection column and these shares; the other columns do not stretch.
+ */
+const COMPACT_WIDTH: Partial<Record<TransactionColumn, string>> = {
+  category: "24%",
+  type: "16%",
+  amount: "20%",
+};
 
 /**
  * The columns of the transactions list drawn by the shared CMP-26 Table (DAT-01@PoC FR 1): «Контрагент», «Категорія»,
@@ -575,23 +620,27 @@ const TABLE_WIDTH: Record<"withAsset" | "noAsset", Partial<Record<TransactionCol
 export function useTransactionTableColumns({
   withAsset = true,
   sortable = [],
+  compact = false,
 }: {
   withAsset?: boolean;
   sortable?: readonly TransactionColumn[];
+  compact?: boolean | undefined;
 } = {}): TableColumn[] {
   const { t } = useI18n();
-  const widths = TABLE_WIDTH[withAsset ? "withAsset" : "noAsset"];
-  return TABLE_COLUMNS.filter((c) => withAsset || c !== "asset").map((c) => {
-    const column: TableColumn = { key: c, label: t(COLUMN_LABEL[c]) };
-    const width = widths[c];
-    if (width) column.width = width;
-    if (c === "amount") column.type = "amount";
-    if (c !== "type" && sortable.includes(c)) {
-      column.sortable = true;
-      column.sortTitle = t(SORT_TITLE[c]);
-    }
-    return column;
-  });
+  const widths = compact ? COMPACT_WIDTH : TABLE_WIDTH[withAsset ? "withAsset" : "noAsset"];
+  return TABLE_COLUMNS.filter((c) => (withAsset || c !== "asset") && !(compact && COMPACT_HIDDEN.has(c))).map(
+    (c) => {
+      const column: TableColumn = { key: c, label: t(COLUMN_LABEL[c]) };
+      const width = widths[c];
+      if (width) column.width = width;
+      if (c === "amount") column.type = "amount";
+      if (c !== "type" && sortable.includes(c)) {
+        column.sortable = true;
+        column.sortTitle = t(SORT_TITLE[c]);
+      }
+      return column;
+    },
+  );
 }
 
 /** The merchant cell: the initials tile and the link that opens the record, named by everything the row shows. */
@@ -625,9 +674,28 @@ function TransactionWho(props: TransactionRowProps) {
             note={props.note ?? false}
             marks={marks}
           />
+          {props.compact ? (
+            <span className="ws-muted ws-tx-sub">
+              {[formatDate(locale, props.date), props.account].filter(Boolean).join(" · ")}
+            </span>
+          ) : null}
         </span>
       </RowOpenArea>
     </span>
+  );
+}
+
+/** The amount cell: the main amount, under it the smaller own-currency amount or «немає курсу», the card copy of the type. */
+function TransactionAmount(props: TransactionRowProps) {
+  const { t } = useI18n();
+  return (
+    <RowAmount
+      amount={props.amount}
+      secondary={props.secondaryAmount}
+      note={props.noRate ? t("transactionRow.noRate") : undefined}
+    >
+      {props.type && <TypeTag type={props.type} card />}
+    </RowAmount>
   );
 }
 
@@ -669,6 +737,6 @@ export function transactionTableCells(props: TransactionRowProps): Record<Transa
     account: props.account ?? "—",
     when: <TransactionWhen date={props.date} time={props.time} />,
     type: <TypeCell type={props.type} />,
-    amount: <RowAmount amount={props.amount}>{props.type && <TypeTag type={props.type} card />}</RowAmount>,
+    amount: <TransactionAmount {...props} />,
   };
 }

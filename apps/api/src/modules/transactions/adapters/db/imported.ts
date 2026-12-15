@@ -46,6 +46,15 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
         );
       await q.query(`SELECT set_config('lock_timeout', $1, true)`, [rows[0]!.before]);
     },
+    lockFingerprints: (householdId) => tx.lockFingerprints(householdId),
+    async fingerprintHolder(householdId, fingerprint) {
+      const { rows } = await q.query<{ id: string; import_batch_id: string | null }>(
+        `SELECT id, import_batch_id FROM transactions WHERE household_id = $1 AND sheet_fingerprint = $2
+            AND rolled_back_at IS NULL ORDER BY id LIMIT 1`,
+        [householdId, fingerprint],
+      );
+      return rows[0] ? { id: rows[0].id, batchId: rows[0].import_batch_id } : null;
+    },
     async written(householdId, batchId) {
       const { rows } = await q.query<{ counts: ImportCounts }>(
         `SELECT counts FROM import_writes WHERE household_id = $1 AND import_batch_id = $2`,
@@ -89,6 +98,26 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
       publishEvent({ ...q, householdId }, transactionImportMerged, merge).then(() => undefined),
     update: (householdId, row) => tx.update(householdId, row),
     duplicatesOf: (householdId, id) => tx.duplicatesOf(householdId, id),
+    async insertDoubtful(householdId, pair) {
+      const first = pair.newId < pair.otherId ? pair.newId : pair.otherId;
+      const second = pair.newId < pair.otherId ? pair.otherId : pair.newId;
+      // Only another shown transaction of the account that is no side of a merge or a rolled-back batch; the two rows are
+      // read here, so the difference is exact decimals of the stored amounts.
+      const { rowCount } = await q.query(
+        `INSERT INTO doubtful_pairs (household_id, first_id, second_id, reason, amount_difference, import_batch_id)
+         SELECT $1::uuid, $2::uuid, $3::uuid, $4::text, CASE WHEN $4::text = 'amount' THEN s.amount - f.amount END, $7::uuid
+           FROM transactions f
+           JOIN transactions s ON s.household_id = f.household_id AND s.id = $3::uuid
+          WHERE f.household_id = $1 AND f.id = $2::uuid
+            AND f.account_id = $5::uuid AND s.account_id = $5::uuid AND f.currency = s.currency AND $6::uuid IN (f.id, s.id)
+            AND EXISTS (SELECT 1 FROM transactions o
+                         WHERE o.household_id = $1 AND o.id = $8::uuid AND NOT o.hidden AND o.merged_into IS NULL
+                           AND o.rolled_back_at IS NULL)
+         ON CONFLICT DO NOTHING`,
+        [householdId, first, second, pair.reason, pair.accountId, pair.newId, pair.batchId, pair.otherId],
+      );
+      return (rowCount ?? 0) > 0;
+    },
     async insertImported(householdId, t) {
       const { rows } = await q.query<{ id: string }>(
         `INSERT INTO transactions (household_id, id, account_id, subaccount_id, amount, currency, occurred_on,
@@ -96,9 +125,9 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
                                    import_file_id, import_row, bank_description, balance_after, note, tag_ids,
                                    one_off, original_amount, original_currency, exchange_rate, value_date,
                                    bank_reference, bank_fee, bank_fee_currency, bank_category, mcc, split_mode,
-                                   split_needs_review, hidden, bank_status, manual_fields)
+                                   split_needs_review, hidden, bank_status, manual_fields, sheet_fingerprint, table_transfer, bank_date)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::uuid[],
-                 $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35::text[])
+                 $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35::text[], $36, $37, $7)
          ON CONFLICT (household_id, import_batch_id, import_file_id, import_row) WHERE import_file_id IS NOT NULL
          DO NOTHING RETURNING id`,
         [
@@ -143,6 +172,10 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
           t.bankStatus ?? null,
           // NFR-05@PoC v2 FR 7: what the person changed on the row it replaces or the manual one merged into it.
           [...(t.manualFields ?? [])],
+          // NFR-05@main-flows FR 1 (0024_sheet_fingerprint.sql).
+          t.sheetFingerprint,
+          // IMP-03@main-flows FR 1–3 (0026_table_transfer.sql).
+          t.tableTransfer,
         ],
       );
       // BUD-12 FR 14 (0023_merchant.sql): the merchant is determined at import, from the texts the row was written with.
@@ -179,7 +212,7 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
       );
     },
     enqueueHandOff: (householdId, handOff) => tx.enqueueHandOff(householdId, handOff),
-    publishCreated: (householdId, id) => tx.publishCreated(householdId, id),
+    publishCreated: (householdId, id, fileCategoryId) => tx.publishCreated(householdId, id, fileCategoryId),
     candidates: { page: (householdId, query) => importCandidates(q, householdId, query) },
   };
 }
@@ -200,7 +233,8 @@ const rollbackRecord = (r: RollbackRecordRow) => ({
   mode: r.mode,
   rolledBackBy: r.rolled_back_by,
   rolledBackAt: r.rolled_back_at,
-  counts: r.counts,
+  // Records written before IMP-16@main-flows FR 6 have no `pairs`.
+  counts: { ...r.counts, pairs: r.counts.pairs ?? 0 },
   kept: r.kept,
 });
 
@@ -286,12 +320,12 @@ export function importRollbackTx(q: HouseholdQueryRunner): ImportRollbackTx {
       return rows.map(rollbackRecord);
     },
     async batchRows(householdId, batchId) {
-      const { rows } = await q.query<{ id: string; account_id: string }>(
-        `SELECT id, account_id FROM transactions
+      const { rows } = await q.query<{ id: string; account_id: string; merged_into: string | null }>(
+        `SELECT id, account_id, merged_into FROM transactions
           WHERE household_id = $1 AND import_batch_id = $2 AND import_file_id IS NOT NULL`,
         [householdId, batchId],
       );
-      return rows.map((r) => ({ id: r.id, accountId: r.account_id }));
+      return rows.map((r) => ({ id: r.id, accountId: r.account_id, mergedInto: r.merged_into }));
     },
     async mergedInto(householdId, ids) {
       if (ids.length === 0) return [];

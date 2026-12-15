@@ -20,12 +20,25 @@ export interface DuplicateSide {
   /** Signed, in the account's currency. */
   readonly amount: Money;
   readonly date: string;
+  /** FIN-03@main-flows FR 5: the record's text for the list of pairs; matching never reads it. */
+  readonly counterparty?: string | null;
+  readonly description?: string | null;
 }
 
 export interface DuplicatePair {
   /** The earlier of the two (then the smaller id). */
   readonly first: DuplicateSide;
   readonly second: DuplicateSide;
+  /**
+   * IMP-04@main-flows AC12: an import stored this pair as doubtful (a date beyond ±3 days, another amount, a refund, a
+   * transfer, several candidates) — it is open though it is not a possible duplicate by the rule below. Absent — found
+   * by the rule.
+   */
+  readonly doubt?: {
+    readonly reason: "date" | "amount" | "ambiguous" | "refund" | "transfer";
+    /** `amount`: the second's amount minus the first's. */
+    readonly amountDifference?: Money;
+  };
 }
 
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;

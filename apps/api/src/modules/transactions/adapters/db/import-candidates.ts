@@ -5,7 +5,8 @@ import type { ModuleQueryRunner } from "../../../../platform/db/module-db.ts";
  * What module duplicate-matching reads to plan an import batch (IMP-04@PoC FR 1–6; wave 2 row 43): the transactions of
  * one account dated in [from, to], hidden ones too (a hidden imported one is still in the balance), never a merged
  * manual duplicate (it is the same operation as the one it is merged into — a manual one merged into the bank's row on
- * apply, IMP-04 FR 5, too); a merged imported one is read (`merged`): a replaced pending one (IMP-04 FR 6) is still the
+ * apply, IMP-04 FR 5, too); dated by the bank's date (`bank_date`, 0027; a transaction without one, at `occurred_on`), so a date the
+ * person changed does not hide the row from the key (IMP-04 AC2); a merged imported one is read (`merged`): a replaced pending one (IMP-04 FR 6) is still the
  * key match of the same row in a later statement. A transaction rolled back with its batch (IMP-16 FR 2) is never read. One page in the order of (date, id) after a cursor,
  * on the index `transactions_by_account`. Read only; the rule of duplicate-matching decides.
  */
@@ -14,6 +15,7 @@ export interface ImportCandidate {
   readonly accountId: string;
   /** Signed, in the transaction's currency. */
   readonly amount: Money;
+  /** The bank's date of an imported one (`bank_date`, 0027), else the date shown. */
   readonly date: string;
   /** The bank's text of an imported one (kept apart from the user's edits, #637), else the description. */
   readonly description: string | null;
@@ -32,6 +34,12 @@ export interface ImportCandidate {
   readonly merged: boolean;
   /** IMP-01 FR 16 (0022_bank_status.sql): the bank's status it was written with; absent — none. */
   readonly bankStatus?: "processing" | "failed";
+  /** IMP-18@main-flows FR 1 (0024): the fingerprint of the table row it came from; null — no table source. */
+  readonly sheetFingerprint: string | null;
+  /** IMP-04@main-flows FR 6: an imported one with a statement source (a statement row, or a table row merged with one). */
+  readonly statementSource: boolean;
+  /** Fields changed by hand (`manual_fields`, 0021), as the column names them. */
+  readonly manualFields: readonly string[];
 }
 
 export interface ImportCandidatesQuery {
@@ -59,20 +67,27 @@ interface Row {
   matched: boolean;
   merged: boolean;
   bank_status: "processing" | "failed" | null;
+  sheet_fingerprint: string | null;
+  statement_source: boolean;
+  manual_fields: string[];
 }
 
 /** The statement of one page (exported for the test of its plan on the index). */
-export const IMPORT_CANDIDATES_SQL = `SELECT t.id, t.account_id, t.amount::text AS amount, t.currency, t.occurred_on::text AS occurred_on,
+export const IMPORT_CANDIDATES_SQL = `SELECT t.id, t.account_id, t.amount::text AS amount, t.currency, COALESCE(t.bank_date, t.occurred_on)::text AS occurred_on,
           COALESCE(t.bank_description, t.description) AS description, t.balance_after::text AS balance_after,
-          t.status, t.source, t.import_batch_id, t.hidden, t.bank_status,
+          t.status, t.source, t.import_batch_id, t.hidden, t.bank_status, t.sheet_fingerprint, t.manual_fields,
+          (t.source = 'imported' AND (t.sheet_fingerprint IS NULL OR t.bank_reference IS NOT NULL
+             OR EXISTS (SELECT 1 FROM transactions twin
+                         WHERE twin.household_id = t.household_id AND twin.merged_into = t.id
+                           AND twin.sheet_fingerprint = t.sheet_fingerprint))) AS statement_source,
           t.transfer_id IS NOT NULL AS transfer, t.merged_into IS NOT NULL AS merged,
           EXISTS (SELECT 1 FROM transactions m
                    WHERE m.household_id = t.household_id AND m.merged_into = t.id) AS matched
      FROM transactions t
-    WHERE t.household_id = $1 AND t.account_id = $2 AND t.occurred_on BETWEEN $3::date AND $4::date
+    WHERE t.household_id = $1 AND t.account_id = $2 AND COALESCE(t.bank_date, t.occurred_on) BETWEEN $3::date AND $4::date
       AND (t.merged_into IS NULL OR t.source = 'imported') AND t.rolled_back_at IS NULL
-      AND ($5::date IS NULL OR (t.occurred_on, t.id) > ($5::date, $6::uuid))
-    ORDER BY t.occurred_on, t.id
+      AND ($5::date IS NULL OR (COALESCE(t.bank_date, t.occurred_on), t.id) > ($5::date, $6::uuid))
+    ORDER BY COALESCE(t.bank_date, t.occurred_on), t.id
     LIMIT $7`;
 
 export const importCandidatesParams = (householdId: string, query: ImportCandidatesQuery): unknown[] => [
@@ -106,5 +121,8 @@ export async function importCandidates(
     matched: r.matched,
     merged: r.merged,
     ...(r.bank_status ? { bankStatus: r.bank_status } : {}),
+    sheetFingerprint: r.sheet_fingerprint,
+    statementSource: r.statement_source,
+    manualFields: r.manual_fields,
   }));
 }

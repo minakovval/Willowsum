@@ -584,3 +584,68 @@ describe('the page refreshes itself (owner, 2026-12-11: «щоб вони не �
     assert.equal(w.sessionStorage.getItem('willowsum-dash-scroll'), null);
   });
 });
+
+describe('dashboard audit (owner, 2026-12-12)', () => {
+  const S = structuredClone(STATE);
+  const [poc, acc] = S.releases;
+  // a release whose waves are planned but not started (cloud after #1580) broke the whole list, and every section after it
+  acc.phases.dev.status = 'planned';
+  Object.assign(acc.est, { plan: 73, planLeft: 25, planUsd: 180 });
+  Object.assign(poc.phases.dev, { rows: 58, rowsClosed: 56 });
+  S.limit.forecast = S.limit.forecast.filter((f) => f.key !== 'poc');
+  it('a release with planned waves renders, and the sections after it too', async () => {
+    const w = await open({ state: S });
+    const rel = doc(w).getElementById('rel');
+    assert.equal(rel.querySelectorAll(':scope > li').length, S.releases.length);
+    assert.match(rel.textContent, /Розробка заплановано/u);
+    assert.doesNotMatch(doc(w).getElementById('load')?.textContent ?? '', /немає даних/u);
+  });
+  it('a release with wave rows shows their SP; the PoC in closing says «закриття», not «у роботі»', async () => {
+    const w = await open({ state: S });
+    const li = [...doc(w).querySelectorAll('#rel > li')];
+    assert.match(li[1].querySelector('.meta').textContent, /^73 SP за планом · ≈\$180/u);
+    assert.match(li[0].querySelector('.when').textContent, /^закриття.*злито 56 з 58 рядків/u);
+  });
+  it('the runway names the releases of its rows; the pace says its parts are SP', async () => {
+    const w = await open({ state: S });
+    assert.match(doc(w).getElementById('hero').textContent, /у відкритих рядках хвиль \(Текст 900 21, Текст 901 15 SP\)/u);
+    assert.match(doc(w).getElementById('pacebox').textContent, /PR; SP: розробка 120/u);
+  });
+  it('the price cells read the price of the actual SP and its weeks (#1589 shape of relPrice)', async () => {
+    const w = await open({ state: S });
+    const tiles = doc(w).getElementById('limtiles').textContent, note = doc(w).getElementById('relnote').textContent;
+    assert.match(tiles, /\$2,14 за SP за фактом × 1,16/u);
+    assert.match(note, /ціна SP за фактом \(\$2,14, медіана 4 тижнів ліміту/u);
+    assert.match(doc(w).getElementById('dataq').textContent, /Ціна оціненого SP[^]*?4 тижні/u);
+    assert.doesNotMatch(tiles + note, /undefined|NaN/u);
+  });
+  // owner, 2026-12-12: «як рахується цей предікшн?» — the pace of this week, said where it comes from
+  it('the limit hero names the pace and where it comes from', async () => {
+    const T = structuredClone(STATE);
+    T.limit.pace = { from: 'reading', days: 2.73, pct: 63 }; T.limit.perDay = 350.3; T.limit.idleDays = 2.4; T.limit.exhaustAt = '2026-12-14T15:00:00.000Z';
+    const hero = (await open({ state: T })).document.getElementById('limhero').textContent;
+    assert.match(hero, /За темпом ≈\$350 на день \(63% ліміту за 2,7 дн\. від скидання\) ліміт закінчиться/u);
+    T.limit.pace = { from: 'record', days: 1.9, pct: null }; T.limit.idleDays = 0;
+    assert.match((await open({ state: T })).document.getElementById('limhero').textContent, /\(записані сесії за 1,9 дн\. від скидання\) ліміту вистачить до скидання/u);
+    T.limit.pace = { from: 'prevWeek', days: 7, pct: null };
+    assert.match((await open({ state: T })).document.getElementById('limhero').textContent, /\(минулий тиждень ліміту\)/u);
+    delete T.limit.pace; // a state.json built before the pace: no source is named rather than a wrong one
+    const bare = (await open({ state: T })).document.getElementById('limhero').textContent;
+    assert.match(bare, /на день ліміту вистачить/u);
+    assert.doesNotMatch(bare, /минулий тиждень|\(\)|undefined/u);
+  });
+  // owner, 2026-12-12: «це треба відображати на борді серед усіх інших витрат»
+  it('sessions outside the lead are a spend category, and the data check says when none are recorded', async () => {
+    const T = structuredClone(STATE);
+    T.spend.cats.other = 650; T.spend.split.at(-2).other = 40; T.dataq.other7 = 3; T.dataq.otherUsd7 = 120;
+    const w = await open({ state: T });
+    const tiles = doc(w).getElementById('cattiles').textContent;
+    assert.match(tiles, /Інші сесії\$650/u);
+    assert.match(doc(w).getElementById('dqbox').textContent, /Сесії поза ведучим за 7 днів≈\$120/u);
+    const old = await open({ state: STATE }); // built before the category: $0, not NaN
+    assert.match(doc(old).getElementById('cattiles').textContent, /Інші сесії\$0/u);
+    assert.match(doc(old).getElementById('dqbox').textContent, /записів owner-session немає/u);
+    for (const x of [w, old]) assert.doesNotMatch(['cattiles', 'ssvg', 'wsvg', 'psvg'].map((id) => doc(x).getElementById(id)?.outerHTML ?? '').join(''), /undefined|NaN/u,
+      'the SP chart has no «Інші сесії» part: those sessions merge no PRs');
+  });
+});

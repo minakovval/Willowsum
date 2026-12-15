@@ -8,7 +8,7 @@ import { eur, worldToday, World } from "./world.ts";
 /**
  * Acceptance scenario 4 of the release card `poc` (wave 4, row 3): «Транзакції, розбір, правила і мерчанти» — an
  * imported batch, «До розбору» («Підтвердити», «Пропустити», the split into two categories), a transfer between own
- * accounts, «Запам'ятати» (the rule) for a merchant, «Перейменувати мерчанта», «Усе розібрано». The real API, worker and
+ * accounts, «Запам'ятати» (the rule) for a merchant, «Змінити мерчанта» (scope «В усіх»), «Усе розібрано». The real API, worker and
  * PostgreSQL, Chromium at 1280 px; the file is made here from synthetic rows.
  */
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -84,7 +84,9 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
     // The split of one payment into two categories.
     const pharmacy = (await transactions(world)).find((t) => t.counterparty?.startsWith("Аптека"))!;
     await page.goto(`/#/money/transactions/${pharmacy.id}`);
-    await page.getByRole("button", { name: "Розділити" }).click();
+    // «Розділити» is an item of «Ще дії» in the details (FIN-03@PoC FR 27, Е-4).
+    await page.getByRole("button", { name: "Ще дії" }).click();
+    await page.getByRole("menuitem", { name: "Розділити" }).click();
     const split = page.getByRole("dialog", { name: "Розділити транзакцію" });
     await split.getByRole("combobox", { name: "Категорія частини 1" }).selectOption({ label: "Аптека" });
     await split.getByRole("textbox", { name: "Сума частини 1" }).fill("12,00");
@@ -144,6 +146,10 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
       : "Сільпо 12";
     const row = queue.getByRole("listitem").filter({ hasText: merchant });
     await row.getByRole("button", { name: `Розгорнути групу «${merchant}»` }).click();
+    // The opened panel loads its «Застосується до …» line above the button: until it is there the button still moves,
+    // and a click at the position Playwright checked for stability lands on that line (CI, #1549 and #1599: no request
+    // was sent, the trace's click point was inside the new line).
+    await expect(row.getByText(/^Застосується до\s+\d+\s+так/)).toBeVisible();
     await row.getByRole("button", { name: "Запам’ятати й підтвердити групу" }).click();
     await expect
       .poll(async () => (await world.api<{ items: unknown[] }>("GET", "/v1/category-rules")).items.length)
@@ -165,15 +171,13 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
       )
       .toBe("rule");
 
-    // «Перейменувати мерчанта».
+    // The pencil «Змінити мерчанта» (owner 2026-11-26; it replaced «Перейменувати мерчанта»), scope «В усіх».
     await page.goto(`/#/money/transactions/${created.id}`);
-    await page.getByRole("button", { name: "Перейменувати мерчанта" }).click();
-    const rename = page.getByRole("dialog");
-    await rename.getByRole("textbox").first().fill("Кав'ярня «Синтетика»");
-    await rename
-      .getByRole("button", { name: /Зберегти|Перейменувати/ })
-      .last()
-      .click();
+    await page.getByRole("button", { name: "Змінити мерчанта" }).click();
+    const rename = page.getByRole("dialog", { name: "Змінити мерчанта" });
+    await rename.getByRole("radio", { name: /^В усіх/ }).check({ force: true });
+    await rename.getByRole("textbox", { name: /Назва/ }).fill("Кав'ярня «Синтетика»");
+    await rename.getByRole("button", { name: "Зберегти" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Кав'ярня «Синтетика»" })).toBeVisible();
 
     // The rest of the queue is confirmed: «Усе розібрано».

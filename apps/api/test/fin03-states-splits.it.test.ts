@@ -256,7 +256,7 @@ describe("FIN-03@PoC FR 4, FR 24: «Очікує» changes the balance only once
     expect(await transactionRows(space.householdId)).toBe(0);
   });
 
-  it("FIN-03@PoC FR 28: «Статус» is «Проведена» by default; «Очікує» only with the flag `transactions.states` on", async () => {
+  it("FIN-03@PoC FR 29: «Статус» is «Проведена» by default; «Очікує» only with the flag `transactions.states` on", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "100.00");
     expect((await add(space, tx(account, "-1.00"))).status).toBe("posted");
