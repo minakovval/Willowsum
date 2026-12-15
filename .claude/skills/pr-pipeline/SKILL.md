@@ -109,7 +109,8 @@ proposals: [lead communication](references/lead-communication.md).
    Order, `behind_by`, syncs, confirmations and the CI wait command:
    [merge checklist](references/merge-checklist.md) (read before every merge).
 7. **After merge**: the branch is deleted; reset the worktree to the new `main`
-   (`git fetch origin main && git reset --hard origin/main`) or remove it; drop its test databases.
+   (`git fetch origin main && git reset --hard origin/main`) or remove it; drop its test databases. The plan row's «злито (#N)»
+   is set by `plan-status-sync` (PR «plan-status: sync»), from the PR's «Рядок плану» line: do not type it.
    **Worktree cleanup** (owner decision 2026-12-10): after each merge run `node tools/worktree-clean/index.mjs --remove
    --archive-dir <scratchpad>/worktree-archive` (default without flags: report; no force option exists). It removes
    worktrees whose HEAD commit belongs only to merged or closed PRs and skips the main checkout and open PRs; a dirty
