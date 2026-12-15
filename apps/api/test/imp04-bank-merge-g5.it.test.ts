@@ -126,6 +126,8 @@ async function imported(
     batchId?: string;
     description?: string;
     mergeInto?: string;
+    /** The write may skip the row (its fingerprint is held already): then "" is returned. */
+    mayBeSkipped?: boolean;
   } = {},
 ): Promise<string> {
   const batchId = options.batchId ?? randomUUID();
@@ -168,6 +170,7 @@ async function imported(
     `SELECT id FROM transactions.transactions WHERE household_id = $1 AND import_file_id = $2`,
     [space.householdId, fileId],
   );
+  if (options.mayBeSkipped && rows.length === 0) return "";
   expect(rows).toHaveLength(1);
   return rows[0]!.id;
 }
@@ -970,8 +973,15 @@ describe("G5 part 3 (#1705) the bank's date in the duplicate key, one fingerprin
     // The loser is untouched; the balance moved by the winner's change only.
     const loser = winner.id === t1 ? t2 : t1;
     expect((await rowOf(loser)).sheet_fingerprint).toBe(winner.id === t1 ? key2 : key1);
-    const delta = winner.id === t1 ? -10 : -20;
-    expect(Number(await accountBalance(space, a))).toBe(Number(before) + delta);
+    // Exact decimals, never `Number`: the balance is compared as the database adds it.
+    const delta = winner.id === t1 ? "-10.00" : "-20.00";
+    const expected = await db.owner.query<{ sum: string }>(
+      `SELECT ($1::numeric + $2::numeric)::text AS sum`,
+      [before, delta],
+    );
+    expect(
+      Money.of(await accountBalance(space, a), "EUR").equals(Money.of(expected.rows[0]!.sum, "EUR")),
+    ).toBe(true);
     expect(await shownSum(space)).toBe(winner.id === t1 ? "-13.00" : "-23.00");
   });
 });
@@ -1073,5 +1083,178 @@ describe("SEC #1794 the space's lock of fingerprints", () => {
       [t],
     );
     expect(rows[0]).toEqual({ bank_date: "2025-11-07", occurred_on: "2025-11-09" });
+  });
+
+  it("IMP-04@main-flows FR 4: two imports of the same sheet at once — the fingerprint is written once, the balance moves once", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const key = fp(a, "Кафе", "-5.00", "2025-11-07");
+    const before = await accountBalance(space, a);
+    const [one, two] = await Promise.all([
+      imported(space, a, "-5.00", "2025-11-07", { sheetFingerprint: key, mayBeSkipped: true }),
+      imported(space, a, "-5.00", "2025-11-07", { sheetFingerprint: key, mayBeSkipped: true }),
+    ]);
+    expect([one, two].filter((id) => id !== "")).toHaveLength(1);
+    const held = await db.owner.query(
+      `SELECT 1 FROM transactions.transactions WHERE household_id = $1 AND sheet_fingerprint = $2`,
+      [space.householdId, key],
+    );
+    expect(held.rows).toHaveLength(1);
+    const expected = await db.owner.query<{ sum: string }>(`SELECT ($1::numeric - 5)::text AS sum`, [before]);
+    expect(
+      Money.of(await accountBalance(space, a), "EUR").equals(Money.of(expected.rows[0]!.sum, "EUR")),
+    ).toBe(true);
+  });
+});
+
+describe("SEC #1808 the import's write under the space's lock of fingerprints", () => {
+  const importWriter = () =>
+    createImportedTransactions(db.databases.for("transactions"), {
+      accounts: directory,
+      ledger,
+      audit,
+      newId: randomUUID,
+      now: () => NOW,
+    });
+  const tableRow = (fileId: string, accountId: string, amount: string, sheetFingerprint: string) => ({
+    fileId,
+    row: 1,
+    accountId,
+    amount: EUR(amount),
+    date: "2025-11-07",
+    description: "SYNTH CAFE *0001",
+    counterparty: "SYNTH CAFE",
+    balanceAfter: null,
+    sheetFingerprint,
+  });
+  const holders = async (space: Space, key: string) =>
+    (
+      await db.owner.query(
+        `SELECT 1 FROM transactions.transactions
+          WHERE household_id = $1 AND sheet_fingerprint = $2 AND rolled_back_at IS NULL`,
+        [space.householdId, key],
+      )
+    ).rows.length;
+
+  it("IMP-04@main-flows FR 4: an import waits for an apply of the comparison that holds the space's lock and never writes the fingerprint that apply gave a row meanwhile", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const key = fp(a, "Кафе", "-6.00", "2025-11-07");
+    const t0 = await imported(space, a, "-6.00", "2025-11-06", {
+      sheetFingerprint: fp(a, "Кафе", "-6.00", "2025-11-06"),
+    });
+    const { rows } = await db.owner.query<{ k: string }>(LOCK_KEY, [space.householdId]);
+    let write: Promise<string> | undefined;
+    await db.owner.query("BEGIN");
+    try {
+      // As a running «Взяти» does: the space's lock, then the fingerprint given to t0, not committed yet.
+      await db.owner.query("SELECT pg_advisory_xact_lock($1::bigint)", [rows[0]!.k]);
+      await db.owner.query(`UPDATE transactions.transactions SET sheet_fingerprint = $2 WHERE id = $1`, [
+        t0,
+        key,
+      ]);
+      write = imported(space, a, "-6.00", "2025-11-07", { sheetFingerprint: key, mayBeSkipped: true });
+      expect(await within(write, 1_500)).toBe("pending");
+    } finally {
+      await db.owner.query("COMMIT");
+    }
+    expect(await write!).toBe("");
+    expect(await holders(space, key)).toBe(1);
+  });
+
+  it("IMP-04@main-flows FR 4: an import that locked a row for a link before its table rows holds the space's lock of fingerprints from before that row lock — an apply of the comparison never deadlocks with it", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    // A table-only row: a statement row may be merged onto it (its lock), and a «Взяти» locks it after the space's lock.
+    const x = await imported(space, a, "-7.00", "2025-11-07", {
+      sheetFingerprint: fp(a, "Кафе", "-7.00", "2025-11-07"),
+    });
+    const { rows } = await db.owner.query<{ k: string }>(LOCK_KEY, [space.householdId]);
+    const file1 = randomUUID();
+    const file2 = randomUUID();
+    let open!: () => void;
+    const opened = new Promise<void>((r) => (open = r));
+    let first!: () => void;
+    const afterFirst = new Promise<void>((r) => (first = r));
+    // One file after another, as the apply writes them: a statement file with a link, then a table file.
+    const write = importWriter()
+      .write(
+        space.householdId,
+        {
+          batchId: randomUUID(),
+          attemptId: randomUUID(),
+          actorId: space.accountId,
+          accountIds: [a],
+          fileIds: [file1, file2],
+        },
+        async (context) => {
+          await context.create([
+            {
+              fileId: file1,
+              row: 1,
+              accountId: a,
+              amount: EUR("-7.00"),
+              date: "2025-11-07",
+              description: "SYNTH BANK *0007",
+              counterparty: "SYNTH BANK",
+              balanceAfter: null,
+              mergeInto: x,
+              ifUnlinked: "skip",
+            },
+          ]);
+          first();
+          await opened;
+          await context.create([tableRow(file2, a, "-8.00", fp(a, "Кафе", "-8.00", "2025-11-07"))]);
+          return { imported: 2 };
+        },
+      )
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
+    await afterFirst;
+    let applyError: unknown = null;
+    await db.owner.query("BEGIN");
+    try {
+      // The apply of the comparison: the space's lock first …
+      const lock = db.owner.query("SELECT pg_advisory_xact_lock($1::bigint)", [rows[0]!.k]);
+      await within(lock, 500);
+      open();
+      await lock;
+      // … then the row's.
+      await db.owner.query(`SELECT 1 FROM transactions.transactions WHERE id = $1 FOR UPDATE`, [x]);
+    } catch (e) {
+      applyError = e;
+    } finally {
+      await db.owner.query("COMMIT").catch(() => undefined);
+    }
+    open();
+    const writeError = await write;
+    expect({ applyError, writeError }).toEqual({ applyError: null, writeError: null });
+  });
+
+  it("IMP-04@main-flows FR 4: a table row skipped because another row holds its fingerprint is handed back with that row — never reported as written", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const key = fp(a, "Кафе", "-11.00", "2025-11-07");
+    const holder = await imported(space, a, "-11.00", "2025-11-07", { sheetFingerprint: key });
+    const fileId = randomUUID();
+    let created: unknown;
+    await importWriter().write(
+      space.householdId,
+      {
+        batchId: randomUUID(),
+        attemptId: randomUUID(),
+        actorId: space.accountId,
+        accountIds: [a],
+        fileIds: [fileId],
+      },
+      async (context) => {
+        created = await context.create([tableRow(fileId, a, "-11.00", key)]);
+        return { imported: 0 };
+      },
+    );
+    expect(created).toMatchObject({ held: [{ fileId, row: 1, of: holder }] });
+    expect(await holders(space, key)).toBe(1);
   });
 });

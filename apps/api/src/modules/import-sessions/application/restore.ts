@@ -139,7 +139,13 @@ export async function restoreSkippedRows(
                 again.push({ fileId: f.fileId, row: o.row, ofTransactionId: o.of, ofBatchId });
             }
           }
-          await context.create(create);
+          // IMP-04@main-flows FR 4 (#1798): a table row another row of the space stands for by its fingerprint now is
+          // not written: skipped again against that row's batch, as a duplicate of the plan is (a row of no batch, or of
+          // this one, is the operation already — settled).
+          const { held } = await context.create(create);
+          for (const h of held)
+            if (h.ofBatchId !== null && h.ofBatchId !== batchId && h.ofBatchId !== job.batchId)
+              again.push({ fileId: h.fileId, row: h.row, ofTransactionId: h.of, ofBatchId: h.ofBatchId });
         }
       },
     );

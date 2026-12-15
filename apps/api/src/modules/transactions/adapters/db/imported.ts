@@ -46,6 +46,15 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
         );
       await q.query(`SELECT set_config('lock_timeout', $1, true)`, [rows[0]!.before]);
     },
+    lockFingerprints: (householdId) => tx.lockFingerprints(householdId),
+    async fingerprintHolder(householdId, fingerprint) {
+      const { rows } = await q.query<{ id: string; import_batch_id: string | null }>(
+        `SELECT id, import_batch_id FROM transactions WHERE household_id = $1 AND sheet_fingerprint = $2
+            AND rolled_back_at IS NULL ORDER BY id LIMIT 1`,
+        [householdId, fingerprint],
+      );
+      return rows[0] ? { id: rows[0].id, batchId: rows[0].import_batch_id } : null;
+    },
     async written(householdId, batchId) {
       const { rows } = await q.query<{ counts: ImportCounts }>(
         `SELECT counts FROM import_writes WHERE household_id = $1 AND import_batch_id = $2`,
