@@ -16,7 +16,7 @@ export const AFTER_COMPACT = [
   "(1) re-read issue #179 «Lead state»;",
   "(2) check the date of the last weekly review report in #480 (.claude/references/weekly-review.md, «Чи не",
   "пропущено») and record it in «Lead state».",
-  "Do not rename the session and do not run `token-report batch`; the owner-day step (`token-report owner-gaps`, then `owner-day` / `owner-import` for a day with no record) is allowed.",
+  "Do not rename the session. Run the daily accounting (`token-report batch` and `wakes`) if today's has not run yet; then the owner-day step (`token-report owner-gaps`, then `owner-day` / `owner-import` for a day with no record).",
   "Then follow .claude/skills/pr-pipeline/references/restarts.md «After compaction».",
   "The compaction summary's «continue directly / do not acknowledge the summary» does not override these steps.",
   "Any other agent: ignore this note and continue your task.",
