@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, mkdtempSync, rmSy
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { fileKind, costOf as priceOf } from '../token-report/records.mjs';
+import { applyCorrections, fileKind, costOf as priceOf } from '../token-report/records.mjs';
 import * as L from './state-lib.mjs';
 import { loadRegister } from '../screenshots/batch-register-lib.mjs';
 
@@ -57,7 +57,8 @@ const openPrs = openRaw.map((p) => ({ n: p.number, title: p.title, draft: p.draf
 const stuck = L.stuckPrs(openRaw, (p) => gh(`repos/{owner}/{repo}/commits/${p.head.sha}/check-runs?per_page=100`).check_runs, now);
 
 // ---- journal, plans, register ----
-const journal = R('docs/metrics/token-report.jsonl').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+// read as token-report reads it: a correction line (the retro step split, #1505) replaces the record it names
+const journal = applyCorrections(R('docs/metrics/token-report.jsonl').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)));
 const prRecs = journal.filter((r) => r.kind === 'pr');
 // a journal record's «plan» is read as a body line, so «wave-8.md №5 (частина 1)» is a part there too
 const planRefs = [...prRecs.filter((r) => r.plan).map((r) => L.planRefOf(`Рядок плану: ${r.plan}`)), ...merged.map((p) => L.planRefOf(p.body))];
@@ -183,17 +184,19 @@ const weeks = [];
 for (let t = +lastReset; t + 7 * DAY > Date.parse(first); t -= 7 * DAY) {
   const a = new Date(t).toISOString(), b = new Date(t + 7 * DAY).toISOString();
   const ps = merged.filter((p) => p.merged_at >= a && p.merged_at < b);
-  const f = { dev: 0, proc: 0, fix: 0 };
+  const f = { dev: 0, req: 0, proc: 0, fix: 0 };
   for (const p of ps) f[p.cat] += p.spFact;
   const ds = split.filter((d) => `${d.day}T12:00:00Z` >= a && `${d.day}T12:00:00Z` < b), ok = ds.filter((d) => d.priced);
   const spOk = ok.reduce((x, d) => x + d.sp, 0);
-  weeks.unshift({ start: a, end: b, current: b > now.toISOString(), prs: ps.length, spF: f, sp: f.dev + f.proc + f.fix, perSp: spOk ? ok.reduce((x, d) => x + d.total, 0) / spOk : null, partial: ok.length < ds.length });
+  weeks.unshift({ start: a, end: b, current: b > now.toISOString(), prs: ps.length, spF: f, sp: f.dev + f.req + f.proc + f.fix, perSp: spOk ? ok.reduce((x, d) => x + d.total, 0) / spOk : null, partial: ok.length < ds.length });
 }
 const { accuracy, estimates } = L.estimateAccuracy(prRecs, merged, weeks, now);
 // ---- money without result: rework after review (fix + confirmation rounds), PRs closed unmerged, dearest SP ----
 const waste = { ...L.reworkCost(prRecs, merged, prCost, costOf, now), unmerged };
 const spend = { accuracy, weeks, spTotal: merged.reduce((a, p) => a + p.spFact, 0), noFiles: merged.filter((p) => p.lines == null).length, split, avgLead,
-  cats: Object.fromEntries(L.CATS.map((c) => [c, split.reduce((a, d) => a + d[c], 0)])), merged: merged.length };
+  cats: { ...Object.fromEntries(L.CATS.map((c) => [c, split.reduce((a, d) => a + d[c], 0)])), own: split.reduce((a, d) => a + (d.own ?? 0), 0) }, merged: merged.length,
+  // the first lead day written with a step split: before it the lead's days are all «Ведучий»
+  stepFrom: journal.filter((r) => r.kind === 'lead-day' && r.split && r.date > ledgerEnd).map((r) => r.date).sort()[0] ?? null };
 const spFact7 = merged.filter((p) => now - new Date(p.merged_at) <= 7 * DAY).reduce((a, p) => a + p.spFact, 0);
 const merged7 = merged.filter((p) => now - new Date(p.merged_at) <= 7 * DAY).length;
 

@@ -216,7 +216,7 @@ describe('actual SP from the squash commits on main', () => {
     assert.equal(L.categoryOf({ title: 'flaky e2e', body: 'Вид роботи: робота' }, bugs), 'dev');
     assert.equal(L.categoryOf({ title: 'PRC-02: x', body: 'Closes #7\nВид роботи: дефект' }, bugs), 'fix');
     assert.equal(L.categoryOf({ title: 'BUD-01: x', body: 'Closes #7\nВид роботи: накладні' }, bugs), 'proc');
-    assert.equal(L.categoryOf({ title: 'CICD-01: x', body: 'Вид роботи: зміна обсягу' }, bugs), 'dev');
+    assert.equal(L.categoryOf({ title: 'CICD-01: x', body: 'Вид роботи: зміна обсягу' }, bugs), 'req', 'a scope change is «Вимоги» (owner, 2026-12-15)');
     assert.equal(L.categoryOf({ title: 'CICD-01: x', body: 'Вид роботи: інше' }, bugs), 'proc');
     // Only a valid line counts as explicit: another value, a doubled line or a line in a comment does not.
     const bodies = ['Вид роботи: дефект', 'Вид роботи: інше', 'Вид роботи: робота\nВид роботи: робота', '<!-- Вид роботи: робота -->', '- **Вид роботи:** накладні', null];
@@ -318,7 +318,7 @@ describe('dashboard audit (owner, 2026-12-12)', () => {
     assert.equal(L.limitPace({ ...live, pct: 120 }).perDay, (live.cap * 1.2) / days, 'over 100 % stays a finite pace');
     assert.ok(L.limitPace({ ...live, pct: -5 }).perDay < 0, 'a negative reading gives a negative pace (state.mjs then shows no end)');
   });
-  it('sessions outside the lead (owner-session records) are their own category, beside the lead’s ledger', () => {
+  it('sessions outside the lead (owner-session records) are counted beside the lead’s ledger, in the categories of their split', () => {
     const until = new Date('2026-12-12T21:00:00Z');
     const recs = [
       { kind: 'pr', pr: 1, days: [{ date: '2026-12-12' }] },
@@ -338,10 +338,11 @@ describe('dashboard audit (owner, 2026-12-12)', () => {
     const days = L.spreadDays([lead, ...o], until);
     const split = L.splitDays(days, [{ number: 1, merged_at: '2026-12-11T10:00:00Z', cat: 'dev', spFact: 3 }], new Map([[1, 70]]), 0.3);
     const d11 = split.find((d) => d.day === '2026-12-11'), d12 = split.find((d) => d.day === '2026-12-12');
-    assert.deepEqual([d11.total, d11.other, d11.lead, d11.dev], [130, 30, 30, 70], 'the other sessions are not split into the lead and the PRs');
-    assert.equal(d11.dev + d11.lead + d11.proc + d11.fix + d11.other, d11.total);
-    assert.deepEqual([d12.total, d12.other, d12.gap], [12, 12, true]);
-    assert.ok(L.CATS.includes('other'));
+    // a record without split or category is «Вимоги» (the owner's step fallback); it is not split by the day's PRs
+    assert.deepEqual([d11.total, d11.own, d11.req, d11.lead, d11.dev], [130, 30, 30, 30, 70]);
+    assert.equal(L.CATS.reduce((a, c) => a + d11[c], 0), d11.total);
+    assert.deepEqual([d12.total, d12.own, d12.req, d12.gap], [12, 12, 12, true]);
+    assert.deepEqual(L.CATS, ['dev', 'req', 'proc', 'fix', 'lead']);
     const tok = (model) => [{ model, input: 0, cacheWrite: 0, cacheRead: 1e6, output: 0 }];
     const price = (t) => (t.model === 'opus' ? t.cacheRead / 1e6 : null);
     const priced = L.otherSessions([
@@ -703,7 +704,7 @@ describe('mergeFcHistory (#1293)', () => {
 // ---------- what state.json publishes (#1290) ----------
 describe('publicState (#1290)', () => {
   const day = { day: '2026-12-05', gap: false, gaps: 0, total: 3, dev: 1, lead: 1, proc: 0.5, fix: 0.5, leadEst: false, prs: [1], sp: 2, spF: { dev: 2 }, priced: true,
-    why: ['spike'], whyNotes: 'короткий уривок', unrec: false, mixByCount: true, notes: 'нотатка сесії з #180' };
+    why: ['spike'], whyNotes: 'короткий уривок', unrec: false, mixByCount: true, req: 0, own: 0, notes: 'нотатка сесії з #180' };
   const base = Object.fromEntries(L.STATE_KEYS.map((k) => [k, k === 'spend' ? { split: [day], weeks: [] } : null]));
   it('PRC-02 (owner, 2026-12-06): the top-level keys are exactly the ones the page shows', () => {
     assert.deepEqual(Object.keys(L.publicState(base)), L.STATE_KEYS);
@@ -1093,5 +1094,56 @@ describe('honest gaps of the release and spending sections (owner, 2026-12-13)',
     assert.equal(w.recorded7, 1);
     assert.equal(w.recordedMergeUntil, hAgo(40));
     assert.match(page, /Вартість записана лише для \$\{W\.recorded7\} з \$\{W\.merged7\} PR/);
+  });
+});
+
+describe('every session split by step into the same categories (owner, 2026-12-15)', () => {
+  const page = read('tools/progress-dashboard/owner.html');
+  const t = (n) => ({ model: 'opus', input: n, cacheWrite: 0, cacheRead: 0, output: 0 });
+  const cost = (x) => (x.input + x.cacheWrite + x.cacheRead + x.output) / 1e6;
+  const until = new Date('2026-12-14T23:00:00Z');
+  it('splitShares reads a split, else the category, else the fallback; unknown keys are left out', () => {
+    assert.deepEqual(L.splitShares({ split: { Ведучий: 60, Вимоги: 30, Процеси: 10 } }, 'lead'), { lead: 0.6, req: 0.3, proc: 0.1 });
+    assert.deepEqual(L.splitShares({ split: { Розробка: 50, робота: 25, Дефекти: 25 } }, 'req'), { dev: 0.75, fix: 0.25 }, 'an old owner category joins its step category');
+    assert.deepEqual(L.splitShares({ category: 'зміна обсягу' }, 'lead'), { req: 1 });
+    assert.deepEqual(L.splitShares({ category: 'накладні' }, 'req'), { proc: 1 });
+    assert.deepEqual(L.splitShares({}, 'lead'), { lead: 1 });
+    assert.deepEqual(L.splitShares({ split: { чуже: 100 } }, 'req'), { req: 1 });
+    assert.deepEqual(L.splitShares({ split: { Вимоги: 50, чуже: 50 } }, 'lead'), { req: 1 });
+  });
+  it('the lead’s day goes to its step categories; «Ведучий» is only his coordination; the day’s PR sessions stay with the PRs', () => {
+    const recs = [
+      { kind: 'lead-day', date: '2026-12-13', tokens: [t(100e6)], split: { Ведучий: 60, Вимоги: 30, Процеси: 10 } },
+      { kind: 'lead-day', date: '2026-12-14', tokens: [t(50e6)] },
+      { kind: 'pr', pr: 7, tokens: [t(40e6)], days: [{ date: '2026-12-13', ...t(40e6) }] },
+    ];
+    const s = L.journalSessions(recs, '2026-12-12', cost, until);
+    const merged = [{ number: 7, merged_at: '2026-12-13T10:00:00Z', cat: 'dev', spFact: 3 }];
+    const [d13, d14] = L.splitDays(L.spreadDays(s, until), merged, new Map([[7, 40]]), 0.5);
+    assert.deepEqual([d13.total, d13.lead, d13.req, d13.proc, d13.dev, d13.fix], [140, 60, 30, 10, 40, 0]);
+    assert.equal(L.CATS.reduce((a, c) => a + d13[c], 0), d13.total);
+    assert.equal(d13.own, 0);
+    assert.deepEqual([d14.total, d14.lead, d14.req], [50, 50, 0], 'a lead day without split (before 2026-12-11) is all coordination');
+  });
+  it('an owner session goes to the categories of its split and is counted in «own», not as a category of its own', () => {
+    const o = L.otherSessions([{ kind: 'owner-session', date: '2026-12-13', source: 'cloud', session: 'a', usd: 20, split: { Розробка: 50, Дефекти: 25, Ведучий: 25 } }], until);
+    const [d] = L.splitDays(L.spreadDays(o, until), [], new Map(), 0.5);
+    assert.deepEqual([d.total, d.own, d.dev, d.fix, d.lead, d.req], [20, 20, 10, 5, 5, 0]);
+    assert.equal(d.mixByCount, false, 'nothing is left to split by PR count');
+  });
+  it('a «зміна обсягу» PR’s cost and SP are «Вимоги»', () => {
+    const lead = { name: 'x', start: new Date('2026-12-13T00:00:00Z'), end: new Date('2026-12-13T23:59:00Z'), usd: 100, tok: 1, leadShare: 0.2 };
+    const merged = [{ number: 1, merged_at: '2026-12-13T09:00:00Z', cat: 'req', spFact: 2 }, { number: 2, merged_at: '2026-12-13T10:00:00Z', cat: 'dev', spFact: 3 }];
+    const [d] = L.splitDays(L.spreadDays([lead], until), merged, new Map([[1, 20], [2, 60]]), 0.2);
+    assert.deepEqual([d.req, d.dev, d.lead, d.prs.req, d.spF.req, d.sp], [20, 60, 20, 1, 2, 5]);
+  });
+  it('state.mjs reads the journal through the corrections and publishes the owner sessions’ share; the page shows «Вимоги», not «Інші сесії»', () => {
+    const SRC = read('tools/progress-dashboard/state.mjs');
+    assert.match(SRC, /const journal = applyCorrections\(/u);
+    assert.match(SRC, /own: split\.reduce/u);
+    assert.match(page, /\["req", "Вимоги", /u);
+    assert.doesNotMatch(page, /\["other", "Інші сесії"/u);
+    assert.match(page, /id="catnote"/u);
+    assert.match(page, /лише координація ведучого/u);
   });
 });
