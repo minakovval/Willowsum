@@ -781,7 +781,7 @@ describe("IMP-01@PoC FR 17: the bank's interest operations of a loan statement",
 // `source IN ('manual', 'file')` -> `source = 'manual'`.
 
 describe("BUD-01@main-flows FR 2 (G6): «як раніше» takes a category «з файлу»", () => {
-  it("BUD-01@main-flows FR 2: the merchant's last category «з файлу» is used «як раніше» for its next imported transaction, over the bank's category", async () => {
+  it("BUD-01@main-flows FR 2, AC3: the merchant's last category «з файлу» is used «як раніше» for its next imported transaction, over the bank's category", async () => {
     const space = await newSpace("UAH");
     await importedMore(space, [["13.03.2026 10:00:00", "Silpo 1234", "", "", "-50,00"]]);
     const first = await categorized(space, "Silpo 1234", "2026-03-13");

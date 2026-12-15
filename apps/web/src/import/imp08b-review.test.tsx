@@ -898,7 +898,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     expect(isDisabled(applyButton())).toBe(true);
   });
 
-  it("IMP-08@PoC FR 16: a batch with no problem rows says «Питань немає» and «Застосувати» is available at once (EC2)", async () => {
+  it("IMP-08@PoC FR 16, IMP-08@main-flows EC2: a batch with no problem rows says «Питань немає» and «Застосувати» is available at once (EC2)", async () => {
     const { client } = api(new Server([row(1), row(2)]));
     renderAt(at(), client);
     expect(await screen.findByText("Питань немає")).toBeTruthy();

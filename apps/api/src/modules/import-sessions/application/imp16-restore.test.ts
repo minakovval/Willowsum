@@ -61,7 +61,7 @@ function memoryTransactions(
               batch: input.batchId,
             });
           }
-          return { unlinked: [] };
+          return { unlinked: [], held: [] };
         },
       });
       written.push({ input, rows });

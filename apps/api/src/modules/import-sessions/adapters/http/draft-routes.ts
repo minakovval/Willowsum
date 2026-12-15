@@ -5,6 +5,9 @@ import { batchSchema, guarded, owner, presentBatch } from "./routes.ts";
 import { handOffNow, importSessionsServices } from "./services.ts";
 import { inSpace } from "./space.ts";
 import { batchesTx } from "../db/store.ts";
+import { currentDraftStep, moveDraftStep } from "../../application/draft-step.ts";
+import { DRAFT_STEPS, type DraftStep } from "../../domain/draft-step.ts";
+import { draftStepTx } from "../db/draft-step.ts";
 
 /**
  * The import draft (IMP-01@main-flows FR 9): the space's one unapplied batch, shown and opened by the user who started
@@ -20,9 +23,12 @@ const draftSchema = z.object({
   deleteAt: z.string(),
   /** The last 3 days before `deleteAt`: the «Продовжити імпорт» banner says the day. */
   warnsOfDeletion: z.boolean(),
+  /** IMP-08@main-flows FR 2, AC22: the wizard step the draft was left on («Продовжити імпорт» opens it). */
+  step: z.enum(DRAFT_STEPS),
 });
 
-const present = (v: DraftView): z.input<typeof draftSchema> => ({
+const present = (v: DraftView, step: DraftStep): z.input<typeof draftSchema> => ({
+  step,
   batch: presentBatch(v.batch, v.files),
   deleteAt: v.deleteAt.toISOString(),
   warnsOfDeletion: v.warns,
@@ -44,8 +50,11 @@ export const getImportDraftRoute = defineRoute({
   handler: async (_input, ctx) => {
     owner(ctx);
     const { deps } = importSessionsServices(ctx);
-    const view = await inSpace(ctx, (q) => viewDraft(deps, batchesTx(q), ctx.principal.userId));
-    return { draft: view ? present(view) : null };
+    const read = await inSpace(ctx, async (q) => {
+      const view = await viewDraft(deps, batchesTx(q), ctx.principal.userId);
+      return view && { view, step: await currentDraftStep(draftStepTx(q), view.batch.id) };
+    });
+    return { draft: read ? present(read.view, read.step) : null };
   },
 });
 
@@ -76,12 +85,41 @@ export const openImportDraftRoute = defineRoute({
     owner(ctx);
     const { deps, audit } = importSessionsServices(ctx);
     const { householdId, userId } = ctx.principal;
-    const { result, handOffs } = await guarded(() =>
-      inSpace(ctx, (q) => openDraft(deps, batchesTx(q), userId, body.contentSha256)),
+    const { result, handOffs, step } = await guarded(() =>
+      inSpace(ctx, async (q) => {
+        const opened = await openDraft(deps, batchesTx(q), userId, body.contentSha256);
+        return { ...opened, step: await currentDraftStep(draftStepTx(q), opened.result.view.batch.id) };
+      }),
     );
     await handOffNow(audit, householdId, handOffs);
-    return { draft: present(result.view), matched: result.matched };
+    return { draft: present(result.view, step), matched: result.matched };
   },
 });
 
-export const importDraftRoutes = [getImportDraftRoute, openImportDraftRoute];
+export const moveImportDraftStepRoute = defineRoute({
+  module: MODULE,
+  method: "PUT",
+  path: "/v1/import/draft/step",
+  operationId: "moveImportDraftStep",
+  summary:
+    "Keeps the caller's import draft on the wizard step they moved to (IMP-08@main-flows FR 2, AC22); another user's draft, an applied or unknown batch is 404",
+  access: { permission: "household.data.write", feature: FEATURE },
+  request: { body: z.object({ batchId: z.uuid(), step: z.enum(DRAFT_STEPS) }).strict() },
+  response: {
+    status: 200,
+    description: "The step the draft is on now",
+    schema: z.object({ batchId: z.uuid(), step: z.enum(DRAFT_STEPS) }),
+  },
+  handler: async ({ body }, ctx) => {
+    owner(ctx);
+    const { deps } = importSessionsServices(ctx);
+    const step = await guarded(() =>
+      inSpace(ctx, (q) =>
+        moveDraftStep(deps, batchesTx(q), draftStepTx(q), ctx.principal.userId, body.batchId, body.step),
+      ),
+    );
+    return { batchId: body.batchId, step };
+  },
+});
+
+export const importDraftRoutes = [getImportDraftRoute, openImportDraftRoute, moveImportDraftStepRoute];

@@ -385,7 +385,7 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     expect((await view(space, batch.batchId)).json().progress).toEqual({ pending: 2, parsed: 0, failed: 0 });
   });
 
-  it("FLW-10@PoC EC2: a file with no transaction row (only its header) — the wizard gets the file's error with its explanation and no batch is made: nothing is applied or written", async () => {
+  it("FLW-10@PoC EC2, FLW-10@main-flows EC1: a file with no transaction row (only its header) — the wizard gets the file's error with its explanation and no batch is made: nothing is applied or written", async () => {
     const space = await newSpace();
     const batch = await batchWith(space, [{ name: "porozhnia.csv", bytes: text(["Дата;Сума;Опис"]) }]);
     expect((await parse(space, batch.batchId)).statusCode).toBe(200);

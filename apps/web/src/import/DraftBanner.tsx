@@ -26,7 +26,7 @@ export function DraftBanner({ draft }: { draft: Draft }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const step = savedStep(draft.batch.id);
+  const step = savedStep(draft.batch.id, draft.step);
   const saved = formatDateTime(locale, draft.batch.lastActionAt, zone);
   const warn = draft.warnsOfDeletion
     ? ` ${t("import.draft.warn", { date: formatDate(locale, spaceToday(zone, new Date(draft.deleteAt))) })}`
@@ -54,7 +54,7 @@ export function DraftBanner({ draft }: { draft: Draft }) {
     void (async () => {
       const o = await openDraft(api);
       if (o.ok) {
-        window.location.assign(hrefFor(draftPath(o.data.draft.batch.id)));
+        window.location.assign(hrefFor(draftPath(o.data.draft.batch.id, o.data.draft.step)));
         return;
       }
       setBusy(false);
