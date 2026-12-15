@@ -415,7 +415,7 @@ describe("IMP-16@PoC FR 2: the rollback reverses each transaction in the journal
 });
 
 describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () => {
-  it("IMP-16@PoC AC2: two transactions of the batch with a category set by hand — the rollback with «Залишити змінені вручну» on (`keep-changed`): 78 rolled back, 2 kept and named (FLW-10@PoC AC7)", async () => {
+  it("IMP-16@PoC AC2: two transactions of the batch with a category set by hand — the rollback with «Залишити змінені вручну» on (`keep-changed`): 78 rolled back, 2 kept and named (FLW-10@PoC AC7, FLW-10@main-flows AC7)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "berezen.csv", purchases(80));
@@ -446,7 +446,7 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
     ).toEqual([a, b].sort());
   });
 
-  it("IMP-16@PoC FR 4: before the rollback the dialog shows how many were changed by hand — 2 of 80; reading it changes nothing, and the rollback then agrees (FLW-10@PoC AC7)", async () => {
+  it("IMP-16@PoC FR 4: before the rollback the dialog shows how many were changed by hand — 2 of 80; reading it changes nothing, and the rollback then agrees (FLW-10@PoC AC7, FLW-10@main-flows AC7)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "berezen.csv", purchases(80));
@@ -531,7 +531,7 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
     expect(await journal(space.householdId)).toEqual({ entries: 5, reversals: 2 });
   });
 
-  it("IMP-16@PoC FR 4: «Відкотити все» rolls back the changed ones too; a note of the person's own also counts as a change (FLW-10@PoC AC7)", async () => {
+  it("IMP-16@PoC FR 4: «Відкотити все» rolls back the changed ones too; a note of the person's own also counts as a change (FLW-10@PoC AC7, FLW-10@main-flows AC7)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(4));
