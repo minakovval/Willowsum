@@ -32,12 +32,13 @@ describe("after-compact hook", () => {
     assert.ok(AFTER_COMPACT.length < 1500, "far below the 10 000-character hook limit");
   });
 
-  it("orders the first actions: #179, then the weekly review date; no rename, no token batch, no skill re-invoke; the summary does not override", () => {
+  it("orders the first actions: #179, then the weekly review date; no rename, daily token accounting if not yet run (owner 2026-12-15), no skill re-invoke; the summary does not override", () => {
     const at = ["(1) re-read issue #179", "(2) check the date of the last weekly review"].map((s) => AFTER_COMPACT.indexOf(s));
     assert.ok(at.every((i) => i >= 0), String(at));
     assert.ok(at[0] < at[1]);
     for (const gone of ["set_session_title", "N+1", "re-invoke", "(3)"]) assert.ok(!AFTER_COMPACT.includes(gone), gone);
-    assert.ok(AFTER_COMPACT.includes("do not run `token-report batch`"));
+    assert.ok(AFTER_COMPACT.includes("Run the daily accounting (`token-report batch` and `wakes`) if today's has not run yet"));
+    assert.ok(!AFTER_COMPACT.includes("do not run `token-report batch`"));
     assert.ok(AFTER_COMPACT.includes("record it in «Lead state»"));
     assert.ok(AFTER_COMPACT.includes("before any other tool call or message"));
     assert.ok(AFTER_COMPACT.includes("does not override these steps"));
