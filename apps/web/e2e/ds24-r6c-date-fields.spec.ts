@@ -115,6 +115,9 @@ test("DS-24@PoC v2 FR 1: the date triggers of the filter popup, the recurring fo
       monthlyPayment: "250.00",
     });
 
+    // The chosen 15th is «today» in this test whatever the calendar day is, so the grey «· сьогодні» always narrows the
+    // 248 px field (the day the red run 49470856976 came on); the clock of the page is fixed, the server's is not used.
+    await p.context().clock.setFixedTime(new Date("2026-12-15T10:00:00+02:00"));
     // 1. The filter popup «Період»: from / to in the narrow `.ws-filter-range`, a date chosen, so the long text shows.
     await p.goto("/#/money/transactions");
     await p.getByRole("button", { name: /^Фільтри/ }).click();
