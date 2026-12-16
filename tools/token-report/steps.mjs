@@ -194,12 +194,12 @@ export function classifySteps(steps, { lead = false, defect = false, fallback })
   });
 }
 
-/** Whole percents of `shares` ({key: weight ≥ 0}) that add up to 100 (largest remainder); keys with 0 % are left out. Null when the weights are all 0. */
-export function percents(shares) {
+/** Whole percents of `shares` ({key: weight ≥ 0}) that add up to 100 (largest remainder); keys with 0 % are left out. Null when the weights are all 0. `scale` 1000: per mille. */
+export function percents(shares, scale = 100) {
   const total = Object.values(shares).reduce((a, b) => a + b, 0);
   if (!(total > 0)) return null;
-  const raw = Object.entries(shares).map(([k, v], i) => ({ k, i, floor: Math.floor((v / total) * 100), rem: ((v / total) * 100) % 1 }));
-  let left = 100 - raw.reduce((a, r) => a + r.floor, 0);
+  const raw = Object.entries(shares).map(([k, v], i) => ({ k, i, floor: Math.floor((v / total) * scale), rem: ((v / total) * scale) % 1 }));
+  let left = scale - raw.reduce((a, r) => a + r.floor, 0);
   for (const r of [...raw].sort((a, b) => b.rem - a.rem || a.i - b.i)) if (left > 0) (r.floor++, left--);
   return Object.fromEntries(raw.filter((r) => r.floor > 0).sort((a, b) => b.floor - a.floor || a.i - b.i).map((r) => [r.k, r.floor]));
 }
