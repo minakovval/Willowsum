@@ -9,7 +9,9 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { main } from "../lib.mjs";
 import { briefOf, modelCode, prInBrief, prInLabel, readAgents, roleOf } from "../meta.mjs";
-import { classify, githubEvents, leadTurns, wakesTable } from "../wakes.mjs";
+import { classify, coordOf, githubEvents, leadTurns, NO_PR, wakesTable } from "../wakes.mjs";
+import { correctionErrors, leadDayRecord, validCoord } from "../records.mjs";
+import { recordsErrors } from "../journal.mjs";
 import { OPUS, SONNET, FABLE } from "./ids.mjs";
 
 const fx = (name) => fileURLToPath(new URL(`fixtures/${name}`, import.meta.url));
@@ -319,6 +321,54 @@ describe("PRC-02 b: wakes — lead turns per PR and per cause", () => {
   it("criterion «--since/--until»: only turns that start inside the window", () => {
     const turns = leadTurns(transcript(), { since: T(2), until: T(6) });
     assert.deepEqual(turns.map((t) => t.cause), ["workflow", "background", "github", "merge"]);
+  });
+
+  it("criterion «coord»: every turn keeps the ids of its model calls; the day's cost goes per mille to the turn's PR and cause", () => {
+    const turns = leadTurns(transcript(), { agentPr: (id) => ({ a1: "#301" })[id] });
+    assert.deepEqual(turns[0].ids, [`l-${T(0, 5)}`, `l-${T(0, 8)}`], "a turn owns every call until the lead is idle again");
+    const cost = new Map(turns.flatMap((t) => t.ids).map((id) => [id, 1]));
+    cost.set("not-in-a-turn", 1);
+    const c = coordOf(turns, cost);
+    // 12 calls + 1 outside a turn: #301 6, «—» 4 (the owner's start 2, the reminder, the stray call), #302, #304, #305 1 each → of 13
+    assert.deepEqual(c.pr, { "#301": 461, [NO_PR]: 308, "#302": 77, "#304": 77, "#305": 77 });
+    assert.equal(Object.values(c.cause).reduce((a, b) => a + b, 0), 1000);
+    assert.ok(c.cause.platform > 0 && c.cause.owner > 0 && c.cause.github > 0);
+    assert.equal(coordOf(turns, new Map()), null, "a day without cost has no coord");
+    assert.ok(validCoord(c));
+  });
+
+  it("criterion «coord is public data»: only #N or «—», known causes, whole per mille adding up to 1000", () => {
+    const good = { pr: { "#1": 600, "—": 400 }, cause: { agent: 1000 } };
+    assert.ok(validCoord(good));
+    for (const bad of [
+      { pr: { "#1": 600, "—": 300 }, cause: { agent: 1000 } },
+      { pr: { "PR 1": 1000 }, cause: { agent: 1000 } },
+      { pr: { "#1": 1000 }, cause: { "секрет": 1000 } },
+      { pr: { "#1": 999.5, "—": 0.5 }, cause: { agent: 1000 } },
+      { ...good, note: "x" },
+      { pr: good.pr },
+    ])
+      assert.equal(validCoord(bad), false, JSON.stringify(bad));
+    const day = (coord) => leadDayRecord("2026-12-16", [{ model: "opus", at: 0, usage: { input_tokens: 1, output_tokens: 1 } }], null, coord);
+    assert.deepEqual(day(good).coord, good);
+    assert.equal(day({ pr: { x: 1000 }, cause: {} }).coord, undefined, "an invalid coord is not stored");
+    const corr = (record) => ({ kind: "correction", target: "lead-day 2026-12-16", rev: 1, reason: "retro-step-split", record });
+    assert.deepEqual(correctionErrors(corr(day(good))), []);
+    assert.match(correctionErrors(corr({ ...day(null), coord: { pr: { x: 1000 } } })).join(), /record\.coord/);
+    const line = (coord) => JSON.stringify({ ...day(null), coord });
+    assert.deepEqual(recordsErrors(line(good)), []);
+    assert.match(recordsErrors(line({ pr: { "#1": 10 }, cause: { agent: 1000 } })).join(), /coord is lead-day only/);
+  });
+
+  it("CLI lead-day: the record carries coord, the PRs of agent reports read from the subagents dir", () => {
+    const { dir } = session();
+    fs.writeFileSync(`${dir}/lead.jsonl`, transcript());
+    const r = run(["lead-day", `${dir}/lead.jsonl`, "--date", "2026-01-02"]);
+    assert.equal(r.code, 0, r.err);
+    const rec = JSON.parse(r.out);
+    assert.ok(validCoord(rec.coord));
+    assert.ok(rec.coord.pr["#301"] > rec.coord.pr["#305"], "#301 has the agent report (a1 → #301) and the GitHub events");
+    assert.equal(run(["lead-day", `${dir}/lead.jsonl`, "--date", "2026-01-02", "--subagents", `${dir}/nope`]).code, 1);
   });
 
   it("CLI wakes: reads the PRs of agent reports from the subagents dir next to the transcript", () => {

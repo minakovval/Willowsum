@@ -197,6 +197,14 @@ const spend = { accuracy, weeks, spTotal: merged.reduce((a, p) => a + p.spFact, 
   cats: { ...Object.fromEntries(L.CATS.map((c) => [c, split.reduce((a, d) => a + d[c], 0)])), own: split.reduce((a, d) => a + (d.own ?? 0), 0) }, merged: merged.length,
   // the first lead day written with a step split: before it the lead's days are all «Ведучий»
   stepFrom: journal.filter((r) => r.kind === 'lead-day' && r.split && r.date > ledgerEnd).map((r) => r.date).sort()[0] ?? null };
+// what the lead's «Ведучий» dollars went to: by the kind of the PR of each turn and by what woke him (owner, 2026-12-16)
+const prKind = new Map([...[...closedPrs, ...openRaw].filter((p) => !p.merged_at).map((p) => [`#${p.number}`, L.categoryOf(p, bugLike)]), ...merged.map((p) => [`#${p.number}`, p.cat])]);
+const leadDays = journal.filter((r) => r.kind === 'lead-day' && r.date > ledgerEnd);
+let wakes = null;
+if (!leadDays.some((r) => r.coord)) {
+  try { wakes = L.parseWakes(ghAll('repos/{owner}/{repo}/issues/180/comments?per_page=100').map((c) => c.body ?? '')); } catch { wakes = null; }
+}
+spend.coord = L.leadCoord(leadDays, split, (k) => prKind.get(k) ?? null, wakes);
 const spFact7 = merged.filter((p) => now - new Date(p.merged_at) <= 7 * DAY).reduce((a, p) => a + p.spFact, 0);
 const merged7 = merged.filter((p) => now - new Date(p.merged_at) <= 7 * DAY).length;
 

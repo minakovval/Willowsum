@@ -2,7 +2,7 @@
 // PRC-02, А2 (owner, 2026-12-03, «давай трекати все»): the daily blind forecast journal and the daily weekly-limit
 // snapshot (docs/metrics/*.jsonl) and the token-report records — schema checks and the append-only rule.
 // README.md, «Журнали docs/metrics». Pure functions; `journal-check` in lib.mjs reads the files.
-import { correctionErrors, FAMILIES, parseRecords, recordKey, UNKNOWN_MODEL } from "./records.mjs";
+import { correctionErrors, FAMILIES, parseRecords, recordKey, UNKNOWN_MODEL, validCoord } from "./records.mjs";
 
 export const JOURNALS = {
   forecast: "docs/metrics/forecast-journal.jsonl",
@@ -121,6 +121,8 @@ export function recordsErrors(text, path = JOURNALS.tokens) {
       if (manual.has(r.target) && r.record?.manual !== true) errs.push(`${path}: correction ${r.target} r${r.rev}: the target is a hand-set (manual) record`);
       if (r.record) for (const t of r.record.tokens ?? []) if (!FAMILIES.includes(t?.model) && t?.model !== UNKNOWN_MODEL) errs.push(`${path}: correction ${r.target} r${r.rev}: model ${JSON.stringify(t?.model)} is not a family name or unknown`);
     }
+    // `coord` (owner, 2026-12-16): the journal is public — only PR numbers, «—» and known causes, per mille
+    if (r.kind !== "correction" && r.coord !== undefined && (r.kind !== "lead-day" || !validCoord(r.coord))) errs.push(`${path}: record ${recordKey(r)}: coord is lead-day only, { pr, cause } per mille, sum 1000 each`);
     if (seen.has(recordKey(r))) errs.push(`${path}: a second record ${recordKey(r)}`);
     seen.add(recordKey(r));
     // #1028: the journal stores the family only; an exact model id (or anything else) would split the dashboard groups

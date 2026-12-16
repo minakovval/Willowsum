@@ -884,6 +884,76 @@ export function otherSessions(records, until, price = null) {
       note: `поза ведучим (${r.source === 'local' ? 'локальна' : 'хмарна'})${r.title && r.title !== '—' ? `: ${r.title}` : ''}` }));
 }
 
+// What the lead's coordination went to (owner, 2026-12-16: «хочу розуміти алокацію витрат ведучого, на що саме прийшли
+// ці ресурси»). A lead-day record's `coord` (token-report README «`coord` запису `lead-day`») holds ‰ by the PR of each
+// lead turn and by what woke him; the day's «Ведучий» dollars (`split` day `lead`) are shared out by it. Until such
+// records exist, the estimate comes from the latest `wakes` table on #180: a row's weight is turns × average context.
+export const COORD_KINDS = ['dev', 'req', 'proc', 'fix', 'misc', 'none'];
+export const COORD_CAUSES = ['agent', 'workflow', 'background', 'github', 'merge', 'owner', 'platform'];
+const PR_KEY = /^#[1-9]\d{0,5}$/u;
+/** The latest «## Ходи ведучого, <from> – <to>» table of #180 comments (oldest first) → { from, to, rows: [{ pr, turns, causes, ctx }] } or null. */
+export function parseWakes(bodies) {
+  for (const body of [...bodies].reverse()) {
+    const m = /^##\s*Ходи ведучого,?\s*(\d{4}-\d\d-\d\d)\s*[–-]\s*(\d{4}-\d\d-\d\d)/mu.exec(body ?? '');
+    if (!m) continue;
+    const num = (c) => Number(String(c).replace(/[\s ]/gu, '').replace(',', '.'));
+    const rows = [];
+    for (const line of body.slice(m.index).split('\n')) {
+      const c = line.split('|').slice(1, -1).map((x) => x.trim());
+      if (c.length !== 3 + COORD_CAUSES.length || !(PR_KEY.test(c[0]) || c[0] === '—')) continue;
+      const n = c.slice(1).map(num);
+      if (n.some((v) => !Number.isFinite(v) || v < 0)) continue;
+      rows.push({ pr: c[0], turns: n[0], causes: Object.fromEntries(COORD_CAUSES.map((k, i) => [k, n[1 + i]])), ctx: n.at(-1) });
+    }
+    if (rows.length) return { from: m[1], to: m[2], rows };
+  }
+  return null;
+}
+/**
+ * `records`: lead-day records (corrected journal); `split`: spend.split days ({ day, lead }); `prCat(key)`: '#N' → a PR
+ * category (dev, req, proc, fix) or null (an issue, an unknown PR); `wakes`: parseWakes' result for the fallback.
+ * → { src: 'record' | 'estimate', from, to, days, usd, kind: { COORD_KINDS: usd }, cause: { COORD_CAUSES: usd }, top: [{ pr, cat, usd }] } or null.
+ */
+export function leadCoord(records, split, prCat, wakes = null) {
+  const leadOf = new Map(split.map((d) => [d.day, d.lead ?? 0]));
+  let entries = records.filter((r) => r.kind === 'lead-day' && r.coord && typeof r.coord === 'object' && leadOf.get(r.date) > 0)
+    .map((r) => ({ day: r.date, usd: leadOf.get(r.date), pr: r.coord.pr ?? {}, cause: r.coord.cause ?? {} }));
+  let src = 'record';
+  if (!entries.length && wakes?.rows?.length) {
+    const usd = split.filter((d) => d.day >= wakes.from && d.day <= wakes.to).reduce((a, d) => a + (d.lead ?? 0), 0);
+    const pr = {}, cause = {};
+    for (const r of wakes.rows) {
+      pr[r.pr] = (pr[r.pr] ?? 0) + r.turns * r.ctx;
+      for (const k of COORD_CAUSES) cause[k] = (cause[k] ?? 0) + r.causes[k] * r.ctx;
+    }
+    if (usd > 0) entries = [{ day: wakes.from, to: wakes.to, usd, pr, cause }];
+    src = 'estimate';
+  }
+  const out = { src, from: null, to: null, days: 0, usd: 0, kind: Object.fromEntries(COORD_KINDS.map((k) => [k, 0])), cause: Object.fromEntries(COORD_CAUSES.map((k) => [k, 0])), top: [] };
+  const byPr = new Map();
+  for (const e of entries) {
+    const share = (o, ok) => { const xs = Object.entries(o).filter(([k, v]) => ok(k) && Number.isFinite(v) && v > 0), t = xs.reduce((a, [, v]) => a + v, 0); return t ? xs.map(([k, v]) => [k, e.usd * v / t]) : []; };
+    const prs = share(e.pr, (k) => k === '—' || PR_KEY.test(k)), causes = share(e.cause, (k) => COORD_CAUSES.includes(k));
+    if (!prs.length || !causes.length) continue;
+    for (const [k, u] of prs) {
+      const cat = k === '—' ? 'none' : prCat(k) ?? 'misc';
+      out.kind[cat] += u;
+      if (k !== '—') byPr.set(k, { pr: k, cat, usd: (byPr.get(k)?.usd ?? 0) + u });
+    }
+    for (const [k, u] of causes) out.cause[k] += u;
+    out.usd += e.usd;
+    out.days += e.to ? Math.round((Date.parse(e.to) - Date.parse(e.day)) / 864e5) + 1 : 1;
+    out.from = !out.from || e.day < out.from ? e.day : out.from;
+    out.to = !out.to || (e.to ?? e.day) > out.to ? e.to ?? e.day : out.to;
+  }
+  if (!out.usd) return null;
+  const r1 = (v) => Math.round(v * 10) / 10;
+  for (const o of [out.kind, out.cause]) for (const k of Object.keys(o)) o[k] = r1(o[k]);
+  out.usd = r1(out.usd);
+  out.top = [...byPr.values()].sort((a, b) => b.usd - a.usd).slice(0, 5).map((x) => ({ ...x, usd: r1(x.usd) }));
+  return out;
+}
+
 // ---------- B2 (docs/plans/release-ui-base.md): the batch review sheet ----------
 // The owner reviews a batch of design changes on the page (owner decision Q-073 «а», 2026-12-11: one batch, an «ОК» on each
 // board). `register` is the B1 register (`loadRegister` of tools/screenshots/batch-register-lib.mjs), `shots` the optional

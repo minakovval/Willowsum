@@ -13,9 +13,9 @@ import { PLAN_FILE_NAME } from "../pr-rules/lib/sp-line.mjs";
 import { calibration, DEFAULT_WINDOW, excludedDays, latestPlanName, parsePlan, planKey, remaining, renderDashboard, spPrice } from "./dashboard.mjs";
 import { appendOnlyErrors, closedBeforeWorkErrors, JOURNALS, journalErrors, recordsErrors } from "./journal.mjs";
 import { logStart, readAgents } from "./meta.mjs";
-import { parseLines, readSteps, splitSession } from "./steps.mjs";
+import { parseLines, readSteps, splitSession, stepWeight } from "./steps.mjs";
 import { applyCorrections, extraCells, leadDayRecord, RECORD_SCHEMA, UPDATE_REASON, UNKNOWN_MODEL, modelFamily, parseRecords, prRecord, recordKey, renderView, WORK_KINDS } from "./records.mjs";
-import { leadTurns, wakesTable } from "./wakes.mjs";
+import { coordOf, leadTurns, wakesTable } from "./wakes.mjs";
 import { runRetro } from "./retro.mjs";
 import { cloudGrowth, OWNER_ACCOUNTING_START, dayBefore, ownerGaps, addToBodyTable, sameTotals, defectPrs, cloudInScope, cloudSessionRecord, commentText, dayTotalLine, keepCategory, lazyHeads, localSessionIds, mergeOwnerTotals, localSessionRecords, ownerCommentBodies, ownerTotals, ownerTotalsFromBody, parseCategoryOverrides, postComment, recordsInText, sameRecord, sessionFiles, summaryLine, withCategory } from "./owner.mjs";
 
@@ -684,7 +684,7 @@ const USAGE = `usage:
   node tools/token-report/index.mjs wakes <lead transcript.jsonl> [--since <ISO>] [--until <ISO>] [--subagents <dir>]
   node tools/token-report/index.mjs archive --body <#180 body file> --out <archive.md>
   А2 (JSONL records, README «JSONL-записи»): batch … [--jsonl <docs/metrics/token-report.jsonl>] [--work <#a=накладні,…>] [--events <events.json>]
-  node tools/token-report/index.mjs lead-day <lead transcript.jsonl> --date YYYY-MM-DD [--jsonl <file>] [--dry-run]
+  node tools/token-report/index.mjs lead-day <lead transcript.jsonl> --date YYYY-MM-DD [--subagents <dir>] [--jsonl <file>] [--dry-run]
   node tools/token-report/index.mjs owner-day --date YYYY-MM-DD [--local <Claude Code transcripts dir>] [--cloud <get_session.json …>]
       [--jsonl <file>] [--exclude <id,id>] [--category <session-id>=<category>,…] [--post] [--dry-run]   (owner sessions: numbers and ids only)
   node tools/token-report/index.mjs owner-import --comments <#180 comments text> [--jsonl <file>] [--body <#180 body file>] [--category <session-id>=<category>,…] [--dry-run]
@@ -1173,8 +1173,21 @@ export function main(argv, io) {
       if (seen.size === 0) io.stderr(`warning: no lead calls on ${opts.date}`);
       // owner, 2026-12-11: the day's cost split by step into categories (the lead's coordination is «Ведучий», his own file edits take the file category)
       const inDay = parseLines(readFile(file)).filter((r) => r.timestamp && Date.parse(r.timestamp) >= Date.parse(since) && Date.parse(r.timestamp) < Date.parse(until));
-      const split = splitSession(readSteps(inDay, { skipSidechain: true }), { mode: "lead", prices: readPrices(readFile, opts.prices) });
-      const record = leadDayRecord(opts.date, [...seen.values()], split);
+      const prices = readPrices(readFile, opts.prices);
+      const steps = readSteps(inDay, { skipSidechain: true });
+      const split = splitSession(steps, { mode: "lead", prices });
+      // owner, 2026-12-16: what the coordination went to — each call's cost to its turn's PR and cause (README.md, «coord»)
+      const exists = io.exists ?? ((p) => fs.existsSync(p));
+      const subagents = opts.subagents ?? `${file.replace(/\.jsonl$/, "")}/subagents`;
+      const prOf = new Map();
+      if (exists(subagents)) {
+        for (const a of readAgents(subagents, { list: io.list ?? ((d) => fs.readdirSync(d)), readFile, exists })) if (a.pr) prOf.set(a.agentId, a.pr);
+      } else if (opts.subagents) throw new UsageError(`${subagents}: no such subagents directory`);
+      const weights = steps.map((s) => stepWeight(s, prices));
+      const byUsd = weights.every((w) => w.usd !== null);
+      const cost = new Map(steps.map((s, i) => [s.id, byUsd ? weights[i].usd : weights[i].tokens]));
+      const coord = coordOf(leadTurns(readFile(file), { agentPr: (id) => prOf.get(id), all: true }), cost);
+      const record = leadDayRecord(opts.date, [...seen.values()], split, coord);
       io.stdout(JSON.stringify(record));
       if (opts.jsonl && !opts["dry-run"]) appendRecords(opts.jsonl, [record], { io, readFile, exists: io.exists ?? ((p) => fs.existsSync(p)) });
       return 0;
