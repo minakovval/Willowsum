@@ -9,7 +9,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const noComments = (t, mark) => t.split('\n').filter((l) => !l.trim().startsWith(mark)).join('\n');
 
-test('NFR-01@MVP FR 1 / hardening: the Caddy admin API stays on the container loopback (default) or off, never on every interface', () => {
+test('NFR-01@cloud FR 1 / hardening: the Caddy admin API stays on the container loopback (default) or off, never on every interface', () => {
   const caddy = noComments(read('infra/server/Caddyfile'), '#');
   const admin = caddy.match(/^\s*admin\s+(\S+)/m);
   if (admin) assert.match(admin[1], /^(off|localhost:\d+|127\.0\.0\.1:\d+|unix\/\S+)$/, `admin ${admin[1]}: reachable from other containers`);

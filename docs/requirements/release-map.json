@@ -1,7 +1,7 @@
 {
   "$comment": [
     "Карта міграції зрізів на ключі релізів (власник 2026-12-12; частина 1 PRC-02). Лише дані: нічого не мігрує.",
-    "slices — рішення (формат migrate-releases.mjs --map); items — пункти, що йдуть в інший реліз, ніж зріз (рішення власника 2026-12-04, docs/plans/releases.md, «Утримані пункти PoC перенесено»); open — зрізи, реліз яких план не визначає: питання власнику, не рішення (з 2026-12-16 порожньо: 82 зрізи отримали ключі, docs/decisions/log/2026-12-16-release-rename-open-slices.md).",
+    "slices — рішення (формат migrate-releases.mjs --map); items — пункти, що йдуть в інший реліз, ніж зріз (з 2026-12-16 порожньо: 11 пунктів рішення власника 2026-12-04 розділено перед міграцією, docs/decisions/log/2026-12-16-release-rename-items.md; утримані пункти — docs/plans/releases.md, «Утримані пункти PoC перенесено»); open — зрізи, реліз яких план не визначає: питання власнику, не рішення (з 2026-12-16 порожньо: 82 зрізи отримали ключі, docs/decisions/log/2026-12-16-release-rename-open-slices.md).",
     "Перегляд: node tools/req-check/index.mjs --release-map; один зріз: --show ID@зріз."
   ],
   "slices": {
@@ -764,17 +764,5 @@
     "L10N-02@MVP": "languages"
   },
   "open": {},
-  "items": {
-    "ARC-09@MVP FR 6": "cloud",
-    "NFR-01@MVP FR 1": "cloud",
-    "NFR-05@PoC v2 FR 7": "import",
-    "NFR-05@MVP FR 7": "family",
-    "NFR-05@MVP AC 2": "family",
-    "NFR-14@MVP EC 1": "family",
-    "NFR-08@PoC v2 FR 8": "ds",
-    "NFR-17@PoC v2 FR 3": "до-розбору",
-    "NFR-17@MVP FR 6": "до-розбору",
-    "NFR-17@v1 FR 6": "до-розбору",
-    "NFR-17@v2 FR 6": "до-розбору"
-  }
+  "items": {}
 }
