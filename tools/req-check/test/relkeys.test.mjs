@@ -76,11 +76,12 @@ test('a card on a release key: «Зрізи» and the release line name the key 
 
 test('source parseTag: key tags — one key, a range with … or –, «лише», lists; the order is releases.md', () => {
   assert.deepEqual(parseTag('лише poc'), ['poc']);
-  assert.deepEqual(parseTag('budget…web-mobile'), ['budget', 'family', 'web-mobile']);
-  assert.deepEqual(parseTag('budget–web-mobile'), ['budget', 'family', 'web-mobile']);
+  assert.deepEqual(parseTag('budget…web-mobile'), ['budget', 'family', 'shop-orders', 'web-mobile']);
+  assert.deepEqual(parseTag('budget–web-mobile'), ['budget', 'family', 'shop-orders', 'web-mobile']);
   assert.deepEqual(parseTag('лише accounts, ds…screens'), ['accounts', 'ds', 'screens']);
-  assert.deepEqual(parseTag('mobile-apps'), ['mobile-apps']);
-  assert.deepEqual(parseTag('vault'), ['vault', 'mobile-apps']);
+  assert.deepEqual(parseTag('languages'), ['languages']);
+  assert.deepEqual(parseTag('open-api'), ['open-api', 'languages']);
+  assert.deepEqual(parseTag('vault…mobile-apps'), ['vault', 'mobile-apps']);
   assert.equal(parseTag('web-mobile…budget'), null);
   assert.equal(parseTag('capital'), null);
   assert.equal(parseTag('PoC, accounts'), null, 'old values and keys do not mix in one tag');
