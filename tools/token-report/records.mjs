@@ -25,6 +25,12 @@ export const SPLIT_COLUMN = Object.freeze({ Розробка: "work", Дефек
 /** A split as stored: known keys, positive whole percents adding up to 100 (the journal is public: nothing else gets in). */
 export const validSplit = (s) => Boolean(s) && typeof s === "object" && !Array.isArray(s) && Object.keys(s).length > 0 && Object.entries(s).every(([k, v]) => Object.hasOwn(SPLIT_COLUMN, k) && Number.isInteger(v) && v > 0) && Object.values(s).reduce((a, b) => a + b, 0) === 100;
 
+/** Causes of a lead turn (`wakes.mjs` CAUSES), the keys of `coord.cause`. */
+export const COORD_CAUSES = ["agent", "workflow", "background", "github", "merge", "owner", "platform"];
+const permille = (o, key) => Boolean(o) && typeof o === "object" && !Array.isArray(o) && Object.keys(o).length > 0 && Object.keys(o).length <= 400 && Object.entries(o).every(([k, v]) => key(k) && Number.isInteger(v) && v > 0) && Object.values(o).reduce((a, b) => a + b, 0) === 1000;
+/** A lead day's `coord` as stored: `pr` ‰ by PR number (`#N`) or «—», `cause` ‰ by COORD_CAUSES; each adds up to 1000, nothing else gets in. */
+export const validCoord = (c) => Boolean(c) && typeof c === "object" && !Array.isArray(c) && Object.keys(c).length === 2 && permille(c.pr, (k) => k === "—" || /^#[1-9]\d{0,5}$/.test(k)) && permille(c.cause, (k) => COORD_CAUSES.includes(k));
+
 /** `{ category: percent }` of a record: its `split` (checked), else all of it in its `category` (default «Вимоги»). */
 export function effectiveSplit(r) {
   const s = r?.split;
@@ -175,10 +181,11 @@ export function prRecord({ pr, type, rounds, ci, at, calls, events, work, meta }
 }
 
 /** The lead's own day (owner, 2026-12-03, «щоденний рядок сам ведучий»): tokens by model of the lead transcript. */
-export function leadDayRecord(date, calls, split = null) {
+export function leadDayRecord(date, calls, split = null, coord = null) {
   const { tokens } = splitTokens(calls.map((c) => ({ ...c, role: "L" })));
   // `split` (owner, 2026-12-11): { category: percent } of the day's cost by step; an old record has none (all overhead)
-  return { schema: RECORD_SCHEMA, kind: "lead-day", date, tokens: tokens.map(({ role, ...t }) => t), ...(validSplit(split) ? { split } : {}) };
+  // `coord` (owner, 2026-12-16): what the coordination went to — ‰ by the PR of each lead turn and by what woke the lead
+  return { schema: RECORD_SCHEMA, kind: "lead-day", date, tokens: tokens.map(({ role, ...t }) => t), ...(validSplit(split) ? { split } : {}), ...(validCoord(coord) ? { coord } : {}) };
 }
 
 /** The kinds of a journal line: a record, or a correction line that supersedes the record it names (append-only, #1502/#1505). */
@@ -205,6 +212,7 @@ export function correctionErrors(r) {
   if (rec.schema !== RECORD_SCHEMA || !["lead-day", "owner-session"].includes(rec.kind)) errs.push("record: a schema-2 lead-day or owner-session");
   else if (recordKey(rec) !== r.target) errs.push("record: its key is not the target");
   if (rec.split !== undefined && !validSplit(rec.split)) errs.push("record.split: known categories, whole percents, sum 100");
+  if (rec.coord !== undefined && (rec.kind !== "lead-day" || !validCoord(rec.coord))) errs.push("record.coord: lead-day only, { pr, cause } per mille, sum 1000 each");
   const ok = Array.isArray(rec.tokens) && rec.tokens.every((t) => t && typeof t.model === "string" && ["input", "cacheWrite", "cacheRead", "output"].every((f) => isNumber(t[f])));
   if (!ok) errs.push("record.tokens: model and four non-negative numbers each");
   const roleOk = Array.isArray(rec.tokens) && rec.tokens.every((t) => t?.role === undefined || ["O", "a", "f", "r", "s", "c"].includes(t.role));

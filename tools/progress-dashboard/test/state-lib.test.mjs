@@ -1147,3 +1147,52 @@ describe('every session split by step into the same categories (owner, 2026-12-1
     assert.match(page, /лише координація ведучого/u);
   });
 });
+
+// owner, 2026-12-16: «хочу розуміти алокацію витрат ведучого, на що саме прийшли ці ресурси»
+describe('what the lead’s coordination went to (spend.coord)', () => {
+  const split = [{ day: '2026-12-11', lead: 100 }, { day: '2026-12-12', lead: 60 }, { day: '2026-12-13', lead: 40 }, { day: '2026-12-16', lead: 50 }];
+  const cat = (k) => ({ '#1': 'dev', '#2': 'proc', '#3': 'fix' })[k] ?? null;
+  const WAKES = ['старий коментар', `## Ходи ведучого, 2026-12-11 – 2026-12-12 (\`wakes\`)
+
+| PR | Ходів ведучого | Звіт агента | Workflow | Фонова команда | GitHub | Злиття | Власник | Платформа | Сер. контекст ходу, тис. |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| #1 | 3 | 2 | 0 | 1 | 0 | 0 | 0 | 0 | 100 |
+| #9 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 100 |
+| — | 2 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 1 000 |
+| **Разом** | 6 | 2 | 0 | 1 | 1 | 0 | 1 | 1 | 400 |`, 'пізніший коментар без таблиці'];
+  it('parseWakes reads the latest table: rows by PR or «—», the total row and malformed rows left out', () => {
+    const w = L.parseWakes(WAKES);
+    assert.deepEqual([w.from, w.to, w.rows.map((r) => r.pr)], ['2026-12-11', '2026-12-12', ['#1', '#9', '—']]);
+    assert.deepEqual(w.rows[2], { pr: '—', turns: 2, causes: { agent: 0, workflow: 0, background: 0, github: 0, merge: 0, owner: 1, platform: 1 }, ctx: 1000 });
+    assert.equal(L.parseWakes(['нічого']), null);
+    assert.equal(L.parseWakes(['## Ходи ведучого, 2026-12-11 – 2026-12-12\n| #1 | x | 1 |']), null);
+  });
+  it('estimate: turns × context over the «Ведучий» dollars of the table’s days; an unknown PR is «misc»', () => {
+    const c = L.leadCoord([], split, cat, L.parseWakes(WAKES));
+    // weights: #1 300, #9 100, — 2000 of 2400; $160 (11 + 12 Dec)
+    assert.deepEqual([c.src, c.from, c.to, c.days, c.usd], ['estimate', '2026-12-11', '2026-12-12', 2, 160]);
+    assert.deepEqual(c.kind, { dev: 20, req: 0, proc: 0, fix: 0, misc: 6.7, none: 133.3 });
+    // causes: agent 200, background 100, github 100, owner 1000, platform 1000 of 2400
+    assert.deepEqual(c.cause, { agent: 13.3, workflow: 0, background: 6.7, github: 6.7, merge: 0, owner: 66.7, platform: 66.7 });
+    assert.deepEqual(c.top, [{ pr: '#1', cat: 'dev', usd: 20 }, { pr: '#9', cat: 'misc', usd: 6.7 }]);
+  });
+  it('records win over the estimate: each day’s «Ведучий» dollars shared out by its coord; a day without «Ведучий» or coord is left out', () => {
+    const recs = [
+      { kind: 'lead-day', date: '2026-12-13', coord: { pr: { '#2': 500, '—': 500 }, cause: { github: 1000 } } },
+      { kind: 'lead-day', date: '2026-12-16', coord: { pr: { '#3': 1000 }, cause: { agent: 600, merge: 400 } } },
+      { kind: 'lead-day', date: '2026-12-12' },
+      { kind: 'lead-day', date: '2026-12-20', coord: { pr: { '#1': 1000 }, cause: { agent: 1000 } } },
+      { kind: 'lead-day', date: '2026-12-11', coord: { pr: { 'bad key': 1000 }, cause: { agent: 1000 } } },
+    ];
+    const c = L.leadCoord(recs, split, cat, L.parseWakes(WAKES));
+    assert.deepEqual([c.src, c.from, c.to, c.days, c.usd], ['record', '2026-12-13', '2026-12-16', 2, 90]);
+    assert.deepEqual(c.kind, { dev: 0, req: 0, proc: 20, fix: 50, misc: 0, none: 20 });
+    assert.deepEqual(c.cause, { agent: 30, workflow: 0, background: 0, github: 40, merge: 20, owner: 0, platform: 0 });
+    assert.equal(L.leadCoord([], split, cat, null), null, 'no records and no table: nothing to show');
+  });
+  it('state.mjs publishes spend.coord from the corrected journal, with the #180 table only while no record has coord', () => {
+    const SRC = read('tools/progress-dashboard/state.mjs');
+    assert.match(SRC, /spend\.coord = L\.leadCoord\(leadDays, split,/u);
+    assert.match(SRC, /if \(!leadDays\.some\(\(r\) => r\.coord\)\)/u);
+  });
+});

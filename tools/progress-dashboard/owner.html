@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5M6iYt+NG0bXgrv/j8Ik6adN3wcsxVcjU9NqgYq24DY='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6H+koa1+HhjDITZEEn1vpoMWax7bRfqjHKhEbJxkrZ4='; style-src 'unsafe-inline'; img-src 'self' https://raw.githubusercontent.com; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Willowsum · стан проєкту</title>
 <!-- PRC-02 (owner, 2026-12-06, docs/decisions/log/2026-12-06-owner-dashboard-redesign.md): the owner dashboard. It reads
@@ -190,6 +190,7 @@ a.tile.zero{opacity:.55}
 .qtiles{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
 .qtiles .tile span.t{font-weight:600;color:var(--text)}
 .hbars{display:grid;gap:6px}
+.hb.wide{grid-template-columns:minmax(120px,240px) minmax(0,1fr) 92px}.hb.wide .lbl{overflow:hidden;text-overflow:ellipsis}@media(max-width:600px){.hb.wide{grid-template-columns:minmax(0,1fr) 92px;row-gap:3px}.hb.wide .lbl{grid-column:1/-1}}.fold>summary h3{margin:0}
 .hb{display:grid;grid-template-columns:118px minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:13px}
 .hb .lbl{color:var(--text2);white-space:nowrap}.hb .lbl b{color:var(--text);font-weight:600}
 .hb .trk{height:16px;border-radius:4px;background:var(--idle-bg);overflow:hidden}
@@ -283,6 +284,7 @@ a.tile.zero{opacity:.55}
 <section id="pace"><h2>Темп і запас роботи</h2><div id="pacebox"></div></section>
 <section class="span2" id="spsec"><h2>Куди йдуть ресурси</h2>
 <div class="tiles" id="cattiles"></div><div class="mix" id="mixbar" aria-hidden="true"></div><p class="note" id="catnote"></p>
+<details class="fold" id="coordfold" hidden><summary><h3>На що пішли витрати ведучого</h3><span class="foldsum" id="coordsum"></span></summary><div id="coordbox"></div></details>
 <h3 id="stitle">Витрати по тижнях ліміту за видами роботи</h3><p class="crumbs" id="scrumbs"></p>
 <div class="tabs" role="group" aria-label="Розбивка" id="gtabs" style="margin-right:8px"><button aria-pressed="true" data-g="week">По тижнях</button><button aria-pressed="false" data-g="day">По днях</button></div><div class="tabs" role="group" aria-label="Одиниці" id="stabs"><button aria-pressed="true" data-m="usd">Долари</button><button aria-pressed="false" data-m="pct">Частки, %</button></div>
 <div class="chart" id="schart"><svg id="ssvg" role="img" aria-label="Витрати по днях за видами роботи"></svg><div class="tip" id="stip"></div></div>
@@ -1060,6 +1062,21 @@ ${askSt(`q:${q.id}`)}</div></details>`;
   $("cattiles").innerHTML = CAT.map(([k, n, h]) => `<div class="tile ctile" style="border-color:${col(k)}" title="${esc(h)}"><span>${n}</span><b>${usd(SP.cats[k])}</b><small>${Math.round(SP.cats[k] / tot * 100)}% усіх витрат</small></div>`).join("");
   $("mixbar").innerHTML = CAT.map(([k]) => `<i style="width:${SP.cats[k] / tot * 100}%;background:${col(k)}"></i>`).join("");
   $("catnote").textContent = `Кожна сесія ділиться на ці категорії: день ведучого і ваші сесії — за кроками (що робив кожен крок), сесії агентів — за «Видом роботи» їхнього PR. Ваші сесії й окремі сесії поза ведучим — ${usd(SP.cats.own ?? 0)} з ${usd(tot)}, уже розкладені по категоріях. До ${SP.stepFrom ? date(SP.stepFrom + "T00:00:00Z", { day: "numeric", month: "long" }) : "початку обліку за кроками"} день ведучого записано без кроків: увесь він у «Ведучий».`;
+  // what the lead's coordination went to (owner, 2026-12-16): by the kind of the PR of each turn and by what woke him
+  const C = SP.coord;
+  if (C && C.usd > 0 && C.kind && C.cause) {
+    const KIND = [["dev", "Розробка", col("dev")], ["req", "Вимоги", col("req")], ["proc", "Процеси", col("proc")], ["fix", "Дефекти і стабілізація", col("fix")], ["misc", "Issue чи закритий PR", "var(--text3)"], ["none", "Без PR", "var(--text3)"]];
+    const WHY = [["agent", "Звіти агентів"], ["background", "Фонові команди"], ["github", "Події GitHub"], ["owner", "Ваші повідомлення"], ["platform", "Платформа"], ["merge", "Злиття"], ["workflow", "Workflow"]];
+    const bars = (list, of) => { const mx = Math.max(...list.map(([k]) => Number(of[k]) || 0), 1); return `<div class="hbars">${list.filter(([k]) => (Number(of[k]) || 0) > 0).sort(([a], [b]) => of[b] - of[a]).map(([k, n, c]) => `<div class="hb wide"><span class="lbl" title="${esc(n)}">${esc(n)}</span><span class="trk"><i style="width:${of[k] / mx * 100}%;background:${c ?? "var(--accent)"}"></i></span><span class="v">${usd(of[k])} · ${Math.round(of[k] / C.usd * 100)}%</span></div>`).join("")}</div>`; };
+    const per = `${date(C.from + "T00:00:00Z", { day: "numeric", month: "long" })}${C.to && C.to !== C.from ? ` – ${date(C.to + "T00:00:00Z", { day: "numeric", month: "long" })}` : ""}`;
+    const est = C.src === "estimate", perH = esc(per);
+    $("coordsum").innerHTML = `${usd(C.usd)} · ${perH}${est ? ` <span class="chip warn">оцінка</span>` : ""}`;
+    const top = (C.top ?? []).filter((t) => /^#\d+$/.test(t.pr));
+    $("coordbox").innerHTML = `<div class="duo"><div><h3>Який вид роботи він координував</h3>${bars(KIND, C.kind)}</div><div><h3>Що його будило</h3>${bars(WHY, C.cause)}</div></div>
+${top.length ? `<p class="note">Найдорожчі в координації PR: ${top.map((t) => `<a href="${GH}/pull/${Number(t.pr.slice(1))}" target="_blank" rel="noopener">#${Number(t.pr.slice(1))}</a> ${usd(t.usd)}`).join(" · ")}.</p>` : ""}
+<p class="note">${est ? `Оцінка: справжню ціну кожного ходу ведучого ще не записано, тож частки пораховано з таблиці ходів у #180 (<code>wakes</code>) за ${perH} — вага ходу дорівнює його середньому контексту. Точні частки з'являться, коли щоденний запис ведучого міститиме поле <code>coord</code>.` : `Кожен виклик моделі ведучого віднесено до ходу, у якому його зроблено, а хід — до PR і причини, що його розбудила (${C.days} ${plural(C.days, "день", "дні", "днів")} із записом). Вид роботи — з «Виду роботи» PR.`} «Без PR» — ходи без конкретного PR: ваші повідомлення, нагадування платформи, загальні справи. «Фонові команди» — очікування CI й інших команд ведучого; «Платформа» — нагадування, перезапуски, стиснення контексту. Сума — лише координація («Ведучий»), без його власних правок файлів.</p>`;
+    $("coordfold").hidden = false;
+  }
   $("slegend").innerHTML = CAT.map(([k, n, h]) => `<span title="${esc(h)}"><i style="background:${col(k)}"></i>${n}</span>`).join("") + `<span><i style="background:repeating-linear-gradient(45deg,var(--text3) 0 2px,transparent 2px 4px)"></i>сума не записана</span><span><b style="display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:var(--text);color:var(--surface);font-size:10px;margin-right:5px">1</b>перепад, пояснення нижче</span>`;
   const days = SP.split, spikes = days.filter((d) => d.why && !d.gap);
   spikes.forEach((d, i) => d.no = i + 1);
