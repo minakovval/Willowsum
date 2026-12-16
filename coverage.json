@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-16T10:48:20.349Z",
-  "sha": "5e54f1f69c274931c26992a11504fd3c8a39d0b9",
+  "generatedAt": "2026-12-16T11:13:21.552Z",
+  "sha": "db8e9223ba09c731d377563586b187b7c138679a",
   "releases": [
     {
       "release": "PoC",
@@ -45,6 +45,26 @@
       }
     },
     {
+      "release": "cloud",
+      "slices": 1,
+      "FR": {
+        "covered": 1,
+        "total": 1
+      },
+      "AC": {
+        "covered": 0,
+        "total": 0
+      },
+      "EC": {
+        "covered": 0,
+        "total": 0
+      },
+      "items": {
+        "covered": 1,
+        "total": 1
+      }
+    },
+    {
       "release": "PoC v2",
       "slices": 125,
       "FR": {
@@ -68,8 +88,8 @@
       "release": "MVP",
       "slices": 344,
       "FR": {
-        "covered": 646,
-        "total": 2928
+        "covered": 645,
+        "total": 2927
       },
       "AC": {
         "covered": 815,
@@ -80,16 +100,16 @@
         "total": 724
       },
       "items": {
-        "covered": 1620,
-        "total": 6674
+        "covered": 1619,
+        "total": 6673
       }
     },
     {
       "release": "v1-mobile",
       "slices": 65,
       "FR": {
-        "covered": 54,
-        "total": 694
+        "covered": 53,
+        "total": 693
       },
       "AC": {
         "covered": 51,
@@ -100,8 +120,8 @@
         "total": 212
       },
       "items": {
-        "covered": 134,
-        "total": 1586
+        "covered": 133,
+        "total": 1585
       }
     },
     {
@@ -178,6 +198,11 @@
     },
     {
       "release": "main-flows",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "cloud",
       "total": 0,
       "byType": {}
     },
