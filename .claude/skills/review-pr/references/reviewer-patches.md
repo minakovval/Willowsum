@@ -15,5 +15,5 @@ Read when you apply a reviewer patch: check your own commit against these lists.
 - E2e tests (`apps/web/e2e/**`) stay allowed.
 - Helper (not in CI): `reviewerPatchViolations` in `tools/pr-rules/lib/reviewer-patches.mjs`.
 - A patch never switches a test off, deletes a test file, removes or changes a test, suite or assertion, and never adds
-  a directive comment (the list in `security-review` §0 «Light confirmation»); a changed test title is a text patch and
+  a directive comment (the list in [light confirmation](../../security-review/references/light-confirmation.md)); a changed test title is a text patch and
   stays allowed.
