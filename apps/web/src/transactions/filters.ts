@@ -74,11 +74,14 @@ export function normalizeAmount(text: string): string | null {
   return AMOUNT.test(v) ? v : null;
 }
 
+/** The earliest year a filter date takes: the same 1900 floor as the date field (CMP-02); «0019» never gets in. */
+const MIN_YEAR = 1900;
+
 function isDate(v: string): boolean {
   if (!ISO_DATE.test(v)) return false;
   const [y, m, d] = v.split("-").map(Number) as [number, number, number];
   const at = new Date(Date.UTC(y, m - 1, d));
-  return y >= 1 && at.getUTCMonth() === m - 1 && at.getUTCDate() === d;
+  return y >= MIN_YEAR && at.getUTCMonth() === m - 1 && at.getUTCDate() === d;
 }
 
 /** A stored filter set as the list can send it (DAT-01@PoC FR 7); anything else is not used. */

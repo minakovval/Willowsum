@@ -113,6 +113,12 @@ describe("NFR-09@PoC FR 3: dates and time zones", () => {
     }
   });
 
+  it("№ 36: a date with a short year «0019» is formatted as the year 19, it does not throw", () => {
+    expect(() => formatDate("uk", "0019-01-05")).not.toThrow();
+    expect(plain(formatDate("en", "0019-01-05"))).toContain("19");
+    expect(() => formatDate("uk", "0001-01-01")).not.toThrow();
+  });
+
   it("NFR-09@PoC FR 3: a UTC time stamp is shown in the user's time zone, 24-hour clock for uk and en", () => {
     const at = "2026-07-15T12:05:00Z";
     expect(plain(formatDateTime("uk", at, "Europe/Kyiv"))).toBe("15 лип. 2026 р., 15:05");

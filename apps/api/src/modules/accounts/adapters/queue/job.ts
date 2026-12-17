@@ -143,6 +143,16 @@ const handOffSchema = z.discriminatedUnion("kind", [
     dissolved: z.number().int().min(0),
   }),
   z.strictObject({
+    kind: z.literal("wallet-moved"),
+    accountId: uuid,
+    fromAccountId: uuid,
+    subaccountId: uuid,
+    actorAccountId: uuid,
+    changeId: uuid,
+    op: z.enum(["split", "join", "undo"]),
+    changes: changesSchema.min(1).max(3),
+  }),
+  z.strictObject({
     kind: z.literal("settings-changed"),
     accountId: uuid,
     actorAccountId: uuid,

@@ -52,7 +52,7 @@ export interface MergeRecord {
   readonly keptContentAfter?: string;
   /**
    * #1633: the transactions each removed rule named («за правилом №») before the merge, to name it again on «Відмінити»
-   * — at most `REPOINTED_MAX` per merge, the newest first; a transaction beyond the cap keeps naming the kept rule.
+   * — at most `REPOINTED_MAX` per merge, which of them is not defined (the update has no order); a transaction beyond the cap keeps naming the kept rule.
    */
   readonly repointed?: readonly RepointedRule[];
 }

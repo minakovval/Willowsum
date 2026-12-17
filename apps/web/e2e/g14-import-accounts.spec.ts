@@ -93,6 +93,8 @@ async function answer(
       });
     if (path === `/v1/import/batches/${BATCH}`) return send(200, batch);
     if (path === "/v1/accounts") return send(200, { items: accounts, nextCursor: null });
+    // IMP-08@main-flows FR 8: the step reads the member's permissions; the member may create accounts here.
+    if (path === "/v1/me/permissions") return send(200, { permissions: ["accounts.create"] });
     if (path === "/v1/space")
       return send(200, { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" });
     return send(200, {});
