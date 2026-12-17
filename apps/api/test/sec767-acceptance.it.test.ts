@@ -50,7 +50,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-21@PoC «Правила з історії розбору» e) (wave 2 row 237) on a real PostgreSQL, through the real API and the worker
+ * BUD-21@poc «Правила з історії розбору» e) (wave 2 row 237) on a real PostgreSQL, through the real API and the worker
  * as src/wiring.ts wires it: the check on the history (FR 18), the suggestions against the space's transactions (FR 19)
  * and rules (FR 20), the acceptance into ordinary rules «з історії» below the existing ones in the order of FR 20 with
  * their tags created and «Застосувати до наявних» as one run with «Відмінити» for 7 days (FR 22), the rejection for

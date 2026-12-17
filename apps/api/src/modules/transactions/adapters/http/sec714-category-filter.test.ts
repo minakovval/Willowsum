@@ -11,8 +11,8 @@ const SPACE = "6f1c1c2e-8b0a-4c47-9a4e-0f6a1d2b3c4d";
 const A = "0b7e5a3c-1d2f-4e6a-8b9c-7d8e9f0a1b2c";
 const B = "3c9d2e1f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 
-describe("FIN-03@PoC FR 22 (security, PR 714): the category filter's sources and SQL", () => {
-  it("FIN-03@PoC FR 22: both sources are asked for the caller's space only, with what is left of the request's bound + 1 as the limit, and the ids go as parameters", async () => {
+describe("FIN-03@poc FR 22 (security, PR 714): the category filter's sources and SQL", () => {
+  it("FIN-03@poc FR 22: both sources are asked for the caller's space only, with what is left of the request's bound + 1 as the limit, and the ids go as parameters", async () => {
     const asked: unknown[][] = [];
     const port = {
       withCategories: async (...args: unknown[]) => {
@@ -61,7 +61,7 @@ describe("FIN-03@PoC FR 22 (security, PR 714): the category filter's sources and
     ["a space", `category.eq: ${A}`],
     ["an array literal", `category.in:${A}}','{${B}`],
   ])(
-    "FIN-03@PoC FR 22: %s in a category filter is refused before any query, without the value in the problem",
+    "FIN-03@poc FR 22: %s in a category filter is refused before any query, without the value in the problem",
     (_name, filter) => {
       let thrown: unknown;
       try {
@@ -75,7 +75,7 @@ describe("FIN-03@PoC FR 22 (security, PR 714): the category filter's sources and
   );
 
   it.each([`Category.eq:${A}`, `category .eq:${A}`, `categoryId.eq:${A}`, `category.EQ:${A}`, `category.eq`])(
-    "FIN-03@PoC FR 22: %s is not a category filter — it stays with the whitelisted filters, which refuse it",
+    "FIN-03@poc FR 22: %s is not a category filter — it stays with the whitelisted filters, which refuse it",
     (filter) => {
       expect(takeCategoryFilters([filter])).toEqual({ rest: [filter], categories: [] });
     },

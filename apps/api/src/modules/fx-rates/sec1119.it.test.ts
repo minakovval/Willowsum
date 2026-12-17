@@ -27,7 +27,7 @@ beforeEach(async () => {
 });
 
 describe("sec#1119: the hryvnia is the NBU's", () => {
-  it("VAL-05@PoC v2 FR 3: EUR → UAH reads the NBU even when the ECB table has a hryvnia row — one pair and many", async () => {
+  it("VAL-05@accounts FR 3: EUR → UAH reads the NBU even when the ECB table has a hryvnia row — one pair and many", async () => {
     const one = await reader().rate("EUR", "UAH", "2026-11-12");
     expect([one.rate.rate.toFixed(), one.rate.source]).toEqual(["45", "NBU"]);
     const many = await reader().rates([

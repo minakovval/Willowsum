@@ -11,7 +11,7 @@ import {
 } from "../tokens/index.ts";
 
 /**
- * DS-14@PoC items 1, 2, 4, 5, 7 and 10, criteria 7, 8 and 9, and edge case 2 on the real stylesheets (light theme,
+ * DS-14@poc items 1, 2, 4, 5, 7 and 10, criteria 7, 8 and 9, and edge case 2 on the real stylesheets (light theme,
  * 1280 px; the contrast pairs in both themes). Items 3, 6, 8, 9 and the criteria on focus are in
  * `dialog/ds14-items.test.tsx` and `tokens/contrast.test.ts`.
  */
@@ -40,8 +40,8 @@ function px(value: string): number {
   return Function(`return (${expr})`)() as number;
 }
 
-describe("DS-14@PoC interaction states (stylesheets)", () => {
-  it("DS-14@PoC FR 1: a button and a field have a rule for every state — normal, hover, pressed (buttons), focus, disabled, and loading (buttons)", () => {
+describe("DS-14@poc interaction states (stylesheets)", () => {
+  it("DS-14@poc FR 1: a button and a field have a rule for every state — normal, hover, pressed (buttons), focus, disabled, and loading (buttons)", () => {
     for (const s of [
       ".ws-button",
       ".ws-button:hover",
@@ -69,7 +69,7 @@ describe("DS-14@PoC interaction states (stylesheets)", () => {
     expect(rule(components, ".ws-check-box[data-checked]")["background"]).toBe("var(--ws-brand)");
   });
 
-  it("DS-14@PoC FR 2: primary is brand, brand-hover, brand-pressed with on-brand text; secondary is surface-200 with a 1 px border-control border and ink, surface-300 on hover, line pressed; quiet takes surface-300 on hover; a field's border turns ink on hover", () => {
+  it("DS-14@poc FR 2: primary is brand, brand-hover, brand-pressed with on-brand text; secondary is surface-200 with a 1 px border-control border and ink, surface-300 on hover, line pressed; quiet takes surface-300 on hover; a field's border turns ink on hover", () => {
     expect(rule(components, ".ws-button-primary")["background"]).toBe("var(--ws-brand)");
     expect(rule(components, ".ws-button-primary")["color"]).toBe("var(--ws-on-brand)");
     expect(rule(components, ".ws-button-primary:hover")["background"]).toBe("var(--ws-brand-hover)");
@@ -93,7 +93,7 @@ describe("DS-14@PoC interaction states (stylesheets)", () => {
     expect(literals).toEqual([]);
   });
 
-  it("DS-14@PoC FR 4: nothing pinned to the page can cover a focused element — the navigation sits beside the content, not over it, and there is no sticky bar", () => {
+  it("DS-14@poc FR 4: nothing pinned to the page can cover a focused element — the navigation sits beside the content, not over it, and there is no sticky bar", () => {
     expect(all.filter((d) => d.property === "position" && d.value === "sticky")).toEqual([]);
     // The page content starts after the navigation (the sidebar or the rail), so the sidebar never overlaps it.
     expect(rule(shell, ".ws-shell-body")["margin-inline-start"]).toBe("var(--ws-nav-width)");
@@ -112,12 +112,12 @@ describe("DS-14@PoC interaction states (stylesheets)", () => {
     );
   });
 
-  it("DS-14@PoC FR 5: a disabled button is the same button at 35 %, a disabled field is disabled-bg with disabled-ink and no border; a read-only field keeps its border and stands on surface-100", () => {
+  it("DS-14@poc FR 5: a disabled button is the same button at 35 %, a disabled field is disabled-bg with disabled-ink and no border; a read-only field keeps its border and stands on surface-100", () => {
     const disabled = rule(
       components,
       '.ws-button:disabled, .ws-button[aria-disabled="true"], .ws-button[aria-disabled="true"]:hover, .ws-button[aria-disabled="true"]:active',
     );
-    // A button is the same button at 35 % opacity (CMP-01@PoC «Вимкнено»); a field keeps the disabled colours.
+    // A button is the same button at 35 % opacity (CMP-01@poc «Вимкнено»); a field keeps the disabled colours.
     expect(disabled).toMatchObject({ opacity: "0.35", cursor: "not-allowed" });
     expect(rule(components, '.ws-field[data-state="disabled"] .ws-field-box')).toMatchObject({
       background: "var(--ws-disabled-bg)",
@@ -131,7 +131,7 @@ describe("DS-14@PoC interaction states (stylesheets)", () => {
     expect(rule(components, ".ws-disabled-reason")["color"]).toBe("var(--ws-ink-muted)");
   });
 
-  it("DS-14@PoC FR 6, AC6: a loading button keeps its size — the busy rule changes only the cursor and takes the spinner's room out of the padding", () => {
+  it("DS-14@poc FR 6, AC6: a loading button keeps its size — the busy rule changes only the cursor and takes the spinner's room out of the padding", () => {
     const busy = [...components.filter((d) => d.selector.startsWith('.ws-button[aria-busy="true"]'))];
     expect(busy.map((d) => d.property).sort()).toEqual(["cursor", "padding-inline"]);
     for (const p of ["width", "min-width", "height", "min-height", "font-size", "border-width"])
@@ -139,7 +139,7 @@ describe("DS-14@PoC interaction states (stylesheets)", () => {
     expect(rule(components, '.ws-button[aria-busy="true"]')["cursor"]).toBe("progress");
   });
 
-  it("DS-14@PoC FR 7, AC8: a typical button is 36 px and a small one 32 px visibly, and each has a hit area of at least 44 × 44 px", () => {
+  it("DS-14@poc FR 7, AC8: a typical button is 36 px and a small one 32 px visibly, and each has a hit area of at least 44 × 44 px", () => {
     const visible = (selector: string) => px(rule(components, selector)["min-height"]!);
     expect(visible(".ws-button")).toBe(36);
     expect(visible(".ws-button-sm")).toBe(32);
@@ -160,14 +160,14 @@ describe("DS-14@PoC interaction states (stylesheets)", () => {
     expect(px(rule(components, ".ws-field-box")["block-size"]!)).toBe(40);
   });
 
-  it("DS-14@PoC FR 10: links in running text are underlined; a stand-alone link is underlined on hover and focus and inside a paragraph or list it is underlined always", () => {
+  it("DS-14@poc FR 10: links in running text are underlined; a stand-alone link is underlined on hover and focus and inside a paragraph or list it is underlined always", () => {
     expect(rule(base, "a")["text-decoration"]).toBe("underline");
     expect(rule(base, "p .ws-link, li .ws-link")["text-decoration"]).toBe("underline");
     expect(rule(base, ".ws-link")["text-decoration"]).toBe("none");
     expect(rule(base, ".ws-link:hover, .ws-link:focus-visible")["text-decoration"]).toBe("underline");
   });
 
-  it("DS-14@PoC AC7: the ring of a date field with a calendar button is drawn around the whole field box, not the inner input; the input draws none of its own", () => {
+  it("DS-14@poc AC7: the ring of a date field with a calendar button is drawn around the whole field box, not the inner input; the input draws none of its own", () => {
     const ring = rule(components, ".ws-field-box:has(.ws-field-input:focus-visible)");
     expect(ring["outline"]).toBe("var(--ws-focus-ring-width) solid var(--ws-focus-ring-color)");
     expect(ring["outline-offset"]).toBe("var(--ws-focus-ring-offset)");
@@ -179,7 +179,7 @@ describe("DS-14@PoC interaction states (stylesheets)", () => {
   });
 
   it.each(["light", "dark"] as const)(
-    "DS-14@PoC AC9: the border of the secondary button, the field and the check box has at least 3 : 1 against its background in the %s theme",
+    "DS-14@poc AC9: the border of the secondary button, the field and the check box has at least 3 : 1 against its background in the %s theme",
     (theme) => {
       const border = colors["border-control"][theme];
       const bg = colors["surface-200"][theme];
@@ -192,7 +192,7 @@ describe("DS-14@PoC interaction states (stylesheets)", () => {
     },
   );
 
-  it("DS-14@PoC EC2: in forced-colours mode the focus ring is an outline, which the system keeps, and no forced-colours rule removes it or the control borders", () => {
+  it("DS-14@poc EC2: in forced-colours mode the focus ring is an outline, which the system keeps, and no forced-colours rule removes it or the control borders", () => {
     const forced = all.filter((d) => d.atRules.some((a) => a.includes("forced-colors")));
     expect(forced.length).toBeGreaterThan(0);
     for (const d of forced) {

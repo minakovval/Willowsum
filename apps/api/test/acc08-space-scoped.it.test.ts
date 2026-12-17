@@ -9,7 +9,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 import { leakText } from "./leak-text.ts";
 
 /**
- * ACC-08@PoC FR 2 for a scoped member (#200), through the real API on a real PostgreSQL: `GET /v1/space` needs only
+ * ACC-08@poc FR 2 for a scoped member (#200), through the real API on a real PostgreSQL: `GET /v1/space` needs only
  * `household.data.read`, which a scoped member keeps, so a scoped Editor, Viewer or Advisor reads the name, region and
  * reporting currency of the session's own space, and never another space's. A scoped Owner or Admin is impossible
  * (00-general «Область доступу») and is refused. Names and accounts are synthetic.
@@ -65,9 +65,9 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("ACC-08@PoC FR 2: a scoped member reads the name of its own space", () => {
+describe("ACC-08@poc FR 2: a scoped member reads the name of its own space", () => {
   it.each([["editor"], ["viewer"], ["advisor"]])(
-    "ACC-08@PoC FR 2: a scoped %s gets the name, region and currency of the session's space (200), not another's",
+    "ACC-08@poc FR 2: a scoped %s gets the name, region and currency of the session's space (200), not another's",
     async (role) => {
       const own = await newSpace("Соломія Обмежена");
       const other = await newSpace("Богдан Сторонній");
@@ -91,7 +91,7 @@ describe("ACC-08@PoC FR 2: a scoped member reads the name of its own space", () 
   );
 
   it.each([["owner"], ["admin"]])(
-    "ACC-08@PoC FR 2: a scoped %s cannot exist (Owner and Admin are never scoped), so it reads nothing (403)",
+    "ACC-08@poc FR 2: a scoped %s cannot exist (Owner and Admin are never scoped), so it reads nothing (403)",
     async (role) => {
       const own = await newSpace("Остап Неможливий");
       const res = await getSpace(own, role);

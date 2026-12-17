@@ -9,7 +9,7 @@ import { createTestDatabase } from "./db.ts";
 import { realModulesDir } from "./real-modules.ts";
 
 /**
- * ACC-04@PoC FR 4 (owner decision 2026-11-14: a device is the browser and the system without versions): migration
+ * ACC-04@poc FR 4 (owner decision 2026-11-14: a device is the browser and the system without versions): migration
  * 0007 keeps the device history of the previous release (SHA-256 of the whole user agent) as scheme 1, which sign-in
  * still recognises, and converts at once what it can name — a device a «Це був не я» link names by browser and
  * system. Applied in two steps (0001–0006, synthetic rows, then 0007) on a throw-away database.
@@ -36,7 +36,7 @@ afterAll(async () => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
-describe("ACC-04@PoC FR 4: the device history before the browser-and-system rule gives no extra letters", () => {
+describe("ACC-04@poc FR 4: the device history before the browser-and-system rule gives no extra letters", () => {
   it("0007 marks the old rows scheme 1 and adds the browser-and-system key of a device a «Це був не я» link names", async () => {
     const source = path.join(realModulesDir, "identity/adapters/db/migrations");
     const target = path.join(dir, "identity/adapters/db/migrations");

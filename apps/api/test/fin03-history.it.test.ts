@@ -22,7 +22,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { leakText } from "./leak-text.ts";
 
 /**
- * FIN-03@PoC FR 27 (issue #439), through the real API on a real PostgreSQL: «Історія змін» of the details S-047 —
+ * FIN-03@poc FR 27 (issue #439), through the real API on a real PostgreSQL: «Історія змін» of the details S-047 —
  * `GET /v1/transactions/{id}/history`, the transaction's entries of the space's own audit log (FR 20) and of its
  * category, never reconstructed. Space isolation (AC12, П-rules): another space's transaction is not found and nothing
  * of its log is returned; the history carries no free text and no account id. Every name and amount is synthetic;
@@ -218,8 +218,8 @@ beforeEach(() => {
   off.clear();
 });
 
-describe("FIN-03@PoC FR 27: «Історія змін» of a transaction", () => {
-  it("FIN-03@PoC FR 27: the history is what the audit log recorded — create, the edit, the category and the note, oldest first", async () => {
+describe("FIN-03@poc FR 27: «Історія змін» of a transaction", () => {
+  it("FIN-03@poc FR 27: the history is what the audit log recorded — create, the edit, the category and the note, oldest first", async () => {
     const space = await newSpace();
     const { id, category } = await edited(space);
     const res = await history(space, id);
@@ -258,7 +258,7 @@ describe("FIN-03@PoC FR 27: «Історія змін» of a transaction", () =>
     for (const e of items) expect(Date.parse(e.occurredAt)).not.toBeNaN();
   });
 
-  it("FIN-03@PoC FR 20: the history leaks no free text, no account id and no space id", async () => {
+  it("FIN-03@poc FR 20: the history leaks no free text, no account id and no space id", async () => {
     const space = await newSpace();
     const { id } = await edited(space);
     const body = leakText((await history(space, id)).body);
@@ -267,7 +267,7 @@ describe("FIN-03@PoC FR 27: «Історія змін» of a transaction", () =>
     expect(body).not.toMatch(/dedupe|householdId|actorId|entityType/);
   });
 
-  it("FIN-03@PoC FR 20: another member's change is told as «member», without its account id", async () => {
+  it("FIN-03@poc FR 20: another member's change is told as «member», without its account id", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const id = await add(space, account, "-12.00");
@@ -287,8 +287,8 @@ describe("FIN-03@PoC FR 27: «Історія змін» of a transaction", () =>
   });
 });
 
-describe("FIN-03@PoC AC12: another space's history is not readable", () => {
-  it("FIN-03@PoC AC12 (history): a user of another space gets 404 and nothing of the log; the owner's history is unchanged", async () => {
+describe("FIN-03@poc AC12: another space's history is not readable", () => {
+  it("FIN-03@poc AC12 (history): a user of another space gets 404 and nothing of the log; the owner's history is unchanged", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const { id } = await edited(owner);
@@ -305,7 +305,7 @@ describe("FIN-03@PoC AC12: another space's history is not readable", () => {
     expect((await history(owner, id)).json()).toEqual(before);
   });
 
-  it("FIN-03@PoC AC12 (history): an unknown or deleted transaction is not found — 404 for both alike", async () => {
+  it("FIN-03@poc AC12 (history): an unknown or deleted transaction is not found — 404 for both alike", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const id = await add(space, account, "-7.00");
@@ -318,7 +318,7 @@ describe("FIN-03@PoC AC12: another space's history is not readable", () => {
     expect(deleted.json().code).toBe(unknown.json().code);
   });
 
-  it("FIN-03@PoC AC12 (history): a scoped member of the space reads no history (404, like the transaction)", async () => {
+  it("FIN-03@poc AC12 (history): a scoped member of the space reads no history (404, like the transaction)", async () => {
     const space = await newSpace();
     const { id } = await edited(space);
     const res = await history(space, id, { userId: randomUUID(), role: "editor", scoped: true });
@@ -327,8 +327,8 @@ describe("FIN-03@PoC AC12: another space's history is not readable", () => {
   });
 });
 
-describe("FIN-03@PoC FR 27: behind its release flag", () => {
-  it("FIN-03@PoC FR 27: «Історія змін» is behind the release flag `transactions.history` (404 when off)", async () => {
+describe("FIN-03@poc FR 27: behind its release flag", () => {
+  it("FIN-03@poc FR 27: «Історія змін» is behind the release flag `transactions.history` (404 when off)", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const id = await add(space, account, "-3.00");
@@ -338,7 +338,7 @@ describe("FIN-03@PoC FR 27: behind its release flag", () => {
     expect((await history(space, id)).statusCode).toBe(200);
   });
 
-  it("FIN-03@PoC FR 27: one answer carries at most the newest HISTORY_MAX entries, oldest first, and says that it is cut", async () => {
+  it("FIN-03@poc FR 27: one answer carries at most the newest HISTORY_MAX entries, oldest first, and says that it is cut", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const id = await add(space, account, "-7.00");
@@ -375,7 +375,7 @@ describe("FIN-03@PoC FR 27: behind its release flag", () => {
     expect(body.items.some((e) => e.action === "create")).toBe(false);
   }, 120_000);
 
-  it("FIN-03@PoC FR 27: a history within the bound is whole and not marked as cut", async () => {
+  it("FIN-03@poc FR 27: a history within the bound is whole and not marked as cut", async () => {
     const space = await newSpace();
     const { id } = await edited(space);
     const res = await history(space, id);
@@ -385,7 +385,7 @@ describe("FIN-03@PoC FR 27: behind its release flag", () => {
     expect(body.items.length).toBe(4);
   });
 
-  it("FIN-03@PoC FR 20: a free-text field the log marked as not masked is still masked in the answer", async () => {
+  it("FIN-03@poc FR 20: a free-text field the log marked as not masked is still masked in the answer", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const id = await add(space, account, "-7.00");

@@ -8,8 +8,8 @@ afterEach(cleanup);
 const norm = (s: string | null | undefined) => (s ?? "").replace(/[\u00a0\u202f]/g, " ").trim();
 const wrap = (ui: React.ReactElement) => render(<I18nProvider initialLocale="uk">{ui}</I18nProvider>);
 
-describe("CMP-55@PoC the usage bar of a budget row", () => {
-  it("CMP-55@PoC AC1: 380 of 500 — the fill is 76 % wide in the scale colour at 76 %, «є залишок», «24 % ліміту», the remainder sum is not repeated under the bar", () => {
+describe("CMP-55@poc the usage bar of a budget row", () => {
+  it("CMP-55@poc AC1: 380 of 500 — the fill is 76 % wide in the scale colour at 76 %, «є залишок», «24 % ліміту», the remainder sum is not repeated under the bar", () => {
     const { container } = wrap(<UsageStatus spent="380" limit="500" />);
     const fill = container.querySelector<HTMLElement>(".ws-usage-fill")!;
     expect(parseFloat(fill.style.inlineSize)).toBe(76);
@@ -20,7 +20,7 @@ describe("CMP-55@PoC the usage bar of a budget row", () => {
     expect(norm(container.textContent)).not.toMatch(/120/);
   });
 
-  it("CMP-55@PoC AC2: 545 of 500 in an optional category with 3 000 optional limits — a full bar, a short tail of shade 1, «✕ перевищено», «9 % понад ліміт», no sum under the bar", () => {
+  it("CMP-55@poc AC2: 545 of 500 in an optional category with 3 000 optional limits — a full bar, a short tail of shade 1, «✕ перевищено», «9 % понад ліміт», no sum under the bar", () => {
     const { container } = wrap(<UsageStatus spent="545" limit="500" optionalLimits="3000" />);
     const usage = container.querySelector(".ws-usage")!;
     expect(usage.getAttribute("data-state")).toBe("over");
@@ -38,7 +38,7 @@ describe("CMP-55@PoC the usage bar of a budget row", () => {
     expect(norm(container.textContent)).not.toMatch(/45/);
   });
 
-  it("CMP-55@PoC AC3: a screen reader gets a progressbar named by the category with the spent, the limit and the remainder, or the overspend", () => {
+  it("CMP-55@poc AC3: a screen reader gets a progressbar named by the category with the spent, the limit and the remainder, or the overspend", () => {
     const ok = wrap(<UsageStatus spent="380" limit="500" name="Продукти" currency="EUR" />);
     const bar = ok.getByRole("progressbar", { name: "Продукти" });
     expect(bar.getAttribute("aria-valuenow")).toBe("380");
@@ -56,7 +56,7 @@ describe("CMP-55@PoC the usage bar of a budget row", () => {
     );
   });
 
-  it("CMP-55@PoC AC4: the bar is a 6 px pill on the track and under it come the marker and the word of the state", () => {
+  it("CMP-55@poc AC4: the bar is a 6 px pill on the track and under it come the marker and the word of the state", () => {
     const { container } = wrap(<UsageStatus spent="380" limit="500" />);
     const usage = container.querySelector(".ws-usage")!;
     const [track, status] = Array.from(usage.children);
@@ -66,7 +66,7 @@ describe("CMP-55@PoC the usage bar of a budget row", () => {
     expect(status!.querySelector(".ws-status-marker")!.textContent).not.toBe("");
   });
 
-  it("CMP-55@PoC AC6: 86 % of the limit — the fill is the scale colour at 86 %, the marker and the word «! майже вичерпано · 86 %» stay `on-warning`", () => {
+  it("CMP-55@poc AC6: 86 % of the limit — the fill is the scale colour at 86 %, the marker and the word «! майже вичерпано · 86 %» stay `on-warning`", () => {
     const { container } = wrap(<UsageStatus spent="86" limit="100" />);
     const fill = container.querySelector<HTMLElement>(".ws-usage-fill")!;
     expect(fill.style.inlineSize).toBe("86%");

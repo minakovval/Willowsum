@@ -2,7 +2,7 @@ import { exchangeRate, Money } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import { pairKindOf, proposalOf, type PairCandidate } from "./matching.ts";
 
-/** IMP-03@PoC a) (wave 2 row 47): currency exchanges between wallets of one account, without I/O. */
+/** IMP-03@poc a) (wave 2 row 47): currency exchanges between wallets of one account, without I/O. */
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 
@@ -31,8 +31,8 @@ function pair(
 const uahEur = (date = "2026-03-02") =>
   exchangeRate({ base: "UAH", quote: "EUR", rate: "0.022471910112359551", date, source: "NBU" });
 
-describe("IMP-03@PoC FR 2: «обмін валют» — a debit in one currency and a credit in another on two wallets of one account", () => {
-  it("IMP-03@PoC AC2: −1 000 UAH and +22,50 EUR between wallets of one account the same day is an exchange with the bank's rate next to the reference one", () => {
+describe("IMP-03@poc FR 2: «обмін валют» — a debit in one currency and a credit in another on two wallets of one account", () => {
+  it("IMP-03@poc AC2: −1 000 UAH and +22,50 EUR between wallets of one account the same day is an exchange with the bank's rate next to the reference one", () => {
     const proposal = proposalOf(
       pair(["-1000.00", "UAH", "2026-03-02"], ["22.50", "EUR", "2026-03-02"]),
       uahEur(),
@@ -48,7 +48,7 @@ describe("IMP-03@PoC FR 2: «обмін валют» — a debit in one currency
     expect(proposal.difference.toDecimalString()).toBe("0.028089887640449");
   });
 
-  it("IMP-03@PoC FR 2: two currencies on two accounts stay a transfer; one currency on one account is no pair", () => {
+  it("IMP-03@poc FR 2: two currencies on two accounts stay a transfer; one currency on one account is no pair", () => {
     const transfer = proposalOf(
       pair(["-1000.00", "UAH", "2026-03-02"], ["22.50", "EUR", "2026-03-02"], [A, B]),
       uahEur(),
@@ -62,7 +62,7 @@ describe("IMP-03@PoC FR 2: «обмін валют» — a debit in one currency
     ).toBeNull();
   });
 
-  it("IMP-03@PoC FR 4: the bank's rate within 1 % or within 3 % of the reference; beyond 3 % no exchange", () => {
+  it("IMP-03@poc FR 4: the bank's rate within 1 % or within 3 % of the reference; beyond 3 % no exchange", () => {
     const at = (credit: string) =>
       proposalOf(pair(["-1000.00", "UAH", "2026-03-02"], [credit, "EUR", "2026-03-02"]), uahEur());
     // 22,4719… × 1,01 = 22,6966…; × 1,03 = 23,1460…; × 0,97 = 21,7977…
@@ -74,7 +74,7 @@ describe("IMP-03@PoC FR 2: «обмін валют» — a debit in one currency
     expect(at("21.79")).toBeNull();
   });
 
-  it("IMP-03@PoC FR 2: an exchange keeps the transfer window — up to 3 days, the rate of the earlier date — and needs a rate", () => {
+  it("IMP-03@poc FR 2: an exchange keeps the transfer window — up to 3 days, the rate of the earlier date — and needs a rate", () => {
     const later = proposalOf(
       pair(["-1000.00", "UAH", "2026-03-02"], ["22.50", "EUR", "2026-03-05"]),
       uahEur(),
@@ -88,7 +88,7 @@ describe("IMP-03@PoC FR 2: «обмін валют» — a debit in one currency
     ).toBeNull();
   });
 
-  it("IMP-03@PoC FR 21: the bank's rate is exact decimals at 18 places, never a float", () => {
+  it("IMP-03@poc FR 21: the bank's rate is exact decimals at 18 places, never a float", () => {
     const proposal = proposalOf(
       pair(["-3.00", "UAH", "2026-03-02"], ["0.07", "EUR", "2026-03-02"]),
       exchangeRate({ base: "UAH", quote: "EUR", rate: "0.0233", date: "2026-03-02", source: "NBU" }),

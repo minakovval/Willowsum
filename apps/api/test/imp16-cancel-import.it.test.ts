@@ -44,7 +44,7 @@ import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * «Застосувати» (IMP-01@PoC FR 11; IMP-04@PoC FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
+ * «Застосувати» (IMP-01@poc FR 11; IMP-04@poc FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
  * API, the real parse worker and module transactions: nothing is written before the apply; the apply writes each row
  * once (batch, file, row) under the import lock of the account — also for two applies of one batch, or two batches of
  * one account, at once; a retry after a crash goes on where it stopped and writes nothing twice; another space and a

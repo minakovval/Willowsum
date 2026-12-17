@@ -9,8 +9,8 @@ import {
 } from "./index.ts";
 import { encodeSingleByte } from "./bytes.test-helper.ts";
 
-/** Security review of PR #602: the reader's bounds on an untrusted file (IMP-06@PoC FR 1; IMP-01@PoC FR 13). */
-describe("IMP-06@PoC FR 1: the table reader's bounds (security review)", () => {
+/** Security review of PR #602: the reader's bounds on an untrusted file (IMP-06@poc FR 1; IMP-01@poc FR 13). */
+describe("IMP-06@poc FR 1: the table reader's bounds (security review)", () => {
   const refused = (text: string, quote: '"' | null = '"') => {
     try {
       readRows(text, { delimiter: ";", quote });
@@ -21,7 +21,7 @@ describe("IMP-06@PoC FR 1: the table reader's bounds (security review)", () => {
     return null;
   };
 
-  it("IMP-06@PoC FR 1: the column and cell bounds are 512 columns and 32 768 characters, exactly", () => {
+  it("IMP-06@poc FR 1: the column and cell bounds are 512 columns and 32 768 characters, exactly", () => {
     expect(TABLE_LIMITS).toMatchObject({ maxColumns: 512, maxCellChars: 32_768 });
     expect(refused(";".repeat(511))).toBeNull();
     expect(refused(";".repeat(512))).toBe("columns");
@@ -29,7 +29,7 @@ describe("IMP-06@PoC FR 1: the table reader's bounds (security review)", () => {
     expect(refused("x".repeat(32_769))).toBe("cell-length");
   });
 
-  it("IMP-06@PoC FR 1: a quote that never closes stops at the cell bound, with or without doubled quotes", () => {
+  it("IMP-06@poc FR 1: a quote that never closes stops at the cell bound, with or without doubled quotes", () => {
     expect(refused(`a;b\n1;"${"x".repeat(40_000)}`)).toBe("cell-length");
     expect(refused(`a;b\n1;"${'""'.repeat(40_000)}`)).toBe("cell-length");
     expect(refused(`"${"x;\n".repeat(12_000)}`)).toBe("cell-length");
@@ -38,7 +38,7 @@ describe("IMP-06@PoC FR 1: the table reader's bounds (security review)", () => {
     );
   });
 
-  it("IMP-06@PoC FR 8: a delimiter whose reading breaks a bound is scored 0, not an error", () => {
+  it("IMP-06@poc FR 8: a delimiter whose reading breaks a bound is scored 0, not an error", () => {
     const text = `Дата,Сума\n${";".repeat(600)},1\n`;
     const found = detectDelimiter(text, '"');
     expect(found.chosen.delimiter).toBe(",");
@@ -48,18 +48,18 @@ describe("IMP-06@PoC FR 1: the table reader's bounds (security review)", () => {
   // Defect at 652ddc57: an empty line is no record, so only the 2 million cells stop them — a 2 MB file of line
   // breaks is read into 2 million row arrays (peak ~0.5 GB, measured). With the patch (TABLE_LIMITS.maxLines) the
   // reading stops (fixed in review round 1; was `it.fails`).
-  it("IMP-06@PoC FR 1: empty lines cannot pile up past the row ceiling", () => {
+  it("IMP-06@poc FR 1: empty lines cannot pile up past the row ceiling", () => {
     expect(refused("\n".repeat(250_000))).toBe("rows");
     expect(refused(";\r\n".repeat(250_000))).toBe("rows");
     expect(refused("\r".repeat(250_000), null)).toBe("rows");
   });
 
-  it("IMP-06@PoC FR 1: a statement with some empty lines is still read", () => {
+  it("IMP-06@poc FR 1: a statement with some empty lines is still read", () => {
     const text = `Дата;Сума\n\n${"01.03.2026;1\n\n".repeat(15_000)}`;
     expect(readRows(text, { delimiter: ";", quote: '"' }).rows).toHaveLength(30_001);
   });
 
-  it("IMP-06@PoC FR 8: bytes that are not UTF-8 never give a UTF-8 reading, and no decoding throws", () => {
+  it("IMP-06@poc FR 8: bytes that are not UTF-8 never give a UTF-8 reading, and no decoding throws", () => {
     const bytes = encodeSingleByte("Дата;Сума;Опис\n01.03.2026;1,00;Кава", "windows-1251");
     const found = detectEncoding(bytes);
     expect([found.chosen, ...found.alternatives].map((g) => g.encoding)).not.toContain("utf-8");

@@ -3,7 +3,7 @@ import { expect, h1, signIn, signUp, test } from "./fixtures.ts";
 import { findContrastProblems } from "./contrast.ts";
 
 /**
- * NFR-07@PoC EC1: an unsupported browser sees a notice that lists the supported browsers, and signing in is not
+ * NFR-07@poc EC1: an unsupported browser sees a notice that lists the supported browsers, and signing in is not
  * blocked. «Supported» means released in the last 3 months (FR 1), so the minimum moves with the date: the tests read
  * it from `supportedMinimums` for today. The unsupported browser is a faked Firefox (it joins in PoC v2).
  */
@@ -13,20 +13,20 @@ const minimum = supportedMinimums(new Date());
 const CHROME_AT_MINIMUM = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${minimum.chromium}.0.0.0 Safari/537.36`;
 const SAFARI_AT_MINIMUM = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${minimum.safari} Safari/605.1.15`;
 
-test.describe("NFR-07@PoC EC1: supported browser at the minimum", () => {
+test.describe("NFR-07@poc EC1: supported browser at the minimum", () => {
   test.use({
     userAgent: async ({ browserName }, provide) =>
       provide(browserName === "chromium" ? CHROME_AT_MINIMUM : SAFARI_AT_MINIMUM),
   });
-  test("NFR-07@PoC EC1: no notice in the oldest supported Chrome or Safari", async ({ page }) => {
+  test("NFR-07@poc EC1: no notice in the oldest supported Chrome or Safari", async ({ page }) => {
     await page.goto("/#/login");
     await expect(h1(page)).toHaveText("Вхід");
     await expect(page.getByText(notice)).toHaveCount(0);
   });
 });
 
-test.describe("NFR-07@PoC EC1: the engine's own user agent", () => {
-  test("NFR-07@PoC EC1: the notice follows the engine's own version; WebKit's Safari 26.6 is outside the window", async ({
+test.describe("NFR-07@poc EC1: the engine's own user agent", () => {
+  test("NFR-07@poc EC1: the notice follows the engine's own version; WebKit's Safari 26.6 is outside the window", async ({
     page,
     browserName,
   }) => {
@@ -42,10 +42,10 @@ test.describe("NFR-07@PoC EC1: the engine's own user agent", () => {
   });
 });
 
-test.describe("NFR-07@PoC EC1: unsupported browser", () => {
+test.describe("NFR-07@poc EC1: unsupported browser", () => {
   test.use({ userAgent: FIREFOX });
 
-  test("NFR-07@PoC EC1: the notice names the supported browsers; sign-up, confirmation and sign-in still work", async ({
+  test("NFR-07@poc EC1: the notice names the supported browsers; sign-up, confirmation and sign-in still work", async ({
     page,
     stack,
   }) => {
@@ -55,7 +55,7 @@ test.describe("NFR-07@PoC EC1: unsupported browser", () => {
     await expect(status).toBeVisible();
     await expect(status).toContainText("Chrome, Edge і Safari");
     await expect(status).toContainText("випущених за останні 3 місяці");
-    // DS-06@PoC AC2: the notice keeps the contrast rules.
+    // DS-06@poc AC2: the notice keeps the contrast rules.
     expect(await page.evaluate(findContrastProblems)).toEqual([]);
 
     await signUp(page, who);

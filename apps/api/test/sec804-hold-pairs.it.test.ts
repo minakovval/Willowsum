@@ -212,8 +212,8 @@ const holdPairAudits = async (householdId: string, holdId: string) =>
     ).rows[0].n,
   );
 
-describe("SEC-804 IMP-03@PoC FR 11 hold part: a refused confirmation stores nothing", () => {
-  it("SEC-804 IMP-03@PoC FR 11 hold part: when the hold cannot be hidden (its account is closed) the confirmation is refused and no pair row stays without its audit entry", async () => {
+describe("SEC-804 IMP-03@poc FR 11 hold part: a refused confirmation stores nothing", () => {
+  it("SEC-804 IMP-03@poc FR 11 hold part: when the hold cannot be hidden (its account is closed) the confirmation is refused and no pair row stays without its audit entry", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h = await hold(space, card, "-45.20", "2026-11-10");
@@ -232,8 +232,8 @@ describe("SEC-804 IMP-03@PoC FR 11 hold part: a refused confirmation stores noth
   });
 });
 
-describe("SEC-804 IMP-03@PoC FR 11, FR 12 hold part: forged and reused pairs through the API", () => {
-  it("SEC-804 IMP-03@PoC FR 5 hold part: a confirmation outside the rule (41 %, a charge before the hold, another account) is refused and hides nothing", async () => {
+describe("SEC-804 IMP-03@poc FR 11, FR 12 hold part: forged and reused pairs through the API", () => {
+  it("SEC-804 IMP-03@poc FR 5 hold part: a confirmation outside the rule (41 %, a charge before the hold, another account) is refused and hides nothing", async () => {
     const space = await newSpace();
     const card = await account(space);
     const other = await account(space, "Інша картка");
@@ -250,7 +250,7 @@ describe("SEC-804 IMP-03@PoC FR 11, FR 12 hold part: forged and reused pairs thr
     expect(await pairRows(space.householdId)).toBe(0);
   });
 
-  it("SEC-804 IMP-03@PoC FR 12 hold part: a charge of a confirmed pair is no charge of a second hold; the second hold stays shown", async () => {
+  it("SEC-804 IMP-03@poc FR 12 hold part: a charge of a confirmed pair is no charge of a second hold; the second hold stays shown", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h1 = await hold(space, card, "-45.20", "2026-11-10");
@@ -264,7 +264,7 @@ describe("SEC-804 IMP-03@PoC FR 11, FR 12 hold part: forged and reused pairs thr
     expect(await pairRows(space.householdId)).toBe(1);
   });
 
-  it("SEC-804 IMP-03@PoC FR 11 hold part: another space cannot unpair a pair (404) — the pair stays and the hold stays hidden", async () => {
+  it("SEC-804 IMP-03@poc FR 11 hold part: another space cannot unpair a pair (404) — the pair stays and the hold stays hidden", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h = await hold(space, card, "-45.20", "2026-11-10");
@@ -286,8 +286,8 @@ const ledgerEntries = async (householdId: string) =>
     ).rows[0].n,
   );
 
-describe("SEC-804 IMP-03@PoC FR 11 hold part: a hidden hold never hides a posted amount", () => {
-  it("SEC-804 IMP-03@PoC FR 11 hold part: a hold hidden by its pair cannot be posted while hidden — the balance never loses a posted amount unseen", async () => {
+describe("SEC-804 IMP-03@poc FR 11 hold part: a hidden hold never hides a posted amount", () => {
+  it("SEC-804 IMP-03@poc FR 11 hold part: a hold hidden by its pair cannot be posted while hidden — the balance never loses a posted amount unseen", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h = await hold(space, card, "-45.20", "2026-11-10");
@@ -305,8 +305,8 @@ describe("SEC-804 IMP-03@PoC FR 11 hold part: a hidden hold never hides a posted
   });
 });
 
-describe("SEC-804 IMP-03@PoC FR 11 hold part: the sides' states are checked on the server", () => {
-  it("SEC-804 IMP-03@PoC FR 11 hold part: two posted debits, or a hold and another pending debit, are no hold pair (400 not_a_hold_pair)", async () => {
+describe("SEC-804 IMP-03@poc FR 11 hold part: the sides' states are checked on the server", () => {
+  it("SEC-804 IMP-03@poc FR 11 hold part: two posted debits, or a hold and another pending debit, are no hold pair (400 not_a_hold_pair)", async () => {
     const space = await newSpace();
     const card = await account(space);
     const h = await hold(space, card, "-45.20", "2026-11-10");
@@ -326,7 +326,7 @@ describe("SEC-804 IMP-03@PoC FR 11 hold part: the sides' states are checked on t
     expect(await pairRows(space.householdId)).toBe(0);
   });
 
-  it("SEC-804 IMP-03@PoC FR 12 hold part: a charge that is a transfer leg is not free (400 not_free); the hold stays shown", async () => {
+  it("SEC-804 IMP-03@poc FR 12 hold part: a charge that is a transfer leg is not free (400 not_free); the hold stays shown", async () => {
     const space = await newSpace();
     const card = await account(space);
     const other = await account(space, "Інша картка");

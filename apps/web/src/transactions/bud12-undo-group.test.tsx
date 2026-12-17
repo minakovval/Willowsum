@@ -9,7 +9,7 @@ import { ReviewQueue } from "./ReviewQueue.tsx";
 import { resetReviewCount } from "./reviewCount.ts";
 
 /**
- * BUD-12@PoC b): «Відмінити» after the confirmation of a whole group (FR 6, FR 14, AC11, AC12) on the bulk actions
+ * BUD-12@poc b): «Відмінити» after the confirmation of a whole group (FR 6, FR 14, AC11, AC12) on the bulk actions
  * of the merged server part (`POST /v1/bulk-actions/{id}/undo`). Only `ReviewQueue` is rendered, with a fake API that
  * answers as the server does. Synthetic data only.
  */
@@ -167,8 +167,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("BUD-12@PoC b): «Відмінити» after a group", () => {
-  it("BUD-12@PoC AC12: «Відмінити» on the toast of a group of 18 undoes it with the id of the action — the 18 are back in the queue, progress shows the previous values (FLW-35@PoC FR 3)", async () => {
+describe("BUD-12@poc b): «Відмінити» after a group", () => {
+  it("BUD-12@poc AC12: «Відмінити» on the toast of a group of 18 undoes it with the id of the action — the 18 are back in the queue, progress shows the previous values (FLW-35@poc FR 3)", async () => {
     const { api } = space({ g: group("g-silpo", "Сільпо", 18, FOOD), n: 18, total: 103 });
     open(api);
     await screen.findByRole("button", { name: nm("Підтвердити 18") });
@@ -182,7 +182,7 @@ describe("BUD-12@PoC b): «Відмінити» after a group", () => {
     await screen.findByRole("button", { name: nm("Підтвердити 18") });
   });
 
-  it("BUD-12@PoC AC12: when the API says `undo.available` = ні, the toast has no «Відмінити»", async () => {
+  it("BUD-12@poc AC12: when the API says `undo.available` = ні, the toast has no «Відмінити»", async () => {
     const { api } = space({
       g: group("g-silpo", "Сільпо", 18, FOOD),
       n: 18,
@@ -196,7 +196,7 @@ describe("BUD-12@PoC b): «Відмінити» after a group", () => {
     expect(screen.queryByRole("button", { name: "Відмінити" })).toBeNull();
   });
 
-  it("BUD-12@PoC FR 6: after the deadline of the API «Відмінити» calls nothing and the error pattern «Дію не виконано» shows; progress stays", async () => {
+  it("BUD-12@poc FR 6: after the deadline of the API «Відмінити» calls nothing and the error pattern «Дію не виконано» shows; progress stays", async () => {
     const { api } = space({
       g: group("g-silpo", "Сільпо", 18, FOOD),
       n: 18,
@@ -216,7 +216,7 @@ describe("BUD-12@PoC b): «Відмінити» after a group", () => {
     expect(screen.queryByRole("button", { name: "Відмінити" })).toBeNull();
   });
 
-  it("BUD-12@PoC FR 6: when the API refuses (BULK_UNDO_UNAVAILABLE) the error pattern shows with its code and nothing comes back", async () => {
+  it("BUD-12@poc FR 6: when the API refuses (BULK_UNDO_UNAVAILABLE) the error pattern shows with its code and nothing comes back", async () => {
     const { api } = space({
       g: group("g-silpo", "Сільпо", 18, FOOD),
       n: 18,
@@ -232,7 +232,7 @@ describe("BUD-12@PoC b): «Відмінити» after a group", () => {
     expect(progress()).toBe("18 з 103 · лишилось 85");
   });
 
-  it("BUD-12@PoC FR 6: a mixed group undoes confirm-category before set-category; when the second undo fails, the queue is reloaded and the partial-undo text shows", async () => {
+  it("BUD-12@poc FR 6: a mixed group undoes confirm-category before set-category; when the second undo fails, the queue is reloaded and the partial-undo text shows", async () => {
     const { api } = space({
       g: { ...group("g-silpo", "Сільпо", 18, FOOD), mixedCategories: true },
       n: 18,
@@ -251,7 +251,7 @@ describe("BUD-12@PoC b): «Відмінити» after a group", () => {
     await screen.findByRole("button", { name: nm("Підтвердити 18") });
   });
 
-  it("BUD-12@PoC FR 6: a partial undo (confirm-category undone, set-category refused) shows its own text, not «Дію не виконано»", async () => {
+  it("BUD-12@poc FR 6: a partial undo (confirm-category undone, set-category refused) shows its own text, not «Дію не виконано»", async () => {
     const { api } = space({
       g: { ...group("g-silpo", "Сільпо", 18, FOOD), mixedCategories: true },
       n: 18,
@@ -268,7 +268,7 @@ describe("BUD-12@PoC b): «Відмінити» after a group", () => {
     expect(toastText()).not.toContain("Дію не виконано");
   });
 
-  it("BUD-12@PoC FR 6: a partial undo with `undo.notRestored` = 3 shows that count", async () => {
+  it("BUD-12@poc FR 6: a partial undo with `undo.notRestored` = 3 shows that count", async () => {
     const { api } = space({
       g: { ...group("g-silpo", "Сільпо", 18, FOOD), mixedCategories: true },
       n: 18,

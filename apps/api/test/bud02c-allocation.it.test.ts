@@ -40,7 +40,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * BUD-02@PoC c) (wave 2 row 31), the server part of «Розподіл», the totals row of «Категорії» and the plan of a future
+ * BUD-02@poc c) (wave 2 row 31), the server part of «Розподіл», the totals row of «Категорії» and the plan of a future
  * month, through the real API on a real PostgreSQL with the real categories, accounts, transactions, categorization and
  * fx-rates modules. The month's regular payments and debt minimums come through the port `BudgetObligations` — a fake
  * here (the API process does not connect them yet: `bare` checks that every figure needing them is null). Every name
@@ -277,8 +277,8 @@ const m = (amount: string) => Money.of(amount, "EUR");
 const preview = (space: Space, body: Record<string, unknown>, server = app) =>
   call(space, "POST", "/v1/budget/allocation", { firstPeriod: "2026-11", ...body }, {}, server);
 
-describe("BUD-02@PoC: «Розподіл» (POST /v1/budget/allocation)", () => {
-  it("BUD-02@PoC AC6: income 5 600 €, limits 2 860 €, regular payments outside limits 0 € — «не розподілено 2 740 €» and a surplus to allocate (fake port; live after #567)", async () => {
+describe("BUD-02@poc: «Розподіл» (POST /v1/budget/allocation)", () => {
+  it("BUD-02@poc AC6: income 5 600 €, limits 2 860 €, regular payments outside limits 0 € — «не розподілено 2 740 €» and a surplus to allocate (fake port; live after #567)", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const cafes = await category(space, "Кафе і ресторани");
@@ -313,7 +313,7 @@ describe("BUD-02@PoC: «Розподіл» (POST /v1/budget/allocation)", () => 
     expect((await call(space, "GET", "/v1/budget")).json()).toEqual({ budget: null });
   });
 
-  it("BUD-02@PoC AC7: income 3 000 €, limits 3 200 € — «Звідки візьмуться 200 €?»; «Створити бюджет» stays inactive until the options sum to 200 € (fake port; live after #567)", async () => {
+  it("BUD-02@poc AC7: income 3 000 €, limits 3 200 € — «Звідки візьмуться 200 €?»; «Створити бюджет» stays inactive until the options sum to 200 € (fake port; live after #567)", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const body = {
@@ -334,7 +334,7 @@ describe("BUD-02@PoC: «Розподіл» (POST /v1/budget/allocation)", () => 
     ).toBe(0);
   });
 
-  it("BUD-02@PoC FR 15: regular payments outside the limits and the debts' minimum payments lower the difference; a payment in a limited category does not (fake port; live after #567)", async () => {
+  it("BUD-02@poc FR 15: regular payments outside the limits and the debts' minimum payments lower the difference; a payment in a limited category does not (fake port; live after #567)", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     owed = () => ({
@@ -359,7 +359,7 @@ describe("BUD-02@PoC: «Розподіл» (POST /v1/budget/allocation)", () => 
     });
   });
 
-  it("BUD-02@PoC FR 15 boundary: zero — an empty plan has nothing to allocate (fake port; live after #567)", async () => {
+  it("BUD-02@poc FR 15 boundary: zero — an empty plan has nothing to allocate (fake port; live after #567)", async () => {
     const space = await newSpace();
     const res = await preview(space, { chosen: [] });
     expect(res.statusCode, res.body).toBe(200);
@@ -367,7 +367,7 @@ describe("BUD-02@PoC: «Розподіл» (POST /v1/budget/allocation)", () => 
     expect(res.json().choice).toEqual({ chosen: eur("0"), rest: eur("0"), status: "exact" });
   });
 
-  it("BUD-02@PoC FR 14: a start in the middle of the month — the proportional plan × 13/30 and the payments from today (fake port; live after #567)", async () => {
+  it("BUD-02@poc FR 14: a start in the middle of the month — the proportional plan × 13/30 and the payments from today (fake port; live after #567)", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const res = await preview(space, {
@@ -387,7 +387,7 @@ describe("BUD-02@PoC: «Розподіл» (POST /v1/budget/allocation)", () => 
     expect(next.json()).toMatchObject({ period: "2026-12", incomePlan: eur("3000") });
   });
 
-  it("BUD-02@PoC FR 1: one currency — an amount in another currency is refused with 400; a start the wizard does not offer too", async () => {
+  it("BUD-02@poc FR 1: one currency — an amount in another currency is refused with 400; a start the wizard does not offer too", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     for (const [body, path] of [
@@ -407,7 +407,7 @@ describe("BUD-02@PoC: «Розподіл» (POST /v1/budget/allocation)", () => 
     }
   });
 
-  it("BUD-02@PoC FR 15: without the regular payments and debts connected, no difference is shown — never one without them", async () => {
+  it("BUD-02@poc FR 15: without the regular payments and debts connected, no difference is shown — never one without them", async () => {
     const space = await newSpace();
     const res = await preview(space, { incomePlan: eur("5600"), chosen: [eur("1")] }, bare);
     expect(res.statusCode, res.body).toBe(200);
@@ -423,8 +423,8 @@ describe("BUD-02@PoC: «Розподіл» (POST /v1/budget/allocation)", () => 
   });
 });
 
-describe("BUD-02@PoC: the totals row and the future month (GET /v1/budget/periods/{period})", () => {
-  it("BUD-02@PoC AC9: the totals row — spent of limits, overspend in N categories, still needed for mandatory, free rest (negative with «−») (fake port; live after #567)", async () => {
+describe("BUD-02@poc: the totals row and the future month (GET /v1/budget/periods/{period})", () => {
+  it("BUD-02@poc AC9: the totals row — spent of limits, overspend in N categories, still needed for mandatory, free rest (negative with «−») (fake port; live after #567)", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти"); // mandatory
     const cafes = await category(space, "Кафе і ресторани");
@@ -483,7 +483,7 @@ describe("BUD-02@PoC: the totals row and the future month (GET /v1/budget/period
     expect(res.json().expectedPayments).toBeNull();
   });
 
-  it("BUD-02@PoC FR 19 boundary: zero — a budget without limits or spending shows 0, never «-0» (fake port; live after #567)", async () => {
+  it("BUD-02@poc FR 19 boundary: zero — a budget without limits or spending shows 0, never «-0» (fake port; live after #567)", async () => {
     const space = await newSpace();
     await createBudget(space);
     const view = await period(space, "2026-11");
@@ -499,7 +499,7 @@ describe("BUD-02@PoC: the totals row and the future month (GET /v1/budget/period
     });
   });
 
-  it("BUD-02@PoC AC8: the next month is the plan only — no spending, no totals row, the expected payments of that month (fake port; live after #567)", async () => {
+  it("BUD-02@poc AC8: the next month is the plan only — no spending, no totals row, the expected payments of that month (fake port; live after #567)", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     await createBudget(space, { limits: [{ categoryId: groceries, amount: eur("700") }] });
@@ -517,14 +517,14 @@ describe("BUD-02@PoC: the totals row and the future month (GET /v1/budget/period
     expect(seen.at(-1)).toEqual({ householdId: space.householdId, period: "2026-12", currency: "EUR" });
   });
 
-  it("BUD-02@PoC FR 14: a proportional first period asks for the payments from its first day", async () => {
+  it("BUD-02@poc FR 14: a proportional first period asks for the payments from its first day", async () => {
     const space = await newSpace();
     await createBudget(space, { proportional: true });
     await period(space, "2026-11");
     expect(seen.at(-1)).toMatchObject({ period: "2026-11", from: "2026-11-18" });
   });
 
-  it("BUD-02@PoC «Права доступу»: another space gets 404 on the period and its numbers stay out of the body; a scoped member gets 404 on «Розподіл»", async () => {
+  it("BUD-02@poc «Права доступу»: another space gets 404 on the period and its numbers stay out of the body; a scoped member gets 404 on «Розподіл»", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     await createBudget(owner, { incomePlan: eur("98765.43") });
@@ -545,8 +545,8 @@ describe("BUD-02@PoC: the totals row and the future month (GET /v1/budget/period
   });
 });
 
-describe("BUD-02@PoC: sizes and space isolation of «Розподіл» and the totals row (security review)", () => {
-  it("BUD-02@PoC FR 15 boundary: more than 100 chosen amounts, more than 300 limits or an unknown field is refused with 400", async () => {
+describe("BUD-02@poc: sizes and space isolation of «Розподіл» and the totals row (security review)", () => {
+  it("BUD-02@poc FR 15 boundary: more than 100 chosen amounts, more than 300 limits or an unknown field is refused with 400", async () => {
     const space = await newSpace();
     const many = Array.from({ length: 101 }, () => eur("1"));
     expect((await preview(space, { chosen: many.slice(1) })).statusCode).toBe(200);
@@ -557,7 +557,7 @@ describe("BUD-02@PoC: sizes and space isolation of «Розподіл» and the 
     expect(paths).toEqual(["limits"]);
   });
 
-  it("BUD-02@PoC «Права доступу»: two spaces with budgets — a period carries its own space's numbers only, and the payments are asked for that space", async () => {
+  it("BUD-02@poc «Права доступу»: two spaces with budgets — a period carries its own space's numbers only, and the payments are asked for that space", async () => {
     const owner = await newSpace();
     const other = await newSpace();
     const groceries = await category(owner, "Продукти");
@@ -581,7 +581,7 @@ describe("BUD-02@PoC: sizes and space isolation of «Розподіл» and the 
     expect(seen).toHaveLength(1);
   });
 
-  it("BUD-02@PoC FR 15 boundary: amounts whose sum does not fit NUMERIC(38,18) are refused with 400, not 500", async () => {
+  it("BUD-02@poc FR 15 boundary: amounts whose sum does not fit NUMERIC(38,18) are refused with 400, not 500", async () => {
     const space = await newSpace();
     const max = eur("9".repeat(20));
     const limits = [
@@ -604,7 +604,7 @@ describe("BUD-02@PoC: sizes and space isolation of «Розподіл» and the 
     expect(await n("budget.budgets WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("BUD-02@PoC FR 1: a payment or a debt minimum the source gives in another currency yields no figure at all (fake port)", async () => {
+  it("BUD-02@poc FR 1: a payment or a debt minimum the source gives in another currency yields no figure at all (fake port)", async () => {
     const space = await newSpace();
     await createBudget(space, { incomePlan: eur("100") });
     const usd = Money.of("7", "USD");
@@ -625,7 +625,7 @@ describe("BUD-02@PoC: sizes and space isolation of «Розподіл» and the 
     }
   });
 
-  it("BUD-02@PoC FR 16: a past month is plan against fact — the totals row has no «Ще потрібно на обов'язкові» or «Вільний залишок» (fake port)", async () => {
+  it("BUD-02@poc FR 16: a past month is plan against fact — the totals row has no «Ще потрібно на обов'язкові» or «Вільний залишок» (fake port)", async () => {
     now = at("2026-10-05");
     const space = await newSpace();
     const groceries = await category(space, "Продукти");

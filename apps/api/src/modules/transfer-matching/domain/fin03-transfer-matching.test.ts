@@ -2,7 +2,7 @@ import { exchangeRate, Money } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import { candidateQuery, proposalOf, rateRequestOf, transferDate, type PairCandidate } from "./matching.ts";
 
-/** FIN-03@PoC b) (wave 2 row 16b): the rules that find a transfer between own accounts, without I/O. */
+/** FIN-03@poc b) (wave 2 row 16b): the rules that find a transfer between own accounts, without I/O. */
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 
@@ -30,8 +30,8 @@ function pair(
 const eurUah = (rate: string, date = "2026-10-14") =>
   exchangeRate({ base: "EUR", quote: "UAH", rate, date, source: "NBU" });
 
-describe("FIN-03@PoC FR 5: a pair is a debit on one own account and a credit on another within 3 days", () => {
-  it("FIN-03@PoC AC2: −500 EUR on A and +498 EUR on B two days later is a proposal with a fee of 2 EUR", () => {
+describe("FIN-03@poc FR 5: a pair is a debit on one own account and a credit on another within 3 days", () => {
+  it("FIN-03@poc AC2: −500 EUR on A and +498 EUR on B two days later is a proposal with a fee of 2 EUR", () => {
     const proposal = proposalOf(
       pair(["-500.00", "EUR", "2026-10-13"], ["498.00", "EUR", "2026-10-15"]),
       null,
@@ -40,7 +40,7 @@ describe("FIN-03@PoC FR 5: a pair is a debit on one own account and a credit on 
     expect(proposal?.kind === "same-currency" && proposal.fee.toDecimalString()).toBe("-2");
   });
 
-  it("FIN-03@PoC FR 5: in one currency the difference is 0 to 2 % — equal amounts match, 2 % matches, more or a larger credit do not", () => {
+  it("FIN-03@poc FR 5: in one currency the difference is 0 to 2 % — equal amounts match, 2 % matches, more or a larger credit do not", () => {
     const at = (into: string) =>
       proposalOf(pair(["-500.00", "EUR", "2026-10-13"], [into, "EUR", "2026-10-13"]), null);
     const equal = at("500.00");
@@ -51,7 +51,7 @@ describe("FIN-03@PoC FR 5: a pair is a debit on one own account and a credit on 
     expect(at("500.01")).toBeNull();
   });
 
-  it("FIN-03@PoC FR 5: more than 3 days apart is no pair, in either order", () => {
+  it("FIN-03@poc FR 5: more than 3 days apart is no pair, in either order", () => {
     expect(
       proposalOf(pair(["-100.00", "EUR", "2026-10-10"], ["100.00", "EUR", "2026-10-13"]), null),
     ).not.toBeNull();
@@ -67,13 +67,13 @@ describe("FIN-03@PoC FR 5: a pair is a debit on one own account and a credit on 
     ).not.toBeNull();
   });
 
-  it("FIN-03@PoC FR 5: both sides on one account are no transfer between accounts", () => {
+  it("FIN-03@poc FR 5: both sides on one account are no transfer between accounts", () => {
     expect(
       proposalOf(pair(["-100.00", "EUR", "2026-10-10"], ["100.00", "EUR", "2026-10-10"], [A, A]), null),
     ).toBeNull();
   });
 
-  it("FIN-03@PoC AC4: −1 000 EUR and +42 900 UAH a day later at 43,50 UAH per EUR is a currency transfer — 1,38 % is within 3 %", () => {
+  it("FIN-03@poc AC4: −1 000 EUR and +42 900 UAH a day later at 43,50 UAH per EUR is a currency transfer — 1,38 % is within 3 %", () => {
     const candidate = pair(["-1000.00", "EUR", "2026-10-14"], ["42900.00", "UAH", "2026-10-15"]);
     expect(rateRequestOf(candidate)).toEqual({ from: "EUR", to: "UAH", date: "2026-10-14" });
     const proposal = proposalOf(candidate, eurUah("43.5"));
@@ -83,7 +83,7 @@ describe("FIN-03@PoC FR 5: a pair is a debit on one own account and a credit on 
     expect(proposal.difference.toDecimalString()).toBe("-600");
   });
 
-  it("FIN-03@PoC FR 5: in two currencies up to 3 % either way at the rate of the date matches; beyond it, or without a rate, not", () => {
+  it("FIN-03@poc FR 5: in two currencies up to 3 % either way at the rate of the date matches; beyond it, or without a rate, not", () => {
     const at = (into: string, rate: string | null) =>
       proposalOf(
         pair(["-1000.00", "EUR", "2026-10-14"], [into, "UAH", "2026-10-14"]),
@@ -97,8 +97,8 @@ describe("FIN-03@PoC FR 5: a pair is a debit on one own account and a credit on 
   });
 });
 
-describe("FIN-03@PoC edge case 1: a transfer whose sides have different dates is dated by the earlier side", () => {
-  it("FIN-03@PoC EC1: the date of the transfer is the earlier date, whichever side it is", () => {
+describe("FIN-03@poc edge case 1: a transfer whose sides have different dates is dated by the earlier side", () => {
+  it("FIN-03@poc EC1: the date of the transfer is the earlier date, whichever side it is", () => {
     expect(transferDate(pair(["-1.00", "EUR", "2026-10-15"], ["1.00", "EUR", "2026-10-13"]))).toBe(
       "2026-10-13",
     );
@@ -108,8 +108,8 @@ describe("FIN-03@PoC edge case 1: a transfer whose sides have different dates is
   });
 });
 
-describe("FIN-03@PoC FR 5: the search the transactions module runs for candidates", () => {
-  it("FIN-03@PoC FR 5: the window is 3 days and a credit in one currency is at least 98 % of the debit", () => {
+describe("FIN-03@poc FR 5: the search the transactions module runs for candidates", () => {
+  it("FIN-03@poc FR 5: the window is 3 days and a credit in one currency is at least 98 % of the debit", () => {
     expect(candidateQuery).toEqual({ windowDays: 3, sameCurrencyMinShare: "0.98" });
   });
 });

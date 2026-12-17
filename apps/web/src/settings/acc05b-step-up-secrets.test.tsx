@@ -3,7 +3,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
 
 /**
- * Security review of PR #364 (ACC-05@PoC FR 5; NFR-01@PoC FR 12, AC7, AC8): the step-up confirmation and both
+ * Security review of PR #364 (ACC-05@poc FR 5; NFR-01@poc FR 12, AC7, AC8): the step-up confirmation and both
  * passwords live only in memory — never in localStorage, sessionStorage, the URL, the console or an error text.
  * Synthetic values, built at run time so no secret-shaped literal is in the file.
  */
@@ -75,8 +75,8 @@ function confirm() {
   fireEvent.click(within(dialog()).getByRole("button", { name: "Змінити пароль" }));
 }
 
-describe("PR #364 security (ACC-05@PoC FR 5; NFR-01@PoC FR 12): both passwords stay in memory", () => {
-  it("NFR-01@PoC AC7: after a successful change no password is in storage, the URL, the console or the page; none travels in a URL", async () => {
+describe("PR #364 security (ACC-05@poc FR 5; NFR-01@poc FR 12): both passwords stay in memory", () => {
+  it("NFR-01@poc AC7: after a successful change no password is in storage, the URL, the console or the page; none travels in a URL", async () => {
     const { calls } = await openAndChange({
       "POST /v1/profile/password": ok({ status: "password-changed" }),
     });
@@ -87,7 +87,7 @@ describe("PR #364 security (ACC-05@PoC FR 5; NFR-01@PoC FR 12): both passwords s
     expectNoSecretOutsideMemory();
   });
 
-  it("ACC-05@PoC FR 5: after a wrong current password the field is cleared, nothing is stored and the new password is not re-sent until «Зберегти пароль»", async () => {
+  it("ACC-05@poc FR 5: after a wrong current password the field is cleared, nothing is stored and the new password is not re-sent until «Зберегти пароль»", async () => {
     const { calls } = await openAndChange({
       "POST /v1/profile/password": problem(403, "STEP_UP_PASSWORD_INVALID"),
     });
@@ -98,7 +98,7 @@ describe("PR #364 security (ACC-05@PoC FR 5; NFR-01@PoC FR 12): both passwords s
     expect(calls.filter((c) => c.path === "/v1/profile/password")).toHaveLength(1);
   });
 
-  it("ACC-05@PoC FR 5: the password change uses no step-up confirmation: nothing is requested from /v1/session/step-up", async () => {
+  it("ACC-05@poc FR 5: the password change uses no step-up confirmation: nothing is requested from /v1/session/step-up", async () => {
     const { calls } = await openAndChange({
       "POST /v1/profile/password": ok({ status: "password-changed" }),
     });

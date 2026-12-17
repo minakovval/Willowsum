@@ -12,7 +12,7 @@ import {
   space,
 } from "../tokens/index.ts";
 
-/** CMP-04@PoC Checkbox on the stylesheet (jsdom does not resolve `var(--ws-…)`): sizes, colours, states, forced colours. */
+/** CMP-04@poc Checkbox on the stylesheet (jsdom does not resolve `var(--ws-…)`): sizes, colours, states, forced colours. */
 const components = readFileSync(
   fileURLToPath(new URL("../styles/components.css", import.meta.url)),
   "utf8",
@@ -26,8 +26,8 @@ function rule(selector: string): Record<string, string> {
 }
 const light = (n: keyof typeof colors) => colors[n].light;
 
-describe("CMP-04@PoC Checkbox styles", () => {
-  it("CMP-04@PoC AC1: checked fills the square with brand 0B2545 and draws on-brand over it", () => {
+describe("CMP-04@poc Checkbox styles", () => {
+  it("CMP-04@poc AC1: checked fills the square with brand 0B2545 and draws on-brand over it", () => {
     const checked = rule(
       '.ws-checkbox[data-state="checked"] .ws-checkbox-box, .ws-checkbox[data-state="mixed"] .ws-checkbox-box',
     );
@@ -38,7 +38,7 @@ describe("CMP-04@PoC Checkbox styles", () => {
     expect(contrastRatio(light("on-brand"), light("brand"))).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
   });
 
-  it("CMP-04@PoC AC2: the «частково» dash is 8 × 2 px of on-brand on the brand fill", () => {
+  it("CMP-04@poc AC2: the «частково» dash is 8 × 2 px of on-brand on the brand fill", () => {
     const dash = rule(".ws-checkbox-dash");
     expect(dash["inline-size"]).toBe("var(--ws-space-2)");
     expect(space["space-2"]).toBe(8);
@@ -51,7 +51,7 @@ describe("CMP-04@PoC Checkbox styles", () => {
     ).toBe("block");
   });
 
-  it("CMP-04@PoC AC3: the focus ring is 3 px with a 2 px offset around the square, also in forced colours", () => {
+  it("CMP-04@poc AC3: the focus ring is 3 px with a 2 px offset around the square, also in forced colours", () => {
     const ring = rule(".ws-checkbox-input:focus-visible + .ws-checkbox-box");
     expect(ring["outline"]).toBe("var(--ws-focus-ring-width) solid var(--ws-focus-ring-color)");
     expect(ring["outline-offset"]).toBe("var(--ws-focus-ring-offset)");
@@ -71,7 +71,7 @@ describe("CMP-04@PoC Checkbox styles", () => {
     expect(rule(".ws-checkbox-input")["display"]).toBeUndefined();
   });
 
-  it("CMP-04@PoC AC4: disabled — disabled-bg E7E1D3 with no border, disabled-ink 8A8F99 for the mark and the label", () => {
+  it("CMP-04@poc AC4: disabled — disabled-bg E7E1D3 with no border, disabled-ink 8A8F99 for the mark and the label", () => {
     const box = rule(
       '.ws-checkbox[data-disabled="true"] .ws-checkbox-box, .ws-checkbox[data-disabled="true"] .ws-checkbox-row:hover .ws-checkbox-box',
     );
@@ -86,7 +86,7 @@ describe("CMP-04@PoC Checkbox styles", () => {
     expect(light("disabled-ink")).toBe("#8A8F99");
   });
 
-  it("CMP-04@PoC AC5: the label does not wrap — the truncation rule (one line, ellipsis) is the shared one", () => {
+  it("CMP-04@poc AC5: the label does not wrap — the truncation rule (one line, ellipsis) is the shared one", () => {
     expect(rule(".ws-truncate")).toMatchObject({
       overflow: "hidden",
       "text-overflow": "ellipsis",
@@ -95,7 +95,7 @@ describe("CMP-04@PoC Checkbox styles", () => {
     expect(rule(".ws-checkbox-row")["display"]).toBe("flex");
   });
 
-  it("CMP-04@PoC AC6: 16 × 16 px square, 4 px radius, 1.5 px border-control 7B8494 (at least 3 : 1), row at least 44 px", () => {
+  it("CMP-04@poc AC6: 16 × 16 px square, 4 px radius, 1.5 px border-control 7B8494 (at least 3 : 1), row at least 44 px", () => {
     expect(rule(".ws-checkbox-control")).toMatchObject({
       "inline-size": "var(--ws-space-4)",
       "block-size": "var(--ws-space-4)",
@@ -118,11 +118,11 @@ describe("CMP-04@PoC Checkbox styles", () => {
     expect(space["space-3"]).toBe(12);
   });
 
-  it("CMP-04@PoC FR «Наведення»: hover turns the square border to ink", () => {
+  it("CMP-04@poc FR «Наведення»: hover turns the square border to ink", () => {
     expect(rule(".ws-checkbox-row:hover .ws-checkbox-box")["border-color"]).toBe("var(--ws-ink)");
   });
 
-  it("CMP-04@PoC FR «Підказка»: the hint is indented 28 px (16 + 12) and the error text is loss", () => {
+  it("CMP-04@poc FR «Підказка»: the hint is indented 28 px (16 + 12) and the error text is loss", () => {
     expect(rule(".ws-checkbox-hint")["padding-inline-start"]).toBe(
       "calc(var(--ws-space-4) + var(--ws-space-3))",
     );

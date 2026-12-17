@@ -2,14 +2,14 @@ import { expect, test } from "@playwright/test";
 import { World, eur } from "./world.ts";
 
 /**
- * BUD-19@PoC S-143, the summary of «Борги» at 1280 px with long names: «Загальний борг» and «Платежі на місяць» in the
+ * BUD-19@poc S-143, the summary of «Борги» at 1280 px with long names: «Загальний борг» and «Платежі на місяць» in the
  * reporting currency, the hint «Курс недоступний · N» for a debt in a currency without a rate. The screenshot goes to
  * `WS_SHOT` (the PR attaches it); the page must not scroll sideways.
  */
 const LONG = "Довгострокова позика на обладнання для майстерні з дуже довгою назвою";
 const WORD = "Надзвичайнодовганазвабезжодногопробілудляперевіркиперенесення";
 
-test("BUD-19@PoC EC4: the summary of «Борги» shows the sums in the reporting currency and «Курс недоступний» for a debt without a rate; long names do not scroll the page", async ({
+test("BUD-19@poc EC4: the summary of «Борги» shows the sums in the reporting currency and «Курс недоступний» for a debt without a rate; long names do not scroll the page", async ({
   browser,
 }) => {
   test.setTimeout(120_000);

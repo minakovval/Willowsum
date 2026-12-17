@@ -39,7 +39,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-02@PoC FR 9 (#1046 item 1; wave 4 row 12): `GET /v1/recurring/months/{month}` — the card «Регулярні платежі» of
+ * BUD-02@poc FR 9 (#1046 item 1; wave 4 row 12): `GET /v1/recurring/months/{month}` — the card «Регулярні платежі» of
  * «Бюджет» lists «усі платежі періоду зі статусом»: every charge of one calendar month with its status, through the real
  * API on a real PostgreSQL. A month that starts before the 430 days of history is not known — `items: null`, never an
  * empty list (#682 item 2). Another space, a viewer, a scoped member and the flag off. Every name and amount is
@@ -328,8 +328,8 @@ async function household(space: Space) {
   return { acc, rent, paid };
 }
 
-describe("BUD-02@PoC FR 9: the month's regular payments with their status (GET /v1/recurring/months/{month})", () => {
-  it("BUD-02@PoC FR 9: every charge of the current month by date, each with its status, amount and the transaction that paid it", async () => {
+describe("BUD-02@poc FR 9: the month's regular payments with their status (GET /v1/recurring/months/{month})", () => {
+  it("BUD-02@poc FR 9: every charge of the current month by date, each with its status, amount and the transaction that paid it", async () => {
     const space = await newSpace();
     const { rent, paid } = await household(space);
     const m = await month(space, "2026-11");
@@ -354,7 +354,7 @@ describe("BUD-02@PoC FR 9: the month's regular payments with their status (GET /
     expect(cal.json().items).toEqual(m.items);
   });
 
-  it("BUD-02@PoC FR 9: a later month is «Очікується»; a payment «Можливо, скасований» is listed with `counted: false`; a «Кредит» account's monthly payment is in the list", async () => {
+  it("BUD-02@poc FR 9: a later month is «Очікується»; a payment «Можливо, скасований» is listed with `counted: false`; a «Кредит» account's monthly payment is in the list", async () => {
     const space = await newSpace();
     await household(space);
     await payment(
@@ -381,7 +381,7 @@ describe("BUD-02@PoC FR 9: the month's regular payments with their status (GET /
     expect((await month(empty, "2026-11")).items).toEqual([]);
   });
 
-  it("BUD-02@PoC FR 9: a month that starts before the 430 days of history is not known — `items: null`, not an empty list (#682)", async () => {
+  it("BUD-02@poc FR 9: a month that starts before the 430 days of history is not known — `items: null`, not an empty list (#682)", async () => {
     const space = await newSpace();
     await payment(
       space,
@@ -412,7 +412,7 @@ describe("BUD-02@PoC FR 9: the month's regular payments with their status (GET /
     expect(october.items!.map((i) => [i.dueOn, i.name])).toEqual([["2025-10-05", "Синтетична стара оренда"]]);
   });
 
-  it("BUD-02@PoC FR 9: a malformed month, or one that starts more than 366 days after today, is 400", async () => {
+  it("BUD-02@poc FR 9: a malformed month, or one that starts more than 366 days after today, is 400", async () => {
     const space = await newSpace();
     for (const [value, issue] of [
       ["2026-13", "invalid"],
@@ -429,8 +429,8 @@ describe("BUD-02@PoC FR 9: the month's regular payments with their status (GET /
   });
 });
 
-describe("BUD-02@PoC FR 9: the month's list is the space's own (BUD-07@PoC AC9)", () => {
-  it("BUD-02@PoC FR 9: another space sees none of this space's charges or sums; a viewer reads the list; a scoped member and the flag off — not found", async () => {
+describe("BUD-02@poc FR 9: the month's list is the space's own (BUD-07@poc AC9)", () => {
+  it("BUD-02@poc FR 9: another space sees none of this space's charges or sums; a viewer reads the list; a scoped member and the flag off — not found", async () => {
     const owner = await newSpace();
     await household(owner);
     await loan(owner, "Синтетичний чужий кредит");
@@ -462,7 +462,7 @@ describe("BUD-02@PoC FR 9: the month's list is the space's own (BUD-07@PoC AC9)"
     expect(leakText(off.body)).not.toContain("Синтетична оренда");
   });
 
-  it("BUD-02@PoC FR 9: without a session nothing of the month is returned; a hostile month is 400 on the path, with no internals", async () => {
+  it("BUD-02@poc FR 9: without a session nothing of the month is returned; a hostile month is 400 on the path, with no internals", async () => {
     const owner = await newSpace();
     await household(owner);
     const anonymous = await app.inject({

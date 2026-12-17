@@ -53,8 +53,8 @@ function Driven() {
   );
 }
 
-describe("CMP-73@PoC SelectionBar", () => {
-  it("CMP-73@PoC AC1, FR «Вміст»: «Вибрано 2 · Сума −238,90 €» (uk-UA, the currency after the number), one «Дії з вибраними ˅» and «×», no separate action buttons", () => {
+describe("CMP-73@poc SelectionBar", () => {
+  it("CMP-73@poc AC1, FR «Вміст»: «Вибрано 2 · Сума −238,90 €» (uk-UA, the currency after the number), one «Дії з вибраними ˅» and «×», no separate action buttons", () => {
     render(bar());
     const toolbar = screen.getByRole("toolbar", { name: "Дії з вибраними записами" });
     expect(plain(toolbar.textContent)).toContain("Вибрано 2· Сума −238,90 €");
@@ -65,7 +65,7 @@ describe("CMP-73@PoC SelectionBar", () => {
     expect(screen.queryByRole("button", { name: "Змінити категорію" })).toBeNull();
   });
 
-  it("CMP-73@PoC AC2: a whole page ticked with more by the filter shows «Вибрати всі 42 за фільтром»; after it — «Вибрано всі 42 за фільтром» and «Вибрати лише сторінку»", () => {
+  it("CMP-73@poc AC2: a whole page ticked with more by the filter shows «Вибрати всі 42 за фільтром»; after it — «Вибрано всі 42 за фільтром» and «Вибрати лише сторінку»", () => {
     render(<Driven />);
     fireEvent.click(screen.getByRole("button", { name: nm("Вибрати всі 42 за фільтром") }));
     expect(plain(screen.getByRole("toolbar").textContent)).toContain("Вибрано всі 42 за фільтром");
@@ -73,7 +73,7 @@ describe("CMP-73@PoC SelectionBar", () => {
     expect(plain(screen.getByRole("toolbar").textContent)).toContain("Вибрано 25");
   });
 
-  it("CMP-73@PoC AC9: after «усі за фільтром» unticking 2 of 42 rows shows «Вибрано 40 за фільтром»", () => {
+  it("CMP-73@poc AC9: after «усі за фільтром» unticking 2 of 42 rows shows «Вибрано 40 за фільтром»", () => {
     render(<Driven />);
     fireEvent.click(screen.getByRole("button", { name: nm("Вибрати всі 42 за фільтром") }));
     fireEvent.click(screen.getByRole("button", { name: "untick" }));
@@ -81,7 +81,7 @@ describe("CMP-73@PoC SelectionBar", () => {
     expect(plain(screen.getByRole("toolbar").textContent)).toContain("Вибрано 40 за фільтром");
   });
 
-  it("CMP-73@PoC AC3: «Дії з вибраними» (aria-haspopup menu, aria-expanded) opens a menu under the button with the list's actions only; a dangerous one is last after a separator", () => {
+  it("CMP-73@poc AC3: «Дії з вибраними» (aria-haspopup menu, aria-expanded) opens a menu under the button with the list's actions only; a dangerous one is last after a separator", () => {
     render(
       bar({
         actions: [
@@ -103,7 +103,7 @@ describe("CMP-73@PoC SelectionBar", () => {
     expect(items).toEqual(["Змінити категорію", "Додати теги", "Підтвердити категорії", "—", "Видалити"]);
   });
 
-  it("CMP-73@PoC FR «Поведінка»: «×» «Зняти вибір» calls the consumer's clear with Enter as with a click", () => {
+  it("CMP-73@poc FR «Поведінка»: «×» «Зняти вибір» calls the consumer's clear with Enter as with a click", () => {
     const onClear = vi.fn();
     render(bar({ onClear }));
     const clear = screen.getByRole("button", { name: "Зняти вибір" });
@@ -113,7 +113,7 @@ describe("CMP-73@PoC SelectionBar", () => {
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-73@PoC FR «Клавіатура і екранний читач»: ← → move between the controls; each change of the selection is announced politely «Вибрано 3 · Сума −52,30 €»", () => {
+  it("CMP-73@poc FR «Клавіатура і екранний читач»: ← → move between the controls; each change of the selection is announced politely «Вибрано 3 · Сума −52,30 €»", () => {
     const { rerender } = render(bar());
     const status = screen.getByRole("status");
     expect(plain(status.textContent)).toBe("Вибрано 2 · Сума −238,90 €");
@@ -125,7 +125,7 @@ describe("CMP-73@PoC SelectionBar", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Зняти вибір" }));
   });
 
-  it("CMP-73@PoC FR «Стани»: the sum being recounted is muted with «Оновлюється…»; «приблизно» with the hint of the sum", () => {
+  it("CMP-73@poc FR «Стани»: the sum being recounted is muted with «Оновлюється…»; «приблизно» with the hint of the sum", () => {
     const { rerender } = render(
       bar({ sum: { amount: { value: "-238.90", currency: "EUR" }, updating: true } }),
     );
@@ -145,7 +145,7 @@ describe("CMP-73@PoC SelectionBar", () => {
     expect(screen.getByRole("tooltip").textContent).toBe("1 транзакція за найближчим курсом");
   });
 
-  it("CMP-73@PoC FR «Стани»: a bulk action in the background — «Дії з вибраними» is inactive with the hint «Інша масова дія ще виконується»", () => {
+  it("CMP-73@poc FR «Стани»: a bulk action in the background — «Дії з вибраними» is inactive with the hint «Інша масова дія ще виконується»", () => {
     render(bar({ busy: true }));
     const button = screen.getByRole("button", { name: "Дії з вибраними" });
     expect(button.getAttribute("aria-disabled")).toBe("true");
@@ -155,7 +155,7 @@ describe("CMP-73@PoC SelectionBar", () => {
     expect(screen.getByRole("tooltip").textContent).toBe("Інша масова дія ще виконується");
   });
 
-  it("CMP-73@PoC FR «Розміри і стиль»: on-brand text on brand and the brand-on-white button keep their contrast", () => {
+  it("CMP-73@poc FR «Розміри і стиль»: on-brand text on brand and the brand-on-white button keep their contrast", () => {
     const light = (name: keyof typeof colors) => colors[name].light;
     expect(contrastRatio(light("on-brand"), light("brand"))).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(light("brand"), light("surface-200"))).toBeGreaterThanOrEqual(4.5);

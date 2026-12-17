@@ -6,10 +6,10 @@ import { CATALOGUES } from "@willowsum/i18n";
 const { uk, en } = CATALOGUES;
 
 /**
- * DS-02@PoC items 1, 3, 5, 6, 8, 10, 11, 13 and criteria 1, 2, 6, checked on the brand files and the
+ * DS-02@poc items 1, 3, 5, 6, 8, 10, 11, 13 and criteria 1, 2, 6, checked on the brand files and the
  * stylesheets (the tab title of item 12 and criterion 7 live in `apps/web`; the slogan of item 2 has no
  * text in the interface yet; the domain of item 14 is outside the interface). Item values are copied
- * from the DS-02@PoC view, so a change of the view changes this list.
+ * from the DS-02@poc view, so a change of the view changes this list.
  */
 const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 const tokens = read("../styles/tokens.css");
@@ -57,14 +57,14 @@ function geometry(d: string) {
   };
 }
 
-describe("DS-02@PoC the brand: name, mark and logo", () => {
-  it("DS-02@PoC FR 1: the name is «Willowsum» — one word, capital W, not translated or transliterated in any interface language", () => {
+describe("DS-02@poc the brand: name, mark and logo", () => {
+  it("DS-02@poc FR 1: the name is «Willowsum» — one word, capital W, not translated or transliterated in any interface language", () => {
     expect(uk["brand.name"]).toBe("Willowsum");
     expect(en["brand.name"]).toBe("Willowsum");
     expect(uk["brand.name"]).toMatch(/^W[a-z]+$/);
   });
 
-  it("DS-02@PoC FR 3: the mark is three nested quarter-circle leaves with radii 24, 16 and 8 on the 8-unit grid, sharing the lower-left corner, in a 64 × 64 canvas with the mark 48 × 48 and a margin of 8", () => {
+  it("DS-02@poc FR 3: the mark is three nested quarter-circle leaves with radii 24, 16 and 8 on the 8-unit grid, sharing the lower-left corner, in a 64 × 64 canvas with the mark 48 × 48 and a margin of 8", () => {
     expect(lightMark).toContain('viewBox="0 0 64 64"');
     const leaves = pathsOf(lightMark).map(geometry);
     expect(leaves.map((l) => l.radii)).toEqual([
@@ -90,13 +90,13 @@ describe("DS-02@PoC the brand: name, mark and logo", () => {
     expect(small.maxX - small.minX).toBe((large.maxX - large.minX) / 3);
   });
 
-  it("DS-02@PoC FR 5: the light-theme mark file has the accessible name «Willowsum» and navy #0B2545, blue #1D4E89 and amber #E3A33B leaves, large to small", () => {
+  it("DS-02@poc FR 5: the light-theme mark file has the accessible name «Willowsum» and navy #0B2545, blue #1D4E89 and amber #E3A33B leaves, large to small", () => {
     expect(lightMark).toContain('aria-label="Willowsum"');
     expect(lightMark).toContain('role="img"');
     expect(fills(lightMark)).toEqual(["#0B2545", "#1D4E89", "#E3A33B"]);
   });
 
-  it("DS-02@PoC FR 5: the app icon is a 64 × 64 square with corner radius 14 (22 %), navy #0B2545 ground and the mark in #EBDFC6, #9DB2C8 and #E3A33B at 64 % in the centre", () => {
+  it("DS-02@poc FR 5: the app icon is a 64 × 64 square with corner radius 14 (22 %), navy #0B2545 ground and the mark in #EBDFC6, #9DB2C8 and #E3A33B at 64 % in the centre", () => {
     expect(appIcon).toContain('viewBox="0 0 64 64"');
     expect(appIcon).toMatch(/<rect width="64" height="64" rx="14" fill="#0B2545"\/>/);
     expect(14 / 64).toBeCloseTo(0.22, 2);
@@ -110,7 +110,7 @@ describe("DS-02@PoC the brand: name, mark and logo", () => {
     expect(ty).toBeCloseTo(tx!, 5);
   });
 
-  it("DS-02@PoC FR 6: the horizontal logo has the mark first and the name beside it; the mark stands alone as well", () => {
+  it("DS-02@poc FR 6: the horizontal logo has the mark first and the name beside it; the mark stands alone as well", () => {
     const wordmark = /export function Wordmark[\s\S]*$/.exec(mark)![0];
     expect(wordmark.indexOf("<WillowsumMark")).toBeGreaterThan(-1);
     expect(wordmark.indexOf("<WillowsumMark")).toBeLessThan(wordmark.indexOf("ws-wordmark-name"));
@@ -118,7 +118,7 @@ describe("DS-02@PoC the brand: name, mark and logo", () => {
     expect(mark).toMatch(/export function WillowsumMark/);
   });
 
-  it("DS-02@PoC FR 8: the sidebar shows the 24 px mark and the name in 18/24 px; the clear space around the logo is a third of the mark (the gap of 8 px = 24 / 3)", () => {
+  it("DS-02@poc FR 8: the sidebar shows the 24 px mark and the name in 18/24 px; the clear space around the logo is a third of the mark (the gap of 8 px = 24 / 3)", () => {
     const shell = read("../styles/shell.css");
     expect(
       /\.ws-nav-brand-link \.ws-wordmark-name\s*\{[^}]*font-size: var\(--ws-text-heading-3-size\);[^}]*line-height: var\(--ws-text-heading-3-line\)/.test(
@@ -132,7 +132,7 @@ describe("DS-02@PoC the brand: name, mark and logo", () => {
     expect(Number.parseInt(varOf(tokens, "space-2")!, 10) * 3).toBe(24);
   });
 
-  it("DS-02@PoC FR 10: the mark and the name are never stretched, recoloured, rotated, shadowed or outlined by the stylesheets", () => {
+  it("DS-02@poc FR 10: the mark and the name are never stretched, recoloured, rotated, shadowed or outlined by the stylesheets", () => {
     const rules = [...components.matchAll(/(\.ws-(?:mark|wordmark)[\w-]*)[^{,]*\{([^}]*)\}/g)];
     expect(rules.length).toBeGreaterThanOrEqual(5);
     for (const [, name, body] of rules) {
@@ -146,7 +146,7 @@ describe("DS-02@PoC the brand: name, mark and logo", () => {
     expect(mark).toMatch(/width=\{Math\.max\(size, 16\)\}\s*height=\{Math\.max\(size, 16\)\}/);
   });
 
-  it("DS-02@PoC FR 11: on the light theme the mark leaves take navy, blue and amber from the theme tokens", () => {
+  it("DS-02@poc FR 11: on the light theme the mark leaves take navy, blue and amber from the theme tokens", () => {
     expect(varOf(lightBlock, "mark-large")).toBe("var(--ws-brand)");
     expect(varOf(lightBlock, "mark-middle")).toBe("var(--ws-brand-2)");
     expect(varOf(lightBlock, "mark-small")).toBe("var(--ws-accent)");
@@ -155,7 +155,7 @@ describe("DS-02@PoC the brand: name, mark and logo", () => {
     expect(varOf(lightBlock, "accent")).toBe("#E3A33B");
   });
 
-  it("DS-02@PoC FR 13: amber appears in the interface only as the small leaf of the mark and as goal icons — never as a bar, text, number or button", () => {
+  it("DS-02@poc FR 13: amber appears in the interface only as the small leaf of the mark and as goal icons — never as a bar, text, number or button", () => {
     const sheets = ["components.css", "shell.css", "base.css"].map((f) => read(`../styles/${f}`));
     const used = sheets.flatMap((css) => [...css.matchAll(/([^{}]+)\{([^}]*var\(--ws-accent\)[^}]*)\}/g)]);
     for (const [, selector, body] of used) {
@@ -164,7 +164,7 @@ describe("DS-02@PoC the brand: name, mark and logo", () => {
     }
   });
 
-  it("DS-02@PoC AC1: with the light theme the sidebar and sign-in mark has leaves #0B2545, #1D4E89 and #E3A33B", () => {
+  it("DS-02@poc AC1: with the light theme the sidebar and sign-in mark has leaves #0B2545, #1D4E89 and #E3A33B", () => {
     expect(components).toMatch(/\.ws-mark-large\s*\{\s*fill: var\(--ws-mark-large\);/);
     expect(components).toMatch(/\.ws-mark-middle\s*\{\s*fill: var\(--ws-mark-middle\);/);
     expect(components).toMatch(/\.ws-mark-small\s*\{\s*fill: var\(--ws-mark-small\);/);
@@ -175,7 +175,7 @@ describe("DS-02@PoC the brand: name, mark and logo", () => {
     ]);
   });
 
-  it("DS-02@PoC AC2: the space around the mark and the logo is at least a third of the mark width (the small leaf, 16 of 48 units)", () => {
+  it("DS-02@poc AC2: the space around the mark and the logo is at least a third of the mark width (the small leaf, 16 of 48 units)", () => {
     const [, , small] = pathsOf(lightMark).map(geometry);
     const largeWidth = 56 - 8;
     expect((small!.maxX - small!.minX) * 3).toBe(largeWidth);
@@ -184,7 +184,7 @@ describe("DS-02@PoC the brand: name, mark and logo", () => {
     expect([large.minX, 64 - large.maxX, large.minY, 64 - large.maxY]).toEqual([8, 8, 8, 8]);
   });
 
-  it("DS-02@PoC AC6: a screen reader reaching the mark hears «Willowsum»", () => {
+  it("DS-02@poc AC6: a screen reader reaching the mark hears «Willowsum»", () => {
     expect(uk["brand.markLabel"]).toBe("Willowsum");
     expect(en["brand.markLabel"]).toBe("Willowsum");
     expect(mark).toContain('role: "img", "aria-label": t("brand.markLabel")');

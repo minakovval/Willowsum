@@ -1,4 +1,4 @@
-// NFR-07@PoC, owner decision 2026-12-12 (b): a PR runs the e2e specs the changed interface files affect.
+// NFR-07@poc, owner decision 2026-12-12 (b): a PR runs the e2e specs the changed interface files affect.
 // The real tree answers the #1542 case; a throw-away tree answers the fail-safe cases.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

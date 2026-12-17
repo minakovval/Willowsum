@@ -23,7 +23,7 @@ import { createTransactionsServices } from "../src/modules/transactions/index.ts
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * FIN-03@PoC v2 FR 13 (E-2, part 2), through the real API on a real PostgreSQL: a row of `GET /v1/transactions` also
+ * FIN-03@accounts FR 13 (E-2, part 2), through the real API on a real PostgreSQL: a row of `GET /v1/transactions` also
  * carries the merchant's name (BUD-12 FR 14 link), the pair account of a transfer and the amount in the base currency.
  * Two spaces and a restricted member prove nothing crosses; the names, amounts and rates are synthetic.
  */
@@ -203,8 +203,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-03@PoC v2 FR 13: the merchant name of a row", () => {
-  it("FIN-03@PoC v2 FR 13: the row shows the name of the merchant it is linked to, a merged one under the merchant it joined; none — null", async () => {
+describe("FIN-03@accounts FR 13: the merchant name of a row", () => {
+  it("FIN-03@accounts FR 13: the row shows the name of the merchant it is linked to, a merged one under the merchant it joined; none — null", async () => {
     const space = await newSpace();
     const acc = await account(space, "Mono Black");
     const linked = await add(space, acc, "-10.00", "EUR");
@@ -222,7 +222,7 @@ describe("FIN-03@PoC v2 FR 13: the merchant name of a row", () => {
     expect(list.get(plain)?.merchantName).toBeNull();
   });
 
-  it("FIN-03@PoC v2 FR 13: a merchant of another space with the same key is never shown; a key the space has no merchant for gives null", async () => {
+  it("FIN-03@accounts FR 13: a merchant of another space with the same key is never shown; a key the space has no merchant for gives null", async () => {
     const mine = await newSpace();
     const theirs = await newSpace();
     const key = merchantKey("Сільпо")!;
@@ -240,7 +240,7 @@ describe("FIN-03@PoC v2 FR 13: the merchant name of a row", () => {
     expect(JSON.stringify([...(await rows(mine)).values()])).not.toContain("Чужий");
   });
 
-  it("FIN-03@PoC v2 FR 13: a member with restricted access gets no list at all, so no merchant or account name", async () => {
+  it("FIN-03@accounts FR 13: a member with restricted access gets no list at all, so no merchant or account name", async () => {
     const space = await newSpace();
     const acc = await account(space, "Приватний рахунок");
     const id = await add(space, acc, "-10.00", "EUR");
@@ -250,7 +250,7 @@ describe("FIN-03@PoC v2 FR 13: the merchant name of a row", () => {
     expect(leakText(res.body)).not.toContain("Приватний");
   });
 
-  it("FIN-03@PoC v2 FR 13: the names of a page are read once for all its rows, not once per row", async () => {
+  it("FIN-03@accounts FR 13: the names of a page are read once for all its rows, not once per row", async () => {
     const space = await newSpace();
     const a = await account(space, "Перший");
     const b = await account(space, "Другий");
@@ -269,8 +269,8 @@ describe("FIN-03@PoC v2 FR 13: the merchant name of a row", () => {
   });
 });
 
-describe("FIN-03@PoC v2 FR 13: the pair account of a transfer", () => {
-  it("FIN-03@PoC v2 FR 13: each side shows the other account's id and name; a row that is no transfer shows none", async () => {
+describe("FIN-03@accounts FR 13: the pair account of a transfer", () => {
+  it("FIN-03@accounts FR 13: each side shows the other account's id and name; a row that is no transfer shows none", async () => {
     const space = await newSpace();
     const from = await account(space, "Зарплатна");
     const to = await account(space, "Накопичувальна");
@@ -285,7 +285,7 @@ describe("FIN-03@PoC v2 FR 13: the pair account of a transfer", () => {
     expect(list.get(other)?.pairAccount).toBeNull();
   });
 
-  it("FIN-03@PoC v2 FR 13: the names of accounts are read inside the space: another space's account id gives no name", async () => {
+  it("FIN-03@accounts FR 13: the names of accounts are read inside the space: another space's account id gives no name", async () => {
     const mine = await newSpace();
     const theirs = await newSpace();
     const own = await account(mine, "Мій");
@@ -318,8 +318,8 @@ describe("SEC #1526: a pair account the caller may not read", () => {
   });
 });
 
-describe("FIN-03@PoC v2 FR 13: the amount in the base currency", () => {
-  it("FIN-03@PoC v2 FR 13: a row in the base currency is as it is; one in another currency is converted at its date's official rate, exact", async () => {
+describe("FIN-03@accounts FR 13: the amount in the base currency", () => {
+  it("FIN-03@accounts FR 13: a row in the base currency is as it is; one in another currency is converted at its date's official rate, exact", async () => {
     const space = await newSpace();
     const eur = await add(space, await account(space, "Євро"), "-10.00", "EUR");
     const uah = await add(space, await account(space, "Гривня", "UAH"), "-1000.00", "UAH");
@@ -338,7 +338,7 @@ describe("FIN-03@PoC v2 FR 13: the amount in the base currency", () => {
     });
   });
 
-  it("FIN-03@PoC v2 FR 13: a currency with no rate gives amount null and the reason «no-rate», never 0; the list still answers 200", async () => {
+  it("FIN-03@accounts FR 13: a currency with no rate gives amount null and the reason «no-rate», never 0; the list still answers 200", async () => {
     const space = await newSpace();
     const usd = await add(space, await account(space, "Долари", "USD"), "-100.00", "USD");
     const list = await rows(space);

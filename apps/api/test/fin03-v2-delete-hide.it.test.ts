@@ -33,7 +33,7 @@ import {
 } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * FIN-03@PoC v2 FR 16, FR 18, AC9 (wave 5 row 16, server part): «Видалити» of a transaction entered by hand reverses its
+ * FIN-03@accounts FR 16, FR 18, AC9 (wave 5 row 16, server part): «Видалити» of a transaction entered by hand reverses its
  * journal postings — the storno nets to zero on every journal account and currency — and «Відмінити» posts exactly the
  * same postings again; an imported transaction (a technical record: it came from the bank) is hidden instead, by
  * «Видалити» or by «Приховати», and keeps its posting; a manual one that is no duplicate and any side of a transfer are
@@ -311,8 +311,8 @@ beforeEach(() => {
   clock = NOW;
 });
 
-describe("FIN-03@PoC v2 FR 16: «Видалити» of a manual transaction reverses its postings; «Відмінити» posts them again", () => {
-  it("FIN-03@PoC v2 FR16: the storno nets to zero on every journal account and currency (EUR and UAH); the balances are back; audited", async () => {
+describe("FIN-03@accounts FR 16: «Видалити» of a manual transaction reverses its postings; «Відмінити» posts them again", () => {
+  it("FIN-03@accounts FR16: the storno nets to zero on every journal account and currency (EUR and UAH); the balances are back; audited", async () => {
     const space = await newSpace();
     const eur = await createAccount(space, "1000.00");
     const uah = await createAccount(space, "5000.00", "UAH");
@@ -347,7 +347,7 @@ describe("FIN-03@PoC v2 FR 16: «Видалити» of a manual transaction reve
     expect(await listed(space)).toEqual({ ids: [], count: 0 });
   });
 
-  it("FIN-03@PoC v2 FR16: deleted, then «Відмінити» — the same postings (accounts, amounts, currency) are live again, the balance as before", async () => {
+  it("FIN-03@accounts FR16: deleted, then «Відмінити» — the same postings (accounts, amounts, currency) are live again, the balance as before", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "300.00");
     const id = await manual(space, a, "-12.34", "2026-10-15");
@@ -371,7 +371,7 @@ describe("FIN-03@PoC v2 FR 16: «Видалити» of a manual transaction reve
     expect(nets.map((n) => n.net).sort()).toEqual(["-12.34", "12.34"]);
   });
 
-  it("FIN-03@PoC v2 FR16: two «Видалити» of one transaction at once — one deletes, the other is 404; reversed once", async () => {
+  it("FIN-03@accounts FR16: two «Видалити» of one transaction at once — one deletes, the other is 404; reversed once", async () => {
     for (let round = 0; round < 3; round++) {
       const space = await newSpace();
       const a = await createAccount(space, "100.00");
@@ -387,7 +387,7 @@ describe("FIN-03@PoC v2 FR 16: «Видалити» of a manual transaction reve
     }
   });
 
-  it("FIN-03@PoC v2 FR16: deleting the «Коригування» of «Оновити залишок» brings the previous balance back; its storno nets to zero", async () => {
+  it("FIN-03@accounts FR16: deleting the «Коригування» of «Оновити залишок» brings the previous balance back; its storno nets to zero", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "3150.00");
     const made = await call(space, "POST", `/v1/accounts/${a}/balance`, {
@@ -414,7 +414,7 @@ describe("FIN-03@PoC v2 FR 16: «Видалити» of a manual transaction reve
     for (const r of rows) expect(r.net).toBe("0");
   });
 
-  it("FIN-03@PoC v2 FR16: an imported transaction is not deleted but hidden, and can be shown again — its posting never moves", async () => {
+  it("FIN-03@accounts FR16: an imported transaction is not deleted but hidden, and can be shown again — its posting never moves", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const id = await imported(space, a, "-20.00", "2026-10-12");
@@ -435,8 +435,8 @@ describe("FIN-03@PoC v2 FR 16: «Видалити» of a manual transaction reve
   });
 });
 
-describe("FIN-03@PoC v2 AC9: «Видалити» of an imported transaction hides it", () => {
-  it("FIN-03@PoC v2 AC9: hidden, out of the list and its totals, the balance unchanged; the next import's search still finds it, as hidden", async () => {
+describe("FIN-03@accounts AC9: «Видалити» of an imported transaction hides it", () => {
+  it("FIN-03@accounts AC9: hidden, out of the list and its totals, the balance unchanged; the next import's search still finds it, as hidden", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const id = await imported(space, a, "-30.00", "2026-10-12");
@@ -470,8 +470,8 @@ describe("FIN-03@PoC v2 AC9: «Видалити» of an imported transaction hid
   });
 });
 
-describe("FIN-03@PoC v2 FR 18: only a duplicate or a technical record is hidden; never a transfer", () => {
-  it("FIN-03@PoC v2 FR18: «Приховати» of an imported transaction (a technical record) hides it; its posting and the balance stay; audited", async () => {
+describe("FIN-03@accounts FR 18: only a duplicate or a technical record is hidden; never a transfer", () => {
+  it("FIN-03@accounts FR18: «Приховати» of an imported transaction (a technical record) hides it; its posting and the balance stay; audited", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const id = await imported(space, a, "-15.00", "2026-10-12");
@@ -491,7 +491,7 @@ describe("FIN-03@PoC v2 FR 18: only a duplicate or a technical record is hidden;
     expect(await auditActions(space.householdId, other)).toEqual(["create", "update"]);
   });
 
-  it("FIN-03@PoC v2 FR18: a manual transaction that is no duplicate is not hidden (409 TRANSACTION_NOT_HIDEABLE) — it is deleted", async () => {
+  it("FIN-03@accounts FR18: a manual transaction that is no duplicate is not hidden (409 TRANSACTION_NOT_HIDEABLE) — it is deleted", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const id = await manual(space, a, "-7.00", "2026-10-12");
@@ -501,7 +501,7 @@ describe("FIN-03@PoC v2 FR 18: only a duplicate or a technical record is hidden;
     expect((await get(space, id)).hidden).toBe(false);
   });
 
-  it("FIN-03@PoC v2 FR18: neither side of a transfer is hidden — the manual nor the imported one (409 TRANSACTION_IN_TRANSFER), nor «Видалити» hides the imported one", async () => {
+  it("FIN-03@accounts FR18: neither side of a transfer is hidden — the manual nor the imported one (409 TRANSACTION_IN_TRANSFER), nor «Видалити» hides the imported one", async () => {
     const space = await newSpace();
     const from = await createAccount(space, "100.00");
     const into = await createAccount(space, "0.00");
@@ -520,7 +520,7 @@ describe("FIN-03@PoC v2 FR 18: only a duplicate or a technical record is hidden;
     for (const id of [out, bank]) expect((await get(space, id)).hidden).toBe(false);
   });
 
-  it("FIN-03@PoC v2 FR18: while a manual and an imported transaction are a «Можливий дубль», neither is hidden; «Видалити» of the manual one deletes it", async () => {
+  it("FIN-03@accounts FR18: while a manual and an imported transaction are a «Можливий дубль», neither is hidden; «Видалити» of the manual one deletes it", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const hand = await manual(space, a, "-30.00", "2026-10-10");
@@ -539,8 +539,8 @@ describe("FIN-03@PoC v2 FR 18: only a duplicate or a technical record is hidden;
   });
 });
 
-describe("FIN-03@PoC v2 FR 16, FR 18: who may delete or hide, and in which space", () => {
-  it("FIN-03@PoC v2 FR16: another space's transaction is «not found» to «Видалити», «Приховати» and «Показати»; nothing changes", async () => {
+describe("FIN-03@accounts FR 16, FR 18: who may delete or hide, and in which space", () => {
+  it("FIN-03@accounts FR16: another space's transaction is «not found» to «Видалити», «Приховати» and «Показати»; nothing changes", async () => {
     const mine = await newSpace();
     const theirs = await newSpace();
     const a = await createAccount(theirs, "100.00");
@@ -561,7 +561,7 @@ describe("FIN-03@PoC v2 FR 16, FR 18: who may delete or hide, and in which space
     ["advisor", {}],
     ["editor", { scoped: true }],
   ] as const)(
-    "FIN-03@PoC v2 FR18: a %s %o neither deletes nor hides (403); nothing changes",
+    "FIN-03@accounts FR18: a %s %o neither deletes nor hides (403); nothing changes",
     async (role, extra) => {
       const space = await newSpace();
       const a = await createAccount(space, "100.00");
@@ -579,7 +579,7 @@ describe("FIN-03@PoC v2 FR 16, FR 18: who may delete or hide, and in which space
   );
 
   it.each(["owner", "admin", "editor"])(
-    "FIN-03@PoC v2 FR18: a %s hides an imported transaction and deletes a manual one",
+    "FIN-03@accounts FR18: a %s hides an imported transaction and deletes a manual one",
     async (role) => {
       const space = await newSpace();
       const a = await createAccount(space, "100.00");
@@ -591,8 +591,8 @@ describe("FIN-03@PoC v2 FR 16, FR 18: who may delete or hide, and in which space
   );
 });
 
-describe("FIN-03@PoC v2 FR 18 (review, PR 1186): both imported copies of one duplicate", () => {
-  it("FIN-03@PoC v2 FR18: both imported copies of one «Можливий дубль» can be hidden; both postings and the balance stay", async () => {
+describe("FIN-03@accounts FR 18 (review, PR 1186): both imported copies of one duplicate", () => {
+  it("FIN-03@accounts FR18: both imported copies of one «Можливий дубль» can be hidden; both postings and the balance stay", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const one = await imported(space, a, "-30.00", "2026-10-10");
@@ -604,8 +604,8 @@ describe("FIN-03@PoC v2 FR 18 (review, PR 1186): both imported copies of one dup
   });
 });
 
-describe("FIN-03@PoC v2 FR 16, FR 18 (security review, PR 1186): a closed account is read only", () => {
-  it("FIN-03@PoC v2 FR18: «Приховати» and «Видалити» of an imported transaction on a closed account are 409; nothing changes", async () => {
+describe("FIN-03@accounts FR 16, FR 18 (security review, PR 1186): a closed account is read only", () => {
+  it("FIN-03@accounts FR18: «Приховати» and «Видалити» of an imported transaction on a closed account are 409; nothing changes", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "0.00");
     const out = await imported(space, a, "-15.00", "2026-10-12");

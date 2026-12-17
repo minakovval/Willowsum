@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
 /**
- * BUD-21@PoC FR 30 (AC37, AC38, AC46; board «S-299 Файл історії · Невдала») in a real browser at 1280 px: the step
+ * BUD-21@poc FR 30 (AC37, AC38, AC46; board «S-299 Файл історії · Невдала») in a real browser at 1280 px: the step
  * «Перевірка розпізнавання» shows the read's real progress, «Невдала» of a read stopped by an internal error with
  * «Прочитати ще раз» and «Видалити файл», and «Невдала» of a derivation in place of «оброблено X з N рядків». A long
  * file name (60+ characters and one word without spaces) checks that nothing overflows. The API is answered in the
@@ -87,7 +87,7 @@ async function answer(page: Page, file: unknown, derivations: unknown = { items:
 const overflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test("BUD-21@PoC FR 30: the read's progress, step 2 of 3, fits at 1280 px with a long file name", async ({
+test("BUD-21@poc FR 30: the read's progress, step 2 of 3, fits at 1280 px with a long file name", async ({
   page,
 }) => {
   await answer(page, view("processing", { state: "pending", progress: "reading" }));
@@ -100,7 +100,7 @@ test("BUD-21@PoC FR 30: the read's progress, step 2 of 3, fits at 1280 px with a
   });
 });
 
-test("BUD-21@PoC AC37: «Невдала» of a read stopped by an internal error, with «Прочитати ще раз» and «Видалити файл», fits at 1280 px", async ({
+test("BUD-21@poc AC37: «Невдала» of a read stopped by an internal error, with «Прочитати ще раз» and «Видалити файл», fits at 1280 px", async ({
   page,
 }) => {
   await answer(
@@ -121,7 +121,7 @@ test("BUD-21@PoC AC37: «Невдала» of a read stopped by an internal error
   await page.screenshot({ path: process.env["WS_SHOT"] ?? "test-results/bud21-read-failed-1280.png" });
 });
 
-test("BUD-21@PoC AC38, AC46: «Невдала» of the derivation in place of its progress when the step is opened again, at 1280 px", async ({
+test("BUD-21@poc AC38, AC46: «Невдала» of the derivation in place of its progress when the step is opened again, at 1280 px", async ({
   page,
 }) => {
   await answer(

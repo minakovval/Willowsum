@@ -8,8 +8,8 @@ import { FULL_RECIPE } from "./recipe.test-helper.ts";
 const LINE_SEPARATOR = String.fromCharCode(0x2028);
 const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
 
-describe("IMP-06@PoC FR 14: control characters in a recipe's texts", () => {
-  it("IMP-06@PoC FR 14: U+0000, C0 and C1 controls, line separators and lone surrogates are refused with the path", () => {
+describe("IMP-06@poc FR 14: control characters in a recipe's texts", () => {
+  it("IMP-06@poc FR 14: U+0000, C0 and C1 controls, line separators and lone surrogates are refused with the path", () => {
     const cases: [string, Record<string, unknown>, string][] = [
       ["\u0000", { sign: { ...FULL_RECIPE.sign, outValues: ["Деб\u0000ет"] } }, "sign.outValues[0]"],
       ["U+001B", { columns: [{ column: 1, role: "date", header: "Дата\u001b[2J" }] }, "columns[0].header"],
@@ -30,7 +30,7 @@ describe("IMP-06@PoC FR 14: control characters in a recipe's texts", () => {
       });
   });
 
-  it("IMP-06@PoC FR 14: the tab delimiter, Cyrillic, symbols and escaped patterns are not control characters", () => {
+  it("IMP-06@poc FR 14: the tab delimiter, Cyrillic, symbols and escaped patterns are not control characters", () => {
     expect(checkRecipe({ ...FULL_RECIPE, file: { ...FULL_RECIPE.file, delimiter: "\t" } }).ok).toBe(true);
     expect(checkRecipe({ schemaVersion: 1, filters: { ignoreRows: [String.raw`^Разом\t`] } }).ok).toBe(true);
     for (const text of ["Дебет", "₴", "😀 emoji", "Ref:\\s*", "Ґанок і Їжак"])
@@ -39,7 +39,7 @@ describe("IMP-06@PoC FR 14: control characters in a recipe's texts", () => {
       expect(unsafeText(text)).toBe(true);
   });
 
-  it("IMP-06@PoC FR 14: a key with a control character is not echoed back when its value or length is refused", () => {
+  it("IMP-06@poc FR 14: a key with a control character is not echoed back when its value or length is refused", () => {
     for (const [key, code] of [
       ["\u0001$", 123],
       ["\u0001$", "usd"],
@@ -51,7 +51,7 @@ describe("IMP-06@PoC FR 14: control characters in a recipe's texts", () => {
       });
   });
 
-  it("IMP-06@PoC FR 14: every refused text is listed, with the other errors of the recipe", () => {
+  it("IMP-06@poc FR 14: every refused text is listed, with the other errors of the recipe", () => {
     const check = checkRecipe({
       schemaVersion: 1,
       columns: [

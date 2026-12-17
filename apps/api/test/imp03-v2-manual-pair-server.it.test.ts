@@ -32,7 +32,7 @@ import {
 } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * IMP-03@PoC v2 FR 8, FR 23, AC19, AC23, AC24 — the server of «Шукати пари знову» and «Поєднати вручну» (wave 6 row 9),
+ * IMP-03@import FR 8, FR 23, AC19, AC23, AC24 — the server of «Шукати пари знову» and «Поєднати вручну» (wave 6 row 9),
  * through the real API on a real PostgreSQL: the repeated search over every free transaction; the halves of «Поєднати
  * вручну» list only free transactions (no side of a transfer, refund or hold pair, nothing marked «Це переказ»); «Поєднати в
  * пару» (`POST /v1/transactions/{id}/transfer`) makes a pair up to 30 days apart and refuses one farther apart or with a
@@ -295,8 +295,8 @@ afterEach(() => {
   else process.env.TZ = zone;
 });
 
-describe("IMP-03@PoC v2 FR 8, FR 23: «Шукати пари знову» and the pair made by hand", () => {
-  it("IMP-03@PoC v2 FR 8: nothing is applied without the user — the search proposes and marks neither side; «Поєднати в пару» makes the pair", async () => {
+describe("IMP-03@import FR 8, FR 23: «Шукати пари знову» and the pair made by hand", () => {
+  it("IMP-03@import FR 8: nothing is applied without the user — the search proposes and marks neither side; «Поєднати в пару» makes the pair", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-300.00", "2026-10-10");
     const into = await add(space, savings, "300.00", "2026-10-10");
@@ -312,7 +312,7 @@ describe("IMP-03@PoC v2 FR 8, FR 23: «Шукати пари знову» and th
     expect(await pairsOf(space)).toEqual([]);
   });
 
-  it("IMP-03@PoC v2 FR 23: «Шукати пари знову» searches every free transaction again — an old pair is proposed, a confirmed pair's side and a «Це переказ» are not, a one-sided transfer is flagged", async () => {
+  it("IMP-03@import FR 23: «Шукати пари знову» searches every free transaction again — an old pair is proposed, a confirmed pair's side and a «Це переказ» are not, a one-sided transfer is flagged", async () => {
     const { space, current, savings } = await twoAccounts();
     // Long before today: the repeated search has no window of its own.
     const oldOut = await add(space, current, "-410.00", "2026-02-03");
@@ -337,7 +337,7 @@ describe("IMP-03@PoC v2 FR 8, FR 23: «Шукати пари знову» and th
     expect(await transfersIn(space.householdId)).toBe(1);
   });
 
-  it("IMP-03@PoC v2 FR 23: «Шукати пари знову» — a viewer, an advisor and a scoped member get 403 and nothing is flagged", async () => {
+  it("IMP-03@import FR 23: «Шукати пари знову» — a viewer, an advisor and a scoped member get 403 and nothing is flagged", async () => {
     const { space, current } = await twoAccounts();
     const t = await add(space, current, "-55.00", "2026-11-01", {
       description: "Переказ на власний рахунок",
@@ -349,8 +349,8 @@ describe("IMP-03@PoC v2 FR 8, FR 23: «Шукати пари знову» and th
   });
 });
 
-describe("IMP-03@PoC v2 AC19, AC23: at most 30 days between the sides of a pair made by hand", () => {
-  it("IMP-03@PoC v2 AC19: −1 000,00 EUR on 1 October and +1 000,00 EUR on 26 October (25 days) — no proposal, yet «Поєднати в пару» makes the pair", async () => {
+describe("IMP-03@import AC19, AC23: at most 30 days between the sides of a pair made by hand", () => {
+  it("IMP-03@import AC19: −1 000,00 EUR on 1 October and +1 000,00 EUR on 26 October (25 days) — no proposal, yet «Поєднати в пару» makes the pair", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-1000.00", "2026-10-01");
     const into = await add(space, savings, "1000.00", "2026-10-26");
@@ -371,7 +371,7 @@ describe("IMP-03@PoC v2 AC19, AC23: at most 30 days between the sides of a pair 
     expect(idsOf(await half(space, "direction=inflow"))).toEqual([]);
   });
 
-  it("IMP-03@PoC v2 AC23: 1 September and 15 October (44 days) — 400 `too_far_apart`, nothing changes", async () => {
+  it("IMP-03@import AC23: 1 September and 15 October (44 days) — 400 `too_far_apart`, nothing changes", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-700.00", "2026-09-01");
     const into = await add(space, savings, "700.00", "2026-10-15");
@@ -390,7 +390,7 @@ describe("IMP-03@PoC v2 AC19, AC23: at most 30 days between the sides of a pair 
     expect(await entriesIn(space.householdId)).toBe(entries);
   });
 
-  it("IMP-03@PoC v2 AC23 boundary: in a space of Pacific/Kiritimati with the process in America/Los_Angeles, across the clock change — 30 days is a pair, 31 days is 400", async () => {
+  it("IMP-03@import AC23 boundary: in a space of Pacific/Kiritimati with the process in America/Los_Angeles, across the clock change — 30 days is a pair, 31 days is 400", async () => {
     process.env.TZ = "America/Los_Angeles";
     const { space, current, savings } = await twoAccounts("Pacific/Kiritimati");
     const out30 = await add(space, current, "-130.00", "2026-03-01");
@@ -407,8 +407,8 @@ describe("IMP-03@PoC v2 AC19, AC23: at most 30 days between the sides of a pair 
   });
 });
 
-describe("IMP-03@PoC v2 AC24: only free transactions in the halves of «Поєднати вручну» and in a pair made by hand", () => {
-  it("IMP-03@PoC v2 AC24: a confirmed pair's −500,00 / +500,00 EUR and a one-sided «Це переказ» are in neither half over a period that covers them; a free and a flagged one are", async () => {
+describe("IMP-03@import AC24: only free transactions in the halves of «Поєднати вручну» and in a pair made by hand", () => {
+  it("IMP-03@import AC24: a confirmed pair's −500,00 / +500,00 EUR and a one-sided «Це переказ» are in neither half over a period that covers them; a free and a flagged one are", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-500.00", "2026-10-10");
     const into = await add(space, savings, "500.00", "2026-10-10");
@@ -459,7 +459,7 @@ describe("IMP-03@PoC v2 AC24: only free transactions in the halves of «Поєд
     expect((await get(space, flagged.id)).oneSidedTransfer).toBeNull();
   });
 
-  it("IMP-03@PoC v2 AC24: the sides of a confirmed refund pair are in neither half and pair with nothing", async () => {
+  it("IMP-03@import AC24: the sides of a confirmed refund pair are in neither half and pair with nothing", async () => {
     const space = await newSpace();
     const card = await createAccount(space);
     const other = await createAccount(space);
@@ -478,7 +478,7 @@ describe("IMP-03@PoC v2 AC24: only free transactions in the halves of «Поєд
     expect(res.json().errors).toEqual([{ in: "body", path: "transactionId", issue: "in_transfer" }]);
   });
 
-  it("IMP-03@PoC v2 AC24: each half's own filters — period, accounts, the amount (the preset one only in its currency) and the text", async () => {
+  it("IMP-03@import AC24: each half's own filters — period, accounts, the amount (the preset one only in its currency) and the text", async () => {
     const { space, current, savings } = await twoAccounts();
     const uah = await createAccount(space, "UAH");
     await add(space, savings, "1950.00", "2026-08-18");
@@ -521,8 +521,8 @@ describe("IMP-03@PoC v2 AC24: only free transactions in the halves of «Поєд
   });
 });
 
-describe("IMP-03@PoC v2 AC24: rights — every role, a scoped member and another space", () => {
-  it("IMP-03@PoC v2 AC24: owner, admin and editor read the halves; a viewer, an advisor and a scoped member get 403 for the halves and «Поєднати в пару» — no records or amounts", async () => {
+describe("IMP-03@import AC24: rights — every role, a scoped member and another space", () => {
+  it("IMP-03@import AC24: owner, admin and editor read the halves; a viewer, an advisor and a scoped member get 403 for the halves and «Поєднати в пару» — no records or amounts", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-512.34", "2026-10-10");
     const into = await add(space, savings, "512.34", "2026-10-20");
@@ -547,7 +547,7 @@ describe("IMP-03@PoC v2 AC24: rights — every role, a scoped member and another
     expect((await get(space, out.id)).transfer).toBeNull();
   });
 
-  it("IMP-03@PoC v2 AC24: another space's transactions are in no half, and a pair with one is refused as unknown — nothing changes in either space", async () => {
+  it("IMP-03@import AC24: another space's transactions are in no half, and a pair with one is refused as unknown — nothing changes in either space", async () => {
     const a = await twoAccounts();
     const b = await twoAccounts();
     const outA = await add(a.space, a.current, "-321.00", "2026-10-10");
@@ -569,7 +569,7 @@ describe("IMP-03@PoC v2 AC24: rights — every role, a scoped member and another
     expect((await get(a.space, inA.id)).transfer).toBeNull();
   });
 
-  it("IMP-03@PoC v2 AC24: with the release flag `transactions.transfers` off the halves are not found", async () => {
+  it("IMP-03@import AC24: with the release flag `transactions.transfers` off the halves are not found", async () => {
     const { space, current } = await twoAccounts();
     await add(space, current, "-12.00", "2026-10-10");
     off.add("transactions.transfers");
@@ -579,8 +579,8 @@ describe("IMP-03@PoC v2 AC24: rights — every role, a scoped member and another
   });
 });
 
-describe("IMP-03@PoC v2 AC24: both sides free again under the rows' locks — two simultaneous requests", () => {
-  it("IMP-03@PoC v2 AC24: two «Поєднати в пару» with one debit and two credits at once — exactly one pair, the other refused", async () => {
+describe("IMP-03@import AC24: both sides free again under the rows' locks — two simultaneous requests", () => {
+  it("IMP-03@import AC24: two «Поєднати в пару» with one debit and two credits at once — exactly one pair, the other refused", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-900.00", "2026-10-10");
     const first = await add(space, savings, "900.00", "2026-10-11");
@@ -596,7 +596,7 @@ describe("IMP-03@PoC v2 AC24: both sides free again under the rows' locks — tw
     expect((await get(space, loser.id)).transfer).toBeNull();
   });
 
-  it("IMP-03@PoC v2 AC24: «Це переказ» and «Поєднати в пару» on the same credit at once — never both: a pair without the mark, or the mark without a pair", async () => {
+  it("IMP-03@import AC24: «Це переказ» and «Поєднати в пару» on the same credit at once — never both: a pair without the mark, or the mark without a pair", async () => {
     for (let round = 0; round < 3; round += 1) {
       const { space, current, savings } = await twoAccounts();
       const out = await add(space, current, "-150.00", "2026-10-10");

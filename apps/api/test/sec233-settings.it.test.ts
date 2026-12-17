@@ -17,7 +17,7 @@ import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
 
 /**
- * Security review of PR #233 (FIN-12@PoC b): «Основне» — isolation between spaces and roles, no existence oracle,
+ * Security review of PR #233 (FIN-12@poc b): «Основне» — isolation between spaces and roles, no existence oracle,
  * row-level security of the tables the change writes, no loan created without its terms after liabilities/0002, the
  * audit entry as a condition of the change. Synthetic data only.
  */
@@ -176,7 +176,7 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("sec233 FIN-12@PoC «Основне»: isolation", () => {
+describe("sec233 FIN-12@poc «Основне»: isolation", () => {
   it("sec233: another space gets the same «not found» for a card with transactions, a closed account, a loan and an id that does not exist — and nothing of the space changes", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
@@ -353,7 +353,7 @@ describe("sec233 liabilities/0002: the stored rule widens only for a loan marked
     expect(defs).toMatch(/kind <> 'credit-card'.*monthly_payment IS NULL/s);
     expect(defs).toMatch(/monthly_payment > /);
     expect(defs).toMatch(/annual_rate >= .*annual_rate <= /s);
-    // Round 2 (ARC-03 FR 4): 0002 keeps the loan rule, widened only for `terms_pending` (FIN-12@PoC AC12).
+    // Round 2 (ARC-03 FR 4): 0002 keeps the loan rule, widened only for `terms_pending` (FIN-12@poc AC12).
     expect(defs).toMatch(
       /kind <> 'loan'.*grace_period_days IS NULL.*terms_pending OR.*annual_rate IS NOT NULL.*monthly_payment IS NOT NULL/s,
     );

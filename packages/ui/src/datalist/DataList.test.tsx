@@ -87,8 +87,8 @@ function controller(over: Partial<SavedViewsController> = {}): SavedViewsControl
   };
 }
 
-describe("DAT-01@PoC v2 DataList", () => {
-  it("DAT-01@PoC v2 FR 2: «Картки» is the default and «Таблиця» is a switch that the keyboard reaches", () => {
+describe("DAT-01@accounts DataList", () => {
+  it("DAT-01@accounts FR 2: «Картки» is the default and «Таблиця» is a switch that the keyboard reaches", () => {
     render(<Harness />);
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getAllByRole("listitem").length).toBeGreaterThanOrEqual(3);
@@ -98,7 +98,7 @@ describe("DAT-01@PoC v2 DataList", () => {
     expect(screen.getByRole("radio", { name: "Таблиця" }).getAttribute("aria-checked")).toBe("true");
   });
 
-  it("DAT-01@PoC v2 FR 4: the button «Фільтри · N» counts the filters and the list narrows on «Показати N»", () => {
+  it("DAT-01@accounts FR 4: the button «Фільтри · N» counts the filters and the list narrows on «Показати N»", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: /Фільтри/ }));
     fireEvent.click(screen.getByRole("button", { name: /Вид/ }));
@@ -109,14 +109,14 @@ describe("DAT-01@PoC v2 DataList", () => {
     expect(screen.getByText("Бордо")).toBeTruthy();
   });
 
-  it("DAT-01@PoC v2 FR 4: no match shows «Нічого не знайдено» with a reset", () => {
+  it("DAT-01@accounts FR 4: no match shows «Нічого не знайдено» with a reset", () => {
     render(<Harness initial={{ filters: { kind: ["nothing"] } }} />);
     expect(screen.getByText("Нічого не знайдено")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Скинути фільтри" }));
     expect(screen.getByText("Бордо")).toBeTruthy();
   });
 
-  it("DAT-01@PoC v2 FR 11: a column the user switches off in «Колонки» leaves the table", () => {
+  it("DAT-01@accounts FR 11: a column the user switches off in «Колонки» leaves the table", () => {
     render(<Harness initial={{ mode: "table", hidden: [] }} />);
     expect(screen.getByRole("columnheader", { name: /Вид/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Колонки/ }));
@@ -124,7 +124,7 @@ describe("DAT-01@PoC v2 DataList", () => {
     expect(screen.queryByRole("columnheader", { name: /Вид/ })).toBeNull();
   });
 
-  it("DAT-01@PoC v2 FR 4: a sortable heading sorts and announces the order", () => {
+  it("DAT-01@accounts FR 4: a sortable heading sorts and announces the order", () => {
     render(<Harness initial={{ mode: "table" }} />);
     fireEvent.click(screen.getByRole("button", { name: /Назва/ }));
     expect(
@@ -142,7 +142,7 @@ describe("DAT-01@PoC v2 DataList", () => {
     ).toContain("за спаданням");
   });
 
-  it("DAT-01@PoC v2 FR 12: the table is the CMP-26 template that becomes cards below 520 px of its container", () => {
+  it("DAT-01@accounts FR 12: the table is the CMP-26 template that becomes cards below 520 px of its container", () => {
     // jsdom has no layout: assert the two things that make the switch happen. The table sits in the container
     // (`container-type: inline-size`) of the template, not in its `flat` variant (which keeps rows as rows), and the
     // stylesheet turns such a table into cards below 520 px of that container. The real 480 px run is the e2e.
@@ -161,14 +161,14 @@ describe("DAT-01@PoC v2 DataList", () => {
     );
   });
 
-  it("DAT-01@PoC v2 EC2: a deleted attribute shows a warning and the list keeps working", () => {
+  it("DAT-01@accounts EC2: a deleted attribute shows a warning and the list keeps working", () => {
     render(<Harness dropped={["Колір"]} />);
     expect(screen.getByText("Частину умов вимкнено")).toBeTruthy();
     expect(screen.getByText(/Колір/)).toBeTruthy();
     expect(screen.getByText("Бордо")).toBeTruthy();
   });
 
-  it("DAT-01@PoC v2 FR 1: loading, error with a retry and empty are separate states", () => {
+  it("DAT-01@accounts FR 1: loading, error with a retry and empty are separate states", () => {
     const onRetry = vi.fn();
     const { rerender } = render(<Harness status="loading" />);
     expect(document.querySelector("[aria-busy='true']")).not.toBeNull();
@@ -179,7 +179,7 @@ describe("DAT-01@PoC v2 DataList", () => {
     expect(screen.getByText("Порожньо")).toBeTruthy();
   });
 
-  it("DAT-01@PoC v2 FR 1: a long list is cut into pages", () => {
+  it("DAT-01@accounts FR 1: a long list is cut into pages", () => {
     const many = Array.from({ length: 30 }, (_, i) => rec(`Запис ${String(i).padStart(2, "0")}`, "wine"));
     render(<Harness records={many} />);
     expect(screen.queryByText("Запис 29")).toBeNull();
@@ -187,10 +187,10 @@ describe("DAT-01@PoC v2 DataList", () => {
   });
 });
 
-describe("DAT-01@PoC v2 saved views", () => {
+describe("DAT-01@accounts saved views", () => {
   const openMenu = () => fireEvent.click(screen.getByRole("button", { name: "Збережені вигляди" }));
 
-  it("DAT-01@PoC v2 AC1: «Зберегти вигляд» asks a name, saves it and the view is in the menu", async () => {
+  it("DAT-01@accounts AC1: «Зберегти вигляд» asks a name, saves it and the view is in the menu", async () => {
     const c = controller();
     render(<Harness controller={c} initial={{ filters: { kind: ["wine"] } }} />);
     expect(screen.getByText("Незбережені зміни")).toBeTruthy();
@@ -213,7 +213,7 @@ describe("DAT-01@PoC v2 saved views", () => {
     ).toBeTruthy();
   });
 
-  it("DAT-01@PoC v2 FR 7: an opened view is applied, then makeDefault, rename and delete work", async () => {
+  it("DAT-01@accounts FR 7: an opened view is applied, then makeDefault, rename and delete work", async () => {
     const view = controller().views[0]!;
     const c = controller({ active: view });
     render(<Harness controller={c} initial={view.state} />);
@@ -232,7 +232,7 @@ describe("DAT-01@PoC v2 saved views", () => {
     await waitFor(() => expect(c.onDelete).toHaveBeenCalledWith("v1"));
   });
 
-  it("DAT-01@PoC v2 FR 7: opening a view from the menu applies it", () => {
+  it("DAT-01@accounts FR 7: opening a view from the menu applies it", () => {
     const c = controller();
     render(<Harness controller={c} />);
     openMenu();
@@ -242,7 +242,7 @@ describe("DAT-01@PoC v2 saved views", () => {
     expect(c.onApply).toHaveBeenCalledWith(c.views[0]);
   });
 
-  it("DAT-01@PoC v2 FR 7: a taken name, the limit and a failure keep the dialog open with the reason", async () => {
+  it("DAT-01@accounts FR 7: a taken name, the limit and a failure keep the dialog open with the reason", async () => {
     for (const [result, text] of [
       ["taken", /вже є/],
       ["limit", /межі/],
@@ -258,7 +258,7 @@ describe("DAT-01@PoC v2 saved views", () => {
     }
   });
 
-  it("CMP-32@PoC v2 AC2: without a saved view a remembered mode or columns raise no badge, a filter does", () => {
+  it("CMP-32@accounts AC2: without a saved view a remembered mode or columns raise no badge, a filter does", () => {
     const c = controller({ active: null });
     const { unmount } = render(<Harness controller={c} initial={{ mode: "table", hidden: [] }} />);
     expect(screen.queryByText("Незбережені зміни")).toBeNull();
@@ -269,7 +269,7 @@ describe("DAT-01@PoC v2 saved views", () => {
     expect(screen.getByRole("button", { name: "Зберегти вигляд" })).toBeTruthy();
   });
 
-  it("CMP-32@PoC v2 AC2: the badge «Незбережені зміни» and «Зберегти вигляд» show only while the state differs", () => {
+  it("CMP-32@accounts AC2: the badge «Незбережені зміни» and «Зберегти вигляд» show only while the state differs", () => {
     const view = controller().views[0]!;
     const c = controller({ active: view });
     const { rerender } = render(<Harness controller={c} initial={view.state} />);

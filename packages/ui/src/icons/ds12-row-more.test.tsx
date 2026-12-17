@@ -12,8 +12,8 @@ const items = [
   { id: "b", label: "Видалити", icon: "trash" as const, danger: true },
 ];
 
-describe("DS-12@PoC FR 6: the «…» of a row (register 2026-12-07-04, board RuleIcons)", () => {
-  it("DS-12@PoC FR 6: a row has one «…» button, 16 px in a 32 px button, with the name and tooltip «Ще дії»; no edit pencil (owner decision 2026-12-10)", () => {
+describe("DS-12@poc FR 6: the «…» of a row (register 2026-12-07-04, board RuleIcons)", () => {
+  it("DS-12@poc FR 6: a row has one «…» button, 16 px in a 32 px button, with the name and tooltip «Ще дії»; no edit pencil (owner decision 2026-12-10)", () => {
     const { container } = render(<RowActions items={items} />);
     const more = screen.getByRole("button", { name: "Ще дії" });
     expect(more.getAttribute("title")).toBe("Ще дії");
@@ -22,7 +22,7 @@ describe("DS-12@PoC FR 6: the «…» of a row (register 2026-12-07-04, board Ru
     expect(container.querySelectorAll("button")).toHaveLength(1);
   });
 
-  it("DS-12@PoC FR 6: the «…» of a row sits in a reveal wrapper, and it is the only button of the row — no pencil, in a list row or a table row", () => {
+  it("DS-12@poc FR 6: the «…» of a row sits in a reveal wrapper, and it is the only button of the row — no pencil, in a list row or a table row", () => {
     render(<RowActions items={items} />);
     expect(screen.getByRole("button", { name: "Ще дії" }).closest(".ws-row-actions--reveal")).not.toBeNull();
     cleanup();
@@ -35,7 +35,7 @@ describe("DS-12@PoC FR 6: the «…» of a row (register 2026-12-07-04, board Ru
     expect(container.querySelector('[aria-label="Редагувати"]')).toBeNull();
   });
 
-  it("DS-12@PoC FR 6: the hidden «…» stays in the keyboard order and keeps its name (icon-only button keeps tooltip and aria-label)", () => {
+  it("DS-12@poc FR 6: the hidden «…» stays in the keyboard order and keeps its name (icon-only button keeps tooltip and aria-label)", () => {
     render(
       <HideAmountsProvider>
         <ListRowTemplate title="Кафе" href="#/cafe" actions={items} />
@@ -46,14 +46,14 @@ describe("DS-12@PoC FR 6: the «…» of a row (register 2026-12-07-04, board Ru
     expect(more.getAttribute("aria-hidden")).toBeNull();
   });
 
-  it("DS-12@PoC FR 6: the «…» in a page heading (MoreActions) is not hidden", () => {
+  it("DS-12@poc FR 6: the «…» in a page heading (MoreActions) is not hidden", () => {
     const { container } = render(<MoreActions items={items} />);
     expect(container.querySelector(".ws-row-actions--reveal")).toBeNull();
   });
 });
 
-describe("DS-12@PoC FR 3: icon size by role", () => {
-  it("DS-12@PoC FR 3: an icon-only button holds a 16 px icon; navigation (20) and empty-state (40) sizes stay available", () => {
+describe("DS-12@poc FR 3: icon size by role", () => {
+  it("DS-12@poc FR 3: an icon-only button holds a 16 px icon; navigation (20) and empty-state (40) sizes stay available", () => {
     const { container } = render(<IconButton icon="close" label="Закрити" />);
     expect(container.querySelector(".ws-icon")?.getAttribute("data-size")).toBe("16");
     cleanup();

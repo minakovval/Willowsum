@@ -11,7 +11,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { ImportPage } from "../importTemplates/TemplatesPage.tsx";
 
 /**
- * IMP-01@PoC FR 9 (wave 2, row 140): S-163 «Імпорт · вкладка "Історія"» on `GET /v1/import/history`, `GET /v1/accounts`
+ * IMP-01@poc FR 9 (wave 2, row 140): S-163 «Імпорт · вкладка "Історія"» on `GET /v1/import/history`, `GET /v1/accounts`
  * and `GET /v1/import/recipes`; the original by `POST …/files/{fileId}/link`. Synthetic records only.
  */
 const dir = dirname(fileURLToPath(import.meta.url));
@@ -76,8 +76,8 @@ beforeEach(() => {
   resetNavigationSession();
 });
 
-describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
-  it("IMP-01@PoC FR 9: the table columns are Дата, Файл, Рахунок, Імпортовано, Пропущено, Дублі, Помилки, Стан звірки, in that order", async () => {
+describe("IMP-01@poc FR 9 — the record of a batch in the history", () => {
+  it("IMP-01@poc FR 9: the table columns are Дата, Файл, Рахунок, Імпортовано, Пропущено, Дублі, Помилки, Стан звірки, in that order", async () => {
     renderAt(HISTORY_AT, api([record()]).client);
     const table = await screen.findByRole("table", { name: "Історія імпорту" });
     const headers = within(table)
@@ -95,7 +95,7 @@ describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
     ]);
   });
 
-  it("IMP-01@PoC FR 9: a row holds the date, each file with its account, the counts and each file's reconciliation state", async () => {
+  it("IMP-01@poc FR 9: a row holds the date, each file with its account, the counts and each file's reconciliation state", async () => {
     renderAt(HISTORY_AT, api([record()]).client);
     const table = await screen.findByRole("table", { name: "Історія імпорту" });
     const row = within(table).getAllByRole("row")[1]!;
@@ -111,7 +111,7 @@ describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
     expect(within(cells[7]!).getByText("Розбіжність, залишок без змін")).toBeTruthy();
   });
 
-  it("IMP-01@PoC FR 9: the author, versions, template or profile and the link to the original are in the batch's expandable row, which toggles aria-expanded", async () => {
+  it("IMP-01@poc FR 9: the author, versions, template or profile and the link to the original are in the batch's expandable row, which toggles aria-expanded", async () => {
     renderAt(HISTORY_AT, api([record()]).client);
     const table = await screen.findByRole("table", { name: "Історія імпорту" });
     const toggle = within(table).getByRole("button", { name: /^Подробиці партії від / });
@@ -135,7 +135,7 @@ describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
     expect(within(table).queryByText("Ви")).toBeNull();
   });
 
-  it("IMP-01@PoC FR 9: the toggle of the expandable row is operated from the keyboard: a native button, first in the table's Tab order (Enter and Space are checked in the browser, e2e)", async () => {
+  it("IMP-01@poc FR 9: the toggle of the expandable row is operated from the keyboard: a native button, first in the table's Tab order (Enter and Space are checked in the browser, e2e)", async () => {
     renderAt(HISTORY_AT, api([record()]).client);
     const table = await screen.findByRole("table", { name: "Історія імпорту" });
     const toggle = within(table).getByRole("button", { name: /^Подробиці партії від / });
@@ -152,7 +152,7 @@ describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
     expect(document.activeElement).toBe(toggle);
   });
 
-  it("IMP-01@PoC FR 9: another member is named as such in the expanded row, a rolled-back batch is «Відкочено» and failed rows are in «Помилки»", async () => {
+  it("IMP-01@poc FR 9: another member is named as such in the expanded row, a rolled-back batch is «Відкочено» and failed rows are in «Помилки»", async () => {
     renderAt(
       HISTORY_AT,
       api([
@@ -171,7 +171,7 @@ describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
     expect(within(table).getByText("З помилками")).toBeTruthy();
   });
 
-  it("IMP-01@PoC FR 9: «Оригінал» in the expanded row asks for the file's signed link and opens it; a refusal is said", async () => {
+  it("IMP-01@poc FR 9: «Оригінал» in the expanded row asks for the file's signed link and opens it; a refusal is said", async () => {
     const opened = vi.spyOn(window, "open").mockReturnValue(null);
     const { client, calls } = api([record()], {
       [`POST /v1/import/batches/${BATCH}/files/${FILE_A}/link`]: {
@@ -195,7 +195,7 @@ describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
     opened.mockRestore();
   });
 
-  it("IMP-01@PoC FR 9: no records is the empty state with the way to import; a failed read is the error with «Спробувати ще раз»", async () => {
+  it("IMP-01@poc FR 9: no records is the empty state with the way to import; a failed read is the error with «Спробувати ще раз»", async () => {
     renderAt(HISTORY_AT, api([]).client);
     expect(await screen.findByText("Імпортів ще немає")).toBeTruthy();
     cleanup();
@@ -203,7 +203,7 @@ describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
     expect(await screen.findByText("Не вдалося завантажити історію імпорту.")).toBeTruthy();
   });
 
-  it("IMP-01@PoC FR 9: «Показати ще» reads the next page and adds its records", async () => {
+  it("IMP-01@poc FR 9: «Показати ще» reads the next page and adds its records", async () => {
     let page = 0;
     const second = record({
       batch: { id: BATCH.replace(/1$/, "3"), name: null, state: "applied", rollbackUntil: null },
@@ -231,7 +231,7 @@ describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
     expect(screen.queryByRole("button", { name: "Показати ще" })).toBeNull();
   });
 
-  it("IMP-01@PoC FR 9: the tab reads in English: the columns, the expanded row's profile and author, the reconciliation", async () => {
+  it("IMP-01@poc FR 9: the tab reads in English: the columns, the expanded row's profile and author, the reconciliation", async () => {
     const child = CHILDREN.find((c) => c.id === "importHistory")!;
     render(
       <I18nProvider initialLocale="en">
@@ -253,7 +253,7 @@ describe("IMP-01@PoC FR 9 — the record of a batch in the history", () => {
     expect(within(table).getByText("You")).toBeTruthy();
   });
 
-  it("IMP-01@PoC FR 9: the stylesheet wraps long names inside the column; no sideways scroll and tokens only", () => {
+  it("IMP-01@poc FR 9: the stylesheet wraps long names inside the column; no sideways scroll and tokens only", () => {
     expect(css).toMatch(/\.imh-wrap[^{]*\{[^}]*overflow-wrap: anywhere/s);
     expect(css).not.toMatch(/overflow-x:\s*(scroll|auto)/);
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);

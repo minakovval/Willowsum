@@ -9,7 +9,7 @@ import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createSavedViewsErasure, createSavedViewsServices } from "../src/modules/saved-views/index.ts";
 
 /**
- * Security review of PR #1121 (DAT-01@PoC v2 FR 7, FR 9; NFR-12@PoC FR 3): the properties the module's own suite
+ * Security review of PR #1121 (DAT-01@accounts FR 7, FR 9; NFR-12@poc FR 3): the properties the module's own suite
  * leaves without a killing test. Synthetic users and names only.
  */
 const WEB = "http://localhost:5173";
@@ -75,7 +75,7 @@ function call(user: User, method: "GET" | "POST" | "PATCH", url: string, body?: 
 const cards = { filters: {}, sort: null, columns: [{ key: "name", width: null }], mode: "cards" };
 
 describe("sec1121: saved views — erasure and isolation gaps", () => {
-  it("NFR-12@PoC FR 3: erasing a space deletes the stored responses of «Зберегти вигляд» (they hold the view's name and state)", async () => {
+  it("NFR-12@poc FR 3: erasing a space deletes the stored responses of «Зберегти вигляд» (they hold the view's name and state)", async () => {
     const user = await newUser();
     const res = await call(
       user,
@@ -99,7 +99,7 @@ describe("sec1121: saved views — erasure and isolation gaps", () => {
     expect(left).toBe(0);
   });
 
-  it("DAT-01@PoC v2 FR 7: another user of the space cannot overwrite a view's state or default (the path without a rename)", async () => {
+  it("DAT-01@accounts FR 7: another user of the space cannot overwrite a view's state or default (the path without a rename)", async () => {
     const user = await newUser();
     const member = { accountId: randomUUID(), householdId: user.householdId };
     const v = (
@@ -118,7 +118,7 @@ describe("sec1121: saved views — erasure and isolation gaps", () => {
     ]);
   });
 
-  it("DAT-01@PoC v2 FR 7: a state the schema and the body limit accept is saved, never a 500 from the table's size check", async () => {
+  it("DAT-01@accounts FR 7: a state the schema and the body limit accept is saved, never a 500 from the table's size check", async () => {
     const user = await newUser();
     // 50 filters of 100 values (the schema's bounds), ~61 KiB of compact JSON: under the route's 64 KiB body limit, but
     // PostgreSQL's jsonb text adds a space after every comma and colon (> 65536 bytes).

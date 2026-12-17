@@ -16,7 +16,7 @@ import {
 import { leakText } from "./leak-text.ts";
 
 /**
- * BUD-01@PoC a) (wave 2 row 19), the server part of the module `categories`, through the real API on a real
+ * BUD-01@poc a) (wave 2 row 19), the server part of the module `categories`, through the real API on a real
  * PostgreSQL: the system tree of a space, custom groups and categories, rename, hide, merge, «обов'язкова», colour
  * and icon, the service categories «Переказ» and «Коригування», the directory other modules check categories with
  * (FR 9) and the event `categories.merged` that moves transactions, rules and limits (BUD-01 b, row 20, and the
@@ -179,8 +179,8 @@ afterAll(async () => {
 
 beforeEach(() => off.clear());
 
-describe("BUD-01@PoC FR 1, FR 10, FR 11: the system tree of a new space", () => {
-  it("BUD-01@PoC FR 1: a new space has 10 groups (8 of expenses, 2 of income) and the service «Переказ» and «Коригування», two levels", async () => {
+describe("BUD-01@poc FR 1, FR 10, FR 11: the system tree of a new space", () => {
+  it("BUD-01@poc FR 1: a new space has 10 groups (8 of expenses, 2 of income) and the service «Переказ» and «Коригування», two levels", async () => {
     const space = await newSpace();
     const groups = await tree(space);
     expect(groups.map((g) => g.kind)).toEqual([
@@ -201,7 +201,7 @@ describe("BUD-01@PoC FR 1, FR 10, FR 11: the system tree of a new space", () => 
     expect(await rowCount(space.householdId)).toBe(51 + 11);
   });
 
-  it("BUD-01@PoC AC16: «обов'язкова» is on for «Оренда», «Комунальні», «Продукти», «Зв'язок», «Освіта», «Здоров'я» and off for the other expense categories; off for «Продукти» it is off for the space", async () => {
+  it("BUD-01@poc AC16: «обов'язкова» is on for «Оренда», «Комунальні», «Продукти», «Зв'язок», «Освіта», «Здоров'я» and off for the other expense categories; off for «Продукти» it is off for the space", async () => {
     const space = await newSpace();
     const expenses = flat(await tree(space)).filter((c) => c.kind === "expense");
     expect(expenses.filter((c) => c.essential).map((c) => c.name)).toEqual([
@@ -222,7 +222,7 @@ describe("BUD-01@PoC FR 1, FR 10, FR 11: the system tree of a new space", () => 
     expect((await directory.category(space.householdId, groceries.id))?.essential).toBe(false);
   });
 
-  it("BUD-01@PoC AC15: the income category «Зарплата» has no «обов'язкова»; setting it is refused", async () => {
+  it("BUD-01@poc AC15: the income category «Зарплата» has no «обов'язкова»; setting it is refused", async () => {
     const space = await newSpace();
     const salary = await category(space, "Зарплата");
     expect(salary.essential).toBeNull();
@@ -238,7 +238,7 @@ describe("BUD-01@PoC FR 1, FR 10, FR 11: the system tree of a new space", () => 
     expect(income.statusCode).toBe(400);
   });
 
-  it("BUD-01@PoC AC17: «Оренда» #144097, «Комунальні» #494BAB, «Сад» #959FFE and «Продукти» #045D2F; white icons, «Сад» ink", async () => {
+  it("BUD-01@poc AC17: «Оренда» #144097, «Комунальні» #494BAB, «Сад» #959FFE and «Продукти» #045D2F; white icons, «Сад» ink", async () => {
     const space = await newSpace();
     const cats = flat(await tree(space));
     const of = (name: string) => cats.find((c) => c.name === name)!;
@@ -252,7 +252,7 @@ describe("BUD-01@PoC FR 1, FR 10, FR 11: the system tree of a new space", () => 
     expect(of("Продукти").icon).toMatch(/^[a-z0-9-]+$/);
   });
 
-  it("BUD-01@PoC FR 10: the icon and colour change in the settings; the icon tone follows the colour; a malformed colour or icon is refused", async () => {
+  it("BUD-01@poc FR 10: the icon and colour change in the settings; the icon tone follows the colour; a malformed colour or icon is refused", async () => {
     const space = await newSpace();
     const garden = await category(space, "Сад");
     const res = await call(space, "PATCH", `/v1/categories/${garden.id}`, {
@@ -269,8 +269,8 @@ describe("BUD-01@PoC FR 1, FR 10, FR 11: the system tree of a new space", () => 
   });
 });
 
-describe("BUD-01@PoC FR 2, FR 3: custom groups and categories, rename, hide", () => {
-  it("BUD-01@PoC FR 2: the user adds a custom group of type income or expense and custom categories in it and in a system group", async () => {
+describe("BUD-01@poc FR 2, FR 3: custom groups and categories, rename, hide", () => {
+  it("BUD-01@poc FR 2: the user adds a custom group of type income or expense and custom categories in it and in a system group", async () => {
     const space = await newSpace();
     const res = await call(space, "POST", "/v1/category-groups", {
       name: "Синтетичне хобі",
@@ -311,7 +311,7 @@ describe("BUD-01@PoC FR 2, FR 3: custom groups and categories, rename, hide", ()
     expect(service.json().errors).toEqual([{ in: "body", path: "groupId", issue: "service" }]);
   });
 
-  it("BUD-01@PoC AC21: «Репетиторство» added in the group «Дохід від роботи» is an income category of the tree; adding the name again is refused «CATEGORY_NAME_TAKEN»", async () => {
+  it("BUD-01@poc AC21: «Репетиторство» added in the group «Дохід від роботи» is an income category of the tree; adding the name again is refused «CATEGORY_NAME_TAKEN»", async () => {
     const space = await newSpace();
     const work = await group(space, "Дохід від роботи");
     const added = await addCategory(space, "Дохід від роботи", "Репетиторство");
@@ -327,7 +327,7 @@ describe("BUD-01@PoC FR 2, FR 3: custom groups and categories, rename, hide", ()
     expect(await rowCount(space.householdId)).toBe(before);
   });
 
-  it("BUD-01@PoC FR 2: a name is unique in the space — a duplicate (of a system or custom name, any case) is refused «Така назва вже існує»; nothing written", async () => {
+  it("BUD-01@poc FR 2: a name is unique in the space — a duplicate (of a system or custom name, any case) is refused «Така назва вже існує»; nothing written", async () => {
     const space = await newSpace();
     const coffee = await addCategory(space, "Харчування", "Кава");
     const before = await rowCount(space.householdId);
@@ -348,7 +348,7 @@ describe("BUD-01@PoC FR 2, FR 3: custom groups and categories, rename, hide", ()
     expect((await addCategory(other, "Харчування", "Кава")).name).toBe("Кава");
   });
 
-  it("BUD-01@PoC FR 3: a renamed system category shows the new name instead of the standard one and keeps its key; a group renames too", async () => {
+  it("BUD-01@poc FR 3: a renamed system category shows the new name instead of the standard one and keeps its key; a group renames too", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const res = await call(space, "PATCH", `/v1/categories/${groceries.id}`, { name: "Супермаркет" });
@@ -367,7 +367,7 @@ describe("BUD-01@PoC FR 2, FR 3: custom groups and categories, rename, hide", ()
     expect(renamed.json()).toMatchObject({ name: "Дім і побут", renamed: true, systemKey: "housing" });
   });
 
-  it("BUD-01@PoC FR 3: «Переказ» and «Коригування» cannot be hidden (or merged); they can be renamed", async () => {
+  it("BUD-01@poc FR 3: «Переказ» and «Коригування» cannot be hidden (or merged); they can be renamed", async () => {
     const space = await newSpace();
     for (const name of ["Переказ", "Коригування"]) {
       const c = await category(space, name);
@@ -388,7 +388,7 @@ describe("BUD-01@PoC FR 2, FR 3: custom groups and categories, rename, hide", ()
     expect(rename.json()).toMatchObject({ name: "Між своїми", systemKey: "transfer", hidden: false });
   });
 
-  it("BUD-01@PoC AC7: a system category («Подорожі») cannot be deleted — only hidden; hidden, it stays in the settings tree and may be shown again", async () => {
+  it("BUD-01@poc AC7: a system category («Подорожі») cannot be deleted — only hidden; hidden, it stays in the settings tree and may be shown again", async () => {
     const space = await newSpace();
     const travel = await category(space, "Подорожі");
     // FR 12: a system category is never deleted (the route deletes empty custom ones only).
@@ -406,8 +406,8 @@ describe("BUD-01@PoC FR 2, FR 3: custom groups and categories, rename, hide", ()
   });
 });
 
-describe("BUD-01@PoC FR 8: merging categories", () => {
-  it("BUD-01@PoC AC5: «Кава» merged into «Кафе і ресторани» — taken out of use; the event for transactions and the limit is published; the action is in the audit log", async () => {
+describe("BUD-01@poc FR 8: merging categories", () => {
+  it("BUD-01@poc AC5: «Кава» merged into «Кафе і ресторани» — taken out of use; the event for transactions and the limit is published; the action is in the audit log", async () => {
     const space = await newSpace();
     const coffee = await addCategory(space, "Харчування", "Кава");
     const cafes = await category(space, "Кафе і ресторани");
@@ -446,7 +446,7 @@ describe("BUD-01@PoC FR 8: merging categories", () => {
     await addCategory(space, "Харчування", "Кава");
   });
 
-  it("BUD-01@PoC AC6: «Кава» (expense) into «Зарплата» (income) is refused «Категорії різних типів не можна об'єднати»; nothing changes", async () => {
+  it("BUD-01@poc AC6: «Кава» (expense) into «Зарплата» (income) is refused «Категорії різних типів не можна об'єднати»; nothing changes", async () => {
     const space = await newSpace();
     const coffee = await addCategory(space, "Харчування", "Кава");
     const salary = await category(space, "Зарплата");
@@ -462,7 +462,7 @@ describe("BUD-01@PoC FR 8: merging categories", () => {
     ).toEqual(["create"]);
   });
 
-  it("BUD-01@PoC EC5: a merged system category is restored as hidden and may be shown again", async () => {
+  it("BUD-01@poc EC5: a merged system category is restored as hidden and may be shown again", async () => {
     const space = await newSpace();
     const fun = await category(space, "Розваги");
     const hobbies = await category(space, "Хобі");
@@ -477,7 +477,7 @@ describe("BUD-01@PoC FR 8: merging categories", () => {
     });
   });
 
-  it("BUD-01@PoC FR 8: a category merged before into the source now points to the target; the source and target are checked", async () => {
+  it("BUD-01@poc FR 8: a category merged before into the source now points to the target; the source and target are checked", async () => {
     const space = await newSpace();
     const a = await addCategory(space, "Харчування", "Синтетичні снеки");
     const b = await addCategory(space, "Харчування", "Синтетичні солодощі");
@@ -507,8 +507,8 @@ describe("BUD-01@PoC FR 8: merging categories", () => {
   });
 });
 
-describe("BUD-01@PoC FR 9: other modules check a category against the space's tree", () => {
-  it("BUD-01@PoC FR 9: the directory answers a category of the space with its type and state; another space's or an unknown one is null; «Переказ» and «Коригування» by their keys", async () => {
+describe("BUD-01@poc FR 9: other modules check a category against the space's tree", () => {
+  it("BUD-01@poc FR 9: the directory answers a category of the space with its type and state; another space's or an unknown one is null; «Переказ» and «Коригування» by their keys", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const groceries = await category(a, "Продукти");
@@ -528,8 +528,8 @@ describe("BUD-01@PoC FR 9: other modules check a category against the space's tr
   });
 });
 
-describe("BUD-01@PoC «Права доступу»: the Owner works with categories; nobody else learns about them", () => {
-  it("BUD-01@PoC AC12: a user outside the space viewing or changing its categories gets «not found» and learns no record, count or name", async () => {
+describe("BUD-01@poc «Права доступу»: the Owner works with categories; nobody else learns about them", () => {
+  it("BUD-01@poc AC12: a user outside the space viewing or changing its categories gets «not found» and learns no record, count or name", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const secret = await addCategory(a, "Родина", "Синтетична таємниця");
@@ -564,7 +564,7 @@ describe("BUD-01@PoC «Права доступу»: the Owner works with categor
   });
 
   it.each(["owner", "admin", "editor"])(
-    "BUD-01@PoC «Права доступу»: a %s reads the tree and adds, renames, hides and merges categories",
+    "BUD-01@poc «Права доступу»: a %s reads the tree and adds, renames, hides and merges categories",
     async (role) => {
       const space = await newSpace();
       const p = { role };
@@ -596,7 +596,7 @@ describe("BUD-01@PoC «Права доступу»: the Owner works with categor
   );
 
   it.each(["viewer", "advisor"])(
-    "BUD-01@PoC «Права доступу»: a %s reads the tree but may not change it (403); nothing written",
+    "BUD-01@poc «Права доступу»: a %s reads the tree but may not change it (403); nothing written",
     async (role) => {
       const space = await newSpace();
       const p = { role };
@@ -616,7 +616,7 @@ describe("BUD-01@PoC «Права доступу»: the Owner works with categor
     },
   );
 
-  it("BUD-01@PoC «Права доступу»: a scoped member — «бюджет і цілі» closed by the visibility policy's default: reads not found, changes 403", async () => {
+  it("BUD-01@poc «Права доступу»: a scoped member — «бюджет і цілі» closed by the visibility policy's default: reads not found, changes 403", async () => {
     const space = await newSpace();
     const travel = await category(space, "Подорожі");
     const before = await snapshot(space.householdId);
@@ -636,7 +636,7 @@ describe("BUD-01@PoC «Права доступу»: the Owner works with categor
     expect(await snapshot(space.householdId)).toEqual(before);
   });
 
-  it("BUD-01@PoC: the flag categories.tree off — every route answers 404 as if absent; nothing written", async () => {
+  it("BUD-01@poc: the flag categories.tree off — every route answers 404 as if absent; nothing written", async () => {
     const space = await newSpace();
     off.add("categories.tree");
     const id = randomUUID();
@@ -654,8 +654,8 @@ describe("BUD-01@PoC «Права доступу»: the Owner works with categor
   });
 });
 
-describe("BUD-01@PoC «Права доступу»: every change is in the space's audit log (who, when, before and after)", () => {
-  it("BUD-01@PoC «Права доступу»: the system tree, a group and a category created, renamed, hidden, recoloured, «обов'язкова» and merged — each an entry", async () => {
+describe("BUD-01@poc «Права доступу»: every change is in the space's audit log (who, when, before and after)", () => {
+  it("BUD-01@poc «Права доступу»: the system tree, a group and a category created, renamed, hidden, recoloured, «обов'язкова» and merged — each an entry", async () => {
     const space = await newSpace();
     await tree(space);
     const seeded = await audit.entriesFor(space.householdId, {
@@ -693,8 +693,8 @@ describe("BUD-01@PoC «Права доступу»: every change is in the space
   });
 });
 
-describe("NFR-12@PoC FR 3: a space's categories are erased with it", () => {
-  it("NFR-12@PoC FR 3: the erasure deletes the tree, custom categories and the module's events of the space; the neighbour keeps its own", async () => {
+describe("NFR-12@poc FR 3: a space's categories are erased with it", () => {
+  it("NFR-12@poc FR 3: the erasure deletes the tree, custom categories and the module's events of the space; the neighbour keeps its own", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const coffee = await addCategory(a, "Харчування", "Кава");

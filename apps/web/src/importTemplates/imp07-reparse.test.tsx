@@ -21,7 +21,7 @@ import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 
 /**
- * IMP-07@PoC FR 8–12, AC3–AC6 (wave 2 rows 50 and 143): «Перечитати іншим шаблоном» on the step «Перевірка розпізнавання»
+ * IMP-07@poc FR 8–12, AC3–AC6 (wave 2 rows 50 and 143): «Перечитати іншим шаблоном» on the step «Перевірка розпізнавання»
  * (S-171), on `POST …/files/{fileId}/reparse/preview` and `…/reparse` of #803 and the list `GET /v1/import/recipes`. The
  * numbers of a preview are the server's: the fake answers them and the screen only shows them. Synthetic data only; the
  * rest of the step is tested in `imp08b-review.test.tsx`.
@@ -242,16 +242,16 @@ beforeEach(() => {
   POLLING.ms = 5;
 });
 
-describe("IMP-09@PoC FR 1 — «Виправити правила» on the step «Перевірка розпізнавання»", () => {
-  it("IMP-09@PoC FR 1: the step links to the rule editor of the file it shows", async () => {
+describe("IMP-09@poc FR 1 — «Виправити правила» on the step «Перевірка розпізнавання»", () => {
+  it("IMP-09@poc FR 1: the step links to the rule editor of the file it shows", async () => {
     renderAt(at(), api().client);
     const link = await screen.findByRole("link", { name: "Виправити правила" });
     expect(link.getAttribute("href")).toBe(`#/import/${BATCH}/rules/${F1}`);
   });
 });
 
-describe("IMP-07@PoC FR 8 — «Перечитати іншим шаблоном» on the step «Перевірка розпізнавання»", () => {
-  it("IMP-07@PoC FR 8: the step offers the button; the dialog asks for a template of the space and says the stored original is read again", async () => {
+describe("IMP-07@poc FR 8 — «Перечитати іншим шаблоном» on the step «Перевірка розпізнавання»", () => {
+  it("IMP-07@poc FR 8: the step offers the button; the dialog asks for a template of the space and says the stored original is read again", async () => {
     const dialog = await openDialog(api().client);
     expect(within(dialog).getByText(/перечитується збережений оригінал/)).toBeTruthy();
     const select = within(dialog).getByRole("combobox", { name: "Шаблон" });
@@ -270,13 +270,13 @@ describe("IMP-07@PoC FR 8 — «Перечитати іншим шаблоном
     expect(within(dialog).queryByRole("button", { name: "Перечитати" })).toBeNull();
   });
 
-  it("IMP-07@PoC FR 5: a template of an old schema («застарілий») is listed but cannot be chosen", async () => {
+  it("IMP-07@poc FR 5: a template of an old schema («застарілий») is listed but cannot be chosen", async () => {
     const dialog = await openDialog(api().client);
     const stale = within(dialog).getByRole("option", { name: /застарілий/ }) as HTMLOptionElement;
     expect(stale.disabled).toBe(true);
   });
 
-  it("IMP-07@PoC FR 8: Escape closes the dialog without a request and focus returns to the button", async () => {
+  it("IMP-07@poc FR 8: Escape closes the dialog without a request and focus returns to the button", async () => {
     const { client, calls } = api();
     renderAt(at(), client);
     const opener = await screen.findByRole("button", { name: "Перечитати іншим шаблоном" });
@@ -290,8 +290,8 @@ describe("IMP-07@PoC FR 8 — «Перечитати іншим шаблоном
   });
 });
 
-describe("IMP-07@PoC AC3 — the preview shows the counts and the changes and changes nothing", () => {
-  it("IMP-07@PoC AC3: the preview of a 120-row file shows the rows before and after, the changed, added and removed counts and the change of each row; only the preview is asked for", async () => {
+describe("IMP-07@poc AC3 — the preview shows the counts and the changes and changes nothing", () => {
+  it("IMP-07@poc AC3: the preview of a 120-row file shows the rows before and after, the changed, added and removed counts and the change of each row; only the preview is asked for", async () => {
     const { client, calls } = api();
     const dialog = await openDialog(client);
     await preview(dialog);
@@ -315,7 +315,7 @@ describe("IMP-07@PoC AC3 — the preview shows the counts and the changes and ch
     expect(posts(calls, "reparse")).toHaveLength(0);
   });
 
-  it("IMP-07@PoC FR 8: a preview with no changes says that no row would change; one cut at 200 changes says so", async () => {
+  it("IMP-07@poc FR 8: a preview with no changes says that no row would change; one cut at 200 changes says so", async () => {
     const dialog = await openDialog(
       api({
         preview: {
@@ -330,7 +330,7 @@ describe("IMP-07@PoC AC3 — the preview shows the counts and the changes and ch
     expect(within(dialog).queryByText("Показано перші 200 змін.")).toBeNull();
   });
 
-  it("IMP-07@PoC FR 8: more than 200 changes — the first 200 are shown and the dialog says so", async () => {
+  it("IMP-07@poc FR 8: more than 200 changes — the first 200 are shown and the dialog says so", async () => {
     const changes = Array.from({ length: 200 }, (_, i) => ({
       change: "changed",
       before: side(i + 1),
@@ -347,7 +347,7 @@ describe("IMP-07@PoC AC3 — the preview shows the counts and the changes and ch
     ).toHaveLength(200);
   });
 
-  it("IMP-07@PoC FR 8: choosing another template drops the preview and both confirmations", async () => {
+  it("IMP-07@poc FR 8: choosing another template drops the preview and both confirmations", async () => {
     const dialog = await openDialog(api().client);
     await preview(dialog);
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /Підтверджую повторний розбір/ }));
@@ -356,7 +356,7 @@ describe("IMP-07@PoC AC3 — the preview shows the counts and the changes and ch
     expect(within(dialog).queryByRole("checkbox")).toBeNull();
   });
 
-  it("IMP-07@PoC FR 8: while the preview is asked for the button says so and cannot be pressed twice", async () => {
+  it("IMP-07@poc FR 8: while the preview is asked for the button says so and cannot be pressed twice", async () => {
     let release: (r: Reply) => void = () => undefined;
     const { client, calls } = api({ preview: () => new Promise<Reply>((r) => (release = r)) });
     const dialog = await openDialog(client);
@@ -371,8 +371,8 @@ describe("IMP-07@PoC AC3 — the preview shows the counts and the changes and ch
   });
 });
 
-describe("IMP-07@PoC FR 10, AC4 — the decisions carried over", () => {
-  it("IMP-07@PoC FR 10: the preview names the decisions carried over and the ones at risk, with why", async () => {
+describe("IMP-07@poc FR 10, AC4 — the decisions carried over", () => {
+  it("IMP-07@poc FR 10: the preview names the decisions carried over and the ones at risk, with why", async () => {
     const dialog = await openDialog(api().client);
     await preview(dialog);
     expect(within(dialog).getByText("Рішень буде перенесено: 3")).toBeTruthy();
@@ -380,7 +380,7 @@ describe("IMP-07@PoC FR 10, AC4 — the decisions carried over", () => {
     expect(within(dialog).getByText(/яких у новому прочитанні вже немає/)).toBeTruthy();
   });
 
-  it("IMP-07@PoC FR 10: with no decision at risk the explanation is not shown", async () => {
+  it("IMP-07@poc FR 10: with no decision at risk the explanation is not shown", async () => {
     const dialog = await openDialog(
       api({ preview: { status: 200, body: previewBody({ decisionsAtRisk: 0 }) } }).client,
     );
@@ -390,8 +390,8 @@ describe("IMP-07@PoC FR 10, AC4 — the decisions carried over", () => {
   });
 });
 
-describe("IMP-07@PoC AC5 — the confirmation", () => {
-  it("IMP-07@PoC AC5: «Перечитати» is inactive, with its reason, until the confirmation is ticked, and then sends `confirmed: true`", async () => {
+describe("IMP-07@poc AC5 — the confirmation", () => {
+  it("IMP-07@poc AC5: «Перечитати» is inactive, with its reason, until the confirmation is ticked, and then sends `confirmed: true`", async () => {
     const { client, calls } = api();
     const dialog = await openDialog(client);
     await preview(dialog);
@@ -413,7 +413,7 @@ describe("IMP-07@PoC AC5 — the confirmation", () => {
     });
   });
 
-  it("IMP-07@PoC AC5: the server's refusal for a missing confirmation (422) is shown in the dialog, which stays open", async () => {
+  it("IMP-07@poc AC5: the server's refusal for a missing confirmation (422) is shown in the dialog, which stays open", async () => {
     const dialog = await openDialog(api({ reparse: problem(422, "REPARSE_NOT_CONFIRMED") }).client);
     await preview(dialog);
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /Підтверджую/ }));
@@ -425,11 +425,11 @@ describe("IMP-07@PoC AC5 — the confirmation", () => {
   });
 });
 
-describe("IMP-07@PoC FR 9 — a changed format needs a second confirmation", () => {
+describe("IMP-07@poc FR 9 — a changed format needs a second confirmation", () => {
   const changed = () =>
     api({ preview: { status: 200, body: previewBody({ formatChanged: true, recipeFormat: "changed" }) } });
 
-  it("IMP-07@PoC FR 9: a template of another format warns, shows «Я переглянув зміну формату», and «Перечитати» waits for both confirmations", async () => {
+  it("IMP-07@poc FR 9: a template of another format warns, shows «Я переглянув зміну формату», and «Перечитати» waits for both confirmations", async () => {
     const { client, calls } = changed();
     const dialog = await openDialog(client);
     await preview(dialog);
@@ -452,14 +452,14 @@ describe("IMP-07@PoC FR 9 — a changed format needs a second confirmation", () 
     });
   });
 
-  it("IMP-07@PoC FR 9: a template of the same format has no second confirmation; an unknown format is named, not blocked", async () => {
+  it("IMP-07@poc FR 9: a template of the same format has no second confirmation; an unknown format is named, not blocked", async () => {
     const dialog = await openDialog(api().client);
     await preview(dialog);
     expect(within(dialog).queryByRole("checkbox", { name: "Я переглянув зміну формату" })).toBeNull();
     expect(within(dialog).queryByText(/Формат файлу відрізняється/)).toBeNull();
   });
 
-  it("IMP-07@PoC FR 9: a recipe of an unknown format says so", async () => {
+  it("IMP-07@poc FR 9: a recipe of an unknown format says so", async () => {
     const dialog = await openDialog(
       api({ preview: { status: 200, body: previewBody({ recipeFormat: "unknown" }) } }).client,
     );
@@ -469,8 +469,8 @@ describe("IMP-07@PoC FR 9 — a changed format needs a second confirmation", () 
   });
 });
 
-describe("IMP-07@PoC FR 10 — after the re-read", () => {
-  it("IMP-07@PoC FR 10: a successful re-read closes the dialog, says what changed and reads the step again", async () => {
+describe("IMP-07@poc FR 10 — after the re-read", () => {
+  it("IMP-07@poc FR 10: a successful re-read closes the dialog, says what changed and reads the step again", async () => {
     const { client, calls } = api();
     const dialog = await openDialog(client);
     await preview(dialog);
@@ -484,8 +484,8 @@ describe("IMP-07@PoC FR 10 — after the re-read", () => {
   });
 });
 
-describe("IMP-07@PoC AC6, FR 8 — refusals", () => {
-  it("IMP-07@PoC AC6: an applied batch is refused «Партію вже застосовано» (409), on the preview and on the re-read", async () => {
+describe("IMP-07@poc AC6, FR 8 — refusals", () => {
+  it("IMP-07@poc AC6: an applied batch is refused «Партію вже застосовано» (409), on the preview and on the re-read", async () => {
     const applied = problem(409, "IMPORT_BATCH_APPLIED");
     const dialog = await openDialog(api({ preview: applied }).client);
     await choose(dialog, "monobank");
@@ -493,7 +493,7 @@ describe("IMP-07@PoC AC6, FR 8 — refusals", () => {
     expect((await within(dialog).findByRole("alert")).textContent).toContain("Партію вже застосовано");
   });
 
-  it("IMP-07@PoC AC6: an applied batch refuses the re-read itself «Партію вже застосовано», the dialog stays open and the buttons work again", async () => {
+  it("IMP-07@poc AC6: an applied batch refuses the re-read itself «Партію вже застосовано», the dialog stays open and the buttons work again", async () => {
     const dialog = await openDialog(api({ reparse: problem(409, "IMPORT_BATCH_APPLIED") }).client);
     await preview(dialog);
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /Підтверджую/ }));
@@ -505,7 +505,7 @@ describe("IMP-07@PoC AC6, FR 8 — refusals", () => {
     expect(screen.queryByText(/Файл перечитано/)).toBeNull();
   });
 
-  it("IMP-07@PoC FR 8, #803: a space at the hour's ceiling (429) — the preview says so with the wait the server named", async () => {
+  it("IMP-07@poc FR 8, #803: a space at the hour's ceiling (429) — the preview says so with the wait the server named", async () => {
     const dialog = await openDialog(
       api({ preview: problem(429, "RATE_LIMITED", { "retry-after": "42" }) }).client,
     );
@@ -518,7 +518,7 @@ describe("IMP-07@PoC AC6, FR 8 — refusals", () => {
     expect(isDisabled(within(dialog).getByRole("button", { name: "Переглянути зміни" }))).toBe(false);
   });
 
-  it("IMP-07@PoC FR 8, #803: 429 on the re-read without a wait says «трохи згодом» and keeps the confirmations", async () => {
+  it("IMP-07@poc FR 8, #803: 429 on the re-read without a wait says «трохи згодом» and keeps the confirmations", async () => {
     const dialog = await openDialog(api({ reparse: problem(429, "RATE_LIMITED") }).client);
     await preview(dialog);
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /Підтверджую/ }));
@@ -532,7 +532,7 @@ describe("IMP-07@PoC AC6, FR 8 — refusals", () => {
     expect(screen.queryByText(/Файл перечитано/)).toBeNull();
   });
 
-  it("IMP-07@PoC FR 10: a file read again in the meantime (409 BATCH_STATE_CONFLICT) asks to look again", async () => {
+  it("IMP-07@poc FR 10: a file read again in the meantime (409 BATCH_STATE_CONFLICT) asks to look again", async () => {
     const dialog = await openDialog(api({ reparse: problem(409, "BATCH_STATE_CONFLICT") }).client);
     await preview(dialog);
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /Підтверджую/ }));
@@ -542,7 +542,7 @@ describe("IMP-07@PoC AC6, FR 8 — refusals", () => {
     );
   });
 
-  it("IMP-07@PoC FR 8: an original that cannot be read with the template (422) and a template that went stale (409) have their own words", async () => {
+  it("IMP-07@poc FR 8: an original that cannot be read with the template (422) and a template that went stale (409) have their own words", async () => {
     const dialog = await openDialog(api({ preview: problem(422, "IMPORT_REPARSE_REFUSED") }).client);
     await choose(dialog, "monobank");
     fireEvent.click(within(dialog).getByRole("button", { name: "Переглянути зміни" }));
@@ -551,7 +551,7 @@ describe("IMP-07@PoC AC6, FR 8 — refusals", () => {
     );
   });
 
-  it("IMP-07@PoC FR 5: a template that went stale after the list was read (409 TEMPLATE_STALE) says to save it again from the editor", async () => {
+  it("IMP-07@poc FR 5: a template that went stale after the list was read (409 TEMPLATE_STALE) says to save it again from the editor", async () => {
     const dialog = await openDialog(api({ preview: problem(409, "TEMPLATE_STALE") }).client);
     await choose(dialog, "monobank");
     fireEvent.click(within(dialog).getByRole("button", { name: "Переглянути зміни" }));
@@ -560,7 +560,7 @@ describe("IMP-07@PoC AC6, FR 8 — refusals", () => {
     );
   });
 
-  it("IMP-07@PoC FR 8: no connection on the preview and any other error each have a message with the code, never a lasting wait", async () => {
+  it("IMP-07@poc FR 8: no connection on the preview and any other error each have a message with the code, never a lasting wait", async () => {
     const dialog = await openDialog(api({ preview: "network" }).client);
     await choose(dialog, "monobank");
     fireEvent.click(within(dialog).getByRole("button", { name: "Переглянути зміни" }));
@@ -570,7 +570,7 @@ describe("IMP-07@PoC AC6, FR 8 — refusals", () => {
     expect(isDisabled(within(dialog).getByRole("button", { name: "Переглянути зміни" }))).toBe(false);
   });
 
-  it("IMP-07@PoC FR 8: an unexpected error (500) on the re-read says it could not be re-read, with the code", async () => {
+  it("IMP-07@poc FR 8: an unexpected error (500) on the re-read says it could not be re-read, with the code", async () => {
     const dialog = await openDialog(api({ reparse: problem(500, "INTERNAL") }).client);
     await preview(dialog);
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /Підтверджую/ }));
@@ -581,8 +581,8 @@ describe("IMP-07@PoC AC6, FR 8 — refusals", () => {
   });
 });
 
-describe("IMP-07@PoC FR 8 — the states of the template list in the dialog", () => {
-  it("IMP-07@PoC FR 8: loading — a skeleton while the templates are read", async () => {
+describe("IMP-07@poc FR 8 — the states of the template list in the dialog", () => {
+  it("IMP-07@poc FR 8: loading — a skeleton while the templates are read", async () => {
     renderAt(at(), api({ recipes: () => new Promise<Reply>(() => undefined) }).client);
     fireEvent.click(await screen.findByRole("button", { name: "Перечитати іншим шаблоном" }));
     const dialog = await screen.findByRole("dialog");
@@ -590,7 +590,7 @@ describe("IMP-07@PoC FR 8 — the states of the template list in the dialog", ()
     expect(within(dialog).queryByRole("combobox")).toBeNull();
   });
 
-  it("IMP-07@PoC FR 8: empty — «Шаблонів ще немає» and no preview to ask for", async () => {
+  it("IMP-07@poc FR 8: empty — «Шаблонів ще немає» and no preview to ask for", async () => {
     const dialog = await openDialog(
       api({ recipes: { status: 200, body: { items: [], nextCursor: null } } }).client,
     );
@@ -599,7 +599,7 @@ describe("IMP-07@PoC FR 8 — the states of the template list in the dialog", ()
     expect(isDisabled(within(dialog).getByRole("button", { name: "Переглянути зміни" }))).toBe(true);
   });
 
-  it("IMP-07@PoC FR 8: error and 429 on the list — the message, «Спробувати ще раз» reads the list again", async () => {
+  it("IMP-07@poc FR 8: error and 429 on the list — the message, «Спробувати ще раз» reads the list again", async () => {
     let fail = true;
     const { client, calls } = api({
       recipes: () =>
@@ -619,8 +619,8 @@ describe("IMP-07@PoC FR 8 — the states of the template list in the dialog", ()
   });
 });
 
-describe("IMP-07@PoC FR 8 — accessibility, i18n, layout", () => {
-  it("IMP-07@PoC FR 8: the dialog is named, its checkboxes have names and a 44 px target, and the reason of an inactive button is written beside it", async () => {
+describe("IMP-07@poc FR 8 — accessibility, i18n, layout", () => {
+  it("IMP-07@poc FR 8: the dialog is named, its checkboxes have names and a 44 px target, and the reason of an inactive button is written beside it", async () => {
     const dialog = await openDialog(api().client);
     expect(dialog.getAttribute("aria-labelledby")).toBeTruthy();
     await preview(dialog);
@@ -630,7 +630,7 @@ describe("IMP-07@PoC FR 8 — accessibility, i18n, layout", () => {
     expect(dialog.textContent).toContain("Спершу підтвердьте повторний розбір.");
   });
 
-  it("IMP-07@PoC FR 8: the dialog reads in English too: the title, the summary, the confirmations", async () => {
+  it("IMP-07@poc FR 8: the dialog reads in English too: the title, the summary, the confirmations", async () => {
     const { client } = api({ preview: { status: 200, body: previewBody({ formatChanged: true }) } });
     render(
       <I18nProvider initialLocale="en">
@@ -652,7 +652,7 @@ describe("IMP-07@PoC FR 8 — accessibility, i18n, layout", () => {
     expect(within(dialog).getByRole("checkbox", { name: "I have reviewed the format change" })).toBeTruthy();
   });
 
-  it("IMP-07@PoC FR 8: a 60-character name and one long word wrap in the list of changes; no sideways scroll and tokens only", () => {
+  it("IMP-07@poc FR 8: a 60-character name and one long word wrap in the list of changes; no sideways scroll and tokens only", () => {
     expect(css).toMatch(/\.rep-change[^{]*\{[^}]*overflow-wrap: anywhere/s);
     expect(css).toMatch(/\.rep[^{]*\{[^}]*min-width: 0/s);
     expect(css).not.toMatch(/overflow-x:\s*(scroll|auto)/);

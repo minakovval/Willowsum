@@ -4,8 +4,8 @@
 **Реліз:** main-flows · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: IMP-16@PoC
-- Залежить від: FIN-04@PoC, IMP-01@main-flows, IMP-04@main-flows
+- Розширює: IMP-16@poc
+- Залежить від: FIN-04@poc, IMP-01@main-flows, IMP-04@main-flows
 - Дизайн: UnfinishedUndo, Result
 - Спільні правила: П-8, П-10, П-24
 - Сценарії: UC-IMP-19, UC-IMP-20

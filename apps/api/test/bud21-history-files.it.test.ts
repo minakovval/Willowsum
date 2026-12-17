@@ -26,7 +26,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-21@PoC «Правила з історії розбору» a) (wave 2 row 233), modules import-sessions, file-parsers and file-storage
+ * BUD-21@poc «Правила з історії розбору» a) (wave 2 row 233), modules import-sessions, file-parsers and file-storage
  * through the real API, the real worker queue and the isolated parse worker on a real PostgreSQL: a history file is a
  * batch of its own kind, stored with the statement's checks as «файл історії», read with the roles of the user's own
  * columns, corrected and confirmed — never applied. The accounts module is the test's port. Every file, label and
@@ -219,8 +219,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("BUD-21@PoC FR 3: a history file is a batch of its own kind", () => {
-  it("BUD-21@PoC FR 3: the upload stores the original as «файл історії» and reads it in the background (a heavy job); the batch is not in the history of imports", async () => {
+describe("BUD-21@poc FR 3: a history file is a batch of its own kind", () => {
+  it("BUD-21@poc FR 3: the upload stores the original as «файл історії» and reads it in the background (a heavy job); the batch is not in the history of imports", async () => {
     const space = await newSpace();
     const res = await upload(space, "istoriya.csv", HISTORY);
     expect(res.statusCode, res.body).toBe(201);
@@ -249,7 +249,7 @@ describe("BUD-21@PoC FR 3: a history file is a batch of its own kind", () => {
     expect((await call(space, "POST", `/v1/import/batches/${body.batch.id}/parse`, {})).statusCode).toBe(404);
   });
 
-  it("BUD-21@PoC FR 3: the same file (SHA-256) as a history file still stored opens that batch; no second batch or original", async () => {
+  it("BUD-21@poc FR 3: the same file (SHA-256) as a history file still stored opens that batch; no second batch or original", async () => {
     const space = await newSpace();
     const first = await uploaded(space);
     now += DAY;
@@ -262,7 +262,7 @@ describe("BUD-21@PoC FR 3: a history file is a batch of its own kind", () => {
     expect(await count("file_storage.files WHERE household_id = $1", space.householdId)).toBe(1);
   });
 
-  it("BUD-21@PoC AC5: an XLSX book with macros is refused before its cells are read; no original, no batch, and neither the audit log nor the logs hold its content", async () => {
+  it("BUD-21@poc AC5: an XLSX book with macros is refused before its cells are read; no original, no batch, and neither the audit log nor the logs hold its content", async () => {
     const space = await newSpace();
     const res = await upload(
       space,
@@ -278,7 +278,7 @@ describe("BUD-21@PoC FR 3: a history file is a batch of its own kind", () => {
     expect(await exportedText(telemetry)).not.toContain("makros-istoriya");
   });
 
-  it("BUD-21@PoC FR 3: an XLSX book without macros is stored as the statement's are and read as a statement's is (its first sheet); a sheet without the user's categorisation cannot be confirmed", async () => {
+  it("BUD-21@poc FR 3: an XLSX book without macros is stored as the statement's are and read as a statement's is (its first sheet); a sheet without the user's categorisation cannot be confirmed", async () => {
     const space = await newSpace();
     const res = await upload(space, "istoriya.xlsx", xlsx(), "application/vnd.ms-excel");
     expect(res.statusCode, res.body).toBe(201);
@@ -290,7 +290,7 @@ describe("BUD-21@PoC FR 3: a history file is a batch of its own kind", () => {
     expect(view.canConfirm).toBe(false);
   });
 
-  it("BUD-21@PoC FR 3: another space's history file and a scoped member's request are «not found»", async () => {
+  it("BUD-21@poc FR 3: another space's history file and a scoped member's request are «not found»", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const { batchId } = await uploaded(space);
@@ -300,7 +300,7 @@ describe("BUD-21@PoC FR 3: a history file is a batch of its own kind", () => {
       (await call(space, "GET", `/v1/import/history-files/${batchId}`, undefined, true)).statusCode,
     ).toBe(404);
   });
-  it("BUD-21@PoC FR 3: with the release flag off the history file steps are «not found»; nothing is stored", async () => {
+  it("BUD-21@poc FR 3: with the release flag off the history file steps are «not found»; nothing is stored", async () => {
     const space = await newSpace();
     const off = buildServer({
       readiness: async () => ({ ready: true }),
@@ -349,8 +349,8 @@ describe("BUD-21@PoC FR 3: a history file is a batch of its own kind", () => {
   });
 });
 
-describe("BUD-21@PoC FR 4, FR 5: the step «Перевірка розпізнавання»", () => {
-  it("BUD-21@PoC FR 5: the roles with evidence and alternatives, rows as read, the file's categories, the transfer and account values and the summary", async () => {
+describe("BUD-21@poc FR 4, FR 5: the step «Перевірка розпізнавання»", () => {
+  it("BUD-21@poc FR 5: the roles with evidence and alternatives, rows as read, the file's categories, the transfer and account values and the summary", async () => {
     const space = await newSpace();
     const { view } = await uploaded(space);
     const r = view.recognition;
@@ -391,7 +391,7 @@ describe("BUD-21@PoC FR 4, FR 5: the step «Перевірка розпізна�
     expect(view.canConfirm).toBe(true);
   });
 
-  it("BUD-21@PoC AC1: an XLSX book with «Дата», «Сума», «Опис», «Категорія», «Підкатегорія» and 600 rows — with no answer of the user the step shows the five roles, the rows as read, the file's category tree and «прочитано 600»", async () => {
+  it("BUD-21@poc AC1: an XLSX book with «Дата», «Сума», «Опис», «Категорія», «Підкатегорія» and 600 rows — with no answer of the user the step shows the five roles, the rows as read, the file's category tree and «прочитано 600»", async () => {
     const space = await newSpace();
     const rows: string[][] = [["Дата", "Сума", "Опис", "Категорія", "Підкатегорія"]];
     for (let i = 0; i < 600; i++) {
@@ -431,7 +431,7 @@ describe("BUD-21@PoC FR 4, FR 5: the step «Перевірка розпізна�
     expect(view.canConfirm).toBe(true);
   }, 60_000);
 
-  it("BUD-21@PoC EC6: a row with neither a category nor a transfer mark is skipped with its reason and counted in the summary", async () => {
+  it("BUD-21@poc EC6: a row with neither a category nor a transfer mark is skipped with its reason and counted in the summary", async () => {
     const space = await newSpace();
     const { view } = await uploaded(space);
     expect(view.recognition.summary).toEqual({
@@ -443,7 +443,7 @@ describe("BUD-21@PoC FR 4, FR 5: the step «Перевірка розпізна�
     });
   });
 
-  it("BUD-21@PoC AC3: a history file without a description and a counterparty column — the derivation is unavailable and the missing column is named", async () => {
+  it("BUD-21@poc AC3: a history file without a description and a counterparty column — the derivation is unavailable and the missing column is named", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(
       space,
@@ -458,7 +458,7 @@ describe("BUD-21@PoC FR 4, FR 5: the step «Перевірка розпізна�
     expect(res.json()).toMatchObject({ code: "HISTORY_NOT_READY", errors: [{ issue: "description" }] });
   });
 
-  it("BUD-21@PoC AC4: date, amount and description but no category and no transfer mark — the derivation is unavailable: the file has no categorisation of the user", async () => {
+  it("BUD-21@poc AC4: date, amount and description but no category and no transfer mark — the derivation is unavailable: the file has no categorisation of the user", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(
       space,
@@ -472,7 +472,7 @@ describe("BUD-21@PoC FR 4, FR 5: the step «Перевірка розпізна�
   });
 });
 
-describe("BUD-21@PoC FR 6: corrections and the confirmation", () => {
+describe("BUD-21@poc FR 6: corrections and the confirmation", () => {
   const US = csv([
     "Date;Amount;Description;Category",
     "01/02/2026;-10.00;Coffee;Cafe",
@@ -480,7 +480,7 @@ describe("BUD-21@PoC FR 6: corrections and the confirmation", () => {
     "05/06/2026;-30.00;Fuel;Car",
   ]);
 
-  it("BUD-21@PoC AC9: dates read as month-day, the user picks day-month and confirms — the rows are read again with the new format", async () => {
+  it("BUD-21@poc AC9: dates read as month-day, the user picks day-month and confirms — the rows are read again with the new format", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space, US);
     // No day over 12: the engine assumed an order; the user tells it.
@@ -516,7 +516,7 @@ describe("BUD-21@PoC FR 6: corrections and the confirmation", () => {
     expect(late.statusCode, late.body).toBe(409);
   });
 
-  it("BUD-21@PoC FR 6: a column's role corrected in one step; the file is read again with it", async () => {
+  it("BUD-21@poc FR 6: a column's role corrected in one step; the file is read again with it", async () => {
     const space = await newSpace();
     const { batchId } = await uploaded(space);
     const res = await call(space, "POST", `/v1/import/history-files/${batchId}/reading`, {
@@ -530,7 +530,7 @@ describe("BUD-21@PoC FR 6: corrections and the confirmation", () => {
     expect(view.recognition.labels.items[0]).toEqual({ category: "Їжа", count: 2, subcategories: [] });
   });
 
-  it("BUD-21@PoC FR 6: the encoding, the delimiter and the header row corrected; the file is read again with them", async () => {
+  it("BUD-21@poc FR 6: the encoding, the delimiter and the header row corrected; the file is read again with them", async () => {
     const space = await newSpace();
     const { batchId } = await uploaded(space);
     const res = await call(space, "POST", `/v1/import/history-files/${batchId}/reading`, {
@@ -550,7 +550,7 @@ describe("BUD-21@PoC FR 6: corrections and the confirmation", () => {
     ).toBe(400);
   });
 
-  it("BUD-21@PoC FR 6: the transfer values and the accounts the user answers are kept; a value the file does not have, or another space's account, is refused", async () => {
+  it("BUD-21@poc FR 6: the transfer values and the accounts the user answers are kept; a value the file does not have, or another space's account, is refused", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const { batchId, view } = await uploaded(space);
@@ -584,7 +584,7 @@ describe("BUD-21@PoC FR 6: corrections and the confirmation", () => {
     expect((await confirm({})).statusCode).toBe(409);
   });
 
-  it("BUD-21@PoC FR 1, AC10: a confirmed history file creates no transaction and is never applied — balances, budget and «До розбору» stay as they were", async () => {
+  it("BUD-21@poc FR 1, AC10: a confirmed history file creates no transaction and is never applied — balances, budget and «До розбору» stay as they were", async () => {
     const space = await newSpace();
     const before = {
       transactions: await count("transactions.transactions WHERE household_id = $1", space.householdId),
@@ -604,7 +604,7 @@ describe("BUD-21@PoC FR 6: corrections and the confirmation", () => {
     }).toEqual(before);
   });
 
-  it("BUD-21@PoC EC9: closed without a confirmation — nothing is created and the file stays an unapplied batch to come back to", async () => {
+  it("BUD-21@poc EC9: closed without a confirmation — nothing is created and the file stays an unapplied batch to come back to", async () => {
     const space = await newSpace();
     const categories = await count("categories.categories WHERE household_id = $1", space.householdId);
     const { batchId } = await uploaded(space);
@@ -617,7 +617,7 @@ describe("BUD-21@PoC FR 6: corrections and the confirmation", () => {
   });
 });
 
-describe("BUD-21@PoC FR 24, FR 26: keeping and deleting the file, the audit log", () => {
+describe("BUD-21@poc FR 24, FR 26: keeping and deleting the file, the audit log", () => {
   const cleanup = (householdId: string) =>
     createImportSessionsCleanup({
       db: db.databases.for("import-sessions"),
@@ -628,7 +628,7 @@ describe("BUD-21@PoC FR 24, FR 26: keeping and deleting the file, the audit log"
       newId: randomUUID,
     }).run();
 
-  it("BUD-21@PoC AC30: a history file analysed 31 days ago goes with the daily cleanup — its original and its rows — and the audit log has the system's entry", async () => {
+  it("BUD-21@poc AC30: a history file analysed 31 days ago goes with the daily cleanup — its original and its rows — and the audit log has the system's entry", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space);
     await call(space, "POST", `/v1/import/history-files/${batchId}/confirm`, { parseId: view.parseId });
@@ -667,7 +667,7 @@ describe("BUD-21@PoC FR 24, FR 26: keeping and deleting the file, the audit log"
     );
   });
 
-  it("BUD-21@PoC FR 24: «Видалити файл» removes the original and the rows now; the user's entry is in the audit log", async () => {
+  it("BUD-21@poc FR 24: «Видалити файл» removes the original and the rows now; the user's entry is in the audit log", async () => {
     const space = await newSpace();
     const { batchId } = await uploaded(space);
     const res = await call(space, "DELETE", `/v1/import/history-files/${batchId}`);
@@ -684,7 +684,7 @@ describe("BUD-21@PoC FR 24, FR 26: keeping and deleting the file, the audit log"
     ).toBe(1);
   });
 
-  it("BUD-21@PoC FR 26: the upload, the read and the confirmation are audit entries — kinds, states and counts, never the file's name, labels, descriptions or amounts", async () => {
+  it("BUD-21@poc FR 26: the upload, the read and the confirmation are audit entries — kinds, states and counts, never the file's name, labels, descriptions or amounts", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space, HISTORY, "taemna-istoriya.csv");
     await call(space, "POST", `/v1/import/history-files/${batchId}/confirm`, { parseId: view.parseId });
@@ -705,7 +705,7 @@ describe("BUD-21@PoC FR 24, FR 26: keeping and deleting the file, the audit log"
     for (const secret of ["taemna", "SILPO", "Супермаркети"]) expect(logs).not.toContain(secret);
   });
 
-  it("ARC-04@PoC FR 4: a history file's read job in state dead goes back to the queue with the daily recovery and the file is read", async () => {
+  it("ARC-04@poc FR 4: a history file's read job in state dead goes back to the queue with the daily recovery and the file is read", async () => {
     const space = await newSpace();
     const res = await upload(space, "istoriya.csv", HISTORY);
     const batchId = res.json().batch.id as string;

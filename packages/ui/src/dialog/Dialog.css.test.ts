@@ -14,7 +14,7 @@ import {
 } from "../tokens/index.ts";
 
 /**
- * CMP-21@PoC Dialog: sizes, colours and motion on the stylesheet (jsdom does not resolve `var(--ws-…)`), and the
+ * CMP-21@poc Dialog: sizes, colours and motion on the stylesheet (jsdom does not resolve `var(--ws-…)`), and the
  * token values those rules name. The real 1280 px rendering is checked in the gallery (screenshot, e2e contrast).
  */
 const components = readFileSync(
@@ -30,8 +30,8 @@ function rule(selector: string): string {
 
 const light = (name: keyof typeof colors) => colors[name].light;
 
-describe("CMP-21@PoC Dialog styles", () => {
-  it("CMP-21@PoC AC7: radius 16 px, `shadow-dialog`, white surface; the scrim rgba(11, 37, 69, 0.36) blurs the page 2 px", () => {
+describe("CMP-21@poc Dialog styles", () => {
+  it("CMP-21@poc AC7: radius 16 px, `shadow-dialog`, white surface; the scrim rgba(11, 37, 69, 0.36) blurs the page 2 px", () => {
     const dialog = rule(".ws-dialog");
     expect(dialog).toContain("border-radius: var(--ws-radius-xl);");
     expect(dialog).toContain("box-shadow: var(--ws-shadow-dialog);");
@@ -48,7 +48,7 @@ describe("CMP-21@PoC Dialog styles", () => {
     expect(SCRIM_BLUR).toBe(2);
   });
 
-  it("CMP-21@PoC AC7: the icon tile is 56 × 56 px with radius 16 px in the tone's tint, the icon in the tone's colour", () => {
+  it("CMP-21@poc AC7: the icon tile is 56 × 56 px with radius 16 px in the tone's tint, the icon in the tone's colour", () => {
     const tile = rule(".ws-dialog-icon");
     expect(tile).toContain("width: calc(var(--ws-space-7) + var(--ws-space-2));");
     expect(tile).toContain("height: calc(var(--ws-space-7) + var(--ws-space-2));");
@@ -61,7 +61,7 @@ describe("CMP-21@PoC Dialog styles", () => {
     expect(rule('.ws-dialog-icon[data-tone="danger"]')).toContain("color: var(--ws-loss);");
   });
 
-  it("CMP-21@PoC AC7: the action bar on FAFAF8 with a 1 px line, 20 × 32 px; «Видалити рахунок» as `danger` — white, 1.5 px B23A3A", () => {
+  it("CMP-21@poc AC7: the action bar on FAFAF8 with a 1 px line, 20 × 32 px; «Видалити рахунок» as `danger` — white, 1.5 px B23A3A", () => {
     const foot = rule(".ws-dialog-foot");
     expect(foot).toContain("background: var(--ws-surface-inset);");
     expect(foot).toContain("border-block-start: 1px solid var(--ws-surface-300);");
@@ -73,7 +73,7 @@ describe("CMP-21@PoC Dialog styles", () => {
     expect(light("loss")).toBe("#B23A3A");
   });
 
-  it("CMP-21@PoC AC7: the top part has 32 px padding and 12 px gaps; title Inter Tight 600 22/28, text 15/22 `ink-muted`", () => {
+  it("CMP-21@poc AC7: the top part has 32 px padding and 12 px gaps; title Inter Tight 600 22/28, text 15/22 `ink-muted`", () => {
     expect(rule(".ws-dialog-body")).toContain("padding: var(--ws-space-6);");
     expect(rule(".ws-dialog-head")).toContain("gap: var(--ws-space-3);");
     const title = rule(".ws-dialog-title");
@@ -85,7 +85,7 @@ describe("CMP-21@PoC Dialog styles", () => {
     expect(text).toContain("line-height: calc(var(--ws-space-5) - var(--ws-space-1) / 2);");
   });
 
-  it("CMP-21@PoC AC8: «Зберегти зміни?» — three equal buttons in one row; «Не зберігати» text B23A3A, «Зберегти» filled 0B2545, no «Скасувати»", () => {
+  it("CMP-21@poc AC8: «Зберегти зміни?» — three equal buttons in one row; «Не зберігати» text B23A3A, «Зберегти» filled 0B2545, no «Скасувати»", () => {
     const row = rule(".ws-dialog-actions");
     expect(row).toContain("grid-auto-flow: column;");
     expect(row).toContain("grid-auto-columns: minmax(0, 1fr);");
@@ -99,13 +99,13 @@ describe("CMP-21@PoC Dialog styles", () => {
     expect(light("brand")).toBe("#0B2545");
   });
 
-  it("CMP-21@PoC AC9: a centred dialog centres the icon, the title and the text", () => {
+  it("CMP-21@poc AC9: a centred dialog centres the icon, the title and the text", () => {
     const head = rule('.ws-dialog[data-align="center"] .ws-dialog-head');
     expect(head).toContain("align-items: center;");
     expect(head).toContain("text-align: center;");
   });
 
-  it("CMP-21@PoC AC10: a left-aligned dialog keeps the icon, title, text and content on the 32 px left edge", () => {
+  it("CMP-21@poc AC10: a left-aligned dialog keeps the icon, title, text and content on the 32 px left edge", () => {
     const head = rule('.ws-dialog[data-align="start"] .ws-dialog-head');
     expect(head).toContain("align-items: flex-start;");
     expect(head).toContain("text-align: start;");
@@ -113,14 +113,14 @@ describe("CMP-21@PoC Dialog styles", () => {
     expect(space["space-6"]).toBe(32);
   });
 
-  it("CMP-21@PoC AC11: stacked buttons take the full width; no label wraps onto a second line", () => {
+  it("CMP-21@poc AC11: stacked buttons take the full width; no label wraps onto a second line", () => {
     const column = rule('.ws-dialog-actions[data-layout="column"]');
     expect(column).toContain("grid-auto-flow: row;");
     expect(column).toContain("grid-template-columns: minmax(0, 1fr);");
     expect(rule(".ws-dialog-action")).toContain("white-space: nowrap;");
   });
 
-  it("CMP-21@PoC AC12: at most 560 px wide; equal buttons share one row 12 px apart", () => {
+  it("CMP-21@poc AC12: at most 560 px wide; equal buttons share one row 12 px apart", () => {
     expect(rule(".ws-dialog")).toContain(
       "width: min(var(--ws-dialog-width), calc(100% - 2 * var(--ws-space-4)));",
     );
@@ -131,7 +131,7 @@ describe("CMP-21@PoC Dialog styles", () => {
     expect(row).toContain("gap: var(--ws-space-3);");
   });
 
-  it("CMP-21@PoC AC23: dialog buttons are 36 px high with radius 8 px and a 44 × 44 px target; «✕» a 36 px circle", () => {
+  it("CMP-21@poc AC23: dialog buttons are 36 px high with radius 8 px and a 44 × 44 px target; «✕» a 36 px circle", () => {
     const button = rule(".ws-button");
     expect(button).toContain("min-height: calc(var(--ws-touch-target) - var(--ws-space-2));");
     expect(button).toContain("border-radius: var(--ws-radius-md);");
@@ -149,13 +149,13 @@ describe("CMP-21@PoC Dialog styles", () => {
     );
   });
 
-  it("CMP-21@PoC AC25: 640 px for `split` and 900 px for `wide`", () => {
+  it("CMP-21@poc AC25: 640 px for `split` and 900 px for `wide`", () => {
     expect(rule('.ws-dialog[data-size="split"]')).toContain("var(--ws-dialog-width-split)");
     expect(rule('.ws-dialog[data-size="wide"]')).toContain("var(--ws-dialog-width-wide)");
     expect([layout["dialog-width-split"], layout["dialog-width-wide"]]).toEqual([640, 900]);
   });
 
-  it("CMP-21@PoC: the dialog is never taller than the window minus 2 × 48 px; only the body scrolls, the bar stays", () => {
+  it("CMP-21@poc: the dialog is never taller than the window minus 2 × 48 px; only the body scrolls, the bar stays", () => {
     const dialog = rule(".ws-dialog");
     expect(dialog).toContain("max-height: calc(100% - 2 * var(--ws-space-7));");
     expect(dialog).toContain("overflow: hidden;");
@@ -165,14 +165,14 @@ describe("CMP-21@PoC Dialog styles", () => {
     expect(rule(".ws-dialog-foot")).toContain("flex: 0 0 auto;");
   });
 
-  it("CMP-21@PoC «Зменшений рух»: the dialog appears without sliding or scaling", () => {
+  it("CMP-21@poc «Зменшений рух»: the dialog appears without sliding or scaling", () => {
     const all = [".ws-dialog", ".ws-dialog[open]", ".ws-dialog::backdrop", ".ws-dialog-box"]
       .map(rule)
       .join("\n");
     expect(all).not.toMatch(/transform|animation|transition/);
   });
 
-  it("CMP-21@PoC: text and control colours of the dialog meet 4.5 : 1 and 3 : 1 in the light theme", () => {
+  it("CMP-21@poc: text and control colours of the dialog meet 4.5 : 1 and 3 : 1 in the light theme", () => {
     const text: [keyof typeof colors, keyof typeof colors][] = [
       ["ink", "surface-200"],
       ["ink-muted", "surface-200"],
@@ -196,22 +196,22 @@ describe("CMP-21@PoC Dialog styles", () => {
   });
 });
 
-describe("CMP-21@PoC form dialog and step indicator styles", () => {
-  it("CMP-21@PoC AC21: every step sits in one grid cell, so the dialog keeps the tallest step's height; hidden steps keep their room", () => {
+describe("CMP-21@poc form dialog and step indicator styles", () => {
+  it("CMP-21@poc AC21: every step sits in one grid cell, so the dialog keeps the tallest step's height; hidden steps keep their room", () => {
     expect(rule(".ws-form-steps")).toContain("display: grid;");
     expect(rule(".ws-form-step")).toContain("grid-area: 1 / 1;");
     expect(rule(".ws-form-step[inert]")).toContain("visibility: hidden;");
     expect(rule(".ws-form-step[inert]")).not.toContain("display: none");
   });
 
-  it("CMP-21@PoC AC24: the form bar puts «Скасувати» at the start and the rest at the end", () => {
+  it("CMP-21@poc AC24: the form bar puts «Скасувати» at the start and the rest at the end", () => {
     expect(rule('.ws-dialog-actions[data-bar="form"]')).toContain("justify-content: flex-end;");
     expect(rule('.ws-dialog-actions[data-bar="form"] > .ws-dialog-action:first-child')).toContain(
       "margin-inline-end: auto;",
     );
   });
 
-  it("CMP-21@PoC AC15: step indicator `dialog` — 44 px pills, 20 px circle, 10 × 1 px `border-control` dashes; current on `tint-info` with `brand`, done `gain`, unavailable `disabled-*`, error `on-warning` on `tint-warning` (DS-06 AC9)", () => {
+  it("CMP-21@poc AC15: step indicator `dialog` — 44 px pills, 20 px circle, 10 × 1 px `border-control` dashes; current on `tint-info` with `brand`, done `gain`, unavailable `disabled-*`, error `on-warning` on `tint-warning` (DS-06 AC9)", () => {
     const step = rule(".ws-stepper-step");
     expect(step).toContain("min-height: var(--ws-touch-target);");
     expect(step).toContain("border-radius: var(--ws-radius-pill);");
@@ -250,7 +250,7 @@ describe("CMP-21@PoC form dialog and step indicator styles", () => {
     ]);
   });
 
-  it("CMP-21@PoC AC15: the step indicator and the form hint meet 4.5 : 1 for text and 3 : 1 for markers in the light theme", () => {
+  it("CMP-21@poc AC15: the step indicator and the form hint meet 4.5 : 1 for text and 3 : 1 for markers in the light theme", () => {
     const text: [keyof typeof colors, keyof typeof colors][] = [
       ["ink", "tint-info"],
       ["ink", "surface-200"],
@@ -269,7 +269,7 @@ describe("CMP-21@PoC form dialog and step indicator styles", () => {
     );
   });
 
-  it("CMP-21@PoC «Зменшений рух»: changing steps and opening «Додатково» do not animate", () => {
+  it("CMP-21@poc «Зменшений рух»: changing steps and opening «Додатково» do not animate", () => {
     const all = [".ws-form-steps", ".ws-form-step", ".ws-form-more", ".ws-form-more-body", ".ws-stepper-step"]
       .map(rule)
       .join("\n");
@@ -277,8 +277,8 @@ describe("CMP-21@PoC form dialog and step indicator styles", () => {
   });
 });
 
-describe("CMP-21@PoC form bar reason line", () => {
-  it("CMP-21@PoC AC21: in a form the reason line keeps one line of room even when empty, so the bar stays in place", () => {
+describe("CMP-21@poc form bar reason line", () => {
+  it("CMP-21@poc AC21: in a form the reason line keeps one line of room even when empty, so the bar stays in place", () => {
     const note = rule('.ws-dialog-foot:has(> .ws-dialog-actions[data-bar="form"]) > .ws-dialog-note');
     expect(note).toContain("min-height: var(--ws-text-body-sm-line);");
     expect(note).toContain("justify-content: flex-end;");

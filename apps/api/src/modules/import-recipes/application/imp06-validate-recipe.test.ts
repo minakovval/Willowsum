@@ -6,15 +6,15 @@ import { readOptionsOf, validateRecipe } from "./index.ts";
 
 const withPattern = (source: string) => ({ schemaVersion: 1, filters: { ignoreRows: ["^Разом", source] } });
 
-describe("IMP-06@PoC: checking a recipe with its patterns", () => {
-  it("IMP-06@PoC AC3: a pattern with a back-reference is refused with «unsafe pattern»", () => {
+describe("IMP-06@poc: checking a recipe with its patterns", () => {
+  it("IMP-06@poc AC3: a pattern with a back-reference is refused with «unsafe pattern»", () => {
     expect(validateRecipe(withPattern(String.raw`(\d)\1`))).toEqual({
       ok: false,
       errors: [{ code: "UNSAFE_PATTERN", path: "filters.ignoreRows[1]", reason: "backreference" }],
     });
   });
 
-  it("IMP-06@PoC FR 3: every rule of the dialect refuses the pattern with its reason and path", () => {
+  it("IMP-06@poc FR 3: every rule of the dialect refuses the pattern with its reason and path", () => {
     const cases: [string, string][] = [
       ["a(?=b)", "lookaround"],
       [String.raw`\p{L}`, "unicode-class"],
@@ -34,7 +34,7 @@ describe("IMP-06@PoC: checking a recipe with its patterns", () => {
     });
   });
 
-  it("IMP-06@PoC FR 14: an extraction group the pattern does not have is refused at its path", () => {
+  it("IMP-06@poc FR 14: an extraction group the pattern does not have is refused at its path", () => {
     const recipe = {
       schemaVersion: 1,
       extract: [{ column: 2, pattern: "Ref (\\d{1,9})", group: 2, target: "reference" }],
@@ -45,7 +45,7 @@ describe("IMP-06@PoC: checking a recipe with its patterns", () => {
     });
   });
 
-  it("IMP-06@PoC FR 1: a valid recipe passes, and its file rules become the reading's options (rows and columns from 1)", () => {
+  it("IMP-06@poc FR 1: a valid recipe passes, and its file rules become the reading's options (rows and columns from 1)", () => {
     const result = validateRecipe(FULL_RECIPE);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -63,7 +63,7 @@ describe("IMP-06@PoC: checking a recipe with its patterns", () => {
     });
   });
 
-  it("IMP-06@PoC FR 1: the recipe's encodings and delimiters are the ones the engine reads", () => {
+  it("IMP-06@poc FR 1: the recipe's encodings and delimiters are the ones the engine reads", () => {
     expect(RECIPE_ENCODINGS.filter((e) => e !== "auto")).toEqual([...ENCODINGS]);
     expect(RECIPE_DELIMITERS.filter((d) => d !== "auto")).toEqual([...DELIMITERS]);
   });

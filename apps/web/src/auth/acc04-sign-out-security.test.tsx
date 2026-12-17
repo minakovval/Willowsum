@@ -7,7 +7,7 @@ import { announceDeleted, clearDeleted, useDeleted } from "../transactions/delet
 import { resetReviewCount, setReviewCount, useReviewCount } from "../transactions/reviewCount.ts";
 
 /**
- * ACC-04@PoC AC3, FR 3 (security review of #1137): after «Вийти» — in this tab or in another tab of the browser — the
+ * ACC-04@poc AC3, FR 3 (security review of #1137): after «Вийти» — in this tab or in another tab of the browser — the
  * client keeps nothing of the ended session's financial data that the next account signing in on this browser would
  * see: the «До розбору» count, the pending «Відмінити» of a deleted transaction and the report of a bulk action
  * (counts, skipped records, «Відмінити»). A bulk action keeps only its id, so the next session reads it again: the
@@ -40,8 +40,8 @@ beforeEach(() => {
   localStorage.setItem(SIGNED_IN_KEY, "1");
 });
 
-describe("ACC-04@PoC sign-out keeps no data of the ended session (security review #1137)", () => {
-  it("ACC-04@PoC AC3: after «Вийти» this tab keeps no review count, pending undo or bulk-action report", async () => {
+describe("ACC-04@poc sign-out keeps no data of the ended session (security review #1137)", () => {
+  it("ACC-04@poc AC3: after «Вийти» this tab keeps no review count, pending undo or bulk-action report", async () => {
     const { client } = fakeApi({ "GET /v1/session": SESSION_OK, "DELETE /v1/session": SIGNED_OUT });
     renderAt("#/planning/budget", client);
     await waitFor(() => within(sidebar()).getByText(TEST_SPACE.name));
@@ -56,7 +56,7 @@ describe("ACC-04@PoC sign-out keeps no data of the ended session (security revie
     expectForgotten();
   });
 
-  it("ACC-04@PoC FR 3: a sign-out in another tab makes this tab forget the review count, pending undo and bulk-action report", async () => {
+  it("ACC-04@poc FR 3: a sign-out in another tab makes this tab forget the review count, pending undo and bulk-action report", async () => {
     const { client } = fakeApi({ "GET /v1/session": SESSION_OK });
     renderAt("#/planning/budget", client);
     await waitFor(() => within(sidebar()).getByText(TEST_SPACE.name));
@@ -69,7 +69,7 @@ describe("ACC-04@PoC sign-out keeps no data of the ended session (security revie
     expectForgotten();
   });
 
-  it("ACC-04@PoC FR 3: a forged storage event with an unknown reason ends nothing", async () => {
+  it("ACC-04@poc FR 3: a forged storage event with an unknown reason ends nothing", async () => {
     const { client } = fakeApi({ "GET /v1/session": SESSION_OK });
     renderAt("#/planning/budget", client);
     await waitFor(() => within(sidebar()).getByText(TEST_SPACE.name));

@@ -10,7 +10,7 @@ import { createHouseholdServices, type HouseholdSpaces } from "./index.ts";
 import { leakText } from "../../../test/leak-text.ts";
 
 /**
- * ACC-08@PoC FR 2, FR 4, FR 5 and AC5, server side, through the real API on a real PostgreSQL: the space's name for
+ * ACC-08@poc FR 2, FR 4, FR 5 and AC5, server side, through the real API on a real PostgreSQL: the space's name for
  * the profile (`GET /v1/space`), renaming by the Owner (`PATCH /v1/space`) with the old and the new name in the space's
  * own audit log, only the session's own space, and exactly one Owner per space. The session is the test's principal
  * header (identity's cookie is covered by first-space.it.test.ts); names and accounts are synthetic.
@@ -102,8 +102,8 @@ beforeEach(() => {
   auditDown = false;
 });
 
-describe("ACC-08@PoC FR 5: the Owner renames the space in «Налаштування → Простір»", () => {
-  it("ACC-08@PoC AC5: «Родина Коваль» → «Коваль і батьки»: the name changes and the log has the old and the new name", async () => {
+describe("ACC-08@poc FR 5: the Owner renames the space in «Налаштування → Простір»", () => {
+  it("ACC-08@poc AC5: «Родина Коваль» → «Коваль і батьки»: the name changes and the log has the old and the new name", async () => {
     const space = await newSpace("Петро Коваль");
     expect(await nameOf(space.householdId)).toBe("Родина Коваль");
 
@@ -127,7 +127,7 @@ describe("ACC-08@PoC FR 5: the Owner renames the space in «Налаштуван
     });
   });
 
-  it("NFR-17@PoC FR 1: the region is fixed at creation («eu»); no request changes it, and the rename leaves it as it was", async () => {
+  it("NFR-17@poc FR 1: the region is fixed at creation («eu»); no request changes it, and the rename leaves it as it was", async () => {
     const space = await newSpace("Марія Регіонова");
     const regionOf = async () => {
       const { rows } = await db.owner.query(
@@ -151,7 +151,7 @@ describe("ACC-08@PoC FR 5: the Owner renames the space in «Налаштуван
     expect(await regionOf()).toBe("eu");
   });
 
-  it("ACC-08@PoC AC5: an empty name or one over 60 characters is not saved (400; name and log unchanged)", async () => {
+  it("ACC-08@poc AC5: an empty name or one over 60 characters is not saved (400; name and log unchanged)", async () => {
     const space = await newSpace("Ірина Коваль");
     for (const name of ["", "   ", "Д".repeat(61), "😀".repeat(61), "Коваль\nі батьки"]) {
       const res = await call(space, "PATCH", { name });
@@ -168,7 +168,7 @@ describe("ACC-08@PoC FR 5: the Owner renames the space in «Налаштуван
     expect(await nameOf(space.householdId)).toBe("Д".repeat(60));
   });
 
-  it("ACC-08@PoC FR 5: uniqueness is not required: two spaces may have one name; the same name again writes no entry", async () => {
+  it("ACC-08@poc FR 5: uniqueness is not required: two spaces may have one name; the same name again writes no entry", async () => {
     const a = await newSpace("Андрій Тестовий");
     const b = await newSpace("Богдан Тестовий");
     expect(await nameOf(a.householdId)).toBe(await nameOf(b.householdId));
@@ -215,8 +215,8 @@ describe("ACC-08@PoC FR 5: the Owner renames the space in «Налаштуван
   });
 });
 
-describe("ACC-08@PoC FR 2: the space's name for the profile, and only the session's own space", () => {
-  it("ACC-08@PoC FR 2: GET /v1/space gives the name and region of the session's space", async () => {
+describe("ACC-08@poc FR 2: the space's name for the profile, and only the session's own space", () => {
+  it("ACC-08@poc FR 2: GET /v1/space gives the name and region of the session's space", async () => {
     const space = await newSpace("Марта Профільна");
     const res = await call(space, "GET");
     expect(res.statusCode).toBe(200);
@@ -229,7 +229,7 @@ describe("ACC-08@PoC FR 2: the space's name for the profile, and only the sessio
   });
 
   it.each([["owner"], ["admin"], ["editor"], ["viewer"], ["advisor"]])(
-    "ACC-08@PoC FR 2: a %s reads the name of the space (200)",
+    "ACC-08@poc FR 2: a %s reads the name of the space (200)",
     async (role) => {
       const space = await newSpace("Роксолана Ролева");
       const res = await call(space, "GET", undefined, { role });
@@ -243,7 +243,7 @@ describe("ACC-08@PoC FR 2: the space's name for the profile, and only the sessio
     },
   );
 
-  it("ACC-08@PoC FR 5: markup in a name is saved and returned as plain text; no session gives 401; a cross-site PATCH 403", async () => {
+  it("ACC-08@poc FR 5: markup in a name is saved and returned as plain text; no session gives 401; a cross-site PATCH 403", async () => {
     const space = await newSpace("Тарас Розмітка");
     const markup = `<img src=x onerror=alert(1)> & "q"`;
     expect((await call(space, "PATCH", { name: markup })).json()).toMatchObject({ name: markup });
@@ -295,8 +295,8 @@ describe("ACC-08@PoC FR 2: the space's name for the profile, and only the sessio
   });
 });
 
-describe("ACC-08@PoC FR 4: a space always has exactly one Owner; no transfer of ownership in PoC", () => {
-  it("ACC-08@PoC FR 4: the database refuses a second Owner of a space", async () => {
+describe("ACC-08@poc FR 4: a space always has exactly one Owner; no transfer of ownership in PoC", () => {
+  it("ACC-08@poc FR 4: the database refuses a second Owner of a space", async () => {
     const space = await newSpace("Оксана Власниця");
     await expect(
       db.owner.query(
@@ -316,7 +316,7 @@ describe("ACC-08@PoC FR 4: a space always has exactly one Owner; no transfer of 
     );
   });
 
-  it("ACC-08@PoC FR 4: no route of the API transfers ownership (none needs household.transfer)", () => {
+  it("ACC-08@poc FR 4: no route of the API transfers ownership (none needs household.transfer)", () => {
     const transfer = apiRoutes.filter(
       (r) => !isPublic(r.access) && "permission" in r.access && r.access.permission === "household.transfer",
     );
@@ -328,7 +328,7 @@ describe("ACC-08@PoC FR 4: a space always has exactly one Owner; no transfer of 
     // IMP-03 d (row 242): «Це переказ» of a one-sided transfer (FR 22), the fee's category of a pair (FR 21), the lists
     // «Односторонні» and «Підтверджені» (FR 18) and «Шукати пари знову» (FR 23).
     // FIN-03 FR 36: the read-only NBU rate of a date for the transfer form (needs household.data.read).
-    // IMP-03@PoC v2 FR 24 (AC24): the read-only halves list of «Поєднати вручну» (needs household.data.write).
+    // IMP-03@import FR 24 (AC24): the read-only halves list of «Поєднати вручну» (needs household.data.write).
     const moneyTransfers = new Set([
       "/v1/transactions/{transactionId}/transfer",
       "/v1/transactions/{transactionId}/not-transfer",

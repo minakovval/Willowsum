@@ -12,7 +12,7 @@ import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Security review of #658, round 2 (IMP-04@PoC FR 5): the category of a merge on import. The event
+ * Security review of #658, round 2 (IMP-04@poc FR 5): the category of a merge on import. The event
  * `transactions.import-merged` and its job `categorization.import-merged` through the worker as src/wiring.ts wires it
  * (the request's own run is the port `merged`, left out here — as when it fails), the job's dead row and the daily
  * recovery, another space's ids in the payload, a split manual transaction under the row lock, and a late run of the
@@ -179,7 +179,7 @@ describe("PR #658 security: the job of «Злито з імпортом» (categ
     });
   });
 
-  it("sec658: ARC-04@PoC FR 4 — the job in state dead carries nothing; the daily recovery puts it back and the category is carried", async () => {
+  it("sec658: ARC-04@poc FR 4 — the job in state dead carries nothing; the daily recovery puts it back and the category is carried", async () => {
     const s = await newSpace();
     const m = await manual(s);
     const mine = randomUUID();

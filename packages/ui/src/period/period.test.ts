@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { formatPeriodMonth, formatPeriodRange } from "./period.ts";
 
-/** DS-04@PoC item 9 on the real formatter (the project's own Intl data, not a copied expectation). */
-describe("DS-04@PoC periods", () => {
-  it("DS-04@PoC FR 9: a month is «жовт. 2026»; a range in one month has no spaces around the dash, a range over two months has", () => {
+/** DS-04@poc item 9 on the real formatter (the project's own Intl data, not a copied expectation). */
+describe("DS-04@poc periods", () => {
+  it("DS-04@poc FR 9: a month is «жовт. 2026»; a range in one month has no spaces around the dash, a range over two months has", () => {
     expect(formatPeriodMonth("uk", "2026-10")).toBe("жовт. 2026");
     expect(formatPeriodMonth("en", "2026-10")).toBe("Oct 2026");
     expect(formatPeriodRange("uk", "2026-10-01", "2026-10-31")).toBe("1–31 жовт. 2026");
@@ -16,7 +16,7 @@ describe("DS-04@PoC periods", () => {
     expect(formatPeriodRange("uk", "2026-10-01", "2026-10-31")).not.toMatch(/-| р\./);
   });
 
-  it("DS-04@PoC FR 9: a calendar that does not exist or a range that ends before it starts is an error, not a wrong text", () => {
+  it("DS-04@poc FR 9: a calendar that does not exist or a range that ends before it starts is an error, not a wrong text", () => {
     expect(() => formatPeriodRange("uk", "2026-02-30", "2026-03-01")).toThrow(RangeError);
     expect(() => formatPeriodRange("uk", "2026-10-31", "2026-10-01")).toThrow(RangeError);
     expect(() => formatPeriodMonth("uk", "2026-13")).toThrow(RangeError);

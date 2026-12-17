@@ -6,7 +6,7 @@ import { brandColors, colors, contrastRatio, cssDeclarations, type ColorTokenNam
 import { ACCENT_SELECTORS } from "./roles.ts";
 
 /**
- * DS-06@PoC items 1, 3, 5 and 6 (colour tokens): checked on the real stylesheets, the sources and the
+ * DS-06@poc items 1, 3, 5 and 6 (colour tokens): checked on the real stylesheets, the sources and the
  * token values. Items 2, 4 and 7 and the criteria are in `ds06.test.ts`.
  */
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
@@ -28,8 +28,8 @@ const COLOUR_PROPERTY =
   /^(color|background|background-color|border(-(top|right|bottom|left|block|inline)(-(start|end))?)?(-color)?|outline(-color)?|fill|stroke|caret-color|accent-color|text-decoration-color)$/;
 const NAMED = /\b(white|black|red|green|blue|gray|grey|orange|yellow|purple|pink|navy|silver|teal)\b/i;
 
-describe("DS-06@PoC colour tokens (items 1, 3, 5, 6)", () => {
-  it("DS-06@PoC FR 1: every colour in a stylesheet or in code is a token, never a literal", () => {
+describe("DS-06@poc colour tokens (items 1, 3, 5, 6)", () => {
+  it("DS-06@poc FR 1: every colour in a stylesheet or in code is a token, never a literal", () => {
     expect(decls.length).toBeGreaterThan(1000);
     const colourDecls = decls.filter((d) => COLOUR_PROPERTY.test(d.property));
     expect(colourDecls.length).toBeGreaterThan(300);
@@ -55,7 +55,7 @@ describe("DS-06@PoC colour tokens (items 1, 3, 5, 6)", () => {
     }
   });
 
-  it("DS-06@PoC FR 3: brand works (primary button, page ink), brand-2 is secondary and the link, surfaces carry the page, cards and fields", () => {
+  it("DS-06@poc FR 3: brand works (primary button, page ink), brand-2 is secondary and the link, surfaces carry the page, cards and fields", () => {
     const value = (selector: string, property: string) =>
       decls.find((d) => d.selector === selector && d.property === property && d.atRules.length === 0)?.value;
     expect(value(".ws-button-primary", "background")).toBe("var(--ws-brand)");
@@ -74,7 +74,7 @@ describe("DS-06@PoC colour tokens (items 1, 3, 5, 6)", () => {
     expect(
       decls
         .filter((d) => COLOUR_PROPERTY.test(d.property) && /--ws-accent\b/.test(d.value))
-        // The goal icon of «Цілі» is the one fill (GRID-04@PoC FR 7; ACCENT_SELECTORS).
+        // The goal icon of «Цілі» is the one fill (GRID-04@poc FR 7; ACCENT_SELECTORS).
         .filter((d) => !ACCENT_SELECTORS.some((re) => re.test(d.selector)))
         .map((d) => d.selector),
     ).toEqual([]);
@@ -91,7 +91,7 @@ describe("DS-06@PoC colour tokens (items 1, 3, 5, 6)", () => {
     for (let n = 1; n <= 8; n++) expect(colors[`over-${n}` as ColorTokenName]).toBeDefined();
   });
 
-  it("DS-06@PoC FR 5: the reference contrast values of the palette hold (paper = surface-100)", () => {
+  it("DS-06@poc FR 5: the reference contrast values of the palette hold (paper = surface-100)", () => {
     const c = (fg: ColorTokenName | string, bg: ColorTokenName | string) =>
       contrastRatio(
         fg in colors ? colors[fg as ColorTokenName].light : fg,
@@ -118,7 +118,7 @@ describe("DS-06@PoC colour tokens (items 1, 3, 5, 6)", () => {
     expect(two(c("ink-muted", "surface-300"))).toBe(5.53);
   });
 
-  it("DS-06@PoC FR 6: the named brand colours are Navy, Blue, Amber, Steel, Sand and Paper, and the tokens use them", () => {
+  it("DS-06@poc FR 6: the named brand colours are Navy, Blue, Amber, Steel, Sand and Paper, and the tokens use them", () => {
     expect(brandColors).toEqual({
       navy: "#0B2545",
       blue: "#1D4E89",

@@ -24,7 +24,7 @@ vi.mock("../../telemetry/signals.ts", async (importOriginal) => {
 });
 
 /**
- * ARC-06@MVP FR 1, FR 3 and CICD-12@MVP FR 1, FR 4, FR 7 against a fake Oracle cloud (fake-oci.ts): the master key
+ * ARC-06@beta FR 1, FR 3 and CICD-12@cloud FR 1, FR 4, FR 7 against a fake Oracle cloud (fake-oci.ts): the master key
  * only through the vault adapter, the server authenticating as its instance principal with signed requests, nothing
  * secret stored or logged, and a key version rotation that the daily rewrap follows. No real cloud is called.
  */
@@ -71,8 +71,8 @@ function options(extra: Partial<LiveKmsOptions> = {}): LiveKmsOptions {
 const vault = (extra: Partial<LiveKmsOptions> = {}): KeyManagement => ociVaultKeyManagement(options(extra));
 const kmsCalls = () => fake.requests.filter((r) => r.area === "kms").length;
 
-describe("ARC-06@MVP FR 1: the live adapter wraps and unwraps data keys with the vault's master key", () => {
-  it("ARC-06@MVP FR 1: a data key wraps and unwraps; the wrap is not the key and the version is the vault's current one", async () => {
+describe("ARC-06@beta FR 1: the live adapter wraps and unwraps data keys with the vault's master key", () => {
+  it("ARC-06@beta FR 1: a data key wraps and unwraps; the wrap is not the key and the version is the vault's current one", async () => {
     const kms = vault();
     const key = randomBytes(32);
     const wrapped = await kms.wrap(key, { space: SPACE });
@@ -84,7 +84,7 @@ describe("ARC-06@MVP FR 1: the live adapter wraps and unwraps data keys with the
     expect(Buffer.from(again.ciphertext).equals(Buffer.from(wrapped.ciphertext))).toBe(false);
   });
 
-  it("ARC-06@MVP FR 1: every request to the vault is signed with the instance principal's session key", async () => {
+  it("ARC-06@beta FR 1: every request to the vault is signed with the instance principal's session key", async () => {
     const kms = vault();
     await kms.unwrap(await kms.wrap(randomBytes(32), { space: SPACE }), { space: SPACE });
     const kmsRequests = fake.requests.filter((r) => r.area === "kms");
@@ -96,13 +96,13 @@ describe("ARC-06@MVP FR 1: the live adapter wraps and unwraps data keys with the
     ]);
   });
 
-  it("ARC-06@MVP FR 1: a wrap is bound to its space: another space does not unwrap it", async () => {
+  it("ARC-06@beta FR 1: a wrap is bound to its space: another space does not unwrap it", async () => {
     const kms = vault();
     const wrapped = await kms.wrap(randomBytes(32), { space: SPACE });
     await expect(kms.unwrap(wrapped, { space: OTHER })).rejects.toMatchObject({ kind: "rejected" });
   });
 
-  it("ARC-06@MVP FR 1: a tampered wrap is refused", async () => {
+  it("ARC-06@beta FR 1: a tampered wrap is refused", async () => {
     const kms = vault();
     const wrapped = await kms.wrap(randomBytes(32), { space: SPACE });
     const bytes = Buffer.from(wrapped.ciphertext);
@@ -112,12 +112,12 @@ describe("ARC-06@MVP FR 1: the live adapter wraps and unwraps data keys with the
     });
   });
 
-  it("ARC-06@MVP FR 1: only 32-byte data keys are wrapped, and nothing is sent for another length", async () => {
+  it("ARC-06@beta FR 1: only 32-byte data keys are wrapped, and nothing is sent for another length", async () => {
     await expect(vault().wrap(randomBytes(16), { space: SPACE })).rejects.toThrow();
     expect(fake.requests).toEqual([]);
   });
 
-  it("ARC-06@MVP FR 1: the adapter sends only the fields the port declares (ARC-05 FR 5)", async () => {
+  it("ARC-06@beta FR 1: the adapter sends only the fields the port declares (ARC-05 FR 5)", async () => {
     const kms = vault();
     const wrapped = await kms.wrap(randomBytes(32), { space: SPACE });
     await kms.unwrap(wrapped, { space: SPACE });
@@ -136,7 +136,7 @@ describe("ARC-06@MVP FR 1: the live adapter wraps and unwraps data keys with the
     }
   });
 
-  it("ARC-06@MVP FR 1: a key that is not enabled is not used: the current version and wrapping are refused", async () => {
+  it("ARC-06@beta FR 1: a key that is not enabled is not used: the current version and wrapping are refused", async () => {
     fake.behaviour.keyState = "DISABLED";
     const kms = vault();
     await expect(kms.currentVersion()).rejects.toMatchObject({ kind: "invalid-response" });
@@ -145,20 +145,20 @@ describe("ARC-06@MVP FR 1: the live adapter wraps and unwraps data keys with the
     });
   });
 
-  it("ARC-06@MVP FR 1: an answer that is not a 32-byte key is refused, not passed on", async () => {
+  it("ARC-06@beta FR 1: an answer that is not a 32-byte key is refused, not passed on", async () => {
     const kms = vault();
     const wrapped = await kms.wrap(randomBytes(32), { space: SPACE });
     fake.behaviour.plaintextBytes = 16;
     await expect(kms.unwrap(wrapped, { space: SPACE })).rejects.toMatchObject({ kind: "invalid-response" });
   });
 
-  it("ARC-06@MVP FR 1: a key id that is not a key OCID does not build the adapter", () => {
+  it("ARC-06@beta FR 1: a key id that is not a key OCID does not build the adapter", () => {
     expect(() => vault({ keyId: "master" })).toThrow();
   });
 });
 
-describe("ARC-06@MVP FR 3, CICD-12@MVP FR 7: rotating the master key version", () => {
-  it("ARC-06@MVP FR 3: after a rotation new wraps use the new version, old wraps still unwrap, a retired version is refused", async () => {
+describe("ARC-06@beta FR 3, CICD-12@cloud FR 7: rotating the master key version", () => {
+  it("ARC-06@beta FR 3: after a rotation new wraps use the new version, old wraps still unwrap, a retired version is refused", async () => {
     const kms = vault();
     const key = randomBytes(32);
     const old = await kms.wrap(key, { space: SPACE });
@@ -173,7 +173,7 @@ describe("ARC-06@MVP FR 3, CICD-12@MVP FR 7: rotating the master key version", (
     expect(Buffer.from(await kms.unwrap(fresh, { space: SPACE })).equals(key)).toBe(true);
   });
 
-  it("ARC-06@MVP FR 3: a wrap read with another existing key version is refused (wrong key version)", async () => {
+  it("ARC-06@beta FR 3: a wrap read with another existing key version is refused (wrong key version)", async () => {
     const kms = vault();
     const wrapped = await kms.wrap(randomBytes(32), { space: SPACE });
     const other = fake.rotate();
@@ -184,7 +184,7 @@ describe("ARC-06@MVP FR 3, CICD-12@MVP FR 7: rotating the master key version", (
     );
   });
 
-  it("ARC-06@MVP FR 3: a version that is not a key version OCID is refused without calling the vault", async () => {
+  it("ARC-06@beta FR 3: a version that is not a key version OCID is refused without calling the vault", async () => {
     const kms = vault();
     const wrapped = await kms.wrap(randomBytes(32), { space: SPACE });
     const before = kmsCalls();
@@ -212,8 +212,8 @@ describe("ARC-06@MVP FR 3, CICD-12@MVP FR 7: rotating the master key version", (
   });
 });
 
-describe("CICD-12@MVP FR 4: the server authenticates as its instance principal and fails closed", () => {
-  it("CICD-12@MVP FR 4: a refused token exchange fails every operation closed and no vault request is sent", async () => {
+describe("CICD-12@cloud FR 4: the server authenticates as its instance principal and fails closed", () => {
+  it("CICD-12@cloud FR 4: a refused token exchange fails every operation closed and no vault request is sent", async () => {
     fake.behaviour.authStatus = 401;
     const kms = vault();
     await expect(kms.currentVersion()).rejects.toMatchObject({ kind: "rejected" });
@@ -224,7 +224,7 @@ describe("CICD-12@MVP FR 4: the server authenticates as its instance principal a
     expect(kmsCalls()).toBe(0);
   });
 
-  it("CICD-12@MVP FR 4: a token service that is down is «unavailable», never a key", async () => {
+  it("CICD-12@cloud FR 4: a token service that is down is «unavailable», never a key", async () => {
     fake.behaviour.authStatus = 503;
     await expect(vault().wrap(randomBytes(32), { space: SPACE })).rejects.toMatchObject({
       kind: "unavailable",
@@ -232,30 +232,30 @@ describe("CICD-12@MVP FR 4: the server authenticates as its instance principal a
     expect(kmsCalls()).toBe(0);
   });
 
-  it("CICD-12@MVP FR 4: a metadata service that cannot be reached is «unavailable»", async () => {
+  it("CICD-12@cloud FR 4: a metadata service that cannot be reached is «unavailable»", async () => {
     fake.behaviour.imdsDown = true;
     await expect(vault().currentVersion()).rejects.toMatchObject({ kind: "unavailable" });
     expect(fake.requests.some((r) => r.area === "auth")).toBe(false);
   });
 
-  it("CICD-12@MVP FR 4: an instance certificate that names no tenancy is refused", async () => {
+  it("CICD-12@cloud FR 4: an instance certificate that names no tenancy is refused", async () => {
     fake.behaviour.noTenancy = true;
     await expect(vault().currentVersion()).rejects.toMatchObject({ kind: "rejected" });
     expect(fake.requests.some((r) => r.area === "auth")).toBe(false);
   });
 
-  it("CICD-12@MVP FR 4: a session token that is already expired is refused", async () => {
+  it("CICD-12@cloud FR 4: a session token that is already expired is refused", async () => {
     fake.behaviour.tokenLifetimeSeconds = -10;
     await expect(vault().currentVersion()).rejects.toMatchObject({ kind: "rejected" });
     expect(kmsCalls()).toBe(0);
   });
 
-  it("CICD-12@MVP FR 4: an answer of the metadata service past the size limit is refused", async () => {
+  it("CICD-12@cloud FR 4: an answer of the metadata service past the size limit is refused", async () => {
     fake.behaviour.bigBody = true;
     await expect(vault().currentVersion()).rejects.toMatchObject({ kind: "rejected" });
   });
 
-  it("CICD-12@MVP FR 4: a failure to cancel an oversized or refused answer does not hide the refusal", async () => {
+  it("CICD-12@cloud FR 4: a failure to cancel an oversized or refused answer does not hide the refusal", async () => {
     const stuck = (status: number, size: number) =>
       new Response(
         new ReadableStream({
@@ -281,7 +281,7 @@ describe("CICD-12@MVP FR 4: the server authenticates as its instance principal a
     }
   });
 
-  it("CICD-12@MVP FR 4: a vault that answers 401 drops the session: the next call exchanges the token again", async () => {
+  it("CICD-12@cloud FR 4: a vault that answers 401 drops the session: the next call exchanges the token again", async () => {
     const kms = vault();
     await kms.currentVersion();
     const before = fake.federations();
@@ -291,7 +291,7 @@ describe("CICD-12@MVP FR 4: the server authenticates as its instance principal a
     expect(fake.federations()).toBe(before + 1);
   });
 
-  it("CICD-12@MVP FR 4: the token is renewed before it expires, and concurrent calls share one exchange", async () => {
+  it("CICD-12@cloud FR 4: the token is renewed before it expires, and concurrent calls share one exchange", async () => {
     fake.behaviour.tokenLifetimeSeconds = 3600;
     const kms = vault();
     const base = fake.federations();
@@ -304,13 +304,13 @@ describe("CICD-12@MVP FR 4: the server authenticates as its instance principal a
     expect(fake.federations()).toBe(base + 2);
   });
 
-  it("CICD-12@MVP FR 4: a request that the vault answers slower than the time limit fails as a timeout", async () => {
+  it("CICD-12@cloud FR 4: a request that the vault answers slower than the time limit fails as a timeout", async () => {
     const kms = vault({ policy: { timeoutMs: 80, retry: { maxAttempts: 1 } } });
     fake.behaviour.delayMs = 400;
     await expect(kms.currentVersion()).rejects.toMatchObject({ kind: "timeout" });
   });
 
-  it("CICD-12@MVP FR 4: a vault that answers 5xx is «unavailable»; other 4xx is «rejected»", async () => {
+  it("CICD-12@cloud FR 4: a vault that answers 5xx is «unavailable»; other 4xx is «rejected»", async () => {
     const kms = vault();
     fake.behaviour.kmsStatus = 500;
     await expect(kms.currentVersion()).rejects.toMatchObject({ kind: "unavailable" });
@@ -319,8 +319,8 @@ describe("CICD-12@MVP FR 4: the server authenticates as its instance principal a
   });
 });
 
-describe("CICD-12@MVP FR 1: no secret reaches the logs or the errors", () => {
-  it("CICD-12@MVP FR 1: keys, wraps, tokens and the instance key appear in no log event, error, console line or error text", async () => {
+describe("CICD-12@cloud FR 1: no secret reaches the logs or the errors", () => {
+  it("CICD-12@cloud FR 1: keys, wraps, tokens and the instance key appear in no log event, error, console line or error text", async () => {
     const out: string[] = [];
     const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) =>
       vi.spyOn(console, m).mockImplementation((...a: unknown[]) => void out.push(JSON.stringify(a))),
@@ -367,26 +367,26 @@ describe("CICD-12@MVP FR 1: no secret reaches the logs or the errors", () => {
     }
   });
 
-  it("CICD-12@MVP FR 1: the adapter's configuration holds the key's id and endpoints only — no credential", () => {
+  it("CICD-12@cloud FR 1: the adapter's configuration holds the key's id and endpoints only — no credential", () => {
     const names = Object.keys(options());
     for (const name of names) expect(name).not.toMatch(/secret|password|token|apikey|private/i);
   });
 });
 
-describe("ARC-06@MVP FR 1: the live KMS is chosen by configuration only in a deployed process", () => {
-  it("ARC-06@MVP FR 1: a deployed process in live mode gets the vault adapter", async () => {
+describe("ARC-06@beta FR 1: the live KMS is chosen by configuration only in a deployed process", () => {
+  it("ARC-06@beta FR 1: a deployed process in live mode gets the vault adapter", async () => {
     const kms = keyManagement("live", () => options(), { deployed: true });
     const wrapped = await kms.wrap(randomBytes(32), { space: SPACE });
     expect(wrapped.masterKeyVersion).toBe(fake.currentVersion());
   });
 
-  it("ARC-06@MVP FR 1: a deployed process that is not in live mode gets the fail-closed one, never the vault", async () => {
+  it("ARC-06@beta FR 1: a deployed process that is not in live mode gets the fail-closed one, never the vault", async () => {
     const kms = keyManagement("test", noVault, { deployed: true });
     await expect(kms.wrap(randomBytes(32), { space: SPACE })).rejects.toMatchObject({ kind: "unavailable" });
     expect(fake.requests).toEqual([]);
   });
 
-  it("ARC-06@MVP FR 1: live mode outside a deployed process never reads the vault's settings or reaches it", async () => {
+  it("ARC-06@beta FR 1: live mode outside a deployed process never reads the vault's settings or reaches it", async () => {
     const kms = keyManagement("live", noVault, { deployed: false });
     await expect(kms.currentVersion()).rejects.toMatchObject({ kind: "unavailable" });
     expect(() => keyManagement("live", noVault, { deployed: false, realData: true })).toThrow();

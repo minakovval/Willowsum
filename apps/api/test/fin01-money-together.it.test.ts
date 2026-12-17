@@ -14,7 +14,7 @@ import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createAccountsServices } from "../src/modules/accounts/index.ts";
 
 /**
- * FIN-01@PoC b), server side (wave 2 row 12), through the real API on a real PostgreSQL: «Гроші разом» and the list of
+ * FIN-01@poc b), server side (wave 2 row 12), through the real API on a real PostgreSQL: «Гроші разом» and the list of
  * «Рахунки» — balances from the ledger, the breakdown by currency, the total in the profile currency at the dated NBU
  * rate of fx-rates (the VAL-04 «приблизно» rule reused), closed accounts and ledger accounts that no account points to.
  * The session is the test's principal header; every name and amount is synthetic.
@@ -164,8 +164,8 @@ beforeEach(async () => {
   await seedRates([["2026-11-02", "EUR", EUR_UAH]]);
 });
 
-describe("FIN-01@PoC FR 18: «Гроші разом» in the profile currency at the NBU rate, with the breakdown by currency", () => {
-  it("FIN-01@PoC AC12: 11 400,00 EUR and 829 680,00 UAH, a card with no debt: 30 280,00 € at «курс НБУ на 2026-11-02», UAH 62 % and EUR 38 %", async () => {
+describe("FIN-01@poc FR 18: «Гроші разом» in the profile currency at the NBU rate, with the breakdown by currency", () => {
+  it("FIN-01@poc AC12: 11 400,00 EUR and 829 680,00 UAH, a card with no debt: 30 280,00 € at «курс НБУ на 2026-11-02», UAH 62 % and EUR 38 %", async () => {
     const space = await newSpace();
     await create(space, cash("Євро", "11400.00", "EUR"));
     await create(space, cash("Гривня", "829680.00", "UAH"));
@@ -194,7 +194,7 @@ describe("FIN-01@PoC FR 18: «Гроші разом» in the profile currency at
     expect(s.moneyTogether.breakdown[1].rateDate).toBeNull();
   });
 
-  it("FIN-01@PoC FR 18: a credit card's debt is subtracted; the total and the legend are exact Decimal sums", async () => {
+  it("FIN-01@poc FR 18: a credit card's debt is subtracted; the total and the legend are exact Decimal sums", async () => {
     const space = await newSpace();
     await create(space, cash("Щоденний", "5000.10", "EUR"));
     await create(space, cash("Готівка", "0.20", "EUR", { kind: "cash" }));
@@ -206,7 +206,7 @@ describe("FIN-01@PoC FR 18: «Гроші разом» in the profile currency at
     ]);
   });
 
-  it("FIN-01@PoC AC18: a loan «Іпотека» of 120 000,00 € leaves «Гроші разом» as it was; the «Кредитні» header has «Кредити: −120 000,00 €»", async () => {
+  it("FIN-01@poc AC18: a loan «Іпотека» of 120 000,00 € leaves «Гроші разом» as it was; the «Кредитні» header has «Кредити: −120 000,00 €»", async () => {
     const space = await newSpace();
     await create(space, cash("Щоденний", "2500.00", "EUR"));
     const before = await summary(space);
@@ -236,7 +236,7 @@ describe("FIN-01@PoC FR 18: «Гроші разом» in the profile currency at
     expect(cents(credit.items[0]!.inProfileCurrency.total)).toBe("-120000.00");
   });
 
-  it("FIN-01@PoC EC1: without today's rate the last known one is used with its date; older than 3 days it is «приблизно» (VAL-04)", async () => {
+  it("FIN-01@poc EC1: without today's rate the last known one is used with its date; older than 3 days it is «приблизно» (VAL-04)", async () => {
     await db.owner.query("TRUNCATE fx_rates.rates");
     await seedRates([["2026-10-30", "EUR", EUR_UAH]]); // a Friday
     const space = await newSpace();
@@ -259,7 +259,7 @@ describe("FIN-01@PoC FR 18: «Гроші разом» in the profile currency at
     expect(row.inProfileCurrency.approximate).toBe(true);
   });
 
-  it("FIN-01@PoC EC1: a currency with no rate at all is left out of the total (never 0) and has no segment", async () => {
+  it("FIN-01@poc EC1: a currency with no rate at all is left out of the total (never 0) and has no segment", async () => {
     const space = await newSpace();
     await create(space, cash("Євро", "100.00", "EUR"));
     await create(space, cash("Долари", "50.00", "USD"));
@@ -278,7 +278,7 @@ describe("FIN-01@PoC FR 18: «Гроші разом» in the profile currency at
     ]);
   });
 
-  it("FIN-01@PoC FR 18: only the ledger accounts of the space's accounts are summed; a ledger account no account points to stays hidden", async () => {
+  it("FIN-01@poc FR 18: only the ledger accounts of the space's accounts are summed; a ledger account no account points to stays hidden", async () => {
     const space = await newSpace();
     await create(space, cash("Щоденний", "700.00", "EUR"));
     // An orphan of a failed create (#207 follow-up): owned by «accounts», with a balance, but no subaccount names it.
@@ -300,8 +300,8 @@ describe("FIN-01@PoC FR 18: «Гроші разом» in the profile currency at
   });
 });
 
-describe("FIN-01@PoC FR 13, FR 14: the list of «Рахунки» — groups, balances in the profile currency, the original amount", () => {
-  it("FIN-01@PoC AC4: 1 000 EUR with a subaccount of 4 300 UAH is one row in EUR at today's NBU rate that expands into its subaccounts", async () => {
+describe("FIN-01@poc FR 13, FR 14: the list of «Рахунки» — groups, balances in the profile currency, the original amount", () => {
+  it("FIN-01@poc AC4: 1 000 EUR with a subaccount of 4 300 UAH is one row in EUR at today's NBU rate that expands into its subaccounts", async () => {
     const space = await newSpace();
     const id = await create(
       space,
@@ -325,7 +325,7 @@ describe("FIN-01@PoC FR 13, FR 14: the list of «Рахунки» — groups, ba
     );
   });
 
-  it("FIN-01@PoC AC5: manual and imported accounts of several institutions are in «Готівкові» and «Кредитні» with institution, currency, balance in EUR and in the account's currency, last update and source", async () => {
+  it("FIN-01@poc AC5: manual and imported accounts of several institutions are in «Готівкові» and «Кредитні» with institution, currency, balance in EUR and in the account's currency, last update and source", async () => {
     const space = await newSpace();
     const mono = await create(
       space,
@@ -375,7 +375,7 @@ describe("FIN-01@PoC FR 13, FR 14: the list of «Рахунки» — groups, ba
     expect((await summary(space)).sources).toEqual({ import: 1, manual: 2 });
   });
 
-  it("FIN-01@PoC AC14: an account without transactions for 120 days is active, with no automatic «Неактивний» mark", async () => {
+  it("FIN-01@poc AC14: an account without transactions for 120 days is active, with no automatic «Неактивний» mark", async () => {
     const space = await newSpace();
     await create(space, cash("Старий", "10.00", "EUR", { balanceDate: "2026-07-05" }));
     const row = (await list(space)).items[0]!;
@@ -384,7 +384,7 @@ describe("FIN-01@PoC FR 13, FR 14: the list of «Рахунки» — groups, ba
     expect(JSON.stringify(row).toLowerCase()).not.toContain("inactive");
   });
 
-  it("FIN-01@PoC FR 14: the list is paged on the server (ARC-07): a cursor continues where the page ended", async () => {
+  it("FIN-01@poc FR 14: the list is paged on the server (ARC-07): a cursor continues where the page ended", async () => {
     const space = await newSpace();
     const ids = [];
     for (const name of ["Перший", "Другий", "Третій"])
@@ -404,8 +404,8 @@ describe("FIN-01@PoC FR 13, FR 14: the list of «Рахунки» — groups, ba
   });
 });
 
-describe("FIN-01@PoC FR 19, FR 21: the «Кредитні» header and «Джерела даних»", () => {
-  it("FIN-01@PoC AC13: a card with a limit of 5 000,00 € and a debt of 1 200,00 €: the «Кредитні» header owes 1 200,00 €, the row has the limit and 3 800,00 € available", async () => {
+describe("FIN-01@poc FR 19, FR 21: the «Кредитні» header and «Джерела даних»", () => {
+  it("FIN-01@poc AC13: a card with a limit of 5 000,00 € and a debt of 1 200,00 €: the «Кредитні» header owes 1 200,00 €, the row has the limit and 3 800,00 € available", async () => {
     const space = await newSpace();
     const id = await create(space, card("Картка", "1200.00", "5000.00"));
     const s = await summary(space);
@@ -426,7 +426,7 @@ describe("FIN-01@PoC FR 19, FR 21: the «Кредитні» header and «Дже�
     expect(row.loan).toBeNull();
   });
 
-  it("FIN-12@PoC FR 1: the «Готівкові» group has its own total in the profile currency (#424) — cash accounts only, a card's debt and a loan left out, closed accounts too", async () => {
+  it("FIN-12@poc FR 1: the «Готівкові» group has its own total in the profile currency (#424) — cash accounts only, a card's debt and a loan left out, closed accounts too", async () => {
     const space = await newSpace();
     await create(space, cash("Щоденний", "5000.10", "EUR"));
     await create(space, cash("Готівка", "0.20", "EUR", { kind: "cash" }));
@@ -459,7 +459,7 @@ describe("FIN-01@PoC FR 19, FR 21: the «Кредитні» header and «Дже�
     expect(empty.cash.total).toEqual({ amount: "0", currency: "EUR" });
   });
 
-  it("FIN-01@PoC FR 21: «Джерела даних» counts the active accounts imported and entered by hand", async () => {
+  it("FIN-01@poc FR 21: «Джерела даних» counts the active accounts imported and entered by hand", async () => {
     const space = await newSpace();
     const imported = await create(space, cash("Виписка", "10.00", "EUR"));
     await create(space, cash("Вручну", "20.00", "EUR"));
@@ -472,8 +472,8 @@ describe("FIN-01@PoC FR 19, FR 21: the «Кредитні» header and «Дже�
   });
 });
 
-describe("FIN-01@PoC FR 22: a closed account leaves the active list and «Гроші разом»; «Показати закриті» shows it", () => {
-  it("FIN-01@PoC FR 22: closed on 2026-10-31, it is listed only with includeClosed, read-only data unchanged, and not summed", async () => {
+describe("FIN-01@poc FR 22: a closed account leaves the active list and «Гроші разом»; «Показати закриті» shows it", () => {
+  it("FIN-01@poc FR 22: closed on 2026-10-31, it is listed only with includeClosed, read-only data unchanged, and not summed", async () => {
     const space = await newSpace();
     const open = await create(space, cash("Щоденний", "300.00", "EUR"));
     const closed = await create(space, cash("Старий", "50.00", "EUR"));
@@ -492,8 +492,8 @@ describe("FIN-01@PoC FR 22: a closed account leaves the active list and «Гро
   });
 });
 
-describe("FIN-01@PoC «Права доступу»: only the session's space, and nothing for a member outside the area", () => {
-  it("FIN-01@PoC AC9: the Owner and an unscoped viewer read the list and «Гроші разом»", async () => {
+describe("FIN-01@poc «Права доступу»: only the session's space, and nothing for a member outside the area", () => {
+  it("FIN-01@poc AC9: the Owner and an unscoped viewer read the list and «Гроші разом»", async () => {
     const space = await newSpace();
     await create(space, cash("Щоденний", "300.00", "EUR"));
     for (const role of ["owner", "viewer"]) {
@@ -505,7 +505,7 @@ describe("FIN-01@PoC «Права доступу»: only the session's space, an
     }
   });
 
-  it("FIN-01@PoC AC10: another space's accounts are in no list, count or sum of this one", async () => {
+  it("FIN-01@poc AC10: another space's accounts are in no list, count or sum of this one", async () => {
     const a = await newSpace();
     const b = await newSpace("Петро Інший");
     await create(a, cash("Чужий", "4321.00", "EUR"));
@@ -520,7 +520,7 @@ describe("FIN-01@PoC «Права доступу»: only the session's space, an
     expect(JSON.stringify(theirs)).not.toMatch(/4321|765/);
   });
 
-  it("FIN-01@PoC AC10: a scoped member (accounts closed by the visibility policy) gets «not found» from both, with no amount or count", async () => {
+  it("FIN-01@poc AC10: a scoped member (accounts closed by the visibility policy) gets «not found» from both, with no amount or count", async () => {
     const space = await newSpace();
     await create(space, cash("Щоденний", "4321.00", "EUR"));
     for (const url of ["/v1/accounts", "/v1/accounts?includeClosed=true", "/v1/accounts/summary"]) {
@@ -532,7 +532,7 @@ describe("FIN-01@PoC «Права доступу»: only the session's space, an
     }
   });
 
-  it("FIN-01@PoC «Ліміти плану»: the flag accounts.manual off: the list and the summary answer 404 as if absent", async () => {
+  it("FIN-01@poc «Ліміти плану»: the flag accounts.manual off: the list and the summary answer 404 as if absent", async () => {
     const space = await newSpace();
     off.add("accounts.manual");
     expect((await call(space, "GET", "/v1/accounts")).statusCode).toBe(404);

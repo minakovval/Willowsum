@@ -4,7 +4,7 @@
 **Реліз:** main-flows · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: IMP-09@PoC
+- Розширює: IMP-09@poc
 - Залежить від: CMP-14@main-flows, IMP-06@main-flows, IMP-07@main-flows, IMP-08@main-flows
 - Дизайн: Files
 - Спільні правила: П-11, П-16, П-24

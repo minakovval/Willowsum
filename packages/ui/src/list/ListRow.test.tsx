@@ -17,8 +17,8 @@ function wrap(ui: ReactNode, hidden = false) {
 
 const MORTGAGE_NAME = "Іпотека, ПриватБанк, мінус 180 000,00 євро, знизилось на 0,8 %";
 
-describe("CMP-27@PoC ListRow", () => {
-  it("CMP-27@PoC AC1: a long name is cut to one line with an ellipsis and the amount keeps to 45 % of the row", () => {
+describe("CMP-27@poc ListRow", () => {
+  it("CMP-27@poc AC1: a long name is cut to one line with an ellipsis and the amount keeps to 45 % of the row", () => {
     const { container } = render(
       wrap(
         <ListRow
@@ -31,7 +31,7 @@ describe("CMP-27@PoC ListRow", () => {
     expect(container.querySelector(".ws-row-title")!.textContent).toContain("Накопичувальний");
   });
 
-  it("CMP-27@PoC AC2: a debt of 180 000,00 EUR reads «−180 000,00 €» in ink, not in a sign colour", () => {
+  it("CMP-27@poc AC2: a debt of 180 000,00 EUR reads «−180 000,00 €» in ink, not in a sign colour", () => {
     const { container } = render(
       wrap(
         <ListRow
@@ -45,7 +45,7 @@ describe("CMP-27@PoC ListRow", () => {
     expect(container.querySelector(".ws-row-money")!.className).not.toMatch(/gain|loss/);
   });
 
-  it("CMP-27@PoC AC3: Tab reaches the row and Enter opens the record (a button)", () => {
+  it("CMP-27@poc AC3: Tab reaches the row and Enter opens the record (a button)", () => {
     const onOpen = vi.fn();
     render(wrap(<ListRow title="Іпотека" onOpen={onOpen} />));
     const row = screen.getByRole("button", { name: "Іпотека" });
@@ -56,12 +56,12 @@ describe("CMP-27@PoC ListRow", () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-27@PoC AC3: with `href` the row is one link to the record", () => {
+  it("CMP-27@poc AC3: with `href` the row is one link to the record", () => {
     render(wrap(<ListRow title="Іпотека" href="#/money/accounts/1" />));
     expect(screen.getByRole("link", { name: "Іпотека" }).getAttribute("href")).toBe("#/money/accounts/1");
   });
 
-  it("CMP-27@PoC AC4: the accessible name is one sentence — name, detail, status, amount, change", () => {
+  it("CMP-27@poc AC4: the accessible name is one sentence — name, detail, status, amount, change", () => {
     render(
       wrap(
         <ListRow
@@ -76,7 +76,7 @@ describe("CMP-27@PoC ListRow", () => {
     expect(norm(screen.getByRole("button").getAttribute("aria-label"))).toBe(MORTGAGE_NAME);
   });
 
-  it("CMP-27@PoC AC4: the status is in the name too", () => {
+  it("CMP-27@poc AC4: the status is in the name too", () => {
     render(
       wrap(
         <ListRow
@@ -93,7 +93,7 @@ describe("CMP-27@PoC ListRow", () => {
     );
   });
 
-  it("CMP-27@PoC FR «Будова»: the structure — leading element, name and detail, badge beside the name, amount with a change", () => {
+  it("CMP-27@poc FR «Будова»: the structure — leading element, name and detail, badge beside the name, amount with a change", () => {
     const { container } = render(
       wrap(
         <ListRow
@@ -114,7 +114,7 @@ describe("CMP-27@PoC ListRow", () => {
     expect(container.querySelector(".ws-row-money .ws-delta")!.textContent).toContain("0,8");
   });
 
-  it("CMP-27@PoC FR «Стани»: a selected row has its checkbox ticked; the box names the record and toggles", () => {
+  it("CMP-27@poc FR «Стани»: a selected row has its checkbox ticked; the box names the record and toggles", () => {
     const onSelectedChange = vi.fn();
     render(
       wrap(
@@ -132,7 +132,7 @@ describe("CMP-27@PoC ListRow", () => {
     expect(onSelectedChange).toHaveBeenCalledWith(false);
   });
 
-  it("CMP-27@PoC FR «Стани»: an archived record has its name in ink-muted and the «Архів» badge in the neutral tone", () => {
+  it("CMP-27@poc FR «Стани»: an archived record has its name in ink-muted and the «Архів» badge in the neutral tone", () => {
     const { container } = render(wrap(<ListRow title="Ощадний ··1180" archived onOpen={() => undefined} />));
     const badge = container.querySelector(".ws-badge")!;
     expect(badge.getAttribute("data-tone")).toBe("neutral");
@@ -140,14 +140,14 @@ describe("CMP-27@PoC ListRow", () => {
     expect(screen.getByRole("button").getAttribute("aria-label")).toBe("Ощадний ··1180, Архів");
   });
 
-  it("CMP-27@PoC FR «Стани»: loading is the skeleton of a row (CMP-22), busy, with no link or button", () => {
+  it("CMP-27@poc FR «Стани»: loading is the skeleton of a row (CMP-22), busy, with no link or button", () => {
     const { container } = render(wrap(<ListRow title="" loading />));
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("CMP-27@PoC FR «Вміст»: while amounts are hidden the real value is not in the DOM or the name (DS-18)", () => {
+  it("CMP-27@poc FR «Вміст»: while amounts are hidden the real value is not in the DOM or the name (DS-18)", () => {
     const { container } = render(
       wrap(
         <ListRow
@@ -162,7 +162,7 @@ describe("CMP-27@PoC ListRow", () => {
     expect(screen.getByRole("button", { name: "Іпотека, Сума прихована" })).toBeTruthy();
   });
 
-  it("CMP-27@PoC FR «Вміст»: a cut name or detail gets the tooltip with the full text, a name that fits does not", () => {
+  it("CMP-27@poc FR «Вміст»: a cut name or detail gets the tooltip with the full text, a name that fits does not", () => {
     const widths = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(300);
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
     const cut = render(
@@ -179,7 +179,7 @@ describe("CMP-27@PoC ListRow", () => {
     vi.restoreAllMocks();
   });
 
-  it("CMP-27@PoC FR «Вміст»: money is formatted by the shared helpers from decimal strings, never from a float", () => {
+  it("CMP-27@poc FR «Вміст»: money is formatted by the shared helpers from decimal strings, never from a float", () => {
     // 0.1 + 0.2 is not representable; the row still shows exactly what the string says.
     const { container } = render(
       wrap(<ListRow title="Рахунок" amount={{ value: "0.30", currency: "EUR" }} onOpen={() => undefined} />),

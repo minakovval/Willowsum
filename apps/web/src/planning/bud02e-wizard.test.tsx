@@ -6,7 +6,7 @@ import { fakeApi, plain, problem, resetAuthState, type Reply } from "../auth/tes
 import { BudgetWizardPage } from "./budget/WizardPage.tsx";
 
 /**
- * BUD-02@PoC e) (wave 2, row 124): the wizard S-122 «Спосіб», S-123 «Період», S-124 «Ліміти». The page alone, on the
+ * BUD-02@poc e) (wave 2, row 124): the wizard S-122 «Спосіб», S-123 «Період», S-124 «Ліміти». The page alone, on the
  * budget API (`GET /v1/budget/wizard`, `GET /v1/budget`, `GET /v1/categories`, `GET /v1/space`, `POST /v1/budget`).
  * Boards: PocPlanBudgetWiz1, Wiz1NoHist, Wiz2, Wiz3, PocPlanBudgetTexts. The figures are synthetic and the server's:
  * the screen computes none of them. The creation is on S-287 «Розподіл»; its own tests are in bud02g-distribution.test.tsx.
@@ -174,8 +174,8 @@ const postBody = (api: ReturnType<typeof mount>) =>
     limits: { categoryId: string; amount: { amount: string } }[];
   };
 
-describe("BUD-02@PoC e) S-122 «Спосіб»", () => {
-  it("BUD-02@PoC FR 2: the step offers «Створити за моїми витратами» and «Почати з нуля» with the budget currency (FLW-34@PoC FR 3)", async () => {
+describe("BUD-02@poc e) S-122 «Спосіб»", () => {
+  it("BUD-02@poc FR 2: the step offers «Створити за моїми витратами» and «Почати з нуля» with the budget currency (FLW-34@poc FR 3)", async () => {
     mount();
     await screen.findByRole("heading", { name: "Як створити бюджет?" });
     expect(screen.getByText("Валюта бюджету — EUR.")).toBeTruthy();
@@ -187,7 +187,7 @@ describe("BUD-02@PoC e) S-122 «Спосіб»", () => {
     expect(plain(document.body.textContent)).toContain("План доходу — середній дохід за ці місяці: 5 600 €");
   });
 
-  it("BUD-02@PoC EC 2: with fewer than 3 months the first option is inactive with the reason, «Почати з нуля» is chosen (FLW-34@PoC AC2, FR 3)", async () => {
+  it("BUD-02@poc EC 2: with fewer than 3 months the first option is inactive with the reason, «Почати з нуля» is chosen (FLW-34@poc AC2, FR 3)", async () => {
     mount({ "GET /v1/budget/wizard": { status: 200, body: wizard({ available: false, months: 2 }) } });
     await screen.findByRole("heading", { name: "Як створити бюджет?" });
     const radios = screen.getAllByRole("radio") as HTMLInputElement[];
@@ -199,8 +199,8 @@ describe("BUD-02@PoC e) S-122 «Спосіб»", () => {
   });
 });
 
-describe("BUD-02@PoC e) S-123 «Період»", () => {
-  it("BUD-02@PoC AC15 and EC 3: in the middle of a month three starts are shown, none chosen, and «Далі» is inactive until one is (FLW-34@PoC FR 5)", async () => {
+describe("BUD-02@poc e) S-123 «Період»", () => {
+  it("BUD-02@poc AC15 and EC 3: in the middle of a month three starts are shown, none chosen, and «Далі» is inactive until one is (FLW-34@poc FR 5)", async () => {
     mount();
     await screen.findByRole("heading", { name: "Як створити бюджет?" });
     next();
@@ -220,7 +220,7 @@ describe("BUD-02@PoC e) S-123 «Період»", () => {
     expect(screen.getByRole("button", { name: /Далі/ }).getAttribute("aria-disabled")).not.toBe("true");
   });
 
-  it("BUD-02@PoC FR 5: on the first of a month there is no choice of a start", async () => {
+  it("BUD-02@poc FR 5: on the first of a month there is no choice of a start", async () => {
     mount({ "GET /v1/budget/wizard": { status: 200, body: wizard({ mid: false }) } });
     await screen.findByRole("heading", { name: "Як створити бюджет?" });
     next();
@@ -231,7 +231,7 @@ describe("BUD-02@PoC e) S-123 «Період»", () => {
   });
 });
 
-describe("BUD-02@PoC e) S-124 «Ліміти» and the creation", () => {
+describe("BUD-02@poc e) S-124 «Ліміти» and the creation", () => {
   async function toLimits(api = mount()) {
     await screen.findByRole("heading", { name: "Як створити бюджет?" });
     next();
@@ -241,7 +241,7 @@ describe("BUD-02@PoC e) S-124 «Ліміти» and the creation", () => {
     return api;
   }
 
-  it("BUD-02@PoC AC1: an amount that does not parse keeps «Створити бюджет» inactive and nothing is sent in its place", async () => {
+  it("BUD-02@poc AC1: an amount that does not parse keeps «Створити бюджет» inactive and nothing is sent in its place", async () => {
     const api = await toLimits();
     const income = screen.getByRole("textbox", { name: /План доходу: Зарплата/ });
     fireEvent.change(income, { target: { value: "12,345" } });
@@ -271,7 +271,7 @@ describe("BUD-02@PoC e) S-124 «Ліміти» and the creation", () => {
     expect(postBody(api).limits[0]!.amount.amount).toBe("300.00");
   });
 
-  it("BUD-02@PoC AC1: an empty income plan is not sent as 0", async () => {
+  it("BUD-02@poc AC1: an empty income plan is not sent as 0", async () => {
     const api = await toLimits();
     const income = screen.getByRole("textbox", { name: /План доходу: Зарплата/ });
     fireEvent.change(income, { target: { value: "" } });
@@ -282,7 +282,7 @@ describe("BUD-02@PoC e) S-124 «Ліміти» and the creation", () => {
     expect(postBody(api).incomePlans).toBeUndefined();
   });
 
-  it("BUD-02@PoC AC1: «Назад» and «Далі» keep the edited limits (FLW-34@PoC FR 6)", async () => {
+  it("BUD-02@poc AC1: «Назад» and «Далі» keep the edited limits (FLW-34@poc FR 6)", async () => {
     await toLimits();
     const field = screen.getByRole("textbox", { name: "Ліміт: Транспорт" });
     fireEvent.change(field, { target: { value: "170" } });
@@ -294,7 +294,7 @@ describe("BUD-02@PoC e) S-124 «Ліміти» and the creation", () => {
     );
   });
 
-  it("BUD-02@PoC AC1: an invalid amount left behind by «Назад» does not keep «Створити бюджет» inactive when the step opens again", async () => {
+  it("BUD-02@poc AC1: an invalid amount left behind by «Назад» does not keep «Створити бюджет» inactive when the step opens again", async () => {
     const api = await toLimits();
     const limit = screen.getByRole("textbox", { name: "Ліміт: Продукти" });
     fireEvent.change(limit, { target: { value: "abc" } });
@@ -307,7 +307,7 @@ describe("BUD-02@PoC e) S-124 «Ліміти» and the creation", () => {
     await waitFor(() => expect(postBody(api)).toBeTruthy());
   });
 
-  it("BUD-02@PoC AC1: «За моїми витратами» fills the limits and the income plan with the server's figures; they can be changed and go as decimal strings", async () => {
+  it("BUD-02@poc AC1: «За моїми витратами» fills the limits and the income plan with the server's figures; they can be changed and go as decimal strings", async () => {
     const api = mount();
     await screen.findByRole("heading", { name: "Як створити бюджет?" });
     next();
@@ -338,7 +338,7 @@ describe("BUD-02@PoC e) S-124 «Ліміти» and the creation", () => {
     ]);
   });
 
-  it("BUD-02@PoC FR 2: «Почати з нуля» opens the limits without amounts and creates a budget without limits", async () => {
+  it("BUD-02@poc FR 2: «Почати з нуля» opens the limits without amounts and creates a budget without limits", async () => {
     const api = mount();
     await screen.findByRole("heading", { name: "Як створити бюджет?" });
     fireEvent.click(screen.getAllByRole("radio")[1]!);

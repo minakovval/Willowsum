@@ -22,7 +22,7 @@ import {
 } from "../src/modules/accounts/index.ts";
 
 /**
- * ARC-04@PoC FR 2–4 (issue #252 item 3; ADR-0015): managing an account — closing with its balance transferred or
+ * ARC-04@poc FR 2–4 (issue #252 item 3; ADR-0015): managing an account — closing with its balance transferred or
  * written off, «Відкрити знову», «Оновити залишок», deleting its adjustment, a statement's recount — and the audit
  * entries of «Основне» and «Реквізити» write the accounts row and the hand-off job in one accounts transaction; the
  * journal and the audit log follow only after it commits, right away and — if that fails — from the worker, each step
@@ -198,12 +198,12 @@ afterAll(async () => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("ARC-04@PoC FR 2: closing an account hands its transfer and audit entries over atomically", () => {
+describe("ARC-04@poc FR 2: closing an account hands its transfer and audit entries over atomically", () => {
   it.each([
     ["the account's status", /^\s*UPDATE accounts SET status\b/],
     ["the hand-off job", /^\s*INSERT INTO jobs\b/],
   ])(
-    "ARC-04@PoC FR 2: a failure at %s rolls the closing back and moves no money, with no audit entry",
+    "ARC-04@poc FR 2: a failure at %s rolls the closing back and moves no money, with no audit entry",
     async (_step, sql) => {
       const space = await newSpace();
       const from = await account(space, "Поточний", "430.00");
@@ -223,7 +223,7 @@ describe("ARC-04@PoC FR 2: closing an account hands its transfer and audit entri
     },
   );
 
-  it("ARC-04@PoC FR 2: a failure of the transfer after the commit closes the account; the worker moves the balance once with its audit entries", async () => {
+  it("ARC-04@poc FR 2: a failure of the transfer after the commit closes the account; the worker moves the balance once with its audit entries", async () => {
     const space = await newSpace();
     const from = await account(space, "Поточний", "430.00");
     const to = await account(space, "Ощадний", "0.00");
@@ -258,7 +258,7 @@ describe("ARC-04@PoC FR 2: closing an account hands its transfer and audit entri
     expect((await auditOf(space.householdId, from)).updates).toHaveLength(2);
   });
 
-  it("ARC-04@PoC FR 3: an audit outage after a closing's transfer is finished by the worker without a second transfer", async () => {
+  it("ARC-04@poc FR 3: an audit outage after a closing's transfer is finished by the worker without a second transfer", async () => {
     const space = await newSpace();
     const from = await account(space, "Поточний", "430.00");
     const to = await account(space, "Ощадний", "0.00");
@@ -277,7 +277,7 @@ describe("ARC-04@PoC FR 2: closing an account hands its transfer and audit entri
     expect((await auditOf(space.householdId, from)).updates).toHaveLength(2);
   });
 
-  it("ARC-04@PoC FR 3: a closing handed over right away and again by the worker writes everything once", async () => {
+  it("ARC-04@poc FR 3: a closing handed over right away and again by the worker writes everything once", async () => {
     const space = await newSpace();
     const from = await account(space, "Поточний", "120.00");
     const res = await call(space, "POST", `/v1/accounts/${from}/close`, {
@@ -295,7 +295,7 @@ describe("ARC-04@PoC FR 2: closing an account hands its transfer and audit entri
     expect(await auditOf(space.householdId, from)).toEqual(before);
   });
 
-  it("ARC-04@PoC FR 3: closed, reopened and closed again before the first closing's transfer was handed over — the balance moves once", async () => {
+  it("ARC-04@poc FR 3: closed, reopened and closed again before the first closing's transfer was handed over — the balance moves once", async () => {
     const space = await newSpace();
     const from = await account(space, "Поточний", "430.00");
     const to = await account(space, "Ощадний", "0.00");
@@ -314,7 +314,7 @@ describe("ARC-04@PoC FR 2: closing an account hands its transfer and audit entri
     expect(await pendingJobs(space.householdId)).toBe(0);
   });
 
-  it("ARC-04@PoC FR 3: «Оновити залишок» of the receiving account before a closing's transfer into it was handed over leaves the balance entered", async () => {
+  it("ARC-04@poc FR 3: «Оновити залишок» of the receiving account before a closing's transfer into it was handed over leaves the balance entered", async () => {
     const space = await newSpace();
     const from = await account(space, "Поточний", "430.00");
     const to = await account(space, "Ощадний", "100.00");
@@ -331,7 +331,7 @@ describe("ARC-04@PoC FR 2: closing an account hands its transfer and audit entri
     expect(await balance(space, to)).toBe("500");
   });
 
-  it("ARC-04@PoC FR 3: the receiving account of a closing's transfer not handed over yet cannot be closed as if its balance were zero", async () => {
+  it("ARC-04@poc FR 3: the receiving account of a closing's transfer not handed over yet cannot be closed as if its balance were zero", async () => {
     const space = await newSpace();
     const from = await account(space, "Поточний", "430.00");
     const to = await account(space, "Ощадний", "0.00");
@@ -346,7 +346,7 @@ describe("ARC-04@PoC FR 2: closing an account hands its transfer and audit entri
     expect(await balance(space, to)).toBe("430");
   });
 
-  it("ARC-04@PoC FR 2: «Відкрити знову» with the audit log away is made, and its audit entry is written once by the worker", async () => {
+  it("ARC-04@poc FR 2: «Відкрити знову» with the audit log away is made, and its audit entry is written once by the worker", async () => {
     const space = await newSpace();
     const id = await account(space, "Поточний", "0.00");
     expect((await call(space, "POST", `/v1/accounts/${id}/close`, { closedOn: TODAY })).statusCode).toBe(200);
@@ -365,8 +365,8 @@ describe("ARC-04@PoC FR 2: closing an account hands its transfer and audit entri
   });
 });
 
-describe("ARC-04@PoC FR 2: «Оновити залишок» hands its adjustment and audit entry over atomically", () => {
-  it("ARC-04@PoC FR 2: a failure at the hand-off job rolls «Оновити залишок» back — no adjustment, no audit entry", async () => {
+describe("ARC-04@poc FR 2: «Оновити залишок» hands its adjustment and audit entry over atomically", () => {
+  it("ARC-04@poc FR 2: a failure at the hand-off job rolls «Оновити залишок» back — no adjustment, no audit entry", async () => {
     const space = await newSpace();
     const id = await account(space, "Готівка", "300.00");
     failAccountsStatement(/^\s*INSERT INTO jobs\b/);
@@ -379,7 +379,7 @@ describe("ARC-04@PoC FR 2: «Оновити залишок» hands its adjustmen
     expect(await balance(space, id)).toBe("300");
   });
 
-  it("ARC-04@PoC FR 2: a failure of the adjustment after the commit is finished by the worker: the balance entered, one audit entry", async () => {
+  it("ARC-04@poc FR 2: a failure of the adjustment after the commit is finished by the worker: the balance entered, one audit entry", async () => {
     const space = await newSpace();
     const id = await account(space, "Готівка", "300.00");
     vi.spyOn(ledger, "post").mockRejectedValueOnce(new Error("injected"));
@@ -396,7 +396,7 @@ describe("ARC-04@PoC FR 2: «Оновити залишок» hands its adjustmen
     expect((await auditOf(space.householdId, id)).adjustments).toBe(1);
   });
 
-  it("ARC-04@PoC FR 3: a second «Оновити залишок» before the first was handed over leaves one adjustment and the balance last entered", async () => {
+  it("ARC-04@poc FR 3: a second «Оновити залишок» before the first was handed over leaves one adjustment and the balance last entered", async () => {
     const space = await newSpace();
     const id = await account(space, "Готівка", "300.00");
     vi.spyOn(ledger, "post").mockRejectedValueOnce(new Error("injected"));
@@ -417,7 +417,7 @@ describe("ARC-04@PoC FR 2: «Оновити залишок» hands its adjustmen
     expect((await auditOf(space.householdId, id)).adjustments).toBe(2);
   });
 
-  it("ARC-04@PoC FR 2: deleting the adjustment with its reversal failing after the commit is finished by the worker; its audit entry once", async () => {
+  it("ARC-04@poc FR 2: deleting the adjustment with its reversal failing after the commit is finished by the worker; its audit entry once", async () => {
     const space = await newSpace();
     const id = await account(space, "Готівка", "300.00");
     const updated = await call(space, "POST", `/v1/accounts/${id}/balance`, { balance: eur("250.00") });
@@ -434,7 +434,7 @@ describe("ARC-04@PoC FR 2: «Оновити залишок» hands its adjustmen
     expect(await pendingJobs(space.householdId)).toBe(0);
   });
 
-  it("ARC-04@PoC FR 2: a statement's recount with the journal away is finished by the worker", async () => {
+  it("ARC-04@poc FR 2: a statement's recount with the journal away is finished by the worker", async () => {
     const space = await newSpace();
     const created = await call(space, "POST", "/v1/accounts", {
       kind: "current",
@@ -467,8 +467,8 @@ describe("ARC-04@PoC FR 2: «Оновити залишок» hands its adjustmen
   });
 });
 
-describe("ARC-04@PoC FR 2: the audit entries of «Основне» and «Реквізити» follow the commit", () => {
-  it("ARC-04@PoC FR 2: a failure in the accounts transaction of a rename writes no audit entry and no job", async () => {
+describe("ARC-04@poc FR 2: the audit entries of «Основне» and «Реквізити» follow the commit", () => {
+  it("ARC-04@poc FR 2: a failure in the accounts transaction of a rename writes no audit entry and no job", async () => {
     const space = await newSpace();
     const id = await account(space, "Поточний", "10.00");
     await runWorker(space.householdId);
@@ -479,7 +479,7 @@ describe("ARC-04@PoC FR 2: the audit entries of «Основне» and «Рек�
     expect(await pendingJobs(space.householdId)).toBe(0);
   });
 
-  it("ARC-04@PoC FR 2: a rename with the audit log away is made; the worker writes its audit entry once", async () => {
+  it("ARC-04@poc FR 2: a rename with the audit log away is made; the worker writes its audit entry once", async () => {
     const space = await newSpace();
     const id = await account(space, "Поточний", "10.00");
     failAuditOf("accounts.account");
@@ -500,7 +500,7 @@ describe("ARC-04@PoC FR 2: the audit entries of «Основне» and «Рек�
     });
   });
 
-  it("ARC-04@PoC FR 2: «Реквізити» with the audit log away are changed; the job holds no note or full number, the entry is masked", async () => {
+  it("ARC-04@poc FR 2: «Реквізити» with the audit log away are changed; the job holds no note or full number, the entry is masked", async () => {
     const space = await newSpace();
     const id = await account(space, "Поточний", "10.00");
     failAuditOf("accounts.account");
@@ -536,8 +536,8 @@ describe("ARC-04@PoC FR 2: the audit entries of «Основне» and «Рек�
   });
 });
 
-describe("ARC-04@PoC FR 4: a managing hand-off the worker gave up on", () => {
-  it("ARC-04@PoC FR 4: a dead hand-off of «Оновити залишок» goes back to the accounts queue with the daily recovery and is finished", async () => {
+describe("ARC-04@poc FR 4: a managing hand-off the worker gave up on", () => {
+  it("ARC-04@poc FR 4: a dead hand-off of «Оновити залишок» goes back to the accounts queue with the daily recovery and is finished", async () => {
     const space = await newSpace();
     const id = await account(space, "Готівка", "300.00");
     await runWorker(space.householdId);

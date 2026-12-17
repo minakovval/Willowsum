@@ -2,13 +2,13 @@ import { expect, test } from "@playwright/test";
 import { World, eur } from "./world.ts";
 
 /**
- * IMP-03@PoC FR 14, FR 15, FR 18, FR 22, S-059 «Пари» → «Односторонні» at 1280 px with long names: a flagged transfer,
+ * IMP-03@poc FR 14, FR 15, FR 18, FR 22, S-059 «Пари» → «Односторонні» at 1280 px with long names: a flagged transfer,
  * a card payment and a marked one, with «Це переказ» and «Це не переказ». Accounts are real; the list is answered in
  * the browser with the shape of the server part (#760; the server has its own tests). The screenshot goes to `WS_SHOT`.
  */
 const LONG = "Рахунок з надзвичайнодовгимсловомбезпробілівдляперевірки";
 
-test("IMP-03@PoC FR 14, FR 15, FR 22: «Односторонні» at 1280 px", async ({ browser }) => {
+test("IMP-03@poc FR 14, FR 15, FR 22: «Односторонні» at 1280 px", async ({ browser }) => {
   test.setTimeout(120_000);
   const world = await World.create(browser);
   try {

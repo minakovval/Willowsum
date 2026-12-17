@@ -15,7 +15,7 @@ import {
 } from "../auth/testing.tsx";
 
 /**
- * ACC-05@PoC b) and GRID-05@PoC (wave 2, row 110): «Налаштування» (S-186), «Профіль» (S-187) and the step-up
+ * ACC-05@poc b) and GRID-05@poc (wave 2, row 110): «Налаштування» (S-186), «Профіль» (S-187) and the step-up
  * dialog (S-032) on the profile API of ACC-05 a). Boards PocSettings, PocProfilePassword, PocStepUp. Synthetic data.
  */
 const PROFILE = {
@@ -67,8 +67,8 @@ function save(current = CURRENT_PASSWORD) {
   fireEvent.click(within(dialog()).getByRole("button", { name: "Змінити пароль" }));
 }
 
-describe("GRID-05@PoC S-186 «Налаштування»", () => {
-  it("GRID-05@PoC FR 1, AC1: a header, then the settings navigation in 3 columns and the form in 9", async () => {
+describe("GRID-05@poc S-186 «Налаштування»", () => {
+  it("GRID-05@poc FR 1, AC1: a header, then the settings navigation in 3 columns and the form in 9", async () => {
     const api = fakeApi({ "GET /v1/profile": ok(PROFILE) });
     renderAt("#/settings", api.client);
     expect(h1()).toBe("Налаштування");
@@ -95,7 +95,7 @@ describe("GRID-05@PoC S-186 «Налаштування»", () => {
     await screen.findByText(PROFILE.email);
   });
 
-  it("GRID-05@PoC FR 2: «Налаштування» open from the profile menu; there is no «Ще» section", async () => {
+  it("GRID-05@poc FR 2: «Налаштування» open from the profile menu; there is no «Ще» section", async () => {
     const api = fakeApi({ "GET /v1/profile": ok(PROFILE) });
     renderAt("#/planning/budget", api.client);
     const main = screen.getByRole("navigation", { name: "Основна навігація" });
@@ -111,7 +111,7 @@ describe("GRID-05@PoC S-186 «Налаштування»", () => {
     expect(within(main).queryByRole("link", { name: "Ще" })).toBeNull();
   });
 
-  it("GRID-05@PoC FR 3: the pages of «Налаштування» name no plan and no plan limit — they are not set in the page code", async () => {
+  it("GRID-05@poc FR 3: the pages of «Налаштування» name no plan and no plan limit — they are not set in the page code", async () => {
     const dir = dirname(fileURLToPath(import.meta.url));
     const source = readdirSync(dir)
       .filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f))
@@ -127,7 +127,7 @@ describe("GRID-05@PoC S-186 «Налаштування»", () => {
     expect(document.body.textContent).not.toMatch(/\b(Free|Plus|Family|Trial)\b/);
   });
 
-  it("ACC-05@PoC AC2: no «Мова і формати» section and no language choice on «Налаштування»", async () => {
+  it("ACC-05@poc AC2: no «Мова і формати» section and no language choice on «Налаштування»", async () => {
     const api = fakeApi({ "GET /v1/profile": ok(PROFILE) });
     renderAt("#/settings", api.client);
     await screen.findByText(PROFILE.name);
@@ -144,7 +144,7 @@ describe("GRID-05@PoC S-186 «Налаштування»", () => {
     ]);
   });
 
-  it("ACC-05@PoC FR 4, AC6: the profile rows show the name and the email read-only; only name and password have «Змінити»", async () => {
+  it("ACC-05@poc FR 4, AC6: the profile rows show the name and the email read-only; only name and password have «Змінити»", async () => {
     const api = fakeApi({ "GET /v1/profile": ok(PROFILE) });
     renderAt("#/settings", api.client);
     await screen.findByText(PROFILE.email);
@@ -160,7 +160,7 @@ describe("GRID-05@PoC S-186 «Налаштування»", () => {
     );
   });
 
-  it("ACC-05@PoC «Стани інтерфейсу»: loading placeholders, then an error with «Спробувати ще раз» and the code", async () => {
+  it("ACC-05@poc «Стани інтерфейсу»: loading placeholders, then an error with «Спробувати ще раз» and the code", async () => {
     let fail = true;
     const api = fakeApi({
       "GET /v1/profile": () => (fail ? problem(500, "INTERNAL") : ok(PROFILE)),
@@ -176,7 +176,7 @@ describe("GRID-05@PoC S-186 «Налаштування»", () => {
     await screen.findByText(PROFILE.name);
   });
 
-  it("ACC-05@PoC «Стани інтерфейсу»: an ended session offers «Увійти» instead of a retry", async () => {
+  it("ACC-05@poc «Стани інтерфейсу»: an ended session offers «Увійти» instead of a retry", async () => {
     const api = fakeApi({ "GET /v1/profile": problem(401, "SESSION_ENDED") });
     renderAt("#/settings/profile", api.client);
     const alert = await screen.findByRole("alert");
@@ -185,8 +185,8 @@ describe("GRID-05@PoC S-186 «Налаштування»", () => {
   });
 });
 
-describe("ACC-05@PoC S-187 «Профіль»", () => {
-  it("ACC-05@PoC FR 1, AC6: initials, the name, the email read-only, «Змінити пароль» and «Зберегти»; no photo, phone or «Змінити email»", async () => {
+describe("ACC-05@poc S-187 «Профіль»", () => {
+  it("ACC-05@poc FR 1, AC6: initials, the name, the email read-only, «Змінити пароль» and «Зберегти»; no photo, phone or «Змінити email»", async () => {
     await openProfile();
     expect(h1()).toBe("Профіль");
     const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });
@@ -204,7 +204,7 @@ describe("ACC-05@PoC S-187 «Профіль»", () => {
     expect(screen.queryByText(/Телефон/)).toBeNull();
   });
 
-  it("ACC-05@PoC AC1: «Зберегти» sends only the name and says «Профіль збережено»", async () => {
+  it("ACC-05@poc AC1: «Зберегти» sends only the name and says «Профіль збережено»", async () => {
     const { calls } = await openProfile({
       "PATCH /v1/profile": (c) => ok({ ...PROFILE, ...(c.body as object) }),
     });
@@ -221,7 +221,7 @@ describe("ACC-05@PoC S-187 «Профіль»", () => {
     expect(document.querySelector(".profile-initials")?.textContent).toBe("ОП");
   });
 
-  it("ACC-05@PoC AC1, FR 2: another tab shows the new name as soon as it gets the focus back", async () => {
+  it("ACC-05@poc AC1, FR 2: another tab shows the new name as soon as it gets the focus back", async () => {
     let name = PROFILE.name;
     await openProfile({ "GET /v1/profile": () => ok({ ...PROFILE, name }) });
     name = "Олена Петренко";
@@ -241,7 +241,7 @@ describe("ACC-05@PoC S-187 «Профіль»", () => {
     expect(screen.getByRole("textbox", { name: /^Ім’я/ })).toHaveProperty("value", "Моє");
   });
 
-  it("ACC-05@PoC «Стани інтерфейсу»: a failed save says «Не вдалося зберегти. Спробуйте ще раз» and keeps the typed name", async () => {
+  it("ACC-05@poc «Стани інтерфейсу»: a failed save says «Не вдалося зберегти. Спробуйте ще раз» and keeps the typed name", async () => {
     await openProfile({ "PATCH /v1/profile": "network" });
     fireEvent.change(screen.getByRole("textbox", { name: /^Ім’я/ }), { target: { value: "Олена Петренко" } });
     fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
@@ -249,7 +249,7 @@ describe("ACC-05@PoC S-187 «Профіль»", () => {
     expect(screen.getByRole("textbox", { name: /^Ім’я/ })).toHaveProperty("value", "Олена Петренко");
   });
 
-  it("ACC-05@PoC FR 1: an empty name is explained in the field and not sent", async () => {
+  it("ACC-05@poc FR 1: an empty name is explained in the field and not sent", async () => {
     const { calls } = await openProfile();
     fireEvent.change(screen.getByRole("textbox", { name: /^Ім’я/ }), { target: { value: "  " } });
     fireEvent.click(screen.getByRole("button", { name: "Зберегти" }));
@@ -259,8 +259,8 @@ describe("ACC-05@PoC S-187 «Профіль»", () => {
   });
 });
 
-describe("ACC-05@PoC FR 5 password change with the current password in one dialog (CMP-21)", () => {
-  it("ACC-05@PoC FR 1, FR 5 (Е-4, № 55): «Пароль» is a «назва — значення» row — dots and a pencil at the end that opens the one dialog; no separate «Змінити пароль» button or section title", async () => {
+describe("ACC-05@poc FR 5 password change with the current password in one dialog (CMP-21)", () => {
+  it("ACC-05@poc FR 1, FR 5 (Е-4, № 55): «Пароль» is a «назва — значення» row — dots and a pencil at the end that opens the one dialog; no separate «Змінити пароль» button or section title", async () => {
     await openProfile();
     const row = screen.getByText("Пароль", { selector: ".value-row-label" }).closest(".value-row")!;
     expect(row.querySelector(".value-row-value")!.textContent).toBe("••••••••••••••");
@@ -271,7 +271,7 @@ describe("ACC-05@PoC FR 5 password change with the current password in one dialo
     expect(dialog()).toBeTruthy();
   });
 
-  it("ACC-05@PoC AC5: a new password shorter than 12 characters is refused with an explanation; nothing is sent", async () => {
+  it("ACC-05@poc AC5: a new password shorter than 12 characters is refused with an explanation; nothing is sent", async () => {
     const { calls } = await openProfile();
     await startPasswordChange("short-pass");
     save();
@@ -279,7 +279,7 @@ describe("ACC-05@PoC FR 5 password change with the current password in one dialo
     expect(calls.filter((c) => c.method === "POST")).toEqual([]);
   });
 
-  it("ACC-05@PoC FR 5, NFR-01@PoC AC7: one dialog asks the current password first, then the new one, no repeat; one request carries both, with no step-up", async () => {
+  it("ACC-05@poc FR 5, NFR-01@poc AC7: one dialog asks the current password first, then the new one, no repeat; one request carries both, with no step-up", async () => {
     const { calls } = await openProfile({ "POST /v1/profile/password": ok({ status: "password-changed" }) });
     await startPasswordChange();
     const d = dialog();
@@ -304,7 +304,7 @@ describe("ACC-05@PoC FR 5 password change with the current password in one dialo
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Змінити пароль" }));
   });
 
-  it("NFR-01@PoC AC7: focus is already on «Змінити пароль» in the commit that shows «Пароль змінено», not in a later effect", async () => {
+  it("NFR-01@poc AC7: focus is already on «Змінити пароль» in the commit that shows «Пароль змінено», not in a later effect", async () => {
     await openProfile({ "POST /v1/profile/password": ok({ status: "password-changed" }) });
     await startPasswordChange();
     // A MutationObserver callback runs right after the commit that adds the status, before any passive effect.
@@ -321,7 +321,7 @@ describe("ACC-05@PoC FR 5 password change with the current password in one dialo
     expect(await focusWhenShown).toBe(screen.getByRole("button", { name: "Змінити пароль" }));
   });
 
-  it("CMP-21@PoC AC26, ACC-05@PoC FR 5: a wrong current password shows only «Пароль неправильний» under the field; the field is cleared and focused, announced without hints, the new password stays", async () => {
+  it("CMP-21@poc AC26, ACC-05@poc FR 5: a wrong current password shows only «Пароль неправильний» under the field; the field is cleared and focused, announced without hints, the new password stays", async () => {
     const { calls } = await openProfile({
       "POST /v1/profile/password": problem(403, "STEP_UP_PASSWORD_INVALID"),
     });
@@ -343,7 +343,7 @@ describe("ACC-05@PoC FR 5 password change with the current password in one dialo
     expect(callsTo(calls, "/v1/profile/password")).toHaveLength(1);
   });
 
-  it("ACC-05@PoC business rule: at the lockout the dialog says «Вхід тимчасово заблоковано. Спробуйте через N хв», keeps no field and offers only «Закрити»", async () => {
+  it("ACC-05@poc business rule: at the lockout the dialog says «Вхід тимчасово заблоковано. Спробуйте через N хв», keeps no field and offers only «Закрити»", async () => {
     await openProfile({
       "POST /v1/profile/password": problem(429, "SIGN_IN_LOCKED", { "Retry-After": "840" }),
     });
@@ -358,7 +358,7 @@ describe("ACC-05@PoC FR 5 password change with the current password in one dialo
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("ACC-05@PoC AC5: Escape, «Скасувати» and «Закрити» close the dialog without a request and drop both passwords; the focus returns to «Змінити пароль»", async () => {
+  it("ACC-05@poc AC5: Escape, «Скасувати» and «Закрити» close the dialog without a request and drop both passwords; the focus returns to «Змінити пароль»", async () => {
     const { calls } = await openProfile();
     for (const close of [
       () => fireEvent(dialog(), new Event("cancel", { cancelable: true })),
@@ -380,7 +380,7 @@ describe("ACC-05@PoC FR 5 password change with the current password in one dialo
     expect(calls.filter((c) => c.method === "POST")).toEqual([]);
   });
 
-  it("ACC-05@PoC AC5: an empty current password is explained and not sent; after a network error the current password is cleared and not kept", async () => {
+  it("ACC-05@poc AC5: an empty current password is explained and not sent; after a network error the current password is cleared and not kept", async () => {
     const { calls } = await openProfile({ "POST /v1/profile/password": "network" });
     await startPasswordChange();
     fireEvent.click(within(dialog()).getByRole("button", { name: "Змінити пароль" }));

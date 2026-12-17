@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
 import { answerSpace, expect, h1, test } from "./fixtures.ts";
 
-/** NFR-07@PoC: the desktop layout at a window 1280 px wide (П-25), in Chromium and WebKit. */
-test.describe("NFR-07@PoC: desktop layout at 1280 px", () => {
-  test("NFR-07@PoC AC1, FR 2: the 212 px sidebar with labels is on the left", async ({ page }) => {
+/** NFR-07@poc: the desktop layout at a window 1280 px wide (П-25), in Chromium and WebKit. */
+test.describe("NFR-07@poc: desktop layout at 1280 px", () => {
+  test("NFR-07@poc AC1, FR 2: the 212 px sidebar with labels is on the left", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveURL(/#\/planning\/budget$/);
     await expect(h1(page)).toHaveText("Бюджет");
@@ -14,7 +14,7 @@ test.describe("NFR-07@PoC: desktop layout at 1280 px", () => {
     const box = (await nav.boundingBox())!;
     expect(box.x).toBe(0);
     expect(box.width).toBe(212);
-    // Labelled items: the group labels (UX-09@PoC) are text, the pages show their text, not just icons.
+    // Labelled items: the group labels (UX-09@poc) are text, the pages show their text, not just icons.
     for (const label of ["Гроші", "Планування"])
       await expect(nav.getByText(label, { exact: true }).first()).toBeVisible();
     for (const label of ["Бюджет", "Цілі", "Регулярні платежі", "Борги"])
@@ -24,7 +24,7 @@ test.describe("NFR-07@PoC: desktop layout at 1280 px", () => {
     expect(main.x).toBeGreaterThanOrEqual(212);
   });
 
-  test("NFR-07@PoC FR 3: grid gutters 24 px, content at most 1200 px wide, no horizontal scroll", async ({
+  test("NFR-07@poc FR 3: grid gutters 24 px, content at most 1200 px wide, no horizontal scroll", async ({
     page,
   }) => {
     await page.goto("/#/planning/budget");
@@ -55,7 +55,7 @@ test.describe("NFR-07@PoC: desktop layout at 1280 px", () => {
   });
 
   for (const path of ["/login", "/signup", "/password/reset", "/not-me"])
-    test(`GRID-06@PoC AC2: ${path} — the card takes the 6 middle columns, 3 empty on each side`, async ({
+    test(`GRID-06@poc AC2: ${path} — the card takes the 6 middle columns, 3 empty on each side`, async ({
       page,
     }) => {
       await page.goto(`/#${path}`);
@@ -69,7 +69,7 @@ test.describe("NFR-07@PoC: desktop layout at 1280 px", () => {
       await expect(page.getByRole("navigation")).toHaveCount(0);
     });
 
-  test("GRID-05@PoC AC1: «Налаштування» — the header, then navigation 3 columns and the form 9", async ({
+  test("GRID-05@poc AC1: «Налаштування» — the header, then navigation 3 columns and the form 9", async ({
     page,
   }) => {
     await page.route("**/v1/profile", (route) =>
@@ -127,7 +127,7 @@ test.describe("NFR-07@PoC: desktop layout at 1280 px", () => {
   };
   const span = (width: number, n: number) => ((width - 11 * 24) / 12) * n + (n - 1) * 24;
 
-  test("GRID-04@PoC AC1, FR 1: «Бюджет» — three blocks of 4 columns and one height, the categories on 12", async ({
+  test("GRID-04@poc AC1, FR 1: «Бюджет» — three blocks of 4 columns and one height, the categories on 12", async ({
     page,
   }) => {
     const { width, regions, overflow } = await planning(page, "/planning/budget", "Бюджет");
@@ -142,7 +142,7 @@ test.describe("NFR-07@PoC: desktop layout at 1280 px", () => {
     expect(overflow).toBe(0);
   });
 
-  test("GRID-04@PoC AC1, FR 3: «Цілі» — the list on 4 columns, the detail on 8", async ({ page }) => {
+  test("GRID-04@poc AC1, FR 3: «Цілі» — the list on 4 columns, the detail on 8", async ({ page }) => {
     // The request never answers: the page shows its skeleton, which repeats the loaded grid (Е-5 rule 5); without a
     // goal the loaded page has no grid at all (one empty state on the whole width).
     await page.route("**/v1/goals*", () => undefined);

@@ -9,7 +9,7 @@ import {
 } from "./index.ts";
 
 /**
- * Security review of PR #759 (BUD-21@PoC b, wave 2 row 234): the guards of `planLabels` no test of the PR holds —
+ * Security review of PR #759 (BUD-21@poc b, wave 2 row 234): the guards of `planLabels` no test of the PR holds —
  * a category out of use (merged away) is never a label's category. Every label is synthetic.
  */
 const groups: PlanGroup[] = SYSTEM_TREE.map((g) => ({

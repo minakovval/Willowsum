@@ -13,8 +13,8 @@ const ID: Record<Exclude<CategorySource, "none">, string> = {
 // BUD-01@main-flows FR 4: «з файлу» stands right after «вручну» (G6).
 const SOURCES = ["manual", "file", "rule", "merchant", "bank", "dictionary"] as const;
 
-describe("FIN-03@PoC categorization priority: manual, the user's rule, the merchant's last manual category, the provider's category, the dictionary", () => {
-  it("FIN-03@PoC categorization priority: for every adjacent pair that both have a category the higher source wins, in both orders of writing", () => {
+describe("FIN-03@poc categorization priority: manual, the user's rule, the merchant's last manual category, the provider's category, the dictionary", () => {
+  it("FIN-03@poc categorization priority: for every adjacent pair that both have a category the higher source wins, in both orders of writing", () => {
     expect(CATEGORY_SOURCES).toEqual([...SOURCES, "none"]);
     SOURCES.slice(0, -1).forEach((higher, i) => {
       const lower = SOURCES[i + 1]!;
@@ -25,7 +25,7 @@ describe("FIN-03@PoC categorization priority: manual, the user's rule, the merch
     });
   });
 
-  it("FIN-03@PoC categorization priority: a proposal replaces only a lower source — for every adjacent pair, the higher replaces the lower and never the reverse; nothing replaces a manual or a file category (G6)", () => {
+  it("FIN-03@poc categorization priority: a proposal replaces only a lower source — for every adjacent pair, the higher replaces the lower and never the reverse; nothing replaces a manual or a file category (G6)", () => {
     SOURCES.slice(1).forEach((source, i) => {
       const higher = SOURCES[i]!;
       const current = { categoryId: ID[source], source } as const;

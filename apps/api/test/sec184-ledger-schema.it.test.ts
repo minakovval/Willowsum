@@ -4,7 +4,7 @@ import { ledgerFreeTextProblems } from "../src/platform/db/schema-rules.ts";
 import { createRealModulesDatabase, migrateRealModules } from "./real-modules.ts";
 
 /**
- * Security review of #184 (ARC-11@PoC criterion «Тексти, описи або назви мерчантів у таблицях журналу» = 0, issue
+ * Security review of #184 (ARC-11@poc criterion «Тексти, описи або назви мерчантів у таблицях журналу» = 0, issue
  * #128): the CI rule must refuse every way to add free text to the ledger schema, not only the type names it lists.
  */
 

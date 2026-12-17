@@ -20,8 +20,8 @@ function problem(fn: () => unknown): ApiProblem {
   throw new Error("no problem thrown");
 }
 
-describe("FIN-03@PoC FR 22 «Категорії»: the category filters of the list «Транзакції»", () => {
-  it("FIN-03@PoC FR 22: `category.eq` and `category.in` are taken out of the whitelisted filters, each as its own set", () => {
+describe("FIN-03@poc FR 22 «Категорії»: the category filters of the list «Транзакції»", () => {
+  it("FIN-03@poc FR 22: `category.eq` and `category.in` are taken out of the whitelisted filters, each as its own set", () => {
     const taken = takeCategoryFilters([
       `accountId.eq:${A}`,
       `category.eq:${A}`,
@@ -33,7 +33,7 @@ describe("FIN-03@PoC FR 22 «Категорії»: the category filters of the l
     expect(taken.categories).toEqual([[A], [B, A]]);
   });
 
-  it("FIN-03@PoC FR 22 (security review of #714): a category filter repeated, or the same set in another order or case, is read once; repeated ids in one filter count once", () => {
+  it("FIN-03@poc FR 22 (security review of #714): a category filter repeated, or the same set in another order or case, is read once; repeated ids in one filter count once", () => {
     const taken = takeCategoryFilters([
       ...Array.from({ length: 30 }, () => `category.eq:${A}`),
       `category.in:${A},${B}`,
@@ -44,7 +44,7 @@ describe("FIN-03@PoC FR 22 «Категорії»: the category filters of the l
     expect(taken.categories).toEqual([[A], [B, A]]);
   });
 
-  it("FIN-03@PoC FR 22 (security review of #714): only the same set is read once — two different sets that share an id stay two filters, in any order", () => {
+  it("FIN-03@poc FR 22 (security review of #714): only the same set is read once — two different sets that share an id stay two filters, in any order", () => {
     // B sorts before A, so both sets below start with B: the dedupe must compare the whole set.
     expect(takeCategoryFilters([`category.in:${A},${B}`, `category.eq:${B}`]).categories).toEqual([
       [B, A],
@@ -57,7 +57,7 @@ describe("FIN-03@PoC FR 22 «Категорії»: the category filters of the l
     expect(takeCategoryFilters([`category.eq:${A}`, `category.eq:${B}`]).categories).toEqual([[A], [B]]);
   });
 
-  it("FIN-03@PoC FR 22 (security review of #714): the bound is the request's — two filters of 15 000 each are 422, each source is asked only for what is left", async () => {
+  it("FIN-03@poc FR 22 (security review of #714): the bound is the request's — two filters of 15 000 each are 422, each source is asked only for what is left", async () => {
     const asked: number[] = [];
     const port = {
       withCategories: async (_h: string, _ids: readonly string[], limit: number) => {
@@ -80,7 +80,7 @@ describe("FIN-03@PoC FR 22 «Категорії»: the category filters of the l
     expect(sent).toEqual([CATEGORY_FILTER_MAX + 1, CATEGORY_FILTER_MAX + 1 - 15_000]);
   });
 
-  it("FIN-03@PoC FR 22: a value that is not an id is invalid_value; another operator is unknown_filter; more than 50 values is 422", () => {
+  it("FIN-03@poc FR 22: a value that is not an id is invalid_value; another operator is unknown_filter; more than 50 values is 422", () => {
     expect(problem(() => takeCategoryFilters(["category.eq:Кава"])).code).toBe("VALIDATION_FAILED");
     expect(problem(() => takeCategoryFilters([`category.ne:${A}`])).code).toBe("VALIDATION_FAILED");
     expect(problem(() => takeCategoryFilters([`category.in:${A},`])).code).toBe("VALIDATION_FAILED");
@@ -88,14 +88,14 @@ describe("FIN-03@PoC FR 22 «Категорії»: the category filters of the l
     expect(problem(() => takeCategoryFilters([`category.in:${many}`])).code).toBe("LIMIT_REACHED");
   });
 
-  it("FIN-03@PoC FR 22: without category filters nothing is read and no condition is added; unwired, the filter is 500", async () => {
+  it("FIN-03@poc FR 22: without category filters nothing is read and no condition is added; unwired, the filter is 500", async () => {
     expect(await ownCategoryTransactions(null, A, [])).toEqual([]);
     const q = { query: () => Promise.reject(new Error("no query expected")) } as never;
     expect(await categoryCondition(q, A, [], [])).toBeNull();
     await expect(ownCategoryTransactions(null, A, [[B]])).rejects.toMatchObject({ code: "INTERNAL" });
   });
 
-  it("FIN-03@PoC FR 22: the condition numbers its placeholders from the list's next one — own ids unsplit, part ids split", async () => {
+  it("FIN-03@poc FR 22: the condition numbers its placeholders from the list's next one — own ids unsplit, part ids split", async () => {
     const q = { query: async () => ({ rows: [{ id: B }] }) } as never;
     const condition = await categoryCondition(q, A, [[A]], [[A]]);
     const built = condition!(4);

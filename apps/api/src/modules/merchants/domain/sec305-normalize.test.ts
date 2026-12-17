@@ -7,7 +7,7 @@ import { MERCHANT_NAME_MAX, normalizeDescription } from "./index.ts";
  * a user types a counterparty of up to 200 characters), and every description of a space is normalised on each
  * GET /v1/merchants in the API process. Normalising one must take bounded time and give a row the schema accepts.
  */
-describe("BUD-14@PoC FR 1: normalising an untrusted bank description stays bounded", () => {
+describe("BUD-14@poc FR 1: normalising an untrusted bank description stays bounded", () => {
   // On e038a3d this one takes ~2 s; the 200-character ones never finish (the API process hangs).
   const crafted: [string, string][] = [
     ["1234 + 34 stars + a", `1234${"*".repeat(34)}a`],
@@ -96,7 +96,7 @@ describe("BUD-14@PoC FR 1: normalising an untrusted bank description stays bound
   };
 
   it.each(crafted)(
-    "BUD-14@PoC FR 1: a crafted description «%s» of 200 characters is normalised within 50x of a benign one, and before the deadline",
+    "BUD-14@poc FR 1: a crafted description «%s» of 200 characters is normalised within 50x of a benign one, and before the deadline",
     async (_label, description) => {
       expect(description.length).toBeLessThanOrEqual(200);
       expect(benign.length).toBe(200);
@@ -110,14 +110,14 @@ describe("BUD-14@PoC FR 1: normalising an untrusted bank description stays bound
     DEADLINE_MS + 5000,
   );
 
-  it("BUD-14@PoC FR 1: card masks are still dropped after the fix", () => {
+  it("BUD-14@poc FR 1: card masks are still dropped after the fix", () => {
     expect(normalizeDescription("OKKO **1234")?.name).toBe("Okko");
     expect(normalizeDescription("XXXX4321 NOVA POSHTA")?.name).toBe("Nova Poshta");
     expect(normalizeDescription("444111******1234 ROZETKA")?.name).toBe("Rozetka");
     expect(normalizeDescription("SYNTH SHOP XX-XX-1234")?.name).toBe("Synth Shop");
   });
 
-  it("BUD-14@PoC FR 1: any description of up to 200 characters gives a name and a key the schema accepts", () => {
+  it("BUD-14@poc FR 1: any description of up to 200 characters gives a name and a key the schema accepts", () => {
     let seed = 305;
     const next = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
     const alphabet = [

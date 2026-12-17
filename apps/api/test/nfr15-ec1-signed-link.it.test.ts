@@ -29,10 +29,10 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * NFR-15@PoC EC1 (wave 3 row 26) through the real API on a real PostgreSQL, with real sessions: a signed link to a
+ * NFR-15@poc EC1 (wave 3 row 26) through the real API on a real PostgreSQL, with real sessions: a signed link to a
  * stored file, issued before an access change (here the PoC's one: a password reset, which ends every session of the
  * account, NFR-15 FR 3), keeps opening until the end of its own 15 minutes and not a moment longer; erasing the
- * space (NFR-12@PoC FR 3) still makes it «not found» inside its 15 minutes. The link is never a credential on its own:
+ * space (NFR-12@poc FR 3) still makes it «not found» inside its 15 minutes. The link is never a credential on its own:
  * a session of the space is still needed to open it. One clock for identity, the file store and the batches; no
  * sleeps. Every address, name, password and file is synthetic.
  */
@@ -212,8 +212,8 @@ afterAll(async () => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
-describe("NFR-15@PoC EC1: a signed link issued before an access change lives its own 15 minutes", () => {
-  it("NFR-15@PoC EC1: after a password reset ends every session the link still opens for a new session of the space until its expiry, not after it; erasing the space (NFR-12) ends it early", async () => {
+describe("NFR-15@poc EC1: a signed link issued before an access change lives its own 15 minutes", () => {
+  it("NFR-15@poc EC1: after a password reset ends every session the link still opens for a new session of the space until its expiry, not after it; erasing the space (NFR-12) ends it early", async () => {
     const person = await confirmed();
     const before = await signIn(person.email, PASSWORD);
     const householdId = await spaceOf(person.accountId);
@@ -244,7 +244,7 @@ describe("NFR-15@PoC EC1: a signed link issued before an access change lives its
     expect(leakText(expired.body)).not.toContain(issued.token);
     expect(leakText(expired.body)).not.toContain(file.fileId);
 
-    // NFR-12@PoC FR 3: a fresh link of the space stops opening when the space is erased, inside its 15 minutes.
+    // NFR-12@poc FR 3: a fresh link of the space stops opening when the space is erased, inside its 15 minutes.
     const fresh = await link(after, file);
     expect((await open(after, fresh.token)).statusCode).toBe(200);
     t += MINUTE;

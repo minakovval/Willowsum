@@ -1,4 +1,4 @@
-// `pnpm local:week` (CICD-04@PoC, wave-4 row 7, plan line 195 в): the owner's weekly note «що не спрацювало».
+// `pnpm local:week` (CICD-04@poc, wave-4 row 7, plan line 195 в): the owner's weekly note «що не спрацювало».
 // Local files only; no Docker, no database, no network. Names, addresses and numbers here are synthetic.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -33,7 +33,7 @@ const run = (args, dir, input = '') =>
     input,
   });
 
-test('CICD-04@PoC (plan 195 в): one command for the owner: `pnpm local:week` is wired and `pnpm local:dev` reminds of it', () => {
+test('CICD-04@poc (plan 195 в): one command for the owner: `pnpm local:week` is wired and `pnpm local:dev` reminds of it', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   assert.equal(pkg.scripts['local:week'], 'node tools/local-env/index.mjs week');
   assert.equal(pkg.scripts['local:dev'], 'node tools/local-env/index.mjs dev');
@@ -42,14 +42,14 @@ test('CICD-04@PoC (plan 195 в): one command for the owner: `pnpm local:week` is
   assert.match(fs.readFileSync(path.join(root, 'infra/local/README.md'), 'utf8'), /pnpm local:week/);
 });
 
-test('CICD-04@PoC (plan 195 в): the week is the ISO week, also across the new year', () => {
+test('CICD-04@poc (plan 195 в): the week is the ISO week, also across the new year', () => {
   assert.equal(isoWeek(new Date(2026, 11, 4)), '2026-W49');
   assert.equal(isoWeek(new Date(2026, 11, 31)), '2026-W53');
   assert.equal(isoWeek(new Date(2027, 0, 3)), '2026-W53');
   assert.equal(isoWeek(new Date(2027, 0, 4)), '2027-W01');
 });
 
-test('CICD-04@PoC (plan 195 в): arguments: none, --none, --text <t>; anything else is an error', () => {
+test('CICD-04@poc (plan 195 в): arguments: none, --none, --text <t>; anything else is an error', () => {
   assert.deepEqual(parseWeekArgs([]), { mode: 'ask' });
   assert.deepEqual(parseWeekArgs(['--none']), { mode: 'none' });
   assert.deepEqual(parseWeekArgs(['--text', ' broke ']), { mode: 'text', text: 'broke' });
@@ -58,7 +58,7 @@ test('CICD-04@PoC (plan 195 в): arguments: none, --none, --text <t>; anything e
   assert.match(parseWeekArgs(['x']).error, /usage: pnpm local:week/);
 });
 
-test('CICD-04@PoC (plan 195 в): a note with an email, a long number or an IBAN is refused, and the message never repeats it', () => {
+test('CICD-04@poc (plan 195 в): a note with an email, a long number or an IBAN is refused, and the message never repeats it', () => {
   for (const text of ['mail to anna@example.test failed', 'card 4111 1111 1111 1111 declined', 'iban UA213223130000026007233566001 not found']) {
     const problem = noteProblem(text);
     assert.match(problem, /looks like it contains/);
@@ -70,7 +70,7 @@ test('CICD-04@PoC (plan 195 в): a note with an email, a long number or an IBAN 
   assert.match(noteProblem('x'.repeat(MAX_NOTE_CHARS + 1)), /longer than/);
 });
 
-test('CICD-04@PoC (plan 195 в): a note is appended to the file of its week, folder 0700, file 0600', () => {
+test('CICD-04@poc (plan 195 в): a note is appended to the file of its week, folder 0700, file 0600', () => {
   const dir = path.join(tmp(), 'weekly');
   const now = new Date(2026, 11, 4);
   const first = saveNote({ dir, now, text: 'The import button did nothing' });
@@ -87,7 +87,7 @@ test('CICD-04@PoC (plan 195 в): a note is appended to the file of its week, fol
   assert.ok(!savedMessage(first, (p) => p).includes('import button'));
 });
 
-test('CICD-04@PoC (plan 195 в): the reminder shows only while this week has no note', () => {
+test('CICD-04@poc (plan 195 в): the reminder shows only while this week has no note', () => {
   const dir = path.join(tmp(), 'weekly');
   const now = new Date(2026, 11, 4);
   assert.match(weeklyReminder({ dir, now }), /2026-W49: none yet.*pnpm local:week/);
@@ -98,13 +98,13 @@ test('CICD-04@PoC (plan 195 в): the reminder shows only while this week has no 
   assert.equal(weeklyDir('/x', { [WEEKLY_DIR_ENV]: '/y' }), '/y');
 });
 
-test('CICD-04@PoC (plan 195 в): typed lines end at an empty line or the end of input', async () => {
+test('CICD-04@poc (plan 195 в): typed lines end at an empty line or the end of input', async () => {
   assert.equal(await readNote(Readable.from(['\n', 'one', 'two', '', 'three'])), 'one\ntwo');
   assert.equal(await readNote(Readable.from(['only'])), 'only');
   assert.equal(await readNote(Readable.from([])), '');
 });
 
-test('CICD-04@PoC (plan 195 в): the command saves --text and --none and exits 0', () => {
+test('CICD-04@poc (plan 195 в): the command saves --text and --none and exits 0', () => {
   const dir = path.join(tmp(), 'weekly');
   const a = run(['--text', 'The goal page stayed empty'], dir);
   assert.equal(a.status, 0, a.stderr);
@@ -116,7 +116,7 @@ test('CICD-04@PoC (plan 195 в): the command saves --text and --none and exits 0
   assert.ok(body.includes('The goal page stayed empty') && body.includes(NONE_TEXT));
 });
 
-test('CICD-04@PoC (plan 195 в): a failing command exits 1, says what failed and saves nothing', () => {
+test('CICD-04@poc (plan 195 в): a failing command exits 1, says what failed and saves nothing', () => {
   const dir = path.join(tmp(), 'weekly');
   const cases = [
     [['--text', 'write to anna@example.test'], /looks like it contains an email address/],
@@ -133,7 +133,7 @@ test('CICD-04@PoC (plan 195 в): a failing command exits 1, says what failed and
   assert.equal(fs.existsSync(dir), false);
 });
 
-test('CICD-04@PoC (plan 195 в): when the file cannot be written the command exits 1 with the reason (catch of the save)', () => {
+test('CICD-04@poc (plan 195 в): when the file cannot be written the command exits 1 with the reason (catch of the save)', () => {
   const base = tmp();
   const blocker = path.join(base, 'file');
   fs.writeFileSync(blocker, 'x');
@@ -143,7 +143,7 @@ test('CICD-04@PoC (plan 195 в): when the file cannot be written the command exi
   assert.equal(res.stdout, '');
 });
 
-test('CICD-04@PoC (plan 195 в): an existing wider folder and file are narrowed to 0700 / 0600', () => {
+test('CICD-04@poc (plan 195 в): an existing wider folder and file are narrowed to 0700 / 0600', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-week-'));
   fs.chmodSync(dir, 0o755);
   const now = new Date(2026, 11, 4);
@@ -155,7 +155,7 @@ test('CICD-04@PoC (plan 195 в): an existing wider folder and file are narrowed 
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
 });
 
-test('CICD-04@PoC (plan 195 в): a week file that is a symlink is not followed', () => {
+test('CICD-04@poc (plan 195 в): a week file that is a symlink is not followed', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-week-'));
   const target = path.join(dir, 'elsewhere.txt');
   fs.writeFileSync(target, '');

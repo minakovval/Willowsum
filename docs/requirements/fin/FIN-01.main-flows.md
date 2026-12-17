@@ -4,8 +4,8 @@
 **Реліз:** main-flows · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: FIN-01@PoC
-- Залежить від: ACC-08@PoC, FIN-04@PoC, VAL-04@PoC, VAL-05@PoC
+- Розширює: FIN-01@poc
+- Залежить від: ACC-08@poc, FIN-04@poc, VAL-04@poc, VAL-05@poc
 - Дизайн: Accounts, UnfinishedUndo
 - Спільні правила: П-5, П-6, П-8, П-10, П-18, П-24
 - Сценарії: —

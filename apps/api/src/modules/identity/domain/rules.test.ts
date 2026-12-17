@@ -88,7 +88,7 @@ describe("NFR-01 FR 9: a session ends after 15 min idle or 12 h in all", () => {
   });
 });
 
-describe("ACC-04@PoC FR 1: fixed 15 min idle timeout and 12 h absolute end, the reason told to the browser", () => {
+describe("ACC-04@poc FR 1: fixed 15 min idle timeout and 12 h absolute end, the reason told to the browser", () => {
   it("lapse: none within both bounds; idle at exactly 15 min; expired at 12 h (it wins over idle)", () => {
     const s = { expiresAt: T + 12 * 60 * MIN, lastSeenAt: T };
     expect(sessionLapse(s, T + SESSION_IDLE_MS - 1)).toBeNull();
@@ -109,7 +109,7 @@ describe("ACC-04@PoC FR 1: fixed 15 min idle timeout and 12 h absolute end, the 
   });
 });
 
-describe("NFR-01@PoC FR 11: a replaced refresh token works for 30 s, then its return is a reuse", () => {
+describe("NFR-01@poc FR 11: a replaced refresh token works for 30 s, then its return is a reuse", () => {
   it("current, grace below 30 s, reuse from 30 s", () => {
     expect(ROTATION_GRACE_MS).toBe(30_000);
     expect(tokenStanding(null, T)).toBe("current");

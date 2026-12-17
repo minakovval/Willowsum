@@ -11,7 +11,7 @@ import { CHILDREN, resolveRoute, SECTIONS } from "./routing/routes.ts";
 import { resetNavigationSession } from "./routing/session.ts";
 
 /**
- * DS-01@PoC page-level items on the real app shell: the keyboard shortcuts (AC5, AC6), no «Скоро буде» stubs (FR 8),
+ * DS-01@poc page-level items on the real app shell: the keyboard shortcuts (AC5, AC6), no «Скоро буде» stubs (FR 8),
  * named page actions (FR 19). The components behind the other items are tested in `packages/ui/src/ds01-*.test.tsx`
  * and `packages/ui/src/status/ds01-items.test.tsx`. Today is the jsdom clock; nothing here depends on the date.
  */
@@ -44,8 +44,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("DS-01@PoC AC5, AC6: single-key shortcuts", () => {
-  it("DS-01@PoC AC5: with the focus outside a field, «G» then «T» opens «Транзакції»", () => {
+describe("DS-01@poc AC5, AC6: single-key shortcuts", () => {
+  it("DS-01@poc AC5: with the focus outside a field, «G» then «T» opens «Транзакції»", () => {
     render(<App />);
     press("KeyG", "g");
     press("KeyT", "t");
@@ -53,7 +53,7 @@ describe("DS-01@PoC AC5, AC6: single-key shortcuts", () => {
     expect(h1()).toBe("Транзакції");
   });
 
-  it("DS-01@PoC AC5: with the focus in a field the same keys are typed and nothing opens", () => {
+  it("DS-01@poc AC5: with the focus in a field the same keys are typed and nothing opens", () => {
     render(<App />);
     const field = document.createElement("input");
     document.body.appendChild(field);
@@ -65,7 +65,7 @@ describe("DS-01@PoC AC5, AC6: single-key shortcuts", () => {
     field.remove();
   });
 
-  it("DS-01@PoC AC5: with a window open the shortcuts do not act", () => {
+  it("DS-01@poc AC5: with a window open the shortcuts do not act", () => {
     render(<App />);
     const dialog = document.createElement("div");
     dialog.setAttribute("role", "dialog");
@@ -77,7 +77,7 @@ describe("DS-01@PoC AC5, AC6: single-key shortcuts", () => {
     dialog.remove();
   });
 
-  it("DS-01@PoC AC6: in the Ukrainian layout the physical keys «G» and «T» (characters «п» and «е») open «Транзакції»", () => {
+  it("DS-01@poc AC6: in the Ukrainian layout the physical keys «G» and «T» (characters «п» and «е») open «Транзакції»", () => {
     render(<App />);
     press("KeyG", "п");
     press("KeyT", "е");
@@ -86,8 +86,8 @@ describe("DS-01@PoC AC5, AC6: single-key shortcuts", () => {
   });
 });
 
-describe("DS-01@PoC FR 8: no stubs", () => {
-  it("DS-01@PoC FR 8: every link of the navigation opens a real page; there is no «Скоро буде» anywhere in the catalogues", () => {
+describe("DS-01@poc FR 8: no stubs", () => {
+  it("DS-01@poc FR 8: every link of the navigation opens a real page; there is no «Скоро буде» anywhere in the catalogues", () => {
     window.location.hash = "#/planning/budget";
     render(<App />);
     const hrefs = [...nav().querySelectorAll<HTMLAnchorElement>("a[href^='#/']")].map((a) =>
@@ -105,8 +105,8 @@ describe("DS-01@PoC FR 8: no stubs", () => {
   });
 });
 
-describe("DS-01@PoC FR 19: an action is named directly", () => {
-  it("DS-01@PoC FR 19: no page has a bare «+ Додати» button; the global «Додати» opens a menu of named items", () => {
+describe("DS-01@poc FR 19: an action is named directly", () => {
+  it("DS-01@poc FR 19: no page has a bare «+ Додати» button; the global «Додати» opens a menu of named items", () => {
     const plus = Object.entries(CATALOGUES.uk as Record<string, string>).filter(([, v]) =>
       /^\+\s*Додати$/.test(v),
     );
@@ -118,7 +118,7 @@ describe("DS-01@PoC FR 19: an action is named directly", () => {
   });
 });
 
-describe("DS-01@PoC AC1, AC2: one main action per area, one raised card per screen", () => {
+describe("DS-01@poc AC1, AC2: one main action per area, one raised card per screen", () => {
   it.each([
     "#/planning/budget",
     "#/planning/goals",
@@ -127,14 +127,14 @@ describe("DS-01@PoC AC1, AC2: one main action per area, one raised card per scre
     "#/money/transactions",
     "#/money/accounts",
     "#/settings",
-  ])("DS-01@PoC AC1: the page %s has at most one filled `brand` button in its area", async (hash) => {
+  ])("DS-01@poc AC1: the page %s has at most one filled `brand` button in its area", async (hash) => {
     renderAt(hash, fakeApi({}).client);
     await screen.findByRole("heading", { level: 1 });
     expect(document.querySelectorAll("main .ws-button-primary").length).toBeLessThanOrEqual(1);
     cleanup();
   });
 
-  it("DS-01@PoC AC2: the raised shadow is on one card class only (and the chosen segment), and no page of the app uses that class", () => {
+  it("DS-01@poc AC2: the raised shadow is on one card class only (and the chosen segment), and no page of the app uses that class", () => {
     const selectors = cssDeclarations(
       [
         readFileSync(resolve(here, "../../../packages/ui/src/styles/components.css"), "utf8"),
@@ -158,8 +158,8 @@ describe("DS-01@PoC AC1, AC2: one main action per area, one raised card per scre
   });
 });
 
-describe("DS-01@PoC AC12: an existing element is used, not a new one", () => {
-  it("DS-01@PoC AC12: every chart in time takes its period choice from the one `PeriodSwitch`; no screen builds its own «1М · 3М · 1Р · Усе»", () => {
+describe("DS-01@poc AC12: an existing element is used, not a new one", () => {
+  it("DS-01@poc AC12: every chart in time takes its period choice from the one `PeriodSwitch`; no screen builds its own «1М · 3М · 1Р · Усе»", () => {
     const sources = walk(here).filter((f) => /\.tsx$/.test(f) && !/\.test\./.test(f));
     const own = sources.filter((f) => /trend\.range\.(1m|3m|1y|all)/.test(readFileSync(f, "utf8")));
     expect(own).toEqual([]);

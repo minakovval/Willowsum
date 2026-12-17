@@ -28,7 +28,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * FIN-03@PoC FR 8, AC31; IMP-03@PoC FR 9, FR 21 (owner, 2026-11-26, decision 11; #722 A), through the real API on a real
+ * FIN-03@poc FR 8, AC31; IMP-03@poc FR 9, FR 21 (owner, 2026-11-26, decision 11; #722 A), through the real API on a real
  * PostgreSQL: the difference of a transfer between currencies against the official rate of the date is a loss (an
  * expense) or a gain (an income) of the budget in «Комісії банку», shown on the transfer (`currencyDifference`); the
  * journal keeps it on «Валютна різниця»; in one currency the fee is that expense. The budget's read
@@ -277,8 +277,8 @@ async function crossCurrency(credit: string) {
   return { space, eur, uah, out, into, transfer: res.json().transfer as { id: string } };
 }
 
-describe("FIN-03@PoC FR 8: the currency difference of a transfer is «Комісії банку» of the budget", () => {
-  it("FIN-03@PoC AC31: −100,00 EUR / +4 320,00 UAH at 43,50 — a loss of 30,00 UAH, an expense «Комісії банку» shown on the transfer; the sides are neither income nor expense", async () => {
+describe("FIN-03@poc FR 8: the currency difference of a transfer is «Комісії банку» of the budget", () => {
+  it("FIN-03@poc AC31: −100,00 EUR / +4 320,00 UAH at 43,50 — a loss of 30,00 UAH, an expense «Комісії банку» shown on the transfer; the sides are neither income nor expense", async () => {
     const { space, eur, uah, out, into, transfer } = await crossCurrency("4320.00");
     for (const id of [out.id, into.id])
       expect((await call(space, "GET", `/v1/transactions/${id}`)).json().transfer).toMatchObject({
@@ -301,12 +301,12 @@ describe("FIN-03@PoC FR 8: the currency difference of a transfer is «Коміс
     ]);
     // A budget without the credit's account counts none of it.
     expect(await budgetRead(space.householdId, [eur])).toEqual([]);
-    // IMP-03@PoC FR 9: the journal still posts the difference through «Валютна різниця», not «Зовнішні кошти».
+    // IMP-03@poc FR 9: the journal still posts the difference through «Валютна різниця», not «Зовнішні кошти».
     expect(await liveEntries(space.householdId)).toEqual([["fx-transfer", "2026-10-14"]]);
     expect(await externalFlow(space.householdId)).toEqual({});
   });
 
-  it("FIN-03@PoC AC31: +4 380,00 UAH for the same −100,00 EUR — a gain of 30,00 UAH, an income in the same «Комісії банку»", async () => {
+  it("FIN-03@poc AC31: +4 380,00 UAH for the same −100,00 EUR — a gain of 30,00 UAH, an income in the same «Комісії банку»", async () => {
     const { space, eur, uah, out, transfer } = await crossCurrency("4380.00");
     expect(
       (await call(space, "GET", `/v1/transactions/${out.id}`)).json().transfer.currencyDifference,
@@ -328,7 +328,7 @@ describe("FIN-03@PoC FR 8: the currency difference of a transfer is «Коміс
     ]);
   });
 
-  it("FIN-03@PoC FR 8: exactly at the official rate — no difference; removing the mark brings the two sides back, without it", async () => {
+  it("FIN-03@poc FR 8: exactly at the official rate — no difference; removing the mark brings the two sides back, without it", async () => {
     const { space, eur, uah, out, into } = await crossCurrency("4350.00");
     expect(
       (await call(space, "GET", `/v1/transactions/${into.id}`)).json().transfer.currencyDifference,
@@ -342,7 +342,7 @@ describe("FIN-03@PoC FR 8: the currency difference of a transfer is «Коміс
     ).toEqual([out.id, into.id].sort());
   });
 
-  it("FIN-03@PoC FR 8: in one currency the fee is that expense «Комісії банку», on the debit's account", async () => {
+  it("FIN-03@poc FR 8: in one currency the fee is that expense «Комісії банку», on the debit's account", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "1000.00");
     const b = await createAccount(space, "0.00");
@@ -367,7 +367,7 @@ describe("FIN-03@PoC FR 8: the currency difference of a transfer is «Коміс
     ]);
   });
 
-  it("FIN-03@PoC FR 8: another space reads none of the transfer — its budget read and the transaction (404)", async () => {
+  it("FIN-03@poc FR 8: another space reads none of the transfer — its budget read and the transaction (404)", async () => {
     const { eur, uah, out, transfer } = await crossCurrency("4320.00");
     const other = await newSpace();
     expect(await budgetRead(other.householdId, [eur, uah])).toEqual([]);
@@ -379,8 +379,8 @@ describe("FIN-03@PoC FR 8: the currency difference of a transfer is «Коміс
   });
 });
 
-describe("BUD-01@PoC FR 7: a found pair is only proposed — «Переказ» comes with the user's confirmation", () => {
-  it("BUD-01@PoC AC22: −300 € on a current account and +300 € on another a day later — proposed in «Пари», no «Переказ»; until confirmed both stay an expense and an income of the budget", async () => {
+describe("BUD-01@poc FR 7: a found pair is only proposed — «Переказ» comes with the user's confirmation", () => {
+  it("BUD-01@poc AC22: −300 € on a current account and +300 € on another a day later — proposed in «Пари», no «Переказ»; until confirmed both stay an expense and an income of the budget", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "1000.00");
     const b = await createAccount(space, "0.00");

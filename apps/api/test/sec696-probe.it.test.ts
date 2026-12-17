@@ -24,7 +24,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-02@PoC FR 4 (S-047 data) on a real PostgreSQL through the real API, the real parse worker and module
+ * IMP-02@poc FR 4 (S-047 data) on a real PostgreSQL through the real API, the real parse worker and module
  * transactions: an applied statement row keeps the bank's description (every description column and the notes
  * column, masked), the balance after it, the batch, file and row it came from, the original amount and currency, the
  * bank's rate, the value date and the reference — and «Транзакції» and the transaction show them, only in their own
@@ -228,8 +228,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-02@PoC FR 4 (#696 security probe): the bank's fields in the database and at the API's edge", () => {
-  it("IMP-02@PoC FR 4 (#696 security probe): the new checks refuse what the code never writes — a lone original amount, a zero rate, an empty or long reference, bank fields on a row of no file", async () => {
+describe("IMP-02@poc FR 4 (#696 security probe): the bank's fields in the database and at the API's edge", () => {
+  it("IMP-02@poc FR 4 (#696 security probe): the new checks refuse what the code never writes — a lone original amount, a zero rate, an empty or long reference, bank fields on a row of no file", async () => {
     const space = await newSpace("EUR");
     await applied(space, "bbva-marzo.csv", BBVA);
     const id = String((await listed(space))[0]!["id"]);
@@ -258,7 +258,7 @@ describe("IMP-02@PoC FR 4 (#696 security probe): the bank's fields in the databa
     );
   });
 
-  it("IMP-02@PoC FR 4 (#696 security probe): a scoped member gets neither the list nor the transaction; another space finds nothing by the bank's text", async () => {
+  it("IMP-02@poc FR 4 (#696 security probe): a scoped member gets neither the list nor the transaction; another space finds nothing by the bank's text", async () => {
     const owner = await newSpace("EUR");
     await applied(owner, "bbva-marzo.csv", BBVA);
     const id = String((await listed(owner))[0]!["id"]);

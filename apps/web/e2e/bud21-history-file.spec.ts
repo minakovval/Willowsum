@@ -3,7 +3,7 @@ import { World } from "./world.ts";
 import { csv } from "../../api/src/modules/file-storage/synthetic-files.ts";
 
 /**
- * BUD-21@PoC h) (wave 2, row 240), the path of the first acceptance criterion in a real browser: a history file with the columns «Дата», «Сума»,
+ * BUD-21@poc h) (wave 2, row 240), the path of the first acceptance criterion in a real browser: a history file with the columns «Дата», «Сума»,
  * «Опис», «Категорія», «Підкатегорія» and 600 rows, uploaded with the action of the page «Правила категорій», reaches the
  * step «Перевірка розпізнавання» without any answer of the person; the step shows the roles of all five columns and
  * «Прочитано рядків: 600». The real API, the real worker role and PostgreSQL; the file is synthetic. It is CSV, not
@@ -29,7 +29,7 @@ function historyFile(): Buffer {
   return csv(rows);
 }
 
-test("BUD-21@PoC h) e2e: a 600-row history file (CSV) goes through to the step «Перевірка розпізнавання» with no answers", async ({
+test("BUD-21@poc h) e2e: a 600-row history file (CSV) goes through to the step «Перевірка розпізнавання» with no answers", async ({
   browser,
 }) => {
   const world = await World.create(browser);

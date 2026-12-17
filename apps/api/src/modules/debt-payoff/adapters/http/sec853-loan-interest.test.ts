@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { debtSource, type DebtLoanInterest } from "./services.ts";
 
 /**
- * #853 security review (FIN-01@PoC FR 26, BUD-19@PoC FR 1, FR 7): «Борги» adds to each date's journal debt the interest
+ * #853 security review (FIN-01@poc FR 26, BUD-19@poc FR 1, FR 7): «Борги» adds to each date's journal debt the interest
  * carried at that same date — not today's at last month's end — and only for the space asked and the loan's own wallet.
  * Fake ports; synthetic data.
  */
@@ -29,8 +29,8 @@ const accounts = {
 const liabilities = { forAccount: async () => null };
 const ledger = { balanceAt: async () => eur("12000.00") } as never;
 
-describe("FIN-01@PoC FR 26, BUD-19@PoC FR 7: «Борги» takes each date's own carried interest", () => {
-  it("FIN-01@PoC FR 26, BUD-19@PoC FR 7: today 12 120,00 €, last month's end 12 090,00 €, the largest month end 12 120,00 €; the card gets none of the loan's interest", async () => {
+describe("FIN-01@poc FR 26, BUD-19@poc FR 7: «Борги» takes each date's own carried interest", () => {
+  it("FIN-01@poc FR 26, BUD-19@poc FR 7: today 12 120,00 €, last month's end 12 090,00 €, the largest month end 12 120,00 €; the card gets none of the loan's interest", async () => {
     const asked: string[] = [];
     const byDate: Record<string, string> = {
       [TODAY]: "120.00",

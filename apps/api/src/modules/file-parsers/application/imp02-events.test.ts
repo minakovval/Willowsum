@@ -9,8 +9,8 @@ const parse = (lines: readonly string[], statement: StatementOptions = {}) =>
 const operation = (event: StatementEvent) =>
   Object.fromEntries(Object.entries(event).filter(([key]) => key !== "row"));
 
-describe("IMP-02@PoC b): statement rows read into events with a main leg and a fee leg", () => {
-  it("IMP-02@PoC AC11: an operation with a bank fee of 1,50 EUR has a main leg and a separate fee leg", () => {
+describe("IMP-02@poc b): statement rows read into events with a main leg and a fee leg", () => {
+  it("IMP-02@poc AC11: an operation with a bank fee of 1,50 EUR has a main leg and a separate fee leg", () => {
     const { events } = parse([
       "Дата;Сума;Комісія;Валюта;Опис",
       "01.03.2026;-120,50;1,50;EUR;Кава",
@@ -22,7 +22,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     expect(events[1]!.fee).toBeNull();
   });
 
-  it("IMP-02@PoC FR 5: a fee printed negative is still the fee charged (a positive fee leg), debit and credit columns give the signed leg", () => {
+  it("IMP-02@poc FR 5: a fee printed negative is still the fee charged (a positive fee leg), debit and credit columns give the signed leg", () => {
     const { events } = parse(
       ["Дата;Дебет;Кредит;Комісія;Опис", "01.03.2026;120,50;;-2,00;Кава", "02.03.2026;;1 000,00;;Зарплата"],
       { account: { currencies: ["UAH"], multiCurrency: false } },
@@ -32,7 +32,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     expect(events.every((e) => e.currency === "UAH")).toBe(true);
   });
 
-  it("IMP-02@PoC FR 4: the original amount and currency, the rate, the value date and the bank's description as printed are kept", () => {
+  it("IMP-02@poc FR 4: the original amount and currency, the rate, the value date and the bank's description as printed are kept", () => {
     const { events } = parse([
       "Дата;Дата валютування;Сума;Валюта;Сума у валюті операції;Валюта операції;Курс;Опис",
       "01.03.2026;03.03.2026;-22,50;EUR;-1 000,00;UAH;0,0225;  GOOGLE *YouTube  g.co/help ",
@@ -52,7 +52,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     expect(events[1]!.rate).toBeNull();
   });
 
-  it("IMP-02@PoC AC5: 1 000 UAH at 0,0225 settled as 22,50 EUR is kept without a rate flag", () => {
+  it("IMP-02@poc AC5: 1 000 UAH at 0,0225 settled as 22,50 EUR is kept without a rate flag", () => {
     const { events } = parse([
       "Дата;Сума;Валюта;Сума у валюті операції;Валюта операції;Курс",
       "01.03.2026;-22,50;EUR;1 000,00;UAH;0,0225",
@@ -68,7 +68,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     expect(events[1]!.flags).toEqual([]);
   });
 
-  it("IMP-02@PoC AC6: 1 000 UAH at 0,0225 settled as 25,00 EUR is flagged «розбіжність курсу»", () => {
+  it("IMP-02@poc AC6: 1 000 UAH at 0,0225 settled as 25,00 EUR is flagged «розбіжність курсу»", () => {
     const { events } = parse([
       "Дата;Сума;Валюта;Сума у валюті операції;Валюта операції;Курс",
       "01.03.2026;-25,00;EUR;1 000,00;UAH;0,0225",
@@ -77,7 +77,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     expect(events[0]!.legs[0]!.amount).toBe("-25.00");
   });
 
-  it("IMP-02@PoC FR 12: a rate the other way round (settled × rate = original) is flagged as inverted", () => {
+  it("IMP-02@poc FR 12: a rate the other way round (settled × rate = original) is flagged as inverted", () => {
     const { events } = parse([
       "Дата;Сума;Валюта;Сума у валюті операції;Валюта операції;Курс",
       "01.03.2026;-22,50;EUR;1 000,00;UAH;44,4444",
@@ -85,7 +85,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     expect(events[0]!.flags).toEqual(["rate-inverted"]);
   });
 
-  it("IMP-02@PoC FR 12: the 0,5 % tolerance holds for large amounts", () => {
+  it("IMP-02@poc FR 12: the 0,5 % tolerance holds for large amounts", () => {
     const { events } = parse([
       "Дата;Сума;Валюта;Сума у валюті операції;Валюта операції;Курс",
       "01.03.2026;-1 002,00;EUR;44 444,44;UAH;0,0225",
@@ -94,7 +94,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     expect(events.map((e) => e.flags)).toEqual([[], ["rate-mismatch"]]);
   });
 
-  it("IMP-02@PoC AC4: a single-currency EUR account and a row in PLN — «валюта не належить рахунку»", () => {
+  it("IMP-02@poc AC4: a single-currency EUR account and a row in PLN — «валюта не належить рахунку»", () => {
     const { events } = parse(
       ["Дата;Сума;Валюта;Опис", "01.03.2026;-10,00;EUR;Кава", "02.03.2026;-20,00;PLN;Хліб"],
       { account: { currencies: ["EUR"], multiCurrency: false } },
@@ -109,7 +109,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     expect(multi.currencies).toEqual(["EUR", "PLN"]);
   });
 
-  it("IMP-02@PoC FR 3: a row in its account's own currency is accepted, and a file without a currency takes the account's", () => {
+  it("IMP-02@poc FR 3: a row in its account's own currency is accepted, and a file without a currency takes the account's", () => {
     const { events } = parse(["Дата;Сума;Опис", "01.03.2026;-10,00;Кава", "02.03.2026;-20,00;Хліб"], {
       account: { currencies: ["UAH"], multiCurrency: false },
     });
@@ -119,7 +119,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     ]);
   });
 
-  it("IMP-02@PoC AC2: one file with EUR, UAH and PLN and three files, one per currency, give the same normalised operations", () => {
+  it("IMP-02@poc AC2: one file with EUR, UAH and PLN and three files, one per currency, give the same normalised operations", () => {
     const rows = {
       EUR: ["01.03.2026;-10,00;Кава", "03.03.2026;100,00;Повернення"],
       UAH: ["01.03.2026;-1 200,00;АТБ", "02.03.2026;-50,00;Метро"],
@@ -146,12 +146,12 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     expect(one.currencies).toEqual(["EUR", "PLN", "UAH"]);
   });
 
-  it("IMP-02@PoC FR 8: the same bytes give the same events, byte for byte", () => {
+  it("IMP-02@poc FR 8: the same bytes give the same events, byte for byte", () => {
     const lines = ["Дата;Сума;Валюта;Опис", "01.03.2026;-10,00;EUR;Кава", "02.03.2026;-20,00;PLN;Хліб"];
     expect(JSON.stringify(parse(lines))).toBe(JSON.stringify(parse([...lines])));
   });
 
-  it("IMP-02@PoC AC7: a currency column with the code «980» reads as UAH", () => {
+  it("IMP-02@poc AC7: a currency column with the code «980» reads as UAH", () => {
     const { events } = parse([
       "Дата;Сума;Валюта;Опис",
       "01.03.2026;-10,00;980;Кава",
@@ -161,7 +161,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     expect(events.every((e) => e.flags.length === 0)).toBe(true);
   });
 
-  it("IMP-02@PoC FR 9: ISO codes, numeric codes and unambiguous symbols are recognised; a local name is «невідома валюта»", () => {
+  it("IMP-02@poc FR 9: ISO codes, numeric codes and unambiguous symbols are recognised; a local name is «невідома валюта»", () => {
     const { events } = parse([
       "Дата;Сума;Валюта;Опис",
       "01.03.2026;-10,00;eur;a",
@@ -188,7 +188,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     expect(events[11]!.flags).toEqual(["currency-unknown"]);
   });
 
-  it("IMP-02@PoC AC8: rows with RUR are «невідома валюта», need the user's decision, and the amount is not converted", () => {
+  it("IMP-02@poc AC8: rows with RUR are «невідома валюта», need the user's decision, and the amount is not converted", () => {
     const { events, currencies } = parse([
       "Дата;Сума;Валюта;Опис",
       "01.03.2026;-1 500,00;RUR;Кава",
@@ -203,7 +203,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     expect(currencies).toEqual([]);
   });
 
-  it("IMP-02@PoC FR 10: a withdrawn code (HRK) is «невідома валюта» too, never converted", () => {
+  it("IMP-02@poc FR 10: a withdrawn code (HRK) is «невідома валюта» too, never converted", () => {
     const { events } = parse([
       "Дата;Сума;Валюта;Опис",
       "01.03.2026;-75,00;HRK;Kava",
@@ -215,7 +215,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     ]);
   });
 
-  it("IMP-02@PoC AC12: «kr» with no recipe symbol and no IBAN is ambiguous and needs a decision", () => {
+  it("IMP-02@poc AC12: «kr» with no recipe symbol and no IBAN is ambiguous and needs a decision", () => {
     const { events, country } = parse([
       "Дата;Сума;Опис",
       "01.03.2026;-120,50 kr;Kaffe",
@@ -230,7 +230,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     });
   });
 
-  it("IMP-02@PoC EC1: a dollar sign without context is ambiguous; the IBAN's country or the recipe's symbol settles it", () => {
+  it("IMP-02@poc EC1: a dollar sign without context is ambiguous; the IBAN's country or the recipe's symbol settles it", () => {
     const lines = ["Дата;Сума;Опис", "01.03.2026;$12.00;Coffee", "02.03.2026;$3.50;Bread"];
     expect(parse(lines).events[0]!.flags).toEqual(["currency-ambiguous"]);
     expect(parse(lines, { currencySymbols: { $: "CAD" } }).events[0]!.currency).toBe("CAD");
@@ -247,13 +247,13 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     expect(JSON.stringify(swedish)).not.toContain("5000");
   });
 
-  it("IMP-02@PoC AC9: «1500,5» in JPY is flagged «точність перевищує валюту»", () => {
+  it("IMP-02@poc AC9: «1500,5» in JPY is flagged «точність перевищує валюту»", () => {
     const { events } = parse(["Дата;Сума;Валюта;Опис", "01.03.2026;1500,5;JPY;a", "02.03.2026;1500;JPY;b"]);
     expect(events.map((e) => e.flags)).toEqual([["precision-exceeds-currency"], []]);
     expect(events[0]!.legs[0]!.amount).toBe("1500.5");
   });
 
-  it("IMP-02@PoC FR 11: KWD has 3 decimals, a crypto-asset up to 18 — kept exactly, no flag", () => {
+  it("IMP-02@poc FR 11: KWD has 3 decimals, a crypto-asset up to 18 — kept exactly, no flag", () => {
     const { events } = parse([
       "Дата;Сума;Валюта;Опис",
       "01.03.2026;12,345;KWD;a",
@@ -267,7 +267,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     ]);
   });
 
-  it("IMP-02@PoC EC3: an empty currency cell in a column of one currency takes it, with no flag", () => {
+  it("IMP-02@poc EC3: an empty currency cell in a column of one currency takes it, with no flag", () => {
     const { events } = parse([
       "Дата;Сума;Валюта;Опис",
       "01.03.2026;-10,00;EUR;a",
@@ -289,13 +289,13 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     expect(two.events[1]!.flags).toEqual(["currency-missing"]);
   });
 
-  it("IMP-02@PoC FR 6: amounts stay exact decimal text, never a float", () => {
+  it("IMP-02@poc FR 6: amounts stay exact decimal text, never a float", () => {
     const { events } = parse(["Дата;Сума;Валюта;Опис", "01.03.2026;0,10;EUR;a", "02.03.2026;0,20;EUR;b"]);
     expect(events.map((e) => e.legs[0]!.amount)).toEqual(["0.10", "0.20"]);
     expect(events.every((e) => typeof e.legs[0]!.amount === "string")).toBe(true);
   });
 
-  it("IMP-02@PoC FR 10: BGN, withdrawn from ISO 4217, is «невідома валюта» as the requirement names it, never converted", () => {
+  it("IMP-02@poc FR 10: BGN, withdrawn from ISO 4217, is «невідома валюта» as the requirement names it, never converted", () => {
     const { events } = parse(["Дата;Сума;Валюта;Опис", "01.03.2026;-10,00;BGN;a", "02.03.2026;-20,00;BGN;b"]);
     expect(events.map((e) => [e.currency, e.legs[0]!.amount, e.flags])).toEqual([
       [null, "-10.00", ["currency-unknown"]],
@@ -303,7 +303,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     ]);
   });
 
-  it("IMP-02@PoC AC6: the original currency printed with the original amount is kept and the rate is checked", () => {
+  it("IMP-02@poc AC6: the original currency printed with the original amount is kept and the rate is checked", () => {
     const { events } = parse([
       "Дата;Сума;Валюта;Сума у валюті операції;Курс",
       "01.03.2026;-25,00;EUR;1 000,00 UAH;0,0225",
@@ -315,7 +315,7 @@ describe("IMP-02@PoC b): statement rows read into events with a main leg and a f
     ]);
   });
 
-  it("IMP-02@PoC FR 4: a description cut at 2 000 characters never ends on half a surrogate pair", () => {
+  it("IMP-02@poc FR 4: a description cut at 2 000 characters never ends on half a surrogate pair", () => {
     const description = `${"a".repeat(1999)}${"😀".repeat(10)}`;
     const { events } = parse([
       "Дата;Сума;Валюта;Опис",

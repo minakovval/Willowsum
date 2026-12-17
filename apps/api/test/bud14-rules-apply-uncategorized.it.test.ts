@@ -32,7 +32,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * BUD-14@PoC FR 18 (wave 2 row 244): «Застосувати правила до транзакцій без категорії» — all the enabled rules by
+ * BUD-14@poc FR 18 (wave 2 row 244): «Застосувати правила до транзакцій без категорії» — all the enabled rules by
  * priority (first match per attribute, as for new transactions) over the transactions that have no category; a manual
  * category stays; up to 500 at once, the rest in the background with progress; «Відмінити» for 7 days restores only what
  * the run changed and nobody changed since; one run at a time, a retry changes nothing more, the space's scope, the
@@ -312,8 +312,8 @@ async function applyAllOk(space: Space): Promise<RunBody> {
   return res.json() as RunBody;
 }
 
-describe("BUD-14@PoC FR 18: «Застосувати правила до транзакцій без категорії»", () => {
-  it("BUD-14@PoC FR 18 / AC18: А без категорії «Сільпо», Б без категорії «Shell», В «Дім» вручну «Сільпо» — після дії А отримує «Продукти», Б і В не змінюються, підсумок: одна змінена", async () => {
+describe("BUD-14@poc FR 18: «Застосувати правила до транзакцій без категорії»", () => {
+  it("BUD-14@poc FR 18 / AC18: А без категорії «Сільпо», Б без категорії «Shell», В «Дім» вручну «Сільпо» — після дії А отримує «Продукти», Б і В не змінюються, підсумок: одна змінена", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -348,7 +348,7 @@ describe("BUD-14@PoC FR 18: «Застосувати правила до тра�
     expect(await run(space, report.id)).toMatchObject({ changed: 1 });
   });
 
-  it("BUD-14@PoC FR 18: each attribute from the first matching rule by priority — the category from the first that sets it, the tags from the first with tags — the same as for new transactions", async () => {
+  it("BUD-14@poc FR 18: each attribute from the first matching rule by priority — the category from the first that sets it, the tags from the first with tags — the same as for new transactions", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -368,7 +368,7 @@ describe("BUD-14@PoC FR 18: «Застосувати правила до тра�
     expect(await categoryOf(space, off1)).toMatchObject({ categoryId: groceries });
   });
 
-  it("BUD-14@PoC FR 18: «Опис» includes the bank text — a rule «Опис містить …» matches a transaction by the statement's text, as subjectOf gives it", async () => {
+  it("BUD-14@poc FR 18: «Опис» includes the bank text — a rule «Опис містить …» matches a transaction by the statement's text, as subjectOf gives it", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -387,7 +387,7 @@ describe("BUD-14@PoC FR 18: «Застосувати правила до тра�
     expect((await categoryOf(space, t)).categoryId).toBe(groceries);
   });
 
-  it("BUD-14@PoC FR 18: with no enabled rule, or no transaction that a rule fits, the run is empty and completed", async () => {
+  it("BUD-14@poc FR 18: with no enabled rule, or no transaction that a rule fits, the run is empty and completed", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await purchase(space, account, "SYNTH NOTHING", "-5.00");
@@ -399,7 +399,7 @@ describe("BUD-14@PoC FR 18: «Застосувати правила до тра�
     expect(await applyAllOk(space)).toMatchObject({ status: "completed", count: 0, changed: 0 });
   });
 
-  it("BUD-14@PoC FR 18: a retry changes nothing more — the transactions already categorized by the first run are not in the second", async () => {
+  it("BUD-14@poc FR 18: a retry changes nothing more — the transactions already categorized by the first run are not in the second", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -419,7 +419,7 @@ describe("BUD-14@PoC FR 18: «Застосувати правила до тра�
     expect(Number(rows[0].n)).toBe(ids.length);
   });
 
-  it("BUD-14@PoC FR 18: a transaction that got a category by hand after the plan (here: before the part) is left as it is, counted as manual", async () => {
+  it("BUD-14@poc FR 18: a transaction that got a category by hand after the plan (here: before the part) is left as it is, counted as manual", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -450,8 +450,8 @@ describe("BUD-14@PoC FR 18: «Застосувати правила до тра�
   });
 });
 
-describe("BUD-14@PoC FR 18 / AC19: 1 200 transactions, the background and «Відмінити»", () => {
-  it("BUD-14@PoC FR 18 / AC19: 1 200 without a category — the first 500 at once, the rest in the background with progress; «Відмінити» within 7 days restores only the values the run changed and nobody changed since; on the 8th day — «Час для відміни минув»", async () => {
+describe("BUD-14@poc FR 18 / AC19: 1 200 transactions, the background and «Відмінити»", () => {
+  it("BUD-14@poc FR 18 / AC19: 1 200 without a category — the first 500 at once, the rest in the background with progress; «Відмінити» within 7 days restores only the values the run changed and nobody changed since; on the 8th day — «Час для відміни минув»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -501,7 +501,7 @@ describe("BUD-14@PoC FR 18 / AC19: 1 200 transactions, the background and «Ві
     expect(Number(left.rows[0].n)).toBe(0);
   });
 
-  it("BUD-14@PoC FR 18 / AC19: on the 8th day after the run «Відмінити» is refused with «Час для відміни минув», on the 7th it still works; an undone run — «Запуск уже відмінено»", async () => {
+  it("BUD-14@poc FR 18 / AC19: on the 8th day after the run «Відмінити» is refused with «Час для відміни минув», on the 7th it still works; an undone run — «Запуск уже відмінено»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await createRule(space, {
@@ -528,7 +528,7 @@ describe("BUD-14@PoC FR 18 / AC19: 1 200 transactions, the background and «Ві
     expect(again.json().code).toBe("RULE_RUN_UNDONE");
   });
 
-  it("ARC-04@PoC FR 4: BUD-14@PoC FR 18 — the background part is dead: nothing more is processed until the daily recovery, then the run completes once, with one audit entry that holds counts only", async () => {
+  it("ARC-04@poc FR 4: BUD-14@poc FR 18 — the background part is dead: nothing more is processed until the daily recovery, then the run completes once, with one audit entry that holds counts only", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -565,8 +565,8 @@ describe("BUD-14@PoC FR 18 / AC19: 1 200 transactions, the background and «Ві
   });
 });
 
-describe("BUD-14@PoC FR 18: «Права доступу», the space and concurrency", () => {
-  it("BUD-14@PoC FR 18: a viewer and a scoped member cannot run it (403), the flag off — no route; a run of another space is not found and its body names nothing of the first space", async () => {
+describe("BUD-14@poc FR 18: «Права доступу», the space and concurrency", () => {
+  it("BUD-14@poc FR 18: a viewer and a scoped member cannot run it (403), the flag off — no route; a run of another space is not found and its body names nothing of the first space", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const account = await createAccount(space);
@@ -595,7 +595,7 @@ describe("BUD-14@PoC FR 18: «Права доступу», the space and concurr
     );
   });
 
-  it("BUD-14@PoC FR 18, ARC-07 FR 3: a run over the uncategorized is a resource of its own — no ruleId, 404 on the rule-run get and undo, absent from their list", async () => {
+  it("BUD-14@poc FR 18, ARC-07 FR 3: a run over the uncategorized is a resource of its own — no ruleId, 404 on the rule-run get and undo, absent from their list", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -630,7 +630,7 @@ describe("BUD-14@PoC FR 18: «Права доступу», the space and concurr
     expect((await call(space, "GET", `/v1/category-rule-runs/${singleId}`)).statusCode).toBe(200);
   });
 
-  it("BUD-14@PoC FR 18: two simultaneous runs — one is made, the other is refused with RULE_RUN_RUNNING or finds nothing left; each transaction changes once", async () => {
+  it("BUD-14@poc FR 18: two simultaneous runs — one is made, the other is refused with RULE_RUN_RUNNING or finds nothing left; each transaction changes once", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -650,7 +650,7 @@ describe("BUD-14@PoC FR 18: «Права доступу», the space and concurr
   });
 });
 
-it("BUD-14@PoC FR 18: a transaction categorized by hand after the plan gets no tags of the rule either (the lead's detail 3)", async () => {
+it("BUD-14@poc FR 18: a transaction categorized by hand after the plan gets no tags of the rule either (the lead's detail 3)", async () => {
   const space = await newSpace();
   const account = await createAccount(space);
   const groceries = await category(space, "Продукти");
@@ -682,7 +682,7 @@ it("BUD-14@PoC FR 18: a transaction categorized by hand after the plan gets no t
   expect(await categoryOf(space, late)).toMatchObject({ categoryId: home, source: "manual" });
 }, 240_000);
 
-it("BUD-14@PoC FR 18: a category of another source (bank) that appears after the plan is not overwritten and gets no tags", async () => {
+it("BUD-14@poc FR 18: a category of another source (bank) that appears after the plan is not overwritten and gets no tags", async () => {
   const space = await newSpace();
   const account = await createAccount(space);
   const groceries = await category(space, "Продукти");

@@ -9,7 +9,7 @@ import { STATIC_ANALYSIS_TIMEOUT_MS } from "../../../../tools/test-guards/budget
 vi.setConfig({ testTimeout: STATIC_ANALYSIS_TIMEOUT_MS });
 
 /**
- * NFR-09@PoC FR 1 (criterion «i18n»: 0 hard-coded strings in the interface, lint rule in CI). The rule
+ * NFR-09@poc FR 1 (criterion «i18n»: 0 hard-coded strings in the interface, lint rule in CI). The rule
  * `willowsum/no-hardcoded-ui-strings` of the root ESLint config runs in `pnpm lint`. This test fails closed:
  * it checks the real config, so the rule cannot be switched off, downgraded to a warning or narrowed to fewer
  * files without a red test, and an empty file list fails too.
@@ -43,8 +43,8 @@ async function messages(code: string, file = "apps/web/src/pages/Sample.tsx") {
   return (result?.messages ?? []).filter((m) => m.ruleId === RULE);
 }
 
-describe("NFR-09@PoC FR 1: the lint rule against hard-coded interface strings", () => {
-  it("NFR-09@PoC FR 1: applies as an error to every interface source file (fails closed)", async () => {
+describe("NFR-09@poc FR 1: the lint rule against hard-coded interface strings", () => {
+  it("NFR-09@poc FR 1: applies as an error to every interface source file (fails closed)", async () => {
     const files = interfaceFiles();
     expect(files.length).toBeGreaterThan(20);
     for (const file of files) {
@@ -57,33 +57,33 @@ describe("NFR-09@PoC FR 1: the lint rule against hard-coded interface strings", 
     }
   });
 
-  it("NFR-09@PoC FR 1: reports text written directly in JSX, in apps/web and in packages/ui", async () => {
+  it("NFR-09@poc FR 1: reports text written directly in JSX, in apps/web and in packages/ui", async () => {
     expect(await messages("export const A = () => <p>Бюджет</p>;")).toHaveLength(1);
     expect(
       await messages("export const A = () => <p>Budget</p>;", "packages/ui/src/shell/Sample.tsx"),
     ).toHaveLength(1);
   });
 
-  it("NFR-09@PoC FR 1: reports a string literal or template shown as a JSX child, also behind a condition", async () => {
+  it("NFR-09@poc FR 1: reports a string literal or template shown as a JSX child, also behind a condition", async () => {
     expect(await messages('export const A = () => <p>{"Save"}</p>;')).toHaveLength(1);
     expect(await messages("export const A = (n: number) => <p>{`${n} px`}</p>;")).toHaveLength(1);
     expect(await messages('export const A = (x: boolean) => <p>{x ? "Yes" : "No"}</p>;')).toHaveLength(2);
     expect(await messages('export const A = (x: boolean) => <p>{x && "Done"}</p>;')).toHaveLength(1);
   });
 
-  it("NFR-09@PoC FR 1: reports a literal in an attribute the user reads or hears", async () => {
+  it("NFR-09@poc FR 1: reports a literal in an attribute the user reads or hears", async () => {
     for (const attr of ["aria-label", "title", "placeholder", "alt", "label", "aria-description"]) {
       expect(await messages(`export const A = () => <input ${attr}="Search" />;`), attr).toHaveLength(1);
       expect(await messages(`export const A = () => <input ${attr}={"Search"} />;`), attr).toHaveLength(1);
     }
   });
 
-  it("NFR-09@PoC FR 1: reports alert, confirm and prompt with a literal message", async () => {
+  it("NFR-09@poc FR 1: reports alert, confirm and prompt with a literal message", async () => {
     expect(await messages('export const f = () => window.confirm("Delete?");')).toHaveLength(1);
     expect(await messages('export const f = () => alert("Saved");')).toHaveLength(1);
   });
 
-  it("NFR-09@PoC FR 1: allows translated text, symbols, numbers and technical attributes", async () => {
+  it("NFR-09@poc FR 1: allows translated text, symbols, numbers and technical attributes", async () => {
     const ok = [
       'import { useT } from "@willowsum/i18n"; export const A = () => { const t = useT(); return <p title={t("shell.settings")}>{t("shell.settings")}</p>; };',
       "export const A = (n: number) => <p>{n} · — → % € ₴ ✓ 12:30 ( ) , .</p>;",
@@ -94,7 +94,7 @@ describe("NFR-09@PoC FR 1: the lint rule against hard-coded interface strings", 
     for (const code of ok) expect(await messages(code), code).toEqual([]);
   });
 
-  it("NFR-09@PoC FR 1: does not apply to tests and translation catalogues", async () => {
+  it("NFR-09@poc FR 1: does not apply to tests and translation catalogues", async () => {
     expect(
       await messages("export const A = () => <p>Бюджет</p>;", "apps/web/src/pages/Sample.test.tsx"),
     ).toEqual([]);
@@ -103,7 +103,7 @@ describe("NFR-09@PoC FR 1: the lint rule against hard-coded interface strings", 
     ).toEqual([]);
   });
 
-  it("NFR-09@PoC FR 1: today's interface sources have no hard-coded strings", async () => {
+  it("NFR-09@poc FR 1: today's interface sources have no hard-coded strings", async () => {
     const results = await ruleOnly.lintFiles(interfaceFiles().map((f) => join(ROOT, f)));
     const found = results.flatMap((r) =>
       r.messages.filter((m) => m.ruleId === RULE).map((m) => `${relative(ROOT, r.filePath)}:${m.line}`),

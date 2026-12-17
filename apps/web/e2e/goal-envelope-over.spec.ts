@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures.ts";
 
 /**
- * BUD-05@PoC AC4 in a real browser at 1280 px: an envelope that makes the free balance of the account negative shows
+ * BUD-05@poc AC4 in a real browser at 1280 px: an envelope that makes the free balance of the account negative shows
  * «Сума конвертів перевищує залишок рахунку на N €» under «Стартова сума» as it is typed, «Створити ціль» is inactive
  * with the reason, and the dialog still fits without scrolling. Synthetic data, answered in the browser.
  */
@@ -17,7 +17,7 @@ const json = (body: unknown) => ({
   body: JSON.stringify(body),
 });
 
-test("BUD-05@PoC AC4: the blocking message shows under the start amount as soon as it is typed and «Створити ціль» is inactive, at 1280 px", async ({
+test("BUD-05@poc AC4: the blocking message shows under the start amount as soon as it is typed and «Створити ціль» is inactive, at 1280 px", async ({
   page,
 }) => {
   await page.route("**/v1/goals", (route) => route.fulfill(json({ goals: [] })));

@@ -28,7 +28,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-02@PoC FR 2, AC1: the apply of an import batch binds each row to the pair «рахунок, валюта» and makes the wallet
+ * IMP-02@poc FR 2, AC1: the apply of an import batch binds each row to the pair «рахунок, валюта» and makes the wallet
  * of a new currency (module accounts, in its own transaction; its journal account and audit entry by the hand-off),
  * through the real API on a real PostgreSQL with the real accounts directory. A single-currency account is not made
  * multi-currency by a file (FR 3). Every name and amount is synthetic; the clock is the test's.
@@ -252,8 +252,8 @@ afterAll(async () => {
 
 const provisioner = () => createWalletProvisioner(db.databases.for("accounts"), { newId: randomUUID });
 
-describe("IMP-02@PoC FR 2 (security, #828): the wallet made by the apply stays in its space and is made once", () => {
-  it("IMP-02@PoC FR 2: the provisioner called with one space and another space's account — null, the other account keeps its wallets", async () => {
+describe("IMP-02@poc FR 2 (security, #828): the wallet made by the apply stays in its space and is made once", () => {
+  it("IMP-02@poc FR 2: the provisioner called with one space and another space's account — null, the other account keeps its wallets", async () => {
     const mine = await newSpace();
     const theirs = await newSpace();
     const account = await createAccount(theirs, ["UAH"]);
@@ -261,7 +261,7 @@ describe("IMP-02@PoC FR 2 (security, #828): the wallet made by the apply stays i
     expect((await wallets(theirs.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "UAH"]);
   });
 
-  it("IMP-02@PoC FR 2: an apply with a PLN row and «+ додати ще валюту» PLN at the same time — one PLN wallet", async () => {
+  it("IMP-02@poc FR 2: an apply with a PLN row and «+ додати ще валюту» PLN at the same time — one PLN wallet", async () => {
     const space = await newSpace();
     const account = await createAccount(space, ["UAH"]);
     const batch = await parsedBatch(
@@ -283,7 +283,7 @@ describe("IMP-02@PoC FR 2 (security, #828): the wallet made by the apply stays i
     if (applied.statusCode === 200) expect(await written(space.householdId, account)).toHaveLength(1);
   });
 
-  it("IMP-02@PoC FR 2: the provisioner asked for a currency the account has and one it lacks — answers the account and adds only the missing one", async () => {
+  it("IMP-02@poc FR 2: the provisioner asked for a currency the account has and one it lacks — answers the account and adds only the missing one", async () => {
     const space = await newSpace();
     const account = await createAccount(space, ["UAH"]);
     const grown = await provisioner().ensureWallets(space.householdId, space.accountId, account, [
@@ -294,7 +294,7 @@ describe("IMP-02@PoC FR 2 (security, #828): the wallet made by the apply stays i
     expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "PLN", "UAH"]);
   });
 
-  it("IMP-02@PoC FR 2: a closed account — null, no wallet is made", async () => {
+  it("IMP-02@poc FR 2: a closed account — null, no wallet is made", async () => {
     const space = await newSpace();
     const account = await createAccount(space, ["UAH"]);
     await work(space.householdId);
@@ -306,7 +306,7 @@ describe("IMP-02@PoC FR 2 (security, #828): the wallet made by the apply stays i
     expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "UAH"]);
   });
 
-  it("IMP-02@PoC FR 3: an account of another kind than «current» — null, no wallet is made", async () => {
+  it("IMP-02@poc FR 3: an account of another kind than «current» — null, no wallet is made", async () => {
     const space = await newSpace();
     const res = await call(space, "POST", "/v1/accounts", {
       kind: "savings",
@@ -322,7 +322,7 @@ describe("IMP-02@PoC FR 2 (security, #828): the wallet made by the apply stays i
     expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR"]);
   });
 
-  it("IMP-02@PoC FR 3: a batch read while the account had EUR and UAH, UAH removed before the apply — the single-currency account gets no PLN wallet and nothing is written", async () => {
+  it("IMP-02@poc FR 3: a batch read while the account had EUR and UAH, UAH removed before the apply — the single-currency account gets no PLN wallet and nothing is written", async () => {
     const space = await newSpace();
     const account = await createAccount(space, ["UAH"]);
     const batch = await parsedBatch(

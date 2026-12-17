@@ -40,7 +40,7 @@ import {
 } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * IMP-03@PoC d) (wave 2, row 242) — the server part of «Пари» that #749 did not give, through the real API on a real
+ * IMP-03@poc d) (wave 2, row 242) — the server part of «Пари» that #749 did not give, through the real API on a real
  * PostgreSQL: the one-sided transfer (the flag after 4 days, a card payment, «Це переказ», «Це не переказ»; FR 14,
  * FR 15, FR 22, AC9–AC11), the lists «Односторонні» and «Підтверджені» (FR 18), «Шукати пари знову» as a real search
  * (FR 23), the category of a pair's fee (FR 21, AC16), the candidates that leave a marked one out (AC20), the audit
@@ -319,8 +319,8 @@ async function twoAccounts() {
   return { space, current, savings };
 }
 
-describe("IMP-03@PoC FR 14: the flag «односторонній переказ»", () => {
-  it("IMP-03@PoC AC9: «переказ на власний рахунок» with no other side for 4 days — flagged and on «Пари → Односторонні»", async () => {
+describe("IMP-03@poc FR 14: the flag «односторонній переказ»", () => {
+  it("IMP-03@poc AC9: «переказ на власний рахунок» with no other side for 4 days — flagged and on «Пари → Односторонні»", async () => {
     const { space, current } = await twoAccounts();
     const t = await add(space, current, "-300.00", "2026-11-16", "Переказ на власний рахунок");
     // Entered by hand: the check runs right away (FR 1), and the flag comes once 4 days have passed.
@@ -337,7 +337,7 @@ describe("IMP-03@PoC FR 14: the flag «односторонній переказ
     expect((await budgetRead(space.householdId, [current])).map((r) => r.id)).toEqual([t.id]);
   });
 
-  it("IMP-03@PoC FR 14: three days old — no flag yet; a side of an open proposal is never flagged", async () => {
+  it("IMP-03@poc FR 14: three days old — no flag yet; a side of an open proposal is never flagged", async () => {
     const { space, current, savings } = await twoAccounts();
     const young = await add(space, current, "-120.00", "2026-11-17", "Переказ на власний рахунок");
     // The credit first, so the debit has its pair the moment it arrives.
@@ -349,7 +349,7 @@ describe("IMP-03@PoC FR 14: the flag «односторонній переказ
     expect((await oneSidedList(space)).count).toBe(0);
   });
 
-  it("IMP-03@PoC FR 19: the flag is written in the audit log — the transaction's entry with the state and why", async () => {
+  it("IMP-03@poc FR 19: the flag is written in the audit log — the transaction's entry with the state and why", async () => {
     const { space, current } = await twoAccounts();
     const t = await add(space, current, "-300.00", "2026-11-10", "Переказ на власний рахунок");
     const entries = await auditOf(space.householdId, t.id);
@@ -359,8 +359,8 @@ describe("IMP-03@PoC FR 14: the flag «односторонній переказ
   });
 });
 
-describe("IMP-03@PoC FR 22: «Це переказ» and «Це не переказ»", () => {
-  it("IMP-03@PoC FR 22: «Це переказ» — the one-sided transfer is neither income nor expense; the journal keeps its event", async () => {
+describe("IMP-03@poc FR 22: «Це переказ» and «Це не переказ»", () => {
+  it("IMP-03@poc FR 22: «Це переказ» — the one-sided transfer is neither income nor expense; the journal keeps its event", async () => {
     const { space, current } = await twoAccounts();
     const t = await add(space, current, "-300.00", "2026-11-10", "Переказ на власний рахунок");
     const events = (
@@ -391,7 +391,7 @@ describe("IMP-03@PoC FR 22: «Це переказ» and «Це не перека
     expect((await decide(space, t.id, true)).json().version).toBe(res.json().version);
   });
 
-  it("IMP-03@PoC FR 14: «Це не переказ» — the flag is gone and never set again; it counts as usual", async () => {
+  it("IMP-03@poc FR 14: «Це не переказ» — the flag is gone and never set again; it counts as usual", async () => {
     const { space, current } = await twoAccounts();
     const t = await add(space, current, "-300.00", "2026-11-10", "Переказ на власний рахунок");
     const res = await decide(space, t.id, false);
@@ -403,7 +403,7 @@ describe("IMP-03@PoC FR 22: «Це переказ» and «Це не перека
     expect((await budgetRead(space.householdId, [current])).map((r) => r.id)).toEqual([t.id]);
   });
 
-  it("IMP-03@PoC AC21: with no candidates the transaction is marked a one-sided transfer — no flag needed", async () => {
+  it("IMP-03@poc AC21: with no candidates the transaction is marked a one-sided transfer — no flag needed", async () => {
     const { space, current } = await twoAccounts();
     const t = await add(space, current, "-75.00", "2026-10-10", null);
     expect((await call(space, "GET", `/v1/transactions/${t.id}/transfer-candidates`)).json().items).toEqual(
@@ -415,7 +415,7 @@ describe("IMP-03@PoC FR 22: «Це переказ» and «Це не перека
     expect((await get(space, t.id)).oneSidedTransfer).toEqual({ state: "marked", evidence: [] });
   });
 
-  it("IMP-03@PoC FR 22: a side of a pair, an unknown transaction, another space's — 400 `in_transfer`, 404, 404", async () => {
+  it("IMP-03@poc FR 22: a side of a pair, an unknown transaction, another space's — 400 `in_transfer`, 404, 404", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-500.00", "2026-10-10", null);
     const into = await add(space, savings, "500.00", "2026-10-10", null);
@@ -434,8 +434,8 @@ describe("IMP-03@PoC FR 22: «Це переказ» and «Це не перека
   });
 });
 
-describe("IMP-03@PoC FR 15: a payment to a credit card", () => {
-  it("IMP-03@PoC AC10: «Payment received — thank you» +600,00 EUR on the card with no matching debit — «односторонній переказ» with «платіж на картку», an income until «Це переказ»", async () => {
+describe("IMP-03@poc FR 15: a payment to a credit card", () => {
+  it("IMP-03@poc AC10: «Payment received — thank you» +600,00 EUR on the card with no matching debit — «односторонній переказ» with «платіж на картку», an income until «Це переказ»", async () => {
     const { space } = await twoAccounts();
     const card = await createAccount(space);
     cards.add(card);
@@ -451,7 +451,7 @@ describe("IMP-03@PoC FR 15: a payment to a credit card", () => {
     expect(await budgetRead(space.householdId, [card])).toEqual([]);
   });
 
-  it("IMP-03@PoC AC11: such a card payment paired with −600,00 EUR from the current account — the flags are gone, the two make a transfer", async () => {
+  it("IMP-03@poc AC11: such a card payment paired with −600,00 EUR from the current account — the flags are gone, the two make a transfer", async () => {
     const { space, current } = await twoAccounts();
     const card = await createAccount(space);
     cards.add(card);
@@ -471,7 +471,7 @@ describe("IMP-03@PoC FR 15: a payment to a credit card", () => {
     expect(await budgetRead(space.householdId, [card, current])).toEqual([]);
   });
 
-  it("IMP-03@PoC FR 15 (exception, marking only; category «Переказ» not verified): «Zahlungseingang» +600,00 EUR with the IBAN of an own account — a transfer at once, out of income, an audit entry of the automatic decision", async () => {
+  it("IMP-03@poc FR 15 (exception, marking only; category «Переказ» not verified): «Zahlungseingang» +600,00 EUR with the IBAN of an own account — a transfer at once, out of income, an audit entry of the automatic decision", async () => {
     const space = await newSpace();
     const IBAN = "UA213223130000026007233566001";
     const current = await createAccount(space, "EUR", IBAN);
@@ -490,7 +490,7 @@ describe("IMP-03@PoC FR 15: a payment to a credit card", () => {
     expect((await get(space, other.id)).oneSidedTransfer?.state).toBe("flagged");
   });
 
-  it("IMP-03@PoC FR 15: a refund on the card is no card payment — no flag", async () => {
+  it("IMP-03@poc FR 15: a refund on the card is no card payment — no flag", async () => {
     const { space } = await twoAccounts();
     const card = await createAccount(space);
     cards.add(card);
@@ -499,8 +499,8 @@ describe("IMP-03@PoC FR 15: a payment to a credit card", () => {
   });
 });
 
-describe("IMP-03@PoC FR 24: what is never a candidate of «Позначити як переказ»", () => {
-  it("IMP-03@PoC AC20: a credit of a confirmed pair and a one-sided +500,00 EUR marked «Це переказ» are no candidates of a free −500,00 EUR", async () => {
+describe("IMP-03@poc FR 24: what is never a candidate of «Позначити як переказ»", () => {
+  it("IMP-03@poc AC20: a credit of a confirmed pair and a one-sided +500,00 EUR marked «Це переказ» are no candidates of a free −500,00 EUR", async () => {
     const { space, current, savings } = await twoAccounts();
     const third = await createAccount(space);
     const out = await add(space, current, "-500.00", "2026-10-10", null);
@@ -520,8 +520,8 @@ describe("IMP-03@PoC FR 24: what is never a candidate of «Позначити я
   });
 });
 
-describe("IMP-03@PoC FR 21: «Змінити категорію» of a pair's fee", () => {
-  it("IMP-03@PoC AC16: −500,00 / +498,00 EUR confirmed with another category — the 2,00 € fee is an expense of the chosen category; «Підтверджені» shows it", async () => {
+describe("IMP-03@poc FR 21: «Змінити категорію» of a pair's fee", () => {
+  it("IMP-03@poc AC16: −500,00 / +498,00 EUR confirmed with another category — the 2,00 € fee is an expense of the chosen category; «Підтверджені» shows it", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-500.00", "2026-10-10", null);
     const into = await add(space, savings, "498.00", "2026-10-11", null);
@@ -547,7 +547,7 @@ describe("IMP-03@PoC FR 21: «Змінити категорію» of a pair's fe
     });
   });
 
-  it("IMP-03@PoC FR 21: after «Підтвердити» the category changes and goes back to «Комісії банку»; the change is audited", async () => {
+  it("IMP-03@poc FR 21: after «Підтвердити» the category changes and goes back to «Комісії банку»; the change is audited", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-200.00", "2026-10-10", null);
     const into = await add(space, savings, "199.00", "2026-10-12", null);
@@ -572,7 +572,7 @@ describe("IMP-03@PoC FR 21: «Змінити категорію» of a pair's fe
     expect((await budgetRead(space.householdId, [current]))[0]!.parts?.[0]?.categoryId).toBe(bankFees);
   });
 
-  it("IMP-03@PoC FR 21: a service category, another space's or an unknown one is refused — 400; a transaction in no pair — 400 `not_transfer`", async () => {
+  it("IMP-03@poc FR 21: a service category, another space's or an unknown one is refused — 400; a transaction in no pair — 400 `not_transfer`", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-200.00", "2026-10-10", null);
     const into = await add(space, savings, "199.00", "2026-10-12", null);
@@ -596,8 +596,8 @@ describe("IMP-03@PoC FR 21: «Змінити категорію» of a pair's fe
   });
 });
 
-describe("IMP-03@PoC FR 19, FR 21, FR 22: two simultaneous requests", () => {
-  it("IMP-03@PoC FR 22: two «Це переказ» at once — one change, one audit entry, the same version", async () => {
+describe("IMP-03@poc FR 19, FR 21, FR 22: two simultaneous requests", () => {
+  it("IMP-03@poc FR 22: two «Це переказ» at once — one change, one audit entry, the same version", async () => {
     const { space, current } = await twoAccounts();
     const t = await add(space, current, "-300.00", "2026-11-10", "Переказ на власний рахунок");
     const before = (await auditOf(space.householdId, t.id)).length;
@@ -610,7 +610,7 @@ describe("IMP-03@PoC FR 19, FR 21, FR 22: two simultaneous requests", () => {
     expect((await auditOf(space.householdId, t.id)).length).toBe(before + 1);
   });
 
-  it("IMP-03@PoC FR 21: two category changes of one pair at once — no lost update: the row, its version and the audit agree", async () => {
+  it("IMP-03@poc FR 21: two category changes of one pair at once — no lost update: the row, its version and the audit agree", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-200.00", "2026-10-10", null);
     const into = await add(space, savings, "199.00", "2026-10-12", null);
@@ -641,7 +641,7 @@ describe("IMP-03@PoC FR 19, FR 21, FR 22: two simultaneous requests", () => {
   });
 });
 
-describe("IMP-03@PoC FR 21: the fee category is checked and written as one unit", () => {
+describe("IMP-03@poc FR 21: the fee category is checked and written as one unit", () => {
   /** A custom expense category and a confirmed pair; the write of its fee category is parked at `at`. */
   async function parked(at: "check" | "hold") {
     const { space, current, savings } = await twoAccounts();
@@ -674,7 +674,7 @@ describe("IMP-03@PoC FR 21: the fee category is checked and written as one unit"
   const exists = async (householdId: string, id: string) =>
     (await directory.categories(householdId)).some((c) => c.id === id && c.state !== "retired");
 
-  it("IMP-03@PoC FR 21: the category is deleted between the check and the write — never a pair that names a deleted category", async () => {
+  it("IMP-03@poc FR 21: the category is deleted between the check and the write — never a pair that names a deleted category", async () => {
     const { space, out, categoryId, change, release } = await parked("check");
     const deleted = await call(space, "DELETE", `/v1/categories/${categoryId}`);
     release();
@@ -691,7 +691,7 @@ describe("IMP-03@PoC FR 21: the fee category is checked and written as one unit"
     if (named.feeCategoryId !== null) expect(await exists(space.householdId, named.feeCategoryId)).toBe(true);
   });
 
-  it("IMP-03@PoC FR 21: a delete that arrives while the write is running waits for it and is refused — the pair holds the category", async () => {
+  it("IMP-03@poc FR 21: a delete that arrives while the write is running waits for it and is refused — the pair holds the category", async () => {
     const { space, out, categoryId, change, release } = await parked("hold");
     const deleted = call(space, "DELETE", `/v1/categories/${categoryId}`);
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -705,7 +705,7 @@ describe("IMP-03@PoC FR 21: the fee category is checked and written as one unit"
     );
   });
 
-  it("IMP-03@PoC FR 21: the same for «Підтвердити» with a fee category — a delete in the window never leaves a dangling id", async () => {
+  it("IMP-03@poc FR 21: the same for «Підтвердити» with a fee category — a delete in the window never leaves a dangling id", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-200.00", "2026-10-10", null);
     const into = await add(space, savings, "199.00", "2026-10-12", null);
@@ -739,8 +739,8 @@ describe("IMP-03@PoC FR 21: the fee category is checked and written as one unit"
   });
 });
 
-describe("IMP-03@PoC FR 14, FR 23: the check covers the whole space, not the newest 2 000", () => {
-  it("IMP-03@PoC FR 23: a one-sided transfer older than 2 100 newer free transactions is flagged by «Шукати пари знову»", async () => {
+describe("IMP-03@poc FR 14, FR 23: the check covers the whole space, not the newest 2 000", () => {
+  it("IMP-03@poc FR 23: a one-sided transfer older than 2 100 newer free transactions is flagged by «Шукати пари знову»", async () => {
     const { space, current } = await twoAccounts();
     const old = await add(space, current, "-300.00", "2026-01-05", "Переказ на власний рахунок");
     // Entered by hand it is flagged at once; take the flag off, as if the check had never reached it.
@@ -765,8 +765,8 @@ describe("IMP-03@PoC FR 14, FR 23: the check covers the whole space, not the new
   });
 });
 
-describe("IMP-03@PoC FR 18, FR 23: the lists of «Пари» and «Шукати пари знову»", () => {
-  it("IMP-03@PoC FR 23: «Шукати пари знову» — a real search: a one-sided transfer that became one since is flagged now, and the proposals are counted", async () => {
+describe("IMP-03@poc FR 18, FR 23: the lists of «Пари» and «Шукати пари знову»", () => {
+  it("IMP-03@poc FR 23: «Шукати пари знову» — a real search: a one-sided transfer that became one since is flagged now, and the proposals are counted", async () => {
     const { space, current, savings } = await twoAccounts();
     await add(space, current, "-80.00", "2026-11-01", null);
     await add(space, savings, "80.00", "2026-11-01", null);
@@ -785,7 +785,7 @@ describe("IMP-03@PoC FR 18, FR 23: the lists of «Пари» and «Шукати 
     expect((await confirmedList(space)).count).toBe(0);
   });
 
-  it("IMP-03@PoC FR 18: «Підтверджені · N» — the confirmed pairs, newest first; «Роз'єднати» takes a pair off", async () => {
+  it("IMP-03@poc FR 18: «Підтверджені · N» — the confirmed pairs, newest first; «Роз'єднати» takes a pair off", async () => {
     const { space, current, savings } = await twoAccounts();
     const a = await add(space, current, "-100.00", "2026-10-01", null);
     const b = await add(space, savings, "100.00", "2026-10-01", null);
@@ -806,7 +806,7 @@ describe("IMP-03@PoC FR 18, FR 23: the lists of «Пари» and «Шукати 
     expect((await confirmedList(space)).items.map((p) => p.outflow.transactionId)).toEqual([a.id]);
   });
 
-  it("IMP-03@PoC FR 18: behind the flag `transactions.transfers` — off, the lists, the search and the switch are not there", async () => {
+  it("IMP-03@poc FR 18: behind the flag `transactions.transfers` — off, the lists, the search and the switch are not there", async () => {
     const { space, current } = await twoAccounts();
     const t = await add(space, current, "-10.00", "2026-10-10", null);
     off.add("transactions.transfers");
@@ -820,8 +820,8 @@ describe("IMP-03@PoC FR 18, FR 23: the lists of «Пари» and «Шукати 
   });
 });
 
-describe("IMP-03@PoC AC13: rights — every role, a scoped member and another space", () => {
-  it("IMP-03@PoC AC13: owner, admin, editor read and act; a viewer and an advisor read only; a scoped member — 404 / 403; another space sees nothing", async () => {
+describe("IMP-03@poc AC13: rights — every role, a scoped member and another space", () => {
+  it("IMP-03@poc AC13: owner, admin, editor read and act; a viewer and an advisor read only; a scoped member — 404 / 403; another space sees nothing", async () => {
     const { space, current, savings } = await twoAccounts();
     const t = await add(space, current, "-345.67", "2026-11-10", "Переказ на власний рахунок");
     const out = await add(space, current, "-222.22", "2026-10-10", null);
@@ -875,7 +875,7 @@ describe("IMP-03@PoC AC13: rights — every role, a scoped member and another sp
   });
 });
 
-describe("SEC-793 IMP-03@PoC FR 15 (marking only): only this space's own accounts are a known source", () => {
+describe("SEC-793 IMP-03@poc FR 15 (marking only): only this space's own accounts are a known source", () => {
   it("SEC-793: the IBAN of another space's account in the line — flagged only, never marked", async () => {
     const other = await newSpace();
     const IBAN = "UA903052992990004149123456789";
@@ -903,7 +903,7 @@ describe("SEC-793 IMP-03@PoC FR 15 (marking only): only this space's own account
     expect(text).toContain("own-account-number");
   });
 
-  it("IMP-03@PoC FR 15 (full number only, owner decision 2026-11-30 item 8 (б)): a mask or a foreign IBAN with the last 4 characters of an own account is flagged for review, never marked", async () => {
+  it("IMP-03@poc FR 15 (full number only, owner decision 2026-11-30 item 8 (б)): a mask or a foreign IBAN with the last 4 characters of an own account is flagged for review, never marked", async () => {
     const space = await newSpace();
     await createAccount(space, "EUR", "UA213223130000026007233566001");
     const card = await createAccount(space);

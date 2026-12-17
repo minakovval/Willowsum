@@ -14,7 +14,7 @@ import {
 } from "./index.ts";
 
 /**
- * VAL-05@PoC on a real PostgreSQL: the update task writes the rate history (date and source) into the module's
+ * VAL-05@poc on a real PostgreSQL: the update task writes the rate history (date and source) into the module's
  * own schema, and reading converts through the hryvnia from that history only. The test owns the clock (`t`); the
  * NBU answers from a recorded fixture through a recording fetch, so nothing leaves the machine.
  */
@@ -82,7 +82,7 @@ beforeEach(async () => {
   mail.clear();
 });
 
-describe("VAL-05@PoC: exchange rate feed and history (real PostgreSQL)", () => {
+describe("VAL-05@poc: exchange rate feed and history (real PostgreSQL)", () => {
   it("VAL-05 AC1: the daily task loads the rates of all supported currencies with their date and source", async () => {
     expect(await updateWith(nbu())).toBe("updated");
     const { rows } = await db.owner.query(

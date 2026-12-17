@@ -23,7 +23,7 @@ Scope: AI assistant, explanations and document parsing. Source: tab 8 of the Wil
 
 | ID | Title | Release | Priority |
 | --- | --- | --- | --- |
-| [AI-01](AI-01.md) | AI-асистент | v1 | S |
-| [AI-02](AI-02.md) | AI-пояснення | v1 | S |
-| [AI-03](AI-03.md) | AI-розбір документів | v2 | C |
-| [AI-04](AI-04.md) | Захист даних в AI | v1 | S |
+| [AI-01](AI-01.md) | AI-асистент | ai | S |
+| [AI-02](AI-02.md) | AI-пояснення | ai | S |
+| [AI-03](AI-03.md) | AI-розбір документів | doc-ai | C |
+| [AI-04](AI-04.md) | Захист даних в AI | ai | S |

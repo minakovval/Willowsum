@@ -32,7 +32,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
  * IMP-02@main-flows FR 3, AC3 (G14 part 2): «Це мій наявний» with «+ додати ще валюту» — the apply makes the wallets of
  * the chosen currencies on the existing single-currency account (module accounts, its own transaction, before the
  * rows are written; the journal account and the audit entry by the hand-off), through the real API on a real
- * PostgreSQL. Without the decision a single-currency account takes no wallet (FR 3 of IMP-02@PoC, sec828). Every name
+ * PostgreSQL. Without the decision a single-currency account takes no wallet (FR 3 of IMP-02@poc, sec828). Every name
  * and amount is synthetic; the clock is the test's.
  */
 const WEB = "http://localhost:5173";

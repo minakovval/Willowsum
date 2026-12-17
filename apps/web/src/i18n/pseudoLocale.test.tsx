@@ -7,9 +7,9 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { initialLocale, offeredLanguages } from "./languages.ts";
 
 /**
- * NFR-09@PoC FR 2 (criterion «Додавання мови»): the left-to-right pseudo-locale in the web app. It is offered
+ * NFR-09@poc FR 2 (criterion «Додавання мови»): the left-to-right pseudo-locale in the web app. It is offered
  * in development, test and CI builds, never in the production build, and it is chosen with `?lang=en-XA`.
- * NFR-09@PoC FR 1 (criterion «i18n»): with the pseudo-locale on, every text of every app screen is
+ * NFR-09@poc FR 1 (criterion «i18n»): with the pseudo-locale on, every text of every app screen is
  * pseudo-localised — a hard-coded string would show up as plain text.
  */
 const go = (hash: string) =>
@@ -54,8 +54,8 @@ const APP_PATHS = [
   "/no-such-page",
 ];
 
-describe("NFR-09@PoC FR 2: the pseudo-locale is offered outside production only", () => {
-  it("NFR-09@PoC FR 2: development, test and CI builds offer it after the real languages", () => {
+describe("NFR-09@poc FR 2: the pseudo-locale is offered outside production only", () => {
+  it("NFR-09@poc FR 2: development, test and CI builds offer it after the real languages", () => {
     for (const mode of ["development", "test", "ci"]) {
       expect(
         offeredLanguages(mode).map((l) => l.code),
@@ -64,16 +64,16 @@ describe("NFR-09@PoC FR 2: the pseudo-locale is offered outside production only"
     }
   });
 
-  it("NFR-09@PoC FR 2: the production build never offers it", () => {
+  it("NFR-09@poc FR 2: the production build never offers it", () => {
     expect(offeredLanguages("production").map((l) => l.code)).toEqual(["uk", "en"]);
   });
 
-  it("NFR-09@PoC FR 2: `?lang=` picks an offered language outside production", () => {
+  it("NFR-09@poc FR 2: `?lang=` picks an offered language outside production", () => {
     expect(initialLocale("?lang=en-XA", "development")).toBe(PSEUDO_LOCALE);
     expect(initialLocale("?x=1&lang=en", "ci")).toBe("en");
   });
 
-  it("NFR-09@PoC FR 2: `?lang=` is ignored in production and for an unknown code (Ukrainian, П-25)", () => {
+  it("NFR-09@poc FR 2: `?lang=` is ignored in production and for an unknown code (Ukrainian, П-25)", () => {
     expect(initialLocale("?lang=en-XA", "production")).toBe(DEFAULT_LOCALE);
     expect(initialLocale("?lang=en", "production")).toBe(DEFAULT_LOCALE);
     expect(initialLocale("?lang=xx", "development")).toBe(DEFAULT_LOCALE);
@@ -81,7 +81,7 @@ describe("NFR-09@PoC FR 2: the pseudo-locale is offered outside production only"
   });
 });
 
-describe("NFR-09@PoC FR 1, FR 2: every app screen in the pseudo-locale", () => {
+describe("NFR-09@poc FR 1, FR 2: every app screen in the pseudo-locale", () => {
   beforeEach(() => {
     installMatchMedia({ width: 1280 });
     localStorage.clear();
@@ -95,7 +95,7 @@ describe("NFR-09@PoC FR 1, FR 2: every app screen in the pseudo-locale", () => {
     vi.restoreAllMocks();
   });
 
-  it("NFR-09@PoC FR 2: `?lang=en-XA` switches the app to the pseudo-locale, left to right", () => {
+  it("NFR-09@poc FR 2: `?lang=en-XA` switches the app to the pseudo-locale, left to right", () => {
     render(<App />);
     expect(document.documentElement.lang).toBe(PSEUDO_LOCALE);
     expect(document.documentElement.dir).toBe("ltr");
@@ -103,7 +103,7 @@ describe("NFR-09@PoC FR 1, FR 2: every app screen in the pseudo-locale", () => {
     expect(document.title).toMatch(/^\[.*\[.+\].*\]$/);
   });
 
-  it.each(APP_PATHS)("NFR-09@PoC FR 1: %s has no text outside the translation catalogue", (path) => {
+  it.each(APP_PATHS)("NFR-09@poc FR 1: %s has no text outside the translation catalogue", (path) => {
     const { container } = render(<App />);
     go(`#${path}`);
     expect(container.textContent?.trim()).not.toBe("");

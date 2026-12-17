@@ -16,7 +16,7 @@ import { acceptedFiles, rejectedFiles } from "./synthetic-cases.ts";
 import { csv } from "./synthetic-files.ts";
 
 /**
- * ARC-06@PoC FR 4 on a local S3-compatible storage (SeaweedFS, the image of infra/local/compose.yaml) and a real
+ * ARC-06@poc FR 4 on a local S3-compatible storage (SeaweedFS, the image of infra/local/compose.yaml) and a real
  * PostgreSQL: the bucket refuses anonymous requests, only allowed types become objects, and a stored file is served
  * through a signed link as a download. CI part `checks` of the job `api` (`pnpm test:s3`). Synthetic files only.
  */
@@ -91,8 +91,8 @@ async function rows(householdId: string): Promise<number> {
   return (r[0] as { n: number }).n;
 }
 
-describe("S3-compatible storage (ARC-06@PoC FR 4)", () => {
-  it("ARC-06@PoC FR 4, criterion «Файл, доступний без підписаного посилання»: anonymous requests for the list and an object are refused", async () => {
+describe("S3-compatible storage (ARC-06@poc FR 4)", () => {
+  it("ARC-06@poc FR 4, criterion «Файл, доступний без підписаного посилання»: anonymous requests for the list and an object are refused", async () => {
     const householdId = await newSpace();
     const stored = await store(householdId, csv(), "statement.csv");
     expect(await objects.list(`spaces/${householdId}/`)).toEqual([stored.objectKey]);
@@ -106,7 +106,7 @@ describe("S3-compatible storage (ARC-06@PoC FR 4)", () => {
     expect([401, 403]).toContain(head.status);
   });
 
-  it("ARC-06@PoC FR 4, criterion «Файл недозволеного типу у сховищі»: refused files leave no object and no row; CSV, TSV, XLSX and XLS become encrypted objects", async () => {
+  it("ARC-06@poc FR 4, criterion «Файл недозволеного типу у сховищі»: refused files leave no object and no row; CSV, TSV, XLSX and XLS become encrypted objects", async () => {
     const householdId = await newSpace();
     for (const { label, bytes, fileName, declared, code } of rejectedFiles()) {
       const err = await store(householdId, bytes, fileName, declared).catch((e: unknown) => e);
@@ -125,7 +125,7 @@ describe("S3-compatible storage (ARC-06@PoC FR 4)", () => {
     expect(await rows(householdId)).toBe(4);
   });
 
-  it("ARC-06@PoC FR 4, criterion «Віддача файлу»: a signed link serves the original as a download with its content type and nosniff", async () => {
+  it("ARC-06@poc FR 4, criterion «Віддача файлу»: a signed link serves the original as a download with its content type and nosniff", async () => {
     const householdId = await newSpace();
     const stored = await store(householdId, csv(), "statement.xls");
     const download = await files.open(householdId, (await files.link(householdId, stored.id)).token);

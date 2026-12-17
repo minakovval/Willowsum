@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Table, type TableColumn, type TableProps, type TableRow } from "./Table.tsx";
 
 /**
- * CMP-26@PoC Table. jsdom has no layout, so what depends on width (cards under 520 px, columns sharing the width)
+ * CMP-26@poc Table. jsdom has no layout, so what depends on width (cards under 520 px, columns sharing the width)
  * is checked on the stylesheet in `Table.css.test.ts`; here: markup, sorting, states, keyboard, names, tooltips.
  */
 afterEach(() => {
@@ -52,8 +52,8 @@ describe("Table: a row's detail line", () => {
   });
 });
 
-describe("CMP-26@PoC Table", () => {
-  it("CMP-26@PoC FR «Клавіатура і екранний читач»: a semantic table with a name, th scope=col and one cell per column", () => {
+describe("CMP-26@poc Table", () => {
+  it("CMP-26@poc FR «Клавіатура і екранний читач»: a semantic table with a name, th scope=col and one cell per column", () => {
     render(ui());
     const table = screen.getByRole("table", { name: "Рахунки" });
     const heads = within(table).getAllByRole("columnheader");
@@ -62,7 +62,7 @@ describe("CMP-26@PoC Table", () => {
     expect(within(table).getAllByRole("cell")).toHaveLength(8);
   });
 
-  it("CMP-26@PoC AC1: a row is a card below 520 px — every cell carries its column name for the card", () => {
+  it("CMP-26@poc AC1: a row is a card below 520 px — every cell carries its column name for the card", () => {
     const { container } = render(ui());
     const cells = [...container.querySelectorAll("tbody tr:first-child td")];
     expect(cells.map((c) => c.getAttribute("data-label"))).toEqual([
@@ -75,14 +75,14 @@ describe("CMP-26@PoC Table", () => {
     expect(container.querySelector(".ws-dtable-wrap")).not.toBeNull();
   });
 
-  it("CMP-26@PoC AC2: in a wide container it is a table with colgroup widths from the schema and no scroll wrapper", () => {
+  it("CMP-26@poc AC2: in a wide container it is a table with colgroup widths from the schema and no scroll wrapper", () => {
     const { container } = render(ui());
     const cols = [...container.querySelectorAll("col")].map((c) => (c as HTMLElement).style.width);
     expect(cols).toEqual(["34%", "22%", "20%", "24%"]);
     expect(container.querySelector("[style*='overflow']")).toBeNull();
   });
 
-  it("CMP-26@PoC AC3: pressing «Вартість» asks to sort; the descending column has a chevron-down icon and aria-sort=descending", () => {
+  it("CMP-26@poc AC3: pressing «Вартість» asks to sort; the descending column has a chevron-down icon and aria-sort=descending", () => {
     const onSort = vi.fn();
     const { rerender } = render(ui({ onSort, sort: { key: "name", direction: "asc" } }));
     fireEvent.click(screen.getByRole("button", { name: /Вартість/ }));
@@ -93,7 +93,7 @@ describe("CMP-26@PoC Table", () => {
     expect(head.querySelector('[data-icon="chevron-down"]')).not.toBeNull();
   });
 
-  it("CMP-26@PoC FR «Стани»: the same column flips chevron-up and chevron-down, the active heading is ink, the others show chevrons-up-down", () => {
+  it("CMP-26@poc FR «Стани»: the same column flips chevron-up and chevron-down, the active heading is ink, the others show chevrons-up-down", () => {
     const { container, rerender } = render(
       ui({ onSort: () => undefined, sort: { key: "when", direction: "asc" } }),
     );
@@ -113,7 +113,7 @@ describe("CMP-26@PoC Table", () => {
     ).not.toBeNull();
   });
 
-  it("CMP-26@PoC AC8: the sort is only in the headings — no sort menu or button outside the table", () => {
+  it("CMP-26@poc AC8: the sort is only in the headings — no sort menu or button outside the table", () => {
     const { container } = render(ui({ onSort: () => undefined, sort: { key: "when", direction: "desc" } }));
     const outside = [...container.querySelectorAll("button, [role='listbox'], [role='menu']")].filter(
       (el) => !el.closest("thead"),
@@ -121,7 +121,7 @@ describe("CMP-26@PoC Table", () => {
     expect(outside).toEqual([]);
   });
 
-  it("CMP-26@PoC AC4: 128 records show «128 записів» and the total above the table", () => {
+  it("CMP-26@poc AC4: 128 records show «128 записів» and the total above the table", () => {
     render(ui({ summary: { count: 128, total: "1 284 560,00 €" } }));
     const summary = screen.getByTestId("table-summary");
     expect(norm(summary.textContent)).toBe("128 записів · 1 284 560,00 €");
@@ -129,7 +129,7 @@ describe("CMP-26@PoC Table", () => {
     expect(summary.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("CMP-26@PoC FR «Будова»: the count takes the plural form of the language (1, 2, 5)", () => {
+  it("CMP-26@poc FR «Будова»: the count takes the plural form of the language (1, 2, 5)", () => {
     for (const [n, text] of [
       [1, "1 запис"],
       [2, "2 записи"],
@@ -141,7 +141,7 @@ describe("CMP-26@PoC Table", () => {
     }
   });
 
-  it("CMP-26@PoC AC5: a name longer than its cell is cut and, when cut, shows a tooltip with the full name", () => {
+  it("CMP-26@poc AC5: a name longer than its cell is cut and, when cut, shows a tooltip with the full name", () => {
     const full = "Накопичувальний рахунок для великих планових витрат родини на кілька років уперед";
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(400);
@@ -153,7 +153,7 @@ describe("CMP-26@PoC Table", () => {
     expect(screen.getByRole("tooltip").textContent).toBe(full);
   });
 
-  it("CMP-26@PoC FR «Вміст»: text that fits has no tooltip and no focus stop; an amount is never cut by the table", () => {
+  it("CMP-26@poc FR «Вміст»: text that fits has no tooltip and no focus stop; an amount is never cut by the table", () => {
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(100);
     const { container } = render(ui());
@@ -167,13 +167,13 @@ describe("CMP-26@PoC Table", () => {
     expect(amount.className).toContain("ws-tabular");
   });
 
-  it("CMP-26@PoC AC7: with `flat` the wrapper carries the flat variant, so rows stay rows in a narrow widget", () => {
+  it("CMP-26@poc AC7: with `flat` the wrapper carries the flat variant, so rows stay rows in a narrow widget", () => {
     const { container } = render(ui({ flat: true }));
     expect(container.querySelector(".ws-dtable-wrap--flat")).not.toBeNull();
     expect(container.querySelector("table")).not.toBeNull();
   });
 
-  it("CMP-26@PoC AC9: another page of rows with other name lengths keeps the same column widths", () => {
+  it("CMP-26@poc AC9: another page of rows with other name lengths keeps the same column widths", () => {
     const { container, rerender } = render(ui());
     const widths = () => [...container.querySelectorAll("col")].map((c) => (c as HTMLElement).style.width);
     const before = widths();
@@ -186,13 +186,13 @@ describe("CMP-26@PoC Table", () => {
     expect(container.querySelector("table")!.className).toContain("ws-dtable");
   });
 
-  it("CMP-26@PoC FR «Розміри і стиль»: a hidden column (ColumnPicker) is not drawn", () => {
+  it("CMP-26@poc FR «Розміри і стиль»: a hidden column (ColumnPicker) is not drawn", () => {
     render(ui({ columns: COLUMNS.map((c) => (c.key === "type" ? { ...c, hidden: true } : c)) }));
     expect(screen.queryByRole("columnheader", { name: "Тип" })).toBeNull();
     expect(screen.getAllByRole("columnheader")).toHaveLength(3);
   });
 
-  it("CMP-26@PoC FR «Стани»: a selected row has its box ticked and named by the record; the box toggles", () => {
+  it("CMP-26@poc FR «Стани»: a selected row has its box ticked and named by the record; the box toggles", () => {
     const onChange = vi.fn();
     const { container } = render(ui({ selection: { selected: new Set(["b"]), onChange } }));
     const box = screen.getByRole("checkbox", { name: "Кредитна ··9021" }) as HTMLInputElement;
@@ -205,7 +205,7 @@ describe("CMP-26@PoC Table", () => {
     expect(onChange).toHaveBeenCalledWith("a", true);
   });
 
-  it("CMP-26@PoC FR «Стани»: in bulk mode the heading can hold the page's box, named by the consumer; it ticks the page and takes a ref", () => {
+  it("CMP-26@poc FR «Стани»: in bulk mode the heading can hold the page's box, named by the consumer; it ticks the page and takes a ref", () => {
     const onChange = vi.fn();
     const ref = { current: null as HTMLInputElement | null };
     render(
@@ -231,7 +231,7 @@ describe("CMP-26@PoC Table", () => {
     expect(screen.getAllByRole("checkbox")).toHaveLength(2);
   });
 
-  it("CMP-26@PoC FR «Стани»: a sort heading carries the schema's tooltip («Сортувати за: …»); without one it has none", () => {
+  it("CMP-26@poc FR «Стани»: a sort heading carries the schema's tooltip («Сортувати за: …»); without one it has none", () => {
     render(
       ui({
         onSort: () => undefined,
@@ -242,14 +242,14 @@ describe("CMP-26@PoC Table", () => {
     expect(screen.getByRole("button", { name: /^Рахунок/ }).hasAttribute("title")).toBe(false);
   });
 
-  it("CMP-26@PoC FR «Стани»: loading is a skeleton of rows (CMP-22), busy, with no table", () => {
+  it("CMP-26@poc FR «Стани»: loading is a skeleton of rows (CMP-22), busy, with no table", () => {
     const { container } = render(ui({ state: "loading", summary: { count: 128 } }));
     expect(container.querySelector("[aria-busy='true']")).not.toBeNull();
     expect(container.querySelectorAll(".ws-skeleton").length).toBeGreaterThan(0);
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("CMP-26@PoC FR «Стани»: empty shows the shared EmptyState (CMP-23) with a title and a text, or the consumer's own (CMP-23@PoC AC6)", () => {
+  it("CMP-26@poc FR «Стани»: empty shows the shared EmptyState (CMP-23) with a title and a text, or the consumer's own (CMP-23@poc AC6)", () => {
     const { container, rerender } = render(ui({ state: "empty", rows: [] }));
     expect(screen.getByRole("heading", { name: "Записів немає" })).toBeTruthy();
     expect(container.querySelector('.ws-state[data-state="empty"][data-placement="block"]')).not.toBeNull();
@@ -258,7 +258,7 @@ describe("CMP-26@PoC Table", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("CMP-26@PoC FR «Стани»: error says what failed, offers «Спробувати ще раз» and the code (CMP-24@PoC AC2)", () => {
+  it("CMP-26@poc FR «Стани»: error says what failed, offers «Спробувати ще раз» and the code (CMP-24@poc AC2)", () => {
     const onRetry = vi.fn();
     render(ui({ state: "error", error: { onRetry, code: "WS-4F2A" } }));
     const alert = screen.getByRole("alert");
@@ -271,7 +271,7 @@ describe("CMP-26@PoC Table", () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
-  it("CMP-26@PoC FR «Клавіатура і екранний читач»: the open row is named by the record, its box by its own «Вибрати …» name, never by the id", () => {
+  it("CMP-26@poc FR «Клавіатура і екранний читач»: the open row is named by the record, its box by its own «Вибрати …» name, never by the id", () => {
     const rows: TableRow[] = [
       { ...row("a", "Зарплатна ··4417"), selectLabel: "Вибрати Зарплатна ··4417" },
       { id: "tech-77", cells: { name: "Гаманець" } },
@@ -290,7 +290,7 @@ describe("CMP-26@PoC Table", () => {
     expect(screen.queryByRole("checkbox", { name: /tech-7/ })).toBeNull();
   });
 
-  it("CMP-26@PoC FR «Клавіатура і екранний читач»: aria-sort is set only on a column that can be sorted here (a button and onSort)", () => {
+  it("CMP-26@poc FR «Клавіатура і екранний читач»: aria-sort is set only on a column that can be sorted here (a button and onSort)", () => {
     const { rerender } = render(ui());
     expect(screen.getAllByRole("columnheader").some((h) => h.hasAttribute("aria-sort"))).toBe(false);
     rerender(ui({ onSort: () => undefined }));
@@ -298,7 +298,7 @@ describe("CMP-26@PoC Table", () => {
     expect(screen.getByRole("columnheader", { name: "Тип" }).hasAttribute("aria-sort")).toBe(false);
   });
 
-  it("CMP-26@PoC FR «Клавіатура і екранний читач»: a row that opens a record takes focus and Enter opens it", () => {
+  it("CMP-26@poc FR «Клавіатура і екранний читач»: a row that opens a record takes focus and Enter opens it", () => {
     const onOpen = vi.fn();
     const { container } = render(
       ui({ onOpen, selection: { selected: new Set(), onChange: () => undefined } }),
@@ -316,7 +316,7 @@ describe("CMP-26@PoC Table", () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 
-  it("CMP-26@PoC FR «Клавіатура і екранний читач»: the sort buttons are in the Tab order, a state is not carried by colour alone", () => {
+  it("CMP-26@poc FR «Клавіатура і екранний читач»: the sort buttons are in the Tab order, a state is not carried by colour alone", () => {
     const { container } = render(ui({ onSort: () => undefined, sort: { key: "name", direction: "asc" } }));
     for (const b of container.querySelectorAll<HTMLButtonElement>(".ws-sort-header")) {
       expect(b.tabIndex).toBe(0);
@@ -325,7 +325,7 @@ describe("CMP-26@PoC Table", () => {
     }
   });
 
-  it("CMP-26@PoC FR «Будова»: a footer (Pagination) sits under the table, not in the error state", () => {
+  it("CMP-26@poc FR «Будова»: a footer (Pagination) sits under the table, not in the error state", () => {
     const { rerender } = render(ui({ footer: <nav aria-label="Сторінки списку" /> }));
     expect(screen.getByRole("navigation", { name: "Сторінки списку" })).toBeTruthy();
     rerender(
@@ -338,7 +338,7 @@ describe("CMP-26@PoC Table", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 
-  it("CMP-26@PoC FR «Вміст»: the package holds no strings of its own — every text arrives by props or i18n (en renders too)", () => {
+  it("CMP-26@poc FR «Вміст»: the package holds no strings of its own — every text arrives by props or i18n (en renders too)", () => {
     const html = renderToStaticMarkup(
       <I18nProvider initialLocale="en">
         <Table caption="Accounts" columns={COLUMNS} rows={[]} state="empty" summary={{ count: 3 }} />

@@ -3,8 +3,8 @@ import { parseErasureCommand } from "./erasure-cli.ts";
 
 const id = "6f1c2a52-6d0e-4c43-9a43-1f0f5d2b9a10";
 
-describe("NFR-12@PoC FR 3: scripts/erasure.ts — the product owner's erasure on a person's request", () => {
-  it("NFR-12@PoC FR 3: parses each command", () => {
+describe("NFR-12@poc FR 3: scripts/erasure.ts — the product owner's erasure on a person's request", () => {
+  it("NFR-12@poc FR 3: parses each command", () => {
     expect(parseErasureCommand(["request", "--email"])).toEqual({
       kind: "request",
       subject: { emailFromStdin: true },
@@ -18,7 +18,7 @@ describe("NFR-12@PoC FR 3: scripts/erasure.ts — the product owner's erasure on
     expect(parseErasureCommand(["reapply"])).toEqual({ kind: "reapply" });
   });
 
-  it("NFR-12@PoC FR 3: refuses a request without a subject, a bad id and unknown commands", () => {
+  it("NFR-12@poc FR 3: refuses a request without a subject, a bad id and unknown commands", () => {
     expect(() => parseErasureCommand(["request"])).toThrow();
     expect(() => parseErasureCommand(["request", "--email", "x@y", "--account", id])).toThrow();
     // The address never comes from argv (it would show in `ps` and shell history).

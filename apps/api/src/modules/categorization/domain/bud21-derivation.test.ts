@@ -9,7 +9,7 @@ import {
 } from "./history-derivation.ts";
 
 /**
- * BUD-21@PoC «Правила з історії розбору» c) (wave 2 row 235): the derivation engine over the array of rows. Every row is
+ * BUD-21@poc «Правила з історії розбору» c) (wave 2 row 235): the derivation engine over the array of rows. Every row is
  * synthetic; categories and accounts are opaque ids.
  */
 const CAT = {
@@ -56,8 +56,8 @@ const forMerchant = (out: readonly DerivedSuggestion[], merchant: string) =>
       s.conditions[0]?.field === "merchant" && (s.conditions[0] as { value?: unknown }).value === merchant,
   );
 
-describe("BUD-21@PoC FR 12, FR 13: «Мерчант дорівнює» and its score", () => {
-  it("BUD-21@PoC AC11: 14 «Продукти» and 1 «Дім» of «Сільпо» give a confident suggestion with 15 rows, 14 agreeing, and «Дім» as an exception in the file", () => {
+describe("BUD-21@poc FR 12, FR 13: «Мерчант дорівнює» and its score", () => {
+  it("BUD-21@poc AC11: 14 «Продукти» and 1 «Дім» of «Сільпо» give a confident suggestion with 15 rows, 14 agreeing, and «Дім» as an exception in the file", () => {
     const rows = [
       ...times(7, () => row({ merchant: "Сільпо", categoryId: CAT.groceries })),
       row({ merchant: "Сільпо", categoryId: CAT.home }),
@@ -77,7 +77,7 @@ describe("BUD-21@PoC FR 12, FR 13: «Мерчант дорівнює» and its s
     expect(s!.rows).toHaveLength(14);
   });
 
-  it("BUD-21@PoC FR 14: the exceptions do not cancel a suggestion while the share stays within the thresholds", () => {
+  it("BUD-21@poc FR 14: the exceptions do not cancel a suggestion while the share stays within the thresholds", () => {
     // 9 of 10 agree (90 %): still confident; the one other row is an exception, nothing has to be corrected.
     const rows = [
       ...times(9, () => row({ merchant: "АТБ", categoryId: CAT.groceries })),
@@ -87,7 +87,7 @@ describe("BUD-21@PoC FR 12, FR 13: «Мерчант дорівнює» and its s
     expect(s).toMatchObject({ kind: "confident", matched: 10, agreeing: 9, exceptions: [rows[9]!.row] });
   });
 
-  it("BUD-21@PoC AC12: «SILPO 1234 KYIV», «SILPO 0456 LVIV» and the like are one merchant by the cleaning of descriptions, one suggestion", () => {
+  it("BUD-21@poc AC12: «SILPO 1234 KYIV», «SILPO 0456 LVIV» and the like are one merchant by the cleaning of descriptions, one suggestion", () => {
     const texts = [
       "SILPO 1234 KYIV",
       "SILPO 0456 LVIV",
@@ -105,7 +105,7 @@ describe("BUD-21@PoC FR 12, FR 13: «Мерчант дорівнює» and its s
     expect(out[0]).toMatchObject({ kind: "confident", matched: 6, conditions: [{ field: "merchant" }] });
   });
 
-  it("BUD-21@PoC FR 13: N of 3–4 all of one category is confident; 2 rows give nothing; 3 rows of two categories nothing", () => {
+  it("BUD-21@poc FR 13: N of 3–4 all of one category is confident; 2 rows give nothing; 3 rows of two categories nothing", () => {
     expect(
       deriveSuggestions(times(3, () => row({ merchant: "Аптека", categoryId: CAT.home })))[0],
     ).toMatchObject({
@@ -121,7 +121,7 @@ describe("BUD-21@PoC FR 12, FR 13: «Мерчант дорівнює» and its s
     ).toEqual([]);
   });
 
-  it("BUD-21@PoC FR 13: a share of 60 % to under 90 % with N ≥ 5 and no refinement is «суперечлива»", () => {
+  it("BUD-21@poc FR 13: a share of 60 % to under 90 % with N ≥ 5 and no refinement is «суперечлива»", () => {
     const rows = mixed(
       times(7, () => row({ merchant: "Епіцентр", categoryId: CAT.home })),
       times(3, () => row({ merchant: "Епіцентр", categoryId: CAT.gifts })),
@@ -131,7 +131,7 @@ describe("BUD-21@PoC FR 12, FR 13: «Мерчант дорівнює» and its s
     expect(out[0]).toMatchObject({ kind: "conflicting", categoryId: CAT.home, matched: 10, agreeing: 7 });
   });
 
-  it("BUD-21@PoC AC14: 9 «Дім», 6 «Одяг», 5 «Подарунки» of «Amazon» and no refining condition with a share of 60 % — no suggestion", () => {
+  it("BUD-21@poc AC14: 9 «Дім», 6 «Одяг», 5 «Подарунки» of «Amazon» and no refining condition with a share of 60 % — no suggestion", () => {
     const rows = mixed(
       times(9, () => row({ merchant: "Amazon", description: "AMAZON EU", categoryId: CAT.home })),
       times(6, () => row({ merchant: "Amazon", description: "AMAZON EU", categoryId: CAT.clothes })),
@@ -141,8 +141,8 @@ describe("BUD-21@PoC FR 12, FR 13: «Мерчант дорівнює» and its s
   });
 });
 
-describe("BUD-21@PoC FR 12: the refining condition of a merchant with mixed categories", () => {
-  it("BUD-21@PoC AC15: 16 «Shell» above 40 EUR «Пальне» and 8 up to 15 EUR «Кафе» give two confident suggestions with an amount threshold and none by the merchant alone", () => {
+describe("BUD-21@poc FR 12: the refining condition of a merchant with mixed categories", () => {
+  it("BUD-21@poc AC15: 16 «Shell» above 40 EUR «Пальне» and 8 up to 15 EUR «Кафе» give two confident suggestions with an amount threshold and none by the merchant alone", () => {
     const rows = mixed(
       times(16, (i) =>
         row({
@@ -178,7 +178,7 @@ describe("BUD-21@PoC FR 12: the refining condition of a merchant with mixed cate
     });
   });
 
-  it("BUD-21@PoC AC13: «Рахунок дорівнює» only for the value matched with an account of the space, none for «Готівка»", () => {
+  it("BUD-21@poc AC13: «Рахунок дорівнює» only for the value matched with an account of the space, none for «Готівка»", () => {
     const rows = mixed(
       times(6, () =>
         row({ merchant: "Ринок", description: "РИНОК", accountId: MONO, categoryId: CAT.groceries }),
@@ -196,7 +196,7 @@ describe("BUD-21@PoC FR 12: the refining condition of a merchant with mixed cate
     expect(out.flatMap((s) => s.conditions).filter((c) => c.field === "account")).toHaveLength(1);
   });
 
-  it("BUD-21@PoC FR 12: «Опис містить <слово>» refines when the words split the merchant's rows; on a tie the earlier condition (amount) wins", () => {
+  it("BUD-21@poc FR 12: «Опис містить <слово>» refines when the words split the merchant's rows; on a tie the earlier condition (amount) wins", () => {
     const byWord = mixed(
       times(5, () => row({ merchant: "Rozetka", description: "ROZETKA KNYHY", categoryId: CAT.gifts })),
       times(5, () => row({ merchant: "Rozetka", description: "ROZETKA TEKHNIKA", categoryId: CAT.home })),
@@ -224,7 +224,7 @@ describe("BUD-21@PoC FR 12: the refining condition of a merchant with mixed cate
     expect(both.every((s) => s.conditions[1]!.field === "amount")).toBe(true);
   });
 
-  it("BUD-21@PoC FR 11: an amount threshold is in the row's currency; rows in another currency or without one match none", () => {
+  it("BUD-21@poc FR 11: an amount threshold is in the row's currency; rows in another currency or without one match none", () => {
     const rows = mixed(
       times(6, () =>
         row({
@@ -266,8 +266,8 @@ describe("BUD-21@PoC FR 12: the refining condition of a merchant with mixed cate
   });
 });
 
-describe("BUD-21@PoC FR 15: a change of habit", () => {
-  it("BUD-21@PoC AC16: 22 «Кафе» before 1 June and 8 «Доставка їжі» from 1 June give a confident «Glovo → Доставка їжі» since 1 June, the 22 older rows no exceptions", () => {
+describe("BUD-21@poc FR 15: a change of habit", () => {
+  it("BUD-21@poc AC16: 22 «Кафе» before 1 June and 8 «Доставка їжі» from 1 June give a confident «Glovo → Доставка їжі» since 1 June, the 22 older rows no exceptions", () => {
     const rows = [
       ...times(22, (i) =>
         row({ merchant: "Glovo", date: `2025-05-${String(i + 1).padStart(2, "0")}`, categoryId: CAT.cafes }),
@@ -292,7 +292,7 @@ describe("BUD-21@PoC FR 15: a change of habit", () => {
     });
   });
 
-  it("BUD-21@PoC FR 15: two latest rows of a new category are no change of habit; a third of another category after the first breaks it", () => {
+  it("BUD-21@poc FR 15: two latest rows of a new category are no change of habit; a third of another category after the first breaks it", () => {
     const two = [
       ...times(10, () => row({ merchant: "Uklon", categoryId: CAT.cafes })),
       ...times(2, () => row({ merchant: "Uklon", categoryId: CAT.delivery })),
@@ -310,7 +310,7 @@ describe("BUD-21@PoC FR 15: a change of habit", () => {
 
 const TRANSFER = "00000000-0000-4000-8000-0000000000aa";
 
-describe("BUD-21@PoC FR 33: a word as the only condition", () => {
+describe("BUD-21@poc FR 33: a word as the only condition", () => {
   const ac47 = () => [
     ...times(4, (i) => row({ description: `абонплата лінія ${i}`, categoryId: CAT.subscriptions })),
     ...times(8, (i) => row({ description: `поповнення рахунок ${i}`, categoryId: TRANSFER })),
@@ -319,7 +319,7 @@ describe("BUD-21@PoC FR 33: a word as the only condition", () => {
   const find = (out: DerivedSuggestion[], text: string) =>
     out.find((s) => s.conditions.some((c) => c.field === "description" && String(c.value).includes(text)));
 
-  it("BUD-21@PoC AC47: «Опис містить абонплата → Зв'язок» (4 rows) is conflicting, «Опис містить поповнення → Переказ» (8 rows) is conflicting too, «Мерчант дорівнює Пекарня Колосок → Кафе» (3 rows) stays confident", () => {
+  it("BUD-21@poc AC47: «Опис містить абонплата → Зв'язок» (4 rows) is conflicting, «Опис містить поповнення → Переказ» (8 rows) is conflicting too, «Мерчант дорівнює Пекарня Колосок → Кафе» (3 rows) stays confident", () => {
     const out = deriveSuggestions(ac47(), TRANSFER);
     expect(find(out, "абонплата")).toMatchObject({
       kind: "conflicting",
@@ -332,7 +332,7 @@ describe("BUD-21@PoC FR 33: a word as the only condition", () => {
     expect(out.filter((s) => s.kind === "confident")).toHaveLength(1);
   });
 
-  it("BUD-21@PoC FR 33: only «Переказ» alone (N ≥ 5) or only N < 5 alone is enough; N = 5 of another category and 12 rows stay confident (AC17)", () => {
+  it("BUD-21@poc FR 33: only «Переказ» alone (N ≥ 5) or only N < 5 alone is enough; N = 5 of another category and 12 rows stay confident (AC17)", () => {
     const five = times(5, (i) => row({ description: `абонплата лінія ${i}`, categoryId: CAT.subscriptions }));
     expect(find(deriveSuggestions(five, TRANSFER), "абонплата")?.kind).toBe("confident");
     const eight = times(8, (i) => row({ description: `поповнення рахунок ${i}`, categoryId: TRANSFER }));
@@ -344,7 +344,7 @@ describe("BUD-21@PoC FR 33: a word as the only condition", () => {
     expect(find(deriveSuggestions(three, TRANSFER), "абонплата")?.kind).toBe("conflicting");
   });
 
-  it("BUD-21@PoC FR 33: after a change of habit (FR 15) N is the rows from that date: 3 rows since June are conflicting, though 9 rows have the word", () => {
+  it("BUD-21@poc FR 33: after a change of habit (FR 15) N is the rows from that date: 3 rows since June are conflicting, though 9 rows have the word", () => {
     const rows = [
       ...times(6, (i) =>
         row({
@@ -368,7 +368,7 @@ describe("BUD-21@PoC FR 33: a word as the only condition", () => {
     });
   });
 
-  it("BUD-21@PoC FR 33: a «Мерчант дорівнює» suggestion with the refining condition «Опис містить» keeps its kind with N < 5", () => {
+  it("BUD-21@poc FR 33: a «Мерчант дорівнює» suggestion with the refining condition «Опис містить» keeps its kind with N < 5", () => {
     const rows = [
       ...times(3, (i) =>
         row({ merchant: "Пекарня Колосок", description: `торт ${i}`, categoryId: CAT.gifts }),
@@ -383,7 +383,7 @@ describe("BUD-21@PoC FR 33: a word as the only condition", () => {
     expect(out.every((s) => s.kind === "confident")).toBe(true);
   });
 
-  it("BUD-21@PoC AC29: the hardened suggestions are the same on every run and for any row order", () => {
+  it("BUD-21@poc AC29: the hardened suggestions are the same on every run and for any row order", () => {
     const rows = ac47();
     const a = deriveSuggestions(rows, TRANSFER);
     expect(deriveSuggestions([...rows].reverse(), TRANSFER)).toEqual(a);
@@ -391,8 +391,8 @@ describe("BUD-21@PoC FR 33: a word as the only condition", () => {
   });
 });
 
-describe("BUD-21@PoC FR 12: «Опис містить <слово або фраза>»", () => {
-  it("BUD-21@PoC AC17: 12 rows without a merchant whose descriptions contain «ОСББ», all «Комунальні», give a confident «Опис містить ОСББ»", () => {
+describe("BUD-21@poc FR 12: «Опис містить <слово або фраза>»", () => {
+  it("BUD-21@poc AC17: 12 rows without a merchant whose descriptions contain «ОСББ», all «Комунальні», give a confident «Опис містить ОСББ»", () => {
     const rows = times(12, (i) =>
       row({ merchant: null, description: `Внесок ОСББ за ${i + 1} місяць`, categoryId: CAT.utilities }),
     );
@@ -405,7 +405,7 @@ describe("BUD-21@PoC FR 12: «Опис містить <слово або фра�
     expect(c).toEqual({ field: "description", operator: "contains", value: "Внесок ОСББ за" });
   });
 
-  it("BUD-21@PoC FR 12: a word grows into the phrase every row shares, in the file's case", () => {
+  it("BUD-21@poc FR 12: a word grows into the phrase every row shares, in the file's case", () => {
     const rows = times(5, (i) =>
       row({ merchant: null, description: `Оплата Київводоканал рахунок ${i}`, categoryId: CAT.utilities }),
     );
@@ -416,7 +416,7 @@ describe("BUD-21@PoC FR 12: «Опис містить <слово або фра�
     });
   });
 
-  it("BUD-21@PoC FR 12: words shorter than 3 characters, numbers and dates are not taken; a word of one merchant only is no candidate", () => {
+  it("BUD-21@poc FR 12: words shorter than 3 characters, numbers and dates are not taken; a word of one merchant only is no candidate", () => {
     expect(descriptionWords("на 12.03.2025 оплата 2025 ab осбб7 осбб")).toEqual(["оплата", "осбб"]);
     // «Prostir» rows: one merchant, 2 rows, too few for the merchant; its word is not shared with another source.
     const rows = times(4, () =>
@@ -426,7 +426,7 @@ describe("BUD-21@PoC FR 12: «Опис містить <слово або фра�
     expect(deriveSuggestions(rows).filter((s) => s.conditions[0]!.field === "description")).toEqual([]);
   });
 
-  it("BUD-21@PoC EC7: of two candidates that explain the same rows (the merchant and a word of its description) the earlier one stays", () => {
+  it("BUD-21@poc EC7: of two candidates that explain the same rows (the merchant and a word of its description) the earlier one stays", () => {
     const rows = [
       ...times(6, () =>
         row({ merchant: "Novus", description: "NOVUS SUPERMARKET", categoryId: CAT.groceries }),
@@ -440,7 +440,7 @@ describe("BUD-21@PoC FR 12: «Опис містить <слово або фра�
     expect(out.map((s) => s.conditions[0]!.field)).toEqual(["merchant"]);
   });
 
-  it("BUD-21@PoC FR 12: a word shared by rows of two merchants left unexplained gives a suggestion", () => {
+  it("BUD-21@poc FR 12: a word shared by rows of two merchants left unexplained gives a suggestion", () => {
     const rows = [
       ...times(2, () => row({ merchant: "Kino A", description: "KINO A CINEMA", categoryId: CAT.gifts })),
       ...times(2, () => row({ merchant: "Kino B", description: "KINO B CINEMA", categoryId: CAT.gifts })),
@@ -452,8 +452,8 @@ describe("BUD-21@PoC FR 12: «Опис містить <слово або фра�
   });
 });
 
-describe("BUD-21@PoC FR 17: tags", () => {
-  it("BUD-21@PoC AC19: 10 «Netflix» rows of «Підписки», 9 with the tag «родина», give the actions «категорія Підписки» and «тег родина»", () => {
+describe("BUD-21@poc FR 17: tags", () => {
+  it("BUD-21@poc AC19: 10 «Netflix» rows of «Підписки», 9 with the tag «родина», give the actions «категорія Підписки» and «тег родина»", () => {
     const rows = [
       ...times(9, (i) =>
         row({ merchant: "Netflix", categoryId: CAT.subscriptions, tags: i === 0 ? ["Родина"] : ["родина "] }),
@@ -470,7 +470,7 @@ describe("BUD-21@PoC FR 17: tags", () => {
   });
 });
 
-describe("BUD-21@PoC FR 11: a deterministic engine", () => {
+describe("BUD-21@poc FR 11: a deterministic engine", () => {
   const sample = (): DerivationRow[] => {
     next = 1;
     return [
@@ -486,7 +486,7 @@ describe("BUD-21@PoC FR 11: a deterministic engine", () => {
     ];
   };
 
-  it("BUD-21@PoC AC29: the same rows give the same suggestions, numbers and order — also when the rows come in another order", () => {
+  it("BUD-21@poc AC29: the same rows give the same suggestions, numbers and order — also when the rows come in another order", () => {
     const first = deriveSuggestions(sample());
     const again = deriveSuggestions(sample());
     const shuffled = deriveSuggestions([...sample()].reverse());
@@ -495,7 +495,7 @@ describe("BUD-21@PoC FR 11: a deterministic engine", () => {
     expect(first.length).toBeGreaterThanOrEqual(4);
   });
 
-  it("BUD-21@PoC FR 11: the order of the suggestions — confident first, more conditions, larger N, then the merchant or the word", () => {
+  it("BUD-21@poc FR 11: the order of the suggestions — confident first, more conditions, larger N, then the merchant or the word", () => {
     const out = deriveSuggestions(sample());
     expect(out.map((s) => [s.kind, s.conditions.length, s.matched])).toEqual(
       [...out.map((s) => [s.kind, s.conditions.length, s.matched])].sort(
@@ -509,8 +509,8 @@ describe("BUD-21@PoC FR 11: a deterministic engine", () => {
   });
 });
 
-describe("BUD-21@PoC FR 10: 20 000 rows", () => {
-  it("BUD-21@PoC AC31: the engine derives over 20 000 rows well within 60 seconds", () => {
+describe("BUD-21@poc FR 10: 20 000 rows", () => {
+  it("BUD-21@poc AC31: the engine derives over 20 000 rows well within 60 seconds", () => {
     next = 1;
     const merchants = Array.from(
       { length: 400 },

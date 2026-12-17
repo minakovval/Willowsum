@@ -2,27 +2,27 @@ import { describe, expect, it } from "vitest";
 import { operationKind, operationTypes, type HistoryColumn, type HistoryRow } from "./index.ts";
 
 /**
- * BUD-21@PoC FR 31, EC18: what a value of the operation-type column means — spelled as a person or a bank spells it
+ * BUD-21@poc FR 31, EC18: what a value of the operation-type column means — spelled as a person or a bank spells it
  * (a typo, a cut word, punctuation around it), and, for a value no word places, the sign of its amounts. Synthetic values.
  */
-describe("BUD-21@PoC FR 31: a value of the operation-type column spelled loosely", () => {
-  it("BUD-21@PoC FR 31: «Expence» (a misspelling of «Expense») is an expense", () => {
+describe("BUD-21@poc FR 31: a value of the operation-type column spelled loosely", () => {
+  it("BUD-21@poc FR 31: «Expence» (a misspelling of «Expense») is an expense", () => {
     expect(operationKind("Expence")).toBe("expense");
   });
 
-  it("BUD-21@PoC FR 31: «Expens» (a cut word) is an expense", () => {
+  it("BUD-21@poc FR 31: «Expens» (a cut word) is an expense", () => {
     expect(operationKind("Expens")).toBe("expense");
   });
 
-  it("BUD-21@PoC FR 31: «Incom» is an income", () => {
+  it("BUD-21@poc FR 31: «Incom» is an income", () => {
     expect(operationKind("Incom")).toBe("income");
   });
 
-  it("BUD-21@PoC FR 31: «витрта» (a letter missed) is an expense", () => {
+  it("BUD-21@poc FR 31: «витрта» (a letter missed) is an expense", () => {
     expect(operationKind("витрта")).toBe("expense");
   });
 
-  it("BUD-21@PoC FR 31: case, spaces and punctuation around a word do not matter", () => {
+  it("BUD-21@poc FR 31: case, spaces and punctuation around a word do not matter", () => {
     expect(operationKind("  EXPENSE. ")).toBe("expense");
     expect(operationKind("«Дохід»")).toBe("income");
     expect(operationKind("Надходження коштів")).toBe("income");
@@ -30,7 +30,7 @@ describe("BUD-21@PoC FR 31: a value of the operation-type column spelled loosely
     expect(operationKind("Revenues")).toBe("income");
   });
 
-  it("BUD-21@PoC EC18: a value near no known word stays unknown — a question", () => {
+  it("BUD-21@poc EC18: a value near no known word stays unknown — a question", () => {
     expect(operationKind("Коригування балансу")).toBeNull();
     expect(operationKind("Refund")).toBeNull();
     expect(operationKind("Exchange")).toBeNull();
@@ -38,7 +38,7 @@ describe("BUD-21@PoC FR 31: a value of the operation-type column spelled loosely
     expect(operationKind("")).toBeNull();
   });
 
-  it("BUD-21@PoC FR 31: a transfer stays a transfer, and a word near «transfer» is never read as an expense or an income", () => {
+  it("BUD-21@poc FR 31: a transfer stays a transfer, and a word near «transfer» is never read as an expense or an income", () => {
     expect(operationKind("Transfer")).toBe("transfer");
     expect(operationKind("Переказ між рахунками")).toBe("transfer");
     expect(operationKind("Transfr")).toBeNull();
@@ -46,7 +46,7 @@ describe("BUD-21@PoC FR 31: a value of the operation-type column spelled loosely
   });
 });
 
-describe("BUD-21@PoC FR 31: a value no word places, by the sign of its amounts", () => {
+describe("BUD-21@poc FR 31: a value no word places, by the sign of its amounts", () => {
   const column: HistoryColumn = {
     column: 2,
     header: "Тип",
@@ -73,7 +73,7 @@ describe("BUD-21@PoC FR 31: a value no word places, by the sign of its amounts",
       flags: [],
     }) satisfies HistoryRow;
 
-  it("BUD-21@PoC FR 31: amounts with a sign — a value all of whose amounts are negative is preselected as an expense by the sign, all positive as an income", () => {
+  it("BUD-21@poc FR 31: amounts with a sign — a value all of whose amounts are negative is preselected as an expense by the sign, all positive as an income", () => {
     const types = operationTypes(
       [
         row("Витрата", "-10.00"),
@@ -94,7 +94,7 @@ describe("BUD-21@PoC FR 31: a value no word places, by the sign of its amounts",
     ]);
   });
 
-  it("BUD-21@PoC EC18: amounts without a sign — an unknown value stays a question", () => {
+  it("BUD-21@poc EC18: amounts without a sign — an unknown value stays a question", () => {
     const types = operationTypes([row("Витрата", "10.00"), row("Списання X", "5.00")], [column])!;
     expect(types.signed).toBe(false);
     expect(types.values.find((v) => v.value === "Списання X")).toEqual({
@@ -106,8 +106,8 @@ describe("BUD-21@PoC FR 31: a value no word places, by the sign of its amounts",
   });
 });
 
-describe("BUD-21@PoC FR 31 (sign preselection guard)", () => {
-  it("BUD-21@PoC FR 31: a value spelt near «transfer» or «ignore» is not preselected by the sign", () => {
+describe("BUD-21@poc FR 31 (sign preselection guard)", () => {
+  it("BUD-21@poc FR 31: a value spelt near «transfer» or «ignore» is not preselected by the sign", () => {
     const col = {
       column: 1,
       role: { chosen: { value: "transfer-flag" }, alternatives: [], evidence: [] },

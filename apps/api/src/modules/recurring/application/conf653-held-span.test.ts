@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { chargesInMonth, trackPayment, type Candidate, type Hold, type TrackInput } from "../domain/index.ts";
 
 /**
- * Confirmation review of #653 (BUD-07@PoC FR 13, BUD-03@PoC FR 5): the held-span exclusion of unpaid charges from the
+ * Confirmation review of #653 (BUD-07@poc FR 13, BUD-03@poc FR 5): the held-span exclusion of unpaid charges from the
  * month («Можна витратити») — the survivors of the mutants on `chargesInMonth`. Synthetic amounts, fixed «today».
  */
 const eur = (a: string) => Money.of(a, "EUR");
@@ -43,8 +43,8 @@ function track(more: Partial<TrackInput> = {}) {
 const month = (r: ReturnType<typeof track>, m: string) =>
   chargesInMonth(r.p, r.t, m, TODAY).map((c) => [c.dueOn, c.status]);
 
-describe("BUD-07@PoC FR 13: the held span leaves «Можна витратити», the paid charges stay", () => {
-  it("BUD-07@PoC FR 13: «Можливо, скасований» paused to a date — nothing up to the pause's end, the dates after it count (FR 10: the end of the pause restarts the misses)", () => {
+describe("BUD-07@poc FR 13: the held span leaves «Можна витратити», the paid charges stay", () => {
+  it("BUD-07@poc FR 13: «Можливо, скасований» paused to a date — nothing up to the pause's end, the dates after it count (FR 10: the end of the pause restarts the misses)", () => {
     const dated = track({
       candidates: [paidOn("2026-07-05")],
       holds: [{ kind: "pause", from: TODAY, until: "2026-11-30" }],
@@ -59,7 +59,7 @@ describe("BUD-07@PoC FR 13: the held span leaves «Можна витратити
     expect(month(open, "2026-12")).toEqual([]);
   });
 
-  it("BUD-07@PoC FR 13: a charge paid within a pause stays in the month; an unpaid one still in its window («Очікується») when the pause began does not", () => {
+  it("BUD-07@poc FR 13: a charge paid within a pause stays in the month; an unpaid one still in its window («Очікується») when the pause began does not", () => {
     const paid = track({
       candidates: [paidOn("2026-11-05")],
       holds: [{ kind: "pause", from: "2026-11-03", until: null }],
@@ -74,7 +74,7 @@ describe("BUD-07@PoC FR 13: the held span leaves «Можна витратити
     expect(month(inWindow, "2026-11")).toEqual([]);
   });
 
-  it("BUD-07@PoC FR 13: a pause whose last day is today still holds — the charge overdue before it is out of the month", () => {
+  it("BUD-07@poc FR 13: a pause whose last day is today still holds — the charge overdue before it is out of the month", () => {
     const pause: Hold = { kind: "pause", from: "2026-11-10", until: TODAY };
     const r = track({
       createdOn: "2026-09-01",

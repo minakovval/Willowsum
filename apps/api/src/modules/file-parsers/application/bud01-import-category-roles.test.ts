@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseStatement } from "./parse-statement.ts";
 
 /**
- * BUD-01@PoC FR 4, AC1 (import part): a statement's merchant category code and the bank's own category are columns with
+ * BUD-01@poc FR 4, AC1 (import part): a statement's merchant category code and the bank's own category are columns with
  * roles of their own, read into each row's event (`mcc`, `bankCategory`), so module categorization can use them when
  * the transaction is created. Synthetic rows only.
  */
@@ -17,8 +17,8 @@ const ROWS = [
 ];
 const parse = (rows: readonly (readonly string[])[]) => parseStatement(csv(rows), {}, UAH_ACCOUNT);
 
-describe("BUD-01@PoC AC1: the bank's category and the MCC of a statement are read", () => {
-  it("BUD-01@PoC AC1: a column «MCC» takes the role mcc and «Категорія банку» the role bank-category, each with its header word as evidence", () => {
+describe("BUD-01@poc AC1: the bank's category and the MCC of a statement are read", () => {
+  it("BUD-01@poc AC1: a column «MCC» takes the role mcc and «Категорія банку» the role bank-category, each with its header word as evidence", () => {
     const { analysis } = parse([HEADER, ...ROWS]);
     const by = (n: number) => analysis.columns.find((c) => c.column === n)!.role;
     expect(by(3).chosen.value).toBe("mcc");
@@ -29,7 +29,7 @@ describe("BUD-01@PoC AC1: the bank's category and the MCC of a statement are rea
     expect(analysis.columns.find((c) => c.column === 5)!.role.chosen.value).toBe("amount");
   });
 
-  it("BUD-01@PoC AC1: each row's event carries its MCC (four digits, a leading zero kept) and its bank category as printed, null where the row has none", () => {
+  it("BUD-01@poc AC1: each row's event carries its MCC (four digits, a leading zero kept) and its bank category as printed, null where the row has none", () => {
     const { events } = parse([HEADER, ...ROWS]).events;
     expect(events.map((e) => [e.mcc, e.bankCategory])).toEqual([
       ["5411", "Супермаркети"],
@@ -38,7 +38,7 @@ describe("BUD-01@PoC AC1: the bank's category and the MCC of a statement are rea
     ]);
   });
 
-  it("BUD-01@PoC AC1: a bare «Категорія» column is not the bank's category (it is the user's own in a history file); a file with neither column reads null", () => {
+  it("BUD-01@poc AC1: a bare «Категорія» column is not the bank's category (it is the user's own in a history file); a file with neither column reads null", () => {
     const bare = parse([
       ["Дата", "Контрагент", "Категорія", "Сума в валюті картки (UAH)"],
       ["13.03.2026", "Магазин Тест", "Супермаркети", "-85,00"],

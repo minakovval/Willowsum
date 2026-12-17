@@ -50,7 +50,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * #567 with BUD-03@PoC a) (wave 2 row 34): the port `BudgetObligations` live — the budget's adapter over the real
+ * #567 with BUD-03@poc a) (wave 2 row 34): the port `BudgetObligations` live — the budget's adapter over the real
  * recurring (the month's charges), accounts and liabilities (a loan's monthly payment) and transactions (whether the month
  * has a payment to the loan) modules, at today's NBU rate (fx-rates), on a real PostgreSQL through the real API: BUD-02
  * AC6, AC7, FR 3 (the bar), FR 15, FR 16 «Очікувані платежі», FR 19 and AC9 (D, E), the port in another currency
@@ -298,7 +298,7 @@ afterEach(async () => {
 });
 
 describe("#567: «Розподіл» with the live port (POST /v1/budget/allocation)", () => {
-  it("BUD-02@PoC AC6: income 5 600 €, limits 2 860 €, no regular payments outside the limits — «не розподілено 2 740 €», a surplus (live port)", async () => {
+  it("BUD-02@poc AC6: income 5 600 €, limits 2 860 €, no regular payments outside the limits — «не розподілено 2 740 €», a surplus (live port)", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const cafes = await category(space, "Кафе і ресторани");
@@ -323,7 +323,7 @@ describe("#567: «Розподіл» with the live port (POST /v1/budget/allocat
     });
   });
 
-  it("BUD-02@PoC AC7: income 3 000 €, limits 3 200 € — «Звідки візьмуться 200 €?»; covered only when the options sum to 200 € (live port)", async () => {
+  it("BUD-02@poc AC7: income 3 000 €, limits 3 200 € — «Звідки візьмуться 200 €?»; covered only when the options sum to 200 € (live port)", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const body = { incomePlan: eur("3000"), limits: [{ categoryId: groceries, amount: eur("3200") }] };
@@ -336,7 +336,7 @@ describe("#567: «Розподіл» with the live port (POST /v1/budget/allocat
     });
   });
 
-  it("BUD-02@PoC FR 15: the regular payments outside the limits (FR 3 bar) and a loan's monthly payment once, as a minimum payment — never as a regular payment too (live port)", async () => {
+  it("BUD-02@poc FR 15: the regular payments outside the limits (FR 3 bar) and a loan's monthly payment once, as a minimum payment — never as a regular payment too (live port)", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     await payment(space, { amount: eur("15.99"), anchorDate: "2026-11-25" });
@@ -357,7 +357,7 @@ describe("#567: «Розподіл» with the live port (POST /v1/budget/allocat
     });
   });
 
-  it("BUD-02@PoC FR 15: a proportional first period counts the regular charges from its first day (live port)", async () => {
+  it("BUD-02@poc FR 15: a proportional first period counts the regular charges from its first day (live port)", async () => {
     const space = await newSpace();
     await payment(space, { amount: eur("30"), anchorDate: "2026-11-25" });
     await payment(space, { amount: eur("70"), anchorDate: "2026-11-02" });
@@ -367,7 +367,7 @@ describe("#567: «Розподіл» with the live port (POST /v1/budget/allocat
 });
 
 describe("#567: «Категорії» and «Очікувані платежі» with the live port (GET /v1/budget/periods/{period})", () => {
-  it("BUD-02@PoC FR 19: D and E from the live port — only the mandatory categories (their rest and own unpaid payments); the loan's unpaid monthly payment is in the unpaid regular payments until the month has a payment to it (BUD-03 FR 5)", async () => {
+  it("BUD-02@poc FR 19: D and E from the live port — only the mandatory categories (their rest and own unpaid payments); the loan's unpaid monthly payment is in the unpaid regular payments until the month has a payment to it (BUD-03 FR 5)", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти"); // mandatory by default
     const acc = await current(space);
@@ -398,7 +398,7 @@ describe("#567: «Категорії» and «Очікувані платежі»
     });
   });
 
-  it("BUD-03@PoC FR 5: only a payment to the loan in the month pays it — not one of the month before, not a charge on the loan (a negative amount); the 1st counts", async () => {
+  it("BUD-03@poc FR 5: only a payment to the loan in the month pays it — not one of the month before, not a charge on the loan (a negative amount); the 1st counts", async () => {
     const space = await newSpace();
     const credit = await loan(space, eur("250"));
     await transaction(space, credit, "250.00", "2026-10-31");
@@ -412,7 +412,7 @@ describe("#567: «Категорії» and «Очікувані платежі»
     expect(await paid()).toEqual([true]);
   });
 
-  it("BUD-03@PoC FR 5: a hidden payment or a merged duplicate does not pay the loan (#588 item 5)", async () => {
+  it("BUD-03@poc FR 5: a hidden payment or a merged duplicate does not pay the loan (#588 item 5)", async () => {
     const space = await newSpace();
     const credit = await loan(space, eur("250"));
     const hiddenId = await transaction(space, credit, "250.00", "2026-11-10");
@@ -433,7 +433,7 @@ describe("#567: «Категорії» and «Очікувані платежі»
     expect(await paid()).toEqual([false]);
   });
 
-  it("BUD-02@PoC AC9: the totals row with the live port — «Ще потрібно на обов'язкові» and «Вільний залишок» match the categories", async () => {
+  it("BUD-02@poc AC9: the totals row with the live port — «Ще потрібно на обов'язкові» and «Вільний залишок» match the categories", async () => {
     const space = await newSpace();
     const rent = await category(space, "Продукти"); // mandatory by default
     const cafes = await category(space, "Кафе і ресторани");
@@ -478,7 +478,7 @@ describe("#567: «Категорії» and «Очікувані платежі»
     });
   });
 
-  it("BUD-02@PoC FR 16: a future month shows «Очікувані платежі» by category from the live port — every date of the schedule; a past month has none", async () => {
+  it("BUD-02@poc FR 16: a future month shows «Очікувані платежі» by category from the live port — every date of the schedule; a past month has none", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     await createBudget(space, { limits: [{ categoryId: groceries, amount: eur("500") }] });
@@ -504,7 +504,7 @@ describe("#567: «Категорії» and «Очікувані платежі»
     expect(res.statusCode).toBe(404);
   });
 
-  it("BUD-02@PoC FR 16: a past month is plan against fact — no «Очікувані платежі», no D or E, even with the live port", async () => {
+  it("BUD-02@poc FR 16: a past month is plan against fact — no «Очікувані платежі», no D or E, even with the live port", async () => {
     const space = await newSpace();
     await createBudget(space, { incomePlan: eur("100") });
     await db.owner.query(`UPDATE budget.budgets SET first_period = '2026-10-01' WHERE household_id = $1`, [
@@ -519,7 +519,7 @@ describe("#567: «Категорії» and «Очікувані платежі»
 });
 
 describe("#567: the port in another currency and another space", () => {
-  it("BUD-03@PoC EC4: a regular payment and a loan in another currency — converted at today's rate; without today's, at the nearest one «приблизно»; without any rate — no figure", async () => {
+  it("BUD-03@poc EC4: a regular payment and a loan in another currency — converted at today's rate; without today's, at the nearest one «приблизно»; without any rate — no figure", async () => {
     const space = await newSpace();
     await payment(space, { amount: { amount: "10.00", currency: "USD" }, anchorDate: "2026-11-25" });
     await loan(space, { amount: "100.00", currency: "USD" });

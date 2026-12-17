@@ -4,7 +4,7 @@ import { test as base } from "@playwright/test";
 import { dayOf, eur, worldToday, monthOf, World } from "./world.ts";
 
 /**
- * FLW-41@PoC AC3, FR 7 at its size: 1 200 transactions applied by a rule in the background (#1281). The test leaves its
+ * FLW-41@poc AC3, FR 7 at its size: 1 200 transactions applied by a rule in the background (#1281). The test leaves its
  * space's jobs behind it (1 200 hand-offs in three modules and 1 200 categorizations), which the one worker of the stack
  * takes minutes to finish, and the foreground ones go before every background job of every space: ACC-POC-04 waited
  * 3.7 minutes for its two «Сільпо» categories behind them. A `.load.spec.ts` file runs in its own project after all
@@ -49,7 +49,7 @@ async function fillRule(word: string, category: string) {
 }
 
 // Last: the rest of its 1 200 goes on in the worker after the test ends, so no other test of this space waits on it.
-test("FLW-41@PoC AC3, FLW-41@PoC FR 7: 1 200 transactions are applied in the background with progress", async () => {
+test("FLW-41@poc AC3, FLW-41@poc FR 7: 1 200 transactions are applied in the background with progress", async () => {
   test.setTimeout(150_000);
   // 1 200 requests are more than the 600 a minute of one client address (NFR-14 FR 5): every batch comes from its own address.
   let created = 0;

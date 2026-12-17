@@ -8,7 +8,7 @@ import {
 } from "./index.ts";
 
 /**
- * #853 security review (FIN-01@PoC FR 26, BUD-02@PoC FR 9): the bank's own interest operation reaches the budget only
+ * #853 security review (FIN-01@poc FR 26, BUD-02@poc FR 9): the bank's own interest operation reaches the budget only
  * in the dates asked — `calculateLoans` reads every operation since the loan's opening, so the window is `loanSpending`'s
  * own guard. «Кредит» 12 000,00 € at 6 %; synthetic data, amounts in cents.
  */
@@ -53,8 +53,8 @@ const op = (
   source: "manual" | "imported" = "manual",
 ): CashflowLoanOperation => ({ id, accountId: "loan", amount: eur(cents), date, source });
 
-describe("FIN-01@PoC FR 26, BUD-02@PoC FR 9: the bank's interest operation of another month is not the window's spending", () => {
-  it("FIN-01@PoC FR 26, BUD-02@PoC FR 9: September's bank interest (−58,00 €) stays out of October; October has only its own calculated 60,00 €", async () => {
+describe("FIN-01@poc FR 26, BUD-02@poc FR 9: the bank's interest operation of another month is not the window's spending", () => {
+  it("FIN-01@poc FR 26, BUD-02@poc FR 9: September's bank interest (−58,00 €) stays out of October; October has only its own calculated 60,00 €", async () => {
     const operations = [
       op("september", 65_000, "2026-09-05"),
       op("bank-september", -5_800, "2026-09-20", "imported"),

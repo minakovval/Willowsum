@@ -9,7 +9,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Security review of #658 (IMP-04@PoC FR 5, FR 6 at apply time): the other transaction of a link (`mergeInto`,
+ * Security review of #658 (IMP-04@poc FR 5, FR 6 at apply time): the other transaction of a link (`mergeInto`,
  * `replaces`) is re-checked under its row lock in module transactions — another space's or another account's
  * transaction, a changed amount, one merged or with something merged into it, a manual one where a pending one is
  * named and the reverse: no link, nothing of the other transaction changes, the row is written on its own or (a key

@@ -6,9 +6,9 @@ import { projectionSeries } from "./goals/projection.ts";
 import type { Goal } from "./goals/model.ts";
 
 /**
- * DS-17@PoC FR 1, FR 2, AC 1 on the goals screen (issue #1048): the chart «Проєкція» takes the plan curve and the forecast
+ * DS-17@poc FR 1, FR 2, AC 1 on the goals screen (issue #1048): the chart «Проєкція» takes the plan curve and the forecast
  * from `LineChart` — the «Сьогодні» marker, a solid actual part, the plan dashed and the forecast dotted in `brand`.
- * DS-16@PoC EC 1 (issue #1042): the legend stays inside the card, a long text ends in an ellipsis; the 1280 px case is
+ * DS-16@poc EC 1 (issue #1042): the legend stays inside the card, a long text ends in an ellipsis; the 1280 px case is
  * the Playwright screenshot in the PR body.
  */
 const eur = (amount: string) => ({ amount, currency: "EUR" });
@@ -36,14 +36,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("DS-17@PoC forecast on the goal chart", () => {
-  it("DS-17@PoC FR 2: the chart has the «Сьогодні» marker on today's date", () => {
+describe("DS-17@poc forecast on the goal chart", () => {
+  it("DS-17@poc FR 2: the chart has the «Сьогодні» marker on today's date", () => {
     const { container } = render(<GoalProjection goal={goal()} today={TODAY} />);
     const marker = within(container).getByRole("img", { name: /^Сьогодні, 2\sлистопада\s2026$/ });
     expect(marker.classList.contains("ws-chart-today")).toBe(true);
   });
 
-  it("DS-17@PoC FR 1: «Зібрано» is solid, the plan dashed 4 / 4 and the forecast dotted 1 / 5 in brand, not a second legend entry «Прогноз»", () => {
+  it("DS-17@poc FR 1: «Зібрано» is solid, the plan dashed 4 / 4 and the forecast dotted 1 / 5 in brand, not a second legend entry «Прогноз»", () => {
     const { container } = render(<GoalProjection goal={goal()} today={TODAY} />);
     const path = (id: string, kind?: string) =>
       container.querySelector(`[data-series="${id}"] path${kind ? `[data-part="${kind}"]` : ""}`)!;
@@ -54,7 +54,7 @@ describe("DS-17@PoC forecast on the goal chart", () => {
     expect(container.querySelector(".ws-chart-legend-item--forecast")).toBeNull();
   });
 
-  it("DS-17@PoC AC 1: a goal with a forecast shows the marker, the solid actual part and the dotted forecast; the series pass the plan as `plan`", () => {
+  it("DS-17@poc AC 1: a goal with a forecast shows the marker, the solid actual part and the dotted forecast; the series pass the plan as `plan`", () => {
     const series = projectionSeries(goal(), TODAY, { collected: "З", plan: "П", forecast: "Пр" })!;
     expect(series.find((s) => s.id === "plan")!.plan).toBe(true);
     expect(series.find((s) => s.id === "forecast")!.plan).toBeUndefined();
@@ -63,7 +63,7 @@ describe("DS-17@PoC forecast on the goal chart", () => {
     expect(container.querySelector('path[data-part="forecast"]')).not.toBeNull();
   });
 
-  it("DS-17@PoC AC 1: a goal without a pace has the marker and the plan, and no forecast line", () => {
+  it("DS-17@poc AC 1: a goal without a pace has the marker and the plan, and no forecast line", () => {
     const { container } = render(
       <GoalProjection goal={goal({ forecastDate: null, pace: null })} today={TODAY} />,
     );
@@ -71,7 +71,7 @@ describe("DS-17@PoC forecast on the goal chart", () => {
     expect(container.querySelector('[data-series="forecast"]')).toBeNull();
   });
 
-  it("DS-16@PoC EC 1 (#1042): every legend entry is a row of the legend inside the chart, with a name that can end in an ellipsis", () => {
+  it("DS-16@poc EC 1 (#1042): every legend entry is a row of the legend inside the chart, with a name that can end in an ellipsis", () => {
     const { container } = render(<GoalProjection goal={goal()} today={TODAY} />);
     const legend = container.querySelector(".ws-chart-legend")!;
     expect(legend.closest(".ws-chart")).not.toBeNull();

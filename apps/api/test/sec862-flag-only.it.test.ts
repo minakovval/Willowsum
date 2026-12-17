@@ -47,7 +47,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-21@PoC «Правила з історії розбору» d) (wave 2 row 236) on a real PostgreSQL, through the real API and the worker
+ * BUD-21@poc «Правила з історії розбору» d) (wave 2 row 236) on a real PostgreSQL, through the real API and the worker
  * as src/wiring.ts wires it: the suggestions «Переказ» derived from the file's transfer rows (FR 16, EC11) and what a
  * rule «категорія „Переказ“» does on a new transaction by the owner's answer of 2026-11-27 (option б) — the
  * transaction goes to «Пари» as a one-sided transfer awaiting «Це переказ» / «Це не переказ», never becomes a transfer

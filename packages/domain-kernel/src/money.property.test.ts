@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CurrencyMismatchError, Decimal, Money, knownCurrencies, sumMoney } from "./index.ts";
 
 /**
- * CICD-02@PoC FR 6: property tests of Money — the laws hold for every generated amount, not only for chosen examples.
+ * CICD-02@poc FR 6: property tests of Money — the laws hold for every generated amount, not only for chosen examples.
  * A seeded generator (no dependency), so a failure repeats with the same seed; amounts are synthetic decimal strings
  * of up to 12 integer and 18 fraction digits, both signs.
  */
@@ -32,8 +32,8 @@ function generator(seed: number) {
 
 const RUNS = 400;
 
-describe("CICD-02@PoC FR 6: Money laws on generated amounts (property tests)", () => {
-  it("CICD-02@PoC FR 6: addition is exact, commutative and associative; zero is neutral", () => {
+describe("CICD-02@poc FR 6: Money laws on generated amounts (property tests)", () => {
+  it("CICD-02@poc FR 6: addition is exact, commutative and associative; zero is neutral", () => {
     const g = generator(1);
     for (let i = 0; i < RUNS; i += 1) {
       const c = g.currency();
@@ -52,7 +52,7 @@ describe("CICD-02@PoC FR 6: Money laws on generated amounts (property tests)", (
     }
   });
 
-  it("CICD-02@PoC FR 6: subtraction undoes addition, and an amount plus its negation is zero", () => {
+  it("CICD-02@poc FR 6: subtraction undoes addition, and an amount plus its negation is zero", () => {
     const g = generator(2);
     for (let i = 0; i < RUNS; i += 1) {
       const c = g.currency();
@@ -64,7 +64,7 @@ describe("CICD-02@PoC FR 6: Money laws on generated amounts (property tests)", (
     }
   });
 
-  it("CICD-02@PoC FR 6: a sum does not depend on the order of its items", () => {
+  it("CICD-02@poc FR 6: a sum does not depend on the order of its items", () => {
     const g = generator(3);
     for (let i = 0; i < RUNS / 4; i += 1) {
       const c = g.currency();
@@ -78,7 +78,7 @@ describe("CICD-02@PoC FR 6: Money laws on generated amounts (property tests)", (
     }
   });
 
-  it("CICD-02@PoC FR 6: amounts of two currencies never combine", () => {
+  it("CICD-02@poc FR 6: amounts of two currencies never combine", () => {
     const g = generator(4);
     for (let i = 0; i < RUNS; i += 1) {
       const [c1, c2] = [g.currency(), g.currency()];
@@ -91,7 +91,7 @@ describe("CICD-02@PoC FR 6: Money laws on generated amounts (property tests)", (
     }
   });
 
-  it("CICD-02@PoC FR 6: the decimal string round-trips, and display rounding moves an amount by at most half a minor unit", () => {
+  it("CICD-02@poc FR 6: the decimal string round-trips, and display rounding moves an amount by at most half a minor unit", () => {
     const g = generator(5);
     const minor = new Map(knownCurrencies().map((c) => [c.code, c.minorUnits]));
     for (let i = 0; i < RUNS; i += 1) {

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { postingsFor, reversalOf } from "./index.ts";
 
 /**
- * IMP-02@PoC FR 5, AC11 (#698): a transaction whose amount includes the bank's fee (an imported monobank row) is one
+ * IMP-02@poc FR 5, AC11 (#698): a transaction whose amount includes the bank's fee (an imported monobank row) is one
  * entry with the operation's main leg and a separate fee leg, and moves the account by the amount as before.
  */
 const WALLET = "00000000-0000-4000-8000-00000000000a";
@@ -29,8 +29,8 @@ const moved = (postings: ReturnType<typeof postingsFor>) =>
     uah("0"),
   );
 
-describe("IMP-02@PoC FR 5: a transaction with the bank's fee in its amount", () => {
-  it("IMP-02@PoC AC11: −4 641,00 with a fee of 91,00 — a main leg of −4 550,00 and a fee leg of 91,00; the wallet moves by −4 641,00", () => {
+describe("IMP-02@poc FR 5: a transaction with the bank's fee in its amount", () => {
+  it("IMP-02@poc AC11: −4 641,00 with a fee of 91,00 — a main leg of −4 550,00 and a fee leg of 91,00; the wallet moves by −4 641,00", () => {
     const postings = postingsFor({
       type: "transaction",
       account: WALLET,
@@ -44,7 +44,7 @@ describe("IMP-02@PoC FR 5: a transaction with the bank's fee in its amount", () 
     expect(moved(postings).equals(uah("-4641"))).toBe(true);
   });
 
-  it("IMP-02@PoC FR 5: an income of 1 000,00 with a fee of 10,00 — main leg +1 010,00, the wallet still gets 1 000,00", () => {
+  it("IMP-02@poc FR 5: an income of 1 000,00 with a fee of 10,00 — main leg +1 010,00, the wallet still gets 1 000,00", () => {
     const postings = postingsFor({
       type: "transaction",
       account: WALLET,
@@ -58,7 +58,7 @@ describe("IMP-02@PoC FR 5: a transaction with the bank's fee in its amount", () 
     expect(moved(postings).equals(uah("1000"))).toBe(true);
   });
 
-  it("IMP-02@PoC FR 5: without a fee the transaction is one plain posting, as before", () => {
+  it("IMP-02@poc FR 5: without a fee the transaction is one plain posting, as before", () => {
     expect(postingsFor({ type: "transaction", account: WALLET, amount: uah("-50.00") })).toEqual([
       { debit: EXTERNAL, credit: { account: WALLET }, amount: uah("50.00") },
     ]);
@@ -67,7 +67,7 @@ describe("IMP-02@PoC FR 5: a transaction with the bank's fee in its amount", () 
     ).toHaveLength(1);
   });
 
-  it("IMP-02@PoC FR 5: a reversal keeps both legs with the sides swapped", () => {
+  it("IMP-02@poc FR 5: a reversal keeps both legs with the sides swapped", () => {
     const postings = postingsFor({
       type: "transaction",
       account: WALLET,
@@ -78,7 +78,7 @@ describe("IMP-02@PoC FR 5: a transaction with the bank's fee in its amount", () 
     expect(moved(reversalOf(postings)).equals(uah("2020"))).toBe(true);
   });
 
-  it("IMP-02@PoC FR 5: a fee that is zero, negative, in another currency or all of the amount is refused", () => {
+  it("IMP-02@poc FR 5: a fee that is zero, negative, in another currency or all of the amount is refused", () => {
     const tx = (amount: string, fee: Money) => () =>
       postingsFor({ type: "transaction", account: WALLET, amount: uah(amount), fee });
     expect(code(tx("-10.00", uah("0")))).toBe("INVALID_EVENT");

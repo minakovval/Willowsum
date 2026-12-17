@@ -30,7 +30,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 import { leakText } from "./leak-text.ts";
 
 /**
- * «Відкотити» an applied import batch (IMP-04@PoC FR 8, FR 10, AC7, AC8, AC12, EC4; IMP-16@PoC FR 1–5, FR 9, AC1, AC2,
+ * «Відкотити» an applied import batch (IMP-04@poc FR 8, FR 10, AC7, AC8, AC12, EC4; IMP-16@poc FR 1–5, FR 9, AC1, AC2,
  * AC4, AC5; wave 2 row 44) on a real PostgreSQL through the real API, the real parse worker, modules transactions,
  * ledger and categorization: a reversal in the journal for each transaction (never a deletion), exact balances before
  * and after, «Залишити змінені» and «Відкотити все», a merged manual one and a replaced pending one back, 7 days, once,
@@ -319,7 +319,7 @@ afterAll(async () => {
   await db?.close();
 });
 
-/** Security review of PR #728: `GET /v1/import/batches/{batchId}/rollback` (IMP-16@PoC FR 4, FR 1; NFR-01 «Ізоляція даних»). */
+/** Security review of PR #728: `GET /v1/import/batches/{batchId}/rollback` (IMP-16@poc FR 4, FR 1; NFR-01 «Ізоляція даних»). */
 const as = (
   space: Space,
   method: "GET" | "POST",
@@ -347,8 +347,8 @@ const shape = (res: { statusCode: number; body: string; headers: Record<string, 
   length: leakText(res.body).length,
 });
 
-describe("IMP-16@PoC FR 4: the rollback dialog's counts (security review #728)", () => {
-  it("IMP-16@PoC FR 4: another space's batch answers exactly as a random id — status, body, headers — for the owner of another space, its viewer and a scoped member", async () => {
+describe("IMP-16@poc FR 4: the rollback dialog's counts (security review #728)", () => {
+  it("IMP-16@poc FR 4: another space's batch answers exactly as a random id — status, body, headers — for the owner of another space, its viewer and a scoped member", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "sichen.csv", purchases(4));
@@ -394,7 +394,7 @@ describe("IMP-16@PoC FR 4: the rollback dialog's counts (security review #728)",
     });
   });
 
-  it("IMP-16@PoC FR 4: the counts are of this batch only — another batch of the space and another space's batch add nothing", async () => {
+  it("IMP-16@poc FR 4: the counts are of this batch only — another batch of the space and another space's batch add nothing", async () => {
     nowMs = start;
     const space = await newSpace();
     const first = await applied(space, "one.csv", purchases(3, "ONE"));
@@ -423,7 +423,7 @@ describe("IMP-16@PoC FR 4: the rollback dialog's counts (security review #728)",
     expect((await as(space, "GET", `/v1/import/batches/${theirs}/rollback`)).statusCode).toBe(404);
   });
 
-  it("IMP-16@PoC FR 1: reading the counts gives nobody the rollback — Admin, Editor, Viewer and a scoped member are refused, nothing changes; the read writes no audit entry and no journal entry", async () => {
+  it("IMP-16@poc FR 1: reading the counts gives nobody the rollback — Admin, Editor, Viewer and a scoped member are refused, nothing changes; the read writes no audit entry and no journal entry", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "liutyi.csv", purchases(3));
@@ -451,7 +451,7 @@ describe("IMP-16@PoC FR 4: the rollback dialog's counts (security review #728)",
     expect((await call(space, "GET", `/v1/import/batches/${batchId}`)).json().state).toBe("applied");
   });
 
-  it("IMP-16@PoC FR 4: a batch that is not applied has no dialog; «Відкотити все» takes the changed ones too, as the counts said", async () => {
+  it("IMP-16@poc FR 4: a batch that is not applied has no dialog; «Відкотити все» takes the changed ones too, as the counts said", async () => {
     nowMs = start;
     const space = await newSpace();
     const draft = await parsedBatch(space, "draft.csv", statement(purchases(2)));

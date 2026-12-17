@@ -2,13 +2,13 @@ import { expect, test } from "@playwright/test";
 import { World, eur } from "./world.ts";
 
 /**
- * DS-03@PoC AC10 (UI part), AC6 on the real stack: «Видалити» a transaction entered by hand → the toast «Транзакцію
+ * DS-03@poc AC10 (UI part), AC6 on the real stack: «Видалити» a transaction entered by hand → the toast «Транзакцію
  * видалено» with «Відмінити» → the row is back; a search with no results → «Нічого не знайдено» without a button.
  * Long names; the screenshots go to `WS_SHOT_TOAST`, `WS_SHOT_NONE` and `WS_SHOT_TOAST_FOCUS` («Відмінити» with `focus-visible` after F6) (1280 px).
  */
 const LONG = "Надзвичайнодовганазвамерчантабезпробілівдляперевіркипереносурядкавтаблицітранзакцій";
 
-test("DS-03@PoC AC10: «Відмінити» in the toast after «Видалити» brings the row back; AC6: «Нічого не знайдено» has no button", async ({
+test("DS-03@poc AC10: «Відмінити» in the toast after «Видалити» brings the row back; AC6: «Нічого не знайдено» has no button", async ({
   browser,
 }) => {
   test.setTimeout(120_000);
@@ -51,7 +51,7 @@ test("DS-03@PoC AC10: «Відмінити» in the toast after «Видалит
   }
 });
 
-test("DS-03@PoC AC10: «Відмінити» in the toast is reachable from the keyboard: F6 moves the focus to it, Enter restores the row, Ctrl+Z does the same without moving", async ({
+test("DS-03@poc AC10: «Відмінити» in the toast is reachable from the keyboard: F6 moves the focus to it, Enter restores the row, Ctrl+Z does the same without moving", async ({
   browser,
 }) => {
   test.setTimeout(120_000);

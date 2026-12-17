@@ -18,8 +18,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("NFR-12@PoC FR 3: a space created after the request", () => {
-  it("NFR-12@PoC FR 3: a first space created within the 30 days is erased with the account", async () => {
+describe("NFR-12@poc FR 3: a space created after the request", () => {
+  it("NFR-12@poc FR 3: a first space created within the 30 days is erased with the account", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "ws-late-space-"));
     try {
       const email = `late.${randomUUID().slice(0, 8)}@example.test`;

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createSpaceTodays, type HouseholdSpaces } from "../src/modules/household/index.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
-/** sec1233 (ARC-03@PoC FR 7): today(space) reads only the asked space's zone; an unknown space is an error, not a default. */
+/** sec1233 (ARC-03@poc FR 7): today(space) reads only the asked space's zone; an unknown space is an error, not a default. */
 const MOMENT = Date.parse("2026-10-20T22:30:00Z");
 let db: RealModulesDatabase;
 let spaces: HouseholdSpaces;

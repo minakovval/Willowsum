@@ -9,7 +9,7 @@ import { createAccountInflows } from "../src/modules/transactions/index.ts";
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Security review of PR #723 (BUD-07@PoC AC9): the two new cross-module ports asked directly with ids of another
+ * Security review of PR #723 (BUD-07@poc AC9): the two new cross-module ports asked directly with ids of another
  * space — `AccountInflows.inflows` and `createRecurringLoans` (`list`, `debt`). Synthetic data only.
  */
 let db: RealModulesDatabase;
@@ -56,8 +56,8 @@ async function seedInflow(householdId: string, accountId: string, hidden = false
   return id;
 }
 
-describe("BUD-07@PoC AC9: the calendar's ports never read another space", () => {
-  it("BUD-07@PoC AC9: AccountInflows gives a space only its own shown inflows, even asked with another space's account id", async () => {
+describe("BUD-07@poc AC9: the calendar's ports never read another space", () => {
+  it("BUD-07@poc AC9: AccountInflows gives a space only its own shown inflows, even asked with another space's account id", async () => {
     const [mine, theirs] = [randomUUID(), randomUUID()];
     const [myAccount, theirAccount] = [randomUUID(), randomUUID()];
     const own = await seedInflow(mine, myAccount);
@@ -72,7 +72,7 @@ describe("BUD-07@PoC AC9: the calendar's ports never read another space", () => 
     expect(await port.inflows(mine, [], "2026-01-01", "2026-12-31")).toEqual([]);
   });
 
-  it("BUD-07@PoC AC9: createRecurringLoans lists no loans of an unknown space and refuses a journal account that is not the space's", async () => {
+  it("BUD-07@poc AC9: createRecurringLoans lists no loans of an unknown space and refuses a journal account that is not the space's", async () => {
     const audit = createAuditLog(db.databases.for("audit"));
     const loans = createRecurringLoans({
       credit: createCreditAccounts(db.databases.for("accounts")),

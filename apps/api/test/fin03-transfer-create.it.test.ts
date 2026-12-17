@@ -21,10 +21,10 @@ import { createTransferMatchingServices } from "../src/modules/transfer-matching
 import { leakText } from "./leak-text.ts";
 
 /**
- * FIN-03@PoC FR 1, FR 29 (issue #437), through the real API on a real PostgreSQL: «Переказ між рахунками» of «Нова
+ * FIN-03@poc FR 1, FR 29 (issue #437), through the real API on a real PostgreSQL: «Переказ між рахунками» of «Нова
  * транзакція» — a transfer between two own accounts in one request (`POST /v1/transactions/transfers`): both legs and
  * one journal event or nothing, in one currency and in two (the official rate of the date, FR 8), audited (FR 20),
- * the space's own (AC11) and never on a closed account; idempotent by the Idempotency-Key (ARC-07@PoC FR 4). Every
+ * the space's own (AC11) and never on a closed account; idempotent by the Idempotency-Key (ARC-07@poc FR 4). Every
  * name and amount is synthetic; the session is the test's principal header; the clock is fixed.
  */
 const WEB = "http://localhost:5173";
@@ -285,8 +285,8 @@ async function runWorker(householdId: string): Promise<void> {
   }
 }
 
-describe("FIN-03@PoC FR 1, FR 29: «Переказ між рахунками» — a transfer between two accounts in one action", () => {
-  it("FIN-03@PoC FR 29: 120 EUR from A to B — the debit and the credit as one transfer, one journal event, neither income nor expense", async () => {
+describe("FIN-03@poc FR 1, FR 29: «Переказ між рахунками» — a transfer between two accounts in one action", () => {
+  it("FIN-03@poc FR 29: 120 EUR from A to B — the debit and the credit as one transfer, one journal event, neither income nor expense", async () => {
     const { space, a, b } = await twoAccounts();
     const res = await transfer(space, body(a, b));
     expect(res.statusCode, res.body).toBe(201);
@@ -320,7 +320,7 @@ describe("FIN-03@PoC FR 1, FR 29: «Переказ між рахунками» �
     });
   });
 
-  it("FIN-03@PoC FR 8: in one currency a smaller credit leaves the difference as the fee — the debit's own expense", async () => {
+  it("FIN-03@poc FR 8: in one currency a smaller credit leaves the difference as the fee — the debit's own expense", async () => {
     const { space, a, b } = await twoAccounts();
     const res = await transfer(space, body(a, b, { received: { amount: "118.00", currency: "EUR" } }));
     expect(res.statusCode, res.body).toBe(201);
@@ -339,7 +339,7 @@ describe("FIN-03@PoC FR 1, FR 29: «Переказ між рахунками» �
     expect(more.json().errors).toEqual([{ in: "body", path: "received", issue: "amount_mismatch" }]);
   });
 
-  it("FIN-03@PoC FR 8: across currencies the credit is the amount at the official rate of the date; one fx-transfer event", async () => {
+  it("FIN-03@poc FR 8: across currencies the credit is the amount at the official rate of the date; one fx-transfer event", async () => {
     const space = await newSpace();
     const eur = await createAccount(space, "2000.00");
     const uah = await createAccount(space, "0.00", "UAH");
@@ -356,7 +356,7 @@ describe("FIN-03@PoC FR 1, FR 29: «Переказ між рахунками» �
     expect([await balance(space, eur), await balance(space, uah)]).toEqual(["1000", "43500"]);
   });
 
-  it("FIN-03@PoC FR 8: across currencies an entered credit keeps both actual amounts; the difference goes through «Валютна різниця»", async () => {
+  it("FIN-03@poc FR 8: across currencies an entered credit keeps both actual amounts; the difference goes through «Валютна різниця»", async () => {
     const space = await newSpace();
     const eur = await createAccount(space, "2000.00");
     const uah = await createAccount(space, "0.00", "UAH");
@@ -386,7 +386,7 @@ describe("FIN-03@PoC FR 1, FR 29: «Переказ між рахунками» �
     ]);
   });
 
-  it("FIN-03@PoC FR 8: across currencies without an official rate of the date nothing is written", async () => {
+  it("FIN-03@poc FR 8: across currencies without an official rate of the date nothing is written", async () => {
     const space = await newSpace();
     const eur = await createAccount(space, "100.00");
     const pln = await createAccount(space, "0.00", "PLN");
@@ -396,7 +396,7 @@ describe("FIN-03@PoC FR 1, FR 29: «Переказ між рахунками» �
     expect(await written(space.householdId)).toEqual(NOTHING);
   });
 
-  it("FIN-03@PoC FR 37 (server part): a manual transfer is never «Очікує» — with the states switched on a single transaction may be pending, but the transfer takes no status and both legs are posted at once, also at a rate 5 % off the official one (the form's warning is not tested here)", async () => {
+  it("FIN-03@poc FR 37 (server part): a manual transfer is never «Очікує» — with the states switched on a single transaction may be pending, but the transfer takes no status and both legs are posted at once, also at a rate 5 % off the official one (the form's warning is not tested here)", async () => {
     const space = await newSpace();
     const eur = await createAccount(space, "2000.00");
     const uah = await createAccount(space, "0.00", "UAH");
@@ -444,7 +444,7 @@ describe("FIN-03@PoC FR 1, FR 29: «Переказ між рахунками» �
     expect([await balance(space, eur), await balance(space, uah)]).toEqual(["1900", "4600"]);
   });
 
-  it("FIN-03@PoC FR 29: the form's fields are checked — another currency, one account, a negative or zero amount, a future date; nothing is written", async () => {
+  it("FIN-03@poc FR 29: the form's fields are checked — another currency, one account, a negative or zero amount, a future date; nothing is written", async () => {
     const { space, a, b } = await twoAccounts();
     const cases: [Record<string, unknown>, string, string][] = [
       [{ amount: { amount: "10.00", currency: "UAH" } }, "amount.currency", "currency_mismatch"],
@@ -465,7 +465,7 @@ describe("FIN-03@PoC FR 1, FR 29: «Переказ між рахунками» �
     expect([await balance(space, a), await balance(space, b)]).toEqual(["1000", "0"]);
   });
 
-  it("FIN-03@PoC FR 29 (#501 item 1): a transfer from an account to itself, one id in upper case, is refused same_account (400); nothing is written", async () => {
+  it("FIN-03@poc FR 29 (#501 item 1): a transfer from an account to itself, one id in upper case, is refused same_account (400); nothing is written", async () => {
     const { space, a, b } = await twoAccounts();
     for (const [from, to] of [
       [a, a.toUpperCase()],
@@ -479,7 +479,7 @@ describe("FIN-03@PoC FR 1, FR 29: «Переказ між рахунками» �
     expect([await balance(space, a), await balance(space, b)]).toEqual(["1000", "0"]);
   });
 
-  it("FIN-03@PoC FR 20: the transfer's two transactions each have their create entry in the audit log with the side and the other transaction", async () => {
+  it("FIN-03@poc FR 20: the transfer's two transactions each have their create entry in the audit log with the side and the other transaction", async () => {
     const { space, a, b } = await twoAccounts();
     const { outflow, inflow } = (await transfer(space, body(a, b))).json() as Created;
     for (const [id, side, other] of [
@@ -499,8 +499,8 @@ describe("FIN-03@PoC FR 1, FR 29: «Переказ між рахунками» �
   });
 });
 
-describe("FIN-03@PoC FR 1, FR 29: both legs or none", () => {
-  it("FIN-03@PoC FR 29: a failure while the credit is written leaves neither leg, no pair and no journal event", async () => {
+describe("FIN-03@poc FR 1, FR 29: both legs or none", () => {
+  it("FIN-03@poc FR 29: a failure while the credit is written leaves neither leg, no pair and no journal event", async () => {
     const { space, a, b } = await twoAccounts();
     await db.owner.query(
       `CREATE OR REPLACE FUNCTION transactions.fin03_fail_credit() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -523,7 +523,7 @@ describe("FIN-03@PoC FR 1, FR 29: both legs or none", () => {
     expect((await transfer(space, body(a, b))).statusCode).toBe(201);
   });
 
-  it("ARC-04@PoC FR 2: the journal fails after the commit — the request answers, neither leg is in the journal until the worker posts the one event of both", async () => {
+  it("ARC-04@poc FR 2: the journal fails after the commit — the request answers, neither leg is in the journal until the worker posts the one event of both", async () => {
     const { space, a, b } = await twoAccounts();
     vi.spyOn(ledger, "post").mockRejectedValue(new Error("injected"));
     const res = await transfer(space, body(a, b));
@@ -537,8 +537,8 @@ describe("FIN-03@PoC FR 1, FR 29: both legs or none", () => {
   });
 });
 
-describe("ARC-07@PoC FR 4: «Переказ між рахунками» is idempotent", () => {
-  it("ARC-07@PoC FR 4: the same Idempotency-Key and body again returns the first transfer; no second one is made", async () => {
+describe("ARC-07@poc FR 4: «Переказ між рахунками» is idempotent", () => {
+  it("ARC-07@poc FR 4: the same Idempotency-Key and body again returns the first transfer; no second one is made", async () => {
     const { space, a, b } = await twoAccounts();
     const key = randomUUID();
     const first = await transfer(space, body(a, b), key);
@@ -554,7 +554,7 @@ describe("ARC-07@PoC FR 4: «Переказ між рахунками» is idemp
     expect([await balance(space, a), await balance(space, b)]).toEqual(["880", "120"]);
   });
 
-  it("FIN-03@PoC FR 29: a concurrent double submit with one Idempotency-Key makes one transfer", async () => {
+  it("FIN-03@poc FR 29: a concurrent double submit with one Idempotency-Key makes one transfer", async () => {
     const { space, a, b } = await twoAccounts();
     const key = randomUUID();
     const results = await Promise.all([transfer(space, body(a, b), key), transfer(space, body(a, b), key)]);
@@ -568,7 +568,7 @@ describe("ARC-07@PoC FR 4: «Переказ між рахунками» is idemp
     expect([await balance(space, a), await balance(space, b)]).toEqual(["880", "120"]);
   });
 
-  it("FIN-03@PoC FR 29: two different transfers from one account at once both count — no lost update", async () => {
+  it("FIN-03@poc FR 29: two different transfers from one account at once both count — no lost update", async () => {
     const { space, a, b } = await twoAccounts();
     const results = await Promise.all([transfer(space, body(a, b)), transfer(space, body(a, b))]);
     expect(results.map((r) => r.statusCode)).toEqual([201, 201]);
@@ -577,8 +577,8 @@ describe("ARC-07@PoC FR 4: «Переказ між рахунками» is idemp
   });
 });
 
-describe("FIN-03@PoC «Права доступу»: a transfer is the space's own", () => {
-  it("FIN-03@PoC AC11: an account of another space, as either side, is «not found» (404); nothing is written in either space", async () => {
+describe("FIN-03@poc «Права доступу»: a transfer is the space's own", () => {
+  it("FIN-03@poc AC11: an account of another space, as either side, is «not found» (404); nothing is written in either space", async () => {
     const mine = await twoAccounts();
     const theirs = await twoAccounts();
     for (const [from, to] of [
@@ -599,7 +599,7 @@ describe("FIN-03@PoC «Права доступу»: a transfer is the space's ow
     ]);
   });
 
-  it("FIN-03@PoC «Права доступу»: from or to a closed account the transfer is refused (409); nothing is written", async () => {
+  it("FIN-03@poc «Права доступу»: from or to a closed account the transfer is refused (409); nothing is written", async () => {
     const { space, a, b } = await twoAccounts();
     const c = await createAccount(space, "0.00");
     const closed = await call(space, "POST", `/v1/accounts/${c}/close`, { closedOn: TODAY });
@@ -615,7 +615,7 @@ describe("FIN-03@PoC «Права доступу»: a transfer is the space's ow
     expect(await written(space.householdId)).toEqual(NOTHING);
   });
 
-  it("FIN-03@PoC «Права доступу»: a scoped member may not write (403); with the flag `transactions.transfers` off the route is not there (404)", async () => {
+  it("FIN-03@poc «Права доступу»: a scoped member may not write (403); with the flag `transactions.transfers` off the route is not there (404)", async () => {
     const { space, a, b } = await twoAccounts();
     // «Транзакції» are closed to a scoped member, who never has `household.data.write` (routes.ts).
     expect((await transfer(space, body(a, b), randomUUID(), { scoped: true })).statusCode).toBe(403);

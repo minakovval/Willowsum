@@ -6,7 +6,7 @@ import { setReviewCount, useReviewCount } from "../transactions/reviewCount.ts";
 import { announceDeleted, useDeleted } from "../transactions/deleted.ts";
 
 /**
- * ACC-04@PoC AC3 «якщо користувач виходить в одній вкладці, вихід відбувається в усіх» (defect #1123: the web app had
+ * ACC-04@poc AC3 «якщо користувач виходить в одній вкладці, вихід відбувається в усіх» (defect #1123: the web app had
  * no way out). «Вийти» is the last item of the profile menu, after a separator (canvas PocProfile, board PocShell):
  * it ends the session on the server with `DELETE /v1/session`, forgets what the client keeps of it, tells the other
  * tabs and opens «Вхід». A failed request keeps the user on the page with an error message.
@@ -47,8 +47,8 @@ beforeEach(() => {
   localStorage.setItem(SIGNED_IN_KEY, "1");
 });
 
-describe("ACC-04@PoC sign-out (#1123)", () => {
-  it("ACC-04@PoC AC3: the profile menu has «Вийти» last, after a separator, next to «Налаштування»", async () => {
+describe("ACC-04@poc sign-out (#1123)", () => {
+  it("ACC-04@poc AC3: the profile menu has «Вийти» last, after a separator, next to «Налаштування»", async () => {
     const { client } = fakeApi({ "GET /v1/session": SESSION_OK });
     renderAt("#/planning/budget", client);
     const menu = await openProfileMenu();
@@ -60,7 +60,7 @@ describe("ACC-04@PoC sign-out (#1123)", () => {
     expect(last.closest("li")?.previousElementSibling?.getAttribute("role")).toBe("separator");
   });
 
-  it("ACC-04@PoC AC3: «Вийти» sends DELETE /v1/session, clears the client's session state, tells the other tabs and opens «Вхід»", async () => {
+  it("ACC-04@poc AC3: «Вийти» sends DELETE /v1/session, clears the client's session state, tells the other tabs and opens «Вхід»", async () => {
     const { client, calls } = fakeApi({ "GET /v1/session": SESSION_OK, "DELETE /v1/session": SIGNED_OUT });
     renderAt("#/money/accounts", client);
     sessionStorage.setItem("ws:list-state:accounts", JSON.stringify({ page: 2 }));
@@ -79,7 +79,7 @@ describe("ACC-04@PoC sign-out (#1123)", () => {
     expect(JSON.parse(localStorage.getItem(SESSION_END_KEY) ?? "{}")).toMatchObject({ reason: "signed-out" });
   });
 
-  it("ACC-04@PoC AC3: «Вийти» also forgets the «До розбору» count and a pending «Відмінити» of the ended session", async () => {
+  it("ACC-04@poc AC3: «Вийти» also forgets the «До розбору» count and a pending «Відмінити» of the ended session", async () => {
     const { client } = fakeApi({ "GET /v1/session": SESSION_OK, "DELETE /v1/session": SIGNED_OUT });
     renderAt("#/planning/budget", client);
     const count = renderHook(() => useReviewCount(false));
@@ -96,7 +96,7 @@ describe("ACC-04@PoC sign-out (#1123)", () => {
     expect(deleted.result.current).toBeNull();
   });
 
-  it("ACC-04@PoC AC3: after «Вийти» the next session does not show the previous space's name", async () => {
+  it("ACC-04@poc AC3: after «Вийти» the next session does not show the previous space's name", async () => {
     let space = { ...TEST_SPACE, name: "Родина Коваленків" };
     // As the server does: without a session the space is not given.
     let signedIn = true;
@@ -123,7 +123,7 @@ describe("ACC-04@PoC sign-out (#1123)", () => {
     expect(within(sidebar()).queryByText("Родина Коваленків")).toBeNull();
   });
 
-  it("ACC-04@PoC AC3: «Вийти» works from the keyboard — arrows reach it in the profile menu, Enter (a native button) presses it", async () => {
+  it("ACC-04@poc AC3: «Вийти» works from the keyboard — arrows reach it in the profile menu, Enter (a native button) presses it", async () => {
     const { client, calls } = fakeApi({ "GET /v1/session": SESSION_OK, "DELETE /v1/session": SIGNED_OUT });
     renderAt("#/planning/budget", client);
     await spaceShown(TEST_SPACE.name);
@@ -148,7 +148,7 @@ describe("ACC-04@PoC sign-out (#1123)", () => {
     ["no connection", "network"],
     ["a request refused as from another site", problem(403, "ORIGIN_NOT_ALLOWED")],
   ])(
-    "ACC-04@PoC AC3: when DELETE /v1/session fails (%s) the user stays signed in on the page and sees «Не вдалося вийти»",
+    "ACC-04@poc AC3: when DELETE /v1/session fails (%s) the user stays signed in on the page and sees «Не вдалося вийти»",
     async (_what, reply) => {
       const { client, calls } = fakeApi({ "GET /v1/session": SESSION_OK, "DELETE /v1/session": reply });
       renderAt("#/planning/goals", client);
@@ -165,7 +165,7 @@ describe("ACC-04@PoC sign-out (#1123)", () => {
     },
   );
 
-  it("ACC-04@PoC AC3: a second press while the first sign-out is on its way sends nothing more", async () => {
+  it("ACC-04@poc AC3: a second press while the first sign-out is on its way sends nothing more", async () => {
     let answer: (r: Reply) => void = () => {};
     const { client, calls } = fakeApi({
       "GET /v1/session": SESSION_OK,

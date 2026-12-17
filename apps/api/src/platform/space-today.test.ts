@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { servicesWithTodayOnce, withTodayOnce } from "./space-today.ts";
 
 /**
- * ARC-03@PoC FR 7 (#1099, #1100): `today(space)` is read once per operation, before any transaction. The clock of these
+ * ARC-03@poc FR 7 (#1099, #1100): `today(space)` is read once per operation, before any transaction. The clock of these
  * tests runs over the midnight of a space in Pacific/Auckland: the first read says 2026-11-15, a second would say
  * 2026-11-16.
  */
@@ -20,8 +20,8 @@ function midnightToday() {
   };
 }
 
-describe("ARC-03@PoC FR 7 (#1099): withTodayOnce", () => {
-  it("ARC-03@PoC FR 7 (#1099): the space's today is read once, and every later call of the operation gets the same date across midnight", async () => {
+describe("ARC-03@poc FR 7 (#1099): withTodayOnce", () => {
+  it("ARC-03@poc FR 7 (#1099): the space's today is read once, and every later call of the operation gets the same date across midnight", async () => {
     const clock = midnightToday();
     const deps = await withTodayOnce({ today: clock.today, other: 1 }, HH);
     expect(clock.reads).toEqual([HH]);
@@ -31,7 +31,7 @@ describe("ARC-03@PoC FR 7 (#1099): withTodayOnce", () => {
     expect(deps.other).toBe(1);
   });
 
-  it("ARC-03@PoC FR 7 (#1100): the read is finished before the operation's transaction begins", async () => {
+  it("ARC-03@poc FR 7 (#1100): the read is finished before the operation's transaction begins", async () => {
     const order: string[] = [];
     const deps = await withTodayOnce(
       {
@@ -47,7 +47,7 @@ describe("ARC-03@PoC FR 7 (#1099): withTodayOnce", () => {
     expect(order).toEqual(["read the time zone of hh-1", "transaction begins"]);
   });
 
-  it("ARC-03@PoC FR 7 (#1099): a failed read fails the operation before it starts, and nothing is cached", async () => {
+  it("ARC-03@poc FR 7 (#1099): a failed read fails the operation before it starts, and nothing is cached", async () => {
     await expect(
       withTodayOnce(
         {
@@ -61,8 +61,8 @@ describe("ARC-03@PoC FR 7 (#1099): withTodayOnce", () => {
   });
 });
 
-describe("ARC-03@PoC FR 7 (#1099): servicesWithTodayOnce", () => {
-  it("ARC-03@PoC FR 7 (#1099): one request shares one read between its handler and helpers; another request reads again", async () => {
+describe("ARC-03@poc FR 7 (#1099): servicesWithTodayOnce", () => {
+  it("ARC-03@poc FR 7 (#1099): one request shares one read between its handler and helpers; another request reads again", async () => {
     const clock = midnightToday();
     const services = { deps: { today: clock.today } };
     const ctx = {};
@@ -76,7 +76,7 @@ describe("ARC-03@PoC FR 7 (#1099): servicesWithTodayOnce", () => {
     expect(clock.reads).toHaveLength(2);
   });
 
-  it("ARC-03@PoC FR 7 (#1099): a failed read of one request rejects every call of that request", async () => {
+  it("ARC-03@poc FR 7 (#1099): a failed read of one request rejects every call of that request", async () => {
     const services = {
       deps: {
         today: async (): Promise<string> => {

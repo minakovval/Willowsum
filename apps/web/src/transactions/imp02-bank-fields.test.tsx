@@ -4,7 +4,7 @@ import { fakeApi, renderAt, resetAuthState, type Reply } from "../auth/testing.t
 import { resetNavigationSession } from "../routing/session.ts";
 
 /**
- * IMP-02@PoC FR 4 in S-047 «Деталь транзакції» (canvas PocMoneyTxDetail, row «Опис у банку»; «Тексти»
+ * IMP-02@poc FR 4 in S-047 «Деталь транзакції» (canvas PocMoneyTxDetail, row «Опис у банку»; «Тексти»
  * PocMoneyTxDetailTexts): the bank's description as printed and the statement's data, read-only. Synthetic data only.
  */
 const ACC = "00000000-0000-4000-8000-000000000001";
@@ -116,14 +116,14 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("IMP-02@PoC FR 4: the statement's data in S-047", () => {
-  it("IMP-02@PoC FR 4: the bank's description is shown in full, as printed, in the row «Опис у банку»", async () => {
+describe("IMP-02@poc FR 4: the statement's data in S-047", () => {
+  it("IMP-02@poc FR 4: the bank's description is shown in full, as printed, in the row «Опис у банку»", async () => {
     await open(tx(FULL));
     const dd = row(document.body, "Опис у банку").querySelector("dd")!;
     expect(dd.textContent).toBe(LONG);
   });
 
-  it("IMP-02@PoC FR 4: the description is wrapped, never clamped, and cannot be changed (GRID-00 FR 33)", async () => {
+  it("IMP-02@poc FR 4: the description is wrapped, never clamped, and cannot be changed (GRID-00 FR 33)", async () => {
     await open(tx(FULL));
     const r = row(document.body, "Опис у банку");
     expect(r.querySelector(".txd-bank-text")).not.toBeNull();
@@ -132,7 +132,7 @@ describe("IMP-02@PoC FR 4: the statement's data in S-047", () => {
     expect(r.querySelector("[style]")).toBeNull();
   });
 
-  it("IMP-02@PoC FR 4: the original amount, the rate, the settlement amount and the value date, formatted", async () => {
+  it("IMP-02@poc FR 4: the original amount, the rate, the settlement amount and the value date, formatted", async () => {
     await open(tx(FULL));
     const b = block()!;
     expect(b).not.toBeNull();
@@ -142,32 +142,32 @@ describe("IMP-02@PoC FR 4: the statement's data in S-047", () => {
     expect(val(b, "Дата валютування")).toContain("3 лист. 2026");
   });
 
-  it("IMP-02@PoC FR 4: the balance after and the bank's reference are shown when present", async () => {
+  it("IMP-02@poc FR 4: the balance after and the bank's reference are shown when present", async () => {
     await open(tx(FULL));
     const b = block()!;
     expect(val(b, "Залишок після операції")).toBe("1 234,56 €");
     expect(row(b, "Референс банку").textContent).toContain("REF-0001234");
   });
 
-  it("IMP-02@PoC FR 5: the bank's fee is shown beside the amount it is in, when there is one (#698)", async () => {
+  it("IMP-02@poc FR 5: the bank's fee is shown beside the amount it is in, when there is one (#698)", async () => {
     await open(tx({ ...FULL, bankFee: { amount: "1.50", currency: "EUR" } }));
     expect(val(block()!, "Комісія банку")).toBe("1,50 €");
   });
 
-  it("IMP-02@PoC FR 4: the import origin links to the import batch", async () => {
+  it("IMP-02@poc FR 4: the import origin links to the import batch", async () => {
     await open(tx(FULL));
     const link = within(block()!).getByRole("link", { name: /7/ });
     expect(link.getAttribute("href")).toBe(`#/import/${BATCH}/result`);
   });
 
-  it("IMP-02@PoC FR 4: a hand-entered transaction has no «З виписки» block and no bank row", async () => {
+  it("IMP-02@poc FR 4: a hand-entered transaction has no «З виписки» block and no bank row", async () => {
     await open(tx({ source: "manual" }));
     expect(block()).toBeNull();
     expect(screen.queryByText("Опис у банку")).toBeNull();
     expect(screen.queryByText("Початкова сума")).toBeNull();
   });
 
-  it("IMP-02@PoC FR 4: empty fields are hidden, the filled ones stay", async () => {
+  it("IMP-02@poc FR 4: empty fields are hidden, the filled ones stay", async () => {
     await open(tx({ bankDescription: "SILPO 0457 KYIV", valueDate: "2026-11-03" }));
     const b = block()!;
     expect(row(document.body, "Опис у банку").textContent).toContain("SILPO 0457 KYIV");
@@ -185,13 +185,13 @@ describe("IMP-02@PoC FR 4: the statement's data in S-047", () => {
     expect(within(b).queryByText("Сума розрахунку")).toBeNull();
   });
 
-  it("IMP-02@PoC FR 4: only the description filled — it is shown once, in «З виписки» (owner 2026-12-10)", async () => {
+  it("IMP-02@poc FR 4: only the description filled — it is shown once, in «З виписки» (owner 2026-12-10)", async () => {
     await open(tx({ bankDescription: "SILPO 0457 KYIV" }));
     expect(row(block()!, "Опис у банку").textContent).toContain("SILPO 0457 KYIV");
     expect(document.body.textContent!.split("SILPO 0457 KYIV").length).toBe(2);
   });
 
-  it("IMP-02@PoC FR 4: the statement's data is read-only", async () => {
+  it("IMP-02@poc FR 4: the statement's data is read-only", async () => {
     await open(tx(FULL));
     expect(within(block()!).queryAllByRole("button")).toHaveLength(0);
     expect(within(block()!).queryAllByRole("textbox")).toHaveLength(0);

@@ -11,7 +11,7 @@ import {
   type BatchState,
 } from "./index.ts";
 
-/** IMP-01@PoC FR 10 and IMP-19@PoC FR 5: every step between two states, allowed or refused. */
+/** IMP-01@poc FR 10 and IMP-19@poc FR 5: every step between two states, allowed or refused. */
 const ALLOWED: readonly (readonly [BatchState, BatchState])[] = [
   ["uploaded", "processing"],
   ["processing", "parsed"],
@@ -32,24 +32,24 @@ const ALLOWED: readonly (readonly [BatchState, BatchState])[] = [
   ["failed", "cancelled"],
 ];
 
-describe("IMP-01@PoC FR 10: the states of a batch", () => {
+describe("IMP-01@poc FR 10: the states of a batch", () => {
   const allowed = new Set(ALLOWED.map(([a, b]) => `${a}→${b}`));
   const pairs = BATCH_STATES.flatMap((from) => BATCH_STATES.map((to) => [from, to] as const));
 
-  it.each(ALLOWED)("IMP-19@PoC FR 5: %s → %s is allowed", (from, to) => {
+  it.each(ALLOWED)("IMP-19@poc FR 5: %s → %s is allowed", (from, to) => {
     expect(canMove(from, to)).toBe(true);
     expect(move(from, to)).toBe(to);
   });
 
   it.each(pairs.filter(([a, b]) => !allowed.has(`${a}→${b}`)))(
-    "IMP-01@PoC FR 10: %s → %s is refused",
+    "IMP-01@poc FR 10: %s → %s is refused",
     (from, to) => {
       expect(canMove(from, to)).toBe(false);
       expect(() => move(from, to)).toThrow(BatchStateError);
     },
   );
 
-  it("IMP-01@PoC FR 10: an applied batch is never cancelled; a rolled-back or cancelled one takes no step", () => {
+  it("IMP-01@poc FR 10: an applied batch is never cancelled; a rolled-back or cancelled one takes no step", () => {
     expect(canMove("applied", "cancelled")).toBe(false);
     expect(canMove("failed", "applied")).toBe(false);
     for (const to of BATCH_STATES) {
@@ -58,13 +58,13 @@ describe("IMP-01@PoC FR 10: the states of a batch", () => {
     }
   });
 
-  it("IMP-01@PoC FR 10: files are added only while the batch is «завантажено»", () => {
+  it("IMP-01@poc FR 10: files are added only while the batch is «завантажено»", () => {
     expect(BATCH_STATES.filter(takesFiles)).toEqual(["uploaded"]);
   });
 });
 
-describe("IMP-01@PoC FR 12, FR 20: what «Видалити» and the daily cleanup take", () => {
-  it("IMP-01@PoC FR 20: the daily cleanup takes only a batch never applied; applied and rolled-back ones stay", () => {
+describe("IMP-01@poc FR 12, FR 20: what «Видалити» and the daily cleanup take", () => {
+  it("IMP-01@poc FR 20: the daily cleanup takes only a batch never applied; applied and rolled-back ones stay", () => {
     expect(BATCH_STATES.filter(isUnapplied)).toEqual([
       "uploaded",
       "processing",
@@ -75,7 +75,7 @@ describe("IMP-01@PoC FR 12, FR 20: what «Видалити» and the daily clean
     ]);
   });
 
-  it("IMP-19@PoC FR 6, IMP-19@main-flows FR 4: a batch is stale 30 days after its last action, by the task's clock", () => {
+  it("IMP-19@poc FR 6, IMP-19@main-flows FR 4: a batch is stale 30 days after its last action, by the task's clock", () => {
     expect(UNAPPLIED_RETENTION_DAYS).toBe(30);
     const now = new Date("2026-12-19T10:00:00Z");
     expect(staleBefore(now).toISOString()).toBe("2026-11-19T10:00:00.000Z");

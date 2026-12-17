@@ -35,7 +35,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * The wizard's step «Результат» (IMP-08@PoC FR 11, FR 12, AC7; plan row 138, the server part) on a real PostgreSQL
+ * The wizard's step «Результат» (IMP-08@poc FR 11, FR 12, AC7; plan row 138, the server part) on a real PostgreSQL
  * through the real API, the real parse worker, the apply, and modules transactions, categorization and
  * transfer-matching through their public interfaces: `GET /v1/import/batches/{batchId}/result` gives the stored result
  * of the apply again (the step is reopened) and what is left after it — the proposals of transfers with a side of this
@@ -295,8 +295,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-08@PoC FR 11: the step «Результат» reads the apply's result and what is left after it", () => {
-  it("IMP-08@PoC AC7: an applied batch with a proposal of a transfer and transactions without a category — the stored counts, «1 пара переказів», «3 без категорії», no confirm action in it", async () => {
+describe("IMP-08@poc FR 11: the step «Результат» reads the apply's result and what is left after it", () => {
+  it("IMP-08@poc AC7: an applied batch with a proposal of a transfer and transactions without a category — the stored counts, «1 пара переказів», «3 без категорії», no confirm action in it", async () => {
     const space = await newSpace();
     const batch = await appliedPair(space);
     const res = await result(space, batch.batchId);
@@ -324,7 +324,7 @@ describe("IMP-08@PoC FR 11: the step «Результат» reads the apply's re
       expect(leakText(res.body)).not.toContain(t.id);
   });
 
-  it("IMP-08@PoC FR 11: «без категорії» counts only the batch's transactions without one, as they are now; a confirmed transfer leaves both counts", async () => {
+  it("IMP-08@poc FR 11: «без категорії» counts only the batch's transactions without one, as they are now; a confirmed transfer leaves both counts", async () => {
     const space = await newSpace();
     const batch = await appliedPair(space);
     const [salary, out, inflow] = await batchTransactions(space.householdId, batch.batchId);
@@ -357,7 +357,7 @@ describe("IMP-08@PoC FR 11: the step «Результат» reads the apply's re
     });
   });
 
-  it("IMP-08@PoC FR 11: a hidden transaction of the batch asks no category", async () => {
+  it("IMP-08@poc FR 11: a hidden transaction of the batch asks no category", async () => {
     const space = await newSpace();
     const batch = await appliedPair(space);
     const [salary] = await batchTransactions(space.householdId, batch.batchId);
@@ -369,7 +369,7 @@ describe("IMP-08@PoC FR 11: the step «Результат» reads the apply's re
     expect(res.json().followUp.uncategorized).toBe(2);
   });
 
-  it("IMP-08@PoC FR 11, FR 12: the counts are the batch's own — another batch of the space with its own pair is not in them", async () => {
+  it("IMP-08@poc FR 11, FR 12: the counts are the batch's own — another batch of the space with its own pair is not in them", async () => {
     const space = await newSpace();
     const first = await appliedPair(space);
     // Another amount: no side of one batch pairs with a side of the other.
@@ -382,7 +382,7 @@ describe("IMP-08@PoC FR 11: the step «Результат» reads the apply's re
     expect(two.json().result).toEqual(second.applied.result);
   });
 
-  it("IMP-08@PoC FR 1, AC8: the step reopened by its address gives the same result again and writes nothing", async () => {
+  it("IMP-08@poc FR 1, AC8: the step reopened by its address gives the same result again and writes nothing", async () => {
     const space = await newSpace();
     const batch = await appliedPair(space);
     const a = await result(space, batch.batchId);
@@ -392,7 +392,7 @@ describe("IMP-08@PoC FR 11: the step «Результат» reads the apply's re
     expect(await batchTransactions(space.householdId, batch.batchId)).toHaveLength(3);
   });
 
-  it("IMP-08@PoC FR 11: a batch not applied has no result — 409 BATCH_STATE_CONFLICT", async () => {
+  it("IMP-08@poc FR 11: a batch not applied has no result — 409 BATCH_STATE_CONFLICT", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [
       {
@@ -407,8 +407,8 @@ describe("IMP-08@PoC FR 11: the step «Результат» reads the apply's re
   });
 });
 
-describe("IMP-08@PoC FR 11: a batch rolled back or still being applied (#673)", () => {
-  it("IMP-08@PoC FR 11, IMP-16@PoC FR 9: a rolled-back batch is shown «відкочено» — the record of its apply, the counts of its rollback (#674), no follow-up counts, no module asked", async () => {
+describe("IMP-08@poc FR 11: a batch rolled back or still being applied (#673)", () => {
+  it("IMP-08@poc FR 11, IMP-16@poc FR 9: a rolled-back batch is shown «відкочено» — the record of its apply, the counts of its rollback (#674), no follow-up counts, no module asked", async () => {
     const space = await newSpace();
     const batch = await appliedPair(space);
     const rolled = await call(space, "POST", `/v1/import/batches/${batch.batchId}/rollback`, {});
@@ -435,7 +435,7 @@ describe("IMP-08@PoC FR 11: a batch rolled back or still being applied (#673)", 
     expect(portCalls).toBe(before);
   });
 
-  it("IMP-16@PoC FR 9: the result of a batch rolled back with «Відкотити все» names that mode and counts every row rolled back (#674)", async () => {
+  it("IMP-16@poc FR 9: the result of a batch rolled back with «Відкотити все» names that mode and counts every row rolled back (#674)", async () => {
     const space = await newSpace();
     const batch = await appliedPair(space);
     const rolled = await call(space, "POST", `/v1/import/batches/${batch.batchId}/rollback`, { mode: "all" });
@@ -451,7 +451,7 @@ describe("IMP-08@PoC FR 11: a batch rolled back or still being applied (#673)", 
     });
   });
 
-  it("IMP-16@PoC FR 3: a rollback whose reversal hand-offs are not all done is «відкочується» — `reversalsPending` counts the rolled-back transactions still waiting (queued or dead), 0 once the worker has run them all (#674, #976)", async () => {
+  it("IMP-16@poc FR 3: a rollback whose reversal hand-offs are not all done is «відкочується» — `reversalsPending` counts the rolled-back transactions still waiting (queued or dead), 0 once the worker has run them all (#674, #976)", async () => {
     const space = await newSpace();
     const batch = await appliedPair(space);
     const rolled = await call(space, "POST", `/v1/import/batches/${batch.batchId}/rollback`, {});
@@ -478,7 +478,7 @@ describe("IMP-08@PoC FR 11: a batch rolled back or still being applied (#673)", 
     expect((await result(space, batch.batchId)).json().rollback.reversalsPending).toBe(0);
   });
 
-  it("IMP-08@PoC FR 11: an apply still «in progress» has no result yet — 409 BATCH_STATE_CONFLICT, no module asked", async () => {
+  it("IMP-08@poc FR 11: an apply still «in progress» has no result yet — 409 BATCH_STATE_CONFLICT, no module asked", async () => {
     const space = await newSpace();
     const batch = await appliedPair(space);
     // The state a request that ended between the apply's steps leaves (apply.ts step A done, C not yet).
@@ -495,8 +495,8 @@ describe("IMP-08@PoC FR 11: a batch rolled back or still being applied (#673)", 
   });
 });
 
-describe("IMP-08@PoC FR 11: scope of the result (П-5)", () => {
-  it("IMP-08@PoC FR 11: another space's batch is «not found» — no counts of it", async () => {
+describe("IMP-08@poc FR 11: scope of the result (П-5)", () => {
+  it("IMP-08@poc FR 11: another space's batch is «not found» — no counts of it", async () => {
     const owner = await newSpace();
     const other = await newSpace();
     const batch = await appliedPair(owner);
@@ -511,7 +511,7 @@ describe("IMP-08@PoC FR 11: scope of the result (П-5)", () => {
     expect(portCalls).toBe(before);
   });
 
-  it("IMP-08@PoC FR 11, IMP-16@PoC FR 9: another space's rolled-back batch is «not found» — no counts of its apply or its rollback (#674)", async () => {
+  it("IMP-08@poc FR 11, IMP-16@poc FR 9: another space's rolled-back batch is «not found» — no counts of its apply or its rollback (#674)", async () => {
     const owner = await newSpace();
     const other = await newSpace();
     const batch = await appliedPair(owner);
@@ -529,7 +529,7 @@ describe("IMP-08@PoC FR 11: scope of the result (П-5)", () => {
     expect(pendingCalls).toBe(pendingBefore);
   });
 
-  it("IMP-08@PoC FR 11: a scoped member sees no batch — 404, no counts", async () => {
+  it("IMP-08@poc FR 11: a scoped member sees no batch — 404, no counts", async () => {
     const space = await newSpace();
     const batch = await appliedPair(space);
     const before = portCalls;
@@ -540,8 +540,8 @@ describe("IMP-08@PoC FR 11: scope of the result (П-5)", () => {
   });
 });
 
-describe("IMP-08@PoC FR 11: the read of the batch's transactions is bounded and indexed", () => {
-  it("IMP-08@PoC FR 11: a page of the batch's transactions is served by the index by batch and row", async () => {
+describe("IMP-08@poc FR 11: the read of the batch's transactions is bounded and indexed", () => {
+  it("IMP-08@poc FR 11: a page of the batch's transactions is served by the index by batch and row", async () => {
     const space = await newSpace();
     const account = randomUUID();
     const batchId = randomUUID();

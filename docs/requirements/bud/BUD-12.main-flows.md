@@ -4,8 +4,8 @@
 **Реліз:** main-flows · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: BUD-12@PoC
-- Залежить від: BUD-01@main-flows, BUD-14@main-flows, DAT-03@PoC, FIN-03@main-flows, IMP-04@main-flows
+- Розширює: BUD-12@poc
+- Залежить від: BUD-01@main-flows, BUD-14@main-flows, DAT-03@poc, FIN-03@main-flows, IMP-04@main-flows
 - Дизайн: Result, ReviewDupes5
 - Спільні правила: П-6, П-10, П-11, П-15, П-24
 - Сценарії: —

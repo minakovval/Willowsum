@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
 /**
- * BUD-05@PoC FR 8 (S-139 «Витратити з цілі», boards PocPlanGoalSpend / PocPlanGoalSpendStep2) in a real browser at the
+ * BUD-05@poc FR 8 (S-139 «Витратити з цілі», boards PocPlanGoalSpend / PocPlanGoalSpendStep2) in a real browser at the
  * board's size, 1280 × 880 px: the dialog has no scrolling (jsdom has no layout, so the unit test cannot measure it),
  * with six rows, «Ще N транзакцій · показати наступні 6» and a chosen pair, so the line «Обрано … · у цілі залишиться …»
  * is in view. The API is answered in the browser with synthetic goals, accounts and transactions.
@@ -117,7 +117,7 @@ async function answer(page: Page, goalName = "Відпустка в Італії
   );
 }
 
-test("BUD-05@PoC FR 8: «Списати з цілі» at 1280 × 880 — six rows, «Ще N…» and two chosen; the dialog body does not scroll and the sum line is in view (FLW-37@PoC FR 5)", async ({
+test("BUD-05@poc FR 8: «Списати з цілі» at 1280 × 880 — six rows, «Ще N…» and two chosen; the dialog body does not scroll and the sum line is in view (FLW-37@poc FR 5)", async ({
   page,
 }) => {
   await answer(page);
@@ -145,7 +145,7 @@ test("BUD-05@PoC FR 8: «Списати з цілі» at 1280 × 880 — six row
   expect(m.bottom).toBeLessThanOrEqual(880);
 });
 
-test("BUD-05@PoC FR 8, Е-5 rule 5: while the transactions load, «Списати з цілі» shows the rows of the list at 1280 × 880 — long goal name, nothing scrolls", async ({
+test("BUD-05@poc FR 8, Е-5 rule 5: while the transactions load, «Списати з цілі» shows the rows of the list at 1280 × 880 — long goal name, nothing scrolls", async ({
   page,
 }) => {
   const name = "Відпустка всією родиною в Італії наступного літа з поїздками до Риму, Флоренції та Венеції";
@@ -171,7 +171,7 @@ test("BUD-05@PoC FR 8, Е-5 rule 5: while the transactions load, «Списат�
 const LONG_NAME =
   "Відпустка всією родиною в Італії наступного літа з поїздками до Риму, Флоренції, Венеції та на узбережжя";
 
-test("BUD-05@PoC FR 1, CMP-61@PoC AC11: a goal card with a long name keeps its title block wide and the «⋯» at the end of the header", async ({
+test("BUD-05@poc FR 1, CMP-61@poc AC11: a goal card with a long name keeps its title block wide and the «⋯» at the end of the header", async ({
   page,
 }) => {
   await answer(page, LONG_NAME);
@@ -200,7 +200,7 @@ test("BUD-05@PoC FR 1, CMP-61@PoC AC11: a goal card with a long name keeps its t
   expect(m.h2Height).toBeLessThan(m.lineHeight * 6);
 });
 
-test("BUD-05@PoC FR 1: a goal name of one long word wraps — no horizontal scroll, the list stays left of the card, the «⋯» menu items on one line", async ({
+test("BUD-05@poc FR 1: a goal name of one long word wraps — no horizontal scroll, the list stays left of the card, the «⋯» menu items on one line", async ({
   page,
 }) => {
   const word = "Надзвичайнодовгаоднословеснаназвацілібезжоднихпробілівдлятест";
@@ -221,7 +221,7 @@ test("BUD-05@PoC FR 1: a goal name of one long word wraps — no horizontal scro
   for (const h of m.items) expect(h).toBeLessThanOrEqual(48);
 });
 
-test("CMP-61@PoC AC11: the «⋯» of MoreActions in the gallery is only as wide as its button", async ({
+test("CMP-61@poc AC11: the «⋯» of MoreActions in the gallery is only as wide as its button", async ({
   page,
 }) => {
   await page.goto("/#/gallery/tokens");

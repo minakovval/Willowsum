@@ -40,7 +40,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * BUD-02@PoC a) (wave 2 row 29), the server part of the module `budget`, through the real API on a real PostgreSQL with
+ * BUD-02@poc a) (wave 2 row 29), the server part of the module `budget`, through the real API on a real PostgreSQL with
  * the real categories, accounts, transactions, categorization and fx-rates modules: one budget per space, the income
  * plan and limits from the current period on, «Поза планом», the budget's accounts, the snapshot of a finished period,
  * the deletion, the space's boundary and the audit hand-off with its daily recovery (ARC-04, #249). Every name and

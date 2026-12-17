@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ConfigError, loadConfig, parseSignUpAllowlist } from "./config.ts";
 
 /**
- * ACC-01@PoC FR 16 (#107): sign-up is open only to the family's addresses, a list the product owner keeps in the
+ * ACC-01@poc FR 16 (#107): sign-up is open only to the family's addresses, a list the product owner keeps in the
  * server's configuration (`WS_SIGNUP_ALLOWLIST`, from the secret store; never in the repository, no screen). It is
  * optional locally and in CI (every address may sign up there) and required for the api role in staging and
  * production: without it the process does not start. Neither the list nor any address in it is ever echoed by a

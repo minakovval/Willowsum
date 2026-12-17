@@ -3,9 +3,9 @@ import type { StatementOptions } from "../domain/index.ts";
 import { parseStatement } from "./parse-statement.ts";
 
 /**
- * FIN-01@PoC FR 19, FR 16 (defect #1126, S3): a loan and a credit card are both shown as a debt with a minus. A loan
+ * FIN-01@poc FR 19, FR 16 (defect #1126, S3): a loan and a credit card are both shown as a debt with a minus. A loan
  * statement that prints the outstanding debt as a positive balance («Capital pendiente») is read in the debt basis, as
- * a card's is (IMP-05@PoC FR 6): its balances, opening and closing are negated when the balance chain confirms it, the
+ * a card's is (IMP-05@poc FR 6): its balances, opening and closing are negated when the balance chain confirms it, the
  * rows' amounts never. Otherwise the statement's closing balance (positive) is compared with the loan's balance
  * (negative) and a false adjustment of twice the debt turns the loan positive. Synthetic statements only.
  */
@@ -27,9 +27,9 @@ const DEBT_PRINTED_POSITIVE = [
   "Кінцевий залишок:;17475,90",
 ];
 
-describe("FIN-01@PoC FR 19: a loan's and a credit card's printed debt has the same sign", () => {
+describe("FIN-01@poc FR 19: a loan's and a credit card's printed debt has the same sign", () => {
   for (const kind of ["loan", "credit-card"]) {
-    it(`FIN-01@PoC FR 19: a ${kind} that prints the debt positive — the balances, the opening and the closing are negative, the amounts as printed`, () => {
+    it(`FIN-01@poc FR 19: a ${kind} that prints the debt positive — the balances, the opening and the closing are negative, the amounts as printed`, () => {
       const p = parse(DEBT_PRINTED_POSITIVE, account(kind));
       expect(p.events.events.map((e) => e.legs[0]!.amount)).toEqual(["-88.50", "350.00", "-87.40", "350.00"]);
       expect(p.events.events.map((e) => e.balance)).toEqual([
@@ -44,7 +44,7 @@ describe("FIN-01@PoC FR 19: a loan's and a credit card's printed debt has the sa
     });
   }
 
-  it("FIN-01@PoC FR 19: a loan whose chain does not confirm the debt basis is left as printed and gets no «знак картки»", () => {
+  it("FIN-01@poc FR 19: a loan whose chain does not confirm the debt basis is left as printed and gets no «знак картки»", () => {
     const p = parse(
       ["Дата;Сума;Залишок;Опис", "01.03.2026;50,00;150,00;Платіж", "02.03.2026;20,00;999,00;Платіж"],
       account("loan"),

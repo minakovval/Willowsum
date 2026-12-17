@@ -28,7 +28,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * IMP-03@PoC FR 24 — «Позначити як переказ» (ручне поєднання), through the real API on a real PostgreSQL: the candidates
+ * IMP-03@poc FR 24 — «Позначити як переказ» (ручне поєднання), through the real API on a real PostgreSQL: the candidates
  * for the other side (7 days, ±5 % in one currency, any amount in another; AC18, AC19, AC21), what is never one, the
  * pair made with «Поєднати в пару», the rights of every role and another space; and the parts of the pairing service
  * already in place: free transactions only, found on request (FR 1, FR 23), nothing applied by the search (FR 8), no
@@ -281,8 +281,8 @@ async function twoAccounts() {
   return { space, current, savings };
 }
 
-describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the candidates for the other side", () => {
-  it("IMP-03@PoC AC19: for −2 000,00 EUR on 15 August — +1 950,00 EUR and +80 000,00 UAH are candidates, +2 300,00 EUR (over 5 %) and +1 990,00 EUR (over 7 days) are not", async () => {
+describe("IMP-03@poc FR 24: «Позначити як переказ» lists the candidates for the other side", () => {
+  it("IMP-03@poc AC19: for −2 000,00 EUR on 15 August — +1 950,00 EUR and +80 000,00 UAH are candidates, +2 300,00 EUR (over 5 %) and +1 990,00 EUR (over 7 days) are not", async () => {
     const { space, current, savings } = await twoAccounts();
     const uah = await createAccount(space, "0.00", "UAH");
     await rate("2026-08-15", "EUR", "41.0000");
@@ -317,7 +317,7 @@ describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the
     expect(Number(items[1]!.difference?.amount)).toBe(-2000);
   });
 
-  it("IMP-03@PoC AC18: −200,00 EUR on 10 October and +199,00 EUR on 12 October — the candidate shows the 1,00 € difference for «Комісії банку», and «Поєднати в пару» makes the pair", async () => {
+  it("IMP-03@poc AC18: −200,00 EUR on 10 October and +199,00 EUR on 12 October — the candidate shows the 1,00 € difference for «Комісії банку», and «Поєднати в пару» makes the pair", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-200.00", "2026-10-10");
     const into = await add(space, savings, "199.00", "2026-10-12");
@@ -335,7 +335,7 @@ describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the
     expect((await candidatesRes(space, out.id)).statusCode).toBe(400);
   });
 
-  it("IMP-03@PoC AC21: −75,00 EUR with no free credit within 7 days before or after and 5 % of the amount — the list is empty", async () => {
+  it("IMP-03@poc AC21: −75,00 EUR with no free credit within 7 days before or after and 5 % of the amount — the list is empty", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-75.00", "2026-10-10");
     await add(space, savings, "75.00", "2026-10-18"); // 8 days after
@@ -345,7 +345,7 @@ describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the
     expect(await candidates(space, out.id)).toMatchObject({ items: [], more: false });
   });
 
-  it("IMP-03@PoC FR 24: the bounds are inclusive — 7 days, the debit itself and exactly 5 % below it; a credit above the debit is no candidate; nearest date first, then the nearer amount", async () => {
+  it("IMP-03@poc FR 24: the bounds are inclusive — 7 days, the debit itself and exactly 5 % below it; a credit above the debit is no candidate; nearest date first, then the nearer amount", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-2000.00", "2026-10-10");
     await add(space, savings, "2000.01", "2026-10-10"); // above the debit (owner, 2026-11-27)
@@ -359,7 +359,7 @@ describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the
     expect(items.every((c) => c.markable)).toBe(true);
   });
 
-  it("IMP-03@PoC FR 24: chosen on the credit side — only a debit not below the credit and at most 5 % of the debit above it (owner, 2026-11-28: 2 000,00–2 105,26 EUR)", async () => {
+  it("IMP-03@poc FR 24: chosen on the credit side — only a debit not below the credit and at most 5 % of the debit above it (owner, 2026-11-28: 2 000,00–2 105,26 EUR)", async () => {
     const { space, current, savings } = await twoAccounts();
     const into = await add(space, savings, "2000.00", "2026-10-10");
     await add(space, current, "-1999.99", "2026-10-10"); // the credit would exceed the debit
@@ -372,7 +372,7 @@ describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the
     expect(Number(items[0]!.difference?.amount)).toBe(-105.26);
   });
 
-  it("IMP-03@PoC FR 24: the window is the same from either side — −2 100,00 / +1 995,00 EUR (exactly 5 % of the debit) is found from the debit and from the credit", async () => {
+  it("IMP-03@poc FR 24: the window is the same from either side — −2 100,00 / +1 995,00 EUR (exactly 5 % of the debit) is found from the debit and from the credit", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-2100.00", "2026-10-10");
     const into = await add(space, savings, "1995.00", "2026-10-11");
@@ -384,7 +384,7 @@ describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the
     expect((await mark(space, into.id, out.id)).statusCode).toBe(200);
   });
 
-  it("IMP-03@PoC FR 24: from the debit side the bounds are 1 900,00 and 2 000,00 EUR inclusive; one cent past each is no candidate, nor a credit above the debit", async () => {
+  it("IMP-03@poc FR 24: from the debit side the bounds are 1 900,00 and 2 000,00 EUR inclusive; one cent past each is no candidate, nor a credit above the debit", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-2000.00", "2026-10-10");
     await add(space, savings, "1899.99", "2026-10-10"); // one cent below 2 000,00 × 0,95
@@ -396,7 +396,7 @@ describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the
     expect(amountsOf(items)).toEqual(["1900 EUR", "2000 EUR"]);
   });
 
-  it("IMP-03@PoC FR 24: from the credit side a debit below the credit is no candidate — a credit larger than the debit stays excluded from both sides", async () => {
+  it("IMP-03@poc FR 24: from the credit side a debit below the credit is no candidate — a credit larger than the debit stays excluded from both sides", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-1995.00", "2026-10-10");
     const into = await add(space, savings, "2000.00", "2026-10-10");
@@ -404,7 +404,7 @@ describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the
     expect((await candidates(space, out.id)).items).toEqual([]);
   });
 
-  it("IMP-03@PoC FR 24: chosen on the credit side — the debits are the candidates", async () => {
+  it("IMP-03@poc FR 24: chosen on the credit side — the debits are the candidates", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-300.00", "2026-10-10");
     const into = await add(space, savings, "300.00", "2026-10-11");
@@ -412,7 +412,7 @@ describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the
     expect(items.map((c) => c.transactionId)).toEqual([out.id]);
   });
 
-  it("IMP-03@PoC FR 24: never a candidate — a side of a confirmed pair, the same direction, the same account in its currency; a pair called «Не пара» still is", async () => {
+  it("IMP-03@poc FR 24: never a candidate — a side of a confirmed pair, the same direction, the same account in its currency; a pair called «Не пара» still is", async () => {
     const { space, current, savings } = await twoAccounts();
     const third = await createAccount(space, "0.00");
     const pairedOut = await add(space, third, "-500.00", "2026-10-09");
@@ -427,7 +427,7 @@ describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the
     expect(items.map((c) => c.transactionId)).toEqual([free.id]);
   });
 
-  it("IMP-03@PoC FR 24: never a candidate — a pending, a hidden or a split credit; only the free one is listed", async () => {
+  it("IMP-03@poc FR 24: never a candidate — a pending, a hidden or a split credit; only the free one is listed", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-500.00", "2026-10-10");
     const pending = await add(space, savings, "500.00", "2026-10-10");
@@ -445,7 +445,7 @@ describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the
     expect(items.map((c) => c.transactionId)).toEqual([free.id]);
   });
 
-  it("IMP-03@PoC FR 24, FR 2: another wallet of the same account is a candidate (an exchange); the same wallet is not", async () => {
+  it("IMP-03@poc FR 24, FR 2: another wallet of the same account is a candidate (an exchange); the same wallet is not", async () => {
     const space = await newSpace();
     const res = await call(space, "POST", "/v1/accounts", {
       kind: "current",
@@ -467,7 +467,7 @@ describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the
     expect(items[0]).toMatchObject({ kind: "cross-currency", markable: true });
   });
 
-  it("IMP-03@PoC FR 24: a transaction already in a transfer has no candidates — 400 `in_transfer`; an unknown one — 404", async () => {
+  it("IMP-03@poc FR 24: a transaction already in a transfer has no candidates — 400 `in_transfer`; an unknown one — 404", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-500.00", "2026-10-10");
     const into = await add(space, savings, "500.00", "2026-10-10");
@@ -478,7 +478,7 @@ describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the
     expect((await candidatesRes(space, randomUUID())).statusCode).toBe(404);
   });
 
-  it("IMP-03@PoC FR 24: the list reads only — nothing is marked or stored", async () => {
+  it("IMP-03@poc FR 24: the list reads only — nothing is marked or stored", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-500.00", "2026-10-10");
     const into = await add(space, savings, "500.00", "2026-10-10");
@@ -487,7 +487,7 @@ describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the
     expect((await get(space, into.id)).transfer).toBeNull();
   });
 
-  it("IMP-03@PoC FR 24: behind the flag `transactions.transfers` — off, the route is not there", async () => {
+  it("IMP-03@poc FR 24: behind the flag `transactions.transfers` — off, the route is not there", async () => {
     const { space, current } = await twoAccounts();
     const out = await add(space, current, "-500.00", "2026-10-10");
     off.add("transactions.transfers");
@@ -495,8 +495,8 @@ describe("IMP-03@PoC FR 24: «Позначити як переказ» lists the
   });
 });
 
-describe("IMP-03@PoC FR 24: rights — every role, a scoped member and another space", () => {
-  it("IMP-03@PoC FR 24: owner, admin and editor list the candidates; a viewer, an advisor and a scoped member get 403; another space 404 — no records or amounts", async () => {
+describe("IMP-03@poc FR 24: rights — every role, a scoped member and another space", () => {
+  it("IMP-03@poc FR 24: owner, admin and editor list the candidates; a viewer, an advisor and a scoped member get 403; another space 404 — no records or amounts", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-512.34", "2026-10-10");
     const into = await add(space, savings, "512.34", "2026-10-10");
@@ -524,8 +524,8 @@ describe("IMP-03@PoC FR 24: rights — every role, a scoped member and another s
   });
 });
 
-describe("IMP-03@PoC: the pairing service already in place", () => {
-  it("IMP-03@PoC FR 1: the search runs over the space's free transactions only, on request — a side of a confirmed pair is left out, a new transaction is in the next read", async () => {
+describe("IMP-03@poc: the pairing service already in place", () => {
+  it("IMP-03@poc FR 1: the search runs over the space's free transactions only, on request — a side of a confirmed pair is left out, a new transaction is in the next read", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-500.00", "2026-10-10");
     const into = await add(space, savings, "500.00", "2026-10-10");
@@ -538,7 +538,7 @@ describe("IMP-03@PoC: the pairing service already in place", () => {
     expect(later[0]![0]).toBe(next.id);
   });
 
-  it("IMP-03@PoC FR 23: «Шукати пари знову» — a repeated search over all free transactions finds the pair a removed mark set free", async () => {
+  it("IMP-03@poc FR 23: «Шукати пари знову» — a repeated search over all free transactions finds the pair a removed mark set free", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-500.00", "2026-10-10");
     const into = await add(space, savings, "500.00", "2026-10-11");
@@ -548,7 +548,7 @@ describe("IMP-03@PoC: the pairing service already in place", () => {
     expect(await pairsOf(space)).toEqual([[out.id, into.id]]);
   });
 
-  it("IMP-03@PoC FR 8: nothing is applied without the user's confirmation — the search marks neither side", async () => {
+  it("IMP-03@poc FR 8: nothing is applied without the user's confirmation — the search marks neither side", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-500.00", "2026-10-10");
     const into = await add(space, savings, "500.00", "2026-10-10");
@@ -558,7 +558,7 @@ describe("IMP-03@PoC: the pairing service already in place", () => {
     expect((await get(space, into.id)).transfer).toBeNull();
   });
 
-  it("IMP-03@PoC FR 6: one owner per space in this release — no evidence of owners in a proposal", async () => {
+  it("IMP-03@poc FR 6: one owner per space in this release — no evidence of owners in a proposal", async () => {
     const { space, current, savings } = await twoAccounts();
     await add(space, current, "-500.00", "2026-10-10");
     await add(space, savings, "500.00", "2026-10-11");
@@ -566,7 +566,7 @@ describe("IMP-03@PoC: the pairing service already in place", () => {
     expect(codes).toEqual(["exact-amount", "days-apart"]);
   });
 
-  it("IMP-03@PoC AC4: a confirmed transfer — neither side is in the budget's income or expenses", async () => {
+  it("IMP-03@poc AC4: a confirmed transfer — neither side is in the budget's income or expenses", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-500.00", "2026-10-10");
     const into = await add(space, savings, "500.00", "2026-10-11");
@@ -577,8 +577,8 @@ describe("IMP-03@PoC: the pairing service already in place", () => {
   });
 });
 
-describe("IMP-03@PoC FR 24: security — the candidates of one space, the cap and the flag", () => {
-  it("IMP-03@PoC FR 24: another space's credit that would match is never a candidate — no id, account or amount of it", async () => {
+describe("IMP-03@poc FR 24: security — the candidates of one space, the cap and the flag", () => {
+  it("IMP-03@poc FR 24: another space's credit that would match is never a candidate — no id, account or amount of it", async () => {
     const { space, current } = await twoAccounts();
     const out = await add(space, current, "-612.34", "2026-10-10");
     const other = await newSpace();
@@ -591,7 +591,7 @@ describe("IMP-03@PoC FR 24: security — the candidates of one space, the cap an
     expect(leakText(res.body)).not.toContain(otherAccount);
   });
 
-  it("IMP-03@PoC FR 24: a hidden or pending transaction is never a candidate, and a pending chosen one has none", async () => {
+  it("IMP-03@poc FR 24: a hidden or pending transaction is never a candidate, and a pending chosen one has none", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-400.00", "2026-10-12");
     const dup = await add(space, savings, "400.00", "2026-10-12");
@@ -613,7 +613,7 @@ describe("IMP-03@PoC FR 24: security — the candidates of one space, the cap an
     expect(res.json().errors).toEqual([{ in: "path", path: "transactionId", issue: "pending" }]);
   });
 
-  it("IMP-03@PoC FR 24: equal amounts are markable (no fee); 50 candidates — `more` false, 51 — 50 listed and `more` true", async () => {
+  it("IMP-03@poc FR 24: equal amounts are markable (no fee); 50 candidates — `more` false, 51 — 50 listed and `more` true", async () => {
     const { space, current, savings } = await twoAccounts();
     const out = await add(space, current, "-1000.00", "2026-10-10");
     for (let i = 0; i < 50; i++) await add(space, savings, "1000.00", "2026-10-11");
@@ -629,8 +629,8 @@ describe("IMP-03@PoC FR 24: security — the candidates of one space, the cap an
   });
 });
 
-describe("IMP-03@PoC FR 24: security — a split transaction is no side", () => {
-  it("IMP-03@PoC FR 24: a split debit is never a candidate", async () => {
+describe("IMP-03@poc FR 24: security — a split transaction is no side", () => {
+  it("IMP-03@poc FR 24: a split debit is never a candidate", async () => {
     const { space, current, savings } = await twoAccounts();
     const into = await add(space, savings, "300.00", "2026-10-11");
     const split = await add(space, current, "-300.00", "2026-10-10");
@@ -651,8 +651,8 @@ describe("IMP-03@PoC FR 24: security — a split transaction is no side", () => 
   });
 });
 
-describe("IMP-03@PoC FR 24: security — `markable` tells what «Поєднати в пару» answers", () => {
-  it("IMP-03@PoC FR 24: a candidate in another currency with no known rate is listed but not markable — the mark answers `rate_unavailable`", async () => {
+describe("IMP-03@poc FR 24: security — `markable` tells what «Поєднати в пару» answers", () => {
+  it("IMP-03@poc FR 24: a candidate in another currency with no known rate is listed but not markable — the mark answers `rate_unavailable`", async () => {
     const { space, current } = await twoAccounts();
     const uah = await createAccount(space, "0.00", "UAH");
     const out = await add(space, current, "-100.00", "2026-03-10");

@@ -74,8 +74,8 @@ const cells = (row: Element) => [...row.children].map((c) => norm(c.textContent)
 
 afterEach(cleanup);
 
-describe("CHT-00@PoC v2 contract: summary and table alternative", () => {
-  it("CHT-00@PoC v2 AC3: a line chart has a text summary that describes the plot and a table alternative with a header", () => {
+describe("CHT-00@accounts contract: summary and table alternative", () => {
+  it("CHT-00@accounts AC3: a line chart has a text summary that describes the plot and a table alternative with a header", () => {
     const { container } = line();
     const summary = container.querySelector("[data-chart-summary]")!;
     expect(summary.textContent).toBeTruthy();
@@ -87,7 +87,7 @@ describe("CHT-00@PoC v2 contract: summary and table alternative", () => {
     expect(within(table).getAllByRole("rowheader").length).toBeGreaterThan(0);
   });
 
-  it("CHT-00@PoC v2 AC3: a bar chart has the same pair, and its table shows the same rounded values as the chart", () => {
+  it("CHT-00@accounts AC3: a bar chart has the same pair, and its table shows the same rounded values as the chart", () => {
     const { container } = bar({ series: [{ id: "a", name: "Витрати", values: ["0.1", "0.2", "2486.795"] }] });
     const summary = container.querySelector("[data-chart-summary]")!;
     expect(container.querySelector("svg")!.getAttribute("aria-describedby")).toBe(summary.id);
@@ -100,7 +100,7 @@ describe("CHT-00@PoC v2 contract: summary and table alternative", () => {
     );
   });
 
-  it("CHT-00@PoC v2 FR 6: the states — an empty, a loading and an error chart show no table; a chart with data shows one in uk and en", () => {
+  it("CHT-00@accounts FR 6: the states — an empty, a loading and an error chart show no table; a chart with data shows one in uk and en", () => {
     for (const [name, props] of [
       ["empty", { series: [] }],
       ["loading", { loading: true }],
@@ -131,7 +131,7 @@ describe("CHT-00@PoC v2 contract: summary and table alternative", () => {
     expect(en.container.querySelector("th")!.textContent).toBe("Category");
   });
 
-  it("CHT-00@PoC v2 FR 6: a screen with its own table turns the chart's table off — the summary stays and describes the plot, no second table is read", () => {
+  it("CHT-00@accounts FR 6: a screen with its own table turns the chart's table off — the summary stays and describes the plot, no second table is read", () => {
     for (const [name, render_] of [
       ["bar", () => bar({ alternativeTable: false })],
       ["line", () => line({ alternativeTable: false })],
@@ -149,7 +149,7 @@ describe("CHT-00@PoC v2 contract: summary and table alternative", () => {
     expect(bar().container.querySelectorAll("table[data-chart-table]")).toHaveLength(1);
   });
 
-  it("CHT-00@PoC v2 FR 6: accessibility — axe finds no violation in a chart without its own table, in uk and en", async () => {
+  it("CHT-00@accounts FR 6: accessibility — axe finds no violation in a chart without its own table, in uk and en", async () => {
     for (const locale of ["uk", "en"] as const) {
       const { container } = ui(
         <main>
@@ -173,15 +173,15 @@ describe("CHT-00@PoC v2 contract: summary and table alternative", () => {
     }
   });
 
-  it("CHT-00@PoC v2 FR 6: the inputs are decimal strings — a number with a floating-point tail is shown as an error state", () => {
+  it("CHT-00@accounts FR 6: the inputs are decimal strings — a number with a floating-point tail is shown as an error state", () => {
     bar({ series: [{ id: "a", name: "В", values: ["0.30000000000000004x", "1", "2"] }] });
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(document.querySelector("table")).toBeNull();
   });
 });
 
-describe("CHT-01@PoC v2 text summary and period switch", () => {
-  it("CHT-01@PoC v2 FR 11: the summary names the measure, the period, the first and last value and the change of every series", () => {
+describe("CHT-01@accounts text summary and period switch", () => {
+  it("CHT-01@accounts FR 11: the summary names the measure, the period, the first and last value and the change of every series", () => {
     const { container } = line();
     const text = norm(container.querySelector("[data-chart-summary]")!.textContent);
     expect(text).toContain("Net worth");
@@ -191,7 +191,7 @@ describe("CHT-01@PoC v2 text summary and period switch", () => {
     expect(text).toContain("Зобов'язання: від 15 000,00 € до 12 000,00 €, зміна −3 000,00 €");
   });
 
-  it("CHT-01@PoC v2 FR 11: the table has «Дата», a column per series and a column of events with the event on its date", () => {
+  it("CHT-01@accounts FR 11: the table has «Дата», a column per series and a column of events with the event on its date", () => {
     const { container } = line();
     const table = tableOf(container);
     expect(
@@ -206,7 +206,7 @@ describe("CHT-01@PoC v2 text summary and period switch", () => {
     expect(rows[2]![1]).toBe("128 450,00 €");
   });
 
-  it("CHT-01@PoC v2 FR 11: in English the headers and the summary come from the en catalogue", () => {
+  it("CHT-01@accounts FR 11: in English the headers and the summary come from the en catalogue", () => {
     const { container } = line({}, "en");
     expect(within(tableOf(container)).getAllByRole("columnheader")[0]!.textContent).toBe("Date");
     expect(norm(container.querySelector("[data-chart-summary]")!.textContent)).toContain(
@@ -214,7 +214,7 @@ describe("CHT-01@PoC v2 text summary and period switch", () => {
     );
   });
 
-  it("CHT-01@PoC v2 FR 13: every period switch is the same group «1М · 3М · 1Р · Усе»; the arrow keys move the choice and nothing else offers a period", () => {
+  it("CHT-01@accounts FR 13: every period switch is the same group «1М · 3М · 1Р · Усе»; the arrow keys move the choice and nothing else offers a period", () => {
     const seen: ChartPeriod[] = [];
     ui(<PeriodSwitch value="3m" onChange={(p) => seen.push(p)} />);
     const group = screen.getByRole("radiogroup", { name: "Період графіка" });
@@ -238,7 +238,7 @@ describe("CHT-01@PoC v2 text summary and period switch", () => {
 });
 
 describe("DS-07 and DS-15 PoC v2: fills and at most 5 series", () => {
-  it("DS-07@PoC v2 FR 4: five series get five different fill steps, the fifth hatched, and the same steps in every bar chart", () => {
+  it("DS-07@accounts FR 4: five series get five different fill steps, the fifth hatched, and the same steps in every bar chart", () => {
     const first = bar({ series: manySeries(5), legend: true });
     const swatches = [...first.container.querySelectorAll(".ws-chart-legend-item .ws-chart-swatch")];
     expect(swatches).toHaveLength(5);
@@ -263,7 +263,7 @@ describe("DS-07 and DS-15 PoC v2: fills and at most 5 series", () => {
     expect([...new Set(drawn(third.container))].slice(0, 4)).toEqual(solid);
   });
 
-  it("DS-07@PoC v2 AC2: a stacked chart of 7 series shows 5 fills — 4 largest and «Інші · 3» hatched with the sum — and the table has all 7", () => {
+  it("DS-07@accounts AC2: a stacked chart of 7 series shows 5 fills — 4 largest and «Інші · 3» hatched with the sum — and the table has all 7", () => {
     const { container } = bar({ series: manySeries(7), legend: true });
     const legend = [...container.querySelectorAll(".ws-chart-legend-item")].map((li) => norm(li.textContent));
     expect(legend).toHaveLength(5);
@@ -278,7 +278,7 @@ describe("DS-07 and DS-15 PoC v2: fills and at most 5 series", () => {
     expect(tableOf(container).querySelectorAll("tbody tr")).toHaveLength(3);
   });
 
-  it("DS-15@PoC v2 FR 4: up to 5 series are all shown; 6 and more give the 4 largest and «Інші · N» with N the number merged", () => {
+  it("DS-15@accounts FR 4: up to 5 series are all shown; 6 and more give the 4 largest and «Інші · N» with N the number merged", () => {
     for (const [n, other] of [
       [5, null],
       [6, "Інші · 2"],
@@ -297,7 +297,7 @@ describe("DS-07 and DS-15 PoC v2: fills and at most 5 series", () => {
     }
   });
 
-  it("DS-15@PoC v2 FR 4: «Інші · N» in English", () => {
+  it("DS-15@accounts FR 4: «Інші · N» in English", () => {
     const { container } = ui(
       <BarChart label="Spend" currency="EUR" width={640} categories={months} series={manySeries(7)} />,
       "en",
@@ -307,7 +307,7 @@ describe("DS-07 and DS-15 PoC v2: fills and at most 5 series", () => {
     );
   });
 
-  it("DS-15@PoC v2 FR 5: a bar chart starts its axis at zero even for values far from zero; a value line may not, and says its range on the axis", () => {
+  it("DS-15@accounts FR 5: a bar chart starts its axis at zero even for values far from zero; a value line may not, and says its range on the axis", () => {
     const b = bar({
       series: [{ id: "a", name: "Залишок", values: ["300000", "310000", "344200"] }],
     });
@@ -339,8 +339,8 @@ describe("DS-07 and DS-15 PoC v2: fills and at most 5 series", () => {
   });
 });
 
-describe("DS-16@PoC v2 FR 7: the compact tooltip", () => {
-  it("DS-16@PoC v2 FR 7: a column opens the tooltip on hover and on keyboard focus with the name, the category and the exact value, and Esc closes it", () => {
+describe("DS-16@accounts FR 7: the compact tooltip", () => {
+  it("DS-16@accounts FR 7: a column opens the tooltip on hover and on keyboard focus with the name, the category and the exact value, and Esc closes it", () => {
     const { container } = bar({ series: [{ id: "s", name: "Витрати", values: ["128450", "640", "720"] }] });
     const column = within(container).getByRole("img", { name: /Витрати.*січень 2026/ });
     expect(column.getAttribute("tabindex")).toBe("0");
@@ -364,7 +364,7 @@ describe("DS-16@PoC v2 FR 7: the compact tooltip", () => {
     expect(tip()).toBeNull();
   });
 
-  it("DS-16@PoC v2 FR 7: a line chart opens the tooltip on focus of the plot, moves it with the arrows and closes it with Esc", () => {
+  it("DS-16@accounts FR 7: a line chart opens the tooltip on focus of the plot, moves it with the arrows and closes it with Esc", () => {
     line();
     const plot = screen.getByRole("group", { name: "Net worth" });
     act(() => plot.focus());
@@ -376,7 +376,7 @@ describe("DS-16@PoC v2 FR 7: the compact tooltip", () => {
     expect(tip()).toBeNull();
   });
 
-  it("DS-16@PoC v2 FR 7: the tooltip is as wide as its content (at most 330 px), not a fixed width, and only repeats values the chart or its table also has", () => {
+  it("DS-16@accounts FR 7: the tooltip is as wide as its content (at most 330 px), not a fixed width, and only repeats values the chart or its table also has", () => {
     const rule = css.match(/\.ws-chart-tip\s*\{[^}]*\}/)![0];
     expect(rule).toMatch(/inline-size:\s*max-content/);
     expect(rule).toMatch(/max-inline-size:\s*min\(330px,\s*100%\)/);

@@ -30,7 +30,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 import { leakText } from "./leak-text.ts";
 
 /**
- * BUD-05@PoC b) (wave 2 row 28), the server part: «Витратити» from a goal, «Скасувати витрату», the automatic cancel when
+ * BUD-05@poc b) (wave 2 row 28), the server part: «Витратити» from a goal, «Скасувати витрату», the automatic cancel when
  * the spent transaction is changed or deleted (through the journal's reversal of its event, ARC-11), and closing a goal
  * — through the real API on a real PostgreSQL with the real transactions, accounts and ledger modules. Every name and
  * amount is synthetic; the clock is the test's own (October 2026, Kyiv).
@@ -253,8 +253,8 @@ async function vacation() {
   return { space, savings, g, hotel, flights };
 }
 
-describe("BUD-05@PoC FR 8: «Витратити» from a goal", () => {
-  it("BUD-05@PoC AC2 (server part): hotel 1 800 € and flights 1 100 € spent from «Відпустка» with 4 000 € — 1 100 € left; both «з цілі», no longer in «Можна витратити»", async () => {
+describe("BUD-05@poc FR 8: «Витратити» from a goal", () => {
+  it("BUD-05@poc AC2 (server part): hotel 1 800 € and flights 1 100 € spent from «Відпустка» with 4 000 € — 1 100 € left; both «з цілі», no longer in «Можна витратити»", async () => {
     const { space, savings, g, hotel, flights } = await vacation();
     expect((await spent(space.householdId, [hotel, flights])).size).toBe(0);
     const res = await spend(space, g.id, [
@@ -278,7 +278,7 @@ describe("BUD-05@PoC FR 8: «Витратити» from a goal", () => {
     expect(await spendAudit(space.householdId, "create")).toBe(2);
   });
 
-  it("BUD-05@PoC FR 8: only outgoing transactions of the goal's account in its currency, each once — else refused, nothing written", async () => {
+  it("BUD-05@poc FR 8: only outgoing transactions of the goal's account in its currency, each once — else refused, nothing written", async () => {
     const { space, savings, g, hotel } = await vacation();
     const current = await account(space, "500.00", "current");
     const coffee = await transaction(space, current, "-4.50");
@@ -307,7 +307,7 @@ describe("BUD-05@PoC FR 8: «Витратити» from a goal", () => {
     expect(again.json().errors).toEqual([{ in: "body", path: "transactions.0", issue: "spent" }]);
   });
 
-  it("BUD-05@PoC FR 8: two simultaneous «Витратити» of one transaction from two goals — one spends it, the other gets 400 `spent`, not 500", async () => {
+  it("BUD-05@poc FR 8: two simultaneous «Витратити» of one transaction from two goals — one spends it, the other gets 400 `spent`, not 500", async () => {
     const { space, savings, g, hotel } = await vacation();
     const other = await goal(space, { name: "Ремонт", part: { kind: "marks", startAmount: "3000.00" } });
     // Both requests read «not spent yet» and wait at their insert until the lock goes; then they race for the row.
@@ -332,7 +332,7 @@ describe("BUD-05@PoC FR 8: «Витратити» from a goal", () => {
     expect(await n("goals.spends WHERE household_id = $1", space.householdId)).toBe(1);
   });
 
-  it("BUD-05@PoC FR 8: a goal of marks only takes an outflow of any account of the space; never more than it holds (409, nothing written)", async () => {
+  it("BUD-05@poc FR 8: a goal of marks only takes an outflow of any account of the space; never more than it holds (409, nothing written)", async () => {
     const space = await newSpace();
     const current = await account(space, "3000.00", "current");
     const g = await goal(space, { part: { kind: "marks", startAmount: "1000.00" } });
@@ -350,7 +350,7 @@ describe("BUD-05@PoC FR 8: «Витратити» from a goal", () => {
     expect(ok.json().collected).toEqual(eur("100"));
   });
 
-  it("BUD-05@PoC FR 8: a goal on its own account — the spend already took from its balance, so collected stays the balance and the pace is not lowered", async () => {
+  it("BUD-05@poc FR 8: a goal on its own account — the spend already took from its balance, so collected stays the balance and the pace is not lowered", async () => {
     const space = await newSpace();
     const reserve = await account(space, "3000.00");
     const g = await goal(space, {
@@ -367,8 +367,8 @@ describe("BUD-05@PoC FR 8: «Витратити» from a goal", () => {
   });
 });
 
-describe("BUD-05@PoC AC5, EC5: a spent transaction changed or deleted — the spend is cancelled automatically", () => {
-  it("BUD-05@PoC AC5: the hotel's amount changed by hand to 1 600 € — 1 800 € go back to the goal, the transaction counts in «Можна витратити» again", async () => {
+describe("BUD-05@poc AC5, EC5: a spent transaction changed or deleted — the spend is cancelled automatically", () => {
+  it("BUD-05@poc AC5: the hotel's amount changed by hand to 1 600 € — 1 800 € go back to the goal, the transaction counts in «Можна витратити» again", async () => {
     const { space, savings, g, hotel, flights } = await vacation();
     await spend(space, g.id, [
       [hotel, savings],
@@ -384,7 +384,7 @@ describe("BUD-05@PoC AC5, EC5: a spent transaction changed or deleted — the sp
     expect(await spendAudit(space.householdId, "delete", "system")).toBe(1);
   });
 
-  it("BUD-05@PoC EC5: the spent transaction deleted — the spend is cancelled; a change the journal does not record (the description) keeps it", async () => {
+  it("BUD-05@poc EC5: the spent transaction deleted — the spend is cancelled; a change the journal does not record (the description) keeps it", async () => {
     const { space, savings, g, hotel, flights } = await vacation();
     await spend(space, g.id, [
       [hotel, savings],
@@ -404,7 +404,7 @@ describe("BUD-05@PoC AC5, EC5: a spent transaction changed or deleted — the sp
     expect(await spendAudit(space.householdId, "delete", "system")).toBe(1);
   });
 
-  it("BUD-05@PoC EC6: only the category (then the description) of a spent transaction changed — the spend stays, 1 800 € stay spent from the goal", async () => {
+  it("BUD-05@poc EC6: only the category (then the description) of a spent transaction changed — the spend stays, 1 800 € stay spent from the goal", async () => {
     const { space, savings, g, hotel } = await vacation();
     await spend(space, g.id, [[hotel, savings]]);
     const groups = (await call(space, "GET", "/v1/categories")).json().groups as {
@@ -425,7 +425,7 @@ describe("BUD-05@PoC AC5, EC5: a spent transaction changed or deleted — the sp
     expect(await spendAudit(space.householdId, "delete", "system")).toBe(0);
   });
 
-  it("BUD-05@PoC AC5: «Скасувати витрату» cancels the spend without changing the transaction", async () => {
+  it("BUD-05@poc AC5: «Скасувати витрату» cancels the spend without changing the transaction", async () => {
     const { space, savings, g, hotel } = await vacation();
     const s = (await spend(space, g.id, [[hotel, savings]])).json() as GoalJson;
     const res = await call(space, "DELETE", `/v1/goals/${g.id}/spends/${s.spends[0]!.id}`);
@@ -437,7 +437,7 @@ describe("BUD-05@PoC AC5, EC5: a spent transaction changed or deleted — the sp
     expect((await call(space, "DELETE", `/v1/goals/${g.id}/spends/${s.spends[0]!.id}`)).statusCode).toBe(404);
   });
 
-  it("BUD-05@PoC AC5: a transaction changed while «Витратити» is saved is cancelled right after the commit", async () => {
+  it("BUD-05@poc AC5: a transaction changed while «Витратити» is saved is cancelled right after the commit", async () => {
     const { space, savings, g, hotel } = await vacation();
     afterLiveEntries = () => call(space, "PATCH", `/v1/transactions/${hotel}`, { amount: eur("-1700.00") });
     const res = await spend(space, g.id, [[hotel, savings]]);
@@ -463,14 +463,14 @@ describe("BUD-05@PoC AC5, EC5: a spent transaction changed or deleted — the sp
     return { space, g };
   }
 
-  it("BUD-05@PoC AC5 (#306 item 2): the cancel after the commit is lost (the request fails) — the goals queue cancels the spend", async () => {
+  it("BUD-05@poc AC5 (#306 item 2): the cancel after the commit is lost (the request fails) — the goals queue cancels the spend", async () => {
     const { space, g } = await lostCancel();
     await runWorker(space.householdId);
     expect((await getGoal(space, g.id)).spends).toEqual([]);
     expect(await spendAudit(space.householdId, "delete", "system")).toBe(1);
   });
 
-  it("ARC-04@PoC FR 4 (#306 item 2): the spend's check job in state dead goes back with the daily recovery and cancels the spend", async () => {
+  it("ARC-04@poc FR 4 (#306 item 2): the spend's check job in state dead goes back with the daily recovery and cancels the spend", async () => {
     const { space, g } = await lostCancel();
     await db.owner.query(
       `UPDATE goals.jobs SET state = 'dead', attempts = 8
@@ -491,7 +491,7 @@ describe("BUD-05@PoC AC5, EC5: a spent transaction changed or deleted — the sp
     expect((await getGoal(space, g.id)).spends).toEqual([]);
   });
 
-  it("ARC-04@PoC FR 4 (#318 item 1): a spend cancelled by hand and made again on the same entry gets its own check — the lost cancel is still repaired", async () => {
+  it("ARC-04@poc FR 4 (#318 item 1): a spend cancelled by hand and made again on the same entry gets its own check — the lost cancel is still repaired", async () => {
     const { space, savings, g, hotel } = await vacation();
     const first = (await spend(space, g.id, [[hotel, savings]])).json() as GoalJson;
     await runWorker(space.householdId);
@@ -514,8 +514,8 @@ describe("BUD-05@PoC AC5, EC5: a spent transaction changed or deleted — the sp
   });
 });
 
-describe("BUD-05@PoC FR 9, FR 13: closing and deleting a goal", () => {
-  it("BUD-05@PoC FR 9: a goal not fully collected is closed — it leaves the list and the card, its spends stay, its account is free", async () => {
+describe("BUD-05@poc FR 9, FR 13: closing and deleting a goal", () => {
+  it("BUD-05@poc FR 9: a goal not fully collected is closed — it leaves the list and the card, its spends stay, its account is free", async () => {
     const { space, savings, g, hotel } = await vacation();
     await spend(space, g.id, [[hotel, savings]]);
     const res = await call(space, "POST", `/v1/goals/${g.id}/close`);
@@ -538,7 +538,7 @@ describe("BUD-05@PoC FR 9, FR 13: closing and deleting a goal", () => {
     expect(own["collected"]).toEqual(eur("3100"));
   });
 
-  it("BUD-05@PoC FR 13: «Закрити без витрати» of a reached goal, and «Видалити» of a goal with spends — their transactions are ordinary expenses again", async () => {
+  it("BUD-05@poc FR 13: «Закрити без витрати» of a reached goal, and «Видалити» of a goal with spends — their transactions are ordinary expenses again", async () => {
     const space = await newSpace();
     const current = await account(space, "3000.00", "current");
     const reached = await goal(space, {
@@ -558,8 +558,8 @@ describe("BUD-05@PoC FR 9, FR 13: closing and deleting a goal", () => {
   });
 });
 
-describe("BUD-05@PoC AC6: the space's boundary of «Витратити» and closing", () => {
-  it("BUD-05@PoC AC6: another space's user gets «not found» for spending from, cancelling and closing this space's goal", async () => {
+describe("BUD-05@poc AC6: the space's boundary of «Витратити» and closing", () => {
+  it("BUD-05@poc AC6: another space's user gets «not found» for spending from, cancelling and closing this space's goal", async () => {
     const { space, savings, g, hotel } = await vacation();
     const s = (await spend(space, g.id, [[hotel, savings]])).json() as GoalJson;
     const stranger = await newSpace();
@@ -576,8 +576,8 @@ describe("BUD-05@PoC AC6: the space's boundary of «Витратити» and clo
   });
 });
 
-describe("BUD-05@PoC «Кожна … списання … пишуться в журнал аудиту»: the goals queue (ARC-04, #249)", () => {
-  it("ARC-04@PoC FR 4: a goals job of a reversed transaction in state dead goes back with the daily recovery and cancels the spend", async () => {
+describe("BUD-05@poc «Кожна … списання … пишуться в журнал аудиту»: the goals queue (ARC-04, #249)", () => {
+  it("ARC-04@poc FR 4: a goals job of a reversed transaction in state dead goes back with the daily recovery and cancels the spend", async () => {
     const { space, savings, g, hotel } = await vacation();
     await spend(space, g.id, [[hotel, savings]]);
     await runWorker(space.householdId);
@@ -613,7 +613,7 @@ describe("BUD-05@PoC «Кожна … списання … пишуться в �
     expect(await spendAudit(space.householdId, "delete", "system")).toBe(1);
   });
 
-  it("NFR-12@PoC FR 3: the space's erasure takes its spends and closed goals too", async () => {
+  it("NFR-12@poc FR 3: the space's erasure takes its spends and closed goals too", async () => {
     const { space, savings, g, hotel } = await vacation();
     await spend(space, g.id, [[hotel, savings]]);
     await call(space, "POST", `/v1/goals/${g.id}/close`);

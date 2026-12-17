@@ -42,7 +42,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * Security review of PR #613 (BUD-17@PoC a, «Бюджет → План», the server part): space isolation of `budget.plan_cells`
+ * Security review of PR #613 (BUD-17@poc a, «Бюджет → План», the server part): space isolation of `budget.plan_cells`
  * (row policy and the routes), the permission guards and the release flag, the bounds of the PUT body, a finished
  * month's snapshot, erasure. The harness is the one of bud17a-plan.it.test.ts with the real `createGoalPlans`; the
  * debts' ports are the test's. Every name and amount is synthetic.
@@ -464,7 +464,7 @@ describe("sec613: «Бюджет → План» — isolation, guards, bounds", 
     expect((await call(space, "GET", "/v1/budget/periods/2026-11")).statusCode).toBe(200);
   });
 
-  it("BUD-17@PoC business rules (owner decision 2026-11-20, item 4): values typed on «План» are kept while `budget.plan` is off and are there again when it is on", async () => {
+  it("BUD-17@poc business rules (owner decision 2026-11-20, item 4): values typed on «План» are kept while `budget.plan` is off and are there again when it is on", async () => {
     const space = await newSpace();
     await budgetWith(space, "1000", { Продукти: "700.00" });
     const groceries = await category(space, "Продукти");
@@ -490,7 +490,7 @@ describe("sec613: «Бюджет → План» — isolation, guards, bounds", 
     expect((await period(space, "2026-12")).plannedSavings.amount).toBe("90");
   });
 
-  it("BUD-17@PoC business rules (owner decision 2026-11-20, batch 2, item 2): with `budget.plan` off the typed values change nothing on «Бюджет», «Можна витратити», «Тренд» or «Порівняння»; on — the same values act again, exact", async () => {
+  it("BUD-17@poc business rules (owner decision 2026-11-20, batch 2, item 2): with `budget.plan` off the typed values change nothing on «Бюджет», «Можна витратити», «Тренд» or «Порівняння»; on — the same values act again, exact", async () => {
     const space = await newSpace();
     await budgetWith(space, "1000.00", { Продукти: "700.00" });
     const groceries = await category(space, "Продукти");
@@ -550,7 +550,7 @@ describe("sec613: «Бюджет → План» — isolation, guards, bounds", 
     expect(on.plannedSavings.amount).toBe("290.15");
   });
 
-  it("BUD-17@PoC business rules (owner decision 2026-11-20, batch 2, item 2): a finished month's snapshot written while `budget.plan` is off keeps the plan then in effect — without the typed values", async () => {
+  it("BUD-17@poc business rules (owner decision 2026-11-20, batch 2, item 2): a finished month's snapshot written while `budget.plan` is off keeps the plan then in effect — without the typed values", async () => {
     const space = await newSpace();
     await budgetWith(space, "1000.00", { Продукти: "700.00" });
     const groceries = await category(space, "Продукти");
@@ -885,7 +885,7 @@ describe("#665: with `budget.plan` off the wizard's «≈ M» ignores «Розп
     return res.json().figures as { amount: unknown; plannedExpenses: unknown };
   };
 
-  it("BUD-17@PoC business rules (owner decision 2026-11-20, batch 2, item 2): «План» off — the wizard's «≈ M» (BUD-02@PoC FR 3) counts no typed debt or goal row of «Розподіл», so it equals «Можна витратити» (BUD-03@PoC FR 6) after saving: 6 000 − 100; on — both count the cell: 6 000 − 250,25", async () => {
+  it("BUD-17@poc business rules (owner decision 2026-11-20, batch 2, item 2): «План» off — the wizard's «≈ M» (BUD-02@poc FR 3) counts no typed debt or goal row of «Розподіл», so it equals «Можна витратити» (BUD-03@poc FR 6) after saving: 6 000 − 100; on — both count the cell: 6 000 − 250,25", async () => {
     const space = await newSpace();
     const trip = await goal(space, "Відпустка", "3000.00");
     const loanId = randomUUID();

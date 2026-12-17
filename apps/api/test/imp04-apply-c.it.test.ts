@@ -35,7 +35,7 @@ import { testTelemetryForFile } from "../src/platform/telemetry/testing.ts";
 const telemetry = testTelemetryForFile();
 
 /**
- * The apply of an import batch, part c (IMP-04@PoC FR 5, FR 6, AC4, AC6, AC10; #654 item 6) on a real PostgreSQL
+ * The apply of an import batch, part c (IMP-04@poc FR 5, FR 6, AC4, AC6, AC10; #654 item 6) on a real PostgreSQL
  * through the real API, the real parse worker and modules transactions and categorization: a row merged with a single
  * manual transaction (the bank's row stays with its date, text and journal event and takes the manual one's category
  * and note; the manual one is merged into it, «Роз'єднати» gives it back), a key match whose manual one is merged into
@@ -288,8 +288,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-04@PoC FR 5: a row and a manual transaction through the apply", () => {
-  it("IMP-04@PoC AC4: a manual −42,00 EUR of 2026-04-10 with «Кафе і ресторани» and a row −42,00 of 2026-04-11 — merged: the category and the note kept, the merge in the audit log, «Роз'єднати» gives the manual one back (BUD-11@PoC FR 7) (FLW-17@PoC AC5)", async () => {
+describe("IMP-04@poc FR 5: a row and a manual transaction through the apply", () => {
+  it("IMP-04@poc AC4: a manual −42,00 EUR of 2026-04-10 with «Кафе і ресторани» and a row −42,00 of 2026-04-11 — merged: the category and the note kept, the merge in the audit log, «Роз'єднати» gives the manual one back (BUD-11@poc FR 7) (FLW-17@poc AC5)", async () => {
     const space = await newSpace();
     const manualId = await manual(space, "-42.00", "2026-04-10", "Обід");
     const categoryId = randomUUID();
@@ -390,7 +390,7 @@ describe("IMP-04@PoC FR 5: a row and a manual transaction through the apply", ()
     });
   });
 
-  it("IMP-04@PoC FR 5: the merged record takes the bank's description and posting date; the manual one's category and note stay (#658) (BUD-11@PoC FR 7)", async () => {
+  it("IMP-04@poc FR 5: the merged record takes the bank's description and posting date; the manual one's category and note stay (#658) (BUD-11@poc FR 7)", async () => {
     const space = await newSpace();
     const manualId = await manual(space, "-42.00", "2026-04-10", "Обід");
     const categoryId = randomUUID();
@@ -429,7 +429,7 @@ describe("IMP-04@PoC FR 5: a row and a manual transaction through the apply", ()
     expect(category).toEqual([{ category_id: categoryId }]);
   });
 
-  it("IMP-04@PoC FR 5: a key match with a manual one (same date, amount and text) — a duplicate, the manual one merged into the bank's row; the statement again adds nothing", async () => {
+  it("IMP-04@poc FR 5: a key match with a manual one (same date, amount and text) — a duplicate, the manual one merged into the bank's row; the statement again adds nothing", async () => {
     const space = await newSpace();
     const manualId = await manual(space, "-42.00", "2026-04-11", "CAFE CENTRAL");
     const first = await parsedBatch(space, "kviten.csv", statement("11.04.2026", "-42.00", "CAFE CENTRAL"));
@@ -460,7 +460,7 @@ describe("IMP-04@PoC FR 5: a row and a manual transaction through the apply", ()
     expect(await rows(space.householdId)).toHaveLength(3);
   });
 
-  it("IMP-04@PoC FR 5: the manual one changes while the batch is planned (hidden meanwhile) — no merge, the row written as «Можливий дубль»", async () => {
+  it("IMP-04@poc FR 5: the manual one changes while the batch is planned (hidden meanwhile) — no merge, the row written as «Можливий дубль»", async () => {
     const space = await newSpace();
     const manualId = await manual(space, "-42.00", "2026-04-10", "Обід");
     const batch = await parsedBatch(space, "kviten.csv", statement("11.04.2026", "-42.00", "CAFE CENTRAL"));
@@ -496,7 +496,7 @@ describe("IMP-04@PoC FR 5: a row and a manual transaction through the apply", ()
     expect(row).toMatchObject({ source: "imported", hidden: false, merged_into: null, review: "queued" });
   });
 
-  it("IMP-04@PoC FR 5: two batches with a row for one manual transaction applied at once — exactly one merges, the other is «Можливий дубль» on its own (IMP-18@PoC FR 4)", async () => {
+  it("IMP-04@poc FR 5: two batches with a row for one manual transaction applied at once — exactly one merges, the other is «Можливий дубль» on its own (IMP-18@poc FR 4)", async () => {
     const space = await newSpace();
     const manualId = await manual(space, "-42.00", "2026-04-10", "Обід");
     const a = await parsedBatch(space, "a.csv", statement("11.04.2026", "-42.00", "CAFE CENTRAL"));
@@ -521,7 +521,7 @@ describe("IMP-04@PoC FR 5: a row and a manual transaction through the apply", ()
   });
 });
 
-describe("IMP-04@PoC FR 5: the category of a merge on import (module categorization, #658)", () => {
+describe("IMP-04@poc FR 5: the category of a merge on import (module categorization, #658)", () => {
   async function categorized(householdId: string, transactionId: string, categoryId: string, source: string) {
     await db.owner.query(
       `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
@@ -538,7 +538,7 @@ describe("IMP-04@PoC FR 5: the category of a merge on import (module categorizat
     return found[0] ?? null;
   }
 
-  it("IMP-04@PoC FR 5: «вручну» wins over the bank's or a rule's category; a weaker source never replaces a stronger one; run again, nothing changes", async () => {
+  it("IMP-04@poc FR 5: «вручну» wins over the bank's or a rule's category; a weaker source never replaces a stronger one; run again, nothing changes", async () => {
     const space = await newSpace();
     const carry = createImportCategoryCarry(db.databases.for("categorization"));
     const [kept, duplicate, kept2, duplicate2] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
@@ -575,7 +575,7 @@ describe("IMP-04@PoC FR 5: the category of a merge on import (module categorizat
   });
 });
 
-describe("IMP-04@PoC FR 6: a posted row in place of a pending one of a previous import", () => {
+describe("IMP-04@poc FR 6: a posted row in place of a pending one of a previous import", () => {
   /** A pending row of a previous import (as an apply that reads the bank's status will write it). */
   async function pending(space: Space, amount: string, date: string) {
     const id = randomUUID();
@@ -589,7 +589,7 @@ describe("IMP-04@PoC FR 6: a posted row in place of a pending one of a previous 
     return id;
   }
 
-  it("IMP-04@PoC AC6, EC3: a pending −30,00 EUR and a posted −30,10 three days later — replaced, not doubled; the pending one kept hidden for the rollback", async () => {
+  it("IMP-04@poc AC6, EC3: a pending −30,00 EUR and a posted −30,10 three days later — replaced, not doubled; the pending one kept hidden for the rollback", async () => {
     const space = await newSpace();
     const pendingId = await pending(space, "-30.00", "2026-04-08");
     const batch = await parsedBatch(space, "kviten.csv", statement("11.04.2026", "-30.10", "SHOP"));
@@ -611,7 +611,7 @@ describe("IMP-04@PoC FR 6: a posted row in place of a pending one of a previous 
     expect(await liveEntries(space.householdId, pendingId)).toBe(0);
   });
 
-  it("IMP-04@PoC FR 6: past the tolerance min(0,25; 10 %) — −3,00 pending and −3,31 posted are two operations, nothing replaced", async () => {
+  it("IMP-04@poc FR 6: past the tolerance min(0,25; 10 %) — −3,00 pending and −3,31 posted are two operations, nothing replaced", async () => {
     const space = await newSpace();
     await pending(space, "-3.00", "2026-04-08");
     // 10 % of 3,31 is 0,331 > 0,25: the tolerance is 0,25 and 0,31 is past it.
@@ -623,7 +623,7 @@ describe("IMP-04@PoC FR 6: a posted row in place of a pending one of a previous 
   });
 });
 
-describe("IMP-01@PoC FR 16, IMP-04@PoC FR 6 (security review of #1143): a row «в обробці» is posted at once and the next statement completes or reverses it, never a second operation", () => {
+describe("IMP-01@poc FR 16, IMP-04@poc FR 6 (security review of #1143): a row «в обробці» is posted at once and the next statement completes or reverses it, never a second operation", () => {
   /** A statement whose figures agree: 1 000,00 EUR, the row with the bank's status, a refund of 10,00 on 20.04. */
   const withStatus = (date: string, amount: string, status: string, opening = "1000.00") =>
     text([
@@ -661,7 +661,7 @@ describe("IMP-01@PoC FR 16, IMP-04@PoC FR 6 (security review of #1143): a row «
     return { batchId: first.batchId, held: held! };
   }
 
-  it("IMP-04@PoC AC6, IMP-01@PoC FR 16: PENDING −30,00 then COMPLETED −30,10 — the completed row replaces it; the person's note and text stay, one operation in the balance", async () => {
+  it("IMP-04@poc AC6, IMP-01@poc FR 16: PENDING −30,00 then COMPLETED −30,10 — the completed row replaces it; the person's note and text stay, one operation in the balance", async () => {
     const space = await newSpace();
     const { held } = await firstApplied(space);
     await db.owner.query(
@@ -690,7 +690,7 @@ describe("IMP-01@PoC FR 16, IMP-04@PoC FR 6 (security review of #1143): a row «
     expect(await inBalance(space.householdId)).toBe(1);
   });
 
-  it("IMP-04@PoC FR 6, IMP-01@PoC FR 16: PENDING −30,00 then COMPLETED −30,00 of another statement (another balance) — replaced, not doubled", async () => {
+  it("IMP-04@poc FR 6, IMP-01@poc FR 16: PENDING −30,00 then COMPLETED −30,00 of another statement (another balance) — replaced, not doubled", async () => {
     const space = await newSpace();
     const { held } = await firstApplied(space);
     const second = await parsedBatch(
@@ -709,7 +709,7 @@ describe("IMP-01@PoC FR 16, IMP-04@PoC FR 6 (security review of #1143): a row «
     expect(await inBalance(space.householdId)).toBe(1);
   });
 
-  it("IMP-01@PoC FR 16, AC14: PENDING −30,00 then REVERTED («Невдала») — the posted one is reversed, its amount leaves the balance; the rollback of that batch gives it back", async () => {
+  it("IMP-01@poc FR 16, AC14: PENDING −30,00 then REVERTED («Невдала») — the posted one is reversed, its amount leaves the balance; the rollback of that batch gives it back", async () => {
     const space = await newSpace();
     const { held } = await firstApplied(space);
     const second = await parsedBatch(space, "kviten.csv", withStatus("08.04.2026", "-30.00", "Невдала"));
@@ -768,7 +768,7 @@ describe("IMP-01@PoC FR 16, IMP-04@PoC FR 6 (security review of #1143): a row «
     return done;
   }
 
-  it("IMP-01@PoC FR 16: the «в обробці» row is no longer «в обробці» between the plan and the write — no reversal; the row is counted unlinked and the posted one stays in the balance", async () => {
+  it("IMP-01@poc FR 16: the «в обробці» row is no longer «в обробці» between the plan and the write — no reversal; the row is counted unlinked and the posted one stays in the balance", async () => {
     const space = await newSpace();
     const { held } = await firstApplied(space);
     const second = await parsedBatch(space, "kviten.csv", withStatus("08.04.2026", "-30.00", "Невдала"));
@@ -782,7 +782,7 @@ describe("IMP-01@PoC FR 16, IMP-04@PoC FR 6 (security review of #1143): a row «
     expect(await liveEntries(space.householdId, held.id)).toBe(1);
   });
 
-  it("IMP-01@PoC FR 16: the amount of the «в обробці» row changes between the plan and the write — no reversal of a row that is not the one compared", async () => {
+  it("IMP-01@poc FR 16: the amount of the «в обробці» row changes between the plan and the write — no reversal of a row that is not the one compared", async () => {
     const space = await newSpace();
     const { held } = await firstApplied(space);
     const second = await parsedBatch(space, "kviten.csv", withStatus("08.04.2026", "-30.00", "Невдала"));
@@ -795,7 +795,7 @@ describe("IMP-01@PoC FR 16, IMP-04@PoC FR 6 (security review of #1143): a row «
     });
   });
 
-  it("IMP-04@PoC FR 1, IMP-01@PoC FR 16: the same PENDING row imported twice (an overlapping statement) — one operation in the balance", async () => {
+  it("IMP-04@poc FR 1, IMP-01@poc FR 16: the same PENDING row imported twice (an overlapping statement) — one operation in the balance", async () => {
     const space = await newSpace();
     await firstApplied(space);
     const again = await parsedBatch(
@@ -811,8 +811,8 @@ describe("IMP-01@PoC FR 16, IMP-04@PoC FR 6 (security review of #1143): a row «
   });
 });
 
-describe("IMP-04@PoC AC10: the apply's audit entry", () => {
-  it("IMP-04@PoC AC10: the engine's version and the count of every outcome, the merge and the replacement too", async () => {
+describe("IMP-04@poc AC10: the apply's audit entry", () => {
+  it("IMP-04@poc AC10: the engine's version and the count of every outcome, the merge and the replacement too", async () => {
     const space = await newSpace();
     await manual(space, "-42.00", "2026-04-10", "Обід");
     const batch = await parsedBatch(space, "kviten.csv", statement("11.04.2026", "-42.00", "CAFE CENTRAL"));
@@ -833,8 +833,8 @@ describe("IMP-04@PoC AC10: the apply's audit entry", () => {
   });
 });
 
-describe("ARC-04@PoC FR 2–4: the category of a merge on import — the request's run fails, its job dies, the daily recovery carries it (#658, #249)", () => {
-  it("ARC-04@PoC FR 4: the port `merged` fails — the write stands (WARN deferred), the bank's row has no category; the job of `transactions.import-merged` in state dead goes back with the daily recovery and carries the category once", async () => {
+describe("ARC-04@poc FR 2–4: the category of a merge on import — the request's run fails, its job dies, the daily recovery carries it (#658, #249)", () => {
+  it("ARC-04@poc FR 4: the port `merged` fails — the write stands (WARN deferred), the bank's row has no category; the job of `transactions.import-merged` in state dead goes back with the daily recovery and carries the category once", async () => {
     const space = await newSpace();
     const manualId = await manual(space, "-42.00", "2026-04-10", "Обід");
     const categoryId = randomUUID();

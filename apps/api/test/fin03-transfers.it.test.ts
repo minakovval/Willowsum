@@ -20,7 +20,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * FIN-03@PoC b) (wave 2 row 16b), through the real API on a real PostgreSQL: transfers between own accounts — the
+ * FIN-03@poc b) (wave 2 row 16b), through the real API on a real PostgreSQL: transfers between own accounts — the
  * proposals of «Пари · N» (FR 5, FR 6), «Підтвердити» and «Позначити як переказ» (FR 7, FR 27), the fee and the currency
  * difference in the journal (FR 8), removing the mark (FR 9), and a transfer never hidden or split (FR 18). Every name and
  * amount is synthetic; the session is the test's principal header; the clock is fixed.
@@ -258,8 +258,8 @@ async function ac2() {
   return { space, a, b, out, into };
 }
 
-describe("FIN-03@PoC FR 5, FR 6: «Пари · N» — the system proposes, the user decides", () => {
-  it("FIN-03@PoC AC2: −500 EUR on A and +498 EUR on B two days later is proposed with a fee of 2 EUR; until accepted both stay an expense and income (FLW-19@PoC FR 4, AC1)", async () => {
+describe("FIN-03@poc FR 5, FR 6: «Пари · N» — the system proposes, the user decides", () => {
+  it("FIN-03@poc AC2: −500 EUR on A and +498 EUR on B two days later is proposed with a fee of 2 EUR; until accepted both stay an expense and income (FLW-19@poc FR 4, AC1)", async () => {
     const { space, a, b, out, into } = await ac2();
     const found = await proposals(space);
     expect(found.count).toBe(1);
@@ -283,7 +283,7 @@ describe("FIN-03@PoC FR 5, FR 6: «Пари · N» — the system proposes, the 
     expect([await balance(space, a), await balance(space, b)]).toEqual(["500", "498"]);
   });
 
-  it("FIN-03@PoC FR 5: no proposal beyond 3 days, beyond 2 % in one currency, on one account, or for a hidden or pending side", async () => {
+  it("FIN-03@poc FR 5: no proposal beyond 3 days, beyond 2 % in one currency, on one account, or for a hidden or pending side", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "1000.00");
     const b = await createAccount(space, "0.00");
@@ -315,7 +315,7 @@ describe("FIN-03@PoC FR 5, FR 6: «Пари · N» — the system proposes, the 
     expect(await proposals(space)).toEqual({ items: [], count: 0, more: false });
   });
 
-  it("FIN-03@PoC AC4: −1 000 EUR and +42 900 UAH a day later at 43,50 UAH per EUR are proposed as a currency transfer (1,38 % ≤ 3 %)", async () => {
+  it("FIN-03@poc AC4: −1 000 EUR and +42 900 UAH a day later at 43,50 UAH per EUR are proposed as a currency transfer (1,38 % ≤ 3 %)", async () => {
     const space = await newSpace();
     const eur = await createAccount(space, "2000.00");
     const uah = await createAccount(space, "0.00", "UAH");
@@ -336,8 +336,8 @@ describe("FIN-03@PoC FR 5, FR 6: «Пари · N» — the system proposes, the 
   });
 });
 
-describe("FIN-03@PoC FR 7, FR 8: a confirmed pair is a transfer — neither income nor expense", () => {
-  it("FIN-03@PoC AC3: «Підтвердити» −500 EUR / +498 EUR — both marked «Переказ», out of income and expenses; 2 EUR is the expense; net worth less by 2 EUR only (FLW-19@PoC FR 5, AC2)", async () => {
+describe("FIN-03@poc FR 7, FR 8: a confirmed pair is a transfer — neither income nor expense", () => {
+  it("FIN-03@poc AC3: «Підтвердити» −500 EUR / +498 EUR — both marked «Переказ», out of income and expenses; 2 EUR is the expense; net worth less by 2 EUR only (FLW-19@poc FR 5, AC2)", async () => {
     const { space, a, b, out, into } = await ac2();
     const res = await mark(space, out.id, into.id);
     expect(res.statusCode, res.body).toBe(200);
@@ -374,7 +374,7 @@ describe("FIN-03@PoC FR 7, FR 8: a confirmed pair is a transfer — neither inco
     expect((await proposals(space)).count).toBe(0);
   });
 
-  it("FIN-03@PoC FR 8: a currency transfer keeps both actual amounts; in the journal the difference goes through «Валютна різниця» at the rate of the date, on the transfer it is shown as a loss of 600 UAH", async () => {
+  it("FIN-03@poc FR 8: a currency transfer keeps both actual amounts; in the journal the difference goes through «Валютна різниця» at the rate of the date, on the transfer it is shown as a loss of 600 UAH", async () => {
     const space = await newSpace();
     const eur = await createAccount(space, "2000.00");
     const uah = await createAccount(space, "0.00", "UAH");
@@ -402,7 +402,7 @@ describe("FIN-03@PoC FR 7, FR 8: a confirmed pair is a transfer — neither inco
     expect(rows[0].n).toBe(2);
   });
 
-  it("FIN-03@PoC FR 8: a currency transfer needs the official rate of its date; without one nothing is marked", async () => {
+  it("FIN-03@poc FR 8: a currency transfer needs the official rate of its date; without one nothing is marked", async () => {
     const space = await newSpace();
     const eur = await createAccount(space, "100.00");
     const pln = await createAccount(space, "0.00", "PLN");
@@ -414,7 +414,7 @@ describe("FIN-03@PoC FR 7, FR 8: a confirmed pair is a transfer — neither inco
     expect((await get(space, out.id)).transfer).toBeNull();
   });
 
-  it("FIN-03@PoC EC1: a transfer whose sides have different dates is accounted on the earlier side's date", async () => {
+  it("FIN-03@poc EC1: a transfer whose sides have different dates is accounted on the earlier side's date", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const b = await createAccount(space, "0.00");
@@ -426,7 +426,7 @@ describe("FIN-03@PoC FR 7, FR 8: a confirmed pair is a transfer — neither inco
     expect(await liveEntries(space.householdId)).toEqual([["transfer", "2026-10-11"]]);
   });
 
-  it("FIN-03@PoC FR 27: «Позначити як переказ» pairs two transactions the search did not propose; the credit may not exceed the debit", async () => {
+  it("FIN-03@poc FR 27: «Позначити як переказ» pairs two transactions the search did not propose; the credit may not exceed the debit", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const b = await createAccount(space, "0.00");
@@ -448,7 +448,7 @@ describe("FIN-03@PoC FR 7, FR 8: a confirmed pair is a transfer — neither inco
   // Issue #461 (security review of #456, probe M1): the journal posts a currency transfer's credit converted into the
   // debit's currency at the kept rate (fx-transfer, ARC-11). A credit beyond a stored amount (NUMERIC(38,18)) there
   // must be refused before anything is written — never both rows' own events reversed without the transfer's.
-  it("FIN-03@PoC FR 27: a currency pair whose credit the journal cannot convert into the debit's currency is a field issue (400); nothing is written", async () => {
+  it("FIN-03@poc FR 27: a currency pair whose credit the journal cannot convert into the debit's currency is a field issue (400); nothing is written", async () => {
     const space = await newSpace();
     const uah = await createAccount(space, "0.00", "UAH");
     const eur = await createAccount(space, "0.00");
@@ -486,7 +486,7 @@ describe("FIN-03@PoC FR 7, FR 8: a confirmed pair is a transfer — neither inco
     }).toEqual(before);
   });
 
-  it("FIN-03@PoC FR 27: a currency pair whose credit the journal can just keep is marked with its fx-transfer; one cent more is refused", async () => {
+  it("FIN-03@poc FR 27: a currency pair whose credit the journal can just keep is marked with its fx-transfer; one cent more is refused", async () => {
     const space = await newSpace();
     const uah = await createAccount(space, "0.00", "UAH");
     const eur = await createAccount(space, "0.00");
@@ -507,7 +507,7 @@ describe("FIN-03@PoC FR 7, FR 8: a confirmed pair is a transfer — neither inco
     ]);
   });
 
-  it("FIN-03@PoC FR 22, FR 23: «Стан: переказ» lists the transfer's two sides — visible in the lists of both accounts", async () => {
+  it("FIN-03@poc FR 22, FR 23: «Стан: переказ» lists the transfer's two sides — visible in the lists of both accounts", async () => {
     const { space, a, b, out, into } = await ac2();
     await mark(space, out.id, into.id);
     await add(space, a, "-5.00", "2026-10-16");
@@ -520,7 +520,7 @@ describe("FIN-03@PoC FR 7, FR 8: a confirmed pair is a transfer — neither inco
     expect(others.count).toBe(1);
   });
 
-  it("FIN-03@PoC FR 20: marking and removing a transfer are in the audit log of both transactions", async () => {
+  it("FIN-03@poc FR 20: marking and removing a transfer are in the audit log of both transactions", async () => {
     const { space, out, into } = await ac2();
     const marked = await mark(space, out.id, into.id);
     await call(space, "DELETE", `/v1/transactions/${into.id}/transfer`);
@@ -539,8 +539,8 @@ describe("FIN-03@PoC FR 7, FR 8: a confirmed pair is a transfer — neither inco
   });
 });
 
-describe("FIN-03@PoC FR 9: the mark can be removed — income and expense again", () => {
-  it("FIN-03@PoC FR 9: removing the mark returns both transactions to an expense and income; the balances stay, the pair is proposed again", async () => {
+describe("FIN-03@poc FR 9: the mark can be removed — income and expense again", () => {
+  it("FIN-03@poc FR 9: removing the mark returns both transactions to an expense and income; the balances stay, the pair is proposed again", async () => {
     const { space, a, b, out, into } = await ac2();
     await mark(space, out.id, into.id);
     const res = await call(space, "DELETE", `/v1/transactions/${out.id}/transfer`);
@@ -588,8 +588,8 @@ async function listTotals(space: Space, filter: string[] = []) {
   };
 }
 
-describe("FIN-03@PoC FR 13: own transfers are out of the list totals (owner decision 2026-12-04)", () => {
-  it("FIN-03@PoC FR 13: both sides of a confirmed transfer are out of «Надходження», «Списання» and «Різниця»; the rows are still listed and counted", async () => {
+describe("FIN-03@poc FR 13: own transfers are out of the list totals (owner decision 2026-12-04)", () => {
+  it("FIN-03@poc FR 13: both sides of a confirmed transfer are out of «Надходження», «Списання» and «Різниця»; the rows are still listed and counted", async () => {
     const { space, a, b, out, into } = await ac2();
     const coffee = await add(space, a, "-3.45", "2026-10-14");
     expect((await mark(space, out.id, into.id)).statusCode).toBe(200);
@@ -616,7 +616,7 @@ describe("FIN-03@PoC FR 13: own transfers are out of the list totals (owner deci
     expect((await get(space, coffee.id)).type).toBe("expense");
   });
 
-  it("FIN-03@PoC FR 13: a pair only proposed in «Пари · N» counts as an expense and income until confirmed; removing the mark (FR 9) counts both again", async () => {
+  it("FIN-03@poc FR 13: a pair only proposed in «Пари · N» counts as an expense and income until confirmed; removing the mark (FR 9) counts both again", async () => {
     const { space, out, into } = await ac2();
     expect((await proposals(space)).count).toBe(1);
     const asRows = { count: 2, currency: "EUR", income: "498", expense: "-500", difference: "-2", noRate: 0 };
@@ -627,7 +627,7 @@ describe("FIN-03@PoC FR 13: own transfers are out of the list totals (owner deci
     expect(await listTotals(space)).toEqual(asRows);
   });
 
-  it("FIN-03@PoC FR 13: a payment to an account outside the space is an expense of the totals, to the cent", async () => {
+  it("FIN-03@poc FR 13: a payment to an account outside the space is an expense of the totals, to the cent", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "1000.00");
     await add(space, a, "-250.05", "2026-10-10");
@@ -643,7 +643,7 @@ describe("FIN-03@PoC FR 13: own transfers are out of the list totals (owner deci
     });
   });
 
-  it("FIN-03@PoC FR 13: a currency transfer EUR → UAH is out of the totals on both sides — no UAH side converted, none «без курсу»", async () => {
+  it("FIN-03@poc FR 13: a currency transfer EUR → UAH is out of the totals on both sides — no UAH side converted, none «без курсу»", async () => {
     const space = await newSpace();
     const eur = await createAccount(space, "2000.00");
     const uah = await createAccount(space, "0.00", "UAH");
@@ -663,8 +663,8 @@ describe("FIN-03@PoC FR 13: own transfers are out of the list totals (owner deci
   });
 });
 
-describe("FIN-03@PoC FR 18: a transfer between own accounts is never hidden or split", () => {
-  it("FIN-03@PoC FR 18: hiding or splitting a side of a transfer is refused (409); nothing is written", async () => {
+describe("FIN-03@poc FR 18: a transfer between own accounts is never hidden or split", () => {
+  it("FIN-03@poc FR 18: hiding or splitting a side of a transfer is refused (409); nothing is written", async () => {
     const { space, out, into } = await ac2();
     await mark(space, out.id, into.id);
     const hide = await call(space, "POST", `/v1/transactions/${into.id}/hide`);
@@ -685,7 +685,7 @@ describe("FIN-03@PoC FR 18: a transfer between own accounts is never hidden or s
     expect((await get(space, out.id)).transfer).not.toBeNull();
   });
 
-  it("FIN-03@PoC FR 18: a hidden or split transaction cannot be marked as a transfer", async () => {
+  it("FIN-03@poc FR 18: a hidden or split transaction cannot be marked as a transfer", async () => {
     const { space, b, out, into } = await ac2();
     await add(space, b, "498.00", "2026-10-15"); // FR 18: a duplicate, so it may be hidden
     expect((await call(space, "POST", `/v1/transactions/${into.id}/hide`)).statusCode).toBe(200);
@@ -694,7 +694,7 @@ describe("FIN-03@PoC FR 18: a transfer between own accounts is never hidden or s
     expect(res.json().errors).toEqual([{ in: "body", path: "counterpartId", issue: "hidden" }]);
   });
 
-  it("FIN-03@PoC FR 9: a side's account, amount, date and state change, and it is deleted, only once the mark is removed; its texts change", async () => {
+  it("FIN-03@poc FR 9: a side's account, amount, date and state change, and it is deleted, only once the mark is removed; its texts change", async () => {
     const { space, a, out, into } = await ac2();
     await mark(space, out.id, into.id);
     for (const change of [
@@ -716,8 +716,8 @@ describe("FIN-03@PoC FR 18: a transfer between own accounts is never hidden or s
   });
 });
 
-describe("FIN-03@PoC «Права доступу»: transfers are the space's own", () => {
-  it("FIN-03@PoC AC11: a transaction of another space is «not found» as the one acted on and as the other side; no proposal crosses spaces", async () => {
+describe("FIN-03@poc «Права доступу»: transfers are the space's own", () => {
+  it("FIN-03@poc AC11: a transaction of another space is «not found» as the one acted on and as the other side; no proposal crosses spaces", async () => {
     const mine = await ac2();
     const theirs = await ac2();
     expect((await mark(mine.space, theirs.out.id, mine.into.id)).statusCode).toBe(404);
@@ -732,7 +732,7 @@ describe("FIN-03@PoC «Права доступу»: transfers are the space's ow
     expect((await get(theirs.space, theirs.out.id)).transfer).toBeNull();
   });
 
-  it("FIN-03@PoC AC12: the candidate pairs are bound to the space by the row policy too (no household filter in SQL)", async () => {
+  it("FIN-03@poc AC12: the candidate pairs are bound to the space by the row policy too (no household filter in SQL)", async () => {
     const mine = await ac2();
     const theirs = await ac2();
     const txDb = db.databases.for("transactions");
@@ -753,7 +753,7 @@ describe("FIN-03@PoC «Права доступу»: transfers are the space's ow
   });
 
   it.each(["owner", "admin", "editor"])(
-    "FIN-03@PoC «Права доступу»: a %s sees proposals, marks and removes a transfer",
+    "FIN-03@poc «Права доступу»: a %s sees proposals, marks and removes a transfer",
     async (role) => {
       const { space, out, into } = await ac2();
       expect((await proposals(space, { role })).count).toBe(1);
@@ -769,7 +769,7 @@ describe("FIN-03@PoC «Права доступу»: transfers are the space's ow
     ["advisor", {}],
     ["editor", { scoped: true }],
   ] as const)(
-    "FIN-03@PoC «Права доступу»: a %s %o may not mark or remove a transfer (403); nothing written",
+    "FIN-03@poc «Права доступу»: a %s %o may not mark or remove a transfer (403); nothing written",
     async (role, extra) => {
       const { space, out, into } = await ac2();
       const who = { role, ...extra };
@@ -785,7 +785,7 @@ describe("FIN-03@PoC «Права доступу»: transfers are the space's ow
     },
   );
 
-  it("FIN-03@PoC «Права доступу»: on a closed account a transfer is not marked (409)", async () => {
+  it("FIN-03@poc «Права доступу»: on a closed account a transfer is not marked (409)", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "10.00");
     const b = await createAccount(space, "0.00");
@@ -796,7 +796,7 @@ describe("FIN-03@PoC «Права доступу»: transfers are the space's ow
     expect((await mark(space, out.id, into.id)).statusCode).toBe(409);
   });
 
-  it("FIN-03@PoC FR 27: transfers are behind the flag `transactions.transfers` — off, the routes are not there", async () => {
+  it("FIN-03@poc FR 27: transfers are behind the flag `transactions.transfers` — off, the routes are not there", async () => {
     const { space, out, into } = await ac2();
     off.add("transactions.transfers");
     expect((await mark(space, out.id, into.id)).statusCode).toBe(404);
@@ -805,7 +805,7 @@ describe("FIN-03@PoC «Права доступу»: transfers are the space's ow
   });
 });
 
-describe("ARC-04@PoC FR 2–4: a transfer's journal follows the commit, from the worker if need be", () => {
+describe("ARC-04@poc FR 2–4: a transfer's journal follows the commit, from the worker if need be", () => {
   async function runWorker(householdId: string): Promise<void> {
     const worker = createWorker({ ...workerQueues(db.databases), households: async () => [householdId] });
     try {
@@ -820,7 +820,7 @@ describe("ARC-04@PoC FR 2–4: a transfer's journal follows the commit, from the
     }
   }
 
-  it("ARC-04@PoC FR 4: a transfer's hand-off the worker gave up on (dead) goes back with the daily recovery and the journal comes right", async () => {
+  it("ARC-04@poc FR 4: a transfer's hand-off the worker gave up on (dead) goes back with the daily recovery and the journal comes right", async () => {
     const { space, a, b, out, into } = await ac2();
     vi.spyOn(ledger, "post").mockRejectedValue(new Error("injected"));
     const res = await mark(space, out.id, into.id);

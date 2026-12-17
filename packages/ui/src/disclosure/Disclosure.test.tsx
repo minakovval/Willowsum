@@ -2,7 +2,7 @@ import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Disclosure } from "./Disclosure.tsx";
 
-/** CMP-76@PoC v2 Disclosure: state, aria, keyboard, empty. The look is checked in `Disclosure.css.test.ts`. */
+/** CMP-76@ui-base Disclosure: state, aria, keyboard, empty. The look is checked in `Disclosure.css.test.ts`. */
 afterEach(cleanup);
 
 // The browser turns Enter and Space on a native button into a click; jsdom does not, so the click is sent
@@ -16,8 +16,8 @@ function press(button: HTMLElement) {
   fireEvent.click(button);
 }
 
-describe("CMP-76@PoC v2 Disclosure", () => {
-  it("CMP-76@PoC v2 AC1: a click, Enter or Space opens it: aria-expanded true, the block shown, aria-controls on its id, the focus on the button", () => {
+describe("CMP-76@ui-base Disclosure", () => {
+  it("CMP-76@ui-base AC1: a click, Enter or Space opens it: aria-expanded true, the block shown, aria-controls on its id, the focus on the button", () => {
     render(<Disclosure panel={<p>Деталі</p>}>Заголовок</Disclosure>);
     const button = screen.getByRole("button", { name: "Заголовок" });
     expect(button.getAttribute("aria-expanded")).toBe("false");
@@ -34,7 +34,7 @@ describe("CMP-76@PoC v2 Disclosure", () => {
     }
   });
 
-  it("CMP-76@PoC v2 AC2: a second press closes it: aria-expanded false, the block gone from the layout and the accessibility tree", () => {
+  it("CMP-76@ui-base AC2: a second press closes it: aria-expanded false, the block gone from the layout and the accessibility tree", () => {
     render(<Disclosure panel={<p>Деталі</p>}>Заголовок</Disclosure>);
     const button = screen.getByRole("button");
     press(button);
@@ -46,7 +46,7 @@ describe("CMP-76@PoC v2 Disclosure", () => {
     expect(document.activeElement).toBe(button);
   });
 
-  it("CMP-76@PoC v2 AC3: in a list of three rows Tab order goes row to row and each is a focusable button, no arrow handling", () => {
+  it("CMP-76@ui-base AC3: in a list of three rows Tab order goes row to row and each is a focusable button, no arrow handling", () => {
     render(
       <>
         {["Перший", "Другий", "Третій"].map((n) => (
@@ -68,7 +68,7 @@ describe("CMP-76@PoC v2 Disclosure", () => {
     expect(buttons.every((b) => b.getAttribute("aria-expanded") === "false")).toBe(true);
   });
 
-  it("CMP-76@PoC v2 AC4: the show-all kind changes its label from «Показати всі» to «Менше» with aria-expanded true and has no chevron", () => {
+  it("CMP-76@ui-base AC4: the show-all kind changes its label from «Показати всі» to «Менше» with aria-expanded true and has no chevron", () => {
     function Live() {
       const [all, setAll] = useState(false);
       return (
@@ -84,7 +84,7 @@ describe("CMP-76@PoC v2 Disclosure", () => {
     expect(screen.getByRole("button", { name: "Менше" }).getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("CMP-76@PoC v2 FR 2: controlled by open and onToggle: it calls onToggle with the next state and does not change by itself", () => {
+  it("CMP-76@ui-base FR 2: controlled by open and onToggle: it calls onToggle with the next state and does not change by itself", () => {
     const onToggle = vi.fn();
     render(
       <Disclosure open={false} onToggle={onToggle}>
@@ -97,7 +97,7 @@ describe("CMP-76@PoC v2 Disclosure", () => {
     expect(button.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("CMP-76@PoC v2 FR 2: aria-controls points at the page's block while it is in the DOM; controlsInDom keeps it when closed", () => {
+  it("CMP-76@ui-base FR 2: aria-controls points at the page's block while it is in the DOM; controlsInDom keeps it when closed", () => {
     const { rerender } = render(<Disclosure controls="list-1">Група</Disclosure>);
     const button = screen.getByRole("button");
     expect(button.hasAttribute("aria-controls")).toBe(false);
@@ -115,13 +115,13 @@ describe("CMP-76@PoC v2 Disclosure", () => {
     expect(button.getAttribute("aria-controls")).toBe("list-1");
   });
 
-  it("CMP-76@PoC v2 FR 2: the chevron is aria-hidden and the name is the visible text or the aria-label", () => {
+  it("CMP-76@ui-base FR 2: the chevron is aria-hidden and the name is the visible text or the aria-label", () => {
     const { container } = render(<Disclosure aria-label="Деталі партії за 3 травня">3 трав.</Disclosure>);
     expect(container.querySelector(".ws-icon")!.getAttribute("aria-hidden")).toBe("true");
     expect(screen.getByRole("button", { name: "Деталі партії за 3 травня" })).toBeTruthy();
   });
 
-  it("CMP-76@PoC v2 FR 5: the heading content is passed through unchanged and the component adds no layout of its own to it", () => {
+  it("CMP-76@ui-base FR 5: the heading content is passed through unchanged and the component adds no layout of its own to it", () => {
     render(
       <Disclosure variant="row" indicator={false} className="imp-r-line">
         <span data-testid="c1">1</span>
@@ -134,7 +134,7 @@ describe("CMP-76@PoC v2 Disclosure", () => {
     expect([...button.children].map((c) => c.getAttribute("data-testid"))).toEqual(["c1", "c2"]);
   });
 
-  it("CMP-76@PoC v2 EC1: an empty block disables the button and drops the indicator", () => {
+  it("CMP-76@ui-base EC1: an empty block disables the button and drops the indicator", () => {
     const onToggle = vi.fn();
     const { container } = render(
       <Disclosure empty onToggle={onToggle} panel={null}>
@@ -149,7 +149,7 @@ describe("CMP-76@PoC v2 Disclosure", () => {
     expect(onToggle).not.toHaveBeenCalled();
   });
 
-  it("CMP-76@PoC v2 EC3: several disclosures stay open together, none closes its neighbours", () => {
+  it("CMP-76@ui-base EC3: several disclosures stay open together, none closes its neighbours", () => {
     render(
       <>
         <Disclosure panel={<p>А</p>}>Один</Disclosure>
@@ -162,7 +162,7 @@ describe("CMP-76@PoC v2 Disclosure", () => {
     expect(screen.getByText("Б")).toBeTruthy();
   });
 
-  it("CMP-76@PoC v2 FR 1: the chevron follows the state (right collapsed, down expanded) as on the replaced elements", () => {
+  it("CMP-76@ui-base FR 1: the chevron follows the state (right collapsed, down expanded) as on the replaced elements", () => {
     const { container, rerender } = render(<Disclosure open={false}>З</Disclosure>);
     const before = container.querySelector(".ws-icon")!.innerHTML;
     rerender(<Disclosure open>З</Disclosure>);

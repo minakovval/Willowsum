@@ -9,7 +9,7 @@ import { personWithSpace, rowCount } from "./erasure-helpers.ts";
 import { apiDir, realModules, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * NFR-12@PoC FR 3: the owner's allowlisted script `scripts/erasure.ts` as a process, with the processes' own
+ * NFR-12@poc FR 3: the owner's allowlisted script `scripts/erasure.ts` as a process, with the processes' own
  * configuration: request, run, status. Its output holds ids, times and states — never the address.
  */
 const run = promisify(execFile);
@@ -60,8 +60,8 @@ function requestByEmail(email: string): Promise<{ stdout: string; stderr: string
   });
 }
 
-describe("NFR-12@PoC FR 3: the owner's erasure script", () => {
-  it("NFR-12@PoC FR 3: request, run and status erase the person's account and space; the address is never printed", async () => {
+describe("NFR-12@poc FR 3: the owner's erasure script", () => {
+  it("NFR-12@poc FR 3: request, run and status erase the person's account and space; the address is never printed", async () => {
     const person = await personWithSpace(db, "script");
     const requested = await requestByEmail(person.email);
     expect(requested.stdout).not.toContain(person.email);
@@ -83,7 +83,7 @@ describe("NFR-12@PoC FR 3: the owner's erasure script", () => {
     expect(rows[0]!.n).toBe(0);
   });
 
-  it("NFR-12@PoC FR 3: a bad command or a missing log folder is refused before anything runs", async () => {
+  it("NFR-12@poc FR 3: a bad command or a missing log folder is refused before anything runs", async () => {
     await expect(script("drop")).rejects.toMatchObject({ code: 2 });
     await expect(
       run(process.execPath, [path.join(apiDir, "scripts/erasure.ts"), "status"], {

@@ -1,5 +1,5 @@
 // Створено: 2026-12-03 · Оновлено: 2026-12-03
-// NFR-11@PoC (wave 2, row 151): environments, CI gates, review of sensitive changes, flags and releases, checked
+// NFR-11@poc (wave 2, row 151): environments, CI gates, review of sensitive changes, flags and releases, checked
 // against the repository itself: the workflows, the package scripts, the path classification and the flag modules.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -20,7 +20,7 @@ const checks = read('.github/workflows/pr-checks.yml');
 const INFRA_WORKFLOW = '.github/workflows/infra.yml';
 const noComments = (text) => text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
 
-test('NFR-11@PoC FR 1: local, CI and production are described by code in the repository; the local one starts with one command', () => {
+test('NFR-11@poc FR 1: local, CI and production are described by code in the repository; the local one starts with one command', () => {
   assert.equal(pkg.scripts['local:up'], 'node tools/local-env/index.mjs up');
   assert.ok(exists('infra/local/compose.yaml'), 'the local environment is a compose file');
   assert.ok(exists('tools/local-env/index.mjs'));
@@ -31,14 +31,14 @@ test('NFR-11@PoC FR 1: local, CI and production are described by code in the rep
   assert.match(checks, /run: node tools\/local-env\/index\.mjs smoke/);
 });
 
-test('NFR-11@PoC FR 1: no staging and no restore-check environment in this release', () => {
+test('NFR-11@poc FR 1: no staging and no restore-check environment in this release', () => {
   const infra = fs.readdirSync(path.join(ROOT, 'infra'));
   assert.deepEqual(infra.filter((n) => /staging|restore/i.test(n)), []);
   for (const w of WORKFLOWS) assert.doesNotMatch(path.basename(w), /staging|restore/i, w);
   for (const w of WORKFLOWS) assert.doesNotMatch(noComments(read(w)), /environment:\s*['"]?staging/i, w);
 });
 
-test('NFR-11@PoC FR 2: a pull request runs unit, integration and end-to-end tests, types, lint, security scans and the untranslated-string check', () => {
+test('NFR-11@poc FR 2: a pull request runs unit, integration and end-to-end tests, types, lint, security scans and the untranslated-string check', () => {
   assert.match(checks, /^on:\n {2}pull_request:/m);
   for (const command of [
     'pnpm typecheck',
@@ -56,13 +56,13 @@ test('NFR-11@PoC FR 2: a pull request runs unit, integration and end-to-end test
   assert.match(pkg.scripts.lint, /^eslint \./);
 });
 
-test('NFR-11@PoC FR 2: the test jobs run on every merge candidate, not only on a main push', () => {
+test('NFR-11@poc FR 2: the test jobs run on every merge candidate, not only on a main push', () => {
   // The heavy jobs are skipped only by the changed-paths decision; none is limited to a branch or a manual run.
   assert.doesNotMatch(noComments(checks), /^\s*workflow_dispatch:/m);
   assert.doesNotMatch(noComments(checks), /branches-ignore|paths-ignore/);
 });
 
-test('NFR-11@PoC FR 4: a change to authentication, permissions, encryption, money or the data model is sensitive and needs the security reviewer', () => {
+test('NFR-11@poc FR 4: a change to authentication, permissions, encryption, money or the data model is sensitive and needs the security reviewer', () => {
   const sample = {
     auth: 'apps/api/src/modules/identity/index.ts',
     permissions: 'apps/api/src/modules/access-scope/index.ts',
@@ -98,13 +98,13 @@ function world({ reviews, files }) {
 }
 const verdict = (over) => evaluate(7, { gh: world(over), sleep: async () => {} });
 
-test('NFR-11@PoC FR 4: a pull request without a review verdict on its head is not ready to merge', async () => {
+test('NFR-11@poc FR 4: a pull request without a review verdict on its head is not ready to merge', async () => {
   const r = await verdict({ reviews: [], files: ['apps/web/a.ts'] });
   assert.equal(r.ready, false);
   assert.equal(r.lines.at(-1), 'NOT READY');
 });
 
-test('NFR-11@PoC FR 4: a sensitive change with only the ordinary verdict is not ready; with the security verdict it is', async () => {
+test('NFR-11@poc FR 4: a sensitive change with only the ordinary verdict is not ready; with the security verdict it is', async () => {
   const files = ['apps/api/src/modules/access-scope/index.ts'];
   const plain = await verdict({ reviews: [review('Verdict: Ready')], files });
   assert.equal(plain.ready, false);
@@ -112,13 +112,13 @@ test('NFR-11@PoC FR 4: a sensitive change with only the ordinary verdict is not 
   assert.equal(both.ready, true);
 });
 
-test('NFR-11@PoC FR 4: the rules forbid a direct change of the main branch', () => {
+test('NFR-11@poc FR 4: the rules forbid a direct change of the main branch', () => {
   const rules = read('AGENTS.md');
   assert.match(rules, /Never push to `main`/);
   assert.match(rules, /Review in a \*\*different\*\* session/);
 });
 
-test('NFR-11@PoC FR 5, FR 6: no workflow deploys or releases to an environment; production needs the owner', () => {
+test('NFR-11@poc FR 5, FR 6: no workflow deploys or releases to an environment; production needs the owner', () => {
   for (const w of WORKFLOWS) {
     assert.doesNotMatch(path.basename(w), /deploy|release|apply|promote|production/i, w);
     const found = ownerApprovalNeeded([{ filename: w, content: read(w) }]);
@@ -142,7 +142,7 @@ test('NFR-11@PoC FR 5, FR 6: no workflow deploys or releases to an environment; 
   assert.match(read('AGENTS.md'), /needs the owner's approval on the PR/);
 });
 
-test('NFR-11@PoC FR 5: merging does not deploy — no workflow reacts to a push to main with an environment step', () => {
+test('NFR-11@poc FR 5: merging does not deploy — no workflow reacts to a push to main with an environment step', () => {
   for (const w of WORKFLOWS) {
     const text = noComments(read(w));
     if (!/^ {2}push:/m.test(text)) continue;
@@ -156,7 +156,7 @@ test('NFR-11@PoC FR 5: merging does not deploy — no workflow reacts to a push 
   }
 });
 
-test('NFR-11@PoC FR 9: releases follow the owner — no scheduled or weekly release job, no DORA metrics in this release', () => {
+test('NFR-11@poc FR 9: releases follow the owner — no scheduled or weekly release job, no DORA metrics in this release', () => {
   for (const w of WORKFLOWS) {
     const text = noComments(read(w));
     // Owner, 2026-12-11 (PRC-02): the hourly progress dashboard passes the release plan as report input

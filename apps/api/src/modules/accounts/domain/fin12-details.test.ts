@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 import { ACCOUNT_KINDS, checkDetails, detailFieldsOf, parseCardExpiry } from "./index.ts";
 
 /**
- * FIN-12@PoC FR 4 «Реквізити» on the pure rules (wave 2 row 14): which fields each kind has, how they are checked, and
+ * FIN-12@poc FR 4 «Реквізити» on the pure rules (wave 2 row 14): which fields each kind has, how they are checked, and
  * that the full number is parsed for sealing, never kept in the clear. Every value is synthetic.
  */
 
 /** A synthetic IBAN with a valid ISO 13616 check (the last 4 characters «1234»). */
 const IBAN = "UA113223130000026007233561234";
 
-describe("FIN-12@PoC FR 4: «Реквізити» — the fields depend on the kind", () => {
-  it("FIN-12@PoC FR 4: institution, number and note for every kind; card expiry only for a credit card; the rate only for «Ощадний» and «Депозит»", () => {
+describe("FIN-12@poc FR 4: «Реквізити» — the fields depend on the kind", () => {
+  it("FIN-12@poc FR 4: institution, number and note for every kind; card expiry only for a credit card; the rate only for «Ощадний» and «Депозит»", () => {
     for (const kind of ACCOUNT_KINDS) {
       const fields = detailFieldsOf(kind);
       expect(fields).toEqual(expect.arrayContaining(["institution", "number", "note"]));
@@ -19,7 +19,7 @@ describe("FIN-12@PoC FR 4: «Реквізити» — the fields depend on the k
     }
   });
 
-  it("FIN-12@PoC FR 4: a field of another kind is refused, not dropped", () => {
+  it("FIN-12@poc FR 4: a field of another kind is refused, not dropped", () => {
     expect(checkDetails("current", { cardExpiry: "2028-04" })).toEqual({
       issues: [{ field: "cardExpiry", issue: "not_allowed" }],
     });
@@ -31,7 +31,7 @@ describe("FIN-12@PoC FR 4: «Реквізити» — the fields depend on the k
     });
   });
 
-  it("FIN-12@PoC FR 4: only the fields sent change; null clears a field", () => {
+  it("FIN-12@poc FR 4: only the fields sent change; null clears a field", () => {
     expect(checkDetails("savings", {})).toEqual({ change: {} });
     expect(
       checkDetails("savings", { note: null, number: null, institution: null, annualRate: null }),
@@ -43,7 +43,7 @@ describe("FIN-12@PoC FR 4: «Реквізити» — the fields depend on the k
     });
   });
 
-  it("FIN-12@PoC FR 4, NFR-01@PoC FR 5: an IBAN is parsed for sealing with its last 4 characters; a full card number is never taken", () => {
+  it("FIN-12@poc FR 4, NFR-01@poc FR 5: an IBAN is parsed for sealing with its last 4 characters; a full card number is never taken", () => {
     expect(checkDetails("current", { number: "ua11 3223 1300 0002 6007 2335 6123 4" })).toEqual({
       change: { number: { last4: "1234", full: IBAN } },
     });
@@ -59,7 +59,7 @@ describe("FIN-12@PoC FR 4: «Реквізити» — the fields depend on the k
     });
   });
 
-  it("FIN-12@PoC FR 4: the institution, the note and the rate follow the rules of «Новий рахунок»", () => {
+  it("FIN-12@poc FR 4: the institution, the note and the rate follow the rules of «Новий рахунок»", () => {
     expect(checkDetails("deposit", { institution: { name: "  ПриватБанк ", country: "UA" } })).toEqual({
       change: { institution: { name: "ПриватБанк", country: "UA" } },
     });
@@ -79,8 +79,8 @@ describe("FIN-12@PoC FR 4: «Реквізити» — the fields depend on the k
   });
 });
 
-describe("FIN-12@PoC FR 4: «Строк дії» of a credit card", () => {
-  it("FIN-12@PoC FR 4: month and year as YYYY-MM; anything else is refused", () => {
+describe("FIN-12@poc FR 4: «Строк дії» of a credit card", () => {
+  it("FIN-12@poc FR 4: month and year as YYYY-MM; anything else is refused", () => {
     expect(parseCardExpiry("2028-04")).toBe("2028-04");
     expect(parseCardExpiry("2000-01")).toBe("2000-01");
     for (const bad of ["2028-13", "2028-00", "28-04", "2028-4", "04/28", "1999-12", "2100-01", "2028-04-01"])

@@ -21,7 +21,7 @@ import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createAccountsServices } from "../src/modules/accounts/index.ts";
 
 /**
- * ARC-04@PoC FR 2–4 for liabilities (issue #252 item 3, the rest; #263; ADR-0015): `liabilities.register` and
+ * ARC-04@poc FR 2–4 for liabilities (issue #252 item 3, the rest; #263; ADR-0015): `liabilities.register` and
  * `changeKind` write the liability row and its audit job (`liabilities.hand-off`) in one liabilities transaction; the
  * audit entry follows only after it commits — right away, and from the liabilities queue if that fails — once per key.
  * A dead job goes back to the queue with the daily recovery. Also #263 item 3: the brackets around the transfer `OR` of
@@ -215,8 +215,8 @@ afterEach(() => vi.restoreAllMocks());
 
 const telemetry = testTelemetryForFile();
 
-describe("ARC-04@PoC FR 2: `liabilities.register` writes its audit entry after the liability's commit", () => {
-  it("ARC-04@PoC FR 2: the audit entry of a registered liability is written once the liability is committed", async () => {
+describe("ARC-04@poc FR 2: `liabilities.register` writes its audit entry after the liability's commit", () => {
+  it("ARC-04@poc FR 2: the audit entry of a registered liability is written once the liability is committed", async () => {
     const space = await newSpace();
     const seen = watchCommittedAtAudit(space.householdId);
     const result = await liabilities.register(space.householdId, {
@@ -232,7 +232,7 @@ describe("ARC-04@PoC FR 2: `liabilities.register` writes its audit entry after t
     expect(await liabilityJobs(space.householdId)).toBe(1);
   });
 
-  it("ARC-04@PoC FR 2: a failure in the liabilities transaction leaves neither the liability, its job nor an audit entry", async () => {
+  it("ARC-04@poc FR 2: a failure in the liabilities transaction leaves neither the liability, its job nor an audit entry", async () => {
     const space = await newSpace();
     failLiabilitiesStatement(/^\s*INSERT INTO jobs\b/);
     await expect(
@@ -247,7 +247,7 @@ describe("ARC-04@PoC FR 2: `liabilities.register` writes its audit entry after t
     expect(await liabilityAudit(space.householdId, "create")).toBe(0);
   });
 
-  it("ARC-04@PoC FR 2: a failed audit write right after the commit keeps the liability; the worker writes the entry", async () => {
+  it("ARC-04@poc FR 2: a failed audit write right after the commit keeps the liability; the worker writes the entry", async () => {
     const space = await newSpace();
     failLiabilityAuditOnce();
     const result = await liabilities.register(space.householdId, {
@@ -265,7 +265,7 @@ describe("ARC-04@PoC FR 2: `liabilities.register` writes its audit entry after t
     expect(await orphanAudit(space.householdId)).toBe(0);
   });
 
-  it("ARC-04@PoC FR 3: registering again and running the worker after the route write one job and one audit entry", async () => {
+  it("ARC-04@poc FR 3: registering again and running the worker after the route write one job and one audit entry", async () => {
     const space = await newSpace();
     const accountId = randomUUID();
     const input = { actorAccountId: space.accountId, accountId, terms: loanTerms };
@@ -290,7 +290,7 @@ describe("ARC-04@PoC FR 2: `liabilities.register` writes its audit entry after t
     expect(entry).toMatchObject({ actorKind: "user", actorId: space.accountId, channel: "web" });
   });
 
-  it("ARC-04@PoC FR 2: the job carries ids, codes and amounts only", async () => {
+  it("ARC-04@poc FR 2: the job carries ids, codes and amounts only", async () => {
     const space = await newSpace();
     const accountId = randomUUID();
     await liabilities.register(space.householdId, {
@@ -310,7 +310,7 @@ describe("ARC-04@PoC FR 2: `liabilities.register` writes its audit entry after t
   });
 });
 
-describe("ARC-04@PoC FR 2: `liabilities.changeKind` writes its audit entry after the liability's commit", () => {
+describe("ARC-04@poc FR 2: `liabilities.changeKind` writes its audit entry after the liability's commit", () => {
   async function registered(space: Space) {
     const accountId = randomUUID();
     const result = await liabilities.register(space.householdId, {
@@ -322,7 +322,7 @@ describe("ARC-04@PoC FR 2: `liabilities.changeKind` writes its audit entry after
     return { accountId, liabilityId: result.liability.id };
   }
 
-  it("ARC-04@PoC FR 2: the audit entry of a kind change is written once the new kind is committed", async () => {
+  it("ARC-04@poc FR 2: the audit entry of a kind change is written once the new kind is committed", async () => {
     const space = await newSpace();
     const { accountId } = await registered(space);
     const seen = watchCommittedAtAudit(space.householdId);
@@ -337,7 +337,7 @@ describe("ARC-04@PoC FR 2: `liabilities.changeKind` writes its audit entry after
     expect(await liabilityAudit(space.householdId, "update")).toBe(1);
   });
 
-  it("ARC-04@PoC FR 2: a failure in the liabilities transaction leaves the kind as it was and no audit entry", async () => {
+  it("ARC-04@poc FR 2: a failure in the liabilities transaction leaves the kind as it was and no audit entry", async () => {
     const space = await newSpace();
     const { accountId } = await registered(space);
     failLiabilitiesStatement(/^\s*INSERT INTO jobs\b/);
@@ -354,7 +354,7 @@ describe("ARC-04@PoC FR 2: `liabilities.changeKind` writes its audit entry after
     expect(await liabilityJobs(space.householdId)).toBe(1);
   });
 
-  it("ARC-04@PoC FR 2, FR 3: a failed audit write after the commit is written by the worker, each change once", async () => {
+  it("ARC-04@poc FR 2, FR 3: a failed audit write after the commit is written by the worker, each change once", async () => {
     const space = await newSpace();
     const { accountId, liabilityId } = await registered(space);
     failLiabilityAuditOnce();
@@ -387,8 +387,8 @@ describe("ARC-04@PoC FR 2: `liabilities.changeKind` writes its audit entry after
   });
 });
 
-describe("ARC-04@PoC FR 2: through accounts — a loan's create and «Кредит» ↔ «Кредитна картка»", () => {
-  it("ARC-04@PoC FR 2: a failed liability audit write does not fail «Новий рахунок»; the worker writes it once", async () => {
+describe("ARC-04@poc FR 2: through accounts — a loan's create and «Кредит» ↔ «Кредитна картка»", () => {
+  it("ARC-04@poc FR 2: a failed liability audit write does not fail «Новий рахунок»; the worker writes it once", async () => {
     const space = await newSpace();
     failLiabilityAuditOnce();
     const res = await call(space, "POST", "/v1/accounts", loanAccount);
@@ -405,7 +405,7 @@ describe("ARC-04@PoC FR 2: through accounts — a loan's create and «Креди
     expect(await liabilityJobs(space.householdId, "done")).toBe(1);
   });
 
-  it("ARC-04@PoC FR 2: a failed liability audit write of a kind change keeps the change; the worker writes it once", async () => {
+  it("ARC-04@poc FR 2: a failed liability audit write of a kind change keeps the change; the worker writes it once", async () => {
     const space = await newSpace();
     const created = (await call(space, "POST", "/v1/accounts", card)).json();
     await runWorker(space.householdId);
@@ -421,8 +421,8 @@ describe("ARC-04@PoC FR 2: through accounts — a loan's create and «Креди
   });
 });
 
-describe("ARC-04@PoC FR 4: the liabilities queue — dead jobs, daily recovery, erasure", () => {
-  it("ARC-04@PoC FR 4: an audit job in state dead goes back to the liabilities queue with the daily recovery", async () => {
+describe("ARC-04@poc FR 4: the liabilities queue — dead jobs, daily recovery, erasure", () => {
+  it("ARC-04@poc FR 4: an audit job in state dead goes back to the liabilities queue with the daily recovery", async () => {
     const space = await newSpace();
     failLiabilityAuditOnce();
     await liabilities.register(space.householdId, {
@@ -462,7 +462,7 @@ describe("ARC-04@PoC FR 4: the liabilities queue — dead jobs, daily recovery, 
     expect(await liabilityAudit(space.householdId, "create")).toBe(1);
   });
 
-  it("ARC-04@PoC FR 2: the space's erasure takes the liabilities queue's rows with its liabilities", async () => {
+  it("ARC-04@poc FR 2: the space's erasure takes the liabilities queue's rows with its liabilities", async () => {
     const space = await newSpace();
     await liabilities.register(space.householdId, {
       actorAccountId: space.accountId,
@@ -477,8 +477,8 @@ describe("ARC-04@PoC FR 4: the liabilities queue — dead jobs, daily recovery, 
   });
 });
 
-describe("ARC-04@PoC FR 2 (#263 item 3): `pendingManaged` takes only the account's managed jobs not done", () => {
-  it("ARC-04@PoC FR 2: a done closing whose transfer went to this account is not moved again by its «Оновити залишок»", async () => {
+describe("ARC-04@poc FR 2 (#263 item 3): `pendingManaged` takes only the account's managed jobs not done", () => {
+  it("ARC-04@poc FR 2: a done closing whose transfer went to this account is not moved again by its «Оновити залишок»", async () => {
     const space = await newSpace();
     const open = async (name: string, amount: string) => {
       const res = await call(space, "POST", "/v1/accounts", {

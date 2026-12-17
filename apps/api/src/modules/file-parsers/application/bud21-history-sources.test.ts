@@ -3,7 +3,7 @@ import { analyzeTable, isEmptyMark, looksLikeHistory, userAnalysisColumns } from
 import { parseHistory } from "./parse-history.ts";
 
 /**
- * BUD-21@PoC FR 27–29, FR 31 (part A): history files of different builds — the source of the date, the amount column
+ * BUD-21@poc FR 27–29, FR 31 (part A): history files of different builds — the source of the date, the amount column
  * and its currency, the empty markers and the operation-type column. Every name, amount and label is synthetic.
  */
 const csv = (lines: readonly string[]) => new TextEncoder().encode(lines.join("\r\n") + "\r\n");
@@ -48,8 +48,8 @@ function amountsFile(): Uint8Array {
   return csv(lines);
 }
 
-describe("BUD-21@PoC FR 27: the source of the row's date", () => {
-  it("BUD-21@PoC AC32: the date read in all 1 000 rows from «День», «Місяць», «Рік»; a question of two sources — the parts (1 000 rows) and «Дата і час» (700), each with examples; no row skipped for its date", () => {
+describe("BUD-21@poc FR 27: the source of the row's date", () => {
+  it("BUD-21@poc AC32: the date read in all 1 000 rows from «День», «Місяць», «Рік»; a question of two sources — the parts (1 000 rows) and «Дата і час» (700), each with examples; no row skipped for its date", () => {
     const p = parseHistory(partsBook());
     expect(p.rows).toHaveLength(1000);
     expect(skipped(p, "date-unreadable")).toBe(0);
@@ -69,7 +69,7 @@ describe("BUD-21@PoC FR 27: the source of the row's date", () => {
     expect(p.missing).toEqual([]);
   });
 
-  it("BUD-21@PoC AC33: the user picks «Дата і час» — the file is read again: 700 rows with a date, 300 skipped as «дату не прочитано»", () => {
+  it("BUD-21@poc AC33: the user picks «Дата і час» — the file is read again: 700 rows with a date, 300 skipped as «дату не прочитано»", () => {
     const p = parseHistory(partsBook(), {}, { dateSource: [1] });
     expect(p.dateSource).toMatchObject({ system: [2, 3, 4], chosen: [1], user: true });
     expect(p.rows.filter((r) => r.date !== null)).toHaveLength(700);
@@ -78,7 +78,7 @@ describe("BUD-21@PoC FR 27: the source of the row's date", () => {
     expect(p.columns[0]!.role.chosen.value).toBe("date");
   });
 
-  it("BUD-21@PoC AC39: «Дата» and a separate «Час», empty in 120 of 500 rows — the date read in all 500 from «Дата», no question, no row skipped for the time", () => {
+  it("BUD-21@poc AC39: «Дата» and a separate «Час», empty in 120 of 500 rows — the date read in all 500 from «Дата», no question, no row skipped for the time", () => {
     const lines = ["Дата;Час;Сума;Опис;Категорія"];
     for (let i = 0; i < 500; i++) lines.push(`${dmy(i)};${i < 120 ? "" : "09:30"};-50,00;Пекарня;Хліб`);
     const p = parseHistory(csv(lines));
@@ -88,7 +88,7 @@ describe("BUD-21@PoC FR 27: the source of the row's date", () => {
     expect(p.dateSource!.variants[0]).toMatchObject({ columns: [1], headers: ["Дата"], rows: 500 });
   });
 
-  it("BUD-21@PoC EC13: no column of a whole date, the day, month and year apart — the date is made of them, nothing missing", () => {
+  it("BUD-21@poc EC13: no column of a whole date, the day, month and year apart — the date is made of them, nothing missing", () => {
     const p = parseHistory(
       csv(["День;Місяць;Рік;Сума;Опис;Категорія", "5;3;2026;-10,00;Кава;Кафе", "6;3;2026;-12,00;Кава;Кафе"]),
     );
@@ -97,7 +97,7 @@ describe("BUD-21@PoC FR 27: the source of the row's date", () => {
     expect(p.dateSource!.variants).toHaveLength(1);
   });
 
-  it("BUD-21@PoC EC14: a part of the chosen source empty or an empty marker — the row is skipped as «дату не прочитано»", () => {
+  it("BUD-21@poc EC14: a part of the chosen source empty or an empty marker — the row is skipped as «дату не прочитано»", () => {
     const p = parseHistory(
       csv([
         "День;Місяць;Рік;Сума;Опис;Категорія",
@@ -110,7 +110,7 @@ describe("BUD-21@PoC FR 27: the source of the row's date", () => {
     expect(p.rows.map((r) => r.date)).toEqual(["2026-03-05", null, null, null]);
   });
 
-  it("BUD-21@PoC FR 27: equal rows — the source of fewer columns, then the leftmost", () => {
+  it("BUD-21@poc FR 27: equal rows — the source of fewer columns, then the leftmost", () => {
     const lines = ["Дата операції;День;Місяць;Рік;Дата проведення;Сума;Опис;Категорія"];
     for (let i = 0; i < 4; i++)
       lines.push(`${dmy(i)};${day(i).getUTCDate()};1;2025;${dmy(i + 1)};-9,00;Кава;Кафе`);
@@ -120,8 +120,8 @@ describe("BUD-21@PoC FR 27: the source of the row's date", () => {
   });
 });
 
-describe("BUD-21@PoC FR 28: the amount column", () => {
-  it("BUD-21@PoC AC34: «Сума в гривнях» chosen; a question of two — «Сума в гривнях» (1 000) and «Сума у валюті картки» (600); «Залишок» and «Курс» not among them; 1 000 rows read", () => {
+describe("BUD-21@poc FR 28: the amount column", () => {
+  it("BUD-21@poc AC34: «Сума в гривнях» chosen; a question of two — «Сума в гривнях» (1 000) and «Сума у валюті картки» (600); «Залишок» and «Курс» not among them; 1 000 rows read", () => {
     const p = parseHistory(amountsFile());
     const q = p.amountColumn!;
     expect(q.variants.map((v) => ({ header: v.header, rows: v.rows }))).toEqual([
@@ -134,7 +134,7 @@ describe("BUD-21@PoC FR 28: the amount column", () => {
     expect(p.rows[0]!.amount).toBe("-200.00");
   });
 
-  it("BUD-21@PoC AC35: the user picks «Сума у валюті картки» — read again: 600 rows with an amount, 400 skipped as «суму не прочитано»", () => {
+  it("BUD-21@poc AC35: the user picks «Сума у валюті картки» — read again: 600 rows with an amount, 400 skipped as «суму не прочитано»", () => {
     const p = parseHistory(amountsFile(), {}, { amountColumn: 4 });
     expect(p.amountColumn).toMatchObject({ system: 3, chosen: 4, user: true });
     expect(p.columns[3]!.role.chosen.value).toBe("amount");
@@ -144,7 +144,7 @@ describe("BUD-21@PoC FR 28: the amount column", () => {
     expect(p.rows[0]!.amount).toBe("-5.00");
   });
 
-  it("BUD-21@PoC FR 28: equal rows — the column named as an amount, then the leftmost", () => {
+  it("BUD-21@poc FR 28: equal rows — the column named as an amount, then the leftmost", () => {
     const p = parseHistory(
       csv(["Дата;Значення;Сума;Amount;Опис;Категорія", "01.03.2026;-1,00;-2,00;-3,00;Кава;Кафе"]),
     );
@@ -152,14 +152,14 @@ describe("BUD-21@PoC FR 28: the amount column", () => {
     expect(p.amountColumn!.chosen).toBe(3);
   });
 
-  it("BUD-21@PoC EC16: one amount column and one date source — no question, the columns with their roles", () => {
+  it("BUD-21@poc EC16: one amount column and one date source — no question, the columns with their roles", () => {
     const p = parseHistory(csv(["Дата;Сума;Опис;Категорія", "01.03.2026;-10,00;Кава;Кафе"]));
     expect(p.dateSource!.variants).toHaveLength(1);
     expect(p.amountColumn!.variants).toHaveLength(1);
     expect(p.columns.map((c) => c.role.chosen.value)).toEqual(["date", "amount", "description", "category"]);
   });
 
-  it("BUD-21@PoC AC41: no currency column, no mark in the cells — the currency is the code in «Сума, EUR»; with a currency column «UAH» the column's", () => {
+  it("BUD-21@poc AC41: no currency column, no mark in the cells — the currency is the code in «Сума, EUR»; with a currency column «UAH» the column's", () => {
     const fromHeader = parseHistory(
       csv([
         'Дата;"Сума, EUR";Опис;Категорія',
@@ -185,7 +185,7 @@ describe("BUD-21@PoC FR 28: the amount column", () => {
     ]);
   });
 
-  it("BUD-21@PoC EC20: the amount cell's own mark comes before the code in the column's name", () => {
+  it("BUD-21@poc EC20: the amount cell's own mark comes before the code in the column's name", () => {
     const p = parseHistory(
       csv([
         'Дата;"Сума, EUR";Опис;Категорія',
@@ -200,14 +200,14 @@ describe("BUD-21@PoC FR 28: the amount column", () => {
   });
 });
 
-describe("BUD-21@PoC FR 29: empty markers", () => {
-  it("BUD-21@PoC FR 29: a cell without a letter or a digit, or a «no value» word, is an empty marker", () => {
+describe("BUD-21@poc FR 29: empty markers", () => {
+  it("BUD-21@poc FR 29: a cell without a letter or a digit, or a «no value» word, is an empty marker", () => {
     for (const cell of ["—", "-", "–", "...", " * ", "N/A", "na", "Н/Д", " null ", "None", "TBD"])
       expect(isEmptyMark(cell), cell).toBe(true);
     for (const cell of ["", "0", "Авто", "n/a/b", "NAN", "-5"]) expect(isEmptyMark(cell), cell).toBe(false);
   });
 
-  it("BUD-21@PoC AC36: 40 rows of «Авто» — 25 «Пальне», 6 «—», 5 «N/A», 4 «TBD»: the rows have the subcategory «Пальне» or none, never a marker", () => {
+  it("BUD-21@poc AC36: 40 rows of «Авто» — 25 «Пальне», 6 «—», 5 «N/A», 4 «TBD»: the rows have the subcategory «Пальне» or none, never a marker", () => {
     const lines = ["Дата;Сума;Опис;Категорія;Підкатегорія"];
     const subs = [
       ...Array(25).fill("Пальне"),
@@ -223,7 +223,7 @@ describe("BUD-21@PoC FR 29: empty markers", () => {
     expect(p.rows.every((r) => r.category === "Авто")).toBe(true);
   });
 
-  it("BUD-21@PoC FR 29: an empty marker in the amount column skips the row as «суму не прочитано»; in the account, transfer and tags columns it is no value", () => {
+  it("BUD-21@poc FR 29: an empty marker in the amount column skips the row as «суму не прочитано»; in the account, transfer and tags columns it is no value", () => {
     const p = parseHistory(
       csv([
         "Дата;Сума;Опис;Категорія;Переказ;Теги;Рахунок",
@@ -236,7 +236,7 @@ describe("BUD-21@PoC FR 29: empty markers", () => {
   });
 });
 
-describe("BUD-21@PoC FR 31: the operation-type column", () => {
+describe("BUD-21@poc FR 31: the operation-type column", () => {
   function typed(signed: boolean): Uint8Array {
     const lines = ["Дата;Сума;Опис;Категорія;Тип"];
     const add = (n: number, amount: string, category: string, type: string) => {
@@ -249,7 +249,7 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
     return csv(lines);
   }
 
-  it("BUD-21@PoC AC42: amounts without a sign — «Витрата» (400), «Дохід» (60), «Переказ» (40) with what each means; expenses read negative, incomes positive, «Переказ» marks a transfer", () => {
+  it("BUD-21@poc AC42: amounts without a sign — «Витрата» (400), «Дохід» (60), «Переказ» (40) with what each means; expenses read negative, incomes positive, «Переказ» marks a transfer", () => {
     const p = parseHistory(typed(false));
     expect(p.columns[4]!.role.chosen.value).toBe("transfer-flag");
     expect(p.operationTypes).toEqual({
@@ -271,7 +271,7 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
     expect(p.transfers.values.filter((v) => v.transfer).map((v) => v.value)).toEqual(["Переказ"]);
   });
 
-  it("BUD-21@PoC AC43: the amounts have a negative one — the sign gives the direction, «Витрата» and «Дохід» do not", () => {
+  it("BUD-21@poc AC43: the amounts have a negative one — the sign gives the direction, «Витрата» and «Дохід» do not", () => {
     const lines = ["Дата;Сума;Опис;Категорія;Тип", "01.03.2026;-50,00;Хліб;Продукти;Витрата"];
     lines.push("02.03.2026;20,00;Повернення;Продукти;Витрата", "03.03.2026;-5,00;Комісія;Банк;Дохід");
     const p = parseHistory(csv(lines));
@@ -279,7 +279,7 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
     expect(p.rows.map((r) => r.amount)).toEqual(["-50.00", "20.00", "-5.00"]);
   });
 
-  it("BUD-21@PoC EC18: a value the engine places in no kind is a question, not counted for the direction", () => {
+  it("BUD-21@poc EC18: a value the engine places in no kind is a question, not counted for the direction", () => {
     const p = parseHistory(
       csv([
         "Дата;Сума;Опис;Категорія;Тип",
@@ -291,7 +291,7 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
     expect(p.rows.map((r) => r.amount)).toEqual(["-50.00", "20.00"]);
   });
 
-  it("BUD-21@PoC FR 31: a «Тип» column of expenses and incomes only is the operation-type column too", () => {
+  it("BUD-21@poc FR 31: a «Тип» column of expenses and incomes only is the operation-type column too", () => {
     const p = parseHistory(
       csv([
         "Дата;Сума;Опис;Категорія;Тип",
@@ -304,7 +304,7 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
     expect(p.transfers.values.every((v) => !v.transfer)).toBe(true);
   });
 
-  it("BUD-21@PoC FR 2: in the statement wizard a bank's «Тип» of expenses and incomes alone is no sign of a history file", () => {
+  it("BUD-21@poc FR 2: in the statement wizard a bank's «Тип» of expenses and incomes alone is no sign of a history file", () => {
     const rows = [
       ["Дата", "Сума", "Опис", "Тип"],
       ["01.03.2026", "50,00", "Хліб", "витрата"],
@@ -314,7 +314,7 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
     expect(looksLikeHistory(columns)).toBe(false);
   });
 
-  it("BUD-21@PoC EC19: amounts without a sign and no operation-type column — the sign as the engine read it, the user may invert it", () => {
+  it("BUD-21@poc EC19: amounts without a sign and no operation-type column — the sign as the engine read it, the user may invert it", () => {
     const file = csv([
       "Дата;Сума;Опис;Категорія",
       "01.03.2026;50,00;Хліб;Продукти",
@@ -329,7 +329,7 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
     ]);
   });
 
-  it("BUD-21@PoC FR 31: a «Переказ» column of «так» is a transfer flag, no operation-type column", () => {
+  it("BUD-21@poc FR 31: a «Переказ» column of «так» is a transfer flag, no operation-type column", () => {
     const p = parseHistory(
       csv([
         "Дата;Сума;Опис;Категорія;Переказ",

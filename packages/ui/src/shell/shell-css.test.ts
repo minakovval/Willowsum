@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-/** CMP-69@PoC, UX-09@PoC item 11, GRID-00@PoC item 14: shell styles. */
+/** CMP-69@poc, UX-09@poc item 11, GRID-00@poc item 14: shell styles. */
 const css = readFileSync(fileURLToPath(new URL("../styles/shell.css", import.meta.url)), "utf8");
 const rule = (selector: string) =>
   css.match(new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
@@ -11,19 +11,19 @@ const rule = (selector: string) =>
 const tokens = readFileSync(fileURLToPath(new URL("../styles/tokens.css", import.meta.url)), "utf8");
 
 describe("shell styles", () => {
-  it("UX-09@PoC FR 4: the sidebar is 212 px wide and the shell takes its width from that token; the collapsed rail is 64 px (FR 17)", () => {
+  it("UX-09@poc FR 4: the sidebar is 212 px wide and the shell takes its width from that token; the collapsed rail is 64 px (FR 17)", () => {
     expect(tokens).toMatch(/--ws-sidebar-width:\s*212px/);
     expect(tokens).toMatch(/--ws-rail-width:\s*64px/);
     expect(rule(".ws-nav-sidebar")).toMatch(/width:\s*var\(--ws-nav-width\)/);
   });
 
-  it("UX-09@PoC FR 13: every navigation target — L1 and L2 items, profile, «+ Додати», the menu items and the rail handle — keeps a 44 px target", () => {
+  it("UX-09@poc FR 13: every navigation target — L1 and L2 items, profile, «+ Додати», the menu items and the rail handle — keeps a 44 px target", () => {
     expect(tokens).toMatch(/--ws-touch-target:\s*44px/);
     for (const selector of [".ws-nav-item", ".ws-nav-profile", ".ws-nav-expand"])
       expect(rule(selector), selector).toMatch(/min-(height|width):\s*var\(--ws-touch-target\)/);
   });
 
-  it("UX-09@PoC FR 17: on the collapsed rail the edge is highlighted on hover and the round «›» handle appears; names show as tooltips", () => {
+  it("UX-09@poc FR 17: on the collapsed rail the edge is highlighted on hover and the round «›» handle appears; names show as tooltips", () => {
     expect(rule(".ws-nav-edge:hover,\n.ws-nav-edge:focus-within") || css).toMatch(
       /border-inline-start-color:\s*var\(--ws-brand-2\)/,
     );
@@ -67,13 +67,13 @@ describe("shell styles", () => {
     expect(rule(".ws-nav-item::after")).toMatch(/inset-block/);
     expect(rule(".ws-nav-expand")).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
     expect(rule(".ws-nav-profile")).toMatch(/min-height:\s*var\(--ws-touch-target\)/);
-    // The menu items are 36 px, and 44 px on touch screens: CMP-61@PoC «Будова»; board Е-1.
+    // The menu items are 36 px, and 44 px on touch screens: CMP-61@poc «Будова»; board Е-1.
     expect(css).toMatch(
       /@media \(hover: none\), \(pointer: coarse\) \{\s*\.ws-menu-item \{\s*min-height: var\(--ws-touch-target\);/,
     );
   });
 
-  it("CMP-69@PoC AC7 (П-4): the group label is a small ink-muted caption in capitals; groups are separated by a thin line in the rail", () => {
+  it("CMP-69@poc AC7 (П-4): the group label is a small ink-muted caption in capitals; groups are separated by a thin line in the rail", () => {
     const group = rule(".ws-nav-group");
     expect(group).toMatch(/color:\s*var\(--ws-ink-muted\)/);
     expect(group).toMatch(/text-transform:\s*uppercase/);
@@ -84,7 +84,7 @@ describe("shell styles", () => {
     expect(rule('.ws-shell[data-collapsed="true"] .ws-nav-group')).toMatch(/clip-path:\s*inset\(50%\)/);
   });
 
-  it("CMP-69@PoC rail, UX-09 № 46: the corner badge sits on the icon and shows only in the rail; the full count and the tooltip text appear only there", () => {
+  it("CMP-69@poc rail, UX-09 № 46: the corner badge sits on the icon and shows only in the rail; the full count and the tooltip text appear only there", () => {
     expect(rule(".ws-nav-badge-corner,\n.ws-nav-tip-extra")).toMatch(/display:\s*none/);
     const corner = rule('.ws-shell[data-collapsed="true"] .ws-nav-badge-corner');
     expect(corner).toMatch(/position:\s*absolute/);

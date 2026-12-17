@@ -24,7 +24,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-02@PoC FR 4 (S-047 data) on a real PostgreSQL through the real API, the real parse worker and module
+ * IMP-02@poc FR 4 (S-047 data) on a real PostgreSQL through the real API, the real parse worker and module
  * transactions: an applied statement row keeps the bank's description (every description column and the notes
  * column, masked), the balance after it, the batch, file and row it came from, the original amount and currency, the
  * bank's rate, the value date and the reference — and «Транзакції» and the transaction show them, only in their own
@@ -235,8 +235,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-02@PoC FR 4: an imported transaction keeps and shows its statement row's data", () => {
-  it("IMP-02@PoC FR 4: a BBVA-like row keeps «Concepto · Movimiento · Observaciones» masked, its balance and where it came from — in the list and the transaction", async () => {
+describe("IMP-02@poc FR 4: an imported transaction keeps and shows its statement row's data", () => {
+  it("IMP-02@poc FR 4: a BBVA-like row keeps «Concepto · Movimiento · Observaciones» masked, its balance and where it came from — in the list and the transaction", async () => {
     const space = await newSpace("EUR");
     const { batchId, fileId } = await applied(space, "bbva-marzo.csv", BBVA);
     const items = await listed(space);
@@ -260,7 +260,7 @@ describe("IMP-02@PoC FR 4: an imported transaction keeps and shows its statement
     const id = String(items[0]!["id"]);
     const one = await call(space, "GET", `/v1/transactions/${id}`);
     expect(one.statusCode, one.body).toBe(200);
-    // The list's rows also carry what only the list reads (FIN-03@PoC v2 FR 13); the rest is the card's.
+    // The list's rows also carry what only the list reads (FIN-03@accounts FR 13); the rest is the card's.
     const listOnly = new Set(["merchantName", "pairAccount", "baseAmount"]);
     const withoutTime = (t: Record<string, unknown>) =>
       Object.fromEntries(Object.entries(t).filter(([key]) => key !== "recordedAt"));
@@ -297,7 +297,7 @@ describe("IMP-02@PoC FR 4: an imported transaction keeps and shows its statement
     expect(rows[0]!.n).toBe(0);
   });
 
-  it("IMP-02@PoC FR 4: a monobank-like row keeps «початкова сума, курс, сума розрахунку, дата валютування» and the reference", async () => {
+  it("IMP-02@poc FR 4: a monobank-like row keeps «початкова сума, курс, сума розрахунку, дата валютування» and the reference", async () => {
     const space = await newSpace("UAH");
     const { batchId, fileId } = await applied(space, "mono-berezen.csv", MONO);
     const items = await listed(space);
@@ -334,7 +334,7 @@ describe("IMP-02@PoC FR 4: an imported transaction keeps and shows its statement
     });
   });
 
-  it("IMP-02@PoC FR 4: another space never sees the bank's data — the transaction is «not found», its list is empty; a scoped member is refused", async () => {
+  it("IMP-02@poc FR 4: another space never sees the bank's data — the transaction is «not found», its list is empty; a scoped member is refused", async () => {
     const owner = await newSpace("EUR");
     await applied(owner, "bbva-marzo.csv", BBVA);
     const id = String((await listed(owner))[0]!["id"]);
@@ -356,8 +356,8 @@ const TWO_DATES = csv([
   "03.07.2026;03.07.2026;Книгарня «Вигадана»;-12,00;UAH;84,50",
 ]);
 
-describe("IMP-18@PoC FR 3: the primary date of an imported transaction is the operation's", () => {
-  it("IMP-18@PoC AC3: a row with the operation on 30 June and the posting on 2 July is a transaction of June — in the June date range (the budget month is the transaction date), its posting date kept apart", async () => {
+describe("IMP-18@poc FR 3: the primary date of an imported transaction is the operation's", () => {
+  it("IMP-18@poc AC3: a row with the operation on 30 June and the posting on 2 July is a transaction of June — in the June date range (the budget month is the transaction date), its posting date kept apart", async () => {
     const space = await newSpace("UAH");
     await applied(space, "dvi-daty.csv", TWO_DATES);
     const items = await listed(space);

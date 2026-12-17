@@ -44,7 +44,7 @@ import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-01@PoC AC1, AC9, AC10, AC11 (FR 4; wave 2 row 20, import part) on a real PostgreSQL through the real API, the real
+ * BUD-01@poc AC1, AC9, AC10, AC11 (FR 4; wave 2 row 20, import part) on a real PostgreSQL through the real API, the real
  * parse worker, module transactions and the worker of the categorization queue: the statement's MCC and bank category
  * are kept on the imported transaction and the job of `transactions.created` gives it a category by the priority
  * «правило > як раніше > з банку > за словником > немає», keeping the source; a dead job comes back with the daily

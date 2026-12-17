@@ -23,7 +23,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-19@PoC a) (wave 2 row 33), the server part of the module `debt-payoff`, through the real API on a real PostgreSQL:
+ * BUD-19@poc a) (wave 2 row 33), the server part of the module `debt-payoff`, through the real API on a real PostgreSQL:
  * the debts with their base calculation and progress, a scenario, both strategies, the saved plans, the space's boundary
  * and the audit hand-off with its daily recovery (ARC-04, #249). Every name and amount is synthetic; the clock is the
  * test's own (November 2026, Kyiv).
@@ -192,8 +192,8 @@ afterEach(() => {
   now = at(TODAY);
 });
 
-describe("BUD-19@PoC: «Борги → План погашення»", () => {
-  it("BUD-19@PoC AC1, FR 1 (server part): «Visa Loan» 5 000 € at 24 % with 250 € — «Погашення через 26 міс.» with its month, 1 449,37 € of interest, from the liability", async () => {
+describe("BUD-19@poc: «Борги → План погашення»", () => {
+  it("BUD-19@poc AC1, FR 1 (server part): «Visa Loan» 5 000 € at 24 % with 250 € — «Погашення через 26 міс.» with its month, 1 449,37 € of interest, from the liability", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa Loan", "5000.00", "24", "250.00");
     const [d] = await debts(space);
@@ -216,7 +216,7 @@ describe("BUD-19@PoC: «Борги → План погашення»", () => {
     expect(base.schedule.at(-1)).toEqual({ month: "2029-01", balance: eur("0") });
   });
 
-  it("BUD-19@PoC FR 11: the debts are the space's credit cards and loans only; none — an empty list", async () => {
+  it("BUD-19@poc FR 11: the debts are the space's credit cards and loans only; none — an empty list", async () => {
     const space = await newSpace();
     expect(await debts(space)).toEqual([]);
     await account(space, {
@@ -233,7 +233,7 @@ describe("BUD-19@PoC: «Борги → План погашення»", () => {
     ]);
   });
 
-  it("BUD-19@PoC AC2: an extra 100 € / month — 17 months, 946,99 €, «На 9 міс. раніше, економія 502,38 €»; nothing is written", async () => {
+  it("BUD-19@poc AC2: an extra 100 € / month — 17 months, 946,99 €, «На 9 міс. раніше, економія 502,38 €»; nothing is written", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa", "5000.00", "24", "250.00");
     const res = await call(space, "POST", `/v1/debts/${visa}/scenario`, { extraMonthly: "100.00" });
@@ -249,7 +249,7 @@ describe("BUD-19@PoC: «Борги → План погашення»", () => {
     expect(await n("debt_payoff.plans WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("BUD-19@PoC AC2: «Зберегти план» with «Додати до запланованих витрат» makes 100 € a planned expense up to the payoff month; no payment is made", async () => {
+  it("BUD-19@poc AC2: «Зберегти план» with «Додати до запланованих витрат» makes 100 € a planned expense up to the payoff month; no payment is made", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa", "5000.00", "24", "250.00");
     const journal = await n("ledger.entries WHERE household_id = $1", space.householdId);
@@ -282,7 +282,7 @@ describe("BUD-19@PoC: «Борги → План погашення»", () => {
     expect((await debts(space))[0]!.plan).toMatchObject({ months: 17, addToPlannedExpenses: true });
   });
 
-  it("BUD-19@PoC AC2: the plan of a closed credit account is no planned expense any more (#325 item 1)", async () => {
+  it("BUD-19@poc AC2: the plan of a closed credit account is no planned expense any more (#325 item 1)", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa", "5000.00", "24", "250.00");
     const other = await loan(space, "Other", "3000.00", "12", "200.00");
@@ -308,7 +308,7 @@ describe("BUD-19@PoC: «Борги → План погашення»", () => {
     expect((await planned.inMonth(space.householdId, "2026-12")).map((p) => p.accountId)).toEqual([other]);
   });
 
-  it("BUD-19@PoC AC4: 5 000 € at 24 % and 90 € — no date, «За цих умов борг не зменшується»; such a plan is not saved", async () => {
+  it("BUD-19@poc AC4: 5 000 € at 24 % and 90 € — no date, «За цих умов борг не зменшується»; such a plan is not saved", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa", "5000.00", "24", "90.00");
     expect((await debts(space))[0]).toMatchObject({
@@ -321,14 +321,14 @@ describe("BUD-19@PoC: «Борги → План погашення»", () => {
     expect(await n("debt_payoff.plans WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("BUD-19@PoC EC6: a calculation over 1 200 months stops — «Розрахунок перевищує 100 років»", async () => {
+  it("BUD-19@poc EC6: a calculation over 1 200 months stops — «Розрахунок перевищує 100 років»", async () => {
     const space = await newSpace();
     const slow = await loan(space, "Іпотека", "5000.00", "1.2", "5.01");
     expect((await debts(space))[0]).toMatchObject({ base: { status: "over-limit", months: null } });
     expect((await call(space, "PUT", `/v1/debts/${slow}/plan`, {})).json().code).toBe("DEBT_OVER_LIMIT");
   });
 
-  it("BUD-19@PoC AC5, EC2, FLW-44@PoC FR 1: a card without «Зменшувати на … / міс.» asks for it, has no rate, takes no part in «Стратегія» until given", async () => {
+  it("BUD-19@poc AC5, EC2, FLW-44@poc FR 1: a card without «Зменшувати на … / міс.» asks for it, has no rate, takes no part in «Стратегія» until given", async () => {
     const space = await newSpace();
     // The account may carry a rate (FIN-01), but a card has none in the plan (owner decision 2026-11-27).
     const visa = await card(space, "Visa", "5000.00", "24");
@@ -368,7 +368,7 @@ describe("BUD-19@PoC: «Борги → План погашення»", () => {
     expect((await debts(space))[0]).toMatchObject({ termsMissing: true, cardMonthlyAmount: null });
   });
 
-  it("BUD-19@PoC AC6, FR 2: a plan at 20 % instead of 24 % keeps 24 % in the liability; the plan keeps 20 % and its result; audited", async () => {
+  it("BUD-19@poc AC6, FR 2: a plan at 20 % instead of 24 % keeps 24 % in the liability; the plan keeps 20 % and its result; audited", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa", "5000.00", "24", "250.00");
     const res = await call(space, "PUT", `/v1/debts/${visa}/plan`, { annualRate: "20" });
@@ -403,7 +403,7 @@ describe("BUD-19@PoC: «Борги → План погашення»", () => {
     expect((await call(space, "DELETE", `/v1/debts/${visa}/plan`)).statusCode).toBe(404);
   });
 
-  it("BUD-19@PoC EC5: a one-off payment larger than the balance left is capped to it, with the month named", async () => {
+  it("BUD-19@poc EC5: a one-off payment larger than the balance left is capped to it, with the month named", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa", "5000.00", "24", "250.00");
     const res = await call(space, "POST", `/v1/debts/${visa}/scenario`, {
@@ -429,7 +429,7 @@ describe("BUD-19@PoC: «Борги → План погашення»", () => {
     ]);
   });
 
-  it("BUD-19@PoC FR 3: a 0 % loan — no interest, the last payment smaller", async () => {
+  it("BUD-19@poc FR 3: a 0 % loan — no interest, the last payment smaller", async () => {
     const space = await newSpace();
     await loan(space, "Розстрочка", "1000.00", "0", "300.00");
     const [d] = await debts(space);
@@ -441,8 +441,8 @@ describe("BUD-19@PoC: «Борги → План погашення»", () => {
   });
 });
 
-describe("BUD-19@PoC: «Борги → Стратегія»", () => {
-  it("BUD-19@PoC AC3: Avalanche 24 months / 1 581,51 €; Snowball 25 months / 1 728,57 €, Mastercard Loan closed earlier; both at once, no mark", async () => {
+describe("BUD-19@poc: «Борги → Стратегія»", () => {
+  it("BUD-19@poc AC3: Avalanche 24 months / 1 581,51 €; Snowball 25 months / 1 728,57 €, Mastercard Loan closed earlier; both at once, no mark", async () => {
     const space = await newSpace();
     // Rated loans (BUD-19 AC3 after #733: «Visa Loan», «Mastercard Loan»); the minimums overridden on the screen (FR 2).
     const visa = await loan(space, "Visa Loan", "5000.00", "24", "150.00");
@@ -466,7 +466,7 @@ describe("BUD-19@PoC: «Борги → Стратегія»", () => {
     expect(JSON.stringify(res.json())).not.toMatch(/recommend/i);
   });
 
-  it("BUD-19@PoC FR 6: a total below the minimums is refused; a debt in another currency takes no part", async () => {
+  it("BUD-19@poc FR 6: a total below the minimums is refused; a debt in another currency takes no part", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa", "5000.00", "24", "100.00");
     const res = await call(space, "POST", "/v1/debts/strategy", { total: eur("90.00") });
@@ -479,7 +479,7 @@ describe("BUD-19@PoC: «Борги → Стратегія»", () => {
   });
 });
 
-describe("BUD-19@PoC: a debt in another currency", () => {
+describe("BUD-19@poc: a debt in another currency", () => {
   const gbpLoan = (space: Space, name: string, debt: string, payment: string) =>
     account(space, {
       kind: "loan",
@@ -490,7 +490,7 @@ describe("BUD-19@PoC: a debt in another currency", () => {
       monthlyPayment: payment,
     });
 
-  it("BUD-19@PoC EC4: a GBP debt is calculated in GBP; the sums of the page are in the reporting currency at today's rate", async () => {
+  it("BUD-19@poc EC4: a GBP debt is calculated in GBP; the sums of the page are in the reporting currency at today's rate", async () => {
     // Official rates: 1 GBP = 54 UAH, 1 EUR = 45 UAH on today's date, so 1 GBP = 1.2 EUR.
     for (const [c, r] of [
       ["GBP", "54.00"],
@@ -530,7 +530,7 @@ describe("BUD-19@PoC: a debt in another currency", () => {
     expect(scenario.json().saving.interest.currency).toBe("GBP");
   });
 
-  it("BUD-19@PoC EC4: a currency without a rate is left out of the sums with a count, never counted as 0", async () => {
+  it("BUD-19@poc EC4: a currency without a rate is left out of the sums with a count, never counted as 0", async () => {
     const space = await newSpace();
     await account(space, {
       kind: "loan",
@@ -550,8 +550,8 @@ describe("BUD-19@PoC: a debt in another currency", () => {
   });
 });
 
-describe("FLW-44@PoC: a credit card in the payoff plan with the user's «Зменшувати на … / міс.» (owner decision 2026-11-27)", () => {
-  it("FLW-44@PoC AC9, FR 1: a card of 800 € with 200 € a month — paid off in 4 months, no interest; the amount is the card's plan setting, the account untouched", async () => {
+describe("FLW-44@poc: a credit card in the payoff plan with the user's «Зменшувати на … / міс.» (owner decision 2026-11-27)", () => {
+  it("FLW-44@poc AC9, FR 1: a card of 800 € with 200 € a month — paid off in 4 months, no interest; the amount is the card's plan setting, the account untouched", async () => {
     const space = await newSpace();
     const visa = await card(space, "Visa", "800.00", "24");
     const saved = await call(space, "PUT", `/v1/debts/${visa}/plan`, { monthlyPayment: "200.00" });
@@ -589,7 +589,7 @@ describe("FLW-44@PoC: a credit card in the payoff plan with the user's «Зме�
     });
   });
 
-  it("FLW-44@PoC «Тлумачення ведучого»: an amount larger than what is left — the last month is the rest (850 € at 200 € — 5 months, the last 50 €)", async () => {
+  it("FLW-44@poc «Тлумачення ведучого»: an amount larger than what is left — the last month is the rest (850 € at 200 € — 5 months, the last 50 €)", async () => {
     const space = await newSpace();
     const visa = await card(space, "Visa", "850.00");
     await call(space, "PUT", `/v1/debts/${visa}/plan`, { monthlyPayment: "200.00" });
@@ -601,7 +601,7 @@ describe("FLW-44@PoC: a credit card in the payoff plan with the user's «Зме�
     expect(big.json().base).toMatchObject({ months: 1, totalInterest: eur("0") });
   });
 
-  it("FLW-44@PoC AC8: a loan and a card without the amount — only the loan is in Avalanche and Snowball", async () => {
+  it("FLW-44@poc AC8: a loan and a card without the amount — only the loan is in Avalanche and Snowball", async () => {
     const space = await newSpace();
     const credit = await loan(space, "Кредит", "5000.00", "18", "150.00");
     const visa = await card(space, "Visa", "800.00");
@@ -615,7 +615,7 @@ describe("FLW-44@PoC: a credit card in the payoff plan with the user's «Зме�
       expect(res.json()[k].debts.map((x: { accountId: string }) => x.accountId)).toEqual([credit]);
   });
 
-  it("FLW-44@PoC AC9, FR 4: the card's 200 € is in «Усього на борги / міс.»; Avalanche puts the rest on the rated loan first, Snowball on the card (smaller); too little — refused as below the payments", async () => {
+  it("FLW-44@poc AC9, FR 4: the card's 200 € is in «Усього на борги / міс.»; Avalanche puts the rest on the rated loan first, Snowball on the card (smaller); too little — refused as below the payments", async () => {
     const space = await newSpace();
     const credit = await loan(space, "Кредит", "5000.00", "18", "150.00");
     const visa = await card(space, "Visa", "800.00");
@@ -651,8 +651,8 @@ describe("FLW-44@PoC: a credit card in the payoff plan with the user's «Зме�
   });
 });
 
-describe("BUD-19@PoC: «Борги → Прогрес»", () => {
-  it("BUD-19@PoC AC8: «Погашено N %» and «Залишилось N міс.» from the debt and its regular payments", async () => {
+describe("BUD-19@poc: «Борги → Прогрес»", () => {
+  it("BUD-19@poc AC8: «Погашено N %» and «Залишилось N міс.» from the debt and its regular payments", async () => {
     const space = await newSpace();
     const car = await loan(space, "Автокредит", "5000.00", "9.9", "310.00", "2026-10-01");
     const updated = await call(space, "POST", `/v1/accounts/${car}/balance`, { balance: eur("4100.00") });
@@ -661,7 +661,7 @@ describe("BUD-19@PoC: «Борги → Прогрес»", () => {
     expect(d).toMatchObject({ balance: eur("4100"), progress: { paidPercent: 18, remainingMonths: 15 } });
   });
 
-  it("BUD-19@PoC FR 7: the «План» column — ahead of the saved plan by what was paid over it this month", async () => {
+  it("BUD-19@poc FR 7: the «План» column — ahead of the saved plan by what was paid over it this month", async () => {
     const space = await newSpace();
     now = at("2026-10-17");
     const visa = await loan(space, "Visa", "5000.00", "24", "250.00", "2026-10-01");
@@ -683,8 +683,8 @@ describe("BUD-19@PoC: «Борги → Прогрес»", () => {
   });
 });
 
-describe("BUD-19@PoC access and concurrency", () => {
-  it("BUD-19@PoC AC7: saving a plan for another space's debt — not found, nothing of that space disclosed", async () => {
+describe("BUD-19@poc access and concurrency", () => {
+  it("BUD-19@poc AC7: saving a plan for another space's debt — not found, nothing of that space disclosed", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const visa = await loan(owner, "Visa", "5000.00", "24", "250.00");
@@ -703,7 +703,7 @@ describe("BUD-19@PoC access and concurrency", () => {
     ).toBe(0);
   });
 
-  it("BUD-19@PoC «Права доступу»: a scoped member sees no debts; a viewer cannot save a plan", async () => {
+  it("BUD-19@poc «Права доступу»: a scoped member sees no debts; a viewer cannot save a plan", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa", "5000.00", "24", "250.00");
     expect(
@@ -715,7 +715,7 @@ describe("BUD-19@PoC access and concurrency", () => {
     expect(await n("debt_payoff.plans WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("BUD-19@PoC FR 5: two saves of one debt's plan at once — one plan, two versions, one create and one update audited", async () => {
+  it("BUD-19@poc FR 5: two saves of one debt's plan at once — one plan, two versions, one create and one update audited", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa", "5000.00", "24", "250.00");
     const [a, b] = await Promise.all([
@@ -733,8 +733,8 @@ describe("BUD-19@PoC access and concurrency", () => {
   });
 });
 
-describe("BUD-19@PoC «Збережені плани погашення обов'язково пишуться в журнал аудиту»: the debt-payoff queue (ARC-04, ADR-0015)", () => {
-  it("ARC-04@PoC FR 4: a debt-payoff audit job in state dead goes back to the queue with the daily recovery", async () => {
+describe("BUD-19@poc «Збережені плани погашення обов'язково пишуться в журнал аудиту»: the debt-payoff queue (ARC-04, ADR-0015)", () => {
+  it("ARC-04@poc FR 4: a debt-payoff audit job in state dead goes back to the queue with the daily recovery", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa", "5000.00", "24", "250.00");
     const original = audit.record.bind(audit);
@@ -774,7 +774,7 @@ describe("BUD-19@PoC «Збережені плани погашення обов
     expect(await planAudit(space.householdId, "create")).toBe(1);
   });
 
-  it("NFR-12@PoC FR 3: the space's erasure takes its plans and queue rows", async () => {
+  it("NFR-12@poc FR 3: the space's erasure takes its plans and queue rows", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa", "5000.00", "24", "250.00");
     await call(space, "PUT", `/v1/debts/${visa}/plan`, {});
@@ -786,8 +786,8 @@ describe("BUD-19@PoC «Збережені плани погашення обов
   });
 });
 
-describe("BUD-19@PoC security review: two saves at once", () => {
-  it("BUD-19@PoC FR 5: two first saves of one debt's plan that really overlap — one create, one update, versions 1 and 2", async () => {
+describe("BUD-19@poc security review: two saves at once", () => {
+  it("BUD-19@poc FR 5: two first saves of one debt's plan that really overlap — one create, one update, versions 1 and 2", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa", "5000.00", "24", "250.00");
     // Hold every write to the plans table, so both requests reach the database before either commits.
@@ -838,8 +838,8 @@ const leakText = (body: string): string => {
   return JSON.stringify(parsed);
 };
 
-describe("BUD-19@PoC security review: the space's boundary and the scope", () => {
-  it("BUD-19@PoC «Права доступу»: the leak check ignores a random supportId (#557) and still fails on a real leak", () => {
+describe("BUD-19@poc security review: the space's boundary and the scope", () => {
+  it("BUD-19@poc «Права доступу»: the leak check ignores a random supportId (#557) and still fails on a real leak", () => {
     const chance = '{"code":"NOT_FOUND","supportId":"b0aa96e35cf687db5000e7f6ea3e05b9"}';
     expect(leakText(chance)).not.toContain("5000");
     const leak =
@@ -847,7 +847,7 @@ describe("BUD-19@PoC security review: the space's boundary and the scope", () =>
     expect(leakText(leak)).toContain("5000");
   });
 
-  it("BUD-19@PoC AC7: another space's DELETE of a debt that has a plan — 404, the plan and its audit untouched", async () => {
+  it("BUD-19@poc AC7: another space's DELETE of a debt that has a plan — 404, the plan and its audit untouched", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const visa = await loan(owner, "Visa", "5000.00", "24", "250.00");
@@ -866,7 +866,7 @@ describe("BUD-19@PoC security review: the space's boundary and the scope", () =>
     expect((await debts(owner))[0]!.plan).toMatchObject({ version: 1, extraMonthly: eur("100") });
   });
 
-  it("BUD-19@PoC AC7: «Стратегія» naming another space's debt answers as for an unknown id and computes nothing of it", async () => {
+  it("BUD-19@poc AC7: «Стратегія» naming another space's debt answers as for an unknown id and computes nothing of it", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const visa = await loan(owner, "Visa", "5000.00", "24", "250.00");
@@ -884,7 +884,7 @@ describe("BUD-19@PoC security review: the space's boundary and the scope", () =>
     expect(ok.body).not.toContain(visa);
   });
 
-  it("BUD-19@PoC «Права доступу»: a scoped member gets 404 on scenario and strategy, 403 on save and delete, whatever the role", async () => {
+  it("BUD-19@poc «Права доступу»: a scoped member gets 404 on scenario and strategy, 403 on save and delete, whatever the role", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa", "5000.00", "24", "250.00");
     expect((await call(space, "PUT", `/v1/debts/${visa}/plan`, {})).statusCode).toBe(200);
@@ -918,8 +918,8 @@ describe("BUD-19@PoC security review: the space's boundary and the scope", () =>
   });
 });
 
-describe("BUD-19@PoC security review: input bounds", () => {
-  it("BUD-19@PoC EC6: the largest amounts and rate stay a 4xx or a result, never a 500; nothing is written", async () => {
+describe("BUD-19@poc security review: input bounds", () => {
+  it("BUD-19@poc EC6: the largest amounts and rate stay a 4xx or a result, never a 500; nothing is written", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa", "5000.00", "24", "250.00");
     const big = "99999999999999999999";
@@ -947,7 +947,7 @@ describe("BUD-19@PoC security review: input bounds", () => {
     expect(strategy.statusCode, strategy.body).toBeLessThan(500);
   });
 
-  it("BUD-19@PoC EC5: more than 24 one-offs, a past month or a malformed amount is a 400; a 49-character decimal is refused by the schema", async () => {
+  it("BUD-19@poc EC5: more than 24 one-offs, a past month or a malformed amount is a 400; a 49-character decimal is refused by the schema", async () => {
     const space = await newSpace();
     const visa = await loan(space, "Visa", "5000.00", "24", "250.00");
     const many = Array.from({ length: 25 }, (_, i) => ({
@@ -978,8 +978,8 @@ describe("BUD-19@PoC security review: input bounds", () => {
   });
 });
 
-describe("BUD-19@PoC security review: erasure", () => {
-  it("NFR-12@PoC FR 3: erasing one space takes its plans and jobs only; another space's stay", async () => {
+describe("BUD-19@poc security review: erasure", () => {
+  it("NFR-12@poc FR 3: erasing one space takes its plans and jobs only; another space's stay", async () => {
     const erased = await newSpace();
     const kept = await newSpace();
     for (const s of [erased, kept]) {
@@ -993,8 +993,8 @@ describe("BUD-19@PoC security review: erasure", () => {
   });
 });
 
-describe("BUD-19@PoC EC4: the inputs of the sums in the reporting currency", () => {
-  it("BUD-19@PoC EC4: a credit card's payment in «Платежі на місяць» is its «Зменшувати на … / міс.» amount; a GBP loan's is converted", async () => {
+describe("BUD-19@poc EC4: the inputs of the sums in the reporting currency", () => {
+  it("BUD-19@poc EC4: a credit card's payment in «Платежі на місяць» is its «Зменшувати на … / міс.» amount; a GBP loan's is converted", async () => {
     await db.owner.query(
       `INSERT INTO fx_rates.rates (rate_date, currency, rate, source, fetched_at) VALUES ($1, 'GBP', '54.00', 'NBU', now()), ($1, 'EUR', '45.00', 'NBU', now()) ON CONFLICT DO NOTHING`,
       [TODAY],
@@ -1023,7 +1023,7 @@ describe("BUD-19@PoC EC4: the inputs of the sums in the reporting currency", () 
     });
   });
 
-  it("BUD-19@PoC EC4: a paid-off debt adds nothing to «Загальний борг»; its payment without a rate is left out with a count and «приблизно»", async () => {
+  it("BUD-19@poc EC4: a paid-off debt adds nothing to «Загальний борг»; its payment without a rate is left out with a count and «приблизно»", async () => {
     const space = await newSpace();
     await account(space, {
       kind: "loan",
@@ -1044,8 +1044,8 @@ describe("BUD-19@PoC EC4: the inputs of the sums in the reporting currency", () 
   });
 });
 
-describe("BUD-19@PoC EC4: rounding of the sums in the reporting currency", () => {
-  it("BUD-19@PoC EC4: an uneven rate — the sum is converted unrounded and kept as a decimal string, never rounded per item", async () => {
+describe("BUD-19@poc EC4: rounding of the sums in the reporting currency", () => {
+  it("BUD-19@poc EC4: an uneven rate — the sum is converted unrounded and kept as a decimal string, never rounded per item", async () => {
     // A date of its own, later than TODAY's rates: the latest rate is read (GBP 54.37 / EUR 45.12 UAH).
     await db.owner.query(
       `INSERT INTO fx_rates.rates (rate_date, currency, rate, source, fetched_at) VALUES ($1, 'GBP', '54.37', 'NBU', now()), ($1, 'EUR', '45.12', 'NBU', now()) ON CONFLICT (rate_date, currency) DO UPDATE SET rate = EXCLUDED.rate`,

@@ -16,10 +16,10 @@ import { createAccountDirectory, createAccountsServices } from "../src/modules/a
 import { createTransactionsServices } from "../src/modules/transactions/index.ts";
 
 /**
- * DAT-01@PoC v2 FR 5, FR 13, FR 14, EC5 and CMP-32@PoC v2 AC1 (wave 5 row 10), the server part of the list
+ * DAT-01@accounts FR 5, FR 13, FR 14, EC5 and CMP-32@accounts AC1 (wave 5 row 10), the server part of the list
  * «Транзакції» on a real PostgreSQL through the real API: totals in the reporting currency (EUR) at the official
  * rate of each transaction's date — the ECB's for the major currencies (crossed through the euro), the NBU's for the
- * hryvnia (fx-rates, VAL-05@PoC v2 FR 3) — with «конвертовано», «приблизно» and «без N записів: немає курсу», and
+ * hryvnia (fx-rates, VAL-05@accounts FR 3) — with «конвертовано», «приблизно» and «без N записів: немає курсу», and
  * the list with its totals within 1 s (p95) for 10 000 records. «Сьогодні» is the space's own (household
  * `today(space)`, П-27). Every name and amount is synthetic; the clock is fixed.
  */
@@ -168,8 +168,8 @@ beforeEach(async () => {
   await db.owner.query("TRUNCATE fx_rates.rates, fx_rates.eur_rates");
 });
 
-describe("DAT-01@PoC v2 FR 13: one total in the reporting currency at the ECB's rate for the major currencies and the NBU's for the hryvnia", () => {
-  it("DAT-01@PoC v2 FR 13: −125 USD (01.10, ECB 1,25 USD per EUR; NBU cross would be 0,82) + −1 000 UAH (02.10, NBU 40) + −10 EUR → −135,00 € «конвертовано» from ECB and NBU", async () => {
+describe("DAT-01@accounts FR 13: one total in the reporting currency at the ECB's rate for the major currencies and the NBU's for the hryvnia", () => {
+  it("DAT-01@accounts FR 13: −125 USD (01.10, ECB 1,25 USD per EUR; NBU cross would be 0,82) + −1 000 UAH (02.10, NBU 40) + −10 EUR → −135,00 € «конвертовано» from ECB and NBU", async () => {
     const space = await newSpace();
     const usd = await createAccount(space, "USD");
     const uah = await createAccount(space, "UAH");
@@ -199,7 +199,7 @@ describe("DAT-01@PoC v2 FR 13: one total in the reporting currency at the ECB's 
     expect(summary.income).toMatchObject({ converted: false, rateSources: [], total: { amount: "0" } });
   });
 
-  it("DAT-01@PoC v2 FR 13: each transaction at the rate of its own date, not today's — later rates change nothing", async () => {
+  it("DAT-01@accounts FR 13: each transaction at the rate of its own date, not today's — later rates change nothing", async () => {
     const space = await newSpace();
     const usd = await createAccount(space, "USD");
     await ecb("2026-10-01", "USD", "1.25");
@@ -216,8 +216,8 @@ describe("DAT-01@PoC v2 FR 13: one total in the reporting currency at the ECB's 
   });
 });
 
-describe("DAT-01@PoC v2 FR 14: a rate older than 3 calendar days makes the sum «приблизно»", () => {
-  it("DAT-01@PoC v2 FR 14: a USD transaction on Friday 16.10 whose latest rate is Monday 12.10 (4 days) → «приблизно», 1 за найближчим курсом", async () => {
+describe("DAT-01@accounts FR 14: a rate older than 3 calendar days makes the sum «приблизно»", () => {
+  it("DAT-01@accounts FR 14: a USD transaction on Friday 16.10 whose latest rate is Monday 12.10 (4 days) → «приблизно», 1 за найближчим курсом", async () => {
     const space = await newSpace();
     const usd = await createAccount(space, "USD");
     await ecb("2026-10-12", "USD", "1.25");
@@ -233,7 +233,7 @@ describe("DAT-01@PoC v2 FR 14: a rate older than 3 calendar days makes the sum �
     });
   });
 
-  it("DAT-01@PoC v2 FR 14: a USD transaction on Sunday 11.10 at Friday 09.10's rate (2 days, the weekend) is the rate of its date — no «приблизно»", async () => {
+  it("DAT-01@accounts FR 14: a USD transaction on Sunday 11.10 at Friday 09.10's rate (2 days, the weekend) is the rate of its date — no «приблизно»", async () => {
     const space = await newSpace();
     const usd = await createAccount(space, "USD");
     await ecb("2026-10-09", "USD", "1.25");
@@ -244,7 +244,7 @@ describe("DAT-01@PoC v2 FR 14: a rate older than 3 calendar days makes the sum �
     expect(summary.expense).toMatchObject({ approximate: false, nearestRateCount: 0, converted: true });
   });
 
-  it("DAT-01@PoC v2 FR 14: a value at today's rate — the 3-day age counted from «сьогодні» of the space's own time zone, on both sides of the boundary", async () => {
+  it("DAT-01@accounts FR 14: a value at today's rate — the 3-day age counted from «сьогодні» of the space's own time zone, on both sides of the boundary", async () => {
     // 2026-11-15 22:30 UTC: 00:30 on 16.11 in Kyiv (UTC+2), 22:30 on 15.11 in Lisbon (UTC+0); 21:30 UTC is 23:30 on
     // 15.11 in Kyiv. The latest rate is of Thursday 12.11.
     const late = Date.parse("2026-11-15T22:30:00Z");
@@ -289,8 +289,8 @@ describe("DAT-01@PoC v2 FR 14: a rate older than 3 calendar days makes the sum �
   });
 });
 
-describe("DAT-01@PoC v2 EC5: a record with no rate on or before its date is out of the sum", () => {
-  it("DAT-01@PoC v2 EC5: −100 EUR, −50 PLN (PLN never quoted) and −1 000 UAH older than every rate → partial −100,00 € «без 2 записів: немає курсу», never 0 or a later rate", async () => {
+describe("DAT-01@accounts EC5: a record with no rate on or before its date is out of the sum", () => {
+  it("DAT-01@accounts EC5: −100 EUR, −50 PLN (PLN never quoted) and −1 000 UAH older than every rate → partial −100,00 € «без 2 записів: немає курсу», never 0 or a later rate", async () => {
     const space = await newSpace();
     const eurAccount = await createAccount(space, "EUR");
     const pln = await createAccount(space, "PLN");
@@ -310,7 +310,7 @@ describe("DAT-01@PoC v2 EC5: a record with no rate on or before its date is out 
     });
   });
 
-  it("DAT-01@PoC v2 EC5: no record of the list has any rate → no sum, only the marker", async () => {
+  it("DAT-01@accounts EC5: no record of the list has any rate → no sum, only the marker", async () => {
     const space = await newSpace();
     const pln = await createAccount(space, "PLN");
     await add(space, pln, "-50.00", "PLN", "2026-10-03");
@@ -321,13 +321,13 @@ describe("DAT-01@PoC v2 EC5: a record with no rate on or before its date is out 
 });
 
 /**
- * DAT-01@PoC v2 FR 5 and CMP-32@PoC v2 AC1. Method: one space with 10 000 transactions in EUR, USD, UAH and PLN on
+ * DAT-01@accounts FR 5 and CMP-32@accounts AC1. Method: one space with 10 000 transactions in EUR, USD, UAH and PLN on
  * 600 dates (every (currency, date) pair needs its own rate: 1 800 rates per total), NBU rates every day and ECB rates
  * on working days; 3 warm-up requests, then 20 sequential requests per scenario through the whole API in process
  * (routing, session, the list query with count and sums, the rate read, the three totals, serialisation); p95 is the
  * nearest-rank 95th percentile of the 20 (the 19th fastest). The budget is the requirement's 1 s.
  */
-describe("DAT-01@PoC v2 FR 5, CMP-32@PoC v2 AC1: the list and its totals within 1 s (p95) for 10 000 records", () => {
+describe("DAT-01@accounts FR 5, CMP-32@accounts AC1: the list and its totals within 1 s (p95) for 10 000 records", () => {
   const RUNS = 20;
   const p95 = (ms: number[]) => [...ms].sort((a, b) => a - b)[Math.ceil(0.95 * ms.length) - 1]!;
   async function measure(space: Space, query: string) {
@@ -385,7 +385,7 @@ describe("DAT-01@PoC v2 FR 5, CMP-32@PoC v2 AC1: the list and its totals within 
     );
   }
 
-  it("DAT-01@PoC v2 FR 5: the unfiltered list of 10 000 records in four currencies — page, count and the three converted totals — p95 ≤ 1 s", async () => {
+  it("DAT-01@accounts FR 5: the unfiltered list of 10 000 records in four currencies — page, count and the three converted totals — p95 ≤ 1 s", async () => {
     await seedTenThousand();
     const { p95: ms, last } = await measure(space, "/v1/transactions?pageSize=100");
     expect(last.count).toBe(10_000);
@@ -401,7 +401,7 @@ describe("DAT-01@PoC v2 FR 5, CMP-32@PoC v2 AC1: the list and its totals within 
     expect(ms).toBeLessThanOrEqual(1000);
   });
 
-  it("CMP-32@PoC v2 AC1: a filter over the 10 000 records (period and amount) — the count and the sum in the reporting currency come within the list's 1 s (p95)", async () => {
+  it("CMP-32@accounts AC1: a filter over the 10 000 records (period and amount) — the count and the sum in the reporting currency come within the list's 1 s (p95)", async () => {
     await seedTenThousand();
     const query =
       "/v1/transactions?filter=date.gte:2025-03-01&filter=date.lte:2025-12-31&filter=amount.gte:5";
