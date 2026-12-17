@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: VAL-06@capital-2
-- Залежить від: LEG-01@family, SUB-01@mobile-apps, SUB-07@billing, VAL-01@capital-1, VAL-02@capital-1, VAL-05@billing
+- Залежить від: LEG-01@family, SUB-01@mobile-apps, SUB-07@billing, VAL-01@capital-4, VAL-02@capital-1, VAL-05@billing
 - Дизайн: S-076
 - Спільні правила: П-5, П-6, П-10, П-21, ARC-01, NFR-01
 - Сценарії: UC-VAL-21, UC-VAL-22

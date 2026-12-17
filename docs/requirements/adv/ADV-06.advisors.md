@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: ACC-11@family, ADV-01@advisors, ADV-04@advisors, ADV-05@advisors, AST-01@mobile-apps, FIN-03@billing, VAL-01@capital-1
+- Залежить від: ACC-11@family, ADV-01@advisors, ADV-04@advisors, ADV-05@advisors, AST-01@mobile-apps, FIN-03@billing, VAL-01@capital-4
 - Дизайн: S-250, S-252, S-292
 - Спільні правила: П-5, П-6, П-8, П-10, П-12, П-17, П-18, П-21, NFR-01
 - Сценарії: UC-ADV-04, UC-ADV-23, UC-ADV-24, UC-ADV-25, UC-ADV-26

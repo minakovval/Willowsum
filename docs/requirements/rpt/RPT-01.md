@@ -24,7 +24,7 @@
 - [лише capital-1] Розширює: —
 - [лише capital-1] Залежить від: AST-01@family, AST-11@family, NOT-01@family, VAL-01@capital-1, VAL-04@capital-1, VAL-05@capital-1
 - [billing] Розширює: RPT-01@capital-1
-- [billing] Залежить від: AST-01@family, AST-11@family, FIN-06@billing, INS-01@capital-4, NOT-01@family, SUB-07@billing, VAL-01@capital-1, VAL-04@capital-1, VAL-05@billing
+- [billing] Залежить від: AST-01@family, AST-11@family, FIN-06@billing, INS-01@capital-4, NOT-01@family, SUB-07@billing, VAL-01@capital-4, VAL-04@capital-1, VAL-05@billing
 - Дизайн: S-116, S-147, S-149
 - [лише capital-1] Спільні правила: П-4, П-6, П-10, П-17, П-19
 - [лише capital-1] Сценарії: UC-RPT-01, UC-RPT-02, UC-RPT-03, UC-RPT-04, UC-RPT-05, UC-RPT-06, UC-RPT-07, UC-RPT-08, UC-RPT-09, UC-RPT-10, UC-RPT-11, UC-RPT-12, UC-RPT-13

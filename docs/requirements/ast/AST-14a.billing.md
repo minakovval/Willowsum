@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: AST-14a@capital-2
-- Залежить від: AST-05@billing, AST-14@capital-2, VAL-01@capital-1, VAL-03@billing, VAL-06@capital-2, VAL-10@capital-1, WGT-00@billing, WGT-01@billing
+- Залежить від: AST-05@billing, AST-14@capital-2, VAL-01@capital-4, VAL-03@billing, VAL-06@capital-2, VAL-10@capital-1, WGT-00@billing, WGT-01@billing
 - Дизайн: S-075
 - Спільні правила: П-5, П-6, П-10, П-21, CHT-00, GRID-00, NFR-01
 - Сценарії: UC-AST-07, UC-AST-42, UC-AST-44

@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: VAL-09@capital-1
-- Залежить від: AST-01@family, AST-11@family, VAL-01@capital-1, VAL-02@capital-1, VAL-03@billing, VAL-04@capital-1, VAL-07@family, VAL-08@capital-1, WGT-00@billing
+- Залежить від: AST-01@family, AST-11@family, VAL-01@capital-4, VAL-02@capital-1, VAL-03@billing, VAL-04@capital-1, VAL-07@family, VAL-08@capital-1, WGT-00@billing
 - Дизайн: S-040, S-041
 - Спільні правила: П-5, П-6, П-10, П-14, NFR-01
 - Сценарії: UC-VAL-25, UC-VAL-29, UC-VAL-30, UC-VAL-31, UC-VAL-32, UC-VAL-33

@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: FLW-14@capital-1
-- Залежить від: DAT-05@family, UX-01@billing, UX-03@family, UX-08@billing, VAL-01@capital-1, VAL-04@capital-1, VAL-08@capital-1, VAL-09@billing, VAL-11@capital-2, WGT-00@billing, WGT-01@billing
+- Залежить від: AST-14a@billing, DAT-05@family, UX-01@billing, UX-03@family, UX-08@billing, VAL-01@capital-4, VAL-04@capital-1, VAL-08@capital-1, VAL-09@billing, VAL-11@capital-2, WGT-00@billing, WGT-01@billing
 - Дизайн: S-040, S-041, S-042, S-043
 - Спільні правила: П-4, П-5, П-6, П-13, П-21, П-22, CHT-01, GRID-01, SCR-02
 - Сценарії: UC-ACC-33, UC-ACC-34, UC-AST-42, UC-AST-44, UC-BUD-14, UC-BUD-15, UC-BUD-16, UC-BUD-65, UC-DAT-20, UC-DAT-21, UC-FCS-01, UC-FCS-02, UC-FCS-04, UC-FCS-05, UC-FCS-06, UC-FCS-07, UC-FIN-07, UC-FIN-71, UC-INS-09, UC-INV-06, UC-INV-08, UC-LEG-08, UC-RPT-02, UC-UX-08, UC-UX-13, UC-UX-14, UC-UX-15, UC-UX-33, UC-UX-34, UC-UX-35, UC-UX-36, UC-VAL-05, UC-VAL-07, UC-VAL-14, UC-VAL-17, UC-VAL-19, UC-VAL-25, UC-VAL-26, UC-VAL-27, UC-VAL-28, UC-VAL-29, UC-VAL-30, UC-VAL-31, UC-VAL-33, UC-VAL-37, UC-WGT-01, UC-WGT-02, UC-WGT-03, UC-WGT-04, UC-WGT-06, UC-WGT-07, UC-WGT-08, UC-WGT-09, UC-WGT-10, UC-WGT-11, UC-WGT-12, UC-WGT-13, UC-WGT-14, UC-WGT-15, UC-WGT-16, UC-WGT-17, UC-WGT-19, UC-WGT-20, UC-WGT-21, UC-WGT-22, UC-WGT-23, UC-WGT-24

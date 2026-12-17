@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: AST-02@capital-1
-- Залежить від: AST-01@family, AST-03@capital-1, AST-16@capital-2, SUB-07@billing, VAL-01@capital-1, VAL-02@capital-1, VAL-07@family
+- Залежить від: AST-01@family, AST-03@capital-1, AST-16@capital-2, SUB-07@billing, VAL-01@capital-4, VAL-02@capital-1, VAL-07@family
 - Дизайн: S-070, S-072, S-075
 - Спільні правила: П-5, П-6, П-10, П-21, NFR-01
 - Сценарії: UC-AST-01, UC-AST-02, UC-AST-03

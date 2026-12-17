@@ -24,7 +24,7 @@
 - [лише capital-1] Розширює: —
 - [лише capital-1] Залежить від: NOT-01@family, VAL-01@capital-1, VAL-02@capital-1
 - [billing] Розширює: VAL-03@capital-1
-- [billing] Залежить від: NOT-01@family, VAL-01@capital-1, VAL-02@capital-1, VAL-06@capital-2
+- [billing] Залежить від: NOT-01@family, VAL-01@capital-4, VAL-02@capital-1, VAL-06@capital-2
 - Дизайн: S-076
 - Спільні правила: П-5, П-6, П-10, NFR-01
 - [лише capital-1] Сценарії: UC-VAL-08, UC-VAL-09

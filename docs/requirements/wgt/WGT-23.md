@@ -24,7 +24,7 @@
 - [лише capital-2] Розширює: —
 - [лише capital-2] Залежить від: AST-01@family, VAL-01@capital-1, WGT-00@family, WGT-01@family
 - [billing] Розширює: WGT-23@capital-2
-- [billing] Залежить від: AST-01@family, VAL-01@capital-1, WGT-00@billing, WGT-01@billing
+- [billing] Залежить від: AST-01@family, VAL-01@capital-4, WGT-00@billing, WGT-01@billing
 - Дизайн: S-040
 - [лише capital-2] Спільні правила: П-5, П-6, П-13, П-16, П-17, CHT-00, CMP-39, CMP-54, GRID-01
 - [billing] Спільні правила: П-5, П-6, П-13, П-16, П-17, П-21, CHT-00, CMP-39, CMP-54, GRID-01

@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: WGT-23@capital-2
-- Залежить від: AST-01@family, VAL-01@capital-1, WGT-00@billing, WGT-01@billing
+- Залежить від: AST-01@family, VAL-01@capital-4, WGT-00@billing, WGT-01@billing
 - Дизайн: S-040
 - Спільні правила: П-5, П-6, П-13, П-16, П-17, П-21, CHT-00, CMP-39, CMP-54, GRID-01
 - Сценарії: UC-WGT-22

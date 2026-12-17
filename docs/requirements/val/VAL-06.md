@@ -24,7 +24,7 @@
 - [лише capital-2] Розширює: —
 - [лише capital-2] Залежить від: LEG-01@family, SUB-01@family, SUB-07@family, VAL-01@capital-1, VAL-02@capital-1, VAL-05@capital-1
 - [mobile-apps] Розширює: VAL-06@capital-2
-- [mobile-apps] Залежить від: LEG-01@family, SUB-01@mobile-apps, SUB-07@billing, VAL-01@capital-1, VAL-02@capital-1, VAL-05@billing
+- [mobile-apps] Залежить від: LEG-01@family, SUB-01@mobile-apps, SUB-07@billing, VAL-01@capital-4, VAL-02@capital-1, VAL-05@billing
 - Дизайн: S-076
 - Спільні правила: П-5, П-6, П-10, П-21, ARC-01, NFR-01
 - Сценарії: UC-VAL-21, UC-VAL-22
