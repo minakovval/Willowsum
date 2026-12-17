@@ -30,6 +30,7 @@ const ROLES = {
   review: { column: "review", label: "рецензія" },
   security: { column: "review", label: "безпека" },
   confirm: { column: "review", label: "підтвердження" },
+  sync: { column: "author", label: "синхронізація" },
 };
 
 const FIELDS = [
@@ -168,7 +169,7 @@ export function modelNote(byModel) {
 
 /** «ролі: a 3,1 / r 1,2 / c 0,8 млн cache read» — cache read per ledger role (a, f, r, s, c); roles with none stay out. */
 export function roleNote(byRole) {
-  const order = ["a", "f", "r", "s", "c"];
+  const order = ["a", "f", "r", "s", "c", "y"];
   const list = order.filter((r) => byRole.get(r) > 0).map((r) => `${r} ${oneDecimal(byRole.get(r) / 1e6)}`);
   return list.length ? `ролі: ${list.join(" / ")} млн` : "";
 }
@@ -520,7 +521,7 @@ export function leadCacheRead(text, path, start, end) {
 }
 
 /** Ledger roles (one letter) → the `--run` role; the model code of the note stays as the lead wrote it (S, O, F). */
-const LEDGER_ROLES = { a: "author", r: "review", s: "security", f: "fix", c: "confirm" };
+const LEDGER_ROLES = { a: "author", r: "review", s: "security", f: "fix", c: "confirm", y: "sync" };
 
 /** Reasons of a second round (optional 5th ledger column; owner, 2026-11-28, token review, proposal 2): the note gets `r2: <reason>`. */
 export const ROUND_REASONS = ["тест", "правило", "безпека", "інше"];
@@ -642,7 +643,8 @@ export function batchRows(body, ledger, { tasksDir, prs, types = {}, defaultType
       throw new UsageError(`${pr}: CI = 0 for a «${type}» PR (${ci.runs} runs): check the branch`);
     }
     if (ci.unfinished > 0) out.warnings.push(`${pr}: ${ci.unfinished} of ${ci.runs} CI runs are not completed yet`);
-    // Rounds (owner, 2026-11-28): a second round exists when the ledger has an `f` or `c` row, not by the number of `r` rows.
+    // Rounds (owner, 2026-11-28): a second round exists when the ledger has an `f` or `c` row, not by the number of `r` rows;
+    // АН-5: a sync (`y`) is not a round.
     const second = entries.some((e) => e.role === "f" || e.role === "c");
     const reason = second ? entries.find((e) => e.reason)?.reason : undefined;
     const codes = [[...new Set(entries.map((e) => `${e.role}:${e.model}`))].join(" "), reason ? `r2: ${reason}` : ""]
@@ -983,6 +985,7 @@ export function main(argv, io) {
       };
       const [start, end] = sessions.length ? [snap(opts.start), snap(opts.end)] : [];
       let ledger = [];
+      const unbound = [];
       if (subagents) {
         const since = opts.since ?? start?.at.toISOString();
         const until = opts.until ?? end?.at.toISOString();
@@ -999,7 +1002,7 @@ export function main(argv, io) {
           const recent = inWindow(a);
           let pr = a.pr ?? a.branch;
           if (!pr) {
-            if (recent) io.stderr(`warning: agent ${a.agentId} «${a.description}»: no PR in its label, description or brief — not counted (name it in --ledger)`);
+            if (recent) unbound.push(a); // АН-5: an error after the --ledger lines are read, not a warning
             continue;
           }
           if (recent && !a.finished) io.stderr(`warning: agent ${a.agentId} «${a.description}» (${pr}) has not finished`);
@@ -1015,6 +1018,10 @@ export function main(argv, io) {
           if (i >= 0) ledger[i] = entry;
           else ledger.push(entry);
         }
+      }
+      const lost = unbound.filter((a) => !ledger.some((l) => l.agentId === a.agentId));
+      if (lost.length) {
+        throw new UsageError(`${lost.map((a) => `agent ${a.agentId} «${a.description}»`).join("; ")}: the brief has no «PR: #N» (an author before the PR: «Гілка: <назва>») — add the lines to the brief, or name the agent in --ledger`);
       }
       // Meta entries: one listing of the latest PRs first (an author's brief names only its branch), then a lookup per
       // branch for the agents of the window only; a branch without a PR is a warning there, not an error.

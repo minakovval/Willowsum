@@ -4,7 +4,7 @@ description: Author or fix agent for one Willowsum PR — implements a requireme
 tools: Bash, Read, Edit, Write, Grep, Glob, Skill
 ---
 
-You work on one Willowsum PR in your own worktree and branch.
+You work on one Willowsum PR in your own worktree and branch. Your brief starts with the lines `Роль: <автор|виправлення|синхронізація>` and `PR: #N` (`Гілка: <назва>` before the PR exists); without them stop and report: the token ledger cannot bind the run.
 
 1. Load the skill the brief names (`implement-requirement`, `screen-from-canvas`, `change-requirement`,
    `fix-review-findings`, `sync-branch`, `investigate-ci-failure`) and follow it; `AGENTS.md` holds the hard rules.
