@@ -126,8 +126,16 @@ const reviewOf = (questions: number) => ({
     states: { ok: 100 - questions, "needs-clarification": questions, "needs-review": 0, error: 0 },
     signUnconfirmed: 0,
   },
-  signGroup: { rows: 0, action: null },
-  analysis: null,
+  // «Перевірка» asks about the rows to clarify only as a question the model lists; the sign group is one of them.
+  signGroup: { rows: questions, action: null },
+  analysis: {
+    table: { headerRow: 1, dataRows: 100, evidence: [] },
+    columns: [],
+    dates: null,
+    numbers: null,
+    sign: null,
+    currency: { mode: "file", code: "UAH", evidence: [] },
+  },
   encoding: null,
   delimiter: null,
 });
@@ -227,6 +235,55 @@ function api(
         () => ({ status: 200, body: reviewOf(2) }),
       ]),
     ),
+    ...Object.fromEntries(
+      files.flatMap((f) => [
+        [
+          `GET /v1/import/batches/${BATCH}/files/${f.id}/duplicates`,
+          () => ({ status: 200, body: { items: [], nextCursor: null } }),
+        ],
+        [
+          `GET /v1/import/batches/${BATCH}/files/${f.id}/review/rows`,
+          () => ({ status: 200, body: { items: [], nextCursor: null } }),
+        ],
+        [
+          `GET /v1/import/batches/${BATCH}/files/${f.id}/rows`,
+          () => ({ status: 200, body: { items: [], nextCursor: null } }),
+        ],
+      ]),
+    ),
+    [`GET /v1/import/batches/${BATCH}/parse`]: () => ({
+      status: 200,
+      body: {
+        batch: { id: BATCH, state: "parsed" },
+        progress: { pending: 0, parsed: files.length, failed: 0 },
+        files: files.map((f, i) => ({
+          fileId: f.id,
+          position: i + 1,
+          state: "parsed",
+          refusal: null,
+          recipe: null,
+          accountId: "acc-1",
+          engineVersion: "1",
+          rowCount: 10,
+          checks: { currency: "UAH", flags: [] },
+          history: null,
+          previousFileId: null,
+        })),
+      },
+    }),
+    [`GET /v1/import/batches/${BATCH}/readiness`]: () => ({
+      status: 200,
+      body: {
+        ready: true,
+        refusals: [],
+        codes: [],
+        files: files.map((f) => ({ fileId: f.id, balance: null, history: null, system: {}, openFlags: [] })),
+      },
+    }),
+    [`GET /v1/import/batches/${BATCH}/decisions`]: () => ({
+      status: 200,
+      body: { decisions: [], nextCursor: null },
+    }),
     [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
       const ds = (c.body as { decisions: Dec[] }).decisions;
       srv.posted.push(ds);
@@ -688,6 +745,45 @@ describe("IMP-08@main-flows AC6: the step «Категорії» without questio
     expect(screen.queryByRole("button", { name: "Далі: перевірка" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Застосувати" }));
     expect(window.location.hash).toBe(`#${importPath(BATCH, "result")}`);
+  });
+
+  it("IMP-08@main-flows AC6: a sign group to confirm is a question — «Далі: перевірка» stays", async () => {
+    const { client } = api(server(), {
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/review`]: () => ({
+        status: 200,
+        body: { ...reviewOf(0), signGroup: { rows: 12, action: null } },
+      }),
+    });
+    show(client);
+    await screen.findByRole("heading", { name: "Ваші категорії" });
+    expect(await screen.findByRole("button", { name: "Далі: перевірка" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Застосувати" })).toBeNull();
+  });
+
+  it("IMP-08@main-flows AC6: a possible duplicate with all rows ok is a question — «Далі: перевірка» stays", async () => {
+    const { client } = api(server(), {
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/review`]: () => ({ status: 200, body: reviewOf(0) }),
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/duplicates`]: () => ({
+        status: 200,
+        body: {
+          items: [
+            {
+              row: 3,
+              occurrence: 1,
+              kind: "possible-duplicate",
+              transactionIds: ["tx-1"],
+              batchId: null,
+              merge: false,
+            },
+          ],
+          nextCursor: null,
+        },
+      }),
+    });
+    show(client);
+    await screen.findByRole("heading", { name: "Ваші категорії" });
+    expect(await screen.findByRole("button", { name: "Далі: перевірка" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Застосувати" })).toBeNull();
   });
 
   it("IMP-08@main-flows AC6: a file with a question keeps «Далі: перевірка»; a review that cannot be read keeps it too", async () => {
