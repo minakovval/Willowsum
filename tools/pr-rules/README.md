@@ -21,3 +21,10 @@
 
 Перевірку зроблено обов'язковою для `main` (шоста; власник у налаштуваннях GitHub, 2026-12-13):
 [browser-task-11](../../docs/ops/browser-tasks/11-merge-gate-required-check.md).
+
+## Довідник напрямів (АН-1, АН-15)
+
+`lib/directions.mjs` читає єдиний довідник «тека → напрям → група» — `docs/process/directions.json` — для pr-rules, token-report і
+дашборда: `directionOfPath` (найдовший збіг шляху), `groupOf`, `columnOf`, `unmappedFolders` (правило 7: тека без напряму — помилка
+тесту `test/an01-directions.test.mjs`) і `mainDirection` (правила 3, 4, 6: супровідні файли, найбільше рядків без тестів і
+згенерованих, поріг 60 %, інакше рядок автора). Списків тек чи категорій в інших інструментах немає. Нова тека — рядок у JSON.

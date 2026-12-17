@@ -9,7 +9,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { limitWeeks, tokenShares } from "../dashboard-b.mjs";
 import { main } from "../lib.mjs";
-import { addToBodyTable, cleanRecord, cloudSessionRecord, defectPrs, keepCategory, localSessionRecords, parseCategoryOverrides, recordsInText, withCategory } from "../owner.mjs";
+import { addToBodyTable, categoryCell, cleanRecord, cloudSessionRecord, defectPrs, keepCategory, localSessionRecords, parseCategoryCell, parseCategoryOverrides, recordsInText, withCategory } from "../owner.mjs";
 import { renderView } from "../records.mjs";
 import { classifySteps, percents, readSteps, splitSession, stepKinds } from "../steps.mjs";
 import { OPUS } from "./ids.mjs";
@@ -222,6 +222,13 @@ describe("step split: the record, #180 and the override", () => {
     const kept = JSON.parse(fs.readFileSync(j, "utf8"));
     assert.deepEqual([kept.split, kept.manual], [{ Розробка: 70, Процеси: 30 }, true]);
     assert.equal(fs.readFileSync(j, "utf8").trim().split("\n").length, 1);
+  });
+  it("АН-1: a direction's name with «,» or «:» survives the #180 cell and the --category split", () => {
+    const INFRA = "Інфраструктура, деплой, версії";
+    const SEC = "Безпека: сканери й модель загроз";
+    const split = { [INFRA]: 60, [SEC]: 40 };
+    assert.deepEqual(parseCategoryCell(categoryCell({ split, manual: true })), { category: INFRA, split, manual: true });
+    assert.deepEqual(parseCategoryOverrides(`${SID}=${INFRA}:60+${SEC}:40,s2=дефект`), { [SID]: { split }, s2: "дефект" });
   });
   it("a split that is malformed is refused", () => {
     for (const bad of ["a=Вимоги:60+Розробка:30", "a=Вимоги:60+Вимоги:40", "a=Вимоги:x+Розробка:100", "a=Хакнуто:100"]) assert.throws(() => parseCategoryOverrides(bad), /split|must be one of|--category/, bad);
