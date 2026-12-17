@@ -20,7 +20,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: AST-01@family, DOC-02@capital-4, VAL-04@capital-1
+- Залежить від: AST-01@family, VAL-04@capital-1
 - Дизайн: S-076, S-077
 - Спільні правила: П-5, П-6, П-10, NFR-01
 - Сценарії: UC-VAL-01, UC-VAL-02, UC-VAL-03, UC-VAL-04, UC-VAL-05

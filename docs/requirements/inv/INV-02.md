@@ -22,7 +22,7 @@
 
 **Зв'язки**
 - [лише accounts] Розширює: —
-- [лише accounts] Залежить від: ADM-05@cloud, FIN-11@aggregators, VAL-04@poc, VAL-05@accounts
+- [лише accounts] Залежить від: ADM-05@cloud, VAL-04@poc, VAL-05@accounts
 - [лише accounts] Дизайн: S-041, S-291
 - [лише accounts] Спільні правила: П-8, П-10, П-22, П-23, ARC-05, NFR-17
 - [лише accounts] Сценарії: UC-INV-06

@@ -36,7 +36,7 @@
 - [лише main-flows] Сценарії: UC-ACC-01, UC-ACC-09
 - [лише main-flows] Модуль: identity, household
 - [лише accounts] Розширює: FLW-01@main-flows
-- [лише accounts] Залежить від: ACC-01@accounts, ACC-06@accounts, ACC-08@accounts, BUD-02@poc, FIN-02@family
+- [лише accounts] Залежить від: ACC-01@accounts, ACC-06@accounts, ACC-08@accounts, BUD-02@poc
 - [лише poc, лише accounts] Дизайн: S-001, S-002, S-003, S-121
 - [лише poc, лише accounts] Спільні правила: П-15, П-24, П-25, П-26, GRID-06, SCR-02
 - [лише poc, лише accounts] Сценарії: UC-ACC-01, UC-ACC-09

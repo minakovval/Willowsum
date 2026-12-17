@@ -22,7 +22,7 @@
 
 **Зв'язки**
 - [лише family] Розширює: —
-- [лише family] Залежить від: CMP-54@capital-1, GRID-00@poc
+- [лише family] Залежить від: CMP-54@family, GRID-00@poc
 - [billing] Розширює: GRID-01@family
 - [billing] Залежить від: CMP-54@billing, GRID-00@web-mobile
 - Дизайн: S-040, S-041

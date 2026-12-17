@@ -7,7 +7,7 @@
 - Розширює: —
 - Залежить від: BUD-01@budget, BUD-08@budget, BUD-13@import, BUD-14@budget, FIN-03@accounts
 - Дизайн: S-147, S-148
-- Спільні правила: П-6, П-10, П-21, CHT-00, CHT-01, CHT-03, DS-01, NFR-01
+- Спільні правила: П-6, П-10, П-21, CHT-00, CHT-01, DS-01, NFR-01
 - Сценарії: UC-BUD-106, UC-BUD-107, UC-BUD-108, UC-BUD-109
 - Модуль: reports
 - Перевіряється: —

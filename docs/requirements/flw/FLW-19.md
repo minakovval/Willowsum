@@ -46,7 +46,7 @@
 - [лише poc] Модуль: transactions, categorization, transfer-matching, ledger
 - [лише import] Модуль: transactions, categorization, transfer-matching, ledger, receipts
 - [лише family] Розширює: FLW-19@import
-- [лише family] Залежить від: ACC-09@family, ACC-10@family, AST-11@family, AST-12@capital-2, BUD-01@family, BUD-12@family, BUD-13@family, BUD-15@family, DAT-01@family, DAT-03@family, FIN-01@family, FIN-03@family, FIN-04@family, IMP-03@family
+- [лише family] Залежить від: ACC-09@family, ACC-10@family, AST-11@family, BUD-01@family, BUD-12@family, BUD-13@family, BUD-15@family, DAT-01@family, DAT-03@family, FIN-01@family, FIN-03@family, FIN-04@family, IMP-03@family
 - [beta] Розширює: FLW-19@family
 - [beta] Залежить від: ACC-09@family, ACC-10@family, AST-11@family, AST-12@capital-2, BUD-01@family, BUD-12@family, BUD-13@family, BUD-15@family, DAT-01@family, DAT-03@family, FIN-01@family, FIN-03@family, FIN-04@capital-1, FIN-13@family, IMP-03@family
 - [family] Дизайн: S-046, S-047, S-048, S-049, S-058, S-059, S-285, S-286

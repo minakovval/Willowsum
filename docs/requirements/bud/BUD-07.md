@@ -42,7 +42,7 @@
 - [лише budget] Розширює: BUD-07@poc
 - [лише budget] Залежить від: BUD-01@budget, FIN-01@accounts, FIN-03@accounts
 - [лише family] Розширює: BUD-07@budget
-- [лише family] Залежить від: AST-11@family, BUD-01@family, FIN-01@family, FIN-03@family, INS-01@capital-4, NOT-01@family
+- [лише family] Залежить від: AST-11@family, BUD-01@family, FIN-01@family, FIN-03@family, NOT-01@family
 - [billing] Розширює: BUD-07@family
 - [billing] Залежить від: AST-11@family, BUD-01@family, FIN-01@billing, FIN-03@billing, INS-01@capital-4, NOT-01@family, SUB-07@billing
 - Дизайн: S-121, S-141

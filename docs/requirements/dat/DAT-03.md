@@ -32,7 +32,7 @@
 - [лише poc] Сценарії: UC-DAT-10, UC-DAT-13
 - [лише poc] Модуль: bulk-actions, transactions
 - [лише family] Розширює: DAT-03@poc
-- [лише family] Залежить від: AST-01@family, AST-12@capital-2, CMP-73@poc, DAT-01@family, VAL-07@family
+- [лише family] Залежить від: AST-01@family, CMP-73@poc, DAT-01@family, VAL-07@family
 - [billing] Розширює: DAT-03@family
 - [billing] Залежить від: AST-01@family, AST-10@capital-1, AST-12@capital-2, CMP-73@web-mobile, DAT-01@family, SUB-07@billing, VAL-07@family
 - [family] Дизайн: S-036, S-046, S-070

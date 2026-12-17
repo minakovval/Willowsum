@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: AST-14@capital-2, VAL-01@capital-1, VAL-03@capital-1, WGT-00@capital-1, WGT-01@capital-1
+- Залежить від: AST-14@capital-2, VAL-01@capital-1, VAL-03@capital-1, WGT-00@family, WGT-01@family
 - Дизайн: S-075
 - Спільні правила: П-5, П-6, П-10, CHT-00, GRID-00, NFR-01
 - Сценарії: UC-AST-07, UC-AST-42, UC-AST-44

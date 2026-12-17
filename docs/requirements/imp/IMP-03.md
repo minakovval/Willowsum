@@ -40,7 +40,7 @@
 - [лише import] Розширює: IMP-03@main-flows
 - [лише import] Залежить від: FIN-03@accounts, GRID-02@accounts, IMP-01@import, IMP-02@import
 - [family] Розширює: IMP-03@import
-- [family] Залежить від: FIN-03@family, FIN-04@family, FIN-05@capital-3, IMP-01@import, IMP-02@family
+- [family] Залежить від: FIN-03@family, FIN-04@family, IMP-01@import, IMP-02@family
 - [import] Дизайн: S-059, S-286
 - [лише main-flows] Дизайн: Review, Result
 - [лише import] Спільні правила: П-10, П-17, П-24, П-25, П-26, CMP-32, CMP-64

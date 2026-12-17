@@ -22,7 +22,7 @@
 
 **Зв'язки**
 - [лише family] Розширює: —
-- [лише family] Залежить від: ACC-03@family, ACC-08@family, ACC-09@family, ACC-10@family, ACC-11@family, NOT-01@family, UX-01@beta
+- [лише family] Залежить від: ACC-03@family, ACC-08@family, ACC-09@family, ACC-10@family, ACC-11@family, NOT-01@family
 - [mobile-apps] Розширює: FLW-03@family
 - [mobile-apps] Залежить від: ACC-03@mobile-apps, ACC-08@mobile-apps, ACC-09@mobile-apps, ACC-10@family, ACC-11@family, NOT-01@mobile-apps, SUB-07@billing, UX-01@billing
 - Дизайн: S-010, S-032, S-040, S-186, S-204, S-205

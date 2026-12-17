@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: JRN-06@budget
-- Залежить від: FLW-03@family, FLW-10@import, FLW-12@capital-2, FLW-17@family, FLW-34@family, FLW-38@family, FLW-41@accounts, FLW-43@family, FLW-49@family
+- Залежить від: FLW-03@family, FLW-10@import, FLW-17@family, FLW-34@family, FLW-38@family, FLW-41@accounts, FLW-43@family, FLW-49@family
 - Дизайн: S-001, S-016, S-073, S-089, S-107, S-121, S-125, S-129, S-135, S-157, S-158, S-165, S-168, S-175, S-176, S-177, S-178, S-179, S-197, S-198, S-204, S-205
 - Спільні правила: П-17, SCR-02
 - Сценарії: UC-ACC-50, UC-AST-04, UC-AST-32, UC-BUD-87, UC-BUD-89, UC-DAT-15, UC-IMP-12

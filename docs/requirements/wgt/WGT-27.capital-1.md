@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: VAL-04@capital-1, VAL-09@capital-1, WGT-00@capital-1, WGT-01@capital-1
+- Залежить від: VAL-04@capital-1, VAL-09@capital-1, WGT-00@family, WGT-01@family
 - Дизайн: S-040
 - Спільні правила: П-5, П-6, П-13, П-16, П-17, CHT-00, CHT-01, CHT-03, CMP-54, GRID-01
 - Сценарії: UC-WGT-21

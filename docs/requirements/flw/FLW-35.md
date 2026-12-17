@@ -38,7 +38,7 @@
 - [poc…accounts] Сценарії: UC-BUD-01, UC-BUD-02, UC-BUD-59, UC-BUD-63, UC-BUD-64, UC-BUD-65, UC-BUD-66, UC-BUD-67, UC-BUD-72, UC-FIN-34, UC-FIN-39, UC-IMP-12, UC-IMP-30, UC-IMP-31, UC-IMP-32, UC-IMP-33, UC-IMP-34, UC-IMP-35
 - [poc…accounts] Модуль: transactions, categorization, budget
 - [лише family] Розширює: FLW-35@accounts
-- [лише family] Залежить від: BUD-03@family, BUD-10@family, BUD-11@budget, BUD-12@family, BUD-13@family, FIN-03@family, NOT-01@family, UX-01@beta
+- [лише family] Залежить від: BUD-03@family, BUD-10@family, BUD-11@budget, BUD-12@family, BUD-13@family, FIN-03@family, NOT-01@family
 - [лише mobile-apps] Розширює: FLW-35@family
 - [лише mobile-apps] Залежить від: BUD-03@mobile-apps, BUD-10@mobile-apps, BUD-11@mobile-apps, BUD-12@mobile-apps, BUD-13@billing, FIN-03@billing, NOT-01@mobile-apps, PLT-01@mobile-apps, UX-01@billing
 - [web-2] Розширює: FLW-35@mobile-apps

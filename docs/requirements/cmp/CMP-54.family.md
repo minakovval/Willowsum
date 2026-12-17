@@ -1,11 +1,11 @@
-# CMP-54@capital-1 · Widget — Віджет
+# CMP-54@family · Widget — Віджет
 > Згенеровано з [CMP-54.md](CMP-54.md) командою `node tools/req-check/index.mjs --views`. Не редагувати: змінюйте джерело.
 
-**Реліз:** capital-1 · **Пріоритет:** M
+**Реліз:** family · **Пріоритет:** M
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: CMP-22@web-mobile, CMP-23@web-mobile, CMP-24@web-mobile, CMP-58@web-mobile, CMP-59@web-mobile
+- Залежить від: CMP-22@poc, CMP-23@poc, CMP-24@accounts, CMP-58@accounts, CMP-59@poc
 - Дизайн: —
 - Спільні правила: П-13, П-16, DS-06, DS-10, DS-14, DS-18
 - Сценарії: —

@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: BUD-03@budget
-- Залежить від: AST-11@family, BUD-01@family, BUD-02@family, BUD-05@family, BUD-07@family, BUD-18@family, FIN-01@family, FIN-03@family, INS-01@capital-4, UX-02@family
+- Залежить від: AST-11@family, BUD-01@family, BUD-02@family, BUD-05@family, BUD-07@family, BUD-18@family, FIN-01@family, FIN-03@family, UX-02@family
 - Дизайн: S-040, S-121
 - Спільні правила: П-10, П-17, П-18, DS-23, NFR-01
 - Сценарії: UC-BUD-14, UC-BUD-15, UC-BUD-16, UC-BUD-17

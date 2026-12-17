@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: FIN-11@billing
-- Залежить від: ADV-05@advisors, FIN-03@billing, NOT-01@mobile-apps, SUB-07@billing
+- Залежить від: FIN-03@billing, NOT-01@mobile-apps, SUB-07@billing
 - Дизайн: S-060, S-061, S-062
 - Спільні правила: П-8, П-10, П-12, П-21, П-22
 - Сценарії: UC-FIN-17, UC-FIN-18, UC-FIN-20, UC-FIN-21, UC-FIN-22, UC-FIN-23, UC-FIN-24, UC-FIN-19, UC-FIN-25

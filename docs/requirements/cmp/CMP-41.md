@@ -22,7 +22,7 @@
 
 **Зв'язки**
 - [лише capital-1] Розширює: —
-- [лише capital-1] Залежить від: CMP-44@capital-1, CMP-54@capital-1
+- [лише capital-1] Залежить від: CMP-44@capital-1, CMP-54@family
 - [billing] Розширює: CMP-41@capital-1
 - [billing] Залежить від: CMP-44@capital-1, CMP-54@billing
 - Дизайн: —

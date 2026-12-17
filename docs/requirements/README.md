@@ -319,7 +319,7 @@ requirement is kept in the README of that module.
 | UX | [ux/](ux/README.md) | Onboarding, complexity levels, navigation, home screen, hide amounts, personalisation | 9 | poc 1, family 4, beta 1, web-2 2, reports-2 1 |
 | PLT | [plt/](plt/README.md) | Widgets, quick actions and other platforms | 2 | mobile-apps 2 |
 | GRID | [grid/](grid/README.md) | Layout grid, navigation shell and page templates | 8 | poc 5, cloud 1, family 1, capital-1 1 |
-| WGT | [wgt/](wgt/README.md) | Home widgets: widget framework, registry, edit mode, one file per widget | 25 | capital-1 22, capital-2 2, capital-3 1 |
+| WGT | [wgt/](wgt/README.md) | Home widgets: widget framework, registry, edit mode, one file per widget | 25 | family 3, capital-1 19, capital-2 2, capital-3 1 |
 | CHT | [cht/](cht/README.md) | Charts: reusable chart components (time series, spending vs budget, composition) | 4 | poc 2, accounts 1, capital-1 1 |
 | L10N | [l10n/](l10n/README.md) | Localisation framework and translations | 2 | family 1, languages 1 |
 | LEG | [leg/](leg/README.md) | Legal documents, consent and in-app privacy settings | 1 | family 1 |
@@ -330,7 +330,7 @@ requirement is kept in the README of that module.
 | ADV | [adv/](adv/README.md) | Financial adviser workspace (B2B) | 7 | advisors 7 |
 | NFR | [nfr/](nfr/README.md) | Non-functional requirements: security, compliance, availability, performance, DoD | 19 | poc 15, cloud 2, accounts 1, mobile-apps 1 |
 | DS | [ds/](ds/README.md) | Design system foundations: principles, brand, tokens, charts, status dictionary | 24 | poc 16, accounts 1, ui-base 1, ds 1, family 1, web-mobile 1, capital-1 2, beta 1 |
-| CMP | [cmp/](cmp/README.md) | UI components (one requirement per component) | 78 | poc 40, accounts 4, import 1, ui-base 4, family 3, web-mobile 1, capital-1 18, capital-2 1, capital-3 3, beta 2, billing 1 |
+| CMP | [cmp/](cmp/README.md) | UI components (one requirement per component) | 78 | poc 40, accounts 4, import 1, ui-base 4, family 4, web-mobile 1, capital-1 17, capital-2 1, capital-3 3, beta 2, billing 1 |
 | FLW | [flw/](flw/README.md) | End-to-end user flows | 58 | poc 11, accounts 1, import 2, budget 2, family 4, capital-1 6, capital-2 2, capital-3 1, capital-4 2, capital-5 1, beta 3, billing 4, vault 8, mobile-apps 1, vault-2 1, ai 1, capital-6 1, advisors 3, planning 2, doc-ai 1, open-api 1 |
 | JRN | [jrn/](jrn/README.md) | User journeys | 9 | poc 2, capital-4 1, beta 1, vault 1, mobile-apps 1, advisors 1, n/a 2 |
 | SCR | [scr/](scr/README.md) | Screen inventory and screen rules | 2 | n/a 2 |

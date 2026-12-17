@@ -33,7 +33,7 @@
 - [лише accounts] Розширює: FLW-41@poc
 - [лише accounts] Залежить від: BUD-01@main-flows, BUD-13@poc, BUD-14@main-flows, FIN-03@accounts
 - [лише capital-1] Розширює: FLW-41@accounts
-- [лише capital-1] Залежить від: AST-12@capital-2, BUD-01@family, BUD-13@family, BUD-14@family, FIN-03@family
+- [лише capital-1] Залежить від: BUD-01@family, BUD-13@family, BUD-14@family, FIN-03@family
 - [web-2] Розширює: FLW-41@capital-1
 - [web-2] Залежить від: AST-12@capital-2, BUD-01@family, BUD-13@billing, BUD-14@mobile-apps, FIN-03@billing
 - [accounts] Дизайн: S-047, S-069, S-197, S-198

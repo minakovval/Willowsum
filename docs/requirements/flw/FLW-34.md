@@ -33,7 +33,7 @@
 - [poc…budget] Спільні правила: П-1, П-3, П-17, П-24, П-25, П-26, SCR-02
 - [poc…budget] Сценарії: UC-BUD-05, UC-BUD-07, UC-BUD-08, UC-BUD-10, UC-BUD-112, UC-BUD-114, UC-BUD-55, UC-FIN-01, UC-FIN-03
 - [лише family] Розширює: FLW-34@budget
-- [лише family] Залежить від: BUD-01@family, BUD-02@family, BUD-03@family, BUD-12@family, BUD-16@family, FIN-01@family, IMP-08@family, IMP-13@import, UX-01@beta
+- [лише family] Залежить від: BUD-01@family, BUD-02@family, BUD-03@family, BUD-12@family, BUD-16@family, FIN-01@family, IMP-08@family, IMP-13@import
 - [billing] Розширює: FLW-34@family
 - [billing] Залежить від: BUD-01@family, BUD-02@billing, BUD-03@family, BUD-12@family, BUD-16@billing, FIN-01@billing, IMP-08@family, IMP-13@import, SUB-07@billing, UX-01@billing
 - [family] Дизайн: S-040, S-051, S-052, S-121, S-122, S-123, S-124, S-170, S-196, S-287

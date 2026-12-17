@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: FIN-01@accounts, FIN-11@billing, FIN-12@accounts
+- Залежить від: FIN-01@accounts, FIN-12@accounts
 - Дизайн: S-064
 - Спільні правила: П-17, П-22
 - Сценарії: UC-FIN-81, UC-FIN-82, UC-FIN-83, UC-FIN-84

@@ -24,7 +24,7 @@
 - [лише capital-3] Розширює: —
 - [лише capital-3] Залежить від: FIN-05@capital-3, VAL-07@family
 - [mobile-apps] Розширює: FIN-16@capital-3
-- [mobile-apps] Залежить від: AI-03@doc-ai, DOC-01@mobile-apps, FIN-05@mobile-apps, VAL-07@family
+- [mobile-apps] Залежить від: DOC-01@mobile-apps, FIN-05@mobile-apps, VAL-07@family
 - Дизайн: S-106, S-107
 - Спільні правила: П-17, П-19
 - [лише capital-3] Сценарії: UC-FIN-88, UC-FIN-89, UC-FIN-90

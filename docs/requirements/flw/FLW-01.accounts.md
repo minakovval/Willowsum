@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: FLW-01@main-flows
-- Залежить від: ACC-01@accounts, ACC-06@accounts, ACC-08@accounts, BUD-02@poc, FIN-02@family
+- Залежить від: ACC-01@accounts, ACC-06@accounts, ACC-08@accounts, BUD-02@poc
 - Дизайн: S-001, S-002, S-003, S-121
 - Спільні правила: П-15, П-24, П-25, П-26, GRID-06, SCR-02
 - Сценарії: UC-ACC-01, UC-ACC-09

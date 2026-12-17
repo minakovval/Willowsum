@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: BUD-19@poc
-- Залежить від: AST-11@family, BUD-02@budget, FIN-01@accounts, FIN-03@accounts
+- Залежить від: BUD-02@budget, FIN-01@accounts, FIN-03@accounts
 - Дизайн: S-143, S-144, S-145, S-146
 - Спільні правила: П-10, П-17, П-18, NFR-01
 - Сценарії: UC-BUD-102, UC-BUD-103, UC-BUD-104, UC-BUD-105

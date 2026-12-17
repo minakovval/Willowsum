@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: IMP-01@main-flows
-- Залежить від: AST-11@family, FIN-01@accounts, FIN-03@accounts, FIN-05@capital-3
+- Залежить від: FIN-01@accounts, FIN-03@accounts
 - Дизайн: S-162, S-163, S-170
 - Спільні правила: П-8, П-10, П-21, NFR-01, NFR-12
 - Сценарії: UC-IMP-01, UC-IMP-02, UC-IMP-10, UC-IMP-17, UC-IMP-18, UC-IMP-21, UC-IMP-24, UC-IMP-03

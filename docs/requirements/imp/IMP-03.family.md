@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: IMP-03@import
-- Залежить від: FIN-03@family, FIN-04@family, FIN-05@capital-3, IMP-01@import, IMP-02@family
+- Залежить від: FIN-03@family, FIN-04@family, IMP-01@import, IMP-02@family
 - Дизайн: S-059, S-286
 - Спільні правила: П-10, П-17, CMP-32, CMP-64, GRID-00
 - Сценарії: UC-IMP-30, UC-IMP-31, UC-IMP-32, UC-IMP-33, UC-IMP-34, UC-IMP-35

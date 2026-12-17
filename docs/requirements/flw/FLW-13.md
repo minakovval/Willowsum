@@ -22,7 +22,7 @@
 
 **Зв'язки**
 - [лише capital-1] Розширює: —
-- [лише capital-1] Залежить від: AST-04@capital-1, AST-09@capital-2, DAT-03@family, VAL-11@capital-2
+- [лише capital-1] Залежить від: AST-04@capital-1, DAT-03@family
 - [capital-2] Розширює: FLW-13@capital-1
 - [capital-2] Залежить від: AST-04@capital-1, AST-09@capital-2, AST-10@capital-1, DAT-03@family, VAL-11@capital-2
 - Дизайн: S-036, S-070, S-091, S-092, S-093, S-094

@@ -23,7 +23,7 @@
 **Зв'язки**
 - [лише capital-2] Розширює: —
 - [mobile-apps] Розширює: VAL-11@capital-2
-- [лише capital-2] Залежить від: AST-09@capital-2, WGT-00@capital-1
+- [лише capital-2] Залежить від: AST-09@capital-2, WGT-00@family
 - [mobile-apps] Залежить від: AST-09@billing, WGT-00@billing
 - Дизайн: S-091, S-092
 - Спільні правила: П-5, П-6, П-10, NFR-01

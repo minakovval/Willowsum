@@ -20,7 +20,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: AST-01@family, AST-09@capital-2, DOC-01@billing-2, LEG-01@family, SUB-07@family
+- Залежить від: AST-01@family, AST-09@capital-2, LEG-01@family, SUB-07@family
 - Дизайн: S-117, S-282
 - Спільні правила: П-5, П-6, П-10, П-21, NFR-01
 - Сценарії: UC-AST-47, UC-AST-48, UC-AST-49

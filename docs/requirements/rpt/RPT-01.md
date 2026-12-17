@@ -22,7 +22,7 @@
 
 **Зв'язки**
 - [лише capital-1] Розширює: —
-- [лише capital-1] Залежить від: AST-01@family, AST-11@family, FIN-06@capital-3, INS-01@capital-4, NOT-01@family, VAL-01@capital-1, VAL-04@capital-1, VAL-05@capital-1
+- [лише capital-1] Залежить від: AST-01@family, AST-11@family, NOT-01@family, VAL-01@capital-1, VAL-04@capital-1, VAL-05@capital-1
 - [billing] Розширює: RPT-01@capital-1
 - [billing] Залежить від: AST-01@family, AST-11@family, FIN-06@billing, INS-01@capital-4, NOT-01@family, SUB-07@billing, VAL-01@capital-1, VAL-04@capital-1, VAL-05@billing
 - Дизайн: S-116, S-147, S-149

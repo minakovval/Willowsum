@@ -4,7 +4,7 @@
 **Реліз:** billing · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: WGT-00@capital-1
+- Розширює: WGT-00@family
 - Залежить від: ACC-09@family, ACC-10@family, DAT-05@family, SUB-01@family, SUB-07@billing, UX-02@family
 - Дизайн: S-040
 - Спільні правила: П-5, П-6, П-13, П-16, П-17, П-21, CHT-00, CMP-23, CMP-24, CMP-54, GRID-00, GRID-01

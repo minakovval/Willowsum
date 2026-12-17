@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: FLW-41@accounts
-- Залежить від: AST-12@capital-2, BUD-01@family, BUD-13@family, BUD-14@family, FIN-03@family
+- Залежить від: BUD-01@family, BUD-13@family, BUD-14@family, FIN-03@family
 - Дизайн: S-047, S-069, S-197, S-198
 - Спільні правила: П-10, П-12, SCR-02
 - Сценарії: UC-BUD-02, UC-BUD-64, UC-BUD-75, UC-BUD-76, UC-BUD-77, UC-BUD-78, UC-BUD-79, UC-BUD-81, UC-FIN-35, UC-FIN-36

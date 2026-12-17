@@ -38,7 +38,7 @@
 - [лише poc] Розширює: —
 - [лише poc] Залежить від: FIN-01@poc, FIN-04@poc
 - [лише accounts] Розширює: FIN-12@poc
-- [лише accounts] Залежить від: FIN-01@accounts, FIN-02@family, FIN-04@poc
+- [лише accounts] Залежить від: FIN-01@accounts, FIN-04@poc
 - [лише family] Розширює: FIN-12@accounts
 - [лише family] Залежить від: AST-11@family, FIN-01@family, FIN-02@family, FIN-04@family
 - [billing] Розширює: FIN-12@family

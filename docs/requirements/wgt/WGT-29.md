@@ -22,7 +22,7 @@
 
 **Зв'язки**
 - [лише capital-1] Розширює: —
-- [лише capital-1] Залежить від: WGT-00@capital-1, WGT-01@capital-1, WGT-14@capital-1
+- [лише capital-1] Залежить від: WGT-00@family, WGT-01@family, WGT-14@family
 - [billing] Розширює: WGT-29@capital-1
 - [billing] Залежить від: WGT-00@billing, WGT-01@billing, WGT-14@billing
 - Дизайн: S-040

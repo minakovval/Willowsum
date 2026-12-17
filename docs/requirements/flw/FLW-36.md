@@ -29,7 +29,7 @@
 - [лише budget] Спільні правила: П-2, П-17, П-18, П-24, П-25, П-26, SCR-02
 - [лише budget] Сценарії: UC-BUD-19, UC-BUD-20
 - [family] Розширює: FLW-36@budget
-- [family] Залежить від: BUD-03@family, BUD-04@family, BUD-05@family, BUD-06@family, UX-01@beta
+- [family] Залежить від: BUD-03@family, BUD-04@family, BUD-05@family, BUD-06@family
 - [family] Дизайн: S-040, S-138, S-142
 - [family] Спільні правила: П-2, П-17, П-18, SCR-02
 - [family] Сценарії: UC-BUD-19, UC-BUD-20, UC-BUD-22, UC-WGT-14

@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: CMP-26@web-mobile, CMP-47@web-mobile, CMP-48@web-mobile, CMP-54@capital-1, CMP-58@web-mobile
+- Залежить від: CMP-26@web-mobile, CMP-47@web-mobile, CMP-48@web-mobile, CMP-54@family, CMP-58@web-mobile
 - Дизайн: —
 - Спільні правила: П-13, П-16, DS-06, DS-10, DS-14, DS-18
 - Сценарії: —

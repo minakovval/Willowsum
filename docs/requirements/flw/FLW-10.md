@@ -44,7 +44,7 @@
 - [лише poc, лише accounts] Сценарії: UC-IMP-01, UC-IMP-10, UC-IMP-17, UC-IMP-21
 - [лише poc, лише accounts] Модуль: import-sessions, file-parsers, import-recipes, transactions
 - [лише import] Розширює: FLW-10@accounts
-- [лише import] Залежить від: AST-01@family, AST-11@family, DAT-04@import, FIN-01@accounts, FIN-05@capital-3, IMP-01@import, IMP-04@import, IMP-08@import, IMP-14@import, IMP-16@import, UX-09@accounts
+- [лише import] Залежить від: DAT-04@import, FIN-01@accounts, IMP-01@import, IMP-04@import, IMP-08@import, IMP-14@import, IMP-16@import, UX-09@accounts
 - [billing] Розширює: FLW-10@import
 - [billing] Залежить від: AST-01@family, AST-11@family, DAT-04@billing, FIN-01@billing, FIN-05@billing, IMP-01@import, IMP-04@family, IMP-08@family, IMP-14@family, IMP-16@import, SUB-07@billing, UX-09@billing
 - [import] Дизайн: S-025, S-046, S-162, S-163, S-164, S-165, S-166, S-167, S-168, S-169

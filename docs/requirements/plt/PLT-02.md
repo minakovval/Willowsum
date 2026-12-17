@@ -20,7 +20,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: ACC-03@mobile-apps, ACC-04@mobile-apps, ADV-04@advisors, BUD-03@mobile-apps, FIN-03@billing, PLT-01@mobile-apps, SUB-01@mobile-apps, SUB-07@billing, UX-02@mobile-apps, UX-04@billing
+- Залежить від: ACC-03@mobile-apps, ACC-04@mobile-apps, BUD-03@mobile-apps, FIN-03@billing, PLT-01@mobile-apps, SUB-01@mobile-apps, SUB-07@billing, UX-02@mobile-apps, UX-04@billing
 - Дизайн: —
 - Спільні правила: П-5, П-6, П-10, П-18, NFR-01, NFR-07, NFR-13
 - Сценарії: UC-PLT-05, UC-PLT-06, UC-PLT-07, UC-PLT-08

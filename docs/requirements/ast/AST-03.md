@@ -22,7 +22,7 @@
 
 **Зв'язки**
 - [лише capital-1] Розширює: —
-- [лише capital-1] Залежить від: AST-01@family, AST-07@capital-2, AST-09@capital-2, VAL-01@capital-1, VAL-07@family
+- [лише capital-1] Залежить від: AST-01@family, VAL-01@capital-1, VAL-07@family
 - [mobile-apps] Розширює: AST-03@capital-1
 - [mobile-apps] Залежить від: AST-01@mobile-apps, AST-07@capital-2, AST-09@billing, VAL-01@capital-1, VAL-07@family
 - Дизайн: S-034, S-072, S-073, S-074, S-081

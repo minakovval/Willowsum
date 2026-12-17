@@ -34,7 +34,7 @@
 - [лише billing] Розширює: FIN-11@aggregators
 - [лише billing] Залежить від: FIN-03@billing, NOT-01@family, SUB-07@billing
 - [mobile-apps] Розширює: FIN-11@billing
-- [mobile-apps] Залежить від: ADV-05@advisors, FIN-03@billing, NOT-01@mobile-apps, SUB-07@billing
+- [mobile-apps] Залежить від: FIN-03@billing, NOT-01@mobile-apps, SUB-07@billing
 - Дизайн: S-060, S-061, S-062
 - [лише family] Спільні правила: П-8, П-10, П-12, П-22, П-24, П-25, П-26
 - [лише family] Сценарії: UC-FIN-17, UC-FIN-18, UC-FIN-20, UC-FIN-21, UC-FIN-22, UC-FIN-23, UC-FIN-24

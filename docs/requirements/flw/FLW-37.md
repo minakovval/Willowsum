@@ -39,7 +39,7 @@
 - [лише budget] Сценарії: UC-BUD-118, UC-BUD-119, UC-BUD-24, UC-BUD-25, UC-BUD-27, UC-BUD-28, UC-BUD-29, UC-BUD-30
 - [poc…budget] Модуль: goals, budget
 - [лише family] Розширює: FLW-37@budget
-- [лише family] Залежить від: AST-01@family, BUD-03@family, BUD-04@family, BUD-05@family, NOT-01@family, UX-01@beta
+- [лише family] Залежить від: AST-01@family, BUD-03@family, BUD-04@family, BUD-05@family, NOT-01@family
 - [billing] Розширює: FLW-37@family
 - [billing] Залежить від: AST-01@family, BUD-03@family, BUD-04@billing, BUD-05@billing, NOT-01@family, SUB-07@billing, UX-01@billing
 - [family] Дизайн: S-136, S-137, S-138, S-139, S-140

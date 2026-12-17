@@ -26,7 +26,7 @@
 - [лише budget] Розширює: —
 - [лише budget] Залежить від: BUD-01@budget, BUD-02@budget, BUD-04@budget, BUD-07@budget, BUD-18@budget, FIN-01@accounts, FIN-03@accounts
 - [family] Розширює: FCS-01@budget
-- [family] Залежить від: AST-11@family, BUD-01@family, BUD-02@family, BUD-04@family, BUD-07@family, BUD-10@family, BUD-18@family, FIN-01@family, FIN-03@family, INS-01@capital-4
+- [family] Залежить від: AST-11@family, BUD-01@family, BUD-02@family, BUD-04@family, BUD-07@family, BUD-10@family, BUD-18@family, FIN-01@family, FIN-03@family
 - Дизайн: S-121
 - [лише budget] Спільні правила: П-1, П-2, П-3, П-10, П-14, П-17, П-24, П-26, ARC-01
 - [family] Спільні правила: П-1, П-2, П-3, П-10, П-14, П-17, П-21, ARC-01, NFR-01

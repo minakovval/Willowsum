@@ -24,7 +24,7 @@
 
 **Зв'язки**
 - [лише capital-1] Розширює: —
-- [лише capital-1] Залежить від: FIN-06@capital-3, INS-02@capital-4, RPT-01@capital-1
+- [лише capital-1] Залежить від: RPT-01@capital-1
 - [лише billing] Розширює: FLW-26@capital-1
 - [лише billing] Залежить від: FIN-06@billing, INS-02@capital-4, RPT-01@billing, SUB-07@billing
 - [capital-1…billing] Дизайн: S-147, S-149

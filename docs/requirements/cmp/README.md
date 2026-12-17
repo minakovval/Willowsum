@@ -78,7 +78,7 @@ Scope: UI components (one requirement per component). Source: tab 11 of the Will
 | [CMP-51](CMP-51.md) | Heatmap — Теплова карта | capital-1 | C |
 | [CMP-52](CMP-52.md) | AllocationBar — Смуга розподілу | capital-3 | M |
 | [CMP-53](CMP-53.md) | Card — Картка | poc (десктоп від 1280 px, світла тема); web-mobile (вузькі й середні ширини, сенсорні екрани, темна тема) | M |
-| [CMP-54](CMP-54.md) | Widget — Віджет | capital-1; billing (стан «вимкнено планом» із застосуванням лімітів плану) | M |
+| [CMP-54](CMP-54.md) | Widget — Віджет | family; billing (стан «вимкнено планом» із застосуванням лімітів плану) | M |
 | [CMP-55](CMP-55.md) | BudgetRow — Рядок бюджету | poc (десктоп від 1280 px, світла тема); web-mobile (вузькі й середні ширини, темна тема, режим «Приховати суми») | M |
 | [CMP-56](CMP-56.md) | ConnectionCard — Картка підключення | family (десктоп від 1280 px, світла тема); web-mobile (вузькі й середні ширини, режим «Приховати суми») | M |
 | [CMP-57](CMP-57.md) | PlanCard — Картка плану | billing | M |

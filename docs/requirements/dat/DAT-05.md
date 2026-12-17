@@ -34,7 +34,7 @@
 - [mobile-apps] Розширює: DAT-05@billing-2
 - [лише poc] Залежить від: —
 - [лише accounts] Залежить від: SUP-01@accounts
-- [лише family] Залежить від: ACC-10@family, SUP-01@accounts, UX-01@beta
+- [лише family] Залежить від: ACC-10@family, SUP-01@accounts
 - [billing-2] Залежить від: ACC-10@family, SUB-07@billing, SUP-01@billing, UX-01@billing
 - [poc…accounts] Дизайн: S-029
 - [family] Дизайн: S-028, S-029

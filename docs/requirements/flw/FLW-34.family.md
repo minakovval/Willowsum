@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: FLW-34@budget
-- Залежить від: BUD-01@family, BUD-02@family, BUD-03@family, BUD-12@family, BUD-16@family, FIN-01@family, IMP-08@family, IMP-13@import, UX-01@beta
+- Залежить від: BUD-01@family, BUD-02@family, BUD-03@family, BUD-12@family, BUD-16@family, FIN-01@family, IMP-08@family, IMP-13@import
 - Дизайн: S-040, S-051, S-052, S-121, S-122, S-123, S-124, S-170, S-196, S-287
 - Спільні правила: П-1, П-3, П-17, SCR-02
 - Сценарії: UC-BUD-05, UC-BUD-07, UC-BUD-08, UC-BUD-10, UC-BUD-112, UC-BUD-114, UC-BUD-55, UC-FIN-01, UC-FIN-03, UC-UX-04, UC-UX-06, UC-WGT-20

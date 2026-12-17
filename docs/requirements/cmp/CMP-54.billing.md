@@ -4,7 +4,7 @@
 **Реліз:** billing · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: CMP-54@capital-1
+- Розширює: CMP-54@family
 - Залежить від: CMP-22@web-mobile, CMP-23@billing, CMP-24@web-mobile, CMP-58@web-mobile, CMP-59@web-mobile
 - Дизайн: —
 - Спільні правила: П-13, П-16, DS-06, DS-10, DS-14, DS-18

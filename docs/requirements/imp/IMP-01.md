@@ -30,7 +30,7 @@
 - [лише poc] Сценарії: UC-IMP-01, UC-IMP-02, UC-IMP-10, UC-IMP-17, UC-IMP-18, UC-IMP-21, UC-IMP-24
 - [лише poc] Модуль: import-sessions, file-parsers, file-storage, transactions
 - [import] Розширює: IMP-01@main-flows
-- [import] Залежить від: AST-11@family, FIN-01@accounts, FIN-03@accounts, FIN-05@capital-3
+- [import] Залежить від: FIN-01@accounts, FIN-03@accounts
 - [import] Дизайн: S-162, S-163, S-170
 - [import] Спільні правила: П-8, П-10, П-21, NFR-01, NFR-12
 - [import] Сценарії: UC-IMP-01, UC-IMP-02, UC-IMP-10, UC-IMP-17, UC-IMP-18, UC-IMP-21, UC-IMP-24, UC-IMP-03

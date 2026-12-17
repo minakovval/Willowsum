@@ -29,7 +29,7 @@
 - [лише budget] Спільні правила: П-13, П-17, П-24, П-25, П-26, CHT-00, CHT-01, DS-01
 - [лише budget] Сценарії: UC-FCS-02, UC-FCS-07, UC-BUD-121
 - [family] Розширює: FCS-03@budget
-- [family] Залежить від: BUD-02@family, FCS-01@family, FCS-02@family, UX-02@family, WGT-14@capital-1
+- [family] Залежить від: BUD-02@family, FCS-01@family, FCS-02@family, UX-02@family, WGT-14@family
 - [family] Дизайн: S-040, S-121
 - [family] Спільні правила: П-13, П-16, П-17, CHT-00, CHT-01, DS-01
 - [family] Сценарії: UC-FCS-02, UC-FCS-07, UC-BUD-121, UC-FCS-06

@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: DAT-03@poc
-- Залежить від: AST-01@family, AST-12@capital-2, CMP-73@poc, DAT-01@family, VAL-07@family
+- Залежить від: AST-01@family, CMP-73@poc, DAT-01@family, VAL-07@family
 - Дизайн: S-036, S-046, S-070
 - Спільні правила: П-5, П-6, П-10, П-11
 - Сценарії: UC-DAT-09, UC-DAT-10, UC-DAT-11, UC-DAT-12, UC-DAT-13

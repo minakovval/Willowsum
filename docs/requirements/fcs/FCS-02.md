@@ -28,7 +28,7 @@
 - [лише budget] Дизайн: S-121
 - [лише budget] Спільні правила: П-13, П-15, П-17, П-24, П-25, П-26, DS-23
 - [family] Розширює: FCS-02@budget
-- [family] Залежить від: AST-11@family, BUD-01@family, BUD-03@family, FCS-01@family, INS-01@capital-4, UX-02@family
+- [family] Залежить від: AST-11@family, BUD-01@family, BUD-03@family, FCS-01@family, UX-02@family
 - [family] Дизайн: S-040, S-121
 - [family] Спільні правила: П-13, П-15, П-17, DS-23, NFR-01
 - Сценарії: UC-FCS-04, UC-FCS-05

@@ -30,7 +30,7 @@
 - [лише poc] Розширює: —
 - [лише poc] Залежить від: BUD-02@poc, FIN-01@poc, FIN-03@poc
 - [лише budget] Розширює: BUD-19@poc
-- [лише budget] Залежить від: AST-11@family, BUD-02@budget, FIN-01@accounts, FIN-03@accounts
+- [лише budget] Залежить від: BUD-02@budget, FIN-01@accounts, FIN-03@accounts
 - [лише billing] Розширює: BUD-19@budget
 - [mobile-apps] Розширює: BUD-19@billing
 - [billing] Залежить від: AST-11@family, BUD-02@billing, FIN-01@billing, FIN-03@billing, SUB-07@billing

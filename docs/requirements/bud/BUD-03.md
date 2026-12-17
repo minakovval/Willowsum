@@ -41,7 +41,7 @@
 - [poc…budget] Спільні правила: П-10, П-17, П-18, П-24, П-25, П-26, DS-23
 - [poc…budget] Сценарії: UC-BUD-15, UC-BUD-16, UC-BUD-17
 - [лише family] Розширює: BUD-03@budget
-- [лише family] Залежить від: AST-11@family, BUD-01@family, BUD-02@family, BUD-05@family, BUD-07@family, BUD-18@family, FIN-01@family, FIN-03@family, INS-01@capital-4, UX-02@family
+- [лише family] Залежить від: AST-11@family, BUD-01@family, BUD-02@family, BUD-05@family, BUD-07@family, BUD-18@family, FIN-01@family, FIN-03@family, UX-02@family
 - [mobile-apps] Розширює: BUD-03@family
 - [mobile-apps] Залежить від: AST-11@family, BUD-01@family, BUD-02@billing, BUD-05@billing, BUD-07@billing, BUD-18@billing, FIN-01@billing, FIN-03@billing, INS-01@capital-4, UX-02@mobile-apps
 - [family] Дизайн: S-040, S-121

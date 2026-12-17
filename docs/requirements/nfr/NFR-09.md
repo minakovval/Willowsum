@@ -29,7 +29,7 @@
 - Залежить від: —
 - Дизайн: —
 - [poc…accounts] Спільні правила: П-15, П-24, П-25
-- [beta] Спільні правила: П-15, L10N-01, L10N-02
+- [beta] Спільні правила: П-15, L10N-01
 - Сценарії: —
 - Модуль: —
 - [лише poc] Перевіряється: packages/i18n/src/format.test.ts, packages/i18n/src/pseudo.test.tsx, packages/ui/src/amount/amount.test.ts, apps/web/src/i18n/pseudoLocale.test.tsx, apps/web/src/i18n/noHardcodedStrings.test.ts

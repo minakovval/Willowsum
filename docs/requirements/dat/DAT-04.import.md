@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: AST-01@family, AST-11@family, DOC-01@capital-4, FIN-01@accounts, FIN-03@accounts, FIN-05@capital-3, IMP-04@import, NOT-01@family
+- Залежить від: FIN-01@accounts, FIN-03@accounts, IMP-04@import
 - Дизайн: S-162, S-166, S-175, S-176, S-177, S-179, S-163, S-164, S-165, S-167, S-168, S-169
 - Спільні правила: П-10, П-12, П-21, NFR-01
 - Сценарії: UC-DAT-14, UC-DAT-15, UC-DAT-16, UC-DAT-17, UC-DAT-19

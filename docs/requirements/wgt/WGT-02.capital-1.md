@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: UX-03@family, WGT-00@capital-1, WGT-01@capital-1
+- Залежить від: UX-03@family, WGT-00@family, WGT-01@family
 - Дизайн: S-042
 - Спільні правила: П-5, П-6, П-13, П-16, П-17, CHT-00, CMP-54, GRID-01
 - Сценарії: UC-WGT-08, UC-WGT-09, UC-WGT-10, UC-WGT-11, UC-WGT-12

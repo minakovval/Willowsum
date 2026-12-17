@@ -26,7 +26,7 @@
 - [лише capital-1] Розширює: —
 - [лише billing-2] Розширює: FLW-08@capital-1
 - [mobile-apps] Розширює: FLW-08@billing-2
-- [лише capital-1] Залежить від: AST-01@family, AST-02@capital-1, AST-03@capital-1, AST-07@capital-2, UX-08@family, VAL-02@capital-1
+- [лише capital-1] Залежить від: AST-01@family, AST-02@capital-1, AST-03@capital-1, UX-08@family, VAL-02@capital-1
 - [лише billing-2] Залежить від: AST-01@family, AST-02@billing, AST-03@capital-1, AST-05@billing, AST-07@capital-2, SUB-07@billing, UX-08@billing, VAL-02@capital-1
 - [mobile-apps] Залежить від: ACC-02@mobile-apps, AST-01@mobile-apps, AST-02@billing, AST-03@mobile-apps, AST-05@billing, AST-07@capital-2, SUB-07@billing, UX-08@billing, VAL-02@capital-1
 - Дизайн: S-025, S-030, S-034, S-071, S-072, S-073, S-074, S-075, S-282

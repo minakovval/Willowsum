@@ -20,7 +20,7 @@
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: FLW-01@beta, FLW-03@family, FLW-05@billing, FLW-08@capital-1, FLW-10@import, FLW-14@capital-1, FLW-15@capital-2, FLW-17@beta, FLW-23@capital-4, FLW-25@beta
+- Залежить від: FLW-01@beta, FLW-03@family, FLW-08@capital-1, FLW-10@import, FLW-14@capital-1, FLW-15@capital-2, FLW-17@beta, FLW-23@capital-4, FLW-25@beta
 - Дизайн: S-001, S-002, S-012, S-013, S-014, S-015, S-017, S-020, S-032, S-040, S-041, S-051, S-052, S-071, S-072, S-075, S-076, S-077, S-109, S-111, S-156, S-157, S-158, S-159, S-162, S-163, S-164, S-165, S-166, S-167, S-168, S-169, S-170, S-171, S-174, S-204, S-205
 - Спільні правила: П-17, SCR-02
 - Сценарії: UC-ACC-01, UC-ACC-02, UC-ACC-15, UC-ACC-31, UC-ACC-50, UC-AST-02, UC-AST-03, UC-DAT-14, UC-FIN-01, UC-FIN-02, UC-FIN-03, UC-FIN-14, UC-IMP-01, UC-LEG-01, UC-SUB-01, UC-SUB-07, UC-UX-01, UC-VAL-08, UC-VAL-23, UC-VAL-29, UC-VAL-32, UC-WGT-01, UC-WGT-21

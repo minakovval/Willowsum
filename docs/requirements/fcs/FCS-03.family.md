@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: FCS-03@budget
-- Залежить від: BUD-02@family, FCS-01@family, FCS-02@family, UX-02@family, WGT-14@capital-1
+- Залежить від: BUD-02@family, FCS-01@family, FCS-02@family, UX-02@family, WGT-14@family
 - Дизайн: S-040, S-121
 - Спільні правила: П-13, П-16, П-17, CHT-00, CHT-01, DS-01
 - Сценарії: UC-FCS-02, UC-FCS-07, UC-BUD-121, UC-FCS-06

@@ -26,7 +26,7 @@
 
 **Зв'язки**
 - [лише import] Розширює: —
-- [лише import] Залежить від: AST-01@family, AST-11@family, DOC-01@capital-4, FIN-01@accounts, FIN-03@accounts, FIN-05@capital-3, IMP-04@import, NOT-01@family
+- [лише import] Залежить від: FIN-01@accounts, FIN-03@accounts, IMP-04@import
 - [billing] Розширює: DAT-04@import
 - [billing] Залежить від: AST-01@family, AST-11@family, DOC-01@capital-4, FIN-01@billing, FIN-03@billing, FIN-05@billing, IMP-04@family, NOT-01@family, SUB-07@billing
 - [import] Дизайн: S-162, S-166, S-175, S-176, S-177, S-179, S-163, S-164, S-165, S-167, S-168, S-169

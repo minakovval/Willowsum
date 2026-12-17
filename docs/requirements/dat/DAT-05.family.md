@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: DAT-05@accounts
-- Залежить від: ACC-10@family, SUP-01@accounts, UX-01@beta
+- Залежить від: ACC-10@family, SUP-01@accounts
 - Дизайн: S-028, S-029
 - Спільні правила: П-7, П-8, П-13, П-14, CMP-22, CMP-23, CMP-24, NFR-09
 - Сценарії: UC-DAT-20, UC-DAT-21, UC-DAT-22, UC-DAT-23

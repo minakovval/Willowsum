@@ -24,7 +24,7 @@
 
 **Зв'язки**
 - [лише capital-4] Розширює: —
-- [лише capital-4] Залежить від: FLW-08@capital-1, FLW-11@capital-2, FLW-13@capital-2, FLW-15@capital-2, FLW-23@capital-4, FLW-24@capital-4, FLW-25@beta
+- [лише capital-4] Залежить від: FLW-08@capital-1, FLW-11@capital-2, FLW-13@capital-2, FLW-15@capital-2, FLW-23@capital-4, FLW-24@capital-4
 - [лише capital-6] Розширює: JRN-02@capital-4
 - [лише capital-6] Залежить від: FLW-08@mobile-apps, FLW-11@capital-2, FLW-13@capital-2, FLW-15@capital-2, FLW-23@mobile-apps, FLW-24@capital-6, FLW-25@web-2
 - [doc-ai] Розширює: JRN-02@capital-6

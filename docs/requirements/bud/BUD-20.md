@@ -26,7 +26,8 @@
 - [лише budget] Залежить від: BUD-01@budget, BUD-08@budget, BUD-13@import, BUD-14@budget, FIN-03@accounts
 - [mobile-apps] Залежить від: BUD-01@family, BUD-08@billing, BUD-13@billing, BUD-14@mobile-apps, FIN-03@billing, SUB-07@billing
 - Дизайн: S-147, S-148
-- Спільні правила: П-6, П-10, П-21, CHT-00, CHT-01, CHT-03, DS-01, NFR-01
+- [лише budget] Спільні правила: П-6, П-10, П-21, CHT-00, CHT-01, DS-01, NFR-01
+- [mobile-apps] Спільні правила: П-6, П-10, П-21, CHT-00, CHT-01, CHT-03, DS-01, NFR-01
 - [лише budget] Сценарії: UC-BUD-106, UC-BUD-107, UC-BUD-108, UC-BUD-109
 - [mobile-apps] Сценарії: UC-BUD-106, UC-BUD-107, UC-BUD-108, UC-BUD-109, UC-BUD-110, UC-BUD-111
 - Модуль: reports

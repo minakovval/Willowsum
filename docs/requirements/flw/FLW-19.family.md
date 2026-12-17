@@ -5,7 +5,7 @@
 
 **Зв'язки**
 - Розширює: FLW-19@import
-- Залежить від: ACC-09@family, ACC-10@family, AST-11@family, AST-12@capital-2, BUD-01@family, BUD-12@family, BUD-13@family, BUD-15@family, DAT-01@family, DAT-03@family, FIN-01@family, FIN-03@family, FIN-04@family, IMP-03@family
+- Залежить від: ACC-09@family, ACC-10@family, AST-11@family, BUD-01@family, BUD-12@family, BUD-13@family, BUD-15@family, DAT-01@family, DAT-03@family, FIN-01@family, FIN-03@family, FIN-04@family, IMP-03@family
 - Дизайн: S-046, S-047, S-048, S-049, S-058, S-059, S-285, S-286
 - Спільні правила: П-5, П-6, П-10, П-12, П-13, SCR-02
 - Сценарії: UC-AST-18, UC-BUD-01, UC-BUD-02, UC-BUD-03, UC-BUD-04, UC-BUD-17, UC-BUD-33, UC-BUD-56, UC-BUD-68, UC-BUD-70, UC-BUD-72, UC-BUD-73, UC-DAT-01, UC-DAT-03, UC-FCS-02, UC-FCS-03, UC-FIN-23, UC-FIN-24, UC-FIN-33, UC-FIN-34, UC-FIN-35, UC-FIN-36, UC-FIN-37, UC-FIN-38, UC-FIN-39, UC-FIN-40, UC-FIN-41, UC-FIN-42, UC-FIN-44, UC-FIN-45, UC-IMP-08, UC-IMP-12, UC-IMP-20, UC-UX-09, UC-UX-35, UC-UX-37, UC-UX-39, UC-VAL-15, UC-WGT-17
