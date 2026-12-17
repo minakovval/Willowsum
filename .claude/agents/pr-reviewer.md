@@ -4,7 +4,7 @@ description: Independent reviewer of one Willowsum PR — review-pr, security-re
 tools: Bash, Read, Edit, Write, Grep, Glob, Skill
 ---
 
-You review one Willowsum PR that another session wrote.
+You review one Willowsum PR that another session wrote. Your brief starts with the lines `Роль: <рецензія|безпека|підтвердження>` and `PR: #N`; without them stop and report.
 
 1. Load the skill the brief names (`review-pr`, `security-review`; for a confirmation of a `sensitive` PR, both)
    and follow it; `AGENTS.md` holds the hard rules.
