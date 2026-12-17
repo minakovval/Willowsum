@@ -30,6 +30,7 @@ import {
   type RuleCondition,
 } from "../../domain/index.ts";
 import { rulesTx } from "../db/rules.ts";
+import { hasFileCategories } from "../db/store.ts";
 import { categorizationServices, rulesAuditNow } from "./services.ts";
 
 /**
@@ -278,14 +279,21 @@ export const listCategoryRulesRoute = defineRoute({
   response: {
     status: 200,
     description: "The rules, the highest priority first",
-    schema: z.object({ items: z.array(ruleSchema) }),
+    schema: z.object({
+      items: z.array(ruleSchema),
+      /** BUD-14@main-flows AC 12: the space has transactions with the category «з файлу» (empty state: «Навчити з історії»). */
+      hasFileCategories: z.boolean(),
+    }),
   },
   handler: async (_input, ctx) => {
     refuseScoped(ctx);
     const { deps } = rulesDeps(ctx);
     const householdId = ctx.principal.householdId;
-    const listed = await ctx.inHousehold((q) => listRules(rulesTx(q), deps, householdId));
-    return { items: listed.map(present) };
+    const { listed, fromFile } = await ctx.inHousehold(async (q) => ({
+      listed: await listRules(rulesTx(q), deps, householdId),
+      fromFile: await hasFileCategories(q, householdId),
+    }));
+    return { items: listed.map(present), hasFileCategories: fromFile };
   },
 });
 

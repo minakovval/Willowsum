@@ -1200,4 +1200,42 @@ describe("BUD-14@main-flows FR 1: «одне з» through the API", () => {
     expect(entries).toHaveLength(1);
     expect(JSON.stringify(entries)).not.toContain("Таємний");
   });
+
+  /** A category of a transaction with the given source, as the table import and the rules write it (synthetic ids). */
+  async function setSource(space: Space, source: string, categoryId: string | null = randomUUID()) {
+    await db.owner.query(
+      `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source)
+       VALUES ($1, $2, $3, $4)`,
+      [space.householdId, randomUUID(), categoryId, source],
+    );
+  }
+
+  async function fileFlag(space: Space, principal: Principal = {}) {
+    const res = await call(space, "GET", "/v1/category-rules", undefined, principal);
+    expect(res.statusCode, res.body).toBe(200);
+    return res.json().hasFileCategories as boolean;
+  }
+
+  it("BUD-14@main-flows AC 12: the rules list says whether the space has transactions with the category «з файлу», and no rules is the empty state", async () => {
+    const space = await newSpace();
+    expect(await listRules(space)).toEqual([]);
+    expect(await fileFlag(space)).toBe(false);
+    await setSource(space, "manual");
+    await setSource(space, "rule");
+    await setSource(space, "none", null);
+    expect(await fileFlag(space)).toBe(false);
+    await setSource(space, "file");
+    expect(await listRules(space)).toEqual([]);
+    expect(await fileFlag(space)).toBe(true);
+    // A viewer reads it like the list.
+    expect(await fileFlag(space, { role: "viewer" })).toBe(true);
+  });
+
+  it("BUD-14@main-flows AC 12: «з файлу» of another space does not show in this one", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    await setSource(other, "file");
+    expect(await fileFlag(space)).toBe(false);
+    expect(await fileFlag(other)).toBe(true);
+  });
 });

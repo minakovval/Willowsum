@@ -207,3 +207,15 @@ export async function transactionsWithCategories(
   );
   return rows.map((r) => r.transaction_id);
 }
+
+/**
+ * BUD-14@main-flows AC 12: whether the space has a transaction whose category is «з файлу» (the table import's own
+ * category) — the state of the empty «Правила» tab. Read only; one row at most.
+ */
+export async function hasFileCategories(q: HouseholdQueryRunner, householdId: string): Promise<boolean> {
+  const { rows } = await q.query(
+    `SELECT 1 FROM transaction_categories WHERE household_id = $1 AND source = 'file' AND category_id IS NOT NULL LIMIT 1`,
+    [householdId],
+  );
+  return rows.length > 0;
+}
