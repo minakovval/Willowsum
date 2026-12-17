@@ -301,6 +301,8 @@ beforeAll(async () => {
     readiness: async () => ({ ready: true }),
     api: (a) =>
       mountApi(a, {
+        // Many uploads of many spaces in one file; the limits are tested elsewhere (NFR-14).
+        rateLimits: "off",
         databases: db.databases,
         entitlements: "all-enabled",
         flags: fakeFlags(),
