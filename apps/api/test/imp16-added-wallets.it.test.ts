@@ -63,6 +63,20 @@ let ledger: Ledger;
 let accountsServices: AccountsServices;
 /** Fails the next write after its wallet was made (a crash between the two databases). */
 const failAfterWallet = { on: false };
+
+/** The provisioner as the test's «crash»: once `failAfterWallet.on`, the call that made a wallet then fails (the wallet stays). */
+function crashingWallets(provisioner: WalletProvisioner): WalletProvisioner {
+  return {
+    ensureWallets: async (...args) => {
+      const done = await provisioner.ensureWallets(...args);
+      if (failAfterWallet.on && done !== null) {
+        failAfterWallet.on = false;
+        throw new Error("synthetic crash after the wallet was made");
+      }
+      return done;
+    },
+  };
+}
 let app: ReturnType<typeof buildServer>;
 
 interface Space {
@@ -154,7 +168,9 @@ async function work(householdId: string): Promise<void> {
           keys,
           transactions: createImportedTransactions(db.databases.for("transactions"), {
             accounts: createAccountDirectory(db.databases.for("accounts")),
-            wallets: createWalletProvisioner(db.databases.for("accounts"), { newId: randomUUID }),
+            wallets: crashingWallets(
+              createWalletProvisioner(db.databases.for("accounts"), { newId: randomUUID }),
+            ),
             ledger,
             categories: createTransactionCategoryRead(db.databases.for("categorization")),
             audit,
@@ -278,17 +294,9 @@ beforeAll(async () => {
     newId: randomUUID,
   });
   accountsServices = accounts;
-  const provisioner = createWalletProvisioner(db.databases.for("accounts"), { newId: randomUUID });
-  const wallets: WalletProvisioner = {
-    ensureWallets: async (...args) => {
-      const done = await provisioner.ensureWallets(...args);
-      if (failAfterWallet.on && done !== null) {
-        failAfterWallet.on = false;
-        throw new Error("synthetic crash after the wallet was made");
-      }
-      return done;
-    },
-  };
+  const wallets = crashingWallets(
+    createWalletProvisioner(db.databases.for("accounts"), { newId: randomUUID }),
+  );
   app = buildServer({
     readiness: async () => ({ ready: true }),
     api: (a) =>
@@ -675,6 +683,26 @@ describe("IMP-16@main-flows FR 3 (sec1792): records besides the import's own kee
     expect(record.rowCount).toBe(1);
   });
 
+  it("IMP-16@main-flows FR 3, IMP-16@PoC FR 7 (#1814): the restore's write fails right after it made the GBP wallet — the retry records the wallet for the later batch, so the later batch's cancel still removes it", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, []);
+    const { later } = await cancelledWithoutWallet(space, account);
+    failAfterWallet.on = true;
+    await work(space.householdId);
+    expect(failAfterWallet.on).toBe(false);
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
+    expect(await liveGbp(space.householdId, account)).toEqual(["-2.25", "-7.5"]);
+    const record = await db.owner.query(
+      `SELECT 1 FROM import_sessions.batch_added_wallets WHERE household_id = $1 AND account_id = $2 AND currency = 'GBP' AND batch_id = $3`,
+      [space.householdId, account, later],
+    );
+    expect(record.rowCount).toBe(1);
+    const res = await cancel(space, later);
+    expect(res.statusCode, res.body).toBe(200);
+    await work(space.householdId);
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR"]);
+  });
+
   it("IMP-16@main-flows FR 3: cancel, restore, cancel — the second cancel (of the later batch) takes the made-again wallet away once more", async () => {
     const space = await newSpace();
     const account = await createAccount(space, []);
@@ -764,6 +792,48 @@ describe("IMP-16@main-flows FR 3 (sec1792): records besides the import's own kee
     ]);
     const res = await cancel(space, batchId);
     expect(res.json().rollback.counts).toMatchObject({ walletsKept: 1 });
+  });
+
+  it("IMP-16@main-flows FR 6 (#1801, sec1807): the account was closed after the import — the dialog lists the GBP wallet under «лишиться» in both modes, the same as the cancel's step keeps it", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space, []);
+    const batchId = await appliedWithGbp(space, account);
+    await db.owner.query(
+      `UPDATE accounts.accounts SET status = 'closed', closed_on = '2026-11-21' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, account],
+    );
+    const { removal } = (await preview(space, batchId)).json().rollback;
+    for (const mode of [removal.keepChanged, removal.all]) {
+      expect(mode.wallets.remove).toEqual([]);
+      expect(mode.wallets.keep).toEqual([{ accountId: account, currency: "GBP", reasons: ["elsewhere"] }]);
+    }
+    const rollback = createImportedAccountRollback(db.databases.for("accounts"), accountsServices);
+    expect(await rollback.removeImportedWallet(space.householdId, space.accountId, account, "GBP")).toEqual({
+      kind: "kept",
+    });
+    expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "GBP"]);
+  });
+
+  it("IMP-16@main-flows FR 3 (#1801, sec1807): walletsKept reads only the caller's space — another space's account, even with a non-zero GBP balance, is not in the set", async () => {
+    const owner = await newSpace();
+    const other = await newSpace();
+    const account = await createAccount(owner, []);
+    await appliedWithGbp(owner, account);
+    const updated = await call(owner, "POST", `/v1/accounts/${account}/balance`, {
+      balance: { amount: "40.00", currency: "GBP" },
+    });
+    expect(updated.statusCode, updated.body).toBe(200);
+    await work(owner.householdId);
+    const rollback = createImportedAccountRollback(db.databases.for("accounts"), accountsServices);
+    const asked = [
+      { accountId: account, currency: "EUR" },
+      { accountId: account, currency: "GBP" },
+    ];
+    expect([...(await rollback.walletsKept(owner.householdId, asked))].sort()).toEqual([
+      `${account.toLowerCase()}/EUR`,
+      `${account.toLowerCase()}/GBP`,
+    ]);
+    expect([...(await rollback.walletsKept(other.householdId, asked))]).toEqual([]);
   });
 
   it("IMP-16@main-flows FR 3: the person set a GBP opening balance after the import — a non-zero balance is another record, so the cancel keeps the wallet", async () => {
