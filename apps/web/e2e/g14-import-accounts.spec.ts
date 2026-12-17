@@ -230,3 +230,29 @@ test("IMP-08@main-flows AC26: the row gained «Категорії» — «!» in
   expect(await noSideways(page)).toBe(0);
   await page.screenshot({ path: shot("accounts-new-step"), fullPage: true });
 });
+
+test("IMP-02@main-flows AC2: «Винести в окремий рахунок» and «Приєднати рахунок як гаманець» under the table, long names wrap (screenshot at 1280 px)", async ({
+  page,
+}) => {
+  const WISE = "00000000-0000-4000-8000-0000000000a1";
+  const MONO = "00000000-0000-4000-8000-0000000000a3";
+  const item = (id: string, name: string, codes: string[]) => ({
+    id,
+    kind: "current",
+    name,
+    status: "active",
+    number: null,
+    currencies: codes.map((currency) => ({ currency })),
+  });
+  await answer(
+    page,
+    false,
+    [],
+    [item(WISE, "Wise " + LONG, ["EUR", "PLN"]), item(MONO, "Моно " + LONG, ["UAH"])],
+  );
+  await page.goto(`/#/import/${BATCH}/accounts`);
+  await expect(page.getByRole("heading", { name: "Наявні рахунки: гаманці" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Винести в окремий рахунок гаманець PLN/ })).toBeVisible();
+  expect(await noSideways(page)).toBe(0);
+  await page.screenshot({ path: shot("wallets"), fullPage: true });
+});

@@ -87,15 +87,29 @@ const runSchema = z.object({
   endedAt: z.iso.datetime().nullable(),
 });
 
+const extensibleEnum = { "x-extensible-enum": true } as const;
+
 const conditionSchema = z.discriminatedUnion("field", [
-  z.object({ field: z.literal("merchant"), operator: z.literal("equals"), value: z.string() }),
-  z.object({ field: z.literal("description"), operator: z.literal("contains"), value: z.string() }),
+  z.object({
+    field: z.literal("merchant"),
+    operator: z.literal("equals").meta(extensibleEnum),
+    value: z.string(),
+  }),
+  z.object({
+    field: z.literal("description"),
+    operator: z.literal("contains").meta(extensibleEnum),
+    value: z.string(),
+  }),
   z.object({
     field: z.literal("amount"),
-    operator: z.enum(["greater", "less"]),
+    operator: z.enum(["greater", "less"]).meta(extensibleEnum),
     value: z.object({ amount: z.string(), currency: z.string() }),
   }),
-  z.object({ field: z.literal("account"), operator: z.literal("equals"), value: z.uuid() }),
+  z.object({
+    field: z.literal("account"),
+    operator: z.literal("equals").meta(extensibleEnum),
+    value: z.uuid(),
+  }),
 ]);
 
 const fileRowSchema = z.object({
