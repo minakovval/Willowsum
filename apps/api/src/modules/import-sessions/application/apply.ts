@@ -969,29 +969,14 @@ export async function applyBatch(
     // space has without a decision takes it too (a sure match, IMP-08 FR 9), «Імпортувати без категорій» takes none; a
     // label «Пропустити» or a similar name without a decision leaves the row without one.
     const fileId = file.review.batchFileId;
-    const made = new Map(
-      checked.categories.filter((c) => c.fileId === fileId).map((c) => [c.key, c.categoryId]),
+    const out = await withFileCategories(
+      ports,
+      fileId,
+      merged,
+      sealed.events.events,
+      checked.categories,
+      checked.categoryChoices,
     );
-    const targets = checked.categoryChoices.off.has(fileId)
-      ? new Map<string, string>()
-      : await categoryTargets(
-          ports,
-          fileId,
-          merged.rows,
-          sealed.events.events,
-          made,
-          checked.categoryChoices,
-        );
-    const out =
-      targets.size === 0
-        ? merged
-        : {
-            ...merged,
-            rows: merged.rows.map((r) => {
-              const id = r.fileCategoryKey === undefined ? undefined : targets.get(r.fileCategoryKey);
-              return id === undefined ? r : { ...r, fileCategoryId: id };
-            }),
-          };
     total += out.rows.length;
     // #654: one apply writes at most APPLY_ROWS_MAX rows (checked before anything is stored).
     if (total > APPLY_ROWS_MAX) throw new ApplyTooLarge();
@@ -1357,17 +1342,47 @@ async function makeAccounts(
  * the batch rows are not written; categories made before it remain and a retry finds them by their ids.
  */
 /**
+ * BUD-01@main-flows FR 4 (G6 part 2), G15 part 1: the rows of a file with the category the file names for each
+ * (`fileCategoryId`), from the batch's decisions — the apply's and, with `lenient`, the restore's (#1724: the rows a
+ * rollback brought back get the category from the file again). `lenient`: a category the space no longer has is left
+ * out (the row stays without one) instead of refusing the batch; no port to check with — none is taken.
+ */
+export async function withFileCategories<T extends { readonly rows: readonly ApplyRow[] }>(
+  ports: { readonly matchCategories?: ApplyPorts["matchCategories"] },
+  fileId: string,
+  merged: T,
+  events: readonly { readonly category?: string | null; readonly subcategory?: string | null }[],
+  categories: readonly CategoryToCreate[],
+  choices: FileCategoryChoices,
+  lenient = false,
+): Promise<T> {
+  const made = new Map(categories.filter((c) => c.fileId === fileId).map((c) => [c.key, c.categoryId]));
+  const targets = choices.off.has(fileId)
+    ? new Map<string, string>()
+    : await categoryTargets(ports, fileId, merged.rows, events, made, choices, lenient);
+  if (targets.size === 0) return merged;
+  return {
+    ...merged,
+    rows: merged.rows.map((r) => {
+      const id = r.fileCategoryKey === undefined ? undefined : targets.get(r.fileCategoryKey);
+      return id === undefined ? r : { ...r, fileCategoryId: id };
+    }),
+  };
+}
+
+/**
  * G15 part 1: the category of the space each label of the file's rows goes to — the ones the batch makes, the ones the
  * person mapped (each must be the space's own: else {@link ApplyCategoryRefused}) and the sure matches of the labels
  * nobody decided. Nothing is written.
  */
 async function categoryTargets(
-  ports: Pick<ApplyPorts, "matchCategories">,
+  ports: { readonly matchCategories?: ApplyPorts["matchCategories"] },
   fileId: string,
   rows: readonly { readonly fileCategoryKey?: string }[],
   events: readonly { readonly category?: string | null; readonly subcategory?: string | null }[],
   made: ReadonlyMap<string, string>,
   choices: FileCategoryChoices,
+  lenient = false,
 ): Promise<Map<string, string>> {
   const targets = new Map(made);
   const mapped = choices.mapped.get(fileId) ?? new Map<string, string>();
@@ -1381,21 +1396,26 @@ async function categoryTargets(
     if (label !== null && key !== null && present.has(key) && !labels.has(key)) labels.set(key, label);
   }
   const open = [...labels].filter(([key]) => !decided.has(key)).sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  if (mapped.size === 0 && open.length === 0) return targets;
+  if (mapped.size === 0 && open.length === 0 && !(lenient && made.size > 0)) return targets;
   if (!ports.matchCategories) {
+    if (lenient) return new Map();
     if (mapped.size > 0) throw new Error("The apply is not wired to map categories");
     return targets;
   }
-  const ids = [...new Set(mapped.values())].sort();
+  const ids = [...new Set([...mapped.values(), ...(lenient ? made.values() : [])])].sort();
   const found = await ports.matchCategories(
     open.map(([, label]) => label),
     ids,
   );
   const usable = new Set(found.named.map((n) => n.id));
   for (const [key, id] of [...mapped].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
-    if (!usable.has(id)) throw new ApplyCategoryRefused(fileId, key, "category-invalid");
+    if (!usable.has(id)) {
+      if (lenient) continue;
+      throw new ApplyCategoryRefused(fileId, key, "category-invalid");
+    }
     targets.set(key, id);
   }
+  if (lenient) for (const [key, id] of made) if (!usable.has(id) && !mapped.has(key)) targets.delete(key);
   for (const [i, [key]] of open.entries()) {
     const m = found.matches[i];
     if (m?.kind === "same" && m.categoryId !== null) targets.set(key, m.categoryId);
