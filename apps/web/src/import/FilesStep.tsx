@@ -40,7 +40,7 @@ import {
 import type { FileParse } from "./api.ts";
 import "./import.css";
 import { useImportStep } from "./useImportStep.ts";
-import { stepperState, stepRow, useHasCategories } from "./useStepRow.ts";
+import { stepHref, useWizardRow } from "./useStepRow.ts";
 
 const ACCEPT = ".csv,.tsv,.xlsx,.xls";
 const NEXT_REASON = {
@@ -120,16 +120,18 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
         .filter((r) => r.fileId !== null && ["ready", "needs-account", "question"].includes(r.phase))
         .map((r) => r.fileId!)
     : [];
-  const row = stepRow(t, useHasCategories(batchId, parsed));
-  const steps = stepperState(row, "files");
+  const { row, steps } = useWizardRow(t, batchId, "files", parsed);
   const nextStep = row[1]?.label ?? "";
   const head = (
     <Stepper
       size="page"
       steps={steps}
       label={t("import.steps.label")}
-      onSelect={() => {
-        /* the later steps open through «Далі» only */
+      onSelect={(i) => {
+        // The later steps open through «Далі» only; «Категорії» marked «!» (AC 26) opens from the row.
+        const r = row[i];
+        if (r?.id === "categories" && steps[i]?.state === "error")
+          window.location.assign(stepHref(batchId, "categories"));
       }}
     />
   );
