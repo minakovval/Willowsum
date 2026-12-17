@@ -1098,6 +1098,7 @@ if (config.role === "worker") {
       // IMP-17 FR 3, FR 4: the closing balance of an applied batch's file, and its give-back after a rollback.
       accountStatements,
       clearData,
+      importedAccounts,
     ),
     // A space being cleared is still visited after its record is gone: its job and its retries are in its queue.
     households: workerHouseholds(() => spaces.spaceIds(), clearData ? erasureLogPort : undefined),
