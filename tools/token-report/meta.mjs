@@ -11,14 +11,15 @@ export const modelCode = (model) => {
   return fam.charAt(0).toUpperCase();
 };
 
-/** Role letter (a, f, r, s, c) from a workflow label/phase or a description; agentType as the last resort. */
+/** Role letter (a, f, r, s, c, y) from a workflow label/phase or a description; agentType as the last resort. */
 export function roleOf({ label = "", phase = "", description = "", agentType = "" }) {
   const head = `${label.split(":")[0]} ${phase}`.toLowerCase();
   const byWord = (t) =>
     /secur|безпек/.test(t) ? "s"
     : /confirm|підтвердж/.test(t) ? "c"
     : /review|рецензі/.test(t) ? "r"
-    : /\bfix|виправ|\bwork\b|\bsync/.test(t) ? "f"
+    : /\bfix|виправ|\bwork\b/.test(t) ? "f"
+    : /\bsync|синхрон/.test(t) ? "y"
     : /author|автор/.test(t) ? "a"
     : undefined;
   return byWord(head) ?? byWord(description.toLowerCase()) ?? (agentType === "pr-reviewer" ? "r" : "a");
@@ -50,6 +51,35 @@ export function prInBrief(text = "") {
   if (named) return { pr: `#${named[1]}` };
   const branch = /\b[Bb]ranch[:\s]+`?([A-Za-z0-9][\w.-]*[/-][\w./-]*\w)`?/.exec(text);
   return branch ? { branch: branch[1] } : {};
+}
+
+/** Role words of the brief line `Роль:` (АН-5) → the ledger letter; the letters themselves are accepted. y = sync: not a round. */
+export const BRIEF_ROLES = {
+  автор: "a", author: "a", a: "a",
+  виправлення: "f", fix: "f", f: "f",
+  рецензія: "r", review: "r", r: "r",
+  безпека: "s", security: "s", s: "s",
+  підтвердження: "c", confirm: "c", c: "c",
+  синхронізація: "y", sync: "y", y: "y",
+};
+
+/**
+ * АН-5: the explicit binding of an agent run in its brief — a line `Роль: <роль>` and a line `PR: #N` (an author
+ * before the PR exists: `Гілка: <назва>`). Returns { role?, pr?, branch? }; an unknown role word is an error.
+ */
+export function bindingOf(brief = "") {
+  const out = {};
+  const line = (key) => new RegExp(`^[ \\t>*-]*${key}[ \\t]*:[ \\t]*\`?([^\\s\`]+)`, "imu").exec(brief)?.[1];
+  const role = line("Роль");
+  if (role !== undefined) {
+    out.role = BRIEF_ROLES[role.toLowerCase()];
+    if (!out.role) throw new UsageError(`brief line «Роль: ${role}»: role must be one of ${Object.keys(BRIEF_ROLES).filter((k) => k.length > 1).join(", ")}`);
+  }
+  const pr = line("PR");
+  if (pr !== undefined && /^#\d+$/.test(pr)) out.pr = pr;
+  const branch = line("Гілка");
+  if (branch !== undefined) out.branch = branch;
+  return out;
 }
 
 /** The brief of an agent log: the text of its user messages before its first model call, joined. */
@@ -122,14 +152,16 @@ export function readAgents(subagentsDir, fsx) {
       const description = meta.description ?? "";
       const log = `${d}/agent-${agentId}.jsonl`;
       const hasLog = fsx.exists(log);
-      let pr = prInLabel(label) ?? prInLabel(description) ?? j.resultPr;
-      let branch;
-      if (!pr && hasLog) ({ pr, branch } = prInBrief(briefOf(fsx.readFile(log))));
+      const brief = hasLog ? briefOf(fsx.readFile(log)) : "";
+      const bound = bindingOf(brief); // АН-5: the lines of the brief win over every guess
+      let pr = bound.pr ?? (bound.branch ? undefined : prInLabel(label) ?? prInLabel(description) ?? j.resultPr);
+      let branch = bound.pr ? undefined : bound.branch;
+      if (!pr && !branch && hasLog) ({ pr, branch } = prInBrief(brief));
       agents.push({
         agentId,
         pr,
         branch,
-        role: roleOf({ label, phase: j.phase ?? meta.workflowPhase ?? "", description, agentType: meta.agentType }),
+        role: bound.role ?? roleOf({ label, phase: j.phase ?? meta.workflowPhase ?? "", description, agentType: meta.agentType }),
         model: modelCode(meta.model) ?? "?",
         log: hasLog ? log : undefined,
         description: label || description,
