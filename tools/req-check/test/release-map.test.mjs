@@ -66,3 +66,13 @@ test('renderReleaseMap: counts by old slice and status, open slices by module, i
   assert.match(md, /- BUD-01@MVP FR 1 → import/); // req-check-ignore-mention
   assert.match(md, /Помилок карти немає/);
 });
+
+test('validateReleaseMap: before a requirement is migrated, a map entry for a slice it does not have is «no such slice» even when another slice already carries that key', () => {
+  // BUD-02 has an old MVP slice and a slice already keyed main-flows; it has no v1 slice.
+  const pre = model(sl('BUD-02', 'MVP'), sl('BUD-02', 'main-flows'));
+  assert.match(validateReleaseMap({ slices: { 'BUD-02@v1': 'main-flows' } }, PLAN, pre).join('\n'), /BUD-02@v1»: no such slice/);
+  // After migrate-releases --write (no old value left on BUD-02) the old label is gone and the keyed slice holds it.
+  const post = model(sl('BUD-02', 'main-flows'), sl('BUD-02', 'accounts'));
+  assert.deepEqual(validateReleaseMap({ slices: { 'BUD-02@MVP': 'accounts' } }, PLAN, post), []);
+  assert.match(validateReleaseMap({ slices: { 'BUD-02@MVP': 'family' } }, PLAN, post).join('\n'), /BUD-02@MVP»: no such slice/);
+});

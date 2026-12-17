@@ -340,7 +340,11 @@ export function checkDecision(
     case "account":
       return file!.checks.account.status === "mismatch" ? d : refuse();
     case "balance":
-      // IMP-15 FR 4: an account of a file with several can have the mismatch of its own.
+      // IMP-15 FR 4: the printed balance of a file with several accounts belongs to none of them, so «оновити залишок» has
+      // nothing to set (IMP-17 per account: a later part); only «keep» is taken, never silently acted as one.
+      if (d.choice === "update" && (file!.checks as FileChecks).accountBalances !== undefined)
+        return refuse();
+      // An account of a file with several can have the mismatch of its own.
       return file!.checks.flags.some((x) => x.code === "checksum-mismatch") ||
         (file!.checks as FileChecks).accountBalances?.some((b) => b.status === "mismatch")
         ? d

@@ -31,4 +31,28 @@ describe("sec1611: the block head of a table is read in linear time", () => {
     const blocks = detectBlocks(rows, inferHints(rows, 0));
     expect(blocks?.map((b) => b.key)).toEqual(["************1234", "****5678"]);
   });
+
+  it("IMP-15@main-flows FR 1: a head line of 200 characters is read, one of 201 is never read as a block's head (the cap bounds the IBAN pattern too)", () => {
+    const IBAN = "UA213223130000026007233566001";
+    const head = (length: number) => {
+      const tail = ` IBAN ${IBAN}`;
+      return "я".repeat(length - tail.length) + tail;
+    };
+    const table = (first: string) => [
+      [first],
+      ["Дата", "Опис", "Сума"],
+      ["13.03.2026", "Кава", "-45,00"],
+      ["Картка ****5678"],
+      ["Дата", "Опис", "Сума"],
+      ["14.03.2026", "Ринок", "-120,50"],
+    ];
+    const read = (first: string) => {
+      const rows = table(first);
+      return detectBlocks(rows, inferHints(rows, 0))?.map((b) => b.key) ?? [];
+    };
+    expect(head(200)).toHaveLength(200);
+    expect(read(head(200))).toContain(IBAN);
+    expect(head(201)).toHaveLength(201);
+    expect(read(head(201))).not.toContain(IBAN);
+  });
 });
