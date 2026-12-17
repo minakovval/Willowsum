@@ -63,7 +63,9 @@ const ROW_RE = new RegExp(`^\\| (${OLD_ALT}) \\| \\[([A-Z][A-Z0-9]{1,4}-\\d{2}[a
 /** Release names in the prose of a П-rule; «PoC» stays (it is the release name of key poc), «Сейф» is also a feature. */
 const RULE_TOKEN_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])(PoC v2|v1-mobile|MVP|v1|v2)${NOT_WORD}`, 'gu');
 /** Journeys: a scenario «1. UC-BUD-53 · Title (MVP)» (group 1 the requirement, 2 the slice), a stage release, the header row. */
-const JOURNEY_UC_RE = /^\s*\d+\. UC-([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?) · .*\((PoC v2|v1-mobile|PoC|MVP|Сейф|v1|v2)\)\s*$/u;
+const JOURNEY_UC_RE = /^\s*\d+\. (UC-[A-Z][A-Z0-9]{1,4}-\d+[a-z]?) · .*\((PoC v2|v1-mobile|PoC|MVP|Сейф|v1|v2)\)\s*$/u;
+/** A row of docs/ux/use-cases/UC-<MOD>.md: `| UC-ACC-15 | Title | Actor | MVP | ACC-03, ACC-08 |` (group 1 the use case, 2 the requirements). */
+const USE_CASE_ROW_RE = /^\| (UC-[A-Z][A-Z0-9]{1,4}-\d+[a-z]?) \|[^|]*\|[^|]*\|[^|]*\| ([^|]*?) \|\s*$/u;
 const STAGE_RE = /^\*Реліз етапу:\* ([^.]*)\.\s*$/u;
 const HEADER_RE = /^\| Реліз \| ([^|]*?) \|\s*$/u;
 const JOURNEY_TOKEN_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])(PoC v2|v1-mobile|MVP|v1|v2)${NOT_WORD}`, 'gu');
@@ -600,10 +602,20 @@ export function planMigration(root, mapDoc, { modules = null, reresolve = 'stale
 
   /**
    * Journeys (docs/ux/journeys): a stage's «*Реліз етапу:* MVP, v1.» and the header row «| Реліз | MVP (…); v1 (…) (сценарії
-   * шляху: MVP, v1) |». The key of an old value V = the latest plan key among the slices of the requirements behind the
-   * scenarios «UC-<ID> · … (V)» of the stage (of the whole journey for the header row): a stage or a journey is whole when
+   * шляху: MVP, v1) |». The key of an old value V = the latest plan key among the V slices of the requirements behind the
+   * scenarios «UC-<MOD>-NN · … (V)» (the last column of docs/ux/use-cases/UC-<MOD>.md) of the stage (of the whole journey for the header row): a stage or a journey is whole when
    * its last scenario ships. A value with no scenario of that release (or no map entry) is listed, the line stays.
    */
+  const useCaseReqs = new Map();
+  const ucDir = path.join(root, 'docs/ux/use-cases');
+  if (fs.existsSync(ucDir))
+    for (const e of fs.readdirSync(ucDir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (!e.isFile() || e.isSymbolicLink() || !/^UC-[A-Z0-9]+\.md$/u.test(e.name)) continue;
+      for (const l of fs.readFileSync(path.join(ucDir, e.name), 'utf8').split('\n')) {
+        const m = USE_CASE_ROW_RE.exec(l);
+        if (m) useCaseReqs.set(m[1], m[2].match(/[A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?/gu) ?? []);
+      }
+    }
   const journeys = (file, text) => {
     const lines = text.split('\n');
     const sections = [];
@@ -617,7 +629,7 @@ export function planMigration(root, mapDoc, { modules = null, reresolve = 'stale
     });
     const all = sections.flatMap((x) => x.ucs);
     const keyFor = (ucs, old) => {
-      const ks = ucs.filter((u) => sliceOf(u.old) === sliceOf(old)).map((u) => keyOf(u.id, u.old)).filter((k) => k && plan.keys.includes(k));
+      const ks = ucs.filter((u) => sliceOf(u.old) === sliceOf(old)).flatMap((u) => (useCaseReqs.get(u.id) ?? []).map((r) => keyOf(r, u.old))).filter((k) => k && plan.keys.includes(k));
       return ks.length ? ks.reduce((a, b) => (plan.index(b) > plan.index(a) ? b : a)) : null;
     };
     const byPlan = (ks) => [...new Set(ks)].sort((a, b) => plan.index(a) - plan.index(b));

@@ -133,31 +133,36 @@ const JOURNEY = [
   '',
   '*Реліз етапу:* MVP.',
   '',
-  '1. UC-BUD-80 · Один (MVP)',
-  '1. UC-BUD-81 · Два (MVP)',
+  '1. UC-BUD-1 · Один (MVP)',
+  '1. UC-BUD-2 · Два (MVP)',
   '',
   '### 2. Другий',
   '',
   '*Реліз етапу:* v1.',
   '',
-  '1. UC-BUD-81 · Два (v1)',
+  '1. UC-BUD-2 · Два (v1)',
   '',
   '### 3. Третій',
   '',
   '*Реліз етапу:* v2.',
   '',
-  '1. UC-BUD-81 · Два (MVP)',
+  '1. UC-BUD-2 · Два (MVP)',
   '',
   '### 4. Четвертий',
   '',
   '*Реліз етапу:* MVP, v1.',
   '',
-  '1. UC-BUD-81 · Два (v1)',
+  '1. UC-BUD-2 · Два (v1)',
   '',
 ].join('\n');
 
+// UC-BUD-1 → BUD-80, UC-BUD-2 → BUD-81 and BUD-80 together (the scenario is whole at the latest of its requirements).
+const USE_CASES = {
+  'docs/ux/use-cases/UC-BUD.md': ['| UC | Назва | Актор | Реліз | Вимоги |', '| --- | --- | --- | --- | --- |', '| UC-BUD-1 | Один | Хтось | MVP | BUD-80 |', '| UC-BUD-2 | Два | Хтось | MVP | BUD-81, BUD-80 |', ''].join('\n'),
+};
+
 test('journeys: «Реліз етапу:» becomes the keys of the slices of its scenarios; the header row follows', () => {
-  const files = { ...req('BUD-80', ['PoC v2', 'MVP']), ...req('BUD-81', ['MVP', 'v1']), 'docs/ux/journeys/UJ-90.md': JOURNEY };
+  const files = { ...req('BUD-80', ['PoC v2', 'MVP']), ...req('BUD-81', ['MVP', 'v1']), 'docs/ux/journeys/UJ-90.md': JOURNEY, ...USE_CASES };
   const plan = planMigration(makeTree(files), MAP);
   const c = changeOf(plan, 'docs/ux/journeys/UJ-90.md');
   // stage 1: MVP → BUD-80@MVP family, BUD-81@MVP budget → the stage is whole at the latest, family
@@ -167,7 +172,7 @@ test('journeys: «Реліз етапу:» becomes the keys of the slices of its
 });
 
 test('journeys: a stage value with no scenario of that release is listed as «Not recognised», never skipped', () => {
-  const files = { ...req('BUD-80', ['PoC v2', 'MVP']), ...req('BUD-81', ['MVP', 'v1']), 'docs/ux/journeys/UJ-90.md': JOURNEY };
+  const files = { ...req('BUD-80', ['PoC v2', 'MVP']), ...req('BUD-81', ['MVP', 'v1']), 'docs/ux/journeys/UJ-90.md': JOURNEY, ...USE_CASES };
   const plan = planMigration(makeTree(files), MAP);
   const c = changeOf(plan, 'docs/ux/journeys/UJ-90.md');
   assert.match(c.text, /\*Реліз етапу:\* v2\.$/mu, 'left as it was');
@@ -181,7 +186,7 @@ test('journeys: a stage value with no scenario of that release is listed as «No
 
 test('journeys: a header row whose value has no scenario of that release is listed too', () => {
   const j = JOURNEY.replace('MVP (основа); v1 (решта — див. UJ-91) (сценарії шляху: MVP, v1)', 'MVP (основа); v2 (решта) (сценарії шляху: MVP, v2)');
-  const files = { ...req('BUD-80', ['PoC v2', 'MVP']), ...req('BUD-81', ['MVP', 'v1']), 'docs/ux/journeys/UJ-90.md': j };
+  const files = { ...req('BUD-80', ['PoC v2', 'MVP']), ...req('BUD-81', ['MVP', 'v1']), 'docs/ux/journeys/UJ-90.md': j, ...USE_CASES };
   const plan = planMigration(makeTree(files), MAP);
   assert.ok(plan.unrecognised.some((u) => /^docs\/ux\/journeys\/UJ-90\.md:5: «\| Реліз \|» .*v2/u.test(u)), plan.unrecognised.join('\n'));
   assert.match(changeOf(plan, 'docs/ux/journeys/UJ-90.md').text, /^\| Реліз \| MVP \(основа\); v2 \(решта\) \(сценарії шляху: MVP, v2\) \|$/mu);
