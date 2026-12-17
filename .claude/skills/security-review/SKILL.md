@@ -25,7 +25,7 @@ properties the requirement claims really hold. This review is separate from `rev
 - **By tier** ([merge rules](../../references/merge-rules.md), «Review tiers»; the brief names it): Фундамент — in full,
   mutation testing for critical modules; Функціональність — only when CI set `sensitive` because the PR touches the
   foundation, then in full for those files; Локальні інструменти — **one** round, no mutation testing, findings that do
-  not concern production are non-blocking.
+  not concern production are non-blocking; round 2 only for a production-relevant blocker.
 - **Model**: Sonnet may review only a PR whose sensitive category is `pipeline` alone; money, permissions, encryption and
   schema need Opus, and with its limit exhausted the PR waits.
 

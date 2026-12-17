@@ -160,8 +160,8 @@ with any other file). Its `README.md` (folder rules) may change with other files
   offers; the product never moves money.
 - **UI:** every screen/widget has empty, loading and error states; no "Coming soon"; WCAG 2.2 AA; all user-facing
   strings via i18n (uk and en complete).
-- **Ambiguity:** on a real product question (direction, scope or release, legal or compliance, money, access,
-  infrastructure) or disagreeing requirements, do not guess: stop and write the question in the PR body for the owner.
+- **Ambiguity:** when requirements disagree or a criterion is unclear on a real product question (direction, scope or
+  release, legal or compliance, money, access, infrastructure), do not guess: stop and write the question in the PR body for the owner.
   Small product details (formats, rounding, default views, icons, placeholders, wording, which of two texts to follow
   when the intent is clear) the lead decides, records in the PR body and the decision log, and tells the owner after.
   Every decision made without the owner is a «Рішення ведучого» line with a weight `гроші|дані|обсяг|дрібне`; critical
