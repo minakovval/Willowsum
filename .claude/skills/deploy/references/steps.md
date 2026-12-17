@@ -28,7 +28,7 @@ CICD-05@PoC describes the intended flow: a manual start by the owner, confirmed 
 the commit hash; a DB restore point first; migrations as a separate step before the code; the new version
 beside the old one, traffic switched after «ready»; smoke tests (sign-in, a record in a test space, a
 background job); automatic return to the previous version on failure; a release log entry (version, time,
-who approved, PRs). **Delivery to the server** is decided in [ADR-0016](../../../docs/adr/0016-delivery-to-server-without-ssh.md):
+who approved, PRs). **Delivery to the server** is decided in [ADR-0016](../../../../docs/adr/0016-delivery-to-server-without-ssh.md):
 the pipeline calls OCI Run Command with one fixed script and a 7-character image tag; no SSH from CI, no GitHub
 token on the server (owner tasks: `docs/ops/browser-tasks/12-oci-run-command-delivery.md`; proposal until the
 review closes). **Перевірити, коли буде сервер:** the actual workflow and commands do not exist yet (rows C5b–C5c);

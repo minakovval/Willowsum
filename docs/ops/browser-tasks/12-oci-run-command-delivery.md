@@ -2,7 +2,7 @@
 
 **Створено:** 2026-12-17 · **Оновлено:** 2026-12-17
 
-**Дозвіл власника:** зміна політики доступу CI в production потребує його схвалення ([deploy](../../../.claude/skills/deploy/SKILL.md) §3). Власник, віддаючи тобі цей файл, схвалює саме ці два кроки (рядок `Рішення власника (дата): схвалено …` він записує сам).
+**Дозвіл власника:** зміна налаштувань production потребує його схвалення ([deploy](../../../.claude/skills/deploy/SKILL.md) §3). Власник, віддаючи тобі цей файл, схвалює саме крок 1 (рядок `Рішення власника (дата): схвалено …` він записує сам).
 
 **Причина:** [ADR-0016](../../adr/0016-delivery-to-server-without-ssh.md): розгортання нового образу виконує OCI Run Command, а не SSH із CI. Це OW6 плану [wave-9.md](../../plans/wave-9.md).
 
@@ -18,7 +18,7 @@
 ## Мета
 
 1. На екземплярі `willowsum` увімкнено плагін Run Command в Oracle Cloud Agent.
-2. Політика `willowsum-ci-access` дістала оператор(и) на Run Command лише для цього екземпляра.
+2. Політику **не** змінюємо: оператор на Run Command отримає окремий принципал розгортання, не група `willowsum-ci` (ADR-0016, п. 3); кроки для нього C5c допише в це завдання.
 
 Більше нічого не змінюється.
 
@@ -42,26 +42,17 @@
 1. Compute → Instances → у compartment `willowsum-production` (або там, де лежить сервер) відкрий `willowsum` → вкладка Oracle Cloud Agent.
 2. Знайди плагін «Compute Instance Run Command». Якщо його немає в списку — **ЗУПИНКА** (Cloud Agent не підтримує його на цьому екземплярі; повідом власника, ADR-0016 тоді змінює вибір на варіант (а)).
 3. Перемикач Enabled; дочекайся стану Running (до кількох хвилин, оновлюй сторінку). Інші плагіни не чіпай.
-4. Скопіюй OCID екземпляра (кнопка Copy біля OCID у заголовку) для кроку 2.
 
-### Крок 2. Оператори політики
+### Крок 2. Політика — пізніше
 
-Identity & Security → Policies → у кореневому compartment → `willowsum-ci-access` → Edit Policy Statements → Add Another Statement:
-
-`Allow group 'Default'/'willowsum-ci' to manage instance-agent-command-family in compartment willowsum-production where target.instance.id = '<OCID екземпляра з кроку 1>'`
-
-Підстав OCID замість `<…>` (лапки лишаються одинарні). Якщо перевірка політики відмовляє через `where` (цей тип ресурсу не підтримує змінну), **ЗУПИНКА**: не прибирай `where` самостійно, повідом власника, що потрібне рішення ведучого. Якщо політика приймає оператор, додай ще один — для читання результату:
-
-`Allow group 'Default'/'willowsum-ci' to read instance-agent-command-execution-family in compartment willowsum-production where target.instance.id = '<той самий OCID>'`
-
-Save Changes. Інші оператори не чіпай.
+Політику `willowsum-ci-access` не відкривай і не змінюй. Оператори для окремого принципала розгортання з'являться тут після C5c (ADR-0016, п. 3).
 
 ## Звіт власнику
 
 ```
 Плагін Run Command на екземплярі willowsum: Running — так/ні.
-Політика willowsum-ci-access: додано оператор(и) — 1/2/жодного; OCID у звіт не вставляти, лише «підставлено».
+Політика: не змінювалась.
 Інше, що змінилося: нічого.
 ```
 
-Скасування: плагін — Disabled; з політики — Delete цих операторів.
+Скасування: плагін — Disabled.
