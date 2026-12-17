@@ -1,6 +1,6 @@
 # Merge checklist (step 6, full text)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-12-10
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-17
 
 Read when you are about to merge. The merge conditions and approvals themselves: AGENTS.md step 7 and
 [merge rules](../../../references/merge-rules.md) (including «Merge on Ready, follow up separately»).
@@ -17,10 +17,9 @@ Read when you are about to merge. The merge conditions and approvals themselves:
      applies the rules in this file;
    - **The merge itself**, once the rules below hold: `node tools/pr-rules/automerge.mjs <PR> [--worktree <path>]
      [--sync-confirm]` (a background command) marks a draft ready, waits for CI on the head, runs the same checks
-     (a cancelled run of any job counts when a run of the same name and app succeeded on that head and started
-     later, a newer replacement after a `cancel-in-progress` cancel; without one it stays red), merges with squash
+     (a cancelled run counts only when a later run of the same name and app succeeded on that head), merges with squash
      on the exact head SHA and resets the main clone and the worktree to the new `origin/main`. It prints `MERGED …` and
-     `LEAD open PRs: N of 7` (SKILL.md §3), or the `FAIL` lines and `NOT MERGED`; read its `READ` lines (owner «stop» or questions) before you start it. It is the only merge path: no private script, no manual merge (owner, 2026-12-10, proposals 1–2);
+     `LEAD open PRs: N of 7` (SKILL.md §3), or the `FAIL` lines and `NOT MERGED`. It is the only merge path: no private script, no manual merge (owner, 2026-12-10, proposals 1–2);
    - State of all open PRs in one call (head, CI, verdicts on the head, `behind_by`, `mergeable_state`, labels): `node tools/pipeline-status/index.mjs [<PR> …]`.
    - the latest `Verdict: Ready` names that exact SHA, and for `sensitive` the latest `Security verdict: Ready`
      too; any later commit needs a re-review of that commit (exception: «The lead confirms a sync itself» below;
@@ -28,23 +27,19 @@ Read when you are about to merge. The merge conditions and approvals themselves:
    - for `owner-decision` PRs the body and the decision log record the owner's decision; cloud or production
      actions need the owner's approval (AGENTS.md step 7);
    - no owner «stop» or question on the PR: you are not subscribed to it (SKILL.md step 3), so before every merge
-     read its comments (the script lists those since the last review: `READ` lines) and the
-     review bodies.
+     read its comments (the script's `READ` lines: those since the last review) and the review bodies.
    **Order**: code PRs with Ready before docs PRs (else their syncs repeat, #203); a docs PR with decisions that
    code depends on — at once. Among code PRs, a `sensitive` PR whose verdict is expected within ≈ 1 h merges first
    (the other is synced after it); if not so soon, merge the ready PR at once. While a `sensitive` PR in security
    review or a fix round is open, do not merge ahead of it a PR whose file list intersects its files; merge that
    PR after it, unless it fixes a red `main` or a security issue, or the owner says otherwise.
-   **Sync only when needed** (full syncs and their review rounds were the largest waste).
-   Before every merge check `mergeable_state` (`dirty` is a conflict, CI
-   does not run on it, #249; `unknown` → ask again after a few seconds; the script does it) and run the check below. Sync only when the
+   **Sync only when needed.** Before every merge check `mergeable_state` (`dirty` is a conflict, CI does not run on
+   it, #249; `unknown` → ask again; the script does it) and run the check below. Sync only when the
    PR conflicts, when GitHub refuses the merge, or when `main` changed since the PR's merge-base any of: the PR's own
    files, `packages/api-contract/**` other than `openapi.json` and `src/schema.ts`, `apps/api/module-rules.json`, or
-   migrations of a module the PR touches. `packages/api-contract/openapi.json` and `src/schema.ts` need no sync by
-   themselves: «Contract check on main» (`.github/workflows/main-contract-check.yml`) runs `pnpm contract:check` and
-   `pnpm typecheck` after every push to `main`, so a broken contract or a client that no longer compiles shows up at
-   once as a red `main`. Otherwise merge with `behind_by` > 0, no sync, no confirmation (CI green and the verdicts on the PR's own head as above).
-   CI on `main` after every merge catches the rest: **a red `main` is the top priority** — stop merging,
+   migrations of a module the PR touches (`openapi.json` and `src/schema.ts` are checked by «Contract check on main»
+   after every push to `main`: a break shows as a red `main`). Otherwise merge with `behind_by` > 0, no sync, no confirmation (CI green and the verdicts on the PR's own head as above).
+   CI on `main` after every merge catches the rest; **a red `main` comes first**: stop merging,
    start `investigate-ci-failure` on `main`, merge again only when `main` is green. The daily check of `main`
    (ADR-0008) stays. The check is part of `node tools/pr-rules/merge-ready.mjs <PR>`; its line reads
    `no sync needed` or `sync: <file> (<reason>)…` (a missing or truncated file list counts as sync).
@@ -53,6 +48,10 @@ Read when you are about to merge. The merge conditions and approvals themselves:
    rounds»). A branch that updates from `main` with no conflicts and no regenerated files the lead updates itself (as
    #255, #256), otherwise an agent; when a fix round is due anyway, the fix agent syncs (SKILL.md step 4); a
    `sensitive` PR's confirmation round goes to one agent for both verdicts (SKILL.md step 5).
+   **Batch merge** (owner, 2026-12-17): the lead may check 4–5 Ready PRs with disjoint files in one test branch from
+   the current `main` (a draft PR, never merged, closed afterwards). When its CI is green and `main` has not moved since
+   the batch was built, each PR is squash-merged on its own head without a sync, as long as `merge-ready` shows no
+   failure other than the sync line. Any other failure, a moved `main` or a changed head → the normal path above.
    **The lead confirms only a sync with an unchanged diff.** An author's fix after «Changes requested» is confirmed
    only by a reviewer agent (`review-pr` «6. Confirmation rounds»); the only exception is a fix that `patch-equal.mjs`
    reports `equal` to the reviewers' patches (SKILL.md step 5; `sensitive` PRs under its conditions). Otherwise a lead's `Verdict: Ready` does not
