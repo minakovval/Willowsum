@@ -68,6 +68,7 @@ import {
   type BalanceToSet,
 } from "./opening-balances.ts";
 import {
+  ADD_CURRENCIES_MAX,
   readiness,
   SYSTEM_ANSWER_KINDS,
   type FilePlan,
@@ -612,7 +613,8 @@ interface Checked {
 /**
  * IMP-02@main-flows FR 3, AC3 (G14 part 2): the currencies each existing account takes from the batch as wallets, by the
  * person's decisions «Це мій наявний» with «+ додати ще валюту» (codes only, each once, sorted; an account decided twice
- * in different files takes the union). Pure.
+ * in different files takes the union). At most {@link ADD_CURRENCIES_MAX} per account, the alphabetical cut the step's row
+ * shows (account-rows.ts), so apply adds no more than the person saw (#1806). Pure.
  */
 export function currenciesToAdd(
   reviews: readonly Pick<FileReview, "batchFileId">[],
@@ -629,7 +631,7 @@ export function currenciesToAdd(
     for (const c of d.addCurrencies) set.add(c);
     by.set(id, set);
   }
-  return Object.fromEntries([...by].map(([id, set]) => [id, [...set].sort()]));
+  return Object.fromEntries([...by].map(([id, set]) => [id, [...set].sort().slice(0, ADD_CURRENCIES_MAX)]));
 }
 
 const DECIDING: ReadonlySet<BatchState> = new Set(["parsed", "needs-review"]);
