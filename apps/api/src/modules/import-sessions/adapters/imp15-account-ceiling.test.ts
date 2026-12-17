@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { StatementParser } from "../../file-parsers/index.ts";
-import { ParseRefused, withRecipe, type ParseRecipe, type StatementOptions } from "../application/index.ts";
+import type { StatementOptions, StatementParser } from "../../file-parsers/index.ts";
+import { ParseRefused, withRecipe, type ParseRecipe } from "../application/index.ts";
 import { MAX_FILE_ACCOUNTS } from "../domain/parse.ts";
-import { parsePorts, type ParseModules } from "./parse-ports.ts";
+import { parsePorts, storageRejection, type ParseModules } from "./parse-ports.ts";
+import { parseRefusal, ROWS_TOO_LARGE, sealedRowsOf } from "../application/parse.ts";
 
 /**
  * IMP-15@main-flows FR 4 (#1629, #1635): the ceiling of accounts per file is checked where every read of a statement
@@ -54,5 +55,29 @@ describe("IMP-15@main-flows FR 4: more than 200 accounts in one file are refused
     await expect(
       withRecipe(portsFor(MAX_FILE_ACCOUNTS), HOUSEHOLD, new Uint8Array(), statement, recipe),
     ).resolves.toBeDefined();
+  });
+});
+
+describe("IMP-15@main-flows FR 7: rows over what one import stores are a refusal by size, not a damaged file", () => {
+  const sealed = (n: number) =>
+    ({
+      v: 1,
+      reading: {},
+      analysis: {},
+      events: { events: Array.from({ length: n }, (_, i) => ({ row: i + 1 })) },
+    }) as never;
+
+  it("IMP-15@main-flows FR 7: the parsed rows over the stored ceiling are not sealed, the ones at it are", () => {
+    const size = sealedRowsOf(sealed(10))!.length;
+    expect(sealedRowsOf(sealed(10), size)).not.toBeNull();
+    expect(sealedRowsOf(sealed(10), size - 1)).toBeNull();
+  });
+
+  it("IMP-15@main-flows FR 7: the refusal says the file is too large, names the wide format's ceiling and advises splitting; it is not «Файл пошкоджено»", () => {
+    const r = parseRefusal(ROWS_TOO_LARGE, storageRejection);
+    expect(r.status).toBe(422);
+    expect(r.message.uk).toMatch(/завеликий для одного імпорту.*55 000.*Розділіть файл/);
+    expect(r.message.en).toMatch(/too large for one import.*55,000.*Split the file/);
+    expect(r.message.uk).not.toBe(parseRefusal("CORRUPTED", storageRejection).message.uk);
   });
 });

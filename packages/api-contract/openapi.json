@@ -52129,6 +52129,18 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "fileRow": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -52144,7 +52156,8 @@
                           "bankStatus",
                           "flags",
                           "accountPending",
-                          "account"
+                          "account",
+                          "fileRow"
                         ],
                         "additionalProperties": false
                       }

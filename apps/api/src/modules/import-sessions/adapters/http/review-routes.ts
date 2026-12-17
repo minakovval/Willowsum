@@ -101,6 +101,8 @@ const reviewRowSchema = z.object({
   accountPending: z.boolean(),
   /** IMP-15: the key of the row's account in a file with several accounts; null — the file's one account. */
   account: z.string().nullable(),
+  /** IMP-15 FR 7: the file's row (from 1) of a row of the wide format, which `row` is the event's number of; null — `row` is the file's row. */
+  fileRow: z.number().int().min(1).nullable(),
 });
 
 function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
@@ -125,6 +127,7 @@ function presentRow(r: ReviewRow): z.input<typeof reviewRowSchema> {
     flags: [...r.flags],
     accountPending: r.accountPending,
     account: r.account,
+    fileRow: r.fileRow,
   };
 }
 

@@ -196,6 +196,33 @@ describe("IMP-15@main-flows AC8: before the confirmation nothing is decided", ()
   });
 });
 
+describe("IMP-15@main-flows FR 7: the file's row of a wide event", () => {
+  it("IMP-15@main-flows FR 7: the rows of a wide file show the file's row they were read from, a file of one account shows none", () => {
+    const file = wide();
+    const ds: Decided[] = [];
+    // Three columns: the events 1–3 are the file's row 1, 4–6 the row 2, 7 the row 3.
+    const events = [1, 2, 3, 4, 6, 7].map((n) => ev(n, `a${(n - 1) % 3}`));
+    const rows = reviewRows(events, {} as never, file, ds, readiness([file], ds).files[0]!);
+    expect(rows.map((r) => [r.row, r.fileRow])).toEqual([
+      [1, 1],
+      [2, 1],
+      [3, 1],
+      [4, 2],
+      [6, 2],
+      [7, 3],
+    ]);
+    const column = {
+      ...file,
+      checks: { ...file.checks, accounts: { ...file.checks.accounts!, source: "column" as const } },
+    };
+    expect(
+      reviewRows([ev(5, "a0")], {} as never, column, [], readiness([column], []).files[0]!).map(
+        (r) => r.fileRow,
+      ),
+    ).toEqual([null]);
+  });
+});
+
 describe("IMP-15@main-flows AC9: a column taken out of the accounts and the rest confirmed", () => {
   it("IMP-15@main-flows AC9: «Готівка» is no row of the step, its rows are not imported, the other two go on", () => {
     const ds = decided([existing("a0", MINE), existing("a2", EUR), skip("a1"), confirm]);

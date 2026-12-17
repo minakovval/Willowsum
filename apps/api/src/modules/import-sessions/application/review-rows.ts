@@ -1,4 +1,5 @@
 import { Decimal } from "@willowsum/domain-kernel";
+import { wideSourceRow } from "../../file-parsers/index.ts";
 import type { RowOutcome } from "../../duplicate-matching/index.ts";
 import type {
   AmountReading,
@@ -92,6 +93,12 @@ export interface ReviewRow {
   readonly accountPending: boolean;
   /** IMP-15: the key (`a0`…) of the row's account in a file with several; null — the file's one account. */
   readonly account: string | null;
+  /**
+   * IMP-15 FR 7 (#1622): the file's row (from 1) the row was read from, for a row of the wide format — there one file
+   * row holds an amount for each account and `row` is the event's own number; null — `row` already is the file's row.
+   * The window of the original and the list of rows show this one.
+   */
+  readonly fileRow: number | null;
 }
 
 export interface FileReviewSummary {
@@ -143,6 +150,7 @@ export function reviewRows(
     !decisions.some(
       (x) => x.decision.kind === "file-accounts-confirm" && x.decision.fileId === review.batchFileId,
     );
+  const wideColumns = checks.accounts?.source === "wide" ? checks.accounts.accounts.length : null;
   return events.map((e): ReviewRow => {
     const action = d.disposition(e.row);
     const accountPending = awaiting && e.account !== undefined;
@@ -181,6 +189,7 @@ export function reviewRows(
       flags: [...e.flags],
       accountPending,
       account: e.account ?? null,
+      fileRow: wideColumns === null ? null : wideSourceRow(e.row, wideColumns),
     };
   });
 }
