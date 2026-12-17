@@ -51,6 +51,7 @@ export type HandOff =
     }
   | ManagedHandOff
   | MergedHandOff
+  | WalletMovedHandOff
   | CurrencyHandOff
   | {
       /** «Основне» or «Реквізити» (FIN-12 FR 4, FR 6): the audit entry of the fields changed. */
@@ -74,6 +75,25 @@ export interface CurrencyHandOff {
   readonly added: HandOffSubaccount | null;
   readonly removed: { readonly subaccountId: string; readonly openingEntryId: string | null } | null;
   /** Before and after of the currency, its opening balance and date. */
+  readonly changes: readonly AuditChange[];
+}
+
+/**
+ * IMP-02@main-flows FR 2, AC2 (wallet-moves.ts): a wallet moved to another account — «Винести в окремий рахунок»,
+ * «Приєднати рахунок як гаманець» or the undo of the first. The wallet keeps its id and ledger account, so the journal
+ * is untouched; the transactions on it follow to `toAccountId` (module transactions, `MergeTransactions.moveWallet`),
+ * then one audit entry on each of the two accounts.
+ */
+export interface WalletMovedHandOff {
+  readonly kind: "wallet-moved";
+  /** The account the entry is keyed by: the one the wallet goes to. */
+  readonly accountId: string;
+  readonly fromAccountId: string;
+  readonly subaccountId: string;
+  readonly actorAccountId: string;
+  readonly changeId: string;
+  readonly op: "split" | "join" | "undo";
+  /** Before and after, the same on both accounts' entries; no sensitive value. */
   readonly changes: readonly AuditChange[];
 }
 
@@ -135,6 +155,15 @@ export interface MergedHandOff {
  */
 export interface MergeTransactions {
   readonly module: string;
+  /**
+   * IMP-02@main-flows FR 2: every transaction on the wallet (subaccount) goes to `toAccountId`; the ledger is untouched
+   * (the wallet's ledger account is the same), so a transfer between this wallet and another becomes a transfer
+   * between accounts without a journal move. Idempotent; how many rows moved.
+   */
+  moveWallet(
+    householdId: string,
+    input: { readonly subaccountId: string; readonly toAccountId: string; readonly actorAccountId: string },
+  ): Promise<{ readonly moved: number }>;
   /** How many transfers have both sides on the two accounts (the merge's warning; read before it, so a guide only). */
   internalTransfers(householdId: string, accountIds: readonly [string, string]): Promise<number>;
   move(
@@ -590,6 +619,7 @@ export async function applyHandOff(
 ): Promise<void> {
   if (handOff.kind === "managed") return applyManaged(deps, accounts, householdId, handOff);
   if (handOff.kind === "merged") return applyMerged(deps, accounts, householdId, handOff);
+  if (handOff.kind === "wallet-moved") return applyWalletMoved(deps, householdId, handOff);
   if (handOff.kind === "currency-changed") {
     if (handOff.added) await openSubaccount(deps.ledger, householdId, handOff.added);
     if (handOff.removed?.openingEntryId)
@@ -696,4 +726,28 @@ async function applyMerged(
     },
     `accounts.merged:${handOff.changeId}`,
   );
+}
+
+/** A wallet move's hand-off: the transactions first (idempotent), then the audit entry of each account by its key. */
+async function applyWalletMoved(
+  deps: HandOffDeps,
+  householdId: string,
+  handOff: WalletMovedHandOff,
+): Promise<void> {
+  const modules = deps.mergeTransactions;
+  if (!modules) throw new Error("a wallet move needs the modules that keep transactions");
+  for (const module of modules)
+    await module.moveWallet(householdId, {
+      subaccountId: handOff.subaccountId,
+      toAccountId: handOff.accountId,
+      actorAccountId: handOff.actorAccountId,
+    });
+  for (const accountId of [handOff.fromAccountId, handOff.accountId])
+    await deps.audit.settingsChanged(
+      householdId,
+      handOff.actorAccountId,
+      accountId,
+      handOff.changes,
+      `accounts.wallet-moved:${handOff.changeId}:${accountId}`,
+    );
 }

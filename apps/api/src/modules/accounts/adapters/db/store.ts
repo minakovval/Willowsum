@@ -190,6 +190,78 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
         [householdId, accountId, o.ownerAccountId, o.share, o.validFrom, o.validTo],
       );
     },
+    async moveSubaccount(householdId, subaccountId, accountId, position) {
+      await q.query(
+        `UPDATE subaccounts SET account_id = $3, position = $4 WHERE household_id = $1 AND id = $2`,
+        [householdId, subaccountId, accountId, position],
+      );
+    },
+    async insertWalletMove(householdId, m) {
+      await q.query(
+        `INSERT INTO wallet_moves (household_id, id, kind, subaccount_id, from_account_id, from_position,
+           to_account_id, actor_account_id, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          householdId,
+          m.id,
+          m.kind,
+          m.subaccountId,
+          m.fromAccountId,
+          m.fromPosition,
+          m.toAccountId,
+          m.actorAccountId,
+          new Date(m.createdAtMs),
+        ],
+      );
+    },
+    async lockWalletMove(householdId, moveId) {
+      const { rows } = await q.query<{
+        id: string;
+        kind: "split" | "join";
+        subaccount_id: string;
+        from_account_id: string;
+        from_position: number;
+        to_account_id: string;
+        actor_account_id: string;
+        created_at: Date;
+        undone_at: Date | null;
+      }>(
+        `SELECT id, kind, subaccount_id, from_account_id, from_position, to_account_id, actor_account_id, created_at,
+                undone_at
+           FROM wallet_moves WHERE household_id = $1 AND id = $2 FOR UPDATE`,
+        [householdId, moveId],
+      );
+      const r = rows[0];
+      return r
+        ? {
+            id: r.id,
+            kind: r.kind,
+            subaccountId: r.subaccount_id,
+            fromAccountId: r.from_account_id,
+            fromPosition: r.from_position,
+            toAccountId: r.to_account_id,
+            actorAccountId: r.actor_account_id,
+            createdAtMs: r.created_at.getTime(),
+            undone: r.undone_at !== null,
+          }
+        : null;
+    },
+    async markWalletMoveUndone(householdId, moveId) {
+      await q.query(`UPDATE wallet_moves SET undone_at = now() WHERE household_id = $1 AND id = $2`, [
+        householdId,
+        moveId,
+      ]);
+    },
+    async walletMovePending(householdId, accountId) {
+      const { rows } = await q.query(
+        `SELECT 1 FROM jobs
+          WHERE household_id = $1 AND name = $2 AND state <> 'done' AND payload->>'kind' = 'wallet-moved'
+            AND lower($3::text) IN (lower(payload->>'accountId'), lower(payload->>'fromAccountId'))
+          LIMIT 1`,
+        [householdId, HAND_OFF_JOB.name, accountId],
+      );
+      return rows.length > 0;
+    },
     async setStatementBalance(householdId, subaccountId, statement) {
       await q.query(
         `UPDATE subaccounts SET statement_balance = $3, statement_balance_on = $4::date

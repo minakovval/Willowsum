@@ -66,6 +66,14 @@ export {
   type DetailsInput,
 } from "./details.ts";
 export {
+  joinIssues,
+  splitAccountName,
+  splitIssue,
+  undoable,
+  undoableUntil,
+  WALLET_MOVE_UNDO_MS,
+} from "./wallet-moves.ts";
+export {
   checkAddedCurrency,
   freePosition,
   removalIssue,
