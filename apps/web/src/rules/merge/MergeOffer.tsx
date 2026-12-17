@@ -145,7 +145,7 @@ export function MergeOffer({
       >
         <ul className="rules-merge-groups">
           {groups.map((g) => (
-            <li key={g.id} className="rules-merge-group" data-kind={g.kind}>
+            <li key={g.id} className="ws-card rules-merge-group" data-kind={g.kind}>
               <div className="rules-merge-head">
                 <Badge
                   tone={g.kind === "conflict" ? "attention" : "info"}

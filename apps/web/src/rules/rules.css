@@ -337,8 +337,6 @@
   display: grid;
   gap: var(--ws-space-2);
   padding: var(--ws-space-3);
-  border: 1px solid var(--ws-line);
-  border-radius: var(--ws-radius-md);
   overflow-wrap: anywhere;
 }
 
