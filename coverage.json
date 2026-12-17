@@ -1,19 +1,19 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-17T21:34:26.467Z",
-  "sha": "acb6cbf0c62773277f12db0c57f757c703cc2b4f",
+  "generatedAt": "2026-12-17T21:52:24.739Z",
+  "sha": "b07e64c313d2f9825a896198e7177ee2662f4b20",
   "releases": [
     {
       "release": "PoC",
       "slices": 153,
       "FR": {
         "covered": 1143,
-        "total": 1143
+        "total": 1144
       },
       "AC": {
         "covered": 1159,
-        "total": 1159
+        "total": 1165
       },
       "EC": {
         "covered": 212,
@@ -21,7 +21,7 @@
       },
       "items": {
         "covered": 2514,
-        "total": 2515
+        "total": 2522
       }
     },
     {
@@ -149,11 +149,11 @@
       "slices": 29,
       "FR": {
         "covered": 151,
-        "total": 333
+        "total": 334
       },
       "AC": {
         "covered": 169,
-        "total": 323
+        "total": 329
       },
       "EC": {
         "covered": 62,
@@ -161,7 +161,7 @@
       },
       "items": {
         "covered": 382,
-        "total": 774
+        "total": 781
       }
     },
     {
@@ -169,11 +169,11 @@
       "slices": 103,
       "FR": {
         "covered": 335,
-        "total": 1177
+        "total": 1178
       },
       "AC": {
         "covered": 337,
-        "total": 1207
+        "total": 1214
       },
       "EC": {
         "covered": 102,
@@ -181,7 +181,7 @@
       },
       "items": {
         "covered": 774,
-        "total": 2713
+        "total": 2721
       }
     },
     {
@@ -389,11 +389,11 @@
       "slices": 101,
       "FR": {
         "covered": 138,
-        "total": 1057
+        "total": 1058
       },
       "AC": {
         "covered": 169,
-        "total": 1020
+        "total": 1027
       },
       "EC": {
         "covered": 49,
@@ -401,7 +401,7 @@
       },
       "items": {
         "covered": 356,
-        "total": 2361
+        "total": 2369
       }
     },
     {
@@ -4280,11 +4280,11 @@
       "block": "planning",
       "FR": {
         "covered": 25,
-        "total": 25
+        "total": 26
       },
       "AC": {
         "covered": 23,
-        "total": 23
+        "total": 29
       },
       "EC": {
         "covered": 6,
@@ -4292,10 +4292,10 @@
       },
       "items": {
         "covered": 54,
-        "total": 54
+        "total": 61
       },
       "fingerprintErrors": 0,
-      "status": "готово"
+      "status": "у роботі"
     },
     {
       "id": "BUD-03",
