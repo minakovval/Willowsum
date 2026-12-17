@@ -20,8 +20,10 @@ const lines = (body) => prose(body).split('\n');
 /** Does the body hold a well-formed «Рішення власника (YYYY-MM-DD): …» line? */
 export const hasOwnerDecisionLine = (body) => lines(body).some((l) => OWNER_LINE.test(l));
 
-/** Does the body hold a well-formed owner-decision line that mentions `size-exception` (the lead put the label, AGENTS.md step 5)? */
-export const hasSizeExceptionDecisionLine = (body) => lines(body).some((l) => OWNER_LINE.test(l) && /size-exception/.test(l));
+/** Does the body hold a well-formed owner-decision line that mentions the exception `label` (the lead put it, AGENTS.md step 5)? */
+export const hasExceptionDecisionLine = (body, label) => lines(body).some((l) => OWNER_LINE.test(l) && l.includes(label));
+export const hasSizeExceptionDecisionLine = (body) => hasExceptionDecisionLine(body, 'size-exception');
+export const hasGateExceptionDecisionLine = (body) => hasExceptionDecisionLine(body, 'gate-exception');
 
 /** The technical-decision lines: `ok` (well formed, with the review id) and `bad` (start the same way, do not parse). */
 export function technicalDecisions(body) {
