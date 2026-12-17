@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "version": 2,
-  "generatedAt": "2026-12-17T20:02:18.215Z",
-  "sha": "7d2d34bfaf4e3ccf7999fe36c88a24cbbb7b66bd",
+  "generatedAt": "2026-12-17T20:39:33.321Z",
+  "sha": "87e73c30ed0c2010dcc2c2db8b6b4ef0df2f2700",
   "releases": [
     {
       "release": "PoC",
@@ -46,122 +46,282 @@
     },
     {
       "release": "cloud",
-      "slices": 1,
+      "slices": 23,
       "FR": {
-        "covered": 1,
-        "total": 1
+        "covered": 43,
+        "total": 159
       },
       "AC": {
         "covered": 0,
-        "total": 0
+        "total": 77
       },
       "EC": {
         "covered": 0,
-        "total": 0
+        "total": 25
       },
       "items": {
-        "covered": 1,
-        "total": 1
+        "covered": 43,
+        "total": 261
       }
     },
     {
-      "release": "PoC v2",
-      "slices": 125,
+      "release": "accounts",
+      "slices": 66,
       "FR": {
-        "covered": 719,
-        "total": 1133
+        "covered": 364,
+        "total": 510
       },
       "AC": {
-        "covered": 709,
-        "total": 1092
-      },
-      "EC": {
-        "covered": 157,
-        "total": 260
-      },
-      "items": {
-        "covered": 1585,
-        "total": 2485
-      }
-    },
-    {
-      "release": "MVP",
-      "slices": 344,
-      "FR": {
-        "covered": 645,
-        "total": 2927
-      },
-      "AC": {
-        "covered": 815,
-        "total": 3022
-      },
-      "EC": {
-        "covered": 159,
-        "total": 724
-      },
-      "items": {
-        "covered": 1619,
-        "total": 6673
-      }
-    },
-    {
-      "release": "v1-mobile",
-      "slices": 65,
-      "FR": {
-        "covered": 53,
-        "total": 693
-      },
-      "AC": {
-        "covered": 51,
-        "total": 680
-      },
-      "EC": {
-        "covered": 29,
-        "total": 212
-      },
-      "items": {
-        "covered": 133,
-        "total": 1585
-      }
-    },
-    {
-      "release": "v1",
-      "slices": 163,
-      "FR": {
-        "covered": 175,
-        "total": 1634
-      },
-      "AC": {
-        "covered": 199,
-        "total": 1551
+        "covered": 386,
+        "total": 549
       },
       "EC": {
         "covered": 59,
-        "total": 460
+        "total": 84
       },
       "items": {
-        "covered": 433,
-        "total": 3645
+        "covered": 809,
+        "total": 1143
       }
     },
     {
-      "release": "v2",
-      "slices": 60,
+      "release": "import",
+      "slices": 25,
       "FR": {
-        "covered": 39,
-        "total": 576
+        "covered": 166,
+        "total": 260
       },
       "AC": {
-        "covered": 27,
-        "total": 465
+        "covered": 152,
+        "total": 237
       },
       "EC": {
-        "covered": 11,
-        "total": 178
+        "covered": 34,
+        "total": 53
       },
       "items": {
-        "covered": 77,
-        "total": 1219
+        "covered": 352,
+        "total": 550
+      }
+    },
+    {
+      "release": "ui-base",
+      "slices": 5,
+      "FR": {
+        "covered": 26,
+        "total": 26
+      },
+      "AC": {
+        "covered": 31,
+        "total": 38
+      },
+      "EC": {
+        "covered": 9,
+        "total": 14
+      },
+      "items": {
+        "covered": 66,
+        "total": 78
+      }
+    },
+    {
+      "release": "ds",
+      "slices": 4,
+      "FR": {
+        "covered": 11,
+        "total": 26
+      },
+      "AC": {
+        "covered": 16,
+        "total": 29
+      },
+      "EC": {
+        "covered": 4,
+        "total": 6
+      },
+      "items": {
+        "covered": 31,
+        "total": 61
+      }
+    },
+    {
+      "release": "budget",
+      "slices": 29,
+      "FR": {
+        "covered": 151,
+        "total": 333
+      },
+      "AC": {
+        "covered": 169,
+        "total": 323
+      },
+      "EC": {
+        "covered": 62,
+        "total": 118
+      },
+      "items": {
+        "covered": 382,
+        "total": 774
+      }
+    },
+    {
+      "release": "family",
+      "slices": 103,
+      "FR": {
+        "covered": 335,
+        "total": 1177
+      },
+      "AC": {
+        "covered": 337,
+        "total": 1207
+      },
+      "EC": {
+        "covered": 102,
+        "total": 329
+      },
+      "items": {
+        "covered": 774,
+        "total": 2713
+      }
+    },
+    {
+      "release": "shop-orders",
+      "slices": 1,
+      "FR": {
+        "covered": 0,
+        "total": 7
+      },
+      "AC": {
+        "covered": 0,
+        "total": 7
+      },
+      "EC": {
+        "covered": 0,
+        "total": 2
+      },
+      "items": {
+        "covered": 0,
+        "total": 16
+      }
+    },
+    {
+      "release": "web-mobile",
+      "slices": 56,
+      "FR": {
+        "covered": 115,
+        "total": 225
+      },
+      "AC": {
+        "covered": 334,
+        "total": 528
+      },
+      "EC": {
+        "covered": 19,
+        "total": 43
+      },
+      "items": {
+        "covered": 468,
+        "total": 796
+      }
+    },
+    {
+      "release": "capital-1",
+      "slices": 63,
+      "FR": {
+        "covered": 20,
+        "total": 402
+      },
+      "AC": {
+        "covered": 15,
+        "total": 396
+      },
+      "EC": {
+        "covered": 3,
+        "total": 87
+      },
+      "items": {
+        "covered": 38,
+        "total": 885
+      }
+    },
+    {
+      "release": "capital-2",
+      "slices": 18,
+      "FR": {
+        "covered": 0,
+        "total": 142
+      },
+      "AC": {
+        "covered": 0,
+        "total": 134
+      },
+      "EC": {
+        "covered": 0,
+        "total": 41
+      },
+      "items": {
+        "covered": 0,
+        "total": 317
+      }
+    },
+    {
+      "release": "capital-3",
+      "slices": 12,
+      "FR": {
+        "covered": 9,
+        "total": 87
+      },
+      "AC": {
+        "covered": 7,
+        "total": 82
+      },
+      "EC": {
+        "covered": 3,
+        "total": 26
+      },
+      "items": {
+        "covered": 19,
+        "total": 195
+      }
+    },
+    {
+      "release": "capital-4",
+      "slices": 10,
+      "FR": {
+        "covered": 0,
+        "total": 111
+      },
+      "AC": {
+        "covered": 0,
+        "total": 93
+      },
+      "EC": {
+        "covered": 0,
+        "total": 27
+      },
+      "items": {
+        "covered": 0,
+        "total": 231
+      }
+    },
+    {
+      "release": "capital-5",
+      "slices": 5,
+      "FR": {
+        "covered": 0,
+        "total": 43
+      },
+      "AC": {
+        "covered": 0,
+        "total": 32
+      },
+      "EC": {
+        "covered": 0,
+        "total": 14
+      },
+      "items": {
+        "covered": 0,
+        "total": 89
       }
     },
     {
@@ -182,6 +342,326 @@
       "items": {
         "covered": 0,
         "total": 13
+      }
+    },
+    {
+      "release": "beta",
+      "slices": 43,
+      "FR": {
+        "covered": 144,
+        "total": 422
+      },
+      "AC": {
+        "covered": 91,
+        "total": 320
+      },
+      "EC": {
+        "covered": 27,
+        "total": 88
+      },
+      "items": {
+        "covered": 262,
+        "total": 830
+      }
+    },
+    {
+      "release": "aggregators",
+      "slices": 3,
+      "FR": {
+        "covered": 0,
+        "total": 55
+      },
+      "AC": {
+        "covered": 0,
+        "total": 41
+      },
+      "EC": {
+        "covered": 0,
+        "total": 11
+      },
+      "items": {
+        "covered": 0,
+        "total": 107
+      }
+    },
+    {
+      "release": "billing",
+      "slices": 101,
+      "FR": {
+        "covered": 138,
+        "total": 1057
+      },
+      "AC": {
+        "covered": 169,
+        "total": 1020
+      },
+      "EC": {
+        "covered": 49,
+        "total": 284
+      },
+      "items": {
+        "covered": 356,
+        "total": 2361
+      }
+    },
+    {
+      "release": "vault",
+      "slices": 28,
+      "FR": {
+        "covered": 0,
+        "total": 254
+      },
+      "AC": {
+        "covered": 0,
+        "total": 176
+      },
+      "EC": {
+        "covered": 0,
+        "total": 68
+      },
+      "items": {
+        "covered": 0,
+        "total": 498
+      }
+    },
+    {
+      "release": "billing-2",
+      "slices": 13,
+      "FR": {
+        "covered": 11,
+        "total": 120
+      },
+      "AC": {
+        "covered": 3,
+        "total": 124
+      },
+      "EC": {
+        "covered": 1,
+        "total": 36
+      },
+      "items": {
+        "covered": 15,
+        "total": 280
+      }
+    },
+    {
+      "release": "mobile-apps",
+      "slices": 88,
+      "FR": {
+        "covered": 81,
+        "total": 971
+      },
+      "AC": {
+        "covered": 73,
+        "total": 910
+      },
+      "EC": {
+        "covered": 41,
+        "total": 289
+      },
+      "items": {
+        "covered": 195,
+        "total": 2170
+      }
+    },
+    {
+      "release": "vault-2",
+      "slices": 8,
+      "FR": {
+        "covered": 0,
+        "total": 87
+      },
+      "AC": {
+        "covered": 0,
+        "total": 70
+      },
+      "EC": {
+        "covered": 0,
+        "total": 28
+      },
+      "items": {
+        "covered": 0,
+        "total": 185
+      }
+    },
+    {
+      "release": "ai",
+      "slices": 6,
+      "FR": {
+        "covered": 1,
+        "total": 65
+      },
+      "AC": {
+        "covered": 0,
+        "total": 57
+      },
+      "EC": {
+        "covered": 0,
+        "total": 25
+      },
+      "items": {
+        "covered": 1,
+        "total": 147
+      }
+    },
+    {
+      "release": "web-2",
+      "slices": 7,
+      "FR": {
+        "covered": 14,
+        "total": 70
+      },
+      "AC": {
+        "covered": 15,
+        "total": 60
+      },
+      "EC": {
+        "covered": 3,
+        "total": 21
+      },
+      "items": {
+        "covered": 32,
+        "total": 151
+      }
+    },
+    {
+      "release": "capital-6",
+      "slices": 10,
+      "FR": {
+        "covered": 0,
+        "total": 69
+      },
+      "AC": {
+        "covered": 0,
+        "total": 56
+      },
+      "EC": {
+        "covered": 0,
+        "total": 19
+      },
+      "items": {
+        "covered": 0,
+        "total": 144
+      }
+    },
+    {
+      "release": "reports-2",
+      "slices": 5,
+      "FR": {
+        "covered": 4,
+        "total": 43
+      },
+      "AC": {
+        "covered": 6,
+        "total": 39
+      },
+      "EC": {
+        "covered": 1,
+        "total": 13
+      },
+      "items": {
+        "covered": 11,
+        "total": 95
+      }
+    },
+    {
+      "release": "advisors",
+      "slices": 13,
+      "FR": {
+        "covered": 6,
+        "total": 90
+      },
+      "AC": {
+        "covered": 0,
+        "total": 72
+      },
+      "EC": {
+        "covered": 0,
+        "total": 29
+      },
+      "items": {
+        "covered": 6,
+        "total": 191
+      }
+    },
+    {
+      "release": "planning",
+      "slices": 6,
+      "FR": {
+        "covered": 0,
+        "total": 56
+      },
+      "AC": {
+        "covered": 0,
+        "total": 45
+      },
+      "EC": {
+        "covered": 0,
+        "total": 22
+      },
+      "items": {
+        "covered": 0,
+        "total": 123
+      }
+    },
+    {
+      "release": "doc-ai",
+      "slices": 4,
+      "FR": {
+        "covered": 0,
+        "total": 23
+      },
+      "AC": {
+        "covered": 0,
+        "total": 22
+      },
+      "EC": {
+        "covered": 0,
+        "total": 8
+      },
+      "items": {
+        "covered": 0,
+        "total": 53
+      }
+    },
+    {
+      "release": "open-api",
+      "slices": 4,
+      "FR": {
+        "covered": 1,
+        "total": 49
+      },
+      "AC": {
+        "covered": 0,
+        "total": 45
+      },
+      "EC": {
+        "covered": 0,
+        "total": 14
+      },
+      "items": {
+        "covered": 1,
+        "total": 108
+      }
+    },
+    {
+      "release": "languages",
+      "slices": 3,
+      "FR": {
+        "covered": 3,
+        "total": 37
+      },
+      "AC": {
+        "covered": 0,
+        "total": 23
+      },
+      "EC": {
+        "covered": 0,
+        "total": 8
+      },
+      "items": {
+        "covered": 3,
+        "total": 68
       }
     }
   ],
@@ -207,46 +687,174 @@
       "byType": {}
     },
     {
-      "release": "PoC v2",
-      "total": 39,
+      "release": "accounts",
+      "total": 35,
       "byType": {
         "D4": 15,
-        "D1": 21,
+        "D1": 20
+      }
+    },
+    {
+      "release": "import",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "ui-base",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "ds",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "budget",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "family",
+      "total": 12,
+      "byType": {
+        "D4": 4,
+        "D1": 5,
         "D2": 3
       }
     },
     {
-      "release": "MVP",
-      "total": 36,
-      "byType": {
-        "D4": 15,
-        "D1": 21
-      }
+      "release": "shop-orders",
+      "total": 0,
+      "byType": {}
     },
     {
-      "release": "v1-mobile",
-      "total": 1,
-      "byType": {
-        "D1": 1
-      }
-    },
-    {
-      "release": "v1",
+      "release": "web-mobile",
       "total": 14,
       "byType": {
-        "D4": 7,
-        "D1": 7
+        "D4": 8,
+        "D1": 6
       }
     },
     {
-      "release": "v2",
-      "total": 1,
-      "byType": {
-        "D1": 1
-      }
+      "release": "capital-1",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "capital-2",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "capital-3",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "capital-4",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "capital-5",
+      "total": 0,
+      "byType": {}
     },
     {
       "release": "analytics",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "beta",
+      "total": 14,
+      "byType": {
+        "D4": 3,
+        "D1": 11
+      }
+    },
+    {
+      "release": "aggregators",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "billing",
+      "total": 13,
+      "byType": {
+        "D4": 7,
+        "D1": 6
+      }
+    },
+    {
+      "release": "vault",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "billing-2",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "mobile-apps",
+      "total": 1,
+      "byType": {
+        "D1": 1
+      }
+    },
+    {
+      "release": "vault-2",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "ai",
+      "total": 1,
+      "byType": {
+        "D1": 1
+      }
+    },
+    {
+      "release": "web-2",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "capital-6",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "reports-2",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "advisors",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "planning",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "doc-ai",
+      "total": 0,
+      "byType": {}
+    },
+    {
+      "release": "open-api",
+      "total": 1,
+      "byType": {
+        "D1": 1
+      }
+    },
+    {
+      "release": "languages",
       "total": 0,
       "byType": {}
     }
@@ -2149,7 +2757,6 @@
     "FIN-12:1a6921babd7bfe7c",
     "FIN-12:1aff7838d584fcf2",
     "FIN-12:209db90a58a69816",
-    "FIN-12:2346b40ac89bac95",
     "FIN-12:240c98e57c941fae",
     "FIN-12:2526e019b3e92cd4",
     "FIN-12:305a6c1d2c5bf8a9",
@@ -3126,7 +3733,6 @@
     "NFR-16:a064a0f1659a3f60",
     "NFR-17:b4bc5da4741145a9",
     "NFR-17:f93817584cb6451f",
-    "PRC-01:08bb2915d5e11a7b",
     "PRC-01:1e66a47ea0a23d9f",
     "PRC-01:1f0b3dfa3f440e8e",
     "PRC-01:1f75fac783c6b4b3",
@@ -3140,6 +3746,7 @@
     "PRC-01:68388e5e9c5d7f45",
     "PRC-01:8215b7d63d224cf7",
     "PRC-01:84f1c43048c46a7d",
+    "PRC-01:8da6ff6e92478ed1",
     "PRC-01:8e8e64ff414d1220",
     "PRC-01:90863313e111d1b7",
     "PRC-01:9da16240f1bbc48b",
@@ -7119,23 +7726,23 @@
   "next": {
     "key": "accounts",
     "name": "Рахунки і графіки",
-    "slice": "PoC v2",
-    "slices": 125,
+    "slice": "accounts",
+    "slices": 66,
     "FR": {
-      "covered": 719,
-      "total": 1133
+      "covered": 364,
+      "total": 510
     },
     "AC": {
-      "covered": 709,
-      "total": 1092
+      "covered": 386,
+      "total": 549
     },
     "EC": {
-      "covered": 157,
-      "total": 260
+      "covered": 59,
+      "total": 84
     },
     "items": {
-      "covered": 1585,
-      "total": 2485
+      "covered": 809,
+      "total": 1143
     },
     "features": [
       {
@@ -7314,31 +7921,6 @@
         "status": "готово"
       },
       {
-        "id": "ARC-02",
-        "title": "Процеси застосунку",
-        "section": "ARC",
-        "sectionName": "Архітектура",
-        "block": "platform",
-        "FR": {
-          "covered": 5,
-          "total": 5
-        },
-        "AC": {
-          "covered": 0,
-          "total": 0
-        },
-        "EC": {
-          "covered": 0,
-          "total": 0
-        },
-        "items": {
-          "covered": 5,
-          "total": 5
-        },
-        "fingerprintErrors": 0,
-        "status": "готово"
-      },
-      {
         "id": "ARC-03",
         "title": "Дані та ізоляція просторів",
         "section": "ARC",
@@ -7389,81 +7971,6 @@
         "status": "готово"
       },
       {
-        "id": "ARC-06",
-        "title": "Ключі, секрети, файли",
-        "section": "ARC",
-        "sectionName": "Архітектура",
-        "block": "platform",
-        "FR": {
-          "covered": 2,
-          "total": 5
-        },
-        "AC": {
-          "covered": 0,
-          "total": 0
-        },
-        "EC": {
-          "covered": 0,
-          "total": 0
-        },
-        "items": {
-          "covered": 2,
-          "total": 5
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "ARC-07",
-        "title": "API і клієнти",
-        "section": "ARC",
-        "sectionName": "Архітектура",
-        "block": "platform",
-        "FR": {
-          "covered": 4,
-          "total": 6
-        },
-        "AC": {
-          "covered": 0,
-          "total": 0
-        },
-        "EC": {
-          "covered": 0,
-          "total": 0
-        },
-        "items": {
-          "covered": 4,
-          "total": 6
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "ARC-08",
-        "title": "Переносимість між профілями розгортання",
-        "section": "ARC",
-        "sectionName": "Архітектура",
-        "block": "platform",
-        "FR": {
-          "covered": 0,
-          "total": 4
-        },
-        "AC": {
-          "covered": 0,
-          "total": 0
-        },
-        "EC": {
-          "covered": 0,
-          "total": 0
-        },
-        "items": {
-          "covered": 0,
-          "total": 4
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
-      },
-      {
         "id": "ARC-10",
         "title": "Масштаб і продуктивність",
         "section": "ARC",
@@ -7512,406 +8019,6 @@
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
-      },
-      {
-        "id": "BUD-01",
-        "title": "Категорії витрат і доходів",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "planning",
-        "FR": {
-          "covered": 12,
-          "total": 13
-        },
-        "AC": {
-          "covered": 23,
-          "total": 24
-        },
-        "EC": {
-          "covered": 5,
-          "total": 5
-        },
-        "items": {
-          "covered": 40,
-          "total": 42
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "BUD-02",
-        "title": "Бюджет періоду",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "planning",
-        "FR": {
-          "covered": 16,
-          "total": 25
-        },
-        "AC": {
-          "covered": 17,
-          "total": 24
-        },
-        "EC": {
-          "covered": 5,
-          "total": 7
-        },
-        "items": {
-          "covered": 38,
-          "total": 56
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "BUD-03",
-        "title": "«Можна витратити»",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "planning",
-        "FR": {
-          "covered": 6,
-          "total": 15
-        },
-        "AC": {
-          "covered": 11,
-          "total": 13
-        },
-        "EC": {
-          "covered": 5,
-          "total": 6
-        },
-        "items": {
-          "covered": 22,
-          "total": 34
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "BUD-04",
-        "title": "«Чи можу я собі дозволити?»",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "planning",
-        "FR": {
-          "covered": 0,
-          "total": 10
-        },
-        "AC": {
-          "covered": 0,
-          "total": 8
-        },
-        "EC": {
-          "covered": 0,
-          "total": 5
-        },
-        "items": {
-          "covered": 0,
-          "total": 23
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
-      },
-      {
-        "id": "BUD-05",
-        "title": "Цілі накопичення",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "planning",
-        "FR": {
-          "covered": 5,
-          "total": 14
-        },
-        "AC": {
-          "covered": 7,
-          "total": 20
-        },
-        "EC": {
-          "covered": 4,
-          "total": 5
-        },
-        "items": {
-          "covered": 16,
-          "total": 39
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "BUD-06",
-        "title": "Порівняння періодів",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "planning",
-        "FR": {
-          "covered": 8,
-          "total": 11
-        },
-        "AC": {
-          "covered": 15,
-          "total": 16
-        },
-        "EC": {
-          "covered": 3,
-          "total": 4
-        },
-        "items": {
-          "covered": 26,
-          "total": 31
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "BUD-07",
-        "title": "Регулярні платежі та підписки",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "planning",
-        "FR": {
-          "covered": 19,
-          "total": 22
-        },
-        "AC": {
-          "covered": 16,
-          "total": 17
-        },
-        "EC": {
-          "covered": 5,
-          "total": 5
-        },
-        "items": {
-          "covered": 40,
-          "total": 44
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "BUD-08",
-        "title": "Грошовий потік і норма заощаджень",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "planning",
-        "FR": {
-          "covered": 9,
-          "total": 13
-        },
-        "AC": {
-          "covered": 7,
-          "total": 9
-        },
-        "EC": {
-          "covered": 4,
-          "total": 4
-        },
-        "items": {
-          "covered": 20,
-          "total": 26
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "BUD-11",
-        "title": "Ручний режим без підключення банку",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "money",
-        "FR": {
-          "covered": 6,
-          "total": 10
-        },
-        "AC": {
-          "covered": 5,
-          "total": 6
-        },
-        "EC": {
-          "covered": 5,
-          "total": 5
-        },
-        "items": {
-          "covered": 16,
-          "total": 21
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "BUD-12",
-        "title": "Розбір транзакцій",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "money",
-        "FR": {
-          "covered": 14,
-          "total": 16
-        },
-        "AC": {
-          "covered": 6,
-          "total": 11
-        },
-        "EC": {
-          "covered": 3,
-          "total": 3
-        },
-        "items": {
-          "covered": 23,
-          "total": 30
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "BUD-13",
-        "title": "Атрибути транзакцій",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "money",
-        "FR": {
-          "covered": 6,
-          "total": 10
-        },
-        "AC": {
-          "covered": 8,
-          "total": 9
-        },
-        "EC": {
-          "covered": 5,
-          "total": 7
-        },
-        "items": {
-          "covered": 19,
-          "total": 26
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "BUD-14",
-        "title": "Мерчанти і правила",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "rules",
-        "FR": {
-          "covered": 15,
-          "total": 23
-        },
-        "AC": {
-          "covered": 17,
-          "total": 23
-        },
-        "EC": {
-          "covered": 6,
-          "total": 9
-        },
-        "items": {
-          "covered": 38,
-          "total": 55
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "BUD-15",
-        "title": "Чеки й замовлення",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "import",
-        "FR": {
-          "covered": 0,
-          "total": 16
-        },
-        "AC": {
-          "covered": 0,
-          "total": 15
-        },
-        "EC": {
-          "covered": 0,
-          "total": 6
-        },
-        "items": {
-          "covered": 0,
-          "total": 37
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
-      },
-      {
-        "id": "BUD-16",
-        "title": "Методи бюджетування",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "planning",
-        "FR": {
-          "covered": 1,
-          "total": 14
-        },
-        "AC": {
-          "covered": 0,
-          "total": 12
-        },
-        "EC": {
-          "covered": 0,
-          "total": 3
-        },
-        "items": {
-          "covered": 1,
-          "total": 29
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "BUD-17",
-        "title": "Керування планом",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "planning",
-        "FR": {
-          "covered": 3,
-          "total": 15
-        },
-        "AC": {
-          "covered": 3,
-          "total": 12
-        },
-        "EC": {
-          "covered": 0,
-          "total": 5
-        },
-        "items": {
-          "covered": 6,
-          "total": 32
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "BUD-18",
-        "title": "Цільові суми категорій",
-        "section": "BUD",
-        "sectionName": "Бюджет",
-        "block": "planning",
-        "FR": {
-          "covered": 0,
-          "total": 11
-        },
-        "AC": {
-          "covered": 0,
-          "total": 12
-        },
-        "EC": {
-          "covered": 0,
-          "total": 6
-        },
-        "items": {
-          "covered": 0,
-          "total": 29
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
       },
       {
         "id": "CHT-00",
@@ -7987,56 +8094,6 @@
         },
         "fingerprintErrors": 0,
         "status": "готово"
-      },
-      {
-        "id": "CICD-02",
-        "title": "Обов'язкові перевірки PR",
-        "section": "CICD",
-        "sectionName": "Поставка та CI/CD",
-        "block": "platform",
-        "FR": {
-          "covered": 14,
-          "total": 16
-        },
-        "AC": {
-          "covered": 0,
-          "total": 0
-        },
-        "EC": {
-          "covered": 0,
-          "total": 0
-        },
-        "items": {
-          "covered": 14,
-          "total": 16
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "CICD-04",
-        "title": "Середовища",
-        "section": "CICD",
-        "sectionName": "Поставка та CI/CD",
-        "block": "platform",
-        "FR": {
-          "covered": 4,
-          "total": 6
-        },
-        "AC": {
-          "covered": 0,
-          "total": 0
-        },
-        "EC": {
-          "covered": 0,
-          "total": 0
-        },
-        "items": {
-          "covered": 4,
-          "total": 6
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
       },
       {
         "id": "CMP-02",
@@ -8314,31 +8371,6 @@
         "status": "не почато"
       },
       {
-        "id": "CMP-56",
-        "title": "ConnectionCard — Картка підключення",
-        "section": "CMP",
-        "sectionName": "Компоненти інтерфейсу",
-        "block": "screens",
-        "FR": {
-          "covered": 0,
-          "total": 0
-        },
-        "AC": {
-          "covered": 0,
-          "total": 4
-        },
-        "EC": {
-          "covered": 0,
-          "total": 0
-        },
-        "items": {
-          "covered": 0,
-          "total": 4
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
-      },
-      {
         "id": "CMP-58",
         "title": "ViewSwitch — Перемикач вигляду",
         "section": "CMP",
@@ -8437,106 +8469,6 @@
         },
         "fingerprintErrors": 0,
         "status": "готово"
-      },
-      {
-        "id": "CMP-75",
-        "title": "Link — Посилання",
-        "section": "CMP",
-        "sectionName": "Компоненти інтерфейсу",
-        "block": "screens",
-        "FR": {
-          "covered": 5,
-          "total": 5
-        },
-        "AC": {
-          "covered": 6,
-          "total": 7
-        },
-        "EC": {
-          "covered": 3,
-          "total": 3
-        },
-        "items": {
-          "covered": 14,
-          "total": 15
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "CMP-76",
-        "title": "Disclosure — Розгортання рядка",
-        "section": "CMP",
-        "sectionName": "Компоненти інтерфейсу",
-        "block": "screens",
-        "FR": {
-          "covered": 5,
-          "total": 5
-        },
-        "AC": {
-          "covered": 5,
-          "total": 6
-        },
-        "EC": {
-          "covered": 2,
-          "total": 3
-        },
-        "items": {
-          "covered": 12,
-          "total": 14
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "CMP-77",
-        "title": "SortHeader — Заголовок сортування таблиці",
-        "section": "CMP",
-        "sectionName": "Компоненти інтерфейсу",
-        "block": "screens",
-        "FR": {
-          "covered": 5,
-          "total": 5
-        },
-        "AC": {
-          "covered": 7,
-          "total": 8
-        },
-        "EC": {
-          "covered": 1,
-          "total": 3
-        },
-        "items": {
-          "covered": 13,
-          "total": 16
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "CMP-78",
-        "title": "ChoiceCard — Картка вибору варіанта",
-        "section": "CMP",
-        "sectionName": "Компоненти інтерфейсу",
-        "block": "screens",
-        "FR": {
-          "covered": 5,
-          "total": 5
-        },
-        "AC": {
-          "covered": 8,
-          "total": 9
-        },
-        "EC": {
-          "covered": 3,
-          "total": 3
-        },
-        "items": {
-          "covered": 16,
-          "total": 17
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
       },
       {
         "id": "DAT-01",
@@ -8814,131 +8746,6 @@
         "status": "не почато"
       },
       {
-        "id": "DS-23",
-        "title": "Словник статусів «Планування»",
-        "section": "DS",
-        "sectionName": "Дизайн-система",
-        "block": "screens",
-        "FR": {
-          "covered": 5,
-          "total": 6
-        },
-        "AC": {
-          "covered": 6,
-          "total": 9
-        },
-        "EC": {
-          "covered": 3,
-          "total": 3
-        },
-        "items": {
-          "covered": 14,
-          "total": 18
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "DS-24",
-        "title": "Єдине джерело інтерфейсу: компоненти і сторінки",
-        "section": "DS",
-        "sectionName": "Дизайн-система",
-        "block": "screens",
-        "FR": {
-          "covered": 6,
-          "total": 6
-        },
-        "AC": {
-          "covered": 5,
-          "total": 8
-        },
-        "EC": {
-          "covered": 0,
-          "total": 2
-        },
-        "items": {
-          "covered": 11,
-          "total": 16
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "FCS-01",
-        "title": "Прогноз витрат періоду",
-        "section": "FCS",
-        "sectionName": "Прогнози",
-        "block": "planning",
-        "FR": {
-          "covered": 0,
-          "total": 15
-        },
-        "AC": {
-          "covered": 0,
-          "total": 15
-        },
-        "EC": {
-          "covered": 0,
-          "total": 8
-        },
-        "items": {
-          "covered": 0,
-          "total": 38
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
-      },
-      {
-        "id": "FCS-02",
-        "title": "Темп і попередження",
-        "section": "FCS",
-        "sectionName": "Прогнози",
-        "block": "planning",
-        "FR": {
-          "covered": 0,
-          "total": 13
-        },
-        "AC": {
-          "covered": 0,
-          "total": 13
-        },
-        "EC": {
-          "covered": 0,
-          "total": 6
-        },
-        "items": {
-          "covered": 0,
-          "total": 32
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
-      },
-      {
-        "id": "FCS-03",
-        "title": "Графік темпу і прогнозу у віджеті",
-        "section": "FCS",
-        "sectionName": "Прогнози",
-        "block": "planning",
-        "FR": {
-          "covered": 0,
-          "total": 12
-        },
-        "AC": {
-          "covered": 0,
-          "total": 15
-        },
-        "EC": {
-          "covered": 0,
-          "total": 5
-        },
-        "items": {
-          "covered": 0,
-          "total": 32
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
-      },
-      {
         "id": "FIN-01",
         "title": "Рахунки",
         "section": "FIN",
@@ -8962,31 +8769,6 @@
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
-      },
-      {
-        "id": "FIN-02",
-        "title": "Агрегація банків",
-        "section": "FIN",
-        "sectionName": "Фінанси",
-        "block": "money",
-        "FR": {
-          "covered": 0,
-          "total": 25
-        },
-        "AC": {
-          "covered": 0,
-          "total": 18
-        },
-        "EC": {
-          "covered": 0,
-          "total": 5
-        },
-        "items": {
-          "covered": 0,
-          "total": 48
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
       },
       {
         "id": "FIN-03",
@@ -9014,56 +8796,6 @@
         "status": "у роботі"
       },
       {
-        "id": "FIN-04",
-        "title": "Двоканальний журнал (подвійний запис)",
-        "section": "FIN",
-        "sectionName": "Фінанси",
-        "block": "money",
-        "FR": {
-          "covered": 10,
-          "total": 12
-        },
-        "AC": {
-          "covered": 7,
-          "total": 11
-        },
-        "EC": {
-          "covered": 3,
-          "total": 5
-        },
-        "items": {
-          "covered": 20,
-          "total": 28
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "FIN-11",
-        "title": "Стандарт інтеграцій",
-        "section": "FIN",
-        "sectionName": "Фінанси",
-        "block": "money",
-        "FR": {
-          "covered": 0,
-          "total": 16
-        },
-        "AC": {
-          "covered": 0,
-          "total": 10
-        },
-        "EC": {
-          "covered": 0,
-          "total": 3
-        },
-        "items": {
-          "covered": 0,
-          "total": 29
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
-      },
-      {
         "id": "FIN-12",
         "title": "Керування рахунками",
         "section": "FIN",
@@ -9087,6 +8819,31 @@
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
+      },
+      {
+        "id": "FIN-14",
+        "title": "Кредитні картки",
+        "section": "FIN",
+        "sectionName": "Фінанси",
+        "block": "money",
+        "FR": {
+          "covered": 0,
+          "total": 9
+        },
+        "AC": {
+          "covered": 0,
+          "total": 8
+        },
+        "EC": {
+          "covered": 0,
+          "total": 3
+        },
+        "items": {
+          "covered": 0,
+          "total": 20
+        },
+        "fingerprintErrors": 0,
+        "status": "не почато"
       },
       {
         "id": "FLW-01",
@@ -9164,81 +8921,6 @@
         "status": "готово"
       },
       {
-        "id": "FLW-17",
-        "title": "Додавання рахунків: ручний рахунок, імпорт виписки, підключення банку",
-        "section": "FLW",
-        "sectionName": "Потоки",
-        "block": "money",
-        "FR": {
-          "covered": 7,
-          "total": 7
-        },
-        "AC": {
-          "covered": 7,
-          "total": 10
-        },
-        "EC": {
-          "covered": 3,
-          "total": 4
-        },
-        "items": {
-          "covered": 17,
-          "total": 21
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "FLW-18",
-        "title": "Відновлення зламаного підключення",
-        "section": "FLW",
-        "sectionName": "Потоки",
-        "block": "money",
-        "FR": {
-          "covered": 0,
-          "total": 4
-        },
-        "AC": {
-          "covered": 0,
-          "total": 6
-        },
-        "EC": {
-          "covered": 0,
-          "total": 2
-        },
-        "items": {
-          "covered": 0,
-          "total": 12
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
-      },
-      {
-        "id": "FLW-19",
-        "title": "Робота з транзакціями",
-        "section": "FLW",
-        "sectionName": "Потоки",
-        "block": "money",
-        "FR": {
-          "covered": 3,
-          "total": 6
-        },
-        "AC": {
-          "covered": 5,
-          "total": 5
-        },
-        "EC": {
-          "covered": 1,
-          "total": 2
-        },
-        "items": {
-          "covered": 9,
-          "total": 13
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
         "id": "FLW-29",
         "title": "Звернення в підтримку",
         "section": "FLW",
@@ -9264,31 +8946,6 @@
         "status": "не почато"
       },
       {
-        "id": "FLW-34",
-        "title": "Перший бюджет",
-        "section": "FLW",
-        "sectionName": "Потоки",
-        "block": "planning",
-        "FR": {
-          "covered": 3,
-          "total": 7
-        },
-        "AC": {
-          "covered": 6,
-          "total": 6
-        },
-        "EC": {
-          "covered": 1,
-          "total": 2
-        },
-        "items": {
-          "covered": 10,
-          "total": 15
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
         "id": "FLW-35",
         "title": "Щоденна перевірка і розбір транзакцій",
         "section": "FLW",
@@ -9309,81 +8966,6 @@
         "items": {
           "covered": 9,
           "total": 12
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "FLW-36",
-        "title": "«Чи можу я собі дозволити?»",
-        "section": "FLW",
-        "sectionName": "Потоки",
-        "block": "planning",
-        "FR": {
-          "covered": 0,
-          "total": 4
-        },
-        "AC": {
-          "covered": 0,
-          "total": 7
-        },
-        "EC": {
-          "covered": 0,
-          "total": 1
-        },
-        "items": {
-          "covered": 0,
-          "total": 12
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
-      },
-      {
-        "id": "FLW-37",
-        "title": "Ціль накопичення: від створення до витрати",
-        "section": "FLW",
-        "sectionName": "Потоки",
-        "block": "planning",
-        "FR": {
-          "covered": 1,
-          "total": 6
-        },
-        "AC": {
-          "covered": 3,
-          "total": 5
-        },
-        "EC": {
-          "covered": 1,
-          "total": 2
-        },
-        "items": {
-          "covered": 5,
-          "total": 13
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "FLW-38",
-        "title": "Підсумок періоду і порівняння витрат",
-        "section": "FLW",
-        "sectionName": "Потоки",
-        "block": "planning",
-        "FR": {
-          "covered": 4,
-          "total": 6
-        },
-        "AC": {
-          "covered": 5,
-          "total": 5
-        },
-        "EC": {
-          "covered": 2,
-          "total": 2
-        },
-        "items": {
-          "covered": 11,
-          "total": 13
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
@@ -9414,81 +8996,6 @@
         "status": "у роботі"
       },
       {
-        "id": "FLW-42",
-        "title": "Чек: від фото до розділеної транзакції",
-        "section": "FLW",
-        "sectionName": "Потоки",
-        "block": "import",
-        "FR": {
-          "covered": 0,
-          "total": 7
-        },
-        "AC": {
-          "covered": 0,
-          "total": 7
-        },
-        "EC": {
-          "covered": 0,
-          "total": 2
-        },
-        "items": {
-          "covered": 0,
-          "total": 16
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
-      },
-      {
-        "id": "FLW-43",
-        "title": "Місячний розподіл «Кожній копійці — завдання»",
-        "section": "FLW",
-        "sectionName": "Потоки",
-        "block": "planning",
-        "FR": {
-          "covered": 0,
-          "total": 7
-        },
-        "AC": {
-          "covered": 0,
-          "total": 6
-        },
-        "EC": {
-          "covered": 0,
-          "total": 1
-        },
-        "items": {
-          "covered": 0,
-          "total": 14
-        },
-        "fingerprintErrors": 0,
-        "status": "не почато"
-      },
-      {
-        "id": "FLW-44",
-        "title": "План погашення боргів",
-        "section": "FLW",
-        "sectionName": "Потоки",
-        "block": "planning",
-        "FR": {
-          "covered": 6,
-          "total": 6
-        },
-        "AC": {
-          "covered": 9,
-          "total": 9
-        },
-        "EC": {
-          "covered": 1,
-          "total": 1
-        },
-        "items": {
-          "covered": 16,
-          "total": 16
-        },
-        "fingerprintErrors": 0,
-        "status": "готово"
-      },
-      {
         "id": "GRID-02",
         "title": "Сітки сторінок розділу «Гроші»",
         "section": "GRID",
@@ -9509,31 +9016,6 @@
         "items": {
           "covered": 20,
           "total": 34
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "GRID-04",
-        "title": "Сітки сторінок розділу «Планування»",
-        "section": "GRID",
-        "sectionName": "Таблиці",
-        "block": "screens",
-        "FR": {
-          "covered": 5,
-          "total": 7
-        },
-        "AC": {
-          "covered": 4,
-          "total": 6
-        },
-        "EC": {
-          "covered": 3,
-          "total": 3
-        },
-        "items": {
-          "covered": 12,
-          "total": 16
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
@@ -9564,279 +9046,29 @@
         "status": "у роботі"
       },
       {
-        "id": "IMP-02",
-        "title": "Мультивалютні рахунки та модель події з ногами",
-        "section": "IMP",
-        "sectionName": "Імпорт",
-        "block": "import",
+        "id": "INV-02",
+        "title": "Сервіс цін і курсів із безкоштовних джерел",
+        "section": "INV",
+        "sectionName": "Інвестиції",
+        "block": "money",
         "FR": {
-          "covered": 15,
-          "total": 15
-        },
-        "AC": {
-          "covered": 14,
-          "total": 14
-        },
-        "EC": {
-          "covered": 3,
-          "total": 3
-        },
-        "items": {
-          "covered": 32,
-          "total": 32
-        },
-        "fingerprintErrors": 0,
-        "status": "готово"
-      },
-      {
-        "id": "IMP-03",
-        "title": "Парування: обміни валют і внутрішні перекази",
-        "section": "IMP",
-        "sectionName": "Імпорт",
-        "block": "import",
-        "FR": {
-          "covered": 23,
-          "total": 24
-        },
-        "AC": {
-          "covered": 19,
-          "total": 24
-        },
-        "EC": {
-          "covered": 4,
-          "total": 4
-        },
-        "items": {
-          "covered": 46,
-          "total": 52
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "IMP-04",
-        "title": "Дублікати, ідемпотентність і відкат партії",
-        "section": "IMP",
-        "sectionName": "Імпорт",
-        "block": "import",
-        "FR": {
-          "covered": 9,
-          "total": 10
-        },
-        "AC": {
-          "covered": 12,
-          "total": 12
-        },
-        "EC": {
-          "covered": 4,
-          "total": 4
-        },
-        "items": {
-          "covered": 25,
-          "total": 26
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "IMP-06",
-        "title": "Рецепт розбору: схема, відбиток формату, альтернативи й пояснення",
-        "section": "IMP",
-        "sectionName": "Імпорт",
-        "block": "import",
-        "FR": {
-          "covered": 14,
-          "total": 14
-        },
-        "AC": {
-          "covered": 15,
-          "total": 15
-        },
-        "EC": {
-          "covered": 3,
-          "total": 3
-        },
-        "items": {
-          "covered": 32,
-          "total": 32
-        },
-        "fingerprintErrors": 0,
-        "status": "готово"
-      },
-      {
-        "id": "IMP-08",
-        "title": "Майстер імпорту: завантаження та перевірка розпізнавання",
-        "section": "IMP",
-        "sectionName": "Імпорт",
-        "block": "import",
-        "FR": {
-          "covered": 16,
-          "total": 17
-        },
-        "AC": {
-          "covered": 17,
-          "total": 18
-        },
-        "EC": {
-          "covered": 1,
-          "total": 2
-        },
-        "items": {
-          "covered": 34,
-          "total": 37
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "IMP-09",
-        "title": "Редактор правил розпізнавання та шаблони (web)",
-        "section": "IMP",
-        "sectionName": "Імпорт",
-        "block": "import",
-        "FR": {
-          "covered": 11,
-          "total": 13
-        },
-        "AC": {
-          "covered": 10,
-          "total": 13
-        },
-        "EC": {
-          "covered": 3,
-          "total": 3
-        },
-        "items": {
-          "covered": 24,
-          "total": 29
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "IMP-10",
-        "title": "Бібліотека наших шаблонів банків та адмінка",
-        "section": "IMP",
-        "sectionName": "Імпорт",
-        "block": "import",
-        "FR": {
-          "covered": 8,
-          "total": 11
-        },
-        "AC": {
-          "covered": 9,
-          "total": 10
-        },
-        "EC": {
-          "covered": 1,
-          "total": 2
-        },
-        "items": {
-          "covered": 18,
-          "total": 23
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "IMP-14",
-        "title": "Файл помилок і повторний імпорт виправлених рядків",
-        "section": "IMP",
-        "sectionName": "Імпорт",
-        "block": "import",
-        "FR": {
-          "covered": 5,
-          "total": 5
-        },
-        "AC": {
-          "covered": 4,
-          "total": 4
-        },
-        "EC": {
           "covered": 0,
-          "total": 0
-        },
-        "items": {
-          "covered": 9,
           "total": 9
         },
-        "fingerprintErrors": 0,
-        "status": "готово"
-      },
-      {
-        "id": "IMP-19",
-        "title": "Продуктивність, технічні стелі і стани партії",
-        "section": "IMP",
-        "sectionName": "Імпорт",
-        "block": "import",
-        "FR": {
-          "covered": 4,
+        "AC": {
+          "covered": 0,
           "total": 6
         },
-        "AC": {
-          "covered": 2,
-          "total": 3
-        },
         "EC": {
           "covered": 0,
-          "total": 0
+          "total": 2
         },
         "items": {
-          "covered": 6,
-          "total": 9
+          "covered": 0,
+          "total": 17
         },
         "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "JRN-05",
-        "title": "Молода родина з бюджетом: перші 6 місяців",
-        "section": "JRN",
-        "sectionName": "Подорожі користувача",
-        "block": "planning",
-        "FR": {
-          "covered": 1,
-          "total": 2
-        },
-        "AC": {
-          "covered": 0,
-          "total": 0
-        },
-        "EC": {
-          "covered": 0,
-          "total": 0
-        },
-        "items": {
-          "covered": 1,
-          "total": 2
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "JRN-06",
-        "title": "Перехід з іншого бюджетного застосунку: перші 90 днів",
-        "section": "JRN",
-        "sectionName": "Подорожі користувача",
-        "block": "import",
-        "FR": {
-          "covered": 2,
-          "total": 2
-        },
-        "AC": {
-          "covered": 0,
-          "total": 0
-        },
-        "EC": {
-          "covered": 0,
-          "total": 0
-        },
-        "items": {
-          "covered": 2,
-          "total": 2
-        },
-        "fingerprintErrors": 0,
-        "status": "готово"
+        "status": "не почато"
       },
       {
         "id": "NFR-01",
@@ -9914,31 +9146,6 @@
         "status": "не почато"
       },
       {
-        "id": "NFR-05",
-        "title": "Архітектура",
-        "section": "NFR",
-        "sectionName": "Нефункціональні вимоги",
-        "block": "platform",
-        "FR": {
-          "covered": 8,
-          "total": 8
-        },
-        "AC": {
-          "covered": 1,
-          "total": 1
-        },
-        "EC": {
-          "covered": 1,
-          "total": 1
-        },
-        "items": {
-          "covered": 10,
-          "total": 10
-        },
-        "fingerprintErrors": 0,
-        "status": "готово"
-      },
-      {
         "id": "NFR-07",
         "title": "Платформи",
         "section": "NFR",
@@ -9971,7 +9178,7 @@
         "block": "platform",
         "FR": {
           "covered": 6,
-          "total": 8
+          "total": 7
         },
         "AC": {
           "covered": 1,
@@ -9983,7 +9190,7 @@
         },
         "items": {
           "covered": 9,
-          "total": 12
+          "total": 11
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
@@ -10087,81 +9294,6 @@
         },
         "fingerprintErrors": 0,
         "status": "у роботі"
-      },
-      {
-        "id": "NFR-15",
-        "title": "Обов'язкові засоби захисту від загроз",
-        "section": "NFR",
-        "sectionName": "Нефункціональні вимоги",
-        "block": "platform",
-        "FR": {
-          "covered": 19,
-          "total": 34
-        },
-        "AC": {
-          "covered": 2,
-          "total": 7
-        },
-        "EC": {
-          "covered": 1,
-          "total": 2
-        },
-        "items": {
-          "covered": 22,
-          "total": 43
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "NFR-17",
-        "title": "Резидентність даних і обробники",
-        "section": "NFR",
-        "sectionName": "Нефункціональні вимоги",
-        "block": "platform",
-        "FR": {
-          "covered": 1,
-          "total": 7
-        },
-        "AC": {
-          "covered": 0,
-          "total": 0
-        },
-        "EC": {
-          "covered": 0,
-          "total": 1
-        },
-        "items": {
-          "covered": 1,
-          "total": 8
-        },
-        "fingerprintErrors": 0,
-        "status": "у роботі"
-      },
-      {
-        "id": "NFR-18",
-        "title": "Критерії готовності до запуску і релізні гейти",
-        "section": "NFR",
-        "sectionName": "Нефункціональні вимоги",
-        "block": "platform",
-        "FR": {
-          "covered": 0,
-          "total": 0
-        },
-        "AC": {
-          "covered": 0,
-          "total": 0
-        },
-        "EC": {
-          "covered": 0,
-          "total": 0
-        },
-        "items": {
-          "covered": 0,
-          "total": 0
-        },
-        "fingerprintErrors": 0,
-        "status": "немає пунктів для підрахунку"
       },
       {
         "id": "NFR-19",
