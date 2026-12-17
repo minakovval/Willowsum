@@ -10,7 +10,7 @@
 - Спільні правила: П-8, П-10, П-12, П-16, П-24
 - Сценарії: UC-IMP-12, UC-IMP-17, UC-IMP-19, UC-IMP-20
 - Модуль: duplicate-matching, import-sessions, ledger
-- Перевіряється: `apps/api/src/modules/duplicate-matching/domain/imp04-bank-merge.test.ts`, `apps/api/src/modules/duplicate-matching/domain/imp04-bank-merge-apply.test.ts`, `apps/api/test/imp04-bank-merge-g5.it.test.ts`, `apps/api/test/imp04-rollback.it.test.ts`, `apps/api/src/modules/import-sessions/application/imp16-cancel-cleanup.test.ts`, `apps/api/src/modules/duplicate-matching/domain/imp04-doubtful.test.ts`, `apps/api/test/imp04-doubtful-g5p3.it.test.ts`, `apps/web/src/import/reimport/imp04-reimport.test.tsx`, `apps/web/e2e/imp04-g19-reimport.spec.ts`
+- Перевіряється: `apps/api/src/modules/duplicate-matching/domain/imp04-bank-merge.test.ts`, `apps/api/src/modules/duplicate-matching/domain/imp04-bank-merge-apply.test.ts`, `apps/api/test/imp04-bank-merge-g5.it.test.ts`, `apps/api/test/imp04-rollback.it.test.ts`, `apps/api/src/modules/import-sessions/application/imp16-cancel-cleanup.test.ts`, `apps/api/src/modules/duplicate-matching/domain/imp04-doubtful.test.ts`, `apps/api/test/imp04-doubtful-g5p3.it.test.ts`, `apps/web/src/import/reimport/imp04-reimport.test.tsx`, `apps/web/e2e/imp04-g19-reimport.spec.ts`, `apps/api/test/imp16-restore.it.test.ts`, `apps/api/test/ds03-transaction-restore.it.test.ts`, `apps/web/src/transactions/imp04-list-doubtful-mark.test.tsx`
 
 **Мета.** Як користувач, що імпортує виписки регулярно і з перекриттям періодів, я хочу, щоб повторне завантаження не створювало дублів, а помилковий імпорт можна було скасувати однією дією, щоб не псувати облік.
 

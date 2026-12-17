@@ -1258,3 +1258,151 @@ describe("SEC #1808 the import's write under the space's lock of fingerprints", 
     expect(await holders(space, key)).toBe(1);
   });
 });
+
+describe("G5 «Взяти» of the table's category and split (#1702)", () => {
+  const categoryIds = async (space: Space, count: number): Promise<string[]> => {
+    const res = await call(space, "GET", "/v1/categories");
+    expect(res.statusCode, res.body).toBe(200);
+    const all = (
+      res.json().groups as { kind: string; categories: { id: string; kind?: string }[] }[]
+    ).flatMap((g) => (g.kind === "expense" ? g.categories : []));
+    expect(all.length).toBeGreaterThanOrEqual(count);
+    return all.slice(0, count).map((c) => c.id);
+  };
+  const splitOf = async (space: Space, id: string) =>
+    (await call(space, "GET", `/v1/transactions/${id}`)).json().split as {
+      mode: string;
+      parts: { categoryId: string; amount: { amount: string } }[];
+    } | null;
+  const categoryOfRow = async (id: string) =>
+    (
+      await db.owner.query<{ category_id: string | null; source: string }>(
+        `SELECT category_id, source FROM categorization.transaction_categories WHERE transaction_id = $1`,
+        [id],
+      )
+    ).rows[0];
+  const take = (t: string, fingerprint: string, extra: object) => ({
+    kind: "take",
+    transactionId: t,
+    fingerprint,
+    take: "sheet",
+    ...extra,
+  });
+
+  it("IMP-04@main-flows FR 4: «З таблиці» saves the table's split as the person's own split, and a table row without a split makes it whole again", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const [c1, c2] = await categoryIds(space, 2);
+    const old = sheetRow(a, "Супермаркет", "-100.00", "2025-11-07");
+    const next = sheetRow(a, "Супермаркет", "-100.00", "2025-11-07", "Інше");
+    const t = await imported(space, a, "-100.00", "2025-11-07", {
+      sheetFingerprint: fingerprintRows([old])[0]!,
+    });
+    const parts = [
+      { categoryId: c1!, amount: "-60.00" },
+      { categoryId: c2!, amount: "-40.00" },
+    ];
+    const res = await decide(space, [
+      take(t, fingerprintRows([next])[0]!, { split: { mode: "categories", parts } }),
+    ]);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await splitOf(space, t))?.parts.map((p) => p.categoryId)).toEqual([c1, c2]);
+    expect((await rowOf(t)).sheet_fingerprint).toBe(fingerprintRows([next])[0]);
+    const whole = await decide(space, [take(t, fingerprintRows([old])[0]!, { split: null })]);
+    expect(whole.statusCode, whole.body).toBe(200);
+    expect(await splitOf(space, t)).toBeNull();
+  });
+
+  it("IMP-04@main-flows FR 4: «Як є» and «З банку» leave the split and the category even when the decision carries them", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const [c1] = await categoryIds(space, 1);
+    const old = sheetRow(a, "Аптека", "-50.00", "2025-11-07");
+    const next = sheetRow(a, "Аптека", "-50.00", "2025-11-07", "Здоров'я");
+    const t = await imported(space, a, "-50.00", "2025-11-07", {
+      sheetFingerprint: fingerprintRows([old])[0]!,
+    });
+    const res = await decide(space, [
+      {
+        kind: "take",
+        transactionId: t,
+        fingerprint: fingerprintRows([next])[0]!,
+        take: "as-is",
+        categoryId: c1,
+        split: null,
+      },
+    ]);
+    expect(res.statusCode, res.body).toBe(200);
+    await runWorker(space.householdId);
+    expect(await categoryOfRow(t)).toBeUndefined();
+    expect((await rowOf(t)).sheet_fingerprint).toBe(fingerprintRows([next])[0]);
+  });
+
+  it("IMP-04@main-flows FR 4: «З таблиці» gives the row the table's category with the source «з файлу»; a category of another space is refused and nothing is written", async () => {
+    const space = await newSpace();
+    const other = await newSpace();
+    const a = await createAccount(space);
+    const [mine] = await categoryIds(space, 1);
+    const [theirs] = await categoryIds(other, 1);
+    const old = sheetRow(a, "Таксі", "-20.00", "2025-11-07");
+    const next = sheetRow(a, "Таксі", "-20.00", "2025-11-07", "Транспорт");
+    const t = await imported(space, a, "-20.00", "2025-11-07", {
+      sheetFingerprint: fingerprintRows([old])[0]!,
+    });
+    const refused = await decide(space, [take(t, fingerprintRows([next])[0]!, { categoryId: theirs })]);
+    expect(refused.statusCode, refused.body).toBe(400);
+    expect((await rowOf(t)).sheet_fingerprint).toBe(fingerprintRows([old])[0]);
+    const res = await decide(space, [take(t, fingerprintRows([next])[0]!, { categoryId: mine })]);
+    expect(res.statusCode, res.body).toBe(200);
+    await runWorker(space.householdId);
+    expect(await categoryOfRow(t)).toMatchObject({ category_id: mine, source: "file" });
+  });
+
+  it("IMP-04@main-flows FR 4: all or nothing — a split that does not add up refuses the whole request, the other row's fingerprint stays", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const [c1, c2] = await categoryIds(space, 2);
+    const oldA = sheetRow(a, "Магазин", "-100.00", "2025-11-07");
+    const nextA = sheetRow(a, "Магазин", "-100.00", "2025-11-07", "Інше");
+    const oldB = sheetRow(a, "Кафе", "-30.00", "2025-11-08");
+    const nextB = sheetRow(a, "Кафе", "-35.00", "2025-11-08");
+    const ta = await imported(space, a, "-100.00", "2025-11-07", {
+      sheetFingerprint: fingerprintRows([oldA])[0]!,
+    });
+    const tb = await imported(space, a, "-30.00", "2025-11-08", {
+      sheetFingerprint: fingerprintRows([oldB])[0]!,
+    });
+    const res = await decide(space, [
+      take(tb, fingerprintRows([nextB])[0]!, { amount: money("-35.00") }),
+      take(ta, fingerprintRows([nextA])[0]!, {
+        split: {
+          mode: "categories",
+          parts: [
+            { categoryId: c1!, amount: "-60.00" },
+            { categoryId: c2!, amount: "-30.00" },
+          ],
+        },
+      }),
+    ]);
+    expect(res.statusCode, res.body).toBe(400);
+    expect(await splitOf(space, ta)).toBeNull();
+    expect((await rowOf(ta)).sheet_fingerprint).toBe(fingerprintRows([oldA])[0]);
+    expect((await rowOf(tb)).sheet_fingerprint).toBe(fingerprintRows([oldB])[0]);
+  });
+
+  it("IMP-04@main-flows FR 4: permission — a viewer is refused (403) a «Взяти» with a split and a category; nothing changes", async () => {
+    const space = await newSpace();
+    const a = await createAccount(space);
+    const [c1] = await categoryIds(space, 1);
+    const old = sheetRow(a, "Кіно", "-12.00", "2025-11-07");
+    const next = sheetRow(a, "Кіно", "-12.00", "2025-11-07", "Розваги");
+    const t = await imported(space, a, "-12.00", "2025-11-07", {
+      sheetFingerprint: fingerprintRows([old])[0]!,
+    });
+    const res = await decide(space, [take(t, fingerprintRows([next])[0]!, { categoryId: c1, split: null })], {
+      role: "viewer",
+    });
+    expect(res.statusCode, res.body).toBe(403);
+    expect((await rowOf(t)).sheet_fingerprint).toBe(fingerprintRows([old])[0]);
+  });
+});

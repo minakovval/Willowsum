@@ -9,7 +9,12 @@ import { createWorker } from "../src/platform/queue/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import {
+  createCategoriesServices,
+  createCategoryDirectory,
+  createFileCategoryCreation,
+} from "../src/modules/categories/index.ts";
+import { createCategoryCreationGate } from "../src/account-creation-gate.ts";
 import { createCategorizationServices, createRefundCategories } from "../src/modules/categorization/index.ts";
 import {
   createTransferMatchingServices,
@@ -333,7 +338,17 @@ beforeAll(async () => {
           clock,
           newId: randomUUID,
           parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+          categoryCreation: createCategoryCreationGate({
+            flags: { isEnabled: async () => true },
+            entitlements: { isEnabled: async () => true },
+          }),
           apply: {
+            categories: createFileCategoryCreation({
+              db: db.databases.for("categories"),
+              audit,
+              newId: randomUUID,
+              clock,
+            }),
             transactions: refusingWrites(
               createImportedTransactions(db.databases.for("transactions"), {
                 accounts,
@@ -425,6 +440,12 @@ async function drain(space: Space): Promise<void> {
       createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, undefined, {
         keys,
         transactions: withRestoreFingerprints(transactionsPort()),
+        categories: createFileCategoryCreation({
+          db: db.databases.for("categories"),
+          audit,
+          newId: randomUUID,
+          clock,
+        }),
         now: clock.now,
         newId: randomUUID,
       }),
@@ -886,6 +907,8 @@ describe("IMP-04@main-flows FR 4 (#1798): the holder of the fingerprint is a row
       const written = (await ofBatch(space, later)).map((t) => t.amount);
       expect(written).toEqual(["-3"]);
       expect(counts).toMatchObject({ import: 1, duplicate: 1 });
+      // Bound only to a batch that stands: the rolled-back batch restores nothing, so no skipped row of the later batch.
+      expect((await skippedRows(space.householdId)).filter((s) => s.batch_id === later)).toEqual([]);
     } finally {
       fingerprintOf = null;
     }
@@ -1027,5 +1050,91 @@ describe("IMP-16@poc AC3: the restore is wired in the worker", () => {
         q.handlers.map((h) => h.job.name),
       );
     expect(names(true)).toContain("import-sessions.restore-skipped");
+  });
+});
+
+describe("BUD-01@main-flows FR 4 (#1724): the category from the file after a rollback and the restore", () => {
+  it("BUD-01@main-flows FR 4: the rows a rollback brings back (restored) get the category the file named for them, as before the rollback", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const first = await applied(space, "kviten.csv", lines("-10.00", "-20.00"));
+    const table = (rows: readonly string[]) =>
+      Buffer.from(
+        ["Дата;Опис;Сума;Валюта;Категорія", ...rows.map((r) => `${r};EUR;Кава з файлу`)].join("\r\n") +
+          "\r\n",
+        "utf8",
+      );
+    const later = await parsedBatch(
+      space,
+      "kviten-3.csv",
+      table([
+        `13.04.2026;${DESCRIPTION} 1;-10.00`,
+        `14.04.2026;${DESCRIPTION} 2;-20.00`,
+        `20.04.2026;Нова;-7.00`,
+      ]),
+    );
+    const fileId = (
+      await db.owner.query<{ id: string }>(
+        `SELECT id FROM import_sessions.batch_files WHERE household_id = $1 AND batch_id = $2`,
+        [space.householdId, later],
+      )
+    ).rows[0]!.id;
+    const groups = (await call(space, "GET", "/v1/categories")).json().groups as {
+      id: string;
+      kind: string;
+    }[];
+    const decided = await call(space, "POST", `/v1/import/batches/${later}/decisions`, {
+      decisions: [
+        {
+          kind: "file-category",
+          fileId,
+          value: "Кава з файлу",
+          action: "create",
+          groupId: groups.find((g) => g.kind === "expense")!.id,
+        },
+      ],
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    const res = await call(space, "POST", `/v1/import/batches/${later}/apply`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await ofBatch(space, later)).map((t) => t.amount)).toEqual(["-7"]);
+    expect((await rollback(space, first)).statusCode).toBe(200);
+    await drain(space);
+    const settle = async () => {
+      for (let pass = 0; pass < 6; pass++) {
+        const worker = createWorker({
+          ...workerQueues(db.databases, { isEnabled: async () => true }),
+          households: async () => [space.householdId],
+          concurrency: 20,
+        });
+        try {
+          await worker.tick();
+          await worker.idle();
+        } finally {
+          await worker.stop();
+        }
+      }
+    };
+    await settle();
+    const made = (
+      await db.owner.query<{ id: string }>(
+        `SELECT id FROM categories.categories WHERE household_id = $1 AND name = 'Кава з файлу'`,
+        [space.householdId],
+      )
+    ).rows[0]!.id;
+    const categoryOf = async () =>
+      (
+        await db.owner.query<{ amount: string; category_id: string | null; source: string | null }>(
+          `SELECT t.amount::text AS amount, c.category_id, c.source FROM transactions.transactions t
+             LEFT JOIN categorization.transaction_categories c
+               ON c.household_id = t.household_id AND c.transaction_id = t.id
+            WHERE t.household_id = $1 AND t.import_batch_id = $2 ORDER BY t.amount`,
+          [space.householdId, later],
+        )
+      ).rows;
+    const rows = await categoryOf();
+    expect(rows.map((r) => new Decimal(r.amount).toFixed(0))).toEqual(["-20", "-10", "-7"]);
+    expect(rows.map((r) => r.category_id)).toEqual([made, made, made]);
+    expect(new Set(rows.map((r) => r.source))).toEqual(new Set([rows[0]!.source]));
   });
 });
