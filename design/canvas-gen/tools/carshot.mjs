@@ -1,0 +1,2 @@
+import { chromium } from '/Users/valentynminakov/Willowsum/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.mjs';
+const b=await chromium.launch({channel:'chrome'});const p=await b.newPage({viewport:{width:600,height:160}});await p.goto("file:///private/tmp/claude-501/s/228548350705/scratchpad/car.html");await p.screenshot({path:"/private/tmp/claude-501/s/228548350705/scratchpad/car.png"});await b.close();
