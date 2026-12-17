@@ -13,7 +13,7 @@ import { dateText, dateTrigger, pickMonth } from "../testing/pickDate.ts";
 import { Decimal } from "@willowsum/domain-kernel";
 
 /**
- * BUD-13@PoC b) / FIN-03@PoC e) (wave 2, row 117): «Розділити транзакцію» (S-049; boards PocMoneySplit,
+ * BUD-13@poc b) / FIN-03@poc e) (wave 2, row 117): «Розділити транзакцію» (S-049; boards PocMoneySplit,
  * PocMoneySplitMonths) on the merged split API of #297.
  */
 const TX_ID = "70000000-0000-4000-8000-000000000001";
@@ -144,8 +144,8 @@ const status = () => plain(screen.getByRole("status").textContent);
 
 afterEach(cleanup);
 
-describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", () => {
-  it("BUD-13@PoC FR 6: two modes, each with its explanation under the title, as radio buttons", () => {
+describe("BUD-13@poc b): «Розділити транзакцію» (S-049)", () => {
+  it("BUD-13@poc FR 6: two modes, each with its explanation under the title, as radio buttons", () => {
     renderDialog(tx());
     const group = screen.getByRole("group", { name: "Як розділити" });
     const byCategory = within(group).getByRole("radio", { name: "За категоріями" });
@@ -158,7 +158,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(screen.getByLabelText(/^Категорія$/)).toBeTruthy();
   });
 
-  it("BUD-13@PoC AC3: «132,40-85-12,40» and «=» give 35,00 €; «Залишилось 12,40 €» keeps «Зберегти» inactive until «Аптека 12,40 €» (FLW-19@PoC FR 2)", async () => {
+  it("BUD-13@poc AC3: «132,40-85-12,40» and «=» give 35,00 €; «Залишилось 12,40 €» keeps «Зберегти» inactive until «Аптека 12,40 €» (FLW-19@poc FR 2)", async () => {
     const { onSave } = renderDialog(tx(), vi.fn().mockResolvedValue({ ok: true, data: tx() }));
     fireEvent.change(categoryField(1), { target: { value: CAT.food } });
     fireEvent.change(amountField(1), { target: { value: "85,00" } });
@@ -191,7 +191,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     });
   });
 
-  it("BUD-13@PoC FR 7: the amount field calculates + − × ÷ and brackets; «Залишилось розподілити» follows each key", () => {
+  it("BUD-13@poc FR 7: the amount field calculates + − × ÷ and brackets; «Залишилось розподілити» follows each key", () => {
     expect(evaluate("(10+5)×2÷3")?.toFixed()).toBe("10");
     expect(evaluate("100−20*2/4")?.toFixed()).toBe("90");
     expect(evaluate("-(2,5+0,5)")?.toFixed()).toBe("-3");
@@ -209,7 +209,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(value(amountField(1))).toBe("136,20");
   });
 
-  it("BUD-13@PoC FR 6: in «За категоріями» the rounding remainder goes to the first part", () => {
+  it("BUD-13@poc FR 6: in «За категоріями» the rounding remainder goes to the first part", () => {
     const d = (v: string) => new Decimal(v);
     const third = d("100").div(d("3"));
     expect(roundParts([third, third, third], d("100"), "EUR").map((x) => x.toFixed(2))).toEqual([
@@ -224,13 +224,13 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     ]);
   });
 
-  it("BUD-13@PoC FR 6: part amounts are rounded half to even (0,125 → 0,12; 0,135 → 0,14), not half up", () => {
+  it("BUD-13@poc FR 6: part amounts are rounded half to even (0,125 → 0,12; 0,135 → 0,14), not half up", () => {
     const d = (v: string) => new Decimal(v);
     expect(roundParts([d("0.125")], d("5"), "EUR").map((x) => x.toFixed(2))).toEqual(["0.12"]);
     expect(roundParts([d("0.135")], d("5"), "EUR").map((x) => x.toFixed(2))).toEqual(["0.14"]);
   });
 
-  it("BUD-13@PoC FR 6 (security): the remainder in JPY and KWD; at half a minor unit off nothing is moved; months towards zero", () => {
+  it("BUD-13@poc FR 6 (security): the remainder in JPY and KWD; at half a minor unit off nothing is moved; months towards zero", () => {
     const d = (v: string) => new Decimal(v);
     const third = d("10").div(d("3"));
     const fixed = (xs: Decimal[]) => xs.map((x) => x.toFixed());
@@ -252,7 +252,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(shares("0.002", "KWD", 3)).toBeUndefined();
   });
 
-  it("BUD-13@PoC FR 6 (security): a part that rounds to 0 keeps «Зберегти» inactive; an untouched first field keeps its text", () => {
+  it("BUD-13@poc FR 6 (security): a part that rounds to 0 keeps «Зберегти» inactive; an untouched first field keeps its text", () => {
     renderDialog(tx({ amount: { amount: "-10.00", currency: "EUR" } }));
     fireEvent.change(categoryField(1), { target: { value: CAT.food } });
     fireEvent.change(categoryField(2), { target: { value: CAT.home } });
@@ -267,7 +267,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(saveButton().getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("BUD-13@PoC AC5: −100,00 € on 3 months — 33,33 €, 33,33 € and 33,34 €, «3 частини по 33,33 € · <період>»", () => {
+  it("BUD-13@poc AC5: −100,00 € on 3 months — 33,33 €, 33,33 € and 33,34 €, «3 частини по 33,33 € · <період>»", () => {
     renderDialog(tx({ amount: { amount: "-100.00", currency: "EUR" } }));
     fireEvent.click(screen.getByRole("radio", { name: "На кілька місяців" }));
     fireEvent.change(screen.getByLabelText(/^Місяців/), { target: { value: "3" } });
@@ -282,7 +282,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     );
   });
 
-  it("BUD-13@PoC AC8: 36 months — shares 1 and 2, «3–35 · ще 33 частини по 33,33 €», share 36 of 33,45 € with the note; no scroll", () => {
+  it("BUD-13@poc AC8: 36 months — shares 1 and 2, «3–35 · ще 33 частини по 33,33 €», share 36 of 33,45 € with the note; no scroll", () => {
     renderDialog(tx({ amount: { amount: "-1200.00", currency: "EUR" } }));
     fireEvent.click(screen.getByRole("radio", { name: "На кілька місяців" }));
     fireEvent.change(screen.getByLabelText(/^Місяців/), { target: { value: "36" } });
@@ -298,7 +298,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     );
   });
 
-  it("BUD-13@PoC EC3: 60 months show the same four lines as 12 — the schedule never grows, the dialog is at most 624 px", () => {
+  it("BUD-13@poc EC3: 60 months show the same four lines as 12 — the schedule never grows, the dialog is at most 624 px", () => {
     renderDialog(tx({ amount: { amount: "-1200.00", currency: "EUR" } }));
     fireEvent.click(screen.getByRole("radio", { name: "На кілька місяців" }));
     for (const n of ["4", "12", "60"]) {
@@ -310,14 +310,14 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(css).toMatch(/\.tx-schedule \{[^}]*min-height:/);
   });
 
-  it("DS-24@PoC v2 FR 1: the start month of «На кілька місяців» is the design-system date field, not a browser month input", () => {
+  it("DS-24@ui-base FR 1: the start month of «На кілька місяців» is the design-system date field, not a browser month input", () => {
     const { dialog } = renderDialog(tx({ amount: { amount: "-1200.00", currency: "EUR" } }));
     fireEvent.click(screen.getByRole("radio", { name: "На кілька місяців" }));
     expect(dialog.querySelector('input[type="month"], input[type="date"]')).toBeNull();
     expect(dateTrigger(/^Починаючи з/).getAttribute("aria-haspopup")).toBe("dialog");
   });
 
-  it("CMP-02@PoC AC11: the start month opens the 12 months of its year with the transaction's month chosen, no day", () => {
+  it("CMP-02@poc AC11: the start month opens the 12 months of its year with the transaction's month chosen, no day", () => {
     renderDialog(tx({ amount: { amount: "-1200.00", currency: "EUR" } })); // the transaction is dated 2026-03
     fireEvent.click(screen.getByRole("radio", { name: "На кілька місяців" }));
     fireEvent.click(dateTrigger(/^Починаючи з/));
@@ -325,7 +325,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(document.querySelector("[data-day]")).toBeNull();
   });
 
-  it("CMP-02@PoC AC11: the chosen month starts the schedule and the API gets «YYYY-MM»", async () => {
+  it("CMP-02@poc AC11: the chosen month starts the schedule and the API gets «YYYY-MM»", async () => {
     const api = fakeApi({ [URL_SPLIT]: problem(409, "ACCOUNT_CLOSED") });
     renderOpener(tx({ amount: { amount: "-1200.00", currency: "EUR" } }), api.client);
     fireEvent.click(screen.getByRole("radio", { name: "На кілька місяців" }));
@@ -346,7 +346,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     });
   });
 
-  it("DS-24@PoC v2 FR 1: the start month field has its English label", () => {
+  it("DS-24@ui-base FR 1: the start month field has its English label", () => {
     render(
       <I18nProvider initialLocale="en">
         <SplitDialog
@@ -364,7 +364,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(dateTrigger(/^Starting from/)).toBeTruthy();
   });
 
-  it("BUD-13@PoC AC2: «На кілька місяців» from March for 6 months is sent as one split on the API, and the saved transaction is handed back (FLW-19@PoC FR 2)", async () => {
+  it("BUD-13@poc AC2: «На кілька місяців» from March for 6 months is sent as one split on the API, and the saved transaction is handed back (FLW-19@poc FR 2)", async () => {
     const insurance = tx({ amount: { amount: "-1200.00", currency: "EUR" } });
     const saved = {
       ...insurance,
@@ -440,7 +440,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect(document.activeElement).toBe(save);
   });
 
-  it("DS-24@PoC v2 FR 4: «Прибрати частину» is an icon button with a name; a press (and Enter) removes the part, and at 2 parts a press removes nothing", () => {
+  it("DS-24@ui-base FR 4: «Прибрати частину» is an icon button with a name; a press (and Enter) removes the part, and at 2 parts a press removes nothing", () => {
     renderDialog(tx());
     const parts = () => screen.getAllByRole("combobox").length;
     expect(parts()).toBe(2);
@@ -470,7 +470,7 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
     expect((add as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("BUD-13@PoC FR 6: «100/3» in three parts, each field left — the 0,01 € remainder goes to part 1 and «Зберегти» is allowed", () => {
+  it("BUD-13@poc FR 6: «100/3» in three parts, each field left — the 0,01 € remainder goes to part 1 and «Зберегти» is allowed", () => {
     const onSave = vi.fn().mockResolvedValue({ ok: true, data: tx() });
     renderDialog(tx({ amount: { amount: "-100.00", currency: "EUR" } }), onSave);
     fireEvent.click(screen.getByRole("button", { name: "Додати частину" }));
@@ -493,8 +493,8 @@ describe("BUD-13@PoC b): «Розділити транзакцію» (S-049)", (
   });
 });
 
-describe("BUD-13@PoC b): S-049 accessibility", () => {
-  it("NFR-08@PoC: the text pairs of S-049 meet 4.5 : 1 in the light theme", () => {
+describe("BUD-13@poc b): S-049 accessibility", () => {
+  it("NFR-08@poc: the text pairs of S-049 meet 4.5 : 1 in the light theme", () => {
     const pairs = [
       ["ink-muted", "surface-200"],
       ["ink", "surface-300"],

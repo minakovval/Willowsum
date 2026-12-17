@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { UsageStatus } from "./UsageStatus.tsx";
 
 /**
- * DS-01@PoC AC22, the structure the design system owns: in a budget category row the usage bar (CMP-55) is a block of
+ * DS-01@poc AC22, the structure the design system owns: in a budget category row the usage bar (CMP-55) is a block of
  * its own, and the status word with its percent is a separate line under it — never text laid over the bar. The
  * geometry at 1280 px is checked in the browser (apps/web/e2e/ds01-budget-rows.spec.ts).
  */
@@ -20,8 +20,8 @@ const rule = (selector: string) => {
   return css.slice(at, css.indexOf("}", at) + 1);
 };
 
-describe("DS-01@PoC AC22: the bar of a budget category row has its own row", () => {
-  it("DS-01@PoC AC22: «майже вичерпано · 86 %» — the bar is the first block, empty of text; the word and percent are the next one", () => {
+describe("DS-01@poc AC22: the bar of a budget category row has its own row", () => {
+  it("DS-01@poc AC22: «майже вичерпано · 86 %» — the bar is the first block, empty of text; the word and percent are the next one", () => {
     const { container } = render(
       <I18nProvider initialLocale="uk">
         <UsageStatus spent="430" limit="500" name="Кафе і ресторани" currency="EUR" />

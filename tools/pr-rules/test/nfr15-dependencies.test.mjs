@@ -1,4 +1,4 @@
-// NFR-15@PoC FR 22: dependencies are pinned by the committed lock file, the dependency audit in CI blocks the merge
+// NFR-15@poc FR 22: dependencies are pinned by the committed lock file, the dependency audit in CI blocks the merge
 // at High, and a new dependency needs a written justification in the PR description (read from the lock file and
 // package.json diff). The audit's decision itself (High and Critical block, the allow-list path) is tested in
 // tools/security-scan/test; here: that the pipeline runs it as a blocking gate, and the description rule.
@@ -56,14 +56,14 @@ const BODY = (deps = '') =>
 const check = (body, changed) => checkDescription({ title: 'NFR-15: x', body, ids: new Set(['NFR-15']), files: changed });
 const REASON = '`left-pad` — pads the account number column of the CSV export; String.padStart does not cover the legacy width rule';
 
-test('NFR-15@PoC FR 22: a PR body without a justification for a new dependency fails the description check', () => {
+test('NFR-15@poc FR 22: a PR body without a justification for a new dependency fails the description check', () => {
   const problems = check(BODY(), files(['apps/api/package.json', PKG_ADD], ['pnpm-lock.yaml', LOCK_ADD]));
   assert.equal(problems.length, 1, problems.join('\n'));
   assert.match(problems[0], /adds dependencies without a justification \(NFR-15 FR 22\): `left-pad`/);
   assert.deepEqual(check(BODY(REASON), files(['apps/api/package.json', PKG_ADD], ['pnpm-lock.yaml', LOCK_ADD])), []);
 });
 
-test('NFR-15@PoC FR 22: the justification names the dependency and gives a reason; a bare name, another name or a stub does not count', () => {
+test('NFR-15@poc FR 22: the justification names the dependency and gives a reason; a bare name, another name or a stub does not count', () => {
   const changed = files(['pnpm-lock.yaml', LOCK_ADD]);
   for (const deps of ['- `left-pad`', '- `left-pad` — needed', '- left-pad — pads the account number column of the export', '- `left-pads` — pads the account number column of the export']) {
     assert.equal(check(BODY(deps), changed).length, 1, deps);
@@ -72,14 +72,14 @@ test('NFR-15@PoC FR 22: the justification names the dependency and gives a reaso
   assert.deepEqual(check(BODY('- `left-pad` — see docs/decisions/adr/ADR-0042-left-pad.md'), changed), []);
 });
 
-test('NFR-15@PoC FR 22: the rule reads the lock-file diff, not only package.json — a dependency added only in the lock file needs the line', () => {
+test('NFR-15@poc FR 22: the rule reads the lock-file diff, not only package.json — a dependency added only in the lock file needs the line', () => {
   assert.deepEqual(newFromLockPatch(LOCK_ADD), ['left-pad']);
   assert.match(check(BODY(), files(['pnpm-lock.yaml', LOCK_ADD])).join('\n'), /`left-pad`/);
   // A transitive package (the `packages:` section) is not a direct dependency; only the importer entry is.
   assert.deepEqual(newFromLockPatch(LOCK_ADD.split('\n').slice(9).join('\n')), []);
 });
 
-test('NFR-15@PoC FR 22: a dependency added in package.json needs the line even when the lock-file diff does not show it', () => {
+test('NFR-15@poc FR 22: a dependency added in package.json needs the line even when the lock-file diff does not show it', () => {
   assert.deepEqual(newFromPackagePatch(PKG_ADD), ['left-pad']);
   assert.match(check(BODY(), files(['apps/web/package.json', PKG_ADD])).join('\n'), /`left-pad`/);
   // A hunk that does not show its section: a version spec counts (fail closed), a script does not.
@@ -88,7 +88,7 @@ test('NFR-15@PoC FR 22: a dependency added in package.json needs the line even w
   assert.deepEqual(newFromPackagePatch('@@ -1,4 +1,5 @@\n   "devDependencies": {\n+    "tsx": "4.20.0"\n   },\n   "scripts": {\n+    "x": "1.0"\n   },\n'), ['tsx']);
 });
 
-test('NFR-15@PoC FR 22: a version change, a move between dependency kinds and a workspace package are not new dependencies', () => {
+test('NFR-15@poc FR 22: a version change, a move between dependency kinds and a workspace package are not new dependencies', () => {
   const bump = ['@@ -1,4 +1,4 @@', '   "dependencies": {', '-    "pg": "8.16.0",', '+    "pg": "8.16.3",', '+    "@willowsum/i18n": "workspace:*",', '   },', ''].join('\n');
   const lockBump = ['@@ -1,6 +1,6 @@', '       pg:', '-        specifier: 8.16.0', '-        version: 8.16.0', '+        specifier: 8.16.3', '+        version: 8.16.3', "+      '@willowsum/i18n':", '+        specifier: workspace:*', '+        version: link:../../packages/i18n', ''].join('\n');
   const move = ['@@ -1,9 +1,9 @@', '     devDependencies:', '-      zod:', '-        specifier: 4.0.0', '-        version: 4.0.0', '     dependencies:', '+      zod:', '+        specifier: 4.0.0', '+        version: 4.0.0', ''].join('\n');
@@ -96,7 +96,7 @@ test('NFR-15@PoC FR 22: a version change, a move between dependency kinds and a 
   assert.deepEqual(check(BODY(), files(['apps/api/package.json', bump], ['pnpm-lock.yaml', lockBump])), []);
 });
 
-test('NFR-15@PoC FR 22: a lock file whose diff GitHub did not return fails closed until the section says what was added', () => {
+test('NFR-15@poc FR 22: a lock file whose diff GitHub did not return fails closed until the section says what was added', () => {
   const changed = files(['pnpm-lock.yaml', undefined]);
   assert.match(check(BODY(), changed).join('\n'), /diff of pnpm-lock\.yaml is not available/);
   assert.deepEqual(check(BODY('none: lock file regenerated by pnpm 10.12 (no package added, see the package.json diff)'), changed), []);
@@ -104,7 +104,7 @@ test('NFR-15@PoC FR 22: a lock file whose diff GitHub did not return fails close
   assert.deepEqual(dependencyProblems(undefined, sections(BODY())), []);
 });
 
-test('NFR-15@PoC FR 22: `local` reads the package.json and lock-file diff of the branch, as the CI job does', () => {
+test('NFR-15@poc FR 22: `local` reads the package.json and lock-file diff of the branch, as the CI job does', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-rules-nfr15-'));
   const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd: root, encoding: 'utf8' });
   const write = (rel, text) => {
@@ -141,11 +141,11 @@ test('NFR-15@PoC FR 22: `local` reads the package.json and lock-file diff of the
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-test('NFR-15@PoC FR 22: the template has the «New dependencies» section the rule reads', () => {
+test('NFR-15@poc FR 22: the template has the «New dependencies» section the rule reads', () => {
   assert.match(read('.github/pull_request_template.md'), /^## New dependencies$/m);
 });
 
-test('NFR-15@PoC FR 22: a new external service (a row added to docs/ops/integrations.md) needs a written justification too', () => {
+test('NFR-15@poc FR 22: a new external service (a row added to docs/ops/integrations.md) needs a written justification too', () => {
   const row = ['@@ -30,3 +30,4 @@', '| Cloudflare | Обробник | DNS |', '+| Sentry | Обробник | Помилки |', ''].join('\n');
   const edit = ['@@ -30,3 +30,3 @@', '-| Cloudflare | Обробник | DNS |', '+| Cloudflare | Обробник | DNS і Turnstile |', ''].join('\n');
   const changed = (patch) => [{ filename: 'docs/ops/integrations.md', status: 'modified', patch }];
@@ -158,7 +158,7 @@ test('NFR-15@PoC FR 22: a new external service (a row added to docs/ops/integrat
 
 // --- the lock file ---
 
-test('NFR-15@PoC FR 22: dependencies are pinned by the committed pnpm-lock.yaml; every package with dependencies is in the workspace it covers', () => {
+test('NFR-15@poc FR 22: dependencies are pinned by the committed pnpm-lock.yaml; every package with dependencies is in the workspace it covers', () => {
   const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n');
   assert.ok(tracked.includes('pnpm-lock.yaml'));
   assert.deepEqual(tracked.filter((f) => /(^|\/)(package-lock\.json|yarn\.lock|npm-shrinkwrap\.json)$/.test(f)), []);
@@ -172,7 +172,7 @@ test('NFR-15@PoC FR 22: dependencies are pinned by the committed pnpm-lock.yaml;
   }
 });
 
-test('NFR-15@PoC FR 22: every CI install uses the lock file as it is (--frozen-lockfile), never a fresh resolution', () => {
+test('NFR-15@poc FR 22: every CI install uses the lock file as it is (--frozen-lockfile), never a fresh resolution', () => {
   for (const name of fs.readdirSync(path.join(ROOT, '.github/workflows'))) {
     const text = read(`.github/workflows/${name}`);
     for (const m of text.matchAll(/\bpnpm (install|i|add|update|up)\b[^\n]*/g)) {
@@ -192,7 +192,7 @@ const PR_WORKFLOWS = fs
 
 const securityJob = () => /^ {2}security:\n((?: {4,}.*\n|\s*\n)*)/m.exec(read('.github/workflows/pr-checks.yml'))?.[1] ?? '';
 
-test('NFR-15@PoC FR 22: the dependency audit is a required check that blocks the merge — no condition, no continue-on-error, no ignored exit', () => {
+test('NFR-15@poc FR 22: the dependency audit is a required check that blocks the merge — no condition, no continue-on-error, no ignored exit', () => {
   assert.ok(REQUIRED_WORKFLOWS.includes('.github/workflows/pr-checks.yml'));
   assert.ok(jobNames(read('.github/workflows/pr-checks.yml')).includes('security'));
   const job = securityJob();
@@ -205,7 +205,7 @@ test('NFR-15@PoC FR 22: the dependency audit is a required check that blocks the
   assert.doesNotMatch(scanner, /--audit-level/);
 });
 
-test('NFR-15@PoC FR 22: the audit blocks at High, not only at Critical; Moderate is only reported; the allow-list is the one documented exception path', () => {
+test('NFR-15@poc FR 22: the audit blocks at High, not only at Critical; Moderate is only reported; the allow-list is the one documented exception path', () => {
   assert.deepEqual([...BLOCKING_AUDIT_SEVERITIES].sort(), ['critical', 'high']);
   const advisory = (id, sev) => ({ github_advisory_id: id, module_name: 'pg', severity: sev, title: 't', url: 'u', findings: [{ version: '8.0.0', paths: ['.>pg'] }] });
   const report = { advisories: { 1: advisory('GHSA-aaaa-aaaa-aaaa', 'high'), 2: advisory('GHSA-bbbb-bbbb-bbbb', 'moderate') } };
@@ -217,7 +217,7 @@ test('NFR-15@PoC FR 22: the audit blocks at High, not only at Critical; Moderate
   assert.match(read('tools/security-scan/README.md'), /allowlist\.json/);
 });
 
-test('NFR-15@PoC FR 22: job names are unique across the pull_request workflows, so the audit check cannot be shadowed', () => {
+test('NFR-15@poc FR 22: job names are unique across the pull_request workflows, so the audit check cannot be shadowed', () => {
   assert.ok(PR_WORKFLOWS.includes('.github/workflows/pr-checks.yml'));
   const seen = new Map();
   for (const f of PR_WORKFLOWS) {
@@ -228,7 +228,7 @@ test('NFR-15@PoC FR 22: job names are unique across the pull_request workflows, 
   }
 });
 
-test('NFR-15@PoC FR 22: the description check (with the dependency rule) runs on every push and every body edit', () => {
+test('NFR-15@poc FR 22: the description check (with the dependency rule) runs on every push and every body edit', () => {
   const wf = read('.github/workflows/pr-description.yml');
   assert.match(wf, /types: \[opened, edited, reopened, synchronize, ready_for_review\]/);
   assert.match(wf, /run: node tools\/pr-rules\/index\.mjs description\s*$/m);

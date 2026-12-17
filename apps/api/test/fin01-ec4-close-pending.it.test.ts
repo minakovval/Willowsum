@@ -20,8 +20,8 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * FIN-01@PoC EC4 («Після дати закриття є транзакції»), FIN-12@PoC FR 7 (a closing only with a zero balance on the
- * closing date), ARC-04@PoC FR 2 (the hand-off through the module's queue), ARC-02 (module boundaries; code review
+ * FIN-01@poc EC4 («Після дати закриття є транзакції»), FIN-12@poc FR 7 (a closing only with a zero balance on the
+ * closing date), ARC-04@poc FR 2 (the hand-off through the module's queue), ARC-02 (module boundaries; code review
  * finding 3, 2026-11-16): a transaction the transactions module has saved but whose hand-off to the journal is still in
  * its queue is not in the journal yet. The closing reads the journal only, so it used to pass with a zero balance, and
  * the posting landed later on the closed account. Now the closing first has the transactions module finish the
@@ -178,8 +178,8 @@ afterAll(async () => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("FIN-01@PoC EC4: an account cannot be closed past a transaction whose hand-off to the journal is pending", () => {
-  it("FIN-01@PoC EC4: a transaction saved but not in the journal yet — the closing does not pass with a zero balance; the posting never lands on a closed account", async () => {
+describe("FIN-01@poc EC4: an account cannot be closed past a transaction whose hand-off to the journal is pending", () => {
+  it("FIN-01@poc EC4: a transaction saved but not in the journal yet — the closing does not pass with a zero balance; the posting never lands on a closed account", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     // The route's own hand-off fails: the transaction is saved, its journal event waits in the transactions queue.
@@ -203,7 +203,7 @@ describe("FIN-01@PoC EC4: an account cannot be closed past a transaction whose h
     expect(await onClosingDate(space, accountId)).toEqual({ status: "active", balance: -45.5 });
   });
 
-  it("FIN-12@PoC FR 7, FIN-01@PoC EC4: «Списати коригуванням» writes off the balance the pending transaction leaves — zero on the closing date once the worker has run", async () => {
+  it("FIN-12@poc FR 7, FIN-01@poc EC4: «Списати коригуванням» writes off the balance the pending transaction leaves — zero on the closing date once the worker has run", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     vi.spyOn(ledger, "post").mockRejectedValueOnce(new Error("injected"));
@@ -220,7 +220,7 @@ describe("FIN-01@PoC EC4: an account cannot be closed past a transaction whose h
     expect(await onClosingDate(space, accountId)).toEqual({ status: "closed", balance: 0 });
   });
 
-  it("FIN-01@PoC EC4: a deleted transaction whose reversal is pending — the closing writes off nothing that the reversal later brings back", async () => {
+  it("FIN-01@poc EC4: a deleted transaction whose reversal is pending — the closing writes off nothing that the reversal later brings back", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     const id = await transaction(space, accountId);
@@ -239,7 +239,7 @@ describe("FIN-01@PoC EC4: an account cannot be closed past a transaction whose h
     expect(await onClosingDate(space, accountId)).toEqual({ status: "closed", balance: 0 });
   });
 
-  it("FIN-01@PoC EC4: a transaction moved to another account, its move pending — the old account closes at zero, the new one holds it", async () => {
+  it("FIN-01@poc EC4: a transaction moved to another account, its move pending — the old account closes at zero, the new one holds it", async () => {
     const space = await newSpace();
     const from = await account(space);
     const to = await account(space);
@@ -261,7 +261,7 @@ describe("FIN-01@PoC EC4: an account cannot be closed past a transaction whose h
     expect(await onClosingDate(space, to)).toEqual({ status: "active", balance: -45.5 });
   });
 
-  it("FIN-01@PoC EC4: a transfer marked, its outflow's hand-off pending — the inflow's account closes on the balance the transfer event leaves", async () => {
+  it("FIN-01@poc EC4: a transfer marked, its outflow's hand-off pending — the inflow's account closes on the balance the transfer event leaves", async () => {
     const space = await newSpace();
     const from = await account(space);
     const to = await account(space);
@@ -292,7 +292,7 @@ describe("FIN-01@PoC EC4: an account cannot be closed past a transaction whose h
     expect(await onClosingDate(space, from)).toEqual({ status: "active", balance: -100 });
   });
 
-  it("FIN-01@PoC EC4: a hand-off that cannot finish now refuses the closing and its dialog with ACCOUNT_POSTINGS_PENDING; nothing is written", async () => {
+  it("FIN-01@poc EC4: a hand-off that cannot finish now refuses the closing and its dialog with ACCOUNT_POSTINGS_PENDING; nothing is written", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     vi.spyOn(ledger, "post").mockRejectedValue(new Error("injected"));
@@ -325,7 +325,7 @@ describe("FIN-01@PoC EC4: an account cannot be closed past a transaction whose h
     expect(await onClosingDate(space, accountId)).toEqual({ status: "active", balance: -45.5 });
   });
 
-  it("FIN-01@PoC EC4, П-5: the closing finishes only its own space's hand-offs — another space's pending transaction stays queued and out of its journal", async () => {
+  it("FIN-01@poc EC4, П-5: the closing finishes only its own space's hand-offs — another space's pending transaction stays queued and out of its journal", async () => {
     const mine = await newSpace();
     const other = await newSpace();
     const accountId = await account(mine);
@@ -341,7 +341,7 @@ describe("FIN-01@PoC EC4: an account cannot be closed past a transaction whose h
     expect(await onClosingDate(other, theirs)).toEqual({ status: "active", balance: 0 });
   });
 
-  it("FIN-01@PoC EC4, ARC-04@PoC FR 4: a hand-off the worker gave up on (`dead`) is finished by the closing too — never closed past it", async () => {
+  it("FIN-01@poc EC4, ARC-04@poc FR 4: a hand-off the worker gave up on (`dead`) is finished by the closing too — never closed past it", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     vi.spyOn(ledger, "post").mockRejectedValueOnce(new Error("injected"));
@@ -367,7 +367,7 @@ describe("FIN-01@PoC EC4: an account cannot be closed past a transaction whose h
     expect(await onClosingDate(space, accountId)).toEqual({ status: "closed", balance: 0 });
   });
 
-  it("FIN-01@PoC EC4: two closings at once, a transaction pending — one closes, the other is refused; zero on the closing date", async () => {
+  it("FIN-01@poc EC4: two closings at once, a transaction pending — one closes, the other is refused; zero on the closing date", async () => {
     const space = await newSpace();
     const accountId = await account(space);
     vi.spyOn(ledger, "post").mockRejectedValueOnce(new Error("injected"));

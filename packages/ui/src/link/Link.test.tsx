@@ -2,11 +2,11 @@ import { createRef } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Link } from "./Link.tsx";
 
-/** CMP-75@PoC v2 Link: element, keyboard, disabled and accessible name. The look is checked in `Link.css.test.ts`. */
+/** CMP-75@ui-base Link: element, keyboard, disabled and accessible name. The look is checked in `Link.css.test.ts`. */
 afterEach(cleanup);
 
-describe("CMP-75@PoC v2 Link", () => {
-  it("CMP-75@PoC v2 AC1: with an href it is an <a> with that href and there is no <button>", () => {
+describe("CMP-75@ui-base Link", () => {
+  it("CMP-75@ui-base AC1: with an href it is an <a> with that href and there is no <button>", () => {
     render(<Link href="/budget">Бюджет</Link>);
     const link = screen.getByRole("link", { name: "Бюджет" });
     expect(link.tagName).toBe("A");
@@ -14,7 +14,7 @@ describe("CMP-75@PoC v2 Link", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("CMP-75@PoC v2 AC2: without an href it is <button type=button> and a click runs the handler once, no navigation", () => {
+  it("CMP-75@ui-base AC2: without an href it is <button type=button> and a click runs the handler once, no navigation", () => {
     const onClick = vi.fn();
     render(<Link onClick={onClick}>Скинути</Link>);
     const button = screen.getByRole("button", { name: "Скинути" });
@@ -26,7 +26,7 @@ describe("CMP-75@PoC v2 Link", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-75@PoC v2 AC2: Enter and Space reach the handler through the native button (no role or tabindex override), and it takes focus", () => {
+  it("CMP-75@ui-base AC2: Enter and Space reach the handler through the native button (no role or tabindex override), and it takes focus", () => {
     const onClick = vi.fn();
     render(<Link onClick={onClick}>Скинути</Link>);
     const button = screen.getByRole("button");
@@ -39,7 +39,7 @@ describe("CMP-75@PoC v2 Link", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-75@PoC v2 FR 2: the <a> is a native link in the tab order, activated by Enter", () => {
+  it("CMP-75@ui-base FR 2: the <a> is a native link in the tab order, activated by Enter", () => {
     render(<Link href="/a">Один</Link>);
     const link = screen.getByRole("link");
     link.focus();
@@ -48,7 +48,7 @@ describe("CMP-75@PoC v2 Link", () => {
     expect(link.hasAttribute("role")).toBe(false);
   });
 
-  it("CMP-75@PoC v2 AC3: an external link has rel noopener noreferrer", () => {
+  it("CMP-75@ui-base AC3: an external link has rel noopener noreferrer", () => {
     render(
       <Link href="https://example.com" external>
         Сайт
@@ -59,7 +59,7 @@ describe("CMP-75@PoC v2 Link", () => {
     expect(link.getAttribute("target")).toBe("_blank");
   });
 
-  it("CMP-75@PoC v2 AC4: a disabled action link ignores a click and Enter, and is out of the tab order", () => {
+  it("CMP-75@ui-base AC4: a disabled action link ignores a click and Enter, and is out of the tab order", () => {
     const onClick = vi.fn();
     render(
       <>
@@ -78,7 +78,7 @@ describe("CMP-75@PoC v2 Link", () => {
     expect(document.activeElement).not.toBe(disabled);
   });
 
-  it("CMP-75@PoC v2 FR 2: a disabled link with an href is a disabled button, not a navigating <a>", () => {
+  it("CMP-75@ui-base FR 2: a disabled link with an href is a disabled button, not a navigating <a>", () => {
     render(
       <Link href="/a" disabled>
         Закрито
@@ -88,7 +88,7 @@ describe("CMP-75@PoC v2 Link", () => {
     expect((screen.getByRole("button") as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("CMP-75@PoC v2 EC3: an empty or # href counts as missing: the element is a <button>", () => {
+  it("CMP-75@ui-base EC3: an empty or # href counts as missing: the element is a <button>", () => {
     render(
       <>
         <Link href="">Порожнє</Link>
@@ -99,7 +99,7 @@ describe("CMP-75@PoC v2 Link", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("CMP-75@PoC v2 FR 5: the accessible name is the visible text; an icon-only link takes aria-label; aria-* and the ref reach the element", () => {
+  it("CMP-75@ui-base FR 5: the accessible name is the visible text; an icon-only link takes aria-label; aria-* and the ref reach the element", () => {
     const ref = createRef<HTMLElement>();
     render(
       <>
@@ -120,7 +120,7 @@ describe("CMP-75@PoC v2 Link", () => {
     expect(how.getAttribute("aria-controls")).toBe("x");
   });
 
-  it("CMP-75@PoC v2 EC1: no text and no aria-label warns in development", () => {
+  it("CMP-75@ui-base EC1: no text and no aria-label warns in development", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     render(<Link onClick={() => undefined} />);
     expect(warn).toHaveBeenCalledTimes(1);
@@ -130,7 +130,7 @@ describe("CMP-75@PoC v2 Link", () => {
     warn.mockRestore();
   });
 
-  it("CMP-75@PoC v2 AC5: the kinds are classes on the element; a standalone link has no inline marker, a running-text link has it", () => {
+  it("CMP-75@ui-base AC5: the kinds are classes on the element; a standalone link has no inline marker, a running-text link has it", () => {
     render(
       <>
         <Link tone="muted" fullWidth onClick={() => undefined}>

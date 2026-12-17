@@ -3,7 +3,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { startRegistration } from "./registration.ts";
 import { fakeApi, plain, problem, renderAt, resetAuthState, SUPPORT_ID, TOKEN } from "./testing.tsx";
 
-/** ACC-01@PoC S-002 «Перевірте пошту» (canvas PocCheckEmail): AC4, AC23, FR 13, FR 15. */
+/** ACC-01@poc S-002 «Перевірте пошту» (canvas PocCheckEmail): AC4, AC23, FR 13, FR 15. */
 const resendButton = () => screen.getByRole("button", { name: /^Надіслати ще раз/ });
 const liveRegion = () =>
   document.querySelector<HTMLElement>('[role="status"][aria-live="polite"].ws-visually-hidden')!;
@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe("ACC-01@PoC S-002 check your email", () => {
+describe("ACC-01@poc S-002 check your email", () => {
   it("shows the address; «Змінити email» and «Увійти» are there", () => {
     signedUp();
     renderAt("#/signup/check-email", fakeApi({}).client);

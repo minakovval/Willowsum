@@ -33,7 +33,7 @@ const BODY = [
 ].join("\n");
 const FILES = [
   { filename: "apps/api/src/budget.ts", additions: 300, deletions: 20 },
-  { filename: "apps/api/test/budget.test.ts", additions: 200, deletions: 0, patch: "@@\n+test('BUD-03@PoC AC2: limit', () => {});\n+// BUD-03@PoC FR1-2\n-test('BUD-01 AC9 old')" },
+  { filename: "apps/api/test/budget.test.ts", additions: 200, deletions: 0, patch: "@@\n+test('BUD-03@poc AC2: limit', () => {});\n+// BUD-03@poc FR1-2\n-test('BUD-01 AC9 old')" },
   { filename: "docs/requirements/budget/BUD-03.poc.md", additions: 400, deletions: 400 },
   { filename: "docs/requirements/budget/BUD-03.md", additions: 30, deletions: 5 },
   { filename: "pnpm-lock.yaml", additions: 1000, deletions: 900 },
@@ -50,7 +50,7 @@ describe("А2: the PR record (owner, 2026-12-03, «рядок PR»)", () => {
   });
 
   it("criterion «closed item IDs»: the mentions in the added lines of the test files only", () => {
-    assert.deepEqual(closedItems(FILES), ["BUD-03@PoC AC2", "BUD-03@PoC FR1", "BUD-03@PoC FR2"]);
+    assert.deepEqual(closedItems(FILES), ["BUD-03@poc AC2", "BUD-03@poc FR1", "BUD-03@poc FR2"]);
     assert.deepEqual(closedItems([{ filename: "apps/api/test/big.test.ts", additions: 5000, deletions: 0 }]), [], "no patch: nothing");
   });
 
@@ -149,7 +149,7 @@ describe("А2: batch --jsonl and the #180 extra columns (migration: old rows sta
     assert.equal(rec.schema, 2);
     assert.equal(rec.process, "1");
     assert.equal(rec.plan, "poc-wave-2.md №14");
-    assert.deepEqual(rec.items, ["BUD-03@PoC AC2", "BUD-03@PoC FR1", "BUD-03@PoC FR2"]);
+    assert.deepEqual(rec.items, ["BUD-03@poc AC2", "BUD-03@poc FR1", "BUD-03@poc FR2"]);
     assert.deepEqual(rec.tokens.map((t) => [t.role, t.model, t.cacheRead]), [["a", "sonnet", 3_000_000]]);
     assert.deepEqual(rec.days.map((d) => [d.date, d.cacheRead]), [["2026-12-03", 1_000_000], ["2026-12-04", 2_000_000]]);
     const again = run(args, { gh: gh() });

@@ -9,7 +9,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 import { accountsAndTransactions } from "./space-ledger-app.ts";
 
 /**
- * ACC-05@PoC AC4 and edge case 1, server side, on a real PostgreSQL through the real API: the date of an event is a
+ * ACC-05@poc AC4 and edge case 1, server side, on a real PostgreSQL through the real API: the date of an event is a
  * calendar date without a time zone, so a change of the browser's zone, the process's zone or a change to summer time
  * never moves it; the time stamps of the audit log are instants in UTC (what the device shows in its own zone is
  * the web's part). Names and amounts are synthetic.
@@ -99,8 +99,8 @@ async function spaceWithTransaction(zone: string) {
   return { space, txId: tx.json().id as string, accountId: account.json().id as string };
 }
 
-describe("ACC-05@PoC AC4: a transaction date does not move with the time zone", () => {
-  it("ACC-05@PoC AC4: the date 15.03.2026 stays 2026-03-15 whatever the zone of the browser (the space) and of the process", async () => {
+describe("ACC-05@poc AC4: a transaction date does not move with the time zone", () => {
+  it("ACC-05@poc AC4: the date 15.03.2026 stays 2026-03-15 whatever the zone of the browser (the space) and of the process", async () => {
     const { space, txId } = await spaceWithTransaction("Europe/Madrid");
     for (const zone of ZONES) {
       process.env.TZ = zone;
@@ -134,7 +134,7 @@ describe("ACC-05@PoC AC4: a transaction date does not move with the time zone", 
     expect(rows).toEqual([{ d: DATE, t: "date" }]);
   });
 
-  it("ACC-05@PoC EC1: a change to summer time shifts no date — a day before and after the change in Europe and in the USA", async () => {
+  it("ACC-05@poc EC1: a change to summer time shifts no date — a day before and after the change in Europe and in the USA", async () => {
     // 2026-03-08 the USA, 2026-03-29 the EU: a transaction dated on each night and on the days around.
     const { space, accountId } = await spaceWithTransaction("America/Los_Angeles");
     const dates = ["2026-03-07", "2026-03-08", "2026-03-09", "2026-03-28", "2026-03-29", "2026-03-30"];
@@ -159,7 +159,7 @@ describe("ACC-05@PoC AC4: a transaction date does not move with the time zone", 
     }
   });
 
-  it("ACC-05@PoC AC4: the time stamps of the audit log are instants in UTC, the same whatever the zone of the process", async () => {
+  it("ACC-05@poc AC4: the time stamps of the audit log are instants in UTC, the same whatever the zone of the process", async () => {
     const { space } = await spaceWithTransaction("Europe/Madrid");
     const stamps: string[] = [];
     for (const zone of ZONES) {

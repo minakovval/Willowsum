@@ -3,8 +3,8 @@ import { maskedOriginal } from "./original.ts";
 
 const CARD = ["4000", "1234", "5678", "9010"];
 
-describe("IMP-08@PoC FR 4 (security): the original's page keeps the last 4 characters of a card number", () => {
-  it("IMP-08@PoC FR 4: a card number in a cell is masked to its last 4", () => {
+describe("IMP-08@poc FR 4 (security): the original's page keeps the last 4 characters of a card number", () => {
+  it("IMP-08@poc FR 4: a card number in a cell is masked to its last 4", () => {
     const page = maskedOriginal({
       page: 1,
       pages: 1,

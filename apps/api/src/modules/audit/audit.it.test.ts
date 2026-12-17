@@ -73,7 +73,7 @@ describe("ARC-03 FR 5 / П-10: the audit log", () => {
     ["DELETE", "DELETE FROM entries"],
     ["TRUNCATE", "TRUNCATE entries"],
   ])(
-    "NFR-12@PoC FR 4 (space audit log, only appended): the application role has no %s on the audit table",
+    "NFR-12@poc FR 4 (space audit log, only appended): the application role has no %s on the audit table",
     async (_, sql) => {
       expect(await code(databases.for("audit").inHousehold(householdA, (q) => q.query(sql)))).toBe("42501");
     },

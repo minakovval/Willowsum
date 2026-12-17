@@ -7,7 +7,7 @@ import { dayOf, eur, monthOf, shiftMonth, World } from "./world.ts";
  * Acceptance scenario 5 of the release card `poc` (wave 4, row 3): «Перший бюджет і ціль накопичення» — «Створити
  * бюджет» → «Створити за моїми витратами» on three full months → two limits corrected → the goal «Подорож» with an
  * amount and a date → «Внести». Real API and PostgreSQL, Chromium at 1280 px, synthetic amounts. The months are the
- * space's (today(space), ARC-03@PoC FR 7: `worldToday`).
+ * space's (today(space), ARC-03@poc FR 7: `worldToday`).
  */
 test.use({ viewport: { width: 1280, height: 900 } });
 

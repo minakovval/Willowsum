@@ -15,12 +15,12 @@ const tx = (parses: readonly object[]) =>
     parses: async () => parses,
   }) as unknown as Parameters<typeof originalTarget>[0];
 
-describe("IMP-08@PoC FR 4 (security): the original is read only for a parsed file of the batch", () => {
-  it("IMP-08@PoC FR 4: a file of the batch with no parse is «not found»", async () => {
+describe("IMP-08@poc FR 4 (security): the original is read only for a parsed file of the batch", () => {
+  it("IMP-08@poc FR 4: a file of the batch with no parse is «not found»", async () => {
     await expect(originalTarget(tx([]), open, BATCH, FILE)).rejects.toBeInstanceOf(BatchNotFoundError);
   });
 
-  it("IMP-08@PoC FR 4: a parse not in the state «parsed» is a state conflict even with sealed rows", async () => {
+  it("IMP-08@poc FR 4: a parse not in the state «parsed» is a state conflict even with sealed rows", async () => {
     const parse = {
       batchFileId: FILE,
       parseId: "p",

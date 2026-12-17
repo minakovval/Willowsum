@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyHandOff, type AccountKinds, type HandOffDeps } from "./hand-off.ts";
 
 /**
- * ARC-03@PoC FR 7 (#1099, #1100): the hand-off of a credit account's kind change reads `today(space)` once, before
+ * ARC-03@poc FR 7 (#1099, #1100): the hand-off of a credit account's kind change reads `today(space)` once, before
  * the account's row is locked, and passes it to liabilities (which dates the new terms with it). Space in
  * Pacific/Auckland: the first read is 2026-11-15, a second would be 2026-11-16.
  */
@@ -37,8 +37,8 @@ function setup(kind: "loan" | "credit-card" | "cash" | null, notFound = false) {
   return { order, changed, deps, accounts, reads: () => reads };
 }
 
-describe("ARC-03@PoC FR 7 (#1099, #1100): the credit-kind hand-off", () => {
-  it("ARC-03@PoC FR 7 (#1100): today is read once, before the account's row is locked, and handed to liabilities", async () => {
+describe("ARC-03@poc FR 7 (#1099, #1100): the credit-kind hand-off", () => {
+  it("ARC-03@poc FR 7 (#1100): today is read once, before the account's row is locked, and handed to liabilities", async () => {
     const s = setup("loan");
     await applyHandOff(s.deps, s.accounts, HH, handOff);
     expect(s.order).toEqual(["today read", "lock taken", "liabilities.changeKind", "lock released"]);
@@ -48,14 +48,14 @@ describe("ARC-03@PoC FR 7 (#1099, #1100): the credit-kind hand-off", () => {
     expect(s.reads()).toBe(1);
   });
 
-  it("ARC-03@PoC FR 7 (#1099): a kind outside the credit group (cash) changes nothing, and today is still read before the lock", async () => {
+  it("ARC-03@poc FR 7 (#1099): a kind outside the credit group (cash) changes nothing, and today is still read before the lock", async () => {
     const s = setup("cash");
     await applyHandOff(s.deps, s.accounts, HH, handOff);
     expect(s.order).toEqual(["today read", "lock taken", "lock released"]);
     expect(s.changed).toEqual([]);
   });
 
-  it("ARC-03@PoC FR 7 (#1099): a liability not registered yet throws, so the job is retried (and reads today again then)", async () => {
+  it("ARC-03@poc FR 7 (#1099): a liability not registered yet throws, so the job is retried (and reads today again then)", async () => {
     const s = setup("credit-card", true);
     await expect(applyHandOff(s.deps, s.accounts, HH, handOff)).rejects.toThrow(
       "the credit account's liability is not registered yet",

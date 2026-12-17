@@ -9,13 +9,13 @@ const read = (cell: string, locale?: string) => {
   return d ? readDate(d, "ymd", locale) : null;
 };
 
-describe("IMP-06@PoC v2 FR 10: calendars", () => {
-  it("IMP-06@PoC v2 FR 10: the Hijri date 1447/01/01 is 2025-06-26 by the Umm al-Qura table", () => {
+describe("IMP-06@import FR 10: calendars", () => {
+  it("IMP-06@import FR 10: the Hijri date 1447/01/01 is 2025-06-26 by the Umm al-Qura table", () => {
     expect(hijriToIso(1447, 1, 1)).toBe("2025-06-26");
     expect(read("1447/01/01", "ar")).toBe("2025-06-26");
   });
 
-  it("IMP-06@PoC v2 FR 10: the Umm al-Qura table runs from 1343/01/01 to 1500/12/30 and the tabular calendar covers the rest", () => {
+  it("IMP-06@import FR 10: the Umm al-Qura table runs from 1343/01/01 to 1500/12/30 and the tabular calendar covers the rest", () => {
     expect(hijriToIso(1343, 1, 1)).toBe("1924-08-02");
     expect(hijriToIso(1500, 12, 30)).toBe("2077-11-16");
     // Outside the table: the tabular civil calendar, 1 Muharram 1 = 622-07-19 (Gregorian).
@@ -26,7 +26,7 @@ describe("IMP-06@PoC v2 FR 10: calendars", () => {
     expect(hijriToIso(1447, 2, 31)).toBeNull();
   });
 
-  it("IMP-06@PoC v2 FR 10: Persian (Jalali) years 1300–1419 convert, a leap year has its 30th of Esfand", () => {
+  it("IMP-06@import FR 10: Persian (Jalali) years 1300–1419 convert, a leap year has its 30th of Esfand", () => {
     expect(jalaliToIso(1404, 1, 1)).toBe("2025-03-21");
     expect(jalaliToIso(1403, 12, 30)).toBe("2025-03-20");
     expect(jalaliToIso(1404, 12, 30)).toBeNull();
@@ -35,7 +35,7 @@ describe("IMP-06@PoC v2 FR 10: calendars", () => {
     expect(read("1404/01/01", "fa")).toBe("2025-03-21");
   });
 
-  it("IMP-06@PoC v2 FR 10: a year both Persian and Hijri is converted only when the locale tells, otherwise it is not read", () => {
+  it("IMP-06@import FR 10: a year both Persian and Hijri is converted only when the locale tells, otherwise it is not read", () => {
     expect(yearCalendar(1400)).toBe("ambiguous");
     expect(read("1400/01/01")).toBeNull();
     expect(read("1400/01/01", "fa")).toBe(jalaliToIso(1400, 1, 1));
@@ -45,7 +45,7 @@ describe("IMP-06@PoC v2 FR 10: calendars", () => {
     expect(read("1310/05/05")).toBe(jalaliToIso(1310, 5, 5));
   });
 
-  it("IMP-06@PoC v2 FR 10: Buddhist, Minguo, Japanese-era, CJK, Korean and Vietnamese dates are converted", () => {
+  it("IMP-06@import FR 10: Buddhist, Minguo, Japanese-era, CJK, Korean and Vietnamese dates are converted", () => {
     expect(read("2568/01/02")).toBe("2025-01-02");
     expect(dateCell("民國114年1月2日")).toMatchObject({ calendar: "minguo" });
     expect(read("民國114年1月2日")).toBe("2025-01-02");
@@ -62,8 +62,8 @@ describe("IMP-06@PoC v2 FR 10: calendars", () => {
   });
 });
 
-describe("IMP-06@PoC v2 FR 11: non-Latin digits and zero-decimal currencies", () => {
-  it("IMP-06@PoC v2 FR 11: Arabic-Indic, Persian, Devanagari and full-width digits and separators are read in number and date cells", () => {
+describe("IMP-06@import FR 11: non-Latin digits and zero-decimal currencies", () => {
+  it("IMP-06@import FR 11: Arabic-Indic, Persian, Devanagari and full-width digits and separators are read in number and date cells", () => {
     expect(latinDigits("٠١٢٣٤٥٦٧٨٩")).toBe("0123456789");
     expect(latinDigits("۰۱۲۳۴۵۶۷۸۹")).toBe("0123456789");
     expect(latinDigits("०१२३४५६७८९")).toBe("0123456789");
@@ -75,7 +75,7 @@ describe("IMP-06@PoC v2 FR 11: non-Latin digits and zero-decimal currencies", ()
     expect(numberCell("١٢٣ كتاب")).toBeNull();
   });
 
-  it("IMP-06@PoC v2 FR 11: the hints of a currency without fractional units speak in order: hint, header, preamble, script, locale", () => {
+  it("IMP-06@import FR 11: the hints of a currency without fractional units speak in order: hint, header, preamble, script, locale", () => {
     const base = { headers: [], preamble: [], texts: [] };
     expect(zeroDecimalSource({ ...base, hint: "JPY" })).toBe("hint");
     // The hint is decisive: a currency with fractions beats a header naming JPY.
@@ -95,8 +95,8 @@ describe("IMP-06@PoC v2 FR 11: non-Latin digits and zero-decimal currencies", ()
   });
 });
 
-describe("IMP-06@PoC v2 FR 13: trade journals", () => {
-  it("IMP-06@PoC v2 FR 13: an order journal, a two-legged buy and sell table and an instrument table are journals; a statement is not", () => {
+describe("IMP-06@import FR 13: trade journals", () => {
+  it("IMP-06@import FR 13: an order journal, a two-legged buy and sell table and an instrument table are journals; a statement is not", () => {
     expect(isTradeJournal(["Order ID", "Time", "Symbol", "Side", "Type", "Qty", "Price", "Status"])).toBe(
       true,
     );

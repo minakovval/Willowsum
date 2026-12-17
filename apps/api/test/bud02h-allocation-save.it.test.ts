@@ -40,7 +40,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * BUD-02@PoC FR 3, FR 15, AC6, AC7 (row 31, saving «Розподіл»): POST /v1/budget saves the typed rows of «Розподіл»
+ * BUD-02@poc FR 3, FR 15, AC6, AC7 (row 31, saving «Розподіл»): POST /v1/budget saves the typed rows of «Розподіл»
  * with the budget, in one transaction, as the first period's cells of «План» (BUD-17), checked with the rules of POST
  * /v1/budget/allocation; the calculation gives «Можна витратити в <місяць> ≈ M» or null with what is missing. Real
  * API on a real PostgreSQL with the real categories, accounts, transactions, categorization and fx-rates modules; the
@@ -73,7 +73,7 @@ const goals = new Map<
     goalId: string;
     requiredMonthly: Money | null;
     targetDate: string | null;
-    /** BUD-03@PoC FR 6 (#641): contributed this month; left out — 0. */
+    /** BUD-03@poc FR 6 (#641): contributed this month; left out — 0. */
     contributedThisMonth?: Money;
   }[]
 >();
@@ -296,8 +296,8 @@ afterEach(() => {
   charges.clear();
 });
 
-describe("BUD-02@PoC: «Розподіл» is saved with the budget (POST /v1/budget)", () => {
-  it("BUD-02@PoC FR 15: a surplus's goal, extra debt payment and «Заощадження без цілі» are saved as December's cells of «План»; the rest stays «Не розподілено»", async () => {
+describe("BUD-02@poc: «Розподіл» is saved with the budget (POST /v1/budget)", () => {
+  it("BUD-02@poc FR 15: a surplus's goal, extra debt payment and «Заощадження без цілі» are saved as December's cells of «План»; the rest stays «Не розподілено»", async () => {
     const { space, goalId, debtId, plan } = await surplusSpace();
     const allocation = [
       { kind: "goal", goalId, amount: eur("300.00") },
@@ -330,7 +330,7 @@ describe("BUD-02@PoC: «Розподіл» is saved with the budget (POST /v1/bu
     ).toBe(3);
   });
 
-  it("BUD-02@PoC AC7: «З цілі …» covering the 200 € deficit exactly lowers the goal's December contribution 300 → 100; nothing is moved", async () => {
+  it("BUD-02@poc AC7: «З цілі …» covering the 200 € deficit exactly lowers the goal's December contribution 300 → 100; nothing is moved", async () => {
     const { space, goalId, plan } = await deficitSpace();
     const res = await create(space, {
       ...plan,
@@ -346,7 +346,7 @@ describe("BUD-02@PoC: «Розподіл» is saved with the budget (POST /v1/bu
     expect(await cells(space.householdId)).toBe(1);
   });
 
-  it("BUD-02@PoC AC7: a sum over N or over the goal's contribution is refused, and nothing is saved — no budget, no cell; less than N is a budget with a deficit (AC17)", async () => {
+  it("BUD-02@poc AC7: a sum over N or over the goal's contribution is refused, and nothing is saved — no budget, no cell; less than N is a budget with a deficit (AC17)", async () => {
     const { space, goalId, plan } = await deficitSpace();
     const over = await create(space, {
       ...plan,
@@ -369,7 +369,7 @@ describe("BUD-02@PoC: «Розподіл» is saved with the budget (POST /v1/bu
     expect(await cells(space.householdId)).toBe(1);
   });
 
-  it("BUD-02@PoC FR 15: a surplus refuses rows over N, deficit rows, duplicates, inexact amounts and another currency — the same issues as the calculation", async () => {
+  it("BUD-02@poc FR 15: a surplus refuses rows over N, deficit rows, duplicates, inexact amounts and another currency — the same issues as the calculation", async () => {
     const { space, goalId, debtId, plan } = await surplusSpace();
     const cases: [unknown[], string[]][] = [
       // The goal left empty frees its 300 (Q4 а): N 2 340 + 300.
@@ -402,7 +402,7 @@ describe("BUD-02@PoC: «Розподіл» is saved with the budget (POST /v1/bu
     expect(await budgets(space.householdId)).toBe(0);
   });
 
-  it("BUD-02@PoC «Права доступу»: a goal or a debt of another space is «not found» and reveals nothing; a scoped member cannot allocate (403), its calculation is 404", async () => {
+  it("BUD-02@poc «Права доступу»: a goal or a debt of another space is «not found» and reveals nothing; a scoped member cannot allocate (403), its calculation is 404", async () => {
     const { space, plan } = await surplusSpace();
     const other = await surplusSpace();
     for (const row of [
@@ -429,7 +429,7 @@ describe("BUD-02@PoC: «Розподіл» is saved with the budget (POST /v1/bu
     expect(await cells(other.space.householdId)).toBe(0);
   });
 
-  it("BUD-02@PoC FR 15: a create retried with its Idempotency-Key saves «Розподіл» once; a second budget is «Бюджет уже існує» and adds no cell", async () => {
+  it("BUD-02@poc FR 15: a create retried with its Idempotency-Key saves «Розподіл» once; a second budget is «Бюджет уже існує» and adds no cell", async () => {
     const { space, goalId, plan } = await surplusSpace();
     const body = { ...plan, allocation: [{ kind: "goal", goalId, amount: eur("300") }] };
     const key = randomUUID();
@@ -445,7 +445,7 @@ describe("BUD-02@PoC: «Розподіл» is saved with the budget (POST /v1/bu
     expect(await cells(space.householdId)).toBe(1);
   });
 
-  it("BUD-02@PoC FR 15: two simultaneous creates with «Розподіл» make one budget and one set of cells", async () => {
+  it("BUD-02@poc FR 15: two simultaneous creates with «Розподіл» make one budget and one set of cells", async () => {
     const { space, goalId, debtId, plan } = await surplusSpace();
     const body = {
       ...plan,
@@ -461,8 +461,8 @@ describe("BUD-02@PoC: «Розподіл» is saved with the budget (POST /v1/bu
   });
 });
 
-describe("BUD-02@PoC: «Можна витратити в <місяць> ≈ M» (POST /v1/budget/allocation)", () => {
-  it("BUD-02@PoC AC6: «Можна витратити в грудні ≈ 5 200 €» for the plan from December — income 5 600 − the debt minimum 100 − the goal's 300; with «Розподіл» the chosen goal and extra payment", async () => {
+describe("BUD-02@poc: «Можна витратити в <місяць> ≈ M» (POST /v1/budget/allocation)", () => {
+  it("BUD-02@poc AC6: «Можна витратити в грудні ≈ 5 200 €» for the plan from December — income 5 600 − the debt minimum 100 − the goal's 300; with «Розподіл» the chosen goal and extra payment", async () => {
     const { space, goalId, debtId, plan } = await surplusSpace();
     const bare = await preview(space, plan);
     expect(bare.statusCode, bare.body).toBe(200);
@@ -490,7 +490,7 @@ describe("BUD-02@PoC: «Можна витратити в <місяць> ≈ M» 
     expect(await budgets(space.householdId)).toBe(0);
   });
 
-  it("BUD-02@PoC AC6: a first period next month counts nothing contributed — this month's contributions never lower it", async () => {
+  it("BUD-02@poc AC6: a first period next month counts nothing contributed — this month's contributions never lower it", async () => {
     const { space, goalId, plan } = await surplusSpace();
     goals.set(space.householdId, [
       { goalId, requiredMonthly: m("300"), targetDate: "2027-03-31", contributedThisMonth: m("400") },
@@ -501,7 +501,7 @@ describe("BUD-02@PoC: «Можна витратити в <місяць> ≈ M» 
     expect(res.json().spendable).toEqual({ period: "2026-12", amount: eur("5200"), missing: [] });
   });
 
-  it("BUD-02@PoC AC6: the current month with a goal — this month's contributions count as on «Можна витратити» (#641); one without a rate — no figure", async () => {
+  it("BUD-02@poc AC6: the current month with a goal — this month's contributions count as on «Можна витратити» (#641); one without a rate — no figure", async () => {
     const { space, goalId, plan } = await surplusSpace();
     const res = await preview(space, { ...plan, firstPeriod: "2026-11" });
     expect(res.statusCode, res.body).toBe(200);
@@ -525,7 +525,7 @@ describe("BUD-02@PoC: «Можна витратити в <місяць> ≈ M» 
     expect(plain.json().spendable).toEqual({ period: "2026-11", amount: eur("5500"), missing: [] });
   });
 
-  it("BUD-02@PoC AC6: a payoff plan's extra payment without a rate leaves the figure out («rates»)", async () => {
+  it("BUD-02@poc AC6: a payoff plan's extra payment without a rate leaves the figure out («rates»)", async () => {
     const { space, debtId, plan } = await surplusSpace();
     extras.set(space.householdId, [{ accountId: debtId, amount: Money.of("50", "USD") }]);
     const res = await preview(space, plan);
@@ -533,8 +533,8 @@ describe("BUD-02@PoC: «Можна витратити в <місяць> ≈ M» 
   });
 });
 
-describe("BUD-02@PoC FR 15 (owner decision 2026-11-20, Q3 а, Q4 а, Q5 а): «Розподіл» and the grid of «План» agree", () => {
-  it("BUD-02@PoC FR 15: after saving «Розподіл» the grid's «Не розподілено» of the first period is the step's rest — a surplus with a goal left empty (FLW-34@PoC FR 6)", async () => {
+describe("BUD-02@poc FR 15 (owner decision 2026-11-20, Q3 а, Q4 а, Q5 а): «Розподіл» and the grid of «План» agree", () => {
+  it("BUD-02@poc FR 15: after saving «Розподіл» the grid's «Не розподілено» of the first period is the step's rest — a surplus with a goal left empty (FLW-34@poc FR 6)", async () => {
     const { space, goalId, plan } = await surplusSpace();
     const allocation = [{ kind: "savings", amount: eur("1000") }];
     const step = await preview(space, { ...plan, allocation });
@@ -553,7 +553,7 @@ describe("BUD-02@PoC FR 15 (owner decision 2026-11-20, Q3 а, Q4 а, Q5 а): «�
     expect(await cells(space.householdId)).toBe(2);
   });
 
-  it("BUD-02@PoC FR 15: after saving «Розподіл» the grid's «Не розподілено» is the step's rest — a deficit covered exactly shows no deficit", async () => {
+  it("BUD-02@poc FR 15: after saving «Розподіл» the grid's «Не розподілено» is the step's rest — a deficit covered exactly shows no deficit", async () => {
     const { space, goalId, plan } = await deficitSpace();
     const allocation = [{ kind: "from-goal", goalId, amount: eur("200") }];
     const step = await preview(space, { ...plan, allocation });
@@ -565,7 +565,7 @@ describe("BUD-02@PoC FR 15 (owner decision 2026-11-20, Q3 а, Q4 а, Q5 а): «�
     expect(g.unallocated[dec]).toEqual({ kind: "unallocated", amount: eur("0") });
   });
 
-  it("BUD-02@PoC FR 15 (Q3 а): «Із заощаджень» and «У борг» are not saved in PoC — both routes refuse them as `not_saved`, nothing saved", async () => {
+  it("BUD-02@poc FR 15 (Q3 а): «Із заощаджень» and «У борг» are not saved in PoC — both routes refuse them as `not_saved`, nothing saved", async () => {
     const { space, plan } = await deficitSpace();
     for (const kind of ["from-savings", "to-debt"])
       for (const send of [create, preview] as const) {

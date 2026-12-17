@@ -7,7 +7,7 @@ import { currentRegistration, signUpDraft, leaveRegistration } from "./registrat
 import { fakeApi, renderAt, resetAuthState, TOKEN } from "./testing.tsx";
 
 /**
- * Security review of PR #93 (ACC-01@PoC part a2): the guards of the sign-up and confirmation screens —
+ * Security review of PR #93 (ACC-01@poc part a2): the guards of the sign-up and confirmation screens —
  * the link token read from the fragment and dropped from the address bar and history, the token only in a
  * same-origin POST body, the password never kept, the CAPTCHA token single use, no server text rendered,
  * and the dev/preview `/v1` proxy never reaching a build.

@@ -21,8 +21,8 @@ function Place({ onSupport }: { onSupport: (code: string | undefined) => void })
   );
 }
 
-describe("ErrorState: «Довідка і підтримка» (CMP-24@PoC v2)", () => {
-  it("CMP-24@PoC v2 AC2: after three failed retries «Довідка і підтримка» becomes the main action, «Спробувати ще раз» stays, and the form gets the request code", () => {
+describe("ErrorState: «Довідка і підтримка» (CMP-24@accounts)", () => {
+  it("CMP-24@accounts AC2: after three failed retries «Довідка і підтримка» becomes the main action, «Спробувати ще раз» stays, and the form gets the request code", () => {
     const onSupport = vi.fn();
     wrap(<Place onSupport={onSupport} />);
     const support = () => screen.getByRole("button", { name: "Довідка і підтримка" });
@@ -42,13 +42,13 @@ describe("ErrorState: «Довідка і підтримка» (CMP-24@PoC v2)",
     expect(onSupport).toHaveBeenCalledWith("7f3a-91c2");
   });
 
-  it("CMP-24@PoC v2 states: without a support handler (the PoC) there is no support button, even after many failed retries", () => {
+  it("CMP-24@accounts states: without a support handler (the PoC) there is no support button, even after many failed retries", () => {
     wrap(<ErrorState text="Не вдалося" code="C-1" failedRetries={5} onRetry={() => undefined} />);
     expect(screen.queryByRole("button", { name: "Довідка і підтримка" })).toBeNull();
     expect(screen.getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
   });
 
-  it("CMP-24@PoC v2 states: the support button is reachable by Tab and the retry in progress keeps it available", () => {
+  it("CMP-24@accounts states: the support button is reachable by Tab and the retry in progress keeps it available", () => {
     wrap(
       <ErrorState
         text="Не вдалося"

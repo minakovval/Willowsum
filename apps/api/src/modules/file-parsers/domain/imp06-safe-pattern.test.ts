@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { compilePattern, PATTERN_LIMITS } from "./index.ts";
 import { measureMatch } from "./safe-pattern.ts";
 
-/** IMP-06@PoC FR 3: the recipe's patterns are a safe dialect run by the engine's own matcher, never by `eval`. */
-describe("IMP-06@PoC FR 3: the safe pattern dialect", () => {
+/** IMP-06@poc FR 3: the recipe's patterns are a safe dialect run by the engine's own matcher, never by `eval`. */
+describe("IMP-06@poc FR 3: the safe pattern dialect", () => {
   const ok = (source: string) => {
     const result = compilePattern(source);
     if (!result.ok) throw new Error(`expected «${source}» to compile, got ${result.issue}`);
@@ -14,7 +14,7 @@ describe("IMP-06@PoC FR 3: the safe pattern dialect", () => {
     return result.ok ? "ok" : result.issue;
   };
 
-  it("IMP-06@PoC FR 3: literals, escapes, classes, groups, alternation and bounded repeats are allowed", () => {
+  it("IMP-06@poc FR 3: literals, escapes, classes, groups, alternation and bounded repeats are allowed", () => {
     for (const source of [
       "^Разом",
       String.raw`\d{2}\.\d{2}\.\d{4}`,
@@ -28,49 +28,49 @@ describe("IMP-06@PoC FR 3: the safe pattern dialect", () => {
       expect(issue(source), source).toBe("ok");
   });
 
-  it("IMP-06@PoC FR 3: back-references are refused", () => {
+  it("IMP-06@poc FR 3: back-references are refused", () => {
     expect(issue(String.raw`(a)\1`)).toBe("backreference");
     expect(issue(String.raw`(?<n>a)\k<n>`)).not.toBe("ok");
   });
 
-  it("IMP-06@PoC FR 3: look-ahead and look-behind are refused", () => {
+  it("IMP-06@poc FR 3: look-ahead and look-behind are refused", () => {
     for (const source of ["a(?=b)", "a(?!b)", "(?<=a)b", "(?<!a)b"]) expect(issue(source)).toBe("lookaround");
   });
 
-  it("IMP-06@PoC FR 3: Unicode classes are refused", () => {
+  it("IMP-06@poc FR 3: Unicode classes are refused", () => {
     expect(issue(String.raw`\p{L}+`)).toBe("unicode-class");
     expect(issue(String.raw`[\P{Lu}]`)).toBe("unicode-class");
   });
 
-  it("IMP-06@PoC FR 3: at most 3 unbounded repeats", () => {
+  it("IMP-06@poc FR 3: at most 3 unbounded repeats", () => {
     expect(issue("a+b*c+")).toBe("ok");
     expect(issue("a+b*c+d{2,}")).toBe("too-many-unbounded");
   });
 
-  it("IMP-06@PoC FR 3: no nested repeats", () => {
+  it("IMP-06@poc FR 3: no nested repeats", () => {
     expect(issue("(a+)+")).toBe("nested-repeat");
     expect(issue("(?:ab{1,3})*")).toBe("nested-repeat");
     expect(issue("(ab)+")).toBe("ok");
   });
 
-  it("IMP-06@PoC FR 3: a repeat's upper bound is at most 100", () => {
+  it("IMP-06@poc FR 3: a repeat's upper bound is at most 100", () => {
     expect(issue("a{1,100}")).toBe("ok");
     expect(issue("a{1,101}")).toBe("repeat-bound");
     expect(issue("a{101}")).toBe("repeat-bound");
     expect(issue("a{5,2}")).toBe("syntax");
   });
 
-  it("IMP-06@PoC FR 3: a pattern is at most 200 characters", () => {
+  it("IMP-06@poc FR 3: a pattern is at most 200 characters", () => {
     expect(issue("a".repeat(PATTERN_LIMITS.maxLength))).toBe("ok");
     expect(issue("a".repeat(PATTERN_LIMITS.maxLength + 1))).toBe("too-long");
   });
 
-  it("IMP-06@PoC FR 3: malformed patterns are a syntax issue, not a crash", () => {
+  it("IMP-06@poc FR 3: malformed patterns are a syntax issue, not a crash", () => {
     for (const source of ["(", "a)", "[abc", "*a", "a**", "a{2", String.raw`\q`, "", "a|*"])
       expect(issue(source), source).toBe("syntax");
   });
 
-  it("IMP-06@PoC FR 3: matching ignores case and returns the groups", () => {
+  it("IMP-06@poc FR 3: matching ignores case and returns the groups", () => {
     const pattern = ok(String.raw`ref:\s*([a-z0-9]{1,10})`);
     expect(pattern.groups).toBe(1);
     expect(pattern.match("Оплата REF: AB12 кава")).toEqual(["REF: AB12", "AB12"]);
@@ -83,7 +83,7 @@ describe("IMP-06@PoC FR 3: the safe pattern dialect", () => {
     expect(ok("a$").match("ba")).toEqual(["a"]);
   });
 
-  it("IMP-06@PoC FR 3: the text is cut to 2000 / 2000 / 400 / 120 characters for 0 / 1 / 2 / 3 unbounded repeats", () => {
+  it("IMP-06@poc FR 3: the text is cut to 2000 / 2000 / 400 / 120 characters for 0 / 1 / 2 / 3 unbounded repeats", () => {
     expect(PATTERN_LIMITS.inputChars).toEqual([2000, 2000, 400, 120]);
     const tail = (unbounded: string, at: number) => ok(unbounded).match(`${"x".repeat(at - 1)}Z`);
     expect(tail("z$", 2000)).not.toBeNull();
@@ -96,7 +96,7 @@ describe("IMP-06@PoC FR 3: the safe pattern dialect", () => {
     expect(tail("x*y*w*z", 121)).toBeNull();
   });
 
-  it("IMP-06@PoC FR 3: a pattern whose expanded program is too costly is refused (the time limit)", () => {
+  it("IMP-06@poc FR 3: a pattern whose expanded program is too costly is refused (the time limit)", () => {
     for (const source of [
       `(?:${"()".repeat(93)}x){100}z`,
       `(?:${"x|".repeat(44)}x){100}z`,
@@ -105,7 +105,7 @@ describe("IMP-06@PoC FR 3: the safe pattern dialect", () => {
       expect(issue(source), source).toBe("too-complex");
   });
 
-  it("IMP-06@PoC FR 3: crafted patterns run in bounded time (no backtracking)", () => {
+  it("IMP-06@poc FR 3: crafted patterns run in bounded time (no backtracking)", () => {
     // Counted steps, not milliseconds: a wall-clock limit failed on a loaded CI runner (517 ms in #987, 720 ms in
     // #999). A Pike VM runs each instruction at most twice per position, so the bound is exact and the same anywhere.
     // The budget stops a backtracking matcher at the bound instead of letting it hang the run.

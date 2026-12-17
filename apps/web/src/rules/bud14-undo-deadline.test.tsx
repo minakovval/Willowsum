@@ -7,7 +7,7 @@ import type { Run } from "./api.ts";
 import { RunNotice } from "./RunNotice.tsx";
 
 /**
- * BUD-14@PoC FR 7, AC6 (follow-up of #511, issue #516): the line «Відмінити можна до {date}» of the run summary. Only
+ * BUD-14@poc FR 7, AC6 (follow-up of #511, issue #516): the line «Відмінити можна до {date}» of the run summary. Only
  * `RunNotice` is rendered. Synthetic data only.
  */
 const RUN: Run = {
@@ -40,8 +40,8 @@ function show(run: Run) {
 
 beforeEach(() => installMatchMedia({ width: 1280 }));
 
-describe("BUD-14@PoC AC6: «Відмінити можна до {date}»", () => {
-  it("BUD-14@PoC AC6: a finished run that can be undone says until which day, as the user's calendar shows it", () => {
+describe("BUD-14@poc AC6: «Відмінити можна до {date}»", () => {
+  it("BUD-14@poc AC6: a finished run that can be undone says until which day, as the user's calendar shows it", () => {
     // Noon of the day in the user's time zone, so the expected day does not depend on the machine's zone.
     show({ ...RUN, undo: { ...RUN.undo, until: new Date(2026, 10, 24, 12).toISOString() } });
     const line = screen.getByText(/^Відмінити можна до /);
@@ -51,13 +51,13 @@ describe("BUD-14@PoC AC6: «Відмінити можна до {date}»", () => 
     expect(screen.getByRole("button", { name: "Відмінити" })).toBeTruthy();
   });
 
-  it("BUD-14@PoC AC6: past the 7 days there is no deadline line and no «Відмінити»", () => {
+  it("BUD-14@poc AC6: past the 7 days there is no deadline line and no «Відмінити»", () => {
     show({ ...RUN, undo: { ...RUN.undo, available: false } });
     expect(screen.queryByText(/Відмінити можна до/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Відмінити" })).toBeNull();
   });
 
-  it("BUD-14@PoC AC6: a run that was undone shows the result, not the deadline", () => {
+  it("BUD-14@poc AC6: a run that was undone shows the result, not the deadline", () => {
     show({ ...RUN, status: "undone", undo: { ...RUN.undo, available: false, restored: 11, notRestored: 1 } });
     expect(screen.queryByText(/Відмінити можна до/)).toBeNull();
     expect(screen.getByText("Запуск відмінено: відновлено 11, не відновлено 1")).toBeTruthy();

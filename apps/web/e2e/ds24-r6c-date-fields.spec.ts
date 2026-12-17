@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures.ts";
 import { World, eur } from "./world.ts";
 
 /**
- * DS-24@PoC v2 FR 1 (ui-base R6, part 2) in a real browser at 1280 px: the form «Додати вручну» of the recurring
+ * DS-24@ui-base FR 1 (ui-base R6, part 2) in a real browser at 1280 px: the form «Додати вручну» of the recurring
  * payments uses the DateField of the design system (a button with the calendar, the date in the locale's format, the
  * chosen day) in place of the browser's `<input type="date">`; the page does not scroll sideways. Synthetic data,
  * answered in the browser; the screenshot goes to `WS_SHOT`.
@@ -16,7 +16,7 @@ const json = (body: unknown) => ({
   body: JSON.stringify(body),
 });
 
-test("DS-24@PoC v2 FR 1: the anchor and end dates of «Додати вручну» are date fields with a calendar; the chosen day is shown", async ({
+test("DS-24@ui-base FR 1: the anchor and end dates of «Додати вручну» are date fields with a calendar; the chosen day is shown", async ({
   page,
 }) => {
   const answers: Record<string, unknown> = {
@@ -88,7 +88,7 @@ async function expectTriggersIntact(page: Page, scope: Locator, count: number) {
   ).toBe(0);
 }
 
-test("DS-24@PoC v2 FR 1: the date triggers of the filter popup, the recurring form, the debt row and the close dialog show the whole date with long texts at 1280 px", async ({
+test("DS-24@ui-base FR 1: the date triggers of the filter popup, the recurring form, the debt row and the close dialog show the whole date with long texts at 1280 px", async ({
   browser,
 }) => {
   test.setTimeout(120_000);

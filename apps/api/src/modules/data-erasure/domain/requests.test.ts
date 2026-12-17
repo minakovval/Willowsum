@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ERASURE_DEADLINE_DAYS, erasureDueAt, requestStates } from "./index.ts";
 
-/** NFR-12@PoC FR 3: an erasure is done within 30 days of the request; the state of each request is derived from the log. */
+/** NFR-12@poc FR 3: an erasure is done within 30 days of the request; the state of each request is derived from the log. */
 const DAY = 86_400_000;
 const at = Date.UTC(2026, 10, 13, 10, 0, 0);
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -11,13 +11,13 @@ const ids = {
   a: "0b7e0a1e-2f43-4d0a-8f43-7a2e4c1b0d22",
 };
 
-describe("NFR-12@PoC FR 3: the 30-day deadline of an erasure request", () => {
-  it("NFR-12@PoC FR 3: the deadline is 30 days after the request", () => {
+describe("NFR-12@poc FR 3: the 30-day deadline of an erasure request", () => {
+  it("NFR-12@poc FR 3: the deadline is 30 days after the request", () => {
     expect(ERASURE_DEADLINE_DAYS).toBe(30);
     expect(erasureDueAt(at)).toBe(at + 30 * DAY);
   });
 
-  it("NFR-12@PoC FR 3: pending until completed; overdue after the deadline; days left rounded down", () => {
+  it("NFR-12@poc FR 3: pending until completed; overdue after the deadline; days left rounded down", () => {
     const records = [
       {
         kind: "requested" as const,
@@ -62,7 +62,7 @@ describe("NFR-12@PoC FR 3: the 30-day deadline of an erasure request", () => {
   });
 });
 
-describe("ACC-07@PoC v2 FR 7 (UI part): a «retried» record does not change the state of a request", () => {
+describe("ACC-07@accounts FR 7 (UI part): a «retried» record does not change the state of a request", () => {
   it("stays pending after a retry and completes on «completed»", () => {
     const id = "11111111-1111-4111-8111-111111111111";
     const base = { requestId: id, accountId: id, householdIds: [id], scope: "space" as const };

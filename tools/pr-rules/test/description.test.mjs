@@ -50,13 +50,13 @@ test('CICD-01 FR 2: the ID must be a requirement that exists in docs/requirement
   ok({ title: 'PRC-02: owner decisions 2026-11-06', body: body() });
 });
 
-test('review #87 item 6: the title may name a release slice (`BUD-16@PoC: …`); the ID part must exist', () => {
-  ok({ title: 'CICD-01@PoC: branches and PRs', body: body() });
+test('review #87 item 6: the title may name a release slice (`BUD-16@poc: …`); the ID part must exist', () => {
+  ok({ title: 'CICD-01@poc: branches and PRs', body: body() });
   ok({ title: 'CICD-01@PoC v2: later slice', body: body() });
   ok({ title: 'CICD-01: plain ID', body: body() });
-  fails({ title: 'BUD-99@PoC: no such requirement', body: body() }, /BUD-99, but docs\/requirements\/ has no file/);
+  fails({ title: 'BUD-99@poc: no such requirement', body: body() }, /BUD-99, but docs\/requirements\/ has no file/);
   fails({ title: 'CICD-01@: empty release', body: body() }, /must start with a requirement ID/);
-  fails({ title: 'CICD-01@PoC', body: body() }, /must start with a requirement ID/);
+  fails({ title: 'CICD-01@poc', body: body() }, /must start with a requirement ID/);
 });
 
 test('CICD-01 FR 2: the real requirement IDs are read from docs/requirements', () => {
@@ -115,8 +115,8 @@ test('owner decision 2026-11-16 item 8: a PR that updates fingerprints without t
   fails({ title: 'BUD-03: x', body: `${owned()}\n\n## Why the tests and code still match\n\n<!-- explain -->\n`, files: [fp] }, /Why the tests and code still match» is empty/);
   ok({ title: 'BUD-03: x', body: `${owned()}${why}`, files: [fp] });
   // A test or code file changed with it: the diff shows the re-check, no section needed.
-  ok({ title: 'BUD-03: x', body: owned(), files: [fp, { filename: 'apps/web/src/budget/x.test.tsx', patch: '+it("BUD-03@PoC FR 2", () => {});' }] });
-  ok({ title: 'BUD-03: x', body: owned(), files: [fp, { filename: 'packages/ui/src/x.ts', patch: '+// BUD-03@PoC FR 2: the new limit' }] });
+  ok({ title: 'BUD-03: x', body: owned(), files: [fp, { filename: 'apps/web/src/budget/x.test.tsx', patch: '+it("BUD-03@poc FR 2", () => {});' }] });
+  ok({ title: 'BUD-03: x', body: owned(), files: [fp, { filename: 'packages/ui/src/x.ts', patch: '+// BUD-03@poc FR 2: the new limit' }] });
   // No fingerprints file, or no file list (older callers): no rule.
   ok({ title: 'BUD-03: x', body: owned(), files: [{ filename: 'docs/requirements/bud/BUD-03.md' }] });
   ok({ title: 'BUD-03: x', body: owned() });
@@ -127,9 +127,9 @@ test('owner decision 2026-11-16 item 8: a PR that updates fingerprints without t
 test('owner decision 2026-11-16 item 8: a test or code change that does not name the re-checked requirement does not replace the section', () => {
   const fp = { filename: 'docs/requirements/bud/BUD-03.fingerprints.json', status: 'modified' };
   fails({ title: 'BUD-03: x', body: body(), files: [fp, { filename: 'tools/pr-rules/lib/x.json', patch: '+{}' }] }, /changes only text fingerprints/);
-  fails({ title: 'BUD-03: x', body: body(), files: [fp, { filename: 'apps/web/src/acc/y.test.ts', patch: '+it("ACC-01@PoC FR 1", () => {});' }] }, /changes only text fingerprints/);
-  ok({ title: 'BUD-03: x', body: body(), files: [fp, { filename: 'apps/web/src/budget/x.test.ts', patch: '+it("BUD-03@PoC FR 2: new value", () => {});' }] });
+  fails({ title: 'BUD-03: x', body: body(), files: [fp, { filename: 'apps/web/src/acc/y.test.ts', patch: '+it("ACC-01@poc FR 1", () => {});' }] }, /changes only text fingerprints/);
+  ok({ title: 'BUD-03: x', body: body(), files: [fp, { filename: 'apps/web/src/budget/x.test.ts', patch: '+it("BUD-03@poc FR 2: new value", () => {});' }] });
   // Two requirements re-checked: each needs its own test or code change.
   const fp2 = { filename: 'docs/requirements/bud/BUD-04.fingerprints.json', status: 'modified' };
-  fails({ title: 'BUD-03: x', body: body(), files: [fp, fp2, { filename: 'apps/web/src/budget/x.test.ts', patch: '+it("BUD-03@PoC FR 2", () => {});' }] }, /changes only text fingerprints/);
+  fails({ title: 'BUD-03: x', body: body(), files: [fp, fp2, { filename: 'apps/web/src/budget/x.test.ts', patch: '+it("BUD-03@poc FR 2", () => {});' }] }, /changes only text fingerprints/);
 });

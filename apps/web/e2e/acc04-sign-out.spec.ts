@@ -1,11 +1,11 @@
 import { expect, h1, signIn, signUp, test } from "./fixtures.ts";
 
 /**
- * ACC-04@PoC AC3 (defect #1123): «Вийти» in the profile menu, end to end at 1280 px with the real API — the session
+ * ACC-04@poc AC3 (defect #1123): «Вийти» in the profile menu, end to end at 1280 px with the real API — the session
  * ends on the server, both tabs of the browser leave, and the keyboard reaches the item. `WS_SHOT` names the
  * screenshot of the open menu for the PR.
  */
-test("ACC-04@PoC AC3: «Вийти» from the profile menu ends the session on the server and in every tab; keyboard only", async ({
+test("ACC-04@poc AC3: «Вийти» from the profile menu ends the session on the server and in every tab; keyboard only", async ({
   page,
   context,
   stack,

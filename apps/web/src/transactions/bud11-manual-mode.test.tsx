@@ -9,7 +9,7 @@ import { NewTransactionDialog } from "./NewTransactionDialog.tsx";
 import type { Account, CategoryGroup } from "./newTransaction.ts";
 
 /**
- * BUD-11@PoC «Ручний режим без підключення банку» in the web app: a manual expense goes through the one form «Нова
+ * BUD-11@poc «Ручний режим без підключення банку» in the web app: a manual expense goes through the one form «Нова
  * транзакція» opened by «+ Додати → Транзакція», with «Імпортувати виписку» in it (FR 2, AC1); «Схожа витрата вже є»
  * after the save, which is never blocked (FR 3, AC4, edge case 1); and what the PoC has not — onboarding «Вести вручну»
  * (FR 1), the reminder «Внести витрати» (FR 9), «Зв'язати з підключеним рахунком» (FR 10). Synthetic data only.
@@ -154,8 +154,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("BUD-11@PoC FR 2: a manual expense through the one form «Нова транзакція»", () => {
-  it("BUD-11@PoC FR 2, BUD-11@main-flows FR 1: «+ Додати → Транзакція» on «Бюджет» opens «Нова транзакція» with «Імпортувати виписку», which opens the import wizard; there is no other quick-add form", async () => {
+describe("BUD-11@poc FR 2: a manual expense through the one form «Нова транзакція»", () => {
+  it("BUD-11@poc FR 2, BUD-11@main-flows FR 1: «+ Додати → Транзакція» on «Бюджет» opens «Нова транзакція» with «Імпортувати виписку», which opens the import wizard; there is no other quick-add form", async () => {
     renderAt("#/planning/budget", fakeApi(handlers({ status: 200, body: { similar: false } })).client);
     act(() => screen.getByRole("button", { name: "Додати" }).click());
     const menu = screen.getByRole("menu", { name: "Додати" });
@@ -170,7 +170,7 @@ describe("BUD-11@PoC FR 2: a manual expense through the one form «Нова тр
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("BUD-11@PoC AC1 (form): 25 € in «Кафе і ресторани» is saved by «Нова транзакція» as one expense of −25 with its category", async () => {
+  it("BUD-11@poc AC1 (form): 25 € in «Кафе і ресторани» is saved by «Нова транзакція» as one expense of −25 with its category", async () => {
     const { calls, onClose } = open({ status: 200, body: { similar: false } });
     await addCafe();
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -181,8 +181,8 @@ describe("BUD-11@PoC FR 2: a manual expense through the one form «Нова тр
   });
 });
 
-describe("BUD-11@PoC FR 3: «Схожа витрата вже є» on save", () => {
-  it("BUD-11@PoC AC4: another 25 € «Кафе і ресторани» today — saved, then «Схожа витрата вже є»; «Готово» closes the form", async () => {
+describe("BUD-11@poc FR 3: «Схожа витрата вже є» on save", () => {
+  it("BUD-11@poc AC4: another 25 € «Кафе і ресторани» today — saved, then «Схожа витрата вже є»; «Готово» closes the form", async () => {
     const { calls, onClose } = open({ status: 200, body: { similar: true } });
     await addCafe();
     const hint = await screen.findByRole("dialog", { name: "Схожа витрата вже є" });
@@ -197,7 +197,7 @@ describe("BUD-11@PoC FR 3: «Схожа витрата вже є» on save", () 
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("BUD-11@PoC EC1: the query carries the same date, amount and category the expense is saved with; no hint when the check fails — the save is never blocked", async () => {
+  it("BUD-11@poc EC1: the query carries the same date, amount and category the expense is saved with; no hint when the check fails — the save is never blocked", async () => {
     const seen: URL[] = [];
     const api = fakeApi({
       ...handlers({ status: 200, body: { similar: false } }),
@@ -225,7 +225,7 @@ describe("BUD-11@PoC FR 3: «Схожа витрата вже є» on save", () 
     expect(api.calls.filter((c) => c.method === "POST")).toHaveLength(1);
   });
 
-  it("BUD-11@PoC FR 3: without a category or for an income nothing is asked", async () => {
+  it("BUD-11@poc FR 3: without a category or for an income nothing is asked", async () => {
     const { calls, onClose } = open({ status: 200, body: { similar: true } });
     await waitFor(() =>
       expect(within(dialog()).getByRole("button", { name: /^Рахунок/ }).textContent).toContain("Гаманець"),
@@ -242,24 +242,24 @@ describe("BUD-11@PoC FR 3: «Схожа витрата вже є» on save", () 
   });
 });
 
-describe("BUD-11@PoC: what the PoC web app has not", () => {
+describe("BUD-11@poc: what the PoC web app has not", () => {
   const texts = [...Object.values(CATALOGUES.uk), ...Object.values(CATALOGUES.en)].map((v) =>
     String(v).toLowerCase(),
   );
 
-  it("BUD-11@PoC FR 1: no onboarding step «Вести вручну» — no such text and no onboarding route", () => {
+  it("BUD-11@poc FR 1: no onboarding step «Вести вручну» — no such text and no onboarding route", () => {
     expect(texts.filter((v) => v.includes("вести вручну") || v.includes("track manually"))).toEqual([]);
     for (const path of ["/onboarding", "/onboarding/manual", "/welcome"])
       expect(resolveRoute(path)).toEqual({ kind: "notFound" });
   });
 
-  it("BUD-11@PoC FR 9: no reminder «Внести витрати» — no such text", () => {
+  it("BUD-11@poc FR 9: no reminder «Внести витрати» — no such text", () => {
     expect(texts.filter((v) => v.includes("внести витрати") || v.includes("enter your expenses"))).toEqual(
       [],
     );
   });
 
-  it("BUD-11@PoC FR 10: no «Зв'язати з підключеним рахунком» and no bank connection — no such action text", () => {
+  it("BUD-11@poc FR 10: no «Зв'язати з підключеним рахунком» and no bank connection — no such action text", () => {
     expect(
       texts.filter((v) =>
         [

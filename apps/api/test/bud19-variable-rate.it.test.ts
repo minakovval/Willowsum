@@ -16,7 +16,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-19@PoC FR 9, EC3 and FIN-01@PoC FR 3 (owner decision 2026-11-29): the field «Ставка змінна» of a loan through the
+ * BUD-19@poc FR 9, EC3 and FIN-01@poc FR 3 (owner decision 2026-11-29): the field «Ставка змінна» of a loan through the
  * real API on a real PostgreSQL — set when the account is created, read, changed in «Реквізити»; the payoff calculation
  * carries the note «Ставка змінна; розрахунок за поточною» only while it is on. Every name and amount is synthetic.
  */
@@ -179,8 +179,8 @@ afterEach(() => {
 const NOTE = "variable-rate";
 const calc = (id: string, d: DebtJson[]) => d.find((x) => x.accountId === id)!;
 
-describe("BUD-19@PoC FR 9, EC3: «Ставка змінна» of a loan", () => {
-  it("FIN-01@PoC FR 3: a loan is created with «Ставка змінна» on and the account shows it; off by default", async () => {
+describe("BUD-19@poc FR 9, EC3: «Ставка змінна» of a loan", () => {
+  it("FIN-01@poc FR 3: a loan is created with «Ставка змінна» on and the account shows it; off by default", async () => {
     const space = await newSpace();
     const on = await account(space, {
       kind: "loan",
@@ -207,7 +207,7 @@ describe("BUD-19@PoC FR 9, EC3: «Ставка змінна» of a loan", () => 
     expect(items.find((i) => i.id === on)?.loan?.rateVariable).toBe(true);
   });
 
-  it("FIN-01@PoC FR 3: «Ставка змінна» on a credit card is refused (400), the account is not created", async () => {
+  it("FIN-01@poc FR 3: «Ставка змінна» on a credit card is refused (400), the account is not created", async () => {
     const space = await newSpace();
     const res = await call(space, "POST", "/v1/accounts", {
       kind: "credit-card",
@@ -219,7 +219,7 @@ describe("BUD-19@PoC FR 9, EC3: «Ставка змінна» of a loan", () => 
     expect(res.statusCode, res.body).toBe(400);
   });
 
-  it("BUD-19@PoC FR 9: with the field on, the payoff calculation uses the current rate and carries the note", async () => {
+  it("BUD-19@poc FR 9: with the field on, the payoff calculation uses the current rate and carries the note", async () => {
     const space = await newSpace();
     const visa = await account(space, {
       kind: "loan",
@@ -241,7 +241,7 @@ describe("BUD-19@PoC FR 9, EC3: «Ставка змінна» of a loan", () => 
     expect(scenario.json().note).toBe(NOTE);
   });
 
-  it("BUD-19@PoC EC3: with the field off there is no note; a card never has one", async () => {
+  it("BUD-19@poc EC3: with the field off there is no note; a card never has one", async () => {
     const space = await newSpace();
     const plain = await loan(space, "Plain Loan", "5000.00", "24", "250.00");
     const cc = await card(space, "Card", "400.00");
@@ -250,7 +250,7 @@ describe("BUD-19@PoC FR 9, EC3: «Ставка змінна» of a loan", () => 
     expect(calc(cc, all).note).toBeNull();
   });
 
-  it("BUD-19@PoC EC3: «Реквізити» switch the field; the rate in «Ставка, % річних*» stays and the note follows the field", async () => {
+  it("BUD-19@poc EC3: «Реквізити» switch the field; the rate in «Ставка, % річних*» stays and the note follows the field", async () => {
     const space = await newSpace();
     const id = await loan(space, "Plain Loan", "5000.00", "24", "250.00");
     const res = await call(space, "PATCH", `/v1/accounts/${id}/details`, { rateVariable: true });
@@ -269,7 +269,7 @@ describe("BUD-19@PoC FR 9, EC3: «Ставка змінна» of a loan", () => 
     expect(calc(id, await debts(space)).note).toBeNull();
   });
 
-  it("BUD-19@PoC FR 9: another space does not see or change the field", async () => {
+  it("BUD-19@poc FR 9: another space does not see or change the field", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const id = await loan(a, "Plain Loan", "5000.00", "24", "250.00");
@@ -279,8 +279,8 @@ describe("BUD-19@PoC FR 9, EC3: «Ставка змінна» of a loan", () => 
   });
 });
 
-describe("BUD-19@PoC FR 9: security properties of «Ставка змінна» (security review)", () => {
-  it("BUD-19@PoC FR 9: a viewer, an advisor and every scoped member cannot switch the field; another space gets 404 and the field stays off", async () => {
+describe("BUD-19@poc FR 9: security properties of «Ставка змінна» (security review)", () => {
+  it("BUD-19@poc FR 9: a viewer, an advisor and every scoped member cannot switch the field; another space gets 404 and the field stays off", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const id = await loan(space, "Plain Loan", "5000.00", "24", "250.00");
@@ -302,7 +302,7 @@ describe("BUD-19@PoC FR 9: security properties of «Ставка змінна» 
     expect(calc(id, await debts(space)).note).toBeNull();
   });
 
-  it("BUD-19@PoC FR 9: the field is a boolean only; a string, a number or null is refused and nothing changes", async () => {
+  it("BUD-19@poc FR 9: the field is a boolean only; a string, a number or null is refused and nothing changes", async () => {
     const space = await newSpace();
     const id = await loan(space, "Plain Loan", "5000.00", "24", "250.00");
     for (const value of ["true", 1, null]) {
@@ -322,7 +322,7 @@ describe("BUD-19@PoC FR 9: security properties of «Ставка змінна» 
     expect((await call(space, "GET", `/v1/accounts/${id}`)).json().loan.rateVariable).toBe(false);
   });
 
-  it("BUD-19@PoC EC3: a card cannot get the field through «Реквізити», even false", async () => {
+  it("BUD-19@poc EC3: a card cannot get the field through «Реквізити», even false", async () => {
     const space = await newSpace();
     const cc = await card(space, "Card", "400.00");
     for (const value of [true, false]) {
@@ -332,7 +332,7 @@ describe("BUD-19@PoC FR 9: security properties of «Ставка змінна» 
     expect(calc(cc, await debts(space)).note).toBeNull();
   });
 
-  it("BUD-19@PoC FR 9: the field changes only the note, never an amount of the payoff (on vs off, same terms)", async () => {
+  it("BUD-19@poc FR 9: the field changes only the note, never an amount of the payoff (on vs off, same terms)", async () => {
     const space = await newSpace();
     const id = await loan(space, "Plain Loan", "5000.00", "24", "250.00");
     const strip = (d: DebtJson) => ({ ...d, note: undefined });
@@ -350,7 +350,7 @@ describe("BUD-19@PoC FR 9: security properties of «Ставка змінна» 
     expect({ ...sAfter, note: undefined }).toEqual({ ...sBefore, note: undefined });
   });
 
-  it("BUD-19@PoC EC3: a loan with the field on that becomes a card and then a loan again has the field off", async () => {
+  it("BUD-19@poc EC3: a loan with the field on that becomes a card and then a loan again has the field off", async () => {
     const space = await newSpace();
     const id = await account(space, {
       kind: "loan",

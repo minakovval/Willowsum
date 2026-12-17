@@ -37,7 +37,7 @@ function read(amounts: Money[], total: Fx["total"] = same) {
 }
 
 describe("#586 (#594): the cap on «Витрачено», survivors of the mutation run", () => {
-  it("BUD-02@PoC FR 12: an amount after one left out before the conversion keeps its own category", async () => {
+  it("BUD-02@poc FR 12: an amount after one left out before the conversion keeps its own category", async () => {
     const r = await read([eur("-" + "9".repeat(16)), eur("-7"), eur("-" + "9".repeat(20)), eur("-8")]);
     expect(r.amounts.map((a) => [a.categoryId, a.amount.toDecimalString()])).toEqual([
       ["cat-t1", "-7"],
@@ -46,7 +46,7 @@ describe("#586 (#594): the cap on «Витрачено», survivors of the mutat
     expect(r.unavailableCount).toBe(2);
   });
 
-  it("BUD-02@PoC FR 12: a value over 15 integer digits after the conversion is left out, counted, and no longer «приблизно»", async () => {
+  it("BUD-02@poc FR 12: a value over 15 integer digits after the conversion is left out, counted, and no longer «приблизно»", async () => {
     const r = await read([Money.of("-10", "GBP"), Money.of("-1", "GBP")], async (xs) => ({
       ...(await same(xs)),
       approximate: true,
@@ -63,7 +63,7 @@ describe("#586 (#594): the cap on «Витрачено», survivors of the mutat
     expect(r).toMatchObject({ nearestRateCount: 1, unavailableCount: 1 });
   });
 
-  it("BUD-02@PoC FR 12: absolute values adding up to exactly 10^18 still count; one unit more — none", async () => {
+  it("BUD-02@poc FR 12: absolute values adding up to exactly 10^18 still count; one unit more — none", async () => {
     const at = [...Array.from({ length: 1000 }, () => eur("-" + "9".repeat(15))), eur("1000")];
     expect((await read(at)).amounts).toHaveLength(1001);
     expect(await read([...at, eur("0.01")])).toEqual({

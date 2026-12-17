@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { PasswordField } from "./fields.tsx";
 
-/** ACC-01@PoC FR 11, AC18–AC22 (GRID-06@PoC FR 4, AC4): «Показати пароль» and the Caps Lock hint. */
+/** ACC-01@poc FR 11, AC18–AC22 (GRID-06@poc FR 4, AC4): «Показати пароль» and the Caps Lock hint. */
 function Harness({
   onSubmit,
   autoComplete = "current-password",
@@ -37,7 +37,7 @@ function Harness({
 const input = () => screen.getByLabelText(/^Пароль/, { selector: "input" }) as HTMLInputElement;
 const toggle = () => screen.getByRole("button", { name: "Показати пароль" });
 
-describe("ACC-01@PoC password field", () => {
+describe("ACC-01@poc password field", () => {
   it("AC18: the toggle shows the text and is pressed; pressing again hides it", () => {
     render(<Harness />);
     expect(input().type).toBe("password");

@@ -8,8 +8,8 @@ const state = {
   mode: "table",
 };
 
-describe("DAT-01@PoC v2 FR 7: the name and the state of a saved view", () => {
-  it("DAT-01@PoC v2 FR 7: a name is trimmed, its spaces and control characters collapsed, NFC, 1–60 characters", () => {
+describe("DAT-01@accounts FR 7: the name and the state of a saved view", () => {
+  it("DAT-01@accounts FR 7: a name is trimmed, its spaces and control characters collapsed, NFC, 1–60 characters", () => {
     expect(checkName("  Вина \t до\u0000продажу  ")).toEqual({ kind: "ok", name: "Вина до продажу" });
     expect(checkName("e\u0301")).toEqual({ kind: "ok", name: "\u00e9" });
     expect(checkName(" \n ")).toEqual({ kind: "invalid", issue: "empty" });
@@ -19,12 +19,12 @@ describe("DAT-01@PoC v2 FR 7: the name and the state of a saved view", () => {
     expect(checkName("🍷".repeat(60)).kind).toBe("ok");
   });
 
-  it("DAT-01@PoC v2 FR 7: names differ by case only are the same name", () => {
+  it("DAT-01@accounts FR 7: names differ by case only are the same name", () => {
     expect(nameKey("Вина ДО Продажу")).toBe(nameKey("вина до продажу"));
     expect(nameKey("Інший")).toBe("інший");
   });
 
-  it("DAT-01@PoC v2 FR 7: the state holds filters, sorting, columns with widths and the mode «Картки / Таблиця»", () => {
+  it("DAT-01@accounts FR 7: the state holds filters, sorting, columns with widths and the mode «Картки / Таблиця»", () => {
     expect(viewStateSchema.parse(state)).toEqual(state);
     expect(viewStateSchema.safeParse({ ...state, sort: null, mode: "cards" }).success).toBe(true);
     for (const bad of [
@@ -41,7 +41,7 @@ describe("DAT-01@PoC v2 FR 7: the name and the state of a saved view", () => {
       expect(viewStateSchema.safeParse(bad).success, JSON.stringify(bad).slice(0, 80)).toBe(false);
   });
 
-  it("DAT-01@PoC v2 FR 9: columns are unique, at most 40, each width a whole 40–1200 px or none", () => {
+  it("DAT-01@accounts FR 9: columns are unique, at most 40, each width a whole 40–1200 px or none", () => {
     expect(
       columnsSchema.safeParse([
         { key: "date", width: 40 },

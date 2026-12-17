@@ -21,7 +21,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 /**
  * Security review of PR #599 (survivors of the mutation run): tests the lifecycle file does not have.
  * Harness copied from test/imp01-import-batch-lifecycle.it.test.ts.
- * IMP-01@PoC b) part 2 (wave 2 row 39), the module `import-sessions` through the real API on a real PostgreSQL, with the
+ * IMP-01@poc b) part 2 (wave 2 row 39), the module `import-sessions` through the real API on a real PostgreSQL, with the
  * test object storage: «Скасувати», «Видалити» with the originals, the daily cleanup of unapplied batches after 30 days
  * (IMP-01 FR 12, FR 20, AC9, EC4; IMP-19 FR 6, AC2), the space's boundary on both routes, the audit entries and the
  * dead-job recovery of the cleanup's hand-off (ARC-04, #249), and a full batch that never grows (issue 582). Every file
@@ -200,8 +200,8 @@ const fileAudit = (householdId: string, actorKind: string) =>
     actorKind,
   );
 
-describe("IMP-01@PoC «Права доступу»: a scoped member who may write (security review of PR 599)", () => {
-  it("IMP-01@PoC «Права доступу»: a scoped editor is refused on cancel and delete with the same answer for a known and an unknown batch, and the batch and its original stay", async () => {
+describe("IMP-01@poc «Права доступу»: a scoped member who may write (security review of PR 599)", () => {
+  it("IMP-01@poc «Права доступу»: a scoped editor is refused on cancel and delete with the same answer for a known and an unknown batch, and the batch and its original stay", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     await upload(space, batchId, [{ name: "a.csv", bytes: STATEMENT }]);
@@ -236,8 +236,8 @@ describe("IMP-01@PoC «Права доступу»: a scoped member who may writ
   });
 });
 
-describe("IMP-01@PoC FR 12, EC4: an upload that loses the race (security review of PR 599)", () => {
-  it("IMP-01@PoC FR 12, EC4: a batch deleted while its file is being stored — the upload is «not found» and its original is removed, row and object", async () => {
+describe("IMP-01@poc FR 12, EC4: an upload that loses the race (security review of PR 599)", () => {
+  it("IMP-01@poc FR 12, EC4: a batch deleted while its file is being stored — the upload is «not found» and its original is removed, row and object", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const store = files.store.bind(files);
@@ -258,7 +258,7 @@ describe("IMP-01@PoC FR 12, EC4: an upload that loses the race (security review 
     expect(await fileAudit(space.householdId, "system")).toBe(0);
   });
 
-  it("IMP-01@PoC FR 12: a batch cancelled while its file is being stored — the upload is refused (409) and its original is removed", async () => {
+  it("IMP-01@poc FR 12: a batch cancelled while its file is being stored — the upload is refused (409) and its original is removed", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const store = files.store.bind(files);
@@ -278,8 +278,8 @@ describe("IMP-01@PoC FR 12, EC4: an upload that loses the race (security review 
   });
 });
 
-describe("IMP-01@PoC FR 21: who the entries of a deletion belong to (security review of PR 599)", () => {
-  it("IMP-01@PoC FR 21: «Видалити» by a person writes the person's entries for the batch and for every original — none is the system's", async () => {
+describe("IMP-01@poc FR 21: who the entries of a deletion belong to (security review of PR 599)", () => {
+  it("IMP-01@poc FR 21: «Видалити» by a person writes the person's entries for the batch and for every original — none is the system's", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     await upload(space, batchId, [
@@ -304,8 +304,8 @@ describe("IMP-01@PoC FR 21: who the entries of a deletion belong to (security re
   });
 });
 
-describe("IMP-01@PoC FR 20: the cleanup judges the last action under the batch's lock (security review of PR 599)", () => {
-  it("IMP-01@PoC FR 20: a batch that gets an action after the cleanup listed it and before its lock stays, with its original", async () => {
+describe("IMP-01@poc FR 20: the cleanup judges the last action under the batch's lock (security review of PR 599)", () => {
+  it("IMP-01@poc FR 20: a batch that gets an action after the cleanup listed it and before its lock stays, with its original", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     await upload(space, batchId, [{ name: "a.csv", bytes: STATEMENT }]);
@@ -341,8 +341,8 @@ describe("IMP-01@PoC FR 20: the cleanup judges the last action under the batch's
   });
 });
 
-describe("ARC-03@PoC FR 2: the deletion mark stays inside the space (security review of PR 599)", () => {
-  it("ARC-03@PoC FR 2: from another space's transaction a batch cannot be marked or dropped, even by a statement without the space", async () => {
+describe("ARC-03@poc FR 2: the deletion mark stays inside the space (security review of PR 599)", () => {
+  it("ARC-03@poc FR 2: from another space's transaction a batch cannot be marked or dropped, even by a statement without the space", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const batchId = await newBatch(a);
@@ -361,11 +361,11 @@ describe("ARC-03@PoC FR 2: the deletion mark stays inside the space (security re
   });
 });
 
-describe("IMP-01@PoC EC4: an original whose object could not be deleted (security review of PR 599, follow-up)", () => {
+describe("IMP-01@poc EC4: an original whose object could not be deleted (security review of PR 599, follow-up)", () => {
   // Documents the defect the PR lists under «Follow-ups»: file-storage removes the row first and the object after the
   // commit, so a failed object deletion leaves an encrypted object that no row names; the cleanup then drops the batch.
   it.fails(
-    "IMP-01@PoC EC4: after a failed object deletion the next cleanup leaves no object of the deleted batch",
+    "IMP-01@poc EC4: after a failed object deletion the next cleanup leaves no object of the deleted batch",
     async () => {
       const space = await newSpace();
       const batchId = await newBatch(space);

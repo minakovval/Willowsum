@@ -12,7 +12,7 @@ import { withTestErasureDatabases } from "./erasure-helpers.ts";
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * FIN-04@PoC EC1 and ARC-11 «Запис проводок» on a real PostgreSQL, through the ledger module's own role: an event in
+ * FIN-04@poc EC1 and ARC-11 «Запис проводок» on a real PostgreSQL, through the ledger module's own role: an event in
  * another currency than its account is one entry of balanced pairs, one per currency, bridged by the space's
  * «Валютна різниця» of each currency (made on first use); the entry keeps the explicit dated rate; the database still
  * balances every currency by the pair model and refuses a cross-currency entry without its rate. Synthetic data only.
@@ -77,8 +77,8 @@ async function storedConversions(entryId: string) {
   return rows;
 }
 
-describe("FIN-04@PoC EC1: an event in another currency than the account is recorded through «Валютна різниця»", () => {
-  it("FIN-04@PoC EC1: a spending of 100 USD from a EUR account settled as 93.10 EUR — actual amounts kept, one pair per currency", async () => {
+describe("FIN-04@poc EC1: an event in another currency than the account is recorded through «Валютна різниця»", () => {
+  it("FIN-04@poc EC1: a spending of 100 USD from a EUR account settled as 93.10 EUR — actual amounts kept, one pair per currency", async () => {
     const s = await space();
     const entry = await ledger.post(
       s.householdId,
@@ -114,7 +114,7 @@ describe("FIN-04@PoC EC1: an event in another currency than the account is recor
     expect(await balance(s.householdId, fxUsd!.id)).toBe("100");
   });
 
-  it("FIN-04@PoC EC1, ARC-11@PoC FR 8: the entry keeps the rate (exact decimal), its date and source, the converted amount and the difference", async () => {
+  it("FIN-04@poc EC1, ARC-11@poc FR 8: the entry keeps the rate (exact decimal), its date and source, the converted amount and the difference", async () => {
     const s = await space();
     const entry = await ledger.post(
       s.householdId,
@@ -160,7 +160,7 @@ describe("FIN-04@PoC EC1: an event in another currency than the account is recor
     expect(await balance(s.householdId, s.eurCash.id)).toBe("461.25");
   });
 
-  it("FIN-04@PoC EC1: «Валютна різниця» is made once per space and currency, on first use, and reused", async () => {
+  it("FIN-04@poc EC1: «Валютна різниця» is made once per space and currency, on first use, and reused", async () => {
     const s = await space();
     const other = await space();
     const fxTx = (householdId: string, account: string) =>
@@ -180,7 +180,7 @@ describe("FIN-04@PoC EC1: an event in another currency than the account is recor
     expect(await balance(s.householdId, first[0]!.id)).toBe("18");
   });
 
-  it("FIN-04@PoC EC1: a reversal keeps the same rate and brings every currency's balances back", async () => {
+  it("FIN-04@poc EC1: a reversal keeps the same rate and brings every currency's balances back", async () => {
     const s = await space();
     const entry = await ledger.post(
       s.householdId,
@@ -225,7 +225,7 @@ describe("FIN-04@PoC EC1: an event in another currency than the account is recor
     expect(await balance(s.householdId, s.eurCash.id)).toBe("45.5");
   });
 
-  it("FIN-04@PoC EC1: an invalid rate writes nothing — the event, its pairs and its service accounts are refused together", async () => {
+  it("FIN-04@poc EC1: an invalid rate writes nothing — the event, its pairs and its service accounts are refused together", async () => {
     const s = await space();
     const key = randomUUID();
     expect(
@@ -270,8 +270,8 @@ describe("FIN-04@PoC EC1: an event in another currency than the account is recor
   });
 });
 
-describe("ARC-11@PoC criterion «Перебудова кешу залишків з проводок»: the daily balance cache stays right per currency", () => {
-  it("ARC-11@PoC FR 21, criterion «Перебудова кешу залишків з проводок»: cross-currency entries move each account's cache in its currency; a rebuild gives the same numbers", async () => {
+describe("ARC-11@poc criterion «Перебудова кешу залишків з проводок»: the daily balance cache stays right per currency", () => {
+  it("ARC-11@poc FR 21, criterion «Перебудова кешу залишків з проводок»: cross-currency entries move each account's cache in its currency; a rebuild gives the same numbers", async () => {
     const s = await space();
     for (const [date, sent, received] of [
       ["2026-06-10", "11", "10"],
@@ -311,7 +311,7 @@ describe("ARC-11@PoC criterion «Перебудова кешу залишків 
   });
 });
 
-describe("ARC-11@PoC criterion «Незбалансований запис у журналі»: the database keeps every currency balanced and the rate on the entry", () => {
+describe("ARC-11@poc criterion «Незбалансований запис у журналі»: the database keeps every currency balanced and the rate on the entry", () => {
   /** Raw rows as the module role in one transaction; the cache is dropped first so only the journal rules apply. */
   const raw = (
     householdId: string,
@@ -349,7 +349,7 @@ describe("ARC-11@PoC criterion «Незбалансований запис у ж
     [fxEur, fxUsd] = (await fxAccounts(s.householdId)).map((a) => a.id) as [string, string];
   });
 
-  it("ARC-11@PoC criterion «Незбалансований запис у журналі»: a posting across two currencies is still refused by its keys (the pair model)", async () => {
+  it("ARC-11@poc criterion «Незбалансований запис у журналі»: a posting across two currencies is still refused by its keys (the pair model)", async () => {
     const id = randomUUID();
     expect(
       await raw(s.householdId, async (q) => {
@@ -359,7 +359,7 @@ describe("ARC-11@PoC criterion «Незбалансований запис у ж
     ).toBe("23503");
   });
 
-  it("ARC-11@PoC criterion «Незбалансований запис у журналі»: pairs in two currencies without the entry's rate are refused at commit", async () => {
+  it("ARC-11@poc criterion «Незбалансований запис у журналі»: pairs in two currencies without the entry's rate are refused at commit", async () => {
     const id = randomUUID();
     expect(
       await raw(s.householdId, async (q) => {
@@ -370,7 +370,7 @@ describe("ARC-11@PoC criterion «Незбалансований запис у ж
     ).toBe("23514");
   });
 
-  it("ARC-11@PoC criterion «Незбалансований запис у журналі»: a rate whose currencies are not the entry's, or a converted amount that is not amount × rate, is refused", async () => {
+  it("ARC-11@poc criterion «Незбалансований запис у журналі»: a rate whose currencies are not the entry's, or a converted amount that is not amount × rate, is refused", async () => {
     const pairs = async (q: { query(sql: string, v?: unknown[]): Promise<unknown> }, id: string) => {
       await q.query(ENTRY, [s.householdId, id]);
       await q.query(POSTING, [s.householdId, id, 1, fxUsd, s.usdCash.id, "10", "USD"]);
@@ -406,7 +406,7 @@ describe("ARC-11@PoC criterion «Незбалансований запис у ж
     ).toBe("23514");
   });
 
-  it("ARC-11@PoC FR 13, criterion «UPDATE або DELETE журналу роллю застосунку»: a rate joins only its new entry and is never changed or deleted", async () => {
+  it("ARC-11@poc FR 13, criterion «UPDATE або DELETE журналу роллю застосунку»: a rate joins only its new entry and is never changed or deleted", async () => {
     const [old] = (
       await db.owner.query<{ id: string }>(
         `SELECT entry_id AS id FROM ledger.conversions WHERE household_id = $1 LIMIT 1`,
@@ -436,7 +436,7 @@ describe("ARC-11@PoC criterion «Незбалансований запис у ж
     expect(await code(db.owner.query(`DELETE FROM ledger.conversions`))).toBe("42501");
   });
 
-  it("ARC-03@PoC criterion «Запит, що повертає дані іншого простору»: another space's rates are not seen and cannot be written", async () => {
+  it("ARC-03@poc criterion «Запит, що повертає дані іншого простору»: another space's rates are not seen and cannot be written", async () => {
     const other = await space();
     const seen = await db.databases
       .for("ledger")
@@ -473,8 +473,8 @@ describe("ARC-11@PoC criterion «Незбалансований запис у ж
   });
 });
 
-describe("NFR-12@PoC FR 3: erasing a space takes the rates of its cross-currency entries with its journal", () => {
-  it("NFR-12@PoC FR 3: the erasure role deletes the space's rates; another space's stay", async () => {
+describe("NFR-12@poc FR 3: erasing a space takes the rates of its cross-currency entries with its journal", () => {
+  it("NFR-12@poc FR 3: the erasure role deletes the space's rates; another space's stay", async () => {
     const mine = await space();
     const other = await space();
     for (const s of [mine, other])

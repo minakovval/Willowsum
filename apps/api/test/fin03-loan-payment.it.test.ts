@@ -41,7 +41,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * FIN-03@PoC FR 14, AC20: a loan payment — an inflow on a «Кредит» account: a confirmed pair of a transfer from an own
+ * FIN-03@poc FR 14, AC20: a loan payment — an inflow on a «Кредит» account: a confirmed pair of a transfer from an own
  * account, or an operation of the loan's account entered by hand — is split into the interest (spending in «Відсотки за
  * кредитами») and the debt's decrease («Погашення боргу»), as `GET /v1/cashflow` shows it, through the real API on a real
  * PostgreSQL with the real accounts, liabilities, ledger, transactions, transfer-matching, categorization and cashflow
@@ -298,8 +298,8 @@ async function month(space: Space, period: string) {
   };
 }
 
-describe("FIN-03@PoC FR 14: a loan payment is split into the interest and the debt's decrease", () => {
-  it("FIN-03@PoC AC20: «Кредит» 30 000,00 € at 6 %, «Підтвердити» on the pair of the month's first transfer of 800,00 € — 150,00 € spending, the debt lowered by 650,00 € (the next month's interest is on 29 350,00 €); before the confirmation nothing is spending", async () => {
+describe("FIN-03@poc FR 14: a loan payment is split into the interest and the debt's decrease", () => {
+  it("FIN-03@poc AC20: «Кредит» 30 000,00 € at 6 %, «Підтвердити» on the pair of the month's first transfer of 800,00 € — 150,00 € spending, the debt lowered by 650,00 € (the next month's interest is on 29 350,00 €); before the confirmation nothing is spending", async () => {
     const space = await newSpace();
     const current = await account(space);
     const credit = await loan(space, "30000.00", "6");
@@ -330,7 +330,7 @@ describe("FIN-03@PoC FR 14: a loan payment is split into the interest and the de
     });
   });
 
-  it("FIN-03@PoC FR 14: a payment less than the interest — the whole interest is spending and its unpaid part is added to the debt; another payment of the month lowers the debt in full", async () => {
+  it("FIN-03@poc FR 14: a payment less than the interest — the whole interest is spending and its unpaid part is added to the debt; another payment of the month lowers the debt in full", async () => {
     const space = await newSpace();
     const credit = await loan(space, "30000.00", "6");
     // 100,00 € against 150,00 € of interest: 150,00 € spending, the debt grows by 50,00 €; then 300,00 € lowers it in full.
@@ -345,7 +345,7 @@ describe("FIN-03@PoC FR 14: a loan payment is split into the interest and the de
     expect(await month(space, "2026-10")).toMatchObject({ expenses: eur("148.75") });
   });
 
-  it("FIN-03@PoC FR 14: the bank's interest operation of the month (imported, in «Відсотки за кредитами») replaces the calculation; when it appears later the calculated interest is cancelled and the whole payment lowers the debt (FLW-19@PoC FR 6)", async () => {
+  it("FIN-03@poc FR 14: the bank's interest operation of the month (imported, in «Відсотки за кредитами») replaces the calculation; when it appears later the calculated interest is cancelled and the whole payment lowers the debt (FLW-19@poc FR 6)", async () => {
     const space = await newSpace();
     const credit = await loan(space, "30000.00", "6");
     await tx(space, credit, "800.00", "2026-09-05", null);
@@ -368,7 +368,7 @@ describe("FIN-03@PoC FR 14: a loan payment is split into the interest and the de
     });
   });
 
-  it("FIN-03@PoC FR 14: the split is in the loan's currency — a transfer from a UAH account counts as the amount credited to the EUR loan", async () => {
+  it("FIN-03@poc FR 14: the split is in the loan's currency — a transfer from a UAH account counts as the amount credited to the EUR loan", async () => {
     const space = await newSpace();
     await db.owner.query(
       `INSERT INTO fx_rates.rates (rate_date, currency, rate, source, fetched_at) VALUES ('2026-09-05', 'EUR', '43.5', 'NBU', now())

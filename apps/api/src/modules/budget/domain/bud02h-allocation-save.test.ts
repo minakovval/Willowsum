@@ -10,7 +10,7 @@ import {
   type AllocationRowInput,
 } from "./index.ts";
 
-/** BUD-02@PoC FR 15 (row 31, saving «Розподіл»): the typed rows checked against the balance, and the cells they make. */
+/** BUD-02@poc FR 15 (row 31, saving «Розподіл»): the typed rows checked against the balance, and the cells they make. */
 const eur = (amount: string) => Money.of(amount, "EUR");
 const money = (amount: string) => ({ amount, currency: "EUR" });
 const parse = (field: string, m: { amount: string; currency: string }) => parseBudgetAmount(field, m, "EUR");
@@ -33,8 +33,8 @@ const balance = (income: string, limits: string, goals: AllocationLines["goals"]
 const check = (b: ReturnType<typeof balance>, rows: AllocationRowInput[]) =>
   checkAllocation(b, "2026-12", rows, lines, parse);
 
-describe("BUD-02@PoC FR 15: the rows of «Розподіл» saved with the budget", () => {
-  it("BUD-02@PoC FR 15: a surplus's goal, debt and savings rows become the first period's cells; the rest may stay unallocated (FLW-34@PoC FR 6)", () => {
+describe("BUD-02@poc FR 15: the rows of «Розподіл» saved with the budget", () => {
+  it("BUD-02@poc FR 15: a surplus's goal, debt and savings rows become the first period's cells; the rest may stay unallocated (FLW-34@poc FR 6)", () => {
     // 1 000 − 400 − g1's 300 = 300; the goal row 100 counts as −200 against its 300, so the rest is 439.75.
     const r = check(balance("1000", "400"), [
       { kind: "goal", goalId: "g1", amount: money("100") },
@@ -52,7 +52,7 @@ describe("BUD-02@PoC FR 15: the rows of «Розподіл» saved with the budg
     expect(r.value.choice.rest.equals(eur("439.75"))).toBe(true);
   });
 
-  it("BUD-02@PoC AC7: «З цілі …» lowers the month's contribution; a deficit covered in part or not at all («Лишити дефіцит») is saved with its rest", () => {
+  it("BUD-02@poc AC7: «З цілі …» lowers the month's contribution; a deficit covered in part or not at all («Лишити дефіцит») is saved with its rest", () => {
     // Q5 а: 3 300 − 3 200 − g1's 300 = a deficit of 200.
     const deficit = balance("3300", "3200");
     const ok = check(deficit, [{ kind: "from-goal", goalId: "g1", amount: money("200") }]);
@@ -81,7 +81,7 @@ describe("BUD-02@PoC FR 15: the rows of «Розподіл» saved with the budg
       });
   });
 
-  it("BUD-02@PoC FR 15: nothing to allocate takes no row; a row of the other kind, an unknown goal or debt is refused", () => {
+  it("BUD-02@poc FR 15: nothing to allocate takes no row; a row of the other kind, an unknown goal or debt is refused", () => {
     // Q5 а: 700 − 400 − g1's 300 = 0.
     expect(check(balance("700", "400"), [{ kind: "savings", amount: money("0") }])).toEqual({
       kind: "invalid",
@@ -105,13 +105,13 @@ describe("BUD-02@PoC FR 15: the rows of «Розподіл» saved with the budg
     });
   });
 
-  it("BUD-02@PoC FR 15: a goal's default contribution is the required one up to the month of its date", () => {
+  it("BUD-02@poc FR 15: a goal's default contribution is the required one up to the month of its date", () => {
     expect(defaultContribution(lines.goals[0]!, "2027-03")?.equals(eur("300"))).toBe(true);
     expect(defaultContribution(lines.goals[0]!, "2027-04")).toBeNull();
     expect(defaultContribution(lines.goals[1]!, "2026-12")).toBeNull();
   });
 
-  it("BUD-02@PoC FR 15 (Q5 а): the difference subtracts the goals' planned contributions as «План» does; a dated goal without a rate — no figure", () => {
+  it("BUD-02@poc FR 15 (Q5 а): the difference subtracts the goals' planned contributions as «План» does; a dated goal without a rate — no figure", () => {
     const b = balance("1000", "400");
     expect(b.goalContributions.equals(eur("300"))).toBe(true);
     expect(b.difference.equals(eur("300"))).toBe(true);
@@ -122,7 +122,7 @@ describe("BUD-02@PoC FR 15: the rows of «Розподіл» saved with the budg
     ).toBeNull();
   });
 
-  it("BUD-02@PoC FR 15 (Q4 а): a goal the wizard shows left without a row is saved as 0 € for the month and frees its contribution", () => {
+  it("BUD-02@poc FR 15 (Q4 а): a goal the wizard shows left without a row is saved as 0 € for the month and frees its contribution", () => {
     const goals: AllocationLines["goals"] = [
       ...lines.goals,
       // In another currency: the wizard does not show it, so it keeps its planned contribution.
@@ -159,7 +159,7 @@ describe("BUD-02@PoC FR 15: the rows of «Розподіл» saved with the budg
     ]);
   });
 
-  it("BUD-02@PoC FR 15 (Q4 а): on a deficit a goal without a row keeps its planned contribution — only «З цілі …» lowers one", () => {
+  it("BUD-02@poc FR 15 (Q4 а): on a deficit a goal without a row keeps its planned contribution — only «З цілі …» lowers one", () => {
     const goals: AllocationLines["goals"] = [
       { goalId: "g1", required: eur("300"), lastPeriod: "2027-03" },
       { goalId: "g4", required: eur("200"), lastPeriod: "2027-03" },
@@ -180,7 +180,7 @@ describe("BUD-02@PoC FR 15: the rows of «Розподіл» saved with the budg
     expect(r.kind === "ok" && r.value.choice.status).toBe("exact");
   });
 
-  it("BUD-02@PoC FR 15 (Q3 а): «Із заощаджень» and «У борг» are not saved in PoC — refused as `not_saved`", () => {
+  it("BUD-02@poc FR 15 (Q3 а): «Із заощаджень» and «У борг» are not saved in PoC — refused as `not_saved`", () => {
     const deficit = balance("3300", "3200");
     for (const kind of ["from-savings", "to-debt"] as const)
       expect(check(deficit, [{ kind, accountId: "d1", amount: money("200") }])).toEqual({

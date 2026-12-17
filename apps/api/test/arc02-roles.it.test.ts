@@ -9,7 +9,7 @@ import { enableContextLogin, enableModuleLogin, enableProbeLogin } from "../src/
 import { migrateRealModules, realModules, createRealModulesDatabase } from "./real-modules.ts";
 
 /**
- * ARC-02@PoC FR 1 with ARC-04: one entry point (one image) runs as the API, the job worker or the scheduler; the
+ * ARC-02@poc FR 1 with ARC-04: one entry point (one image) runs as the API, the job worker or the scheduler; the
  * `--role` argument alone decides which. Only the worker role starts the job queue's loop (and stops it on SIGTERM).
  */
 const apiDir = fileURLToPath(new URL("..", import.meta.url));
@@ -86,8 +86,8 @@ afterAll(async () => {
   await db?.drop();
 });
 
-describe("ARC-02@PoC FR 1: one image, three roles chosen by the start command", () => {
-  it("ARC-02@PoC FR 1: the same entry point runs each role; only the worker starts the job queue and stops it cleanly", async () => {
+describe("ARC-02@poc FR 1: one image, three roles chosen by the start command", () => {
+  it("ARC-02@poc FR 1: the same entry point runs each role; only the worker starts the job queue and stops it cleanly", async () => {
     const outputs: Record<string, string> = {};
     for (const role of ["api", "worker", "scheduler"]) {
       const { output, code } = await run(role);

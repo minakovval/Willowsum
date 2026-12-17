@@ -26,13 +26,13 @@ const pocCatalogue = readReleaseCatalogue(repoRoot, "poc");
 const builtCatalogue = readReleaseCatalogue(repoRoot, "poc-v2");
 const fullCatalogue = readCatalogue(repoRoot);
 
-describe("ARC-01@PoC FR 1: the modules of the PoC catalogue are the modules in code", () => {
-  it("ARC-01@PoC FR 1: folders, module-rules.json and the registry name the same modules", () => {
+describe("ARC-01@poc FR 1: the modules of the PoC catalogue are the modules in code", () => {
+  it("ARC-01@poc FR 1: folders, module-rules.json and the registry name the same modules", () => {
     expect(Object.keys(rules.modules).sort()).toEqual(folders);
     expect(registry.map((m) => m.name).sort()).toEqual(folders);
   });
 
-  it("ARC-01@PoC FR 1: every module of the PoC catalogue exists in code with its card and three layers", () => {
+  it("ARC-01@poc FR 1: every module of the PoC catalogue exists in code with its card and three layers", () => {
     for (const name of pocCatalogue.keys()) {
       expect(folders, name).toContain(name);
       for (const file of ["index.ts", "README.md", "domain", "application", "adapters"])
@@ -40,12 +40,12 @@ describe("ARC-01@PoC FR 1: the modules of the PoC catalogue are the modules in c
     }
   });
 
-  it("ARC-01@PoC FR 1: code has no module outside the catalogue of the release in development (PoC v2 holds every PoC module)", () => {
+  it("ARC-01@poc FR 1: code has no module outside the catalogue of the release in development (PoC v2 holds every PoC module)", () => {
     expect([...pocCatalogue.keys()].filter((name) => !builtCatalogue.has(name))).toEqual([]);
     expect(folders.filter((name) => !builtCatalogue.has(name))).toEqual([]);
   });
 
-  it("ARC-01@PoC FR 1: each module card states what the catalogue says the module owns", () => {
+  it("ARC-01@poc FR 1: each module card states what the catalogue says the module owns", () => {
     for (const name of folders) {
       const card = readFileSync(path.join(modulesDir, name, "README.md"), "utf8");
       expect(card, name).toMatch(new RegExp(`^# Модуль ${name}\\n`));
@@ -56,14 +56,14 @@ describe("ARC-01@PoC FR 1: the modules of the PoC catalogue are the modules in c
   });
 });
 
-describe("ARC-01@PoC FR 6: a module can move to its own service without changes in other modules", () => {
+describe("ARC-01@poc FR 6: a module can move to its own service without changes in other modules", () => {
   let work = "";
   beforeEach(() => {
     work = makeTestTmpDir("arc01-fr6");
   });
   afterEach(() => removeTestTmpDir(work));
 
-  it("ARC-01@PoC FR 6: other modules reach a module only through its index.ts and only when they declare it", async () => {
+  it("ARC-01@poc FR 6: other modules reach a module only through its index.ts and only when they declare it", async () => {
     const imports = await moduleImports(apiDir);
     const throughInternals = imports.filter((i) => i.to !== `src/modules/${i.toModule}/index.ts`);
     expect(throughInternals).toEqual([]);
@@ -73,7 +73,7 @@ describe("ARC-01@PoC FR 6: a module can move to its own service without changes 
     expect(new Set(imports.map((i) => `${i.fromModule}→${i.toModule}`))).toContain("data-erasure→ledger");
   });
 
-  it("ARC-01@PoC FR 6: removing every module that no other module depends on leaves the others unchanged and valid", async () => {
+  it("ARC-01@poc FR 6: removing every module that no other module depends on leaves the others unchanged and valid", async () => {
     const copy = path.join(work, "api");
     cpSync(path.join(apiDir, "src/platform"), path.join(copy, "src/platform"), {
       recursive: true,

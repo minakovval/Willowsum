@@ -12,7 +12,7 @@ import {
 import { CLEAR_POLL_MS } from "./ClearData.tsx";
 
 /**
- * ACC-07@PoC v2 (UI part, screens S-303, S-304) over the merged API: `GET`/`POST /v1/space/clear-data`, the retry and
+ * ACC-07@accounts (UI part, screens S-303, S-304) over the merged API: `GET`/`POST /v1/space/clear-data`, the retry and
  * the step-up `clear-data`. Synthetic values only; the step-up confirmation is built at run time.
  */
 const PROFILE = {
@@ -106,7 +106,7 @@ const stepUpOk = (tokens: string[]): Handlers => ({
 });
 const posts = (calls: Call[], path: string) => calls.filter((c) => c.method === "POST" && c.path === path);
 
-describe("ACC-07@PoC v2 AC1, FR 1: the block lists what goes and what stays, warns, and the confirm button is disabled", () => {
+describe("ACC-07@accounts AC1, FR 1: the block lists what goes and what stays, warns, and the confirm button is disabled", () => {
   it("shows both lists and the irreversibility warning; «Видалити назавжди» is disabled until the word", async () => {
     await open({});
     const block = await screen.findByRole("group", { name: "Очистити всі дані" });
@@ -120,7 +120,7 @@ describe("ACC-07@PoC v2 AC1, FR 1: the block lists what goes and what stays, war
   });
 });
 
-describe("ACC-07@PoC v2 AC2, FR 5: a wrong word keeps the button disabled; a server refusal is shown", () => {
+describe("ACC-07@accounts AC2, FR 5: a wrong word keeps the button disabled; a server refusal is shown", () => {
   it.each([["видалити"], ["Видалити"], ["ВИДАЛИТИ "], [" ВИДАЛИТИ"], ["DELETE"], [""]])(
     "the word «%s» → disabled, «Введіть точно ВИДАЛИТИ», nothing sent",
     async (typed) => {
@@ -186,7 +186,7 @@ describe("ACC-07@PoC v2 AC2, FR 5: a wrong word keeps the button disabled; a ser
   });
 });
 
-describe("ACC-07@PoC v2 AC3, FR 5: step-up first, nothing sent before it, then the dialog again; the server's refusal is handled", () => {
+describe("ACC-07@accounts AC3, FR 5: step-up first, nothing sent before it, then the dialog again; the server's refusal is handled", () => {
   it("«Видалити назавжди» asks for the password; the request follows only after it, with the one-time confirmation", async () => {
     const { calls } = await open({
       ...stepUpOk([TOKEN]),
@@ -267,7 +267,7 @@ describe("ACC-07@PoC v2 AC3, FR 5: step-up first, nothing sent before it, then t
   });
 });
 
-describe("ACC-07@PoC v2 AC9: a second confirmation while one runs makes no second request", () => {
+describe("ACC-07@accounts AC9: a second confirmation while one runs makes no second request", () => {
   it("while running the block has no «Очистити всі дані…» button and no dialog can be opened", async () => {
     await open({ "GET /v1/space/clear-data": RUNNING });
     await screen.findByText("Очищення триває");
@@ -294,7 +294,7 @@ describe("ACC-07@PoC v2 AC9: a second confirmation while one runs makes no secon
   });
 });
 
-describe("ACC-07@PoC v2 AC10, FR 7: while it runs the screen shows «триває», blocks editing, survives a reload and polls", () => {
+describe("ACC-07@accounts AC10, FR 7: while it runs the screen shows «триває», blocks editing, survives a reload and polls", () => {
   it("a screen opened (reloaded) during a clearing shows «триває» and turns off the links that change the space's data", async () => {
     await open({ "GET /v1/space/clear-data": RUNNING });
     await screen.findByText(/Очищення триває/);
@@ -367,7 +367,7 @@ describe("ACC-07@PoC v2 AC10, FR 7: while it runs the screen shows «трива�
   });
 });
 
-describe("ACC-07@PoC v2 AC11, FR 4: another member in an own space → the server refuses and the screen explains", () => {
+describe("ACC-07@accounts AC11, FR 4: another member in an own space → the server refuses and the screen explains", () => {
   it("SPACE_SHARED shows «спершу вилучіть інших учасників»; nothing started; the button deletes nothing", async () => {
     const { calls } = await open({
       ...stepUpOk([TOKEN, TOKEN_2]),
@@ -400,7 +400,7 @@ describe("ACC-07@PoC v2 AC11, FR 4: another member in an own space → the serve
   });
 });
 
-describe("ACC-07@PoC v2 AC7, FR 7: a failed clearing shows the error and «Повторити»", () => {
+describe("ACC-07@accounts AC7, FR 7: a failed clearing shows the error and «Повторити»", () => {
   beforeEach(() => {
     serverState = FAILED;
   });
@@ -465,7 +465,7 @@ describe("ACC-07@PoC v2 AC7, FR 7: a failed clearing shows the error and «По�
   });
 });
 
-describe("ACC-07@PoC v2 states: loading, load error and the function off", () => {
+describe("ACC-07@accounts states: loading, load error and the function off", () => {
   it("a failed first read shows an error with «Спробувати ще раз» that reads again", async () => {
     let n = 0;
     await open({ "GET /v1/space/clear-data": () => (++n === 1 ? "network" : IDLE) });
@@ -484,7 +484,7 @@ describe("ACC-07@PoC v2 states: loading, load error and the function off", () =>
   });
 });
 
-describe("ACC-07@PoC v2 AC7, AC10 (security review #1311): a failed clearing is not finished, so the links stay off", () => {
+describe("ACC-07@accounts AC7, AC10 (security review #1311): a failed clearing is not finished, so the links stay off", () => {
   it("«failed» turns off the links that change the space's data, as «триває» does", async () => {
     serverState = FAILED;
     await open({});

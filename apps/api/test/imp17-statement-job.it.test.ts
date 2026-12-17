@@ -45,7 +45,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-17@PoC FR 3, FR 4 (review round 1 of #876): the balance step of an applied batch is a job queued in the apply's own
+ * IMP-17@poc FR 3, FR 4 (review round 1 of #876): the balance step of an applied batch is a job queued in the apply's own
  * transaction (`import-sessions.statement-balance`) — kept with the batch, retried while the account's postings are
  * pending, idempotent, a permanent refusal recorded on the step and in the audit trail — and a batch's rollback gives the
  * adjustment back by the same job. Real PostgreSQL, the real API and the worker queue of import-sessions; the accounts are
@@ -418,8 +418,8 @@ beforeEach(() => {
   refuseWrites = false;
 });
 
-describe("IMP-17@PoC FR 3: the balance step is a job queued with the apply", () => {
-  it("IMP-17@PoC FR 3: the apply keeps the closing balance and the choice with the batch and queues one job; the job hands them to the account once and ends the step", async () => {
+describe("IMP-17@poc FR 3: the balance step is a job queued with the apply", () => {
+  it("IMP-17@poc FR 3: the apply keeps the closing balance and the choice with the batch and queues one job; the job hands them to the account once and ends the step", async () => {
     const space = await newSpace();
     await appliedWithUpdate(space);
     // Before the worker runs: the step and its job are there already (the apply's own transaction).
@@ -447,7 +447,7 @@ describe("IMP-17@PoC FR 3: the balance step is a job queued with the apply", () 
     expect(await jobs(space.householdId, "done")).toHaveLength(1);
   });
 
-  it("IMP-17@PoC FR 3: an apply that fails queues no job and keeps no step; a transaction rolled back after the step was recorded leaves neither", async () => {
+  it("IMP-17@poc FR 3: an apply that fails queues no job and keeps no step; a transaction rolled back after the step was recorded leaves neither", async () => {
     const space = await newSpace();
     const batchId = await parsedBatch(
       space,
@@ -487,7 +487,7 @@ describe("IMP-17@PoC FR 3: the balance step is a job queued with the apply", () 
     expect(await jobs(space.householdId)).toEqual([]);
   });
 
-  it("IMP-17@PoC FR 3: «postings-pending» keeps the job waiting until the account answers; one recount lands, one adjustment", async () => {
+  it("IMP-17@poc FR 3: «postings-pending» keeps the job waiting until the account answers; one recount lands, one adjustment", async () => {
     const space = await newSpace();
     await appliedWithUpdate(space);
     script = [() => ({ kind: "postings-pending" }), () => ({ kind: "postings-pending" })];
@@ -499,7 +499,7 @@ describe("IMP-17@PoC FR 3: the balance step is a job queued with the apply", () 
     expect((await steps(space.householdId))[0]).toMatchObject({ before_recorded: true, before_delta: null });
   });
 
-  it("IMP-17@PoC FR 3 / #1158: «postings-pending» defers the job — more than 8 waits burn no attempt, the job is never dead and lands one adjustment once the hand-offs finish", async () => {
+  it("IMP-17@poc FR 3 / #1158: «postings-pending» defers the job — more than 8 waits burn no attempt, the job is never dead and lands one adjustment once the hand-offs finish", async () => {
     const space = await newSpace();
     await appliedWithUpdate(space);
     script = Array.from({ length: MAX_ATTEMPTS + 3 }, () => () => ({ kind: "postings-pending" }));
@@ -510,7 +510,7 @@ describe("IMP-17@PoC FR 3: the balance step is a job queued with the apply", () 
     expect([...adjustments.values()]).toEqual([{ amount: "10", date: "2026-04-20" }]);
   });
 
-  it("IMP-17@PoC FR 3: a job that runs again after the step finished changes nothing and asks the account nothing", async () => {
+  it("IMP-17@poc FR 3: a job that runs again after the step finished changes nothing and asks the account nothing", async () => {
     const space = await newSpace();
     const batchId = await appliedWithUpdate(space);
     await drain(space);
@@ -526,7 +526,7 @@ describe("IMP-17@PoC FR 3: the balance step is a job queued with the apply", () 
     expect(batchId).toBeTruthy();
   });
 
-  it("IMP-17@PoC FR 3: a permanent refusal («closed») is recorded on the step and in the batch's audit trail, not retried, not lost", async () => {
+  it("IMP-17@poc FR 3: a permanent refusal («closed») is recorded on the step and in the batch's audit trail, not retried, not lost", async () => {
     const space = await newSpace();
     await appliedWithUpdate(space);
     script = [() => ({ kind: "closed" })];
@@ -541,8 +541,8 @@ describe("IMP-17@PoC FR 3: the balance step is a job queued with the apply", () 
   });
 });
 
-describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => {
-  it("IMP-17@PoC FR 3: after «update» the rollback queues the give-back in its own transaction; the account gets the adjustment as it was before the batch and as the batch left it, the rolling person as the actor, audited", async () => {
+describe("IMP-17@poc FR 3: a batch's rollback gives the adjustment back", () => {
+  it("IMP-17@poc FR 3: after «update» the rollback queues the give-back in its own transaction; the account gets the adjustment as it was before the batch and as the batch left it, the rolling person as the actor, audited", async () => {
     const space = await newSpace();
     const batchId = await appliedWithUpdate(space);
     await drain(space);
@@ -565,7 +565,7 @@ describe("IMP-17@PoC FR 3: a batch's rollback gives the adjustment back", () => 
     expect(await auditOf(space.householdId, "statement.adjustment")).toHaveLength(1);
   });
 
-  it("IMP-17@PoC FR 3: rolled back before the step ran — the step is cancelled and the account is never asked", async () => {
+  it("IMP-17@poc FR 3: rolled back before the step ran — the step is cancelled and the account is never asked", async () => {
     const space = await newSpace();
     const batchId = await appliedWithUpdate(space);
     // The apply's job is not due yet, so the rollback's job runs first (the worker takes due jobs concurrently).

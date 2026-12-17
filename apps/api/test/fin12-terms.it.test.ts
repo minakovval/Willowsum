@@ -13,7 +13,7 @@ import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createAccountsServices } from "../src/modules/accounts/index.ts";
 
 /**
- * FIN-12@PoC FR 4, AC10 (#244 item 7; owner decision 2026-11-13) through the real API on a real PostgreSQL: in
+ * FIN-12@poc FR 4, AC10 (#244 item 7; owner decision 2026-11-13) through the real API on a real PostgreSQL: in
  * «Реквізити» a loan's rate and monthly payment and a credit card's credit limit change, and the new terms apply from
  * the date of the change — the liability's dated history of terms (`liabilities`, migrations/0004_terms_history.sql),
  * with the terms before kept for the dates before. Every name and amount is synthetic; the clock is the test's.
@@ -141,8 +141,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-12@PoC AC10: a loan's rate changed in «Реквізити» applies from the date of the change", () => {
-  it("FIN-12@PoC AC10: «Кредит» at 9.9 % and 310.00 € — the rate changed to 8.5 % applies from the day of the change and the account (the «Борги» page) shows 8.5 %; 9.9 % stays for the dates before", async () => {
+describe("FIN-12@poc AC10: a loan's rate changed in «Реквізити» applies from the date of the change", () => {
+  it("FIN-12@poc AC10: «Кредит» at 9.9 % and 310.00 € — the rate changed to 8.5 % applies from the day of the change and the account (the «Борги» page) shows 8.5 %; 9.9 % stays for the dates before", async () => {
     now = Date.parse(`${DAY1}T10:00:00Z`);
     const space = await newSpace();
     const id = await newLoan(space);
@@ -169,7 +169,7 @@ describe("FIN-12@PoC AC10: a loan's rate changed in «Реквізити» appli
     ]);
   });
 
-  it("FIN-12@PoC AC10: a later change of the payment applies from its own day; the rate's change keeps its day", async () => {
+  it("FIN-12@poc AC10: a later change of the payment applies from its own day; the rate's change keeps its day", async () => {
     now = Date.parse(`${DAY1}T10:00:00Z`);
     const space = await newSpace();
     const id = await newLoan(space);
@@ -198,7 +198,7 @@ describe("FIN-12@PoC AC10: a loan's rate changed in «Реквізити» appli
     ]);
   });
 
-  it("FIN-12@PoC FR 4: the same terms again change nothing — no audit entry, no new period", async () => {
+  it("FIN-12@poc FR 4: the same terms again change nothing — no audit entry, no new period", async () => {
     now = Date.parse(`${DAY1}T10:00:00Z`);
     const space = await newSpace();
     const id = await newLoan(space);
@@ -209,8 +209,8 @@ describe("FIN-12@PoC AC10: a loan's rate changed in «Реквізити» appli
   });
 });
 
-describe("FIN-12@PoC FR 4: a credit card's credit limit in «Реквізити»", () => {
-  it("FIN-12@PoC FR 4: the limit 2 000 → 3 500 applies from today, «Доступно» follows; clearing it leaves no limit", async () => {
+describe("FIN-12@poc FR 4: a credit card's credit limit in «Реквізити»", () => {
+  it("FIN-12@poc FR 4: the limit 2 000 → 3 500 applies from today, «Доступно» follows; clearing it leaves no limit", async () => {
     now = Date.parse(`${DAY1}T10:00:00Z`);
     const space = await newSpace();
     const id = await createAccount(space, {
@@ -239,7 +239,7 @@ describe("FIN-12@PoC FR 4: a credit card's credit limit in «Реквізити�
     ]);
   });
 
-  it("FIN-12@PoC FR 4: a card's rate and payment, a loan's limit and a loan's rate or payment cleared are refused, and nothing changes", async () => {
+  it("FIN-12@poc FR 4: a card's rate and payment, a loan's limit and a loan's rate or payment cleared are refused, and nothing changes", async () => {
     now = Date.parse(`${DAY1}T10:00:00Z`);
     const space = await newSpace();
     const card = await createAccount(space, { kind: "credit-card", name: "Картка", balance: eur("1.00") });
@@ -262,7 +262,7 @@ describe("FIN-12@PoC FR 4: a credit card's credit limit in «Реквізити�
     expect(await historyRows(space)).toBe(0);
   });
 
-  it("FIN-12@PoC FR 4: the account's own fields and the terms in one request — a refused term writes neither", async () => {
+  it("FIN-12@poc FR 4: the account's own fields and the terms in one request — a refused term writes neither", async () => {
     now = Date.parse(`${DAY1}T10:00:00Z`);
     const space = await newSpace();
     const id = await newLoan(space);
@@ -278,8 +278,8 @@ describe("FIN-12@PoC FR 4: a credit card's credit limit in «Реквізити�
   });
 });
 
-describe("FIN-12@PoC AC12: «Додайте ставку і платіж» goes once both are entered in «Реквізити»", () => {
-  it("FIN-12@PoC AC12: a card without transactions becomes a loan, marked until its rate and payment are entered in «Реквізити»", async () => {
+describe("FIN-12@poc AC12: «Додайте ставку і платіж» goes once both are entered in «Реквізити»", () => {
+  it("FIN-12@poc AC12: a card without transactions becomes a loan, marked until its rate and payment are entered in «Реквізити»", async () => {
     now = Date.parse(`${DAY1}T10:00:00Z`);
     const space = await newSpace();
     const id = await createAccount(space, { kind: "credit-card", name: "Картка", balance: eur("0.00") });
@@ -309,8 +309,8 @@ describe("FIN-12@PoC AC12: «Додайте ставку і платіж» goes 
   });
 });
 
-describe("FIN-12@PoC FR 8 and access: the terms of a closed account or of another space do not change", () => {
-  it("FIN-12@PoC FR 8: a closed loan's terms do not change", async () => {
+describe("FIN-12@poc FR 8 and access: the terms of a closed account or of another space do not change", () => {
+  it("FIN-12@poc FR 8: a closed loan's terms do not change", async () => {
     now = Date.parse(`${DAY1}T10:00:00Z`);
     const space = await newSpace();
     const id = await createAccount(space, {
@@ -327,7 +327,7 @@ describe("FIN-12@PoC FR 8 and access: the terms of a closed account or of anothe
     expect((await view(space, id)).loan.annualRate).toBe("5");
   });
 
-  it("FIN-12@PoC permissions of the terms: a viewer and a scoped member are refused; another space's loan is «not found» and tells nothing", async () => {
+  it("FIN-12@poc permissions of the terms: a viewer and a scoped member are refused; another space's loan is «not found» and tells nothing", async () => {
     now = Date.parse(`${DAY1}T10:00:00Z`);
     const space = await newSpace();
     const stranger = await newSpace();
@@ -360,8 +360,8 @@ describe("FIN-12@PoC FR 8 and access: the terms of a closed account or of anothe
   });
 });
 
-describe("FIN-12@PoC FR 5 (#289 item 3): old code + new schema — a kind change by the previous code leaves no period", () => {
-  it("FIN-12@PoC FR 5: after a row change without a period, the next kind change adds the terms now first, so termsOn(today) is the row's", async () => {
+describe("FIN-12@poc FR 5 (#289 item 3): old code + new schema — a kind change by the previous code leaves no period", () => {
+  it("FIN-12@poc FR 5: after a row change without a period, the next kind change adds the terms now first, so termsOn(today) is the row's", async () => {
     now = Date.parse(`${DAY1}T10:00:00Z`);
     const space = await newSpace();
     const id = await newLoan(space);
@@ -386,7 +386,7 @@ describe("FIN-12@PoC FR 5 (#289 item 3): old code + new schema — a kind change
     expect((await liabilities.termsOn(space.householdId, id, DAY1))?.kind).toBe("loan");
   });
 
-  it("FIN-12@PoC FR 5: the drifted terms are dated on the day of the next change, never back on the last period's day", async () => {
+  it("FIN-12@poc FR 5: the drifted terms are dated on the day of the next change, never back on the last period's day", async () => {
     now = Date.parse(`${DAY1}T10:00:00Z`);
     const space = await newSpace();
     const id = await newLoan(space);
@@ -429,7 +429,7 @@ describe("FIN-12@PoC FR 5 (#289 item 3): old code + new schema — a kind change
     const history = await liabilities.termsHistory(space.householdId, id);
     return history?.map((p) => [p.validFrom, p.terms.kind]);
   };
-  it("ARC-03@PoC FR 7 (#1101): liabilities «today» is the space's date — at 22:30 UTC a Pacific/Auckland space is already on the next day", async () => {
+  it("ARC-03@poc FR 7 (#1101): liabilities «today» is the space's date — at 22:30 UTC a Pacific/Auckland space is already on the next day", async () => {
     expect(await kindChangeAt("Pacific/Auckland", "2026-11-14T22:30:00Z")).toEqual([
       [null, "loan"],
       [DAY1, "loan"],
@@ -437,7 +437,7 @@ describe("FIN-12@PoC FR 5 (#289 item 3): old code + new schema — a kind change
       [DAY2, "loan"],
     ]);
   });
-  it("ARC-03@PoC FR 7 (#1101): liabilities «today» is the space's date, not Kyiv's — at 07:30 UTC on the 15th an America/Los_Angeles space is still on the 14th (Kyiv: the 15th)", async () => {
+  it("ARC-03@poc FR 7 (#1101): liabilities «today» is the space's date, not Kyiv's — at 07:30 UTC on the 15th an America/Los_Angeles space is still on the 14th (Kyiv: the 15th)", async () => {
     expect(await kindChangeAt("America/Los_Angeles", "2026-11-15T07:30:00Z")).toEqual([
       [null, "loan"],
       [DAY1, "loan"],
@@ -447,8 +447,8 @@ describe("FIN-12@PoC FR 5 (#289 item 3): old code + new schema — a kind change
   });
 });
 
-describe("FIN-12@PoC AC10 (#301 item 4): a type change resets the terms, the old ones stay in the history", () => {
-  it("FIN-12@PoC AC10: a loan with a rate becomes a credit card — the loan's terms stay in `liability_terms`, on the day before the change they are still the loan's", async () => {
+describe("FIN-12@poc AC10 (#301 item 4): a type change resets the terms, the old ones stay in the history", () => {
+  it("FIN-12@poc AC10: a loan with a rate becomes a credit card — the loan's terms stay in `liability_terms`, on the day before the change they are still the loan's", async () => {
     now = Date.parse(`${DAY1}T10:00:00Z`);
     const space = await newSpace();
     const id = await newLoan(space);

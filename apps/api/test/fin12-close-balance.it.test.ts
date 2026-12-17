@@ -16,7 +16,7 @@ import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createAccountsServices } from "../src/modules/accounts/index.ts";
 
 /**
- * FIN-12@PoC v2 FR 7, AC5 and FIN-01@PoC v2 EC5 (wave 5 row 13; the closing itself is #920, wave 2 row 13): closing an
+ * FIN-12@accounts FR 7, AC5 and FIN-01@accounts EC5 (wave 5 row 13; the closing itself is #920, wave 2 row 13): closing an
  * account whose balance on the closing date is not zero, through the real API on a real PostgreSQL. The dialog shows the
  * balance; the account closes only at zero — after «Перенести на інший рахунок» (a transfer) or «Списати коригуванням»
  * (an adjustment) — and «Не закривати — лише приховати» hides it with its balance (the «Показ» route, FR 10). The
@@ -213,8 +213,8 @@ afterAll(async () => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("FIN-12@PoC v2 AC5: 430 EUR on the closing date", () => {
-  it("FIN-12@PoC v2 AC5, FIN-01@PoC v2 EC5: the dialog shows 430 EUR; without a choice the account stays open; «Перенести на інший рахунок» to «Ощадний» makes a 430 EUR transfer and the account closes with a zero balance", async () => {
+describe("FIN-12@accounts AC5: 430 EUR on the closing date", () => {
+  it("FIN-12@accounts AC5, FIN-01@accounts EC5: the dialog shows 430 EUR; without a choice the account stays open; «Перенести на інший рахунок» to «Ощадний» makes a 430 EUR transfer and the account closes with a zero balance", async () => {
     const space = await newSpace();
     const current = await create(space, "current", "Поточний", "430.00");
     const savings = await create(space, "savings", "Ощадний", "1000.00");
@@ -226,7 +226,7 @@ describe("FIN-12@PoC v2 AC5: 430 EUR on the closing date", () => {
       zero: false,
       currencies: [{ currency: "EUR", balance: { amount: "430", currency: "EUR" } }],
     });
-    // FIN-01@PoC v2 EC5: a balance that is not zero is the dialog's choice, never a closing without one.
+    // FIN-01@accounts EC5: a balance that is not zero is the dialog's choice, never a closing without one.
     const refused = await close(space, current, {});
     expect(refused.statusCode).toBe(409);
     expect(refused.json().code).toBe("ACCOUNT_BALANCE_NOT_ZERO");
@@ -246,8 +246,8 @@ describe("FIN-12@PoC v2 AC5: 430 EUR on the closing date", () => {
   });
 });
 
-describe("FIN-12@PoC v2 FR 7: the closing dialog's three choices", () => {
-  it("FIN-12@PoC v2 FR 7: «Списати коригуванням» writes the 430 EUR off on the closing date and closes at zero", async () => {
+describe("FIN-12@accounts FR 7: the closing dialog's three choices", () => {
+  it("FIN-12@accounts FR 7: «Списати коригуванням» writes the 430 EUR off on the closing date and closes at zero", async () => {
     const space = await newSpace();
     const current = await create(space, "current", "Поточний", "430.00");
     const res = await close(space, current, { settlement: { kind: "adjustment" } });
@@ -258,7 +258,7 @@ describe("FIN-12@PoC v2 FR 7: the closing dialog's three choices", () => {
     await journalBalanced(space.householdId);
   });
 
-  it("FIN-12@PoC v2 FR 7: «Не закривати — лише приховати» hides the account with its balance — not closed, nothing in the journal", async () => {
+  it("FIN-12@accounts FR 7: «Не закривати — лише приховати» hides the account with its balance — not closed, nothing in the journal", async () => {
     const space = await newSpace();
     const current = await create(space, "current", "Поточний", "430.00");
     const before = await entries(space.householdId, "transfer");
@@ -273,7 +273,7 @@ describe("FIN-12@PoC v2 FR 7: the closing dialog's three choices", () => {
     expect(dialog.json()).toMatchObject({ zero: false });
   });
 
-  it("FIN-12@PoC v2 FR 7: a transfer to a closed account, to the account itself or to another space's account is refused; nothing changes", async () => {
+  it("FIN-12@accounts FR 7: a transfer to a closed account, to the account itself or to another space's account is refused; nothing changes", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const current = await create(space, "current", "Поточний", "430.00");
@@ -298,12 +298,12 @@ describe("FIN-12@PoC v2 FR 7: the closing dialog's three choices", () => {
   });
 });
 
-describe("FIN-12@PoC v2 FR 7: the closing and its transfer are one change", () => {
+describe("FIN-12@accounts FR 7: the closing and its transfer are one change", () => {
   it.each([
     ["the account's status", /^\s*UPDATE accounts SET status\b/],
     ["the hand-off job", /^\s*INSERT INTO jobs\b/],
   ])(
-    "FIN-12@PoC v2 FR 7: a failure at %s rolls the closing back — the account stays open with 430 EUR, no transfer, no audit entry",
+    "FIN-12@accounts FR 7: a failure at %s rolls the closing back — the account stays open with 430 EUR, no transfer, no audit entry",
     async (_step, sql) => {
       const space = await newSpace();
       const current = await create(space, "current", "Поточний", "430.00");
@@ -325,7 +325,7 @@ describe("FIN-12@PoC v2 FR 7: the closing and its transfer are one change", () =
     },
   );
 
-  it("FIN-12@PoC v2 FR 7: the transfer failing after the commit — the account is closed and the worker moves the 430 EUR once", async () => {
+  it("FIN-12@accounts FR 7: the transfer failing after the commit — the account is closed and the worker moves the 430 EUR once", async () => {
     const space = await newSpace();
     const current = await create(space, "current", "Поточний", "430.00");
     const savings = await create(space, "savings", "Ощадний", "0.00");
@@ -344,7 +344,7 @@ describe("FIN-12@PoC v2 FR 7: the closing and its transfer are one change", () =
     await journalBalanced(space.householdId);
   });
 
-  it("FIN-12@PoC v2 FR 7: two closings of one account at once, to two different accounts — one closes it, the other is refused; the 430 EUR moves once", async () => {
+  it("FIN-12@accounts FR 7: two closings of one account at once, to two different accounts — one closes it, the other is refused; the 430 EUR moves once", async () => {
     for (let round = 0; round < 3; round++) {
       const space = await newSpace();
       const current = await create(space, "current", "Поточний", "430.00");
@@ -366,8 +366,8 @@ describe("FIN-12@PoC v2 FR 7: the closing and its transfer are one change", () =
   });
 });
 
-describe("FIN-12@PoC v2 FR 7: who may close an account with a balance", () => {
-  it("FIN-12@PoC v2 FR 7: a user of another space gets «не знайдено» for the dialog and the closing — the same as for an unknown account; nothing moves", async () => {
+describe("FIN-12@accounts FR 7: who may close an account with a balance", () => {
+  it("FIN-12@accounts FR 7: a user of another space gets «не знайдено» for the dialog and the closing — the same as for an unknown account; nothing moves", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const current = await create(space, "current", "Поточний", "430.00");
@@ -392,7 +392,7 @@ describe("FIN-12@PoC v2 FR 7: who may close an account with a balance", () => {
     ["advisor", false],
     ["editor", true],
   ])(
-    "FIN-12@PoC v2 FR 7: a %s (scoped: %s) may neither open the dialog nor close (403); nothing moves",
+    "FIN-12@accounts FR 7: a %s (scoped: %s) may neither open the dialog nor close (403); nothing moves",
     async (role, scoped) => {
       const space = await newSpace();
       const current = await create(space, "current", "Поточний", "430.00");

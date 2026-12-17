@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { eur, monthOf, shiftMonth, dayOf, World, worldToday } from "./world.ts";
 
 /**
- * FLW-44@PoC «План погашення боргів» end to end (wave 2, row 149): the real API and database behind a real browser at
+ * FLW-44@poc «План погашення боргів» end to end (wave 2, row 149): the real API and database behind a real browser at
  * 1280 px. A person with no debts sees the empty page; then credit accounts are added through the API and the flow is
  * walked on the screens «Борги → Борги · План погашення · Стратегія · Прогрес» and in «Бюджет → План». The expected
  * months and interest are computed in the test from the rule of FLW-44 (interest = balance × annual rate ÷ 12, rounded
@@ -15,7 +15,7 @@ test.describe.configure({ mode: "serial" });
 
 let world: World;
 let p: Page;
-// The space's «сьогодні» (today(space), ARC-03@PoC FR 7); `POST /v1/budget` below takes this month.
+// The space's «сьогодні» (today(space), ARC-03@poc FR 7); `POST /v1/budget` below takes this month.
 const today = worldToday();
 const month = monthOf(today);
 const DISCLAIMER = "Розрахунок за введеними даними, не фінансова порада";
@@ -24,7 +24,7 @@ test.beforeAll(async ({ browser }) => {
   test.setTimeout(180_000);
   world = await World.create(browser);
   p = world.page;
-  // DAT-01@PoC v2 FR 2: «Картки» is the default of the list «Борги»; these tests read its table rows, so the list remembers «Таблиця».
+  // DAT-01@accounts FR 2: «Картки» is the default of the list «Борги»; these tests read its table rows, so the list remembers «Таблиця».
   await p.context().addInitScript(() => window.localStorage.setItem("ws.view.liabilities", "table"));
 });
 test.afterAll(async () => {
@@ -67,7 +67,7 @@ function eurText(cents: bigint): string {
 }
 const text = async (l: Locator) => plain(await l.innerText());
 
-test("FLW-44@PoC FR «Актор і точка входу»: no debts — «Боргів не додано» and «Додати рахунок» opens «Новий рахунок» with the type «Кредит»", async () => {
+test("FLW-44@poc FR «Актор і точка входу»: no debts — «Боргів не додано» and «Додати рахунок» opens «Новий рахунок» with the type «Кредит»", async () => {
   await open("/planning/debts");
   await expect(main().getByText("Боргів не додано")).toBeVisible();
   await main().getByRole("link", { name: "Додати рахунок" }).click();
@@ -103,7 +103,7 @@ test.describe("with debts", () => {
     await world.api("POST", "/v1/budget", { firstPeriod: month, incomePlan: eur("4000.00") }, [201]);
   });
 
-  test("FLW-44@PoC FR 1, AC8: «Борги» lists every loan with the balance, the annual rate, the regular payment and the end date; a credit card without «Гасити щомісяця: …» shows its balance and the hint to enter it (owner, 2026-11-27)", async () => {
+  test("FLW-44@poc FR 1, AC8: «Борги» lists every loan with the balance, the annual rate, the regular payment and the end date; a credit card without «Гасити щомісяця: …» shows its balance and the hint to enter it (owner, 2026-11-27)", async () => {
     await open("/planning/debts");
     const row = (name: string) => main().getByRole("row", { name: new RegExp(`^${name}`) });
     const auto = await text(row("Автокредит"));
@@ -120,7 +120,7 @@ test.describe("with debts", () => {
     await expect(main().getByText("Боргів", { exact: true })).toBeVisible();
   });
 
-  test("FLW-44@PoC AC9, FR 1: the card of 1 000 € with «Гасити щомісяця: …» 200 € — paid off in 5 months, no interest; saved as the card's plan, the list shows the amount and the end date", async () => {
+  test("FLW-44@poc AC9, FR 1: the card of 1 000 € with «Гасити щомісяця: …» 200 € — paid off in 5 months, no interest; saved as the card's plan, the list shows the amount and the end date", async () => {
     await open("/planning/debts/plan");
     await main().getByRole("combobox", { name: "Борг" }).selectOption({ label: "Visa" });
     await expect(main().getByLabel("Ставка річних, %")).toHaveCount(0);
@@ -139,7 +139,7 @@ test.describe("with debts", () => {
     expect(visa).toContain("через 5 міс.");
   });
 
-  test("FLW-44@PoC AC1, FR 1: 5 000 € at 18 % a year — the interest of the first month is 75,00 € (the balance after the first payment is 4 775,00 €); the interest of the whole term is as the rule gives", async () => {
+  test("FLW-44@poc AC1, FR 1: 5 000 € at 18 % a year — the interest of the first month is 75,00 € (the balance after the first payment is 4 775,00 €); the interest of the whole term is as the rule gives", async () => {
     await open("/planning/debts/plan");
     const calc = payoff(500_000n, 18n, 30_000n);
     expect(calc.balances[0]).toBe(477_500n);
@@ -150,7 +150,7 @@ test.describe("with debts", () => {
     await expect(main().getByRole("row").nth(1)).toContainText("4 775,00 €");
   });
 
-  test("FLW-44@PoC AC2, FR 2, AC6: an extra 100 € a month — at once the new term and «На N міс. раніше, економія на відсотках X €», marked «Розрахунок за введеними даними, не фінансова порада»", async () => {
+  test("FLW-44@poc AC2, FR 2, AC6: an extra 100 € a month — at once the new term and «На N міс. раніше, економія на відсотках X €», marked «Розрахунок за введеними даними, не фінансова порада»", async () => {
     await open("/planning/debts/plan");
     const base = payoff(500_000n, 18n, 30_000n);
     const withExtra = payoff(500_000n, 18n, 40_000n);
@@ -173,14 +173,14 @@ test.describe("with debts", () => {
     expect(distance.some((d) => d > 0)).toBe(true);
   });
 
-  test("FLW-44@PoC AC4: a payment of 50 € below the interest of 75 € — no end date, the warning that the debt does not decrease", async () => {
+  test("FLW-44@poc AC4: a payment of 50 € below the interest of 75 € — no end date, the warning that the debt does not decrease", async () => {
     await open("/planning/debts/plan");
     await main().getByLabel("Регулярний платіж / міс.").fill("50");
     await expect(main()).toContainText("За цих умов борг не зменшується");
     await expect(main().getByText(/Погашення через \d+ міс\./)).toHaveCount(0);
   });
 
-  test("FLW-44@PoC AC7, FR 3: the rate of the scenario overridden to 12 % — the account «Налаштування рахунку» still has 18 %, and so does the API", async () => {
+  test("FLW-44@poc AC7, FR 3: the rate of the scenario overridden to 12 % — the account «Налаштування рахунку» still has 18 %, and so does the API", async () => {
     await open("/planning/debts/plan");
     await main().getByLabel("Ставка річних, %").fill("12");
     await expect(main()).toContainText(/відсотки за весь строк/);
@@ -199,7 +199,7 @@ test.describe("with debts", () => {
     expect(await text(main().getByRole("row", { name: /^Автокредит/ }))).toContain("18,0 %");
   });
 
-  test("FLW-44@PoC FR 4, AC3, AC9: «Стратегія» — the card's 200 € is in the total; Avalanche puts the rest on the rated loans before the card, Snowball on the smallest balance (the card); too little — the warning", async () => {
+  test("FLW-44@poc FR 4, AC3, AC9: «Стратегія» — the card's 200 € is in the total; Avalanche puts the rest on the rated loans before the card, Snowball on the smallest balance (the card); too little — the warning", async () => {
     await open("/planning/debts/strategy");
     // The minimums: 300 + 200 (the card) + 200 + 100 = 800 €; the card asks for nothing more.
     const total = main().getByRole("textbox", { name: /Усього на борги/ });
@@ -230,7 +230,7 @@ test.describe("with debts", () => {
     await expect(main()).toContainText(DISCLAIMER);
   });
 
-  test("FLW-44@PoC FR 5, AC5: «Зберегти план» with «Додати до запланованих витрат» — the saved plan comes back, and «Бюджет → План» shows 100 € of «Погашення боргів» in each period up to the payoff month", async () => {
+  test("FLW-44@poc FR 5, AC5: «Зберегти план» with «Додати до запланованих витрат» — the saved plan comes back, and «Бюджет → План» shows 100 € of «Погашення боргів» in each period up to the payoff month", async () => {
     await open("/planning/debts/plan");
     await main().getByLabel("Додатковий платіж / міс.").fill("100");
     await main().getByLabel("Додати до запланованих витрат").check();
@@ -247,12 +247,12 @@ test.describe("with debts", () => {
     // month after the plan was saved, in every month to the end of the 12 shown (the payoff is later, in month ${withExtra.months}).
     expect(withExtra.months).toBeGreaterThan(12);
     const cells = (await debtRow.locator("td").allTextContents()).map(plain).filter((c) => /\d/.test(c));
-    // DS-04@PoC FR 2 (BUD-02 Е-1, #1491): the plan grid shows whole units, without cents.
+    // DS-04@poc FR 2 (BUD-02 Е-1, #1491): the plan grid shows whole units, without cents.
     expect(cells[0]).toBe("600");
     expect(cells.slice(1)).toEqual(Array.from({ length: 11 }, () => "700"));
   });
 
-  test("FLW-44@PoC FR 6: «Прогрес» — «Погашено N %» for every debt and the plan against the facts; the saved plan is no longer «Плану немає»", async () => {
+  test("FLW-44@poc FR 6: «Прогрес» — «Погашено N %» for every debt and the plan against the facts; the saved plan is no longer «Плану немає»", async () => {
     await open("/planning/debts/progress");
     const auto = main().getByRole("row", { name: /^Автокредит/ });
     await expect(auto).toContainText("0 %");

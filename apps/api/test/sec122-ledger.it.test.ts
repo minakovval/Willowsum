@@ -7,7 +7,7 @@ import { createLedger, type Ledger, type LedgerAccount } from "../src/modules/le
 import { realModules, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Security review of PR #122 (FIN-04@PoC part 1): the ledger's database guards, probed with SQL in the ledger
+ * Security review of PR #122 (FIN-04@poc part 1): the ledger's database guards, probed with SQL in the ledger
  * module's own role (as a bug in module code would run it), in another module's role and as the owner.
  */
 

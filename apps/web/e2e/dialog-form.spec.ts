@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures.ts";
 import { expectFormStepsFit } from "./form-steps.ts";
 
 /**
- * CMP-21@PoC b) in a real browser on the smallest supported desktop window, 1280 × 720 px: the gallery's form
+ * CMP-21@poc b) in a real browser on the smallest supported desktop window, 1280 × 720 px: the gallery's form
  * dialogs never scroll and are not taller than the window minus 2 × 48 px (624 px); a form split into steps keeps one
  * height on every step, so the action bar does not move. Synthetic values only.
  */
@@ -31,7 +31,7 @@ async function openCase(page: Page, name: string) {
   await expect(page.locator("dialog.ws-dialog[open]")).toBeVisible();
 }
 
-test("CMP-21@PoC AC13, AC21: «Нова ціль» in three steps — at most 624 px, no scrolling, the same height and bar position on every step", async ({
+test("CMP-21@poc AC13, AC21: «Нова ціль» in three steps — at most 624 px, no scrolling, the same height and bar position on every step", async ({
   page,
 }) => {
   await openCase(page, "form");
@@ -52,7 +52,7 @@ test("CMP-21@PoC AC13, AC21: «Нова ціль» in three steps — at most 62
   expect(await box(page)).toEqual(first);
 });
 
-test("CMP-21@PoC AC22: a group that would make a 700 px step is split into two steps, each at most 624 px; «Додатково» opened, nothing scrolls", async ({
+test("CMP-21@poc AC22: a group that would make a 700 px step is split into two steps, each at most 624 px; «Додатково» opened, nothing scrolls", async ({
   page,
 }) => {
   await openCase(page, "form");
@@ -90,7 +90,7 @@ test("CMP-21@PoC AC22: a group that would make a 700 px step is split into two s
   expect(opened.scrolls).toBe(false);
 });
 
-test("CMP-21@PoC AC24 and CMP-21@PoC AC27: closing «Нова ціль» with typed values asks «Зберегти зміни?» in the same dialog; «Редагувати далі» keeps the values; a form left empty closes at once", async ({
+test("CMP-21@poc AC24 and CMP-21@poc AC27: closing «Нова ціль» with typed values asks «Зберегти зміни?» in the same dialog; «Редагувати далі» keeps the values; a form left empty closes at once", async ({
   page,
 }) => {
   await openCase(page, "form");
@@ -117,7 +117,7 @@ test("CMP-21@PoC AC24 and CMP-21@PoC AC27: closing «Нова ціль» with ty
   await expect(page.getByRole("dialog", { name: "Нова ціль" }).getByLabel(/^Назва/)).toHaveValue("Відпустка");
 });
 
-test("CMP-21@PoC AC24: the focus is never on <body> — on «Редагувати далі» when the question opens, on the first field of the form after «Редагувати далі»", async ({
+test("CMP-21@poc AC24: the focus is never on <body> — on «Редагувати далі» when the question opens, on the first field of the form after «Редагувати далі»", async ({
   page,
 }) => {
   const active = () =>

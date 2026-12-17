@@ -1,12 +1,12 @@
 import { answerSpace, expect, h1, test } from "./fixtures.ts";
 
 /**
- * CMP-72@PoC AC9 in a real browser at 1280 px: the period control of «Бюджет» — arrows 36 × 36 px, the period button
+ * CMP-72@poc AC9 in a real browser at 1280 px: the period control of «Бюджет» — arrows 36 × 36 px, the period button
  * 36 px high with a 1 px border, the hit area of each of the three at least 44 × 44 px. The screenshot goes to `WS_SHOT`.
  */
 test.use({ viewport: { width: 1280, height: 800 } });
 
-test("CMP-72@PoC AC9: on «Бюджет» the arrows are 36 × 36 px, the period button 36 px high with a 1 px 7B8494 border, every hit area 44 × 44 px or more", async ({
+test("CMP-72@poc AC9: on «Бюджет» the arrows are 36 × 36 px, the period button 36 px high with a 1 px 7B8494 border, every hit area 44 × 44 px or more", async ({
   page,
 }) => {
   await answerSpace(page);

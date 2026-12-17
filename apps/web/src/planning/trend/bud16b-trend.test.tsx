@@ -10,7 +10,7 @@ import { TrendScreen } from "./TrendScreen.tsx";
 import { MAX_MONTHS, windows } from "./model.ts";
 
 /**
- * BUD-16@PoC b) (wave 2, row 133): S-133 «Тренд» on `GET /v1/budget/trend` (BUD-16a), `GET /v1/budget` and the
+ * BUD-16@poc b) (wave 2, row 133): S-133 «Тренд» on `GET /v1/budget/trend` (BUD-16a), `GET /v1/budget` and the
  * categories. Only the screen is rendered (no shell, no router). Board: PocPlanTrend, texts: PocPlanTrendTexts.
  * Today is 2026-11-19 unless a test says otherwise: the last completed period is 2026-10. The amounts are synthetic.
  */
@@ -97,13 +97,13 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-/** The screen's own table; the chart carries a second, hidden alternative table (CHT-00@PoC v2 AC3). */
+/** The screen's own table; the chart carries a second, hidden alternative table (CHT-00@accounts AC3). */
 const screenTable = () => screen.getByRole("table", { name: "Витрати, бюджет і дохід за періодами" });
 const bars = () => screen.findAllByRole("button", { name: /^Витрати, / });
 const lastQuery = (q: URLSearchParams[]) => q.at(-1)!;
 
-describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
-  it("BUD-06@PoC FR 7: 12 completed periods as columns, the income and budget lines, the category filter and the period switch «1М · 3М · 1Р · Усе» on «1Р»", async () => {
+describe("BUD-06@poc FR 7: S-133 «Тренд»", () => {
+  it("BUD-06@poc FR 7: 12 completed periods as columns, the income and budget lines, the category filter and the period switch «1М · 3М · 1Р · Усе» on «1Р»", async () => {
     const { queries } = open();
     expect(await bars()).toHaveLength(12);
     expect(lastQuery(queries).get("from")).toBe("2025-11");
@@ -121,14 +121,14 @@ describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
     ).toBeTruthy();
   });
 
-  it("BUD-06@PoC FR 7: the view button of the chart card is shown inactive — the chart has one view", async () => {
+  it("BUD-06@poc FR 7: the view button of the chart card is shown inactive — the chart has one view", async () => {
     open();
     await bars();
     const view = screen.getByRole("button", { name: "Вигляд: Стовпчики" });
     expect(view.getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("BUD-06@PoC FR 7: «1М», «3М», «1Р» ask for the last 1, 3 and 12 completed periods; «Усе» for all periods of the budget", async () => {
+  it("BUD-06@poc FR 7: «1М», «3М», «1Р» ask for the last 1, 3 and 12 completed periods; «Усе» for all periods of the budget", async () => {
     const { queries } = open({ first: "2026-02" });
     await bars();
     for (const [name, from, count] of [
@@ -144,7 +144,7 @@ describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
     }
   });
 
-  it("BUD-06@PoC FR 7: the category filter sends the category and lists the visible expense categories", async () => {
+  it("BUD-06@poc FR 7: the category filter sends the category and lists the visible expense categories", async () => {
     const { queries } = open();
     await bars();
     const select = screen.getByRole("combobox", { name: "Категорія" });
@@ -158,7 +158,7 @@ describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
     await waitFor(() => expect(lastQuery(queries).get("categoryId")).toBe(GROCERIES));
   });
 
-  it("BUD-06@PoC FR 7: a column opens the transactions of its month", async () => {
+  it("BUD-06@poc FR 7: a column opens the transactions of its month", async () => {
     open();
     const march = (await bars()).find((b) =>
       /березень 2026|Березень 2026/i.test(b.getAttribute("aria-label") ?? ""),
@@ -171,7 +171,7 @@ describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
     });
   });
 
-  it("BUD-06@PoC AC3: with the category «Продукти» chosen, a column opens the transactions of its month filtered by that category", async () => {
+  it("BUD-06@poc AC3: with the category «Продукти» chosen, a column opens the transactions of its month filtered by that category", async () => {
     open();
     await bars();
     const select = screen.getByRole("combobox", { name: "Категорія" });
@@ -192,7 +192,7 @@ describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
     });
   });
 
-  it("BUD-06@PoC FR 10: the columns and the rows of the table open from the keyboard", async () => {
+  it("BUD-06@poc FR 10: the columns and the rows of the table open from the keyboard", async () => {
     open();
     const column = (await bars())[0]!;
     column.focus();
@@ -207,7 +207,7 @@ describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
     expect(window.location.hash).toBe("#/money/transactions?from=2025-12-01&to=2025-12-31");
   });
 
-  it("BUD-06@PoC FR 7: the table repeats the chart's numbers and sorts by a column", async () => {
+  it("BUD-06@poc FR 7: the table repeats the chart's numbers and sorts by a column", async () => {
     open();
     await bars();
     const table = screen.getByRole("table", { name: "Витрати, бюджет і дохід за періодами" });
@@ -222,7 +222,7 @@ describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
     expect(plain(within(table).getAllByRole("row")[1]!.textContent)).toContain("Січень 2026");
   });
 
-  it("CHT-00@PoC v2 FR 6: the screen has one table — its own; the chart keeps its text summary but adds no second table", async () => {
+  it("CHT-00@accounts FR 6: the screen has one table — its own; the chart keeps its text summary but adds no second table", async () => {
     open();
     await bars();
     expect(screen.getAllByRole("table")).toHaveLength(1);
@@ -230,7 +230,7 @@ describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
     expect(document.querySelector("[data-chart-summary]")!.textContent).toBeTruthy();
   });
 
-  it("BUD-06@PoC FR 7: «Факт − план» shows the arrow and the amount, and «—» for a month without a plan", async () => {
+  it("BUD-06@poc FR 7: «Факт − план» shows the arrow and the amount, and «—» for a month without a plan", async () => {
     open({ over: (p) => (p === "2026-10" ? { plan: null } : {}) });
     await bars();
     const row = (name: RegExp) => within(screenTable()).getByRole("row", { name });
@@ -239,8 +239,8 @@ describe("BUD-06@PoC FR 7: S-133 «Тренд»", () => {
   });
 });
 
-describe("BUD-16@PoC: the plan line", () => {
-  it("BUD-16@PoC AC1: the plan of a completed November is 4 800 € (the sum of its limits), without marks of a method change", async () => {
+describe("BUD-16@poc: the plan line", () => {
+  it("BUD-16@poc AC1: the plan of a completed November is 4 800 € (the sum of its limits), without marks of a method change", async () => {
     open({ first: "2026-09" }, "2026-12-03");
     expect(await bars()).toHaveLength(3);
     const november = within(screenTable()).getByRole("row", { name: /Листопад 2026/ });
@@ -250,7 +250,7 @@ describe("BUD-16@PoC: the plan line", () => {
     expect(screen.queryByRole("tab", { name: /Метод/ })).toBeNull();
   });
 
-  it("BUD-16@PoC FR 5: the screen states facts: no advice, only amounts, periods and differences", async () => {
+  it("BUD-16@poc FR 5: the screen states facts: no advice, only amounts, periods and differences", async () => {
     open();
     await bars();
     const text = plain(document.body.textContent).toLowerCase();
@@ -258,8 +258,8 @@ describe("BUD-16@PoC: the plan line", () => {
   });
 });
 
-describe("BUD-06@PoC FR 7, #603: «Усе» in windows of 120 months", () => {
-  it("BUD-06@PoC FR 7: «Усе» — windows() splits a range into requests of at most 120 months, in order, without a gap", () => {
+describe("BUD-06@poc FR 7, #603: «Усе» in windows of 120 months", () => {
+  it("BUD-06@poc FR 7: «Усе» — windows() splits a range into requests of at most 120 months, in order, without a gap", () => {
     expect(MAX_MONTHS).toBe(120);
     expect(windows("2026-01", "2026-10")).toEqual([["2026-01", "2026-10"]]);
     expect(windows("2014-01", "2023-12")).toEqual([["2014-01", "2023-12"]]);
@@ -270,7 +270,7 @@ describe("BUD-06@PoC FR 7, #603: «Усе» in windows of 120 months", () => {
     expect(windows("2000-01", "2026-10").map(([f, t]) => [f, t])).toHaveLength(3);
   });
 
-  it("BUD-06@PoC FR 7: «Усе» of a space with 13 years of history asks twice (120 and 33 months) and shows every period once", async () => {
+  it("BUD-06@poc FR 7: «Усе» of a space with 13 years of history asks twice (120 and 33 months) and shows every period once", async () => {
     const { queries } = open({ first: "2014-01" });
     await bars();
     fireEvent.click(screen.getByRole("radio", { name: "Усе" }));
@@ -287,8 +287,8 @@ describe("BUD-06@PoC FR 7, #603: «Усе» in windows of 120 months", () => {
   });
 });
 
-describe("BUD-16@PoC b): states", () => {
-  it("BUD-16@PoC b) loading: a skeleton of the chart's height while the data loads", async () => {
+describe("BUD-16@poc b): states", () => {
+  it("BUD-16@poc b) loading: a skeleton of the chart's height while the data loads", async () => {
     let release: (r: Reply) => void = () => undefined;
     const pending = new Promise<Reply>((resolve) => (release = resolve));
     const api = fakeApi({
@@ -313,20 +313,20 @@ describe("BUD-16@PoC b): states", () => {
     expect(document.querySelector(".ws-skeleton")).toBeNull();
   });
 
-  it("BUD-16@PoC b) empty: no budget yet — «Ще немає завершених періодів», no table", async () => {
+  it("BUD-16@poc b) empty: no budget yet — «Ще немає завершених періодів», no table", async () => {
     open({ budget: { status: 200, body: { budget: null } } });
     expect(await screen.findByText("Ще немає завершених періодів")).toBeTruthy();
     expect(screen.getByText("Тренд з'явиться, коли закінчиться перший місяць бюджету.")).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("BUD-16@PoC b) empty: a budget that began this month has no completed period", async () => {
+  it("BUD-16@poc b) empty: a budget that began this month has no completed period", async () => {
     const { queries } = open({ first: "2026-11" });
     expect(await screen.findByText("Ще немає завершених періодів")).toBeTruthy();
     expect(queries).toHaveLength(0);
   });
 
-  it("BUD-16@PoC b) error: «Не вдалося завантажити тренд» with the support code, and «Спробувати ще раз» loads it again", async () => {
+  it("BUD-16@poc b) error: «Не вдалося завантажити тренд» with the support code, and «Спробувати ще раз» loads it again", async () => {
     let fail = true;
     const api = fakeApi({
       "GET /v1/budget": { status: 200, body: BUDGET("2025-01") },
@@ -353,7 +353,7 @@ describe("BUD-16@PoC b): states", () => {
     expect(await bars()).toHaveLength(12);
   });
 
-  it("BUD-16@PoC b) one point: «1М» shows one column, a note and no highest / lowest line", async () => {
+  it("BUD-16@poc b) one point: «1М» shows one column, a note and no highest / lowest line", async () => {
     open();
     await bars();
     fireEvent.click(screen.getByRole("radio", { name: "1М" }));
@@ -363,7 +363,7 @@ describe("BUD-16@PoC b): states", () => {
     expect(within(screenTable()).getAllByRole("row")).toHaveLength(2);
   });
 
-  it("BUD-16@PoC b) the hatched «з цілей» part is not drawn: the server does not return it", async () => {
+  it("BUD-16@poc b) the hatched «з цілей» part is not drawn: the server does not return it", async () => {
     open();
     await bars();
     expect(plain(document.body.textContent)).not.toContain("з цілей");
@@ -371,8 +371,8 @@ describe("BUD-16@PoC b): states", () => {
   });
 });
 
-describe("BUD-16@PoC b): texts and long names", () => {
-  it("BUD-16@PoC b) en: every text of the screen is English, none is left in Ukrainian", async () => {
+describe("BUD-16@poc b): texts and long names", () => {
+  it("BUD-16@poc b) en: every text of the screen is English, none is left in Ukrainian", async () => {
     open({}, "2026-11-19", "en");
     await screen.findAllByRole("button", { name: /^Spending, / });
     expect(screen.getByRole("combobox", { name: "Category" })).toBeTruthy();
@@ -385,7 +385,7 @@ describe("BUD-16@PoC b): texts and long names", () => {
     expect(copy.textContent!.match(/[А-Яа-яІіЇїЄє]+/g)).toBeNull();
   });
 
-  it("BUD-16@PoC b) a category with a very long name stays in the filter and the page keeps one column", async () => {
+  it("BUD-16@poc b) a category with a very long name stays in the filter and the page keeps one column", async () => {
     open();
     await bars();
     const select = screen.getByRole("combobox", { name: "Категорія" });
@@ -395,8 +395,8 @@ describe("BUD-16@PoC b): texts and long names", () => {
   });
 });
 
-describe("CMP-72@PoC AC5: the period of the trend chart", () => {
-  it("CMP-72@PoC AC5: the chart's period is the switch «1М · 3М · 1Р · Усе», and the period picker (type of period, «‹ ›») is not on the page", async () => {
+describe("CMP-72@poc AC5: the period of the trend chart", () => {
+  it("CMP-72@poc AC5: the chart's period is the switch «1М · 3М · 1Р · Усе», and the period picker (type of period, «‹ ›») is not on the page", async () => {
     open();
     await bars();
     expect(screen.getAllByRole("radio").map((r) => r.nextElementSibling?.textContent)).toEqual([
@@ -410,8 +410,8 @@ describe("CMP-72@PoC AC5: the period of the trend chart", () => {
   });
 });
 
-describe("DS-01@PoC AC35: the view button of the «Тренд» card", () => {
-  it("DS-01@PoC AC35: on hover, keyboard focus and click the button is inactive (aria-disabled), named and tipped «Вигляд: Стовпчики», no view menu opens and the card shows only «Стовпчики»", async () => {
+describe("DS-01@poc AC35: the view button of the «Тренд» card", () => {
+  it("DS-01@poc AC35: on hover, keyboard focus and click the button is inactive (aria-disabled), named and tipped «Вигляд: Стовпчики», no view menu opens and the card shows only «Стовпчики»", async () => {
     open();
     await bars();
     const views = screen.getAllByRole("button", { name: /^Вигляд: / });

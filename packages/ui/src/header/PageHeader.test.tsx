@@ -7,7 +7,7 @@ import { colors } from "../tokens/index.ts";
 import { PageHeader } from "./PageHeader.tsx";
 
 /**
- * CMP-10@PoC PageHeader. jsdom has no layout, so the measured widths are set; the styles are read by the browser-like
+ * CMP-10@poc PageHeader. jsdom has no layout, so the measured widths are set; the styles are read by the browser-like
  * cascade of jsdom from the real stylesheet, the colours from the tokens.
  */
 const css = readFileSync(join(process.cwd(), "src/styles/components.css"), "utf8");
@@ -39,8 +39,8 @@ function measured(client: number, scroll: number) {
 
 const titleText = () => screen.getByRole("heading", { level: 1 }).querySelector<HTMLElement>(".ws-truncate")!;
 
-describe("CMP-10@PoC PageHeader", () => {
-  it("CMP-10@PoC AC2: a title wider than the space is cut off with an ellipsis on one line and gets a tooltip with the full title", () => {
+describe("CMP-10@poc PageHeader", () => {
+  it("CMP-10@poc AC2: a title wider than the space is cut off with an ellipsis on one line and gets a tooltip with the full title", () => {
     measured(200, 900);
     render(<PageHeader title={LONG} />);
     const text = titleText();
@@ -53,7 +53,7 @@ describe("CMP-10@PoC PageHeader", () => {
     expect(screen.getByRole("tooltip").textContent).toBe(LONG);
   });
 
-  it("CMP-10@PoC AC2: a title that fits has no tooltip and does not take the focus", () => {
+  it("CMP-10@poc AC2: a title that fits has no tooltip and does not take the focus", () => {
     measured(900, 300);
     render(<PageHeader title="Операції" />);
     const text = titleText();
@@ -63,7 +63,7 @@ describe("CMP-10@PoC PageHeader", () => {
     expect(text.hasAttribute("tabindex")).toBe(false);
   });
 
-  it("CMP-10@PoC AC3: a secondary action beside the primary one is `ink-muted` (566174, light) and has no border until hovered, then `link`", () => {
+  it("CMP-10@poc AC3: a secondary action beside the primary one is `ink-muted` (566174, light) and has no border until hovered, then `link`", () => {
     render(
       <PageHeader
         title="Операції"
@@ -83,7 +83,7 @@ describe("CMP-10@PoC PageHeader", () => {
     expect(token("link")).toBe("1D4E89");
   });
 
-  it("CMP-10@PoC AC4: every secondary control is an icon button with an accessible name and a tooltip, there is no text secondary button and no update time", () => {
+  it("CMP-10@poc AC4: every secondary control is an icon button with an accessible name and a tooltip, there is no text secondary button and no update time", () => {
     render(
       <PageHeader
         title="Операції"

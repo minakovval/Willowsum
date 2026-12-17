@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { budgetReads, type BudgetLoanInterest } from "./services.ts";
 
 /**
- * #853 security review (FIN-01@PoC FR 26, BUD-02@PoC FR 9, FR 10, FR 14): the loans' interest in the budget's actuals —
+ * #853 security review (FIN-01@poc FR 26, BUD-02@poc FR 9, FR 10, FR 14): the loans' interest in the budget's actuals —
  * asked for the caller's space only; the bank's operation on a budget account not counted a second time; nothing before
  * a proportional first period's `since`. Fake ports; synthetic data.
  */
@@ -31,8 +31,8 @@ function reads(loanInterest: BudgetLoanInterest) {
   });
 }
 
-describe("FIN-01@PoC FR 26, BUD-02@PoC FR 9: the loans' interest in the budget's reads", () => {
-  it("FIN-01@PoC FR 26, BUD-02@PoC FR 10, FR 14: from `since` on, only the calculated interest of a loan that is a budget account — not a loan that is off, not the bank's operation (already among the transactions), nothing before `since`", async () => {
+describe("FIN-01@poc FR 26, BUD-02@poc FR 9: the loans' interest in the budget's reads", () => {
+  it("FIN-01@poc FR 26, BUD-02@poc FR 10, FR 14: from `since` on, only the calculated interest of a loan that is a budget account — not a loan that is off, not the bank's operation (already among the transactions), nothing before `since`", async () => {
     const asked: string[] = [];
     const r = reads({
       async spending(householdId) {

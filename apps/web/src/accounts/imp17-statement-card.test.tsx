@@ -16,7 +16,7 @@ import {
 import type { AccountDetail } from "./card.ts";
 
 /**
- * IMP-17@PoC FR 4 and the card part of AC3 — on S-053 «Картка рахунку» the mark «Залишок відрізняється від виписки на N»
+ * IMP-17@poc FR 4 and the card part of AC3 — on S-053 «Картка рахунку» the mark «Залишок відрізняється від виписки на N»
  * with «Оновити залишок», which opens S-055a with the statement's closing balance in the field (canvas
  * PocMoneyAccountMismatch and the «Тексти» board PocMoneyAccountTexts). The server part (`currencies[].statement`) is
  * #876. Synthetic data only; the clock is fixed.
@@ -122,8 +122,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("IMP-17@PoC FR 4 / AC3: the mark on the account card", () => {
-  it("IMP-17@PoC FR 4 / AC3: the balance 650,00 against the statement 640,00 — «Залишок відрізняється від виписки на 10,00 €» with the signed difference and «Оновити залишок»", async () => {
+describe("IMP-17@poc FR 4 / AC3: the mark on the account card", () => {
+  it("IMP-17@poc FR 4 / AC3: the balance 650,00 against the statement 640,00 — «Залишок відрізняється від виписки на 10,00 €» with the signed difference and «Оновити залишок»", async () => {
     renderAt(at, api(ok(detail(DIFFERS))).client);
     const mark = await screen.findByRole("status", {
       name: /^Залишок відрізняється від виписки на 10,00\s€$/,
@@ -134,7 +134,7 @@ describe("IMP-17@PoC FR 4 / AC3: the mark on the account card", () => {
     expect(plain(document.querySelector(".acard-balance .accounts-total")?.textContent)).toBe("650,00 €");
   });
 
-  it("IMP-17@PoC FR 4 / AC3: «Оновити залишок» opens the dialog with 640,00 in the field and the difference −10,00 €", async () => {
+  it("IMP-17@poc FR 4 / AC3: «Оновити залишок» opens the dialog with 640,00 in the field and the difference −10,00 €", async () => {
     renderAt(at, api(ok(detail(DIFFERS))).client);
     const mark = await screen.findByRole("status", { name: /Залишок відрізняється від виписки/ });
     fireEvent.click(within(mark).getByRole("button", { name: "Оновити залишок" }));
@@ -146,7 +146,7 @@ describe("IMP-17@PoC FR 4 / AC3: the mark on the account card", () => {
     expect(plain(dialog.querySelector(".abal-diff b")?.textContent)).toBe("−10,00 €");
   });
 
-  it("IMP-17@PoC FR 4 / AC3: confirming sends 640.00 exactly and the card reads again; Esc returns the focus to the button", async () => {
+  it("IMP-17@poc FR 4 / AC3: confirming sends 640.00 exactly and the card reads again; Esc returns the focus to the button", async () => {
     const fake = api(ok(detail(DIFFERS)));
     renderAt(at, fake.client);
     const mark = await screen.findByRole("status", { name: /Залишок відрізняється від виписки/ });
@@ -169,7 +169,7 @@ describe("IMP-17@PoC FR 4 / AC3: the mark on the account card", () => {
     );
   });
 
-  it("IMP-17@PoC FR 4 / AC3: the value stays editable — another amount is sent as entered, minor units exact", async () => {
+  it("IMP-17@poc FR 4 / AC3: the value stays editable — another amount is sent as entered, minor units exact", async () => {
     const fake = api(ok(detail(DIFFERS)));
     renderAt(at, fake.client);
     const mark = await screen.findByRole("status", { name: /Залишок відрізняється від виписки/ });
@@ -184,7 +184,7 @@ describe("IMP-17@PoC FR 4 / AC3: the mark on the account card", () => {
     expect(posts(fake.sent)[0]!.body).toEqual({ balance: eur("640.01") });
   });
 
-  it("IMP-17@PoC FR 4 / AC3 (no statement balance): no mark when the field is absent or null", async () => {
+  it("IMP-17@poc FR 4 / AC3 (no statement balance): no mark when the field is absent or null", async () => {
     renderAt(at, api(ok(detail())).client);
     await screen.findByRole("heading", { level: 1, name: "Поточний" });
     await waitFor(() => expect(document.querySelector(".acard-balance .accounts-total")).not.toBeNull());
@@ -192,7 +192,7 @@ describe("IMP-17@PoC FR 4 / AC3: the mark on the account card", () => {
     expect(screen.queryByText(/відрізняється від виписки/)).toBeNull();
   });
 
-  it("IMP-17@PoC FR 4 / AC3 (equal): the server sends no statement for equal balances — no mark, and the «…» menu still opens an empty field", async () => {
+  it("IMP-17@poc FR 4 / AC3 (equal): the server sends no statement for equal balances — no mark, and the «…» menu still opens an empty field", async () => {
     renderAt(at, api(ok(detail(null))).client);
     fireEvent.click(await screen.findByRole("button", { name: "Ще дії" }));
     expect(screen.queryByRole("status", { name: /відрізняється від виписки/ })).toBeNull();
@@ -204,7 +204,7 @@ describe("IMP-17@PoC FR 4 / AC3: the mark on the account card", () => {
     expect(dialog.textContent).not.toContain("Підставлено");
   });
 
-  it("IMP-17@PoC FR 4 / AC3 (loading): while the account is read there is a skeleton and no mark", async () => {
+  it("IMP-17@poc FR 4 / AC3 (loading): while the account is read there is a skeleton and no mark", async () => {
     let release: (r: Reply) => void = () => undefined;
     const pending = new Promise<Reply>((resolve) => {
       release = resolve;
@@ -216,13 +216,13 @@ describe("IMP-17@PoC FR 4 / AC3: the mark on the account card", () => {
     expect(await screen.findByRole("status", { name: /відрізняється від виписки/ })).toBeTruthy();
   });
 
-  it("IMP-17@PoC FR 4 / AC3 (refused): the card failing to read shows the error with «Код: …» and no mark; a refused update keeps the dialog, the value and the mark", async () => {
+  it("IMP-17@poc FR 4 / AC3 (refused): the card failing to read shows the error with «Код: …» and no mark; a refused update keeps the dialog, the value and the mark", async () => {
     renderAt(at, api(problem(500, "INTERNAL")).client);
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.queryByRole("status", { name: /відрізняється/ })).toBeNull();
   });
 
-  it("IMP-17@PoC FR 4 / AC3 (refused update): the dialog stays with «Помилка…», «Код: …», 640,00 in the field; the mark remains after Esc", async () => {
+  it("IMP-17@poc FR 4 / AC3 (refused update): the dialog stays with «Помилка…», «Код: …», 640,00 in the field; the mark remains after Esc", async () => {
     const fake = api(ok(detail(DIFFERS)), {
       [`POST /v1/accounts/${ACCOUNT_ID}/balance`]: problem(500, "INTERNAL"),
     });
@@ -241,7 +241,7 @@ describe("IMP-17@PoC FR 4 / AC3: the mark on the account card", () => {
     expect(screen.getByRole("status", { name: /відрізняється від виписки/ })).toBeTruthy();
   });
 
-  it("IMP-17@PoC FR 4 / AC3: a positive difference is shown as «на 10,00 €» (the magnitude) with «+10,00 €» beside it", async () => {
+  it("IMP-17@poc FR 4 / AC3: a positive difference is shown as «на 10,00 €» (the magnitude) with «+10,00 €» beside it", async () => {
     renderAt(
       at,
       api(ok(detail({ balance: eur("660.00"), on: "2026-10-31", difference: eur("10.00") }))).client,
@@ -252,7 +252,7 @@ describe("IMP-17@PoC FR 4 / AC3: the mark on the account card", () => {
     expect(plain(mark.textContent)).toContain("різниця +10,00 €");
   });
 
-  it("IMP-17@PoC FR 4 / AC3: a multi-currency account has a mark per currency, each opening its own currency with its balance", async () => {
+  it("IMP-17@poc FR 4 / AC3: a multi-currency account has a mark per currency, each opening its own currency with its balance", async () => {
     const fake = api(
       ok(
         detail(DIFFERS, {
@@ -292,7 +292,7 @@ describe("IMP-17@PoC FR 4 / AC3: the mark on the account card", () => {
     expect(posts(fake.sent)[0]!.body).toEqual({ balance: { amount: "4250.50", currency: "UAH" } });
   });
 
-  it("IMP-17@PoC FR 4 / AC3: a credit card's statement debt is prefilled as the positive debt the field takes", async () => {
+  it("IMP-17@poc FR 4 / AC3: a credit card's statement debt is prefilled as the positive debt the field takes", async () => {
     const fake = api(
       ok(
         detail(
@@ -326,12 +326,12 @@ describe("IMP-17@PoC FR 4 / AC3: the mark on the account card", () => {
     expect(posts(fake.sent)[0]!.body).toEqual({ balance: eur("600.00") });
   });
 
-  it("IMP-17@PoC FR 4 / AC3 (accessibility): the mark is a status region named by its text, has no close button, the icon is hidden, colour is not the only sign, tokens only", async () => {
+  it("IMP-17@poc FR 4 / AC3 (accessibility): the mark is a status region named by its text, has no close button, the icon is hidden, colour is not the only sign, tokens only", async () => {
     renderAt(at, api(ok(detail(DIFFERS))).client);
     const mark = await screen.findByRole("status", { name: /відрізняється від виписки/ });
     expect(mark.querySelector("svg")?.closest("[aria-hidden='true']")).not.toBeNull();
     expect(within(mark).getAllByRole("button")).toHaveLength(1);
-    const block = css.slice(css.indexOf("IMP-17@PoC FR 4"));
+    const block = css.slice(css.indexOf("IMP-17@poc FR 4"));
     expect(block).toContain(".acard-statement {");
     expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b|(?<![\d])(?!1px)\d+px/);
     // The button is the design system's, so its 44 px target is the system's (CMP-01).

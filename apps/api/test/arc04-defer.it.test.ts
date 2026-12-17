@@ -23,7 +23,7 @@ import { CONSUMER, PRODUCER, light } from "./queue-fixture.ts";
 import { createRealModulesDatabase, migrateRealModules } from "./real-modules.ts";
 
 /**
- * ARC-04@PoC FR 4 / #1158 on a real PostgreSQL: a job that waits for a precondition (JobDeferred) goes back with a fixed
+ * ARC-04@poc FR 4 / #1158 on a real PostgreSQL: a job that waits for a precondition (JobDeferred) goes back with a fixed
  * delay and without using an attempt, so it survives more waits than the 8 attempts; past its time bound the deferral is
  * a failure with the backoff and the attempt; a real failure keeps the backoff.
  */
@@ -100,8 +100,8 @@ afterAll(async () => {
   void telemetry;
 });
 
-describe("ARC-04@PoC FR 4 / #1158: deferral on the PostgreSQL queue", () => {
-  it("ARC-04@PoC FR 4: a deferral waits the fixed delay and gives the attempt back", async () => {
+describe("ARC-04@poc FR 4 / #1158: deferral on the PostgreSQL queue", () => {
+  it("ARC-04@poc FR 4: a deferral waits the fixed delay and gives the attempt back", async () => {
     await enqueue();
     const w = start(async () => {
       throw new JobDeferred();
@@ -114,7 +114,7 @@ describe("ARC-04@PoC FR 4 / #1158: deferral on the PostgreSQL queue", () => {
     expect(row.wait_ms).toBeLessThanOrEqual(DEFER_DELAY_MS);
   });
 
-  it("ARC-04@PoC FR 4: a job deferred more than 8 times is never dead and completes once the precondition holds", async () => {
+  it("ARC-04@poc FR 4: a job deferred more than 8 times is never dead and completes once the precondition holds", async () => {
     await enqueue();
     let runs = 0;
     const w = start(async () => {
@@ -129,7 +129,7 @@ describe("ARC-04@PoC FR 4 / #1158: deferral on the PostgreSQL queue", () => {
     expect(await job()).toMatchObject({ state: "done", attempts: 1 });
   });
 
-  it("ARC-04@PoC FR 4: past the time bound the deferral fails the job with the backoff and the attempt it used", async () => {
+  it("ARC-04@poc FR 4: past the time bound the deferral fails the job with the backoff and the attempt it used", async () => {
     await enqueue();
     await owner.query(
       `UPDATE queue_consumer.jobs SET created_at = now() - interval '31 minutes' WHERE household_id = $1`,
@@ -146,7 +146,7 @@ describe("ARC-04@PoC FR 4 / #1158: deferral on the PostgreSQL queue", () => {
     expect(row.wait_ms).toBeLessThanOrEqual(RETRY_BASE_MS);
   });
 
-  it("ARC-04@PoC FR 4: past the time bound, after the 8th attempt the job is dead as any failed job", async () => {
+  it("ARC-04@poc FR 4: past the time bound, after the 8th attempt the job is dead as any failed job", async () => {
     await enqueue();
     await owner.query(
       `UPDATE queue_consumer.jobs SET created_at = now() - interval '31 minutes', attempts = $2
@@ -161,7 +161,7 @@ describe("ARC-04@PoC FR 4 / #1158: deferral on the PostgreSQL queue", () => {
     expect(await job()).toMatchObject({ state: "dead", attempts: MAX_ATTEMPTS });
   });
 
-  it("ARC-04@PoC FR 4: a real failure still uses the backoff and the attempt", async () => {
+  it("ARC-04@poc FR 4: a real failure still uses the backoff and the attempt", async () => {
     await enqueue();
     const w = start(async () => {
       throw new Error("boom");

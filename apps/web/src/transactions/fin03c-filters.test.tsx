@@ -18,7 +18,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { filteredTransactionsPath } from "./filters.ts";
 
 /**
- * FIN-03@PoC AC21, FR 34; DAT-01@PoC FR 7; CMP-32@PoC — the filters of S-046 «Транзакції» (canvas
+ * FIN-03@poc AC21, FR 34; DAT-01@poc FR 7; CMP-32@poc — the filters of S-046 «Транзакції» (canvas
  * PocMoneyTxFilters, PocMoneyTxNoResults; «Тексти» PocMoneyTxTexts). The fake API filters by the `filter` values of
  * the query as the server's whitelist does (joined by AND). Synthetic data only.
  */
@@ -248,7 +248,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("S-046 «Транзакції»: the filters built so far — not yet «Категорії», «Стан: можливий дубль» or several states, so the requirement items they belong to are not claimed", () => {
-  it("FIN-03@PoC AC21: «Рахунки: Поточний» and «Тип: списання», then «Застосувати» — the panel closes, the list shows only such transactions and the pagination row shows their number", async () => {
+  it("FIN-03@poc AC21: «Рахунки: Поточний» and «Тип: списання», then «Застосувати» — the panel closes, the list shows only such transactions and the pagination row shows their number", async () => {
     const { lastFilters } = open();
     await loaded();
     expect(range()).toBe("1–25 з 30");
@@ -270,7 +270,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     expect(plain(within(toolbar()).getByRole("status").textContent)).toBe("Знайдено 10 транзакцій");
   });
 
-  it("GRID-02@PoC FR 8: the filters are one button «Фільтри · N» in the toolbar with the panel aligned to that button and a quiet row of chips of the active filters beside it", async () => {
+  it("GRID-02@poc FR 8: the filters are one button «Фільтри · N» in the toolbar with the panel aligned to that button and a quiet row of chips of the active filters beside it", async () => {
     open();
     await loaded();
     expect(within(toolbar()).getAllByRole("button", { name: /^Фільтри/ })).toHaveLength(1);
@@ -280,7 +280,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     apply();
     await waitFor(() => expect(filtersButton().textContent).toBe("Фільтри · 2"));
     const bar = filtersButton().closest(".ws-filter-bar")!;
-    // The button is first in its anchor; the chips are a list in the row of their own under the toolbar (CMP-32@PoC AC4, П-5).
+    // The button is first in its anchor; the chips are a list in the row of their own under the toolbar (CMP-32@poc AC4, П-5).
     const anchor = filtersButton().parentElement!;
     expect(anchor.classList.contains("ws-filter-anchor")).toBe(true);
     expect(anchor.firstElementChild).toBe(filtersButton());
@@ -308,7 +308,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     );
   });
 
-  it("filter panel: one button «Фільтри» opens the panel under it with rows «підпис — випадний список» Період, Рахунки, Категорії, Тип, Сума, Стан, Теги, Мерчант; unset ones say «Будь-який» or «Усі» in grey; no «Умова» (FLW-19@PoC FR 1)", async () => {
+  it("filter panel: one button «Фільтри» opens the panel under it with rows «підпис — випадний список» Період, Рахунки, Категорії, Тип, Сума, Стан, Теги, Мерчант; unset ones say «Будь-який» or «Усі» in grey; no «Умова» (FLW-19@poc FR 1)", async () => {
     open();
     await loaded();
     const button = filtersButton();
@@ -346,7 +346,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     ).toEqual(["Скинути все", "Застосувати"]);
   });
 
-  it("CMP-32@PoC AC4: with «Рахунки: Поточний, Ощадний» and «Тип: списання» the button says «Фільтри · 2», the chips stand beside it with «×», the open panel shows «Поточний ··4417, Ощадний ··1180» and the unset rows in grey; «×» removes one filter", async () => {
+  it("CMP-32@poc AC4: with «Рахунки: Поточний, Ощадний» and «Тип: списання» the button says «Фільтри · 2», the chips stand beside it with «×», the open panel shows «Поточний ··4417, Ощадний ··1180» and the unset rows in grey; «×» removes one filter", async () => {
     const { lastFilters } = open();
     await loaded();
     fireEvent.click(filtersButton());
@@ -443,7 +443,7 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
     expect(filtersButton().textContent).toBe("Фільтри");
   });
 
-  it("FIN-03@PoC «Стани інтерфейсу», DAT-01@PoC «Стани інтерфейсу», GRID-02@PoC EC2, CMP-23@PoC AC2: filters that match nothing show «Нічого не знайдено», not the empty state of a space without transactions; the chips stay, and DS-03@PoC AC6: no action button", async () => {
+  it("FIN-03@poc «Стани інтерфейсу», DAT-01@poc «Стани інтерфейсу», GRID-02@poc EC2, CMP-23@poc AC2: filters that match nothing show «Нічого не знайдено», not the empty state of a space without transactions; the chips stay, and DS-03@poc AC6: no action button", async () => {
     const { lastFilters } = open();
     await loaded();
     fireEvent.click(filtersButton());
@@ -461,8 +461,8 @@ describe("S-046 «Транзакції»: the filters built so far — not yet �
   });
 });
 
-describe("FIN-03@PoC FR 34, DAT-01@PoC FR 7: filters from a link and back", () => {
-  it("FIN-03@PoC FR 34, GRID-02@PoC AC10: «Усі N транзакцій рахунку» opens this page with the active filter «Рахунок: <назва>» as a chip with «×»; the link's query is dropped from the address", async () => {
+describe("FIN-03@poc FR 34, DAT-01@poc FR 7: filters from a link and back", () => {
+  it("FIN-03@poc FR 34, GRID-02@poc AC10: «Усі N транзакцій рахунку» opens this page with the active filter «Рахунок: <назва>» as a chip with «×»; the link's query is dropped from the address", async () => {
     expect(filteredTransactionsPath({ account: ACC })).toBe(`/money/transactions?account=${ACC}`);
     const { lists, lastFilters } = open(`#${filteredTransactionsPath({ account: ACC })}`);
     await waitFor(() => expect(lastFilters()).toEqual([`accountId.eq:${ACC}`]));
@@ -476,14 +476,14 @@ describe("FIN-03@PoC FR 34, DAT-01@PoC FR 7: filters from a link and back", () =
     await waitFor(() => expect(lastFilters()).toEqual([]));
   });
 
-  it("FIN-03@PoC FR 34: «Схожі транзакції» opens this page with «Мерчант: <назва>»", async () => {
+  it("FIN-03@poc FR 34: «Схожі транзакції» opens this page with «Мерчант: <назва>»", async () => {
     const { lastFilters } = open(`#${filteredTransactionsPath({ merchant: "Сільпо" })}`);
     await waitFor(() => expect(lastFilters()).toEqual(["counterparty.has:Сільпо"]));
     await waitFor(() => expect(chips()).toEqual(["Мерчант: Сільпо"]));
     await waitFor(() => expect(range()).toBe("1–6 з 6"));
   });
 
-  it("BUD-01@PoC AC20, FIN-03@PoC FR 22: «Показати транзакції» of the delete dialog opens this page with «Категорія: Кава»; the list asks for `category.eq`, the chip's «×» takes it away", async () => {
+  it("BUD-01@poc AC20, FIN-03@poc FR 22: «Показати транзакції» of the delete dialog opens this page with «Категорія: Кава»; the list asks for `category.eq`, the chip's «×» takes it away", async () => {
     expect(filteredTransactionsPath({ category: CAT })).toBe(`/money/transactions?category=${CAT}`);
     const { lastFilters } = open(`#${filteredTransactionsPath({ category: CAT })}`);
     await waitFor(() => expect(lastFilters()).toEqual([`category.eq:${CAT}`]));
@@ -494,7 +494,7 @@ describe("FIN-03@PoC FR 34, DAT-01@PoC FR 7: filters from a link and back", () =
     await waitFor(() => expect(lastFilters()).toEqual([]));
   });
 
-  it("FIN-03@PoC FR 22: a category with more than 20 000 transactions (422 LIMIT_REACHED) says so instead of the connection error, with no retry button", async () => {
+  it("FIN-03@poc FR 22: a category with more than 20 000 transactions (422 LIMIT_REACHED) says so instead of the connection error, with no retry button", async () => {
     open(`#${filteredTransactionsPath({ category: CAT })}`, (call, url) =>
       url.searchParams.getAll("filter").some((f) => f.startsWith("category.eq:"))
         ? problem(422, "LIMIT_REACHED")
@@ -507,7 +507,7 @@ describe("FIN-03@PoC FR 34, DAT-01@PoC FR 7: filters from a link and back", () =
     expect(within(screen.getByRole("alert")).queryByRole("button")).toBeNull();
   });
 
-  it("FIN-03@PoC FR 22: «Категорії» of the panel chooses categories by name", async () => {
+  it("FIN-03@poc FR 22: «Категорії» of the panel chooses categories by name", async () => {
     const { lastFilters } = open();
     await loaded();
     fireEvent.click(filtersButton());
@@ -518,7 +518,7 @@ describe("FIN-03@PoC FR 34, DAT-01@PoC FR 7: filters from a link and back", () =
     expect(chips()).toEqual(["Категорія: Кава"]);
   });
 
-  it("DAT-01@PoC AC1, FR 7: the user opens a record from a filtered list and comes back — the filters come back with their chips", async () => {
+  it("DAT-01@poc AC1, FR 7: the user opens a record from a filtered list and comes back — the filters come back with their chips", async () => {
     const { lastFilters } = open();
     await loaded();
     fireEvent.click(filtersButton());
@@ -534,7 +534,7 @@ describe("FIN-03@PoC FR 34, DAT-01@PoC FR 7: filters from a link and back", () =
     expect(chips()).toEqual(["Рахунок: Кредитна ··9021"]);
   });
 
-  it("ACC-04@PoC FR 2, DAT-01@PoC FR 7: the filters applied before the session ended are not kept for the next sign-in in the same tab", async () => {
+  it("ACC-04@poc FR 2, DAT-01@poc FR 7: the filters applied before the session ended are not kept for the next sign-in in the same tab", async () => {
     const first = open();
     await loaded();
     fireEvent.click(filtersButton());
@@ -551,7 +551,7 @@ describe("FIN-03@PoC FR 34, DAT-01@PoC FR 7: filters from a link and back", () =
     expect(chips()).toEqual([]);
   });
 
-  it("DAT-01@PoC FR 7: a stored view with filters of the wrong shape is not used — the list opens without filters", async () => {
+  it("DAT-01@poc FR 7: a stored view with filters of the wrong shape is not used — the list opens without filters", async () => {
     for (const filters of [
       { accounts: ["not-an-id"] },
       { amountFrom: "-5" },

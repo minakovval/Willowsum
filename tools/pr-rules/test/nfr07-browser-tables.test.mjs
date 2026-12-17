@@ -1,4 +1,4 @@
-// NFR-07@PoC FR 1 (#161, owner decision 2026-11-17): the daily check of main, not a PR's CI, says when the web
+// NFR-07@poc FR 1 (#161, owner decision 2026-11-17): the daily check of main, not a PR's CI, says when the web
 // app's browser release tables are stale. Every case fixes its date.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -25,13 +25,13 @@ const input = (browserTables, now) => ({
   ...(browserTables === undefined ? {} : { browserTables }),
 });
 
-test('NFR-07@PoC FR 1: a table whose newest release is within its limit is not reported', () => {
+test('NFR-07@poc FR 1: a table whose newest release is within its limit is not reported', () => {
   // Chromium 158 came out on 2026-11-04: day 42 is 2026-12-16. Safari 27.2 on 2026-10-26: day 84 is 2027-01-18.
   assert.deepEqual(browserTableFindings(data(), '2026-11-17T05:41:00Z'), []);
   assert.deepEqual(browserTableFindings(data(), '2026-12-16T23:59:59Z'), []);
 });
 
-test('NFR-07@PoC FR 1: the day after the limit the table is reported, each table by its own limit', () => {
+test('NFR-07@poc FR 1: the day after the limit the table is reported, each table by its own limit', () => {
   const chromium = browserTableFindings(data(), '2026-12-17T00:00:00Z');
   assert.equal(chromium.length, 1);
   assert.equal(chromium[0].severity, 'stale');
@@ -48,7 +48,7 @@ test('NFR-07@PoC FR 1: the day after the limit the table is reported, each table
   assert.match(both[1].message, /\(27\.2, 2026-10-26\) вийшов 85 дн\. тому, більше за 84/);
 });
 
-test('NFR-07@PoC FR 1: data that cannot be judged is reported, never passed (fail closed)', () => {
+test('NFR-07@poc FR 1: data that cannot be judged is reported, never passed (fail closed)', () => {
   const now = '2026-11-17T05:41:00Z';
   const one = (d) => browserTableFindings(d, now);
   assert.match(one({ error: 'ENOENT' })[0].message, /не вдалося прочитати .*ENOENT/);
@@ -62,13 +62,13 @@ test('NFR-07@PoC FR 1: data that cannot be judged is reported, never passed (fai
   assert.equal(browserTableFindings(data(), 'not a date').length, 2, 'an unreadable clock reports every table');
 });
 
-test('NFR-07@PoC FR 1: the daily check alerts on a stale table and names the requirement', () => {
+test('NFR-07@poc FR 1: the daily check alerts on a stale table and names the requirement', () => {
   const fresh = evaluate(input(data(), '2026-11-17T05:41:00Z'));
   assert.equal(needsAlert(fresh), false);
   const stale = evaluate(input(data(), '2026-12-17T05:41:00Z'));
   assert.equal(stale.summary.stale, 1);
   assert.equal(needsAlert(stale), true);
-  assert.match(render(stale), /### Перевірити\n\n- \*\*таблиця випусків chromium\*\* \(NFR-07@PoC FR 1\): /);
+  assert.match(render(stale), /### Перевірити\n\n- \*\*таблиця випусків chromium\*\* \(NFR-07@poc FR 1\): /);
   // A replayed input without the tables (a fixture) is not judged by today's files.
   assert.equal(needsAlert(evaluate(input(undefined, '2027-06-01T05:41:00Z'))), false);
   // Other findings keep their requirement.
@@ -76,7 +76,7 @@ test('NFR-07@PoC FR 1: the daily check alerts on a stale table and names the req
   assert.match(render(gap), /\(CICD-01 FR 3\)/);
 });
 
-test('NFR-07@PoC FR 1: the tables are read from the web app; a missing file is a finding', () => {
+test('NFR-07@poc FR 1: the tables are read from the web app; a missing file is a finding', () => {
   const real = readBrowserTables(ROOT);
   assert.deepEqual(Object.keys(real.releases).sort(), ['chromium', 'safari']);
   assert.deepEqual(Object.keys(real.staleAfterDays).sort(), ['chromium', 'safari']);
@@ -94,7 +94,7 @@ test('NFR-07@PoC FR 1: the tables are read from the web app; a missing file is a
   }
 });
 
-test('NFR-07@PoC FR 1: the daily command reads the tables in a live run only', () => {
+test('NFR-07@poc FR 1: the daily command reads the tables in a live run only', () => {
   const index = fs.readFileSync(path.join(ROOT, 'tools/pr-rules/index.mjs'), 'utf8');
   const live = index.indexOf('input = await fetchDailyInput(');
   const read = index.indexOf('input.browserTables = readBrowserTables(ROOT);');

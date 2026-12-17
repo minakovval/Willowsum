@@ -54,7 +54,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * FIN-01@PoC FR 26 follow-ups of #849: the interest calculated on a loan's payments (module cashflow, read time) is the
+ * FIN-01@poc FR 26 follow-ups of #849: the interest calculated on a loan's payments (module cashflow, read time) is the
  * same everywhere the debt or the spending is used — «Борги» (BUD-19, module debt-payoff), closing the loan (FIN-12 FR 7)
  * and «Оновити залишок» (FIN-12 FR 14), and the budget's actuals of «Відсотки за кредитами» (BUD-02 FR 9, BUD-03 FR 2,
  * FR 10; lead decision 2026-11-30) — through the real API on a real PostgreSQL. Every name and amount is synthetic; the
@@ -420,14 +420,14 @@ async function debtsBalance(space: Space, credit: string): Promise<string | null
   return cents(d?.balance);
 }
 
-describe("FIN-01@PoC FR 26, BUD-19@PoC FR 1: «Борги» shows the loan's debt with the calculated interest", () => {
-  it("FIN-01@PoC FR 26, BUD-19@PoC FR 1: the loan's balance in «Борги» is 11 410,00 € — as in «Рахунки», the journal's 11 350,00 € plus 60,00 € of interest", async () => {
+describe("FIN-01@poc FR 26, BUD-19@poc FR 1: «Борги» shows the loan's debt with the calculated interest", () => {
+  it("FIN-01@poc FR 26, BUD-19@poc FR 1: the loan's balance in «Борги» is 11 410,00 € — as in «Рахунки», the journal's 11 350,00 € plus 60,00 € of interest", async () => {
     const space = await newSpace();
     const { credit } = await paidLoan(space);
     expect(await debtsBalance(space, credit)).toBe("1141000");
   });
 
-  it("FIN-01@PoC FR 26, BUD-19@PoC FR 7: «Погашено N %» counts from the debt with the interest — a debt that grew by unpaid interest (FIN-01@PoC AC 20) is 0 % paid", async () => {
+  it("FIN-01@poc FR 26, BUD-19@poc FR 7: «Погашено N %» counts from the debt with the interest — a debt that grew by unpaid interest (FIN-01@poc AC 20) is 0 % paid", async () => {
     const space = await newSpace();
     const credit = await loan(space, "12000.00", "6");
     await tx(space, credit, "40.00", "2026-11-05", null);
@@ -441,8 +441,8 @@ describe("FIN-01@PoC FR 26, BUD-19@PoC FR 1: «Борги» shows the loan's deb
   });
 });
 
-describe("FIN-01@PoC FR 26, FIN-12@PoC FR 14: «Оновити залишок» on a loan uses the debt with the calculated interest", () => {
-  it("FIN-01@PoC FR 26, FIN-12@PoC AC16: the debt shown, 11 410,00 €, entered again — no transaction, the debt stays 11 410,00 €", async () => {
+describe("FIN-01@poc FR 26, FIN-12@poc FR 14: «Оновити залишок» on a loan uses the debt with the calculated interest", () => {
+  it("FIN-01@poc FR 26, FIN-12@poc AC16: the debt shown, 11 410,00 €, entered again — no transaction, the debt stays 11 410,00 €", async () => {
     const space = await newSpace();
     const { credit } = await paidLoan(space);
     const res = await post(space, `/v1/accounts/${credit}/balance`, { balance: eur("11410.00") });
@@ -453,7 +453,7 @@ describe("FIN-01@PoC FR 26, FIN-12@PoC FR 14: «Оновити залишок» 
     expect(await debt(space, credit)).toEqual(debtIs("1141000"));
   });
 
-  it("FIN-01@PoC FR 26, FIN-12@PoC FR 14: 11 400,00 € entered — the debt is 11 400,00 € (the interest neither lost nor counted twice), and the next month's interest is on it: 57,00 €", async () => {
+  it("FIN-01@poc FR 26, FIN-12@poc FR 14: 11 400,00 € entered — the debt is 11 400,00 € (the interest neither lost nor counted twice), and the next month's interest is on it: 57,00 €", async () => {
     const space = await newSpace();
     const { current, credit } = await paidLoan(space, "2026-10-05");
     expect(await debtsBalance(space, credit)).toBe("1141000");
@@ -479,8 +479,8 @@ describe("FIN-01@PoC FR 26, FIN-12@PoC FR 14: «Оновити залишок» 
   });
 });
 
-describe("FIN-01@PoC FR 26, FIN-12@PoC FR 7: closing a loan uses the debt with the calculated interest", () => {
-  it("FIN-01@PoC FR 26, FIN-12@PoC AC4: the closing dialog shows 11 410,00 €; «Списати коригуванням» closes the loan at zero with nothing left in the journal", async () => {
+describe("FIN-01@poc FR 26, FIN-12@poc FR 7: closing a loan uses the debt with the calculated interest", () => {
+  it("FIN-01@poc FR 26, FIN-12@poc AC4: the closing dialog shows 11 410,00 €; «Списати коригуванням» closes the loan at zero with nothing left in the journal", async () => {
     const space = await newSpace();
     const { credit } = await paidLoan(space);
     const preview = await call(space, "GET", `/v1/accounts/${credit}/closing?closedOn=${TODAY}`);
@@ -499,7 +499,7 @@ describe("FIN-01@PoC FR 26, FIN-12@PoC FR 7: closing a loan uses the debt with t
     expect(cents(view.json().currencies[0].balance)).toBe("0");
   });
 
-  it("FIN-01@PoC FR 26, FIN-12@PoC AC4: «Перенести на інший рахунок» pays the whole 11 410,00 € from the current account and closes the loan at zero", async () => {
+  it("FIN-01@poc FR 26, FIN-12@poc AC4: «Перенести на інший рахунок» pays the whole 11 410,00 € from the current account and closes the loan at zero", async () => {
     const space = await newSpace();
     const { current, credit } = await paidLoan(space);
     const closed = await call(space, "POST", `/v1/accounts/${credit}/close`, {
@@ -516,7 +516,7 @@ describe("FIN-01@PoC FR 26, FIN-12@PoC FR 7: closing a loan uses the debt with t
     expect(cents(cur.json().currencies[0].balance)).toBe("3794000");
   });
 
-  it("FIN-01@PoC FR 26, FIN-12@PoC FR 7: a loan whose debt with the interest is zero (journal −60,00 €, interest 60,00 €) closes without a choice and nothing is left in the journal", async () => {
+  it("FIN-01@poc FR 26, FIN-12@poc FR 7: a loan whose debt with the interest is zero (journal −60,00 €, interest 60,00 €) closes without a choice and nothing is left in the journal", async () => {
     const space = await newSpace();
     const credit = await loan(space, "12000.00", "6");
     // The month's first payment, 12 060,00: 60,00 of interest and 12 000,00 of the debt.
@@ -533,12 +533,12 @@ describe("FIN-01@PoC FR 26, FIN-12@PoC FR 7: closing a loan uses the debt with t
   });
 });
 
-describe("FIN-01@PoC FR 26, BUD-02@PoC FR 9, BUD-03@PoC FR 10: the calculated interest is the budget's spending in «Відсотки за кредитами»", () => {
+describe("FIN-01@poc FR 26, BUD-02@poc FR 9, BUD-03@poc FR 10: the calculated interest is the budget's spending in «Відсотки за кредитами»", () => {
   async function createBudget(space: Space) {
     const res = await call(space, "POST", "/v1/budget", { firstPeriod: "2026-11" });
     expect(res.statusCode, res.body).toBe(201);
   }
-  /** BUD-02@PoC FR 10: the loan's interest counts only while the loan is on in «Рахунки бюджету». */
+  /** BUD-02@poc FR 10: the loan's interest counts only while the loan is on in «Рахунки бюджету». */
   async function budgetOn(space: Space, credit: string) {
     const on = await call(space, "PUT", `/v1/budget/accounts/${credit}`, { included: true });
     expect(on.statusCode, on.body).toBe(200);
@@ -549,7 +549,7 @@ describe("FIN-01@PoC FR 26, BUD-02@PoC FR 9, BUD-03@PoC FR 10: the calculated in
     return res.json().outsidePlan as { categories: { categoryId: string; spent: { amount: string } }[] };
   }
 
-  it("FIN-01@PoC FR 26, BUD-02@PoC FR 9: the confirmed 650,00 € transfer to the loan — 60,00 € spent in «Відсотки за кредитами», as in «Грошовий потік»; the transfer itself is not spending", async () => {
+  it("FIN-01@poc FR 26, BUD-02@poc FR 9: the confirmed 650,00 € transfer to the loan — 60,00 € spent in «Відсотки за кредитами», as in «Грошовий потік»; the transfer itself is not spending", async () => {
     const space = await newSpace();
     await createBudget(space);
     const { credit } = await paidLoan(space);
@@ -561,7 +561,7 @@ describe("FIN-01@PoC FR 26, BUD-02@PoC FR 9, BUD-03@PoC FR 10: the calculated in
     expect((await monthCents(space, "2026-11")).expenses).toBe("6000");
   });
 
-  it("FIN-01@PoC FR 26, BUD-03@PoC FR 10: «Можна витратити» counts the 60,00 € of interest in «витрачено»", async () => {
+  it("FIN-01@poc FR 26, BUD-03@poc FR 10: «Можна витратити» counts the 60,00 € of interest in «витрачено»", async () => {
     const space = await newSpace();
     await createBudget(space);
     const { credit } = await paidLoan(space);
@@ -571,7 +571,7 @@ describe("FIN-01@PoC FR 26, BUD-02@PoC FR 9, BUD-03@PoC FR 10: the calculated in
     expect(cents(res.json().figures.spent.total)).toBe("6000");
   });
 
-  it("FIN-01@PoC FR 26, BUD-02@PoC FR 10: the loan's interest (calculated and the bank's 58,00 €) counts only while the loan is on in «Рахунки бюджету»; on, the bank's interest is counted once", async () => {
+  it("FIN-01@poc FR 26, BUD-02@poc FR 10: the loan's interest (calculated and the bank's 58,00 €) counts only while the loan is on in «Рахунки бюджету»; on, the bank's interest is counted once", async () => {
     const space = await newSpace();
     await createBudget(space);
     const { credit } = await paidLoan(space);
@@ -588,7 +588,7 @@ describe("FIN-01@PoC FR 26, BUD-02@PoC FR 9, BUD-03@PoC FR 10: the calculated in
     expect(await spent()).toEqual([[interest, "5800"]]);
   });
 
-  it("FIN-01@PoC FR 26, BUD-02@PoC FR 9: another space's loan interest is not in this space's budget", async () => {
+  it("FIN-01@poc FR 26, BUD-02@poc FR 9: another space's loan interest is not in this space's budget", async () => {
     const space = await newSpace();
     const other = await newSpace();
     await createBudget(space);
@@ -600,8 +600,8 @@ describe("FIN-01@PoC FR 26, BUD-02@PoC FR 9, BUD-03@PoC FR 10: the calculated in
   });
 });
 
-describe("#853 security review — FIN-01@PoC FR 26, FIN-12@PoC FR 14: «Оновити залишок» to the journal's debt with an adjustment in effect", () => {
-  it("FIN-01@PoC FR 26, FIN-12@PoC FR 14: the adjustment is re-dated to today with the same amount — the debt becomes the value entered, 10 750,00 €, not 10 807,00 €", async () => {
+describe("#853 security review — FIN-01@poc FR 26, FIN-12@poc FR 14: «Оновити залишок» to the journal's debt with an adjustment in effect", () => {
+  it("FIN-01@poc FR 26, FIN-12@poc FR 14: the adjustment is re-dated to today with the same amount — the debt becomes the value entered, 10 750,00 €, not 10 807,00 €", async () => {
     const space = await newSpace();
     const { current, credit } = await paidLoan(space, "2026-10-05");
     today = "2026-10-20";
@@ -622,14 +622,14 @@ describe("#853 security review — FIN-01@PoC FR 26, FIN-12@PoC FR 14: «Оно�
   });
 });
 
-describe("#588 item 3, BUD-03@PoC FR 5: a repaid loan adds no monthly payment; the last one is the debt left", () => {
+describe("#588 item 3, BUD-03@poc FR 5: a repaid loan adds no monthly payment; the last one is the debt left", () => {
   const minimums = async (space: Space, period: string) =>
     (await obligations.month(space.householdId, period, "EUR", undefined, today))!.debtMinimums.map((d) => [
       d.amount.toDecimalString(),
       d.paid,
     ]);
 
-  it("BUD-03@PoC FR 5: a loan repaid in October with its interest (debt 0,00 €) adds no 800,00 € in November or December", async () => {
+  it("BUD-03@poc FR 5: a loan repaid in October with its interest (debt 0,00 €) adds no 800,00 € in November or December", async () => {
     const space = await newSpace();
     const credit = await loan(space, "12000.00", "6");
     // October's first payment: 60,00 of interest and the whole 12 000,00 of the debt.
@@ -641,14 +641,14 @@ describe("#588 item 3, BUD-03@PoC FR 5: a repaid loan adds no monthly payment; t
     expect(await minimums(space, "2026-10")).toEqual([["800", true]]);
   });
 
-  it("BUD-03@PoC FR 5: before the repayment the loan still owes its 800,00 € every month", async () => {
+  it("BUD-03@poc FR 5: before the repayment the loan still owes its 800,00 € every month", async () => {
     const space = await newSpace();
     await loan(space, "12000.00", "6");
     expect(await minimums(space, "2026-11")).toEqual([["800", false]]);
     expect(await minimums(space, "2026-12")).toEqual([["800", false]]);
   });
 
-  it("BUD-03@PoC FR 5: the journal at 0,00 € with 60,00 € of interest still owed — December's payment is 60,00 €, not none (FIN-01@PoC FR 26)", async () => {
+  it("BUD-03@poc FR 5: the journal at 0,00 € with 60,00 € of interest still owed — December's payment is 60,00 €, not none (FIN-01@poc FR 26)", async () => {
     const space = await newSpace();
     const credit = await loan(space, "12000.00", "6");
     // November's first payment, 12 000,00: 60,00 of it is interest, so 60,00 of the debt is left.
@@ -659,7 +659,7 @@ describe("#588 item 3, BUD-03@PoC FR 5: a repaid loan adds no monthly payment; t
     expect(await minimums(space, "2026-12")).toEqual([["60", false]]);
   });
 
-  it("BUD-03@PoC FR 5: a debt of 300,00 € left — the next payment is 300,00 €, not 800,00 €", async () => {
+  it("BUD-03@poc FR 5: a debt of 300,00 € left — the next payment is 300,00 €, not 800,00 €", async () => {
     const space = await newSpace();
     const credit = await loan(space, "12000.00", "6");
     await tx(space, credit, "11760.00", "2026-11-05", null);
@@ -667,7 +667,7 @@ describe("#588 item 3, BUD-03@PoC FR 5: a repaid loan adds no monthly payment; t
     expect(await minimums(space, "2026-12")).toEqual([["300", false]]);
   });
 
-  it("BUD-03@PoC AC8: the debt is read in the space asked for only — another space's repaid loan neither drops nor adds a payment", async () => {
+  it("BUD-03@poc AC8: the debt is read in the space asked for only — another space's repaid loan neither drops nor adds a payment", async () => {
     const repaid = await newSpace();
     const owing = await newSpace();
     const done = await loan(repaid, "12000.00", "6");
@@ -678,13 +678,13 @@ describe("#588 item 3, BUD-03@PoC FR 5: a repaid loan adds no monthly payment; t
   });
 });
 
-describe("#1107, BUD-08@PoC FR 7, FR 12: the budget's «Відсотки за кредитами» equals «Грошовий потік» for the same month", () => {
-  it("BUD-08@PoC FR 12: a loan paid from a savings account outside the budget and a loan closed later — 120,00 EUR in both", async () => {
+describe("#1107, BUD-08@poc FR 7, FR 12: the budget's «Відсотки за кредитами» equals «Грошовий потік» for the same month", () => {
+  it("BUD-08@poc FR 12: a loan paid from a savings account outside the budget and a loan closed later — 120,00 EUR in both", async () => {
     const space = await newSpace();
     const res = await call(space, "POST", "/v1/budget", { firstPeriod: "2026-11" });
     expect(res.statusCode, res.body).toBe(201);
     const current = await account(space);
-    // «savings» is not a budget account by default (BUD-02@PoC FR 10).
+    // «savings» is not a budget account by default (BUD-02@poc FR 10).
     const savings = await account(space, "savings");
     const fromSavings = await loan(space, "12000.00", "6");
     const closedLater = await loan(space, "24000.00", "6");

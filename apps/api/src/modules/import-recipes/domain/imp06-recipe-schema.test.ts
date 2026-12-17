@@ -7,15 +7,15 @@ const errorsOf = (input: unknown) => {
   return result.ok ? [] : result.errors;
 };
 
-describe("IMP-06@PoC: the recipe's schema", () => {
-  it("IMP-06@PoC FR 1: a recipe is data with a schema version; every group of rules is accepted", () => {
+describe("IMP-06@poc: the recipe's schema", () => {
+  it("IMP-06@poc FR 1: a recipe is data with a schema version; every group of rules is accepted", () => {
     expect(RECIPE_SCHEMA_VERSION).toBe(1);
     const result = checkRecipe(FULL_RECIPE);
     expect(result).toEqual({ ok: true, recipe: FULL_RECIPE });
     expect(checkRecipe({ schemaVersion: 1 })).toEqual({ ok: true, recipe: { schemaVersion: 1 } });
   });
 
-  it("IMP-06@PoC FR 1: each mode of sign, currency and account binding is accepted with what it needs", () => {
+  it("IMP-06@poc FR 1: each mode of sign, currency and account binding is accepted with what it needs", () => {
     const valid: unknown[] = [
       { schemaVersion: 1, sign: { mode: "auto" } },
       { schemaVersion: 1, sign: { mode: "as-printed" } },
@@ -33,7 +33,7 @@ describe("IMP-06@PoC: the recipe's schema", () => {
     for (const recipe of valid) expect(errorsOf(recipe), JSON.stringify(recipe)).toEqual([]);
   });
 
-  it("IMP-06@PoC AC2: a field the schema does not have is refused with «unknown field» and the field's path", () => {
+  it("IMP-06@poc AC2: a field the schema does not have is refused with «unknown field» and the field's path", () => {
     expect(errorsOf({ ...FULL_RECIPE, colour: "red" })).toEqual([{ code: "UNKNOWN_FIELD", path: "colour" }]);
     const columns = FULL_RECIPE.columns.map((c, i) => (i === 3 ? { ...c, width: 10 } : c));
     expect(errorsOf({ ...FULL_RECIPE, columns })).toEqual([
@@ -41,7 +41,7 @@ describe("IMP-06@PoC: the recipe's schema", () => {
     ]);
   });
 
-  it("IMP-06@PoC FR 14: an error has a code and the field's path, e.g. «columns[3].role»", () => {
+  it("IMP-06@poc FR 14: an error has a code and the field's path, e.g. «columns[3].role»", () => {
     const columns = FULL_RECIPE.columns.map((c, i) => (i === 3 ? { ...c, role: "colour" } : c));
     expect(errorsOf({ ...FULL_RECIPE, columns })).toEqual([
       { code: "INVALID_VALUE", path: "columns[3].role" },
@@ -59,7 +59,7 @@ describe("IMP-06@PoC: the recipe's schema", () => {
     ]);
   });
 
-  it("IMP-06@PoC FR 14: a rule without what its mode needs is incomplete", () => {
+  it("IMP-06@poc FR 14: a rule without what its mode needs is incomplete", () => {
     expect(errorsOf({ schemaVersion: 1, sign: { mode: "indicator", column: 2 } })).toEqual([
       { code: "INCOMPLETE_RULE", path: "sign.outValues" },
       { code: "INCOMPLETE_RULE", path: "sign.inValues" },
@@ -75,7 +75,7 @@ describe("IMP-06@PoC: the recipe's schema", () => {
     ]);
   });
 
-  it("IMP-06@PoC FR 14: two rules for one column are refused", () => {
+  it("IMP-06@poc FR 14: two rules for one column are refused", () => {
     const columns = [
       { column: 4, role: "amount" },
       { column: 4, role: "balance" },
@@ -85,7 +85,7 @@ describe("IMP-06@PoC: the recipe's schema", () => {
     ]);
   });
 
-  it("IMP-06@PoC AC4: a recipe of 40 KB is refused with «recipe too large»", () => {
+  it("IMP-06@poc AC4: a recipe of 40 KB is refused with «recipe too large»", () => {
     expect(RECIPE_LIMITS.bytes).toBe(32 * 1024);
     const big = {
       schemaVersion: 1,
@@ -98,7 +98,7 @@ describe("IMP-06@PoC: the recipe's schema", () => {
     expect(errorsOf(cyrillic)[0]).toEqual({ code: "RECIPE_TOO_LARGE", path: "" });
   });
 
-  it("IMP-06@PoC FR 2: at most 64 column rules", () => {
+  it("IMP-06@poc FR 2: at most 64 column rules", () => {
     const columns = (n: number) => Array.from({ length: n }, (_, i) => ({ column: i + 1, role: "ignore" }));
     expect(errorsOf({ schemaVersion: 1, columns: columns(64) })).toEqual([]);
     expect(errorsOf({ schemaVersion: 1, columns: columns(65) })).toEqual([
@@ -106,7 +106,7 @@ describe("IMP-06@PoC: the recipe's schema", () => {
     ]);
   });
 
-  it("IMP-06@PoC FR 2: at most 20 rules with patterns, counted over the whole recipe", () => {
+  it("IMP-06@poc FR 2: at most 20 rules with patterns, counted over the whole recipe", () => {
     const ignoreRows = (n: number) => Array.from({ length: n }, (_, i) => `^x${i}`);
     expect(
       errorsOf({ schemaVersion: 1, filters: { ignoreRows: ignoreRows(19) }, file: { footerPattern: "^y" } }),
@@ -116,7 +116,7 @@ describe("IMP-06@PoC: the recipe's schema", () => {
     ).toEqual([{ code: "TOO_MANY_PATTERNS", path: "" }]);
   });
 
-  it("IMP-06@PoC FR 2: 21 extraction rules or 21 ignore patterns alone are «too many patterns»", () => {
+  it("IMP-06@poc FR 2: 21 extraction rules or 21 ignore patterns alone are «too many patterns»", () => {
     const extract = Array.from({ length: 21 }, () => ({
       column: 1,
       pattern: "a",
@@ -130,7 +130,7 @@ describe("IMP-06@PoC: the recipe's schema", () => {
     ]);
   });
 
-  it("IMP-06@PoC FR 2: unknown keys are refused at every level, and so is deep nesting or text that is not JSON", () => {
+  it("IMP-06@poc FR 2: unknown keys are refused at every level, and so is deep nesting or text that is not JSON", () => {
     expect(errorsOf({ schemaVersion: 1, numbers: { decimalSeparator: ",", grouping: 3 } })).toEqual([
       { code: "UNKNOWN_FIELD", path: "numbers.grouping" },
     ]);
@@ -146,7 +146,7 @@ describe("IMP-06@PoC: the recipe's schema", () => {
     ]);
   });
 
-  it("IMP-06@PoC FR 3: the recipe's patterns are listed with their paths for the safe dialect", () => {
+  it("IMP-06@poc FR 3: the recipe's patterns are listed with their paths for the safe dialect", () => {
     const result = checkRecipe(FULL_RECIPE);
     expect(result.ok).toBe(true);
     expect(recipePatterns((result as { recipe: Recipe }).recipe)).toEqual([

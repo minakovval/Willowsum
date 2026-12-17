@@ -39,7 +39,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * BUD-16@PoC a) (wave 2 row 32), the server part of the method «Ліміти»: «План місяця» for history, trend and «факт /
+ * BUD-16@poc a) (wave 2 row 32), the server part of the method «Ліміти»: «План місяця» for history, trend and «факт /
  * план» is the sum of the month's limits (a finished month — its snapshot's), no method, no history of methods, no
  * marks of a change; facts only. Through the real API on a real PostgreSQL with the real categories, accounts,
  * transactions, categorization and fx-rates modules. Every name and amount is synthetic; the clock is the test's own.
@@ -269,8 +269,8 @@ function stringsOf(value: unknown): string[] {
 const OTHER_METHODS =
   /^(?:method\w*|\w*Method\w*|\w*[hH]istory\w*|assigned|available|toAssign|moneyAge|monthAhead|moves?|cover\w*|flex\w*|target\w*|marks?)$/;
 
-describe("BUD-16@PoC: the method «Ліміти»", () => {
-  it("BUD-16@PoC AC1 (server part): November's limits are 4 800 € — the trend's plan line for November is 4 800 €, with no method and no marks of a change", async () => {
+describe("BUD-16@poc: the method «Ліміти»", () => {
+  it("BUD-16@poc AC1 (server part): November's limits are 4 800 € — the trend's plan line for November is 4 800 €, with no method and no marks of a change", async () => {
     const space = await newSpace();
     const [groceries, cafes, transport] = [
       await category(space, "Продукти"),
@@ -320,7 +320,7 @@ describe("BUD-16@PoC: the method «Ліміти»", () => {
     expect(keysOf(period).filter((k) => OTHER_METHODS.test(k))).toEqual([]);
   });
 
-  it("BUD-16@PoC FR 1 (server part): the method is neither chosen nor changed — there is no route for it", async () => {
+  it("BUD-16@poc FR 1 (server part): the method is neither chosen nor changed — there is no route for it", async () => {
     const space = await newSpace();
     await createBudget(space);
     for (const [method, url] of [
@@ -335,7 +335,7 @@ describe("BUD-16@PoC: the method «Ліміти»", () => {
     expect(patch.statusCode).toBe(400);
   });
 
-  it("BUD-16@PoC FR 4: a finished month's plan is its snapshot's limits; a change acts on the current and later months (FR 2: no carry-over)", async () => {
+  it("BUD-16@poc FR 4: a finished month's plan is its snapshot's limits; a change acts on the current and later months (FR 2: no carry-over)", async () => {
     now = at("2026-09-10");
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
@@ -372,7 +372,7 @@ describe("BUD-16@PoC: the method «Ліміти»", () => {
     ]);
   });
 
-  it("BUD-16@PoC FR 4: two trend reads at once snapshot each finished month once and answer the same plan", async () => {
+  it("BUD-16@poc FR 4: two trend reads at once snapshot each finished month once and answer the same plan", async () => {
     now = at("2026-07-03");
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
@@ -398,7 +398,7 @@ describe("BUD-16@PoC: the method «Ліміти»", () => {
     expect(await n("budget.period_snapshots WHERE household_id = $1", space.householdId)).toBe(4);
   });
 
-  it("BUD-16@PoC FR 5: the trend answers facts only — periods, modes, a currency, amounts and counts; no text, no advice", async () => {
+  it("BUD-16@poc FR 5: the trend answers facts only — periods, modes, a currency, amounts and counts; no text, no advice", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     await createBudget(space, { limits: [{ categoryId: groceries, amount: eur("100.00") }] });
@@ -424,7 +424,7 @@ describe("BUD-16@PoC: the method «Ліміти»", () => {
     );
   });
 
-  it("BUD-16@PoC FR 4: the months are checked — `to` before `from`, over 120 months, a category not of this space's expenses", async () => {
+  it("BUD-16@poc FR 4: the months are checked — `to` before `from`, over 120 months, a category not of this space's expenses", async () => {
     const space = await newSpace();
     await createBudget(space);
     const issue = async (query: string) => {
@@ -445,7 +445,7 @@ describe("BUD-16@PoC: the method «Ліміти»", () => {
     expect(await issue(`from=2026-10&to=2026-11&categoryId=${theirs}`)).toEqual(["categoryId: not_found"]);
   });
 
-  it("BUD-16@PoC «Права доступу»: another space sees none of the plan or sums; a scoped member — not found; the flag off — not found", async () => {
+  it("BUD-16@poc «Права доступу»: another space sees none of the plan or sums; a scoped member — not found; the flag off — not found", async () => {
     const owner = await newSpace();
     const groceries = await category(owner, "Продукти");
     await createBudget(owner, { limits: [{ categoryId: groceries, amount: eur("4321.00") }] });
@@ -477,7 +477,7 @@ describe("BUD-16@PoC: the method «Ліміти»", () => {
     }
   });
 
-  it("BUD-16@PoC FR 4: a 20-digit expense is left out of the month's spending (counted in `unavailableCount`), never 500; other months still count", async () => {
+  it("BUD-16@poc FR 4: a 20-digit expense is left out of the month's spending (counted in `unavailableCount`), never 500; other months still count", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     await createBudget(space, { limits: [{ categoryId: groceries, amount: eur("500.00") }] });
@@ -496,7 +496,7 @@ describe("BUD-16@PoC: the method «Ліміти»", () => {
 
   // ---- #603: tests for the mutants of the security review of #600 that survived ----
 
-  it("BUD-16@PoC FR 4 (#603): an account switched out of the budget counts in no month of the trend — as in the period", async () => {
+  it("BUD-16@poc FR 4 (#603): an account switched out of the budget counts in no month of the trend — as in the period", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     await createBudget(space, { limits: [{ categoryId: groceries, amount: eur("500.00") }] });
@@ -519,7 +519,7 @@ describe("BUD-16@PoC: the method «Ліміти»", () => {
     expect(byCategory.months[0]!.spent).toEqual(eur("45"));
   });
 
-  it("BUD-16@PoC FR 4 (#603): a proportional first period counts spending and income from its first day only (BUD-02 FR 14)", async () => {
+  it("BUD-16@poc FR 4 (#603): a proportional first period counts spending and income from its first day only (BUD-02 FR 14)", async () => {
     const space = await newSpace();
     const acc = await account(space);
     const groceries = await category(space, "Продукти");
@@ -536,7 +536,7 @@ describe("BUD-16@PoC: the method «Ліміти»", () => {
     expect(view.months[0]!.spent).toEqual(period.totals.spent);
   });
 
-  it("BUD-16@PoC FR 4 (#603): a category merged away (out of use) is no filter of the trend — 400 not_found", async () => {
+  it("BUD-16@poc FR 4 (#603): a category merged away (out of use) is no filter of the trend — 400 not_found", async () => {
     const space = await newSpace();
     await createBudget(space);
     const tree = (await call(space, "GET", "/v1/categories")).json().groups as {

@@ -9,7 +9,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * ACC-08@PoC FR 3, AC3, AC4 through the real API on a real PostgreSQL: a space is the boundary of data isolation.
+ * ACC-08@poc FR 3, AC3, AC4 through the real API on a real PostgreSQL: a space is the boundary of data isolation.
  * Two spaces hold records with the same name; lists and the database policy return only the session's own space; a
  * record of another space, and a space id sent by the client, behave as if they did not exist (404, the same answer
  * as for an id that never existed). Names are synthetic.
@@ -98,8 +98,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("ACC-08@PoC FR 3: lists in a space return only the data of that space", () => {
-  it("ACC-08@PoC AC3: spaces A and B both have a record with the same name; A's list holds only A's, B's only B's", async () => {
+describe("ACC-08@poc FR 3: lists in a space return only the data of that space", () => {
+  it("ACC-08@poc AC3: spaces A and B both have a record with the same name; A's list holds only A's, B's only B's", async () => {
     const a = await newSpace("Анна Перша");
     const b = await newSpace("Борис Другий");
     const inA = await addSameName(a);
@@ -117,7 +117,7 @@ describe("ACC-08@PoC FR 3: lists in a space return only the data of that space",
     expect(listA.filter((c) => idsB.has(c.id))).toEqual([]);
   });
 
-  it("ACC-08@PoC AC3: below the API, a query bound to space A cannot read B's rows, even without a filter (row policy)", async () => {
+  it("ACC-08@poc AC3: below the API, a query bound to space A cannot read B's rows, even without a filter (row policy)", async () => {
     const a = await newSpace("Ганна Перша");
     const b = await newSpace("Григорій Другий");
     await addSameName(a);
@@ -136,8 +136,8 @@ describe("ACC-08@PoC FR 3: lists in a space return only the data of that space",
   });
 });
 
-describe("ACC-08@PoC FR 3: a space that is not the session's is «не знайдено»", () => {
-  it("ACC-08@PoC AC4: another space's record is 404, the same answer as for an id that never existed", async () => {
+describe("ACC-08@poc FR 3: a space that is not the session's is «не знайдено»", () => {
+  it("ACC-08@poc AC4: another space's record is 404, the same answer as for an id that never existed", async () => {
     const a = await newSpace("Данило Перший");
     const b = await newSpace("Єва Друга");
     const theirs = await addSameName(b);
@@ -161,7 +161,7 @@ describe("ACC-08@PoC FR 3: a space that is not the session's is «не знай�
     expect((await categories(b)).find((c) => c.id === theirs.id)!.name).toBe(SAME_NAME);
   });
 
-  it("ACC-08@PoC AC4: the space is the session's: an id of another space in a header or in the query is not an address", async () => {
+  it("ACC-08@poc AC4: the space is the session's: an id of another space in a header or in the query is not an address", async () => {
     const a = await newSpace("Жанна Перша");
     const b = await newSpace("Захар Другий");
     const theirs = await addSameName(b);

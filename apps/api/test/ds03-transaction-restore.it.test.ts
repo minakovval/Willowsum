@@ -20,7 +20,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { RESTORE_ROW_SQL, RESTORED_COLUMNS } from "../src/modules/transactions/adapters/db/deleted.ts";
 
 /**
- * DS-03@PoC AC10, server part (wave 4 row 22, the first point of #1041): «Відмінити» in the toast after «Видалити» of a transaction
+ * DS-03@poc AC10, server part (wave 4 row 22, the first point of #1041): «Відмінити» in the toast after «Видалити» of a transaction
  * entered by hand. The deleted row leaves `transactions` and its journal event is reversed (FIN-03 FR 16); a copy is
  * kept for the window (60 s) and then erased — by its job, or by the daily recovery — so nothing lingers (lead decision
  * 2026-12-04, wave-4.md). Through the real API on a real PostgreSQL; names and amounts synthetic; the clock injected.
@@ -187,8 +187,8 @@ beforeEach(() => {
   clock = NOW;
 });
 
-describe("DS-03@PoC AC10 (server): «Відмінити» after «Видалити» puts the transaction back within the toast's window", () => {
-  it("DS-03@PoC AC10: deleted — out of the list, the totals and the balance; «Відмінити» — back as it was, the balance as before", async () => {
+describe("DS-03@poc AC10 (server): «Відмінити» after «Видалити» puts the transaction back within the toast's window", () => {
+  it("DS-03@poc AC10: deleted — out of the list, the totals and the balance; «Відмінити» — back as it was, the balance as before", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "1000.00");
     const t = await add(space, a, "-45.50");
@@ -233,7 +233,7 @@ describe("DS-03@PoC AC10 (server): «Відмінити» after «Видалит
     expect(await balance(space, a)).toBe("950");
   });
 
-  it("DS-03@PoC AC10: the split's parts, the note and the tags, and a «Не дубль» pair come back with the row", async () => {
+  it("DS-03@poc AC10: the split's parts, the note and the tags, and a «Не дубль» pair come back with the row", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const t = await add(space, a, "-10.00");
@@ -285,7 +285,7 @@ describe("DS-03@PoC AC10 (server): «Відмінити» after «Видалит
     );
   });
 
-  it("DS-03@PoC AC10: after the window, twice, or for a transaction never deleted — 404; nothing changes", async () => {
+  it("DS-03@poc AC10: after the window, twice, or for a transaction never deleted — 404; nothing changes", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const late = await add(space, a, "-1.00");
@@ -309,7 +309,7 @@ describe("DS-03@PoC AC10 (server): «Відмінити» after «Видалит
     expect(await balance(space, a)).toBe("95");
   });
 
-  it("DS-03@PoC AC10: on an account closed meanwhile — 409 ACCOUNT_CLOSED (FIN-12 FR 8); nothing restored", async () => {
+  it("DS-03@poc AC10: on an account closed meanwhile — 409 ACCOUNT_CLOSED (FIN-12 FR 8); nothing restored", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "0.00");
     const t = await add(space, a, "-10.00");
@@ -321,7 +321,7 @@ describe("DS-03@PoC AC10 (server): «Відмінити» after «Видалит
     expect(await copies(space.householdId)).toBe(1);
   });
 
-  it("DS-03@PoC AC10: an imported transaction is hidden, not deleted — no copy, `restorableUntil` null", async () => {
+  it("DS-03@poc AC10: an imported transaction is hidden, not deleted — no copy, `restorableUntil` null", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const t = await add(space, a, "-1.00");
@@ -335,7 +335,7 @@ describe("DS-03@PoC AC10 (server): «Відмінити» after «Видалит
     expect((await restore(space, t.id)).statusCode).toBe(404);
   });
 
-  it("DS-03@PoC AC10: two «Відмінити» at once put it back once — one 200, one 404, one journal event in effect", async () => {
+  it("DS-03@poc AC10: two «Відмінити» at once put it back once — one 200, one 404, one journal event in effect", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const t = await add(space, a, "-7.00");
@@ -348,7 +348,7 @@ describe("DS-03@PoC AC10 (server): «Відмінити» after «Видалит
     expect(await listed(space)).toEqual({ ids: [t.id], count: 1 });
   });
 
-  it("DS-03@PoC AC10: the audit log has the delete and the restore (a create marked `restored`), texts masked", async () => {
+  it("DS-03@poc AC10: the audit log has the delete and the restore (a create marked `restored`), texts masked", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const t = await add(space, a, "-5.00", "Синтетична Особа");
@@ -366,8 +366,8 @@ describe("DS-03@PoC AC10 (server): «Відмінити» after «Видалит
   });
 });
 
-describe("DS-03@PoC AC10 (server): «Відмінити» leaves the balance as before the deletion", () => {
-  it("DS-03@PoC AC10, FIN-03 FR 35: a hidden duplicate the deletion showed again is hidden again by «Відмінити» — 70, as before", async () => {
+describe("DS-03@poc AC10 (server): «Відмінити» leaves the balance as before the deletion", () => {
+  it("DS-03@poc AC10, FIN-03 FR 35: a hidden duplicate the deletion showed again is hidden again by «Відмінити» — 70, as before", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const first = await add(space, a, "-30.00");
@@ -386,7 +386,7 @@ describe("DS-03@PoC AC10 (server): «Відмінити» leaves the balance as 
     ]).toEqual([1, 0]);
   });
 
-  it("DS-03@PoC AC10, FIN-03 FR 35: a copy changed after the deletion showed it stays shown — «Відмінити» does not undo that change", async () => {
+  it("DS-03@poc AC10, FIN-03 FR 35: a copy changed after the deletion showed it stays shown — «Відмінити» does not undo that change", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const first = await add(space, a, "-30.00");
@@ -410,8 +410,8 @@ describe("DS-03@PoC AC10 (server): «Відмінити» leaves the balance as 
   });
 });
 
-describe("DS-03@PoC AC10 (server): the restored row has every column it was deleted with", () => {
-  it("DS-03@PoC AC10: RESTORED_COLUMNS and RESTORE_ROW_SQL name every non-generated column of `transactions`, in order", async () => {
+describe("DS-03@poc AC10 (server): the restored row has every column it was deleted with", () => {
+  it("DS-03@poc AC10: RESTORED_COLUMNS and RESTORE_ROW_SQL name every non-generated column of `transactions`, in order", async () => {
     const { rows } = await db.owner.query<{ name: string }>(
       `SELECT attname::text AS name FROM pg_attribute
         WHERE attrelid = 'transactions.transactions'::regclass AND attnum > 0 AND NOT attisdropped
@@ -425,8 +425,8 @@ describe("DS-03@PoC AC10 (server): the restored row has every column it was dele
   });
 });
 
-describe("DS-03@PoC AC10 (server): «Відмінити» is the caller's own space only", () => {
-  it("DS-03@PoC AC10: row security alone hides another space's copies from the transactions role (no filter in SQL)", async () => {
+describe("DS-03@poc AC10 (server): «Відмінити» is the caller's own space only", () => {
+  it("DS-03@poc AC10: row security alone hides another space's copies from the transactions role (no filter in SQL)", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const account = await createAccount(a, "100.00");
@@ -441,7 +441,7 @@ describe("DS-03@PoC AC10 (server): «Відмінити» is the caller's own sp
     expect([await seen(a.householdId), await seen(b.householdId)]).toEqual([1, 0]);
   });
 
-  it("DS-03@PoC AC10: a viewer (no household.data.write) — 403; nothing restored, the copy stays", async () => {
+  it("DS-03@poc AC10: a viewer (no household.data.write) — 403; nothing restored, the copy stays", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const t = await add(space, a, "-1.00");
@@ -452,7 +452,7 @@ describe("DS-03@PoC AC10 (server): «Відмінити» is the caller's own sp
     expect(await listed(space)).toEqual({ ids: [], count: 0 });
   });
 
-  it("DS-03@PoC AC10: another space's deleted transaction is «not found», like an unknown id; nothing restored", async () => {
+  it("DS-03@poc AC10: another space's deleted transaction is «not found», like an unknown id; nothing restored", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const account = await createAccount(a, "100.00");
@@ -470,7 +470,7 @@ describe("DS-03@PoC AC10 (server): «Відмінити» is the caller's own sp
     expect((await restore(a, t.id)).statusCode).toBe(200);
   });
 
-  it("DS-03@PoC AC10: a scoped member — 403; the flag transactions.manual off — 404; nothing restored", async () => {
+  it("DS-03@poc AC10: a scoped member — 403; the flag transactions.manual off — 404; nothing restored", async () => {
     const space = await newSpace();
     const account = await createAccount(space, "100.00");
     const t = await add(space, account, "-1.00");
@@ -484,8 +484,8 @@ describe("DS-03@PoC AC10 (server): «Відмінити» is the caller's own sp
   });
 });
 
-describe("DS-03@PoC AC10 (server): the deleted transaction is erased when the window ends", () => {
-  it("DS-03@PoC AC10: the job `transactions.erase-deleted` runs at the window's end and erases the copy; run again, it erases nothing", async () => {
+describe("DS-03@poc AC10 (server): the deleted transaction is erased when the window ends", () => {
+  it("DS-03@poc AC10: the job `transactions.erase-deleted` runs at the window's end and erases the copy; run again, it erases nothing", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const t = await add(space, a, "-1.00");
@@ -515,7 +515,7 @@ describe("DS-03@PoC AC10 (server): the deleted transaction is erased when the wi
     ).toBe(1);
   });
 
-  it("DS-03@PoC AC10: the erase job of an earlier deletion leaves the copy of a later one", async () => {
+  it("DS-03@poc AC10: the erase job of an earlier deletion leaves the copy of a later one", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const t = await add(space, a, "-1.00");
@@ -533,7 +533,7 @@ describe("DS-03@PoC AC10 (server): the deleted transaction is erased when the wi
     expect((await restore(space, t.id)).statusCode).toBe(200);
   });
 
-  it("DS-03@PoC AC10: a dead erase job — the daily recovery erases the copy past its window and puts the job back", async () => {
+  it("DS-03@poc AC10: a dead erase job — the daily recovery erases the copy past its window and puts the job back", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const kept = await add(space, a, "-1.00");
@@ -574,7 +574,7 @@ describe("DS-03@PoC AC10 (server): the deleted transaction is erased when the wi
     expect(await copies(space.householdId)).toBe(0);
   });
 
-  it("NFR-12@PoC FR 3: the erasure of a space erases the copies of its deleted transactions too; the neighbour keeps its own", async () => {
+  it("NFR-12@poc FR 3: the erasure of a space erases the copies of its deleted transactions too; the neighbour keeps its own", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const accountA = await createAccount(a, "100.00");
@@ -588,8 +588,8 @@ describe("DS-03@PoC AC10 (server): the deleted transaction is erased when the wi
   });
 });
 
-describe("DS-03@PoC AC10 (server, 0026_table_transfer.sql): a copy kept before the column comes back", () => {
-  it("DS-03@PoC AC10: a copy kept before 0026 has no table_transfer — «Відмінити» puts the row back, not marked", async () => {
+describe("DS-03@poc AC10 (server, 0026_table_transfer.sql): a copy kept before the column comes back", () => {
+  it("DS-03@poc AC10: a copy kept before 0026 has no table_transfer — «Відмінити» puts the row back, not marked", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const t = await add(space, a, "-30.00");

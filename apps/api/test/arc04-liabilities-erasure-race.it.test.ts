@@ -11,7 +11,7 @@ import {
 import { withTestErasureDatabases } from "./erasure-helpers.ts";
 
 /**
- * #270 item 2 (ARC-04 FR 2, NFR-12@PoC FR 3): a space's erasure while a liabilities hand-off job is running leaves no
+ * #270 item 2 (ARC-04 FR 2, NFR-12@poc FR 3): a space's erasure while a liabilities hand-off job is running leaves no
  * liability, job row or audit entry in the erased space. Synthetic data only.
  */
 let db: RealModulesDatabase;
@@ -53,8 +53,8 @@ const count = async (sql: string, householdId: string, more = "") =>
     )
   ).rows[0]!.n;
 
-describe("ARC-04@PoC FR 2 (#270 item 2): the space's erasure while a liabilities hand-off job runs", () => {
-  it("ARC-04@PoC FR 2: the erasure waits for the running job, and the audit step then removes the entry it wrote", async () => {
+describe("ARC-04@poc FR 2 (#270 item 2): the space's erasure while a liabilities hand-off job runs", () => {
+  it("ARC-04@poc FR 2: the erasure waits for the running job, and the audit step then removes the entry it wrote", async () => {
     const { householdId } = await spaceWithQueuedHandOff();
     let entered!: () => void;
     const inHandler = new Promise<void>((r) => (entered = r));
@@ -101,7 +101,7 @@ describe("ARC-04@PoC FR 2 (#270 item 2): the space's erasure while a liabilities
     expect(await count("audit.entries", householdId)).toBe(0);
   });
 
-  it("ARC-04@PoC FR 2: a job whose row the erasure has already taken writes no audit entry", async () => {
+  it("ARC-04@poc FR 2: a job whose row the erasure has already taken writes no audit entry", async () => {
     const { householdId } = await spaceWithQueuedHandOff();
     let writes = 0;
     const countingAudit = {

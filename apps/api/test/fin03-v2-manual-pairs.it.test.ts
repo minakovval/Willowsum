@@ -18,7 +18,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * FIN-03@PoC v2 FR 5 б) (wave 5 row 17), through the real API on a real PostgreSQL: after manual entry («Нова
+ * FIN-03@accounts FR 5 б) (wave 5 row 17), through the real API on a real PostgreSQL: after manual entry («Нова
  * транзакція») the system finds the pair «списання на одному власному рахунку — зарахування на іншому» within 3 days —
  * in one currency a difference of 0 to 2 %, in two currencies up to 3 % at the rate of the date (for UAH the NBU's).
  * The part «після синхронізації» is the release family (wave-5.md, item 4). Every name and amount is synthetic; the
@@ -188,8 +188,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-03@PoC v2 FR 5: after manual entry the system looks for the pair on the space's own accounts", () => {
-  it("FIN-03@PoC v2 FR 5: one side entered by hand is no pair; the other side entered by hand is a proposal in the next read, and nothing is marked", async () => {
+describe("FIN-03@accounts FR 5: after manual entry the system looks for the pair on the space's own accounts", () => {
+  it("FIN-03@accounts FR 5: one side entered by hand is no pair; the other side entered by hand is a proposal in the next read, and nothing is marked", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "1000.00");
     const b = await createAccount(space, "0.00");
@@ -212,7 +212,7 @@ describe("FIN-03@PoC v2 FR 5: after manual entry the system looks for the pair o
     ]);
   });
 
-  it("FIN-03@PoC v2 FR 5: a side changed or deleted by hand is looked at again — out of the rule or gone, the pair is no longer proposed", async () => {
+  it("FIN-03@accounts FR 5: a side changed or deleted by hand is looked at again — out of the rule or gone, the pair is no longer proposed", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "1000.00");
     const b = await createAccount(space, "0.00");
@@ -233,7 +233,7 @@ describe("FIN-03@PoC v2 FR 5: after manual entry the system looks for the pair o
     expect((await proposals(space)).count).toBe(0);
   });
 
-  it("FIN-03@PoC v2 FR 5: the window is 3 days — the credit 3 days after or before the debit is a pair, 4 days either way is not", async () => {
+  it("FIN-03@accounts FR 5: the window is 3 days — the credit 3 days after or before the debit is a pair, 4 days either way is not", async () => {
     const at = async (debitDate: string, creditDate: string) => {
       const space = await newSpace();
       const a = await createAccount(space, "1000.00");
@@ -253,7 +253,7 @@ describe("FIN-03@PoC v2 FR 5: after manual entry the system looks for the pair o
     expect((await at("2026-11-05", "2026-11-01")).found.count).toBe(0);
   });
 
-  it("FIN-03@PoC v2 FR 5: in one currency the credit is 0 to 2 % below the debit, in minor units — 98,00 of 100,00 is a pair with a fee of 2,00; 97,99 and 100,01 are not", async () => {
+  it("FIN-03@accounts FR 5: in one currency the credit is 0 to 2 % below the debit, in minor units — 98,00 of 100,00 is a pair with a fee of 2,00; 97,99 and 100,01 are not", async () => {
     const at = async (credit: string) => {
       const space = await newSpace();
       const a = await createAccount(space, "1000.00");
@@ -276,7 +276,7 @@ describe("FIN-03@PoC v2 FR 5: after manual entry the system looks for the pair o
     expect((await proposals(space)).count).toBe(0);
   });
 
-  it("FIN-03@PoC v2 FR 5: in two currencies with UAH the rate is the NBU's of the transfer's date — within 3 % either way a pair, beyond it not", async () => {
+  it("FIN-03@accounts FR 5: in two currencies with UAH the rate is the NBU's of the transfer's date — within 3 % either way a pair, beyond it not", async () => {
     // −100,00 EUR on 11-02 at 43,50 UAH per EUR is 4 350,00 UAH; 3 % of it is 130,50.
     const at = async (credit: string, creditDate = "2026-11-02") => {
       const space = await newSpace();
@@ -304,8 +304,8 @@ describe("FIN-03@PoC v2 FR 5: after manual entry the system looks for the pair o
   });
 });
 
-describe("FIN-03@PoC v2 FR 5: only the space's own accounts, and the person decides", () => {
-  it("FIN-03@PoC v2 FR 5: a debit entered in one space and a credit entered in another are never a pair — in either space", async () => {
+describe("FIN-03@accounts FR 5: only the space's own accounts, and the person decides", () => {
+  it("FIN-03@accounts FR 5: a debit entered in one space and a credit entered in another are never a pair — in either space", async () => {
     const first = await newSpace();
     const second = await newSpace();
     const a = await createAccount(first, "1000.00");
@@ -324,7 +324,7 @@ describe("FIN-03@PoC v2 FR 5: only the space's own accounts, and the person deci
     );
   });
 
-  it("FIN-03@PoC v2 FR 5: the proposals are read by the space's readers only — a viewer sees them, a scoped editor gets 404", async () => {
+  it("FIN-03@accounts FR 5: the proposals are read by the space's readers only — a viewer sees them, a scoped editor gets 404", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "1000.00");
     const b = await createAccount(space, "0.00");
@@ -338,7 +338,7 @@ describe("FIN-03@PoC v2 FR 5: only the space's own accounts, and the person deci
     expect(scoped.statusCode).toBe(404);
   });
 
-  it("FIN-03@PoC v2 FR 5: two credits entered by hand for one debit are proposed once, «неоднозначно з…» the other — neither is paired by itself", async () => {
+  it("FIN-03@accounts FR 5: two credits entered by hand for one debit are proposed once, «неоднозначно з…» the other — neither is paired by itself", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "1000.00");
     const b = await createAccount(space, "0.00");
@@ -356,7 +356,7 @@ describe("FIN-03@PoC v2 FR 5: only the space's own accounts, and the person deci
   });
 });
 
-/** Official ECB rate: 1 EUR = `rate` `currency` on `date`, as the ECB publishes it (VAL-05@PoC v2 FR 3). */
+/** Official ECB rate: 1 EUR = `rate` `currency` on `date`, as the ECB publishes it (VAL-05@accounts FR 3). */
 async function ecbRate(date: string, currency: string, rate: string) {
   await db.owner.query(
     `INSERT INTO fx_rates.eur_rates (rate_date, currency, rate, source, fetched_at) VALUES ($1, $2, $3, 'ECB', now())
@@ -375,8 +375,8 @@ async function eurToUsd(credit: string, debitDate: string, creditDate = debitDat
   return { found: await proposals(space), out, into };
 }
 
-describe("FIN-03@PoC v2 FR 5: a transfer EUR → USD entered by hand is checked at the ECB rate of its date", () => {
-  it("FIN-03@PoC v2 FR 5: EUR → USD at the ECB rate of the transfer's date — within 3 % either way (in minor units) a pair with that rate, source and date, beyond it not", async () => {
+describe("FIN-03@accounts FR 5: a transfer EUR → USD entered by hand is checked at the ECB rate of its date", () => {
+  it("FIN-03@accounts FR 5: EUR → USD at the ECB rate of the transfer's date — within 3 % either way (in minor units) a pair with that rate, source and date, beyond it not", async () => {
     // 1 EUR = 1,08 USD on 11-09: −100,00 EUR is 108,00 USD; 3 % of it is 3,24.
     await ecbRate("2026-11-09", "USD", "1.08");
     const low = await eurToUsd("104.76", "2026-11-09");
@@ -395,7 +395,7 @@ describe("FIN-03@PoC v2 FR 5: a transfer EUR → USD entered by hand is checked 
     expect((await eurToUsd("111.25", "2026-11-09")).found.count).toBe(0);
   });
 
-  it("FIN-03@PoC v2 FR 5: the rate is the one of the transfer's (earlier side's) date — a credit two days later at a different ECB rate is judged at the debit's", async () => {
+  it("FIN-03@accounts FR 5: the rate is the one of the transfer's (earlier side's) date — a credit two days later at a different ECB rate is judged at the debit's", async () => {
     await ecbRate("2026-11-10", "USD", "1.10");
     await ecbRate("2026-11-12", "USD", "1.20");
     const found = (await eurToUsd("110.00", "2026-11-10", "2026-11-12")).found;
@@ -407,7 +407,7 @@ describe("FIN-03@PoC v2 FR 5: a transfer EUR → USD entered by hand is checked 
     );
   });
 
-  it("FIN-03@PoC v2 FR 5: no ECB rate for the date — the nearest earlier ECB day serves the pair (a weekend), and it is the rate shown", async () => {
+  it("FIN-03@accounts FR 5: no ECB rate for the date — the nearest earlier ECB day serves the pair (a weekend), and it is the rate shown", async () => {
     // The ECB publishes no Saturday rate: the debit of 11-14 (Saturday) is checked at Friday's 1,05.
     await ecbRate("2026-11-13", "USD", "1.05");
     const found = (await eurToUsd("105.00", "2026-11-14")).found;
@@ -423,7 +423,7 @@ describe("FIN-03@PoC v2 FR 5: a transfer EUR → USD entered by hand is checked 
     expect((await eurToUsd("105.00", "2026-02-03")).found.count).toBe(1);
   });
 
-  it("FIN-03@PoC v2 FR 5: no rate at all — no ECB and no NBU row for the pair — EUR → USD is no pair, and nothing fails", async () => {
+  it("FIN-03@accounts FR 5: no rate at all — no ECB and no NBU row for the pair — EUR → USD is no pair, and nothing fails", async () => {
     const { found, out, into } = await eurToUsd("108.00", "2026-01-05");
     expect(found).toEqual({ items: [], count: 0, more: false });
     // The sides stay what they were entered as.
@@ -431,7 +431,7 @@ describe("FIN-03@PoC v2 FR 5: a transfer EUR → USD entered by hand is checked 
     expect(into.type).toBe("income");
   });
 
-  it("FIN-03@PoC v2 FR 5: when both sources quote the pair the current ECB day wins over the NBU cross rate", async () => {
+  it("FIN-03@accounts FR 5: when both sources quote the pair the current ECB day wins over the NBU cross rate", async () => {
     // NBU cross on 11-16: 43,50 / 40,00 = 1,0875 USD per EUR; ECB: 1,10. A credit of 110,00 USD is a pair only at the ECB's.
     await nbuRate("2026-11-16", "EUR", "43.5");
     await nbuRate("2026-11-16", "USD", "40");
@@ -454,13 +454,13 @@ async function manualPair(from: string, to: string, debit: string, credit: strin
   return proposals(space);
 }
 
-/** Both sources' rows of one pair on one day: the NBU's UAH per unit of each currency (VAL-05@PoC v2 FR 3). */
+/** Both sources' rows of one pair on one day: the NBU's UAH per unit of each currency (VAL-05@accounts FR 3). */
 async function nbuDay(date: string, rates: Record<string, string>) {
   for (const [currency, uah] of Object.entries(rates)) await nbuRate(date, currency, uah);
 }
 
-describe("FIN-03@PoC v2 FR 5: a stale ECB day gives way to the NBU's cross rate (the ECB trails the NBU by more than 3 days)", () => {
-  it("FIN-03@PoC v2 FR 5: ECB day 4 days behind the NBU's — the pair is judged at the NBU cross rate, source «НБУ», not at the stale ECB rate", async () => {
+describe("FIN-03@accounts FR 5: a stale ECB day gives way to the NBU's cross rate (the ECB trails the NBU by more than 3 days)", () => {
+  it("FIN-03@accounts FR 5: ECB day 4 days behind the NBU's — the pair is judged at the NBU cross rate, source «НБУ», not at the stale ECB rate", async () => {
     // ECB 1 EUR = 1,00 CHF on 03-03; NBU on 03-07: 43,50 UAH per EUR, 45,00 per CHF → 0,9666… CHF per EUR.
     await ecbRate("2026-03-03", "CHF", "1.00");
     await nbuDay("2026-03-07", { EUR: "43.5", CHF: "45" });
@@ -475,7 +475,7 @@ describe("FIN-03@PoC v2 FR 5: a stale ECB day gives way to the NBU's cross rate 
     expect((await manualPair("EUR", "CHF", "-100.00", "100.00", "2026-03-07")).count).toBe(0);
   });
 
-  it("FIN-03@PoC v2 FR 5: ECB day exactly 3 days behind the NBU's is still current — the pair is judged at the ECB rate", async () => {
+  it("FIN-03@accounts FR 5: ECB day exactly 3 days behind the NBU's is still current — the pair is judged at the ECB rate", async () => {
     // ECB 1 EUR = 11,00 SEK on 03-04; NBU on 03-07: 43,50 / 4,00 = 10,875 SEK per EUR.
     await ecbRate("2026-03-04", "SEK", "11.00");
     await nbuDay("2026-03-07", { SEK: "4" });
@@ -487,7 +487,7 @@ describe("FIN-03@PoC v2 FR 5: a stale ECB day gives way to the NBU's cross rate 
     });
   });
 
-  it("FIN-03@PoC v2 FR 5: ECB day behind but the NBU has no day for the pair — the ECB rate still serves, it is the only one", async () => {
+  it("FIN-03@accounts FR 5: ECB day behind but the NBU has no day for the pair — the ECB rate still serves, it is the only one", async () => {
     await ecbRate("2026-03-01", "NOK", "11.50");
     const found = await manualPair("EUR", "NOK", "-100.00", "1150.00", "2026-03-07");
     expect(found.count).toBe(1);
@@ -495,8 +495,8 @@ describe("FIN-03@PoC v2 FR 5: a stale ECB day gives way to the NBU's cross rate 
   });
 });
 
-describe("FIN-03@PoC v2 FR 5: two currencies other than EUR (and UAH) are crossed through EUR at the ECB rates", () => {
-  it("FIN-03@PoC v2 FR 5: USD → GBP at the ECB cross rate of the date — within 3 % either way (in minor units) a pair, beyond it not; the NBU cross is not used", async () => {
+describe("FIN-03@accounts FR 5: two currencies other than EUR (and UAH) are crossed through EUR at the ECB rates", () => {
+  it("FIN-03@accounts FR 5: USD → GBP at the ECB cross rate of the date — within 3 % either way (in minor units) a pair, beyond it not; the NBU cross is not used", async () => {
     // ECB on 03-08: 1 EUR = 1,25 USD = 0,80 GBP → 0,64 GBP per USD: −100,00 USD is 64,00 GBP; 3 % of it is 1,92.
     // NBU on 03-08: 40 / 50 → 0,80 GBP per USD — 80,00 GBP; a credit of that size is no pair at the ECB's.
     await ecbRate("2026-03-08", "USD", "1.25");
@@ -517,7 +517,7 @@ describe("FIN-03@PoC v2 FR 5: two currencies other than EUR (and UAH) are crosse
     expect((await manualPair("USD", "GBP", "-100.00", "80.00", "2026-03-08")).count).toBe(0);
   });
 
-  it("FIN-03@PoC v2 FR 5: the same USD → GBP pair with the ECB 12 days behind the NBU's falls back to the NBU cross rate", async () => {
+  it("FIN-03@accounts FR 5: the same USD → GBP pair with the ECB 12 days behind the NBU's falls back to the NBU cross rate", async () => {
     await nbuDay("2026-03-20", { USD: "40", GBP: "50" });
     const found = await manualPair("USD", "GBP", "-100.00", "80.00", "2026-03-20");
     expect(found.count).toBe(1);

@@ -15,9 +15,9 @@ import {
 } from "./index.ts";
 
 /**
- * ACC-04@PoC part a (server) on a real PostgreSQL through the real API: the fixed 15 min idle timeout and the 12 h
+ * ACC-04@poc part a (server) on a real PostgreSQL through the real API: the fixed 15 min idle timeout and the 12 h
  * absolute end checked on the server, activity only through `POST /v1/session/refresh` (user actions), the shared
- * session of a browser's tabs, why a session ended (SESSION_ENDED), and refresh token rotation (NFR-01@PoC FR 9–11).
+ * session of a browser's tabs, why a session ended (SESSION_ENDED), and refresh token rotation (NFR-01@poc FR 9–11).
  * The clock is the test's own (`t`); a «browser» is its cookie jar (`Browser`), shared by its tabs.
  */
 const WEB = "http://localhost:5173";
@@ -167,7 +167,7 @@ beforeEach(() => {
   t += 13 * HOUR + 7 * MINUTE + 11 * SECOND;
 });
 
-describe("ACC-04@PoC AC1: 15 min without a user action → the server ends the session; the next request gets the sign-in screen", () => {
+describe("ACC-04@poc AC1: 15 min without a user action → the server ends the session; the next request gets the sign-in screen", () => {
   it("14 min 59 s keeps it; at 15 min every request is refused and the session reads «ended: idle»; no countdown", async () => {
     const { browser, email } = await signedIn("ac1");
     t += SESSION_IDLE_MS - SECOND;
@@ -194,7 +194,7 @@ describe("ACC-04@PoC AC1: 15 min without a user action → the server ends the s
   });
 });
 
-describe("ACC-04@PoC FR 1: timeout and absolute end are checked on the server; only user actions extend the session", () => {
+describe("ACC-04@poc FR 1: timeout and absolute end are checked on the server; only user actions extend the session", () => {
   it("background requests every 5 min do not extend it; a refresh every 10 min does", async () => {
     const bg = await signedIn("fr1-bg");
     for (let i = 0; i < 2; i++) {
@@ -246,8 +246,8 @@ describe("ACC-04@PoC FR 1: timeout and absolute end are checked on the server; o
   });
 });
 
-describe("ACC-04@PoC AC3, FR 3: the tabs of one browser share the timer; sign-out in one signs out all", () => {
-  it("work in tab 1 keeps tab 2 signed in past the timeout; sign-out in tab 2 ends tab 1 too (FLW-02@PoC EC1)", async () => {
+describe("ACC-04@poc AC3, FR 3: the tabs of one browser share the timer; sign-out in one signs out all", () => {
+  it("work in tab 1 keeps tab 2 signed in past the timeout; sign-out in tab 2 ends tab 1 too (FLW-02@poc EC1)", async () => {
     const { browser } = await signedIn("ac3");
     // Both tabs use the browser's one cookie jar; only tab 1 has user actions.
     const tab1 = browser;
@@ -281,7 +281,7 @@ describe("ACC-04@PoC AC3, FR 3: the tabs of one browser share the timer; sign-ou
   });
 });
 
-describe("ACC-04@PoC AC5: a session ends 12 h after sign-in even when the user is always active", () => {
+describe("ACC-04@poc AC5: a session ends 12 h after sign-in even when the user is always active", () => {
   it("refreshes every 10 min keep it until 12 h; the cookie never outlives the end; then «ended: expired»", async () => {
     const { browser, email } = await signedIn("ac5");
     const start = t;
@@ -300,7 +300,7 @@ describe("ACC-04@PoC AC5: a session ends 12 h after sign-in even when the user i
   });
 });
 
-describe("ACC-04@PoC EC2: the browser slept longer than the timeout → the sign-in screen after waking", () => {
+describe("ACC-04@poc EC2: the browser slept longer than the timeout → the sign-in screen after waking", () => {
   it("the first requests after waking (a reload, then a user action) both meet «ended: idle»", async () => {
     const { browser } = await signedIn("ec2");
     t += 3 * MINUTE;
@@ -313,7 +313,7 @@ describe("ACC-04@PoC EC2: the browser slept longer than the timeout → the sign
   });
 });
 
-describe("NFR-01@PoC FR 11: refresh tokens rotate at every use; a reused token ends the session", () => {
+describe("NFR-01@poc FR 11: refresh tokens rotate at every use; a reused token ends the session", () => {
   it("every refresh hands out a new token; only digests are stored; the old token fails after 30 s and takes the session with it", async () => {
     const { browser, email } = await signedIn("rotation");
     const first = browser.cookie!;
@@ -369,7 +369,7 @@ describe("NFR-01@PoC FR 11: refresh tokens rotate at every use; a reused token e
   });
 });
 
-describe("sec190 mutation killers: refresh rotation under real concurrency (NFR-01@PoC FR 11)", () => {
+describe("sec190 mutation killers: refresh rotation under real concurrency (NFR-01@poc FR 11)", () => {
   it("two refreshes that both wait on the session row: exactly one rotation, the other rides the 30 s grace", async () => {
     const { browser, email } = await signedIn("rotation-held");
     const cookie = browser.cookie;
@@ -403,7 +403,7 @@ describe("sec190 mutation killers: refresh rotation under real concurrency (NFR-
   });
 });
 
-describe("NFR-01@PoC AC5: revoked sessions cannot make a request (a password reset; «з іншого пристрою»)", () => {
+describe("NFR-01@poc AC5: revoked sessions cannot make a request (a password reset; «з іншого пристрою»)", () => {
   it("a reset in another browser ends this one at once; its next request reads «ended elsewhere»", async () => {
     const { browser, email } = await signedIn("reset");
     await request("POST", "/v1/password-resets", { body: { email } });
@@ -442,7 +442,7 @@ describe("ADR-0010: the daily task sweeps sessions past their absolute end with 
   });
 });
 
-describe("ACC-04@PoC AC1, EC2: the reason survives the daily task until the browser drops the cookie (12 h)", () => {
+describe("ACC-04@poc AC1, EC2: the reason survives the daily task until the browser drops the cookie (12 h)", () => {
   const sweep = () =>
     createIdentityMaintenance({
       db: db.databases.for("identity"),

@@ -12,7 +12,7 @@ import type { AccountDetail, AccountGoal, BalanceHistory, BalanceRange, Recurrin
 import { BalanceChart, BalanceChartTools } from "./BalanceChart.tsx";
 
 /**
- * FIN-12@PoC c) and GRID-02@PoC — S-053 «Картка рахунку» on `GET /v1/accounts/{id}`, `GET /v1/transactions` (filtered
+ * FIN-12@poc c) and GRID-02@poc — S-053 «Картка рахунку» on `GET /v1/accounts/{id}`, `GET /v1/transactions` (filtered
  * by the account), the categories and `GET /v1/recurring/payments` (canvas PocMoneyAccount and its «Тексти» board).
  * Synthetic data only.
  */
@@ -123,7 +123,7 @@ function goal(over: Partial<AccountGoal> & Pick<AccountGoal, "name">): AccountGo
 }
 
 /**
- * GRID-02@PoC FR 16: `GET /v1/accounts/{id}/balance-history` of a period — 3 940 € three months ago, 5 200 € today:
+ * GRID-02@poc FR 16: `GET /v1/accounts/{id}/balance-history` of a period — 3 940 € three months ago, 5 200 € today:
  * «▲ 1 260,00 € · 32,0 %» as on the canvas board.
  */
 function history(range: BalanceRange = "3m", over: Partial<BalanceHistory> = {}): BalanceHistory {
@@ -244,8 +244,8 @@ beforeEach(() => {
   resetAuthState();
 });
 
-describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
-  it("GRID-02@PoC FR 2, AC1: header | «Баланс» 8 + «Інформація» 4 | «Транзакції» 8 + «Регулярні платежі» and «Цілі» 4 on Expanded", async () => {
+describe("FIN-12@poc c) S-053 «Картка рахунку»", () => {
+  it("GRID-02@poc FR 2, AC1: header | «Баланс» 8 + «Інформація» 4 | «Транзакції» 8 + «Регулярні платежі» and «Цілі» 4 on Expanded", async () => {
     renderAt(
       at,
       api({ "/v1/goals": { status: 200, body: { goals: [goal({ name: "Відпустка" })] } } }).client,
@@ -277,7 +277,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(css).toContain("grid-template-columns: repeat(var(--ws-columns), minmax(0, 1fr));");
   });
 
-  it("FLW-17@main-flows FR 2, GRID-02@main-flows FR 2, GRID-02@main-flows AC2, DS-01@PoC FR 20, S-053 heading: breadcrumbs «Гроші › Рахунки › <назва>», institution, masked number and currency, «…» with «Налаштування рахунку» instead of a gear (UX-09 № 2) and «Додати дані з файлів»; GRID-02@main-flows AC2", async () => {
+  it("FLW-17@main-flows FR 2, GRID-02@main-flows FR 2, GRID-02@main-flows AC2, DS-01@poc FR 20, S-053 heading: breadcrumbs «Гроші › Рахунки › <назва>», institution, masked number and currency, «…» with «Налаштування рахунку» instead of a gear (UX-09 № 2) and «Додати дані з файлів»; GRID-02@main-flows AC2", async () => {
     renderAt(at, api().client);
     await screen.findByRole("heading", { level: 1, name: "Щоденний" });
     const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });
@@ -295,14 +295,14 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     const gear = screen.getByRole("menuitem", { name: "Налаштування рахунку" });
     expect(gear.getAttribute("href")).toBe(`#/money/accounts/${ACCOUNT_ID}/settings`);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    // FLW-17@PoC FR 3: the wizard opens with this account put in.
+    // FLW-17@poc FR 3: the wizard opens with this account put in.
     expect(screen.getByRole("link", { name: "Додати дані з файлів" }).getAttribute("href")).toBe(
       `#/import?account=${ACCOUNT_ID}`,
     );
     expect(document.title).toContain("Щоденний");
   });
 
-  it("DS-01@PoC FR 18, DS-01@PoC AC11, GRID-02@PoC FR 19: «Інформація» has the pencil «Редагувати» that opens the account settings and no text link «Змінити»", async () => {
+  it("DS-01@poc FR 18, DS-01@poc AC11, GRID-02@poc FR 19: «Інформація» has the pencil «Редагувати» that opens the account settings and no text link «Змінити»", async () => {
     renderAt(at, api().client);
     const info = await screen.findByRole("region", { name: "Інформація" });
     const pencil = within(info).getByRole("link", { name: "Редагувати інформацію про рахунок" });
@@ -362,7 +362,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(fake.urls.filter((u) => u.pathname.endsWith("/category"))).toHaveLength(6);
   });
 
-  it("FIN-03@PoC FR 13: a row of the card shows the name the list shows (pair account, merchant, counterparty, bank description) and the amount in the space's currency, «немає курсу» with no rate", async () => {
+  it("FIN-03@poc FR 13: a row of the card shows the name the list shows (pair account, merchant, counterparty, bank description) and the amount in the space's currency, «немає курсу» with no rate", async () => {
     const usd = (amount: string) => ({ amount, currency: "USD" });
     const base = (amount: { amount: string; currency: string } | null) => ({
       amount,
@@ -405,7 +405,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(text).toContain("немає курсу");
   });
 
-  it("GRID-02@PoC FR 6, FR 17, AC3: the account's transactions are a compact list of CMP-28 rows as on PocMoneyAccount — category icons, amounts on the right, no header, sort or selection of the full table", async () => {
+  it("GRID-02@poc FR 6, FR 17, AC3: the account's transactions are a compact list of CMP-28 rows as on PocMoneyAccount — category icons, amounts on the right, no header, sort or selection of the full table", async () => {
     renderAt(at, api().client);
     const block = await screen.findByRole("region", { name: "Транзакції" });
     await within(block).findByText("Магазин 1");
@@ -437,7 +437,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     ).toBeTruthy();
   });
 
-  it("GRID-02@PoC FR 18, AC11: «Цілі» lists the goals whose money is on this account — «Відпустка» with 300 € collected and 100 € a month; goals elsewhere are not shown", async () => {
+  it("GRID-02@poc FR 18, AC11: «Цілі» lists the goals whose money is on this account — «Відпустка» with 300 € collected and 100 € a month; goals elsewhere are not shown", async () => {
     const goals = [
       goal({ name: "Відпустка" }),
       goal({
@@ -478,7 +478,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(within(block).getByText("гроші лежать на цьому рахунку")).toBeTruthy();
   });
 
-  it("GRID-02@PoC FR 18, AC11: an account no goal keeps its money on has no block «Цілі»", async () => {
+  it("GRID-02@poc FR 18, AC11: an account no goal keeps its money on has no block «Цілі»", async () => {
     const goals = [
       goal({
         name: "Інший рахунок",
@@ -493,7 +493,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(screen.queryByRole("region", { name: "Цілі" })).toBeNull();
   });
 
-  it("GRID-02@PoC FR 18 «Стани»: «Цілі» loads with a skeleton, a failed read is the block's error with «Спробувати ще раз»", async () => {
+  it("GRID-02@poc FR 18 «Стани»: «Цілі» loads with a skeleton, a failed read is the block's error with «Спробувати ще раз»", async () => {
     let calls = 0;
     renderAt(
       at,
@@ -513,7 +513,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(await within(block).findByText("Відпустка")).toBeTruthy();
   });
 
-  it("GRID-02@PoC FR 18 «Стани»: goals closed to the space (404) are no block «Цілі», the rest of the card stays", async () => {
+  it("GRID-02@poc FR 18 «Стани»: goals closed to the space (404) are no block «Цілі», the rest of the card stays", async () => {
     renderAt(at, api({ "/v1/goals": problem(404, "NOT_FOUND") }).client);
     await within(await screen.findByRole("region", { name: "Регулярні платежі" })).findByText(/Квартплата/);
     await waitFor(() => expect(document.querySelector(".acard-goals")).toBeNull());
@@ -600,7 +600,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(within(block).queryByText("Без категорії")).toBeNull();
   });
 
-  it("FIN-12@PoC AC6 (screen): an account of another space or none at all is «Сторінку не знайдено» without its name, amounts or counts", async () => {
+  it("FIN-12@poc AC6 (screen): an account of another space or none at all is «Сторінку не знайдено» without its name, amounts or counts", async () => {
     const fake = api({ [`/v1/accounts/${ACCOUNT_ID}`]: problem(404, "NOT_FOUND") });
     renderAt(at, fake.client);
     expect(await screen.findByRole("heading", { level: 1, name: "Сторінку не знайдено" })).toBeTruthy();
@@ -608,7 +608,7 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
     expect(fake.urls.some((u) => u.pathname === "/v1/transactions")).toBe(false);
   });
 
-  it("FIN-12@PoC FR 8 (screen): a closed account shows «Закритий» and offers no «Додати дані з файлів»", async () => {
+  it("FIN-12@poc FR 8 (screen): a closed account shows «Закритий» and offers no «Додати дані з файлів»", async () => {
     renderAt(
       at,
       api({
@@ -637,14 +637,14 @@ describe("FIN-12@PoC c) S-053 «Картка рахунку»", () => {
   });
 });
 
-describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart", () => {
+describe("GRID-02@poc FR 16 «Картка рахунку»: the balance chart", () => {
   // Names carry the no-break spaces of `keepNumbersTogether` («за 3 місяці»).
   const named = (text: string) => (name: string) => plain(name) === text;
   const HISTORY = `/v1/accounts/${ACCOUNT_ID}/balance-history`;
   const ranges = (urls: URL[]) =>
     urls.filter((u) => u.pathname === HISTORY).map((u) => u.searchParams.get("range"));
 
-  it("GRID-02@PoC AC9: the balance chart has the switch «1М · 3М · 1Р · Усе» with «3М» chosen and reads the 3 months", async () => {
+  it("GRID-02@poc AC9: the balance chart has the switch «1М · 3М · 1Р · Усе» with «3М» chosen and reads the 3 months", async () => {
     const { client, urls } = api();
     renderAt(at, client);
     const balance = await screen.findByRole("region", { name: "Баланс" });
@@ -656,7 +656,7 @@ describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart",
     expect(ranges(urls)).toEqual(["3m"]);
   });
 
-  it("GRID-02@PoC FR 16: beside the switch the view button is an inactive icon button «Вигляд: Графік», no view switch", async () => {
+  it("GRID-02@poc FR 16: beside the switch the view button is an inactive icon button «Вигляд: Графік», no view switch", async () => {
     renderAt(at, api().client);
     const balance = await screen.findByRole("region", { name: "Баланс" });
     const view = within(balance).getByRole("button", { name: "Вигляд: Графік" });
@@ -675,7 +675,7 @@ describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart",
     ).toEqual(["1М", "3М", "1Р", "Усе"]);
   });
 
-  it("GRID-02@PoC FR 16 data: the line of the period's balances under its change «▲ 1 260,00 € · 32,0 % за 3 місяці»", async () => {
+  it("GRID-02@poc FR 16 data: the line of the period's balances under its change «▲ 1 260,00 € · 32,0 % за 3 місяці»", async () => {
     renderAt(at, api().client);
     const balance = await screen.findByRole("region", { name: "Баланс" });
     const chart = await within(balance).findByRole("group", { name: named("Баланс, EUR, за 3 місяці") });
@@ -693,7 +693,7 @@ describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart",
     expect(change.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("GRID-02@PoC FR 16: choosing «1Р» reads the year and the change label names it «за рік»; «Усе» — «за весь час», «1М» — «за місяць»", async () => {
+  it("GRID-02@poc FR 16: choosing «1Р» reads the year and the change label names it «за рік»; «Усе» — «за весь час», «1М» — «за місяць»", async () => {
     const { client, urls } = api();
     renderAt(at, client);
     const balance = await screen.findByRole("region", { name: "Баланс" });
@@ -711,7 +711,7 @@ describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart",
     }
   });
 
-  it("GRID-02@PoC FR 16 «Стани» loading: the chart is a skeleton of its height while the balance and the rest of the card are shown", async () => {
+  it("GRID-02@poc FR 16 «Стани» loading: the chart is a skeleton of its height while the balance and the rest of the card are shown", async () => {
     let release: (r: Reply) => void = () => undefined;
     const pending = new Promise<Reply>((resolve) => (release = resolve));
     renderAt(at, api({ [`/v1/accounts/${ACCOUNT_ID}/balance-history`]: () => pending }).client);
@@ -724,7 +724,7 @@ describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart",
     expect(balance.querySelector(".ws-skeleton")).toBeNull();
   });
 
-  it("GRID-02@PoC FR 16 «Стани» error: «Не вдалося побудувати графік», «Код: …» and «Спробувати ще раз» reads it again; the rest of the card stays", async () => {
+  it("GRID-02@poc FR 16 «Стани» error: «Не вдалося побудувати графік», «Код: …» and «Спробувати ще раз» reads it again; the rest of the card stays", async () => {
     let calls = 0;
     renderAt(
       at,
@@ -746,7 +746,7 @@ describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart",
     expect(calls).toBe(2);
   });
 
-  it("GRID-02@PoC FR 16 «Стани» empty: an account without history says «Ще немає історії» and shows no change", async () => {
+  it("GRID-02@poc FR 16 «Стани» empty: an account without history says «Ще немає історії» and shows no change", async () => {
     renderAt(
       at,
       api({
@@ -762,7 +762,7 @@ describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart",
     expect(within(balance).getByRole("radiogroup", { name: "Період графіка" })).toBeTruthy();
   });
 
-  it("GRID-02@PoC FR 16: a multi-currency account has a line and a change per currency, without conversion", async () => {
+  it("GRID-02@poc FR 16: a multi-currency account has a line and a change per currency, without conversion", async () => {
     const multi = detail({
       currencies: [
         { currency: "EUR", balance: eur("5200.00"), balanceDate: "2026-11-02", balanceSet: true },
@@ -803,7 +803,7 @@ describe("GRID-02@PoC FR 16 «Картка рахунку»: the balance chart",
     expect(changes[1]).toContain("▼ 700,00 ₴ · 14,0 %");
   });
 
-  it("GRID-02@PoC FR 16 (П-15): the chart's texts in English — «1M · 3M · 1Y · All», «View: Chart», the label and «for 3 months»", async () => {
+  it("GRID-02@poc FR 16 (П-15): the chart's texts in English — «1M · 3M · 1Y · All», «View: Chart», the label and «for 3 months»", async () => {
     const { client } = api();
     render(
       <AuthApiProvider value={client}>

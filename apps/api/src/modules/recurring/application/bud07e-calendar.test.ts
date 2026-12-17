@@ -24,8 +24,8 @@ function deps(loans: readonly LoanAccount[], debts: string[] = []): CalendarDeps
 
 const range = { from: "2026-11-01", to: "2026-11-30" };
 
-describe("BUD-07@PoC FR 16: «Кредит» accounts in the calendar (application)", () => {
-  it("BUD-07@PoC FR 16: a loan without a monthly payment («Додайте ставку і платіж») has no planned payment but is listed", async () => {
+describe("BUD-07@poc FR 16: «Кредит» accounts in the calendar (application)", () => {
+  it("BUD-07@poc FR 16: a loan without a monthly payment («Додайте ставку і платіж») has no planned payment but is listed", async () => {
     const loans: LoanAccount[] = [
       {
         accountId: "loan-0",
@@ -43,7 +43,7 @@ describe("BUD-07@PoC FR 16: «Кредит» accounts in the calendar (applicati
     expect(c.period.charges).toBe(0);
   });
 
-  it("BUD-07@PoC FR 16: without a rate the payment has no interest; with one, today's debt while the month is unpaid", async () => {
+  it("BUD-07@poc FR 16: without a rate the payment has no interest; with one, today's debt while the month is unpaid", async () => {
     const base = {
       accountId: "loan-1",
       name: "Кредит",
@@ -63,7 +63,7 @@ describe("BUD-07@PoC FR 16: «Кредит» accounts in the calendar (applicati
     expect(c.period.remaining?.toDecimalString()).toBe("250");
   });
 
-  it("BUD-07@PoC FR 16: a loan payment without a rate to the reporting currency leaves the totals without a figure", async () => {
+  it("BUD-07@poc FR 16: a loan payment without a rate to the reporting currency leaves the totals without a figure", async () => {
     const loans: LoanAccount[] = [
       {
         accountId: "loan-1",
@@ -94,8 +94,8 @@ describe("BUD-07@PoC FR 16: «Кредит» accounts in the calendar (applicati
   });
 });
 
-describe("BUD-07@PoC FR 16, FR 7: the start of the read and «За рік» (review round 1)", () => {
-  it("BUD-07@PoC FR 16: from the oldest day allowed, the payments of that whole month are read, so an earlier one still pays its month", async () => {
+describe("BUD-07@poc FR 16, FR 7: the start of the read and «За рік» (review round 1)", () => {
+  it("BUD-07@poc FR 16: from the oldest day allowed, the payments of that whole month are read, so an earlier one still pays its month", async () => {
     const asked: string[] = [];
     const inflows = [
       { accountId: "loan-1", transactionId: "t-sep", date: "2025-09-05" },
@@ -129,7 +129,7 @@ describe("BUD-07@PoC FR 16, FR 7: the start of the read and «За рік» (rev
     ]);
   });
 
-  it("BUD-07@PoC FR 7: «За рік» of a payment ending within the year counts only its charges up to the end date", async () => {
+  it("BUD-07@poc FR 7: «За рік» of a payment ending within the year counts only its charges up to the end date", async () => {
     const p = {
       id: "p",
       name: "Синтетичний курс",

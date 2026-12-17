@@ -25,8 +25,8 @@ const serviceWith = (readTable: OriginalReader["readTable"], read: () => Promise
 const ask = (s: ReturnType<typeof serviceWith>) => s.table("h", "f", { from: 1, rows: 10 });
 const bytes = async () => Buffer.from([1]);
 
-describe("IMP-09@PoC FR 2: the service of the raw table", () => {
-  it("IMP-09@PoC FR 2: an original that is gone, a text file and an unknown sheet are «not found»; any other refusal goes up", async () => {
+describe("IMP-09@poc FR 2: the service of the raw table", () => {
+  it("IMP-09@poc FR 2: an original that is gone, a text file and an unknown sheet are «not found»; any other refusal goes up", async () => {
     expect(await ask(serviceWith(async (load) => (await load(), WINDOW), bytes))).toBe(WINDOW);
     expect(
       await ask(
@@ -43,7 +43,7 @@ describe("IMP-09@PoC FR 2: the service of the raw table", () => {
     ).rejects.toMatchObject({ code: "CORRUPTED" });
   });
 
-  it("IMP-09@PoC FR 2: every cell of the window is masked — an IBAN keeps its last 4 characters", () => {
+  it("IMP-09@poc FR 2: every cell of the window is masked — an IBAN keeps its last 4 characters", () => {
     expect(maskedTable(WINDOW).rows[0]!.cells[0]).toBe("Платіж …4821");
   });
 });

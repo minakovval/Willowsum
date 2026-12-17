@@ -5,7 +5,7 @@ import { space } from "../tokens/index.ts";
 import { Tooltip, TruncatedText } from "./Tooltip.tsx";
 
 /**
- * CMP-25@PoC Tooltip. jsdom has no layout, so the tests set the measured sizes: a box `clientWidth` wide holding
+ * CMP-25@poc Tooltip. jsdom has no layout, so the tests set the measured sizes: a box `clientWidth` wide holding
  * text `scrollWidth` wide is cut off with an ellipsis when the text is wider.
  */
 const FULL_NAME = "Відпустка в Карпатах з дітьми влітку 2027 року";
@@ -57,8 +57,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("CMP-25@PoC Tooltip", () => {
-  it("CMP-25@PoC AC1: a card name cut off with an ellipsis shows the full name at once on hover, at most 320 px wide", () => {
+describe("CMP-25@poc Tooltip", () => {
+  it("CMP-25@poc AC1: a card name cut off with an ellipsis shows the full name at once on hover, at most 320 px wide", () => {
     vi.useFakeTimers();
     mockTextBox(120, 360);
     render(<TruncatedText text={FULL_NAME} />);
@@ -70,10 +70,10 @@ describe("CMP-25@PoC Tooltip", () => {
     expect(isShown()).toBe(true);
     expect(tooltip()!.textContent).toBe(FULL_NAME);
 
-    // The 320 px limit is in the stylesheet: Tooltip.css.test.ts «CMP-25@PoC AC1».
+    // The 320 px limit is in the stylesheet: Tooltip.css.test.ts «CMP-25@poc AC1».
   });
 
-  it("CMP-25@PoC AC2: a name that fits has no tooltip on hover or Tab and does not take the focus", () => {
+  it("CMP-25@poc AC2: a name that fits has no tooltip on hover or Tab and does not take the focus", () => {
     mockTextBox(360, 360);
     render(
       <>
@@ -95,7 +95,7 @@ describe("CMP-25@PoC Tooltip", () => {
     expect(tooltip()).toBeNull();
   });
 
-  it("CMP-25@PoC AC3: Escape closes the tooltip of an abbreviated amount in focus", () => {
+  it("CMP-25@poc AC3: Escape closes the tooltip of an abbreviated amount in focus", () => {
     // The box is 40 px; every text is 10 px per character, so only the abbreviation (still too wide) is chosen.
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(40);
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
@@ -124,7 +124,7 @@ describe("CMP-25@PoC Tooltip", () => {
     expect(document.activeElement).toBe(amount);
   });
 
-  it("CMP-25@PoC AC4: scrolling the page closes an open tooltip", () => {
+  it("CMP-25@poc AC4: scrolling the page closes an open tooltip", () => {
     mockTextBox(120, 360);
     render(<TruncatedText text={FULL_NAME} />);
     const name = nameEl();
@@ -141,7 +141,7 @@ describe("CMP-25@PoC Tooltip", () => {
     expect(isShown()).toBe(false);
   });
 
-  describe("CMP-25@PoC FR «Стани»: opens on hover and keyboard focus, closes on Esc, leave, blur, scroll", () => {
+  describe("CMP-25@poc FR «Стани»: opens on hover and keyboard focus, closes on Esc, leave, blur, scroll", () => {
     beforeEach(() => mockTextBox(120, 360));
 
     it("opens at once on keyboard focus and closes when the focus leaves", () => {
@@ -304,7 +304,7 @@ describe("CMP-25@PoC Tooltip", () => {
     });
   });
 
-  describe("CMP-25@PoC FR «Стани»: placement", () => {
+  describe("CMP-25@poc FR «Стани»: placement", () => {
     beforeEach(() => {
       mockTextBox(120, 360);
       Object.defineProperty(window, "innerWidth", { configurable: true, value: 1280 });
@@ -347,7 +347,7 @@ describe("CMP-25@PoC Tooltip", () => {
     });
   });
 
-  describe("CMP-25@PoC FR «Клавіатура і екранний читач»", () => {
+  describe("CMP-25@poc FR «Клавіатура і екранний читач»", () => {
     it("role tooltip, linked by aria-describedby; the full text is in the element's own content", () => {
       mockTextBox(120, 360);
       render(<TruncatedText text={FULL_NAME} />);
@@ -401,7 +401,7 @@ describe("CMP-25@PoC Tooltip", () => {
     });
   });
 
-  it("CMP-25@PoC: the measured box is re-read when it changes size", () => {
+  it("CMP-25@poc: the measured box is re-read when it changes size", () => {
     let observed: ResizeObserverCallback | null = null;
     vi.stubGlobal(
       "ResizeObserver",

@@ -1,5 +1,5 @@
 /**
- * sec795 (security review of PR #795, IMP-01@PoC item 4; ARC-06@PoC FR 4): the XLSX reader reads the same package
+ * sec795 (security review of PR #795, IMP-01@poc item 4; ARC-06@poc FR 4): the XLSX reader reads the same package
  * file-storage's inspection checked — the same end record and no part twice — so no part escapes the ZIP bounds and
  * the format checks done before the file was stored. Synthetic packages built here.
  */

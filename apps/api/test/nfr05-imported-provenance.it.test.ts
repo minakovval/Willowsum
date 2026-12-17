@@ -39,7 +39,7 @@ import {
 } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * NFR-05@PoC v2 FR 7, the imported-records part (owner decision 2026-12-04), through the real API on a real PostgreSQL:
+ * NFR-05@import FR 7, the imported-records part (owner decision 2026-12-04), through the real API on a real PostgreSQL:
  * every imported record has an external identifier, its source (batch, file, row), the date of its import and the list
  * of its fields changed by hand; the bank's data — the same batch applied again, the bank's posted row that replaces a
  * pending one — never overwrites a person's change, and applying again makes no duplicate. Helpers as in
@@ -309,8 +309,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank's data never overwrites a person's change", () => {
-  it("NFR-05@PoC v2 FR 7: an imported record has its external identifier, source (batch, file, row), import date and an empty list of fields changed by hand; a manual one has no external identifier", async () => {
+describe("NFR-05@import FR 7: an imported record keeps its source, and the bank's data never overwrites a person's change", () => {
+  it("NFR-05@import FR 7: an imported record has its external identifier, source (batch, file, row), import date and an empty list of fields changed by hand; a manual one has no external identifier", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const batch = { batchId: randomUUID(), fileId: randomUUID() };
@@ -345,7 +345,7 @@ describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank'
     });
   });
 
-  it("NFR-05@PoC v2 FR 7: a person's change of an imported record is recorded; the same batch applied again makes no duplicate and keeps the person's values", async () => {
+  it("NFR-05@import FR 7: a person's change of an imported record is recorded; the same batch applied again makes no duplicate and keeps the person's values", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const batch = { batchId: randomUUID(), fileId: randomUUID() };
@@ -371,7 +371,7 @@ describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank'
     expect(await balance(space, a)).toBe("87.5");
   });
 
-  it("NFR-05@PoC v2 FR 7: the bank posts a pending record a person changed — the posted record keeps the person's texts and note and their list; the money is the bank's", async () => {
+  it("NFR-05@import FR 7: the bank posts a pending record a person changed — the posted record keeps the person's texts and note and their list; the money is the bank's", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const pending = await pendingImported(space, a, "-30.00", "2026-10-10");
@@ -430,7 +430,7 @@ describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank'
       )
     ).rows[0]!;
 
-  it("NFR-05@PoC v2 FR 7, ARC-04@PoC v2 FR 5 (owner 2026-12-05): the bank's final amount differs from the one a person corrected — the bank's amount, date and account win, the person's texts, note, tags and «Одноразова витрата» stay, and the record is back in «До розбору»", async () => {
+  it("NFR-05@import FR 7, ARC-04@accounts FR 5 (owner 2026-12-05): the bank's final amount differs from the one a person corrected — the bank's amount, date and account win, the person's texts, note, tags and «Одноразова витрата» stay, and the record is back in «До розбору»", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const pending = await reviewedAndEdited(space, a);
@@ -449,7 +449,7 @@ describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank'
     expect(await balance(space, a)).toBe("68.8");
   });
 
-  it("NFR-05@PoC v2 FR 7 (owner 2026-12-05): the bank's final amount is the one the person corrected — the record stays reviewed", async () => {
+  it("NFR-05@import FR 7 (owner 2026-12-05): the bank's final amount is the one the person corrected — the record stays reviewed", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const pending = await reviewedAndEdited(space, a);
@@ -459,7 +459,7 @@ describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank'
     expect(await reviewOf(space, posted)).toMatchObject({ review: "confirmed", one_off: true, tags: 1 });
   });
 
-  it("NFR-05@PoC v2 FR 7 (security review): a record a person confirmed without changing anything, and one a person changed but left in «До розбору», go back to «До розбору» when the bank posts", async () => {
+  it("NFR-05@import FR 7 (security review): a record a person confirmed without changing anything, and one a person changed but left in «До розбору», go back to «До розбору» when the bank posts", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const untouched = await pendingImported(space, a, "-30.00", "2026-10-10");
@@ -485,7 +485,7 @@ describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank'
     expect(await reviewOf(space, postedEdited)).toMatchObject({ review: "queued" });
   });
 
-  it("NFR-05@PoC v2 FR 7: a person corrected only the amount of a pending record and confirmed it — the bank posts another amount: the bank's amount wins and the record is back in «До розбору»", async () => {
+  it("NFR-05@import FR 7: a person corrected only the amount of a pending record and confirmed it — the bank posts another amount: the bank's amount wins and the record is back in «До розбору»", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const pending = await pendingImported(space, a, "-30.00", "2026-10-10");
@@ -510,7 +510,7 @@ describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank'
     expect(await balance(space, a)).toBe("68.8");
   });
 
-  it("NFR-05@PoC v2 FR 7 (#1249): a person corrected only the amount of a pending record and confirmed it — the bank posts the same corrected amount: the record stays confirmed; another amount puts it back in «До розбору»", async () => {
+  it("NFR-05@import FR 7 (#1249): a person corrected only the amount of a pending record and confirmed it — the bank posts the same corrected amount: the record stays confirmed; another amount puts it back in «До розбору»", async () => {
     const run = async (postedAmount: string) => {
       const space = await newSpace();
       const a = await createAccount(space, "100.00");
@@ -542,7 +542,7 @@ describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank'
     expect(other.balance).toBe("68.8");
   });
 
-  it("NFR-05@PoC v2 FR 7: a person split a pending record and the bank posts another amount — the split goes on to the posted record marked «потребує перегляду», the record is in «До розбору»; the same amount keeps the split without the mark", async () => {
+  it("NFR-05@import FR 7: a person split a pending record and the bank posts another amount — the split goes on to the posted record marked «потребує перегляду», the record is in «До розбору»; the same amount keeps the split without the mark", async () => {
     const splitOfRow = async (space: Space, id: string) =>
       (
         await db.owner.query<{
@@ -592,7 +592,7 @@ describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank'
     });
   });
 
-  it("NFR-05@PoC v2 FR 7: a pending record nobody changed takes the bank's posted texts, with an empty list", async () => {
+  it("NFR-05@import FR 7: a pending record nobody changed takes the bank's posted texts, with an empty list", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const pending = await pendingImported(space, a, "-30.00", "2026-10-10");
@@ -606,7 +606,7 @@ describe("NFR-05@PoC v2 FR 7: an imported record keeps its source, and the bank'
     });
   });
 
-  it("NFR-05@PoC v2 FR 7: the list holds only the known field names, at most ten (ARC-05)", async () => {
+  it("NFR-05@import FR 7: the list holds only the known field names, at most ten (ARC-05)", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const id = await imported(space, a, "-1.00", "2026-10-10");

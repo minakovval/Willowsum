@@ -223,7 +223,7 @@ describe("/gallery/tokens (DS-22)", () => {
     for (const c of ["delete", "form", "word", "error"])
       expect(section("g-dialog").querySelector(`button[data-case="${c}"]`)).not.toBeNull();
     // The Icons, icon-only buttons, Transaction row and Toolbar sections are on the page (their tests render the part alone);
-    // CMP-33@PoC: the page itself lists the PoC set and names the same seven buttons as the rebuilt parts.
+    // CMP-33@poc: the page itself lists the PoC set and names the same seven buttons as the rebuilt parts.
     const codes = [...section("g-icons").querySelectorAll("code")].map((c) => c.textContent);
     expect(codes).toContain("mortgage");
     for (const name of ["property", "wine", "insurance-health", "investment-public"])
@@ -284,7 +284,7 @@ describe("/gallery/tokens (DS-22)", () => {
     // left it under 2x headroom on a loaded CI runner (#610: PRs #1240, #1233). Its assertions are unchanged.
   }, 20_000);
 
-  it("CMP-58@PoC v2 gallery: the View switch section shows the same button in two cards, the list group, no switch for one view, the inactive switch, loading and error", () => {
+  it("CMP-58@accounts gallery: the View switch section shows the same button in two cards, the list group, no switch for one view, the inactive switch, loading and error", () => {
     window.localStorage.clear();
     const { container } = renderSection(<ViewSwitchDemo />);
     const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
@@ -302,7 +302,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("menu-a").textContent).toContain("Вміст вигляду: Кільце");
   });
 
-  it("CMP-11@PoC v2 gallery: the card tabs show the selected tab, the count pill, the disabled tab with its reason and the loading panel with the tabs available", () => {
+  it("CMP-11@accounts gallery: the card tabs show the selected tab, the count pill, the disabled tab with its reason and the loading panel with the tabs available", () => {
     const { container } = renderSection(<TabsDemo />);
     const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
     const card = within(at("tabs-card"));
@@ -315,7 +315,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(at("tabs-loading")).getAllByRole("tab")).toHaveLength(4);
   });
 
-  it("CMP-24@PoC v2 gallery: three failed retries make «Довідка і підтримка» the main action and it opens the form with the code", () => {
+  it("CMP-24@accounts gallery: three failed retries make «Довідка і підтримка» the main action and it opens the form with the code", () => {
     const { container } = renderSection(<StatesDemo />);
     const at = container.querySelector<HTMLElement>('[data-case="state-error-support"]')!;
     const retry = () => within(at).getByRole("button", { name: "Спробувати ще раз" });
@@ -326,7 +326,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at.textContent).toContain("код запиту підставлено: ACC-7F3A");
   });
 
-  it("CMP-26@PoC v2 gallery: the list of assets is remembered as a table after a reload", () => {
+  it("CMP-26@accounts gallery: the list of assets is remembered as a table after a reload", () => {
     window.localStorage.clear();
     const first = renderSection(<TableDemo />);
     const at = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-case="table-view"]')!;
@@ -339,7 +339,7 @@ describe("/gallery/tokens (DS-22)", () => {
     window.localStorage.clear();
   });
 
-  it("CMP-32@PoC v2 gallery: the open panel foot reads «Показати N транзакцій» and follows the draft", () => {
+  it("CMP-32@accounts gallery: the open panel foot reads «Показати N транзакцій» and follows the draft", () => {
     renderSection(<FilterBarDemo />);
     fireEvent.click(screen.getByRole("button", { name: "Фільтри · 2" }));
     expect(screen.getByRole("button", { name: /^Показати 64\s+транзакції$/ })).toBeTruthy();
@@ -406,7 +406,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(fit()).toContain("₴1.23M");
   });
 
-  it("DS-04@PoC AC13, FR 15: «Великі суми і скорочення» shows 0,01 € to 12 345 678 901,00 € in cards of 360, 240, 160 and 110 px, abbreviated with the full value in a tooltip", () => {
+  it("DS-04@poc AC13, FR 15: «Великі суми і скорочення» shows 0,01 € to 12 345 678 901,00 € in cards of 360, 240, 160 and 110 px, abbreviated with the full value in a tooltip", () => {
     // jsdom has no layout: every box is 40 px wide and text is 10 px per character, so the large
     // amounts do not fit and switch to the abbreviated form; 0,01 € is never abbreviated.
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(40);
@@ -427,7 +427,7 @@ describe("/gallery/tokens (DS-22)", () => {
       const text = norm(box.textContent);
       expect(text).toContain("0,01 €");
       expect(norm(box.innerHTML)).toContain("12,35 млрд €");
-      // The full value stays in the tooltip (CMP-25@PoC) and for screen readers.
+      // The full value stays in the tooltip (CMP-25@poc) and for screen readers.
       const tips = [...box.querySelectorAll(".ws-amount-fit[aria-describedby]")].map((el) =>
         norm(document.getElementById(el.getAttribute("aria-describedby")!)!.textContent),
       );
@@ -437,7 +437,7 @@ describe("/gallery/tokens (DS-22)", () => {
     }
   });
 
-  it("CMP-33@PoC, DS-12@PoC FR 10: «Іконки» shows the PoC set — no asset-type, insurance or investment icons; products end with «Інше»", () => {
+  it("CMP-33@poc, DS-12@poc FR 10: «Іконки» shows the PoC set — no asset-type, insurance or investment icons; products end with «Інше»", () => {
     // The set the Icons section lists (POC_ICON_GROUPS, PRODUCT_ICONS) rendered with its captions, not the whole gallery.
     const { container } = render(
       <I18nProvider initialLocale="uk">
@@ -462,7 +462,7 @@ describe("/gallery/tokens (DS-22)", () => {
       expect(icon.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("CMP-33@PoC AC3, DS-12@PoC AC2: «Кнопки лише з іконкою» — every icon-only button has a name and the same tooltip", () => {
+  it("CMP-33@poc AC3, DS-12@poc AC2: «Кнопки лише з іконкою» — every icon-only button has a name and the same tooltip", () => {
     const { container } = render(
       <I18nProvider initialLocale="uk">
         <IconOnlyButtons />
@@ -496,7 +496,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(section).getByRole("button", { name: "Options" })).toBeTruthy();
   });
 
-  it("CMP-25@PoC gallery: the Tooltip section shows a cut-off name, a name that fits, an abbreviated amount and an icon-only button", () => {
+  it("CMP-25@poc gallery: the Tooltip section shows a cut-off name, a name that fits, an abbreviated amount and an icon-only button", () => {
     // jsdom has no layout: every box is 40 px wide, the names are 400 px of text, the amounts 10 px per character.
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(40);
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
@@ -523,7 +523,7 @@ describe("/gallery/tokens (DS-22)", () => {
     );
   });
 
-  it("CMP-04@PoC gallery: the Checkbox section shows every state, a cut-off label and a parent that is «частково» over five items", () => {
+  it("CMP-04@poc gallery: the Checkbox section shows every state, a cut-off label and a parent that is «частково» over five items", () => {
     const { container } = renderDemo("g-checkbox", "gallery.checkbox.title", <CheckboxDemo />);
     expect(container.querySelector("#g-checkbox")!.textContent).toBe("Прапорець");
     const at = (c: string) => within(container.querySelector<HTMLElement>(`[data-case="${c}"]`)!);
@@ -546,7 +546,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("group").getAllByRole("checkbox")[0]!.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("DAT-05@PoC gallery: the states section shows empty (area, block, without rights), loading, error beside a working card, partial data and «Немає доступу»", () => {
+  it("DAT-05@poc gallery: the states section shows empty (area, block, without rights), loading, error beside a working card, partial data and «Немає доступу»", () => {
     const { container } = renderSection(<StatesDemo />);
     const at = (c: string) => within(container.querySelector<HTMLElement>(`[data-case="state-${c}"]`)!);
     expect(at("empty-area").getByRole("heading", { level: 2 }).textContent).toBe("Транзакцій ще немає");
@@ -564,7 +564,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
   });
 
-  it("CMP-22@PoC gallery: the Skeleton section shows every variant, the slow line, and swaps the skeleton for its content", () => {
+  it("CMP-22@poc gallery: the Skeleton section shows every variant, the slow line, and swaps the skeleton for its content", () => {
     const { container } = renderDemo("g-skeleton", "gallery.skeleton.title", <SkeletonDemo />);
     expect(container.querySelector("#g-skeleton")!.textContent).toBe("Скелетон");
     const at = (c: string) => container.querySelector(`[data-case="${c}"]`)!;
@@ -585,7 +585,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(swap.querySelectorAll(".ws-skeleton-row")).toHaveLength(3);
   });
 
-  it("CMP-19@PoC AC1 gallery: the Banner section shows the failed payment as an error banner with «✕», «Помилка» and «Оновити спосіб оплати», announced at once", () => {
+  it("CMP-19@poc AC1 gallery: the Banner section shows the failed payment as an error banner with «✕», «Помилка» and «Оновити спосіб оплати», announced at once", () => {
     const { container } = renderDemo("g-banner", "gallery.banner.title", <BannerDemo />);
     expect(container.querySelector("#g-banner")!.textContent).toBe("Банер");
     const error = container.querySelector<HTMLElement>(
@@ -607,7 +607,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(closable.querySelector(".ws-banner")).toBeNull();
   });
 
-  it("CMP-19@PoC AC2 gallery, DS-03@PoC AC9 gallery: three connections that need action are one banner with the count «3 підключення потребують дії»", () => {
+  it("CMP-19@poc AC2 gallery, DS-03@poc AC9 gallery: three connections that need action are one banner with the count «3 підключення потребують дії»", () => {
     const { container } = renderDemo("g-banner", "gallery.banner.title", <BannerDemo />);
     const merged = container.querySelectorAll('[data-case="banner-merged"] .ws-banner');
     expect(merged).toHaveLength(1);
@@ -615,7 +615,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(merged[0]!.getAttribute("data-count")).toBe("3");
   });
 
-  it("BUD-12@PoC FR 6 gallery: the Toast section shows an error under one success or information message, with «Відмінити», information and an error", () => {
+  it("BUD-12@poc FR 6 gallery: the Toast section shows an error under one success or information message, with «Відмінити», information and an error", () => {
     const { container } = renderDemo("g-toast", "gallery.toast.title", <ToastDemo />);
     const section = container.querySelector<HTMLElement>("#g-toast")!.closest("section")!;
     expect(container.querySelector("#g-toast")!.textContent).toBe("Спливне повідомлення");
@@ -627,7 +627,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(toast().getAttribute("role")).toBe("status");
     expect(within(toast()).getByRole("button", { name: "Відмінити" })).toBeTruthy();
     show("error");
-    // CMP-20@PoC AC11: the error sits under the success message, both are shown.
+    // CMP-20@poc AC11: the error sits under the success message, both are shown.
     expect(document.querySelectorAll(".ws-toast")).toHaveLength(2);
     show("info");
     expect(document.querySelectorAll(".ws-toast")).toHaveLength(2);
@@ -641,13 +641,13 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(document.querySelector('.ws-toast[data-tone="error"]')).toBeNull();
   });
 
-  it("CMP-74@PoC AC7 gallery: the estimated total reads «612 з ~900» without «лишилось»", () => {
+  it("CMP-74@poc AC7 gallery: the estimated total reads «612 з ~900» without «лишилось»", () => {
     const { container } = renderSection(<ProgressDemo />);
     const text = container.querySelector('[data-case="estimate"] .ws-progress-text')!.textContent;
     expect(norm(text)).toBe("612 з ~900");
   });
 
-  it("CMP-61@PoC AC10, AC11 gallery: a single action is a named button, several are «Ще дії»; the row has the pencil and «…» at its end", () => {
+  it("CMP-61@poc AC10, AC11 gallery: a single action is a named button, several are «Ще дії»; the row has the pencil and «…» at its end", () => {
     const { container } = renderSection(<MoreActionsDemo />);
     const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
     expect(within(at("one")).getByRole("button", { name: "Експортувати" })).toBeTruthy();
@@ -659,13 +659,13 @@ describe("/gallery/tokens (DS-22)", () => {
     ).toEqual(["Ще дії"]);
   });
 
-  it("DS-12@PoC FR 6 gallery: the row case is a real list row, so its «…» shows on hover or focus of the row", () => {
+  it("DS-12@poc FR 6 gallery: the row case is a real list row, so its «…» shows on hover or focus of the row", () => {
     const { container } = renderSection(<MoreActionsDemo />);
     const row = container.querySelector<HTMLElement>('[data-case="row"] .ws-list-row-template')!;
     expect(row.querySelector(".ws-row-actions--reveal")).not.toBeNull();
   });
 
-  it("CMP-74@PoC gallery: the Progress section shows running, counting, stacked, done and error, and a live case that steps, fails and finishes", () => {
+  it("CMP-74@poc gallery: the Progress section shows running, counting, stacked, done and error, and a live case that steps, fails and finishes", () => {
     const { container } = renderSection(<ProgressDemo />);
     const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
     expect(norm(at("queue").querySelector(".ws-progress-text")!.textContent)).toBe("31 з 103 · лишилось 72");
@@ -701,7 +701,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(liveBar.getAttribute("aria-valuenow")).toBe("0");
   });
 
-  it("DS-23@PoC gallery: the Status section lists every entry of the dictionary, the usage scale with eight overspend levels, the deviation steps and the form steps", () => {
+  it("DS-23@poc gallery: the Status section lists every entry of the dictionary, the usage scale with eight overspend levels, the deviation steps and the form steps", () => {
     const { container: section } = renderSection(<StatusDemo />);
     expect(section.querySelectorAll("[data-status-row]")).toHaveLength(STATUS_DICTIONARY.length);
     const overdue = section.querySelector<HTMLElement>('[data-status-row="d.overdue"]')!;
@@ -730,7 +730,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(section.querySelectorAll('[data-case="steps"] .ws-stepper-item')).toHaveLength(5);
   });
 
-  it("CMP-03@PoC gallery: the Select section shows the native list in every state, «з пошуком» and the list buttons", () => {
+  it("CMP-03@poc gallery: the Select section shows the native list in every state, «з пошуком» and the list buttons", () => {
     const { container } = renderDemo("g-select", "gallery.select.title", <SelectDemo />);
     const section = container.querySelector("#g-select")!.closest("section")!;
     expect(container.querySelector("#g-select")!.textContent).toBe("Список вибору");
@@ -756,7 +756,7 @@ describe("/gallery/tokens (DS-22)", () => {
     ]);
   });
 
-  it("CMP-75@PoC v2 FR 1: the Link section shows four kinds in rest, hover, focus and disabled, the <a> and <button> forms, an external link, running text and a long text", () => {
+  it("CMP-75@ui-base FR 1: the Link section shows four kinds in rest, hover, focus and disabled, the <a> and <button> forms, an external link, running text and a long text", () => {
     const { container } = renderDemo("g-link", "gallery.link.title", <LinkDemo />);
     expect(container.querySelector("#g-link")!.textContent).toBe("Посилання");
     const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
@@ -781,7 +781,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(at("link-long")).getByRole("button").textContent).toContain("бюджету_без_пробілів_у_назві");
   });
 
-  it("CMP-76@PoC v2 FR 1: the Disclosure section shows row, inline and show-all in collapsed, expanded, hover and focus; a live list, an empty one and a long heading", () => {
+  it("CMP-76@ui-base FR 1: the Disclosure section shows row, inline and show-all in collapsed, expanded, hover and focus; a live list, an empty one and a long heading", () => {
     const { container } = renderDemo("g-disclosure", "gallery.disclosure.title", <DisclosureDemo />);
     expect(container.querySelector("#g-disclosure")!.textContent).toBe("Розгортання рядка");
     const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
@@ -807,7 +807,7 @@ describe("/gallery/tokens (DS-22)", () => {
     );
   });
 
-  it("CMP-78@PoC v2 FR 1: the ChoiceCard section shows two kinds in not chosen, hover, focus, chosen and disabled; a live radiogroup and a live group of actions", () => {
+  it("CMP-78@ui-base FR 1: the ChoiceCard section shows two kinds in not chosen, hover, focus, chosen and disabled; a live radiogroup and a live group of actions", () => {
     const { container } = renderDemo("g-choice-card", "gallery.choice.title", <ChoiceDemo />);
     expect(container.querySelector("#g-choice-card")!.textContent).toBe("Картка вибору");
     const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
@@ -837,7 +837,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(at("choice-long")).getByRole("button").textContent).toContain("гір_без_пробілів_у_назві");
   });
 
-  it("CMP-77@PoC v2 FR 1: the SortHeader section shows inactive, ascending, descending, hover and focus, a long column name and a live table with its polite region", () => {
+  it("CMP-77@ui-base FR 1: the SortHeader section shows inactive, ascending, descending, hover and focus, a long column name and a live table with its polite region", () => {
     const { container } = renderDemo("g-sort-header", "gallery.sortHeader.title", <SortHeaderDemo />);
     expect(container.querySelector("#g-sort-header")!.textContent).toBe("Заголовок сортування");
     const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
@@ -857,7 +857,7 @@ describe("/gallery/tokens (DS-22)", () => {
     );
   });
 
-  it("CMP-01@PoC gallery: the Button section shows each variant at rest, with an icon, disabled with its reason and loading; sizes, icon-only, a row and a live case", () => {
+  it("CMP-01@poc gallery: the Button section shows each variant at rest, with an icon, disabled with its reason and loading; sizes, icon-only, a row and a live case", () => {
     vi.useFakeTimers();
     const { container } = renderDemo("g-button", "gallery.button.title", <ButtonDemo />);
     expect(container.querySelector("#g-button")!.textContent).toBe("Кнопка");
@@ -891,7 +891,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("button-sizes").querySelectorAll(".ws-button-sm")).toHaveLength(3);
     expect(within(at("button-icon-only")).getByRole("button", { name: "Фільтр" }).textContent).toBe("");
     expect(at("button-row").querySelectorAll(".ws-button-primary")).toHaveLength(1);
-    // CMP-01@PoC AC 7 (board П-1): the page header row — secondary, tonal, «…» — and the form row, «Скасувати» before the disabled primary.
+    // CMP-01@poc AC 7 (board П-1): the page header row — secondary, tonal, «…» — and the form row, «Скасувати» before the disabled primary.
     const head = at("button-page-header");
     expect(within(head).getByRole("button", { name: "Нова транзакція" }).className).toContain(
       "ws-button-tonal",
@@ -918,7 +918,7 @@ describe("/gallery/tokens (DS-22)", () => {
     vi.useRealTimers();
   });
 
-  it("CMP-02@PoC gallery: the date section shows today with its calendar, an empty required date with its error and a disabled one with its reason", () => {
+  it("CMP-02@poc gallery: the date section shows today with its calendar, an empty required date with its error and a disabled one with its reason", () => {
     const { container } = renderDemo("g-date", "gallery.date.title", <DateFieldDemo />);
     expect(container.querySelector("#g-date")!.textContent).toBe("Поле дати");
     const section = container.querySelector("#g-date")!.closest("section")!;
@@ -944,7 +944,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(section.querySelectorAll(".ws-skeleton").length).toBeGreaterThan(0);
   });
 
-  it("CMP-02@PoC gallery: the Field section shows empty, required with counter, error, disabled, read-only, search and the amount cases", () => {
+  it("CMP-02@poc gallery: the Field section shows empty, required with counter, error, disabled, read-only, search and the amount cases", () => {
     const { container } = renderDemo("g-field", "gallery.field.title", <FieldDemo />);
     expect(container.querySelector("#g-field")!.textContent).toBe("Поле введення");
     const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="field-${c}"]`)!;
@@ -981,7 +981,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("abbreviated").querySelector(".gallery-field__narrow")).not.toBeNull();
   });
 
-  it("DS-03@PoC FR 13 gallery: the Field section shows an account name at 40 of 40 and both amount errors as typed, each with its error text in place of the hint", () => {
+  it("DS-03@poc FR 13 gallery: the Field section shows an account name at 40 of 40 and both amount errors as typed, each with its error text in place of the hint", () => {
     const { container } = renderDemo("g-field", "gallery.field.title", <FieldDemo />);
     const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="field-${c}"]`)!;
     const name = within(at("full")).getByRole<HTMLInputElement>("textbox", { name: "Назва рахунку" });
@@ -1000,7 +1000,7 @@ describe("/gallery/tokens (DS-22)", () => {
     }
   });
 
-  it("CMP-27@PoC gallery: the ListRow section shows an account, a debt with a real minus, a selected row, an archived record, a long name and the loading skeleton", () => {
+  it("CMP-27@poc gallery: the ListRow section shows an account, a debt with a real minus, a selected row, an archived record, a long name and the loading skeleton", () => {
     const { container } = renderDemo("g-list-row", "gallery.listRow.title", <ListRowDemo />);
     expect(container.querySelector("#g-list-row")!.textContent).toBe("Рядок списку");
     const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
@@ -1021,7 +1021,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("list-row-opened").textContent).toBe("Відкрито: debt");
   });
 
-  it("CMP-28@PoC gallery: the TransactionRow section shows the states, a queue whose «Підтвердити» waits for the server, and the table columns", async () => {
+  it("CMP-28@poc gallery: the TransactionRow section shows the states, a queue whose «Підтвердити» waits for the server, and the table columns", async () => {
     vi.useFakeTimers();
     const { container } = renderDemo(
       "g-transaction-row",
@@ -1063,7 +1063,7 @@ describe("/gallery/tokens (DS-22)", () => {
     vi.useRealTimers();
   });
 
-  it("DAT-01@PoC FR 3 gallery: the «Транзакції» table sorts in its headers and has no «Актив»; CMP-60 gallery: the toolbar with the search and «Параметри»", () => {
+  it("DAT-01@poc FR 3 gallery: the «Транзакції» table sorts in its headers and has no «Актив»; CMP-60 gallery: the toolbar with the search and «Параметри»", () => {
     const { container } = renderSection(
       <>
         <TransactionRowDemo />
@@ -1093,7 +1093,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(bar.querySelector('button[aria-label="Параметри"]')).not.toBeNull();
   });
 
-  it("CMP-60@PoC v2 gallery: the full toolbar in every state — table, cards, one view, inactive switch, flag on", () => {
+  it("CMP-60@accounts gallery: the full toolbar in every state — table, cards, one view, inactive switch, flag on", () => {
     const { container } = renderSection(<ListToolbarFullDemo />);
     const at = (c: string) => within(container.querySelector<HTMLElement>(`[data-case="${c}"]`)!);
     expect(at("full").getByRole("button", { name: "Колонки" })).toBeTruthy();
@@ -1105,7 +1105,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(at("full").queryByRole("button", { name: "Параметри" })).not.toBeNull();
   });
 
-  it("CMP-73@PoC gallery: the SelectionBar section shows «Вибрано 10 · Сума», «Вибрати всі 42 за фільтром» and the inactive «Дії з вибраними» of the background state", () => {
+  it("CMP-73@poc gallery: the SelectionBar section shows «Вибрано 10 · Сума», «Вибрати всі 42 за фільтром» and the inactive «Дії з вибраними» of the background state", () => {
     const { container } = renderDemo("g-selection-bar", "gallery.selectionBar.title", <SelectionBarDemo />);
     expect(container.querySelector("#g-selection-bar")!.textContent).toBe("Панель вибору");
     const at = container.querySelector<HTMLElement>('[data-case="selection-bar"]')!;
@@ -1122,7 +1122,7 @@ describe("/gallery/tokens (DS-22)", () => {
     );
   });
 
-  it("CMP-32@PoC gallery: the FilterBar section shows «Фільтри · 2» with the chips «Рахунки: 2» and «Тип: списання»; the panel opens with «Рахунки» and «Тип», and «×» removes one filter", () => {
+  it("CMP-32@poc gallery: the FilterBar section shows «Фільтри · 2» with the chips «Рахунки: 2» and «Тип: списання»; the panel opens with «Рахунки» and «Тип», and «×» removes one filter", () => {
     const { container } = renderDemo("g-filter-bar", "gallery.filterBar.title", <FilterBarDemo />);
     expect(container.querySelector("#g-filter-bar")!.textContent).toBe("Панель фільтрів");
     const at = container.querySelector<HTMLElement>('[data-case="filter-bar"]')!;
@@ -1147,7 +1147,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(within(at).getByRole("button", { name: "Фільтри · 1" })).toBeTruthy();
   });
 
-  it("CMP-32@PoC gallery: the filter panel shows «Скинути все» last in the chip row; the variant «у картці» has the search and «Фільтри · 1» in the panel under the heading and its chip row apart from the toolbar", () => {
+  it("CMP-32@poc gallery: the filter panel shows «Скинути все» last in the chip row; the variant «у картці» has the search and «Фільтри · 1» in the panel under the heading and its chip row apart from the toolbar", () => {
     const { container } = renderDemo("g-filter-bar", "gallery.filterBar.title", <FilterBarDemo />);
     const bar = container.querySelector<HTMLElement>('[data-case="filter-bar"]')!;
     expect(bar.querySelector(".ws-filter-chiprow")!.lastElementChild!.textContent).toBe("Скинути все");
@@ -1164,7 +1164,7 @@ describe("/gallery/tokens (DS-22)", () => {
     expect(card.querySelector(".ws-filter-chiprow")).toBeNull();
   });
 
-  it("CMP-13@PoC gallery: the Pagination section shows the first, last, loading and empty cases and a live list that loads, focuses the first row and announces the range", () => {
+  it("CMP-13@poc gallery: the Pagination section shows the first, last, loading and empty cases and a live list that loads, focuses the first row and announces the range", () => {
     vi.useFakeTimers();
     sessionStorage.clear();
     const { container } = renderDemo("g-pagination", "gallery.pagination.title", <PaginationDemo />);
@@ -1213,14 +1213,14 @@ describe("/gallery/tokens (DS-22)", () => {
   });
 });
 
-describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
+describe("/gallery/tokens: CMP-21@poc Dialog section", () => {
   beforeEach(() => {
     localStorage.clear();
     installMatchMedia({ width: 1280 });
     window.location.hash = "#/gallery/tokens";
   });
 
-  it("CMP-21@PoC AC1: every case opens from its button with focus inside, never on a danger action, and closes back", () => {
+  it("CMP-21@poc AC1: every case opens from its button with focus inside, never on a danger action, and closes back", () => {
     const { container: section } = renderDialogSection();
     const openers = [...section.querySelectorAll<HTMLButtonElement>("button[data-case]")];
     expect(openers.map((b) => b.dataset.case)).toEqual([
@@ -1250,7 +1250,7 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     }
   });
 
-  it("CMP-21@PoC AC13: the gallery form «Нова ціль» has three steps, «Далі» on step 1 and the main action inactive until the required fields are filled", () => {
+  it("CMP-21@poc AC13: the gallery form «Нова ціль» has three steps, «Далі» on step 1 and the main action inactive until the required fields are filled", () => {
     renderDialogSection();
     act(() => document.querySelector<HTMLButtonElement>('button[data-case="form"]')!.click());
     const scoped = openDialog("dialog", "Нова ціль");
@@ -1273,7 +1273,7 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(bar()).toEqual(["Скасувати", "Назад", "Далі", "Додати ціль"]);
   });
 
-  it("CMP-21@PoC AC4: the gallery «Закрити акаунт?» keeps its action inactive until «ВИДАЛИТИ» is typed", () => {
+  it("CMP-21@poc AC4: the gallery «Закрити акаунт?» keeps its action inactive until «ВИДАЛИТИ» is typed", () => {
     renderDialogSection();
     act(() => document.querySelector<HTMLButtonElement>('button[data-case="word"]')!.click());
     const dialog = openDialog("alertdialog", "Закрити акаунт?");
@@ -1285,7 +1285,7 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(action.getAttribute("aria-disabled")).toBeNull();
   });
 
-  it("CMP-21@PoC AC6: the synthetic delete runs, then fails with «Помилка» inside the open dialog", () => {
+  it("CMP-21@poc AC6: the synthetic delete runs, then fails with «Помилка» inside the open dialog", () => {
     vi.useFakeTimers();
     try {
       renderDialogSection();
@@ -1301,7 +1301,7 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     }
   });
 
-  it("CMP-26@PoC gallery: the Table section shows the wide table that sorts, the 768 and 480 px containers, flat, and the loading, empty and error states", () => {
+  it("CMP-26@poc gallery: the Table section shows the wide table that sorts, the 768 and 480 px containers, flat, and the loading, empty and error states", () => {
     const { container } = renderSection(<TableDemo />);
     const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
     const wide = at("table-wide");
@@ -1333,7 +1333,7 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(error.textContent).toContain("Код: WS-4F2A");
   });
 
-  it("CMP-47@PoC gallery: the Charts section shows the board's bars with lines, negative values, 8 series, long names, loading, empty and error, and a click on a column reports its period", () => {
+  it("CMP-47@poc gallery: the Charts section shows the board's bars with lines, negative values, 8 series, long names, loading, empty and error, and a click on a column reports its period", () => {
     const { container } = renderSection(<ChartsDemo />);
     const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
     const trend = at("bar-trend");
@@ -1352,7 +1352,7 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(container.querySelector("[data-testid='clicked']")!.textContent).toContain("березень 2026");
   });
 
-  it("DS-01@PoC AC23, AC24 gallery: the goal bars (55 %, reached, paused) and the category columns in chip colours with a grey last «Інші · 4»", () => {
+  it("DS-01@poc AC23, AC24 gallery: the goal bars (55 %, reached, paused) and the category columns in chip colours with a grey last «Інші · 4»", () => {
     const goals = renderSection(<ProgressDemo />).container.querySelector<HTMLElement>(
       '[data-case="goal-bars"]',
     )!;
@@ -1371,7 +1371,7 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(cat.textContent).toContain("Інші · 4");
   });
 
-  it("DS-16@PoC, DS-07@PoC gallery: the Charts section shows a stacked column with no node for its empty segment, an abbreviated value label that takes the focus, and a long series name cut off in a 1–3 line legend", () => {
+  it("DS-16@poc, DS-07@poc gallery: the Charts section shows a stacked column with no node for its empty segment, an abbreviated value label that takes the focus, and a long series name cut off in a 1–3 line legend", () => {
     const { container } = renderSection(<ChartsDemo />);
     const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
     const zero = at("bar-zero");
@@ -1383,7 +1383,7 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(long.textContent).toContain("ПодорожіДужеДовгаНазваБезПробілів");
   });
 
-  it("DS-17@PoC gallery: the Charts section shows a forecast with a long series name — solid actual, dashed forecast, «Сьогодні» and «Прогноз» in the legend — and the budget pace forecast dotted in brand beside the dashed plan curve", () => {
+  it("DS-17@poc gallery: the Charts section shows a forecast with a long series name — solid actual, dashed forecast, «Сьогодні» and «Прогноз» in the legend — and the budget pace forecast dotted in brand beside the dashed plan curve", () => {
     const { container } = renderSection(<ChartsDemo />);
     const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
     const forecast = at("line-forecast");
@@ -1408,7 +1408,7 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(goalChart.querySelector(".ws-chart-today")).not.toBeNull();
   });
 
-  it("CHT-02@PoC v2 gallery: the «Витрати проти бюджету» section shows the full variant, the crossing, overspend, no forecast, little data, one point, all zeros, a week, long texts, loading, empty and error", () => {
+  it("CHT-02@accounts gallery: the «Витрати проти бюджету» section shows the full variant, the crossing, overspend, no forecast, little data, one point, all zeros, a week, long texts, loading, empty and error", () => {
     const { container } = renderSection(<BudgetChartDemo />);
     const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
     const full = at("budget-full");
@@ -1430,7 +1430,7 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(at("budget-error").textContent).toContain("спроб: 1");
   });
 
-  it("CMP-42@PoC gallery: the Charts section shows 3 line styles with event marks, 6 series with a legend of radio buttons, the area, the goal's target line, one point, and the states", () => {
+  it("CMP-42@poc gallery: the Charts section shows 3 line styles with event marks, 6 series with a legend of radio buttons, the area, the goal's target line, one point, and the states", () => {
     const { container } = renderSection(<ChartsDemo />);
     const at = (id: string) => container.querySelector<HTMLElement>(`[data-case="${id}"]`)!;
     expect(at("line-three").querySelectorAll(".ws-chart-legend-item")).toHaveLength(3);
@@ -1447,7 +1447,7 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
     expect(within(at("line-error")).getByRole("alert")).toBeTruthy();
   });
 
-  it("CMP-72@PoC gallery: the period picker section shows a live picker, «‹» inactive with its reason, «›» inactive and the segmented switch", () => {
+  it("CMP-72@poc gallery: the period picker section shows a live picker, «‹» inactive with its reason, «›» inactive and the segmented switch", () => {
     const { container } = renderDemo("g-period-picker", "gallery.periodPicker.title", <PeriodPickerDemo />);
     const at = (c: string) => container.querySelector<HTMLElement>(`[data-case="${c}"]`)!;
     const first = within(at("first")).getByRole("button", {
@@ -1463,14 +1463,14 @@ describe("/gallery/tokens: CMP-21@PoC Dialog section", () => {
   });
 });
 
-describe("/gallery/tokens: CMP-10@PoC and CMP-64@PoC header and chip section", () => {
+describe("/gallery/tokens: CMP-10@poc and CMP-64@poc header and chip section", () => {
   beforeEach(() => {
     localStorage.clear();
     installMatchMedia({ width: 1280 });
     window.location.hash = "#/gallery/tokens";
   });
 
-  it("CMP-64@PoC AC3 gallery: the map-type chip is on with aria-pressed=true and flips with a press; the header shows icon-only controls with their names", () => {
+  it("CMP-64@poc AC3 gallery: the map-type chip is on with aria-pressed=true and flips with a press; the header shows icon-only controls with their names", () => {
     const { container } = renderDemo("g-header-chip", "gallery.header.title.section", <HeaderChipDemo />);
     const chips = within(container.querySelector<HTMLElement>('[data-case="toggle-chips"]')!);
     const on = chips.getByRole("button", { name: "Банкомати" });

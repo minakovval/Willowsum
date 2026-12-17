@@ -4,7 +4,7 @@ import { csv } from "../../synthetic-files.ts";
 import { isolatedInspector } from "./run.ts";
 
 /**
- * #917 security review: the turns of the upload inspection (ARC-06@PoC FR 4, IMP-01@PoC FR 13) — never more jobs at
+ * #917 security review: the turns of the upload inspection (ARC-06@poc FR 4, IMP-01@poc FR 13) — never more jobs at
  * once than turns, a turn freed by a failed job too, and a waiting inspection holds no copy of the bytes.
  */
 const slow = new URL("../../../../../test/fixtures/file-storage/slow-worker.ts", import.meta.url);
@@ -31,7 +31,7 @@ function counter() {
 }
 
 describe("#917: the turns of the isolated workers", () => {
-  it("ARC-06@PoC FR 4: a job that arrives after a turn was handed on does not run beside the others", async () => {
+  it("ARC-06@poc FR 4: a job that arrives after a turn was handed on does not run beside the others", async () => {
     const turns = turnsOf(1);
     const c = counter();
     const a = turns.run(c.job(30));
@@ -42,7 +42,7 @@ describe("#917: the turns of the isolated workers", () => {
     expect(c.most).toBe(1);
   });
 
-  it("IMP-01@PoC FR 13: a job that throws frees its turn and its error reaches its caller", async () => {
+  it("IMP-01@poc FR 13: a job that throws frees its turn and its error reaches its caller", async () => {
     const turns = turnsOf(1);
     const c = counter();
     const failed = turns.run(c.job(10, true)).catch((e: Error) => e.message);
@@ -52,7 +52,7 @@ describe("#917: the turns of the isolated workers", () => {
     expect(c.most).toBe(1);
   });
 
-  it("IMP-01@PoC FR 13: a waiting inspection takes no copy of the bytes before its turn", async () => {
+  it("IMP-01@poc FR 13: a waiting inspection takes no copy of the bytes before its turn", async () => {
     const one = isolatedInspector({ workerUrl: slow, concurrent: 1 });
     let copies = 0;
     // An iterable stand-in for the bytes: each copy made of it is counted.

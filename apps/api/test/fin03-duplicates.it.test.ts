@@ -27,7 +27,7 @@ import {
 } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * FIN-03@PoC b) (wave 2 row 16c), through the real API on a real PostgreSQL: duplicates of a transaction — «Можливий
+ * FIN-03@poc b) (wave 2 row 16c), through the real API on a real PostgreSQL: duplicates of a transaction — «Можливий
  * дубль» (FR 12), «Об'єднати» and «Об'єднати з іншою» (FR 11, FR 27), «Роз'єднати» (edge case 4), «Не дубль» (FR 12), and
  * hiding only a duplicate (FR 18). Every name and amount is synthetic; the session is the test's principal header; the
  * clock is fixed.
@@ -261,8 +261,8 @@ async function twice() {
   return { space, a, first, second };
 }
 
-describe("FIN-03@PoC FR 12: «Можливий дубль» — the system marks, the user decides", () => {
-  it("FIN-03@PoC FR 12: the same account, amount and currency within 3 days is a possible duplicate; nothing is merged, deleted or hidden", async () => {
+describe("FIN-03@poc FR 12: «Можливий дубль» — the system marks, the user decides", () => {
+  it("FIN-03@poc FR 12: the same account, amount and currency within 3 days is a possible duplicate; nothing is merged, deleted or hidden", async () => {
     const { space, a, first, second } = await twice();
     const found = await duplicates(space);
     expect(found.count).toBe(1);
@@ -277,7 +277,7 @@ describe("FIN-03@PoC FR 12: «Можливий дубль» — the system marks
     expect(await liveEntries(space.householdId)).toHaveLength(2);
   });
 
-  it("FIN-03@PoC FR 12: 4 days apart, another account, amount or currency, a hidden one or a side of a transfer is no possible duplicate", async () => {
+  it("FIN-03@poc FR 12: 4 days apart, another account, amount or currency, a hidden one or a side of a transfer is no possible duplicate", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "1000.00");
     const b = await createAccount(space, "1000.00");
@@ -296,7 +296,7 @@ describe("FIN-03@PoC FR 12: «Можливий дубль» — the system marks
     expect(await duplicates(space)).toEqual({ items: [], count: 0, more: false });
   });
 
-  it("FIN-03@PoC FR 12: three copies make three pairs; a pending one is a possible duplicate too", async () => {
+  it("FIN-03@poc FR 12: three copies make three pairs; a pending one is a possible duplicate too", async () => {
     const { space, a, first, second } = await twice();
     const pending = await call(space, "POST", "/v1/transactions", {
       accountId: a,
@@ -317,7 +317,7 @@ describe("FIN-03@PoC FR 12: «Можливий дубль» — the system marks
     );
   });
 
-  it("FIN-03@PoC FR 12: «Не дубль» takes the mark off the pair for good — also after an edit — and is in the audit log", async () => {
+  it("FIN-03@poc FR 12: «Не дубль» takes the mark off the pair for good — also after an edit — and is in the audit log", async () => {
     const { space, a, first, second } = await twice();
     const res = await notDuplicate(space, second.id, first.id);
     expect(res.statusCode, res.body).toBe(200);
@@ -342,7 +342,7 @@ describe("FIN-03@PoC FR 12: «Можливий дубль» — the system marks
     );
   });
 
-  it("FIN-03@PoC FR 12: «Не дубль» only for a pair that could be one; another space's transaction is not found", async () => {
+  it("FIN-03@poc FR 12: «Не дубль» only for a pair that could be one; another space's transaction is not found", async () => {
     const { space, a, first } = await twice();
     const other = await add(space, a, "-31.00", "2026-10-10");
     const res = await notDuplicate(space, first.id, other.id);
@@ -357,8 +357,8 @@ describe("FIN-03@PoC FR 12: «Можливий дубль» — the system marks
   });
 });
 
-describe("FIN-03@PoC FR 11, FR 27: «Об'єднати» — the operation counts once", () => {
-  it("FIN-03@PoC FR 11: the one that stays keeps its categories (the split) after the merge and after «Роз'єднати»", async () => {
+describe("FIN-03@poc FR 11, FR 27: «Об'єднати» — the operation counts once", () => {
+  it("FIN-03@poc FR 11: the one that stays keeps its categories (the split) after the merge and after «Роз'єднати»", async () => {
     const { space, first, second } = await twice();
     const cats = (await call(space, "GET", "/v1/categories"))
       .json()
@@ -390,7 +390,7 @@ describe("FIN-03@PoC FR 11, FR 27: «Об'єднати» — the operation count
     expect(parts(await get(space, first.id))).toEqual(before);
   });
 
-  it("FIN-03@PoC FR 11: the duplicate is merged into the one that stays — hidden, without its journal event; the other keeps its fields and is «Об'єднано»", async () => {
+  it("FIN-03@poc FR 11: the duplicate is merged into the one that stays — hidden, without its journal event; the other keeps its fields and is «Об'єднано»", async () => {
     const { space, a, first, second } = await twice();
     await call(space, "PATCH", `/v1/transactions/${first.id}`, { description: "Синтетична нотатка" });
     const res = await merge(space, first.id, second.id);
@@ -425,7 +425,7 @@ describe("FIN-03@PoC FR 11, FR 27: «Об'єднати» — the operation count
     });
   });
 
-  it("FIN-03@PoC FR 27: «Об'єднати з іншою» merges two the search did not mark (more than 3 days apart); one account and amount still needed", async () => {
+  it("FIN-03@poc FR 27: «Об'єднати з іншою» merges two the search did not mark (more than 3 days apart); one account and amount still needed", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const b = await createAccount(space, "100.00");
@@ -443,7 +443,7 @@ describe("FIN-03@PoC FR 11, FR 27: «Об'єднати» — the operation count
     expect(await balance(space, a)).toBe("89.99");
   });
 
-  it("FIN-03@PoC FR 11: a side of a transfer, a merged duplicate, a chain or the transaction itself is not merged; nothing is written", async () => {
+  it("FIN-03@poc FR 11: a side of a transfer, a merged duplicate, a chain or the transaction itself is not merged; nothing is written", async () => {
     const { space, a, first, second } = await twice();
     const b = await createAccount(space, "0.00");
     const out = await add(space, a, "-30.00", "2026-10-11");
@@ -469,7 +469,7 @@ describe("FIN-03@PoC FR 11, FR 27: «Об'єднати» — the operation count
     expect((await get(space, first.id)).mergedDuplicates.sort()).toEqual([second.id, third.id].sort());
   });
 
-  it("FIN-03@PoC FR 11: a merged duplicate changes only through «Роз'єднати»; the one that stays is deleted only once unmerged (409)", async () => {
+  it("FIN-03@poc FR 11: a merged duplicate changes only through «Роз'єднати»; the one that stays is deleted only once unmerged (409)", async () => {
     const { space, first, second } = await twice();
     await merge(space, first.id, second.id);
     const refused = [
@@ -493,8 +493,8 @@ describe("FIN-03@PoC FR 11, FR 27: «Об'єднати» — the operation count
   });
 });
 
-describe("FIN-03@PoC EC3: «Роз'єднати» gives both back with their own fields", () => {
-  it("FIN-03@PoC EC3: on the duplicate — it is shown again with its fields and journal event; the balance as before the merge", async () => {
+describe("FIN-03@poc EC3: «Роз'єднати» gives both back with their own fields", () => {
+  it("FIN-03@poc EC3: on the duplicate — it is shown again with its fields and journal event; the balance as before the merge", async () => {
     const { space, a, first, second } = await twice();
     await call(space, "PATCH", `/v1/transactions/${second.id}`, { counterparty: "Синтетичний дубль" });
     const before = await get(space, second.id);
@@ -522,7 +522,7 @@ describe("FIN-03@PoC EC3: «Роз'єднати» gives both back with their own
     expect(log.map((e) => e.action)).toEqual(["create", "update", "update", "update"]);
   });
 
-  it("FIN-03@PoC EC3: on the one that stays — every duplicate merged into it comes back", async () => {
+  it("FIN-03@poc EC3: on the one that stays — every duplicate merged into it comes back", async () => {
     const { space, a, first, second } = await twice();
     const third = await add(space, a, "-30.00", "2026-10-11");
     await merge(space, first.id, second.id);
@@ -536,8 +536,8 @@ describe("FIN-03@PoC EC3: «Роз'єднати» gives both back with their own
   });
 });
 
-describe("FIN-03@PoC FR 18: hiding is for duplicates only; a transfer is never hidden", () => {
-  it("FIN-03@PoC FR 18: a transaction that is no duplicate is not hidden (409); a possible duplicate is, and then its pair is no duplicate any more", async () => {
+describe("FIN-03@poc FR 18: hiding is for duplicates only; a transfer is never hidden", () => {
+  it("FIN-03@poc FR 18: a transaction that is no duplicate is not hidden (409); a possible duplicate is, and then its pair is no duplicate any more", async () => {
     const { space, a, first, second } = await twice();
     const single = await add(space, a, "-7.00", "2026-10-10");
     const refused = await hide(space, single.id);
@@ -551,7 +551,7 @@ describe("FIN-03@PoC FR 18: hiding is for duplicates only; a transfer is never h
     expect(await balance(space, a)).toBe("963");
   });
 
-  it("FIN-03@PoC AC25: 100 − 30 − 30 = 40; hiding one possible duplicate → 70; showing it again → 40; both in the audit log", async () => {
+  it("FIN-03@poc AC25: 100 − 30 − 30 = 40; hiding one possible duplicate → 70; showing it again → 40; both in the audit log", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const first = await add(space, a, "-30.00", "2026-10-10");
@@ -577,7 +577,7 @@ describe("FIN-03@PoC FR 18: hiding is for duplicates only; a transfer is never h
     expect(log.map((e) => e.action)).toEqual(["create", "update", "update", "update", "update"]);
   });
 
-  it("FIN-03@PoC FR 18: both copies hidden at once — exactly one is hidden, the other refused", async () => {
+  it("FIN-03@poc FR 18: both copies hidden at once — exactly one is hidden, the other refused", async () => {
     for (let round = 0; round < 5; round++) {
       const { space, first, second } = await twice();
       const both = await Promise.all([hide(space, first.id), hide(space, second.id)]);
@@ -587,14 +587,14 @@ describe("FIN-03@PoC FR 18: hiding is for duplicates only; a transfer is never h
     }
   });
 
-  it("FIN-03@PoC FR 18: a pair called «Не дубль» is no duplicate, so neither is hidden", async () => {
+  it("FIN-03@poc FR 18: a pair called «Не дубль» is no duplicate, so neither is hidden", async () => {
     const { space, first, second } = await twice();
     await notDuplicate(space, first.id, second.id);
     expect((await hide(space, first.id)).json().code).toBe("TRANSACTION_NOT_HIDEABLE");
     expect((await hide(space, second.id)).json().code).toBe("TRANSACTION_NOT_HIDEABLE");
   });
 
-  it("FIN-03@PoC FR 18: a side of a transfer is not hidden even when it has a copy (409 TRANSACTION_IN_TRANSFER)", async () => {
+  it("FIN-03@poc FR 18: a side of a transfer is not hidden even when it has a copy (409 TRANSACTION_IN_TRANSFER)", async () => {
     const { space, first } = await twice();
     const b = await createAccount(space, "0.00");
     const into = await add(space, b, "30.00", "2026-10-10");
@@ -606,8 +606,8 @@ describe("FIN-03@PoC FR 18: hiding is for duplicates only; a transfer is never h
   });
 });
 
-describe("FIN-03@PoC «Права доступу»: duplicates are the space's own", () => {
-  it("FIN-03@PoC AC11: a transaction of another space is «not found» as the one acted on and as the duplicate; no pair crosses spaces", async () => {
+describe("FIN-03@poc «Права доступу»: duplicates are the space's own", () => {
+  it("FIN-03@poc AC11: a transaction of another space is «not found» as the one acted on and as the duplicate; no pair crosses spaces", async () => {
     const mine = await twice();
     const theirs = await twice();
     expect((await merge(mine.space, theirs.first.id, mine.second.id)).statusCode).toBe(404);
@@ -620,7 +620,7 @@ describe("FIN-03@PoC «Права доступу»: duplicates are the space's o
     expect((await get(theirs.space, theirs.second.id)).mergedInto).toBeNull();
   });
 
-  it("FIN-03@PoC AC12: the possible duplicates are bound to the space by the row policy too", async () => {
+  it("FIN-03@poc AC12: the possible duplicates are bound to the space by the row policy too", async () => {
     const mine = await twice();
     const theirs = await twice();
     const txDb = db.databases.for("transactions");
@@ -642,7 +642,7 @@ describe("FIN-03@PoC «Права доступу»: duplicates are the space's o
   });
 
   it.each(["owner", "admin", "editor"])(
-    "FIN-03@PoC «Права доступу»: a %s sees possible duplicates, merges, unmerges and calls a pair «Не дубль»",
+    "FIN-03@poc «Права доступу»: a %s sees possible duplicates, merges, unmerges and calls a pair «Не дубль»",
     async (role) => {
       const { space, first, second } = await twice();
       expect((await duplicates(space, { role })).count).toBe(1);
@@ -657,7 +657,7 @@ describe("FIN-03@PoC «Права доступу»: duplicates are the space's o
     ["advisor", {}],
     ["editor", { scoped: true }],
   ] as const)(
-    "FIN-03@PoC «Права доступу»: a %s %o may not merge, unmerge or call a pair «Не дубль» (403); nothing written",
+    "FIN-03@poc «Права доступу»: a %s %o may not merge, unmerge or call a pair «Не дубль» (403); nothing written",
     async (role, extra) => {
       const { space, first, second } = await twice();
       const who = { role, ...extra };
@@ -671,7 +671,7 @@ describe("FIN-03@PoC «Права доступу»: duplicates are the space's o
     },
   );
 
-  it("FIN-03@PoC «Права доступу»: on a closed account nothing is merged or unmerged (409)", async () => {
+  it("FIN-03@poc «Права доступу»: on a closed account nothing is merged or unmerged (409)", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "60.00");
     const first = await add(space, a, "-30.00", "2026-10-10");
@@ -685,7 +685,7 @@ describe("FIN-03@PoC «Права доступу»: duplicates are the space's o
     expect((await notDuplicate(space, first.id, third.id)).statusCode).toBe(409);
   });
 
-  it("FIN-03@PoC FR 12: duplicates are behind the flag `transactions.duplicates` — off, the routes are not there", async () => {
+  it("FIN-03@poc FR 12: duplicates are behind the flag `transactions.duplicates` — off, the routes are not there", async () => {
     const { space, first, second } = await twice();
     off.add("transactions.duplicates");
     expect((await merge(space, first.id, second.id)).statusCode).toBe(404);
@@ -696,7 +696,7 @@ describe("FIN-03@PoC «Права доступу»: duplicates are the space's o
   });
 });
 
-describe("ARC-04@PoC FR 2–4: a merge's journal follows the commit, from the worker if need be", () => {
+describe("ARC-04@poc FR 2–4: a merge's journal follows the commit, from the worker if need be", () => {
   async function runWorker(householdId: string): Promise<void> {
     const worker = createWorker({ ...workerQueues(db.databases), households: async () => [householdId] });
     try {
@@ -710,7 +710,7 @@ describe("ARC-04@PoC FR 2–4: a merge's journal follows the commit, from the wo
     }
   }
 
-  it("ARC-04@PoC FR 4: a merge's hand-off the worker gave up on (dead) goes back with the daily recovery and the journal counts once", async () => {
+  it("ARC-04@poc FR 4: a merge's hand-off the worker gave up on (dead) goes back with the daily recovery and the journal counts once", async () => {
     const { space, a, first, second } = await twice();
     vi.spyOn(ledger, "reverse").mockRejectedValue(new Error("injected"));
     const res = await merge(space, first.id, second.id);
@@ -745,7 +745,7 @@ describe("ARC-04@PoC FR 2–4: a merge's journal follows the commit, from the wo
 });
 
 describe("pr278-confirm: «Роз'єднати» checks the duplicate's own account", () => {
-  it("FIN-03@PoC FR 35: the one that stays is not moved to another account while a duplicate is merged into it (409), so «Роз'єднати» finds both on one account", async () => {
+  it("FIN-03@poc FR 35: the one that stays is not moved to another account while a duplicate is merged into it (409), so «Роз'єднати» finds both on one account", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "0.00");
     const b = await createAccount(space, "1000.00");
@@ -761,8 +761,8 @@ describe("pr278-confirm: «Роз'єднати» checks the duplicate's own acco
   });
 });
 
-describe("FIN-03@PoC FR 12, FR 17, FR 36: «Не дубль» never leaves a hidden copy out of the balance", () => {
-  it("FIN-03@PoC FR 36: one copy hidden (100 − 30 = 70) — «Не дубль» on the pair, from either side, shows it again: 40", async () => {
+describe("FIN-03@poc FR 12, FR 17, FR 36: «Не дубль» never leaves a hidden copy out of the balance", () => {
+  it("FIN-03@poc FR 36: one copy hidden (100 − 30 = 70) — «Не дубль» on the pair, from either side, shows it again: 40", async () => {
     for (const fromHidden of [false, true]) {
       const space = await newSpace();
       const a = await createAccount(space, "100.00");
@@ -795,8 +795,8 @@ async function hiddenCopy() {
 const patch = (space: Space, id: string, body: unknown) =>
   call(space, "PATCH", `/v1/transactions/${id}`, body);
 
-describe("FIN-03@PoC FR 35: the amount and the account of a transaction others were merged into change only after «Роз'єднати»", () => {
-  it("FIN-03@PoC AC27: 100 − 30 − 30, one merged into the other (70): a new amount or account is refused (409) and nothing changes; the description changes; after «Роз'єднати» −25 is saved (45)", async () => {
+describe("FIN-03@poc FR 35: the amount and the account of a transaction others were merged into change only after «Роз'єднати»", () => {
+  it("FIN-03@poc AC27: 100 − 30 − 30, one merged into the other (70): a new amount or account is refused (409) and nothing changes; the description changes; after «Роз'єднати» −25 is saved (45)", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const b = await createAccount(space, "0.00");
@@ -837,7 +837,7 @@ describe("FIN-03@PoC FR 35: the amount and the account of a transaction others w
     expect(await balance(space, a)).toBe("45");
   });
 
-  it("FIN-03@PoC FR 35: a merge and a change of the amount at once — either the change is refused or it went first and the merge is refused; the balance is one of the two", async () => {
+  it("FIN-03@poc FR 35: a merge and a change of the amount at once — either the change is refused or it went first and the merge is refused; the balance is one of the two", async () => {
     for (let round = 0; round < 5; round++) {
       const { space, a, first, second } = await twice();
       const [merged, changed] = await Promise.all([
@@ -856,8 +856,8 @@ describe("FIN-03@PoC FR 35: the amount and the account of a transaction others w
   });
 });
 
-describe("FIN-03@PoC FR 36: a hidden copy whose pair is no duplicate any more is shown again and back in the balance", () => {
-  it("FIN-03@PoC AC28: the other copy deleted — the hidden one is shown again, the balance stays 70 (not 100), one journal event", async () => {
+describe("FIN-03@poc FR 36: a hidden copy whose pair is no duplicate any more is shown again and back in the balance", () => {
+  it("FIN-03@poc AC28: the other copy deleted — the hidden one is shown again, the balance stays 70 (not 100), one journal event", async () => {
     const { space, a, first, second } = await hiddenCopy();
     const res = await call(space, "DELETE", `/v1/transactions/${first.id}`);
     expect(res.statusCode, res.body).toBe(200);
@@ -873,7 +873,7 @@ describe("FIN-03@PoC FR 36: a hidden copy whose pair is no duplicate any more is
     expect(log.map((e) => e.action)).toEqual(["create", "update", "update"]);
   });
 
-  it("FIN-03@PoC AC28: the other copy's amount changed to −25 — the hidden one is shown again: 100 − 25 − 30 = 45", async () => {
+  it("FIN-03@poc AC28: the other copy's amount changed to −25 — the hidden one is shown again: 100 − 25 − 30 = 45", async () => {
     const { space, a, first, second } = await hiddenCopy();
     const res = await patch(space, first.id, { amount: { amount: "-25.00", currency: "EUR" } });
     expect(res.statusCode, res.body).toBe(200);
@@ -882,14 +882,14 @@ describe("FIN-03@PoC FR 36: a hidden copy whose pair is no duplicate any more is
     expect(await liveEntries(space.householdId)).toHaveLength(2);
   });
 
-  it("FIN-03@PoC AC28: «Не дубль» on the pair — the hidden one is shown again: 40", async () => {
+  it("FIN-03@poc AC28: «Не дубль» on the pair — the hidden one is shown again: 40", async () => {
     const { space, a, first, second } = await hiddenCopy();
     expect((await notDuplicate(space, first.id, second.id)).statusCode).toBe(200);
     expect((await get(space, second.id)).hidden).toBe(false);
     expect(await balance(space, a)).toBe("40");
   });
 
-  it("FIN-03@PoC AC28: a third copy −30 is still a pair of the hidden one — the other deleted, it stays hidden (70); that pair called «Не дубль» too — shown (40)", async () => {
+  it("FIN-03@poc AC28: a third copy −30 is still a pair of the hidden one — the other deleted, it stays hidden (70); that pair called «Не дубль» too — shown (40)", async () => {
     const { space, a, first, second } = await hiddenCopy();
     const third = await add(space, a, "-30.00", "2026-10-13");
     expect(await balance(space, a)).toBe("40");
@@ -902,7 +902,7 @@ describe("FIN-03@PoC FR 36: a hidden copy whose pair is no duplicate any more is
     expect(await balance(space, a)).toBe("40");
   });
 
-  it("FIN-03@PoC FR 36: the other copy moved to another account or 4 days away — shown again; a change of its texts or state only — it stays hidden", async () => {
+  it("FIN-03@poc FR 36: the other copy moved to another account or 4 days away — shown again; a change of its texts or state only — it stays hidden", async () => {
     for (const change of ["account", "date"] as const) {
       const { space, a, first, second } = await hiddenCopy();
       const b = await createAccount(space, "0.00");
@@ -918,7 +918,7 @@ describe("FIN-03@PoC FR 36: a hidden copy whose pair is no duplicate any more is
     expect(await balance(space, a)).toBe("100");
   });
 
-  it("FIN-03@PoC FR 36: the hidden copy itself changed so that it is no duplicate — shown again and in the balance (100 − 30 − 20 = 50)", async () => {
+  it("FIN-03@poc FR 36: the hidden copy itself changed so that it is no duplicate — shown again and in the balance (100 − 30 − 20 = 50)", async () => {
     const { space, a, second } = await hiddenCopy();
     const res = await patch(space, second.id, { amount: { amount: "-20.00", currency: "EUR" } });
     expect(res.statusCode, res.body).toBe(200);
@@ -926,7 +926,7 @@ describe("FIN-03@PoC FR 36: a hidden copy whose pair is no duplicate any more is
     expect(await balance(space, a)).toBe("50");
   });
 
-  it("FIN-03@PoC FR 36: hiding one copy and deleting the other at once — whichever goes first, the copy left is shown and counted once (70)", async () => {
+  it("FIN-03@poc FR 36: hiding one copy and deleting the other at once — whichever goes first, the copy left is shown and counted once (70)", async () => {
     for (let round = 0; round < 6; round++) {
       const { space, a, first, second } = await twice();
       const [hidden, deleted] = await Promise.all([
@@ -942,7 +942,7 @@ describe("FIN-03@PoC FR 36: a hidden copy whose pair is no duplicate any more is
     }
   });
 
-  it("FIN-03@PoC FR 36: hiding one copy and changing the other's amount at once — the copy left is shown: 1 000 − 25 − 30 = 945", async () => {
+  it("FIN-03@poc FR 36: hiding one copy and changing the other's amount at once — the copy left is shown: 1 000 − 25 − 30 = 945", async () => {
     for (let round = 0; round < 6; round++) {
       const { space, a, first, second } = await twice();
       const [hidden, changed] = await Promise.all([
@@ -956,7 +956,7 @@ describe("FIN-03@PoC FR 36: a hidden copy whose pair is no duplicate any more is
     }
   });
 
-  it("FIN-03@PoC FR 36: hiding one copy and «Не дубль» on the pair at once — the copy is shown in the end: 940", async () => {
+  it("FIN-03@poc FR 36: hiding one copy and «Не дубль» on the pair at once — the copy is shown in the end: 940", async () => {
     for (let round = 0; round < 6; round++) {
       const { space, a, first, second } = await twice();
       const [hidden, dismissed] = await Promise.all([
@@ -970,7 +970,7 @@ describe("FIN-03@PoC FR 36: a hidden copy whose pair is no duplicate any more is
     }
   });
 
-  it("ARC-04@PoC FR 2: the shown copy's posting follows from the worker when the request's hand-off fails, and counts once", async () => {
+  it("ARC-04@poc FR 2: the shown copy's posting follows from the worker when the request's hand-off fails, and counts once", async () => {
     const { space, a, first, second } = await hiddenCopy();
     for (const method of ["post", "correct", "reverse"] as const)
       vi.spyOn(ledger, method).mockRejectedValue(new Error("injected"));

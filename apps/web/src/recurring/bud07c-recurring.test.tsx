@@ -18,7 +18,7 @@ import {
 } from "../auth/testing.tsx";
 
 /**
- * BUD-07@PoC c) (wave 2, row 130): S-141 «Регулярні платежі» on the recurring API of #309 and #324
+ * BUD-07@poc c) (wave 2, row 130): S-141 «Регулярні платежі» on the recurring API of #309 and #324
  * (boards PocPlanRecurring, PocPlanRecurringEmpty). Today is 2026-11-16 in Kyiv.
  */
 const ACC_CARD = "9b0e7a6e-0000-4000-8000-000000000001";
@@ -212,8 +212,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
-  it("GRID-04@PoC FR 5: the calendar takes 8 columns, the totals and nearest charges 4, the details 12", async () => {
+describe("BUD-07@poc c) S-141 «Регулярні платежі»", () => {
+  it("GRID-04@poc FR 5: the calendar takes 8 columns, the totals and nearest charges 4, the details 12", async () => {
     renderAt(PAGE, api().client);
     await screen.findByRole("list", { name: "Знайдено в транзакціях" });
     const grid = document.querySelector<HTMLElement>("[data-plan-page='recurring']")!;
@@ -235,7 +235,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     expect(within(region("details")).getByRole("rowheader", { name: /YouTube/ })).toBeTruthy();
   });
 
-  it("BUD-07@PoC FR 4, AC1: a proposal shows its frequency, expected amount and next date with «Не регулярний» and «Підтвердити»", async () => {
+  it("BUD-07@poc FR 4, AC1: a proposal shows its frequency, expected amount and next date with «Не регулярний» and «Підтвердити»", async () => {
     renderAt(
       PAGE,
       api({
@@ -264,7 +264,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     );
   });
 
-  it("BUD-07@PoC FR 4: «Підтвердити» sends the proposal's key once with an idempotency key; the list reloads and says so", async () => {
+  it("BUD-07@poc FR 4: «Підтвердити» sends the proposal's key once with an idempotency key; the list reloads and says so", async () => {
     let confirmed = false;
     const { client, calls } = api({
       "POST /v1/recurring/proposals/confirm": () => {
@@ -289,7 +289,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     expect(document.getElementById("rec-notice")!.getAttribute("role")).toBe("status");
   });
 
-  it("BUD-07@PoC FR 4: «Не регулярний» rejects the series and it is not proposed again", async () => {
+  it("BUD-07@poc FR 4: «Не регулярний» rejects the series and it is not proposed again", async () => {
     let rejected = false;
     const { client, calls } = api({
       "POST /v1/recurring/proposals/reject": () => {
@@ -311,7 +311,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     });
   });
 
-  it("BUD-07@PoC FR 4: a proposal already gone (409 RECURRING_PROPOSAL_GONE) is said plainly and the list is read again", async () => {
+  it("BUD-07@poc FR 4: a proposal already gone (409 RECURRING_PROPOSAL_GONE) is said plainly and the list is read again", async () => {
     const { client, calls } = api({
       "POST /v1/recurring/proposals/confirm": problem(409, "RECURRING_PROPOSAL_GONE"),
     });
@@ -321,7 +321,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     await waitFor(() => expect(calls.filter((c) => c.path === "/v1/recurring/proposals").length).toBe(2));
   });
 
-  it("BUD-07@PoC FR 4: another failure keeps the proposal and shows what failed with its code", async () => {
+  it("BUD-07@poc FR 4: another failure keeps the proposal and shows what failed with its code", async () => {
     renderAt(PAGE, api({ "POST /v1/recurring/proposals/reject": problem(500, "INTERNAL") }).client);
     fireEvent.click(await screen.findByRole("button", { name: "Не регулярний: Megogo" }));
     const alert = await screen.findByRole("alert");
@@ -330,7 +330,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     expect(screen.getByRole("button", { name: "Не регулярний: Megogo" })).toBeTruthy();
   });
 
-  it("BUD-07@PoC S-141 list (the list part of the seventh item): «Підписки», other payments and income, each by the next date, with frequency, account and amount", async () => {
+  it("BUD-07@poc S-141 list (the list part of the seventh item): «Підписки», other payments and income, each by the next date, with frequency, account and amount", async () => {
     renderAt(PAGE, api().client);
     const table = await screen.findByRole("table");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Регулярні платежі");
@@ -374,7 +374,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     expect(screen.getByRole("link", { name: "Додати вручну" }).getAttribute("href")).toBe(FORM);
   });
 
-  it("BUD-07@PoC S-141 list (the list part of the seventh item): without account and category names (their lists failed) the payments still show", async () => {
+  it("BUD-07@poc S-141 list (the list part of the seventh item): without account and category names (their lists failed) the payments still show", async () => {
     renderAt(
       PAGE,
       api({ "GET /v1/accounts": problem(500, "INTERNAL"), "GET /v1/categories": "network" }).client,
@@ -391,7 +391,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     expect(plain(rowOf("^YouTube").textContent)).toContain("Без категорії");
   });
 
-  it("BUD-07@PoC «Стани інтерфейсу» empty: «Регулярних платежів ще немає» with «Додати вручну» and the proposals", async () => {
+  it("BUD-07@poc «Стани інтерфейсу» empty: «Регулярних платежів ще немає» with «Додати вручну» and the proposals", async () => {
     renderAt(PAGE, api({ "GET /v1/recurring/payments": { status: 200, body: { items: [] } } }).client);
     const empty = await screen.findByRole("region", { name: "Регулярних платежів ще немає" });
     expect(within(empty).getByRole("link", { name: "Додати вручну" }).getAttribute("href")).toBe(FORM);
@@ -400,7 +400,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     expect(plain(screen.getByText(/листопад 2026/).textContent)).toBe("листопад 2026");
   });
 
-  it("BUD-07@PoC «Стани інтерфейсу» empty without proposals: only the empty state", async () => {
+  it("BUD-07@poc «Стани інтерфейсу» empty without proposals: only the empty state", async () => {
     renderAt(
       PAGE,
       api({
@@ -412,7 +412,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     expect(screen.queryByText("Знайдено в транзакціях")).toBeNull();
   });
 
-  it("BUD-07@PoC «Стани інтерфейсу» loading: a skeleton of the list, announced once", async () => {
+  it("BUD-07@poc «Стани інтерфейсу» loading: a skeleton of the list, announced once", async () => {
     const gate = held({ status: 200, body: { items: PAYMENTS } });
     renderAt(PAGE, api({ "GET /v1/recurring/payments": gate.handler }).client);
     expect((await screen.findAllByText("Завантаження")).length).toBe(1);
@@ -422,7 +422,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     await screen.findByRole("table");
   });
 
-  it("BUD-07@PoC «Стани інтерфейсу» loading: the skeleton repeats the page layout — the calendar 8, «Підсумок» and «Найближчі» 4, the table 12 — and the loaded page has the same regions", async () => {
+  it("BUD-07@poc «Стани інтерфейсу» loading: the skeleton repeats the page layout — the calendar 8, «Підсумок» and «Найближчі» 4, the table 12 — and the loaded page has the same regions", async () => {
     const gate = held({ status: 200, body: { items: PAYMENTS } });
     renderAt(PAGE, api({ "GET /v1/recurring/payments": gate.handler }).client);
     await screen.findAllByText("Завантаження");
@@ -441,7 +441,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     expect(shape()).toEqual(loading);
   });
 
-  it("BUD-07@PoC «Стани інтерфейсу» error: «Не вдалося завантажити регулярні платежі», the code and «Спробувати ще раз» reads again", async () => {
+  it("BUD-07@poc «Стани інтерфейсу» error: «Не вдалося завантажити регулярні платежі», the code and «Спробувати ще раз» reads again", async () => {
     let fail = true;
     renderAt(
       PAGE,
@@ -460,13 +460,13 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     await screen.findByRole("table");
   });
 
-  it("BUD-07@PoC «Ліміти плану»: the function switched off for the space (404) is said plainly, nothing breaks", async () => {
+  it("BUD-07@poc «Ліміти плану»: the function switched off for the space (404) is said plainly, nothing breaks", async () => {
     renderAt(PAGE, api({ "GET /v1/recurring/payments": problem(404, "NOT_FOUND") }).client);
     const alert = await screen.findByRole("alert");
     expect(plain(alert.textContent)).toMatch(/недоступн/);
   });
 
-  it("DS-24@PoC v2 FR 1: in English the date fields of «Додати вручну» say «Anchor date», «· today» and «No date»", async () => {
+  it("DS-24@ui-base FR 1: in English the date fields of «Додати вручну» say «Anchor date», «· today» and «No date»", async () => {
     window.history.pushState({}, "", "/?lang=en");
     try {
       renderAt(FORM, api().client);
@@ -479,7 +479,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     }
   });
 
-  it("BUD-07@PoC FR 6: «Додати вручну» sends name, amount, frequency, anchor date, category, account, end date, type, «Підписка», «Змінна сума»", async () => {
+  it("BUD-07@poc FR 6: «Додати вручну» sends name, amount, frequency, anchor date, category, account, end date, type, «Підписка», «Змінна сума»", async () => {
     const { client, calls } = api({
       "POST /v1/recurring/payments": { status: 201, body: payment({ id: "p5", name: "Воля · інтернет" }) },
     });
@@ -522,7 +522,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     });
   });
 
-  it("BUD-07@PoC FR 6: type «Дохід» offers only income categories", async () => {
+  it("BUD-07@poc FR 6: type «Дохід» offers only income categories", async () => {
     renderAt(FORM, api().client);
     const categoryBox = await screen.findByRole("combobox", { name: "Категорія" });
     await within(categoryBox).findByRole("option", { name: "Підписки" });
@@ -582,7 +582,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     expect(document.querySelector("form")?.getAttribute("aria-describedby")).toBeNull();
   });
 
-  it("BUD-07@PoC FR 6: required fields and an end before the anchor are marked with «Помилка», nothing is sent; focus goes to the first", async () => {
+  it("BUD-07@poc FR 6: required fields and an end before the anchor are marked with «Помилка», nothing is sent; focus goes to the first", async () => {
     const { client, calls } = api();
     renderAt(FORM, client);
     await screen.findByRole("combobox", { name: "Рахунок" });
@@ -599,7 +599,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
-  it("BUD-07@PoC FR 6: the server's refusal of a merged category is shown at the field", async () => {
+  it("BUD-07@poc FR 6: the server's refusal of a merged category is shown at the field", async () => {
     const refusal: Reply = {
       ...(problem(400, "VALIDATION_FAILED") as { status: number; body: Record<string, unknown> }),
     };
@@ -617,7 +617,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     expect(window.location.hash).toBe(FORM);
   });
 
-  it("BUD-07@PoC FR 6: a repeated save of the same request keeps its idempotency key; a changed one takes a new key", async () => {
+  it("BUD-07@poc FR 6: a repeated save of the same request keeps its idempotency key; a changed one takes a new key", async () => {
     const keys: string[] = [];
     const replies: Record<string, Reply> = {
       "GET /v1/accounts": ACCOUNTS,
@@ -647,7 +647,7 @@ describe("BUD-07@PoC c) S-141 «Регулярні платежі»", () => {
     expect(keys[2]).not.toBe(keys[0]);
   });
 
-  it("NFR-08@PoC: the text pairs of the screen keep 4.5 : 1 in the light theme; actions are buttons and links by name", async () => {
+  it("NFR-08@poc: the text pairs of the screen keep 4.5 : 1 in the light theme; actions are buttons and links by name", async () => {
     const pairs: [keyof typeof colors, keyof typeof colors][] = [
       ["ink", "surface-200"],
       ["ink-muted", "surface-200"],
@@ -725,8 +725,8 @@ function statusApi(over: Record<string, Handler> = {}) {
   return api(handlers);
 }
 
-describe("BUD-07@PoC c) S-141 statuses, calendar and actions", () => {
-  it("BUD-07@PoC FR 9, AC13: «Останнє списання» shows only the payment; a change of the amount is a mark beside the amount with its tooltip", async () => {
+describe("BUD-07@poc c) S-141 statuses, calendar and actions", () => {
+  it("BUD-07@poc FR 9, AC13: «Останнє списання» shows only the payment; a change of the amount is a mark beside the amount with its tooltip", async () => {
     renderAt(PAGE, statusApi().client);
     await screen.findByRole("table");
     const youtube = cells(rowOf("^YouTube"));
@@ -738,14 +738,14 @@ describe("BUD-07@PoC c) S-141 statuses, calendar and actions", () => {
     expect(within(rowOf("^YouTube")).getByTitle("Сума зросла з 15,99 € (18 жовт.)")).toBeTruthy();
   });
 
-  it("BUD-07@PoC FR 9, FR 10, AC4: a payment «Можливо, скасований» has the badge beside its name", async () => {
+  it("BUD-07@poc FR 9, FR 10, AC4: a payment «Можливо, скасований» has the badge beside its name", async () => {
     renderAt(PAGE, statusApi().client);
     await screen.findByRole("table");
     expect(within(rowOf("^Квартплата")).getByText("Можливо, скасований")).toBeTruthy();
     expect(within(rowOf("^YouTube")).queryByText("Можливо, скасований")).toBeNull();
   });
 
-  it("BUD-07@PoC FR 10: «Залишити» keeps the payment and the list is read again", async () => {
+  it("BUD-07@poc FR 10: «Залишити» keeps the payment and the list is read again", async () => {
     const keep = vi.fn(() => ({ status: 200, body: PAYMENTS[2] }));
     const { client, calls } = statusApi({ "POST /v1/recurring/payments/p3/keep": keep });
     renderAt(PAGE, client);
@@ -761,7 +761,7 @@ describe("BUD-07@PoC c) S-141 statuses, calendar and actions", () => {
     );
   });
 
-  it("BUD-07@PoC AC8: «Позначити скасованим» opens a modal dialog with the title, the app-only explanation and two buttons; «Скасувати» changes nothing, «Позначити скасованим» marks the payment", async () => {
+  it("BUD-07@poc AC8: «Позначити скасованим» opens a modal dialog with the title, the app-only explanation and two buttons; «Скасувати» changes nothing, «Позначити скасованим» marks the payment", async () => {
     const cancel = vi.fn(() => ({ status: 200, body: PAYMENTS[2] }));
     const { client, calls } = statusApi({ "POST /v1/recurring/payments/p3/cancel": cancel });
     renderAt(PAGE, client);
@@ -799,7 +799,7 @@ describe("BUD-07@PoC c) S-141 statuses, calendar and actions", () => {
     expect(document.getElementById("rec-notice")!.textContent).toBe("«Квартплата» позначено скасованим.");
   });
 
-  it("BUD-07@PoC FR 21, AC16: «Позначити пропущеним» is offered only for an overdue charge and sends its date", async () => {
+  it("BUD-07@poc FR 21, AC16: «Позначити пропущеним» is offered only for an overdue charge and sends its date", async () => {
     const skip = vi.fn(() => ({ status: 200, body: charge({ dueOn: "2026-11-10", status: "skipped" }) }));
     const { client } = statusApi({ "POST /v1/recurring/payments/p4/charges/2026-11-10/skip": skip });
     renderAt(PAGE, client);
@@ -813,7 +813,7 @@ describe("BUD-07@PoC c) S-141 statuses, calendar and actions", () => {
     );
   });
 
-  it("BUD-07@PoC FR 21: a refused «Позначити пропущеним» is said and nothing else changes", async () => {
+  it("BUD-07@poc FR 21: a refused «Позначити пропущеним» is said and nothing else changes", async () => {
     const { client } = statusApi({
       "POST /v1/recurring/payments/p4/charges/2026-11-10/skip": problem(409, "RECURRING_CHARGE_NOT_OVERDUE"),
     });
@@ -826,7 +826,7 @@ describe("BUD-07@PoC c) S-141 statuses, calendar and actions", () => {
     );
   });
 
-  it("GRID-04@PoC AC 4: a skipped payment is «Пропущено» in the calendar, by word and marker", async () => {
+  it("GRID-04@poc AC 4: a skipped payment is «Пропущено» in the calendar, by word and marker", async () => {
     vi.setSystemTime(new Date("2026-10-16T10:00:00Z"));
     renderAt(PAGE, statusApi().client);
     await screen.findByRole("table");
@@ -837,7 +837,7 @@ describe("BUD-07@PoC c) S-141 statuses, calendar and actions", () => {
     expect(within(cell).getByText("Статус: Пропущено")).toBeTruthy();
   });
 
-  it("BUD-07@PoC S-141 calendar (the calendar part of the seventh item), FR 9: the calendar shows the charges of the month and the legend has three groups", async () => {
+  it("BUD-07@poc S-141 calendar (the calendar part of the seventh item), FR 9: the calendar shows the charges of the month and the legend has three groups", async () => {
     renderAt(PAGE, statusApi().client);
     await screen.findByRole("table");
     const grid = screen.getByRole("grid", { name: "Календар" });
@@ -850,7 +850,7 @@ describe("BUD-07@PoC c) S-141 statuses, calendar and actions", () => {
     expect(titles).toEqual(["Статус списання", "Зміна суми", "Стан платежу"]);
   });
 
-  it("BUD-07@PoC FR 9: the summary counts the overdue charges and lists the nearest ones of the 30 days", async () => {
+  it("BUD-07@poc FR 9: the summary counts the overdue charges and lists the nearest ones of the 30 days", async () => {
     renderAt(PAGE, statusApi().client);
     await screen.findByRole("table");
     const summary = screen.getByRole("region", { name: "Підсумок" });
@@ -861,7 +861,7 @@ describe("BUD-07@PoC c) S-141 statuses, calendar and actions", () => {
     expect(within(nearest).getAllByRole("listitem")[0]?.textContent).toContain("YouTube");
   });
 
-  it("BUD-07@PoC S-141: when the statuses and the charges fail the payments still show, without status", async () => {
+  it("BUD-07@poc S-141: when the statuses and the charges fail the payments still show, without status", async () => {
     renderAt(PAGE, api().client);
     await screen.findByRole("table");
     expect(cells(rowOf("^YouTube"))[4]).toBe("");
@@ -870,7 +870,7 @@ describe("BUD-07@PoC c) S-141 statuses, calendar and actions", () => {
     expect(screen.getByRole("note").textContent).toMatch(/^Списання не завантажено для: .*YouTube.*\.$/);
   });
 
-  it("BUD-07@PoC FR 9: with the statuses loaded and nothing overdue the summary says so; a variable amount of the nearest charges has «≈»", async () => {
+  it("BUD-07@poc FR 9: with the statuses loaded and nothing overdue the summary says so; a variable amount of the nearest charges has «≈»", async () => {
     const { client } = statusApi({
       "GET /v1/recurring/statuses": { status: 200, body: { items: [status("p1", {})] } },
     });
@@ -882,7 +882,7 @@ describe("BUD-07@PoC c) S-141 statuses, calendar and actions", () => {
     expect(plain(screen.getByRole("region", { name: "Найближчі" }).textContent)).toContain("≈ 90,00 €");
   });
 
-  it("BUD-07@PoC FR 21: every overdue charge of a payment can be marked skipped by its date (the API takes any overdue charge)", async () => {
+  it("BUD-07@poc FR 21: every overdue charge of a payment can be marked skipped by its date (the API takes any overdue charge)", async () => {
     const skip = vi.fn(() => ({ status: 200, body: charge({ dueOn: "2026-10-10", status: "skipped" }) }));
     const before = CHARGES.p3;
     onTestFinished(() => {
@@ -898,14 +898,14 @@ describe("BUD-07@PoC c) S-141 statuses, calendar and actions", () => {
     await waitFor(() => expect(skip).toHaveBeenCalledTimes(1));
   }, 20000);
 
-  it("BUD-07@PoC FR 14: a payment belongs to the whole space: no share and no «Хто компенсує» anywhere on the screen", async () => {
+  it("BUD-07@poc FR 14: a payment belongs to the whole space: no share and no «Хто компенсує» anywhere on the screen", async () => {
     renderAt(PAGE, statusApi().client);
     await screen.findByRole("table");
     const page = plain(document.body.textContent);
     expect(page).not.toMatch(/Хто компенсує|частка|Частка/);
   });
 
-  it("BUD-07@PoC FR 18: the screen has no notification setting or control for regular payments", async () => {
+  it("BUD-07@poc FR 18: the screen has no notification setting or control for regular payments", async () => {
     renderAt(PAGE, statusApi().client);
     await screen.findByRole("table");
     expect(screen.queryByRole("checkbox", { name: /сповіщ/i })).toBeNull();
@@ -914,8 +914,8 @@ describe("BUD-07@PoC c) S-141 statuses, calendar and actions", () => {
   });
 });
 
-describe("BUD-07@PoC FR 9 (reviewer): the words of income charges and the one-currency guard of the change mark", () => {
-  it("BUD-07@PoC FR 9, AC13: income is «Отримано», «Отримано із запізненням», «Очікується», «Пропущено»; expense keeps its words", () => {
+describe("BUD-07@poc FR 9 (reviewer): the words of income charges and the one-currency guard of the change mark", () => {
+  it("BUD-07@poc FR 9, AC13: income is «Отримано», «Отримано із запізненням», «Очікується», «Пропущено»; expense keeps its words", () => {
     const id = (type: "income" | "expense", over: Record<string, unknown>) =>
       chargeMark("uk", type, charge(over) as never).id;
     expect(id("income", { status: "paid", paidOn: "2026-11-01" })).toBe("e.received");
@@ -926,7 +926,7 @@ describe("BUD-07@PoC FR 9 (reviewer): the words of income charges and the one-cu
     expect(id("expense", { status: "paid-late", paidOn: "2026-11-12" })).toBe("d.paidLate");
   });
 
-  it("BUD-07@PoC FR 9: a change across currencies shows no figure", () => {
+  it("BUD-07@poc FR 9: a change across currencies shows no figure", () => {
     const t: Translate = (key, params) => translate("uk", key, params);
     const change = { from: money("9.99", "GBP"), to: money("11.99"), on: "2026-10-30", transactionId: "t1" };
     expect(amountChangeMark(t, "uk", "expense", change)).toBeNull();

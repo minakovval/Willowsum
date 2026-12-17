@@ -31,7 +31,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-02@PoC v2 FR 9, FR 10 (#1257 item 1): the parse worker passes the space's flag `import.legacy-currencies` to the
+ * IMP-02@import FR 9, FR 10 (#1257 item 1): the parse worker passes the space's flag `import.legacy-currencies` to the
  * parser as `StatementOptions.legacyCurrencies`; off, or no flag port, the option is absent (the PoC reading). Real
  * PostgreSQL, the real queue and parse worker; the parser is recorded. Synthetic file; the clock is the test's.
  */
@@ -251,8 +251,8 @@ async function parsedWith(legacy?: (householdId: string) => Promise<boolean>) {
   return { space, seen };
 }
 
-describe("IMP-02@PoC v2 FR 10: the parse worker reads the flag import.legacy-currencies", () => {
-  it("IMP-02@PoC v2 FR 10: flag on for the space — the parser gets legacyCurrencies and the withdrawn code is marked", async () => {
+describe("IMP-02@import FR 10: the parse worker reads the flag import.legacy-currencies", () => {
+  it("IMP-02@import FR 10: flag on for the space — the parser gets legacyCurrencies and the withdrawn code is marked", async () => {
     const asked: string[] = [];
     const { space, seen } = await parsedWith(async (householdId) => {
       asked.push(householdId);
@@ -264,20 +264,20 @@ describe("IMP-02@PoC v2 FR 10: the parse worker reads the flag import.legacy-cur
     expect(seen[0]).toMatchObject({ currency: "HRK", flags: ["currency-withdrawn"] });
   });
 
-  it("IMP-02@PoC v2 FR 10: flag off — the option is absent and the code stays «невідома валюта» (the PoC behaviour)", async () => {
+  it("IMP-02@import FR 10: flag off — the option is absent and the code stays «невідома валюта» (the PoC behaviour)", async () => {
     const { seen } = await parsedWith(async () => false);
     expect(seen.length).toBeGreaterThan(0);
     for (const s of seen) expect(s.options).not.toHaveProperty("legacyCurrencies");
     expect(seen[0]).toMatchObject({ currency: null, flags: ["currency-unknown"] });
   });
 
-  it("IMP-02@PoC v2 FR 10: no flag port wired — the same as off", async () => {
+  it("IMP-02@import FR 10: no flag port wired — the same as off", async () => {
     const { seen } = await parsedWith();
     for (const s of seen) expect(s.options).not.toHaveProperty("legacyCurrencies");
     expect(seen[0]).toMatchObject({ currency: null, flags: ["currency-unknown"] });
   });
 
-  it("IMP-02@PoC v2 FR 10: the flag is asked for the file's own space — one space on, another off", async () => {
+  it("IMP-02@import FR 10: the flag is asked for the file's own space — one space on, another off", async () => {
     const on = await newSpace();
     const off = await newSpace();
     const gate = async (householdId: string) => householdId === on.householdId;

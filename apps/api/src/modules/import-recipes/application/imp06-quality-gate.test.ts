@@ -12,19 +12,19 @@ const run = (profiles: [number, number], over: Partial<QualityRun> = {}): Qualit
   ...over,
 });
 
-describe("IMP-06@PoC v2 AC15: the quality gate of the regression run", () => {
-  it("IMP-06@PoC v2 AC15: precision 94 % against 95 % in the previous release fails the check", () => {
+describe("IMP-06@import AC15: the quality gate of the regression run", () => {
+  it("IMP-06@import AC15: precision 94 % against 95 % in the previous release fails the check", () => {
     const verdict = judgeQuality(run([94, 100]), run([95, 100]));
     expect(verdict).toEqual({ passed: false, failures: ["profiles-regressed"] });
   });
 
-  it("IMP-06@PoC v2 AC15: equal or better precision above the floor passes; the first release has only the floors", () => {
+  it("IMP-06@import AC15: equal or better precision above the floor passes; the first release has only the floors", () => {
     expect(judgeQuality(run([95, 100]), run([95, 100])).passed).toBe(true);
     expect(judgeQuality(run([190, 200]), run([94, 100])).passed).toBe(true);
     expect(judgeQuality(run([93, 100]), null).passed).toBe(true);
   });
 
-  it("IMP-06@PoC v2 AC15: below 93 % fails even without a previous release; so do a silent error and 96 % reconciliation", () => {
+  it("IMP-06@import AC15: below 93 % fails even without a previous release; so do a silent error and 96 % reconciliation", () => {
     expect(judgeQuality(run([92, 100]), null).failures).toEqual(["profiles-below-floor"]);
     expect(judgeQuality(run([95, 100], { silentCritical: 1 }), null).failures).toEqual(["silent-critical"]);
     expect(
@@ -35,12 +35,12 @@ describe("IMP-06@PoC v2 AC15: the quality gate of the regression run", () => {
     );
   });
 
-  it("IMP-06@PoC v2 AC15: an empty measurement is not a pass", () => {
+  it("IMP-06@import AC15: an empty measurement is not a pass", () => {
     expect(judgeQuality(run([0, 0]), null).passed).toBe(false);
   });
 });
 
-describe("IMP-06@PoC v2 AC15: the gate in the IMP-10 corpus CI step", () => {
+describe("IMP-06@import AC15: the gate in the IMP-10 corpus CI step", () => {
   const API = new URL("../../../../", import.meta.url).pathname;
   const run = (...args: string[]) =>
     spawnSync(process.execPath, [`${API}scripts/check-import-library.ts`, ...args], {
@@ -48,7 +48,7 @@ describe("IMP-06@PoC v2 AC15: the gate in the IMP-10 corpus CI step", () => {
       env: { PATH: process.env["PATH"] ?? "" },
     });
 
-  it("IMP-06@PoC v2 AC15: the corpus run is counted from the regression results", () => {
+  it("IMP-06@import AC15: the corpus run is counted from the regression results", () => {
     const run3 = qualityRunOfCorpus([
       { problems: [], silent: 0 },
       { problems: [{}], silent: 1 },
@@ -59,7 +59,7 @@ describe("IMP-06@PoC v2 AC15: the gate in the IMP-10 corpus CI step", () => {
   });
 
   it(
-    "IMP-06@PoC v2 AC15: the CI step passes on the library as it is and reports the gate",
+    "IMP-06@import AC15: the CI step passes on the library as it is and reports the gate",
     { timeout: 30_000 },
     () => {
       const ok = run();
@@ -69,7 +69,7 @@ describe("IMP-06@PoC v2 AC15: the gate in the IMP-10 corpus CI step", () => {
   );
 
   it(
-    "IMP-06@PoC v2 AC15: a regression below the threshold turns the CI step red (exit 1, not a warning)",
+    "IMP-06@import AC15: a regression below the threshold turns the CI step red (exit 1, not a warning)",
     { timeout: 30_000 },
     () => {
       const root = mkdtempSync(join(tmpdir(), "imp06-gate-"));

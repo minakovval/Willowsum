@@ -12,7 +12,7 @@
 
 ## Вимоги
 
-CICD-06@PoC (п. 1–3), ARC-01@PoC (п. 7: кожна функція має ключ у каталозі функцій і прапорець), DAT-05@PoC
+CICD-06@poc (п. 1–3), ARC-01@poc (п. 7: кожна функція має ключ у каталозі функцій і прапорець), DAT-05@poc
 (п. 7: вимкнена функція прихована; серверна частина). Інтерфейс власника для прапорців — пізніше (ADM).
 
 ## Публічний інтерфейс
@@ -57,40 +57,40 @@ CICD-06@PoC (п. 1–3), ARC-01@PoC (п. 7: кожна функція має к�
 
 Прапорці: `household.core` — `operational`, власник `product-owner`, перегляд до 2027-02-04; `identity.sign-in` — `release`
 (ACC-01: реєстрація і вхід), власник `product-owner`, перегляд до 2027-02-12; `household.space-settings` — `release`,
-потребує `household.core` (ACC-08@PoC: назва простору і перейменування, `/v1/space`), власник `product-owner`, перегляд до
-2027-02-13; `identity.profile` — `release`, потребує `identity.sign-in` (ACC-05@PoC: профіль і зміна пароля зі step-up,
+потребує `household.core` (ACC-08@poc: назва простору і перейменування, `/v1/space`), власник `product-owner`, перегляд до
+2027-02-13; `identity.profile` — `release`, потребує `identity.sign-in` (ACC-05@poc: профіль і зміна пароля зі step-up,
 `/v1/profile`, `/v1/session/step-up`; лише етап «all»), власник `product-owner`, перегляд до 2027-02-14;
-`accounts.manual` — `release` (FIN-01@PoC: ручні рахунки, `/v1/accounts`), власник `product-owner`, перегляд до
-2027-02-14; `transactions.manual` — `release`, потребує `accounts.manual` (FIN-03@PoC a: ручні транзакції, `/v1/transactions`),
-власник `product-owner`, перегляд до 2027-02-14; `categories.tree` — `release` (BUD-01@PoC a: дерево категорій,
+`accounts.manual` — `release` (FIN-01@poc: ручні рахунки, `/v1/accounts`), власник `product-owner`, перегляд до
+2027-02-14; `transactions.manual` — `release`, потребує `accounts.manual` (FIN-03@poc a: ручні транзакції, `/v1/transactions`),
+власник `product-owner`, перегляд до 2027-02-14; `categories.tree` — `release` (BUD-01@poc a: дерево категорій,
 `/v1/categories`, `/v1/category-groups`), власник `product-owner`, перегляд до 2027-02-15; `transactions.states` —
-`release`, потребує `transactions.manual` (FIN-03@PoC b: «Очікує» у формі і `/v1/transactions/{id}/hide`, `/show`),
+`release`, потребує `transactions.manual` (FIN-03@poc b: «Очікує» у формі і `/v1/transactions/{id}/hide`, `/show`),
 власник `product-owner`, перегляд до 2027-02-15; `transactions.attributes` — `release`, потребує `transactions.manual`
-(BUD-13@PoC, FIN-03@PoC b: розділення, `/v1/transactions/{id}/split`), власник `product-owner`, перегляд до 2027-02-15;
-`transactions.transfers` — `release`, потребує `transactions.manual` (FIN-03@PoC b: перекази між власними рахунками,
+(BUD-13@poc, FIN-03@poc b: розділення, `/v1/transactions/{id}/split`), власник `product-owner`, перегляд до 2027-02-15;
+`transactions.transfers` — `release`, потребує `transactions.manual` (FIN-03@poc b: перекази між власними рахунками,
 `/v1/transactions/{id}/transfer`, `/v1/transfer-proposals`), власник `product-owner`, перегляд до 2027-02-15;
-`transactions.duplicates` — `release`, потребує `transactions.manual` (FIN-03@PoC b: дублі, `/v1/duplicate-proposals`,
+`transactions.duplicates` — `release`, потребує `transactions.manual` (FIN-03@poc b: дублі, `/v1/duplicate-proposals`,
 `/v1/transactions/{id}/merge`, `/not-duplicate`), власник `product-owner`, перегляд до 2027-02-15.
-`data.bulk_actions` — `release` (DAT-03@PoC a: масові дії, `/v1/bulk-actions`), власник `product-owner`, перегляд до 2027-02-15.
-`goals.savings` — `release` (BUD-05@PoC a: цілі накопичення, `/v1/goals`), власник `product-owner`, перегляд до 2027-02-15.
-`transactions.merchants` — `release` (BUD-14@PoC a: мерчанти, `/v1/merchants`, `/v1/transactions/{id}/merchant`), потребує
+`data.bulk_actions` — `release` (DAT-03@poc a: масові дії, `/v1/bulk-actions`), власник `product-owner`, перегляд до 2027-02-15.
+`goals.savings` — `release` (BUD-05@poc a: цілі накопичення, `/v1/goals`), власник `product-owner`, перегляд до 2027-02-15.
+`transactions.merchants` — `release` (BUD-14@poc a: мерчанти, `/v1/merchants`, `/v1/transactions/{id}/merchant`), потребує
 `transactions.manual`, власник `product-owner`, перегляд до 2027-02-15.
-`recurring.payments` — `release` (BUD-07@PoC a1: пропозиції регулярних платежів, `/v1/recurring/proposals`), потребує
+`recurring.payments` — `release` (BUD-07@poc a1: пропозиції регулярних платежів, `/v1/recurring/proposals`), потребує
 `transactions.manual`, власник `product-owner`, перегляд до 2027-02-15.
-`categorization.rules` — `release` (BUD-14@PoC b1: правила категорій, `/v1/category-rules`), потребує
+`categorization.rules` — `release` (BUD-14@poc b1: правила категорій, `/v1/category-rules`), потребує
 `transactions.merchants`, власник `product-owner`, перегляд до 2027-02-15.
-`categorization.suggestions` — `release` (FIN-03@PoC FR 30, FR 31: підказки категорії форми «Нова транзакція»,
+`categorization.suggestions` — `release` (FIN-03@poc FR 30, FR 31: підказки категорії форми «Нова транзакція»,
 `/v1/category-suggestions`), потребує `categorization.rules`, власник `product-owner`, перегляд до 2027-02-17.
-`categorization.import-categories` — `release` (BUD-01@PoC FR 4, AC1, AC9–AC11: категорія імпортованої транзакції — «як раніше»,
+`categorization.import-categories` — `release` (BUD-01@poc FR 4, AC1, AC9–AC11: категорія імпортованої транзакції — «як раніше»,
 категорія банку, словник ключових слів і MCC — кроком задачі `transactions.created`), потребує `categories.tree`, власник
 `product-owner`, перегляд до 2027-02-28.
-`categorization.history-rules` — `release` (BUD-21@PoC a: файл історії з розбором, `/v1/import/history-files`; c: виведення правил, `/v1/category-rule-derivations`), потребує
+`categorization.history-rules` — `release` (BUD-21@poc a: файл історії з розбором, `/v1/import/history-files`; c: виведення правил, `/v1/category-rule-derivations`), потребує
 `data.import`, власник `product-owner`, перегляд до 2027-02-27.
-`import.legacy-currencies` — `release` (IMP-02@PoC v2 FR 9, FR 10: розбір виписки читає локальні назви валют, застарілі коди з позначкою наступника, RUR як RUB і валюту в заголовку суми; воркер розбору передає прапор як `StatementOptions.legacyCurrencies`), потребує `data.import`, власник `product-owner`, перегляд до 2027-03-15.
-`transactions.review` — `release` (BUD-12@PoC a: «До розбору», `/v1/transaction-review`,
+`import.legacy-currencies` — `release` (IMP-02@import FR 9, FR 10: розбір виписки читає локальні назви валют, застарілі коди з позначкою наступника, RUR як RUB і валюту в заголовку суми; воркер розбору передає прапор як `StatementOptions.legacyCurrencies`), потребує `data.import`, власник `product-owner`, перегляд до 2027-03-15.
+`transactions.review` — `release` (BUD-12@poc a: «До розбору», `/v1/transaction-review`,
 `/v1/transactions/{id}/review/confirm`, `/reopen`, масова дія «Підтвердити категорії»), потребує `transactions.manual`,
 власник `product-owner`, перегляд до 2027-02-16.
-`transactions.history` — `release` (FIN-03@PoC п. 27: «Історія змін» транзакції, `/v1/transactions/{id}/history`),
+`transactions.history` — `release` (FIN-03@poc п. 27: «Історія змін» транзакції, `/v1/transactions/{id}/history`),
 потребує `transactions.manual`, власник `product-owner`, перегляд до 2027-02-17.
 
 Функції без простору (реєстрація і вхід) перевіряють прапорець «для всіх»: `isEnabledForAll(flag)` — увімкнено лише на

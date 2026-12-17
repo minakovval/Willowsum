@@ -37,7 +37,7 @@ import {
 } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * A «Можливий дубль» of a transaction entered by hand and one imported from a statement (FIN-03@PoC business rules on
+ * A «Можливий дубль» of a transaction entered by hand and one imported from a statement (FIN-03@poc business rules on
  * duplicates; wave 2 rows 15, 16 gaps), through the real API on a real PostgreSQL: neither side is hidden while the mark
  * is on — «Приховати» and the «Видалити» that hides the imported one answer 409 —, «Об'єднати» from either side keeps
  * the bank's posting and gives it the manual one's category, and the sign of an imported one is the bank's. The server

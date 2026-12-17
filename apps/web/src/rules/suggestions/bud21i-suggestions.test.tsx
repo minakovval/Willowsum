@@ -9,7 +9,7 @@ import { announceAccepted } from "./acceptedNotice.ts";
 import { resetReviewCount } from "../../transactions/reviewCount.ts";
 
 /**
- * BUD-21@PoC i) (wave 2, row 241): S-301 «Пропозиції правил», S-302 «Прийняти правила», the pencil (S-198 for a
+ * BUD-21@poc i) (wave 2, row 241): S-301 «Пропозиції правил», S-302 «Прийняти правила», the pencil (S-198 for a
  * suggestion) and the count and the mark «з історії» on S-197 (canvas PocMoneySuggestions, PocMoneySuggestionsStates,
  * PocMoneySuggestionAccept, PocMoneySuggestionEdit, PocMoneyRulesHistory; texts in their «Тексти» boards) on the merged
  * server routes of `categorization` (rows 235–237). The fake API answers as the server does; what the engine derives and
@@ -248,7 +248,7 @@ const unsureStep = async () => {
   fireEvent.click(await screen.findByRole("button", { name: /Невпевнені/ }));
 };
 
-describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
+describe("BUD-21@poc i) S-301 «Пропозиції правил»", () => {
   it("BUD-21@main-flows FR 8, FR 9, FR 10: two steps with their counts, rows grouped by category, a row shows its conditions, category, counts and total per currency, habit change, tag and conflict; the confident rules are ticked, the unsure are not; the file rows and the exceptions open under the row", async () => {
     const a = fake(
       serve([
@@ -454,7 +454,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(screen.getByText("За цим запитом правил немає.")).toBeTruthy();
   });
 
-  it("BUD-21@PoC FR 21: the pencil opens «Змінити пропозицію» with the conditions filled in; saving changes only the suggestion — no rule is created, no box «Застосувати до …» — and the changed suggestion becomes selected", async () => {
+  it("BUD-21@poc FR 21: the pencil opens «Змінити пропозицію» with the conditions filled in; saving changes only the suggestion — no rule is created, no box «Застосувати до …» — and the changed suggestion becomes selected", async () => {
     const a = fake(
       serve([suggestion(1), conflicting(2, { conditions: [merchant("Spotify")], categoryId: FUN })]),
     );
@@ -641,7 +641,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(screen.getByRole("button", { name: "Відмінити" })).toBeTruthy();
   });
 
-  it("BUD-21@PoC AC 44: a suggestion of a file with an MCC column shows «MCC 4900 — 12 рядків» among its evidence; without the column no such line (evidence part)", async () => {
+  it("BUD-21@poc AC 44: a suggestion of a file with an MCC column shows «MCC 4900 — 12 рядків» among its evidence; without the column no such line (evidence part)", async () => {
     const a = fake(
       serve([
         suggestion(1, { conditions: [merchant("Сільпо")], mcc: { code: "4900", rows: 12 } }),
@@ -656,7 +656,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(plain(rowOf("Shell").textContent)).not.toContain("MCC");
   });
 
-  it("BUD-21@PoC FR 22 and AC25: with «Застосувати до наявних» the run is shown with the 175 changed and the 5 skipped for manual changes, and «Скасувати застосування» undoes it; transactions a «Переказ» rule leaves untouched are counted (owner decision 2026-11-28)", async () => {
+  it("BUD-21@poc FR 22 and AC25: with «Застосувати до наявних» the run is shown with the 175 changed and the 5 skipped for manual changes, and «Скасувати застосування» undoes it; transactions a «Переказ» rule leaves untouched are counted (owner decision 2026-11-28)", async () => {
     const a = fake({
       ...serve([suggestion(1), suggestion(2, { action: "transfer", categoryId: TRANSFER, conflict: null })]),
       [MATCHES]: { status: 200, body: { count: 180, withoutCategory: 200, transfers: 4, truncated: false } },
@@ -686,7 +686,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(a.of("POST", `/v1/category-rule-acceptances/${ACCEPTANCE}/undo`)).toHaveLength(1);
   });
 
-  it("BUD-21@PoC FR 22 (progress): a run over more than 500 transactions shows «Застосовуємо правила до наявних транзакцій · X з N» until it ends", async () => {
+  it("BUD-21@poc FR 22 (progress): a run over more than 500 transactions shows «Застосовуємо правила до наявних транзакцій · X з N» until it ends", async () => {
     const a = fake({
       ...serve([suggestion(1)]),
       [MATCHES]: { status: 200, body: { count: 900, withoutCategory: 900, transfers: 0, truncated: false } },
@@ -711,7 +711,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(screen.queryByRole("button", { name: "Відмінити" })).toBeNull();
   });
 
-  it("BUD-21@PoC FR 22 (refusals): a deleted category, a changed list, the rule limit and a failure each say so, nothing is created", async () => {
+  it("BUD-21@poc FR 22 (refusals): a deleted category, a changed list, the rule limit and a failure each say so, nothing is created", async () => {
     const a = fake({
       ...serve([suggestion(1)]),
       [MATCHES]: { status: 200, body: { count: 0, withoutCategory: 0, transfers: 0, truncated: false } },
@@ -771,7 +771,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     ]);
   });
 
-  it("BUD-21@PoC AC20: over the suggestions the coverage and the match are shown, counted together on the 900 rows of the latest 9 months, each month by the rules derived from every row before it; for a file of 40 rows an explanation takes the place of the numbers", async () => {
+  it("BUD-21@poc AC20: over the suggestions the coverage and the match are shown, counted together on the 900 rows of the latest 9 months, each month by the rules derived from every row before it; for a file of 40 rows an explanation takes the place of the numbers", async () => {
     const a = fake(serve([suggestion(1)], { count: 1000 }));
     a.set(ONE, { status: 200, body: view([suggestion(1)], { derivation: derivation({ count: 1000 }) }) });
     open(a);
@@ -790,7 +790,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(plain(check.textContent)).not.toMatch(/перших|останніх \d+ рядків/);
   });
 
-  it("BUD-21@PoC AC20 (short file): 40 rows — 9 of them in a month with rows before it — instead of numbers the page says there is too little history", async () => {
+  it("BUD-21@poc AC20 (short file): 40 rows — 9 of them in a month with rows before it — instead of numbers the page says there is too little history", async () => {
     const a = fake({
       [DERIVATIONS]: { status: 200, body: list(1, { count: 40 }) },
       [ONE]: {
@@ -818,7 +818,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(plain(check.textContent)).not.toMatch(/Покриття|Збіг/);
   });
 
-  it("BUD-21@PoC FR 18: a check stored before the rolling one (no months) shows its numbers without the monthly basis", async () => {
+  it("BUD-21@poc FR 18: a check stored before the rolling one (no months) shows its numbers without the monthly basis", async () => {
     const a = fake(serve([suggestion(1)], { count: 600 }));
     a.set(ONE, {
       status: 200,
@@ -834,7 +834,7 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(plain(check.textContent)).not.toContain("Перевірено останні");
   });
 
-  it("BUD-21@PoC AC21: when the descriptions differ the page warns, and each suggestion shows how many existing transactions it fits", async () => {
+  it("BUD-21@poc AC21: when the descriptions differ the page warns, and each suggestion shows how many existing transactions it fits", async () => {
     const a = fake(
       serve([suggestion(1, { conditions: [merchant("Сільпо")], existing: 12 })], {
         existing: { imported: 300, matched: 12, descriptionsDiffer: true, truncated: false },
@@ -848,14 +848,14 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
     expect(plain(rowOf("Сільпо").textContent)).toContain("Підходить наявних транзакцій: 12");
   });
 
-  it("BUD-21@PoC AC21 (no warning): the warning is absent when the descriptions agree", async () => {
+  it("BUD-21@poc AC21 (no warning): the warning is absent when the descriptions agree", async () => {
     const a = fake(serve([suggestion(1)]));
     open(a);
     await ready();
     expect(screen.queryByText(/відрізняються від описів вашого банку/)).toBeNull();
   });
 
-  it("BUD-21@PoC EC8: a suggestion whose category was deleted cannot be selected until the pencil gives it another one; one whose category was merged shows the target category", async () => {
+  it("BUD-21@poc EC8: a suggestion whose category was deleted cannot be selected until the pencil gives it another one; one whose category was merged shows the target category", async () => {
     const a = fake(
       serve([
         suggestion(1, {
@@ -880,8 +880,8 @@ describe("BUD-21@PoC i) S-301 «Пропозиції правил»", () => {
   });
 });
 
-describe("BUD-21@PoC i) S-301 states", () => {
-  it("BUD-21@PoC FR 21 (empty): no derivation — «Пропозицій немає» with the upload action", async () => {
+describe("BUD-21@poc i) S-301 states", () => {
+  it("BUD-21@poc FR 21 (empty): no derivation — «Пропозицій немає» with the upload action", async () => {
     const a = fake({ [DERIVATIONS]: { status: 200, body: { items: [], pending: 0 } } });
     open(a);
     await ready();
@@ -895,7 +895,7 @@ describe("BUD-21@PoC i) S-301 states", () => {
     expect(screen.queryByRole("region", { name: "Панель вибору" })).toBeNull();
   });
 
-  it("BUD-21@PoC FR 21 (too few rows): a derivation with no suggestion for a short file says how many rows a suggestion needs", async () => {
+  it("BUD-21@poc FR 21 (too few rows): a derivation with no suggestion for a short file says how many rows a suggestion needs", async () => {
     const a = fake(
       serve([], {
         check: {
@@ -918,7 +918,7 @@ describe("BUD-21@PoC i) S-301 states", () => {
     ).toBeTruthy();
   });
 
-  it("BUD-21@PoC FR 21 (loading): the derivation runs — «оброблено X з N рядків» and a skeleton; then the suggestions appear", async () => {
+  it("BUD-21@poc FR 21 (loading): the derivation runs — «оброблено X з N рядків» and a skeleton; then the suggestions appear", async () => {
     const a = fake({
       [DERIVATIONS]: { status: 200, body: list(0, { status: "running", count: 2400, processed: 1200 }) },
       [ONE]: {
@@ -937,7 +937,7 @@ describe("BUD-21@PoC i) S-301 states", () => {
     expect(screen.getByRole("progressbar")).toBeTruthy();
   });
 
-  it("BUD-21@PoC FR 21 (error): a failed read says «Не вдалося вивести правила» with «Спробувати ще раз», and a failed derivation can be started again", async () => {
+  it("BUD-21@poc FR 21 (error): a failed read says «Не вдалося вивести правила» with «Спробувати ще раз», and a failed derivation can be started again", async () => {
     const a = fake({
       [DERIVATIONS]: {
         status: 500,
@@ -971,7 +971,7 @@ describe("BUD-21@PoC i) S-301 states", () => {
     expect(b.of("POST", "/v1/category-rule-derivations")[0]!.body).toEqual({ batchId: BATCH });
   });
 
-  it("BUD-21@PoC FR 21 (off): when the function is switched off the page says so and shows no action", async () => {
+  it("BUD-21@poc FR 21 (off): when the function is switched off the page says so and shows no action", async () => {
     const a = fake({
       [DERIVATIONS]: {
         status: 404,
@@ -985,7 +985,7 @@ describe("BUD-21@PoC i) S-301 states", () => {
   });
 });
 
-describe("BUD-21@PoC i) S-197 «Правила категорій» and BUD-14 FR 16", () => {
+describe("BUD-21@poc i) S-197 «Правила категорій» and BUD-14 FR 16", () => {
   const SILPO = { field: "merchant", operator: "equals", value: "Сільпо" };
   const rule = (id: string, position: number, text: string, origin: "history" | null) => ({
     id,
@@ -1000,7 +1000,7 @@ describe("BUD-21@PoC i) S-197 «Правила категорій» and BUD-14 F
     origin,
   });
 
-  it("BUD-14@PoC FR 16 and BUD-21@PoC AC26: the heading of the page links to «Навчити з історії · 46» when suggestions are not accepted, and a rule from a suggestion carries the mark «з історії» in the column «Умова»", async () => {
+  it("BUD-14@poc FR 16 and BUD-21@poc AC26: the heading of the page links to «Навчити з історії · 46» when suggestions are not accepted, and a rule from a suggestion carries the mark «з історії» in the column «Умова»", async () => {
     const a = fake({
       [DERIVATIONS]: { status: 200, body: list(46) },
       "GET /v1/category-rules": {
@@ -1037,7 +1037,7 @@ describe("BUD-21@PoC i) S-197 «Правила категорій» and BUD-14 F
     expect(SILPO.value).toBe("Сільпо");
   });
 
-  it("BUD-14@PoC FR 16 (no suggestions): without unaccepted suggestions the link has no number, and a table without such rules has no mark", async () => {
+  it("BUD-14@poc FR 16 (no suggestions): without unaccepted suggestions the link has no number, and a table without such rules has no mark", async () => {
     const a = fake({
       [DERIVATIONS]: { status: 200, body: { items: [], pending: 0 } },
       "GET /v1/category-rules": { status: 200, body: { items: [rule("a", 1, "Netflix", null)] } },
@@ -1049,7 +1049,7 @@ describe("BUD-21@PoC i) S-197 «Правила категорій» and BUD-14 F
     expect(screen.queryByText("з історії")).toBeNull();
   });
 
-  it("BUD-21@PoC FR 21 (entry): the link on S-197 opens the page of suggestions", async () => {
+  it("BUD-21@poc FR 21 (entry): the link on S-197 opens the page of suggestions", async () => {
     const a = fake({
       [DERIVATIONS]: { status: 200, body: list(1) },
       [ONE]: { status: 200, body: view([suggestion(1)]) },
@@ -1065,8 +1065,8 @@ describe("BUD-21@PoC i) S-197 «Правила категорій» and BUD-14 F
   });
 });
 
-describe("BUD-21@PoC i) S-299 → S-301", () => {
-  it("BUD-21@PoC FR 21 (entry after the derivation): when the derivation ends the step «Перевірка розпізнавання» links to «Пропозиції правил»", async () => {
+describe("BUD-21@poc i) S-299 → S-301", () => {
+  it("BUD-21@poc FR 21 (entry after the derivation): when the derivation ends the step «Перевірка розпізнавання» links to «Пропозиції правил»", async () => {
     const recognition = {
       table: { headerRow: 1, dataRows: 600, evidence: [] },
       encoding: null,
@@ -1118,11 +1118,11 @@ describe("BUD-21@PoC i) S-299 → S-301", () => {
   });
 });
 
-describe("BUD-21@PoC FR 33 / AC 47: the hint of a word rule made «суперечлива» by the rule, not by the user's choices", () => {
+describe("BUD-21@poc FR 33 / AC 47: the hint of a word rule made «суперечлива» by the rule, not by the user's choices", () => {
   const word = (value: string) => ({ field: "description", operator: "contains", value });
   const habit = "Ви розбирали такі транзакції по-різному";
 
-  it("BUD-21@PoC AC 47: a word rule with 4 rows shows «рядків замало» and not the hint that the user sorted them differently; a mixed merchant suggestion keeps the old hint", async () => {
+  it("BUD-21@poc AC 47: a word rule with 4 rows shows «рядків замало» and not the hint that the user sorted them differently; a mixed merchant suggestion keeps the old hint", async () => {
     const a = fake(
       serve([
         conflicting(1, { conditions: [word("абонплата")], matched: 4, agreeing: 4, conflict: null }),
@@ -1138,7 +1138,7 @@ describe("BUD-21@PoC FR 33 / AC 47: the hint of a word rule made «супере�
     expect(plain(rowOf("Rozetka").textContent)).toContain("що ви ставили раніше");
   });
 
-  it("BUD-21@PoC AC 47: a «Переказ» word rule with agreeing rows shows the transfer hint and not the hint that the user sorted them differently", async () => {
+  it("BUD-21@poc AC 47: a «Переказ» word rule with agreeing rows shows the transfer hint and not the hint that the user sorted them differently", async () => {
     const a = fake(
       serve([
         conflicting(1, {
@@ -1158,7 +1158,7 @@ describe("BUD-21@PoC FR 33 / AC 47: the hint of a word rule made «супере�
     expect(plain(rowOf("поповнення").textContent)).not.toContain(habit);
   });
 
-  it("BUD-21@PoC AC 47: a conflicting group of only such word rules does not say the user sorted them differently", async () => {
+  it("BUD-21@poc AC 47: a conflicting group of only such word rules does not say the user sorted them differently", async () => {
     const a = fake(
       serve([conflicting(1, { conditions: [word("абонплата")], matched: 4, agreeing: 4, conflict: null })]),
     );

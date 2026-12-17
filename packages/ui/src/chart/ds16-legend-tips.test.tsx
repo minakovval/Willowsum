@@ -6,7 +6,7 @@ import { BarChart, type BarChartProps } from "./BarChart.tsx";
 import { LineChart, type LineSeries } from "./LineChart.tsx";
 
 /**
- * DS-16@PoC AC2, FR 5, FR 7, EC1 and DS-07@PoC EC1 on the two charts that exist (`BarChart`, `LineChart`): the
+ * DS-16@poc AC2, FR 5, FR 7, EC1 and DS-07@poc EC1 on the two charts that exist (`BarChart`, `LineChart`): the
  * tooltip of an abbreviated value label, the legend for 1–3 and for 4+ lines, the compact tooltip on hover and on
  * keyboard focus, a long series name in the legend, and the empty segment of a stacked column.
  */
@@ -45,8 +45,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("DS-16@PoC legend and tooltips", () => {
-  it("DS-16@PoC AC2: the abbreviated label «128,5 тис.» shows «128 450,00 €» in a tooltip on hover and on keyboard focus, and Esc closes it", () => {
+describe("DS-16@poc legend and tooltips", () => {
+  it("DS-16@poc AC2: the abbreviated label «128,5 тис.» shows «128 450,00 €» in a tooltip on hover and on keyboard focus, and Esc closes it", () => {
     const { container } = bar();
     const label = [...container.querySelectorAll<SVGTextElement>("text.ws-chart-value")].find((t) =>
       norm(t.textContent).startsWith("128,5 тис."),
@@ -74,7 +74,7 @@ describe("DS-16@PoC legend and tooltips", () => {
     expect(tip()).toBeNull();
   });
 
-  it("DS-16@PoC FR 5: the legend names every series; with 1–3 lines it shows the last value of each, with 4 and more it is a list of buttons with the first line chosen by default", () => {
+  it("DS-16@poc FR 5: the legend names every series; with 1–3 lines it shows the last value of each, with 4 and more it is a list of buttons with the first line chosen by default", () => {
     const three = ui(<LineChart label="Залишки" currency="EUR" width={520} series={lineSeries(3)} />);
     const items = three.container.querySelectorAll(".ws-chart-legend-item");
     expect(items).toHaveLength(3);
@@ -99,7 +99,7 @@ describe("DS-16@PoC legend and tooltips", () => {
     expect(five.container.querySelectorAll("button.ws-chart-legend-button")).toHaveLength(5);
   });
 
-  it("DS-16@PoC FR 7: the tooltip is compact and opens on hover and on keyboard focus of a column, with the series name, the category and the exact value", () => {
+  it("DS-16@poc FR 7: the tooltip is compact and opens on hover and on keyboard focus of a column, with the series name, the category and the exact value", () => {
     // The tooltip is as wide as its content, at most 330 px, not a fixed width.
     const rule = css.match(/\.ws-chart-tip\s*\{[^}]*\}/)![0];
     expect(rule).toMatch(/inline-size:\s*max-content/);
@@ -135,7 +135,7 @@ describe("DS-16@PoC legend and tooltips", () => {
     expect(line).toContain("1 100,00 €");
   });
 
-  it("DS-16@PoC EC1: a long series name in the legend stays on one line with an ellipsis and shows the full name in a tooltip on hover and on keyboard focus", () => {
+  it("DS-16@poc EC1: a long series name in the legend stays on one line with an ellipsis and shows the full name in a tooltip on hover and on keyboard focus", () => {
     const LONG =
       "Витрати на подорожі, відпустки й довгі поїздки до родичів за кордон і ПодорожіДужеДовгаНазва";
     expect(css).toMatch(/\.ws-truncate\s*\{[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap/);
@@ -172,7 +172,7 @@ describe("DS-16@PoC legend and tooltips", () => {
     expect(norm(document.querySelector(".ws-tooltip")?.textContent)).toContain(LONG);
   });
 
-  it("DS-16@PoC EC1: beside a wide plot the 1–3 line legend takes only the rest of the row, so a long name ends in an ellipsis instead of pushing its value out", () => {
+  it("DS-16@poc EC1: beside a wide plot the 1–3 line legend takes only the rest of the row, so a long name ends in an ellipsis instead of pushing its value out", () => {
     const { container } = ui(
       <LineChart label="Залишки" currency="EUR" width={900} series={lineSeries(2, () => "Д".repeat(100))} />,
     );
@@ -185,8 +185,8 @@ describe("DS-16@PoC legend and tooltips", () => {
   });
 });
 
-describe("DS-07@PoC stacked columns", () => {
-  it("DS-07@PoC EC1: the empty segment of a stacked column is not drawn — no DOM node for a zero or missing value", () => {
+describe("DS-07@poc stacked columns", () => {
+  it("DS-07@poc EC1: the empty segment of a stacked column is not drawn — no DOM node for a zero or missing value", () => {
     const { container } = bar({
       series: [
         { id: "food", name: "Їжа", values: ["300", "0", "250"] },

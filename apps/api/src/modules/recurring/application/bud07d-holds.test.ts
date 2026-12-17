@@ -11,7 +11,7 @@ import {
 } from "../domain/index.ts";
 
 /**
- * BUD-07@PoC b2) (wave 2 row 26): «Призупинити», «Позначити скасованим» and «Відновити» (FR 13) — the held charges leave
+ * BUD-07@poc b2) (wave 2 row 26): «Призупинити», «Позначити скасованим» and «Відновити» (FR 13) — the held charges leave
  * the schedule, the misses and the month's charges («Можна витратити»), the paid ones stay. Pure rules with a fixed
  * «today» (16 November 2026); every amount is synthetic.
  */
@@ -50,8 +50,8 @@ function track(more: Partial<TrackInput> = {}) {
 
 const statuses = (t: ReturnType<typeof trackPayment>) => t.charges.map((c) => [c.dueOn, c.status]);
 
-describe("BUD-07@PoC FR 13: a pause to a date or until «Відновити»", () => {
-  it("BUD-07@PoC FR 13: paused until a date — its charges and its share of «Можна витратити» are gone; the paid history stays", () => {
+describe("BUD-07@poc FR 13: a pause to a date or until «Відновити»", () => {
+  it("BUD-07@poc FR 13: paused until a date — its charges and its share of «Можна витратити» are gone; the paid history stays", () => {
     const pause: Hold = { kind: "pause", from: "2026-11-01", until: "2026-12-10" };
     const { p, t } = track({
       createdOn: "2026-09-01",
@@ -73,7 +73,7 @@ describe("BUD-07@PoC FR 13: a pause to a date or until «Відновити»", 
     expect(nextPaymentDate(p, TODAY, [pause])).toBe("2027-01-05");
   });
 
-  it("BUD-07@PoC FR 13: while paused, a charge overdue before the pause began is out of the month («Можна витратити»), kept in the history; a date after the pause counts", () => {
+  it("BUD-07@poc FR 13: while paused, a charge overdue before the pause began is out of the month («Можна витратити»), kept in the history; a date after the pause counts", () => {
     const pause: Hold = { kind: "pause", from: TODAY, until: "2026-11-30" };
     const { p, t } = track({
       createdOn: "2026-09-01",
@@ -90,7 +90,7 @@ describe("BUD-07@PoC FR 13: a pause to a date or until «Відновити»", 
     ]);
   });
 
-  it("BUD-07@PoC FR 13: paused until «Відновити» — no next date; a paid charge within the pause still shows paid", () => {
+  it("BUD-07@poc FR 13: paused until «Відновити» — no next date; a paid charge within the pause still shows paid", () => {
     const pause: Hold = { kind: "pause", from: "2026-11-03", until: null };
     const { p, t } = track({ candidates: [paidOn("2026-11-05")], holds: [pause] });
     expect(t.hold).toBe("paused");
@@ -99,7 +99,7 @@ describe("BUD-07@PoC FR 13: a pause to a date or until «Відновити»", 
     expect(chargesInMonth(p, t, "2026-12", TODAY)).toEqual([]);
   });
 
-  it("BUD-07@PoC FR 13: «Відновити» restarts the misses — two misses before the pause no longer make it «Можливо, скасований»", () => {
+  it("BUD-07@poc FR 13: «Відновити» restarts the misses — two misses before the pause no longer make it «Можливо, скасований»", () => {
     // August and September missed: «Можливо, скасований» before the pause.
     const before = track({ candidates: [paidOn("2026-07-05")], today: "2026-10-01" });
     expect(before.t.state).toBe("possibly-cancelled");
@@ -120,7 +120,7 @@ describe("BUD-07@PoC FR 13: a pause to a date or until «Відновити»", 
     expect(chargesInMonth(p, t, "2026-12", TODAY).map((c) => c.dueOn)).toEqual(["2026-12-05"]);
   });
 
-  it("BUD-07@PoC FR 13: a dated pause that has ended counts the misses from its next day on", () => {
+  it("BUD-07@poc FR 13: a dated pause that has ended counts the misses from its next day on", () => {
     const { t } = track({
       candidates: [paidOn("2026-07-05")],
       holds: [{ kind: "pause", from: "2026-08-01", until: "2026-10-31" }],
@@ -135,7 +135,7 @@ describe("BUD-07@PoC FR 13: a pause to a date or until «Відновити»", 
     ]);
   });
 
-  it("BUD-07@PoC FR 13: a pause is refused while paused or marked cancelled; «Відновити» only for a paused or cancelled payment", () => {
+  it("BUD-07@poc FR 13: a pause is refused while paused or marked cancelled; «Відновити» only for a paused or cancelled payment", () => {
     expect(holdAction([], "paused", { kind: "pause", until: null }, TODAY)).toBeNull();
     expect(holdAction([], "cancelled", { kind: "pause", until: null }, TODAY)).toBeNull();
     expect(holdAction([], null, { kind: "resume" }, TODAY)).toBeNull();
@@ -148,8 +148,8 @@ describe("BUD-07@PoC FR 13: a pause to a date or until «Відновити»", 
   });
 });
 
-describe("BUD-07@PoC FR 13: «Позначити скасованим» — a mark in the app only", () => {
-  it("BUD-07@PoC FR 13: marked cancelled — gone from the plan from this month on, the history of its charges stays", () => {
+describe("BUD-07@poc FR 13: «Позначити скасованим» — a mark in the app only", () => {
+  it("BUD-07@poc FR 13: marked cancelled — gone from the plan from this month on, the history of its charges stays", () => {
     const holds = holdAction([], null, { kind: "cancel" }, TODAY)!;
     expect(holds).toEqual([{ kind: "cancel", from: "2026-11-01", until: null }]);
     const { p, t } = track({
@@ -170,7 +170,7 @@ describe("BUD-07@PoC FR 13: «Позначити скасованим» — a ma
     expect(nextPaymentDate(p, TODAY, holds)).toBeNull();
   });
 
-  it("BUD-07@PoC FR 13: a cancelled payment can be restored; a pause ends with the mark, and the mark cannot be set twice", () => {
+  it("BUD-07@poc FR 13: a cancelled payment can be restored; a pause ends with the mark, and the mark cannot be set twice", () => {
     const paused = holdAction([], null, { kind: "pause", until: "2027-02-01" }, "2026-11-10")!;
     const cancelled = holdAction(paused, "paused", { kind: "cancel" }, TODAY)!;
     expect(cancelled).toEqual([
@@ -188,7 +188,7 @@ describe("BUD-07@PoC FR 13: «Позначити скасованим» — a ma
     expect(nextPaymentDate(p, "2026-11-20", restored)).toBe("2026-12-05");
   });
 
-  it("BUD-07@PoC FR 13: a hold keeps the fields it was stored with (its id) when it ends", () => {
+  it("BUD-07@poc FR 13: a hold keeps the fields it was stored with (its id) when it ends", () => {
     const stored = [{ id: "h1", kind: "pause" as const, from: "2026-11-01", until: null }];
     expect(holdAction(stored, "paused", { kind: "resume" }, TODAY)).toEqual([
       { id: "h1", kind: "pause", from: "2026-11-01", until: "2026-11-15" },

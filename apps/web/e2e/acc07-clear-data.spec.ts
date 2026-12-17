@@ -1,11 +1,11 @@
 import { expect, h1, signIn, signUp, test } from "./fixtures.ts";
 
 /**
- * ACC-07@PoC v2 (UI part, S-303, S-304) end to end at 1280 px with the real API: the block, the dialog with the
+ * ACC-07@accounts (UI part, S-303, S-304) end to end at 1280 px with the real API: the block, the dialog with the
  * disabled button, the step-up, and the «триває» state with the space's links off. `WS_SHOT` names the screenshot of
  * the dialog for the PR.
  */
-test("ACC-07@PoC v2 AC1, AC2, AC3, AC10: block, word, step-up, then «триває» with the links off", async ({
+test("ACC-07@accounts AC1, AC2, AC3, AC10: block, word, step-up, then «триває» with the links off", async ({
   page,
   stack,
 }) => {
@@ -44,7 +44,7 @@ test("ACC-07@PoC v2 AC1, AC2, AC3, AC10: block, word, step-up, then «трива
  * the long «SPACE_SHARED» text and a 60-character wrong word, the «триває» state and the «failed» state with the retry
  * error and its code. The server answers are faked per request; `WS_SHOT_DIR` names the folder of the screenshots.
  */
-test("ACC-07@PoC v2 AC1, AC7, FR 7: block, long error in the dialog, «триває» and «failed» at 1280 px", async ({
+test("ACC-07@accounts AC1, AC7, FR 7: block, long error in the dialog, «триває» and «failed» at 1280 px", async ({
   page,
   stack,
 }) => {

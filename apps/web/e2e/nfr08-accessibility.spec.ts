@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures.ts";
 
 /**
- * NFR-08@PoC in a real browser (Chromium, 1280 px, light theme), on the design-system gallery: the keyboard
+ * NFR-08@poc in a real browser (Chromium, 1280 px, light theme), on the design-system gallery: the keyboard
  * and the system motion setting are checked as properties of the rendered page, not of the stylesheet text.
  * Synthetic texts only.
  */
@@ -12,8 +12,8 @@ const GALLERY = "/#/gallery/tokens";
 /** Seconds of the longest value in a computed `1s, 200ms` list. */
 const longest = (list: string) => Math.max(...list.split(",").map((v) => Number(v.trim().replace(/s$/, ""))));
 
-test.describe("NFR-08@PoC reduced motion", () => {
-  test("NFR-08@PoC AC1: with «reduce motion» on, a probe element and every chart element on the gallery animate for no more than 1 ms", async ({
+test.describe("NFR-08@poc reduced motion", () => {
+  test("NFR-08@poc AC1: with «reduce motion» on, a probe element and every chart element on the gallery animate for no more than 1 ms", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -41,7 +41,7 @@ test.describe("NFR-08@PoC reduced motion", () => {
     }
   });
 
-  test("NFR-08@PoC FR 7: the same probe keeps its 800 ms without the setting, so the reduction above is the setting's doing", async ({
+  test("NFR-08@poc FR 7: the same probe keeps its 800 ms without the setting, so the reduction above is the setting's doing", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -57,8 +57,8 @@ test.describe("NFR-08@PoC reduced motion", () => {
   });
 });
 
-test.describe("NFR-08@PoC dialog and focus", () => {
-  test("NFR-08@PoC AC2: in an open modal dialog Tab and Shift+Tab never leave it, and the page behind is inert", async ({
+test.describe("NFR-08@poc dialog and focus", () => {
+  test("NFR-08@poc AC2: in an open modal dialog Tab and Shift+Tab never leave it, and the page behind is inert", async ({
     page,
   }) => {
     await page.goto(GALLERY);
@@ -89,7 +89,7 @@ test.describe("NFR-08@PoC dialog and focus", () => {
     expect(behind.stolen).toBe(false);
   });
 
-  test("NFR-08@PoC FR 1: Esc closes the dialog and focus goes back to the button that opened it", async ({
+  test("NFR-08@poc FR 1: Esc closes the dialog and focus goes back to the button that opened it", async ({
     page,
   }) => {
     await page.goto(GALLERY);
@@ -103,7 +103,7 @@ test.describe("NFR-08@PoC dialog and focus", () => {
     await expect(opener).toBeFocused();
   });
 
-  test("NFR-08@PoC FR 1: along the Tab order of the gallery every focused element shows a ring of at least 3 px and is not covered by another element", async ({
+  test("NFR-08@poc FR 1: along the Tab order of the gallery every focused element shows a ring of at least 3 px and is not covered by another element", async ({
     page,
   }) => {
     await page.goto(GALLERY);
@@ -139,8 +139,8 @@ test.describe("NFR-08@PoC dialog and focus", () => {
   });
 });
 
-test.describe("NFR-08@PoC edge cases", () => {
-  test("NFR-08@PoC EC1: every area that scrolls sideways (a narrow window of the gallery) is reached by Tab itself or through a control inside it", async ({
+test.describe("NFR-08@poc edge cases", () => {
+  test("NFR-08@poc EC1: every area that scrolls sideways (a narrow window of the gallery) is reached by Tab itself or through a control inside it", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 560, height: 800 });
@@ -166,7 +166,7 @@ test.describe("NFR-08@PoC edge cases", () => {
     expect([...reached].sort()).toEqual(Array.from({ length: marked }, (_, i) => String(i)));
   });
 
-  test("NFR-08@PoC EC2: focus on a date field shows the frame on the whole field, not only on the typed text", async ({
+  test("NFR-08@poc EC2: focus on a date field shows the frame on the whole field, not only on the typed text", async ({
     page,
   }) => {
     await page.goto(GALLERY);

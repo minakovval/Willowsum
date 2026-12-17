@@ -78,7 +78,7 @@ function deps(over: { failIn?: { port: string; period: string }; delayMs?: numbe
 const stored = { limits: [], cells: [] };
 
 describe("#623: the grid's months read at once", () => {
-  it("BUD-17@PoC AC5, FR 1: every read of the 12 months carries the caller's space, the budget's currency and its own month — once each", async () => {
+  it("BUD-17@poc AC5, FR 1: every read of the 12 months carries the caller's space, the budget's currency and its own month — once each", async () => {
     const { d, seen } = deps();
     const g = await readPlanGrid(d, HOUSEHOLD, budget, [], stored);
     const months = gridMonths(TODAY);
@@ -98,7 +98,7 @@ describe("#623: the grid's months read at once", () => {
     expect(g.debts.totals).toEqual(months.map((p) => eur("300").plus(eur(String(Number(p.slice(5)))))));
   });
 
-  it("BUD-17@PoC FR 1: a month whose read fails fails the whole grid — no grid with that month left out or empty", async () => {
+  it("BUD-17@poc FR 1: a month whose read fails fails the whole grid — no grid with that month left out or empty", async () => {
     for (const port of ["obligations", "extra"])
       for (const period of ["2026-11", "2027-03", "2027-10"]) {
         const { d } = deps({ failIn: { port, period } });
@@ -108,7 +108,7 @@ describe("#623: the grid's months read at once", () => {
       }
   });
 
-  it("BUD-17@PoC FR 1: a month before the budget's first period is not read from the other modules", async () => {
+  it("BUD-17@poc FR 1: a month before the budget's first period is not read from the other modules", async () => {
     const { d, seen } = deps();
     const g = await readPlanGrid(d, HOUSEHOLD, { ...budget, firstPeriod: "2027-01" }, [], stored);
     expect(seen.some((s) => s.period === "2026-11" || s.period === "2026-12")).toBe(false);

@@ -2,13 +2,13 @@ import { expect, test } from "@playwright/test";
 import { World, eur } from "./world.ts";
 
 /**
- * BUD-06@PoC FR 9: on the real stack an expense written off from a savings goal («Витратити з цілі») shows the mark
+ * BUD-06@poc FR 9: on the real stack an expense written off from a savings goal («Витратити з цілі») shows the mark
  * «з цілі» in the list «Транзакції» (where the comparison's and the trend's «Показати транзакції» lead), the other
  * expense does not. 1280 px with a long merchant name; the screenshot goes to `WS_SHOT`.
  */
 const LONG = "Надзвичайнодовганазвамерчантабезпробілівдляперевірки переносу рядка в списку";
 
-test("BUD-06@PoC FR 9: an expense spent from a goal shows «з цілі» in the list (FLW-37@PoC FR 5)", async ({
+test("BUD-06@poc FR 9: an expense spent from a goal shows «з цілі» in the list (FLW-37@poc FR 5)", async ({
   browser,
 }) => {
   test.setTimeout(120_000);

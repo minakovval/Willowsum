@@ -3,8 +3,8 @@ import { isolatedStatementParser } from "./run.ts";
 
 const file = () => new TextEncoder().encode("Дата;Сума\n01.03.2026;10.00\n");
 
-describe("IMP-08@PoC FR 4 (security): a waiting read of the original holds no copy of the file", () => {
-  it("IMP-08@PoC FR 4: the bytes of a queued page read are loaded only once its turn is there", async () => {
+describe("IMP-08@poc FR 4 (security): a waiting read of the original holds no copy of the file", () => {
+  it("IMP-08@poc FR 4: the bytes of a queued page read are loaded only once its turn is there", async () => {
     const reader = isolatedStatementParser({ concurrent: 1 });
     const loaded: string[] = [];
     let release!: () => void;

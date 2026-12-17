@@ -6,7 +6,7 @@ import { uploadBudget } from "./application/upload-budget.ts";
 import { SPACE_LIMITS_LOCK } from "./adapters/index.ts";
 
 /**
- * NFR-15@PoC FR 14: the check of a limit that applies runs under a lock of the space, so parallel requests cannot
+ * NFR-15@poc FR 14: the check of a limit that applies runs under a lock of the space, so parallel requests cannot
  * overshoot it. The only limit that applies in this release is the technical one of NFR-15 FR 31; it takes the lock
  * plan limits take later. Here the order of the steps, with a fake store that serialises the way the lock does.
  */
@@ -82,8 +82,8 @@ const attempt = (deps: FilesDeps) =>
     (e: { code?: string }) => e.code ?? "error",
   );
 
-describe("NFR-15@PoC FR 14: limits are checked under the space's lock", () => {
-  it("NFR-15@PoC FR 14: the lock comes first — the usage is read, compared with the limit and the file written only while it is held", async () => {
+describe("NFR-15@poc FR 14: limits are checked under the space's lock", () => {
+  it("NFR-15@poc FR 14: the lock comes first — the usage is read, compared with the limit and the file written only while it is held", async () => {
     const { deps, steps } = fake(1_000_000);
     expect(await attempt(deps)).toBe("stored");
     const last = steps.slice(steps.indexOf("lock"));
@@ -92,7 +92,7 @@ describe("NFR-15@PoC FR 14: limits are checked under the space's lock", () => {
     expect(steps.filter((s) => s.endsWith("-unlocked"))).toEqual([]);
   });
 
-  it("NFR-15@PoC FR 14: of parallel requests that fit the limit only one at a time, one is stored and the others are refused", async () => {
+  it("NFR-15@poc FR 14: of parallel requests that fit the limit only one at a time, one is stored and the others are refused", async () => {
     const { deps, stored } = fake(CSV.length + 10);
     const results = await Promise.all([attempt(deps), attempt(deps), attempt(deps), attempt(deps)]);
     expect(results.filter((r) => r === "stored")).toHaveLength(1);
@@ -100,7 +100,7 @@ describe("NFR-15@PoC FR 14: limits are checked under the space's lock", () => {
     expect(stored).toHaveLength(1);
   });
 
-  it("NFR-15@PoC FR 14: the lock is one per space — the key is the shared prefix plus the space, so the plan limits to come take the same one", () => {
+  it("NFR-15@poc FR 14: the lock is one per space — the key is the shared prefix plus the space, so the plan limits to come take the same one", () => {
     expect(SPACE_LIMITS_LOCK).toBe("space-limits:");
   });
 });

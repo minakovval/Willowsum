@@ -17,7 +17,7 @@ import {
 import { leakText } from "../../../test/leak-text.ts";
 
 /**
- * ACC-01@PoC part a on a real PostgreSQL through the real API (ADR-0009): sign-up, the «Перевірте пошту» screen,
+ * ACC-01@poc part a on a real PostgreSQL through the real API (ADR-0009): sign-up, the «Перевірте пошту» screen,
  * email confirmation, sign-in with lockout and CAPTCHA, the session cookie. The clock is the test's own (`t`);
  * mail and CAPTCHA are the synthetic adapters (ARC-05). All addresses and names are synthetic.
  */
@@ -158,7 +158,7 @@ beforeEach(() => {
 });
 
 describe("ACC-01 AC1: sign-up creates an unconfirmed account and sends a confirmation link valid 24 h; no session", () => {
-  it("unconfirmed account, «check your email», no cookie; the letter links to #/verify with a token valid 24 h (FLW-01@PoC AC1)", async () => {
+  it("unconfirmed account, «check your email», no cookie; the letter links to #/verify with a token valid 24 h (FLW-01@poc AC1)", async () => {
     const email = nextEmail("ac1");
     const res = await signUp({ name: "Олена Синтетична", email, password: PASSWORD });
     expect(res.statusCode).toBe(200);
@@ -241,7 +241,7 @@ describe("ACC-01 AC2, AC3 (server side): password of at least 12 characters, no 
 });
 
 describe("ACC-01 FR 12: CAPTCHA at sign-up", () => {
-  it("without a CAPTCHA, or with one that did not pass → CAPTCHA_REQUIRED and no account (FLW-01@PoC AC8)", async () => {
+  it("without a CAPTCHA, or with one that did not pass → CAPTCHA_REQUIRED and no account (FLW-01@poc AC8)", async () => {
     const email = nextEmail("captcha");
     for (const captchaToken of [undefined, "not-the-synthetic-pass"]) {
       const res = await request("POST", "/v1/registrations", {
@@ -349,7 +349,7 @@ describe("ACC-01 AC5, AC24, FR 14: the confirmation link confirms once and never
 });
 
 describe("ACC-01 AC6: a link older than 24 h opens «Посилання недійсне» with «Надіслати ще раз»", () => {
-  it("expired → a new link on request; the expired one stays invalid (FLW-01@PoC AC5)", async () => {
+  it("expired → a new link on request; the expired one stays invalid (FLW-01@poc AC5)", async () => {
     const { email } = await registered("ac6");
     const old = linkToken(lettersTo(email)[0]!);
     t += 24 * HOUR + 1;
@@ -371,7 +371,7 @@ describe("ACC-01 AC6: a link older than 24 h opens «Посилання неді
 });
 
 describe("ACC-01 AC7, FR 5: an unconfirmed account cannot sign in", () => {
-  it("right email and password → no session, «email-not-confirmed»; «Надіслати лист ще раз» sends a new link and the old stop working (FLW-01@PoC AC6; FLW-02@PoC AC5)", async () => {
+  it("right email and password → no session, «email-not-confirmed»; «Надіслати лист ще раз» sends a new link and the old stop working (FLW-01@poc AC6; FLW-02@poc AC5)", async () => {
     const { email } = await registered("ac7");
     const old = linkToken(lettersTo(email)[0]!);
     t += MINUTE;
@@ -406,7 +406,7 @@ describe("ACC-01 AC7, FR 5: an unconfirmed account cannot sign in", () => {
 });
 
 describe("ACC-01 AC11, AC25, FR 8 / NFR-15 FR 1: a taken address gets the same answer; a confirmed owner gets a letter with the reset link only", () => {
-  it("the answer is byte for byte the same (but for the random token); the account is not changed (FLW-01@PoC AC2)", async () => {
+  it("the answer is byte for byte the same (but for the random token); the account is not changed (FLW-01@poc AC2)", async () => {
     const taken = await confirmed("ac11");
     const before = await db.owner.query(
       `SELECT display_name, password_hash, email_confirmed_at, updated_at FROM identity.accounts WHERE email_normalized = $1`,
@@ -517,7 +517,7 @@ describe("ACC-01 AC12 / NFR-14 FR 7: at most 5 sign-up attempts per hour from on
 });
 
 describe("ACC-01 AC13, FR 9 / NFR-15 FR 2: one answer for a wrong email and a wrong password", () => {
-  it("unknown address and wrong password: the same status, headers and body byte for byte (but for the support id) (FLW-02@PoC AC2)", async () => {
+  it("unknown address and wrong password: the same status, headers and body byte for byte (but for the support id) (FLW-02@poc AC2)", async () => {
     const email = await confirmed("ac13");
     const wrongPassword = await signIn({ email, password: "not the synthetic password" });
     const unknownEmail = await signIn({ email: nextEmail("ac13-nobody"), password: PASSWORD });
@@ -540,7 +540,7 @@ describe("ACC-01 AC13, FR 9 / NFR-15 FR 2: one answer for a wrong email and a wr
 
 describe("ACC-01 AC14 / NFR-14 FR 7 / NFR-01 FR 8: 5 failures in 15 min lock the email for 15 min; then a CAPTCHA every time", () => {
   for (const exists of [true, false]) {
-    it(`${exists ? "an existing" : "an unknown"} email: locked on the 5th failure, even for the right password; then CAPTCHA (FLW-02@PoC AC3)`, async () => {
+    it(`${exists ? "an existing" : "an unknown"} email: locked on the 5th failure, even for the right password; then CAPTCHA (FLW-02@poc AC3)`, async () => {
       const email = exists ? await confirmed("ac14") : nextEmail("ac14-nobody");
       for (let i = 1; i <= 4; i++) {
         t += MINUTE;
@@ -692,7 +692,7 @@ describe("ACC-01 AC23, FR 13: «Надіслати ще раз» and «Змін�
     expect(lettersTo(email)).toHaveLength(1);
   });
 
-  it("ACC-01@PoC EC2: after «Змінити email» the earlier link of that sign-up no longer works; a new sign-up mails the new address", async () => {
+  it("ACC-01@poc EC2: after «Змінити email» the earlier link of that sign-up no longer works; a new sign-up mails the new address", async () => {
     const { email, token } = await registered("edge-change");
     const link = linkToken(lettersTo(email)[0]!);
     await request("POST", "/v1/registrations/change-email", { body: { registrationToken: token } });
@@ -706,7 +706,7 @@ describe("ACC-01 AC23, FR 13: «Надіслати ще раз» and «Змін�
   });
 });
 
-describe("ACC-01@PoC EC2: «Змінити email» never changes an existing confirmed account", () => {
+describe("ACC-01@poc EC2: «Змінити email» never changes an existing confirmed account", () => {
   it("a sign-up with a taken address, then «Змінити email»: the account keeps its name, password and sessions; the new address gets the letter", async () => {
     const taken = await confirmed("ec2-taken");
     const session = sessionCookieOf(await signIn({ email: taken, password: PASSWORD }))!.split(";")[0]!;
@@ -743,7 +743,7 @@ describe("ACC-01@PoC EC2: «Змінити email» never changes an existing con
   });
 });
 
-describe("ACC-01@PoC EC1: a link opened on another device confirms the address and creates no session", () => {
+describe("ACC-01@poc EC1: a link opened on another device confirms the address and creates no session", () => {
   it("no cookie from the link; sign-in works from any device with email and password; the link works once", async () => {
     const { email } = await registered("edge-device");
     const link = linkToken(lettersTo(email)[0]!);
@@ -788,7 +788,7 @@ describe("NFR-15 FR 5 / NFR-01 FR 9: the session cookie and its lifetime", () =>
     const me = await request("GET", "/v1/session", { cookie: value });
     expect(me.statusCode).toBe(200);
     expect(me.json()).toEqual({ name: "Олена Синтетична", email });
-    // User actions (refresh, ACC-04@PoC) keep it alive up to the absolute end; each hands out the next token.
+    // User actions (refresh, ACC-04@poc) keep it alive up to the absolute end; each hands out the next token.
     let current = value;
     for (let used = 0; used < SESSION_ABSOLUTE_MS - SESSION_IDLE_MS; used += 10 * MINUTE) {
       t += 10 * MINUTE;

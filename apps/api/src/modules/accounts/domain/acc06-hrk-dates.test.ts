@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkAddedCurrency, checkNewAccount, type NewAccountInput } from "./index.ts";
 
-/** ACC-06@PoC v2 AC6, owner decision 2026-12-04 («1а»): a HRK balance only with a date before 2023-01-01. */
+/** ACC-06@accounts AC6, owner decision 2026-12-04 («1а»): a HRK balance only with a date before 2023-01-01. */
 const TODAY = "2026-11-17";
 const hrk = (balanceDate: string): NewAccountInput => ({
   kind: "current",
@@ -14,8 +14,8 @@ const issues = (input: NewAccountInput) => {
   return "issues" in r ? r.issues : [];
 };
 
-describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-04, «1а»): HRK balances of accounts", () => {
-  it("ACC-06@PoC v2 AC6: a new account's HRK balance on 2022-12-31 is accepted; on 2023-01-01 and later it is an invalid currency", () => {
+describe("ACC-06@accounts AC6 (owner decision 2026-12-04, «1а»): HRK balances of accounts", () => {
+  it("ACC-06@accounts AC6: a new account's HRK balance on 2022-12-31 is accepted; on 2023-01-01 and later it is an invalid currency", () => {
     expect(issues(hrk("2022-12-31"))).toEqual([]);
     expect(issues(hrk("2023-01-01"))).toEqual([{ field: "balance.currency", issue: "invalid" }]);
     expect(issues(hrk("2026-11-01"))).toEqual([{ field: "balance.currency", issue: "invalid" }]);
@@ -29,7 +29,7 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-04, «1а»): HRK balances o
     expect(extra("2023-01-01")).toEqual([{ field: "extraCurrencies.0.currency", issue: "invalid" }]);
   });
 
-  it("ACC-06@PoC v2 AC6: a HRK currency added to an account on 2022-12-31 is accepted; on 2023-01-01 and later it is an invalid currency", () => {
+  it("ACC-06@accounts AC6: a HRK currency added to an account on 2022-12-31 is accepted; on 2023-01-01 and later it is an invalid currency", () => {
     const add = (date: string) =>
       checkAddedCurrency(
         { kind: "current", openedOn: "2022-01-10" },

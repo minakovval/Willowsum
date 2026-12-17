@@ -11,7 +11,7 @@ import { personWithSpace, spaceRows, withTestErasureDatabases } from "./erasure-
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Security review of PR #1283 (NFR-12 / ACC-07@PoC v2 «Очистити всі дані»): the run itself, on a real PostgreSQL.
+ * Security review of PR #1283 (NFR-12 / ACC-07@accounts «Очистити всі дані»): the run itself, on a real PostgreSQL.
  * 1. The session stays alive during the run and the space's membership goes only at the key step, so a write the
  *    person makes mid-run lands in a module already erased; nothing may be left of the old space (FR 2, AC4, AC7).
  * 2. Another member who joined the space while the request waited in the queue keeps their space (FR 4, AC11).

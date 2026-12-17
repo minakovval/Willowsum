@@ -28,7 +28,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * Security review of PR #344 (BUD-07@PoC b1, wave 2 row 26) through the real API on a real PostgreSQL: the expected
+ * Security review of PR #344 (BUD-07@poc b1, wave 2 row 26) through the real API on a real PostgreSQL: the expected
  * amount a read writes (FR 11 «без автора») — once, in the reader's space only, without personal data; «Зарахувати»
  * takes a transaction of the caller's space only (AC9); the cost of one read does not grow with a far anchor date or
  * with the number of transactions in another currency (FR 8, FR 12). Every description and amount is synthetic; the
@@ -311,8 +311,8 @@ async function streamingPayment(space: Space, account: string): Promise<string> 
   return confirmed.json().id as string;
 }
 
-describe("sec344 BUD-07@PoC FR 11: the expected amount written by a read («без автора»)", () => {
-  it("BUD-07@PoC FR 11: eight reads at once and later reads write the new amount once — one system audit entry", async () => {
+describe("sec344 BUD-07@poc FR 11: the expected amount written by a read («без автора»)", () => {
+  it("BUD-07@poc FR 11: eight reads at once and later reads write the new amount once — one system audit entry", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const id = await streamingPayment(space, account);
@@ -336,7 +336,7 @@ describe("sec344 BUD-07@PoC FR 11: the expected amount written by a read («бе
     expect(rows[0]!.version).toBe(1);
   });
 
-  it("BUD-07@PoC FR 11: a read in one space writes nothing in another; the entry has no actor and no personal data", async () => {
+  it("BUD-07@poc FR 11: a read in one space writes nothing in another; the entry has no actor and no personal data", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const account = await createAccount(space);
@@ -360,7 +360,7 @@ describe("sec344 BUD-07@PoC FR 11: the expected amount written by a read («бе
     expect(text).not.toContain("NETFLIX");
   });
 
-  it("BUD-07@PoC FR 11: the hidden charge takes the amount back — one more system entry, then none (no entry per read)", async () => {
+  it("BUD-07@poc FR 11: the hidden charge takes the amount back — one more system entry, then none (no entry per read)", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const id = await streamingPayment(space, account);
@@ -374,8 +374,8 @@ describe("sec344 BUD-07@PoC FR 11: the expected amount written by a read («бе
   });
 });
 
-describe("sec344 BUD-07@PoC FR 20, AC9: «Зарахувати» takes a transaction of the caller's space only", () => {
-  it("BUD-07@PoC AC9: another space's transaction answers as one that does not exist; no mark, no audit entry", async () => {
+describe("sec344 BUD-07@poc FR 20, AC9: «Зарахувати» takes a transaction of the caller's space only", () => {
+  it("BUD-07@poc AC9: another space's transaction answers as one that does not exist; no mark, no audit entry", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const account = await createAccount(owner);
@@ -402,7 +402,7 @@ describe("sec344 BUD-07@PoC FR 20, AC9: «Зарахувати» takes a transac
     expect(await n("recurring.charge_marks WHERE transaction_id = $1", foreign)).toBe(0);
   });
 
-  it("BUD-07@PoC FR 20: an income transaction does not pay an expense; a transaction a charge took is refused", async () => {
+  it("BUD-07@poc FR 20: an income transaction does not pay an expense; a transaction a charge took is refused", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const id = await streamingPayment(space, account);
@@ -423,7 +423,7 @@ describe("sec344 BUD-07@PoC FR 20, AC9: «Зарахувати» takes a transac
     expect(await n("recurring.charge_marks WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("BUD-07@PoC FR 20: two transactions settled for one charge at once — one pays it, the other is refused; one mark, one audit entry", async () => {
+  it("BUD-07@poc FR 20: two transactions settled for one charge at once — one pays it, the other is refused; one mark, one audit entry", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     for (let round = 0; round < 4; round += 1) {
@@ -452,8 +452,8 @@ describe("sec344 BUD-07@PoC FR 20, AC9: «Зарахувати» takes a transac
   });
 });
 
-describe("sec344 BUD-07@PoC FR 8: the cost of one read is bounded", () => {
-  it("BUD-07@PoC FR 8: payments anchored far in the future or the past do not hold the API", async () => {
+describe("sec344 BUD-07@poc FR 8: the cost of one read is bounded", () => {
+  it("BUD-07@poc FR 8: payments anchored far in the future or the past do not hold the API", async () => {
     const space = await newSpace();
     await createAccount(space);
     const anchors = Array.from({ length: 19 }, (_, i) => `9999-12-${String(10 + i)}`);
@@ -476,7 +476,7 @@ describe("sec344 BUD-07@PoC FR 8: the cost of one read is bounded", () => {
     expect(ms).toBeLessThan(400);
   });
 
-  it("BUD-07@PoC FR 12: 300 transactions in another currency are converted with one call of rates per read, not one each", async () => {
+  it("BUD-07@poc FR 12: 300 transactions in another currency are converted with one call of rates per read, not one each", async () => {
     for (const date of ["2026-08-14", "2026-09-14", "2026-10-14"]) {
       await rate(date, "EUR", "46.00");
       await rate(date, "GBP", "52.90");

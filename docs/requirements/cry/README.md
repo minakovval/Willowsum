@@ -12,5 +12,5 @@ Shared text of this tab (title, intro, common sections) is kept in [../fin/READM
 
 | ID | Title | Release | Priority |
 | --- | --- | --- | --- |
-| [CRY-01](CRY-01.md) | Імпорт журналів криптобірж і реєстр активів | v1 | S |
-| [CRY-02](CRY-02.md) | Парування переміщень біржа ↔ гаманець ↔ банк | v1 | S |
+| [CRY-01](CRY-01.md) | Імпорт журналів криптобірж і реєстр активів | capital-5 | S |
+| [CRY-02](CRY-02.md) | Парування переміщень біржа ↔ гаманець ↔ банк | capital-5 | S |

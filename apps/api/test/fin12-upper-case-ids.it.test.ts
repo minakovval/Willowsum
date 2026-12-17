@@ -13,7 +13,7 @@ import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createAccountsServices } from "../src/modules/accounts/index.ts";
 
 /**
- * FIN-12@PoC FR 7 (follow-up of #920, issue #923): «Перенести на інший рахунок» with account ids in upper case, through
+ * FIN-12@poc FR 7 (follow-up of #920, issue #923): «Перенести на інший рахунок» with account ids in upper case, through
  * the real API on a real PostgreSQL. Every name and amount is synthetic.
  */
 const WEB = "http://localhost:5173";
@@ -99,8 +99,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-12@PoC FR 7: closing an account with ids in upper case", () => {
-  it("FIN-12@PoC FR 7 (#501 item 1): «Перенести на інший рахунок» to the account itself, its id in upper case, is refused same_account (400); nothing is closed", async () => {
+describe("FIN-12@poc FR 7: closing an account with ids in upper case", () => {
+  it("FIN-12@poc FR 7 (#501 item 1): «Перенести на інший рахунок» to the account itself, its id in upper case, is refused same_account (400); nothing is closed", async () => {
     const space = await newSpace();
     const current = await createAccount(space, { kind: "current", name: "Поточний", amount: "430.00" });
     const res = await call(space, "POST", `/v1/accounts/${current.id}/close`, {
@@ -114,7 +114,7 @@ describe("FIN-12@PoC FR 7: closing an account with ids in upper case", () => {
     expect(await balance(space, current.id)).toEqual({ amount: "430", currency: "EUR" });
   });
 
-  it("FIN-12@PoC FR 7 (#501 item 2): the target named in upper case — the closing's audit entry keeps its id in lower case", async () => {
+  it("FIN-12@poc FR 7 (#501 item 2): the target named in upper case — the closing's audit entry keeps its id in lower case", async () => {
     const space = await newSpace();
     const current = await createAccount(space, { kind: "current", name: "Поточний", amount: "430.00" });
     const savings = await createAccount(space, { kind: "savings", name: "Ощадний", amount: "1000.00" });

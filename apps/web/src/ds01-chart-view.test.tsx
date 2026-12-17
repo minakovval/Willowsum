@@ -12,11 +12,11 @@ import { GoalProjection } from "./planning/goals/GoalProjection.tsx";
 import type { Goal } from "./planning/goals/model.ts";
 
 /**
- * DS-01@PoC FR27: every chart card in the app has in its header the one shared `ChartViewButton` (CMP-59 compact
+ * DS-01@poc FR27: every chart card in the app has in its header the one shared `ChartViewButton` (CMP-59 compact
  * icon button): one view, its default, shown inactive with the tooltip and the name «Вигляд: <view>». The cards:
  * «Тренд» (Стовпчики), «Грошовий потік» — «Куди пішов дохід» (Смуга) and «Чистий потік» (Стовпчики), the account's
  * balance (Графік), the debt balance (Лінії) and the goal's «Проєкція» (Лінії). The savings-rate line of «Грошовий
- * потік» has no button (BUD-08@PoC FR 10: one percent series). The gallery (`pages/`) is not a product screen.
+ * потік» has no button (BUD-08@poc FR 10: one percent series). The gallery (`pages/`) is not a product screen.
  */
 const here = dirname(fileURLToPath(import.meta.url));
 const walk = (dir: string): string[] =>
@@ -62,8 +62,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("DS-01@PoC FR27: every chart card has the one view button", () => {
-  it("DS-01@PoC FR27: every product file that draws a chart puts the shared ChartViewButton with its one default view in the card header; no screen builds its own", () => {
+describe("DS-01@poc FR27: every chart card has the one view button", () => {
+  it("DS-01@poc FR27: every product file that draws a chart puts the shared ChartViewButton with its one default view in the card header; no screen builds its own", () => {
     const charts = sources
       .filter((s) => /<(BarChart|LineChart|FlowBand)\b|debts-chart-svg/.test(s.text))
       .map((s) => s.file)
@@ -80,7 +80,7 @@ describe("DS-01@PoC FR27: every chart card has the one view button", () => {
     expect(own.map((s) => s.file)).toEqual([]);
   });
 
-  it("DS-01@PoC FR27: the account balance, the debt balance and the goal «Проєкція» show the inactive button on hover, focus and click", () => {
+  it("DS-01@poc FR27: the account balance, the debt balance and the goal «Проєкція» show the inactive button on hover, focus and click", () => {
     render(
       <I18nProvider>
         <BalanceChartTools range="3m" onRange={() => undefined} />
@@ -129,8 +129,8 @@ describe("DS-01@PoC FR27: every chart card has the one view button", () => {
   });
 });
 
-describe("DS-01@PoC FR27: the gallery case", () => {
-  it("DS-01@PoC FR27: the Charts gallery shows the view button for each default view, inactive, in uk and en", () => {
+describe("DS-01@poc FR27: the gallery case", () => {
+  it("DS-01@poc FR27: the Charts gallery shows the view button for each default view, inactive, in uk and en", () => {
     for (const [locale, names] of [
       ["uk", ["Вигляд: Стовпчики", "Вигляд: Смуга", "Вигляд: Лінії", "Вигляд: Графік"]],
       ["en", ["View: Columns", "View: Band", "View: Lines", "View: Chart"]],

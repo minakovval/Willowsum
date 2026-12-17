@@ -25,7 +25,7 @@ import { createTransactionsServices, createTransactionTexts } from "../src/modul
 import { leakText } from "./leak-text.ts";
 
 /**
- * BUD-14@PoC a) (wave 2 row 22): the merchants of a space through the real API on a real PostgreSQL — the merchant of a
+ * BUD-14@poc a) (wave 2 row 22): the merchants of a space through the real API on a real PostgreSQL — the merchant of a
  * transaction cleaned from its description with «Оригінальний опис» and «Канал» (FR 1, FR 2, AC10, AC11), «Перейменувати
  * мерчанта», «Об'єднати з…» and «Роз'єднати» for the space (FR 3, AC1, AC16), another space and a scoped member, the
  * audit hand-off with its dead job and daily recovery (ARC-04, #249), and the space's erasure. Every description and
@@ -218,8 +218,8 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("BUD-14@PoC FR 1, FR 2: the merchant of a transaction in «Деталі транзакції»", () => {
-  it("BUD-14@PoC FR 2: the merchant cleaned from the description, with initials, «Оригінальний опис» and no channel or logo", async () => {
+describe("BUD-14@poc FR 1, FR 2: the merchant of a transaction in «Деталі транзакції»", () => {
+  it("BUD-14@poc FR 2: the merchant cleaned from the description, with initials, «Оригінальний опис» and no channel or logo", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "SUMUP *STARBUCKS 1234 MADRID ES");
@@ -246,7 +246,7 @@ describe("BUD-14@PoC FR 1, FR 2: the merchant of a transaction in «Деталі
     ]);
   });
 
-  it("BUD-14@PoC FR 1: a transaction without a counterparty has no merchant", async () => {
+  it("BUD-14@poc FR 1: a transaction without a counterparty has no merchant", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account);
@@ -259,7 +259,7 @@ describe("BUD-14@PoC FR 1, FR 2: the merchant of a transaction in «Деталі
     });
   });
 
-  it("BUD-14@PoC AC10: «PAYPAL *SPOTIFY 35314369001» — the merchant «Spotify», «Канал: PayPal»", async () => {
+  it("BUD-14@poc AC10: «PAYPAL *SPOTIFY 35314369001» — the merchant «Spotify», «Канал: PayPal»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "PAYPAL *SPOTIFY 35314369001");
@@ -270,7 +270,7 @@ describe("BUD-14@PoC FR 1, FR 2: the merchant of a transaction in «Деталі
     });
   });
 
-  it("BUD-14@PoC AC11: «PAYPAL *1234567890» — the merchant «PayPal» marked «посередник»", async () => {
+  it("BUD-14@poc AC11: «PAYPAL *1234567890» — the merchant «PayPal» marked «посередник»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "PAYPAL *1234567890");
@@ -280,7 +280,7 @@ describe("BUD-14@PoC FR 1, FR 2: the merchant of a transaction in «Деталі
     });
   });
 
-  it("BUD-14@PoC EC6: an intermediary without a visible recipient — after a rename the channel and the mark stay", async () => {
+  it("BUD-14@poc EC6: an intermediary without a visible recipient — after a rename the channel and the mark stay", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "PAYPAL *1234567890");
@@ -294,7 +294,7 @@ describe("BUD-14@PoC FR 1, FR 2: the merchant of a transaction in «Деталі
     });
   });
 
-  it("BUD-14@PoC AC13: a merchant «ТОВ Ромашка» has the initials «ТР», like every merchant — no logo, the name is a plain field", async () => {
+  it("BUD-14@poc AC13: a merchant «ТОВ Ромашка» has the initials «ТР», like every merchant — no logo, the name is a plain field", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, 'ТОВ "РОМАШКА" 00123');
@@ -316,8 +316,8 @@ describe("BUD-14@PoC FR 1, FR 2: the merchant of a transaction in «Деталі
   });
 });
 
-describe("BUD-14@PoC FR 3: rename and merge for the space; the original descriptions never change", () => {
-  it("BUD-14@PoC FR 3: «Перейменувати мерчанта» — every transaction of its descriptions shows the new name, the bank's description stays; the rename is in the audit log, the names masked", async () => {
+describe("BUD-14@poc FR 3: rename and merge for the space; the original descriptions never change", () => {
+  it("BUD-14@poc FR 3: «Перейменувати мерчанта» — every transaction of its descriptions shows the new name, the bank's description stays; the rename is in the audit log, the names masked", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "SILPO 1234");
@@ -352,7 +352,7 @@ describe("BUD-14@PoC FR 3: rename and merge for the space; the original descript
     expect(await audit.entriesFor(space.householdId, { type: ENTITY, id })).toHaveLength(1);
   });
 
-  it("FLW-41@PoC AC6: «SILPO 1234» renamed to «Сільпо» — the details show «Сільпо» and «Оригінальний опис: SILPO 1234»", async () => {
+  it("FLW-41@poc AC6: «SILPO 1234» renamed to «Сільпо» — the details show «Сільпо» and «Оригінальний опис: SILPO 1234»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "SILPO 1234");
@@ -364,7 +364,7 @@ describe("BUD-14@PoC FR 3: rename and merge for the space; the original descript
     });
   });
 
-  it("BUD-14@PoC FR 3: a name must be one line of 1–100 characters", async () => {
+  it("BUD-14@poc FR 3: a name must be one line of 1–100 characters", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "SILPO 1234");
@@ -377,7 +377,7 @@ describe("BUD-14@PoC FR 3: rename and merge for the space; the original descript
     expect((await merchantOf(space, t)).merchant?.name).toBe("Silpo");
   });
 
-  it("BUD-14@PoC AC1: «Об'єднати з…» «Starbucks Coffee» (18 transactions) into «Starbucks» — every transaction of both shows «Starbucks», new ones too, the descriptions stay; in the audit log; «Роз'єднати» is offered", async () => {
+  it("BUD-14@poc AC1: «Об'єднати з…» «Starbucks Coffee» (18 transactions) into «Starbucks» — every transaction of both shows «Starbucks», new ones too, the descriptions stay; in the audit log; «Роз'єднати» is offered", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "SUMUP *STARBUCKS 1234 MADRID ES");
@@ -426,7 +426,7 @@ describe("BUD-14@PoC FR 3: rename and merge for the space; the original descript
     ]);
   });
 
-  it("BUD-14@PoC AC16: «Роз'єднати» in the details of a merged transaction — «Starbucks Coffee» is its own again with its 18 transactions; the descriptions stay", async () => {
+  it("BUD-14@poc AC16: «Роз'єднати» in the details of a merged transaction — «Starbucks Coffee» is its own again with its 18 transactions; the descriptions stay", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "SUMUP *STARBUCKS 1234 MADRID ES");
@@ -467,7 +467,7 @@ describe("BUD-14@PoC FR 3: rename and merge for the space; the original descript
     expect(await audit.entriesFor(space.householdId, { type: ENTITY, id: source.id })).toHaveLength(2);
   });
 
-  it("BUD-14@PoC EC3: different merchants merged by mistake — «Роз'єднати» is always available, also after the merchant it joined joined another", async () => {
+  it("BUD-14@poc EC3: different merchants merged by mistake — «Роз'єднати» is always available, also after the merchant it joined joined another", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = (await merchantOf(space, await purchase(space, account, "SYNTH BOOKS 1001"))).merchant!;
@@ -492,7 +492,7 @@ describe("BUD-14@PoC FR 3: rename and merge for the space; the original descript
     ]);
   });
 
-  it("BUD-14@PoC FR 3: a merge with itself, from or into a merged merchant, or with an unknown one is refused; nothing changes", async () => {
+  it("BUD-14@poc FR 3: a merge with itself, from or into a merged merchant, or with an unknown one is refused; nothing changes", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = (await merchantOf(space, await purchase(space, account, "SYNTH BOOKS 1001"))).merchant!;
@@ -528,7 +528,7 @@ describe("BUD-14@PoC FR 3: rename and merge for the space; the original descript
     ]);
   });
 
-  it("BUD-14@PoC FR 3: the list «Об'єднати з…» searches by a part of the name in any case", async () => {
+  it("BUD-14@poc FR 3: the list «Об'єднати з…» searches by a part of the name in any case", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await purchase(space, account, "SYNTH BOOKS 1001");
@@ -539,8 +539,8 @@ describe("BUD-14@PoC FR 3: rename and merge for the space; the original descript
   });
 });
 
-describe("BUD-14@PoC «Права доступу»: the space's own merchants only", () => {
-  it("BUD-14@PoC «Права доступу»: a transaction or a merchant of another space is «not found»; nothing of it is told or changed", async () => {
+describe("BUD-14@poc «Права доступу»: the space's own merchants only", () => {
+  it("BUD-14@poc «Права доступу»: a transaction or a merchant of another space is «not found»; nothing of it is told or changed", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const account = await createAccount(space);
@@ -572,7 +572,7 @@ describe("BUD-14@PoC «Права доступу»: the space's own merchants on
     expect((await call(space, "GET", `/v1/transactions/${randomUUID()}/merchant`)).statusCode).toBe(404);
   });
 
-  it("BUD-14@PoC «Права доступу»: a scoped member — «Транзакції» closed: reading not found, changing 403", async () => {
+  it("BUD-14@poc «Права доступу»: a scoped member — «Транзакції» closed: reading not found, changing 403", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "SYNTH BOOKS 1001");
@@ -594,7 +594,7 @@ describe("BUD-14@PoC «Права доступу»: the space's own merchants on
     ).toBe(403);
   });
 
-  it("BUD-14@PoC «Права доступу»: behind the release flag transactions.merchants — off, the routes are not found", async () => {
+  it("BUD-14@poc «Права доступу»: behind the release flag transactions.merchants — off, the routes are not found", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "SYNTH BOOKS 1001");
@@ -605,8 +605,8 @@ describe("BUD-14@PoC «Права доступу»: the space's own merchants on
   });
 });
 
-describe("ARC-04@PoC FR 2–4: the audit hand-off of a change, its dead job and the daily recovery (#249)", () => {
-  it("ARC-04@PoC FR 4: the audit entry fails — the merge stands (200, WARN deferred); its job in state dead goes back with the daily recovery and the entry is written once", async () => {
+describe("ARC-04@poc FR 2–4: the audit hand-off of a change, its dead job and the daily recovery (#249)", () => {
+  it("ARC-04@poc FR 4: the audit entry fails — the merge stands (200, WARN deferred); its job in state dead goes back with the daily recovery and the entry is written once", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = (await merchantOf(space, await purchase(space, account, "SYNTH BOOKS 1001"))).merchant!;
@@ -660,7 +660,7 @@ describe("ARC-04@PoC FR 2–4: the audit hand-off of a change, its dead job and 
     for (const j of jobs) expect(j.p).not.toMatch(/Synth|SYNTH/);
   });
 
-  it("NFR-12@PoC FR 3: the space's erasure takes the merchants and the queue rows", async () => {
+  it("NFR-12@poc FR 3: the space's erasure takes the merchants and the queue rows", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = (await merchantOf(space, await purchase(space, account, "SYNTH BOOKS 1001"))).merchant!;
@@ -687,7 +687,7 @@ describe("Security review #305: concurrent merges and untrusted descriptions", (
     expect(bad).toEqual([]);
   }
 
-  it("BUD-14@PoC FR 3: concurrent «Об'єднати з…» both ways, and into a merchant that is joining another, leave no cycle or chain", async () => {
+  it("BUD-14@poc FR 3: concurrent «Об'єднати з…» both ways, and into a merchant that is joining another, leave no cycle or chain", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     for (let round = 0; round < 20; round++) {
@@ -708,7 +708,7 @@ describe("Security review #305: concurrent merges and untrusted descriptions", (
     }
   });
 
-  it("BUD-14@PoC FR 1: a crafted counterparty does not stall GET /v1/merchants or the details", async () => {
+  it("BUD-14@poc FR 1: a crafted counterparty does not stall GET /v1/merchants or the details", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     // On e038a3d the card-mask pattern backtracks exponentially: 40 characters take seconds, 60 take hours.
@@ -719,7 +719,7 @@ describe("Security review #305: concurrent merges and untrusted descriptions", (
     expect(performance.now() - started).toBeLessThan(1500);
   });
 
-  it("BUD-14@PoC «Права доступу»: a viewer reads the merchants but cannot rename, merge or unmerge (403, nothing changes)", async () => {
+  it("BUD-14@poc «Права доступу»: a viewer reads the merchants but cannot rename, merge or unmerge (403, nothing changes)", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = (await merchantOf(space, await purchase(space, account, "SYNTH BOOKS 1001"))).merchant!;
@@ -741,7 +741,7 @@ describe("Security review #305: concurrent merges and untrusted descriptions", (
     ]);
   });
 
-  it("NFR-12@PoC FR 3: the space's erasure leaves no merchant, job or event; a hand-off taken before it writes nothing into the erased space", async () => {
+  it("NFR-12@poc FR 3: the space's erasure leaves no merchant, job or event; a hand-off taken before it writes nothing into the erased space", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = (await merchantOf(space, await purchase(space, account, "SYNTH BOOKS 1001"))).merchant!;

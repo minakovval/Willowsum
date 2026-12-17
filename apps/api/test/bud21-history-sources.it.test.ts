@@ -31,7 +31,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-21@PoC «Правила з історії розбору» FR 27–29, FR 31 (part A) on a real PostgreSQL: the source of the date and the
+ * BUD-21@poc «Правила з історії розбору» FR 27–29, FR 31 (part A) on a real PostgreSQL: the source of the date and the
  * amount column asked as questions with the engine's choice preselected, the file read again on the user's choice, the
  * confirmation not blocked by an unanswered question, the amount's currency from the column's name only without another
  * sign, empty markers never a label, and the operation-type column. Every file, merchant and amount is synthetic.
@@ -331,8 +331,8 @@ function amountsFile(): Buffer {
   return csv(lines);
 }
 
-describe("BUD-21@PoC FR 27: the source of the date, asked with the engine's choice preselected", () => {
-  it("BUD-21@PoC AC32: an XLSX book of 1 000 rows — the date read in all from «День», «Місяць», «Рік»; the question has two sources, the parts (1 000 rows) and «Дата і час» (700), each with examples; no row skipped for its date", async () => {
+describe("BUD-21@poc FR 27: the source of the date, asked with the engine's choice preselected", () => {
+  it("BUD-21@poc AC32: an XLSX book of 1 000 rows — the date read in all from «День», «Місяць», «Рік»; the question has two sources, the parts (1 000 rows) and «Дата і час» (700), each with examples; no row skipped for its date", async () => {
     const space = await newSpace();
     const { view } = await uploaded(space, partsBook(), "istoriya.xlsx");
     expect(view.batch.state).toBe("parsed");
@@ -356,7 +356,7 @@ describe("BUD-21@PoC FR 27: the source of the date, asked with the engine's choi
     expect(view.canConfirm).toBe(true);
   });
 
-  it("BUD-21@PoC AC33: the user picks «Дата і час» in one click — the file is read again; 700 rows read and 300 skipped as «дату не прочитано»; the correction audited as a count", async () => {
+  it("BUD-21@poc AC33: the user picks «Дата і час» in one click — the file is read again; 700 rows read and 300 skipped as «дату не прочитано»; the correction audited as a count", async () => {
     const space = await newSpace();
     const { batchId, view: before } = await uploaded(space, partsBook(), "istoriya.xlsx");
     const view = await reread(space, batchId, { dateSource: [1] });
@@ -379,7 +379,7 @@ describe("BUD-21@PoC FR 27: the source of the date, asked with the engine's choi
     expect(JSON.stringify(rows)).not.toContain("Дата і час");
   });
 
-  it("BUD-21@PoC AC39: «Дата» and a separate «Час» empty in 120 of 500 rows — all 500 read from «Дата», no question, none skipped for the time", async () => {
+  it("BUD-21@poc AC39: «Дата» and a separate «Час» empty in 120 of 500 rows — all 500 read from «Дата», no question, none skipped for the time", async () => {
     const space = await newSpace();
     const lines = ["Дата;Час;Сума;Опис;Категорія"];
     for (let i = 0; i < 500; i++) lines.push(`${dmy(i)};${i < 120 ? "" : "09:30"};-50,00;Пекарня;Хліб`);
@@ -390,8 +390,8 @@ describe("BUD-21@PoC FR 27: the source of the date, asked with the engine's choi
   });
 });
 
-describe("BUD-21@PoC FR 28: the amount column, asked with the engine's choice preselected", () => {
-  it("BUD-21@PoC AC34: «Сума в гривнях» chosen; the question has «Сума в гривнях» (1 000) and «Сума у валюті картки» (600), not «Залишок» nor «Курс»; 1 000 rows read", async () => {
+describe("BUD-21@poc FR 28: the amount column, asked with the engine's choice preselected", () => {
+  it("BUD-21@poc AC34: «Сума в гривнях» chosen; the question has «Сума в гривнях» (1 000) and «Сума у валюті картки» (600), not «Залишок» nor «Курс»; 1 000 rows read", async () => {
     const space = await newSpace();
     const { view } = await uploaded(space, amountsFile());
     const q = view.recognition.amountColumn;
@@ -405,7 +405,7 @@ describe("BUD-21@PoC FR 28: the amount column, asked with the engine's choice pr
     expect(view.recognition.examples[0].amount).toBe("-200.00");
   });
 
-  it("BUD-21@PoC AC35: the user picks «Сума у валюті картки» — read again; 600 rows read and 400 skipped as «суму не прочитано»", async () => {
+  it("BUD-21@poc AC35: the user picks «Сума у валюті картки» — read again; 600 rows read and 400 skipped as «суму не прочитано»", async () => {
     const space = await newSpace();
     const { batchId } = await uploaded(space, amountsFile());
     const view = await reread(space, batchId, { amountColumn: 4 });
@@ -416,7 +416,7 @@ describe("BUD-21@PoC FR 28: the amount column, asked with the engine's choice pr
     expect(view.recognition.examples[0].amount).toBe("-5.00");
   });
 
-  it("BUD-21@PoC FR 27: a source of two columns is refused before the file is read again; a column that is no source leaves the engine's choice", async () => {
+  it("BUD-21@poc FR 27: a source of two columns is refused before the file is read again; a column that is no source leaves the engine's choice", async () => {
     const space = await newSpace();
     const { batchId } = await uploaded(space, amountsFile());
     const two = await call(space, "POST", `/v1/import/history-files/${batchId}/reading`, {
@@ -428,7 +428,7 @@ describe("BUD-21@PoC FR 28: the amount column, asked with the engine's choice pr
     expect(unknown.recognition.dateSource).toMatchObject({ chosen: [1], user: false });
   });
 
-  it("BUD-21@PoC AC40: several date sources and amount columns, neither question answered — «Підтвердити» is taken and the derivation works with the engine's source and column", async () => {
+  it("BUD-21@poc AC40: several date sources and amount columns, neither question answered — «Підтвердити» is taken and the derivation works with the engine's source and column", async () => {
     const space = await newSpace();
     const rows: string[][] = [
       ["Дата і час", "День", "Місяць", "Рік", "Сума", "Сума у валюті картки", "Опис", "Категорія"],
@@ -459,7 +459,7 @@ describe("BUD-21@PoC FR 28: the amount column, asked with the engine's choice pr
   });
 });
 
-describe("BUD-21@PoC FR 28: the amount's currency — the column's name only without another sign", () => {
+describe("BUD-21@poc FR 28: the amount's currency — the column's name only without another sign", () => {
   /** AC41: 24 «Shell» rows — 16 above 40 «Пальне», 8 up to 15 «Кафе»; `extra` columns after the amount. */
   function shell(header: string, extra: { header: string; value: string } | null = null): Buffer {
     const lines = [`Дата;"${header}";${extra ? `${extra.header};` : ""}Опис;Категорія`];
@@ -475,7 +475,7 @@ describe("BUD-21@PoC FR 28: the amount's currency — the column's name only wit
       s.conditions.filter((c) => c.field === "amount").map((c) => (c.value as { currency: string }).currency),
     );
 
-  it("BUD-21@PoC AC41: no currency column, mark or matched account — the thresholds are in EUR from «Сума, EUR»; with a currency column «UAH» in UAH", async () => {
+  it("BUD-21@poc AC41: no currency column, mark or matched account — the thresholds are in EUR from «Сума, EUR»; with a currency column «UAH» in UAH", async () => {
     const space = await newSpace();
     const eur = await confirmedFile(space, shell("Сума, EUR"));
     expect(eur.view.recognition.amountColumn.variants[0]).toMatchObject({
@@ -493,7 +493,7 @@ describe("BUD-21@PoC FR 28: the amount's currency — the column's name only wit
     expect(new Set(fromColumn)).toEqual(new Set(["UAH"]));
   });
 
-  it("BUD-21@PoC EC20: the matched account's currency comes before the code in the column's name", async () => {
+  it("BUD-21@poc EC20: the matched account's currency comes before the code in the column's name", async () => {
     const space = await newSpace();
     const { done } = await confirmedFile(space, shell("Сума, EUR", { header: "Рахунок", value: "Моно" }), {
       accounts: [{ value: "Моно", accountId: MONO }],
@@ -511,8 +511,8 @@ async function confirmedFile(space: Space, bytes: Buffer, extra: object = {}) {
   return { batchId, view, done };
 }
 
-describe("BUD-21@PoC FR 29: empty markers", () => {
-  it("BUD-21@PoC AC36: 40 rows of «Авто» — 25 «Пальне», 6 «—», 5 «N/A», 4 «TBD»: the labels «Авто · Пальне» (25) and «Авто» (15), none named as a marker, none such created", async () => {
+describe("BUD-21@poc FR 29: empty markers", () => {
+  it("BUD-21@poc AC36: 40 rows of «Авто» — 25 «Пальне», 6 «—», 5 «N/A», 4 «TBD»: the labels «Авто · Пальне» (25) and «Авто» (15), none named as a marker, none such created", async () => {
     const space = await newSpace();
     const lines = ["Дата;Сума;Опис;Категорія;Підкатегорія"];
     const subs = [
@@ -548,7 +548,7 @@ describe("BUD-21@PoC FR 29: empty markers", () => {
     expect(rows).toEqual([]);
   });
 
-  it("BUD-21@PoC EC15: an empty marker in the category column and no transfer mark — the row is skipped as having no categorisation", async () => {
+  it("BUD-21@poc EC15: an empty marker in the category column and no transfer mark — the row is skipped as having no categorisation", async () => {
     const space = await newSpace();
     const { view } = await uploaded(
       space,
@@ -564,7 +564,7 @@ describe("BUD-21@PoC FR 29: empty markers", () => {
   });
 });
 
-describe("BUD-21@PoC FR 31: the operation-type column", () => {
+describe("BUD-21@poc FR 31: the operation-type column", () => {
   /** AC42: amounts without a sign; «Витрата» 400, «Дохід» 60, «Переказ» 40 (the transfers carry a label, not used). */
   function typed(signed: boolean): Buffer {
     const lines = ["Дата;Сума;Опис;Категорія;Тип"];
@@ -584,7 +584,7 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
     return csv(lines);
   }
 
-  it("BUD-21@PoC AC42: the three values with their rows and meaning; «Витрата» read negative, «Дохід» positive; the new category of «Дохід» is income; none for the 40 «Переказ» rows, whose suggestions are only in the group «Переказ»", async () => {
+  it("BUD-21@poc AC42: the three values with their rows and meaning; «Витрата» read negative, «Дохід» positive; the new category of «Дохід» is income; none for the 40 «Переказ» rows, whose suggestions are only in the group «Переказ»", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space, typed(false));
     expect(view.recognition.operationTypes).toEqual({
@@ -620,7 +620,7 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
     expect(suggestions.filter((s) => s.categoryId === transfer)).toEqual(own);
   });
 
-  it("BUD-21@PoC FR 31: the user gives «Дохід» another meaning in one click at «Підтвердити» — its rows are read as expenses, the category so created", async () => {
+  it("BUD-21@poc FR 31: the user gives «Дохід» another meaning in one click at «Підтвердити» — its rows are read as expenses, the category so created", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space, typed(false));
     const done = await confirm(space, batchId, view.parseId, {
@@ -640,7 +640,7 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
     expect(rows).toEqual([{ kind: "expense" }]);
   });
 
-  it("BUD-21@PoC FR 31: a value the file's type column does not hold is refused as an answer", async () => {
+  it("BUD-21@poc FR 31: a value the file's type column does not hold is refused as an answer", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space, typed(false));
     const res = await call(space, "POST", `/v1/import/history-files/${batchId}/confirm`, {
@@ -654,7 +654,7 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
     });
   });
 
-  it("BUD-21@PoC AC43: the amounts have negative values — the sign gives each row's direction, «Витрата» and «Дохід» do not", async () => {
+  it("BUD-21@poc AC43: the amounts have negative values — the sign gives each row's direction, «Витрата» and «Дохід» do not", async () => {
     const space = await newSpace();
     const lines = ["Дата;Сума;Опис;Категорія;Тип"];
     for (let i = 0; i < 6; i++)
@@ -676,8 +676,8 @@ describe("BUD-21@PoC FR 31: the operation-type column", () => {
   });
 });
 
-describe("BUD-21@PoC FR 27, FR 28, FR 31: the space and the role", () => {
-  it("BUD-21@PoC FR 27: another space's or a scoped member's choice of the date source or the amount column, and another space's meaning of a type value, are «not found»; nothing of the file leaks", async () => {
+describe("BUD-21@poc FR 27, FR 28, FR 31: the space and the role", () => {
+  it("BUD-21@poc FR 27: another space's or a scoped member's choice of the date source or the amount column, and another space's meaning of a type value, are «not found»; nothing of the file leaks", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const { batchId, view } = await uploaded(space, amountsFile());
@@ -719,8 +719,8 @@ describe("BUD-21@PoC FR 27, FR 28, FR 31: the space and the role", () => {
   });
 });
 
-describe("BUD-21@PoC FR 24: a deleted history file", () => {
-  it("BUD-21@PoC FR 24: a deleted history file's choice of the date source or the amount column, and a meaning of a type value, are «not found»; nothing of the file leaks", async () => {
+describe("BUD-21@poc FR 24: a deleted history file", () => {
+  it("BUD-21@poc FR 24: a deleted history file's choice of the date source or the amount column, and a meaning of a type value, are «not found»; nothing of the file leaks", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space, amountsFile());
     const del = await call(space, "DELETE", `/v1/import/history-files/${batchId}`);

@@ -22,7 +22,7 @@ const confirmation = {
 };
 const use = { sessionId: SESSION, action: "clear-data" as StepUpAction, now: T0 + 1000 };
 
-describe("NFR-15@PoC AC5, NFR-01@PoC AC8: a step-up confirmation is refused a second time, for another action, from another session or after 6 min", () => {
+describe("NFR-15@poc AC5, NFR-01@poc AC8: a step-up confirmation is refused a second time, for another action, from another session or after 6 min", () => {
   it("usable once, for its session and action, until 5 min after it was given", () => {
     expect(STEP_UP_TTL_MS).toBe(5 * 60_000);
     expect(stepUpUsable(confirmation, use)).toBe(true);
@@ -38,7 +38,7 @@ describe("NFR-15@PoC AC5, NFR-01@PoC AC8: a step-up confirmation is refused a se
   });
 });
 
-describe("ACC-05@PoC AC3: the format and the time zone come from the browser at sign-up", () => {
+describe("ACC-05@poc AC3: the format and the time zone come from the browser at sign-up", () => {
   it("a BCP 47 locale is kept in its canonical form; anything else is refused", () => {
     expect(canonicalLocale("uk-ua")).toBe("uk-UA");
     expect(canonicalLocale("en-GB")).toBe("en-GB");
@@ -55,7 +55,7 @@ describe("ACC-05@PoC AC3: the format and the time zone come from the browser at 
   });
 });
 
-describe("ACC-05@PoC FR 5: the new password has at least 12 characters; a security letter about the change", () => {
+describe("ACC-05@poc FR 5: the new password has at least 12 characters; a security letter about the change", () => {
   it("under 12 characters is refused with the reason too_small (code points after NFKC)", () => {
     const short = passwordSchema.safeParse("eleven char");
     expect(short.success).toBe(false);

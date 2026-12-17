@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
 /**
- * DS-01@PoC b) (wave 3, row 18) in a real browser on the smallest supported desktop window, 1280 × 720 px: the real
+ * DS-01@poc b) (wave 3, row 18) in a real browser on the smallest supported desktop window, 1280 × 720 px: the real
  * S-138 «Нова ціль» over answers given in the browser (synthetic accounts, long names). The keyboard walk of AC29
  * needs real `inert` and real Enter on a button, which jsdom lacks; the page under the dialog must not scroll.
  */
@@ -86,7 +86,7 @@ async function openNewGoal(page: Page) {
   return dialog;
 }
 
-test("DS-01@PoC AC29: in a real browser Tab walks from «Назва» through the fields of step 1 to the inactive «Далі»; Enter there keeps step 1 and the focus", async ({
+test("DS-01@poc AC29: in a real browser Tab walks from «Назва» through the fields of step 1 to the inactive «Далі»; Enter there keeps step 1 and the focus", async ({
   page,
 }) => {
   const dialog = await openNewGoal(page);
@@ -129,7 +129,7 @@ async function measure(page: Page) {
   });
 }
 
-test("DS-01@PoC AC26: at 1280 × 720 «Нова ціль» is at most 624 px high on both steps and neither its body nor the page under it scrolls; the required fields are on step 1 and the type description is inside the select (owner decision 2026-12-04, option а)", async ({
+test("DS-01@poc AC26: at 1280 × 720 «Нова ціль» is at most 624 px high on both steps and neither its body nor the page under it scrolls; the required fields are on step 1 and the type description is inside the select (owner decision 2026-12-04, option а)", async ({
   page,
 }) => {
   const dialog = await openNewGoal(page);
@@ -203,7 +203,7 @@ const mark = (step: Locator) =>
     return { color: s.color, background: s.backgroundColor };
   });
 
-test("DS-01@PoC AC30: at 1280 px with «Новий диван» and 1 500,00 € on step 1 «Далі» and «Створити ціль» are active, no line of explanation, step 2 is «доступний» (number ink-muted on surface-300) and opens from the indicator", async ({
+test("DS-01@poc AC30: at 1280 px with «Новий диван» and 1 500,00 € on step 1 «Далі» and «Створити ціль» are active, no line of explanation, step 2 is «доступний» (number ink-muted on surface-300) and opens from the indicator", async ({
   page,
 }) => {
   const dialog = await openNewGoal(page);
@@ -232,7 +232,7 @@ test("DS-01@PoC AC30: at 1280 px with «Новий диван» and 1 500,00 €
   await expect(dialog.getByLabel(/^Де лежать гроші/)).toBeVisible();
 });
 
-test("DS-01@PoC AC33: at 1280 px in «Змінити ціль» clearing «Назва» and leaving it makes «Зберегти» and «Далі» inactive with «Щоб продовжити, заповніть: Назва» and step 2 unavailable; a new name brings «Зберегти» back and step 2 opens", async ({
+test("DS-01@poc AC33: at 1280 px in «Змінити ціль» clearing «Назва» and leaving it makes «Зберегти» and «Далі» inactive with «Щоб продовжити, заповніть: Назва» and step 2 unavailable; a new name brings «Зберегти» back and step 2 opens", async ({
   page,
 }) => {
   await stub(page, [SAVED]);

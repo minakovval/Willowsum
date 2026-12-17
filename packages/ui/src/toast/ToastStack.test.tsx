@@ -9,7 +9,7 @@ import { contrastRatio } from "../tokens/contrast.ts";
 import { Toast } from "./Toast.tsx";
 import { ToastStack, type ToastEntry } from "./ToastStack.tsx";
 
-/** CMP-20@PoC: the criteria of the view that the base Toast test (BUD-12@PoC FR 6) does not name. Synthetic texts. */
+/** CMP-20@poc: the criteria of the view that the base Toast test (BUD-12@poc FR 6) does not name. Synthetic texts. */
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -40,8 +40,8 @@ const entry = (id: string, text: string, extra: Partial<ToastEntry> = {}): Toast
   ...extra,
 });
 
-describe("CMP-20@PoC Toast", () => {
-  it("CMP-20@PoC AC1: a saved goal shows «Ціль збережено» with the «✓» marker, bottom left, and it goes after 8 s", () => {
+describe("CMP-20@poc Toast", () => {
+  it("CMP-20@poc AC1: a saved goal shows «Ціль збережено» with the «✓» marker, bottom left, and it goes after 8 s", () => {
     vi.useFakeTimers();
     const onDismiss = vi.fn();
     render(<Toast text="Ціль збережено" closeLabel={close} onDismiss={onDismiss} />);
@@ -58,7 +58,7 @@ describe("CMP-20@PoC Toast", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-20@PoC AC2: with the pointer over the message it stays after 8 s until the pointer leaves", () => {
+  it("CMP-20@poc AC2: with the pointer over the message it stays after 8 s until the pointer leaves", () => {
     vi.useFakeTimers();
     const onDismiss = vi.fn();
     render(<Toast text="Ціль збережено" closeLabel={close} onDismiss={onDismiss} />);
@@ -70,7 +70,7 @@ describe("CMP-20@PoC Toast", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-20@PoC AC3: a deleted transaction shows «Відмінити» for 10 s; the press returns it", () => {
+  it("CMP-20@poc AC3: a deleted transaction shows «Відмінити» for 10 s; the press returns it", () => {
     vi.useFakeTimers();
     const onDismiss = vi.fn();
     const onAction = vi.fn();
@@ -90,7 +90,7 @@ describe("CMP-20@PoC Toast", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-20@PoC AC4: a new success replaces the previous one, the old «Відмінити» is gone, no queue", () => {
+  it("CMP-20@poc AC4: a new success replaces the previous one, the old «Відмінити» is gone, no queue", () => {
     const { rerender } = render(
       <ToastStack
         toasts={[
@@ -113,7 +113,7 @@ describe("CMP-20@PoC Toast", () => {
     expect(screen.getByText("Ціль збережено")).toBeTruthy();
   });
 
-  it("CMP-20@PoC AC4: the replacement starts its own timer", () => {
+  it("CMP-20@poc AC4: the replacement starts its own timer", () => {
     vi.useFakeTimers();
     const first = vi.fn();
     const second = vi.fn();
@@ -131,7 +131,7 @@ describe("CMP-20@PoC Toast", () => {
     expect(second).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-20@PoC AC5: an error is a status that does not take the focus and does not go by itself", () => {
+  it("CMP-20@poc AC5: an error is a status that does not take the focus and does not go by itself", () => {
     vi.useFakeTimers();
     const onDismiss = vi.fn();
     const before = document.activeElement;
@@ -144,7 +144,7 @@ describe("CMP-20@PoC Toast", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-20@PoC AC6: a bulk change shows «Категорію змінено для 5 транзакцій» with «Відмінити» and no countdown", () => {
+  it("CMP-20@poc AC6: a bulk change shows «Категорію змінено для 5 транзакцій» with «Відмінити» and no countdown", () => {
     render(
       <Toast
         text="Категорію змінено для 5 транзакцій"
@@ -159,7 +159,7 @@ describe("CMP-20@PoC Toast", () => {
     expect(status.querySelector("progress, [role='timer'], [role='progressbar']")).toBeNull();
   });
 
-  it("CMP-20@PoC AC7: no toast is raised for a background bank sync (the source files with sync or connection in the path hold none)", () => {
+  it("CMP-20@poc AC7: no toast is raised for a background bank sync (the source files with sync or connection in the path hold none)", () => {
     const root = join(here, "../../../../apps/web/src");
     const walk = (dir: string): string[] =>
       readdirSync(dir).flatMap((n) => {
@@ -172,7 +172,7 @@ describe("CMP-20@PoC Toast", () => {
     for (const f of files) expect(readFileSync(f, "utf8"), f).not.toMatch(/<Toast\b|ToastStack/);
   });
 
-  it("CMP-20@PoC AC8: a dialog opens in the top layer over the toast and the toast keeps no focus", () => {
+  it("CMP-20@poc AC8: a dialog opens in the top layer over the toast and the toast keeps no focus", () => {
     const show = vi.fn(function (this: HTMLDialogElement) {
       this.setAttribute("open", "");
     });
@@ -204,7 +204,7 @@ describe("CMP-20@PoC Toast", () => {
     delete (HTMLDialogElement.prototype as { showModal?: unknown }).showModal;
   });
 
-  it("CMP-20@PoC AC9: the focus stays in the form when the message appears; it is announced as a status", () => {
+  it("CMP-20@poc AC9: the focus stays in the form when the message appears; it is announced as a status", () => {
     function Form() {
       const [on, setOn] = useState(false);
       return (
@@ -226,7 +226,7 @@ describe("CMP-20@PoC Toast", () => {
     expect(screen.getByRole("status").textContent).toContain("Ціль збережено");
   });
 
-  it("CMP-20@PoC AC10: the toast measures 10 × 14 px padding, radius 8 px, `ink` ground, `shadow-popover`; the action is «Відмінити»", () => {
+  it("CMP-20@poc AC10: the toast measures 10 × 14 px padding, radius 8 px, `ink` ground, `shadow-popover`; the action is «Відмінити»", () => {
     const r = rules(".ws-toast");
     expect(r).toContain(
       "padding: calc(var(--ws-space-2) + var(--ws-space-1) / 2) calc(var(--ws-space-3) + var(--ws-space-1) / 2)",
@@ -253,7 +253,7 @@ describe("CMP-20@PoC Toast", () => {
     expect(contrastRatio(colors["surface-100"].dark, colors.ink.dark)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("CMP-20@PoC AC11: a success over an unclosed error: both stay, the success above, never more than two", () => {
+  it("CMP-20@poc AC11: a success over an unclosed error: both stay, the success above, never more than two", () => {
     const toasts = [
       entry("e1", "Дію не виконано", { tone: "error" }),
       entry("s1", "Ціль збережено"),

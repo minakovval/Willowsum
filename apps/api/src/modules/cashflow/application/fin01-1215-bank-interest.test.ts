@@ -10,7 +10,7 @@ import {
 } from "./index.ts";
 
 /**
- * FIN-01@PoC FR 26, #1215 (Рішення власника 2026-12-05: схвалено а)): where an imported loan statement has the bank's
+ * FIN-01@poc FR 26, #1215 (Рішення власника 2026-12-05: схвалено а)): where an imported loan statement has the bank's
  * own interest rows for a month, they replace the calculated interest of that month; a debit imported on the «Кредит»
  * account counts as such a row whatever its category (the BBVA «INTERESES PRÉSTAMO» rows are not categorised). A month
  * without one is calculated as before. «Кредит» 12 000,00 € at 6 %, the journal's debt before each payment 12 000,00 €
@@ -79,8 +79,8 @@ const statement = [
 const carried = async (r: Reads, dates: string[]) =>
   (await carriedLoanInterestAt(r, "space-1", dates)).map((m) => minor(m.get("loan-wallet")));
 
-describe("FIN-01@PoC FR 26 (#1215, owner decision 2026-12-05 а)): the bank's interest rows of a statement replace the calculated interest", () => {
-  it("FIN-01@PoC FR 26: a loan statement with an uncategorised interest row every month — no calculated interest, so the debt is the journal's (the statement's closing balance)", async () => {
+describe("FIN-01@poc FR 26 (#1215, owner decision 2026-12-05 а)): the bank's interest rows of a statement replace the calculated interest", () => {
+  it("FIN-01@poc FR 26: a loan statement with an uncategorised interest row every month — no calculated interest, so the debt is the journal's (the statement's closing balance)", async () => {
     expect(await carried(reads(statement), ["2026-09-30", "2026-10-31"])).toEqual([undefined, undefined]);
     const spending = await loanSpending(reads(statement), "space-1", "2026-09-01", "2026-10-31");
     // The bank's rows, as they are categorised (none), not calculated; no calculated amount next to them.
@@ -90,13 +90,13 @@ describe("FIN-01@PoC FR 26 (#1215, owner decision 2026-12-05 а)): the bank's in
     ]);
   });
 
-  it("FIN-01@PoC FR 26: a period without the bank's rows — the interest is calculated as before", async () => {
+  it("FIN-01@poc FR 26: a period without the bank's rows — the interest is calculated as before", async () => {
     const payments = [op("sep-payment", 65_000, "2026-09-05"), op("oct-payment", 65_000, "2026-10-05")];
     // 60,00 in September; October on 12 000,00 + 60,00: 60,30.
     expect(await carried(reads(payments), ["2026-09-30", "2026-10-31"])).toEqual(["6000", "12030"]);
   });
 
-  it("FIN-01@PoC FR 26: a mixed range — September with the bank's row is not calculated, October without one is, November with one again is not", async () => {
+  it("FIN-01@poc FR 26: a mixed range — September with the bank's row is not calculated, October without one is, November with one again is not", async () => {
     const ops = [
       op("sep-interest", -6_000, "2026-09-01"),
       op("sep-payment", 65_000, "2026-09-01"),
@@ -118,7 +118,7 @@ describe("FIN-01@PoC FR 26 (#1215, owner decision 2026-12-05 а)): the bank's in
     ]);
   });
 
-  it("FIN-01@PoC FR 26: the bank's row keeps the category it has — in «Відсотки за кредитами» or another — and still replaces the calculation", async () => {
+  it("FIN-01@poc FR 26: the bank's row keeps the category it has — in «Відсотки за кредитами» or another — and still replaces the calculation", async () => {
     const ops = [op("sep-interest", -6_000, "2026-09-01"), op("sep-payment", 65_000, "2026-09-05")];
     for (const category of ["interest", "fees"]) {
       const r = reads(ops, new Map([["sep-interest", category]]));
@@ -130,7 +130,7 @@ describe("FIN-01@PoC FR 26 (#1215, owner decision 2026-12-05 а)): the bank's in
     }
   });
 
-  it("FIN-01@PoC FR 26: not the bank's — a debit entered by hand, a side of a transfer and a side of a proposed pair leave the month calculated", async () => {
+  it("FIN-01@poc FR 26: not the bank's — a debit entered by hand, a side of a transfer and a side of a proposed pair leave the month calculated", async () => {
     const payment = op("sep-payment", 65_000, "2026-09-05");
     for (const [debit, pending] of [
       [op("manual", -6_000, "2026-09-01", "manual"), new Set<string>()],

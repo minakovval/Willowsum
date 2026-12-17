@@ -4,7 +4,7 @@
 **Реліз:** main-flows · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: IMP-08@PoC
+- Розширює: IMP-08@poc
 - Залежить від: IMP-01@main-flows, IMP-03@main-flows, IMP-04@main-flows, IMP-05@main-flows, IMP-06@main-flows, IMP-07@main-flows, UX-09@main-flows
 - Дизайн: Entry, Files, Unfinished, Accounts, Categories, CategoriesScaleZh, CategoriesPicker, Review, ReviewDupes5, Result
 - Спільні правила: П-13, П-15, П-16, П-24, SCR-02, CMP-03, CMP-14, CMP-19, CMP-26, CMP-65, CMP-70, CMP-74

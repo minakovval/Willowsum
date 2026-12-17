@@ -17,9 +17,9 @@ import { createTransactionsServices } from "../src/modules/transactions/index.ts
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * FIN-03@PoC b) (wave 2 row 16a), through the real API on a real PostgreSQL: «Очікує» (no journal event until posted),
- * hidden transactions (out of the list, the budget and the reports, the balance unchanged) and «Розділити» (BUD-01@PoC
- * FR 6, BUD-13@PoC FR 6, FR 8: the budget's view only — no new transaction, the journal unchanged). Every name and amount is
+ * FIN-03@poc b) (wave 2 row 16a), through the real API on a real PostgreSQL: «Очікує» (no journal event until posted),
+ * hidden transactions (out of the list, the budget and the reports, the balance unchanged) and «Розділити» (BUD-01@poc
+ * FR 6, BUD-13@poc FR 6, FR 8: the budget's view only — no new transaction, the journal unchanged). Every name and amount is
  * synthetic; the session is the test's principal header; the clock is fixed.
  */
 const WEB = "http://localhost:5173";
@@ -210,7 +210,7 @@ beforeEach(() => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-// Security review of PR #262 (FIN-03@PoC b, 16a): probes. Real API, real PostgreSQL, synthetic data only.
+// Security review of PR #262 (FIN-03@poc b, 16a): probes. Real API, real PostgreSQL, synthetic data only.
 // ---------------------------------------------------------------------------------------------------------------
 import { Decimal } from "@willowsum/domain-kernel";
 import { applyHandOff, type TransactionHandOff } from "../src/modules/transactions/application/index.ts";

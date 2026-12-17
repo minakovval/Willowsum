@@ -29,7 +29,7 @@ import {
 import { leakText } from "./leak-text.ts";
 
 /**
- * FIN-03@PoC FR 31, FR 32 (issue #438 — the server part of S-048 step 2): the category hints of «Нова
+ * FIN-03@poc FR 31, FR 32 (issue #438 — the server part of S-048 step 2): the category hints of «Нова
  * транзакція» through the real API on a real PostgreSQL — the category for a known counterparty «за правилом» or «як
  * раніше», «Часто для <мерчанта>» and «Нещодавні», each known merchant's category, the type of the transaction, hidden
  * categories, the bounded scan, another space (П-5: none of its merchants, categories or rules), a viewer and a scoped
@@ -240,8 +240,8 @@ beforeEach(() => {
   off.clear();
 });
 
-describe("FIN-03@PoC FR 31: a known counterparty fills in the category: a rule, then «як раніше»", () => {
-  it("FIN-03@PoC FR 31: a rule of the merchant wins over the last category set by hand; «підставлено з правила» names the rule", async () => {
+describe("FIN-03@poc FR 31: a known counterparty fills in the category: a rule, then «як раніше»", () => {
+  it("FIN-03@poc FR 31: a rule of the merchant wins over the last category set by hand; «підставлено з правила» names the rule", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -273,7 +273,7 @@ describe("FIN-03@PoC FR 31: a known counterparty fills in the category: a rule, 
     expect(got.truncated).toBe(false);
   });
 
-  it("FIN-03@PoC FR 31: without a rule — «як раніше», the newest category set by hand for this merchant", async () => {
+  it("FIN-03@poc FR 31: without a rule — «як раніше», the newest category set by hand for this merchant", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -291,7 +291,7 @@ describe("FIN-03@PoC FR 31: a known counterparty fills in the category: a rule, 
     ]);
   });
 
-  it("FIN-03@PoC FR 31: a rule on «Сума» or «Рахунок» applies only with the amount and account of step 1", async () => {
+  it("FIN-03@poc FR 31: a rule on «Сума» or «Рахунок» applies only with the amount and account of step 1", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -328,7 +328,7 @@ describe("FIN-03@PoC FR 31: a known counterparty fills in the category: a rule, 
     });
   });
 
-  it("FIN-03@PoC FR 31: a new counterparty or none — nothing is filled in", async () => {
+  it("FIN-03@poc FR 31: a new counterparty or none — nothing is filled in", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await tx(space, account, "Синт Маркет", "2026-10-10", await category(space, "Продукти"));
@@ -341,8 +341,8 @@ describe("FIN-03@PoC FR 31: a known counterparty fills in the category: a rule, 
   });
 });
 
-describe("FIN-03@PoC FR 32: «Часто для <мерчанта>», otherwise «Нещодавні»", () => {
-  it("FIN-03@PoC FR 32: a known counterparty — «Часто для» its merchant, the most used first; an unknown one — «Нещодавні»", async () => {
+describe("FIN-03@poc FR 32: «Часто для <мерчанта>», otherwise «Нещодавні»", () => {
+  it("FIN-03@poc FR 32: a known counterparty — «Часто для» its merchant, the most used first; an unknown one — «Нещодавні»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -367,7 +367,7 @@ describe("FIN-03@PoC FR 32: «Часто для <мерчанта>», otherwise 
     expect((await hints(space)).top.kind).toBe("recent");
   });
 
-  it("FIN-03@PoC FR 32: only categories of the type, not hidden; a hidden «як раніше» gives way to the older one", async () => {
+  it("FIN-03@poc FR 32: only categories of the type, not hidden; a hidden «як раніше» gives way to the older one", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -389,7 +389,7 @@ describe("FIN-03@PoC FR 32: «Часто для <мерчанта>», otherwise 
     ]);
   });
 
-  it("FIN-03@PoC FR 32: the newest transactions of the space are read (a bounded scan, `truncated`)", async () => {
+  it("FIN-03@poc FR 32: the newest transactions of the space are read (a bounded scan, `truncated`)", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -411,7 +411,7 @@ describe("FIN-03@PoC FR 32: «Часто для <мерчанта>», otherwise 
   });
 });
 
-describe("FIN-03@PoC FR 31, FR 32: the answer does not grow with the space's history", () => {
+describe("FIN-03@poc FR 31, FR 32: the answer does not grow with the space's history", () => {
   /** `count` transactions of distinct counterparties `Синт Мерчант <n>`, copied from `from`, dated within October. */
   async function many(space: Space, from: string, count: number): Promise<void> {
     await db.owner.query(
@@ -425,7 +425,7 @@ describe("FIN-03@PoC FR 31, FR 32: the answer does not grow with the space's his
     );
   }
 
-  it("FIN-03@PoC FR 31: `merchants` holds at most MERCHANTS_MAX merchants — the newest — by name, however many the space has", async () => {
+  it("FIN-03@poc FR 31: `merchants` holds at most MERCHANTS_MAX merchants — the newest — by name, however many the space has", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -446,7 +446,7 @@ describe("FIN-03@PoC FR 31, FR 32: the answer does not grow with the space's his
     expect(JSON.stringify(got).length).toBeLessThan(40_000);
   }, 60_000);
 
-  it("FIN-03@PoC FR 31: the cap never drops a merchant that contains the typed counterparty, whatever the case", async () => {
+  it("FIN-03@poc FR 31: the cap never drops a merchant that contains the typed counterparty, whatever the case", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -467,7 +467,7 @@ describe("FIN-03@PoC FR 31, FR 32: the answer does not grow with the space's his
     expect((await hints(space, { counterparty: "мерчант" })).merchants.length).toBe(MERCHANTS_MAX);
   }, 60_000);
 
-  it("FIN-03@PoC FR 31: a hidden transaction feeds no hint — no merchant, no «як раніше», nothing in «Нещодавні»", async () => {
+  it("FIN-03@poc FR 31: a hidden transaction feeds no hint — no merchant, no «як раніше», nothing in «Нещодавні»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -488,8 +488,8 @@ describe("FIN-03@PoC FR 31, FR 32: the answer does not grow with the space's his
   });
 });
 
-describe("FIN-03@PoC FR 31, FR 32: one space (П-5), its roles, the flag", () => {
-  it("FIN-03@PoC FR 31: another space's merchants, categories and rules never appear", async () => {
+describe("FIN-03@poc FR 31, FR 32: one space (П-5), its roles, the flag", () => {
+  it("FIN-03@poc FR 31: another space's merchants, categories and rules never appear", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const account = await createAccount(space);
@@ -521,7 +521,7 @@ describe("FIN-03@PoC FR 31, FR 32: one space (П-5), its roles, the flag", () =>
     expect((await hints(other, { counterparty: "Синт Маркет" })).suggestion?.categoryId).toBe(otherGroceries);
   });
 
-  it("FIN-03@PoC FR 31: a viewer reads the hints; a scoped member gets «not found»; the flag off — not there", async () => {
+  it("FIN-03@poc FR 31: a viewer reads the hints; a scoped member gets «not found»; the flag off — not there", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await tx(space, account, "Синт Маркет", "2026-10-01", await category(space, "Продукти"));
@@ -538,7 +538,7 @@ describe("FIN-03@PoC FR 31, FR 32: one space (П-5), its roles, the flag", () =>
     expect((await call(space, "GET", query({}))).statusCode).toBe(404);
   });
 
-  it("FIN-03@PoC FR 31: read only — no merchant is born, no category or audit entry written; bad input is refused", async () => {
+  it("FIN-03@poc FR 31: read only — no merchant is born, no category or audit entry written; bad input is refused", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await tx(space, account, "Синт Маркет", "2026-10-01", await category(space, "Продукти"));

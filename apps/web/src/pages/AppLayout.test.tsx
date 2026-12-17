@@ -6,7 +6,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { resolveRoute } from "../routing/routes.ts";
 import { AppLayout } from "./AppLayout.tsx";
 
-/** UX-09@PoC: the sections and pages the user layout builds (FR 6, FR 12). */
+/** UX-09@poc: the sections and pages the user layout builds (FR 6, FR 12). */
 const layout = (sectionId: "money" | "planning", pageId: string) =>
   render(
     <I18nProvider>
@@ -25,8 +25,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("UX-09@PoC section navigation", () => {
-  it("UX-09@PoC FR 6: a section is a group label, not a link; the current page pressed again returns to its root and scrolls up", () => {
+describe("UX-09@poc section navigation", () => {
+  it("UX-09@poc FR 6: a section is a group label, not a link; the current page pressed again returns to its root and scrolls up", () => {
     window.location.hash = "#/planning/budget";
     layout("planning", "budget");
     expect(within(nav()).queryByRole("link", { name: "Гроші" })).toBeNull();
@@ -43,7 +43,7 @@ describe("UX-09@PoC section navigation", () => {
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
   });
 
-  it("UX-09@PoC FR 12: no admin panel shell — the layout has no admin entry and no admin route exists", () => {
+  it("UX-09@poc FR 12: no admin panel shell — the layout has no admin entry and no admin route exists", () => {
     layout("planning", "budget");
     expect(within(nav()).queryByRole("link", { name: /адмін|admin/i })).toBeNull();
     for (const path of ["/admin", "/admin/users", "/admin/dashboard"])

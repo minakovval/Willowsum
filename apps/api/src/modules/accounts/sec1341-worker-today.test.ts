@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { createAccountsWorkerQueue } from "./index.ts";
 
 /**
- * sec1341 (ARC-03@PoC FR 7, #1101): a credit-kind hand-off retried by the worker dates the new terms with the
+ * sec1341 (ARC-03@poc FR 7, #1101): a credit-kind hand-off retried by the worker dates the new terms with the
  * space's own today (the `spaceToday` port wired in src/wiring.ts), never with a default zone.
  */
-describe("sec1341 ARC-03@PoC FR 7 (#1101): the accounts worker reads the space's today", () => {
-  it("sec1341 ARC-03@PoC FR 7 (#1101): the credit-kind job asks the wired spaceToday for the job's space", async () => {
+describe("sec1341 ARC-03@poc FR 7 (#1101): the accounts worker reads the space's today", () => {
+  it("sec1341 ARC-03@poc FR 7 (#1101): the credit-kind job asks the wired spaceToday for the job's space", async () => {
     const asked: string[] = [];
     const queue = createAccountsWorkerQueue({} as never, {
       ledger: {} as never,

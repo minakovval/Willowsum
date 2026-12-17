@@ -15,7 +15,7 @@ import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createAccountsServices, createAccountsWorkerQueue } from "../src/modules/accounts/index.ts";
 
 /**
- * Security review of PR #249 (ARC-04@PoC FR 2, FR 3; ADR-0015): the accounts hand-off under a forged or replayed job,
+ * Security review of PR #249 (ARC-04@poc FR 2, FR 3; ADR-0015): the accounts hand-off under a forged or replayed job,
  * a race of the route and the worker, a step that fails after it committed, and the roles' reach. Real API, real
  * PostgreSQL, synthetic data.
  */

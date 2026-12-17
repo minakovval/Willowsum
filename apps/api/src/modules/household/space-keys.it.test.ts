@@ -14,7 +14,7 @@ import {
 } from "./index.ts";
 
 /**
- * ARC-06@PoC (ADR-0012) on a real PostgreSQL: each space's own data key wrapped by the master key through the KMS
+ * ARC-06@poc (ADR-0012) on a real PostgreSQL: each space's own data key wrapped by the master key through the KMS
  * port (the local implementation), separately encrypted fields bound to their space and field, rewrapping after a
  * master key rotation without downtime, and the destruction of a space's key. Accounts are random ids; names and
  * values are synthetic.
@@ -59,8 +59,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("ARC-06@PoC FR 1: every space has its own data key, wrapped by the master key through the KMS port", () => {
-  it("ARC-06@PoC FR 1: a new space gets a key; the reference names it; only the wrap is stored", async () => {
+describe("ARC-06@poc FR 1: every space has its own data key, wrapped by the master key through the KMS port", () => {
+  it("ARC-06@poc FR 1: a new space gets a key; the reference names it; only the wrap is stored", async () => {
     const a = await newSpace();
     const b = await newSpace("Богдан Ключовий");
     const rowA = (await keyRow(a))!;
@@ -73,7 +73,7 @@ describe("ARC-06@PoC FR 1: every space has its own data key, wrapped by the mast
     expect(Buffer.from(rowA.wrapped_key!, "base64url").length).toBeGreaterThan(32);
   });
 
-  it("ARC-06@PoC FR 1: the key row is under the household policy: another space or none sees nothing", async () => {
+  it("ARC-06@poc FR 1: the key row is under the household policy: another space or none sees nothing", async () => {
     const mine = await newSpace();
     const other = await newSpace("Інший Простір");
     const household = db.databases.for("household");
@@ -98,7 +98,7 @@ describe("ARC-06@PoC FR 1: every space has its own data key, wrapped by the mast
     expect(error).toBe("42501");
   });
 
-  it("ARC-06@PoC FR 1: without the KMS no space is made (fails closed)", async () => {
+  it("ARC-06@poc FR 1: without the KMS no space is made (fails closed)", async () => {
     const down = {
       currentVersion: async () => kms.currentVersion(),
       wrap: async () => {
@@ -121,8 +121,8 @@ describe("ARC-06@PoC FR 1: every space has its own data key, wrapped by the mast
   });
 });
 
-describe("ARC-06@PoC FR 2: sensitive fields are encrypted separately with the space's key", () => {
-  it("ARC-06@PoC FR 2: seal and open; the sealed value holds no plaintext and differs on every seal", async () => {
+describe("ARC-06@poc FR 2: sensitive fields are encrypted separately with the space's key", () => {
+  it("ARC-06@poc FR 2: seal and open; the sealed value holds no plaintext and differs on every seal", async () => {
     const id = await newSpace();
     const sealed = await keys.seal(id, "iban", IBAN);
     expect(sealed).toMatch(/^ws1\.[A-Za-z0-9_-]+$/);
@@ -131,7 +131,7 @@ describe("ARC-06@PoC FR 2: sensitive fields are encrypted separately with the sp
     expect(await keys.open(id, "iban", sealed)).toBe(IBAN);
   });
 
-  it("ARC-06@PoC FR 2: a value sealed in one space does not open in another, nor as another field", async () => {
+  it("ARC-06@poc FR 2: a value sealed in one space does not open in another, nor as another field", async () => {
     const mine = await newSpace();
     const other = await newSpace("Чужий Простір");
     const sealed = await keys.seal(mine, "iban", IBAN);
@@ -141,7 +141,7 @@ describe("ARC-06@PoC FR 2: sensitive fields are encrypted separately with the sp
     });
   });
 
-  it("ARC-06@PoC FR 2: a tampered or malformed value is refused, not returned", async () => {
+  it("ARC-06@poc FR 2: a tampered or malformed value is refused, not returned", async () => {
     const id = await newSpace();
     const sealed = await keys.seal(id, "iban", IBAN);
     const bytes = Buffer.from(sealed.slice(4), "base64url");
@@ -153,8 +153,8 @@ describe("ARC-06@PoC FR 2: sensitive fields are encrypted separately with the sp
   });
 });
 
-describe("ARC-06@PoC FR 3: a master key rotation rewraps the keys of spaces in the background, without downtime", () => {
-  it("ARC-06@PoC FR 3: after rotation old values still open; the daily task rewraps every key; then the old version can go", async () => {
+describe("ARC-06@poc FR 3: a master key rotation rewraps the keys of spaces in the background, without downtime", () => {
+  it("ARC-06@poc FR 3: after rotation old values still open; the daily task rewraps every key; then the old version can go", async () => {
     const a = await newSpace();
     const b = await newSpace("Другий Ротація");
     const sealedA = await keys.seal(a, "iban", IBAN);
@@ -196,7 +196,7 @@ describe("ARC-06@PoC FR 3: a master key rotation rewraps the keys of spaces in t
     ]);
   });
 
-  it("ARC-06@PoC FR 3: a new wrap that does not unwrap to the same key is never stored", async () => {
+  it("ARC-06@poc FR 3: a new wrap that does not unwrap to the same key is never stored", async () => {
     const id = await newSpace("Перевірка Обгортки");
     const sealed = await keys.seal(id, "iban", IBAN);
     const before = (await keyRow(id))!;
@@ -219,7 +219,7 @@ describe("ARC-06@PoC FR 3: a master key rotation rewraps the keys of spaces in t
     expect((await keys.rewrapAll()).failed).toBe(0);
   });
 
-  it("ARC-06@PoC FR 3: one space whose key cannot be unwrapped does not stop the others", async () => {
+  it("ARC-06@poc FR 3: one space whose key cannot be unwrapped does not stop the others", async () => {
     const good = await newSpace();
     const bad = await newSpace("Зіпсований Ключ");
     await db.owner.query(`UPDATE household.space_keys SET wrapped_key = $2 WHERE household_id = $1`, [
@@ -233,7 +233,7 @@ describe("ARC-06@PoC FR 3: a master key rotation rewraps the keys of spaces in t
     await db.owner.query(`DELETE FROM household.account_spaces WHERE space_id = $1`, [bad]);
   });
 
-  it("ARC-06@PoC FR 1: a space made before keys existed (`pending:`) gets its key from the daily task", async () => {
+  it("ARC-06@poc FR 1: a space made before keys existed (`pending:`) gets its key from the daily task", async () => {
     const householdId = randomUUID();
     await db.owner.query(
       `INSERT INTO household.households (household_id, name, data_region, encryption_key_ref) VALUES ($1, 'Родина Стара', 'eu', $2)`,
@@ -257,8 +257,8 @@ describe("ARC-06@PoC FR 3: a master key rotation rewraps the keys of spaces in t
   });
 });
 
-describe("ARC-06@PoC FR 5: destroying a space's key makes its encrypted fields unreadable", () => {
-  it("ARC-06@PoC FR 5: the wrap is gone, the reference says destroyed, values no longer open; recorded in the platform log", async () => {
+describe("ARC-06@poc FR 5: destroying a space's key makes its encrypted fields unreadable", () => {
+  it("ARC-06@poc FR 5: the wrap is gone, the reference says destroyed, values no longer open; recorded in the platform log", async () => {
     const id = await newSpace();
     const other = await newSpace("Сусід Лишається");
     const sealed = await keys.seal(id, "iban", IBAN);
@@ -289,8 +289,8 @@ describe("ARC-06@PoC FR 5: destroying a space's key makes its encrypted fields u
   });
 });
 
-describe("ARC-06@PoC FR 3: main.ts's scheduler runs the rewrap as a daily task", () => {
-  it("ARC-06@PoC FR 3: schedulerDailyTasks({ spaceKeys }) has «household.space-keys», which rewraps after a rotation", async () => {
+describe("ARC-06@poc FR 3: main.ts's scheduler runs the rewrap as a daily task", () => {
+  it("ARC-06@poc FR 3: schedulerDailyTasks({ spaceKeys }) has «household.space-keys», which rewraps after a rotation", async () => {
     const id = await newSpace("Планувальник Ключів");
     const audit = createAuditLog(db.databases.for("audit"));
     const tasks = schedulerDailyTasks({ databases: db.databases, audit, spaces, spaceKeys: keys });

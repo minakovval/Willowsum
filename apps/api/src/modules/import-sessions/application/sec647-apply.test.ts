@@ -35,7 +35,7 @@ const review = { accountCurrency: "EUR", checks: { currency: "EUR" } } as unknow
 >;
 
 describe("sec647: an amount past the stored range", () => {
-  it("IMP-01@PoC FR 11: a row whose amount has more than 20 integer digits is named «unreadable»; the other rows stay exact", () => {
+  it("IMP-01@poc FR 11: a row whose amount has more than 20 integer digits is named «unreadable»; the other rows stay exact", () => {
     const out = fileRows(
       [event(2, `-${"9".repeat(21)}.00`), event(3, `-${"9".repeat(20)}.99`)],
       plan,

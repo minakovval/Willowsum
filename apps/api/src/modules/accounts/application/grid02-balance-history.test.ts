@@ -5,7 +5,7 @@ import { accountView, type StoredAccount, type StoredSubaccount } from "./accoun
 import { balanceHistory } from "./history.ts";
 
 /**
- * GRID-02@PoC FR 16 (server part) on the use case with in-memory ports: the chart's line is the card's balance at each
+ * GRID-02@poc FR 16 (server part) on the use case with in-memory ports: the chart's line is the card's balance at each
  * date — the journal's, with a loan's carried interest (FIN-01 FR 26) and the card's sign — per currency, and its last
  * point is the card's balance today. Synthetic ids and amounts; the clock is the test's own.
  */
@@ -71,8 +71,8 @@ function tx(kind: AccountKind, subs: StoredSubaccount[]) {
 
 const liabilities = { forAccount: async () => null };
 
-describe("GRID-02@PoC FR 16: balance history use case", () => {
-  it("GRID-02@PoC FR 16: each currency's line ends at the card's balance, in that currency, with the change", async () => {
+describe("GRID-02@poc FR 16: balance history use case", () => {
+  it("GRID-02@poc FR 16: each currency's line ends at the card's balance, in that currency, with the change", async () => {
     const ledger = journal({
       "led-EUR": { "2026-11-01": "1000.00", "2026-11-20": "-250.10", "2026-12-03": "-0.01" },
       "led-USD": { "2026-11-01": "75.00", "2026-11-25": "24.99" },
@@ -96,7 +96,7 @@ describe("GRID-02@PoC FR 16: balance history use case", () => {
     expect(history!.currencies[1]!.change.toDecimalString()).toBe("24.99");
   });
 
-  it("GRID-02@PoC FR 16: a loan's line holds its carried interest and the card's sign; the last point is the card's debt", async () => {
+  it("GRID-02@poc FR 16: a loan's line holds its carried interest and the card's sign; the last point is the card's debt", async () => {
     const ledger = journal({ "led-EUR": { "2026-11-01": "5000.00", "2026-11-15": "-800.00" } });
     const asked: (readonly string[])[] = [];
     const interestOn = (date: string) =>
@@ -120,7 +120,7 @@ describe("GRID-02@PoC FR 16: balance history use case", () => {
     expect(line.at(-1)!.balance.equals(card!.currencies[0]!.balance)).toBe(true);
   });
 
-  it("GRID-02@PoC FR 16: another space's or an unknown account has no history, as it has no card", async () => {
+  it("GRID-02@poc FR 16: another space's or an unknown account has no history, as it has no card", async () => {
     const deps = { ledger: journal({}), today: async () => TODAY };
     const t = tx("current", [sub("EUR", 0)]);
     expect(await balanceHistory(deps, t, "hh-2", "acc-1", "3m")).toBeNull();

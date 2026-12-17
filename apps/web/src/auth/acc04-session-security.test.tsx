@@ -4,7 +4,7 @@ import { CHECK_EVERY_MS, REFRESH_GAP_MS, SIGNED_IN_KEY } from "./session.ts";
 import { fakeApi, problem, renderAt, resetAuthState, TOKEN, type Reply } from "./testing.tsx";
 
 /**
- * Security review of #365 (ACC-04@PoC FR 1, business rules «фонові запити не продовжують сесію», FR 5): the client
+ * Security review of #365 (ACC-04@poc FR 1, business rules «фонові запити не продовжують сесію», FR 5): the client
  * never extends a session on its own, stops sending refreshes once the server says there is no session, and a
  * letter's token leaves the address bar and is never put into browser storage.
  */
@@ -46,8 +46,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe("ACC-04@PoC web session: security review of #365", () => {
-  it("ACC-04@PoC FR 1: the 60 s check only reads the session — an idle open tab never extends it", async () => {
+describe("ACC-04@poc web session: security review of #365", () => {
+  it("ACC-04@poc FR 1: the 60 s check only reads the session — an idle open tab never extends it", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { client, calls } = fakeApi({
       "GET /v1/session": SESSION_OK,
@@ -65,7 +65,7 @@ describe("ACC-04@PoC web session: security review of #365", () => {
     expect(refreshes(calls)).toBe(0);
   });
 
-  it("ACC-04@PoC FR 1: after a 401 without a session no action and no trailing call sends a refresh", async () => {
+  it("ACC-04@poc FR 1: after a 401 without a session no action and no trailing call sends a refresh", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let gone = false;
     const { client, calls } = fakeApi({
@@ -101,7 +101,7 @@ describe("ACC-04@PoC web session: security review of #365", () => {
     expect(refreshes(calls)).toBe(before);
   });
 
-  it("ACC-04@PoC FR 1: after the end the keeper is gone — no more checks or refreshes from the sign-in screen", async () => {
+  it("ACC-04@poc FR 1: after the end the keeper is gone — no more checks or refreshes from the sign-in screen", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { client, calls } = fakeApi({
       "GET /v1/session": SESSION_OK,
@@ -122,8 +122,8 @@ describe("ACC-04@PoC web session: security review of #365", () => {
   });
 });
 
-describe("ACC-04@PoC FR 5 / ACC-01@PoC FR 10 link tokens: security review of #365", () => {
-  it("ACC-04@PoC FR 5: a second letter's link opened on the shown page also leaves the address bar", async () => {
+describe("ACC-04@poc FR 5 / ACC-01@poc FR 10 link tokens: security review of #365", () => {
+  it("ACC-04@poc FR 5: a second letter's link opened on the shown page also leaves the address bar", async () => {
     const other = "B".repeat(43);
     const { client, calls } = fakeApi({ "POST /v1/not-me-links/check": VALID });
     renderAt(`#/not-me?token=${TOKEN}`, client);
@@ -138,7 +138,7 @@ describe("ACC-04@PoC FR 5 / ACC-01@PoC FR 10 link tokens: security review of #36
     expect(window.location.href).not.toContain(other);
   });
 
-  it("ACC-01@PoC FR 10: a second reset link opened on the shown page also leaves the address bar", async () => {
+  it("ACC-01@poc FR 10: a second reset link opened on the shown page also leaves the address bar", async () => {
     const other = "C".repeat(43);
     const { client } = fakeApi({
       "POST /v1/password-resets/check": { status: 200, body: { status: "valid" } },
@@ -151,7 +151,7 @@ describe("ACC-04@PoC FR 5 / ACC-01@PoC FR 10 link tokens: security review of #36
     await waitFor(() => expect(window.location.hash).toBe("#/password/reset"));
   });
 
-  it("ACC-04@PoC FR 5, ACC-01@PoC FR 10: link tokens never reach localStorage or sessionStorage", async () => {
+  it("ACC-04@poc FR 5, ACC-01@poc FR 10: link tokens never reach localStorage or sessionStorage", async () => {
     const { client } = fakeApi({
       "POST /v1/not-me-links/check": VALID,
       "POST /v1/not-me-links/confirm": { status: 200, body: { status: "secured" } },

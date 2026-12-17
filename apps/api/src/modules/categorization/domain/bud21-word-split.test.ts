@@ -9,7 +9,7 @@ import {
 } from "./history-derivation.ts";
 
 /**
- * BUD-21@PoC FR 12 / AC31 (follow-up of #761): the word search of the refinement is near-linear. Synthetic rows only.
+ * BUD-21@poc FR 12 / AC31 (follow-up of #761): the word search of the refinement is near-linear. Synthetic rows only.
  */
 const byCodePoints = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -80,8 +80,8 @@ function randomRows(seed: number): (WordRow & { id: number })[] {
   });
 }
 
-describe("BUD-21@PoC FR 12: the word search equals the scan over every word", () => {
-  it("BUD-21@PoC FR 12: on 300 random synthetic inputs the indexed search returns the same word, purity and rows as the scan", () => {
+describe("BUD-21@poc FR 12: the word search equals the scan over every word", () => {
+  it("BUD-21@poc FR 12: on 300 random synthetic inputs the indexed search returns the same word, purity and rows as the scan", () => {
     for (let seed = 1; seed <= 300; seed++) {
       const rows = randomRows(seed);
       const got = wordSplit(rows);
@@ -94,10 +94,10 @@ describe("BUD-21@PoC FR 12: the word search equals the scan over every word", ()
   });
 });
 
-describe("BUD-21@PoC FR 10: the word search scales", () => {
+describe("BUD-21@poc FR 10: the word search scales", () => {
   // A bound of 15 s: the indexed search needs well under 2 s on a CI runner for this input, while the scan needed
   // about 108 s, so a regression to the scan fails by an order of magnitude and a slow runner does not.
-  it("BUD-21@PoC AC31: one merchant of 20 000 rows with about 60 000 unique words is derived in under 15 seconds", () => {
+  it("BUD-21@poc AC31: one merchant of 20 000 rows with about 60 000 unique words is derived in under 15 seconds", () => {
     const rows: DerivationRow[] = Array.from({ length: 20_000 }, (_, i) => ({
       row: i + 1,
       date: new Date(Date.UTC(2025, 0, 1) + (i % 700) * 86_400_000).toISOString().slice(0, 10),

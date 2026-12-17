@@ -4,7 +4,7 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Checkbox, type CheckboxProps } from "./Checkbox.tsx";
 
-/** CMP-04@PoC Checkbox: behaviour and ARIA here; sizes, colours and the focus ring on the stylesheet in `Checkbox.css.test.ts`. */
+/** CMP-04@poc Checkbox: behaviour and ARIA here; sizes, colours and the focus ring on the stylesheet in `Checkbox.css.test.ts`. */
 
 afterEach(() => {
   cleanup();
@@ -19,8 +19,8 @@ function Controlled(props: Partial<CheckboxProps> & { initial?: boolean }) {
 const show = (ui: React.ReactNode) => render(<I18nProvider>{ui}</I18nProvider>);
 const box = (c: HTMLElement) => c.querySelector<HTMLElement>(".ws-checkbox")!;
 
-describe("CMP-04@PoC Checkbox", () => {
-  it("CMP-04@PoC AC1: a click on the label text checks it, and the square shows a tick", () => {
+describe("CMP-04@poc Checkbox", () => {
+  it("CMP-04@poc AC1: a click on the label text checks it, and the square shows a tick", () => {
     const { container } = show(<Controlled />);
     const input = screen.getByRole("checkbox", { name: "Нагадувати про платежі" }) as HTMLInputElement;
     expect(input.checked).toBe(false);
@@ -32,13 +32,13 @@ describe("CMP-04@PoC Checkbox", () => {
     expect(container.querySelector(".ws-checkbox-tick path")).not.toBeNull();
   });
 
-  it("CMP-04@PoC AC1: a click on the empty part of the row also toggles (the whole row is the target)", () => {
+  it("CMP-04@poc AC1: a click on the empty part of the row also toggles (the whole row is the target)", () => {
     const { container } = show(<Controlled />);
     fireEvent.click(container.querySelector(".ws-checkbox-row")!);
     expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
   });
 
-  it("CMP-04@PoC AC2: a parent over 5 items with 2 checked is «частково»: a dash, aria-checked mixed", () => {
+  it("CMP-04@poc AC2: a parent over 5 items with 2 checked is «частково»: a dash, aria-checked mixed", () => {
     const items = [true, true, false, false, false];
     const count = items.filter(Boolean).length;
     const { container } = show(
@@ -56,7 +56,7 @@ describe("CMP-04@PoC Checkbox", () => {
     expect(container.querySelector(".ws-checkbox-dash")).not.toBeNull();
   });
 
-  it("CMP-04@PoC AC2: checked and unchecked announce true and false", () => {
+  it("CMP-04@poc AC2: checked and unchecked announce true and false", () => {
     show(
       <>
         <Checkbox label="A" checked onChange={() => undefined} />
@@ -67,7 +67,7 @@ describe("CMP-04@PoC Checkbox", () => {
     expect(screen.getByRole("checkbox", { name: "B" }).getAttribute("aria-checked")).toBe("false");
   });
 
-  it("CMP-04@PoC AC3: with the focus on the checkbox, Space changes the state and the focus stays on it", () => {
+  it("CMP-04@poc AC3: with the focus on the checkbox, Space changes the state and the focus stays on it", () => {
     const { container } = show(<Controlled />);
     const input = screen.getByRole("checkbox") as HTMLInputElement;
     act(() => input.focus());
@@ -83,7 +83,7 @@ describe("CMP-04@PoC Checkbox", () => {
     expect(box(container).dataset["state"]).toBe("checked");
   });
 
-  it("CMP-04@PoC AC4: disabled — the input is disabled, a reason is shown beside it and described", () => {
+  it("CMP-04@poc AC4: disabled — the input is disabled, a reason is shown beside it and described", () => {
     const onChange = vi.fn();
     const { container } = show(
       <Checkbox
@@ -103,7 +103,7 @@ describe("CMP-04@PoC Checkbox", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("CMP-04@PoC AC4: disabled — the label, hint and reason carry the inactive marker (aria-disabled), an enabled one does not", () => {
+  it("CMP-04@poc AC4: disabled — the label, hint and reason carry the inactive marker (aria-disabled), an enabled one does not", () => {
     const { container, rerender } = show(
       <Checkbox
         label="Нагадувати"
@@ -121,14 +121,14 @@ describe("CMP-04@PoC Checkbox", () => {
     expect(container.querySelector("[aria-disabled]")).toBeNull();
   });
 
-  it("CMP-04@PoC AC4: the reason is shown only while disabled", () => {
+  it("CMP-04@poc AC4: the reason is shown only while disabled", () => {
     const { container } = show(
       <Checkbox label="A" checked={false} disabledReason="Причина" onChange={() => undefined} />,
     );
     expect(within(container).queryByText("Причина")).toBeNull();
   });
 
-  it("CMP-04@PoC AC5: a label that does not fit is cut off and gets a tooltip with the full text; a short one has none", () => {
+  it("CMP-04@poc AC5: a label that does not fit is cut off and gets a tooltip with the full text; a short one has none", () => {
     const widths = { client: 40, scroll: 400 };
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => widths.client);
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => widths.scroll);
@@ -155,7 +155,7 @@ describe("CMP-04@PoC Checkbox", () => {
     expect(short.hasAttribute("aria-describedby")).toBe(false);
   });
 
-  it("CMP-04@PoC AC6: the row is the click area and the square is a drawn 16 px control; sizes are on the stylesheet", () => {
+  it("CMP-04@poc AC6: the row is the click area and the square is a drawn 16 px control; sizes are on the stylesheet", () => {
     const { container } = show(<Controlled hint="Підказка" />);
     const row = container.querySelector(".ws-checkbox-row")!;
     expect(row.tagName).toBe("LABEL");
@@ -164,7 +164,7 @@ describe("CMP-04@PoC Checkbox", () => {
     expect(row.contains(screen.getByText("Нагадувати про платежі"))).toBe(true);
   });
 
-  it("CMP-04@PoC FR «Помилка»: an unchecked required consent shows the word «Помилка» and the text, linked by aria-describedby; the symbol, not only the colour", () => {
+  it("CMP-04@poc FR «Помилка»: an unchecked required consent shows the word «Помилка» and the text, linked by aria-describedby; the symbol, not only the colour", () => {
     const { container } = show(
       <Checkbox label="Я погоджуюся" checked={false} error="Потрібна згода." onChange={() => undefined} />,
     );
@@ -176,14 +176,14 @@ describe("CMP-04@PoC Checkbox", () => {
     expect(input.getAttribute("aria-describedby")).toContain(err.id);
   });
 
-  it("CMP-04@PoC FR «Підказка»: the hint under the label is read as the description", () => {
+  it("CMP-04@poc FR «Підказка»: the hint under the label is read as the description", () => {
     show(<Controlled hint="Приходять за три дні." />);
     const input = screen.getByRole("checkbox");
     const hint = document.getElementById(input.getAttribute("aria-describedby")!)!;
     expect(hint.textContent).toBe("Приходять за три дні.");
   });
 
-  it("CMP-04@PoC FR «Клавіатура»: the control is a native checkbox that sits in the tab order", () => {
+  it("CMP-04@poc FR «Клавіатура»: the control is a native checkbox that sits in the tab order", () => {
     show(<Controlled />);
     const input = screen.getByRole("checkbox") as HTMLInputElement;
     expect(input.tagName).toBe("INPUT");

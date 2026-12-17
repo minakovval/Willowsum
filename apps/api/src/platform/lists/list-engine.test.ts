@@ -5,7 +5,7 @@ import type { ApiProblem } from "../http/problem.ts";
 import { defineListQuery, filterValue } from "../http/list-query.ts";
 import { LIST_PAGE_QUERY, LIST_PAGE_SIZES, defineList, type ListSpec } from "./list-engine.ts";
 
-/** DAT-01@PoC: the list engine without a database — the SQL it sends and what it refuses. */
+/** DAT-01@poc: the list engine without a database — the SQL it sends and what it refuses. */
 const HOUSEHOLD = "6a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d";
 
 const spec: ListSpec = {
@@ -62,8 +62,8 @@ function problemOf(promise: Promise<unknown>): Promise<ApiProblem> {
   );
 }
 
-describe("DAT-01@PoC FR 6: server-side pages of 25, 50 or 100 records", () => {
-  it("DAT-01@PoC FR 6: offers exactly 25, 50 and 100; 25 by default; page N is OFFSET (N−1)·size", async () => {
+describe("DAT-01@poc FR 6: server-side pages of 25, 50 or 100 records", () => {
+  it("DAT-01@poc FR 6: offers exactly 25, 50 and 100; 25 by default; page N is OFFSET (N−1)·size", async () => {
     expect(LIST_PAGE_SIZES).toEqual([25, 50, 100]);
     const { q, sent } = recorder();
     const first = await defineList(spec).run(q, {});
@@ -73,20 +73,20 @@ describe("DAT-01@PoC FR 6: server-side pages of 25, 50 or 100 records", () => {
     expect(sent.at(-1)!.values.slice(-2)).toEqual([50, 150]);
   });
 
-  it.each([10, 30, 101, 0, 1000])("DAT-01@PoC FR 6: page size %d is 400 VALIDATION_FAILED", async (size) => {
+  it.each([10, 30, 101, 0, 1000])("DAT-01@poc FR 6: page size %d is 400 VALIDATION_FAILED", async (size) => {
     const problem = await problemOf(defineList(spec).run(recorder().q, { pageSize: size }));
     expect(problem.code).toBe("VALIDATION_FAILED");
   });
 
   it.each([0, -1, 1.5, 100_001, Number.NaN])(
-    "DAT-01@PoC FR 6: page %d is 400 VALIDATION_FAILED",
+    "DAT-01@poc FR 6: page %d is 400 VALIDATION_FAILED",
     async (page) => {
       const problem = await problemOf(defineList(spec).run(recorder().q, { page }));
       expect(problem.code).toBe("VALIDATION_FAILED");
     },
   );
 
-  it("DAT-01@PoC FR 6: the query fields accept only the page sizes of the list", () => {
+  it("DAT-01@poc FR 6: the query fields accept only the page sizes of the list", () => {
     const query = z.object(LIST_PAGE_QUERY);
     expect(query.parse({ page: "4", pageSize: "100" })).toEqual({ page: 4, pageSize: 100 });
     for (const bad of [
@@ -100,8 +100,8 @@ describe("DAT-01@PoC FR 6: server-side pages of 25, 50 or 100 records", () => {
   });
 });
 
-describe("DAT-01@PoC FR 4, FR 9: whitelisted conditions, the same for the page, the count and the totals", () => {
-  it("DAT-01@PoC FR 9: rows, count and sums share one WHERE with the household and the filters as parameters", async () => {
+describe("DAT-01@poc FR 4, FR 9: whitelisted conditions, the same for the page, the count and the totals", () => {
+  it("DAT-01@poc FR 9: rows, count and sums share one WHERE with the household and the filters as parameters", async () => {
     const { q, sent } = recorder({
       groups: [{ currency: "EUR", date: "2026-11-03", sum: "-100.000000000000000000", count: 1 }],
     });
@@ -121,7 +121,7 @@ describe("DAT-01@PoC FR 4, FR 9: whitelisted conditions, the same for the page, 
     expect(page.values).toEqual([HOUSEHOLD, "2026-10-01", "%50\\%\\_off%", 25, 0]);
   });
 
-  it("DAT-01@PoC EC1: a type attribute is a key of the JSONB column, passed as a parameter; «порожнє» covers records without it", async () => {
+  it("DAT-01@poc EC1: a type attribute is a key of the JSONB column, passed as a parameter; «порожнє» covers records without it", async () => {
     const { q, sent } = recorder();
     await defineList(spec).run(q, { filter: ["vintage.empty:"] });
     expect(sent[0]!.text).toContain(
@@ -139,13 +139,13 @@ describe("DAT-01@PoC FR 4, FR 9: whitelisted conditions, the same for the page, 
     ["an empty «містить»", { filter: "description.has:" }],
     ["an undeclared sort", { sort: "household_id" }],
     ["an injection in the sort", { sort: "amount; DROP TABLE entries" }],
-  ])("DAT-01@PoC FR 4: %s is 400 VALIDATION_FAILED and sends no SQL", async (_what, request) => {
+  ])("DAT-01@poc FR 4: %s is 400 VALIDATION_FAILED and sends no SQL", async (_what, request) => {
     const { q, sent } = recorder();
     expect((await problemOf(defineList(spec).run(q, request))).code).toBe("VALIDATION_FAILED");
     expect(sent).toEqual([]);
   });
 
-  it("DAT-01@PoC FR 4: a declaration with an unsafe table, column, attribute or text operator is refused", () => {
+  it("DAT-01@poc FR 4: a declaration with an unsafe table, column, attribute or text operator is refused", () => {
     expect(() => defineList({ ...spec, table: "entries; drop" })).toThrow();
     expect(() => defineList({ ...spec, tieBreaker: 'id"' })).toThrow();
     expect(() => defineList({ ...spec, select: { id: "entry_id) --" } })).toThrow();
@@ -175,7 +175,7 @@ describe("DAT-01@PoC FR 4, FR 9: whitelisted conditions, the same for the page, 
     ).toThrow();
   });
 
-  it("FIN-03@PoC FR 13: an unsafe out-of-totals, filter or sort column is refused like every other column", () => {
+  it("FIN-03@poc FR 13: an unsafe out-of-totals, filter or sort column is refused like every other column", () => {
     for (const bad of ['x") OR true --', "Is_Transfer", "a b", ""])
       expect(() => defineList({ ...spec, amounts: { ...spec.amounts!, outOfTotalsColumn: bad } })).toThrow(
         "plain identifiers",
@@ -194,13 +194,13 @@ describe("DAT-01@PoC FR 4, FR 9: whitelisted conditions, the same for the page, 
     ).toThrow("filter x has an invalid name, column or cast");
   });
 
-  it("DAT-01@PoC FR 12: balances (no date column) group by currency only, at today's rate", async () => {
+  it("DAT-01@poc FR 12: balances (no date column) group by currency only, at today's rate", async () => {
     const { q, sent } = recorder();
     await defineList({ ...spec, amounts: { ...spec.amounts!, rateDate: "today" } }).run(q, {});
     expect(sent[0]!.text).toContain(`"currency"::text AS currency, NULL::text AS date`);
   });
 
-  it("DAT-01@PoC FR 4: a list without amounts counts without grouping", async () => {
+  it("DAT-01@poc FR 4: a list without amounts counts without grouping", async () => {
     const plain = Object.fromEntries(
       Object.entries(spec).filter(([k]) => k !== "amounts"),
     ) as unknown as ListSpec;
@@ -210,8 +210,8 @@ describe("DAT-01@PoC FR 4, FR 9: whitelisted conditions, the same for the page, 
   });
 });
 
-describe("DAT-01@PoC FR 6, FR 12: the declaration is checked against the table (security review of #129)", () => {
-  it("DAT-01@PoC FR 6: checks the table once, with the tie-breaker and the rate-date column as parameters", async () => {
+describe("DAT-01@poc FR 6, FR 12: the declaration is checked against the table (security review of #129)", () => {
+  it("DAT-01@poc FR 6: checks the table once, with the tie-breaker and the rate-date column as parameters", async () => {
     const { q, checks } = recorder();
     const list = defineList(spec);
     await list.run(q, {});
@@ -226,19 +226,19 @@ describe("DAT-01@PoC FR 6, FR 12: the declaration is checked against the table (
     ["a nullable rate-date column", { date_type: "date" }, /rate-date/],
     ["a missing rate-date column", { date_type: null }, /rate-date/],
     ["a missing table", { found: false }, /not found/],
-  ])("DAT-01@PoC FR 6, FR 12: %s is refused before any list query", async (_what, schema, message) => {
+  ])("DAT-01@poc FR 6, FR 12: %s is refused before any list query", async (_what, schema, message) => {
     const { q, sent } = recorder({ schema: { ...SCHEMA_OK, ...schema } });
     await expect(defineList(spec).run(q, {})).rejects.toThrow(message);
     expect(sent).toEqual([]);
   });
 
-  it("DAT-01@PoC FR 12: balances at today's rate need no rate-date column", async () => {
+  it("DAT-01@poc FR 12: balances at today's rate need no rate-date column", async () => {
     const { q, checks } = recorder({ schema: { ...SCHEMA_OK, date_type: null } });
     await defineList({ ...spec, amounts: { ...spec.amounts!, rateDate: "today" } }).run(q, {});
     expect(checks[0]!.values).toEqual(["entries", "entry_id", ""]);
   });
 
-  it("DAT-01@PoC FR 12: a group without a rate date is refused, never converted at today's rate", async () => {
+  it("DAT-01@poc FR 12: a group without a rate date is refused, never converted at today's rate", async () => {
     const { q } = recorder({ groups: [{ currency: "UAH", date: null, sum: "-1.00", count: 1 }] });
     await expect(defineList(spec).run(q, {})).rejects.toThrow("no rate date");
   });

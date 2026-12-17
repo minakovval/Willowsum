@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
 /**
- * FIN-03@PoC FR 29 with CMP-21@PoC AC13, AC21: S-048 «Нова транзакція» on the smallest supported desktop window,
+ * FIN-03@poc FR 29 with CMP-21@poc AC13, AC21: S-048 «Нова транзакція» on the smallest supported desktop window,
  * 1280 × 720 px — at most 624 px, nothing scrolls, the same height and bar position on every step. The API is answered
  * in the browser with synthetic data (one account, one merchant, one category group), so the layout alone is measured.
  */
@@ -55,7 +55,7 @@ const DATA: Record<string, unknown> = {
     ],
   },
   categories: { groups: [] },
-  // ARC-03@PoC FR 7: the date field waits for the space's time zone (synthetic space).
+  // ARC-03@poc FR 7: the date field waits for the space's time zone (synthetic space).
   space: { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" },
 };
 
@@ -88,7 +88,7 @@ async function box(page: Page) {
   });
 }
 
-test("FIN-03@PoC FR 29: «Нова транзакція» at 1280 × 720 — at most 624 px, no scrolling, the same height and bar position on all three steps", async ({
+test("FIN-03@poc FR 29: «Нова транзакція» at 1280 × 720 — at most 624 px, no scrolling, the same height and bar position on all three steps", async ({
   page,
 }) => {
   await answerApi(page);

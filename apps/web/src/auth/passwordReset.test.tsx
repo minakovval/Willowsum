@@ -3,7 +3,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, plain, problem, renderAt, resetAuthState, TOKEN, type Reply } from "./testing.tsx";
 
 /**
- * S-007 «Відновлення пароля» (ACC-01@PoC FR 10, 11; canvas PocResetPassword, PocResetPasswordSent,
+ * S-007 «Відновлення пароля» (ACC-01@poc FR 10, 11; canvas PocResetPassword, PocResetPasswordSent,
  * PocResetPasswordNew): where «Забули пароль?» and the letters of the reset and of «Це був не я» lead.
  */
 const REQUESTED: Reply = { status: 200, body: { status: "requested" } };
@@ -16,8 +16,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe("ACC-01@PoC S-007 password reset", () => {
-  it("ACC-01@PoC FR 10: «Забули пароль?» on «Вхід» opens the request form (FLW-02@PoC FR 1)", async () => {
+describe("ACC-01@poc S-007 password reset", () => {
+  it("ACC-01@poc FR 10: «Забули пароль?» on «Вхід» opens the request form (FLW-02@poc FR 1)", async () => {
     renderAt("#/login", fakeApi({}).client);
     fireEvent.click(screen.getByRole("link", { name: "Забули пароль?" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Відновлення пароля" })).toBeTruthy();
@@ -25,7 +25,7 @@ describe("ACC-01@PoC S-007 password reset", () => {
     expect(screen.getByRole("link", { name: "Повернутися до входу" }).getAttribute("href")).toBe("#/login");
   });
 
-  it("ACC-01@PoC FR 10: the same answer for any address; «Надіслати ще раз» waits 60 s", async () => {
+  it("ACC-01@poc FR 10: the same answer for any address; «Надіслати ще раз» waits 60 s", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { client, calls } = fakeApi({ "POST /v1/password-resets": REQUESTED });
     renderAt("#/password/reset", client);
@@ -47,7 +47,7 @@ describe("ACC-01@PoC S-007 password reset", () => {
     await waitFor(() => expect(calls).toHaveLength(2));
   });
 
-  it("ACC-01@PoC FR 10: a malformed email gets its reason and sends nothing", () => {
+  it("ACC-01@poc FR 10: a malformed email gets its reason and sends nothing", () => {
     const { client, calls } = fakeApi({});
     renderAt("#/password/reset", client);
     fireEvent.change(email(), { target: { value: "olena" } });
@@ -57,7 +57,7 @@ describe("ACC-01@PoC S-007 password reset", () => {
     expect(calls).toEqual([]);
   });
 
-  it("ACC-01@PoC FR 10, FR 11: the letter's link — a new password with «Показати пароль»; afterwards every session has ended", async () => {
+  it("ACC-01@poc FR 10, FR 11: the letter's link — a new password with «Показати пароль»; afterwards every session has ended", async () => {
     const { client, calls } = fakeApi({
       "POST /v1/password-resets/check": { status: 200, body: { status: "valid" } },
       "POST /v1/password-resets/complete": { status: 200, body: { status: "password-changed" } },
@@ -86,7 +86,7 @@ describe("ACC-01@PoC S-007 password reset", () => {
     expect(screen.getByRole("link", { name: "Увійти" }).getAttribute("href")).toBe("#/login");
   });
 
-  it("ACC-01@PoC FR 10: a used, replaced or old link — «Посилання недійсне» and a way to ask for a new one", async () => {
+  it("ACC-01@poc FR 10: a used, replaced or old link — «Посилання недійсне» and a way to ask for a new one", async () => {
     const { client } = fakeApi({ "POST /v1/password-resets/check": problem(410, "RESET_LINK_INVALID") });
     renderAt(`#/password/reset?token=${TOKEN}`, client);
     expect(await screen.findByRole("heading", { level: 1, name: "Посилання недійсне" })).toBeTruthy();
@@ -94,7 +94,7 @@ describe("ACC-01@PoC S-007 password reset", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Відновлення пароля");
   });
 
-  it("ACC-01@PoC FR 10: a failed check shows «✕ Помилка» and «Спробувати ще раз»", async () => {
+  it("ACC-01@poc FR 10: a failed check shows «✕ Помилка» and «Спробувати ще раз»", async () => {
     let fail = true;
     const { client } = fakeApi({
       "POST /v1/password-resets/check": () => (fail ? "network" : { status: 200, body: { status: "valid" } }),

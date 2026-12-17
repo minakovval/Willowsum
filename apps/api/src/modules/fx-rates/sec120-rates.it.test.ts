@@ -4,7 +4,7 @@ import { setupRealModules, realModules, type RealModulesDatabase } from "../../.
 import { createFxRates } from "./index.ts";
 
 /**
- * Security review of PR #120 (VAL-05@PoC): rates are platform reference data; only the fx-rates role writes
+ * Security review of PR #120 (VAL-05@poc): rates are platform reference data; only the fx-rates role writes
  * them; a cross rate uses the rates of one date, never a later one; a missing rate is «no rate», never 0 or 1.
  */
 let db: RealModulesDatabase;

@@ -16,13 +16,13 @@ test('NFR-01@cloud FR 1 / hardening: the Caddy admin API stays on the container 
   assert.doesNotMatch(read('infra/server/compose.yaml'), /\b2019\b/, 'admin port never published');
 });
 
-test('CICD-07@MVP FR 1 / supply chain: everything the root script downloads comes over HTTPS', () => {
+test('CICD-07@cloud FR 1 / supply chain: everything the root script downloads comes over HTTPS', () => {
   const setup = noComments(read('infra/server/setup.sh'), '#');
   assert.doesNotMatch(setup, /http:\/\//, 'no plain-HTTP download in a script run as root');
   assert.match(setup, /curl -fsSL https:\/\/download\.docker\.com\/linux\/ubuntu\/gpg/);
 });
 
-test('CICD-07@MVP FR 1 / supply chain: the Docker apt key is checked against its published fingerprint before apt trusts it', () => {
+test('CICD-07@cloud FR 1 / supply chain: the Docker apt key is checked against its published fingerprint before apt trusts it', () => {
   const setup = noComments(read('infra/server/setup.sh'), '#');
   assert.match(setup, /gpg --show-keys --with-colons/);
   assert.match(setup, /9DC858229FC7DD38854AE2D88D81803C0EBFCD88/);

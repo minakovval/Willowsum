@@ -3,7 +3,7 @@ import type { StatementOptions } from "../domain/index.ts";
 import { parseStatement } from "./parse-statement.ts";
 
 /**
- * IMP-05@PoC FR 1 (#703 round 1): rows of one day are put in the chain's order in time linear in the day's rows — a
+ * IMP-05@poc FR 1 (#703 round 1): rows of one day are put in the chain's order in time linear in the day's rows — a
  * file of 20 000 operations of one date (the table limit), printed newest first and with fees, reads well inside the
  * parse time limit, the chain verified. Synthetic amounts.
  */
@@ -51,8 +51,8 @@ function oneDayOfRefunds(): Uint8Array {
 
 const UAH: StatementOptions = { account: { currencies: ["UAH"], multiCurrency: false } };
 
-describe("IMP-05@PoC FR 1: the chain order of one day is linear", () => {
-  it("IMP-05@PoC FR 1: 19 999 operations of one date, newest first, with fees — chain verified within 15 s", () => {
+describe("IMP-05@poc FR 1: the chain order of one day is linear", () => {
+  it("IMP-05@poc FR 1: 19 999 operations of one date, newest first, with fees — chain verified within 15 s", () => {
     const bytes = oneDay();
     const started = performance.now();
     const p = parseStatement(bytes, {}, UAH);
@@ -62,7 +62,7 @@ describe("IMP-05@PoC FR 1: the chain order of one day is linear", () => {
     expect(took).toBeLessThan(15_000);
   }, 60_000);
 
-  it("IMP-05@PoC FR 1: 19 999 operations of one date that dead-end in the printed order — a path is found, chain verified within 15 s", () => {
+  it("IMP-05@poc FR 1: 19 999 operations of one date that dead-end in the printed order — a path is found, chain verified within 15 s", () => {
     const bytes = oneDayOfRefunds();
     const started = performance.now();
     const p = parseStatement(bytes, {}, UAH);

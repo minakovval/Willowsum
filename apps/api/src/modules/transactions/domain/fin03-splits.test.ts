@@ -9,23 +9,23 @@ import {
   type Split,
 } from "./splits.ts";
 
-/** FIN-03@PoC b) (wave 2 row 16a): the rules of «Розділити» (BUD-01@PoC FR 6, BUD-13@PoC FR 6, FR 8), without I/O. */
+/** FIN-03@poc b) (wave 2 row 16a): the rules of «Розділити» (BUD-01@poc FR 6, BUD-13@poc FR 6, FR 8), without I/O. */
 const eur = (amount: string) => Money.of(amount, "EUR");
 const amounts = (shares: readonly Money[] | null) => shares?.map((s) => s.toDecimalString());
 const FOOD = "11111111-1111-4111-8111-111111111111";
 const HOME = "22222222-2222-4222-8222-222222222222";
 const PHARMACY = "33333333-3333-4333-8333-333333333333";
 
-describe("BUD-13@PoC FR 6: «На кілька місяців» — equal shares, the rounding remainder in the last", () => {
-  it("BUD-13@PoC AC5: −100,00 € on 3 months is −33,33 €, −33,33 € and −33,34 €", () => {
+describe("BUD-13@poc FR 6: «На кілька місяців» — equal shares, the rounding remainder in the last", () => {
+  it("BUD-13@poc AC5: −100,00 € on 3 months is −33,33 €, −33,33 € and −33,34 €", () => {
     expect(amounts(monthShares(eur("-100.00"), 3))).toEqual(["-33.33", "-33.33", "-33.34"]);
   });
 
-  it("BUD-13@PoC EC2: 100,00 € / 3 — the 0,01 € remainder goes to the last share", () => {
+  it("BUD-13@poc EC2: 100,00 € / 3 — the 0,01 € remainder goes to the last share", () => {
     expect(amounts(monthShares(eur("100.00"), 3))).toEqual(["33.33", "33.33", "33.34"]);
   });
 
-  it("BUD-13@PoC AC8: −1 200,00 € on 36 months — shares 1–35 of 33,33 €, share 36 of 33,45 €", () => {
+  it("BUD-13@poc AC8: −1 200,00 € on 36 months — shares 1–35 of 33,33 €, share 36 of 33,45 €", () => {
     const shares = monthShares(eur("-1200.00"), 36)!;
     expect(shares).toHaveLength(36);
     expect(new Set(amounts(shares.slice(0, 35)))).toEqual(new Set(["-33.33"]));
@@ -33,7 +33,7 @@ describe("BUD-13@PoC FR 6: «На кілька місяців» — equal shares
     expect(shares.reduce((a, b) => a.plus(b)).equals(eur("-1200.00"))).toBe(true);
   });
 
-  it("BUD-13@PoC FR 6: «Починаючи з» a month, «Місяців» 2–60, one category; the months run over the year's end", () => {
+  it("BUD-13@poc FR 6: «Починаючи з» a month, «Місяців» 2–60, one category; the months run over the year's end", () => {
     const built = buildSplit(eur("-1200.00"), {
       mode: "months",
       startMonth: "2026-11",
@@ -71,14 +71,14 @@ describe("BUD-13@PoC FR 6: «На кілька місяців» — equal shares
   });
 });
 
-describe("BUD-01@PoC FR 6: «За категоріями» — 2–20 parts with the transaction's sign and precision, summing exactly", () => {
+describe("BUD-01@poc FR 6: «За категоріями» — 2–20 parts with the transaction's sign and precision, summing exactly", () => {
   const categories = (amount: string, parts: [string, string][]) =>
     buildSplit(eur(amount), {
       mode: "categories",
       parts: parts.map(([categoryId, a]) => ({ categoryId, amount: a })),
     });
 
-  it("BUD-01@PoC AC3: 186 € in two parts that sum to it is saved; with a remainder left it is not", () => {
+  it("BUD-01@poc AC3: 186 € in two parts that sum to it is saved; with a remainder left it is not", () => {
     const built = categories("-186.00", [
       [FOOD, "-120.00"],
       [HOME, "-66.00"],
@@ -97,7 +97,7 @@ describe("BUD-01@PoC FR 6: «За категоріями» — 2–20 parts with
     ).toEqual({ problems: [{ field: "parts", issue: "sum_mismatch" }] });
   });
 
-  it("BUD-13@PoC AC3: −132,40 € as «Продукти» 85,00 € and «Дім» 35,00 € leaves 12,40 € — refused; with «Аптека» 12,40 € saved", () => {
+  it("BUD-13@poc AC3: −132,40 € as «Продукти» 85,00 € and «Дім» 35,00 € leaves 12,40 € — refused; with «Аптека» 12,40 € saved", () => {
     expect(
       categories("-132.40", [
         [FOOD, "-85.00"],
@@ -112,7 +112,7 @@ describe("BUD-01@PoC FR 6: «За категоріями» — 2–20 parts with
     expect("split" in built && built.split?.mode).toBe("categories");
   });
 
-  it("BUD-01@PoC FR 6: a part has the transaction's sign, at most the currency's minor units and is not 0; 2–20 parts; none cancels", () => {
+  it("BUD-01@poc FR 6: a part has the transaction's sign, at most the currency's minor units and is not 0; 2–20 parts; none cancels", () => {
     expect(
       categories("-10.00", [
         [FOOD, "-12.00"],
@@ -152,7 +152,7 @@ describe("BUD-01@PoC FR 6: «За категоріями» — 2–20 parts with
     expect(categories("-10.00", [])).toEqual({ split: null });
   });
 
-  it("BUD-01@PoC FR 6: each category is checked once; the audit entry names every part without free text", () => {
+  it("BUD-01@poc FR 6: each category is checked once; the audit entry names every part without free text", () => {
     expect(
       splitCategoryIds({
         mode: "categories",

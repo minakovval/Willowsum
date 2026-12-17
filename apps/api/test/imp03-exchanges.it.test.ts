@@ -20,7 +20,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * IMP-03@PoC a) (wave 2 row 47), through the real API on a real PostgreSQL: currency exchanges between the wallets of one
+ * IMP-03@poc a) (wave 2 row 47), through the real API on a real PostgreSQL: currency exchanges between the wallets of one
  * multi-currency account — proposed in «Пари · N» with the bank's rate next to the reference one (FR 2, FR 4, FR 21,
  * AC2), confirmed by the user only (FR 8) as a transfer whose difference goes through «Валютна різниця» (FR 9),
  * «Роз'єднати» (FR 13), another space (AC13). Every name and amount is synthetic; the clock is fixed.
@@ -301,8 +301,8 @@ async function fxDifferencePostings(householdId: string): Promise<{ currency: st
   }));
 }
 
-describe("IMP-03@PoC FR 2, FR 4, FR 21: «обмін валют» between the wallets of one account is proposed with the bank's rate", () => {
-  it("IMP-03@PoC AC2: −1 000 UAH and +22,50 EUR between wallets of one account the same day — the proposal is «обмін валют» and shows the rate", async () => {
+describe("IMP-03@poc FR 2, FR 4, FR 21: «обмін валют» between the wallets of one account is proposed with the bank's rate", () => {
+  it("IMP-03@poc AC2: −1 000 UAH and +22,50 EUR between wallets of one account the same day — the proposal is «обмін валют» and shows the rate", async () => {
     const { space, card, out, into } = await ac2();
     const found = await proposals(space);
     expect(found.count).toBe(1);
@@ -331,7 +331,7 @@ describe("IMP-03@PoC FR 2, FR 4, FR 21: «обмін валют» between the wa
     ]);
   });
 
-  it("IMP-03@PoC FR 2, FR 4: a transfer in two currencies between two accounts stays «transfer»; one wallet or beyond 3 % of the reference rate is no proposal", async () => {
+  it("IMP-03@poc FR 2, FR 4: a transfer in two currencies between two accounts stays «transfer»; one wallet or beyond 3 % of the reference rate is no proposal", async () => {
     const space = await newSpace();
     const uah = await createAccount(space, "5000.00", "UAH");
     const eur = await createAccount(space, "0.00");
@@ -362,8 +362,8 @@ describe("IMP-03@PoC FR 2, FR 4, FR 21: «обмін валют» between the wa
   });
 });
 
-describe("IMP-03@PoC FR 9, FR 13: the user confirms an exchange; it is a transfer through «Валютна різниця»", () => {
-  it("IMP-03@PoC FR 9, FR 21: «Підтвердити» the exchange — both sides «Переказ», out of income and expenses; the journal has one fx-transfer between the wallets and the difference through «Валютна різниця»; the transfer shows the difference against the official rate, a gain «Комісії банку» of 0,03 EUR", async () => {
+describe("IMP-03@poc FR 9, FR 13: the user confirms an exchange; it is a transfer through «Валютна різниця»", () => {
+  it("IMP-03@poc FR 9, FR 21: «Підтвердити» the exchange — both sides «Переказ», out of income and expenses; the journal has one fx-transfer between the wallets and the difference through «Валютна різниця»; the transfer shows the difference against the official rate, a gain «Комісії банку» of 0,03 EUR", async () => {
     const { space, card, out, into } = await ac2();
     const res = await mark(space, out.id, into.id);
     expect(res.statusCode, res.body).toBe(200);
@@ -404,7 +404,7 @@ describe("IMP-03@PoC FR 9, FR 13: the user confirms an exchange; it is a transfe
     expect(listed.count).toBe(0);
   });
 
-  it("IMP-03@PoC FR 13: «Роз'єднати» the exchange — both sides are an expense and an income again and it is proposed again", async () => {
+  it("IMP-03@poc FR 13: «Роз'єднати» the exchange — both sides are an expense and an income again and it is proposed again", async () => {
     const { space, card, out, into } = await ac2();
     expect((await mark(space, into.id, out.id)).statusCode).toBe(200);
     const res = await call(space, "DELETE", `/v1/transactions/${into.id}/transfer`);
@@ -422,7 +422,7 @@ describe("IMP-03@PoC FR 9, FR 13: the user confirms an exchange; it is a transfe
     expect((await proposals(space)).items).toMatchObject([{ pairKind: "exchange" }]);
   });
 
-  it("IMP-03@PoC FR 9: two simultaneous «Підтвердити» of one exchange make one transfer — one answers 200, the other is refused; one fx-transfer", async () => {
+  it("IMP-03@poc FR 9: two simultaneous «Підтвердити» of one exchange make one transfer — one answers 200, the other is refused; one fx-transfer", async () => {
     const { space, out, into } = await ac2();
     const [first, second] = await Promise.all([mark(space, out.id, into.id), mark(space, into.id, out.id)]);
     const codes = [first.statusCode, second.statusCode].sort();
@@ -438,8 +438,8 @@ describe("IMP-03@PoC FR 9, FR 13: the user confirms an exchange; it is a transfe
   });
 });
 
-describe("IMP-03@PoC AC13: another space sees and confirms nothing", () => {
-  it("IMP-03@PoC AC13: a user of another space gets none of the exchange's proposals, and confirming its sides answers not found; nothing written", async () => {
+describe("IMP-03@poc AC13: another space sees and confirms nothing", () => {
+  it("IMP-03@poc AC13: a user of another space gets none of the exchange's proposals, and confirming its sides answers not found; nothing written", async () => {
     const { space, out, into } = await ac2();
     const other = await newSpace();
     expect(await proposals(other)).toEqual({ items: [], count: 0, more: false });

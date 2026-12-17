@@ -16,8 +16,8 @@ const rule = (selector: string) =>
   )?.[1] ?? "";
 const pathsOf = (svg: string) => [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1]);
 
-describe("CMP-71@PoC the mark and the name", () => {
-  it("CMP-71@PoC AC1: the mark is never drawn below 16 px, and the space between it and the name is a third of its width or more (DS-02@PoC AC4)", () => {
+describe("CMP-71@poc the mark and the name", () => {
+  it("CMP-71@poc AC1: the mark is never drawn below 16 px, and the space between it and the name is a third of its width or more (DS-02@poc AC4)", () => {
     const { container, rerender } = render(<WillowsumMark size={8} decorative />);
     expect(container.querySelector("svg")!.getAttribute("width")).toBe("16");
     expect(container.querySelector("svg")!.getAttribute("height")).toBe("16");
@@ -29,7 +29,7 @@ describe("CMP-71@PoC the mark and the name", () => {
     expect(space * 3).toBeGreaterThanOrEqual(24);
   });
 
-  it("CMP-71@PoC AC2: the name beside the mark is live text «Willowsum» (not an image) in Inter Tight 600 with −2 % tracking (DS-02@PoC AC5)", () => {
+  it("CMP-71@poc AC2: the name beside the mark is live text «Willowsum» (not an image) in Inter Tight 600 with −2 % tracking (DS-02@poc AC5)", () => {
     const { container } = render(
       <I18nProvider initialLocale="uk">
         <Wordmark markSize={24} />
@@ -47,7 +47,7 @@ describe("CMP-71@PoC the mark and the name", () => {
     expect(tokens).toMatch(/--ws-font-display:\s*"Inter Tight"/);
   });
 
-  it("CMP-71@PoC AC5, DS-02@PoC AC7: the mark in the code is the mark of the brand assets (light mark, favicon) — the same three paths — and no other source file draws its own copy", () => {
+  it("CMP-71@poc AC5, DS-02@poc AC7: the mark in the code is the mark of the brand assets (light mark, favicon) — the same three paths — and no other source file draws its own copy", () => {
     const { container } = render(<WillowsumMark size={24} decorative />);
     const drawn = [...container.querySelectorAll("path")].map((p) => p.getAttribute("d"));
     expect(drawn).toHaveLength(3);
@@ -80,8 +80,8 @@ describe("CMP-71@PoC the mark and the name", () => {
   });
 });
 
-describe("CMP-71@PoC the mark and reduced motion", () => {
-  it("CMP-71@PoC AC4: the mark is never animated — no animation or transition on it anywhere, so with reduced motion the loading screen shows it still", () => {
+describe("CMP-71@poc the mark and reduced motion", () => {
+  it("CMP-71@poc AC4: the mark is never animated — no animation or transition on it anywhere, so with reduced motion the loading screen shows it still", () => {
     const all = ["components.css", "shell.css", "base.css"]
       .map((f) => read("packages/ui/src/styles", f))
       .join("\n");

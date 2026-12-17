@@ -149,8 +149,8 @@ function readStatement({ file, bytes }: RenderedStatement): { rows: Map<number, 
   return { rows, lastRow };
 }
 
-describe("ARC-03@PoC FR 6: a family-scale synthetic dataset of bank statements", () => {
-  it("ARC-03@PoC FR 6: 4 banks — monobank, Revolut, BBVA, Raiffeisen UA — each account with a statement per year", () => {
+describe("ARC-03@poc FR 6: a family-scale synthetic dataset of bank statements", () => {
+  it("ARC-03@poc FR 6: 4 banks — monobank, Revolut, BBVA, Raiffeisen UA — each account with a statement per year", () => {
     expect(new Set(two.truth.accounts.map((a) => a.bank))).toEqual(new Set(["monobank", "revolut", "bbva", "raiffeisen-ua"]));
     for (const a of two.truth.accounts)
       expect(two.truth.files.filter((f) => f.account === a.id).map((f) => f.from)).toEqual(["2024-01-01", "2025-01-01"]);
@@ -165,7 +165,7 @@ describe("ARC-03@PoC FR 6: a family-scale synthetic dataset of bank statements",
     for (const f of three.truth.files) expect(f.rows.length).toBeLessThan(20_000);
   });
 
-  it("ARC-03@PoC FR 6: 2–3 years of transactions, every account active in every month", () => {
+  it("ARC-03@poc FR 6: 2–3 years of transactions, every account active in every month", () => {
     for (const [{ truth }, months] of [
       [two, 24],
       [three, 36],
@@ -184,7 +184,7 @@ describe("ARC-03@PoC FR 6: a family-scale synthetic dataset of bank statements",
     expect(() => generateFamily({ seed: "s", start: "2024-01-01", years: 4 as 3 })).toThrow(/2 or 3/);
   });
 
-  it("ARC-03@PoC FR 6: a credit card within its limit, repaid monthly, and a loan that accrues interest and shrinks", () => {
+  it("ARC-03@poc FR 6: a credit card within its limit, repaid monthly, and a loan that accrues interest and shrinks", () => {
     const { truth } = three;
     const card = truth.accounts.find((a) => a.kind === "credit_card")!;
     const cardTx = truth.transactions.filter((t) => t.account === card.id);
@@ -206,7 +206,7 @@ describe("ARC-03@PoC FR 6: a family-scale synthetic dataset of bank statements",
     expect(interest[interest.length - 1]!.lt(interest[0]!)).toBe(true);
   });
 
-  it("ARC-03@PoC FR 6: transfers between own accounts — two legs, opposite signs, same amount or the exchange rate", () => {
+  it("ARC-03@poc FR 6: transfers between own accounts — two legs, opposite signs, same amount or the exchange rate", () => {
     const { truth } = two;
     const tx = byId(truth);
     const kinds = new Set(truth.transfers.map((t) => t.kind));
@@ -237,7 +237,7 @@ describe("ARC-03@PoC FR 6: a family-scale synthetic dataset of bank statements",
     expect(truth.transactions.filter((t) => t.transferId).every((t) => legs.has(t.id))).toBe(true);
   });
 
-  it("ARC-03@PoC FR 6: several currencies — UAH, EUR and USD accounts, and card payments abroad in EUR with the rate", () => {
+  it("ARC-03@poc FR 6: several currencies — UAH, EUR and USD accounts, and card payments abroad in EUR with the rate", () => {
     const { truth } = two;
     expect(new Set(truth.accounts.map((a) => a.currency))).toEqual(new Set(["UAH", "EUR", "USD"]));
     const abroad = truth.transactions.filter((t) => t.operationCurrency && t.operationCurrency !== t.currency);
@@ -248,7 +248,7 @@ describe("ARC-03@PoC FR 6: a family-scale synthetic dataset of bank statements",
     }
   });
 
-  it("ARC-03@PoC FR 6: every statement row reads back as its ledger transaction (date, amount, sign, currency, balance)", () => {
+  it("ARC-03@poc FR 6: every statement row reads back as its ledger transaction (date, amount, sign, currency, balance)", () => {
     for (const { truth, statements } of [two, three]) {
       const tx = byId(truth);
       const seen = new Set<string>();
@@ -288,7 +288,7 @@ describe("ARC-03@PoC FR 6: a family-scale synthetic dataset of bank statements",
     }
   });
 
-  it("ARC-03@PoC FR 6: every statement lists its transactions in the order the file declares (newest or oldest first)", () => {
+  it("ARC-03@poc FR 6: every statement lists its transactions in the order the file declares (newest or oldest first)", () => {
     for (const { truth, statements } of [two, three]) {
       const tx = byId(truth);
       for (const s of statements) {
@@ -299,7 +299,7 @@ describe("ARC-03@PoC FR 6: a family-scale synthetic dataset of bank statements",
     }
   });
 
-  it("ARC-03@PoC FR 6: file formats — monobank UTF-8 with BOM, Revolut UTF-8, Raiffeisen Windows-1251 with «;», BBVA XLSX", () => {
+  it("ARC-03@poc FR 6: file formats — monobank UTF-8 with BOM, Revolut UTF-8, Raiffeisen Windows-1251 with «;», BBVA XLSX", () => {
     const pick = (path: string) => two.statements.find((s) => s.file.path === path)!;
     const raif = pick("raiffeisen-ua/raif-uah-2024.csv");
     expect(raif.file).toMatchObject({ encoding: "windows-1251", delimiter: ";", headerRow: 5, order: "oldest-first" });
@@ -330,7 +330,7 @@ describe("ARC-03@PoC FR 6: a family-scale synthetic dataset of bank statements",
     expect([...encodeCp1251("ІіЇїЄєҐґ№")]).toEqual([0xb2, 0xb3, 0xaf, 0xbf, 0xaa, 0xba, 0xa5, 0xb4, 0xb9]);
   });
 
-  it("ARC-03@PoC FR 6: deterministic — the same seed gives the same bytes, another seed other data", () => {
+  it("ARC-03@poc FR 6: deterministic — the same seed gives the same bytes, another seed other data", () => {
     const hash = (d: ReturnType<typeof generateFamily>) => {
       const h = createHash("sha256").update(JSON.stringify(d.truth));
       for (const s of d.statements) h.update(s.file.path).update(s.bytes);
@@ -340,7 +340,7 @@ describe("ARC-03@PoC FR 6: a family-scale synthetic dataset of bank statements",
     expect(hash(generateFamily({ seed: "other", start: "2024-01-01", years: 2 }))).not.toBe(hash(two));
   });
 
-  it("ARC-03@PoC FR 6: clearly synthetic — invalid IBAN check digits, «Synthetic» holders, zero card numbers", () => {
+  it("ARC-03@poc FR 6: clearly synthetic — invalid IBAN check digits, «Synthetic» holders, zero card numbers", () => {
     const mod97 = (iban: string) => {
       const digits = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, (ch) => String(ch.charCodeAt(0) - 55));
       let rest = 0;
@@ -361,7 +361,7 @@ describe("ARC-03@PoC FR 6: a family-scale synthetic dataset of bank statements",
     }
   });
 
-  it("ARC-03@PoC FR 6: amounts are decimal strings with 2 places that add up exactly (no floats)", () => {
+  it("ARC-03@poc FR 6: amounts are decimal strings with 2 places that add up exactly (no floats)", () => {
     const { truth } = three;
     const balances = new Map(truth.accounts.map((a) => [a.id, dec(a.openingBalance)]));
     for (const t of truth.transactions) {

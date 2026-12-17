@@ -9,7 +9,7 @@ import { THEMES, colors, type ColorTokenName } from "../tokens/color.ts";
 import { contrastRatio } from "../tokens/contrast.ts";
 
 /**
- * CHT-02@PoC v2 «Витрати проти бюджету» (canvas S-121, boards PlanBudget and PlanBudgetOverspent): cumulative spending
+ * CHT-02@accounts «Витрати проти бюджету» (canvas S-121, boards PlanBudget and PlanBudgetOverspent): cumulative spending
  * of the budget period as steps, the plan, the dotted forecast, the dashed budget line, «Сьогодні», the crossing marker,
  * a legend of three, the tooltip with arrows, the Y scale with 10 % headroom and the text summary. One test per item.
  */
@@ -109,8 +109,8 @@ const tip = () => screen.getByRole("tooltip");
 
 afterEach(cleanup);
 
-describe("CHT-02@PoC v2 functional requirements", () => {
-  it("CHT-02@PoC v2 FR1: the X axis runs over the days of the period from the first to the last, the Y axis is the cumulative amount from 0", () => {
+describe("CHT-02@accounts functional requirements", () => {
+  it("CHT-02@accounts FR1: the X axis runs over the days of the period from the first to the last, the Y axis is the cumulative amount from 0", () => {
     const { container } = chart();
     const svg = svgOf(container);
     expect(svg.dataset.yMin).toBe("0");
@@ -123,7 +123,7 @@ describe("CHT-02@PoC v2 functional requirements", () => {
     expect(days.at(-1)).toBe(day(30));
   });
 
-  it("CHT-02@PoC v2 FR2: «Витрачено» is a solid 2.4 px brand-2 step line with an area at 14 % and a 10 px circle on today, «План» a 4 / 4 chart-reference line with a square on the last day, «Прогноз» a 1 / 5 brand dotted line with a diamond on the last day", () => {
+  it("CHT-02@accounts FR2: «Витрачено» is a solid 2.4 px brand-2 step line with an area at 14 % and a 10 px circle on today, «План» a 4 / 4 chart-reference line with a square on the last day, «Прогноз» a 1 / 5 brand dotted line with a diamond on the last day", () => {
     const { container } = chart();
     const spent = line(container, "spent")!;
     expect(spent.getAttribute("stroke-dasharray")).toBeNull();
@@ -151,7 +151,7 @@ describe("CHT-02@PoC v2 functional requirements", () => {
     near(numbers(marker("forecast").getAttribute("d") ?? "")[0]!, x(29));
   });
 
-  it("CHT-02@PoC v2 FR3: the budget is a 1.5 px chart-reference line dashed 12 / 4 at the budget level with the direct label «Бюджет 3 000 €» on the right", () => {
+  it("CHT-02@accounts FR3: the budget is a 1.5 px chart-reference line dashed 12 / 4 at the budget level with the direct label «Бюджет 3 000 €» on the right", () => {
     const { container } = chart();
     const budget = container.querySelector<SVGLineElement>("[data-budget] line")!;
     expect(budget.getAttribute("stroke-dasharray")).toBe("12 4");
@@ -165,7 +165,7 @@ describe("CHT-02@PoC v2 functional requirements", () => {
     near(Number(label.getAttribute("x")), Number(budget.getAttribute("x2")));
   });
 
-  it("CHT-02@PoC v2 FR3: when the forecast ends just above the budget line the label goes below the line, otherwise it stays above", () => {
+  it("CHT-02@accounts FR3: when the forecast ends just above the budget line the label goes below the line, otherwise it stays above", () => {
     const labelY = (end: string) => {
       const { container } = chart({ days: november({ end }) });
       const label = container.querySelector<SVGTextElement>("[data-budget] text")!;
@@ -176,7 +176,7 @@ describe("CHT-02@PoC v2 functional requirements", () => {
     expect(labelY("2900")).toBeLessThan(0);
   });
 
-  it("CHT-02@PoC v2 FR4: a vertical «Сьогодні» marker separates the actual part from the forecast", () => {
+  it("CHT-02@accounts FR4: a vertical «Сьогодні» marker separates the actual part from the forecast", () => {
     const { container } = chart();
     const today = container.querySelector<SVGGElement>("[data-today]")!;
     expect(flat(today.getAttribute("aria-label"))).toBe("Сьогодні, 3 листопада 2026");
@@ -191,7 +191,7 @@ describe("CHT-02@PoC v2 functional requirements", () => {
     near(numbers(line(container, "forecast")!.getAttribute("d") ?? "")[0]!, x);
   });
 
-  it("CHT-02@PoC v2 FR5: when the forecast exceeds the budget, a 12 px «!» marker with «≈ 19 лист.» stands on the budget line on the day it runs out, in warning-line for «Швидше за план» and ink-muted otherwise", () => {
+  it("CHT-02@accounts FR5: when the forecast exceeds the budget, a 12 px «!» marker with «≈ 19 лист.» stands on the budget line on the day it runs out, in warning-line for «Швидше за план» and ink-muted otherwise", () => {
     const { container, unmount } = chart({ days: crossing(), pace: "faster" });
     const mark = container.querySelector<SVGGElement>("[data-crossing]")!;
     expect(mark.dataset.crossing).toBe(day(19));
@@ -208,7 +208,7 @@ describe("CHT-02@PoC v2 functional requirements", () => {
     expect(tokenOf(calm.querySelector("[data-crossing] circle")!.getAttribute("fill"))).toBe("ink-muted");
   });
 
-  it("CHT-02@PoC v2 FR6: the legend above the chart holds exactly «Витрачено / План / Прогноз», each with its line sample and marker; the budget line is labelled on the chart, not in the legend", () => {
+  it("CHT-02@accounts FR6: the legend above the chart holds exactly «Витрачено / План / Прогноз», each with its line sample and marker; the budget line is labelled on the chart, not in the legend", () => {
     const { container } = chart();
     const legend = container.querySelector<HTMLElement>("[data-legend]")!;
     const items = within(legend).getAllByRole("listitem");
@@ -228,7 +228,7 @@ describe("CHT-02@PoC v2 functional requirements", () => {
     expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("CHT-02@PoC v2 FR7: the tooltip of a day up to today shows the date, spent, plan, the signed difference to the plan and the day's payments; after today the forecast, the plan and the payments; on the day the budget runs out also «Бюджет вичерпано за прогнозом»", () => {
+  it("CHT-02@accounts FR7: the tooltip of a day up to today shows the date, spent, plan, the signed difference to the plan and the day's payments; after today the forecast, the plan and the payments; on the day the budget runs out also «Бюджет вичерпано за прогнозом»", () => {
     const { container } = chart({ days: crossing(), pace: "faster" });
     const hit = (k: number) => container.querySelectorAll<SVGRectElement>("[data-day]")[k]!;
     fireEvent.pointerEnter(hit(1));
@@ -257,7 +257,7 @@ describe("CHT-02@PoC v2 functional requirements", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("CHT-02@PoC v2 FR8: the left and right arrows move to the neighbouring day and show its tooltip; focus starts on today and Esc closes it", () => {
+  it("CHT-02@accounts FR8: the left and right arrows move to the neighbouring day and show its tooltip; focus starts on today and Esc closes it", () => {
     const { container } = chart();
     const svg = svgOf(container);
     act(() => svg.focus());
@@ -272,7 +272,7 @@ describe("CHT-02@PoC v2 functional requirements", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("CHT-02@PoC v2 FR9: the full variant puts the legend beside the title, and the chart fills the height its container gives", () => {
+  it("CHT-02@accounts FR9: the full variant puts the legend beside the title, and the chart fills the height its container gives", () => {
     const rect = HTMLElement.prototype.getBoundingClientRect;
     HTMLElement.prototype.getBoundingClientRect = function () {
       return {
@@ -299,7 +299,7 @@ describe("CHT-02@PoC v2 functional requirements", () => {
     }
   });
 
-  it("CHT-02@PoC v2 FR10: the Y scale runs from 0 to the largest of the forecast at the period end, the actual spending and the budget, plus 10 %", () => {
+  it("CHT-02@accounts FR10: the Y scale runs from 0 to the largest of the forecast at the period end, the actual spending and the budget, plus 10 %", () => {
     const forecastTop = chart().container;
     expect(Number(svgOf(forecastTop).dataset.yMax)).toBeCloseTo(4700 * 1.1, 6);
     cleanup();
@@ -320,7 +320,7 @@ describe("CHT-02@PoC v2 functional requirements", () => {
     expect(flat(ticks[0]?.textContent)).toBe("0");
   });
 
-  it("CHT-02@PoC v2 FR11: the text summary names spent of budget over days, the plan, the end forecast and the exhaustion date; the table has «День», «Витрачено», «План», «Прогноз», «Заплановані платежі»", () => {
+  it("CHT-02@accounts FR11: the text summary names spent of budget over days, the plan, the end forecast and the exhaustion date; the table has «День», «Витрачено», «План», «Прогноз», «Заплановані платежі»", () => {
     const { container } = chart({ days: crossing(), pace: "faster" });
     const summary = container.querySelector("[data-chart-summary]")!;
     expect(flat(summary.textContent)).toBe(
@@ -348,8 +348,8 @@ describe("CHT-02@PoC v2 functional requirements", () => {
   });
 });
 
-describe("CHT-00@PoC v2 FR 6 alternative table", () => {
-  it("CHT-00@PoC v2 FR 6 (NFR-08): with alternativeTable off the chart has no table, keeps its text summary and describes the plot by it", () => {
+describe("CHT-00@accounts FR 6 alternative table", () => {
+  it("CHT-00@accounts FR 6 (NFR-08): with alternativeTable off the chart has no table, keeps its text summary and describes the plot by it", () => {
     const { container } = chart({ days: crossing(), pace: "faster", alternativeTable: false });
     expect(container.querySelector("table")).toBeNull();
     const summary = container.querySelector("[data-chart-summary]")!;
@@ -358,8 +358,8 @@ describe("CHT-00@PoC v2 FR 6 alternative table", () => {
   });
 });
 
-describe("CHT-02@PoC v2 acceptance criteria", () => {
-  it("CHT-02@PoC v2 AC1: November, budget 3 000 €, rent and kindergarten paid, today the 3rd: spent steps up to the 3rd (1 820 €), the plan steps on the 1st and 2nd, the dotted forecast runs from the 3rd to the 30th, «Сьогодні» and «Бюджет 3 000 €»", () => {
+describe("CHT-02@accounts acceptance criteria", () => {
+  it("CHT-02@accounts AC1: November, budget 3 000 €, rent and kindergarten paid, today the 3rd: spent steps up to the 3rd (1 820 €), the plan steps on the 1st and 2nd, the dotted forecast runs from the 3rd to the 30th, «Сьогодні» and «Бюджет 3 000 €»", () => {
     const { container } = chart();
     const x = (k: number) => Number(container.querySelectorAll<SVGRectElement>("[data-day]")[k]?.dataset.x);
     const spent = line(container, "spent")!.getAttribute("d") ?? "";
@@ -375,7 +375,7 @@ describe("CHT-02@PoC v2 acceptance criteria", () => {
     expect(flat(container.querySelector("[data-budget] text")?.textContent)).toBe("Бюджет 3 000 €");
   });
 
-  it("CHT-02@PoC v2 AC2: the forecast crosses the budget on 19 November in «Швидше за план»: a «!» marker in the warning tone with «≈ 19 лист.» on the budget line", () => {
+  it("CHT-02@accounts AC2: the forecast crosses the budget on 19 November in «Швидше за план»: a «!» marker in the warning tone with «≈ 19 лист.» on the budget line", () => {
     const { container } = chart({ days: crossing(), pace: "faster" });
     const mark = container.querySelector<SVGGElement>("[data-crossing]")!;
     expect(mark.dataset.crossing).toBe(day(19));
@@ -386,7 +386,7 @@ describe("CHT-02@PoC v2 acceptance criteria", () => {
     expect(flat(mark.textContent)).toContain("≈ 19 лист.");
   });
 
-  it("CHT-02@PoC v2 AC2: a crossing on the last day keeps its «≈ 30 лист.» label inside the plot, ending at its right edge", () => {
+  it("CHT-02@accounts AC2: a crossing on the last day keeps its «≈ 30 лист.» label inside the plot, ending at its right edge", () => {
     const days = november({ end: "3020" }).map((d, i) => ({
       ...d,
       forecast: i + 1 < 3 ? null : cents(1820 + ((i + 1 - 3) * (3020 - 1820)) / 27),
@@ -400,7 +400,7 @@ describe("CHT-02@PoC v2 acceptance criteria", () => {
     expect(Number(label.getAttribute("x"))).toBeLessThanOrEqual(right + 0.01);
   });
 
-  it("CHT-02@PoC v2 AC2: when the budget label goes below the line, the «≈ 30 лист.» label sits one row lower, clear of «Бюджет 3 000 €»", () => {
+  it("CHT-02@accounts AC2: when the budget label goes below the line, the «≈ 30 лист.» label sits one row lower, clear of «Бюджет 3 000 €»", () => {
     const days = november({ end: "3020" }).map((d, i) => ({
       ...d,
       forecast: i + 1 < 3 ? null : cents(1820 + ((i + 1 - 3) * (3020 - 1820)) / 27),
@@ -414,12 +414,12 @@ describe("CHT-02@PoC v2 acceptance criteria", () => {
     ).toBeGreaterThanOrEqual(16);
   });
 
-  it("CHT-02@PoC v2 AC3: a forecast of 2 700 € at the period end with a budget of 3 000 € has no crossing marker", () => {
+  it("CHT-02@accounts AC3: a forecast of 2 700 € at the period end with a budget of 3 000 € has no crossing marker", () => {
     const { container } = chart({ days: november({ end: "2700" }), pace: "faster" });
     expect(container.querySelector("[data-crossing]")).toBeNull();
   });
 
-  it("CHT-02@PoC v2 AC4: in any state with data the legend is exactly «Витрачено», «План», «Прогноз» in this order with line and marker samples, and without the budget line", () => {
+  it("CHT-02@accounts AC4: in any state with data the legend is exactly «Витрачено», «План», «Прогноз» in this order with line and marker samples, and without the budget line", () => {
     for (const props of [
       {},
       { days: crossing(), pace: "faster" as const },
@@ -442,7 +442,7 @@ describe("CHT-02@PoC v2 acceptance criteria", () => {
     }
   });
 
-  it("CHT-02@PoC v2 AC5: in greyscale the series differ by a solid, a dashed and a dotted line and by a circle, a square and a diamond", () => {
+  it("CHT-02@accounts AC5: in greyscale the series differ by a solid, a dashed and a dotted line and by a circle, a square and a diamond", () => {
     const { container } = chart();
     const dashes = ["spent", "plan", "forecast"].map(
       (id) => line(container, id)!.getAttribute("stroke-dasharray") ?? "solid",
@@ -455,7 +455,7 @@ describe("CHT-02@PoC v2 acceptance criteria", () => {
     expect(shapes).toEqual(["circle", "square", "diamond"]);
   });
 
-  it("CHT-02@PoC v2 AC6: spending of 1 200 €, 300 € and 320 € draws day steps at 1 200 €, 1 500 € and 1 820 €, not sloped segments", () => {
+  it("CHT-02@accounts AC6: spending of 1 200 €, 300 € and 320 € draws day steps at 1 200 €, 1 500 € and 1 820 €, not sloped segments", () => {
     const { container } = chart();
     const d = line(container, "spent")!.getAttribute("d") ?? "";
     expect(d).toMatch(/^M[\d.]+ [\d.]+(V[\d.]+|H[\d.]+)+$/);
@@ -467,7 +467,7 @@ describe("CHT-02@PoC v2 acceptance criteria", () => {
     near(levels[2]!, yOf(container, 1820));
   });
 
-  it("CHT-02@PoC v2 AC7: with a budget of 3 000 € the plan is dashed 4 / 4 and the budget line 12 / 4, both in chart-reference; there is no solid budget line", () => {
+  it("CHT-02@accounts AC7: with a budget of 3 000 € the plan is dashed 4 / 4 and the budget line 12 / 4, both in chart-reference; there is no solid budget line", () => {
     const { container } = chart();
     const plan = line(container, "plan")!;
     const budgetLines = [...container.querySelectorAll<SVGLineElement>("[data-budget] line")];
@@ -487,8 +487,8 @@ describe("CHT-02@PoC v2 acceptance criteria", () => {
   });
 });
 
-describe("CHT-02@PoC v2 edge cases", () => {
-  it("CHT-02@PoC v2 EC1: mandatory payments at the start of the period give the plan a step, not an even slope", () => {
+describe("CHT-02@accounts edge cases", () => {
+  it("CHT-02@accounts EC1: mandatory payments at the start of the period give the plan a step, not an even slope", () => {
     const { container } = chart();
     const d = line(container, "plan")!.getAttribute("d") ?? "";
     const rises = [...d.matchAll(/V([\d.]+)/g)].map((m) => Number(m[1]));
@@ -501,7 +501,7 @@ describe("CHT-02@PoC v2 edge cases", () => {
     expect(second).toBeGreaterThan(regular * 5);
   });
 
-  it("CHT-02@PoC v2 EC2: on overspending the spent line is above the budget line and there is no crossing marker on a future date", () => {
+  it("CHT-02@accounts EC2: on overspending the spent line is above the budget line and there is no crossing marker on a future date", () => {
     const spent = ["1800", "2600", "3300"];
     const { container } = chart({
       days: november({ spent, end: "5200" }),
@@ -514,14 +514,14 @@ describe("CHT-02@PoC v2 edge cases", () => {
     expect(container.querySelector("[data-crossing]")).toBeNull();
   });
 
-  it("CHT-02@PoC v2 EC3: a weekly period of 7 days labels every day on the X axis", () => {
+  it("CHT-02@accounts EC3: a weekly period of 7 days labels every day on the X axis", () => {
     const week = november({ days: 7, today: 3, end: "2600" });
     const { container } = chart({ days: week });
     const labels = [...container.querySelectorAll("[data-axis='x'] text")].map((t) => flat(t.textContent));
     expect(labels).toEqual(["1 лист.", "2 лист.", "3 лист.", "4 лист.", "5 лист.", "6 лист.", "7 лист."]);
   });
 
-  it("CHT-02@PoC v2 EC3: a month labels every few days and the last day, with no label crowding the last one", () => {
+  it("CHT-02@accounts EC3: a month labels every few days and the last day, with no label crowding the last one", () => {
     const { container } = chart();
     const xs = [...container.querySelectorAll("[data-axis='x'] text")].map((t) =>
       Number(t.getAttribute("x")),
@@ -532,8 +532,8 @@ describe("CHT-02@PoC v2 edge cases", () => {
   });
 });
 
-describe("CHT-02@PoC v2 states, accessibility and languages", () => {
-  it("CHT-02@PoC v2 FR6: with little data (no spending yet) only the plan and the budget line are drawn with «Прогноз з'явиться після перших витрат», and the inactive series say «немає даних» in the legend", () => {
+describe("CHT-02@accounts states, accessibility and languages", () => {
+  it("CHT-02@accounts FR6: with little data (no spending yet) only the plan and the budget line are drawn with «Прогноз з'явиться після перших витрат», and the inactive series say «немає даних» in the legend", () => {
     const days = november({ end: null }).map((d) => ({ ...d, spent: null }));
     const { container } = chart({ days });
     expect(line(container, "plan")).not.toBeNull();
@@ -549,7 +549,7 @@ describe("CHT-02@PoC v2 states, accessibility and languages", () => {
     ]);
   });
 
-  it("CHT-02@PoC v2 FR6: without a forecast the spent line and the plan are drawn and «Прогноз» is marked «немає даних»", () => {
+  it("CHT-02@accounts FR6: without a forecast the spent line and the plan are drawn and «Прогноз» is marked «немає даних»", () => {
     const { container } = chart({ days: november({ end: null }) });
     expect(line(container, "spent")).not.toBeNull();
     expect(series(container, "forecast")).toBeNull();
@@ -557,14 +557,14 @@ describe("CHT-02@PoC v2 states, accessibility and languages", () => {
     expect(flat(items[2]?.textContent)).toBe("Прогноз · немає даних");
   });
 
-  it("CHT-02@PoC v2 FR1: one day of spending (today is the first day) is a single circle without a line", () => {
+  it("CHT-02@accounts FR1: one day of spending (today is the first day) is a single circle without a line", () => {
     const { container } = chart({ today: day(1), days: november({ today: 1, spent: ["1200"] }) });
     const spent = series(container, "spent")!;
     expect(spent.querySelector("[data-marker='circle']")).not.toBeNull();
     expect(svgOf(container)).toBeTruthy();
   });
 
-  it("CHT-02@PoC v2 FR10: all values zero — the scale still runs from 0 and nothing is drawn below the axis", () => {
+  it("CHT-02@accounts FR10: all values zero — the scale still runs from 0 and nothing is drawn below the axis", () => {
     const days = november({ end: null, budget: 0 }).map((d) => ({
       ...d,
       plan: "0",
@@ -578,7 +578,7 @@ describe("CHT-02@PoC v2 states, accessibility and languages", () => {
     expect(flat(container.querySelector("[data-budget] text")?.textContent)).toBe("Бюджет 0 €");
   });
 
-  it("CHT-02@PoC v2 «Стани інтерфейсу»: loading is a skeleton of the same height, an error has «Спробувати ще раз», no days is the empty state and a value that is no decimal is the error state", () => {
+  it("CHT-02@accounts «Стани інтерфейсу»: loading is a skeleton of the same height, an error has «Спробувати ще раз», no days is the empty state and a value that is no decimal is the error state", () => {
     const loading = chart({ loading: true, height: 280 }).container;
     const skeleton = loading.querySelector<HTMLElement>(".ws-skeleton")!;
     expect(skeleton.style.height || skeleton.style.blockSize).toBe("280px");
@@ -601,7 +601,7 @@ describe("CHT-02@PoC v2 states, accessibility and languages", () => {
     expect(screen.getByRole("alert")).toBeTruthy();
   });
 
-  it("CHT-02@PoC v2 FR8: the plot has its accessible name, takes the focus and shows the focus ring class", () => {
+  it("CHT-02@accounts FR8: the plot has its accessible name, takes the focus and shows the focus ring class", () => {
     const { container } = chart();
     const plot = screen.getByRole("group", { name: "Витрати проти бюджету" });
     expect(plot).toBe(svgOf(container));
@@ -609,7 +609,7 @@ describe("CHT-02@PoC v2 states, accessibility and languages", () => {
     expect(plot.classList.contains("ws-chart-svg")).toBe(true);
   });
 
-  it("CHT-02@PoC v2 FR5: the marker colours hold 3 : 1 against the card in both themes and «!» holds on its marker, the date label is readable text", () => {
+  it("CHT-02@accounts FR5: the marker colours hold 3 : 1 against the card in both themes and «!» holds on its marker, the date label is readable text", () => {
     for (const theme of THEMES) {
       for (const tone of ["warning-line", "ink-muted", "brand", "brand-2"] as const)
         expect(
@@ -629,7 +629,7 @@ describe("CHT-02@PoC v2 states, accessibility and languages", () => {
     }
   });
 
-  it("CHT-02@PoC v2 FR11: the chart speaks English with the same structure", () => {
+  it("CHT-02@accounts FR11: the chart speaks English with the same structure", () => {
     const { container } = chart({ days: crossing(), pace: "faster" }, "en");
     const items = within(container.querySelector<HTMLElement>("[data-legend]")!).getAllByRole("listitem");
     expect(items.map((i) => flat(i.textContent))).toEqual(["Spent", "Plan", "Forecast"]);

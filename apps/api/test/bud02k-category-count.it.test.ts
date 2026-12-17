@@ -25,7 +25,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * BUD-02@PoC FR 23, AC 19 (the same dialog as BUD-01 «Налаштування → Категорії»): the count «N транзакцій» of the dialog «Видалити категорію…», through
+ * BUD-02@poc FR 23, AC 19 (the same dialog as BUD-01 «Налаштування → Категорії»): the count «N транзакцій» of the dialog «Видалити категорію…», through
  * the real API on a real PostgreSQL. Module categories asks the modules that keep transactions' categories through
  * their public port (`CategoryUsage.transactions`): categorization (the transaction's own category) and transactions
  * (split parts) — no SQL across modules. Every name and amount is synthetic; the clock is fixed.
@@ -218,8 +218,8 @@ async function split(space: Space, accountId: string, a: string, b: string): Pro
   return t;
 }
 
-describe("BUD-02@PoC FR 23: «Видалити категорію…» shows the count of the category's transactions", () => {
-  it("BUD-02@PoC AC19: «Кава» with 12 transactions — the count is 12 and the category cannot be deleted", async () => {
+describe("BUD-02@poc FR 23: «Видалити категорію…» shows the count of the category's transactions", () => {
+  it("BUD-02@poc AC19: «Кава» with 12 transactions — the count is 12 and the category cannot be deleted", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const coffee = await addCategory(space, "Кава");
@@ -233,7 +233,7 @@ describe("BUD-02@PoC FR 23: «Видалити категорію…» shows the
     expect((await category(space, "Кава")).deletable).toBe(false);
   });
 
-  it("BUD-02@PoC FR 23, BUD-01@PoC FR 13 (server part): the dialog's reason is exact — «12 транзакцій» and nothing else; a refused delete names the same reason with the same count", async () => {
+  it("BUD-02@poc FR 23, BUD-01@poc FR 13 (server part): the dialog's reason is exact — «12 транзакцій» and nothing else; a refused delete names the same reason with the same count", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const coffee = await addCategory(space, "Кава");
@@ -252,7 +252,7 @@ describe("BUD-02@PoC FR 23: «Видалити категорію…» shows the
     expect(refused.json()).toMatchObject({ code: "CATEGORY_NOT_EMPTY", categoryUsage: reason });
   });
 
-  it("BUD-02@PoC FR 23: a split transaction counts once, by its parts, however many parts have the category; a deleted transaction does not count; an empty category is 0", async () => {
+  it("BUD-02@poc FR 23: a split transaction counts once, by its parts, however many parts have the category; a deleted transaction does not count; an empty category is 0", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const coffee = await addCategory(space, "Кава");
@@ -281,7 +281,7 @@ describe("BUD-02@PoC FR 23: «Видалити категорію…» shows the
     expect((await usage(space, coffee.id)).json()).toMatchObject({ transactions: 3 });
   });
 
-  it("BUD-02@PoC FR 23: more transactions than one page of the count (1 000) are all counted", async () => {
+  it("BUD-02@poc FR 23: more transactions than one page of the count (1 000) are all counted", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const coffee = await addCategory(space, "Кава");
@@ -301,8 +301,8 @@ describe("BUD-02@PoC FR 23: «Видалити категорію…» shows the
   });
 });
 
-describe("BUD-02@PoC FR 23 «Права доступу»: the count of a category", () => {
-  it("BUD-02@PoC FR 23: another space's category, an unknown id, a scoped member and the flag off — not found; the count says nothing of another space", async () => {
+describe("BUD-02@poc FR 23 «Права доступу»: the count of a category", () => {
+  it("BUD-02@poc FR 23: another space's category, an unknown id, a scoped member and the flag off — not found; the count says nothing of another space", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const account = await createAccount(a);
@@ -322,7 +322,7 @@ describe("BUD-02@PoC FR 23 «Права доступу»: the count of a categor
     expect((await usage(a, secret.id)).json()).toMatchObject({ transactions: 1 });
   });
 
-  it("BUD-02@PoC FR 23: a category merged away is out of use — not found", async () => {
+  it("BUD-02@poc FR 23: a category merged away is out of use — not found", async () => {
     const space = await newSpace();
     const snacks = await addCategory(space, "Синтетичні снеки");
     const sweets = await addCategory(space, "Синтетичні солодощі");

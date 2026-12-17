@@ -9,7 +9,7 @@ import {
   type TurnstileRenderOptions,
 } from "./turnstile.ts";
 
-/** ACC-01@PoC FR 12: the CAPTCHA behind an adapter — Cloudflare Turnstile with a site key, else the synthetic widget. */
+/** ACC-01@poc FR 12: the CAPTCHA behind an adapter — Cloudflare Turnstile with a site key, else the synthetic widget. */
 const SITE_KEY = ["0x4", "test", "site", "key"].join("-"); // a public identifier, built at run time
 
 afterEach(() => {

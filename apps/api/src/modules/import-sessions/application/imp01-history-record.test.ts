@@ -5,8 +5,8 @@ const review = (flags: string[], controls: string[]) => ({
   checks: { flags: flags.map((code) => ({ code })), controls: controls.map((status) => ({ status })) },
 });
 
-describe("IMP-01@PoC FR 9: the balance reconciliation state of a file in its record", () => {
-  it("IMP-01@PoC FR 9: figures that agree, figures the file does not print, and a mismatch with each balance choice (IMP-17@PoC FR 5, FR 6)", () => {
+describe("IMP-01@poc FR 9: the balance reconciliation state of a file in its record", () => {
+  it("IMP-01@poc FR 9: figures that agree, figures the file does not print, and a mismatch with each balance choice (IMP-17@poc FR 5, FR 6)", () => {
     expect(reconciliationOf(review([], ["verified", "not-checked"]), null)).toBe("agrees");
     expect(reconciliationOf(review([], ["not-checked"]), null)).toBe("not-checked");
     expect(reconciliationOf(undefined, null)).toBe("not-checked");
