@@ -135,6 +135,14 @@ export async function splitWallet(
     favourite: false,
     mergedInto: null,
   });
+  // The wallet's money stays where the user put it: insertAccount writes the defaults (shown, in net worth), so an
+  // account hidden or out of net worth would add the wallet to «Гроші разом» and net worth by the split alone.
+  if (account.hidden || !account.inNetWorth)
+    await tx.setDisplay(householdId, newId, {
+      favourite: false,
+      hidden: account.hidden,
+      inNetWorth: account.inNetWorth,
+    });
   await tx.moveSubaccount(householdId, wallet.id, newId, 0);
   for (const owner of owners) await tx.insertOwner(householdId, newId, owner);
   const move: StoredWalletMove = {

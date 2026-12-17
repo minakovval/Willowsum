@@ -545,3 +545,164 @@ describe("IMP-02@main-flows FR 2: who may move a wallet", () => {
     }
   });
 });
+
+/** A merge of the account whose hand-off has not finished (a dead job keeps it pending; the worker never takes it). */
+async function pendingMerge(space: Space, accountId: string) {
+  await db.owner.query(
+    `INSERT INTO accounts.jobs (household_id, name, dedupe_key, payload, state)
+     VALUES ($1, 'accounts.hand-off', $2, $3, 'dead')`,
+    [
+      space.householdId,
+      randomUUID(),
+      JSON.stringify({ kind: "merged", accountId, mergedAccountId: randomUUID() }),
+    ],
+  );
+}
+
+const owners = async (space: Space, accountId: string) =>
+  (
+    await db.owner.query<{ o: string }>(
+      `SELECT owner_account_id::text || '|' || share::text AS o FROM accounts.account_owners
+        WHERE household_id = $1 AND account_id = $2 ORDER BY 1`,
+      [space.householdId, accountId],
+    )
+  ).rows.map((r) => r.o);
+
+describe("IMP-02@main-flows FR 2: security properties", () => {
+  it("IMP-02@main-flows FR 2: wallet_moves is under the household row policy, forced", async () => {
+    const { rows } = await db.owner.query<{ rls: boolean; forced: boolean; policies: number }>(
+      `SELECT c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
+              (SELECT count(*)::int FROM pg_policies p WHERE p.schemaname = 'accounts' AND p.tablename = 'wallet_moves') AS policies
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'accounts' AND c.relname = 'wallet_moves'`,
+    );
+    expect(rows[0]).toEqual({ rls: true, forced: true, policies: 1 });
+  });
+
+  it("IMP-02@main-flows FR 2: a non-current account is not joined, and nothing joins a non-current one", async () => {
+    const space = await newSpace();
+    const id = await wise(space, false);
+    const other = await plnAccount(space, "Кредитка PLN");
+    await db.owner.query(
+      `UPDATE accounts.accounts SET kind = 'savings' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, other],
+    );
+    const res = await join(space, id, other);
+    expect([res.statusCode, res.json().errors?.[0]?.issue]).toEqual([400, "not_current"]);
+    const back = await join(space, other, id);
+    expect([back.statusCode, back.json().errors?.[0]?.issue]).toEqual([400, "not_current"]);
+    expect(await wallets(space, id)).toHaveLength(1);
+    expect(await wallets(space, other)).toHaveLength(1);
+  });
+
+  it("IMP-02@main-flows FR 2: the undo is refused when the old account was closed, nothing is written", async () => {
+    const space = await newSpace();
+    const id = await wise(space);
+    const res = await split(space, id, "PLN");
+    await runWorker(space.householdId);
+    await db.owner.query(
+      `UPDATE accounts.accounts SET status = 'closed', closed_on = '2026-11-20' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, id],
+    );
+    const refused = await undo(space, res.json().moveId);
+    expect([refused.statusCode, refused.json().code]).toEqual([409, "ACCOUNT_WALLET_MOVE_NOT_UNDOABLE"]);
+    expect(await wallets(space, id)).toHaveLength(1);
+    expect(await accountStatus(space, res.json().account.id)).toBe("active");
+  });
+
+  it("IMP-02@main-flows FR 2: the undo is refused when the new account was closed, nothing is written", async () => {
+    const space = await newSpace();
+    const id = await wise(space);
+    const res = await split(space, id, "PLN");
+    await runWorker(space.householdId);
+    await db.owner.query(
+      `UPDATE accounts.accounts SET status = 'closed', closed_on = '2026-11-20' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, res.json().account.id],
+    );
+    const refused = await undo(space, res.json().moveId);
+    expect([refused.statusCode, refused.json().code]).toEqual([409, "ACCOUNT_WALLET_MOVE_NOT_UNDOABLE"]);
+    expect(await wallets(space, id)).toHaveLength(1);
+  });
+
+  it("IMP-02@main-flows FR 2: the undo is refused when the old account has the currency again, nothing is written", async () => {
+    const space = await newSpace();
+    const id = await wise(space);
+    const res = await split(space, id, "PLN");
+    await runWorker(space.householdId);
+    const added = await call(space, "POST", `/v1/accounts/${id}/wallets`, {
+      balance: { amount: "1.00", currency: "PLN" },
+      balanceDate: "2026-11-01",
+    });
+    expect(added.statusCode, added.body).toBe(200);
+    await runWorker(space.householdId);
+    const refused = await undo(space, res.json().moveId);
+    expect([refused.statusCode, refused.json().code]).toEqual([409, "ACCOUNT_WALLET_MOVE_NOT_UNDOABLE"]);
+    expect(await wallets(space, res.json().account.id)).toHaveLength(1);
+  });
+
+  it("IMP-02@main-flows FR 2: split, join and undo wait for an unfinished merge of either account", async () => {
+    const space = await newSpace();
+    const id = await wise(space);
+    const res = await split(space, id, "PLN");
+    expect(res.statusCode, res.body).toBe(200);
+    await runWorker(space.householdId);
+    const made = res.json().account.id as string;
+    const usd = await plnAccount(space, "Готівка USD", "5.00", "USD");
+    const other = await wise(space);
+    await pendingMerge(space, made);
+    await pendingMerge(space, usd);
+    await pendingMerge(space, other);
+    expect((await undo(space, res.json().moveId)).json().code).toBe("ACCOUNT_POSTINGS_PENDING");
+    expect((await join(space, id, usd)).json().code).toBe("ACCOUNT_POSTINGS_PENDING");
+    expect((await split(space, other, "PLN")).json().code).toBe("ACCOUNT_POSTINGS_PENDING");
+    expect(await wallets(space, made)).toHaveLength(1);
+    expect(await wallets(space, other)).toHaveLength(2);
+  });
+
+  it("IMP-02@main-flows FR 2: the new account has the owners and shares of the old one", async () => {
+    const space = await newSpace();
+    const id = await wise(space);
+    const res = await split(space, id, "PLN");
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await owners(space, res.json().account.id)).toEqual(await owners(space, id));
+    expect(await owners(space, id)).toHaveLength(1);
+  });
+
+  it("IMP-02@main-flows FR 2: a scoped member is refused even with a role that writes (scope check, not only the role)", async () => {
+    const space = await newSpace();
+    const id = await wise(space);
+    const res = await split(space, id, "PLN", { role: "owner", scoped: true });
+    expect(res.statusCode).toBe(403);
+    expect(await wallets(space, id)).toHaveLength(2);
+  });
+  it("IMP-02@main-flows FR 2: nothing joins a closed account, nothing is written", async () => {
+    const space = await newSpace();
+    const id = await wise(space, false);
+    const other = await plnAccount(space, "Готівка PLN");
+    await db.owner.query(
+      `UPDATE accounts.accounts SET status = 'closed', closed_on = '2026-11-01' WHERE household_id = $1 AND id = $2`,
+      [space.householdId, id],
+    );
+    expect((await join(space, id, other)).json().code).toBe("ACCOUNT_CLOSED");
+    expect(await wallets(space, other)).toHaveLength(1);
+    expect(await accountStatus(space, other)).toBe("active");
+  });
+});
+
+describe("IMP-02@main-flows FR 2: the split keeps the account's money flags", () => {
+  it("IMP-02@main-flows FR 2: a wallet split from an account out of net worth and hidden stays out of net worth and hidden", async () => {
+    const space = await newSpace();
+    const id = await wise(space);
+    await db.owner.query(
+      `UPDATE accounts.accounts SET hidden = true, in_net_worth = false WHERE household_id = $1 AND id = $2`,
+      [space.householdId, id],
+    );
+    const res = await split(space, id, "PLN");
+    expect(res.statusCode, res.body).toBe(200);
+    const { rows } = await db.owner.query<{ hidden: boolean; in_net_worth: boolean }>(
+      `SELECT hidden, in_net_worth FROM accounts.accounts WHERE household_id = $1 AND id = $2`,
+      [space.householdId, res.json().account.id],
+    );
+    expect(rows[0]).toEqual({ hidden: true, in_net_worth: false });
+  });
+});
