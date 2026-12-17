@@ -1165,3 +1165,38 @@
   border: 0;
   font-size: var(--ws-font-sm, 0.875rem);
 }
+
+/* IMP-02@main-flows FR 2: split, join and undo of a wallet, under the table of the step «Рахунки». */
+.imp-wallets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  margin-block: var(--ws-space-4);
+}
+.imp-wallets-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ws-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.imp-wallets-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-3);
+  overflow-wrap: anywhere;
+}
+.imp-wallets-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-2);
+}
+.imp-subtitle {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
