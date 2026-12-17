@@ -126,7 +126,7 @@ write a brief).
   that cannot run, anything about security. While a question waits, keep the other branches moving.
 - Anything the owner must do in a web console → a browser task (`browser-task`), never a request for keys in chat.
 - **PoC requirements freeze**: [lead communication](references/lead-communication.md), «PoC requirements freeze» (read
-  when the owner asks for a new PoC feature).
+  when the owner asks for a new PoC feature). Requirement clean-up PRs: at most one a day.
 - An owner decision is recorded in the PR that implements it: its own new file
   `docs/decisions/log/YYYY-MM-DD-<short-slug>.md` and the body line `Рішення власника (YYYY-MM-DD): схвалено …`. When
   the owner answers «все як радиш» (or similar), the entry quotes the questions with their options verbatim. The line
