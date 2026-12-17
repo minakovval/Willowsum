@@ -4,7 +4,7 @@ import { eraseHouseholdImports } from "./adapters/db/erasure.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
-import type { CategoryUsage, ImportedCategoryRemoval } from "../categories/index.ts";
+import type { CategoryUsage, FileCategoryCreation, ImportedCategoryRemoval } from "../categories/index.ts";
 import type { FileStorage } from "../file-storage/index.ts";
 import type { AccountDirectory, FileAccountCreation, ImportedAccountRollback } from "../accounts/index.ts";
 import type { SpaceKeys } from "../household/index.ts";
@@ -225,6 +225,19 @@ export function createImportSessionsWorkerQueue(
   restore?: {
     readonly keys: Pick<SpaceKeys, "openBytes">;
     readonly transactions: Pick<ImportedTransactions, "restore" | "rolledBackAmong">;
+    /** #1802: module accounts' wallets of an account, to make again a wallet the cancelled batch added. */
+    readonly accounts?: {
+      walletCurrencies(householdId: string, accountId: string): Promise<readonly string[] | null>;
+      /** #1814: takes back a wallet the restore made when its write then failed. */
+      removeImportedWallet?(
+        householdId: string,
+        actorAccountId: string,
+        accountId: string,
+        currency: string,
+      ): Promise<unknown>;
+    };
+    /** #1724: module categories' `match`, to check the categories the file's labels name before the rows get them. */
+    readonly categories?: Pick<FileCategoryCreation, "match">;
     readonly now: () => number;
     readonly newId: () => string;
   },
@@ -251,6 +264,24 @@ export function createImportSessionsWorkerQueue(
             rolledBackAmong: (ids: readonly string[]) =>
               restore.transactions.rolledBackAmong(householdId, ids),
             plan: (deps, request) => planImport(deps, householdId, request),
+            ...(restore.accounts
+              ? {
+                  walletCurrencies: (accountId: string) =>
+                    restore.accounts!.walletCurrencies(householdId, accountId),
+                  ...(restore.accounts.removeImportedWallet
+                    ? {
+                        removeWallet: (actorId: string, accountId: string, currency: string) =>
+                          restore.accounts!.removeImportedWallet!(householdId, actorId, accountId, currency),
+                      }
+                    : {}),
+                }
+              : {}),
+            ...(restore.categories
+              ? {
+                  matchCategories: (labels: readonly string[], ids: readonly string[]) =>
+                    restore.categories!.match(householdId, labels, ids),
+                }
+              : {}),
             restore: (input, plan) => restore.transactions.restore(householdId, input, plan),
           }),
           deps: { newId: restore.newId, now: () => new Date(restore.now()) },
@@ -295,7 +326,10 @@ export function createImportSessionsApplyRecovery(options: {
    */
   readonly cleanup?: {
     readonly accounts: Pick<FileAccountCreation, "setOpeningBalance"> &
-      Pick<ImportedAccountRollback, "restoreOpeningBalance" | "removeImportedAccount" | "openingBalanceOf">;
+      Pick<
+        ImportedAccountRollback,
+        "restoreOpeningBalance" | "removeImportedAccount" | "removeImportedWallet" | "openingBalanceOf"
+      >;
     readonly categories: Pick<ImportedCategoryRemoval, "remove">;
   };
   readonly audit: Pick<AuditLog, "record">;

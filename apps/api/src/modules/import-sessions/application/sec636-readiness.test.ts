@@ -9,7 +9,7 @@ import {
   type FileReview,
 } from "./review.ts";
 
-/** Security review of PR #636 (IMP-05@PoC part 2): money integrity of the readiness check. Synthetic values only. */
+/** Security review of PR #636 (IMP-05@poc part 2): money integrity of the readiness check. Synthetic values only. */
 const FILE = "00000000-0000-4000-8000-000000000001";
 const OTHER = "00000000-0000-4000-8000-000000000002";
 const AT = new Date("2026-11-20T10:00:00Z");
@@ -100,7 +100,7 @@ const question = (row: number, cell: string, comma: string, dot: string) =>
     ],
   }) as const;
 
-describe("SEC-636 IMP-05@PoC FR 7, AC7: «застосувати до файлу» never brings in a reading the currency refuses", () => {
+describe("SEC-636 IMP-05@poc FR 7, AC7: «застосувати до файлу» never brings in a reading the currency refuses", () => {
   // The statement names no currency (both readings were kept at the parse); the account is EUR. Row 1 is «1.234»,
   // row 3 is «12,345»: the comma as the decimal separator reads row 1 as 1234 and row 3 as 12.345.
   const mixed = checks({
@@ -126,7 +126,7 @@ describe("SEC-636 IMP-05@PoC FR 7, AC7: «застосувати до файлу
   });
 });
 
-describe("SEC-636 IMP-05@PoC FR 2, FR 4, FR 11: a decision settles only its own file and its own kind", () => {
+describe("SEC-636 IMP-05@poc FR 2, FR 4, FR 11: a decision settles only its own file and its own kind", () => {
   const mismatch = (): StatementChecks =>
     checks({
       account: { status: "mismatch", reasons: [{ kind: "iban", file: "…4821", account: "…1190" }] },
@@ -189,7 +189,7 @@ describe("SEC-636 IMP-05@PoC FR 2, FR 4, FR 11: a decision settles only its own 
   });
 });
 
-describe("SEC-636 IMP-05@PoC FR 6, FR 7, FR 10, FR 11: survivors of the mutation run", () => {
+describe("SEC-636 IMP-05@poc FR 6, FR 7, FR 10, FR 11: survivors of the mutation run", () => {
   const cardSign = { code: "card-sign", severity: "review", positive: 2, negative: 0 } as const;
   const unconfirmed = (): StatementChecks["signs"] => ({
     rows: [1, 2, 3].map((row) => ({ row, basis: "card" as const, confidence: 0.5, confirmed: false })),

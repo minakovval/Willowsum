@@ -154,7 +154,12 @@ export interface ApplyServices {
   readonly cleanup?: {
     readonly accounts: Pick<
       ImportedAccountRollback,
-      "restoreOpeningBalance" | "removeImportedAccount" | "openingBalanceOf"
+      | "restoreOpeningBalance"
+      | "removeImportedAccount"
+      | "removeImportedWallet"
+      | "openingBalanceOf"
+      | "walletCurrencies"
+      | "walletsKept"
     >;
     readonly categories: Pick<ImportedCategoryRemoval, "remove" | "plan">;
   };
@@ -280,12 +285,13 @@ export interface HistoryLabelsService {
 
 /**
  * IMP-08@main-flows FR 8 (owner, 2026-12-12; lead, 2026-12-12): making an account within an import needs the member's
- * import permission and the space's `accounts.manual` (the release flag and the plan feature, as the accounts routes
- * check them). `require` resolves when allowed and rejects with the route's problem (403 / 402) when not. Omitted: a
+ * import permission, the permission `accounts.create` (owner, 2026-12-17: the import permission alone is not enough) and
+ * the space's `accounts.manual` (the release flag and the plan feature, as the accounts routes check them). `require`
+ * resolves when allowed and rejects with the route's problem (403 / 402) when not; the member is checked first. Omitted: a
  * «Створити рахунок» decision answers 500 — never allowed by default.
  */
 export interface AccountCreationGate {
-  require(householdId: string): Promise<void>;
+  require(householdId: string, member: { readonly role: string; readonly scoped: boolean }): Promise<void>;
 }
 
 /**

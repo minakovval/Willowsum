@@ -23,7 +23,7 @@ import { createWorker } from "../src/platform/queue/index.ts";
 import { workerQueues } from "../src/wiring.ts";
 
 /**
- * Security review of #224 (FIN-12@PoC a): the guards of closing, reopening, «Оновити залишок» and deleting its
+ * Security review of #224 (FIN-12@poc a): the guards of closing, reopening, «Оновити залишок» and deleting its
  * adjustment — permission and scope on every new route, the feature flag, the closed-account guard on every write,
  * the direction of a debt's transfer, retries and concurrent requests, and the audit of a transfer when a later step
  * fails. Synthetic names and amounts only.
@@ -170,7 +170,7 @@ function routes(accountId: string, adjustmentId: string) {
 }
 
 describe("sec224: access to the new routes", () => {
-  it("FIN-12@PoC AC6, AC17: a viewer, an advisor and every scoped member are refused on all five routes; nothing is read or written", async () => {
+  it("FIN-12@poc AC6, AC17: a viewer, an advisor and every scoped member are refused on all five routes; nothing is read or written", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Поточний", balance: eur("431.00") });
     const made = await call(space, "POST", `/v1/accounts/${acc.id}/balance`, { balance: eur("430.00") });
@@ -203,7 +203,7 @@ describe("sec224: access to the new routes", () => {
     expect((await view(space, acc.id)).adjustments).toHaveLength(1);
   });
 
-  it("FIN-12@PoC FR 7, FR 9, FR 14: with `accounts.manual` off every new route is refused and nothing is written", async () => {
+  it("FIN-12@poc FR 7, FR 9, FR 14: with `accounts.manual` off every new route is refused and nothing is written", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Поточний", balance: eur("431.00") });
     const made = await call(space, "POST", `/v1/accounts/${acc.id}/balance`, { balance: eur("430.00") });
@@ -216,7 +216,7 @@ describe("sec224: access to the new routes", () => {
     expect(await eventTypes(space.householdId)).toEqual(before);
   });
 
-  it("FIN-04@PoC AC7, FIN-12@PoC AC17: DELETE of an adjustment id that is another account's adjustment, a transfer or an opening entry is «not found»", async () => {
+  it("FIN-04@poc AC7, FIN-12@poc AC17: DELETE of an adjustment id that is another account's adjustment, a transfer or an opening entry is «not found»", async () => {
     const space = await newSpace();
     const a = await createAccount(space, { kind: "current", name: "А", balance: eur("100.00") });
     const b = await createAccount(space, { kind: "current", name: "Б", balance: eur("100.00") });
@@ -236,7 +236,7 @@ describe("sec224: access to the new routes", () => {
 });
 
 describe("sec224: DELETE reverses only the adjustment it names", () => {
-  it("FIN-04@PoC AC7: a stale id (the adjustment before its change) or another account's adjustment does not delete the live one", async () => {
+  it("FIN-04@poc AC7: a stale id (the adjustment before its change) or another account's adjustment does not delete the live one", async () => {
     const space = await newSpace();
     const a = await createAccount(space, { kind: "current", name: "А", balance: eur("100.00") });
     const b = await createAccount(space, { kind: "current", name: "Б", balance: eur("100.00") });
@@ -256,7 +256,7 @@ describe("sec224: DELETE reverses only the adjustment it names", () => {
 });
 
 describe("sec224: a closed account is read-only on every write path", () => {
-  it("FIN-12@PoC FR 8, FIN-04@PoC AC7: DELETE of its adjustment and a statement's recount are refused; nothing is written", async () => {
+  it("FIN-12@poc FR 8, FIN-04@poc AC7: DELETE of its adjustment and a statement's recount are refused; nothing is written", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Імпорт", balance: eur("100.00") });
     await db.owner.query(
@@ -285,7 +285,7 @@ describe("sec224: a closed account is read-only on every write path", () => {
 });
 
 describe("sec224: money moves the right way, once", () => {
-  it("FIN-12@PoC FR 7: closing a credit card with a debt by transfer pays the debt from the other account (no doubled debt)", async () => {
+  it("FIN-12@poc FR 7: closing a credit card with a debt by transfer pays the debt from the other account (no doubled debt)", async () => {
     const space = await newSpace();
     const card = await createAccount(space, {
       kind: "credit-card",
@@ -309,7 +309,7 @@ describe("sec224: money moves the right way, once", () => {
     expect((await view(space, current.id)).currencies[0].balance).toEqual(eur("800"));
   });
 
-  it("FIN-12@PoC FR 7, FIN-04@PoC FR 10: «Списати коригуванням» with a live adjustment brings that same adjustment to zero balance on the closing date", async () => {
+  it("FIN-12@poc FR 7, FIN-04@poc FR 10: «Списати коригуванням» with a live adjustment brings that same adjustment to zero balance on the closing date", async () => {
     const space = await newSpace();
     const cash = await createAccount(space, { kind: "cash", name: "Готівка", balance: eur("100.00") });
     await call(space, "POST", `/v1/accounts/${cash.id}/balance`, { balance: eur("80.00") });
@@ -328,7 +328,7 @@ describe("sec224: money moves the right way, once", () => {
     expect(res.json().adjustments).toEqual([expect.objectContaining({ amount: eur("-100") })]);
   });
 
-  it("FIN-12@PoC FR 7: a multi-currency account closes by transfer only when the target has every currency; then each currency moves", async () => {
+  it("FIN-12@poc FR 7: a multi-currency account closes by transfer only when the target has every currency; then each currency moves", async () => {
     const space = await newSpace();
     const src = await createAccount(space, {
       kind: "current",
@@ -360,7 +360,7 @@ describe("sec224: money moves the right way, once", () => {
     ]);
   });
 
-  it("FIN-12@PoC FR 14, FIN-04@PoC FR 10: the same «Оновити залишок» sent twice at once makes one adjustment; the balance is the one entered", async () => {
+  it("FIN-12@poc FR 14, FIN-04@poc FR 10: the same «Оновити залишок» sent twice at once makes one adjustment; the balance is the one entered", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Поточний", balance: eur("500.00") });
     const results = await Promise.all(
@@ -372,7 +372,7 @@ describe("sec224: money moves the right way, once", () => {
     expect((await view(space, acc.id)).currencies[0].balance).toEqual(eur("450"));
   });
 
-  it("FIN-12@PoC FR 7: two closings by transfer sent at once move the balance once", async () => {
+  it("FIN-12@poc FR 7: two closings by transfer sent at once move the balance once", async () => {
     const space = await newSpace();
     const src = await createAccount(space, { kind: "current", name: "Джерело", balance: eur("70.00") });
     const dst = await createAccount(space, { kind: "current", name: "Ціль", balance: eur("0.00") });
@@ -388,7 +388,7 @@ describe("sec224: money moves the right way, once", () => {
 
 // ARC-04 (#252 item 3): the closing commits with its hand-off job; the transfers and their audit entries follow it.
 describe("sec224: the hand-off (#210) of a closing by transfer", () => {
-  it("FIN-12@PoC FR 7, FR 15: a failure after the first of two transfers: the account is closed, and once the worker is done every transfer that moved money is in the audit log, each once", async () => {
+  it("FIN-12@poc FR 7, FR 15: a failure after the first of two transfers: the account is closed, and once the worker is done every transfer that moved money is in the audit log, each once", async () => {
     const space = await newSpace();
     const src = await createAccount(space, {
       kind: "current",

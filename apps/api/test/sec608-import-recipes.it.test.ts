@@ -19,7 +19,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Security review of #608 (IMP-06@PoC a, part 2): the account binding's value never leaves the sealed column — not in
+ * Security review of #608 (IMP-06@poc a, part 2): the account binding's value never leaves the sealed column — not in
  * the idempotency hash, the queue, the audit log, the logs or an answer; the row policy holds on every table of the
  * schema; hostile recipe input is refused without a 500. Every value is synthetic and built at runtime.
  */
@@ -89,7 +89,7 @@ afterAll(async () => {
 });
 
 describe("SEC-608: the account binding's value stays sealed", () => {
-  it("SEC-608 NFR-01@PoC FR 5: the idempotency hash of a save cannot be searched for the account value", async () => {
+  it("SEC-608 NFR-01@poc FR 5: the idempotency hash of a save cannot be searched for the account value", async () => {
     const space = await newSpace();
     const body = { name: "Банк", recipe: withAccount(ACCOUNT) };
     const key = randomUUID();
@@ -123,7 +123,7 @@ describe("SEC-608: the account binding's value stays sealed", () => {
     expect(leakText(again.body)).not.toContain(BODY);
   });
 
-  it("SEC-608 NFR-01@PoC FR 5: the value is in no answer, queue row, audit entry, log line or span", async () => {
+  it("SEC-608 NFR-01@poc FR 5: the value is in no answer, queue row, audit entry, log line or span", async () => {
     const space = await newSpace();
     const ok = await post(space, { name: "Банк", recipe: withAccount(ACCOUNT) });
     expect(ok.statusCode, ok.body).toBe(201);
@@ -158,7 +158,7 @@ describe("SEC-608: the account binding's value stays sealed", () => {
     expect(text).not.toContain("Банк");
   });
 
-  it("SEC-608 NFR-01@PoC FR 5: a short value is not shown whole", async () => {
+  it("SEC-608 NFR-01@poc FR 5: a short value is not shown whole", async () => {
     const space = await newSpace();
     for (const value of ["1234", "12", "A1 B2"]) {
       // IMP-07 FR 2: a name is unique in its scope.
@@ -181,7 +181,7 @@ describe("SEC-608: the account binding's value stays sealed", () => {
 });
 
 describe("SEC-608: the row policy on every table of import_recipes", () => {
-  it("SEC-608 ARC-03@PoC FR 2: every table has a forced row policy; another space reads and writes nothing", async () => {
+  it("SEC-608 ARC-03@poc FR 2: every table has a forced row policy; another space reads and writes nothing", async () => {
     const { rows } = await db.owner.query<{ t: string; rls: boolean; forced: boolean; policies: number }>(
       `SELECT c.relname AS t, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
               (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid) AS policies
@@ -251,7 +251,7 @@ describe("SEC-608: the row policy on every table of import_recipes", () => {
 });
 
 describe("SEC-608: hostile recipe input", () => {
-  it("SEC-608 IMP-06@PoC FR 2, FR 14: deep nesting, prototype keys and control characters are refused, never a 500", async () => {
+  it("SEC-608 IMP-06@poc FR 2, FR 14: deep nesting, prototype keys and control characters are refused, never a 500", async () => {
     const space = await newSpace();
     let deep: unknown = "x";
     for (let i = 0; i < 7; i++) deep = { a: deep };
@@ -286,7 +286,7 @@ describe("SEC-608: hostile recipe input", () => {
     ).toBe(0);
   });
 
-  it("SEC-608 IMP-06@PoC FR 14: the database refuses a name with a control character", async () => {
+  it("SEC-608 IMP-06@poc FR 14: the database refuses a name with a control character", async () => {
     const space = await newSpace();
     for (const name of [
       "a\u0001",
@@ -308,7 +308,7 @@ describe("SEC-608: hostile recipe input", () => {
 });
 
 describe("SEC-608: erasure takes the stored answers too", () => {
-  it("SEC-608 NFR-12@PoC FR 3: the erasure run deletes the space's idempotency keys (the stored answer holds the recipe)", async () => {
+  it("SEC-608 NFR-12@poc FR 3: the erasure run deletes the space's idempotency keys (the stored answer holds the recipe)", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "ws-sec608-"));
     try {
       const person = await personWithSpace(db, "sec608");

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { StatementChecks } from "../../file-parsers/index.ts";
 import { originalAccount, withoutBalanceChecks, type ParseBatchesTx, type ParsePorts } from "./parse.ts";
 
-/** IMP-14@PoC v2 FR 5: the balance of a corrected error file is not reconciled. */
+/** IMP-14@import FR 5: the balance of a corrected error file is not reconciled. */
 const control = (kind: string, status: string) => ({
   kind,
   status,
@@ -23,8 +23,8 @@ const checks = {
   ],
 } as unknown as StatementChecks;
 
-describe("IMP-14@PoC v2 FR 5: no balance reconciliation for a corrected file", () => {
-  it("IMP-14@PoC v2 FR 5: balance checks become «not-checked» without figures, their mismatch flag goes, the other checks and flags stay", () => {
+describe("IMP-14@import FR 5: no balance reconciliation for a corrected file", () => {
+  it("IMP-14@import FR 5: balance checks become «not-checked» without figures, their mismatch flag goes, the other checks and flags stay", () => {
     const out = withoutBalanceChecks(checks);
     expect(out.controls).toEqual([
       { kind: "opening-balance", status: "not-checked", declared: null, computed: null, difference: null },
@@ -49,7 +49,7 @@ describe("IMP-14@PoC v2 FR 5: no balance reconciliation for a corrected file", (
   });
 });
 
-describe("IMP-14@PoC v2 FR 4: the account offered for a corrected file", () => {
+describe("IMP-14@import FR 4: the account offered for a corrected file", () => {
   const A = "00000000-0000-4000-8000-0000000000a1";
   const B = "00000000-0000-4000-8000-0000000000a2";
   const tx = (...accounts: (string | null)[]) =>
@@ -60,11 +60,11 @@ describe("IMP-14@PoC v2 FR 4: the account offered for a corrected file", () => {
       "account"
     >;
 
-  it("IMP-14@PoC v2 FR 4: the one account of the corrected batch's files, when it is still active, is offered", async () => {
+  it("IMP-14@import FR 4: the one account of the corrected batch's files, when it is still active, is offered", async () => {
     expect(await originalAccount(tx(A, A), ports([A]), "h", "b")).toBe(A);
   });
 
-  it("IMP-14@PoC v2 FR 4: files of different accounts, a file with none, a closed account or no file offer nothing", async () => {
+  it("IMP-14@import FR 4: files of different accounts, a file with none, a closed account or no file offer nothing", async () => {
     expect(await originalAccount(tx(A, B), ports([A, B]), "h", "b")).toBeNull();
     expect(await originalAccount(tx(A, null), ports([A]), "h", "b")).toBeNull();
     expect(await originalAccount(tx(A), ports([]), "h", "b")).toBeNull();

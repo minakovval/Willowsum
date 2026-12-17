@@ -39,7 +39,7 @@ import {
 } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * FIN-03@PoC FR 11, FR 39, EC3, AC33, AC34 (owner, 2026-11-28: «ок і ок»), through the real API on a real PostgreSQL:
+ * FIN-03@poc FR 11, FR 39, EC3, AC33, AC34 (owner, 2026-11-28: «ок і ок»), through the real API on a real PostgreSQL:
  * «Роз'єднати» of a manual transaction merged into the bank's takes the category the bank's row took at the merge off
  * it again, so the expense is never counted twice in the category (unless that category was changed after the merge);
  * a manual one and the bank's «Очікує» one are merged only once the bank posts it — before that the server refuses
@@ -336,9 +336,9 @@ const versionOf = async (id: string) =>
     ])
   ).rows[0]!.version;
 
-describe("FIN-03@PoC AC33, EC3: «Роз'єднати» takes the carried category off the bank's row", () => {
+describe("FIN-03@poc AC33, EC3: «Роз'єднати» takes the carried category off the bank's row", () => {
   for (const on of ["bank", "manual"] as const)
-    it(`FIN-03@PoC AC33: «Роз'єднати» on the ${on} one — the manual one «Кафе і ресторани», the bank's «Без категорії»; «Кафе і ресторани» −30,00, not −60,00; 40,00`, async () => {
+    it(`FIN-03@poc AC33: «Роз'єднати» on the ${on} one — the manual one «Кафе і ресторани», the bank's «Без категорії»; «Кафе і ресторани» −30,00, not −60,00; 40,00`, async () => {
       const { space, a, hand, bank, cafe } = await merged();
       expect(await inCategory(space, cafe)).toEqual({ ids: [bank], expense: "-30" });
       const res = await call(space, "DELETE", `/v1/transactions/${on === "bank" ? bank : hand}/merge`);
@@ -351,7 +351,7 @@ describe("FIN-03@PoC AC33, EC3: «Роз'єднати» takes the carried catego
       expect(await balance(space, a)).toBe("40");
     });
 
-  it("FIN-03@PoC AC33: the bank's category changed to «Продукти» after the merge is the user's choice — it stays after «Роз'єднати»", async () => {
+  it("FIN-03@poc AC33: the bank's category changed to «Продукти» after the merge is the user's choice — it stays after «Роз'єднати»", async () => {
     const { space, hand, bank, cafe } = await merged();
     const food = await categoryId(space, "Продукти");
     const set = await call(space, "PUT", `/v1/transactions/${bank}/category`, { categoryId: food });
@@ -363,7 +363,7 @@ describe("FIN-03@PoC AC33, EC3: «Роз'єднати» takes the carried catego
     expect(await inCategory(space, cafe)).toEqual({ ids: [hand], expense: "-30" });
   });
 
-  it("FIN-03@PoC AC33: the category changed after the merge and back to «Кафе і ресторани» is still the user's choice — it stays", async () => {
+  it("FIN-03@poc AC33: the category changed after the merge and back to «Кафе і ресторани» is still the user's choice — it stays", async () => {
     const { space, bank, cafe } = await merged();
     const food = await categoryId(space, "Продукти");
     expect(
@@ -377,7 +377,7 @@ describe("FIN-03@PoC AC33, EC3: «Роз'єднати» takes the carried catego
     expect(await categoryOf(space, bank)).toMatchObject({ categoryId: cafe, source: "manual" });
   });
 
-  it("FIN-03@PoC EC3: the category taken off is in the audit log, by the user who unmerged", async () => {
+  it("FIN-03@poc EC3: the category taken off is in the audit log, by the user who unmerged", async () => {
     const { space, bank, cafe } = await merged();
     expect((await call(space, "DELETE", `/v1/transactions/${bank}/merge`)).statusCode).toBe(200);
     await runWorker(space.householdId);
@@ -392,7 +392,7 @@ describe("FIN-03@PoC AC33, EC3: «Роз'єднати» takes the carried catego
     expect(off[0]).toMatchObject({ actorKind: "user", actorId: space.accountId });
   });
 
-  it("FIN-03@PoC FR 11: merged again after «Роз'єднати» — the bank's row takes the category again; unmerged again — taken off again", async () => {
+  it("FIN-03@poc FR 11: merged again after «Роз'єднати» — the bank's row takes the category again; unmerged again — taken off again", async () => {
     const { space, hand, bank, cafe } = await merged();
     expect((await call(space, "DELETE", `/v1/transactions/${bank}/merge`)).statusCode).toBe(200);
     await runWorker(space.householdId);
@@ -408,7 +408,7 @@ describe("FIN-03@PoC AC33, EC3: «Роз'єднати» takes the carried catego
     expect(await inCategory(space, cafe)).toEqual({ ids: [hand], expense: "-30" });
   });
 
-  it("FIN-03@PoC FR 11: merged and unmerged before the worker ran — the bank's row ends «Без категорії», counted once (the two jobs run side by side, five times)", async () => {
+  it("FIN-03@poc FR 11: merged and unmerged before the worker ran — the bank's row ends «Без категорії», counted once (the two jobs run side by side, five times)", async () => {
     for (let round = 0; round < 5; round++) {
       const space = await newSpace();
       const a = await createAccount(space, "100.00");
@@ -428,7 +428,7 @@ describe("FIN-03@PoC AC33, EC3: «Роз'єднати» takes the carried catego
     }
   });
 
-  it("FIN-03@PoC FR 11: the merge's carry run again after «Роз'єднати» (a retry, a dead job put back) carries nothing", async () => {
+  it("FIN-03@poc FR 11: the merge's carry run again after «Роз'єднати» (a retry, a dead job put back) carries nothing", async () => {
     const { space, hand, bank, cafe } = await merged();
     const mergeVersion = await versionOf(hand);
     expect((await call(space, "DELETE", `/v1/transactions/${bank}/merge`)).statusCode).toBe(200);
@@ -443,7 +443,7 @@ describe("FIN-03@PoC AC33, EC3: «Роз'єднати» takes the carried catego
     expect(await inCategory(space, cafe)).toEqual({ ids: [hand], expense: "-30" });
   });
 
-  it("FIN-03@PoC FR 11: two manual ones unmerged — nothing was carried, so the one that stays keeps its own category", async () => {
+  it("FIN-03@poc FR 11: two manual ones unmerged — nothing was carried, so the one that stays keeps its own category", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const first = await manual(space, a, "-30.00", "2026-10-10");
@@ -463,7 +463,7 @@ describe("FIN-03@PoC AC33, EC3: «Роз'єднати» takes the carried catego
 });
 
 describe("sec-fin03-unmerge: the expense is never counted twice in the category", () => {
-  it("FIN-03@PoC AC33: two «Роз'єднати» at once — one unmerge, the category taken off once (one audit entry), «Кафе і ресторани» −30,00, 40,00", async () => {
+  it("FIN-03@poc AC33: two «Роз'єднати» at once — one unmerge, the category taken off once (one audit entry), «Кафе і ресторани» −30,00, 40,00", async () => {
     const { space, a, hand, bank, cafe } = await merged();
     const answers = await Promise.all([
       call(space, "DELETE", `/v1/transactions/${bank}/merge`),
@@ -485,7 +485,7 @@ describe("sec-fin03-unmerge: the expense is never counted twice in the category"
     ).toHaveLength(1);
   });
 
-  it("FIN-03@PoC AC33: the carried category taken off and the user's new one at once — the user's «Продукти» is never lost, «Кафе і ресторани» counts the expense once", async () => {
+  it("FIN-03@poc AC33: the carried category taken off and the user's new one at once — the user's «Продукти» is never lost, «Кафе і ресторани» counts the expense once", async () => {
     const { space, hand, bank, cafe } = await merged();
     const food = await categoryId(space, "Продукти");
     expect((await call(space, "DELETE", `/v1/transactions/${bank}/merge`)).statusCode).toBe(200);
@@ -499,7 +499,7 @@ describe("sec-fin03-unmerge: the expense is never counted twice in the category"
     expect(await inCategory(space, cafe)).toEqual({ ids: [hand], expense: "-30" });
   });
 
-  it("FIN-03@PoC AC33: «Роз'єднати» of another space's transaction is «not found» and takes nothing off", async () => {
+  it("FIN-03@poc AC33: «Роз'єднати» of another space's transaction is «not found» and takes nothing off", async () => {
     const { space, bank, cafe } = await merged();
     const stranger = await newSpace();
     const res = await call(stranger, "DELETE", `/v1/transactions/${bank}/merge`);
@@ -550,9 +550,9 @@ async function pendingPair() {
   return { space, a, hand, bank, cafe };
 }
 
-describe("FIN-03@PoC AC34, FR 39: a manual one and the bank's «Очікує» one are merged only once the bank posts it", () => {
+describe("FIN-03@poc AC34, FR 39: a manual one and the bank's «Очікує» one are merged only once the bank posts it", () => {
   for (const from of ["manual", "pending"] as const)
-    it(`FIN-03@PoC AC34: «Об'єднати» on the ${from} one is refused (409 TRANSACTION_PENDING); nothing changes, 70,00`, async () => {
+    it(`FIN-03@poc AC34: «Об'єднати» on the ${from} one is refused (409 TRANSACTION_PENDING); nothing changes, 70,00`, async () => {
       const { space, a, hand, bank, cafe } = await pendingPair();
       const [acted, other] = from === "manual" ? [hand, bank] : [bank, hand];
       const res = await call(space, "POST", `/v1/transactions/${acted}/merge`, { duplicateId: other });
@@ -568,7 +568,7 @@ describe("FIN-03@PoC AC34, FR 39: a manual one and the bank's «Очікує» o
       expect(await inCategory(space, cafe)).toEqual({ ids: [hand], expense: "-30" });
     });
 
-  it("FIN-03@PoC AC34: the pending manual one with the bank's pending one — refused too", async () => {
+  it("FIN-03@poc AC34: the pending manual one with the bank's pending one — refused too", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const res0 = await call(space, "POST", "/v1/transactions", {
@@ -588,7 +588,7 @@ describe("FIN-03@PoC AC34, FR 39: a manual one and the bank's «Очікує» o
     expect(await get(space, hand)).toMatchObject({ hidden: false, mergedInto: null });
   });
 
-  it("FIN-03@PoC AC34: once the bank posts it (the posted row replaces the pending one) «Об'єднати» goes: one record with the bank's posting, 70,00", async () => {
+  it("FIN-03@poc AC34: once the bank posts it (the posted row replaces the pending one) «Об'єднати» goes: one record with the bank's posting, 70,00", async () => {
     const { space, a, hand, bank, cafe } = await pendingPair();
     const posted = await imported(space, a, "-30.00", "2026-10-12", undefined, {
       replaces: { transactionId: bank, amount: Money.of("-30.00", "EUR") },
@@ -607,7 +607,7 @@ describe("FIN-03@PoC AC34, FR 39: a manual one and the bank's «Очікує» o
     expect(await inCategory(space, cafe)).toEqual({ ids: [posted], expense: "-30" });
   });
 
-  it("FIN-03@PoC AC34: «Об'єднати» from both sides at once on the pending pair — both refused, nothing merged, 70,00", async () => {
+  it("FIN-03@poc AC34: «Об'єднати» from both sides at once on the pending pair — both refused, nothing merged, 70,00", async () => {
     const { space, a, hand, bank } = await pendingPair();
     const answers = await Promise.all([
       call(space, "POST", `/v1/transactions/${hand}/merge`, { duplicateId: bank }),
@@ -619,7 +619,7 @@ describe("FIN-03@PoC AC34, FR 39: a manual one and the bank's «Очікує» o
     expect(await liveEntriesOf(space.householdId)).toEqual([hand]);
   });
 
-  it("FIN-03@PoC FR 39: a pending pair on another account or amount is refused for that reason (400), as before", async () => {
+  it("FIN-03@poc FR 39: a pending pair on another account or amount is refused for that reason (400), as before", async () => {
     const { space, hand } = await pendingPair();
     const b = await createAccount(space, "100.00");
     const elsewhere = await pendingImported(space, b, "-30.00", "2026-10-11");

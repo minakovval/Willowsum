@@ -46,6 +46,15 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
         );
       await q.query(`SELECT set_config('lock_timeout', $1, true)`, [rows[0]!.before]);
     },
+    lockFingerprints: (householdId) => tx.lockFingerprints(householdId),
+    async fingerprintHolder(householdId, fingerprint) {
+      const { rows } = await q.query<{ id: string; import_batch_id: string | null }>(
+        `SELECT id, import_batch_id FROM transactions WHERE household_id = $1 AND sheet_fingerprint = $2
+            AND rolled_back_at IS NULL ORDER BY id LIMIT 1`,
+        [householdId, fingerprint],
+      );
+      return rows[0] ? { id: rows[0].id, batchId: rows[0].import_batch_id } : null;
+    },
     async written(householdId, batchId) {
       const { rows } = await q.query<{ counts: ImportCounts }>(
         `SELECT counts FROM import_writes WHERE household_id = $1 AND import_batch_id = $2`,
@@ -116,9 +125,9 @@ export function importWriteTx(q: HouseholdQueryRunner): ImportWriteTx {
                                    import_file_id, import_row, bank_description, balance_after, note, tag_ids,
                                    one_off, original_amount, original_currency, exchange_rate, value_date,
                                    bank_reference, bank_fee, bank_fee_currency, bank_category, mcc, split_mode,
-                                   split_needs_review, hidden, bank_status, manual_fields, sheet_fingerprint, table_transfer)
+                                   split_needs_review, hidden, bank_status, manual_fields, sheet_fingerprint, table_transfer, bank_date)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20::uuid[],
-                 $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35::text[], $36, $37)
+                 $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35::text[], $36, $37, $7)
          ON CONFLICT (household_id, import_batch_id, import_file_id, import_row) WHERE import_file_id IS NOT NULL
          DO NOTHING RETURNING id`,
         [

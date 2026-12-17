@@ -4,7 +4,7 @@ import { motion } from "../tokens/index.ts";
 import { Progress } from "./Progress.tsx";
 
 /**
- * CMP-74@PoC Progress: the markup, text, ARIA and announcements. The sizes, colours and motion of the bar are
+ * CMP-74@poc Progress: the markup, text, ARIA and announcements. The sizes, colours and motion of the bar are
  * checked on the stylesheet in `Progress.css.test.ts`.
  */
 
@@ -20,8 +20,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("CMP-74@PoC Progress", () => {
-  it("CMP-74@PoC AC1: a review queue of 103 with 31 done fills 30 % of the track in `link`, «31 з 103 · лишилось 72» beside it", () => {
+describe("CMP-74@poc Progress", () => {
+  it("CMP-74@poc AC1: a review queue of 103 with 31 done fills 30 % of the track in `link`, «31 з 103 · лишилось 72» beside it", () => {
     const { container } = render(<Progress label="Розібрано" value={31} max={103} />);
     const f = fill(container);
     expect(parseFloat(f.style.inlineSize)).toBeCloseTo((31 / 103) * 100, 1);
@@ -41,7 +41,7 @@ describe("CMP-74@PoC Progress", () => {
     expect(row.firstElementChild!.classList.contains("ws-progress-track")).toBe(true);
   });
 
-  it("CMP-74@PoC AC1: the text can sit above the bar, and the place of use can name the step in its own words", () => {
+  it("CMP-74@poc AC1: the text can sit above the bar, and the place of use can name the step in its own words", () => {
     const { container } = render(
       <Progress
         label="Розпізнавання виписки"
@@ -59,7 +59,7 @@ describe("CMP-74@PoC Progress", () => {
     expect(norm(bar().getAttribute("aria-valuetext"))).toBe("4 з 12, лишилось 8");
   });
 
-  it("CMP-74@PoC AC2: a finished sync of 1 214 transactions fills the whole track in `gain` and reads «✓ Готово · 1 214»", () => {
+  it("CMP-74@poc AC2: a finished sync of 1 214 transactions fills the whole track in `gain` and reads «✓ Готово · 1 214»", () => {
     const { container } = render(
       <Progress label="Поточний ··4417" value={1214} max={1214} state="done" unit="транзакцій" />,
     );
@@ -72,7 +72,7 @@ describe("CMP-74@PoC Progress", () => {
     expect(norm(bar().getAttribute("aria-valuetext"))).toBe("Готово, 1 214 транзакцій");
   });
 
-  it("CMP-74@PoC AC3: recognition stopped by an error on page 4 of 12 keeps the fill at a third, «✕ Помилка · 4 з 12» in `loss`, and the place's action", () => {
+  it("CMP-74@poc AC3: recognition stopped by an error on page 4 of 12 keeps the fill at a third, «✕ Помилка · 4 з 12» in `loss`, and the place's action", () => {
     const retry = vi.fn();
     const { container } = render(
       <Progress
@@ -97,7 +97,7 @@ describe("CMP-74@PoC Progress", () => {
     expect(norm(bar().getAttribute("aria-valuetext"))).toBe("Помилка, 4 з 12");
   });
 
-  it("CMP-74@PoC AC3: the action shows only with an error", () => {
+  it("CMP-74@poc AC3: the action shows only with an error", () => {
     render(
       <Progress
         label="Виписка PDF"
@@ -109,7 +109,7 @@ describe("CMP-74@PoC Progress", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("CMP-74@PoC AC4: role progressbar with aria-valuenow, aria-valuemin 0, aria-valuemax and aria-valuetext naming done and total; never focusable", () => {
+  it("CMP-74@poc AC4: role progressbar with aria-valuenow, aria-valuemin 0, aria-valuemax and aria-valuetext naming done and total; never focusable", () => {
     const { container } = render(<Progress label="Розібрано" value={31} max={103} />);
     const b = bar();
     expect(b).toBe(screen.getByRole("progressbar", { name: "Розібрано" }));
@@ -121,7 +121,7 @@ describe("CMP-74@PoC Progress", () => {
     expect(b.hasAttribute("tabindex")).toBe(false);
   });
 
-  it("CMP-74@PoC AC4: changes are announced politely at most once every 5 s, the completion at once", () => {
+  it("CMP-74@poc AC4: changes are announced politely at most once every 5 s, the completion at once", () => {
     vi.useFakeTimers();
     const gap = motion["duration-progress-announce"];
     expect(gap).toBe(5000);
@@ -161,7 +161,7 @@ describe("CMP-74@PoC Progress", () => {
     expect(screen.getAllByRole("status")).toHaveLength(1);
   });
 
-  it("CMP-74@PoC AC4: an error is announced at once", () => {
+  it("CMP-74@poc AC4: an error is announced at once", () => {
     vi.useFakeTimers();
     const { rerender } = render(<Progress label="Виписка PDF" value={3} max={12} />);
     rerender(<Progress label="Виписка PDF" value={4} max={12} />);
@@ -169,7 +169,7 @@ describe("CMP-74@PoC Progress", () => {
     expect(norm(live().textContent)).toBe("Помилка, 4 з 12");
   });
 
-  it("CMP-74@PoC AC5: with reduced motion the fill changes without animation (no shimmer, no animated element)", () => {
+  it("CMP-74@poc AC5: with reduced motion the fill changes without animation (no shimmer, no animated element)", () => {
     const { container, rerender } = render(<Progress label="Розібрано" value={31} max={103} />);
     rerender(<Progress label="Розібрано" value={62} max={103} />);
     // The width is set at once; motion lives only in the stylesheet, which drops it with reduced motion.
@@ -178,7 +178,7 @@ describe("CMP-74@PoC Progress", () => {
     expect(container.querySelector(".ws-skeleton, .ws-spinner")).toBeNull();
   });
 
-  it("CMP-74@PoC AC6: while the number of steps is unknown the track is empty and reads «Рахуємо…»; no shimmer, no value", () => {
+  it("CMP-74@poc AC6: while the number of steps is unknown the track is empty and reads «Рахуємо…»; no shimmer, no value", () => {
     const { container } = render(<Progress label="Синхронізація" />);
     expect(container.querySelector(".ws-progress")!.getAttribute("data-state")).toBe("counting");
     expect(fill(container)).toBeNull();
@@ -197,7 +197,7 @@ describe("CMP-74@PoC Progress", () => {
     expect(c2.querySelector("[role=progressbar]")!.hasAttribute("aria-valuenow")).toBe(false);
   });
 
-  it("CMP-74@PoC AC7: 612 of an estimated 900 reads «612 з ~900» without «лишилось», fills 68 %, speaks «612 з приблизно 900»; the exact 1 214 gives «612 з 1 214 · лишилось 602»", () => {
+  it("CMP-74@poc AC7: 612 of an estimated 900 reads «612 з ~900» without «лишилось», fills 68 %, speaks «612 з приблизно 900»; the exact 1 214 gives «612 з 1 214 · лишилось 602»", () => {
     const { container, rerender } = render(
       <Progress label="Синхронізація" value={612} max={900} estimated />,
     );
@@ -211,7 +211,7 @@ describe("CMP-74@PoC Progress", () => {
     expect(norm(bar().getAttribute("aria-valuetext"))).toBe("612 з 1 214, лишилось 602");
   });
 
-  it("CMP-74@PoC AC7 en: the estimated total reads «612 of ~900» and speaks «612 of about 900»", () => {
+  it("CMP-74@poc AC7 en: the estimated total reads «612 of ~900» and speaks «612 of about 900»", () => {
     const { container } = render(
       <I18nProvider initialLocale="en">
         <Progress label="Sync" value={612} max={900} estimated />
@@ -221,7 +221,7 @@ describe("CMP-74@PoC Progress", () => {
     expect(norm(bar().getAttribute("aria-valuetext"))).toBe("612 of about 900");
   });
 
-  it("CMP-74@PoC AC7: a count past the estimate shows the real count, keeps the fill below full until done, and hides the «~» from readers", () => {
+  it("CMP-74@poc AC7: a count past the estimate shows the real count, keeps the fill below full until done, and hides the «~» from readers", () => {
     const { container } = render(<Progress label="Синхронізація" value={950} max={900} estimated />);
     expect(norm(status(container).textContent)).toBe("950 з ~900");
     expect(parseFloat(fill(container).style.inlineSize)).toBeLessThan(100);
@@ -230,14 +230,14 @@ describe("CMP-74@PoC Progress", () => {
     expect(container.querySelector(".ws-progress-count")!.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("CMP-74@PoC: an error after the count passed the estimate keeps the fill below full", () => {
+  it("CMP-74@poc: an error after the count passed the estimate keeps the fill below full", () => {
     const { container } = render(
       <Progress label="Синхронізація" value={950} max={900} estimated state="error" />,
     );
     expect(parseFloat(fill(container).style.inlineSize)).toBeLessThan(100);
   });
 
-  it("CMP-74@PoC: colour is never the only sign — every state is named in text", () => {
+  it("CMP-74@poc: colour is never the only sign — every state is named in text", () => {
     const states = [
       [<Progress key="r" label="x" value={1} max={3} />, "1 з 3 · лишилось 2"],
       [<Progress key="c" label="x" />, "Рахуємо…"],
@@ -251,7 +251,7 @@ describe("CMP-74@PoC Progress", () => {
     }
   });
 
-  it("CMP-74@PoC: numbers are not shortened below 10 000 and the value stays within 0 … max", () => {
+  it("CMP-74@poc: numbers are not shortened below 10 000 and the value stays within 0 … max", () => {
     const { container, rerender } = render(<Progress label="x" value={9999} max={9999} state="done" />);
     expect(norm(status(container).textContent)).toBe("✓ Готово · 9 999");
     rerender(<Progress label="x" value={500} max={1200} />);
@@ -264,7 +264,7 @@ describe("CMP-74@PoC Progress", () => {
     expect(fill(container).style.inlineSize).toBe("0%");
   });
 
-  it("CMP-74@PoC: English text and announcements come from the catalogue", () => {
+  it("CMP-74@poc: English text and announcements come from the catalogue", () => {
     render(
       <I18nProvider initialLocale="en">
         <Progress label="Reviewed" value={31} max={103} />

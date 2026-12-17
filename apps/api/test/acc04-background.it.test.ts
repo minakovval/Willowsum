@@ -29,7 +29,7 @@ import {
 import { migrateRealModules, realModules, createRealModulesDatabase } from "./real-modules.ts";
 
 /**
- * ACC-04@PoC AC4 and the edge case of a long background operation, on a real PostgreSQL: an operation the user
+ * ACC-04@poc AC4 and the edge case of a long background operation, on a real PostgreSQL: an operation the user
  * started runs on the server's queue (ARC-04), tied to the space and not to the session, so the session's end through
  * inactivity does not stop it, and its result is there after the next sign-in. Imports and exports are not built yet
  * (IMP-*, ACC-07 later in wave 2): the queue's heavy fixture job `queue-consumer.import-file` stands in for them.
@@ -131,8 +131,8 @@ afterAll(async () => {
   await db?.drop();
 });
 
-describe("ACC-04@PoC AC4: an import or export the user started goes on when the session ends through inactivity", () => {
-  it("ACC-04@PoC EC1: the long operation runs on the server, the session ends, the result is there after the next sign-in", async () => {
+describe("ACC-04@poc AC4: an import or export the user started goes on when the session ends through inactivity", () => {
+  it("ACC-04@poc EC1: the long operation runs on the server, the session ends, the result is there after the next sign-in", async () => {
     const email = `acc04-bg.${randomUUID().slice(0, 8)}@example.test`;
     expect(
       (

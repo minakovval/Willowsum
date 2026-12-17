@@ -50,7 +50,9 @@ function rows(from: number, count: number, merchant: string, pick: (i: number) =
 }
 
 const only = (list: readonly DerivedSuggestion[], merchant: string) =>
-  list.filter((s) => s.conditions.length === 1 && s.conditions[0]!.value === merchant);
+  list.filter(
+    (s) => s.conditions.length === 1 && (s.conditions[0] as { value?: unknown }).value === merchant,
+  );
 
 describe("BUD-21@main-flows FR 6: перевірка на історії 80/20", () => {
   /**
@@ -168,7 +170,7 @@ describe("BUD-21@main-flows FR 4: оцінка кандидата правила
     expect(verdict(mixed(90, 100))).toBe("confident");
   });
 
-  it("BUD-21@main-flows FR 4: приклад Rozetka — 12 з 26 (46 %) невпевнене, а в PoC (60 %) правила немає", () => {
+  it("BUD-21@main-flows FR 4, AC4: приклад Rozetka — 12 з 26 (46 %) невпевнене, а в PoC (60 %) правила немає", () => {
     const cats = mixed(12, 26);
     const poc = deriveSuggestions(rows(1, 26, "Мерчант", (i) => cats[i]!))[0]?.kind ?? null;
     expect(verdict(cats)).toBe("conflicting");

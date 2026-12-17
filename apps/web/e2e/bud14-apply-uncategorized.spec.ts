@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { dayOf, eur, worldToday, monthOf, World } from "./world.ts";
 
 /**
- * BUD-14@PoC FR 18, AC18–AC19 in a real browser at 1280 px: «Застосувати правила до транзакцій без категорії» on
+ * BUD-14@poc FR 18, AC18–AC19 in a real browser at 1280 px: «Застосувати правила до транзакцій без категорії» on
  * «Правила категорій» with long rule values and a long unbroken word; the result notice (RunNotice) names the changed
  * transactions and offers «Відмінити». The real API, worker and PostgreSQL; the data is synthetic.
  */
@@ -10,7 +10,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 const LONG = "Синтетичний-постачальник-із-дуже-довгою-назвою-для-перевірки-переносу-тексту-у-таблиці-правил";
 
-test("BUD-14@PoC FR 18 e2e: the action runs over the transactions without a category and the notice shows the result with «Відмінити» at 1280 px", async ({
+test("BUD-14@poc FR 18 e2e: the action runs over the transactions without a category and the notice shows the result with «Відмінити» at 1280 px", async ({
   browser,
 }) => {
   test.setTimeout(120_000);

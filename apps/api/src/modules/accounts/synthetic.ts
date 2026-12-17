@@ -1,6 +1,6 @@
 // Synthetic accounts (ARC-03 FR 6) for tests and staging; loaded by tools/synthetic. Never real data.
-// Tables load in name order (account_owners, accounts, idempotency_keys, jobs, outbox_events, subaccounts) in one
-// transaction; the keys to `accounts` are checked at commit. Row n of every table belongs to account n, so each account
+// Tables load in name order (account_owners, accounts, idempotency_keys, jobs, outbox_events, subaccounts,
+// wallet_moves) in one transaction; the keys to `accounts` are checked at commit. Row n of every table belongs to account n, so each account
 // has one subaccount and one owner with 100 %, and its hand-off job is done (ARC-04). Numbers are only last-4 codes;
 // nothing is sealed. The module publishes no events: outbox_events gets one dispatched row for the isolation check.
 import { createHash } from "node:crypto";
@@ -120,6 +120,26 @@ export const synthetic = [
           position: "0",
           ledger_account_id: key(household.id, "ledger-account", i),
           balance_date: "2026-01-01",
+        };
+    },
+  }),
+  defineSyntheticTable({
+    // IMP-02@main-flows FR 2: a split already undone — subaccount n went from account n to another account and back.
+    table: "accounts.wallet_moves",
+    perHousehold: 3,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          id: key(household.id, "wallet-move", i),
+          kind: "split",
+          subaccount_id: key(household.id, "subaccount", i),
+          from_account_id: key(household.id, "account", i),
+          from_position: "1",
+          to_account_id: key(household.id, "split-account", i),
+          actor_account_id: key(household.id, "actor", i),
+          created_at: "2026-06-30T10:00:00Z",
+          undone_at: "2026-06-30T11:00:00Z",
         };
     },
   }),

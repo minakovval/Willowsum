@@ -34,7 +34,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * BUD-07@PoC b2) (wave 2 row 26): «Призупинити», «Позначити скасованим» and «Відновити» (FR 13) through the real API on a
+ * BUD-07@poc b2) (wave 2 row 26): «Призупинити», «Позначити скасованим» and «Відновити» (FR 13) through the real API on a
  * real PostgreSQL — the held charges leave the statuses and the month's charges the budget reads («Можна витратити»),
  * the audit entries, two actions at once, another space, a scoped member and the space's erasure. Every name and amount
  * is synthetic; the clock is fixed (today — 16 November 2026 in Kyiv).
@@ -291,8 +291,8 @@ const monthOf = async (space: Space, period: string, paymentId: string) =>
     .filter((c) => c.paymentId === paymentId)
     .map((c) => [c.dueOn, c.status]);
 
-describe("BUD-07@PoC FR 13: «Призупинити» and «Відновити»", () => {
-  it("BUD-07@PoC FR 13: paused to a date — its charges and its share of «Можна витратити» are gone until then; audited", async () => {
+describe("BUD-07@poc FR 13: «Призупинити» and «Відновити»", () => {
+  it("BUD-07@poc FR 13: paused to a date — its charges and its share of «Можна витратити» are gone until then; audited", async () => {
     const space = await newSpace();
     const id = await internet(space);
     expect(await monthOf(space, "2026-12", id)).toEqual([["2026-12-05", "expected"]]);
@@ -315,7 +315,7 @@ describe("BUD-07@PoC FR 13: «Призупинити» and «Відновити�
     expect([again.statusCode, again.json().code]).toEqual([409, "RECURRING_CHARGE_STATE"]);
   });
 
-  it("BUD-07@PoC FR 13: paused until «Відновити» — no next date; «Відновити» brings the schedule back and counts misses anew", async () => {
+  it("BUD-07@poc FR 13: paused until «Відновити» — no next date; «Відновити» brings the schedule back and counts misses anew", async () => {
     const space = await newSpace();
     const id = await manual(
       space,
@@ -342,7 +342,7 @@ describe("BUD-07@PoC FR 13: «Призупинити» and «Відновити�
     expect([twice.statusCode, twice.json().code]).toEqual([409, "RECURRING_CHARGE_STATE"]);
   });
 
-  it("BUD-07@PoC FR 13: a pause date not after today is refused (400), nothing written", async () => {
+  it("BUD-07@poc FR 13: a pause date not after today is refused (400), nothing written", async () => {
     const space = await newSpace();
     const id = await internet(space);
     for (const until of ["2026-11-16", "2026-02-30"]) {
@@ -353,7 +353,7 @@ describe("BUD-07@PoC FR 13: «Призупинити» and «Відновити�
     expect(await userUpdates(space.householdId)).toBe(0);
   });
 
-  it("BUD-07@PoC FR 13: two pauses of one payment at once — one hold, one audit entry, the other 409", async () => {
+  it("BUD-07@poc FR 13: two pauses of one payment at once — one hold, one audit entry, the other 409", async () => {
     const space = await newSpace();
     const id = await internet(space);
     const url = `/v1/recurring/payments/${id}/pause`;
@@ -364,8 +364,8 @@ describe("BUD-07@PoC FR 13: «Призупинити» and «Відновити�
   });
 });
 
-describe("BUD-07@PoC FR 13: «Позначити скасованим» and its restore", () => {
-  it("BUD-07@PoC FR 13: marked cancelled — gone from the plan from this month, history kept, restorable; audited", async () => {
+describe("BUD-07@poc FR 13: «Позначити скасованим» and its restore", () => {
+  it("BUD-07@poc FR 13: marked cancelled — gone from the plan from this month, history kept, restorable; audited", async () => {
     const space = await newSpace();
     const id = await internet(space);
     const res = await call(space, "POST", `/v1/recurring/payments/${id}/cancel`);
@@ -396,7 +396,7 @@ describe("BUD-07@PoC FR 13: «Позначити скасованим» and its 
     expect(await userUpdates(space.householdId)).toBe(2);
   });
 
-  it("BUD-07@PoC FR 13: another space's payment is not found on every hold route; a scoped member is refused; the flag off — not found", async () => {
+  it("BUD-07@poc FR 13: another space's payment is not found on every hold route; a scoped member is refused; the flag off — not found", async () => {
     const owner = await newSpace();
     const other = await newSpace();
     const id = await internet(owner);
@@ -414,7 +414,7 @@ describe("BUD-07@PoC FR 13: «Позначити скасованим» and its 
     expect(await n("recurring.payment_holds WHERE household_id = $1", owner.householdId)).toBe(0);
   });
 
-  it("NFR-12@PoC FR 3: the space's erasure takes the payments' holds too", async () => {
+  it("NFR-12@poc FR 3: the space's erasure takes the payments' holds too", async () => {
     const space = await newSpace();
     const id = await internet(space);
     expect((await call(space, "POST", `/v1/recurring/payments/${id}/cancel`)).statusCode).toBe(200);

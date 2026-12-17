@@ -5,7 +5,7 @@ import { fakeApi, plain, problem, resetAuthState, type Reply } from "../../auth/
 import { CompareScreen } from "./ComparePage.tsx";
 
 /**
- * BUD-06@PoC b) (wave 2, row 132): S-132 «Порівняння» and S-290 «Рік: план і факт» with the period picker CMP-72@PoC, on
+ * BUD-06@poc b) (wave 2, row 132): S-132 «Порівняння» and S-290 «Рік: план і факт» with the period picker CMP-72@poc, on
  * `GET /v1/budget/compare` and `/year` (#605, #625). Only the screen is rendered (`CompareScreen`), on a fake API with
  * synthetic data; today is 2026-11-19 unless a test says otherwise. Boards: PocPlanCompare, …Base, …Period, …Year,
  * PocPlanCompareTexts.
@@ -253,8 +253,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("BUD-06@PoC FR 1: the table of categories", () => {
-  it("BUD-06@PoC AC9: «План» of a category with a limit and «± до плану» in the strong red; a category without a limit has «–»", async () => {
+describe("BUD-06@poc FR 1: the table of categories", () => {
+  it("BUD-06@poc AC9: «План» of a category with a limit and «± до плану» in the strong red; a category without a limit has «–»", async () => {
     open(api());
     const expenses = await screen.findByRole("table", { name: "Витрати" });
     const cafe = rowOf(expenses, "Кафе і ресторани");
@@ -266,7 +266,7 @@ describe("BUD-06@PoC FR 1: the table of categories", () => {
     expect(cells(travel)[2]).toBe("–поза планом");
   });
 
-  it("BUD-06@PoC AC15: base «Сер. за 3 міс.» — soft red, strong red and soft green by the API's tone; one cell, no percent column", async () => {
+  it("BUD-06@poc AC15: base «Сер. за 3 міс.» — soft red, strong red and soft green by the API's tone; one cell, no percent column", async () => {
     open(api());
     const expenses = await screen.findByRole("table", { name: "Витрати" });
     const tone = (name: string, text: RegExp) =>
@@ -281,7 +281,7 @@ describe("BUD-06@PoC FR 1: the table of categories", () => {
     expect(h.some((x) => /^%$|відсот/i.test(x))).toBe(false);
   });
 
-  it("BUD-06@PoC FR 1: the amounts are shown from the decimal strings — no float rounding, no re-sort", async () => {
+  it("BUD-06@poc FR 1: the amounts are shown from the decimal strings — no float rounding, no re-sort", async () => {
     const big = "12345678901234567890.12";
     const body = compare("avg3");
     body.expenses.categories = [
@@ -299,7 +299,7 @@ describe("BUD-06@PoC FR 1: the table of categories", () => {
     expect(within(expenses).getByText("12 345 678 901 234 567 890 €")).toBeTruthy();
   });
 
-  it("BUD-06@PoC AC7: a category with a zero base shows the difference in euros without a percentage", async () => {
+  it("BUD-06@poc AC7: a category with a zero base shows the difference in euros without a percentage", async () => {
     const body = compare("avg3");
     body.expenses.categories = [
       row(
@@ -316,7 +316,7 @@ describe("BUD-06@PoC FR 1: the table of categories", () => {
     expect(within(rowOf(expenses, "Подарунки")).getByText("▲ 80,00 €")).toBeTruthy();
   });
 
-  it("BUD-06@PoC AC12: the base columns are named by the chosen base; the control reads «Порівняти з:» and there is no «База»", async () => {
+  it("BUD-06@poc AC12: the base columns are named by the chosen base; the control reads «Порівняти з:» and there is no «База»", async () => {
     open(api());
     const select = (await screen.findByLabelText("Порівняти з:")) as HTMLSelectElement;
     expect(select.value).toBe("avg3");
@@ -328,7 +328,7 @@ describe("BUD-06@PoC FR 1: the table of categories", () => {
     expect(heads(expenses)).not.toContain("База");
   });
 
-  it("BUD-06@PoC AC13: «Попередній період», «Той самий період минулого року» and «Середнє за 12 міс.» name the columns", async () => {
+  it("BUD-06@poc AC13: «Попередній період», «Той самий період минулого року» and «Середнє за 12 міс.» name the columns", async () => {
     open(api());
     const select = (await screen.findByLabelText("Порівняти з:")) as HTMLSelectElement;
     const expected: [string, string, string][] = [
@@ -343,7 +343,7 @@ describe("BUD-06@PoC FR 1: the table of categories", () => {
     }
   });
 
-  it("BUD-06@PoC AC2: the three largest changes are explained as facts — «Кафе і ресторани: ▲ 240,00 € до середнього, на 6 транзакцій більше»", async () => {
+  it("BUD-06@poc AC2: the three largest changes are explained as facts — «Кафе і ресторани: ▲ 240,00 € до середнього, на 6 транзакцій більше»", async () => {
     open(api());
     const card = await screen.findByRole("region", { name: "Найбільші зміни" });
     const items = within(card)
@@ -357,8 +357,8 @@ describe("BUD-06@PoC FR 1: the table of categories", () => {
   });
 });
 
-describe("BUD-06@PoC: the base, the window and the approximate counts", () => {
-  it("BUD-06@PoC AC1: a period in progress compares the same dates; «Повний попередній період» asks for the base whole", async () => {
+describe("BUD-06@poc: the base, the window and the approximate counts", () => {
+  it("BUD-06@poc AC1: a period in progress compares the same dates; «Повний попередній період» asks for the base whole", async () => {
     const cut = compare("previous", {
       inProgress: true,
       finished: false,
@@ -385,7 +385,7 @@ describe("BUD-06@PoC: the base, the window and the approximate counts", () => {
     expect(await screen.findByText(/база цілком: 1–31 жовт\. 2026/)).toBeTruthy();
   });
 
-  it("BUD-06@PoC AC6: the base on 31 March ends on the last day of the shorter month, as the API gives it", async () => {
+  it("BUD-06@poc AC6: the base on 31 March ends on the last day of the shorter month, as the API gives it", async () => {
     const body = compare("previous", {
       inProgress: true,
       window: { from: "2026-03-01", to: "2026-03-31" },
@@ -405,7 +405,7 @@ describe("BUD-06@PoC: the base, the window and the approximate counts", () => {
     expect(await screen.findByText(/база на ту саму дату: 1–28 лют\. 2026/)).toBeTruthy();
   });
 
-  it("BUD-06@PoC AC5: no data a year ago — «Той самий період минулого року» is inactive with the reason and a link to import; the average says «за 2 міс.»", async () => {
+  it("BUD-06@poc AC5: no data a year ago — «Той самий період минулого року» is inactive with the reason and a link to import; the average says «за 2 міс.»", async () => {
     const body = compare("avg6", {
       bases: [
         { base: "previous", available: true, reason: null, months: null },
@@ -434,7 +434,7 @@ describe("BUD-06@PoC: the base, the window and the approximate counts", () => {
     expect(await screen.findByText("за 2 міс.")).toBeTruthy();
   });
 
-  it("BUD-06@PoC EC «База недоступна»: the table keeps the plan, the base columns show «–» and a note says why", async () => {
+  it("BUD-06@poc EC «База недоступна»: the table keeps the plan, the base columns show «–» and a note says why", async () => {
     const body = {
       ...compare("last-year"),
       base: { available: false, base: "last-year", full: false, months: null, window: null },
@@ -455,7 +455,7 @@ describe("BUD-06@PoC: the base, the window and the approximate counts", () => {
     expect(screen.queryByRole("region", { name: "Найбільші зміни" })).toBeNull();
   });
 
-  it("BUD-06@PoC FR 1: the approximate notice shows its counts — the nearest rate and the missing rate", async () => {
+  it("BUD-06@poc FR 1: the approximate notice shows its counts — the nearest rate and the missing rate", async () => {
     const body = compare("avg3", { approximate: { nearestRateCount: 3, unavailableCount: 2 } });
     open(api(() => ({ status: 200, body })));
     expect(await screen.findByText(/3 транзакції за найближчим курсом/)).toBeTruthy();
@@ -463,7 +463,7 @@ describe("BUD-06@PoC: the base, the window and the approximate counts", () => {
   });
 });
 
-describe("BUD-06@PoC: «З початку року» of a past year (owner, 2026-11-19)", () => {
+describe("BUD-06@poc: «З початку року» of a past year (owner, 2026-11-19)", () => {
   const past = compare("last-year", {
     type: "ytd",
     finishedPeriods: 30,
@@ -479,7 +479,7 @@ describe("BUD-06@PoC: «З початку року» of a past year (owner, 2026
       window: { from: "2024-01-01", to: "2024-11-19" },
     },
   });
-  it("CMP-72@PoC FR 2: «‹» works for «З початку року» and goes to the year before; «Повний попередній період» is offered although `inProgress` is false", async () => {
+  it("CMP-72@poc FR 2: «‹» works for «З початку року» and goes to the year before; «Повний попередній період» is offered although `inProgress` is false", async () => {
     const fake = api((u) => ({
       status: 200,
       body: { ...past, base: { ...past.base, full: u.searchParams.get("full") === "true" } },
@@ -498,7 +498,7 @@ describe("BUD-06@PoC: «З початку року» of a past year (owner, 2026
     await waitFor(() => expect(lastAsk().searchParams.get("period")).toBe("2024"));
   });
 
-  it("CMP-72@PoC FR 2: «‹» of «З початку року» is inactive, with «Даних раніше немає», when the history starts in that year", async () => {
+  it("CMP-72@poc FR 2: «‹» of «З початку року» is inactive, with «Даних раніше немає», when the history starts in that year", async () => {
     const fake = api(() => ({ status: 200, body: { ...past, finishedPeriods: 13 } }));
     open(fake, "#/planning/budget/compare?type=ytd&period=2025");
     await screen.findByRole("table", { name: "Витрати" });
@@ -512,8 +512,8 @@ describe("BUD-06@PoC: «З початку року» of a past year (owner, 2026
   });
 });
 
-describe("BUD-06@PoC AC1: the default period", () => {
-  it("BUD-06@PoC AC1: opened without a choice on the 12th, the screen shows the month in progress, the same dates, and offers «Повний попередній період»", async () => {
+describe("BUD-06@poc AC1: the default period", () => {
+  it("BUD-06@poc AC1: opened without a choice on the 12th, the screen shows the month in progress, the same dates, and offers «Повний попередній період»", async () => {
     const cut = compare("previous", {
       inProgress: true,
       finished: false,
@@ -535,8 +535,8 @@ describe("BUD-06@PoC AC1: the default period", () => {
   });
 });
 
-describe("CMP-72@PoC: the lists and «‹»", () => {
-  it("CMP-72@PoC FR 1: the list opens on the chosen option; Home and End go to the first and the last", async () => {
+describe("CMP-72@poc: the lists and «‹»", () => {
+  it("CMP-72@poc FR 1: the list opens on the chosen option; Home and End go to the first and the last", async () => {
     open(api());
     await screen.findByRole("table", { name: "Витрати" });
     fireEvent.click(screen.getByRole("button", { name: "Тип періоду: Місяць" }));
@@ -557,7 +557,7 @@ describe("CMP-72@PoC: the lists and «‹»", () => {
     expect(document.activeElement).toBe(chosen);
   });
 
-  it("CMP-72@PoC FR 2: «‹» of «З початку року» is inactive when the history starts after the end of the earlier window (history from December 2025, today November 2026)", async () => {
+  it("CMP-72@poc FR 2: «‹» of «З початку року» is inactive when the history starts after the end of the earlier window (history from December 2025, today November 2026)", async () => {
     open(
       api((u) => ({
         status: 200,
@@ -575,7 +575,7 @@ describe("CMP-72@PoC: the lists and «‹»", () => {
     );
   });
 
-  it("CMP-72@PoC FR 1: the reason of an inactive base keeps «IV квартал» in capitals", async () => {
+  it("CMP-72@poc FR 1: the reason of an inactive base keeps «IV квартал» in capitals", async () => {
     const body = compare("previous", {
       type: "quarter",
       bases: [
@@ -598,8 +598,8 @@ describe("CMP-72@PoC: the lists and «‹»", () => {
   });
 });
 
-describe("CMP-72@PoC: the period picker", () => {
-  it("CMP-72@PoC AC1: the type «Квартал» turns «Жовтень 2026» into «IV квартал 2026» and the table is built for the quarter", async () => {
+describe("CMP-72@poc: the period picker", () => {
+  it("CMP-72@poc AC1: the type «Квартал» turns «Жовтень 2026» into «IV квартал 2026» and the table is built for the quarter", async () => {
     const fake = api();
     open(fake);
     await screen.findByRole("table", { name: "Витрати" });
@@ -610,7 +610,7 @@ describe("CMP-72@PoC: the period picker", () => {
     expect(lastAsk().searchParams.get("period")).toBe("2026-Q4");
   });
 
-  it("CMP-72@PoC AC2: type «Рік», «‹» shows 2025 and the base is «Минулий рік»", async () => {
+  it("CMP-72@poc AC2: type «Рік», «‹» shows 2025 and the base is «Минулий рік»", async () => {
     open(api(), "#/planning/budget/compare?type=year&period=2026");
     await screen.findByRole("table", { name: "Витрати" });
     fireEvent.click(screen.getByRole("button", { name: "Попередній період" }));
@@ -621,7 +621,7 @@ describe("CMP-72@PoC: the period picker", () => {
     expect(within(select).getByRole("option", { name: "Минулий рік" })).toBeTruthy();
   });
 
-  it("CMP-72@PoC AC3: «›» is inactive for the current month", async () => {
+  it("CMP-72@poc AC3: «›» is inactive for the current month", async () => {
     open(api(), "#/planning/budget/compare?type=month&period=2026-11&base=previous");
     await screen.findByRole("table", { name: "Витрати" });
     expect(screen.getByRole("button", { name: "Наступний період" }).getAttribute("aria-disabled")).toBe(
@@ -629,7 +629,7 @@ describe("CMP-72@PoC: the period picker", () => {
     );
   });
 
-  it("CMP-72@PoC AC4: the list of types holds «Місяць», «Квартал», «З початку року», «Рік» and no «Власний»", async () => {
+  it("CMP-72@poc AC4: the list of types holds «Місяць», «Квартал», «З початку року», «Рік» and no «Власний»", async () => {
     open(api());
     await screen.findByRole("table", { name: "Витрати" });
     const opener = screen.getByRole("button", { name: "Тип періоду: Місяць" });
@@ -641,7 +641,7 @@ describe("CMP-72@PoC: the period picker", () => {
     expect(options).toEqual(["✓Місяць", "Квартал", "З початку року", "Рік"]);
   });
 
-  it("CMP-72@PoC AC6: a change by an arrow is announced politely — «Показано: Вересень 2026»", async () => {
+  it("CMP-72@poc AC6: a change by an arrow is announced politely — «Показано: Вересень 2026»", async () => {
     open(api());
     await screen.findByRole("table", { name: "Витрати" });
     fireEvent.click(screen.getByRole("button", { name: "Попередній період" }));
@@ -650,7 +650,7 @@ describe("CMP-72@PoC: the period picker", () => {
     );
   });
 
-  it("CMP-72@PoC FR 1: the keyboard opens the type list, Esc closes it and the focus returns to the opener", async () => {
+  it("CMP-72@poc FR 1: the keyboard opens the type list, Esc closes it and the focus returns to the opener", async () => {
     open(api());
     await screen.findByRole("table", { name: "Витрати" });
     const opener = screen.getByRole("button", { name: "Тип періоду: Місяць" });
@@ -663,8 +663,8 @@ describe("CMP-72@PoC: the period picker", () => {
   });
 });
 
-describe("BUD-06@PoC FR 11: S-290 «Рік: план і факт»", () => {
-  it("BUD-06@PoC AC11: 12 months of 2026, December only the plan in grey, «Разом за рік», «План», «Різниця» and «Дохід» on top", async () => {
+describe("BUD-06@poc FR 11: S-290 «Рік: план і факт»", () => {
+  it("BUD-06@poc AC11: 12 months of 2026, December only the plan in grey, «Разом за рік», «План», «Різниця» and «Дохід» on top", async () => {
     open(api(), "#/planning/budget/compare?type=year&period=2026&view=year");
     const table = await screen.findByRole("table", { name: "2026 · план і факт за місяцями" });
     const h = heads(table);
@@ -679,7 +679,7 @@ describe("BUD-06@PoC FR 11: S-290 «Рік: план і факт»", () => {
     expect(lastAsk().searchParams.get("year")).toBe("2026");
   });
 
-  it("BUD-06@PoC AC14: «Рік: план і факт» of «III квартал 2026» shows the 12 months of 2026", async () => {
+  it("BUD-06@poc AC14: «Рік: план і факт» of «III квартал 2026» shows the 12 months of 2026", async () => {
     open(api(), "#/planning/budget/compare?type=quarter&period=2026-Q3");
     await screen.findByRole("table", { name: "Витрати" });
     fireEvent.click(screen.getByRole("radio", { name: "Рік: план і факт" }));
@@ -688,7 +688,7 @@ describe("BUD-06@PoC FR 11: S-290 «Рік: план і факт»", () => {
     expect(lastAsk().searchParams.get("year")).toBe("2026");
   });
 
-  it("BUD-06@PoC AC12: the switch «З порівнянням / Рік: план і факт» stays visible after the type changes to «Квартал» and «Рік»", async () => {
+  it("BUD-06@poc AC12: the switch «З порівнянням / Рік: план і факт» stays visible after the type changes to «Квартал» and «Рік»", async () => {
     open(api());
     await screen.findByRole("table", { name: "Витрати" });
     for (const type of ["Квартал", "Рік"]) {
@@ -701,8 +701,8 @@ describe("BUD-06@PoC FR 11: S-290 «Рік: план і факт»", () => {
   });
 });
 
-describe("BUD-06@PoC FR 1: «З початку року»", () => {
-  it("BUD-06@PoC AC10: the type «З початку року» gives «Січень — жовтень 2026» and the base «Той самий період минулого року»", async () => {
+describe("BUD-06@poc FR 1: «З початку року»", () => {
+  it("BUD-06@poc AC10: the type «З початку року» gives «Січень — жовтень 2026» and the base «Той самий період минулого року»", async () => {
     open(api(), "#/planning/budget/compare?type=month&period=2026-10&base=avg3", "2026-10-20");
     await screen.findByRole("table", { name: "Витрати" });
     fireEvent.click(screen.getByRole("button", { name: "Тип періоду: Місяць" }));
@@ -714,8 +714,8 @@ describe("BUD-06@PoC FR 1: «З початку року»", () => {
   });
 });
 
-describe("BUD-06@PoC «Стани інтерфейсу»", () => {
-  it("BUD-06@PoC EC loading: the skeleton of the table is shown while the answer is awaited", async () => {
+describe("BUD-06@poc «Стани інтерфейсу»", () => {
+  it("BUD-06@poc EC loading: the skeleton of the table is shown while the answer is awaited", async () => {
     let release: (r: Reply) => void = () => undefined;
     const wait = new Promise<Reply>((r) => (release = r));
     const fake = fakeApi({
@@ -729,7 +729,7 @@ describe("BUD-06@PoC «Стани інтерфейсу»", () => {
     expect(await screen.findByRole("table", { name: "Витрати" })).toBeTruthy();
   });
 
-  it("BUD-06@PoC EC empty: without a finished period — «Ще немає завершених періодів для порівняння» with a link to import", async () => {
+  it("BUD-06@poc EC empty: without a finished period — «Ще немає завершених періодів для порівняння» with a link to import", async () => {
     open(api(() => ({ status: 200, body: compare("avg3", { finishedPeriods: 0 }) })));
     expect(
       await screen.findByRole("heading", { name: "Ще немає завершених періодів для порівняння" }),
@@ -738,7 +738,7 @@ describe("BUD-06@PoC «Стани інтерфейсу»", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("BUD-06@PoC EC error: «Не вдалося побудувати порівняння» with «Спробувати ще раз» that asks again", async () => {
+  it("BUD-06@poc EC error: «Не вдалося побудувати порівняння» with «Спробувати ще раз» that asks again", async () => {
     let fail = true;
     open(api(() => (fail ? problem(500, "INTERNAL") : { status: 200, body: compare() })));
     expect((await screen.findByRole("alert")).textContent).toContain("Не вдалося побудувати порівняння");
@@ -750,7 +750,7 @@ describe("BUD-06@PoC «Стани інтерфейсу»", () => {
     expect(screen.getByRole("button", { name: "Тип періоду: Місяць" })).toBeTruthy();
   });
 
-  it("BUD-06@PoC EC error: a function that is off (404) is said plainly, not as a broken table", async () => {
+  it("BUD-06@poc EC error: a function that is off (404) is said plainly, not as a broken table", async () => {
     open(api(() => problem(404, "NOT_FOUND")));
     expect((await screen.findByRole("alert")).textContent).toMatch(
       /Не вдалося побудувати порівняння|тимчасово недоступне/,

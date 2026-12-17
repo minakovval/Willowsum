@@ -4,8 +4,8 @@
 **Реліз:** main-flows · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: CMP-26@PoC
-- Залежить від: CMP-02@PoC, CMP-03@PoC, CMP-04@PoC, CMP-13@PoC, CMP-22@PoC, CMP-23@PoC, CMP-24@PoC, CMP-25@PoC, CMP-73@PoC, DS-12@PoC
+- Розширює: CMP-26@poc
+- Залежить від: CMP-02@poc, CMP-03@poc, CMP-04@poc, CMP-13@poc, CMP-22@poc, CMP-23@poc, CMP-24@poc, CMP-25@poc, CMP-73@poc, DS-12@poc
 - Дизайн: —
 - Спільні правила: П-13, П-16, DS-06, DS-14
 - Сценарії: —

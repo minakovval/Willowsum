@@ -8,8 +8,8 @@ const css = readFileSync(fileURLToPath(new URL("../styles/components.css", impor
 const rule = (selector: string) =>
   css.match(new RegExp(`\\n${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
 
-describe("CMP-59@PoC IconButton styles", () => {
-  it("CMP-59@PoC AC1: the button has no border and the icon is `ink-muted` (566174, light)", () => {
+describe("CMP-59@poc IconButton styles", () => {
+  it("CMP-59@poc AC1: the button has no border and the icon is `ink-muted` (566174, light)", () => {
     const button = rule(".ws-icon-button");
     expect(button).toMatch(/border:\s*0/);
     expect(button).toMatch(/background:\s*transparent/);
@@ -17,14 +17,14 @@ describe("CMP-59@PoC IconButton styles", () => {
     expect(colors["ink-muted"].light).toBe("#566174");
   });
 
-  it('CMP-59@PoC AC3: while its menu is open (aria-expanded="true") the button ground is `surface-300` (F1F1EF, light)', () => {
+  it('CMP-59@poc AC3: while its menu is open (aria-expanded="true") the button ground is `surface-300` (F1F1EF, light)', () => {
     expect(css).toMatch(
       /\.ws-icon-button\[aria-expanded="true"\] \{\s*background:\s*var\(--ws-surface-300\)/,
     );
     expect(colors["surface-300"].light.toUpperCase()).toBe("#F1F1EF");
   });
 
-  it("CMP-59@PoC AC5: whatever the visible size (32 px, 28 px compact), the hit area is 44 × 44 px (`touch-target`)", () => {
+  it("CMP-59@poc AC5: whatever the visible size (32 px, 28 px compact), the hit area is 44 × 44 px (`touch-target`)", () => {
     const button = rule(".ws-icon-button");
     expect(button).toMatch(/min-width:\s*var\(--ws-space-6\)/);
     expect(button).toMatch(/min-height:\s*var\(--ws-space-6\)/);
@@ -36,7 +36,7 @@ describe("CMP-59@PoC IconButton styles", () => {
     expect(hit).toMatch(/height:\s*var\(--ws-touch-target\)/);
   });
 
-  it("DS-24@PoC FR 4: an inactive (aria-disabled) button looks inactive like Button — 35 % opacity, not-allowed cursor, no hover ground", () => {
+  it("DS-24@poc FR 4: an inactive (aria-disabled) button looks inactive like Button — 35 % opacity, not-allowed cursor, no hover ground", () => {
     expect(css).toMatch(
       /\.ws-icon-button\[aria-disabled="true"\],\s*\.ws-icon-button\[aria-disabled="true"\]:hover \{\s*background:\s*transparent;\s*opacity:\s*0\.35;\s*cursor:\s*not-allowed;/,
     );

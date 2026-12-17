@@ -49,7 +49,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-21@PoC «Правила з історії розбору» e) (wave 2 row 237) on a real PostgreSQL, through the real API and the worker
+ * BUD-21@poc «Правила з історії розбору» e) (wave 2 row 237) on a real PostgreSQL, through the real API and the worker
  * as src/wiring.ts wires it: the check on the history (FR 18), the suggestions against the space's transactions (FR 19)
  * and rules (FR 20), the acceptance into ordinary rules «з історії» below the existing ones in the order of FR 20 with
  * their tags created and «Застосувати до наявних» as one run with «Відмінити» for 7 days (FR 22), the rejection for
@@ -479,8 +479,9 @@ beforeEach(() => {
 function fortyAndSix(): Line[] {
   const words = merchantWords(46);
   const lines: Line[] = [];
-  for (const w of [...words.slice(0, 39), "SILPO"])
-    lines.push(...times(3, { description: w, category: "Продукти" }));
+  // One category per merchant: merchants of one category are one rule «одне з N» (BUD-21@main-flows FR 9).
+  for (const [i, w] of [...words.slice(0, 39), "SILPO"].entries())
+    lines.push(...times(3, { description: w, category: i < 39 ? `Група ${i + 1}` : "Продукти" }));
   for (const w of words.slice(40, 46))
     lines.push(
       { description: w, category: "Дім" },
@@ -489,8 +490,8 @@ function fortyAndSix(): Line[] {
   return lines;
 }
 
-describe("BUD-21@PoC FR 18: the rolling monthly check on the history", () => {
-  it("BUD-21@PoC AC20: 1 000 rows, 100 in each of 10 months — the coverage and the agreement are counted together on the 900 rows of the latest 9 months, each month by the rules derived from every row before it; for 40 rows the history is too short", async () => {
+describe("BUD-21@poc FR 18: the rolling monthly check on the history", () => {
+  it("BUD-21@poc AC20: 1 000 rows, 100 in each of 10 months — the coverage and the agreement are counted together on the 900 rows of the latest 9 months, each month by the rules derived from every row before it; for 40 rows the history is too short", async () => {
     const space = await newSpace();
     const habits: Line[] = [
       { description: "SILPO", category: "Продукти" },
@@ -586,8 +587,8 @@ describe("BUD-21@main-flows FR 6: the 80/20 check in the derivation response", (
   });
 });
 
-describe("BUD-21@PoC FR 19: the suggestions against the space's transactions", () => {
-  it("BUD-21@PoC AC21: 60 transactions imported from statements, which no suggestion matches — the warning about the descriptions, and each suggestion its own count of existing transactions", async () => {
+describe("BUD-21@poc FR 19: the suggestions against the space's transactions", () => {
+  it("BUD-21@poc AC21: 60 transactions imported from statements, which no suggestion matches — the warning about the descriptions, and each suggestion its own count of existing transactions", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const imported = await addMany(space, account, "POS TERMINAL 4410", 60);
@@ -613,8 +614,8 @@ describe("BUD-21@PoC FR 19: the suggestions against the space's transactions", (
   });
 });
 
-describe("BUD-21@PoC FR 20: the suggestions against the space's rules", () => {
-  it("BUD-21@PoC AC22: a rule «Мерчант дорівнює Netflix → Підписки» — no suggestion for Netflix", async () => {
+describe("BUD-21@poc FR 20: the suggestions against the space's rules", () => {
+  it("BUD-21@poc AC22: a rule «Мерчант дорівнює Netflix → Підписки» — no suggestion for Netflix", async () => {
     const space = await newSpace();
     const first = await confirmed(space, history(times(5, { description: "NETFLIX", category: "Підписки" })));
     const before = await derivation(space, first.derivationId);
@@ -623,7 +624,7 @@ describe("BUD-21@PoC FR 20: the suggestions against the space's rules", () => {
     expect(named(await derivation(space, first.derivationId), "netflix")).toBeUndefined();
   });
 
-  it("BUD-21@PoC AC23: a rule «Мерчант дорівнює Spotify → Підписки» and a suggestion «Spotify → Розваги» — marked as conflicting with that rule's number and not selected", async () => {
+  it("BUD-21@poc AC23: a rule «Мерчант дорівнює Spotify → Підписки» and a suggestion «Spotify → Розваги» — marked as conflicting with that rule's number and not selected", async () => {
     const space = await newSpace();
     const { derivationId } = await confirmed(
       space,
@@ -647,8 +648,8 @@ describe("BUD-21@PoC FR 20: the suggestions against the space's rules", () => {
   });
 });
 
-describe("BUD-21@PoC FR 22: the acceptance", () => {
-  it("BUD-21@PoC AC24: 40 confident and 6 conflicting accepted as selected without «Застосувати до наявних» — 40 rules «з історії» below the existing ones, 6 left, no existing transaction changed, an audit entry, and a new «Сільпо» takes its category by the rule", async () => {
+describe("BUD-21@poc FR 22: the acceptance", () => {
+  it("BUD-21@poc AC24: 40 confident and 6 conflicting accepted as selected without «Застосувати до наявних» — 40 rules «з історії» below the existing ones, 6 left, no existing transaction changed, an audit entry, and a new «Сільпо» takes its category by the rule", async () => {
     const space = await newSpace();
     // The file's categories are made at its confirmation; the rule by hand and the transaction come before the acceptance.
     const { derivationId } = await confirmed(space, history(fortyAndSix()));
@@ -689,7 +690,7 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
   });
 
   it(
-    "BUD-21@PoC AC25: accepted with «Застосувати до наявних» over 180 matching transactions, 5 of them set by hand — 175 categorized in one run, 5 skipped as manual, «Відмінити» for 7 days",
+    "BUD-21@poc AC25: accepted with «Застосувати до наявних» over 180 matching transactions, 5 of them set by hand — 175 categorized in one run, the 5 set by hand are not even in the run (BUD-21@main-flows FR 12), «Відмінити» for 7 days",
     { timeout: 180_000 },
     async () => {
       const space = await newSpace();
@@ -715,7 +716,7 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
         suggestions: selectedOf(got),
       });
       expect(matches.statusCode, matches.body).toBe(200);
-      expect(matches.json()).toEqual({ count: 180, transfers: 0, truncated: false });
+      expect(matches.json()).toEqual({ count: 175, withoutCategory: 175, transfers: 0, truncated: false });
 
       const res = await accept(space, derivationId, { suggestions: selectedOf(got), apply: true });
       expect(res.statusCode, res.body).toBe(201);
@@ -723,9 +724,9 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
       expect(run).toMatchObject({
         derivationId,
         status: "completed",
-        count: 180,
+        count: 175,
         changed: 175,
-        skipped: { manual: 5, unchanged: 0, unavailable: 0 },
+        skipped: { manual: 0, unchanged: 0, unavailable: 0 },
         undo: { available: true, until: new Date(Date.parse(run.endedAt) + 7 * DAY).toISOString() },
       });
       const rules = await listRules(space);
@@ -750,14 +751,14 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
     },
   );
 
-  it("BUD-21@PoC AC26: the accepted rules stand below the existing ones in the order of FR 20 — more conditions, then the larger N, then the name", async () => {
+  it("BUD-21@poc AC26: the accepted rules stand below the existing ones in the order of FR 20 — more conditions, then the larger N, then the name", async () => {
     const space = await newSpace();
     // «SILPO» 15 rows, «ATB» 40, «AMAZON» 15 (a tie on N with «SILPO» goes by the name).
     const { derivationId } = await confirmed(
       space,
       history([
         ...times(15, { description: "SILPO", category: "Продукти" }),
-        ...times(40, { description: "ATB", category: "Продукти" }),
+        ...times(40, { description: "ATB", category: "Ринок" }),
         ...times(15, { description: "AMAZON", category: "Дім" }),
       ]),
     );
@@ -780,7 +781,41 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
     expect(rules.map((r) => r.position)).toEqual([1, 2, 3, 4]);
   });
 
-  it("BUD-21@PoC FR 20: a suggestion with two conditions stands above those with one; the pencil's change is written as changed", async () => {
+  it("BUD-21@main-flows FR 9, AC12: two merchants of one category are one suggestion «Мерчант — одне з 2»; accepting it creates one rule «одне з» that sets the category for either merchant", async () => {
+    const space = await newSpace();
+    const { derivationId } = await confirmed(
+      space,
+      history([
+        ...times(6, { description: "UKLON", category: "Пальне" }),
+        ...times(5, { description: "BOLT", category: "Пальне" }),
+      ]),
+    );
+    const got = await derivation(space, derivationId);
+    expect(got.suggestions).toHaveLength(1);
+    const [one] = got.suggestions;
+    expect(one).toMatchObject({ kind: "confident", matched: 11, conditions: [{ operator: "oneOf" }] });
+    const oneOf = one!.conditions[0] as unknown as { value: string; values: string[] };
+    expect(oneOf.values).toHaveLength(2);
+    // ARC-07 FR 3: «oneOf» keeps the required `value`, the merchant with the most rows (values[0]).
+    expect(oneOf.value).toBe(oneOf.values[0]);
+    const res = await accept(space, derivationId, { suggestions: [{ ordinal: one!.ordinal }] });
+    expect(res.statusCode, res.body).toBe(201);
+    const rules = await listRules(space);
+    expect(rules).toHaveLength(1);
+    expect(rules[0]).toMatchObject({
+      origin: "history",
+      conditions: [{ field: "merchant", operator: "oneOf" }],
+    });
+    const account = await createAccount(space);
+    const taxi = await categoryNamed(space.householdId, "Пальне");
+    for (const merchant of ["UKLON", "BOLT"]) {
+      const id = await add(space, account, merchant);
+      await runWorker(space.householdId);
+      expect(await categoryOf(space, id), merchant).toMatchObject({ categoryId: taxi, source: "rule" });
+    }
+  });
+
+  it("BUD-21@poc FR 20: a suggestion with two conditions stands above those with one; the pencil's change is written as changed", async () => {
     const space = await newSpace();
     const { derivationId } = await confirmed(
       space,
@@ -816,7 +851,7 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
     expect(String(rules[1]!.conditions[0]!.value).toLowerCase()).toBe("atb");
   });
 
-  it("BUD-21@PoC AC19: the tag of an accepted suggestion missing in the space is created at the acceptance, with its audit entry, and the run adds it", async () => {
+  it("BUD-21@poc AC19: the tag of an accepted suggestion missing in the space is created at the acceptance, with its audit entry, and the run adds it", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const existing = await add(space, account, "NETFLIX");
@@ -847,7 +882,7 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
     expect(detail.json().tags).toMatchObject([{ name: "родина" }]);
   });
 
-  it("BUD-21@PoC AC18: a suggestion «Переказ» accepted through the acceptance — the new «На свою картку» is a one-sided transfer awaiting confirmation; an existing one is left as it is (lead decision, owner question)", async () => {
+  it("BUD-21@poc AC18: a suggestion «Переказ» accepted through the acceptance — the new «На свою картку» is a one-sided transfer awaiting confirmation; an existing one is left as it is (lead decision, owner question)", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const old = await add(space, account, OWN_CARD, "-1000.00");
@@ -879,13 +914,13 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
     expect(await categoryOf(space, fresh)).toMatchObject({ categoryId: null, source: "none" });
   });
 
-  it("BUD-14@PoC FR 16: «Правила категорій» shows the rules «з історії» and the count of the suggestions not accepted yet", async () => {
+  it("BUD-14@poc FR 16: «Правила категорій» shows the rules «з історії» and the count of the suggestions not accepted yet", async () => {
     const space = await newSpace();
     const { derivationId } = await confirmed(
       space,
       history([
         ...times(5, { description: "SILPO", category: "Продукти" }),
-        ...times(5, { description: "ATB", category: "Продукти" }),
+        ...times(5, { description: "ATB", category: "Ринок" }),
       ]),
     );
     const list = async () => (await call(space, "GET", "/v1/category-rule-derivations")).json();
@@ -899,7 +934,7 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
     expect((await listRules(space)).map((r) => r.origin)).toEqual(["history"]);
   });
 
-  it("BUD-21@PoC FR 22: two acceptances of the same suggestions at once write their rules once; the other is told to reload", async () => {
+  it("BUD-21@poc FR 22: two acceptances of the same suggestions at once write their rules once; the other is told to reload", async () => {
     const space = await newSpace();
     const { derivationId } = await confirmed(
       space,
@@ -912,7 +947,7 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
     expect(await listRules(space)).toHaveLength(1);
   });
 
-  it("BUD-21@PoC FR 22: an acceptance that reads the suggestions after another one of them committed is told to reload (409), not that the ordinal is invalid (400)", async () => {
+  it("BUD-21@poc FR 22: an acceptance that reads the suggestions after another one of them committed is told to reload (409), not that the ordinal is invalid (400)", async () => {
     const space = await newSpace();
     const { derivationId } = await confirmed(
       space,
@@ -926,7 +961,7 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
     expect(await listRules(space)).toHaveLength(1);
   });
 
-  it("BUD-21@PoC FR 22: with another run of the space still running the acceptance with «Застосувати до наявних» writes nothing", async () => {
+  it("BUD-21@poc FR 22: with another run of the space still running the acceptance with «Застосувати до наявних» writes nothing", async () => {
     const space = await newSpace();
     const { derivationId } = await confirmed(
       space,
@@ -948,8 +983,8 @@ describe("BUD-21@PoC FR 22: the acceptance", () => {
   });
 });
 
-describe("BUD-21@PoC FR 23: the rejection", () => {
-  it("BUD-21@PoC AC28: a rejected «Rozetka → Дім» is not shown when the same file is derived again or uploaded again after it was deleted; the rest and their order are the same", async () => {
+describe("BUD-21@poc FR 23: the rejection", () => {
+  it("BUD-21@poc AC28: a rejected «Rozetka → Дім» is not shown when the same file is derived again or uploaded again after it was deleted; the rest and their order are the same", async () => {
     const space = await newSpace();
     const bytes = history([
       ...times(5, { description: "ROZETKA", category: "Дім" }),
@@ -986,8 +1021,8 @@ describe("BUD-21@PoC FR 23: the rejection", () => {
   });
 });
 
-describe("BUD-21@PoC EC8: the category of a suggestion deleted or merged before the acceptance", () => {
-  it("BUD-21@PoC EC8: a deleted category — the acceptance is refused with that reason and nothing is written; a merged one — the suggestion takes the target category", async () => {
+describe("BUD-21@poc EC8: the category of a suggestion deleted or merged before the acceptance", () => {
+  it("BUD-21@poc EC8: a deleted category — the acceptance is refused with that reason and nothing is written; a merged one — the suggestion takes the target category", async () => {
     const space = await newSpace();
     const { derivationId } = await confirmed(
       space,
@@ -1026,8 +1061,8 @@ describe("BUD-21@PoC EC8: the category of a suggestion deleted or merged before 
   });
 });
 
-describe("BUD-21@PoC «Права доступу», FR 26: the space, the flags, the audit", () => {
-  it("BUD-21@PoC FR 22: another space's derivation is not found for the page, the dialog, the acceptance and the rejection; a scoped member gets not found for the page and forbidden for the acceptance", async () => {
+describe("BUD-21@poc «Права доступу», FR 26: the space, the flags, the audit", () => {
+  it("BUD-21@poc FR 22: another space's derivation is not found for the page, the dialog, the acceptance and the rejection; a scoped member gets not found for the page and forbidden for the acceptance", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const { derivationId } = await confirmed(
@@ -1066,7 +1101,7 @@ describe("BUD-21@PoC «Права доступу», FR 26: the space, the flags,
     expect(await listRules(space)).toHaveLength(0);
   });
 
-  it("BUD-21@PoC FR 22: with the flag `categorization.rules` or `categorization.history-rules` off the acceptance is not found", async () => {
+  it("BUD-21@poc FR 22: with the flag `categorization.rules` or `categorization.history-rules` off the acceptance is not found", async () => {
     const space = await newSpace();
     const { derivationId } = await confirmed(
       space,
@@ -1082,7 +1117,7 @@ describe("BUD-21@PoC «Права доступу», FR 26: the space, the flags,
     expect(await listRules(space)).toHaveLength(0);
   });
 
-  it("BUD-21@PoC FR 26: the acceptance, the rules, the run and the rejection are in the audit log — ids and counts, nothing of the file", async () => {
+  it("BUD-21@poc FR 26: the acceptance, the rules, the run and the rejection are in the audit log — ids and counts, nothing of the file", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await add(space, account, "SILPO ZHYTOMYRSKA");
@@ -1129,8 +1164,8 @@ describe("BUD-21@PoC «Права доступу», FR 26: the space, the flags,
   });
 });
 
-describe("BUD-21@PoC FR 22: the run of an acceptance in the background", () => {
-  it("ARC-04@PoC FR 4: the part job of an acceptance's run is dead — nothing changes until the daily recovery puts it back, then each transaction takes its own rule's category", async () => {
+describe("BUD-21@poc FR 22: the run of an acceptance in the background", () => {
+  it("ARC-04@poc FR 4: the part job of an acceptance's run is dead — nothing changes until the daily recovery puts it back, then each transaction takes its own rule's category", async () => {
     const space = await newSpace();
     // The categories of a confirmed file (made at its confirmation).
     await confirmed(
@@ -1188,6 +1223,7 @@ describe("BUD-21@PoC FR 22: the run of an acceptance in the background", () => {
             { ruleId: ruleB, categoryId: pharmacy, tagRuleId: null, tags: [] },
           ],
           transfers: 0,
+          withoutCategory: 0,
           truncated: false,
         },
         runId,

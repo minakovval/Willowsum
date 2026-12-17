@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { planBatch, replaceTolerance, type IncomingRow, type KnownTransaction } from "./index.ts";
 
 /**
- * Security review of #643 (IMP-04@PoC FR 6, the tolerance min(0,25; 10 % of the posted amount)): a posted row never
+ * Security review of #643 (IMP-04@poc FR 6, the tolerance min(0,25; 10 % of the posted amount)): a posted row never
  * replaces a pending transaction the rule does not name. Synthetic rows and ids only.
  */
 const EUR = (a: string) => Money.of(a, "EUR");
@@ -33,7 +33,7 @@ const plan = (rows: readonly IncomingRow[], existing: readonly KnownTransaction[
   planBatch({ batchId: "batch-new", accountId: "acc-1", rows, existing, sameFileAppliedIn: null });
 
 describe("sec643: the pending→posted tolerance never widens what a posted row replaces", () => {
-  it("sec643 IMP-04@PoC FR 6: the tolerance is never above 0,25 nor above a tenth of the amount, for either sign, zero and amounts of any size — exact", () => {
+  it("sec643 IMP-04@poc FR 6: the tolerance is never above 0,25 nor above a tenth of the amount, for either sign, zero and amounts of any size — exact", () => {
     for (const text of [
       "0",
       "0.00",
@@ -59,7 +59,7 @@ describe("sec643: the pending→posted tolerance never widens what a posted row 
       }
   });
 
-  it("sec643 IMP-04@PoC FR 6: a posted row of zero replaces only a pending zero; a small posted row never replaces a pending one of another sign or of zero", () => {
+  it("sec643 IMP-04@poc FR 6: a posted row of zero replaces only a pending zero; a small posted row never replaces a pending one of another sign or of zero", () => {
     const kind = (row: string, hold: string) => plan([posted(row)], [pending("t1", hold)])[0]!.kind;
     expect(kind("0.00", "0.00")).toBe("replace");
     for (const hold of ["0.01", "-0.01", "0.25", "-0.25"]) expect(kind("0.00", hold)).not.toBe("replace");
@@ -75,7 +75,7 @@ describe("sec643: the pending→posted tolerance never widens what a posted row 
       expect(kind(row, hold), `${row} / ${hold}`).not.toBe("replace");
   });
 
-  it("sec643 IMP-04@PoC FR 6: among pending ones a small posted row takes the one within a tenth of it, never a closer-dated one outside it", () => {
+  it("sec643 IMP-04@poc FR 6: among pending ones a small posted row takes the one within a tenth of it, never a closer-dated one outside it", () => {
     // 1,00 posted: 0,90 is within 0,10; 0,80 and 1,25 (both within the old 0,25) are not.
     const out = plan(
       [posted("-1.00")],

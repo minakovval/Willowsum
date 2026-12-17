@@ -520,6 +520,76 @@ describe("IMP-04@main-flows AC12: doubtful pairs written by the apply", () => {
     });
   });
 
+  it("IMP-04@main-flows FR 7 (#1706): «Одну» — the merge of a stored pair with two amounts works: the one acted on stays, the other is hidden, the pair leaves the list; a pair no import stored is still refused", async () => {
+    const space = await newSpace();
+    const table = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const bank = await bankRow(space, "-10.99", table);
+    expect((await proposals(space, batch.batchId)).count).toBe(1);
+    const merged = await call(space, "POST", `/v1/transactions/${bank.id}/merge`, { duplicateId: table });
+    expect(merged.statusCode, merged.body).toBe(200);
+    const after = await rows(space.householdId);
+    expect(after.find((r) => r.id === table)).toMatchObject({ hidden: true, merged_into: bank.id });
+    expect(after.find((r) => r.id === bank.id)).toMatchObject({ hidden: false, merged_into: null });
+    expect(await liveEntries(space.householdId, table)).toBe(0);
+    expect((await proposals(space, batch.batchId)).count).toBe(0);
+    expect((await proposals(space)).count).toBe(0);
+    // A pair of two amounts no import stored stays refused by the merge's own rule.
+    const a = await tableRow(space, "-1.00", "2026-05-05", "table:a-2026-05");
+    const b = await tableRow(space, "-2.00", "2026-05-05", "table:b-2026-05");
+    const refused = await call(space, "POST", `/v1/transactions/${a}/merge`, { duplicateId: b });
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json().errors ?? refused.body).toBeDefined();
+    expect((await rows(space.householdId)).find((r) => r.id === b)).toMatchObject({ hidden: false });
+  });
+
+  it("IMP-04@main-flows FR 7 (#1706, security): «Одну» of a stored doubtful pair whose sides are now in two currencies (another subaccount) is refused — only the amount may differ", async () => {
+    const space = await newSpace();
+    const table = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-usd-2026-04");
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const bank = await bankRow(space, "-10.99", table);
+    expect(await storedPairs(space)).toBe(1);
+    // Later the account gets a second currency (a USD subaccount), as a multi-currency card does.
+    const usd = { subaccountId: randomUUID(), currency: "USD", ledgerAccountId: randomUUID() };
+    const posting = accountsOf.get(`${space.householdId}/${space.eur}`)!;
+    accountsOf.set(`${space.householdId}/${space.eur}`, {
+      ...posting,
+      subaccounts: [...posting.subaccounts, usd],
+    });
+    await db.owner.query(
+      `INSERT INTO accounts.subaccounts (household_id, id, account_id, currency, position, ledger_account_id, balance_date)
+       VALUES ($1, $2, $3, 'USD', 1, $4, '2026-01-01')`,
+      [space.householdId, usd.subaccountId, space.eur, usd.ledgerAccountId],
+    );
+    await createLedger(db.databases.for("ledger")).openAccount(
+      space.householdId,
+      { module: "accounts", id: usd.subaccountId },
+      { type: "asset", currency: "USD", id: usd.ledgerAccountId },
+    );
+    // The person moves the table's row to the USD subaccount; the stored pair stays.
+    const moved = await app.inject({
+      method: "PATCH",
+      url: `/v1/transactions/${table}`,
+      headers: {
+        origin: WEB,
+        ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+        "content-type": "application/json",
+      },
+      payload: JSON.stringify({ amount: { amount: "-9.99", currency: "USD" } }),
+    });
+    expect(moved.statusCode, moved.body).toBe(200);
+    await drain(space.householdId);
+    expect(await storedPairs(space)).toBe(1);
+    const merged = await call(space, "POST", `/v1/transactions/${bank.id}/merge`, { duplicateId: table });
+    expect(merged.statusCode, merged.body).toBe(400);
+    expect((await rows(space.householdId)).find((r) => r.id === table)).toMatchObject({
+      hidden: false,
+      merged_into: null,
+    });
+  });
+
   it("IMP-04@main-flows AC12, IMP-16@main-flows FR 3: rolling the batch back takes its doubtful pairs out of the list; the table's transaction stays shown", async () => {
     const space = await newSpace();
     const table = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");
@@ -630,7 +700,9 @@ describe("G5 part 3 the criteria that hold on the code of parts 1–2", () => {
       ],
     });
     expect(again.statusCode, again.body).toBe(200);
-    expect(again.json().rows).toEqual([{ row: 1, kind: "unchanged", of: bank.id }]);
+    expect(again.json().rows).toEqual([
+      { row: 1, fingerprint: expect.any(String), kind: "unchanged", of: bank.id },
+    ]);
     expect(again.json().counts).toMatchObject({ unchanged: 1, new: 0, changed: 0 });
     expect((await rows(space.householdId)).length).toBe(count);
   });
@@ -662,6 +734,26 @@ describe("PR #1704 security: doubtful_pairs isolation, policy, money and the bat
         WHERE a.attrelid = 'transactions.doubtful_pairs'::regclass AND a.attname = 'amount_difference'`,
     );
     expect(type[0]!.t).toBe("numeric(38,18)");
+  });
+
+  it("FIN-03@main-flows FR 5: the list of pairs carries the counterparty and the description of both sides, so a pair is told apart by name", async () => {
+    const space = await newSpace();
+    const table = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const bank = await bankRow(space, "-10.99");
+    const listed = (await call(space, "GET", `/v1/duplicate-proposals?batchId=${batch.batchId}`)).json() as {
+      items: {
+        first: { transactionId: string; counterparty: string | null; description: string | null };
+        second: { transactionId: string; counterparty: string | null; description: string | null };
+      }[];
+    };
+    expect(listed.items).toHaveLength(1);
+    const sides = [listed.items[0]!.first, listed.items[0]!.second];
+    const tableSide = sides.find((x) => x.transactionId === table)!;
+    const bankSide = sides.find((x) => x.transactionId === bank.id)!;
+    expect(tableSide).toMatchObject({ counterparty: null, description: "SYNTH TABLE ROW" });
+    expect(`${bankSide.counterparty ?? ""} ${bankSide.description ?? ""}`).toContain("SPOTIFY");
   });
 
   it("ARC-03 FR 2: doubtful_pairs has row security enabled and forced with the one household policy (USING and WITH CHECK on household_id)", async () => {
@@ -755,7 +847,7 @@ describe("PR #1704 security: doubtful_pairs isolation, policy, money and the bat
 });
 
 describe("PR #1704 security: erasure of doubtful_pairs", () => {
-  it("NFR-12@PoC FR 3: the space's erasure of transactions leaves no doubtful pair of it and no pair of another space is touched", async () => {
+  it("NFR-12@poc FR 3: the space's erasure of transactions leaves no doubtful pair of it and no pair of another space is touched", async () => {
     const gone = await newSpace();
     const kept = await newSpace();
     for (const space of [gone, kept]) {

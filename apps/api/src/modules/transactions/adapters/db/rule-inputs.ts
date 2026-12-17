@@ -25,6 +25,13 @@ export interface RuleInput {
    * null — a transaction typed by hand. Rule field «Опис» reads it together with the counterparty.
    */
   readonly bankDescription: string | null;
+  /**
+   * BUD-21@main-flows FR 5 (G7 part 5): the user's table marked the row as a transfer (`table_transfer`) and it still
+   * counts — shown, not split, not merged away. Such a row is in the learning set as a transfer, paired or not.
+   */
+  readonly tableTransfer: boolean;
+  /** BUD-21@main-flows FR 5: the names of the row's tags in the order they were given. */
+  readonly tags: readonly string[];
 }
 
 interface Row {
@@ -40,13 +47,19 @@ interface Row {
   bank_category: string | null;
   mcc: string | null;
   bank_description: string | null;
+  table_transfer: boolean;
+  tag_names: string[];
 }
 
 const SELECT = `SELECT id, account_id, to_char(occurred_on, 'YYYY-MM-DD') AS occurred_on, amount::text AS amount,
                        currency, counterparty,
                        (NOT hidden AND NOT is_transfer AND NOT is_split AND merged_into IS NULL) AS eligible,
                        to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') AS created_at,
-                       (source = 'imported') AS imported, bank_category, mcc, bank_description
+                       (source = 'imported') AS imported, bank_category, mcc, bank_description,
+                       (table_transfer AND NOT hidden AND NOT is_split AND merged_into IS NULL) AS table_transfer,
+                       ARRAY(SELECT g.name FROM unnest(transactions.tag_ids) WITH ORDINALITY AS u(tag_id, ord)
+                               JOIN tags g ON g.household_id = transactions.household_id AND g.id = u.tag_id
+                              ORDER BY u.ord) AS tag_names
                   FROM transactions`;
 
 const input = (r: Row): RuleInput => ({
@@ -62,7 +75,29 @@ const input = (r: Row): RuleInput => ({
   bankCategory: r.bank_category,
   mcc: r.mcc,
   bankDescription: r.bank_description,
+  tableTransfer: r.table_transfer,
+  tags: r.tag_names,
 });
+
+/**
+ * BUD-21@main-flows FR 5 (G7 part 5): the ids of the space's rows the user's table marked as transfers that still
+ * count (shown, not split, not merged away), after `after` in id order, at most `limit` — a keyset page.
+ */
+export async function tableTransferIds(
+  q: ModuleQueryRunner,
+  householdId: string,
+  after: string | null,
+  limit: number,
+): Promise<string[]> {
+  const { rows } = await q.query<{ id: string }>(
+    `SELECT id FROM transactions
+      WHERE household_id = $1 AND table_transfer AND NOT hidden AND NOT is_split AND merged_into IS NULL
+        AND ($2::uuid IS NULL OR id > $2::uuid)
+      ORDER BY id LIMIT $3`,
+    [householdId, after, limit],
+  );
+  return rows.map((r) => r.id);
+}
 
 /**
  * BUD-01 FR 4, AC10: every distinct counterparty of the space's transactions (the descriptions its merchants are made

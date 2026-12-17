@@ -10,7 +10,7 @@ import { createAuditLog } from "../audit/index.ts";
 import { argon2Hasher, createIdentityServices } from "./index.ts";
 
 /**
- * Security review of PR #94 (ACC-01@PoC part b): properties of the password reset the PR's own suite does not
+ * Security review of PR #94 (ACC-01@poc part b): properties of the password reset the PR's own suite does not
  * pin, each one killing a mutant that survived it. Real PostgreSQL, real API, the production `deliver`
  * (setImmediate) unless a test says otherwise. Synthetic addresses, names and passwords only.
  */

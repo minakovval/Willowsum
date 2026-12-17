@@ -22,7 +22,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * ACC-06@PoC, server side, on a real PostgreSQL: the reporting currency is an attribute of the space, EUR for every
+ * ACC-06@poc, server side, on a real PostgreSQL: the reporting currency is an attribute of the space, EUR for every
  * space and any locale with no way to choose it (FR 1, FR 2, AC1, AC2), and amounts in another currency are shown in
  * the space's reporting currency with the data of the «≈» hint — original amount, rate, rate date, source, and
  * «найближчий доступний курс» (FR 3, AC3, AC4, edge case 1) — and a replaced currency at the fixed rate of the
@@ -124,8 +124,8 @@ beforeEach(async () => {
   await db.owner.query("TRUNCATE fx_rates.rates, fx_rates.updates, fx_rates.stale_alerts");
 });
 
-describe("ACC-06@PoC FR 1, FR 2: the reporting currency is an attribute of the space, EUR with no choice", () => {
-  it("ACC-06@PoC AC1: a new space of any user gets EUR, and its creation is logged with it; there is no step to choose", async () => {
+describe("ACC-06@poc FR 1, FR 2: the reporting currency is an attribute of the space, EUR with no choice", () => {
+  it("ACC-06@poc AC1: a new space of any user gets EUR, and its creation is logged with it; there is no step to choose", async () => {
     // The first space is made from the account and its name only: no locale or currency goes in (no step to choose).
     for (const displayName of ["Олена Коваль", "Jan Kowalski", "María García", "Ali"]) {
       const space = await newSpace(displayName);
@@ -145,7 +145,7 @@ describe("ACC-06@PoC FR 1, FR 2: the reporting currency is an attribute of the s
     expect(REPORTING_CURRENCY).toBe(SPACE_REPORTING_CURRENCY);
   });
 
-  it("ACC-06@PoC AC2: with the browser locale uk-UA (or any other) the space reports in EUR", async () => {
+  it("ACC-06@poc AC2: with the browser locale uk-UA (or any other) the space reports in EUR", async () => {
     const space = await newSpace("Тарас Шевчук");
     for (const locale of ["uk-UA", "uk", "en-US", "pl-PL", "de-DE", "es-ES"]) {
       const res = await call(space, "GET", undefined, locale);
@@ -159,7 +159,7 @@ describe("ACC-06@PoC FR 1, FR 2: the reporting currency is an attribute of the s
     }
   });
 
-  it("ACC-06@PoC FR 1: no route sets the reporting currency; a value sent with a rename is ignored", async () => {
+  it("ACC-06@poc FR 1: no route sets the reporting currency; a value sent with a rename is ignored", async () => {
     const space = await newSpace("Ірина Мельник");
     const res = await call(space, "PATCH", { name: "Мельники", reportingCurrency: "UAH" });
     expect(res.statusCode).toBe(200);
@@ -178,7 +178,7 @@ describe("ACC-06@PoC FR 1, FR 2: the reporting currency is an attribute of the s
     expect(apiRoutes.filter((r) => /currenc/i.test(r.path))).toEqual([]);
   });
 
-  it("ACC-06@PoC FR 2: the database keeps every space in EUR — the default for older spaces, and no other value", async () => {
+  it("ACC-06@poc FR 2: the database keeps every space in EUR — the default for older spaces, and no other value", async () => {
     const older = randomUUID();
     await db.owner.query(
       `INSERT INTO household.households (household_id, name, data_region, encryption_key_ref)
@@ -196,8 +196,8 @@ describe("ACC-06@PoC FR 1, FR 2: the reporting currency is an attribute of the s
   });
 });
 
-describe("ACC-06@PoC FR 3: an amount from another currency in the space's reporting currency, with the data of its hint", () => {
-  it("ACC-06@PoC AC3: the converted amount keeps the original amount, the rate, the rate date and the source (НБУ)", async () => {
+describe("ACC-06@poc FR 3: an amount from another currency in the space's reporting currency, with the data of its hint", () => {
+  it("ACC-06@poc AC3: the converted amount keeps the original amount, the rate, the rate date and the source (НБУ)", async () => {
     const space = await newSpace("Оксана Бойко");
     await seed([
       ["2026-11-12", "EUR", "45.00"],
@@ -224,7 +224,7 @@ describe("ACC-06@PoC FR 3: an amount from another currency in the space's report
     expect(own.kind).toBe("reporting-currency");
   });
 
-  it("ACC-06@PoC AC4: no rate on the date — the last known rate is used and marked «найближчий доступний курс від <дата>»", async () => {
+  it("ACC-06@poc AC4: no rate on the date — the last known rate is used and marked «найближчий доступний курс від <дата>»", async () => {
     const space = await newSpace("Василь Ткач");
     // Thursday 2026-11-12 has rates; Friday 2026-11-13 has none (a feed failure).
     await seed([
@@ -243,7 +243,7 @@ describe("ACC-06@PoC FR 3: an amount from another currency in the space's report
     expect(item.value.toDecimalString()).toBe("23");
   });
 
-  it("ACC-06@PoC EC1: the nearest available rate is replaced by the rate of the date as soon as it appears", async () => {
+  it("ACC-06@poc EC1: the nearest available rate is replaced by the rate of the date as soon as it appears", async () => {
     const space = await newSpace("Галина Савчук");
     await seed([
       ["2026-11-12", "EUR", "45.00"],
@@ -267,8 +267,8 @@ describe("ACC-06@PoC FR 3: an amount from another currency in the space's report
   });
 });
 
-describe("ACC-06@PoC edge case 2: a replaced currency through the directory of conversions", () => {
-  it("ACC-06@PoC AC5, EC2: a BGN balance after 2026-01-01 is shown in EUR at the fixed rate, not at a market rate, never «приблизно»", async () => {
+describe("ACC-06@poc edge case 2: a replaced currency through the directory of conversions", () => {
+  it("ACC-06@poc AC5, EC2: a BGN balance after 2026-01-01 is shown in EUR at the fixed rate, not at a market rate, never «приблизно»", async () => {
     const space = await newSpace("Мирослава Петренко");
     // The history still has a (synthetic) market BGN rate: the directory wins over it after the changeover.
     await seed([
@@ -310,7 +310,7 @@ describe("ACC-06@PoC edge case 2: a replaced currency through the directory of c
     expect((await fx.rate("BGN", "EUR", "2026-11-16")).rate.source).toBe(FIXED_CONVERSION_SOURCE);
   });
 
-  it("ACC-06@PoC EC2: before the changeover a BGN amount uses the official rate of its date", async () => {
+  it("ACC-06@poc EC2: before the changeover a BGN amount uses the official rate of its date", async () => {
     await seed([
       ["2025-12-30", "EUR", "48.00"],
       ["2025-12-30", "BGN", "24.00"],

@@ -4,11 +4,11 @@ import { transactionAuditValues } from "./hand-off.ts";
 import type { StoredTransaction } from "./stored.ts";
 import { keepsOneOff } from "../domain/index.ts";
 
-/** BUD-06@PoC FR 8 «Одноразова витрата»: the mark is a field of the transaction's audit entry («Права доступу»). */
+/** BUD-06@poc FR 8 «Одноразова витрата»: the mark is a field of the transaction's audit entry («Права доступу»). */
 const eur = (a: string) => Money.of(a, "EUR");
 
-describe("BUD-06@PoC FR 8: «Одноразова витрата» in the audit log", () => {
-  it("BUD-06@PoC FR 8: the mark is written to the audit log — `oneOff` «true» when set, null when taken off", () => {
+describe("BUD-06@poc FR 8: «Одноразова витрата» in the audit log", () => {
+  it("BUD-06@poc FR 8: the mark is written to the audit log — `oneOff` «true» when set, null when taken off", () => {
     const before = {
       id: "t",
       accountId: "a",
@@ -39,7 +39,7 @@ describe("BUD-06@PoC FR 8: «Одноразова витрата» in the audit 
     ]);
   });
 
-  it("BUD-06@PoC FR 8: a row keeps the mark only as an expense that is no side of a transfer (#685)", () => {
+  it("BUD-06@poc FR 8: a row keeps the mark only as an expense that is no side of a transfer (#685)", () => {
     expect(keepsOneOff({ oneOff: true, amount: eur("-3500.00"), transfer: null })).toBe(true);
     expect(keepsOneOff({ oneOff: true, amount: eur("3500.00"), transfer: null })).toBe(false);
     expect(keepsOneOff({ oneOff: true, amount: eur("-300.00"), transfer: { id: "x" } })).toBe(false);

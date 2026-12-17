@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { flagOneSidedTransfers, type OneSidedDeps } from "./one-sided.ts";
 
 /**
- * ARC-03@PoC FR 7 (#1103): the one-sided check judges «без пари протягом 4 днів» by the space's date, not Kyiv's.
+ * ARC-03@poc FR 7 (#1103): the one-sided check judges «без пари протягом 4 днів» by the space's date, not Kyiv's.
  * 2026-10-20 22:30 UTC is already 21 October in Kyiv (UTC+3) and still 20 October in Los Angeles (UTC-7).
  */
 const NOW = new Date("2026-10-20T22:30:00Z");
@@ -45,8 +45,8 @@ function run(today: OneSidedDeps["today"]) {
   return { flag, flagged: flagOneSidedTransfers(deps, oneSided, "h", "u") };
 }
 
-describe("ARC-03@PoC FR 7: the one-sided check takes «сьогодні» from today(space)", () => {
-  it("ARC-03@PoC FR 7: near midnight UTC the space date and the Kyiv date differ, and the space's date decides", async () => {
+describe("ARC-03@poc FR 7: the one-sided check takes «сьогодні» from today(space)", () => {
+  it("ARC-03@poc FR 7: near midnight UTC the space date and the Kyiv date differ, and the space's date decides", async () => {
     expect(spaceToday(SPACE_ZONE, NOW)).toBe(SPACE_DATE);
     expect(spaceToday("Europe/Kyiv", NOW)).toBe(KYIV_DATE);
     expect(SPACE_DATE).not.toBe(KYIV_DATE);

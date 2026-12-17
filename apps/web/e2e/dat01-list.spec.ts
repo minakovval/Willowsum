@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { World, eur } from "./world.ts";
 
 /**
- * DAT-01@PoC FR 11 (owner decision 2026-12-01): the list «Транзакції» on the real stack — a table at a desktop
+ * DAT-01@poc FR 11 (owner decision 2026-12-01): the list «Транзакції» on the real stack — a table at a desktop
  * window of 1280 px; in a container narrower than 520 px its rows are cards; the page never scrolls sideways.
  * Long names (60+ characters, one word without spaces) and long amounts; the screenshots go to `WS_SHOT` (1280 px)
  * and `WS_SHOT_NARROW` (375 px).
@@ -13,7 +13,7 @@ const WORDS = "Товариство з обмеженою відповідаль
 
 /**
  * What the list looks like in this browser: the header, the first row and the page's sideways overflow. The list is
- * the shared CMP-26 Table (DAT-01@PoC FR 1): `.ws-dtable-wrap` is its container, `.ws-dtable` the table.
+ * the shared CMP-26 Table (DAT-01@poc FR 1): `.ws-dtable-wrap` is its container, `.ws-dtable` the table.
  */
 async function layout(page: Page) {
   return page.evaluate(() => {
@@ -45,7 +45,7 @@ async function layout(page: Page) {
         return t ? t.scrollWidth - t.clientWidth : 1;
       })(),
       // `.tx-list` itself is not a scroll container: the invisible 44 px hit area (`::after`) of a 32 px icon button at
-      // the toolbar's end (CMP-59@PoC) reaches 6 px past it, which `scrollWidth` counts. What the user can see sideways
+      // the toolbar's end (CMP-59@poc) reaches 6 px past it, which `scrollWidth` counts. What the user can see sideways
       // is the table's scrollers (below) and any control drawn past the list's edge (the second item).
       listOverflow: [
         ...document.querySelectorAll<HTMLElement>(".tx-list .ws-dtable-wrap, .tx-list .ws-dtable-frame"),
@@ -64,7 +64,7 @@ async function layout(page: Page) {
   });
 }
 
-test("DAT-01@PoC FR 11: a table at 1280 px, cards in a container narrower than 520 px, no sideways scroll anywhere", async ({
+test("DAT-01@poc FR 11: a table at 1280 px, cards in a container narrower than 520 px, no sideways scroll anywhere", async ({
   browser,
 }) => {
   test.setTimeout(120_000);
@@ -111,7 +111,7 @@ test("DAT-01@PoC FR 11: a table at 1280 px, cards in a container narrower than 5
     expect(narrow.dateBelowMerchant).toBe(true);
     expect(narrow.pageOverflow).toBe(0);
     expect(narrow.listOverflow.every((o) => o <= 0)).toBe(true);
-    // The sort of the card form is the toolbar's «Сортування» button (GRID-02@PoC AC 7), shown in the same query.
+    // The sort of the card form is the toolbar's «Сортування» button (GRID-02@poc AC 7), shown in the same query.
     await expect(p.getByRole("button", { name: "Сортування" })).toBeVisible();
 
     // A 375 px window (no mobile view in PoC: the 212 px sidebar stays, 00-general «PoC»): the rows are cards and

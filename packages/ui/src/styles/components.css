@@ -3442,7 +3442,13 @@ button.ws-stepper-step[aria-disabled="true"] {
 }
 
 .ws-date-today {
-  flex: none;
+  /* In a narrow frame (the 248 px fields of the filter «Період») the date has priority: the grey addition gives way
+     first and ends with «…» (CMP-02 «Довгі значення»), so on the 15th «15 груд. 2026 р.» is not cut (run 49470856976). */
+  flex: 0 1000 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   margin-inline-end: auto;
 }
 

@@ -22,8 +22,8 @@ const KEY_PROVIDERS = {
   "fx-rate-feed": FX_RATE_FEEDS,
 } as const;
 
-describe("NFR-05@PoC FR 5: providers behind an abstraction, two implementations of each key provider", () => {
-  it("NFR-05@PoC FR 5: every key provider ships a test and a live implementation, both factories", () => {
+describe("NFR-05@poc FR 5: providers behind an abstraction, two implementations of each key provider", () => {
+  it("NFR-05@poc FR 5: every key provider ships a test and a live implementation, both factories", () => {
     for (const [name, impls] of Object.entries(KEY_PROVIDERS)) {
       expect(typeof impls.test, `${name}.test`).toBe("function");
       expect(typeof impls.live, `${name}.live`).toBe("function");
@@ -31,7 +31,7 @@ describe("NFR-05@PoC FR 5: providers behind an abstraction, two implementations 
     }
   });
 
-  it("NFR-05@PoC FR 5: the mode alone selects the implementation, without a change in the caller", () => {
+  it("NFR-05@poc FR 5: the mode alone selects the implementation, without a change in the caller", () => {
     expect([...PROVIDER_MODES].sort()).toEqual(["live", "test"]);
     const calls: string[] = [];
     const impls = {
@@ -43,7 +43,7 @@ describe("NFR-05@PoC FR 5: providers behind an abstraction, two implementations 
     expect(calls).toEqual(["test", "live:x"]);
   });
 
-  it("NFR-05@PoC FR 5: the test mode needs no live options and the exchange-rate feed keeps one interface", async () => {
+  it("NFR-05@poc FR 5: the test mode needs no live options and the exchange-rate feed keeps one interface", async () => {
     const synthetic = fxRateFeed("test", () => {
       throw new Error("live options must not be read in test mode");
     });
@@ -56,7 +56,7 @@ describe("NFR-05@PoC FR 5: providers behind an abstraction, two implementations 
   });
 });
 
-describe("NFR-05@PoC EC1: a provider answer in an unexpected format is refused and the last stored value is shown", () => {
+describe("NFR-05@poc EC1: a provider answer in an unexpected format is refused and the last stored value is shown", () => {
   const unexpected = [
     "not json at all",
     '{"unexpected":"object"}',
@@ -64,7 +64,7 @@ describe("NFR-05@PoC EC1: a provider answer in an unexpected format is refused a
     '[{"cc":"USD","rate":-5,"exchangedate":"02.03.2026"}]',
   ];
 
-  it("NFR-05@PoC EC1: the live feed turns an unexpected format into an invalid-response provider error", async () => {
+  it("NFR-05@poc EC1: the live feed turns an unexpected format into an invalid-response provider error", async () => {
     for (const body of unexpected) {
       const feed = fxRateFeed("live", () => ({
         fetch: async () => new Response(body, { status: 200 }),
@@ -76,7 +76,7 @@ describe("NFR-05@PoC EC1: a provider answer in an unexpected format is refused a
     }
   });
 
-  it("NFR-05@PoC EC1: after such an answer the reader gets the last known value, marked stale with its date", async () => {
+  it("NFR-05@poc EC1: after such an answer the reader gets the last known value, marked stale with its date", async () => {
     let now = Date.parse("2026-03-02T08:00:00.000Z");
     const clock = { now: () => now, setTimeout: () => undefined, clearTimeout: () => undefined };
     const lastKnown = createLastKnown<readonly string[]>({ store: memoryLastKnownStore(), clock });

@@ -18,7 +18,7 @@ import {
   type StoredSubaccount,
 } from "./accounts.ts";
 import { openSubaccount, type AuditChange, type HandOff, type HandOffSubaccount } from "./hand-off.ts";
-import { finishPending } from "./manage.ts";
+import { finishPending, nothingSince, type Settled } from "./manage.ts";
 
 /**
  * The currencies (wallets) of an existing account (IMP-02@PoC FR 1, FR 13–15, AC13, AC14; FIN-01@PoC FR 12; FIN-12@PoC
@@ -150,6 +150,8 @@ export async function walletsWithTransactions(
   householdId: string,
   accountId: string,
   wallets: readonly Pick<StoredSubaccount, "id" | "ledgerAccountId">[],
+  /** IMP-16@main-flows FR 3: a transaction rolled back does not count (a module that cannot tell counts it). */
+  liveOnly = false,
 ): Promise<boolean> {
   const ids = new Set(wallets.map((w) => w.id));
   for (const pending of await tx.pendingOpenings(householdId, accountId))
@@ -158,7 +160,10 @@ export async function walletsWithTransactions(
 
   for (const w of wallets)
     if (await deps.ledger.hasLiveEntries(householdId, w.ledgerAccountId, NOT_TRANSACTIONS)) return true;
-  for (const usage of deps.walletUsage) if ((await usage.used(householdId, [...ids])).size > 0) return true;
+  for (const usage of deps.walletUsage) {
+    const used = liveOnly && usage.live ? usage.live : usage.used;
+    if ((await used.call(usage, householdId, [...ids])).size > 0) return true;
+  }
   return false;
 }
 
@@ -184,7 +189,20 @@ export async function removeCurrency(
   const issue = removalIssue(subaccount.position, used);
   if (issue === "has_transactions") return { kind: "has-transactions" };
   if (issue === "main_currency") return { kind: "main-currency" };
+  return dropWallet(deps, tx, caller, account, subaccount);
+}
 
+/** Takes the wallet away (the caller checked it may go): its opening balance is reversed by the hand-off. */
+async function dropWallet(
+  deps: Pick<AccountsDeps, "ledger" | "newId">,
+  tx: AccountsTx,
+  caller: Caller,
+  account: { readonly kind: Parameters<typeof ledgerTypeOf>[0] },
+  subaccount: StoredSubaccount,
+): Promise<Extract<CurrencyResult, { kind: "removed" }>> {
+  const { householdId } = caller;
+  const accountId = subaccount.accountId;
+  const currency = subaccount.currency;
   const [opening] = await deps.ledger.liveEntries(
     householdId,
     { module: "accounts", id: subaccount.id },
@@ -235,7 +253,8 @@ async function handOver(
  * their ledger accounts and writes the audit entry. A currency the account has already is left alone, so a retry adds
  * nothing. Only an account of kind `current` takes more currencies (as «+ додати ще валюту»); another kind, a closed
  * or an unknown account — `null`, nothing changed. The caller holds the import lock of the account; the account's row
- * lock and money lock are taken here (`lockAccount`).
+ * lock and money lock are taken here (`lockAccount`). A single-currency account takes only the currencies in `decided`
+ * (IMP-02@main-flows FR 3, AC3: the person's «+ додати ще валюту»; at most 10 currencies as everywhere).
  */
 export async function ensureWallets(
   deps: Pick<AccountsDeps, "newId">,
@@ -243,6 +262,7 @@ export async function ensureWallets(
   caller: Caller,
   accountId: string,
   currencies: readonly string[],
+  decided: readonly string[] = [],
 ): Promise<{ readonly added: readonly string[] } | null> {
   const { householdId } = caller;
   const account = await tx.lockAccount(householdId, accountId);
@@ -253,7 +273,8 @@ export async function ensureWallets(
   if (wanted.length === 0) return { added: [] };
   // IMP-02 FR 3: a single-currency account (one wallet, as the parse reads it: `multiCurrency` is more than one) never
   // takes a currency from a file, also when the person confirmed the account despite its currency — the row is refused.
-  if (subaccounts.length < 2) return null;
+  // G14 part 2 (IMP-02@main-flows FR 3, AC3): except for a currency the person decided to add («+ додати ще валюту»).
+  if (subaccounts.length < 2 && !wanted.every((c) => decided.includes(c))) return null;
   const taken = subaccounts.map((s) => s.position);
   const created: StoredSubaccount[] = [];
   for (const currency of wanted) {
@@ -301,4 +322,94 @@ export async function ensureWallets(
     });
   }
   return { added: created.map((c) => c.currency) };
+}
+
+/**
+ * IMP-16@main-flows FR 3 (owner, 2026-12-14, #1782): a currency (wallet) an import added to an existing account goes
+ * with the import's cancel when it has no other records. Called after the batch's transactions are rolled back and
+ * their postings settled (`settled`, as for an imported account). The wallet stays (`kept`) when it is the main one,
+ * has a transaction that is not rolled back, a live entry besides «Початковий залишок», or a non-zero opening balance
+ * (the person's or a later batch's); `already` — it is not there (a repeated cancel). Idempotent. The caller's
+ * account row lock is taken here; the wallet's removal and its audit entry are the same as «Прибрати валюту».
+ */
+export async function removeImportedWallet(
+  deps: Pick<AccountsDeps, "ledger" | "newId" | "walletUsage" | "pendingPostings">,
+  tx: AccountsTx,
+  caller: Caller,
+  accountId: string,
+  currency: string,
+  settled: Settled,
+): Promise<
+  | Extract<CurrencyResult, { kind: "removed" }>
+  | { readonly kind: "already" | "kept" | "not-found" | "postings-pending" }
+> {
+  const { householdId } = caller;
+  const account = await tx.lockAccount(householdId, accountId);
+  if (!account) return { kind: "not-found" };
+  const subaccount = (await tx.subaccounts(householdId, accountId)).find((s) => s.currency === currency);
+  if (!subaccount) return { kind: "already" };
+  if (walletIsFixed(account, subaccount)) return { kind: "kept" };
+  if (
+    (await tx.mergePending(householdId, accountId)) ||
+    !(await nothingSince(deps, householdId, accountId, settled))
+  )
+    return { kind: "postings-pending" };
+  if (await walletsWithTransactions(deps, tx, householdId, accountId, [subaccount], true))
+    return { kind: "kept" };
+  if (await walletHasOwnRecords(deps, householdId, subaccount)) return { kind: "kept" };
+  return dropWallet(deps, tx, caller, account, subaccount);
+}
+
+/** IMP-16@main-flows FR 3 (#1801): the main wallet and a closed account's wallet are never taken away by a cancel. */
+function walletIsFixed(
+  account: { readonly status: string },
+  subaccount: Pick<StoredSubaccount, "position">,
+): boolean {
+  return account.status === "closed" || subaccount.position === 0;
+}
+
+/**
+ * IMP-16@main-flows FR 3 (#1801): the records the accounts module itself keeps on a wallet — a live entry besides
+ * «Початковий залишок», or a non-zero opening balance (the person's or a later batch's). The one check the cancel's step
+ * and its dialog share, so the dialog never says «зникне» about a wallet the step keeps.
+ */
+async function walletHasOwnRecords(
+  deps: Pick<AccountsDeps, "ledger">,
+  householdId: string,
+  subaccount: StoredSubaccount,
+): Promise<boolean> {
+  if (await deps.ledger.hasLiveEntries(householdId, subaccount.ledgerAccountId, NOT_TRANSACTIONS))
+    return true;
+  const [opening] = await deps.ledger.liveEntries(
+    householdId,
+    { module: "accounts", id: subaccount.id },
+    "opening-balance",
+  );
+  return !!opening && !adjustmentOf(opening, subaccount).amount.isZero();
+}
+
+/**
+ * IMP-16@main-flows FR 3 (#1801), the dialog's read: of `wallets` (account, currency), those `removeImportedWallet` keeps
+ * for the accounts module's own reasons (main or closed, own entries, non-zero opening), as `accountId/CURRENCY` keys, the
+ * account's id lower-case. Read only; a wallet not there is not in the set.
+ */
+export async function walletsKeptByAccounts(
+  deps: Pick<AccountsDeps, "ledger">,
+  tx: AccountsTx,
+  householdId: string,
+  wallets: readonly { readonly accountId: string; readonly currency: string }[],
+): Promise<ReadonlySet<string>> {
+  const kept = new Set<string>();
+  for (const accountId of new Set(wallets.map((w) => w.accountId))) {
+    const account = await tx.account(householdId, accountId);
+    if (!account) continue;
+    const subaccounts = await tx.subaccounts(householdId, accountId);
+    for (const w of wallets) {
+      if (w.accountId !== accountId) continue;
+      const sub = subaccounts.find((s) => s.currency === w.currency);
+      if (sub && (walletIsFixed(account, sub) || (await walletHasOwnRecords(deps, householdId, sub))))
+        kept.add(`${accountId.toLowerCase()}/${w.currency}`);
+    }
+  }
+  return kept;
 }

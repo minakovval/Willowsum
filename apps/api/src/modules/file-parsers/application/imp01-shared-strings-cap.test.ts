@@ -1,5 +1,5 @@
 /**
- * IMP-01@PoC FR 13 with IMP-06@PoC FR 1: the shared strings of an XLSX book have their own size cap
+ * IMP-01@poc FR 13 with IMP-06@poc FR 1: the shared strings of an XLSX book have their own size cap
  * (`READ_LIMITS.sharedStringsBytes`). The part's declared size is checked before it is unpacked, and unpacking stops at
  * the cap whatever the package declares; either way the file is refused as too large. Synthetic packages built here.
  */
@@ -92,19 +92,19 @@ const strings = (padding: number): Buffer => {
   return out;
 };
 
-describe("IMP-01@PoC FR 13: the shared strings of an XLSX book have a size cap", () => {
-  it("IMP-01@PoC FR 13: the cap is its own, under the unpacked-package bound", () => {
+describe("IMP-01@poc FR 13: the shared strings of an XLSX book have a size cap", () => {
+  it("IMP-01@poc FR 13: the cap is its own, under the unpacked-package bound", () => {
     expect(READ_LIMITS.sharedStringsBytes).toBe(160 * 1024 * 1024);
     expect(READ_LIMITS.sharedStringsBytes).toBeLessThan(512 * 1024 * 1024);
   });
 
-  it("IMP-01@PoC FR 13: a book under the cap is read as before", () => {
+  it("IMP-01@poc FR 13: a book under the cap is read as before", () => {
     const rows = excelRows(book({ xml: strings(1024) }));
     expect(rows[0]).toEqual(["Date", "Amount"]);
     expect(rows[1]).toEqual(["2026-03-01", "1.5"]);
   });
 
-  it("IMP-01@PoC FR 13: a part that declares more than the cap is refused before it is unpacked", () => {
+  it("IMP-01@poc FR 13: a part that declares more than the cap is refused before it is unpacked", () => {
     // The real part is small: only the declared size is over the cap, so the refusal comes from the declaration.
     const file = book({ xml: strings(16), declared: READ_LIMITS.sharedStringsBytes + 1 });
     expect(() => excelRows(file)).toThrow(FileTooLargeError);
@@ -113,18 +113,18 @@ describe("IMP-01@PoC FR 13: the shared strings of an XLSX book have a size cap",
     expect(excelSheetNames(file)).toEqual(["S"]);
   });
 
-  it("IMP-01@PoC FR 13: a part that unpacks past the cap is refused, whatever size it declares", () => {
+  it("IMP-01@poc FR 13: a part that unpacks past the cap is refused, whatever size it declares", () => {
     const file = book({ xml: strings(READ_LIMITS.sharedStringsBytes), declared: 1024 });
     expect(file.length).toBeLessThan(2 * 1024 * 1024);
     expect(() => excelRows(file)).toThrow(FileTooLargeError);
   }, 20_000);
 
-  it("IMP-01@PoC FR 13: a stored (uncompressed) part over the cap is refused too", () => {
+  it("IMP-01@poc FR 13: a stored (uncompressed) part over the cap is refused too", () => {
     const file = book({ xml: strings(READ_LIMITS.sharedStringsBytes), stored: true, declared: 1024 });
     expect(() => excelRows(file)).toThrow(FileTooLargeError);
   }, 20_000);
 
-  it("IMP-01@PoC FR 13: in the parse worker such a book is refused as FILE_TOO_LARGE", async () => {
+  it("IMP-01@poc FR 13: in the parse worker such a book is refused as FILE_TOO_LARGE", async () => {
     const file = book({ xml: strings(16), declared: READ_LIMITS.sharedStringsBytes + 1 });
     const err = await isolatedStatementParser()
       .parse(file)

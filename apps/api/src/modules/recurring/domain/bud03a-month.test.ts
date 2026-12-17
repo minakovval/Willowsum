@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { chargesInMonth, scheduleBetween, trackPayment, type Candidate, type TrackInput } from "./index.ts";
 
 /**
- * BUD-03@PoC a) (wave 2 row 34; #567): the charges of a payment in one month, as the budget reads them — the tracked ones
+ * BUD-03@poc a) (wave 2 row 34; #567): the charges of a payment in one month, as the budget reads them — the tracked ones
  * with their status, the later ones of the month «Очікується». Pure rules with a fixed «today» (16 November 2026).
  */
 const eur = (a: string) => Money.of(a, "EUR");
@@ -42,8 +42,8 @@ const payment = (more: Partial<TrackInput> = {}) => {
   };
 };
 
-describe("BUD-03@PoC FR 5: the month's charges of a regular payment", () => {
-  it("BUD-03@PoC FR 5: a weekly payment — the paid charge, the overdue one, today's and the later dates of the month «Очікується»", () => {
+describe("BUD-03@poc FR 5: the month's charges of a regular payment", () => {
+  it("BUD-03@poc FR 5: a weekly payment — the paid charge, the overdue one, today's and the later dates of the month «Очікується»", () => {
     const { p, t } = payment({ candidates: [paidOn("2026-11-02", "10")] });
     const month = chargesInMonth(p, t, "2026-11", TODAY);
     expect(month.map((c) => [c.dueOn, c.status, c.expected.toDecimalString()])).toEqual([
@@ -59,14 +59,14 @@ describe("BUD-03@PoC FR 5: the month's charges of a regular payment", () => {
     );
   });
 
-  it("BUD-03@PoC FR 5: a future month — every date of the schedule at the expected amount now", () => {
+  it("BUD-03@poc FR 5: a future month — every date of the schedule at the expected amount now", () => {
     const { p, t } = payment({ frequency: "month", anchorDate: "2026-01-31" });
     expect(chargesInMonth(p, t, "2027-02", TODAY).map((c) => [c.dueOn, c.status])).toEqual([
       ["2027-02-28", "expected"],
     ]);
   });
 
-  it("BUD-03@PoC FR 5: a payment «Можливо, скасований» has no charges; none after the end date", () => {
+  it("BUD-03@poc FR 5: a payment «Можливо, скасований» has no charges; none after the end date", () => {
     const cancelled = payment({ frequency: "month", anchorDate: "2026-08-05", createdOn: "2026-08-01" });
     expect(cancelled.t.state).toBe("possibly-cancelled");
     expect(chargesInMonth(cancelled.p, cancelled.t, "2026-11", TODAY)).toEqual([]);
@@ -81,7 +81,7 @@ describe("BUD-03@PoC FR 5: the month's charges of a regular payment", () => {
     expect(chargesInMonth(gone.p, gone.t, "2026-11", TODAY)).toEqual([]);
   });
 
-  it("BUD-03@PoC FR 5: «Позначити пропущеним» — the charge is «Пропущено», no more unpaid", () => {
+  it("BUD-03@poc FR 5: «Позначити пропущеним» — the charge is «Пропущено», no more unpaid", () => {
     const { p, t } = payment({
       candidates: [paidOn("2026-11-02", "10")],
       marks: new Map([["2026-11-09", { kind: "skipped", markedOn: TODAY }]]),
@@ -92,12 +92,12 @@ describe("BUD-03@PoC FR 5: the month's charges of a regular payment", () => {
     });
   });
 
-  it("BUD-03@PoC FR 5: a payment added after this month's date has no charge of that date — nothing unpaid for a day before it was added", () => {
+  it("BUD-03@poc FR 5: a payment added after this month's date has no charge of that date — nothing unpaid for a day before it was added", () => {
     const { p, t } = payment({ frequency: "month", anchorDate: "2026-11-10", createdOn: "2026-11-12" });
     expect(chargesInMonth(p, t, "2026-11", TODAY)).toEqual([]);
   });
 
-  it("BUD-03@PoC FR 5 boundary: the schedule's dates between two days, both included, before the anchor too", () => {
+  it("BUD-03@poc FR 5 boundary: the schedule's dates between two days, both included, before the anchor too", () => {
     expect(scheduleBetween("2026-11-16", "two-weeks", "2026-11-01", "2026-11-30")).toEqual([
       "2026-11-02",
       "2026-11-16",

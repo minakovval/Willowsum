@@ -28,6 +28,8 @@ export async function eraseHouseholdCategorization(
     await q.query(`DELETE FROM history_derivations WHERE household_id = $1`, [householdId]);
     // BUD-21 FR 23 (row 237): the rejected suggestions (conditions and category only).
     await q.query(`DELETE FROM history_rejections WHERE household_id = $1`, [householdId]);
+    // BUD-21@main-flows FR 11: the recorded acceptances (rule and run ids only).
+    await q.query(`DELETE FROM history_acceptances WHERE household_id = $1`, [householdId]);
     const jobs = await q.query(`DELETE FROM jobs WHERE household_id = $1`, [householdId]);
     await q.query(`DELETE FROM outbox_events WHERE household_id = $1`, [householdId]);
     return { transactionCategories: rows.rowCount ?? 0, jobs: jobs.rowCount ?? 0 };

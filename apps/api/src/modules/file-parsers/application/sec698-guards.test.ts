@@ -3,7 +3,7 @@ import { analyzeTable } from "../domain/index.ts";
 import { parseStatement } from "./parse-statement.ts";
 
 /**
- * Security review of #698 (IMP-02@PoC FR 4, FR 8, FR 12): the guards of #694 each have a test that fails without them.
+ * Security review of #698 (IMP-02@poc FR 4, FR 8, FR 12): the guards of #694 each have a test that fails without them.
  * Synthetic rows only: invented merchants and amounts.
  */
 const UAH = { account: { currencies: ["UAH"], multiCurrency: false } } as const;
@@ -11,7 +11,7 @@ const parse = (lines: readonly string[]) =>
   parseStatement(new TextEncoder().encode(lines.join("\r\n") + "\r\n"), { delimiter: ";" }, UAH);
 const roles = (lines: readonly string[]) => parse(lines).analysis.columns.map((c) => c.role.chosen.value);
 
-describe("IMP-02@PoC FR 4: a debit or credit column is never chosen from its content alone once the amount is chosen", () => {
+describe("IMP-02@poc FR 4: a debit or credit column is never chosen from its content alone once the amount is chosen", () => {
   // A debit/credit file without a header (date, details, debit, credit, a zero fee, balance): without the guard the
   // engine chose «debit-credit» on the fee and balance columns and imported the balances as the amounts, unflagged.
   const HEADERLESS = [
@@ -23,7 +23,7 @@ describe("IMP-02@PoC FR 4: a debit or credit column is never chosen from its con
   ];
   const BALANCES = ["8765.44", "10765.44", "10700.00", "10500.00", "11000.00"];
 
-  it("IMP-02@PoC FR 4: a header-less file with four number columns gets no debit or credit role and no «debit-credit» sign", () => {
+  it("IMP-02@poc FR 4: a header-less file with four number columns gets no debit or credit role and no «debit-credit» sign", () => {
     const p = parse(HEADERLESS);
     const chosen = p.analysis.columns.map((c) => c.role.chosen.value);
     expect(chosen).not.toContain("debit");
@@ -31,14 +31,14 @@ describe("IMP-02@PoC FR 4: a debit or credit column is never chosen from its con
     expect(p.analysis.sign!.chosen.value).not.toBe("debit-credit");
   });
 
-  it("IMP-02@PoC FR 8: such a file is flagged, never imported with the balances as the amounts", () => {
+  it("IMP-02@poc FR 8: such a file is flagged, never imported with the balances as the amounts", () => {
     const p = parse(HEADERLESS);
     expect(p.events.events.map((e) => e.legs[0]?.amount)).not.toEqual(BALANCES);
     expect(p.analysis.sign!.flags).toContain("all-positive");
     expect(p.events.events.some((e) => e.flags.includes("amount-unreadable"))).toBe(true);
   });
 
-  it("IMP-02@PoC FR 4: «Дебет» and «Кредит» with their header words keep the debit-credit sign", () => {
+  it("IMP-02@poc FR 4: «Дебет» and «Кредит» with their header words keep the debit-credit sign", () => {
     const p = parse(["Дата;Опис;Дебет;Кредит;Комісія;Залишок", ...HEADERLESS]);
     expect(p.analysis.sign!.chosen.value).toBe("debit-credit");
     expect(p.events.events.map((e) => e.legs[0]!.amount)).toEqual([
@@ -51,8 +51,8 @@ describe("IMP-02@PoC FR 4: a debit or credit column is never chosen from its con
   });
 });
 
-describe("IMP-02@PoC FR 4: the code guard takes only integer codes", () => {
-  it("IMP-02@PoC FR 4: a «Код» column of signed amounts with a fraction stays the amount", () => {
+describe("IMP-02@poc FR 4: the code guard takes only integer codes", () => {
+  it("IMP-02@poc FR 4: a «Код» column of signed amounts with a fraction stays the amount", () => {
     expect(
       roles([
         "Дата;Опис;Код;Залишок",
@@ -64,8 +64,8 @@ describe("IMP-02@PoC FR 4: the code guard takes only integer codes", () => {
   });
 });
 
-describe("IMP-02@PoC FR 12: «–» (en dash) is an empty cell as «—» is", () => {
-  it("IMP-02@PoC FR 12: a «Курс» column of «–» with one printed rate is the exchange-rate column", () => {
+describe("IMP-02@poc FR 12: «–» (en dash) is an empty cell as «—» is", () => {
+  it("IMP-02@poc FR 12: a «Курс» column of «–» with one printed rate is the exchange-rate column", () => {
     const a = analyzeTable(
       [
         ["Дата", "Сума", "Курс"],

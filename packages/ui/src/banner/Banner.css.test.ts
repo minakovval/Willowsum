@@ -7,8 +7,8 @@ const css = readFileSync(fileURLToPath(new URL("../styles/components.css", impor
 const rule = (selector: string) =>
   css.match(new RegExp(`\\n${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
 
-describe("CMP-19@PoC Banner styles", () => {
-  it("CMP-19@PoC AC4: the page banner is `surface-inset` with a 1 px `line` frame, radius `radius-md`, 16 px padding and no coloured edge", () => {
+describe("CMP-19@poc Banner styles", () => {
+  it("CMP-19@poc AC4: the page banner is `surface-inset` with a 1 px `line` frame, radius `radius-md`, 16 px padding and no coloured edge", () => {
     const r = rule(".ws-banner");
     expect(r).toMatch(/background-color:\s*var\(--ws-surface-inset\)/);
     expect(r).toMatch(/border:\s*1px solid var\(--ws-line\)/);
@@ -23,7 +23,7 @@ describe("CMP-19@PoC Banner styles", () => {
     );
   });
 
-  it("CMP-19@PoC AC5: the inline banner keeps the frame and fill, pads 12 × 14 px and sets its text in `ink`", () => {
+  it("CMP-19@poc AC5: the inline banner keeps the frame and fill, pads 12 × 14 px and sets its text in `ink`", () => {
     expect(rule('.ws-banner[data-variant="inline"]')).toMatch(
       /padding:\s*var\(--ws-space-3\) calc\(var\(--ws-space-3\) \+ var\(--ws-space-1\) \/ 2\)/,
     );
@@ -33,7 +33,7 @@ describe("CMP-19@PoC Banner styles", () => {
     expect(css).not.toMatch(/\.ws-banner\[data-tone[^{]*\{[^}]*background/);
   });
 
-  it("CMP-19@PoC «Будова»: «×» is 28 px with a 44 px target and a 3 px focus ring; the body is at least 200 px and wraps", () => {
+  it("CMP-19@poc «Будова»: «×» is 28 px with a 44 px target and a 3 px focus ring; the body is at least 200 px and wraps", () => {
     expect(rule(".ws-banner-close")).toMatch(
       /inline-size:\s*calc\(var\(--ws-space-5\) \+ var\(--ws-space-1\)\)/,
     );

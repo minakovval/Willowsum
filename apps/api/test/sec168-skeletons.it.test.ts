@@ -1,4 +1,4 @@
-// Security review of PR #168 (ARC-01@PoC module skeletons): a skeleton module gets an empty schema and roles that
+// Security review of PR #168 (ARC-01@poc module skeletons): a skeleton module gets an empty schema and roles that
 // reach nothing outside it, declares no routes, events or flags, and opens no dependency path.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

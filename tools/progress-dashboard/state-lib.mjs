@@ -285,7 +285,7 @@ export function spreadDays(sessions, until) {
   if (!sessions.length) return days;
   const first = new Date(Math.min(...sessions.map((s) => +s.start)));
   for (let d = Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), first.getUTCDate()); d <= +until; d += DAY) {
-    days.set(new Date(d).toISOString().slice(0, 10), { usd: 0, tok: 0, gap: false, gaps: 0, lead: 0, unk: 0, other: 0, notes: new Set() });
+    days.set(new Date(d).toISOString().slice(0, 10), { usd: 0, tok: 0, gap: false, gaps: 0, lead: 0, unk: 0, own: 0, fixed: Object.fromEntries(CATS.map((c) => [c, 0])), notes: new Set() });
   }
   for (const s of sessions) {
     const span = Math.max(1, s.end - s.start);
@@ -294,7 +294,14 @@ export function spreadDays(sessions, until) {
       const part = (Math.min(dayEnd, +s.end) - t) / span || 1;
       const d = days.get(x.toISOString().slice(0, 10));
       if (d) {
-        if (s.usd == null) { d.gap = true; d.gaps++; } else { d.usd += s.usd * part; if (s.other) d.other += s.usd * part; else if (s.leadShare == null) d.unk += s.usd * part; else d.lead += s.usd * part * s.leadShare; }
+        if (s.usd == null) { d.gap = true; d.gaps++; } else {
+          d.usd += s.usd * part;
+          if (s.other) d.own += s.usd * part;
+          // a session split by step (owner, 2026-12-11): its shares go to their categories as they are; the rest of it
+          // (a journal day's PR sessions) is the agents' work, split by the work kind of the day's merged PRs
+          if (s.fixed) for (const [c, f] of Object.entries(s.fixed)) d.fixed[c] += s.usd * part * f;
+          else if (s.leadShare == null) d.unk += s.usd * part; else d.lead += s.usd * part * s.leadShare;
+        }
         if (s.tok != null) d.tok += s.tok * part;
         if (s.note && part > 0.15) d.notes.add(`${s.name}: ${s.note}`);
       }
@@ -332,7 +339,7 @@ export function categoryOf(pr, bugLike) {
   // Owner decision 2026-12-07: the «Вид роботи:» line (required in every PR body) decides; the guess from the
   // title, the closed bugs and the labels is only for older PRs without it.
   const said = readWorkKind(b).value;
-  if (said) return said === 'дефект' ? 'fix' : said === 'накладні' ? 'proc' : 'dev';
+  if (said) return said === 'дефект' ? 'fix' : said === 'накладні' ? 'proc' : said === 'зміна обсягу' ? 'req' : 'dev';
   if (refs.some((n) => bugLike.has(n)) || FIX.test(pr.title)) return 'fix';
   if (/^(PRC|CICD)-/.test(pr.title)) return 'proc';
   return 'dev';
@@ -393,36 +400,57 @@ export function paceByMerge(merged, planSpOf, now) {
 }
 
 // ---------- where the money went, by day ----------
-export const CATS = ['dev', 'lead', 'proc', 'fix', 'other'];
+// Owner, 2026-12-15 («не лише ведучого, а всіх сесій»): every session is split into the same categories — the lead's
+// day and the owner's sessions by step (`split` of the journal record, tools/token-report «Розподіл сесії за кроками»),
+// the agents' PR sessions by the «Вид роботи» of their PR («зміна обсягу» is «Вимоги»). «Ведучий» is the lead's
+// coordination only. `own` (the owner's and other sessions outside the lead) is a part of the total, not a category.
+export const CATS = ['dev', 'req', 'proc', 'fix', 'lead'];
+const PR_CATS = ['dev', 'req', 'proc', 'fix'];
+/** A `split` key (step categories and the old owner categories, tools/token-report/records.mjs SPLIT_KEYS) → a dashboard category. */
+export const SPLIT_CAT = Object.freeze({ Розробка: 'dev', робота: 'dev', Дефекти: 'fix', дефект: 'fix', Вимоги: 'req', 'зміна обсягу': 'req', Процеси: 'proc', накладні: 'proc', Ведучий: 'lead' });
+/** { category: fraction } of a journal record: its `split`, else its `category`, else `fallback`; unknown keys are left out. */
+export function splitShares(r, fallback) {
+  const s = r?.split && typeof r.split === 'object' && !Array.isArray(r.split) ? Object.entries(r.split).filter(([k, v]) => Object.hasOwn(SPLIT_CAT, k) && Number.isFinite(v) && v > 0) : [];
+  const tot = s.reduce((a, [, v]) => a + v, 0);
+  if (!tot) return { [Object.hasOwn(SPLIT_CAT, r?.category ?? '') ? SPLIT_CAT[r.category] : fallback]: 1 };
+  const out = {};
+  for (const [k, v] of s) out[SPLIT_CAT[k]] = (out[SPLIT_CAT[k]] ?? 0) + v / tot;
+  return out;
+}
 export function splitDays(days, merged, prCost, avgLead) {
   const split = [];
+  const zero = () => Object.fromEntries(PR_CATS.map((c) => [c, 0]));
   for (const [k, v] of days) {
     const prs = merged.filter((p) => p.merged_at.slice(0, 10) === k);
-    const lead = v.lead + v.unk * avgLead, other = v.other ?? 0, agents = v.usd - lead - other;
-    const w = { dev: 0, proc: 0, fix: 0 }, n = { dev: 0, proc: 0, fix: 0 }, spF = { dev: 0, proc: 0, fix: 0 };
+    const fx = v.fixed ?? {}, fixedSum = CATS.reduce((a, c) => a + (fx[c] ?? 0), 0);
+    const lead = v.lead + v.unk * avgLead, agents = v.usd - lead - fixedSum;
+    const w = zero(), n = zero(), spF = zero();
     const known = prs.filter((p) => prCost.has(p.number));
     const avg = known.length ? known.reduce((a, p) => a + prCost.get(p.number), 0) / known.length : 1;
     for (const p of prs) { n[p.cat]++; w[p.cat] += prCost.get(p.number) ?? avg; spF[p.cat] += p.spFact; }
-    let W = w.dev + w.proc + w.fix;
+    let W = PR_CATS.reduce((a, c) => a + w[c], 0);
     if (!W) { // a long session spread over days without merges: the mix of PRs merged within 3 days around
       for (const p of merged) if (Math.abs(Date.parse(p.merged_at.slice(0, 10)) - Date.parse(k)) <= 3 * DAY) w[p.cat] += 1;
-      W = w.dev + w.proc + w.fix;
+      W = PR_CATS.reduce((a, c) => a + w[c], 0);
     }
     const part = (c) => (W ? (agents * w[c]) / W : c === 'dev' ? agents : 0);
-    split.push({ day: k, gap: v.gap, gaps: v.gaps, total: Math.round(v.usd), dev: Math.round(part('dev')), lead: Math.round(lead), proc: Math.round(part('proc')), fix: Math.round(part('fix')), other: Math.round(other),
-      leadEst: v.unk > v.usd / 2, prs: n, sp: spF.dev + spF.proc + spF.fix, spF, notes: [...v.notes],
+    const row = { day: k, gap: v.gap, gaps: v.gaps, total: Math.round(v.usd) };
+    for (const c of PR_CATS) row[c] = Math.round(part(c) + (fx[c] ?? 0));
+    row.lead = Math.round(lead + (fx.lead ?? 0));
+    split.push({ ...row, own: Math.round(v.own ?? 0),
+      leadEst: v.unk > v.usd / 2, prs: n, sp: PR_CATS.reduce((a, c) => a + spF[c], 0), spF, notes: [...v.notes],
       // no merged PR of the day has a cost record: development, processes and defects are split by PR count, not by cost
-      mixByCount: agents > 0 && !known.length });
+      mixByCount: agents > 0.5 && !known.length });
   }
   return split;
 }
 const fmt1 = (v) => v.toFixed(1).replace('.', ',');
 const med = (xs) => { const a = [...xs].sort((x, y) => x - y); return a.length ? (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2 : 0; };
-const NAMES = { dev: 'розробка', lead: 'ведучий', proc: 'процеси', fix: 'дефекти і стабілізація', other: 'інші сесії' };
+const NAMES = { dev: 'розробка', req: 'вимоги', lead: 'ведучий', proc: 'процеси', fix: 'дефекти і стабілізація' };
 // Sharp changes: a day above 1.6× or below 0.45× the median of the 7 days with data before it, by at least $150.
 export function explainSpikes(split) {
   const share = (d, c) => (d.total ? d[c] / d.total : 0);
-  const prN = (x) => x.prs.dev + x.prs.proc + x.prs.fix;
+  const prN = (x) => PR_CATS.reduce((a, c) => a + (x.prs[c] ?? 0), 0);
   for (let i = 0; i < split.length; i++) {
     const d = split[i], prev = split.slice(0, i).filter((x) => !x.gap && x.total > 0).slice(-7);
     if (d.unrec) { d.why = 'Витрати цього дня ще не записано в #180: ведучий ще не запускав підрахунок.'; continue; }
@@ -752,7 +780,7 @@ export function estimateAccuracy(prRecs, merged, weeks, now) {
 // a new nested field carrying free text needs the same review as a new top-level key.
 export const STATE_KEYS = ['schema', 'asOf', 'sha', 'repo', 'focus', 'runway', 'questions', 'actions', 'pocTag', 'current', 'releases', 'relPrice', 'cost', 'risks',
   'pace', 'cloud', 'spend', 'limit', 'recent', 'quality', 'dataq', 'decisions', 'answers', 'shots', 'fcHistory', 'stuck', 'waste', 'estimates', 'scope', 'batch'];
-export const DAY_KEYS = ['day', 'gap', 'gaps', 'total', 'dev', 'lead', 'proc', 'fix', 'leadEst', 'prs', 'sp', 'spF', 'priced', 'why', 'whyNotes', 'unrec', 'mixByCount'];
+export const DAY_KEYS = ['day', 'gap', 'gaps', 'total', 'dev', 'lead', 'proc', 'fix', 'leadEst', 'prs', 'sp', 'spF', 'priced', 'why', 'whyNotes', 'unrec', 'mixByCount', 'req', 'own'];
 export function publicState(s) {
   const extra = Object.keys(s).filter((k) => !STATE_KEYS.includes(k));
   if (extra.length) throw new Error(`state.json: keys not on the list of what the page shows: ${extra.join(', ')}`);
@@ -810,11 +838,14 @@ export function pocSent(answers, scenarios, owner = 'minakovval') {
 // PR's own average price per token, since `days` carry no model). `cost(t)` prices one token sum, null if unknown.
 export function journalSessions(records, afterDay, cost, until) {
   const tokOf = (t) => t.input + t.cacheWrite + t.cacheRead + t.output;
-  const day = new Map(), add = (d, usd, tok, lead) => { const x = day.get(d) ?? { usd: 0, tok: 0, lead: 0, prs: 0 }; x.usd += usd; x.tok += tok; x.lead += lead; day.set(d, x); return x; };
+  const day = new Map(), add = (d, usd, tok, lead) => { const x = day.get(d) ?? { usd: 0, tok: 0, lead: 0, prs: 0, cats: {} }; x.usd += usd; x.tok += tok; x.lead += lead; day.set(d, x); return x; };
   for (const r of records) {
     if (r.kind === 'lead-day' && r.date > afterDay) {
       const u = (r.tokens ?? []).reduce((a, t) => a + (cost(t) ?? 0), 0), k = (r.tokens ?? []).reduce((a, t) => a + tokOf(t), 0);
-      add(r.date, u, k, u);
+      // the lead's day by step: coordination is «Ведучий», his own file edits take their file's category; a record
+      // without `split` (before 2026-12-11) is all coordination
+      const sh = splitShares(r, 'lead'), x = add(r.date, u, k, u * (sh.lead ?? 0));
+      for (const [c, f] of Object.entries(sh)) x.cats[c] = (x.cats[c] ?? 0) + u * f;
     } else if (r.kind === 'pr' && (r.days ?? []).some((d) => d.date > afterDay)) {
       const ts = r.tokens ?? [], all = ts.reduce((a, t) => a + tokOf(t), 0);
       const per = all ? ts.reduce((a, t) => a + (cost(t) ?? 0), 0) / all : 0;
@@ -825,6 +856,7 @@ export function journalSessions(records, afterDay, cost, until) {
   return [...day].filter(([d]) => d <= last).sort(([a], [b]) => a.localeCompare(b)).map(([d, x]) => ({
     name: `журнал ${d}`, start: new Date(`${d}T00:00:00Z`), end: d === last ? new Date(+until) : new Date(`${d}T23:59:00Z`),
     tok: x.tok / 1e6, usd: x.usd, leadShare: x.usd > 0 ? x.lead / x.usd : null,
+    fixed: x.usd > 0 ? Object.fromEntries(Object.entries(x.cats).map(([c, v]) => [c, v / x.usd])) : null,
     note: `з docs/metrics/token-report.jsonl: ${x.prs} PR${x.lead ? ', ведучий' : ''}` }));
 }
 
@@ -832,7 +864,8 @@ export function journalSessions(records, afterDay, cost, until) {
 // cloud and local sessions and the separate sessions the lead creates, written as `owner-session` records by
 // `token-report owner-day` / `owner-import` (docs/decisions/log/2026-12-11-owner-sessions-accounting.md). The #180
 // ledger holds only the lead's sessions with their agents, so these are added on top, whatever the ledger's last day.
-// One session per record (a session and a UTC day), `other: true` (its own category «інші сесії»); a record without `usd`
+// One session per record (a session and a UTC day), `other: true` (counted in `own`; its cost goes to the categories of its
+// `split`, owner 2026-12-15 — before, all of it was one category «інші сесії»); a record without `usd`
 // (model not in the price table) is a session without a sum, so its day is a gap.
 // usd: the record's own sum; without one (a local session with an unpriced model) the tokens priced by `price`
 // (`costOf` of token-report, null for an unknown model), as tools/daily-summary prices them; else a gap.
@@ -846,8 +879,79 @@ export function otherSessions(records, until, price = null) {
   return records.filter((r) => r.kind === 'owner-session' && typeof r.date === 'string' && /^\d{4}-\d\d-\d\d$/.test(r.date) && r.date <= last)
     .sort((a, b) => a.date.localeCompare(b.date)).map((r) => ({
       name: `інша сесія ${r.date}`, start: new Date(`${r.date}T00:00:00Z`), end: r.date === last ? new Date(+until) : new Date(`${r.date}T23:59:00Z`),
-      tok: null, usd: recordUsd(r, price), leadShare: null, other: true,
+      // split by step like the lead's day (a record without `split`: all of it in its `category`, else «Вимоги»)
+      tok: null, usd: recordUsd(r, price), leadShare: null, other: true, fixed: splitShares(r, 'req'),
       note: `поза ведучим (${r.source === 'local' ? 'локальна' : 'хмарна'})${r.title && r.title !== '—' ? `: ${r.title}` : ''}` }));
+}
+
+// What the lead's coordination went to (owner, 2026-12-16: «хочу розуміти алокацію витрат ведучого, на що саме прийшли
+// ці ресурси»). A lead-day record's `coord` (token-report README «`coord` запису `lead-day`») holds ‰ by the PR of each
+// lead turn and by what woke him; the day's «Ведучий» dollars (`split` day `lead`) are shared out by it. Until such
+// records exist, the estimate comes from the latest `wakes` table on #180: a row's weight is turns × average context.
+export const COORD_KINDS = ['dev', 'req', 'proc', 'fix', 'misc', 'none'];
+export const COORD_CAUSES = ['agent', 'workflow', 'background', 'github', 'merge', 'owner', 'platform'];
+const PR_KEY = /^#[1-9]\d{0,5}$/u;
+/** The latest «## Ходи ведучого, <from> – <to>» table of #180 comments (oldest first) → { from, to, rows: [{ pr, turns, causes, ctx }] } or null. */
+export function parseWakes(bodies) {
+  for (const body of [...bodies].reverse()) {
+    const m = /^##\s*Ходи ведучого,?\s*(\d{4}-\d\d-\d\d)\s*[–-]\s*(\d{4}-\d\d-\d\d)/mu.exec(body ?? '');
+    if (!m) continue;
+    const num = (c) => Number(String(c).replace(/[\s ]/gu, '').replace(',', '.'));
+    const rows = [];
+    for (const line of body.slice(m.index).split('\n')) {
+      const c = line.split('|').slice(1, -1).map((x) => x.trim());
+      if (c.length !== 3 + COORD_CAUSES.length || !(PR_KEY.test(c[0]) || c[0] === '—')) continue;
+      const n = c.slice(1).map(num);
+      if (n.some((v) => !Number.isFinite(v) || v < 0)) continue;
+      rows.push({ pr: c[0], turns: n[0], causes: Object.fromEntries(COORD_CAUSES.map((k, i) => [k, n[1 + i]])), ctx: n.at(-1) });
+    }
+    if (rows.length) return { from: m[1], to: m[2], rows };
+  }
+  return null;
+}
+/**
+ * `records`: lead-day records (corrected journal); `split`: spend.split days ({ day, lead }); `prCat(key)`: '#N' → a PR
+ * category (dev, req, proc, fix) or null (an issue, an unknown PR); `wakes`: parseWakes' result for the fallback.
+ * → { src: 'record' | 'estimate', from, to, days, usd, kind: { COORD_KINDS: usd }, cause: { COORD_CAUSES: usd }, top: [{ pr, cat, usd }] } or null.
+ */
+export function leadCoord(records, split, prCat, wakes = null) {
+  const leadOf = new Map(split.map((d) => [d.day, d.lead ?? 0]));
+  let entries = records.filter((r) => r.kind === 'lead-day' && r.coord && typeof r.coord === 'object' && leadOf.get(r.date) > 0)
+    .map((r) => ({ day: r.date, usd: leadOf.get(r.date), pr: r.coord.pr ?? {}, cause: r.coord.cause ?? {} }));
+  let src = 'record';
+  if (!entries.length && wakes?.rows?.length) {
+    const usd = split.filter((d) => d.day >= wakes.from && d.day <= wakes.to).reduce((a, d) => a + (d.lead ?? 0), 0);
+    const pr = {}, cause = {};
+    for (const r of wakes.rows) {
+      pr[r.pr] = (pr[r.pr] ?? 0) + r.turns * r.ctx;
+      for (const k of COORD_CAUSES) cause[k] = (cause[k] ?? 0) + r.causes[k] * r.ctx;
+    }
+    if (usd > 0) entries = [{ day: wakes.from, to: wakes.to, usd, pr, cause }];
+    src = 'estimate';
+  }
+  const out = { src, from: null, to: null, days: 0, usd: 0, kind: Object.fromEntries(COORD_KINDS.map((k) => [k, 0])), cause: Object.fromEntries(COORD_CAUSES.map((k) => [k, 0])), top: [] };
+  const byPr = new Map();
+  for (const e of entries) {
+    const share = (o, ok) => { const xs = Object.entries(o).filter(([k, v]) => ok(k) && Number.isFinite(v) && v > 0), t = xs.reduce((a, [, v]) => a + v, 0); return t ? xs.map(([k, v]) => [k, e.usd * v / t]) : []; };
+    const prs = share(e.pr, (k) => k === '—' || PR_KEY.test(k)), causes = share(e.cause, (k) => COORD_CAUSES.includes(k));
+    if (!prs.length || !causes.length) continue;
+    for (const [k, u] of prs) {
+      const cat = k === '—' ? 'none' : prCat(k) ?? 'misc';
+      out.kind[cat] += u;
+      if (k !== '—') byPr.set(k, { pr: k, cat, usd: (byPr.get(k)?.usd ?? 0) + u });
+    }
+    for (const [k, u] of causes) out.cause[k] += u;
+    out.usd += e.usd;
+    out.days += e.to ? Math.round((Date.parse(e.to) - Date.parse(e.day)) / 864e5) + 1 : 1;
+    out.from = !out.from || e.day < out.from ? e.day : out.from;
+    out.to = !out.to || (e.to ?? e.day) > out.to ? e.to ?? e.day : out.to;
+  }
+  if (!out.usd) return null;
+  const r1 = (v) => Math.round(v * 10) / 10;
+  for (const o of [out.kind, out.cause]) for (const k of Object.keys(o)) o[k] = r1(o[k]);
+  out.usd = r1(out.usd);
+  out.top = [...byPr.values()].sort((a, b) => b.usd - a.usd).slice(0, 5).map((x) => ({ ...x, usd: r1(x.usd) }));
+  return out;
 }
 
 // ---------- B2 (docs/plans/release-ui-base.md): the batch review sheet ----------

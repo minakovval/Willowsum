@@ -32,27 +32,27 @@ const line = (
   ...over,
 });
 
-describe("IMP-03@PoC AC15 (compared at apply time): the full IBAN in the original text is what counts", () => {
-  it("IMP-03@PoC AC15: the original text with the own IBAN in full gives the key of the line as the books keep it (masked)", async () => {
+describe("IMP-03@poc AC15 (compared at apply time): the full IBAN in the original text is what counts", () => {
+  it("IMP-03@poc AC15: the original text with the own IBAN in full gives the key of the line as the books keep it (masked)", async () => {
     const l = line(`Zahlungseingang ${IBAN}`);
     expect(await transfers().ownSourceKeys("h", BATCH, [l])).toEqual([
       lineKey({ importBatchId: BATCH, ...l }),
     ]);
   });
 
-  it("IMP-03@PoC FR 15: a foreign IBAN with the same last 4 characters gives no key — the line is not marked", async () => {
+  it("IMP-03@poc FR 15: a foreign IBAN with the same last 4 characters gives no key — the line is not marked", async () => {
     expect(await transfers().ownSourceKeys("h", BATCH, [line(`Zahlungseingang ${FOREIGN}`)])).toEqual([]);
     expect(await transfers().ownSourceKeys("h", BATCH, [line("Zahlungseingang ****1234")])).toEqual([]);
   });
 
-  it("IMP-03@PoC FR 15: two lines alike in card, date and amount, only one naming the own IBAN — no key (they cannot be told apart in the books)", async () => {
+  it("IMP-03@poc FR 15: two lines alike in card, date and amount, only one naming the own IBAN — no key (they cannot be told apart in the books)", async () => {
     const own = line(`Zahlungseingang ${IBAN}`);
     const foreign = line(`Zahlungseingang ${FOREIGN}`);
     expect(await transfers().ownSourceKeys("h", BATCH, [own, foreign])).toEqual([]);
     expect(await transfers().ownSourceKeys("h", BATCH, [own, own])).toHaveLength(1);
   });
 
-  it("IMP-03@PoC FR 15: no key for an outgoing line, a line of an account that is no card, or with transfers off", async () => {
+  it("IMP-03@poc FR 15: no key for an outgoing line, a line of an account that is no card, or with transfers off", async () => {
     const text = `Zahlungseingang ${IBAN}`;
     expect(
       await transfers().ownSourceKeys("h", BATCH, [line(text, { amount: Money.of("-600.00", "EUR") })]),

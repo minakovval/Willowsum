@@ -10,7 +10,7 @@ import { fakeApi, plain, resetAuthState } from "../auth/testing.tsx";
 import { GoalsPage } from "./GoalsPage.tsx";
 
 /**
- * DS-01@PoC b) (wave 3, row 18): the form-dialog rules on the real S-138 «Нова ціль» — two steps
+ * DS-01@poc b) (wave 3, row 18): the form-dialog rules on the real S-138 «Нова ціль» — two steps
  * «1 Основне · 2 Де лежать гроші» (boards PocPlanGoalNewForm, PocPlanGoalNewFormStep2, PocPlanGoalNewWhere).
  * The rules of form dialogs, п. 1–8, are checked below and claim DS-01 FR 21 (the text of п. 3 (а) now puts the type
  * description inside the select, as the owner decided on 2026-12-04). The height and scroll part (AC26) is measured in
@@ -135,8 +135,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("DS-01@PoC b) form dialogs on «Нова ціль»", () => {
-  it("DS-01@PoC FR 21: «Нова ціль» is built as every form dialog (form-dialog rules п. 1–8; п. 3 (а) description inside the select by the owner decision of 2026-12-04) — 560 px, one column, one hint on top, the indicator «1 Основне · 2 Де лежать гроші» above the fields, required fields first with «*», the bar «Скасувати» (quiet) · «Далі» · «Створити ціль» and «Скасувати» · «Назад» · «Створити ціль» on the last step; a step opens only when the one before is valid, values are kept", async () => {
+describe("DS-01@poc b) form dialogs on «Нова ціль»", () => {
+  it("DS-01@poc FR 21: «Нова ціль» is built as every form dialog (form-dialog rules п. 1–8; п. 3 (а) description inside the select by the owner decision of 2026-12-04) — 560 px, one column, one hint on top, the indicator «1 Основне · 2 Де лежать гроші» above the fields, required fields first with «*», the bar «Скасувати» (quiet) · «Далі» · «Створити ціль» and «Скасувати» · «Назад» · «Створити ціль» on the last step; a step opens only when the one before is valid, values are kept", async () => {
     await openNew();
     const d = dialog();
     // п. 1: the default dialog width, 560 px (no 640 / 900 variant), the form in one column.
@@ -183,7 +183,7 @@ describe("DS-01@PoC b) form dialogs on «Нова ціль»", () => {
     expect(d.querySelectorAll(".ws-form-steps > .ws-form-step")).toHaveLength(2);
   });
 
-  it("DS-01@PoC AC26: «Нова ціль» keeps all its required fields on step 1, and the description of the goal type is inside the select, not a line under it (owner decision 2026-12-04, option а), so the dialog fits 624 px", async () => {
+  it("DS-01@poc AC26: «Нова ціль» keeps all its required fields on step 1, and the description of the goal type is inside the select, not a line under it (owner decision 2026-12-04, option а), so the dialog fits 624 px", async () => {
     await openNew();
     // Required fields of «Нова ціль» are all on step 1 («Основне»); step 2 holds the place of the money.
     expect(shown().dataset["step"]).toBe("0");
@@ -217,7 +217,7 @@ describe("DS-01@PoC b) form dialogs on «Нова ціль»", () => {
     );
   });
 
-  it('DS-01@PoC AC29: Tab reaches the inactive «Далі»; it has aria-disabled="true" and aria-describedby on the line «Щоб продовжити, заповніть: Цільова сума»; Enter does not change the step', async () => {
+  it('DS-01@poc AC29: Tab reaches the inactive «Далі»; it has aria-disabled="true" and aria-describedby on the line «Щоб продовжити, заповніть: Цільова сума»; Enter does not change the step', async () => {
     const user = userEvent.setup();
     await openNew();
     await user.type(field(/^Назва/), "Новий диван");
@@ -241,7 +241,7 @@ describe("DS-01@PoC b) form dialogs on «Нова ціль»", () => {
     expect(spoken(steps()[0]!)).toBe("Крок 1: Основне — поточний");
   });
 
-  it("DS-01@PoC AC31: on step 2 with step 1 passed, «Назад» opens step 1 and step 2 on the indicator opens step 2 with every value kept; step 1 shows «✓»", async () => {
+  it("DS-01@poc AC31: on step 2 with step 1 passed, «Назад» opens step 1 and step 2 on the indicator opens step 2 with every value kept; step 1 shows «✓»", async () => {
     await openNew();
     fireEvent.change(field(/^Назва/), { target: { value: "Відпустка в Італії" } });
     fireEvent.change(field(/^Цільова сума/), { target: { value: "4000" } });
@@ -269,7 +269,7 @@ describe("DS-01@PoC b) form dialogs on «Нова ціль»", () => {
     expect(passed.getAttribute("aria-disabled")).toBeNull();
   });
 
-  it("DS-01@PoC AC32: on step 2 «Окремий рахунок цілі» without an account, then «Назад»: step 1 opens, step 2 shows «!», «Створити ціль» is inactive with «Щоб продовжити, заповніть: Рахунок (крок 2)»", async () => {
+  it("DS-01@poc AC32: on step 2 «Окремий рахунок цілі» without an account, then «Назад»: step 1 opens, step 2 shows «!», «Створити ціль» is inactive with «Щоб продовжити, заповніть: Рахунок (крок 2)»", async () => {
     const fake = await openNew();
     fireEvent.change(field(/^Назва/), { target: { value: "Новий диван" } });
     fireEvent.change(field(/^Цільова сума/), { target: { value: "1500" } });
@@ -293,7 +293,7 @@ describe("DS-01@PoC b) form dialogs on «Нова ціль»", () => {
     expect(fake.calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
 
-  it("DS-01@PoC AC30: on step 1 with «Новий диван» and 1 500,00 €, step 2 not opened yet: «Далі» and «Створити ціль» are active, there is no line of explanation, step 2 is «доступний» and opens from the indicator", async () => {
+  it("DS-01@poc AC30: on step 1 with «Новий диван» and 1 500,00 €, step 2 not opened yet: «Далі» and «Створити ціль» are active, there is no line of explanation, step 2 is «доступний» and opens from the indicator", async () => {
     await openNew();
     fireEvent.change(field(/^Назва/), { target: { value: "Новий диван" } });
     const target = field(/^Цільова сума/) as HTMLInputElement;
@@ -328,7 +328,7 @@ describe("DS-01@PoC b) form dialogs on «Нова ціль»", () => {
     expect(steps()[0]!.dataset["state"]).toBe("done");
   });
 
-  it("DS-01@PoC AC33: «Змінити ціль» with every field valid — clearing «Назва» on step 1 and leaving it makes «Зберегти» and «Далі» inactive with «Щоб продовжити, заповніть: Назва» and step 2 unavailable; typing a name brings «Зберегти» back and step 2 is pressable again", async () => {
+  it("DS-01@poc AC33: «Змінити ціль» with every field valid — clearing «Назва» on step 1 and leaving it makes «Зберегти» and «Далі» inactive with «Щоб продовжити, заповніть: Назва» and step 2 unavailable; typing a name brings «Зберегти» back and step 2 is pressable again", async () => {
     const fake = await openEdit();
     expect(shown().dataset["step"]).toBe("0");
     // Editing: every step is passed and pressable, the main action is «Зберегти», no line of explanation.

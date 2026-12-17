@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures.ts";
 
 /**
- * CMP-19@PoC AC3, AC4 in a real browser at 1280 px: the banner of the rule editor «Формат змінився.» is the Banner
+ * CMP-19@poc AC3, AC4 in a real browser at 1280 px: the banner of the rule editor «Формат змінився.» is the Banner
  * component (polite status, «!» marker, heading and wrapped text, no coloured edge). Synthetic data, answered in the
  * browser; the screenshot goes to `WS_SHOT`.
  */
@@ -13,7 +13,7 @@ const TPL = "00000000-0000-4000-8000-000000000101";
 const ACCOUNT = "00000000-0000-4000-8000-000000000001";
 const LONG = "export-synthetic-statement-with-a-very-long-file-name-for-the-family-of-synthetic-persons.xlsx";
 
-test("CMP-19@PoC AC4: «Формат змінився.» in the rule editor is a Banner at 1280 px with a long file name", async ({
+test("CMP-19@poc AC4: «Формат змінився.» in the rule editor is a Banner at 1280 px with a long file name", async ({
   page,
 }) => {
   const rows = Array.from({ length: 5 }, (_, i) => ({

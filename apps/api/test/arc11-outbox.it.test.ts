@@ -16,7 +16,7 @@ import { schedulerDailyTasks, workerQueues } from "../src/wiring.ts";
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * ARC-11@PoC «Запис проводок» (issue #125) on a real PostgreSQL: a ledger entry is written with its event «проводку
+ * ARC-11@poc «Запис проводок» (issue #125) on a real PostgreSQL: a ledger entry is written with its event «проводку
  * записано» in the ledger's outbox (ARC-04), in one transaction — a rolled-back entry leaves no event, a committed one
  * exactly one, an idempotent repeat none. The event carries identifiers, codes and dates only. The worker of main.ts
  * dispatches it; the scheduler's retention cleanup removes it once it is old. Spaces and ids are random.
@@ -86,7 +86,7 @@ const payloadOf = (entry: Entry) => ({
   reversesEntryId: entry.reversesEntryId,
 });
 
-describe("ARC-11@PoC: «проводку записано» in the outbox, in the transaction of its entry (issue #125)", () => {
+describe("ARC-11@poc: «проводку записано» in the outbox, in the transaction of its entry (issue #125)", () => {
   it("ARC-11 FR 9: a committed entry leaves exactly one event with ids, codes and dates only; its idempotent repeat leaves none", async () => {
     const s = await space();
     const input = spend(s.cash, "-1234.56");
@@ -174,7 +174,7 @@ describe("ARC-11@PoC: «проводку записано» in the outbox, in th
   });
 });
 
-describe("ARC-11@PoC: the outbox row itself refuses text and other fields", () => {
+describe("ARC-11@poc: the outbox row itself refuses text and other fields", () => {
   it("ARC-11 FR 2: the event schema refuses a field beyond the ids, codes and dates", () => {
     const entry = {
       entryId: randomUUID(),
@@ -213,7 +213,7 @@ describe("ARC-11@PoC: the outbox row itself refuses text and other fields", () =
   });
 });
 
-describe("ARC-11@PoC through main.ts's wiring: the worker dispatches the ledger's events, the scheduler purges old ones", () => {
+describe("ARC-11@poc through main.ts's wiring: the worker dispatches the ledger's events, the scheduler purges old ones", () => {
   it("workerQueues(databases) serves the ledger outbox; queue.retention-cleanup deletes dispatched events after 7 days only", async () => {
     const s = await space();
     await ledger.post(s.householdId, spend(s.cash));
@@ -271,8 +271,8 @@ async function journal(householdId: string): Promise<unknown[]> {
   return out;
 }
 
-describe("ARC-11@PoC «Межі модуля»: projections consume «проводку записано» and never change the journal", () => {
-  it("ARC-11@PoC FR 3: dispatching the events and every read a projection makes (balances, live entries, a cache rebuild) leave the journal as it was", async () => {
+describe("ARC-11@poc «Межі модуля»: projections consume «проводку записано» and never change the journal", () => {
+  it("ARC-11@poc FR 3: dispatching the events and every read a projection makes (balances, live entries, a cache rebuild) leave the journal as it was", async () => {
     const s = await space();
     const savings = await ledger.openAccount(
       s.householdId,

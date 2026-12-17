@@ -10,8 +10,8 @@ import { createAuditLog } from "../audit/index.ts";
 import { argon2Hasher, createIdentityMaintenance, createIdentityServices } from "./index.ts";
 
 /**
- * ACC-04@PoC part a2 (server) on a real PostgreSQL through the real API: the sign-in history, the new-device
- * letter and «Це був не я» (ACC-04@PoC FR 4, FR 5, AC6, AC7), with NFR-15@PoC FR 6, FR 7, FR 29 and NFR-01@PoC
+ * ACC-04@poc part a2 (server) on a real PostgreSQL through the real API: the sign-in history, the new-device
+ * letter and «Це був не я» (ACC-04@poc FR 4, FR 5, AC6, AC7), with NFR-15@poc FR 6, FR 7, FR 29 and NFR-01@poc
  * FR 12. The clock is the test's own (`t`); a device is the browser and system of the request's user agent.
  */
 const WEB = "http://localhost:5173";
@@ -206,7 +206,7 @@ beforeEach(() => {
   t += 2 * HOUR + 3 * MINUTE + 5 * SECOND;
 });
 
-describe("ACC-04@PoC AC6: a sign-in from a device or browser not in the account's history → the security letter with «Це був не я»", () => {
+describe("ACC-04@poc AC6: a sign-in from a device or browser not in the account's history → the security letter with «Це був не я»", () => {
   it("the first sign-in of an account starts the history and sends no letter; the same device later sends none either", async () => {
     const email = await confirmedAccount("ac6-first");
     const from = mail.sent.length;
@@ -259,7 +259,7 @@ describe("ACC-04@PoC AC6: a sign-in from a device or browser not in the account'
   });
 });
 
-describe("ACC-04@PoC FR 4: a successful sign-in from a new device or browser sends the account's owner a letter with «Це був не я»", () => {
+describe("ACC-04@poc FR 4: a successful sign-in from a new device or browser sends the account's owner a letter with «Це був не я»", () => {
   it("two first sign-ins of one account at once from two devices: one starts the history, the other gets the letter", async () => {
     const email = await confirmedAccount("fr4-race");
     const from = mail.sent.length;
@@ -288,7 +288,7 @@ describe("ACC-04@PoC FR 4: a successful sign-in from a new device or browser sen
   });
 });
 
-describe("NFR-15@PoC FR 6: a new device or browser at sign-in sends a warning letter to the account's owner", () => {
+describe("NFR-15@poc FR 6: a new device or browser at sign-in sends a warning letter to the account's owner", () => {
   it("the warning goes to the account's own address, not to anyone who typed it", async () => {
     const email = await confirmedAccount("nfr15-6");
     await new Browser(CHROME_WINDOWS).signIn(email.toUpperCase());
@@ -299,7 +299,7 @@ describe("NFR-15@PoC FR 6: a new device or browser at sign-in sends a warning le
   });
 });
 
-describe("NFR-15@PoC FR 29: a new device is its browser and system without versions, not the whole user agent", () => {
+describe("NFR-15@poc FR 29: a new device is its browser and system without versions, not the whole user agent", () => {
   it("another address or a browser update is the same device; another browser is new", async () => {
     const email = await confirmedAccount("nfr15-29");
     await new Browser(CHROME_WINDOWS).signIn(email, PASSWORD, "203.0.113.5");
@@ -319,7 +319,7 @@ describe("NFR-15@PoC FR 29: a new device is its browser and system without versi
   });
 });
 
-describe("ACC-04@PoC AC7: «Це був не я» → every session ends, a reset link by email, every sign-in refused until the password changes; reuse or 7 days → «Посилання недійсне»", () => {
+describe("ACC-04@poc AC7: «Це був не я» → every session ends, a reset link by email, every sign-in refused until the password changes; reuse or 7 days → «Посилання недійсне»", () => {
   it("the confirmation page first shows the sign-in and changes nothing", async () => {
     const { email, owner, intruder, token, signedInAt } = await suspiciousSignIn("ac7-page");
     const res = await check(token);
@@ -337,7 +337,7 @@ describe("ACC-04@PoC AC7: «Це був не я» → every session ends, a rese
     expect((await intruder.session()).statusCode).toBe(200);
   });
 
-  it("NFR-15@PoC AC1: the confirmation ends every session, sends a reset link and refuses every sign-in until the password changes", async () => {
+  it("NFR-15@poc AC1: the confirmation ends every session, sends a reset link and refuses every sign-in until the password changes", async () => {
     const { email, owner, intruder, token } = await suspiciousSignIn("ac7-confirm");
     const from = mail.sent.length;
     const res = await confirm(token, owner);
@@ -416,7 +416,7 @@ describe("ACC-04@PoC AC7: «Це був не я» → every session ends, a rese
   });
 });
 
-describe("ACC-04@PoC FR 5: «Це був не я» ends every session and requires a password reset; a one-time token valid 7 days", () => {
+describe("ACC-04@poc FR 5: «Це був не я» ends every session and requires a password reset; a one-time token valid 7 days", () => {
   it("two confirmations of one link at once: one acts, the other is «Посилання недійсне»; one reset letter", async () => {
     const { email, token } = await suspiciousSignIn("fr5-race");
     const from = mail.sent.length;
@@ -461,7 +461,7 @@ describe("ACC-04@PoC FR 5: «Це був не я» ends every session and requir
   });
 });
 
-describe("NFR-15@PoC FR 7: «Це був не я» ends every session and requires a reset; the suspicious sign-in's time is kept for the parts without data", () => {
+describe("NFR-15@poc FR 7: «Це був не я» ends every session and requires a reset; the suspicious sign-in's time is kept for the parts without data", () => {
   it("the link keeps the time of the sign-in it is about; the daily task removes it once used", async () => {
     const { email, token, signedInAt } = await suspiciousSignIn("nfr15-7");
     const id = await accountId(email);
@@ -485,7 +485,7 @@ describe("NFR-15@PoC FR 7: «Це був не я» ends every session and requir
   });
 });
 
-describe("NFR-01@PoC FR 11: «Це був не я» revokes every session of the account at once (≤ 60 s)", () => {
+describe("NFR-01@poc FR 11: «Це був не я» revokes every session of the account at once (≤ 60 s)", () => {
   it("the next request of every browser after the confirmation is refused, with no time passing", async () => {
     const { owner, intruder, token } = await suspiciousSignIn("nfr01-12");
     expect((await owner.send("POST", "/v1/session/refresh")).statusCode).toBe(200);
@@ -498,7 +498,7 @@ describe("NFR-01@PoC FR 11: «Це був не я» revokes every session of the
   });
 });
 
-describe("ACC-04@PoC FR 5, NFR-01@PoC FR 11: «Це був не я» against a sign-in in flight, earlier reset links, isolation and telemetry", () => {
+describe("ACC-04@poc FR 5, NFR-01@poc FR 11: «Це був не я» against a sign-in in flight, earlier reset links, isolation and telemetry", () => {
   it("a sign-in whose password check is under way when «Це був не я» is confirmed leaves no live session behind", async () => {
     const { email, token } = await suspiciousSignIn("sec198-race");
     const id = await accountId(email);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Money } from "@willowsum/domain-kernel";
 import { budgetReads } from "./services.ts";
 
-/** Security review of #605 (BUD-06@PoC a): the cap (#586) of the one window read, after the conversion too. Synthetic. */
+/** Security review of #605 (BUD-06@poc a): the cap (#586) of the one window read, after the conversion too. Synthetic. */
 const usd = (a: string) => Money.of(a, "USD");
 const eur = (a: string) => Money.of(a, "EUR");
 type Fx = Parameters<typeof budgetReads>[0]["fx"];
@@ -21,8 +21,8 @@ function reads(rows: { amount: Money; date: string }[], total: Fx["total"]) {
   });
 }
 
-describe("BUD-06@PoC (security review of #605): the cap of the window read", () => {
-  it("BUD-06@PoC FR 4: an amount that passes 15 integer digits only after the conversion is left out of the window, not summed", async () => {
+describe("BUD-06@poc (security review of #605): the cap of the window read", () => {
+  it("BUD-06@poc FR 4: an amount that passes 15 integer digits only after the conversion is left out of the window, not summed", async () => {
     const rows = [
       { amount: usd("-" + "9".repeat(15)), date: "2026-10-03" },
       { amount: usd("-2"), date: "2026-11-03" },

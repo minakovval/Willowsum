@@ -58,6 +58,42 @@ export const stored = (r: Row): StoredRule => ({
   origin: r.origin,
 });
 
+const LOAD_RULES = `SELECT id, position, conditions, account_ids, category_id, enabled, tags, version, origin,
+                to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') AS created_at FROM rules
+          WHERE household_id = $1 ORDER BY position`;
+
+/**
+ * A digest of everything the rules' matching reads, computed by the database from the rows (nothing but the digest
+ * travels): any change of a rule, its order, a new or a deleted one changes it.
+ */
+const RULES_DIGEST = `SELECT encode(sha256(convert_to(coalesce(string_agg(
+         concat_ws('|', id, position, version, enabled, category_id, account_ids, tags, origin, created_at, conditions),
+         E'\\n' ORDER BY position), ''), 'UTF8')), 'hex') AS digest
+        FROM rules WHERE household_id = $1`;
+
+/** The rules most recently loaded for a new transaction, per space, with the digest they were loaded under. */
+const loadedForNew = new Map<string, { readonly digest: string; readonly rules: readonly StoredRule[] }>();
+const LOADED_SPACES_MAX = 500;
+
+/**
+ * BUD-14 FR 1, #1619: the rules of a space for the job of a new transaction. The digest is read in the caller's
+ * transaction (its own space and snapshot); an equal digest means equal rows, so the cached list is the list a load
+ * would give — whoever loaded it, and even if the loading transaction rolled back, because the digest covers every
+ * field the list is made of.
+ */
+async function rulesForNew(q: HouseholdQueryRunner, householdId: string): Promise<readonly StoredRule[]> {
+  const { rows: digests } = await q.query<{ digest: string }>(RULES_DIGEST, [householdId]);
+  const digest = digests[0]?.digest ?? "";
+  const known = loadedForNew.get(householdId);
+  if (known !== undefined && known.digest === digest) return known.rules;
+  const { rows } = await q.query<Row>(LOAD_RULES, [householdId]);
+  const rules = rows.map(stored);
+  loadedForNew.delete(householdId);
+  if (loadedForNew.size >= LOADED_SPACES_MAX) loadedForNew.delete(loadedForNew.keys().next().value!);
+  loadedForNew.set(householdId, { digest, rules });
+  return rules;
+}
+
 export function rulesTx(q: HouseholdQueryRunner): RulesTx {
   return {
     async lockRules(householdId) {
@@ -66,14 +102,10 @@ export function rulesTx(q: HouseholdQueryRunner): RulesTx {
       ]);
     },
     async rules(householdId) {
-      const { rows } = await q.query<Row>(
-        `SELECT id, position, conditions, account_ids, category_id, enabled, tags, version, origin,
-                to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US') AS created_at FROM rules
-          WHERE household_id = $1 ORDER BY position`,
-        [householdId],
-      );
+      const { rows } = await q.query<Row>(LOAD_RULES, [householdId]);
       return rows.map(stored);
     },
+    rulesForNew: (householdId) => rulesForNew(q, householdId),
     async insertRule(householdId, rule, key) {
       await q.query(
         `INSERT INTO rules (household_id, id, position, conditions, account_ids, category_id, enabled, condition_key,

@@ -12,7 +12,7 @@ import { markedRowOf } from "./OriginalPane.tsx";
 import { POLLING } from "./useImportStep.ts";
 
 /**
- * DS-01@PoC FR 17, AC10 (row 21 ґ of wave 3; S-170 «Рахунок і файли», canvas PocMoneyImport1 and its «Тексти»; the
+ * DS-01@poc FR 17, AC10 (row 21 ґ of wave 3; S-170 «Рахунок і файли», canvas PocMoneyImport1 and its «Тексти»; the
  * pane is S-171's): beside the question «Оберіть рахунок» the original of the file as it is, and the row the account was
  * read from marked in the original and in what was recognised. Synthetic files and accounts only.
  */
@@ -174,8 +174,8 @@ beforeEach(() => {
   POLLING.ms = 5;
 });
 
-describe("DS-01@PoC FR 17, AC10: the original of the file next to the question about the account", () => {
-  it("DS-01@PoC AC10: the question «Оберіть рахунок» has the original of that file beside it, and only that file's question", async () => {
+describe("DS-01@poc FR 17, AC10: the original of the file next to the question about the account", () => {
+  it("DS-01@poc AC10: the question «Оберіть рахунок» has the original of that file beside it, and only that file's question", async () => {
     const { sent } = mount();
     const question = await rowOf("export (3).xlsx");
     await within(question).findByRole("combobox", { name: "Рахунок для файлу export (3).xlsx" });
@@ -186,7 +186,7 @@ describe("DS-01@PoC FR 17, AC10: the original of the file next to the question a
     expect(sent.filter((s) => s.includes("/review/original"))).toEqual([ORIGINAL(F1)]);
   });
 
-  it("DS-01@PoC AC10: the row the account was read from is marked in the original (with words, not colour alone) and in what was recognised", async () => {
+  it("DS-01@poc AC10: the row the account was read from is marked in the original (with words, not colour alone) and in what was recognised", async () => {
     mount();
     const question = await rowOf("export (3).xlsx");
     const grid = await within(question).findByRole("table");
@@ -202,7 +202,7 @@ describe("DS-01@PoC FR 17, AC10: the original of the file next to the question a
     expect(marked[0]!.textContent).toContain("1180");
   });
 
-  it("DS-01@PoC AC10: the tint and the bar of both marks come from tokens, with the same look on both sides", () => {
+  it("DS-01@poc AC10: the tint and the bar of both marks come from tokens, with the same look on both sides", () => {
     expect(css).toMatch(
       /\.imp-orig-grid tr\[data-mark\] th \{[^}]*box-shadow: inset 3px 0 0 var\(--ws-link\)/,
     );
@@ -214,7 +214,7 @@ describe("DS-01@PoC FR 17, AC10: the original of the file next to the question a
     );
   });
 
-  it("DS-01@PoC FR 17: a file that names no account still shows its original, with nothing marked and a plain sentence", async () => {
+  it("DS-01@poc FR 17: a file that names no account still shows its original, with nothing marked and a plain sentence", async () => {
     mount({
       "GET /v1/import/batches/{b}/parse": () => ({
         status: 200,
@@ -231,7 +231,7 @@ describe("DS-01@PoC FR 17, AC10: the original of the file next to the question a
     expect(within(question).getByText("У файлі не знайдено ні номера картки, ні IBAN.")).toBeTruthy();
   });
 
-  it("DS-01@PoC FR 17: when the original cannot be read the question still works — the error offers «Спробувати ще раз» and the account can be chosen", async () => {
+  it("DS-01@poc FR 17: when the original cannot be read the question still works — the error offers «Спробувати ще раз» and the account can be chosen", async () => {
     let fail = true;
     mount({
       [ORIGINAL(F1)]: () => (fail ? { status: 500, body: {} } : { status: 200, body: original }),
@@ -251,7 +251,7 @@ describe("DS-01@PoC FR 17, AC10: the original of the file next to the question a
     expect(within(await rowOf("export (3).xlsx")).getByText("Ощадний ··1180")).toBeTruthy();
   });
 
-  it("DS-01@PoC FR 17: the marked row is the first row holding the tail, found without case; the tail is the last 4 characters of the mask", () => {
+  it("DS-01@poc FR 17: the marked row is the first row holding the tail, found without case; the tail is the last 4 characters of the mask", () => {
     const rows = [
       { row: 7, cells: ["a", "b"] },
       { row: 8, cells: ["iban", "ua99…ABcd"] },

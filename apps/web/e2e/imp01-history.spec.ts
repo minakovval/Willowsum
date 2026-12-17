@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { World, eur } from "./world.ts";
 
 /**
- * IMP-01@PoC FR 9, S-163 «Імпорт · Історія» at 1280 px with long names. The real stack and a real account; the history
+ * IMP-01@poc FR 9, S-163 «Імпорт · Історія» at 1280 px with long names. The real stack and a real account; the history
  * and the templates are answered by the test (a record with a long file name, a long template name and one unbroken
  * word), so only the screen's layout is checked here — the server's record is tested on PostgreSQL
  * (`apps/api/test/imp01-apply.it.test.ts`). The screenshot goes to `WS_SHOT`; the page must not scroll sideways.
@@ -11,7 +11,7 @@ const LONG_FILE =
   "vypyska-raiffeisen-potochnyi-rakhunok-za-zhovten-dvi-tysiachi-dvadtsiat-shostoho-roku-final-v2.xlsx";
 const WORD = "Надзвичайнодовганазвабезжодногопробілудляперевіркиперенесення";
 
-test("IMP-01@PoC FR 9: the history of imports shows a batch's record with long names inside the page at 1280 px", async ({
+test("IMP-01@poc FR 9: the history of imports shows a batch's record with long names inside the page at 1280 px", async ({
   browser,
 }) => {
   test.setTimeout(120_000);

@@ -28,7 +28,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-05@PoC FR 10, AC 3 (#553): the average monthly expenses of «Подушка безпеки» served by the API — a server sum of
+ * BUD-05@poc FR 10, AC 3 (#553): the average monthly expenses of «Подушка безпеки» served by the API — a server sum of
  * the space's expenses over the last 6 full months, without transfers between own accounts, each day at its rate into
  * the goal's currency, half to even; and FR 8 (#559): the list of «Витратити» beyond 100 transactions — not yet spent
  * from a goal, in the goal's currency, page after page. Real API, real PostgreSQL, real transactions, accounts, ledger
@@ -232,8 +232,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("BUD-05@PoC FR 10: the average monthly expenses of «Подушка безпеки» come from the API", () => {
-  it("BUD-05@PoC AC3: 6 months of expenses at 4 200 € a month — the average is 4 200,00 € «за 6 міс.»; 3 months make the goal 12 600 €", async () => {
+describe("BUD-05@poc FR 10: the average monthly expenses of «Подушка безпеки» come from the API", () => {
+  it("BUD-05@poc AC3: 6 months of expenses at 4 200 € a month — the average is 4 200,00 € «за 6 міс.»; 3 months make the goal 12 600 €", async () => {
     const space = await newSpace();
     const current = await account(space);
     const savings = await account(space, "savings");
@@ -277,15 +277,15 @@ describe("BUD-05@PoC FR 10: the average monthly expenses of «Подушка б�
     expect(res.json()).toMatchObject({ target: eur("12600"), emergencyMonths: 3 });
   });
 
-  it("BUD-05@PoC FR 10: spending as the budget counts it — a refund lowers its category, service and income categories are not spending", async () => {
+  it("BUD-05@poc FR 10: spending as the budget counts it — a refund lowers its category, service and income categories are not spending", async () => {
     const space = await newSpace();
     const current = await account(space);
-    // A 1 000 € purchase in «Одяг» refunded the same month: 0 € of spending (BUD-02@PoC, BUD-06@PoC edge cases).
+    // A 1 000 € purchase in «Одяг» refunded the same month: 0 € of spending (BUD-02@poc, BUD-06@poc edge cases).
     const bought = await transaction(space, current, "-1000.00", "2026-09-03");
     await categorise(space, bought, "Одяг");
     const refund = await transaction(space, current, "1000.00", "2026-09-10");
     await categorise(space, refund, "Одяг");
-    // «Переказ» (a card repayment without its pair) is a service category: no spending (BUD-01@PoC FR 1).
+    // «Переказ» (a card repayment without its pair) is a service category: no spending (BUD-01@poc FR 1).
     const repay = await transaction(space, current, "-700.00", "2026-09-12");
     // The API refuses a service category for a person (categoryAllowed); the system sets it, so set it here directly.
     await categorise(space, repay, "Одяг");
@@ -308,7 +308,7 @@ describe("BUD-05@PoC FR 10: the average monthly expenses of «Подушка б�
     expect(await average(space)).toMatchObject({ average: eur("80"), months: 2 });
   });
 
-  it("BUD-05@PoC FR 10: a shorter history averages over its own months, half to even to cents", async () => {
+  it("BUD-05@poc FR 10: a shorter history averages over its own months, half to even to cents", async () => {
     const space = await newSpace();
     const current = await account(space);
     // September and October only: 100,01 € ÷ 2 = 50,005 € → 50,00 € (half to even; half up would give 50,01 €).
@@ -317,7 +317,7 @@ describe("BUD-05@PoC FR 10: the average monthly expenses of «Подушка б�
     expect(await average(space)).toMatchObject({ average: eur("50"), months: 2 });
   });
 
-  it("BUD-05@PoC FR 10: another currency counts at its day's rate; a day without a rate is left out and marked", async () => {
+  it("BUD-05@poc FR 10: another currency counts at its day's rate; a day without a rate is left out and marked", async () => {
     const space = await newSpace();
     const current = await account(space);
     const uah = await account(space, "current", "UAH", "900000.00");
@@ -343,7 +343,7 @@ describe("BUD-05@PoC FR 10: the average monthly expenses of «Подушка б�
     expect(bad.json().errors).toEqual([{ in: "query", path: "currency", issue: "invalid" }]);
   });
 
-  it("BUD-05@PoC FR 10: a share «На кілька місяців» in another currency is converted at its transaction's date, as the budget does (#592)", async () => {
+  it("BUD-05@poc FR 10: a share «На кілька місяців» in another currency is converted at its transaction's date, as the budget does (#592)", async () => {
     const space = await newSpace();
     const uah = await account(space, "current", "UAH", "900000.00");
     await rate("2026-09-01", "EUR", "40.00");
@@ -359,7 +359,7 @@ describe("BUD-05@PoC FR 10: the average monthly expenses of «Подушка б�
     expect(await average(space)).toMatchObject({ average: eur("40"), months: 2, approximate: false });
   });
 
-  it("BUD-05@PoC FR 10: without expenses there is no average; another space's expenses are never counted; a scoped member is refused", async () => {
+  it("BUD-05@poc FR 10: without expenses there is no average; another space's expenses are never counted; a scoped member is refused", async () => {
     const owner = await newSpace();
     const current = await account(owner);
     await transaction(owner, current, "-900.00", "2026-10-05");
@@ -374,8 +374,8 @@ describe("BUD-05@PoC FR 10: the average monthly expenses of «Подушка б�
   });
 });
 
-describe("BUD-05@PoC FR 8: «Витратити» reads beyond 100 transactions, only those not spent from a goal yet (#559)", () => {
-  it("BUD-05@PoC FR 8: 105 outgoing transactions on the goal's account come page by page, newest first; spent, incoming, other-currency and other-account ones never come", async () => {
+describe("BUD-05@poc FR 8: «Витратити» reads beyond 100 transactions, only those not spent from a goal yet (#559)", () => {
+  it("BUD-05@poc FR 8: 105 outgoing transactions on the goal's account come page by page, newest first; spent, incoming, other-currency and other-account ones never come", async () => {
     const space = await newSpace();
     const savings = await account(space, "savings");
     const current = await account(space);
@@ -445,7 +445,7 @@ describe("BUD-05@PoC FR 8: «Витратити» reads beyond 100 transactions,
     expect(literal.json()).toMatchObject({ items: [], count: 0 });
   });
 
-  it("BUD-05@PoC FR 8: a goal of marks lists any account of the space; another space's goal is not found and its transactions never leak", async () => {
+  it("BUD-05@poc FR 8: a goal of marks lists any account of the space; another space's goal is not found and its transactions never leak", async () => {
     const owner = await newSpace();
     const current = await account(owner);
     const marks = await call(owner, "POST", "/v1/goals", {
@@ -479,7 +479,7 @@ describe("BUD-05@PoC FR 8: «Витратити» reads beyond 100 transactions,
     expect(scoped.statusCode).toBe(404);
   });
 
-  it("BUD-05@PoC FR 8: rows of one day page by (date, time of recording, id) with no gap or repeat", async () => {
+  it("BUD-05@poc FR 8: rows of one day page by (date, time of recording, id) with no gap or repeat", async () => {
     const space = await newSpace();
     const current = await account(space);
     const ids: string[] = [];
@@ -509,8 +509,8 @@ describe("BUD-05@PoC FR 8: «Витратити» reads beyond 100 transactions,
 // ===== sec584 (security review of #584): append to apps/api/test/bud05-goals-cushion-spendable.it.test.ts =====
 const forged = (position: unknown) => Buffer.from(JSON.stringify(position), "utf8").toString("base64url");
 
-describe("BUD-05@PoC FR 8, FR 10: the goals' reads hold against forged input and other states (sec584)", () => {
-  it("BUD-05@PoC FR 10: a hidden expense is not counted in the average", async () => {
+describe("BUD-05@poc FR 8, FR 10: the goals' reads hold against forged input and other states (sec584)", () => {
+  it("BUD-05@poc FR 10: a hidden expense is not counted in the average", async () => {
     const space = await newSpace();
     const current = await account(space);
     await transaction(space, current, "-600.00", "2026-10-05");
@@ -519,7 +519,7 @@ describe("BUD-05@PoC FR 8, FR 10: the goals' reads hold against forged input and
     expect(await average(space)).toMatchObject({ average: eur("600"), months: 1 });
   });
 
-  it("BUD-05@PoC FR 10: a merged duplicate is not counted in the average; «Очікує» is (#592)", async () => {
+  it("BUD-05@poc FR 10: a merged duplicate is not counted in the average; «Очікує» is (#592)", async () => {
     const space = await newSpace();
     const current = await account(space);
     const kept = await transaction(space, current, "-600.00", "2026-10-05");
@@ -530,7 +530,7 @@ describe("BUD-05@PoC FR 8, FR 10: the goals' reads hold against forged input and
     expect(await average(space)).toMatchObject({ average: eur("900"), months: 1 });
   });
 
-  it("BUD-05@PoC FR 10: an expense before the window or in the current month is not counted in the average (#592)", async () => {
+  it("BUD-05@poc FR 10: an expense before the window or in the current month is not counted in the average (#592)", async () => {
     const space = await newSpace();
     const current = await account(space);
     await transaction(space, current, "-600.00", "2026-10-05");
@@ -539,7 +539,7 @@ describe("BUD-05@PoC FR 8, FR 10: the goals' reads hold against forged input and
     expect(await average(space)).toMatchObject({ average: eur("600"), months: 1 });
   });
 
-  it("BUD-05@PoC FR 8: a goal of marks lists only its currency; «Очікує» and hidden transactions never come, in the list or in the count", async () => {
+  it("BUD-05@poc FR 8: a goal of marks lists only its currency; «Очікує» and hidden transactions never come, in the list or in the count", async () => {
     const space = await newSpace();
     const current = await account(space);
     const uah = await account(space, "current", "UAH", "900000.00");
@@ -560,7 +560,7 @@ describe("BUD-05@PoC FR 8, FR 10: the goals' reads hold against forged input and
     expect(list.json().count).toBe(1);
   });
 
-  it("BUD-05@PoC FR 8: a side of a transfer between own accounts is not listed", async () => {
+  it("BUD-05@poc FR 8: a side of a transfer between own accounts is not listed", async () => {
     const space = await newSpace();
     const current = await account(space);
     const savings = await account(space, "savings");
@@ -580,7 +580,7 @@ describe("BUD-05@PoC FR 8, FR 10: the goals' reads hold against forged input and
     expect(list.json()).toMatchObject({ items: [], count: 0 });
   });
 
-  it("BUD-05@PoC FR 8: a transaction spent from a goal of another space is not taken out of this space's list; the page size is 1–100", async () => {
+  it("BUD-05@poc FR 8: a transaction spent from a goal of another space is not taken out of this space's list; the page size is 1–100", async () => {
     const owner = await newSpace();
     const current = await account(owner);
     const goal = await call(owner, "POST", "/v1/goals", {
@@ -613,7 +613,7 @@ describe("BUD-05@PoC FR 8, FR 10: the goals' reads hold against forged input and
   });
 
   // Defect (Blocking 2): `d` and `r` of the cursor reach `$6::date` / `$7::timestamptz` unchecked — SQLSTATE 22007/22008/22021, 500.
-  it("BUD-05@PoC FR 8: a forged cursor that is not a position of this list is 400, never 500", async () => {
+  it("BUD-05@poc FR 8: a forged cursor that is not a position of this list is 400, never 500", async () => {
     const owner = await newSpace();
     const goal = await call(owner, "POST", "/v1/goals", {
       template: "purchase",
@@ -645,7 +645,7 @@ describe("BUD-05@PoC FR 8, FR 10: the goals' reads hold against forged input and
   });
 
   // Defect (Blocking 1): the sums leave NUMERIC(38,18) inside `expensesByDay` (Money.of) or `fx.total` — AmountOutOfRangeError, 500.
-  it("BUD-05@PoC FR 10: expenses whose sum or conversion leaves the money range give no average, never 500", async () => {
+  it("BUD-05@poc FR 10: expenses whose sum or conversion leaves the money range give no average, never 500", async () => {
     const big = "-90000000000000000000.00"; // 20 integer digits: accepted by POST /v1/transactions
     await rate("2026-09-01", "EUR", "50.00").catch(() => undefined);
     const results: unknown[] = [];

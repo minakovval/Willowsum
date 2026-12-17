@@ -36,7 +36,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 import { leakText } from "./leak-text.ts";
 
 /**
- * «Відкотити» an applied import batch (IMP-04@PoC FR 8, FR 10, AC7, AC8, AC12, EC4; IMP-16@PoC FR 1–5, FR 9, AC1, AC2,
+ * «Відкотити» an applied import batch (IMP-04@poc FR 8, FR 10, AC7, AC8, AC12, EC4; IMP-16@poc FR 1–5, FR 9, AC1, AC2,
  * AC4, AC5; wave 2 row 44) on a real PostgreSQL through the real API, the real parse worker, modules transactions,
  * ledger and categorization: a reversal in the journal for each transaction (never a deletion), exact balances before
  * and after, «Залишити змінені» and «Відкотити все», a merged manual one and a replaced pending one back, 7 days, once,
@@ -352,8 +352,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-16@PoC FR 2: the rollback reverses each transaction in the journal", () => {
-  it("IMP-16@PoC AC1: a batch of 80 transactions for −2 400,00 EUR applied 2 days ago — the balance grows by exactly 2 400,00, 80 reversals, no entry deleted (FLW-10@PoC AC4)", async () => {
+describe("IMP-16@poc FR 2: the rollback reverses each transaction in the journal", () => {
+  it("IMP-16@poc AC1: a batch of 80 transactions for −2 400,00 EUR applied 2 days ago — the balance grows by exactly 2 400,00, 80 reversals, no entry deleted (FLW-10@poc AC4)", async () => {
     nowMs = start;
     const space = await newSpace();
     const before = await balance(space);
@@ -383,7 +383,7 @@ describe("IMP-16@PoC FR 2: the rollback reverses each transaction in the journal
     expect(all.every((t) => t.rolled_back && t.hidden && t.import_batch_id === batchId)).toBe(true);
   });
 
-  it("IMP-16@PoC FR 2: a rolled-back transaction is out of the list «Транзакції» — shown and hidden ones — and of a single read", async () => {
+  it("IMP-16@poc FR 2: a rolled-back transaction is out of the list «Транзакції» — shown and hidden ones — and of a single read", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "berezen.csv", purchases(3));
@@ -400,7 +400,7 @@ describe("IMP-16@PoC FR 2: the rollback reverses each transaction in the journal
     expect((await call(space, "GET", `/v1/transactions/${one}`)).statusCode).toBe(404);
   });
 
-  it("IMP-16@PoC FR 2: the same statement imported again after the rollback writes its transactions again (rolled-back ones are no duplicates)", async () => {
+  it("IMP-16@poc FR 2: the same statement imported again after the rollback writes its transactions again (rolled-back ones are no duplicates)", async () => {
     nowMs = start;
     const space = await newSpace();
     const lines = purchases(3);
@@ -414,8 +414,8 @@ describe("IMP-16@PoC FR 2: the rollback reverses each transaction in the journal
   });
 });
 
-describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () => {
-  it("IMP-16@PoC AC2: two transactions of the batch with a category set by hand — the rollback with «Залишити змінені вручну» on (`keep-changed`): 78 rolled back, 2 kept and named (FLW-10@PoC AC7)", async () => {
+describe("IMP-16@poc FR 4: transactions the person changed after the apply", () => {
+  it("IMP-16@poc AC2: two transactions of the batch with a category set by hand — the rollback with «Залишити змінені вручну» on (`keep-changed`): 78 rolled back, 2 kept and named (FLW-10@poc AC7, FLW-10@main-flows AC7)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "berezen.csv", purchases(80));
@@ -446,7 +446,7 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
     ).toEqual([a, b].sort());
   });
 
-  it("IMP-16@PoC FR 4: before the rollback the dialog shows how many were changed by hand — 2 of 80; reading it changes nothing, and the rollback then agrees (FLW-10@PoC AC7)", async () => {
+  it("IMP-16@poc FR 4: before the rollback the dialog shows how many were changed by hand — 2 of 80; reading it changes nothing, and the rollback then agrees (FLW-10@poc AC7, FLW-10@main-flows AC7)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "berezen.csv", purchases(80));
@@ -475,7 +475,7 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
     expect((await call(space, "GET", `/v1/import/batches/${batchId}/rollback`)).json().rollback).toBeNull();
   });
 
-  it("IMP-16@PoC FR 4: the dialog's counts — none past the 7 days; another space's batch is 404 like a random id; a scoped member gets 404", async () => {
+  it("IMP-16@poc FR 4: the dialog's counts — none past the 7 days; another space's batch is 404 like a random id; a scoped member gets 404", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(3));
@@ -512,7 +512,7 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
     expect(leakText(scoped.body)).not.toContain(batchId);
   });
 
-  it("IMP-04@PoC AC7, EC4: applied 2 days ago, one transaction re-categorized — the others reversed in the journal, none deleted, the changed one kept and named", async () => {
+  it("IMP-04@poc AC7, EC4: applied 2 days ago, one transaction re-categorized — the others reversed in the journal, none deleted, the changed one kept and named", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", [
@@ -531,7 +531,7 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
     expect(await journal(space.householdId)).toEqual({ entries: 5, reversals: 2 });
   });
 
-  it("IMP-16@PoC FR 4: «Відкотити все» rolls back the changed ones too; a note of the person's own also counts as a change (FLW-10@PoC AC7)", async () => {
+  it("IMP-16@poc FR 4: «Відкотити все» rolls back the changed ones too; a note of the person's own also counts as a change (FLW-10@poc AC7, FLW-10@main-flows AC7)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(4));
@@ -548,8 +548,8 @@ describe("IMP-16@PoC FR 4: transactions the person changed after the apply", () 
   });
 });
 
-describe("IMP-16@PoC FR 5: what was merged into the batch's transactions comes back", () => {
-  it("IMP-16@PoC FR 5, IMP-16@main-flows FR 5, IMP-16@main-flows AC2: a manual −42,00 («таблиця») merged on apply comes back with its amount, date, description, category, note and own journal event; the balance counts it once (the scale of one row, not 120)", async () => {
+describe("IMP-16@poc FR 5: what was merged into the batch's transactions comes back", () => {
+  it("IMP-16@poc FR 5, IMP-16@main-flows FR 5, IMP-16@main-flows AC2: a manual −42,00 («таблиця») merged on apply comes back with its amount, date, description, category, note and own journal event; the balance counts it once (the scale of one row, not 120)", async () => {
     nowMs = start;
     const space = await newSpace();
     const manualId = randomUUID();
@@ -719,7 +719,7 @@ describe("IMP-16@PoC FR 5: what was merged into the batch's transactions comes b
     expect(await balance(space)).toBe(new Decimal(await expectedBalance(space.householdId)).toFixed(2));
   });
 
-  it("IMP-16@PoC FR 5, IMP-16@main-flows FR 5: a pending row the batch's posted one replaced comes back, pending, with no journal event", async () => {
+  it("IMP-16@poc FR 5, IMP-16@main-flows FR 5: a pending row the batch's posted one replaced comes back, pending, with no journal event", async () => {
     nowMs = start;
     const space = await newSpace();
     const pendingId = randomUUID();
@@ -750,8 +750,8 @@ describe("IMP-16@PoC FR 5: what was merged into the batch's transactions comes b
   });
 });
 
-describe("IMP-16@PoC FR 6: a transfer whose other side is outside the batch is unlinked", () => {
-  it("IMP-16@PoC FR 6: the batch's outflow was paired with a manual inflow on another account — unlinked, the batch's side rolled back, the manual side back in «До розбору» and in the books", async () => {
+describe("IMP-16@poc FR 6: a transfer whose other side is outside the batch is unlinked", () => {
+  it("IMP-16@poc FR 6: the batch's outflow was paired with a manual inflow on another account — unlinked, the batch's side rolled back, the manual side back in «До розбору» and in the books", async () => {
     nowMs = start;
     const space = await newSpace();
     const second = randomUUID();
@@ -832,8 +832,8 @@ describe("IMP-16@PoC FR 6: a transfer whose other side is outside the batch is u
   });
 });
 
-describe("IMP-16@PoC FR 1, FR 3: 7 days, once", () => {
-  it("IMP-04@PoC AC8, IMP-04@main-flows AC16 (server half: 409 IMPORT_ROLLBACK_EXPIRED, the server's text «Строк відкату минув»; the text «Строк скасування минув» is the web's), IMP-16@PoC AC4: applied 8 days ago — no «Відкотити» in the batch, the request refused, nothing changed (FLW-10@PoC AC5)", async () => {
+describe("IMP-16@poc FR 1, FR 3: 7 days, once", () => {
+  it("IMP-04@poc AC8, IMP-04@main-flows AC16 (server half: 409 IMPORT_ROLLBACK_EXPIRED, the server's text «Строк відкату минув»; the text «Строк скасування минув» is the web's), IMP-16@poc AC4: applied 8 days ago — no «Відкотити» in the batch, the request refused, nothing changed (FLW-10@poc AC5)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(2));
@@ -850,7 +850,7 @@ describe("IMP-16@PoC FR 1, FR 3: 7 days, once", () => {
     expect((await call(space, "GET", `/v1/import/batches/${batchId}`)).json().state).toBe("applied");
   });
 
-  it("IMP-16@PoC FR 3: rolled back again, and twice at once — the stored result, no second reversal", async () => {
+  it("IMP-16@poc FR 3: rolled back again, and twice at once — the stored result, no second reversal", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(5));
@@ -865,7 +865,7 @@ describe("IMP-16@PoC FR 1, FR 3: 7 days, once", () => {
     expect(await balance(space)).toBe("0.00");
   });
 
-  it("IMP-16@PoC FR 3: a crash after module transactions rolled the batch back — the next «Відкотити» finishes it, past the 7 days too, nothing reversed twice", async () => {
+  it("IMP-16@poc FR 3: a crash after module transactions rolled the batch back — the next «Відкотити» finishes it, past the 7 days too, nothing reversed twice", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(2));
@@ -897,7 +897,7 @@ describe("IMP-16@PoC FR 1, FR 3: 7 days, once", () => {
     expect(await balance(space)).toBe("0.00");
   });
 
-  it("IMP-16@PoC FR 3, FR 9: a crash after module transactions rolled back with «Відкотити все» — a retry with «Залишити змінені» records and audits «all» and who rolled back", async () => {
+  it("IMP-16@poc FR 3, FR 9: a crash after module transactions rolled back with «Відкотити все» — a retry with «Залишити змінені» records and audits «all» and who rolled back", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(3));
@@ -924,7 +924,7 @@ describe("IMP-16@PoC FR 1, FR 3: 7 days, once", () => {
     expect(await balance(space)).toBe("0.00");
   });
 
-  it("IMP-16@PoC FR 3, FR 9: a crash after module transactions rolled the batch back and nobody retries — the daily recovery marks it «відкочено» with its audit entry; the money already agreed and stays", async () => {
+  it("IMP-16@poc FR 3, FR 9: a crash after module transactions rolled the batch back and nobody retries — the daily recovery marks it «відкочено» with its audit entry; the money already agreed and stays", async () => {
     nowMs = start;
     const space = await newSpace();
     const other = await applied(space, "berezen.csv", purchases(1, "OTHER"));
@@ -975,7 +975,7 @@ describe("IMP-16@PoC FR 1, FR 3: 7 days, once", () => {
     expect(await balance(space)).toBe(new Decimal(await expectedBalance(space.householdId)).toFixed(2));
   });
 
-  it("IMP-16@PoC FR 3: reversals of the rollback whose hand-offs failed and went dead are posted once by the daily recovery; the balance then agrees with the rows", async () => {
+  it("IMP-16@poc FR 3: reversals of the rollback whose hand-offs failed and went dead are posted once by the daily recovery; the balance then agrees with the rows", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(3));
@@ -1019,7 +1019,7 @@ describe("IMP-16@PoC FR 1, FR 3: 7 days, once", () => {
     expect(await balance(space)).toBe(new Decimal(await expectedBalance(space.householdId)).toFixed(2));
   });
 
-  it("IMP-16@PoC FR 1: the account is closed — refused (ACCOUNT_CLOSED), nothing changed", async () => {
+  it("IMP-16@poc FR 1: the account is closed — refused (ACCOUNT_CLOSED), nothing changed", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(2));
@@ -1032,7 +1032,7 @@ describe("IMP-16@PoC FR 1, FR 3: 7 days, once", () => {
     expect((await transactions(space.householdId)).some((t) => t.rolled_back)).toBe(false);
   });
 
-  it("IMP-16@PoC FR 1: a batch that is not applied cannot be rolled back (409), nothing changed", async () => {
+  it("IMP-16@poc FR 1: a batch that is not applied cannot be rolled back (409), nothing changed", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await parsedBatch(space, "kviten.csv", statement(purchases(2)));
@@ -1042,8 +1042,8 @@ describe("IMP-16@PoC FR 1, FR 3: 7 days, once", () => {
   });
 });
 
-describe("IMP-16@PoC FR 8: what the rollback keeps", () => {
-  it("IMP-16@PoC FR 8: the batch's original is kept after the rollback — its signed link still opens", async () => {
+describe("IMP-16@poc FR 8: what the rollback keeps", () => {
+  it("IMP-16@poc FR 8: the batch's original is kept after the rollback — its signed link still opens", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(2));
@@ -1055,8 +1055,8 @@ describe("IMP-16@PoC FR 8: what the rollback keeps", () => {
   });
 });
 
-describe("IMP-01@PoC FR 8: the link «транзакція → файл → рядок» after the rollback", () => {
-  it("IMP-01@PoC FR 8: each rolled-back and each kept transaction still names the batch's file and its row there", async () => {
+describe("IMP-01@poc FR 8: the link «транзакція → файл → рядок» after the rollback", () => {
+  it("IMP-01@poc FR 8: each rolled-back and each kept transaction still names the batch's file and its row there", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(3));
@@ -1090,8 +1090,8 @@ describe("IMP-01@PoC FR 8: the link «транзакція → файл → ря
   });
 });
 
-describe("IMP-04@PoC FR 10, IMP-16@PoC FR 9: the rollback in the audit log", () => {
-  it("IMP-16@PoC FR 9: who, the state and how many rolled back, kept and restored; each transaction's reversal is its own entry (FLW-10@PoC AC4)", async () => {
+describe("IMP-04@poc FR 10, IMP-16@poc FR 9: the rollback in the audit log", () => {
+  it("IMP-16@poc FR 9: who, the state and how many rolled back, kept and restored; each transaction's reversal is its own entry (FLW-10@poc AC4)", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(3));
@@ -1123,8 +1123,8 @@ describe("IMP-04@PoC FR 10, IMP-16@PoC FR 9: the rollback in the audit log", () 
   });
 });
 
-describe("IMP-04@PoC AC12, IMP-16@PoC AC5: another space", () => {
-  it("IMP-04@PoC AC12, IMP-16@PoC AC5: a rollback from a user outside the space — «not found», no records, counts or sums; nothing changed", async () => {
+describe("IMP-04@poc AC12, IMP-16@poc AC5: another space", () => {
+  it("IMP-04@poc AC12, IMP-16@poc AC5: a rollback from a user outside the space — «not found», no records, counts or sums; nothing changed", async () => {
     nowMs = start;
     const space = await newSpace();
     const stranger = await newSpace();
@@ -1139,8 +1139,8 @@ describe("IMP-04@PoC AC12, IMP-16@PoC AC5: another space", () => {
   });
 });
 
-describe("IMP-16@PoC FR 3: the rollback and a new apply on the same account at once", () => {
-  it("IMP-16@PoC FR 3: a rollback racing the apply of an overlapping statement — both answer, one after the other under the account's import lock; the journal matches the rows exactly", async () => {
+describe("IMP-16@poc FR 3: the rollback and a new apply on the same account at once", () => {
+  it("IMP-16@poc FR 3: a rollback racing the apply of an overlapping statement — both answer, one after the other under the account's import lock; the journal matches the rows exactly", async () => {
     nowMs = start;
     const space = await newSpace();
     const lines = purchases(4);

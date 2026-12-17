@@ -17,8 +17,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("PR 268 security probe: NFR-12@PoC FR 3 — the erasure run takes the space's bulk actions", () => {
-  it("NFR-12@PoC FR 3: a space with a bulk action, its records and its jobs has no row left after the request is run", async () => {
+describe("PR 268 security probe: NFR-12@poc FR 3 — the erasure run takes the space's bulk actions", () => {
+  it("NFR-12@poc FR 3: a space with a bulk action, its records and its jobs has no row left after the request is run", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "ws-erasure-268-"));
     try {
       const person = await personWithSpace(db, "bulk");

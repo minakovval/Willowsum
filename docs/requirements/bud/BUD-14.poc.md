@@ -1,16 +1,16 @@
-# BUD-14@PoC · Мерчанти і правила
+# BUD-14@poc · Мерчанти і правила
 > Згенеровано з [BUD-14.md](BUD-14.md) командою `node tools/req-check/index.mjs --views`. Не редагувати: змінюйте джерело.
 
-**Реліз:** PoC · **Пріоритет:** S
+**Реліз:** poc · **Пріоритет:** S
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: BUD-01@PoC, FIN-03@PoC
+- Залежить від: BUD-01@poc, FIN-03@poc
 - Дизайн: S-047, S-197, S-198
 - Спільні правила: П-10, П-12, П-17, П-24, П-25, П-26, CMP-74
 - Сценарії: UC-BUD-75, UC-BUD-76, UC-BUD-77, UC-BUD-78, UC-BUD-79, UC-BUD-81
 - Модуль: merchants, categorization
-- Перевіряється: apps/api/src/modules/merchants/domain/bud14-merchants.test.ts, apps/api/test/bud14-merchants.it.test.ts, apps/api/src/modules/categorization/domain/bud14-rules.test.ts, apps/api/src/modules/categorization/domain/bud14-rule-merge.test.ts, apps/api/test/bud14-rule-merge.it.test.ts, apps/api/test/bud14-rules.it.test.ts, apps/api/test/bud14-rules-sec.it.test.ts, apps/api/test/bud14-rules-apply.it.test.ts, apps/web/src/rules/bud14c-rules.test.tsx, apps/api/test/bud21-acceptance.it.test.ts, apps/web/src/rules/suggestions/bud21i-suggestions.test.tsx, apps/web/src/transactions/flw41-merchants.test.tsx, apps/web/src/transactions/bud14-no-merchant-page.test.ts, apps/api/test/bud21-transfer-rules.it.test.ts, apps/api/test/bud14-description-merchant.test.ts, apps/api/test/bud14-import-merchant.it.test.ts, apps/api/test/bud14-rules-apply-uncategorized.it.test.ts, apps/web/src/rules/bud14-apply-uncategorized.test.tsx, apps/api/test/bud14-rule-tags-rollback.it.test.ts, apps/web/e2e/acc-main-flows-07-merge-rules.spec.ts
+- Перевіряється: apps/api/src/modules/merchants/domain/bud14-merchants.test.ts, apps/api/test/bud14-merchants.it.test.ts, apps/api/src/modules/categorization/domain/bud14-rules.test.ts, apps/api/src/modules/categorization/domain/bud14-rule-merge.test.ts, apps/api/test/bud14-rule-merge.it.test.ts, apps/api/test/bud14-rules.it.test.ts, apps/api/test/bud14-rules-sec.it.test.ts, apps/api/test/bud14-rules-apply.it.test.ts, apps/web/src/rules/bud14c-rules.test.tsx, apps/web/src/rules/merge/bud14m-merge.test.tsx, apps/api/test/bud21-acceptance.it.test.ts, apps/web/src/rules/suggestions/bud21i-suggestions.test.tsx, apps/web/src/transactions/flw41-merchants.test.tsx, apps/web/src/transactions/bud14-no-merchant-page.test.ts, apps/api/test/bud21-transfer-rules.it.test.ts, apps/api/test/bud14-description-merchant.test.ts, apps/api/test/bud14-import-merchant.it.test.ts, apps/api/test/bud14-rules-apply-uncategorized.it.test.ts, apps/web/src/rules/bud14-apply-uncategorized.test.tsx, apps/api/test/bud14-rule-tags-rollback.it.test.ts, apps/web/e2e/acc-main-flows-07-merge-rules.spec.ts, apps/api/test/bud14-main-flows-rules-cache.it.test.ts, apps/api/src/modules/categorization/application/bud14-main-flows-merge-reads.test.ts
 
 **Мета.** Як власник бюджету, я хочу бачити зрозумілі назви мерчантів і налаштовувати правила з кількома умовами й діями, щоб транзакції категоризувались і позначались без ручної роботи.
 

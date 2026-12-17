@@ -43,7 +43,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 import { leakText } from "./leak-text.ts";
 
 /**
- * IMP-16@PoC FR 6 with IMP-03@PoC FR 10, FR 11 (lead decision 2026-11-29, docs/decisions/log/2026-11-29-imp16-rollback-pairs.md):
+ * IMP-16@poc FR 6 with IMP-03@poc FR 10, FR 11 (lead decision 2026-11-29, docs/decisions/log/2026-11-29-imp16-rollback-pairs.md):
  * the rollback of an import batch takes apart the refund and hold pairs of its rolled-back transactions — on a real
  * PostgreSQL through the real API, modules transactions, transfer-matching, categorization and ledger: which side is
  * rolled back, where the other side is from (the same batch, another batch, a manual one), the balances and the journal,
@@ -444,8 +444,8 @@ async function expenseCategory(space: Space): Promise<string> {
 const shopLines = (...amounts: string[]): Line[] =>
   amounts.map((amount, i) => ({ date: `${13 + i * 7}.04.2026`, amount, description: `SHOP ${i + 1}` }));
 
-describe("IMP-16@PoC FR 6, IMP-03@PoC FR 11: a hold pair whose charge is rolled back", () => {
-  it("IMP-16@PoC FR 6: the charge is in the batch, the hold is manual — the pair is gone, the hold is shown again, the charge is reversed in the books, the audit names the batch and the person", async () => {
+describe("IMP-16@poc FR 6, IMP-03@poc FR 11: a hold pair whose charge is rolled back", () => {
+  it("IMP-16@poc FR 6: the charge is in the batch, the hold is manual — the pair is gone, the hold is shown again, the charge is reversed in the books, the audit names the batch and the person", async () => {
     nowMs = start;
     const space = await newSpace();
     const hold = await manual(space, { amount: "-4.50", date: "2026-04-12", status: "pending" });
@@ -482,7 +482,7 @@ describe("IMP-16@PoC FR 6, IMP-03@PoC FR 11: a hold pair whose charge is rolled 
     expect(proposals.json().items).toEqual([]);
   });
 
-  it("IMP-16@PoC FR 6: «Залишити змінені» keeps the charge the person changed — its pair stays and the hold stays hidden", async () => {
+  it("IMP-16@poc FR 6: «Залишити змінені» keeps the charge the person changed — its pair stays and the hold stays hidden", async () => {
     nowMs = start;
     const space = await newSpace();
     const hold = await manual(space, { amount: "-4.50", date: "2026-04-12", status: "pending" });
@@ -501,7 +501,7 @@ describe("IMP-16@PoC FR 6, IMP-03@PoC FR 11: a hold pair whose charge is rolled 
     expect(await balance(space)).toBe("-4.50");
   });
 
-  it("IMP-16@PoC FR 6: once — a repeated «Відкотити» changes nothing and writes no second audit entry", async () => {
+  it("IMP-16@poc FR 6: once — a repeated «Відкотити» changes nothing and writes no second audit entry", async () => {
     nowMs = start;
     const space = await newSpace();
     const hold = await manual(space, { amount: "-4.50", date: "2026-04-12", status: "pending" });
@@ -518,8 +518,8 @@ describe("IMP-16@PoC FR 6, IMP-03@PoC FR 11: a hold pair whose charge is rolled 
   });
 });
 
-describe("IMP-16@PoC FR 6, IMP-03@PoC FR 10: a refund pair whose side is rolled back", () => {
-  it("IMP-16@PoC FR 6: the purchase is in the batch, the refund is manual — the pair is gone, the refund is alone in the books and has its category from before the pair", async () => {
+describe("IMP-16@poc FR 6, IMP-03@poc FR 10: a refund pair whose side is rolled back", () => {
+  it("IMP-16@poc FR 6: the purchase is in the batch, the refund is manual — the pair is gone, the refund is alone in the books and has its category from before the pair", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", shopLines("-30.00"));
@@ -547,7 +547,7 @@ describe("IMP-16@PoC FR 6, IMP-03@PoC FR 10: a refund pair whose side is rolled 
     ]);
   });
 
-  it("IMP-16@PoC FR 6: the purchase is in one batch, the refund in another — rolling back the refund's batch removes the pair and leaves the purchase; then the purchase's batch rolls back cleanly", async () => {
+  it("IMP-16@poc FR 6: the purchase is in one batch, the refund in another — rolling back the refund's batch removes the pair and leaves the purchase; then the purchase's batch rolls back cleanly", async () => {
     nowMs = start;
     const space = await newSpace();
     const first = await applied(space, "kviten.csv", shopLines("-30.00"));
@@ -572,7 +572,7 @@ describe("IMP-16@PoC FR 6, IMP-03@PoC FR 10: a refund pair whose side is rolled 
     expect(await pairAudits(space.householdId, "refund-pair")).toHaveLength(2);
   });
 
-  it("IMP-16@PoC FR 6: both sides are in the batch — both rolled back, one pair removed with one audit entry, the balance back to zero", async () => {
+  it("IMP-16@poc FR 6: both sides are in the batch — both rolled back, one pair removed with one audit entry, the balance back to zero", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", shopLines("-30.00", "30.00"));
@@ -592,7 +592,7 @@ describe("IMP-16@PoC FR 6, IMP-03@PoC FR 10: a refund pair whose side is rolled 
     ]);
   });
 
-  it("IMP-16@PoC FR 6: a dismissal («Не пара») of a rolled-back row stays, as a transfer's does — and the pair is not proposed again", async () => {
+  it("IMP-16@poc FR 6: a dismissal («Не пара») of a rolled-back row stays, as a transfer's does — and the pair is not proposed again", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", shopLines("-30.00", "30.00"));
@@ -616,8 +616,8 @@ describe("IMP-16@PoC FR 6, IMP-03@PoC FR 10: a refund pair whose side is rolled 
   });
 });
 
-describe("IMP-16@PoC FR 6: a rollback whose request ended before the pairs were released", () => {
-  it("IMP-16@PoC FR 3, FR 6: module transactions rolled the batch back and the request ended — the daily recovery takes the pair apart as the first request's actor and finishes the batch", async () => {
+describe("IMP-16@poc FR 6: a rollback whose request ended before the pairs were released", () => {
+  it("IMP-16@poc FR 3, FR 6: module transactions rolled the batch back and the request ended — the daily recovery takes the pair apart as the first request's actor and finishes the batch", async () => {
     nowMs = start;
     const space = await newSpace();
     const hold = await manual(space, { amount: "-4.50", date: "2026-04-12", status: "pending" });
@@ -655,8 +655,8 @@ describe("IMP-16@PoC FR 6: a rollback whose request ended before the pairs were 
   });
 });
 
-describe("IMP-16@PoC FR 6: a repeated «Відкотити» heals a rollback that ended before its pairs", () => {
-  it("IMP-16@PoC FR 6: the same rollback again (first: false) takes the pair apart, with the first request's actor in the audit", async () => {
+describe("IMP-16@poc FR 6: a repeated «Відкотити» heals a rollback that ended before its pairs", () => {
+  it("IMP-16@poc FR 6: the same rollback again (first: false) takes the pair apart, with the first request's actor in the audit", async () => {
     nowMs = start;
     const space = await newSpace();
     const hold = await manual(space, { amount: "-4.50", date: "2026-04-12", status: "pending" });
@@ -688,8 +688,8 @@ describe("IMP-16@PoC FR 6: a repeated «Відкотити» heals a rollback th
   });
 });
 
-describe("IMP-16@PoC FR 6: the pairs port fails during the rollback", () => {
-  it("IMP-16@PoC FR 6: the rollback finishes — 200, the batch «відкочено», the dialog is not «expired» — and the daily recovery takes the pair apart once, with the audit entry of the first request's actor", async () => {
+describe("IMP-16@poc FR 6: the pairs port fails during the rollback", () => {
+  it("IMP-16@poc FR 6: the rollback finishes — 200, the batch «відкочено», the dialog is not «expired» — and the daily recovery takes the pair apart once, with the audit entry of the first request's actor", async () => {
     nowMs = start;
     const space = await newSpace();
     const hold = await manual(space, { amount: "-4.50", date: "2026-04-12", status: "pending" });
@@ -733,8 +733,8 @@ describe("IMP-16@PoC FR 6: the pairs port fails during the rollback", () => {
   });
 });
 
-describe("IMP-16@PoC FR 6: the pairs port is wired in both processes", () => {
-  it("IMP-16@PoC FR 6: the API's port of module transactions (importedTransactionsFor, main.ts) takes the pair apart in its rollback", async () => {
+describe("IMP-16@poc FR 6: the pairs port is wired in both processes", () => {
+  it("IMP-16@poc FR 6: the API's port of module transactions (importedTransactionsFor, main.ts) takes the pair apart in its rollback", async () => {
     nowMs = start;
     const space = await newSpace();
     const hold = await manual(space, { amount: "-4.50", date: "2026-04-12", status: "pending" });
@@ -749,7 +749,7 @@ describe("IMP-16@PoC FR 6: the pairs port is wired in both processes", () => {
     expect((await rowOf(space, hold.id)).hidden).toBe(false);
   });
 
-  it("IMP-16@PoC FR 6: the worker's daily job «import-sessions.apply-recovery» (wiring.ts) takes the pair apart of a rollback that ended before it", async () => {
+  it("IMP-16@poc FR 6: the worker's daily job «import-sessions.apply-recovery» (wiring.ts) takes the pair apart of a rollback that ended before it", async () => {
     nowMs = start;
     const space = await newSpace();
     const hold = await manual(space, { amount: "-4.50", date: "2026-04-12", status: "pending" });
@@ -776,8 +776,8 @@ describe("IMP-16@PoC FR 6: the pairs port is wired in both processes", () => {
   });
 });
 
-describe("IMP-16@PoC FR 6: space isolation", () => {
-  it("IMP-16@PoC FR 6: another space's pairs are not touched by this space's rollback, nor by a release given this space's ids", async () => {
+describe("IMP-16@poc FR 6: space isolation", () => {
+  it("IMP-16@poc FR 6: another space's pairs are not touched by this space's rollback, nor by a release given this space's ids", async () => {
     nowMs = start;
     const mine = await newSpace();
     const theirs = await newSpace();

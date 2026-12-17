@@ -17,43 +17,43 @@
 
 ## Вимоги
 
-BUD-01@PoC (імпорт, AC1, AC9–AC11): застосування виписки пише `bank_category` (категорія банку як у файлі, замасковані номери, 1 рядок до 100 символів) і `mcc` (4 цифри) у `transactions` (`0019_bank_category.sql`, лише розширення); `ruleInputsOf` віддає їх модулю categorization (`bankCategory`, `mcc`).
+BUD-01@poc (імпорт, AC1, AC9–AC11): застосування виписки пише `bank_category` (категорія банку як у файлі, замасковані номери, 1 рядок до 100 символів) і `mcc` (4 цифри) у `transactions` (`0019_bank_category.sql`, лише розширення); `ruleInputsOf` віддає їх модулю categorization (`bankCategory`, `mcc`).
 
-FIN-03@PoC a) (хвиля 2, рядок 15 — серверна частина): п. 1 (створення; форма — UI), 2 (сума зі знаком у валюті рахунку,
+FIN-03@poc a) (хвиля 2, рядок 15 — серверна частина): п. 1 (створення; форма — UI), 2 (сума зі знаком у валюті рахунку,
 залишок одразу), 3 (одна подія журналу; дохід і витрата; покупка на кредитній картці збільшує борг), 13 і 22 (список на
 рушії DAT-01: пошук, сортування, фільтри «Рахунки», «Період», «Тип», «Сума», «Мерчант» — як контрагент; сторінки 25 / 50 /
 100; підсумки надходжень, списань і різниці у валюті профілю за курсом дати кожної транзакції), 16 (видалення ручної —
 сторно), 20 (аудит кожної зміни), 24 (стан «Проведена»), 29 (дата не пізніше сьогодні), 32 (рахунок обов'язковий); AC1,
 AC7, AC10–AC14, AC21 (серверна частина), граничний випадок 2.
 
-FIN-03@PoC b) (хвиля 2, рядок 16a — серверна частина): п. 4 і 24 («Очікує» без запису журналу до проведення; заміна
+FIN-03@poc b) (хвиля 2, рядок 16a — серверна частина): п. 4 і 24 («Очікує» без запису журналу до проведення; заміна
 банківською проведеною — з імпортом), 16 і 17 (приховування й показ знову; проводка лишається), 22 (фільтри «Стан»:
 `status`, `split`, `hidden`), 23 (частини розділення по порядку — перша для колонки «Категорія»), 28 («Статус»);
-BUD-01@PoC п. 6 і AC3, BUD-13@PoC п. 6, 8, AC2 (серверна частина), AC3 (серверна частина), AC5, AC7, AC8 (частки),
+BUD-01@poc п. 6 і AC3, BUD-13@poc п. 6, 8, AC2 (серверна частина), AC3 (серверна частина), AC5, AC7, AC8 (частки),
 граничний випадок 2 — розділення за категоріями і на кілька місяців. Далі: категорія (BUD-01 b, рядок 20), дублі
 (`duplicate-matching`, рядок 16c), приховування імпортованої замість видалення і видалених банком (AC9, п. 17 — з
 імпортом), коригування, масові дії (рядок 17), UI (рядки 115–117).
 
-FIN-03@PoC b) (хвиля 2, рядок 16b — серверна частина): п. 7 (позначка «Переказ»: ні дохід, ні витрата; видно на обох
+FIN-03@poc b) (хвиля 2, рядок 16b — серверна частина): п. 7 (позначка «Переказ»: ні дохід, ні витрата; видно на обох
 рахунках), 8 (комісія в одній валюті — власна подія списання; дві валюти — `fx-transfer` через «Валютна різниця» за
 курсом дати), 9 (зняти позначку), 18 (сторону переказу не приховати й не розділити), 22 (фільтр «Стан: переказ»), 23
 (позначка в рядку), 27 («Позначити як переказ»), граничний випадок 1; AC3. Пропозиції (п. 5, 6) — модуль
 `transfer-matching`. Категорія «Комісії банку» комісії — з категоризацією (рядок 20); кредитний платіж (п. 14, AC20) — далі.
 
-FIN-03@PoC b) (хвиля 2, рядок 16c — серверна частина): п. 11 (злиття: та, що лишається, зберігає свої поля; дубль
+FIN-03@poc b) (хвиля 2, рядок 16c — серверна частина): п. 11 (злиття: та, що лишається, зберігає свої поля; дубль
 прихований і без власної події журналу; «Об'єднано», «Роз'єднати»), 12 («Об'єднати» і «Не дубль» — пара більше не
 позначається), 18 (приховати можна лише «Можливий дубль»; переказ — ні), 27 («Об'єднати з іншою»), граничний випадок 4.
 Пошук «Можливий дубль» і правило автоматичного злиття (п. 10, AC6) — модуль `duplicate-matching`. Злиття з банківською
 транзакцією (поля банку за п. 11, AC5) — з імпортом (IMP-04, рядок 43); фільтр «Стан: можливий дубль» і бейдж — далі.
 
-BUD-13@PoC a) (хвиля 2, рядок 21 — серверна частина): п. 1 («Нотатка» до 2 000 символів, «Теги»), 2 (теги простору без
+BUD-13@poc a) (хвиля 2, рядок 21 — серверна частина): п. 1 («Нотатка» до 2 000 символів, «Теги»), 2 (теги простору без
 урахування регістру, до 60 символів і 20 на транзакцію; перейменування на наявний — об'єднання; видалення з кількістю;
 фільтр «Теги»; масова дія «Додати теги»), 3 і 4 (прапорців і вкладень немає), 5 (атрибути в деталі й рядку; фільтри тегу,
 мерчанта — `counterparty`, і розділення), 9 («Вибрано N · Сума ±X €»), аудит змін атрибутів; AC1, AC4 і AC9 (серверна
 частина), AC6, AC7, граничні випадки 1, 5, 6. Далі: калькулятор і стислий розклад (п. 7, граничний випадок 3), «Схожі
 транзакції» (п. 10) — UI, рядок 117; повторний імпорт (граничний випадок 4) — з імпортом.
 
-BUD-12@PoC a) (хвиля 2, рядок 24 — серверна частина): п. 2 (черга «До розбору» — список із `review.eq:queued` від
+BUD-12@poc a) (хвиля 2, рядок 24 — серверна частина): п. 2 (черга «До розбору» — список із `review.eq:queued` від
 найстаріших, лічильник), 4 і 7 («Підтвердити» з перевіркою версії; автор і час — у журналі аудиту), 5 («Пропустити» —
 без змін на сервері), 6 («Відмінити» підтвердження), 8 (ручні транзакції в чергу не потрапляють), 10 (одна черга
 простору), 12 і 14 (масова дія «Підтвердити категорії», групою — за ідентифікаторами); AC1, AC3, AC10 (серверна частина),
@@ -61,11 +61,11 @@ AC2, AC5–AC7, AC9, граничний випадок 2. Далі: постан
 «потребує перегляду» (п. 9 — з імпортом; п. 8, AC4 і граничні випадки 1, 3 — зроблено: імпортована проведена транзакція, що замінила «Очікує», у черзі, а розділення «Очікує» переходить на неї з позначкою `needsReview`, якщо банк змінив суму), режим «Мерчанти» — групи черги за мерчантом у модулі `merchants`
 (`TransactionTexts`), UI (рядок 121).
 
-BUD-11@PoC (хвиля 2, рядок 144): п. 3, AC4, граничний випадок 1 — перевірка «Схожа витрата вже є» (`GET
+BUD-11@poc (хвиля 2, рядок 144): п. 3, AC4, граничний випадок 1 — перевірка «Схожа витрата вже є» (`GET
 /v1/transactions/similar`); решту пунктів зрізу виконують наявні маршрути (форма «Нова транзакція», імпорт і злиття
 IMP-04, «Оновити залишок» модуля accounts), тести — у «Перевіряється» BUD-11.
 
-NFR-05@PoC v2 п. 7, частина імпортованих записів (хвиля 6, рядок 6; рішення власника 2026-12-04): імпортований запис має
+NFR-05@import п. 7, частина імпортованих записів (хвиля 6, рядок 6; рішення власника 2026-12-04): імпортований запис має
 зовнішній ідентифікатор (`external_id`), джерело (`source`, партія, файл, рядок) і дату імпорту (`created_at`); зміна людиною
 («Змінити», атрибути, «Одноразова витрата», розділення) додає змінені поля до `manual_fields` (`application/manual-fields.ts`).
 Повторне застосування партії не створює дубля (унікальний ключ рядка) і нічого не змінює; проведена банком транзакція, що
@@ -88,7 +88,7 @@ NFR-05@PoC v2 п. 7, частина імпортованих записів (х�
   - `GET /v1/transactions/{transactionId}` (`getTransaction`, `household.data.read`) — `id`, `accountId`, `amount`,
     `type` (`income` / `expense`), `date`, `counterparty`, `description`, `status` (`posted` / `pending`), `source`
     (`manual`), `hidden`, `split` (`mode` — `categories` / `months`, `needsReview`, `parts` по порядку: `categoryId`,
-    `month` — YYYY-MM частки місяця або null, `amount`) або null, `recordedAt` («Дата і час»: час запису). IMP-02@PoC
+    `month` — YYYY-MM частки місяця або null, `amount`) або null, `recordedAt` («Дата і час»: час запису). IMP-02@poc
     п. 4 (S-047): `bankDescription` (опис банку як надруковано, замаскований; правка «Опис» його не змінює),
     `balanceAfter`, `importedFrom` (`batchId`, `fileId`, `row`), `originalAmount` (початкова сума й валюта зі знаком
     суми), `exchangeRate` (курс банку), `valueDate` (дата валютування), `bankReference`, `bankFee` (комісія банку всередині суми, додатна; IMP-02 п. 5, #698) — null у введеної вручну й там,
@@ -110,9 +110,9 @@ NFR-05@PoC v2 п. 7, частина імпортованих записів (х�
     (FIN-03 п. 16, 18, AC9; IMP-04 п. 9); приховану вдруге — без змін; поки імпортована — сторона «Можливого дубля» з
     ручною, 409 `TRANSACTION_NOT_HIDEABLE` (п. 18; «Видалити» ручної лишається видаленням). → 200
     `{ deleted, restorableUntil }`: для ручної — до коли «Відмінити» (зараз + 60 с, `RESTORE_WINDOW_MS`; копія рядка в
-    `deleted_transactions`), для прихованої імпортованої — `null` (її повертає `show`) (DS-03@PoC AC10).
+    `deleted_transactions`), для прихованої імпортованої — `null` (її повертає `show`) (DS-03@poc AC10).
   - `POST /v1/transactions/{transactionId}/restore` (`restoreTransaction`, `household.data.write`, прапорець
-    `transactions.manual`) — «Відмінити» у тості після «Видалити» (DS-03@PoC AC10): до `restorableUntil` рядок
+    `transactions.manual`) — «Відмінити» у тості після «Видалити» (DS-03@poc AC10): до `restorableUntil` рядок
     повертається таким, яким був (частини розділення, нотатка, теги, пари «Не дубль» / «Не пара», чия друга транзакція
     є), з наступною версією; запис журналу проводиться знову (передача `create`, в аудиті — поле `restored`). → 200
     транзакція. Після вікна, вдруге, чужого простору або невидаленої — 404 (однакова відповідь); рахунок закрито тим
@@ -128,11 +128,11 @@ NFR-05@PoC v2 п. 7, частина імпортованих записів (х�
     `hidden` — лише показані), `sort` (`date`, `amount`, `counterparty`; за
     замовчуванням `-date`; у межах дати — час запису, `-date,-recordedAt`), `page`, `pageSize` (25, 50, 100). → `items`, `page`, `pageSize`, `count`, `from`, `to`,
     `summary` (рядок підсумків: `currency` профілю, `income`, `expense`, `difference`: сума без округлення, `converted`, `approximate`,
-    `nearestRateCount`, `rateSources` (джерела курсів для підказки «конвертовано»: `ECB`, `NBU`, `EU`; DAT-01@PoC v2 FR 13),
+    `nearestRateCount`, `rateSources` (джерела курсів для підказки «конвертовано»: `ECB`, `NBU`, `EU`; DAT-01@accounts FR 13),
     `partial`, `noRateCount` — `createListTotals` платформи з «сьогодні» простору `today(space)`, від якого рахується давність
-    курсу понад 3 календарні дні (DAT-01@PoC v2 FR 14); групи сум рушія за знаком — `bySign`). Округлення — лише на екрані:
+    курсу понад 3 календарні дні (DAT-01@accounts FR 14); групи сум рушія за знаком — `bySign`). Округлення — лише на екрані:
     до мінорних одиниць валюти, половина до парного (`Money.toDisplayDecimal`).
-  - FIN-03@PoC v2 п. 13 (Е-2, частина 2): кожен елемент списку (`listedTransactionSchema`) додатково має `merchantName`
+  - FIN-03@accounts п. 13 (Е-2, частина 2): кожен елемент списку (`listedTransactionSchema`) додатково має `merchantName`
     (назва мерчанта за збереженим `merchant_key`, BUD-12 п. 14; об'єднаний — під мерчантом, до якого приєднано; немає
     посилання — null; порт `merchantNames` = merchants `createMerchantNames`), `pairAccount` (`{ id, name }` другого
     рахунку переказу; порт `accountNames` = accounts `createAccountNames`, читає лише в просторі; недоступний — null) і
@@ -153,7 +153,7 @@ NFR-05@PoC v2 п. 7, частина імпортованих записів (х�
     `ACCOUNT_CLOSED`. Запис аудиту — `update` з полями `note` (замасковано) і `tags` (ідентифікатори); журнал не змінюється.
     Кожна транзакція має `note` і `tags` (`id`, `name` по порядку) — і в списку.
   - `PUT /v1/transactions/{transactionId}/one-off` (`setTransactionOneOff`, ключ і прапорець `transactions.one-off`,
-    потребує `transactions.manual`; BUD-06@PoC п. 8, AC4) — `{ oneOff }`: «Одноразова витрата» в деталях транзакції.
+    потребує `transactions.manual`; BUD-06@poc п. 8, AC4) — `{ oneOff }`: «Одноразова витрата» в деталях транзакції.
     Лише витрата (від'ємна сума; дохід — 400 `oneOff: not_expense`), не сторона переказу (409 `TRANSACTION_IN_TRANSFER`);
     зняти можна завжди; злитий дубль — 409 `TRANSACTION_MERGED`, закритий рахунок — 409 `ACCOUNT_CLOSED`; те саме значення
     — нічого. Запис аудиту — `update` з полем `oneOff` (`true` / null); журнал не змінюється. Кожна транзакція має
@@ -177,7 +177,7 @@ NFR-05@PoC v2 п. 7, частина імпортованих записів (х�
     `transactions.manual`) — `{ counterpartId }`: «Позначити як переказ» і «Підтвердити» пропозиції. Обидві — простору,
     «Проведена», не приховані, не розділені, не в іншому переказі, на двох активних рахунках, одна списання, друга
     зарахування; в одній валюті зарахування не більше за списання (інакше 400 `counterpartId: amount_mismatch`; інші коди
-    — `not_found`, `same_account`, `same_direction`, `pending`, `hidden`, `split`, `in_transfer`; IMP-03@PoC v2 п. 24,
+    — `not_found`, `same_account`, `same_direction`, `pending`, `hidden`, `split`, `in_transfer`; IMP-03@import п. 24,
     AC23, AC24: сторони більше ніж 30 календарних днів одна від одної — `counterpartId: too_far_apart`
     (`PAIR_MAX_DAYS`, `domain/transfers.ts`), сторона «Це переказ» — `one_sided_transfer` на її полі; обидві умови
     перевіряються ще раз під блокуванням обох рядків); у двох валютах —
@@ -185,7 +185,7 @@ NFR-05@PoC v2 п. 7, частина імпортованих записів (х�
     змінилася між читанням курсу і зміною — 409 `VERSION_CONFLICT`. → 200 транзакція з `transfer` (`id`, `side` —
     `outflow` / `inflow`, `counterpartId`, `date` — дата ранішої сторони, `fee` — комісія ≤ 0 або null,
     `currencyDifference` — у двох валютах зараховане мінус списання за збереженим офіційним курсом дати, у валюті
-    зарахування (від'ємна — втрата, додатна — виграш «Комісії банку»; FIN-03@PoC п. 8, рішення власника 2026-11-26, № 11)
+    зарахування (від'ємна — втрата, додатна — виграш «Комісії банку»; FIN-03@poc п. 8, рішення власника 2026-11-26, № 11)
     або null, `rate` або null).
   - `POST /v1/transactions/transfers` (`createTransfer`; прапорець і ключ `transactions.transfers`, дозвіл
     `household.data.write`, `Idempotency-Key`) — FIN-03 п. 1, 28 «Переказ між рахунками» однією дією (#437):
@@ -199,14 +199,14 @@ NFR-05@PoC v2 п. 7, частина імпортованих записів (х�
     `sign`, `zero`, `invalid`, `amount.currency` / `received.currency` — `currency_mismatch`, `date`). Запис аудиту —
     `create` кожної сторони з `transfer.side` і `transfer.with`. → 201 `{ outflow, inflow }`.
   - `GET /v1/transactions/transfer-rate?from&to&date[&sent&received]` (`transferQuote`; прапорець `transactions.transfers`,
-    дозвіл `household.data.read`, не для обмеженого учасника) — FIN-03@PoC п. 36, серверна частина: збережений курс НБУ
+    дозвіл `household.data.read`, не для обмеженого учасника) — FIN-03@poc п. 36, серверна частина: збережений курс НБУ
     дати через порт `rates` модуля `fx-rates` (1 `from` = `rate` `to`; крос-курс через гривню; найближчий ранній курс —
     `approximate: true`, вихідні — ні; немає курсу — `status: "unavailable"` («Курс недоступний»); та сама валюта —
     `same_currency`) і, з `sent` та `received`, `deviation` `{ percent, exceeds, thresholdPercent }` (поріг 5 % — на
     сервері, рівно 5 % — без попередження). Дата — як FR 29 (не пізніше завтра, інакше 400 `date: date_in_future`).
     Лише читання, без запису і аудиту.
   - `GET /v1/transactions/similar?date&amount&currency&categoryId` (`checkSimilarTransaction`; прапорець
-    `transactions.duplicates`, дозвіл `household.data.read`, не для обмеженого учасника — 404) — BUD-11@PoC п. 3:
+    `transactions.duplicates`, дозвіл `household.data.read`, не для обмеженого учасника — 404) — BUD-11@poc п. 3:
     `{ similar }` — чи є в просторі показана транзакція тієї самої дати, з тією самою сумою зі знаком і валютою і тією
     самою категорією (порт `categoryOf` модуля categorization). Злитий дубль, прихована, сторона переказу, розділена і
     відкочена — не «схожа»; порівнюється не більше 50 транзакцій дня з цією сумою. Форма питає перед збереженням і
@@ -261,7 +261,7 @@ not_transfer`; закритий рахунок — 409; аудит списан�
     або null) і `mergedDuplicates` (злиті в неї — «Об'єднано»).
   - `POST …/hide` (п. 18): ручна — лише «Можливий дубль» зараз за правилом `duplicate-matching` (`DuplicateCheck`: вікно і
     рішення; пошук — у транзакції зміни під блокуванням дублів простору, тож з двох ручних копій приховується лише одна),
-    інакше 409 `TRANSACTION_NOT_HIDEABLE`; імпортована — технічний запис (FIN-03@PoC v2 п. 18), приховується, проводка
+    інакше 409 `TRANSACTION_NOT_HIDEABLE`; імпортована — технічний запис (FIN-03@accounts п. 18), приховується, проводка
     лишається. Сторону
     «Можливого дубля» ручної та імпортованої не приховують жодну — теж 409 `TRANSACTION_NOT_HIDEABLE` (п. 17, 18).
   - Прихована копія без пари (FIN-03 п. 35): `PATCH` суми, рахунку або дати, `DELETE` і «Не дубль» показують знову
@@ -320,25 +320,25 @@ not_transfer`; закритий рахунок — 409; аудит списан�
   підтверджена чи ручна — «без змін»; злитий дубль — `transaction.merged`. Груповий запис аудиту; «Відмінити» повертає в
   чергу.
 - `createTransactionsErasure(db)` → `TransactionsErasure.eraseHousehold(householdId)` → `{ transactions, idempotencyKeys,
-jobs }` (і `import_writes`, `import_voids`, `import_rollbacks`, `deleted_transactions`) — видалення простору (NFR-12@PoC п. 3) разом із рядками черги; викликає лише `data-erasure` (крок
+jobs }` (і `import_writes`, `import_voids`, `import_rollbacks`, `deleted_transactions`) — видалення простору (NFR-12@poc п. 3) разом із рядками черги; викликає лише `data-erasure` (крок
   `transactions.records`) перед рахунками і журналом.
 - `createTransactionsWorkerQueue(db, { accounts, ledger, audit })` → черга воркера (`src/wiring.ts`, `workerQueues`):
   задачі `transactions.hand-off` (`HAND_OFF_JOB`) зі схеми модуля, з тими самими портами, що в маршрутів, і
   `transactions.erase-deleted` (`ERASE_DELETED_JOB`, `run_after` = `restorable_until`): стирає копію видаленої транзакції
-  цієї версії; повтор нічого не стирає (DS-03@PoC AC10).
+  цієї версії; повтор нічого не стирає (DS-03@poc AC10).
 - `createTransactionsHandOffRecovery(db, households, now)` → `{ run() }` — щоденна задача планувальника
   `transactions.hand-off-recovery` (до очищення черги): стирає копії видалених транзакцій, чиє вікно минуло; невдалі
   (`dead`) задачі передачі, аудиту тегів (`transactions.tag-audit`) і стирання копій повертаються в чергу; подія логу
   `transactions.hand_off_requeued` (WARN), якщо хоч одна повернулася.
-- `createTransactionPendingPostings(db, { accounts, ledger, audit })` → `PendingPostings` модуля accounts (FIN-01@PoC
+- `createTransactionPendingPostings(db, { accounts, ledger, audit })` → `PendingPostings` модуля accounts (FIN-01@poc
   граничний випадок 4): перед закриттям рахунку незавершені (`queued`, `running`, `dead`) задачі `transactions.hand-off`,
   що ще можуть змінити його гроші (транзакція на рахунку зараз; на ньому до зміни — видалення чи переміщення, поле
   аудиту `accountId`; сторона переказу, друга сторона якого на рахунку), виконуються одразу тим самим кроком, що й у
   воркера (ідемпотентно, рядок під блокуванням), до 100 за раз; `false`, якщо хоч одна не вдалася чи їх більше (подія логу
   `transactions.hand_off_deferred`, WARN) — закриття відмовляє. Лише рядки простору (`inHousehold`).
-- `createTransactionCategoryUsage(db)` → `CategoryUsage` модуля categories (BUD-01@PoC п. 12): які з даних категорій
+- `createTransactionCategoryUsage(db)` → `CategoryUsage` модуля categories (BUD-01@poc п. 12): які з даних категорій
   мають частини розділених транзакцій простору (будь-яких, прихованих теж). Лише читання; з'єднує `src/main.ts`. Його
-  `transactions(householdId, categoryId)` (BUD-02@PoC п. 23) — скільки розділених транзакцій простору (не відкочених)
+  `transactions(householdId, categoryId)` (BUD-02@poc п. 23) — скільки розділених транзакцій простору (не відкочених)
   мають частину з категорією; одна транзакція — один раз.
 - `createTransactionLookup(db)` → `TransactionLookup` для `categorization` (BUD-01 b; DAT-03 п. 1, 2; #272 п. 1), лише
   читання: `facts(householdId, ids)` — чи є транзакція (приховані теж), чи вона сторона переказу, розділена, злитий
@@ -346,11 +346,11 @@ jobs }` (і `import_writes`, `import_voids`, `import_rollbacks`, `deleted_transa
   FOR SHARE у транзакції модуля (до кінця `run`): зміна категорії не перетинається з відкатом партії (відкат чекає на
   `run`, або `run` після відкату бачить рядки відсутніми); `select(householdId, filter, excluded, limit)` — «Вибрати всі M за фільтром» на рушії списку «Транзакції»
   (`transactionsList.ids`; без фільтра `hidden` — лише показані; невідомий фільтр — `invalid`).
-- `fromGoal` (BUD-06@PoC п. 9): у кожній транзакції списку й картки — витрату списано з цілі («Витратити з цілі», BUD-05@PoC п. 8); `createTransactionsServices({ goalSpends })` — `GoalSpends` модуля `goals` за формою (без імпорту); без нього — завжди false. Веб показує позначку «з цілі» біля контрагента (`TransactionRow`, `fromGoal`).
-- `createGoalTransactions(db, { oneOffEnabled? })` → `GoalTransactions` для `goals` (BUD-05@PoC п. 8, 10; #553, #559), лише читання:
+- `fromGoal` (BUD-06@poc п. 9): у кожній транзакції списку й картки — витрату списано з цілі («Витратити з цілі», BUD-05@poc п. 8); `createTransactionsServices({ goalSpends })` — `GoalSpends` модуля `goals` за формою (без імпорту); без нього — завжди false. Веб показує позначку «з цілі» біля контрагента (`TransactionRow`, `fromGoal`).
+- `createGoalTransactions(db, { oneOffEnabled? })` → `GoalTransactions` для `goals` (BUD-05@poc п. 8, 10; #553, #559), лише читання:
   `countedInWindow(householdId, from, to)` — транзакції простору, які рахує період бюджету, за вікно дат (як
   `budgetRows`, без фільтра рахунків): показані, «Очікує» теж, без злитих дублів і сторін переказу; сума зі знаком, у
-  розділених — частини (категорія, сума, місяць); `oneOff` — «Одноразова витрата» (BUD-06@PoC п. 8; false, поки
+  розділених — частини (категорія, сума, місяць); `oneOff` — «Одноразова витрата» (BUD-06@poc п. 8; false, поки
   `transactions.one-off` вимкнено, `createGoalTransactions(db, { oneOffEnabled })`); `spendCandidates(householdId,
 { accountId, currency, excluded, search, after, limit })` — вихідні «Проведена» показані транзакції у валюті, не
   сторони переказу й не злиті, на рахунку (null — будь-якому), крім `excluded`, з пошуком (`%`, `_` — буквально);
@@ -368,8 +368,8 @@ ids)` — контрагент кожної наявної транзакції 
   `0023_merchant.sql`); рядок без нього (до міграції, введений вручну, зі зміненим контрагентом) дозаповнюється під час
   першого читання черги простору (`backfillMerchants`, ідемпотентно).
 - `createTransactionRuleInputs(db)` → `TransactionRuleInputs` для правил категорій `categorization` (BUD-14 b1), лише
-  читання: `inputs(householdId, ids)` — рахунок, сума зі знаком і валюта, дата, контрагент, текст виписки `bankDescription` (імпортованої; «Опис» правила читає його разом із контрагентом, BUD-21 п. 9) і `eligible` (показана, не
-  сторона переказу, не розділена, не злита) кожної наявної транзакції; `candidates(householdId, limit)` — такі
+  читання: `inputs(householdId, ids)` — рахунок, сума зі знаком і валюта, дата, контрагент, текст виписки `bankDescription` (імпортованої; «Опис» правила читає його разом із контрагентом, BUD-21 п. 9) `tableTransfer` і `tags` (назви тегів за порядком; BUD-21@main-flows п. 5) і `eligible` (показана, не
+  сторона переказу, не розділена, не злита) кожної наявної транзакції; `tableTransfers(householdId, after, limit)` — ідентифікатори рядків, позначених переказом таблиці (показані, не розділені, не злиті), сторінками за ідентифікатором; `candidates(householdId, limit)` — такі
   транзакції від новішої (дата, потім ідентифікатор), не більше `limit`, і `more`. `transactionCreated` — подія.
 - `createTransactionRuleTags({ db, accounts, newId, flags? })` → `TransactionRuleTags` для правил категорій
   `categorization` (BUD-14 b2, п. 5, 7, 9; за прапорцем `transactions.attributes`, без нього — `refused`): `check(names)`;
@@ -382,13 +382,13 @@ ids)` — контрагент кожної наявної транзакції 
   `tagKey(name)` — ключ порівняння назв тегів. Кожен виклик — окрема транзакція модуля.
   `TransactionHandOff.actorAccountId` може бути null (система; запис аудиту — `system`).
 - `createBudgetTransactions(db, { oneOffEnabled?, feeCategory? })` → `BudgetTransactions` для `budget` і `cashflow`, лише читання:
-  `inPeriod` (транзакції рахунків за датами з частинами і `oneOff` — «Одноразова витрата», BUD-06@PoC п. 8; false, поки
-  `transactions.one-off` вимкнено для простору; без `oneOffEnabled` — позначки діють; FIN-03@PoC п. 8, AC31 — з
+  `inPeriod` (транзакції рахунків за датами з частинами і `oneOff` — «Одноразова витрата», BUD-06@poc п. 8; false, поки
+  `transactions.one-off` вимкнено для простору; без `oneOffEnabled` — позначки діють; FIN-03@poc п. 8, AC31 — з
   `feeCategory` («Комісії банку» простору, main.ts) ще по рядку на кожен позначений переказ дат із комісією (рахунок
   списання) чи валютною різницею (рахунок зарахування) на цих рахунках: `id` переказу, одна частина в «Комісії банку»,
   дата переказу; самі сторони переказу не входять) і `firstDate(householdId, accountIds)` — дата першої транзакції, яку рахує бюджет
-  (BUD-06@PoC п. 4, 5: початок історії), null — немає.
-- `createCashflowMovements(db)` → `CashflowMovements` для `cashflow` (BUD-08@PoC п. 5–7), лише читання: `transfers(householdId,
+  (BUD-06@poc п. 4, 5: початок історії), null — немає.
+- `createCashflowMovements(db)` → `CashflowMovements` для `cashflow` (BUD-08@poc п. 5–7), лише читання: `transfers(householdId,
 from, to)` — позначені перекази між власними рахунками, чия показана вихідна сторона датована в ці дати (обидві
   сторони: рахунок, сума зі знаком, дата); `operations(householdId, accountIds, from, to)` (з `fromAccountId` — рахунок-відправник, коли це вхідна сторона переказу; #656) — показані транзакції рахунків
   (кредитів) за датами, сторони переказу теж, без злитих дублів, з джерелом (`manual`, `imported`), найстаріші спершу.
@@ -413,7 +413,7 @@ limit })` — пари-кандидати для `transfer-matching`: два р�
   `counterparty` і `description`; за днями між ними, потім різницею сум; до `limit`. Пари «Не пара» тут лишаються
   (лише читання).
 - `TransferCandidates.manualSides(householdId, { direction, from?, to?, accountIds?, amountFrom?, amountTo?,
-amountCurrency?, search?, exclude, limit })` (IMP-03@PoC v2 п. 24, AC24; `adapters/db/pair-reads.ts`, лише читання) —
+amountCurrency?, search?, exclude, limit })` (IMP-03@import п. 24, AC24; `adapters/db/pair-reads.ts`, лише читання) —
   вільні транзакції одного напрямку, не «Це переказ», з текстами, без `exclude`; новіші спочатку, до `limit`.
 - `TransferCandidates.singles(householdId, limit, after?)` (`after` — `{ date, id }` останнього рядка попередньої сторінки, keyset), `.oneSided(householdId, limit)`, `.confirmed(householdId, limit)`
   (IMP-03 п. 14, 15, 18; `adapters/db/pair-reads.ts`, лише читання) — вільні транзакції без стану одностороннього
@@ -425,15 +425,15 @@ amountCurrency?, search?, exclude, limit })` (IMP-03@PoC v2 п. 24, AC24; `adapt
 - `createOneSidedFlagging(db, { accounts, ledger, audit })` → `OneSidedFlagging.flag(householdId, actorAccountId, items)`
   (IMP-03 п. 14, 15) — позначка системи «односторонній переказ» з доказами кожній із `items`, що ще вільна і ніколи не мала
   стану («Це не переказ» — ніколи знову): версія рядка, передача й аудит від імені `actorAccountId` (null — системи:
-  правило «категорія „Переказ“» модуля categorization на новій транзакції, доказ `category-rule`, BUD-21@PoC п. 16).
+  правило «категорія „Переказ“» модуля categorization на новій транзакції, доказ `category-rule`, BUD-21@poc п. 16).
   Повертає кількість.
 - `createTransferMarking(db, { accounts, ledger, audit, newId, rates })` → `TransferMarking.mark(householdId,
-actorAccountId, outflowId, inflowId)` (BUD-01@PoC п. 7, AC4; #722 D) — «Позначити як переказ» пари для
+actorAccountId, outflowId, inflowId)` (BUD-01@poc п. 7, AC4; #722 D) — «Позначити як переказ» пари для
   `transfer-matching` (платіж на кредитну картку): та сама дія, що й маршрут (`markTransfer`: блокування обох рядків і
   грошей рахунків, подія переказу в журналі, аудит кожної сторони від імені `actorAccountId`), передачі одразу; `true` —
   позначено, `false` — відмова (сторона змінилась, уже в переказі, інший простір, закритий рахунок, немає курсу), нічого
   не змінено.
-- `createTransactionMergeTransactions(db, { accounts, ledger, audit })` → `MergeTransactions` (модуля accounts; FIN-12@PoC
+- `createTransactionMergeTransactions(db, { accounts, ledger, audit })` → `MergeTransactions` (модуля accounts; FIN-12@poc
   п. 12, AC8, ГВ2): `move` — усі транзакції рахунку, що зливається, на субрахунок тієї самої валюти рахунку, що лишається,
   під замками обох рахунків і рядків; дубль (та сама дата, сума й опис) об'єднується в наявну (`merge`), переказ на
   третій рахунок переноситься (подію виправляє передача витрати), переказ між двома рахунками перестає бути переказом
@@ -443,7 +443,7 @@ actorAccountId, outflowId, inflowId)` (BUD-01@PoC п. 7, AC4; #722 D) — «По
   можливих дублів для `duplicate-matching`: показані,
   на одному рахунку, та сама сума й валюта, у межах `windowDays`, не сторони переказу, не «Не дубль»; `first` — раніша
   (лише читання; правило вирішує той модуль).
-- `createImportBatchTransactions(db)` → `ImportBatchTransactions.page(householdId, { batchId, limit, after? })` (IMP-08@PoC
+- `createImportBatchTransactions(db)` → `ImportBatchTransactions.page(householdId, { batchId, limit, after? })` (IMP-08@poc
   п. 11, AC7; для import-sessions): ідентифікатори транзакцій застосованої партії, про категорію яких питають — показані, не
   розділені, не сторона переказу; сторінка в порядку рядків партії (файл, рядок) після `after` на індексі
   `transactions_import_row`. Лише читання. `TransferCandidates`: кожна сторона має `importBatchId` (партія, що її записала;
@@ -452,12 +452,12 @@ actorAccountId, outflowId, inflowId)` (BUD-01@PoC п. 7, AC4; #722 D) — «По
   гарантоване; 0 — усе виконано або партія не відкочена чи чужа. Відкат сам виконує до 100 передач одразу, але задачі
   лишаються в черзі, доки воркер їх не повторить (повтор ідемпотентний), тож одразу після відкату число зазвичай більше 0.
 - `createImportCandidates(db)` → `ImportCandidates.page(householdId, { accountId, from, to, limit, after })` — транзакції
-  одного рахунку з датою в [from, to] для плану імпорту модуля `duplicate-matching` (IMP-04@PoC п. 1–6): приховані теж,
+  одного рахунку з датою в [from, to] для плану імпорту модуля `duplicate-matching` (IMP-04@poc п. 1–6): приховані теж,
   злитий ручний дубль (і ручна, злита в банківський рядок) — ні, злита імпортована (замінена очікувана) — так, з `merged`; сума зі знаком, опис, залишок після операції, стан, джерело, партія імпорту, сторона переказу,
   `matched` (у неї вже щось злито); сторінка в порядку (дата, id) після `after` за індексом `transactions_by_account`.
   Лише читання.
 - `createImportedTransactions(db, { accounts, ledger, audit, newId, now, merged? })` → `ImportedTransactions.write(householdId,
-input, plan)` для кроку застосування `import-sessions` (IMP-01@PoC п. 11, IMP-04@PoC п. 7): в одній транзакції —
+input, plan)` для кроку застосування `import-sessions` (IMP-01@poc п. 11, IMP-04@poc п. 7): в одній транзакції —
   місце очікування простору (до `IMPORT_WAITERS_MAX` = 4 застосувань водночас, інакше `ImportBusy`, #654), блокування
   імпорту рахунків (`transactions.import:<простір>:<рахунок>`, чекає до 60 с), чи партію вже записано
   (`import_writes` → `first: false`, нічого не створює), чи спробу (`input.attemptId`) не відкликано (`import_voids` →
@@ -482,7 +482,7 @@ input, plan)` для кроку застосування `import-sessions` (IMP-
   (початкова сума), `rate`, `valueDate`, `reference` пишуться в колонки `0014_bank_fields.sql`. Типи `ImportWriteInput`, `ImportedRowInput`, `ImportCreated`, `ImportCounts`,
   `ImportWriteResult`, `ImportPlanContext`.
 - `createImportedTransactions(db, { …, categories?, pairs? })` → `ImportedTransactions.rollback(householdId, { batchId, actorId,
-accountIds, mode })` (IMP-04@PoC п. 8, IMP-16@PoC п. 1–5, рядок 44): «Відкотити» партію в одній транзакції модуля — місце
+accountIds, mode })` (IMP-04@poc п. 8, IMP-16@poc п. 1–5, рядок 44): «Відкотити» партію в одній транзакції модуля — місце
   очікування, блокування імпорту рахунків партії (за id), запис `import_rollbacks` (є — `first: false`, нічого не змінює),
   рядки партії й злиті в них — одним запитом за зростанням id (`FOR UPDATE`; злитий у рядок партії тим часом —
   `ImportRollbackBusy`), блокування грошей і стан рахунків (закритий — `ImportWriteRefused`). Кожен рядок партії: сторона
@@ -495,17 +495,17 @@ accountIds, mode })` (IMP-04@PoC п. 8, IMP-16@PoC п. 1–5, рядок 44): «
   `rollback` сторнує його подію журналу (нічого не видаляється), а злиті в нього (ручна, замінена очікувана) повертаються
   передачею `unmerge` (`restored`). Результат — `mode`, `rolledBackBy`, `rolledBackAt` (першого запиту), `counts` і
   `kept` (до 200 id). `ImportedTransactions.rolledBack(householdId, batchId)` — збережений результат або null;
-  `rollbackPreview(householdId, batchId)` (IMP-16@PoC п. 4, рішення власника 2026-11-26, № 13) — без блокувань, за тим
+  `rollbackPreview(householdId, batchId)` (IMP-16@poc п. 4, рішення власника 2026-11-26, № 13) — без блокувань, за тим
   самим правилом, що й відкат: `{ transactions, changed, transfers }` діалогу відкату, null — уже відкочено;
   `rolledBackSince(householdId, since, before)` — записані відкати за проміжок (до `ROLLBACK_RECOVERY_LISTED` = 200,
   найраніші першими) для щоденного відновлення модуля import-sessions. Без порту `categories` відкат кидає помилку.
-  Пари повернення й холду (IMP-16@PoC п. 6, IMP-03@PoC п. 10, 11; рішення ведучого 2026-11-29): після своєї транзакції
+  Пари повернення й холду (IMP-16@poc п. 6, IMP-03@poc п. 10, 11; рішення ведучого 2026-11-29): після своєї транзакції
   `rollback` (також повторний, `first: false`) викликає порт `pairs` (`PairRelease.release` модуля transfer-matching;
   `createImportedTransactions(db, { …, pairs? })`) з id відкочених рядків партії — пари з такою стороною роз'єднуються
   (холд показується знову, категорія повернення повертається), аудит від `rolledBackBy`; збій порту логується (`transactions.pair_release_deferred`) і
   відкат не провалює (партія стає «відкочено»; #811, рев'ю 1), а щоденне відновлення (`releasePairs`) виконує його знову. `releasePairs(householdId, batchId,
 actorAccountId)` — те саме для відновлення import-sessions (збій йде вгору).
-  `restore(householdId, { batchId, actorId, accountIds, fileIds }, plan)` (IMP-16@PoC п. 7, AC3) — рядки пізнішої партії, пропущені
+  `restore(householdId, { batchId, actorId, accountIds, fileIds }, plan)` (IMP-16@poc п. 7, AC3) — рядки пізнішої партії, пропущені
   як дублі відкочених транзакцій: `plan` (той самий план дублів, що й у застосуванні, `planImport`) виконується в цьому записі під
   блокуванням імпорту й створює лише рядки без живого дубліката; повертає `{ created, written }`. Рядки пишуться в неї тим самим записом, що й застосування (`writeImport` з `restore`: ті самі
   перевірки, блокування й передачі; без запису-доказу партії — `ImportNotWritten`; партія відкочена — нічого; кожен рядок один раз
@@ -571,16 +571,16 @@ IMP-04@main-flows (G5, частина 2): злиття з таблицею за�
 з напрямом `rollback`, що чекає в черзі, не проходить перевірки старого коду (`z.enum` дій) і чекає нової версії (`dead`,
 потім щоденне повернення).
 
-- `TransferCandidates.refundCandidates(householdId, { windowDays, limit })` і `refundSides(householdId, ids)` (IMP-03@PoC п. 5,
+- `TransferCandidates.refundCandidates(householdId, { windowDays, limit })` і `refundSides(householdId, ids)` (IMP-03@poc п. 5,
   10, частина «повернення»; для transfer-matching, лише читання): пари «вільна покупка — вільне повернення» одного рахунку й валюти
   (повернення не більше за покупку, від її дня до `windowDays` після, той самий контрагент без урахування регістру й пробілів) і
   операції за id з ознакою «вільна» (проведена, не прихована, не розділена, не злита, не в переказі, не відкочена, не «Це переказ»).
 
-- `TransferCandidates.holdCandidates(householdId, { windowDays, maxShare, limit })` і `holdSides(householdId, ids)` (IMP-03@PoC п. 5,
+- `TransferCandidates.holdCandidates(householdId, { windowDays, maxShare, limit })` і `holdSides(householdId, ids)` (IMP-03@poc п. 5,
   11): вільний холд («Очікує», витрата) і вільна проведена витрата того ж рахунку, валюти й контрагента, у межах днів і частки
   суми; лише читання. `createHoldSettlement(db, { accounts, ledger, audit })` → `HoldSettlement` (`hide`, `show`; п. 11): підтверджена
   пара «холд → списання» приховує холд (та сама дія, що «Приховати транзакцію», з аудитом, без правила дубля), «Роз'єднати» показує знову.
-- `createTransactionsServices({ …, inRefundPair? })` (IMP-03@PoC п. 12): порт модуля transfer-matching — сторона підтвердженої пари
+- `createTransactionsServices({ …, inRefundPair? })` (IMP-03@poc п. 12): порт модуля transfer-matching — сторона підтвердженої пари
   повернення не є ногою переказу (`POST /v1/transactions/{id}/transfer` → 400 `in_transfer`).
 
 ## Залежності
@@ -606,7 +606,7 @@ IMP-04@main-flows (G5, частина 2): злиття з таблицею за�
 
 | Таблиця                 | Що                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `transactions`          | Транзакція: рахунок і субрахунок (модуля accounts), сума NUMERIC(38,18) зі знаком (не 0) і валюта, дата, контрагент, опис, стан (`posted` / `pending`), джерело (`manual` / `imported`; імпортовану пише крок застосування імпорту), `import_batch_id` (партія import-sessions лише в імпортованої) і `balance_after` (залишок після операції з виписки) (`0009_imported.sql`), `import_file_id`, `import_row` (унікальний ключ рядка партії) і `bank_description` (опис банку) (`0010_import_rows.sql`), `original_amount` і `original_currency` (початкова сума), `exchange_rate` (курс банку), `value_date` (дата валютування), `bank_reference` (референс банку) — лише в імпортованої (`0014_bank_fields.sql`), `bank_fee` і `bank_fee_currency` (комісія банку, додатна, у своїй валюті — валюті рядка під час імпорту; обидва або жодного; лише в імпортованої; подія журналу — основна нога й нога комісії, `0015_bank_fee.sql`), `hidden`, режим розділення і `split_needs_review`, `one_off` («Одноразова витрата», BUD-06 п. 8, `0013_one_off.sql`), `one_sided` (`flagged` · `marked` · `dismissed`) і `one_sided_evidence` (односторонній переказ, IMP-03 п. 14, 22, `0018_one_sided_and_fee_category.sql`), `manual_fields` (поля імпортованої, змінені людиною; лише назви з перевірки, до 10) і похідний `external_id` (зовнішній ідентифікатор: `ref:<bank_reference>` або `<import_file_id>#<import_row>`; null у введеної вручну) (NFR-05@PoC v2 п. 7, `0021_manual_fields.sql`), `merchant_key` і `merchant_source` (`counterparty` · `bank_description` · `none`; мерчант, збережений на транзакції, BUD-12 п. 14; null — ще не визначено, `0023_merchant.sql`), версія, час запису; похідні `direction`, `magnitude`, `search_text`, `is_split` для фільтрів списку (`0001_transactions.sql`, `0004_states_and_splits.sql`) |
+| `transactions`          | Транзакція: рахунок і субрахунок (модуля accounts), сума NUMERIC(38,18) зі знаком (не 0) і валюта, дата, контрагент, опис, стан (`posted` / `pending`), джерело (`manual` / `imported`; імпортовану пише крок застосування імпорту), `import_batch_id` (партія import-sessions лише в імпортованої) і `balance_after` (залишок після операції з виписки) (`0009_imported.sql`), `import_file_id`, `import_row` (унікальний ключ рядка партії) і `bank_description` (опис банку) (`0010_import_rows.sql`), `original_amount` і `original_currency` (початкова сума), `exchange_rate` (курс банку), `value_date` (дата валютування), `bank_reference` (референс банку) — лише в імпортованої (`0014_bank_fields.sql`), `bank_fee` і `bank_fee_currency` (комісія банку, додатна, у своїй валюті — валюті рядка під час імпорту; обидва або жодного; лише в імпортованої; подія журналу — основна нога й нога комісії, `0015_bank_fee.sql`), `hidden`, режим розділення і `split_needs_review`, `one_off` («Одноразова витрата», BUD-06 п. 8, `0013_one_off.sql`), `one_sided` (`flagged` · `marked` · `dismissed`) і `one_sided_evidence` (односторонній переказ, IMP-03 п. 14, 22, `0018_one_sided_and_fee_category.sql`), `manual_fields` (поля імпортованої, змінені людиною; лише назви з перевірки, до 10) і похідний `external_id` (зовнішній ідентифікатор: `ref:<bank_reference>` або `<import_file_id>#<import_row>`; null у введеної вручну) (NFR-05@import п. 7, `0021_manual_fields.sql`), `merchant_key` і `merchant_source` (`counterparty` · `bank_description` · `none`; мерчант, збережений на транзакції, BUD-12 п. 14; null — ще не визначено, `0023_merchant.sql`), версія, час запису; похідні `direction`, `magnitude`, `search_text`, `is_split` для фільтрів списку (`0001_transactions.sql`, `0004_states_and_splits.sql`) |
 | `tags`                  | Теги простору (BUD-13 п. 2): назва, ключ `name_key` (обрізана, нижній регістр; унікальний у просторі), версія; у `transactions` — `note` (до 2 000) і `tag_ids` (до 20, по порядку; GIN-індекс для фільтра) (`0007_attributes.sql`); `review` — «До розбору» (BUD-12: `queued` · `confirmed` · null), частковий індекс черги (`0008_review.sql`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `transaction_parts`     | Частини розділення по порядку: категорія (дерева модуля categories), місяць частки «На кілька місяців», сума зі знаком і валюта; видаляються з транзакцією (`0004_states_and_splits.sql`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `transfers`             | Пара переказу: списання і зарахування (кожна транзакція — в одному переказі), у двох валютах — курс (1 одиниця валюти зарахування у валюті списання), його дата і джерело (`0005_transfers.sql`), `fee_category_id` — категорія комісії чи різниці (null — «Комісії банку», IMP-03 п. 21, `0018_one_sided_and_fee_category.sql`); у `transactions` — `transfer_id` і похідна `is_transfer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -617,7 +617,7 @@ IMP-04@main-flows (G5, частина 2): злиття з таблицею за�
 | `import_voids`          | Відкликані спроби застосування партії: партія, спроба, коли (`0011_import_voids.sql`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `import_rollbacks`      | Відкати партій (IMP-16 п. 3): партія, режим, лічильники, id залишених (до 200), хто й коли; `transactions.rolled_back_at` — транзакцію відкочено з партією, `listed_hidden` — фільтр «Приховані» без відкочених (`0012_import_rollbacks.sql`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `idempotency_keys`      | Ключі ідемпотентності створення (ARC-07 п. 4; `0002_idempotency_keys.sql`, дослівно)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `deleted_transactions`  | Копія видаленої вручну введеної транзакції на час вікна «Відмінити» (DS-03@PoC AC10; `0020_deleted_transactions.sql`): рядок, частини, пари «Не дубль» / «Не пара» (jsonb), `shown_copies` — приховані копії, які видалення показало знову (FIN-03 п. 35; «Відмінити» ховає їх знову, якщо вони не змінені), версія, хто й коли, `restorable_until`; стирається задачею `transactions.erase-deleted` або щоденним відновленням — не довше вікна. Списки, підсумки й баланси її не читають                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `deleted_transactions`  | Копія видаленої вручну введеної транзакції на час вікна «Відмінити» (DS-03@poc AC10; `0020_deleted_transactions.sql`): рядок, частини, пари «Не дубль» / «Не пара» (jsonb), `shown_copies` — приховані копії, які видалення показало знову (FIN-03 п. 35; «Відмінити» ховає їх знову, якщо вони не змінені), версія, хто й коли, `restorable_until`; стирається задачею `transactions.erase-deleted` або щоденним відновленням — не довше вікна. Списки, підсумки й баланси її не читають                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `jobs`, `outbox_events` | Черга модуля (ARC-04; `0003_queue.sql`, дослівно `queue-tables.sql`): задачі передачі `transactions.hand-off` і стирання копій `transactions.erase-deleted`; подій модуль поки не публікує                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 Синтетичні дані: `synthetic.ts` (20 транзакцій — серед них «Очікує», прихована і розділена на 2 частини, 1 переказ, 1 пара «Не дубль», 1 пара «Не пара», 2 теги на одній транзакції з нотаткою, 2 ключі, 3 виконані задачі передачі й 1 передана подія на простір).

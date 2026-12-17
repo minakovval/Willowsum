@@ -7,14 +7,14 @@ import { startE2eApi } from "./e2e-support.ts";
 
 /**
  * #1124, #1125 (acceptance pass #1122, S2): the end-to-end stack stands for the deployed app (NFR-07), but it never
- * ran the deploy's library load (IMP-10@PoC FR 3: «завантажуються в бібліотеку ідемпотентним скриптом під час
+ * ran the deploy's library load (IMP-10@poc FR 3: «завантажуються в бібліотеку ідемпотентним скриптом під час
  * розгортання»). With an empty library no bank template was matched (AC10), the engine read each statement alone:
  * Raiffeisen's «Обороти» row became a rejected operation (110 rows against 109) and Revolut's REVERTED rows were
  * imported as expenses (142 operations, the balance 58,00 € short). The stack now loads the library after the
  * migrations, before its API and worker start.
  */
-describe("IMP-10@PoC AC10: the end-to-end stack holds the library as a deployed app does (#1124, #1125)", () => {
-  it("IMP-10@PoC AC10: once the stack is up, every template file of the repository is in the library, published as its file says", async () => {
+describe("IMP-10@poc AC10: the end-to-end stack holds the library as a deployed app does (#1124, #1125)", () => {
+  it("IMP-10@poc AC10: once the stack is up, every template file of the repository is in the library, published as its file says", async () => {
     // This integration run holds the cluster lock already (the integration config's globalSetup in CI, `pnpm db:test
     // run` locally): name its session, or startE2eApi waits for a lock the run releases only after this test.
     const admin = new pg.Client({ connectionString: process.env["DATABASE_URL"] });

@@ -20,6 +20,9 @@ export interface DuplicateSide {
   /** Signed, in the account's currency. */
   readonly amount: Money;
   readonly date: string;
+  /** FIN-03@main-flows FR 5: the record's text for the list of pairs; matching never reads it. */
+  readonly counterparty?: string | null;
+  readonly description?: string | null;
 }
 
 export interface DuplicatePair {

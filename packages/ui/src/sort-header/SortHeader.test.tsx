@@ -10,7 +10,7 @@ import {
 } from "./SortHeader.tsx";
 import { Table } from "../table/Table.tsx";
 
-/** CMP-77@PoC v2 SortHeader: markup, aria-sort, the one active column, the table's live region. Keys: apps/web. */
+/** CMP-77@ui-base SortHeader: markup, aria-sort, the one active column, the table's live region. Keys: apps/web. */
 afterEach(cleanup);
 
 type Key = "name" | "amount";
@@ -50,8 +50,8 @@ const head = (name: string) => screen.getByRole("columnheader", { name });
 const press = (name: string) => fireEvent.click(within(head(name)).getByRole("button"));
 const wrap = (ui: ReactNode) => <I18nProvider initialLocale="uk">{ui}</I18nProvider>;
 
-describe("CMP-77@PoC v2 SortHeader", () => {
-  it("CMP-77@PoC v2 AC1: pressing an inactive «Назва» asks for ascending; its <th> gets aria-sort=ascending and the chevron-up", () => {
+describe("CMP-77@ui-base SortHeader", () => {
+  it("CMP-77@ui-base AC1: pressing an inactive «Назва» asks for ascending; its <th> gets aria-sort=ascending and the chevron-up", () => {
     const spy = vi.fn();
     render(<Sample spy={spy} />);
     expect(head("Назва").getAttribute("aria-sort")).toBe("none");
@@ -62,7 +62,7 @@ describe("CMP-77@PoC v2 SortHeader", () => {
     expect(head("Назва").querySelector('[data-icon="chevron-up"]')).not.toBeNull();
   });
 
-  it("CMP-77@PoC v2 AC2: the second press flips to descending with chevron-down, the third goes back to ascending", () => {
+  it("CMP-77@ui-base AC2: the second press flips to descending with chevron-down, the third goes back to ascending", () => {
     render(<Sample />);
     press("Назва");
     press("Назва");
@@ -75,7 +75,7 @@ describe("CMP-77@PoC v2 SortHeader", () => {
     expect(nextDirection("desc")).toBe("asc");
   });
 
-  it("CMP-77@PoC v2 AC3 and FR 5: pressing «Сума» makes «Назва» none and «Сума» ascending; only one column is not none", () => {
+  it("CMP-77@ui-base AC3 and FR 5: pressing «Сума» makes «Назва» none and «Сума» ascending; only one column is not none", () => {
     render(<Sample />);
     press("Назва");
     press("Сума");
@@ -87,13 +87,13 @@ describe("CMP-77@PoC v2 SortHeader", () => {
     expect(active).toHaveLength(1);
   });
 
-  it("CMP-77@PoC v2 AC4 and FR 2: a column that does not sort has no aria-sort and no button", () => {
+  it("CMP-77@ui-base AC4 and FR 2: a column that does not sort has no aria-sort and no button", () => {
     render(<Sample />);
     expect(head("Примітка").hasAttribute("aria-sort")).toBe(false);
     expect(within(head("Примітка")).queryByRole("button")).toBeNull();
   });
 
-  it("CMP-77@PoC v2 FR 2: the <th scope=col> carries aria-sort, the button does not; the button is type=button named by the column text; the indicator is aria-hidden", () => {
+  it("CMP-77@ui-base FR 2: the <th scope=col> carries aria-sort, the button does not; the button is type=button named by the column text; the indicator is aria-hidden", () => {
     render(<Sample />);
     const th = head("Назва");
     expect(th.tagName).toBe("TH");
@@ -104,7 +104,7 @@ describe("CMP-77@PoC v2 SortHeader", () => {
     expect(button.querySelector("[aria-hidden='true'] svg")).not.toBeNull();
   });
 
-  it("CMP-77@PoC v2 AC5: after a press the focus stays on the button of the heading", () => {
+  it("CMP-77@ui-base AC5: after a press the focus stays on the button of the heading", () => {
     render(<Sample />);
     const button = within(head("Назва")).getByRole("button");
     button.focus();
@@ -112,7 +112,7 @@ describe("CMP-77@PoC v2 SortHeader", () => {
     expect(document.activeElement).toBe(within(head("Назва")).getByRole("button"));
   });
 
-  it("CMP-77@PoC v2 AC6: the polite live region is outside the headers, empty first, then names the column and the direction", () => {
+  it("CMP-77@ui-base AC6: the polite live region is outside the headers, empty first, then names the column and the direction", () => {
     const { container } = render(<Sample />);
     const region = screen.getByRole("status");
     expect(region.getAttribute("aria-live")).toBe("polite");
@@ -124,7 +124,7 @@ describe("CMP-77@PoC v2 SortHeader", () => {
     expect(region.textContent).toBe("Відсортовано за: Назва, за спаданням");
   });
 
-  it("CMP-77@PoC v2 EC1: a single sortable column shows the inactive indicator first and flips the same way", () => {
+  it("CMP-77@ui-base EC1: a single sortable column shows the inactive indicator first and flips the same way", () => {
     const Single = () => {
       const [d, setD] = useState<SortDirection | undefined>();
       return (
@@ -145,7 +145,7 @@ describe("CMP-77@PoC v2 SortHeader", () => {
   });
 });
 
-describe("CMP-77@PoC v2 Table owns the live region", () => {
+describe("CMP-77@ui-base Table owns the live region", () => {
   const columns = [
     { key: "name", label: "Назва", sortable: true },
     { key: "amount", label: "Сума", sortable: true },
@@ -167,7 +167,7 @@ describe("CMP-77@PoC v2 Table owns the live region", () => {
     );
   }
 
-  it("CMP-77@PoC v2 AC6: the Table has one polite region, empty at first; a heading press fills it with what the page really did", () => {
+  it("CMP-77@ui-base AC6: the Table has one polite region, empty at first; a heading press fills it with what the page really did", () => {
     const { container } = render(<Host />);
     expect(container.querySelectorAll('[aria-live="polite"]')).toHaveLength(1);
     expect(container.querySelector("table [aria-live]")).toBeNull();
@@ -178,7 +178,7 @@ describe("CMP-77@PoC v2 Table owns the live region", () => {
     expect(screen.getByRole("status").textContent).toBe("Відсортовано за: Сума, за спаданням");
   });
 
-  it("CMP-77@PoC v2 AC6: a page that has its own region turns the table's off", () => {
+  it("CMP-77@ui-base AC6: a page that has its own region turns the table's off", () => {
     render(<Host announceSort={false} />);
     expect(screen.queryByRole("status")).toBeNull();
   });

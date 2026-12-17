@@ -15,7 +15,7 @@ import { createAccountsServices, type AccountsServices } from "../src/modules/ac
 import { applyHandOff, type HandOff } from "../src/modules/accounts/application/index.ts";
 
 /**
- * IMP-02@PoC a) (wave 2 row 18): the multi-currency account as a container with a wallet (subaccount) per currency,
+ * IMP-02@poc a) (wave 2 row 18): the multi-currency account as a container with a wallet (subaccount) per currency,
  * through the real API on a real PostgreSQL — «+ додати ще валюту» on an existing account with its opening balance in
  * the journal, removing a currency without transactions (its opening balance reversed), the main currency and one with
  * transactions kept, the audit entry, the wallets in the list, an existing account as a container with one wallet, and
@@ -189,8 +189,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-02@PoC FR 15: «+ додати ще валюту» and removing a currency in «Основне»", () => {
-  it("IMP-02@PoC AC14: an account with wallets EUR (with transactions) and PLN (without) — a currency is added with «+ додати ще валюту», PLN is removed, EUR is not; a wallet with transactions cannot be removed", async () => {
+describe("IMP-02@poc FR 15: «+ додати ще валюту» and removing a currency in «Основне»", () => {
+  it("IMP-02@poc AC14: an account with wallets EUR (with transactions) and PLN (without) — a currency is added with «+ додати ще валюту», PLN is removed, EUR is not; a wallet with transactions cannot be removed", async () => {
     const space = await newSpace();
     const id = await createAccount(space, {
       kind: "current",
@@ -248,7 +248,7 @@ describe("IMP-02@PoC FR 15: «+ додати ще валюту» and removing a 
     expect(await balances(space, id)).toEqual([money("464.8", "EUR"), money("4180", "UAH")]);
   });
 
-  it("IMP-02@PoC FR 15: an added currency is a wallet with its ledger account and «Початковий залишок» on its date; the audit entry has the currency, the balance and the date", async () => {
+  it("IMP-02@poc FR 15: an added currency is a wallet with its ledger account and «Початковий залишок» on its date; the audit entry has the currency, the balance and the date", async () => {
     const space = await newSpace();
     const id = await createAccount(space, {
       kind: "current",
@@ -281,7 +281,7 @@ describe("IMP-02@PoC FR 15: «+ додати ще валюту» and removing a 
     ]);
   });
 
-  it("IMP-02@PoC FR 15: removing a currency without transactions reverses its opening balance in the journal (nothing is deleted there) and is audited; the currency can be added again", async () => {
+  it("IMP-02@poc FR 15: removing a currency without transactions reverses its opening balance in the journal (nothing is deleted there) and is audited; the currency can be added again", async () => {
     const space = await newSpace();
     const id = await createAccount(space, {
       kind: "current",
@@ -317,7 +317,7 @@ describe("IMP-02@PoC FR 15: «+ додати ще валюту» and removing a 
     expect(await balances(space, id)).toEqual([money("100", "EUR"), money("10", "USD")]);
   });
 
-  it("IMP-02@PoC FR 15: a removal right after an add whose hand-off has not run yet opens the wallet's ledger account and opening balance first, then reverses it; the worker's later run moves nothing", async () => {
+  it("IMP-02@poc FR 15: a removal right after an add whose hand-off has not run yet opens the wallet's ledger account and opening balance first, then reverses it; the worker's later run moves nothing", async () => {
     const space = await newSpace();
     const id = await createAccount(space, {
       kind: "current",
@@ -349,7 +349,7 @@ describe("IMP-02@PoC FR 15: «+ додати ще валюту» and removing a 
     const handOff = pending[0]!.payload as HandOff;
     await applyHandOff(
       services.deps,
-      { whileLocked: (_h, _a, work) => work("current") },
+      { walletAccount: async () => null, whileLocked: (_h, _a, work) => work("current") },
       space.householdId,
       handOff,
     );
@@ -357,7 +357,7 @@ describe("IMP-02@PoC FR 15: «+ додати ще валюту» and removing a 
     expect((await ledger.balanceAt(space.householdId, gbp.ledgerAccountId, TODAY)).isZero()).toBe(true);
   });
 
-  it("IMP-02@PoC FR 15: refusals write nothing — not a current account, a currency it has, a bad balance or date, a closed account, a duplicate of another account", async () => {
+  it("IMP-02@poc FR 15: refusals write nothing — not a current account, a currency it has, a bad balance or date, a closed account, a duplicate of another account", async () => {
     const space = await newSpace();
     const savings = await createAccount(space, {
       kind: "savings",
@@ -426,7 +426,7 @@ describe("IMP-02@PoC FR 15: «+ додати ще валюту» and removing a 
     expect(await updates(space.householdId, id)).toEqual([]);
   });
 
-  it("IMP-02@PoC permissions of the currencies: the Owner, an admin and an editor change them; a viewer, an advisor and every scoped member are refused; another space's account is «not found»; the flag off refuses", async () => {
+  it("IMP-02@poc permissions of the currencies: the Owner, an admin and an editor change them; a viewer, an advisor and every scoped member are refused; another space's account is «not found»; the flag off refuses", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const id = await createAccount(space, {
@@ -479,8 +479,8 @@ describe("IMP-02@PoC FR 15: «+ додати ще валюту» and removing a 
   });
 });
 
-describe("IMP-02@PoC FR 1, FR 13, FR 14: the account as a container with a wallet per currency", () => {
-  it("IMP-02@PoC AC13: an existing manual account in UAH with history is a container with one UAH wallet; its balance and every transaction stay as they were, adding and removing another currency included", async () => {
+describe("IMP-02@poc FR 1, FR 13, FR 14: the account as a container with a wallet per currency", () => {
+  it("IMP-02@poc AC13: an existing manual account in UAH with history is a container with one UAH wallet; its balance and every transaction stay as they were, adding and removing another currency included", async () => {
     const space = await newSpace();
     const id = await createAccount(space, {
       kind: "current",
@@ -530,7 +530,7 @@ describe("IMP-02@PoC FR 1, FR 13, FR 14: the account as a container with a walle
     expect(await journal(space.householdId)).toEqual(before.journal);
   });
 
-  it("IMP-02@PoC FR 14: «Рахунки» shows every currency of each account with its balance", async () => {
+  it("IMP-02@poc FR 14: «Рахунки» shows every currency of each account with its balance", async () => {
     const space = await newSpace();
     const multi = await createAccount(space, {
       kind: "current",

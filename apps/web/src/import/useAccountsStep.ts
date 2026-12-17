@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import { loadActiveAccounts, loadBatch, loadParse, type AccountItem } from "./api.ts";
-import { loadAccountRows, saveAccountDecisions, type AccountRow } from "./accountsApi.ts";
+import {
+  loadAccountRows,
+  loadCanCreateAccounts,
+  saveAccountDecisions,
+  type AccountRow,
+} from "./accountsApi.ts";
 import {
   complete,
   decisionsOf,
@@ -21,8 +26,9 @@ const MAX_DECISIONS = 200;
 
 type Failed = Exclude<Outcome<unknown>, { ok: true }>;
 
-/** Why «Створити рахунок» is not offered: 403 — the flag `accounts.manual` is off (or no right), 402 — the plan lacks it. */
-export type CreateBlock = "forbidden" | "plan" | null;
+/** Why «Створити рахунок» is not offered: 403 — the flag `accounts.manual` is off, 402 — the plan lacks it, `member` — the member lacks `accounts.create`
+ * (owner, 2026-12-17: the import permission alone is not enough). */
+export type CreateBlock = "forbidden" | "plan" | "member" | null;
 
 const blockOf = (o: Failed): CreateBlock =>
   o.kind === "problem" && o.problem.status === 403
@@ -56,6 +62,8 @@ export function useAccountsStep(batchId: string) {
   const [existing, setExisting] = useState<readonly AccountItem[]>([]);
   const [choices, setChoices] = useState<ReadonlyMap<string, Choice>>(new Map());
   const [block, setBlock] = useState<CreateBlock>(null);
+  /** Whether the member holds `accounts.create` — the split makes an account (server #1865); only a help, the server checks. */
+  const [mayCreate, setMayCreate] = useState(true);
   const [saveFailed, setSaveFailed] = useState(false);
   const [facts, setFacts] = useState<ReadonlyMap<string, Facts>>(new Map());
   const [undo, setUndo] = useState<Undo | null>(null);
@@ -65,9 +73,14 @@ export function useAccountsStep(batchId: string) {
   /** The choice a row had before «Додати до іншого…», for «Відмінити». */
   const before = useRef(new Map<string, Choice>());
 
-  useEffect(() => {
-    current.current = choices;
-  }, [choices]);
+  /**
+   * Keeps the choices and, at once, the ref the handlers read: a handler can run between a commit and the passive
+   * effect that would copy the state (a response that lands outside an event), and would then act on a stale map.
+   */
+  const put = useCallback((next: ReadonlyMap<string, Choice>) => {
+    current.current = next;
+    setChoices(next);
+  }, []);
   useEffect(() => {
     alive.current = true;
     return () => {
@@ -108,17 +121,16 @@ export function useAccountsStep(batchId: string) {
         const why = blockOf(refused);
         setBlock(why);
         // The rows that had «Створити рахунок» have no choice now: the person picks another one.
-        setChoices((old) => {
-          const next = new Map(old);
-          for (const [id, c] of old) if (c.action === "create") next.set(id, { action: "existing" });
-          return next;
-        });
+        const refusedNext = new Map(current.current);
+        for (const [id, c] of current.current)
+          if (c.action === "create") refusedNext.set(id, { action: "existing" });
+        put(refusedNext);
         // The other answers of the same request were refused with it (all or none): they are saved without it.
         pending = new Map([...pending].filter(([, c]) => c.action !== "create"));
       }
       return false;
     },
-    [api, batchId],
+    [api, batchId, put],
   );
 
   useEffect(() => {
@@ -134,10 +146,11 @@ export function useAccountsStep(batchId: string) {
         );
         return;
       }
-      const [r, a, p] = await Promise.all([
+      const [r, a, p, may] = await Promise.all([
         loadAccountRows(api, batchId),
         loadActiveAccounts(api),
         loadParse(api, batchId),
+        loadCanCreateAccounts(api),
       ]);
       if (!live) return;
       if (!r.ok) return setView({ kind: "error", failure: failureOf(r), where: "rows" });
@@ -160,6 +173,13 @@ export function useAccountsStep(batchId: string) {
           fresh.set(rowId(row), d);
         }
       }
+      // FR 8 (owner, 2026-12-17): without `accounts.create` no row is offered «Створити рахунок»; its rows wait for a choice.
+      setMayCreate(may);
+      if (!may) {
+        for (const [id, c] of initial) if (c.action === "create") initial.set(id, { action: "existing" });
+        for (const [id, c] of fresh) if (c.action === "create") fresh.delete(id);
+        setBlock("member");
+      }
       // AC30: the bank and the card the statement names. Only a help: when the read fails the rows show without them.
       const named = new Map<string, Facts>();
       if (p.ok)
@@ -170,7 +190,7 @@ export function useAccountsStep(batchId: string) {
       setFacts(named);
       setRows(sorted);
       setExisting(a.data);
-      setChoices(initial);
+      put(initial);
       setView({ kind: "ready" });
       await save(sorted, fresh);
     })();
@@ -192,7 +212,7 @@ export function useAccountsStep(batchId: string) {
           ? (old?.balances ?? (row ? offeredBalance(row) : undefined))
           : undefined;
       next.set(id, given ? { ...choice, balances: given } : choice);
-      setChoices(next);
+      put(next);
       choice = next.get(id)!;
       setUndo(remember ?? null);
       // A choice that is not complete yet (an account or a row still to pick) is kept here and saved when it is.
@@ -215,6 +235,29 @@ export function useAccountsStep(batchId: string) {
     current.current = next;
     setChoices(next);
   }, []);
+  /**
+   * IMP-02@main-flows FR 3, AC3 (G14 part 2): «+ додати ще валюту» — one currency of the file is added to, or taken off, the
+   * currencies the apply gives the chosen account as wallets; saved at once as the row's decision.
+   */
+  const toggleCurrency = useCallback(
+    (id: string, currency: string, on: boolean) => {
+      const old = current.current.get(id);
+      if (old?.action !== "existing" || !old.accountId) return;
+      const rest = (old.addCurrencies ?? []).filter((c) => c !== currency);
+      const list = (on ? [...rest, currency] : rest).sort();
+      const choice: Choice = {
+        action: "existing",
+        accountId: old.accountId,
+        ...(list.length > 0 ? { addCurrencies: list } : {}),
+      };
+      const next = new Map(current.current);
+      next.set(id, choice);
+      current.current = next;
+      setChoices(next);
+      void save(rows, new Map([[id, choice]]));
+    },
+    [rows, save],
+  );
   const commitBalance = useCallback(
     (id: string) => {
       const c = current.current.get(id);
@@ -242,8 +285,27 @@ export function useAccountsStep(batchId: string) {
     else setSaveFailed(true);
   }, [api, batchId, waiting]);
 
+  /**
+   * IMP-02@main-flows FR 2: the accounts are read again after a split, a join or an undo. A row that had chosen an account
+   * that is closed now (a joined one) has no choice again, so the person picks another one; nothing else changes.
+   */
+  const refreshExisting = useCallback(async () => {
+    const a = await loadActiveAccounts(api);
+    if (!alive.current) return;
+    if (!a.ok) return setView({ kind: "error", failure: failureOf(a), where: "accounts" });
+    setExisting(a.data);
+    const open = new Set(a.data.map((x) => x.id));
+    const next = new Map(current.current);
+    for (const [id, c] of current.current)
+      if (c.action === "existing" && c.accountId && !open.has(c.accountId))
+        next.set(id, { action: "existing" });
+    put(next);
+  }, [api, put]);
+
   return {
     view,
+    refreshExisting,
+    mayCreate,
     rows,
     shown,
     existing,
@@ -256,6 +318,7 @@ export function useAccountsStep(batchId: string) {
     facts,
     choose,
     setBalance,
+    toggleCurrency,
     commitBalance,
     confirm,
     reload: () => {

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { proposalOf, type PairCandidate } from "./matching.ts";
 import { chooseProposals, confidenceOf, minorUnit, scored, type ScoredProposal } from "./scoring.ts";
 
-/** IMP-03@PoC b) (wave 2 row 48): the score, the confidence and the one-to-one choice of proposals, without I/O. */
+/** IMP-03@poc b) (wave 2 row 48): the score, the confidence and the one-to-one choice of proposals, without I/O. */
 const CURRENT = "11111111-1111-4111-8111-111111111111";
 const SAVINGS = "22222222-2222-4222-8222-222222222222";
 const CARD = "33333333-3333-4333-8333-333333333333";
@@ -38,8 +38,8 @@ function score(c: PairCandidate, rate: Parameters<typeof proposalOf>[1] = null):
   return p && scored(p);
 }
 
-describe("IMP-03@PoC FR 3: the score 0–100 is the sum of the evidence; a proposal from 55; high from 80, medium from 65", () => {
-  it("IMP-03@PoC FR 3: the confidence bands", () => {
+describe("IMP-03@poc FR 3: the score 0–100 is the sum of the evidence; a proposal from 55; high from 80, medium from 65", () => {
+  it("IMP-03@poc FR 3: the confidence bands", () => {
     expect([confidenceOf(100), confidenceOf(80), confidenceOf(79), confidenceOf(65)]).toEqual([
       "high",
       "high",
@@ -49,7 +49,7 @@ describe("IMP-03@PoC FR 3: the score 0–100 is the sum of the evidence; a propo
     expect([confidenceOf(64), confidenceOf(55)]).toEqual(["low", "low"]);
   });
 
-  it("IMP-03@PoC AC1: −500,00 EUR on the current account on 2 March and +500,00 EUR on savings on 3 March — a transfer with high confidence", () => {
+  it("IMP-03@poc AC1: −500,00 EUR on the current account on 2 March and +500,00 EUR on savings on 3 March — a transfer with high confidence", () => {
     const p = score(pair(["-500.00", "EUR", "2026-03-02"], ["500.00", "EUR", "2026-03-03"]));
     expect(p).toMatchObject({ pairKind: "transfer", confidence: "high", score: 85 });
     expect(p?.evidence).toEqual([
@@ -58,7 +58,7 @@ describe("IMP-03@PoC FR 3: the score 0–100 is the sum of the evidence; a propo
     ]);
   });
 
-  it("IMP-03@PoC AC3: −100,00 EUR and +99,99 EUR is the exact amount within ±0,01 — proposed", () => {
+  it("IMP-03@poc AC3: −100,00 EUR and +99,99 EUR is the exact amount within ±0,01 — proposed", () => {
     const p = score(pair(["-100.00", "EUR", "2026-03-02"], ["99.99", "EUR", "2026-03-02"]));
     expect(p?.evidence[0]).toEqual({ code: "exact-amount", points: 50 });
     expect(p).toMatchObject({ score: 90, confidence: "high" });
@@ -74,7 +74,7 @@ describe("IMP-03@PoC FR 3: the score 0–100 is the sum of the evidence; a propo
     expect(kwd?.evidence[0]?.code).toBe("amount-less-fee");
   });
 
-  it("IMP-03@PoC AC14: two own accounts without an identifier or marker words whose evidence is below 55 — no proposal", () => {
+  it("IMP-03@poc AC14: two own accounts without an identifier or marker words whose evidence is below 55 — no proposal", () => {
     // The exact amount (50) four days apart (no days evidence, no account identifier for the longer window): 50.
     const far = pair(["-500.00", "EUR", "2026-03-02"], ["500.00", "EUR", "2026-03-06"]);
     expect(
@@ -94,7 +94,7 @@ describe("IMP-03@PoC FR 3: the score 0–100 is the sum of the evidence; a propo
     });
   });
 
-  it("FIN-03@PoC FR 6: every pair the rule of FR 5 admits scores at least 55 and stays a proposal — its corners included", () => {
+  it("FIN-03@poc FR 6: every pair the rule of FR 5 admits scores at least 55 and stays a proposal — its corners included", () => {
     const eurUah = exchangeRate({
       base: "EUR",
       quote: "UAH",
@@ -148,7 +148,7 @@ describe("IMP-03@PoC FR 3: the score 0–100 is the sum of the evidence; a propo
     ).toBeNull();
   });
 
-  it("IMP-03@PoC FR 4: a fee up to 0,5 % scores more than one up to 2 %; the days score 40, 35, 25, 20", () => {
+  it("IMP-03@poc FR 4: a fee up to 0,5 % scores more than one up to 2 %; the days score 40, 35, 25, 20", () => {
     const fee = (into: string) =>
       score(pair(["-1000.00", "EUR", "2026-03-02"], [into, "EUR", "2026-03-02"]))?.evidence[0];
     expect(fee("995.00")).toEqual({ code: "amount-less-fee", points: 40 });
@@ -160,7 +160,7 @@ describe("IMP-03@PoC FR 3: the score 0–100 is the sum of the evidence; a propo
     ]);
   });
 
-  it("IMP-03@PoC FR 4: an exchange on one account scores the rate band and the wallet group", () => {
+  it("IMP-03@poc FR 4: an exchange on one account scores the rate band and the wallet group", () => {
     const rate = exchangeRate({
       base: "UAH",
       quote: "EUR",
@@ -177,8 +177,8 @@ describe("IMP-03@PoC FR 3: the score 0–100 is the sum of the evidence; a propo
   });
 });
 
-describe("IMP-03@PoC FR 12: open proposals are one-to-one; FR 7: candidates within 5 points are «неоднозначно з…»", () => {
-  it("IMP-03@PoC FR 12: two credits for one debit — only the better pair is a proposal; the other credit is free", () => {
+describe("IMP-03@poc FR 12: open proposals are one-to-one; FR 7: candidates within 5 points are «неоднозначно з…»", () => {
+  it("IMP-03@poc FR 12: two credits for one debit — only the better pair is a proposal; the other credit is free", () => {
     const out = id();
     const [near, far] = [id(), id()];
     const a = score(
@@ -193,7 +193,7 @@ describe("IMP-03@PoC FR 12: open proposals are one-to-one; FR 7: candidates with
     expect(chosen[0]!.ambiguousWith).toEqual([]);
   });
 
-  it("IMP-03@PoC EC4: candidates with close scores — the proposal shows «неоднозначно з…» the other", () => {
+  it("IMP-03@poc EC4: candidates with close scores — the proposal shows «неоднозначно з…» the other", () => {
     const out = id();
     const [sameDay, nextDay] = [id(), id()];
     const a = score(
@@ -209,7 +209,7 @@ describe("IMP-03@PoC FR 12: open proposals are one-to-one; FR 7: candidates with
     expect(chosen!.ambiguousWith).toEqual([{ transactionId: nextDay, score: 85 }]);
   });
 
-  it("IMP-03@PoC FR 7: at an equal score the kind, then fewer days, then the smaller difference wins", () => {
+  it("IMP-03@poc FR 7: at an equal score the kind, then fewer days, then the smaller difference wins", () => {
     const out = id();
     const [small, large] = [id(), id()];
     // Both 40 + 35 on the same day: the 1,00 EUR fee beats the 2,00 EUR fee.
@@ -227,7 +227,7 @@ describe("IMP-03@PoC FR 12: open proposals are one-to-one; FR 7: candidates with
     expect(chooseProposals([b, a])[0]!.inflow.transactionId).toBe(small);
   });
 
-  it("IMP-03@PoC FR 12: a chain of pairs — each transaction is a side of one proposal at most; the chosen keep their order", () => {
+  it("IMP-03@poc FR 12: a chain of pairs — each transaction is a side of one proposal at most; the chosen keep their order", () => {
     const [o1, o2, i1, i2] = [id(), id(), id(), id()];
     const p11 = score(
       pair(["-10.00", "EUR", "2026-03-02"], ["10.00", "EUR", "2026-03-02"], undefined, [o1, i1]),
@@ -246,7 +246,7 @@ describe("IMP-03@PoC FR 12: open proposals are one-to-one; FR 7: candidates with
     const sides = chosen.flatMap((p) => [p.outflow.transactionId, p.inflow.transactionId]);
     expect(new Set(sides).size).toBe(sides.length);
   });
-  it("IMP-03@PoC FR 12: two debits for one credit — only the better pair is a proposal; the other debit is «неоднозначно з…»", () => {
+  it("IMP-03@poc FR 12: two debits for one credit — only the better pair is a proposal; the other debit is «неоднозначно з…»", () => {
     const into = id();
     const [sameDay, nextDay] = [id(), id()];
     const a = score(
@@ -265,7 +265,7 @@ describe("IMP-03@PoC FR 12: open proposals are one-to-one; FR 7: candidates with
     expect(chosen[0]!.ambiguousWith).toEqual([{ transactionId: nextDay, score: 85 }]);
   });
 
-  it("IMP-03@PoC FR 7: at an equal score the transfer beats the exchange, then fewer days, then the smaller difference — whatever the ids", () => {
+  it("IMP-03@poc FR 7: at an equal score the transfer beats the exchange, then fewer days, then the smaller difference — whatever the ids", () => {
     const rate = exchangeRate({
       base: "UAH",
       quote: "EUR",

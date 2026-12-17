@@ -8,6 +8,7 @@ describe("IMP-16@main-flows FR 2: an account not taken away yet keeps the batch 
     const ports: CleanupPorts = {
       accountsHolding: async () => new Set<string>(),
       restoreOpening: async () => ({ kind: "set" }),
+      removeWallet: async () => ({ kind: "already" }),
       removeAccount: async () => ({ kind: "postings-pending" }),
       removeCategories: async () => ({ categories: [], groups: [] }),
     };

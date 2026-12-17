@@ -9,7 +9,7 @@ import {
   type SpendableGoal,
 } from "./index.ts";
 
-/** BUD-03@PoC c): what the read of «Можна витратити» takes from «План» (the goals) and the mandatory categories. */
+/** BUD-03@poc c): what the read of «Можна витратити» takes from «План» (the goals) and the mandatory categories. */
 const eur = (amount: string) => Money.of(amount, "EUR");
 
 const goal = (goalId: string, more: Partial<SpendableGoal> = {}): SpendableGoal => ({
@@ -26,8 +26,8 @@ const cell = (kind: string, lineId: string | null, amount: string | null, period
   amount: amount === null ? null : eur(amount),
 });
 
-describe("BUD-03@PoC FR 6: the goals' planned contributions of the month", () => {
-  it("BUD-03@PoC FR 6: the month's cell of «План», else the required contribution up to the month of the date, else 0 — less what is contributed, never below 0", () => {
+describe("BUD-03@poc FR 6: the goals' planned contributions of the month", () => {
+  it("BUD-03@poc FR 6: the month's cell of «План», else the required contribution up to the month of the date, else 0 — less what is contributed, never below 0", () => {
     const g = goalContributions(
       "2026-11",
       [
@@ -57,7 +57,7 @@ describe("BUD-03@PoC FR 6: the goals' planned contributions of the month", () =>
     expect(g.contributed).toEqual(eur("600"));
   });
 
-  it("BUD-03@PoC FR 6: a contribution never raises the sum — «Цілі» = Σ max(planned, contributed)", () => {
+  it("BUD-03@poc FR 6: a contribution never raises the sum — «Цілі» = Σ max(planned, contributed)", () => {
     const of = (contributed: string) =>
       goalContributions(
         "2026-11",
@@ -74,7 +74,7 @@ describe("BUD-03@PoC FR 6: the goals' planned contributions of the month", () =>
       expect(of(paid).total.plus(of(paid).contributed), paid).toEqual(eur(holds));
   });
 
-  it("BUD-03@PoC FR 10: the planned savings — the goals' planned contributions and «Заощадження без цілі»", () => {
+  it("BUD-03@poc FR 10: the planned savings — the goals' planned contributions and «Заощадження без цілі»", () => {
     const g = goalContributions(
       "2026-11",
       [goal("a", { contributed: eur("100") })],
@@ -85,7 +85,7 @@ describe("BUD-03@PoC FR 6: the goals' planned contributions of the month", () =>
     expect(g.total).toEqual(eur("234"));
   });
 
-  it("BUD-03@PoC EC4: a goal without a figure (no rate) — no sum, never one without it; its own cell still counts", () => {
+  it("BUD-03@poc EC4: a goal without a figure (no rate) — no sum, never one without it; its own cell still counts", () => {
     expect(goalContributions("2026-11", [goal("a", { required: null })], [], "EUR")).toBeNull();
     expect(goalContributions("2026-11", [goal("a", { contributed: null })], [], "EUR")).toBeNull();
     // #641: a contribution without a rate leaves no sum even when nothing is planned for the goal (it lowers the sum).
@@ -102,7 +102,7 @@ describe("BUD-03@PoC FR 6: the goals' planned contributions of the month", () =>
   });
 });
 
-describe("BUD-03@PoC FR 8: «Обов'язкові категорії: ще потрібно N» by category", () => {
+describe("BUD-03@poc FR 8: «Обов'язкові категорії: ще потрібно N» by category", () => {
   const line = (categoryId: string, limit: string, spent: string, mandatory = true): LimitLine => ({
     categoryId,
     groupId: "g",
@@ -112,7 +112,7 @@ describe("BUD-03@PoC FR 8: «Обов'язкові категорії: ще по
     remaining: eur(limit).minus(eur(spent)),
   });
 
-  it("BUD-03@PoC AC9: limit 620, spent 590 — ще потрібно 30; less the category's own unpaid payments; overspent and optional ones are left out", () => {
+  it("BUD-03@poc AC9: limit 620, spent 590 — ще потрібно 30; less the category's own unpaid payments; overspent and optional ones are left out", () => {
     expect(
       mandatoryNeeds(
         [
@@ -131,7 +131,7 @@ describe("BUD-03@PoC FR 8: «Обов'язкові категорії: ще по
   });
 });
 
-describe("BUD-03@PoC FR 2: the expected income of the month is the sum of «Надходження» (row 231)", () => {
+describe("BUD-03@poc FR 2: the expected income of the month is the sum of «Надходження» (row 231)", () => {
   const salary = { id: "salary", groupId: "g-income", kind: "income" as const, state: "active" as const };
   const categories = new Map(
     [salary, { ...salary, id: "freelance" }].map((c) => [c.id, { ...c, mergedInto: null, essential: null }]),
@@ -153,7 +153,7 @@ describe("BUD-03@PoC FR 2: the expected income of the month is the sum of «На
     version: 1,
   });
 
-  it("BUD-03@PoC FR 2, BUD-17@PoC FR 1: the plan of the month is the categories' rows — a month's own value of «Фриланс» 450,55 € makes it 5 450,55 €", () => {
+  it("BUD-03@poc FR 2, BUD-17@poc FR 1: the plan of the month is the categories' rows — a month's own value of «Фриланс» 450,55 € makes it 5 450,55 €", () => {
     expect(incomeOf(plan, [], categories)).toEqual(eur("5600"));
     expect(incomeOf(plan, [cell("freelance", "450.55")], categories)).toEqual(eur("5450.55"));
     // Row 231: the «План доходу» typed before (nil line) is the month's plan, laid out on the rows; a regular income's
@@ -166,7 +166,7 @@ describe("BUD-03@PoC FR 2: the expected income of the month is the sum of «На
   });
 });
 
-describe("BUD-03@PoC FR 6: «Заплановані витрати» — a month's `debt` cell of «План» in place of the payoff plan's extra payment (#661)", () => {
+describe("BUD-03@poc FR 6: «Заплановані витрати» — a month's `debt` cell of «План» in place of the payoff plan's extra payment (#661)", () => {
   const cell = (lineId: string, amount: string | null, period = "2026-11") => ({
     period,
     kind: "debt",
@@ -179,7 +179,7 @@ describe("BUD-03@PoC FR 6: «Заплановані витрати» — a month
   ];
   const owed = new Set(["a", "b", "c"]);
 
-  it("BUD-03@PoC FR 6: a cell above the plan's 100 € (250,25 €) or below it (40,10 €) replaces it — never added to it", () => {
+  it("BUD-03@poc FR 6: a cell above the plan's 100 € (250,25 €) or below it (40,10 €) replaces it — never added to it", () => {
     for (const [own, total] of [
       ["250.25", "325.75"],
       ["40.10", "115.60"],
@@ -196,7 +196,7 @@ describe("BUD-03@PoC FR 6: «Заплановані витрати» — a month
     }
   });
 
-  it("BUD-03@PoC FR 6: no cell, an empty cell or another month's cell — the plan's extra payment, «приблизно» as read", () => {
+  it("BUD-03@poc FR 6: no cell, an empty cell or another month's cell — the plan's extra payment, «приблизно» as read", () => {
     for (const cells of [[], [cell("a", null)], [cell("a", "999", "2026-12")]]) {
       const r = plannedDebtExpenses("2026-11", plan, owed, cells, "EUR");
       expect(r.total).toEqual(eur("175.50"));
@@ -204,7 +204,7 @@ describe("BUD-03@PoC FR 6: «Заплановані витрати» — a month
     }
   });
 
-  it("BUD-03@PoC FR 6: only a `debt` cell replaces a debt's extra payment — a goal's or another kind's cell with the same line id does not", () => {
+  it("BUD-03@poc FR 6: only a `debt` cell replaces a debt's extra payment — a goal's or another kind's cell with the same line id does not", () => {
     for (const kind of ["goal", "savings"]) {
       const r = plannedDebtExpenses("2026-11", plan, owed, [{ ...cell("a", "999"), kind }], "EUR");
       expect(r.total).toEqual(eur("175.50"));
@@ -212,7 +212,7 @@ describe("BUD-03@PoC FR 6: «Заплановані витрати» — a month
     }
   });
 
-  it("BUD-03@PoC FR 6: a debt the month owes without a plan's extra payment gets its cell; a debt it no longer owes does not come back", () => {
+  it("BUD-03@poc FR 6: a debt the month owes without a plan's extra payment gets its cell; a debt it no longer owes does not come back", () => {
     const r = plannedDebtExpenses("2026-11", [], owed, [cell("c", "30.01"), cell("gone", "500")], "EUR");
     expect(r.items).toEqual([{ accountId: "c", amount: eur("30.01"), approximate: false }]);
     expect(r.total).toEqual(eur("30.01"));

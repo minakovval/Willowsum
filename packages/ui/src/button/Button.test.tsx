@@ -5,7 +5,7 @@ import { ICON_STROKE_BUTTON } from "../tokens/layout.ts";
 import { Button, ButtonRow, primaryButtonViolations } from "./Button.tsx";
 
 /**
- * CMP-01@PoC Button: markup, keyboard, screen-reader behaviour and the press guard. Sizes, colours and motion
+ * CMP-01@poc Button: markup, keyboard, screen-reader behaviour and the press guard. Sizes, colours and motion
  * are checked on the stylesheet in `Button.css.test.ts` (jsdom does not resolve `var(--ws-…)`).
  */
 afterEach(cleanup);
@@ -15,8 +15,8 @@ const tooltipOf = (el: HTMLElement) => {
   return ids.map((id) => document.getElementById(id)!).find((n) => n.getAttribute("role") === "tooltip")!;
 };
 
-describe("CMP-01@PoC Button", () => {
-  it("CMP-01@PoC AC1: at most one primary per area — two primaries side by side are reported, one per area is not", () => {
+describe("CMP-01@poc Button", () => {
+  it("CMP-01@poc AC1: at most one primary per area — two primaries side by side are reported, one per area is not", () => {
     const { container } = render(
       <main>
         <section aria-label="a">
@@ -42,7 +42,7 @@ describe("CMP-01@PoC Button", () => {
     expect(primaryButtonViolations(two)).toHaveLength(2);
   });
 
-  it("CMP-01@PoC AC1: the variant is a class on the native button; secondary is the default", () => {
+  it("CMP-01@poc AC1: the variant is a class on the native button; secondary is the default", () => {
     render(
       <>
         <Button label="Зберегти" variant="primary" />
@@ -58,7 +58,7 @@ describe("CMP-01@PoC Button", () => {
     expect(cls("Видалити рахунок")).toBe("ws-button ws-button-danger");
   });
 
-  it("CMP-01@PoC AC3: every variant is reached with Tab (a native button, in the focus order) and activated by Enter and Space", () => {
+  it("CMP-01@poc AC3: every variant is reached with Tab (a native button, in the focus order) and activated by Enter and Space", () => {
     const pressed: string[] = [];
     render(
       <>
@@ -80,7 +80,7 @@ describe("CMP-01@PoC Button", () => {
     expect(pressed).toEqual(["primary", "secondary", "quiet", "danger"]);
   });
 
-  it("CMP-01@PoC AC4: while loading a second press does not start the action, the label stays, the spinner takes the icon slot", () => {
+  it("CMP-01@poc AC4: while loading a second press does not start the action, the label stays, the spinner takes the icon slot", () => {
     const onClick = vi.fn();
     const { rerender } = render(
       <Button label="Зберегти" variant="primary" loading={false} onClick={onClick} />,
@@ -109,7 +109,7 @@ describe("CMP-01@PoC Button", () => {
     expect(button.hasAttribute("aria-busy")).toBe(false);
   });
 
-  it("CMP-01@PoC AC4: a busy submit button does not submit its form again", () => {
+  it("CMP-01@poc AC4: a busy submit button does not submit its form again", () => {
     const onSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
     render(
       <form onSubmit={onSubmit}>
@@ -120,7 +120,7 @@ describe("CMP-01@PoC Button", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("CMP-01@PoC AC4: a reader hears «Виконується» once when the action starts, and nothing after it ends", () => {
+  it("CMP-01@poc AC4: a reader hears «Виконується» once when the action starts, and nothing after it ends", () => {
     const { rerender } = render(<Button label="Зберегти" loading={false} />);
     const status = screen.getByRole("status");
     expect(status.textContent).toBe("");
@@ -136,7 +136,7 @@ describe("CMP-01@PoC Button", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("CMP-01@PoC AC5: a disabled button stays in the focus order, is announced as unavailable, ignores presses and has no text beside it", () => {
+  it("CMP-01@poc AC5: a disabled button stays in the focus order, is announced as unavailable, ignores presses and has no text beside it", () => {
     const onClick = vi.fn();
     const { container } = render(<Button label="Зберегти" variant="primary" disabled onClick={onClick} />);
     const button = screen.getByRole("button", { name: "Зберегти" });
@@ -152,7 +152,7 @@ describe("CMP-01@PoC Button", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("CMP-01@PoC AC6: a non-obvious reason is a tooltip on hover and on keyboard focus, and the button's description; it is not drawn beside the button", () => {
+  it("CMP-01@poc AC6: a non-obvious reason is a tooltip on hover and on keyboard focus, and the button's description; it is not drawn beside the button", () => {
     const { container } = render(
       <Button label="Імпортувати" disabled disabledReason="Спершу оберіть рахунок" />,
     );
@@ -167,7 +167,7 @@ describe("CMP-01@PoC Button", () => {
     expect(screen.getByRole("tooltip").textContent).toBe("Спершу оберіть рахунок");
   });
 
-  it("CMP-01@PoC AC6: a reason on a button that is not disabled is not shown", () => {
+  it("CMP-01@poc AC6: a reason on a button that is not disabled is not shown", () => {
     render(<Button label="Імпортувати" disabledReason="Спершу оберіть рахунок" />);
     const button = screen.getByRole("button", { name: "Імпортувати" });
     fireEvent.mouseEnter(button);
@@ -175,7 +175,7 @@ describe("CMP-01@PoC Button", () => {
     expect(button.hasAttribute("aria-describedby")).toBe(false);
   });
 
-  it("DS-24@PoC v2 FR 4: `describedBy` is the button's description, next to a tooltip's id when there is one", () => {
+  it("DS-24@ui-base FR 4: `describedBy` is the button's description, next to a tooltip's id when there is one", () => {
     render(
       <>
         <p id="why">Введіть пошту</p>
@@ -190,7 +190,7 @@ describe("CMP-01@PoC Button", () => {
     expect(screen.getByRole("tooltip").textContent).toBe("Кава, Таксі");
   });
 
-  it("DS-24@PoC v2 FR 4: `onDisabledClick` runs on a press of a disabled button, not of a busy one, and the action does not", () => {
+  it("DS-24@ui-base FR 4: `onDisabledClick` runs on a press of a disabled button, not of a busy one, and the action does not", () => {
     const onClick = vi.fn();
     const onDisabledClick = vi.fn();
     const { rerender } = render(
@@ -206,7 +206,7 @@ describe("CMP-01@PoC Button", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it("DS-24@PoC v2 FR 4: `expanded` is `aria-expanded` on the button, absent when not given", () => {
+  it("DS-24@ui-base FR 4: `expanded` is `aria-expanded` on the button, absent when not given", () => {
     const { rerender } = render(<Button label="Додати" />);
     expect(screen.getByRole("button", { name: "Додати" }).hasAttribute("aria-expanded")).toBe(false);
     rerender(<Button label="Додати" expanded={false} />);
@@ -215,21 +215,28 @@ describe("CMP-01@PoC Button", () => {
     expect(screen.getByRole("button", { name: "Додати" }).getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("CMP-01@PoC AC7: `tonal` is a class on the native button", () => {
+  it('CMP-01@poc AC7 (current): `current="step"` is `aria-current="step"` on the button, absent when not given', () => {
+    const { rerender } = render(<Button label="Далі" />);
+    expect(screen.getByRole("button", { name: "Далі" }).hasAttribute("aria-current")).toBe(false);
+    rerender(<Button label="Далі" current="step" />);
+    expect(screen.getByRole("button", { name: "Далі" }).getAttribute("aria-current")).toBe("step");
+  });
+
+  it("CMP-01@poc AC7: `tonal` is a class on the native button", () => {
     render(<Button label="Нова транзакція" variant="tonal" icon="plus" />);
     expect(screen.getByRole("button", { name: "Нова транзакція" }).className).toBe(
       "ws-button ws-button-tonal ws-button-with-icon",
     );
   });
 
-  it("DS-24@PoC v2 FR 2, CMP-01@PoC «Клавіатура і екранний читач»: `ariaLabel` is the accessible name of a text button and starts with the visible label", () => {
+  it("DS-24@ui-base FR 2, CMP-01@poc «Клавіатура і екранний читач»: `ariaLabel` is the accessible name of a text button and starts with the visible label", () => {
     render(<Button label="Відхилити" ariaLabel="Відхилити платіж Netflix" />);
     const button = screen.getByRole("button", { name: "Відхилити платіж Netflix" });
     expect(button.textContent).toBe("Відхилити");
     expect(screen.queryByRole("button", { name: "Відхилити" })).toBeNull();
   });
 
-  it("DS-24@PoC v2 FR 2: `ref` is the button (or the link), so the focus can return to it", () => {
+  it("DS-24@ui-base FR 2: `ref` is the button (or the link), so the focus can return to it", () => {
     const ref = createRef<HTMLElement>();
     const { rerender } = render(<Button label="Видалити дані" ref={ref} />);
     expect(ref.current).toBe(screen.getByRole("button", { name: "Видалити дані" }));
@@ -239,14 +246,14 @@ describe("CMP-01@PoC Button", () => {
     expect(ref.current).toBe(screen.getByRole("link", { name: "Відкрити" }));
   });
 
-  it("DS-24@PoC v2 FR 2: `data-*` attributes go to the element", () => {
+  it("DS-24@ui-base FR 2: `data-*` attributes go to the element", () => {
     render(<Button label="Показати" data-case="a" data-toast="info" />);
     const button = screen.getByRole("button", { name: "Показати" });
     expect(button.getAttribute("data-case")).toBe("a");
     expect(button.getAttribute("data-toast")).toBe("info");
   });
 
-  it("DS-24@PoC v2 FR 2: a busy button (`loading`) is the inert-while-saving state — aria-busy, presses ignored, the label stays", () => {
+  it("DS-24@ui-base FR 2: a busy button (`loading`) is the inert-while-saving state — aria-busy, presses ignored, the label stays", () => {
     const onClick = vi.fn();
     render(<Button label="Зберегти" loading onClick={onClick} />);
     const button = screen.getByRole("button", { name: "Зберегти" });
@@ -255,12 +262,12 @@ describe("CMP-01@PoC Button", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it("CMP-01@PoC AC8: an `sm` button carries the sm class (32 px visible, 44 px hit area on the stylesheet)", () => {
+  it("CMP-01@poc AC8: an `sm` button carries the sm class (32 px visible, 44 px hit area on the stylesheet)", () => {
     render(<Button label="Зарахувати" size="sm" />);
     expect(screen.getByRole("button", { name: "Зарахувати" }).className).toBe("ws-button ws-button-sm");
   });
 
-  it("CMP-01@PoC AC9: an icon-only button announces its name, and the pointer and focus show a tooltip with the same text", () => {
+  it("CMP-01@poc AC9: an icon-only button announces its name, and the pointer and focus show a tooltip with the same text", () => {
     render(<Button label="Додати транзакцію" icon="plus" iconOnly variant="primary" />);
     const button = screen.getByRole("button", { name: "Додати транзакцію" });
     expect(button.textContent).toBe("");
@@ -276,7 +283,7 @@ describe("CMP-01@PoC Button", () => {
     fireEvent.mouseLeave(button);
   });
 
-  it("CMP-33@PoC AC2: a 16 px icon stands before the label, decorative; «+» and «✓» are drawn with the 1.5 px stroke", () => {
+  it("CMP-33@poc AC2: a 16 px icon stands before the label, decorative; «+» and «✓» are drawn with the 1.5 px stroke", () => {
     render(<Button label="Додати рахунок" icon="plus" variant="primary" />);
     const button = screen.getByRole("button", { name: "Додати рахунок" });
     const [slot, label] = [...button.children];
@@ -291,14 +298,14 @@ describe("CMP-01@PoC Button", () => {
     expect(ICON_STROKE_BUTTON).toBe(1.5);
   });
 
-  it("CMP-01@PoC «Клавіатура і екранний читач»: with `href` it is a link that looks like a button", () => {
+  it("CMP-01@poc «Клавіатура і екранний читач»: with `href` it is a link that looks like a button", () => {
     render(<Button label="Додати рахунок" href="#/money/accounts/new" variant="primary" />);
     const link = screen.getByRole("link", { name: "Додати рахунок" });
     expect(link.getAttribute("href")).toBe("#/money/accounts/new");
     expect(link.className).toBe("ws-button ws-button-primary");
   });
 
-  it("CMP-01@PoC: no text of its own — the label and the busy announcement follow the interface language", () => {
+  it("CMP-01@poc: no text of its own — the label and the busy announcement follow the interface language", () => {
     render(
       <I18nProvider initialLocale="en">
         <Button label="Save" loading />

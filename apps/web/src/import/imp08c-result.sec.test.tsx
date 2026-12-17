@@ -14,7 +14,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { armApply, takeApplyIntent } from "./applyIntent.ts";
 
 /**
- * IMP-08@PoC c) (wave 2, row 138) — the step «Результат» of the import wizard, S-174 (canvas PocMoneyImport3 and the «Тексти»
+ * IMP-08@poc c) (wave 2, row 138) — the step «Результат» of the import wizard, S-174 (canvas PocMoneyImport3 and the «Тексти»
  * board PocMoneyImport3Texts), on the import-sessions routes: `GET …/import/batches/{id}`, `POST …/apply` (IMP-01, IMP-05
  * FR 11, IMP-04 FR 7), `GET …/result` (#673), `POST …/rollback` (IMP-04 FR 8, #666). Synthetic batches and rows only.
  */
@@ -85,6 +85,7 @@ const SIDE = {
   accounts: { keep: [], remove: [] },
   categories: { keep: [], remove: [] },
   groups: { keep: [], remove: [] },
+  wallets: { keep: [], remove: [] },
 };
 function api(over: Handlers = {}, state = "needs-review") {
   return fakeApi({
@@ -135,7 +136,7 @@ beforeEach(() => {
   resetNavigationSession();
 });
 
-describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () => {
+describe("IMP-08@poc c) follow-ups of #677 (security probes, issue #678)", () => {
   it("P1 back/forward: leaving the step mid-apply and coming back joins the same request — one apply", async () => {
     let release: (r: Reply) => void = () => undefined;
     const gate = new Promise<Reply>((r) => (release = r));
@@ -223,7 +224,7 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
     expect(screen.queryByText("Створено")).toBeNull();
   });
 
-  it("P6 IMP-08@PoC c): a batch in parsed/needs-review reached by the address alone (no click) is not applied; the button applies it once", async () => {
+  it("P6 IMP-08@poc c): a batch in parsed/needs-review reached by the address alone (no click) is not applied; the button applies it once", async () => {
     takeApplyIntent(BATCH);
     const { client, calls } = api();
     renderAt(at, client, { strict: true });
@@ -234,7 +235,7 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
-  it("P7 IMP-08@PoC c): a batch applied but reported applying:true gets the idempotent apply again, then its result", async () => {
+  it("P7 IMP-08@poc c): a batch applied but reported applying:true gets the idempotent apply again, then its result", async () => {
     const { client, calls } = api(
       {
         [`GET /v1/import/batches/${BATCH}`]: () => ({
@@ -249,7 +250,7 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
-  it("P8 IMP-08@PoC c): «Спробувати ще раз» after a failed apply applies again (a new click), once", async () => {
+  it("P8 IMP-08@poc c): «Спробувати ще раз» after a failed apply applies again (a new click), once", async () => {
     let n = 0;
     let release: (r: Reply) => void = () => undefined;
     const gate = new Promise<Reply>((r) => (release = r));
@@ -265,7 +266,7 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
     expect(posts(calls, "/apply")).toHaveLength(2);
   });
 
-  it("P9 IMP-04@PoC FR 8: the kept changed transactions are listed after the rollback, each a link to its transaction", async () => {
+  it("P9 IMP-04@poc FR 8: the kept changed transactions are listed after the rollback, each a link to its transaction", async () => {
     const K = "00000000-0000-4000-8000-0000000000c1";
     let rolled = false;
     const { client } = api({
@@ -298,7 +299,7 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
     expect(link.getAttribute("href")).toContain(K);
   });
 
-  it("IMP-08@PoC c): Q1 an intent armed while an apply is in flight (second click on the review link) is not left armed for a later visit by address", async () => {
+  it("IMP-08@poc c): Q1 an intent armed while an apply is in flight (second click on the review link) is not left armed for a later visit by address", async () => {
     takeApplyIntent(BATCH);
     armApply(BATCH);
     let release: (r: Reply) => void = () => undefined;
@@ -320,7 +321,7 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
     await screen.findByRole("heading", { name: /Застосувати партію\?|Імпорт завершено/ });
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
-  it("IMP-08@PoC c): Q3 «Спробувати ще раз» after a failed read of the batch only reads: a reviewed batch then asks «Застосувати партію?», no apply", async () => {
+  it("IMP-08@poc c): Q3 «Спробувати ще раз» after a failed read of the batch only reads: a reviewed batch then asks «Застосувати партію?», no apply", async () => {
     takeApplyIntent(BATCH);
     let n = 0;
     const { client, calls } = api({
@@ -333,7 +334,7 @@ describe("IMP-08@PoC c) follow-ups of #677 (security probes, issue #678)", () =>
     expect(posts(calls, "/apply")).toHaveLength(0);
   });
 
-  it("IMP-08@PoC c): Q4 a double click on «Застосувати» of the step sends one apply", async () => {
+  it("IMP-08@poc c): Q4 a double click on «Застосувати» of the step sends one apply", async () => {
     takeApplyIntent(BATCH);
     let release: (r: Reply) => void = () => undefined;
     const gate = new Promise<Reply>((r) => (release = r));

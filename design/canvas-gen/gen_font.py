@@ -48,7 +48,7 @@ helmet += "<style>.fA .app,.fA{font-family:'Inter',system-ui,sans-serif !importa
 
 page = f'''<div class="app" style="background:#F4F4F2;padding:40px;color:{INK}">
 <div class="qhead" style="max-width:2560px;margin-bottom:28px">
-<div style="font-size:12px;letter-spacing:.12em;color:{MUT};font-weight:500">ПИТАННЯ Q-075 · ШРИФТ ІНТЕРФЕЙСУ</div>
+<div style="font-size:12px;letter-spacing:.12em;color:{MUT};font-weight:500">ПИТАННЯ Q-093 · ШРИФТ ІНТЕРФЕЙСУ</div>
 <div style="font-size:40px;font-weight:600;letter-spacing:-.025em;margin-top:8px">Inter чи Onest</div>
 <div style="font-size:16px;color:{MUT};margin-top:10px;max-width:1500px;line-height:1.5">Той самий екран «Бюджет» і ті самі зразки, змінено лише шрифт. Ліворуч — як у коді й DS-04 зараз: текст Inter, заголовки й суми Inter Tight. Праворуч — як намальовано дошки v2: усе Onest. Рекомендація — <b style="color:{INK}">А</b>: метрики тексту не змінюються, реліз дешевший (C1 ≈ 3 SP проти ≈ 5), ризику переповнення в таблицях немає.</div></div>
 <div style="display:flex;gap:40px;align-items:flex-start">

@@ -65,6 +65,7 @@ export {
   type ListedGroup,
   type MergePort,
   type MergeRecord,
+  type RepointedRule,
   type MergeTx,
 } from "./rule-merge.ts";
 export {
@@ -102,6 +103,7 @@ export {
   failIfStalled,
   runStalled,
   forgetGoneBatches,
+  merchantsOfRows,
   startDerivation,
   withTransferCategory,
   type DerivationDeps,
@@ -121,6 +123,12 @@ export {
   withSpaceLearningSet,
   type SpaceHistoryPorts,
 } from "./space-history.ts";
+export {
+  undoAcceptance,
+  type AcceptanceRow,
+  type AcceptancesTx,
+  type AcceptanceUndoResult,
+} from "./acceptance-undo.ts";
 export {
   acceptancePlan,
   acceptedRules,
@@ -156,3 +164,13 @@ export {
   type ReviewRuleTx,
   type UndoReviewRuleResult,
 } from "./review-rule.ts";
+export {
+  answerUnsureQuestion,
+  createLearningMemo,
+  unsureQuestion,
+  type AnswerResult,
+  type LearningMemo,
+  type ReviewQueueState,
+  type UnsureQuestion,
+  type UnsureQuestionPorts,
+} from "./unsure-question.ts";

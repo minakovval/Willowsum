@@ -13,9 +13,9 @@ import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createAccountsServices } from "../src/modules/accounts/index.ts";
 
 /**
- * FIN-01@PoC FR 20 (owner decision 2026-11-16, item 2а: the field in PoC) through the real API on a real PostgreSQL:
+ * FIN-01@poc FR 20 (owner decision 2026-11-16, item 2а: the field in PoC) through the real API on a real PostgreSQL:
  * the «Обране» star of an account — `PATCH /v1/accounts/{id}/display` sets and clears it, the account and the list
- * carry `favourite`, each change has an audit entry, a closed account keeps it as a display flag (FIN-12@PoC FR 8).
+ * carry `favourite`, each change has an audit entry, a closed account keeps it as a display flag (FIN-12@poc FR 8).
  * Every name and amount is synthetic; the clock is the test's.
  */
 const WEB = "http://localhost:5173";
@@ -116,8 +116,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-01@PoC FR 20: «Обране» on an account", () => {
-  it("FIN-01@PoC FR 20: a new account is not in «Обране»; the star sets it and clears it, the account and the list show it, each change has an audit entry", async () => {
+describe("FIN-01@poc FR 20: «Обране» on an account", () => {
+  it("FIN-01@poc FR 20: a new account is not in «Обране»; the star sets it and clears it, the account and the list show it, each change has an audit entry", async () => {
     const space = await newSpace();
     const id = await createAccount(space, "Щоденний");
     const other = await createAccount(space, "Скарбничка");
@@ -147,7 +147,7 @@ describe("FIN-01@PoC FR 20: «Обране» on an account", () => {
     expect(await favouriteChanges(space, other)).toEqual([]);
   });
 
-  it("FIN-01@PoC FR 20: the same value again changes nothing — 200 and no audit entry", async () => {
+  it("FIN-01@poc FR 20: the same value again changes nothing — 200 and no audit entry", async () => {
     const space = await newSpace();
     const id = await createAccount(space, "Готівка вдома");
     expect((await display(space, id, { favourite: false })).statusCode).toBe(200);
@@ -158,7 +158,7 @@ describe("FIN-01@PoC FR 20: «Обране» on an account", () => {
     expect(await favouriteChanges(space, id)).toHaveLength(1);
   });
 
-  it("FIN-01@PoC FR 20: two simultaneous stars on one account — both answer «in Обране», one change and one audit entry", async () => {
+  it("FIN-01@poc FR 20: two simultaneous stars on one account — both answer «in Обране», one change and one audit entry", async () => {
     const space = await newSpace();
     const id = await createAccount(space, "Щоденний");
     const both = await Promise.all([
@@ -174,7 +174,7 @@ describe("FIN-01@PoC FR 20: «Обране» on an account", () => {
     ]);
   });
 
-  it("FIN-01@PoC FR 20: a closed account keeps its star and can change it — a display flag (FIN-12 FR 8); its other fields stay read-only", async () => {
+  it("FIN-01@poc FR 20: a closed account keeps its star and can change it — a display flag (FIN-12 FR 8); its other fields stay read-only", async () => {
     const space = await newSpace();
     const id = await createAccount(space, "Старий", "0.00");
     expect((await display(space, id, { favourite: true })).statusCode).toBe(200);
@@ -189,7 +189,7 @@ describe("FIN-01@PoC FR 20: «Обране» on an account", () => {
     expect(rename.statusCode).toBe(409);
   });
 
-  it("FIN-01@PoC FR 20: the body is only «favourite» as a boolean — anything else is 400 and nothing changes", async () => {
+  it("FIN-01@poc FR 20: the body is only «favourite» as a boolean — anything else is 400 and nothing changes", async () => {
     const space = await newSpace();
     const id = await createAccount(space, "Щоденний");
     for (const body of [{}, { favourite: "true" }, { favourite: null }, { favourite: true, name: "Інший" }]) {
@@ -201,7 +201,7 @@ describe("FIN-01@PoC FR 20: «Обране» on an account", () => {
     expect(await favouriteChanges(space, id)).toEqual([]);
   });
 
-  it("FIN-01@PoC FR 20: a viewer and a scoped member cannot star; another space's account is «not found» and tells nothing", async () => {
+  it("FIN-01@poc FR 20: a viewer and a scoped member cannot star; another space's account is «not found» and tells nothing", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const id = await createAccount(space, "Щоденний", "4417.00");
@@ -224,7 +224,7 @@ describe("FIN-01@PoC FR 20: «Обране» on an account", () => {
     expect(await favouriteChanges(space, id)).toEqual([]);
   });
 
-  it("FIN-01@PoC FR 20: old code + new schema — an account row written without the column is not in «Обране»", async () => {
+  it("FIN-01@poc FR 20: old code + new schema — an account row written without the column is not in «Обране»", async () => {
     const space = await newSpace();
     const id = await createAccount(space, "Щоденний");
     const { rows } = await db.owner.query(

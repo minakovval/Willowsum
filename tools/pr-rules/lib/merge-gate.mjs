@@ -3,7 +3,7 @@
 // no write access, as one GitHub check (`merge-gate`), so that a manual «Merge» click on an unready PR is red.
 // Reuses merge-ready's functions; CI of the other checks, mergeable_state and sync are NOT part of it (the gate
 // would wait on itself; the lead's merge-ready and automerge still run them). REST only, read-only token.
-import { latestVerdict, modelLine, ownerDecisionLine, prContext, roundsLine, sensitiveCategories, sizeCheck, verdictLine } from './merge-ready.mjs';
+import { latestVerdict, modelLine, ownerDecisionLine, prContext, roundsCheck, sensitiveCategories, sizeCheck, verdictLine } from './merge-ready.mjs';
 
 const short = (s) => (s ?? '').slice(0, 7);
 
@@ -37,7 +37,7 @@ export async function evaluateGate(n, { gh, eventHead } = {}) {
   add(size.ok, size.text);
   const model = modelLine(reviews, sensitiveCategories(labels, prFileObjs), pr.created_at);
   if (model) add(model.ok, model.text);
-  const rounds = roundsLine(reviews);
+  const rounds = await roundsCheck(gh, n, pr, labels, owner, reviews);
   add(rounds.ok, rounds.text);
   return { state: lines.every((l) => l.ok) ? 'ready' : 'notready', lines, head };
 }

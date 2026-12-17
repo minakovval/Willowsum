@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * ARC-03@PoC FR 7 (#1099, #1100): module categories calls `entries` and `release` under its own row lock. The budget
+ * ARC-03@poc FR 7 (#1099, #1100): module categories calls `entries` and `release` under its own row lock. The budget
  * reads `today(space)` (module household's database) once, before its own transaction opens — never inside the locked
  * call's transaction. Space in Pacific/Auckland: the first read is 2026-11-15, a second would be 2026-11-16.
  */
@@ -50,20 +50,20 @@ beforeEach(() => {
   reads.length = 0;
 });
 
-describe("ARC-03@PoC FR 7 (#1100): the budget's category usage reads today before its transaction", () => {
-  it("ARC-03@PoC FR 7 (#1099, #1100): entries reads today once, before the transaction, and the use case sees the same date twice", async () => {
+describe("ARC-03@poc FR 7 (#1100): the budget's category usage reads today before its transaction", () => {
+  it("ARC-03@poc FR 7 (#1099, #1100): entries reads today once, before the transaction, and the use case sees the same date twice", async () => {
     const usage = budgetCategoryUsage(db, services);
     await usage.limits!.entries("hh-1", "cat-1");
     expect(order).toEqual(["today read", "transaction begins", "entries uses 2026-11-15 and 2026-11-15"]);
   });
 
-  it("ARC-03@PoC FR 7 (#1099, #1100): release reads today once, before the transaction, and the use case sees the same date twice", async () => {
+  it("ARC-03@poc FR 7 (#1099, #1100): release reads today once, before the transaction, and the use case sees the same date twice", async () => {
     const usage = budgetCategoryUsage(db, services);
     await usage.limits!.release({ householdId: "hh-1" } as never, "cat-1");
     expect(order).toEqual(["today read", "transaction begins", "release uses 2026-11-15 and 2026-11-15"]);
   });
 
-  it("ARC-03@PoC FR 7 (#1100): a failed read of today fails the call before any transaction opens", async () => {
+  it("ARC-03@poc FR 7 (#1100): a failed read of today fails the call before any transaction opens", async () => {
     const failing = {
       ...(services as object),
       deps: {

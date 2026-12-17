@@ -13,7 +13,7 @@ const A = "0f0a5c3f-2b10-4c1e-9a77-8a6f4f6e2001";
 const B = "0f0a5c3f-2b10-4c1e-9a77-8a6f4f6e2002";
 
 describe("BUD-01@main-flows FR 2: the source «з файлу» (G6)", () => {
-  it("BUD-01@main-flows FR 2: the priority is «вручну» > «з файлу» > «за правилом» > «як раніше» > «з банку» > «за словником» > «немає»", () => {
+  it("BUD-01@main-flows FR 1, FR 2: the priority is «вручну» > «з файлу» > «за правилом» > «як раніше» > «з банку» > «за словником» > «немає»", () => {
     expect(CATEGORY_SOURCES).toEqual(["manual", "file", "rule", "merchant", "bank", "dictionary", "none"]);
     expect(rankOf("file")).toBe(rankOf("manual") + 1);
   });

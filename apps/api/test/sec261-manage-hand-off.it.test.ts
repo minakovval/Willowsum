@@ -23,7 +23,7 @@ import {
 } from "../src/modules/accounts/index.ts";
 
 /**
- * ARC-04@PoC FR 2–4 (issue #252 item 3; ADR-0015): managing an account — closing with its balance transferred or
+ * ARC-04@poc FR 2–4 (issue #252 item 3; ADR-0015): managing an account — closing with its balance transferred or
  * written off, «Відкрити знову», «Оновити залишок», deleting its adjustment, a statement's recount — and the audit
  * entries of «Основне» and «Реквізити» write the accounts row and the hand-off job in one accounts transaction; the
  * journal and the audit log follow only after it commits, right away and — if that fails — from the worker, each step

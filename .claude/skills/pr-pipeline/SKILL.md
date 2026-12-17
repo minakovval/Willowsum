@@ -45,8 +45,8 @@ proposals: [lead communication](references/lead-communication.md).
    «Requirements traceability» run on `main`). Keep each PR to one review round: split backend and UI (a UI row
    whose server part is merged may run in parallel, §3); split large scope moves and migrations into parts, one
    agent per part; split a code PR by the size rule of AGENTS.md step 5 (`plan-wave` plans no row above 600), taking the dependent
-   part right after the first. The lead puts the label `size-exception` on only after the owner's chat answer, and the PR body then has a line
-   `Рішення власника (YYYY-MM-DD): … size-exception …` with the lead's question and the owner's verbatim answer.
+   part right after the first. The lead puts `size-exception` on only after the owner's chat answer, and the PR body then has a line
+   `Рішення власника (YYYY-MM-DD): … size-exception …` with the owner's verbatim answer.
    Priority: import, planning and recognition-rule rows first; other rows only if the whole PR
    can run on Sonnet (rows needing an Opus security review wait).
 2. **Implementer**: a new agent of type `pr-author` with `implement-requirement`, in its own worktree on its own
@@ -109,7 +109,8 @@ proposals: [lead communication](references/lead-communication.md).
    Order, `behind_by`, syncs, confirmations and the CI wait command:
    [merge checklist](references/merge-checklist.md) (read before every merge).
 7. **After merge**: the branch is deleted; reset the worktree to the new `main`
-   (`git fetch origin main && git reset --hard origin/main`) or remove it; drop its test databases.
+   (`git fetch origin main && git reset --hard origin/main`) or remove it; drop its test databases. The plan row's «злито (#N)»
+   is set by `plan-status-sync` (PR «plan-status: sync»), from the PR's «Рядок плану» line: do not type it.
    **Worktree cleanup** (owner decision 2026-12-10): after each merge run `node tools/worktree-clean/index.mjs --remove
    --archive-dir <scratchpad>/worktree-archive` (default without flags: report; no force option exists). It removes
    worktrees whose HEAD commit belongs only to merged or closed PRs and skips the main checkout and open PRs; a dirty

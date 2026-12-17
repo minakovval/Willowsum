@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { cssDeclarations } from "@willowsum/ui/tokens";
 
 /**
- * GRID-00@PoC FR 12: every page is built from one of the templates on the 12 columns of Expanded. jsdom has no layout,
+ * GRID-00@poc FR 12: every page is built from one of the templates on the 12 columns of Expanded. jsdom has no layout,
  * so the shipped stylesheets are read: the span of each region at 1024 px and wider is what the template says.
  */
 const css = (file: string) =>
@@ -20,28 +20,28 @@ function span(file: string, selector: string): string | undefined {
   )?.value;
 }
 
-describe("GRID-00@PoC FR 12: page templates", () => {
-  it("GRID-00@PoC FR 12: Dashboard — 8 + 4 columns (the money block and the sources block of «Рахунки»)", () => {
+describe("GRID-00@poc FR 12: page templates", () => {
+  it("GRID-00@poc FR 12: Dashboard — 8 + 4 columns (the money block and the sources block of «Рахунки»)", () => {
     expect(span("./accounts/accounts.css", ".accounts-grid > .accounts-money")).toBe("span 8");
     expect(span("./accounts/accounts.css", ".accounts-grid > .accounts-sources")).toBe("span 4");
   });
 
-  it("GRID-00@PoC FR 12: entity detail — 8 + 4 columns (the balance and the transactions beside the information and the side)", () => {
+  it("GRID-00@poc FR 12: entity detail — 8 + 4 columns (the balance and the transactions beside the information and the side)", () => {
     expect(span("./accounts/account-card.css", ".acard-grid > .acard-balance")).toBe("span 8");
     expect(span("./accounts/account-card.css", ".acard-grid > .acard-tx")).toBe("span 8");
     expect(span("./accounts/account-card.css", ".acard-grid > .acard-info")).toBe("span 4");
     expect(span("./accounts/account-card.css", ".acard-grid > .acard-side")).toBe("span 4");
   });
 
-  it("GRID-00@PoC FR 12: master-detail — the list 4 + the detail 8 («Цілі»); the queue «До розбору» is not master-detail", () => {
+  it("GRID-00@poc FR 12: master-detail — the list 4 + the detail 8 («Цілі»); the queue «До розбору» is not master-detail", () => {
     expect(span("./planning/planning.css", ".plan-grid > .plan-span-4")).toBe("span 4");
     expect(span("./planning/planning.css", ".plan-grid > .plan-span-8")).toBe("span 8");
-    // The queue is a table of groups, full width, a group opens under its row (BUD-12@PoC FR 14): no 4 + 8 split.
+    // The queue is a table of groups, full width, a group opens under its row (BUD-12@poc FR 14): no 4 + 8 split.
     expect(span("./transactions/transactions.css", ".review-group-list")).toBeUndefined();
     expect(span("./transactions/transactions.css", ".review-group-panel")).toBeUndefined();
   });
 
-  it("GRID-00@PoC FR 12: table or list — all 12 columns; a full-width region of a page grid spans the whole row", () => {
+  it("GRID-00@poc FR 12: table or list — all 12 columns; a full-width region of a page grid spans the whole row", () => {
     expect(span("./planning/planning.css", ".plan-grid > .plan-span-12")).toBe("1 / -1");
     expect(
       css("./accounts/accounts.css").find(
@@ -50,7 +50,7 @@ describe("GRID-00@PoC FR 12: page templates", () => {
     ).toBe("1 / -1");
   });
 
-  it("GRID-00@PoC FR 12: form or settings — navigation 3 columns + form 9 columns, the form up to 820 px wide", () => {
+  it("GRID-00@poc FR 12: form or settings — navigation 3 columns + form 9 columns, the form up to 820 px wide", () => {
     expect(span("./settings/settings.css", ".settings-nav")).toBe("span 3");
     expect(span("./settings/settings.css", ".settings-form")).toBe("span 9");
     const form = css("./settings/settings.css").find(
@@ -59,7 +59,7 @@ describe("GRID-00@PoC FR 12: page templates", () => {
     expect(form?.value).toBe("820px");
   });
 
-  it("GRID-00@PoC FR 12: narrow card — 6 columns in the middle, 3 empty on each side", () => {
+  it("GRID-00@poc FR 12: narrow card — 6 columns in the middle, 3 empty on each side", () => {
     expect(span("./app.css", ".auth-column")).toBe("4 / span 6");
   });
 });

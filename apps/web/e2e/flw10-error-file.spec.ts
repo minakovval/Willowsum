@@ -4,13 +4,13 @@ import { answerQuestions, passAccounts, questionsLoaded } from "./acc-poc-suppor
 import { csv } from "../../api/src/modules/file-storage/synthetic-files.ts";
 
 /**
- * FLW-10@PoC AC2 in a real browser: a statement with rows that cannot be read shows them at the review step without
+ * FLW-10@poc AC2 in a real browser: a statement with rows that cannot be read shows them at the review step without
  * an error file; after «Застосувати» the step «Результат» offers «Завантажити файл помилок». A 60+ character file name
  * and a long description, at 1280 px (the screenshot of the PR). The real API, worker role and PostgreSQL; synthetic.
  */
 const FILE = "vypyska-za-zhovten-2026-synthetychnyi-potochnyi-rakhunok-dovga-nazva-fajlu-bez-probiliv.csv";
 
-test("FLW-10@PoC AC2: rows with errors are shown at the review step and the error file is offered only after «Застосувати»", async ({
+test("FLW-10@poc AC2: rows with errors are shown at the review step and the error file is offered only after «Застосувати»", async ({
   browser,
 }) => {
   test.setTimeout(90_000);

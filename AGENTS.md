@@ -96,19 +96,18 @@ errors) lives only in `packages/domain-kernel`.
    permissions, encryption, money, schema, pipeline, infrastructure) also `security-review`. Every review
    names the full head SHA it reviewed and ends with a line of its own: `Verdict: Ready` or
    `Verdict: Changes requested`, and `Security verdict: Ready` or `Security verdict: Changes requested` (the
-   daily check, ADR-0008, reads exactly these lines). Which reviews a PR gets depends on its
-   tier — Фундамент, Функціональність, Локальні інструменти, Документи:
+   daily check, ADR-0008, reads exactly these lines). Which reviews a PR gets depends on its tier
+   (Фундамент, Функціональність, Локальні інструменти, Документи):
    [merge rules](.claude/references/merge-rules.md), «Review tiers». Review rounds:
    - Exception to «review in a different session»: the reviewer patches (`review-pr` §7).
-   - Only a security bypass, data loss or leak, or a violation of the claimed requirement (FR/AC or shared
-     rule) blocks. A follow-up (the lead opens the issue) is recorded only for money, data or security, or a broken
+   - Only a security bypass, data loss or leak, or a violation of the claimed requirement (FR/AC or shared rule) blocks. A follow-up (the lead opens the issue) is recorded only for money, data, security or a broken
      requirement item ([`bug`, `tech-debt`](docs/process/defects-and-debt.md)); a smaller item is fixed in the same fix round or not recorded. Non-blocking items never start a
      round or a commit before the merge by themselves, except the reviewer patches above (merge
      rules, «Merge on Ready, follow up separately»).
    - A re-review checks only the fixes and its own previous findings (who does it: `pr-pipeline` step 5). At
      most two rounds; after that the reviewer supplies a ready fix with a test and confirms it with a verdict on
      the final head. After a third «Changes requested» round the PR is closed and the work is redone in smaller
-     parts (no exception; owner, 2026-12-03).
+     parts (no exception; owner, 2026-12-03; one-time: `gate-exception`, below).
    - Mutation testing only for critical modules: data isolation, money, authentication, encryption (tier
      Фундамент). On a `sensitive` PR only the `security-review` session does it.
    - A recurring finding becomes a CI check or a test. Before pushing, run the local check for
@@ -119,7 +118,8 @@ errors) lives only in `packages/domain-kernel`.
    - Keep PRs small: split a large part (backend and UI) so each PR fits one review round. A PR that touches more than one
      module **and** has more than 800 changed lines (added plus deleted), not counting tests and the generated contract,
      needs the label `size-exception` from the owner's own account, or from the lead via the Claude app with a PR-body line
-     `Рішення власника (YYYY-MM-DD): … size-exception …` quoting the owner's verbatim chat answer (2026-12-12); otherwise split it (`merge-ready.mjs` checks it).
+     `Рішення власника (YYYY-MM-DD): … size-exception …` quoting the owner's verbatim answer (2026-12-12); else split it. One-time owner
+     exception: label `gate-exception`, same rule (2026-12-17), only for a truncated files list and the third round.
 6. All CI checks green (jobs `requirements`, `changes`, `web`, `traceability`, `secrets`, `security`, `local-env`, `api`, `infra`, `e2e`;
    a job its path filter skips counts as passed; e2e runs in a PR only when it changes the specs, their harness or the pipeline, else in the hourly run on
    main (a PR that changes a screen also updates the e2e specs it touches: implement-requirement §4), when app code changed — [CI minutes](.claude/references/ci-minutes.md), read when you change a workflow). Never skip, disable or weaken a test to get green.

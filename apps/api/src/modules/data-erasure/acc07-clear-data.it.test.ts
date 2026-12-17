@@ -35,7 +35,7 @@ import {
 import { CLEAR_DATA_WORD } from "./domain/index.ts";
 
 /**
- * NFR-12 / ACC-07@PoC v2 «Очистити всі дані» (server part) on a real PostgreSQL through the real API: confirmation word,
+ * NFR-12 / ACC-07@accounts «Очистити всі дані» (server part) on a real PostgreSQL through the real API: confirmation word,
  * step-up, Owner only, background run, fresh space, the erasure log. IDs follow the requirement PR #1279.
  * The clock is the test's own (`t`).
  */
@@ -211,7 +211,7 @@ beforeEach(() => {
   flagOn = true;
 });
 
-describe("ACC-07@PoC v2 AC2: a wrong word is refused before anything is spent or deleted", () => {
+describe("ACC-07@accounts AC2: a wrong word is refused before anything is spent or deleted", () => {
   it.each(["видалити", "ВИДАЛИТИ ", "DELETE", ""])(
     "the word «%s» → 400 and the step-up is still usable",
     async (word) => {
@@ -225,7 +225,7 @@ describe("ACC-07@PoC v2 AC2: a wrong word is refused before anything is spent or
   );
 });
 
-describe("ACC-07@PoC v2 AC3: no fresh step-up → 403 STEP_UP_REQUIRED and nothing is deleted", () => {
+describe("ACC-07@accounts AC3: no fresh step-up → 403 STEP_UP_REQUIRED and nothing is deleted", () => {
   it("a missing, expired (> 5 min), used or other-action confirmation", async () => {
     const p = await person("ac3");
     expect(
@@ -268,7 +268,7 @@ describe("ACC-07@PoC v2 AC3: no fresh step-up → 403 STEP_UP_REQUIRED and nothi
   });
 });
 
-describe("ACC-07@PoC v2 AC4, AC5, FR 2, FR 3, FR 7: the run clears the space, the account stays, a fresh space appears", () => {
+describe("ACC-07@accounts AC4, AC5, FR 2, FR 3, FR 7: the run clears the space, the account stays, a fresh space appears", () => {
   it("the request answers «running», the status follows it; after the run the old space is gone and a new one (new key, EUR, same time zone) is there", async () => {
     const p = await person("ac4", "Europe/Lisbon");
     expect(((await send("GET", "/v1/space/clear-data", p.cookie)).json() as { state: string }).state).toBe(
@@ -306,7 +306,7 @@ describe("ACC-07@PoC v2 AC4, AC5, FR 2, FR 3, FR 7: the run clears the space, th
   });
 });
 
-describe("ACC-07@PoC v2 AC9: a second confirmation while one runs makes no second request", () => {
+describe("ACC-07@accounts AC9: a second confirmation while one runs makes no second request", () => {
   it("the same request is returned and one job is queued", async () => {
     const p = await person("ac9");
     const a = await clear(p.cookie);
@@ -320,7 +320,7 @@ describe("ACC-07@PoC v2 AC9: a second confirmation while one runs makes no secon
   });
 });
 
-describe("ACC-07@PoC v2 AC10: while the space is being cleared the server refuses changes to its data", () => {
+describe("ACC-07@accounts AC10: while the space is being cleared the server refuses changes to its data", () => {
   it("a write answers 409 SPACE_CLEARING and changes nothing; reads still work; after the run the fresh space takes writes", async () => {
     const p = await person("ac10");
     await clear(p.cookie);
@@ -334,7 +334,7 @@ describe("ACC-07@PoC v2 AC10: while the space is being cleared the server refuse
   });
 });
 
-describe("ACC-07@PoC v2 AC7: a failed run is repeated whole and the space is not left half cleared", () => {
+describe("ACC-07@accounts AC7: a failed run is repeated whole and the space is not left half cleared", () => {
   it("a run that stops after the erasure and before the fresh space repeats to one fresh space", async () => {
     const p = await person("ac7");
     const res = await clear(p.cookie);
@@ -400,7 +400,7 @@ describe("ACC-07@PoC v2 AC7: a failed run is repeated whole and the space is not
   });
 });
 
-describe("ACC-07@PoC v2 AC8, FR 8: the log records who, when and which space, with reason «user-request», no content", () => {
+describe("ACC-07@accounts AC8, FR 8: the log records who, when and which space, with reason «user-request», no content", () => {
   it("the request and completion records carry scope «space» and no data", async () => {
     const p = await person("ac8");
     const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
@@ -432,7 +432,7 @@ describe("ACC-07@PoC v2 AC8, FR 8: the log records who, when and which space, wi
   });
 });
 
-describe("ACC-07@PoC v2 FR 3, scope: a re-application after a restore never touches the new space or the account", () => {
+describe("ACC-07@accounts FR 3, scope: a re-application after a restore never touches the new space or the account", () => {
   it("reapply of a record of scope «space» leaves the fresh space and the account", async () => {
     const p = await person("reapply");
     const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
@@ -455,7 +455,7 @@ describe("ACC-07@PoC v2 FR 3, scope: a re-application after a restore never touc
   });
 });
 
-describe("ACC-07@PoC v2 AC11, AC12, FR 3, FR 4, rights: only the Owner of the own space; shared spaces refused; others untouched", () => {
+describe("ACC-07@accounts AC11, AC12, FR 3, FR 4, rights: only the Owner of the own space; shared spaces refused; others untouched", () => {
   it("a member who is not Owner → 403 FORBIDDEN and the confirmation is not spent", async () => {
     const owner = await person("rights-owner");
     const member = await person("rights-member");
@@ -471,7 +471,7 @@ describe("ACC-07@PoC v2 AC11, AC12, FR 3, FR 4, rights: only the Owner of the ow
     expect(await rowCount(db, owner.householdId)).toBeGreaterThan(0);
   });
 
-  it("ACC-07@PoC v2 AC11, FR 4 SPACE_SHARED: another member exists → 409 SPACE_SHARED, nothing is deleted or recorded", async () => {
+  it("ACC-07@accounts AC11, FR 4 SPACE_SHARED: another member exists → 409 SPACE_SHARED, nothing is deleted or recorded", async () => {
     const owner = await person("shared-owner");
     const other = await person("shared-other");
     await db.owner.query(
@@ -490,7 +490,7 @@ describe("ACC-07@PoC v2 AC11, AC12, FR 3, FR 4, rights: only the Owner of the ow
     expect((await clear(owner.cookie, { stepUpToken: token })).statusCode).toBe(200);
   });
 
-  it("ACC-07@PoC v2 AC12: another person's space is untouched by a run of mine", async () => {
+  it("ACC-07@accounts AC12: another person's space is untouched by a run of mine", async () => {
     const mine = await person("iso-mine");
     const theirs = await person("iso-theirs");
     const before = await rowCount(db, theirs.householdId);
@@ -501,7 +501,7 @@ describe("ACC-07@PoC v2 AC11, AC12, FR 3, FR 4, rights: only the Owner of the ow
   });
 });
 
-describe("ACC-07@PoC v2: the flag", () => {
+describe("ACC-07@accounts: the flag", () => {
   it("off → 404 and nothing is spent", async () => {
     const p = await person("flag");
     flagOn = false;
@@ -509,7 +509,7 @@ describe("ACC-07@PoC v2: the flag", () => {
   });
 });
 
-describe("ACC-07@PoC v2 FR 7, AC7 (UI part): a dead run is «failed» and «Повторити» puts it back", () => {
+describe("ACC-07@accounts FR 7, AC7 (UI part): a dead run is «failed» and «Повторити» puts it back", () => {
   const stateOf = async (cookie: string) =>
     (await send("GET", "/v1/space/clear-data", cookie)).json() as {
       state: string;
@@ -588,7 +588,7 @@ describe("ACC-07@PoC v2 FR 7, AC7 (UI part): a dead run is «failed» and «По
   });
 });
 
-describe("ACC-07@PoC v2 FR 7, AC7, AC11, rights (security review #1311): the retry keeps every guard of the start", () => {
+describe("ACC-07@accounts FR 7, AC7, AC11, rights (security review #1311): the retry keeps every guard of the start", () => {
   const kill = (householdId: string) =>
     db.owner.query(
       `UPDATE data_erasure.jobs SET state = 'dead', attempts = 8, finished_at = $2 WHERE household_id = $1`,
@@ -773,8 +773,8 @@ async function lookups(householdId: string, accountId: string) {
   return { sameFiles: Number(rows[0]!.n), candidates };
 }
 
-describe("ACC-07@PoC v2 AC6, FR 6: after the clear the same statement is imported as the first one, with no duplicates", () => {
-  it("ACC-07@PoC v2 AC6: the duplicate keys (file SHA-256, imported rows, write records), import sessions and stored files are gone; the same rows plan as new", async () => {
+describe("ACC-07@accounts AC6, FR 6: after the clear the same statement is imported as the first one, with no duplicates", () => {
+  it("ACC-07@accounts AC6: the duplicate keys (file SHA-256, imported rows, write records), import sessions and stored files are gone; the same rows plan as new", async () => {
     const p = await person("ac6");
     const seeded = await importOnce(p);
     const before = await lookups(p.householdId, seeded.account);
@@ -823,7 +823,7 @@ describe("ACC-07@PoC v2 AC6, FR 6: after the clear the same statement is importe
       expect(rows[table] ?? "0:").toMatch(/^0:/);
   });
 
-  it("ACC-07@PoC v2 AC6, rights: the run touches no other space's file keys, imported rows or objects", async () => {
+  it("ACC-07@accounts AC6, rights: the run touches no other space's file keys, imported rows or objects", async () => {
     const mine = await person("ac6-mine");
     const theirs = await person("ac6-theirs");
     const mineSeed = await importOnce(mine);
@@ -838,8 +838,8 @@ describe("ACC-07@PoC v2 AC6, FR 6: after the clear the same statement is importe
   });
 });
 
-describe("ACC-07@PoC v2 EC1: there is no recovery period and no way back", () => {
-  it("ACC-07@PoC v2 EC1: one run at the moment of the request removes the data (no 30-day wait) and the app offers no restore", async () => {
+describe("ACC-07@accounts EC1: there is no recovery period and no way back", () => {
+  it("ACC-07@accounts EC1: one run at the moment of the request removes the data (no 30-day wait) and the app offers no restore", async () => {
     const p = await person("ec1");
     const seeded = await importOnce(p);
     const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
@@ -857,8 +857,8 @@ describe("ACC-07@PoC v2 EC1: there is no recovery period and no way back", () =>
   });
 });
 
-describe("ACC-07@PoC v2 EC2: a run is not complete until every part is erased; the repeat finishes it", () => {
-  it("ACC-07@PoC v2 EC2: a stored file that cannot be deleted keeps the run «running» and the key; the repeat completes (no bank connections exist in this release)", async () => {
+describe("ACC-07@accounts EC2: a run is not complete until every part is erased; the repeat finishes it", () => {
+  it("ACC-07@accounts EC2: a stored file that cannot be deleted keeps the run «running» and the key; the repeat completes (no bank connections exist in this release)", async () => {
     const p = await person("ec2");
     const seeded = await importOnce(p);
     const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
@@ -890,8 +890,8 @@ describe("ACC-07@PoC v2 EC2: a run is not complete until every part is erased; t
   });
 });
 
-describe("ACC-07@PoC v2 EC3: closing the tab does not stop the run", () => {
-  it("ACC-07@PoC v2 EC3: with no further request of the client the run completes; the next sign-in shows «completed» and the empty space", async () => {
+describe("ACC-07@accounts EC3: closing the tab does not stop the run", () => {
+  it("ACC-07@accounts EC3: with no further request of the client the run completes; the next sign-in shows «completed» and the empty space", async () => {
     const p = await person("ec3");
     const { requestId } = (await clear(p.cookie)).json() as { requestId: string };
     // The client is gone: nothing asks again until the worker is done.
@@ -910,7 +910,7 @@ describe("ACC-07@PoC v2 EC3: closing the tab does not stop the run", () => {
   });
 });
 
-describe("ACC-07@PoC v2: GET /v1/space/clear-data without erasure services is 500 INTERNAL (not 503)", () => {
+describe("ACC-07@accounts: GET /v1/space/clear-data without erasure services is 500 INTERNAL (not 503)", () => {
   it("answers 500 INTERNAL, as documented on the route, when the process has no erasure services", async () => {
     const bare = buildServer({
       readiness: async () => ({ ready: true }),
@@ -937,8 +937,8 @@ describe("ACC-07@PoC v2: GET /v1/space/clear-data without erasure services is 50
   });
 });
 
-describe("ACC-07@PoC v2 AC6, rights (security review #1332): another space's import data is byte-for-byte untouched", () => {
-  it("ACC-07@PoC v2 AC6: every row of the other space (files, batches, skipped rows, transactions, write records) keeps its digest", async () => {
+describe("ACC-07@accounts AC6, rights (security review #1332): another space's import data is byte-for-byte untouched", () => {
+  it("ACC-07@accounts AC6: every row of the other space (files, batches, skipped rows, transactions, write records) keeps its digest", async () => {
     const mine = await person("ac6-digest-mine");
     const theirs = await person("ac6-digest-theirs");
     await importOnce(mine);
@@ -960,7 +960,7 @@ describe("ACC-07@PoC v2 AC6, rights (security review #1332): another space's imp
   });
 });
 
-describe("ACC-07@PoC v2 (security review #1332): the 500 of GET /v1/space/clear-data without erasure services leaks nothing", () => {
+describe("ACC-07@accounts (security review #1332): the 500 of GET /v1/space/clear-data without erasure services leaks nothing", () => {
   it("the body is the generic problem only: no configuration name, path, stack, cookie or ids, for a signed-in caller too", async () => {
     const p = await person("no-services");
     const bare = buildServer({

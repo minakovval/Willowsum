@@ -1,7 +1,17 @@
 import type { ImportedRowInput, ImportPlanContext, ImportWriteInput } from "../../transactions/index.ts";
+import { ADDED_WALLETS_MAX, walletsAdded, type AddedWallet, type AddedWalletsTx } from "./added-wallets.ts";
 import type { SkippedRow } from "./applications.ts";
-import { fileRows, importedRowInput, type ApplyBatchesTx, type ApplyPorts, type ApplyRow } from "./apply.ts";
+import {
+  fileRows,
+  importedRowInput,
+  withFileCategories,
+  type ApplyBatchesTx,
+  type ApplyPorts,
+  type ApplyRow,
+} from "./apply.ts";
 import type { BatchesDeps, BatchHandOff } from "./batches.ts";
+import { categoriesToCreate } from "./created-categories.ts";
+import { fileCategoryChoices } from "./file-category-choices.ts";
 import { parsePurpose, type SealedParse } from "./parse.ts";
 import { readiness } from "./review.ts";
 import type { RollbackTx } from "./rollback.ts";
@@ -23,6 +33,12 @@ import type { RollbackTx } from "./rollback.ts";
  * a row that is a duplicate of another batch's transaction again (two later batches skipped the same original, or an
  * import landed since the rollback) is not written but skipped again against that one. The audit entry of the later batch
  * counts the rows written.
+ *
+ * A wallet the rolled-back batch added to an account (`batch_added_wallets`, IMP-16@main-flows FR 3) and that is gone
+ * when the job runs (the cancel took it, or the person removed it) is made again for the rows that need its currency
+ * (owner decision 2026-12-14, #1802): module transactions writes the rows into the new wallet, and it is recorded as
+ * added by the later batch, so the cancel of that batch removes it again. Only wallets the rolled-back batch's record
+ * names, only for accounts of the later batch's own files, only currencies its rows have.
  */
 
 /** The payload of the job: the batch rolled back (ids only, never a value of a file). */
@@ -37,6 +53,19 @@ export interface RestorePorts {
   readonly rolledBackAmong: (ids: readonly string[]) => Promise<ReadonlySet<string>>;
   /** Module duplicate-matching's `planImport` for the job's space (the apply's plan, never a copy of it). */
   readonly plan: ApplyPorts["plan"];
+  /** Module accounts' `walletCurrencies` for the job's space: the currencies the account has now; null — not an account of the space. */
+  readonly walletCurrencies?: (accountId: string) => Promise<readonly string[] | null>;
+  /**
+   * BUD-01@main-flows FR 4 (#1724): module categories' `FileCategoryCreation.match` for the job's space — checks that the
+   * categories the batch's decisions name are still the space's. Absent — the restored rows get no category from the file.
+   */
+  readonly matchCategories?: ApplyPorts["matchCategories"];
+  /**
+   * Module accounts' `removeImportedWallet` for the job's space (#1814): takes back a wallet this attempt made when its
+   * write then failed, so the job's retry makes and records it again (the record is in the job's transaction, which the
+   * failure rolls back, and the wallet is in accounts' own). Absent — nothing is taken back.
+   */
+  readonly removeWallet?: (actorId: string, accountId: string, currency: string) => Promise<unknown>;
   /** Module transactions' `ImportedTransactions.restore`: `plan` runs inside its transaction under the import lock. */
   readonly restore: (
     input: Omit<ImportWriteInput, "attemptId" | "restore">,
@@ -62,11 +91,13 @@ export async function restoreSkippedRows(
   if (!rollback) return { restored: 0 };
   const skipped = await tx.skippedOf(job.batchId);
   if (skipped.length === 0) return { restored: 0 };
-  const gone = await ports.rolledBackAmong([
+  const rolled = await ports.rolledBackAmong([
     ...new Set(skipped.flatMap((s) => (s.ofTransactionId === null ? [] : [s.ofTransactionId]))),
   ]);
   // A row of a file the rolled-back batch brought in whole has no original of its own: it is due with the rollback.
-  const due = skipped.filter((s) => s.ofTransactionId === null || gone.has(s.ofTransactionId.toLowerCase()));
+  const due = skipped.filter(
+    (s) => s.ofTransactionId === null || rolled.has(s.ofTransactionId.toLowerCase()),
+  );
   const byBatch = new Map<string, (SkippedRow & { batchId: string })[]>();
   for (const s of due) byBatch.set(s.batchId, [...(byBatch.get(s.batchId) ?? []), s]);
   let restored = 0;
@@ -79,7 +110,10 @@ export async function restoreSkippedRows(
     const application = await tx.application(batchId);
     if (!application || application.inProgress) throw new RestoreNotReady();
     const reviews = await tx.reviews(batchId);
-    const plans = readiness(reviews, await tx.decisions(batchId)).files;
+    const decisions = await tx.decisions(batchId);
+    const plans = readiness(reviews, decisions).files;
+    const toCreate = categoriesToCreate(reviews, decisions);
+    const choices = fileCategoryChoices(reviews, decisions);
     const parses = new Map((await tx.parses(batchId, "all")).map((p) => [p.batchFileId, p]));
     const files: { fileId: string; accountId: string; rows: ApplyRow[] }[] = [];
     for (const fileId of [...new Set(rows.map((r) => r.batchFileId))].sort()) {
@@ -90,59 +124,85 @@ export async function restoreSkippedRows(
         throw new RestoreNotReady();
       const plain = await ports.open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
       const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
-      const written = fileRows(sealed.events.events, plan, review);
+      // #1724: the category the file names for each row, as the apply gave it before the rollback.
+      const written = await withFileCategories(
+        ports,
+        fileId,
+        fileRows(sealed.events.events, plan, review),
+        sealed.events.events,
+        toCreate,
+        choices,
+        true,
+      );
       const want = new Set(rows.filter((r) => r.batchFileId === fileId).map((r) => r.row));
       files.push({ fileId, accountId: review.accountId, rows: written.rows.filter((r) => want.has(r.row)) });
     }
+    // The wallets the rolled-back batch added and that are not there now, for the rows about to be written (#1802).
+    const gone = await missingWallets(tx, ports, job.batchId, files);
+    if (gone.wallets.length > 0) await tx.recordAddedWallets(batchId, gone.wallets, deps.now());
     const accountIds = [...new Set(reviews.flatMap((r) => (r.accountId === null ? [] : [r.accountId])))];
     const fileIds = reviews.map((r) => r.batchFileId);
     // The rows now a duplicate of an imported transaction of another batch: skipped again (below).
     const again: { fileId: string; row: number; ofTransactionId: string; ofBatchId: string }[] = [];
-    const out = await ports.restore(
-      { batchId, actorId: rollback.rolledBackBy, accountIds, fileIds },
-      async (context) => {
-        // The duplicate plan of the apply, over the accounts' transactions as they are under the lock: the operations
-        // an earlier restore of this job, or an import since the rollback, brought in are duplicates again — never
-        // written twice (#812 review 6105605038).
-        const batchOf = new Map<string, string>();
-        const candidates: Parameters<ApplyPorts["plan"]>[0]["candidates"] = {
-          page: async (householdId, query) => {
-            const page = await context.candidates.page(householdId, query);
-            for (const t of page)
-              if (t.importBatchId !== null) batchOf.set(t.transactionId.toLowerCase(), t.importBatchId);
-            return page;
-          },
-        };
-        for (const f of files) {
-          const planned = await ports.plan(
-            { candidates },
-            {
-              batchId,
-              accountId: f.accountId,
-              rows: f.rows,
-              sameFileAppliedIn: null,
-              creditCard: context.creditCard(f.accountId),
+    const out = await ports
+      .restore(
+        {
+          batchId,
+          actorId: rollback.rolledBackBy,
+          accountIds,
+          fileIds,
+          ...(Object.keys(gone.add).length > 0 ? { addCurrencies: gone.add } : {}),
+        },
+        async (context) => {
+          // The duplicate plan of the apply, over the accounts' transactions as they are under the lock: the operations
+          // an earlier restore of this job, or an import since the rollback, brought in are duplicates again — never
+          // written twice (#812 review 6105605038).
+          const batchOf = new Map<string, string>();
+          const candidates: Parameters<ApplyPorts["plan"]>[0]["candidates"] = {
+            page: async (householdId, query) => {
+              const page = await context.candidates.page(householdId, query);
+              for (const t of page)
+                if (t.importBatchId !== null) batchOf.set(t.transactionId.toLowerCase(), t.importBatchId);
+              return page;
             },
-          );
-          const byRow = new Map(f.rows.map((r) => [r.row, r]));
-          const create: ImportedRowInput[] = [];
-          for (const o of planned) {
-            // A new row, a repeat in the file or a «Можливий дубль» is written; any other outcome (a duplicate, a
-            // manual or pending transaction that is the same operation) is not — one operation, once.
-            if (o.kind === "import" || o.kind === "repeat" || o.kind === "possible-duplicate")
-              create.push(importedRowInput(f.fileId, f.accountId, byRow.get(o.row)!));
-            else if (o.kind === "duplicate") {
-              const ofBatchId = batchOf.get(o.of.toLowerCase());
-              // The original kept by the rollback (changed by hand) is a duplicate in the batch just rolled back: the
-              // operation exists, the row is settled — not skipped again against a batch that cannot take it.
-              if (ofBatchId !== undefined && ofBatchId !== batchId && ofBatchId !== job.batchId)
-                again.push({ fileId: f.fileId, row: o.row, ofTransactionId: o.of, ofBatchId });
+          };
+          for (const f of files) {
+            const planned = await ports.plan(
+              { candidates },
+              {
+                batchId,
+                accountId: f.accountId,
+                rows: f.rows,
+                sameFileAppliedIn: null,
+                creditCard: context.creditCard(f.accountId),
+              },
+            );
+            const byRow = new Map(f.rows.map((r) => [r.row, r]));
+            const create: ImportedRowInput[] = [];
+            for (const o of planned) {
+              // A new row, a repeat in the file or a «Можливий дубль» is written; any other outcome (a duplicate, a
+              // manual or pending transaction that is the same operation) is not — one operation, once.
+              if (o.kind === "import" || o.kind === "repeat" || o.kind === "possible-duplicate")
+                create.push(importedRowInput(f.fileId, f.accountId, byRow.get(o.row)!));
+              else if (o.kind === "duplicate") {
+                const ofBatchId = batchOf.get(o.of.toLowerCase());
+                // The original kept by the rollback (changed by hand) is a duplicate in the batch just rolled back: the
+                // operation exists, the row is settled — not skipped again against a batch that cannot take it.
+                if (ofBatchId !== undefined && ofBatchId !== batchId && ofBatchId !== job.batchId)
+                  again.push({ fileId: f.fileId, row: o.row, ofTransactionId: o.of, ofBatchId });
+              }
             }
+            // IMP-04@main-flows FR 4 (#1798): a table row another row of the space stands for by its fingerprint now is
+            // not written: skipped again against that row's batch, as a duplicate of the plan is (a row of no batch, or of
+            // this one, is the operation already — settled).
+            const { held } = await context.create(create);
+            for (const h of held)
+              if (h.ofBatchId !== null && h.ofBatchId !== batchId && h.ofBatchId !== job.batchId)
+                again.push({ fileId: h.fileId, row: h.row, ofTransactionId: h.of, ofBatchId: h.ofBatchId });
           }
-          await context.create(create);
-        }
-      },
-    );
+        },
+      )
+      .catch((error: unknown) => takeBack(ports, rollback.rolledBackBy, gone.wallets, error));
     // The batch was rolled back meanwhile (its rollback is recorded in module transactions): nothing was done.
     if (!out.written) continue;
     // The batch a row is skipped again against is locked before the row is bound to it: its rollback (step C, which
@@ -174,4 +234,58 @@ export async function restoreSkippedRows(
     restored += out.created;
   }
   return { restored };
+}
+
+/**
+ * #1814: the write failed; when module accounts made a wallet for it (their transaction is their own) it is taken back
+ * before the failure goes on, so no wallet outlives the record the failure rolls back and the retry makes and records
+ * it again. A wallet that holds something stays (`kept`). Best effort: its own failure never hides the write's.
+ */
+async function takeBack(
+  ports: Pick<RestorePorts, "removeWallet">,
+  actorId: string,
+  wallets: readonly AddedWallet[],
+  error: unknown,
+): Promise<never> {
+  const remove = ports.removeWallet;
+  if (remove) for (const w of wallets) await remove(actorId, w.accountId, w.currency).catch(() => undefined);
+  throw error;
+}
+
+/**
+ * #1802: of the wallets the rolled-back batch `from` added, those the rows `files` (of one later batch) need and the
+ * account does not have now. `add` is what the write may add to a single-currency account (the person's decision is not
+ * asked again: the batch's own record is the decision).
+ */
+async function missingWallets(
+  tx: Pick<AddedWalletsTx, "addedWallets">,
+  ports: Pick<RestorePorts, "walletCurrencies">,
+  from: string,
+  files: readonly { accountId: string; rows: readonly ApplyRow[] }[],
+): Promise<{ readonly wallets: readonly AddedWallet[]; readonly add: Record<string, string[]> }> {
+  const none = { wallets: [], add: {} };
+  if (!ports.walletCurrencies) return none;
+  const recorded = await tx.addedWallets(from, ADDED_WALLETS_MAX);
+  if (recorded.length === 0) return none;
+  const wallets: AddedWallet[] = [];
+  const add: Record<string, string[]> = {};
+  for (const accountId of [...new Set(files.map((f) => f.accountId))].sort()) {
+    const id = accountId.toLowerCase();
+    const decided = recorded.filter((w) => w.accountId.toLowerCase() === id).map((w) => w.currency);
+    const have = await ports.walletCurrencies(accountId);
+    if (have === null) return none;
+    const currencies = files
+      .filter((f) => f.accountId === accountId)
+      .flatMap((f) => f.rows.map((r) => r.amount.currency));
+    const missing = [...new Set(currencies)].filter((c) => !have.includes(c));
+    // sec1809 round 2: a currency the record does not name refuses the whole write (module transactions). The wallets
+    // are made in module accounts' own transaction and the record in the job's, so a wallet made before that refusal
+    // would stay without a record: then nothing is made at all.
+    if (missing.some((c) => !decided.includes(c))) return none;
+    if (missing.length === 0) continue;
+    const made = walletsAdded(accountId, have, currencies, decided);
+    wallets.push(...made);
+    add[accountId] = made.map((w) => w.currency);
+  }
+  return { wallets, add };
 }

@@ -18,8 +18,8 @@ const conn = (id: string, tone: BannerItem["tone"] = "warning"): BannerItem => (
   action: { label: "Відкрити", onAction: () => undefined },
 });
 
-describe("Banner (CMP-19@PoC)", () => {
-  it("CMP-19@PoC AC1: a failed subscription payment is an `error` banner with «✕», «Помилка» in the heading and the action «Оновити спосіб оплати», announced at once", () => {
+describe("Banner (CMP-19@poc)", () => {
+  it("CMP-19@poc AC1: a failed subscription payment is an `error` banner with «✕», «Помилка» in the heading and the action «Оновити спосіб оплати», announced at once", () => {
     const onAction = vi.fn();
     render(
       <Banner
@@ -39,7 +39,7 @@ describe("Banner (CMP-19@PoC)", () => {
     expect(banners()).toHaveLength(0);
   });
 
-  it("CMP-19@PoC AC2: three connections that need action are one banner «3 підключення потребують дії», not three", () => {
+  it("CMP-19@poc AC2: three connections that need action are one banner «3 підключення потребують дії», not three", () => {
     render(<BannerStack banners={[conn("a"), conn("b"), conn("c")]} mergedTitle={merged} />);
     expect(banners()).toHaveLength(1);
     expect(first().textContent).toContain("3 підключення потребують дії");
@@ -47,7 +47,7 @@ describe("Banner (CMP-19@PoC)", () => {
     expect(screen.queryByText("Підключення a потребує дії")).toBeNull();
   });
 
-  it('CMP-19@PoC AC3: an `info` banner is announced politely (`role="status"`), not as an alert', () => {
+  it('CMP-19@poc AC3: an `info` banner is announced politely (`role="status"`), not as an alert', () => {
     render(<Banner tone="info" title="Імпорт завершено" />);
     const status = first();
     expect(status.getAttribute("data-tone")).toBe("info");
@@ -61,7 +61,7 @@ describe("Banner (CMP-19@PoC)", () => {
     }
   });
 
-  it("CMP-19@PoC AC4: the page banner «Підключення потребує дії» has the «!» marker and a small 32 px action button, no coloured edge", () => {
+  it("CMP-19@poc AC4: the page banner «Підключення потребує дії» has the «!» marker and a small 32 px action button, no coloured edge", () => {
     render(
       <Banner
         tone="warning"
@@ -79,7 +79,7 @@ describe("Banner (CMP-19@PoC)", () => {
     expect(banner.getAttribute("style")).toBeNull();
   });
 
-  it("CMP-19@PoC AC5: the inline banner in a dialog has a 16 px «i», one action at most and no close button", () => {
+  it("CMP-19@poc AC5: the inline banner in a dialog has a 16 px «i», one action at most and no close button", () => {
     render(
       <Banner
         inline
@@ -96,7 +96,7 @@ describe("Banner (CMP-19@PoC)", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("DS-07@PoC FR 3: the banner has a tone marker, a heading, text and at most one action; the marker is not the only sign (heading words)", () => {
+  it("DS-07@poc FR 3: the banner has a tone marker, a heading, text and at most one action; the marker is not the only sign (heading words)", () => {
     render(
       <Banner
         tone="warning"
@@ -112,7 +112,7 @@ describe("Banner (CMP-19@PoC)", () => {
     expect(screen.getAllByRole("button")).toHaveLength(1);
   });
 
-  it("DS-07@PoC EC2: a banner without an action is the frame, the tone marker and the heading, with no button", () => {
+  it("DS-07@poc EC2: a banner without an action is the frame, the tone marker and the heading, with no button", () => {
     render(<Banner tone="success" title="Імпорт завершено" />);
     const banner = first();
     expect(banner.querySelector(".ws-banner-marker")).not.toBeNull();
@@ -120,7 +120,7 @@ describe("Banner (CMP-19@PoC)", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("DS-03@PoC FR 10: a banner is a marker, a heading and usually one action, its text wraps; banners of one tone merge with a count", () => {
+  it("DS-03@poc FR 10: a banner is a marker, a heading and usually one action, its text wraps; banners of one tone merge with a count", () => {
     render(
       <Banner
         tone="warning"
@@ -141,7 +141,7 @@ describe("Banner (CMP-19@PoC)", () => {
     expect(first().textContent).toContain("2 підключення потребують дії");
   });
 
-  it("DS-03@PoC AC9: three `warning` banners about different connections show one banner with the counter «3»", () => {
+  it("DS-03@poc AC9: three `warning` banners about different connections show one banner with the counter «3»", () => {
     render(
       <BannerStack banners={[conn("a"), conn("b"), conn("c")]} mergedTitle={(n) => `Потребують дії: ${n}`} />,
     );
@@ -150,7 +150,7 @@ describe("Banner (CMP-19@PoC)", () => {
     expect(first().textContent).toContain("3");
   });
 
-  it("CMP-19@PoC «Стани»: the action in its loading state is busy and ignores presses; «×» closes the banner for good and has its name", () => {
+  it("CMP-19@poc «Стани»: the action in its loading state is busy and ignores presses; «×» closes the banner for good and has its name", () => {
     const onAction = vi.fn();
     const onDismiss = vi.fn();
     const { rerender } = render(
@@ -173,7 +173,7 @@ describe("Banner (CMP-19@PoC)", () => {
     expect(banners()).toHaveLength(0);
   });
 
-  it("CMP-19@PoC «Клавіатура»: the action and «×» are reachable by Tab, in that order", () => {
+  it("CMP-19@poc «Клавіатура»: the action and «×» are reachable by Tab, in that order", () => {
     render(
       <Banner
         tone="warning"
@@ -190,7 +190,7 @@ describe("Banner (CMP-19@PoC)", () => {
     ]);
     for (const b of buttons) expect(b.getAttribute("tabindex")).not.toBe("-1");
   });
-  it("CMP-19@PoC «Стани»: an action that leads to a page is a link; an unavailable action says why beside it; a screen adds a link or a bar under the text and may name the region", () => {
+  it("CMP-19@poc «Стани»: an action that leads to a page is a link; an unavailable action says why beside it; a screen adds a link or a bar under the text and may name the region", () => {
     const onAction = vi.fn();
     render(
       <>

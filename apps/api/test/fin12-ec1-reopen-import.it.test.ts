@@ -34,7 +34,7 @@ import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * FIN-12@PoC EC1 («Повторне відкриття закритого рахунку — імпорт відновлюється з дати відкриття без дублювання
+ * FIN-12@poc EC1 («Повторне відкриття закритого рахунку — імпорт відновлюється з дати відкриття без дублювання
  * історії») and FR 8 (a closed account takes no new imported transactions), on a real PostgreSQL through the real API:
  * the real accounts module (create, close, «Відкрити знову»), the real parse worker, modules import-sessions,
  * transactions and ledger. A statement imported before the closing; a second one, overlapping it, is refused while the
@@ -240,8 +240,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-12@PoC EC1: import after «Відкрити знову»", () => {
-  it("FIN-12@PoC EC1: a closed account takes no import; once reopened, an overlapping statement brings only its new row — the history before the closing is not imported twice", async () => {
+describe("FIN-12@poc EC1: import after «Відкрити знову»", () => {
+  it("FIN-12@poc EC1: a closed account takes no import; once reopened, an overlapping statement brings only its new row — the history before the closing is not imported twice", async () => {
     const space = await newSpace();
     const created = await call(space, "POST", "/v1/accounts", {
       kind: "current",
@@ -315,7 +315,7 @@ describe("FIN-12@PoC EC1: import after «Відкрити знову»", () => {
     expect(await balance(space, accountId)).toBe("-15");
   });
 
-  it("FIN-12@PoC AC 21: an account closed on 10 March and open again — a statement row of 15 March is imported", async () => {
+  it("FIN-12@poc AC 21: an account closed on 10 March and open again — a statement row of 15 March is imported", async () => {
     const space = await newSpace();
     const created = await call(space, "POST", "/v1/accounts", {
       kind: "current",

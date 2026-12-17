@@ -4,7 +4,7 @@ import { statementBalances, type ReadyFile } from "./apply.ts";
 import { reconcileStatementBalances, type StatementBalance } from "./statements.ts";
 
 /**
- * IMP-17@PoC FR 3, FR 4: what the apply hands to the accounts after its commit — each file's closing balance with the
+ * IMP-17@poc FR 3, FR 4: what the apply hands to the accounts after its commit — each file's closing balance with the
  * statement's end and the user's balance choice; money as decimal strings. Pure: the accounts are a recording port.
  */
 const ACCOUNT = "00000000-0000-4000-8000-0000000000a1";
@@ -32,8 +32,8 @@ const file = (over: { end?: string | null; closing?: string | null; balance?: "u
     plan: { balance: over.balance ?? null },
   }) as unknown as ReadyFile;
 
-describe("IMP-17@PoC FR 3, FR 4: the closing balance after the apply", () => {
-  it("IMP-17@PoC FR 3: a file with a closing balance carries its end, amount and the user's choice; a file without one carries nothing (FR 6)", () => {
+describe("IMP-17@poc FR 3, FR 4: the closing balance after the apply", () => {
+  it("IMP-17@poc FR 3: a file with a closing balance carries its end, amount and the user's choice; a file without one carries nothing (FR 6)", () => {
     expect(
       statementBalances([file({ balance: "update" }), file({ closing: null }), file({ end: null })]),
     ).toEqual([
@@ -48,7 +48,7 @@ describe("IMP-17@PoC FR 3, FR 4: the closing balance after the apply", () => {
     ]);
   });
 
-  it("IMP-17@PoC FR 3: each file goes to the accounts as Money with the user's choice; a failed one is reported and the next still goes", async () => {
+  it("IMP-17@poc FR 3: each file goes to the accounts as Money with the user's choice; a failed one is reported and the next still goes", async () => {
     const seen: unknown[] = [];
     const failures: unknown[] = [];
     const statements: StatementBalance[] = [

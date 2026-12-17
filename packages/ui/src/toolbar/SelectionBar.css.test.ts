@@ -8,8 +8,8 @@ import { colors } from "../tokens/color.ts";
 const css = readFileSync(fileURLToPath(new URL("../styles/components.css", import.meta.url)), "utf8");
 const base = readFileSync(fileURLToPath(new URL("../styles/base.css", import.meta.url)), "utf8");
 
-describe("CMP-73@PoC SelectionBar styles", () => {
-  it("CMP-73@PoC FR «Розміри і стиль»: the bar is a `brand` surface, so its ring is the shared on-brand ring (DS-06 FR 7), 3 px, 2 px offset, at least 3 : 1 on brand in both themes", () => {
+describe("CMP-73@poc SelectionBar styles", () => {
+  it("CMP-73@poc FR «Розміри і стиль»: the bar is a `brand` surface, so its ring is the shared on-brand ring (DS-06 FR 7), 3 px, 2 px offset, at least 3 : 1 on brand in both themes", () => {
     const tsx = readFileSync(fileURLToPath(new URL("./SelectionBar.tsx", import.meta.url)), "utf8");
     expect(tsx).toContain('className="ws-selection-bar ws-surface-brand"');
     // No ring colour of its own: the one rule lives in base.css.
@@ -23,7 +23,7 @@ describe("CMP-73@PoC SelectionBar styles", () => {
       expect(contrastRatio(colors["on-brand"][theme], colors.brand[theme])).toBeGreaterThanOrEqual(3);
   });
 
-  it("CMP-73@PoC FR «Розміри і стиль»: the menu on surface-200 inside the bar keeps the `focus` ring, at least 3 : 1 on surface-200 (DS-06 FR 7)", () => {
+  it("CMP-73@poc FR «Розміри і стиль»: the menu on surface-200 inside the bar keeps the `focus` ring, at least 3 : 1 on surface-200 (DS-06 FR 7)", () => {
     expect(base).toMatch(
       /\.ws-surface-brand :is\([^)]*\.ws-menu[^)]*\)\s*\{[^}]*--ws-focus-ring-color:\s*var\(--ws-focus\)/,
     );

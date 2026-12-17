@@ -8,7 +8,7 @@ import {
 } from "./rules.ts";
 import { outcome } from "./api.ts";
 
-/** ACC-01@PoC FR 3, AC2, AC3: the client-side checks mirror the server's; nothing else is required. */
+/** ACC-01@poc FR 3, AC2, AC3: the client-side checks mirror the server's; nothing else is required. */
 describe("sign-up rules", () => {
   it("AC3: a password is 12–256 code points after NFKC, with no composition rules", () => {
     expect(newPasswordError("abcdefghijkl")).toBeNull();

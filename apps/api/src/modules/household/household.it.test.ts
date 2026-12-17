@@ -8,7 +8,7 @@ import { ensureFirstSpace, newSpaceKey, type SpacesStore } from "./application/i
 import { createHouseholdSpaces, type HouseholdSpaces } from "./index.ts";
 
 /**
- * ACC-01@PoC part c, household side (ADR-0010) on a real PostgreSQL: the first space «Родина <Прізвище>» with the
+ * ACC-01@poc part c, household side (ADR-0010) on a real PostgreSQL: the first space «Родина <Прізвище>» with the
  * account as Owner, idempotent under concurrent calls, the login → space directory, the space's audit entries and
  * the household policy on the space's own record. Accounts are random ids; names are synthetic.
  */
@@ -61,7 +61,7 @@ describe("ACC-01 FR 7 / ACC-08 FR 1: the first space of an account", () => {
       [result.householdId],
     );
     expect(rows).toEqual([
-      // ARC-06@PoC FR 1: the reference names the space's own key (ADR-0012).
+      // ARC-06@poc FR 1: the reference names the space's own key (ADR-0012).
       {
         name: "Родина Синтетична",
         data_region: "eu",
@@ -94,7 +94,7 @@ describe("ACC-01 FR 7 / ACC-08 FR 1: the first space of an account", () => {
     });
   });
 
-  it("ACC-08@PoC EC1: a one-word name gives «Родина <Ім'я>»", async () => {
+  it("ACC-08@poc EC1: a one-word name gives «Родина <Ім'я>»", async () => {
     const result = await spaces.ensureFirstSpace({ accountId: randomUUID(), displayName: "Тарас" });
     const { rows } = await db.owner.query(`SELECT name FROM household.households WHERE household_id = $1`, [
       result.householdId,

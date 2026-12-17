@@ -24,7 +24,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * Security review of PR #275 (probes, not acceptance tests): BUD-01@PoC FR 12 delete — isolation, races, audit. Through the real API on a real
+ * Security review of PR #275 (probes, not acceptance tests): BUD-01@poc FR 12 delete — isolation, races, audit. Through the real API on a real
  * PostgreSQL. «Empty» is asked of every module that keeps category ids (the port `CategoryUsage`): here the split
  * parts of `transactions` (the only ones on `main`) and a stand-in for the modules not built yet — the transaction's
  * own category and the rules (categorization, BUD-01 b), limits and «План» cells (budget, BUD-02), recurring payments
@@ -232,7 +232,7 @@ beforeEach(() => {
   gate = null;
 });
 
-describe("sec275: BUD-01@PoC FR 12 delete — isolation", () => {
+describe("sec275: BUD-01@poc FR 12 delete — isolation", () => {
   it("sec275: another space's split parts with the same category id never count as «in use» (usage is per space)", async () => {
     const a = await newSpace();
     const b = await newSpace();
@@ -274,7 +274,7 @@ describe("sec275: BUD-01@PoC FR 12 delete — isolation", () => {
   });
 });
 
-describe("sec275: BUD-01@PoC FR 12 delete — races", () => {
+describe("sec275: BUD-01@poc FR 12 delete — races", () => {
   it("sec275: two deletes of the same category at once — one 200, one 404, exactly one audit `delete`", async () => {
     const space = await newSpace();
     const c = await addCategory(space, "Синтетична двічі");

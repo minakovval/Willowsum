@@ -1,0 +1,110 @@
+name: Plan status sync
+
+# PRC-02, owner decision 2026-12-15 (docs/decisions/log/2026-12-15-plan-status-after-merge.md): after a merge to main the
+# «Статус» of the wave-plan row named in the PR body («Рядок плану: wave-N.md №R») and the generated tables of
+# docs/plans are rewritten by `tools/plan-status --write` and sent as ONE PR from the fixed branch bot/plan-status.
+# Nothing is pushed to main (tools/plan-status/README.md, «Why two modes»). The bodies of merged PRs are read with
+# GITHUB_TOKEN (pull-requests: read). The warnings of the same run (a status that disagrees with the merge history)
+# never fail the run. The PR must start the normal required checks, which a PR made with GITHUB_TOKEN does not; so it
+# is pushed with the fine-grained token OWNER_ANSWERS_PR_TOKEN (the one of owner-answers-pr.yml,
+# docs/ops/browser-tasks/10-owner-answers-pr-token.md). Without that secret the job prints a notice and creates nothing:
+# there is no fallback to GITHUB_TOKEN. The token is read only in the push/PR step, through env, never printed.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: plan-status-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main' # a manual run from another branch must not build the bot branch from it
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # the PR is pushed with the fine-grained token, not with GITHUB_TOKEN
+      pull-requests: read
+    env:
+      HAS_PR_TOKEN: ${{ secrets.OWNER_ANSWERS_PR_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # git log (merged PRs) and tags
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: node --test tools/plan-status
+      - name: Merged PR bodies
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$REPO/pulls?state=closed&per_page=100" \
+            --jq '.[] | select(.merged_at != null) | {number, body}' > "$RUNNER_TEMP/prs.jsonl"
+          wc -l < "$RUNNER_TEMP/prs.jsonl"
+      - name: Warn when a plan status disagrees with the merge history
+        run: node tools/plan-status/index.mjs --prs-file "$RUNNER_TEMP/prs.jsonl" || true
+      - name: Rewrite the plan statuses
+        run: node tools/plan-status/index.mjs --write --prs-file "$RUNNER_TEMP/prs.jsonl"
+      - name: Push the branch and open or update the PR
+        if: env.HAS_PR_TOKEN == 'true'
+        env:
+          PR_TOKEN: ${{ secrets.OWNER_ANSWERS_PR_TOKEN }}
+          REPO: ${{ github.repository }}
+          BRANCH: bot/plan-status
+        run: |
+          set -euo pipefail
+          # the token reaches git and gh only here; masked before use, never echoed
+          auth="$(printf 'x-access-token:%s' "$PR_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          export GH_TOKEN="$PR_TOKEN"
+          n="$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty')"
+          if git diff --quiet -- docs/plans; then
+            if [ -n "$n" ]; then
+              gh api -X PATCH "repos/$REPO/pulls/$n" -f state=closed --silent
+              echo "::notice title=Plan status sync::plans are in step with main, closed PR #$n"
+            else
+              echo "::notice title=Plan status sync::plans are in step with main, nothing to do"
+            fi
+            exit 0
+          fi
+          {
+            printf '%s\n' '## Requirement' '' 'Автоматичне оновлення статусів рядків планів після злиттів; PRC-02. Генерує `node tools/plan-status/index.mjs --write --prs-file …` ([README](tools/plan-status/README.md)); текст не правити руками.' ''
+            printf '%s\n' '## Owner decision' '' 'Рішення власника (2026-12-15): після злиття статус рядка плану ставиться автоматично (п. 2 «так»); перевірка розбіжності статусів з історією злиттів (п. 3 «так»).' ''
+            printf '%s\n' '## Acceptance criteria covered' '' 'n/a: оновлення планів, не вимога продукту.' ''
+            printf '%s\n' '## Size estimate (SP)' '' 'SP: 1 (P10 1 · P50 4 · P90 12 рядків)' '' 'Вид роботи: накладні' ''
+            printf '%s\n' '## How it was tested' '' '- [x] Правку зробив скрипт із тестами (`node --test tools/plan-status`)' ''
+            printf '%s\n' '## Sensitive areas touched' '' '- [ ] Лише плани (документи), без коду' ''
+            printf '%s\n' '## Open questions for the product owner' '' 'Немає.' '' '## Що змінено' ''
+            git diff -U0 -- docs/plans | grep -E '^[+-]\|' | cut -c1-200 | head -60 | sed 's/^/    /'
+          } > "$RUNNER_TEMP/pr-body.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b "$BRANCH"
+          git add docs/plans
+          git commit -q -m "PRC-02: plan statuses after merges (bot)"
+          git fetch -q --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" || true
+          old="$(git rev-parse -q --verify "refs/remotes/origin/$BRANCH" || true)"
+          # the branch is rebuilt from main on every run, so it is replaced; the lease guards against a foreign push in between
+          if [ -z "$old" ] || [ "$(git rev-parse 'HEAD^{tree}')" != "$(git rev-parse "$old^{tree}")" ] || [ "$(git rev-parse HEAD^)" != "$(git rev-parse "$old^")" ]; then
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+              push -q --force-with-lease="$BRANCH:$old" origin "HEAD:refs/heads/$BRANCH"
+          fi
+          title="PRC-02: plan-status: sync"
+          if [ -n "$n" ]; then
+            gh api -X PATCH "repos/$REPO/pulls/$n" -f title="$title" -F body=@"$RUNNER_TEMP/pr-body.md" --silent
+            echo "::notice title=Plan status sync::updated PR #$n"
+          else
+            n="$(gh api -X POST "repos/$REPO/pulls" -f title="$title" -f head="$BRANCH" -f base=main -F body=@"$RUNNER_TEMP/pr-body.md" --jq '.number')"
+            echo "::notice title=Plan status sync::opened PR #$n"
+          fi
+      - name: No token
+        if: env.HAS_PR_TOKEN != 'true'
+        run: echo "::notice title=Plan status sync::secret OWNER_ANSWERS_PR_TOKEN is not set, no PR is created (docs/ops/browser-tasks/10-owner-answers-pr-token.md)"

@@ -47,7 +47,7 @@ function reads(amounts: Money[], fx?: Fx["total"]) {
 }
 
 describe("#586: the cap on «Витрачено»", () => {
-  it("BUD-02@PoC FR 12: an amount over 15 integer digits is left out before the conversion; 15 digits still counts", async () => {
+  it("BUD-02@poc FR 12: an amount over 15 integer digits is left out before the conversion; 15 digits still counts", async () => {
     const { passed, read } = reads([eur("-" + "9".repeat(16)), eur("-" + "9".repeat(15)), eur("-1")]);
     const r = await read();
     expect(passed).toEqual([2]);
@@ -55,12 +55,12 @@ describe("#586: the cap on «Витрачено»", () => {
     expect(r.unavailableCount).toBe(1);
   });
 
-  it("BUD-02@PoC FR 12: amounts whose absolute values add up past the bound give no figure — all left out, never a sum beyond the money type", async () => {
+  it("BUD-02@poc FR 12: amounts whose absolute values add up past the bound give no figure — all left out, never a sum beyond the money type", async () => {
     const { read } = reads(Array.from({ length: 1001 }, () => eur("-" + "9".repeat(15))));
     expect(await read()).toEqual({ amounts: [], nearestRateCount: 0, unavailableCount: 1001 });
   });
 
-  it("BUD-02@PoC FR 12: the rates' reader leaving the money type in its own sum leaves out only the amount that leaves it alone, never a 500 (#594)", async () => {
+  it("BUD-02@poc FR 12: the rates' reader leaving the money type in its own sum leaves out only the amount that leaves it alone, never a 500 (#594)", async () => {
     const { read } = reads([eur("-1"), eur("-9" + "0".repeat(14)), eur("-2")], async (xs) => {
       if (xs.length > 1 || xs[0]!.amount.amount.abs().greaterThan(100)) throw new AmountOutOfRangeError();
       return {
@@ -79,7 +79,7 @@ describe("#586: the cap on «Витрачено»", () => {
     expect(r.unavailableCount).toBe(1);
   });
 
-  it("BUD-02@PoC FR 12: above 1 000 amounts the one-by-one fallback is not tried — one rates call at most for the sum, all left out (#594)", async () => {
+  it("BUD-02@poc FR 12: above 1 000 amounts the one-by-one fallback is not tried — one rates call at most for the sum, all left out (#594)", async () => {
     let calls = 0;
     const { read } = reads(
       Array.from({ length: 1001 }, () => eur("-1")),

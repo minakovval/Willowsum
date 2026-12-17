@@ -14,7 +14,7 @@ import {
 import { BudgetWizardPage } from "./budget/WizardPage.tsx";
 
 /**
- * BUD-02@PoC i) (owner, 2026-11-21: «1 а», «2 а», «3 а»; web part of #697): the income plan by income categories in the
+ * BUD-02@poc i) (owner, 2026-11-21: «1 а», «2 а», «3 а»; web part of #697): the income plan by income categories in the
  * wizard (FR 21), the actions of a category in the wizard and on «Бюджет» (FR 7, FR 22, FR 23), the deficit that may stay
  * (FR 15, AC7, AC17), the banner «План з дефіцитом N €» and the card «Дохід» by category (FR 9, AC18). Boards:
  * PocPlanBudgetWiz3, Wiz4Deficit, PocPlanBudget, PocPlanBudgetDeficit, PocPlanBudgetTexts. The figures are synthetic and
@@ -194,8 +194,8 @@ const openMenu = (name: string) => {
 const menuItems = (menu: HTMLElement) =>
   [...menu.querySelectorAll('[role^="menuitem"]')].map((i) => plain(i.textContent));
 
-describe("BUD-02@PoC i) wizard «Ліміти»: «План доходу» by income categories", () => {
-  it("BUD-02@PoC FR 21: «Створити за моїми витратами» lists the income categories with their average and plan; the plan is their sum and goes as `incomePlans`", async () => {
+describe("BUD-02@poc i) wizard «Ліміти»: «План доходу» by income categories", () => {
+  it("BUD-02@poc FR 21: «Створити за моїми витратами» lists the income categories with their average and plan; the plan is their sum and goes as `incomePlans`", async () => {
     const { calls } = mount();
     await toLimits();
     const section = document.querySelector<HTMLElement>(".bud-wiz-income")!;
@@ -223,7 +223,7 @@ describe("BUD-02@PoC i) wizard «Ліміти»: «План доходу» by in
     ]);
   });
 
-  it("BUD-02@PoC FR 21: «Прибрати» (✕) takes a row out of the list and out of the plan", async () => {
+  it("BUD-02@poc FR 21: «Прибрати» (✕) takes a row out of the list and out of the plan", async () => {
     const { calls } = mount();
     await toLimits();
     fireEvent.click(within(rowOf("Фриланс")).getByRole("button", { name: "Прибрати: Фриланс" }));
@@ -235,7 +235,7 @@ describe("BUD-02@PoC i) wizard «Ліміти»: «План доходу» by in
     });
   });
 
-  it("BUD-02@PoC FR 21: «Почати з нуля» leaves the list empty (the plan 0 €) and no `incomePlans` is sent", async () => {
+  it("BUD-02@poc FR 21: «Почати з нуля» leaves the list empty (the plan 0 €) and no `incomePlans` is sent", async () => {
     const { calls } = mount({}, [...CATS], false);
     await toLimits();
     expect(incomeSum()).toBe("сума категорій доходу 0 €");
@@ -249,7 +249,7 @@ describe("BUD-02@PoC i) wizard «Ліміти»: «План доходу» by in
     expect(Object.keys(postBody(calls)).sort()).toEqual(["firstPeriod", "limits", "proportional"]);
   });
 
-  it("BUD-02@PoC FR 21: «Додати категорію доходу» adds an editable row — a list of income categories without a plan, then «Нова категорія доходу…», a sum, ✓ and ✕", async () => {
+  it("BUD-02@poc FR 21: «Додати категорію доходу» adds an editable row — a list of income categories without a plan, then «Нова категорія доходу…», a sum, ✓ and ✕", async () => {
     mount();
     await toLimits();
     fireEvent.click(within(rowOf("Фриланс")).getByRole("button", { name: "Прибрати: Фриланс" }));
@@ -276,7 +276,7 @@ describe("BUD-02@PoC i) wizard «Ліміти»: «План доходу» by in
     expect(incomeSum()).toBe("сума категорій доходу 5 450 €");
   });
 
-  it("BUD-02@PoC AC18, BUD-01@PoC AC21: «Нова категорія доходу…» creates an income category of the space in the chosen income group and puts it in the row with its plan", async () => {
+  it("BUD-02@poc AC18, BUD-01@poc AC21: «Нова категорія доходу…» creates an income category of the space in the chosen income group and puts it in the row with its plan", async () => {
     const created = { id: id(9), name: "Репетиторство" };
     const { calls, state } = mount({
       "POST /v1/categories": (call) => {
@@ -319,8 +319,8 @@ describe("BUD-02@PoC i) wizard «Ліміти»: «План доходу» by in
   });
 });
 
-describe("BUD-02@PoC i) wizard «Ліміти»: the owner's corrections of 2026-11-26 (row 225)", () => {
-  it("BUD-02@PoC FR 21: «Додати категорію доходу» adds the editable row first in the list — above the first income category", async () => {
+describe("BUD-02@poc i) wizard «Ліміти»: the owner's corrections of 2026-11-26 (row 225)", () => {
+  it("BUD-02@poc FR 21: «Додати категорію доходу» adds the editable row first in the list — above the first income category", async () => {
     mount();
     await toLimits();
     fireEvent.click(screen.getByRole("button", { name: "Додати категорію доходу" }));
@@ -332,7 +332,7 @@ describe("BUD-02@PoC i) wizard «Ліміти»: the owner's corrections of 2026
     expect(add.closest(".bud-wiz-income")!.querySelector("table")!.previousElementSibling).toBe(add);
   });
 
-  it("BUD-02@PoC AC22: the add row of «План доходу» is above «Зарплата»; «Перейменувати» of the row «Фриланс» renames the income category, a taken name is refused", async () => {
+  it("BUD-02@poc AC22: the add row of «План доходу» is above «Зарплата»; «Перейменувати» of the row «Фриланс» renames the income category, a taken name is refused", async () => {
     const { calls, state } = mount({
       [`PATCH /v1/categories/${FREELANCE.id}`]: (call) => {
         const name = (call.body as { name: string }).name;
@@ -368,7 +368,7 @@ describe("BUD-02@PoC i) wizard «Ліміти»: the owner's corrections of 2026
     expect(incomeSum()).toBe("сума категорій доходу 5 600 €");
   });
 
-  it("BUD-02@PoC FR 21: the income row menu of the wizard has only «Перейменувати»; «Прибрати» (✕) still takes the row out", async () => {
+  it("BUD-02@poc FR 21: the income row menu of the wizard has only «Перейменувати»; «Прибрати» (✕) still takes the row out", async () => {
     mount();
     await toLimits();
     expect(menuItems(openMenu("Зарплата"))).toEqual(["Перейменувати"]);
@@ -377,7 +377,7 @@ describe("BUD-02@PoC i) wizard «Ліміти»: the owner's corrections of 2026
     expect(incomeSum()).toBe("сума категорій доходу 600 €");
   });
 
-  it("BUD-02@PoC FR 25: «Прибрати з бюджету» shows «поза бюджетом» in the row at once; a limit typed again takes the mark away", async () => {
+  it("BUD-02@poc FR 25: «Прибрати з бюджету» shows «поза бюджетом» in the row at once; a limit typed again takes the mark away", async () => {
     mount();
     await toLimits();
     expect(screen.queryByText("поза бюджетом")).toBeNull();
@@ -390,7 +390,7 @@ describe("BUD-02@PoC i) wizard «Ліміти»: the owner's corrections of 2026
     expect(within(rowOf("Продукти")).queryByText("поза бюджетом")).toBeNull();
   });
 
-  it("BUD-02@PoC AC23, BUD-01@PoC AC14: the wizard shows «обов’язкова» in the row once «Обов’язкова» is saved and «поза бюджетом» after «Прибрати з бюджету»", async () => {
+  it("BUD-02@poc AC23, BUD-01@poc AC14: the wizard shows «обов’язкова» in the row once «Обов’язкова» is saved and «поза бюджетом» after «Прибрати з бюджету»", async () => {
     const { state } = mount({
       [`PATCH /v1/categories/${PRODUCTS.id}`]: () => {
         state.cats = state.cats.map((c) => (c.id === PRODUCTS.id ? { ...c, essential: true } : c));
@@ -410,8 +410,8 @@ describe("BUD-02@PoC i) wizard «Ліміти»: the owner's corrections of 2026
   });
 });
 
-describe("BUD-02@PoC i) the actions of a category in the wizard", () => {
-  it("BUD-02@PoC FR 22: every row has «…» with «Перейменувати», «Прибрати з бюджету» and «Видалити категорію…»; «Прибрати з бюджету» empties the limit", async () => {
+describe("BUD-02@poc i) the actions of a category in the wizard", () => {
+  it("BUD-02@poc FR 22: every row has «…» with «Перейменувати», «Прибрати з бюджету» and «Видалити категорію…»; «Прибрати з бюджету» empties the limit", async () => {
     const { calls } = mount();
     await toLimits();
     expect(menuItems(openMenu("Продукти"))).toEqual([
@@ -432,7 +432,7 @@ describe("BUD-02@PoC i) the actions of a category in the wizard", () => {
     expect(postBody(calls).limits.map((l) => l.categoryId)).toEqual([TRANSPORT.id]);
   });
 
-  it("BUD-02@PoC FR 22: «Обов’язкова» of the menu opens a popover from the row (no modal dialog) and saves the attribute on the category", async () => {
+  it("BUD-02@poc FR 22: «Обов’язкова» of the menu opens a popover from the row (no modal dialog) and saves the attribute on the category", async () => {
     const { calls } = mount({
       "PATCH /v1/categories/c0000000-0000-4000-8000-000000000001": { status: 200, body: {} },
     });
@@ -449,7 +449,7 @@ describe("BUD-02@PoC i) the actions of a category in the wizard", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Обов’язкова: Продукти" })).toBeNull());
   });
 
-  it("BUD-02@PoC FR 22: «Скасувати» of the «Обов’язкова» popover saves nothing; a refused save says so and keeps the popover", async () => {
+  it("BUD-02@poc FR 22: «Скасувати» of the «Обов’язкова» popover saves nothing; a refused save says so and keeps the popover", async () => {
     const { calls } = mount({
       "PATCH /v1/categories/c0000000-0000-4000-8000-000000000001": problem(503, "MODULE_UNAVAILABLE"),
     });
@@ -466,7 +466,7 @@ describe("BUD-02@PoC i) the actions of a category in the wizard", () => {
     expect(await within(popover).findByRole("alert")).toBeTruthy();
   });
 
-  it("BUD-02@PoC FR 22: the buttons of a row say whose they are — «Ще дії: {name}», «Прибрати: {name}» — and the group's «…» is not part of its heading cell; it has no «Додати категорію» button", async () => {
+  it("BUD-02@poc FR 22: the buttons of a row say whose they are — «Ще дії: {name}», «Прибрати: {name}» — and the group's «…» is not part of its heading cell; it has no «Додати категорію» button", async () => {
     mount();
     await toLimits();
     expect(screen.getByRole("button", { name: "Ще дії: Транспорт" })).toBeTruthy();
@@ -480,7 +480,7 @@ describe("BUD-02@PoC i) the actions of a category in the wizard", () => {
     expect(more.textContent).toBe("");
   });
 
-  it("BUD-02@PoC FR 22: «Додати категорію» in the group «…» menu opens «Нова категорія», and closing it with Escape returns focus to the «…»", async () => {
+  it("BUD-02@poc FR 22: «Додати категорію» in the group «…» menu opens «Нова категорія», and closing it with Escape returns focus to the «…»", async () => {
     mount();
     await toLimits();
     const more = screen.getByRole("button", { name: "Ще дії: Щоденне" });
@@ -495,7 +495,7 @@ describe("BUD-02@PoC i) the actions of a category in the wizard", () => {
     await waitFor(() => expect(document.activeElement).toBe(more));
   });
 
-  it("BUD-02@PoC FR 22: «Додати категорію» in the group «…» menu opens «Нова категорія…»; the new category gets its row with the limit typed (AC20)", async () => {
+  it("BUD-02@poc FR 22: «Додати категорію» in the group «…» menu opens «Нова категорія…»; the new category gets its row with the limit typed (AC20)", async () => {
     const { calls, state } = mount({
       "POST /v1/categories": (call) => {
         state.cats.push({
@@ -533,7 +533,7 @@ describe("BUD-02@PoC i) the actions of a category in the wizard", () => {
     expect(postBody(calls).limits).toContainEqual({ categoryId: id(10), amount: eur("120.00") });
   });
 
-  it("BUD-02@PoC FR 23: «Перейменувати» changes the name of the category; a taken name is refused with «Така назва вже існує»", async () => {
+  it("BUD-02@poc FR 23: «Перейменувати» changes the name of the category; a taken name is refused with «Така назва вже існує»", async () => {
     const { calls, state } = mount({
       [`PATCH /v1/categories/${PRODUCTS.id}`]: (call) => {
         const name = (call.body as { name: string }).name;
@@ -560,7 +560,7 @@ describe("BUD-02@PoC i) the actions of a category in the wizard", () => {
     PRODUCTS.name = "Продукти";
   });
 
-  it("BUD-02@PoC FR 23: «Видалити категорію…» of an empty custom category asks to confirm, deletes it, and its row is gone with its limit", async () => {
+  it("BUD-02@poc FR 23: «Видалити категорію…» of an empty custom category asks to confirm, deletes it, and its row is gone with its limit", async () => {
     const { calls, state } = mount({
       [`DELETE /v1/categories/${PRODUCTS.id}`]: () => {
         state.cats = state.cats.filter((c) => c.id !== PRODUCTS.id);
@@ -583,7 +583,7 @@ describe("BUD-02@PoC i) the actions of a category in the wizard", () => {
     expect(postBody(calls).limits.map((l) => l.categoryId)).toEqual([TRANSPORT.id]);
   });
 
-  it("BUD-02@PoC AC19: «Видалити категорію…» of a category with transactions offers «Приховати» and «Об’єднати з іншою…»; hiding takes it out of the step", async () => {
+  it("BUD-02@poc AC19: «Видалити категорію…» of a category with transactions offers «Приховати» and «Об’єднати з іншою…»; hiding takes it out of the step", async () => {
     const { calls, state } = mount({
       [`PATCH /v1/categories/${TRANSPORT.id}`]: () => {
         state.cats = state.cats.map((c) => (c.id === TRANSPORT.id ? { ...c, hidden: true } : c));
@@ -601,7 +601,7 @@ describe("BUD-02@PoC i) the actions of a category in the wizard", () => {
     expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ hidden: true });
   });
 
-  it("BUD-02@PoC AC19: «Об’єднати з іншою…» of the dialog opens the merge of BUD-01 into the chosen category", async () => {
+  it("BUD-02@poc AC19: «Об’єднати з іншою…» of the dialog opens the merge of BUD-01 into the chosen category", async () => {
     mount();
     await toLimits();
     fireEvent.click(within(openMenu("Транспорт")).getByRole("menuitem", { name: "Видалити категорію…" }));
@@ -613,8 +613,8 @@ describe("BUD-02@PoC i) the actions of a category in the wizard", () => {
   });
 });
 
-describe("BUD-02@PoC i) «Розподіл»: the deficit may stay", () => {
-  it("BUD-02@PoC AC7: a deficit offers «Лишити дефіцит» and «Створити бюджет» is active when nothing covers it; the budget is created with no rows", async () => {
+describe("BUD-02@poc i) «Розподіл»: the deficit may stay", () => {
+  it("BUD-02@poc AC7: a deficit offers «Лишити дефіцит» and «Створити бюджет» is active when nothing covers it; the budget is created with no rows", async () => {
     const { calls } = mount({
       "POST /v1/budget/allocation": { status: 200, body: answer("deficit", "360.00") },
     });
@@ -636,7 +636,7 @@ describe("BUD-02@PoC i) «Розподіл»: the deficit may stay", () => {
     expect(postBody(calls).allocation).toBeUndefined();
   });
 
-  it("BUD-02@PoC AC17: «Створити бюджет» is active also when the chosen sources cover less than the deficit; the covered rows go, the rest stays the plan's deficit", async () => {
+  it("BUD-02@poc AC17: «Створити бюджет» is active also when the chosen sources cover less than the deficit; the covered rows go, the rest stays the plan's deficit", async () => {
     const { calls } = mount({
       "POST /v1/budget/allocation": (call) => ({
         status: 200,
@@ -678,7 +678,7 @@ describe("BUD-02@PoC i) «Розподіл»: the deficit may stay", () => {
   });
 });
 
-describe("BUD-02@PoC i) «Бюджет»", () => {
+describe("BUD-02@poc i) «Бюджет»", () => {
   const PAGE = "#/planning/budget";
   const money = eur;
   const rows = [
@@ -749,11 +749,11 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
   }
   afterEach(() => vi.useRealTimers());
 
-  it("BUD-02@PoC AC17, DS-07@PoC FR 3, DS-03@PoC FR 10: a plan with a deficit shows the polite «!» banner «План з дефіцитом N €» with the server's figure and one action to «План»", async () => {
+  it("BUD-02@poc AC17, DS-07@poc FR 3, DS-03@poc FR 10: a plan with a deficit shows the polite «!» banner «План з дефіцитом N €» with the server's figure and one action to «План»", async () => {
     open({ "GET /v1/budget/plan-grid": { status: 200, body: grid("deficit") } });
     const banner = await screen.findByText("План з дефіцитом 200 €");
     const box = banner.closest<HTMLElement>("[role]")!;
-    // DS-07@PoC FR 3, DS-03@PoC FR 10 (CMP-19 on the screen): a polite «!» banner with one small action.
+    // DS-07@poc FR 3, DS-03@poc FR 10 (CMP-19 on the screen): a polite «!» banner with one small action.
     expect(box.getAttribute("role")).toBe("status");
     expect(box.getAttribute("data-tone")).toBe("warning");
     expect(within(box).getAllByRole("link")).toHaveLength(1);
@@ -766,13 +766,13 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     );
   });
 
-  it("BUD-02@PoC AC17: without a deficit, or when «План» is off, there is no banner", async () => {
+  it("BUD-02@poc AC17: without a deficit, or when «План» is off, there is no banner", async () => {
     open({ "GET /v1/budget/plan-grid": { status: 404, body: undefined } });
     await screen.findByRole("table");
     await waitFor(() => expect(screen.queryByText(/План з дефіцитом/)).toBeNull());
   });
 
-  it("BUD-02@PoC FR 9: «Дохід» shows the plan and the fact of each income category, the mark of its row and «план виконано в 1 з 2 категорій»", async () => {
+  it("BUD-02@poc FR 9: «Дохід» shows the plan and the fact of each income category, the mark of its row and «план виконано в 1 з 2 категорій»", async () => {
     open();
     await screen.findByRole("table");
     const card = document.querySelector<HTMLElement>("[data-plan-region='income']")!;
@@ -786,7 +786,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(within(freelance as HTMLElement).getByRole("img", { name: "Очікується" })).toBeTruthy();
   });
 
-  it("BUD-02@PoC AC18: the income of a category without a plan comes with plan 0, and a future month shows the plans only", async () => {
+  it("BUD-02@poc AC18: the income of a category without a plan comes with plan 0, and a future month shows the plans only", async () => {
     open({
       "GET /v1/budget/periods/2026-11": {
         status: 200,
@@ -802,7 +802,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(plain(card.textContent)).not.toContain("план виконано");
   });
 
-  it("BUD-02@PoC FR 7: every limited row has «…» with «Перейменувати», «Прибрати з бюджету» and «Видалити категорію…»; a row of «Поза планом» has no «Прибрати з бюджету»", async () => {
+  it("BUD-02@poc FR 7: every limited row has «…» with «Перейменувати», «Прибрати з бюджету» and «Видалити категорію…»; a row of «Поза планом» has no «Прибрати з бюджету»", async () => {
     open();
     await screen.findByRole("table");
     const rowFor = (name: string) =>
@@ -825,7 +825,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     ]);
   });
 
-  it("BUD-02@PoC AC19: «Прибрати з бюджету» sends the removal of the limit with the version of the budget and reads the page again", async () => {
+  it("BUD-02@poc AC19: «Прибрати з бюджету» sends the removal of the limit with the version of the budget and reads the page again", async () => {
     const api = open({
       "PATCH /v1/budget/plan": { status: 200, body: budget.budget },
     });
@@ -847,7 +847,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     );
   });
 
-  it("BUD-02@PoC FR 7: «Обов’язкова» of a limited row opens a popover from the row, saves the attribute on the category and reads the page again", async () => {
+  it("BUD-02@poc FR 7: «Обов’язкова» of a limited row opens a popover from the row, saves the attribute on the category and reads the page again", async () => {
     const api = open({ [`PATCH /v1/categories/${PRODUCTS.id}`]: { status: 200, body: {} } });
     await screen.findByRole("table");
     const row = [...document.querySelectorAll<HTMLElement>(".bud-table tbody tr")].find(
@@ -867,7 +867,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     );
   });
 
-  it("BUD-02@PoC FR 9: the banner is above the top row of cards, not in the card «Категорії»", async () => {
+  it("BUD-02@poc FR 9: the banner is above the top row of cards, not in the card «Категорії»", async () => {
     open({ "GET /v1/budget/plan-grid": { status: 200, body: grid("deficit") } });
     const banner = (await screen.findByText("План з дефіцитом 200 €")).closest("[role]")!;
     const cards = document.querySelector<HTMLElement>("[data-plan-region='income']")!;
@@ -875,7 +875,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(banner.closest(".bud-card")).toBeNull();
   });
 
-  it("BUD-02@PoC FR 9, DS-01@PoC FR 23: when the income categories do not fit the card, the last row is «Інші · N» and the tooltip lists them", async () => {
+  it("BUD-02@poc FR 9, DS-01@poc FR 23: when the income categories do not fit the card, the last row is «Інші · N» and the tooltip lists them", async () => {
     // Six rows fit the card (DS-01 AC15): eight categories are five rows and «Інші · 3».
     const many = [
       "Зарплата",
@@ -915,13 +915,13 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(plain(tip.textContent)).not.toContain("Подарунки");
   });
 
-  it("BUD-02@PoC FR 9: up to six income categories are all shown, with no «Інші»", async () => {
+  it("BUD-02@poc FR 9: up to six income categories are all shown, with no «Інші»", async () => {
     open();
     await screen.findByRole("table");
     expect(screen.queryByRole("button", { name: /Інші/ })).toBeNull();
   });
 
-  it("BUD-02@PoC AC19: a refused removal says so and changes nothing on the screen", async () => {
+  it("BUD-02@poc AC19: a refused removal says so and changes nothing on the screen", async () => {
     open({ "PATCH /v1/budget/plan": problem(503, "MODULE_UNAVAILABLE") });
     await screen.findByRole("table");
     const row = [...document.querySelectorAll<HTMLElement>(".bud-table tbody tr")].find(
@@ -974,7 +974,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     return (await screen.findByText(`Видалити категорію «${name}»?`)).closest("dialog")!;
   };
 
-  it("BUD-02@PoC AC19: «Видалити категорію…» of «Транспорт» with 12 transactions names the reason «12 транзакцій» and offers «Приховати» and «Об’єднати з іншою…»; its limit is no reason", async () => {
+  it("BUD-02@poc AC19: «Видалити категорію…» of «Транспорт» with 12 transactions names the reason «12 транзакцій» and offers «Приховати» and «Об’єднати з іншою…»; its limit is no reason", async () => {
     const api = open({
       [`GET /v1/categories/${TRANSPORT.id}/usage`]: usage({
         transactions: 12,
@@ -999,7 +999,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(api.calls.some((c) => c.path === `/v1/categories/${TRANSPORT.id}/usage`)).toBe(true);
   });
 
-  it("BUD-01@PoC AC20: «Транспорт» with 40 transactions — the dialog has the reason, «Показати транзакції» to the list of the category, and «Об’єднати з іншою…»; a category without transactions has no link", async () => {
+  it("BUD-01@poc AC20: «Транспорт» with 40 transactions — the dialog has the reason, «Показати транзакції» to the list of the category, and «Об’єднати з іншою…»; a category without transactions has no link", async () => {
     open({
       [`GET /v1/categories/${TRANSPORT.id}/usage`]: usage({ transactions: 40 }),
       [`GET /v1/categories/${SALARY.id}/usage`]: usage({ recurringPayments: 1 }),
@@ -1013,7 +1013,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Скасувати" }));
   });
 
-  it("BUD-01@PoC AC19: when the usage cannot be read again after the server said it changed, the dialog shows an error and does not ask the same question again", async () => {
+  it("BUD-01@poc AC19: when the usage cannot be read again after the server said it changed, the dialog shows an error and does not ask the same question again", async () => {
     let reads = 0;
     open({
       [`GET /v1/categories/${PRODUCTS.id}/usage`]: () => {
@@ -1031,7 +1031,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(reads).toBe(2);
   });
 
-  it("BUD-01@PoC AC24: the reasons are the regular payments and merged categories, each with its count in the form of the language; a category rule is named but is no reason", async () => {
+  it("BUD-01@poc AC24: the reasons are the regular payments and merged categories, each with its count in the form of the language; a category rule is named but is no reason", async () => {
     open({
       [`GET /v1/categories/${TRANSPORT.id}/usage`]: usage({
         recurringPayments: 1,
@@ -1052,7 +1052,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(within(dialog).queryByRole("button", { name: "Видалити" })).toBeNull();
   });
 
-  it("BUD-02@PoC FR 23: the count takes the form of the language and is grouped — «1 транзакція», «3 транзакції», «12 транзакцій», «1 234 567 транзакцій»; a failed read leaves the reason without a number and both ways out", async () => {
+  it("BUD-02@poc FR 23: the count takes the form of the language and is grouped — «1 транзакція», «3 транзакції», «12 транзакцій», «1 234 567 транзакцій»; a failed read leaves the reason without a number and both ways out", async () => {
     let count: number | null = 1;
     open({
       [`GET /v1/categories/${TRANSPORT.id}/usage`]: () =>
@@ -1083,7 +1083,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(dialog.querySelectorAll("li")).toHaveLength(0);
   });
 
-  it("BUD-01@PoC AC23: «Продукти» held only by its limit — the confirmation says «Ліміт 400,00 € теж буде видалено», and the delete is sent with the confirmation of the limit", async () => {
+  it("BUD-01@poc AC23: «Продукти» held only by its limit — the confirmation says «Ліміт 400,00 € теж буде видалено», and the delete is sent with the confirmation of the limit", async () => {
     const seen: string[] = [];
     const api = open({
       [`GET /v1/categories/${PRODUCTS.id}/usage`]: usage({
@@ -1104,7 +1104,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(api.calls.filter((c) => c.method === "DELETE")).toHaveLength(1);
   });
 
-  it("BUD-01@PoC AC24: a category only a category rule refers to is deleted after the confirmation, which says the rule gets «Потребує уваги»; no confirmation of a limit is sent", async () => {
+  it("BUD-01@poc AC24: a category only a category rule refers to is deleted after the confirmation, which says the rule gets «Потребує уваги»; no confirmation of a limit is sent", async () => {
     const seen: string[] = [];
     open({
       [`GET /v1/categories/${PRODUCTS.id}/usage`]: usage({ deletable: true, rules: 1 }),
@@ -1125,7 +1125,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     await waitFor(() => expect(seen).toEqual([""]));
   });
 
-  it("BUD-01@PoC AC23: when the usage could not be read, a deletable category is confirmed plainly; the server's «CATEGORY_LIMIT_CONFIRM» brings the dialog to the limit's confirmation instead of an error", async () => {
+  it("BUD-01@poc AC23: when the usage could not be read, a deletable category is confirmed plainly; the server's «CATEGORY_LIMIT_CONFIRM» brings the dialog to the limit's confirmation instead of an error", async () => {
     let limited = false;
     const seen: string[] = [];
     open({
@@ -1157,7 +1157,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     await waitFor(() => expect(seen).toEqual(["", "?confirmLimit=true"]));
   });
 
-  it("BUD-01@PoC AC19: a category that data holds meanwhile — the delete answers «CATEGORY_NOT_EMPTY» and the dialog shows the reasons with their counts, not a general error", async () => {
+  it("BUD-01@poc AC19: a category that data holds meanwhile — the delete answers «CATEGORY_NOT_EMPTY» and the dialog shows the reasons with their counts, not a general error", async () => {
     let held = false;
     open({
       [`GET /v1/categories/${PRODUCTS.id}/usage`]: () =>
@@ -1177,7 +1177,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(within(dialog).queryByRole("button", { name: "Видалити" })).toBeNull();
   });
 
-  it("BUD-02@PoC AC12: the pencil «Змінити ліміт» of «Продукти» turns the sum into a 32 px field in the same cell with ✓ and ✕, with no popover or modal dialog; Enter saves with the budget's version and the page is read again", async () => {
+  it("BUD-02@poc AC12: the pencil «Змінити ліміт» of «Продукти» turns the sum into a 32 px field in the same cell with ✓ and ✕, with no popover or modal dialog; Enter saves with the budget's version and the page is read again", async () => {
     const api = open({ "PATCH /v1/budget/plan": { status: 200, body: budget.budget } });
     await screen.findByRole("table");
     const pencil = within(rowFor("Продукти")).getByRole("button", { name: "Змінити ліміт «Продукти»" });
@@ -1214,7 +1214,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(screen.getByRole("button", { name: "Скасувати" })).toBeTruthy();
   });
 
-  it("BUD-02@PoC FR 7: in the limit field Escape closes it without a request; a click outside saves; a negative number is refused under the field with ✓ inactive", async () => {
+  it("BUD-02@poc FR 7: in the limit field Escape closes it without a request; a click outside saves; a negative number is refused under the field with ✓ inactive", async () => {
     const api = open({ "PATCH /v1/budget/plan": { status: 200, body: budget.budget } });
     await screen.findByRole("table");
     const openField = () => {
@@ -1245,7 +1245,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     });
   });
 
-  it("BUD-02@PoC FR 7: «Залишок» of the row follows the typed limit while the field is open; Tab saves and opens the limit of the next category", async () => {
+  it("BUD-02@poc FR 7: «Залишок» of the row follows the typed limit while the field is open; Tab saves and opens the limit of the next category", async () => {
     const api = open({ "PATCH /v1/budget/plan": { status: 200, body: budget.budget } });
     await screen.findByRole("table");
     fireEvent.click(within(rowFor("Продукти")).getByRole("button", { name: "Змінити ліміт «Продукти»" }));
@@ -1261,7 +1261,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     );
   });
 
-  it("BUD-02@PoC FR 7: «Скасувати» of the toast puts the previous limit back with the budget's version", async () => {
+  it("BUD-02@poc FR 7: «Скасувати» of the toast puts the previous limit back with the budget's version", async () => {
     const api = open({ "PATCH /v1/budget/plan": { status: 200, body: budget.budget } });
     await screen.findByRole("table");
     fireEvent.click(within(rowFor("Продукти")).getByRole("button", { name: "Змінити ліміт «Продукти»" }));
@@ -1277,7 +1277,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     });
   });
 
-  it("BUD-02@PoC FR 7: a row of «Поза планом» has «Задати ліміт» that opens the field in its cell; a refused save keeps the field and says so under it; the limit set is saved with ✓", async () => {
+  it("BUD-02@poc FR 7: a row of «Поза планом» has «Задати ліміт» that opens the field in its cell; a refused save keeps the field and says so under it; the limit set is saved with ✓", async () => {
     let refuse = true;
     const api = open({
       "PATCH /v1/budget/plan": () =>
@@ -1321,7 +1321,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     return api;
   }
 
-  it("BUD-02@PoC FR 7: «Скасувати» in the toast of the first limit of a category (no previous value) removes the limit and reads the page again, with no error", async () => {
+  it("BUD-02@poc FR 7: «Скасувати» in the toast of the first limit of a category (no previous value) removes the limit and reads the page again, with no error", async () => {
     const api = await saveThenUndo("Подорожі", "150", { status: 200, body: budget.budget });
     expect(api.calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({
       version: 7,
@@ -1335,7 +1335,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(screen.queryByText("Не вдалося змінити бюджет. Спробуйте ще раз")).toBeNull();
   });
 
-  it("BUD-02@PoC FR 7: a refused «Скасувати» of the limit toast says so in an error toast that stays until it is closed; the previous limit is not restored silently", async () => {
+  it("BUD-02@poc FR 7: a refused «Скасувати» of the limit toast says so in an error toast that stays until it is closed; the previous limit is not restored silently", async () => {
     const api = await saveThenUndo("Продукти", "450", problem(503, "MODULE_UNAVAILABLE"));
     expect(api.calls.filter((c) => c.method === "PATCH").at(-1)?.body).toEqual({
       version: 7,
@@ -1346,7 +1346,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(screen.queryByRole("button", { name: "Скасувати" })).toBeNull();
   });
 
-  it("BUD-02@PoC FR 7: «Скасувати» of the limit toast on a conflict of versions (the budget changed in another window) says so, and the page is read again", async () => {
+  it("BUD-02@poc FR 7: «Скасувати» of the limit toast on a conflict of versions (the budget changed in another window) says so, and the page is read again", async () => {
     const api = await saveThenUndo("Подорожі", "150", problem(409, "VERSION_CONFLICT"));
     expect(await screen.findByText("Не вдалося змінити бюджет. Спробуйте ще раз")).toBeTruthy();
     await waitFor(() =>
@@ -1356,7 +1356,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     );
   });
 
-  it("BUD-02@PoC FR 7: «Скасувати» of a limit that had a previous value, on a conflict of versions, shows the error toast and reads the page again", async () => {
+  it("BUD-02@poc FR 7: «Скасувати» of a limit that had a previous value, on a conflict of versions, shows the error toast and reads the page again", async () => {
     const api = await saveThenUndo("Продукти", "450", problem(409, "VERSION_CONFLICT"));
     expect(await screen.findByText("Не вдалося змінити бюджет. Спробуйте ще раз")).toBeTruthy();
     await waitFor(() =>
@@ -1366,7 +1366,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     );
   });
 
-  it("BUD-02@PoC FR 7: «Додати категорію» in the heading of a group adds an editable row first in the group — the list («Поза планом · є витрати», then the categories without a limit, then «Нова категорія…»), the limit with the 3-month average in the field, «обов’язкова», ✓ and ✕", async () => {
+  it("BUD-02@poc FR 7: «Додати категорію» in the heading of a group adds an editable row first in the group — the list («Поза планом · є витрати», then the categories without a limit, then «Нова категорія…»), the limit with the 3-month average in the field, «обов’язкова», ✓ and ✕", async () => {
     const api = open({
       "GET /v1/categories": { status: 200, body: tree([...CATS, TRAVEL, FUN, HIDDEN]) },
       "GET /v1/budget/wizard": averages,
@@ -1409,7 +1409,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     await waitFor(() => expect(document.querySelector(".bud-add-row")).toBeNull());
   });
 
-  it("BUD-02@PoC FR 7: ✓ of the add row does nothing until a category and a limit are chosen; ✕ closes the row and writes nothing", async () => {
+  it("BUD-02@poc FR 7: ✓ of the add row does nothing until a category and a limit are chosen; ✕ closes the row and writes nothing", async () => {
     const api = open({ "GET /v1/categories": { status: 200, body: tree([...CATS, TRAVEL, FUN]) } });
     await screen.findByRole("table");
     addInGroup("Щоденне");
@@ -1425,7 +1425,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(api.calls.some((c) => c.method === "PATCH")).toBe(false);
   });
 
-  it("BUD-02@PoC FR 23: «Нова категорія…» of the add row creates a custom expense category in that group and chooses it in the row at once", async () => {
+  it("BUD-02@poc FR 23: «Нова категорія…» of the add row creates a custom expense category in that group and chooses it in the row at once", async () => {
     const NEW_ID = id(20);
     const NEW_CAT = {
       ...category({ id: NEW_ID, name: "Обіди на роботі", kind: "expense", deletable: true }, G_DAILY),
@@ -1463,7 +1463,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     );
   });
 
-  it("BUD-02@PoC AC22: on «Бюджет» «Додати категорію» in the group «Щоденне» adds the editable row first in the group, under its heading; no modal dialog opens", async () => {
+  it("BUD-02@poc AC22: on «Бюджет» «Додати категорію» in the group «Щоденне» adds the editable row first in the group, under its heading; no modal dialog opens", async () => {
     open({ "GET /v1/categories": { status: 200, body: tree([...CATS, TRAVEL, FUN]) } });
     await screen.findByRole("table");
     addInGroup("Щоденне");
@@ -1475,7 +1475,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("BUD-02@PoC FR 7: the group heading has no bordered text button — «Додати категорію» is an item of its «…» menu (an icon button), and opening it adds the row", async () => {
+  it("BUD-02@poc FR 7: the group heading has no bordered text button — «Додати категорію» is an item of its «…» menu (an icon button), and opening it adds the row", async () => {
     open({ "GET /v1/categories": { status: 200, body: tree([...CATS, TRAVEL, FUN]) } });
     await screen.findByRole("table");
     const headingRow = document.querySelector<HTMLElement>(`tbody[data-group="${G_DAILY}"] .bud-group`)!;
@@ -1529,7 +1529,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(document.querySelector(`tbody[data-group="${G_EMPTY}"] .bud-add-row`)).toBeTruthy();
   });
 
-  it("DS-01@PoC AC 16: «Додати категорію» in the table of the budget categories adds the editable row first in the group with the category, the limit, «обов’язкова», ✓ and ✕; no modal dialog opens", async () => {
+  it("DS-01@poc AC 16: «Додати категорію» in the table of the budget categories adds the editable row first in the group with the category, the limit, «обов’язкова», ✓ and ✕; no modal dialog opens", async () => {
     open({ "GET /v1/categories": { status: 200, body: tree([...CATS, TRAVEL, FUN]) } });
     await screen.findByRole("table");
     addInGroup("Щоденне");
@@ -1543,7 +1543,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("BUD-02@PoC FR 21: a row of the card «Дохід» has «…» with «Перейменувати» of the income category; a taken name is refused with «Така назва вже існує»", async () => {
+  it("BUD-02@poc FR 21: a row of the card «Дохід» has «…» with «Перейменувати» of the income category; a taken name is refused with «Така назва вже існує»", async () => {
     const state = { name: "Фриланс" };
     const api = open({
       [`PATCH /v1/categories/${FREELANCE.id}`]: (call) => {
@@ -1581,7 +1581,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     ]);
   });
 
-  it("BUD-02@PoC AC23: «Обов’язкова» shows «обов’язкова» in the row at once, and «Прибрати з бюджету» moves the row to «Поза планом» with «поза бюджетом»", async () => {
+  it("BUD-02@poc AC23: «Обов’язкова» shows «обов’язкова» in the row at once, and «Прибрати з бюджету» moves the row to «Поза планом» with «поза бюджетом»", async () => {
     const live = { mandatory: false, removed: false };
     const api = open({
       [`PATCH /v1/categories/${PRODUCTS.id}`]: () => {
@@ -1647,7 +1647,7 @@ describe("BUD-02@PoC i) «Бюджет»", () => {
     expect(api.calls.some((c) => c.method === "PATCH" && c.path === "/v1/budget/plan")).toBe(true);
   });
 
-  it("BUD-02@PoC FR 16: a past month shows the plan of its snapshot — no pencil, no «Задати ліміт», no «Додати категорію»", async () => {
+  it("BUD-02@poc FR 16: a past month shows the plan of its snapshot — no pencil, no «Задати ліміт», no «Додати категорію»", async () => {
     open({
       "GET /v1/budget/periods/2026-11": { status: 200, body: period({ mode: "past" }) },
     });

@@ -4,6 +4,7 @@
 // non-tool-result message; messages queued before its first model call belong to the same turn, the first one is
 // its cause. Pure functions; the transcript is the lead's own JSONL.
 import { prInLabel } from "./meta.mjs";
+import { percents } from "./steps.mjs";
 
 /** Causes in the column order of the table. */
 export const CAUSES = [
@@ -80,10 +81,11 @@ const isToolResult = (rec) => Array.isArray(rec.message?.content) && rec.message
 const hasToolUse = (rec) => Array.isArray(rec.message?.content) && rec.message.content.some((x) => x?.type === "tool_use");
 
 /**
- * The turns of the lead's transcript: [{ at, cause, pr, context }] — context is input + cache write + cache read of
- * the turn's first model call (what the wake cost to read), undefined when the turn has none.
+ * The turns of the lead's transcript: [{ at, cause, pr, context, ids }] — context is input + cache write + cache read of
+ * the turn's first model call (what the wake cost to read), undefined when the turn has none; ids — the `message.id` of
+ * every model call of the turn. `all`: also the turns that started outside --since/--until (their calls may be inside).
  */
-export function leadTurns(text, { since, until, agentPr } = {}) {
+export function leadTurns(text, { since, until, agentPr, all = false } = {}) {
   const from = since ? Date.parse(since) : -Infinity;
   const to = until ? Date.parse(until) : Infinity;
   const turns = [];
@@ -115,7 +117,7 @@ export function leadTurns(text, { since, until, agentPr } = {}) {
       }
       if (idle) {
         const at = Date.parse(rec.timestamp ?? "");
-        cur = { at, ...classify(rec, agentPr), context: undefined, open: true };
+        cur = { at, ...classify(rec, agentPr), context: undefined, open: true, ids: new Set() };
         if (!(at >= from && at < to)) cur.outside = true;
         turns.push(cur);
         idle = false;
@@ -124,6 +126,7 @@ export function leadTurns(text, { since, until, agentPr } = {}) {
     }
     if (rec.type === "assistant") {
       const u = rec.message?.usage;
+      if (cur && u && rec.message?.id) cur.ids.add(rec.message.id);
       if (cur?.open && u) {
         cur.context = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
         cur.open = false;
@@ -131,7 +134,32 @@ export function leadTurns(text, { since, until, agentPr } = {}) {
       idle = !hasToolUse(rec);
     }
   }
-  return turns.filter((t) => !t.outside).map(({ at, cause, pr, context }) => ({ at, cause, pr, context }));
+  return turns.filter((t) => all || !t.outside).map(({ at, cause, pr, context, ids }) => ({ at, cause, pr, context, ids: [...ids] }));
+}
+
+/** The «no PR» key of `coord.pr`. */
+export const NO_PR = "—";
+
+/**
+ * What the lead's coordination went to (owner, 2026-12-16: «хочу розуміти алокацію витрат ведучого, на що саме
+ * прийшли ці ресурси»): the cost of every model call of the day (`cost`: Map message.id → weight, the day's calls only)
+ * summed per turn, then per mille by the turn's PR (`#N`, or «—») and by its cause (CAUSES). A call outside every turn
+ * (before the first one) is «—» and «platform». → { pr: { key: ‰ }, cause: { key: ‰ } }, each adding up to 1000, or
+ * null when the day costs nothing.
+ */
+export function coordOf(turns, cost) {
+  const pr = {}, cause = {}, left = new Map(cost);
+  const add = (p, c, w) => ((pr[p] = (pr[p] ?? 0) + w), (cause[c] = (cause[c] ?? 0) + w));
+  for (const t of turns) {
+    for (const id of t.ids ?? []) {
+      if (!left.has(id)) continue;
+      add(t.pr ?? NO_PR, t.cause, left.get(id));
+      left.delete(id);
+    }
+  }
+  for (const w of left.values()) add(NO_PR, "platform", w);
+  const p = percents(pr, 1000), c = percents(cause, 1000);
+  return p && c ? { pr: p, cause: c } : null;
 }
 
 const thousands = (n) => String(Math.round(n / 1000)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");

@@ -9,7 +9,7 @@ import { plain, renderAt, resetAuthState, SUPPORT_ID, type Reply, withTestSpace 
 import { numberProblem, parseRate } from "./newAccount.ts";
 
 /**
- * FIN-01@PoC c2) — S-052 «Новий рахунок» on the CMP-21 b) form dialog over S-050 (canvas PocMoneyNewAcc,
+ * FIN-01@poc c2) — S-052 «Новий рахунок» on the CMP-21 b) form dialog over S-050 (canvas PocMoneyNewAcc,
  * PocMoneyNewAccStep3, PocMoneyNewAccLoan and PocMoneyNewAccTexts), on `POST /v1/accounts`, the NBU directory
  * `GET /v1/accounts/banks` and `POST /v1/accounts/duplicate-check`. Synthetic accounts and banks only.
  */
@@ -136,8 +136,8 @@ beforeEach(() => {
   installMatchMedia();
 });
 
-describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
-  it("FIN-01@PoC FR 3: three steps «1 Основне · 2 Залишок · 3 Додатково», one hint «Поля з * обов’язкові.», «Далі» only once the step is valid, «Назад» keeps the values", async () => {
+describe("FIN-01@poc S-052 «Новий рахунок»", () => {
+  it("FIN-01@poc FR 3: three steps «1 Основне · 2 Залишок · 3 Додатково», one hint «Поля з * обов’язкові.», «Далі» only once the step is valid, «Назад» keeps the values", async () => {
     await open(api().client);
     const steps = within(dialog()).getByRole("list", { name: "Кроки форми" });
     expect(
@@ -166,7 +166,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect((field(NAME) as HTMLInputElement).value).toBe("Щоденний");
   });
 
-  it("FIN-01@PoC FR 1: the types in order with «Поточний» by default, each with its one-line description under the field", async () => {
+  it("FIN-01@poc FR 1: the types in order with «Поточний» by default, each with its one-line description under the field", async () => {
     await open(api().client);
     const type = within(shown()).getByRole("combobox", { name: /^Тип рахунку/ }) as HTMLSelectElement;
     expect([...type.options].filter((o) => o.value).map((o) => o.textContent)).toEqual([
@@ -187,7 +187,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     );
   });
 
-  it("FIN-01@PoC AC2, FR 5: without a name or a currency «Додати рахунок» is inactive, says what to fill and creates nothing", async () => {
+  it("FIN-01@poc AC2, FR 5: without a name or a currency «Додати рахунок» is inactive, says what to fill and creates nothing", async () => {
     const fake = api();
     await open(fake.client);
     const submit = button("Додати рахунок");
@@ -203,7 +203,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(fake.creates()).toHaveLength(0);
   });
 
-  it("FIN-01@PoC FR 5: empty and invalid fields together — the S-052 text «Щоб додати рахунок, заповніть: …; виправте: …»", async () => {
+  it("FIN-01@poc FR 5: empty and invalid fields together — the S-052 text «Щоб додати рахунок, заповніть: …; виправте: …»", async () => {
     await open(api().client);
     fireEvent.change(field(NAME), { target: { value: "x".repeat(81) } });
     expect(reason()).toBe(
@@ -215,7 +215,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     );
   });
 
-  it("FIN-01@PoC AC1, AC22, FR 4: «Приват» finds «ПриватБанк» in the NBU directory; the account is created with that bank, «Україна», the balance on the date — one request (FLW-17@PoC FR 1)", async () => {
+  it("FIN-01@poc AC1, AC22, FR 4: «Приват» finds «ПриватБанк» in the NBU directory; the account is created with that bank, «Україна», the balance on the date — one request (FLW-17@poc FR 1)", async () => {
     const fake = api();
     await open(fake.client);
     expect(await within(shown()).findByText("Джерело: Національний банк України (bank.gov.ua)")).toBeTruthy();
@@ -236,7 +236,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/money/accounts"));
   });
 
-  it("FLW-34@PoC FR 1: a manual account «Гаманець» of the type «Готівка» is added with the balance and the currency entered — 800,00 EUR on the date", async () => {
+  it("FLW-34@poc FR 1: a manual account «Гаманець» of the type «Готівка» is added with the balance and the currency entered — 800,00 EUR on the date", async () => {
     const fake = api();
     await open(fake.client);
     fireEvent.change(within(shown()).getByRole("combobox", { name: /^Тип рахунку/ }), {
@@ -279,7 +279,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(fake.sent.some((c) => c.path === "/v1/budget")).toBe(false);
   });
 
-  it("FIN-01@PoC AC22, FR 4: «Інша установа» takes a typed name and a country (Revolut, Литва); the directory is not changed", async () => {
+  it("FIN-01@poc AC22, FR 4: «Інша установа» takes a typed name and a country (Revolut, Литва); the directory is not changed", async () => {
     const fake = api();
     await open(fake.client);
     fireEvent.click(await within(shown()).findByRole("button", { name: /Банк або установа/ }));
@@ -300,7 +300,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     );
   });
 
-  it("FIN-01@PoC FR 4: «Обрати банк з довідника» («✕» beside «Інша установа») brings the directory back and clears the typed name", async () => {
+  it("FIN-01@poc FR 4: «Обрати банк з довідника» («✕» beside «Інша установа») brings the directory back and clears the typed name", async () => {
     await open(api().client);
     fireEvent.click(await within(shown()).findByRole("button", { name: /Банк або установа/ }));
     fireEvent.click(within(shown()).getByRole("option", { name: "Інша установа" }));
@@ -311,7 +311,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(within(shown()).queryByRole("textbox", { name: /^Назва установи/ })).toBeNull();
   });
 
-  it("FIN-01@PoC FR 4: a search without a match says «Банк не знайдено. Оберіть «Інша установа».»", async () => {
+  it("FIN-01@poc FR 4: a search without a match says «Банк не знайдено. Оберіть «Інша установа».»", async () => {
     await open(api().client);
     fireEvent.click(await within(shown()).findByRole("button", { name: /Банк або установа/ }));
     fireEvent.change(within(shown()).getByRole("combobox", { name: "Знайдіть банк за назвою" }), {
@@ -328,7 +328,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     ).toEqual(["Інша установа"]);
   });
 
-  it("FIN-01@PoC AC15, FR 25: the same bank, IBAN and currency — «Такий рахунок уже є: ПриватБанк ••1234» under the number with «Відкрити наявний»; «Додати рахунок» inactive (FLW-17@PoC AC3)", async () => {
+  it("FIN-01@poc AC15, FR 25: the same bank, IBAN and currency — «Такий рахунок уже є: ПриватБанк ••1234» under the number with «Відкрити наявний»; «Додати рахунок» inactive (FLW-17@poc AC3)", async () => {
     const checks: unknown[] = [];
     const fake = api({
       "POST /v1/accounts/duplicate-check": (call) => {
@@ -360,7 +360,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(reason()).toBe("Щоб продовжити, виправте: Номер · останні 4 цифри картки або IBAN");
   });
 
-  it("FIN-01@PoC AC17, FR 6: the form has no «Власники» and no «Порівну» on any step", async () => {
+  it("FIN-01@poc AC17, FR 6: the form has no «Власники» and no «Порівну» on any step", async () => {
     await open(api().client);
     await fillBasics();
     fireEvent.click(button("Далі"));
@@ -369,7 +369,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(within(dialog()).queryByText(/Порівну/)).toBeNull();
   });
 
-  it("FIN-01@PoC FR 3, AC18: «Кредит» — «Залишок боргу*», step 3 with the required «Ставка, % річних*» and «Щомісячний платіж*»; the loan is created with them", async () => {
+  it("FIN-01@poc FR 3, AC18: «Кредит» — «Залишок боргу*», step 3 with the required «Ставка, % річних*» and «Щомісячний платіж*»; the loan is created with them", async () => {
     const fake = api();
     await open(fake.client, `${FORM}?type=loan`);
     expect((within(shown()).getByRole("combobox", { name: /^Тип рахунку/ }) as HTMLSelectElement).value).toBe(
@@ -402,7 +402,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     });
   });
 
-  it("FIN-01@PoC FR 3: «Кредит» step 3 has the optional checkbox «Ставка змінна», off by default; on, the loan is created with rateVariable and the rate stays in «Ставка, % річних*»", async () => {
+  it("FIN-01@poc FR 3: «Кредит» step 3 has the optional checkbox «Ставка змінна», off by default; on, the loan is created with rateVariable and the rate stays in «Ставка, % річних*»", async () => {
     const fake = api();
     await open(fake.client, `${FORM}?type=loan`);
     fireEvent.change(field(NAME), { target: { value: "Іпотека" } });
@@ -425,7 +425,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(fake.creates()[0]!.body).toMatchObject({ kind: "loan", annualRate: "4.2", rateVariable: true });
   });
 
-  it("FIN-01@PoC FR 3: «Ставка змінна» is not sent while it is off", async () => {
+  it("FIN-01@poc FR 3: «Ставка змінна» is not sent while it is off", async () => {
     const fake = api();
     await open(fake.client, `${FORM}?type=loan`);
     fireEvent.change(field(NAME), { target: { value: "Іпотека" } });
@@ -442,7 +442,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(fake.creates()[0]!.body).not.toHaveProperty("rateVariable");
   });
 
-  it("FIN-01@PoC FR 3: «Депозит» step 3 has no «Ставка змінна»", async () => {
+  it("FIN-01@poc FR 3: «Депозит» step 3 has no «Ставка змінна»", async () => {
     await open(api().client, `${FORM}?type=deposit`);
     await fillBasics("Депозит EUR", "10000");
     fireEvent.click(button("Далі"));
@@ -450,7 +450,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(within(shown()).queryByRole("checkbox", { name: "Ставка змінна" })).toBeNull();
   });
 
-  it("FIN-01@PoC FR 8: «Депозит» shows «Ставка, % річних», «Дата відкриття» and «Дата закінчення» on step 3", async () => {
+  it("FIN-01@poc FR 8: «Депозит» shows «Ставка, % річних», «Дата відкриття» and «Дата закінчення» on step 3", async () => {
     await open(api().client, `${FORM}?type=deposit`);
     await fillBasics("Депозит EUR", "10000");
     fireEvent.click(button("Далі"));
@@ -463,7 +463,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(within(shown()).getByRole("textbox", { name: /^Дата закінчення/ })).toBeTruthy();
   });
 
-  it("FIN-01@PoC FR 12: «+ додати ще валюту» on «Поточний» adds a currency row; the account is created with both currencies", async () => {
+  it("FIN-01@poc FR 12: «+ додати ще валюту» on «Поточний» adds a currency row; the account is created with both currencies", async () => {
     const fake = api();
     await open(fake.client);
     await fillBasics("Мультивалютний", "1000", "EUR");
@@ -485,7 +485,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     ]);
   });
 
-  it("FIN-01@PoC FR 3: a full card number in «Номер» is refused before it is sent; a malformed number says what to enter", () => {
+  it("FIN-01@poc FR 3: a full card number in «Номер» is refused before it is sent; a malformed number says what to enter", () => {
     expect(numberProblem("4417")).toBeNull();
     expect(numberProblem("4111 1111 1111 1111")).toBe("newAccount.error.number.card");
     expect(numberProblem("UA213223130000026007233566001")).toBeNull();
@@ -497,7 +497,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(parseRate("3.555")).toBeNull();
   });
 
-  it("FIN-01@PoC FR 3: a retried «Додати рахунок» keeps its Idempotency-Key; a changed request takes a new one", async () => {
+  it("FIN-01@poc FR 3: a retried «Додати рахунок» keeps its Idempotency-Key; a changed request takes a new one", async () => {
     let fail = true;
     const fake = api({
       "POST /v1/accounts": () =>
@@ -535,7 +535,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(c).not.toBe(a);
   });
 
-  it("FIN-01@PoC FR 3: «Валюта*» offers ISO 4217 codes only — no crypto (USDT, BTC) and no metals (XAU)", async () => {
+  it("FIN-01@poc FR 3: «Валюта*» offers ISO 4217 codes only — no crypto (USDT, BTC) and no metals (XAU)", async () => {
     await open(api().client);
     fireEvent.change(field(NAME), { target: { value: "Щоденний" } });
     fireEvent.click(button("Далі"));
@@ -551,7 +551,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(codes.every((c) => currencyInfo(c).kind === "fiat")).toBe(true);
   });
 
-  it('FIN-01@PoC FR 3: «1200,5» typed before JPY (0 decimals) is refused once JPY is chosen, and «Залишок» is named; «1200» is sent as "1200"', async () => {
+  it('FIN-01@poc FR 3: «1200,5» typed before JPY (0 decimals) is refused once JPY is chosen, and «Залишок» is named; «1200» is sent as "1200"', async () => {
     const fake = api();
     await open(fake.client);
     await fillBasics("Єна", "1200,5", "JPY");
@@ -571,7 +571,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     });
   });
 
-  it('FIN-01@PoC FR 3: «1,234» typed before KWD (3 decimals) is valid once KWD is chosen and is sent as "1.234"', async () => {
+  it('FIN-01@poc FR 3: «1,234» typed before KWD (3 decimals) is valid once KWD is chosen and is sent as "1.234"', async () => {
     const fake = api();
     await open(fake.client);
     await fillBasics("Динар", "1,234", "KWD");
@@ -584,7 +584,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     });
   });
 
-  it("FIN-01@PoC FR 25: a 409 ACCOUNT_DUPLICATE on «Додати рахунок» says «Такий рахунок уже є: …», not the general save error", async () => {
+  it("FIN-01@poc FR 25: a 409 ACCOUNT_DUPLICATE on «Додати рахунок» says «Такий рахунок уже є: …», not the general save error", async () => {
     let duplicate = false;
     const fake = api({
       "POST /v1/accounts/duplicate-check": () => ({
@@ -620,7 +620,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(disabled(button("Додати рахунок"))).toBe(true);
   });
 
-  it("FIN-01@PoC FR 3: no connection keeps the form and says «Не вдалося з’єднатися. Спробуйте ще раз»", async () => {
+  it("FIN-01@poc FR 3: no connection keeps the form and says «Не вдалося з’єднатися. Спробуйте ще раз»", async () => {
     await open(api({ "POST /v1/accounts": "network" }).client);
     await fillBasics();
     fireEvent.click(button("Додати рахунок"));
@@ -628,7 +628,7 @@ describe("FIN-01@PoC S-052 «Новий рахунок»", () => {
     expect(window.location.hash).toBe(FORM);
   });
 
-  it("FIN-01@PoC FR 3: «Скасувати» closes the form back to «Рахунки» and creates nothing", async () => {
+  it("FIN-01@poc FR 3: «Скасувати» closes the form back to «Рахунки» and creates nothing", async () => {
     const fake = api();
     await open(fake.client);
     fireEvent.click(button("Скасувати"));
@@ -647,10 +647,10 @@ const dialogRule = () =>
     ),
   )?.[1] ?? "";
 
-describe("DS-01@PoC AC13: «Новий рахунок» at 1280 px follows the form rule", () => {
+describe("DS-01@poc AC13: «Новий рахунок» at 1280 px follows the form rule", () => {
   beforeEach(() => installMatchMedia({ width: 1280 }));
 
-  it("DS-01@PoC AC13: 560 px, the indicator «1 Основне · 2 Залишок · 3 Додатково», one hint, one column with labels over the fields; on step 2 only «Залишок» and «Валюта» side by side; «Додати рахунок» inactive until the required fields are valid", async () => {
+  it("DS-01@poc AC13: 560 px, the indicator «1 Основне · 2 Залишок · 3 Додатково», one hint, one column with labels over the fields; on step 2 only «Залишок» and «Валюта» side by side; «Додати рахунок» inactive until the required fields are valid", async () => {
     const fake = api();
     await open(fake.client);
     // 560 px: the default dialog size, `dialog-width` 560 px (the box shrinks only below 560 + 2 × 16 px).

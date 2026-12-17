@@ -1,11 +1,11 @@
-# CMP-73@PoC · SelectionBar — Панель вибору
+# CMP-73@poc · SelectionBar — Панель вибору
 > Згенеровано з [CMP-73.md](CMP-73.md) командою `node tools/req-check/index.mjs --views`. Не редагувати: змінюйте джерело.
 
-**Реліз:** PoC · **Пріоритет:** M
+**Реліз:** poc · **Пріоритет:** M
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: CMP-01@PoC, CMP-04@PoC, CMP-07@PoC, CMP-59@PoC, CMP-61@PoC
+- Залежить від: CMP-01@poc, CMP-04@poc, CMP-07@poc, CMP-59@poc, CMP-61@poc
 - Дизайн: S-046
 - Спільні правила: П-13, П-16, П-24, П-25, П-26, DS-06, DS-14
 - Сценарії: —

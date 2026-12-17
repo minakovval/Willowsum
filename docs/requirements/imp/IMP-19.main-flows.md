@@ -4,13 +4,13 @@
 **Реліз:** main-flows · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: IMP-19@PoC
+- Розширює: IMP-19@poc
 - Залежить від: IMP-01@main-flows
 - Дизайн: Files, Apply
 - Спільні правила: П-12, П-21, П-24
 - Сценарії: UC-IMP-01, UC-IMP-02, UC-IMP-18, UC-IMP-24
 - Модуль: import-sessions, file-parsers
-- Перевіряється: apps/api/src/modules/file-parsers/imp19-large-file.test.ts, apps/api/src/modules/import-sessions/domain/imp01-batch-states.test.ts, apps/api/test/imp01-import-batches.it.test.ts, apps/api/test/imp01-parse-step.it.test.ts, apps/api/test/imp08-review-api.it.test.ts, apps/api/test/bud21-failure-states.it.test.ts, apps/api/test/imp01-import-batch-lifecycle.it.test.ts, apps/web/src/import/imp08a-files.test.tsx, apps/web/src/import/imp08b-review.test.tsx
+- Перевіряється: apps/api/src/modules/file-parsers/imp19-large-file.test.ts, apps/api/src/modules/file-parsers/adapters/isolation/imp19-result-bounds.test.ts, apps/api/src/modules/import-sessions/domain/imp01-batch-states.test.ts, apps/api/test/imp01-import-batches.it.test.ts, apps/api/test/imp01-parse-step.it.test.ts, apps/api/test/imp08-review-api.it.test.ts, apps/api/test/bud21-failure-states.it.test.ts, apps/api/test/imp01-import-batch-lifecycle.it.test.ts, apps/web/src/import/imp08a-files.test.tsx, apps/web/src/import/imp08b-review.test.tsx
 
 **Мета.** Як користувач, я хочу, щоб великий файл розбирався у фоні з видимим прогресом, а межі файлу були названі, щоб не чекати наосліп.
 

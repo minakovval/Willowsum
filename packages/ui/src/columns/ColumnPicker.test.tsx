@@ -49,8 +49,8 @@ const openPanel = () => {
 };
 const shown = () => within(screen.getByRole("list", { name: "таблиця" })).queryAllByRole("listitem");
 
-describe("CMP-63@PoC v2 ColumnPicker", () => {
-  it("CMP-63@PoC v2 AC1: clearing «Категорія» removes the column at once, with no confirm button, and the change is announced", () => {
+describe("CMP-63@accounts ColumnPicker", () => {
+  it("CMP-63@accounts AC1: clearing «Категорія» removes the column at once, with no confirm button, and the change is announced", () => {
     render(<Case />);
     const dialog = openPanel();
     expect(shown().map((e) => e.textContent)).toEqual(["Назва", "Категорія", "Рахунок"]);
@@ -63,7 +63,7 @@ describe("CMP-63@PoC v2 ColumnPicker", () => {
     expect(screen.getByTestId("columns-announcement").textContent).toBe("Колонку «Категорія» показано");
   });
 
-  it("CMP-63@PoC v2 AC2: the required column «Назва» is a disabled checked box with the note «завжди»", () => {
+  it("CMP-63@accounts AC2: the required column «Назва» is a disabled checked box with the note «завжди»", () => {
     render(<Case />);
     const dialog = openPanel();
     const name = within(dialog).getByRole("checkbox", { name: /Назва/ }) as HTMLInputElement;
@@ -74,7 +74,7 @@ describe("CMP-63@PoC v2 ColumnPicker", () => {
     expect(shown().map((e) => e.textContent)).toContain("Назва");
   });
 
-  it("CMP-63@PoC v2 AC4: «Скинути до типових» shows the default set again and announces it", () => {
+  it("CMP-63@accounts AC4: «Скинути до типових» shows the default set again and announces it", () => {
     render(<Case initial={["category", "account"]} />);
     const dialog = openPanel();
     expect(shown().map((e) => e.textContent)).toEqual(["Назва"]);
@@ -86,7 +86,7 @@ describe("CMP-63@PoC v2 ColumnPicker", () => {
     expect(screen.getByTestId("columns-announcement").textContent).toBe("Показано типові колонки");
   });
 
-  it("CMP-63@PoC v2 «Клавіатура»: the button has aria-haspopup=dialog and aria-expanded; the panel is a dialog named «Колонки»; Esc closes it and focus returns to the button; focus starts on the first enabled box", () => {
+  it("CMP-63@accounts «Клавіатура»: the button has aria-haspopup=dialog and aria-expanded; the panel is a dialog named «Колонки»; Esc closes it and focus returns to the button; focus starts on the first enabled box", () => {
     render(<Case />);
     expect(opener().getAttribute("aria-haspopup")).toBe("dialog");
     expect(opener().getAttribute("aria-expanded")).toBe("false");
@@ -98,7 +98,7 @@ describe("CMP-63@PoC v2 ColumnPicker", () => {
     expect(document.activeElement).toBe(opener());
   });
 
-  it("CMP-63@PoC v2 states: hover and focus come from the stylesheet with tokens only (row hover surface-300, 3 px focus ring); empty, loading and error do not apply to a list of checkboxes", () => {
+  it("CMP-63@accounts states: hover and focus come from the stylesheet with tokens only (row hover surface-300, 3 px focus ring); empty, loading and error do not apply to a list of checkboxes", () => {
     const dir = dirname(fileURLToPath(import.meta.url));
     const css = readFileSync(join(dir, "../styles/components.css"), "utf8").replace(/\s+/g, " ");
     expect(css).toContain(".ws-column-picker-list li:hover { background: var(--ws-surface-300); }");
@@ -109,7 +109,7 @@ describe("CMP-63@PoC v2 ColumnPicker", () => {
     expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
   });
 
-  it("CMP-63@PoC v2 «Колір не єдина ознака»: a chosen column is a ticked native checkbox, not only a colour", () => {
+  it("CMP-63@accounts «Колір не єдина ознака»: a chosen column is a ticked native checkbox, not only a colour", () => {
     render(<Case initial={["account"]} />);
     const dialog = openPanel();
     expect((within(dialog).getByRole("checkbox", { name: "Рахунок" }) as HTMLInputElement).checked).toBe(

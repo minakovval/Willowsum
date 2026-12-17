@@ -48,6 +48,9 @@ release keys of `docs/plans/releases.md` in several PRs, without changing the te
 file `docs/requirements/release-map.json` (decided slices, items that go to another key than their slice, open
 slices); `node tools/req-check/index.mjs --release-map` counts it and checks it against the plan, and `--show`
 prints the plan release of a slice. A slice with no decision is **open**: it is a question to the owner, not a default.
+After `migrate-releases.mjs --write` the slices carry plan keys: an entry «ID@old value» then holds when the requirement has a
+slice with the mapped key, so `--release-map` keeps passing. `migrate-releases.mjs` re-resolves every «Залежить від: ID@key» to the
+slice in effect (`--reresolve-weak`: also a reference to a later slice) and maps the journeys' «Реліз етапу:» and `| Реліз |` rows.
 
 **Link header.** Right after the «Реліз» line, one field per line, fields in this fixed order; values are
 comma-separated IDs, `—` for an empty list:
@@ -296,44 +299,44 @@ requirement is kept in the README of that module.
 
 | Code | Folder | Scope | Requirements | Release mix |
 | --- | --- | --- | --- | --- |
-| ACC | [acc/](acc/README.md) | Account, sign-in, 2FA, sessions, profile, household space, roles, scope, audit log | 12 | PoC 5, PoC v2 1, MVP 4, v1-mobile 1, v2 1 |
-| SUB | [sub/](sub/README.md) | Plans, entitlements, subscription lifecycle, billing and payments | 8 | MVP 5, v2 3 |
-| ADM | [adm/](adm/README.md) | Platform admin panel: feature catalogue, plan x feature matrix, versions, staff | 9 | MVP 5, v1 4 |
-| AST | [ast/](ast/README.md) | Physical assets, liabilities and collateral, lots, locations, groups, media | 17 | MVP 13, v1 3, v2 1 |
-| VAL | [val/](val/README.md) | Valuation: observations, current-value policy, FX, ownership shares, net worth, map | 11 | PoC 2, MVP 6, v1 3 |
-| FIN | [fin/](fin/README.md) | Accounts, bank aggregation, transactions, journal, recurring payments | 19 | PoC 4, PoC v2 2, MVP 3, v1 6, v2 4 |
-| INV | [inv/](inv/README.md) | Investment instruments, prices and FX service, cost basis | 3 | MVP 1, v1 2 |
-| CRY | [cry/](cry/README.md) | Crypto exchange journals and wallet/exchange/bank transfer pairing | 2 | v1 2 |
-| BUD | [bud/](bud/README.md) | Budget, categories, safe-to-spend, savings goals, spending reports | 21 | PoC 15, PoC v2 3, MVP 3 |
-| FCS | [fcs/](fcs/README.md) | Forecasts: period spending forecast, pace check and warnings, pace and forecast chart | 3 | PoC v2 3 |
-| DOC | [doc/](doc/README.md) | Document storage, document types, expiry dates and links, OCR migration | 3 | MVP 2, v2 1 |
-| INS | [ins/](ins/README.md) | Insurance policies, coverage analysis and insurance schedule | 2 | MVP 2 |
-| NOT | [not/](not/README.md) | Reminders, notifications and notification triggers | 2 | MVP 1, v1 1 |
-| DAT | [dat/](dat/README.md) | Universal list, global search, bulk actions, shared data rules | 5 | PoC 3, MVP 2 |
-| SUP | [sup/](sup/README.md) | Support and help centre | 1 | PoC v2 1 |
-| RPT | [rpt/](rpt/README.md) | Standard reports and report schedules | 2 | MVP 1, v2 1 |
-| IMP | [imp/](imp/README.md) | File import engine: uploads, batches, multi-currency events, pairing, recipes | 19 | PoC 15, MVP 3, main-flows 1 |
-| UX | [ux/](ux/README.md) | Onboarding, complexity levels, navigation, home screen, hide amounts, personalisation | 9 | PoC 1, MVP 5, v2 3 |
-| PLT | [plt/](plt/README.md) | Widgets, quick actions and other platforms | 2 | v1-mobile 1, v2 1 |
-| GRID | [grid/](grid/README.md) | Layout grid, navigation shell and page templates | 8 | PoC 5, MVP 3 |
-| WGT | [wgt/](wgt/README.md) | Home widgets: widget framework, registry, edit mode, one file per widget | 25 | MVP 25 |
-| CHT | [cht/](cht/README.md) | Charts: reusable chart components (time series, spending vs budget, composition) | 4 | PoC 2, PoC v2 1, MVP 1 |
-| L10N | [l10n/](l10n/README.md) | Localisation framework and translations | 2 | MVP 2 |
-| LEG | [leg/](leg/README.md) | Legal documents, consent and in-app privacy settings | 1 | MVP 1 |
-| VLT | [vlt/](vlt/README.md) | Personal documents vault: categories, encryption classes, sharing, emergency access | 21 | MVP 18, v2 3 |
-| AI | [ai/](ai/README.md) | AI assistant, explanations and document parsing | 4 | v1 3, v2 1 |
-| INT | [int/](int/README.md) | Open data access (API) | 1 | v2 1 |
-| PLN | [pln/](pln/README.md) | Long-term forecast, retirement modelling, estate planning | 3 | v2 3 |
-| ADV | [adv/](adv/README.md) | Financial adviser workspace (B2B) | 7 | v2 7 |
-| NFR | [nfr/](nfr/README.md) | Non-functional requirements: security, compliance, availability, performance, DoD | 19 | PoC 15, MVP 2, PoC v2 1, v1-mobile 1 |
-| DS | [ds/](ds/README.md) | Design system foundations: principles, brand, tokens, charts, status dictionary | 24 | PoC 16, PoC v2 2, MVP 6 |
-| CMP | [cmp/](cmp/README.md) | UI components (one requirement per component) | 78 | PoC 40, MVP 26, v1 3, PoC v2 9 |
-| FLW | [flw/](flw/README.md) | End-to-end user flows | 58 | PoC 11, MVP 28, v1 5, v2 9, PoC v2 5 |
-| JRN | [jrn/](jrn/README.md) | User journeys | 9 | PoC 2, MVP 3, v2 2, n/a 2 |
+| ACC | [acc/](acc/README.md) | Account, sign-in, 2FA, sessions, profile, household space, roles, scope, audit log | 12 | poc 5, accounts 1, family 4, mobile-apps 2 |
+| SUB | [sub/](sub/README.md) | Plans, entitlements, subscription lifecycle, billing and payments | 8 | family 3, beta 1, billing 3, advisors 1 |
+| ADM | [adm/](adm/README.md) | Platform admin panel: feature catalogue, plan x feature matrix, versions, staff | 9 | cloud 5, billing 4 |
+| AST | [ast/](ast/README.md) | Physical assets, liabilities and collateral, lots, locations, groups, media | 17 | family 2, capital-1 5, capital-2 9, capital-6 1 |
+| VAL | [val/](val/README.md) | Valuation: observations, current-value policy, FX, ownership shares, net worth, map | 11 | poc 2, family 1, capital-1 6, capital-2 2 |
+| FIN | [fin/](fin/README.md) | Accounts, bank aggregation, transactions, journal, recurring payments | 19 | poc 4, accounts 1, family 3, capital-3 3, capital-4 1, capital-5 2, aggregators 1, capital-6 3, planning 1 |
+| INV | [inv/](inv/README.md) | Investment instruments, prices and FX service, cost basis | 3 | accounts 1, capital-3 2 |
+| CRY | [cry/](cry/README.md) | Crypto exchange journals and wallet/exchange/bank transfer pairing | 2 | capital-5 2 |
+| BUD | [bud/](bud/README.md) | Budget, categories, safe-to-spend, savings goals, spending reports | 21 | poc 15, cloud 1, budget 3, family 2 |
+| FCS | [fcs/](fcs/README.md) | Forecasts: period spending forecast, pace check and warnings, pace and forecast chart | 3 | budget 3 |
+| DOC | [doc/](doc/README.md) | Document storage, document types, expiry dates and links, OCR migration | 3 | capital-4 3 |
+| INS | [ins/](ins/README.md) | Insurance policies, coverage analysis and insurance schedule | 2 | capital-4 2 |
+| NOT | [not/](not/README.md) | Reminders, notifications and notification triggers | 2 | family 1, mobile-apps 1 |
+| DAT | [dat/](dat/README.md) | Universal list, global search, bulk actions, shared data rules | 5 | poc 3, family 2 |
+| SUP | [sup/](sup/README.md) | Support and help centre | 1 | accounts 1 |
+| RPT | [rpt/](rpt/README.md) | Standard reports and report schedules | 2 | capital-1 1, reports-2 1 |
+| IMP | [imp/](imp/README.md) | File import engine: uploads, batches, multi-currency events, pairing, recipes | 19 | poc 15, main-flows 1, import 3 |
+| UX | [ux/](ux/README.md) | Onboarding, complexity levels, navigation, home screen, hide amounts, personalisation | 9 | poc 1, family 4, beta 1, web-2 2, reports-2 1 |
+| PLT | [plt/](plt/README.md) | Widgets, quick actions and other platforms | 2 | mobile-apps 2 |
+| GRID | [grid/](grid/README.md) | Layout grid, navigation shell and page templates | 8 | poc 5, cloud 1, family 1, capital-1 1 |
+| WGT | [wgt/](wgt/README.md) | Home widgets: widget framework, registry, edit mode, one file per widget | 25 | family 3, capital-1 19, capital-2 2, capital-3 1 |
+| CHT | [cht/](cht/README.md) | Charts: reusable chart components (time series, spending vs budget, composition) | 4 | poc 2, accounts 1, capital-1 1 |
+| L10N | [l10n/](l10n/README.md) | Localisation framework and translations | 2 | family 1, languages 1 |
+| LEG | [leg/](leg/README.md) | Legal documents, consent and in-app privacy settings | 1 | family 1 |
+| VLT | [vlt/](vlt/README.md) | Personal documents vault: categories, encryption classes, sharing, emergency access | 21 | vault 18, mobile-apps 3 |
+| AI | [ai/](ai/README.md) | AI assistant, explanations and document parsing | 4 | ai 3, doc-ai 1 |
+| INT | [int/](int/README.md) | Open data access (API) | 1 | open-api 1 |
+| PLN | [pln/](pln/README.md) | Long-term forecast, retirement modelling, estate planning | 3 | planning 3 |
+| ADV | [adv/](adv/README.md) | Financial adviser workspace (B2B) | 7 | advisors 7 |
+| NFR | [nfr/](nfr/README.md) | Non-functional requirements: security, compliance, availability, performance, DoD | 19 | poc 15, cloud 2, accounts 1, mobile-apps 1 |
+| DS | [ds/](ds/README.md) | Design system foundations: principles, brand, tokens, charts, status dictionary | 24 | poc 16, accounts 1, ui-base 1, ds 1, family 1, web-mobile 1, capital-1 2, beta 1 |
+| CMP | [cmp/](cmp/README.md) | UI components (one requirement per component) | 78 | poc 40, accounts 4, import 1, ui-base 4, family 4, web-mobile 1, capital-1 17, capital-2 1, capital-3 3, beta 2, billing 1 |
+| FLW | [flw/](flw/README.md) | End-to-end user flows | 58 | poc 11, accounts 1, import 2, budget 2, family 4, capital-1 6, capital-2 2, capital-3 1, capital-4 2, capital-5 1, beta 3, billing 4, vault 8, mobile-apps 1, vault-2 1, ai 1, capital-6 1, advisors 3, planning 2, doc-ai 1, open-api 1 |
+| JRN | [jrn/](jrn/README.md) | User journeys | 9 | poc 2, capital-4 1, beta 1, vault 1, mobile-apps 1, advisors 1, n/a 2 |
 | SCR | [scr/](scr/README.md) | Screen inventory and screen rules | 2 | n/a 2 |
-| ARC | [arc/](arc/README.md) | Architecture requirements | 11 | PoC 9, PoC v2 2 |
-| CICD | [cicd/](cicd/README.md) | CI/CD and operations requirements | 12 | PoC 6, MVP 5, v1-mobile 1 |
-| PRC | [prc/](prc/README.md) | Engineering and delivery process: requirement process (release slices, links, traceability), change process and impact analysis | 2 | PoC 2 |
+| ARC | [arc/](arc/README.md) | Architecture requirements | 11 | poc 9, cloud 1, accounts 1 |
+| CICD | [cicd/](cicd/README.md) | CI/CD and operations requirements | 12 | poc 6, cloud 5, mobile-apps 1 |
+| PRC | [prc/](prc/README.md) | Engineering and delivery process: requirement process (release slices, links, traceability), change process and impact analysis | 2 | poc 2 |
 | ANL | [anl/](anl/README.md) | Product analytics: local action counters, consented events with the action type only, owner panel, funnels, retention | 1 | analytics 1 |
 
 ## Folders

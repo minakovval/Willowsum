@@ -3,7 +3,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { SYNTHETIC_CAPTCHA_TOKEN } from "./captcha/config.ts";
 import { fakeApi, plain, problem, renderAt, resetAuthState, SUPPORT_ID, TOKEN } from "./testing.tsx";
 
-/** ACC-01@PoC S-001 «Реєстрація» (canvas PocSignUp): AC1–AC3, AC10, AC12, FR 3, FR 8, FR 12 and the UI states. */
+/** ACC-01@poc S-001 «Реєстрація» (canvas PocSignUp): AC1–AC3, AC10, AC12, FR 3, FR 8, FR 12 and the UI states. */
 const submit = () => screen.getByRole("button", { name: /Створити акаунт/ });
 const field = (name: RegExp) => screen.getByLabelText(name, { selector: "input" });
 const type = (name: RegExp, value: string) => fireEvent.change(field(name), { target: { value } });
@@ -26,7 +26,7 @@ beforeEach(() => {
   resetAuthState();
 });
 
-describe("ACC-01@PoC S-001 sign-up", () => {
+describe("ACC-01@poc S-001 sign-up", () => {
   it("AC2: an empty form keeps «Створити акаунт» inactive and says what to fix", () => {
     const { client, calls } = fakeApi({});
     renderAt("#/signup", client);
@@ -73,7 +73,7 @@ describe("ACC-01@PoC S-001 sign-up", () => {
     expect(field(/^Email/).getAttribute("aria-invalid")).toBe("true");
   });
 
-  it("FR 12: without the CAPTCHA the button stays inactive and says so (FLW-01@PoC AC8)", () => {
+  it("FR 12: without the CAPTCHA the button stays inactive and says so (FLW-01@poc AC8)", () => {
     const { client } = fakeApi({});
     renderAt("#/signup", client);
     type(/^Ім’я/, "Олена");
@@ -126,7 +126,7 @@ describe("ACC-01@PoC S-001 sign-up", () => {
     expect(screen.getByText(/цифри і спецсимволи не обов’язкові/)).toBeTruthy();
   });
 
-  it("AC10: only email and password — no Google or Apple, no consent boxes (FLW-01@PoC AC7)", () => {
+  it("AC10: only email and password — no Google or Apple, no consent boxes (FLW-01@poc AC7)", () => {
     const { client } = fakeApi({});
     renderAt("#/signup", client);
     expect(screen.queryByText(/Google/)).toBeNull();
@@ -181,7 +181,7 @@ describe("ACC-01@PoC S-001 sign-up", () => {
     expect(window.location.hash).toBe("#/signup");
   });
 
-  it("FR 12: a CAPTCHA the server did not accept asks to pass it again (FLW-01@PoC AC8)", async () => {
+  it("FR 12: a CAPTCHA the server did not accept asks to pass it again (FLW-01@poc AC8)", async () => {
     const { client } = fakeApi({ "POST /v1/registrations": problem(400, "CAPTCHA_REQUIRED") });
     renderAt("#/signup", client);
     fillValid();

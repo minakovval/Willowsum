@@ -153,6 +153,16 @@ export interface DoubtfulLink {
 export interface ImportCreated {
   /** The rows (file, row) whose `mergeInto`, `replaces` or `reverts` was not made. */
   readonly unlinked: readonly { readonly fileId: string; readonly row: number }[];
+  /**
+   * IMP-04@main-flows FR 4 (#1798): the table rows not written because another row of the space already stands for
+   * their fingerprint — with that row (`of`) and its batch, so the caller reports a duplicate, never a written row.
+   */
+  readonly held: readonly {
+    readonly fileId: string;
+    readonly row: number;
+    readonly of: string;
+    readonly ofBatchId: string | null;
+  }[];
 }
 
 export type ImportWriteIssue =
@@ -249,6 +259,11 @@ export interface ImportWriteInput {
   /** The batch's files, in their order; a row of another file is refused. */
   readonly fileIds: readonly string[];
   /**
+   * IMP-02@main-flows FR 3, AC3 (G14 part 2): the currencies the person decided to add to an existing account («+ додати
+   * ще валюту»), by account id; a single-currency account takes a wallet only for a currency listed here.
+   */
+  readonly addCurrencies?: Readonly<Record<string, readonly string[]>>;
+  /**
    * IMP-16 FR 7 (`restoreImport`): the rows are written into a batch written before, after the rollback of the batch
    * they were skipped as duplicates of — no write record is made, the batch's earlier one is the proof it was written.
    */
@@ -307,6 +322,17 @@ export interface ImportWriteTx {
   enterImport(householdId: string): Promise<boolean>;
   /** Step 1: the import lock of each account until the transaction ends. */
   lockImport(householdId: string, accountIds: readonly string[]): Promise<void>;
+  /**
+   * IMP-04@main-flows FR 4 (#1705, #1798): the space's lock of table fingerprints (the one an apply of «Порівняння з
+   * таблицею» takes) until the transaction ends; taken once by every write, right after the import lock and before any
+   * row's lock of any of its files.
+   */
+  lockFingerprints(householdId: string): Promise<void>;
+  /** IMP-04@main-flows FR 4: the row of the space (not rolled back) that already stands for the fingerprint, if any. */
+  fingerprintHolder(
+    householdId: string,
+    fingerprint: string,
+  ): Promise<{ readonly id: string; readonly batchId: string | null } | null>;
   /** Step 2: the counts of the batch's earlier write; null — not written. */
   written(householdId: string, batchId: string): Promise<ImportCounts | null>;
   /** IMP-16 FR 7: the batch is rolled back (its rollback record exists). */
@@ -375,6 +401,8 @@ export interface ImportWriteDeps {
       actorAccountId: string,
       accountId: string,
       currencies: readonly string[],
+      /** IMP-02@main-flows FR 3 (G14 part 2): the currencies a single-currency account may take (the person's decision). */
+      added?: readonly string[],
     ): Promise<PostingAccount | null>;
   };
   readonly newId: () => string;
@@ -460,6 +488,11 @@ export async function writeImport(
     if (earlier) return { first: false, counts: earlier, created: 0, handOffs: [], merges: [] };
     if (await tx.voided(householdId, input.batchId, input.attemptId)) throw new ImportWriteVoided();
   }
+  // IMP-04@main-flows FR 4 (#1798): a table row's fingerprint is checked and written under the space's lock of
+  // fingerprints. One lock step for the whole write (all its files, a restore too), before any row's lock: the order of
+  // an apply of the comparison («Взяти»: fingerprints, then rows), so the two never wait for each other in a cycle, and
+  // two imports of one sheet at once never both insert. A rollback takes no fingerprint lock.
+  await tx.lockFingerprints(householdId);
   const readAccounts = async () => {
     const found = new Map<string, PostingAccount>();
     for (const accountId of accountIds) {
@@ -473,6 +506,9 @@ export async function writeImport(
   };
   const accounts = await readAccounts();
   const files = new Set(input.fileIds);
+  const decided = new Map(
+    Object.entries(input.addCurrencies ?? {}).map(([id, list]) => [id.toLowerCase(), list] as const),
+  );
   const handOffs: TransactionHandOff[] = [];
   // The wallet each (account, currency) of the rows went to: checked again under the money lock (step 5).
   const wallets = new Map<string, { accountId: string; currency: string; subaccountId: string }>();
@@ -511,6 +547,7 @@ export async function writeImport(
   };
   const create = async (rows: readonly ImportedRowInput[]): Promise<ImportCreated> => {
     const unlinked: { fileId: string; row: number }[] = [];
+    const heldRows: { fileId: string; row: number; of: string; ofBatchId: string | null }[] = [];
     await lockLinks(
       rows.flatMap((r) => {
         const id = r.mergeInto ?? r.replaces?.transactionId ?? r.reverts?.transactionId;
@@ -523,13 +560,21 @@ export async function writeImport(
       let account = accounts.get(r.accountId.toLowerCase());
       if (!account) throw new ImportWriteRefused("account-not-found", at);
       let subaccount = subaccountFor(account, r.amount.currency);
-      if (subaccount === "currency_mismatch" && deps.wallets) {
+      // #1802 (sec1809): the restore of skipped rows makes only a wallet the rolled-back batch recorded (`addCurrencies`),
+      // never another currency of a multi-currency account — that one would have no record and outlive the cancel.
+      const mayGrow =
+        !input.restore || (decided.get(account.accountId.toLowerCase()) ?? []).includes(r.amount.currency);
+      if (subaccount === "currency_mismatch" && deps.wallets && mayGrow) {
         // IMP-02 FR 2: a wallet for the new currency, made when the batch is applied (before the money lock, step 5;
         // the account's own transaction: a currency it has already adds nothing, so a retry is safe). A single-currency
         // account, a closed one — the same refusal as without it.
-        const grown = await deps.wallets.ensureWallets(householdId, input.actorId, account.accountId, [
-          r.amount.currency,
-        ]);
+        const grown = await deps.wallets.ensureWallets(
+          householdId,
+          input.actorId,
+          account.accountId,
+          [r.amount.currency],
+          decided.get(account.accountId.toLowerCase()) ?? [],
+        );
         if (grown !== null) {
           accounts.set(r.accountId.toLowerCase(), grown);
           account = grown;
@@ -573,6 +618,15 @@ export async function writeImport(
       const sheetFingerprint = r.sheetFingerprint ?? null;
       if (sheetFingerprint !== null && !SHEET_FINGERPRINT.test(sheetFingerprint))
         throw new ImportWriteRefused("text", at);
+      // A table row whose fingerprint another row of the space stands for already (a concurrent import of the same
+      // sheet, committed first): not written twice.
+      if (sheetFingerprint !== null && r.mergeInto === undefined) {
+        const holder = await tx.fingerprintHolder(householdId, sheetFingerprint);
+        if (holder !== null) {
+          heldRows.push({ fileId: r.fileId, row: r.row, of: holder.id, ofBatchId: holder.batchId });
+          continue;
+        }
+      }
       // IMP-04 FR 5, FR 6: the other side of the link, locked above and checked as it is now (a change since the plan
       // read it, or a row another transaction holds out of order — no link: the row is written on its own, or not at
       // all, as the caller asked).
@@ -824,7 +878,7 @@ export async function writeImport(
         await handOff("merge", other, after);
       }
     }
-    return { unlinked };
+    return { unlinked, held: heldRows };
   };
   const counts = await plan({
     candidates: tx.candidates,

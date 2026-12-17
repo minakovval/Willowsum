@@ -19,7 +19,7 @@ import {
 } from "./index.ts";
 
 /**
- * DS-06@PoC — colour tokens and colour roles, light theme (PoC is light only, П-25). Criteria checked on
+ * DS-06@poc — colour tokens and colour roles, light theme (PoC is light only, П-25). Criteria checked on
  * the token sources and on the stylesheets of this package; `apps/web/src/designSystem.test.tsx` runs
  * the same role checks over the app's stylesheets. AC2 (contrast of every route in a browser) is the
  * Playwright check of NFR-07 (`apps/web/e2e/contrast.spec.ts`).
@@ -37,7 +37,7 @@ function cssFiles(dir: string): string[] {
 const sheets = cssFiles(here("../")).map((f) => [f.slice(here("../").length), readFileSync(f, "utf8")]);
 
 /**
- * The DS-06@PoC table «Токен | Світла тема», row for row (item 2). Copied here rather than read from
+ * The DS-06@poc table «Токен | Світла тема», row for row (item 2). Copied here rather than read from
  * docs/: the `web` CI job is skipped on docs-only PRs, so a test that reads docs/ could go stale
  * silently (tools/pr-rules ci-paths rule, review #92). A change of the table changes this list.
  */
@@ -119,8 +119,8 @@ const lightBlock = (() => {
 
 const ratio = (fg: ColorTokenName, bg: ColorTokenName) => contrastRatio(colors[fg].light, colors[bg].light);
 
-describe("DS-06@PoC colour tokens", () => {
-  it("DS-06@PoC AC1: the light value of every token in the table is exactly the token and the CSS on the root", () => {
+describe("DS-06@poc colour tokens", () => {
+  it("DS-06@poc AC1: the light value of every token in the table is exactly the token and the CSS on the root", () => {
     expect(tableRows).toHaveLength(COLOR_TOKEN_NAMES.length);
     for (const { name, light } of tableRows) {
       expect(COLOR_TOKEN_NAMES, name).toContain(name);
@@ -129,7 +129,7 @@ describe("DS-06@PoC colour tokens", () => {
     }
   });
 
-  it("DS-06@PoC AC1 (#51): gain-soft #387F5A, loss-soft #C34A48 and warning-line #A15C07 exist", () => {
+  it("DS-06@poc AC1 (#51): gain-soft #387F5A, loss-soft #C34A48 and warning-line #A15C07 exist", () => {
     expect(colors["gain-soft"].light).toBe("#387F5A");
     expect(colors["loss-soft"].light).toBe("#C34A48");
     expect(colors["warning-line"].light).toBe("#A15C07");
@@ -139,7 +139,7 @@ describe("DS-06@PoC colour tokens", () => {
         expect(ratio(fg, bg)).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
   });
 
-  it("DS-06@PoC AC3: stylesheets hold no hex or rgb colour outside the token file", () => {
+  it("DS-06@poc AC3: stylesheets hold no hex or rgb colour outside the token file", () => {
     expect(sheets.length).toBeGreaterThan(2);
     for (const [name, css] of sheets) {
       const code = css!.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -148,7 +148,7 @@ describe("DS-06@PoC colour tokens", () => {
     }
   });
 
-  it("DS-06@PoC AC4: the accent fills only the small leaf of the mark; goal progress uses goal-0 … goal-100", () => {
+  it("DS-06@poc AC4: the accent fills only the small leaf of the mark; goal progress uses goal-0 … goal-100", () => {
     for (const [name, css] of sheets) expect(accentUsageViolations(css!), name).toEqual([]);
     // The small leaf is the accent; the goal gradient stops are their own tokens, never amber.
     expect(buildTokensCss()).toContain("--ws-mark-small: var(--ws-accent);");
@@ -156,14 +156,14 @@ describe("DS-06@PoC colour tokens", () => {
       expect(colors[stop].light).not.toBe(colors.accent.light);
   });
 
-  it("DS-06@PoC AC4: the check rejects the accent on a border, an outline or a progress bar", () => {
+  it("DS-06@poc AC4: the check rejects the accent on a border, an outline or a progress bar", () => {
     expect(accentUsageViolations(".x { border: 1px solid var(--ws-accent); }")).toHaveLength(1);
     expect(accentUsageViolations(".x:focus { outline-color: var(--ws-accent); }")).toHaveLength(1);
     expect(accentUsageViolations(".ws-goal-bar { background: var(--ws-accent); }")).toHaveLength(1);
     expect(accentUsageViolations(".ws-mark-small { fill: var(--ws-mark-small); }")).toEqual([]);
   });
 
-  it("DS-06@PoC AC5: no text has the accent colour", () => {
+  it("DS-06@poc AC5: no text has the accent colour", () => {
     for (const [name, css] of sheets) expect(accentTextViolations(css!), name).toEqual([]);
     expect(accentTextViolations(".x { color: var(--ws-accent); }")).toHaveLength(1);
     expect(
@@ -172,7 +172,7 @@ describe("DS-06@PoC colour tokens", () => {
     expect(CONTRAST_PAIRS.some((p) => p.fg === "accent" && p.kind === "text")).toBe(false);
   });
 
-  it("DS-06@PoC AC6: text on surface-300 is ink (brand on the current tab and navigation item)", () => {
+  it("DS-06@poc AC6: text on surface-300 is ink (brand on the current tab and navigation item)", () => {
     for (const [name, css] of sheets) expect(surface300TextViolations(css!), name).toEqual([]);
     expect(
       surface300TextViolations(".x { background: var(--ws-surface-300); color: var(--ws-ink-muted); }"),
@@ -185,7 +185,7 @@ describe("DS-06@PoC colour tokens", () => {
     expect(ratio("ink", "surface-300")).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.text);
   });
 
-  it("DS-06@PoC AC7: a disabled button is the same button at 35 % opacity; the reason style (a form row, a dialog note) is ordinary text", () => {
+  it("DS-06@poc AC7: a disabled button is the same button at 35 % opacity; the reason style (a form row, a dialog note) is ordinary text", () => {
     const css = readFileSync(join(stylesDir, "components.css"), "utf8");
     const decls = cssDeclarations(css).filter((d) => d.selector.includes('.ws-button[aria-disabled="true"]'));
     const value = (p: string) => decls.find((d) => d.property === p)?.value;
@@ -201,7 +201,7 @@ describe("DS-06@PoC colour tokens", () => {
     expect(reason?.value).toBe("var(--ws-ink-muted)");
   });
 
-  it("DS-06@PoC AC8: on-warning on tint-warning is at least 4.5:1 (7.12:1) and warning-line at least 3:1 (4.71:1)", () => {
+  it("DS-06@poc AC8: on-warning on tint-warning is at least 4.5:1 (7.12:1) and warning-line at least 3:1 (4.71:1)", () => {
     expect(colors["on-warning"].light).toBe("#7A4505");
     expect(colors["tint-warning"].light).toBe("#FBF3E8");
     expect(ratio("on-warning", "tint-warning")).toBeCloseTo(7.12, 2);
@@ -215,7 +215,7 @@ describe("DS-06@PoC colour tokens", () => {
     );
   });
 
-  it("DS-06@PoC AC9: the warning colours never mark a goal or a money loss, and mark an input error (the Stepper «!»)", () => {
+  it("DS-06@poc AC9: the warning colours never mark a goal or a money loss, and mark an input error (the Stepper «!»)", () => {
     for (const [name, css] of sheets) expect(warningMeaningViolations(css!), name).toEqual([]);
     expect(warningMeaningViolations(".ws-goal-late { color: var(--ws-on-warning); }")).toHaveLength(1);
     expect(warningMeaningViolations(".x-loss { background: var(--ws-tint-warning); }")).toHaveLength(1);
@@ -227,7 +227,7 @@ describe("DS-06@PoC colour tokens", () => {
     expect(warningMeaningViolations(".ws-chart-warning { stroke: var(--ws-warning-line); }")).toEqual([]);
   });
 
-  it("DS-06@PoC AC10: badge texts of the four tones are at least 4.5:1 on their grounds", () => {
+  it("DS-06@poc AC10: badge texts of the four tones are at least 4.5:1 on their grounds", () => {
     const pairs: [ColorTokenName, ColorTokenName, number][] = [
       ["gain", "tint-positive", 5.28],
       ["on-warning", "tint-warning", 7.12],
@@ -240,7 +240,7 @@ describe("DS-06@PoC colour tokens", () => {
     }
   });
 
-  it("DS-06@PoC AC11: buttons, fields, switches and checkboxes are bordered in border-control #7B8494 (≥ 3:1 on surface-200)", () => {
+  it("DS-06@poc AC11: buttons, fields, switches and checkboxes are bordered in border-control #7B8494 (≥ 3:1 on surface-200)", () => {
     expect(colors["border-control"].light).toBe("#7B8494");
     expect(ratio("border-control", "surface-200")).toBeGreaterThanOrEqual(CONTRAST_MINIMUM.ui);
     const css = readFileSync(join(stylesDir, "components.css"), "utf8");
@@ -255,7 +255,7 @@ describe("DS-06@PoC colour tokens", () => {
     );
   });
 
-  it("DS-06@PoC FR 7: one shared rule gives the focus ring `focus` on ordinary surfaces and `on-brand` on `brand`, in both themes, at least 3 : 1 to its surface", () => {
+  it("DS-06@poc FR 7: one shared rule gives the focus ring `focus` on ordinary surfaces and `on-brand` on `brand`, in both themes, at least 3 : 1 to its surface", () => {
     const base = readFileSync(join(stylesDir, "base.css"), "utf8");
     const decl = cssDeclarations(base);
     const val = (selector: string, property: string) =>
@@ -290,7 +290,7 @@ describe("DS-06@PoC colour tokens", () => {
     ).toEqual([]);
   });
 
-  it("DS-06@PoC AC12: an element in focus on `brand` gets the `on-brand` ring (3 : 1 to brand), on surface-100, -200 and -300 the `focus` ring", () => {
+  it("DS-06@poc AC12: an element in focus on `brand` gets the `on-brand` ring (3 : 1 to brand), on surface-100, -200 and -300 the `focus` ring", () => {
     const base = readFileSync(join(stylesDir, "base.css"), "utf8");
     const ringColour = (surface: "brand" | "surface-100" | "surface-200" | "surface-300") => {
       const decl = cssDeclarations(base);
@@ -307,7 +307,7 @@ describe("DS-06@PoC colour tokens", () => {
       expect(contrastRatio(colors["on-brand"][theme], colors.brand[theme])).toBeGreaterThanOrEqual(3);
   });
 
-  it("DS-06@PoC EC1: in forced colours the focus ring is an outline and controls keep a border", () => {
+  it("DS-06@poc EC1: in forced colours the focus ring is an outline and controls keep a border", () => {
     const base = readFileSync(join(stylesDir, "base.css"), "utf8");
     const focus = cssDeclarations(base).filter((d) => d.selector === ":focus-visible");
     expect(focus.map((d) => d.property)).toContain("outline");
@@ -322,7 +322,7 @@ describe("DS-06@PoC colour tokens", () => {
     ).toBe(true);
   });
 
-  it("DS-06@PoC EC2: every colour token has both theme values and every new text or graphic token a contrast check", () => {
+  it("DS-06@poc EC2: every colour token has both theme values and every new text or graphic token a contrast check", () => {
     for (const name of COLOR_TOKEN_NAMES) {
       expect(colors[name].light, name).toMatch(/^(#[0-9A-F]{6}|rgba\(.+\))$/);
       expect(colors[name].dark, name).toMatch(/^(#[0-9A-F]{6}|rgba\(.+\))$/);

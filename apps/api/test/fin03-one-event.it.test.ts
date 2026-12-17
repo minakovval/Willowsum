@@ -38,7 +38,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * FIN-03@PoC FR 19 (wave 2 rows 15, 16 gaps), through the real API on a real PostgreSQL with the real transactions,
+ * FIN-03@poc FR 19 (wave 2 rows 15, 16 gaps), through the real API on a real PostgreSQL with the real transactions,
  * ledger, accounts, categorization, budget and cashflow modules: the budget's spending, the spending of the analytics and
  * the account's balance are read from one and the same transaction — its one journal event —, so a create, an edit and
  * a delete move all three together and never one without the others. Every name and amount is synthetic; the clock is
@@ -221,8 +221,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-03@PoC FR 19: the budget and the analytics are projections of the same transactions", () => {
-  it("FIN-03@PoC FR 19: −45,00 € in «Продукти» is one journal event — the balance, the budget's «Продукти» and the analytics' spending move together on a create, an edit and a delete", async () => {
+describe("FIN-03@poc FR 19: the budget and the analytics are projections of the same transactions", () => {
+  it("FIN-03@poc FR 19: −45,00 € in «Продукти» is one journal event — the balance, the budget's «Продукти» and the analytics' spending move together on a create, an edit and a delete", async () => {
     const space = await newSpace();
     const res = await call(space, "POST", "/v1/accounts", {
       kind: "current",

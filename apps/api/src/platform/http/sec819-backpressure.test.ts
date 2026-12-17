@@ -5,7 +5,7 @@ import { ApiProblem } from "./problem.ts";
 import { uploadInput } from "./upload.ts";
 
 /**
- * Security review of PR 819 (IMP-19@PoC FR 2): the idle bound pauses while the server applies backpressure, and it
+ * Security review of PR 819 (IMP-19@poc FR 2): the idle bound pauses while the server applies backpressure, and it
  * starts again when the server catches up — also when the client sent nothing more meanwhile.
  */
 const PART = '--b\r\nContent-Disposition: form-data; name="files"; filename="a.csv"\r\n\r\n';
@@ -39,7 +39,7 @@ async function behindThenQuiet(settleFirst: boolean) {
   return { read, error, afterMs: Date.now() - caughtUp };
 }
 
-describe("sec819: the upload idle bound around backpressure (IMP-19@PoC FR 2, security review of PR 819)", () => {
+describe("sec819: the upload idle bound around backpressure (IMP-19@poc FR 2, security review of PR 819)", () => {
   it("sec819: a client that goes quiet while the server is behind is cut once the server has caught up", async () => {
     const { read, error, afterMs } = await behindThenQuiet(true);
     expect(read).toBe(1 << 20);

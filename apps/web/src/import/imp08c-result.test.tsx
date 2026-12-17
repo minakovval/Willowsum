@@ -25,7 +25,7 @@ import { ResultStep } from "./ResultStep.tsx";
 import { armApply } from "./applyIntent.ts";
 
 /**
- * IMP-08@PoC c) (wave 2, row 138) — the step «Результат» of the import wizard, S-174 (canvas PocMoneyImport3 and the «Тексти»
+ * IMP-08@poc c) (wave 2, row 138) — the step «Результат» of the import wizard, S-174 (canvas PocMoneyImport3 and the «Тексти»
  * board PocMoneyImport3Texts), on the import-sessions routes: `GET …/import/batches/{id}`, `POST …/apply` (IMP-01, IMP-05
  * FR 11, IMP-04 FR 7), `GET …/result` (#673), `POST …/rollback` (IMP-04 FR 8, #666). Synthetic batches and rows only.
  */
@@ -124,6 +124,7 @@ const SIDE = {
   accounts: { keep: [], remove: [] },
   categories: { keep: [], remove: [] },
   groups: { keep: [], remove: [] },
+  wallets: { keep: [], remove: [] },
 };
 const REMOVAL = { keepChanged: SIDE, all: SIDE };
 const at = `#${importPath(BATCH, "result")}`;
@@ -167,8 +168,8 @@ beforeEach(() => {
   resetNavigationSession();
 });
 
-describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
-  it("IMP-08@PoC AC7: arriving applies the reviewed batch once, then shows created, replaced and skipped rows, the pairs and the rows without a category (FLW-10@PoC FR 4, FR 5; FLW-17@PoC FR 6, AC4)", async () => {
+describe("IMP-08@poc FR 11, AC7 — the outcome of the apply", () => {
+  it("IMP-08@poc AC7: arriving applies the reviewed batch once, then shows created, replaced and skipped rows, the pairs and the rows without a category (FLW-10@poc FR 4, FR 5; FLW-17@poc FR 6, AC4)", async () => {
     const { client, calls } = api();
     renderAt(at, client, { strict: true });
     expect(await resultShown()).toBeTruthy();
@@ -193,7 +194,7 @@ describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
     expect(screen.queryByText(/на картку/)).toBeNull();
   });
 
-  it("IMP-08@PoC FR 12, AC7: the step confirms no pair and no category — the counts and links only", async () => {
+  it("IMP-08@poc FR 12, AC7: the step confirms no pair and no category — the counts and links only", async () => {
     const { client, calls } = api();
     renderAt(at, client);
     await resultShown();
@@ -214,7 +215,7 @@ describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
     );
   });
 
-  it("IMP-08@PoC FR 11: the card payments recorded as transfers are shown when there are some, in their plural form", async () => {
+  it("IMP-08@poc FR 11: the card payments recorded as transfers are shown when there are some, in their plural form", async () => {
     const { client } = api({
       [`GET /v1/import/batches/${BATCH}/result`]: () => ({
         status: 200,
@@ -234,7 +235,7 @@ describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
     expect(within(list).getByText("1 транзакція")).toBeTruthy();
   });
 
-  it("IMP-08@PoC FR 11: no pairs and nothing without a category — the lines say 0 and offer no link; a capped read says «понад»", async () => {
+  it("IMP-08@poc FR 11: no pairs and nothing without a category — the lines say 0 and offer no link; a capped read says «понад»", async () => {
     const { client } = api({
       [`GET /v1/import/batches/${BATCH}/result`]: () => ({
         status: 200,
@@ -271,7 +272,7 @@ describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
     expect(await screen.findByRole("link", { name: "Пар на підтвердження: понад 500" })).toBeTruthy();
   });
 
-  it("IMP-08@PoC FR 11: created counts the rows written as new ones, merged with a manual one or flagged «Можливий дубль»; skipped the two kinds of duplicate", async () => {
+  it("IMP-08@poc FR 11: created counts the rows written as new ones, merged with a manual one or flagged «Можливий дубль»; skipped the two kinds of duplicate", async () => {
     const { client } = api({
       [`GET /v1/import/batches/${BATCH}/result`]: () => ({
         status: 200,
@@ -302,7 +303,7 @@ describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
     expect(within(tiles).queryByText("Невдалих, не створено")).toBeNull();
   });
 
-  it("IMP-08@PoC AC10: rows the bank marked «Невдала» are counted apart in «Невдалих, не створено», not in «Створено»", async () => {
+  it("IMP-08@poc AC10: rows the bank marked «Невдала» are counted apart in «Невдалих, не створено», not in «Створено»", async () => {
     const { client } = api({
       [`GET /v1/import/batches/${BATCH}/result`]: () => ({
         status: 200,
@@ -315,7 +316,7 @@ describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
     expect(extra("Невдалих, не створено")).toBe("2");
   });
 
-  it("IMP-01@PoC FR 16 (#1251): rows where a «Невдала» row reversed a «в обробці» one are counted in «Скасовано «в обробці»», not in «Створено»", async () => {
+  it("IMP-01@poc FR 16 (#1251): rows where a «Невдала» row reversed a «в обробці» one are counted in «Скасовано «в обробці»», not in «Створено»", async () => {
     const { client } = api({
       [`GET /v1/import/batches/${BATCH}/result`]: () => ({
         status: 200,
@@ -332,7 +333,7 @@ describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
     );
   });
 
-  it("IMP-01@PoC FR 16 (#1251): no reversed row — no «Скасовано «в обробці»» tile; zero is not shown", async () => {
+  it("IMP-01@poc FR 16 (#1251): no reversed row — no «Скасовано «в обробці»» tile; zero is not shown", async () => {
     const { client } = api({
       [`GET /v1/import/batches/${BATCH}/result`]: () => ({
         status: 200,
@@ -344,13 +345,13 @@ describe("IMP-08@PoC FR 11, AC7 — the outcome of the apply", () => {
     expect(within(tiles).queryByText("Скасовано «в обробці»")).toBeNull();
   });
 
-  it("IMP-01@PoC FR 16 (#1251): the tile label exists in uk and en", () => {
+  it("IMP-01@poc FR 16 (#1251): the tile label exists in uk and en", () => {
     expect(uk["importResult.tile.reverted"]).toBe("Скасовано «в обробці»");
     expect(en["importResult.tile.reverted"]).toBe("Pending reversed");
   });
 });
 
-describe("FLW-10@PoC AC2 — «Завантажити файл помилок» after «Застосувати»", () => {
+describe("FLW-10@poc AC2 — «Завантажити файл помилок» after «Застосувати»", () => {
   const historyFile = (fileId: string, fileName: string, errorRows: number) => ({
     fileId,
     fileName,
@@ -378,7 +379,7 @@ describe("FLW-10@PoC AC2 — «Завантажити файл помилок» 
   });
   const LINK1 = `POST /v1/import/batches/${BATCH}/files/${F1}/errors/link`;
 
-  it("FLW-10@PoC AC2: after the apply the result offers «Завантажити файл помилок» for the file with 10 error rows; it opens the signed link in the interface language", async () => {
+  it("FLW-10@poc AC2: after the apply the result offers «Завантажити файл помилок» for the file with 10 error rows; it opens the signed link in the interface language", async () => {
     const opened = vi.spyOn(window, "open").mockReturnValue(null);
     const { client, calls } = api({
       "GET /v1/import/history": () => history(10, 0),
@@ -399,7 +400,7 @@ describe("FLW-10@PoC AC2 — «Завантажити файл помилок» 
     opened.mockRestore();
   });
 
-  it("FLW-10@PoC AC2: two files with error rows get a button each, named by the file; a batch with no error rows has none", async () => {
+  it("FLW-10@poc AC2: two files with error rows get a button each, named by the file; a batch with no error rows has none", async () => {
     const both = api({ "GET /v1/import/history": () => history(10, 2) });
     const { unmount } = renderAt(at, both.client);
     const section = await screen.findByRole("region", { name: "Файли помилок" });
@@ -419,7 +420,7 @@ describe("FLW-10@PoC AC2 — «Завантажити файл помилок» 
     expect(screen.queryByText(/файл помилок/i)).toBeNull();
   });
 
-  it("FLW-10@PoC AC2: when the history cannot be read every file gets the button, and a file without error rows is told so", async () => {
+  it("FLW-10@poc AC2: when the history cannot be read every file gets the button, and a file without error rows is told so", async () => {
     const { client } = api({
       "GET /v1/import/history": () => problem(500, "INTERNAL"),
       [LINK1]: () => problem(404, "NOT_FOUND"),
@@ -433,7 +434,7 @@ describe("FLW-10@PoC AC2 — «Завантажити файл помилок» 
     );
   });
 
-  it("FLW-10@PoC AC2: the error file reads in English too", async () => {
+  it("FLW-10@poc AC2: the error file reads in English too", async () => {
     const { client } = api({ "GET /v1/import/history": () => history(10, 0) });
     window.location.hash = at;
     render(
@@ -451,8 +452,8 @@ describe("FLW-10@PoC AC2 — «Завантажити файл помилок» 
   });
 });
 
-describe("IMP-04@PoC FR 7 — a batch applied before is not applied again", () => {
-  it("IMP-04@PoC FR 7, IMP-08@PoC FR 1: the same address after a reload shows the stored result and sends no apply", async () => {
+describe("IMP-04@poc FR 7 — a batch applied before is not applied again", () => {
+  it("IMP-04@poc FR 7, IMP-08@poc FR 1: the same address after a reload shows the stored result and sends no apply", async () => {
     const { client, calls } = api({}, "applied");
     renderAt(at, client);
     expect(await resultShown()).toBeTruthy();
@@ -464,7 +465,7 @@ describe("IMP-04@PoC FR 7 — a batch applied before is not applied again", () =
     expect(screen.getByRole("region", { name: /^Транзакцій записано/ })).toBeTruthy();
   });
 
-  it("IMP-04@PoC FR 7: an apply that returns the stored result (first: false) says the batch was applied already", async () => {
+  it("IMP-04@poc FR 7: an apply that returns the stored result (first: false) says the batch was applied already", async () => {
     const { client, calls } = api({
       [`POST /v1/import/batches/${BATCH}/apply`]: () => ({ status: 200, body: applied(false) }),
     });
@@ -473,7 +474,7 @@ describe("IMP-04@PoC FR 7 — a batch applied before is not applied again", () =
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
-  it("IMP-08@PoC FR 1: the wizard's steps show «Готово» as the current one", async () => {
+  it("IMP-08@poc FR 1: the wizard's steps show «Готово» as the current one", async () => {
     const { client } = api();
     renderAt(at, client);
     await resultShown();
@@ -482,8 +483,8 @@ describe("IMP-04@PoC FR 7 — a batch applied before is not applied again", () =
   });
 });
 
-describe("IMP-08@PoC FR 16 — loading, applying, errors", () => {
-  it("IMP-08@PoC FR 16: while the apply runs the step says so and is busy; the outcome follows", async () => {
+describe("IMP-08@poc FR 16 — loading, applying, errors", () => {
+  it("IMP-08@poc FR 16: while the apply runs the step says so and is busy; the outcome follows", async () => {
     let release: (r: Reply) => void = () => undefined;
     const gate = new Promise<Reply>((r) => (release = r));
     const { client } = api({ [`POST /v1/import/batches/${BATCH}/apply`]: () => gate });
@@ -495,7 +496,7 @@ describe("IMP-08@PoC FR 16 — loading, applying, errors", () => {
     expect(await resultShown()).toBeTruthy();
   });
 
-  it("IMP-08@PoC FR 16: a failed apply shows the API's code and «Спробувати ще раз»; the retry applies and shows the outcome", async () => {
+  it("IMP-08@poc FR 16: a failed apply shows the API's code and «Спробувати ще раз»; the retry applies and shows the outcome", async () => {
     let n = 0;
     const { client, calls } = api({
       [`POST /v1/import/batches/${BATCH}/apply`]: () =>
@@ -511,7 +512,7 @@ describe("IMP-08@PoC FR 16 — loading, applying, errors", () => {
     expect(posts(calls, "/apply")).toHaveLength(2);
   });
 
-  it("IMP-08@PoC FR 16: a lost connection on the apply says so and offers the retry", async () => {
+  it("IMP-08@poc FR 16: a lost connection on the apply says so and offers the retry", async () => {
     let n = 0;
     const { client } = api({
       [`POST /v1/import/batches/${BATCH}/apply`]: () =>
@@ -523,7 +524,7 @@ describe("IMP-08@PoC FR 16 — loading, applying, errors", () => {
     expect(await resultShown()).toBeTruthy();
   });
 
-  it("IMP-08@PoC FR 16: the apply went through but the result cannot be read — the retry reads it and does not apply again", async () => {
+  it("IMP-08@poc FR 16: the apply went through but the result cannot be read — the retry reads it and does not apply again", async () => {
     let reads = 0;
     const { client, calls } = api({
       [`GET /v1/import/batches/${BATCH}`]: () => ({
@@ -542,7 +543,7 @@ describe("IMP-08@PoC FR 16 — loading, applying, errors", () => {
     expect(posts(calls, "/apply")).toHaveLength(1);
   });
 
-  it("IMP-08@PoC FR 16: the batch cannot be read — an error with the code and a retry; an unknown batch is «не знайдено»", async () => {
+  it("IMP-08@poc FR 16: the batch cannot be read — an error with the code and a retry; an unknown batch is «не знайдено»", async () => {
     const { client } = api({ [`GET /v1/import/batches/${BATCH}`]: () => problem(500, "INTERNAL") });
     const first = renderAt(at, client);
     expect((await screen.findByRole("alert")).textContent).toContain("Не вдалося завантажити імпорт.");
@@ -553,7 +554,7 @@ describe("IMP-08@PoC FR 16 — loading, applying, errors", () => {
     expect(posts(gone.calls, "/apply")).toHaveLength(0);
   });
 
-  it("IMP-08@PoC FR 16: a cancelled batch has no result, and one not read yet leads back to the files; neither is applied", async () => {
+  it("IMP-08@poc FR 16: a cancelled batch has no result, and one not read yet leads back to the files; neither is applied", async () => {
     const cancelled = api({}, "cancelled");
     const a = renderAt(at, cancelled.client);
     expect(await screen.findByText("Імпорт скасовано")).toBeTruthy();
@@ -566,7 +567,7 @@ describe("IMP-08@PoC FR 16 — loading, applying, errors", () => {
     expect(posts(early.calls, "/apply")).toHaveLength(0);
   });
 
-  it("IMP-05@PoC FR 11: a batch that is not ready is refused with its code and leads back to the review", async () => {
+  it("IMP-05@poc FR 11: a batch that is not ready is refused with its code and leads back to the review", async () => {
     const { client } = api({
       [`POST /v1/import/batches/${BATCH}/apply`]: () => problem(409, "IMPORT_NOT_READY"),
     });
@@ -580,7 +581,7 @@ describe("IMP-08@PoC FR 16 — loading, applying, errors", () => {
     expect(screen.queryByText(/Повторна спроба безпечна/)).toBeNull();
   });
 
-  it("IMP-08@PoC FR 16: a batch too large, an unsupported one, a closed account and a changed state each have their own words", async () => {
+  it("IMP-08@poc FR 16: a batch too large, an unsupported one, a closed account and a changed state each have their own words", async () => {
     const cases: [string, number, RegExp][] = [
       ["IMPORT_PLAN_TOO_LARGE", 422, /забагато транзакцій для одного застосування/],
       ["IMPORT_APPLY_UNSUPPORTED", 409, /їй потрібен крок, якого ще немає/],
@@ -601,7 +602,7 @@ describe("IMP-08@PoC FR 16 — loading, applying, errors", () => {
   });
 });
 
-describe("IMP-05@PoC FR 11, IMP-01@PoC FR 11 — a refused apply (all rows or none)", () => {
+describe("IMP-05@poc FR 11, IMP-01@poc FR 11 — a refused apply (all rows or none)", () => {
   const rows = [
     { path: `files[${F1}].rows[14]`, issue: "unreadable" },
     { path: `files[${F2}].rows[3]`, issue: "too-precise" },
@@ -610,7 +611,7 @@ describe("IMP-05@PoC FR 11, IMP-01@PoC FR 11 — a refused apply (all rows or no
     { path: `files[${F1}].rows[20]`, issue: "some-new-issue" },
   ];
 
-  it("IMP-05@PoC FR 11: IMPORT_ROWS_REFUSED lists the rows with the file, the number and the reason, nothing is shown as applied", async () => {
+  it("IMP-05@poc FR 11: IMPORT_ROWS_REFUSED lists the rows with the file, the number and the reason, nothing is shown as applied", async () => {
     const { client } = api({ [`POST /v1/import/batches/${BATCH}/apply`]: () => refused(rows) });
     renderAt(at, client);
     expect(await screen.findByRole("heading", { name: "Партію не застосовано" })).toBeTruthy();
@@ -630,7 +631,7 @@ describe("IMP-05@PoC FR 11, IMP-01@PoC FR 11 — a refused apply (all rows or no
     expect(screen.queryByRole("button", { name: "Скасувати імпорт" })).toBeNull();
   });
 
-  it("IMP-05@PoC FR 11: the way back is the review; the retry applies again and shows the outcome when it goes through", async () => {
+  it("IMP-05@poc FR 11: the way back is the review; the retry applies again and shows the outcome when it goes through", async () => {
     let n = 0;
     const { client, calls } = api({
       [`POST /v1/import/batches/${BATCH}/apply`]: () =>
@@ -646,7 +647,7 @@ describe("IMP-05@PoC FR 11, IMP-01@PoC FR 11 — a refused apply (all rows or no
     expect(posts(calls, "/apply")).toHaveLength(2);
   });
 
-  it("IMP-08@PoC FR 16: a long list of refused rows is shown 50 at a time", async () => {
+  it("IMP-08@poc FR 16: a long list of refused rows is shown 50 at a time", async () => {
     const many = Array.from({ length: 120 }, (_, i) => ({
       path: `files[${F1}].rows[${i + 1}]`,
       issue: "unreadable",
@@ -665,7 +666,7 @@ describe("IMP-05@PoC FR 11, IMP-01@PoC FR 11 — a refused apply (all rows or no
   });
 });
 
-describe("IMP-16@PoC FR 4, IMP-04@PoC FR 8 — the counts in the rollback dialog (#722 C)", () => {
+describe("IMP-16@poc FR 4, IMP-04@poc FR 8 — the counts in the rollback dialog (#722 C)", () => {
   const openDialog = async (over: Handlers = {}) => {
     const h = api(over);
     renderAt(at, h.client);
@@ -675,7 +676,7 @@ describe("IMP-16@PoC FR 4, IMP-04@PoC FR 8 — the counts in the rollback dialog
   };
   const confirm = (d: HTMLElement) => within(d).getByRole("button", { name: "Скасувати імпорт" });
 
-  it("IMP-16@PoC FR 4: while the counts load the dialog says so and «Відкотити» is inactive; then it shows N to roll back and M kept (changed by hand), read from GET …/rollback (FLW-10@PoC AC7)", async () => {
+  it("IMP-16@poc FR 4: while the counts load the dialog says so and «Відкотити» is inactive; then it shows N to roll back and M kept (changed by hand), read from GET …/rollback (FLW-10@poc AC7)", async () => {
     let release!: (r: Reply) => void;
     const pending = new Promise<Reply>((r) => (release = r));
     const { dialog, calls } = await openDialog({
@@ -693,7 +694,7 @@ describe("IMP-16@PoC FR 4, IMP-04@PoC FR 8 — the counts in the rollback dialog
     expect(calls.filter((c) => c.method === "GET" && c.path.endsWith("/rollback"))).toHaveLength(2);
   });
 
-  it("IMP-04@PoC FR 8: with «Залишити змінені вручну» off the dialog counts the changed ones too — 80 to roll back; no transfers line when there are none", async () => {
+  it("IMP-04@poc FR 8: with «Залишити змінені вручну» off the dialog counts the changed ones too — 80 to roll back; no transfers line when there are none", async () => {
     const { dialog } = await openDialog({
       [`GET /v1/import/batches/${BATCH}/rollback`]: () =>
         countsReply({ transactions: 78, changed: 2, transfers: 0 }),
@@ -706,7 +707,7 @@ describe("IMP-16@PoC FR 4, IMP-04@PoC FR 8 — the counts in the rollback dialog
     ).toBeTruthy();
   });
 
-  it("IMP-16@PoC FR 7: when later batches skipped rows as duplicates the dialog warns with their number and that the rows are created after the rollback; none skipped — no warning", async () => {
+  it("IMP-16@poc FR 7: when later batches skipped rows as duplicates the dialog warns with their number and that the rows are created after the rollback; none skipped — no warning", async () => {
     const { dialog } = await openDialog({
       [`GET /v1/import/batches/${BATCH}/rollback`]: () =>
         countsReply({ transactions: 78, changed: 2, transfers: 0, skippedLater: 10 }),
@@ -719,13 +720,13 @@ describe("IMP-16@PoC FR 4, IMP-04@PoC FR 8 — the counts in the rollback dialog
     expect(within(dialog).getByText(warning)).toBeTruthy();
   });
 
-  it("IMP-16@PoC FR 7: no later batch skipped a row — the dialog has no such line", async () => {
+  it("IMP-16@poc FR 7: no later batch skipped a row — the dialog has no such line", async () => {
     const { dialog } = await openDialog();
     await within(dialog).findByText(/Буде відкочено транзакцій: 78/);
     expect(within(dialog).queryByText(/Пізніші партії/)).toBeNull();
   });
 
-  it("IMP-16@PoC FR 4: a failed read shows «Помилка» with «Код: …» and «Спробувати ще раз»; «Відкотити» stays inactive until the counts are read", async () => {
+  it("IMP-16@poc FR 4: a failed read shows «Помилка» with «Код: …» and «Спробувати ще раз»; «Відкотити» stays inactive until the counts are read", async () => {
     let fail = true;
     const { dialog } = await openDialog({
       [`GET /v1/import/batches/${BATCH}/rollback`]: () => (fail ? problem(500, "INTERNAL") : countsReply()),
@@ -740,7 +741,7 @@ describe("IMP-16@PoC FR 4, IMP-04@PoC FR 8 — the counts in the rollback dialog
     expect(confirm(dialog).getAttribute("aria-disabled")).not.toBe("true");
   });
 
-  it("IMP-04@PoC AC8: counts that the server no longer gives (`rollback: null`, the 7 days are over) read «Строк відкату минув» (FLW-10@PoC AC5)", async () => {
+  it("IMP-04@poc AC8: counts that the server no longer gives (`rollback: null`, the 7 days are over) read «Строк відкату минув» (FLW-10@poc AC5)", async () => {
     const { dialog } = await openDialog({
       [`GET /v1/import/batches/${BATCH}/rollback`]: () => countsReply(null),
     });
@@ -748,7 +749,7 @@ describe("IMP-16@PoC FR 4, IMP-04@PoC FR 8 — the counts in the rollback dialog
     expect(confirm(dialog).getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("IMP-16@PoC FR 4: the counts are read again each time the dialog is opened", async () => {
+  it("IMP-16@poc FR 4: the counts are read again each time the dialog is opened", async () => {
     const { dialog, calls } = await openDialog();
     await within(dialog).findByText(/Буде відкочено транзакцій: 78/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Не скасовувати" }));
@@ -762,15 +763,15 @@ describe("IMP-16@PoC FR 4, IMP-04@PoC FR 8 — the counts in the rollback dialog
   });
 });
 
-describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
-  it("IMP-04@PoC FR 8 and IMP-16@PoC FR 4: the line names the 7 days and the moment; «Відкотити партію» opens a dialog with «Залишити змінені вручну» on by default (FLW-10@PoC AC4, AC7; FLW-17@PoC AC4)", async () => {
+describe("IMP-04@poc FR 8, AC7, AC8 — «Відкотити»", () => {
+  it("IMP-04@poc FR 8 and IMP-16@poc FR 4: the line names the 7 days and the moment; «Відкотити партію» opens a dialog with «Залишити змінені вручну» on by default (FLW-10@poc AC4, AC7; FLW-17@poc AC4)", async () => {
     const { client } = api();
     renderAt(at, client);
     await resultShown();
     expect(screen.getByText(/Імпорт можна скасувати до .*\. Зникнуть: транзакцій — 78/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Скасувати імпорт" }));
     const dialog = await screen.findByRole("dialog", { name: /^Скасувати імпорт від / });
-    // IMP-16@PoC FR 4, AC2 (owner, 2026-11-26): one box «Залишити змінені вручну», on by default.
+    // IMP-16@poc FR 4, AC2 (owner, 2026-11-26): one box «Залишити змінені вручну», on by default.
     expect(within(dialog).getByRole("checkbox", { name: "Залишити змінені вручну" })).toHaveProperty(
       "checked",
       true,
@@ -778,7 +779,7 @@ describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
     expect(within(dialog).queryByRole("radio")).toBeNull();
   });
 
-  it("IMP-04@PoC AC7 and IMP-16@PoC AC2: «Залишити змінені вручну» on sends the mode keep-changed, then the result shows the batch rolled back with what was rolled back and kept", async () => {
+  it("IMP-04@poc AC7 and IMP-16@poc AC2: «Залишити змінені вручну» on sends the mode keep-changed, then the result shows the batch rolled back with what was rolled back and kept", async () => {
     let rolled = false;
     const { client, calls } = api({
       [`POST /v1/import/batches/${BATCH}/rollback`]: () => {
@@ -821,7 +822,7 @@ describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("IMP-04@PoC FR 8 and IMP-16@PoC FR 4: with «Залишити змінені вручну» off the dialog sends the mode all", async () => {
+  it("IMP-04@poc FR 8 and IMP-16@poc FR 4: with «Залишити змінені вручну» off the dialog sends the mode all", async () => {
     const { client, calls } = api({
       [`POST /v1/import/batches/${BATCH}/rollback`]: () => ({
         status: 200,
@@ -847,7 +848,7 @@ describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
     expect(posts(calls, "/rollback")[0]!.body).toEqual({ mode: "all" });
   });
 
-  it("IMP-16@PoC FR 4: «Залишити змінені вручну» is on again each time the dialog opens, after it was switched off and cancelled", async () => {
+  it("IMP-16@poc FR 4: «Залишити змінені вручну» is on again each time the dialog opens, after it was switched off and cancelled", async () => {
     const { client } = api();
     renderAt(at, client);
     await resultShown();
@@ -863,7 +864,7 @@ describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
     expect(box()).toHaveProperty("checked", true);
   });
 
-  it("IMP-04@PoC AC8: after the 7 days the step says «Строк відкату минув» and offers no rollback; the server's refusal reads the same in the dialog (FLW-10@PoC AC5)", async () => {
+  it("IMP-04@poc AC8: after the 7 days the step says «Строк відкату минув» and offers no rollback; the server's refusal reads the same in the dialog (FLW-10@poc AC5)", async () => {
     const expired = api({
       [`GET /v1/import/batches/${BATCH}/result`]: () => ({
         status: 200,
@@ -890,7 +891,7 @@ describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
     expect(screen.getByRole("region", { name: /^Транзакцій записано/ })).toBeTruthy();
   });
 
-  it("IMP-04@PoC FR 8: Escape closes the dialog without a request", async () => {
+  it("IMP-04@poc FR 8: Escape closes the dialog without a request", async () => {
     const { client, calls } = api();
     renderAt(at, client);
     await resultShown();
@@ -901,7 +902,7 @@ describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
     expect(posts(calls, "/rollback")).toHaveLength(0);
   });
 
-  it("IMP-04@PoC FR 8: a batch opened rolled back shows it as rolled back, with no counts of the old apply", async () => {
+  it("IMP-04@poc FR 8: a batch opened rolled back shows it as rolled back, with no counts of the old apply", async () => {
     const { client, calls } = api(
       { [`GET /v1/import/batches/${BATCH}/result`]: () => ({ status: 200, body: resultOf("rolled-back") }) },
       "rolled-back",
@@ -914,8 +915,8 @@ describe("IMP-04@PoC FR 8, AC7, AC8 — «Відкотити»", () => {
   });
 });
 
-describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, long texts, languages", () => {
-  it("IMP-08@PoC FR 14: every action is a link or a button with a name, reachable by Tab; the target size comes from the shared Button", async () => {
+describe("IMP-08@poc FR 14, FR 15 — keyboard, names, long texts, languages", () => {
+  it("IMP-08@poc FR 14: every action is a link or a button with a name, reachable by Tab; the target size comes from the shared Button", async () => {
     const { client } = api();
     renderAt(at, client);
     await resultShown();
@@ -926,7 +927,7 @@ describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, long texts, languages", (
     expect(document.activeElement).toBe(rollback);
   });
 
-  it("IMP-08@PoC FR 14: long names and reasons wrap inside their cells and the page does not scroll sideways", () => {
+  it("IMP-08@poc FR 14: long names and reasons wrap inside their cells and the page does not scroll sideways", () => {
     expect(css).toMatch(/\.imp-result-text[^{]*\{[^}]*overflow-wrap: anywhere/s);
     expect(css).toMatch(/\.imp-result-issue[^{]*\{[^}]*overflow-wrap: anywhere/s);
     expect(css).toMatch(/\.imp-result-tile-n[^{]*\{[^}]*overflow-wrap: anywhere/s);
@@ -934,13 +935,13 @@ describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, long texts, languages", (
     expect(css).not.toMatch(/overflow-x:\s*(scroll|auto)/);
   });
 
-  it("IMP-08@PoC FR 14: the step does no money arithmetic — it adds up whole row counts only and has no amount", () => {
+  it("IMP-08@poc FR 14: the step does no money arithmetic — it adds up whole row counts only and has no amount", () => {
     for (const source of sources) {
       expect(source).not.toMatch(/parseFloat|toFixed|Decimal|formatMoney|Number\(.*amount/);
     }
   });
 
-  it("IMP-08@PoC FR 15: the step reads in English too: the title, the tiles, the lines and the rollback", async () => {
+  it("IMP-08@poc FR 15: the step reads in English too: the title, the tiles, the lines and the rollback", async () => {
     const { client } = api();
     render(
       <I18nProvider initialLocale="en">
@@ -962,7 +963,7 @@ describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, long texts, languages", (
     expect(screen.getByRole("link", { name: "To transactions" })).toBeTruthy();
   });
 
-  it("IMP-16@PoC FR 7: the warning about rows later batches skipped reads in English too", async () => {
+  it("IMP-16@poc FR 7: the warning about rows later batches skipped reads in English too", async () => {
     const { client } = api({
       [`GET /v1/import/batches/${BATCH}/rollback`]: () =>
         countsReply({ transactions: 3, changed: 0, transfers: 0, skippedLater: 2 }),
@@ -985,7 +986,7 @@ describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, long texts, languages", (
   });
 });
 
-describe("IMP-04@PoC FR 8, IMP-16@PoC FR 3 — a rolled-back batch seen later, and one still rolling back (#683, #674)", () => {
+describe("IMP-04@poc FR 8, IMP-16@poc FR 3 — a rolled-back batch seen later, and one still rolling back (#683, #674)", () => {
   const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const rolledBackResult = (rollback: Record<string, unknown>) =>
     resultOf("rolled-back", {
@@ -998,7 +999,7 @@ describe("IMP-04@PoC FR 8, IMP-16@PoC FR 3 — a rolled-back batch seen later, a
     });
   const results = (calls: Call[]) => calls.filter((c) => c.method === "GET" && c.path.endsWith("/result"));
 
-  it("IMP-04@PoC FR 8 (#683): a later visit lists the kept transactions from the stored result — 200 links and «і ще N» for the rest; nothing is sent", async () => {
+  it("IMP-04@poc FR 8 (#683): a later visit lists the kept transactions from the stored result — 200 links and «і ще N» for the rest; nothing is sent", async () => {
     const kept = Array.from({ length: 200 }, (_, i) => id(i + 1));
     const { client, calls } = api(
       {
@@ -1021,7 +1022,7 @@ describe("IMP-04@PoC FR 8, IMP-16@PoC FR 3 — a rolled-back batch seen later, a
     expect(calls.filter((c) => c.method === "POST")).toEqual([]);
   });
 
-  it("IMP-04@PoC FR 8 (#683): every kept transaction listed — no «і ще» line", async () => {
+  it("IMP-04@poc FR 8 (#683): every kept transaction listed — no «і ще» line", async () => {
     const { client } = api(
       {
         [`GET /v1/import/batches/${BATCH}/result`]: () => ({
@@ -1040,7 +1041,7 @@ describe("IMP-04@PoC FR 8, IMP-16@PoC FR 3 — a rolled-back batch seen later, a
     expect(screen.queryByText(/^і ще/)).toBeNull();
   });
 
-  it("IMP-16@PoC FR 3 (#674): while reversals are still written the step says «Партія відкочується» with their number, reads the result again every 3 s and shows «Партію відкочено» when none is left", async () => {
+  it("IMP-16@poc FR 3 (#674): while reversals are still written the step says «Партія відкочується» with their number, reads the result again every 3 s and shows «Партію відкочено» when none is left", async () => {
     let pending = 4;
     const { client, calls } = api(
       {
@@ -1072,7 +1073,7 @@ describe("IMP-04@PoC FR 8, IMP-16@PoC FR 3 — a rolled-back batch seen later, a
     expect(screen.queryByRole("button", { name: "Оновити" })).toBeNull();
   });
 
-  it("IMP-16@PoC FR 3 (#674): the re-reads stop after 20; «Оновити» reads at once and starts them again", async () => {
+  it("IMP-16@poc FR 3 (#674): the re-reads stop after 20; «Оновити» reads at once and starts them again", async () => {
     const { client, calls } = api(
       {
         [`GET /v1/import/batches/${BATCH}/result`]: () => ({
@@ -1102,7 +1103,7 @@ describe("IMP-04@PoC FR 8, IMP-16@PoC FR 3 — a rolled-back batch seen later, a
     }
   });
 
-  it("IMP-16@PoC FR 3 (#674): a failed «Оновити» shows the read error with «Спробувати ще раз», which reads the result again", async () => {
+  it("IMP-16@poc FR 3 (#674): a failed «Оновити» shows the read error with «Спробувати ще раз», which reads the result again", async () => {
     let fail = false;
     const { client } = api(
       {
@@ -1130,7 +1131,7 @@ describe("IMP-04@PoC FR 8, IMP-16@PoC FR 3 — a rolled-back batch seen later, a
     expect(await screen.findByRole("heading", { name: "Партія відкочується" })).toBeTruthy();
   });
 
-  it("IMP-16@PoC FR 3 (#674): «Партія відкочується» reads in English too", async () => {
+  it("IMP-16@poc FR 3 (#674): «Партія відкочується» reads in English too", async () => {
     const { client } = api(
       {
         [`GET /v1/import/batches/${BATCH}/result`]: () => ({

@@ -33,3 +33,11 @@ Ready on one older head, every commit since is a merge of `main` whose tree equa
 of its parents, CI is green, the output is `unchanged` (and `ok` for `sensitive`), it posts the review(s) above
 and, for `sensitive`, the body line; otherwise it posts nothing and prints why (→ a confirmation round).
 
+
+## Older failure replaced by a later green run
+
+An older `failure` of a non-security job (e.g. `traceability` after a PR-body fix) is replaced by a green run of the same job from a later event of the same workflow on the same head; `secrets` / `security` failures and a re-run of the old event are not.
+
+## One-time gate exception (owner 2026-12-17)
+
+The label `gate-exception` (`GATE_EXCEPTION_LABEL` in `tools/pr-rules/lib/merge-ready.mjs`) lifts only two `merge-ready` FAILs: a truncated or unreadable PR files list in the size line (then `size-exception` must count too) and the third «Changes requested» round. It counts under the rule of `size-exception`: the latest `labeled` event is by the repo owner, and either not via an app, or via an app and the PR body has a «Рішення власника (YYYY-MM-DD): … gate-exception …» line. Events unread, no owner, another login or no line fail closed. CI, verdicts, sync and the model line are unchanged. Decision: `docs/decisions/log/2026-12-17-gate-exception-1857.md` (#1857 only); otherwise «no exception» stands.

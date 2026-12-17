@@ -19,7 +19,7 @@ const network = read('infra/start-owner/network.tf');
 const stripShell = (t) => t.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
 const caddyCode = code(caddyfile);
 
-test('NFR-01@MVP FR 1, criterion «Шифрування в передачі»: HSTS for one year with includeSubDomains on every response of the site, not preloaded', () => {
+test('NFR-01@cloud FR 1, criterion «Шифрування в передачі»: HSTS for one year with includeSubDomains on every response of the site, not preloaded', () => {
   const header = /^\s*header\s*\{([^}]*)\}/m.exec(caddyCode)?.[1] ?? '';
   const m = /Strict-Transport-Security\s+"max-age=(\d+); includeSubDomains"/.exec(header);
   assert.ok(m, 'Strict-Transport-Security with includeSubDomains');
@@ -31,7 +31,7 @@ test('NFR-01@MVP FR 1, criterion «Шифрування в передачі»: H
   assert.match(outsideHandle, /Strict-Transport-Security/);
 });
 
-test('NFR-01@MVP FR 1: TLS 1.2 and 1.3 only, certificates automatic and from the public CA, HTTP redirects to HTTPS', () => {
+test('NFR-01@cloud FR 1: TLS 1.2 and 1.3 only, certificates automatic and from the public CA, HTTP redirects to HTTPS', () => {
   assert.match(caddyCode, /protocols\s+tls1\.2\s+tls1\.3/);
   assert.doesNotMatch(caddyCode, /tls1\.[01]\b|ssl3/i, 'no TLS 1.0 / 1.1');
   assert.doesNotMatch(caddyCode, /auto_https\s+(off|disable_redirects)|local_certs|tls\s+internal|acme_ca|ca\s+https?:|ciphers|skip_install_trust|on_demand/, 'no switch that turns off redirects or automatic certificates, no staging CA, no cipher list to weaken');
@@ -40,7 +40,7 @@ test('NFR-01@MVP FR 1: TLS 1.2 and 1.3 only, certificates automatic and from the
   assert.doesNotMatch(caddyCode, /https?:\/\/willowsum/, 'a scheme in the site address would switch the redirect off');
 });
 
-test('NFR-01@MVP FR 20, criterion «Гібридний обмін ключами в TLS»: the proxy image is pinned to a version whose TLS offers the hybrid X25519MLKEM768, and no key-exchange list is forced', () => {
+test('NFR-01@family FR 19, criterion «Гібридний обмін ключами в TLS»: the proxy image is pinned to a version whose TLS offers the hybrid X25519MLKEM768, and no key-exchange list is forced', () => {
   const m = /^\s*image:\s*caddy:(\d+)\.(\d+)\.(\d+)\s*$/m.exec(compose);
   assert.ok(m, 'caddy:<major>.<minor>.<patch>, never latest or a floating tag');
   assert.ok(Number(m[1]) > 2 || (Number(m[1]) === 2 && Number(m[2]) >= 10), 'Caddy 2.10+ (Go 1.24): X25519MLKEM768 on by default');
@@ -48,7 +48,7 @@ test('NFR-01@MVP FR 20, criterion «Гібридний обмін ключами
   assert.doesNotMatch(caddyCode, /mlkem768\s*$|only/i);
 });
 
-test('NFR-01@MVP FR 1: the placeholder site and the health page need no application; the app is not deployed (C5)', () => {
+test('NFR-01@cloud FR 1: the placeholder site and the health page need no application; the app is not deployed (C5)', () => {
   assert.match(caddyCode, /handle\s+\/healthz\s*\{\s*respond\s+"ok"\s+200\s*\}/);
   assert.match(caddyCode, /file_server/);
   assert.ok(fs.existsSync(path.join(SERVER_DIR, 'placeholder/index.html')));
@@ -71,7 +71,7 @@ test('Q-067 / owner decision «в»: only TCP 80 and 443 are published, no HTTP/
   assert.match(setup, /passwordauthentication/, 'it only checks that password login is off');
 });
 
-test('CICD-07@MVP FR 1 / release cloud row 10: one RESERVED public IP on the server\'s primary private IP, in the owner root, found by lookup', () => {
+test('CICD-07@cloud FR 1 / release cloud row 10: one RESERVED public IP on the server\'s primary private IP, in the owner root, found by lookup', () => {
   const [ip] = resources('oci_core_public_ip', OWNER_DIR);
   assert.ok(ip, 'oci_core_public_ip in infra/start-owner');
   assert.match(ip.body, /lifetime\s*=\s*"RESERVED"/);
@@ -86,7 +86,7 @@ test('CICD-07@MVP FR 1 / release cloud row 10: one RESERVED public IP on the ser
   assert.equal(resources('oci_core_public_ip', START_DIR).length, 0, 'CI root: no public IP (CI has no right to it)');
 });
 
-test('CICD-07@MVP FR 1 / Q-064 «в»: the reserved address cannot be destroyed by a plan, and the server cannot be replaced', () => {
+test('CICD-07@cloud FR 1 / Q-064 «в»: the reserved address cannot be destroyed by a plan, and the server cannot be replaced', () => {
   const [ip] = resources('oci_core_public_ip', OWNER_DIR);
   assert.match(ip.body, /lifecycle\s*\{[^]*?prevent_destroy\s*=\s*true/);
   for (const dir of [START_DIR, OWNER_DIR]) {
@@ -103,7 +103,7 @@ test('CICD-07@MVP FR 1 / Q-064 «в»: the reserved address cannot be destroyed 
   assert.deepEqual(allBlocks(OWNER_DIR).filter((b) => b.kind === 'data').map((b) => b.labels[0]).sort(), ['oci_core_private_ips', 'oci_core_vnic_attachments']);
 });
 
-test('CICD-12@MVP FR 1: no OCID, IP address, e-mail or secret in the server files and the owner-root address code', () => {
+test('CICD-12@cloud FR 1: no OCID, IP address, e-mail or secret in the server files and the owner-root address code', () => {
   const files = [
     ...fs.readdirSync(SERVER_DIR, { recursive: true }).filter((f) => fs.statSync(path.join(SERVER_DIR, f)).isFile()).map((f) => path.join('infra/server', f)),
     'infra/start-owner/network.tf',
@@ -120,7 +120,7 @@ test('CICD-12@MVP FR 1: no OCID, IP address, e-mail or secret in the server file
   }
 });
 
-test('CICD-07@MVP FR 1: setup.sh is idempotent and safe to run twice: strict mode, checks before every change, config validated before start', () => {
+test('CICD-07@cloud FR 1: setup.sh is idempotent and safe to run twice: strict mode, checks before every change, config validated before start', () => {
   assert.match(setup, /^#!\/usr\/bin\/env bash\n/);
   assert.match(setup, /^set -euo pipefail$/m);
   assert.equal(spawnSync('bash', ['-n', path.join(SERVER_DIR, 'setup.sh')]).status, 0, 'bash syntax');
@@ -138,7 +138,7 @@ test('CICD-07@MVP FR 1: setup.sh is idempotent and safe to run twice: strict mod
   assert.match(body, /download\.docker\.com[^]*signed-by=/, 'Docker packages come from the signed repository');
 });
 
-test('NFR-01@MVP FR 1 / hardening: the proxy container is not privileged and has no access to the Docker socket or the host network', () => {
+test('NFR-01@cloud FR 1 / hardening: the proxy container is not privileged and has no access to the Docker socket or the host network', () => {
   const c = code(compose);
   assert.match(c, /cap_drop:\s*\n\s*- ALL/);
   assert.match(c, /cap_add:\s*\n\s*- NET_BIND_SERVICE\s*\n/);
@@ -152,14 +152,14 @@ test('NFR-01@MVP FR 1 / hardening: the proxy container is not privileged and has
   }
 });
 
-test('NFR-01@MVP FR 1 / CICD-07@MVP FR 1: the security-only origins list replaces the stock list (#clear), not appends to it', () => {
+test('NFR-01@cloud FR 1 / CICD-07@cloud FR 1: the security-only origins list replaces the stock list (#clear), not appends to it', () => {
   const clear = setup.search(/^#clear "Unattended-Upgrade::Allowed-Origins";$/m);
   const block = setup.search(/^Unattended-Upgrade::Allowed-Origins\s*\{/m);
   assert.ok(clear >= 0, 'the stock list (updates, proposed) is cleared first');
   assert.ok(clear < block, '#clear comes before the list');
 });
 
-test('NFR-01@MVP FR 1 / CICD-07@MVP FR 1: automatic updates are security-only, reboot at night, and the package lists refresh daily', () => {
+test('NFR-01@cloud FR 1 / CICD-07@cloud FR 1: automatic updates are security-only, reboot at night, and the package lists refresh daily', () => {
   const origins = /Allowed-Origins\s*\{([^]*?)\n\};/.exec(setup)?.[1] ?? '';
   const list = [...origins.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   assert.ok(list.length >= 1);

@@ -23,7 +23,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * BUD-07@PoC a1) (wave 2 row 25): the proposals of regular payments through the real API on a real PostgreSQL — the
+ * BUD-07@poc a1) (wave 2 row 25): the proposals of regular payments through the real API on a real PostgreSQL — the
  * series of one merchant's charges in the last 430 days (FR 1, FR 2, AC1, AC6), variable and several-price series
  * (FR 3), what a proposal shows and which charges never make one (FR 4), a new read sees new transactions (FR 5),
  * another space, a scoped member and the release flag. Every description and amount is synthetic; the clock is fixed
@@ -197,8 +197,8 @@ beforeEach(() => {
   off.clear();
 });
 
-describe("BUD-07@PoC FR 1, FR 2, FR 4: a series of one merchant's charges is proposed with its frequency, expected amount and date", () => {
-  it("BUD-07@PoC AC1: three charges to one merchant ≈ 30 days apart, ± 10 % — a monthly proposal with frequency, amount and date", async () => {
+describe("BUD-07@poc FR 1, FR 2, FR 4: a series of one merchant's charges is proposed with its frequency, expected amount and date", () => {
+  it("BUD-07@poc AC1: three charges to one merchant ≈ 30 days apart, ± 10 % — a monthly proposal with frequency, amount and date", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const ids = [
@@ -224,7 +224,7 @@ describe("BUD-07@PoC FR 1, FR 2, FR 4: a series of one merchant's charges is pro
     ]);
   });
 
-  it("BUD-07@PoC AC6: a yearly subscription with two charges 365 days apart — a yearly proposal", async () => {
+  it("BUD-07@poc AC6: a yearly subscription with two charges 365 days apart — a yearly proposal", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await tx(space, account, "2025-10-01", "-59.99", "SYNTH CLOUD STORAGE");
@@ -234,7 +234,7 @@ describe("BUD-07@PoC FR 1, FR 2, FR 4: a series of one merchant's charges is pro
     ]);
   });
 
-  it("BUD-07@PoC FR 1: the last 430 days, today included — a charge 430 days ago is outside the window", async () => {
+  it("BUD-07@poc FR 1: the last 430 days, today included — a charge 430 days ago is outside the window", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     // Today − 429 days = 13.09.2025 is the first day of the window; 12.09.2025 is not in it.
@@ -245,7 +245,7 @@ describe("BUD-07@PoC FR 1, FR 2, FR 4: a series of one merchant's charges is pro
     expect((await proposals(space)).map((p) => p.merchant.name)).toEqual(["Synth Domain"]);
   });
 
-  it("BUD-07@PoC FR 1: merchants are grouped by the cleaned counterparty — terminal prefixes, store numbers and cities apart", async () => {
+  it("BUD-07@poc FR 1: merchants are grouped by the cleaned counterparty — terminal prefixes, store numbers and cities apart", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const ids = [
@@ -258,7 +258,7 @@ describe("BUD-07@PoC FR 1, FR 2, FR 4: a series of one merchant's charges is pro
     ]);
   });
 
-  it("BUD-07@PoC FR 1: merchants merged with «Об'єднати з…» (BUD-14) are one merchant for the analysis", async () => {
+  it("BUD-07@poc FR 1: merchants merged with «Об'єднати з…» (BUD-14) are one merchant for the analysis", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = await tx(space, account, "2026-09-05", "-25.00", "SYNTH GYM");
@@ -276,7 +276,7 @@ describe("BUD-07@PoC FR 1, FR 2, FR 4: a series of one merchant's charges is pro
     ]);
   });
 
-  it("BUD-07@PoC FR 1: a regular income is proposed too — type «дохід»", async () => {
+  it("BUD-07@poc FR 1: a regular income is proposed too — type «дохід»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     for (const date of ["2026-08-10", "2026-09-10", "2026-10-09", "2026-11-10"])
@@ -292,8 +292,8 @@ describe("BUD-07@PoC FR 1, FR 2, FR 4: a series of one merchant's charges is pro
   });
 });
 
-describe("BUD-07@PoC FR 3: variable series and several series of one merchant", () => {
-  it("BUD-07@PoC EC1: utilities with a varying amount — «змінна», expected = the average of the last 3", async () => {
+describe("BUD-07@poc FR 3: variable series and several series of one merchant", () => {
+  it("BUD-07@poc EC1: utilities with a varying amount — «змінна», expected = the average of the last 3", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     for (const [date, amount] of [
@@ -308,7 +308,7 @@ describe("BUD-07@PoC FR 3: variable series and several series of one merchant", 
     ]);
   });
 
-  it("BUD-07@PoC FR 3: two subscriptions of one merchant at different prices are proposed separately", async () => {
+  it("BUD-07@poc FR 3: two subscriptions of one merchant at different prices are proposed separately", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     for (const date of ["2026-07-31", "2026-08-30", "2026-09-29", "2026-10-29"])
@@ -323,7 +323,7 @@ describe("BUD-07@PoC FR 3: variable series and several series of one merchant", 
     expect(new Set(found.map((p) => p.merchant.id)).size).toBe(1);
   });
 
-  it("BUD-07@PoC FR 2: a series in another currency is its own; amounts are compared in their currency", async () => {
+  it("BUD-07@poc FR 2: a series in another currency is its own; amounts are compared in their currency", async () => {
     const space = await newSpace();
     const account = await createAccount(space, { balance: { amount: "100.00", currency: "GBP" } });
     for (const date of ["2026-09-03", "2026-10-03", "2026-11-03"])
@@ -334,8 +334,8 @@ describe("BUD-07@PoC FR 3: variable series and several series of one merchant", 
   });
 });
 
-describe("BUD-07@PoC FR 1, FR 4: charges that never make a proposal", () => {
-  it("BUD-07@PoC FR 1: hidden transactions, sides of a transfer and transactions without a counterparty are not analysed", async () => {
+describe("BUD-07@poc FR 1, FR 4: charges that never make a proposal", () => {
+  it("BUD-07@poc FR 1: hidden transactions, sides of a transfer and transactions without a counterparty are not analysed", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const hidden = [
@@ -360,7 +360,7 @@ describe("BUD-07@PoC FR 1, FR 4: charges that never make a proposal", () => {
     expect(await proposals(space)).toEqual([]);
   });
 
-  it("BUD-07@PoC FR 4: no proposals from a «Кредит» account — its payments are the account's monthly payment", async () => {
+  it("BUD-07@poc FR 4: no proposals from a «Кредит» account — its payments are the account's monthly payment", async () => {
     const space = await newSpace();
     const loan = await createAccount(space, {
       kind: "loan",
@@ -387,8 +387,8 @@ describe("BUD-07@PoC FR 1, FR 4: charges that never make a proposal", () => {
   });
 });
 
-describe("BUD-07@PoC FR 5, AC9: a new analysis on every read; the space's own transactions only", () => {
-  it("BUD-07@PoC FR 5: the analysis runs again when the screen is opened — a new charge makes a proposal at once", async () => {
+describe("BUD-07@poc FR 5, AC9: a new analysis on every read; the space's own transactions only", () => {
+  it("BUD-07@poc FR 5: the analysis runs again when the screen is opened — a new charge makes a proposal at once", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await tx(space, account, "2026-09-11", "-8.00", "SYNTH PODCASTS");
@@ -398,7 +398,7 @@ describe("BUD-07@PoC FR 5, AC9: a new analysis on every read; the space's own tr
     expect(await proposals(space)).toMatchObject([{ frequency: "month", nextDate: "2026-12-11" }]);
   });
 
-  it("BUD-07@PoC AC9: another space's transactions never appear — its series are not proposed, counted or summed here", async () => {
+  it("BUD-07@poc AC9: another space's transactions never appear — its series are not proposed, counted or summed here", async () => {
     const owner = await newSpace();
     const other = await newSpace();
     const account = await createAccount(owner);
@@ -411,7 +411,7 @@ describe("BUD-07@PoC FR 5, AC9: a new analysis on every read; the space's own tr
     expect(res.body).not.toContain(account);
   });
 
-  it("BUD-07@PoC «Права доступу»: a scoped member — not found; behind the release flag recurring.payments — off, not found", async () => {
+  it("BUD-07@poc «Права доступу»: a scoped member — not found; behind the release flag recurring.payments — off, not found", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     for (const date of ["2026-08-14", "2026-09-14", "2026-10-14"])

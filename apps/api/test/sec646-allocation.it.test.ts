@@ -41,7 +41,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * BUD-02@PoC FR 3, FR 15, AC6, AC7 (row 31, saving «Розподіл»): POST /v1/budget saves the typed rows of «Розподіл»
+ * BUD-02@poc FR 3, FR 15, AC6, AC7 (row 31, saving «Розподіл»): POST /v1/budget saves the typed rows of «Розподіл»
  * with the budget, in one transaction, as the first period's cells of «План» (BUD-17), checked with the rules of POST
  * /v1/budget/allocation; the calculation gives «Можна витратити в <місяць> ≈ M» or null with what is missing. Real
  * API on a real PostgreSQL with the real categories, accounts, transactions, categorization and fx-rates modules; the
@@ -536,7 +536,7 @@ describe("sec646: integrity", () => {
     ]);
   });
 
-  it("sec646: a deficit cannot be saved with surplus rows, over N or one goal twice; a balanced plan takes no row; «Лишити дефіцит» is saved (BUD-02@PoC AC17)", async () => {
+  it("sec646: a deficit cannot be saved with surplus rows, over N or one goal twice; a balanced plan takes no row; «Лишити дефіцит» is saved (BUD-02@poc AC17)", async () => {
     const { space, goalId, plan } = await deficitSpace();
     for (const allocation of [
       [{ kind: "savings", amount: eur("200") }],

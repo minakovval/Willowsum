@@ -1,6 +1,6 @@
 import { OWN_ACCOUNT } from "./account-ids.ts";
 import { reissuedOf } from "./decisions.ts";
-import type { Decided, FileAccountAction, FileReview } from "./review.ts";
+import { ADD_CURRENCIES_MAX, type Decided, type FileAccountAction, type FileReview } from "./review.ts";
 
 /**
  * The rows of the «Рахунки» step (IMP-15@main-flows FR 2, FR 3; G2 part 2): every account of every file of the batch
@@ -24,6 +24,11 @@ export interface AccountRow {
   readonly name: string | null;
   readonly source: AccountRowSource;
   readonly currency: string | null;
+  /**
+   * IMP-02@main-flows FR 1, FR 3 (G14): every currency the account's rows print (sorted; the same account of several
+   * files — all of them); [] — not known. The apply makes an account with more than one a multi-currency one.
+   */
+  readonly currencies: readonly string[];
   readonly period: { readonly from: string; readonly to: string } | null;
   /** Rows of the account; null — not known without opening the file's rows (a file with its one account). */
   readonly rowCount: number | null;
@@ -56,6 +61,8 @@ export interface AccountRow {
    * as «Це мій наявний» (the default stays «Створити рахунок»); empty — none. Only the file's own account has them.
    */
   readonly reissuedOf: readonly string[];
+  /** IMP-02@main-flows FR 3 (G14 part 2): with «Це мій наявний», the currencies chosen to be added to the account; none — empty. */
+  readonly addCurrencies: readonly string[];
   /** The account will be made and has no balance for today yet: its balance is incomplete until one is typed (FR 8). */
   readonly balanceMissing: boolean;
 }
@@ -106,6 +113,7 @@ export function accountRows(
         name: decided?.action === "create" ? (decided.name ?? null) : (f.checks.detected?.mask ?? null),
         source: "statement",
         currency: f.checks.currency,
+        currencies: f.checks.currencies ?? (f.checks.currency ? [f.checks.currency] : []),
         period:
           f.checks.bounds.start && f.checks.bounds.end
             ? { from: f.checks.bounds.start, to: f.checks.bounds.end }
@@ -116,6 +124,7 @@ export function accountRows(
         into: null,
         awaitsConfirmation: false,
         balances: decided?.balances ?? [],
+        addCurrencies: decided?.action === "existing" ? (decided.addCurrencies ?? []) : [],
         suggestedBalance:
           f.checks.bounds.end && f.checks.bounds.closing !== null && f.checks.currency
             ? {
@@ -147,6 +156,7 @@ export function accountRows(
         // The wide format's columns read as «колонка» like an account column (AC7).
         source: a.source === "wide" ? "column" : a.source,
         currency: a.currency,
+        currencies: a.currency ? [a.currency] : [],
         period: a.period,
         rowCount: a.rowCount,
         decision: own?.action ?? null,
@@ -154,6 +164,7 @@ export function accountRows(
         into: own?.action === "merge" ? (own.into ?? null) : null,
         awaitsConfirmation: awaiting,
         balances: own?.balances ?? [],
+        addCurrencies: own?.action === "existing" ? (own.addCurrencies ?? []) : [],
         suggestedBalance: null,
         mergedRows: 0,
         mergedFrom: [],
@@ -195,9 +206,13 @@ export function accountRows(
       parts: [...first.parts, ...r.parts],
       rowCount: first.rowCount === null || r.rowCount === null ? null : first.rowCount + r.rowCount,
       currency: first.currency ?? r.currency,
+      currencies: [...new Set([...first.currencies, ...r.currencies])].sort().slice(0, ADD_CURRENCIES_MAX),
       period: unionPeriod(first.period, r.period),
       // The balance is one per space account: the first part's figures, else the later part's.
       balances: first.balances.length > 0 ? first.balances : r.balances,
+      addCurrencies: [...new Set([...first.addCurrencies, ...r.addCurrencies])]
+        .sort()
+        .slice(0, ADD_CURRENCIES_MAX),
       mergedRows: first.mergedRows + r.mergedRows,
       mergedFrom: [...first.mergedFrom, ...r.mergedFrom],
       reissuedOf: [...new Set([...first.reissuedOf, ...r.reissuedOf])],

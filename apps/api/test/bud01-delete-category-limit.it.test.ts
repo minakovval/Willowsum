@@ -40,7 +40,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-01@PoC FR 12, AC23, AC24; BUD-02@PoC FR 23 (wave 2 row 221; owner decision 2026-11-26): the exact reason of the
+ * BUD-01@poc FR 12, AC23, AC24; BUD-02@poc FR 23 (wave 2 row 221; owner decision 2026-11-26): the exact reason of the
  * delete dialog and the category only its limit holds, through the real API on a real PostgreSQL with the real
  * categories, budget, transactions, categorization and recurring modules wired as the API process wires them. A rule
  * and a regular payment are rows of their modules written by the owner connection (their own flows are BUD-14 and
@@ -249,8 +249,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("BUD-01@PoC FR 12: a category only its limit holds is deleted after confirmation", () => {
-  it("BUD-01@PoC AC 23: «Абонементи» with a limit of 30 € and «План» cells for December and January, a finished October — the confirmation names 30 €; confirmed, the category, its limit and cells go, the name is free again, October's snapshot keeps it and the deletion is in the audit log", async () => {
+describe("BUD-01@poc FR 12: a category only its limit holds is deleted after confirmation", () => {
+  it("BUD-01@poc AC 23: «Абонементи» with a limit of 30 € and «План» cells for December and January, a finished October — the confirmation names 30 €; confirmed, the category, its limit and cells go, the name is free again, October's snapshot keeps it and the deletion is in the audit log", async () => {
     const space = await newSpace();
     const subs = await subscriptions(space);
     expect((await names(space)).get("Абонементи")!.deletable).toBe(true);
@@ -302,7 +302,7 @@ describe("BUD-01@PoC FR 12: a category only its limit holds is deleted after con
     expect(cells.filter((e) => e.action === "delete")).toHaveLength(2);
   });
 
-  it("BUD-01@PoC FR 12: N is the current period's limit — the month's own value of «План» when it has one", async () => {
+  it("BUD-01@poc FR 12: N is the current period's limit — the month's own value of «План» when it has one", async () => {
     const space = await newSpace();
     const subs = await subscriptions(space);
     expect((await put(space, "2026-11", subs, "25.00")).statusCode).toBe(200);
@@ -310,7 +310,7 @@ describe("BUD-01@PoC FR 12: a category only its limit holds is deleted after con
     expect(usage.budget).toEqual({ limit: eur("25"), stored: true, planCells: 3 });
   });
 
-  it("BUD-01@PoC FR 12: an income category with only a plan in «План доходу» — deleted after confirmation; the income plan becomes the sum of the others", async () => {
+  it("BUD-01@poc FR 12: an income category with only a plan in «План доходу» — deleted after confirmation; the income plan becomes the sum of the others", async () => {
     const space = await newSpace();
     const res = await call(space, "GET", "/v1/categories");
     const group = (res.json().groups as { id: string; kind: string }[]).find((g) => g.kind === "income")!;
@@ -335,7 +335,7 @@ describe("BUD-01@PoC FR 12: a category only its limit holds is deleted after con
     expect((await call(space, "GET", "/v1/budget")).json().budget.incomePlan).toEqual(eur("2000"));
   });
 
-  it("BUD-01@PoC FR 12: two confirmed deletes at once — one 200, one 404; the limit's audit entry once, one category entry", async () => {
+  it("BUD-01@poc FR 12: two confirmed deletes at once — one 200, one 404; the limit's audit entry once, one category entry", async () => {
     const space = await newSpace();
     const subs = await subscriptions(space);
     const answers = await Promise.all([
@@ -349,7 +349,7 @@ describe("BUD-01@PoC FR 12: a category only its limit holds is deleted after con
     expect(limit.filter((e) => e.action === "delete")).toHaveLength(1);
   });
 
-  it("BUD-01@PoC FR 12: a limit and a «План» cell budget saved while the confirmed delete ran (after budget's commit, before the category's) are swept after the delete — no entry of the deleted category is left", async () => {
+  it("BUD-01@poc FR 12: a limit and a «План» cell budget saved while the confirmed delete ran (after budget's commit, before the category's) are swept after the delete — no entry of the deleted category is left", async () => {
     const space = await newSpace();
     const subs = await subscriptions(space);
     const budgetId = (await call(space, "GET", "/v1/budget")).json().budget.id as string;
@@ -373,7 +373,7 @@ describe("BUD-01@PoC FR 12: a category only its limit holds is deleted after con
     expect(limit.filter((e) => e.action === "delete")).toHaveLength(2);
   });
 
-  it("BUD-01@PoC FR 12 «Права доступу»: another space's category with a limit — 404 for its usage and its confirmed delete; its limit and cells stay", async () => {
+  it("BUD-01@poc FR 12 «Права доступу»: another space's category with a limit — 404 for its usage and its confirmed delete; its limit and cells stay", async () => {
     const owner = await newSpace();
     const subs = await subscriptions(owner);
     const stranger = await newSpace();
@@ -384,8 +384,8 @@ describe("BUD-01@PoC FR 12: a category only its limit holds is deleted after con
   });
 });
 
-describe("BUD-01@PoC FR 12: the exact reason of a held category", () => {
-  it("BUD-01@PoC AC 24: «Спортзал» without transactions, with 1 category rule and 1 regular payment — no «Видалити»; the reason is «1 регулярний платіж» (the rule is named as information, not as a reason); the request is refused with the same reason and nothing changes; once the payment is gone the category is deleted and its rule stays, now pointing at a deleted category («Потребує уваги»)", async () => {
+describe("BUD-01@poc FR 12: the exact reason of a held category", () => {
+  it("BUD-01@poc AC 24: «Спортзал» without transactions, with 1 category rule and 1 regular payment — no «Видалити»; the reason is «1 регулярний платіж» (the rule is named as information, not as a reason); the request is refused with the same reason and nothing changes; once the payment is gone the category is deleted and its rule stays, now pointing at a deleted category («Потребує уваги»)", async () => {
     const space = await newSpace();
     const gym = await addCategory(space, "Спортзал");
     const ruleId = randomUUID();
@@ -444,7 +444,7 @@ describe("BUD-01@PoC FR 12: the exact reason of a held category", () => {
     ).toBe(1);
   });
 
-  it("BUD-01@PoC FR 12: a held category with a limit keeps its limit — the reasons are what holds it, the limit is listed among the budget entries only", async () => {
+  it("BUD-01@poc FR 12: a held category with a limit keeps its limit — the reasons are what holds it, the limit is listed among the budget entries only", async () => {
     const space = await newSpace();
     const gym = await addCategory(space, "Спортзал");
     const subs = await subscriptions(space, [{ categoryId: gym, amount: "50.00" }]);
@@ -468,8 +468,8 @@ describe("BUD-01@PoC FR 12: the exact reason of a held category", () => {
 });
 
 // P4 kills the mutants of releaseCategory / categoryEntries; P6 kills the one of budgetCategoryUsage
-describe("BUD-01@PoC FR 12, BUD-17@PoC FR 1 (row 231): an income category's cells on its delete", () => {
-  it("BUD-01@PoC FR 12: an income category's delete removes its «Надходження» cells, the usage counts them, another space's stay", async () => {
+describe("BUD-01@poc FR 12, BUD-17@poc FR 1 (row 231): an income category's cells on its delete", () => {
+  it("BUD-01@poc FR 12: an income category's delete removes its «Надходження» cells, the usage counts them, another space's stay", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const mk = async (s: Space) => {
@@ -515,7 +515,7 @@ describe("BUD-01@PoC FR 12, BUD-17@PoC FR 1 (row 231): an income category's cell
     const cells = await audit.entriesFor(space.householdId, { type: "budget.plan-cell", id: bonus });
     expect(cells.filter((e) => e.action === "delete")).toHaveLength(1);
   });
-  it("BUD-01@PoC FR 12: an income category taken out of the plan with a month's value left: its delete still finds and removes the cell", async () => {
+  it("BUD-01@poc FR 12: an income category taken out of the plan with a month's value left: its delete still finds and removes the cell", async () => {
     const space = await newSpace();
     const res = await call(space, "GET", "/v1/categories");
     const group = (res.json().groups as { id: string; kind: string }[]).find((g) => g.kind === "income")!;

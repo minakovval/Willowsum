@@ -12,7 +12,7 @@ import type { PasswordHasher } from "./application/index.ts";
 import { argon2Hasher, createIdentityServices } from "./index.ts";
 
 /**
- * ACC-01@PoC FR 16, AC26, AC27 (#107) on a real PostgreSQL through the real API: sign-up is open only to the
+ * ACC-01@poc FR 16, AC26, AC27 (#107) on a real PostgreSQL through the real API: sign-up is open only to the
  * family's addresses (`WS_SIGNUP_ALLOWLIST`). An address outside the list gets the same «Перевірте пошту» answer —
  * status, headers, body, the same work on the response path — as a new listed address and a taken one; no account
  * is created and no letter goes, also not from «Надіслати ще раз». Neither the list nor an address outside it

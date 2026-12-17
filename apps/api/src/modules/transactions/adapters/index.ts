@@ -5,6 +5,7 @@ export {
   idsOfCounterparties,
   ruleCandidates,
   ruleInputsOf,
+  tableTransferIds,
   type RuleInput,
 } from "./db/rule-inputs.ts";
 export {
@@ -21,6 +22,7 @@ export {
 export { importRollbackTx, importWriteTx, rolledBackAmong, rolledBackBatchIds } from "./db/imported.ts";
 export {
   reviewQueueMembers,
+  isQueued,
   reviewQueueSlices,
   reviewQueueTexts,
   type ReviewQueueSlice,
@@ -51,6 +53,8 @@ export {
   recurringHistory,
   recurringMatching,
   subaccountsInUse,
+  subaccountsInLiveUse,
+  walletsInLiveUse,
   transactionsList,
   transactionsTx,
   transactionsWithPartIn,

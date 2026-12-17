@@ -6,6 +6,7 @@ import type {
 } from "../../categories/index.ts";
 import type { ImportedTransactions } from "../../transactions/index.ts";
 import type { BalanceToSet } from "./opening-balances.ts";
+import type { AddedWallet } from "./added-wallets.ts";
 import type { CreatedAccount } from "./created-accounts.ts";
 import type { CreatedCategory } from "./created-categories.ts";
 import { BatchStateErrorFor } from "./batches.ts";
@@ -17,6 +18,9 @@ import { BatchStateErrorFor } from "./batches.ts";
  * 1. The opening balance an account had before the batch set it goes back (an account the batch made: to nothing).
  * 2. An account the batch made goes away when nothing else lives on it: no transaction that is not the batch's (a
  *    transaction «змінена вручну» that is kept stays on it); otherwise it stays.
+ * 2b. A currency (wallet) the batch added to an account that existed goes when it has no other records (owner,
+ *    2026-12-14, #1782): no transaction that is not rolled back, no adjustment, a zero opening balance; otherwise it
+ *    stays. A wallet that was there before the batch is never in the batch's record.
  * 3. A category the batch made goes when nothing holds it; a group it made goes when no category is left in it.
  *
  * Every step is idempotent and its counts are stable on a repeat (`removed` = made by the batch and gone, `kept` = still
@@ -69,13 +73,21 @@ export interface CleanupPorts {
   readonly removeAccount: (accountId: string) => Promise<{
     readonly kind: "removed" | "already" | "kept" | "not-found" | "not-from-file" | "postings-pending";
   }>;
+  /** Module accounts' `removeImportedWallet`. */
+  readonly removeWallet: (
+    accountId: string,
+    currency: string,
+  ) => Promise<{ readonly kind: "removed" | "already" | "kept" | "not-found" | "postings-pending" }>;
   /** Module categories' `ImportedCategoryRemoval.remove`. */
   readonly removeCategories: (items: readonly ImportedCategory[]) => Promise<ImportedCategoriesResult>;
 }
 
 /** The other modules' interfaces the cleanup is made of (wired in src/main.ts). */
 export interface CleanupServices {
-  readonly accounts: Pick<ImportedAccountRollback, "restoreOpeningBalance" | "removeImportedAccount">;
+  readonly accounts: Pick<
+    ImportedAccountRollback,
+    "restoreOpeningBalance" | "removeImportedAccount" | "removeImportedWallet"
+  >;
   readonly categories: Pick<ImportedCategoryRemoval, "remove">;
   readonly transactions: Pick<ImportedTransactions, "accountsHolding">;
 }
@@ -97,6 +109,8 @@ export function cleanupPortsFor(
         ...(expected !== undefined ? { expected } : {}),
       }),
     removeAccount: (accountId) => services.accounts.removeImportedAccount(householdId, actorId, accountId),
+    removeWallet: (accountId, currency) =>
+      services.accounts.removeImportedWallet(householdId, actorId, accountId, currency),
     removeCategories: (items) => services.categories.remove(householdId, actorId, items),
   });
 }
@@ -104,6 +118,13 @@ export function cleanupPortsFor(
 /** What the batch made and gave, read from its records. */
 export interface CleanupData {
   readonly accounts: readonly Pick<CreatedAccount, "accountId">[];
+  /** The wallets the batch added to accounts that existed (empty — none recorded). */
+  readonly wallets?: readonly AddedWallet[];
+  /**
+   * IMP-16 FR 7 (sec1792): accounts into which rows later batches skipped as duplicates of this batch are still to be
+   * written after the cancel; a wallet the batch added to such an account stays (those rows need it).
+   */
+  readonly restoring?: readonly string[];
   readonly categories: readonly Pick<CreatedCategory, "categoryId" | "groupId" | "groupMade">[];
   readonly openings: readonly OpeningBefore[];
 }
@@ -122,6 +143,8 @@ export interface CleanupCounts {
   readonly balancesKept?: number;
   readonly accountsRemoved?: number;
   readonly accountsKept?: number;
+  readonly walletsRemoved?: number;
+  readonly walletsKept?: number;
   readonly categoriesRemoved?: number;
   readonly categoriesKept?: number;
   readonly groupsRemoved?: number;
@@ -163,6 +186,23 @@ export async function cleanupImport(ports: CleanupPorts, data: CleanupData): Pro
     else if (out.kind === "kept") accountsKept += 1;
   }
 
+  // 2b. The wallets the batch added to accounts that existed: the balance of each went back in step 1, the transactions
+  // are rolled back; one with another record stays. A repeat reports the same (`already` counts as removed).
+  let walletsRemoved = 0;
+  let walletsKept = 0;
+  const restoring = new Set((data.restoring ?? []).map((id) => id.toLowerCase()));
+  for (const w of data.wallets ?? []) {
+    if (made.has(w.accountId.toLowerCase())) continue;
+    if (restoring.has(w.accountId.toLowerCase())) {
+      walletsKept += 1;
+      continue;
+    }
+    const out = await ports.removeWallet(w.accountId, w.currency);
+    if (out.kind === "postings-pending") throw new CleanupPending();
+    if (out.kind === "removed" || out.kind === "already") walletsRemoved += 1;
+    else if (out.kind === "kept") walletsKept += 1;
+  }
+
   // 3. The categories, then the groups.
   let categoriesRemoved = 0;
   let categoriesKept = 0;
@@ -183,6 +223,8 @@ export async function cleanupImport(ports: CleanupPorts, data: CleanupData): Pro
     ...(balancesKept > 0 ? { balancesKept } : {}),
     ...(accountsRemoved > 0 ? { accountsRemoved } : {}),
     ...(accountsKept > 0 ? { accountsKept } : {}),
+    ...(walletsRemoved > 0 ? { walletsRemoved } : {}),
+    ...(walletsKept > 0 ? { walletsKept } : {}),
     ...(categoriesRemoved > 0 ? { categoriesRemoved } : {}),
     ...(categoriesKept > 0 ? { categoriesKept } : {}),
     ...(groupsRemoved > 0 ? { groupsRemoved } : {}),
@@ -225,9 +267,20 @@ export type StayReason = "changed" | "elsewhere" | "rule" | "recurring" | "budge
 /** What the cancel's dialog says about one mode («Що зникне» / «Що лишиться», FR 6). */
 export interface CleanupPlan {
   readonly accounts: { readonly remove: string[]; readonly keep: StayEntry[] };
+  /** IMP-16@main-flows FR 3 (#1782): the wallets the import added to existing accounts. */
+  readonly wallets: { readonly remove: WalletRef[]; readonly keep: WalletStay[] };
   readonly categories: { readonly remove: string[]; readonly keep: StayEntry[] };
   /** Groups the import made: those that go with their last category, and those that stay. */
   readonly groups: { readonly remove: string[]; readonly keep: string[] };
+}
+
+export interface WalletRef {
+  readonly accountId: string;
+  readonly currency: string;
+}
+
+export interface WalletStay extends WalletRef {
+  readonly reasons: StayReason[];
 }
 
 export interface StayEntry {
@@ -241,6 +294,16 @@ export interface CleanupPreviewPorts {
     accountIds: readonly string[],
     ignoring: readonly string[],
   ) => Promise<ReadonlySet<string>>;
+  /** Module transactions' `walletsHolding`: the wallets (`accountId/CURRENCY` keys) that hold a transaction not ignored. */
+  readonly walletsHolding: (
+    wallets: readonly WalletRef[],
+    ignoring: readonly string[],
+  ) => Promise<ReadonlySet<string>>;
+  /**
+   * Module accounts' `walletsKept` (#1801): the wallets (`accountId/CURRENCY` keys) the cancel's step keeps for the
+   * accounts module's own reasons — the same checks as the step. Absent — none.
+   */
+  readonly walletsKeptByAccounts?: (wallets: readonly WalletRef[]) => Promise<ReadonlySet<string>>;
   readonly planCategories: (
     items: readonly ImportedCategory[],
     ignoring: ReadonlySet<string>,
@@ -255,12 +318,41 @@ export interface CleanupPreviewPorts {
  */
 export async function previewCleanup(
   ports: CleanupPreviewPorts,
-  data: Pick<CleanupData, "accounts" | "categories">,
+  data: Pick<CleanupData, "accounts" | "categories" | "restoring"> & {
+    readonly wallets?: readonly WalletRef[];
+  },
   rolling: { readonly keepChanged: readonly string[]; readonly all: readonly string[] },
 ): Promise<{ readonly keepChanged: CleanupPlan; readonly all: CleanupPlan }> {
   const ids = data.accounts.map((a) => a.accountId);
   const heldAll = ids.length > 0 ? await ports.accountsHolding(ids, rolling.all) : new Set<string>();
   const heldKeep = ids.length > 0 ? await ports.accountsHolding(ids, rolling.keepChanged) : new Set<string>();
+  const wallets = data.wallets ?? [];
+  const walletsAll = wallets.length ? await ports.walletsHolding(wallets, rolling.all) : new Set<string>();
+  const walletsKeep = wallets.length
+    ? await ports.walletsHolding(wallets, rolling.keepChanged)
+    : new Set<string>();
+  const restoring = new Set((data.restoring ?? []).map((id) => id.toLowerCase()));
+  const walletKey = (w: WalletRef) => `${w.accountId.toLowerCase()}/${w.currency}`;
+  // #1801: what the accounts module keeps itself (an adjustment, a non-zero opening balance, the main currency) holds
+  // the wallet in both modes, as in the step.
+  const own =
+    wallets.length && ports.walletsKeptByAccounts
+      ? await ports.walletsKeptByAccounts(wallets)
+      : new Set<string>();
+  // IMP-16 FR 7 (sec1792): a later batch's skipped rows are written into the account after the cancel.
+  const stays = (held: ReadonlySet<string>, w: WalletRef) =>
+    held.has(walletKey(w)) || own.has(walletKey(w)) || restoring.has(w.accountId.toLowerCase());
+  const walletsPlan = (held: ReadonlySet<string>, reason: (w: WalletRef) => StayReason) => ({
+    remove: wallets.filter((w) => !stays(held, w)),
+    keep: wallets
+      .filter((w) => stays(held, w))
+      .map((w) => ({
+        ...w,
+        reasons: [
+          restoring.has(w.accountId.toLowerCase()) || own.has(walletKey(w)) ? "elsewhere" : reason(w),
+        ],
+      })),
+  });
   const lower = (s: ReadonlySet<string>) => new Set([...s].map((x) => x.toLowerCase()));
   const all = lower(heldAll);
   const keep = lower(heldKeep);
@@ -304,11 +396,13 @@ export async function previewCleanup(
   return {
     keepChanged: {
       accounts: accountsPlan(keep, (id) => (all.has(id.toLowerCase()) ? "elsewhere" : "changed")),
+      wallets: walletsPlan(walletsKeep, (w) => (walletsAll.has(walletKey(w)) ? "elsewhere" : "changed")),
       categories: categoriesPlan(categoriesKeep, true),
       groups: groupsPlan(categoriesKeep),
     },
     all: {
       accounts: accountsPlan(all, () => "elsewhere"),
+      wallets: walletsPlan(walletsAll, () => "elsewhere"),
       categories: categoriesPlan(categoriesAll, false),
       groups: groupsPlan(categoriesAll),
     },

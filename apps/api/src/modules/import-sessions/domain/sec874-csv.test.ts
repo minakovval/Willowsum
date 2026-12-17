@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { csvCell } from "./error-file.ts";
 
-describe("SEC874: CSV formula neutralisation (NFR-15@PoC item 19)", () => {
+describe("SEC874: CSV formula neutralisation (NFR-15@poc item 19)", () => {
   for (const c of ["=", "+", "-", "@", "\t", "\r"])
     it(`a cell that starts with ${JSON.stringify(c)} gets a leading apostrophe`, () => {
       expect(csvCell(`${c}1+1`).replace(/^"/, "")).toMatch(/^'/);

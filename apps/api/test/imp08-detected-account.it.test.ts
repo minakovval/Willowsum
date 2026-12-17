@@ -28,7 +28,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 import { leakText } from "./leak-text.ts";
 
 /**
- * IMP-08@PoC FR 2, server part (plan row 230): `GET /v1/import/batches/{id}/parse` gives each parsed file
+ * IMP-08@poc FR 2, server part (plan row 230): `GET /v1/import/batches/{id}/parse` gives each parsed file
  * `detected { bank?, currency?, mask? }` — the bank of accounts' directory the file names (exact or normalised match;
  * none — absent), the one currency and the card or IBAN as «…» and its last 4 characters — for «Створити рахунок».
  * Real PostgreSQL, the real API, the real worker queue and parse worker, accounts' real directory of banks. Every
@@ -272,8 +272,8 @@ const PLAIN = text([
   "02.03.2026;-2.00;Чай",
 ]);
 
-describe("IMP-08@PoC FR 2 (server part): the parse gives each file what it says about its account", () => {
-  it("IMP-08@PoC FR 2: a monobank-like and a Revolut-like statement without an account — bank, currency and card masked; Revolut's bank as printed", async () => {
+describe("IMP-08@poc FR 2 (server part): the parse gives each file what it says about its account", () => {
+  it("IMP-08@poc FR 2: a monobank-like and a Revolut-like statement without an account — bank, currency and card masked; Revolut's bank as printed", async () => {
     const space = await newSpace();
     const batch = await batchWith(space, [
       { name: "mono.csv", bytes: MONOBANK },
@@ -326,7 +326,7 @@ describe("IMP-08@PoC FR 2 (server part): the parse gives each file what it says 
     }
   });
 
-  it("IMP-08@PoC FR 2: another space's batch is not found — its detected facts are never shown", async () => {
+  it("IMP-08@poc FR 2: another space's batch is not found — its detected facts are never shown", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const batch = await batchWith(owner, [{ name: "mono.csv", bytes: MONOBANK }]);
@@ -338,7 +338,7 @@ describe("IMP-08@PoC FR 2 (server part): the parse gives each file what it says 
     expect((await view(owner, batch.batchId)).json().files[0].detected.mask).toBe("…1234");
   });
 
-  it("IMP-08@PoC AC 17: a Revolut-like statement (bank not in the directory) prefills the bank as printed", async () => {
+  it("IMP-08@poc AC 17: a Revolut-like statement (bank not in the directory) prefills the bank as printed", async () => {
     const space = await newSpace();
     const batch = await batchWith(space, [{ name: "revolut.csv", bytes: REVOLUT }]);
     await parse(space, batch.batchId);
@@ -348,7 +348,7 @@ describe("IMP-08@PoC FR 2 (server part): the parse gives each file what it says 
     expect(file.accountId).toBeNull();
   });
 
-  it("IMP-08@PoC AC 17: two accounts in one bank, the mask matches the second — the second is picked", async () => {
+  it("IMP-08@poc AC 17: two accounts in one bank, the mask matches the second — the second is picked", async () => {
     const space = await newSpace();
     addAccount(space, "Revolut Bank UAB", "1190");
     const second = addAccount(space, "Revolut Bank UAB", "5678");
@@ -361,7 +361,7 @@ describe("IMP-08@PoC FR 2 (server part): the parse gives each file what it says 
     expect(file.detected.accountMatch).toBe("picked");
   });
 
-  it("IMP-08@PoC AC 17: two accounts in one bank, no mask match — no account picked, «Створити рахунок» (none fits)", async () => {
+  it("IMP-08@poc AC 17: two accounts in one bank, no mask match — no account picked, «Створити рахунок» (none fits)", async () => {
     const space = await newSpace();
     addAccount(space, "Revolut Bank UAB", "1190");
     addAccount(space, "Revolut Bank UAB", "4417");
@@ -373,7 +373,7 @@ describe("IMP-08@PoC FR 2 (server part): the parse gives each file what it says 
     expect(file.detected.accountMatch).toBe("none");
   });
 
-  it("IMP-08@PoC FR 2: an account the person chose stays the file's, whatever the file's facts fit", async () => {
+  it("IMP-08@poc FR 2: an account the person chose stays the file's, whatever the file's facts fit", async () => {
     const space = await newSpace();
     addAccount(space, "Revolut Bank UAB", "5678");
     const batch = await batchWith(space, [{ name: "revolut.csv", bytes: REVOLUT }]);
@@ -383,7 +383,7 @@ describe("IMP-08@PoC FR 2 (server part): the parse gives each file what it says 
     expect(file.accountId).toBe(space.eur);
   });
 
-  it("IMP-08@PoC FR 2 (row 230b): a printed bank name with a long digit run never reaches the API beyond 4 digits", async () => {
+  it("IMP-08@poc FR 2 (row 230b): a printed bank name with a long digit run never reaches the API beyond 4 digits", async () => {
     const space = await newSpace();
     const digits = ["4149", "4999", "1234", "5678"];
     const bytes = text([

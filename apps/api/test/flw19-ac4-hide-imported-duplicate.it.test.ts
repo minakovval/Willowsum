@@ -41,7 +41,7 @@ import {
 } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * FLW-19@PoC AC4, through the real API on a real PostgreSQL: «Приховати» on an imported duplicate of another imported
+ * FLW-19@poc AC4, through the real API on a real PostgreSQL: «Приховати» on an imported duplicate of another imported
  * transaction (not a manual + imported pair) takes it out of the budget and the comparison report, leaves the account
  * balance as it was and writes an audit entry. Every name and amount is synthetic; the clock is fixed.
  */
@@ -290,8 +290,8 @@ async function spentOf(space: Space) {
   };
 }
 
-describe("FLW-19@PoC AC4: «Приховати» on an imported duplicate of another imported transaction", () => {
-  it("FLW-19@PoC AC4: the hidden one is out of the budget and the reports, the balance is the same, the audit log has the entry", async () => {
+describe("FLW-19@poc AC4: «Приховати» on an imported duplicate of another imported transaction", () => {
+  it("FLW-19@poc AC4: the hidden one is out of the budget and the reports, the balance is the same, the audit log has the entry", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "100.00");
     const budget = await call(space, "POST", "/v1/budget", { firstPeriod: "2026-10" });

@@ -5,7 +5,7 @@ import { loadConfig } from "../../config/config.ts";
 import { keyManagement } from "./index.ts";
 
 /**
- * Security review of PR #141 (ARC-06@PoC FR 1): the local KMS, whose master key comes from a fixed public label,
+ * Security review of PR #141 (ARC-06@poc FR 1): the local KMS, whose master key comes from a fixed public label,
  * must never run in a deployed process. config.ts refuses WS_PROVIDER_MODE=test only for the api and scheduler
  * roles; a deployed worker still loads with the default `test`, and main.ts builds `keyManagement(config.providerMode)`
  * for every role — so a deployed worker holds the fixed-label master key.

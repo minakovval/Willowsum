@@ -9,7 +9,12 @@ import { createWorker } from "../src/platform/queue/index.ts";
 import { createListTotals } from "../src/platform/lists/list-total.ts";
 import type { AccountDirectory, PostingAccount } from "../src/modules/accounts/index.ts";
 import { createAuditLog, type AuditLog } from "../src/modules/audit/index.ts";
-import { createCategoriesServices, createCategoryDirectory } from "../src/modules/categories/index.ts";
+import {
+  createCategoriesServices,
+  createCategoryDirectory,
+  createFileCategoryCreation,
+} from "../src/modules/categories/index.ts";
+import { createCategoryCreationGate } from "../src/account-creation-gate.ts";
 import { createCategorizationServices, createRefundCategories } from "../src/modules/categorization/index.ts";
 import {
   createTransferMatchingServices,
@@ -33,7 +38,9 @@ import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import {
   createImportedTransactions,
   ImportWriteRefused,
+  type ImportedRowInput,
   type ImportedTransactions,
+  type ImportPlanContext,
   createHoldSettlement,
   createTransactionLookup,
   createTransactionsServices,
@@ -45,7 +52,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 import { leakText } from "./leak-text.ts";
 
 /**
- * IMP-16@PoC AC3, the restore half of FR 7 (lead decision 2026-11-29, docs/decisions/log/2026-11-29-imp16-gaps.md) on a real PostgreSQL through
+ * IMP-16@poc AC3, the restore half of FR 7 (lead decision 2026-11-29, docs/decisions/log/2026-11-29-imp16-gaps.md) on a real PostgreSQL through
  * the real API, the worker queue of import-sessions, modules transactions and ledger: rows a later batch skipped as
  * duplicates of the rolled-back batch's transactions are written as the later batch's own, so the balance agrees with its
  * statement; once; a dead job and its daily recovery (ARC-04 FR 4, #249); the rows kept with «Залишити змінені»; another
@@ -221,6 +228,34 @@ const transactionsPort = (withPairs = true) =>
 let refuseWrites = false;
 /** Runs once before the next apply's write (module transactions' import lock): what a concurrent request does then. */
 let beforeWrite: (() => Promise<void>) | null = null;
+/**
+ * IMP-04@main-flows FR 4 (#1798): while set, the apply's rows go to the write with this table fingerprint (undefined —
+ * none), as a table import gives them: the write's check of a fingerprint another row holds is reached by the real apply.
+ */
+let fingerprintOf: ((row: ImportedRowInput) => string | undefined) | null = null;
+/** Runs once after the next `create` of the apply that hands back a held row: what a concurrent rollback does then. */
+let afterHeld: (() => Promise<void>) | null = null;
+const withFingerprints = (context: ImportPlanContext): ImportPlanContext => {
+  const of = fingerprintOf;
+  if (of === null) return context;
+  return {
+    ...context,
+    create: async (rows) => {
+      const out = await context.create(
+        rows.map((r) => {
+          const key = of(r);
+          return key === undefined ? r : { ...r, sheetFingerprint: key };
+        }),
+      );
+      const hook = afterHeld;
+      if (hook && out.held.length > 0) {
+        afterHeld = null;
+        await hook();
+      }
+      return out;
+    },
+  };
+};
 const refusingWrites = (real: ImportedTransactions): ImportedTransactions => ({
   ...real,
   write: async (householdId, input, plan) => {
@@ -229,10 +264,10 @@ const refusingWrites = (real: ImportedTransactions): ImportedTransactions => ({
     if (hook) await hook();
     return refuseWrites
       ? real.write(householdId, input, async (context) => {
-          await plan(context);
+          await plan(withFingerprints(context));
           throw new ImportWriteRefused("account-closed", { accountId: input.accountIds[0] ?? "" });
         })
-      : real.write(householdId, input, plan);
+      : real.write(householdId, input, (context) => plan(withFingerprints(context)));
   },
 });
 
@@ -303,7 +338,17 @@ beforeAll(async () => {
           clock,
           newId: randomUUID,
           parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+          categoryCreation: createCategoryCreationGate({
+            flags: { isEnabled: async () => true },
+            entitlements: { isEnabled: async () => true },
+          }),
           apply: {
+            categories: createFileCategoryCreation({
+              db: db.databases.for("categories"),
+              audit,
+              newId: randomUUID,
+              clock,
+            }),
             transactions: refusingWrites(
               createImportedTransactions(db.databases.for("transactions"), {
                 accounts,
@@ -381,13 +426,26 @@ const restoreJobs = async (householdId: string) =>
     )
   ).rows;
 
+/** The restore's rows with the fingerprints of `fingerprintOf` too, as a table import's restore gives them. */
+const withRestoreFingerprints = (real: ImportedTransactions): ImportedTransactions => ({
+  ...real,
+  restore: (householdId, input, plan) =>
+    real.restore(householdId, input, (context) => plan(withFingerprints(context))),
+});
+
 /** The import-sessions worker with the restore step, as src/wiring.ts gives it (the same ports, the test's accounts). */
 async function drain(space: Space): Promise<void> {
   const worker = createWorker({
     queues: [
       createImportSessionsWorkerQueue(db.databases.for("import-sessions"), audit, undefined, {
         keys,
-        transactions: transactionsPort(),
+        transactions: withRestoreFingerprints(transactionsPort()),
+        categories: createFileCategoryCreation({
+          db: db.databases.for("categories"),
+          audit,
+          newId: randomUUID,
+          clock,
+        }),
         now: clock.now,
         newId: randomUUID,
       }),
@@ -419,8 +477,8 @@ async function twoBatches(space: Space) {
   return { first, later, counts: res.json().result?.counts ?? res.json().counts };
 }
 
-describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created after the rollback", () => {
-  it("IMP-16@PoC AC3: the later batch skipped 2 rows as duplicates of this one; after the rollback they are created as the later batch's transactions and the balance agrees with its statement", async () => {
+describe("IMP-16@poc AC3: rows a later batch skipped as duplicates are created after the rollback", () => {
+  it("IMP-16@poc AC3: the later batch skipped 2 rows as duplicates of this one; after the rollback they are created as the later batch's transactions and the balance agrees with its statement", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first, later, counts } = await twoBatches(space);
@@ -470,7 +528,7 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
     expect(leakText(stored)).not.toContain("10.00");
   });
 
-  it("IMP-16@PoC AC3: the job again and a repeated «Відкотити» create nothing more", async () => {
+  it("IMP-16@poc AC3: the job again and a repeated «Відкотити» create nothing more", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first, later } = await twoBatches(space);
@@ -486,7 +544,7 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
     expect(await balance(space)).toBe("-37.00");
   });
 
-  it("ARC-04@PoC FR 4: a restore job in state dead goes back to the queue with the daily recovery and the rows are written once", async () => {
+  it("ARC-04@poc FR 4: a restore job in state dead goes back to the queue with the daily recovery and the rows are written once", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first, later } = await twoBatches(space);
@@ -518,7 +576,7 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
     expect(await balance(space)).toBe("-37.00");
   });
 
-  it("IMP-16@PoC AC3: «Залишити змінені вручну» keeps the changed original — its duplicate is not created, the operation stays one", async () => {
+  it("IMP-16@poc AC3: «Залишити змінені вручну» keeps the changed original — its duplicate is not created, the operation stays one", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first, later } = await twoBatches(space);
@@ -537,7 +595,7 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
     expect((await skippedRows(space.householdId)).map((s) => s.restored)).toEqual([false, true]);
   });
 
-  it("IMP-16@PoC AC3: a later batch that was rolled back first gets nothing", async () => {
+  it("IMP-16@poc AC3: a later batch that was rolled back first gets nothing", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first, later } = await twoBatches(space);
@@ -548,7 +606,7 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
     expect(await balance(space)).toBe("0.00");
   });
 
-  it("IMP-16@PoC AC3: a later batch whose rollback is recorded in module transactions but not finished here gets nothing", async () => {
+  it("IMP-16@poc AC3: a later batch whose rollback is recorded in module transactions but not finished here gets nothing", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first, later } = await twoBatches(space);
@@ -565,7 +623,7 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
     expect(await balance(space)).toBe("0.00");
   });
 
-  it("IMP-16@PoC AC3: two later batches skipped the same original — after its rollback every operation exists once and the next rollback keeps it (IMP-18@PoC FR 2)", async () => {
+  it("IMP-16@poc AC3: two later batches skipped the same original — after its rollback every operation exists once and the next rollback keeps it (IMP-18@poc FR 2)", async () => {
     nowMs = start;
     const space = await newSpace();
     const a = await applied(space, "a.csv", lines("-10.00", "-20.00"));
@@ -586,7 +644,7 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
     expect(await balance(space)).toBe("-38.00");
   });
 
-  it("IMP-16@PoC AC3: the same rows imported between the rollback and the job are not doubled by the job", async () => {
+  it("IMP-16@poc AC3: the same rows imported between the rollback and the job are not doubled by the job", async () => {
     nowMs = start;
     const space = await newSpace();
     const a = await applied(space, "a.csv", lines("-10.00", "-20.00"));
@@ -602,7 +660,7 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
     expect(await balance(space)).toBe("-35.00");
   });
 
-  it("IMP-16@PoC AC3: the batch a row is skipped again against, rolled back while the job runs, still gets the row restored", async () => {
+  it("IMP-16@poc AC3: the batch a row is skipped again against, rolled back while the job runs, still gets the row restored", async () => {
     nowMs = start;
     const space = await newSpace();
     const a = await applied(space, "a.csv", lines("-10.00", "-20.00"));
@@ -649,7 +707,7 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
     expect(await balance(space)).toBe("-35.00");
   });
 
-  it("IMP-16@PoC AC3: a later batch whose write is refused leaves no skipped rows, and the next attempt records them again", async () => {
+  it("IMP-16@poc AC3: a later batch whose write is refused leaves no skipped rows, and the next attempt records them again", async () => {
     nowMs = start;
     const space = await newSpace();
     const first = await applied(space, "kviten.csv", lines("-10.00", "-20.00", "-5.00"));
@@ -673,7 +731,7 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
     ]);
   });
 
-  it("IMP-16@PoC AC3: another space's skipped rows and transactions are not touched by this space's rollback", async () => {
+  it("IMP-16@poc AC3: another space's skipped rows and transactions are not touched by this space's rollback", async () => {
     nowMs = start;
     const mine = await newSpace();
     const theirs = await newSpace();
@@ -691,11 +749,177 @@ describe("IMP-16@PoC AC3: rows a later batch skipped as duplicates are created a
   });
 });
 
+describe("IMP-04@main-flows FR 4 (#1798): a row the write skips because another batch's row holds its fingerprint", () => {
+  /** The first batch's row and the later batch's first row stand for one line of a table (one fingerprint). */
+  const KEY = "sec1808:the-same-table-line";
+  const holderAndLater = async (space: Space) => {
+    fingerprintOf = (r) =>
+      new Decimal(r.amount.toDecimalString()).toFixed(2) === "-10.00" ? KEY : undefined;
+    try {
+      const first = await applied(space, "kviten.csv", [
+        { date: "13.04.2026", amount: "-10.00", description: `${DESCRIPTION} 1` },
+      ]);
+      // Another date and text: the duplicate plan (by key) does not match it, so it plans the row as written.
+      const later = await parsedBatch(
+        space,
+        "kviten-2.csv",
+        statement([
+          { date: "25.04.2026", amount: "-10.00", description: "Інший опис" },
+          { date: "26.04.2026", amount: "-3.00", description: "Нова" },
+        ]),
+      );
+      const res = await call(space, "POST", `/v1/import/batches/${later}/apply`);
+      expect(res.statusCode, res.body).toBe(200);
+      return {
+        first,
+        later,
+        counts: (res.json().result?.counts ?? res.json().counts) as Record<string, number>,
+      };
+    } finally {
+      fingerprintOf = null;
+    }
+  };
+
+  it("IMP-04@main-flows FR 4: the skipped row is counted as a duplicate of the holder, never as imported, and is kept with the batch's skipped rows (IMP-16@poc FR 7)", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later, counts } = await holderAndLater(space);
+    expect(counts).toMatchObject({ duplicate: 1, import: 1 });
+    expect((await ofBatch(space, later)).map((t) => t.amount)).toEqual(["-3"]);
+    expect(await balance(space)).toBe("-13.00");
+    expect(await skippedRows(space.householdId)).toEqual([
+      { batch_id: later, row_number: 3, of_batch_id: first, restored: false },
+    ]);
+  });
+
+  it("IMP-16@poc AC3: the holder's batch rolled back — the skipped row is created in the later batch, once", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await holderAndLater(space);
+    const res = await rollback(space, first, "all");
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await balance(space)).toBe("-3.00");
+    await drain(space);
+    expect((await ofBatch(space, later)).map((t) => [t.import_row, t.amount])).toEqual([
+      [3, "-10"],
+      [4, "-3"],
+    ]);
+    expect(await balance(space)).toBe("-13.00");
+    expect((await skippedRows(space.householdId)).every((s) => s.restored)).toBe(true);
+  });
+
+  it("IMP-16@poc AC3: a third batch took the fingerprint between the rollback and the restore — the row is skipped again against that batch, never written twice, and comes back with its rollback", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const { first, later } = await holderAndLater(space);
+    expect((await rollback(space, first, "all")).statusCode).toBe(200);
+    // The third batch's line is the same table line (the fingerprint) under another amount: the plan (by key) never
+    // matches the restored row with it, only the write's check of the fingerprint does.
+    fingerprintOf = (r) =>
+      ["-10.00", "-99.00"].includes(new Decimal(r.amount.toDecimalString()).toFixed(2)) ? KEY : undefined;
+    try {
+      const third = await applied(space, "kviten-3.csv", [
+        { date: "10.05.2026", amount: "-99.00", description: "Третій опис" },
+      ]);
+      await drain(space);
+      expect((await ofBatch(space, later)).map((t) => t.amount)).toEqual(["-3"]);
+      expect(await balance(space)).toBe("-102.00");
+      expect(await skippedRows(space.householdId)).toEqual([
+        { batch_id: later, row_number: 3, of_batch_id: third, restored: false },
+      ]);
+      expect((await rollback(space, third, "all")).statusCode).toBe(200);
+      await drain(space);
+      expect((await ofBatch(space, later)).map((t) => t.amount)).toEqual(["-10", "-3"]);
+      expect(await balance(space)).toBe("-13.00");
+    } finally {
+      fingerprintOf = null;
+    }
+  });
+
+  it("IMP-04@main-flows FR 4: the holder's batch rolled back while the later apply binds the held row — the row is written, not lost as a skipped row of a rolled-back batch", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    fingerprintOf = (r) =>
+      new Decimal(r.amount.toDecimalString()).toFixed(2) === "-10.00" ? KEY : undefined;
+    try {
+      const first = await applied(space, "kviten.csv", [
+        { date: "13.04.2026", amount: "-10.00", description: `${DESCRIPTION} 1` },
+      ]);
+      const later = await parsedBatch(
+        space,
+        "kviten-2.csv",
+        statement([{ date: "25.04.2026", amount: "-10.00", description: "Інший опис" }]),
+      );
+      // The rollback's steps commit after the write found the holder and before the row is bound to its batch.
+      afterHeld = async () => {
+        await db.owner.query(
+          `UPDATE transactions.transactions SET rolled_back_at = now() WHERE household_id = $1 AND import_batch_id = $2`,
+          [space.householdId, first],
+        );
+        await db.owner.query(`UPDATE import_sessions.batches SET state = 'rolled-back' WHERE id = $1`, [
+          first,
+        ]);
+      };
+      const res = await call(space, "POST", `/v1/import/batches/${later}/apply`);
+      expect(res.statusCode, res.body).toBe(200);
+      expect((res.json().result?.counts ?? res.json().counts) as Record<string, number>).toMatchObject({
+        import: 1,
+        duplicate: 0,
+      });
+      expect((await ofBatch(space, later)).map((t) => t.amount)).toEqual(["-10"]);
+      expect(await skippedRows(space.householdId)).toEqual([]);
+    } finally {
+      fingerprintOf = null;
+      afterHeld = null;
+    }
+  });
+});
+
+describe("IMP-04@main-flows FR 4 (#1798): the holder of the fingerprint is a row kept by a rollback", () => {
+  const KEY = "sec1808:a-kept-table-line";
+  it("IMP-04@main-flows FR 4: a row held by a kept row of a rolled-back batch is a duplicate of it, never counted as imported", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    fingerprintOf = (r) =>
+      new Decimal(r.amount.toDecimalString()).toFixed(2) === "-10.00" ? KEY : undefined;
+    try {
+      const first = await applied(space, "kviten.csv", [
+        { date: "13.04.2026", amount: "-10.00", description: `${DESCRIPTION} 1` },
+      ]);
+      const original = (await transactions(space.householdId)).find((t) => t.import_batch_id === first)!;
+      await db.owner.query(
+        `UPDATE transactions.transactions SET note = 'Своя' WHERE household_id = $1 AND id = $2`,
+        [space.householdId, original.id],
+      );
+      expect((await rollback(space, first, "keep-changed")).statusCode).toBe(200);
+      await drain(space);
+      const later = await parsedBatch(
+        space,
+        "kviten-2.csv",
+        statement([
+          { date: "25.04.2026", amount: "-10.00", description: "Інший опис" },
+          { date: "26.04.2026", amount: "-3.00", description: "Нова" },
+        ]),
+      );
+      const res = await call(space, "POST", `/v1/import/batches/${later}/apply`);
+      expect(res.statusCode, res.body).toBe(200);
+      const counts = (res.json().result?.counts ?? res.json().counts) as Record<string, number>;
+      const written = (await ofBatch(space, later)).map((t) => t.amount);
+      expect(written).toEqual(["-3"]);
+      expect(counts).toMatchObject({ import: 1, duplicate: 1 });
+      // Bound only to a batch that stands: the rolled-back batch restores nothing, so no skipped row of the later batch.
+      expect((await skippedRows(space.householdId)).filter((s) => s.batch_id === later)).toEqual([]);
+    } finally {
+      fingerprintOf = null;
+    }
+  });
+});
+
 const preview = async (space: Space, batchId: string) =>
   (await call(space, "GET", `/v1/import/batches/${batchId}/rollback`)).json().rollback;
 
-describe("IMP-16@PoC FR 7: the rollback dialog counts the rows later batches skipped", () => {
-  it("IMP-16@PoC FR 7: GET …/rollback gives skippedLater — the rows of later batches skipped as duplicates of this batch; the later batch itself and a batch nobody skipped against give 0", async () => {
+describe("IMP-16@poc FR 7: the rollback dialog counts the rows later batches skipped", () => {
+  it("IMP-16@poc FR 7: GET …/rollback gives skippedLater — the rows of later batches skipped as duplicates of this batch; the later batch itself and a batch nobody skipped against give 0", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first, later } = await twoBatches(space);
@@ -705,7 +929,7 @@ describe("IMP-16@PoC FR 7: the rollback dialog counts the rows later batches ski
     expect(await preview(space, alone)).toMatchObject({ skippedLater: 0 });
   });
 
-  it("IMP-16@PoC FR 7: a later batch that was rolled back is not counted, and another space's rows are not either", async () => {
+  it("IMP-16@poc FR 7: a later batch that was rolled back is not counted, and another space's rows are not either", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first, later } = await twoBatches(space);
@@ -718,7 +942,7 @@ describe("IMP-16@PoC FR 7: the rollback dialog counts the rows later batches ski
     expect(await preview(space, first)).toMatchObject({ skippedLater: 0 });
   });
 
-  it("IMP-16@PoC FR 7: the counter is the same with «Залишити змінені вручну» on and off, and the dialog's read writes nothing", async () => {
+  it("IMP-16@poc FR 7: the counter is the same with «Залишити змінені вручну» on and off, and the dialog's read writes nothing", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first } = await twoBatches(space);
@@ -729,7 +953,7 @@ describe("IMP-16@PoC FR 7: the rollback dialog counts the rows later batches ski
   });
 });
 
-describe("IMP-16@PoC FR 7, AC3: «уже імпортовано» rows of a later batch", () => {
+describe("IMP-16@poc FR 7, AC3: «уже імпортовано» rows of a later batch", () => {
   const sameFile = lines("-10.00", "-20.00", "-5.00");
 
   async function twice(space: Space) {
@@ -740,7 +964,7 @@ describe("IMP-16@PoC FR 7, AC3: «уже імпортовано» rows of a late
     return { first, later };
   }
 
-  it("IMP-16@PoC AC3: the same file applied again writes nothing, records its rows, and after the rollback of the first batch they are created in the later one — the balance is the file's, once", async () => {
+  it("IMP-16@poc AC3: the same file applied again writes nothing, records its rows, and after the rollback of the first batch they are created in the later one — the balance is the file's, once", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first, later } = await twice(space);
@@ -771,7 +995,7 @@ describe("IMP-16@PoC FR 7, AC3: «уже імпортовано» rows of a late
     expect(await balance(space)).toBe("-35.00");
   });
 
-  it("IMP-16@PoC AC3: with «Залишити змінені вручну» the changed original stays and its row is not created again", async () => {
+  it("IMP-16@poc AC3: with «Залишити змінені вручну» the changed original stays and its row is not created again", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first, later } = await twice(space);
@@ -791,7 +1015,7 @@ describe("IMP-16@PoC FR 7, AC3: «уже імпортовано» rows of a late
     expect((await skippedRows(space.householdId)).every((s) => s.restored)).toBe(true);
   });
 
-  it("IMP-16@PoC AC3: the first batch rolled back (and its restore done) while the later apply of the same file is between its checks and its write — the later batch's rows are written, not lost as «уже імпортовано» of a rolled-back batch", async () => {
+  it("IMP-16@poc AC3: the first batch rolled back (and its restore done) while the later apply of the same file is between its checks and its write — the later batch's rows are written, not lost as «уже імпортовано» of a rolled-back batch", async () => {
     nowMs = start;
     const space = await newSpace();
     const first = await applied(space, "kviten.csv", sameFile);
@@ -807,7 +1031,7 @@ describe("IMP-16@PoC FR 7, AC3: «уже імпортовано» rows of a late
     expect(await balance(space)).toBe("-35.00");
   });
 
-  it("IMP-16@PoC AC3: a later batch of the same file that was rolled back first gets nothing", async () => {
+  it("IMP-16@poc AC3: a later batch of the same file that was rolled back first gets nothing", async () => {
     nowMs = start;
     const space = await newSpace();
     const { first, later } = await twice(space);
@@ -819,12 +1043,98 @@ describe("IMP-16@PoC FR 7, AC3: «уже імпортовано» rows of a late
   });
 });
 
-describe("IMP-16@PoC AC3: the restore is wired in the worker", () => {
-  it("IMP-16@PoC AC3: the worker's queues (wiring.ts) take the job «import-sessions.restore-skipped» when the process has the file storage", () => {
+describe("IMP-16@poc AC3: the restore is wired in the worker", () => {
+  it("IMP-16@poc AC3: the worker's queues (wiring.ts) take the job «import-sessions.restore-skipped» when the process has the file storage", () => {
     const names = (parse: boolean) =>
       workerQueues(db.databases, undefined, parse ? { files, keys } : undefined).queues.flatMap((q) =>
         q.handlers.map((h) => h.job.name),
       );
     expect(names(true)).toContain("import-sessions.restore-skipped");
+  });
+});
+
+describe("BUD-01@main-flows FR 4 (#1724): the category from the file after a rollback and the restore", () => {
+  it("BUD-01@main-flows FR 4: the rows a rollback brings back (restored) get the category the file named for them, as before the rollback", async () => {
+    nowMs = start;
+    const space = await newSpace();
+    const first = await applied(space, "kviten.csv", lines("-10.00", "-20.00"));
+    const table = (rows: readonly string[]) =>
+      Buffer.from(
+        ["Дата;Опис;Сума;Валюта;Категорія", ...rows.map((r) => `${r};EUR;Кава з файлу`)].join("\r\n") +
+          "\r\n",
+        "utf8",
+      );
+    const later = await parsedBatch(
+      space,
+      "kviten-3.csv",
+      table([
+        `13.04.2026;${DESCRIPTION} 1;-10.00`,
+        `14.04.2026;${DESCRIPTION} 2;-20.00`,
+        `20.04.2026;Нова;-7.00`,
+      ]),
+    );
+    const fileId = (
+      await db.owner.query<{ id: string }>(
+        `SELECT id FROM import_sessions.batch_files WHERE household_id = $1 AND batch_id = $2`,
+        [space.householdId, later],
+      )
+    ).rows[0]!.id;
+    const groups = (await call(space, "GET", "/v1/categories")).json().groups as {
+      id: string;
+      kind: string;
+    }[];
+    const decided = await call(space, "POST", `/v1/import/batches/${later}/decisions`, {
+      decisions: [
+        {
+          kind: "file-category",
+          fileId,
+          value: "Кава з файлу",
+          action: "create",
+          groupId: groups.find((g) => g.kind === "expense")!.id,
+        },
+      ],
+    });
+    expect(decided.statusCode, decided.body).toBe(200);
+    const res = await call(space, "POST", `/v1/import/batches/${later}/apply`);
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await ofBatch(space, later)).map((t) => t.amount)).toEqual(["-7"]);
+    expect((await rollback(space, first)).statusCode).toBe(200);
+    await drain(space);
+    const settle = async () => {
+      for (let pass = 0; pass < 6; pass++) {
+        const worker = createWorker({
+          ...workerQueues(db.databases, { isEnabled: async () => true }),
+          households: async () => [space.householdId],
+          concurrency: 20,
+        });
+        try {
+          await worker.tick();
+          await worker.idle();
+        } finally {
+          await worker.stop();
+        }
+      }
+    };
+    await settle();
+    const made = (
+      await db.owner.query<{ id: string }>(
+        `SELECT id FROM categories.categories WHERE household_id = $1 AND name = 'Кава з файлу'`,
+        [space.householdId],
+      )
+    ).rows[0]!.id;
+    const categoryOf = async () =>
+      (
+        await db.owner.query<{ amount: string; category_id: string | null; source: string | null }>(
+          `SELECT t.amount::text AS amount, c.category_id, c.source FROM transactions.transactions t
+             LEFT JOIN categorization.transaction_categories c
+               ON c.household_id = t.household_id AND c.transaction_id = t.id
+            WHERE t.household_id = $1 AND t.import_batch_id = $2 ORDER BY t.amount`,
+          [space.householdId, later],
+        )
+      ).rows;
+    const rows = await categoryOf();
+    expect(rows.map((r) => new Decimal(r.amount).toFixed(0))).toEqual(["-20", "-10", "-7"]);
+    expect(rows.map((r) => r.category_id)).toEqual([made, made, made]);
+    expect(new Set(rows.map((r) => r.source))).toEqual(new Set([rows[0]!.source]));
   });
 });

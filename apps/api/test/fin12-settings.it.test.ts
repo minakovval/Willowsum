@@ -15,7 +15,7 @@ import { createAccountsServices } from "../src/modules/accounts/index.ts";
 import { leakText } from "./leak-text.ts";
 
 /**
- * FIN-12@PoC b) (wave 2 row 13 b): «Налаштування» → «Основне» through the real API on a real PostgreSQL — renaming an
+ * FIN-12@poc b) (wave 2 row 13 b): «Налаштування» → «Основне» through the real API on a real PostgreSQL — renaming an
  * account and changing its kind within its group, «Кредит» ↔ «Кредитна картка» only without transactions, the journal
  * untouched, the audit entry with every value before and after, and no way to change the owner or the share. Every
  * name and amount is synthetic; the session is the test's principal header.
@@ -153,8 +153,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-12@PoC FR 4–6: «Основне» — the name and the kind", () => {
-  it("FIN-12@PoC AC1, FR 6: «monobank Чорна ··4421», 340 transactions, 2 150 EUR — renamed «Сімейний поточний» and made «Ощадний»; the transactions and their postings are unchanged, the audit log has the old and new values", async () => {
+describe("FIN-12@poc FR 4–6: «Основне» — the name and the kind", () => {
+  it("FIN-12@poc AC1, FR 6: «monobank Чорна ··4421», 340 transactions, 2 150 EUR — renamed «Сімейний поточний» and made «Ощадний»; the transactions and their postings are unchanged, the audit log has the old and new values", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, {
       kind: "current",
@@ -196,7 +196,7 @@ describe("FIN-12@PoC FR 4–6: «Основне» — the name and the kind", ()
     expect(list.items).toEqual([expect.objectContaining({ name: "Сімейний поточний", kind: "savings" })]);
   });
 
-  it("FIN-12@PoC AC2: «Поточний» → «Кредитна картка» is refused — «Тип можна змінити лише в межах групи»; nothing changes", async () => {
+  it("FIN-12@poc AC2: «Поточний» → «Кредитна картка» is refused — «Тип можна змінити лише в межах групи»; nothing changes", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Поточний", balance: eur("120.00") });
     const loan = await createAccount(space, {
@@ -221,7 +221,7 @@ describe("FIN-12@PoC FR 4–6: «Основне» — the name and the kind", ()
     expect(await updates(space.householdId, "accounts.account", acc.id)).toEqual([]);
   });
 
-  it("FIN-12@PoC AC11: a credit card with transactions keeps its kind — «Кредит» is refused; an adjustment of «Оновити залишок» is a transaction too", async () => {
+  it("FIN-12@poc AC11: a credit card with transactions keeps its kind — «Кредит» is refused; an adjustment of «Оновити залишок» is a transaction too", async () => {
     const space = await newSpace();
     const card = await createAccount(space, {
       kind: "credit-card",
@@ -243,7 +243,7 @@ describe("FIN-12@PoC FR 4–6: «Основне» — the name and the kind", ()
     expect(await updates(space.householdId, "accounts.account", card.id)).toEqual([]);
   });
 
-  it("FIN-12@PoC AC12: a credit card without transactions becomes «Кредит», marked «Додайте ставку і платіж» until they are entered", async () => {
+  it("FIN-12@poc AC12: a credit card without transactions becomes «Кредит», marked «Додайте ставку і платіж» until they are entered", async () => {
     const space = await newSpace();
     const card = await createAccount(space, {
       kind: "credit-card",
@@ -299,7 +299,7 @@ describe("FIN-12@PoC FR 4–6: «Основне» — the name and the kind", ()
     expect((await view(space, loan.id)).loan.termsMissing).toBe(false);
   });
 
-  it("FIN-12@PoC FR 5: «Кредит» → «Кредитна картка» without transactions drops the monthly payment; a deleted adjustment no longer counts", async () => {
+  it("FIN-12@poc FR 5: «Кредит» → «Кредитна картка» without transactions drops the monthly payment; a deleted adjustment no longer counts", async () => {
     const space = await newSpace();
     const loan = await createAccount(space, {
       kind: "loan",
@@ -328,7 +328,7 @@ describe("FIN-12@PoC FR 4–6: «Основне» — the name and the kind", ()
     );
   });
 
-  it("FIN-12@PoC FR 6: «Депозит» → «Ощадний» keeps the rate and drops the deposit's dates, recorded before and after; a multi-currency account stays «Поточний»", async () => {
+  it("FIN-12@poc FR 6: «Депозит» → «Ощадний» keeps the rate and drops the deposit's dates, recorded before and after; a multi-currency account stays «Поточний»", async () => {
     const space = await newSpace();
     const deposit = await createAccount(space, {
       kind: "deposit",
@@ -364,7 +364,7 @@ describe("FIN-12@PoC FR 4–6: «Основне» — the name and the kind", ()
     expect((await view(space, multi.id)).kind).toBe("current");
   });
 
-  it("FIN-12@PoC FR 6: an invalid name is refused; the same values change nothing and write no audit entry", async () => {
+  it("FIN-12@poc FR 6: an invalid name is refused; the same values change nothing and write no audit entry", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "cash", name: "Готівка", balance: eur("30.00") });
     for (const name of ["", "   ", "a\nb", "я".repeat(81)]) {
@@ -377,7 +377,7 @@ describe("FIN-12@PoC FR 4–6: «Основне» — the name and the kind", ()
     expect(await updates(space.householdId, "accounts.account", acc.id)).toEqual([]);
   });
 
-  it("FIN-12@PoC FR 8: a closed account is read-only — no rename, no kind change", async () => {
+  it("FIN-12@poc FR 8: a closed account is read-only — no rename, no kind change", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "cash", name: "Готівка", balance: eur("0.00") });
     expect((await call(space, "POST", `/v1/accounts/${acc.id}/close`, { closedOn: TODAY })).statusCode).toBe(
@@ -389,7 +389,7 @@ describe("FIN-12@PoC FR 4–6: «Основне» — the name and the kind", ()
     expect((await view(space, acc.id)).name).toBe("Готівка");
   });
 
-  it("FIN-12@PoC FR 13: the API has no way to change the owner or the share — such fields are refused and the Owner keeps 100 %", async () => {
+  it("FIN-12@poc FR 13: the API has no way to change the owner or the share — such fields are refused and the Owner keeps 100 %", async () => {
     const space = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Поточний", balance: eur("10.00") });
     const owners = (await view(space, acc.id)).owners;
@@ -406,11 +406,11 @@ describe("FIN-12@PoC FR 4–6: «Основне» — the name and the kind", ()
   });
 });
 
-describe("FIN-12@PoC FR 11: a duplicate is not created by hand", () => {
+describe("FIN-12@poc FR 11: a duplicate is not created by hand", () => {
   /** A synthetic IBAN with a valid ISO 13616 check (the last 4 characters «1234»). */
   const IBAN = "UA113223130000026007233561234";
 
-  it("FIN-12@PoC AC5: an imported «ПриватБанк ··1234» in UAH — the same IBAN in UAH by hand is «Такий рахунок уже є: ПриватБанк ••1234» with the account to open, and nothing is created (server side; the form — rows 113, 114) (FLW-17@PoC AC3)", async () => {
+  it("FIN-12@poc AC5: an imported «ПриватБанк ··1234» in UAH — the same IBAN in UAH by hand is «Такий рахунок уже є: ПриватБанк ••1234» with the account to open, and nothing is created (server side; the form — rows 113, 114) (FLW-17@poc AC3)", async () => {
     const space = await newSpace();
     const institution = { name: "ПриватБанк", country: "UA" };
     const imported = await createAccount(space, {
@@ -448,8 +448,8 @@ describe("FIN-12@PoC FR 11: a duplicate is not created by hand", () => {
   });
 });
 
-describe("FIN-12@PoC: who may change «Основне»", () => {
-  it("FIN-12@PoC permissions of «Основне»: the Owner, an admin and an editor change it; a viewer, an advisor and every scoped member are refused; another space's account is «not found» and tells nothing", async () => {
+describe("FIN-12@poc: who may change «Основне»", () => {
+  it("FIN-12@poc permissions of «Основне»: the Owner, an admin and an editor change it; a viewer, an advisor and every scoped member are refused; another space's account is «not found» and tells nothing", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const acc = await createAccount(space, { kind: "current", name: "Поточний", balance: eur("431.00") });
@@ -484,7 +484,7 @@ describe("FIN-12@PoC: who may change «Основне»", () => {
     expect(await updates(space.householdId, "accounts.account", acc.id)).toHaveLength(3);
   });
 
-  it("FIN-12@PoC FR 5: the ledger's check of transactions sees only the space's own account", async () => {
+  it("FIN-12@poc FR 5: the ledger's check of transactions sees only the space's own account", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const card = await createAccount(space, { kind: "credit-card", name: "Картка", balance: eur("10.00") });

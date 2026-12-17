@@ -9,11 +9,10 @@ lead's own transcripts (owner decision 2026-12-10, [log](../../../../docs/decisi
 
 ## Token accounting
 
-Mandatory, **one command a day** (owner, 2026-12-03: no `batch` after every compaction; it was one per segment
-since 2026-11-27). The source of truth is `docs/metrics/token-report.jsonl` (А2, owner 2026-12-03): run `batch`
+Mandatory, **one command a day** (owner, 2026-12-03; 2026-12-15, [log](../../../../docs/decisions/log/2026-12-15-owner-answers-accounting-token.md)). The source of truth is `docs/metrics/token-report.jsonl` (А2, owner 2026-12-03): run `batch`
 with `--jsonl docs/metrics/token-report.jsonl` and `lead-day <lead transcript> --date <day> --jsonl …`, commit in the
 daily metrics PR. The #180 tables are a view of it and live in the **body** of #180, never in comments; no per-PR rows
-by hand, no snapshot comments. Formats: `tools/token-report/README.md`, «JSONL-записи».
+by hand, no snapshot comments. Formats: `tools/token-report/README.md`.
 
 1. **No ledger** (owner approved review-56 proposal 3, 2026-12-03): `batch` reads PR, role, model and agentId from
    the session's `subagents/agent-*.meta.json`, the workflow journals `subagents/workflows/*/journal.jsonl` and the
@@ -21,8 +20,8 @@ by hand, no snapshot comments. Formats: `tools/token-report/README.md`, «JSONL-
    `PR #N` (or `#N`, `fix:#N`), or the brief carries the scratchpad prefix `pr<N>-` or `Branch <name>` (resolved to
    its PR through `gh api`). An agent with none of these is warned about and not counted. **At a session start**
    save the `get_session` result (no `session_id`) to `keep/snap-<YYYY-MM-DD>.json`.
-2. **Once a day, before the daily summary** (and at the end of a lead session; never after a compaction; while the
-   logs exist) save `keep/snap-<YYYY-MM-DD>-end.json` and run once; the next day's `--start` is this file:
+2. **Once a day, at the first chance after 03:17 UTC** (`batch` and `wakes`; also right after a compaction when the
+   day's run is not done yet; at the end of a session too; while the logs exist) save `keep/snap-<YYYY-MM-DD>-end.json` and run once; the next day's `--start` is this file:
 ```bash
 gh api repos/{owner}/{repo}/issues/180 --jq .body > keep/body180.md
 node tools/token-report/index.mjs batch --lead <lead transcript.jsonl> --body keep/body180.md \
@@ -34,8 +33,7 @@ gh api -X PATCH repos/{owner}/{repo}/issues/180 -F body=@keep/body180.md   # -F,
    scheduled task runs `owner-day` for the owner's cloud sessions and `owner-import` for the #180 comments
    ([runbook](../../../../docs/ops/owner-cloud-sessions-daily.md)); local sessions are counted by the `SessionEnd` hook. **The lead checks
    it before the daily summary:** `node tools/token-report/index.mjs owner-gaps --jsonl docs/metrics/token-report.jsonl` (exit 1 =
-   a day since 2026-12-11 without an `owner-session` record); if yesterday has none, the lead runs the steps below itself. Unlike
-   `batch`, `owner-day` / `owner-import` / `owner-gaps` are allowed after a compaction (they read no lead log and no snapshot).
+   a day since 2026-12-11 without an `owner-session` record); if yesterday has none, the lead runs the steps below itself. `owner-day` / `owner-import` / `owner-gaps` read no lead log and no snapshot.
    **Owner sessions** (not started by the lead or its agents): `owner-day` / `owner-import` and the owner's `SessionEnd` hook
    put them in #180 as a row «Сесії власника» of their own; the day's total is the «Сесії» row plus that row (owner share named
    apart): `tools/token-report/README.md`, «Сесії власника».
@@ -76,5 +74,5 @@ the link and PATCHes the body. The `pr` and `append` commands stay for a manual 
 ## Session retrospective
 
 The weekly review does it ([weekly review](../../../references/weekly-review.md), item 6); the lead adds only the
-«Сесії» row (`batch`, «Token accounting»: once a day, never at a compaction).
+«Сесії» row (`batch`, «Token accounting»: once a day).
 [Example](https://github.com/minakovval/Willowsum/issues/180#issuecomment-6877918729).

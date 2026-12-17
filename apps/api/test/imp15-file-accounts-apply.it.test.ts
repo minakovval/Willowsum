@@ -22,7 +22,7 @@ import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * «Застосувати» (IMP-01@PoC FR 11; IMP-04@PoC FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
+ * «Застосувати» (IMP-01@poc FR 11; IMP-04@poc FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
  * API, the real parse worker and module transactions: nothing is written before the apply; the apply writes each row
  * once (batch, file, row) under the import lock of the account — also for two applies of one batch, or two batches of
  * one account, at once; a retry after a crash goes on where it stopped and writes nothing twice; another space and a
@@ -339,6 +339,19 @@ describe("IMP-15@main-flows FR 2, FR 3: a file with several accounts is applied 
     });
     const refused = await apply(space, batch.batchId);
     expect(refused.statusCode, refused.body).toBeGreaterThanOrEqual(400);
+    expect(await imported(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-15@main-flows FR 4: a file whose every account is skipped writes nothing and its rows are all counted as excluded", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    const file = batch.fileIds[0]!;
+    const skip = (account: string) => ({ kind: "file-account", fileId: file, account, action: "skip" });
+    const res = await decide(space, batch.batchId, [skip("a0"), skip("a1"), skip("a2")]);
+    expect(res.statusCode, res.body).toBe(200);
+    const done = await apply(space, batch.batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(done.json().result.counts).toMatchObject({ import: 0, excluded: 7 });
     expect(await imported(space.householdId)).toEqual([]);
   });
 });

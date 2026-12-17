@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
 /**
- * FIN-03@PoC AC30, FR 29, FR 37 in a real browser at 1280 × 720 px: «Нова транзакція» in the mode «Переказ між
+ * FIN-03@poc AC30, FR 29, FR 37 in a real browser at 1280 × 720 px: «Нова транзакція» in the mode «Переказ між
  * рахунками» with long account names, a credit in another currency and the warning about a deviation from the NBU
  * rate — the dialog stays within 624 px and nothing scrolls. Synthetic data, answered in the browser; the
  * screenshot goes to `WS_SHOT`.
@@ -62,7 +62,7 @@ async function answerApi(page: Page) {
     const url = new URL(route.request().url());
     const name = url.pathname.split("/")[2] ?? "";
     let body: unknown = {};
-    // ARC-03@PoC FR 7: the date fields wait for the space's time zone (synthetic space).
+    // ARC-03@poc FR 7: the date fields wait for the space's time zone (synthetic space).
     if (url.pathname === "/v1/space")
       body = { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" };
     else if (url.pathname === "/v1/accounts")
@@ -102,7 +102,7 @@ async function answerApi(page: Page) {
   });
 }
 
-test("FIN-03@PoC AC30: the transfer mode at 1280 × 720 with long names, the prefilled credit and the deviation warning keeps the dialog within 624 px", async ({
+test("FIN-03@poc AC30: the transfer mode at 1280 × 720 with long names, the prefilled credit and the deviation warning keeps the dialog within 624 px", async ({
   page,
 }) => {
   await answerApi(page);

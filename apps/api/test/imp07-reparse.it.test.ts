@@ -26,7 +26,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-07@PoC FR 8–12, AC3–AC6 (re-parse with another template or a recipe from the editor) on a real PostgreSQL through
+ * IMP-07@poc FR 8–12, AC3–AC6 (re-parse with another template or a recipe from the editor) on a real PostgreSQL through
  * the real API and the real isolated parse worker: the preview writes nothing; the re-parse needs its confirmation (and
  * a second one for a changed format), keeps the person's decisions on the rows present in both readings (told by date,
  * amount, currency and description — Рішення власника 2026-11-29), counts the template's use and writes one audit entry
@@ -271,8 +271,8 @@ interface Preview {
   formatChanged: boolean;
 }
 
-describe("IMP-07@PoC FR 8: the preview of a re-parse", () => {
-  it("IMP-07@PoC AC3: an open batch of 120 rows — the preview of another template shows the changed, added and removed rows with each row's change, and nothing of the batch changes", async () => {
+describe("IMP-07@poc FR 8: the preview of a re-parse", () => {
+  it("IMP-07@poc AC3: an open batch of 120 rows — the preview of another template shows the changed, added and removed rows with each row's change, and nothing of the batch changes", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     const id = await template(space);
@@ -305,7 +305,7 @@ describe("IMP-07@PoC FR 8: the preview of a re-parse", () => {
     expect((await call(space, "GET", `/v1/import/recipes/${id}`)).json()).toMatchObject({ useCount: 0 });
   });
 
-  it("IMP-07@PoC FR 8: the file is not uploaded again — the stored original is read; a decision on a row the new reading drops is «під загрозою»", async () => {
+  it("IMP-07@poc FR 8: the file is not uploaded again — the stored original is read; a decision on a row the new reading drops is «під загрозою»", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     expect((await exclude(space, b, [5, 31])).statusCode).toBe(200);
@@ -316,7 +316,7 @@ describe("IMP-07@PoC FR 8: the preview of a re-parse", () => {
     expect(p).toMatchObject({ decisionsCarried: 1, decisionsAtRisk: 1 });
   });
 
-  it("IMP-07@PoC FR 8: another space's batch or template is «not found», a scoped member is refused; an unparsed file is 409; neither or both of recipeId and recipe is refused", async () => {
+  it("IMP-07@poc FR 8: another space's batch or template is «not found», a scoped member is refused; an unparsed file is 409; neither or both of recipeId and recipe is refused", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const b = await parsed(space);
@@ -355,8 +355,8 @@ describe("IMP-07@PoC FR 8: the preview of a re-parse", () => {
   });
 });
 
-describe("IMP-07@PoC FR 9: the confirmation", () => {
-  it("IMP-07@PoC AC5: a re-parse without the confirmation is refused with the confirmation required, and nothing is written", async () => {
+describe("IMP-07@poc FR 9: the confirmation", () => {
+  it("IMP-07@poc AC5: a re-parse without the confirmation is refused with the confirmation required, and nothing is written", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     const id = await template(space);
@@ -372,7 +372,7 @@ describe("IMP-07@PoC FR 9: the confirmation", () => {
     expect(await snapshot(b.batchId)).toEqual(before);
   });
 
-  it("IMP-07@PoC FR 9: a template of another format needs «Я переглянув зміну формату» as well; with both it is applied", async () => {
+  it("IMP-07@poc FR 9: a template of another format needs «Я переглянув зміну формату» as well; with both it is applied", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     const id = await template(space, { fingerprint: `fp1:${"0".repeat(64)}` });
@@ -396,8 +396,8 @@ describe("IMP-07@PoC FR 9: the confirmation", () => {
   });
 });
 
-describe("IMP-07@PoC FR 10: decisions carried, an applied batch never read again", () => {
-  it("IMP-07@PoC AC4: 3 rows excluded by the person and present in the new reading stay excluded once the template is applied with the confirmation", async () => {
+describe("IMP-07@poc FR 10: decisions carried, an applied batch never read again", () => {
+  it("IMP-07@poc AC4: 3 rows excluded by the person and present in the new reading stay excluded once the template is applied with the confirmation", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     expect((await exclude(space, b, [5, 40, 100])).statusCode).toBe(200);
@@ -415,7 +415,7 @@ describe("IMP-07@PoC FR 10: decisions carried, an applied batch never read again
     expect(["parsed", "needs-review"]).toContain(res.json().state);
   });
 
-  it("IMP-07@PoC FR 10: two re-parses of the same file at once — one is written, the other is a state conflict; the decisions are carried once", async () => {
+  it("IMP-07@poc FR 10: two re-parses of the same file at once — one is written, the other is a state conflict; the decisions are carried once", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     expect((await exclude(space, b, [5, 40, 100])).statusCode).toBe(200);
@@ -432,7 +432,7 @@ describe("IMP-07@PoC FR 10: decisions carried, an applied batch never read again
     expect((await call(space, "GET", `/v1/import/recipes/${id}`)).json()).toMatchObject({ useCount: 1 });
   });
 
-  it("IMP-07@PoC AC6: an applied batch — reading it again with a template is refused «Партію вже застосовано»", async () => {
+  it("IMP-07@poc AC6: an applied batch — reading it again with a template is refused «Партію вже застосовано»", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     const id = await template(space);
@@ -448,8 +448,8 @@ describe("IMP-07@PoC FR 10: decisions carried, an applied batch never read again
   });
 });
 
-describe("IMP-07@PoC FR 11, FR 12: a recipe from the editor; the template's use and the audit", () => {
-  it("IMP-07@PoC FR 11: the Owner applies a recipe from the editor to the current file without saving a template; an invalid one is RECIPE_INVALID", async () => {
+describe("IMP-07@poc FR 11, FR 12: a recipe from the editor; the template's use and the audit", () => {
+  it("IMP-07@poc FR 11: the Owner applies a recipe from the editor to the current file without saving a template; an invalid one is RECIPE_INVALID", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     const templates = (await call(space, "GET", "/v1/import/recipes")).json();
@@ -471,7 +471,7 @@ describe("IMP-07@PoC FR 11, FR 12: a recipe from the editor; the template's use 
     expect(bad.json()).toMatchObject({ code: "RECIPE_INVALID" });
   });
 
-  it("IMP-07@PoC FR 12: a re-parse with a template counts its use once and writes one audit entry of ids, versions and counts — no row, no rule", async () => {
+  it("IMP-07@poc FR 12: a re-parse with a template counts its use once and writes one audit entry of ids, versions and counts — no row, no rule", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     const id = await template(space);
@@ -510,7 +510,7 @@ describe("Security review #803: a re-parse within the space's parse ceiling (#62
       [space.householdId, n],
     );
 
-  it("IMP-07@PoC FR 8, #624: a space at the hour's parse ceiling — a re-parse preview and a re-parse are refused 429 RATE_LIMITED, and nothing of the batch changes", async () => {
+  it("IMP-07@poc FR 8, #624: a space at the hour's parse ceiling — a re-parse preview and a re-parse are refused 429 RATE_LIMITED, and nothing of the batch changes", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     const id = await template(space);
@@ -527,7 +527,7 @@ describe("Security review #803: a re-parse within the space's parse ceiling (#62
     expect(await snapshot(b.batchId)).toEqual(before);
   });
 
-  it("IMP-07@PoC FR 8, #624: re-parse previews count toward the hour's parses of the space — with room for two, the third is refused", async () => {
+  it("IMP-07@poc FR 8, #624: re-parse previews count toward the hour's parses of the space — with room for two, the third is refused", async () => {
     const space = await newSpace();
     const b = await parsed(space); // one parse of the hour
     const id = await template(space);
@@ -538,7 +538,7 @@ describe("Security review #803: a re-parse within the space's parse ceiling (#62
     expect(codes).toEqual([200, 200, 429]);
   });
 
-  it("IMP-07@PoC FR 11: a member who is not the Owner cannot apply a recipe from the editor (403), and nothing of the batch changes", async () => {
+  it("IMP-07@poc FR 11: a member who is not the Owner cannot apply a recipe from the editor (403), and nothing of the batch changes", async () => {
     const space = await newSpace();
     const b = await parsed(space);
     const before = await snapshot(b.batchId);

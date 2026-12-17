@@ -15,6 +15,11 @@ export interface Choice {
   readonly into?: string;
   /** FR 8: the balance for today of an account that will be made, by currency, as decimal text (never a number). */
   readonly balances?: Readonly<Record<string, string>>;
+  /**
+   * IMP-02@main-flows FR 3, AC3 (G14 part 2): with «Це мій наявний», the currencies of the file chosen to be added to the
+   * account as wallets («+ додати ще валюту»); codes only, nothing is changed before «Застосувати».
+   */
+  readonly addCurrencies?: readonly string[];
 }
 
 /** The balance given or offered, as a choice's map: none — `undefined` (the key is absent, not an empty object). */
@@ -26,6 +31,22 @@ const balancesOf = (
 /** FR 8: the file's own closing balance offered for a row that will be made (with its source and date in the screen). */
 export const offeredBalance = (r: AccountRow): Choice["balances"] =>
   r.suggestedBalance ? balancesOf([r.suggestedBalance]) : undefined;
+
+/**
+ * IMP-02@main-flows FR 1 (G14): the currencies the rows of an account print, as the server lists them; a row from an
+ * older answer (no list) has its one currency. Currency codes only, never an amount.
+ */
+export const rowCurrencies = (r: AccountRow): readonly string[] =>
+  r.currencies && r.currencies.length > 0 ? r.currencies : r.currency ? [r.currency] : [];
+
+/**
+ * IMP-02@main-flows FR 3, AC3 (G14): the currencies of a file's rows that a single-currency open account lacks, in the
+ * file's order; none for an account with several currencies (the apply gives it the wallets, IMP-02 FR 2) or one whose
+ * currency is not known. Pure: the account's own currencies come as codes.
+ */
+export function missingCurrencies(file: readonly string[], account: readonly string[]): readonly string[] {
+  return account.length === 1 ? file.filter((c) => !account.includes(c)) : [];
+}
 
 /** The key of a file's only account (IMP-15 FR 3). */
 const OWN = "own";
@@ -44,7 +65,11 @@ export function sortRows(rows: readonly AccountRow[]): readonly AccountRow[] {
 export function savedChoice(r: AccountRow, ids: ReadonlyMap<string, string>): Choice | null {
   if (r.decision === null) return null;
   if (r.decision === "existing")
-    return { action: "existing", ...(r.accountId ? { accountId: r.accountId } : {}) };
+    return {
+      action: "existing",
+      ...(r.accountId ? { accountId: r.accountId } : {}),
+      ...(r.addCurrencies && r.addCurrencies.length > 0 ? { addCurrencies: r.addCurrencies } : {}),
+    };
   if (r.decision === "merge") {
     const into = r.into === null ? undefined : ids.get(`${r.parts[0]!.fileId}|${r.into}`);
     return { action: "merge", ...(into ? { into } : {}) };
@@ -156,11 +181,11 @@ export function shownRows(
       rowCount,
       period,
       currencies: [
-        ...new Set(
-          [r.currency, ...taken.map((t) => t.currency), ...Object.keys(c?.balances ?? {})].filter(
-            (x): x is string => !!x,
-          ),
-        ),
+        ...new Set([
+          ...rowCurrencies(r),
+          ...taken.flatMap((t) => rowCurrencies(t)),
+          ...Object.keys(c?.balances ?? {}),
+        ]),
       ],
     });
   }
@@ -197,7 +222,12 @@ export function decisionsOf(
   const into = c.into ? rows.find((x) => rowId(x) === c.into) : undefined;
   return r.parts.map((p) => {
     const base = { kind: "file-account" as const, fileId: p.fileId, account: p.key ?? OWN, action: c.action };
-    if (c.action === "existing" && c.accountId) return { ...base, accountId: c.accountId };
+    if (c.action === "existing" && c.accountId)
+      return {
+        ...base,
+        accountId: c.accountId,
+        ...(c.addCurrencies && c.addCurrencies.length > 0 ? { addCurrencies: [...c.addCurrencies] } : {}),
+      };
     if (c.action === "merge" && into) {
       const part = into.parts.find((q) => q.fileId === p.fileId) ?? into.parts[0]!;
       return { ...base, into: part.key ?? OWN };

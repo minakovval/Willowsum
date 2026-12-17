@@ -171,6 +171,21 @@ export const synthetic = [
         };
     },
   }),
+  // IMP-16@main-flows FR 3 (#1782): the currencies a batch added to existing accounts (ids and codes only).
+  defineSyntheticTable({
+    table: "import_sessions.batch_added_wallets",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", i),
+          account_id: key(household.id, "account", 0),
+          currency: "GBP",
+          created_at: "2026-10-15T10:00:00Z",
+        };
+    },
+  }),
   // IMP-16@main-flows FR 3 (G4): the opening balance an account had before the batch set it, and the figure the batch left (decimal text).
   defineSyntheticTable({
     table: "import_sessions.batch_opening_balances",
@@ -186,6 +201,20 @@ export const synthetic = [
           after_figure: "1500.00",
           after_at: "2026-10-15T10:00:00Z",
           recorded_at: "2026-10-15T10:00:00Z",
+        };
+    },
+  }),
+  // IMP-08@main-flows FR 2, AC22: the wizard step a batch's draft was left on (one row per batch).
+  defineSyntheticTable({
+    table: "import_sessions.batch_draft_steps",
+    perHousehold: 1,
+    *rows({ household, count }) {
+      for (let i = 0; i < count; i++)
+        yield {
+          household_id: household.id,
+          batch_id: key(household.id, "batch", i),
+          step: "categories",
+          updated_at: "2026-10-15T10:00:00Z",
         };
     },
   }),

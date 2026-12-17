@@ -29,7 +29,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * BUD-07@PoC b2) (wave 2 row 26): «Призупинити», «Позначити скасованим» and «Відновити» (FR 13) through the real API on a
+ * BUD-07@poc b2) (wave 2 row 26): «Призупинити», «Позначити скасованим» and «Відновити» (FR 13) through the real API on a
  * real PostgreSQL — the held charges leave the statuses and the month's charges the budget reads («Можна витратити»),
  * the audit entries, two actions at once, another space, a scoped member and the space's erasure. Every name and amount
  * is synthetic; the clock is fixed (today — 16 November 2026 in Kyiv).

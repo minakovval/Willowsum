@@ -60,6 +60,7 @@ export const SENSITIVE_PATHS = {
     'apps/api/src/modules/vault-emergency-access/**',
     'apps/api/src/platform/http/**',
     'apps/api/src/api.ts',
+    'apps/api/src/account-creation-gate.ts', // IMP-08 FR 8: the gate of «Створити рахунок»
     'apps/api/src/main.ts', // rate limits on/off, allowed origins
     'apps/api/src/platform/process/**', // security headers
     'apps/api/src/platform/config/**', // secrets and security switches
@@ -193,9 +194,10 @@ export function categoriesOf(path) {
  * test keeps the two equal. Not imported: the daily check loads this file from the base commit on its own.
  */
 export const PLAN_RELEASE_KEYS = [
-  'poc', 'main-flows', 'cloud', 'accounts', 'import', 'ui-base', 'ds', 'screens', 'budget', 'family', 'web-mobile', 'capital-1', 'capital-2',
-  'capital-3', 'capital-4', 'capital-5', 'analytics', 'beta', 'ocr-ltr', 'ocr-rtl-cjk', 'aggregators', 'billing', 'vault',
-  'mobile-apps',
+  'poc', 'main-flows', 'cloud', 'accounts', 'import', 'ui-base', 'ds', 'screens', 'budget', 'family', 'shop-orders', 'web-mobile',
+  'capital-1', 'capital-2', 'capital-3', 'capital-4', 'capital-5', 'analytics', 'beta', 'ocr-ltr', 'ocr-rtl-cjk', 'aggregators',
+  'billing', 'vault', 'billing-2', 'mobile-apps', 'vault-2', 'ai', 'web-2', 'capital-6', 'reports-2', 'advisors', 'planning',
+  'doc-ai', 'open-api', 'languages',
 ];
 /** One release term of a tag: `PoC`, `лише MVP`, `PoC–PoC v2`, `v1-mobile`, `main-flows` (tools/req-check/lib/source.mjs `parseTag`). */
 const RELEASE = `(?:PoC v2|PoC|MVP|v1-mobile|v1|v2|${[...PLAN_RELEASE_KEYS].sort((a, b) => b.length - a.length).join('|')})`;

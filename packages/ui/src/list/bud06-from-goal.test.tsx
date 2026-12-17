@@ -19,14 +19,14 @@ const row = (fromGoal: boolean) => (
   </I18nProvider>
 );
 
-describe("BUD-06@PoC FR 9: «з цілі» on a row", () => {
-  it("BUD-06@PoC FR 9: an expense paid from a savings goal carries the mark «з цілі» beside the merchant, in the row's name too", () => {
+describe("BUD-06@poc FR 9: «з цілі» on a row", () => {
+  it("BUD-06@poc FR 9: an expense paid from a savings goal carries the mark «з цілі» beside the merchant, in the row's name too", () => {
     render(row(true));
     expect(screen.getByText("з цілі")).toBeTruthy();
     expect(document.querySelector('[aria-label*="з цілі"]')).not.toBeNull();
   });
 
-  it("BUD-06@PoC FR 9: an expense not paid from a goal has no such mark", () => {
+  it("BUD-06@poc FR 9: an expense not paid from a goal has no such mark", () => {
     render(row(false));
     expect(screen.queryByText("з цілі")).toBeNull();
   });

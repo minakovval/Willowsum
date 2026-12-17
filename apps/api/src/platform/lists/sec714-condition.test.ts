@@ -33,8 +33,8 @@ function recorder() {
   return { q, sent };
 }
 
-describe("FIN-03@PoC FR 22 «Права доступу» (security, PR 714): the list's extra condition", () => {
-  it("FIN-03@PoC FR 22: the condition is ANDed, in brackets, after the household and the filters, in the totals and in the page; its placeholders follow the filters' and precede LIMIT/OFFSET", async () => {
+describe("FIN-03@poc FR 22 «Права доступу» (security, PR 714): the list's extra condition", () => {
+  it("FIN-03@poc FR 22: the condition is ANDed, in brackets, after the household and the filters, in the totals and in the page; its placeholders follow the filters' and precede LIMIT/OFFSET", async () => {
     const { q, sent } = recorder();
     const seen: number[] = [];
     await defineList(spec).run(q, {
@@ -60,7 +60,7 @@ describe("FIN-03@PoC FR 22 «Права доступу» (security, PR 714): the
     expect(page.values).toEqual([HOUSEHOLD, "2026-10-01", [ID], [], 25, 0]);
   });
 
-  it("FIN-03@PoC FR 22: without filters the condition starts at $2 and the household stays the first conjunct", async () => {
+  it("FIN-03@poc FR 22: without filters the condition starts at $2 and the household stays the first conjunct", async () => {
     const { q, sent } = recorder();
     await defineList(spec).run(q, {
       condition: (first) => ({ sql: `"entry_id" = ANY($${first}::uuid[])`, params: [[ID]] }),

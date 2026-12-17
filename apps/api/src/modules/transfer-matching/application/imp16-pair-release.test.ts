@@ -4,7 +4,7 @@ import { releaseRolledBackPairs, type PairReleaseTx } from "./pair-release.ts";
 import type { RefundCarry, RefundDeps } from "./refunds.ts";
 
 /**
- * IMP-16@PoC FR 6 with IMP-03@PoC FR 10, FR 11: the rollback of an import batch takes apart the refund and hold pairs
+ * IMP-16@poc FR 6 with IMP-03@poc FR 10, FR 11: the rollback of an import batch takes apart the refund and hold pairs
  * the batch's rolled-back transactions are in, as it takes apart a transfer. Against stores in memory; synthetic ids.
  */
 const H = "00000000-0000-4000-8000-0000000000aa";
@@ -124,8 +124,8 @@ function world(setup: Setup = {}) {
 
 const carry: RefundCarry = { carriedVersion: 2, before: { categoryId: id(500), source: "rule" } };
 
-describe("IMP-16@PoC FR 6, IMP-03@PoC FR 11: a hold pair whose side is rolled back", () => {
-  it("IMP-16@PoC FR 6: the charge is rolled back, the hold is from another batch or manual — the pair is removed and the hold shown again", async () => {
+describe("IMP-16@poc FR 6, IMP-03@poc FR 11: a hold pair whose side is rolled back", () => {
+  it("IMP-16@poc FR 6: the charge is rolled back, the hold is from another batch or manual — the pair is removed and the hold shown again", async () => {
     const w = world({ holds: [[1, 2]] });
     expect(await w.run([2])).toEqual({ holdPairs: 1, refundPairs: 0 });
     expect(w.holds.size).toBe(0);
@@ -140,7 +140,7 @@ describe("IMP-16@PoC FR 6, IMP-03@PoC FR 11: a hold pair whose side is rolled ba
     ]);
   });
 
-  it("IMP-16@PoC FR 6: the hold is rolled back, the charge stays — the pair is removed, the rolled-back hold is not shown", async () => {
+  it("IMP-16@poc FR 6: the hold is rolled back, the charge stays — the pair is removed, the rolled-back hold is not shown", async () => {
     const w = world({ holds: [[1, 2]] });
     await w.run([1]);
     expect(w.holds.size).toBe(0);
@@ -148,14 +148,14 @@ describe("IMP-16@PoC FR 6, IMP-03@PoC FR 11: a hold pair whose side is rolled ba
     expect(w.audits).toHaveLength(1);
   });
 
-  it("IMP-16@PoC FR 6: both sides are in the batch — the pair is removed once, nothing is shown", async () => {
+  it("IMP-16@poc FR 6: both sides are in the batch — the pair is removed once, nothing is shown", async () => {
     const w = world({ holds: [[1, 2]] });
     expect(await w.run([1, 2])).toEqual({ holdPairs: 1, refundPairs: 0 });
     expect(w.log).toEqual(["lock"]);
     expect(w.audits).toHaveLength(1);
   });
 
-  it("IMP-16@PoC FR 6: a pair of other transactions is not touched, and a repeat does nothing and writes no audit entry", async () => {
+  it("IMP-16@poc FR 6: a pair of other transactions is not touched, and a repeat does nothing and writes no audit entry", async () => {
     const w = world({
       holds: [
         [1, 2],
@@ -170,14 +170,14 @@ describe("IMP-16@PoC FR 6, IMP-03@PoC FR 11: a hold pair whose side is rolled ba
     expect(w.log.filter((l) => l.startsWith("show:"))).toEqual([`show:${id(1)}`]);
   });
 
-  it("IMP-16@PoC FR 6: a failed audit entry shows nothing: the hold is hidden again and the error goes up (the pair row comes back with the transaction)", async () => {
+  it("IMP-16@poc FR 6: a failed audit entry shows nothing: the hold is hidden again and the error goes up (the pair row comes back with the transaction)", async () => {
     const w = world({ holds: [[1, 2]], auditFails: true });
     await expect(w.run([2])).rejects.toThrow("audit down");
     expect(w.log).toEqual(["lock", `show:${id(1)}`, `hide:${id(1)}`]);
     expect(w.holds.size).toBe(1);
   });
 
-  it("IMP-16@PoC FR 6: two pairs, the audit fails on the second — the first is removed with its one audit entry, the second stays; the retry takes the rest, two entries in all", async () => {
+  it("IMP-16@poc FR 6: two pairs, the audit fails on the second — the first is removed with its one audit entry, the second stays; the retry takes the rest, two entries in all", async () => {
     const w = world({
       holds: [
         [1, 2],
@@ -198,8 +198,8 @@ describe("IMP-16@PoC FR 6, IMP-03@PoC FR 11: a hold pair whose side is rolled ba
   });
 });
 
-describe("IMP-16@PoC FR 6, IMP-03@PoC FR 10: a refund pair whose side is rolled back", () => {
-  it("IMP-16@PoC FR 6: the purchase is rolled back, the refund stays — the pair is removed and the refund's earlier category goes back", async () => {
+describe("IMP-16@poc FR 6, IMP-03@poc FR 10: a refund pair whose side is rolled back", () => {
+  it("IMP-16@poc FR 6: the purchase is rolled back, the refund stays — the pair is removed and the refund's earlier category goes back", async () => {
     const w = world({ refunds: [[2, 1, carry]] });
     expect(await w.run([1])).toEqual({ holdPairs: 0, refundPairs: 1 });
     expect(w.refunds.size).toBe(0);
@@ -214,7 +214,7 @@ describe("IMP-16@PoC FR 6, IMP-03@PoC FR 10: a refund pair whose side is rolled 
     ]);
   });
 
-  it("IMP-16@PoC FR 6: the refund is rolled back — the pair is removed, its category is not touched", async () => {
+  it("IMP-16@poc FR 6: the refund is rolled back — the pair is removed, its category is not touched", async () => {
     const w = world({ refunds: [[2, 1, carry]] });
     await w.run([2]);
     expect(w.refunds.size).toBe(0);
@@ -222,14 +222,14 @@ describe("IMP-16@PoC FR 6, IMP-03@PoC FR 10: a refund pair whose side is rolled 
     expect(w.audits[0]?.changes).toMatchObject({ categoryChanged: "false" });
   });
 
-  it("IMP-16@PoC FR 6: both sides in the batch — one removal, one audit entry, no category change", async () => {
+  it("IMP-16@poc FR 6: both sides in the batch — one removal, one audit entry, no category change", async () => {
     const w = world({ refunds: [[2, 1, carry]] });
     expect(await w.run([1, 2])).toEqual({ holdPairs: 0, refundPairs: 1 });
     expect(w.log).toEqual(["lock"]);
     expect(w.audits).toHaveLength(1);
   });
 
-  it("IMP-16@PoC FR 6: no rolled-back transaction — nothing is read or locked", async () => {
+  it("IMP-16@poc FR 6: no rolled-back transaction — nothing is read or locked", async () => {
     const w = world({ refunds: [[2, 1, carry]], holds: [[3, 4]] });
     expect(await w.run([])).toEqual({ holdPairs: 0, refundPairs: 0 });
     expect(w.log).toEqual([]);

@@ -9,7 +9,7 @@ import {
 } from "./index.ts";
 
 /**
- * FLW-38@PoC FR 1 (S-135 «Підсумок періоду», card «Регулярні платежі»): the charges of a finished month of one payment
+ * FLW-38@poc FR 1 (S-135 «Підсумок періоду», card «Регулярні платежі»): the charges of a finished month of one payment
  * — the tracked ones with their status and the day paid, whatever the payment's state now. Pure rules with a fixed
  * «today» (18 November 2026); every amount is synthetic.
  */
@@ -46,8 +46,8 @@ const payment = (more: Partial<TrackInput> = {}) => {
   return { p: { id: "p1", categoryId: "c1", ...input }, t: trackPayment(input) };
 };
 
-describe("FLW-38@PoC FR 1: a finished month's charges of a regular payment", () => {
-  it("FLW-38@PoC FR 1: the October charge paid on time — «Сплачено» with its date", () => {
+describe("FLW-38@poc FR 1: a finished month's charges of a regular payment", () => {
+  it("FLW-38@poc FR 1: the October charge paid on time — «Сплачено» with its date", () => {
     const { p, t } = payment({ candidates: [paidOn("2026-10-11", "150")] });
     expect(chargesOfFinishedMonth(p, t, "2026-10")).toEqual([
       {
@@ -63,14 +63,14 @@ describe("FLW-38@PoC FR 1: a finished month's charges of a regular payment", () 
     ]);
   });
 
-  it("FLW-38@PoC FR 1: a charge not paid in its month stays «Прострочено» in that month's summary", () => {
+  it("FLW-38@poc FR 1: a charge not paid in its month stays «Прострочено» in that month's summary", () => {
     const { p, t } = payment({ candidates: [paidOn("2026-08-10", "150"), paidOn("2026-09-10", "150")] });
     const [october] = chargesOfFinishedMonth(p, t, "2026-10");
     expect(october).toMatchObject({ dueOn: "2026-10-10", status: "overdue", paidOn: null });
     expect(october!.overdueDays).toBeGreaterThan(0);
   });
 
-  it("FLW-38@PoC FR 1: a payment «Можливо, скасований» now keeps its paid charge of the finished month (unlike the budget's month)", () => {
+  it("FLW-38@poc FR 1: a payment «Можливо, скасований» now keeps its paid charge of the finished month (unlike the budget's month)", () => {
     // Paid in August, then two misses in a row (September, October) — «Можливо, скасований» (BUD-07 FR 10).
     const { p, t } = payment({
       anchorDate: "2026-07-10",
@@ -84,7 +84,7 @@ describe("FLW-38@PoC FR 1: a finished month's charges of a regular payment", () 
     ]);
   });
 
-  it("FLW-38@PoC FR 1: before the day the payment was added nothing is shown (BUD-07 EC4)", () => {
+  it("FLW-38@poc FR 1: before the day the payment was added nothing is shown (BUD-07 EC4)", () => {
     const { p, t } = payment({ anchorDate: "2026-10-10", createdOn: "2026-11-01" });
     expect(chargesOfFinishedMonth(p, t, "2026-10")).toEqual([]);
   });

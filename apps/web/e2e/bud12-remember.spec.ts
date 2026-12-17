@@ -5,7 +5,7 @@ import { test } from "./fixtures.ts";
 import { eur, worldToday, World } from "./world.ts";
 
 /**
- * BUD-12@PoC FR 14, FR 6, AC8, AC12 in a real browser at 1280 px: in the opened group of «До розбору» «Запам'ятати» makes
+ * BUD-12@poc FR 14, FR 6, AC8, AC12 in a real browser at 1280 px: in the opened group of «До розбору» «Запам'ятати» makes
  * the rule and confirms the group, the toast says how many, and «Скасувати» brings them back. The real API, worker and
  * PostgreSQL; the file is made here from synthetic rows (a long description among them).
  */
@@ -13,7 +13,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 const LONG = "Синтетичний-постачальник-із-дуже-довгою-назвою-для-перевірки-переносу-тексту-в-групі-черги";
 
-test("BUD-12@PoC FR 14 e2e: «Запам'ятати» in an opened group confirms it with a toast, «Скасувати» brings the group back, at 1280 px", async ({
+test("BUD-12@poc FR 14 e2e: «Запам'ятати» in an opened group confirms it with a toast, «Скасувати» brings the group back, at 1280 px", async ({
   browser,
 }) => {
   test.setTimeout(600_000);

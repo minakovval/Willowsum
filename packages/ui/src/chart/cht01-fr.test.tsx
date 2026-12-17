@@ -46,8 +46,8 @@ const firstTip = () => {
 
 afterEach(cleanup);
 
-describe("CHT-01@PoC functional requirements", () => {
-  it("CHT-01@PoC FR 1: the step is the finest of event, day, week, month, quarter, year with at most about 120 points", () => {
+describe("CHT-01@poc functional requirements", () => {
+  it("CHT-01@poc FR 1: the step is the finest of event, day, week, month, quarter, year with at most about 120 points", () => {
     const dates = (count: number) => Array.from({ length: count }, (_, i) => day("2020-01-01", i));
     expect(chooseStep(dates(92))).toBe("day");
     expect(chooseStep(dates(365))).toBe("week");
@@ -62,7 +62,7 @@ describe("CHT-01@PoC functional requirements", () => {
     expect(norm(firstTip().textContent)).toContain("Δ т/т");
   });
 
-  it("CHT-01@PoC FR 2: each series is a step line from its own events, not aligned to the others", () => {
+  it("CHT-01@poc FR 2: each series is a step line from its own events, not aligned to the others", () => {
     const { container } = chart({
       width: 640,
       series: [
@@ -100,7 +100,7 @@ describe("CHT-01@PoC functional requirements", () => {
     expect(Number(/^M([\d.]+)/.exec(l)![1])).toBeGreaterThan(Number(/^M([\d.]+)/.exec(a)![1]));
   });
 
-  it("CHT-01@PoC FR 3: points are circles of the same radius at any width, the last point of each series has the marker of the series shape", () => {
+  it("CHT-01@poc FR 3: points are circles of the same radius at any width, the last point of each series has the marker of the series shape", () => {
     const series = [
       events("a", "Активи", [
         ["2026-01-10", 100],
@@ -137,7 +137,7 @@ describe("CHT-01@PoC functional requirements", () => {
     expect(new Set(shapes).size).toBe(3);
   });
 
-  it("CHT-01@PoC FR 4: the scale is adaptive, not from zero for data far from zero, and the zero line appears only with negative values", () => {
+  it("CHT-01@poc FR 4: the scale is adaptive, not from zero for data far from zero, and the zero line appears only with negative values", () => {
     const far = niceScale([300000, 344200], false);
     expect(far.min).toBeGreaterThan(0);
     expect(far.min).toBeLessThanOrEqual(300000 - 0.1 * 44200);
@@ -165,7 +165,7 @@ describe("CHT-01@PoC functional requirements", () => {
     expect(negative.container.querySelector(".ws-chart-zero")).not.toBeNull();
   });
 
-  it("CHT-01@PoC FR 5: the chart has one panel with one scale, no bottom liabilities panel, no second axis", () => {
+  it("CHT-01@poc FR 5: the chart has one panel with one scale, no bottom liabilities panel, no second axis", () => {
     const { container } = chart({
       series: [
         daily("a", "Активи", "2026-01-01", 200, (i) => 900000 + i * 100),
@@ -184,7 +184,7 @@ describe("CHT-01@PoC functional requirements", () => {
     expect(container.querySelector(".ws-chart-band, .ws-chart-gap, [data-axis='secondary']")).toBeNull();
   });
 
-  it("CHT-01@PoC FR 6: event marks sit on the time axis with a short label, details are in the mark tooltip, marks of one step merge with a counter", () => {
+  it("CHT-01@poc FR 6: event marks sit on the time axis with a short label, details are in the mark tooltip, marks of one step merge with a counter", () => {
     chart({
       width: 640,
       series: [daily("a", "Активи", "2025-11-01", 365, (i) => 1000 + i)],
@@ -208,7 +208,7 @@ describe("CHT-01@PoC functional requirements", () => {
     expect(tip).toContain("Іпотека");
   });
 
-  it("CHT-01@PoC FR 7, DS-16@PoC FR 17: the tooltip table has a step title, «на <дата>», «Δ <крок>» and «%» columns, a row per series, «—» for no change, arrow or signs by the common rule", () => {
+  it("CHT-01@poc FR 7, DS-16@poc FR 17: the tooltip table has a step title, «на <дата>», «Δ <крок>» and «%» columns, a row per series, «—» for no change, arrow or signs by the common rule", () => {
     const series = [
       daily("a", "Активи", "2026-01-01", 200, () => 5000),
       daily("l", "Зобов'язання", "2026-01-01", 200, (i) => 1000 + i * 10, { goodWhen: "down" }),
@@ -239,7 +239,7 @@ describe("CHT-01@PoC functional requirements", () => {
     expect(signed).toMatch(/\+\d[\d ]*,\d\d %/);
   });
 
-  it("CHT-01@PoC FR 8: the arrows move the focus to the neighbouring step and show its tooltip, Esc closes it", () => {
+  it("CHT-01@poc FR 8: the arrows move the focus to the neighbouring step and show its tooltip, Esc closes it", () => {
     chart({ series: [daily("a", "Активи", "2026-10-01", 10, (i) => 100 + i)] });
     fireEvent.focus(group());
     fireEvent.keyDown(group(), { key: "ArrowLeft" });
@@ -257,7 +257,7 @@ describe("CHT-01@PoC functional requirements", () => {
     expect(screen.getByRole("tooltip")).toBeTruthy();
   });
 
-  it("CHT-01@PoC FR 9: the legend names each series with its value on the last date, a line sample and a marker", () => {
+  it("CHT-01@poc FR 9: the legend names each series with its value on the last date, a line sample and a marker", () => {
     const { container } = chart({
       series: [
         events("a", "Активи", [
@@ -284,7 +284,7 @@ describe("CHT-01@PoC functional requirements", () => {
     expect(sample(items[0]!)).not.toBe(sample(items[1]!)); // distinct style, not colour alone
   });
 
-  it("CHT-01@PoC FR 10, DS-16@PoC FR 17: the optional summary row «Зміна за <період>» has a column per series with value, amount and percent with the period mark, coloured good or bad", () => {
+  it("CHT-01@poc FR 10, DS-16@poc FR 17: the optional summary row «Зміна за <період>» has a column per series with value, amount and percent with the period mark, coloured good or bad", () => {
     const series = [
       events("a", "Активи", [
         ["2025-11-30", 50000],
@@ -316,7 +316,7 @@ describe("CHT-01@PoC functional requirements", () => {
     expect(summary.querySelectorAll(".ws-chart-summary-column")[1]!.querySelector(".ws-gain")).not.toBeNull();
   });
 
-  it("CHT-01@PoC FR 12: the period switch is one segmented group «1М · 3М · 1Р · Усе», the chosen option is marked, and the change label names the chosen period", () => {
+  it("CHT-01@poc FR 12: the period switch is one segmented group «1М · 3М · 1Р · Усе», the chosen option is marked, and the change label names the chosen period", () => {
     const seen: ChartPeriod[] = [];
     const { rerender } = render(
       <I18nProvider initialLocale="uk">

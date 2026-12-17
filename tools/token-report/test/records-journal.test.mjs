@@ -33,7 +33,7 @@ const BODY = [
 ].join("\n");
 const FILES = [
   { filename: "apps/api/src/budget.ts", additions: 300, deletions: 20 },
-  { filename: "apps/api/test/budget.test.ts", additions: 200, deletions: 0, patch: "@@\n+test('BUD-03@PoC AC2: limit', () => {});\n+// BUD-03@PoC FR1-2\n-test('BUD-01 AC9 old')" },
+  { filename: "apps/api/test/budget.test.ts", additions: 200, deletions: 0, patch: "@@\n+test('BUD-03@poc AC2: limit', () => {});\n+// BUD-03@poc FR1-2\n-test('BUD-01 AC9 old')" },
   { filename: "docs/requirements/budget/BUD-03.poc.md", additions: 400, deletions: 400 },
   { filename: "docs/requirements/budget/BUD-03.md", additions: 30, deletions: 5 },
   { filename: "pnpm-lock.yaml", additions: 1000, deletions: 900 },
@@ -197,7 +197,7 @@ describe("А2: lead-day and view", () => {
     assert.deepEqual(rec, leadDayRecord("2026-12-03", [
       { model: OPUS, at: 0, usage: usage(400_000, 10) },
       { model: SONNET, at: 0, usage: usage(100_000, 10) },
-    ], { Ведучий: 100 }));
+    ], { Ведучий: 100 }, { pr: { "—": 1000 }, cause: { platform: 1000 } }), "no turn started: every call is «—» and «platform»");
     assert.notEqual(run(["lead-day", `${dir}/lead.jsonl`]).code, 0, "--date is required");
   });
 

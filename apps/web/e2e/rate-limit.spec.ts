@@ -1,14 +1,14 @@
 import { expect, test } from "./fixtures.ts";
 
 /**
- * NFR-14@PoC AC1 and FR 8 through the deployed shape of the stack: the browser reaches the API through the web
+ * NFR-14@poc AC1 and FR 8 through the deployed shape of the stack: the browser reaches the API through the web
  * origin's proxy, and the API takes the client's address from that one trusted hop. Every test is its own client
  * (fixtures.ts), so a test that uses up its public budget never takes another test's. Before, every test and both
  * browser projects in one API process shared the proxy's address: WebKit's last sign-ups were refused once the run
  * passed 60 public requests in one minute (#357, #370).
  */
-test.describe.serial("NFR-14@PoC: the public limit per client address behind the trusted proxy", () => {
-  test("NFR-14@PoC AC1: the 61st public request in a minute is refused with 429 and Retry-After", async ({
+test.describe.serial("NFR-14@poc: the public limit per client address behind the trusted proxy", () => {
+  test("NFR-14@poc AC1: the 61st public request in a minute is refused with 429 and Retry-After", async ({
     page,
   }) => {
     await page.goto("/#/login");
@@ -29,7 +29,7 @@ test.describe.serial("NFR-14@PoC: the public limit per client address behind the
     expect(answers[60]?.retryAfter).toMatch(/^[1-9][0-9]*$/);
   });
 
-  test("NFR-14@PoC FR 8: the next client, by its forwarded address, still has its own budget", async ({
+  test("NFR-14@poc FR 8: the next client, by its forwarded address, still has its own budget", async ({
     page,
   }) => {
     await page.goto("/#/login");

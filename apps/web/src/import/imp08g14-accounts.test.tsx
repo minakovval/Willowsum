@@ -1,4 +1,8 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fakeApi, problem, renderAt, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
@@ -235,7 +239,7 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     renderAt(at, client);
     await screen.findByText(/^Буде створено рахунків: 4( · без залишку: \d+)?$/);
     await waitFor(() => expect(decisions(calls)).toHaveLength(4));
-    const writes = calls.filter((c) => c.method !== "GET");
+    const writes = calls.filter((c) => c.method !== "GET" && c.path !== "/v1/import/draft/step");
     expect(writes.every((c) => c.path === `/v1/import/batches/${BATCH}/decisions`)).toBe(true);
     // The criterion's action: «×» closes the wizard, and still nothing is created or applied.
     fireEvent.click(screen.getByRole("button", { name: "Закрити" }));
@@ -338,6 +342,59 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     );
   });
 
+  it("IMP-08@main-flows FR 8: the owner's decision of 2026-12-17 — a member without the permission `accounts.create` is not offered «Створити рахунок»: nothing is sent with it, the rows wait for a choice and the step says why", async () => {
+    const { client, calls } = api(
+      [SIX[1]!, SIX[3]!],
+      {
+        "GET /v1/me/permissions": () => ({
+          status: 200,
+          body: {
+            role: "editor",
+            scoped: false,
+            permissions: ["household.data.read", "household.data.write"],
+          },
+        }),
+      },
+      [account(ACC1, "Моно чорна", "4417")],
+    );
+    renderAt(at, client);
+    await screen.findByText("Немає права створювати рахунки");
+    expect(screen.getByText(/потрібне ще право створювати рахунки/)).toBeTruthy();
+    const select = body().getAllByRole("combobox")[0] as HTMLSelectElement;
+    expect(
+      (within(select).getByRole("option", { name: "Створити рахунок" }) as HTMLOptionElement).disabled,
+    ).toBe(true);
+    expect(nextClosed()).toBe(true);
+    expect(decisions(calls).filter((d) => d.action === "create")).toEqual([]);
+    fireEvent.change(body().getByRole("combobox", { name: /Що зробити з рахунком Моно чорна/ }), {
+      target: { value: "skip" },
+    });
+    await waitFor(() =>
+      expect(decisions(calls)).toContainEqual({
+        kind: "file-account",
+        fileId: F1,
+        account: "a0",
+        action: "skip",
+      }),
+    );
+  });
+
+  it("IMP-08@main-flows FR 8: a member with the permission `accounts.create` sees no such note and «Створити рахунок» stays on", async () => {
+    const { client } = api([SIX[1]!], {
+      "GET /v1/me/permissions": () => ({
+        status: 200,
+        body: { role: "owner", scoped: false, permissions: ["household.data.write", "accounts.create"] },
+      }),
+    });
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    const select = body().getAllByRole("combobox")[0] as HTMLSelectElement;
+    expect(
+      (within(select).getByRole("option", { name: "Створити рахунок" }) as HTMLOptionElement).disabled,
+    ).toBe(false);
+    expect(screen.queryByText("Немає права створювати рахунки")).toBeNull();
+  });
+
   it("IMP-08@main-flows FR 8: a 402 (the plan has no account creation) says so with the plan's own words", async () => {
     const { client } = api(SIX.slice(0, 1), {
       [`POST /v1/import/batches/${BATCH}/decisions`]: () => problem(402, "PLAN_LIMIT_REACHED"),
@@ -366,6 +423,9 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     await waitFor(() =>
       expect(decisions(calls)).toContainEqual({ kind: "file-accounts-confirm", fileId: F1 }),
     );
+    // The count line is on screen before the answer (a row waiting for the confirmation counts as «Створити рахунок»),
+    // so the step is confirmed when the banner of the confirmation is gone.
+    await waitFor(() => expect(screen.queryByText("Підтвердьте рахунки з колонок")).toBeNull());
     await screen.findByText(/^Буде створено рахунків: 1( · без залишку: \d+)?$/);
     expect(nextClosed()).toBe(false);
   });
@@ -395,5 +455,76 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     renderAt(at, b.client);
     await screen.findByText("Не вдалося завантажити рахунки з файлів.");
     expect(screen.getByRole("button", { name: /Спробувати/ })).toBeTruthy();
+  });
+});
+
+describe("IMP-08@main-flows AC 17 — the step «Рахунки» from the keyboard", () => {
+  it("IMP-08@main-flows AC 17: Tab moves from a row's decision field to the next row's, the answer is chosen in the field and saved, «+ додати ще валюту» is a checkbox reached by Tab and set with Space, and nothing is out of the Tab order", async () => {
+    const user = userEvent.setup();
+    const rows = [
+      row("a0", "Моно чорна", 1420),
+      row("a1", "Готівка", 610),
+      row(null, "Revolut", 20, {
+        source: "statement",
+        currency: "EUR",
+        currencies: ["EUR", "GBP"],
+        decision: "existing",
+        accountId: ACC1,
+      }),
+    ];
+    const { client, calls } = api(rows, {}, [
+      { ...account(ACC1, "Revolut", "4417"), currencies: [{ currency: "EUR" }] },
+    ]);
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    const main = document.querySelector("main") ?? document.body;
+    for (const el of main.querySelectorAll<HTMLElement>("button, a[href], input, select")) {
+      expect(el.getAttribute("tabindex") ?? "0").not.toMatch(/^[1-9]/);
+    }
+    const field = (name: string) =>
+      body().getByRole("combobox", {
+        name: new RegExp(`Що зробити з рахунком ${name}`),
+      }) as HTMLSelectElement;
+    // Tab moves on from the field of the first row to the field of the second one.
+    const [first, second] = [field("Моно чорна"), field("Готівка")];
+    first.focus();
+    expect(document.activeElement).toBe(first);
+    for (let i = 0; i < 6 && document.activeElement !== second; i += 1) await user.tab();
+    expect(document.activeElement).toBe(second);
+    // The field takes the answer from the keyboard (the focus is on it) and the decision is saved.
+    await user.selectOptions(second, "skip");
+    expect(second.value).toBe("skip");
+    expect(document.activeElement).toBe(second);
+    await waitFor(() =>
+      expect(decisions(calls)).toContainEqual(expect.objectContaining({ account: "a1", action: "skip" })),
+    );
+    // «+ додати ще валюту GBP» is the next stop after the row's fields and Space sets it.
+    const box = await screen.findByRole("checkbox", { name: "+ додати ще валюту GBP" });
+    const stops: Element[] = [];
+    second.focus();
+    for (let i = 0; i < 12 && document.activeElement !== box; i += 1) {
+      await user.tab();
+      stops.push(document.activeElement!);
+    }
+    expect(document.activeElement).toBe(box);
+    await user.keyboard(" ");
+    await screen.findByRole("checkbox", { name: "+ додати ще валюту GBP", checked: true });
+    await waitFor(() =>
+      expect(decisions(calls)).toContainEqual(
+        expect.objectContaining({ action: "existing", addCurrencies: ["GBP"] }),
+      ),
+    );
+    // The focus ring is the global :focus-visible one: the step's own styles do not turn it off.
+    expect(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "import.css"), "utf8")).not.toMatch(
+      /outline:\s*(none|0)/,
+    );
+    // The last stop is «Далі: перевірка», a button.
+    for (
+      let i = 0;
+      i < 12 && document.activeElement !== screen.getByRole("button", { name: "Далі: перевірка" });
+      i += 1
+    )
+      await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Далі: перевірка" }));
   });
 });

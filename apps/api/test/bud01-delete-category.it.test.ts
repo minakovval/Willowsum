@@ -24,7 +24,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * BUD-01@PoC FR 12, AC18, AC19 (#260 item 1): deleting an empty custom category, through the real API on a real
+ * BUD-01@poc FR 12, AC18, AC19 (#260 item 1): deleting an empty custom category, through the real API on a real
  * PostgreSQL. «Empty» is asked of every module that keeps category ids (the port `CategoryUsage`): here the split
  * parts of `transactions` (the only ones on `main`) and a stand-in for the modules not built yet — the transaction's
  * own category and the rules (categorization, BUD-01 b), limits and «План» cells (budget, BUD-02), recurring payments
@@ -240,8 +240,8 @@ beforeEach(() => {
   released.length = 0;
 });
 
-describe("BUD-01@PoC FR 12: an empty custom category is deleted", () => {
-  it("BUD-01@PoC AC18: «Кава з собою» without transactions, rules, limit and plan cells — «Видалити» is offered; deleted, it leaves the tree, its name is free again and the action is in the audit log", async () => {
+describe("BUD-01@poc FR 12: an empty custom category is deleted", () => {
+  it("BUD-01@poc AC18: «Кава з собою» without transactions, rules, limit and plan cells — «Видалити» is offered; deleted, it leaves the tree, its name is free again and the action is in the audit log", async () => {
     const space = await newSpace();
     const coffee = await addCategory(space, "Кава з собою");
     expect(coffee.deletable).toBe(true);
@@ -275,7 +275,7 @@ describe("BUD-01@PoC FR 12: an empty custom category is deleted", () => {
     ).toHaveLength(2);
   });
 
-  it("BUD-01@PoC FR 12: a hidden empty custom category is deleted too; a split part once moved away frees the category", async () => {
+  it("BUD-01@poc FR 12: a hidden empty custom category is deleted too; a split part once moved away frees the category", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const hidden = await addCategory(space, "Синтетичні снеки");
@@ -293,8 +293,8 @@ describe("BUD-01@PoC FR 12: an empty custom category is deleted", () => {
   });
 });
 
-describe("BUD-01@PoC FR 12: a category only its limit holds is deleted after confirmation", () => {
-  it("BUD-01@PoC FR 12: «Видалити» is offered; unconfirmed the request is refused naming the limit and nothing changes; with `confirmLimit=true` module budget removes the limit, then the category goes, and the audit entry names the limit", async () => {
+describe("BUD-01@poc FR 12: a category only its limit holds is deleted after confirmation", () => {
+  it("BUD-01@poc FR 12: «Видалити» is offered; unconfirmed the request is refused naming the limit and nothing changes; with `confirmLimit=true` module budget removes the limit, then the category goes, and the audit entry names the limit", async () => {
     const space = await newSpace();
     const subs = await addCategory(space, "Абонементи");
     limited.add(subs.id);
@@ -322,7 +322,7 @@ describe("BUD-01@PoC FR 12: a category only its limit holds is deleted after con
     );
   });
 
-  it("BUD-01@PoC FR 12: a category without a limit needs no confirmation; `confirmLimit=false` is the same as none", async () => {
+  it("BUD-01@poc FR 12: a category without a limit needs no confirmation; `confirmLimit=false` is the same as none", async () => {
     const space = await newSpace();
     const plain = await addCategory(space, "Синтетичні дрібниці");
     const res = await call(space, "DELETE", `/v1/categories/${plain.id}?confirmLimit=false`);
@@ -331,8 +331,8 @@ describe("BUD-01@PoC FR 12: a category only its limit holds is deleted after con
   });
 });
 
-describe("BUD-01@PoC FR 12: a category in use is not deleted", () => {
-  it("BUD-01@PoC AC19: «Кава» with 40 transactions and a budget limit — no «Видалити»; the reason is the 40 transactions (the limit is not named); the request is refused with the same reason and count; the category, transactions and limit are unchanged", async () => {
+describe("BUD-01@poc FR 12: a category in use is not deleted", () => {
+  it("BUD-01@poc AC19: «Кава» with 40 transactions and a budget limit — no «Видалити»; the reason is the 40 transactions (the limit is not named); the request is refused with the same reason and count; the category, transactions and limit are unchanged", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const coffee = await addCategory(space, "Кава");
@@ -385,7 +385,7 @@ describe("BUD-01@PoC FR 12: a category in use is not deleted", () => {
   });
 
   it.each(["the transactions' split parts", "a recurring payment"])(
-    "BUD-01@PoC FR 12: a category used only by %s is not deleted",
+    "BUD-01@poc FR 12: a category used only by %s is not deleted",
     async (by) => {
       const space = await newSpace();
       const coffee = await addCategory(space, "Кава");
@@ -398,7 +398,7 @@ describe("BUD-01@PoC FR 12: a category in use is not deleted", () => {
     },
   );
 
-  it("BUD-01@PoC FR 12: a category another was merged into is not deleted — the merged records went to it (FR 8)", async () => {
+  it("BUD-01@poc FR 12: a category another was merged into is not deleted — the merged records went to it (FR 8)", async () => {
     const space = await newSpace();
     const snacks = await addCategory(space, "Синтетичні снеки");
     const sweets = await addCategory(space, "Синтетичні солодощі");
@@ -410,7 +410,7 @@ describe("BUD-01@PoC FR 12: a category in use is not deleted", () => {
     expect((await call(space, "DELETE", `/v1/categories/${snacks.id}`)).statusCode).toBe(404);
   });
 
-  it("BUD-01@PoC FR 12: a system category is never deleted, empty or not — only hidden; the request is refused and nothing changes", async () => {
+  it("BUD-01@poc FR 12: a system category is never deleted, empty or not — only hidden; the request is refused and nothing changes", async () => {
     const space = await newSpace();
     const cats = await all(space);
     expect(cats.filter((c) => c.systemKey !== null).every((c) => !c.deletable)).toBe(true);
@@ -424,8 +424,8 @@ describe("BUD-01@PoC FR 12: a category in use is not deleted", () => {
   });
 });
 
-describe("BUD-01@PoC «Права доступу»: deleting a category", () => {
-  it("BUD-01@PoC AC12: a user outside the space deleting its category gets «not found», like an unknown id; the category stays", async () => {
+describe("BUD-01@poc «Права доступу»: deleting a category", () => {
+  it("BUD-01@poc AC12: a user outside the space deleting its category gets «not found», like an unknown id; the category stays", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const secret = await addCategory(a, "Синтетична таємниця");
@@ -438,7 +438,7 @@ describe("BUD-01@PoC «Права доступу»: deleting a category", () => 
   });
 
   it.each(["owner", "admin", "editor"])(
-    "BUD-01@PoC «Права доступу»: a %s deletes an empty custom category",
+    "BUD-01@poc «Права доступу»: a %s deletes an empty custom category",
     async (role) => {
       const space = await newSpace();
       const c = await addCategory(space, `Кат ${role}`);
@@ -452,7 +452,7 @@ describe("BUD-01@PoC «Права доступу»: deleting a category", () => 
     [{ role: "viewer" }, 403],
     [{ role: "advisor" }, 403],
     [{ role: "editor", scoped: true }, 403],
-  ] as const)("BUD-01@PoC «Права доступу»: %o may not delete (%i); nothing written", async (p, status) => {
+  ] as const)("BUD-01@poc «Права доступу»: %o may not delete (%i); nothing written", async (p, status) => {
     const space = await newSpace();
     const c = await addCategory(space, "Синтетична категорія");
     const before = await snapshot(space.householdId);
@@ -460,7 +460,7 @@ describe("BUD-01@PoC «Права доступу»: deleting a category", () => 
     expect(await snapshot(space.householdId)).toEqual(before);
   });
 
-  it("BUD-01@PoC: the flag categories.tree off — delete answers 404 as if absent; nothing written", async () => {
+  it("BUD-01@poc: the flag categories.tree off — delete answers 404 as if absent; nothing written", async () => {
     const space = await newSpace();
     const c = await addCategory(space, "Синтетична категорія");
     off.add("categories.tree");

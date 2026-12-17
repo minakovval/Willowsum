@@ -1,11 +1,11 @@
 import { expect, h1, signIn, signUp, test } from "./fixtures.ts";
 
 /**
- * NFR-07@PoC FR 1, criterion «Веб»: the sign-up and sign-in screens that exist today (ACC-01@PoC S-001…S-004), end to
+ * NFR-07@poc FR 1, criterion «Веб»: the sign-up and sign-in screens that exist today (ACC-01@poc S-001…S-004), end to
  * end in Chromium and WebKit at 1280 px — the real API process and database behind the web app's own origin.
  */
-test.describe("NFR-07@PoC: sign-up and sign-in end to end", () => {
-  test("ACC-01@PoC AC1, AC5, AC24: sign up, confirm by the letter's link, sign in — no transaction yet, so «Гроші → Транзакції» opens (UX-09@main-flows FR 1; FLW-01@PoC FR 3, FR 4, FR 5, AC1, AC3, EC1; FLW-02@PoC FR 2, FR 3, AC1)", async ({
+test.describe("NFR-07@poc: sign-up and sign-in end to end", () => {
+  test("ACC-01@poc AC1, AC5, AC24: sign up, confirm by the letter's link, sign in — no transaction yet, so «Гроші → Транзакції» opens (UX-09@main-flows FR 1; FLW-01@poc FR 3, FR 4, FR 5, AC1, AC3, EC1; FLW-02@poc FR 2, FR 3, AC1)", async ({
     page,
     stack,
   }) => {
@@ -38,7 +38,7 @@ test.describe("NFR-07@PoC: sign-up and sign-in end to end", () => {
     await expect(page).toHaveURL(/#\/planning\/budget$/);
   });
 
-  test("ACC-01@PoC AC7: an unconfirmed account — «Спершу підтвердіть email», no session; «Надіслати лист ще раз» sends a new link and the earlier one stops working (FLW-01@PoC AC6; FLW-02@PoC AC5)", async ({
+  test("ACC-01@poc AC7: an unconfirmed account — «Спершу підтвердіть email», no session; «Надіслати лист ще раз» sends a new link and the earlier one stops working (FLW-01@poc AC6; FLW-02@poc AC5)", async ({
     page,
     stack,
   }) => {
@@ -61,7 +61,7 @@ test.describe("NFR-07@PoC: sign-up and sign-in end to end", () => {
     await expect(h1(page)).toHaveText("Email підтверджено");
   });
 
-  test("ACC-01@PoC AC13: a wrong password — the one message «Невірний email або пароль»", async ({
+  test("ACC-01@poc AC13: a wrong password — the one message «Невірний email або пароль»", async ({
     page,
     stack,
   }) => {

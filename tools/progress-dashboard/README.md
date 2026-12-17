@@ -42,11 +42,13 @@ push to main · an issue the owner opens or labels with an owner-key / owner-lim
          4. node tools/progress-dashboard/history.mjs                         → history.json
          5. token-report dashboard --format json … --github > dashboard.json  (blocks exit-poc, defects, tech-debt, …)
          6. node tools/progress-dashboard/state.mjs --dashboard dashboard.json --prev published/state.json --out state.json
-         7. upload artifact
-       publish job (contents: write) — only copies six files to gh-pages:
+         7. node tools/progress-dashboard/levels.mjs --state state.json --prev-dir published → today/week/review/meta.json (D1, new page)
+         8. upload artifact
+       publish job (contents: write) — only copies twelve files to gh-pages:
          index.html  = tools/progress-dashboard/owner.html
          legacy.html = tools/progress-dashboard/index.html
          coverage.json, history.json, dashboard.json, state.json
+         next.html = levels.html (new page, D1), levels-view.mjs, today.json, week.json, review.json, meta.json
 ```
 
 - The build job has no write rights. The publish job runs no repository code; it only copies files. Keep that split: anything that reads issues, PRs or the repo belongs in build.
@@ -60,6 +62,10 @@ push to main · an issue the owner opens or labels with an owner-key / owner-lim
 | `owner.html` | ~940 | The page: HTML, CSS, one inline script. Published as `index.html`. |
 | `state.mjs` | ~340 | The build script: reads every input, calls state-lib, writes `state.json`. Side effects (git, gh, files) live here. |
 | `state-lib.mjs` | ~490 | Pure functions: parsing, SP, categories, spend split, forecasts, `publicState`. Everything here is unit-tested. |
+| `levels.html`, `levels-view.mjs` | ~90, ~30 | New «Дашборд розробки» shell (D1): three level frames «Сьогодні», «Тиждень», «Розбір». Published as `next.html`; the view model is a pure function. |
+| `levels-lib.mjs`, `levels.mjs` | ~130, ~30 | Pure functions of the level files (source ages, fallback, numbers shared with the reviewer queries, `assertPublic`) and the CLI that writes `today.json`, `week.json`, `review.json`, `meta.json`. |
+| `thresholds.json` | | Age thresholds of the sources and the build budget (Д-55: change here, not in code). |
+| `test/levels.test.mjs` | ~190 | One test per Д-item of row D1. |
 | `index.html` | ~1400 | Legacy page (published as `legacy.html`). |
 | `history.mjs`, `history-seed.json` | | Builds `history.json` for the legacy page. |
 | `blocks.json`, `events.json` | | Data for the legacy page / dashboard blocks. |
@@ -71,6 +77,15 @@ push to main · an issue the owner opens or labels with an owner-key / owner-lim
 
 Rule of thumb: logic goes into `state-lib.mjs` as a pure function with a test; `state.mjs` only gathers inputs and calls it. #1293 moved the last four inline functions out of state.mjs.
 
+### The new page (micro-release `dev-dashboard`, `docs/plans/release-dev-dashboard.md`)
+
+- D1 builds the foundation only; the blocks of the levels come with D2…D6. The current page stays the home page; `next.html` is the new shell.
+- Level files: `today.json`, `week.json`, `review.json` (each with `blocks` and `numbers`) and `meta.json` (age of every source: `github` = `state.json` `asOf`, `limit` = the last limit snapshot; `ok`, `lastGoodAt`). «Сьогодні» does not wait for the others (Д-51).
+- If the build of the level files fails, the previous files stay and `meta.json` says `ok:false` with `lastGoodAt`; the page shows «дані не оновлено з …». The page also says it when `meta.json` is older than `pageMaxAgeMin` (hourly schedule plus slack).
+- What may be published (Д-57, П8): `assertPublic` in `levels-lib.mjs` — a list of keys per place, a scan of every string (e-mail, service token, OCID, IP, local path, session log, foreign URL, repository name, text over 120 characters). The test plants each of them. A new field is added to `PUBLIC_KEYS` on purpose.
+- `levels-lib.mjs` has no file or network access; only `levels.mjs` reads and writes.
+- Limits of GitHub for a build within 10 minutes (Q-086): see the body of the D1 PR and the card's «Не перевірено».
+
 ## 4. Inputs of state.mjs
 
 | Input | Read how | Used for |
@@ -78,6 +93,7 @@ Rule of thumb: logic goes into `state-lib.mjs` as a pure function with a test; `
 | `dashboard.json` blocks `exit-poc`, `defects`, `tech-debt` | `--dashboard` | PoC exit conditions, S1/S2 defects, tech debt |
 | previous `state.json` | `--prev` (from gh-pages) | `fcHistory` carry-over |
 | issue #180 (session ledger), tables «## Сесії» … «## PR» | `gh api` | sessions: hours, usd, lead share, notes → daily spend, up to the ledger's last day |
+| issue #180 comments, the latest «## Ходи ведучого» table (`wakes`) | `gh api` | only while no lead-day record has `coord`: the estimate of `spend.coord` |
 | `docs/metrics/token-report.jsonl` (`pr`, `lead-day`) | file | daily spend for the days after the ledger's last day: one session per UTC day |
 | issues labelled `bug` | `gh api` | fix category, quality (bugs per week) |
 | issues labelled `owner-answer`, plus the owner's own issues of 60 days whose body has `<!-- owner-key: ` (#1298: an issue opened on GitHub's mobile site loses its label) | `gh api` | `answers`: what the owner already sent, and its state |
@@ -104,7 +120,7 @@ Rule of thumb: logic goes into `state-lib.mjs` as a pure function with a test; `
 `schema: 1`. Only the keys in `STATE_KEYS` (state-lib) are published; `publicState` throws on any other top-level key and filters every day of `spend.split` to `DAY_KEYS`. Reason (#1290): `state.json` is served on gh-pages to anyone, and what it holds is copied into every built page, so it is easier to keep out of it what the page does not need than to review every field. (The repository itself is public too.) Nothing new is published unless someone adds it to the list on purpose. The ledger notes (`notes`) were dropped for this reason; `whyNotes` (≤170-character excerpts on spike days) stays because the page shows it.
 
 STATE_KEYS (29): `schema, asOf, sha, repo, focus, runway, questions, actions, pocTag, current, releases, relPrice, cost, risks, pace, cloud, spend, limit, recent, quality, dataq, decisions, answers, shots, fcHistory, stuck, waste, estimates, scope`.
-DAY_KEYS: `day, gap, gaps, total, dev, lead, proc, fix, leadEst, prs, sp, spF, priced, why, whyNotes, unrec, mixByCount` (two flags, 2026-12-13: a day after the last #180 record, and a day whose kinds are split by PR count).
+DAY_KEYS: `day, gap, gaps, total, dev, lead, proc, fix, leadEst, prs, sp, spF, priced, why, whyNotes, unrec, mixByCount, req, own` (two flags, 2026-12-13: a day after the last #180 record, and a day whose kinds are split by PR count; 2026-12-15: `req` is the «Вимоги» category, `own` the part of the day's total that came from sessions outside the lead, already inside the categories).
 
 ### 5.1 `asOf`, `sha`, `repo`
 Build time (ISO), short main SHA, `owner/name`. The page shows age and turns on the «data are stale» banner after 24 h (most likely the build failed; links to the workflow runs). Under it the «Чекає ручного кроку ведучого» bar (`#lag`) names the sources the build cannot refresh by itself: costs recorded more than 3 h before the build (`dataq.ledgerLagH`, `cost.recordedUntil`), and owner answers open for more than 2 h (`answers`; only issues by the owner, the first part of `repo`, and not posted by an app, as in `pocSent`). `repo` is used by the page only if it matches `^[\w.-]+\/[\w.-]+$`, else `minakovval/Willowsum`.
@@ -148,17 +164,19 @@ The page only shows what the last build wrote: how often the build runs is the w
 ### 5.6 Actual SP and categories
 - `linesByPr`: squash commits on main (first-parent numstat), skipping files `fileKind` calls `generated` (lockfiles, generated views, snapshots), handling renames.
 - `spOfLines(lines)` = the nearest value of [1, 2, 3, 5, 8, 13, 21, 34] to (lines/100)^0.72. The curve was fitted so a typical PR's actual SP lands near its estimate; it is a size proxy, not a measure of value. Used where a PR has no estimate and for estimate accuracy.
-- `categoryOf(pr)`: the body's «Вид роботи:» line decides first (required in every PR body since the owner decision 2026-12-07; read by `tools/pr-rules/lib/work-kind.mjs`): `дефект` → `fix`, `накладні` → `proc`, `робота` and `зміна обсягу` → `dev`. Older PRs without it: `fix` if it closes an issue labelled `bug` or the title matches `fix|hotfix|flaky|виправ|дефект|стабіліз|зламан`; `proc` if the title starts with `PRC-`/`CICD-`; else `dev`. `lead` is not a PR category: it is the lead's session cost (§5.7). `dataq.kindExplicit` counts the PRs with a valid line.
+- `categoryOf(pr)`: the body's «Вид роботи:» line decides first (required in every PR body since the owner decision 2026-12-07; read by `tools/pr-rules/lib/work-kind.mjs`): `дефект` → `fix`, `накладні` → `proc`, `робота` → `dev`, `зміна обсягу` → `req` («Вимоги», owner 2026-12-15). Older PRs without it: `fix` if it closes an issue labelled `bug` or the title matches `fix|hotfix|flaky|виправ|дефект|стабіліз|зламан`; `proc` if the title starts with `PRC-`/`CICD-`; else `dev`. `lead` is not a PR category: it is the lead's session cost (§5.7). `dataq.kindExplicit` counts the PRs with a valid line.
 - PR cost `costOf`: prices.json per million tokens (`input`, `cacheWrite`, `cacheRead`, `output`); the model is matched by substring.
 
 ### 5.7 `spend` — daily spend split
 - `parseSessions` (ledger #180): each session has hours, usd and notes. Lead share = crL / (crA + crL) from the cache-read columns, or 1 if the note says «лише ведучий».
 - `journalSessions` (journal, days after the ledger): the lead had stopped adding rows to #180 on 2026-12-06, so the panel showed 0 USD from 12-07. Each UTC day after the ledger's last day becomes one session: the `lead-day` record priced by `prices.json` plus each PR record's `days` share of that day, priced at the PR's own average price per token. The rest of the ledger's last day is not taken from the journal, to avoid counting it twice. Spending since the weekly reset counts only the part of a session after the reset.
 - `spreadDays`: a session's usd is spread evenly over its hours by UTC day. A session without usd marks its days as a gap (`gap`, `gaps`).
-- `splitDays`: lead = day.lead + unknown × avgLead (avgLead = usd-weighted mean of known lead shares; `leadEst` marks the estimated part). Agents = total − lead, split into dev/proc/fix by the cost of PRs merged that day; with no merges that day, by the category mix of PRs merged within ±3 days.
+- Categories (`CATS`): `dev` «Розробка», `req` «Вимоги», `proc` «Процеси», `fix` «Дефекти», `lead` «Ведучий» — the same five steps the token-report split uses ([README «Розподіл сесії за кроками»](../token-report/README.md)). Every session is split into them (owner, 2026-12-15: «але не лише ведучого, а всіх сессій»): a `lead-day` record and an `owner-session` record by their `split` (`splitShares`: the step names and the old owner categories `робота/дефект/накладні/зміна обсягу`, via `SPLIT_CAT`; no `split` → the record's `category`; neither → `lead` for a lead day, `req` for an owner session), and agent PR sessions by the PR's «Вид роботи». So «Ведучий» is only the lead's coordination. A lead day recorded before the split existed has none and stays all `lead`; `spend.stepFrom` is the first day after the ledger with a lead-day `split` (the page names it). The journal is read through `applyCorrections` (`tools/token-report/records.mjs`), so a correction line replaces its record.
+- `splitDays`: the fixed part of each session (`fixed`, from a `split`) goes to its categories directly. Of the rest, lead = day.lead + unknown × avgLead (avgLead = usd-weighted mean of known lead shares; `leadEst` marks the estimated part); agents = total − lead − fixed, split into dev/req/proc/fix by the cost of PRs merged that day; with no merges that day, by the category mix of PRs merged within ±3 days.
 - Per day also: `prs`, `sp` (estimated), `spF` (actual), `priced` (= not a gap and day < `recordedUntil`, i.e. the ledger covers it).
 - `explainSpikes`: a spike is a day > 1.6× the median of the 7 previous days with data and ≥ $150 above it; a drop is < 0.45× the median and ≥ $150 below. Needs ≥3 previous days; today is skipped (incomplete). Each gets `why` (text built from categories, PRs and sessions) and `whyNotes` (session notes, each ≤170 chars). A gap day gets why «Сума не записана…». A $0 day under a median of ≥ $150 gets why «$0 проти звичних ≈ $N…: сесій цього дня в #180 немає — агенти не працювали…» (plus how many PRs merged that day from sessions recorded on other days) and no share shift, instead of «на 100% менше». Why the $150 floor: on cheap days ratios alone flag noise.
-- «Інші сесії» (`other`; owner, 2026-12-12: «це треба відображати на борді серед усіх інших витрат»): sessions outside the lead — the owner's cloud and local sessions and the separate sessions the lead creates — from `owner-session` records of `docs/metrics/token-report.jsonl` (`token-report owner-day` / `owner-import`, [decision 2026-12-11](../../docs/decisions/log/2026-12-11-owner-sessions-accounting.md)). `otherSessions` makes one session per record on its UTC day (`other: true`; the sum is the record's `usd`, else its `tokens` priced by `prices.json` as `tools/daily-summary` does, else none); they add to the #180 ledger, which holds only the lead with its agents, are not split into the lead and PR categories, count in the capacity and the limit, but not in `recordedUntil` (the ledger's lag). `dataq.other7` / `otherUsd7` count them over 7 days; with none, the data check warns that the sums leave them out.
+- Sessions outside the lead (formerly the category «Інші сесії», `other`; owner, 2026-12-12: «це треба відображати на борді серед усіх інших витрат»): sessions outside the lead — the owner's cloud and local sessions and the separate sessions the lead creates — from `owner-session` records of `docs/metrics/token-report.jsonl` (`token-report owner-day` / `owner-import`, [decision 2026-12-11](../../docs/decisions/log/2026-12-11-owner-sessions-accounting.md)). `otherSessions` makes one session per record on its UTC day (`other: true`; the sum is the record's `usd`, else its `tokens` priced by `prices.json` as `tools/daily-summary` does, else none); they add to the #180 ledger, which holds only the lead with its agents; since 2026-12-15 they have no category of their own: each goes to the categories of its `split` (above), and the day's `own` / `spend.cats.own` says how much of the total they are. They count in the capacity and the limit, but not in `recordedUntil` (the ledger's lag). `dataq.other7` / `otherUsd7` count them over 7 days; with none, the data check warns that the sums leave them out.
+- `coord` — what the lead's coordination went to (owner, 2026-12-16: «хочу розуміти алокацію витрат ведучого, на що саме прийшли ці ресурси»): `{ src, from, to, days, usd, kind: { dev, req, proc, fix, misc, none }, cause: { agent, workflow, background, github, merge, owner, platform }, top: [{ pr, cat, usd }] }`, or null. `leadCoord`: each lead-day record after the ledger with a `coord` field ([token-report README «`coord` запису `lead-day`»](../token-report/README.md)) shares out its day's «Ведучий» dollars (`split` day `lead`) by `coord.pr` (‰ by the PR of each lead turn) and `coord.cause` (‰ by what woke him); a PR's kind is its category (merged: `cat`; open or closed unmerged: `categoryOf`), `misc` for a number that is no PR of the repo (an issue), `none` for «—» (no PR); `top` — the five dearest PRs. While no such record exists, `src: 'estimate'`: `parseWakes` reads the latest «## Ходи ведучого, <from> – <to>» table in the #180 comments (`wakes`), a row weighs turns × average context, a cause count × the row's context, over the «Ведучий» dollars of those days. The page shows it as the fold «На що пішли витрати ведучого» under the category tiles, marked «оцінка» for an estimate; a state without `coord` hides it.
 - Weeks are aligned to the limit reset (from snapshots). Each week has `perSp` = spend on priced days / priced SP, and `partial`.
 - The page shows: category tiles, mix bar, a chart by week or by day (tabs `gtabs`), in USD or % of the week (`stabs`), drill-down from a week into its days (`scrumbs`), the `why` list, SP per week, price per SP per week.
 

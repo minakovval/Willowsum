@@ -39,7 +39,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-07@PoC FR 7, FR 16, FR 19, AC2 (wave 2 row 26, the rest of part b2): `GET /v1/recurring/calendar` through the real
+ * BUD-07@poc FR 7, FR 16, FR 19, AC2 (wave 2 row 26, the rest of part b2): `GET /v1/recurring/calendar` through the real
  * API on a real PostgreSQL — the charges of a range of 1–366 days, the monthly payments of «Кредит» accounts with their
  * interest (modules accounts, liabilities, transactions, ledger), the month's and the year's totals at today's NBU rate,
  * the budget card's header, another space and a scoped member. Every name and amount is synthetic; the clock is fixed
@@ -337,8 +337,8 @@ async function household(space: Space) {
   return { acc, rent, paid };
 }
 
-describe("BUD-07@PoC FR 7: the calendar and the list of «Регулярні платежі»", () => {
-  it("BUD-07@PoC FR 7: 30 days from today by default, by date, with the amount and the account of each charge", async () => {
+describe("BUD-07@poc FR 7: the calendar and the list of «Регулярні платежі»", () => {
+  it("BUD-07@poc FR 7: 30 days from today by default, by date, with the amount and the account of each charge", async () => {
     const space = await newSpace();
     const { acc } = await household(space);
     const c = await calendar(space);
@@ -355,7 +355,7 @@ describe("BUD-07@PoC FR 7: the calendar and the list of «Регулярні п�
     void acc;
   });
 
-  it("BUD-07@PoC FR 7: the horizon goes up to 366 days; 0, 367, not a number, or a start outside the 430 days of history is refused", async () => {
+  it("BUD-07@poc FR 7: the horizon goes up to 366 days; 0, 367, not a number, or a start outside the 430 days of history is refused", async () => {
     const space = await newSpace();
     await household(space);
     const year = await calendar(space, "?days=366");
@@ -379,7 +379,7 @@ describe("BUD-07@PoC FR 7: the calendar and the list of «Регулярні п�
     expect((await calendar(space, "?from=2025-09-15&days=1")).items).toEqual([]);
   });
 
-  it("BUD-07@PoC FR 7: the month's total, «Підписки», the incomes and «За рік» count the active payments", async () => {
+  it("BUD-07@poc FR 7: the month's total, «Підписки», the incomes and «За рік» count the active payments", async () => {
     const space = await newSpace();
     await household(space);
     const c = await calendar(space);
@@ -398,7 +398,7 @@ describe("BUD-07@PoC FR 7: the calendar and the list of «Регулярні п�
     });
   });
 
-  it("BUD-07@PoC FR 7, FR 10: a payment «Можливо, скасований» stays in the calendar, not counted, and is in no total", async () => {
+  it("BUD-07@poc FR 7, FR 10: a payment «Можливо, скасований» stays in the calendar, not counted, and is in no total", async () => {
     const space = await newSpace();
     await payment(
       space,
@@ -414,7 +414,7 @@ describe("BUD-07@PoC FR 7: the calendar and the list of «Регулярні п�
     expect(c.period).toMatchObject({ charges: 0, remaining: eur("0") });
   });
 
-  it("BUD-07@PoC FR 7: a payment in another currency at today's rate; without today's, at the latest one «приблизно»; without any — no figure", async () => {
+  it("BUD-07@poc FR 7: a payment in another currency at today's rate; without today's, at the latest one «приблизно»; without any — no figure", async () => {
     const space = await newSpace();
     await payment(space, {
       name: "Синтетичний хостинг",
@@ -440,8 +440,8 @@ describe("BUD-07@PoC FR 7: the calendar and the list of «Регулярні п�
   });
 });
 
-describe("BUD-07@PoC AC2: the screen's charges and their statuses", () => {
-  it("BUD-07@PoC AC2: the month's unpaid charges are «очікується» and counted («Можна витратити»); the paid one is «сплачено» with its transaction", async () => {
+describe("BUD-07@poc AC2: the screen's charges and their statuses", () => {
+  it("BUD-07@poc AC2: the month's unpaid charges are «очікується» and counted («Можна витратити»); the paid one is «сплачено» with its transaction", async () => {
     const space = await newSpace();
     const { rent, paid } = await household(space);
     const c = await calendar(space, "?from=2026-11-01");
@@ -461,8 +461,8 @@ describe("BUD-07@PoC AC2: the screen's charges and their statuses", () => {
   });
 });
 
-describe("BUD-07@PoC FR 16: the monthly payments of «Кредит» accounts", () => {
-  it("BUD-07@PoC FR 16: once a month on the day of the latest payment to the account, paid by the month's first payment, never a regular payment; the interest is the debt before it × rate ÷ 12", async () => {
+describe("BUD-07@poc FR 16: the monthly payments of «Кредит» accounts", () => {
+  it("BUD-07@poc FR 16: once a month on the day of the latest payment to the account, paid by the month's first payment, never a regular payment; the interest is the debt before it × rate ÷ 12", async () => {
     const space = await newSpace();
     const credit = await loan(space);
     const october = await transaction(space, credit, "250.00", "2026-10-14");
@@ -510,7 +510,7 @@ describe("BUD-07@PoC FR 16: the monthly payments of «Кредит» accounts", 
     ]);
   });
 
-  it("BUD-07@PoC FR 16: a day the month lacks is its last day; a loan without any payment — the 1st", async () => {
+  it("BUD-07@poc FR 16: a day the month lacks is its last day; a loan without any payment — the 1st", async () => {
     const space = await newSpace();
     const end = await loan(space, "Синтетичний кредит · кінець місяця");
     await transaction(space, end, "250.00", "2026-10-31");
@@ -528,8 +528,8 @@ describe("BUD-07@PoC FR 16: the monthly payments of «Кредит» accounts", 
   });
 });
 
-describe("BUD-07@PoC FR 16: no payment before the account was opened", () => {
-  it("BUD-07@PoC FR 16: the months before the «Кредит» account's opening have no payment, so none is «Прострочено»", async () => {
+describe("BUD-07@poc FR 16: no payment before the account was opened", () => {
+  it("BUD-07@poc FR 16: the months before the «Кредит» account's opening have no payment, so none is «Прострочено»", async () => {
     const space = await newSpace();
     await loan(space);
     const c = await calendar(space, "?from=2025-10-01&days=123");
@@ -537,8 +537,8 @@ describe("BUD-07@PoC FR 16: no payment before the account was opened", () => {
   });
 });
 
-describe("BUD-07@PoC FR 19: the budget card «Регулярні платежі» — «сплачено N з M · K прострочено · лишилось X €»", () => {
-  it("BUD-07@PoC FR 19: the current month's expense charges with the loan's payment: paid, overdue and what is left", async () => {
+describe("BUD-07@poc FR 19: the budget card «Регулярні платежі» — «сплачено N з M · K прострочено · лишилось X €»", () => {
+  it("BUD-07@poc FR 19: the current month's expense charges with the loan's payment: paid, overdue and what is left", async () => {
     const space = await newSpace();
     await household(space);
     await loan(space);
@@ -555,8 +555,8 @@ describe("BUD-07@PoC FR 19: the budget card «Регулярні платежі�
   });
 });
 
-describe("BUD-07@PoC AC9: another space and a scoped member", () => {
-  it("BUD-07@PoC AC9: another space's calendar shows none of this space's charges, loans, counts or sums; a scoped member — not found", async () => {
+describe("BUD-07@poc AC9: another space and a scoped member", () => {
+  it("BUD-07@poc AC9: another space's calendar shows none of this space's charges, loans, counts or sums; a scoped member — not found", async () => {
     const space = await newSpace();
     await household(space);
     await loan(space, "Синтетичний чужий кредит");

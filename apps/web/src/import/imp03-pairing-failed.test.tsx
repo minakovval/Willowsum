@@ -9,7 +9,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { ResultStep } from "./ResultStep.tsx";
 
 /**
- * IMP-03@PoC FR 16, AC12 — the step «Результат» (S-174) after the pairing of the apply failed: the result says so with
+ * IMP-03@poc FR 16, AC12 — the step «Результат» (S-174) after the pairing of the apply failed: the result says so with
  * the apply kept (its counts), and «Шукати пари знову» sends `POST …/pairing` for the batch, then reads the result again.
  * The routes are the API's (test/imp03-pairing-failure.it.test.ts); synthetic batch only.
  */
@@ -71,8 +71,8 @@ beforeEach(() => {
   resetNavigationSession();
 });
 
-describe("IMP-03@PoC AC12: the result after a failed pairing", () => {
-  it("IMP-03@PoC AC12: the result opened after the pairing failed shows the apply kept (its counts) and says the pair search failed, with «Шукати пари знову»; nothing is sent until it is pressed", async () => {
+describe("IMP-03@poc AC12: the result after a failed pairing", () => {
+  it("IMP-03@poc AC12: the result opened after the pairing failed shows the apply kept (its counts) and says the pair search failed, with «Шукати пари знову»; nothing is sent until it is pressed", async () => {
     const { client, calls } = api();
     renderAt(at, client);
     const banner = (await screen.findByText(/Пошук пар переказів після імпорту не вдався/)).closest(
@@ -85,7 +85,7 @@ describe("IMP-03@PoC AC12: the result after a failed pairing", () => {
     expect(posts(calls)).toEqual([]);
   });
 
-  it("IMP-03@PoC AC12: «Шукати пари знову» sends POST …/pairing once, reads the result again — the notice is gone and the pairs found are shown", async () => {
+  it("IMP-03@poc AC12: «Шукати пари знову» sends POST …/pairing once, reads the result again — the notice is gone and the pairs found are shown", async () => {
     const { client, calls } = api();
     renderAt(at, client);
     fireEvent.click(await screen.findByRole("button", { name: "Шукати пари знову" }));
@@ -96,7 +96,7 @@ describe("IMP-03@PoC AC12: the result after a failed pairing", () => {
     expect(calls.filter((c) => c.method === "GET" && c.path.endsWith("/result"))).toHaveLength(2);
   });
 
-  it("IMP-03@PoC AC12: a search that fails again keeps the notice and says so; a refused request shows the code for support; a lost connection says so", async () => {
+  it("IMP-03@poc AC12: a search that fails again keeps the notice and says so; a refused request shows the code for support; a lost connection says so", async () => {
     const { client } = api({
       [`POST /v1/import/batches/${BATCH}/pairing`]: () => ({ status: 200, body: { pairingFailed: true } }),
     });
@@ -134,7 +134,7 @@ describe("IMP-03@PoC AC12: the result after a failed pairing", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Перевірте з'єднання.");
   });
 
-  it("IMP-03@PoC FR 16: a pairing that did not fail shows no notice and no «Шукати пари знову»", async () => {
+  it("IMP-03@poc FR 16: a pairing that did not fail shows no notice and no «Шукати пари знову»", async () => {
     const { client } = api({
       [`GET /v1/import/batches/${BATCH}/result`]: () => ({ status: 200, body: result(false, 1) }),
     });
@@ -143,7 +143,7 @@ describe("IMP-03@PoC AC12: the result after a failed pairing", () => {
     expect(screen.queryByRole("button", { name: "Шукати пари знову" })).toBeNull();
   });
 
-  it("IMP-03@PoC AC12: the notice and its action read in English too", async () => {
+  it("IMP-03@poc AC12: the notice and its action read in English too", async () => {
     const { client } = api();
     render(
       <I18nProvider initialLocale="en">

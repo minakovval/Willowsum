@@ -90,10 +90,10 @@ export const IMPORT_WIZARD_PATH = "/import";
  * `/import` (nothing uploaded yet), `/import/<batch>` («Рахунок і файли», wave 2 row 136), `/import/<batch>/review`
  * («Перевірка розпізнавання», row 137) and `/import/<batch>/result` («Результат», row 138).
  */
-export type ImportStep = "files" | "accounts" | "review" | "result" | "rules";
+export type ImportStep = "files" | "accounts" | "categories" | "review" | "result" | "rules";
 const UUID = "[0-9a-fA-F-]{36}";
 const IMPORT_STEP_PATH = new RegExp(
-  `^/import/(${UUID})(?:/(accounts|review|result)|/rules/(${UUID})(?:/(${UUID}))?)?$`,
+  `^/import/(${UUID})(?:/(accounts|categories|review|result)|/rules/(${UUID})(?:/(${UUID}))?)?$`,
 );
 /**
  * IMP-09@PoC FR 1 (S-172): «Виправити правила» of the step «Перевірка розпізнавання» opens `/import/<batch>/rules/<file>`;
@@ -117,6 +117,20 @@ export function importAccountOf(hash: string): string | null {
   const at = hash.indexOf("?");
   if (at < 0) return null;
   const id = new URLSearchParams(hash.slice(at + 1)).get("account");
+  return id !== null && UUID_ONLY.test(id) ? id : null;
+}
+
+/**
+ * BUD-21@main-flows FR 8, FR 11: «Навчити з історії» on «Готово» opens the page of rules with the import it came from
+ * (`?from=<batch>` of the hash; the route ignores the query), so the acceptance returns there. Without it — the tab «Правила».
+ */
+export const suggestionsPath = (fromBatchId?: string): string =>
+  `${TRANSACTIONS.path}/rules/suggestions${fromBatchId ? `?${new URLSearchParams({ from: fromBatchId }).toString()}` : ""}`;
+/** The import the page of rules was opened from (`?from=<batch>` of the hash), or `null`. */
+export function suggestionsOriginOf(hash: string): string | null {
+  const at = hash.indexOf("?");
+  if (at < 0) return null;
+  const id = new URLSearchParams(hash.slice(at + 1)).get("from");
   return id !== null && UUID_ONLY.test(id) ? id : null;
 }
 

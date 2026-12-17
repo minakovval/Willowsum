@@ -6,7 +6,7 @@ import { createLedger } from "../src/modules/ledger/index.ts";
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * VAL-04@PoC AC1 on a real PostgreSQL: with the space's reporting currency EUR, a transaction of 1 000 000 UAH on a
+ * VAL-04@poc AC1 on a real PostgreSQL: with the space's reporting currency EUR, a transaction of 1 000 000 UAH on a
  * UAH account is stored in UAH, unconverted, and showing it in EUR changes nothing that is stored. The ledger stands
  * in for the transactions module (still a skeleton): it is where every amount is kept (ARC-11). Synthetic amounts.
  */
@@ -27,8 +27,8 @@ const storedPostings = async (householdId: string) =>
     )
   ).rows;
 
-describe("VAL-04@PoC AC1: amounts are stored in their original currency", () => {
-  it("VAL-04@PoC AC1: a 1 000 000 UAH transaction on a UAH account is stored in UAH without conversion (reporting currency EUR)", async () => {
+describe("VAL-04@poc AC1: amounts are stored in their original currency", () => {
+  it("VAL-04@poc AC1: a 1 000 000 UAH transaction on a UAH account is stored in UAH without conversion (reporting currency EUR)", async () => {
     expect(REPORTING_CURRENCY).toBe("EUR");
     const ledger = createLedger(db.databases.for("ledger"));
     const householdId = randomUUID();

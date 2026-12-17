@@ -15,7 +15,7 @@ import {
 } from "./index.ts";
 
 /**
- * ARC-06@PoC FR 2 (wave 2 row 41 part 3; #618, its second item): the opener of one sealed field, for the isolated parse worker,
+ * ARC-06@poc FR 2 (wave 2 row 41 part 3; #618, its second item): the opener of one sealed field, for the isolated parse worker,
  * so a sealed value is opened there and never in the API thread. It opens only its own space's and field's values;
  * a wrong, wiped or moved key fails closed. Values are synthetic.
  */
@@ -54,8 +54,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("ARC-06@PoC FR 2: a field opener lets the isolated worker open its space's sealed field", () => {
-  it("ARC-06@PoC FR 2: the opener opens the value sealed for its space and field; it is plain data with its own key", async () => {
+describe("ARC-06@poc FR 2: a field opener lets the isolated worker open its space's sealed field", () => {
+  it("ARC-06@poc FR 2: the opener opens the value sealed for its space and field; it is plain data with its own key", async () => {
     const space = await newSpace();
     const sealed = await keys.seal(space, FIELD, VALUE);
     const opener = await keys.fieldOpener(space, FIELD);
@@ -69,7 +69,7 @@ describe("ARC-06@PoC FR 2: a field opener lets the isolated worker open its spac
     expect(await keys.open(space, FIELD, sealed)).toBe(VALUE);
   });
 
-  it("ARC-06@PoC FR 2: another space's value, another field's value or a changed value is SEALED_VALUE_INVALID", async () => {
+  it("ARC-06@poc FR 2: another space's value, another field's value or a changed value is SEALED_VALUE_INVALID", async () => {
     const mine = await newSpace();
     const other = await newSpace();
     const opener = await keys.fieldOpener(mine, FIELD);
@@ -86,7 +86,7 @@ describe("ARC-06@PoC FR 2: a field opener lets the isolated worker open its spac
     expect(openWithFieldOpener(opener, sealed)).toBe(VALUE);
   });
 
-  it("ARC-06@PoC FR 2: a wrong, wiped, moved or malformed key fails closed", async () => {
+  it("ARC-06@poc FR 2: a wrong, wiped, moved or malformed key fails closed", async () => {
     const space = await newSpace();
     const sealed = await keys.seal(space, FIELD, VALUE);
     const wrong = await keys.fieldOpener(await newSpace(), FIELD);
@@ -108,7 +108,7 @@ describe("ARC-06@PoC FR 2: a field opener lets the isolated worker open its spac
       );
   });
 
-  it("ARC-06@PoC FR 5: a destroyed key gives no opener", async () => {
+  it("ARC-06@poc FR 5: a destroyed key gives no opener", async () => {
     const space = await newSpace();
     await keys.destroy(space);
     await expect(keys.fieldOpener(space, FIELD)).rejects.toMatchObject({ code: "SPACE_KEY_DESTROYED" });

@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
 /**
- * BUD-11@PoC AC4 in a real browser at 1280 × 720 px: a manual expense with a long account name and a long category
+ * BUD-11@poc AC4 in a real browser at 1280 × 720 px: a manual expense with a long account name and a long category
  * saved through «Нова транзакція» while one of the same date, amount and category exists — the save goes through and
  * the dialog then says «Схожа витрата вже є» with «Відкрити транзакцію» and «Готово». Synthetic data, answered in the
  * browser; the screenshot goes to `WS_SHOT`.
@@ -55,7 +55,7 @@ async function answerApi(page: Page, posted: string[]) {
     const name = url.pathname.split("/")[2] ?? "";
     let body: unknown = {};
     let status = 200;
-    // ARC-03@PoC FR 7: the date fields wait for the space's time zone (synthetic space).
+    // ARC-03@poc FR 7: the date fields wait for the space's time zone (synthetic space).
     if (url.pathname === "/v1/space")
       body = { name: "Дім", dataRegion: "eu", reportingCurrency: "EUR", timeZone: "Europe/Kyiv" };
     else if (url.pathname === "/v1/accounts")
@@ -139,7 +139,7 @@ async function answerApi(page: Page, posted: string[]) {
   });
 }
 
-test("BUD-11@PoC AC4: another 25 € in the same category today is saved, then «Схожа витрата вже є» — at 1280 × 720 with long names", async ({
+test("BUD-11@poc AC4: another 25 € in the same category today is saved, then «Схожа витрата вже є» — at 1280 × 720 with long names", async ({
   page,
 }) => {
   const posted: string[] = [];

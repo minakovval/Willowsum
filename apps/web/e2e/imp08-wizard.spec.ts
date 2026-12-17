@@ -5,10 +5,10 @@ import { answerQuestions, passAccounts, questionsLoaded } from "./acc-poc-suppor
 import { csv } from "../../api/src/modules/file-storage/synthetic-files.ts";
 
 /**
- * IMP-08@PoC AC11 in a real browser: a person uploads a statement, reads the recognition and applies it, and the
+ * IMP-08@poc AC11 in a real browser: a person uploads a statement, reads the recognition and applies it, and the
  * transactions of the file are in the account. The real API, worker role and PostgreSQL; the file is synthetic.
  */
-test("IMP-08@PoC AC11: a file is uploaded, its recognition reviewed and applied — its transactions are in the account (FLW-10@PoC FR 1, FR 3, FR 4)", async ({
+test("IMP-08@poc AC11: a file is uploaded, its recognition reviewed and applied — its transactions are in the account (FLW-10@poc FR 1, FR 3, FR 4)", async ({
   browser,
 }) => {
   test.setTimeout(90_000);
@@ -60,10 +60,10 @@ test("IMP-08@PoC AC11: a file is uploaded, its recognition reviewed and applied 
 });
 
 /**
- * IMP-08@PoC AC10 in a real browser: a statement row the bank marked «Невдала» creates no transaction and the result
+ * IMP-08@poc AC10 in a real browser: a statement row the bank marked «Невдала» creates no transaction and the result
  * counts it apart, not in «Створено»; the row with «В обробці» is applied. The real API and PostgreSQL; synthetic file.
  */
-test("IMP-08@PoC AC10: a row the bank marked «Невдала» creates no transaction and is counted apart in the result", async ({
+test("IMP-08@poc AC10: a row the bank marked «Невдала» creates no transaction and is counted apart in the result", async ({
   browser,
 }) => {
   test.setTimeout(90_000);
@@ -132,7 +132,7 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
   expect(drawn, "the focus is visible").toBe(true);
 }
 
-test("IMP-08@PoC AC9: upload, review and apply are done with the keyboard alone, the focus always visible", async ({
+test("IMP-08@poc AC9: upload, review and apply are done with the keyboard alone, the focus always visible", async ({
   browser,
 }) => {
   test.setTimeout(90_000);
@@ -186,7 +186,7 @@ test("IMP-08@PoC AC9: upload, review and apply are done with the keyboard alone,
   }
 });
 
-test("IMP-08@PoC FR 4, AC2, AC15 (the pane in a real browser): at 1280 px the original takes all but the right panel of 400 px, at 100 % on «1 / N», and the open row is marked in it", async ({
+test("IMP-08@poc FR 4, AC2, AC15 (the pane in a real browser): at 1280 px the original takes all but the right panel of 400 px, at 100 % on «1 / N», and the open row is marked in it", async ({
   browser,
 }) => {
   test.setTimeout(90_000);

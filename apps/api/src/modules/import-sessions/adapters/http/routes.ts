@@ -34,6 +34,7 @@ import {
   FILE_CATEGORIES_MODES,
   FILE_CATEGORY_ACTIONS,
   ApplyNotReady,
+  ADDED_WALLETS_MAX,
   CREATED_ACCOUNTS_MAX,
   ApplyRowsRefused,
   ApplyTooLarge,
@@ -85,6 +86,7 @@ import {
   rollbackUntil,
   cleanupPortsFor,
   previewCleanup,
+  ADD_CURRENCIES_MAX,
   type FileParse,
   type FileReview,
   type ParseRequest,
@@ -638,6 +640,14 @@ const decisionSchema = z.discriminatedUnion("kind", [
       )
       .max(10)
       .optional(),
+    /**
+     * IMP-02@main-flows FR 3, AC3 (G14 part 2): with «existing», the currencies of the file the apply adds to the account
+     * as wallets («+ додати ще валюту»); at most 20 codes; the server refuses a code the file does not have.
+     */
+    addCurrencies: z
+      .array(z.string().regex(/^[A-Z]{3,10}$/))
+      .max(ADD_CURRENCIES_MAX)
+      .optional(),
   }),
   /** IMP-15 FR 7: «Підтвердити рахунки» of a file in the wide format. */
   z.strictObject({ kind: z.literal("file-accounts-confirm"), fileId }),
@@ -686,8 +696,12 @@ function presentDecided(d: Decided): z.input<typeof decidedSchema> {
           value: decision.value,
           applyToFile: decision.applyToFile,
         }
-      : decision.kind === "file-account" && decision.balances
-        ? { ...decision, balances: decision.balances.map((b) => ({ ...b })) }
+      : decision.kind === "file-account" && (decision.balances || decision.addCurrencies)
+        ? ({
+            ...decision,
+            ...(decision.balances ? { balances: decision.balances.map((b) => ({ ...b })) } : {}),
+            ...(decision.addCurrencies ? { addCurrencies: [...decision.addCurrencies] } : {}),
+          } as z.input<typeof decidedSchema>["decision"])
         : (decision as z.input<typeof decidedSchema>["decision"]);
   return { decision: sent, decidedAt: d.decidedAt.toISOString() };
 }
@@ -732,15 +746,18 @@ export const decideImportBatchRoute = defineRoute({
       if (account?.status !== "active") throw refusal(new DecisionRefused("UNKNOWN_ACCOUNT", i));
     }
     // IMP-08@main-flows FR 8: «Створити рахунок» also needs the space's `accounts.manual` (403 / 402), and so does a
-    // balance for today (FIN-01 FR 2: POST /v1/accounts/{id}/opening-balance is behind the same flag and feature).
+    // balance for today (FIN-01 FR 2: POST /v1/accounts/{id}/opening-balance is behind the same flag and feature), and so
+    // does «+ додати ще валюту» (IMP-02@main-flows FR 3: the same action as POST /v1/accounts/{id}/wallets).
     if (
       body.decisions.some(
-        (d) => d.kind === "file-account" && (d.action === "create" || (d.balances?.length ?? 0) > 0),
+        (d) =>
+          d.kind === "file-account" &&
+          (d.action === "create" || (d.balances?.length ?? 0) > 0 || (d.addCurrencies?.length ?? 0) > 0),
       )
     ) {
       const gate = importSessionsServices(ctx).accountCreation;
       if (!gate) throw new ApiProblem("INTERNAL");
-      await gate.require(householdId);
+      await gate.require(householdId, ctx.principal);
     }
     // IMP-08@main-flows FR 9: «Створити категорію» needs the space's `categories.tree` (403 / 402), and its group must be a
     // group of this space (another space's, an unknown and a service group are one answer) — before anything is stored.
@@ -1053,12 +1070,15 @@ export const importBatchReadinessRoute = defineRoute({
   },
 });
 
-const accountRowSchema = z.object({
+/** Exported for the tests that check the step's rows against the route (IMP-02@main-flows FR 3). */
+export const accountRowSchema = z.object({
   parts: z.array(z.object({ fileId: z.uuid(), key: z.string().nullable() })),
   name: z.string().nullable(),
   /** «колонка» for an account column and for the columns of the wide format (AC7); «виписка» — a file's own account. */
   source: z.enum(["column", "sheet", "block", "statement"]),
   currency: z.string().nullable(),
+  /** IMP-02@main-flows FR 1, FR 3 (G14): every currency the account's rows print, sorted; [] — not known. */
+  currencies: z.array(z.string()).max(ADD_CURRENCIES_MAX),
   period: z.object({ from: z.string(), to: z.string() }).nullable(),
   rowCount: z.number().int().nullable(),
   decision: z.enum(FILE_ACCOUNT_ACTIONS).meta({ "x-extensible-enum": true }).nullable(),
@@ -1067,6 +1087,8 @@ const accountRowSchema = z.object({
   awaitsConfirmation: z.boolean(),
   /** IMP-08@main-flows FR 8: the balance for today the person gave («create» / «existing»), by currency; empty — none. */
   balances: z.array(z.object({ currency: z.string(), amount: z.string() })),
+  /** IMP-02@main-flows FR 3, AC3 (G14 part 2): with «Це мій наявний», the currencies chosen to be added to the account; empty — none. */
+  addCurrencies: z.array(z.string()).max(ADD_CURRENCIES_MAX),
   /**
    * IMP-08@main-flows FR 8: the balance the file itself prints at the end of its statement, offered as the balance for
    * today (with where it comes from and its date); null — the file prints none, or the account is one of several.
@@ -1136,7 +1158,9 @@ export const listImportAccountsRoute = defineRoute({
       accounts: r.map((a) => ({
         ...a,
         parts: a.parts.map((p) => ({ ...p })),
+        currencies: [...a.currencies],
         balances: a.balances.map((b) => ({ ...b })),
+        addCurrencies: [...a.addCurrencies],
         mergedFrom: [...a.mergedFrom],
         reissuedOf: [...a.reissuedOf],
       })),
@@ -1643,7 +1667,9 @@ export const applyImportBatchRoute = defineRoute({
           accounts: all.some(
             (d) =>
               d.decision.kind === "file-account" &&
-              (d.decision.action === "create" || (d.decision.balances?.length ?? 0) > 0),
+              (d.decision.action === "create" ||
+                (d.decision.balances?.length ?? 0) > 0 ||
+                (d.decision.addCurrencies?.length ?? 0) > 0),
           ),
           // IMP-08@main-flows FR 9: the same at the apply for «Створити категорію».
           categories: all.some((d) => d.decision.kind === "file-category" && d.decision.action === "create"),
@@ -1653,7 +1679,7 @@ export const applyImportBatchRoute = defineRoute({
     if (stored.accounts) {
       const gate = importSessionsServices(ctx).accountCreation;
       if (!gate) throw new ApiProblem("INTERNAL");
-      await gate.require(householdId);
+      await gate.require(householdId, ctx.principal);
     }
     if (stored.categories) {
       const gate = importSessionsServices(ctx).categoryCreation;
@@ -1681,6 +1707,13 @@ export const applyImportBatchRoute = defineRoute({
                         apply.cleanup!.accounts.openingBalanceOf(householdId, accountId, currency),
                     }
                   : {}),
+              }
+            : {}),
+          // IMP-16@main-flows FR 3 (#1782): the wallets the rows add are recorded before they are made.
+          ...(apply.cleanup
+            ? {
+                walletCurrencies: (accountId: string) =>
+                  apply.cleanup!.accounts.walletCurrencies(householdId, accountId),
               }
             : {}),
           ...(apply.categories
@@ -2007,8 +2040,14 @@ const stayEntrySchema = z.object({
   /** `changed` — only transactions «змінені вручну» (kept by the flag) hold it; `elsewhere` — transactions not from this import. */
   reasons: z.array(z.enum(["changed", "elsewhere", "rule", "recurring", "budget", "merged", "system"])),
 });
+const walletRefSchema = z.object({ accountId: z.uuid(), currency: z.string() });
 const cleanupPlanSchema = z.object({
   accounts: z.object({ remove: z.array(z.uuid()), keep: z.array(stayEntrySchema) }),
+  /** IMP-16@main-flows FR 3 (#1782): currencies (wallets) the import added to existing accounts. */
+  wallets: z.object({
+    remove: z.array(walletRefSchema),
+    keep: z.array(walletRefSchema.extend({ reasons: stayEntrySchema.shape.reasons })),
+  }),
   categories: z.object({ remove: z.array(z.uuid()), keep: z.array(stayEntrySchema) }),
   groups: z.object({ remove: z.array(z.uuid()), keep: z.array(z.uuid()) }),
 });
@@ -2025,15 +2064,24 @@ async function removalPreview(
     const tx = applyTx(q);
     return {
       accounts: await tx.createdAccounts(batchId, CREATED_ACCOUNTS_MAX),
+      wallets: await tx.addedWallets(batchId, ADDED_WALLETS_MAX),
+      restoring: [...new Set((await tx.skippedOf(batchId)).map((r) => r.accountId.toLowerCase()))],
       categories: await tx.createdCategories(batchId, CREATED_CATEGORIES_MAX),
     };
   });
+  // Only a wallet that is there now can go: a recorded one the write never made names nothing.
+  const have = new Map<string, readonly string[]>();
+  for (const id of new Set(data.wallets.map((w) => w.accountId)))
+    have.set(id, (await apply.cleanup!.accounts.walletCurrencies(householdId, id)) ?? []);
+  const wallets = data.wallets.filter((w) => have.get(w.accountId)?.includes(w.currency));
   return previewCleanup(
     {
       accountsHolding: (ids, ignoring) => apply.transactions.accountsHolding(householdId, ids, ignoring),
+      walletsHolding: (items, ignoring) => apply.transactions.walletsHolding(householdId, items, ignoring),
+      walletsKeptByAccounts: (items) => apply.cleanup!.accounts.walletsKept(householdId, items),
       planCategories: (items, ignoring) => apply.cleanup!.categories.plan(householdId, items, ignoring),
     },
-    data,
+    { ...data, wallets },
     rolling,
   );
 }

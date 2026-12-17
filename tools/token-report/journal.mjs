@@ -2,7 +2,7 @@
 // PRC-02, А2 (owner, 2026-12-03, «давай трекати все»): the daily blind forecast journal and the daily weekly-limit
 // snapshot (docs/metrics/*.jsonl) and the token-report records — schema checks and the append-only rule.
 // README.md, «Журнали docs/metrics». Pure functions; `journal-check` in lib.mjs reads the files.
-import { correctionErrors, FAMILIES, parseRecords, recordKey, UNKNOWN_MODEL } from "./records.mjs";
+import { correctionErrors, FAMILIES, parseRecords, recordKey, UNKNOWN_MODEL, validCoord } from "./records.mjs";
 
 export const JOURNALS = {
   forecast: "docs/metrics/forecast-journal.jsonl",
@@ -87,7 +87,7 @@ function lines(text, path, errs) {
 }
 
 /** Errors of a whole journal: every line valid, one line per date, dates ascending. `kind`: forecast | limits. */
-export function journalErrors(kind, text, path = JOURNALS[kind]) {
+export function journalErrors(kind, text, path = JOURNALS[kind], { newFrom } = {}) {
   const errs = [];
   const check = kind === "forecast" ? forecastErrors : limitErrors;
   let prev = "";
@@ -100,32 +100,80 @@ export function journalErrors(kind, text, path = JOURNALS[kind]) {
     if (isDate(r.date) && r.date <= prev) errs.push(`${path}:${n}: date ${r.date} is not after the previous line (${prev}): one line a day, in order`);
     if (isDate(r.date)) prev = r.date;
   }
-  return errs;
+  // АН-4: only a line after the first `newFrom` ones is reported (its date is still compared with the old line before it)
+  if (newFrom === undefined) return errs;
+  return errs.filter((e) => Number(e.slice(path.length + 1).split(":")[0]) > newFrom);
 }
 
-/** Errors of the token-report records: schema 2, one record per PR and per lead day. */
-export function recordsErrors(text, path = JOURNALS.tokens) {
+/** Number of lines of a journal text (a trailing newline is not a line). */
+export const lineCount = (text) => (text === undefined || text === "" ? 0 : text.split("\n").length - (text.endsWith("\n") ? 1 : 0));
+
+/**
+ * АН-4: the lines of `text` after the first `skip` ones, each as { n (1-based line number), r }; a line that is not
+ * JSON is reported at its number in `errs` — only a new line is ever reported, an old one is not re-checked.
+ */
+function recordLines(text, skip, path, errs) {
+  const out = [];
+  text.split("\n").forEach((line, i) => {
+    if (!line.trim()) return;
+    let r;
+    try {
+      r = JSON.parse(line);
+    } catch {
+      if (i >= skip) errs.push(`${path}:${i + 1}: not JSON`);
+      return;
+    }
+    if (r?.schema !== 2 || !["pr", "lead-day", "owner-session", "correction"].includes(r.kind)) {
+      if (i >= skip) errs.push(`${path}:${i + 1}: not a schema-2 record (kind pr | lead-day | owner-session | correction)`);
+      return;
+    }
+    out.push({ n: i + 1, r });
+  });
+  return out;
+}
+
+/**
+ * Errors of the token-report records: schema 2, one record per PR and per lead day. With `newFrom` (АН-4, journal-check
+ * --base) only the lines from that 0-based index on are reported, each as `path:N: …`; the older ones are read (a
+ * second record of an old key, the hand-set rule) but never reported.
+ */
+export function recordsErrors(text, path = JOURNALS.tokens, { newFrom } = {}) {
   let records;
-  try {
-    records = parseRecords(text, path, { raw: true });
-  } catch (e) {
-    return [e.message];
+  let numbers;
+  const errs = [];
+  if (newFrom === undefined) {
+    try {
+      records = parseRecords(text, path, { raw: true });
+    } catch (e) {
+      return [e.message];
+    }
+  } else {
+    const lines = recordLines(text, newFrom, path, errs);
+    records = lines.map((l) => l.r);
+    numbers = new Map(lines.map((l) => [l.r, l.n]));
   }
   const seen = new Set();
-  const errs = [];
   // a hand-set record (manual) is corrected only by another hand-set record, never withdrawn (sec #1509)
   const manual = new Set(records.filter((r) => r.kind !== "correction" && r.manual === true).map(recordKey));
   for (const r of records) {
+    const before = errs.length;
     if (r.kind === "correction") {
       for (const e of correctionErrors(r)) errs.push(`${path}: correction ${r.target} r${r.rev}: ${e}`);
       if (manual.has(r.target) && r.record?.manual !== true) errs.push(`${path}: correction ${r.target} r${r.rev}: the target is a hand-set (manual) record`);
       if (r.record) for (const t of r.record.tokens ?? []) if (!FAMILIES.includes(t?.model) && t?.model !== UNKNOWN_MODEL) errs.push(`${path}: correction ${r.target} r${r.rev}: model ${JSON.stringify(t?.model)} is not a family name or unknown`);
     }
+    // `coord` (owner, 2026-12-16): the journal is public — only PR numbers, «—» and known causes, per mille
+    if (r.kind !== "correction" && r.coord !== undefined && (r.kind !== "lead-day" || !validCoord(r.coord))) errs.push(`${path}: record ${recordKey(r)}: coord is lead-day only, { pr, cause } per mille, sum 1000 each`);
     if (seen.has(recordKey(r))) errs.push(`${path}: a second record ${recordKey(r)}`);
     seen.add(recordKey(r));
     // #1028: the journal stores the family only; an exact model id (or anything else) would split the dashboard groups
     for (const t of Array.isArray(r.tokens) ? r.tokens : []) {
       if (!FAMILIES.includes(t?.model) && t?.model !== UNKNOWN_MODEL) errs.push(`${path}: record ${recordKey(r)}: model ${JSON.stringify(t?.model)} is not a family name (${FAMILIES.join(", ")}) or unknown`);
+    }
+    if (numbers) {
+      const n = numbers.get(r);
+      const mine = errs.splice(before).map((e) => `${path}:${n}:${e.slice(path.length + 1)}`);
+      if (n > newFrom) errs.push(...mine);
     }
   }
   return errs;

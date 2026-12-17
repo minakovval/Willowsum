@@ -135,9 +135,9 @@ test('relkeys-2 criterion (1): migrate-releases.mjs renames the slice files of a
   const { after, migrated } = trees();
   assert.equal(migrated, 0);
   const bud = fs.readdirSync(path.join(after, 'docs/requirements/bud')).filter((n) => n.startsWith('BUD-16.'));
-  assert.ok(bud.includes('BUD-16.accounts.md') && bud.includes('BUD-16.budget.md') && bud.includes('BUD-16.poc.md'), bud.join(', '));
+  assert.ok(bud.includes('BUD-16.budget.md') && bud.includes('BUD-16.family.md') && bud.includes('BUD-16.poc.md'), bud.join(', '));
   assert.ok(!bud.some((n) => /\.(poc-v2|mvp|v1)\.md$/.test(n)), bud.join(', '));
-  assert.match(fs.readFileSync(path.join(after, 'docs/requirements/bud/BUD-16.md'), 'utf8'), /- Зрізи: BUD-16@poc, BUD-16@accounts, /u);
+  assert.match(fs.readFileSync(path.join(after, 'docs/requirements/bud/BUD-16.md'), 'utf8'), /- Зрізи: BUD-16@poc, BUD-16@budget, /u);
 });
 
 test('relkeys-2 criterion (1): after the migration req-check (check run, --views) reports 0 errors and 0 warnings and exits 0', () => {
@@ -177,15 +177,15 @@ test('relkeys-2 criterion (2): the unmigrated copy passes every check unchanged,
   assert.equal(b.fp.code, 0);
   assert.match(b.summary, / 0 new errors \(.*; 0 warnings;/);
   const present = presentReleases(before);
-  assert.ok(present.includes('PoC') && present.includes('PoC v2'), present.join(', '));
+  assert.ok(present.includes('PoC') && present.includes('accounts'), present.join(', '));
   assert.deepEqual(b.releases.map((r) => r.release), present);
-  assert.ok(fs.existsSync(path.join(ROOT, 'docs/requirements/bud/BUD-16.poc-v2.md')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'docs/requirements/bud/BUD-16.budget.md')));
   assert.ok(!fs.existsSync(path.join(ROOT, 'docs/requirements/bud/BUD-16.accounts.md')));
 });
 
 test('relkeys-2 criterion (1): --views on the migrated copy removes a stale view named by a key that is not a slice of its source', () => {
   const { after } = trees();
-  const p = path.join(after, 'docs/requirements/bud/BUD-16.billing.md');
+  const p = path.join(after, 'docs/requirements/bud/BUD-16.accounts.md');
   fs.writeFileSync(p, '# stale\n');
   const r = run(after, '--views');
   assert.equal(r.code, 0);

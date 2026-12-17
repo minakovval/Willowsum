@@ -39,7 +39,7 @@ import { seedPostingAccount } from "./posting-account-rows.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-01@PoC AC1, AC9, AC10, AC11 (FR 4; wave 2 row 20, import part) on a real PostgreSQL through the real API, the real
+ * BUD-01@poc AC1, AC9, AC10, AC11 (FR 4; wave 2 row 20, import part) on a real PostgreSQL through the real API, the real
  * parse worker, module transactions and the worker of the categorization queue: the statement's MCC and bank category
  * are kept on the imported transaction and the job of `transactions.created` gives it a category by the priority
  * «правило > як раніше > з банку > за словником > немає», keeping the source; a dead job comes back with the daily
@@ -329,8 +329,8 @@ async function importedMore(space: Space, rows: Parameters<typeof statement>[0])
   await runWorker(space.householdId);
 }
 
-describe("BUD-01@PoC AC1: an imported transaction gets its category by the rules, the bank's category, the dictionary", () => {
-  it("FIN-03@PoC categorization priority (only the priority part of the item on autocategorization; the «Зберегти як правило» flag is not built, so that item stays open): manual, the user's rule, the merchant's last manual category in the space, the provider's category, the dictionary, else «Без категорії» (BUD-11@PoC FR 6)", async () => {
+describe("BUD-01@poc AC1: an imported transaction gets its category by the rules, the bank's category, the dictionary", () => {
+  it("FIN-03@poc categorization priority (only the priority part of the item on autocategorization; the «Зберегти як правило» flag is not built, so that item stays open): manual, the user's rule, the merchant's last manual category in the space, the provider's category, the dictionary, else «Без категорії» (BUD-11@poc FR 6)", async () => {
     const space = await newSpace("UAH");
     const row = (
       day: string,
@@ -396,7 +396,7 @@ describe("BUD-01@PoC AC1: an imported transaction gets its category by the rules
     });
   });
 
-  it("BUD-01@PoC AC1: the bank's category and the MCC of the file are kept; each row gets the category of the first source that has one, with its source, else «Без категорії»", async () => {
+  it("BUD-01@poc AC1: the bank's category and the MCC of the file are kept; each row gets the category of the first source that has one, with its source, else «Без категорії»", async () => {
     const space = await newSpace("UAH");
     await importedMore(space, [
       ["13.03.2026 10:00:00", "Кав'ярня Синтетик", "5814", "Супермаркети", "-85,00"],
@@ -429,7 +429,7 @@ describe("BUD-01@PoC AC1: an imported transaction gets its category by the rules
     ]);
   });
 
-  it("FLW-19@PoC AC3: an imported «Кафе і ресторани» changed by hand to «Подарунки» stays «Подарунки» with the mark «вручну» when the same statement is imported again; no row is added", async () => {
+  it("FLW-19@poc AC3: an imported «Кафе і ресторани» changed by hand to «Подарунки» stays «Подарунки» with the mark «вручну» when the same statement is imported again; no row is added", async () => {
     const space = await newSpace("UAH");
     const rows = [["23.03.2026 12:00:00", "Кав'ярня Синтетик", "5814", "", "-85,00"]] as const;
     await importedMore(space, rows);
@@ -447,7 +447,7 @@ describe("BUD-01@PoC AC1: an imported transaction gets its category by the rules
     expect(after).toMatchObject({ id: before.id, categoryId: gifts, source: "manual" });
   });
 
-  it("BUD-01@PoC AC9: a user's rule wins over the last manual category of the merchant and the bank's category — «за правилом»", async () => {
+  it("BUD-01@poc AC9: a user's rule wins over the last manual category of the merchant and the bank's category — «за правилом»", async () => {
     const space = await newSpace("UAH");
     await importedMore(space, [["13.03.2026 10:00:00", "Silpo 1234", "", "", "-50,00"]]);
     const first = await categorized(space, "Silpo 1234", "2026-03-13");
@@ -465,7 +465,7 @@ describe("BUD-01@PoC AC1: an imported transaction gets its category by the rules
     expect(next).toMatchObject({ categoryId: await categoryId(space, "Продукти"), source: "rule" });
   });
 
-  it("BUD-01@PoC AC10: without a rule the last manual category of the merchant wins over the bank's category — «як раніше»; another space's history is not used", async () => {
+  it("BUD-01@poc AC10: without a rule the last manual category of the merchant wins over the bank's category — «як раніше»; another space's history is not used", async () => {
     const space = await newSpace("UAH");
     const other = await newSpace("UAH");
     await importedMore(other, [["13.03.2026 10:00:00", "Silpo 1234", "", "", "-50,00"]]);
@@ -488,7 +488,7 @@ describe("BUD-01@PoC AC1: an imported transaction gets its category by the rules
     });
   });
 
-  it("BUD-01@PoC AC11: no rule, no manual history, no bank category, MCC 5411 — «Продукти» «за словником»; a category set by hand is not replaced", async () => {
+  it("BUD-01@poc AC11: no rule, no manual history, no bank category, MCC 5411 — «Продукти» «за словником»; a category set by hand is not replaced", async () => {
     const space = await newSpace("UAH");
     await importedMore(space, [
       ["13.03.2026 10:00:00", "Магазин Нікому", "5411", "", "-50,00"],
@@ -511,7 +511,7 @@ describe("BUD-01@PoC AC1: an imported transaction gets its category by the rules
     });
   });
 
-  it("BUD-01@PoC AC1: with the release flag off an imported row stays «Без категорії» — nothing is read from the bank's category or the dictionary", async () => {
+  it("BUD-01@poc AC1: with the release flag off an imported row stays «Без категорії» — nothing is read from the bank's category or the dictionary", async () => {
     const space = await newSpace("UAH");
     off.add("categorization.import-categories");
     try {
@@ -526,8 +526,8 @@ describe("BUD-01@PoC AC1: an imported transaction gets its category by the rules
   });
 });
 
-describe("ARC-04@PoC FR 2–4: the job of a new transaction that dies and the daily recovery (#249)", () => {
-  it("ARC-04@PoC FR 4: the job of `transactions.created` is dead — the imported row stays «Без категорії» until the daily recovery puts it back, then it gets its category once", async () => {
+describe("ARC-04@poc FR 2–4: the job of a new transaction that dies and the daily recovery (#249)", () => {
+  it("ARC-04@poc FR 4: the job of `transactions.created` is dead — the imported row stays «Без категорії» until the daily recovery puts it back, then it gets its category once", async () => {
     const space = await newSpace("UAH");
     await applied(
       space,
@@ -584,8 +584,8 @@ describe("ARC-04@PoC FR 2–4: the job of a new transaction that dies and the da
   });
 });
 
-describe("BUD-01@PoC FR 4 (security review #788): the bank's category text, isolation and a repeated job", () => {
-  it("IMP-05@PoC «Бізнес-правила»: a card number in the bank's category is kept masked, whatever separates its groups", async () => {
+describe("BUD-01@poc FR 4 (security review #788): the bank's category text, isolation and a repeated job", () => {
+  it("IMP-05@poc «Бізнес-правила»: a card number in the bank's category is kept masked, whatever separates its groups", async () => {
     const space = await newSpace("UAH");
     const sep = String.fromCodePoint(0x200b);
     const pan = ["4111", "1111", "1111", "1234"].join(sep);
@@ -604,7 +604,7 @@ describe("BUD-01@PoC FR 4 (security review #788): the bank's category text, isol
     expect(listed.replace(/\D/gu, "")).not.toContain("411111111111");
   });
 
-  it("BUD-01@PoC AC10: another space's newer manual category of the same merchant is never used «як раніше»", async () => {
+  it("BUD-01@poc AC10: another space's newer manual category of the same merchant is never used «як раніше»", async () => {
     const space = await newSpace("UAH");
     const other = await newSpace("UAH");
     await importedMore(space, [["13.03.2026 10:00:00", "Сільпо 77", "", "", "-50,00"]]);
@@ -621,7 +621,7 @@ describe("BUD-01@PoC FR 4 (security review #788): the bank's category text, isol
     expect(next.categoryId).not.toBe(theirGifts);
   });
 
-  it("ARC-04@PoC FR 3: the job of `transactions.created` run again changes nothing and writes no second audit entry", async () => {
+  it("ARC-04@poc FR 3: the job of `transactions.created` run again changes nothing and writes no second audit entry", async () => {
     const space = await newSpace("UAH");
     await importedMore(space, [["13.03.2026 10:00:00", "Магазин Тест", "5411", "", "-50,00"]]);
     const first = await categorized(space, "Магазин Тест", "2026-03-13");
@@ -642,7 +642,7 @@ describe("BUD-01@PoC FR 4 (security review #788): the bank's category text, isol
     });
     expect(entries).toHaveLength(1);
   });
-  it("BUD-01@PoC AC10: «як раніше» takes only the same merchant's manual category, not another merchant's of the space", async () => {
+  it("BUD-01@poc AC10: «як раніше» takes only the same merchant's manual category, not another merchant's of the space", async () => {
     const space = await newSpace("UAH");
     await importedMore(space, [["13.03.2026 10:00:00", "Ательє Приклад", "", "", "-50,00"]]);
     const before = await categorized(space, "Ательє Приклад", "2026-03-13");
@@ -657,7 +657,7 @@ describe("BUD-01@PoC FR 4 (security review #788): the bank's category text, isol
     });
   });
 
-  it("ARC-04@PoC FR 4: a category set by hand while the job was dead stays after the daily recovery runs the job", async () => {
+  it("ARC-04@poc FR 4: a category set by hand while the job was dead stays after the daily recovery runs the job", async () => {
     const space = await newSpace("UAH");
     await applied(
       space,
@@ -705,7 +705,7 @@ describe("BUD-01@PoC FR 4 (security review #788): the bank's category text, isol
     });
   });
 
-  it("BUD-01@PoC FR 4: a transaction entered by hand takes nothing from the dictionary — only an imported row does", async () => {
+  it("BUD-01@poc FR 4: a transaction entered by hand takes nothing from the dictionary — only an imported row does", async () => {
     const space = await newSpace("UAH");
     await importedMore(space, [["13.03.2026 10:00:00", "Магазин Тест", "5411", "", "-50,00"]]);
     const created = await call(space, "POST", "/v1/transactions", {
@@ -722,8 +722,8 @@ describe("BUD-01@PoC FR 4 (security review #788): the bank's category text, isol
   });
 });
 
-describe("BUD-01@PoC AC10: «як раніше» is found by merchant", () => {
-  it("BUD-01@PoC AC10: the merchant's last manual category is older than 520 other manual changes of the space and is still used «як раніше»", async () => {
+describe("BUD-01@poc AC10: «як раніше» is found by merchant", () => {
+  it("BUD-01@poc AC10: the merchant's last manual category is older than 520 other manual changes of the space and is still used «як раніше»", async () => {
     const space = await newSpace("UAH");
     await importedMore(space, [["13.03.2026 10:00:00", "Silpo 1234", "", "", "-50,00"]]);
     const first = await categorized(space, "Silpo 1234", "2026-03-13");
@@ -745,8 +745,8 @@ describe("BUD-01@PoC AC10: «як раніше» is found by merchant", () => {
   });
 });
 
-describe("IMP-01@PoC FR 17: the bank's interest operations of a loan statement", () => {
-  it("IMP-01@PoC FR 17: an interest charge from the bank is imported as an expense in «Відсотки за кредитами»; a credited interest and a payment are not", async () => {
+describe("IMP-01@poc FR 17: the bank's interest operations of a loan statement", () => {
+  it("IMP-01@poc FR 17: an interest charge from the bank is imported as an expense in «Відсотки за кредитами»; a credited interest and a payment are not", async () => {
     const space = await newSpace("UAH", "loan");
     await importedMore(space, [
       ["13.03.2026 10:00:00", "Нараховані відсотки за кредитом", "", "", "-420,00"],
@@ -766,7 +766,7 @@ describe("IMP-01@PoC FR 17: the bank's interest operations of a loan statement",
     expect(row!["amount"]).toMatchObject({ amount: "-420", currency: "UAH" });
   });
 
-  it("IMP-01@PoC FR 17: the same interest text on an account that is not a loan (a current account, a card) gets no interest category", async () => {
+  it("IMP-01@poc FR 17: the same interest text on an account that is not a loan (a current account, a card) gets no interest category", async () => {
     const space = await newSpace("UAH");
     await importedMore(space, [
       ["13.03.2026 10:00:00", "Нараховані відсотки за кредитом", "", "", "-420,00"],
@@ -781,7 +781,7 @@ describe("IMP-01@PoC FR 17: the bank's interest operations of a loan statement",
 // `source IN ('manual', 'file')` -> `source = 'manual'`.
 
 describe("BUD-01@main-flows FR 2 (G6): «як раніше» takes a category «з файлу»", () => {
-  it("BUD-01@main-flows FR 2: the merchant's last category «з файлу» is used «як раніше» for its next imported transaction, over the bank's category", async () => {
+  it("BUD-01@main-flows FR 2, AC3: the merchant's last category «з файлу» is used «як раніше» for its next imported transaction, over the bank's category", async () => {
     const space = await newSpace("UAH");
     await importedMore(space, [["13.03.2026 10:00:00", "Silpo 1234", "", "", "-50,00"]]);
     const first = await categorized(space, "Silpo 1234", "2026-03-13");

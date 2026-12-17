@@ -4,7 +4,12 @@ import type { ModuleDatabase } from "../../platform/db/module-db.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
-import type { MergeTransactions, PendingPostings, WalletUsage } from "../accounts/index.ts";
+import {
+  lockAccounts,
+  type MergeTransactions,
+  type PendingPostings,
+  type WalletUsage,
+} from "../accounts/index.ts";
 import type { CategoryUsage } from "../categories/index.ts";
 import { ApiProblem } from "../../platform/http/problem.ts";
 import {
@@ -21,6 +26,8 @@ import {
   recurringHistory,
   recurringMatching,
   subaccountsInUse,
+  subaccountsInLiveUse,
+  walletsInLiveUse,
   eraseHouseholdTransactions,
   HAND_OFF_JOB,
   requeueDeadHandOffs,
@@ -46,11 +53,13 @@ import {
   transactionRows,
   ruleCandidates,
   ruleInputsOf,
+  tableTransferIds,
   distinctCounterparties,
   idsOfCounterparties,
   confirmGroup,
   reopenConfirmed,
   type ConfirmedRow,
+  isQueued,
   reviewQueueMembers,
   reviewQueueSlices,
   reviewQueueTexts,
@@ -481,6 +490,26 @@ export function createTransactionMergeTransactions(
     module: "transactions",
     internalTransfers: (householdId, accountIds) =>
       db.inHousehold(householdId, (q) => transfersBetween(q, householdId, accountIds)),
+    async moveWallet(householdId, input) {
+      // IMP-02@main-flows FR 2: only the rows' account changes — their subaccount, so their ledger account and every
+      // journal event, stays. Under the money locks of both accounts, in the order of their ids (as every change of an
+      // account's money), and every row (rolled back ones too) so the wallet's history is on one account.
+      const moved = await db.inHousehold(householdId, async (q) => {
+        const { rows: from } = await q.query<{ account_id: string }>(
+          `SELECT DISTINCT account_id FROM transactions
+            WHERE household_id = $1 AND subaccount_id = $2 AND account_id <> $3`,
+          [householdId, input.subaccountId, input.toAccountId],
+        );
+        await lockAccounts(q, householdId, [input.toAccountId, ...from.map((r) => r.account_id)]);
+        const done = await q.query(
+          `UPDATE transactions SET account_id = $3, version = version + 1, updated_at = now()
+            WHERE household_id = $1 AND subaccount_id = $2 AND account_id <> $3`,
+          [householdId, input.subaccountId, input.toAccountId],
+        );
+        return done.rowCount ?? 0;
+      });
+      return { moved };
+    },
     async move(householdId, input) {
       const result = await db.inHousehold(householdId, (q) =>
         moveAccountTransactions(transactionsTx(q), householdId, input),
@@ -735,6 +764,15 @@ export interface ImportedTransactions {
     ignoring: readonly string[],
   ): Promise<ReadonlySet<string>>;
   /**
+   * IMP-16@main-flows FR 3 (owner, 2026-12-14, #1782): of `wallets` (account and currency), those that hold a transaction
+   * not rolled back other than `ignoring`, as `accountId/CURRENCY` keys (account id lower-case). Read only.
+   */
+  walletsHolding(
+    householdId: string,
+    wallets: readonly { readonly accountId: string; readonly currency: string }[],
+    ignoring: readonly string[],
+  ): Promise<ReadonlySet<string>>;
+  /**
    * The rollbacks recorded in `[since, before)` (at most `ROLLBACK_RECOVERY_LISTED`, earliest first), for module
    * import-sessions' recovery of a request that ended before it marked its batch. Read only.
    */
@@ -820,7 +858,12 @@ export function createImportedTransactions(
     async restore(householdId, input, plan) {
       const { handOffs, created, first } = await db.inHousehold(householdId, (q) =>
         restoreImport(
-          { accounts: ports.accounts, newId: ports.newId, now: () => new Date(ports.now()) },
+          {
+            accounts: ports.accounts,
+            ...(ports.wallets ? { wallets: ports.wallets } : {}),
+            newId: ports.newId,
+            now: () => new Date(ports.now()),
+          },
           importWriteTx(q),
           householdId,
           input,
@@ -917,6 +960,8 @@ export function createImportedTransactions(
             );
             return new Set(rows.map((r) => r.account_id.toLowerCase()));
           }),
+    walletsHolding: (householdId, wallets, ignoring) =>
+      db.inHousehold(householdId, (q) => walletsInLiveUse(q, householdId, wallets, ignoring)),
     rolledBackSince: (householdId, since, before) =>
       db.inHousehold(householdId, (q) =>
         importRollbackTx(q).rolledBackSince(householdId, since, before, ROLLBACK_RECOVERY_LISTED),
@@ -1330,6 +1375,19 @@ export function createReviewConfirmations(db: ModuleDatabase): ReviewConfirmatio
   };
 }
 
+/**
+ * BUD-21@main-flows FR 13: module categorization asks whether a transaction waits in «До розбору» (read only). `db` is
+ * the transactions module's own database.
+ */
+export function createReviewQueueState(db: ModuleDatabase): {
+  isQueued(householdId: string, transactionId: string): Promise<boolean>;
+} {
+  return {
+    isQueued: (householdId, transactionId) =>
+      db.inHousehold(householdId, (q) => isQueued(q, householdId, transactionId)),
+  };
+}
+
 export type { ConfirmedRow };
 
 /** `db` is the transactions module's own database (`ModuleDatabases.for("transactions")`). */
@@ -1426,6 +1484,7 @@ export function createTransactionWalletUsage(db: ModuleDatabase): WalletUsage {
   return {
     module: "transactions",
     used: (householdId, ids) => db.inHousehold(householdId, (q) => subaccountsInUse(q, householdId, ids)),
+    live: (householdId, ids) => db.inHousehold(householdId, (q) => subaccountsInLiveUse(q, householdId, ids)),
   };
 }
 
@@ -1472,6 +1531,11 @@ export interface TransactionRuleInputs {
   counterparties(householdId: string): Promise<readonly string[]>;
   /** BUD-01 FR 4, AC10: the ids of the transactions of any of the counterparties. */
   idsOfCounterparties(householdId: string, counterparties: readonly string[]): Promise<readonly string[]>;
+  /**
+   * BUD-21@main-flows FR 5 (G7 part 5): the ids of the rows the user's table marked as transfers (shown, not split,
+   * not merged away), after `after` in id order, at most `limit`.
+   */
+  tableTransfers(householdId: string, after: string | null, limit: number): Promise<readonly string[]>;
 }
 export type { RuleInput };
 
@@ -1495,6 +1559,8 @@ export function createTransactionRuleInputs(db: ModuleDatabase): TransactionRule
       db.inHousehold(householdId, (q) => distinctCounterparties(q, householdId)),
     idsOfCounterparties: (householdId, counterparties) =>
       db.inHousehold(householdId, (q) => idsOfCounterparties(q, householdId, counterparties)),
+    tableTransfers: (householdId, after, limit) =>
+      db.inHousehold(householdId, (q) => tableTransferIds(q, householdId, after, limit)),
   };
 }
 

@@ -81,6 +81,7 @@ const draftBody = (over: Record<string, unknown> = {}, batch: Record<string, unk
     },
     deleteAt: "2026-11-29T09:14:00Z",
     warnsOfDeletion: false,
+    step: "files",
     ...over,
   },
 });
@@ -149,8 +150,8 @@ describe("G13: the draft banner «Продовжити імпорт»", () => {
   it("IMP-08@main-flows AC23: with a draft the header entry is inactive with its hint and the banner opens the saved step", async () => {
     localStorage.setItem(`ws.import.step.${BATCH}`, "review");
     const api = open({
-      "GET /v1/import/draft": { status: 200, body: draftBody() },
-      "POST /v1/import/draft/open": { status: 200, body: { ...draftBody(), matched: [] } },
+      "GET /v1/import/draft": { status: 200, body: draftBody({ step: "review" }) },
+      "POST /v1/import/draft/open": { status: 200, body: { ...draftBody({ step: "review" }), matched: [] } },
     });
     const region = await banner();
     expect(region.textContent).toContain("Незавершений імпорт · крок «Перевірка»");
@@ -176,6 +177,23 @@ describe("G13: the draft banner «Продовжити імпорт»", () => {
     expect(draftPath("00000000-0000-4000-8000-0000000000b2")).toBe(
       "/import/00000000-0000-4000-8000-0000000000b2",
     );
+  });
+
+  it("IMP-08@main-flows AC22: the draft opens on the step the server kept, whatever this device remembers", async () => {
+    localStorage.setItem(`ws.import.step.${BATCH}`, "accounts");
+    const api = open({
+      "GET /v1/import/draft": { status: 200, body: draftBody({ step: "categories" }) },
+      "POST /v1/import/draft/open": {
+        status: 200,
+        body: { ...draftBody({ step: "categories" }), matched: false },
+      },
+    });
+    const region = await banner();
+    expect(region.textContent).toContain("крок «Категорії»");
+    fireEvent.click(within(region).getByRole("button", { name: "Продовжити імпорт" }));
+    await waitFor(() => expect(window.location.hash).toBe(`#/import/${BATCH}/categories`));
+    expect(opened(api)).toHaveLength(1);
+    expect(savedStep(BATCH, "review")).toBe("review");
   });
 
   it("IMP-08@main-flows FR 2: when the device storage is off the draft still opens, at «Файли»", () => {

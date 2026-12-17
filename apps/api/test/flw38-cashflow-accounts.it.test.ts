@@ -38,7 +38,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * FLW-38@PoC AC5 with BUD-02@PoC FR 10 (#682, item 3): «Грошовий потік» (`GET /v1/cashflow`) and «Підсумок періоду»
+ * FLW-38@poc AC5 with BUD-02@poc FR 10 (#682, item 3): «Грошовий потік» (`GET /v1/cashflow`) and «Підсумок періоду»
  * (`GET /v1/budget/periods/{period}/summary`) count the same accounts — those of «Рахунки бюджету» — so a finished
  * month's income, expenses and net flow are one figure on both. Through the real API on a real PostgreSQL with the
  * real modules; every name and amount is synthetic; the clock is the test's own (the budget starts on 1 October 2026,
@@ -280,8 +280,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FLW-38@PoC AC5 (#682 item 3): «Грошовий потік» counts the accounts of «Рахунки бюджету»", () => {
-  it("FLW-38@PoC AC5 (BUD-02 FR 10): a current account switched out — /v1/cashflow and the period summary report the same income, expenses and net flow", async () => {
+describe("FLW-38@poc AC5 (#682 item 3): «Грошовий потік» counts the accounts of «Рахунки бюджету»", () => {
+  it("FLW-38@poc AC5 (BUD-02 FR 10): a current account switched out — /v1/cashflow and the period summary report the same income, expenses and net flow", async () => {
     const space = await newSpace();
     await october(space);
     const acc = await second(space, "current");
@@ -302,7 +302,7 @@ describe("FLW-38@PoC AC5 (#682 item 3): «Грошовий потік» counts t
     expect((await figures(space)).cashflow).toEqual(both.summary);
   });
 
-  it("FLW-38@PoC AC5 (BUD-02 FR 10): a savings account switched in counts on both, as it is left out of both by default", async () => {
+  it("FLW-38@poc AC5 (BUD-02 FR 10): a savings account switched in counts on both, as it is left out of both by default", async () => {
     const space = await newSpace();
     await october(space);
     const acc = await second(space, "savings");

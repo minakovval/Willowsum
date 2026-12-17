@@ -19,7 +19,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * IMP-03@PoC b) (wave 2 row 48), through the real API on a real PostgreSQL: transfers between own accounts in «Пари · N»
+ * IMP-03@poc b) (wave 2 row 48), through the real API on a real PostgreSQL: transfers between own accounts in «Пари · N»
  * scored 0–100 with a confidence (FR 3, AC1, AC3, AC14), one-to-one with «неоднозначно з…» (FR 7, FR 12, AC6, EC4),
  * «Не пара» never proposed again (FR 12, AC5) and in the audit log (FR 19), another space (AC13). Every name and amount
  * is synthetic; the clock is fixed.

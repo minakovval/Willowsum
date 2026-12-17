@@ -59,7 +59,7 @@ afterAll(async () => {
 });
 
 describe("CICD-06 FR 1: a new function ships off; the owner enables it for test spaces, then a share, then all", () => {
-  it("off by default: the function's routes answer 404 as unknown paths, and /v1/me/features lists nothing for it (NFR-11@PoC AC2, FR 7)", async () => {
+  it("off by default: the function's routes answer 404 as unknown paths, and /v1/me/features lists nothing for it (NFR-11@poc AC2, FR 7)", async () => {
     const unknown = await get("/v1/no-such-function");
     const res = await get("/v1/me/permissions");
     expect(res.statusCode).toBe(404);
@@ -190,7 +190,7 @@ describe("CICD-06: every change of a flag, a kill switch or a test space is in t
 });
 
 describe("CICD-06 FR 1: every flag of the catalogue can be stored and rolled out to all", () => {
-  // Flag keys are plan-catalog feature keys from the requirements (e.g. `data.bulk_actions`, DAT-03@PoC); the
+  // Flag keys are plan-catalog feature keys from the requirements (e.g. `data.bulk_actions`, DAT-03@poc); the
   // stored key's CHECK once rejected «_», so that flag could never be switched on.
   it("each key in FLAGS is accepted by the flags table at «test», «share» and «all», then back to «off»", async () => {
     for (const key of FLAG_KEYS) {

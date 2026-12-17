@@ -15,7 +15,7 @@ import { createAccountDirectory, createAccountsServices } from "../src/modules/a
 import { createTransactionsServices } from "../src/modules/transactions/index.ts";
 
 /**
- * ACC-06@PoC v2 AC6, owner decision 2026-12-04 («1а»): HRK amounts are accepted only for dates before 2023-01-01 —
+ * ACC-06@accounts AC6, owner decision 2026-12-04 («1а»): HRK amounts are accepted only for dates before 2023-01-01 —
  * a new account's balance, a transaction and «Оновити залишок» (dated today), through the API on a real PostgreSQL.
  * Synthetic names and amounts only.
  */
@@ -112,8 +112,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-04, «1а»): HRK amounts only for dates before 2023-01-01", () => {
-  it("ACC-06@PoC v2 AC6: a HRK account with its balance on 2022-12-31 is accepted; on 2023-01-01 and later it is refused as an invalid currency", async () => {
+describe("ACC-06@accounts AC6 (owner decision 2026-12-04, «1а»): HRK amounts only for dates before 2023-01-01", () => {
+  it("ACC-06@accounts AC6: a HRK account with its balance on 2022-12-31 is accepted; on 2023-01-01 and later it is refused as an invalid currency", async () => {
     const space = await newSpace();
     const ok = await openHrk(space, "2022-12-31");
     expect(ok.statusCode, ok.body).toBe(201);
@@ -124,7 +124,7 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-04, «1а»): HRK amounts on
     }
   });
 
-  it("ACC-06@PoC v2 AC6: a HRK transaction dated 2022-12-31 is accepted; dated 2023-01-01 and later it is refused as an invalid amount", async () => {
+  it("ACC-06@accounts AC6: a HRK transaction dated 2022-12-31 is accepted; dated 2023-01-01 and later it is refused as an invalid amount", async () => {
     const space = await newSpace();
     const opened = await openHrk(space, "2022-12-01");
     expect(opened.statusCode, opened.body).toBe(201);
@@ -145,7 +145,7 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-04, «1а»): HRK amounts on
     expect(rows.map((r: { date: string }) => r.date)).toEqual(["2022-12-31"]);
   });
 
-  it("ACC-06@PoC v2 AC6: «Оновити залишок» of a HRK account (dated today) is accepted on 2022-12-31; on 2023-01-01 and later it is refused as an invalid currency", async () => {
+  it("ACC-06@accounts AC6: «Оновити залишок» of a HRK account (dated today) is accepted on 2022-12-31; on 2023-01-01 and later it is refused as an invalid currency", async () => {
     const space = await newSpace();
     const opened = await openHrk(space, "2022-12-01");
     expect(opened.statusCode, opened.body).toBe(201);

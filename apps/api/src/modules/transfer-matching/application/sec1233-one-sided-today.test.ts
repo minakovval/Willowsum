@@ -2,7 +2,7 @@ import { Money } from "@willowsum/domain-kernel";
 import { describe, expect, it, vi } from "vitest";
 import { flagOneSidedTransfers, type OneSidedDeps } from "./one-sided.ts";
 
-/** sec1233 (ARC-03@PoC FR 7, #1103): the date comes from the run's own space, once, and a failed read stops the run. */
+/** sec1233 (ARC-03@poc FR 7, #1103): the date comes from the run's own space, once, and a failed read stops the run. */
 const SPACE = "11111111-1111-4111-8111-111111111111";
 const SINGLE = {
   transactionId: "t1",

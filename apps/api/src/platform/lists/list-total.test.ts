@@ -4,7 +4,7 @@ import type { AmountGroup } from "./list-engine.ts";
 import { createListTotals, type DatedRates } from "./list-total.ts";
 
 /**
- * DAT-01@PoC FR 12 on the domain side: the totals row of a list in the reporting currency. Rates are official
+ * DAT-01@poc FR 12 on the domain side: the totals row of a list in the reporting currency. Rates are official
  * NBU rates to the hryvnia by date; every pair crosses through the hryvnia (as the fx-rates module reads them).
  * The clock is fixed per test.
  */
@@ -76,8 +76,8 @@ const totals = (rates: DatedRates) => {
   };
 };
 
-describe("DAT-01@PoC: totals in the reporting currency at the official rate of each transaction's date", () => {
-  it("DAT-01@PoC AC2: −100 EUR (03.11) and −1 000 UAH (01.10, 40 UAH/EUR; today 50) total −125,00 € «конвертовано»", async () => {
+describe("DAT-01@poc: totals in the reporting currency at the official rate of each transaction's date", () => {
+  it("DAT-01@poc AC2: −100 EUR (03.11) and −1 000 UAH (01.10, 40 UAH/EUR; today 50) total −125,00 € «конвертовано»", async () => {
     const rates = officialRates({ EUR: { "2026-10-01": "40", "2026-11-12": "50" } });
     const result = await totals(rates).total(
       [group("EUR", "2026-11-03", "-100"), group("UAH", "2026-10-01", "-1000")],
@@ -89,7 +89,7 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     expect(rates.asked).toEqual(["UAH>EUR@2026-10-01"]);
   });
 
-  it("DAT-01@PoC AC3: no rate on the hryvnia transaction's date → nearest rate 40, −165,00 € «приблизно», «1 транзакція за найближчим курсом»", async () => {
+  it("DAT-01@poc AC3: no rate on the hryvnia transaction's date → nearest rate 40, −165,00 € «приблизно», «1 транзакція за найближчим курсом»", async () => {
     const rates = officialRates({ EUR: { "2026-10-29": "40" } });
     const result = await totals(rates).total(
       [group("EUR", "2026-11-03", "-140", 2), group("UAH", "2026-11-01", "-1000")],
@@ -99,7 +99,7 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     expect(result).toMatchObject({ count: 3, converted: true, approximate: true, nearestRateCount: 1 });
   });
 
-  it("DAT-01@PoC AC4: once the rate of that date (50) appears, the total is −160,00 € without «приблизно»", async () => {
+  it("DAT-01@poc AC4: once the rate of that date (50) appears, the total is −160,00 € without «приблизно»", async () => {
     const pivot: Record<string, Record<string, string>> = { EUR: { "2026-10-29": "40" } };
     const rates = officialRates(pivot);
     const groups = [group("EUR", "2026-11-03", "-140", 2), group("UAH", "2026-11-01", "-1000")];
@@ -110,7 +110,7 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     expect(result).toMatchObject({ approximate: false, nearestRateCount: 0, noRateCount: 0 });
   });
 
-  it("DAT-01@PoC AC5, EC4: the official NBU rate (40), not the bank's actual rate (41): −25,00 €, not −24,39 €", async () => {
+  it("DAT-01@poc AC5, EC4: the official NBU rate (40), not the bank's actual rate (41): −25,00 €, not −24,39 €", async () => {
     // A group carries only currency, date and sum: a bank or user rate has no way into the total.
     const result = await totals(officialRates({ EUR: { "2026-10-01": "40" } })).total(
       [group("UAH", "2026-10-01", "-1000")],
@@ -119,7 +119,7 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     expect(result.total?.equals(money("-25", "EUR"))).toBe(true);
   });
 
-  it("DAT-01@PoC EC2: transactions at their dates' rates; values and balances (no date) at today's rate", async () => {
+  it("DAT-01@poc EC2: transactions at their dates' rates; values and balances (no date) at today's rate", async () => {
     const rates = officialRates({ EUR: { "2026-10-01": "40", "2026-11-12": "50" } });
     const result = await totals(rates).total(
       [group("UAH", "2026-10-01", "-1000"), group("UAH", null, "5000")],
@@ -130,7 +130,7 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     expect(result).toMatchObject({ converted: true, approximate: false });
   });
 
-  it("DAT-01@PoC AC4: a Saturday or Sunday amount at Friday's rate is the rate of that date, as in fx-rates (not «приблизно»); a Monday at Friday's rate is", async () => {
+  it("DAT-01@poc AC4: a Saturday or Sunday amount at Friday's rate is the rate of that date, as in fx-rates (not «приблизно»); a Monday at Friday's rate is", async () => {
     const rates = officialRates({ EUR: { "2026-11-13": "40" } });
     const weekend = await totals(rates).total(
       [group("UAH", "2026-11-14", "400"), group("UAH", "2026-11-15", "400")],
@@ -141,10 +141,10 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     expect(monday).toMatchObject({ approximate: true, nearestRateCount: 1 });
   });
 
-  // The requirement changed (owner decision 2026-11-13, #185; DAT-01@PoC FR 12, VAL-04@PoC EC2): a value or balance
+  // The requirement changed (owner decision 2026-11-13, #185; DAT-01@poc FR 12, VAL-04@poc EC2): a value or balance
   // at a rate older than 3 calendar days is «приблизно». This replaces the tests «… at the latest official rate,
   // older than today, is never «приблизно»» (#129, #182): a rate up to 3 days old still is not.
-  it("DAT-01@PoC FR 12: a value or balance (no date) at the latest official rate up to 3 calendar days old is not «приблизно»", async () => {
+  it("DAT-01@poc FR 12: a value or balance (no date) at the latest official rate up to 3 calendar days old is not «приблизно»", async () => {
     for (const latest of ["2026-11-10", "2026-11-09"]) {
       // today is Thu 12.11; the latest rate is 2 (Tue 10.11), then 3 (Mon 09.11) days old
       const rates = officialRates({ EUR: { [latest]: "40" } });
@@ -154,7 +154,7 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     }
   });
 
-  it("DAT-01@PoC FR 12: a value or balance (no date) at a rate older than 3 calendar days is «приблизно», not a nearest-rate transaction", async () => {
+  it("DAT-01@poc FR 12: a value or balance (no date) at a rate older than 3 calendar days is «приблизно», not a nearest-rate transaction", async () => {
     // today is Thu 12.11; the latest rate is Sun 08.11 (4 days); the transaction of 08.11 has its own date's rate
     const rates = officialRates({ EUR: { "2026-11-08": "40" } });
     const result = await totals(rates).total(
@@ -165,14 +165,14 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     expect(result).toMatchObject({ approximate: true, nearestRateCount: 0, staleRateCount: 3, count: 5 });
   });
 
-  it("DAT-01@PoC FR 12: «older than 3 days» counts from the `today` of the caller's space", async () => {
+  it("DAT-01@poc FR 12: «older than 3 days» counts from the `today` of the caller's space", async () => {
     const rates = officialRates({ EUR: { "2026-11-09": "40" } }); // Monday
     const at = (today: string) => totals(rates).total([group("UAH", null, "400")], "EUR", { today });
     expect(await at("2026-11-12")).toMatchObject({ approximate: false, staleRateCount: 0 });
     expect(await at("2026-11-13")).toMatchObject({ approximate: true, staleRateCount: 1 });
   });
 
-  it("DAT-01@PoC EC3: several transactions on a date without a rate are all counted at the nearest rate", async () => {
+  it("DAT-01@poc EC3: several transactions on a date without a rate are all counted at the nearest rate", async () => {
     const result = await totals(officialRates({ EUR: { "2026-10-29": "40" } })).total(
       [group("UAH", "2026-11-01", "-2000", 4), group("UAH", "2026-10-29", "400")],
       "EUR",
@@ -181,13 +181,13 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     expect(result).toMatchObject({ approximate: true, nearestRateCount: 4 });
   });
 
-  it("DAT-01@PoC FR 12: a cross rate through the hryvnia (USD → EUR) is the official one of the date", async () => {
+  it("DAT-01@poc FR 12: a cross rate through the hryvnia (USD → EUR) is the official one of the date", async () => {
     const rates = officialRates({ EUR: { "2026-10-01": "40" }, USD: { "2026-10-01": "36" } });
     const result = await totals(rates).total([group("USD", "2026-10-01", "-100")], "EUR");
     expect(result.total?.equals(money("-90", "EUR"))).toBe(true);
   });
 
-  it("DAT-01@PoC AC6: no EUR rate on or before 05.01 → partial −100,00 € «без 1 запису: немає курсу», not 0, not a later rate", async () => {
+  it("DAT-01@poc AC6: no EUR rate on or before 05.01 → partial −100,00 € «без 1 запису: немає курсу», not 0, not a later rate", async () => {
     const rates = officialRates({ EUR: { "2026-11-01": "40" } });
     const result = await totals(rates).total(
       [group("EUR", "2026-11-03", "-100"), group("UAH", "2026-01-05", "-1000")],
@@ -203,7 +203,7 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     });
   });
 
-  it("DAT-01@PoC EC5: records without any rate are left out; the rest keep «приблизно» and its count", async () => {
+  it("DAT-01@poc EC5: records without any rate are left out; the rest keep «приблизно» and its count", async () => {
     const rates = officialRates({ EUR: { "2026-10-29": "40" } });
     const result = await totals(rates).total(
       [
@@ -224,13 +224,13 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     });
   });
 
-  it("DAT-01@PoC EC5: no record has a rate → no total at all, only the marker; never 0", async () => {
+  it("DAT-01@poc EC5: no record has a rate → no total at all, only the marker; never 0", async () => {
     const result = await totals(officialRates({})).total([group("UAH", "2026-10-01", "-1000", 2)], "EUR");
     expect(result.total).toBeNull();
     expect(result).toMatchObject({ count: 2, partial: true, noRateCount: 2 });
   });
 
-  it("DAT-01@PoC FR 12: every rate of a total is read in one call, each (currency, date) once", async () => {
+  it("DAT-01@poc FR 12: every rate of a total is read in one call, each (currency, date) once", async () => {
     const rates = officialRates({ EUR: { "2016-01-01": "40" }, USD: { "2016-01-01": "32" } });
     const days = Array.from({ length: 400 }, (_, i) =>
       new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10),
@@ -242,7 +242,7 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     expect(result).toMatchObject({ count: 1201, partial: false, noRateCount: 0 });
   });
 
-  it("DAT-01@PoC FR 12: a failed rate read fails the total, it is never shown as «немає курсу»", async () => {
+  it("DAT-01@poc FR 12: a failed rate read fails the total, it is never shown as «немає курсу»", async () => {
     const broken: DatedRates = {
       rates: () => Promise.reject(new Error("connection terminated")),
       covers: () => true,
@@ -253,7 +253,7 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
     );
   });
 
-  it("DAT-01@PoC FR 12: one currency → its exact sum, no «конвертовано», no rate asked; an empty list → 0", async () => {
+  it("DAT-01@poc FR 12: one currency → its exact sum, no «конвертовано», no rate asked; an empty list → 0", async () => {
     const rates = officialRates({});
     const result = await totals(rates).total(
       [group("EUR", "2026-11-03", "-100.10"), group("EUR", "2026-11-04", "0.05")],
@@ -268,8 +268,8 @@ describe("DAT-01@PoC: totals in the reporting currency at the official rate of e
   });
 });
 
-describe("DAT-01@PoC v2 FR 13, FR 14: the space's «сьогодні» and the sources of the rates", () => {
-  it("DAT-01@PoC v2 FR 14: «сьогодні» of the caller's space, not the Kyiv date, dates the values and counts a rate's age — 3 days plain, 4 «приблизно»", async () => {
+describe("DAT-01@accounts FR 13, FR 14: the space's «сьогодні» and the sources of the rates", () => {
+  it("DAT-01@accounts FR 14: «сьогодні» of the caller's space, not the Kyiv date, dates the values and counts a rate's age — 3 days plain, 4 «приблизно»", async () => {
     // The clock's Kyiv date is 12.11; the space's own day is passed by the caller.
     const rates = officialRates({ EUR: { "2026-11-09": "50" } });
     const value = [group("UAH", null, "-500")];
@@ -280,7 +280,7 @@ describe("DAT-01@PoC v2 FR 13, FR 14: the space's «сьогодні» and the s
     expect(rates.asked).toEqual(["UAH>EUR@2026-11-12", "UAH>EUR@2026-11-13"]);
   });
 
-  it("DAT-01@PoC v2 FR 14: a `today` that is not YYYY-MM-DD is refused before any rate is read", async () => {
+  it("DAT-01@accounts FR 14: a `today` that is not YYYY-MM-DD is refused before any rate is read", async () => {
     const rates = officialRates({ EUR: { "2026-11-09": "50" } });
     await expect(
       totals(rates).total([group("UAH", null, "-1")], "EUR", { today: "12.11.2026" }),
@@ -288,7 +288,7 @@ describe("DAT-01@PoC v2 FR 13, FR 14: the space's «сьогодні» and the s
     expect(rates.calls).toBe(0);
   });
 
-  it("DAT-01@PoC v2 FR 13: the hint names each source of the rates used once, sorted; none when nothing was converted or a record had no rate", async () => {
+  it("DAT-01@accounts FR 13: the hint names each source of the rates used once, sorted; none when nothing was converted or a record had no rate", async () => {
     const rates = officialRates({ EUR: { "2026-10-01": "40" }, USD: { "2026-10-01": "41" } });
     const result = await totals(rates).total(
       [

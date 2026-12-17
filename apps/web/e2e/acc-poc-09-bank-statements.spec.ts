@@ -155,9 +155,9 @@ test("ACC-POC-09: the Revolut EUR statement — the reverted rows are not import
   }
 });
 
-// FIN-01@PoC FR 19 (defect #1126, S3): after the loan statement is imported, the loan is shown as a debt with a minus, as
+// FIN-01@poc FR 19 (defect #1126, S3): after the loan statement is imported, the loan is shown as a debt with a minus, as
 // a card is, and «Кредитні» shows «Кредити: −<сума>» with one minus.
-test("ACC-POC-09: «Рахунки» after the BBVA loan statement — «Кредити: −<сума>» with one minus (FIN-01@PoC FR 19, defect 1126)", async ({
+test("ACC-POC-09: «Рахунки» after the BBVA loan statement — «Кредити: −<сума>» with one minus (FIN-01@poc FR 19, defect 1126)", async ({
   browser,
 }) => {
   test.setTimeout(150_000);
@@ -184,7 +184,7 @@ test("ACC-POC-09: «Рахунки» after the BBVA loan statement — «Кре�
       )
       .toBe(true);
     // A loan is a debt with a minus, as a card is; the bank's «INTERESES PRÉSTAMO» rows replace the calculated interest
-    // of their months (FIN-01@PoC FR 26, #1215), so the debt is the statement's closing balance.
+    // of their months (FIN-01@poc FR 26, #1215), so the debt is the statement's closing balance.
     expect(Number(seen)).toBeLessThan(0);
     expect(seen).toBe(data.entry(loan.file).closingBalance);
     await world.page.goto("/#/money/accounts");

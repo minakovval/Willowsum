@@ -634,18 +634,52 @@ describe('dashboard audit (owner, 2026-12-12)', () => {
     assert.match(bare, /на день ліміту вистачить/u);
     assert.doesNotMatch(bare, /минулий тиждень|\(\)|undefined/u);
   });
-  // owner, 2026-12-12: «це треба відображати на борді серед усіх інших витрат»
-  it('sessions outside the lead are a spend category, and the data check says when none are recorded', async () => {
+  // owner, 2026-12-12: «це треба відображати на борді серед усіх інших витрат»;
+  // owner, 2026-12-15: every session is split by step — «але не лише ведучого, а всіх сессій»
+  it('sessions outside the lead are split into the step categories, the note says how much they are, and the data check says when none are recorded', async () => {
     const T = structuredClone(STATE);
-    T.spend.cats.other = 650; T.spend.split.at(-2).other = 40; T.dataq.other7 = 3; T.dataq.otherUsd7 = 120;
+    T.spend.cats.req = 650; T.spend.cats.own = 120; T.spend.stepFrom = '2026-12-11'; T.spend.split.at(-2).req = 40;
+    T.dataq.other7 = 3; T.dataq.otherUsd7 = 120;
     const w = await open({ state: T });
     const tiles = doc(w).getElementById('cattiles').textContent;
-    assert.match(tiles, /Інші сесії\$650/u);
+    assert.match(tiles, /Вимоги\$650/u);
+    assert.doesNotMatch(tiles, /Інші сесії/u, 'no category of its own: those sessions are in the step categories');
+    const note = doc(w).getElementById('catnote').textContent;
+    assert.match(note, /день ведучого і ваші сесії — за кроками/u);
+    assert.match(note, /Ваші сесії й окремі сесії поза ведучим — \$120 з /u);
+    assert.match(note, /До 11 грудня день ведучого записано без кроків/u);
     assert.match(doc(w).getElementById('dqbox').textContent, /Сесії поза ведучим за 7 днів≈\$120/u);
     const old = await open({ state: STATE }); // built before the category: $0, not NaN
-    assert.match(doc(old).getElementById('cattiles').textContent, /Інші сесії\$0/u);
+    assert.match(doc(old).getElementById('cattiles').textContent, /Вимоги\$0/u);
+    assert.match(doc(old).getElementById('catnote').textContent, /— \$0 з .*До початку обліку за кроками/u);
     assert.match(doc(old).getElementById('dqbox').textContent, /записів owner-session немає/u);
-    for (const x of [w, old]) assert.doesNotMatch(['cattiles', 'ssvg', 'wsvg', 'psvg'].map((id) => doc(x).getElementById(id)?.outerHTML ?? '').join(''), /undefined|NaN/u,
-      'the SP chart has no «Інші сесії» part: those sessions merge no PRs');
+    for (const x of [w, old]) assert.doesNotMatch(['cattiles', 'catnote', 'ssvg', 'wsvg', 'psvg'].map((id) => doc(x).getElementById(id)?.outerHTML ?? '').join(''), /undefined|NaN/u);
+  });
+  // owner, 2026-12-16: «хочу розуміти алокацію витрат ведучого, на що саме прийшли ці ресурси»
+  it('under the tiles: what the lead’s coordination went to — by PR kind and by what woke him, «оцінка» while estimated; none in an old state', async () => {
+    const T = structuredClone(STATE);
+    T.spend.coord = { src: 'estimate', from: '2026-12-11', to: '2026-12-15', days: 5, usd: 388,
+      kind: { dev: 135.4, req: 32, proc: 72.3, fix: 33.5, misc: 4.6, none: 110.2 },
+      cause: { agent: 173.5, workflow: 0, background: 56.9, github: 90.3, merge: 9.4, owner: 42.4, platform: 15.4 },
+      top: [{ pr: '#1672', cat: 'proc', usd: 5.2 }, { pr: '<img src=x onerror=alert(1)>', cat: 'dev', usd: 4 }] };
+    const w = await open({ state: T });
+    const fold = doc(w).getElementById('coordfold');
+    assert.equal(fold.hidden, false);
+    assert.match(doc(w).getElementById('coordsum').textContent, /\$388 · 11 грудня – 15 грудня оцінка/u);
+    const box = doc(w).getElementById('coordbox');
+    assert.match(box.textContent, /Який вид роботи він координувавРозробка\$135 · 35%Без PR\$110 · 28%Процеси\$72 · 19%/u);
+    assert.match(box.textContent, /Що його будилоЗвіти агентів\$174 · 45%Події GitHub\$90 · 23%/u);
+    assert.doesNotMatch(box.textContent, /Workflow/u, 'a cause with nothing is not listed');
+    assert.match(box.textContent, /Оцінка: справжню ціну кожного ходу ведучого ще не записано/u);
+    assert.equal(box.querySelectorAll('a[href$="/pull/1672"]').length, 1);
+    assert.equal(box.querySelector('img'), null, 'only #N goes into a link');
+    assert.doesNotMatch(fold.outerHTML, /undefined|NaN/u);
+    T.spend.coord.src = 'record';
+    const rec = await open({ state: T });
+    assert.doesNotMatch(doc(rec).getElementById('coordsum').textContent, /оцінка/u);
+    assert.match(doc(rec).getElementById('coordbox').textContent, /Кожен виклик моделі ведучого віднесено до ходу.*\(5 днів із записом\)/u);
+    const O = structuredClone(STATE); delete O.spend.coord;
+    const old = await open({ state: O }); // built before spend.coord: the block stays hidden
+    assert.equal(doc(old).getElementById('coordfold').hidden, true);
   });
 });

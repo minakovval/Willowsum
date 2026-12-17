@@ -18,6 +18,7 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import { categoryOf, codeOf, counted, ruleText, useRules, type Refs, type Rule, type Run } from "./api.ts";
 import { HistoryUploadDialog } from "./history/HistoryUploadDialog.tsx";
 import { usePendingSuggestions } from "./suggestions/api.ts";
+import { MergeOffer } from "./merge/MergeOffer.tsx";
 import { RuleDialog, type Saved } from "./RuleDialog.tsx";
 import { RunNotice } from "./RunNotice.tsx";
 import "./rules.css";
@@ -191,7 +192,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
             <a className="ws-button rules-suggestions" href={hrefFor(childPath("ruleSuggestions"))}>
               {pending !== null && pending > 0
                 ? t("rules.suggestions.link", { count: pending })
-                : t("suggestions.title")}
+                : t("suggestions.crumb")}
             </a>
             <Button
               icon="upload"
@@ -232,6 +233,7 @@ function RulesBody({ rules, refs, reload, title }: ReturnType<typeof useRules> &
         </section>
       ) : (
         <>
+          <MergeOffer rules={list} refs={refs} onChanged={reload} />
           <div className="rules-toolbar">
             <Field
               label={t("rules.search")}

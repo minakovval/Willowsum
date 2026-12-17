@@ -10,7 +10,7 @@ import {
 } from "./index.ts";
 
 /**
- * FIN-01@PoC FR 26 follow-ups of #849: the loans' calculated interest for «Борги» at several dates (BUD-19 FR 1, FR 7)
+ * FIN-01@poc FR 26 follow-ups of #849: the loans' calculated interest for «Борги» at several dates (BUD-19 FR 1, FR 7)
  * and for the budget's actuals (BUD-02 FR 9; lead decision 2026-11-30). «Кредит» 12 000,00 € at 6 %, the journal's debt
  * before each payment 12 000,00 € (a stub). Amounts in cents; synthetic data.
  */
@@ -73,8 +73,8 @@ const op = (
 
 const payments = [op("september", 65_000, "2026-09-05"), op("october", 65_000, "2026-10-05")];
 
-describe("FIN-01@PoC FR 26, BUD-19@PoC FR 7: the carried interest at several dates, from one calculation", () => {
-  it("FIN-01@PoC FR 26, BUD-19@PoC FR 7: before a payment nothing is carried; after it, its interest; at month ends the interest up to each", async () => {
+describe("FIN-01@poc FR 26, BUD-19@poc FR 7: the carried interest at several dates, from one calculation", () => {
+  it("FIN-01@poc FR 26, BUD-19@poc FR 7: before a payment nothing is carried; after it, its interest; at month ends the interest up to each", async () => {
     const at = await carriedLoanInterestAt(reads(payments, null), "space-1", [
       "2026-09-04",
       "2026-09-30",
@@ -84,7 +84,7 @@ describe("FIN-01@PoC FR 26, BUD-19@PoC FR 7: the carried interest at several dat
     expect(at.map((m) => minor(m.get("loan-wallet")))).toEqual([undefined, "6000", "12030"]);
   });
 
-  it("FIN-01@PoC FR 26, BUD-19@PoC FR 7: «Оновити залишок» on 2026-10-10 — a date before it carries the earlier interest (the journal does not hold the adjustment yet); a date on or after it, only later payments'", async () => {
+  it("FIN-01@poc FR 26, BUD-19@poc FR 7: «Оновити залишок» on 2026-10-10 — a date before it carries the earlier interest (the journal does not hold the adjustment yet); a date on or after it, only later payments'", async () => {
     const at = await carriedLoanInterestAt(reads(payments, "2026-10-10"), "space-1", [
       "2026-09-30",
       "2026-10-10",
@@ -93,20 +93,20 @@ describe("FIN-01@PoC FR 26, BUD-19@PoC FR 7: the carried interest at several dat
     expect(at.map((m) => minor(m.get("loan-wallet")))).toEqual(["6000", undefined, undefined]);
   });
 
-  it("FIN-01@PoC FR 26: no dates — no read", async () => {
+  it("FIN-01@poc FR 26: no dates — no read", async () => {
     expect(await carriedLoanInterestAt(reads(payments, null), "space-1", [])).toEqual([]);
   });
 });
 
-describe("FIN-01@PoC FR 26, BUD-02@PoC FR 9: the loans' interest of the dates for the budget", () => {
-  it("FIN-01@PoC FR 26, BUD-02@PoC FR 9: only the dates' interest, calculated in «Відсотки за кредитами», with the loan's account", async () => {
+describe("FIN-01@poc FR 26, BUD-02@poc FR 9: the loans' interest of the dates for the budget", () => {
+  it("FIN-01@poc FR 26, BUD-02@poc FR 9: only the dates' interest, calculated in «Відсотки за кредитами», with the loan's account", async () => {
     const spending = await loanSpending(reads(payments, null), "space-1", "2026-10-01", "2026-10-31");
     expect(spending.map((s) => [s.accountId, s.categoryId, minor(s.amount), s.date, s.calculated])).toEqual([
       ["loan", "interest", "-6030", "2026-10-05", true],
     ]);
   });
 
-  it("FIN-01@PoC FR 26, BUD-02@PoC FR 10: a month with the bank's imported interest operation — that operation, not calculated, instead of the calculation", async () => {
+  it("FIN-01@poc FR 26, BUD-02@poc FR 10: a month with the bank's imported interest operation — that operation, not calculated, instead of the calculation", async () => {
     const bank = op("bank", -5_800, "2026-10-20", "imported");
     const spending = await loanSpending(
       reads([...payments, bank], null, new Map([["bank", "interest"]])),
@@ -119,7 +119,7 @@ describe("FIN-01@PoC FR 26, BUD-02@PoC FR 9: the loans' interest of the dates fo
     ]);
   });
 
-  it("FIN-01@PoC FR 26, BUD-02@PoC FR 9: a window that ends before the month's payment has none of it", async () => {
+  it("FIN-01@poc FR 26, BUD-02@poc FR 9: a window that ends before the month's payment has none of it", async () => {
     expect(await loanSpending(reads(payments, null), "space-1", "2026-10-01", "2026-10-04")).toEqual([]);
   });
 });

@@ -23,7 +23,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * DAT-03@PoC a) (wave 2 row 17 — the server part), through the real API and worker on a real PostgreSQL. The engine is
+ * DAT-03@poc a) (wave 2 row 17 — the server part), through the real API and worker on a real PostgreSQL. The engine is
  * one for every entity (FR 1); the three actions of the transactions list come with their fields (rows 20, 21, 24), so
  * these tests drive it with a synthetic entity «test-records» behind the same ports a module implements: records with
  * a version and a label, kept per space, invisible to a scoped member and to every other space. Every value is
@@ -270,8 +270,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("DAT-03@PoC FR 3, FR 4: the summary before the run writes nothing", () => {
-  it("DAT-03@PoC FR 3: 12 selected, 2 already with the value → «Зміниться 10, пропущено 2: без змін», nothing written", async () => {
+describe("DAT-03@poc FR 3, FR 4: the summary before the run writes nothing", () => {
+  it("DAT-03@poc FR 3: 12 selected, 2 already with the value → «Зміниться 10, пропущено 2: без змін», nothing written", async () => {
     const space = await newSpace();
     const ids = [...seed(space, 2, { label: "Продукти" }), ...seed(space, 10)];
     const res = await call(space, "POST", "/v1/bulk-actions/preview", byIds(ids, "Продукти"));
@@ -298,7 +298,7 @@ describe("DAT-03@PoC FR 3, FR 4: the summary before the run writes nothing", () 
     ).toBe(0);
   });
 
-  it("DAT-03@PoC FR 4: the reasons — «недоступний», «без змін», «невалідний» with its code, at most 3 examples each", async () => {
+  it("DAT-03@poc FR 4: the reasons — «недоступний», «без змін», «невалідний» with its code, at most 3 examples each", async () => {
     const space = await newSpace();
     const same = seed(space, 4, { label: "Мітка" });
     const locked = seed(space, 1, { locked: "yes" });
@@ -320,7 +320,7 @@ describe("DAT-03@PoC FR 3, FR 4: the summary before the run writes nothing", () 
     ]);
   });
 
-  it("DAT-03@PoC FR 1: «усі за фільтром» sends the filter and the unticked records, not the ids; a bad filter is 400", async () => {
+  it("DAT-03@poc FR 1: «усі за фільтром» sends the filter and the unticked records, not the ids; a bad filter is 400", async () => {
     const space = await newSpace();
     const ids = seed(space, 5);
     seed(space, 3, { group: "g2" });
@@ -337,8 +337,8 @@ describe("DAT-03@PoC FR 3, FR 4: the summary before the run writes nothing", () 
   });
 });
 
-describe("DAT-03@PoC FR 5, FR 6: the run", () => {
-  it("DAT-03@PoC FR 6: 50 records or fewer run at once — the report is final in the answer", async () => {
+describe("DAT-03@poc FR 5, FR 6: the run", () => {
+  it("DAT-03@poc FR 6: 50 records or fewer run at once — the report is final in the answer", async () => {
     const space = await newSpace();
     const ids = seed(space, 50);
     const r = await start(space, byIds(ids));
@@ -353,7 +353,7 @@ describe("DAT-03@PoC FR 5, FR 6: the run", () => {
     expect(r.undo.available).toBe(true);
   });
 
-  it("DAT-03@PoC AC2: 300 «за фільтром» run in the background — «Оброблено X з 300» grows while other requests are served", async () => {
+  it("DAT-03@poc AC2: 300 «за фільтром» run in the background — «Оброблено X з 300» grows while other requests are served", async () => {
     const space = await newSpace();
     seed(space, 300);
     const r = await start(space, byFilter());
@@ -370,7 +370,7 @@ describe("DAT-03@PoC FR 5, FR 6: the run", () => {
     expect(await report(space, r.id)).toMatchObject({ status: "completed", processed: 300, changed: 300 });
   });
 
-  it("DAT-03@PoC FR 5: each record goes through the target's single-edit rules — a refusal is «невалідний» with its code", async () => {
+  it("DAT-03@poc FR 5: each record goes through the target's single-edit rules — a refusal is «невалідний» with its code", async () => {
     const space = await newSpace();
     const ids = seed(space, 3);
     const r = await start(space, byIds(ids, "refused"));
@@ -378,7 +378,7 @@ describe("DAT-03@PoC FR 5, FR 6: the run", () => {
     expect(r.skippedRecords).toEqual(ids.map((id) => ({ id, reason: "invalid", issue: "label.refused" })));
   });
 
-  it("DAT-03@PoC AC6: a record changed by someone else during the background run is skipped as «конфлікт»", async () => {
+  it("DAT-03@poc AC6: a record changed by someone else during the background run is skipped as «конфлікт»", async () => {
     const space = await newSpace();
     const ids = seed(space, 60);
     const r = await start(space, byIds(ids));
@@ -393,7 +393,7 @@ describe("DAT-03@PoC FR 5, FR 6: the run", () => {
     expect(label(space, ids[44]!)).toBe("Інша");
   });
 
-  it("DAT-03@PoC EC1: a record changed during the action keeps the other user's value and is marked as a conflict", async () => {
+  it("DAT-03@poc EC1: a record changed during the action keeps the other user's value and is marked as a conflict", async () => {
     const space = await newSpace();
     const ids = seed(space, 55);
     const r = await start(space, byIds(ids));
@@ -408,7 +408,7 @@ describe("DAT-03@PoC FR 5, FR 6: the run", () => {
     expect(label(space, ids[54]!)).toBe("Пізніша");
   });
 
-  it("DAT-03@PoC AC7: while a background action runs, a second one is refused «Інша масова дія ще виконується»", async () => {
+  it("DAT-03@poc AC7: while a background action runs, a second one is refused «Інша масова дія ще виконується»", async () => {
     const space = await newSpace();
     const r = await start(space, byIds(seed(space, 60)));
     const second = await call(space, "POST", "/v1/bulk-actions", byIds(seed(space, 3)));
@@ -420,12 +420,12 @@ describe("DAT-03@PoC FR 5, FR 6: the run", () => {
   });
 });
 
-describe("DAT-03@PoC FR 7, AC10: at most 500 records (NFR-15@PoC FR 17)", () => {
-  it("DAT-03@PoC FR 7: the limit is the platform's technical limit", () => {
+describe("DAT-03@poc FR 7, AC10: at most 500 records (NFR-15@poc FR 17)", () => {
+  it("DAT-03@poc FR 7: the limit is the platform's technical limit", () => {
     expect(BULK_ITEMS_MAX).toBe(TECHNICAL_LIMITS.bulkItems);
   });
 
-  it("DAT-03@PoC AC10: 600 selected — refused with the maximum of 500 (422 LIMIT_REACHED), by ids or by filter; 500 pass", async () => {
+  it("DAT-03@poc AC10: 600 selected — refused with the maximum of 500 (422 LIMIT_REACHED), by ids or by filter; 500 pass", async () => {
     const space = await newSpace();
     const ids = seed(space, 600);
     for (const body of [byIds(ids), byFilter()]) {
@@ -442,8 +442,8 @@ describe("DAT-03@PoC FR 7, AC10: at most 500 records (NFR-15@PoC FR 17)", () => 
   });
 });
 
-describe("DAT-03@PoC FR 8, FR 9: the report and «Відмінити»", () => {
-  it("DAT-03@PoC AC3: undone 3 hours later — 9 of 10 records back, the one changed by hand stays «не відновлено»", async () => {
+describe("DAT-03@poc FR 8, FR 9: the report and «Відмінити»", () => {
+  it("DAT-03@poc AC3: undone 3 hours later — 9 of 10 records back, the one changed by hand stays «не відновлено»", async () => {
     now = START;
     const space = await newSpace();
     const ids = seed(space, 10, { label: "Стара" });
@@ -467,7 +467,7 @@ describe("DAT-03@PoC FR 8, FR 9: the report and «Відмінити»", () => {
     now = START;
   });
 
-  it("DAT-03@PoC AC4: 25 hours after the end «Відмінити» is not available; a minute before the end it still is", async () => {
+  it("DAT-03@poc AC4: 25 hours after the end «Відмінити» is not available; a minute before the end it still is", async () => {
     now = START;
     const space = await newSpace();
     const ids = seed(space, 2);
@@ -488,7 +488,7 @@ describe("DAT-03@PoC FR 8, FR 9: the report and «Відмінити»", () => {
     now = START;
   });
 
-  it("DAT-03@PoC FR 8: «Відмінити» is not offered while the action still runs", async () => {
+  it("DAT-03@poc FR 8: «Відмінити» is not offered while the action still runs", async () => {
     const space = await newSpace();
     const r = await start(space, byIds(seed(space, 60)));
     expect(r.undo.available).toBe(false);
@@ -497,8 +497,8 @@ describe("DAT-03@PoC FR 8, FR 9: the report and «Відмінити»", () => {
   });
 });
 
-describe("DAT-03@PoC FR 10, AC8: an interrupted action and «Продовжити»", () => {
-  it("DAT-03@PoC AC8: interrupted on the 121st of 400 — «Перервано»; «Продовжити» runs from the 121st, the first 120 are not repeated", async () => {
+describe("DAT-03@poc FR 10, AC8: an interrupted action and «Продовжити»", () => {
+  it("DAT-03@poc AC8: interrupted on the 121st of 400 — «Перервано»; «Продовжити» runs from the 121st, the first 120 are not repeated", async () => {
     const space = await newSpace();
     const ids = seed(space, 400);
     const r = await start(space, byFilter());
@@ -523,7 +523,7 @@ describe("DAT-03@PoC FR 10, AC8: an interrupted action and «Продовжит�
     );
   });
 
-  it("DAT-03@PoC EC2: a record written just before the failure is not written again and counts as changed", async () => {
+  it("DAT-03@poc EC2: a record written just before the failure is not written again and counts as changed", async () => {
     const space = await newSpace();
     const ids = seed(space, 60);
     const r = await start(space, byIds(ids));
@@ -542,7 +542,7 @@ describe("DAT-03@PoC FR 10, AC8: an interrupted action and «Продовжит�
     expect(ids.map((id) => writes.get(id))).toEqual(Array(60).fill(1));
   });
 
-  it("DAT-03@PoC FR 9, FR 11: records written before a failure count as changed even if «Продовжити» is never pressed — the group entry lists them and «Відмінити» restores them", async () => {
+  it("DAT-03@poc FR 9, FR 11: records written before a failure count as changed even if «Продовжити» is never pressed — the group entry lists them and «Відмінити» restores them", async () => {
     const space = await newSpace();
     const ids = seed(space, 60);
     const r = await start(space, byIds(ids));
@@ -560,7 +560,7 @@ describe("DAT-03@PoC FR 10, AC8: an interrupted action and «Продовжит�
     expect((await report(space, r.id)).undo).toMatchObject({ restored: 4, notRestored: 0 });
   });
 
-  it("ARC-04@PoC FR 4 / DAT-03@PoC FR 10: a dead job of a run goes back to the queue with the daily recovery and the run ends", async () => {
+  it("ARC-04@poc FR 4 / DAT-03@poc FR 10: a dead job of a run goes back to the queue with the daily recovery and the run ends", async () => {
     const space = await newSpace();
     const r = await start(space, byIds(seed(space, 60)));
     await db.owner.query(
@@ -604,7 +604,7 @@ describe("DAT-03@PoC FR 10, AC8: an interrupted action and «Продовжит�
       ).rowCount,
     );
 
-  it("ARC-04@PoC FR 4 / DAT-03@PoC FR 11: a dead bulk-actions.audit job goes back to the queue with the daily recovery and the group entry is written", async () => {
+  it("ARC-04@poc FR 4 / DAT-03@poc FR 11: a dead bulk-actions.audit job goes back to the queue with the daily recovery and the group entry is written", async () => {
     const space = await newSpace();
     const r = await start(space, byIds(seed(space, 60)));
     for (let i = 0; i < 10 && (await report(space, r.id)).status === "running"; i++)
@@ -619,7 +619,7 @@ describe("DAT-03@PoC FR 10, AC8: an interrupted action and «Продовжит�
     expect(await groupEntries(space, r.id)).toHaveLength(1);
   });
 
-  it("ARC-04@PoC FR 4 / DAT-03@PoC FR 9: a dead bulk-actions.undo job (the fallback of the route's own run) goes back to the queue with the daily recovery and writes nothing twice", async () => {
+  it("ARC-04@poc FR 4 / DAT-03@poc FR 9: a dead bulk-actions.undo job (the fallback of the route's own run) goes back to the queue with the daily recovery and writes nothing twice", async () => {
     const space = await newSpace();
     const ids = seed(space, 60);
     const r = await start(space, byIds(ids));
@@ -639,8 +639,8 @@ describe("DAT-03@PoC FR 10, AC8: an interrupted action and «Продовжит�
   });
 });
 
-describe("DAT-03@PoC FR 11, AC9: one group entry in the audit log", () => {
-  it("DAT-03@PoC AC9: a completed action is one group entry listing the records with values before and after", async () => {
+describe("DAT-03@poc FR 11, AC9: one group entry in the audit log", () => {
+  it("DAT-03@poc AC9: a completed action is one group entry listing the records with values before and after", async () => {
     const space = await newSpace();
     const ids = seed(space, 3, { label: "Було" });
     const r = await start(space, byIds(ids, "Стало"));
@@ -655,7 +655,7 @@ describe("DAT-03@PoC FR 11, AC9: one group entry in the audit log", () => {
     ]);
   });
 
-  it("DAT-03@PoC FR 11: «Відмінити» is a group entry too, with the restored records only", async () => {
+  it("DAT-03@poc FR 11: «Відмінити» is a group entry too, with the restored records only", async () => {
     const space = await newSpace();
     const ids = seed(space, 2);
     const r = await start(space, byIds(ids));
@@ -668,7 +668,7 @@ describe("DAT-03@PoC FR 11, AC9: one group entry in the audit log", () => {
     expect(entries[1]!.changes.slice(1).map((c) => c.record)).toEqual([ids[0]]);
   });
 
-  it("DAT-03@PoC EC3: a record's own history shows no bulk change — it is only in the group entry", async () => {
+  it("DAT-03@poc EC3: a record's own history shows no bulk change — it is only in the group entry", async () => {
     const space = await newSpace();
     const [id] = seed(space, 1);
     await start(space, byIds([id!]));
@@ -677,8 +677,8 @@ describe("DAT-03@PoC FR 11, AC9: one group entry in the audit log", () => {
   });
 });
 
-describe("DAT-03@PoC AC5, AC11: another space", () => {
-  it("DAT-03@PoC AC5: ids of another space are skipped as «недоступний», like ids that do not exist, and listed by id only", async () => {
+describe("DAT-03@poc AC5, AC11: another space", () => {
+  it("DAT-03@poc AC5: ids of another space are skipped as «недоступний», like ids that do not exist, and listed by id only", async () => {
     const space = await newSpace();
     const neighbour = await newSpace();
     const mine = seed(space, 2);
@@ -693,7 +693,7 @@ describe("DAT-03@PoC AC5, AC11: another space", () => {
     expect(theirs.map((id) => label(neighbour, id))).toEqual(["Сусідська таємниця", "Сусідська таємниця"]);
   });
 
-  it("DAT-03@PoC AC11: a user outside the space gets «not found» — no records, counts or sums of the space", async () => {
+  it("DAT-03@poc AC11: a user outside the space gets «not found» — no records, counts or sums of the space", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const ids = seed(space, 3);
@@ -715,7 +715,7 @@ describe("DAT-03@PoC AC5, AC11: another space", () => {
     expect(ids.slice(1).every((id) => label(space, id) === null)).toBe(true);
   });
 
-  it("DAT-03@PoC «Права доступу»: another account of the same space does not see the action (only its author)", async () => {
+  it("DAT-03@poc «Права доступу»: another account of the same space does not see the action (only its author)", async () => {
     const space = await newSpace();
     const r = await start(space, byIds(seed(space, 1)));
     expect(
@@ -724,9 +724,9 @@ describe("DAT-03@PoC AC5, AC11: another space", () => {
   });
 });
 
-describe("DAT-03@PoC «Права доступу», «Ліміти плану»", () => {
+describe("DAT-03@poc «Права доступу», «Ліміти плану»", () => {
   it.each(["owner", "admin", "editor"])(
-    "DAT-03@PoC «Права доступу»: a %s previews, runs and undoes",
+    "DAT-03@poc «Права доступу»: a %s previews, runs and undoes",
     async (role) => {
       const space = await newSpace();
       const ids = seed(space, 2);
@@ -746,7 +746,7 @@ describe("DAT-03@PoC «Права доступу», «Ліміти плану»"
     ["advisor", {}],
     ["editor", { scoped: true }],
   ] as const)(
-    "DAT-03@PoC «Права доступу»: a %s %o changes nothing (403) and a scoped member sees no action",
+    "DAT-03@poc «Права доступу»: a %s %o changes nothing (403) and a scoped member sees no action",
     async (role, extra) => {
       const space = await newSpace();
       const ids = seed(space, 2);
@@ -766,7 +766,7 @@ describe("DAT-03@PoC «Права доступу», «Ліміти плану»"
     },
   );
 
-  it("DAT-03@PoC «Ліміти плану»: behind the flag `data.bulk_actions` — off, the routes do not exist (404) and nothing runs", async () => {
+  it("DAT-03@poc «Ліміти плану»: behind the flag `data.bulk_actions` — off, the routes do not exist (404) and nothing runs", async () => {
     const space = await newSpace();
     const ids = seed(space, 2);
     off.add("data.bulk_actions");
@@ -779,8 +779,8 @@ describe("DAT-03@PoC «Права доступу», «Ліміти плану»"
   });
 });
 
-describe("NFR-12@PoC FR 3: erasure", () => {
-  it("NFR-12@PoC FR 3: the space's erasure takes its bulk actions, their records' values and their queue rows", async () => {
+describe("NFR-12@poc FR 3: erasure", () => {
+  it("NFR-12@poc FR 3: the space's erasure takes its bulk actions, their records' values and their queue rows", async () => {
     const space = await newSpace();
     const neighbour = await newSpace();
     await start(space, byIds(seed(space, 2)));
@@ -802,14 +802,14 @@ describe("NFR-12@PoC FR 3: erasure", () => {
   });
 });
 
-describe("DAT-03@PoC FR 11 (#272 item 2): the size of a record's part of the group audit entry is bounded by the engine", () => {
+describe("DAT-03@poc FR 11 (#272 item 2): the size of a record's part of the group audit entry is bounded by the engine", () => {
   const raw = (ids: readonly string[], values: Record<string, string | null>) => ({
     action: "test-records.set-raw",
     selection: { kind: "ids", ids },
     params: { values },
   });
 
-  it("DAT-03@PoC FR 11: a plan with a value of 1001 characters or five fields is skipped as «невалідний» (audit_size), nothing is written", async () => {
+  it("DAT-03@poc FR 11: a plan with a value of 1001 characters or five fields is skipped as «невалідний» (audit_size), nothing is written", async () => {
     const space = await newSpace();
     const [a, b, c] = seed(space, 3);
     const preview = await call(
@@ -832,7 +832,7 @@ describe("DAT-03@PoC FR 11 (#272 item 2): the size of a record's part of the gro
     expect(await jobsOf(space.householdId, "dead")).toBe(0);
   });
 
-  it("DAT-03@PoC FR 11: a record whose previous value is too long for the entry is skipped too, so the undo's entry fits as well", async () => {
+  it("DAT-03@poc FR 11: a record whose previous value is too long for the entry is skipped too, so the undo's entry fits as well", async () => {
     const space = await newSpace();
     const [id] = seed(space, 1, { label: "ї".repeat(1500) });
     const r = await start(space, byIds([id!], "Коротка"));
@@ -841,7 +841,7 @@ describe("DAT-03@PoC FR 11 (#272 item 2): the size of a record's part of the gro
   });
 });
 
-describe("DAT-03@PoC FR 6 (#272 item 3): idempotency keys of a bulk action belong to the account", () => {
+describe("DAT-03@poc FR 6 (#272 item 3): idempotency keys of a bulk action belong to the account", () => {
   const withKey = (space: Space, userId: string, key: string, body: unknown) =>
     app.inject({
       method: "POST",
@@ -855,7 +855,7 @@ describe("DAT-03@PoC FR 6 (#272 item 3): idempotency keys of a bulk action belon
       payload: JSON.stringify(body),
     });
 
-  it("DAT-03@PoC FR 6: another account of the space repeating the author's key and body gets no report of the author's action", async () => {
+  it("DAT-03@poc FR 6: another account of the space repeating the author's key and body gets no report of the author's action", async () => {
     const space = await newSpace();
     const body = byIds(seed(space, 2));
     const key = randomUUID();
@@ -878,8 +878,8 @@ describe("DAT-03@PoC FR 6 (#272 item 3): idempotency keys of a bulk action belon
   });
 });
 
-describe("DAT-03@PoC FR 11 (#272 item 5): the undo's entry never comes before the run's", () => {
-  it("DAT-03@PoC FR 11: the run's audit job is dead when the undo's job runs — the run's entry is written first, the undo's second", async () => {
+describe("DAT-03@poc FR 11 (#272 item 5): the undo's entry never comes before the run's", () => {
+  it("DAT-03@poc FR 11: the run's audit job is dead when the undo's job runs — the run's entry is written first, the undo's second", async () => {
     const space = await newSpace();
     const ids = seed(space, 3);
     const r = await start(space, byIds(ids));
@@ -904,7 +904,7 @@ describe("DAT-03@PoC FR 11 (#272 item 5): the undo's entry never comes before th
 });
 
 describe("#280 security (#272 item 5): the undo's entry comes after the entries of every run, the last one too", () => {
-  it("DAT-03@PoC FR 11: two runs (interrupted, «Продовжити»), both runs' audit jobs dead — the undo writes run 1, run 2, then itself", async () => {
+  it("DAT-03@poc FR 11: two runs (interrupted, «Продовжити»), both runs' audit jobs dead — the undo writes run 1, run 2, then itself", async () => {
     const space = await newSpace();
     const ids = seed(space, 60);
     const r = await start(space, byIds(ids));

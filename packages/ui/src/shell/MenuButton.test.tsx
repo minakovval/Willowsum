@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { FilterBar } from "../filter/FilterBar.tsx";
 import { MenuButton } from "./MenuButton.tsx";
 
-/** The menu button's action items (FIN-01@PoC FR 22: «Параметри» → «Показати закриті» on «Рахунки»). */
+/** The menu button's action items (FIN-01@poc FR 22: «Параметри» → «Показати закриті» on «Рахунки»). */
 describe("MenuButton action and checkbox items", () => {
   it("an item with `checked` is a menuitemcheckbox; choosing it runs the action, closes the menu and returns focus", () => {
     const onSelect = vi.fn();
@@ -63,9 +63,9 @@ const shellCss = readFileSync(
   "utf8",
 ).replace(/\s+/g, " ");
 
-/** The «…» card menu of S-053 (FIN-12@PoC d), GRID-02@PoC FR 15): «Закрити рахунок» is the dangerous item. */
+/** The «…» card menu of S-053 (FIN-12@poc d), GRID-02@poc FR 15): «Закрити рахунок» is the dangerous item. */
 describe("MenuButton dangerous item", () => {
-  it("CMP-61@PoC AC4: a dangerous item is last, after a separator, in `loss`; arrows skip the separator", () => {
+  it("CMP-61@poc AC4: a dangerous item is last, after a separator, in `loss`; arrows skip the separator", () => {
     render(
       <MenuButton
         menuLabel="Ще дії"
@@ -106,7 +106,7 @@ describe("MenuButton dangerous item", () => {
 });
 
 describe("MenuButton separators and note", () => {
-  it("BUD-01@PoC FR 12: `separator` puts a separator before an item; `note` is a line under the items that describes the menu", () => {
+  it("BUD-01@poc FR 12: `separator` puts a separator before an item; `note` is a line under the items that describes the menu", () => {
     render(
       <MenuButton
         menuLabel="Дії"
@@ -161,8 +161,8 @@ function Menu() {
   );
 }
 
-describe("CMP-61@PoC Menu keyboard", () => {
-  it("CMP-61@PoC AC1: «Параметри» is a native button — Enter and Space press it — and pressing it opens `role=menu` with the focus on the first item", () => {
+describe("CMP-61@poc Menu keyboard", () => {
+  it("CMP-61@poc AC1: «Параметри» is a native button — Enter and Space press it — and pressing it opens `role=menu` with the focus on the first item", () => {
     render(<Menu />);
     const button = screen.getByRole("button", { name: "Параметри" });
     // A native `<button type="button">` turns Enter and Space into a click in the browser; jsdom does not, so the click stands in for the key.
@@ -176,7 +176,7 @@ describe("CMP-61@PoC Menu keyboard", () => {
     expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Перший" }));
   });
 
-  it("CMP-61@PoC AC2: ↓ on the last item moves the focus to the first, ↑ on the first to the last", () => {
+  it("CMP-61@poc AC2: ↓ on the last item moves the focus to the first, ↑ on the first to the last", () => {
     render(<Menu />);
     fireEvent.click(screen.getByRole("button", { name: "Параметри" }));
     const [first, second, third] = screen.getAllByRole("menuitem");
@@ -191,7 +191,7 @@ describe("CMP-61@PoC Menu keyboard", () => {
     expect(document.activeElement).toBe(third);
   });
 
-  it("CMP-61@PoC AC3: Esc closes the menu and the focus goes back to the button, not to the item or the page", () => {
+  it("CMP-61@poc AC3: Esc closes the menu and the focus goes back to the button, not to the item or the page", () => {
     render(<Menu />);
     const button = screen.getByRole("button", { name: "Параметри" });
     fireEvent.click(button);
@@ -204,8 +204,8 @@ describe("CMP-61@PoC Menu keyboard", () => {
   });
 });
 
-describe("CMP-61@PoC Menu items", () => {
-  it("CMP-61@PoC AC6: every item has a 16 px icon to the left of its text", () => {
+describe("CMP-61@poc Menu items", () => {
+  it("CMP-61@poc AC6: every item has a 16 px icon to the left of its text", () => {
     render(<Menu />);
     fireEvent.click(screen.getByRole("button", { name: "Параметри" }));
     for (const item of screen.getAllByRole("menuitem")) {
@@ -220,7 +220,7 @@ describe("CMP-61@PoC Menu items", () => {
     }
   });
 
-  it("CMP-61@PoC AC9: a «…» button is read and shown as «Ще дії», says it opens a menu and whether it is open", () => {
+  it("CMP-61@poc AC9: a «…» button is read and shown as «Ще дії», says it opens a menu and whether it is open", () => {
     render(
       <MenuButton
         menuLabel="Ще дії"
@@ -244,7 +244,7 @@ describe("CMP-61@PoC Menu items", () => {
   });
 });
 
-describe("CMP-61@PoC Menu placement", () => {
+describe("CMP-61@poc Menu placement", () => {
   /** The button is `top`…`top + 40`; the menu, once open, is `menuHeight` tall. */
   const layout = (top: number, menuHeight: number, innerHeight: number) => {
     vi.spyOn(window, "innerHeight", "get").mockReturnValue(innerHeight);
@@ -275,7 +275,7 @@ describe("CMP-61@PoC Menu placement", () => {
     cleanup();
   });
 
-  it("CMP-61@PoC AC5: the menu is measured when it opens — near the bottom edge it opens above the button, with room below it stays below", () => {
+  it("CMP-61@poc AC5: the menu is measured when it opens — near the bottom edge it opens above the button, with room below it stays below", () => {
     layout(760, 283, 800);
     const up = open();
     expect(up.className).toContain("ws-menu-up");
@@ -288,7 +288,7 @@ describe("CMP-61@PoC Menu placement", () => {
     expect(open().className).toContain("ws-menu-down");
   });
 
-  it("CMP-61@PoC AC5: the measured height decides, not a guess — a menu of 283 px fits below a button at 400 px but not below one at 540 px", () => {
+  it("CMP-61@poc AC5: the measured height decides, not a guess — a menu of 283 px fits below a button at 400 px but not below one at 540 px", () => {
     layout(400, 283, 800);
     expect(open().className).toContain("ws-menu-down");
     cleanup();
@@ -296,7 +296,7 @@ describe("CMP-61@PoC Menu placement", () => {
     expect(open().className).toContain("ws-menu-up");
   });
 
-  it("CMP-61@PoC AC5: when neither side holds the menu it opens on the larger side with a max-height and scrolls", () => {
+  it("CMP-61@poc AC5: when neither side holds the menu it opens on the larger side with a max-height and scrolls", () => {
     layout(100, 500, 300);
     const menu = open();
     expect(menu.className).toContain("ws-menu-down");
@@ -310,8 +310,8 @@ const components = readFileSync(
   "utf8",
 );
 
-describe("CMP-61@PoC Popover of the filters", () => {
-  it("CMP-61@PoC AC7: the filter panel opens under its button, lined up with the button's edge, and a drop-down in it opens under its own row", () => {
+describe("CMP-61@poc Popover of the filters", () => {
+  it("CMP-61@poc AC7: the filter panel opens under its button, lined up with the button's edge, and a drop-down in it opens under its own row", () => {
     render(
       <FilterBar count={2} chips={[]} onRemove={() => {}} onApply={() => {}} onReset={() => {}}>
         <span>rows</span>

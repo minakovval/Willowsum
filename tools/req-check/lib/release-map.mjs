@@ -47,11 +47,16 @@ export function validateReleaseMap(map, planKeys, model) {
     const k = sliceKey(s);
     itemsOfKey.set(k, new Set([...(itemsOfKey.get(k) ?? []), ...itemsOfSlice(s).map((it) => `${it.kind} ${it.n}`)]));
   }
+  // After migrate-releases --write the slices carry plan keys and the old labels of the map are gone: an entry
+  // «ID@old»: key is then true when the requirement has a slice that already carries that key. Only for a requirement
+  // with no old value left: before (or without, under --modules) its migration the old label must still name a slice.
+  const unmigrated = new Set([...model.slices.values()].filter((s) => s.release !== 'PoC' && !planKeys.includes(s.release)).map((s) => s.id));
+  const keyed = new Set([...model.slices.values()].filter((s) => planKeys.includes(s.release) && !unmigrated.has(s.id)).map((s) => `${s.id}@${s.release}`));
   const slices = map.slices ?? {};
   const open = map.open ?? {};
   for (const [s, key] of Object.entries(slices)) {
     if (!SLICE_RE.test(s)) bad.push(`slices «${s}»: not «<ID>@<old value>»`);
-    else if (!have.has(s)) bad.push(`slices «${s}»: no such slice`);
+    else if (!have.has(s) && !keyed.has(`${s.split('@')[0]}@${key}`)) bad.push(`slices «${s}»: no such slice`);
     if (!planKeys.includes(key)) bad.push(`slices «${s}»: key «${key}» is not in the plan`);
     if (s in open) bad.push(`«${s}» is both decided and open`);
   }

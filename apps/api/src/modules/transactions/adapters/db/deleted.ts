@@ -13,7 +13,7 @@ import { enqueueEraseDeleted } from "../queue/job.ts";
  */
 
 /**
- * Keeps the row `id` (with the parts of its split and its «Не дубль» / «Не пара» pairs) before it is deleted, and
+ * Keeps the row `id` (with the parts of its split and its «Не дубль» / «Не пара» / doubtful pairs) before it is deleted, and
  * enqueues the erasure of the copy at `restorableUntil`. A later deletion of the same transaction replaces the copy.
  */
 export async function keepDeleted(
@@ -24,7 +24,7 @@ export async function keepDeleted(
 ): Promise<void> {
   const { rows } = await q.query<{ version: number }>(
     `INSERT INTO deleted_transactions (household_id, transaction_id, version, row_data, parts, duplicate_dismissals,
-                                       transfer_dismissals, deleted_by, deleted_at, restorable_until)
+                                       transfer_dismissals, doubtful_pairs, deleted_by, deleted_at, restorable_until)
      SELECT t.household_id, t.id, t.version, to_jsonb(t),
             coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.position) FROM transaction_parts p
                        WHERE p.household_id = t.household_id AND p.transaction_id = t.id), '[]'),
@@ -32,12 +32,15 @@ export async function keepDeleted(
                        WHERE d.household_id = t.household_id AND t.id IN (d.first_id, d.second_id)), '[]'),
             coalesce((SELECT jsonb_agg(to_jsonb(d)) FROM transfer_dismissals d
                        WHERE d.household_id = t.household_id AND t.id IN (d.outflow_id, d.inflow_id)), '[]'),
+            coalesce((SELECT jsonb_agg(to_jsonb(d)) FROM doubtful_pairs d
+                       WHERE d.household_id = t.household_id AND t.id IN (d.first_id, d.second_id)), '[]'),
             $3, $4, $5
        FROM transactions t
       WHERE t.household_id = $1 AND t.id = $2
      ON CONFLICT (household_id, transaction_id) DO UPDATE
         SET version = EXCLUDED.version, row_data = EXCLUDED.row_data, parts = EXCLUDED.parts,
             duplicate_dismissals = EXCLUDED.duplicate_dismissals, transfer_dismissals = EXCLUDED.transfer_dismissals,
+            doubtful_pairs = EXCLUDED.doubtful_pairs,
             deleted_by = EXCLUDED.deleted_by, deleted_at = EXCLUDED.deleted_at,
             restorable_until = EXCLUDED.restorable_until, shown_copies = EXCLUDED.shown_copies
      RETURNING version`,
@@ -146,6 +149,7 @@ export const RESTORED_COLUMNS = [
   "merchant_key",
   "sheet_fingerprint",
   "table_transfer",
+  "bank_date",
 ] as const;
 
 /** The kept row back with the next version ($1 the space, $2 the transaction); one row or none. */
@@ -155,14 +159,14 @@ export const RESTORE_ROW_SQL = `INSERT INTO transactions (
   merged_into, note, tag_ids, review, import_batch_id, balance_after, import_file_id, import_row,
   bank_description, rolled_back_at, one_off, original_amount, original_currency, exchange_rate, value_date,
   bank_reference, bank_fee, bank_fee_currency, one_sided, one_sided_evidence, bank_category, mcc, manual_fields,
-  bank_status, merchant_source, merchant_key, sheet_fingerprint, table_transfer)
+  bank_status, merchant_source, merchant_key, sheet_fingerprint, table_transfer, bank_date)
 SELECT
   household_id, id, account_id, subaccount_id, amount, currency, occurred_on, counterparty, description,
   status, source, version, created_at, updated_at, hidden, split_mode, split_needs_review, transfer_id,
   merged_into, note, tag_ids, review, import_batch_id, balance_after, import_file_id, import_row,
   bank_description, rolled_back_at, one_off, original_amount, original_currency, exchange_rate, value_date,
   bank_reference, bank_fee, bank_fee_currency, one_sided, one_sided_evidence, bank_category, mcc, manual_fields,
-  bank_status, merchant_source, merchant_key, sheet_fingerprint, table_transfer
+  bank_status, merchant_source, merchant_key, sheet_fingerprint, table_transfer, bank_date
   FROM (SELECT r.* FROM deleted_transactions d,
                jsonb_populate_record(NULL::transactions,
                  -- A copy kept before 0021_manual_fields.sql has no manual_fields: the column's default, not null. One kept
@@ -205,6 +209,17 @@ export async function restoreDeleted(q: ModuleQueryRunner, householdId: string, 
       WHERE d.household_id = $1 AND d.transaction_id = $2 AND r.household_id = $1
         AND EXISTS (SELECT 1 FROM transactions t WHERE t.household_id = $1 AND t.id <> $2
                       AND t.id IN (r.outflow_id, r.inflow_id))
+     ON CONFLICT DO NOTHING`,
+    [householdId, id],
+  );
+  // IMP-04@main-flows AC12 (#1706): the pairs an import stored, by the same rule — the other transaction still there.
+  await q.query(
+    `INSERT INTO doubtful_pairs
+     SELECT r.* FROM deleted_transactions d,
+            jsonb_populate_recordset(NULL::doubtful_pairs, d.doubtful_pairs) r
+      WHERE d.household_id = $1 AND d.transaction_id = $2 AND r.household_id = $1
+        AND EXISTS (SELECT 1 FROM transactions t WHERE t.household_id = $1 AND t.id <> $2
+                      AND t.id IN (r.first_id, r.second_id))
      ON CONFLICT DO NOTHING`,
     [householdId, id],
   );

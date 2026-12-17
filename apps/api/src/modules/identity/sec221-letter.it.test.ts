@@ -9,8 +9,8 @@ import { createAuditLog } from "../audit/index.ts";
 import { argon2Hasher, createIdentityServices } from "./index.ts";
 
 /**
- * Security review of PR #221 (ACC-04@PoC a3): a sign-in whose journal entry cannot be written must not leave its new
- * device in the history without the «Новий вхід» letter (NFR-15@PoC FR 6, FR 29). The audit log of this server fails
+ * Security review of PR #221 (ACC-04@poc a3): a sign-in whose journal entry cannot be written must not leave its new
+ * device in the history without the «Новий вхід» letter (NFR-15@poc FR 6, FR 29). The audit log of this server fails
  * on demand (`failNext`).
  */
 const WEB = "http://localhost:5173";
@@ -180,7 +180,7 @@ beforeEach(() => {
   t += 2 * HOUR + 7 * MINUTE + 3 * SECOND;
 });
 
-describe("NFR-15@PoC FR 6, FR 29: a new device always gets «Новий вхід», also when the sign-in's journal entry fails", () => {
+describe("NFR-15@poc FR 6, FR 29: a new device always gets «Новий вхід», also when the sign-in's journal entry fails", () => {
   it("the sign-in entry fails once: the next sign-in from that device still sends the letter (or the failed one did)", async () => {
     const { email } = await signedIn("sec221-flaky");
     const from = mail.sent.length;

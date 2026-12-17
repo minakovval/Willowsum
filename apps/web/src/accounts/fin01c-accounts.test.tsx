@@ -18,7 +18,7 @@ import {
 import type { Account, AccountsSummary } from "./api.ts";
 
 /**
- * FIN-01@PoC c) and GRID-02@PoC — S-050 «Рахунки» and S-051 «Додати рахунок» on `GET /v1/accounts` and
+ * FIN-01@poc c) and GRID-02@poc — S-050 «Рахунки» and S-051 «Додати рахунок» on `GET /v1/accounts` and
  * `GET /v1/accounts/summary` (canvas PocMoneyAccounts, PocMoneyAccountsStale, PocMoneyAddAcc and their «Тексти»
  * boards). Synthetic accounts only.
  */
@@ -249,7 +249,7 @@ beforeEach(() => {
   resetAuthState();
 });
 
-/** CMP-60@PoC AC3: «Показати закриті» is a group of the «Фільтри» panel; the list changes on «Застосувати». */
+/** CMP-60@poc AC3: «Показати закриті» is a group of the «Фільтри» panel; the list changes on «Застосувати». */
 function showClosed() {
   fireEvent.click(screen.getByRole("button", { name: /^Фільтри/ }));
   const dialog = screen.getByRole("dialog", { name: "Фільтри" });
@@ -257,8 +257,8 @@ function showClosed() {
   fireEvent.click(within(dialog).getByRole("button", { name: "Застосувати" }));
 }
 
-describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
-  it("FIN-01@PoC AC5: groups «Готівкові» and «Кредитні»; each row shows institution, currency, balance in the profile currency with the account's own amount under it, last update and source", async () => {
+describe("FIN-01@poc c) S-050 «Рахунки»", () => {
+  it("FIN-01@poc AC5: groups «Готівкові» and «Кредитні»; each row shows institution, currency, balance in the profile currency with the account's own amount under it, last update and source", async () => {
     renderAt("#/money/accounts", api([current, hryvnia, card]).client);
     expect(plain(heading().textContent)).toBe("Рахунки");
     await screen.findByText("Скарбничка");
@@ -287,7 +287,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(within(rowOf("Щоденний")).getAllByRole("cell")[3]!.textContent).toContain("Вручну");
   });
 
-  it("FIN-01@PoC FR 14: no «Підключення» tab, no «Банк» source and no connection rows — accounts come by import or by hand", async () => {
+  it("FIN-01@poc FR 14: no «Підключення» tab, no «Банк» source and no connection rows — accounts come by import or by hand", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
     expect(screen.queryByRole("tab")).toBeNull();
@@ -295,7 +295,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(screen.queryByText("Банк")).toBeNull();
   });
 
-  it("FIN-01@PoC AC12: «Гроші разом» 30 280,00 € with «курс НБУ на 2 лист. 2026 р.», two segments and the legend «UAH 829 680,00 ₴ · ≈ 18 880,00 € · 62 %» and «EUR 11 400,00 € · 38 %»", async () => {
+  it("FIN-01@poc AC12: «Гроші разом» 30 280,00 € with «курс НБУ на 2 лист. 2026 р.», two segments and the legend «UAH 829 680,00 ₴ · ≈ 18 880,00 € · 62 %» and «EUR 11 400,00 € · 38 %»", async () => {
     renderAt("#/money/accounts", api([current, hryvnia]).client);
     const card = await screen.findByRole("region", { name: "Гроші разом" });
     await within(card).findByText(/30 280,00/);
@@ -308,7 +308,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(legend).toEqual(["UAH 829 680,00 ₴≈ 18 880,00 € · 62 %", "EUR 11 400,00 €38 %"]);
   });
 
-  it("FIN-01@PoC FR 18: the profile currency has no equivalent in the legend; without any conversion the caption names no rate", async () => {
+  it("FIN-01@poc FR 18: the profile currency has no equivalent in the legend; without any conversion the caption names no rate", async () => {
     const onlyEur = summary({
       rate: null,
       total: eur("11400.00"),
@@ -332,7 +332,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(card.textContent).not.toContain("≈");
   });
 
-  it("FIN-01@PoC EC1, DS-07@PoC FR 3, DS-03@PoC FR 10: no rate for today — the total and the converted amounts show «≈», and the polite «!» banner names the rate's date and closes with «Закрити банер»", async () => {
+  it("FIN-01@poc EC1, DS-07@poc FR 3, DS-03@poc FR 10: no rate for today — the total and the converted amounts show «≈», and the polite «!» banner names the rate's date and closes with «Закрити банер»", async () => {
     const stale = summary({
       approximate: true,
       staleRateCount: 1,
@@ -366,7 +366,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
       "≈ 18 880,00 €829 680,00 ₴",
     );
     const banner = screen.getByText("Частина даних не оновлена").closest<HTMLElement>("[role]")!;
-    // DS-07@PoC FR 3, DS-03@PoC FR 10 (CMP-19 on the screen): a polite «!» banner, the heading and the wrapped text.
+    // DS-07@poc FR 3, DS-03@poc FR 10 (CMP-19 on the screen): a polite «!» banner, the heading and the wrapped text.
     expect(banner.getAttribute("role")).toBe("status");
     expect(banner.getAttribute("data-tone")).toBe("warning");
     expect(plain(banner.textContent)).toContain(
@@ -376,7 +376,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(screen.queryByText("Частина даних не оновлена")).toBeNull();
   });
 
-  it("FIN-01@PoC FR 21: «Джерела даних» counts the active accounts by «Імпорт виписок» and «Вручну»", async () => {
+  it("FIN-01@poc FR 21: «Джерела даних» counts the active accounts by «Імпорт виписок» and «Вручну»", async () => {
     renderAt("#/money/accounts", api([current]).client);
     const card = await screen.findByRole("region", { name: "Джерела даних" });
     await within(card).findByText("4 активні рахунки");
@@ -385,7 +385,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(screen.queryByText("Керувати підключеннями")).toBeNull();
   });
 
-  it("FIN-12@PoC FR 1: the «Готівкові» header shows the group's total from the API (#424) — no sum made in the browser", async () => {
+  it("FIN-12@poc FR 1: the «Готівкові» header shows the group's total from the API (#424) — no sum made in the browser", async () => {
     renderAt(
       "#/money/accounts",
       api([current, card], summary({ total: eur("31480.00") }, { card: "1200.00", loan: null }, "32680.00"))
@@ -400,7 +400,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(withoutRate.querySelector(".accounts-group-sum")).toBeNull();
   });
 
-  it("FIN-01@PoC AC13: the «Кредитні» header shows the card debt 1 200,00 €; the card's row shows the limit 5 000,00 € and 3 800,00 € available (FLW-17@PoC EC3)", async () => {
+  it("FIN-01@poc AC13: the «Кредитні» header shows the card debt 1 200,00 €; the card's row shows the limit 5 000,00 € and 3 800,00 € available (FLW-17@poc EC3)", async () => {
     renderAt("#/money/accounts", api([current, card], summary({}, { card: "1200.00", loan: null })).client);
     const credit = await screen.findByRole("region", { name: "Кредитні" });
     await within(credit).findByText("−1 200,00 €", { selector: ".accounts-group-sum p" });
@@ -409,7 +409,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(within(rowOf("Кредитна")).getAllByRole("cell")[1]!.textContent).toBe("Кредитна картка");
   });
 
-  it("FIN-01@PoC AC18: a loan «Іпотека» sits in «Кредитні» with −120 000,00 € and «4,2 % · 650,00 € / міс.», the header adds «Кредити: −120 000,00 €» (FLW-17@PoC EC1)", async () => {
+  it("FIN-01@poc AC18: a loan «Іпотека» sits in «Кредитні» with −120 000,00 € and «4,2 % · 650,00 € / міс.», the header adds «Кредити: −120 000,00 €» (FLW-17@poc EC1)", async () => {
     renderAt("#/money/accounts", api([mortgage], summary({}, { card: "0.00", loan: "120000.00" })).client);
     const credit = await screen.findByRole("region", { name: "Кредитні" });
     const row = rowOf("Іпотека");
@@ -419,7 +419,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     await within(credit).findByText("Кредити: −120 000,00 €");
   });
 
-  it("FIN-01@PoC FR 19: a loan and a credit card in one group have the same sign — both rows with one minus, «Кредити: −120 000,00 €» with one minus, no «−−» (#1126)", async () => {
+  it("FIN-01@poc FR 19: a loan and a credit card in one group have the same sign — both rows with one minus, «Кредити: −120 000,00 €» with one minus, no «−−» (#1126)", async () => {
     renderAt(
       "#/money/accounts",
       api([card, mortgage], summary({}, { card: "1200.00", loan: "120000.00" })).client,
@@ -431,7 +431,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(plain(credit.textContent)).not.toContain("−−");
   });
 
-  it("FIN-01@PoC FR 19: the group heading is plain text — no «›» and no «Скоро»", async () => {
+  it("FIN-01@poc FR 19: the group heading is plain text — no «›» and no «Скоро»", async () => {
     renderAt("#/money/accounts", api([current, card]).client);
     const credit = await screen.findByRole("region", { name: "Кредитні" });
     const title = within(credit).getByRole("heading", { level: 2 });
@@ -441,7 +441,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(screen.queryByText("›")).toBeNull();
   });
 
-  it("FIN-01@PoC FR 13: a multi-currency account is one row «2 валюти» in the profile currency that opens its sub-accounts, each with the equivalent and its own amount under it", async () => {
+  it("FIN-01@poc FR 13: a multi-currency account is one row «2 валюти» in the profile currency that opens its sub-accounts, each with the equivalent and its own amount under it", async () => {
     renderAt("#/money/accounts", api([multi]).client);
     await screen.findByText("Мультивалютний");
     const row = rowOf("Мультивалютний");
@@ -464,7 +464,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     for (const r of subs) expect(toggle.getAttribute("aria-controls")).toContain(r.id);
   });
 
-  it("GRID-00@PoC FR 31: optional detail takes the least room — a multi-currency account is one line, its sub-accounts stay out of the page until the user opens them, and closing them takes them away again", async () => {
+  it("GRID-00@poc FR 31: optional detail takes the least room — a multi-currency account is one line, its sub-accounts stay out of the page until the user opens them, and closing them takes them away again", async () => {
     renderAt("#/money/accounts", api([multi]).client);
     await screen.findByText("Мультивалютний");
     const row = rowOf("Мультивалютний");
@@ -477,7 +477,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(document.querySelectorAll(".accounts-subrow")).toHaveLength(0);
   });
 
-  it("GRID-00@PoC FR 32, CMP-60@PoC AC3: the list's controls («Фільтри» with «Показати закриті») stand in the toolbar right above the list, not in the page header or the shell menu; no «Параметри» button", async () => {
+  it("GRID-00@poc FR 32, CMP-60@poc AC3: the list's controls («Фільтри» with «Показати закриті») stand in the toolbar right above the list, not in the page header or the shell menu; no «Параметри» button", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
     expect(screen.queryByRole("button", { name: "Параметри" })).toBeNull();
@@ -492,7 +492,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(toolbar.nextElementSibling).toBe(rowOf("Щоденний").closest(".accounts-group"));
   });
 
-  it("FIN-01@PoC AC4: the list shows the multi-currency account 1 000 EUR + 4 300 UAH as one row in EUR; opening it shows 1 000 EUR and 4 300 UAH", async () => {
+  it("FIN-01@poc AC4: the list shows the multi-currency account 1 000 EUR + 4 300 UAH as one row in EUR; opening it shows 1 000 EUR and 4 300 UAH", async () => {
     renderAt("#/money/accounts", api([multi]).client);
     await screen.findByText("Мультивалютний");
     expect(screen.getAllByText("Мультивалютний")).toHaveLength(1);
@@ -501,7 +501,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(screen.getByText("4 300,00 ₴", { selector: ".accounts-subrow .accounts-small" })).toBeTruthy();
   });
 
-  it("FIN-01@PoC AC24: a credit card with a 5 000,00 € limit, 1 200,00 € debt and a 55-day grace period shows «пільговий період 55 днів» without a date; a card with no grace period shows none", async () => {
+  it("FIN-01@poc AC24: a credit card with a 5 000,00 € limit, 1 200,00 € debt and a 55-day grace period shows «пільговий період 55 днів» without a date; a card with no grace period shows none", async () => {
     const withGrace = account({
       ...card,
       name: "Кредитна з пільговим",
@@ -522,7 +522,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(bare.textContent).not.toContain("пільговий період");
   });
 
-  it("FIN-01@PoC AC14: an account without transactions for 120 days has no «Неактивний» mark and shows as active", async () => {
+  it("FIN-01@poc AC14: an account without transactions for 120 days has no «Неактивний» mark and shows as active", async () => {
     const quiet = account({ name: "Тихий", updatedOn: "2026-07-01" });
     renderAt("#/money/accounts", api([quiet]).client);
     await screen.findByText("Тихий");
@@ -531,7 +531,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(plain(group("Готівкові").textContent)).toContain("1 активний рахунок");
   });
 
-  it("FIN-01@PoC FR 22: closed accounts appear only through «Фільтри» → «Показати закриті», marked «Закритий»", async () => {
+  it("FIN-01@poc FR 22: closed accounts appear only through «Фільтри» → «Показати закриті», marked «Закритий»", async () => {
     const { client, queries } = api([current, closed]);
     renderAt("#/money/accounts", client);
     await screen.findByText("Щоденний");
@@ -554,14 +554,14 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     ).toBe("true");
   });
 
-  it("FIN-01@PoC «Стани інтерфейсу»: with «Показати закриті» and no closed accounts the list says «Закритих рахунків немає»", async () => {
+  it("FIN-01@poc «Стани інтерфейсу»: with «Показати закриті» and no closed accounts the list says «Закритих рахунків немає»", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
     showClosed();
     expect(await screen.findByText("Закритих рахунків немає")).toBeTruthy();
   });
 
-  it("FIN-01@PoC FR 22: when every account is closed, «Фільтри» → «Показати закриті» still reaches them", async () => {
+  it("FIN-01@poc FR 22: when every account is closed, «Фільтри» → «Показати закриті» still reaches them", async () => {
     renderAt("#/money/accounts", api([closed], summary({ total: null, breakdown: [], rate: null })).client);
     await waitFor(() => expect(document.querySelector(".accounts-loading")).toBeNull());
     showClosed();
@@ -571,12 +571,12 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(screen.queryByText("Рахунків ще немає")).toBeNull();
   });
 
-  it("FIN-01@PoC «Стани інтерфейсу»: loading shows the skeleton of the list", () => {
+  it("FIN-01@poc «Стани інтерфейсу»: loading shows the skeleton of the list", () => {
     renderAt("#/money/accounts", fakeApi({ "GET /v1/accounts": () => new Promise<Reply>(() => {}) }).client);
     expect(document.querySelector(".accounts-loading [aria-busy='true']")).not.toBeNull();
   });
 
-  it("FIN-01@PoC «Стани інтерфейсу»: an error says «Не вдалося завантажити рахунки» with «Спробувати ще раз» and the code; retrying loads the list", async () => {
+  it("FIN-01@poc «Стани інтерфейсу»: an error says «Не вдалося завантажити рахунки» with «Спробувати ще раз» and the code; retrying loads the list", async () => {
     let fail = true;
     renderAt(
       "#/money/accounts",
@@ -594,7 +594,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(await screen.findByText("Щоденний")).toBeTruthy();
   });
 
-  it("FIN-01@PoC «Стани інтерфейсу»: a failed «Гроші разом» keeps the rest of the page working", async () => {
+  it("FIN-01@poc «Стани інтерфейсу»: a failed «Гроші разом» keeps the rest of the page working", async () => {
     renderAt(
       "#/money/accounts",
       api([current], summary(), { "/v1/accounts/summary": problem(500, "INTERNAL") }).client,
@@ -607,7 +607,7 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(within(card).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
   });
 
-  it("GRID-02@main-flows EC1, UX-09@main-flows FR 3, GRID-02@PoC EC1, GRID-02@main-flows AC1: no accounts — «Рахунків ще немає» with the main action «Додати дані з файлів» that opens the wizard and the second «Додати рахунок вручну»", async () => {
+  it("GRID-02@main-flows EC1, UX-09@main-flows FR 3, GRID-02@poc EC1, GRID-02@main-flows AC1: no accounts — «Рахунків ще немає» with the main action «Додати дані з файлів» that opens the wizard and the second «Додати рахунок вручну»", async () => {
     renderAt("#/money/accounts", api([]).client);
     const empty = await screen.findByRole("region", { name: "Рахунків ще немає" });
     expect(plain(empty.textContent)).toContain(
@@ -631,21 +631,21 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
     expect(await screen.findByRole("dialog", { name: "Додати рахунок" })).toBeTruthy();
   });
 
-  it("FIN-01@PoC «Права доступу»: Owner sees the accounts and balances, and «Додати рахунок» is active", async () => {
+  it("FIN-01@poc «Права доступу»: Owner sees the accounts and balances, and «Додати рахунок» is active", async () => {
     renderAt("#/money/accounts", api([current, hryvnia]).client);
     await screen.findByText("Скарбничка");
     const add = screen.getAllByRole("button", { name: "Додати рахунок" })[0]!;
     expect(add.getAttribute("aria-disabled")).toBeNull();
   });
 
-  it("FIN-01@PoC «Бізнес-правила»: a number with letters in its last 4 characters is masked «··AB12»; the full number is never shown", async () => {
+  it("FIN-01@poc «Бізнес-правила»: a number with letters in its last 4 characters is masked «··AB12»; the full number is never shown", async () => {
     const iban = account({ name: "Revolut", number: { last4: "AB12", masked: "••AB12" } });
     renderAt("#/money/accounts", api([iban]).client);
     await screen.findByText("Revolut");
     expect(plain(rowOf("Revolut").textContent)).toContain("··AB12");
   });
 
-  it("FIN-01@PoC «Стани інтерфейсу»: the error title, the banner and the muted text keep their contrast", () => {
+  it("FIN-01@poc «Стани інтерфейсу»: the error title, the banner and the muted text keep their contrast", () => {
     const ratio = (fg: keyof typeof colors, bg: keyof typeof colors) =>
       contrastRatio(colors[fg].light, colors[bg].light);
     // «✕ Помилка» on the card, the stale-rate banner, muted text on the sub-rows and on the cards.
@@ -656,8 +656,8 @@ describe("FIN-01@PoC c) S-050 «Рахунки»", () => {
   });
 });
 
-describe("FIN-01@PoC S-051 «Додати рахунок»", () => {
-  it("UX-09@main-flows FR 3, FLW-17@main-flows AC1, FIN-01@PoC AC16: «Додати рахунок» opens the choice: «Додати дані з файлів» («Рекомендовано») first, then «Додати вручну»; no «Підключити банк» (FLW-17@PoC AC1)", async () => {
+describe("FIN-01@poc S-051 «Додати рахунок»", () => {
+  it("UX-09@main-flows FR 3, FLW-17@main-flows AC1, FIN-01@poc AC16: «Додати рахунок» opens the choice: «Додати дані з файлів» («Рекомендовано») first, then «Додати вручну»; no «Підключити банк» (FLW-17@poc AC1)", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
     const opener = screen.getByRole("button", { name: "Додати рахунок" });
@@ -678,21 +678,21 @@ describe("FIN-01@PoC S-051 «Додати рахунок»", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("FIN-01@PoC FR 24: «Додати вручну» opens the form «Новий рахунок»", async () => {
+  it("FIN-01@poc FR 24: «Додати вручну» opens the form «Новий рахунок»", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
     fireEvent.click(screen.getByRole("button", { name: "Додати рахунок" }));
     const dialog = await screen.findByRole("dialog", { name: "Додати рахунок" });
     expect(within(dialog).getByRole("button", { name: "Закрити" })).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("link", { name: /Додати вручну/ }));
-    // S-052 opens over «Рахунки» (FIN-01@PoC c2).
+    // S-052 opens over «Рахунки» (FIN-01@poc c2).
     expect(await screen.findByRole("dialog", { name: "Новий рахунок" })).toBeTruthy();
     expect(plain(heading().textContent)).toBe("Рахунки");
   });
 });
 
-describe("GRID-02@PoC «Рахунки» page grid", () => {
-  it("GRID-02@PoC FR 1, AC1: header, then «Гроші разом» 8 + «Джерела даних» 4, then «Готівкові» and «Кредитні» on all 12 columns of Expanded", async () => {
+describe("GRID-02@poc «Рахунки» page grid", () => {
+  it("GRID-02@poc FR 1, AC1: header, then «Гроші разом» 8 + «Джерела даних» 4, then «Готівкові» and «Кредитні» on all 12 columns of Expanded", async () => {
     renderAt("#/money/accounts", api([current, card]).client);
     await screen.findByText("Кредитна");
     const grid = document.querySelector(".accounts-grid")!;
@@ -725,7 +725,7 @@ describe("GRID-02@PoC «Рахунки» page grid", () => {
     ).toEqual(["Гроші разом", "Джерела даних", "Готівкові", "Кредитні"]);
   });
 
-  it("GRID-02@PoC FR 7: the accounts table is a stack of cards below 520 px of its container — every cell carries its column heading, the wrapper is the container", async () => {
+  it("GRID-02@poc FR 7: the accounts table is a stack of cards below 520 px of its container — every cell carries its column heading, the wrapper is the container", async () => {
     renderAt("#/money/accounts", api([current, card]).client);
     await screen.findByText("Кредитна");
     const table = document.querySelector<HTMLTableElement>(".accounts-table")!;
@@ -749,14 +749,14 @@ describe("GRID-02@PoC «Рахунки» page grid", () => {
     expect(ui).toContain("content: attr(data-label);");
   });
 
-  it("GRID-02@PoC FR 5: «Рахунки» has no «Підключення» tab and no tabs at all", async () => {
+  it("GRID-02@poc FR 5: «Рахунки» has no «Підключення» tab and no tabs at all", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.queryByText("Підключення")).toBeNull();
   });
 
-  it("GRID-02@main-flows FR 1, UX-09@main-flows FR 3, GRID-02@PoC FR 14: the page names its main action — «Імпортувати виписку» and «Додати рахунок», no «+ Додати» or «…» in the header", async () => {
+  it("GRID-02@main-flows FR 1, UX-09@main-flows FR 3, GRID-02@poc FR 14: the page names its main action — «Імпортувати виписку» and «Додати рахунок», no «+ Додати» or «…» in the header", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
     const head = heading().closest(".accounts-head")!;
@@ -765,7 +765,7 @@ describe("GRID-02@PoC «Рахунки» page grid", () => {
     expect(head.querySelector(".ws-button-primary")?.textContent).toBe("Додати рахунок");
   });
 
-  it("GRID-02@PoC FR 10, AC6: the list's columns are fixed — its own set, no «Колонки» button and no «Змінити порядок»", async () => {
+  it("GRID-02@poc FR 10, AC6: the list's columns are fixed — its own set, no «Колонки» button and no «Змінити порядок»", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
     const heads = [...document.querySelectorAll(".accounts-table")]
@@ -776,7 +776,7 @@ describe("GRID-02@PoC «Рахунки» page grid", () => {
     expect(screen.queryByRole("button", { name: "Параметри" })).toBeNull();
   });
 
-  it("FIN-12@PoC AC19, CMP-60@PoC AC3: the toolbar above the table has the search and «Фільтри» (its panel offers «Показати закриті» and no «Змінити порядок»), no «Параметри»; the page header has no «…» button", async () => {
+  it("FIN-12@poc AC19, CMP-60@poc AC3: the toolbar above the table has the search and «Фільтри» (its panel offers «Показати закриті» and no «Змінити порядок»), no «Параметри»; the page header has no «…» button", async () => {
     renderAt("#/money/accounts", api([current]).client);
     await screen.findByText("Щоденний");
     const filters = screen.getByRole("button", { name: /^Фільтри/ });

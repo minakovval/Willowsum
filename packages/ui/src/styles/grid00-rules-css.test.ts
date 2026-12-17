@@ -15,7 +15,7 @@ import {
 } from "../tokens/index.ts";
 
 /**
- * GRID-00@PoC general rules (part 2), read from the shipped stylesheets of the design system and of the app. jsdom has
+ * GRID-00@poc general rules (part 2), read from the shipped stylesheets of the design system and of the app. jsdom has
  * no layout, so a rule is read and compared with the value the requirement or the token declares.
  */
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
@@ -43,8 +43,8 @@ const rule = (decls: Declaration[], selector: string, property: string) =>
       d.atRules.length === 0,
   )?.value;
 
-describe("GRID-00@PoC FR 1, AC1: one layout from 1280 px; nothing scrolls sideways; targets are 44 px", () => {
-  it("GRID-00@PoC FR 1: the shell takes its form from the window — the sidebar from 1280 px — and its stylesheet has no width queries of its own", () => {
+describe("GRID-00@poc FR 1, AC1: one layout from 1280 px; nothing scrolls sideways; targets are 44 px", () => {
+  it("GRID-00@poc FR 1: the shell takes its form from the window — the sidebar from 1280 px — and its stylesheet has no width queries of its own", () => {
     expect(breakpoints.sidebar).toBe(1280);
     expect(navFormOf(1280)).toBe("sidebar");
     expect(navFormOf(1440)).toBe("sidebar");
@@ -53,7 +53,7 @@ describe("GRID-00@PoC FR 1, AC1: one layout from 1280 px; nothing scrolls sidewa
     expect(sheet("shell").filter((d) => d.atRules.some((r) => /width/.test(r)))).toEqual([]);
   });
 
-  it("GRID-00@PoC AC1: no rule makes the page scroll sideways, and the controls of the shell have a 44 px target", () => {
+  it("GRID-00@poc AC1: no rule makes the page scroll sideways, and the controls of the shell have a 44 px target", () => {
     const touch = 44;
     expect(layout["touch-target"]).toBe(touch);
     const tokens = sheet("tokens");
@@ -73,7 +73,7 @@ describe("GRID-00@PoC FR 1, AC1: one layout from 1280 px; nothing scrolls sidewa
     const components = sheet("components");
     const base = sheet("base");
     const shell = sheet("shell");
-    // 32 px visible; the hit area is the 44 px `::after` (CMP-59@PoC).
+    // 32 px visible; the hit area is the 44 px `::after` (CMP-59@poc).
     expect(rule(components, ".ws-icon-button::after", "width")).toBe("var(--ws-touch-target)");
     expect(rule(components, ".ws-icon-button::after", "height")).toBe("var(--ws-touch-target)");
     expect(rule(base, ".ws-skip", "min-height")).toBe("var(--ws-touch-target)");
@@ -81,8 +81,8 @@ describe("GRID-00@PoC FR 1, AC1: one layout from 1280 px; nothing scrolls sidewa
   });
 });
 
-describe("GRID-00@PoC FR 11: skip links and a header that does not cover the focus", () => {
-  it("GRID-00@PoC FR 11: a skip link is off the screen until it has the focus, then shown on the top layer, 44 px tall", () => {
+describe("GRID-00@poc FR 11: skip links and a header that does not cover the focus", () => {
+  it("GRID-00@poc FR 11: a skip link is off the screen until it has the focus, then shown on the top layer, 44 px tall", () => {
     const base = sheet("base");
     expect(rule(base, ".ws-skip", "transform")).toBe("translateY(-200%)");
     expect(rule(base, ".ws-skip", "position")).toBe("fixed");
@@ -91,7 +91,7 @@ describe("GRID-00@PoC FR 11: skip links and a header that does not cover the foc
     expect(rule(base, ".ws-skip", "min-height")).toBe("var(--ws-touch-target)");
   });
 
-  it("GRID-00@PoC FR 11: nothing in the shell sticks to the top of the page over the content — only the navigation and the skip links are fixed", () => {
+  it("GRID-00@poc FR 11: nothing in the shell sticks to the top of the page over the content — only the navigation and the skip links are fixed", () => {
     const stuck = [...sheet("shell"), ...sheet("base")].filter(
       (d) => d.property === "position" && /^(sticky|fixed)$/.test(d.value),
     );
@@ -102,8 +102,8 @@ describe("GRID-00@PoC FR 11: skip links and a header that does not cover the foc
   });
 });
 
-describe("GRID-00@PoC FR 15, FR 16, AC9: quiet secondary controls", () => {
-  it("GRID-00@PoC FR 15, AC9: an icon-only control has no border or fill, is grey until hover, and keeps a 44 px target", () => {
+describe("GRID-00@poc FR 15, FR 16, AC9: quiet secondary controls", () => {
+  it("GRID-00@poc FR 15, AC9: an icon-only control has no border or fill, is grey until hover, and keeps a 44 px target", () => {
     const c = sheet("components");
     expect(rule(c, ".ws-icon-button", "border")).toBe("0");
     expect(rule(c, ".ws-icon-button", "background")).toBe("transparent");
@@ -117,8 +117,8 @@ describe("GRID-00@PoC FR 15, FR 16, AC9: quiet secondary controls", () => {
   });
 });
 
-describe("GRID-00@PoC FR 18, FR 33: the name ladder", () => {
-  it("GRID-00@PoC FR 18: a name goes one line, one line at 85 %, two lines at 85 % that break inside a word, then the ellipsis", () => {
+describe("GRID-00@poc FR 18, FR 33: the name ladder", () => {
+  it("GRID-00@poc FR 18: a name goes one line, one line at 85 %, two lines at 85 % that break inside a word, then the ellipsis", () => {
     const c = sheet("components");
     const at = (selector: string, property: string) =>
       c.find((d) => d.selector === selector && d.property === property)?.value;
@@ -143,7 +143,7 @@ describe("GRID-00@PoC FR 18, FR 33: the name ladder", () => {
     expect(at(".ws-truncate", "overflow")).toBe("hidden");
   });
 
-  it("GRID-00@PoC FR 33: text is cut vertically nowhere except by the two-line name clamp", () => {
+  it("GRID-00@poc FR 33: text is cut vertically nowhere except by the two-line name clamp", () => {
     const clamps = all(shipped).filter((d) => /line-clamp/.test(d.property) && d.value !== "none");
     expect(clamps.length).toBeGreaterThan(0);
     for (const d of clamps) expect(d.selector, d.file).toContain(".ws-truncate--name");
@@ -157,8 +157,8 @@ describe("GRID-00@PoC FR 18, FR 33: the name ladder", () => {
   });
 });
 
-describe("GRID-00@PoC FR 22: amber is for goals only", () => {
-  it("GRID-00@PoC FR 22: no stylesheet uses the amber accent for text, borders, outlines, counters or badges; the goal progress scale is not amber", () => {
+describe("GRID-00@poc FR 22: amber is for goals only", () => {
+  it("GRID-00@poc FR 22: no stylesheet uses the amber accent for text, borders, outlines, counters or badges; the goal progress scale is not amber", () => {
     const amber = colors.accent.light.toLowerCase();
     const uses = all(shippedExceptTokens).filter(
       (d) => /--ws-(accent|mark-small)\b/.test(d.value) || d.value.toLowerCase().includes(amber),
@@ -176,8 +176,8 @@ describe("GRID-00@PoC FR 22: amber is for goals only", () => {
   });
 });
 
-describe("GRID-00@PoC FR 25, FR 26, FR 28, AC11: light theme from tokens, text that scales, contrast", () => {
-  it("GRID-00@PoC FR 25: every colour in every stylesheet of the design system and the app comes from a token — no hex, rgb or hsl literal outside tokens.css", () => {
+describe("GRID-00@poc FR 25, FR 26, FR 28, AC11: light theme from tokens, text that scales, contrast", () => {
+  it("GRID-00@poc FR 25: every colour in every stylesheet of the design system and the app comes from a token — no hex, rgb or hsl literal outside tokens.css", () => {
     expect(shippedExceptTokens.length).toBeGreaterThan(5);
     expect(shippedExceptTokens.some((f) => f.includes("apps/web"))).toBe(true);
     const literal = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/;
@@ -195,7 +195,7 @@ describe("GRID-00@PoC FR 25, FR 26, FR 28, AC11: light theme from tokens, text t
     );
   });
 
-  it("GRID-00@PoC FR 26, AC11: text sizes and line heights are in rem, the root size is not fixed, so system font size scales everything", () => {
+  it("GRID-00@poc FR 26, AC11: text sizes and line heights are in rem, the root size is not fixed, so system font size scales everything", () => {
     const tokens = sheet("tokens").filter((d) => /^--ws-text-.*-(size|line)$/.test(d.property));
     expect(tokens.length).toBeGreaterThan(20);
     for (const d of tokens) expect(d.value, d.property).toMatch(/rem$|^calc\(.*rem.*\)$/);
@@ -205,7 +205,7 @@ describe("GRID-00@PoC FR 25, FR 26, FR 28, AC11: light theme from tokens, text t
       expect(d.value).toMatch(/%$/);
   });
 
-  it("GRID-00@PoC FR 28: every text pair of the design system is at least 4.5:1 and every control border, focus ring and graphic at least 3:1 (light theme)", () => {
+  it("GRID-00@poc FR 28: every text pair of the design system is at least 4.5:1 and every control border, focus ring and graphic at least 3:1 (light theme)", () => {
     expect(CONTRAST_MINIMUM.text).toBe(4.5);
     expect(CONTRAST_MINIMUM.ui).toBe(3);
     const pairs = CONTRAST_PAIRS;

@@ -14,8 +14,8 @@ import { createAccountsServices, NUMBER_FIELD, type NumberSeal } from "../src/mo
 import { leakText } from "./leak-text.ts";
 
 /**
- * FIN-12@PoC b) «Реквізити» (wave 2 row 14): the details of an account through the real API on a real PostgreSQL — the
- * IBAN or account number sealed with the space's key and only ever shown masked (NFR-01@PoC FR 5), in answers, rows,
+ * FIN-12@poc b) «Реквізити» (wave 2 row 14): the details of an account through the real API on a real PostgreSQL — the
+ * IBAN or account number sealed with the space's key and only ever shown masked (NFR-01@poc FR 5), in answers, rows,
  * logs and the audit log; the fields of each kind; the duplicate rule on a change; a closed account read-only; who may
  * change them. Every name, number and amount is synthetic; the session is the test's principal header.
  */
@@ -146,8 +146,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-12@PoC FR 4, NFR-01@PoC FR 5: the number in «Реквізити» is sealed and shown masked", () => {
-  it("FIN-12@PoC AC9, NFR-01@PoC FR 5: the Owner opens «Реквізити» — the IBAN entered there is sealed with the space's key and shown only as «••1234», in no answer, row, log or audit entry in full", async () => {
+describe("FIN-12@poc FR 4, NFR-01@poc FR 5: the number in «Реквізити» is sealed and shown masked", () => {
+  it("FIN-12@poc AC9, NFR-01@poc FR 5: the Owner opens «Реквізити» — the IBAN entered there is sealed with the space's key and shown only as «••1234», in no answer, row, log or audit entry in full", async () => {
     const space = await newSpace();
     const id = await createAccount(space, {
       kind: "current",
@@ -195,7 +195,7 @@ describe("FIN-12@PoC FR 4, NFR-01@PoC FR 5: the number in «Реквізити»
     ]);
   });
 
-  it("NFR-01@PoC FR 5: another IBAN is sealed anew; the same IBAN again changes nothing; clearing the number leaves nothing sealed", async () => {
+  it("NFR-01@poc FR 5: another IBAN is sealed anew; the same IBAN again changes nothing; clearing the number leaves nothing sealed", async () => {
     const space = await newSpace();
     const id = await createAccount(space, {
       kind: "savings",
@@ -227,7 +227,7 @@ describe("FIN-12@PoC FR 4, NFR-01@PoC FR 5: the number in «Реквізити»
     expect(await dump(space.householdId)).not.toMatch(/26007233561234|26001234567890/);
   });
 
-  it("FIN-12@PoC FR 4: a full payment card number is refused in «Реквізити» and stored nowhere", async () => {
+  it("FIN-12@poc FR 4: a full payment card number is refused in «Реквізити» and stored nowhere", async () => {
     const space = await newSpace();
     const id = await createAccount(space, { kind: "credit-card", name: "Картка", balance: eur("20.00") });
     const res = await details(space, id, { number: "4111 1111 1111 1111" });
@@ -239,8 +239,8 @@ describe("FIN-12@PoC FR 4, NFR-01@PoC FR 5: the number in «Реквізити»
   });
 });
 
-describe("FIN-12@PoC FR 4: the fields of «Реквізити» by kind", () => {
-  it("FIN-12@PoC FR 4: a credit card — institution, the card's last 4 digits and «Строк дії», note; the change is audited with the note masked", async () => {
+describe("FIN-12@poc FR 4: the fields of «Реквізити» by kind", () => {
+  it("FIN-12@poc FR 4: a credit card — institution, the card's last 4 digits and «Строк дії», note; the change is audited with the note masked", async () => {
     const space = await newSpace();
     const id = await createAccount(space, {
       kind: "credit-card",
@@ -273,7 +273,7 @@ describe("FIN-12@PoC FR 4: the fields of «Реквізити» by kind", () => 
     ]);
   });
 
-  it("FIN-12@PoC FR 4: «Ощадний» changes its rate; a field of another kind is refused and nothing changes", async () => {
+  it("FIN-12@poc FR 4: «Ощадний» changes its rate; a field of another kind is refused and nothing changes", async () => {
     const space = await newSpace();
     const id = await createAccount(space, {
       kind: "savings",
@@ -311,7 +311,7 @@ describe("FIN-12@PoC FR 4: the fields of «Реквізити» by kind", () => 
     expect((await details(space, current, { owners: [] })).statusCode).toBe(400);
   });
 
-  it("FIN-12@PoC FR 4: the same values change nothing and write no audit entry; an invalid institution is refused", async () => {
+  it("FIN-12@poc FR 4: the same values change nothing and write no audit entry; an invalid institution is refused", async () => {
     const space = await newSpace();
     const institution = { name: "ПриватБанк", country: "UA" };
     const id = await createAccount(space, {
@@ -333,7 +333,7 @@ describe("FIN-12@PoC FR 4: the fields of «Реквізити» by kind", () => 
     expect((await view(space, id)).institution).toEqual(institution);
   });
 
-  it("FIN-12@PoC FR 5: «Кредитна картка» → «Кредит» drops «Строк дії», kept before and after in the audit log", async () => {
+  it("FIN-12@poc FR 5: «Кредитна картка» → «Кредит» drops «Строк дії», kept before and after in the audit log", async () => {
     const space = await newSpace();
     const id = await createAccount(space, { kind: "credit-card", name: "Картка", balance: eur("10.00") });
     expect((await details(space, id, { cardExpiry: "2027-11" })).statusCode).toBe(200);
@@ -347,8 +347,8 @@ describe("FIN-12@PoC FR 4: the fields of «Реквізити» by kind", () => 
   });
 });
 
-describe("FIN-12@PoC FR 11: a change of «Реквізити» does not make a duplicate", () => {
-  it("FIN-12@PoC FR 11: the institution and IBAN of another account in the same currency are refused — «Такий рахунок уже є»; the account's own IBAN is no duplicate of itself", async () => {
+describe("FIN-12@poc FR 11: a change of «Реквізити» does not make a duplicate", () => {
+  it("FIN-12@poc FR 11: the institution and IBAN of another account in the same currency are refused — «Такий рахунок уже є»; the account's own IBAN is no duplicate of itself", async () => {
     const space = await newSpace();
     const institution = { name: "ПриватБанк", country: "UA" };
     const uah = (amount: string) => ({ amount, currency: "UAH" });
@@ -396,8 +396,8 @@ describe("FIN-12@PoC FR 11: a change of «Реквізити» does not make a d
   });
 });
 
-describe("FIN-12@PoC FR 8: a closed account is read-only", () => {
-  it("FIN-12@PoC FR 8: «Реквізити» of a closed account do not change", async () => {
+describe("FIN-12@poc FR 8: a closed account is read-only", () => {
+  it("FIN-12@poc FR 8: «Реквізити» of a closed account do not change", async () => {
     const space = await newSpace();
     const id = await createAccount(space, { kind: "cash", name: "Готівка", balance: eur("0.00") });
     expect((await call(space, "POST", `/v1/accounts/${id}/close`, { closedOn: TODAY })).statusCode).toBe(200);
@@ -409,8 +409,8 @@ describe("FIN-12@PoC FR 8: a closed account is read-only", () => {
   });
 });
 
-describe("FIN-12@PoC: who may change «Реквізити»", () => {
-  it("FIN-12@PoC permissions of «Реквізити»: the Owner, an admin and an editor change them; a viewer, an advisor and every scoped member are refused; another space's account is «not found» and tells nothing", async () => {
+describe("FIN-12@poc: who may change «Реквізити»", () => {
+  it("FIN-12@poc permissions of «Реквізити»: the Owner, an admin and an editor change them; a viewer, an advisor and every scoped member are refused; another space's account is «not found» and tells nothing", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const id = await createAccount(space, {

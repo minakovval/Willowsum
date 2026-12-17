@@ -83,6 +83,12 @@ export type DecisionInput =
        * — none given, the account shows «Вказати залишок». The apply sets the opening balance back from it.
        */
       readonly balances?: readonly FileAccountBalance[];
+      /**
+       * IMP-02@main-flows FR 3, AC3 (G14 part 2), with `existing`: the currencies of the file the apply adds to the
+       * account as wallets («+ додати ще валюту»); codes only, each once, sorted, at most {@link ADD_CURRENCIES_MAX},
+       * each one a currency the file has. Absent — none.
+       */
+      readonly addCurrencies?: readonly string[];
     }
   /**
    * IMP-15@main-flows FR 7 (G2 part 3): «Підтвердити рахунки» — the person has looked at the accounts the columns of a
@@ -132,6 +138,9 @@ export interface FileAccountBalance {
   readonly currency: string;
   readonly amount: string;
 }
+
+/** IMP-02@main-flows FR 3 (G14 part 2, issue #1774): at most this many currencies one decision adds to an account. */
+export const ADD_CURRENCIES_MAX = 20;
 
 /** At most this many currencies of one account carry a balance in a decision. */
 export const BALANCES_MAX = 10;
@@ -222,6 +231,37 @@ function checkedBalances(
   });
 }
 
+/**
+ * G14 part 2: the currencies a decision adds to the account — a known code, each once, sorted, at most
+ * {@link ADD_CURRENCIES_MAX}, and only a currency the file has (its checks list it): the person never adds one the file
+ * does not bring.
+ */
+function checkedAddCurrencies(
+  given: readonly string[] | undefined,
+  file: FileReview,
+  refuse: (issue: DecisionIssue) => never,
+): readonly string[] {
+  if (!given || given.length === 0) return [];
+  if (given.length > ADD_CURRENCIES_MAX) return refuse("ADD_CURRENCY_INVALID");
+  const inFile = new Set(fileCurrencies(file));
+  const codes = new Set<string>();
+  for (const c of given) {
+    if (typeof c !== "string" || !isCurrencyCode(c) || !inFile.has(c)) return refuse("ADD_CURRENCY_INVALID");
+    codes.add(c);
+  }
+  return [...codes].sort();
+}
+
+/** Every currency a file's checks name: the statement's, its list, its accounts' and the account's. */
+function fileCurrencies(f: FileReview): readonly string[] {
+  return [
+    ...(f.checks.currencies ?? []),
+    ...(f.checks.currency ? [f.checks.currency] : []),
+    ...f.checks.account.reasons.flatMap((r) => (r.kind === "currency" ? r.file.split(", ") : [])),
+    ...(f.checks.accounts?.accounts.flatMap((a) => (a.currency ? [a.currency] : [])) ?? []),
+  ];
+}
+
 /** Why a decision is refused (nothing of the request is written). */
 export type DecisionIssue =
   /** FR 7, AC7: the reading has more decimals than the currency allows. */
@@ -237,6 +277,8 @@ export type DecisionIssue =
   | "ACCOUNT_CURRENCY_REQUIRED"
   /** IMP-08@main-flows FR 8: a balance with an unknown currency, a repeated one, more decimals than the currency has, or not a number. */
   | "ACCOUNT_BALANCE_INVALID"
+  /** IMP-02@main-flows FR 3 (G14 part 2): a currency to add that is not a known code, not one the file has, repeated beyond use, or too many. */
+  | "ADD_CURRENCY_INVALID"
   /** IMP-08@main-flows FR 9: «Створити категорію» with no value, a name or group name that is too long or empty, or with no group (or both). */
   | "CATEGORY_INVALID";
 
@@ -298,7 +340,11 @@ export function checkDecision(
     case "account":
       return file!.checks.account.status === "mismatch" ? d : refuse();
     case "balance":
-      // IMP-15 FR 4: an account of a file with several can have the mismatch of its own.
+      // IMP-15 FR 4: the printed balance of a file with several accounts belongs to none of them, so «оновити залишок» has
+      // nothing to set (IMP-17 per account: a later part); only «keep» is taken, never silently acted as one.
+      if (d.choice === "update" && (file!.checks as FileChecks).accountBalances !== undefined)
+        return refuse();
+      // An account of a file with several can have the mismatch of its own.
       return file!.checks.flags.some((x) => x.code === "checksum-mismatch") ||
         (file!.checks as FileChecks).accountBalances?.some((b) => b.status === "mismatch")
         ? d
@@ -307,7 +353,11 @@ export function checkDecision(
       const found = file!.checks.accounts;
       const listed = found?.accounts.find((a) => a.key === d.account);
       // The key of the file's own account only for a file that has no list (and none bound to an account yet).
-      const own = d.account === OWN_ACCOUNT && !found && file!.accountId === null;
+      // G14 part 2: also the file bound to an account whose currency does not fit it — «+ додати ще валюту» is decided on it.
+      const own =
+        d.account === OWN_ACCOUNT &&
+        !found &&
+        (file!.accountId === null || file!.checks.account.status === "mismatch");
       if (!listed && !own) return refuse();
       // FR 7: only a column of the wide format can be renamed; the name is text as the person wrote it, cut and tidied.
       const name =
@@ -317,6 +367,9 @@ export function checkDecision(
       const given =
         d.action === "create" || d.action === "existing" ? checkedBalances(d.balances, refuse) : [];
       const balances = given.length === 0 ? {} : { balances: given };
+      // G14 part 2: only «Це мій наявний» takes currencies to add.
+      if (d.action !== "existing" && d.addCurrencies !== undefined && d.addCurrencies.length > 0)
+        return refuse("ADD_CURRENCY_INVALID");
       if (d.action === "create") {
         // IMP-08@main-flows FR 8 (G3): the name and the currency the account is made under are fixed here, from the
         // person's or the file's, so the apply needs nothing else.
@@ -334,18 +387,23 @@ export function checkDecision(
           ...balances,
         };
       }
-      if (d.action === "existing")
-        return d.accountId
-          ? {
-              kind: d.kind,
-              fileId: d.fileId,
-              account: d.account,
-              action: d.action,
-              accountId: d.accountId.toLowerCase(),
-              ...named,
-              ...balances,
-            }
-          : refuse();
+      if (d.action === "existing") {
+        if (!d.accountId) return refuse();
+        // A file already bound to an account keeps it: only «+ додати ще валюту» is decided on it.
+        if (!found && file!.accountId !== null && d.accountId.toLowerCase() !== file!.accountId.toLowerCase())
+          return refuse("UNKNOWN_ACCOUNT");
+        const added = checkedAddCurrencies(d.addCurrencies, file!, refuse);
+        return {
+          kind: d.kind,
+          fileId: d.fileId,
+          account: d.account,
+          action: d.action,
+          accountId: d.accountId.toLowerCase(),
+          ...named,
+          ...balances,
+          ...(added.length > 0 ? { addCurrencies: added } : {}),
+        };
+      }
       if (d.action === "merge")
         return listed &&
           d.into !== undefined &&
@@ -650,6 +708,22 @@ function fileAccountPlan(
   return { plan, open };
 }
 
+/**
+ * IMP-02@main-flows FR 3, AC3 (G14 part 2): the account of a bound file does not fit only by its currency, and the person
+ * decided «Це мій наявний» with «+ додати ще валюту» for every currency of the file the account lacks — the
+ * `foreign-account` flag then asks nothing more. Any other reason (the number, the bank) still needs «Так, це правильний
+ * рахунок». Currency codes only; no amount is read.
+ */
+function foreignCurrenciesAdded(f: FileReview, at: ReadonlyMap<string, StoredDecision>): boolean {
+  const reasons = f.checks.account.reasons;
+  if (reasons.length === 0 || reasons.some((r) => r.kind !== "currency")) return false;
+  const d = at.get(`file-account:${f.batchFileId}:${OWN_ACCOUNT}`);
+  if (d?.kind !== "file-account" || d.action !== "existing" || d.accountId !== f.accountId) return false;
+  const added = new Set(d.addCurrencies ?? []);
+  const foreign = reasons.flatMap((r) => r.file.split(", "));
+  return foreign.length > 0 && foreign.every((c) => added.has(c));
+}
+
 /** The account a file with none bound goes to by the person's decision on its `own` account; null — no decision yet. */
 export function ownAccountOf(f: FileReview, at: ReadonlyMap<string, StoredDecision>): string | null {
   const d = at.get(`file-account:${f.batchFileId}:${OWN_ACCOUNT}`);
@@ -688,7 +762,11 @@ export function readiness(files: readonly FileReview[], decisions: readonly Deci
       // Decided above.
     } else if (f.accountId === null)
       accounts.push({ fileId: id, missing: true, reasons: [], suggestedAccountId: f.suggestedAccountId });
-    else if (checks.account.status === "mismatch" && at.get(`account:${id}`)?.kind !== "account")
+    else if (
+      checks.account.status === "mismatch" &&
+      at.get(`account:${id}`)?.kind !== "account" &&
+      !foreignCurrenciesAdded(f, at)
+    )
       accounts.push({
         fileId: id,
         missing: false,

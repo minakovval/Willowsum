@@ -27,12 +27,12 @@ const sources = (dir: string): string[] =>
         : [],
   );
 
-describe("IMP-06@PoC FR 3: the reader's parts stay inside file-parsers (#607 item 3)", () => {
-  it("IMP-06@PoC FR 3: the public interface exports none of the reader's parts", () => {
+describe("IMP-06@poc FR 3: the reader's parts stay inside file-parsers (#607 item 3)", () => {
+  it("IMP-06@poc FR 3: the public interface exports none of the reader's parts", () => {
     for (const name of PARTS) expect(Object.keys(publicInterface), name).not.toContain(name);
   });
 
-  it("IMP-06@PoC FR 3: no file outside file-parsers' domain and application names a part of the reader", () => {
+  it("IMP-06@poc FR 3: no file outside file-parsers' domain and application names a part of the reader", () => {
     const pattern = new RegExp(`\\b(?:${PARTS.join("|")})\\b`);
     const callers = sources(SRC)
       .map((file) => relative(SRC, file).split("\\").join("/"))

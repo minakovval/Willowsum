@@ -21,7 +21,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * GRID-02@PoC FR 16 (server part): `GET /v1/accounts/{id}/balance-history` — the account card's balance chart for
+ * GRID-02@poc FR 16 (server part): `GET /v1/accounts/{id}/balance-history` — the account card's balance chart for
  * «1М · 3М · 1Р · Усе» — on a real PostgreSQL through the real API, with the real accounts, transactions and ledger
  * modules as main.ts wires them. The line comes from the card's own journal reads: its last point is the card's
  * balance, a deleted row and a merged-away duplicate are not in it, a transfer and «Оновити залишок» move it as they
@@ -187,8 +187,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("GRID-02@PoC FR 16: balance history of the account card", () => {
-  it("GRID-02@PoC FR 16: the last point is the card's balance; deleted rows and merged-away duplicates are out, a transfer and «Оновити залишок» count as in the balance", async () => {
+describe("GRID-02@poc FR 16: balance history of the account card", () => {
+  it("GRID-02@poc FR 16: the last point is the card's balance; deleted rows and merged-away duplicates are out, a transfer and «Оновити залишок» count as in the balance", async () => {
     const space = await newSpace();
     const id = await account(space, "1000.00", {
       extraCurrencies: [{ amount: "75.00", currency: "USD", date: "2026-10-01" }],
@@ -249,7 +249,7 @@ describe("GRID-02@PoC FR 16: balance history of the account card", () => {
     expect(on(otherHistory, "EUR", TODAY).amount).toBe("210");
   });
 
-  it("GRID-02@PoC FR 16: «3М» is the default; each range has its fixed step and ends today", async () => {
+  it("GRID-02@poc FR 16: «3М» is the default; each range has its fixed step and ends today", async () => {
     const space = await newSpace();
     const id = await account(space, "500.00", { balanceDate: "2025-06-01" });
     const byDefault = await okHistory(space, id);
@@ -277,7 +277,7 @@ describe("GRID-02@PoC FR 16: balance history of the account card", () => {
     expect(bad.statusCode).toBe(400);
   });
 
-  describe("GRID-02@PoC FR 16: read like the card", () => {
+  describe("GRID-02@poc FR 16: read like the card", () => {
     let owner: Space;
     let stranger: Space;
     let id: string;
@@ -293,7 +293,7 @@ describe("GRID-02@PoC FR 16: balance history of the account card", () => {
       return res.json() as { code: string };
     };
 
-    it("GRID-02@PoC FR 16: another space's account is the same 404 as an unknown id, without its balance", async () => {
+    it("GRID-02@poc FR 16: another space's account is the same 404 as an unknown id, without its balance", async () => {
       const foreign = await history(stranger, id);
       const unknown = await history(stranger, randomUUID());
       const card = await call(stranger, "GET", `/v1/accounts/${id}`);
@@ -302,11 +302,11 @@ describe("GRID-02@PoC FR 16: balance history of the account card", () => {
       expect(foreign.body).toBe(card.body);
     });
 
-    it("GRID-02@PoC FR 16: an unknown id is 404 for the space's own Owner too", async () => {
+    it("GRID-02@poc FR 16: an unknown id is 404 for the space's own Owner too", async () => {
       expect((await notFound(await history(owner, randomUUID()))).code).toBe("NOT_FOUND");
     });
 
-    it("GRID-02@PoC FR 16: a scoped member gets the card's 404 for an account of its own space, as for an unknown id", async () => {
+    it("GRID-02@poc FR 16: a scoped member gets the card's 404 for an account of its own space, as for an unknown id", async () => {
       for (const role of ["editor", "viewer", "advisor"]) {
         const res = await history(owner, id, "", { role, scoped: true });
         const unknown = await history(owner, randomUUID(), "", { role, scoped: true });
@@ -317,7 +317,7 @@ describe("GRID-02@PoC FR 16: balance history of the account card", () => {
       }
     });
 
-    it("GRID-02@PoC FR 16: a closed account answers as its card does — read-only, its line down to zero", async () => {
+    it("GRID-02@poc FR 16: a closed account answers as its card does — read-only, its line down to zero", async () => {
       const closed = await account(owner, "40.00");
       const close = await call(owner, "POST", `/v1/accounts/${closed}/close`, {
         closedOn: "2026-11-30",
@@ -332,7 +332,7 @@ describe("GRID-02@PoC FR 16: balance history of the account card", () => {
       expect(on(h, "EUR", TODAY)).toEqual(card.json().currencies[0].balance);
     });
 
-    it("GRID-02@PoC FR 16: an account merged away answers exactly as its card does", async () => {
+    it("GRID-02@poc FR 16: an account merged away answers exactly as its card does", async () => {
       const keptId = await account(owner, "20.00");
       const away = await account(owner, "20.00");
       const merged = await call(owner, "POST", `/v1/accounts/${keptId}/merge`, { mergeAccountId: away });

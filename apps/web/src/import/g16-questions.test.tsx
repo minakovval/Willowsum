@@ -3,6 +3,7 @@ import { I18nProvider } from "@willowsum/i18n";
 import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { AuthApiProvider } from "../auth/api.ts";
 import { fakeApi, plain, problem, resetAuthState, type Call, type Reply } from "../auth/testing.tsx";
+import userEvent from "@testing-library/user-event";
 import { importPath } from "../routing/routes.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { takeApplyIntent } from "./applyIntent.ts";
@@ -300,6 +301,9 @@ const show = (client: ReturnType<typeof api>["client"], locale: "uk" | "en" = "u
 const posted = (calls: Call[]) =>
   calls.filter((c) => c.method === "POST" && c.path.endsWith("/decisions")).map((c) => c.body);
 const applyButton = () => screen.getByText("Застосувати").closest("a, button") as HTMLElement;
+// A sentence with isolated values (`<bdi>`, FR 16) is several nodes: it is found by the text of its paragraph.
+const paragraph = (re: RegExp) =>
+  screen.getByText((_, el) => el?.tagName === "P" && re.test(el.textContent ?? ""));
 const isDisabled = (el: HTMLElement) => el.getAttribute("aria-disabled") === "true";
 
 beforeEach(() => {
@@ -415,7 +419,7 @@ describe("IMP-08@main-flows AC4 — the account question", () => {
         .getAllByRole("radio")
         .every((r) => r.getAttribute("aria-checked") === "false"),
     ).toBe(true);
-    expect(screen.getByText(/IBAN у файлі — UA21…1180, в рахунку — UA55…0044/)).toBeTruthy();
+    expect(paragraph(/IBAN у файлі — UA21…1180, в рахунку — UA55…0044/)).toBeTruthy();
     expect(isDisabled(applyButton())).toBe(true);
     expect(screen.getByText("Підтвердіть рахунок")).toBeTruthy();
     fireEvent.click(within(group).getByRole("radio"));
@@ -494,7 +498,7 @@ describe("IMP-08@main-flows FR 12 — numbers and rows with an error", () => {
     expect(
       screen.getByRole("button", { name: /^Завантажити 3\s+рядки$/ }).getAttribute("aria-disabled"),
     ).toBe("true");
-    expect(screen.getByText(/Наприклад, рядок 10: SILPO 10/)).toBeTruthy();
+    expect(paragraph(/Наприклад, рядок 10: SILPO 10/)).toBeTruthy();
     fireEvent.click(within(group).getByRole("radio"));
     await waitFor(() =>
       expect(posted(calls)).toEqual([
@@ -604,5 +608,109 @@ describe("IMP-08@main-flows FR 19 — states and languages", () => {
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /Open file/ })).toBeTruthy();
     expect(screen.getByText("Apply")).toBeTruthy();
+  });
+});
+
+describe("IMP-08@main-flows FR 16, AC 17 — isolation of the file's text and amounts, keyboard", () => {
+  it("IMP-08@main-flows FR 16: on the step «Перевірка» the text of the file (the example row, the file name) and the amounts are each isolated in a bdi, so Arabic text does not reorder the sentence", async () => {
+    const arabic = "مقهى الصنوبر";
+    const { client } = api(
+      {
+        rows: 100,
+        errorRows: [10],
+        flags: [{ code: "checksum-mismatch", severity: "block", difference: "12.50" }],
+      },
+      {
+        [`GET ${FILE}/rows`]: () => ({
+          status: 200,
+          body: {
+            items: [
+              {
+                ...{
+                  row: 10,
+                  date: null,
+                  valueDate: null,
+                  currency: "EUR",
+                  legs: [],
+                  fee: null,
+                  balance: null,
+                  original: null,
+                  rate: null,
+                  description: arabic,
+                  counterparty: arabic,
+                  reference: null,
+                  currencyMark: null,
+                  flags: [],
+                },
+              },
+            ],
+            nextCursor: null,
+          },
+        }),
+      },
+    );
+    show(client);
+    await screen.findByRole("radiogroup", { name: /без суми/ });
+    const example = paragraph(/Наприклад, рядок 10/);
+    expect(Array.from(example.querySelectorAll("bdi")).map((b) => b.textContent)).toContain(arabic);
+    const sum = paragraph(/відрізнятиметься від виписки/);
+    expect(sum.querySelector("bdi")?.textContent).toMatch(/12[,.]50/);
+    const files = screen.getByRole("list", { name: "Файли партії" });
+    expect(files.querySelector("b > bdi")?.textContent).toContain("privat-oct-2026");
+  });
+
+  it("IMP-08@main-flows FR 16: the cell and the amount of a number reading are two separate bdi in the variant's note", async () => {
+    const { client } = api({ rows: 100, clarifying: [7] });
+    show(client);
+    const group = await screen.findByRole("radiogroup", { name: /Як читати суми/ });
+    const bdis = Array.from(within(group).getAllByRole("radio")[0]!.querySelectorAll("bdi"));
+    expect(bdis.map((b) => b.textContent)).toContain("1.234");
+    expect(bdis.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("IMP-08@main-flows AC 17: the step «Перевірка» works from the keyboard: Tab reaches «Відкрити файл», Enter opens the original, an answer is chosen with the arrow key, nothing is out of the Tab order", async () => {
+    const user = userEvent.setup();
+    const { client, calls } = api({ rows: 150, dateOrder: true });
+    show(client);
+    const group = await screen.findByRole("radiogroup", { name: /Дати/ });
+    const main = document.querySelector("main")!;
+    for (const el of main.querySelectorAll<HTMLElement>("button, a[href], [role=radio]")) {
+      expect(el.getAttribute("tabindex") ?? "0").not.toMatch(/^[1-9]/);
+    }
+    const open = screen.getByRole("button", { name: /Відкрити файл/ });
+    open.focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("complementary", { name: "Оригінал файлу" })).toBeTruthy();
+    const checked = within(group).getAllByRole("radio")[0]!;
+    checked.focus();
+    expect(document.activeElement).toBe(checked);
+    await user.keyboard("{ArrowRight}");
+    await waitFor(() => expect(posted(calls)).toHaveLength(1));
+    const close = screen.getByRole("button", { name: "Закрити файл" });
+    close.focus();
+    await user.keyboard(" ");
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+});
+
+describe("IMP-08@main-flows AC26 (#1793) — «Застосувати» waits for a step the row gained", () => {
+  const categories = (applicable: boolean) => ({
+    [`GET /v1/import/batches/${BATCH}/files/${F1}/categories`]: () => ({
+      status: 200,
+      body: { applicable, categories: [], mode: "carry" },
+    }),
+  });
+
+  it("IMP-08@main-flows AC26: the row gained «Категорії» — it has «!» and «Застосувати» is unavailable with the reason (opening the step clears it: imp08-ac26-marker.test.tsx)", async () => {
+    show(api({ rows: 120 }, categories(false)).client);
+    await screen.findByRole("heading", { level: 2, name: "Питань немає" });
+    await waitFor(() => expect(window.localStorage.getItem(`ws.import.row.${BATCH}`)).not.toBeNull());
+    cleanup();
+    show(api({ rows: 120 }, categories(true)).client);
+    await screen.findByRole("heading", { level: 2, name: "Питань немає" });
+    const mark = await screen.findByRole("button", { name: /Категорії — є нове/ });
+    expect(mark.getAttribute("data-state")).toBe("error");
+    expect(isDisabled(applyButton())).toBe(true);
+    expect(screen.getByText(/Відкрийте крок «Категорії»/)).toBeTruthy();
   });
 });

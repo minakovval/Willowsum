@@ -30,8 +30,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("NFR-12@PoC FR 3 / ADR-0013: only the erasure role empties a space from the append-only tables", () => {
-  it("NFR-12@PoC FR 3, ARC-11 FR 26: the erasure roles delete the whole bound space; the neighbour is untouched", async () => {
+describe("NFR-12@poc FR 3 / ADR-0013: only the erasure role empties a space from the append-only tables", () => {
+  it("NFR-12@poc FR 3, ARC-11 FR 26: the erasure roles delete the whole bound space; the neighbour is untouched", async () => {
     const mine = await personWithSpace(db, "mine");
     const other = await personWithSpace(db, "other");
     const otherBefore = await spaceRows(db, other.householdId);
@@ -61,7 +61,7 @@ describe("NFR-12@PoC FR 3 / ADR-0013: only the erasure role empties a space from
     expect(await spaceRows(db, other.householdId)).toEqual(otherBefore);
   });
 
-  it("NFR-12@PoC FR 3: an erasure role cannot delete part of a space, update or truncate", async () => {
+  it("NFR-12@poc FR 3: an erasure role cannot delete part of a space, update or truncate", async () => {
     const person = await personWithSpace(db, "part");
     const before = await rowCount(db, person.householdId);
     const outcomes = await withTestErasureDatabases(db, async (era) => {
@@ -89,7 +89,7 @@ describe("NFR-12@PoC FR 3 / ADR-0013: only the erasure role empties a space from
     expect(await rowCount(db, person.householdId)).toBe(before);
   });
 
-  it("NFR-12@PoC FR 3: unbound, an erasure role sees and deletes nothing", async () => {
+  it("NFR-12@poc FR 3: unbound, an erasure role sees and deletes nothing", async () => {
     const person = await personWithSpace(db, "unbound");
     const before = await rowCount(db, person.householdId);
     const deleted = await withTestErasureDatabases(db, (era) =>
@@ -99,7 +99,7 @@ describe("NFR-12@PoC FR 3 / ADR-0013: only the erasure role empties a space from
     expect(await rowCount(db, person.householdId)).toBe(before);
   });
 
-  it("NFR-12@PoC FR 3, ARC-11 FR 26: module roles, owner roles and the superuser still cannot delete or update the logs", async () => {
+  it("NFR-12@poc FR 3, ARC-11 FR 26: module roles, owner roles and the superuser still cannot delete or update the logs", async () => {
     const person = await personWithSpace(db, "others");
     const before = await rowCount(db, person.householdId);
     const asModule = await code(
@@ -123,7 +123,7 @@ describe("NFR-12@PoC FR 3 / ADR-0013: only the erasure role empties a space from
     expect(await rowCount(db, person.householdId)).toBe(before);
   });
 
-  it("NFR-12@PoC FR 3: the erasure roles log in only during a run and stay plain, isolated roles", async () => {
+  it("NFR-12@poc FR 3: the erasure roles log in only during a run and stay plain, isolated roles", async () => {
     const canLogin = async () =>
       (
         await db.owner.query<{ rolname: string; rolcanlogin: boolean }>(
@@ -152,7 +152,7 @@ describe("NFR-12@PoC FR 3 / ADR-0013: only the erasure role empties a space from
     expect(rows[0]!.n).toBe(0);
   });
 
-  it("NFR-12@PoC FR 3: an erasure role cannot reach another module's tables", async () => {
+  it("NFR-12@poc FR 3: an erasure role cannot reach another module's tables", async () => {
     const person = await personWithSpace(db, "reach");
     const outcome = await withTestErasureDatabases(db, (era) =>
       code(
@@ -166,8 +166,8 @@ describe("NFR-12@PoC FR 3 / ADR-0013: only the erasure role empties a space from
   });
 });
 
-describe("NFR-12@PoC FR 3 / ADR-0013: the one-time login (#143 security review)", () => {
-  it("NFR-12@PoC FR 3: the password never travels in SQL text, and the login expires by itself within an hour", async () => {
+describe("NFR-12@poc FR 3 / ADR-0013: the one-time login (#143 security review)", () => {
+  it("NFR-12@poc FR 3: the password never travels in SQL text, and the login expires by itself within an hour", async () => {
     const sent: string[] = [];
     const admin = {
       query: (text: string, values?: unknown[]) => {
@@ -213,7 +213,7 @@ describe("NFR-12@PoC FR 3 / ADR-0013: the one-time login (#143 security review)"
     expect(after).toEqual(ERASABLE_MODULES.map(() => ({ login: false, until: "-infinity", password: null })));
   });
 
-  it("NFR-12@PoC FR 3: the SCRAM verifier has PostgreSQL's format and a fresh salt each time", () => {
+  it("NFR-12@poc FR 3: the SCRAM verifier has PostgreSQL's format and a fresh salt each time", () => {
     const a = scramVerifier("synthetic-one-time");
     expect(a).toMatch(/^SCRAM-SHA-256\$4096:[A-Za-z0-9+/=]{24}\$[A-Za-z0-9+/=]{44}:[A-Za-z0-9+/=]{44}$/);
     expect(scramVerifier("synthetic-one-time")).not.toBe(a);

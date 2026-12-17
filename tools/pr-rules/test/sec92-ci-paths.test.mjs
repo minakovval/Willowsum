@@ -6,7 +6,7 @@ import { isDocsOnly, jobsToRun } from '../lib/ci-paths.mjs';
 const files = (...names) => names.map((filename) => ({ filename, status: 'modified' }));
 const all = { web: true, api: true, 'local-env': true, infra: true, e2e: true };
 const webApi = { web: true, api: true, 'local-env': false, infra: false, e2e: false };
-/** Code of an app or a package also runs the end-to-end job (NFR-07@PoC). */
+/** Code of an app or a package also runs the end-to-end job (NFR-07@poc). */
 const appCode = webApi; // e2e after a merge, not in the PR (owner 2026-12-07)
 
 test('sec92: a docs/design/.claude directory nested in code, or a different case, is code', () => {

@@ -14,10 +14,10 @@
 
 ## Вимоги
 
-BUD-19@PoC a) (хвиля 2, рядок 33 — серверна частина): п. 1 (дані екрана «План погашення»), 2, 3, 4, 5 (збереження,
+BUD-19@poc a) (хвиля 2, рядок 33 — серверна частина): п. 1 (дані екрана «План погашення»), 2, 3, 4, 5 (збереження,
 «Додати до запланованих витрат» як інтерфейс для бюджету), 6, 7 (серверна частина «Прогресу»), 11 (перелік боргів);
 AC1–AC8 (серверні частини), граничні випадки 1, 2, 5, 6. Далі: п. 9 (змінна ставка з приміткою — чекає рішення власника: ознаки «змінна» у зобов'язанні немає; борг в іншій валюті з
-підсумком у валюті звітності — зроблено, граничний випадок 4), п. 12 (поділ платежу — модуль `cashflow`, BUD-08@PoC п. 7), UI (рядок 131: S-143…S-146, AC9–AC11).
+підсумком у валюті звітності — зроблено, граничний випадок 4), п. 12 (поділ платежу — модуль `cashflow`, BUD-08@poc п. 7), UI (рядок 131: S-143…S-146, AC9–AC11).
 
 ## Публічний інтерфейс
 
@@ -29,13 +29,13 @@ AC1–AC8 (серверні частини), граничні випадки 1, 
   - `GET /v1/debts` (`listDebts`) — борги в порядку додавання (порожньо — «Боргів не додано»): `accountId`, `kind`
     (`credit-card`, `loan`), `name`, `balance` (додатний борг), `annualRate`, `monthlyPayment`, `termsMissing` («Вкажіть
     ставку і платіж», AC5; картка — без суми «Зменшувати на … / міс.»), `cardMonthlyAmount` — сума картки «Зменшувати на …
-    / міс.» (FLW-44@PoC FR 1, FR 4): платіж збереженого плану картки, налаштування плану, не дані рахунку; null — не
+    / міс.» (FLW-44@poc FR 1, FR 4): платіж збереженого плану картки, налаштування плану, не дані рахунку; null — не
     вказано, у кредиту завжди null; у картки `annualRate` і `monthlyPayment` — null, ставки немає, відсотки не
     рахуються, дата — залишок ÷ сума з округленням угору, `base` — розрахунок за умовами зобов'язання (`status`: `paid`, `not-decreasing`, `over-limit`;
     `months`, `payoffMonth`, `totalInterest`, `schedule` — залишок на кінець кожного місяця, `cappedOneOffs`), `progress`
     (`paidPercent` вниз до цілого, `remainingMonths`, `plan.status`: `ahead`, `on-track`, `behind`, `none` і `amount`),
     `plan` — збережений план або null.
-  `GET /v1/debts` повертає ще `inReporting` (BUD-19@PoC п. 9): «Загальний борг» і «Платежі на місяць» у валюті звітності за поточним курсом (`debt`, `monthlyPayments`; null — жодна сума не має курсу, не 0), `approximate`, `unavailableCount` («Курс недоступний»); кожен борг рахується у власній валюті.
+  `GET /v1/debts` повертає ще `inReporting` (BUD-19@poc п. 9): «Загальний борг» і «Платежі на місяць» у валюті звітності за поточним курсом (`debt`, `monthlyPayments`; null — жодна сума не має курсу, не 0), `approximate`, `unavailableCount` («Курс недоступний»); кожен борг рахується у власній валюті.
   - `POST /v1/debts/{accountId}/scenario` (`calculateDebtScenario`) — перевизначення `balance`, `annualRate`,
     `monthlyPayment`, `extraMonthly`, `oneOffs` (`month` пізніше поточного, `amount` > 0; до 24) у валюті боргу →
     `base`, `scenario`, `note`, `saving` («На N міс. раніше, економія X»); `note` = `variable-rate` («Ставка змінна; розрахунок за поточною»), коли в кредиту ввімкнено «Ставка змінна» (`rateVariable` з `liabilities`, BUD-19 п. 9, EC3), інакше null; так само `note` у кожного боргу. Нічого не записує. Без ставки чи платежу — 400
@@ -53,7 +53,7 @@ AC1–AC8 (серверні частини), граничні випадки 1, 
 - `createDebtPayoffServices({ accounts, liabilities, ledger, fx, audit, clock, newId, loanInterest?, spaceToday? })` →
   `DebtPayoffServices` — порти маршрутів (`src/api.ts`, `main.ts`): `CreditAccounts` модуля `accounts`,
   `Liabilities.forAccount` (ставка, платіж), `Ledger.balanceAt` (борг — природний залишок гаманця зобов'язання);
-  «сьогодні» — `today(space)` модуля household (`spaceToday`, `createSpaceTodays`; ARC-03@PoC FR 7, П-27), без нього (тести модуля) — `defaultZoneTodays` household; `loanInterest` — порт `DebtLoanInterest.carriedAt(householdId, dates)` (FIN-01@PoC
+  «сьогодні» — `today(space)` модуля household (`spaceToday`, `createSpaceTodays`; ARC-03@poc FR 7, П-27), без нього (тести модуля) — `defaultZoneTodays` household; `loanInterest` — порт `DebtLoanInterest.carriedAt(householdId, dates)` (FIN-01@poc
   п. 26; відповідає `createLoanInterest` модуля cashflow): борг кредиту сьогодні, на кінець минулого місяця і на кінці
   місяців «Погашено N %» — журнал плюс розраховані відсотки платежів, яких журнал не має, як у «Рахунках»; без порту —
   лише журнал.

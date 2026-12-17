@@ -6,7 +6,7 @@ import { canProject, projectionSeries } from "./goals/projection.ts";
 import type { Goal } from "./goals/model.ts";
 
 /**
- * BUD-05@PoC AC 8: the chart «Проєкція» on the goal card — the series «Зібрано», «План» (dashed to the target on the date)
+ * BUD-05@poc AC 8: the chart «Проєкція» on the goal card — the series «Зібрано», «План» (dashed to the target on the date)
  * and «Прогноз за темпом» with the legend, on a synthetic goal; the chart itself is `LineChart` (CMP-42).
  */
 const eur = (amount: string) => ({ amount, currency: "EUR" });
@@ -35,8 +35,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("BUD-05@PoC AC8: the chart «Проєкція»", () => {
-  it("BUD-05@PoC AC8: a goal for 1 July with 4 000 € and 1 000 € collected shows «Зібрано», «План» (dashed to 4 000 € on 1 July) and «Прогноз за темпом» in the legend", () => {
+describe("BUD-05@poc AC8: the chart «Проєкція»", () => {
+  it("BUD-05@poc AC8: a goal for 1 July with 4 000 € and 1 000 € collected shows «Зібрано», «План» (dashed to 4 000 € on 1 July) and «Прогноз за темпом» in the legend", () => {
     const { container } = render(<GoalProjection goal={goal()} today="2026-11-02" />);
     expect(container.querySelector("h3")?.textContent).toBe("Проєкція");
     const legend = [...container.querySelectorAll(".ws-chart-legend-item")].map((li) =>
@@ -66,7 +66,7 @@ describe("BUD-05@PoC AC8: the chart «Проєкція»", () => {
     expect(container.querySelector("path[stroke-dasharray='4 4']")).not.toBeNull();
   });
 
-  it("BUD-05@PoC AC8: «Зібрано» steps by the contributions and the spends and ends at the collected sum, exactly", () => {
+  it("BUD-05@poc AC8: «Зібрано» steps by the contributions and the spends and ends at the collected sum, exactly", () => {
     const g = goal({
       collected: eur("1100.10"),
       part: { accountId: null, freeBalance: null, kind: "marks", startAmount: eur("500.00") },
@@ -86,7 +86,7 @@ describe("BUD-05@PoC AC8: the chart «Проєкція»", () => {
     ]);
   });
 
-  it("BUD-05@PoC AC8: without a pace there is no forecast series; without a date, or achieved, there is no chart at all", () => {
+  it("BUD-05@poc AC8: without a pace there is no forecast series; without a date, or achieved, there is no chart at all", () => {
     expect(
       projectionSeries(goal({ forecastDate: null, pace: null }), "2026-11-02", NAMES)!.map((s) => s.id),
     ).toEqual(["collected", "plan"]);

@@ -5,7 +5,7 @@ import { THEMES, colors, type ColorTokenName } from "../tokens/color.ts";
 import { contrastRatio } from "../tokens/contrast.ts";
 
 /**
- * DS-17@PoC FR 1, FR 2, AC1 on `LineChart` (lead's decision 2026-12-03, docs/plans/poc-wave-3.md: no PoC screen shows a
+ * DS-17@poc FR 1, FR 2, AC1 on `LineChart` (lead's decision 2026-12-03, docs/plans/poc-wave-3.md: no PoC screen shows a
  * forecast through the chart yet, so the items are checked on the component and its gallery case): the actual part of a
  * line is solid, the forecast part dashed (dotted 1 / 5 in `brand` with a diamond on the budget pace chart), and a
  * vertical «Сьогодні» marker separates them. Colours come from tokens only and hold in the light and the dark theme.
@@ -71,8 +71,8 @@ const described = (el: Element) =>
 
 afterEach(() => cleanup());
 
-describe("DS-17@PoC forecast on the chart", () => {
-  it("DS-17@PoC FR 1: the actual part of every line is solid and the forecast part dashed, in token colours that hold in both themes", () => {
+describe("DS-17@poc forecast on the chart", () => {
+  it("DS-17@poc FR 1: the actual part of every line is solid and the forecast part dashed, in token colours that hold in both themes", () => {
     const { container } = chart();
     for (const id of ["saved", "spent"]) {
       const actual = part(container, id, "actual")!;
@@ -99,7 +99,7 @@ describe("DS-17@PoC forecast on the chart", () => {
     expect(plain.querySelector(".ws-chart-today")).toBeNull();
   });
 
-  it("DS-17@PoC FR 2: a vertical «Сьогодні» marker separates actual from forecast; on the budget pace chart the forecast is dotted 1 / 5 in brand with a diamond", () => {
+  it("DS-17@poc FR 2: a vertical «Сьогодні» marker separates actual from forecast; on the budget pace chart the forecast is dotted 1 / 5 in brand with a diamond", () => {
     const { container } = chart();
     const marker = container.querySelector<SVGGElement>(".ws-chart-today")!;
     expect(marker).not.toBeNull();
@@ -138,7 +138,7 @@ describe("DS-17@PoC forecast on the chart", () => {
     expect(pace.querySelector(".ws-chart-today")).not.toBeNull();
   });
 
-  it("DS-17@PoC FR 1: a line never stays solid past «Сьогодні» — a series with no forecast ends at today, and a gap before its next forecast point is drawn as forecast", () => {
+  it("DS-17@poc FR 1: a line never stays solid past «Сьогодні» — a series with no forecast ends at today, and a gap before its next forecast point is drawn as forecast", () => {
     const short: LineSeries = { ...spent, id: "short", points: spent.points.slice(0, 4) };
     const gap: LineSeries = { ...saved, id: "gap", points: [...saved.points.slice(0, 4), saved.points[7]!] };
     // `saved` keeps a point in every month, so May to July are steps on the axis where `gap` has no point.
@@ -157,7 +157,7 @@ describe("DS-17@PoC forecast on the chart", () => {
     expect(bridge.getAttribute("stroke-dasharray")).toBe("7 5");
   });
 
-  it("DS-17@PoC AC1: given a chart with a forecast, it shows «Сьогодні», a solid actual and a dashed forecast part, and says so in text for screen readers in uk and en", () => {
+  it("DS-17@poc AC1: given a chart with a forecast, it shows «Сьогодні», a solid actual and a dashed forecast part, and says so in text for screen readers in uk and en", () => {
     const { container } = chart();
     const group = screen.getByRole("group", { name: "Накопичення" });
     expect(described(group)).toContain(
@@ -187,7 +187,7 @@ describe("DS-17@PoC forecast on the chart", () => {
     expect(within(en).getByRole("img", { name: /^Today, 30\sApril\s2026$/ })).toBeTruthy();
   });
 
-  it("DS-17@PoC FR 2: `forecast.legend: false` leaves out the legend's «Прогноз» entry for a chart whose forecast is a named series", () => {
+  it("DS-17@poc FR 2: `forecast.legend: false` leaves out the legend's «Прогноз» entry for a chart whose forecast is a named series", () => {
     const { container } = chart({ forecast: { today: "2026-04-30", legend: false } });
     expect(container.querySelector(".ws-chart-legend-item--forecast")).toBeNull();
     expect(container.querySelector(".ws-chart-today")).not.toBeNull();

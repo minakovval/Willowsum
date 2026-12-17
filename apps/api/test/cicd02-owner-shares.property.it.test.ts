@@ -14,7 +14,7 @@ import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createAccountsServices } from "../src/modules/accounts/index.ts";
 
 /**
- * CICD-02@PoC FR 6: property tests of the owners' shares (FIN-01 business rule «сума часток на кожну дату не
+ * CICD-02@poc FR 6: property tests of the owners' shares (FIN-01 business rule «сума часток на кожну дату не
  * перевищує 100 %»). Generated sequences of owner periods are written one transaction each with the module role;
  * PostgreSQL accepts a period exactly when a model of the rule does: on no date of the period the shares exceed
  * 100 %. Seeded generator, synthetic data only.
@@ -120,8 +120,8 @@ function allowed(stored: readonly Period[], added: Period): boolean {
   return true;
 }
 
-describe("CICD-02@PoC FR 6: owners' shares never exceed 100 % on any date (property tests)", () => {
-  it("CICD-02@PoC FR 6: for generated owner periods, PostgreSQL accepts exactly the periods the rule allows", async () => {
+describe("CICD-02@poc FR 6: owners' shares never exceed 100 % on any date (property tests)", () => {
+  it("CICD-02@poc FR 6: for generated owner periods, PostgreSQL accepts exactly the periods the rule allows", async () => {
     const int = generator(17);
     let accepted = 0;
     let refused = 0;

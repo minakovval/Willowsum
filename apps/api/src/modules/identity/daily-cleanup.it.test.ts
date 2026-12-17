@@ -17,7 +17,7 @@ import {
 import { databaseIdentityStore } from "./adapters/index.ts";
 
 /**
- * ACC-01@PoC part c: the daily task (FR 6, AC8, AC9; NFR-12; ADR-0010) on a real PostgreSQL through the real API.
+ * ACC-01@poc part c: the daily task (FR 6, AC8, AC9; NFR-12; ADR-0010) on a real PostgreSQL through the real API.
  * The test owns the clock (`t`): the API and the task read it, so «30 days later» is one step of `t`, never the
  * wall clock. Mail and CAPTCHA are synthetic.
  */
@@ -147,7 +147,7 @@ beforeEach(async () => {
 });
 
 describe("ACC-01 AC8: an unconfirmed account 7 or 29 days old stays, and no reminder is sent", () => {
-  it("7 days and 29 days 23 h after the sign-up: kept, no letter (FLW-01@PoC AC9)", async () => {
+  it("7 days and 29 days 23 h after the sign-up: kept, no letter (FLW-01@poc AC9)", async () => {
     const week = nextEmail("ac8-7");
     const almost = nextEmail("ac8-29");
     await signUp(almost);
@@ -165,7 +165,7 @@ describe("ACC-01 AC8: an unconfirmed account 7 or 29 days old stays, and no remi
 });
 
 describe("ACC-01 AC9 / FR 6: 30 days after the sign-up the account and all its data are deleted", () => {
-  it("exactly 30 days: the account, its links, sign-up tokens and reset links are gone; audited without the address (FLW-01@PoC AC9)", async () => {
+  it("exactly 30 days: the account, its links, sign-up tokens and reset links are gone; audited without the address (FLW-01@poc AC9)", async () => {
     const email = nextEmail("ac9");
     await signUp(email);
     // A reset request for the unconfirmed address too (a reset link row of the account).
@@ -300,7 +300,7 @@ describe("ADR-0010: the daily task bounds the growing identity tables without ch
     expect((await rowsOf(id)).registrations).toBe(0);
   });
 
-  it("sessions go at their absolute end (12 h): until then an ended or idle one still tells its reason (ACC-04@PoC AC1)", async () => {
+  it("sessions go at their absolute end (12 h): until then an ended or idle one still tells its reason (ACC-04@poc AC1)", async () => {
     const email = nextEmail("sweep-sessions");
     await signUp(email);
     await request("POST", "/v1/email-confirmations", { body: { token: linkOf(email) } });
