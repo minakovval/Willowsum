@@ -3680,7 +3680,8 @@ export const en: Messages = {
   "rules.merge.line.other": "Can be merged: {count} groups of rules",
   "rules.merge.review": "Review",
   "rules.merge.title": "Rules that can be merged",
-  "rules.merge.text": "Merging changes no transaction's category. A group closed with «×» is not offered again until one of its rules changes.",
+  "rules.merge.text":
+    "Merging changes no transaction's category. A group closed with «×» is not offered again until one of its rules changes.",
   "rules.merge.close": "Close",
   "rules.merge.kind.mergeable": "Merge into one «one of» rule",
   "rules.merge.kind.duplicate": "Duplicate: the same condition and the same category",

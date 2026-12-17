@@ -30,9 +30,12 @@ export function MergeOffer({
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
-  const [notice, setNotice] = useState<{ key: number; text: string; mergeId: string | null; error?: boolean } | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<{
+    key: number;
+    text: string;
+    mergeId: string | null;
+    error?: boolean;
+  } | null>(null);
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
@@ -43,9 +46,10 @@ export function MergeOffer({
   const { actionRef, giveFocusBack } = useUndoToastKeys(notice?.mergeId != null);
 
   const groups = (read?.items ?? []).filter((g) => !gone.has(g.id));
-  useEffect(() => {
-    if (open && groups.length === 0) setOpen(false);
-  }, [open, groups.length]);
+  // The last group done or closed: the dialog has nothing left to show.
+  const settle = () => {
+    if (groups.length <= 1) setOpen(false);
+  };
 
   const say = (text: string, mergeId: string | null, failed = false) =>
     setNotice((prev) => ({ key: (prev?.key ?? 0) + 1, text, mergeId, error: failed }));
@@ -65,11 +69,9 @@ export function MergeOffer({
     if (!live.current) return;
     setBusy(false);
     if (o.ok) {
+      settle();
       setGone((s) => new Set(s).add(group.id));
-      say(
-        counted(t, locale, "rules.merge.done", o.data.mergedCount),
-        o.data.mergeId,
-      );
+      say(counted(t, locale, "rules.merge.done", o.data.mergedCount), o.data.mergeId);
       onChanged();
     } else {
       setError(refused(codeOf(o)));
@@ -86,8 +88,10 @@ export function MergeOffer({
     );
     if (!live.current) return;
     setBusy(false);
-    if (o.ok) setGone((s) => new Set(s).add(group.id));
-    else setError(refused(codeOf(o)));
+    if (o.ok) {
+      settle();
+      setGone((s) => new Set(s).add(group.id));
+    } else setError(refused(codeOf(o)));
   };
 
   const undo = (mergeId: string) => {
@@ -101,7 +105,11 @@ export function MergeOffer({
         say(t("rules.merge.undone"), null);
         onChanged();
       } else {
-        say(t(codeOf(o) === "RULE_MERGE_CHANGED" ? "rules.merge.undoStale" : "rules.merge.undoError"), null, true);
+        say(
+          t(codeOf(o) === "RULE_MERGE_CHANGED" ? "rules.merge.undoStale" : "rules.merge.undoError"),
+          null,
+          true,
+        );
       }
     });
   };
@@ -139,7 +147,10 @@ export function MergeOffer({
           {groups.map((g) => (
             <li key={g.id} className="rules-merge-group" data-kind={g.kind}>
               <div className="rules-merge-head">
-                <Badge tone={g.kind === "conflict" ? "attention" : "info"} label={t(`rules.merge.kind.${g.kind}` as MessageKey)} />
+                <Badge
+                  tone={g.kind === "conflict" ? "attention" : "info"}
+                  label={t(`rules.merge.kind.${g.kind}` as MessageKey)}
+                />
                 {canWrite ? (
                   <IconButton
                     icon="close"
@@ -209,9 +220,7 @@ export function MergeOffer({
           actionRef={actionRef}
           actionKeys={notice.mergeId ? UNDO_KEYS : undefined}
           action={
-            notice.mergeId
-              ? { label: t("review.undo"), onAction: () => undo(notice.mergeId!) }
-              : undefined
+            notice.mergeId ? { label: t("review.undo"), onAction: () => undo(notice.mergeId!) } : undefined
           }
         />
       ) : null}

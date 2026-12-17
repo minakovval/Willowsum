@@ -18,19 +18,17 @@ export type MergeGroup = MergeGroups["items"][number];
  */
 export function useMergeGroups(rules: readonly Rule[] | null): MergeGroups | null {
   const api = useAuthApi();
-  const [read, setRead] = useState<{ for: readonly Rule[] | null; groups: MergeGroups | null }>({
-    for: null,
-    groups: null,
-  });
+  const [groups, setGroups] = useState<MergeGroups | null>(null);
   useEffect(() => {
     if (rules === null) return;
     let live = true;
     void outcome(api.GET("/v1/category-rules/merge-groups")).then((o) => {
-      if (live) setRead({ for: rules, groups: o.ok ? o.data : null });
+      if (live) setGroups(o.ok ? o.data : null);
     });
     return () => {
       live = false;
     };
   }, [api, rules]);
-  return rules !== null && read.for === rules ? read.groups : null;
+  // The last answer stays while the next is read: a dialog that is open must not close and open again.
+  return groups;
 }
