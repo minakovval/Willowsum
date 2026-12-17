@@ -42,11 +42,13 @@ push to main · an issue the owner opens or labels with an owner-key / owner-lim
          4. node tools/progress-dashboard/history.mjs                         → history.json
          5. token-report dashboard --format json … --github > dashboard.json  (blocks exit-poc, defects, tech-debt, …)
          6. node tools/progress-dashboard/state.mjs --dashboard dashboard.json --prev published/state.json --out state.json
-         7. upload artifact
-       publish job (contents: write) — only copies six files to gh-pages:
+         7. node tools/progress-dashboard/levels.mjs --state state.json --prev-dir published → today/week/review/meta.json (D1, new page)
+         8. upload artifact
+       publish job (contents: write) — only copies twelve files to gh-pages:
          index.html  = tools/progress-dashboard/owner.html
          legacy.html = tools/progress-dashboard/index.html
          coverage.json, history.json, dashboard.json, state.json
+         next.html = levels.html (new page, D1), levels-view.mjs, today.json, week.json, review.json, meta.json
 ```
 
 - The build job has no write rights. The publish job runs no repository code; it only copies files. Keep that split: anything that reads issues, PRs or the repo belongs in build.
@@ -60,6 +62,10 @@ push to main · an issue the owner opens or labels with an owner-key / owner-lim
 | `owner.html` | ~940 | The page: HTML, CSS, one inline script. Published as `index.html`. |
 | `state.mjs` | ~340 | The build script: reads every input, calls state-lib, writes `state.json`. Side effects (git, gh, files) live here. |
 | `state-lib.mjs` | ~490 | Pure functions: parsing, SP, categories, spend split, forecasts, `publicState`. Everything here is unit-tested. |
+| `levels.html`, `levels-view.mjs` | ~90, ~30 | New «Дашборд розробки» shell (D1): three level frames «Сьогодні», «Тиждень», «Розбір». Published as `next.html`; the view model is a pure function. |
+| `levels-lib.mjs`, `levels.mjs` | ~130, ~30 | Pure functions of the level files (source ages, fallback, numbers shared with the reviewer queries, `assertPublic`) and the CLI that writes `today.json`, `week.json`, `review.json`, `meta.json`. |
+| `thresholds.json` | | Age thresholds of the sources and the build budget (Д-55: change here, not in code). |
+| `test/levels.test.mjs` | ~190 | One test per Д-item of row D1. |
 | `index.html` | ~1400 | Legacy page (published as `legacy.html`). |
 | `history.mjs`, `history-seed.json` | | Builds `history.json` for the legacy page. |
 | `blocks.json`, `events.json` | | Data for the legacy page / dashboard blocks. |
@@ -70,6 +76,15 @@ push to main · an issue the owner opens or labels with an owner-key / owner-lim
 | `test/dashboard-blocks…, efficiency…, history-v2…, next-release…, sec772-hardening….test.mjs` | | Tests of the legacy parts and of token-report blocks. |
 
 Rule of thumb: logic goes into `state-lib.mjs` as a pure function with a test; `state.mjs` only gathers inputs and calls it. #1293 moved the last four inline functions out of state.mjs.
+
+### The new page (micro-release `dev-dashboard`, `docs/plans/release-dev-dashboard.md`)
+
+- D1 builds the foundation only; the blocks of the levels come with D2…D6. The current page stays the home page; `next.html` is the new shell.
+- Level files: `today.json`, `week.json`, `review.json` (each with `blocks` and `numbers`) and `meta.json` (age of every source: `github` = `state.json` `asOf`, `limit` = the last limit snapshot; `ok`, `lastGoodAt`). «Сьогодні» does not wait for the others (Д-51).
+- If the build of the level files fails, the previous files stay and `meta.json` says `ok:false` with `lastGoodAt`; the page shows «дані не оновлено з …». The page also says it when `meta.json` is older than `pageMaxAgeMin` (hourly schedule plus slack).
+- What may be published (Д-57, П8): `assertPublic` in `levels-lib.mjs` — a list of keys per place, a scan of every string (e-mail, service token, OCID, IP, local path, session log, foreign URL, repository name, text over 120 characters). The test plants each of them. A new field is added to `PUBLIC_KEYS` on purpose.
+- `levels-lib.mjs` has no file or network access; only `levels.mjs` reads and writes.
+- Limits of GitHub for a build within 10 minutes (Q-086): see the body of the D1 PR and the card's «Не перевірено».
 
 ## 4. Inputs of state.mjs
 

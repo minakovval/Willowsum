@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дашборд розробки Willowsum</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f7f7f5; --fg: #1d1d1b; --mute: #5f5f59; --card: #fff; --line: #d9d9d2; --warn: #8a4b00; --warn-bg: #fff1dc; --accent: #1f5fbf; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #151514; --fg: #ecece8; --mute: #a3a39b; --card: #1f1f1d; --line: #3a3a36; --warn: #ffc278; --warn-bg: #3a2a12; --accent: #8db6ff; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; overflow-x: hidden; }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.45 system-ui, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 12px; }
+  h1 { font-size: 1.25rem; margin: 4px 0 8px; }
+  nav { display: flex; gap: 4px; margin-bottom: 8px; }
+  nav a { flex: 1; text-align: center; padding: 10px 4px; border: 1px solid var(--line); border-radius: 8px; color: var(--fg); text-decoration: none; background: var(--card); }
+  nav a[aria-current="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  section { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-wrap: anywhere; }
+  section.on { display: block; }
+  .banner { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 12px; margin: 0 0 8px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .mark, .updated, .fallback { color: var(--mute); font-size: .875rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Дашборд розробки</h1>
+  <div id="banners" role="status"></div>
+  <nav aria-label="Рівні"><a href="#today">Сьогодні</a><a href="#week">Тиждень</a><a href="#review">Розбір</a></nav>
+  <section id="today"><p class="fallback">Завантаження…</p></section>
+  <section id="week"><p class="fallback">Завантаження…</p></section>
+  <section id="review"><p class="fallback">Завантаження…</p></section>
+  <noscript><p class="fallback">Потрібен JavaScript. Чинна сторінка: <a href="./">головна</a>.</p></noscript>
+</main>
+<script type="module">
+import { STR, viewModel } from './levels-view.mjs';
+// Д-51: each level has its own file and its own request; «Сьогодні» does not wait for the others. The page only draws (Д-53).
+const LEVELS = ['today', 'week', 'review'];
+const get = (f) => fetch(`${f}.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+let meta = null;
+const files = {};
+function draw() {
+  const now = Date.now(), banners = document.getElementById('banners');
+  banners.replaceChildren();
+  for (const l of LEVELS) {
+    const v = viewModel(l, files[l], meta, now), box = document.getElementById(l);
+    if (l === 'today') for (const b of v.banners) banners.append(el('p', 'banner', b));
+    box.replaceChildren(el('h2', '', STR.levels[l]));
+    if (v.state === 'missing') box.append(el('p', 'fallback', STR.missing));
+    else if (v.state === 'empty') box.append(el('p', 'fallback', STR.empty));
+    for (const r of v.rows) {
+      const row = el('div', 'row');
+      row.append(el('span', '', r.title), el('span', '', `${r.value ?? '—'} ${r.unit}`.trim()));
+      box.append(row);
+      if (r.mark) box.append(el('p', 'mark', r.mark));
+    }
+    if (v.updated) box.append(el('p', 'updated', STR.updated(v.updated)));
+  }
+}
+function route() {
+  const h = LEVELS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today';
+  for (const l of LEVELS) document.getElementById(l).classList.toggle('on', l === h);
+  document.querySelectorAll('nav a').forEach((a) => a.setAttribute('aria-current', String(a.hash === `#${h}`)));
+}
+async function load() {
+  await Promise.all([get('meta').then((m) => { meta = m; }), ...LEVELS.map((l) => get(l).then((f) => { files[l] = f; draw(); }))]);
+  draw();
+}
+addEventListener('hashchange', route);
+route();
+load();
+setInterval(load, 180000);
+</script>
+</body>
+</html>
