@@ -32,6 +32,7 @@ export function errorRowsOf(
   plan: FilePlan,
   review: Pick<FileReview, "accountCurrency" | "checks">,
 ): ErrorRow[] {
+  const accountNames = new Map((review.checks.accounts?.accounts ?? []).map((a) => [a.key, a.name]));
   const byRow = new Map(events.map((e) => [e.row, e]));
   // Excluded rows are not skipped here: a row the person left out because it cannot be read is exactly what the file is for.
   const { issues } = fileRows(events, { ...plan, excluded: [] }, review);
@@ -47,6 +48,12 @@ export function errorRowsOf(
       currency: e.legs[0]?.currency ?? e.currency,
       description: e.description,
       balance: e.balance,
+      // IMP-14@main-flows FR 1: what the row's own columns printed; the file's account by the key the row is tagged with.
+      account: e.account === undefined ? null : (accountNames.get(e.account) ?? null),
+      category: e.category ?? null,
+      // No parse reads a note column of its own yet (its text joins the description): the column is there, empty.
+      note: null,
+      tags: e.tags ?? null,
     };
   });
 }

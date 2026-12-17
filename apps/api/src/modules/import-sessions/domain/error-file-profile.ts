@@ -10,8 +10,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const NEUTRALISED = /^'(?=[\t\r=+\-@]|\s*[=+\-@])/u;
 const BOM = new RegExp("^\\uFEFF", "u");
 const DELIMITERS = [",", ";"] as const;
-/** Columns of the error file: 0 row, 1 field, 2 code, 3 reason, 4 date, 5 amount, 6 currency, 7 description, 8 balance, 9 batch. */
-const COLUMNS = 10;
+/**
+ * Columns of the error file: 0 row, 1 field, 2 code, 3 reason, 4 date, 5 amount, 6 currency, 7 description, 8 balance, then
+ * (IMP-14@main-flows FR 1) account, category, note, tags, and the batch last. A file saved before those four has 10 columns.
+ */
+const COLUMNS_LEGACY = 10;
+const COLUMNS = 14;
+const WIDTHS = [COLUMNS_LEGACY, COLUMNS] as const;
 
 /** The cells of a delimited text, RFC 4180 quoting; a quote that never closes ends the text (the row is cut, not guessed). */
 function records(text: string, delimiter: string): string[][] {
@@ -47,8 +52,15 @@ function records(text: string, delimiter: string): string[][] {
 const fold = (cell: string): string => cell.normalize("NFKC").trim().toLocaleLowerCase("uk");
 
 function isHeader(cells: readonly string[]): boolean {
-  if (cells.length !== COLUMNS) return false;
-  return ERROR_FILE_LOCALES.some((l) => ERROR_FILE_HEADER[l].every((h, i) => fold(h) === fold(cells[i]!)));
+  return ERROR_FILE_LOCALES.some((l) => {
+    const header = ERROR_FILE_HEADER[l];
+    const expected = cells.length === COLUMNS_LEGACY ? [...header.slice(0, 9), header.at(-1)!] : header;
+    return (
+      WIDTHS.includes(cells.length as 10 | 14) &&
+      expected.length === cells.length &&
+      expected.every((h, i) => fold(h) === fold(cells[i]!))
+    );
+  });
 }
 
 const quote = (value: string): string =>
@@ -72,12 +84,13 @@ export function readCorrectedErrorFile(bytes: Uint8Array): CorrectedErrorFile | 
   const first = text.split(/\r\n|\n|\r/u, 1)[0] ?? "";
   const delimiter = DELIMITERS.find((d) => isHeader(records(first, d)[0] ?? []));
   if (delimiter === undefined) return null;
-  const [, ...data] = records(text, delimiter);
+  const [head, ...data] = records(text, delimiter);
+  const width = head!.length;
   const ids = new Set<string>();
   const lines = ["Дата,Сума,Валюта,Опис,Залишок"];
   for (const r of data) {
-    const cells = Array.from({ length: COLUMNS }, (_, i) => r[i] ?? "");
-    const id = cells[9]!.trim().toLowerCase();
+    const cells = Array.from({ length: width }, (_, i) => r[i] ?? "");
+    const id = cells[width - 1]!.trim().toLowerCase();
     if (id !== "") ids.add(id);
     lines.push([4, 5, 6, 7, 8].map((i) => quote(plain(cells[i]!))).join(","));
   }
