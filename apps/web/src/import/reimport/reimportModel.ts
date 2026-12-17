@@ -69,16 +69,37 @@ export const rowsWithBooks = (shown: readonly ShownRow[], limit: number): readon
 
 /**
  * FR 4: a changed row starts with the server's default (the order of preference of the values); a missing row with
- * «Лишити». A category cannot be taken from the table here (the category is written by categorization, G6), so a changed
- * category starts, and stays, with the value of Willowsum.
+ * «Лишити». A changed category starts with the server's default when the table's category id is known (IMP-04 AC6),
+ * else, and always when the user changed it by hand, with the value of Willowsum.
  */
 export function defaultChoices(shown: readonly ShownRow[]): ReadonlyMap<string, Choice> {
   const out = new Map<string, Choice>();
   for (const r of shown) {
-    if (r.group === "changed") out.set(r.id, r.field === "category" ? keepOf(r) : (r.take ?? "sheet"));
+    if (r.group === "changed")
+      out.set(r.id, r.field === "category" && !canTakeCategory(r) ? keepOf(r) : (r.take ?? "sheet"));
     if (r.group === "missing") out.set(r.id, "keep");
   }
   return out;
+}
+
+/** «З таблиці» for a changed category needs the id of the table's category (IMP-04 AC6); without it only Willowsum's value. */
+export const canTakeCategory = (r: ShownRow): boolean => !!r.sheet?.categoryId;
+
+type TakeDecision = Extract<SheetDecision, { kind: "take" }>;
+
+/**
+ * The table's split for «Взяти» (#1702): the parts as `categories`, or `null` — the table's row is whole (it is sent, so
+ * a split Willowsum has is removed, never dropped silently). A part whose category has no id cannot be sent: then no
+ * `split` is sent and Willowsum's split stays.
+ */
+function splitOf(sheet: SheetRowInput): TakeDecision["split"] | undefined {
+  const parts = sheet.parts;
+  if (!parts || parts.length === 0) return null;
+  if (parts.some((p) => !p.categoryId)) return undefined;
+  return {
+    mode: "categories",
+    parts: parts.map((p) => ({ categoryId: p.categoryId!, amount: p.amount.amount })),
+  };
 }
 
 /** The value Willowsum has: «З банку» when it came from the bank, else «Як є». */
@@ -107,6 +128,7 @@ export function decisionsOf(
     if (r.group !== "changed" || !r.transactionId || !r.fingerprint) continue;
     const take: Take = choice === "sheet" || choice === "bank" ? choice : "as-is";
     const sheet = r.sheet;
+    const split = take === "sheet" && sheet ? splitOf(sheet) : undefined;
     out.push({
       kind: "take",
       transactionId: r.transactionId,
@@ -115,6 +137,8 @@ export function decisionsOf(
       ...(take === "sheet" && sheet && r.field === "date" ? { date: sheet.date } : {}),
       ...(take === "sheet" && sheet && r.field === "amount" ? { amount: { ...sheet.amount } } : {}),
       ...(take === "sheet" && sheet && r.field === "description" ? { description: sheet.description } : {}),
+      ...(take === "sheet" && sheet?.categoryId ? { categoryId: sheet.categoryId } : {}),
+      ...(split !== undefined ? { split } : {}),
     });
   }
   return out;
