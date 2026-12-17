@@ -63,7 +63,14 @@ async function newSpace(): Promise<Space> {
   return { accountId, householdId };
 }
 
-function call(space: Space, method: "GET" | "POST", url: string, body?: unknown, scoped = false) {
+function call(
+  space: Space,
+  method: "GET" | "POST",
+  url: string,
+  body?: unknown,
+  scoped = false,
+  role?: "editor" | "viewer",
+) {
   return app.inject({
     method,
     url,
@@ -72,7 +79,7 @@ function call(space: Space, method: "GET" | "POST", url: string, body?: unknown,
       ...principalHeader({
         userId: space.accountId,
         householdId: space.householdId,
-        ...(scoped ? { role: "editor", scoped: true } : {}),
+        ...(scoped ? { role: "editor", scoped: true } : role ? { role } : {}),
       }),
       ...(body !== undefined ? { "content-type": "application/json" } : {}),
     },
@@ -168,6 +175,9 @@ async function parsedBatch(
 
 /** Test switches: the next creations answer a refusal instead of the real accounts module; a failing ledger. */
 let forced: "invalid" | "duplicate" | null = null;
+/** When set, the next creations are refused from the n-th one on (0 = the first): «the first made, the second refused». */
+let refuseFrom: number | null = null;
+let createdNow = 0;
 let handOffLedgerFails = false;
 /** The space's `accounts.manual`: its release flag and its plan feature (the gate of «Створити рахунок», IMP-08 FR 8). */
 const manual = { flag: true, plan: true };
@@ -213,6 +223,7 @@ beforeAll(async () => {
   );
   fileAccounts = {
     create: async (householdId, actor, input) => {
+      if (refuseFrom !== null && createdNow++ >= refuseFrom) return { kind: "invalid" };
       if (forced !== null)
         return forced === "invalid" ? { kind: "invalid" } : { kind: "duplicate", accountId: randomUUID() };
       return (handOffLedgerFails ? failing : real).create(householdId, actor, input);
@@ -273,8 +284,8 @@ const FILE = text([
 ]);
 const SINGLE = text(["Дата;Опис;Сума;Валюта", "13.03.2026;Кава;-45.00;EUR", "14.03.2026;Хліб;-30.00;EUR"]);
 
-const decide = (space: Space, batchId: string, decisions: unknown[]) =>
-  call(space, "POST", `/v1/import/batches/${batchId}/decisions`, { decisions });
+const decide = (space: Space, batchId: string, decisions: unknown[], role?: "editor" | "viewer") =>
+  call(space, "POST", `/v1/import/batches/${batchId}/decisions`, { decisions }, false, role);
 // IMP-05@main-flows AC3: a table with an account column (FILE) has no «залишок не перевірявся» to confirm; a plain statement (SINGLE) still has.
 const flag = (fileId: string) => ({ kind: "flag", fileId, code: "balance-not-checked" });
 const create = (fileId: string, account: string, extra: object = {}) => ({
@@ -284,8 +295,8 @@ const create = (fileId: string, account: string, extra: object = {}) => ({
   action: "create",
   ...extra,
 });
-const apply = (space: Space, batchId: string, scoped = false) =>
-  call(space, "POST", `/v1/import/batches/${batchId}/apply`, undefined, scoped);
+const apply = (space: Space, batchId: string, scoped = false, role?: "editor" | "viewer") =>
+  call(space, "POST", `/v1/import/batches/${batchId}/apply`, undefined, scoped, role);
 
 async function accountsOfSpace(householdId: string) {
   const { rows } = await db.owner.query<{ id: string; name: string; source: string }>(
@@ -466,6 +477,104 @@ describe("IMP-08@main-flows FR 6, FR 8, AC33: accounts made within the batch", (
       handOffLedgerFails = false;
     }
     expect((await accountsOfSpace(space.householdId)).map((a) => a.name)).toEqual(["Окремий"]);
+  });
+});
+
+describe("IMP-08@main-flows FR 8 (owner, 2026-12-17): the import permission alone does not make accounts within an import", () => {
+  const skips = (file: string) => [
+    { kind: "file-account", fileId: file, account: "a0", action: "skip" },
+    { kind: "file-account", fileId: file, account: "a1", action: "skip" },
+  ];
+
+  it("IMP-08@main-flows FR 8: an Editor (the import permission, no `accounts.create`) is refused 403 at «Створити рахунок», nothing stored; «skip» still works", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    const file = batch.fileIds[0]!;
+    const refused = await decide(space, batch.batchId, [create(file, "a0")], "editor");
+    expect(refused.statusCode, refused.body).toBe(403);
+    expect(refused.json().code).toBe("FORBIDDEN");
+    const list = await call(space, "GET", `/v1/import/batches/${batch.batchId}/decisions`);
+    expect(JSON.stringify(list.json())).not.toContain('"create"');
+    const ok = await decide(space, batch.batchId, skips(file), "editor");
+    expect(ok.statusCode, ok.body).toBe(200);
+  });
+
+  it("IMP-08@main-flows FR 8: the apply asks again — a member without `accounts.create` applying a batch with «Створити рахунок» is refused 403 and nothing is made or written; the Owner then applies it", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    const file = batch.fileIds[0]!;
+    expect((await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1")])).statusCode).toBe(
+      200,
+    );
+    const refused = await apply(space, batch.batchId, false, "editor");
+    expect(refused.statusCode, refused.body).toBe(403);
+    expect(refused.json().code).toBe("FORBIDDEN");
+    expect(await accountsOfSpace(space.householdId)).toEqual([]);
+    expect(await recorded(space.householdId)).toEqual([]);
+    expect(await written(space.householdId)).toEqual([]);
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    expect(await accountsOfSpace(space.householdId)).toHaveLength(2);
+  });
+
+  it("IMP-08@main-flows FR 8: an Editor applies a batch that makes no account (existing / skip) — the import permission is enough there", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    const file = batch.fileIds[0]!;
+    expect((await decide(space, batch.batchId, skips(file), "editor")).statusCode).toBe(200);
+    const res = await apply(space, batch.batchId, false, "editor");
+    expect(res.statusCode, res.body).toBe(200);
+    expect(await accountsOfSpace(space.householdId)).toEqual([]);
+  });
+
+  it("IMP-08@main-flows FR 8: a Viewer holds no import permission — refused 403 before the account check", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    const res = await decide(space, batch.batchId, [create(batch.fileIds[0]!, "a0")], "viewer");
+    expect(res.statusCode, res.body).toBe(403);
+  });
+});
+
+describe("#1642: tests asked by the reviews of #1638", () => {
+  it("IMP-08@main-flows FR 6 (review-pr 6314562645): the second of two accounts is refused — the first stays (listed by the batch), and the retry finds it by id", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    const file = batch.fileIds[0]!;
+    await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1")]);
+    createdNow = 0;
+    refuseFrom = 1;
+    let refused;
+    try {
+      refused = await apply(space, batch.batchId);
+    } finally {
+      refuseFrom = null;
+    }
+    expect(refused.statusCode, refused.body).toBe(422);
+    expect(JSON.stringify(refused.json())).toContain("account-invalid");
+    expect(await written(space.householdId)).toEqual([]);
+    // The record is written before the account (a deterministic id): both are listed, only the first account exists.
+    const listed = await call(space, "GET", `/v1/import/batches/${batch.batchId}/created-accounts`);
+    const kept = (listed.json() as { accounts: { account: string; accountId: string }[] }).accounts;
+    expect(kept.map((a) => a.account)).toEqual(["a0", "a1"]);
+    expect((await accountsOfSpace(space.householdId)).map((a) => a.id)).toEqual([kept[0]!.accountId]);
+    // The retry finds the first account by its id and makes only the second: two accounts, rows written once.
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    expect(await accountsOfSpace(space.householdId)).toHaveLength(2);
+    expect(await written(space.householdId)).toHaveLength(4);
+  });
+
+  it("IMP-08@main-flows FR 8 (security review of #1638): the apply hands off to the job queue — one transactions hand-off job for each row written", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    const file = batch.fileIds[0]!;
+    await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1")]);
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const rows = await written(space.householdId);
+    const { rows: jobs } = await db.owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM transactions.jobs WHERE household_id = $1 AND name = 'transactions.hand-off'`,
+      [space.householdId],
+    );
+    expect(rows).toHaveLength(4);
+    expect(jobs[0]!.n).toBe(rows.length);
   });
 });
 

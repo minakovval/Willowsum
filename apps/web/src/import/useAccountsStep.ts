@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuthApi, type Outcome } from "../auth/api.ts";
 import { loadActiveAccounts, loadBatch, loadParse, type AccountItem } from "./api.ts";
-import { loadAccountRows, saveAccountDecisions, type AccountRow } from "./accountsApi.ts";
+import {
+  loadAccountRows,
+  loadCanCreateAccounts,
+  saveAccountDecisions,
+  type AccountRow,
+} from "./accountsApi.ts";
 import {
   complete,
   decisionsOf,
@@ -21,8 +26,9 @@ const MAX_DECISIONS = 200;
 
 type Failed = Exclude<Outcome<unknown>, { ok: true }>;
 
-/** Why «Створити рахунок» is not offered: 403 — the flag `accounts.manual` is off (or no right), 402 — the plan lacks it. */
-export type CreateBlock = "forbidden" | "plan" | null;
+/** Why «Створити рахунок» is not offered: 403 — the flag `accounts.manual` is off, 402 — the plan lacks it, `member` — the member lacks `accounts.create`
+ * (owner, 2026-12-17: the import permission alone is not enough). */
+export type CreateBlock = "forbidden" | "plan" | "member" | null;
 
 const blockOf = (o: Failed): CreateBlock =>
   o.kind === "problem" && o.problem.status === 403
@@ -138,10 +144,11 @@ export function useAccountsStep(batchId: string) {
         );
         return;
       }
-      const [r, a, p] = await Promise.all([
+      const [r, a, p, mayCreate] = await Promise.all([
         loadAccountRows(api, batchId),
         loadActiveAccounts(api),
         loadParse(api, batchId),
+        loadCanCreateAccounts(api),
       ]);
       if (!live) return;
       if (!r.ok) return setView({ kind: "error", failure: failureOf(r), where: "rows" });
@@ -163,6 +170,12 @@ export function useAccountsStep(batchId: string) {
           initial.set(rowId(row), d);
           fresh.set(rowId(row), d);
         }
+      }
+      // FR 8 (owner, 2026-12-17): without `accounts.create` no row is offered «Створити рахунок»; its rows wait for a choice.
+      if (!mayCreate) {
+        for (const [id, c] of initial) if (c.action === "create") initial.set(id, { action: "existing" });
+        for (const [id, c] of fresh) if (c.action === "create") fresh.delete(id);
+        setBlock("member");
       }
       // AC30: the bank and the card the statement names. Only a help: when the read fails the rows show without them.
       const named = new Map<string, Facts>();

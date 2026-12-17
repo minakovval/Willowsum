@@ -17,6 +17,8 @@ export function accountKinds(
   inTransaction: <T>(work: (q: HouseholdQueryRunner) => Promise<T>) => Promise<T>,
 ): AccountKinds {
   return {
+    walletAccount: (householdId, subaccountId) =>
+      inTransaction((q) => accountsTx(q).walletAccount(householdId, subaccountId)),
     whileLocked: (householdId, accountId, work) =>
       inTransaction(async (q) => {
         const account = await accountsTx(q).lockAccount(householdId, accountId);

@@ -21,6 +21,7 @@ export {
   type StoredAccount,
   type StoredOwner,
   type StoredSubaccount,
+  type StoredWalletMove,
 } from "./accounts.ts";
 export {
   accountsPage,
@@ -95,10 +96,20 @@ export {
   type ManagedHandOff,
   type MergedHandOff,
   type MergeTransactions,
+  type WalletMovedHandOff,
   type HandOff,
   type HandOffAudit,
   type HandOffDeps,
   type HandOffSubaccount,
 } from "./hand-off.ts";
 export { mergeAccounts, type MergeResult } from "./merge.ts";
+export {
+  joinAccount,
+  splitWallet,
+  undoWalletMove,
+  type JoinResult,
+  type SplitResult,
+  type UndoResult,
+  type WalletMoveRefusal,
+} from "./wallet-moves.ts";
 export { balanceHistory, type BalanceHistory } from "./history.ts";
