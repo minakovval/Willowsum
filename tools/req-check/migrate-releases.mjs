@@ -20,7 +20,12 @@
 // each module row of docs/requirements/README.md is recounted from the migrated main releases (only when the old mix
 // matched the old files; otherwise it is listed for a hand recount). It prints what it did not recognise (a tail
 // value without a map entry, a mix it cannot recount). Dry run by default; --write applies. A second run with the
-// same map changes nothing. After --write, every req-check mode passes on the migrated tree (relkeys-after.test.mjs).
+// same map changes nothing. Then every «Залежить від: ID@key» is re-resolved to the slice of that requirement in effect at
+// the dependent's release (the latest with a release not later than it; a line whose slices need different ones is split
+// into tagged lines); --reresolve-weak also moves a reference to a LATER slice to the earlier slice when there is one.
+// The journeys (docs/ux/journeys) get keys in «Реліз етапу:» and in the header row «| Реліз |» from the slices of their
+// scenarios; what cannot be mapped is listed. After --write the old labels of docs/requirements/release-map.json no longer
+// name slices; `--release-map` accepts an entry «ID@old: key» when the requirement has a slice with that key. After --write, every req-check mode passes on the migrated tree (relkeys-after.test.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +62,11 @@ const INDEX_ROW_RE = /^(\| [A-Z0-9]+ \| \[([a-z0-9-]+)\/\]\([^)]*\) \|[^|]*\| \d
 const ROW_RE = new RegExp(`^\\| (${OLD_ALT}) \\| \\[([A-Z][A-Z0-9]{1,4}-\\d{2}[a-z]?)\\.`, 'u');
 /** Release names in the prose of a П-rule; «PoC» stays (it is the release name of key poc), «Сейф» is also a feature. */
 const RULE_TOKEN_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])(PoC v2|v1-mobile|MVP|v1|v2)${NOT_WORD}`, 'gu');
+/** Journeys: a scenario «1. UC-BUD-53 · Title (MVP)» (group 1 the requirement, 2 the slice), a stage release, the header row. */
+const JOURNEY_UC_RE = /^\s*\d+\. UC-([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?) · .*\((PoC v2|v1-mobile|PoC|MVP|Сейф|v1|v2)\)\s*$/u;
+const STAGE_RE = /^\*Реліз етапу:\* ([^.]*)\.\s*$/u;
+const HEADER_RE = /^\| Реліз \| ([^|]*?) \|\s*$/u;
+const JOURNEY_TOKEN_RE = new RegExp(`(?<![\\p{L}\\p{N}_-])(PoC v2|v1-mobile|MVP|v1|v2)${NOT_WORD}`, 'gu');
 const RULE_LINE_RE = /^- \*\*(П-\d+)\.\*\*/u;
 const PREFIX_RE = /^(\s*(?:(?:\d+\.|#\.|[-*+]) |\| )?)/u;
 const TAG_RE = /^\[([^\][]*)\](?: |$)/u;
@@ -223,7 +233,7 @@ function scanDocs(root) {
  * @returns {{changes: {from: string, to: string, text: string|null, edits: number}[], unrecognised: string[]}}
  *   `text` null = a rename only; from ≠ to = a rename (with its new text).
  */
-export function planMigration(root, mapDoc, { modules = null } = {}) {
+export function planMigration(root, mapDoc, { modules = null, reresolve = 'stale' } = {}) {
   const plan = readPlan(root);
   const map = readMap(mapDoc, plan);
   // --modules: only requirements whose ID prefix is listed are migrated; every other file, reference and rule stays as it is.
@@ -252,6 +262,65 @@ export function planMigration(root, mapDoc, { modules = null } = {}) {
     const r = ids.get(id);
     if (!r || !(r.views.some((v) => v.release === release) || r.newViews.some((v) => v.key === key))) miss('map', `«${s} → ${key}» names no slice file`);
   }
+
+
+  /**
+   * «Залежить від» names the slice of a requirement that is in effect at the dependent's release (the same rule as the
+   * checker's depends-stale-slice). The old order put `v1-mobile` before `v1` and all of `MVP` in one release, so a
+   * reference written as «in effect» then can name another slice in the plan order. `own` = the release keys the line
+   * holds for (one slice file, or the slices a tag of a source line covers). mode 'stale': only a reference to a slice
+   * that is not later than `own` is moved to the slice in effect; 'weak': also a reference to a LATER slice when an
+   * earlier slice of that requirement is in effect (the dependent does not use what the later slice adds; a decision, not a rule).
+   * A line whose slices disagree is left and listed.
+   */
+  const sliceKeys = new Map();
+  const keysOfId = (id) => {
+    if (!sliceKeys.has(id)) {
+      const r = ids.get(id);
+      const ks = r && scoped(id) ? [...r.views.map((v) => keyOf(id, v.release)), ...r.newViews.map((v) => v.key)].filter(Boolean) : null;
+      sliceKeys.set(id, ks && ks.sort((a, b) => plan.index(a) - plan.index(b)));
+    }
+    return sliceKeys.get(id);
+  };
+  const DEP_RE = /^(\s*(?:[-*+] )?)(?:\[([^\][]*)\] )?(Залежить від: )(.*)$/u;
+  const resolveRef = (v, o) => {
+    const rm = /^([A-Z][A-Z0-9]{1,4}-\d{2}[a-z]?)@([a-z][a-z0-9-]*)$/u.exec(v);
+    const ks = rm && plan.keys.includes(rm[2]) ? keysOfId(rm[1]) : null;
+    if (!ks) return v;
+    const eff = ks.filter((k) => plan.index(k) <= plan.index(o)).pop();
+    if (!eff || eff === rm[2]) return v;
+    if (plan.index(rm[2]) > plan.index(o) && reresolve !== 'weak') return v;
+    return `${rm[1]}@${eff}`;
+  };
+  /** The tag of the slices `set` (keys) among the requirement's slices `all`: runs as retag() writes them. */
+  const tagOf = (all, set) => {
+    const idx = all.map((k, i) => (set.includes(k) ? i : -1)).filter((i) => i >= 0);
+    const runs = [];
+    for (const i of idx) {
+      const last = runs[runs.length - 1];
+      if (last && last.end === i - 1) last.end = i;
+      else runs.push({ start: i, end: i });
+    }
+    return runs.map(({ start, end }) => (end === all.length - 1 ? all[start] : start === end ? `${ONLY} ${all[start]}` : `${all[start]}${RANGE}${all[end]}`)).join(', ');
+  };
+  const resolveDepends = (text, id, ownKeys, file) =>
+    text.split('\n').flatMap((line, i) => {
+      const m = DEP_RE.exec(line);
+      if (!m) return [line];
+      const all = keysOfId(id) ?? [];
+      let own = ownKeys.length ? ownKeys : all;
+      if (m[2]) {
+        const present = parseTag(m[2]);
+        own = present ? all.filter((k) => present.includes(k)) : [];
+      }
+      if (!own.length) return [line];
+      const refsOf = m[4].split(',').map((x) => x.trim());
+      const per = own.map((o) => refsOf.map((v) => resolveRef(v, o)).join(', '));
+      if (per.every((x) => x === per[0])) return [per[0] === m[4].trim() ? line : `${m[1]}${m[2] ? `[${m[2]}] ` : ''}${m[3]}${per[0]}`];
+      // The slices of one line need different slices in effect: one tagged line per distinct list (an untagged line gets tags).
+      const groups = [...new Set(per)].map((list) => ({ list, set: own.filter((_, j) => per[j] === list) }));
+      return groups.map((g) => `${m[1]}[${tagOf(all, g.set)}] ${m[3]}${g.list}`);
+    }).join('\n');
 
   const changes = [];
   const lineNo = (text, i) => text.slice(0, i).split('\n').length;
@@ -407,7 +476,7 @@ export function planMigration(root, mapDoc, { modules = null } = {}) {
       for (const f of [r.source, ...r.views.map((v) => v.path), ...r.newViews.map((v) => v.path)].filter(Boolean)) {
         const text = fs.readFileSync(path.join(root, f), 'utf8');
         const res = refs(f, text);
-        const out = res.out.replace(LINK_RE, (all, lid, fileKey) => {
+        let out = res.out.replace(LINK_RE, (all, lid, fileKey) => {
           const key = keyOf(lid, FILE_KEY_TO_SLICE[fileKey]);
           return key && key !== fileKey ? `${lid}.${key}.md` : all;
         });
@@ -425,6 +494,13 @@ export function planMigration(root, mapDoc, { modules = null } = {}) {
     for (const f of files) {
       const text = fs.readFileSync(path.join(root, f.path), 'utf8');
       const res = requirementText(f.path, r.id, text, r.views, r.newViews);
+      const ownKey = f.view ? keyOf(r.id, f.view.release) : r.newViews.find((v) => v.path === f.path)?.key;
+      const own = f.path === r.source ? [] : ownKey ? [ownKey] : [];
+      const resolved = f.path === r.source || own.length ? resolveDepends(res.out, r.id, own, f.path) : res.out;
+      if (resolved !== res.out) {
+        res.n += resolved.split('\n').filter((l, i) => l !== res.out.split('\n')[i]).length;
+        res.out = resolved;
+      }
       let to = f.path;
       if (f.view) {
         const key = keyOf(r.id, f.view.release);
@@ -522,13 +598,75 @@ export function planMigration(root, mapDoc, { modules = null } = {}) {
     if (out !== text) changes.push({ from: indexFile, to: indexFile, text: out, edits: n });
   }
 
+  /**
+   * Journeys (docs/ux/journeys): a stage's «*Реліз етапу:* MVP, v1.» and the header row «| Реліз | MVP (…); v1 (…) (сценарії
+   * шляху: MVP, v1) |». The key of an old value V = the latest plan key among the slices of the requirements behind the
+   * scenarios «UC-<ID> · … (V)» of the stage (of the whole journey for the header row): a stage or a journey is whole when
+   * its last scenario ships. A value with no scenario of that release (or no map entry) is listed, the line stays.
+   */
+  const journeys = (file, text) => {
+    const lines = text.split('\n');
+    const sections = [];
+    let cur = { ucs: [] };
+    sections.push(cur);
+    const secOf = lines.map((l) => {
+      if (/^#{1,6} /u.test(l)) sections.push((cur = { ucs: [] }));
+      const m = JOURNEY_UC_RE.exec(l);
+      if (m) cur.ucs.push({ id: m[1], old: m[2] });
+      return cur;
+    });
+    const all = sections.flatMap((x) => x.ucs);
+    const keyFor = (ucs, old) => {
+      const ks = ucs.filter((u) => sliceOf(u.old) === sliceOf(old)).map((u) => keyOf(u.id, u.old)).filter((k) => k && plan.keys.includes(k));
+      return ks.length ? ks.reduce((a, b) => (plan.index(b) > plan.index(a) ? b : a)) : null;
+    };
+    const byPlan = (ks) => [...new Set(ks)].sort((a, b) => plan.index(a) - plan.index(b));
+    let n = 0;
+    const out = lines.map((l, i) => {
+      const at = `${file}:${i + 1}`;
+      let res = l;
+      const st = STAGE_RE.exec(l);
+      const hd = HEADER_RE.exec(l);
+      if (st) {
+        const tokens = st[1].split(',').map((t) => t.trim());
+        if (!tokens.some((t) => OLD_PROSE_RE.test(t))) return l;
+        const keys = tokens.map((t) => (OLD.includes(t) ? keyFor(secOf[i].ucs, t) : null));
+        const bad = tokens.filter((_, j) => !keys[j]);
+        if (bad.length) {
+          miss(at, `«Реліз етапу:» «${bad.join(', ')}» has no scenario of that release with a map entry in this stage; give it a key by hand`);
+          return l;
+        }
+        res = `*Реліз етапу:* ${byPlan(keys).join(', ')}.`;
+      } else if (hd && OLD_PROSE_RE.test(hd[1])) {
+        const bad = new Set();
+        let value = hd[1].replace(JOURNEY_TOKEN_RE, (t) => {
+          const k = keyFor(all, t);
+          if (!k) bad.add(t);
+          return k ?? t;
+        });
+        if (bad.size) {
+          miss(at, `«| Реліз |» of the journey names ${[...bad].join(', ')}: no scenario of that release with a map entry; give it a key by hand`);
+          return l;
+        }
+        value = value.replace(/\(сценарії шляху: ([^)]*)\)/u, (all2, list) => `(сценарії шляху: ${byPlan(list.split(',').map((x) => x.trim())).join(', ')})`);
+        res = `| Реліз | ${value} |`;
+      } else if (l.includes('Реліз етапу:') && OLD_PROSE_RE.test(l)) {
+        miss(at, '«Реліз етапу:» names an old release value in a form the script does not know; give it a key by hand');
+        return l;
+      }
+      if (res !== l) n++;
+      return res;
+    });
+    return { out: out.join('\n'), n };
+  };
+
   // Current documents outside the requirement files: slice references and links follow the renamed slices; a journey
-  // stage's «Реліз етапу:» with an old value is listed (the map has no entry for it).
+  // stage's «Реліз етапу:» and the journey header row «| Реліз |» are mapped through the slices of their scenarios (journeys).
   for (const file of scanDocs(root)) {
     const text = fs.readFileSync(path.join(root, file), 'utf8');
     const res = refs(file, text);
     let n = res.n;
-    const out = res.out.replace(LINK_RE, (all, lid, fileKey) => {
+    let out = res.out.replace(LINK_RE, (all, lid, fileKey) => {
       const key = keyOf(lid, FILE_KEY_TO_SLICE[fileKey]);
       if (!key && !scoped(lid)) return all;
       if (!key) {
@@ -539,9 +677,9 @@ export function planMigration(root, mapDoc, { modules = null } = {}) {
       n++;
       return `${lid}.${key}.md`;
     });
-    out.split('\n').forEach((l, i) => {
-      if (!scope && l.includes('Реліз етапу:') && OLD_PROSE_RE.test(l)) miss(`${file}:${i + 1}`, `«Реліз етапу:» names an old release value; give it a key by hand`);
-    });
+    const jr = scope ? { out, n: 0 } : journeys(file, out);
+    n += jr.n;
+    out = jr.out;
     if (out !== text) changes.push({ from: file, to: file, text: out, edits: n });
   }
 
@@ -690,9 +828,10 @@ export function main(argv, { log = console.log, err = console.error } = {}) {
     const a = argv[i];
     if (a === '--write') args.write = true;
     else if (a === '--modules') args.modules = (argv[++i] ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+    else if (a === '--reresolve-weak') args.reresolve = 'weak';
     else if (a === '--map' || a === '--root') args[a.slice(2)] = argv[++i];
     else {
-      err(`migrate-releases: unknown argument «${a}» (usage: --map <map.json> [--root <dir>] [--modules ACC,BUD] [--write])`);
+      err(`migrate-releases: unknown argument «${a}» (usage: --map <map.json> [--root <dir>] [--modules ACC,BUD] [--reresolve-weak] [--write])`);
       return 2;
     }
   }
@@ -716,7 +855,7 @@ export function main(argv, { log = console.log, err = console.error } = {}) {
       throw new Refusal(`the map ${args.map}: ${e.message}`);
     }
     const root = path.resolve(args.root);
-    const { changes, unrecognised } = planMigration(root, doc, { modules: args.modules });
+    const { changes, unrecognised } = planMigration(root, doc, { modules: args.modules, reresolve: args.reresolve });
     log(args.write ? 'Release migration (applied):' : 'Release migration (dry run; --write applies it):');
     for (const c of changes) log(c.to !== c.from ? `- rename ${c.from} → ${path.posix.basename(c.to)}${c.edits ? ` (${c.edits} edits)` : ''}` : `- edit ${c.from} (${c.edits} edits)`);
     log(`${changes.length} files${changes.length ? '' : ': nothing to change'}.`);
