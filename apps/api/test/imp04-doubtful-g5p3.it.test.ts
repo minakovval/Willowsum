@@ -535,7 +535,7 @@ describe("IMP-04@main-flows AC12: doubtful pairs written by the apply", () => {
     expect(await liveEntries(space.householdId, table)).toBe(0);
     expect((await proposals(space, batch.batchId)).count).toBe(0);
     expect((await proposals(space)).count).toBe(0);
-    // A pair of two amounts no import stored stays refused by the merge's own rule (FIN-03 FR 10).
+    // A pair of two amounts no import stored stays refused by the merge's own rule.
     const a = await tableRow(space, "-1.00", "2026-05-05", "table:a-2026-05");
     const b = await tableRow(space, "-2.00", "2026-05-05", "table:b-2026-05");
     const refused = await call(space, "POST", `/v1/transactions/${a}/merge`, { duplicateId: b });
