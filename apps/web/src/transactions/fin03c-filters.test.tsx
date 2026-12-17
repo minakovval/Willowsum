@@ -12,7 +12,7 @@ import {
   type Call,
   type Reply,
 } from "../auth/testing.tsx";
-import { pickDate } from "../testing/pickDate.ts";
+import { dateTrigger, pickDate } from "../testing/pickDate.ts";
 import { endSession } from "../auth/session.ts";
 import { resetNavigationSession } from "../routing/session.ts";
 import { filteredTransactionsPath } from "./filters.ts";
@@ -556,6 +556,7 @@ describe("FIN-03@PoC FR 34, DAT-01@PoC FR 7: filters from a link and back", () =
       { accounts: ["not-an-id"] },
       { amountFrom: "-5" },
       { dateFrom: "2026-02-30" },
+      { dateFrom: "0019-01-05" },
       { state: "duplicate" },
       { merchant: "x".repeat(201) },
     ]) {
@@ -584,5 +585,20 @@ describe("FIN-03@PoC FR 34, DAT-01@PoC FR 7: filters from a link and back", () =
       expect(opened.lists()[0]!.getAll("filter")).toEqual([]);
       cleanup();
     }
+  });
+
+  it("№ 36: typing the short year «19» into «від» does not crash the field and sends no filter", async () => {
+    const { lastFilters } = open();
+    await loaded();
+    fireEvent.click(filtersButton());
+    fireEvent.click(rowButton("Період"));
+    const from = dateTrigger("від") as HTMLInputElement;
+    for (const text of ["0", "01", "01.0", "01.01.", "01.01.1", "01.01.19", "01.01.0019"])
+      fireEvent.change(from, { target: { value: text } });
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    apply();
+    await loaded();
+    expect(lastFilters()).toEqual([]);
+    expect(screen.getByRole("button", { name: /^Фільтри/ })).toBeTruthy();
   });
 });
