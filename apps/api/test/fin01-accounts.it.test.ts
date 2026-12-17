@@ -657,6 +657,21 @@ describe("FIN-01@PoC «Права доступу»: the Owner works with account
     },
   );
 
+  it.each([
+    ["owner", 201],
+    ["admin", 201],
+    ["editor", 403],
+    ["viewer", 403],
+    ["advisor", 403],
+  ] as const)(
+    "IMP-08@main-flows FR 8 (lead, 2026-12-17): `accounts.create` guards POST /v1/accounts — role %s gets %i",
+    async (role, status) => {
+      const space = await newSpace();
+      expect((await create(space, current, { role })).statusCode).toBe(status);
+      expect(await count("accounts.accounts", space.householdId)).toBe(status === 201 ? 1 : 0);
+    },
+  );
+
   it("FIN-01@PoC AC9: a scoped member may neither create nor probe for duplicates (403)", async () => {
     const space = await newSpace();
     expect((await create(space, current, { role: "editor", scoped: true })).statusCode).toBe(403);

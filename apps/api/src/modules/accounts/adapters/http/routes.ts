@@ -6,6 +6,10 @@ import { defineRoute, type ProtectedContext } from "../../../../platform/http/ro
 import { logEvent } from "../../../../platform/telemetry/signals.ts";
 import {
   addCurrency,
+  joinAccount,
+  splitWallet,
+  undoWalletMove,
+  type WalletMoveRefusal,
   removeCurrency,
   accountsPage,
   accountsSummary,
@@ -47,6 +51,7 @@ import {
   ACCOUNT_STATES,
   ACCOUNT_STATUSES,
   OPENING_CHOICES,
+  undoableUntil,
   ORDER_ACCOUNTS_MAX,
   CURRENCIES_MAX,
   bankInstitution,
@@ -266,7 +271,8 @@ export const createAccountRoute = defineRoute({
   path: "/v1/accounts",
   operationId: "createAccount",
   summary: "Create a money account with its opening balance («Новий рахунок»)",
-  access: { permission: "household.data.write", feature: FEATURE },
+  // Lead decision (2026-12-17; власник не схвалював; #1853): one «право створювати рахунки» for the manual form and the import.
+  access: { permission: "accounts.create", feature: FEATURE },
   create: true,
   // The full number is sealed (FIN-01 AC7): the stored request hash covers only its last 4 characters, which are
   // clear anyway, so the hash cannot be searched for the full IBAN.
@@ -1461,6 +1467,111 @@ export const mergeAccountRoute = defineRoute({
   },
 });
 
+function walletMoveRefusal(r: WalletMoveRefusal): ApiProblem {
+  switch (r.kind) {
+    case "main-currency":
+      return new ApiProblem("ACCOUNT_MAIN_CURRENCY");
+    case "expired":
+      return new ApiProblem("ACCOUNT_WALLET_MOVE_EXPIRED");
+    case "not-undoable":
+      return new ApiProblem("ACCOUNT_WALLET_MOVE_NOT_UNDOABLE");
+    default:
+      return refusal(r);
+  }
+}
+
+export const splitAccountWalletRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/accounts/{accountId}/wallets/{code}/split",
+  operationId: "splitAccountWallet",
+  summary:
+    "«Винести в окремий рахунок»: a wallet of a multi-currency account with its transactions and balance becomes the account «<рахунок> · <валюта>» (IMP-02@main-flows FR 2, AC2)",
+  // The new account is a create: `accounts.create` once it is in the permission model (open PR #1853); until then, as every write here.
+  access: { permission: "household.data.write", feature: FEATURE },
+  problems: ["ACCOUNT_CLOSED", "ACCOUNT_MAIN_CURRENCY", "ACCOUNT_POSTINGS_PENDING"],
+  request: { params: z.object({ accountId: z.uuid(), code: currency }) },
+  response: {
+    status: 200,
+    description: "The new account, the account it left, and the undo (within 7 days)",
+    schema: z.object({
+      moveId: z.uuid(),
+      /** The last moment «Скасувати» works. */
+      undoableUntil: z.iso.datetime(),
+      account: accountSchema,
+      source: accountSchema,
+    }),
+  },
+  handler: async ({ params }, ctx) => {
+    refuseScoped(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
+    const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    const result = await ctx.inHousehold((q) =>
+      splitWallet(deps, accountsTx(q), caller, params.accountId, params.code),
+    );
+    if (result.kind !== "split") throw walletMoveRefusal(result);
+    // The transactions and the audit entries, after the commit (ARC-04 FR 2); the worker finishes them if this fails.
+    await handOffNow(ctx, deps, result.handOff);
+    return ctx.inHousehold(async (q) => ({
+      moveId: result.moveId,
+      undoableUntil: undoableUntil(result.createdAtMs),
+      account: await presentAccount(deps, accountsTx(q), caller.householdId, result.accountId),
+      source: await presentAccount(deps, accountsTx(q), caller.householdId, params.accountId),
+    }));
+  },
+});
+
+export const joinAccountAsWalletRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/accounts/{accountId}/join",
+  operationId: "joinAccountAsWallet",
+  summary:
+    "«Приєднати рахунок як гаманець»: an account with another currency becomes a wallet of this one; it is closed (IMP-02@main-flows FR 2)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  bodyLimitBytes: 4 * 1024,
+  problems: ["ACCOUNT_CLOSED", "ACCOUNT_POSTINGS_PENDING"],
+  request: {
+    params: accountParams,
+    /** `accountId` — the account joined to this one. */
+    body: z.object({ accountId: z.uuid() }).strict(),
+  },
+  response: { status: 200, description: "The account with the new wallet", schema: accountSchema },
+  handler: async ({ params, body }, ctx) => {
+    refuseScoped(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
+    const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    const result = await ctx.inHousehold((q) =>
+      joinAccount(deps, accountsTx(q), caller, params.accountId, body.accountId),
+    );
+    if (result.kind !== "joined") throw walletMoveRefusal(result);
+    await handOffNow(ctx, deps, result.handOff);
+    return ctx.inHousehold((q) => presentAccount(deps, accountsTx(q), caller.householdId, params.accountId));
+  },
+});
+
+export const undoWalletMoveRoute = defineRoute({
+  module: MODULE,
+  method: "POST",
+  path: "/v1/accounts/wallet-moves/{moveId}/undo",
+  operationId: "undoAccountWalletMove",
+  summary:
+    "«Скасувати» «Винести в окремий рахунок» within 7 days: the wallet goes back to its account (IMP-02@main-flows FR 2)",
+  access: { permission: "household.data.write", feature: FEATURE },
+  problems: ["ACCOUNT_WALLET_MOVE_EXPIRED", "ACCOUNT_WALLET_MOVE_NOT_UNDOABLE", "ACCOUNT_POSTINGS_PENDING"],
+  request: { params: z.object({ moveId: z.uuid() }) },
+  response: { status: 200, description: "The account the wallet is back on", schema: accountSchema },
+  handler: async ({ params }, ctx) => {
+    refuseScoped(ctx);
+    const { deps } = await accountsServicesOnce(ctx);
+    const caller = { householdId: ctx.principal.householdId, accountId: ctx.principal.userId };
+    const result = await ctx.inHousehold((q) => undoWalletMove(deps, accountsTx(q), caller, params.moveId));
+    if (result.kind !== "undone") throw walletMoveRefusal(result);
+    await handOffNow(ctx, deps, result.handOff);
+    return ctx.inHousehold((q) => presentAccount(deps, accountsTx(q), caller.householdId, result.accountId));
+  },
+});
+
 export const accountsRoutes = [
   createAccountRoute,
   findDuplicateAccountRoute,
@@ -1482,4 +1593,7 @@ export const accountsRoutes = [
   reorderAccountsRoute,
   addAccountWalletRoute,
   removeAccountWalletRoute,
+  splitAccountWalletRoute,
+  joinAccountAsWalletRoute,
+  undoWalletMoveRoute,
 ];

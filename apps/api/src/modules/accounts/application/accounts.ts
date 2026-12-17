@@ -99,6 +99,20 @@ export interface StoredSubaccount {
   readonly statementBalanceOn?: string | null;
 }
 
+/** IMP-02@main-flows FR 2: a wallet moved between accounts, as «Скасувати» reads it (migration 0013). */
+export interface StoredWalletMove {
+  readonly id: string;
+  readonly kind: "split" | "join";
+  readonly subaccountId: string;
+  readonly fromAccountId: string;
+  readonly fromPosition: number;
+  readonly toAccountId: string;
+  readonly actorAccountId: string;
+  /** Epoch milliseconds of the injected clock. */
+  readonly createdAtMs: number;
+  readonly undone: boolean;
+}
+
 export interface StoredOwner {
   readonly ownerAccountId: string;
   /** Percent, a decimal string. */
@@ -132,6 +146,19 @@ export interface AccountsTx {
   /** A currency removed from its account (IMP-02 FR 15): its subaccount row; the ledger keeps its account. */
   deleteSubaccount(householdId: string, subaccountId: string): Promise<void>;
   insertOwner(householdId: string, accountId: string, owner: StoredOwner): Promise<void>;
+  /** IMP-02@main-flows FR 2: the wallet (subaccount) goes to another account at a free position; its ledger account stays. */
+  moveSubaccount(
+    householdId: string,
+    subaccountId: string,
+    accountId: string,
+    position: number,
+  ): Promise<void>;
+  insertWalletMove(householdId: string, move: StoredWalletMove): Promise<void>;
+  /** The account the wallet (subaccount) is on now; null — none. */
+  walletAccount(householdId: string, subaccountId: string): Promise<string | null>;
+  /** The move by id, its row locked until the transaction ends; null — none in this space. */
+  lockWalletMove(householdId: string, moveId: string): Promise<StoredWalletMove | null>;
+  markWalletMoveUndone(householdId: string, moveId: string): Promise<void>;
   /**
    * ARC-04 FR 2: the hand-off of this change to the other modules, enqueued in this transaction (the accounts queue,
    * job `accounts.hand-off`); `changeId` makes each kind change its own job.
@@ -302,6 +329,8 @@ export interface AccountsDeps {
   readonly seal: NumberSeal;
   readonly audit: AccountAudit;
   readonly newId: () => string;
+  /** The clock in epoch milliseconds (the 7 days of a wallet move's undo, IMP-02@main-flows FR 2); never read elsewhere. */
+  readonly now: () => number;
   /** Balances in the profile currency at the official NBU rate (fx-rates, VAL-04): «Гроші разом» and the list. */
   readonly fx: Pick<FxReporting, "total">;
   /** The profile currency (the space's reporting currency; EUR for every space in this release, ACC-06). */
@@ -609,6 +638,8 @@ export async function accountView(
   if (!account) return null;
   const today = await deps.today(householdId);
   const subaccounts = await tx.subaccounts(householdId, accountId);
+  // An account its only wallet left (the one a split made and an undo closed, the one a join took) is not shown.
+  if (subaccounts.length === 0) return null;
   const currencies = [];
   const adjustments = [];
   // FIN-01 FR 26: a loan's debt holds the interest calculated on its payments that the journal lacks.

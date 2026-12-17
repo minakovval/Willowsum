@@ -65,6 +65,7 @@ export function createAccountsServices(options: {
       reportingCurrency: REPORTING_CURRENCY,
       audit: accountAudit(options.audit),
       newId: options.newId,
+      now: () => options.clock.now(),
       today: (householdId) => spaceToday.today(householdId),
       walletUsage: options.walletUsage,
       pendingPostings: options.pendingPostings,

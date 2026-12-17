@@ -342,6 +342,59 @@ describe("IMP-08@main-flows G14 part 1: the step «Рахунки»", () => {
     );
   });
 
+  it("IMP-08@main-flows FR 8: the owner's decision of 2026-12-17 — a member without the permission `accounts.create` is not offered «Створити рахунок»: nothing is sent with it, the rows wait for a choice and the step says why", async () => {
+    const { client, calls } = api(
+      [SIX[1]!, SIX[3]!],
+      {
+        "GET /v1/me/permissions": () => ({
+          status: 200,
+          body: {
+            role: "editor",
+            scoped: false,
+            permissions: ["household.data.read", "household.data.write"],
+          },
+        }),
+      },
+      [account(ACC1, "Моно чорна", "4417")],
+    );
+    renderAt(at, client);
+    await screen.findByText("Немає права створювати рахунки");
+    expect(screen.getByText(/потрібне ще право створювати рахунки/)).toBeTruthy();
+    const select = body().getAllByRole("combobox")[0] as HTMLSelectElement;
+    expect(
+      (within(select).getByRole("option", { name: "Створити рахунок" }) as HTMLOptionElement).disabled,
+    ).toBe(true);
+    expect(nextClosed()).toBe(true);
+    expect(decisions(calls).filter((d) => d.action === "create")).toEqual([]);
+    fireEvent.change(body().getByRole("combobox", { name: /Що зробити з рахунком Моно чорна/ }), {
+      target: { value: "skip" },
+    });
+    await waitFor(() =>
+      expect(decisions(calls)).toContainEqual({
+        kind: "file-account",
+        fileId: F1,
+        account: "a0",
+        action: "skip",
+      }),
+    );
+  });
+
+  it("IMP-08@main-flows FR 8: a member with the permission `accounts.create` sees no such note and «Створити рахунок» stays on", async () => {
+    const { client } = api([SIX[1]!], {
+      "GET /v1/me/permissions": () => ({
+        status: 200,
+        body: { role: "owner", scoped: false, permissions: ["household.data.write", "accounts.create"] },
+      }),
+    });
+    renderAt(at, client);
+    await screen.findByRole("heading", { name: "Рахунки з ваших файлів" });
+    const select = body().getAllByRole("combobox")[0] as HTMLSelectElement;
+    expect(
+      (within(select).getByRole("option", { name: "Створити рахунок" }) as HTMLOptionElement).disabled,
+    ).toBe(false);
+    expect(screen.queryByText("Немає права створювати рахунки")).toBeNull();
+  });
+
   it("IMP-08@main-flows FR 8: a 402 (the plan has no account creation) says so with the plan's own words", async () => {
     const { client } = api(SIX.slice(0, 1), {
       [`POST /v1/import/batches/${BATCH}/decisions`]: () => problem(402, "PLAN_LIMIT_REACHED"),
