@@ -22,6 +22,7 @@ import {
   createImportSessionsServices,
   createImportSessionsWorkerQueue,
 } from "../src/modules/import-sessions/index.ts";
+import { createFileCategoryCreation } from "../src/modules/categories/index.ts";
 import { createLedger, type Ledger } from "../src/modules/ledger/index.ts";
 import {
   createImportBatchTransactions,
@@ -293,6 +294,12 @@ beforeAll(async () => {
             }),
           },
           apply: {
+            categories: createFileCategoryCreation({
+              db: db.databases.for("categories"),
+              audit,
+              newId: randomUUID,
+              clock,
+            }),
             transactions: createImportedTransactions(db.databases.for("transactions"), {
               accounts,
               ledger,
@@ -337,7 +344,7 @@ const result = (space: Space, batchId: string) => call(space, "GET", `/v1/import
  * A space with two accounts and the user's table `lines` applied: a table file per account («Моно», «Готівка» — the
  * second field of a line names it, the file has none), both in one batch.
  */
-async function applied(lines: readonly string[], space?: Space) {
+async function applied(lines: readonly string[], space?: Space, head: string = TABLE_HEAD) {
   const s = space ?? (await newSpace());
   const [mono, cash] = [await account(s), await account(s)] as [string, string];
   const byName = new Map<string, string[]>();
@@ -348,7 +355,7 @@ async function applied(lines: readonly string[], space?: Space) {
   const names = [...byName.keys()];
   const batch = await upload(
     s,
-    names.map((n) => ({ name: `${n}.csv`, bytes: text([TABLE_HEAD, ...byName.get(n)!]) })),
+    names.map((n) => ({ name: `${n}.csv`, bytes: text([head, ...byName.get(n)!]) })),
   );
   const started = await call(s, "POST", `/v1/import/batches/${batch.batchId}/parse`, {
     files: batch.fileIds.map((fileId, i) => ({ fileId, accountId: names[i] === "Моно" ? mono : cash })),
@@ -397,6 +404,30 @@ const BOTH = [
   "03.10.2026;Готівка;З Моно;50.00;EUR;Переказ;Так",
   "04.10.2026;Моно;Кава;-5.00;EUR;Кава;",
 ];
+
+// A table with no transfer column: the rows are transfers by their category «Переказ» alone.
+const NO_MARK_HEAD = "Дата;Опис;Сума;Валюта;Категорія";
+const BY_CATEGORY = [
+  "03.10.2026;Моно;На готівку;-50.00;EUR;Переказ",
+  "03.10.2026;Готівка;З Моно;50.00;EUR;Переказ",
+  "04.10.2026;Моно;Кава;-5.00;EUR;Кава",
+];
+
+describe("IMP-03@main-flows AC3, FIN-03@main-flows AC8: a category matched with the transfer category on the «Категорії» step", () => {
+  it("IMP-03@main-flows AC3, FIN-03@main-flows AC8: rows of a table with no transfer column whose category «Переказ» the step matched with «Переказ» are recorded as one confirmed transfer, as the column's mark would", async () => {
+    const b = await applied(BY_CATEGORY, undefined, NO_MARK_HEAD);
+    const rows = await written(b.space.householdId);
+    const sides = rows.filter((r) => r.table_transfer);
+    expect(sides).toHaveLength(2);
+    expect(sides[0]!.transfer_id).not.toBeNull();
+    expect(sides[0]!.transfer_id).toBe(sides[1]!.transfer_id);
+    expect(await transfersOf(b.space.householdId)).toBe(1);
+    // The coffee row (category «Кава», no transfer) is none.
+    expect(rows.filter((r) => !r.table_transfer && r.transfer_id !== null)).toHaveLength(0);
+    const res = (await result(b.space, b.batchId)).json();
+    expect(res.followUp.transferProposals.count).toBe(0);
+  });
+});
 
 describe("IMP-03@main-flows FR 1, FR 2, AC1: both sides of a transfer in the user's table", () => {
   it("IMP-03@main-flows AC1, FIN-03@main-flows AC6: a transfer both of whose rows the table marked is recorded as one confirmed transfer, never a proposal", async () => {
