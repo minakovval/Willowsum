@@ -27,6 +27,7 @@ function setup(kind: "loan" | "credit-card" | "cash" | null, notFound = false) {
     },
   } as unknown as HandOffDeps;
   const accounts: AccountKinds = {
+    walletAccount: async () => null,
     whileLocked: async (_h, _id, work) => {
       order.push("lock taken");
       const result = await work(kind);

@@ -131,6 +131,16 @@ export const PROBLEMS = {
   ACCOUNT_HAS_TRANSACTIONS: { status: 409, title: "The account has transactions; its kind cannot change" },
   /** IMP-02@PoC FR 15: the account's main currency (its own) stays; nothing was written. */
   ACCOUNT_MAIN_CURRENCY: { status: 409, title: "The account's main currency cannot be removed" },
+  /** IMP-02@main-flows FR 2: «Скасувати» a split after its 7 days; nothing was written. */
+  ACCOUNT_WALLET_MOVE_EXPIRED: {
+    status: 409,
+    title: "The wallet move can no longer be undone (more than 7 days)",
+  },
+  /** IMP-02@main-flows FR 2: only a split can be undone, once, and only while its accounts are as it left them. */
+  ACCOUNT_WALLET_MOVE_NOT_UNDOABLE: {
+    status: 409,
+    title: "The wallet move cannot be undone: it is not a split, was undone, or its accounts have changed",
+  },
   /** IMP-02@PoC FR 15, AC14: a currency whose wallet has transactions cannot be removed; nothing was written. */
   ACCOUNT_CURRENCY_HAS_TRANSACTIONS: {
     status: 409,

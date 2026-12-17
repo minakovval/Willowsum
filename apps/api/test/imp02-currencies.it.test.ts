@@ -349,7 +349,7 @@ describe("IMP-02@poc FR 15: «+ додати ще валюту» and removing a 
     const handOff = pending[0]!.payload as HandOff;
     await applyHandOff(
       services.deps,
-      { whileLocked: (_h, _a, work) => work("current") },
+      { walletAccount: async () => null, whileLocked: (_h, _a, work) => work("current") },
       space.householdId,
       handOff,
     );
