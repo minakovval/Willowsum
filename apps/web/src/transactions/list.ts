@@ -96,6 +96,8 @@ export interface ListRow {
   readonly item: TransactionItem;
   readonly category: TransactionCategory | null;
   readonly account: string | undefined;
+  /** IMP-04@main-flows AC12: a side of an open «Можливий дубль» pair — found by the search or stored by an import. */
+  readonly possibleDuplicate: boolean;
 }
 
 export interface ListPage {
@@ -178,9 +180,11 @@ export async function loadPage(api: ApiClient, view: ListView): Promise<Loaded<L
   const items = list.data.items;
   // The list carries no category: each shown row asks for its own, the names come from the category tree. A row
   // whose category cannot be read would wrongly say «Без категорії», so any failure is the list's error instead.
-  const [names, tree, ...categories] = await Promise.all([
+  const [names, tree, pairs, ...categories] = await Promise.all([
     accountNames(api),
     outcome(api.GET("/v1/categories")),
+    // The mark is an extra: a failed read of the pairs leaves the rows without it, never the list in error.
+    outcome(api.GET("/v1/duplicate-proposals")),
     ...items.map((t) =>
       outcome(
         api.GET("/v1/transactions/{transactionId}/category", { params: { path: { transactionId: t.id } } }),
@@ -189,6 +193,9 @@ export async function loadPage(api: ApiClient, view: ListView): Promise<Loaded<L
   ]);
   if (!tree.ok) return failed(tree);
   const index = categoryIndex(tree.data.groups);
+  const doubtful = new Set(
+    pairs.ok ? pairs.data.items.flatMap((p) => [p.first.transactionId, p.second.transactionId]) : [],
+  );
   const rows: ListRow[] = [];
   for (const [i, item] of items.entries()) {
     const c = categories[i]!;
@@ -196,7 +203,12 @@ export async function loadPage(api: ApiClient, view: ListView): Promise<Loaded<L
     // FIN-03@PoC FR 23, BUD-13@PoC FR 8: a split by categories shows its first part, whatever category the
     // transaction itself kept; a split over months has one category in all its shares.
     const id = item.split?.parts[0]?.categoryId ?? c.data.categoryId;
-    rows.push({ item, category: id ? (index.get(id) ?? null) : null, account: names.get(item.accountId) });
+    rows.push({
+      item,
+      category: id ? (index.get(id) ?? null) : null,
+      account: names.get(item.accountId),
+      possibleDuplicate: doubtful.has(item.id),
+    });
   }
   return { kind: "ready", data: { rows, count: list.data.count, summary: list.data.summary } };
 }
