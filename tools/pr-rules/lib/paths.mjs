@@ -60,6 +60,7 @@ export const SENSITIVE_PATHS = {
     'apps/api/src/modules/vault-emergency-access/**',
     'apps/api/src/platform/http/**',
     'apps/api/src/api.ts',
+    'apps/api/src/account-creation-gate.ts', // IMP-08 FR 8: the gate of «Створити рахунок»
     'apps/api/src/main.ts', // rate limits on/off, allowed origins
     'apps/api/src/platform/process/**', // security headers
     'apps/api/src/platform/config/**', // secrets and security switches
