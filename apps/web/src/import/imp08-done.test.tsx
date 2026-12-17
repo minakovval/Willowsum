@@ -403,7 +403,7 @@ describe("IMP-16@main-flows FR 6, IMP-08@main-flows FR 14 — cancelling the imp
     expect(await screen.findByRole("dialog", { name: /^Скасувати імпорт від / })).toBeTruthy();
   });
 
-  it("IMP-16@main-flows FR 6, BUD-21@main-flows FR 3: the dialog has the blocks «Що зникне» and «Що лишиться» — pairs, accounts and categories to remove; the used ones to keep with the reason; the rules stay; «Не скасовувати» closes it", async () => {
+  it("IMP-16@main-flows FR 6: the dialog has the blocks «Що зникне» and «Що лишиться» — pairs, accounts and categories to remove; the used ones to keep with the reason; the rules stay; «Не скасовувати» closes it", async () => {
     const { client, calls } = api({
       [`GET /v1/import/batches/${BATCH}/rollback`]: () =>
         rollbackReply({

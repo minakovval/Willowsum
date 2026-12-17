@@ -168,7 +168,7 @@ describe("G13: the draft banner «Продовжити імпорт»", () => {
     expect(opened(api)).toHaveLength(1);
   });
 
-  it("IMP-08@main-flows FR 2, FIN-03@main-flows AC11: the step is kept on this device: «Продовжити імпорт» opens the step the user was on, and a draft with no saved step opens «Файли»", async () => {
+  it("IMP-08@main-flows FR 2: the step is kept on this device: «Продовжити імпорт» opens the step the user was on, and a draft with no saved step opens «Файли»", async () => {
     rememberStep(BATCH, "review");
     expect(savedStep(BATCH)).toBe("review");
     expect(draftPath(BATCH)).toBe(`/import/${BATCH}/review`);

@@ -929,7 +929,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     },
   );
 
-  it("IMP-08@PoC AC10, IMP-08@PoC FR 10, UI part (the API is mocked; the count in the result, IMP-08@main-flows AC19: see the result-step test): a row the bank marks «failed» has the word «Невдала», «in processing» has «В обробці»; neither blocks «Застосувати»", async () => {
+  it("IMP-08@PoC AC10, IMP-08@PoC FR 10, UI part (the API is mocked; the count in the result: see the result-step test): a row the bank marks «failed» has the word «Невдала», «in processing» has «В обробці»; neither blocks «Застосувати»", async () => {
     const { client } = api(
       new Server([row(1, { bankStatus: "failed" }), row(2, { bankStatus: "processing" }), row(3)]),
     );
