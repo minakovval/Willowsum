@@ -34,3 +34,39 @@ test("BUD-14@main-flows FR 1: a rule with the condition «одне з» shows it
     await world.close();
   }
 });
+
+const equalsRule = (category: string, value: string) => ({
+  conditions: [{ field: "merchant", operator: "equals", value }],
+  categoryId: category,
+});
+
+test("BUD-14@main-flows FR 4, FR 6, AC2, AC7: three rules of one category are offered as «Можна об'єднати», «Об'єднати» makes one «одне з» rule and «Відмінити» brings the three back", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const world = await World.create(browser);
+  try {
+    const { page } = world;
+    const groceries = await world.categoryId("Продукти");
+    const long = "Synthetic-Wholesale-Market-With-A-Very-Long-Merchant-Name-That-Has-No-Spaces-At-All";
+    for (const name of [long, "Synthetic Bazaar", "Synthetic Kiosk"])
+      await world.api("POST", "/v1/category-rules", equalsRule(groceries, name));
+    await page.goto("/#/money/transactions/rules");
+    await expect(page.getByText("Можна об'єднати: 1 група правил")).toBeVisible({ timeout: 25_000 });
+    await page.getByRole("button", { name: "Переглянути" }).click();
+    const dialog = page.getByRole("dialog", { name: "Правила, які можна об'єднати" });
+    await expect(dialog.getByText("Стане:")).toBeVisible();
+    await page.screenshot({
+      path: process.env["WS_SHOT"] ?? "test-results/acc-main-flows-07-merge-1280.png",
+    });
+    await dialog.getByRole("button", { name: /^Об'єднати:/ }).click();
+    await expect(page.getByText("Об'єднано 3 правила")).toBeVisible();
+    await expect(page.getByText(/Мерчант — одне з 3/)).toBeVisible();
+    await page.getByRole("button", { name: "Відмінити" }).click();
+    await expect(page.getByText("Об'єднання відмінено: правила повернуто")).toBeVisible();
+    await expect(page.getByText("Мерчант = Synthetic Bazaar")).toBeVisible();
+    await expect(page.getByText("Можна об'єднати: 1 група правил")).toBeVisible();
+  } finally {
+    await world.close();
+  }
+});
