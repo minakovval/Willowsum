@@ -99,6 +99,15 @@ export const PARSE_REFUSALS = {
       en: "Reading the file stopped: its progress did not change for 5 minutes. Read it again or delete the file.",
     },
   },
+  // IMP-15@main-flows FR 7 (#1622): the rows of the file, as the import keeps them, are over what one import stores (a wide
+  // file's every amount is a row: about 55 000 of them at most).
+  ROWS_TOO_LARGE: {
+    status: 422,
+    message: {
+      uk: "Файл завеликий для одного імпорту: його рядки не вміщаються в пакет (для широкого формату — приблизно 55 000 сум). Розділіть файл, наприклад за періодом, і завантажте частинами.",
+      en: "The file is too large for one import: its rows do not fit one batch (for the wide format, about 55,000 amounts). Split the file, for example by period, and upload the parts.",
+    },
+  },
   // IMP-15@main-flows FR 4: a file with more accounts than the batch carries is refused, never cut to the first ones.
   TOO_MANY_ACCOUNTS: {
     status: 422,
