@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hasGateExceptionDecisionLine } from '../lib/decision-lines.mjs';
 import { GATE_EXCEPTION_LABEL, evaluate, roundsLine, sizeLine } from '../lib/merge-ready.mjs';
+import { evaluateGate } from '../lib/merge-gate.mjs';
 
 const [A, B, C, D] = ['a', 'b', 'c', 'd'].map((c) => c.repeat(40));
 const OWNER = { login: 'owner' };
@@ -36,9 +37,9 @@ function fakeGh({ labels = [], reviews = [], events = [], files = [{ filename: '
   };
   return { gh, eventCalls };
 }
-const run = async (o) => {
+const run = async (o, n = 1857) => {
   const f = fakeGh(o);
-  const r = await evaluate(5, { gh: f.gh, sleep: async () => {} });
+  const r = await evaluate(n, { gh: f.gh, sleep: async () => {} });
   return { ...r, ...f };
 };
 const find = (r, re) => r.lines.find((l) => re.test(l));
@@ -120,4 +121,19 @@ test('evaluate: fail closed on a missing label, another login, an app without th
   const noLabel = await run({ events: ownerEvents, reviews: THREE });
   assert.equal(noLabel.eventCalls.length, 0);
   assert.match(find(noLabel, /rounds/), /^FAIL rounds: third review round/);
+});
+
+test('scope: gate-exception counts only on #1857 (one-time owner exception), in merge-ready and merge-gate alike', async () => {
+  const o = { labels: [SZ, GT], events: ownerEvents, files: manyFiles, reviews: THREE };
+  const other = await run(o, 1900);
+  assert.match(find(other, /size/), /^FAIL size: .*applies only to PR #1857/);
+  assert.match(find(other, /rounds/), /^FAIL rounds: third review round/);
+  assert.equal(other.eventCalls.filter((p) => p.includes('/1900/')).length, 1); // only the size-exception event is read
+  const gateOther = await evaluateGate(1900, { gh: fakeGh(o).gh });
+  assert.equal(gateOther.state, 'notready');
+  assert.ok(gateOther.lines.some((l) => !l.ok && /applies only to PR #1857/.test(l.text)));
+  assert.ok(gateOther.lines.some((l) => !l.ok && /^rounds: third review round/.test(l.text)));
+  const gate1857 = await evaluateGate(1857, { gh: fakeGh(o).gh });
+  assert.ok(gate1857.lines.some((l) => l.ok && /^size: .*truncated.*gate-exception/.test(l.text)));
+  assert.ok(gate1857.lines.some((l) => l.ok && /^rounds: .*gate-exception/.test(l.text)));
 });

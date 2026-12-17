@@ -20,6 +20,8 @@ export const SIZE_LIMIT = 800;
 export const SIZE_EXCEPTION_LABEL = 'size-exception';
 /** One-time owner gate exception (owner 2026-12-17): lifts only the truncated files list of `sizeLine` and the third round of `roundsLine`. */
 export const GATE_EXCEPTION_LABEL = 'gate-exception';
+/** The only PRs the one-time gate exception applies to (owner 2026-12-17, «зробити виключення для цього разу»: #1857 alone). */
+export const GATE_EXCEPTION_PRS = Object.freeze([1857]);
 /** At most two rounds caused by findings: a third «Changes requested» round of one kind stops the merge. */
 export const MAX_CHANGES_REQUESTED_ROUNDS = 2;
 /** Weekly review 57, proposal 6 (owner Q1 «б»): these categories need an Opus security review; `pipeline` and the rest do not. */
@@ -237,8 +239,9 @@ export function sizeOfFiles(files) {
  * either no app was used, or an app was used and the body has a «Рішення власника (…)» line that mentions the label. Fails closed.
  */
 export function labelTrust(label, ex = {}) {
-  const { owner, actor, error, viaApp, body } = ex;
+  const { owner, actor, error, viaApp, body, outOfScope } = ex;
   const no = (text) => ({ ok: false, text });
+  if (outOfScope) return no(`the label ${label} applies only to PR #${GATE_EXCEPTION_PRS.join(', #')} (one-time owner exception, 2026-12-17)`);
   if (error) return no(`the label ${label} cannot be verified, issue events unread (${error})`);
   if (!owner) return no(`the label ${label} cannot be verified, no known repo owner`);
   if (!actor) return no(`the label ${label} has no «labeled» event in the issue events`);
@@ -385,6 +388,7 @@ export function ownerDecisionLine(pr) {
 
 /** The exception of `label` for the PR: its event and the body, or `{ error }` (fails closed). */
 async function exceptionOf(gh, n, label, owner, body) {
+  if (label === GATE_EXCEPTION_LABEL && !GATE_EXCEPTION_PRS.includes(Number(n))) return { owner, outOfScope: true };
   try {
     return { owner, body, ...(await labelEvent(gh, n, label)) };
   } catch (e) {
