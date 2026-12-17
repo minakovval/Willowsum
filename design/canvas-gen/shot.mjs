@@ -1,4 +1,4 @@
-import { chromium } from '/Users/valentynminakov/Willowsum/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.mjs';
+const { chromium } = await import(process.env.PLAYWRIGHT_INDEX ?? new URL('../../node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.mjs', import.meta.url).href);
 import fs from 'fs';
 const dir = '/private/tmp/claude-501/s/781869695527/scratchpad/rd/project/';
 const out = '/private/tmp/claude-501/s/781869695527/scratchpad/rd-gen/';

@@ -1,4 +1,4 @@
-import { chromium } from '/Users/valentynminakov/Willowsum/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.mjs';
+const { chromium } = await import(process.env.PLAYWRIGHT_INDEX ?? new URL('../../../node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.mjs', import.meta.url).href);
 const [re, h] = [process.argv[2], +process.argv[3]];
 const b = await chromium.launch({ channel: 'chrome' });
 const p = await b.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });

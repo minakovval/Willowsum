@@ -1,4 +1,4 @@
-import { chromium } from '/Users/valentynminakov/Willowsum/node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.mjs';
+const { chromium } = await import(process.env.PLAYWRIGHT_INDEX ?? new URL('../../node_modules/.pnpm/playwright@1.63.0/node_modules/playwright/index.mjs', import.meta.url).href);
 import fs from 'fs';
 const b64=f=>'data:image/png;base64,'+fs.readFileSync('/private/tmp/claude-501/s/781869695527/scratchpad/rd-gen/'+f).toString('base64');
 const m=(x,y,n)=>'<div style="position:absolute;left:'+x+'px;top:'+y+'px;width:34px;height:34px;border-radius:50%;background:#FF3B30;color:#fff;font:700 18px sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px #fff">'+n+'</div>';
