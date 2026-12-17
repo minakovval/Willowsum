@@ -14,6 +14,7 @@ import {
   deleteAudit,
   flagsOnly,
   listRules,
+  memoized,
   namesOf,
   ruleAudit,
   subjectOf,
@@ -44,7 +45,33 @@ export interface MergeRecord {
   readonly keptRuleId: string;
   /** The kept rule's version right after the merge: «Відмінити» works while it is the same. */
   readonly keptVersionAfter: number;
+  /**
+   * #1633: what the kept rule decides by right after the merge (not its place: a rule moved elsewhere shifts it and
+   * bumps its version). Absent in a merge made before: its version is compared.
+   */
+  readonly keptContentAfter?: string;
+  /**
+   * #1633: the transactions each removed rule named («за правилом №») before the merge, to name it again on «Відмінити»
+   * — at most `REPOINTED_MAX` per merge, the newest first; a transaction beyond the cap keeps naming the kept rule.
+   */
+  readonly repointed?: readonly RepointedRule[];
 }
+
+/** What a rule decides by, without its place and version. */
+const contentOf = (r: StoredRule): string =>
+  JSON.stringify([conditionKey(r), r.categoryId, r.enabled, r.tags, r.accountIds]);
+
+/** The transactions that named a removed rule for their category and for their tags, and the rule they name now. */
+export interface RepointedRule {
+  readonly ruleId: string;
+  /** The rule they were given at the merge; null — none (a conflict). */
+  readonly toId: string | null;
+  readonly categoryTransactions: readonly string[];
+  readonly tagTransactions: readonly string[];
+}
+
+/** How many transactions of one merge are remembered for «Відмінити» (the snapshot is a JSON column, not a table). */
+export const REPOINTED_MAX = 5000;
 
 /** The merge part of the categorization schema (migrations/0014_rule_merge.sql), in the same transaction as the rules. */
 export interface MergePort {
@@ -57,8 +84,24 @@ export interface MergePort {
   ): Promise<void>;
   /** Forgets the closed groups that name a rule no longer there. */
   pruneDismissals(householdId: string, liveRuleIds: readonly string[]): Promise<void>;
-  /** The transactions a merged rule categorized or tagged: now «за правилом №» of `toId`; null — no rule. */
-  repoint(householdId: string, fromId: string, toId: string | null): Promise<void>;
+  /**
+   * The transactions a merged rule categorized or tagged: now «за правилом №» of `toId`; null — no rule. Returns the
+   * transactions it changed (at most `limit` of each kind are named; all are changed).
+   */
+  repoint(
+    householdId: string,
+    fromId: string,
+    toId: string | null,
+    limit: number,
+  ): Promise<{
+    readonly categoryTransactions: readonly string[];
+    readonly tagTransactions: readonly string[];
+  }>;
+  /**
+   * «Відмінити»: those transactions name `ruleId` again — only those still as the merge left them (naming `toId` and,
+   * for the category, still given `categoryId` by a rule); one that was changed since keeps what it has now.
+   */
+  restorePointers(householdId: string, repointed: RepointedRule, categoryId: string): Promise<void>;
   /** A rule back with its own place, version and creation time (a «Відмінити»). */
   restoreRule(householdId: string, rule: StoredRule, key: string): Promise<void>;
   saveMerge(householdId: string, record: MergeRecord): Promise<void>;
@@ -97,11 +140,13 @@ export async function listMergeGroups(
   householdId: string,
   includeClosed = false,
 ): Promise<{ groups: ListedGroup[]; all: readonly MergeGroup[]; rules: readonly StoredRule[] }> {
-  const listed = await listRules(tx, deps, householdId);
+  // One lookup per category for both reads below (#1633): the attention of a rule and whether it only flags.
+  const lookups = memoized(deps);
+  const listed = await listRules(tx, lookups, householdId);
   const rules = listed.map((l) => l.rule);
   const skipped = new Set(listed.filter((l) => l.attention !== null).map((l) => l.rule.id));
   const flagging = new Set<string>();
-  for (const r of rules) if (await flagsOnly(deps, householdId, r)) flagging.add(r.id);
+  for (const r of rules) if (await flagsOnly(lookups, householdId, r)) flagging.add(r.id);
   const all = findMergeGroups(rules, skipped, flagging);
   const closed = await tx.dismissals(householdId);
   const open = all.filter(
@@ -214,9 +259,14 @@ export async function mergeRules(
     await tx.updateRule(householdId, next, conditionKey(next));
     audits.push(ruleAudit(input.actorAccountId, kept, next));
   }
+  const repointed: RepointedRule[] = [];
+  let room = REPOINTED_MAX;
   for (const rule of removed) {
     // The same category: «за правилом №…» now names the kept rule. Another category (a conflict): no rule is named.
-    await tx.repoint(householdId, rule.id, rule.categoryId === kept.categoryId ? keepId : null);
+    const toId = rule.categoryId === kept.categoryId ? keepId : null;
+    const moved = await tx.repoint(householdId, rule.id, toId, room);
+    room -= moved.categoryTransactions.length + moved.tagTransactions.length;
+    repointed.push({ ruleId: rule.id, toId, ...moved });
     await tx.deleteRule(householdId, rule.id);
     audits.push(deleteAudit(input.actorAccountId, rule));
   }
@@ -233,6 +283,8 @@ export async function mergeRules(
     orderAfter,
     keptRuleId: keepId,
     keptVersionAfter: keptAfter.version,
+    keptContentAfter: contentOf(keptAfter),
+    repointed,
   });
   for (const a of audits) await tx.enqueueAudit(householdId, a);
   return {
@@ -244,10 +296,54 @@ export async function mergeRules(
   };
 }
 
+/** The rules the merge relied on: the group's and those between them in the order it found. */
+function usedRules(record: MergeRecord): ReadonlySet<string> {
+  const group = new Set(record.before.map((r) => r.id));
+  const at = record.orderBefore.flatMap((id, i) => (group.has(id) ? [i] : []));
+  const removed = new Set(record.before.filter((r) => r.id !== record.keptRuleId).map((r) => r.id));
+  return new Set(
+    record.orderBefore.slice(Math.min(...at), Math.max(...at) + 1).filter((id) => !removed.has(id)),
+  );
+}
+
+/**
+ * #1633: «Відмінити» stops only for a change of the rules the merge used — the kept rule's version is checked apart —
+ * not for any other rule created, moved or deleted: the used rules that are still there keep the order they had.
+ */
+function usedOrderHolds(record: MergeRecord, current: readonly StoredRule[]): boolean {
+  const used = usedRules(record);
+  const was = record.orderAfter.filter((id) => used.has(id) && current.some((r) => r.id === id));
+  const now = current.map((r) => r.id).filter((id) => used.has(id));
+  return JSON.stringify(was) === JSON.stringify(now);
+}
+
+/**
+ * The order after «Відмінити»: the current order of the space, each rule that went back right after the rule that
+ * stood before it when the merge was made (the nearest one still there), so what was changed outside the merge stays.
+ */
+function orderRestored(record: MergeRecord, current: readonly StoredRule[]): string[] {
+  const order = current.map((r) => r.id);
+  const now = new Set(order);
+  for (const [i, id] of record.orderBefore.entries()) {
+    if (now.has(id)) continue;
+    let at = 0;
+    for (let j = i - 1; j >= 0; j--) {
+      const place = order.indexOf(record.orderBefore[j]!);
+      if (place >= 0) {
+        at = place + 1;
+        break;
+      }
+    }
+    order.splice(at, 0, id);
+    now.add(id);
+  }
+  return order;
+}
+
 export type UndoResult =
   | { readonly kind: "ok"; readonly audits: readonly AuditHandOff[] }
   | { readonly kind: "not-found" }
-  /** The rules changed since the merge (an edit, a move, a delete): the exact previous state cannot be restored. */
+  /** The merged rule, or the rules it relied on, changed since the merge: the exact previous state cannot be restored. */
   | { readonly kind: "changed" };
 
 /**
@@ -266,8 +362,10 @@ export async function undoMerge(
   const kept = current.find((r) => r.id === record.keptRuleId);
   if (
     !kept ||
-    kept.version !== record.keptVersionAfter ||
-    JSON.stringify(current.map((r) => r.id)) !== JSON.stringify(record.orderAfter)
+    (record.keptContentAfter === undefined
+      ? kept.version !== record.keptVersionAfter
+      : contentOf(kept) !== record.keptContentAfter) ||
+    !usedOrderHolds(record, current)
   )
     return { kind: "changed" };
   const audits: AuditHandOff[] = [];
@@ -284,7 +382,13 @@ export async function undoMerge(
     await tx.restoreRule(householdId, restored, conditionKey(restored));
     audits.push(ruleAudit(input.actorAccountId, null, restored));
   }
-  await tx.setOrder(householdId, record.orderBefore);
+  await tx.setOrder(householdId, orderRestored(record, current));
+  for (const moved of record.repointed ?? [])
+    await tx.restorePointers(
+      householdId,
+      moved,
+      record.before.find((r) => r.id === moved.ruleId)!.categoryId,
+    );
   await tx.deleteMerge(householdId, record.id);
   for (const a of audits) await tx.enqueueAudit(householdId, a);
   return { kind: "ok", audits };

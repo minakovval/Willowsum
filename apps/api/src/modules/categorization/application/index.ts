@@ -65,6 +65,7 @@ export {
   type ListedGroup,
   type MergePort,
   type MergeRecord,
+  type RepointedRule,
   type MergeTx,
 } from "./rule-merge.ts";
 export {
