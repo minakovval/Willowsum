@@ -341,4 +341,17 @@ describe("IMP-15@main-flows FR 2, FR 3: a file with several accounts is applied 
     expect(refused.statusCode, refused.body).toBeGreaterThanOrEqual(400);
     expect(await imported(space.householdId)).toEqual([]);
   });
+
+  it("IMP-15@main-flows FR 4: a file whose every account is skipped writes nothing and its rows are all counted as excluded", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    const file = batch.fileIds[0]!;
+    const skip = (account: string) => ({ kind: "file-account", fileId: file, account, action: "skip" });
+    const res = await decide(space, batch.batchId, [skip("a0"), skip("a1"), skip("a2")]);
+    expect(res.statusCode, res.body).toBe(200);
+    const done = await apply(space, batch.batchId);
+    expect(done.statusCode, done.body).toBe(200);
+    expect(done.json().result.counts).toMatchObject({ import: 0, excluded: 7 });
+    expect(await imported(space.householdId)).toEqual([]);
+  });
 });

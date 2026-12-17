@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { MessageKey } from "@willowsum/i18n";
-import { buildStepRow } from "@willowsum/ui";
+import { buildStepRow, diffStepRow, finishBlocked, type StepperStep } from "@willowsum/ui";
 import { useAuthApi } from "../auth/api.ts";
 import { importPath } from "../routing/routes.ts";
 import { hrefFor } from "../routing/useHashPath.ts";
@@ -61,9 +61,12 @@ export function stepperState(
  * files are those given (the step «Файли» passes the parsed ones) or, without them, the batch's accepted files. A list that
  * cannot be read adds no step; the step «Категорії» itself shows that error.
  */
-export function useHasCategories(batchId: string | null, fileIds?: readonly string[]): boolean {
+function useCategoriesKnown(
+  batchId: string | null,
+  fileIds?: readonly string[],
+): { has: boolean; settled: boolean } {
   const api = useAuthApi();
-  const [has, setHas] = useState(false);
+  const [known, setKnown] = useState({ has: false, settled: false });
   const key = fileIds ? fileIds.join(",") : null;
   useEffect(() => {
     if (!batchId) return;
@@ -75,11 +78,85 @@ export function useHasCategories(batchId: string | null, fileIds?: readonly stri
         ids = b.ok ? b.data.fileList.filter((f) => f.status === "accepted").map((f) => f.id) : [];
       }
       const lists = await Promise.all(ids.map((id) => loadFileCategories(api, batchId, id)));
-      if (live) setHas(lists.some((o) => o.ok && o.data.applicable));
+      if (live) setKnown({ has: lists.some((o) => o.ok && o.data.applicable), settled: ids.length > 0 });
     })();
     return () => {
       live = false;
     };
   }, [api, batchId, key]);
-  return has;
+  return known;
+}
+
+export function useHasCategories(batchId: string | null, fileIds?: readonly string[]): boolean {
+  return useCategoriesKnown(batchId, fileIds).has;
+}
+
+// ——— IMP-08@main-flows AC 26 (#1793): the «!» on a step the row gained, and «Застосувати» blocked until it is opened ———
+
+const ROW_KEY = (batchId: string) => `ws.import.row.${batchId}`;
+
+interface RowMemory {
+  /** The row as the last step after «Файли» showed it. */
+  readonly ids: readonly string[];
+  /** The row gained «Категорії» since, and that step has not been opened. */
+  readonly fresh: boolean;
+}
+
+function readRow(batchId: string): RowMemory | null {
+  try {
+    const v: unknown = JSON.parse(window.localStorage.getItem(ROW_KEY(batchId)) ?? "null");
+    if (typeof v !== "object" || v === null) return null;
+    const { ids, fresh } = v as { ids?: unknown; fresh?: unknown };
+    return Array.isArray(ids) && ids.every((x) => typeof x === "string") && typeof fresh === "boolean"
+      ? { ids: ids as string[], fresh }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeRow(batchId: string, memory: RowMemory): void {
+  try {
+    window.localStorage.setItem(ROW_KEY(batchId), JSON.stringify(memory));
+  } catch {
+    /* storage is off: the row is then not remembered, and no marker is shown */
+  }
+}
+
+/**
+ * The row of a step of the wizard with CMP-14@main-flows «Повернення на ранній крок» (IMP-08@main-flows AC 26): the row is
+ * remembered on this device from the steps after «Файли»; when the row then gains «Категорії», that step is marked «!» («є нове») and `blocked` is true — «Застосувати» waits — until «Категорії» is
+ * opened. A row that has no such step, or had it from the start, is never marked.
+ */
+export function useWizardRow(
+  t: (key: MessageKey) => string,
+  batchId: string | null,
+  current: WizardStep,
+  fileIds?: readonly string[],
+): { row: { id: WizardStep; label: string }[]; steps: StepperStep[]; blocked: boolean } {
+  const { has, settled } = useCategoriesKnown(batchId, fileIds);
+  const row = useMemo(() => stepRow(t, has), [t, has]);
+  const key = row.map((r) => r.id).join(",");
+  // The first pass over «Файли» builds the row (files are still being added): it is remembered from the later steps, and
+  // on «Файли» only once it is remembered, that is after a return.
+  const before = batchId && settled ? readRow(batchId) : null;
+  const ids = key.split(",");
+  const next =
+    batchId === null || !settled || (current === "files" && !before)
+      ? null
+      : current === "categories" || !ids.includes("categories")
+        ? false
+        : (before?.fresh ?? false) ||
+          (before !== null && diffStepRow(before.ids, ids).added.includes("categories"));
+  const fresh = next ?? (batchId ? (readRow(batchId)?.fresh ?? false) : false);
+  useEffect(() => {
+    if (batchId && next !== null) writeRow(batchId, { ids: key.split(","), fresh: next });
+  }, [batchId, next, key]);
+  const steps = stepperState(row, current).map<StepperStep>((s, i) =>
+    fresh && row[i]?.id === "categories" && s.state !== "current"
+      ? { label: s.label, state: "error", reason: "new" }
+      : s,
+  );
+  const blocked = finishBlocked(row.map((r) => ({ hasNew: fresh && r.id === "categories" })));
+  return { row, steps, blocked };
 }
