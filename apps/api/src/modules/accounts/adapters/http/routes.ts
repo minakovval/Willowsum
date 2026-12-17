@@ -266,7 +266,8 @@ export const createAccountRoute = defineRoute({
   path: "/v1/accounts",
   operationId: "createAccount",
   summary: "Create a money account with its opening balance («Новий рахунок»)",
-  access: { permission: "household.data.write", feature: FEATURE },
+  // Lead decision (2026-12-17; власник не схвалював; #1853): one «право створювати рахунки» for the manual form and the import.
+  access: { permission: "accounts.create", feature: FEATURE },
   create: true,
   // The full number is sealed (FIN-01 AC7): the stored request hash covers only its last 4 characters, which are
   // clear anyway, so the hash cannot be searched for the full IBAN.
