@@ -32,7 +32,7 @@ import {
   type Filter,
 } from "./categoriesModel.ts";
 import { useCategoriesStep, type Choice, type Section } from "./useCategoriesStep.ts";
-import { neighbour, stepHref, stepperState, stepRow, type WizardStep } from "./useStepRow.ts";
+import { neighbour, stepHref, stepperState, stepRow, useWizardRow, type WizardStep } from "./useStepRow.ts";
 import "./import.css";
 
 const FILTER_LABEL = {
@@ -170,6 +170,8 @@ export function CategoriesStep({ batchId }: { batchId: string }) {
 
   const row = stepRow(t, true);
   const here: WizardStep = "categories";
+  // IMP-08@main-flows AC 26: opening this step clears the «!» of the row.
+  useWizardRow(t, batchId, here);
   const head = (
     <Stepper
       size="page"

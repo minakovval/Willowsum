@@ -35,7 +35,7 @@ import {
 } from "./questionsModel.ts";
 import type { DecisionInput } from "./reviewApi.ts";
 import { useQuestionsStep } from "./useQuestionsStep.ts";
-import { neighbour, stepHref, stepperState, stepRow, useHasCategories } from "./useStepRow.ts";
+import { neighbour, stepHref, useWizardRow } from "./useStepRow.ts";
 import "./import.css";
 
 type T = (key: MessageKey, params?: Record<string, string | number>) => string;
@@ -84,11 +84,11 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
   const [opened, setOpened] = useState(0);
   const [done, setDone] = useState<{ changed: number; added: number; removed: number } | null>(null);
 
-  const row = stepRow(t, useHasCategories(batchId));
+  const { row, steps: rowSteps, blocked: newStep } = useWizardRow(t, batchId, "review");
   const head = (
     <Stepper
       size="page"
-      steps={stepperState(row, "review")}
+      steps={rowSteps}
       label={t("import.steps.label")}
       onSelect={(i) => {
         const r = row[i];
@@ -146,7 +146,10 @@ export function QuestionsStep({ batchId }: { batchId: string }) {
     ? refusal.message[locale === "uk" ? "uk" : "en"]
     : errorRows > 0
       ? t("importQ.apply.errors")
-      : null;
+      : newStep
+        ? // IMP-08@main-flows AC 26: the row gained a step that has not been opened.
+          t("importQ.apply.newStep")
+        : null;
   const answer = (d: readonly DecisionInput[]) => void step.answer(d);
   const num = (n: number) => formatNumber(locale, String(n));
   const money = (fileId: string, v: string | null) => {
