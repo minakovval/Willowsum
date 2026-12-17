@@ -22,3 +22,5 @@ e4eddd6f35c331277394489636db7e4fb63a7618:evaluator/lib/flows.ts:generic-api-key:
 9768cb2d9985db6e9d1a80039a7a51d62c177746:evaluator/lib/flows.ts:generic-api-key:28
 # PRC-02 (#1493): the redaction test held the synthetic key "AKIA…" in its first commit; now built at run time. Squashed on merge.
 4bd27674c9c4919a84ecdedc1da9d99cf09bcbca:tools/token-report/test/owner-sessions.test.mjs:aws-access-token:79
+# PRC-02 D1 (#1876): the WIP commit held the synthetic token "sk-…" in the Д-57 test; now built at run time. Squashed on merge.
+763e8a25241f61206a6c7da9db5884c6ff5cef53:tools/progress-dashboard/test/levels.test.mjs:generic-api-key:203
