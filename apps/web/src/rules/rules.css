@@ -314,3 +314,44 @@
   display: inline-flex;
   margin-inline-start: var(--ws-space-2);
 }
+
+/* BUD-14@main-flows FR 4: «Можна об'єднати: N груп правил» and the dialog of the groups. Tokens only. */
+.rules-merge-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ws-space-3);
+  margin: 0;
+}
+
+.rules-merge-groups,
+.rules-merge-rules {
+  display: grid;
+  gap: var(--ws-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rules-merge-group {
+  display: grid;
+  gap: var(--ws-space-2);
+  padding: var(--ws-space-3);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--ws-radius-md);
+  overflow-wrap: anywhere;
+}
+
+.rules-merge-head,
+.rules-merge-rules li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ws-space-2);
+}
+
+.rules-merge-result,
+.rules-merge-affects {
+  margin: 0;
+}
