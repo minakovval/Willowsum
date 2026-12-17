@@ -53,14 +53,22 @@ test("ACC-POC-01: sign up, confirm, first sign-in, wrong password, sign out, sig
   await page.getByRole("button", { name: "Надіслати посилання" }).click();
   await expect(h1(page)).toHaveText("Перевірте пошту");
   const token = randomBytes(32).toString("base64url");
-  const rows = await ownerQuery(
-    process.env["WS_E2E_DATABASE_URL"]!,
-    `UPDATE identity.password_resets r SET token_digest = $1 FROM identity.accounts a
+  // The API stores the link after it has answered («Перевірте пошту»): wait for the row, then swap its digest.
+  await expect
+    .poll(
+      async () =>
+        (
+          await ownerQuery(
+            process.env["WS_E2E_DATABASE_URL"]!,
+            `UPDATE identity.password_resets r SET token_digest = $1 FROM identity.accounts a
       WHERE a.id = r.account_id AND a.email_normalized = lower($2) AND r.used_at IS NULL AND r.revoked_at IS NULL
       RETURNING r.id`,
-    [createHash("sha256").update(token, "utf8").digest(), who.email],
-  );
-  expect(rows).toHaveLength(1);
+            [createHash("sha256").update(token, "utf8").digest(), who.email],
+          )
+        ).length,
+      { timeout: 10_000 },
+    )
+    .toBe(1);
   await page.goto(`/#/password/reset?token=${encodeURIComponent(token)}`);
   await expect(h1(page)).toHaveText("Новий пароль");
   const fresh = `${who.password} renewed`;
