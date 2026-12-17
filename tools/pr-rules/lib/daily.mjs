@@ -2,6 +2,7 @@
 // Pure: `evaluate(input)` takes what the workflow fetched from the GitHub REST API (or a recorded fixture) and
 // returns findings; `render` turns them into the alert issue. No network, no clock (the input carries `now`).
 import { browserTableFindings } from './browser-tables.mjs';
+import { reminderFindings } from './process-changes.mjs';
 import { jobsToRun } from './ci-paths.mjs';
 import { classifyFiles, ownerApprovalNeeded, ownerDecisionFiles, safeName, unionClassification } from './paths.mjs';
 
@@ -368,6 +369,9 @@ export function evaluate(input) {
 
   // NFR-07@PoC FR 1: the browser release tables are current (only when the caller read them: a live run).
   if (input.browserTables !== undefined) findings.push(...browserTableFindings(input.browserTables, now));
+
+  // АН-11: process changes whose check date has come (only when the caller read the log: a live run).
+  if (typeof input.processChanges === 'string') findings.push(...reminderFindings(input.processChanges, new Date(now).toISOString().slice(0, 10)));
 
   const count = (s) => findings.filter((f) => f.severity === s).length;
   return {
