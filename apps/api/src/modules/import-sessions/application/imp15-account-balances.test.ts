@@ -278,3 +278,49 @@ describe("IMP-15@main-flows FR 4: what an account's reconciliation leaves out", 
     expect(masked.controls.find((c) => c.kind === "balance-chain")?.status).toBe("mismatch");
   });
 });
+
+describe("IMP-15@main-flows FR 4: every account the boundary drops leaves the file a one-account file", () => {
+  const variants: [string, (c: Record<string, unknown>) => Record<string, unknown>][] = [
+    [
+      "an account source the boundary does not know",
+      () => ({ accounts: [acc("a0", "Моно"), { ...acc("a1", "Готівка"), source: "x" }] }),
+    ],
+    [
+      "an account without a name",
+      () => ({ accounts: [acc("a0", "Моно"), { ...acc("a1", "Готівка"), name: 7 }] }),
+    ],
+    ["a file-level source the boundary does not know", (c) => ({ source: "x", accounts: c.accounts })],
+  ];
+  it.each(variants)("IMP-15@main-flows FR 4: %s keeps the file's balance flag", (_, change) => {
+    const one = parsedChecks() as unknown as { accounts: Record<string, unknown> };
+    const reported = {
+      ...one,
+      accounts: { ...one.accounts, ...change(one.accounts) },
+    } as unknown as StatementChecks;
+    const masked = maskedChecks(withAccountBalances(reported, rows("ok")));
+    expect(masked.accounts?.accounts.length ?? 0).toBeLessThan(2);
+    expect(masked.flags.map((f) => f.code)).toContain("checksum-mismatch");
+    expect(masked.controls.find((c) => c.kind === "balance-chain")?.status).toBe("mismatch");
+  });
+});
+
+describe("IMP-15@main-flows FR 4: the balance choice of a file with several accounts", () => {
+  it("IMP-15@main-flows FR 4: «update» is refused for a file with several accounts, «keep» is stored", () => {
+    for (const cash of ["ok", "broken"] as const) {
+      const f = fileWith(cash);
+      const map = new Map([[f.batchFileId, f]]);
+      const update: DecisionInput = { kind: "balance", fileId: FILE, choice: "update" };
+      expect(() => checkDecision(update, map, 0)).toThrow(/NOT_IN_CHECKS/);
+    }
+    const f = fileWith("broken");
+    const keep: DecisionInput = { kind: "balance", fileId: FILE, choice: "keep" };
+    expect(checkDecision(keep, new Map([[f.batchFileId, f]]), 0)).toMatchObject({ choice: "keep" });
+  });
+
+  it("IMP-15@main-flows FR 4: «update» stays possible for a file with one account", () => {
+    const f = { ...fileWith("ok"), checks: parsedChecks() } as unknown as FileReview;
+    const one = { ...f, checks: { ...f.checks, accounts: undefined } } as unknown as FileReview;
+    const update: DecisionInput = { kind: "balance", fileId: FILE, choice: "update" };
+    expect(checkDecision(update, new Map([[one.batchFileId, one]]), 0)).toMatchObject({ choice: "update" });
+  });
+});

@@ -484,3 +484,171 @@ describe("IMP-16@main-flows FR 3 (#1802, owner 2026-12-14): the restore makes ag
     expect(w.written[0]!.input).not.toHaveProperty("addCurrencies");
   });
 });
+
+describe("IMP-16@main-flows FR 3 (sec1809, round 3): a restore refused for one account makes no wallet for another", () => {
+  it("IMP-16@main-flows FR 3, IMP-16@PoC FR 7: account A's USD row has no record, account B's GBP wallet has one — nothing is added or recorded for either (the write is refused for A, so B's wallet would outlive it)", async () => {
+    const A = "00000000-0000-4000-8000-0000000000a1";
+    const B = "00000000-0000-4000-8000-0000000000a3";
+    const FILE_A = "00000000-0000-4000-8000-0000000000f3";
+    const FILE_B = "00000000-0000-4000-8000-0000000000f4";
+    const fileOf: Record<string, { account: string; currency: string; seal: number }> = {
+      [FILE_A]: { account: A, currency: "USD", seal: 1 },
+      [FILE_B]: { account: B, currency: "GBP", seal: 2 },
+    };
+    const sealedFor = (currency: string) =>
+      new TextEncoder().encode(
+        JSON.stringify({
+          v: 1,
+          analysis: { dates: null },
+          events: { events: [event(1, "-1.50", currency)] },
+        }),
+      );
+    const review = (fileId: string) => ({
+      batchFileId: fileId,
+      batchId: LATER,
+      accountId: fileOf[fileId]!.account,
+      accountCurrency: "EUR",
+      checks: {
+        account: { status: "match" },
+        clarifications: [],
+        signs: { unconfirmed: [], rows: [] },
+        flags: [],
+      },
+    });
+    const skipped = [FILE_A, FILE_B].map((fileId, i) => ({
+      batchId: LATER,
+      batchFileId: fileId,
+      row: 1,
+      accountId: fileOf[fileId]!.account,
+      ofTransactionId: tx(100 + i),
+      ofBatchId: EARLIER,
+      restored: false,
+    }));
+    const recorded: unknown[] = [];
+    const written: { input: unknown; rows: ImportedRowInput[] }[] = [];
+    const db = {
+      rollbackOf: async (id: string) =>
+        id === EARLIER
+          ? {
+              rolledBackBy: ACTOR,
+              rolledBackAt: new Date(),
+              mode: "all",
+              counts: { rolledBack: 0, kept: 0, transfers: 0, restored: 0, pairs: 0 },
+              kept: [],
+            }
+          : null,
+      skippedOf: async (id: string) => skipped.filter((s) => s.ofBatchId === id && !s.restored),
+      lockBatch: async (id: string) => (id === LATER ? { id, state: "applied" } : null),
+      application: async () => ({ inProgress: false }),
+      reviews: async () => [review(FILE_A), review(FILE_B)],
+      decisions: async () => [],
+      parses: async () =>
+        [FILE_A, FILE_B].map((fileId) => ({
+          batchFileId: fileId,
+          parseId: PARSE,
+          state: "parsed",
+          rowsSealed: new Uint8Array([fileOf[fileId]!.seal]),
+        })),
+      repointSkipped: async () => {},
+      markRestored: async () => 0,
+      enqueueHandOff: async () => {},
+      addedWallets: async (id: string) => (id === EARLIER ? [{ accountId: B, currency: "GBP" }] : []),
+      recordAddedWallets: async (id: string, rows: unknown) => void recorded.push({ batchId: id, rows }),
+    };
+    const ports: RestorePorts = {
+      open: async (_purpose, sealed) => sealedFor(sealed[0] === 1 ? "USD" : "GBP"),
+      rolledBackAmong: async (ids) => new Set(ids),
+      ...memoryTransactions([], written),
+      walletCurrencies: async () => ["EUR"],
+    };
+    const deps = { now: () => new Date("2026-11-21T10:00:00Z"), newId: () => "change-1" } as never;
+    await restoreSkippedRows(deps, db as never, ports, { batchId: EARLIER });
+    expect(recorded).toEqual([]);
+    expect(written[0]!.input).not.toHaveProperty("addCurrencies");
+  });
+});
+
+describe("IMP-16@main-flows FR 3 (#1814): a write that fails after the restore made a wallet takes the wallet back", () => {
+  const gbpRun = (removeWallet: RestorePorts["removeWallet"], failWith = new Error("write down")) => {
+    const A = "00000000-0000-4000-8000-0000000000a1";
+    const FILE_A = "00000000-0000-4000-8000-0000000000f3";
+    const review = {
+      batchFileId: FILE_A,
+      batchId: LATER,
+      accountId: A,
+      accountCurrency: "EUR",
+      checks: {
+        account: { status: "match" },
+        clarifications: [],
+        signs: { unconfirmed: [], rows: [] },
+        flags: [],
+      },
+    };
+    const recorded: unknown[] = [];
+    const db = {
+      rollbackOf: async (id: string) =>
+        id === EARLIER
+          ? {
+              rolledBackBy: ACTOR,
+              rolledBackAt: new Date(),
+              mode: "all",
+              counts: { rolledBack: 0, kept: 0, transfers: 0, restored: 0, pairs: 0 },
+              kept: [],
+            }
+          : null,
+      skippedOf: async () => [
+        {
+          batchId: LATER,
+          batchFileId: FILE_A,
+          row: 1,
+          accountId: A,
+          ofTransactionId: tx(100),
+          ofBatchId: EARLIER,
+          restored: false,
+        },
+      ],
+      lockBatch: async (id: string) => (id === LATER ? { id, state: "applied" } : null),
+      application: async () => ({ inProgress: false }),
+      reviews: async () => [review],
+      decisions: async () => [],
+      parses: async () => [
+        { batchFileId: FILE_A, parseId: PARSE, state: "parsed", rowsSealed: new Uint8Array([1]) },
+      ],
+      addedWallets: async () => [{ accountId: A, currency: "GBP" }],
+      recordAddedWallets: async (_id: string, rows: unknown) => void recorded.push(rows),
+    };
+    const ports: RestorePorts = {
+      open: async () =>
+        new TextEncoder().encode(
+          JSON.stringify({ v: 1, analysis: { dates: null }, events: { events: [event(1, "-1.50", "GBP")] } }),
+        ),
+      rolledBackAmong: async (ids) => new Set(ids),
+      plan: async () => [],
+      walletCurrencies: async () => ["EUR"],
+      restore: async () => {
+        throw failWith;
+      },
+      ...(removeWallet ? { removeWallet } : {}),
+    };
+    const deps = { now: () => new Date("2026-11-21T10:00:00Z"), newId: () => "change-1" } as never;
+    return { run: () => restoreSkippedRows(deps, db as never, ports, { batchId: EARLIER }), recorded };
+  };
+
+  it("IMP-16@main-flows FR 3 (#1814): the write fails — the wallet the restore was to make is taken back for the actor of the rollback, and the failure goes on (the job is retried)", async () => {
+    const removed: unknown[][] = [];
+    const w = gbpRun(async (...args) => void removed.push(args));
+    await expect(w.run()).rejects.toThrow("write down");
+    expect(removed).toEqual([[ACTOR, "00000000-0000-4000-8000-0000000000a1", "GBP"]]);
+  });
+
+  it("IMP-16@main-flows FR 3 (#1814): taking the wallet back fails too — the write's failure is the one that comes out, not the take-back's", async () => {
+    const w = gbpRun(async () => {
+      throw new Error("accounts down");
+    });
+    await expect(w.run()).rejects.toThrow("write down");
+  });
+
+  it("IMP-16@main-flows FR 3 (#1814): no port to take a wallet back — the write's failure still comes out", async () => {
+    await expect(gbpRun(undefined).run()).rejects.toThrow("write down");
+  });
+});

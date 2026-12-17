@@ -30,7 +30,8 @@ import {
   ParseRateLimited,
   ParseRefused,
   readsAsStatement,
-  SEALED_ROWS_MAX_BYTES,
+  ROWS_TOO_LARGE,
+  sealedRowsOf,
   statementOptionsFor,
   withMatch,
   withRecipe,
@@ -605,8 +606,8 @@ async function applyGated(
     analysis: next.parsed.analysis,
     events: next.parsed.events,
   };
-  const plain = new TextEncoder().encode(JSON.stringify(sealedParse));
-  if (plain.length > SEALED_ROWS_MAX_BYTES) throw new ParseRefused("CORRUPTED");
+  const plain = sealedRowsOf(sealedParse);
+  if (plain === null) throw new ParseRefused(ROWS_TOO_LARGE);
   const rowsSealed = await ctx.ports.seal(ctx.householdId, parsePurpose(batchFileId, parseId), plain);
   const template = choice.kind === "template" ? choice.recipe : null;
 

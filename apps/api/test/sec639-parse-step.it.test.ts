@@ -358,7 +358,7 @@ describe("IMP-01@PoC FR 13: a file whose parse does not fit is refused, never re
     expect((await parse(space, batch.batchId)).statusCode).toBe(200);
     await work(space.householdId);
     const body = (await view(space, batch.batchId)).json();
-    expect(body.files[0]).toMatchObject({ state: "failed", refusal: { code: "CORRUPTED" } });
+    expect(body.files[0]).toMatchObject({ state: "failed", refusal: { code: "ROWS_TOO_LARGE" } });
     expect(body.batch.state).toBe("failed");
     const { rows } = await db.owner.query<{ state: string; attempts: number }>(
       `SELECT state, attempts FROM import_sessions.jobs WHERE household_id = $1 AND name = $2`,

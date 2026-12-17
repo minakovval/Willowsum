@@ -228,6 +228,13 @@ export function createImportSessionsWorkerQueue(
     /** #1802: module accounts' wallets of an account, to make again a wallet the cancelled batch added. */
     readonly accounts?: {
       walletCurrencies(householdId: string, accountId: string): Promise<readonly string[] | null>;
+      /** #1814: takes back a wallet the restore made when its write then failed. */
+      removeImportedWallet?(
+        householdId: string,
+        actorAccountId: string,
+        accountId: string,
+        currency: string,
+      ): Promise<unknown>;
     };
     /** #1724: module categories' `match`, to check the categories the file's labels name before the rows get them. */
     readonly categories?: Pick<FileCategoryCreation, "match">;
@@ -261,6 +268,12 @@ export function createImportSessionsWorkerQueue(
               ? {
                   walletCurrencies: (accountId: string) =>
                     restore.accounts!.walletCurrencies(householdId, accountId),
+                  ...(restore.accounts.removeImportedWallet
+                    ? {
+                        removeWallet: (actorId: string, accountId: string, currency: string) =>
+                          restore.accounts!.removeImportedWallet!(householdId, actorId, accountId, currency),
+                      }
+                    : {}),
                 }
               : {}),
             ...(restore.categories

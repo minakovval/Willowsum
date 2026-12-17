@@ -162,7 +162,7 @@ export function parseStatement(
     analysis.columns.some(
       (c) =>
         ["amount", "debit", "credit", "balance"].includes(c.role.chosen.value) &&
-        c.role.evidence.some((e) => ["header-word", "recipe-rule", "user-choice"].includes(e.code)),
+        c.role.evidence.some((e) => ["header-word", "recipe-rule"].includes(e.code)),
     ) ||
       // A trade journal's quantity and price columns are no accounts (IMP-06 v2 FR 13): the engine's own verdict stands.
       read2.events.some((e) => e.flags.includes("not-cash-movement")),
