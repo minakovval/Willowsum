@@ -10,7 +10,7 @@
 - Спільні правила: П-8, П-10, П-24
 - Сценарії: UC-IMP-19, UC-IMP-20
 - Модуль: import-sessions, ledger
-- Перевіряється: `apps/api/test/imp08-created-accounts.it.test.ts`, `apps/api/src/modules/import-sessions/application/imp08-created-accounts.test.ts`, `apps/api/test/imp16-cancel-import.it.test.ts`, `apps/api/src/modules/import-sessions/application/imp16-cancel-cleanup.test.ts`, `apps/api/test/imp16-added-wallets.it.test.ts`, `apps/api/src/modules/import-sessions/application/imp16-added-wallets.test.ts`, `apps/api/src/modules/transactions/application/sec666-rollback.test.ts`, `apps/api/test/imp04-rollback.it.test.ts`, `apps/web/src/import/imp08-done.test.tsx`, `apps/web/e2e/acc-main-flows-06-unfinished-import.spec.ts`
+- Перевіряється: `apps/api/test/imp08-created-accounts.it.test.ts`, `apps/api/src/modules/import-sessions/application/imp08-created-accounts.test.ts`, `apps/api/test/imp16-cancel-import.it.test.ts`, `apps/api/src/modules/import-sessions/application/imp16-cancel-cleanup.test.ts`, `apps/api/test/imp16-added-wallets.it.test.ts`, `apps/api/src/modules/import-sessions/application/imp16-added-wallets.test.ts`, `apps/api/src/modules/transactions/application/sec666-rollback.test.ts`, `apps/api/test/imp04-rollback.it.test.ts`, `apps/web/src/import/imp08-done.test.tsx`, `apps/web/e2e/acc-main-flows-06-unfinished-import.spec.ts`, `apps/api/src/modules/accounts/application/imp16-wallet-pending.test.ts`
 
 **Мета.** Як користувач, що помилково імпортував файли, я хочу скасувати весь імпорт однією дією, щоб залишки, бюджет і звіти стали такими, як до імпорту, а історія лишилася чесною.
 

@@ -196,3 +196,35 @@ test("IMP-02@main-flows AC1: «Wise» in EUR and PLN shows «EUR, PLN» with the
   expect(await noSideways(page)).toBe(0);
   await page.screenshot({ path: shot("add-currency-checked"), fullPage: true });
 });
+
+test("IMP-08@main-flows AC26: the row gained «Категорії» — «!» in the row of steps (screenshot at 1280 px)", async ({
+  page,
+}) => {
+  await answer(page, false);
+  let applicable = false;
+  // Later routes win: the batch lists its file and the categories answer changes between the two visits.
+  await page.route(`**/v1/import/batches/${BATCH}`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...batch, fileList: [{ id: F1, name: "Моно.csv", status: "accepted" }] }),
+    }),
+  );
+  await page.route(`**/v1/import/batches/${BATCH}/files/${F1}/categories`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ applicable, categories: [], mode: "carry" }),
+    }),
+  );
+  await page.goto(`/#/import/${BATCH}/accounts`);
+  await expect(page.getByRole("heading", { name: "Рахунки з ваших файлів" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Категорії/ })).toHaveCount(0);
+  applicable = true;
+  await page.reload();
+  const marked = page.getByRole("button", { name: /Категорії — є нове/ });
+  await expect(marked).toBeVisible();
+  await expect(marked).toHaveAttribute("data-state", "error");
+  expect(await noSideways(page)).toBe(0);
+  await page.screenshot({ path: shot("accounts-new-step"), fullPage: true });
+});

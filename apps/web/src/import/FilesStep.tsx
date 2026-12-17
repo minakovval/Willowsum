@@ -130,7 +130,7 @@ export function FilesStep({ batchId, onClose }: { batchId: string | null; onClos
       onSelect={(i) => {
         // The later steps open through «Далі» only; «Категорії» marked «!» (AC 26) opens from the row.
         const r = row[i];
-        if (r?.id === "categories" && steps[i]?.state === "error")
+        if (batchId && r?.id === "categories" && steps[i]?.state === "error")
           window.location.assign(stepHref(batchId, "categories"));
       }}
     />
