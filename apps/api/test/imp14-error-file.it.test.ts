@@ -405,7 +405,7 @@ describe("IMP-14@poc the error file of an import", () => {
     accountId: space.eur,
   });
 
-  it("IMP-14@main-flows FR 1, AC1 (server part): 12 rows whose amount is «—» in a table with account, category and tags columns — the file holds those 12 rows with the account, category and tags of each", async () => {
+  it("IMP-14@main-flows FR 1: before the write, 12 rows whose amount is «—» in a table with account, category and tags columns — the file holds those 12 rows with the account, category and tags of each", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "tablytsia.csv", bytes: columnsTable("—") }], false);
     const file = batch.fileIds[0]!;
@@ -416,7 +416,7 @@ describe("IMP-14@poc the error file of an import", () => {
     await expectTwelveRowsWithColumns(space, batch.batchId, file);
   });
 
-  it("IMP-14@main-flows FR 1, AC1 (server part): after the apply the same columns are in the file of rows the person left out", async () => {
+  it("IMP-14@main-flows FR 1: after the apply the same columns are in the file of rows the person left out", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(
       space,

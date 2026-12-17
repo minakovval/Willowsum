@@ -51,7 +51,7 @@ export function errorRowsOf(
       // IMP-14@main-flows FR 1: what the row's own columns printed; the file's account by the key the row is tagged with.
       account: e.account === undefined ? null : (accountNames.get(e.account) ?? null),
       category: e.category ?? null,
-      // No parse reads a note column of its own yet (its text joins the description): the column is there, empty.
+      // No parse reads a note column of its own yet (a «Примітка/Коментар/Notes» text joins the description; a «Нотатка» header is read nowhere): the column is there, empty.
       note: null,
       tags: e.tags ?? null,
     };
