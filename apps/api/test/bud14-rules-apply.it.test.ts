@@ -1238,8 +1238,8 @@ describe("Review of #492: a rule's tags create a tag only for a change that is m
   });
 });
 
-describe("BUD-01@main-flows FR 3: «Застосувати до всіх транзакцій цього мерчанта» changes the past on the server", () => {
-  it("BUD-01@main-flows FR 3, AC6: 14 more Rozetka — 9 «з файлу» «Дім › Побут» and 5 «за словником»; a category set on one with the box changes 5, the 9 stay, and «Відмінити» gives the 5 back", async () => {
+describe("BUD-01@main-flows AC6 (server part; the toggle in the transaction details is plan row 5): the rule applied to the past changes the past on the server", () => {
+  it("BUD-01@main-flows AC6 (server part): 14 more Rozetka — 9 «з файлу» «Дім › Побут» and 5 «за словником»; a category set on one with the box changes 5, the 9 stay, and «Відмінити» gives the 5 back", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const home = await customCategory(space, "Побут");

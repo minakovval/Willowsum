@@ -76,8 +76,8 @@ function tx(
 }
 const audit = { enqueueAudit: async () => undefined };
 
-describe("BUD-01@main-flows AC4: «як раніше» — the later decision, then the later transaction date", () => {
-  it("BUD-01@main-flows AC4: manual «Кафе» of 3 Dec, a table of 11 Dec with «Сільпо» of 2 Nov and 20 Nov 2025 — the next statement row gets the category of 20 Nov", async () => {
+describe("BUD-01@main-flows FR 1 («як раніше», part): the later decision, then — among rows set at one instant — the later transaction date", () => {
+  it("BUD-01@main-flows FR 1 (the tie-break only; the criterion of 3 Dec / 11 Dec stays open until the rows of one import share their time, see Follow-ups): manual «Кафе» of 3 Dec, a table of 11 Dec with «Сільпо» of 2 Nov and 20 Nov 2025 — the next statement row gets the category of 20 Nov", async () => {
     const written: { categoryId: string | null }[] = [];
     const history = [
       { transactionId: OLD_MANUAL, categoryId: CAFE, setAt: DEC_3 },
