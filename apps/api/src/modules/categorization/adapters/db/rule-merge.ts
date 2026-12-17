@@ -1,5 +1,5 @@
 import type { HouseholdQueryRunner } from "../../../../platform/db/module-db.ts";
-import type { MergePort, MergeRecord, MergeTx, StoredRule } from "../../application/index.ts";
+import type { MergePort, MergeRecord, MergeTx, RepointedRule, StoredRule } from "../../application/index.ts";
 import { fromJson, rulesTx, toJson, type StoredCondition } from "./rules.ts";
 
 /**
@@ -26,6 +26,8 @@ interface Snapshot {
   orderAfter: string[];
   keptRuleId: string;
   keptVersionAfter: number;
+  keptContentAfter?: string;
+  repointed?: RepointedRule[];
 }
 
 /** At most this many merges are kept per space: only the latest can be taken back in practice. */
@@ -81,15 +83,36 @@ export function mergePort(q: HouseholdQueryRunner): MergePort {
         [householdId, liveRuleIds],
       );
     },
-    async repoint(householdId, fromId, toId) {
-      await q.query(
-        `UPDATE transaction_categories SET rule_id = $3 WHERE household_id = $1 AND rule_id = $2`,
-        [householdId, fromId, toId],
-      );
-      await q.query(
-        `UPDATE transaction_categories SET tag_rule_id = $3 WHERE household_id = $1 AND tag_rule_id = $2`,
-        [householdId, fromId, toId],
-      );
+    async repoint(householdId, fromId, toId, limit) {
+      const named = async (column: "rule_id" | "tag_rule_id") => {
+        const { rows } = await q.query<{ transaction_id: string }>(
+          `UPDATE transaction_categories SET ${column} = $3 WHERE household_id = $1 AND ${column} = $2
+           RETURNING transaction_id`,
+          [householdId, fromId, toId],
+        );
+        return rows.map((r) => r.transaction_id);
+      };
+      const categoryTransactions = await named("rule_id");
+      const tagTransactions = await named("tag_rule_id");
+      return {
+        categoryTransactions: categoryTransactions.slice(0, limit),
+        tagTransactions: tagTransactions.slice(0, Math.max(0, limit - categoryTransactions.length)),
+      };
+    },
+    async restorePointers(householdId, moved, categoryId) {
+      if (moved.categoryTransactions.length > 0)
+        await q.query(
+          `UPDATE transaction_categories SET rule_id = $2
+            WHERE household_id = $1 AND transaction_id = ANY($3::uuid[]) AND rule_id IS NOT DISTINCT FROM $4
+              AND source = 'rule' AND category_id = $5`,
+          [householdId, moved.ruleId, moved.categoryTransactions, moved.toId, categoryId],
+        );
+      if (moved.tagTransactions.length > 0)
+        await q.query(
+          `UPDATE transaction_categories SET tag_rule_id = $2
+            WHERE household_id = $1 AND transaction_id = ANY($3::uuid[]) AND tag_rule_id IS NOT DISTINCT FROM $4`,
+          [householdId, moved.ruleId, moved.tagTransactions, moved.toId],
+        );
     },
     async restoreRule(householdId, rule, key) {
       await q.query(
@@ -121,6 +144,8 @@ export function mergePort(q: HouseholdQueryRunner): MergePort {
         orderAfter: [...record.orderAfter],
         keptRuleId: record.keptRuleId,
         keptVersionAfter: record.keptVersionAfter,
+        ...(record.keptContentAfter === undefined ? {} : { keptContentAfter: record.keptContentAfter }),
+        repointed: (record.repointed ?? []).map((r) => ({ ...r })),
       };
       await q.query(
         `INSERT INTO rule_merges (household_id, id, actor_account_id, snapshot) VALUES ($1, $2, $3, $4::jsonb)`,
@@ -148,6 +173,10 @@ export function mergePort(q: HouseholdQueryRunner): MergePort {
         orderAfter: row.snapshot.orderAfter,
         keptRuleId: row.snapshot.keptRuleId,
         keptVersionAfter: row.snapshot.keptVersionAfter,
+        ...(row.snapshot.keptContentAfter === undefined
+          ? {}
+          : { keptContentAfter: row.snapshot.keptContentAfter }),
+        repointed: row.snapshot.repointed ?? [],
       };
     },
     async deleteMerge(householdId, id) {
