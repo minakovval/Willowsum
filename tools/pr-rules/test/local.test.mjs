@@ -54,10 +54,12 @@ function run(root, args) {
   }
 }
 
+const EVENT = `${JSON.stringify({ id: 'PC-1', date: '2026-12-17', change: 'c', effect: 'e', metric: 'm', checkOn: '2027-01-17' })}\n`;
+const LOG = 'docs/process/change-log.jsonl';
 const BODY = 'Вид роботи: накладні\nSP: 2 (P10 100 · P50 200 · P90 400 рядків)\n## Requirement\nx\n## Owner decision\nРішення власника (2026-12-11): схвалено x\n## Acceptance criteria covered\nx\n## How it was tested\n- [x] node --test\n## Sensitive areas touched\n- [ ] Pipeline\n';
 
 test('local: a sensitive branch needs the box ticked; labels and the owner-decision label are named; no network', () => {
-  const root = repo({ '.github/workflows/x.yml': 'on: push\n', '.claude/skills/a/SKILL.md': 'x\n' });
+  const root = repo({ '.github/workflows/x.yml': 'on: push\n', '.claude/skills/a/SKILL.md': 'x\n', [LOG]: EVENT });
   const body = path.join(root, 'proc3-body.md');
   fs.writeFileSync(body, BODY);
   const bad = run(root, ['--title', 'PRC-02: x', '--body-file', body]);
@@ -88,6 +90,7 @@ test('local: lists every changed file of a category and every rule file, not onl
   const files = {};
   for (let i = 1; i <= 12; i++) files[`.github/workflows/w${String(i).padStart(2, '0')}.yml`] = 'on: push\n';
   for (let i = 1; i <= 12; i++) files[`.claude/skills/s${String(i).padStart(2, '0')}/SKILL.md`] = 'x\n';
+  files[LOG] = EVENT;
   const root = repo(files);
   const body = path.join(root, 'proc4-body.md');
   fs.writeFileSync(body, BODY.replace('- [ ] Pipeline', '- [x] Pipeline'));
@@ -116,4 +119,17 @@ test('local: a fingerprints file with a test that names its requirement passes a
   assert.equal(r.code, 1, r.stdout);
   assert.match(r.stdout, /changes only text fingerprints/);
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('local: АН-11 — a process file without a new event in the log fails, with one it passes', () => {
+  const body = path.join(os.tmpdir(), `an11-body-${process.pid}.md`);
+  fs.writeFileSync(body, BODY);
+  const bad = repo({ 'docs/process/x.md': 'x\n' });
+  const r = run(bad, ['--title', 'PRC-02: x', '--body-file', body]);
+  assert.equal(r.code, 1, r.stdout);
+  assert.match(r.stdout, /adds no new event to docs\/process\/change-log\.jsonl/);
+  const good = repo({ 'docs/process/x.md': 'x\n', [LOG]: EVENT });
+  assert.equal(run(good, ['--title', 'PRC-02: x', '--body-file', body]).code, 0);
+  for (const d of [bad, good]) fs.rmSync(d, { recursive: true, force: true });
+  fs.rmSync(body, { force: true });
 });
