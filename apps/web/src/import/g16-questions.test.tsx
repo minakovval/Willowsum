@@ -692,3 +692,25 @@ describe("IMP-08@main-flows FR 16, AC 17 — isolation of the file's text and am
     expect(screen.queryByRole("complementary")).toBeNull();
   });
 });
+
+describe("IMP-08@main-flows AC26 (#1793) — «Застосувати» waits for a step the row gained", () => {
+  const categories = (applicable: boolean) => ({
+    [`GET /v1/import/batches/${BATCH}/files/${F1}/categories`]: () => ({
+      status: 200,
+      body: { applicable, categories: [], mode: "carry" },
+    }),
+  });
+
+  it("IMP-08@main-flows AC26: the row gained «Категорії» — it has «!» and «Застосувати» is unavailable with the reason (opening the step clears it: imp08-ac26-marker.test.tsx)", async () => {
+    show(api({ rows: 120 }, categories(false)).client);
+    await screen.findByRole("heading", { level: 2, name: "Питань немає" });
+    await waitFor(() => expect(window.localStorage.getItem(`ws.import.row.${BATCH}`)).not.toBeNull());
+    cleanup();
+    show(api({ rows: 120 }, categories(true)).client);
+    await screen.findByRole("heading", { level: 2, name: "Питань немає" });
+    const mark = await screen.findByRole("button", { name: /Категорії — є нове/ });
+    expect(mark.getAttribute("data-state")).toBe("error");
+    expect(isDisabled(applyButton())).toBe(true);
+    expect(screen.getByText(/Відкрийте крок «Категорії»/)).toBeTruthy();
+  });
+});
