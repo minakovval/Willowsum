@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type * as ruleMergeDb from "../src/modules/categorization/adapters/db/rule-merge.ts";
 import { mountApi } from "../src/api.ts";
 import { buildServer } from "../src/platform/process/server.ts";
 import { localKeyManagement } from "../src/platform/adapters/kms/index.ts";
@@ -38,6 +39,23 @@ const NOW = Date.parse("2026-10-17T10:00:00Z");
 const FLAG = "categorization.rules";
 /** The test app matches a rule against the newest 1 000 transactions of a space (20 000 in main.ts). */
 const SCAN_MAX = 1000;
+
+// The cap of the transactions remembered for «Відмінити» (REPOINTED_MAX, 5 000), lowered for one test at the port.
+const cap = vi.hoisted(() => ({ value: Number.POSITIVE_INFINITY }));
+vi.mock("../src/modules/categorization/adapters/db/rule-merge.ts", async (importActual) => {
+  const actual = await importActual<typeof ruleMergeDb>();
+  return {
+    ...actual,
+    mergeTx: (q: Parameters<typeof actual.mergeTx>[0]) => {
+      const tx = actual.mergeTx(q);
+      return {
+        ...tx,
+        repoint: (h: string, f: string, t: string | null, limit: number) =>
+          tx.repoint(h, f, t, Math.min(limit, cap.value)),
+      };
+    },
+  };
+});
 
 let db: RealModulesDatabase;
 let spaces: HouseholdSpaces;
@@ -944,5 +962,136 @@ describe("BUD-14@main-flows FR 2–FR 5: guards the merge relies on (security re
     expect(rules.find((r) => r.id === offered.id)!.conditions[0]).toMatchObject({
       values: ["Сільпо", "АТБ"],
     });
+  });
+});
+describe("BUD-14@main-flows FR 6: «Відмінити» guards after #1633 (security review #1848)", () => {
+  it.each(["conditions", "category", "tags"])(
+    "BUD-14@main-flows FR 6: an edit of the kept rule's %s after the merge makes «Відмінити» 409 and keeps the edit",
+    async (field) => {
+      const space = await newSpace();
+      const food = await category(space, "Продукти");
+      const cafe = await addCategory(space, "Кафе");
+      const a = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: food });
+      const b = await createRule(space, { conditions: [merchantEq("АТБ")], categoryId: food });
+      const merged = await call(space, "POST", `${BASE}/merge`, { ruleIds: [a.id, b.id] });
+      expect(merged.statusCode, merged.body).toBe(200);
+      const edited = await call(
+        space,
+        "PATCH",
+        `${BASE}/${a.id}`,
+        field === "conditions"
+          ? { conditions: [merchantEq("Метро")] }
+          : field === "category"
+            ? { categoryId: cafe }
+            : { tags: ["синтетичний"] },
+      );
+      expect(edited.statusCode, edited.body).toBeLessThan(300);
+      const after = shape(await listRules(space));
+      const refused = await call(space, "POST", `${BASE}/merges/${merged.json().mergeId}/undo`);
+      expect(refused.statusCode, refused.body).toBe(409);
+      expect(shape(await listRules(space))).toEqual(after);
+    },
+  );
+
+  it("BUD-14@main-flows FR 6: a conflict merge undone — a transaction of the deleted rule set by hand since keeps naming no rule", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const food = await category(space, "Продукти");
+    const cafe = await addCategory(space, "Кафе");
+    const a = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: food });
+    const b = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: cafe });
+    const t = await purchase(space, account, "Синтетичний мерчант");
+    const u = await purchase(space, account, "Інший синтетичний");
+    await runWorker(space.householdId);
+    // Both were categorized by the lower rule «→ Кафе» (set straight: the higher rule would win in a run).
+    await db.owner.query(
+      `INSERT INTO categorization.transaction_categories (household_id, transaction_id, category_id, source, rule_id)
+       VALUES ($1, $2, $4, 'rule', $5), ($1, $3, $4, 'rule', $5)
+       ON CONFLICT (household_id, transaction_id) DO UPDATE SET category_id = $4, source = 'rule', rule_id = $5`,
+      [space.householdId, t, u, cafe, b.id],
+    );
+    const merged = await call(space, "POST", `${BASE}/merge`, { ruleIds: [a.id, b.id], keepRuleId: a.id });
+    expect(merged.statusCode, merged.body).toBe(200);
+    // After the merge: t is confirmed by hand in the same category, u gets another category from a rule-less path.
+    await db.owner.query(
+      `UPDATE categorization.transaction_categories SET source = 'manual' WHERE household_id = $1 AND transaction_id = $2`,
+      [space.householdId, t],
+    );
+    await db.owner.query(
+      `UPDATE categorization.transaction_categories SET category_id = $3 WHERE household_id = $1 AND transaction_id = $2`,
+      [space.householdId, u, food],
+    );
+    const undone = await call(space, "POST", `${BASE}/merges/${merged.json().mergeId}/undo`);
+    expect(undone.statusCode, undone.body).toBe(200);
+    const { rows } = await db.owner.query<{ transaction_id: string; rule_id: string | null }>(
+      `SELECT transaction_id, rule_id FROM categorization.transaction_categories
+        WHERE household_id = $1 AND transaction_id = ANY($2::uuid[])`,
+      [space.householdId, [t, u]],
+    );
+    expect(rows.map((r) => r.rule_id)).toEqual([null, null]);
+  });
+});
+describe("BUD-14@main-flows FR 6: «Відмінити» leaves a pointer another rule set since (security review #1848)", () => {
+  it("BUD-14@main-flows FR 6: a transaction named by another rule after the merge keeps that rule for its category and tags", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const food = await category(space, "Продукти");
+    const a = await createRule(space, {
+      conditions: [merchantEq("Сільпо")],
+      categoryId: food,
+      tags: ["їжа"],
+    });
+    const b = await createRule(space, { conditions: [merchantEq("АТБ")], categoryId: food, tags: ["їжа"] });
+    const c = await createRule(space, {
+      conditions: [{ field: "description", operator: "contains", value: "СИНТЕТИКА" }],
+      categoryId: food,
+    });
+    const tb = await purchase(space, account, "АТБ");
+    await runWorker(space.householdId);
+    expect(await categoryOf(space, tb)).toMatchObject({ categoryId: food, rule: { id: b.id } });
+    const merged = await call(space, "POST", `${BASE}/merge`, { ruleIds: [a.id, b.id] });
+    expect(merged.statusCode, merged.body).toBe(200);
+    // After the merge another rule names the transaction (an «Застосувати» of rule c, set straight here).
+    await db.owner.query(
+      `UPDATE categorization.transaction_categories SET rule_id = $3, tag_rule_id = $3
+        WHERE household_id = $1 AND transaction_id = $2`,
+      [space.householdId, tb, c.id],
+    );
+    const undone = await call(space, "POST", `${BASE}/merges/${merged.json().mergeId}/undo`);
+    expect(undone.statusCode, undone.body).toBe(200);
+    const { rows } = await db.owner.query<{ rule_id: string; tag_rule_id: string }>(
+      `SELECT rule_id, tag_rule_id FROM categorization.transaction_categories WHERE household_id = $1 AND transaction_id = $2`,
+      [space.householdId, tb],
+    );
+    expect(rows[0]).toEqual({ rule_id: c.id, tag_rule_id: c.id });
+  });
+});
+
+describe("BUD-14@main-flows FR 6: the limit of the transactions remembered for «Відмінити» (follow-up of #1848)", () => {
+  it("BUD-14@main-flows FR 6: past the cap «Відмінити» restores exactly the cap, the rest keep the kept rule, nothing fails", async () => {
+    const space = await newSpace();
+    const account = await createAccount(space);
+    const food = await category(space, "Продукти");
+    const a = await createRule(space, { conditions: [merchantEq("Сільпо")], categoryId: food });
+    const b = await createRule(space, { conditions: [merchantEq("АТБ")], categoryId: food });
+    const ids = [
+      await purchase(space, account, "АТБ"),
+      await purchase(space, account, "АТБ"),
+      await purchase(space, account, "АТБ"),
+    ];
+    await runWorker(space.householdId);
+    cap.value = 2;
+    try {
+      const merged = await call(space, "POST", `${BASE}/merge`, { ruleIds: [a.id, b.id] });
+      expect(merged.statusCode, merged.body).toBe(200);
+      for (const id of ids) expect(await categoryOf(space, id)).toMatchObject({ rule: { id: a.id } });
+      const undone = await call(space, "POST", `${BASE}/merges/${merged.json().mergeId}/undo`);
+      expect(undone.statusCode, undone.body).toBe(200);
+    } finally {
+      cap.value = Number.POSITIVE_INFINITY;
+    }
+    const named = await Promise.all(ids.map(async (id) => (await categoryOf(space, id)).rule?.id));
+    expect(named.filter((r) => r === b.id)).toHaveLength(2);
+    expect(named.filter((r) => r === a.id)).toHaveLength(1);
   });
 });
