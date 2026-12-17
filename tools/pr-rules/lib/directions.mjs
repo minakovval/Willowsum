@@ -62,7 +62,8 @@ export function unmappedFolders(paths) {
   return [...out].sort();
 }
 
-const isCompanion = (p, d) => d.companion === true || COMPANION_FILES.some((re) => re.test(p)) || !p.includes('/');
+// a root file is companion only when no direction names it (AGENTS.md is «Правила й навички агентів», not a companion)
+const isCompanion = (p, d) => d.companion === true || COMPANION_FILES.some((re) => re.test(p)) || (!p.includes('/') && d.name === DIRECTIONS.rootFilesDirection);
 
 /**
  * Rules 3, 4 and 6: the main direction of a PR from its files `[{ path, lines }]`. Tests and generated files are not

@@ -81,6 +81,8 @@ describe('АН-1: the main direction of a PR (rules 3, 4, 6)', () => {
     assert.match(mainDirection([f('docs/requirements/bud/BUD-03.md', 50), f('docs/decisions/log/x.md', 20)]).direction, /^Вимоги/);
     assert.match(mainDirection([f('docs/adr/0001.md', 5), f('docs/decisions/log/x.md', 20)]).direction, /^Журнал рішень/);
     assert.equal(mainDirection([f('package.json', 3), f('pnpm-lock.yaml', 400), f('tsconfig.base.json', 2)]).direction, 'Перевірки процесу й CI');
+    assert.equal(mainDirection([f('AGENTS.md', 200), f('tools/pr-rules/lib/x.mjs', 50)]).direction, 'Правила й навички агентів', 'AGENTS.md has its own direction: it is no companion file');
+    assert.equal(mainDirection([f('README.md', 200), f('tools/pr-rules/lib/x.mjs', 10), f('apps/web/src/a.tsx', 90)]).direction, 'Інтерфейс (екрани продукту)', 'a root file without a direction stays companion');
   });
   it('rule 6: when no direction has 60 % of the lines, the author line decides', () => {
     const files = [f('apps/api/src/a.ts', 50), f('apps/web/src/b.tsx', 50)];
