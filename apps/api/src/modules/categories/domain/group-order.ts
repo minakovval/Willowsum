@@ -33,7 +33,8 @@ export function reorderGroups(
   requested: readonly string[],
 ): { readonly positions: ReadonlyMap<string, number> } | { readonly problem: GroupOrderProblem } {
   const outside = requested.indexOf(OUTSIDE_PLAN_KEY);
-  if (outside !== -1 && outside !== requested.length - 1) return { problem: "outside-plan" };
+  if (outside !== -1 && (outside !== requested.length - 1 || requested.length === 1))
+    return { problem: "outside-plan" };
   const ids = outside === -1 ? requested : requested.slice(0, -1);
   const byId = new Map(groups.map((g) => [g.id, g]));
   const named = ids.map((id) => byId.get(id));
