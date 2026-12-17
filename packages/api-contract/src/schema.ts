@@ -24915,6 +24915,33 @@ export interface operations {
                         };
                         files: {
                             accountId: string | null;
+                            card?: {
+                                categoryQuestion: {
+                                    /** @enum {string} */
+                                    choice: "bank" | "user";
+                                    /** @constant */
+                                    default: "bank";
+                                } | null;
+                                delimiter: string | null;
+                                encoding: string | null;
+                                /** @enum {string} */
+                                kind: "statement" | "table";
+                                period: {
+                                    /** Format: date */
+                                    from: string;
+                                    /** Format: date */
+                                    to: string;
+                                } | null;
+                                rows: {
+                                    inTable: number;
+                                    parsed: number;
+                                };
+                                sheets: {
+                                    /** @enum {string} */
+                                    reason: "continuation" | "no-transactions";
+                                    sheet: string;
+                                }[];
+                            };
                             changedFormat?: {
                                 /** Format: uuid */
                                 recipeId: string;

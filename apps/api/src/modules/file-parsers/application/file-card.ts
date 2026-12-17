@@ -15,7 +15,7 @@ export function fileCard(input: {
   readonly workbook: boolean;
   readonly encoding: string;
   readonly delimiter: string;
-  readonly events: readonly Pick<StatementEvent, "date">[];
+  readonly events: readonly Pick<StatementEvent, "date" | "legs">[];
   readonly dataRows: number;
   readonly userColumns: readonly UserAnalysisColumn[];
   /** The file holds several accounts (an account column, blocks, the wide format): the user's own table. */
@@ -24,7 +24,8 @@ export function fileCard(input: {
   readonly bank: boolean;
 }): FileCard {
   const dates = input.events.flatMap((e) => (e.date === null ? [] : [e.date])).sort();
-  const parsed = input.events.length;
+  // A row is parsed when it has a date and an amount; a flagged row the engine could not read does not count.
+  const parsed = input.events.filter((e) => e.date !== null && e.legs.length > 0).length;
   const category = input.userColumns.some((c) => c.role === "category");
   // A statement of a bank — also with a column of categories — stays a statement; a file that names no bank and has
   // user's categories or several accounts is the user's own table.
@@ -34,7 +35,7 @@ export function fileCard(input: {
     encoding: input.workbook ? null : input.encoding,
     delimiter: input.workbook ? null : input.delimiter,
     period: dates.length === 0 ? null : { from: dates[0]!, to: dates[dates.length - 1]! },
-    rows: { parsed, inTable: Math.max(input.dataRows, parsed) },
+    rows: { parsed, inTable: Math.max(input.dataRows, input.events.length) },
     categoryQuestion: input.bank && !input.multiAccount && category,
   };
 }

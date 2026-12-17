@@ -22,7 +22,10 @@ export function workbookAsDelimited(bytes: Uint8Array): Uint8Array | null {
     return { name, rows, summary: summarizeSheet({ name, rows }) };
   });
   const plan = planFromSummaries(read.map((s) => s.summary));
-  if (plan.tables.length < 2) return null;
+  // IMP-08@main-flows AC27: one table over several sheets (years or months with the same columns) is read whole too —
+  // the rows of its sheets one after another, with no account column: it is one account.
+  const joined = plan.tables.length === 1 && plan.tables[0]!.sheets.length > 1;
+  if (plan.tables.length < 2 && !joined) return null;
   const byName = new Map(read.map((s) => [s.name, s]));
   const columns: { key: string; label: string }[] = [];
   const out: { cells: Map<string, string>; account: string }[] = [];
@@ -49,9 +52,10 @@ export function workbookAsDelimited(bytes: Uint8Array): Uint8Array | null {
       }
     }
   }
-  const header = [...columns.map((c) => c.label), SHEET_ACCOUNT_HEADER];
+  const own = (r: { account: string }) => (joined ? [] : [r.account]);
+  const header = [...columns.map((c) => c.label), ...(joined ? [] : [SHEET_ACCOUNT_HEADER])];
   return rowsAsDelimited([
     header,
-    ...out.map((r) => [...columns.map((c) => r.cells.get(c.key) ?? ""), r.account]),
+    ...out.map((r) => [...columns.map((c) => r.cells.get(c.key) ?? ""), ...own(r)]),
   ]);
 }
