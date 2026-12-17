@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HISTORY_MAX, listProposals, type HistoryCharge, type ProposalDeps } from "./index.ts";
 
-/** BUD-07@PoC a1) (wave 2 row 25): the analysis over its ports — the window it reads and its cap. Data is synthetic. */
+/** BUD-07@poc a1) (wave 2 row 25): the analysis over its ports — the window it reads and its cap. Data is synthetic. */
 
 function deps(found: readonly HistoryCharge[], asked: unknown[]): ProposalDeps {
   return {
@@ -30,8 +30,8 @@ const charge = (i: number, date: string): HistoryCharge => ({
   counterparty: "Synth Stream",
 });
 
-describe("BUD-07@PoC FR 1: the analysis reads the last 430 days, today included", () => {
-  it("BUD-07@PoC FR 1: the window is today − 429 days … today; at most 20 000 transactions, `more` when there were others", async () => {
+describe("BUD-07@poc FR 1: the analysis reads the last 430 days, today included", () => {
+  it("BUD-07@poc FR 1: the window is today − 429 days … today; at most 20 000 transactions, `more` when there were others", async () => {
     const asked: unknown[] = [];
     const monthly = [charge(1, "2026-10-14"), charge(2, "2026-09-14"), charge(3, "2026-08-14")];
     const result = await listProposals(deps(monthly, asked), "h1");
@@ -46,8 +46,8 @@ describe("BUD-07@PoC FR 1: the analysis reads the last 430 days, today included"
   });
 });
 
-describe("BUD-07@PoC FR 4: the date of a proposal keeps the series' day of the month", () => {
-  it("BUD-07@PoC FR 4: charged on the 31st, the latest on 28 February — the next date is 31 March, not 28 March", async () => {
+describe("BUD-07@poc FR 4: the date of a proposal keeps the series' day of the month", () => {
+  it("BUD-07@poc FR 4: charged on the 31st, the latest on 28 February — the next date is 31 March, not 28 March", async () => {
     const dated = (dates: readonly string[]) => dates.map((d, i) => charge(i, d)).reverse();
     const at = async (dates: readonly string[], today: string) => {
       const d = { ...deps(dated(dates), []), today: async () => today };

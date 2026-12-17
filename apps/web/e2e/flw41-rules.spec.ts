@@ -4,7 +4,7 @@ import { ownerQuery } from "../../api/test/e2e-support.ts";
 import { dayOf, eur, worldToday, monthOf, World } from "./world.ts";
 
 /**
- * FLW-41@PoC «Правила і мерчанти» end to end (wave 2, row 147, the part the product has today): a person signs in, opens
+ * FLW-41@poc «Правила і мерчанти» end to end (wave 2, row 147, the part the product has today): a person signs in, opens
  * «Гроші › Транзакції › Правила», makes a rule in the dialog «Правило категорії», looks at «Показати», applies it to the
  * existing transactions (at once and in the background), takes the application back, and sees the priority of the rules on
  * new transactions. The real API and the worker answer in a real browser at 1280 px; the state is built through the API
@@ -87,7 +87,7 @@ async function fillRule(word: string, category: string) {
   return dialog;
 }
 
-test("FLW-41@PoC FR 4, FLW-41@PoC FR 5: the dialog has conditions (field, operator, value), «Категорія», «Додатково» and no action for assets", async () => {
+test("FLW-41@poc FR 4, FLW-41@poc FR 5: the dialog has conditions (field, operator, value), «Категорія», «Додатково» and no action for assets", async () => {
   await p.goto("/#/money/transactions/rules");
   await p.getByRole("button", { name: "Нове правило" }).first().click();
   const dialog = p.getByRole("dialog", { name: "Правило категорії" });
@@ -128,7 +128,7 @@ let groceries: string;
 let cafes: string;
 let runId = "";
 
-test("FLW-41@PoC AC1, FLW-41@PoC FR 6: «Показати» lists the 34 transactions of «SILPO 1234» and changes none of them", async () => {
+test("FLW-41@poc AC1, FLW-41@poc FR 6: «Показати» lists the 34 transactions of «SILPO 1234» and changes none of them", async () => {
   test.setTimeout(120_000);
   groceries = await world.categoryId("Продукти");
   cafes = await world.categoryId("Кафе і ресторани");
@@ -153,7 +153,7 @@ test("FLW-41@PoC AC1, FLW-41@PoC FR 6: «Показати» lists the 34 transac
   await dialog.getByRole("button", { name: "Закрити" }).first().click();
 });
 
-test("FLW-41@PoC AC2, FLW-41@PoC FR 7: a category set by hand stays, and the result says «Пропущено: ручні зміни (3)»", async () => {
+test("FLW-41@poc AC2, FLW-41@poc FR 7: a category set by hand stays, and the result says «Пропущено: ручні зміни (3)»", async () => {
   const dialog = await fillRule("SILPO", "Продукти");
   await dialog.getByLabel(/Застосувати до 34\s+наявних транзакцій, що підходять/).check();
   const started = p.waitForResponse(
@@ -168,7 +168,7 @@ test("FLW-41@PoC AC2, FLW-41@PoC FR 7: a category set by hand stays, and the res
   for (const id of manualIds) expect((await categoryOf(id)).categoryId).toBe(cafes);
 });
 
-test("FLW-41@PoC FR 8: the page lists the rule with its place and the buttons «Вище» and «Нижче»", async () => {
+test("FLW-41@poc FR 8: the page lists the rule with its place and the buttons «Вище» and «Нижче»", async () => {
   await p.goto("/#/money/transactions/rules");
   const row = p.locator("tbody tr").first();
   await expect(row).toContainText("Опис містить «SILPO»");
@@ -176,7 +176,7 @@ test("FLW-41@PoC FR 8: the page lists the rule with its place and the buttons «
   await expect(row.getByRole("button", { name: "Нижче" })).toBeVisible();
 });
 
-test("FLW-41@PoC AC5: five days later «Відмінити» gives the previous values back", async () => {
+test("FLW-41@poc AC5: five days later «Відмінити» gives the previous values back", async () => {
   await ownerQuery(
     world.databaseUrl,
     `UPDATE categorization.rule_runs SET created_at = now() - interval '5 days', ended_at = now() - interval '5 days'
@@ -192,7 +192,7 @@ test("FLW-41@PoC AC5: five days later «Відмінити» gives the previous 
   for (const id of manualIds) expect((await categoryOf(id)).categoryId).toBe(cafes);
 });
 
-test("FLW-41@PoC AC4: of two rules that match, the one with the higher priority gives the category of a new transaction", async () => {
+test("FLW-41@poc AC4: of two rules that match, the one with the higher priority gives the category of a new transaction", async () => {
   // The worker first finishes the audit entries of the tests before (workerIdle), then the new transaction's job.
   test.setTimeout(120_000);
   const first = await world.api<{ id: string }>("POST", "/v1/category-rules", {
@@ -220,7 +220,7 @@ test("FLW-41@PoC AC4: of two rules that match, the one with the higher priority 
   await expect.poll(async () => (await categoryOf(after)).categoryId).toBe(groceries);
 });
 
-test("FLW-41@PoC FR 9: a transaction entered by hand passes the rules by priority and shows the rule that set its category", async () => {
+test("FLW-41@poc FR 9: a transaction entered by hand passes the rules by priority and shows the rule that set its category", async () => {
   test.setTimeout(90_000);
   await workerIdle();
   const id = await spend("PRIO SHOP 3");
@@ -235,7 +235,7 @@ test("FLW-41@PoC FR 9: a transaction entered by hand passes the rules by priorit
     .toBe("rule 2");
 });
 
-test("FLW-41@PoC FR 3: the details of a transaction categorised by a rule show the link «Відкрити правило», which opens the rules page, and no pencil «Змінити правило»", async () => {
+test("FLW-41@poc FR 3: the details of a transaction categorised by a rule show the link «Відкрити правило», which opens the rules page, and no pencil «Змінити правило»", async () => {
   test.setTimeout(90_000);
   await workerIdle();
   const id = await spend("PRIO SHOP 4");

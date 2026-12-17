@@ -4,7 +4,7 @@ import { setupRealModules, type RealModulesDatabase } from "../../../test/real-m
 import { accountsTx } from "./adapters/db/store.ts";
 
 /**
- * FIN-12@PoC FR 11 (#244 item 2): the first level of the data-access rule in the accounts store — its own `household_id`
+ * FIN-12@poc FR 11 (#244 item 2): the first level of the data-access rule in the accounts store — its own `household_id`
  * filters (`lockAccount`, `updateDetails`, `duplicateCandidates`) — on a connection that bypasses row-level security
  * (the throw-away database's owner), so the SQL filter is proved without the second level. Names and numbers are synthetic.
  */
@@ -48,20 +48,20 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-12@PoC FR 11: the store's own household filters, without row-level security", () => {
-  it("FIN-12@PoC FR 11: lockAccount of another household finds nothing", async () => {
+describe("FIN-12@poc FR 11: the store's own household filters, without row-level security", () => {
+  it("FIN-12@poc FR 11: lockAccount of another household finds nothing", async () => {
     expect(await store((tx) => tx.lockAccount(other, accountId))).toBeNull();
     expect((await store((tx) => tx.lockAccount(mine, accountId)))?.id).toBe(accountId);
   });
 
-  it("FIN-12@PoC FR 11: updateDetails of another household changes no row", async () => {
+  it("FIN-12@poc FR 11: updateDetails of another household changes no row", async () => {
     const account = await store((tx) => tx.account(mine, accountId));
     if (!account) throw new Error("no account");
     await store((tx) => tx.updateDetails(other, { ...account, note: "Чужа зміна" }));
     expect((await stored()).note).toBe("Нотатка");
   });
 
-  it("FIN-12@PoC FR 11: duplicateCandidates of another household does not see the account", async () => {
+  it("FIN-12@poc FR 11: duplicateCandidates of another household does not see the account", async () => {
     const { institution_key, number_last4 } = await stored();
     expect(await store((tx) => tx.duplicateCandidates(other, institution_key, number_last4))).toEqual([]);
     const own = await store((tx) => tx.duplicateCandidates(mine, institution_key, number_last4));

@@ -18,7 +18,7 @@ import type { Account } from "./api.ts";
 import type { AccountDetail } from "./card.ts";
 
 /**
- * FIN-12@PoC d) and GRID-02@PoC FR 15 — the «…» menu of S-053 «Картка рахунку», S-055 «Закрити рахунок» on
+ * FIN-12@poc d) and GRID-02@poc FR 15 — the «…» menu of S-053 «Картка рахунку», S-055 «Закрити рахунок» on
  * `GET …/closing` and `POST …/close`, S-055a «Оновити залишок» on `POST …/balance` (canvas PocMoneyAccount,
  * PocMoneyCloseAcc, PocMoneyAccBalance and their «Тексти» boards). Synthetic data only; the clock is fixed.
  */
@@ -157,8 +157,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("FIN-12@PoC d) the «…» menu of S-053", () => {
-  it("GRID-02@PoC AC9: the heading has «…» «Ще дії» (a menu button) beside «Імпортувати виписку»; the gear is its first item «Налаштування рахунку» (UX-09 № 2) (BUD-11@PoC FR 5)", async () => {
+describe("FIN-12@poc d) the «…» menu of S-053", () => {
+  it("GRID-02@poc AC9: the heading has «…» «Ще дії» (a menu button) beside «Імпортувати виписку»; the gear is its first item «Налаштування рахунку» (UX-09 № 2) (BUD-11@poc FR 5)", async () => {
     renderAt(at, api().client);
     const more = await screen.findByRole("button", { name: "Ще дії" });
     expect(more.getAttribute("aria-haspopup")).toBe("menu");
@@ -173,7 +173,7 @@ describe("FIN-12@PoC d) the «…» menu of S-053", () => {
     expect(within(actions as HTMLElement).getByRole("link", { name: "Додати дані з файлів" })).toBeTruthy();
   });
 
-  it("GRID-02@PoC FR 15: «Оновити залишок», «Об’єднати з іншим рахунком», then «Закрити рахунок» last, dangerous, after a separator", async () => {
+  it("GRID-02@poc FR 15: «Оновити залишок», «Об’єднати з іншим рахунком», then «Закрити рахунок» last, dangerous, after a separator", async () => {
     renderAt(at, api().client);
     fireEvent.click(await screen.findByRole("button", { name: "Ще дії" }));
     const menu = screen.getByRole("menu", { name: "Ще дії" });
@@ -188,7 +188,7 @@ describe("FIN-12@PoC d) the «…» menu of S-053", () => {
     expect(within(menu).getByRole("separator")).toBeTruthy();
   });
 
-  it("FIN-12@PoC FR 8 (screen): a closed account has «…» with the settings only — no «Оновити залишок» (FR 15) and nothing to close", async () => {
+  it("FIN-12@poc FR 8 (screen): a closed account has «…» with the settings only — no «Оновити залишок» (FR 15) and nothing to close", async () => {
     renderAt(
       at,
       api({
@@ -206,8 +206,8 @@ describe("FIN-12@PoC d) the «…» menu of S-053", () => {
   });
 });
 
-describe("FIN-12@PoC d) S-055a «Оновити залишок»", () => {
-  it("CMP-61@PoC AC8: «Оновити залишок» opens as a modal dialog over the page, not as a popover", async () => {
+describe("FIN-12@poc d) S-055a «Оновити залишок»", () => {
+  it("CMP-61@poc AC8: «Оновити залишок» opens as a modal dialog over the page, not as a popover", async () => {
     renderAt(at, api().client);
     await openMenuItem("Оновити залишок");
     const dialog = screen.getByRole("dialog", { name: "Оновити залишок" });
@@ -216,7 +216,7 @@ describe("FIN-12@PoC d) S-055a «Оновити залишок»", () => {
     expect(dialog.classList.contains("ws-popover")).toBe(false);
   });
 
-  it("FIN-12@PoC AC13 (screen): 5 200,00 € in Willowsum, 5 150,00 € entered — the difference −50,00 €, one request, the card reads again", async () => {
+  it("FIN-12@poc AC13 (screen): 5 200,00 € in Willowsum, 5 150,00 € entered — the difference −50,00 €, one request, the card reads again", async () => {
     const fake = api();
     renderAt(at, fake.client);
     await openMenuItem("Оновити залишок");
@@ -244,7 +244,7 @@ describe("FIN-12@PoC d) S-055a «Оновити залишок»", () => {
     );
   });
 
-  it("FIN-12@PoC FR 15 (screen): an account with import explains the recount on the next statement; a manual one does not", async () => {
+  it("FIN-12@poc FR 15 (screen): an account with import explains the recount on the next statement; a manual one does not", async () => {
     renderAt(at, api().client);
     await openMenuItem("Оновити залишок");
     expect(plain(screen.getByRole("note").textContent)).toBe(
@@ -252,7 +252,7 @@ describe("FIN-12@PoC d) S-055a «Оновити залишок»", () => {
     );
   });
 
-  it("FIN-12@PoC AC14 (screen): a manual account — no recount note; the entered balance is sent as it is, the server changes the one adjustment", async () => {
+  it("FIN-12@poc AC14 (screen): a manual account — no recount note; the entered balance is sent as it is, the server changes the one adjustment", async () => {
     const fake = api({
       [`GET /v1/accounts/${ACCOUNT_ID}`]: {
         status: 200,
@@ -279,7 +279,7 @@ describe("FIN-12@PoC d) S-055a «Оновити залишок»", () => {
     expect(posts(fake.sent, "/balance")[0]!.body).toEqual({ balance: eur("250.00") });
   });
 
-  it("FIN-12@PoC AC16 (screen): the same balance — the difference is 0,00 € without a sign", async () => {
+  it("FIN-12@poc AC16 (screen): the same balance — the difference is 0,00 € without a sign", async () => {
     renderAt(at, api().client);
     await openMenuItem("Оновити залишок");
     const dialog = screen.getByRole("dialog", { name: "Оновити залишок" });
@@ -315,7 +315,7 @@ describe("FIN-12@PoC d) S-055a «Оновити залишок»", () => {
     expect(document.activeElement).toBe(more);
   });
 
-  it("FIN-12@PoC AC17 (screen): «не знайдено» from the server — the card reads again and shows «Сторінку не знайдено» without amounts", async () => {
+  it("FIN-12@poc AC17 (screen): «не знайдено» from the server — the card reads again and shows «Сторінку не знайдено» without amounts", async () => {
     let reads = 0;
     renderAt(
       at,
@@ -369,8 +369,8 @@ describe("FIN-12@PoC d) S-055a «Оновити залишок»", () => {
   });
 });
 
-describe("FIN-12@PoC d) S-055 «Закрити рахунок»", () => {
-  it("FIN-12@PoC AC4 (screen): 430 EUR on the date — the choice; «Перенести на інший рахунок» to «Ощадний» closes in one request and goes to «Рахунки»", async () => {
+describe("FIN-12@poc d) S-055 «Закрити рахунок»", () => {
+  it("FIN-12@poc AC4 (screen): 430 EUR on the date — the choice; «Перенести на інший рахунок» to «Ощадний» closes in one request and goes to «Рахунки»", async () => {
     const fake = api();
     renderAt(at, fake.client);
     await openMenuItem("Закрити рахунок");
@@ -407,7 +407,7 @@ describe("FIN-12@PoC d) S-055 «Закрити рахунок»", () => {
     ]);
   });
 
-  it("FIN-12@PoC FR 7 (screen): «Списати коригуванням» sends the write-off; no account is asked for", async () => {
+  it("FIN-12@poc FR 7 (screen): «Списати коригуванням» sends the write-off; no account is asked for", async () => {
     const fake = api();
     renderAt(at, fake.client);
     await openMenuItem("Закрити рахунок");
@@ -422,7 +422,7 @@ describe("FIN-12@PoC d) S-055 «Закрити рахунок»", () => {
     });
   });
 
-  it("FIN-12@PoC FR 7 (screen): the transfer without a chosen account asks for one and sends nothing", async () => {
+  it("FIN-12@poc FR 7 (screen): the transfer without a chosen account asks for one and sends nothing", async () => {
     const fake = api();
     renderAt(at, fake.client);
     await openMenuItem("Закрити рахунок");
@@ -434,7 +434,7 @@ describe("FIN-12@PoC d) S-055 «Закрити рахунок»", () => {
     expect(posts(fake.sent, "/close")).toHaveLength(0);
   });
 
-  it("FIN-12@PoC AC4 (screen): no other active account in the currency — the transfer is unavailable with the reason, the write-off is chosen", async () => {
+  it("FIN-12@poc AC4 (screen): no other active account in the currency — the transfer is unavailable with the reason, the write-off is chosen", async () => {
     renderAt(
       at,
       api({
@@ -458,7 +458,7 @@ describe("FIN-12@PoC d) S-055 «Закрити рахунок»", () => {
     expect(within(dialog).getByRole("button", { name: "Списати і закрити" })).toBeTruthy();
   });
 
-  it("FIN-12@PoC AC3 (screen): a zero balance on 2026-09-30 — no choice, «Закрити рахунок» closes on that date", async () => {
+  it("FIN-12@poc AC3 (screen): a zero balance on 2026-09-30 — no choice, «Закрити рахунок» closes on that date", async () => {
     const fake = api({
       [`GET /v1/accounts/${ACCOUNT_ID}/closing`]: (url) => ({
         status: 200,
@@ -483,7 +483,7 @@ describe("FIN-12@PoC d) S-055 «Закрити рахунок»", () => {
     expect(posts(fake.sent, "/close")[0]!.body).toEqual({ closedOn: "2026-09-30" });
   });
 
-  it("FIN-01@PoC EC4 (screen): a date before the last transaction — «Після дати закриття є транзакції» on the field, the action inactive", async () => {
+  it("FIN-01@poc EC4 (screen): a date before the last transaction — «Після дати закриття є транзакції» on the field, the action inactive", async () => {
     const fake = api({
       [`GET /v1/accounts/${ACCOUNT_ID}/closing`]: problem(409, "ACCOUNT_ACTIVITY_AFTER_CLOSE"),
     });
@@ -565,7 +565,7 @@ describe("FIN-12@PoC d) S-055 «Закрити рахунок»", () => {
     );
   });
 
-  it("FIN-12@PoC AC6 (screen): «не знайдено» on closing — the card reads again and shows «Сторінку не знайдено» without its name", async () => {
+  it("FIN-12@poc AC6 (screen): «не знайдено» on closing — the card reads again and shows «Сторінку не знайдено» without its name", async () => {
     let reads = 0;
     renderAt(
       at,
@@ -594,7 +594,7 @@ describe("FIN-12@PoC d) S-055 «Закрити рахунок»", () => {
   });
 });
 
-describe("FIN-12@PoC d) S-055a amounts out of range", () => {
+describe("FIN-12@poc d) S-055a amounts out of range", () => {
   it("S-055a: a 21-digit «Поточний залишок» does not take the page down", async () => {
     const fake = api();
     renderAt(at, fake.client);
@@ -606,8 +606,8 @@ describe("FIN-12@PoC d) S-055a amounts out of range", () => {
   });
 });
 
-describe("FIN-12@PoC d) S-055a on a debt (review round 1, B1)", () => {
-  it("FIN-12@PoC FR 15 (screen): a credit card's debt 640,00 € → 600,00 € shows +40,00 € and sends 600.00", async () => {
+describe("FIN-12@poc d) S-055a on a debt (review round 1, B1)", () => {
+  it("FIN-12@poc FR 15 (screen): a credit card's debt 640,00 € → 600,00 € shows +40,00 € and sends 600.00", async () => {
     const fake = api({
       [`GET /v1/accounts/${ACCOUNT_ID}`]: {
         status: 200,
@@ -634,7 +634,7 @@ describe("FIN-12@PoC d) S-055a on a debt (review round 1, B1)", () => {
     expect(posts(fake.sent, "/balance")[0]!.body).toEqual({ balance: eur("600.00") });
   });
 
-  it("FIN-12@PoC FR 15 (screen): a loan's debt 12 000,00 € → 12 310,00 € shows −310,00 €", async () => {
+  it("FIN-12@poc FR 15 (screen): a loan's debt 12 000,00 € → 12 310,00 € shows −310,00 €", async () => {
     renderAt(
       at,
       api({
@@ -661,8 +661,8 @@ describe("FIN-12@PoC d) S-055a on a debt (review round 1, B1)", () => {
   });
 });
 
-describe("FIN-12@PoC d) S-055a a negative debt (#454, reviewer patch of #445)", () => {
-  it("FIN-12@PoC FR 15 (screen): −600 typed for a credit card's debt — no difference shown, the server's refusal is on the field", async () => {
+describe("FIN-12@poc d) S-055a a negative debt (#454, reviewer patch of #445)", () => {
+  it("FIN-12@poc FR 15 (screen): −600 typed for a credit card's debt — no difference shown, the server's refusal is on the field", async () => {
     const fake = api({
       [`GET /v1/accounts/${ACCOUNT_ID}`]: {
         status: 200,

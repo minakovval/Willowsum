@@ -30,7 +30,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-02@PoC FR 5, AC11 (#698 owner report) on a real PostgreSQL through the real API, the real parse worker, the
+ * IMP-02@poc FR 5, AC11 (#698 owner report) on a real PostgreSQL through the real API, the real parse worker, the
  * transactions hand-off and the journal: a monobank card statement whose rows carry the bank's commission is applied
  * whole — no row refused for its fee — each such row is one transaction with the bank's fee beside its amount and one
  * journal entry with a main leg and a fee leg, and the account ends where the file's «Залишок після операції» does.

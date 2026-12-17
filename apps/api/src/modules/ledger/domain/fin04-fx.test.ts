@@ -14,7 +14,7 @@ import {
 } from "./index.ts";
 
 /**
- * FIN-04@PoC EC1 and ARC-11 «Запис проводок» on the pure rules: an event in another currency than its account is split
+ * FIN-04@poc EC1 and ARC-11 «Запис проводок» on the pure rules: an event in another currency than its account is split
  * into balanced pairs, one per currency, through the service account «Валютна різниця» of each currency; the actual
  * amounts are kept and the explicit dated rate converts the account's amount into the entry's currency. Synthetic ids.
  */
@@ -60,8 +60,8 @@ const transfer: LedgerEvent = {
   rate: EUR_USD,
 };
 
-describe("FIN-04@PoC EC1: an event in another currency than the account is posted through «Валютна різниця»", () => {
-  it("FIN-04@PoC EC1, ARC-11 FR 8: a spending of 100 USD settled as 93.10 EUR — one balanced pair per currency, actual amounts kept", () => {
+describe("FIN-04@poc EC1: an event in another currency than the account is posted through «Валютна різниця»", () => {
+  it("FIN-04@poc EC1, ARC-11 FR 8: a spending of 100 USD settled as 93.10 EUR — one balanced pair per currency, actual amounts kept", () => {
     const postings = postingsFor(spending);
     expect(shown(postings)).toEqual([
       ["s:fx-difference", `a:${EUR_ACCOUNT}`, "93.1", "EUR"],
@@ -71,7 +71,7 @@ describe("FIN-04@PoC EC1: an event in another currency than the account is poste
     expect(code(() => assertBalanced(postings, currencyOf))).toBe("ok");
   });
 
-  it("FIN-04@PoC EC1: an income in another currency debits the account and «Зовнішні кошти» gets the event's amount", () => {
+  it("FIN-04@poc EC1: an income in another currency debits the account and «Зовнішні кошти» gets the event's amount", () => {
     const postings = postingsFor({ ...spending, amount: usd("200"), settled: eur("185") } as LedgerEvent);
     expect(shown(postings)).toEqual([
       [`a:${EUR_ACCOUNT}`, "s:fx-difference", "185", "EUR"],
@@ -79,14 +79,14 @@ describe("FIN-04@PoC EC1: an event in another currency than the account is poste
     ]);
   });
 
-  it("FIN-04@PoC EC1: a transfer from a USD account to a EUR account — sent and received both kept, each in its currency", () => {
+  it("FIN-04@poc EC1: a transfer from a USD account to a EUR account — sent and received both kept, each in its currency", () => {
     expect(shown(postingsFor(transfer))).toEqual([
       ["s:fx-difference", `a:${USD_ACCOUNT}`, "500", "USD"],
       [`a:${EUR_ACCOUNT}`, "s:fx-difference", "461.25", "EUR"],
     ]);
   });
 
-  it("FIN-04@PoC EC1, ARC-11 FR 8: the entry keeps the rate with its date and source, the converted amount and the difference", () => {
+  it("FIN-04@poc EC1, ARC-11 FR 8: the entry keeps the rate with its date and source, the converted amount and the difference", () => {
     const [c, ...rest] = conversionsFor(spending, "2026-06-15");
     expect(rest).toEqual([]);
     // The account's amount (EUR) converted into the entry's currency (USD) at 1 EUR = 1.08 USD: 100.548 USD.
@@ -110,7 +110,7 @@ describe("FIN-04@PoC EC1: an event in another currency than the account is poste
     expect(conversionDifference(t!).toDecimalString()).toBe("-1.85");
   });
 
-  it("FIN-04@PoC EC1, ARC-11 FR 11: exact decimals — the posted amounts as given, the converted one at the 18-decimal storage scale", () => {
+  it("FIN-04@poc EC1, ARC-11 FR 11: exact decimals — the posted amounts as given, the converted one at the 18-decimal storage scale", () => {
     const rate = exchangeRate({
       base: "EUR",
       quote: "USD",
@@ -126,7 +126,7 @@ describe("FIN-04@PoC EC1: an event in another currency than the account is poste
     expect(c!.converted.toDecimalString()).toBe("0.224691357802469136");
   });
 
-  it("FIN-04@PoC EC1: events in one currency keep no rate", () => {
+  it("FIN-04@poc EC1: events in one currency keep no rate", () => {
     expect(
       conversionsFor(
         { type: "transfer", from: EUR_ACCOUNT, to: USD_ACCOUNT, amount: eur("1") },
@@ -135,7 +135,7 @@ describe("FIN-04@PoC EC1: an event in another currency than the account is poste
     ).toEqual([]);
   });
 
-  it("FIN-04@PoC EC1: the reversal swaps the pairs, so each currency's balances go back", () => {
+  it("FIN-04@poc EC1: the reversal swaps the pairs, so each currency's balances go back", () => {
     const postings = postingsFor(transfer);
     expect(shown(reversalOf(postings))).toEqual([
       [`a:${USD_ACCOUNT}`, "s:fx-difference", "500", "USD"],
@@ -143,20 +143,20 @@ describe("FIN-04@PoC EC1: an event in another currency than the account is poste
     ]);
   });
 
-  it("FIN-04@PoC EC1: the rules know the two cross-currency events", () => {
+  it("FIN-04@poc EC1: the rules know the two cross-currency events", () => {
     expect(EVENT_TYPES).toEqual(expect.arrayContaining(["fx-transaction", "fx-transfer"]));
   });
 });
 
-describe("FIN-04@PoC EC1: a cross-currency event without a valid explicit dated rate is refused", () => {
+describe("FIN-04@poc EC1: a cross-currency event without a valid explicit dated rate is refused", () => {
   const bad = (patch: Record<string, unknown>) => ({ ...spending, ...patch }) as LedgerEvent;
 
-  it("FIN-04@PoC EC1: the same currency on both sides is not a cross-currency event", () => {
+  it("FIN-04@poc EC1: the same currency on both sides is not a cross-currency event", () => {
     expect(code(() => postingsFor(bad({ settled: usd("-100") })))).toBe("INVALID_EVENT");
     expect(code(() => postingsFor({ ...transfer, received: usd("1") } as LedgerEvent))).toBe("INVALID_EVENT");
   });
 
-  it("FIN-04@PoC EC1: amounts of different signs or a zero amount are refused; a transfer moves positive amounts", () => {
+  it("FIN-04@poc EC1: amounts of different signs or a zero amount are refused; a transfer moves positive amounts", () => {
     expect(code(() => postingsFor(bad({ settled: eur("93.10") })))).toBe("INVALID_EVENT");
     expect(code(() => postingsFor(bad({ settled: eur("0") })))).toBe("INVALID_EVENT");
     expect(code(() => postingsFor(bad({ amount: usd("0") })))).toBe("INVALID_EVENT");
@@ -164,7 +164,7 @@ describe("FIN-04@PoC EC1: a cross-currency event without a valid explicit dated 
     expect(code(() => postingsFor({ ...transfer, received: eur("0") } as LedgerEvent))).toBe("INVALID_EVENT");
   });
 
-  it("FIN-04@PoC EC1: the rate converts the account's currency into the entry's — another pair or direction is refused", () => {
+  it("FIN-04@poc EC1: the rate converts the account's currency into the entry's — another pair or direction is refused", () => {
     const usdEur = exchangeRate({
       base: "USD",
       quote: "EUR",
@@ -177,7 +177,7 @@ describe("FIN-04@PoC EC1: a cross-currency event without a valid explicit dated 
     expect(code(() => postingsFor(bad({ rate: eurUah })))).toBe("INVALID_RATE");
   });
 
-  it("FIN-04@PoC EC1: a missing, non-positive, float or over-precise rate is refused", () => {
+  it("FIN-04@poc EC1: a missing, non-positive, float or over-precise rate is refused", () => {
     expect(code(() => postingsFor(bad({ rate: undefined })))).toBe("INVALID_RATE");
     for (const rate of [new Decimal(0), new Decimal(-1), 1.08, new Decimal("1.0000000000000000001")])
       expect(
@@ -186,7 +186,7 @@ describe("FIN-04@PoC EC1: a cross-currency event without a valid explicit dated 
       ).toBe("INVALID_RATE");
   });
 
-  it("FIN-04@PoC EC1: the rate is dated — no date, a rate dated after the operation, or a source that is not a code is refused", () => {
+  it("FIN-04@poc EC1: the rate is dated — no date, a rate dated after the operation, or a source that is not a code is refused", () => {
     expect(code(() => postingsFor(bad({ rate: { ...EUR_USD, date: "15.06.2026" } })))).toBe("INVALID_RATE");
     expect(code(() => conversionsFor(spending, "2026-06-14"))).toBe("INVALID_RATE");
     expect(code(() => conversionsFor(spending, "2026-06-15"))).toBe("ok");

@@ -38,7 +38,7 @@ describe("PageTabs (CMP-11 «Вкладки сторінки» for sub-pages wit
     expect(tabs[1]!.getAttribute("aria-controls")).toBe(panel.id);
   });
 
-  it("← → move to the neighbouring tab (wrapping) and open it; Home and End go to the first and the last (CMP-11@PoC AC1)", () => {
+  it("← → move to the neighbouring tab (wrapping) and open it; Home and End go to the first and the last (CMP-11@poc AC1)", () => {
     render(
       <PageTabs label="Розділи" tabs={TABS} selected="b" panelId="p">
         <p>Вміст</p>
@@ -61,7 +61,7 @@ describe("PageTabs (CMP-11 «Вкладки сторінки» for sub-pages wit
   });
 });
 
-describe("PageTabs in the shell (UX-09@PoC)", () => {
+describe("PageTabs in the shell (UX-09@poc)", () => {
   const sets: Record<string, { id: string; label: string }[]> = {
     "Гроші → Транзакції": [
       { id: "tx", label: "Транзакції" },
@@ -104,7 +104,7 @@ describe("PageTabs in the shell (UX-09@PoC)", () => {
     }
   });
 
-  it("UX-09@PoC EC 1: a page with one sub-page has no tabs; its content is still shown", () => {
+  it("UX-09@poc EC 1: a page with one sub-page has no tabs; its content is still shown", () => {
     render(
       <PageTabs label="Рахунки" tabs={[{ id: "a", label: "Рахунки", href: "#/a" }]} selected="a" panelId="p">
         <p>Вміст</p>
@@ -116,14 +116,14 @@ describe("PageTabs in the shell (UX-09@PoC)", () => {
   });
 });
 
-describe("PageTabs: the «Вкладки сторінки» variant (CMP-11@PoC)", () => {
+describe("PageTabs: the «Вкладки сторінки» variant (CMP-11@poc)", () => {
   const TX = [
     { id: "tx", label: "Транзакції", href: "#/money/transactions" },
     { id: "review", label: "До розбору · 12", href: "#/money/transactions/review" },
     { id: "pairs", label: "Пари", href: "#/money/transactions/pairs" },
   ];
 
-  it("CMP-11@PoC AC2: «Гроші → Транзакції» with 12 transactions in the queue and no pair proposals shows the pills «Транзакції», «До розбору · 12», «Пари», all inside the page", () => {
+  it("CMP-11@poc AC2: «Гроші → Транзакції» with 12 transactions in the queue and no pair proposals shows the pills «Транзакції», «До розбору · 12», «Пари», all inside the page", () => {
     const { container } = render(
       <PageTabs label="Транзакції" tabs={TX} selected="tx" panelId="p">
         <p>Вміст</p>
@@ -137,7 +137,7 @@ describe("PageTabs: the «Вкладки сторінки» variant (CMP-11@PoC)
     expect(rule(stylesheet("components"), ".ws-page-tab")).toContain("border-radius: var(--ws-radius-pill);");
   });
 
-  it("CMP-11@PoC AC3: «До розбору» chosen — a 36 px pill with radius 999 px on F1F1EF, text 0B2545 in 600; the others transparent, 566174 in 500; no divider line", () => {
+  it("CMP-11@poc AC3: «До розбору» chosen — a 36 px pill with radius 999 px on F1F1EF, text 0B2545 in 600; the others transparent, 566174 in 500; no divider line", () => {
     const css = stylesheet("components");
     const tokens = stylesheet("tokens");
     const light = (name: string) => tokens.match(new RegExp(`--ws-${name}:\\s*([^;]+);`))?.[1];

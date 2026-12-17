@@ -12,8 +12,8 @@ const statement = [
   "02.03.2026;-5,00;Хліб;995,00",
 ].join("\r\n");
 
-describe("IMP-06@PoC: the statement is read and analysed in the isolated parse worker (#607 item 3)", () => {
-  it("IMP-06@PoC FR 8: the worker gives the encoding, delimiter, dates, numbers, sign and roles with alternatives and evidence", async () => {
+describe("IMP-06@poc: the statement is read and analysed in the isolated parse worker (#607 item 3)", () => {
+  it("IMP-06@poc FR 8: the worker gives the encoding, delimiter, dates, numbers, sign and roles with alternatives and evidence", async () => {
     const parse = await isolatedStatementParser().parse(encodeSingleByte(statement, "windows-1251"));
     expect(parse.reading.encoding.chosen.encoding).toBe("windows-1251");
     expect(parse.reading.encoding.alternatives.length).toBeGreaterThan(0);
@@ -33,7 +33,7 @@ describe("IMP-06@PoC: the statement is read and analysed in the isolated parse w
     expect(analysis.columns[0]!.header).toBe("Дата");
   });
 
-  it("IMP-06@PoC FR 1: the recipe's file rules reach the worker", async () => {
+  it("IMP-06@poc FR 1: the recipe's file rules reach the worker", async () => {
     const parse = await isolatedStatementParser().parse(new TextEncoder().encode(statement), {
       encoding: "utf-8",
       skipRows: 1,
@@ -44,11 +44,11 @@ describe("IMP-06@PoC: the statement is read and analysed in the isolated parse w
     expect(parse.analysis.table.evidence.some((e) => e.code === "rows-before-header")).toBe(false);
   });
 
-  it("ARC-06@PoC FR 4: the parse worker has the limits of row 38 (2 GiB, 10 min)", () => {
+  it("ARC-06@poc FR 4: the parse worker has the limits of row 38 (2 GiB, 10 min)", () => {
     expect(PARSE_LIMITS).toEqual({ memoryMb: 2048, timeoutMs: 600_000, concurrent: 1 });
   });
 
-  it("ARC-06@PoC FR 4: a parse over the memory limit ends only its worker and is refused with PARSE_MEMORY", async () => {
+  it("ARC-06@poc FR 4: a parse over the memory limit ends only its worker and is refused with PARSE_MEMORY", async () => {
     const parser = isolatedStatementParser({ memoryMb: 64, workerUrl: fixture("hog-worker.ts") });
     const err = await parser.parse(new TextEncoder().encode(statement)).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(StatementParseError);
@@ -56,13 +56,13 @@ describe("IMP-06@PoC: the statement is read and analysed in the isolated parse w
     await expect(isolatedStatementParser().parse(new TextEncoder().encode(statement))).resolves.toBeDefined();
   }, 60_000);
 
-  it("ARC-06@PoC FR 4: a parse over the time limit is refused with PARSE_TIMEOUT", async () => {
+  it("ARC-06@poc FR 4: a parse over the time limit is refused with PARSE_TIMEOUT", async () => {
     const parser = isolatedStatementParser({ timeoutMs: 500, workerUrl: fixture("spin-worker.ts") });
     const err = await parser.parse(new TextEncoder().encode(statement)).catch((e: unknown) => e);
     expect((err as StatementParseError).code).toBe("PARSE_TIMEOUT");
   }, 30_000);
 
-  it("IMP-01@PoC FR 13: a file over 100 MiB is refused in the worker with FILE_TOO_LARGE", async () => {
+  it("IMP-01@poc FR 13: a file over 100 MiB is refused in the worker with FILE_TOO_LARGE", async () => {
     const err = await isolatedStatementParser()
       .parse(new Uint8Array(100 * 1024 * 1024 + 1))
       .catch((e: unknown) => e);

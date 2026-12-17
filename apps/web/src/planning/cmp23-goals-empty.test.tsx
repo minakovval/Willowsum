@@ -5,7 +5,7 @@ import { fakeApi, resetAuthState } from "../auth/testing.tsx";
 import { GoalsPage } from "./GoalsPage.tsx";
 
 /**
- * CMP-23@PoC AC1 (poc-wave-3.md №24): the empty state of «Цілі». The title was settled in step 0 (#948,
+ * CMP-23@poc AC1 (poc-wave-3.md №24): the empty state of «Цілі». The title was settled in step 0 (#948,
  * docs/decisions/log/2026-12-03-sp0-design-requirements.md): «Додайте першу ціль», the catalog text
  * `planning.goals.empty.title`. Today is 2026-11-02; the space has no goals.
  */
@@ -22,8 +22,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("CMP-23@PoC EmptyState on «Цілі»", () => {
-  it("CMP-23@PoC AC1: without goals «Цілі» shows the empty-state title «Додайте першу ціль» as an h2 under the page h1 (#948)", async () => {
+describe("CMP-23@poc EmptyState on «Цілі»", () => {
+  it("CMP-23@poc AC1: without goals «Цілі» shows the empty-state title «Додайте першу ціль» as an h2 under the page h1 (#948)", async () => {
     render(
       <AuthApiProvider value={noGoals()}>
         <GoalsPage today="2026-11-02" />

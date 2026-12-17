@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { cssDeclarations } from "../tokens/index.ts";
 
-/** CMP-78@PoC v2 ChoiceCard on the stylesheet (jsdom does not resolve `var(--ws-…)`): look, states, marks that are not colour. */
+/** CMP-78@ui-base ChoiceCard on the stylesheet (jsdom does not resolve `var(--ws-…)`): look, states, marks that are not colour. */
 const css = readFileSync(fileURLToPath(new URL("../styles/components.css", import.meta.url)), "utf8").replace(
   /\/\*[\s\S]*?\*\//g,
   "",
@@ -14,8 +14,8 @@ function rule(selector: string): Record<string, string> {
   return out;
 }
 
-describe("CMP-78@PoC v2 ChoiceCard styles", () => {
-  it("CMP-78@PoC v2 FR 3: the card is the goal template tile: space-3 padding, 1 px border-control (DS-06 AC2: 3 : 1), hover brand", () => {
+describe("CMP-78@ui-base ChoiceCard styles", () => {
+  it("CMP-78@ui-base FR 3: the card is the goal template tile: space-3 padding, 1 px border-control (DS-06 AC2: 3 : 1), hover brand", () => {
     expect(rule(".ws-choice-card")).toMatchObject({
       padding: "var(--ws-space-3)",
       border: "1px solid var(--ws-border-control)",
@@ -29,7 +29,7 @@ describe("CMP-78@PoC v2 ChoiceCard styles", () => {
     ).toMatchObject({ "border-color": "var(--ws-brand)" });
   });
 
-  it("CMP-78@PoC v2 FR 5: the chosen card has a 2 px brand frame (1 px border + inset ring) and a ✓, the chosen number an underline", () => {
+  it("CMP-78@ui-base FR 5: the chosen card has a 2 px brand frame (1 px border + inset ring) and a ✓, the chosen number an underline", () => {
     expect(rule('.ws-choice-card:not(.ws-choice-card-number)[aria-checked="true"]')).toMatchObject({
       "border-color": "var(--ws-brand)",
     });
@@ -39,7 +39,7 @@ describe("CMP-78@PoC v2 ChoiceCard styles", () => {
     expect(rule('.ws-choice-card-number[aria-checked="true"]')["text-decoration"]).toBe("underline");
   });
 
-  it("CMP-78@PoC v2 FR 3: the number is frameless, 44 px, with the surface-300 fill on hover and chosen, the 2 px focus ring inside", () => {
+  it("CMP-78@ui-base FR 3: the number is frameless, 44 px, with the surface-300 fill on hover and chosen, the 2 px focus ring inside", () => {
     expect(rule(".ws-choice-card-number")).toMatchObject({
       border: "0",
       background: "transparent",
@@ -58,7 +58,7 @@ describe("CMP-78@PoC v2 ChoiceCard styles", () => {
     });
   });
 
-  it("CMP-78@PoC v2 FR 1: the focus ring is 3 px with a 2 px offset, disabled uses disabled-bg and disabled-ink", () => {
+  it("CMP-78@ui-base FR 1: the focus ring is 3 px with a 2 px offset, disabled uses disabled-bg and disabled-ink", () => {
     expect(rule('.ws-choice-card:focus-visible, .ws-choice-card[data-state="focus"]')).toMatchObject({
       outline: "var(--ws-focus-ring-width) solid var(--ws-focus-ring-color)",
       "outline-offset": "var(--ws-focus-ring-offset)",

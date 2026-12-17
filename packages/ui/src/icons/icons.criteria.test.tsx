@@ -17,7 +17,7 @@ import {
 } from "./Icon.tsx";
 import { IconTile } from "./IconTile.tsx";
 
-/** CMP-33@PoC and DS-12@PoC: the icon set, by acceptance criterion. Icon-only buttons: `IconButton.test.tsx`. */
+/** CMP-33@poc and DS-12@poc: the icon set, by acceptance criterion. Icon-only buttons: `IconButton.test.tsx`. */
 
 const css = readFileSync(
   resolve(dirname(fileURLToPath(import.meta.url)), "../styles/components.css"),
@@ -53,9 +53,9 @@ function expectSetStyle(svg: SVGSVGElement, stroke: number) {
   }
 }
 
-describe("CMP-33@PoC / DS-12@PoC icon set", () => {
+describe("CMP-33@poc / DS-12@poc icon set", () => {
   it.each(ICON_NAMES)(
-    "CMP-33@PoC AC1, DS-12@PoC AC1: %s — 24 px grid, 1.25 px on screen at every size, round caps and joins, outline, currentColor",
+    "CMP-33@poc AC1, DS-12@poc AC1: %s — 24 px grid, 1.25 px on screen at every size, round caps and joins, outline, currentColor",
     (name) => {
       for (const size of iconSizes) {
         expectSetStyle(svgOf(render(<Icon name={name} size={size} />).container), 1.25);
@@ -63,7 +63,7 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
     },
   );
 
-  it("DS-12@PoC AC1: «+» and «✓» inside buttons draw 1.5 px; elsewhere, and other icons in buttons, 1.25 px", () => {
+  it("DS-12@poc AC1: «+» and «✓» inside buttons draw 1.5 px; elsewhere, and other icons in buttons, 1.25 px", () => {
     for (const name of ["plus", "check"] as const) {
       for (const size of iconSizes) {
         expectSetStyle(svgOf(render(<Icon name={name} size={size} inButton />).container), 1.5);
@@ -73,7 +73,7 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
     expectSetStyle(svgOf(render(<Icon name="filter" size={20} inButton />).container), 1.25);
   });
 
-  it("DS-12@PoC FR 2: dots («ще», «список», «інфо») are solid dots 2.5 px across on screen at every size", () => {
+  it("DS-12@poc FR 2: dots («ще», «список», «інфо») are solid dots 2.5 px across on screen at every size", () => {
     for (const size of iconSizes) {
       const scale = size / 24;
       for (const name of ["more"] as const) {
@@ -98,7 +98,7 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
     }
   });
 
-  it("CMP-33@PoC AC2: an icon in a button with text is 20 px and takes the colour of the button text", () => {
+  it("CMP-33@poc AC2: an icon in a button with text is 20 px and takes the colour of the button text", () => {
     render(
       <button type="button" className="ws-button ws-button-primary">
         <Icon name="plus" size={20} inButton />
@@ -115,7 +115,7 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
     expect(button.querySelector(".ws-icon")!.className).toBe("ws-icon");
   });
 
-  it("CMP-33@PoC AC4, DS-12@PoC AC4: mortgage = the loan glyph at 75 % top left + a house in the bottom-right 8 px box; loan and card differ", () => {
+  it("CMP-33@poc AC4, DS-12@poc AC4: mortgage = the loan glyph at 75 % top left + a house in the bottom-right 8 px box; loan and card differ", () => {
     const mortgage = svgOf(render(<Icon name={PRODUCT_ICONS.mortgage} />).container);
     const parent = mortgage.querySelector('g[transform="translate(0.5 0.5) scale(0.75)"]');
     expect(parent, "the parent glyph, scaled to 75 % at the top left").not.toBeNull();
@@ -135,7 +135,7 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
     expect(card).not.toBe(loan);
   });
 
-  it("DS-12@PoC FR 3: sizes 16, 20, 24 (default), 32 and 40 px; tones ink, ink-muted, brand and on-brand", () => {
+  it("DS-12@poc FR 3: sizes 16, 20, 24 (default), 32 and 40 px; tones ink, ink-muted, brand and on-brand", () => {
     expect(svgOf(render(<Icon name="home" />).container).getAttribute("width")).toBe("24");
     for (const size of [16, 20, 24, 32, 40] as const) {
       const svg = svgOf(render(<Icon name="home" size={size} />).container);
@@ -154,7 +154,7 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
     }
   });
 
-  it("DS-12@PoC FR 8: the current navigation item keeps its icon; it is marked by a darker colour on a tinted background", () => {
+  it("DS-12@poc FR 8: the current navigation item keeps its icon; it is marked by a darker colour on a tinted background", () => {
     const html = (current: boolean) =>
       render(
         <a className="ws-nav-item" href="#/b" aria-current={current ? "page" : undefined}>
@@ -168,7 +168,7 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
     expect(current).toMatch(/color:\s*var\(--ws-brand\)/);
   });
 
-  it("CMP-33@PoC AC5, DS-12@PoC AC3: a decorative icon next to «Бюджет» in the navigation is not read; only «Бюджет» is", () => {
+  it("CMP-33@poc AC5, DS-12@poc AC3: a decorative icon next to «Бюджет» in the navigation is not read; only «Бюджет» is", () => {
     render(
       <I18nProvider>
         <AppShell
@@ -197,13 +197,13 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
     expect(icon.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("CMP-33@PoC «Доступність»: an icon that carries meaning alone is one image with a name", () => {
+  it("CMP-33@poc «Доступність»: an icon that carries meaning alone is one image with a name", () => {
     expect(screen.queryByRole("img")).toBeNull();
     render(<Icon name="search" label="Пошук" />);
     expect(screen.getByRole("img", { name: "Пошук" })).toBeTruthy();
   });
 
-  it("DS-12@PoC AC5, FR 14: a tile with a 24 px icon and a long label in a narrow cell — the icon stays 24 px, the label wraps under it", () => {
+  it("DS-12@poc AC5, FR 14: a tile with a 24 px icon and a long label in a narrow cell — the icon stays 24 px, the label wraps under it", () => {
     render(
       <div style={{ inlineSize: "64px" }}>
         <IconTile icon="recurring" label="Регулярні платежі і передплати родини" />
@@ -226,7 +226,7 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
     expect(rule(".ws-icon-tile-label")).not.toMatch(/position:\s*absolute|white-space:\s*nowrap/);
   });
 
-  it("DS-12@PoC EC1: a product without an icon of its own shows the generic «інше»; known products keep theirs", () => {
+  it("DS-12@poc EC1: a product without an icon of its own shows the generic «інше»; known products keep theirs", () => {
     expect(productIcon("brokerage")).toBe("other");
     expect(productIcon("")).toBe("other");
     expect(productIcon("toString")).toBe("other");
@@ -238,7 +238,7 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
     }
   });
 
-  it("DS-12@PoC FR 1: one icon, one meaning — no two names draw the same glyph", () => {
+  it("DS-12@poc FR 1: one icon, one meaning — no two names draw the same glyph", () => {
     const drawn = new Map<string, string>();
     for (const name of ICON_NAMES) {
       const html = render(<IconSvg name={name} px={24} />).container.innerHTML.replace(/ws-m-[\w-]+/g, "m");
@@ -247,7 +247,7 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
     }
   });
 
-  it("DS-12@PoC FR 4, FR 10: the PoC set — 22 sections, money = card and mortgage, no asset-type, insurance or investment icons", () => {
+  it("DS-12@poc FR 4, FR 10: the PoC set — 22 sections, money = card and mortgage, no asset-type, insurance or investment icons", () => {
     expect(POC_ICON_GROUPS.sections).toHaveLength(22);
     expect(POC_ICON_GROUPS.money).toEqual(["card", "mortgage"]);
     const poc = new Set<string>(Object.values(POC_ICON_GROUPS).flat());
@@ -260,7 +260,7 @@ describe("CMP-33@PoC / DS-12@PoC icon set", () => {
     expect(poc.has("columns")).toBe(true);
   });
 
-  it("DS-12@PoC FR 1, FR 4: the goal glyphs plane, bag, laptop and shield are Lucide's plane, shopping-bag, laptop and shield, in the PoC set", () => {
+  it("DS-12@poc FR 1, FR 4: the goal glyphs plane, bag, laptop and shield are Lucide's plane, shopping-bag, laptop and shield, in the PoC set", () => {
     const poc = new Set<string>(Object.values(POC_ICON_GROUPS).flat());
     const lucide = { plane: Plane, bag: ShoppingBag, laptop: Laptop, shield: Shield } as const;
     for (const [name, node] of Object.entries(lucide)) {

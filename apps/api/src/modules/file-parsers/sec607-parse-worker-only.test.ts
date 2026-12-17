@@ -26,8 +26,8 @@ function sources(dir: string): string[] {
   );
 }
 
-describe("IMP-06@PoC FR 3: the matcher and the reader run only in the parse worker (#607 item 3)", () => {
-  it("IMP-06@PoC FR 3: the public interface exports neither the reader, the matcher nor the in-process parse", () => {
+describe("IMP-06@poc FR 3: the matcher and the reader run only in the parse worker (#607 item 3)", () => {
+  it("IMP-06@poc FR 3: the public interface exports neither the reader, the matcher nor the in-process parse", () => {
     for (const name of ["readDelimitedFile", "compilePattern", "parseStatement", "analyzeTable"])
       expect(Object.keys(publicInterface), name).not.toContain(name);
     expect(typeof publicInterface.checkPattern("a(b)").ok).toBe("boolean");
@@ -35,7 +35,7 @@ describe("IMP-06@PoC FR 3: the matcher and the reader run only in the parse work
     expect(publicInterface.checkPattern("(a)\\1")).toEqual({ ok: false, issue: "backreference" });
   });
 
-  it("IMP-06@PoC FR 3: outside file-parsers' domain and application only its worker calls the parse", () => {
+  it("IMP-06@poc FR 3: outside file-parsers' domain and application only its worker calls the parse", () => {
     const callers = sources(SRC)
       .map((file) => relative(SRC, file).split("\\").join("/"))
       .filter((file) => !file.startsWith(`${MODULE}domain/`) && !file.startsWith(`${MODULE}application/`))

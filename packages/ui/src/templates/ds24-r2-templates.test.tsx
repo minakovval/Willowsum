@@ -38,8 +38,8 @@ const rows = [
   { id: "2", label: LONG, cells: { who: LONG, sum: "−1,00 ₴" } },
 ];
 
-describe("DS-24@PoC v2 FR 1: table template", () => {
-  it("DS-24@PoC v2 FR 1: the heading row, the rows and a last column of row actions with the hidden heading «Дії» and the «…» «Ще дії» at the end of the row", () => {
+describe("DS-24@ui-base FR 1: table template", () => {
+  it("DS-24@ui-base FR 1: the heading row, the rows and a last column of row actions with the hidden heading «Дії» and the «…» «Ще дії» at the end of the row", () => {
     render(<TableTemplate caption="Транзакції" columns={columns} rows={rows} onSort={vi.fn()} />);
     const table = screen.getByRole("table", { name: "Транзакції" });
     const heads = within(table).getAllByRole("columnheader");
@@ -54,7 +54,7 @@ describe("DS-24@PoC v2 FR 1: table template", () => {
     ).toBeNull();
   });
 
-  it("DS-24@PoC v2 FR 1: the «…» of a row opens its menu with the keyboard, Escape closes it and returns the focus; a table without row actions has no actions column", () => {
+  it("DS-24@ui-base FR 1: the «…» of a row opens its menu with the keyboard, Escape closes it and returns the focus; a table without row actions has no actions column", () => {
     const { rerender } = render(<TableTemplate caption="Транзакції" columns={columns} rows={rows} />);
     const opener = screen.getByRole("button", { name: "Ще дії" });
     opener.focus();
@@ -78,7 +78,7 @@ describe("DS-24@PoC v2 FR 1: table template", () => {
     expect(screen.getAllByRole("columnheader")).toHaveLength(2);
   });
 
-  it("DS-24@PoC v2 FR 1: loading, empty and error states of the template are those of the table, with a retry and a support code", () => {
+  it("DS-24@ui-base FR 1: loading, empty and error states of the template are those of the table, with a retry and a support code", () => {
     const retry = vi.fn();
     const { rerender } = render(
       <TableTemplate caption="Транзакції" columns={columns} rows={[]} state="loading" />,
@@ -100,7 +100,7 @@ describe("DS-24@PoC v2 FR 1: table template", () => {
     expect(screen.getByText(/ERR-1/)).toBeTruthy();
   });
 
-  it("DS-24@PoC v2 FR 1: a long name is one line cut with «…» and a tooltip; the actions column keeps its width (long text)", () => {
+  it("DS-24@ui-base FR 1: a long name is one line cut with «…» and a tooltip; the actions column keeps its width (long text)", () => {
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(200);
     render(<TableTemplate caption="Транзакції" columns={columns} rows={rows} />);
@@ -119,8 +119,8 @@ const Hide = ({ children }: { children: React.ReactNode }) => (
   <HideAmountsProvider>{children}</HideAmountsProvider>
 );
 
-describe("DS-24@PoC v2 FR 1: list row template", () => {
-  it("DS-24@PoC v2 FR 1: the row opens its record, the actions «Ще дії» stand after it, outside the opening link", () => {
+describe("DS-24@ui-base FR 1: list row template", () => {
+  it("DS-24@ui-base FR 1: the row opens its record, the actions «Ще дії» stand after it, outside the opening link", () => {
     const { container } = render(
       <Hide>
         <ListRowTemplate
@@ -140,7 +140,7 @@ describe("DS-24@PoC v2 FR 1: list row template", () => {
     expect(root.lastElementChild!.contains(more)).toBe(true);
   });
 
-  it("DS-24@PoC v2 FR 1: without actions there is no button; selected, archived and loading rows keep the row's states", () => {
+  it("DS-24@ui-base FR 1: without actions there is no button; selected, archived and loading rows keep the row's states", () => {
     const { rerender, container } = render(
       <Hide>
         <ListRowTemplate title="Сільпо" onOpen={vi.fn()} selected onSelectedChange={vi.fn()} />
@@ -163,7 +163,7 @@ describe("DS-24@PoC v2 FR 1: list row template", () => {
     expect(container.querySelector(".ws-skeleton-row")).not.toBeNull();
   });
 
-  it("DS-24@PoC v2 FR 1: the row is focusable, Tab reaches the opening area and then «…», and the opening area keeps a 44 px target (focus, keyboard)", () => {
+  it("DS-24@ui-base FR 1: the row is focusable, Tab reaches the opening area and then «…», and the opening area keeps a 44 px target (focus, keyboard)", () => {
     const open = vi.fn();
     render(
       <Hide>
@@ -200,8 +200,8 @@ function Bar({ chipCount = 2, children }: { chipCount?: number; children?: React
   );
 }
 
-describe("DS-24@PoC v2 FR 1: panel above a list", () => {
-  it("DS-24@PoC v2 FR 1, CMP-32@PoC AC4: the search is first, «Фільтри · 2» second, the summary at the end; the chips are a row of their own under the panel", () => {
+describe("DS-24@ui-base FR 1: panel above a list", () => {
+  it("DS-24@ui-base FR 1, CMP-32@poc AC4: the search is first, «Фільтри · 2» second, the summary at the end; the chips are a row of their own under the panel", () => {
     const { container } = render(
       <ListPanelTemplate
         label="Керування списком"
@@ -224,7 +224,7 @@ describe("DS-24@PoC v2 FR 1: panel above a list", () => {
     expect(within(toolbar).queryByRole("list")).toBeNull();
   });
 
-  it("DS-24@PoC v2 FR 1, CMP-32@PoC AC4, CMP-64@PoC AC4: «Скинути все» is the last in the chip row (three filters); without filters there is no chip row", () => {
+  it("DS-24@ui-base FR 1, CMP-32@poc AC4, CMP-64@poc AC4: «Скинути все» is the last in the chip row (three filters); without filters there is no chip row", () => {
     const { container, rerender } = render(
       <ListPanelTemplate label="Керування списком" filters={<Bar chipCount={3} />} />,
     );
@@ -236,7 +236,7 @@ describe("DS-24@PoC v2 FR 1: panel above a list", () => {
     expect(screen.getByRole("button", { name: "Фільтри" })).toBeTruthy();
   });
 
-  it("DS-24@PoC v2 FR 1: the toolbar keeps its arrows (CMP-60) and the chips' «×» take the focus after the toolbar; a count change is announced", () => {
+  it("DS-24@ui-base FR 1: the toolbar keeps its arrows (CMP-60) and the chips' «×» take the focus after the toolbar; a count change is announced", () => {
     render(
       <ListPanelTemplate
         label="Керування списком"
@@ -255,8 +255,8 @@ describe("DS-24@PoC v2 FR 1: panel above a list", () => {
   });
 });
 
-describe("CMP-32@PoC panel: the period, the place and the groups", () => {
-  it("CMP-32@PoC AC5, CMP-32@PoC v2 AC6: «Період» holds two «Дата» fields «Від» and «До» in a 180 px grid, with no browser date input", () => {
+describe("CMP-32@poc panel: the period, the place and the groups", () => {
+  it("CMP-32@poc AC5, CMP-32@accounts AC6: «Період» holds two «Дата» fields «Від» and «До» in a 180 px grid, with no browser date input", () => {
     render(
       <Bar>
         <FilterRow label="Період" summary="Будь-який" popup="dialog">
@@ -275,7 +275,7 @@ describe("CMP-32@PoC panel: the period, the place and the groups", () => {
     );
   });
 
-  it("CMP-32@PoC AC6, CMP-32@PoC v2 AC7: with no room at the right the panel is aligned to the button's end and stays in the window", () => {
+  it("CMP-32@poc AC6, CMP-32@accounts AC7: with no room at the right the panel is aligned to the button's end and stays in the window", () => {
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
       if (this.classList.contains("ws-filter-button"))
         return {
@@ -300,7 +300,7 @@ describe("CMP-32@PoC panel: the period, the place and the groups", () => {
     expect(block(".ws-filter-panel")).toContain("max-inline-size: calc(100vw - var(--ws-space-5))");
   });
 
-  it("CMP-32@PoC AC4: with room the panel keeps the button's start; a short list is check boxes right in the panel, a long one unfolds under its row", () => {
+  it("CMP-32@poc AC4: with room the panel keeps the button's start; a short list is check boxes right in the panel, a long one unfolds under its row", () => {
     render(
       <Bar>
         <FilterGroup label="Тип">
@@ -346,7 +346,7 @@ const LAYOUT: PageLayoutDescription = {
   ],
 };
 
-describe("DS-24@PoC v2 FR 6: the skeleton from the layout description", () => {
+describe("DS-24@ui-base FR 6: the skeleton from the layout description", () => {
   const geometry = (root: HTMLElement) =>
     Array.from(root.querySelectorAll<HTMLElement>(".ws-layout-area")).map((a) => ({
       id: a.dataset.area,
@@ -356,7 +356,7 @@ describe("DS-24@PoC v2 FR 6: the skeleton from the layout description", () => {
       count: a.style.getPropertyValue("--ws-layout-count"),
     }));
 
-  it("DS-24@PoC v2 FR 6, CMP-22@PoC AC5: the page and its skeleton have the same areas in the same places, widths and counts", () => {
+  it("DS-24@ui-base FR 6, CMP-22@poc AC5: the page and its skeleton have the same areas in the same places, widths and counts", () => {
     const page = render(
       <PageLayoutGrid layout={LAYOUT} slots={{ calendar: "К", cardA: "A", cardB: "B", table: "Т" }} />,
     );
@@ -372,7 +372,7 @@ describe("DS-24@PoC v2 FR 6: the skeleton from the layout description", () => {
     ).toBe("12");
   });
 
-  it("DS-24@PoC v2 FR 6, CMP-22@PoC AC5: each area holds the form of its content — calendar cells, bars, list rows, a heading row and table rows — not one common bar", () => {
+  it("DS-24@ui-base FR 6, CMP-22@poc AC5: each area holds the form of its content — calendar cells, bars, list rows, a heading row and table rows — not one common bar", () => {
     const { container } = render(<PageLayoutSkeleton layout={LAYOUT} />);
     const area = (id: string) => container.querySelector<HTMLElement>(`[data-area="${id}"]`)!;
     expect(area("calendar").querySelectorAll(".ws-skeleton")).toHaveLength(28);
@@ -383,7 +383,7 @@ describe("DS-24@PoC v2 FR 6: the skeleton from the layout description", () => {
     expect(area("table").querySelector(".ws-skeleton-table__row")!.children).toHaveLength(4);
   });
 
-  it("DS-24@PoC v2 FR 6, CMP-22@PoC AC5: the heights come from the same rows as the content: the area's least height is from the count, and a table row is 52 px under a 40 px heading", () => {
+  it("DS-24@ui-base FR 6, CMP-22@poc AC5: the heights come from the same rows as the content: the area's least height is from the count, and a table row is 52 px under a 40 px heading", () => {
     expect(block('.ws-layout-area[data-shape="table"]')).toContain(
       "calc(var(--ws-layout-count) * var(--ws-space-1) * 13 + var(--ws-space-6) + var(--ws-space-2))",
     );
@@ -394,7 +394,7 @@ describe("DS-24@PoC v2 FR 6: the skeleton from the layout description", () => {
     expect(block(".ws-skeleton-calendar > .ws-skeleton")).toContain("block-size: var(--ws-space-7)");
   });
 
-  it("DS-24@PoC v2 FR 6, CMP-22@PoC AC4: one busy region and one «Завантаження» for the page; the shapes are hidden from screen readers and take no focus (states, accessibility)", () => {
+  it("DS-24@ui-base FR 6, CMP-22@poc AC4: one busy region and one «Завантаження» for the page; the shapes are hidden from screen readers and take no focus (states, accessibility)", () => {
     const { container } = render(<PageLayoutSkeleton layout={LAYOUT} />);
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
@@ -405,7 +405,7 @@ describe("DS-24@PoC v2 FR 6: the skeleton from the layout description", () => {
       expect(shapes.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("DS-24@PoC v2 FR 6, CMP-22@PoC AC2: «Ще завантажується…» comes after 3 s, out of flow; with reduced motion the shapes are static", () => {
+  it("DS-24@ui-base FR 6, CMP-22@poc AC2: «Ще завантажується…» comes after 3 s, out of flow; with reduced motion the shapes are static", () => {
     vi.useFakeTimers();
     const { container } = render(<PageLayoutSkeleton layout={LAYOUT} />);
     expect(screen.queryByText("Ще завантажується…")).toBeNull();
@@ -418,7 +418,7 @@ describe("DS-24@PoC v2 FR 6: the skeleton from the layout description", () => {
     expect(css).toMatch(/prefers-reduced-motion: reduce\)[\s\S]*?\.ws-skeleton/);
   });
 
-  it("DS-24@PoC v2 FR 6: the description is data; a one-row or zero count still gives one row", () => {
+  it("DS-24@ui-base FR 6: the description is data; a one-row or zero count still gives one row", () => {
     const { container } = render(
       <PageLayoutSkeleton
         layout={{ columns: 4, areas: [{ id: "x", column: "1 / span 4", shape: { kind: "list", rows: 0 } }] }}

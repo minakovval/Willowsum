@@ -16,7 +16,7 @@ import { createFxReporting } from "../src/modules/fx-rates/index.ts";
 import { createAccountsErasure, createAccountsServices } from "../src/modules/accounts/index.ts";
 
 /**
- * ARC-04@PoC FR 2, FR 3 (issue #210 «Атомарна передача між модулями», #238 item 1): «Новий рахунок» and «Основне»
+ * ARC-04@poc FR 2, FR 3 (issue #210 «Атомарна передача між модулями», #238 item 1): «Новий рахунок» and «Основне»
  * write the accounts row and its hand-off job in one accounts transaction; the ledger accounts and entries, the
  * liability and the audit entries follow only after it commits, each idempotent, right away and — if that fails —
  * from the worker. A failure injected at each step leaves no ledger entry, liability or audit entry without its
@@ -237,14 +237,14 @@ afterAll(async () => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe("ARC-04@PoC FR 2: «Новий рахунок» hands its ledger entries, liability and audit entry over atomically", () => {
+describe("ARC-04@poc FR 2: «Новий рахунок» hands its ledger entries, liability and audit entry over atomically", () => {
   it.each([
     ["the account", /^\s*INSERT INTO accounts\b/],
     ["a subaccount", /^\s*INSERT INTO subaccounts\b/],
     ["the Owner", /^\s*INSERT INTO account_owners\b/],
     ["the hand-off job", /^\s*INSERT INTO jobs\b/],
   ])(
-    "ARC-04@PoC FR 2: a failure at %s rolls the create back and leaves nothing in ledger, liabilities or audit",
+    "ARC-04@poc FR 2: a failure at %s rolls the create back and leaves nothing in ledger, liabilities or audit",
     async (_step, sql) => {
       const space = await newSpace();
       failAccountsStatement(sql);
@@ -263,7 +263,7 @@ describe("ARC-04@PoC FR 2: «Новий рахунок» hands its ledger entrie
   );
 
   it.each(portSteps)(
-    "ARC-04@PoC FR 2: a failure at %s after the commit leaves the account whole once the worker hands it over",
+    "ARC-04@poc FR 2: a failure at %s after the commit leaves the account whole once the worker hands it over",
     async (_step, inject) => {
       const space = await newSpace();
       inject();
@@ -293,7 +293,7 @@ describe("ARC-04@PoC FR 2: «Новий рахунок» hands its ledger entrie
     },
   );
 
-  it("ARC-04@PoC FR 3: the hand-off done right away and again by the worker writes everything once", async () => {
+  it("ARC-04@poc FR 3: the hand-off done right away and again by the worker writes everything once", async () => {
     const space = await newSpace();
     const res = await call(space, "POST", "/v1/accounts", loan);
     expect(res.statusCode).toBe(201);
@@ -312,7 +312,7 @@ describe("ARC-04@PoC FR 2: «Новий рахунок» hands its ledger entrie
     expect(await written(space.householdId)).toEqual(before);
   });
 
-  it("ARC-04@PoC FR 3: a create retried with its Idempotency-Key after a failure publishes «Початковий залишок» once", async () => {
+  it("ARC-04@poc FR 3: a create retried with its Idempotency-Key after a failure publishes «Початковий залишок» once", async () => {
     const space = await newSpace();
     const key = randomUUID();
     // The last write of the accounts transaction fails: the ledger has not been touched yet.
@@ -341,7 +341,7 @@ describe("ARC-04@PoC FR 2: «Новий рахунок» hands its ledger entrie
     expect(await orphans(space.householdId)).toEqual(NO_ORPHANS);
   });
 
-  it("ARC-04@PoC FR 2 (#210 item 3): the accounts transaction never waits on the ledger, liabilities or audit pools", async () => {
+  it("ARC-04@poc FR 2 (#210 item 3): the accounts transaction never waits on the ledger, liabilities or audit pools", async () => {
     const space = await newSpace();
     const accountsDb = db.databases.for("accounts");
     const original = accountsDb.inHousehold.bind(accountsDb);
@@ -378,7 +378,7 @@ describe("ARC-04@PoC FR 2: «Новий рахунок» hands its ledger entrie
   });
 });
 
-describe("ARC-04@PoC FR 2 (#238 item 1): «Кредит» ↔ «Кредитна картка» hands the liability's kind over atomically", () => {
+describe("ARC-04@poc FR 2 (#238 item 1): «Кредит» ↔ «Кредитна картка» hands the liability's kind over atomically", () => {
   const kindOf = async (householdId: string, accountId: string) =>
     (await liabilities.forAccount(householdId, accountId))?.kind;
   const liabilityUpdates = (householdId: string) =>
@@ -387,7 +387,7 @@ describe("ARC-04@PoC FR 2 (#238 item 1): «Кредит» ↔ «Кредитна
       householdId,
     );
 
-  it("ARC-04@PoC FR 2: a failure in the accounts transaction leaves the liability's kind as it was", async () => {
+  it("ARC-04@poc FR 2: a failure in the accounts transaction leaves the liability's kind as it was", async () => {
     const space = await newSpace();
     const created = (await call(space, "POST", "/v1/accounts", card)).json();
     await runWorker(space.householdId);
@@ -399,7 +399,7 @@ describe("ARC-04@PoC FR 2 (#238 item 1): «Кредит» ↔ «Кредитна
     expect(await pendingJobs(space.householdId)).toBe(0);
   });
 
-  it("ARC-04@PoC FR 2: a failure of the liability's change after the commit is finished by the worker", async () => {
+  it("ARC-04@poc FR 2: a failure of the liability's change after the commit is finished by the worker", async () => {
     const space = await newSpace();
     const created = (await call(space, "POST", "/v1/accounts", card)).json();
     await runWorker(space.householdId);
@@ -414,7 +414,7 @@ describe("ARC-04@PoC FR 2 (#238 item 1): «Кредит» ↔ «Кредитна
     expect(await pendingJobs(space.householdId)).toBe(0);
   });
 
-  it("ARC-04@PoC FR 3: a late hand-off of an earlier change never undoes a later one", async () => {
+  it("ARC-04@poc FR 3: a late hand-off of an earlier change never undoes a later one", async () => {
     const space = await newSpace();
     const created = (await call(space, "POST", "/v1/accounts", card)).json();
     await runWorker(space.householdId);
@@ -432,8 +432,8 @@ describe("ARC-04@PoC FR 2 (#238 item 1): «Кредит» ↔ «Кредитна
   });
 });
 
-describe("ARC-04@PoC FR 3: the other modules' steps of the hand-off can run again", () => {
-  it("ARC-04@PoC FR 3: audit.record with the same key appends one entry and returns it; the platform log takes no key", async () => {
+describe("ARC-04@poc FR 3: the other modules' steps of the hand-off can run again", () => {
+  it("ARC-04@poc FR 3: audit.record with the same key appends one entry and returns it; the platform log takes no key", async () => {
     const space = await newSpace();
     const entityId = randomUUID();
     const entry = {
@@ -463,7 +463,7 @@ describe("ARC-04@PoC FR 3: the other modules' steps of the hand-off can run agai
     ).rejects.toThrow();
   });
 
-  it("ARC-04@PoC FR 3: ledger.openAccount with the owner's id opens it once; another id for the same owner is ACCOUNT_CONFLICT", async () => {
+  it("ARC-04@poc FR 3: ledger.openAccount with the owner's id opens it once; another id for the same owner is ACCOUNT_CONFLICT", async () => {
     const space = await newSpace();
     const owner = { module: "accounts", id: randomUUID() };
     const id = randomUUID();
@@ -480,7 +480,7 @@ describe("ARC-04@PoC FR 3: the other modules' steps of the hand-off can run agai
     ).rejects.toMatchObject({ code: "ACCOUNT_CONFLICT" });
   });
 
-  it("ARC-04@PoC FR 2: the space's erasure takes the accounts queue's rows with its accounts", async () => {
+  it("ARC-04@poc FR 2: the space's erasure takes the accounts queue's rows with its accounts", async () => {
     const space = await newSpace();
     expect((await call(space, "POST", "/v1/accounts", loan)).statusCode).toBe(201);
     const erased = await createAccountsErasure(db.databases.for("accounts")).eraseHousehold(

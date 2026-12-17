@@ -9,7 +9,7 @@ import { resetNavigationSession } from "../../routing/session.ts";
 import { resetReviewCount } from "../../transactions/reviewCount.ts";
 
 /**
- * BUD-21@PoC g) (wave 2, row 239): S-197 «Завантажити файл історії», S-298 and S-299 «Перевірка розпізнавання» (canvas
+ * BUD-21@poc g) (wave 2, row 239): S-197 «Завантажити файл історії», S-298 and S-299 «Перевірка розпізнавання» (canvas
  * PocMoneyRulesHistory, PocMoneyHistoryUpload, PocMoneyHistoryReview, PocMoneyHistoryReviewError; texts in their «Тексти»
  * boards) on the merged server routes of `import-sessions` (rows 233–234) and `categorization` (row 235). The fake API
  * answers as the server does; reading, matching and deriving are the server's own tests. Synthetic data only.
@@ -276,7 +276,7 @@ function choose(button: string, name: string) {
   fireEvent.keyDown(search, { key: "Enter" });
 }
 
-describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»", () => {
+describe("BUD-21@poc g) S-299 «Перевірка розпізнавання»", () => {
   it("S-299 (the «Then» half of the history-upload scenario): without any answer the step shows the roles of all five columns, the examples, the file's categories and «прочитано 600»; nothing is written", async () => {
     const a = fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view()) });
     open(a);
@@ -299,7 +299,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     expect(screen.getByRole("navigation", { name: "Хлібні крихти" }).textContent).toContain("Файл історії");
   });
 
-  it("BUD-21@PoC AC6: «Авто · Пальне» matches the category «Пальне», the three others will be created; no write before the confirmation", async () => {
+  it("BUD-21@poc AC6: «Авто · Пальне» matches the category «Пальне», the three others will be created; no write before the confirmation", async () => {
     const a = fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view()) });
     open(a);
     await ready();
@@ -319,7 +319,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     expect(a.writes()).toEqual([]);
   });
 
-  it("BUD-21@PoC AC8: another existing category for «Їжа · Ринок» goes in the one confirming request, nothing is created before it", async () => {
+  it("BUD-21@poc AC8: another existing category for «Їжа · Ринок» goes in the one confirming request, nothing is created before it", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(view()),
       [`POST /v1/import/history-files/${BATCH}/confirm`]: reply({
@@ -356,7 +356,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     expect(a.writes()).toHaveLength(1);
   });
 
-  it("BUD-21@PoC AC9: «день-місяць-рік» chosen for the question about the date format reads the file again", async () => {
+  it("BUD-21@poc AC9: «день-місяць-рік» chosen for the question about the date format reads the file again", async () => {
     const asked = recognition({
       dates: decision(
         { order: "mdy", format: "MM/DD/YYYY" },
@@ -386,7 +386,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     await waitFor(() => expect(screen.queryByText("Потрібна ваша відповідь")).toBeNull());
   });
 
-  it("BUD-21@PoC FR 6: a column role is corrected in one click and the file is read again with it", async () => {
+  it("BUD-21@poc FR 6: a column role is corrected in one click and the file is read again with it", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(view()),
       [`POST /v1/import/history-files/${BATCH}/reading`]: reply(view()),
@@ -400,7 +400,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     });
   });
 
-  it("BUD-21@PoC FR 5, FR 6: transfer values, accounts (matched by name or not) and the summary; the choices go in the confirmation", async () => {
+  it("BUD-21@poc FR 5, FR 6: transfer values, accounts (matched by name or not) and the summary; the choices go in the confirmation", async () => {
     const rec = recognition({
       transfers: {
         values: [
@@ -478,7 +478,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     });
   });
 
-  it("BUD-21@PoC FR 6: questions with explicit answers — the hidden category is shown again, the opposite sign opens the mapping", async () => {
+  it("BUD-21@poc FR 6: questions with explicit answers — the hidden category is shown again, the opposite sign opens the mapping", async () => {
     const rec = recognition({
       mapping: {
         ...MAPPING,
@@ -532,7 +532,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     });
   });
 
-  it("BUD-21@PoC AC3: without a description or counterparty column the derivation is unavailable and the step says what is missing", async () => {
+  it("BUD-21@poc AC3: without a description or counterparty column the derivation is unavailable and the step says what is missing", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(
         view(recognition({ missing: ["description"] }), { canConfirm: false }),
@@ -548,7 +548,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     expect(a.writes()).toEqual([]);
   });
 
-  it("BUD-21@PoC AC4: without a category and a transfer mark the step explains the file has no categorisation; «Позначити колонку» moves focus to the roles", async () => {
+  it("BUD-21@poc AC4: without a category and a transfer mark the step explains the file has no categorisation; «Позначити колонку» moves focus to the roles", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(
         view(recognition({ missing: ["categories"], mapping: null }), { canConfirm: false }),
@@ -566,7 +566,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Дата Дата" }));
   });
 
-  it("BUD-21@PoC AC9 under StrictMode: the answer to the date question reads the file again and the page shows the result", async () => {
+  it("BUD-21@poc AC9 under StrictMode: the answer to the date question reads the file again and the page shows the result", async () => {
     const asked = recognition({
       dates: decision(
         { order: "mdy", format: "MM/DD/YYYY" },
@@ -592,7 +592,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
     await waitFor(() => expect(screen.queryByText("Потрібна ваша відповідь")).toBeNull());
   });
 
-  it("BUD-21@PoC FR 24: «Видалити файл» asks first, then deletes the file and returns to «Правила категорій»", async () => {
+  it("BUD-21@poc FR 24: «Видалити файл» asks first, then deletes the file and returns to «Правила категорій»", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(view()),
       [`DELETE /v1/import/history-files/${BATCH}`]: reply({ deleted: true }),
@@ -608,7 +608,7 @@ describe("BUD-21@PoC g) S-299 «Перевірка розпізнавання»"
   });
 });
 
-describe("BUD-21@PoC g) S-299 «Категорії файлу»: similar categories and transfer labels (owner decisions 2026-11-30)", () => {
+describe("BUD-21@poc g) S-299 «Категорії файлу»: similar categories and transfer labels (owner decisions 2026-11-30)", () => {
   const similar = recognition({
     mapping: {
       ...MAPPING,
@@ -632,7 +632,7 @@ describe("BUD-21@PoC g) S-299 «Категорії файлу»: similar categor
     },
   });
 
-  it("BUD-21@PoC AC51: a similar match is shown as «Схоже на …» with the other candidates; another candidate is one click and goes in the confirming request", async () => {
+  it("BUD-21@poc AC51: a similar match is shown as «Схоже на …» with the other candidates; another candidate is one click and goes in the confirming request", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(view(similar)),
       [`POST /v1/import/history-files/${BATCH}/confirm`]: reply({
@@ -661,7 +661,7 @@ describe("BUD-21@PoC g) S-299 «Категорії файлу»: similar categor
     });
   });
 
-  it("BUD-21@PoC AC52: a label marked as a transfer shows that it becomes a tag on transfers; the label «Переказ» does not", async () => {
+  it("BUD-21@poc AC52: a label marked as a transfer shows that it becomes a tag on transfers; the label «Переказ» does not", async () => {
     open(fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view(similar)) }));
     await ready();
     const rows = within(section("Категорії файлу")).getAllByRole("row");
@@ -673,8 +673,8 @@ describe("BUD-21@PoC g) S-299 «Категорії файлу»: similar categor
   });
 });
 
-describe("BUD-21@PoC g) S-299 states", () => {
-  it("BUD-21@PoC states: loading shows a skeleton; an error offers «Спробувати ще раз» with the code", async () => {
+describe("BUD-21@poc g) S-299 states", () => {
+  it("BUD-21@poc states: loading shows a skeleton; an error offers «Спробувати ще раз» with the code", async () => {
     let fail = true;
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: () =>
@@ -700,7 +700,7 @@ describe("BUD-21@PoC g) S-299 states", () => {
     await ready();
   });
 
-  it("BUD-21@PoC states: a file still being read shows the progress, then the step", async () => {
+  it("BUD-21@poc states: a file still being read shows the progress, then the step", async () => {
     let n = 0;
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: () =>
@@ -719,7 +719,7 @@ describe("BUD-21@PoC g) S-299 states", () => {
     await ready();
   });
 
-  it("BUD-21@PoC states: a file the server could not read says why (the server's text) and offers «Видалити файл»", async () => {
+  it("BUD-21@poc states: a file the server could not read says why (the server's text) and offers «Видалити файл»", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(
         view(null, {
@@ -738,7 +738,7 @@ describe("BUD-21@PoC g) S-299 states", () => {
     expect(screen.getByRole("button", { name: "Видалити файл" })).toBeTruthy();
   });
 
-  it("BUD-21@PoC states: after the confirmation the derivation shows «оброблено X з N рядків», then a retry when it failed", async () => {
+  it("BUD-21@poc states: after the confirmation the derivation shows «оброблено X з N рядків», then a retry when it failed", async () => {
     let polls = 0;
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(view()),
@@ -782,7 +782,7 @@ describe("BUD-21@PoC g) S-299 states", () => {
     expect(a.of("POST", "/v1/category-rule-derivations")[0]!.body).toEqual({ batchId: BATCH });
   });
 
-  it("BUD-21@PoC FR 6: a read that changed while the user answered (409) asks to check the recognition again", async () => {
+  it("BUD-21@poc FR 6: a read that changed while the user answered (409) asks to check the recognition again", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(view()),
       [`POST /v1/import/history-files/${BATCH}/confirm`]: {
@@ -824,7 +824,7 @@ describe("BUD-21@PoC g) S-299 states", () => {
   });
 });
 
-describe("BUD-21@PoC g) S-197 and S-298 «Завантажити файл історії»", () => {
+describe("BUD-21@poc g) S-197 and S-298 «Завантажити файл історії»", () => {
   const rulesPage = (over: Record<string, Handler> = {}) =>
     fake({
       "GET /v1/category-rules": { status: 200, body: { items: [] } },
@@ -843,7 +843,7 @@ describe("BUD-21@PoC g) S-197 and S-298 «Завантажити файл іст
     return screen.findByRole("dialog", { name: "Завантажити файл історії" });
   };
 
-  it("S-197 (the Rules-page half of BUD-21@PoC g, not the wizard entry): «Правила категорій» has the action «Завантажити файл історії» with its hint; it opens the dialog with the drop zone, formats and ceilings", async () => {
+  it("S-197 (the Rules-page half of BUD-21@poc g, not the wizard entry): «Правила категорій» has the action «Завантажити файл історії» with its hint; it opens the dialog with the drop zone, formats and ceilings", async () => {
     const a = rulesPage();
     open(a, "#/money/transactions/rules");
     const button = await screen.findByRole("button", { name: "Завантажити файл історії" });
@@ -885,7 +885,7 @@ describe("BUD-21@PoC g) S-197 and S-298 «Завантажити файл іст
     await waitFor(() => expect(window.location.hash).toBe(PATH));
   });
 
-  it("BUD-21@PoC FR 3: the same file still stored opens its batch with the notice", async () => {
+  it("BUD-21@poc FR 3: the same file still stored opens its batch with the notice", async () => {
     const a = rulesPage({
       "POST /v1/import/history-files": reply({ batch: batch(), parseId: PARSE, existing: true }, 201),
     });
@@ -895,7 +895,7 @@ describe("BUD-21@PoC g) S-197 and S-298 «Завантажити файл іст
     await waitFor(() => expect(window.location.hash).toBe(PATH));
   });
 
-  it("BUD-21@PoC AC5: a book with macros is refused with its text, no batch opens, and «Обрати інший файл» is offered", async () => {
+  it("BUD-21@poc AC5: a book with macros is refused with its text, no batch opens, and «Обрати інший файл» is offered", async () => {
     const a = rulesPage({
       "POST /v1/import/history-files": {
         status: 422,
@@ -922,7 +922,7 @@ describe("BUD-21@PoC g) S-197 and S-298 «Завантажити файл іст
     expect(window.location.hash).toBe("#/money/transactions/rules");
   });
 
-  it("BUD-21@PoC FR 3: a file over 25 MB is refused before sending; an unreadable file gets the general text", async () => {
+  it("BUD-21@poc FR 3: a file over 25 MB is refused before sending; an unreadable file gets the general text", async () => {
     // An unreadable file is refused by file-storage's checks; an internal error is FR 30's «Невдала» (bud21-failure-states).
     const a = rulesPage({
       "POST /v1/import/history-files": {
@@ -943,7 +943,7 @@ describe("BUD-21@PoC g) S-197 and S-298 «Завантажити файл іст
     ).toBeTruthy();
   });
 
-  it("BUD-21@PoC FR 3: the server's refusal for ceilings (too many rows) says the file is too large", async () => {
+  it("BUD-21@poc FR 3: the server's refusal for ceilings (too many rows) says the file is too large", async () => {
     const a = rulesPage({
       "POST /v1/import/history-files": {
         status: 413,
@@ -964,7 +964,7 @@ describe("BUD-21@PoC g) S-197 and S-298 «Завантажити файл іст
     ).toBeTruthy();
   });
 
-  it("BUD-21@PoC states: while the file is sent the dialog shows «Розпізнаємо файл …» with a progress bar and «Скасувати»; Escape closes the dialog and returns focus", async () => {
+  it("BUD-21@poc states: while the file is sent the dialog shows «Розпізнаємо файл …» with a progress bar and «Скасувати»; Escape closes the dialog and returns focus", async () => {
     let release: (r: Reply) => void = () => undefined;
     const a = rulesPage({ "POST /v1/import/history-files": () => new Promise<Reply>((r) => (release = r)) });
     const dialog = await openDialog(a);
@@ -979,7 +979,7 @@ describe("BUD-21@PoC g) S-197 and S-298 «Завантажити файл іст
   });
 });
 
-describe("BUD-21@PoC FR 30: the read and the derivation never stay without a visible state", () => {
+describe("BUD-21@poc FR 30: the read and the derivation never stay without a visible state", () => {
   const failedView = (code: "READ_FAILED" | "READ_STALLED") =>
     view(null, {
       batch: batch("failed"),
@@ -1009,7 +1009,7 @@ describe("BUD-21@PoC FR 30: the read and the derivation never stay without a vis
     endedAt: status === "running" ? null : "2026-11-30T10:05:00Z",
   });
 
-  it("BUD-21@PoC AC37: a read stopped by an internal error shows «Невдала» at once — no progress — with «Прочитати ще раз» and «Видалити файл»; the retry reads the file again and the step opens", async () => {
+  it("BUD-21@poc AC37: a read stopped by an internal error shows «Невдала» at once — no progress — with «Прочитати ще раз» and «Видалити файл»; the retry reads the file again and the step opens", async () => {
     let reads = 0;
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: () =>
@@ -1033,7 +1033,7 @@ describe("BUD-21@PoC FR 30: the read and the derivation never stay without a vis
     expect(screen.queryByText("Невдала")).toBeNull();
   });
 
-  it("BUD-21@PoC AC37: «Видалити файл» of the failed read asks first, deletes, and the same file can be uploaded again from «Правила категорій»", async () => {
+  it("BUD-21@poc AC37: «Видалити файл» of the failed read asks first, deletes, and the same file can be uploaded again from «Правила категорій»", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(failedView("READ_FAILED")),
       [`DELETE /v1/import/history-files/${BATCH}`]: reply({ deleted: true }),
@@ -1057,7 +1057,7 @@ describe("BUD-21@PoC FR 30: the read and the derivation never stay without a vis
     await waitFor(() => expect(window.location.hash).toBe(PATH));
   });
 
-  it("BUD-21@PoC FR 30, owner's decision 4 of 2026-11-30: a read without progress for 5 minutes (the server's «READ_STALLED») shows «Невдала» with why, «Прочитати ще раз» and «Видалити файл»", async () => {
+  it("BUD-21@poc FR 30, owner's decision 4 of 2026-11-30: a read without progress for 5 minutes (the server's «READ_STALLED») shows «Невдала» with why, «Прочитати ще раз» and «Видалити файл»", async () => {
     const a = fake({ [`GET /v1/import/history-files/${BATCH}`]: get(failedView("READ_STALLED")) });
     open(a);
     expect(await screen.findByText("Невдала")).toBeTruthy();
@@ -1070,7 +1070,7 @@ describe("BUD-21@PoC FR 30: the read and the derivation never stay without a vis
     expect(screen.getByRole("button", { name: "Видалити файл" })).toBeTruthy();
   });
 
-  it("BUD-21@PoC FR 30: the read's progress is real — saved and waiting (1 of 3), being read (2 of 3); the poll ends once the server says the read failed", async () => {
+  it("BUD-21@poc FR 30: the read's progress is real — saved and waiting (1 of 3), being read (2 of 3); the poll ends once the server says the read failed", async () => {
     let n = 0;
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: () =>
@@ -1091,7 +1091,7 @@ describe("BUD-21@PoC FR 30: the read and the derivation never stay without a vis
     expect(a.of("GET", `/v1/import/history-files/${BATCH}`)).toHaveLength(asked);
   });
 
-  it("BUD-21@PoC AC38: a derivation stopped by an internal error — the progress is gone at once, «Невдала» says the rules could not be derived, with «Спробувати ще раз» and «Видалити файл»; the retry starts a new derivation", async () => {
+  it("BUD-21@poc AC38: a derivation stopped by an internal error — the progress is gone at once, «Невдала» says the rules could not be derived, with «Спробувати ще раз» and «Видалити файл»; the retry starts a new derivation", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(view()),
       [`POST /v1/import/history-files/${BATCH}/confirm`]: reply({
@@ -1122,7 +1122,7 @@ describe("BUD-21@PoC FR 30: the read and the derivation never stay without a vis
     expect(screen.queryByText("Невдала")).toBeNull();
   });
 
-  it("BUD-21@PoC AC38: «Видалити файл» of the failed derivation asks first and deletes the file", async () => {
+  it("BUD-21@poc AC38: «Видалити файл» of the failed derivation asks first and deletes the file", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(view()),
       [`POST /v1/import/history-files/${BATCH}/confirm`]: reply({
@@ -1141,7 +1141,7 @@ describe("BUD-21@PoC FR 30: the read and the derivation never stay without a vis
     await waitFor(() => expect(a.of("DELETE", `/v1/import/history-files/${BATCH}`)).toHaveLength(1));
   });
 
-  it("BUD-21@PoC AC45: a long derivation whose progress keeps changing shows «оброблено X з N рядків» as it grows and ends — «Невдала» never", async () => {
+  it("BUD-21@poc AC45: a long derivation whose progress keeps changing shows «оброблено X з N рядків» as it grows and ends — «Невдала» never", async () => {
     const steps = [run("running", 1000), run("running", 2000), run("completed", 3000)];
     let n = 0;
     const a = fake({
@@ -1163,7 +1163,7 @@ describe("BUD-21@PoC FR 30: the read and the derivation never stay without a vis
     expect(screen.queryByText("Невдала")).toBeNull();
   });
 
-  it("BUD-21@PoC AC46: a derivation the server reports failed for lack of progress replaces the progress with «Невдала», «Спробувати ще раз» and «Видалити файл»", async () => {
+  it("BUD-21@poc AC46: a derivation the server reports failed for lack of progress replaces the progress with «Невдала», «Спробувати ще раз» and «Видалити файл»", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(view()),
       [`POST /v1/import/history-files/${BATCH}/confirm`]: reply({
@@ -1187,7 +1187,7 @@ describe("BUD-21@PoC FR 30: the read and the derivation never stay without a vis
     expect(within(card).getByRole("button", { name: "Видалити файл" })).toBeTruthy();
   });
 
-  it("BUD-21@PoC FR 30 under StrictMode: the step opened again after the confirmation shows the file's failed derivation, not nothing", async () => {
+  it("BUD-21@poc FR 30 under StrictMode: the step opened again after the confirmation shows the file's failed derivation, not nothing", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(
         view(recognition(), { confirmed: { at: "x" }, canConfirm: false }),
@@ -1203,7 +1203,7 @@ describe("BUD-21@PoC FR 30: the read and the derivation never stay without a vis
     expect(screen.getByText("Не вдалося вивести правила.")).toBeTruthy();
   });
 
-  it("BUD-21@PoC FR 30: an upload stopped by an internal error shows «Невдала» at once with «Завантажити ще раз», which sends the same file again", async () => {
+  it("BUD-21@poc FR 30: an upload stopped by an internal error shows «Невдала» at once with «Завантажити ще раз», which sends the same file again", async () => {
     let calls = 0;
     const a = fake({
       "POST /v1/import/history-files": () =>
@@ -1233,7 +1233,7 @@ describe("BUD-21@PoC FR 30: the read and the derivation never stay without a vis
   });
 });
 
-describe("BUD-21@PoC FR 27, FR 28, FR 31: the questions about the date source, the amount column and the operation type", () => {
+describe("BUD-21@poc FR 27, FR 28, FR 31: the questions about the date source, the amount column and the operation type", () => {
   const dateSource = (chosen: number[], over: Record<string, unknown> = {}) => ({
     variants: [
       {
@@ -1290,7 +1290,7 @@ describe("BUD-21@PoC FR 27, FR 28, FR 31: the questions about the date source, t
     });
   const questions = () => within(section("Звідки взято дату, суму і вид операції"));
 
-  it("BUD-21@PoC AC32: two sources of the date are one question — every variant with its rows and an example of the date read, the system's choice selected and named", async () => {
+  it("BUD-21@poc AC32: two sources of the date are one question — every variant with its rows and an example of the date read, the system's choice selected and named", async () => {
     const a = fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view(asked())) });
     open(a);
     await ready();
@@ -1311,7 +1311,7 @@ describe("BUD-21@PoC FR 27, FR 28, FR 31: the questions about the date source, t
     expect(a.writes()).toEqual([]);
   });
 
-  it("BUD-21@PoC AC33: another source in one click reads the file again; the result — 700 read, 300 skipped for the date — is shown and the focus is on the chosen source", async () => {
+  it("BUD-21@poc AC33: another source in one click reads the file again; the result — 700 read, 300 skipped for the date — is shown and the focus is on the chosen source", async () => {
     const after = asked({
       dateSource: dateSource([8], { user: true }),
       summary: {
@@ -1339,7 +1339,7 @@ describe("BUD-21@PoC FR 27, FR 28, FR 31: the questions about the date source, t
     await waitFor(() => expect(document.activeElement).toBe(chosen));
   });
 
-  it("BUD-21@PoC AC33 under StrictMode: the answer reads the file again once and the page shows the result", async () => {
+  it("BUD-21@poc AC33 under StrictMode: the answer reads the file again once and the page shows the result", async () => {
     const after = asked({
       dateSource: dateSource([8], { user: true }),
       summary: { rows: 1000, read: 700, transfers: 0, skipped: [], tagsSkipped: 0 },
@@ -1358,7 +1358,7 @@ describe("BUD-21@PoC FR 27, FR 28, FR 31: the questions about the date source, t
     );
   });
 
-  it("BUD-21@PoC AC34: two amount columns are one question — each with its rows, the system's choice «Сума в гривнях» selected, «Залишок» and «Курс» not among the variants", async () => {
+  it("BUD-21@poc AC34: two amount columns are one question — each with its rows, the system's choice «Сума в гривнях» selected, «Залишок» and «Курс» not among the variants", async () => {
     const a = fake({ [`GET /v1/import/history-files/${BATCH}`]: get(view(asked())) });
     open(a);
     await ready();
@@ -1374,7 +1374,7 @@ describe("BUD-21@PoC FR 27, FR 28, FR 31: the questions about the date source, t
     expect(screen.getByText("Прочитано рядків: 1000")).toBeTruthy();
   });
 
-  it("BUD-21@PoC AC35: «Сума у валюті картки» in one click reads the file again — 600 read, 400 skipped for the amount — and the focus stays on the amount question", async () => {
+  it("BUD-21@poc AC35: «Сума у валюті картки» in one click reads the file again — 600 read, 400 skipped for the amount — and the focus stays on the amount question", async () => {
     const after = asked({
       amountColumn: amountColumn(9, { user: true }),
       summary: {
@@ -1401,7 +1401,7 @@ describe("BUD-21@PoC FR 27, FR 28, FR 31: the questions about the date source, t
     await waitFor(() => expect(document.activeElement).toBe(chosen));
   });
 
-  it("BUD-21@PoC FR 27: a read again that fails says so, keeps the system's choice and returns the focus to the question", async () => {
+  it("BUD-21@poc FR 27: a read again that fails says so, keeps the system's choice and returns the focus to the question", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(view(asked())),
       [`POST ${READING}`]: reply({ code: "INTERNAL" }, 500),
@@ -1415,7 +1415,7 @@ describe("BUD-21@PoC FR 27, FR 28, FR 31: the questions about the date source, t
     await waitFor(() => expect(document.activeElement).toBe(system));
   });
 
-  it("BUD-21@PoC AC39: one source of the date (the time column empty in 120 rows is no source) — no question about the date source and no skipped row", async () => {
+  it("BUD-21@poc AC39: one source of the date (the time column empty in 120 rows is no source) — no question about the date source and no skipped row", async () => {
     const one = asked({
       table: { headerRow: 1, dataRows: 500, evidence: [] },
       summary: { rows: 500, read: 500, transfers: 0, skipped: [], tagsSkipped: 0 },
@@ -1439,7 +1439,7 @@ describe("BUD-21@PoC FR 27, FR 28, FR 31: the questions about the date source, t
     expect(screen.getByText("Пропущено рядків: 0")).toBeTruthy();
   });
 
-  it("BUD-21@PoC AC40: both questions unanswered — «Підтвердити» is enabled, the request carries no source and the choice of the system stays", async () => {
+  it("BUD-21@poc AC40: both questions unanswered — «Підтвердити» is enabled, the request carries no source and the choice of the system stays", async () => {
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(view(asked())),
       [`POST ${CONFIRM}`]: reply({
@@ -1460,7 +1460,7 @@ describe("BUD-21@PoC FR 27, FR 28, FR 31: the questions about the date source, t
     expect(a.of("POST", READING)).toEqual([]);
   });
 
-  it("BUD-21@PoC AC42: positive amounts — the three values of the type column with their rows and what each means; a changed meaning goes in the confirmation", async () => {
+  it("BUD-21@poc AC42: positive amounts — the three values of the type column with their rows and what each means; a changed meaning goes in the confirmation", async () => {
     const rec = asked({ dateSource: null, amountColumn: null, operationTypes: types() });
     const a = fake({
       [`GET /v1/import/history-files/${BATCH}`]: get(view(rec)),
@@ -1500,7 +1500,7 @@ describe("BUD-21@PoC FR 27, FR 28, FR 31: the questions about the date source, t
     ]);
   });
 
-  it("BUD-21@PoC AC42: a value the engine could not place is a question without a preset answer; leaving it unanswered does not block «Підтвердити»", async () => {
+  it("BUD-21@poc AC42: a value the engine could not place is a question without a preset answer; leaving it unanswered does not block «Підтвердити»", async () => {
     const rec = asked({
       dateSource: null,
       amountColumn: null,
@@ -1517,7 +1517,7 @@ describe("BUD-21@PoC FR 27, FR 28, FR 31: the questions about the date source, t
     expect((confirmButton() as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("BUD-21@PoC AC43: negative amounts in the file — the step says the sign sets the direction and the values «Витрата» and «Дохід» do not change it", async () => {
+  it("BUD-21@poc AC43: negative amounts in the file — the step says the sign sets the direction and the values «Витрата» and «Дохід» do not change it", async () => {
     const rec = asked({
       dateSource: null,
       amountColumn: null,

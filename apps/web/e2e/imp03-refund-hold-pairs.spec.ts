@@ -2,14 +2,14 @@ import { expect, test } from "@playwright/test";
 import { World, eur } from "./world.ts";
 
 /**
- * IMP-03@PoC FR 10, FR 11, FR 18, S-059 «Пари» at 1280 px with long names: the cards «Повернення» and «Холд → списання»
+ * IMP-03@poc FR 10, FR 11, FR 18, S-059 «Пари» at 1280 px with long names: the cards «Повернення» and «Холд → списання»
  * in «Пропозиції» and the three kinds in «Підтверджені» with «Роз'єднати». Accounts are real; the two lists are answered
  * in the browser with the shapes of #802, #804, #806 (the server part has its own tests). The screenshot goes to
  * `WS_SHOT` (the PR attaches it); the page must not scroll sideways.
  */
 const LONG = "Рахунок з надзвичайнодовгимсловомбезпробілівдляперевірки";
 
-test("IMP-03@PoC FR 10, FR 11, FR 18: refund and hold cards and the confirmed list at 1280 px", async ({
+test("IMP-03@poc FR 10, FR 11, FR 18: refund and hold cards and the confirmed list at 1280 px", async ({
   browser,
 }) => {
   test.setTimeout(120_000);

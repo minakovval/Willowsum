@@ -4,7 +4,7 @@ import { parseStatement, type OpenedAccountBinding } from "./parse-statement.ts"
 import type { ReadOptions } from "./read-file.ts";
 
 /**
- * Security review of PR #632 (IMP-05@PoC part 1), round 1: tests for the guards the PR's own tests did not hold
+ * Security review of PR #632 (IMP-05@poc part 1), round 1: tests for the guards the PR's own tests did not hold
  * (mutation survivors) and for two defects. Synthetic statements only.
  */
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -18,8 +18,8 @@ const check = (p: ReturnType<typeof parseStatement>, kind: string) =>
   p.checks.controls.find((c) => c.kind === kind)!;
 const codes = (p: ReturnType<typeof parseStatement>) => p.checks.flags.map((f) => f.code);
 
-describe("IMP-05@PoC FR 1 (security, #632): a sum check is never «перевірено» without an exact sum", () => {
-  it("IMP-05@PoC FR 1: rows in two currencies have no one sum — the balance equation is «не перевірялося»", () => {
+describe("IMP-05@poc FR 1 (security, #632): a sum check is never «перевірено» without an exact sum", () => {
+  it("IMP-05@poc FR 1: rows in two currencies have no one sum — the balance equation is «не перевірялося»", () => {
     const p = parse([
       "Opening balance:;100.00",
       "Date;Amount;Currency;Description",
@@ -32,7 +32,7 @@ describe("IMP-05@PoC FR 1 (security, #632): a sum check is never «переві�
     expect(codes(p)).toContain("balance-not-checked");
   });
 
-  it("IMP-05@PoC FR 1: a row whose amount cannot be read leaves the sum checks «не перевірялося», never «перевірено»", () => {
+  it("IMP-05@poc FR 1: a row whose amount cannot be read leaves the sum checks «не перевірялося», never «перевірено»", () => {
     const p = parse([
       "Opening balance:;100.00",
       "Date;Amount;Description",
@@ -51,7 +51,7 @@ describe("IMP-05@PoC FR 1 (security, #632): a sum check is never «переві�
     expect(p.checks.signs.rows.every((r) => r.basis !== "totals")).toBe(true);
   });
 
-  it("IMP-05@PoC FR 1: a difference smaller than the currency's minor unit is shown in full, never rounded away", () => {
+  it("IMP-05@poc FR 1: a difference smaller than the currency's minor unit is shown in full, never rounded away", () => {
     const p = parse([
       "Opening balance:;1.00 EUR",
       "Date;Amount;Description",
@@ -71,7 +71,7 @@ describe("IMP-05@PoC FR 1 (security, #632): a sum check is never «переві�
     });
   });
 
-  it("IMP-05@PoC FR 1: a row dated after the declared period is a period mismatch", () => {
+  it("IMP-05@poc FR 1: a row dated after the declared period is a period mismatch", () => {
     const p = parse([
       "Period:;2026-03-01 - 2026-03-31",
       "Date;Amount;Description",
@@ -82,7 +82,7 @@ describe("IMP-05@PoC FR 1 (security, #632): a sum check is never «переві�
     expect(codes(p)).toContain("checksum-mismatch");
   });
 
-  it("IMP-05@PoC FR 1: a debit total printed with a minus is compared without its sign", () => {
+  it("IMP-05@poc FR 1: a debit total printed with a minus is compared without its sign", () => {
     const p = parse([
       "Total debits:;-25.50",
       "Total credits:;50.00",
@@ -93,7 +93,7 @@ describe("IMP-05@PoC FR 1 (security, #632): a sum check is never «переві�
     expect(check(p, "debit-total")).toMatchObject({ status: "verified", declared: "25.50" });
   });
 
-  it("IMP-05@PoC FR 1: a row with a date is an operation even when its first cell starts with a figure's label", () => {
+  it("IMP-05@poc FR 1: a row with a date is an operation even when its first cell starts with a figure's label", () => {
     const p = parse([
       "Opening balance:;100,00",
       "Опис;Дата;Сума",
@@ -104,7 +104,7 @@ describe("IMP-05@PoC FR 1 (security, #632): a sum check is never «переві�
     expect(p.checks.figures.closing).toBeNull();
   });
 
-  it("IMP-05@PoC FR 1: the chain needs every row's balance — one missing leaves it «не перевірялося»", () => {
+  it("IMP-05@poc FR 1: the chain needs every row's balance — one missing leaves it «не перевірялося»", () => {
     const p = parse([
       "Дата;Сума;Залишок;Опис",
       "01.03.2026;-10,00;90,00;А",
@@ -116,8 +116,8 @@ describe("IMP-05@PoC FR 1 (security, #632): a sum check is never «переві�
   });
 });
 
-describe("IMP-05@PoC FR 5 (security, #632): what confirms a sign", () => {
-  it("IMP-05@PoC FR 5: one total that agrees while the other does not confirms no sign", () => {
+describe("IMP-05@poc FR 5 (security, #632): what confirms a sign", () => {
+  it("IMP-05@poc FR 5: one total that agrees while the other does not confirms no sign", () => {
     const p = parse([
       "Total debits:;25.50",
       "Total credits:;999.00",
@@ -131,7 +131,7 @@ describe("IMP-05@PoC FR 5 (security, #632): what confirms a sign", () => {
     expect(codes(p)).toContain("checksum-mismatch");
   });
 
-  it("IMP-05@PoC FR 5: under a direction column, a row with no known direction word is «знак не підтверджено»", () => {
+  it("IMP-05@poc FR 5: under a direction column, a row with no known direction word is «знак не підтверджено»", () => {
     const p = parse([
       "Дата;Сума;Тип;Опис",
       "01.03.2026;10,00;дт;a",
@@ -147,7 +147,7 @@ describe("IMP-05@PoC FR 5 (security, #632): what confirms a sign", () => {
     expect(p.checks.signs.unconfirmed).toEqual([4]);
   });
 
-  it("IMP-05@PoC FR 5: a sign held only by the bank's profile is «знак не підтверджено» with confidence ≤ 0,6", () => {
+  it("IMP-05@poc FR 5: a sign held only by the bank's profile is «знак не підтверджено» with confidence ≤ 0,6", () => {
     const p = parse(["Date;Amount;Description", "2026-03-01;50.00;A", "2026-03-02;25.50;B"]);
     const signs = reviewSigns(p.events, p.analysis, {
       chainRows: new Set(),
@@ -162,8 +162,8 @@ describe("IMP-05@PoC FR 5 (security, #632): what confirms a sign", () => {
   });
 });
 
-describe("IMP-05@PoC FR 3 (security, #632): the history gap", () => {
-  it("IMP-05@PoC FR 3: balances in different currencies are never subtracted", () => {
+describe("IMP-05@poc FR 3 (security, #632): the history gap", () => {
+  it("IMP-05@poc FR 3: balances in different currencies are never subtracted", () => {
     const gap = historyGap(
       { end: "2026-03-31", closing: "2000.00", currency: "EUR" },
       { start: "2026-04-15", opening: "2300.00", currency: "USD" },
@@ -172,11 +172,11 @@ describe("IMP-05@PoC FR 3 (security, #632): the history gap", () => {
   });
 });
 
-describe("IMP-05@PoC, defects found by the security review of #632", () => {
+describe("IMP-05@poc, defects found by the security review of #632", () => {
   // Blocking 1. Decimal (precision 60) rounds a sum or a difference past 60 significant digits: a figure of 63 digits
   // swallows the rows' 400.00 and a file that does not add up is «перевірено».
   const huge = `1${"0".repeat(62)}`;
-  it("IMP-05@PoC FR 1: figures of any printed size are compared exactly — rows that do not add up are a mismatch", () => {
+  it("IMP-05@poc FR 1: figures of any printed size are compared exactly — rows that do not add up are a mismatch", () => {
     const p = parse([
       `Opening balance:;${huge}`,
       "Date;Amount;Description",
@@ -187,7 +187,7 @@ describe("IMP-05@PoC, defects found by the security review of #632", () => {
     expect(codes(p)).toContain("checksum-mismatch");
     expect(p.checks.signs.rows.every((r) => r.basis !== "totals")).toBe(true);
   });
-  it("IMP-05@PoC FR 1: a balance chain that does not hold is never «перевірено» by rounding", () => {
+  it("IMP-05@poc FR 1: a balance chain that does not hold is never «перевірено» by rounding", () => {
     const balance = `1${"0".repeat(59)}`;
     const p = parse([
       "Date;Amount;Balance;Description",
@@ -198,7 +198,7 @@ describe("IMP-05@PoC, defects found by the security review of #632", () => {
     expect(check(p, "balance-chain").status).toBe("mismatch");
     expect(p.checks.signs.rows.every((r) => r.basis !== "balance-chain")).toBe(true);
   });
-  it("IMP-05@PoC FR 3: the history difference of balances of any printed size is exact", () => {
+  it("IMP-05@poc FR 3: the history difference of balances of any printed size is exact", () => {
     const gap = historyGap(
       { end: "2026-03-31", closing: huge, currency: "EUR" },
       { start: "2026-04-01", opening: `1${"0".repeat(59)}400`, currency: "EUR" },
@@ -208,7 +208,7 @@ describe("IMP-05@PoC, defects found by the security review of #632", () => {
 
   // Blocking 2. The currency printed with the statement's own figures is not compared with the account: the rows
   // carry no currency, take the account's, and a EUR statement goes into a USD account with no «чужий рахунок».
-  it("IMP-05@PoC EC3: the currency printed with the statement's balances, other than the account's, is «чужий рахунок»", () => {
+  it("IMP-05@poc EC3: the currency printed with the statement's balances, other than the account's, is «чужий рахунок»", () => {
     const p = parse(
       [
         "Вхідний залишок:;1 000,00 EUR",
@@ -228,7 +228,7 @@ describe("IMP-05@PoC, defects found by the security review of #632", () => {
   });
 
   // Non-blocking. Rows that sum to zero: the equation holds under either sign, so it confirms none.
-  it("IMP-05@PoC FR 6: a balance equation over rows that sum to zero confirms no sign — «знак картки» stays", () => {
+  it("IMP-05@poc FR 6: a balance equation over rows that sum to zero confirms no sign — «знак картки» stays", () => {
     const p = parse([
       "Картка 5168 **** **** 4321",
       "Opening balance:;0,00",

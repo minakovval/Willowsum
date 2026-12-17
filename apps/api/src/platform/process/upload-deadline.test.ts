@@ -15,8 +15,8 @@ vi.mock("../telemetry/signals.ts", async (importOriginal) => {
   };
 });
 
-describe("IMP-19@PoC FR 2: the server bounds the time to receive a request (follow-up of PR 817)", () => {
-  it("IMP-19@PoC FR 2: headers and whole request have a deadline, the headers one shorter, and an upload idle bound exists", () => {
+describe("IMP-19@poc FR 2: the server bounds the time to receive a request (follow-up of PR 817)", () => {
+  it("IMP-19@poc FR 2: headers and whole request have a deadline, the headers one shorter, and an upload idle bound exists", () => {
     const app = buildServer({ readiness: async () => ({ ready: true }) });
     expect(app.server.requestTimeout).toBe(REQUEST_TIMEOUT_MS);
     expect(app.server.headersTimeout).toBe(REQUEST_HEADERS_TIMEOUT_MS);
@@ -27,7 +27,7 @@ describe("IMP-19@PoC FR 2: the server bounds the time to receive a request (foll
     expect(UPLOAD_IDLE_TIMEOUT_MS).toBeLessThan(REQUEST_TIMEOUT_MS);
   });
 
-  it("IMP-19@PoC FR 2: the headers and whole-request timeout is answered 408 with the problem code REQUEST_TIMEOUT and logged", () => {
+  it("IMP-19@poc FR 2: the headers and whole-request timeout is answered 408 with the problem code REQUEST_TIMEOUT and logged", () => {
     const app = buildServer({ readiness: async () => ({ ready: true }) });
     const written: string[] = [];
     const socket = {

@@ -4,7 +4,7 @@ import { MATCH_WINDOW_DAYS, proposalOf, type PairCandidate } from "./matching.ts
 import { chooseProposals, PROPOSAL_MIN_SCORE, scored, type ScoredProposal } from "./scoring.ts";
 
 /**
- * IMP-03@PoC FR 3, FR 4, FR 5, FR 7, FR 8 — owner decision 2026-12-04 (5б): two rows of a transfer between own accounts
+ * IMP-03@poc FR 3, FR 4, FR 5, FR 7, FR 8 — owner decision 2026-12-04 (5б): two rows of a transfer between own accounts
  * that carry no account number (no IBAN, no mask, no marker words) are paired by the amount and the date alone and
  * only offered as a proposal for «Підтвердити» / «Не пара»; nothing is applied. The sides here carry nothing but the
  * account, the amount and the date — the same rows an import without account numbers gives. Synthetic data only.
@@ -29,22 +29,22 @@ const score = (c: PairCandidate): ScoredProposal | null => {
   return p && scored(p);
 };
 
-describe("IMP-03@PoC FR 4: a pair without account numbers is a proposal by the amount and the date (owner decision 2026-12-04, 5б)", () => {
-  it("IMP-03@PoC FR 4: the same amount, opposite signs, two own accounts, no account numbers — a proposal on the evidence of the amount and the date only", () => {
+describe("IMP-03@poc FR 4: a pair without account numbers is a proposal by the amount and the date (owner decision 2026-12-04, 5б)", () => {
+  it("IMP-03@poc FR 4: the same amount, opposite signs, two own accounts, no account numbers — a proposal on the evidence of the amount and the date only", () => {
     const p = score(pair(side(CURRENT, "-250.00", "2026-05-04"), side(SAVINGS, "250.00", "2026-05-05")));
     expect(p).toMatchObject({ pairKind: "transfer", kind: "same-currency", score: 85, confidence: "high" });
     expect(p?.evidence.map((e) => e.code)).toEqual(["exact-amount", "days-apart"]);
     expect(p!.score).toBeGreaterThanOrEqual(PROPOSAL_MIN_SCORE);
   });
 
-  it("IMP-03@PoC FR 4: the same sign on both rows is no pair", () => {
+  it("IMP-03@poc FR 4: the same sign on both rows is no pair", () => {
     const twoCredits = pair(side(CURRENT, "250.00", "2026-05-04"), side(SAVINGS, "250.00", "2026-05-04"));
     const twoDebits = pair(side(CURRENT, "-250.00", "2026-05-04"), side(SAVINGS, "-250.00", "2026-05-04"));
     expect(proposalOf(twoCredits, null)).toBeNull();
     expect(proposalOf(twoDebits, null)).toBeNull();
   });
 
-  it("IMP-03@PoC FR 5: the window of a transfer without an account identifier is 3 days — 3 days apart a proposal, 4 days none", () => {
+  it("IMP-03@poc FR 5: the window of a transfer without an account identifier is 3 days — 3 days apart a proposal, 4 days none", () => {
     expect(MATCH_WINDOW_DAYS).toBe(3);
     const three = score(pair(side(CURRENT, "-250.00", "2026-05-04"), side(SAVINGS, "250.00", "2026-05-07")));
     expect(three).toMatchObject({ score: 70, confidence: "medium" });
@@ -57,13 +57,13 @@ describe("IMP-03@PoC FR 4: a pair without account numbers is a proposal by the a
     ).toBeNull();
   });
 
-  it("IMP-03@PoC FR 2: the same account (one currency) gives no pair", () => {
+  it("IMP-03@poc FR 2: the same account (one currency) gives no pair", () => {
     expect(
       proposalOf(pair(side(CURRENT, "-250.00", "2026-05-04"), side(CURRENT, "250.00", "2026-05-04")), null),
     ).toBeNull();
   });
 
-  it("IMP-03@PoC FR 7: two equal matches without account numbers — one open proposal marked «неоднозначно з…», no silent pick of the other", () => {
+  it("IMP-03@poc FR 7: two equal matches without account numbers — one open proposal marked «неоднозначно з…», no silent pick of the other", () => {
     const out = side(CURRENT, "-250.00", "2026-05-04");
     const a = side(SAVINGS, "250.00", "2026-05-05");
     const b = side(CASH, "250.00", "2026-05-05");
@@ -77,7 +77,7 @@ describe("IMP-03@PoC FR 4: a pair without account numbers is a proposal by the a
   });
 });
 
-describe("IMP-03@PoC FR 4: two currencies without account numbers — paired only at the rate of the pair's own currencies", () => {
+describe("IMP-03@poc FR 4: two currencies without account numbers — paired only at the rate of the pair's own currencies", () => {
   const eurOut = {
     transactionId: id(),
     accountId: CURRENT,
@@ -93,14 +93,14 @@ describe("IMP-03@PoC FR 4: two currencies without account numbers — paired onl
   const rateOf = (base: string, quote: string) =>
     exchangeRate({ base, quote, rate: "45", date: "2026-05-04", source: "NBU" });
 
-  it("IMP-03@PoC FR 4: −100,00 EUR and +4 500,00 UAH a day apart at the EUR→UAH rate of the day — a proposal", () => {
+  it("IMP-03@poc FR 4: −100,00 EUR and +4 500,00 UAH a day apart at the EUR→UAH rate of the day — a proposal", () => {
     expect(proposalOf(pair(eurOut, uahIn), rateOf("EUR", "UAH"))).toMatchObject({
       kind: "cross-currency",
       pairKind: "transfer",
     });
   });
 
-  it("IMP-03@PoC FR 4: the same rows with a rate of another currency pair (USD→UAH, EUR→USD) — no proposal", () => {
+  it("IMP-03@poc FR 4: the same rows with a rate of another currency pair (USD→UAH, EUR→USD) — no proposal", () => {
     expect(proposalOf(pair(eurOut, uahIn), rateOf("USD", "UAH"))).toBeNull();
     expect(proposalOf(pair(eurOut, uahIn), rateOf("EUR", "USD"))).toBeNull();
   });

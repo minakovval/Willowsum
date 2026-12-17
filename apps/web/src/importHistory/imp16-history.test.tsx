@@ -8,7 +8,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { ImportPage } from "../importTemplates/TemplatesPage.tsx";
 
 /**
- * IMP-16@PoC (rollback from the history, FR 1, 4, 9, AC2, AC4) and IMP-14@PoC FR 3 (the error file from the history) on the
+ * IMP-16@poc (rollback from the history, FR 1, 4, 9, AC2, AC4) and IMP-14@poc FR 3 (the error file from the history) on the
  * tab «Історія» (S-163, wave 2 row 140). Synthetic records only.
  */
 const BATCH = "00000000-0000-4000-8000-000000000201";
@@ -76,8 +76,8 @@ beforeEach(() => {
   resetNavigationSession();
 });
 
-describe("IMP-16@PoC — «Відкотити» in the history", () => {
-  it("IMP-16@PoC FR 1: an applied batch inside the 7 days offers «Відкотити» in its expanded row with the last day; the table row itself has none", async () => {
+describe("IMP-16@poc — «Відкотити» in the history", () => {
+  it("IMP-16@poc FR 1: an applied batch inside the 7 days offers «Відкотити» in its expanded row with the last day; the table row itself has none", async () => {
     renderAt(AT, api([record(BATCH, FILE, "mono.csv")]).client);
     const table = await screen.findByRole("table", { name: "Історія імпорту" });
     expect(within(table).queryByRole("button", { name: /^Відкотити/ })).toBeNull();
@@ -86,7 +86,7 @@ describe("IMP-16@PoC — «Відкотити» in the history", () => {
     expect(within(detail).getByText(/^Відкотити можна до /)).toBeTruthy();
   });
 
-  it("IMP-16@PoC AC4: a batch applied 8 days ago has no «Відкотити» action; nor has a rolled-back one", async () => {
+  it("IMP-16@poc AC4: a batch applied 8 days ago has no «Відкотити» action; nor has a rolled-back one", async () => {
     renderAt(
       AT,
       api([
@@ -106,7 +106,7 @@ describe("IMP-16@PoC — «Відкотити» in the history", () => {
     expect(screen.getAllByText("Відкочено").length).toBeGreaterThan(0);
   });
 
-  it("IMP-16@PoC FR 4, AC2: the dialog shows the counts, the box «Залишити змінені вручну» is on, and the confirmation sends keep-changed; the row becomes «Відкочено» without the action", async () => {
+  it("IMP-16@poc FR 4, AC2: the dialog shows the counts, the box «Залишити змінені вручну» is on, and the confirmation sends keep-changed; the row becomes «Відкочено» without the action", async () => {
     const { client, calls } = api([record(BATCH, FILE, "mono.csv")], {
       [`POST /v1/import/batches/${BATCH}/rollback`]: {
         status: 200,
@@ -132,7 +132,7 @@ describe("IMP-16@PoC — «Відкотити» in the history", () => {
     expect(screen.getAllByText("Відкочено").length).toBeGreaterThan(0);
   });
 
-  it("IMP-16@PoC FR 4: with the box off the confirmation sends mode all", async () => {
+  it("IMP-16@poc FR 4: with the box off the confirmation sends mode all", async () => {
     const { client, calls } = api([record(BATCH, FILE, "mono.csv")], {
       [`POST /v1/import/batches/${BATCH}/rollback`]: {
         status: 200,
@@ -153,7 +153,7 @@ describe("IMP-16@PoC — «Відкотити» in the history", () => {
     expect(posts(calls, "/rollback")[0]!.body).toEqual({ mode: "all" });
   });
 
-  it("IMP-16@PoC FR 4: while the counts load «Відкотити» in the dialog is disabled", async () => {
+  it("IMP-16@poc FR 4: while the counts load «Відкотити» in the dialog is disabled", async () => {
     let release: (r: Reply) => void = () => undefined;
     const pending = new Promise<Reply>((r) => (release = r));
     const { client, calls } = api([record(BATCH, FILE, "mono.csv")], {
@@ -175,7 +175,7 @@ describe("IMP-16@PoC — «Відкотити» in the history", () => {
     ).toBeNull();
   });
 
-  it("IMP-16@PoC FR 4: while the rollback runs the confirmation is busy and says «Відкочуємо…», the dialog cannot be dismissed (Escape, «Скасувати», «✕»), and when it ends with an error the dialog opens again", async () => {
+  it("IMP-16@poc FR 4: while the rollback runs the confirmation is busy and says «Відкочуємо…», the dialog cannot be dismissed (Escape, «Скасувати», «✕»), and when it ends with an error the dialog opens again", async () => {
     let fail: (r: Reply) => void = () => undefined;
     const running = new Promise<Reply>((r) => (fail = r));
     const { client, calls } = api([record(BATCH, FILE, "mono.csv")], {
@@ -209,7 +209,7 @@ describe("IMP-16@PoC — «Відкотити» in the history", () => {
     expect(within(detail).getByRole("button", { name: /^Відкотити партію від / })).toBeTruthy();
   });
 
-  it("IMP-16@PoC FR 1: a rollback refused because the time has passed (IMPORT_ROLLBACK_EXPIRED) says so in the dialog and the batch stays in the history as it was", async () => {
+  it("IMP-16@poc FR 1: a rollback refused because the time has passed (IMPORT_ROLLBACK_EXPIRED) says so in the dialog and the batch stays in the history as it was", async () => {
     const { client, calls } = api([record(BATCH, FILE, "mono.csv")], {
       [`POST /v1/import/batches/${BATCH}/rollback`]: problem(409, "IMPORT_ROLLBACK_EXPIRED"),
     });
@@ -225,7 +225,7 @@ describe("IMP-16@PoC — «Відкотити» in the history", () => {
     expect(screen.queryByText("Відкочено")).toBeNull();
   });
 
-  it("IMP-16@PoC FR 1: a rollback refused because the batch changed (BATCH_STATE_CONFLICT) asks to refresh the page and does not mark the batch rolled back", async () => {
+  it("IMP-16@poc FR 1: a rollback refused because the batch changed (BATCH_STATE_CONFLICT) asks to refresh the page and does not mark the batch rolled back", async () => {
     const { client, calls } = api([record(BATCH, FILE, "mono.csv")], {
       [`POST /v1/import/batches/${BATCH}/rollback`]: problem(409, "BATCH_STATE_CONFLICT"),
     });
@@ -243,7 +243,7 @@ describe("IMP-16@PoC — «Відкотити» in the history", () => {
     expect(screen.queryByText("Відкочено")).toBeNull();
   });
 
-  it("IMP-16@PoC FR 1: «Скасувати» and Escape close the dialog without sending a rollback, and focus returns to «Відкотити» of the row", async () => {
+  it("IMP-16@poc FR 1: «Скасувати» and Escape close the dialog without sending a rollback, and focus returns to «Відкотити» of the row", async () => {
     const { client, calls } = api([record(BATCH, FILE, "mono.csv")]);
     renderAt(AT, client);
     const detail = await expand();
@@ -262,7 +262,7 @@ describe("IMP-16@PoC — «Відкотити» in the history", () => {
     expect(posts(calls, "/rollback")).toHaveLength(0);
   });
 
-  it("IMP-16@PoC FR 9: a rolled-back batch stays in the history, marked «Відкочено» in the date cell", async () => {
+  it("IMP-16@poc FR 9: a rolled-back batch stays in the history, marked «Відкочено» in the date cell", async () => {
     renderAt(
       AT,
       api([
@@ -277,10 +277,10 @@ describe("IMP-16@PoC — «Відкотити» in the history", () => {
   });
 });
 
-describe("IMP-14@PoC FR 3 — the error file from the history", () => {
+describe("IMP-14@poc FR 3 — the error file from the history", () => {
   const LINK = `POST /v1/import/batches/${BATCH}/files/${FILE}/errors/link`;
 
-  it("IMP-14@PoC FR 3, FLW-10@PoC AC2 (history part): «Файл помилок» of an applied file asks the signed link and opens it in the interface language; the apostrophe before a negative amount is explained", async () => {
+  it("IMP-14@poc FR 3, FLW-10@poc AC2 (history part): «Файл помилок» of an applied file asks the signed link and opens it in the interface language; the apostrophe before a negative amount is explained", async () => {
     const opened = vi.spyOn(window, "open").mockReturnValue(null);
     const { client, calls } = api([record(BATCH, FILE, "mono.csv", {}, 3)], {
       [LINK]: { status: 200, body: { token: "ef-1", expiresAt: ahead(0.01), rows: 3 } },
@@ -295,7 +295,7 @@ describe("IMP-14@PoC FR 3 — the error file from the history", () => {
     opened.mockRestore();
   });
 
-  it("IMP-14@PoC FR 3: a file with no error rows (not found) is told so; any other failure says it could not open the file", async () => {
+  it("IMP-14@poc FR 3: a file with no error rows (not found) is told so; any other failure says it could not open the file", async () => {
     const opened = vi.spyOn(window, "open").mockReturnValue(null);
     let reply: Reply = problem(404, "NOT_FOUND");
     renderAt(AT, api([record(BATCH, FILE, "mono.csv", {}, 3)], { [LINK]: (() => reply) as never }).client);
@@ -314,7 +314,7 @@ describe("IMP-14@PoC FR 3 — the error file from the history", () => {
     opened.mockRestore();
   });
 
-  it("IMP-14@PoC FR 3: each file has its own «Файл помилок» button, a native button reachable by Tab", async () => {
+  it("IMP-14@poc FR 3: each file has its own «Файл помилок» button, a native button reachable by Tab", async () => {
     const two = record(BATCH, FILE, "a.csv", {}, 2);
     two.files.push({ ...two.files[0]!, fileId: OLD_FILE, fileName: "b.csv", errorRows: 1 });
     renderAt(AT, api([two]).client);
@@ -326,7 +326,7 @@ describe("IMP-14@PoC FR 3 — the error file from the history", () => {
     }
   });
 
-  it("IMP-14@PoC FR 3: in English the buttons, the hint and the link language are English", async () => {
+  it("IMP-14@poc FR 3: in English the buttons, the hint and the link language are English", async () => {
     const opened = vi.spyOn(window, "open").mockReturnValue(null);
     const child = CHILDREN.find((c) => c.id === "importHistory")!;
     const client = api([record(BATCH, FILE, "mono.csv", {}, 3)], {
@@ -350,8 +350,8 @@ describe("IMP-14@PoC FR 3 — the error file from the history", () => {
   });
 });
 
-describe("IMP-01@PoC FR 9, IMP-14@PoC FR 1 — the error rows of a file in the history", () => {
-  it("IMP-01@PoC FR 9, IMP-14@PoC FR 1: a file with no row in its error file shows neither «Файл помилок» nor the apostrophe hint", async () => {
+describe("IMP-01@poc FR 9, IMP-14@poc FR 1 — the error rows of a file in the history", () => {
+  it("IMP-01@poc FR 9, IMP-14@poc FR 1: a file with no row in its error file shows neither «Файл помилок» nor the apostrophe hint", async () => {
     renderAt(AT, api([record(BATCH, FILE, "mono.csv", {}, 0)]).client);
     const detail = await expand();
     expect(within(detail).getByRole("button", { name: "Оригінал mono.csv" })).toBeTruthy();
@@ -360,7 +360,7 @@ describe("IMP-01@PoC FR 9, IMP-14@PoC FR 1 — the error rows of a file in the h
     expect(within(detail).queryByText(/Рядків у файлі помилок/)).toBeNull();
   });
 
-  it("IMP-01@PoC FR 9, IMP-14@PoC FR 1: only the file with error rows has the button and its count; the hint shows once", async () => {
+  it("IMP-01@poc FR 9, IMP-14@poc FR 1: only the file with error rows has the button and its count; the hint shows once", async () => {
     const two = record(BATCH, FILE, "a.csv", {}, 0);
     two.files.push({ ...two.files[0]!, fileId: OLD_FILE, fileName: "b.csv", errorRows: 7 });
     renderAt(AT, api([two]).client);

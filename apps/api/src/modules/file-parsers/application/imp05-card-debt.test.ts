@@ -3,7 +3,7 @@ import { readCardDebt, type StatementOptions } from "../domain/index.ts";
 import { parseStatement } from "./parse-statement.ts";
 
 /**
- * IMP-05@PoC FR 6, Рішення власника (2026-11-20), п. 6: on an account of kind «кредитна картка» a positive printed
+ * IMP-05@poc FR 6, Рішення власника (2026-11-20), п. 6: on an account of kind «кредитна картка» a positive printed
  * balance is the debt. The sign basis of the balances, the opening and the closing is inverted only when the balance
  * chain confirms it; the rows' amounts are never inverted (a reading that inverts them is the printed chain negated and
  * confirms nothing: Рішення ведучого (2026-11-20; власник не схвалював; #643)). Otherwise the batch gets «знак картки»
@@ -33,8 +33,8 @@ const DEBT_POSITIVE_ROWS = [
   "Кінцевий залишок:;140,00",
 ];
 
-describe("IMP-05@PoC FR 6: a credit card's positive balance is debt when the balance chain confirms it", () => {
-  it("IMP-05@PoC FR 6: purchases printed positive — the chain holds as printed and confirms no debt basis: nothing is inverted, «знак картки»", () => {
+describe("IMP-05@poc FR 6: a credit card's positive balance is debt when the balance chain confirms it", () => {
+  it("IMP-05@poc FR 6: purchases printed positive — the chain holds as printed and confirms no debt basis: nothing is inverted, «знак картки»", () => {
     const p = parse(DEBT_POSITIVE_ROWS, CREDIT);
     expect(amounts(p)).toEqual(["50.00", "20.00", "-30.00", "0.00"]);
     expect(balances(p)).toEqual(["150.00", "170.00", "140.00", "140.00"]);
@@ -55,7 +55,7 @@ describe("IMP-05@PoC FR 6: a credit card's positive balance is debt when the bal
     });
   });
 
-  it("IMP-05@PoC FR 6: a card that prints purchases negative and the debt positive keeps its amounts; the balances, opening and closing are inverted and the chain confirms every row", () => {
+  it("IMP-05@poc FR 6: a card that prints purchases negative and the debt positive keeps its amounts; the balances, opening and closing are inverted and the chain confirms every row", () => {
     const p = parse(
       [
         "Вхідний залишок:;100,00",
@@ -89,7 +89,7 @@ describe("IMP-05@PoC FR 6: a credit card's positive balance is debt when the bal
     expect(codes(p)).not.toContain("card-sign");
   });
 
-  it("IMP-05@PoC FR 6: without a balance chain nothing is inverted — the totals confirm no sign and the batch has «знак картки» (#632 follow-up)", () => {
+  it("IMP-05@poc FR 6: without a balance chain nothing is inverted — the totals confirm no sign and the batch has «знак картки» (#632 follow-up)", () => {
     const lines = [
       "Вхідний залишок:;100,00",
       "Дата;Сума;Опис",
@@ -119,7 +119,7 @@ describe("IMP-05@PoC FR 6: a credit card's positive balance is debt when the bal
     expect(codes(current)).not.toContain("card-sign");
   });
 
-  it("IMP-05@PoC FR 6: a broken chain confirms no row in the debt basis — «знак картки» whatever the majority", () => {
+  it("IMP-05@poc FR 6: a broken chain confirms no row in the debt basis — «знак картки» whatever the majority", () => {
     const partly = parse(
       [
         "Дата;Сума;Залишок;Опис",
@@ -182,7 +182,7 @@ describe("IMP-05@PoC FR 6: a credit card's positive balance is debt when the bal
     expect(codes(single)).toContain("card-sign");
   });
 
-  it("IMP-05@PoC FR 6: the rule applies only to a credit card with a positive printed balance and no negative one", () => {
+  it("IMP-05@poc FR 6: the rule applies only to a credit card with a positive printed balance and no negative one", () => {
     const debit = parse(DEBT_POSITIVE_ROWS, account("debit-card"));
     expect(debit.checks.cardDebt).toBeNull();
     expect(amounts(debit)).toEqual(["50.00", "20.00", "-30.00", "0.00"]);
@@ -211,7 +211,7 @@ describe("IMP-05@PoC FR 6: a credit card's positive balance is debt when the bal
     expect(zero.checks.cardDebt).toBeNull();
   });
 
-  it("IMP-05@PoC FR 6: balances are inverted exactly at their printed scale; a zero carries no sign; the amounts are kept", () => {
+  it("IMP-05@poc FR 6: balances are inverted exactly at their printed scale; a zero carries no sign; the amounts are kept", () => {
     const events = {
       events: [
         {

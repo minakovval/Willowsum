@@ -29,7 +29,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-02@PoC FR 5, AC11 (#698 owner report) on a real PostgreSQL through the real API, the real parse worker, the
+ * IMP-02@poc FR 5, AC11 (#698 owner report) on a real PostgreSQL through the real API, the real parse worker, the
  * transactions hand-off and the journal: a monobank card statement whose rows carry the bank's commission is applied
  * whole — no row refused for its fee — each such row is one transaction with the bank's fee beside its amount and one
  * journal entry with a main leg and a fee leg, and the account ends where the file's «Залишок після операції» does.
@@ -275,8 +275,8 @@ const entryOf = async (space: { householdId: string }, transactionId: string) =>
 const legs = (entry: Awaited<ReturnType<typeof entryOf>>) =>
   entry.legs.map((l) => [l.kind, l.amount.toDecimalString()]);
 
-describe("IMP-02@PoC FR 5: a monobank statement with commissions is applied whole (#698)", () => {
-  it("IMP-02@PoC AC11: every row is written — the fee rows with the bank's fee and a main and a fee leg; the account ends at the file's closing balance", async () => {
+describe("IMP-02@poc FR 5: a monobank statement with commissions is applied whole (#698)", () => {
+  it("IMP-02@poc AC11: every row is written — the fee rows with the bank's fee and a main and a fee leg; the account ends at the file's closing balance", async () => {
     const space = await newSpace("UAH");
     const { result } = await applied(space, "mono-lystopad.csv", MONO_FEES);
     expect(result.counts).toMatchObject({ import: 6 });
@@ -316,7 +316,7 @@ describe("IMP-02@PoC FR 5: a monobank statement with commissions is applied whol
     expect(rows.map((r) => r.fee).sort()).toEqual(["20", "265", "91", null, null, null].sort());
   });
 
-  it("IMP-02@PoC FR 5: an edit of a fee row's amount keeps the fee leg and moves the account by the new amount; an amount of the fee alone is one plain posting", async () => {
+  it("IMP-02@poc FR 5: an edit of a fee row's amount keeps the fee leg and moves the account by the new amount; an amount of the fee alone is one plain posting", async () => {
     const space = await newSpace("UAH");
     await applied(space, "mono-lystopad.csv", MONO_FEES);
     const atm = (await listed(space)).find((t) => t["bankDescription"] === "Банкомат Синтетик")!;
@@ -342,7 +342,7 @@ describe("IMP-02@PoC FR 5: a monobank statement with commissions is applied whol
     expect(after.plus(Money.of(OPENING, "UAH")).equals(Money.of("64994", "UAH"))).toBe(true);
   });
 
-  it("IMP-02@PoC FR 5: the same batch applied twice at once writes each fee row and its fee once", async () => {
+  it("IMP-02@poc FR 5: the same batch applied twice at once writes each fee row and its fee once", async () => {
     const space = await newSpace("UAH");
     const { batchId } = await parsed(space, "mono-lystopad.csv", MONO_FEES);
     const [a, b] = await Promise.all([apply(space, batchId), apply(space, batchId)]);
@@ -354,7 +354,7 @@ describe("IMP-02@PoC FR 5: a monobank statement with commissions is applied whol
     expect(balance.plus(Money.of(OPENING, "UAH")).equals(Money.of(CLOSING, "UAH"))).toBe(true);
   });
 
-  it("IMP-02@PoC FR 5: another space never sees the bank's fee — the transaction is «not found»", async () => {
+  it("IMP-02@poc FR 5: another space never sees the bank's fee — the transaction is «not found»", async () => {
     const owner = await newSpace("UAH");
     await applied(owner, "mono-lystopad.csv", MONO_FEES);
     const atm = (await listed(owner)).find((t) => t["bankDescription"] === "Банкомат Синтетик")!;

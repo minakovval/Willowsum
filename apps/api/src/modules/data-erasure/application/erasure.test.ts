@@ -59,8 +59,8 @@ function fakeDeps(calls: string[]): ErasureDeps {
   };
 }
 
-describe("NFR-12@PoC FR 3 (#296 no. 11, #306 no. 4): the queue consumers are swept after the last step", () => {
-  it("NFR-12@PoC FR 3: after the space's key the consumers of the queues (categorization, goals, recurring) are erased once more, the log last", async () => {
+describe("NFR-12@poc FR 3 (#296 no. 11, #306 no. 4): the queue consumers are swept after the last step", () => {
+  it("NFR-12@poc FR 3: after the space's key the consumers of the queues (categorization, goals, recurring) are erased once more, the log last", async () => {
     const calls: string[] = [];
     await runErasure(fakeDeps(calls), "00000000-0000-4000-8000-0000000000cc");
     const after = calls.slice(calls.indexOf("space") + 1);
@@ -78,7 +78,7 @@ describe("NFR-12@PoC FR 3 (#296 no. 11, #306 no. 4): the queue consumers are swe
 });
 
 describe("SEC-802 (IMP-03 refund pairs): the transfer-matching step", () => {
-  it("NFR-12@PoC FR 3: the confirmed refund pairs are erased after the transactions and before the category tree", async () => {
+  it("NFR-12@poc FR 3: the confirmed refund pairs are erased after the transactions and before the category tree", async () => {
     const calls: string[] = [];
     await runErasure(fakeDeps(calls), "00000000-0000-4000-8000-0000000000cc");
     const at = calls.indexOf("transfer-matching");
@@ -89,7 +89,7 @@ describe("SEC-802 (IMP-03 refund pairs): the transfer-matching step", () => {
 });
 
 describe("#505 item 2: the stored files of a space", () => {
-  it("NFR-12@PoC FR 3: the files are erased after the import batches that name them and before the space's key", async () => {
+  it("NFR-12@poc FR 3: the files are erased after the import batches that name them and before the space's key", async () => {
     const calls: string[] = [];
     await runErasure(fakeDeps(calls), "00000000-0000-4000-8000-0000000000cc");
     const at = calls.indexOf("file-storage");
@@ -99,7 +99,7 @@ describe("#505 item 2: the stored files of a space", () => {
     expect(calls.filter((c) => c === "file-storage")).toHaveLength(1);
   });
 
-  it("NFR-12@PoC FR 3: a failure of the files step stops the run before the key and records no completion", async () => {
+  it("NFR-12@poc FR 3: a failure of the files step stops the run before the key and records no completion", async () => {
     const calls: string[] = [];
     const deps = fakeDeps(calls);
     const appended: string[] = [];

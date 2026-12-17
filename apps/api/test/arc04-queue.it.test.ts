@@ -42,7 +42,7 @@ import {
 import { migrateRealModules, createRealModulesDatabase } from "./real-modules.ts";
 
 /**
- * ARC-04@PoC on a real PostgreSQL (with ARC-02 FR 2 and NFR-05 FR 6): the job queue and the outbox in the modules'
+ * ARC-04@poc on a real PostgreSQL (with ARC-02 FR 2 and NFR-05 FR 6): the job queue and the outbox in the modules'
  * own schemas. Two fixture modules ship the platform's queue migration verbatim: `queue-producer` publishes «thing
  * created», `queue-consumer` records each event (and runs the test jobs) as rows of `effects`.
  */
@@ -123,8 +123,8 @@ afterAll(async () => {
   await db?.drop();
 });
 
-describe("ARC-04@PoC: the job queue and the outbox in PostgreSQL", () => {
-  it("ARC-04@PoC FR 1: the queue and the outbox are tables in each module's own schema, under the household policy", async () => {
+describe("ARC-04@poc: the job queue and the outbox in PostgreSQL", () => {
+  it("ARC-04@poc FR 1: the queue and the outbox are tables in each module's own schema, under the household policy", async () => {
     for (const module of [PRODUCER, CONSUMER]) {
       const sql = readFileSync(`${fixtures}/${module}/adapters/db/migrations/0001_queue.sql`, "utf8");
       expect(sql.startsWith(QUEUE_TABLES_SQL)).toBe(true);
@@ -195,7 +195,7 @@ describe("ARC-04@PoC: the job queue and the outbox in PostgreSQL", () => {
       "utf8",
     );
     expect(recurringSql.startsWith(QUEUE_TABLES_SQL)).toBe(true);
-    // The «clear all data» jobs of the data-erasure module (NFR-12 / ACC-07@PoC v2, ARC-04 FR 2).
+    // The «clear all data» jobs of the data-erasure module (NFR-12 / ACC-07@accounts, ARC-04 FR 2).
     const dataErasureSql = readFileSync(
       `${apiDir}/src/modules/data-erasure/adapters/db/migrations/0001_queue.sql`,
       "utf8",
@@ -255,7 +255,7 @@ describe("ARC-04@PoC: the job queue and the outbox in PostgreSQL", () => {
     expect(seen).toBe(0);
   });
 
-  it("ARC-04@PoC FR 2: an event commits with its change and reaches the consumer; a rolled-back change publishes nothing", async () => {
+  it("ARC-04@poc FR 2: an event commits with its change and reaches the consumer; a rolled-back change publishes nothing", async () => {
     const thing = await createThing(spaceA);
     await expect(createThing(spaceB, true)).rejects.toThrow("rolled back");
     expect(await rows("SELECT household_id FROM queue_producer.outbox_events")).toEqual([
@@ -268,7 +268,7 @@ describe("ARC-04@PoC: the job queue and the outbox in PostgreSQL", () => {
     expect(await rows("SELECT 1 FROM queue_producer.outbox_events WHERE dispatched_at IS NULL")).toEqual([]);
   });
 
-  it("ARC-04@PoC FR 2: a change in one of 300 spaces reaches its consumer at once through the wake-up, though the next sweep of all spaces is a minute away", async () => {
+  it("ARC-04@poc FR 2: a change in one of 300 spaces reaches its consumer at once through the wake-up, though the next sweep of all spaces is a minute away", async () => {
     const wakeups = pgWakeups({ connectionString: urlAs(db.url, CONTEXT_ROLE, password) });
     // The listener tells «any space» (null) once its LISTEN is in place: wait for it, or that late null turns the pass
     // after the first sweep into another sweep, which then serves the change without any wake-up.
@@ -312,7 +312,7 @@ describe("ARC-04@PoC: the job queue and the outbox in PostgreSQL", () => {
     }
   });
 
-  it("ARC-04@PoC FR 3, NFR-05@PoC FR 6: the same job twice is one job; an event handed over twice is one job; a failed run leaves nothing and the retry gives the same result", async () => {
+  it("ARC-04@poc FR 3, NFR-05@poc FR 6: the same job twice is one job; an event handed over twice is one job; a failed run leaves nothing and the retry gives the same result", async () => {
     const first = await databases
       .for(CONSUMER)
       .inHousehold(spaceA, (q) => enqueueJob(q, flaky, "same", { note: "x" }));
@@ -342,7 +342,7 @@ describe("ARC-04@PoC: the job queue and the outbox in PostgreSQL", () => {
     expect(await rows("SELECT count(*)::int AS n FROM queue_consumer.effects")).toEqual([{ n: 1 }]);
   });
 
-  it("ARC-04@PoC FR 4, criterion «Задачі в черзі невдалих»: 8 attempts with growing delays, then the dead-letter queue and an «error» event without the space's data", async () => {
+  it("ARC-04@poc FR 4, criterion «Задачі в черзі невдалих»: 8 attempts with growing delays, then the dead-letter queue and an «error» event without the space's data", async () => {
     await databases.for(CONSUMER).inHousehold(spaceB, (q) => enqueueJob(q, flaky, "doomed", { note: "x" }));
     b.flakyFailures = 100;
     // With the real delays: the first failure puts the job back about 10 s ahead.
@@ -379,7 +379,7 @@ describe("ARC-04@PoC: the job queue and the outbox in PostgreSQL", () => {
     expect(text).not.toContain("doomed");
   });
 
-  it("ARC-04@PoC FR 5: heavy jobs of all spaces share one limit; light jobs run beside them", async () => {
+  it("ARC-04@poc FR 5: heavy jobs of all spaces share one limit; light jobs run beside them", async () => {
     let open!: () => void;
     b.hold = new Promise<void>((resolve) => (open = resolve));
     for (const space of [spaceA, spaceB])
@@ -406,8 +406,8 @@ describe("ARC-04@PoC: the job queue and the outbox in PostgreSQL", () => {
   });
 });
 
-describe("ARC-02@PoC FR 2 and the forced stop: workers keep no state", () => {
-  it("ARC-02@PoC FR 2: two workers share the queue; the one stopped returns its job without using an attempt and the other finishes it", async () => {
+describe("ARC-02@poc FR 2 and the forced stop: workers keep no state", () => {
+  it("ARC-02@poc FR 2: two workers share the queue; the one stopped returns its job without using an attempt and the other finishes it", async () => {
     await createThing(spaceA);
     b.block = "until-abort";
     const first = worker();
@@ -428,7 +428,7 @@ describe("ARC-02@PoC FR 2 and the forced stop: workers keep no state", () => {
     expect(await rows("SELECT count(*)::int AS n FROM queue_consumer.effects")).toEqual([{ n: 1 }]);
   });
 
-  it("ARC-04@PoC criterion «Втрачені події при збої процесу»: a worker killed mid-run (SIGKILL) loses no event; another delivers each one once", async () => {
+  it("ARC-04@poc criterion «Втрачені події при збої процесу»: a worker killed mid-run (SIGKILL) loses no event; another delivers each one once", async () => {
     const things = new Set<string>();
     for (let i = 0; i < 10; i++) things.add(await createThing(i % 2 ? spaceA : spaceB));
     const child = spawn(process.execPath, ["test/fixtures/queue-worker-child.ts"], {
@@ -574,8 +574,8 @@ describe("ARC-04 follow-ups of #174 with the first real user of the queue (ARC-1
   });
 });
 
-describe("ARC-02@PoC FR 2 on PostgreSQL: a failed step leaves no job claimed and no space mixed up", () => {
-  it("ARC-02@PoC FR 2: a claim that fails half-way in one space rolls back (the job stays queued, no lease), the other space runs in its own context, and the next pass takes the job", async () => {
+describe("ARC-02@poc FR 2 on PostgreSQL: a failed step leaves no job claimed and no space mixed up", () => {
+  it("ARC-02@poc FR 2: a claim that fails half-way in one space rolls back (the job stays queued, no lease), the other space runs in its own context, and the next pass takes the job", async () => {
     for (const space of [spaceA, spaceB])
       await databases.for(CONSUMER).inHousehold(space, (q) => enqueueJob(q, light, "x", { note: "l" }));
     const setup = queueSetup(databases, b);
@@ -619,7 +619,7 @@ describe("ARC-02@PoC FR 2 on PostgreSQL: a failed step leaves no job claimed and
   });
 });
 
-describe("ARC-04@PoC FR 2 on PostgreSQL: the wake-up carries the space id only and is a hint, never an order", () => {
+describe("ARC-04@poc FR 2 on PostgreSQL: the wake-up carries the space id only and is a hint, never an order", () => {
   async function listen(): Promise<{ payloads: string[]; close: () => Promise<void> }> {
     const c = new pg.Client({ connectionString: urlAs(db.url, CONTEXT_ROLE, password) });
     await c.connect();
@@ -631,7 +631,7 @@ describe("ARC-04@PoC FR 2 on PostgreSQL: the wake-up carries the space id only a
     return { payloads, close: () => c.end() };
   }
 
-  it("ARC-04@PoC FR 2: an event or a new job notifies exactly the space id at commit; a rolled-back change and a duplicate job notify nothing", async () => {
+  it("ARC-04@poc FR 2: an event or a new job notifies exactly the space id at commit; a rolled-back change and a duplicate job notify nothing", async () => {
     const l = await listen();
     try {
       await createThing(spaceA);
@@ -647,7 +647,7 @@ describe("ARC-04@PoC FR 2 on PostgreSQL: the wake-up carries the space id only a
     }
   });
 
-  it("ARC-04@PoC FR 2: a payload that is not a space id asks for a sweep; a lost listening connection asks for a sweep when it returns and wakes again", async () => {
+  it("ARC-04@poc FR 2: a payload that is not a space id asks for a sweep; a lost listening connection asks for a sweep when it returns and wakes again", async () => {
     const wakeups = pgWakeups({ connectionString: urlAs(db.url, CONTEXT_ROLE, password) });
     const got: (string | null)[] = [];
     wakeups.subscribe((h) => got.push(h));

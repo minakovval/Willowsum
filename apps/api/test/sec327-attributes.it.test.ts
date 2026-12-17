@@ -22,7 +22,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { leakText } from "./leak-text.ts";
 
 /**
- * Security review of PR 327 (BUD-13@PoC a): roles, isolation, bounds, gating, masking, RLS and erasure.
+ * Security review of PR 327 (BUD-13@poc a): roles, isolation, bounds, gating, masking, RLS and erasure.
  * space's tags (renamed, merged, deleted with their count), the filter «Теги», the bulk action «Додати теги» (DAT-03
  * FR 2) and «Вибрано N · Сума ±X €» (FR 9). Every name and amount is synthetic; the session is the test's principal
  * header; the clock is fixed.
@@ -216,7 +216,7 @@ const bulk = (space: Space, body: unknown, preview: boolean, principal: { role?:
   });
 
 describe("sec327: roles", () => {
-  it("BUD-13@PoC FR 2: a viewer and an advisor read tags but change no note, tag or bulk tag", async () => {
+  it("BUD-13@poc FR 2: a viewer and an advisor read tags but change no note, tag or bulk tag", async () => {
     const space = await newSpace();
     const t = await add(space, await createAccount(space), "-1.00");
     await attributes(space, t.id, { note: "n", tags: ["a"] });
@@ -243,7 +243,7 @@ describe("sec327: roles", () => {
     expect(await get(space, t.id)).toMatchObject({ note: "n", tags: [{ name: "a" }] });
   });
 
-  it("BUD-13@PoC: a scoped member changes no tag (403) and gets no selection sum (404)", async () => {
+  it("BUD-13@poc: a scoped member changes no tag (403) and gets no selection sum (404)", async () => {
     const space = await newSpace();
     const t = await add(space, await createAccount(space), "-1.00");
     await attributes(space, t.id, { tags: ["a"] });
@@ -263,7 +263,7 @@ describe("sec327: roles", () => {
 });
 
 describe("sec327: another space", () => {
-  it("BUD-13@PoC AC7: renaming one's own tag onto another space's tag name merges nothing across spaces; bulk on its ids changes nothing", async () => {
+  it("BUD-13@poc AC7: renaming one's own tag onto another space's tag name merges nothing across spaces; bulk on its ids changes nothing", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const t = await add(owner, await createAccount(owner), "-1.00");
@@ -298,7 +298,7 @@ describe("sec327: another space", () => {
 });
 
 describe("sec327: input bounds and the array filter", () => {
-  it("BUD-13@PoC FR 1, FR 2: the note over 2 000, a tag over 60, 21 tags, 501 selected ids and 51 filter values are refused", async () => {
+  it("BUD-13@poc FR 1, FR 2: the note over 2 000, a tag over 60, 21 tags, 501 selected ids and 51 filter values are refused", async () => {
     const space = await newSpace();
     const t = await add(space, await createAccount(space), "-1.00");
     expect((await attributes(space, t.id, { note: "н".repeat(2001) })).statusCode).toBe(400);
@@ -355,7 +355,7 @@ describe("sec327: input bounds and the array filter", () => {
 });
 
 describe("sec327: feature key gating", () => {
-  it("BUD-13@PoC: rename and delete are behind `transactions.attributes`; the selection sum behind `transactions.manual`", async () => {
+  it("BUD-13@poc: rename and delete are behind `transactions.attributes`; the selection sum behind `transactions.manual`", async () => {
     const space = await newSpace();
     const t = await add(space, await createAccount(space), "-1.00");
     await attributes(space, t.id, { tags: ["a"] });
@@ -373,7 +373,7 @@ describe("sec327: feature key gating", () => {
   });
 
   // Blocking: the bulk action is gated by `data.bulk_actions` only, so «Додати теги» writes tags (and creates tags of the space) while `transactions.attributes` is off.
-  it("BUD-13@PoC: «Додати теги» is refused while `transactions.attributes` is off", async () => {
+  it("BUD-13@poc: «Додати теги» is refused while `transactions.attributes` is off", async () => {
     const space = await newSpace();
     const t = await add(space, await createAccount(space), "-1.00");
     off.add("transactions.attributes");
@@ -449,7 +449,7 @@ describe("sec327: no note or tag name in the audit log, the queue or an error bo
     expect(payloads).not.toContain("тег-секрет");
   });
 
-  it("DAT-03@PoC FR 11, П-10: the group entry of «Додати теги» exists once the worker ran and masks the tag names", async () => {
+  it("DAT-03@poc FR 11, П-10: the group entry of «Додати теги» exists once the worker ran and masks the tag names", async () => {
     const space = await newSpace();
     const t = await add(space, await createAccount(space), "-1.00");
     await attributes(space, t.id, { tags: ["ГРУПА-СЕКРЕТ-0"] });
@@ -509,7 +509,7 @@ describe("sec327: schema", () => {
     expect(grants.rows).toEqual([]);
   });
 
-  it("NFR-12@PoC FR 3: the erasure takes the space's tags with its transactions; the neighbour keeps its own", async () => {
+  it("NFR-12@poc FR 3: the erasure takes the space's tags with its transactions; the neighbour keeps its own", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const t = await add(space, await createAccount(space), "-1.00");

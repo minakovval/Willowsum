@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { defaultZoneTodays } from "../src/modules/household/index.ts";
 
 /**
- * ARC-03@PoC FR 7 and its criterion «Модуль, що обчислює «сьогодні» сам, а не через `today(space)`» — 0, checked in CI
+ * ARC-03@poc FR 7 and its criterion «Модуль, що обчислює «сьогодні» сам, а не через `today(space)`» — 0, checked in CI
  * on the modules' code (wave 2 plan row 178). No server module under src/modules computes «сьогодні» in the hard-coded
  * Kyiv zone: no `Europe/Kyiv` (or `Europe/Kiev`) literal in code and no call of the Kyiv date helpers (`kyivToday` of
  * platform/lists, `kyivDate` of fx-rates). The one place that turns a moment into a space's date is household's
@@ -77,8 +77,8 @@ const offenders = (): string[] =>
     .filter((file) => file !== HELPER && computesKyivToday(readFileSync(join(API, file), "utf8")))
     .sort();
 
-describe("ARC-03@PoC FR 7: no module computes «сьогодні» in a hard-coded Kyiv zone", () => {
-  it("ARC-03@PoC FR 7: the check flags a Kyiv formatter and the Kyiv helpers, and not a comment or a space's zone", () => {
+describe("ARC-03@poc FR 7: no module computes «сьогодні» in a hard-coded Kyiv zone", () => {
+  it("ARC-03@poc FR 7: the check flags a Kyiv formatter and the Kyiv helpers, and not a comment or a space's zone", () => {
     // The old code of transactions, recurring and goals, and the shapes a new module could take.
     expect(computesKyivToday(`today: () => kyivToday(options.clock.now()),`)).toBe(true);
     expect(computesKyivToday(`const t = kyivDate(deps.now());`)).toBe(true);
@@ -94,7 +94,7 @@ describe("ARC-03@PoC FR 7: no module computes «сьогодні» in a hard-cod
     expect(computesKyivToday(`spaceToday(settings.timeZone, new Date(now()))`)).toBe(false);
   });
 
-  it("ARC-03@PoC FR 7: transactions, recurring, goals, budget, accounts, cashflow, debt-payoff, liabilities and the rates reporting take «сьогодні» from today(space); only the listed follow-ups are left", () => {
+  it("ARC-03@poc FR 7: transactions, recurring, goals, budget, accounts, cashflow, debt-payoff, liabilities and the rates reporting take «сьогодні» from today(space); only the listed follow-ups are left", () => {
     const found = offenders();
     for (const module of MOVED)
       expect(
@@ -104,7 +104,7 @@ describe("ARC-03@PoC FR 7: no module computes «сьогодні» in a hard-cod
     expect(found).toEqual(Object.keys(NOT_MOVED_YET).sort());
   });
 
-  it("ARC-03@PoC FR 7: the list totals (platform/lists/list-total.ts) are scanned, and name no Kyiv date helper or zone", () => {
+  it("ARC-03@poc FR 7: the list totals (platform/lists/list-total.ts) are scanned, and name no Kyiv date helper or zone", () => {
     for (const file of PLATFORM_FILES) {
       expect(readFileSync(join(API, file), "utf8"), file).toBeTruthy();
       expect(offenders(), file).not.toContain(file);
@@ -114,7 +114,7 @@ describe("ARC-03@PoC FR 7: no module computes «сьогодні» in a hard-cod
     expect(computesKyivToday(planted)).toBe(true);
   });
 
-  it("ARC-03@PoC FR 7: src/main.ts gives every moved module the one today(space) of module household", () => {
+  it("ARC-03@poc FR 7: src/main.ts gives every moved module the one today(space) of module household", () => {
     const main = codeOf(readFileSync(join(API, "main.ts"), "utf8"));
     expect(main).toMatch(/const spaceTodays = createSpaceTodays\(databases\.for\("household"\), /);
     for (const factory of [
@@ -141,7 +141,7 @@ describe("ARC-03@PoC FR 7: no module computes «сьогодні» in a hard-cod
     }
   });
 
-  it("ARC-03@PoC FR 7: src/main.ts gives the one-sided transfer check today(space), and no Kyiv date", () => {
+  it("ARC-03@poc FR 7: src/main.ts gives the one-sided transfer check today(space), and no Kyiv date", () => {
     const main = codeOf(readFileSync(join(API, "main.ts"), "utf8"));
     const start = main.indexOf("const oneSidedTransfers: OneSidedDeps = {");
     expect(start).toBeGreaterThan(-1);
@@ -150,7 +150,7 @@ describe("ARC-03@PoC FR 7: no module computes «сьогодні» in a hard-cod
     expect(main).not.toMatch(/\bkyiv(?:Today|Date)\b/);
   });
 
-  it("ARC-03@PoC FR 7: a wiring without the household database (module tests) gets the default zone of a space, UTC — not Kyiv", async () => {
+  it("ARC-03@poc FR 7: a wiring without the household database (module tests) gets the default zone of a space, UTC — not Kyiv", async () => {
     // 2026-11-16 23:30 UTC: already 2026-11-17 in Kyiv.
     const todays = defaultZoneTodays(() => Date.parse("2026-11-16T23:30:00Z"));
     expect(await todays.today("any-space")).toBe("2026-11-16");

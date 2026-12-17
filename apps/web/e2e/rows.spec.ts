@@ -1,8 +1,8 @@
 import { expect, test } from "./fixtures.ts";
 
-/** CMP-27@PoC, CMP-28@PoC: the rows as laid out in a real browser at 1280 px (the gallery sections). */
-test.describe("CMP-27@PoC, CMP-28@PoC: rows at 1280 px", () => {
-  test("CMP-27@PoC FR «Будова»: a row is at least 56 px high, the amount takes at most 45 % and keeps its full value", async ({
+/** CMP-27@poc, CMP-28@poc: the rows as laid out in a real browser at 1280 px (the gallery sections). */
+test.describe("CMP-27@poc, CMP-28@poc: rows at 1280 px", () => {
+  test("CMP-27@poc FR «Будова»: a row is at least 56 px high, the amount takes at most 45 % and keeps its full value", async ({
     page,
   }) => {
     await page.goto("/#/gallery/tokens");
@@ -32,7 +32,7 @@ test.describe("CMP-27@PoC, CMP-28@PoC: rows at 1280 px", () => {
     expect(overflow).toBe(0);
   });
 
-  test("CMP-28@PoC AC6: the table's columns line up between the header and the rows", async ({ page }) => {
+  test("CMP-28@poc AC6: the table's columns line up between the header and the rows", async ({ page }) => {
     await page.goto("/#/gallery/tokens");
     const table = page.locator('[data-case="tx-table"]');
     await expect(table).toBeVisible();

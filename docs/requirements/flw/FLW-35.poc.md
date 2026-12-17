@@ -1,11 +1,11 @@
-# FLW-35@PoC · Щоденна перевірка і розбір транзакцій
+# FLW-35@poc · Щоденна перевірка і розбір транзакцій
 > Згенеровано з [FLW-35.md](FLW-35.md) командою `node tools/req-check/index.mjs --views`. Не редагувати: змінюйте джерело.
 
-**Реліз:** PoC · **Пріоритет:** M
+**Реліз:** poc · **Пріоритет:** M
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: BUD-03@PoC, BUD-11@PoC, BUD-12@PoC, BUD-13@PoC, FIN-03@PoC
+- Залежить від: BUD-03@poc, BUD-11@poc, BUD-12@poc, BUD-13@poc, FIN-03@poc
 - Дизайн: S-046, S-047, S-049, S-058, S-121
 - Спільні правила: П-10, П-11, П-17, П-24, П-25, П-26, SCR-02
 - Сценарії: UC-BUD-01, UC-BUD-02, UC-BUD-59, UC-BUD-63, UC-BUD-64, UC-BUD-65, UC-BUD-66, UC-BUD-67, UC-BUD-72, UC-FIN-34, UC-FIN-39, UC-IMP-12, UC-IMP-30, UC-IMP-31, UC-IMP-32, UC-IMP-33, UC-IMP-34, UC-IMP-35

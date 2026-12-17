@@ -36,8 +36,8 @@ afterEach(cleanup);
 
 const byName = (role: string, name: string) => screen.getByRole(role, { name: (n) => norm(n) === name });
 
-describe("CMP-47@PoC BarChart", () => {
-  it("CMP-47@PoC AC1: 8 series show 5 fills, the fifth hatched «Інші · 4» (DS-15@PoC FR 4, DS-07@PoC AC2)", () => {
+describe("CMP-47@poc BarChart", () => {
+  it("CMP-47@poc AC1: 8 series show 5 fills, the fifth hatched «Інші · 4» (DS-15@poc FR 4, DS-07@poc AC2)", () => {
     const series = Array.from({ length: 8 }, (_, i) => ({
       id: `s${i}`,
       name: `Серія ${i + 1}`,
@@ -54,7 +54,7 @@ describe("CMP-47@PoC BarChart", () => {
     expect(legend[4]).toContain("1 000,00 €");
   });
 
-  it("CMP-47@PoC AC2: a month with a negative balance goes below the zero line with its label under the column (DS-15@PoC AC4)", () => {
+  it("CMP-47@poc AC2: a month with a negative balance goes below the zero line with its label under the column (DS-15@poc AC4)", () => {
     const { container } = chart({
       series: [{ id: "net", name: "Сальдо", values: ["500", "-300", "200", "100", "50", "20"] }],
     });
@@ -69,7 +69,7 @@ describe("CMP-47@PoC BarChart", () => {
     expect(Number(negativeLabel.getAttribute("y"))).toBeGreaterThan(zero);
   });
 
-  it("CMP-47@PoC AC3: a single chart of 5 columns writes the value above each column", () => {
+  it("CMP-47@poc AC3: a single chart of 5 columns writes the value above each column", () => {
     const { container } = chart({
       categories: months.slice(0, 5),
       series: [{ id: "a", name: "Витрати", values: ["642.10", "10", "20", "30", "40"] }],
@@ -86,7 +86,7 @@ describe("CMP-47@PoC BarChart", () => {
     expect(seven.container.querySelectorAll(".ws-chart-value")).toHaveLength(0);
   });
 
-  it("CMP-47@PoC AC4, DS-16@PoC FR 4: a category name longer than its place is cut with an ellipsis and the tooltip shows it in full", () => {
+  it("CMP-47@poc AC4, DS-16@poc FR 4: a category name longer than its place is cut with an ellipsis and the tooltip shows it in full", () => {
     const long = "Дуже довга назва категорії, що не вміщується під стовпцем";
     const { container } = chart({
       width: 360,
@@ -111,7 +111,7 @@ describe("CMP-47@PoC BarChart", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("CMP-47@PoC states: loading is a skeleton of the chart's height, empty and error use the shared states, a retry is offered", () => {
+  it("CMP-47@poc states: loading is a skeleton of the chart's height, empty and error use the shared states, a retry is offered", () => {
     const retry = vi.fn();
     const loading = chart({ loading: true, height: 280 });
     expect(loading.container.querySelector(".ws-skeleton")).not.toBeNull();
@@ -126,7 +126,7 @@ describe("CMP-47@PoC BarChart", () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-47@PoC states: a column is reachable by Tab with the name «серія, категорія, значення», focus opens the tooltip and Esc closes it", () => {
+  it("CMP-47@poc states: a column is reachable by Tab with the name «серія, категорія, значення», focus opens the tooltip and Esc closes it", () => {
     const { container } = chart({
       series: [
         { id: "spent", name: "Витрати", values: ["3288.69", "1", "1", "1", "1", "1"] },
@@ -157,7 +157,7 @@ describe("CMP-47@PoC BarChart", () => {
     expect(container.querySelector(".ws-chart-line path")!.getAttribute("stroke-dasharray")).toBe("12 4");
   });
 
-  it("CMP-47@PoC states: a column is a button that reports its index when the chart is clickable", () => {
+  it("CMP-47@poc states: a column is a button that reports its index when the chart is clickable", () => {
     const onBarClick = vi.fn();
     chart({ onBarClick });
     const bar = byName("button", "Витрати, березень 2026, 3 288,69 €");
@@ -167,7 +167,7 @@ describe("CMP-47@PoC BarChart", () => {
     expect(onBarClick).toHaveBeenNthCalledWith(2, 4);
   });
 
-  it("CMP-47@PoC states: the tooltip table shows the change from the previous column as an arrow and an amount with the better or worse word", () => {
+  it("CMP-47@poc states: the tooltip table shows the change from the previous column as an arrow and an amount with the better or worse word", () => {
     chart({
       series: [
         {
@@ -189,13 +189,13 @@ describe("CMP-47@PoC BarChart", () => {
     expect(norm(tip.querySelector(".ws-chart-tip-row:last-child")!.textContent)).toContain("—");
   });
 
-  it("CHT-00@PoC AC2: the chart takes sums as decimal strings and shows them without floating-point error", () => {
+  it("CHT-00@poc AC2: the chart takes sums as decimal strings and shows them without floating-point error", () => {
     chart({ series: [{ id: "a", name: "В", values: ["0.1", "0.2", "0.3", "1", "1", "2"] }] });
     expect(byName("img", "В, лист. 2025".replace("лист.", "листопад") + ", 0,10 €")).toBeTruthy();
     expect(byName("img", "В, січень 2026, 0,30 €")).toBeTruthy();
   });
 
-  it("CHT-00@PoC AC3: the chart fills the width of its container and keeps the height it was given", () => {
+  it("CHT-00@poc AC3: the chart fills the width of its container and keeps the height it was given", () => {
     const { container } = chart({ height: 376, width: 500 });
     const svg = container.querySelector("svg.ws-chart-svg")!;
     expect(svg.getAttribute("height")).toBe("376");
@@ -203,7 +203,7 @@ describe("CMP-47@PoC BarChart", () => {
     expect(container.querySelector<HTMLElement>(".ws-chart-plot")!.style.height).toBe("376px");
   });
 
-  it("DS-16@PoC FR 2: values from 1 000 are abbreviated with the full value in the tooltip, values below are not", () => {
+  it("DS-16@poc FR 2: values from 1 000 are abbreviated with the full value in the tooltip, values below are not", () => {
     chart({
       categories: months.slice(0, 2),
       series: [{ id: "a", name: "Витрати", values: ["1250000.00", "999.00"] }],
@@ -215,8 +215,8 @@ describe("CMP-47@PoC BarChart", () => {
   });
 });
 
-describe("CHT-00@PoC chart texts", () => {
-  it("CHT-00@PoC FR 6: the chart's own texts come from the catalogues in uk and en, with no literal string in the component", () => {
+describe("CHT-00@poc chart texts", () => {
+  it("CHT-00@poc FR 6: the chart's own texts come from the catalogues in uk and en, with no literal string in the component", () => {
     const en = render(
       <I18nProvider initialLocale="en">
         <BarChart label="Spending" categories={[]} series={[]} currency="EUR" width={400} />
@@ -233,8 +233,8 @@ describe("CHT-00@PoC chart texts", () => {
   });
 });
 
-describe("CHT-00@PoC legend and invalid input", () => {
-  it("CMP-47@PoC AC4: a legend name of 60+ characters keeps its full text as the accessible name, shows it in a tooltip on hover when cut off, and the item can shrink so the ellipsis shows", () => {
+describe("CHT-00@poc legend and invalid input", () => {
+  it("CMP-47@poc AC4: a legend name of 60+ characters keeps its full text as the accessible name, shows it in a tooltip on hover when cut off, and the item can shrink so the ellipsis shows", () => {
     const name = "Витрати на подорожі, відпустки й довгі поїздки до родичів за кордон";
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(120);
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(600);
@@ -253,14 +253,14 @@ describe("CHT-00@PoC legend and invalid input", () => {
     expect(rule(".ws-chart-legend-item > .ws-muted")).toMatch(/min-inline-size:\s*0/);
   });
 
-  it("CHT-00@PoC AC2: a value that is not a decimal string shows the chart's error state instead of throwing", () => {
+  it("CHT-00@poc AC2: a value that is not a decimal string shows the chart's error state instead of throwing", () => {
     chart({ series: [{ id: "s", name: "Витрати", values: ["1e3", "2", "3", "4", "5", "6"] }] });
     expect(screen.getByRole("alert").textContent).toContain("Не вдалося побудувати графік");
   });
 });
 
-describe("BUD-08@PoC FR 10: the chart parts the savings screen needs", () => {
-  it("BUD-08@PoC FR 10: a dotted series (spending paid from goals) has a dot pattern and a dotted swatch, not stripes", () => {
+describe("BUD-08@poc FR 10: the chart parts the savings screen needs", () => {
+  it("BUD-08@poc FR 10: a dotted series (spending paid from goals) has a dot pattern and a dotted swatch, not stripes", () => {
     const { container } = chart({
       series: [
         { id: "net", name: "Чистий потік", values: ["1624.23", "1", "1", "1", "1", "1"] },
@@ -273,7 +273,7 @@ describe("BUD-08@PoC FR 10: the chart parts the savings screen needs", () => {
     expect(container.querySelector("pattern[patternTransform]")).toBeNull();
   });
 
-  it("BUD-08@PoC FR 3: a line-only chart in `%` shows the legend value, the axis and the column name as per cent with one digit", () => {
+  it("BUD-08@poc FR 3: a line-only chart in `%` shows the legend value, the axis and the column name as per cent with one digit", () => {
     chart({
       series: [],
       lines: [

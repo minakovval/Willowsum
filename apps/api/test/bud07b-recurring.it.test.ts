@@ -32,7 +32,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * BUD-07@PoC b1) (wave 2 row 26): the statuses of the charges through the real API on a real PostgreSQL — a charge
+ * BUD-07@poc b1) (wave 2 row 26): the statuses of the charges through the real API on a real PostgreSQL — a charge
  * matched by the merchant or the category (FR 8), the expected amount the charges change, with its audit entry from the
  * system (FR 11, AC3), a charge in another currency (FR 12, AC7), «Позначити пропущеним» (FR 21, AC16), «Зарахувати за
  * <місяць>» (FR 20, AC14), «Можливо, скасований» and «Залишити» (FR 10, AC4), two actions at once, another space, a
@@ -306,8 +306,8 @@ const systemUpdates = (householdId: string) =>
     householdId,
   );
 
-describe("BUD-07@PoC FR 8, FR 9: the charges are matched to the space's transactions on every read", () => {
-  it("BUD-07@PoC AC3: 15,49 € streaming charged 17,99 € — the expected amount is 17,99 €, audited once from the system", async () => {
+describe("BUD-07@poc FR 8, FR 9: the charges are matched to the space's transactions on every read", () => {
+  it("BUD-07@poc AC3: 15,49 € streaming charged 17,99 € — the expected amount is 17,99 €, audited once from the system", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     await streaming(space, account);
@@ -340,7 +340,7 @@ describe("BUD-07@PoC FR 8, FR 9: the charges are matched to the space's transact
     expect(payment.json().expectedAmount).toEqual({ amount: "17.99", currency: "EUR" });
   });
 
-  it("BUD-07@PoC FR 8: «сплачено» with the transaction, «очікується» to come; FR 8 — matched by the category within ± 10 %", async () => {
+  it("BUD-07@poc FR 8: «сплачено» with the transaction, «очікується» to come; FR 8 — matched by the category within ± 10 %", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const category = await categoryId(space, "Підписки");
@@ -366,7 +366,7 @@ describe("BUD-07@PoC FR 8, FR 9: the charges are matched to the space's transact
     expect(await systemUpdates(space.householdId)).toBe(0);
   });
 
-  it("BUD-07@PoC AC7: 10,00 £ expected, 11,50 € charged at 1 GBP = 1,15 € — paid; the expected amount is unchanged", async () => {
+  it("BUD-07@poc AC7: 10,00 £ expected, 11,50 € charged at 1 GBP = 1,15 € — paid; the expected amount is unchanged", async () => {
     for (const date of ["2026-08-14", "2026-09-14", "2026-10-14", "2026-11-13"]) {
       await rate(date, "EUR", "46.00");
       await rate(date, "GBP", "52.90");
@@ -395,8 +395,8 @@ describe("BUD-07@PoC FR 8, FR 9: the charges are matched to the space's transact
   });
 });
 
-describe("BUD-07@PoC FR 21, FR 10: «Позначити пропущеним», «Можливо, скасований» and «Залишити»", () => {
-  it("BUD-07@PoC AC16: an overdue charge marked skipped is «Пропущено», audited; AC15, AC10 — the others stay «Прострочено на N дн.»", async () => {
+describe("BUD-07@poc FR 21, FR 10: «Позначити пропущеним», «Можливо, скасований» and «Залишити»", () => {
+  it("BUD-07@poc AC16: an overdue charge marked skipped is «Пропущено», audited; AC15, AC10 — the others stay «Прострочено на N дн.»", async () => {
     const space = await newSpace();
     const id = await manual(
       space,
@@ -427,7 +427,7 @@ describe("BUD-07@PoC FR 21, FR 10: «Позначити пропущеним», 
     expect(await entries(space.householdId, "recurring.charge")).toBe(1);
   });
 
-  it("BUD-07@PoC AC4: misses in a row — «Можливо, скасований» until «Залишити», which counts them anew (audited)", async () => {
+  it("BUD-07@poc AC4: misses in a row — «Можливо, скасований» until «Залишити», which counts them anew (audited)", async () => {
     const space = await newSpace();
     const id = await manual(
       space,
@@ -456,7 +456,7 @@ describe("BUD-07@PoC FR 21, FR 10: «Позначити пропущеним», 
     expect([again.statusCode, again.json().code]).toEqual([409, "RECURRING_CHARGE_STATE"]);
   });
 
-  it("BUD-07@PoC FR 21: two «Позначити пропущеним» of one charge at once — one mark, one audit entry, the other 409", async () => {
+  it("BUD-07@poc FR 21: two «Позначити пропущеним» of one charge at once — one mark, one audit entry, the other 409", async () => {
     const space = await newSpace();
     const id = await manual(
       space,
@@ -471,8 +471,8 @@ describe("BUD-07@PoC FR 21, FR 10: «Позначити пропущеним», 
   });
 });
 
-describe("BUD-07@PoC FR 20: «Зарахувати за <місяць>»", () => {
-  it("BUD-07@PoC AC14: an unmatched transaction pays the skipped September — «Сплачено із запізненням», one miss less, audited", async () => {
+describe("BUD-07@poc FR 20: «Зарахувати за <місяць>»", () => {
+  it("BUD-07@poc AC14: an unmatched transaction pays the skipped September — «Сплачено із запізненням», one miss less, audited", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const id = await manual(
@@ -517,7 +517,7 @@ describe("BUD-07@PoC FR 20: «Зарахувати за <місяць>»", () =>
     expect([paid.statusCode, paid.json().code]).toEqual([409, "RECURRING_CHARGE_STATE"]);
   });
 
-  it("BUD-07@PoC FR 20: one transaction settled for two charges of two payments at once — one wins, nothing paid twice", async () => {
+  it("BUD-07@poc FR 20: one transaction settled for two charges of two payments at once — one wins, nothing paid twice", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = await manual(
@@ -541,8 +541,8 @@ describe("BUD-07@PoC FR 20: «Зарахувати за <місяць>»", () =>
   });
 });
 
-describe("BUD-07@PoC «Права доступу»: the statuses and actions of the space only", () => {
-  it("BUD-07@PoC AC9: another space's payment is not found on every status route; nothing is written", async () => {
+describe("BUD-07@poc «Права доступу»: the statuses and actions of the space only", () => {
+  it("BUD-07@poc AC9: another space's payment is not found on every status route; nothing is written", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const account = await createAccount(owner);
@@ -576,7 +576,7 @@ describe("BUD-07@PoC «Права доступу»: the statuses and actions of 
     expect(charge(await chargesOf(owner, id), "2026-10-05").status).toBe("overdue");
   });
 
-  it("BUD-07@PoC «Права доступу»: a scoped member — not found on reads, refused on changes; the flag off — not found", async () => {
+  it("BUD-07@poc «Права доступу»: a scoped member — not found on reads, refused on changes; the flag off — not found", async () => {
     const space = await newSpace();
     const id = await manual(
       space,
@@ -597,7 +597,7 @@ describe("BUD-07@PoC «Права доступу»: the statuses and actions of 
     expect(await n("recurring.charge_marks WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("NFR-12@PoC FR 3: the space's erasure takes the charges' marks too", async () => {
+  it("NFR-12@poc FR 3: the space's erasure takes the charges' marks too", async () => {
     const space = await newSpace();
     const id = await manual(
       space,

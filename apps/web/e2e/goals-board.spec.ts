@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
 /**
- * BUD-05@PoC FR 4 (issue #583, boards PocPlanGoalCard / PocPlanGoals) in a real browser at 1280 × 880 px: the card with a
+ * BUD-05@poc FR 4 (issue #583, boards PocPlanGoalCard / PocPlanGoals) in a real browser at 1280 × 880 px: the card with a
  * long goal name and a long account name — no horizontal scroll, the tiles inside the card, «Внести» and «Списати з цілі» 8 px
  * apart, «Де лежать гроші» and «Внески» inside the one card, «Проєкція» with the chart of three series (BUD-05 AC 8). Synthetic data, answered in the browser.
  */
@@ -83,7 +83,7 @@ async function answer(page: Page, goals: unknown[]) {
   );
 }
 
-test("BUD-05@PoC FR 4: the card with a long goal name and a long account name fits 1280 px and follows the board", async ({
+test("BUD-05@poc FR 4: the card with a long goal name and a long account name fits 1280 px and follows the board", async ({
   page,
 }) => {
   await answer(page, [
@@ -129,7 +129,7 @@ test("BUD-05@PoC FR 4: the card with a long goal name and a long account name fi
   expect(m.linksInside).toBe(2);
   // The goal card and the card of «Проєкція» (AC 8); «Де лежать гроші» and «Внески» are no cards of their own.
   expect(m.cards).toBe(2);
-  // BUD-05@PoC AC 8: the goal has a date, so «Проєкція» shows the chart with its three series inside the board.
+  // BUD-05@poc AC 8: the goal has a date, so «Проєкція» shows the chart with its three series inside the board.
   expect(m.projection).not.toBe("none");
   expect(m.chartInside).toBe(true);
   expect(m.legend).toBe(3);
@@ -144,7 +144,7 @@ test("BUD-05@PoC FR 4: the card with a long goal name and a long account name fi
   });
 });
 
-test("BUD-05@PoC FR 1: the list with long names shows a distinct glyph for each of the four templates at 1280 px", async ({
+test("BUD-05@poc FR 1: the list with long names shows a distinct glyph for each of the four templates at 1280 px", async ({
   page,
 }) => {
   const G3 = "a0000000-0000-4000-8000-000000000003";
@@ -164,13 +164,13 @@ test("BUD-05@PoC FR 1: the list with long names shows a distinct glyph for each 
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
   ).toBe(0);
-  // CMP-09@PoC AC5: every row stays inside the list column, the long name is cut there.
+  // CMP-09@poc AC5: every row stays inside the list column, the long name is cut there.
   const outside = await page.locator(".goal-row").evaluateAll((rows) => {
     const list = document.querySelector(".goal-list")!.getBoundingClientRect();
     return rows.filter((r) => r.getBoundingClientRect().right > list.right + 0.5).length;
   });
   expect(outside).toBe(0);
-  // CMP-09@PoC AC5: the name never overlaps the percent or the chip, the percent stays on one line.
+  // CMP-09@poc AC5: the name never overlaps the percent or the chip, the percent stays on one line.
   const head = await page.locator(".goal-row-head").evaluateAll((els) =>
     els.map((h) => {
       const name = h.querySelector(".goal-row-name")!.getBoundingClientRect();

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { cssDeclarations, fontFamilies, rem, typeScale } from "../tokens/index.ts";
 
 /**
- * DS-08@PoC — typography. AC3 (one h1 per page, no skipped levels) is checked on every route in
+ * DS-08@poc — typography. AC3 (one h1 per page, no skipped levels) is checked on every route in
  * `apps/web/src/designSystem.test.tsx`; AC7 (numbers kept with their words) in `packages/i18n`.
  */
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
@@ -18,8 +18,8 @@ const rule = (selector: string) =>
 const fontsource = (pkg: string, weight: number) =>
   readFileSync(here(`../../node_modules/@fontsource/${pkg}/${weight}.css`), "utf8");
 
-describe("DS-08@PoC typography", () => {
-  it("DS-08@PoC AC1: the page heading is Inter Tight 600, 28/34 px, tracking −0.02 em", () => {
+describe("DS-08@poc typography", () => {
+  it("DS-08@poc AC1: the page heading is Inter Tight 600, 28/34 px, tracking −0.02 em", () => {
     expect(typeScale["heading-1"]).toMatchObject({
       family: "display",
       size: 28,
@@ -41,7 +41,7 @@ describe("DS-08@PoC typography", () => {
     expect(rule("h3")["font-size"]).toBe("var(--ws-text-heading-3-size)");
   });
 
-  it("DS-08@PoC AC2: an amount column has tabular figures and is aligned to the end, so commas line up", () => {
+  it("DS-08@poc AC2: an amount column has tabular figures and is aligned to the end, so commas line up", () => {
     expect(rule(".ws-num")).toMatchObject({ "font-variant-numeric": "tabular-nums", "text-align": "end" });
     for (const name of ["amount-xl", "amount-l", "amount-m", "amount-s"] as const) {
       expect(typeScale[name].tabularNumbers).toBe(true);
@@ -57,7 +57,7 @@ describe("DS-08@PoC typography", () => {
     );
   });
 
-  it("DS-08@PoC AC4: a label is 13/16 px, 500, capitals, tracking +8 %", () => {
+  it("DS-08@poc AC4: a label is 13/16 px, 500, capitals, tracking +8 %", () => {
     expect(typeScale.label).toMatchObject({
       size: 13,
       lineHeight: 16,
@@ -76,14 +76,14 @@ describe("DS-08@PoC typography", () => {
     expect(tokensCss).toContain("--ws-text-label-tracking: 0.08em;");
   });
 
-  it("DS-08@PoC AC5: a link inside a paragraph is underlined", () => {
+  it("DS-08@poc AC5: a link inside a paragraph is underlined", () => {
     expect(rule("a")["text-decoration"]).toBe("underline");
     // A standalone link drops the underline only outside running text.
     expect(rule(".ws-link")["text-decoration"]).toBe("none");
     expect(rule("p .ws-link, li .ws-link")["text-decoration"]).toBe("underline");
   });
 
-  it("DS-08@PoC AC6: if Inter does not load, text shows in the system font at once (font-display: swap)", () => {
+  it("DS-08@poc AC6: if Inter does not load, text shows in the system font at once (font-display: swap)", () => {
     expect(fontFamilies.sans).toBe('"Inter", system-ui, sans-serif');
     expect(fontFamilies.display).toBe('"Inter Tight", system-ui, sans-serif');
     for (const [pkg, weight] of [
@@ -99,7 +99,7 @@ describe("DS-08@PoC typography", () => {
     }
   });
 
-  it("DS-08@PoC FR 2, FR 10: fonts come from the product's own server and cover Cyrillic and Latin", () => {
+  it("DS-08@poc FR 2, FR 10: fonts come from the product's own server and cover Cyrillic and Latin", () => {
     expect(fontsCss).not.toMatch(/https?:\/\//);
     const inter = fontsource("inter", 400);
     expect(inter).not.toMatch(/url\(https?:/);
@@ -107,14 +107,14 @@ describe("DS-08@PoC typography", () => {
     expect(inter).toMatch(/U\+0000-00FF/); // Basic Latin and Latin-1
   });
 
-  it("DS-08@PoC FR 7: sizes are in rem so text follows the system font size", () => {
+  it("DS-08@poc FR 7: sizes are in rem so text follows the system font size", () => {
     expect(rem(13)).toBe("0.8125rem");
     const sizes = [...tokensCss.matchAll(/--ws-text-[\w-]+-(size|line): ([^;]+);/g)].map((m) => m[2]);
     expect(sizes.length).toBeGreaterThan(20);
     for (const v of sizes) expect(v).toMatch(/rem$/);
   });
 
-  it("DS-08@PoC FR 8: running text keeps a 45–75 character measure", () => {
+  it("DS-08@poc FR 8: running text keeps a 45–75 character measure", () => {
     expect(rule(".ws-prose")["max-width"]).toBe("70ch");
   });
 });

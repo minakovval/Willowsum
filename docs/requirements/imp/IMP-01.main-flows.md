@@ -4,7 +4,7 @@
 **Реліз:** main-flows · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: IMP-01@PoC
+- Розширює: IMP-01@poc
 - Залежить від: FIN-01@main-flows, FIN-03@main-flows
 - Дизайн: Files, Accounts, Unfinished
 - Спільні правила: П-8, П-10, П-21, П-24, ARC-06, NFR-01, NFR-12, NFR-15, CMP-74

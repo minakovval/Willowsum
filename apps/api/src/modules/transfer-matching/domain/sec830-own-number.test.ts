@@ -10,25 +10,25 @@ const numbers = [
   { accountId: CURRENT, last4: "1234", full: IBAN },
 ];
 
-describe("SEC-830: the full-number matcher of IMP-03@PoC FR 15", () => {
-  it("IMP-03@PoC FR 15: spaces, hyphens and lower case of the own IBAN still name it", () => {
+describe("SEC-830: the full-number matcher of IMP-03@poc FR 15", () => {
+  it("IMP-03@poc FR 15: spaces, hyphens and lower case of the own IBAN still name it", () => {
     expect(namesOwnAccount("payment ua21 3223 1300 0002 6007 2335 6123 4", CARD, numbers)).toBe(true);
     expect(namesOwnAccount("payment UA21-3223-1300-0002-6007-2335-6123-4", CARD, numbers)).toBe(true);
   });
 
-  it("IMP-03@PoC FR 15: the own IBAN cut short by one character, or its masked form, names nothing", () => {
+  it("IMP-03@poc FR 15: the own IBAN cut short by one character, or its masked form, names nothing", () => {
     expect(namesOwnAccount(`payment ${IBAN.slice(0, -1)}`, CARD, numbers)).toBe(false);
     expect(namesOwnAccount(`payment ${IBAN.slice(1)}`, CARD, numbers)).toBe(false);
     expect(namesOwnAccount("payment UA…1234", CARD, numbers)).toBe(false);
     expect(namesOwnAccount("payment ••1234", CARD, numbers)).toBe(false);
   });
 
-  it("IMP-03@PoC FR 15: an own full number shorter than 15 characters never names the account", () => {
+  it("IMP-03@poc FR 15: an own full number shorter than 15 characters never names the account", () => {
     const short = [{ accountId: CURRENT, last4: "5678", full: "12345678905678" }];
     expect(namesOwnAccount("payment 12345678905678", CARD, short)).toBe(false);
   });
 
-  it("IMP-03@PoC FR 15: an own account number found only inside a longer foreign number names nothing", () => {
+  it("IMP-03@poc FR 15: an own account number found only inside a longer foreign number names nothing", () => {
     // An own number kept without its bank code (ACCOUNT_RE) is part of a foreign IBAN of another bank.
     const plain = [{ accountId: CURRENT, last4: "1234", full: "0000026007233561234" }];
     expect(namesOwnAccount("payment UA213052990000026007233561234", CARD, plain)).toBe(false);
@@ -37,7 +37,7 @@ describe("SEC-830: the full-number matcher of IMP-03@PoC FR 15", () => {
     expect(namesOwnAccount("payment 0000026007233561234", CARD, plain)).toBe(true);
   });
 
-  it("IMP-03@PoC FR 15: the own IBAN glued to a label, or followed by a spaced reference, still names it", () => {
+  it("IMP-03@poc FR 15: the own IBAN glued to a label, or followed by a spaced reference, still names it", () => {
     expect(namesOwnAccount(`IBAN${IBAN} payment`, CARD, numbers)).toBe(true);
     expect(namesOwnAccount(`payment ${IBAN} 5678`, CARD, numbers)).toBe(true);
   });
@@ -65,12 +65,12 @@ describe("SEC-830: the books' masked text never marks; only this batch's keys do
   const marked = (tx: SingleTransaction, ownSources?: ReadonlySet<string>) =>
     oneSidedToFlag([tx], context(ownSources)).some((i) => "mark" in i && i.mark === true);
 
-  it("IMP-03@PoC AC15: a masked book line (…1234) with the own numbers known is flagged, never marked", () => {
+  it("IMP-03@poc AC15: a masked book line (…1234) with the own numbers known is flagged, never marked", () => {
     expect(marked(t("Zahlungseingang …1234"))).toBe(false);
     expect(oneSidedToFlag([t("Zahlungseingang …1234")], context())).toHaveLength(1);
   });
 
-  it("IMP-03@PoC AC15: a key of another batch, or of a line not from a batch, marks nothing", () => {
+  it("IMP-03@poc AC15: a key of another batch, or of a line not from a batch, marks nothing", () => {
     const key = lineKey({
       importBatchId: OTHER,
       accountId: CARD,
@@ -87,7 +87,7 @@ describe("SEC-830: the books' masked text never marks; only this batch's keys do
     expect(marked(t("Zahlungseingang …1234", BATCH), new Set([nullKey]))).toBe(false);
   });
 
-  it("IMP-03@PoC AC15: this batch's key marks its line (control)", () => {
+  it("IMP-03@poc AC15: this batch's key marks its line (control)", () => {
     const key = lineKey({
       importBatchId: BATCH,
       accountId: CARD,

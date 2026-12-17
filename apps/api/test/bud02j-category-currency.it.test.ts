@@ -35,8 +35,8 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-02@PoC FR 1, FR 24, AC21 («Валюта категорії»; owner decision 2026-11-26, Q3 а; wave 2 row 223), BUD-03@PoC and
- * BUD-17@PoC business rules — the server part, through the real API on a real PostgreSQL with the real categories,
+ * BUD-02@poc FR 1, FR 24, AC21 («Валюта категорії»; owner decision 2026-11-26, Q3 а; wave 2 row 223), BUD-03@poc and
+ * BUD-17@poc business rules — the server part, through the real API on a real PostgreSQL with the real categories,
  * accounts, transactions, categorization and fx-rates modules: a limit and an income category's plan in their own
  * currency, the line in it, the totals in the budget's at today's rate with the rate exposed for «≈», a finished period
  * at its last day's rate kept in the snapshot, «Можна витратити» and «План». Every name and amount is synthetic; the
@@ -281,8 +281,8 @@ const patch = (space: Space, body: Record<string, unknown>) => call(space, "PATC
 
 const UAH_TODAY = { currency: "UAH", rate: "0.02", date: "2026-11-17" };
 
-describe("BUD-02@PoC FR 24: the currency of a category", () => {
-  it("BUD-02@PoC AC21: «Гуртки дітей» 2 000 UAH spent 800,00 UAH — the line in UAH, the total of limits ≈ 1 040,00 € with the rate; a new category without a currency gets EUR", async () => {
+describe("BUD-02@poc FR 24: the currency of a category", () => {
+  it("BUD-02@poc AC21: «Гуртки дітей» 2 000 UAH spent 800,00 UAH — the line in UAH, the total of limits ≈ 1 040,00 € with the rate; a new category without a currency gets EUR", async () => {
     await rates();
     const space = await newSpace();
     const clubs = await newCategory(space, "Родина", "Гуртки дітей");
@@ -331,7 +331,7 @@ describe("BUD-02@PoC FR 24: the currency of a category", () => {
     ).toEqual({ categoryId: travel, amount: eur("100") });
   });
 
-  it("BUD-02@PoC FR 1: limits and income plans are in the budget's currency by default — no rates, no «≈»", async () => {
+  it("BUD-02@poc FR 1: limits and income plans are in the budget's currency by default — no rates, no «≈»", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const b = await createBudget(space, { limits: [{ categoryId: groceries, amount: eur("500") }] });
@@ -345,7 +345,7 @@ describe("BUD-02@PoC FR 24: the currency of a category", () => {
     expect(line(view, groceries)).toMatchObject({ limit: eur("500"), inBudgetCurrency: null });
   });
 
-  it("BUD-02@PoC FR 24: the currency is changed from the current period on and audited; a currency without a rate is refused; two changes at once — one wins", async () => {
+  it("BUD-02@poc FR 24: the currency is changed from the current period on and audited; a currency without a rate is refused; two changes at once — one wins", async () => {
     await rates();
     const space = await newSpace();
     const clubs = await newCategory(space, "Родина", "Гуртки дітей");
@@ -376,7 +376,7 @@ describe("BUD-02@PoC FR 24: the currency of a category", () => {
     ]);
   });
 
-  it("BUD-02@PoC FR 24: an income category's plan in UAH — «Дохід» shows plan and fact in UAH, the income plan ≈ in EUR", async () => {
+  it("BUD-02@poc FR 24: an income category's plan in UAH — «Дохід» shows plan and fact in UAH, the income plan ≈ in EUR", async () => {
     await rates();
     const space = await newSpace();
     const salary = await category(space, "Зарплата");
@@ -398,7 +398,7 @@ describe("BUD-02@PoC FR 24: the currency of a category", () => {
     expect(view.rates).toEqual([UAH_TODAY]);
   });
 
-  it("BUD-02@PoC FR 24, FR 11: a finished period converts at its last day's rate and keeps it and each line's currency in the snapshot", async () => {
+  it("BUD-02@poc FR 24, FR 11: a finished period converts at its last day's rate and keeps it and each line's currency in the snapshot", async () => {
     await rates();
     await rate("2026-10-31", "EUR", "40.00");
     now = at("2026-10-20");
@@ -440,8 +440,8 @@ describe("BUD-02@PoC FR 24: the currency of a category", () => {
   });
 });
 
-describe("BUD-02@PoC FR 24, FR 11: a snapshot written without a rate (lead decision 2026-11-26, #709)", () => {
-  it("BUD-02@PoC FR 24: a finished period whose line had no rate keeps its own amount and takes the first rate that appears after — for good", async () => {
+describe("BUD-02@poc FR 24, FR 11: a snapshot written without a rate (lead decision 2026-11-26, #709)", () => {
+  it("BUD-02@poc FR 24: a finished period whose line had no rate keeps its own amount and takes the first rate that appears after — for good", async () => {
     await rates();
     // CHF has a rate when the budget is made, none on the period's last day or before (the history is lost, then back).
     await rate("2026-10-20", "EUR", "50.00");
@@ -487,8 +487,8 @@ describe("BUD-02@PoC FR 24, FR 11: a snapshot written without a rate (lead decis
   });
 });
 
-describe("BUD-03@PoC and BUD-17@PoC: a category's currency in «Можна витратити» and «План»", () => {
-  it("BUD-03@PoC business rules: «Можна витратити» counts a UAH limit at today's rate and names the rate for «≈»", async () => {
+describe("BUD-03@poc and BUD-17@poc: a category's currency in «Можна витратити» and «План»", () => {
+  it("BUD-03@poc business rules: «Можна витратити» counts a UAH limit at today's rate and names the rate for «≈»", async () => {
     await rates();
     const space = await newSpace();
     const clubs = await newCategory(space, "Родина", "Гуртки дітей");
@@ -498,7 +498,7 @@ describe("BUD-03@PoC and BUD-17@PoC: a category's currency in «Можна ви�
     expect(res.json().rates).toEqual([UAH_TODAY]);
   });
 
-  it("BUD-17@PoC business rules: the cell of a UAH category is in UAH; «Витрати» is summed in EUR at today's rate with the rate; a cell in another currency is refused", async () => {
+  it("BUD-17@poc business rules: the cell of a UAH category is in UAH; «Витрати» is summed in EUR at today's rate with the rate; a cell in another currency is refused", async () => {
     await rates();
     const space = await newSpace();
     const clubs = await newCategory(space, "Родина", "Гуртки дітей");
@@ -548,7 +548,7 @@ describe("BUD-03@PoC and BUD-17@PoC: a category's currency in «Можна ви�
     expect(wrong.json().errors).toEqual([{ in: "body", path: "amount.currency", issue: "currency" }]);
   });
 
-  it("BUD-17@PoC business rules: «План доходу» of the grid converts a UAH income plan at today's rate, as «Бюджет», and names the rate", async () => {
+  it("BUD-17@poc business rules: «План доходу» of the grid converts a UAH income plan at today's rate, as «Бюджет», and names the rate", async () => {
     await rates();
     const space = await newSpace();
     const salary = await category(space, "Зарплата");
@@ -563,7 +563,7 @@ describe("BUD-03@PoC and BUD-17@PoC: a category's currency in «Можна ви�
     expect(res.json().rates).toEqual([{ currency: "UAH", rate: "0.025", date: "2026-11-18" }]);
   });
 
-  it("BUD-17@PoC FR 1, business rules (row 231): the row of a UAH income category is in UAH — its cell saved in UAH, the section's sum in EUR at today's rate; a cell in EUR is refused", async () => {
+  it("BUD-17@poc FR 1, business rules (row 231): the row of a UAH income category is in UAH — its cell saved in UAH, the section's sum in EUR at today's rate; a cell in EUR is refused", async () => {
     await rates();
     // Today's rate (the test above may already have written it — the same row): 1 € = 40,00 UAH.
     await rate("2026-11-18", "EUR", "40.00");
@@ -608,7 +608,7 @@ describe("BUD-03@PoC and BUD-17@PoC: a category's currency in «Можна ви�
     expect(wrong.json().errors).toEqual([{ in: "body", path: "amount.currency", issue: "currency" }]);
   });
 
-  it("BUD-17@PoC FR 1, business rules (lead decision 2026-11-26, row 231): a «План доходу» typed before goes only to the categories in the budget's currency — a UAH category gets no share and keeps its plan on top", async () => {
+  it("BUD-17@poc FR 1, business rules (lead decision 2026-11-26, row 231): a «План доходу» typed before goes only to the categories in the budget's currency — a UAH category gets no share and keeps its plan on top", async () => {
     await rates();
     await rate("2026-11-18", "EUR", "40.00");
     const space = await newSpace();
@@ -637,7 +637,7 @@ describe("BUD-03@PoC and BUD-17@PoC: a category's currency in «Можна ви�
     expect((await period(space, "2026-12")).incomePlan).toEqual(eur("1900"));
   });
 
-  it("BUD-17@PoC business rules: a cell changed from 3 000 UAH to 3 000 EUR is a change, audited with its currency", async () => {
+  it("BUD-17@poc business rules: a cell changed from 3 000 UAH to 3 000 EUR is a change, audited with its currency", async () => {
     await rates();
     const space = await newSpace();
     const clubs = await newCategory(space, "Родина", "Гуртки дітей");
@@ -676,7 +676,7 @@ describe("BUD-03@PoC and BUD-17@PoC: a category's currency in «Можна ви�
     );
   });
 
-  it("BUD-02@PoC FR 24: another space never sees the budget; a scoped member is refused", async () => {
+  it("BUD-02@poc FR 24: another space never sees the budget; a scoped member is refused", async () => {
     await rates();
     const space = await newSpace();
     const other = await newSpace();
@@ -692,8 +692,8 @@ describe("BUD-03@PoC and BUD-17@PoC: a category's currency in «Можна ви�
   });
 });
 
-describe("BUD-02@PoC FR 24 with BUD-01@PoC FR 12: a category of another currency deleted with its budget entries", () => {
-  it("BUD-02@PoC FR 24: the delete names the limit in the category's currency and audits it; the income plan of the others is their sum at today's rate", async () => {
+describe("BUD-02@poc FR 24 with BUD-01@poc FR 12: a category of another currency deleted with its budget entries", () => {
+  it("BUD-02@poc FR 24: the delete names the limit in the category's currency and audits it; the income plan of the others is their sum at today's rate", async () => {
     // Its own day with its own rate: the rates are shared by the file's tests (another one sets 2026-11-18).
     now = at("2026-11-25");
     await rate("2026-11-25", "EUR", "50.00");

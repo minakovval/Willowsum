@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createListTotals, type DatedRates } from "./list-total.ts";
 
 /**
- * FIN-03@PoC v2 FR 13 (E-2, part 2): the amount of each row in the base currency — the same rate source and rule as the
+ * FIN-03@accounts FR 13 (E-2, part 2): the amount of each row in the base currency — the same rate source and rule as the
  * totals row (`total`), in one rate read for the page. Rates are synthetic NBU rates (UAH per unit by date).
  */
 const TODAY = "2026-11-12";
@@ -41,8 +41,8 @@ const record = (currency: string, amount: string, date: string | null) => ({
   date,
 });
 
-describe("FIN-03@PoC v2 FR 13: each row's amount in the base currency, as the totals convert", () => {
-  it("FIN-03@PoC v2 FR 13: a row in another currency is converted at its date's rate, exact (not rounded), in one rate read", async () => {
+describe("FIN-03@accounts FR 13: each row's amount in the base currency, as the totals convert", () => {
+  it("FIN-03@accounts FR 13: a row in another currency is converted at its date's rate, exact (not rounded), in one rate read", async () => {
     const r = rates({ UAH: { "2026-10-01": "40" } });
     const [a, b] = await createListTotals({ rates: r }).each(
       [record("UAH", "-1000.00", "2026-10-01"), record("UAH", "-333.33", "2026-10-01")],
@@ -57,7 +57,7 @@ describe("FIN-03@PoC v2 FR 13: each row's amount in the base currency, as the to
     expect(r.reads).toBe(1);
   });
 
-  it("FIN-03@PoC v2 FR 13: the sum of the rows equals the total of the same records (one source, one rule)", async () => {
+  it("FIN-03@accounts FR 13: the sum of the rows equals the total of the same records (one source, one rule)", async () => {
     const r = rates({ UAH: { "2026-10-01": "40", "2026-10-05": "50" } });
     const totals = createListTotals({ rates: r });
     const rows = [record("UAH", "-1000", "2026-10-01"), record("UAH", "-500.50", "2026-10-05")];
@@ -71,7 +71,7 @@ describe("FIN-03@PoC v2 FR 13: each row's amount in the base currency, as the to
     expect(sum.equals(total.total!)).toBe(true);
   });
 
-  it("FIN-03@PoC v2 FR 13: a row in the base currency is as it is, not converted", async () => {
+  it("FIN-03@accounts FR 13: a row in the base currency is as it is, not converted", async () => {
     const r = rates({});
     const [c] = await createListTotals({ rates: r }).each([record("EUR", "-12.34", "2026-10-01")], "EUR", {
       today: TODAY,
@@ -81,7 +81,7 @@ describe("FIN-03@PoC v2 FR 13: each row's amount in the base currency, as the to
     expect(r.reads).toBe(0);
   });
 
-  it("FIN-03@PoC v2 FR 13: no rate on or before the date gives no amount and the reason «no-rate», never 0 and never a later rate", async () => {
+  it("FIN-03@accounts FR 13: no rate on or before the date gives no amount and the reason «no-rate», never 0 and never a later rate", async () => {
     const r = rates({ UAH: { "2026-11-01": "40" } });
     const [c] = await createListTotals({ rates: r }).each([record("UAH", "-1000", "2026-10-01")], "EUR", {
       today: TODAY,
@@ -95,7 +95,7 @@ describe("FIN-03@PoC v2 FR 13: each row's amount in the base currency, as the to
     });
   });
 
-  it("FIN-03@PoC v2 FR 13: a date without its own rate takes the nearest earlier one and is «approximate»", async () => {
+  it("FIN-03@accounts FR 13: a date without its own rate takes the nearest earlier one and is «approximate»", async () => {
     const r = rates({ UAH: { "2026-10-01": "40" } });
     const [c] = await createListTotals({ rates: r }).each([record("UAH", "-1000", "2026-10-03")], "EUR", {
       today: TODAY,
@@ -104,7 +104,7 @@ describe("FIN-03@PoC v2 FR 13: each row's amount in the base currency, as the to
     expect(c).toMatchObject({ approximate: true, rate: { date: "2026-10-01" } });
   });
 
-  it("FIN-03@PoC v2 FR 13: a rate read that fails rejects the call, it is not shown as «no-rate»", async () => {
+  it("FIN-03@accounts FR 13: a rate read that fails rejects the call, it is not shown as «no-rate»", async () => {
     const failing: DatedRates = {
       rates: () => Promise.reject(new Error("rates down")),
       staleForToday: () => false,

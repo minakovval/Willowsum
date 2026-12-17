@@ -12,7 +12,7 @@ import {
 } from "../auth/testing.tsx";
 
 /**
- * ACC-08@PoC b) / ACC-06@PoC b) — «Налаштування → Простір» (S-200, canvas PocSettingsSpace) on `GET` and `PATCH
+ * ACC-08@poc b) / ACC-06@poc b) — «Налаштування → Простір» (S-200, canvas PocSettingsSpace) on `GET` and `PATCH
  * /v1/space`: the space's name with renaming, and the reporting currency, read only. Synthetic data only.
  */
 const SPACE = { name: "Родина Коваль", dataRegion: "eu", reportingCurrency: "EUR" };
@@ -57,8 +57,8 @@ beforeEach(() => {
   resetAuthState();
 });
 
-describe("ACC-08@PoC S-200 «Простір»", () => {
-  it("ACC-08@PoC FR 5: «Налаштування → Простір» has the breadcrumbs, the heading, the name row with a pencil and the one name field of its dialog, filled in", async () => {
+describe("ACC-08@poc S-200 «Простір»", () => {
+  it("ACC-08@poc FR 5: «Налаштування → Простір» has the breadcrumbs, the heading, the name row with a pencil and the one name field of its dialog, filled in", async () => {
     renderAt(PATH, api().client);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Простір");
     const crumbs = screen.getByRole("navigation", { name: "Хлібні крихти" });
@@ -81,13 +81,13 @@ describe("ACC-08@PoC S-200 «Простір»", () => {
     expect(document.title).toContain("Простір");
   });
 
-  it("ACC-08@PoC FR 5: «Налаштування» from the profile menu leads to «Простір»", () => {
+  it("ACC-08@poc FR 5: «Налаштування» from the profile menu leads to «Простір»", () => {
     renderAt("#/settings", api().client);
     const link = within(screen.getByRole("main")).getByRole("link", { name: /Простір/ });
     expect(link.getAttribute("href")).toBe(PATH);
   });
 
-  it("ACC-08@PoC AC5: «Родина Коваль» → «Коваль і батьки»: saved, the field and the profile show the new name", async () => {
+  it("ACC-08@poc AC5: «Родина Коваль» → «Коваль і батьки»: saved, the field and the profile show the new name", async () => {
     const { client, calls } = api();
     renderAt(PATH, client);
     const field = await nameField();
@@ -103,7 +103,7 @@ describe("ACC-08@PoC S-200 «Простір»", () => {
     expect(profile().textContent).toContain("Коваль і батьки");
   });
 
-  it("ACC-08@PoC AC5: an empty name, or one of invisible characters only, is not saved; the field says why and takes focus", async () => {
+  it("ACC-08@poc AC5: an empty name, or one of invisible characters only, is not saved; the field says why and takes focus", async () => {
     const { client, calls } = api();
     renderAt(PATH, client);
     const field = await nameField();
@@ -118,7 +118,7 @@ describe("ACC-08@PoC S-200 «Простір»", () => {
     expect(calls.some((c) => c.method === "PATCH")).toBe(false);
   });
 
-  it("ACC-08@PoC AC5: over 60 characters is not saved; exactly 60 (an emoji counts as one) is", async () => {
+  it("ACC-08@poc AC5: over 60 characters is not saved; exactly 60 (an emoji counts as one) is", async () => {
     const { client, calls } = api();
     renderAt(PATH, client);
     const field = await nameField();
@@ -137,7 +137,7 @@ describe("ACC-08@PoC S-200 «Простір»", () => {
     expect(calls.filter((c) => c.method === "PATCH").map((c) => c.body)).toEqual([{ name: sixty }]);
   });
 
-  it("ACC-08@PoC AC5: a name the server refuses (400) is not saved: the field says why, the profile keeps the old name", async () => {
+  it("ACC-08@poc AC5: a name the server refuses (400) is not saved: the field says why, the profile keeps the old name", async () => {
     renderAt(PATH, api({ "PATCH /v1/space": problem(400, "VALIDATION_FAILED") }).client);
     const field = await nameField();
     await waitFor(() => expect(profile().textContent).toContain("Родина Коваль"));
@@ -149,7 +149,7 @@ describe("ACC-08@PoC S-200 «Простір»", () => {
     expect(screen.queryByText("Назву збережено")).toBeNull();
   });
 
-  it("ACC-08@PoC FR 5: a failed save says «Не вдалося виконати дію. Спробуйте ще раз» with the code; nothing changes", async () => {
+  it("ACC-08@poc FR 5: a failed save says «Не вдалося виконати дію. Спробуйте ще раз» with the code; nothing changes", async () => {
     renderAt(PATH, api({ "PATCH /v1/space": problem(500, "INTERNAL") }).client);
     const field = (await nameField()) as HTMLInputElement;
     fireEvent.change(field, { target: { value: "Коваль і батьки" } });
@@ -162,7 +162,7 @@ describe("ACC-08@PoC S-200 «Простір»", () => {
     expect(profile().textContent).toContain("Родина Коваль");
   });
 
-  it("ACC-08@PoC FR 5: no connection on save says so; «Скасувати» closes the dialog, returns the focus to the pencil and brings the saved name back on reopening", async () => {
+  it("ACC-08@poc FR 5: no connection on save says so; «Скасувати» closes the dialog, returns the focus to the pencil and brings the saved name back on reopening", async () => {
     renderAt(PATH, api({ "PATCH /v1/space": "network" }).client);
     const field = (await nameField()) as HTMLInputElement;
     fireEvent.change(field, { target: { value: "" } });
@@ -189,7 +189,7 @@ describe("ACC-08@PoC S-200 «Простір»", () => {
     expect(within(screen.getByRole("main")).getByText("Родина Коваль")).toBeTruthy();
   });
 
-  it("ACC-08@PoC FR 5: while saving the main action is inactive and a second press or Enter sends nothing more", async () => {
+  it("ACC-08@poc FR 5: while saving the main action is inactive and a second press or Enter sends nothing more", async () => {
     const gate = held({ status: 200, body: { ...SPACE, name: "Коваль і батьки" } });
     const { client, calls } = api({ "PATCH /v1/space": gate.handler });
     renderAt(PATH, client);
@@ -214,7 +214,7 @@ describe("ACC-08@PoC S-200 «Простір»", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Змінити назву простору" }));
   });
 
-  it("ACC-08@PoC FR 5: loading shows the skeleton of the settings, not an empty or stale field", async () => {
+  it("ACC-08@poc FR 5: loading shows the skeleton of the settings, not an empty or stale field", async () => {
     const gate = held({ status: 200, body: SPACE });
     renderAt(PATH, api({ "GET /v1/space": gate.handler }).client);
     expect(document.querySelector('[aria-busy="true"]')).toBeTruthy();
@@ -227,7 +227,7 @@ describe("ACC-08@PoC S-200 «Простір»", () => {
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
   });
 
-  it("ACC-08@PoC FR 5: a failed load shows «✕ Помилка», what failed, «Спробувати ще раз» and «Код: …»; retry loads it", async () => {
+  it("ACC-08@poc FR 5: a failed load shows «✕ Помилка», what failed, «Спробувати ще раз» and «Код: …»; retry loads it", async () => {
     let fail = true;
     const { client } = api({
       "GET /v1/space": () => (fail ? problem(500, "INTERNAL") : { status: 200, body: SPACE }),
@@ -242,7 +242,7 @@ describe("ACC-08@PoC S-200 «Простір»", () => {
     expect(((await nameField()) as HTMLInputElement).value).toBe("Родина Коваль");
   });
 
-  it("ACC-08@PoC FR 5: with the function switched off (404, 503) the page is the empty page of a function not there", async () => {
+  it("ACC-08@poc FR 5: with the function switched off (404, 503) the page is the empty page of a function not there", async () => {
     for (const reply of [problem(404, "NOT_FOUND"), problem(503, "MODULE_UNAVAILABLE")]) {
       const { unmount } = renderAt(PATH, api({ "GET /v1/space": reply }).client);
       expect(await screen.findByText("Тут поки нічого немає")).toBeTruthy();
@@ -253,18 +253,18 @@ describe("ACC-08@PoC S-200 «Простір»", () => {
   });
 });
 
-describe("ACC-08@PoC the space in the profile", () => {
-  it("ACC-08@PoC FR 2: the profile at the bottom of the sidebar shows the space's name", async () => {
+describe("ACC-08@poc the space in the profile", () => {
+  it("ACC-08@poc FR 2: the profile at the bottom of the sidebar shows the space's name", async () => {
     renderAt("#/planning/budget", api().client);
     await waitFor(() => expect(profile().textContent).toContain("Родина Коваль"));
   });
 
-  it("ACC-08@PoC AC2: the profile menu has no space switcher and no «Створити простір»", async () => {
+  it("ACC-08@poc AC2: the profile menu has no space switcher and no «Створити простір»", async () => {
     renderAt("#/planning/budget", api().client);
     await waitFor(() => expect(profile().textContent).toContain("Родина Коваль"));
     act(() => profile().click());
     const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
-    // The menu's PoC items: «Налаштування» and «Вийти» (ACC-04@PoC AC3, #1123) — nothing about spaces.
+    // The menu's PoC items: «Налаштування» and «Вийти» (ACC-04@poc AC3, #1123) — nothing about spaces.
     expect(items.map((i) => i.querySelector(".ws-menu-label")?.textContent)).toEqual([
       "Налаштування",
       "Вийти",
@@ -273,8 +273,8 @@ describe("ACC-08@PoC the space in the profile", () => {
   });
 });
 
-describe("ACC-06@PoC reporting currency on S-200", () => {
-  it("ACC-06@PoC FR 1, AC1: the reporting currency is a row without a pencil: «EUR» and the explanation under it, no «не змінюється»; no control chooses it", async () => {
+describe("ACC-06@poc reporting currency on S-200", () => {
+  it("ACC-06@poc FR 1, AC1: the reporting currency is a row without a pencil: «EUR» and the explanation under it, no «не змінюється»; no control chooses it", async () => {
     renderAt(PATH, api().client);
     const value = (await screen.findByText("Валюта звітності")).closest(".value-row")!;
     expect(value.querySelector(".value-row-value")!.textContent).toBe(
@@ -286,7 +286,7 @@ describe("ACC-06@PoC reporting currency on S-200", () => {
     expect(document.body.textContent).not.toMatch(/не змінюється|ніколи/);
   });
 
-  it("ACC-06@PoC Е-5: name and currency are two rows of one card in one grid, with no card titles in capitals", async () => {
+  it("ACC-06@poc Е-5: name and currency are two rows of one card in one grid, with no card titles in capitals", async () => {
     renderAt(PATH, api().client);
     await screen.findByText("Валюта звітності");
     const card = screen.getByRole("region", { name: "Простір" });
@@ -298,7 +298,7 @@ describe("ACC-06@PoC reporting currency on S-200", () => {
     expect(document.querySelectorAll(".ws-card")).toHaveLength(1);
   });
 
-  it("ACC-06@PoC AC2: with the locale uk-UA the space reports in EUR and offers no choice of currency anywhere on S-200", async () => {
+  it("ACC-06@poc AC2: with the locale uk-UA the space reports in EUR and offers no choice of currency anywhere on S-200", async () => {
     const { client, calls } = api();
     renderAt(PATH, client);
     await nameField();
@@ -313,8 +313,8 @@ describe("ACC-06@PoC reporting currency on S-200", () => {
   });
 });
 
-describe("ACC-08@PoC the space in the profile after signing in", () => {
-  it("ACC-08@PoC FR 2: a shell seen signed out, then sign-in in the same tab — the profile shows the space's name", async () => {
+describe("ACC-08@poc the space in the profile after signing in", () => {
+  it("ACC-08@poc FR 2: a shell seen signed out, then sign-in in the same tab — the profile shows the space's name", async () => {
     let signedIn = false;
     const { client } = api({
       "GET /v1/space": () => (signedIn ? { status: 200, body: SPACE } : problem(401, "UNAUTHENTICATED")),

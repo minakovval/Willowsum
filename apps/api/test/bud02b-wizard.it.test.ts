@@ -38,7 +38,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * BUD-02@PoC b) (wave 2 row 30), the server part of the budget wizard, through the real API on a real PostgreSQL with the
+ * BUD-02@poc b) (wave 2 row 30), the server part of the budget wizard, through the real API on a real PostgreSQL with the
  * real categories, accounts, transactions, categorization and fx-rates modules: «Створити за моїми витратами» (the
  * 3-month average rounded to tens, the income plan, an irregular income), «Почати з нуля», the start in the middle of a
  * period and the proportional first period. Every name and amount is synthetic; the clock is the test's own (Kyiv).
@@ -281,8 +281,8 @@ async function history(
   if (amounts.salary) await spend(space, acc, amounts.salary, `${p}-25`, "Зарплата");
 }
 
-describe("BUD-02@PoC: «Створити за моїми витратами»", () => {
-  it("BUD-02@PoC AC1: with 3 months of history the wizard proposes limits = the 3-month average rounded to 10 € and each income category's average income rounded to 10 €; the edited plan is saved for the current month", async () => {
+describe("BUD-02@poc: «Створити за моїми витратами»", () => {
+  it("BUD-02@poc AC1: with 3 months of history the wizard proposes limits = the 3-month average rounded to 10 € and each income category's average income rounded to 10 €; the edited plan is saved for the current month", async () => {
     const space = await newSpace();
     const acc = await account(space);
     const groceries = await category(space, "Продукти");
@@ -337,7 +337,7 @@ describe("BUD-02@PoC: «Створити за моїми витратами»", 
     });
   });
 
-  it("BUD-02@PoC FR 3: the proposal reads the budget's accounts only and proposes no limit for «Без категорії»", async () => {
+  it("BUD-02@poc FR 3: the proposal reads the budget's accounts only and proposes no limit for «Без категорії»", async () => {
     const space = await newSpace();
     const acc = await account(space);
     const savings = await account(space, "savings");
@@ -354,7 +354,7 @@ describe("BUD-02@PoC: «Створити за моїми витратами»", 
     ]);
   });
 
-  it("BUD-02@PoC FR 2: with fewer than 3 full months of categorized transactions «Створити за моїми витратами» is not available", async () => {
+  it("BUD-02@poc FR 2: with fewer than 3 full months of categorized transactions «Створити за моїми витратами» is not available", async () => {
     const space = await newSpace();
     const acc = await account(space);
     await history(space, acc, "2026-07", { groceries: "100.00" });
@@ -370,7 +370,7 @@ describe("BUD-02@PoC: «Створити за моїми витратами»", 
     });
   });
 
-  it("BUD-02@PoC EC2: without history only «Почати з нуля» — the budget has the space's groups and no amounts", async () => {
+  it("BUD-02@poc EC2: without history only «Почати з нуля» — the budget has the space's groups and no amounts", async () => {
     const space = await newSpace();
     expect((await wizard(space)).fromSpending).toMatchObject({ available: false, historyMonths: 0 });
     const b = await createBudget(space);
@@ -381,7 +381,7 @@ describe("BUD-02@PoC: «Створити за моїми витратами»", 
     expect(view.totals.limits).toEqual(eur("0"));
   });
 
-  it("BUD-02@PoC EC1: an irregular income — 2 of 6 months off the 6-month average by more than 30 % — plans the lowest month", async () => {
+  it("BUD-02@poc EC1: an irregular income — 2 of 6 months off the 6-month average by more than 30 % — plans the lowest month", async () => {
     const space = await newSpace();
     const acc = await account(space);
     const salaries = {
@@ -403,8 +403,8 @@ describe("BUD-02@PoC: «Створити за моїми витратами»", 
   });
 });
 
-describe("BUD-02@PoC: the start of the first period", () => {
-  it("BUD-02@PoC AC15: on 18 November the wizard has no period type; «Ви починаєте посеред періоду» offers three starts and none is chosen", async () => {
+describe("BUD-02@poc: the start of the first period", () => {
+  it("BUD-02@poc AC15: on 18 November the wizard has no period type; «Ви починаєте посеред періоду» offers three starts and none is chosen", async () => {
     const space = await newSpace();
     const w = await wizard(space);
     expect(w).toMatchObject({ today: "2026-11-18", midPeriod: true });
@@ -440,7 +440,7 @@ describe("BUD-02@PoC: the start of the first period", () => {
     expect(await n("budget.budgets WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("BUD-02@PoC EC3: in the middle of a month each of the three starts can be chosen — from the 1st, from the next month, proportionally", async () => {
+  it("BUD-02@poc EC3: in the middle of a month each of the three starts can be chosen — from the 1st, from the next month, proportionally", async () => {
     for (const [body, firstPeriod] of [
       [{ firstPeriod: "2026-11" }, "2026-11"],
       [{ firstPeriod: "2026-12" }, "2026-12"],
@@ -451,7 +451,7 @@ describe("BUD-02@PoC: the start of the first period", () => {
     }
   });
 
-  it("BUD-02@PoC FR 5: on the 1st of a month the first period is the current one — no mid-period block, no other start", async () => {
+  it("BUD-02@poc FR 5: on the 1st of a month the first period is the current one — no mid-period block, no other start", async () => {
     now = at("2026-12-01");
     const space = await newSpace();
     const w = await wizard(space);
@@ -473,7 +473,7 @@ describe("BUD-02@PoC: the start of the first period", () => {
     expect(await createBudget(space, { firstPeriod: "2026-12" })).toMatchObject({ firstPeriod: "2026-12" });
   });
 
-  it("BUD-02@PoC FR 14: «Пропорційно на 18–30 листопада (13/30)» — November's limits, income plan × 13/30 and spending from the 18th; December is whole", async () => {
+  it("BUD-02@poc FR 14: «Пропорційно на 18–30 листопада (13/30)» — November's limits, income plan × 13/30 and spending from the 18th; December is whole", async () => {
     const space = await newSpace();
     const acc = await account(space);
     const groceries = await category(space, "Продукти");
@@ -525,14 +525,14 @@ describe("BUD-02@PoC: the start of the first period", () => {
     expect(JSON.stringify(rows[0]!.changes)).toContain("2026-11-18");
   });
 
-  it("BUD-02@PoC FR 14: a proportional start is the current month only — not the next one", async () => {
+  it("BUD-02@poc FR 14: a proportional start is the current month only — not the next one", async () => {
     const space = await newSpace();
     const res = await call(space, "POST", "/v1/budget", { firstPeriod: "2026-12", proportional: true });
     expect(res.statusCode).toBe(400);
     expect(res.json().errors).toEqual([{ in: "body", path: "proportional", issue: "invalid" }]);
   });
 
-  it("BUD-02@PoC FR 14: two proportional creations at once make one budget; the other is «Бюджет уже існує»", async () => {
+  it("BUD-02@poc FR 14: two proportional creations at once make one budget; the other is «Бюджет уже існує»", async () => {
     const space = await newSpace();
     const body = { firstPeriod: "2026-11", proportional: true, incomePlan: eur("3000.00") };
     const both = await Promise.all([
@@ -545,8 +545,8 @@ describe("BUD-02@PoC: the start of the first period", () => {
   });
 });
 
-describe("BUD-02@PoC: the wizard and the space's boundary", () => {
-  it("BUD-02@PoC «Права доступу»: the wizard reads only the caller's space; a scoped member gets «not found»", async () => {
+describe("BUD-02@poc: the wizard and the space's boundary", () => {
+  it("BUD-02@poc «Права доступу»: the wizard reads only the caller's space; a scoped member gets «not found»", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const acc = await account(owner);

@@ -4,7 +4,7 @@ import { checkedResult, ApplicationResultError } from "./applications.ts";
 import { fileRows, recoverStuckApplications, type ApplyBatchesTx } from "./apply.ts";
 import type { FilePlan, FileReview } from "./review.ts";
 
-/** IMP-01@PoC FR 11 (#637 item 1): what the apply writes of one file's rows under its plan — pure. Synthetic rows. */
+/** IMP-01@poc FR 11 (#637 item 1): what the apply writes of one file's rows under its plan — pure. Synthetic rows. */
 const event = (row: number, amount: string, over: Partial<StatementEvent> = {}): StatementEvent => ({
   row,
   date: "2026-03-15",
@@ -39,8 +39,8 @@ const review = { accountCurrency: "EUR", checks: { currency: "EUR" } } as unknow
   "accountCurrency" | "checks"
 >;
 
-describe("IMP-01@PoC FR 11: the rows the apply writes", () => {
-  it("IMP-01@PoC FR 11: amounts stay exact decimals with their sign; a flipped row changes sign, an excluded one is left out", () => {
+describe("IMP-01@poc FR 11: the rows the apply writes", () => {
+  it("IMP-01@poc FR 11: amounts stay exact decimals with their sign; a flipped row changes sign, an excluded one is left out", () => {
     const out = fileRows(
       [event(1, "-60.10"), event(2, "500.00"), event(3, "-7.00")],
       plan({ flipped: [2], excluded: [3] }),
@@ -54,18 +54,18 @@ describe("IMP-01@PoC FR 11: the rows the apply writes", () => {
     ]);
   });
 
-  it("IMP-01@PoC FR 11: a chosen reading keeps the engine's sign for the row (IMP-05 FR 7)", () => {
+  it("IMP-01@poc FR 11: a chosen reading keeps the engine's sign for the row (IMP-05 FR 7)", () => {
     const out = fileRows([event(4, "-1.234")], plan({ readings: [{ row: 4, value: "1234" }] }), review);
     expect(out.rows[0]!.amount.toDecimalString()).toBe("-1234");
   });
 
-  it("IMP-01@PoC FR 11: a row closed «as read» with more decimals than the currency has is refused, never rounded (#637 item 1)", () => {
+  it("IMP-01@poc FR 11: a row closed «as read» with more decimals than the currency has is refused, never rounded (#637 item 1)", () => {
     const out = fileRows([event(5, "-10.5555"), event(6, "-1.00")], plan({ forced: [5] }), review);
     expect(out.issues).toEqual([{ row: 5, issue: "too-precise" }]);
     expect(out.rows.map((r) => r.row)).toEqual([6]);
   });
 
-  it("IMP-01@PoC FR 11: rows without a date, a single amount or a currency, and rows with a fee of a parse that did not read whether the amount includes it, are named — never guessed or dropped", () => {
+  it("IMP-01@poc FR 11: rows without a date, a single amount or a currency, and rows with a fee of a parse that did not read whether the amount includes it, are named — never guessed or dropped", () => {
     const out = fileRows(
       [
         event(1, "-1.00", { date: null }),
@@ -88,7 +88,7 @@ describe("IMP-01@PoC FR 11: the rows the apply writes", () => {
     expect(out.rows).toEqual([]);
   });
 
-  it("IMP-04@PoC FR 4: a bank description over 1 000 characters is planned as it is stored — clipped to 1 000, so an overlapping statement finds the row (#654)", () => {
+  it("IMP-04@poc FR 4: a bank description over 1 000 characters is planned as it is stored — clipped to 1 000, so an overlapping statement finds the row (#654)", () => {
     const long = `${"Оплата ".repeat(200)}кінець`;
     const out = fileRows(
       [event(1, "-5.00", { description: long, counterparty: "К".repeat(250) })],
@@ -101,7 +101,7 @@ describe("IMP-01@PoC FR 11: the rows the apply writes", () => {
     expect([...out.rows[0]!.counterparty!]).toHaveLength(200);
   });
 
-  it("IMP-01@PoC FR 11: a bank text the books refuse (a direction mark) is named by its row, never written in part", () => {
+  it("IMP-01@poc FR 11: a bank text the books refuse (a direction mark) is named by its row, never written in part", () => {
     const out = fileRows(
       [event(1, "-5.00", { description: "Оплата \u202e" }), event(2, "-1.00")],
       plan(),
@@ -112,8 +112,8 @@ describe("IMP-01@PoC FR 11: the rows the apply writes", () => {
   });
 });
 
-describe("IMP-04@PoC FR 7: the stored result is counts only (#654)", () => {
-  it("IMP-04@PoC FR 7: named whole counts are kept; a text, a fraction, a negative or too many counts are refused", () => {
+describe("IMP-04@poc FR 7: the stored result is counts only (#654)", () => {
+  it("IMP-04@poc FR 7: named whole counts are kept; a text, a fraction, a negative or too many counts are refused", () => {
     expect(checkedResult({ counts: { import: 2, "already-imported": 0 } })).toEqual({
       counts: { import: 2, "already-imported": 0 },
     });
@@ -132,8 +132,8 @@ describe("IMP-04@PoC FR 7: the stored result is counts only (#654)", () => {
   });
 });
 
-describe("IMP-04@PoC FR 7: the daily recovery never fails silently (#655)", () => {
-  it("IMP-04@PoC FR 7: a stuck apply module transactions cannot settle is counted as failed and left «in progress»", async () => {
+describe("IMP-04@poc FR 7: the daily recovery never fails silently (#655)", () => {
+  it("IMP-04@poc FR 7: a stuck apply module transactions cannot settle is counted as failed and left «in progress»", async () => {
     const stuck = {
       batchId: "b",
       result: { counts: {} },

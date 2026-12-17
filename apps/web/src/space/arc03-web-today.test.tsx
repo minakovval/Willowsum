@@ -5,7 +5,7 @@ import { fakeApi, problem, renderAt, resetAuthState, SUPPORT_ID, type Reply } fr
 import { spaceToday, WithSpaceToday } from "./today.tsx";
 
 /**
- * ARC-03@PoC FR 7 (web part, follow-up of #965): «сьогодні» on the web is the date in the zone of the caller's space
+ * ARC-03@poc FR 7 (web part, follow-up of #965): «сьогодні» on the web is the date in the zone of the caller's space
  * (`GET /v1/space` → `timeZone`), never Kyiv, UTC or the device. Two synthetic spaces near midnight UTC:
  * - America/Los_Angeles at 2026-12-01 00:30 UTC — still 2026-11-30 there; already 2026-12-01 in Kyiv and in UTC;
  * - Pacific/Kiritimati (UTC+14) at 2026-11-30 21:30 UTC — already 2026-12-01 there; still 2026-11-30 in Kyiv and UTC.
@@ -148,8 +148,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("ARC-03@PoC FR 7: the web's «сьогодні» is the date in the space's time zone", () => {
-  it("ARC-03@PoC FR 7: spaceToday turns one moment into each space's own date, not Kyiv's", () => {
+describe("ARC-03@poc FR 7: the web's «сьогодні» is the date in the space's time zone", () => {
+  it("ARC-03@poc FR 7: spaceToday turns one moment into each space's own date, not Kyiv's", () => {
     for (const c of CASES) {
       expect(spaceToday(c.zone, new Date(c.now)), c.zone).toBe(c.today);
       // The old fixed zone gives the other date: a Kyiv «сьогодні» cannot pass the screen tests below.
@@ -164,7 +164,7 @@ describe("ARC-03@PoC FR 7: the web's «сьогодні» is the date in the spa
   });
 
   for (const c of CASES) {
-    it(`ARC-03@PoC FR 7: «Регулярні платежі» in a space in ${c.zone} marks ${c.today} as today in its calendar`, async () => {
+    it(`ARC-03@poc FR 7: «Регулярні платежі» in a space in ${c.zone} marks ${c.today} as today in its calendar`, async () => {
       vi.setSystemTime(new Date(c.now));
       renderAt("#/planning/recurring", api(c.zone).client);
       const grid = await screen.findByRole("grid", { name: "Календар" });
@@ -172,7 +172,7 @@ describe("ARC-03@PoC FR 7: the web's «сьогодні» is the date in the spa
       expect(grid.querySelector(`[data-date='${c.kyiv}'][data-today]`)).toBeNull();
     });
 
-    it(`ARC-03@PoC FR 7: «Нова транзакція» in a space in ${c.zone} starts on ${c.today}, and «Сьогодні» is that day`, async () => {
+    it(`ARC-03@poc FR 7: «Нова транзакція» in a space in ${c.zone} starts on ${c.today}, and «Сьогодні» is that day`, async () => {
       vi.setSystemTime(new Date(c.now));
       renderAt("#/money/transactions/new", api(c.zone).client);
       // The dialog's frame holds its loading state first; the form replaces it once the space's zone is known.
@@ -182,7 +182,7 @@ describe("ARC-03@PoC FR 7: the web's «сьогодні» is the date in the spa
       expect(await markedToday(/^Дата/)).toBe(c.today);
     });
 
-    it(`ARC-03@PoC FR 7: «Нова ціль» in a space in ${c.zone} takes ${c.today} as today in its date field`, async () => {
+    it(`ARC-03@poc FR 7: «Нова ціль» in a space in ${c.zone} takes ${c.today} as today in its date field`, async () => {
       vi.setSystemTime(new Date(c.now));
       renderAt("#/planning/goals", api(c.zone).client);
       fireEvent.click(await screen.findByRole("button", { name: "Нова ціль" }));
@@ -191,7 +191,7 @@ describe("ARC-03@PoC FR 7: the web's «сьогодні» is the date in the spa
     });
   }
 
-  it("ARC-03@PoC FR 7: a change of the space's zone in «Налаштування → Простір» moves «сьогодні» at once", async () => {
+  it("ARC-03@poc FR 7: a change of the space's zone in «Налаштування → Простір» moves «сьогодні» at once", async () => {
     const c = CASES[0];
     vi.setSystemTime(new Date(c.now));
     const fake = api(c.zone, {
@@ -219,7 +219,7 @@ describe("ARC-03@PoC FR 7: the web's «сьогодні» is the date in the spa
     );
   });
 
-  it("ARC-03@PoC FR 7: until the space answers, the screen shows its loading state, not a date of another zone", async () => {
+  it("ARC-03@poc FR 7: until the space answers, the screen shows its loading state, not a date of another zone", async () => {
     const c = CASES[1];
     vi.setSystemTime(new Date(c.now));
     let release: () => void = () => undefined;
@@ -240,7 +240,7 @@ describe("ARC-03@PoC FR 7: the web's «сьогодні» is the date in the spa
     expect(grid.querySelector("[data-today]")?.getAttribute("data-date")).toBe(c.today);
   });
 
-  it("ARC-03@PoC FR 7: a failed `GET /v1/space` shows the error state with its code; «Спробувати ще раз» asks again and shows the page", async () => {
+  it("ARC-03@poc FR 7: a failed `GET /v1/space` shows the error state with its code; «Спробувати ще раз» asks again and shows the page", async () => {
     const c = CASES[0];
     vi.setSystemTime(new Date(c.now));
     let fail = true;
@@ -265,7 +265,7 @@ describe("ARC-03@PoC FR 7: the web's «сьогодні» is the date in the spa
     expect(grid.querySelector("[data-today]")?.getAttribute("data-date")).toBe(c.today);
   });
 
-  it("ARC-03@PoC FR 7: with `household.space-settings` off (404) the pages take today in Europe/Kyiv, no error state", async () => {
+  it("ARC-03@poc FR 7: with `household.space-settings` off (404) the pages take today in Europe/Kyiv, no error state", async () => {
     const c = CASES[0]; // 2026-12-01 00:30 UTC: Kyiv is already 2026-12-01
     vi.setSystemTime(new Date(c.now));
     const off = { "GET /v1/space": problem(404, "NOT_FOUND") };
@@ -281,14 +281,14 @@ describe("ARC-03@PoC FR 7: the web's «сьогодні» is the date in the spa
     expect(await markedToday(/^Дата/)).toBe(c.kyiv);
   });
 
-  it("ARC-03@PoC FR 7: with the function off the Budget page shows no error state", async () => {
+  it("ARC-03@poc FR 7: with the function off the Budget page shows no error state", async () => {
     vi.setSystemTime(new Date(CASES[0].now));
     renderAt("#/planning/budget", api("UTC", { "GET /v1/space": problem(404, "NOT_FOUND") }).client);
     await waitFor(() => expect(document.querySelector(".space-today-loading")).toBeNull());
     expect(document.querySelector("[data-state='error']")).toBeNull();
   });
 
-  it("ARC-03@PoC FR 7: a 500 of `GET /v1/space` still shows the error state", async () => {
+  it("ARC-03@poc FR 7: a 500 of `GET /v1/space` still shows the error state", async () => {
     vi.setSystemTime(new Date(CASES[0].now));
     renderAt("#/planning/budget", api("UTC", { "GET /v1/space": problem(500, "INTERNAL") }).client);
     await waitFor(() => expect(document.querySelector("[data-state='error']")).not.toBeNull());
@@ -305,7 +305,7 @@ describe("ARC-03@PoC FR 7: the web's «сьогодні» is the date in the spa
     "#/planning/goals",
     "#/planning/recurring",
   ]) {
-    it(`ARC-03@PoC FR 7: ${route} keeps its heading while the space is loading and when it fails`, async () => {
+    it(`ARC-03@poc FR 7: ${route} keeps its heading while the space is loading and when it fails`, async () => {
       vi.setSystemTime(new Date(CASES[0].now));
       const gate = new Promise<Reply>(() => undefined);
       renderAt(route, api("UTC", { "GET /v1/space": () => gate }).client);
@@ -319,7 +319,7 @@ describe("ARC-03@PoC FR 7: the web's «сьогодні» is the date in the spa
     });
   }
 
-  it("ARC-03@PoC FR 7: a date given by the caller is used as is and the space is not asked", () => {
+  it("ARC-03@poc FR 7: a date given by the caller is used as is and the space is not asked", () => {
     const fake = fakeApi({});
     render(
       <AuthApiProvider value={fake.client}>

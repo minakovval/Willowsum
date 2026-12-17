@@ -2,7 +2,7 @@ import { Money } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import { checkAddedCurrency, CURRENCIES_MAX, freePosition, removalIssue } from "./index.ts";
 
-/** IMP-02@PoC FR 1, FR 15 on the rules of an account's currencies (wallets): adding one, removing one. */
+/** IMP-02@poc FR 1, FR 15 on the rules of an account's currencies (wallets): adding one, removing one. */
 
 const current = { kind: "current" as const, openedOn: "2026-01-10" };
 const TODAY = "2026-11-15";
@@ -14,8 +14,8 @@ const add = (input: Partial<{ currency: string; amount: string; date: string }>,
     TODAY,
   );
 
-describe("IMP-02@PoC FR 15: «+ додати ще валюту» — the currency, its opening balance and date", () => {
-  it("IMP-02@PoC FR 1: a current account in EUR takes PLN with its opening balance — a wallet in that currency", () => {
+describe("IMP-02@poc FR 15: «+ додати ще валюту» — the currency, its opening balance and date", () => {
+  it("IMP-02@poc FR 1: a current account in EUR takes PLN with its opening balance — a wallet in that currency", () => {
     expect(add({ amount: "250.40" })).toEqual({
       opening: { balance: Money.of("250.40", "PLN"), date: "2026-11-01" },
     });
@@ -71,8 +71,8 @@ describe("IMP-02@PoC FR 15: «+ додати ще валюту» — the currenc
   });
 });
 
-describe("IMP-02@PoC FR 15: which currency can be removed", () => {
-  it("IMP-02@PoC FR 15: a currency without transactions can be removed, one with transactions cannot; the main currency stays", () => {
+describe("IMP-02@poc FR 15: which currency can be removed", () => {
+  it("IMP-02@poc FR 15: a currency without transactions can be removed, one with transactions cannot; the main currency stays", () => {
     expect(removalIssue(1, false)).toBeNull();
     expect(removalIssue(1, true)).toBe("has_transactions");
     expect(removalIssue(0, false)).toBe("main_currency");

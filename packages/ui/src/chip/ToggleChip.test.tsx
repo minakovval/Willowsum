@@ -10,8 +10,8 @@ function Chip({ start }: { start: boolean }) {
   return <ToggleChip label="Банкомати" pressed={on} onToggle={setOn} icon="map" />;
 }
 
-describe("CMP-64@PoC ToggleChip", () => {
-  it('CMP-64@PoC AC3: an on map-type chip is a button with aria-pressed="true" and a visible check before the name', () => {
+describe("CMP-64@poc ToggleChip", () => {
+  it('CMP-64@poc AC3: an on map-type chip is a button with aria-pressed="true" and a visible check before the name', () => {
     render(<Chip start />);
     const chip = screen.getByRole("button", { name: "Банкомати" });
     expect(chip.getAttribute("aria-pressed")).toBe("true");
@@ -28,7 +28,7 @@ describe("CMP-64@PoC ToggleChip", () => {
     );
   });
 
-  it("CMP-64@PoC AC3: pressing the chip flips aria-pressed both ways, with Enter and Space as with a click", () => {
+  it("CMP-64@poc AC3: pressing the chip flips aria-pressed both ways, with Enter and Space as with a click", () => {
     render(<Chip start={false} />);
     const chip = screen.getByRole("button", { name: "Банкомати" });
     expect(chip.getAttribute("aria-pressed")).toBe("false");

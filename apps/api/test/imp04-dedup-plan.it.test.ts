@@ -29,7 +29,7 @@ import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-04@PoC a) (wave 2 row 43) on a real PostgreSQL: the plan of a batch reads the account's transactions through the
+ * IMP-04@poc a) (wave 2 row 43) on a real PostgreSQL: the plan of a batch reads the account's transactions through the
  * transactions module's public `ImportCandidates` — bounded to the rows' window, page by page on the index by account
  * and date, only the caller's space — on an account with thousands of transactions (FR 1, FR 4, FR 5, FR 6); the same
  * file by content (FR 3); the stored result of the apply, once per batch, also for two requests at once (FR 7). The
@@ -179,8 +179,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-04@PoC FR 1, FR 4: the plan on an account with thousands of transactions", () => {
-  it("IMP-04@PoC AC3: 3 000 imported transactions, a file overlapping its last 600 and 100 rows after — 600 duplicates, 100 imported; only the window of the caller's account is read, page by page", async () => {
+describe("IMP-04@poc FR 1, FR 4: the plan on an account with thousands of transactions", () => {
+  it("IMP-04@poc AC3: 3 000 imported transactions, a file overlapping its last 600 and 100 rows after — 600 duplicates, 100 imported; only the window of the caller's account is read, page by page", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const account = randomUUID();
@@ -240,7 +240,7 @@ describe("IMP-04@PoC FR 1, FR 4: the plan on an account with thousands of transa
     expect(elapsed).toBeLessThan(10_000);
   });
 
-  it("IMP-04@PoC FR 1: the window query is served by the index by account and bank date", async () => {
+  it("IMP-04@poc FR 1: the window query is served by the index by account and bank date", async () => {
     const space = await newSpace();
     const account = randomUUID();
     await seedImported(space.householdId, account, randomUUID(), 3_000);
@@ -264,7 +264,7 @@ describe("IMP-04@PoC FR 1, FR 4: the plan on an account with thousands of transa
     expect(plan).not.toMatch(/"Seq Scan"/u);
   });
 
-  it("IMP-04@PoC FR 5: a manual transaction is read as manual and merged; an imported one of another batch is «Можливий дубль»", async () => {
+  it("IMP-04@poc FR 5: a manual transaction is read as manual and merged; an imported one of another batch is «Можливий дубль»", async () => {
     const space = await newSpace();
     const account = randomUUID();
     const manual = randomUUID();
@@ -305,7 +305,7 @@ describe("IMP-04@PoC FR 1, FR 4: the plan on an account with thousands of transa
     ]);
   });
 
-  it("IMP-04@PoC FR 6: a pending transaction of a previous import is replaced by the posted row", async () => {
+  it("IMP-04@poc FR 6: a pending transaction of a previous import is replaced by the posted row", async () => {
     const space = await newSpace();
     const account = randomUUID();
     const pending = randomUUID();
@@ -334,7 +334,7 @@ describe("IMP-04@PoC FR 1, FR 4: the plan on an account with thousands of transa
     expect(out).toMatchObject([{ kind: "replace", replaces: pending }]);
   });
 
-  it("IMP-04@PoC FR 1: the schema keeps a batch only on an imported transaction", async () => {
+  it("IMP-04@poc FR 1: the schema keeps a batch only on an imported transaction", async () => {
     const space = await newSpace();
     await expect(
       db.owner.query(
@@ -348,8 +348,8 @@ describe("IMP-04@PoC FR 1, FR 4: the plan on an account with thousands of transa
   });
 });
 
-describe("IMP-04@PoC FR 3: the same file by content", () => {
-  it("IMP-04@PoC AC2: the same bytes uploaded again are the same file once its first batch is applied; another file or space is not", async () => {
+describe("IMP-04@poc FR 3: the same file by content", () => {
+  it("IMP-04@poc AC2: the same bytes uploaded again are the same file once its first batch is applied; another file or space is not", async () => {
     const space = await newSpace();
     const bytes = csv();
     const first = await batchWithFile(space, bytes);

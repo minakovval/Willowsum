@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest";
 import { apiDir, realModules } from "./real-modules.ts";
 
 /**
- * NFR-12@PoC FR 3 (#505 item 2): the owner's erasure script refuses to run in a deployed environment without object
+ * NFR-12@poc FR 3 (#505 item 2): the owner's erasure script refuses to run in a deployed environment without object
  * storage, so no stored file is left behind. The refusal comes before any database connection (synthetic settings).
  */
 const password = "synthetic-synthetic-synthetic";
 
-describe("NFR-12@PoC FR 3: the erasure script without object storage", () => {
-  it("NFR-12@PoC FR 3: a deployed run without WS_S3_ENDPOINT exits 1 naming the variable, before any connection", () => {
+describe("NFR-12@poc FR 3: the erasure script without object storage", () => {
+  it("NFR-12@poc FR 3: a deployed run without WS_S3_ENDPOINT exits 1 naming the variable, before any connection", () => {
     const result = spawnSync(process.execPath, [path.join(apiDir, "scripts/erasure.ts"), "status"], {
       cwd: apiDir,
       encoding: "utf8",

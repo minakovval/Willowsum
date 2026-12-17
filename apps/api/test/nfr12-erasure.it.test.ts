@@ -11,7 +11,7 @@ import { kms, personWithSpace, rowCount, spaceRows, withTestErasureDatabases } f
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * NFR-12@PoC FR 3 (with NFR-16@PoC FR 9; ADR-0013 option A) on a real PostgreSQL: a person asks the product owner to
+ * NFR-12@poc FR 3 (with NFR-16@poc FR 9; ADR-0013 option A) on a real PostgreSQL: a person asks the product owner to
  * delete their account and all its data; the owner records the request (30-day deadline in the erasure log outside
  * the database) and runs it. Everything of the account and its space is gone — the space's key last — the neighbour is
  * untouched, and after a restore from a copy the erasure is applied again. Synthetic people only.
@@ -57,8 +57,8 @@ async function accountRows(accountId: string): Promise<number> {
   return Number(rows[0]!.n);
 }
 
-describe("NFR-12@PoC FR 3: erasure on the person's request, through the product owner", () => {
-  it("NFR-12@PoC FR 3: the account and all its data are deleted and the space's key destroyed; the neighbour stays", async () => {
+describe("NFR-12@poc FR 3: erasure on the person's request, through the product owner", () => {
+  it("NFR-12@poc FR 3: the account and all its data are deleted and the space's key destroyed; the neighbour stays", async () => {
     const person = await personWithSpace(db, "subject");
     const neighbour = await personWithSpace(db, "neighbour");
     const neighbourBefore = await spaceRows(db, neighbour.householdId);
@@ -156,7 +156,7 @@ describe("NFR-12@PoC FR 3: erasure on the person's request, through the product 
     await expect(erasure((e) => e.run(request.requestId))).resolves.toMatchObject({ state: "completed" });
   });
 
-  it("NFR-12@PoC FR 3: the 30-day deadline is tracked: pending, days left, overdue after day 30", async () => {
+  it("NFR-12@poc FR 3: the 30-day deadline is tracked: pending, days left, overdue after day 30", async () => {
     const person = await personWithSpace(db, "deadline");
     const request = await erasure((e) => e.request({ accountId: person.accountId }));
     // A second request for the same account returns the pending one.
@@ -177,7 +177,7 @@ describe("NFR-12@PoC FR 3: erasure on the person's request, through the product 
     expect((await erasure((e) => e.status()))[0]).toMatchObject({ state: "completed", overdue: false });
   });
 
-  it("NFR-16@PoC FR 9: after a restore from an older copy, the erasure is applied again from the log", async () => {
+  it("NFR-16@poc FR 9: after a restore from an older copy, the erasure is applied again from the log", async () => {
     const person = await personWithSpace(db, "restore");
     // The «copy»: every row of the space and the account as they were before the erasure.
     const copy = await snapshot(person.accountId, person.householdId);
@@ -194,7 +194,7 @@ describe("NFR-12@PoC FR 3: erasure on the person's request, through the product 
     expect(await accountRows(person.accountId)).toBe(0);
   });
 
-  it("NFR-12@PoC FR 3: without the log nothing is erased (a deployed process until the live log exists)", async () => {
+  it("NFR-12@poc FR 3: without the log nothing is erased (a deployed process until the live log exists)", async () => {
     const person = await personWithSpace(db, "nolog");
     const before = await rowCount(db, person.householdId);
     const live = erasureLog("live", { deployed: true }, () => ({ dir }));
@@ -205,7 +205,7 @@ describe("NFR-12@PoC FR 3: erasure on the person's request, through the product 
     expect(await accountRows(person.accountId)).toBe(3);
   });
 
-  it("NFR-12@PoC FR 3: an unknown account or request is refused and nothing is recorded", async () => {
+  it("NFR-12@poc FR 3: an unknown account or request is refused and nothing is recorded", async () => {
     await expect(erasure((e) => e.request({ email: "nobody@example.test" }))).rejects.toBeInstanceOf(
       ErasureError,
     );
@@ -216,8 +216,8 @@ describe("NFR-12@PoC FR 3: erasure on the person's request, through the product 
   });
 });
 
-describe("NFR-12@PoC FR 3: erasing a space whose key is already destroyed (#143 security review)", () => {
-  it("NFR-12@PoC FR 3: the record's deletion is still preceded by a platform entry", async () => {
+describe("NFR-12@poc FR 3: erasing a space whose key is already destroyed (#143 security review)", () => {
+  it("NFR-12@poc FR 3: the record's deletion is still preceded by a platform entry", async () => {
     const person = await personWithSpace(db, "destroyed");
     const { key_id: keyId } = (
       await db.owner.query(`SELECT key_id FROM household.space_keys WHERE household_id = $1`, [
@@ -241,8 +241,8 @@ describe("NFR-12@PoC FR 3: erasing a space whose key is already destroyed (#143 
   });
 });
 
-describe("NFR-12@PoC FR 3: the key is destroyed even when the daily key task runs in between (#141 review)", () => {
-  it("NFR-12@PoC FR 3: a `pending:` space provisioned between the read and the lock is still erased without a key", async () => {
+describe("NFR-12@poc FR 3: the key is destroyed even when the daily key task runs in between (#141 review)", () => {
+  it("NFR-12@poc FR 3: a `pending:` space provisioned between the read and the lock is still erased without a key", async () => {
     const person = await personWithSpace(db, "race");
     // Back to a space made before keys existed.
     await db.owner.query(`DELETE FROM household.space_keys WHERE household_id = $1`, [person.householdId]);

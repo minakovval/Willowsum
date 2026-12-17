@@ -7,7 +7,7 @@ import { ApiProblem } from "./problem.ts";
 import { defineRoute, DOWNLOAD_RESPONSE } from "./route.ts";
 import { uploadInput } from "./upload.ts";
 
-/** ARC-06@PoC FR 4, NFR-15@PoC FR 18: upload routes read multipart files on the stream; downloads are bytes. */
+/** ARC-06@poc FR 4, NFR-15@poc FR 18: upload routes read multipart files on the stream; downloads are bytes. */
 function multipart(parts: readonly { name: string; bytes: Buffer; field?: boolean }[]) {
   const boundary = "ws-boundary";
   const chunks = parts.flatMap((p) => [
@@ -41,8 +41,8 @@ async function collect(
   return out;
 }
 
-describe("ARC-06@PoC FR 4: the files of an upload request, one by one on the stream", () => {
-  it("ARC-06@PoC FR 4: files come in order with their names and bytes; the declared length is passed on", async () => {
+describe("ARC-06@poc FR 4: the files of an upload request, one by one on the stream", () => {
+  it("ARC-06@poc FR 4: files come in order with their names and bytes; the declared length is passed on", async () => {
     const m = multipart([
       { name: "a.csv", bytes: Buffer.from("x,1") },
       { name: "b.tsv", bytes: Buffer.from("y\t2") },
@@ -58,7 +58,7 @@ describe("ARC-06@PoC FR 4: the files of an upload request, one by one on the str
     ]);
   });
 
-  it("ARC-06@PoC FR 4: a file the reader skips (`destroy`) does not stop the next one", async () => {
+  it("ARC-06@poc FR 4: a file the reader skips (`destroy`) does not stop the next one", async () => {
     const m = multipart([
       { name: "skip.csv", bytes: Buffer.alloc(200_000, 0x61) },
       { name: "next.csv", bytes: Buffer.from("ok") },
@@ -76,7 +76,7 @@ describe("ARC-06@PoC FR 4: the files of an upload request, one by one on the str
     expect(seen).toEqual(["ok"]);
   });
 
-  it("NFR-15@PoC FR 18: the request's bytes are counted on the raw stream, skipped files too — over the limit, 413", async () => {
+  it("NFR-15@poc FR 18: the request's bytes are counted on the raw stream, skipped files too — over the limit, 413", async () => {
     const m = multipart([
       { name: "big.csv", bytes: Buffer.alloc(300_000, 0x61) },
       { name: "b.csv", bytes: Buffer.from("x") },
@@ -86,7 +86,7 @@ describe("ARC-06@PoC FR 4: the files of an upload request, one by one on the str
     expect((err as ApiProblem).code).toBe("PAYLOAD_TOO_LARGE");
   });
 
-  it("NFR-15@PoC FR 18: over the limit on a real socket the client still gets its 413, not a reset (issue 582)", async () => {
+  it("NFR-15@poc FR 18: over the limit on a real socket the client still gets its 413, not a reset (issue 582)", async () => {
     const limit = 64 * 1024;
     let stored = 0;
     const server = createServer((req, res) => {
@@ -148,7 +148,7 @@ describe("ARC-06@PoC FR 4: the files of an upload request, one by one on the str
     }
   });
 
-  it("ARC-06@PoC FR 4: a field instead of a file is refused; more files than the route takes is 413", async () => {
+  it("ARC-06@poc FR 4: a field instead of a file is refused; more files than the route takes is 413", async () => {
     const field = multipart([{ name: "note", bytes: Buffer.from("hi"), field: true }]);
     expect(((await collect(field.raw, field.headers).catch((e: unknown) => e)) as ApiProblem).code).toBe(
       "VALIDATION_FAILED",
@@ -160,7 +160,7 @@ describe("ARC-06@PoC FR 4: the files of an upload request, one by one on the str
     expect((err as ApiProblem).code).toBe("PAYLOAD_TOO_LARGE");
   });
 
-  it("ARC-06@PoC FR 4: defineRoute keeps uploads to POST with the upload rate limit and downloads to GET", () => {
+  it("ARC-06@poc FR 4: defineRoute keeps uploads to POST with the upload rate limit and downloads to GET", () => {
     const base = {
       module: "import-sessions",
       operationId: "x",

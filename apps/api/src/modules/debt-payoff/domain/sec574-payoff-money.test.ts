@@ -29,8 +29,8 @@ function lcg(seed: number) {
   };
 }
 
-describe("BUD-19@PoC FR 3 (security): the schedule in whole minor units, half to even", () => {
-  it("BUD-19@PoC FR 3: interest above 2^53 minor units is exact — the amount never passes through a JS number", () => {
+describe("BUD-19@poc FR 3 (security): the schedule in whole minor units, half to even", () => {
+  it("BUD-19@poc FR 3: interest above 2^53 minor units is exact — the amount never passes through a JS number", () => {
     // 90 071 992 547 409.93 € × 12 % ÷ 12 = 900 719 925 474.0993 € → …474.10; a double cannot hold these cents.
     expect(monthlyInterest(Money.of("90071992547409.93", "EUR"), "12").toDecimalString()).toBe(
       "900719925474.1",
@@ -40,7 +40,7 @@ describe("BUD-19@PoC FR 3 (security): the schedule in whole minor units, half to
     expect(monthlyInterest(Money.of("1.1", "EUR"), "30").toDecimalString()).toBe("0.03");
   });
 
-  it("BUD-19@PoC FR 3: every month's interest equals the integer model; payments sum to principal + interest; no balance below zero", () => {
+  it("BUD-19@poc FR 3: every month's interest equals the integer model; payments sum to principal + interest; no balance below zero", () => {
     const rnd = lcg(574);
     for (let n = 0; n < 400; n++) {
       const [currency, scale] = CURRENCIES[rnd(CURRENCIES.length)]!;
@@ -92,7 +92,7 @@ describe("BUD-19@PoC FR 3 (security): the schedule in whole minor units, half to
     }
   });
 
-  it("BUD-19@PoC FR 6: «Стратегія» of one debt equals the plan of that debt, in EUR, JPY and KWD", () => {
+  it("BUD-19@poc FR 6: «Стратегія» of one debt equals the plan of that debt, in EUR, JPY and KWD", () => {
     const rnd = lcg(554);
     for (let n = 0; n < 200; n++) {
       const [currency, scale] = CURRENCIES[rnd(CURRENCIES.length)]!;

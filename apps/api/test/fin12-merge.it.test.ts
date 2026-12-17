@@ -21,7 +21,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * FIN-12@PoC FR 12, AC8, AC20, EC2 («Об'єднати з іншим рахунком») on a real PostgreSQL through the real API, with the
+ * FIN-12@poc FR 12, AC8, AC20, EC2 («Об'єднати з іншим рахунком») on a real PostgreSQL through the real API, with the
  * real accounts, transactions and ledger modules as main.ts wires them: the merged account's transactions move to the
  * kept one with deduplication by date, amount and description; the opening balance by the user's choice (by source,
  * or by role for two of one source — owner decision 2026-11-28, 1 а); transfers move with the account, one between the
@@ -228,8 +228,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-12@PoC FR 12: «Об'єднати з іншим рахунком»", () => {
-  it("FIN-12@PoC AC8, EC2: the transactions are brought together with deduplication by date, amount and description; the second account leaves the list", async () => {
+describe("FIN-12@poc FR 12: «Об'єднати з іншим рахунком»", () => {
+  it("FIN-12@poc AC8, EC2: the transactions are brought together with deduplication by date, amount and description; the second account leaves the list", async () => {
     const space = await newSpace();
     const kept = await account(space, "1000.00");
     const dup = await account(space, "1000.00", "import");
@@ -255,7 +255,7 @@ describe("FIN-12@PoC FR 12: «Об'єднати з іншим рахунком»
     expect((await call(space, "GET", `/v1/accounts/${dup}`)).json()).toMatchObject({ status: "closed" });
   });
 
-  it("FIN-12@PoC AC20: 1 000,00 € by hand and 1 200,00 € imported — no choice refuses; 1 000, 1 200 or 2 200 by the choice", async () => {
+  it("FIN-12@poc AC20: 1 000,00 € by hand and 1 200,00 € imported — no choice refuses; 1 000, 1 200 or 2 200 by the choice", async () => {
     const results: Record<string, string> = {};
     for (const choice of ["manual", "import", "sum"] as const) {
       const space = await newSpace();
@@ -278,7 +278,7 @@ describe("FIN-12@PoC FR 12: «Об'єднати з іншим рахунком»
     expect(results).toEqual({ manual: "1000", import: "1200", sum: "2200" });
   });
 
-  it("FIN-12@PoC FR 12: two accounts of one source with different openings — the kept one's, the merged one's or the sum; «manual» names neither", async () => {
+  it("FIN-12@poc FR 12: two accounts of one source with different openings — the kept one's, the merged one's or the sum; «manual» names neither", async () => {
     const results: Record<string, string> = {};
     for (const choice of ["kept", "merged", "sum"] as const) {
       const space = await newSpace();
@@ -297,7 +297,7 @@ describe("FIN-12@PoC FR 12: «Об'єднати з іншим рахунком»
     expect(results).toEqual({ kept: "1000", merged: "5", sum: "1005" });
   });
 
-  it("FIN-12@PoC FR 12: a transfer to a third account moves with the merged account and stays a transfer", async () => {
+  it("FIN-12@poc FR 12: a transfer to a third account moves with the merged account and stays a transfer", async () => {
     const space = await newSpace();
     const kept = await account(space, "1000.00");
     const dup = await account(space, "1000.00", "import");
@@ -317,7 +317,7 @@ describe("FIN-12@PoC FR 12: «Об'єднати з іншим рахунком»
     expect((await balances(space, dup)).balance).toBe("0");
   });
 
-  it("FIN-12@PoC FR 12: a transfer between the two accounts stops being a transfer, with a warning; the money totals stay the same", async () => {
+  it("FIN-12@poc FR 12: a transfer between the two accounts stops being a transfer, with a warning; the money totals stay the same", async () => {
     const space = await newSpace();
     const kept = await account(space, "1000.00");
     const dup = await account(space, "1000.00", "import");
@@ -343,7 +343,7 @@ describe("FIN-12@PoC FR 12: «Об'єднати з іншим рахунком»
     expect(await balances(space, kept)).toEqual({ balance: "2000", opening: "2000" });
   });
 
-  it("FIN-12@PoC FR 12: a closing's transfer into the merged account moves to the kept one", async () => {
+  it("FIN-12@poc FR 12: a closing's transfer into the merged account moves to the kept one", async () => {
     const space = await newSpace();
     const kept = await account(space, "1000.00");
     const dup = await account(space, "1000.00", "import");
@@ -364,7 +364,7 @@ describe("FIN-12@PoC FR 12: «Об'єднати з іншим рахунком»
     expect((await balances(space, old)).balance).toBe("0");
   });
 
-  it("FIN-12@PoC FR 12: a closing of the kept account waits while the merge's hand-off is pending, then reads the merged balance", async () => {
+  it("FIN-12@poc FR 12: a closing of the kept account waits while the merge's hand-off is pending, then reads the merged balance", async () => {
     const space = await newSpace();
     const kept = await account(space, "1000.00");
     const dup = await account(space, "1000.00", "import");
@@ -390,7 +390,7 @@ describe("FIN-12@PoC FR 12: «Об'єднати з іншим рахунком»
     expect(late.statusCode, late.body).not.toBe(409);
   });
 
-  it("FIN-12@PoC FR 12: two merges of one pair at once — one merge, the transactions and the journal once", async () => {
+  it("FIN-12@poc FR 12: two merges of one pair at once — one merge, the transactions and the journal once", async () => {
     const space = await newSpace();
     const kept = await account(space, "1000.00");
     const dup = await account(space, "1200.00", "import");
@@ -408,7 +408,7 @@ describe("FIN-12@PoC FR 12: «Об'єднати з іншим рахунком»
     expect(rows[0]!.n).toBe(1);
   });
 
-  it("FIN-12@PoC FR 12: another space's account — not found either way; a scoped member refused; nothing is written", async () => {
+  it("FIN-12@poc FR 12: another space's account — not found either way; a scoped member refused; nothing is written", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const kept = await account(space, "1000.00");
@@ -445,11 +445,11 @@ describe("FIN-12@PoC FR 12: «Об'єднати з іншим рахунком»
 });
 
 /**
- * FIN-12@PoC v2 FR 13 (wave 5 row 13; the merge itself is #781): «Об'єднати з іншим рахунком» for the duplicates an
+ * FIN-12@accounts FR 13 (wave 5 row 13; the merge itself is #781): «Об'єднати з іншим рахунком» for the duplicates an
  * import or a connection leaves — only accounts of one group and one kind, transactions brought together with
  * deduplication, the opening balance by the user's choice (none — no merge), and only the space's Owner.
  */
-describe("FIN-12@PoC v2 FR 13: merging duplicate accounts from the settings", () => {
+describe("FIN-12@accounts FR 13: merging duplicate accounts from the settings", () => {
   /** An account of any kind with its hand-off finished; a credit account's balance is its debt. */
   async function ofKind(
     space: Space,
@@ -477,7 +477,7 @@ describe("FIN-12@PoC v2 FR 13: merging duplicate accounts from the settings", ()
     return id;
   }
 
-  it("FIN-12@PoC v2 FR 13: a loan is never merged with a credit card, nor a card with a current account (another group); nothing is written", async () => {
+  it("FIN-12@accounts FR 13: a loan is never merged with a credit card, nor a card with a current account (another group); nothing is written", async () => {
     const space = await newSpace();
     const card = await ofKind(space, "credit-card", "monobank Кредитка", "200.00", "manual");
     const loan = await ofKind(space, "loan", "Кредит monobank (імпорт)", "200.00", "import");
@@ -494,7 +494,7 @@ describe("FIN-12@PoC v2 FR 13: merging duplicate accounts from the settings", ()
     expect(await listed(space)).toEqual(expect.arrayContaining([card, loan, current]));
   });
 
-  it("FIN-12@PoC v2 FR 13: an imported duplicate with another opening — refused without the choice; with «Залишок рахунку, створеного вручну» the transactions come together once and the duplicate leaves the list", async () => {
+  it("FIN-12@accounts FR 13: an imported duplicate with another opening — refused without the choice; with «Залишок рахунку, створеного вручну» the transactions come together once and the duplicate leaves the list", async () => {
     const space = await newSpace();
     const kept = await account(space, "1000.00");
     const dup = await account(space, "1200.00", "import");
@@ -524,7 +524,7 @@ describe("FIN-12@PoC v2 FR 13: merging duplicate accounts from the settings", ()
     ["viewer", false],
     ["advisor", false],
   ])(
-    "FIN-12@PoC v2 FR 13: a %s (scoped: %s) of the space may not merge (403); nothing is written",
+    "FIN-12@accounts FR 13: a %s (scoped: %s) of the space may not merge (403); nothing is written",
     async (role, scoped) => {
       const space = await newSpace();
       const kept = await account(space, "1000.00");

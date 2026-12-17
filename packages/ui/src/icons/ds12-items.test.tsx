@@ -6,7 +6,7 @@ import { STATUS_DICTIONARY } from "../status/dictionary.ts";
 import { StatusMark } from "../status/StatusMark.tsx";
 
 /**
- * DS-12@PoC items 9, 11, 12 and 13 on the real markup and the real sources: status marks, and the absence of
+ * DS-12@poc items 9, 11, 12 and 13 on the real markup and the real sources: status marks, and the absence of
  * photos, uploads and illustrations in this release. The icon set itself is in `icons.criteria.test.tsx`.
  */
 afterEach(cleanup);
@@ -43,8 +43,8 @@ const PARAMS = {
   fields: "Сума",
 };
 
-describe("DS-12@PoC no photos, uploads or illustrations", () => {
-  it("DS-12@PoC FR 9: a status mark is never an icon alone — every entry shows its marker with its word, and the word stays in the accessible name when only the marker is drawn", () => {
+describe("DS-12@poc no photos, uploads or illustrations", () => {
+  it("DS-12@poc FR 9: a status mark is never an icon alone — every entry shows its marker with its word, and the word stays in the accessible name when only the marker is drawn", () => {
     const withMarker = STATUS_DICTIONARY.filter((e) => e.marker !== "" && e.family !== "k");
     expect(withMarker.length).toBeGreaterThan(30);
     for (const e of withMarker) {
@@ -72,7 +72,7 @@ describe("DS-12@PoC no photos, uploads or illustrations", () => {
     expect(container.querySelector(".ws-visually-hidden")!.textContent).toMatch(/^Статус: .+/);
   });
 
-  it("DS-12@PoC FR 11: no object photos or images — no `<img>`, `<picture>`, image URL or raster file in the product", () => {
+  it("DS-12@poc FR 11: no object photos or images — no `<img>`, `<picture>`, image URL or raster file in the product", () => {
     expect(sources.length).toBeGreaterThan(100);
     for (const f of sources.filter((x) => /\.(tsx|html)$/.test(x))) {
       const text = readFileSync(f, "utf8");
@@ -84,12 +84,12 @@ describe("DS-12@PoC no photos, uploads or illustrations", () => {
     expect(files.filter((f) => /\.(png|jpe?g|gif|webp|avif|bmp|heic)$/i.test(f)).map(rel)).toEqual([]);
   });
 
-  it("DS-12@PoC FR 12: real photos cannot be uploaded — no file input, no form upload, no attachment request in the web app or the contract", () => {
+  it("DS-12@poc FR 12: real photos cannot be uploaded — no file input, no form upload, no attachment request in the web app or the contract", () => {
     const client = productFiles.filter((f) =>
       /apps\/web\/src|packages\/ui\/src|packages\/api-contract/.test(f),
     );
-    // The statement upload of the import wizard (IMP-01@PoC FR 3, IMP-08@PoC FR 2) is the one file input and the one
-    // FormData of the web app, together with the history-file upload (BUD-21@PoC FR 1; HistoryUploadDialog.tsx,
+    // The statement upload of the import wizard (IMP-01@poc FR 3, IMP-08@poc FR 2) is the one file input and the one
+    // FormData of the web app, together with the history-file upload (BUD-21@poc FR 1; HistoryUploadDialog.tsx,
     // rules/history/api.ts); both accept statement and history formats only.
     const statementUpload =
       /apps\/web\/src\/(import\/(FilesStep\.tsx|api\.ts)|rules\/history\/(HistoryUploadDialog\.tsx|api\.ts))$/;
@@ -109,8 +109,8 @@ describe("DS-12@PoC no photos, uploads or illustrations", () => {
     }
     const contract = readFileSync(join(root, "packages/api-contract/openapi.json"), "utf8");
     expect(contract).not.toMatch(/image\/(png|jpeg)|"\/[a-z/{}-]*(upload|attachments?|photos?)/i);
-    // The multipart routes are the statement upload of an import batch (IMP-01@PoC FR 3) and the history-file upload
-    // (BUD-21@PoC FR 1, part a; the same checks): CSV, TSV, XLSX and XLS only, checked by content on the server
+    // The multipart routes are the statement upload of an import batch (IMP-01@poc FR 3) and the history-file upload
+    // (BUD-21@poc FR 1, part a; the same checks): CSV, TSV, XLSX and XLS only, checked by content on the server
     // (ARC-06 FR 4), so no photo can be stored through either.
     const paths = (
       JSON.parse(contract) as { paths: Record<string, Record<string, { requestBody?: unknown }>> }
@@ -123,7 +123,7 @@ describe("DS-12@PoC no photos, uploads or illustrations", () => {
     expect(multipart).toEqual(["post /v1/import/batches/{batchId}/files", "post /v1/import/history-files"]);
   });
 
-  it("DS-12@PoC FR 13: no illustrations, mascots or stock photos — the only vector images are the brand mark files and the favicon", () => {
+  it("DS-12@poc FR 13: no illustrations, mascots or stock photos — the only vector images are the brand mark files and the favicon", () => {
     const svgs = [...walk(join(root, "apps/web")), ...walk(join(root, "packages/ui"))]
       .filter((f) => /\.svg$/.test(f) && !/node_modules/.test(f))
       .map(rel)

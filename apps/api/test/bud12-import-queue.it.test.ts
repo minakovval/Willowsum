@@ -24,7 +24,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-12@PoC AC4, EC1, EC3 on a real PostgreSQL through the real API and the real parse worker: what the apply of a
+ * BUD-12@poc AC4, EC1, EC3 on a real PostgreSQL through the real API and the real parse worker: what the apply of a
  * statement puts into «До розбору» — every imported row; the posted row that replaces a pending one is the only one of
  * the two in the queue, and takes the split of the pending one marked «потребує перегляду» when the bank changed the
  * amount. The queue is read as the list reads it (`review = queued`, not hidden). Synthetic data only; the clock is
@@ -278,8 +278,8 @@ async function splitOf(householdId: string, id: string) {
   return { ...found[0]!, parts: parts.map((p) => p.category_id) };
 }
 
-describe("BUD-12@PoC: what the import puts into «До розбору»", () => {
-  it("BUD-12@PoC AC4: an import of −5,00, −250,00 and −40,00 EUR — all 3 in the queue, oldest first, the counter 3; nothing is asked of the user", async () => {
+describe("BUD-12@poc: what the import puts into «До розбору»", () => {
+  it("BUD-12@poc AC4: an import of −5,00, −250,00 and −40,00 EUR — all 3 in the queue, oldest first, the counter 3; nothing is asked of the user", async () => {
     const space = await newSpace();
     const bytes = text([
       "Вхідний залишок:;1000.00 EUR",
@@ -299,7 +299,7 @@ describe("BUD-12@PoC: what the import puts into «До розбору»", () => 
     expect((await rows(space.householdId)).map((r) => r.review)).toEqual(["queued", "queued", "queued"]);
   });
 
-  it("BUD-12@PoC FR 14: the merchant is determined at import and stored on the transaction — before any read of the queue; a row with nothing to take it from is stored as none", async () => {
+  it("BUD-12@poc FR 14: the merchant is determined at import and stored on the transaction — before any read of the queue; a row with nothing to take it from is stored as none", async () => {
     const space = await newSpace();
     const bytes = text([
       "Вхідний залишок:;1000.00 EUR",
@@ -354,7 +354,7 @@ describe("BUD-12@PoC: what the import puts into «До розбору»", () => 
     return id;
   }
 
-  it("BUD-12@PoC EC1: the bank replaces a pending −30,00 with a posted −30,10 — the queue keeps only the posted one, the pending one is gone without a status", async () => {
+  it("BUD-12@poc EC1: the bank replaces a pending −30,00 with a posted −30,10 — the queue keeps only the posted one, the pending one is gone without a status", async () => {
     const space = await newSpace();
     const pendingId = await pendingWith(space, "-30.00", []);
     expect(await counter(space)).toBe(1);
@@ -374,7 +374,7 @@ describe("BUD-12@PoC: what the import puts into «До розбору»", () => 
     });
   });
 
-  it("BUD-12@PoC EC3: a split pending −30,00 posted by the bank as −30,10 — the posted row is in the queue with the split «потребує перегляду»; the same amount keeps the split without the mark", async () => {
+  it("BUD-12@poc EC3: a split pending −30,00 posted by the bank as −30,10 — the posted row is in the queue with the split «потребує перегляду»; the same amount keeps the split without the mark", async () => {
     const space = await newSpace();
     const [a, b] = [randomUUID(), randomUUID()];
     await pendingWith(space, "-30.00", [
@@ -415,7 +415,7 @@ describe("BUD-12@PoC: what the import puts into «До розбору»", () => 
   });
 });
 
-describe("BUD-12@PoC EC3 (security review): the split taken over keeps its money exactly, once, and is audited", () => {
+describe("BUD-12@poc EC3 (security review): the split taken over keeps its money exactly, once, and is audited", () => {
   async function pendingSplit(
     space: Space,
     amount: string,
@@ -468,7 +468,7 @@ describe("BUD-12@PoC EC3 (security review): the split taken over keeps its money
       )
     ).rows;
 
-  it("BUD-12@PoC EC3: the posted row gets the same parts — amounts, currency, months, order, space — and only the live row counts them", async () => {
+  it("BUD-12@poc EC3: the posted row gets the same parts — amounts, currency, months, order, space — and only the live row counts them", async () => {
     const space = await newSpace();
     const a = randomUUID();
     const pendingId = await pendingSplit(space, "-30.00", "months", false, [
@@ -513,7 +513,7 @@ describe("BUD-12@PoC EC3 (security review): the split taken over keeps its money
     expect(live[0]!.sum).toBe("-30");
   });
 
-  it("BUD-12@PoC EC3: a pending split already «потребує перегляду» keeps the mark when the bank posts the same amount", async () => {
+  it("BUD-12@poc EC3: a pending split already «потребує перегляду» keeps the mark when the bank posts the same amount", async () => {
     const space = await newSpace();
     const a = randomUUID();
     await pendingSplit(space, "-30.00", "categories", true, [
@@ -528,7 +528,7 @@ describe("BUD-12@PoC EC3 (security review): the split taken over keeps its money
     });
   });
 
-  it("BUD-12@PoC EC3: the audit entry of the posted row's creation names the split it took over", async () => {
+  it("BUD-12@poc EC3: the audit entry of the posted row's creation names the split it took over", async () => {
     const space = await newSpace();
     const [a, b] = [randomUUID(), randomUUID()];
     await pendingSplit(space, "-30.00", "categories", false, [

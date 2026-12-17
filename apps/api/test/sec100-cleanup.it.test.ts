@@ -17,7 +17,7 @@ import { databaseIdentityStore } from "../src/modules/identity/adapters/index.ts
 import { DELETE_BATCH } from "../src/modules/identity/application/index.ts";
 
 /**
- * ACC-01@PoC part c: the daily task (FR 6, AC8, AC9; NFR-12; ADR-0010) on a real PostgreSQL through the real API.
+ * ACC-01@poc part c: the daily task (FR 6, AC8, AC9; NFR-12; ADR-0010) on a real PostgreSQL through the real API.
  * The test owns the clock (`t`): the API and the task read it, so «30 days later» is one step of `t`, never the
  * wall clock. Mail and CAPTCHA are synthetic.
  */

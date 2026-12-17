@@ -23,7 +23,7 @@ import {
 } from "./routing/routes.ts";
 
 /**
- * DS-06@PoC, DS-08@PoC, DS-13@PoC on the app: colour roles and motion in the app's stylesheets and
+ * DS-06@poc, DS-08@poc, DS-13@poc on the app: colour roles and motion in the app's stylesheets and
  * sources, and the heading structure of every route. The tokens and the package stylesheets are
  * checked in `packages/ui` (`tokens/ds06.test.ts`, `styles/typography.test.ts`, `styles/motion.test.ts`).
  */
@@ -46,12 +46,12 @@ const sources = files(join(appRoot, "src"), [".ts", ".tsx"])
   .filter((f) => !/\.test\.tsx?$/.test(f))
   .map((f) => [f.slice(appRoot.length), readFileSync(f, "utf8")]);
 
-describe("DS-06@PoC colour roles in the app", () => {
+describe("DS-06@poc colour roles in the app", () => {
   it("finds the app stylesheets", () => {
     expect(sheets.length).toBeGreaterThan(0);
   });
 
-  it("DS-06@PoC AC4: the app paints nothing in the accent (it is the small leaf and the goal icon only)", () => {
+  it("DS-06@poc AC4: the app paints nothing in the accent (it is the small leaf and the goal icon only)", () => {
     for (const [name, css] of sheets) expect(accentUsageViolations(css!), name).toEqual([]);
     for (const [name, code] of sources) {
       expect(code, name).not.toMatch(
@@ -60,26 +60,26 @@ describe("DS-06@PoC colour roles in the app", () => {
     }
   });
 
-  it("DS-06@PoC AC5: no text in the app is accent-coloured", () => {
+  it("DS-06@poc AC5: no text in the app is accent-coloured", () => {
     for (const [name, css] of sheets) expect(accentTextViolations(css!), name).toEqual([]);
   });
 
-  it("DS-06@PoC AC6: text the app sets on surface-300 is ink", () => {
+  it("DS-06@poc AC6: text the app sets on surface-300 is ink", () => {
     for (const [name, css] of sheets) expect(surface300TextViolations(css!), name).toEqual([]);
   });
 
-  it("DS-06@PoC AC9: the app's warning colours never mark a goal or a money loss", () => {
+  it("DS-06@poc AC9: the app's warning colours never mark a goal or a money loss", () => {
     for (const [name, css] of sheets) expect(warningMeaningViolations(css!), name).toEqual([]);
   });
 
-  it("DS-06@PoC AC11: the app's fields, buttons and checkboxes are not bordered in the decorative line", () => {
+  it("DS-06@poc AC11: the app's fields, buttons and checkboxes are not bordered in the decorative line", () => {
     const controls = [/(input|button|checkbox|select|field|captcha|submit)/];
     for (const [name, css] of sheets) expect(controlBorderViolations(css!, controls), name).toEqual([]);
   });
 });
 
-describe("DS-13@PoC motion in the app", () => {
-  it("DS-13@PoC AC3: every app transition lasts duration-interaction (150 ms, within 120–200 ms)", () => {
+describe("DS-13@poc motion in the app", () => {
+  it("DS-13@poc AC3: every app transition lasts duration-interaction (150 ms, within 120–200 ms)", () => {
     for (const [name, css] of sheets) expect(transitionDurationViolations(css!), name).toEqual([]);
   });
 });
@@ -95,7 +95,7 @@ const ROUTES: readonly string[] = [
   "/no-such-page",
 ];
 
-describe("DS-08@PoC heading structure", () => {
+describe("DS-08@poc heading structure", () => {
   beforeEach(() => {
     installMatchMedia({ width: 1280 });
     localStorage.clear();
@@ -109,7 +109,7 @@ describe("DS-08@PoC heading structure", () => {
     vi.restoreAllMocks();
   });
 
-  it.each(ROUTES)("DS-08@PoC AC3, FR 6: %s has exactly one h1 and skips no heading level", async (path) => {
+  it.each(ROUTES)("DS-08@poc AC3, FR 6: %s has exactly one h1 and skips no heading level", async (path) => {
     renderAt(`#${path}`, fakeApi({}).client);
     await waitFor(() => expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1));
     const levels = Array.from(document.querySelectorAll("h1, h2, h3, h4, h5, h6, [role='heading']")).map(

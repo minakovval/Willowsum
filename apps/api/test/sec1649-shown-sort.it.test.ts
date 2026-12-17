@@ -22,7 +22,7 @@ import { createTransactionsServices } from "../src/modules/transactions/index.ts
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * Security review of #1649 (FIN-03@PoC FR 13): the properties the PR's own tests leave unproven — the sort by
+ * Security review of #1649 (FIN-03@poc FR 13): the properties the PR's own tests leave unproven — the sort by
  * `baseAmount` really converts at the rate of each record's date (raw `amount`, a missing divisor, an inverted or an
  * undated rate all keep the PR's fixture order), and another space's merchant name never names, orders or finds a row
  * of this space when both spaces hold the same merchant key. Synthetic names, amounts and rates.
@@ -191,8 +191,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-03@PoC FR 13 (sort): baseAmount is the amount at the rate of each record's date", () => {
-  it("FIN-03@PoC FR 13 (sort): converted and space-currency rows interleave by their space-currency value, each at its own date's rate", async () => {
+describe("FIN-03@poc FR 13 (sort): baseAmount is the amount at the rate of each record's date", () => {
+  it("FIN-03@poc FR 13 (sort): converted and space-currency rows interleave by their space-currency value, each at its own date's rate", async () => {
     const space = await newSpace();
     const eur = await account(space, "Євро");
     const uah = await account(space, "Гривня", "UAH");
@@ -208,8 +208,8 @@ describe("FIN-03@PoC FR 13 (sort): baseAmount is the amount at the rate of each 
   });
 });
 
-describe("FIN-03@PoC FR 13: another space's merchant of the same key never reaches this space", () => {
-  it("FIN-03@PoC FR 13 (sort, search): a row keyed to a merchant only the other space names keeps its own name in the order and is not found by the other space's name", async () => {
+describe("FIN-03@poc FR 13: another space's merchant of the same key never reaches this space", () => {
+  it("FIN-03@poc FR 13 (sort, search): a row keyed to a merchant only the other space names keeps its own name in the order and is not found by the other space's name", async () => {
     const mine = await newSpace();
     const theirs = await newSpace();
     const acc = await account(mine, "Мій");

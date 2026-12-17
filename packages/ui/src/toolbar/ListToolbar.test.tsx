@@ -19,8 +19,8 @@ function Bar({ status }: { status?: string }) {
   );
 }
 
-describe("CMP-60@PoC Toolbar", () => {
-  it("CMP-60@PoC AC4, FR «Клавіатура і екранний читач»: a named toolbar with one control in the Tab order; → and ← move between the controls, in a text field only from its end or start", () => {
+describe("CMP-60@poc Toolbar", () => {
+  it("CMP-60@poc AC4, FR «Клавіатура і екранний читач»: a named toolbar with one control in the Tab order; → and ← move between the controls, in a text field only from its end or start", () => {
     render(<Bar />);
     const bar = screen.getByRole("toolbar", { name: "Керування списком" });
     const search = screen.getByRole("searchbox") as HTMLInputElement;
@@ -44,7 +44,7 @@ describe("CMP-60@PoC Toolbar", () => {
     expect(bar.contains(document.activeElement)).toBe(true);
   });
 
-  it("CMP-60@PoC FR «Клавіатура і екранний читач»: the change of the number of results is announced politely", () => {
+  it("CMP-60@poc FR «Клавіатура і екранний читач»: the change of the number of results is announced politely", () => {
     const { rerender } = render(<Bar />);
     const status = screen.getByRole("status");
     expect(status.textContent).toBe("");
@@ -52,7 +52,7 @@ describe("CMP-60@PoC Toolbar", () => {
     expect(status.textContent).toBe("Знайдено 42 транзакції");
   });
 
-  it("CMP-60@PoC AC1: a list shown as a table has search, filters and «Параметри» in one toolbar row — the first two at the start, «Параметри» at the end — and no «Колонки» and no «Картки / Таблиця» switch", () => {
+  it("CMP-60@poc AC1: a list shown as a table has search, filters and «Параметри» in one toolbar row — the first two at the start, «Параметри» at the end — and no «Колонки» and no «Картки / Таблиця» switch", () => {
     render(<Bar />);
     const bar = screen.getByRole("toolbar", { name: "Керування списком" });
     const start = bar.querySelector(".ws-toolbar-start")!;

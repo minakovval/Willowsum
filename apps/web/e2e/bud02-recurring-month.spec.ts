@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { dayOf, eur, monthOf, worldToday, World } from "./world.ts";
 
 /**
- * BUD-02@PoC FR 9 e2e (#1046 item 2) in a real browser at 1280 px: the card «Регулярні платежі» of «Бюджет» lists the
+ * BUD-02@poc FR 9 e2e (#1046 item 2) in a real browser at 1280 px: the card «Регулярні платежі» of «Бюджет» lists the
  * month's payments with their status, from `GET /v1/recurring/months/{month}`. The real API, worker and PostgreSQL;
  * the data is synthetic. The month is the world's own day (`worldToday`, the day the recurring module counts), asked
  * for by `?period=`, so the module's own «today» never decides it. The screenshot goes to `WS_SHOT`.
@@ -11,7 +11,7 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 const LONG = "Синтетична-підписка-без-пробілів-для-перевірки-переносу";
 
-test("BUD-02@PoC FR 9 e2e: the card «Регулярні платежі» lists the month's payments with their status at 1280 px", async ({
+test("BUD-02@poc FR 9 e2e: the card «Регулярні платежі» lists the month's payments with their status at 1280 px", async ({
   browser,
 }) => {
   test.setTimeout(120_000);

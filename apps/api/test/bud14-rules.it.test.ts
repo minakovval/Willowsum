@@ -31,7 +31,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * BUD-14@PoC b) (wave 2 row 23 — the server part): category rules through the real API on a real PostgreSQL — the
+ * BUD-14@poc b) (wave 2 row 23 — the server part): category rules through the real API on a real PostgreSQL — the
  * rules in priority order and their moves (FR 4, AC14), the conditions (FR 5), «Показати» and the count of «N наявних
  * транзакцій, що підходять» without a change (FR 7, AC2, AC12) on a bounded scan, new transactions through the rules
  * (FR 8, AC9, AC12) with a change by hand winning (FR 9), «Потребує уваги» and a merge of categories (FR 10, AC7),
@@ -302,8 +302,8 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("BUD-14@PoC FR 4: «Правила категорій» in priority order", () => {
-  it("BUD-14@PoC AC14: 12 rules in order; «#» moving №5 to the first place makes it the highest priority", async () => {
+describe("BUD-14@poc FR 4: «Правила категорій» in priority order", () => {
+  it("BUD-14@poc AC14: 12 rules in order; «#» moving №5 to the first place makes it the highest priority", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const made: RuleBody[] = [];
@@ -344,7 +344,7 @@ describe("BUD-14@PoC FR 4: «Правила категорій» in priority ord
     expect((await listRules(space)).map((r) => r.id)).toEqual(order);
   });
 
-  it("BUD-14@PoC FR 4: «Увімкнено» and «Змінити правило» change the rule in place, keeping its priority", async () => {
+  it("BUD-14@poc FR 4: «Увімкнено» and «Змінити правило» change the rule in place, keeping its priority", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const subscriptions = await category(space, "Підписки");
@@ -372,8 +372,8 @@ describe("BUD-14@PoC FR 4: «Правила категорій» in priority ord
   });
 });
 
-describe("BUD-14@PoC FR 5: conditions and actions", () => {
-  it("BUD-14@PoC FR 5: invalid conditions, a category or an account outside the space — 400, nothing saved", async () => {
+describe("BUD-14@poc FR 5: conditions and actions", () => {
+  it("BUD-14@poc FR 5: invalid conditions, a category or an account outside the space — 400, nothing saved", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const groceries = await category(space, "Продукти");
@@ -410,7 +410,7 @@ describe("BUD-14@PoC FR 5: conditions and actions", () => {
     expect(await listRules(space)).toEqual([]);
   });
 
-  it("BUD-14@PoC FR 12: a rule has no «приховати» action — an action other than the category is refused", async () => {
+  it("BUD-14@poc FR 12: a rule has no «приховати» action — an action other than the category is refused", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     for (const extra of [{ hide: true }, { action: "hide" }, { hidden: true }]) {
@@ -425,8 +425,8 @@ describe("BUD-14@PoC FR 5: conditions and actions", () => {
   });
 });
 
-describe("BUD-14@PoC FR 7: «Показати» — the existing transactions a rule matches, nothing changed", () => {
-  it("BUD-14@PoC FR 7, FR 6: «Показати» for «Мерчант містить Adobe» and «Сума більше за 50 €» — 14 transactions on 839,86 €, a list without «було → стане»; nothing changes", async () => {
+describe("BUD-14@poc FR 7: «Показати» — the existing transactions a rule matches, nothing changed", () => {
+  it("BUD-14@poc FR 7, FR 6: «Показати» for «Мерчант містить Adobe» and «Сума більше за 50 €» — 14 transactions on 839,86 €, a list without «було → стане»; nothing changes", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const adobe: string[] = [];
@@ -470,7 +470,7 @@ describe("BUD-14@PoC FR 7: «Показати» — the existing transactions a 
     for (const t of adobe) expect((await categoryOf(space, t)).source).toBe("none");
   });
 
-  it("BUD-14@PoC FR 7: the matches look at the newest transactions only, up to a bound — 1 200 rows, 1 000 matched, «truncated»", async () => {
+  it("BUD-14@poc FR 7: the matches look at the newest transactions only, up to a bound — 1 200 rows, 1 000 matched, «truncated»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "SYNTH STREAMING 4411", "-12.00");
@@ -496,7 +496,7 @@ describe("BUD-14@PoC FR 7: «Показати» — the existing transactions a 
     });
   });
 
-  it("BUD-14@PoC FR 7, AC2, SEC: «Показати» needs only read permission and creates no merchant, yet finds the transactions of a merchant not born yet — as the job of a new transaction does", async () => {
+  it("BUD-14@poc FR 7, AC2, SEC: «Показати» needs only read permission and creates no merchant, yet finds the transactions of a merchant not born yet — as the job of a new transaction does", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const subscriptions = await category(space, "Підписки");
@@ -528,7 +528,7 @@ describe("BUD-14@PoC FR 7: «Показати» — the existing transactions a 
     expect((await matches(space, { conditions: [merchantIs("Adobe")] })).count).toBe(2);
   });
 
-  it("BUD-14@PoC FR 8, CICD-06: a worker without the flag runtime applies no rule to a new transaction (fails closed)", async () => {
+  it("BUD-14@poc FR 8, CICD-06: a worker without the flag runtime applies no rule to a new transaction (fails closed)", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const subscriptions = await category(space, "Підписки");
@@ -562,8 +562,8 @@ describe("BUD-14@PoC FR 7: «Показати» — the existing transactions a 
   });
 });
 
-describe("BUD-14@PoC FR 8: new transactions go through the rules", () => {
-  it("BUD-14@PoC AC9: a rule saved without «Застосувати до N наявних…» leaves the 14 past transactions as they were; a new «Adobe» gets «Підписки» «за правилом №1»", async () => {
+describe("BUD-14@poc FR 8: new transactions go through the rules", () => {
+  it("BUD-14@poc AC9: a rule saved without «Застосувати до N наявних…» leaves the 14 past transactions as they were; a new «Adobe» gets «Підписки» «за правилом №1»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const other = await addCategory(space, "Інші витрати синт.");
@@ -625,7 +625,7 @@ describe("BUD-14@PoC FR 8: new transactions go through the rules", () => {
     ).toHaveLength(1);
   });
 
-  it("BUD-14@PoC FR 8, FR 13, JRN-06 FR 2: the first matching rule sets the category and is shown as «за правилом №…»; moving rules changes only what new transactions get, never the past ones", async () => {
+  it("BUD-14@poc FR 8, FR 13, JRN-06 FR 2: the first matching rule sets the category and is shown as «за правилом №…»; moving rules changes only what new transactions get, never the past ones", async () => {
     const space = await newSpace();
     const current = await createAccount(space, "Синтетичний поточний");
     const amex = await createAccount(space, "Синтетична Amex");
@@ -667,7 +667,7 @@ describe("BUD-14@PoC FR 8: new transactions go through the rules", () => {
     });
   });
 
-  it("BUD-14@PoC AC12: a disabled rule №2 is not applied to a new transaction; once enabled, «Показати» lists the past transactions it matches", async () => {
+  it("BUD-14@poc AC12: a disabled rule №2 is not applied to a new transaction; once enabled, «Показати» lists the past transactions it matches", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -690,7 +690,7 @@ describe("BUD-14@PoC FR 8: new transactions go through the rules", () => {
     expect(found.items.map((i) => i.transactionId)).toEqual([t]);
   });
 
-  it("BUD-14@PoC FR 9: a category set by hand before the rules ran is not replaced by a rule", async () => {
+  it("BUD-14@poc FR 9: a category set by hand before the rules ran is not replaced by a rule", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -705,7 +705,7 @@ describe("BUD-14@PoC FR 8: new transactions go through the rules", () => {
     expect((await categoryOf(space, t)).rule).toBeUndefined();
   });
 
-  it("BUD-14@PoC FR 8: a rule is never applied to a transaction of another space", async () => {
+  it("BUD-14@poc FR 8: a rule is never applied to a transaction of another space", async () => {
     const space = await newSpace();
     const other = await newSpace();
     await createRule(space, {
@@ -716,7 +716,7 @@ describe("BUD-14@PoC FR 8: new transactions go through the rules", () => {
     await runWorker(other.householdId);
     expect(await categoryOf(other, t)).toMatchObject({ categoryId: null, source: "none" });
   });
-  it("BUD-14@PoC FR 7: a rule created after a transaction is never applied to it, even when its job runs late (retry, daily recovery)", async () => {
+  it("BUD-14@poc FR 7: a rule created after a transaction is never applied to it, even when its job runs late (retry, daily recovery)", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const subscriptions = await category(space, "Підписки");
@@ -730,7 +730,7 @@ describe("BUD-14@PoC FR 8: new transactions go through the rules", () => {
     expect(await categoryOf(space, fresh)).toMatchObject({ categoryId: subscriptions, source: "rule" });
   });
 
-  it("BUD-14@PoC FR 8, CICD-06: with the release flag off the job of a new transaction applies no rule", async () => {
+  it("BUD-14@poc FR 8, CICD-06: with the release flag off the job of a new transaction applies no rule", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const subscriptions = await category(space, "Підписки");
@@ -743,8 +743,8 @@ describe("BUD-14@PoC FR 8: new transactions go through the rules", () => {
   });
 });
 
-describe("BUD-14@PoC FR 10: «Потребує уваги» and a merge of categories", () => {
-  it("BUD-14@PoC AC7, EC2: the category «Кава» deleted — the rule is marked «Потребує уваги» and not applied until edited", async () => {
+describe("BUD-14@poc FR 10: «Потребує уваги» and a merge of categories", () => {
+  it("BUD-14@poc AC7, EC2: the category «Кава» deleted — the rule is marked «Потребує уваги» and not applied until edited", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const coffee = await addCategory(space, "Кава синт.");
@@ -770,7 +770,7 @@ describe("BUD-14@PoC FR 10: «Потребує уваги» and a merge of categ
     expect(await categoryOf(space, next)).toMatchObject({ categoryId: subscriptions, rule: { id: rule.id } });
   });
 
-  it("BUD-14@PoC FR 10: a merge of categories rewrites the rules that used the merged one", async () => {
+  it("BUD-14@poc FR 10: a merge of categories rewrites the rules that used the merged one", async () => {
     const space = await newSpace();
     const coffee = await addCategory(space, "Кава синт.");
     const cafes = await category(space, "Кафе і ресторани");
@@ -782,7 +782,7 @@ describe("BUD-14@PoC FR 10: «Потребує уваги» and a merge of categ
       expect.objectContaining({ id: rule.id, categoryId: cafes, needsAttention: null }),
     ]);
   });
-  it("BUD-14@PoC FR 10, SEC: a merge of categories takes the rules lock and writes a system audit entry for each rewritten rule", async () => {
+  it("BUD-14@poc FR 10, SEC: a merge of categories takes the rules lock and writes a system audit entry for each rewritten rule", async () => {
     const space = await newSpace();
     const coffee = await addCategory(space, "Кава синт.");
     const cafes = await category(space, "Кафе і ресторани");
@@ -822,8 +822,8 @@ describe("BUD-14@PoC FR 10: «Потребує уваги» and a merge of categ
   });
 });
 
-describe("BUD-14@PoC FR 11: identical conditions", () => {
-  it("BUD-14@PoC AC8, EC4: «Мерчант містить Netflix» exists — a new rule with the same condition is saved with a warning that links to it", async () => {
+describe("BUD-14@poc FR 11: identical conditions", () => {
+  it("BUD-14@poc AC8, EC4: «Мерчант містить Netflix» exists — a new rule with the same condition is saved with a warning that links to it", async () => {
     const space = await newSpace();
     const subscriptions = await category(space, "Підписки");
     const first = await createRule(space, { conditions: [merchantIs("Netflix")], categoryId: subscriptions });
@@ -846,8 +846,8 @@ describe("BUD-14@PoC FR 11: identical conditions", () => {
   });
 });
 
-describe("BUD-14@PoC «Права доступу»: one space, its Owner", () => {
-  it("BUD-14@PoC «Права доступу»: a rule of another space is not found; a viewer reads but cannot change; a scoped member sees nothing", async () => {
+describe("BUD-14@poc «Права доступу»: one space, its Owner", () => {
+  it("BUD-14@poc «Права доступу»: a rule of another space is not found; a viewer reads but cannot change; a scoped member sees nothing", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const rule = await createRule(space, {
@@ -888,7 +888,7 @@ describe("BUD-14@PoC «Права доступу»: one space, its Owner", () =>
     expect((await listRules(space)).map((r) => r.enabled)).toEqual([true]);
   });
 
-  it("BUD-14@PoC «Ліміти плану»: the release flag off — the rules are not there", async () => {
+  it("BUD-14@poc «Ліміти плану»: the release flag off — the rules are not there", async () => {
     const space = await newSpace();
     off.add(FLAG);
     expect((await call(space, "GET", "/v1/category-rules")).statusCode).toBe(404);
@@ -896,7 +896,7 @@ describe("BUD-14@PoC «Права доступу»: one space, its Owner", () =>
 });
 
 describe("Concurrency: two simultaneous changes of the rules of one space", () => {
-  it("BUD-14@PoC FR 4: two «Нове правило» at once take two positions; two moves at once leave positions 1…n without gaps", async () => {
+  it("BUD-14@poc FR 4: two «Нове правило» at once take two positions; two moves at once leave positions 1…n without gaps", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     for (let round = 0; round < 5; round++) {
@@ -939,8 +939,8 @@ describe("Concurrency: two simultaneous changes of the rules of one space", () =
   });
 });
 
-describe("ARC-04@PoC FR 2–4: the audit entries of the rules, their dead job and the daily recovery (#249)", () => {
-  it("BUD-14@PoC «Права доступу»: a change of a rule is in the audit log with the conditions masked; no condition text in the queue", async () => {
+describe("ARC-04@poc FR 2–4: the audit entries of the rules, their dead job and the daily recovery (#249)", () => {
+  it("BUD-14@poc «Права доступу»: a change of a rule is in the audit log with the conditions masked; no condition text in the queue", async () => {
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
     const rule = await createRule(space, {
@@ -969,7 +969,7 @@ describe("ARC-04@PoC FR 2–4: the audit entries of the rules, their dead job an
     for (const j of jobs) expect(j.p).not.toMatch(/Synth/);
   });
 
-  it("ARC-04@PoC FR 4: the audit entry and the rules of a new transaction fail — dead jobs go back with the daily recovery and each runs once", async () => {
+  it("ARC-04@poc FR 4: the audit entry and the rules of a new transaction fail — dead jobs go back with the daily recovery and each runs once", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const subscriptions = await category(space, "Підписки");
@@ -1030,7 +1030,7 @@ describe("ARC-04@PoC FR 2–4: the audit entries of the rules, their dead job an
     expect(await categoryOf(space, t)).toMatchObject({ categoryId: subscriptions, source: "rule" });
   });
 
-  it("NFR-12@PoC FR 3: the space's erasure takes the rules", async () => {
+  it("NFR-12@poc FR 3: the space's erasure takes the rules", async () => {
     const space = await newSpace();
     await createRule(space, {
       conditions: [merchantIs("Synth")],

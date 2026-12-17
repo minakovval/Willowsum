@@ -4,7 +4,7 @@ import { checkControls, readCardDebt, type StatementEvents, type StatementOption
 import { parseStatement } from "./parse-statement.ts";
 
 /**
- * Security review of #643 (IMP-05@PoC FR 6, the credit card's debt basis): what a statement can make `readCardDebt`
+ * Security review of #643 (IMP-05@poc FR 6, the credit card's debt basis): what a statement can make `readCardDebt`
  * do to the sign of money. Synthetic statements only.
  */
 const Decimal = KernelDecimal.clone({ precision: 120 });
@@ -60,7 +60,7 @@ const statement = (events: readonly ReturnType<typeof event>[]): StatementEvents
   ({ events, currencies: ["EUR"], country: null }) as StatementEvents;
 
 describe("sec643: a statement never flips the sign of money without a check the user sees", () => {
-  it("sec643 IMP-05@PoC FR 6: a statement printed in the ordinary basis (purchases negative, the balance falls) is not inverted — «знак картки» (lead decision, #643)", () => {
+  it("sec643 IMP-05@poc FR 6: a statement printed in the ordinary basis (purchases negative, the balance falls) is not inverted — «знак картки» (lead decision, #643)", () => {
     // The chain of this statement holds as printed, so the reading «everything negated» holds too: that is all the
     // chain says of it. It does not tell the debt basis from the ordinary one: nothing is inverted, «знак картки».
     const p = parse(ORDINARY_ROWS, CREDIT);
@@ -73,7 +73,7 @@ describe("sec643: a statement never flips the sign of money without a check the 
     expect(codes(p)).toContain("card-sign");
   });
 
-  it("sec643 IMP-05@PoC FR 6: one row with a declared opening and closing balance has no chain — nothing is inverted, «знак картки»", () => {
+  it("sec643 IMP-05@poc FR 6: one row with a declared opening and closing balance has no chain — nothing is inverted, «знак картки»", () => {
     const p = parse(
       [
         "Вхідний залишок:;100,00",
@@ -91,7 +91,7 @@ describe("sec643: a statement never flips the sign of money without a check the 
     expect(p.checks.signs.rows.every((r) => !r.confirmed)).toBe(true);
   });
 
-  it("sec643 IMP-05@PoC FR 6: a row without a balance leaves no chain — nothing is inverted, «знак картки»", () => {
+  it("sec643 IMP-05@poc FR 6: a row without a balance leaves no chain — nothing is inverted, «знак картки»", () => {
     const p = parse(
       [
         "Вхідний залишок:;100,00",
@@ -108,7 +108,7 @@ describe("sec643: a statement never flips the sign of money without a check the 
     expect(codes(p)).toContain("card-sign");
   });
 
-  it("sec643 IMP-05@PoC FR 6: a chain both readings satisfy (equal amounts) confirms nothing", () => {
+  it("sec643 IMP-05@poc FR 6: a chain both readings satisfy (equal amounts) confirms nothing", () => {
     const p = parse(
       [
         "Дата;Сума;Залишок;Опис",
@@ -124,7 +124,7 @@ describe("sec643: a statement never flips the sign of money without a check the 
     expect(codes(p)).toContain("card-sign");
   });
 
-  it("sec643 IMP-05@PoC FR 6: the account's kind decides, never the file — a card number in the file inverts nothing on another kind or with no kind", () => {
+  it("sec643 IMP-05@poc FR 6: the account's kind decides, never the file — a card number in the file inverts nothing on another kind or with no kind", () => {
     const lines = [
       "Картка:;**** **** **** 4821",
       "Кредитна картка",
@@ -155,7 +155,7 @@ describe("sec643: a statement never flips the sign of money without a check the 
       ).toBeNull();
   });
 
-  it("sec643 IMP-05@PoC FR 6: cells of 64 characters are inverted exactly, digit for digit, and a difference in the last decimal breaks the confirmation", () => {
+  it("sec643 IMP-05@poc FR 6: cells of 64 characters are inverted exactly, digit for digit, and a difference in the last decimal breaks the confirmation", () => {
     const wide = (units: string) => `${"9".repeat(44)}${units}.${"1".repeat(17)}`;
     const a1 = `${"7".repeat(40)}.${"3".repeat(18)}`;
     const a2 = new Decimal(a1).plus("0.5").toFixed(18);
@@ -183,7 +183,7 @@ describe("sec643: a statement never flips the sign of money without a check the 
     expect(broken.events.events.map((e) => e.balance)).toEqual([b0, off, b2]);
   });
 
-  it("sec643 IMP-05@PoC FR 6: over random statements an inversion changes only the balances' signs, keeps the amounts and every other field, comes only from the debt basis with purchases printed negative and is confirmed by the checks; otherwise the reading is the input itself", () => {
+  it("sec643 IMP-05@poc FR 6: over random statements an inversion changes only the balances' signs, keeps the amounts and every other field, comes only from the debt basis with purchases printed negative and is confirmed by the checks; otherwise the reading is the input itself", () => {
     // A small deterministic generator (no clock, no Math.random).
     let seed = 643;
     const next = (n: number) => {

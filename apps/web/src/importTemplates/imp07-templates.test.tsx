@@ -20,7 +20,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { ImportPage } from "./TemplatesPage.tsx";
 
 /**
- * IMP-07@PoC FR 13 (wave 2, row 143): S-294 «Імпорт · вкладка "Шаблони"» (canvas PocImportTemplates; «Тексти»
+ * IMP-07@poc FR 13 (wave 2, row 143): S-294 «Імпорт · вкладка "Шаблони"» (canvas PocImportTemplates; «Тексти»
  * PocImportTemplatesTexts) on `GET /v1/import/recipes` and `GET /v1/accounts`. Synthetic templates and accounts only.
  * The dialog «Перечитати іншим шаблоном» is tested in `imp07-reparse.test.tsx`.
  */
@@ -87,8 +87,8 @@ beforeEach(() => {
   resetNavigationSession();
 });
 
-describe("IMP-07@PoC FR 13 — the address and the tabs of «Імпорт»", () => {
-  it("IMP-07@PoC FR 13: «Шаблони» has its own address under «Транзакції → Імпорт», beside «Історія»", () => {
+describe("IMP-07@poc FR 13 — the address and the tabs of «Імпорт»", () => {
+  it("IMP-07@poc FR 13: «Шаблони» has its own address under «Транзакції → Імпорт», beside «Історія»", () => {
     expect(resolveRoute("/money/transactions/import/templates")).toMatchObject({
       kind: "child",
       child: { id: "importTemplates" },
@@ -99,7 +99,7 @@ describe("IMP-07@PoC FR 13 — the address and the tabs of «Імпорт»", ()
     expect(resolveRoute("/money/transactions/import")).toMatchObject({ child: { id: "importHistory" } });
   });
 
-  it("IMP-07@PoC FR 13: the tab «Шаблони» stands beside «Історія», is selected on its address and the other tab is a link to the page «Імпорт»", async () => {
+  it("IMP-07@poc FR 13: the tab «Шаблони» stands beside «Історія», is selected on its address and the other tab is a link to the page «Імпорт»", async () => {
     open(api(THREE).client);
     const tabs = await screen.findByRole("tablist", { name: "Розділи імпорту" });
     const names = within(tabs)
@@ -114,7 +114,7 @@ describe("IMP-07@PoC FR 13 — the address and the tabs of «Імпорт»", ()
     expect(screen.getByRole("link", { name: "Додати дані з файлів" })).toBeTruthy();
   });
 
-  it("IMP-07@PoC FR 13: «Історія» opens the page «Імпорт» on its own tab without asking for the templates", async () => {
+  it("IMP-07@poc FR 13: «Історія» opens the page «Імпорт» on its own tab without asking for the templates", async () => {
     const { client, calls } = api(THREE);
     renderAt("#/money/transactions/import", client);
     const tabs = await screen.findByRole("tablist", { name: "Розділи імпорту" });
@@ -125,8 +125,8 @@ describe("IMP-07@PoC FR 13 — the address and the tabs of «Імпорт»", ()
   });
 });
 
-describe("IMP-07@PoC FR 13 — the list of the space's templates", () => {
-  it("IMP-07@PoC FR 13: each template shows its name, scope (the space or the account by name), uses, last use and state", async () => {
+describe("IMP-07@poc FR 13 — the list of the space's templates", () => {
+  it("IMP-07@poc FR 13: each template shows its name, scope (the space or the account by name), uses, last use and state", async () => {
     open(api(THREE).client);
     const table = await screen.findByRole("table", { name: "Шаблони розпізнавання файлів" });
     const headers = within(table)
@@ -148,7 +148,7 @@ describe("IMP-07@PoC FR 13 — the list of the space's templates", () => {
     expect(screen.getByText(/Шаблони створюються під час імпорту/)).toBeTruthy();
   });
 
-  it("IMP-07@PoC FR 5: a template of an old recipe schema reads «Застарілий» with a mark and a word, says it is not applied, and not «Потребує перевірки»", async () => {
+  it("IMP-07@poc FR 5: a template of an old recipe schema reads «Застарілий» with a mark and a word, says it is not applied, and not «Потребує перевірки»", async () => {
     open(api(THREE).client);
     const row = (await screen.findByText("ПриватБанк · CSV (старий формат)")).closest("tr")!;
     const badge = within(row).getByText("Застарілий").closest(".ws-badge")!;
@@ -159,7 +159,7 @@ describe("IMP-07@PoC FR 13 — the list of the space's templates", () => {
     expect(within(row).queryByText("Активний")).toBeNull();
   });
 
-  it("IMP-07@PoC FR 13: the name, the uses and the last use sort the list; the sort is on the header's button", async () => {
+  it("IMP-07@poc FR 13: the name, the uses and the last use sort the list; the sort is on the header's button", async () => {
     open(api(THREE).client);
     await screen.findByRole("table", { name: "Шаблони розпізнавання файлів" });
     const order = () =>
@@ -173,15 +173,15 @@ describe("IMP-07@PoC FR 13 — the list of the space's templates", () => {
     expect(order()[0]).toContain("monobank");
   });
 
-  it("IMP-07@PoC FR 13: a scope «рахунок» whose account name cannot be read still shows «Рахунок»", async () => {
+  it("IMP-07@poc FR 13: a scope «рахунок» whose account name cannot be read still shows «Рахунок»", async () => {
     open(api(THREE, { "GET /v1/accounts": problem(500, "INTERNAL") }).client);
     const row = (await screen.findByText("Raiffeisen · виписка XLSX")).closest("tr")!;
     expect(within(row).getByText("Рахунок")).toBeTruthy();
   });
 });
 
-describe("IMP-07@PoC FR 13 — the states of the tab", () => {
-  it("IMP-07@PoC FR 13: empty — «Шаблонів ще немає» with the sentence of the requirement and the way to an import", async () => {
+describe("IMP-07@poc FR 13 — the states of the tab", () => {
+  it("IMP-07@poc FR 13: empty — «Шаблонів ще немає» with the sentence of the requirement and the way to an import", async () => {
     open(api([]).client);
     expect(await screen.findByText("Шаблонів ще немає")).toBeTruthy();
     expect(screen.getByText("Виправте розпізнавання файлу і збережіть як шаблон")).toBeTruthy();
@@ -191,14 +191,14 @@ describe("IMP-07@PoC FR 13 — the states of the tab", () => {
     expect(imports.filter((a) => a.classList.contains("ws-button-primary"))).toHaveLength(1);
   });
 
-  it("IMP-07@PoC FR 13: loading — a skeleton in the shape of the table while the list is asked for", async () => {
+  it("IMP-07@poc FR 13: loading — a skeleton in the shape of the table while the list is asked for", async () => {
     open(api(() => new Promise<Reply>(() => undefined)).client);
     expect(await screen.findByLabelText("Завантажуємо шаблони")).toBeTruthy();
     expect(screen.getByLabelText("Завантажуємо шаблони").getAttribute("aria-busy")).toBe("true");
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("IMP-07@PoC FR 13: error — «✕ Помилка», what failed, the code, and «Спробувати ще раз» reads the list again", async () => {
+  it("IMP-07@poc FR 13: error — «✕ Помилка», what failed, the code, and «Спробувати ще раз» reads the list again", async () => {
     let fail = true;
     const { client, calls } = api(() =>
       fail ? problem(500, "INTERNAL") : { status: 200, body: { items: THREE, nextCursor: null } },
@@ -214,7 +214,7 @@ describe("IMP-07@PoC FR 13 — the states of the tab", () => {
     expect(calls.filter((c: Call) => c.path === "/v1/import/recipes")).toHaveLength(2);
   });
 
-  it("IMP-07@PoC FR 13: too many requests (429) says so with the wait the server named, and without one says «трохи згодом»", async () => {
+  it("IMP-07@poc FR 13: too many requests (429) says so with the wait the server named, and without one says «трохи згодом»", async () => {
     open(api(() => problem(429, "RATE_LIMITED", { "retry-after": "17" })).client);
     expect(plain((await screen.findByRole("alert")).textContent)).toContain(
       "Забагато запитів. Спробуйте за 17 с.",
@@ -226,14 +226,14 @@ describe("IMP-07@PoC FR 13 — the states of the tab", () => {
     );
   });
 
-  it("IMP-07@PoC FR 13: no connection is the same error state, not a lasting skeleton", async () => {
+  it("IMP-07@poc FR 13: no connection is the same error state, not a lasting skeleton", async () => {
     open(api(() => "network").client);
     expect((await screen.findByRole("alert")).textContent).toContain("Не вдалося завантажити шаблони.");
   });
 });
 
-describe("IMP-07@PoC FR 13 — keyboard, accessibility, i18n", () => {
-  it("IMP-07@PoC FR 13: the tabs move with the arrow keys and only the selected tab is in the Tab order", async () => {
+describe("IMP-07@poc FR 13 — keyboard, accessibility, i18n", () => {
+  it("IMP-07@poc FR 13: the tabs move with the arrow keys and only the selected tab is in the Tab order", async () => {
     open(api(THREE).client);
     const tabs = await screen.findByRole("tablist", { name: "Розділи імпорту" });
     const [history, templates] = within(tabs).getAllByRole("tab");
@@ -244,7 +244,7 @@ describe("IMP-07@PoC FR 13 — keyboard, accessibility, i18n", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions/import"));
   });
 
-  it("IMP-07@PoC FR 13: the table is named, the sort buttons are reachable, and the state is a word beside its mark", async () => {
+  it("IMP-07@poc FR 13: the table is named, the sort buttons are reachable, and the state is a word beside its mark", async () => {
     open(api(THREE).client);
     const table = await screen.findByRole("table", { name: "Шаблони розпізнавання файлів" });
     expect(within(table).getAllByRole("button").length).toBeGreaterThanOrEqual(3);
@@ -254,7 +254,7 @@ describe("IMP-07@PoC FR 13 — keyboard, accessibility, i18n", () => {
     }
   });
 
-  it("IMP-07@PoC FR 13: the tab reads in English too: the tabs, the columns, the states and the hint", async () => {
+  it("IMP-07@poc FR 13: the tab reads in English too: the tabs, the columns, the states and the hint", async () => {
     const { client } = api(THREE);
     const child = CHILDREN.find((c) => c.id === "importTemplates")!;
     render(
@@ -273,7 +273,7 @@ describe("IMP-07@PoC FR 13 — keyboard, accessibility, i18n", () => {
     expect(screen.getByText(/Templates are created during import/)).toBeTruthy();
   });
 
-  it("IMP-07@PoC FR 13: the stylesheet lets a 60-character name and one long word wrap inside the column; no sideways scroll and tokens only", () => {
+  it("IMP-07@poc FR 13: the stylesheet lets a 60-character name and one long word wrap inside the column; no sideways scroll and tokens only", () => {
     expect(css).toMatch(/\.imt-name[^{]*\{[^}]*overflow-wrap: anywhere/s);
     expect(css).toMatch(/\.imt[^{]*\{[^}]*min-width: 0/s);
     expect(css).not.toMatch(/overflow-x:\s*(scroll|auto)/);

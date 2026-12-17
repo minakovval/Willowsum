@@ -7,7 +7,7 @@ import type { Goal } from "./goals/model.ts";
 import { shortfallOf } from "./goals/shortfall.ts";
 
 /**
- * BUD-05@PoC EC1 «Залишок рахунку впав нижче суми конвертів — попередження і вибір, з якої цілі зняти різницю» with the
+ * BUD-05@poc EC1 «Залишок рахунку впав нижче суми конвертів — попередження і вибір, з якої цілі зняти різницю» with the
  * owner decision of 2026-11-30 (variant (а)): the warning on the goal card with the shortfall, «Зменшити конверт» that
  * opens «Змінити ціль» with the start amount reduced by the shortfall, and — when several goals on the account can
  * give — the choice of the goal to take the difference from. The shortfall is the API's `part.freeBalance` (negative)
@@ -126,8 +126,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("BUD-05@PoC EC1: the account balance fell below the envelopes on it", () => {
-  it("BUD-05@PoC EC1: the card of an envelope goal shows the warning with the shortfall and the account, its icon and «Зменшити конверт»; a covered account, a separate account and marks show none", async () => {
+describe("BUD-05@poc EC1: the account balance fell below the envelopes on it", () => {
+  it("BUD-05@poc EC1: the card of an envelope goal shows the warning with the shortfall and the account, its icon and «Зменшити конверт»; a covered account, a separate account and marks show none", async () => {
     const fake = api([VACATION]);
     open(fake);
     const section = await card("Відпустка в Італії");
@@ -173,7 +173,7 @@ describe("BUD-05@PoC EC1: the account balance fell below the envelopes on it", (
     }
   });
 
-  it("BUD-05@PoC EC1: with one goal on the account «Зменшити конверт» opens «Змінити ціль» on step 2 with the start amount reduced by the shortfall; «Зберегти» sends the reduced start", async () => {
+  it("BUD-05@poc EC1: with one goal on the account «Зменшити конверт» opens «Змінити ціль» on step 2 with the start amount reduced by the shortfall; «Зберегти» sends the reduced start", async () => {
     const fake = api([VACATION]);
     open(fake);
     fireEvent.click(
@@ -196,7 +196,7 @@ describe("BUD-05@PoC EC1: the account balance fell below the envelopes on it", (
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("BUD-05@PoC EC1: closing the pre-filled form asks «Зберегти зміни?» first — nothing is saved without «Зберегти»", async () => {
+  it("BUD-05@poc EC1: closing the pre-filled form asks «Зберегти зміни?» first — nothing is saved without «Зберегти»", async () => {
     const fake = api([VACATION]);
     open(fake);
     fireEvent.click(
@@ -208,7 +208,7 @@ describe("BUD-05@PoC EC1: the account balance fell below the envelopes on it", (
     expect(patches(fake)).toHaveLength(0);
   });
 
-  it("BUD-05@PoC EC1: with several goals on the account the user picks the goal to take the difference from; the chosen goal's «Змінити ціль» opens with its start reduced", async () => {
+  it("BUD-05@poc EC1: with several goals on the account the user picks the goal to take the difference from; the chosen goal's «Змінити ціль» opens with its start reduced", async () => {
     const fake = api([VACATION, SOFA]);
     open(fake);
     const note = warningOf(await card("Відпустка в Італії"))!;
@@ -242,7 +242,7 @@ describe("BUD-05@PoC EC1: the account balance fell below the envelopes on it", (
     });
   });
 
-  it("BUD-05@PoC EC1: «Скасувати» in the choice saves nothing; goals without a start amount are not offered, and with none to reduce only the warning shows", async () => {
+  it("BUD-05@poc EC1: «Скасувати» in the choice saves nothing; goals without a start amount are not offered, and with none to reduce only the warning shows", async () => {
     const fake = api([VACATION, SOFA]);
     open(fake, GOAL_B);
     fireEvent.click(
@@ -278,10 +278,10 @@ describe("BUD-05@PoC EC1: the account balance fell below the envelopes on it", (
   });
 });
 
-describe("BUD-05@PoC EC1: the shortfall model (exact decimals, one account and currency)", () => {
+describe("BUD-05@poc EC1: the shortfall model (exact decimals, one account and currency)", () => {
   const as = (g: unknown) => g as Goal;
 
-  it("BUD-05@PoC EC1: the shortfall is −freeBalance; the reduction is min(shortfall, start) and never goes below 0, in exact decimals", () => {
+  it("BUD-05@poc EC1: the shortfall is −freeBalance; the reduction is min(shortfall, start) and never goes below 0, in exact decimals", () => {
     const small = goal({
       id: GOAL_B,
       name: "Малий",
@@ -308,7 +308,7 @@ describe("BUD-05@PoC EC1: the shortfall model (exact decimals, one account and c
     ]);
   });
 
-  it("BUD-05@PoC EC1: only envelopes of the same account and currency are offered; a covered account, a separate account and marks have no shortfall", () => {
+  it("BUD-05@poc EC1: only envelopes of the same account and currency are offered; a covered account, a separate account and marks have no shortfall", () => {
     const other = goal({
       id: GOAL_C,
       part: {

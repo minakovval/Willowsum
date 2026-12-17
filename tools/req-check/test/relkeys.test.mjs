@@ -81,7 +81,7 @@ test('source parseTag: key tags — one key, a range with … or –, «лише
   assert.deepEqual(parseTag('лише accounts, ds…screens'), ['accounts', 'ds', 'screens']);
   assert.deepEqual(parseTag('languages'), ['languages']);
   assert.deepEqual(parseTag('open-api'), ['open-api', 'languages']);
-  assert.deepEqual(parseTag('vault…mobile-apps'), ['vault', 'mobile-apps']);
+  assert.deepEqual(parseTag('vault…mobile-apps'), ['vault', 'billing-2', 'mobile-apps']); // 2026-12-17: billing-2 before mobile-apps (owner, question 3а)
   assert.equal(parseTag('web-mobile…budget'), null);
   assert.equal(parseTag('capital'), null);
   assert.equal(parseTag('PoC, accounts'), null, 'old values and keys do not mix in one tag');

@@ -1,4 +1,4 @@
-// NFR-07@PoC, security review #1586: the selection fails closed (guards that no test of the PR kills).
+// NFR-07@poc, security review #1586: the selection fails closed (guards that no test of the PR kills).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

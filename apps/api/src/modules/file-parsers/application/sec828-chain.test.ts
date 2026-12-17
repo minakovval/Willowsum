@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseStatement } from "./parse-statement.ts";
 
 /**
- * Security review of PR #828 (IMP-02@PoC FR 7, FR 11), round 1: tests for the guards of the per-currency balance chain
+ * Security review of PR #828 (IMP-02@poc FR 7, FR 11), round 1: tests for the guards of the per-currency balance chain
  * and the half-unit tolerance that the PR's own tests did not hold (mutation survivors). Synthetic statements only.
  */
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -17,8 +17,8 @@ const chain = (p: ReturnType<typeof parseStatement>) =>
 const basis = (p: ReturnType<typeof parseStatement>) =>
   Object.fromEntries(p.checks.signs.rows.map((r) => [r.row, r.basis]));
 
-describe("IMP-02@PoC FR 11 (security, #828): the half-unit tolerance is for fiat currencies only", () => {
-  it("IMP-02@PoC FR 11: BTC (8 decimals) with an amount of 9 decimals — a balance 0.000000004 off breaks the chain", () => {
+describe("IMP-02@poc FR 11 (security, #828): the half-unit tolerance is for fiat currencies only", () => {
+  it("IMP-02@poc FR 11: BTC (8 decimals) with an amount of 9 decimals — a balance 0.000000004 off breaks the chain", () => {
     const p = parse(
       [
         "Date;Amount;Currency;Balance;Description",
@@ -32,7 +32,7 @@ describe("IMP-02@PoC FR 11 (security, #828): the half-unit tolerance is for fiat
   });
 });
 
-describe("IMP-02@PoC FR 7 (security, #828): each currency's series confirms only its own rows", () => {
+describe("IMP-02@poc FR 7 (security, #828): each currency's series confirms only its own rows", () => {
   const lines = [
     "Opening balance:;0.00 UAH",
     "Date;Amount;Currency;Balance;Description",
@@ -42,7 +42,7 @@ describe("IMP-02@PoC FR 7 (security, #828): each currency's series confirms only
     "2026-03-02;-100.00;UAH;900.00;D",
   ];
 
-  it("IMP-02@PoC FR 7: the statement's opening balance (UAH) confirms the first UAH row, never the first EUR row", () => {
+  it("IMP-02@poc FR 7: the statement's opening balance (UAH) confirms the first UAH row, never the first EUR row", () => {
     const p = parse(lines, ["EUR", "UAH"]);
     expect(chain(p).map((c) => [c.currency, c.status])).toEqual([
       ["EUR", "verified"],
@@ -52,7 +52,7 @@ describe("IMP-02@PoC FR 7 (security, #828): each currency's series confirms only
     expect(basis(p)[3]).not.toBe("balance-chain");
   });
 
-  it("IMP-02@PoC FR 7: the rows a verified series links are confirmed by the chain (sign basis «balance-chain»)", () => {
+  it("IMP-02@poc FR 7: the rows a verified series links are confirmed by the chain (sign basis «balance-chain»)", () => {
     const p = parse(lines, ["EUR", "UAH"]);
     expect([basis(p)[5], basis(p)[6]]).toEqual(["balance-chain", "balance-chain"]);
   });

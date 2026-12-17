@@ -32,7 +32,7 @@ import { transactionAudit } from "../src/modules/transactions/adapters/http/serv
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * «Застосувати» (IMP-01@PoC FR 11; IMP-04@PoC FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
+ * «Застосувати» (IMP-01@poc FR 11; IMP-04@poc FR 3, FR 4, FR 7, AC9, AC10; #637) on a real PostgreSQL through the real
  * API, the real parse worker and module transactions: nothing is written before the apply; the apply writes each row
  * once (batch, file, row) under the import lock of the account — also for two applies of one batch, or two batches of
  * one account, at once; a retry after a crash goes on where it stopped and writes nothing twice; another space and a
@@ -263,8 +263,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-01@PoC FR 11: «Застосувати» writes the batch's rows once", () => {
-  it("IMP-01@PoC FR 11, AC4: nothing is written before the apply; then each row is one imported transaction in «До розбору» with the bank's text kept apart and masked", async () => {
+describe("IMP-01@poc FR 11: «Застосувати» writes the batch's rows once", () => {
+  it("IMP-01@poc FR 11, AC4: nothing is written before the apply; then each row is one imported transaction in «До розбору» with the bank's text kept apart and masked", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     expect(await stateOf(batch.batchId)).toBe("parsed");
@@ -304,7 +304,7 @@ describe("IMP-01@PoC FR 11: «Застосувати» writes the batch's rows o
     expect(jobs[0]!.n).toBe(2);
   });
 
-  it("IMP-04@PoC AC9, IMP-01@PoC AC5: a second apply of an applied batch returns the stored result and writes nothing", async () => {
+  it("IMP-04@poc AC9, IMP-01@poc AC5: a second apply of an applied batch returns the stored result and writes nothing", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const first = await apply(space, batch.batchId);
@@ -316,7 +316,7 @@ describe("IMP-01@PoC FR 11: «Застосувати» writes the batch's rows o
     expect(await imported(space.householdId)).toHaveLength(2);
   });
 
-  it("IMP-01@PoC AC6 (versions per file only): the details of an applied batch show each file's engine version and bank-profile-set version", async () => {
+  it("IMP-01@poc AC6 (versions per file only): the details of an applied batch show each file's engine version and bank-profile-set version", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     expect((await apply(space, batch.batchId)).statusCode).toBe(200);
@@ -331,7 +331,7 @@ describe("IMP-01@PoC FR 11: «Застосувати» writes the batch's rows o
     });
   });
 
-  it("IMP-04@PoC AC10: the audit entry of the apply holds the engine's version and the counts of rows", async () => {
+  it("IMP-04@poc AC10: the audit entry of the apply holds the engine's version and the counts of rows", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     expect((await apply(space, batch.batchId)).statusCode).toBe(200);
@@ -351,7 +351,7 @@ describe("IMP-01@PoC FR 11: «Застосувати» writes the batch's rows o
   });
 });
 
-describe("IMP-05@PoC FR 6: «знак картки» of a credit card (owner decision 2026-11-20 item 6)", () => {
+describe("IMP-05@poc FR 6: «знак картки» of a credit card (owner decision 2026-11-20 item 6)", () => {
   /** The space with an EUR credit card as the account its files are parsed for. */
   async function cardSpace(): Promise<Space> {
     const space = await newSpace();
@@ -365,7 +365,7 @@ describe("IMP-05@PoC FR 6: «знак картки» of a credit card (owner dec
     return { ...space, eur: card };
   }
 
-  it("IMP-05@main-flows FR 5, FR 6, IMP-01@PoC FR 11: an open «знак картки» does not block the apply — the system's reading (amounts as printed) is written", async () => {
+  it("IMP-05@main-flows FR 5, FR 6, IMP-01@poc FR 11: an open «знак картки» does not block the apply — the system's reading (amounts as printed) is written", async () => {
     const space = await cardSpace();
     // Purchases printed positive: the printed chain holds, so it confirms no debt basis.
     const batch = await parsedBatch(space, [
@@ -391,7 +391,7 @@ describe("IMP-05@PoC FR 6: «знак картки» of a credit card (owner dec
     expect(rows).toEqual([{ amount: "50" }, { amount: "20" }, { amount: "-30" }]);
   });
 
-  it("IMP-05@PoC FR 6, IMP-01@PoC FR 11: a debt basis the chain confirms is applied — amounts as printed, the balance after each row in the inverted (debt) basis readiness showed", async () => {
+  it("IMP-05@poc FR 6, IMP-01@poc FR 11: a debt basis the chain confirms is applied — amounts as printed, the balance after each row in the inverted (debt) basis readiness showed", async () => {
     const space = await cardSpace();
     const batch = await parsedBatch(space, [
       {
@@ -421,7 +421,7 @@ describe("IMP-05@PoC FR 6: «знак картки» of a credit card (owner dec
   });
 });
 
-describe("IMP-04@PoC FR 9: an imported transaction is hidden, never deleted (review #647 B1)", () => {
+describe("IMP-04@poc FR 9: an imported transaction is hidden, never deleted (review #647 B1)", () => {
   /** The live journal entries of the space from module transactions (not reversed). */
   async function liveEntries(householdId: string): Promise<number> {
     const { rows } = await db.owner.query<{ n: number }>(
@@ -434,7 +434,7 @@ describe("IMP-04@PoC FR 9: an imported transaction is hidden, never deleted (rev
     return rows[0]!.n;
   }
 
-  it("FIN-03@PoC AC9, IMP-04@PoC FR 9, JRN-06 FR 1: «Видалити» of an imported row hides it — the row and its journal entry stay, and the same statement applied again adds nothing", async () => {
+  it("FIN-03@poc AC9, IMP-04@poc FR 9, JRN-06 FR 1: «Видалити» of an imported row hides it — the row and its journal entry stay, and the same statement applied again adds nothing", async () => {
     const space = await newSpace();
     // The account's journal account exists (as module accounts opens it), so the rows' entries are posted.
     const sub = accountsOf.get(`${space.householdId}/${space.eur}`)!.subaccounts[0]!;
@@ -503,8 +503,8 @@ describe("IMP-04@PoC FR 9: an imported transaction is hidden, never deleted (rev
   });
 });
 
-describe("IMP-04@PoC FR 7: two requests at once, and a retry after a crash", () => {
-  it("IMP-04@PoC FR 7: two applies of one batch at once write each row once and return one result", async () => {
+describe("IMP-04@poc FR 7: two requests at once, and a retry after a crash", () => {
+  it("IMP-04@poc FR 7: two applies of one batch at once write each row once and return one result", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const [a, b] = await Promise.all([apply(space, batch.batchId), apply(space, batch.batchId)]);
@@ -517,7 +517,7 @@ describe("IMP-04@PoC FR 7: two requests at once, and a retry after a crash", () 
     expect(again.json()).toMatchObject({ first: false, result: { counts: { import: 2 } } });
   });
 
-  it("IMP-04@PoC FR 4: two batches of one account applied at once — the second plans after the first is written, so its rows are duplicates", async () => {
+  it("IMP-04@poc FR 4: two batches of one account applied at once — the second plans after the first is written, so its rows are duplicates", async () => {
     const space = await newSpace();
     const one = await parsedBatch(space, [{ name: "berezen.csv", bytes: CLEAN }]);
     // The same rows in another format (TSV): another file by content, the same operations.
@@ -533,7 +533,7 @@ describe("IMP-04@PoC FR 7: two requests at once, and a retry after a crash", () 
     expect(await imported(space.householdId)).toHaveLength(2);
   });
 
-  it("IMP-04@PoC FR 4: two copies of one statement in one batch — the second file is planned after the first is written", async () => {
+  it("IMP-04@poc FR 4: two copies of one statement in one batch — the second file is planned after the first is written", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [
       { name: "berezen.csv", bytes: CLEAN },
@@ -545,7 +545,7 @@ describe("IMP-04@PoC FR 7: two requests at once, and a retry after a crash", () 
     expect(await imported(space.householdId)).toHaveLength(2);
   });
 
-  it("IMP-04@PoC FR 7: a crash after the result was stored «in progress», before the write — the next apply writes the rows once and finishes it", async () => {
+  it("IMP-04@poc FR 7: a crash after the result was stored «in progress», before the write — the next apply writes the rows once and finishes it", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     // Step A committed, then the process ended: the batch «застосовано», its result «in progress», nothing written.
@@ -568,7 +568,7 @@ describe("IMP-04@PoC FR 7: two requests at once, and a retry after a crash", () 
     expect((await apply(space, batch.batchId)).json()).toMatchObject({ first: false });
   });
 
-  it("IMP-04@PoC FR 7: a crash after the rows were written, before the result's counts — the next apply writes nothing and stores the counts of the write", async () => {
+  it("IMP-04@poc FR 7: a crash after the rows were written, before the result's counts — the next apply writes nothing and stores the counts of the write", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const first = await apply(space, batch.batchId);
@@ -596,8 +596,8 @@ describe("IMP-04@PoC FR 7: two requests at once, and a retry after a crash", () 
   });
 });
 
-describe("IMP-01@PoC FR 11: refusals — nothing written, the batch as it was", () => {
-  it("IMP-01@PoC AC11: a batch of another space is «not found» and nothing is written in either space", async () => {
+describe("IMP-01@poc FR 11: refusals — nothing written, the batch as it was", () => {
+  it("IMP-01@poc AC11: a batch of another space is «not found» and nothing is written in either space", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const batch = await parsedBatch(other);
@@ -609,7 +609,7 @@ describe("IMP-01@PoC FR 11: refusals — nothing written, the batch as it was", 
     expect(await imported(space.householdId)).toEqual([]);
   });
 
-  it("IMP-01@PoC FR 11: a scoped member (who may not see the account) is refused; nothing is written", async () => {
+  it("IMP-01@poc FR 11: a scoped member (who may not see the account) is refused; nothing is written", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const res = await apply(space, batch.batchId, true);
@@ -619,7 +619,7 @@ describe("IMP-01@PoC FR 11: refusals — nothing written, the batch as it was", 
     expect(await imported(space.householdId)).toEqual([]);
   });
 
-  it("IMP-01@PoC FR 11: a file without an account is never applied — 409 IMPORT_NOT_READY «confirm-account» (#637 item 1)", async () => {
+  it("IMP-01@poc FR 11: a file without an account is never applied — 409 IMPORT_NOT_READY «confirm-account» (#637 item 1)", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, undefined, false);
     const res = await apply(space, batch.batchId);
@@ -632,7 +632,7 @@ describe("IMP-01@PoC FR 11: refusals — nothing written, the batch as it was", 
     expect(await imported(space.householdId)).toEqual([]);
   });
 
-  it("IMP-01@PoC FR 11: a row with more decimals than the currency has is refused by its number, never rounded; excluded, the rest is applied (#637 item 1)", async () => {
+  it("IMP-01@poc FR 11: a row with more decimals than the currency has is refused by its number, never rounded; excluded, the rest is applied (#637 item 1)", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [
       {
@@ -666,7 +666,7 @@ describe("IMP-01@PoC FR 11: refusals — nothing written, the batch as it was", 
     expect((await imported(space.householdId)).map((r) => r.amount)).toEqual(["-3"]);
   });
 
-  it("IMP-01@PoC FR 11: a closed account refuses the apply — the batch goes back to its state, its result removed, nothing written", async () => {
+  it("IMP-01@poc FR 11: a closed account refuses the apply — the batch goes back to its state, its result removed, nothing written", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const key = `${space.householdId}/${space.eur}`;
@@ -683,7 +683,7 @@ describe("IMP-01@PoC FR 11: refusals — nothing written, the batch as it was", 
     expect(await imported(space.householdId)).toEqual([]);
   });
 
-  it("IMP-04@PoC FR 1: an account with more transactions in the batch's dates than one plan reads — 422 IMPORT_PLAN_TOO_LARGE, nothing written (#637 comment item 8)", async () => {
+  it("IMP-04@poc FR 1: an account with more transactions in the batch's dates than one plan reads — 422 IMPORT_PLAN_TOO_LARGE, nothing written (#637 comment item 8)", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     await db.owner.query(
@@ -705,8 +705,8 @@ describe("IMP-01@PoC FR 11: refusals — nothing written, the batch as it was", 
   });
 });
 
-describe("IMP-04@PoC FR 4: a credit card's overlapping statements through the apply (#654, #655: `creditCard` from the account's kind)", () => {
-  it("IMP-04@PoC FR 4, IMP-05@PoC FR 6: a card statement in the debt basis, then an overlapping one with its sign flipped — the shared rows are duplicates, only the new row is written", async () => {
+describe("IMP-04@poc FR 4: a credit card's overlapping statements through the apply (#654, #655: `creditCard` from the account's kind)", () => {
+  it("IMP-04@poc FR 4, IMP-05@poc FR 6: a card statement in the debt basis, then an overlapping one with its sign flipped — the shared rows are duplicates, only the new row is written", async () => {
     const space = await newSpace();
     const card = randomUUID();
     accountsOf.set(`${space.householdId}/${card}`, {
@@ -765,7 +765,7 @@ describe("IMP-04@PoC FR 4: a credit card's overlapping statements through the ap
   });
 });
 
-/** IMP-01@PoC FR 16 (owner decision 2026-11-29), security review of #801: a bank-failed row through the real apply. */
+/** IMP-01@poc FR 16 (owner decision 2026-11-29), security review of #801: a bank-failed row through the real apply. */
 const WITH_STATUS = text([
   "Вхідний залишок:;1000.00 EUR",
   "Дата;Сума;Опис;Статус",
@@ -776,8 +776,8 @@ const WITH_STATUS = text([
   "Кінцевий залишок:;1415.00 EUR",
 ]);
 
-describe("IMP-01@PoC FR 16: a row the bank marked «Невдала» through the real apply (security review #801)", () => {
-  it("IMP-01@PoC FR 16, IMP-08@PoC AC10: the failed row writes no transaction, its identical retry is written once as a new row, «в обробці» is written; the counts add up and the audit names them", async () => {
+describe("IMP-01@poc FR 16: a row the bank marked «Невдала» through the real apply (security review #801)", () => {
+  it("IMP-01@poc FR 16, IMP-08@poc AC10: the failed row writes no transaction, its identical retry is written once as a new row, «в обробці» is written; the counts add up and the audit names them", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "status.csv", bytes: WITH_STATUS }]);
     const res = await apply(space, batch.batchId);
@@ -811,7 +811,7 @@ describe("IMP-01@PoC FR 16: a row the bank marked «Невдала» through the
     );
   });
 
-  it("IMP-01@PoC FR 16, IMP-04@PoC AC9: a second apply returns the same counts with «failed» and writes nothing; the same statement in a new batch writes nothing new and still counts the failed row apart", async () => {
+  it("IMP-01@poc FR 16, IMP-04@poc AC9: a second apply returns the same counts with «failed» and writes nothing; the same statement in a new batch writes nothing new and still counts the failed row apart", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "status.csv", bytes: WITH_STATUS }]);
     const first = await apply(space, batch.batchId);
@@ -828,7 +828,7 @@ describe("IMP-01@PoC FR 16: a row the bank marked «Невдала» through the
   });
 
   it.each(["accept", "flip-sign", "import-anyway", "include"] as const)(
-    "IMP-01@PoC FR 16: a review decision «%s» on a failed row does not bring it into the books",
+    "IMP-01@poc FR 16: a review decision «%s» on a failed row does not bring it into the books",
     async (action) => {
       const space = await newSpace();
       const batch = await parsedBatch(space, [{ name: "status.csv", bytes: WITH_STATUS }]);
@@ -843,7 +843,7 @@ describe("IMP-01@PoC FR 16: a row the bank marked «Невдала» through the
     },
   );
 
-  it("IMP-01@PoC FR 16: a failed row the user excluded is counted as excluded, not failed (each row in one count)", async () => {
+  it("IMP-01@poc FR 16: a failed row the user excluded is counted as excluded, not failed (each row in one count)", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "status.csv", bytes: WITH_STATUS }]);
     const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
@@ -856,7 +856,7 @@ describe("IMP-01@PoC FR 16: a row the bank marked «Невдала» through the
   });
 });
 
-describe("IMP-01@PoC FR 9: the record of an applied batch in the history of imports", () => {
+describe("IMP-01@poc FR 9: the record of an applied batch in the history of imports", () => {
   beforeAll(() => {
     uploadFrom = "203.0.113.9";
   });
@@ -874,7 +874,7 @@ describe("IMP-01@PoC FR 9: the record of an applied batch in the history of impo
   const history = (space: Space, query = "", scoped = false) =>
     call(space, "GET", `/v1/import/history${query}`, undefined, scoped);
 
-  it("IMP-01@PoC FR 9: the record holds the date, the author, the file's account, the engine and bank-profile-set versions, the counts and the reconciliation state", async () => {
+  it("IMP-01@poc FR 9: the record holds the date, the author, the file's account, the engine and bank-profile-set versions, the counts and the reconciliation state", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const applied = await apply(space, batch.batchId);
@@ -901,7 +901,7 @@ describe("IMP-01@PoC FR 9: the record of an applied batch in the history of impo
     });
   });
 
-  it("IMP-01@PoC FR 9: the balance choice made for a mismatch is the file's reconciliation state", async () => {
+  it("IMP-01@poc FR 9: the balance choice made for a mismatch is the file's reconciliation state", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "kviten.csv", bytes: MISMATCH }]);
     const decided = await call(space, "POST", `/v1/import/batches/${batch.batchId}/decisions`, {
@@ -912,7 +912,7 @@ describe("IMP-01@PoC FR 9: the record of an applied batch in the history of impo
     expect((await history(space)).json().items[0].files[0].reconciliation).toBe("mismatch-kept");
   });
 
-  it("IMP-01@PoC FR 9: another member's apply reads as «member»; the records come newest first, a page at a time", async () => {
+  it("IMP-01@poc FR 9: another member's apply reads as «member»; the records come newest first, a page at a time", async () => {
     const space = await newSpace();
     const first = await parsedBatch(space);
     expect((await apply(space, first.batchId)).statusCode).toBe(200);
@@ -952,7 +952,7 @@ describe("IMP-01@PoC FR 9: the record of an applied batch in the history of impo
     expect(page2.nextCursor).toBeNull();
   });
 
-  it("IMP-01@PoC FR 9: a batch not yet applied is not in the history; another space and a scoped member see none", async () => {
+  it("IMP-01@poc FR 9: a batch not yet applied is not in the history; another space and a scoped member see none", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const open = await parsedBatch(space);
@@ -970,7 +970,7 @@ describe("sec-review #829: the history's original links and query validation", (
   afterAll(() => {
     uploadFrom = undefined;
   });
-  it("IMP-01@PoC FR 9: a listed file's original opens for its space only; another space and a scoped member get 404", async () => {
+  it("IMP-01@poc FR 9: a listed file's original opens for its space only; another space and a scoped member get 404", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const batch = await parsedBatch(space);
@@ -1001,7 +1001,7 @@ describe("sec-review #829: the history's original links and query validation", (
       ).json().items,
     ).toEqual([]);
   });
-  it("IMP-01@PoC FR 9: limit and cursor are validated (400), the page never exceeds 100", async () => {
+  it("IMP-01@poc FR 9: limit and cursor are validated (400), the page never exceeds 100", async () => {
     const space = await newSpace();
     for (const q of [
       "?limit=0",

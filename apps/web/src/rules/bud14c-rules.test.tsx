@@ -16,7 +16,7 @@ import { resetReviewCount } from "../transactions/reviewCount.ts";
 import type { Condition, Rule, Run } from "./api.ts";
 
 /**
- * BUD-14@PoC c) (wave 2, row 120): S-197 «Правила категорій» and S-198 «Правило категорії» (canvas PocMoneyRules,
+ * BUD-14@poc c) (wave 2, row 120): S-197 «Правила категорій» and S-198 «Правило категорії» (canvas PocMoneyRules,
  * PocMoneyRuleEdit; texts PocMoneyRulesTexts) on the merged server routes of module `categorization`. The fake API
  * answers as the server does; the server's own rules (first match, manual changes, audit, other spaces) are its
  * integration tests. Synthetic data only.
@@ -189,8 +189,8 @@ beforeEach(() => {
   resetReviewCount();
 });
 
-describe("BUD-14@PoC S-197 «Правила категорій»", () => {
-  it("BUD-14@PoC FR 4: the rules in priority order — «#», «Умова», «Категорія», «Застосовано», «Увімкнено», the pencil — under «Гроші › Транзакції › Правила» with the note", async () => {
+describe("BUD-14@poc S-197 «Правила категорій»", () => {
+  it("BUD-14@poc FR 4: the rules in priority order — «#», «Умова», «Категорія», «Застосовано», «Увімкнено», the pencil — under «Гроші › Транзакції › Правила» with the note", async () => {
     const a = api(SIX());
     open(a);
     await loaded();
@@ -220,7 +220,7 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     expect(a.calls.every((c) => c.method === "GET")).toBe(true);
   });
 
-  it("UX-09@PoC № 32: «Правила» is the fourth tab of «Транзакції» (after «Пари»), and «…» does not hold the rules any more", async () => {
+  it("UX-09@poc № 32: «Правила» is the fourth tab of «Транзакції» (after «Пари»), and «…» does not hold the rules any more", async () => {
     const a = api(SIX(), {
       "GET /v1/transactions": { status: 599 as never },
     });
@@ -237,7 +237,7 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     expect(screen.getByRole("menuitem", { name: "Історія імпорту" })).toBeTruthy();
   });
 
-  it("UX-09@PoC № 32: the tab «Правила» has the one heading «Транзакції»; its tab panel holds the rules and the actions «Нове правило»", async () => {
+  it("UX-09@poc № 32: the tab «Правила» has the one heading «Транзакції»; its tab panel holds the rules and the actions «Нове правило»", async () => {
     open(api(SIX()));
     await loaded();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
@@ -247,14 +247,14 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     expect(document.title).toContain("Правила категорій");
   });
 
-  it("BUD-14@PoC FR 4: a space without rules shows «Правил ще немає» with «Нове правило»", async () => {
+  it("BUD-14@poc FR 4: a space without rules shows «Правил ще немає» with «Нове правило»", async () => {
     const a = api([]);
     open(a);
     expect(await screen.findByText("Правил ще немає")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Нове правило" })).toHaveLength(2);
   });
 
-  it("BUD-14@PoC FR 4: while the rules load the table is a skeleton; a failed read says so with «Код: …» and «Спробувати ще раз»", async () => {
+  it("BUD-14@poc FR 4: while the rules load the table is a skeleton; a failed read says so with «Код: …» and «Спробувати ще раз»", async () => {
     let fail = true;
     const a = api([], {
       "GET /v1/category-rules": () =>
@@ -270,7 +270,7 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     void SUPPORT_ID;
   });
 
-  it("BUD-14@PoC FR 4: the search finds a rule by its condition, its category or its tag", async () => {
+  it("BUD-14@poc FR 4: the search finds a rule by its condition, its category or its tag", async () => {
     const a = api(SIX());
     open(a);
     await loaded();
@@ -285,7 +285,7 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     expect(screen.getByText("Правил за цим запитом немає")).toBeTruthy();
   });
 
-  it("BUD-14@PoC FR 4: «Вище» and «Нижче» (buttons, so the keyboard reaches them) move a rule; the first has no «Вище», the last no «Нижче»", async () => {
+  it("BUD-14@poc FR 4: «Вище» and «Нижче» (buttons, so the keyboard reaches them) move a rule; the first has no «Вище», the last no «Нижче»", async () => {
     const a = api(SIX(), {
       [`POST /v1/category-rules/${ruleId(3)}/move`]: { status: 200, body: { items: [] } },
     });
@@ -304,7 +304,7 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     await waitFor(() => expect(sent(a, "GET", "/v1/category-rules").length).toBeGreaterThan(1));
   });
 
-  it("BUD-14@PoC AC12: «Увімкнено» is a switch; a disabled rule says «вимкнено»; switching sends `enabled`", async () => {
+  it("BUD-14@poc AC12: «Увімкнено» is a switch; a disabled rule says «вимкнено»; switching sends `enabled`", async () => {
     const a = api(SIX(), {
       [`PATCH /v1/category-rules/${ruleId(2)}`]: { status: 200, body: {} },
     });
@@ -319,7 +319,7 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     expect(sent(a, "PATCH")[0]!.body).toEqual({ enabled: false });
   });
 
-  it("CMP-05@PoC AC1: the focused switch is turned by Space and the reader gets «увімкнено» / «вимкнено» from its role and checked state", async () => {
+  it("CMP-05@poc AC1: the focused switch is turned by Space and the reader gets «увімкнено» / «вимкнено» from its role and checked state", async () => {
     const a = api(SIX(), {
       [`PATCH /v1/category-rules/${ruleId(2)}`]: { status: 200, body: {} },
     });
@@ -335,7 +335,7 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     expect(sent(a, "PATCH")[0]!.body).toEqual({ enabled: true });
   });
 
-  it("CMP-05@PoC AC2: when the server refuses the save the switch returns to its previous position and a message starting with «Помилка» appears beside it", async () => {
+  it("CMP-05@poc AC2: when the server refuses the save the switch returns to its previous position and a message starting with «Помилка» appears beside it", async () => {
     const a = api(SIX(), {
       [`PATCH /v1/category-rules/${ruleId(2)}`]: problem(500, "INTERNAL"),
     });
@@ -350,7 +350,7 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     expect((within(rowOf("Uklon")).getByRole("switch") as HTMLInputElement).checked).toBe(true);
   });
 
-  it("BUD-14@PoC AC7: a rule whose category was deleted is marked «Потребує уваги» with the reason; it is never dropped", async () => {
+  it("BUD-14@poc AC7: a rule whose category was deleted is marked «Потребує уваги» with the reason; it is never dropped", async () => {
     const list = SIX();
     list[1] = { ...list[1]!, needsAttention: "category_deleted" };
     const a = api(list);
@@ -362,7 +362,7 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
     expect(text).toContain("Правило потребує уваги: категорію видалено");
   });
 
-  it("BUD-14@PoC AC17: «Видалити» opens a danger dialog with the rule; «Скасувати» keeps it, the confirmation sends DELETE and the rule leaves the table", async () => {
+  it("BUD-14@poc AC17: «Видалити» opens a danger dialog with the rule; «Скасувати» keeps it, the confirmation sends DELETE and the rule leaves the table", async () => {
     const a = api(SIX(), {
       [`DELETE /v1/category-rules/${ruleId(2)}`]: () => {
         a.state.rules = a.state.rules
@@ -393,12 +393,12 @@ describe("BUD-14@PoC S-197 «Правила категорій»", () => {
   });
 });
 
-describe("BUD-14@PoC S-198 «Правило категорії»", () => {
+describe("BUD-14@poc S-198 «Правило категорії»", () => {
   const fill = (merchantName: string) => {
     fireEvent.change(screen.getByRole("textbox", { name: "Значення" }), { target: { value: merchantName } });
   };
 
-  it("DS-24@PoC v2 FR 4: «Прибрати умову» is an icon button — inactive with one condition, removes its own row with two", async () => {
+  it("DS-24@ui-base FR 4: «Прибрати умову» is an icon button — inactive with one condition, removes its own row with two", async () => {
     open(api(SIX(), {}));
     await loaded();
     fireEvent.click(screen.getByRole("button", { name: "Нове правило" }));
@@ -414,7 +414,7 @@ describe("BUD-14@PoC S-198 «Правило категорії»", () => {
     expect(within(dialog).getAllByRole("combobox", { name: "Поле" })).toHaveLength(1);
   });
 
-  it("BUD-14@PoC AC2: the dialog «Нове правило» — «Умови*», «Категорія*», collapsed «Додатково», the box with N; «Показати» lists the 14 transactions with 839,86 € and writes nothing; «Зберегти правило» with the box applies once and offers «Відмінити»", async () => {
+  it("BUD-14@poc AC2: the dialog «Нове правило» — «Умови*», «Категорія*», collapsed «Додатково», the box with N; «Показати» lists the 14 transactions with 839,86 € and writes nothing; «Зберегти правило» with the box applies once and offers «Відмінити»", async () => {
     const a = api(SIX(), {
       "POST /v1/category-rules": (call) => ({
         status: 201,
@@ -489,7 +489,7 @@ describe("BUD-14@PoC S-198 «Правило категорії»", () => {
     expect(screen.getByText(/Відмінити можна до/)).toBeTruthy();
   });
 
-  it("BUD-14@PoC AC9: without the box a saved rule acts on new transactions only — no apply request", async () => {
+  it("BUD-14@poc AC9: without the box a saved rule acts on new transactions only — no apply request", async () => {
     const a = api(SIX(), {
       "POST /v1/category-rules": (call) => ({
         status: 201,
@@ -516,7 +516,7 @@ describe("BUD-14@PoC S-198 «Правило категорії»", () => {
     choose(/Категорія/, "Підписки");
   }
 
-  it("BUD-14@PoC FR 5: a field offers its own operators; the main action stays inactive while a condition or the category is missing and says what to fill", async () => {
+  it("BUD-14@poc FR 5: a field offers its own operators; the main action stays inactive while a condition or the category is missing and says what to fill", async () => {
     const a = api(SIX());
     open(a);
     await loaded();
@@ -541,7 +541,7 @@ describe("BUD-14@PoC S-198 «Правило категорії»", () => {
     expect(sent(a, "POST")).toHaveLength(0);
   });
 
-  it("BUD-14@PoC AC8: saving a rule with the conditions of an existing one warns with a link to it; the rule is saved all the same", async () => {
+  it("BUD-14@poc AC8: saving a rule with the conditions of an existing one warns with a link to it; the rule is saved all the same", async () => {
     const list = [...SIX(), rule(7, [merchant("Netflix", "contains")], SUBS)];
     const a = api(list, {
       "POST /v1/category-rules": (call) => ({
@@ -573,7 +573,7 @@ describe("BUD-14@PoC S-198 «Правило категорії»", () => {
     expect(document.activeElement?.id).toBe(`rule-${ruleId(7)}`);
   });
 
-  it("BUD-14@PoC FR 4: the pencil opens the dialog with the rule — conditions, category and tags — and «Зберегти правило» changes it with PATCH", async () => {
+  it("BUD-14@poc FR 4: the pencil opens the dialog with the rule — conditions, category and tags — and «Зберегти правило» changes it with PATCH", async () => {
     const a = api(SIX(), {
       [`PATCH /v1/category-rules/${ruleId(4)}`]: { status: 200, body: { ...SIX()[3]!, duplicateOf: null } },
     });
@@ -598,7 +598,7 @@ describe("BUD-14@PoC S-198 «Правило категорії»", () => {
     });
   });
 
-  it("BUD-14@PoC FR 4: «Лише для рахунків» sends the chosen accounts; none chosen sends no `accountIds` for a new rule", async () => {
+  it("BUD-14@poc FR 4: «Лише для рахунків» sends the chosen accounts; none chosen sends no `accountIds` for a new rule", async () => {
     const a = api(SIX(), {
       "POST /v1/category-rules": (call) => ({
         status: 201,
@@ -617,7 +617,7 @@ describe("BUD-14@PoC S-198 «Правило категорії»", () => {
     expect(sent(a, "POST", "/v1/category-rules")[0]!.body).toMatchObject({ accountIds: [ACC] });
   });
 
-  it("BUD-14@PoC FR 4: a refused save (the limit of rules) says so in the dialog and keeps the form", async () => {
+  it("BUD-14@poc FR 4: a refused save (the limit of rules) says so in the dialog and keeps the form", async () => {
     const a = api(SIX(), { "POST /v1/category-rules": problem(422, "LIMIT_REACHED") });
     open(a);
     await loaded();
@@ -630,7 +630,7 @@ describe("BUD-14@PoC S-198 «Правило категорії»", () => {
   });
 });
 
-describe("BUD-14@PoC the run on existing transactions", () => {
+describe("BUD-14@poc the run on existing transactions", () => {
   async function saveWithRun(started: Run, then?: Record<string, Handler>) {
     const a = api(SIX(), {
       "POST /v1/category-rules": (call) => ({
@@ -656,13 +656,13 @@ describe("BUD-14@PoC the run on existing transactions", () => {
     return a;
   }
 
-  it("BUD-14@PoC AC4: the result shows «Пропущено: ручні зміни (1)»", async () => {
+  it("BUD-14@poc AC4: the result shows «Пропущено: ручні зміни (1)»", async () => {
     await saveWithRun(run({ changed: 13, skipped: { manual: 1, file: 0, unavailable: 0, unchanged: 0 } }));
     expect(await screen.findByText("Пропущено: ручні зміни (1)")).toBeTruthy();
     expect(screen.getByText("Правило застосовано: змінено 13 з 14")).toBeTruthy();
   });
 
-  it("BUD-14@PoC AC5: a run beyond 500 goes on in the background — «Оброблено 500 з 1 200» — and ends with its result", async () => {
+  it("BUD-14@poc AC5: a run beyond 500 goes on in the background — «Оброблено 500 з 1 200» — and ends with its result", async () => {
     const reads: Run[] = [
       run({ status: "running", background: true, count: 1200, processed: 1000, changed: 1000 }),
       run({ status: "completed", background: true, count: 1200, processed: 1200, changed: 1200 }),
@@ -694,7 +694,7 @@ describe("BUD-14@PoC the run on existing transactions", () => {
     return a;
   };
 
-  it("BUD-14@PoC AC6: after a reload the newest run is read from the server; «Відмінити» on a run past 7 days is refused with «Час для відміни минув», a second one — «Запуск уже відмінено»", async () => {
+  it("BUD-14@poc AC6: after a reload the newest run is read from the server; «Відмінити» on a run past 7 days is refused with «Час для відміни минув», a second one — «Запуск уже відмінено»", async () => {
     let code = "RULE_RUN_UNDO_EXPIRED";
     reopen([run({ createdAt: "2026-11-09T10:00:00Z" })], { [UNDO]: () => problem(409, code) });
     fireEvent.click(await screen.findByRole("button", { name: "Відмінити" }));
@@ -704,7 +704,7 @@ describe("BUD-14@PoC the run on existing transactions", () => {
     expect(await screen.findByText("Запуск уже відмінено")).toBeTruthy();
   });
 
-  it("BUD-14@PoC FR 7: a page opened later shows «Відмінити» for the newest run still within 7 days, and sends the undo; a run that cannot be undone is not offered", async () => {
+  it("BUD-14@poc FR 7: a page opened later shows «Відмінити» for the newest run still within 7 days, and sends the undo; a run that cannot be undone is not offered", async () => {
     const a = reopen(
       [
         run({
@@ -732,13 +732,13 @@ describe("BUD-14@PoC the run on existing transactions", () => {
     expect(sent(a, "POST", `/v1/category-rule-runs/${RUN_ID}/undo`)).toHaveLength(1);
   });
 
-  it("BUD-14@PoC FR 7: with no run that can be undone the page shows no run notice", async () => {
+  it("BUD-14@poc FR 7: with no run that can be undone the page shows no run notice", async () => {
     reopen([run({ undo: { available: false, until: null, restored: 0, notRestored: 0 } })]);
     await loaded();
     expect(screen.queryByRole("button", { name: "Відмінити" })).toBeNull();
   });
 
-  it("BUD-14@PoC FR 7: «Відмінити» within 7 days sends the undo and shows what was restored", async () => {
+  it("BUD-14@poc FR 7: «Відмінити» within 7 days sends the undo and shows what was restored", async () => {
     const undo = `POST /v1/category-rule-runs/00000000-0000-4000-8000-0000000000f1/undo`;
     const a = await saveWithRun(run(), {
       [undo]: {
@@ -755,7 +755,7 @@ describe("BUD-14@PoC the run on existing transactions", () => {
     expect(screen.queryByRole("button", { name: "Відмінити" })).toBeNull();
   });
 
-  it("BUD-14@PoC FR 7: a run another run blocks is named, and the rule is still saved", async () => {
+  it("BUD-14@poc FR 7: a run another run blocks is named, and the rule is still saved", async () => {
     await saveWithRun(run(), {
       [`POST /v1/category-rules/${ruleId(7)}/apply`]: problem(409, "RULE_RUN_RUNNING"),
     });

@@ -10,7 +10,7 @@ import type { Account, AccountsSummary } from "./api.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 /**
- * FIN-01@PoC FR 23 (header and list toolbar of S-050 «Рахунки») and FIN-12@PoC AC18 (filters «Тип», «Валюта»,
+ * FIN-01@poc FR 23 (header and list toolbar of S-050 «Рахунки») and FIN-12@poc AC18 (filters «Тип», «Валюта»,
  * «Джерело» and the sort by «Баланс») — canvas PocMoneyAccounts. Synthetic accounts only.
  */
 afterEach(cleanup);
@@ -148,8 +148,8 @@ const panel = () => screen.getByRole("dialog", { name: "Фільтри" });
 const names = () =>
   [...document.querySelectorAll(".accounts-name .accounts-name-text")].map((n) => plain(n.textContent));
 
-describe("FIN-01@PoC FR 23: header and list toolbar of «Рахунки»", () => {
-  it("FIN-01@PoC FR 23: the header has «Імпортувати виписку» and the primary «Додати рахунок» and no «…»; the toolbar above the table has the search and «Фільтри» (with «Показати закриті» in its panel), no button «Параметри», and no «Колонки», «Змінити порядок» or unnamed «+ Додати»", async () => {
+describe("FIN-01@poc FR 23: header and list toolbar of «Рахунки»", () => {
+  it("FIN-01@poc FR 23: the header has «Імпортувати виписку» and the primary «Додати рахунок» and no «…»; the toolbar above the table has the search and «Фільтри» (with «Показати закриті» in its panel), no button «Параметри», and no «Колонки», «Змінити порядок» or unnamed «+ Додати»", async () => {
     open();
     await screen.findByText("Євро");
     const head = document.querySelector(".accounts-head")!;
@@ -158,7 +158,7 @@ describe("FIN-01@PoC FR 23: header and list toolbar of «Рахунки»", () =
     expect(add.className).toContain("ws-button-primary");
     expect(within(head as HTMLElement).getAllByRole("button")).toHaveLength(1);
     expect(plain(filtersButton().textContent)).toBe("Фільтри");
-    // CMP-60@PoC AC1, AC3: the row has the search and «Фільтри» and nothing else; «Показати закриті» is in the panel.
+    // CMP-60@poc AC1, AC3: the row has the search and «Фільтри» and nothing else; «Показати закриті» is in the panel.
     expect(within(toolbar()).getByRole("searchbox", { name: "Пошук рахунку" })).toBeTruthy();
     expect(within(toolbar()).queryByRole("button", { name: "Параметри" })).toBeNull();
     expect(
@@ -182,8 +182,8 @@ describe("FIN-01@PoC FR 23: header and list toolbar of «Рахунки»", () =
   });
 });
 
-describe("FIN-12@PoC AC18: filters and sort of the accounts list", () => {
-  it("FIN-12@PoC AC18: «Валюта: UAH» gives «Фільтри · 1» and the chip «Валюта: UAH ×»; the panel has the rows «Тип», «Валюта», «Джерело»; only UAH accounts stay, sorted by «Баланс» with an arrow and aria-sort", async () => {
+describe("FIN-12@poc AC18: filters and sort of the accounts list", () => {
+  it("FIN-12@poc AC18: «Валюта: UAH» gives «Фільтри · 1» and the chip «Валюта: UAH ×»; the panel has the rows «Тип», «Валюта», «Джерело»; only UAH accounts stay, sorted by «Баланс» with an arrow and aria-sort", async () => {
     open();
     await screen.findByText("Євро");
     fireEvent.click(filtersButton());
@@ -212,7 +212,7 @@ describe("FIN-12@PoC AC18: filters and sort of the accounts list", () => {
     expect(names()).toEqual(["Велика гривня", "Мала гривня"]);
   });
 
-  it("FIN-12@PoC AC18: «Джерело: Імпорт» and the chip's «×» — one filter at a time, removing the chip restores the list; Escape closes the panel and focus returns to «Фільтри»", async () => {
+  it("FIN-12@poc AC18: «Джерело: Імпорт» and the chip's «×» — one filter at a time, removing the chip restores the list; Escape closes the panel and focus returns to «Фільтри»", async () => {
     open();
     await screen.findByText("Євро");
     fireEvent.click(filtersButton());
@@ -229,7 +229,7 @@ describe("FIN-12@PoC AC18: filters and sort of the accounts list", () => {
     expect(document.activeElement).toBe(filtersButton());
   });
 
-  it("FIN-12@PoC AC18: a filter that matches no account says so, and «Фільтри» stays to change it", async () => {
+  it("FIN-12@poc AC18: a filter that matches no account says so, and «Фільтри» stays to change it", async () => {
     renderAt("#/money/accounts", api([euro]).client);
     await screen.findByText("Євро");
     fireEvent.click(filtersButton());
@@ -248,8 +248,8 @@ beforeEach(() => {
   resetAuthState();
 });
 
-describe("FIN-12@PoC AC18: the sort by «Баланс» compares decimals exactly", () => {
-  it("FIN-12@PoC AC18: -120000.00 < -1200.00 < 0.1 < 0.10001, with no floating point", () => {
+describe("FIN-12@poc AC18: the sort by «Баланс» compares decimals exactly", () => {
+  it("FIN-12@poc AC18: -120000.00 < -1200.00 < 0.1 < 0.10001, with no floating point", () => {
     expect(compareDecimal("-120000.00", "-1200.00")).toBe(-1);
     expect(compareDecimal("-1200.00", "0.1")).toBe(-1);
     expect(compareDecimal("0.1", "0.10001")).toBe(-1);
@@ -258,8 +258,8 @@ describe("FIN-12@PoC AC18: the sort by «Баланс» compares decimals exactl
   });
 });
 
-describe("CMP-60@PoC AC1, CMP-32@PoC AC4: the panel above the accounts list (board П-5)", () => {
-  it("CMP-60@PoC AC1: the search is the first control of the row and narrows the list by the account's name; no match gives the note of an empty result", async () => {
+describe("CMP-60@poc AC1, CMP-32@poc AC4: the panel above the accounts list (board П-5)", () => {
+  it("CMP-60@poc AC1: the search is the first control of the row and narrows the list by the account's name; no match gives the note of an empty result", async () => {
     open();
     await screen.findByText("Євро");
     const search = within(toolbar()).getByRole("searchbox", { name: "Пошук рахунку" });
@@ -270,7 +270,7 @@ describe("CMP-60@PoC AC1, CMP-32@PoC AC4: the panel above the accounts list (boa
     expect(screen.getByText("Немає рахунків за цими фільтрами")).toBeTruthy();
   });
 
-  it("CMP-32@PoC AC4: an applied filter makes the chip row under the toolbar, not in its row, with «Скинути все» last; without filters there is no such row", async () => {
+  it("CMP-32@poc AC4: an applied filter makes the chip row under the toolbar, not in its row, with «Скинути все» last; without filters there is no such row", async () => {
     const { container } = open();
     await screen.findByText("Євро");
     expect(container.querySelector(".ws-filter-chiprow")).toBeNull();
@@ -290,8 +290,8 @@ describe("CMP-60@PoC AC1, CMP-32@PoC AC4: the panel above the accounts list (boa
   });
 });
 
-describe("FIN-01@PoC FR 23 long texts (PR 1464, 1280 px check)", () => {
-  it("FIN-01@PoC FR 23: an account name with no spaces breaks inside its cell instead of widening the page", () => {
+describe("FIN-01@poc FR 23 long texts (PR 1464, 1280 px check)", () => {
+  it("FIN-01@poc FR 23: an account name with no spaces breaks inside its cell instead of widening the page", () => {
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "accounts.css"), "utf8");
     const rule = (selector: string) =>
       css.match(

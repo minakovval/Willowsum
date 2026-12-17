@@ -6,7 +6,7 @@ import { parseStatement } from "./parse-statement.ts";
  * A card statement whose amount column names the card's currency in its header («Сума в валюті картки (UAH)») and whose
  * bare «Валюта» column is the currency of the original operation (a purchase abroad in USD or EUR), as monobank
  * prints it. The amount posted to the account is the card's; the operation's amount and currency are the original
- * ones (IMP-02@PoC FR 4) and never make a single-currency account «another account» (IMP-05@PoC EC3). Synthetic rows
+ * ones (IMP-02@poc FR 4) and never make a single-currency account «another account» (IMP-05@poc EC3). Synthetic rows
  * only: invented merchants and amounts, a balance chain that adds up, newest first.
  */
 const header = (card: string) => [
@@ -98,8 +98,8 @@ const parse = (card = "UAH", statement: StatementOptions = UAH_ACCOUNT) =>
 const roleOf = (p: ReturnType<typeof parse>, column: number) =>
   p.analysis.columns.find((c) => c.column === column)!.role;
 
-describe("IMP-02@PoC: the card currency of the amount column and the original currency of the operation", () => {
-  it("IMP-02@PoC FR 4: the amount posted is the card's (UAH, named in its header); «Валюта» with «Сума в валюті операції» is the original currency", () => {
+describe("IMP-02@poc: the card currency of the amount column and the original currency of the operation", () => {
+  it("IMP-02@poc FR 4: the amount posted is the card's (UAH, named in its header); «Валюта» with «Сума в валюті операції» is the original currency", () => {
     const p = parse();
     // «Валюта» is the original operation's currency, not each row's; the file's currency is the header's.
     expect(roleOf(p, 6).chosen.value).toBe("original-currency");
@@ -123,12 +123,12 @@ describe("IMP-02@PoC: the card currency of the amount column and the original cu
     expect(p.events.events.every((e) => e.currency === "UAH" && e.flags.length === 0)).toBe(true);
   });
 
-  it("IMP-02@PoC FR 7: the balance chain of the card currency is checked across the purchases abroad", () => {
+  it("IMP-02@poc FR 7: the balance chain of the card currency is checked across the purchases abroad", () => {
     const p = parse();
     expect(p.checks.controls.find((c) => c.kind === "balance-chain")!.status).toBe("verified");
   });
 
-  it("IMP-02@PoC FR 3: a file without an original amount keeps «Валюта» as each row's currency", () => {
+  it("IMP-02@poc FR 3: a file without an original amount keeps «Валюта» as each row's currency", () => {
     const p = parseStatement(
       new TextEncoder().encode(
         ["Дата;Сума (UAH);Валюта;Опис", "01.03.2026;-120,50;PLN;Кава", "02.03.2026;-5,00;PLN;Хліб"].join(
@@ -143,7 +143,7 @@ describe("IMP-02@PoC: the card currency of the amount column and the original cu
     expect(p.events.events[0]!.flags).toContain("currency-not-in-account");
   });
 
-  it("IMP-02@PoC FR 4: an amount column without a currency in its header keeps «Валюта» as the settled currency", () => {
+  it("IMP-02@poc FR 4: an amount column without a currency in its header keeps «Валюта» as the settled currency", () => {
     const p = parseStatement(
       new TextEncoder().encode(
         [
@@ -163,15 +163,15 @@ describe("IMP-02@PoC: the card currency of the amount column and the original cu
   });
 });
 
-describe("IMP-05@PoC EC3: the file's currency against a single-currency account", () => {
-  it("IMP-05@PoC EC3: purchases abroad on a UAH card file are no reason «валюта» for the UAH account", () => {
+describe("IMP-05@poc EC3: the file's currency against a single-currency account", () => {
+  it("IMP-05@poc EC3: purchases abroad on a UAH card file are no reason «валюта» for the UAH account", () => {
     const p = parse();
     expect(p.checks.account.reasons).toEqual([]);
     expect(p.checks.account.status).not.toBe("mismatch");
     expect(p.checks.flags.map((f) => f.code)).not.toContain("foreign-account");
   });
 
-  it("IMP-05@PoC EC3: a USD card file on the UAH account is still «чужий рахунок» with the reason «валюта» USD against UAH", () => {
+  it("IMP-05@poc EC3: a USD card file on the UAH account is still «чужий рахунок» with the reason «валюта» USD against UAH", () => {
     const p = parse("USD");
     expect(p.events.currencies).toEqual(["USD"]);
     expect(p.checks.account).toEqual({
@@ -182,17 +182,17 @@ describe("IMP-05@PoC EC3: the file's currency against a single-currency account"
     expect(p.events.events.every((e) => e.flags.includes("currency-not-in-account"))).toBe(true);
   });
 
-  it("IMP-05@PoC EC3: the same UAH card file on a multi-currency account fills the UAH wallet only", () => {
+  it("IMP-05@poc EC3: the same UAH card file on a multi-currency account fills the UAH wallet only", () => {
     const p = parse("UAH", { account: { currencies: ["UAH", "USD", "EUR"], multiCurrency: true } });
     expect(p.events.currencies).toEqual(["UAH"]);
     expect(p.checks.account.reasons).toEqual([]);
   });
 });
 
-describe("IMP-02@PoC FR 4: «Валюта» and a separate original-currency column (security review #693)", () => {
+describe("IMP-02@poc FR 4: «Валюта» and a separate original-currency column (security review #693)", () => {
   const file = (lines: string[]) => new TextEncoder().encode(lines.join("\n"));
 
-  it("IMP-02@PoC FR 4: with «Валюта операції» present, the bare «Валюта» is not taken as the original currency", () => {
+  it("IMP-02@poc FR 4: with «Валюта операції» present, the bare «Валюта» is not taken as the original currency", () => {
     const p = parseStatement(
       file([
         "Дата;Сума (UAH);Сума в валюті операції;Валюта операції;Валюта;Опис",
@@ -210,7 +210,7 @@ describe("IMP-02@PoC FR 4: «Валюта» and a separate original-currency col
     });
   });
 
-  it("IMP-02@PoC FR 4: debit and credit columns that name the card currency make «Валюта» the original currency", () => {
+  it("IMP-02@poc FR 4: debit and credit columns that name the card currency make «Валюта» the original currency", () => {
     const p = parseStatement(
       file([
         "Дата;Дебет (UAH);Кредит (UAH);Сума в валюті операції;Валюта;Опис",
@@ -225,7 +225,7 @@ describe("IMP-02@PoC FR 4: «Валюта» and a separate original-currency col
     expect(p.checks.account.reasons).toEqual([]);
   });
 
-  it("IMP-02@PoC FR 3: a currency only in the balance header leaves «Валюта» as each row's currency", () => {
+  it("IMP-02@poc FR 3: a currency only in the balance header leaves «Валюта» as each row's currency", () => {
     const p = parseStatement(
       file([
         "Дата;Сума;Сума в валюті операції;Валюта;Залишок (UAH);Опис",

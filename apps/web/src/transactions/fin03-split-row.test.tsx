@@ -4,7 +4,7 @@ import { fakeApi, plain, renderAt, resetAuthState, type Reply } from "../auth/te
 import { resetNavigationSession } from "../routing/session.ts";
 
 /**
- * FIN-03@PoC FR 23 (BUD-13@PoC FR 8, FIN-03@main-flows FR 8; #1661): a split transaction in the list shows «розділено» and
+ * FIN-03@poc FR 23 (BUD-13@poc FR 8, FIN-03@main-flows FR 8; #1661): a split transaction in the list shows «розділено» and
  * its first part category; a split made in the panel reaches the list without a reload. Synthetic data only.
  */
 const HOME = "00000000-0000-4000-8000-0000000000c2";
@@ -168,8 +168,8 @@ const part = (categoryId: string, amount: string) => ({
 });
 const PARTS = [part(FOOD, "-30.00"), part(HOME, "-12.80")];
 
-describe("FIN-03@PoC FR 23: a split transaction in the list", () => {
-  it("FIN-03@PoC FR 23, BUD-13@PoC FR 8: a split by categories shows «розділено» and the first part's category, not the transaction's own", async () => {
+describe("FIN-03@poc FR 23: a split transaction in the list", () => {
+  it("FIN-03@poc FR 23, BUD-13@poc FR 8: a split by categories shows «розділено» and the first part's category, not the transaction's own", async () => {
     const split = tx({ split: { mode: "categories", needsReview: false, parts: PARTS } });
     open({
       "GET /v1/transactions": {
@@ -188,7 +188,7 @@ describe("FIN-03@PoC FR 23: a split transaction in the list", () => {
     expect(within(row).queryByText("Дім")).toBeNull();
   });
 
-  it("FIN-03@PoC FR 23: a transaction split in the panel shows «розділено» and the first part in its row without a reload — the list is read again", async () => {
+  it("FIN-03@poc FR 23: a transaction split in the panel shows «розділено» and the first part in its row without a reload — the list is read again", async () => {
     const state = { row: tx({ source: "import" }) };
     const api = open({
       "GET /v1/transactions": () => ({

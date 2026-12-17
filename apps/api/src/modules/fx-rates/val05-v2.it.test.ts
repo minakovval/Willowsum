@@ -14,7 +14,7 @@ import {
 } from "./index.ts";
 
 /**
- * VAL-05@PoC v2 FR 3 and ACC-06@PoC v2 AC6 on a real PostgreSQL. ECB and NBU answer from recorded synthetic files
+ * VAL-05@accounts FR 3 and ACC-06@accounts AC6 on a real PostgreSQL. ECB and NBU answer from recorded synthetic files
  * through a recording fetch (nothing leaves the machine); the clock is the test's own.
  */
 const read = (name: string) =>
@@ -33,7 +33,7 @@ const clock: FxClock = {
 };
 const reader = () => createFxRates({ db: db.databases.for("fx-rates"), now: () => t });
 /**
- * The reader takes «today» of the space from its caller (ARC-03@PoC FR 7): these tests are of a space in Kyiv's time
+ * The reader takes «today» of the space from its caller (ARC-03@poc FR 7): these tests are of a space in Kyiv's time
  * zone, whose date at the test's instant is passed.
  */
 const reportingAt = (db: RealModulesDatabase, now: number): FxReporting => {
@@ -84,8 +84,8 @@ beforeEach(async () => {
   t = Date.UTC(2026, 10, 12, 14, 0);
 });
 
-describe("VAL-05@PoC v2: ECB for the major currencies, NBU for the hryvnia (real PostgreSQL)", () => {
-  it("VAL-05@PoC v2 FR 3: one update stores the NBU's rates to the hryvnia and the ECB's to the euro, each with its date and source", async () => {
+describe("VAL-05@accounts: ECB for the major currencies, NBU for the hryvnia (real PostgreSQL)", () => {
+  it("VAL-05@accounts FR 3: one update stores the NBU's rates to the hryvnia and the ECB's to the euro, each with its date and source", async () => {
     const { outcome, recorder } = await refreshLive();
     expect(outcome).toBe("updated");
     expect(recorder.requests.map((r) => new URL(r.url).host).sort()).toEqual([
@@ -108,7 +108,7 @@ describe("VAL-05@PoC v2: ECB for the major currencies, NBU for the hryvnia (real
     expect(updates.rows).toEqual([{ feed: "nbu+ecb", currencies: 10 }]);
   });
 
-  it("VAL-05@PoC v2 FR 3: a pair of major currencies is converted at the ECB's rate, source ECB; a pair with the hryvnia at the NBU's", async () => {
+  it("VAL-05@accounts FR 3: a pair of major currencies is converted at the ECB's rate, source ECB; a pair with the hryvnia at the NBU's", async () => {
     await refreshLive();
     const usd = await reader().convert(Money.of("100.00", "USD"), "EUR", "2026-11-12");
     expect([usd.conversion.rate.toFixed(), usd.conversion.source, usd.conversion.rateDate]).toEqual([
@@ -125,7 +125,7 @@ describe("VAL-05@PoC v2: ECB for the major currencies, NBU for the hryvnia (real
     expect((await reader().rate("UAH", "USD", "2026-11-12")).rate.source).toBe("NBU");
   });
 
-  it("VAL-05@PoC v2 FR 3: many pairs in one read pick the source each by the same rule as one pair", async () => {
+  it("VAL-05@accounts FR 3: many pairs in one read pick the source each by the same rule as one pair", async () => {
     await refreshLive();
     const rates = await reader().rates([
       { from: "USD", to: "EUR", date: "2026-11-12" },
@@ -143,7 +143,7 @@ describe("VAL-05@PoC v2: ECB for the major currencies, NBU for the hryvnia (real
     ]);
   });
 
-  it("VAL-05@PoC v2 FR 3: a currency the ECB does not publish, or an ECB silent for more than 3 days, leaves the pair the NBU's rate", async () => {
+  it("VAL-05@accounts FR 3: a currency the ECB does not publish, or an ECB silent for more than 3 days, leaves the pair the NBU's rate", async () => {
     await seedNbu([
       ["2026-11-16", "EUR", "46"],
       ["2026-11-16", "USD", "41.4"],
@@ -158,7 +158,7 @@ describe("VAL-05@PoC v2: ECB for the major currencies, NBU for the hryvnia (real
     expect((await reader().rate("USD", "EUR", "2026-11-16")).rate.source).toBe("ECB");
   });
 
-  it("VAL-05@PoC v2 FR 3, FR 4: when either source fails nothing is stored and the last rates stay readable", async () => {
+  it("VAL-05@accounts FR 3, FR 4: when either source fails nothing is stored and the last rates stay readable", async () => {
     await refreshLive();
     t += 25 * 60 * 60 * 1000;
     const { outcome } = await refreshLive("not a file");
@@ -169,12 +169,12 @@ describe("VAL-05@PoC v2: ECB for the major currencies, NBU for the hryvnia (real
   });
 });
 
-describe("ACC-06@PoC v2: the kuna on a real PostgreSQL", () => {
+describe("ACC-06@accounts: the kuna on a real PostgreSQL", () => {
   // The space's day is Kyiv's: 21:30 UTC on 2022-12-31 is 23:30 there, 22:30 UTC is 00:30 on 2023-01-01.
   const BEFORE = Date.UTC(2022, 11, 31, 21, 30);
   const AFTER = Date.UTC(2022, 11, 31, 22, 30);
 
-  it("ACC-06@PoC v2 AC6: a HRK balance on 2022-12-31 is at the market (NBU) rate, on 2023-01-01 at the fixed 7.53450 (source EU), with no market rate read", async () => {
+  it("ACC-06@accounts AC6: a HRK balance on 2022-12-31 is at the market (NBU) rate, on 2023-01-01 at the fixed 7.53450 (source EU), with no market rate read", async () => {
     // The NBU's last kuna rate is of 2022-12-30; none exists after the changeover.
     await seedNbu([
       ["2022-12-30", "HRK", "4.9"],
@@ -192,7 +192,7 @@ describe("ACC-06@PoC v2: the kuna on a real PostgreSQL", () => {
     expect(after.value.toDisplayDecimal().toFixed(2)).toBe("100.00");
   });
 
-  it("ACC-06@PoC v2 AC6: a dated transaction follows its own date across the boundary, and a later date keeps the fixed rate with the history empty", async () => {
+  it("ACC-06@accounts AC6: a dated transaction follows its own date across the boundary, and a later date keeps the fixed rate with the history empty", async () => {
     const rep = reporting(Date.UTC(2026, 10, 16, 10, 0));
     const day = async (date: string) => rep.toReporting({ amount: Money.of("100.00", "HRK"), date });
     expect((await day("2023-01-01")).kind).toBe("converted");
@@ -202,8 +202,8 @@ describe("ACC-06@PoC v2: the kuna on a real PostgreSQL", () => {
   });
 });
 
-describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-04, «1а»): HRK rates only for dates before 2023-01-01", () => {
-  it("ACC-06@PoC v2 AC6: a HRK rate on 2022-12-31 is accepted; on 2023-01-01 and later there is none but the fixed one to EUR", async () => {
+describe("ACC-06@accounts AC6 (owner decision 2026-12-04, «1а»): HRK rates only for dates before 2023-01-01", () => {
+  it("ACC-06@accounts AC6: a HRK rate on 2022-12-31 is accepted; on 2023-01-01 and later there is none but the fixed one to EUR", async () => {
     await seedNbu([
       ["2022-12-30", "HRK", "4.9"],
       ["2022-12-30", "USD", "36.5686"],
@@ -234,7 +234,7 @@ describe("ACC-06@PoC v2 AC6 (owner decision 2026-12-04, «1а»): HRK rates only
     ]);
   });
 
-  it("ACC-06@PoC v2 AC6: an update stores a HRK rate dated 2022-12-31 and skips one dated 2023-01-01 or later", async () => {
+  it("ACC-06@accounts AC6: an update stores a HRK rate dated 2022-12-31 and skips one dated 2023-01-01 or later", async () => {
     const stored = async (date: string) => {
       t = Date.parse(`${date}T10:00:00Z`);
       const loop = startFxRatesRefresh({

@@ -11,8 +11,8 @@ afterEach(() => {
 const TONES: BadgeTone[] = ["positive", "negative", "attention", "info", "neutral"];
 const text = (el: Element | null) => (el?.textContent ?? "").trim();
 
-describe("CMP-18@PoC Badge", () => {
-  it("CMP-18@PoC AC1: a failed connection shows the marker «✕» and the word «Помилка» in the colour `loss` (B23A3A, light)", () => {
+describe("CMP-18@poc Badge", () => {
+  it("CMP-18@poc AC1: a failed connection shows the marker «✕» and the word «Помилка» in the colour `loss` (B23A3A, light)", () => {
     const { container } = render(<Badge tone="negative" label="Помилка" />);
     const badge = container.querySelector(".ws-badge")!;
     expect(text(badge)).toBe("✕Помилка");
@@ -20,7 +20,7 @@ describe("CMP-18@PoC Badge", () => {
     expect(colors.loss.light).toBe("#B23A3A");
   });
 
-  it("CMP-18@PoC AC2: a stale valuation is the tone `attention` with the symbol «!» and the word «Оцінка застаріла»; its ink is 7A4505 on FBF3E8", () => {
+  it("CMP-18@poc AC2: a stale valuation is the tone `attention` with the symbol «!» and the word «Оцінка застаріла»; its ink is 7A4505 on FBF3E8", () => {
     const { container } = render(<Badge tone="attention" label="Оцінка застаріла" />);
     const badge = container.querySelector(".ws-badge")!;
     expect(badge.getAttribute("data-tone")).toBe("attention");
@@ -29,7 +29,7 @@ describe("CMP-18@PoC Badge", () => {
     expect(colors["tint-warning"].light).toBe("#FBF3E8");
   });
 
-  it("CMP-18@PoC AC3: in grayscale «Активне» and «Помилка» differ by the marker and the word, not by colour", () => {
+  it("CMP-18@poc AC3: in grayscale «Активне» and «Помилка» differ by the marker and the word, not by colour", () => {
     const { container } = render(
       <>
         <Badge tone="positive" label="Активне" />
@@ -42,7 +42,7 @@ describe("CMP-18@PoC Badge", () => {
     expect(active![0]).not.toBe(failed![0]);
   });
 
-  it("CMP-18@PoC AC4: a label wider than the badge is cut and the tooltip shows its full text; a label that fits has no tooltip", () => {
+  it("CMP-18@poc AC4: a label wider than the badge is cut and the tooltip shows its full text; a label that fits has no tooltip", () => {
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(300);
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
     const cut = render(<Badge tone="info" label="Дуже довга назва статусу підключення" />);
@@ -57,7 +57,7 @@ describe("CMP-18@PoC Badge", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("CMP-18@PoC AC5: the amber E3A33B is not the ink or the ground of any tone", () => {
+  it("CMP-18@poc AC5: the amber E3A33B is not the ink or the ground of any tone", () => {
     expect(colors.accent.light).toBe("#E3A33B");
     for (const name of [
       "gain",
@@ -74,7 +74,7 @@ describe("CMP-18@PoC Badge", () => {
       expect(colors[name].light.toUpperCase(), name).not.toBe("#E3A33B");
   });
 
-  it("CMP-18@PoC AC6: every tone puts its symbol before the word; no badge is the word alone", () => {
+  it("CMP-18@poc AC6: every tone puts its symbol before the word; no badge is the word alone", () => {
     const symbols = new Set<string>();
     for (const tone of TONES) {
       const { container, unmount } = render(<Badge tone={tone} label="Слово" />);
@@ -88,7 +88,7 @@ describe("CMP-18@PoC Badge", () => {
     expect(symbols.size).toBe(TONES.length);
   });
 
-  it("CMP-18@PoC AC7: «Активне» is the tone `positive` («✓»), «Помилка» the tone `negative` («✕») — not `info` or `attention`", () => {
+  it("CMP-18@poc AC7: «Активне» is the tone `positive` («✓»), «Помилка» the tone `negative` («✕») — not `info` or `attention`", () => {
     const { container } = render(
       <>
         <Badge tone="positive" label="Активне" />

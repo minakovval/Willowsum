@@ -23,8 +23,8 @@ const READ = [
   ["2026-03-15", "300.00", "Зарплата"],
 ];
 
-describe("IMP-10@PoC FR 11: a table not in column A moves the recipe's columns only when its headers stand further right", () => {
-  it("IMP-10@PoC FR 11: an empty first header cell with the headers where the recipe expects them moves nothing", () => {
+describe("IMP-10@poc FR 11: a table not in column A moves the recipe's columns only when its headers stand further right", () => {
+  it("IMP-10@poc FR 11: an empty first header cell with the headers where the recipe expects them moves nothing", () => {
     const rules: ParseRules = {
       columns: [
         { column: 1, role: "ignore", header: "" },
@@ -39,7 +39,7 @@ describe("IMP-10@PoC FR 11: a table not in column A moves the recipe's columns o
     ).toEqual(READ);
   });
 
-  it("IMP-10@PoC FR 11: the same table two columns to the right is read like the one in column A", () => {
+  it("IMP-10@poc FR 11: the same table two columns to the right is read like the one in column A", () => {
     const rules: ParseRules = {
       columns: [
         { column: 1, role: "date", header: "Дата" },

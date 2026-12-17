@@ -31,8 +31,8 @@ function stream(mib: number) {
   };
 }
 
-describe("IMP-19@PoC technical ceilings", () => {
-  it("IMP-19@PoC FR 2: a file is up to 100 MB and 100 000 rows, a batch up to 600 MB and 50 files, a parse up to 10 min — one set for every plan", () => {
+describe("IMP-19@poc technical ceilings", () => {
+  it("IMP-19@poc FR 2: a file is up to 100 MB and 100 000 rows, a batch up to 600 MB and 50 files, a parse up to 10 min — one set for every plan", () => {
     expect(FILE_LIMITS.fileBytes).toBe(100 * MiB);
     expect(PARSE_CEILINGS.rows).toBe(100_000);
     expect(PARSE_CEILINGS.cells).toBe(10_000_000);
@@ -43,7 +43,7 @@ describe("IMP-19@PoC technical ceilings", () => {
     expect(rejection("PARSE_TIMEOUT").ceiling).toEqual({ name: "parseSeconds", limit: 60 });
   });
 
-  it("IMP-19@PoC FR 3: every ceiling's message names it and advises splitting by period; no plan, no 402", () => {
+  it("IMP-19@poc FR 3: every ceiling's message names it and advises splitting by period; no plan, no 402", () => {
     for (const code of REJECTION_CODES) {
       const r = rejection(code, 110 * MiB);
       expect(r.status).not.toBe(402);
@@ -55,7 +55,7 @@ describe("IMP-19@PoC technical ceilings", () => {
     }
   });
 
-  it("IMP-19@PoC FR 3: a file over 100 MB is refused with its size (110 MB), counted on the stream and never kept", async () => {
+  it("IMP-19@poc FR 3: a file over 100 MB is refused with its size (110 MB), counted on the stream and never kept", async () => {
     const { body, state } = stream(110);
     const err = (await uploadBudget()
       .read(body)
@@ -74,7 +74,7 @@ describe("IMP-19@PoC technical ceilings", () => {
     expect(state.destroyed).toBe(true);
   });
 
-  it("IMP-19@PoC FR 3: counting the size past 100 MB stops at the request's 600 MB (that ceiling wins)", async () => {
+  it("IMP-19@poc FR 3: counting the size past 100 MB stops at the request's 600 MB (that ceiling wins)", async () => {
     const { body, state } = stream(700);
     const err = (await uploadBudget()
       .read(body)

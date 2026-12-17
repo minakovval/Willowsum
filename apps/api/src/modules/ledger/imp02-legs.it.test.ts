@@ -5,7 +5,7 @@ import { setupRealModules, type RealModulesDatabase } from "../../../test/real-m
 import { createLedger, type Ledger, type PostInput } from "./index.ts";
 
 /**
- * IMP-02@PoC FR 5, FR 6, AC10, AC11 on a real PostgreSQL, through the ledger module's own role: an event with a main leg
+ * IMP-02@poc FR 5, FR 6, AC10, AC11 on a real PostgreSQL, through the ledger module's own role: an event with a main leg
  * and a separate fee leg, kept as legs of the entry and offset by its reversal; an amount of 18 decimals stored and read
  * back exactly. Spaces and ids are random; amounts are synthetic.
  */
@@ -32,8 +32,8 @@ const input = (event: PostInput["event"], key: string = randomUUID()): PostInput
   event,
 });
 
-describe("IMP-02@PoC FR 5: an operation (event) has legs and a separate fee leg", () => {
-  it("IMP-02@PoC AC11: a card payment of 40,00 EUR with a bank fee of 1,50 EUR — the entry has the main leg and a separate fee leg; the balance loses both", async () => {
+describe("IMP-02@poc FR 5: an operation (event) has legs and a separate fee leg", () => {
+  it("IMP-02@poc AC11: a card payment of 40,00 EUR with a bank fee of 1,50 EUR — the entry has the main leg and a separate fee leg; the balance loses both", async () => {
     const householdId = randomUUID();
     const wallet = await open(householdId, "EUR");
     const entry = await ledger.post(
@@ -69,7 +69,7 @@ describe("IMP-02@PoC FR 5: an operation (event) has legs and a separate fee leg"
     expect((await ledger.balanceAt(householdId, wallet.id, "2026-06-30")).isZero()).toBe(true);
   });
 
-  it("IMP-02@PoC FR 5: an operation without a fee has its legs only; an entry of another event has no legs", async () => {
+  it("IMP-02@poc FR 5: an operation without a fee has its legs only; an entry of another event has no legs", async () => {
     const householdId = randomUUID();
     const a = await open(householdId, "EUR");
     const b = await open(householdId, "EUR");
@@ -106,8 +106,8 @@ describe("IMP-02@PoC FR 5: an operation (event) has legs and a separate fee leg"
   });
 });
 
-describe("IMP-02@PoC FR 6: amounts are exact decimals with 18 places", () => {
-  it("IMP-02@PoC AC10: an operation of 0,000000000000000001 ETH is stored with all 18 decimals and read back exactly", async () => {
+describe("IMP-02@poc FR 6: amounts are exact decimals with 18 places", () => {
+  it("IMP-02@poc AC10: an operation of 0,000000000000000001 ETH is stored with all 18 decimals and read back exactly", async () => {
     const householdId = randomUUID();
     const wallet = await open(householdId, "ETH");
     const tiny = Money.of("0.000000000000000001", "ETH");

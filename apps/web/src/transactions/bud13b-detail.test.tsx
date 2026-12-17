@@ -15,7 +15,7 @@ import { hrefFor } from "../routing/useHashPath.ts";
 import { filteredTransactionsPath } from "./filters.ts";
 
 /**
- * BUD-13@PoC b), FIN-03@PoC e) (wave 2, row 117, part b2): in S-047 «Деталь транзакції» — «Теги», «Нотатка», «Розділити»
+ * BUD-13@poc b), FIN-03@poc e) (wave 2, row 117, part b2): in S-047 «Деталь транзакції» — «Теги», «Нотатка», «Розділити»
  * opening S-049 and its result, «Об’єднати назад», «Схожі транзакції» (canvas PocMoneyTxDetail). Synthetic data only.
  */
 const ACC = "00000000-0000-4000-8000-000000000001";
@@ -196,8 +196,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції»", () => {
-  it("BUD-13@PoC FR 1: the details have «Нотатка», «Теги», «Розділити» and «Схожі транзакції»; empty — «Додайте нотатку», «Додайте тег»", async () => {
+describe("BUD-13@poc b): attributes in S-047 «Деталь транзакції»", () => {
+  it("BUD-13@poc FR 1: the details have «Нотатка», «Теги», «Розділити» and «Схожі транзакції»; empty — «Додайте нотатку», «Додайте тег»", async () => {
     const state = { row: tx() };
     open(handlers(() => state.row));
     await loaded();
@@ -209,7 +209,7 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
     expect(await menuItem("Схожі транзакції")).toBeTruthy();
   });
 
-  it("BUD-13@PoC AC1: the note «фарба і валики» and the space's tags «ремонт-кухні», «повернути» are saved and shown in the details", async () => {
+  it("BUD-13@poc AC1: the note «фарба і валики» and the space's tags «ремонт-кухні», «повернути» are saved and shown in the details", async () => {
     const state = { row: tx() };
     const api = open(handlers(() => state.row, { [ATTRS]: attributesServer(state) }));
     await loaded();
@@ -217,7 +217,7 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
     await act(async () => button("Додайте нотатку").click());
     const area = within(card()).getByRole("textbox", { name: "Нотатка" });
     expect(document.activeElement).toBe(area);
-    // BUD-13@PoC FR 1: «Нотатка» up to 2 000 characters.
+    // BUD-13@poc FR 1: «Нотатка» up to 2 000 characters.
     expect(area.getAttribute("maxlength")).toBe("2000");
     fireEvent.change(area, { target: { value: "фарба і валики" } });
     await act(async () => button("Зберегти").click());
@@ -228,12 +228,12 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
     await waitFor(() =>
       expect(within(row("Теги")!).getByRole("listitem").textContent).toContain("ремонт-кухні"),
     );
-    // The space's tags are offered while typing (BUD-13@PoC FR 2: shared by the space).
+    // The space's tags are offered while typing (BUD-13@poc FR 2: shared by the space).
     await act(async () => button("Додати тег").click());
     const options = [...card().querySelectorAll("datalist option")].map((o) => o.getAttribute("value"));
     expect(options).toEqual(["повернути"]);
     const input = within(card()).getByRole("combobox", { name: "Новий тег" });
-    // BUD-13@PoC FR 2: a tag is up to 60 characters.
+    // BUD-13@poc FR 2: a tag is up to 60 characters.
     expect(input.getAttribute("maxlength")).toBe("60");
     fireEvent.change(input, { target: { value: "повернути" } });
     await act(async () => fireEvent.keyDown(input, { key: "Enter" }));
@@ -254,7 +254,7 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
     expect(calls(api, `GET /v1/transactions/${TX}`)).toHaveLength(1);
   });
 
-  it("BUD-13@PoC FR 2: a tag already on the transaction in another case is not sent again; «Прибрати тег» removes one", async () => {
+  it("BUD-13@poc FR 2: a tag already on the transaction in another case is not sent again; «Прибрати тег» removes one", async () => {
     const state = { row: tx({ tags: [tag(1, "Ремонт"), tag(2, "родина")] }) };
     const api = open(handlers(() => state.row, { [ATTRS]: attributesServer(state) }));
     await loaded();
@@ -272,7 +272,7 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
     expect(calls(api, ATTRS).map((c) => c.body)).toEqual([{ tags: ["родина"] }]);
   });
 
-  it("BUD-13@PoC FR 2: at 20 tags «+ Тег» is gone and «Досягнуто 20 тегів» is shown", async () => {
+  it("BUD-13@poc FR 2: at 20 tags «+ Тег» is gone and «Досягнуто 20 тегів» is shown", async () => {
     const twenty = Array.from({ length: 20 }, (_, i) => tag(i + 1, `тег ${String(i + 1)}`));
     const state = { row: tx({ tags: twenty }) };
     open(handlers(() => state.row));
@@ -323,7 +323,7 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
     expect(calls(api, ATTRS)).toHaveLength(0);
   });
 
-  it("FIN-03@PoC FR 11: a merged duplicate's attributes cannot be changed — no «Додайте …», no «Розділити»", async () => {
+  it("FIN-03@poc FR 11: a merged duplicate's attributes cannot be changed — no «Додайте …», no «Розділити»", async () => {
     const state = {
       row: tx({ mergedInto: "00000000-0000-4000-8000-0000000000bb", note: "стара", tags: [tag(1, "дім")] }),
     };
@@ -353,8 +353,8 @@ describe("BUD-13@PoC b): attributes in S-047 «Деталь транзакції
   });
 });
 
-describe("BUD-13@PoC b): «Розділити» from S-047 and the split in the details", () => {
-  it("BUD-13@PoC AC2: «Розділити» opens S-049; 6 months from March are saved — «розділено на 6 міс.», the full schedule in the details, focus back on «Розділити»", async () => {
+describe("BUD-13@poc b): «Розділити» from S-047 and the split in the details", () => {
+  it("BUD-13@poc AC2: «Розділити» opens S-049; 6 months from March are saved — «розділено на 6 міс.», the full schedule in the details, focus back on «Розділити»", async () => {
     const months = ["03", "04", "05", "06", "07", "08"];
     const state = {
       row: tx({ amount: { amount: "-1200.00", currency: "EUR" }, counterparty: "Страховка авто" }),
@@ -416,7 +416,7 @@ describe("BUD-13@PoC b): «Розділити» from S-047 and the split in the 
     expect(document.activeElement).toBe(button("Ще дії"));
   });
 
-  it("BUD-13@PoC FR 6: the full schedule of 36 months is in the details after saving, every share with its month", async () => {
+  it("BUD-13@poc FR 6: the full schedule of 36 months is in the details after saving, every share with its month", async () => {
     const parts = Array.from({ length: 36 }, (_, k) => ({
       categoryId: CAR,
       month: `${String(2026 + Math.floor((k + 2) / 12))}-${String(((k + 2) % 12) + 1).padStart(2, "0")}`,
@@ -438,7 +438,7 @@ describe("BUD-13@PoC b): «Розділити» from S-047 and the split in the 
     expect(items[35]).toBe("Лютий 2029−33,45 €");
   });
 
-  it("BUD-13@PoC FR 8: a split by categories shows every part in the details; «Об’єднати назад» sends DELETE …/split and the transaction is whole again", async () => {
+  it("BUD-13@poc FR 8: a split by categories shows every part in the details; «Об’єднати назад» sends DELETE …/split and the transaction is whole again", async () => {
     const state = {
       row: tx({
         amount: { amount: "-132.40", currency: "EUR" },
@@ -475,7 +475,7 @@ describe("BUD-13@PoC b): «Розділити» from S-047 and the split in the 
     expect(within(card()).queryByRole("button", { name: "Об’єднати назад" })).toBeNull();
   });
 
-  it("BUD-13@PoC EC4: a split whose original amount changed on re-import is marked «потребує перегляду»", async () => {
+  it("BUD-13@poc EC4: a split whose original amount changed on re-import is marked «потребує перегляду»", async () => {
     const state = {
       row: tx({
         review: "queued",
@@ -494,7 +494,7 @@ describe("BUD-13@PoC b): «Розділити» from S-047 and the split in the 
     expect(within(row("Розділення")!).getByText("потребує перегляду")).toBeTruthy();
   });
 
-  it("BUD-13@PoC EC6: a side of a transfer between own accounts has no «Розділити»", async () => {
+  it("BUD-13@poc EC6: a side of a transfer between own accounts has no «Розділити»", async () => {
     const state = {
       row: tx({
         transfer: {
@@ -530,7 +530,7 @@ describe("BUD-13@PoC b): «Розділити» from S-047 and the split in the 
     expect(row("Розділення")).toBeTruthy();
   });
 
-  it("BUD-13@PoC FR 10: «Схожі транзакції» opens «Транзакції» with the filter «Мерчант: <назва>»", async () => {
+  it("BUD-13@poc FR 10: «Схожі транзакції» opens «Транзакції» with the filter «Мерчант: <назва>»", async () => {
     const state = { row: tx() };
     open(handlers(() => state.row));
     await loaded();
@@ -539,8 +539,8 @@ describe("BUD-13@PoC b): «Розділити» from S-047 and the split in the 
   });
 });
 
-describe("BUD-13@PoC b): S-047 attribute accessibility", () => {
-  it("NFR-08@PoC: the tag chip (ink on surface-300) and «+ Тег» (link on surface-100) meet 4.5 : 1", () => {
+describe("BUD-13@poc b): S-047 attribute accessibility", () => {
+  it("NFR-08@poc: the tag chip (ink on surface-300) and «+ Тег» (link on surface-100) meet 4.5 : 1", () => {
     expect(contrastRatio(colors.ink.light, colors["surface-300"].light)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(colors.link.light, colors["surface-100"].light)).toBeGreaterThanOrEqual(4.5);
   });

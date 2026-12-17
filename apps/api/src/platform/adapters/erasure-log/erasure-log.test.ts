@@ -11,7 +11,7 @@ import {
 } from "./index.ts";
 
 /**
- * NFR-16@PoC FR 9 (ADR-0013): the log of erasure requests lives outside the main database, append-only, so that a
+ * NFR-16@poc FR 9 (ADR-0013): the log of erasure requests lives outside the main database, append-only, so that a
  * restore from a copy can re-apply every erasure made after the copy. The local implementation is a hash-chained
  * JSON-lines file; the live one (object storage in another EU region) is not built and fails closed.
  */
@@ -41,14 +41,14 @@ const completed: ErasureLogRecord = {
   at: "2026-11-14T10:00:00.000Z",
 };
 
-describe("NFR-16@PoC FR 9: the erasure-request log outside the main database", () => {
-  it("NFR-12@PoC FR 3: ships both implementations; the port is named for the kind of service", () => {
+describe("NFR-16@poc FR 9: the erasure-request log outside the main database", () => {
+  it("NFR-12@poc FR 3: ships both implementations; the port is named for the kind of service", () => {
     expect(ERASURE_LOG_PORT.name).toBe("erasure-log");
     expect(typeof ERASURE_LOG_IMPLEMENTATIONS.test).toBe("function");
     expect(typeof ERASURE_LOG_IMPLEMENTATIONS.live).toBe("function");
   });
 
-  it("NFR-12@PoC FR 3: records are appended and read back in order; a new instance reads the same file", async () => {
+  it("NFR-12@poc FR 3: records are appended and read back in order; a new instance reads the same file", async () => {
     const dir = tempDir();
     const log = localErasureLog({ dir });
     await log.append(requested);
@@ -59,11 +59,11 @@ describe("NFR-16@PoC FR 9: the erasure-request log outside the main database", (
     expect(statSync(path.join(dir, "erasure-log.jsonl")).mode & 0o077).toBe(0);
   });
 
-  it("NFR-12@PoC FR 3: an empty or missing log has no records", async () => {
+  it("NFR-12@poc FR 3: an empty or missing log has no records", async () => {
     expect(await localErasureLog({ dir: tempDir() }).records()).toEqual([]);
   });
 
-  it("NFR-12@PoC FR 3: a changed, removed or reordered line breaks the chain and the log refuses to be read", async () => {
+  it("NFR-12@poc FR 3: a changed, removed or reordered line breaks the chain and the log refuses to be read", async () => {
     const dir = tempDir();
     const log = localErasureLog({ dir });
     await log.append(requested);
@@ -77,7 +77,7 @@ describe("NFR-16@PoC FR 9: the erasure-request log outside the main database", (
     await expect(log.append(requested)).rejects.toThrow(/chain/);
   });
 
-  it("NFR-12@PoC FR 3: records hold only ids and times; anything else is refused before it is written", async () => {
+  it("NFR-12@poc FR 3: records hold only ids and times; anything else is refused before it is written", async () => {
     const log = localErasureLog({ dir: tempDir() });
     await expect(
       log.append({ ...requested, accountId: "olena@example.test" } as ErasureLogRecord),
@@ -88,7 +88,7 @@ describe("NFR-16@PoC FR 9: the erasure-request log outside the main database", (
     expect(await log.records()).toEqual([]);
   });
 
-  it("NFR-12@PoC FR 3: live is not built and fails closed; a deployed process never gets the local file", async () => {
+  it("NFR-12@poc FR 3: live is not built and fails closed; a deployed process never gets the local file", async () => {
     const live = erasureLog("live", { deployed: true }, () => ({ dir: tempDir() }));
     await expect(live.records()).rejects.toMatchObject({ kind: "unavailable" });
     await expect(live.append(requested)).rejects.toMatchObject({ kind: "unavailable" });

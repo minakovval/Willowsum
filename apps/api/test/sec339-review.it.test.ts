@@ -36,7 +36,7 @@ import type { ModuleDatabase, ModuleQueryRunner } from "../src/platform/db/modul
 import { leakText } from "./leak-text.ts";
 
 /**
- * BUD-12@PoC a) (wave 2 row 24), through the real API on a real PostgreSQL: «До розбору» — the queue (the list with
+ * BUD-12@poc a) (wave 2 row 24), through the real API on a real PostgreSQL: «До розбору» — the queue (the list with
  * `review.eq:queued`, oldest first), its counter, «Підтвердити» and «Відмінити» of a card with the version check, and
  * «Підтвердити категорії» of the selection panel and of a merchant's group (bulk action). Every name and amount is
  * synthetic; the session is the test's principal header; the clock is fixed.
@@ -249,7 +249,7 @@ beforeEach(() => {
 });
 
 /**
- * Security review of PR #339 (BUD-12@PoC a): the guards of «До розбору» that the PR's own tests do not pin — roles,
+ * Security review of PR #339 (BUD-12@poc a): the guards of «До розбору» that the PR's own tests do not pin — roles,
  * the flag on the bulk action's start, another space through the bulk action, the SQL's own space filter without the
  * row policy, a merged duplicate, and two requests at once through the bulk action.
  */

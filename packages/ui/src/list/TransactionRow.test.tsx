@@ -28,8 +28,8 @@ function wrap(ui: ReactNode, hidden = false) {
 const food: TransactionCategory = { name: "Продукти", icon: "budget", tone: 2 };
 const spend = { value: "-42.90", currency: "EUR" };
 
-describe("CMP-28@PoC TransactionRow", () => {
-  it("CMP-28@PoC AC1: a row that needs review has the 6 px ink stripe, the «! Перевірити» badge and two actions", () => {
+describe("CMP-28@poc TransactionRow", () => {
+  it("CMP-28@poc AC1: a row that needs review has the 6 px ink stripe, the «! Перевірити» badge and two actions", () => {
     const { container } = render(
       wrap(
         <TransactionRow
@@ -54,7 +54,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     expect(container.querySelector(".ws-tx-category")).toBeNull();
   });
 
-  it("CMP-28@PoC AC2: a transaction without a category shows the dashed «Без категорії» chip with no icon", () => {
+  it("CMP-28@poc AC2: a transaction without a category shows the dashed «Без категорії» chip with no icon", () => {
     const { container } = render(
       wrap(
         <TransactionRow merchant="ФОП Іваненко" date="2026-10-28" amount={spend} onOpen={() => undefined} />,
@@ -65,7 +65,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     expect(chip.querySelector("svg")).toBeNull();
   });
 
-  it("BUD-01@PoC AC13 (the list): «Продукти» is its icon on a coloured circle, «Без категорії» a dashed chip with no icon", () => {
+  it("BUD-01@poc AC13 (the list): «Продукти» is its icon on a coloured circle, «Без категорії» a dashed chip with no icon", () => {
     const { container } = render(
       wrap(
         <>
@@ -90,7 +90,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     expect(none.querySelector(".ws-tx-category-dot")).toBeNull();
   });
 
-  it("CMP-28@PoC AC3: spending 42,90 EUR is «−42,90 €» and income 2 400,00 EUR is «2 400,00 €» with no sign, both in ink", () => {
+  it("CMP-28@poc AC3: spending 42,90 EUR is «−42,90 €» and income 2 400,00 EUR is «2 400,00 €» with no sign, both in ink", () => {
     const { container, rerender } = render(
       wrap(
         <TransactionRow
@@ -117,7 +117,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     expect(norm(container.querySelector(".ws-amount")!.textContent)).toBe("2 400,00 €");
   });
 
-  it("CMP-28@PoC AC4: «Підтвердити» is busy until the server answers; the row then leaves the queue and the reader hears the count", async () => {
+  it("CMP-28@poc AC4: «Підтвердити» is busy until the server answers; the row then leaves the queue and the reader hears the count", async () => {
     let finish: () => void = () => undefined;
     function Queue() {
       const [ids, setIds] = useState(["a", "b"]);
@@ -165,7 +165,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     );
   });
 
-  it("CMP-28@PoC AC4: a failed confirmation leaves the row and ends the busy state", async () => {
+  it("CMP-28@poc AC4: a failed confirmation leaves the row and ends the busy state", async () => {
     const onConfirm = vi.fn(() => Promise.reject(new Error("offline")));
     const { unmount } = render(
       wrap(
@@ -187,7 +187,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     unmount();
   });
 
-  it("CMP-28@PoC AC5: a known merchant with tags and «Очікує» shows the initials, the tag icon and the badge", () => {
+  it("CMP-28@poc AC5: a known merchant with tags and «Очікує» shows the initials, the tag icon and the badge", () => {
     const { container } = render(
       wrap(
         <TransactionRow
@@ -209,7 +209,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     expect(screen.getByRole("tooltip").textContent).toBe("Теги: дім, техніка");
   });
 
-  it("CMP-28@PoC AC6: in the table the columns run Отримувач / платник, Категорія, Актив, Рахунок, Дата і час, Тип, Сума; the time stands under the date", () => {
+  it("CMP-28@poc AC6: in the table the columns run Отримувач / платник, Категорія, Актив, Рахунок, Дата і час, Тип, Сума; the time stands under the date", () => {
     const { container } = render(
       wrap(
         <>
@@ -254,7 +254,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     expect([...when.children].map((c) => c.textContent)).toEqual([expect.stringContaining("2026"), "08:02"]);
   });
 
-  it("CMP-28@PoC FR «Будова»: the initials come from the first letters of the first two words; marks are only the listed ones", () => {
+  it("CMP-28@poc FR «Будова»: the initials come from the first letters of the first two words; marks are only the listed ones", () => {
     expect(merchantInitials("Сільпо")).toBe("С");
     expect(merchantInitials("ФОП Іваненко")).toBe("ФІ");
     expect(merchantInitials("  uklon trip *1 ")).toBe("UT");
@@ -281,7 +281,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     expect(container.querySelectorAll(".ws-row-headline .ws-tx-mark")).toHaveLength(2);
   });
 
-  it("CMP-28@PoC FR «Стани»: a possible duplicate offers «Об’єднати»; a transfer carries «переказ»; every state has hover and focus", () => {
+  it("CMP-28@poc FR «Стани»: a possible duplicate offers «Об’єднати»; a transfer carries «переказ»; every state has hover and focus", () => {
     const onMerge = vi.fn();
     render(
       wrap(
@@ -300,7 +300,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     expect(onMerge).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-28@PoC FR «Стани»: loading is the skeleton of a row; the row is not interactive", () => {
+  it("CMP-28@poc FR «Стани»: loading is the skeleton of a row; the row is not interactive", () => {
     const { container } = render(
       wrap(<TransactionRow merchant="" date="2026-11-02" amount={spend} loading />),
     );
@@ -308,7 +308,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("CMP-28@PoC FR «Клавіатура і екранний читач»: the name is one sentence; the row opens on Enter; the actions are reached inside it", () => {
+  it("CMP-28@poc FR «Клавіатура і екранний читач»: the name is one sentence; the row opens on Enter; the actions are reached inside it", () => {
     const onOpen = vi.fn();
     render(
       wrap(
@@ -339,7 +339,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     ]);
   });
 
-  it("CMP-28@PoC FR «Клавіатура і екранний читач»: the pencil shows «Змінити категорію» as its tooltip", () => {
+  it("CMP-28@poc FR «Клавіатура і екранний читач»: the pencil shows «Змінити категорію» as its tooltip", () => {
     render(
       wrap(
         <TransactionRow
@@ -357,7 +357,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     expect(within(document.body).getByRole("tooltip").textContent).toBe("Змінити категорію");
   });
 
-  it("CMP-28@PoC FR «Вміст»: income has no sign, spending a real minus, large sums are abbreviated by the shared fit; no float maths", () => {
+  it("CMP-28@poc FR «Вміст»: income has no sign, spending a real minus, large sums are abbreviated by the shared fit; no float maths", () => {
     const { container } = render(
       wrap(
         <TransactionRow
@@ -373,7 +373,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     expect(container.querySelector(".ws-row-money-main")).not.toBeNull();
   });
 
-  it("CMP-28@PoC: while amounts are hidden the amount is «•••» and not in the name (DS-18)", () => {
+  it("CMP-28@poc: while amounts are hidden the amount is «•••» and not in the name (DS-18)", () => {
     const { container } = render(
       wrap(
         <TransactionRow
@@ -392,7 +392,7 @@ describe("CMP-28@PoC TransactionRow", () => {
     ).toBeTruthy();
   });
 
-  it("CMP-28@PoC: a link row opens the record by `href`", () => {
+  it("CMP-28@poc: a link row opens the record by `href`", () => {
     render(
       wrap(
         <TransactionRow
@@ -408,7 +408,7 @@ describe("CMP-28@PoC TransactionRow", () => {
   });
 });
 
-describe("DAT-01@PoC FR 3: the sortable header of the transactions table", () => {
+describe("DAT-01@poc FR 3: the sortable header of the transactions table", () => {
   function Sortable({ withAsset = false }: { withAsset?: boolean }) {
     const [sort, setSort] = useState<{ column: "merchant" | "when" | "amount"; direction: "asc" | "desc" }>({
       column: "when",
@@ -431,7 +431,7 @@ describe("DAT-01@PoC FR 3: the sortable header of the transactions table", () =>
   }
   const sortButton = (name: RegExp) => screen.getByRole("button", { name });
 
-  it("DAT-01@PoC FR 3: a press sorts ascending, the next one descending; the active column has its arrow and says the direction, the others the grey double arrow", () => {
+  it("DAT-01@poc FR 3: a press sorts ascending, the next one descending; the active column has its arrow and says the direction, the others the grey double arrow", () => {
     render(wrap(<Sortable />));
     const when = sortButton(/^Дата і час/);
     expect(when.dataset.sort).toBe("desc");
@@ -450,7 +450,7 @@ describe("DAT-01@PoC FR 3: the sortable header of the transactions table", () =>
     expect(screen.getByText("Категорія").getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("FIN-03@PoC FR 13: `type` puts a tag next to the amount («витрата», «дохід», «переказ»), in the table and in the list form, and in the row's name; without `type` there is none", () => {
+  it("FIN-03@poc FR 13: `type` puts a tag next to the amount («витрата», «дохід», «переказ»), in the table and in the list form, and in the row's name; without `type` there is none", () => {
     const { container, rerender } = render(
       wrap(
         <TransactionRow layout="table" merchant="Сільпо" date="2026-11-02" amount={spend} type="expense" />,
@@ -483,7 +483,7 @@ describe("DAT-01@PoC FR 3: the sortable header of the transactions table", () =>
     expect(tag()).toBeNull();
   });
 
-  it("FIN-03@PoC FR 13: without «Актив» the header runs Отримувач / платник, Категорія, Рахунок, Дата і час, Тип, Сума and the row has no «Актив» cell", () => {
+  it("FIN-03@poc FR 13: without «Актив» the header runs Отримувач / платник, Категорія, Рахунок, Дата і час, Тип, Сума and the row has no «Актив» cell", () => {
     const { container } = render(
       wrap(
         <>
@@ -520,7 +520,7 @@ describe("DAT-01@PoC FR 3: the sortable header of the transactions table", () =>
   });
 });
 
-describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
+describe("DAT-01@poc FR 1: a transaction in the shared CMP-26 Table", () => {
   function TxTable({
     withAsset,
     row,
@@ -562,7 +562,7 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
     href: "#/money/transactions/t1",
   };
 
-  it("FIN-03@PoC FR 28 (owner 2026-12-10, note 29): with the details panel open the table is compact — «Рахунок» and «Дата і час» leave their columns and go under the name", () => {
+  it("FIN-03@poc FR 28 (owner 2026-12-10, note 29): with the details panel open the table is compact — «Рахунок» and «Дата і час» leave their columns and go under the name", () => {
     render(wrap(<TxTable withAsset={false} compact row={{ ...row, withAsset: false, compact: true }} />));
     const table = screen.getByRole("table", { name: "Транзакції" });
     expect(
@@ -575,7 +575,7 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
     expect(norm(sub.textContent)).toContain("2 лист.");
   });
 
-  it("FIN-03@PoC FR 28 (note 29): the compact column set is fixed — the selection column is narrow, «Отримувач / платник» takes the rest (no share), the others have their own shares", () => {
+  it("FIN-03@poc FR 28 (note 29): the compact column set is fixed — the selection column is narrow, «Отримувач / платник» takes the rest (no share), the others have their own shares", () => {
     render(
       wrap(<TxTable withAsset={false} compact selection row={{ ...row, withAsset: false, compact: true }} />),
     );
@@ -587,7 +587,7 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
     expect(cols.length).toBe(5);
   });
 
-  it("DAT-01@PoC FR 1: CMP-28's columns in its order (the date never first), «Актив» only with `withAsset`, widths from the schema, sort headings with their tooltips", () => {
+  it("DAT-01@poc FR 1: CMP-28's columns in its order (the date never first), «Актив» only with `withAsset`, widths from the schema, sort headings with their tooltips", () => {
     render(wrap(<TxTable withAsset={false} row={{ ...row, withAsset: false }} />));
     const table = screen.getByRole("table", { name: "Транзакції" });
     expect(
@@ -619,7 +619,7 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
     expect(screen.getByRole("cell", { name: "Škoda Octavia" })).toBeTruthy();
   });
 
-  it("DAT-01@PoC FR 1: the cells are CMP-28's parts — the link named by the whole row, the dashed «Без категорії», the time under the date, the amount on the right with its type tag", () => {
+  it("DAT-01@poc FR 1: the cells are CMP-28's parts — the link named by the whole row, the dashed «Без категорії», the time under the date, the amount on the right with its type tag", () => {
     const { container } = render(wrap(<TxTable withAsset={false} row={{ ...row, withAsset: false }} />));
     const link = screen.getByRole("link", { name: /^Сільпо,/ });
     expect(link.getAttribute("href")).toBe("#/money/transactions/t1");
@@ -645,14 +645,14 @@ describe("DAT-01@PoC FR 1: a transaction in the shared CMP-26 Table", () => {
     ]);
     expect(cells[1]!.querySelector(".ws-tx-category-none")?.textContent).toBe("Без категорії");
     expect(cells[3]!.querySelector(".ws-tx-when")?.children.length).toBe(2);
-    // FIN-03@PoC FR 13: the type is its own column before «Сума»; the amount cell has only the card-form copy.
+    // FIN-03@poc FR 13: the type is its own column before «Сума»; the amount cell has only the card-form copy.
     expect(cells[4]!.textContent).toBe("витрата");
     expect(cells[5]!.classList.contains("ws-dtable-end")).toBe(true);
     expect(norm(cells[5]!.querySelector(".ws-row-money-main")?.textContent ?? null)).toContain("−42,90 €");
     expect(cells[5]!.querySelector(".ws-tx-type-card")?.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("DAT-01@PoC FR 1: a row that needs review shows «! Перевірити» in the category cell", () => {
+  it("DAT-01@poc FR 1: a row that needs review shows «! Перевірити» in the category cell", () => {
     render(wrap(<TxTable withAsset={false} row={{ ...row, withAsset: false, review: true }} />));
     expect(screen.getByRole("cell", { name: /Перевірити/ })).toBeTruthy();
   });

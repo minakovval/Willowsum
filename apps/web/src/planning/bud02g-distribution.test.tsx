@@ -6,7 +6,7 @@ import { fakeApi, plain, problem, resetAuthState, type Reply } from "../auth/tes
 import { BudgetWizardPage } from "./budget/WizardPage.tsx";
 
 /**
- * BUD-02@PoC FR 3, FR 15, AC6, AC7 (wave 2, row 31, UI): S-287 «Розподіл» and the bottom strip of the limits step. The
+ * BUD-02@poc FR 3, FR 15, AC6, AC7 (wave 2, row 31, UI): S-287 «Розподіл» and the bottom strip of the limits step. The
  * page alone on the server's calculation `POST /v1/budget/allocation`; every figure below is the server's (synthetic):
  * the screen adds, subtracts and compares nothing. Boards: PocPlanBudgetWiz3, Wiz4, Wiz4Deficit.
  */
@@ -220,8 +220,8 @@ const typeAmount = (name: string, value: string) => {
 const lastBody = (api: ReturnType<typeof mount>) =>
   [...api.calls].reverse().find((c) => c.path === "/v1/budget/allocation")?.body as Body;
 
-describe("BUD-02@PoC AC6 the bottom strip of the limits step", () => {
-  it("BUD-02@PoC AC6: the strip shows «Не розподілено N» and the sum of the server's figures", async () => {
+describe("BUD-02@poc AC6 the bottom strip of the limits step", () => {
+  it("BUD-02@poc AC6: the strip shows «Не розподілено N» and the sum of the server's figures", async () => {
     await toLimits(
       mount(() => ({
         status: 200,
@@ -234,7 +234,7 @@ describe("BUD-02@PoC AC6 the bottom strip of the limits step", () => {
     );
   });
 
-  it("BUD-02@PoC AC6: the strip follows an edited limit — the amounts go to the server again", async () => {
+  it("BUD-02@poc AC6: the strip follows an edited limit — the amounts go to the server again", async () => {
     const api = await toLimits();
     await waitFor(() => expect(lastBody(api)).toBeTruthy());
     typeAmount("Ліміт: Продукти", "500");
@@ -243,7 +243,7 @@ describe("BUD-02@PoC AC6 the bottom strip of the limits step", () => {
     );
   });
 
-  it("BUD-02@PoC AC6: a failed or pending calculation does not leave the last figure on the strip, and the live region stays mounted", async () => {
+  it("BUD-02@poc AC6: a failed or pending calculation does not leave the last figure on the strip, and the live region stays mounted", async () => {
     let mode: "ok" | "fail" | "hang" = "ok";
     const api = await toLimits(
       mount(() =>
@@ -270,15 +270,15 @@ describe("BUD-02@PoC AC6 the bottom strip of the limits step", () => {
     expect(plain(region.textContent)).toBe("");
   });
 
-  it("BUD-02@PoC AC6: when the server cannot tell (balance null) there is no strip, never income − limits", async () => {
+  it("BUD-02@poc AC6: when the server cannot tell (balance null) there is no strip, never income − limits", async () => {
     const api = await toLimits(mount(() => ({ status: 200, body: answer(null) })));
     await waitFor(() => expect(api.calls.some((c) => c.path === "/v1/budget/allocation")).toBe(true));
     await waitFor(() => expect(plain(document.body.textContent)).not.toContain("Не розподілено"));
   });
 });
 
-describe("BUD-02@PoC FR 15 surplus", () => {
-  it("BUD-02@PoC FR 15: a surplus offers goals, debts above the minimum, savings without a goal and «Лишити нерозподіленим»", async () => {
+describe("BUD-02@poc FR 15 surplus", () => {
+  it("BUD-02@poc FR 15: a surplus offers goals, debts above the minimum, savings without a goal and «Лишити нерозподіленим»", async () => {
     const api = await toLimits(mount(() => ({ status: 200, body: answer(balance("surplus", "2710.00")) })));
     await toStep("Розподіл профіциту");
     const text = plain(document.body.textContent);
@@ -296,7 +296,7 @@ describe("BUD-02@PoC FR 15 surplus", () => {
     });
   });
 
-  it("BUD-02@PoC FR 15: a chosen goal amount goes to the server as a typed `goal` row with a decimal string and the server's allocated sum and rest are shown", async () => {
+  it("BUD-02@poc FR 15: a chosen goal amount goes to the server as a typed `goal` row with a decimal string and the server's allocated sum and rest are shown", async () => {
     const api = await toLimits(
       mount((b) => ({
         status: 200,
@@ -318,7 +318,7 @@ describe("BUD-02@PoC FR 15 surplus", () => {
     expect(plain(document.body.textContent)).toContain("600 €");
   });
 
-  it("BUD-02@PoC FR 15: «Лишити нерозподіленим» — an unallocated rest does not block «Створити бюджет», and the budget is created with limits only", async () => {
+  it("BUD-02@poc FR 15: «Лишити нерозподіленим» — an unallocated rest does not block «Створити бюджет», and the budget is created with limits only", async () => {
     const api = await toLimits();
     await toStep("Розподіл профіциту");
     await waitFor(() => expect(disabled("Створити бюджет")).toBe(false));
@@ -333,7 +333,7 @@ describe("BUD-02@PoC FR 15 surplus", () => {
     expect(Object.keys(body).sort()).toEqual(["firstPeriod", "incomePlans", "limits", "proportional"]);
   });
 
-  it("BUD-02@PoC FR 15: «+ Нова ціль» opens the goal form on the step", async () => {
+  it("BUD-02@poc FR 15: «+ Нова ціль» opens the goal form on the step", async () => {
     const api = await toLimits();
     await toStep("Розподіл профіциту");
     const before = api.calls.filter((c) => c.path === "/v1/goals").length;
@@ -343,13 +343,13 @@ describe("BUD-02@PoC FR 15 surplus", () => {
   });
 });
 
-describe("BUD-02@PoC FR 15 and AC7 deficit", () => {
+describe("BUD-02@poc FR 15 and AC7 deficit", () => {
   const deficit = (status: "short" | "exact" | "over", chosen: string, rest: string) => (b: Body) => ({
     status: 200,
     body: answer(balance("deficit", "200.00"), b.allocation ? choice(chosen, rest, status) : null),
   });
 
-  it("BUD-02@PoC AC7: a deficit asks «Звідки візьмуться 200 €?» with the five options (two of them marked as not saved) and «Створити бюджет» is active also when the chosen options cover less (owner, 2026-11-21, «Лишити дефіцит»)", async () => {
+  it("BUD-02@poc AC7: a deficit asks «Звідки візьмуться 200 €?» with the five options (two of them marked as not saved) and «Створити бюджет» is active also when the chosen options cover less (owner, 2026-11-21, «Лишити дефіцит»)", async () => {
     const api = await toLimits(mount(deficit("short", "100.00", "100.00")));
     await toStep(/Звідки візьмуться 200/);
     const text = plain(document.body.textContent);
@@ -376,7 +376,7 @@ describe("BUD-02@PoC FR 15 and AC7 deficit", () => {
     );
   });
 
-  it("BUD-02@PoC AC7: covered in full (the server says «exact») activates «Створити бюджет»; nothing is moved", async () => {
+  it("BUD-02@poc AC7: covered in full (the server says «exact») activates «Створити бюджет»; nothing is moved", async () => {
     const api = await toLimits(mount(deficit("exact", "200.00", "0.00")));
     await toStep(/Звідки візьмуться 200/);
     typeAmount("Сума: З цілі «Подушка безпеки»", "200");
@@ -392,7 +392,7 @@ describe("BUD-02@PoC FR 15 and AC7 deficit", () => {
     ]);
   });
 
-  it("BUD-02@PoC AC7: more than the deficit (the server says «over») is refused with the reason", async () => {
+  it("BUD-02@poc AC7: more than the deficit (the server says «over») is refused with the reason", async () => {
     await toLimits(mount(deficit("over", "300.00", "0.00")));
     await toStep(/Звідки візьмуться 200/);
     typeAmount("Сума: З цілі «Подушка безпеки»", "300");
@@ -400,7 +400,7 @@ describe("BUD-02@PoC FR 15 and AC7 deficit", () => {
     expect(disabled("Створити бюджет")).toBe(true);
   });
 
-  it("BUD-02@PoC FR 15: «Зменшити ліміти» goes back to the limits step and the server counts the lower limits", async () => {
+  it("BUD-02@poc FR 15: «Зменшити ліміти» goes back to the limits step and the server counts the lower limits", async () => {
     const api = await toLimits(mount(deficit("short", "0.00", "200.00")));
     await toStep(/Звідки візьмуться 200/);
     const row = screen.getByText("повернутися до кроку «Ліміти»").closest(".bud-wiz-row") as HTMLElement;
@@ -415,22 +415,22 @@ describe("BUD-02@PoC FR 15 and AC7 deficit", () => {
   });
 });
 
-describe("BUD-02@PoC FR 15 states", () => {
-  it("BUD-02@PoC FR 15: no difference to allocate (balanced) says so and does not block the creation", async () => {
+describe("BUD-02@poc FR 15 states", () => {
+  it("BUD-02@poc FR 15: no difference to allocate (balanced) says so and does not block the creation", async () => {
     await toLimits(mount(() => ({ status: 200, body: answer(balance("balanced", "0.00")) })));
     await toStep("Розподіл");
     expect(plain(document.body.textContent)).toContain("Нічого розподіляти");
     await waitFor(() => expect(disabled("Створити бюджет")).toBe(false));
   });
 
-  it("BUD-02@PoC FR 15: when the server cannot tell the difference (balance null) the step says so and the budget can still be created", async () => {
+  it("BUD-02@poc FR 15: when the server cannot tell the difference (balance null) the step says so and the budget can still be created", async () => {
     await toLimits(mount(() => ({ status: 200, body: answer(null) })));
     await toStep("Розподіл");
     expect(plain(document.body.textContent)).toContain("Не вдалося порахувати різницю");
     await waitFor(() => expect(disabled("Створити бюджет")).toBe(false));
   });
 
-  it("BUD-02@PoC FR 15 error state: a failed calculation shows the error with a retry, and the retry asks again", async () => {
+  it("BUD-02@poc FR 15 error state: a failed calculation shows the error with a retry, and the retry asks again", async () => {
     let fail = true;
     const api = await toLimits(
       mount(() =>
@@ -446,7 +446,7 @@ describe("BUD-02@PoC FR 15 states", () => {
     expect(api.calls.filter((c) => c.path === "/v1/budget/allocation").length).toBeGreaterThan(before);
   });
 
-  it("BUD-02@PoC FR 15 error state: the lists of the rows failing show the error too", async () => {
+  it("BUD-02@poc FR 15 error state: the lists of the rows failing show the error too", async () => {
     await toLimits(
       mount(() => ({ status: 200, body: answer(balance("surplus", "2710.00")) }), {
         "GET /v1/goals": problem(500, "INTERNAL"),
@@ -456,7 +456,7 @@ describe("BUD-02@PoC FR 15 states", () => {
     await screen.findByText("Не вдалося порахувати розподіл. Спробуйте ще раз");
   });
 
-  it("BUD-02@PoC FR 15: «Назад» from «Розподіл» keeps the limits", async () => {
+  it("BUD-02@poc FR 15: «Назад» from «Розподіл» keeps the limits", async () => {
     await toLimits();
     await toStep("Розподіл профіциту");
     click("Назад");
@@ -466,7 +466,7 @@ describe("BUD-02@PoC FR 15 states", () => {
     );
   });
 
-  it("BUD-02@PoC FR 15: an amount that does not parse on «Розподіл» keeps «Створити бюджет» inactive with the reason", async () => {
+  it("BUD-02@poc FR 15: an amount that does not parse on «Розподіл» keeps «Створити бюджет» inactive with the reason", async () => {
     await toLimits();
     await toStep("Розподіл профіциту");
     typeAmount("Сума: Відкласти", "abc");
@@ -474,7 +474,7 @@ describe("BUD-02@PoC FR 15 states", () => {
     expect(plain(document.body.textContent)).toContain("Щоб продовжити, виправте");
   });
 
-  it("BUD-02@PoC FR 15: an unparsable amount left on «Розподіл» does not block «Далі» after «Назад»", async () => {
+  it("BUD-02@poc FR 15: an unparsable amount left on «Розподіл» does not block «Далі» after «Назад»", async () => {
     await toLimits();
     await toStep("Розподіл профіциту");
     typeAmount("Сума: Відкласти", "abc");
@@ -485,7 +485,7 @@ describe("BUD-02@PoC FR 15 states", () => {
     expect(plain(document.body.textContent)).not.toContain("Щоб продовжити, виправте");
   });
 
-  it("BUD-02@PoC FR 15: «Створити бюджет» is inactive with «Рахуємо розподіл» while the calculation is pending", async () => {
+  it("BUD-02@poc FR 15: «Створити бюджет» is inactive with «Рахуємо розподіл» while the calculation is pending", async () => {
     let release: (r: Reply) => void = () => undefined;
     let first = true;
     await toLimits(
@@ -505,7 +505,7 @@ describe("BUD-02@PoC FR 15 states", () => {
     await waitFor(() => expect(disabled("Створити бюджет")).toBe(false));
   });
 
-  it("BUD-02@PoC FR 15: the closing text differs for a surplus and a deficit and says where the saved amounts appear (the board's text)", async () => {
+  it("BUD-02@poc FR 15: the closing text differs for a surplus and a deficit and says where the saved amounts appear (the board's text)", async () => {
     await toLimits();
     await toStep("Розподіл профіциту");
     expect(plain(document.body.textContent)).toContain(
@@ -521,7 +521,7 @@ describe("BUD-02@PoC FR 15 states", () => {
     );
   });
 
-  it("BUD-02@PoC FR 15: with `budget.plan` off the closing text does not send to «Бюджет → План» (surplus and deficit)", async () => {
+  it("BUD-02@poc FR 15: with `budget.plan` off the closing text does not send to «Бюджет → План» (surplus and deficit)", async () => {
     const off = { "GET /v1/me/features": FEATURES_OFF };
     await toLimits(mount(() => ({ status: 200, body: answer(balance("surplus", "2710.00")) }), off));
     await toStep("Розподіл профіциту");
@@ -539,7 +539,7 @@ describe("BUD-02@PoC FR 15 states", () => {
     expect(plain(document.body.textContent)).not.toContain("«Бюджет → План»");
   });
 
-  it("BUD-02@PoC FR 15: a failed features read counts as `budget.plan` off — the text never promises the grid", async () => {
+  it("BUD-02@poc FR 15: a failed features read counts as `budget.plan` off — the text never promises the grid", async () => {
     await toLimits(
       mount(() => ({ status: 200, body: answer(balance("surplus", "2710.00")) }), {
         "GET /v1/me/features": { status: 500, body: undefined },
@@ -550,14 +550,14 @@ describe("BUD-02@PoC FR 15 states", () => {
     expect(plain(document.body.textContent)).toContain("буде збережено разом із бюджетом");
   });
 
-  it("BUD-02@PoC FR 15: the four steps are named in the stepper, «Розподіл» last", async () => {
+  it("BUD-02@poc FR 15: the four steps are named in the stepper, «Розподіл» last", async () => {
     await toLimits();
     const items = screen.getAllByRole("listitem").map((li) => plain(li.textContent));
     expect(items.some((x) => x.includes("Розподіл"))).toBe(true);
   });
 });
 
-describe("BUD-02@PoC FR 15 and BUD-03@PoC FR 2 typed rows and «Можна витратити»", () => {
+describe("BUD-02@poc FR 15 and BUD-03@poc FR 2 typed rows and «Можна витратити»", () => {
   const surplus = (b: Body) => ({
     status: 200,
     body: answer(
@@ -569,7 +569,7 @@ describe("BUD-02@PoC FR 15 and BUD-03@PoC FR 2 typed rows and «Можна ви�
   const createBodyOf = (api: ReturnType<typeof mount>) =>
     api.calls.find((c) => c.method === "POST" && c.path === "/v1/budget")?.body as Body;
 
-  it("BUD-02@PoC FR 15: goal, debt and «Заощадження без цілі» amounts leave as typed rows in the calculation and in POST /v1/budget, never as `chosen`", async () => {
+  it("BUD-02@poc FR 15: goal, debt and «Заощадження без цілі» amounts leave as typed rows in the calculation and in POST /v1/budget, never as `chosen`", async () => {
     const api = await toLimits(mount(surplus));
     await toStep("Розподіл профіциту");
     typeAmount("Сума: Відпустка в Карпатах", "300");
@@ -589,7 +589,7 @@ describe("BUD-02@PoC FR 15 and BUD-03@PoC FR 2 typed rows and «Можна ви�
     expect(createBodyOf(api).chosen).toBeUndefined();
   });
 
-  it("BUD-02@PoC FR 15: an empty or zero amount sends no row, and the rows of a surplus are dropped when the difference becomes a deficit", async () => {
+  it("BUD-02@poc FR 15: an empty or zero amount sends no row, and the rows of a surplus are dropped when the difference becomes a deficit", async () => {
     let kind: "surplus" | "deficit" = "surplus";
     const api = await toLimits(
       mount(() => ({
@@ -613,7 +613,7 @@ describe("BUD-02@PoC FR 15 and BUD-03@PoC FR 2 typed rows and «Можна ви�
     await waitFor(() => expect(lastBody(api).allocation).toBeUndefined());
   });
 
-  it("BUD-02@PoC FR 15: the amounts typed on «Розподіл» are not sent while the limits step is open, and come back with the step", async () => {
+  it("BUD-02@poc FR 15: the amounts typed on «Розподіл» are not sent while the limits step is open, and come back with the step", async () => {
     const api = await toLimits(mount(surplus));
     await toStep("Розподіл профіциту");
     typeAmount("Сума: Відпустка в Карпатах", "300");
@@ -625,7 +625,7 @@ describe("BUD-02@PoC FR 15 and BUD-03@PoC FR 2 typed rows and «Можна ви�
     await waitFor(() => expect(lastBody(api).allocation).toHaveLength(1));
   });
 
-  it("BUD-03@PoC FR 2 (BUD-02@PoC FR 3, AC6): «Можна витратити в листопаді ≈ M» is the server's figure under the bar of the limits step", async () => {
+  it("BUD-03@poc FR 2 (BUD-02@poc FR 3, AC6): «Можна витратити в листопаді ≈ M» is the server's figure under the bar of the limits step", async () => {
     await toLimits(mount(surplus));
     await waitFor(() =>
       expect(plain(document.querySelector(".bud-wiz-strip")?.textContent)).toContain(
@@ -634,7 +634,7 @@ describe("BUD-02@PoC FR 15 and BUD-03@PoC FR 2 typed rows and «Можна ви�
     );
   });
 
-  it("DS-04@PoC FR 2: the budget wizard shows whole units — 2 902,34 is «2 902 €», never kopecks", async () => {
+  it("DS-04@poc FR 2: the budget wizard shows whole units — 2 902,34 is «2 902 €», never kopecks", async () => {
     await toLimits(mount(surplus));
     await waitFor(() =>
       expect(plain(document.querySelector(".bud-wiz-strip")?.textContent)).toContain("2 902 €"),
@@ -642,7 +642,7 @@ describe("BUD-02@PoC FR 15 and BUD-03@PoC FR 2 typed rows and «Можна ви�
     expect(plain(document.querySelector(".bud-wiz-strip")?.textContent)).not.toMatch(/\d,\d\d/);
   });
 
-  it("BUD-03@PoC FR 2: on «Розподіл» the bottom row shows the figure after the chosen rows (the server's, from the `allocation` rows)", async () => {
+  it("BUD-03@poc FR 2: on «Розподіл» the bottom row shows the figure after the chosen rows (the server's, from the `allocation` rows)", async () => {
     const api = await toLimits(mount(surplus));
     await toStep("Розподіл профіциту");
     await waitFor(() =>
@@ -664,7 +664,7 @@ describe("BUD-02@PoC FR 15 and BUD-03@PoC FR 2 typed rows and «Можна ви�
     );
   });
 
-  it("BUD-03@PoC FR 2: without a figure (amount null) the row says what is missing and shows no amount, never a partial one", async () => {
+  it("BUD-03@poc FR 2: without a figure (amount null) the row says what is missing and shows no amount, never a partial one", async () => {
     await toLimits(
       mount(() => ({
         status: 200,
@@ -680,7 +680,7 @@ describe("BUD-02@PoC FR 15 and BUD-03@PoC FR 2 typed rows and «Можна ви�
     expect(plain(document.body.textContent)).not.toContain("≈");
   });
 
-  it("BUD-03@PoC FR 2: a pending calculation does not leave the old figure on «Розподіл»", async () => {
+  it("BUD-03@poc FR 2: a pending calculation does not leave the old figure on «Розподіл»", async () => {
     let release: (r: Reply) => void = () => undefined;
     let first = true;
     await toLimits(
@@ -700,7 +700,7 @@ describe("BUD-02@PoC FR 15 and BUD-03@PoC FR 2 typed rows and «Можна ви�
   });
 });
 
-describe("BUD-02@PoC AC7 and FR 15: the server refuses rows it would not save (400) — the step stays usable", () => {
+describe("BUD-02@poc AC7 and FR 15: the server refuses rows it would not save (400) — the step stays usable", () => {
   // As POST /v1/budget/allocation answers for typed rows (#646): a surplus over N is `400 VALIDATION_FAILED` on
   // `allocation`, not a 200 with `choice.status`; a deficit covered by less is no refusal (owner, 2026-11-21).
   const refused = (issue: string): Reply => {
@@ -708,7 +708,7 @@ describe("BUD-02@PoC AC7 and FR 15: the server refuses rows it would not save (4
     return { ...r, body: { ...r.body, errors: [{ in: "body", path: "allocation", issue }] } };
   };
 
-  it("BUD-02@PoC AC7: a deficit covered by less is not refused: the fields stay, the covered part is shown, «Створити бюджет» is active (AC17)", async () => {
+  it("BUD-02@poc AC7: a deficit covered by less is not refused: the fields stay, the covered part is shown, «Створити бюджет» is active (AC17)", async () => {
     await toLimits(
       mount((b) => {
         const amount = b.allocation?.[0]?.amount.amount;
@@ -727,7 +727,7 @@ describe("BUD-02@PoC AC7 and FR 15: the server refuses rows it would not save (4
     await waitFor(() => expect(disabled("Створити бюджет")).toBe(false));
   });
 
-  it("BUD-02@PoC FR 15: a surplus over N (400 `allocation: over`) keeps the fields and says why «Створити бюджет» is inactive", async () => {
+  it("BUD-02@poc FR 15: a surplus over N (400 `allocation: over`) keeps the fields and says why «Створити бюджет» is inactive", async () => {
     await toLimits(
       mount((b) =>
         b.allocation ? refused("over") : { status: 200, body: answer(balance("surplus", "2710.00")) },

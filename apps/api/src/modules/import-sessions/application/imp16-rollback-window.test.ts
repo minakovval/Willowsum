@@ -11,7 +11,7 @@ import {
   type TransactionsRollback,
 } from "./rollback.ts";
 
-/** IMP-16@PoC FR 1, FR 3, FR 9 (wave 2 row 44): the 7 days, and a rollback finished after a crash. Synthetic data. */
+/** IMP-16@poc FR 1, FR 3, FR 9 (wave 2 row 44): the 7 days, and a rollback finished after a crash. Synthetic data. */
 const FIRST_ACTOR = "00000000-0000-4000-8000-0000000000c1";
 const RETRY_ACTOR = "00000000-0000-4000-8000-0000000000c2";
 const APPLIED = new Date("2026-11-20T10:00:00Z");
@@ -53,15 +53,15 @@ function world(states: Record<string, string>, nowMs: number) {
   return { run, deps, audit, stored, states, current: () => current };
 }
 
-describe("IMP-16@PoC FR 1: the rollback's 7 days", () => {
-  it("IMP-16@PoC FR 1: until exactly 7 days after the apply finished", () => {
+describe("IMP-16@poc FR 1: the rollback's 7 days", () => {
+  it("IMP-16@poc FR 1: until exactly 7 days after the apply finished", () => {
     expect(ROLLBACK_DAYS).toBe(7);
     expect(rollbackUntil(new Date("2026-11-20T10:00:00Z")).toISOString()).toBe("2026-11-27T10:00:00.000Z");
   });
 });
 
-describe("IMP-16@PoC FR 3, FR 9: a rollback finished after its request ended", () => {
-  it("IMP-16@PoC FR 3, FR 9: a retry with another mode by another person records and audits the first request's mode, actor and time", async () => {
+describe("IMP-16@poc FR 3, FR 9: a rollback finished after its request ended", () => {
+  it("IMP-16@poc FR 3, FR 9: a retry with another mode by another person records and audits the first request's mode, actor and time", async () => {
     const w = world({ b1: "applied" }, DONE_AT.getTime() + 60_000);
     const ports: RollbackPorts = {
       run: w.run,
@@ -81,7 +81,7 @@ describe("IMP-16@PoC FR 3, FR 9: a rollback finished after its request ended", (
     expect(w.audit.flatMap((a) => a.changes).find((c) => c.field === "rollback.mode")?.after).toBe("all");
   });
 
-  it("IMP-16@PoC FR 3, FR 9: the recovery finishes only batches still «застосовано», each once; one no longer here is skipped", async () => {
+  it("IMP-16@poc FR 3, FR 9: the recovery finishes only batches still «застосовано», each once; one no longer here is skipped", async () => {
     const now = DONE_AT.getTime() + 3_600_000;
     const w = world({ b1: "applied", b2: "rolled-back" }, now);
     w.stored.set("b2", { ...recorded("b2"), counts: { ...COUNTS } });
@@ -104,7 +104,7 @@ describe("IMP-16@PoC FR 3, FR 9: a rollback finished after its request ended", (
     expect(again.handOffs).toEqual([]);
   });
 
-  it("IMP-16@PoC FR 3: a batch in another state is counted as failed, never changed", async () => {
+  it("IMP-16@poc FR 3: a batch in another state is counted as failed, never changed", async () => {
     const w = world({ b1: "cancelled" }, DONE_AT.getTime() + 3_600_000);
     const out = await recoverStuckRollbacks(w.deps, w.run, async () => [recorded("b1")]);
     expect(out.result).toEqual({ finished: 0, failed: 1 });
@@ -112,7 +112,7 @@ describe("IMP-16@PoC FR 3, FR 9: a rollback finished after its request ended", (
     expect(w.audit).toEqual([]);
   });
 
-  it("IMP-16@PoC FR 6: the recovery takes the pairs of the rolled-back transactions apart first, as the first request's actor, and finishes only a batch whose pairs are released", async () => {
+  it("IMP-16@poc FR 6: the recovery takes the pairs of the rolled-back transactions apart first, as the first request's actor, and finishes only a batch whose pairs are released", async () => {
     const w = world({ b1: "applied", b2: "applied" }, DONE_AT.getTime() + 3_600_000);
     const released: [string, string][] = [];
     const out = await recoverStuckRollbacks(

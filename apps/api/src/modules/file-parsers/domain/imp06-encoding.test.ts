@@ -10,8 +10,8 @@ const ROWS = [
 ];
 const TEXT = [HEADER, ...ROWS].join("\r\n");
 
-describe("IMP-06@PoC: the file's encoding", () => {
-  it("IMP-06@PoC AC12: a Windows-1251 CSV without BOM with Ukrainian headers is read as Windows-1251, without broken characters, with the alternatives scored (FLW-10@PoC AC1)", () => {
+describe("IMP-06@poc: the file's encoding", () => {
+  it("IMP-06@poc AC12: a Windows-1251 CSV without BOM with Ukrainian headers is read as Windows-1251, without broken characters, with the alternatives scored (FLW-10@poc AC1)", () => {
     const bytes = encodeSingleByte(TEXT, "windows-1251");
     const result = detectEncoding(bytes);
     expect(result.chosen.encoding).toBe("windows-1251");
@@ -29,7 +29,7 @@ describe("IMP-06@PoC: the file's encoding", () => {
     expect(result.chosen.sample).toBe(HEADER);
   });
 
-  it("IMP-06@PoC FR 8: a BOM decides the encoding", () => {
+  it("IMP-06@poc FR 8: a BOM decides the encoding", () => {
     const utf8 = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode(TEXT)]);
     expect(detectEncoding(utf8).chosen).toMatchObject({ encoding: "utf-8", reason: "bom", score: 1 });
     expect(decodeText(utf8, "utf-8")).toBe(TEXT);
@@ -40,7 +40,7 @@ describe("IMP-06@PoC: the file's encoding", () => {
     }
   });
 
-  it("IMP-06@PoC FR 1: every supported encoding without BOM is recognised from Ukrainian text", () => {
+  it("IMP-06@poc FR 1: every supported encoding without BOM is recognised from Ukrainian text", () => {
     const cases: [string, Uint8Array][] = [
       ["utf-8", new TextEncoder().encode(TEXT)],
       ["utf-16le", utf16(TEXT, "le", false)],
@@ -63,14 +63,14 @@ describe("IMP-06@PoC: the file's encoding", () => {
     ]);
   });
 
-  it("IMP-06@PoC FR 1: Windows-1252 text (German headers) is read as Windows-1252", () => {
+  it("IMP-06@poc FR 1: Windows-1252 text (German headers) is read as Windows-1252", () => {
     const text =
       "Buchungstag;Empfänger;Verwendungszweck;Betrag (EUR);Währung\n02.03.2026;Bäckerei Müller;Brötchen;-3,50;EUR";
     const result = detectEncoding(encodeSingleByte(text, "windows-1252"));
     expect(result.chosen.encoding).toBe("windows-1252");
   });
 
-  it("IMP-06@PoC FR 9: the same bytes always give the same answer", () => {
+  it("IMP-06@poc FR 9: the same bytes always give the same answer", () => {
     const bytes = encodeSingleByte(TEXT, "windows-1251");
     expect(JSON.stringify(detectEncoding(bytes))).toBe(JSON.stringify(detectEncoding(bytes.slice())));
   });

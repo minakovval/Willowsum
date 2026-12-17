@@ -18,7 +18,7 @@ import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-05@PoC part 2 (wave 2 row 42), the module `import-sessions` on a real PostgreSQL through the real API: each file's
+ * IMP-05@poc part 2 (wave 2 row 42), the module `import-sessions` on a real PostgreSQL through the real API: each file's
  * checks stored with the history gap against the last applied statement of the same account (FR 3, AC2), the decisions
  * (FR 10, FR 4, FR 2, FR 7, AC6, AC7) and the readiness to apply (FR 11, AC1, AC3, AC8, AC9); the space's boundary, the
  * batch's states, the audit entries and two decisions at once. The parse step is not a route yet: the test records the
@@ -215,8 +215,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-05@PoC FR 2: the control-sum mismatch", () => {
-  it("IMP-05@PoC AC1: a statement 1 000,00 → 1 450,00 EUR with rows of +440,00 is refused with the difference 10,00 and both choices; «Застосувати без оновлення залишку» lets it apply (IMP-17@PoC FR 1, FR 2, AC1)", async () => {
+describe("IMP-05@poc FR 2: the control-sum mismatch", () => {
+  it("IMP-05@poc AC1: a statement 1 000,00 → 1 450,00 EUR with rows of +440,00 is refused with the difference 10,00 and both choices; «Застосувати без оновлення залишку» lets it apply (IMP-17@poc FR 1, FR 2, AC1)", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
     const parse = await statement([
@@ -254,8 +254,8 @@ describe("IMP-05@PoC FR 2: the control-sum mismatch", () => {
   });
 });
 
-describe("IMP-17@PoC FR 5: the balance choice is audited", () => {
-  it("IMP-17@PoC AC3: «Застосувати без оновлення залишку» leaves an audit entry of the batch with the decision's kind, never a file's content", async () => {
+describe("IMP-17@poc FR 5: the balance choice is audited", () => {
+  it("IMP-17@poc AC3: «Застосувати без оновлення залишку» leaves an audit entry of the batch with the decision's kind, never a file's content", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
     const parse = await statement([
@@ -281,8 +281,8 @@ describe("IMP-17@PoC FR 5: the balance choice is audited", () => {
   });
 });
 
-describe("IMP-05@PoC FR 11: the readiness to apply", () => {
-  it("IMP-05@PoC AC8: a statement whose figures agree and that has no flag is ready with no decision", async () => {
+describe("IMP-05@poc FR 11: the readiness to apply", () => {
+  it("IMP-05@poc AC8: a statement whose figures agree and that has no flag is ready with no decision", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
     const parse = await statement([
@@ -328,7 +328,7 @@ describe("IMP-05@PoC FR 11: the readiness to apply", () => {
     expect(res.refusals).toEqual([]);
   });
 
-  it("IMP-05@PoC FR 11: a batch with a file not checked yet, or not parsed, has no readiness (409)", async () => {
+  it("IMP-05@poc FR 11: a batch with a file not checked yet, or not parsed, has no readiness (409)", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space, 2);
     await setState(batch.batchId, "processing");
@@ -345,8 +345,8 @@ describe("IMP-05@PoC FR 11: the readiness to apply", () => {
   });
 });
 
-describe("IMP-05@PoC FR 3: the history gap against the last applied statement of the account", () => {
-  it("IMP-05@PoC AC2: the previous statement ends 2026-03-31 at 2 000,00 EUR, the new one starts 2026-04-15 at 2 300,00 — a gap 2026-04-01 — 2026-04-14 of 300,00", async () => {
+describe("IMP-05@poc FR 3: the history gap against the last applied statement of the account", () => {
+  it("IMP-05@poc AC2: the previous statement ends 2026-03-31 at 2 000,00 EUR, the new one starts 2026-04-15 at 2 300,00 — a gap 2026-04-01 — 2026-04-14 of 300,00", async () => {
     const space = await newSpace();
     const bounds = (start: string, end: string, opening: string, closing: string) =>
       checks({ bounds: { start, end, opening, closing, currency: "EUR" } });
@@ -384,7 +384,7 @@ describe("IMP-05@PoC FR 3: the history gap against the last applied statement of
     expect(rows[0]!.previous_file_id).toBe(previous.fileIds[0]);
   });
 
-  it("IMP-05@PoC FR 3: without an account or an applied statement the history is «невідомо»; another space's statement never counts", async () => {
+  it("IMP-05@poc FR 3: without an account or an applied statement the history is «невідомо»; another space's statement never counts", async () => {
     const space = await newSpace();
     const elsewhere = await newSpace();
     const theirs = await batchWithFile(elsewhere);
@@ -399,8 +399,8 @@ describe("IMP-05@PoC FR 3: the history gap against the last applied statement of
   });
 });
 
-describe("IMP-05@PoC FR 4: another account's file", () => {
-  it("IMP-05@PoC AC3: refused with the masked reasons and the suggested account; after «Так, це правильний рахунок» it may apply", async () => {
+describe("IMP-05@poc FR 4: another account's file", () => {
+  it("IMP-05@poc AC3: refused with the masked reasons and the suggested account; after «Так, це правильний рахунок» it may apply", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
     const suggested = randomUUID();
@@ -443,7 +443,7 @@ describe("IMP-05@PoC FR 4: another account's file", () => {
   });
 });
 
-describe("IMP-05@PoC FR 7, FR 10: decisions", () => {
+describe("IMP-05@poc FR 7, FR 10: decisions", () => {
   const ambiguous = () =>
     checks({
       currency: null,
@@ -468,7 +468,7 @@ describe("IMP-05@PoC FR 7, FR 10: decisions", () => {
       },
     });
 
-  it("IMP-05@PoC AC6: «1 234» with «застосувати до файлу» is kept, and the file's similar rows read the same way", async () => {
+  it("IMP-05@poc AC6: «1 234» with «застосувати до файлу» is kept, and the file's similar rows read the same way", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
     await parsed(space, batch, ambiguous(), { currency: null });
@@ -490,7 +490,7 @@ describe("IMP-05@PoC FR 7, FR 10: decisions", () => {
     ]);
   });
 
-  it("IMP-05@PoC AC7: with EUR a reading with three decimals is refused and nothing is written", async () => {
+  it("IMP-05@poc AC7: with EUR a reading with three decimals is refused and nothing is written", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
     await parsed(space, batch, ambiguous(), { currency: "EUR" });
@@ -512,7 +512,7 @@ describe("IMP-05@PoC FR 7, FR 10: decisions", () => {
     expect(unknown.json()).toMatchObject({ code: "IMPORT_DECISION_INVALID", status: 422 });
   });
 
-  it("IMP-05@PoC FR 10: decisions repeat until apply — the later one replaces the earlier; a new parse of the file drops them; an applied batch takes none", async () => {
+  it("IMP-05@poc FR 10: decisions repeat until apply — the later one replaces the earlier; a new parse of the file drops them; an applied batch takes none", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
     const mismatch = checks({
@@ -544,7 +544,7 @@ describe("IMP-05@PoC FR 7, FR 10: decisions", () => {
     expect(late.json().code).toBe("BATCH_STATE_CONFLICT");
   });
 
-  it("IMP-05@PoC FR 10: two decisions at once in the same slot — both are taken in turn, one stands, each has its audit entry", async () => {
+  it("IMP-05@poc FR 10: two decisions at once in the same slot — both are taken in turn, one stands, each has its audit entry", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
     await parsed(space, batch, checks({ flags: [{ code: "checksum-mismatch", severity: "review" }] }));
@@ -568,7 +568,7 @@ describe("IMP-05@PoC FR 7, FR 10: decisions", () => {
     expect(await entries()).toBe(2);
   });
 
-  it("IMP-05@PoC FR 10: «Видалити» removes the batch's checks and decisions with it", async () => {
+  it("IMP-05@poc FR 10: «Видалити» removes the batch's checks and decisions with it", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
     await parsed(space, batch, checks({ flags: [{ code: "no-transactions", severity: "review" }] }));
@@ -579,8 +579,8 @@ describe("IMP-05@PoC FR 7, FR 10: decisions", () => {
   });
 });
 
-describe("IMP-05@PoC FR 10: the schema ties checks and decisions to their file's batch", () => {
-  it("IMP-05@PoC FR 10: a check or a decision that names a file of another batch is refused by the database", async () => {
+describe("IMP-05@poc FR 10: the schema ties checks and decisions to their file's batch", () => {
+  it("IMP-05@poc FR 10: a check or a decision that names a file of another batch is refused by the database", async () => {
     const space = await newSpace();
     const a = await batchWithFile(space);
     const b = await batchWithFile(space);
@@ -604,7 +604,7 @@ describe("IMP-05@PoC FR 10: the schema ties checks and decisions to their file's
     expect(await count("import_sessions.decisions WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("IMP-05@PoC FR 10: «GET …/decisions» is paged by slot; «POST» answers with that request's decisions only", async () => {
+  it("IMP-05@poc FR 10: «GET …/decisions» is paged by slot; «POST» answers with that request's decisions only", async () => {
     const space = await newSpace();
     const batch = await batchWithFile(space);
     await parsed(
@@ -642,8 +642,8 @@ describe("IMP-05@PoC FR 10: the schema ties checks and decisions to their file's
   });
 });
 
-describe("IMP-05@PoC: the space's boundary", () => {
-  it("IMP-05@PoC FR 10, FR 11: another space's batch is «not found» on every route, and a scoped member sees none; nothing is written", async () => {
+describe("IMP-05@poc: the space's boundary", () => {
+  it("IMP-05@poc FR 10, FR 11: another space's batch is «not found» on every route, and a scoped member sees none; nothing is written", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const batch = await batchWithFile(space);

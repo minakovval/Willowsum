@@ -16,7 +16,7 @@ import {
 } from "./index.ts";
 
 /**
- * BUD-02@PoC FR 1, FR 24, AC21 («Валюта категорії»; owner decision 2026-11-26, Q3 а), BUD-03@PoC and BUD-17@PoC business
+ * BUD-02@poc FR 1, FR 24, AC21 («Валюта категорії»; owner decision 2026-11-26, Q3 а), BUD-03@poc and BUD-17@poc business
  * rules on the pure rules: a limit or an income category's plan in its own currency, the totals in the budget's at the
  * plan's rate, the line in the category's currency. Synthetic data; 1 € = 50,00 UAH (UAH → EUR 0.02).
  */
@@ -57,8 +57,8 @@ function ac21Plan(): PeriodPlan {
   );
 }
 
-describe("BUD-02@PoC FR 24: the currency of a category", () => {
-  it("BUD-02@PoC FR 24: a limit in another currency is converted at the plan's rate, unrounded; the budget's own stays as is", () => {
+describe("BUD-02@poc FR 24: the currency of a category", () => {
+  it("BUD-02@poc FR 24: a limit in another currency is converted at the plan's rate, unrounded; the budget's own stays as is", () => {
     expect(inBudgetCurrency(uah("2000"), "EUR", rates)).toEqual(eur("40"));
     expect(inBudgetCurrency(uah("0.01"), "EUR", rates)).toEqual(eur("0.0002"));
     expect(inBudgetCurrency(eur("12.34"), "EUR", rates)).toEqual(eur("12.34"));
@@ -66,7 +66,7 @@ describe("BUD-02@PoC FR 24: the currency of a category", () => {
     expect(inBudgetCurrency(Money.of("10", "USD"), "EUR", rates)).toBeNull();
   });
 
-  it("BUD-02@PoC FR 24: a limit may be typed in another currency with a rate today; without a rate or past its minor units — refused", () => {
+  it("BUD-02@poc FR 24: a limit may be typed in another currency with a rate today; without a rate or past its minor units — refused", () => {
     expect(parseCategoryAmount("limits.0.amount", { amount: "2000", currency: "UAH" }, "EUR", rates)).toEqual(
       uah("2000"),
     );
@@ -96,7 +96,7 @@ describe("BUD-02@PoC FR 24: the currency of a category", () => {
     ).toEqual({ field: "limits.0.amount", issue: "invalid" });
   });
 
-  it("BUD-02@PoC AC21: the line shows limit, spent and what is left in UAH; the total of limits ≈ 1 040,00 € with the rate", () => {
+  it("BUD-02@poc AC21: the line shows limit, spent and what is left in UAH; the total of limits ≈ 1 040,00 € with the rate", () => {
     const plan = ac21Plan();
     expect(plan.rates).toEqual([...rates.values()]);
     const figures = periodFigures(
@@ -114,7 +114,7 @@ describe("BUD-02@PoC FR 24: the currency of a category", () => {
     expect(figures.totals.spent).toEqual(eur("16"));
   });
 
-  it("BUD-02@PoC FR 24: a currency without any rate counts 0 and is named; a plan all in the budget's currency has no rates («≈» off)", () => {
+  it("BUD-02@poc FR 24: a currency without any rate counts 0 and is named; a plan all in the budget's currency has no rates («≈» off)", () => {
     const plan = withPlanRates(
       {
         incomePlan: eur("0"),
@@ -134,7 +134,7 @@ describe("BUD-02@PoC FR 24: the currency of a category", () => {
     expect(plain.missingRates).toBeUndefined();
   });
 
-  it("BUD-02@PoC FR 24: the card «Дохід» — the plan and the fact of an income category in its own currency", () => {
+  it("BUD-02@poc FR 24: the card «Дохід» — the plan and the fact of an income category in its own currency", () => {
     const plan = withPlanRates(
       {
         incomePlan: eur("1000"),
@@ -158,7 +158,7 @@ describe("BUD-02@PoC FR 24: the currency of a category", () => {
     });
   });
 
-  it("BUD-02@PoC FR 24, FR 14: a proportional first period scales a limit in its own currency too and keeps the rates", () => {
+  it("BUD-02@poc FR 24, FR 14: a proportional first period scales a limit in its own currency too and keeps the rates", () => {
     const scaled = scalePlan(ac21Plan(), {
       from: "2026-11-16",
       to: "2026-11-30",
@@ -170,8 +170,8 @@ describe("BUD-02@PoC FR 24: the currency of a category", () => {
   });
 });
 
-describe("BUD-17@PoC: a category's cell in its currency", () => {
-  it("BUD-17@PoC business rules: a month's own value of a category is in its currency and converted into the month's plan", () => {
+describe("BUD-17@poc: a category's cell in its currency", () => {
+  it("BUD-17@poc business rules: a month's own value of a category is in its currency and converted into the month's plan", () => {
     const month = withCells(
       ac21Plan(),
       [{ period: "2026-12", kind: "limit", lineId: "clubs", amount: uah("2500"), version: 1 }],
@@ -185,7 +185,7 @@ describe("BUD-17@PoC: a category's cell in its currency", () => {
     expect(month.rates).toEqual([...rates.values()]);
   });
 
-  it("BUD-17@PoC business rules: the grid's cell of a category is in its currency; the sum of «Витрати» is in the budget's at today's rate, without a rate — no sum", () => {
+  it("BUD-17@poc business rules: the grid's cell of a category is in its currency; the sum of «Витрати» is in the budget's at today's rate, without a rate — no sum", () => {
     const tree = [...categories.values()];
     const base = new Map([["2026-11", ac21Plan()]]);
     const input = {

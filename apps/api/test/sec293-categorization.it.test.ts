@@ -26,7 +26,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * BUD-01@PoC b) (wave 2 row 20): the category of a transaction through the real API on a real PostgreSQL — «Без
+ * BUD-01@poc b) (wave 2 row 20): the category of a transaction through the real API on a real PostgreSQL — «Без
  * категорії», a change by hand of one transaction (AC8), the source (FR 4), the space's tree only (FR 9), a merge moves
  * the transactions (FR 8), «порожня» категорія (FR 12), another space and a scoped member (AC12), the audit hand-off
  * with its daily recovery (ARC-04, #249), and DAT-03's «Змінити категорію» (FR 2, AC1; #272 item 1). Every name and
@@ -362,7 +362,7 @@ describe("security review #293: the bulk target re-checks at write time (TOCTOU 
     expect(await target.select({ ...caller, scoped: true }, [], [], 100)).toEqual({ ids: [], count: 0 });
   });
 
-  it("DAT-03@PoC FR 2 (#296 no. 15, M27): «Вибрати всі за фільтром» without a state filter leaves out the hidden transactions, with `hidden.eq:true` it takes them", async () => {
+  it("DAT-03@poc FR 2 (#296 no. 15, M27): «Вибрати всі за фільтром» without a state filter leaves out the hidden transactions, with `hidden.eq:true` it takes them", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const shown = await purchase(space, account, "Синтетична крамниця");

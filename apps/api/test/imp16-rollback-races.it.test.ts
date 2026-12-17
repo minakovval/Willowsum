@@ -262,7 +262,7 @@ afterAll(async () => {
 });
 
 describe("decision 9 (#674): a category set by hand at the moment of the rollback is not lost", () => {
-  it("IMP-16@PoC FR 4: the change by hand holds the row first — the rollback waits for it, reads the category «вручну» and keeps the row with «Залишити змінені вручну» (1 rolled back, 1 kept)", async () => {
+  it("IMP-16@poc FR 4: the change by hand holds the row first — the rollback waits for it, reads the category «вручну» and keeps the row with «Залишити змінені вручну» (1 rolled back, 1 kept)", async () => {
     const s = await newSpace();
     const category = await expenseCategory(s);
     const { batchId, ids } = await writeBatch(s, ["-30.00", "-40.00"]);
@@ -304,7 +304,7 @@ describe("decision 9 (#674): a category set by hand at the moment of the rollbac
     expect(await categorizationHandOffs(s.householdId)).toEqual([changed]);
   });
 
-  it("IMP-16@PoC FR 2: the rollback holds the rows first — the change by hand waits, then the transaction is «not found»: no category written, no audit entry", async () => {
+  it("IMP-16@poc FR 2: the rollback holds the rows first — the change by hand waits, then the transaction is «not found»: no category written, no audit entry", async () => {
     const s = await newSpace();
     const category = await expenseCategory(s);
     const { batchId, ids } = await writeBatch(s, ["-30.00", "-40.00"]);
@@ -336,7 +336,7 @@ describe("decision 9 (#674): a category set by hand at the moment of the rollbac
     expect(await categorizationHandOffs(s.householdId)).toEqual([]);
   });
 
-  it("IMP-16@PoC FR 2: after the rollback a category set by hand on a rolled-back transaction is «not found» and writes nothing", async () => {
+  it("IMP-16@poc FR 2: after the rollback a category set by hand on a rolled-back transaction is «not found» and writes nothing", async () => {
     const s = await newSpace();
     const category = await expenseCategory(s);
     const { batchId, ids } = await writeBatch(s, ["-30.00"]);
@@ -353,7 +353,7 @@ describe("decision 9 (#674): a category set by hand at the moment of the rollbac
     expect(await categorizationHandOffs(s.householdId)).toEqual([]);
   });
 
-  it("IMP-16@PoC FR 4: the bulk «Змінити категорію» write holds the row first too — the rollback waits for it and keeps the row (1 rolled back, 1 kept)", async () => {
+  it("IMP-16@poc FR 4: the bulk «Змінити категорію» write holds the row first too — the rollback waits for it and keeps the row (1 rolled back, 1 kept)", async () => {
     const s = await newSpace();
     const category = await expenseCategory(s);
     const { batchId, ids } = await writeBatch(s, ["-30.00", "-40.00"]);
@@ -414,7 +414,7 @@ describe("decision 9 (#674): a category set by hand at the moment of the rollbac
 });
 
 describe("#674: the late carry of «Злито з імпортом» after the rollback (#658, IMP-04 FR 5)", () => {
-  it("IMP-04@PoC FR 10: the job of `transactions.import-merged` runs after the bank's row was rolled back — no category on the rolled-back row, no audit entry of it; the manual one keeps its own", async () => {
+  it("IMP-04@poc FR 10: the job of `transactions.import-merged` runs after the bank's row was rolled back — no category on the rolled-back row, no audit entry of it; the manual one keeps its own", async () => {
     const s = await newSpace();
     const mine = await expenseCategory(s);
     const manual = randomUUID();
@@ -460,7 +460,7 @@ describe("#674: the late carry of «Злито з імпортом» after the r
     expect(await categorizationAudit(s.householdId)).toEqual([]);
   });
 
-  it("IMP-04@PoC FR 5: the same job before any rollback still carries the manual one's category onto the bank's row, with its one audit entry", async () => {
+  it("IMP-04@poc FR 5: the same job before any rollback still carries the manual one's category onto the bank's row, with its one audit entry", async () => {
     const s = await newSpace();
     const mine = await expenseCategory(s);
     const manual = randomUUID();
@@ -526,7 +526,7 @@ function gate() {
 }
 
 describe("#976: the carry of «Злито з імпортом» takes its categorization connection before the hold", () => {
-  it("IMP-16@PoC FR 3: a carry that waits for a categorization connection holds no row — the rollback goes on without waiting; the carry then finds the row rolled back and writes nothing", async () => {
+  it("IMP-16@poc FR 3: a carry that waits for a categorization connection holds no row — the rollback goes on without waiting; the carry then finds the row rolled back and writes nothing", async () => {
     const s = await newSpace();
     const { batchId, manual, mine, merge } = await mergedBatch(s);
     const categorization = db.databases.for("categorization");
@@ -569,7 +569,7 @@ describe("#976: the carry of «Злито з імпортом» takes its catego
     expect(await categorizationHandOffs(s.householdId)).toEqual([]);
   });
 
-  it("IMP-04@PoC FR 5: the carry commits while the row is still held — a rollback that comes meanwhile waits and reads the carried category", async () => {
+  it("IMP-04@poc FR 5: the carry commits while the row is still held — a rollback that comes meanwhile waits and reads the carried category", async () => {
     const s = await newSpace();
     const { batchId, bank, mine, merge } = await mergedBatch(s);
     const lookup = createTransactionLookup(db.databases.for("transactions"));
@@ -603,7 +603,7 @@ describe("#976: the carry of «Злито з імпортом» takes its catego
     expect(await categorizationHandOffs(s.householdId)).toEqual([bank]);
   });
 
-  it("IMP-16@PoC FR 3: a hold that fails before the carry is written commits nothing and fails the job", async () => {
+  it("IMP-16@poc FR 3: a hold that fails before the carry is written commits nothing and fails the job", async () => {
     const s = await newSpace();
     const { bank, manual, merge } = await mergedBatch(s);
     const failing: Pick<ReturnType<typeof createTransactionLookup>, "holding"> = {
@@ -618,7 +618,7 @@ describe("#976: the carry of «Злито з імпортом» takes its catego
     expect(await categorizationHandOffs(s.householdId)).not.toContain(bank);
   });
 
-  it("IMP-04@PoC FR 5 (#976, security review): the hold lasts until the categorization transaction has committed — a rollback that comes between the carry's write and its commit waits and reads the carried category", async () => {
+  it("IMP-04@poc FR 5 (#976, security review): the hold lasts until the categorization transaction has committed — a rollback that comes between the carry's write and its commit waits and reads the carried category", async () => {
     const s = await newSpace();
     const { batchId, bank, mine, merge } = await mergedBatch(s);
     const categorization = db.databases.for("categorization");
@@ -655,7 +655,7 @@ describe("#976: the carry of «Злито з імпортом» takes its catego
     expect(await categorizationHandOffs(s.householdId)).toEqual([bank]);
   });
 
-  it("IMP-16@PoC FR 3 (#976, security review): a categorization transaction that fails after the carry is written commits nothing, fails the job and releases the row", async () => {
+  it("IMP-16@poc FR 3 (#976, security review): a categorization transaction that fails after the carry is written commits nothing, fails the job and releases the row", async () => {
     const s = await newSpace();
     const { batchId, bank, manual, merge } = await mergedBatch(s);
     const categorization = db.databases.for("categorization");
@@ -682,7 +682,7 @@ describe("#976: the carry of «Злито з імпортом» takes its catego
 });
 
 describe("#674, #976: «відкочується» — the rolled-back transactions whose hand-off the worker has not finished", () => {
-  it("IMP-16@PoC FR 3: right after the rollback its hand-offs are queued — the batch counts its rows; the worker runs them and the count is 0, with each row's journal event reversed", async () => {
+  it("IMP-16@poc FR 3: right after the rollback its hand-offs are queued — the batch counts its rows; the worker runs them and the count is 0, with each row's journal event reversed", async () => {
     const s = await newSpace();
     const other = await newSpace();
     const { batchId, ids } = await writeBatch(s, ["-10.00", "-20.00"]);

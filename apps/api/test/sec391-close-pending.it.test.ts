@@ -20,8 +20,8 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * FIN-01@PoC EC4 («Після дати закриття є транзакції»), FIN-12@PoC FR 7 (a closing only with a zero balance on the
- * closing date), ARC-04@PoC FR 2 (the hand-off through the module's queue), ARC-02 (module boundaries; code review
+ * FIN-01@poc EC4 («Після дати закриття є транзакції»), FIN-12@poc FR 7 (a closing only with a zero balance on the
+ * closing date), ARC-04@poc FR 2 (the hand-off through the module's queue), ARC-02 (module boundaries; code review
  * finding 3, 2026-11-16): a transaction the transactions module has saved but whose hand-off to the journal is still in
  * its queue is not in the journal yet. The closing reads the journal only, so it used to pass with a zero balance, and
  * the posting landed later on the closed account. Now the closing first has the transactions module finish the

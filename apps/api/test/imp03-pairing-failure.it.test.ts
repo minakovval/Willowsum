@@ -43,7 +43,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-03@PoC FR 16, AC12, through the real API on a real PostgreSQL and a real import batch: the pairing after the apply
+ * IMP-03@poc FR 16, AC12, through the real API on a real PostgreSQL and a real import batch: the pairing after the apply
  * (card payments from an own account marked, then one-sided transfers flagged; transfer-matching `pairAfterImport`)
  * fails — by a failure injected into the module's own ports (`fail`) — after the write committed. The apply stands (the
  * transactions are there, the batch «застосовано»), the failure is on the batch's result and in its audit log, and
@@ -411,8 +411,8 @@ async function failedImport(step: "start" | "flag") {
   return { space, card, batchId, applied };
 }
 
-describe("IMP-03@PoC FR 16: the pairing after the apply runs after the write; its failure never undoes the apply", () => {
-  it("IMP-03@PoC FR 16: the one-sided flags fail after the write — the apply answers 200 and stands (the batch «застосовано», its transaction written and counted), the failure is in the batch's audit log by the person who applied", async () => {
+describe("IMP-03@poc FR 16: the pairing after the apply runs after the write; its failure never undoes the apply", () => {
+  it("IMP-03@poc FR 16: the one-sided flags fail after the write — the apply answers 200 and stands (the batch «застосовано», its transaction written and counted), the failure is in the batch's audit log by the person who applied", async () => {
     const { space, card, batchId, applied } = await failedImport("flag");
     expect(applied.json()).toMatchObject({ first: true, batch: { state: "applied" } });
     const [line, ...more] = await rows(space.householdId, card);
@@ -426,7 +426,7 @@ describe("IMP-03@PoC FR 16: the pairing after the apply runs after the write; it
     ]);
   });
 
-  it("IMP-03@PoC FR 16: a failure at the pairing's first step (before any mark) is recorded the same way, and the apply repeated returns the stored result without pairing again", async () => {
+  it("IMP-03@poc FR 16: a failure at the pairing's first step (before any mark) is recorded the same way, and the apply repeated returns the stored result without pairing again", async () => {
     const { space, batchId } = await failedImport("start");
     const again = await call(space, "POST", `/v1/import/batches/${batchId}/apply`);
     expect(again.statusCode, again.body).toBe(200);
@@ -437,7 +437,7 @@ describe("IMP-03@PoC FR 16: the pairing after the apply runs after the write; it
     ]);
   });
 
-  it("IMP-03@PoC FR 16: a pairing that succeeds records nothing — `pairingFailed` false, no audit change of the pairing, the line flagged", async () => {
+  it("IMP-03@poc FR 16: a pairing that succeeds records nothing — `pairingFailed` false, no audit change of the pairing, the line flagged", async () => {
     const space = await newSpace();
     const card = await account(space, "credit-card");
     const { batchId } = await imported(space, [payment(card)]);
@@ -448,8 +448,8 @@ describe("IMP-03@PoC FR 16: the pairing after the apply runs after the write; it
   });
 });
 
-describe("IMP-03@PoC AC12: after a failed pairing the result keeps the apply and offers the pair search again", () => {
-  it("IMP-03@PoC AC12: the result opened after the failure shows the apply kept (counts, «застосовано») with `pairingFailed: true`; «Шукати пари знову» runs the pairing for the batch — the line flagged, the failure cleared with an audit entry, the result `pairingFailed: false`", async () => {
+describe("IMP-03@poc AC12: after a failed pairing the result keeps the apply and offers the pair search again", () => {
+  it("IMP-03@poc AC12: the result opened after the failure shows the apply kept (counts, «застосовано») with `pairingFailed: true`; «Шукати пари знову» runs the pairing for the batch — the line flagged, the failure cleared with an audit entry, the result `pairingFailed: false`", async () => {
     const { space, card, batchId } = await failedImport("flag");
     const opened = await result(space, batchId);
     expect(opened.statusCode, opened.body).toBe(200);
@@ -473,7 +473,7 @@ describe("IMP-03@PoC AC12: after a failed pairing the result keeps the apply and
     ]);
   });
 
-  it("IMP-03@PoC AC12 (two at once): two «Шукати пари знову» of the same batch at the same time — both 200, the line flagged once (one flag audit entry), the failure cleared once", async () => {
+  it("IMP-03@poc AC12 (two at once): two «Шукати пари знову» of the same batch at the same time — both 200, the line flagged once (one flag audit entry), the failure cleared once", async () => {
     const { space, card, batchId } = await failedImport("flag");
     const both = await Promise.all([searchAgain(space, batchId), searchAgain(space, batchId)]);
     expect(both.map((r) => r.statusCode)).toEqual([200, 200]);
@@ -490,7 +490,7 @@ describe("IMP-03@PoC AC12: after a failed pairing the result keeps the apply and
     ]);
   });
 
-  it("IMP-03@PoC AC12 (five at once, a card payment): five «Шукати пари знову» of a batch with a card payment from an own account at the same time — one transfer of both sides, the budget counts neither side, the failure cleared once", async () => {
+  it("IMP-03@poc AC12 (five at once, a card payment): five «Шукати пари знову» of a batch with a card payment from an own account at the same time — one transfer of both sides, the budget counts neither side, the failure cleared once", async () => {
     const space = await newSpace();
     const current = await account(space, "current");
     const card = await account(space, "credit-card");
@@ -524,7 +524,7 @@ describe("IMP-03@PoC AC12: after a failed pairing the result keeps the apply and
     ]);
   });
 
-  it("IMP-03@PoC AC12: the search failing again answers 200 `pairingFailed: true`, the apply still stands and the offer stays", async () => {
+  it("IMP-03@poc AC12: the search failing again answers 200 `pairingFailed: true`, the apply still stands and the offer stays", async () => {
     const { space, card, batchId } = await failedImport("flag");
     fail.add("flag");
     const searched = await searchAgain(space, batchId);
@@ -538,7 +538,7 @@ describe("IMP-03@PoC AC12: after a failed pairing the result keeps the apply and
     expect((await pairingAudit(space, batchId)).map((c) => c.after)).toEqual(["failed", "failed"]);
   });
 
-  it("IMP-03@PoC AC12 (permissions): «Шукати пари знову» on another space's batch is 404 and runs nothing; a viewer and a scoped member — 403 (as the apply); the failure stays recorded", async () => {
+  it("IMP-03@poc AC12 (permissions): «Шукати пари знову» on another space's batch is 404 and runs nothing; a viewer and a scoped member — 403 (as the apply); the failure stays recorded", async () => {
     const { space, card, batchId } = await failedImport("flag");
     const other = await newSpace();
     const foreign = await searchAgain(other, batchId);
@@ -556,7 +556,7 @@ describe("IMP-03@PoC AC12: after a failed pairing the result keeps the apply and
     expect(await pairingAudit(space, batchId)).toHaveLength(1);
   });
 
-  it("IMP-03@PoC AC12: a batch not applied yet, or rolled back, is 409 — nothing is paired", async () => {
+  it("IMP-03@poc AC12: a batch not applied yet, or rolled back, is 409 — nothing is paired", async () => {
     const space = await newSpace();
     const created = await call(space, "POST", "/v1/import/batches", {});
     const fresh = await searchAgain(space, created.json().id as string);

@@ -20,7 +20,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-01@PoC b) (wave 2 row 39), the module `import-sessions` through the real API on a real PostgreSQL, with the test
+ * IMP-01@poc b) (wave 2 row 39), the module `import-sessions` through the real API on a real PostgreSQL, with the test
  * object storage: batches, uploads of several files at once, originals in file-storage, signed links, the space's
  * boundary and the audit hand-off with its daily recovery (ARC-04, #249). «Скасувати», «Видалити» and the daily cleanup
  * after 30 days are part 2 of row 39; parsing the rows is row 40 (`file-parsers`). Every file and name is synthetic; the clock is the test's.
@@ -174,8 +174,8 @@ afterEach(() => {
   now = Date.parse("2026-11-19T10:00:00Z");
 });
 
-describe("IMP-01@PoC: batches, uploads and originals", () => {
-  it("IMP-01@PoC AC1, FR 1, FR 3, FR 7: CSV, TSV and XLSX uploaded at once make one batch of three files, each original stored", async () => {
+describe("IMP-01@poc: batches, uploads and originals", () => {
+  it("IMP-01@poc AC1, FR 1, FR 3, FR 7: CSV, TSV and XLSX uploaded at once make one batch of three files, each original stored", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space, "Жовтень");
     const res = await upload(space, batchId, [
@@ -204,7 +204,7 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     });
   });
 
-  it("IMP-01@PoC FR 7, AC3 (the original's part): an accepted file opens through a signed link of ≤ 15 min, only as a download", async () => {
+  it("IMP-01@poc FR 7, AC3 (the original's part): an accepted file opens through a signed link of ≤ 15 min, only as a download", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const fileId = (await upload(space, batchId, [{ name: "privat.csv", bytes: STATEMENT }])).json().files[0]
@@ -222,7 +222,7 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     expect((await call(space, "GET", `/v1/import/originals/${link.json().token}`)).statusCode).toBe(404);
   });
 
-  it("IMP-01@PoC AC12: an XLS with macros and an XLSM named .xlsx are rejected «Формат не підтримується» and not stored; the CSV is accepted", async () => {
+  it("IMP-01@poc AC12: an XLS with macros and an XLSM named .xlsx are rejected «Формат не підтримується» and not stored; the CSV is accepted", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const res = await upload(space, batchId, [
@@ -241,7 +241,7 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     expect(objectsOf(space.householdId)).toHaveLength(1);
   });
 
-  it("IMP-01@PoC FR 6, EC1, AC2, IMP-19@main-flows AC3: every file rejected — the first reason with its code, the batch «не вдалося розібрати»; the row ceiling's text advises splitting, no plan", async () => {
+  it("IMP-01@poc FR 6, EC1, AC2, IMP-19@main-flows AC3: every file rejected — the first reason with its code, the batch «не вдалося розібрати»; the row ceiling's text advises splitting, no plan", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const rows = [
@@ -273,7 +273,7 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     );
   });
 
-  it("IMP-19@PoC AC1, FR 3, IMP-19@main-flows AC2, FR 3: a 101 MB file is refused with 413 — never 402 — naming the 100 MB ceiling, the file's size and advice to split; nothing is stored", async () => {
+  it("IMP-19@poc AC1, FR 3, IMP-19@main-flows AC2, FR 3: a 101 MB file is refused with 413 — never 402 — naming the 100 MB ceiling, the file's size and advice to split; nothing is stored", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const res = await upload(space, batchId, [
@@ -297,7 +297,7 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("IMP-19@PoC FR 1, IMP-19@main-flows AC1: a file within the ceilings is accepted and parsed later in the background, not in the upload request", async () => {
+  it("IMP-19@poc FR 1, IMP-19@main-flows AC1: a file within the ceilings is accepted and parsed later in the background, not in the upload request", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const res = await upload(space, batchId, [{ name: "ok.csv", bytes: STATEMENT }]);
@@ -305,7 +305,7 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     expect(res.json().batch.state).toBe("uploaded");
   });
 
-  it("IMP-01@PoC FR 13: a batch holds up to 50 files; the 51st is rejected with the ceiling, not a plan (413)", async () => {
+  it("IMP-01@poc FR 13: a batch holds up to 50 files; the 51st is rejected with the ceiling, not a plan (413)", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const fifty = Array.from({ length: 50 }, (_, i) => ({
@@ -322,7 +322,7 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(50);
   });
 
-  it("IMP-01@PoC FR 13, IMP-19@main-flows FR 2: a batch holds up to 600 MB of originals; a file past the batch's room is rejected with that ceiling (413)", async () => {
+  it("IMP-01@poc FR 13, IMP-19@main-flows FR 2: a batch holds up to 600 MB of originals; a file past the batch's room is rejected with that ceiling (413)", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     // The batch already holds 600 MiB less 100 bytes of accepted originals (rows only: the ceiling counts their sizes).
@@ -341,7 +341,7 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("DS-12@PoC FR 12: a photo sent to the statement upload is rejected by its content and not stored", async () => {
+  it("DS-12@poc FR 12: a photo sent to the statement upload is rejected by its content and not stored", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const png = Buffer.concat([Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"), randomBytes(64)]);
@@ -356,7 +356,7 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
     expect(objectsOf(space.householdId)).toHaveLength(0);
   });
 
-  it("IMP-01@PoC FR 3: the upload route takes multipart only; JSON there and multipart elsewhere are 415", async () => {
+  it("IMP-01@poc FR 3: the upload route takes multipart only; JSON there and multipart elsewhere are 415", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const json = await call(space, "POST", `/v1/import/batches/${batchId}/files`, { files: [] });
@@ -372,8 +372,8 @@ describe("IMP-01@PoC: batches, uploads and originals", () => {
   });
 });
 
-describe("IMP-01@PoC «Права доступу»: another space gets «not found»", () => {
-  it("IMP-01@PoC AC7, AC11: a batch, its files, its originals and their links are not found from another space", async () => {
+describe("IMP-01@poc «Права доступу»: another space gets «not found»", () => {
+  it("IMP-01@poc AC7, AC11: a batch, its files, its originals and their links are not found from another space", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const batchId = await newBatch(a);
@@ -401,7 +401,7 @@ describe("IMP-01@PoC «Права доступу»: another space gets «not fou
     expect(await n("file_storage.files WHERE household_id = $1", b.householdId)).toBe(0);
   });
 
-  it("IMP-01@PoC «Права доступу»: a scoped member sees no batch; with the flag off the routes do not exist (404)", async () => {
+  it("IMP-01@poc «Права доступу»: a scoped member sees no batch; with the flag off the routes do not exist (404)", async () => {
     const space = await newSpace();
     await newBatch(space);
     const scoped = await app.inject({
@@ -415,8 +415,8 @@ describe("IMP-01@PoC «Права доступу»: another space gets «not fou
   });
 });
 
-describe("IMP-01@PoC FR 19, FR 21: the audit log and the logs", () => {
-  it("IMP-01@PoC AC10, FR 19: no file content, IBAN or file name in the audit entries or the server log", async () => {
+describe("IMP-01@poc FR 19, FR 21: the audit log and the logs", () => {
+  it("IMP-01@poc AC10, FR 19: no file content, IBAN or file name in the audit entries or the server log", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const iban = "UA213223130000026007233566001";
@@ -449,7 +449,7 @@ describe("IMP-01@PoC FR 19, FR 21: the audit log and the logs", () => {
     }
   });
 
-  it("IMP-01@PoC FR 21: the batch's creation and each added file are audit entries", async () => {
+  it("IMP-01@poc FR 21: the batch's creation and each added file are audit entries", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     await upload(space, batchId, [
@@ -460,7 +460,7 @@ describe("IMP-01@PoC FR 19, FR 21: the audit log and the logs", () => {
     expect(await batchAudit(space.householdId, "update")).toBe(2);
   });
 
-  it("ARC-04@PoC FR 4: an import-sessions audit job in state dead goes back to the queue with the daily recovery", async () => {
+  it("ARC-04@poc FR 4: an import-sessions audit job in state dead goes back to the queue with the daily recovery", async () => {
     const space = await newSpace();
     const original = audit.record.bind(audit);
     vi.spyOn(audit, "record").mockImplementation(async (householdId, entry) => {

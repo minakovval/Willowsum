@@ -105,8 +105,8 @@ const telemetry = testTelemetryForFile();
 const sum = defineJob({ name: "reports.sum", schema: z.object({ n: z.number().int() }) });
 const big = defineJob({ name: "reports.big", schema: z.object({ n: z.number().int() }), heavy: true });
 
-describe("ARC-04@PoC: retries and the job interface", () => {
-  it("ARC-04@PoC FR 4: up to 8 attempts with an exponential delay — 10 s, doubling, at most one hour", () => {
+describe("ARC-04@poc: retries and the job interface", () => {
+  it("ARC-04@poc FR 4: up to 8 attempts with an exponential delay — 10 s, doubling, at most one hour", () => {
     expect(MAX_ATTEMPTS).toBe(8);
     expect([1, 2, 3, 4, 5, 6, 7].map(retryDelayMs)).toEqual(
       [10, 20, 40, 80, 160, 320, 640].map((s) => s * 1000),
@@ -137,7 +137,7 @@ describe("ARC-04@PoC: retries and the job interface", () => {
     );
   });
 
-  it("ARC-04@PoC FR 1: the worker and an unchanged module handler run over a store that is not PostgreSQL", async () => {
+  it("ARC-04@poc FR 1: the worker and an unchanged module handler run over a store that is not PostgreSQL", async () => {
     const store = memoryStore("reports");
     const seen: number[] = [];
     const handler = defineJobHandler({
@@ -160,7 +160,7 @@ describe("ARC-04@PoC: retries and the job interface", () => {
     expect(store.jobs.get("h1/reports.sum/a")!.state).toBe("done");
   });
 
-  it("ARC-04@PoC FR 5: one shared limit of heavy jobs across spaces; the rest of the capacity serves light jobs", async () => {
+  it("ARC-04@poc FR 5: one shared limit of heavy jobs across spaces; the rest of the capacity serves light jobs", async () => {
     const store = memoryStore("reports");
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
@@ -197,8 +197,8 @@ describe("ARC-04@PoC: retries and the job interface", () => {
   });
 });
 
-describe("ARC-04@PoC FR 5 / #1158: a module with a backlog does not keep the module after it without a slot", () => {
-  it("ARC-04@PoC FR 5: two passes are enough for the second module's job to run behind a first module with six jobs and two slots", async () => {
+describe("ARC-04@poc FR 5 / #1158: a module with a backlog does not keep the module after it without a slot", () => {
+  it("ARC-04@poc FR 5: two passes are enough for the second module's job to run behind a first module with six jobs and two slots", async () => {
     const first = memoryStore("reports");
     const second = memoryStore("ledger");
     // The first module's jobs hold their slots until the gate opens; a new gate for each pass.
@@ -242,7 +242,7 @@ describe("ARC-04@PoC FR 5 / #1158: a module with a backlog does not keep the mod
     expect([...first.jobs.values()].filter((j) => j.state === "done").length).toBeLessThan(6);
   });
 
-  it("ARC-04@PoC FR 5: modules take turns, so the module right after a busy one waits one pass, not one pass per module", async () => {
+  it("ARC-04@poc FR 5: modules take turns, so the module right after a busy one waits one pass, not one pass per module", async () => {
     // Registration order as in wiring.ts: modules with nothing to do, then the busy one, then the one that starves.
     // A rotation of the first module per pass served the last module first only once in four passes.
     const idle = [memoryStore("accounts"), memoryStore("audit")];
@@ -294,7 +294,7 @@ describe("ARC-04@PoC FR 5 / #1158: a module with a backlog does not keep the mod
   });
 });
 
-describe("ARC-04@PoC FR 5 / #1191: a background job never keeps a foreground job without a slot", () => {
+describe("ARC-04@poc FR 5 / #1191: a background job never keeps a foreground job without a slot", () => {
   // Registration order as in wiring.ts: categorization (the backlog of an import, background) before transactions (the
   // journal hand-off a balance waits for, foreground). Four slots as the worker's default.
   const created = defineJob({
@@ -347,7 +347,7 @@ describe("ARC-04@PoC FR 5 / #1191: a background job never keeps a foreground job
     return { categorization, transactions, worker, pass, close, open: () => open(), started };
   }
 
-  it("ARC-04@PoC FR 5: eight hand-off jobs behind a categorization backlog of twenty are done in two passes of four slots", async () => {
+  it("ARC-04@poc FR 5: eight hand-off jobs behind a categorization backlog of twenty are done in two passes of four slots", async () => {
     const { categorization, transactions, pass, started } = setUp();
     for (let i = 0; i < 20; i++) await put(categorization, created, i);
     for (let i = 0; i < 8; i++) await put(transactions, handOff, i);
@@ -360,7 +360,7 @@ describe("ARC-04@PoC FR 5 / #1191: a background job never keeps a foreground job
     expect([...categorization.jobs.values()].filter((j) => j.state === "queued")).toHaveLength(20);
   });
 
-  it("ARC-04@PoC FR 5: with no foreground job the background backlog takes every slot (no slot stays idle)", async () => {
+  it("ARC-04@poc FR 5: with no foreground job the background backlog takes every slot (no slot stays idle)", async () => {
     const { categorization, worker, close, open, started } = setUp();
     for (let i = 0; i < 20; i++) await put(categorization, created, i);
     close();
@@ -371,7 +371,7 @@ describe("ARC-04@PoC FR 5 / #1191: a background job never keeps a foreground job
     await worker.idle();
   });
 
-  it("ARC-04@PoC FR 5: a hand-off enqueued while the backlog runs takes a slot of the next pass, ahead of the backlog's queued jobs", async () => {
+  it("ARC-04@poc FR 5: a hand-off enqueued while the backlog runs takes a slot of the next pass, ahead of the backlog's queued jobs", async () => {
     const { categorization, transactions, pass, started } = setUp();
     for (let i = 0; i < 20; i++) await put(categorization, created, i);
     await pass(); // the first four of the backlog ran
@@ -383,8 +383,8 @@ describe("ARC-04@PoC FR 5 / #1191: a background job never keeps a foreground job
   });
 });
 
-describe("ARC-04@PoC FR 5 / #1158 (security review): the turn survives a pass that does not start with the first module", () => {
-  it("ARC-04@PoC FR 5: after the turn moved on, the next pass goes to the module after the one that ran, not after its place in the rotated list", async () => {
+describe("ARC-04@poc FR 5 / #1158 (security review): the turn survives a pass that does not start with the first module", () => {
+  it("ARC-04@poc FR 5: after the turn moved on, the next pass goes to the module after the one that ran, not after its place in the rotated list", async () => {
     // One slot, three modules in a row. Pass 1: b runs (turn -> c). Pass 2: c runs (turn -> a). Then a gets work
     // while b still has a backlog: pass 3 must serve a, not b.
     let gate = Promise.resolve();
@@ -435,8 +435,8 @@ describe("ARC-04@PoC FR 5 / #1158 (security review): the turn survives a pass th
 /** A database error of one space: its message names the space, so the log must carry only the class. */
 class StoreUnavailableError extends Error {}
 
-describe("ARC-04@PoC FR 2: with wake-ups a pass serves the spaces that have work, a sweep serves all", () => {
-  it("ARC-04@PoC FR 2: a light pass asks only the woken space; the sweep of the interval asks every space", async () => {
+describe("ARC-04@poc FR 2: with wake-ups a pass serves the spaces that have work, a sweep serves all", () => {
+  it("ARC-04@poc FR 2: a light pass asks only the woken space; the sweep of the interval asks every space", async () => {
     const store = memoryStore("reports");
     const asked: string[] = [];
     const claim = store.claim.bind(store);
@@ -477,7 +477,7 @@ describe("ARC-04@PoC FR 2: with wake-ups a pass serves the spaces that have work
   });
 });
 
-describe("ARC-02@PoC FR 2 / ARC-04@PoC: a failure in one space does not stop the worker pass for the others", () => {
+describe("ARC-02@poc FR 2 / ARC-04@poc: a failure in one space does not stop the worker pass for the others", () => {
   const job = (key: string) => ({ name: sum.name, key, payload: { n: 1 }, heavy: false, traceparent: null });
   const failFor = (store: JobStore, method: "claim" | "pendingEvents", householdId: string): void => {
     const original = store[method].bind(store) as (...args: unknown[]) => Promise<unknown>;
@@ -487,7 +487,7 @@ describe("ARC-02@PoC FR 2 / ARC-04@PoC: a failure in one space does not stop the
     };
   };
 
-  it("ARC-02@PoC FR 2: a store that throws for one space — the other spaces and a later module are served in the same pass", async () => {
+  it("ARC-02@poc FR 2: a store that throws for one space — the other spaces and a later module are served in the same pass", async () => {
     const reports = memoryStore("reports");
     const ledger = memoryStore("ledger");
     const seen: string[] = [];
@@ -530,7 +530,7 @@ describe("ARC-02@PoC FR 2 / ARC-04@PoC: a failure in one space does not stop the
     expect(text).not.toContain("household h");
   });
 
-  it("ARC-02@PoC FR 2: when every step fails (the database is away), the pass fails as a whole (a systematic failure is not hidden)", async () => {
+  it("ARC-02@poc FR 2: when every step fails (the database is away), the pass fails as a whole (a systematic failure is not hidden)", async () => {
     const store = memoryStore("reports");
     for (const h of ["h1", "h2"]) {
       failFor(store, "pendingEvents", h);
@@ -544,7 +544,7 @@ describe("ARC-02@PoC FR 2 / ARC-04@PoC: a failure in one space does not stop the
     expect(telemetry.memory.logRecords().filter((r) => r.body === "worker.space_failed")).toHaveLength(4);
   });
 
-  it("ARC-02@PoC FR 2: a module whose kill switch cannot be read takes no jobs; the next module is still served", async () => {
+  it("ARC-02@poc FR 2: a module whose kill switch cannot be read takes no jobs; the next module is still served", async () => {
     const reports = memoryStore("reports");
     const ledger = memoryStore("ledger");
     const posting = defineJob({ name: "ledger.post", schema: z.object({ n: z.number().int() }) });
@@ -579,10 +579,10 @@ describe("ARC-02@PoC FR 2 / ARC-04@PoC: a failure in one space does not stop the
   });
 });
 
-describe("ARC-02@PoC FR 2: reviewer checks of the «all steps failed» rule and the kill-switch path", () => {
+describe("ARC-02@poc FR 2: reviewer checks of the «all steps failed» rule and the kill-switch path", () => {
   const job = (key: string) => ({ name: sum.name, key, payload: { n: 1 }, heavy: false, traceparent: null });
 
-  it("ARC-02@PoC FR 2: one step that works is enough — the pass resolves and runs that space's job in its own space", async () => {
+  it("ARC-02@poc FR 2: one step that works is enough — the pass resolves and runs that space's job in its own space", async () => {
     const store = memoryStore("reports");
     await store.enqueue("h2", job("a"));
     const claim = store.claim.bind(store);
@@ -611,7 +611,7 @@ describe("ARC-02@PoC FR 2: reviewer checks of the «all steps failed» rule and 
     expect(await exportedText(telemetry)).not.toContain("household h");
   });
 
-  it("ARC-02@PoC FR 2: an unreadable kill switch still hands the module's events over, takes none of its jobs, and logs no message", async () => {
+  it("ARC-02@poc FR 2: an unreadable kill switch still hands the module's events over, takes none of its jobs, and logs no message", async () => {
     const reports = memoryStore("reports");
     const ledger = memoryStore("ledger");
     const posting = defineJob({ name: "ledger.post", schema: z.object({ n: z.number().int() }) });
@@ -650,7 +650,7 @@ describe("ARC-02@PoC FR 2: reviewer checks of the «all steps failed» rule and 
   });
 });
 
-describe("ARC-04@PoC FR 2 / ARC-02@PoC FR 2: wake-ups never serve a space outside the worker's list and never leave one unserved", () => {
+describe("ARC-04@poc FR 2 / ARC-02@poc FR 2: wake-ups never serve a space outside the worker's list and never leave one unserved", () => {
   const job = (key: string) => ({ name: sum.name, key, payload: { n: 1 }, heavy: false, traceparent: null });
   function setup(
     spaces: string[],
@@ -676,7 +676,7 @@ describe("ARC-04@PoC FR 2 / ARC-02@PoC FR 2: wake-ups never serve a space outsid
     return { store, asked, worker, wake: (h: string | null) => wake?.(h) };
   }
 
-  it("ARC-04@PoC FR 2: a wake-up naming a space that is not in the worker's list of spaces is never served", async () => {
+  it("ARC-04@poc FR 2: a wake-up naming a space that is not in the worker's list of spaces is never served", async () => {
     const { asked, worker, wake } = setup(["h1", "h2"]);
     await worker.tick(); // the first pass is a sweep
     asked.length = 0;
@@ -685,7 +685,7 @@ describe("ARC-04@PoC FR 2 / ARC-02@PoC FR 2: wake-ups never serve a space outsid
     expect(asked).toEqual([]);
   });
 
-  it("ARC-04@PoC FR 2: a wake-up is used once: a woken space with nothing to do is not asked again in the next light pass", async () => {
+  it("ARC-04@poc FR 2: a wake-up is used once: a woken space with nothing to do is not asked again in the next light pass", async () => {
     const { asked, worker, wake } = setup(["h1", "h2"]);
     await worker.tick();
     asked.length = 0;
@@ -697,7 +697,7 @@ describe("ARC-04@PoC FR 2 / ARC-02@PoC FR 2: wake-ups never serve a space outsid
     expect(asked).toEqual([]);
   });
 
-  it("ARC-04@PoC FR 2: a space with work and no wake-up is served by the sweep once sweepMs has passed", async () => {
+  it("ARC-04@poc FR 2: a space with work and no wake-up is served by the sweep once sweepMs has passed", async () => {
     const { store, asked, worker } = setup(["h1", "h2", "h3"], { sweepMs: 30 });
     await worker.tick();
     await store.enqueue("h3", job("late")); // e.g. a retry whose run_after came: nothing notifies it
@@ -711,7 +711,7 @@ describe("ARC-04@PoC FR 2 / ARC-02@PoC FR 2: wake-ups never serve a space outsid
     expect(store.jobs.get("h3/reports.sum/late")!.state).toBe("done");
   });
 
-  it("ARC-04@PoC FR 2: a space whose step started work is served in the next pass without a new wake-up", async () => {
+  it("ARC-04@poc FR 2: a space whose step started work is served in the next pass without a new wake-up", async () => {
     const { store, asked, worker, wake } = setup(["h1", "h2"], { concurrency: 2 });
     await worker.tick();
     for (const k of ["a", "b", "c", "d"]) await store.enqueue("h2", job(k));
@@ -725,7 +725,7 @@ describe("ARC-04@PoC FR 2 / ARC-02@PoC FR 2: wake-ups never serve a space outsid
     expect([...store.jobs.values()].every((j) => j.state === "done")).toBe(true);
   });
 
-  it("ARC-04@PoC FR 2: a woken space that found no free slot is served in the next pass without a new wake-up", async () => {
+  it("ARC-04@poc FR 2: a woken space that found no free slot is served in the next pass without a new wake-up", async () => {
     let release: (() => void) | undefined;
     const blocked = new Promise<void>((r) => (release = r));
     let first = true;
@@ -754,7 +754,7 @@ describe("ARC-04@PoC FR 2 / ARC-02@PoC FR 2: wake-ups never serve a space outsid
     expect(store.jobs.get("h2/reports.sum/waits")!.state).toBe("done");
   });
 
-  it("ARC-04@PoC FR 2: a space whose outbox step handed events over is served in the next pass, so a consumer listed before the producer takes the job", async () => {
+  it("ARC-04@poc FR 2: a space whose outbox step handed events over is served in the next pass, so a consumer listed before the producer takes the job", async () => {
     const posting = defineJob({ name: "budget.posting", schema: z.object({ n: z.number().int() }) });
     const consumer = memoryStore("budget");
     const producer = memoryStore("reports");
@@ -778,7 +778,7 @@ describe("ARC-04@PoC FR 2 / ARC-02@PoC FR 2: wake-ups never serve a space outsid
     expect(consumer.jobs.get("h2/budget.posting/e1")!.state).toBe("done");
   });
 
-  it("ARC-04@PoC FR 2: a wake-up ends the idle wait of a started worker at once, not after pollMs", async () => {
+  it("ARC-04@poc FR 2: a wake-up ends the idle wait of a started worker at once, not after pollMs", async () => {
     const store = memoryStore("reports");
     let wake: ((h: string | null) => void) | undefined;
     const worker = createWorker({
@@ -800,7 +800,7 @@ describe("ARC-04@PoC FR 2 / ARC-02@PoC FR 2: wake-ups never serve a space outsid
       await worker.stop();
     }
   });
-  it("ARC-04@PoC FR 2: a backlog longer than the free slots is drained as jobs end, not one batch per pollMs (#915)", async () => {
+  it("ARC-04@poc FR 2: a backlog longer than the free slots is drained as jobs end, not one batch per pollMs (#915)", async () => {
     // The FLW-41 AC4 flake: 58 audit jobs queued ahead of a new transaction's job; with every slot busy a pass started
     // nothing and the worker slept pollMs (1 s), so the backlog went at one batch of `concurrency` per second.
     const store = memoryStore("reports");
@@ -835,8 +835,8 @@ describe("ARC-04@PoC FR 2 / ARC-02@PoC FR 2: wake-ups never serve a space outsid
   });
 });
 
-describe("ARC-04@PoC FR 5 / #1743: a freed slot is offered to the module that waited, not to every module of the space", () => {
-  it("ARC-04@PoC FR 5: a backlog of one module drains with a few asks of the ten idle modules, not one ask per finished job", async () => {
+describe("ARC-04@poc FR 5 / #1743: a freed slot is offered to the module that waited, not to every module of the space", () => {
+  it("ARC-04@poc FR 5: a backlog of one module drains with a few asks of the ten idle modules, not one ask per finished job", async () => {
     // On a CI runner every round trip costs ~1 ms: a pass over all modules per freed slot (about 60 round trips) kept a
     // backlog of 1 000 hand-offs at ~4 jobs a second (PR 1743, ACC-POC-09 closing balances). Idle modules are asked at
     // the wake-up and by the sweep only.
@@ -899,7 +899,7 @@ describe("ARC-04@PoC FR 5 / #1743: a freed slot is offered to the module that wa
   });
 });
 
-describe("ARC-04@PoC v2 FR 5: a space's heavy jobs have their own limit, and spaces take turns", () => {
+describe("ARC-04@accounts FR 5: a space's heavy jobs have their own limit, and spaces take turns", () => {
   const put = (store: ReturnType<typeof memoryStore>, h: string, job: typeof sum, key: string) =>
     store.enqueue(h, {
       name: job.name,
@@ -909,7 +909,7 @@ describe("ARC-04@PoC v2 FR 5: a space's heavy jobs have their own limit, and spa
       traceparent: null,
     });
 
-  it("ARC-04@PoC v2 FR 5: a space with three imports runs one at a time; the other space's import takes the second heavy slot", async () => {
+  it("ARC-04@accounts FR 5: a space with three imports runs one at a time; the other space's import takes the second heavy slot", async () => {
     const store = memoryStore("reports");
     let open!: () => void;
     const gate = new Promise<void>((r) => (open = r));
@@ -945,7 +945,7 @@ describe("ARC-04@PoC v2 FR 5: a space's heavy jobs have their own limit, and spa
     expect([...store.jobs.values()].every((j) => j.state === "done")).toBe(true);
   });
 
-  it("ARC-04@PoC v2 FR 5: limits are checked — heavyPerSpace between 1 and heavyLimit; one slot gives one heavy job of one space", () => {
+  it("ARC-04@accounts FR 5: limits are checked — heavyPerSpace between 1 and heavyLimit; one slot gives one heavy job of one space", () => {
     expect(() => createWorker({ queues: [], households: async () => [], heavyPerSpace: 0 })).toThrow(
       "heavyPerSpace",
     );
@@ -956,7 +956,7 @@ describe("ARC-04@PoC v2 FR 5: a space's heavy jobs have their own limit, and spa
     expect(() => createWorker({ queues: [], households: async () => [], concurrency: 1 })).not.toThrow();
   });
 
-  it("ARC-04@PoC v2 FR 5: spaces take turns — after a pass with no free slot, the space that waited goes first, not the busy one", async () => {
+  it("ARC-04@accounts FR 5: spaces take turns — after a pass with no free slot, the space that waited goes first, not the busy one", async () => {
     const store = memoryStore("reports");
     let open = (): void => undefined;
     let gate = Promise.resolve();
@@ -990,7 +990,7 @@ describe("ARC-04@PoC v2 FR 5: a space's heavy jobs have their own limit, and spa
     expect(order.slice(0, 2)).toEqual(["h1", "h2"]);
   });
 
-  it("ARC-04@PoC v2 FR 5: a failed heavy job frees its space's place — the retry runs and nothing stays counted", async () => {
+  it("ARC-04@accounts FR 5: a failed heavy job frees its space's place — the retry runs and nothing stays counted", async () => {
     const store = memoryStore("reports");
     let fails = 1;
     const handlers = [
@@ -1018,7 +1018,7 @@ describe("ARC-04@PoC v2 FR 5: a space's heavy jobs have their own limit, and spa
   });
 });
 
-describe("ARC-04@PoC FR 5 / #1269: aging, the module turn and the space turn of the background tier", () => {
+describe("ARC-04@poc FR 5 / #1269: aging, the module turn and the space turn of the background tier", () => {
   const created = defineJob({
     name: "categorization.transaction-created",
     schema: z.object({ n: z.number().int() }),
@@ -1072,7 +1072,7 @@ describe("ARC-04@PoC FR 5 / #1269: aging, the module turn and the space turn of 
     return { categorization, insights, transactions, worker, pass, started };
   }
 
-  it("ARC-04@PoC FR 5: a background job runs under a continuous foreground load once it has waited the maximum, one per interval", async () => {
+  it("ARC-04@poc FR 5: a background job runs under a continuous foreground load once it has waited the maximum, one per interval", async () => {
     let clock = 1_000;
     const { categorization, transactions, pass } = rig({
       concurrency: 1,
@@ -1096,7 +1096,7 @@ describe("ARC-04@PoC FR 5 / #1269: aging, the module turn and the space turn of 
     expect(await pass()).toEqual(["h1/category"]);
   });
 
-  it("ARC-04@PoC FR 5: the aged turn starts one background job and the foreground jobs take the other slots of the same pass", async () => {
+  it("ARC-04@poc FR 5: the aged turn starts one background job and the foreground jobs take the other slots of the same pass", async () => {
     let clock = 0;
     const { categorization, transactions, pass } = rig({
       concurrency: 2,
@@ -1112,7 +1112,7 @@ describe("ARC-04@PoC FR 5 / #1269: aging, the module turn and the space turn of 
     expect(await pass()).toEqual(["h1/category", "h1/hand-off"]);
   });
 
-  it("ARC-04@PoC FR 5: a background tier that was never blocked is not aged (no foreground job waits for it)", async () => {
+  it("ARC-04@poc FR 5: a background tier that was never blocked is not aged (no foreground job waits for it)", async () => {
     let clock = 0;
     const { categorization, transactions, pass } = rig({
       concurrency: 2,
@@ -1126,7 +1126,7 @@ describe("ARC-04@PoC FR 5 / #1269: aging, the module turn and the space turn of 
     expect(await pass()).toEqual(["h1/hand-off", "h1/hand-off"]);
   });
 
-  it("ARC-02@PoC FR 2 / ARC-04@PoC FR 5: the aged turn keeps the kill switch of the background module", async () => {
+  it("ARC-02@poc FR 2 / ARC-04@poc FR 5: the aged turn keeps the kill switch of the background module", async () => {
     let clock = 0;
     const categorization = memoryStore("categorization");
     const transactions = memoryStore("transactions");
@@ -1162,7 +1162,7 @@ describe("ARC-04@PoC FR 5 / #1269: aging, the module turn and the space turn of 
     expect([...categorization.jobs.values()].every((j) => j.state === "queued")).toBe(true);
   });
 
-  it("ARC-04@PoC FR 5: two modules with background backlogs alternate inside the background tier", async () => {
+  it("ARC-04@poc FR 5: two modules with background backlogs alternate inside the background tier", async () => {
     const { categorization, insights, pass } = rig({ concurrency: 1, households: ["h1"] });
     for (let i = 0; i < 3; i++) {
       await put(categorization, "h1", created.name, i);
@@ -1180,7 +1180,7 @@ describe("ARC-04@PoC FR 5 / #1269: aging, the module turn and the space turn of 
     ]);
   });
 
-  it("ARC-04@PoC FR 5: the space turn of the background tier is its own — a foreground job of a space does not move it", async () => {
+  it("ARC-04@poc FR 5: the space turn of the background tier is its own — a foreground job of a space does not move it", async () => {
     const { categorization, transactions, pass } = rig({ concurrency: 1, households: ["h1", "h2"] });
     for (let i = 0; i < 2; i++) {
       await put(categorization, "h1", created.name, i);
@@ -1194,7 +1194,7 @@ describe("ARC-04@PoC FR 5 / #1269: aging, the module turn and the space turn of 
   });
 });
 
-describe("ARC-04@PoC FR 5 / #1191 (security review): the background tier keeps the kill switch and serves every space's foreground first", () => {
+describe("ARC-04@poc FR 5 / #1191 (security review): the background tier keeps the kill switch and serves every space's foreground first", () => {
   const created = defineJob({
     name: "categorization.transaction-created",
     schema: z.object({ n: z.number().int() }),
@@ -1204,7 +1204,7 @@ describe("ARC-04@PoC FR 5 / #1191 (security review): the background tier keeps t
   const put = (store: ReturnType<typeof memoryStore>, householdId: string, name: string, n: number) =>
     store.enqueue(householdId, { name, key: String(n), payload: { n }, heavy: false, traceparent: null });
 
-  it("ARC-02@PoC FR 2: a module switched off takes none of its background jobs", async () => {
+  it("ARC-02@poc FR 2: a module switched off takes none of its background jobs", async () => {
     const categorization = memoryStore("categorization");
     for (let i = 0; i < 3; i++) await put(categorization, "h1", created.name, i);
     const seen: number[] = [];
@@ -1224,7 +1224,7 @@ describe("ARC-04@PoC FR 5 / #1191 (security review): the background tier keeps t
     expect([...categorization.jobs.values()].every((j) => j.state === "queued")).toBe(true);
   });
 
-  it("ARC-04@PoC FR 5: a foreground job of a later space takes the slot before the background backlog of an earlier space", async () => {
+  it("ARC-04@poc FR 5: a foreground job of a later space takes the slot before the background backlog of an earlier space", async () => {
     const categorization = memoryStore("categorization");
     const transactions = memoryStore("transactions");
     for (let i = 0; i < 5; i++) await put(categorization, "h1", created.name, i);
@@ -1269,7 +1269,7 @@ describe("ARC-04@PoC FR 5 / #1191 (security review): the background tier keeps t
   });
 });
 
-describe("ARC-04@PoC FR 4 / #1158: a job waiting for a precondition is deferred, not failed", () => {
+describe("ARC-04@poc FR 4 / #1158: a job waiting for a precondition is deferred, not failed", () => {
   const enqueueOne = (store: JobStore) =>
     store.enqueue("h1", { name: sum.name, key: "a", payload: { n: 1 }, heavy: false, traceparent: null });
   const run = async (store: ReturnType<typeof memoryStore>, handler: ReturnType<typeof defineJobHandler>) => {
@@ -1283,7 +1283,7 @@ describe("ARC-04@PoC FR 4 / #1158: a job waiting for a precondition is deferred,
     return store.jobs.get("h1/reports.sum/a")!;
   };
 
-  it("ARC-04@PoC FR 4: a deferral puts the job back with a fixed delay and gives the attempt back, however often it repeats", async () => {
+  it("ARC-04@poc FR 4: a deferral puts the job back with a fixed delay and gives the attempt back, however often it repeats", async () => {
     const store = memoryStore("reports");
     let waits = 0;
     const handler = defineJobHandler({
@@ -1309,7 +1309,7 @@ describe("ARC-04@PoC FR 4 / #1158: a job waiting for a precondition is deferred,
     expect(store.calls.some((c) => c.op === "fail")).toBe(false);
   });
 
-  it("ARC-04@PoC FR 4: the delay is the handler's own or the worker's override, and the bound is the handler's or the default", async () => {
+  it("ARC-04@poc FR 4: the delay is the handler's own or the worker's override, and the bound is the handler's or the default", async () => {
     const own = await (async () => {
       const store = memoryStore("reports");
       await run(
@@ -1344,7 +1344,7 @@ describe("ARC-04@PoC FR 4 / #1158: a job waiting for a precondition is deferred,
     expect(() => new JobDeferred({ maxWaitMs: -1 })).toThrow(RangeError);
   });
 
-  it("ARC-04@PoC FR 4: past the time bound the deferral fails the job with the backoff and the attempt it used", async () => {
+  it("ARC-04@poc FR 4: past the time bound the deferral fails the job with the backoff and the attempt it used", async () => {
     const store = memoryStore("reports", "expired");
     const job = await run(
       store,
@@ -1361,7 +1361,7 @@ describe("ARC-04@PoC FR 4 / #1158: a job waiting for a precondition is deferred,
     expect(job.attempts).toBe(1);
   });
 
-  it("ARC-04@PoC FR 4: a job that lost its lease while deferring, or whose deferral cannot be stored, is not failed", async () => {
+  it("ARC-04@poc FR 4: a job that lost its lease while deferring, or whose deferral cannot be stored, is not failed", async () => {
     for (const outcome of ["lost", "throw"] as const) {
       const store = memoryStore("reports", outcome);
       await run(
@@ -1377,7 +1377,7 @@ describe("ARC-04@PoC FR 4 / #1158: a job waiting for a precondition is deferred,
     }
   });
 
-  it("ARC-04@PoC FR 4: a real failure still uses the backoff and the attempt, and a dead job is not deferred", async () => {
+  it("ARC-04@poc FR 4: a real failure still uses the backoff and the attempt, and a dead job is not deferred", async () => {
     const store = memoryStore("reports");
     const job = await run(
       store,

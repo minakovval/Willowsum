@@ -4,8 +4,8 @@
 **Реліз:** main-flows · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: BUD-11@PoC
-- Залежить від: BUD-01@main-flows, BUD-12@main-flows, BUD-14@main-flows, FIN-01@main-flows, FIN-03@main-flows, FIN-12@PoC, IMP-04@main-flows, IMP-08@main-flows
+- Розширює: BUD-11@poc
+- Залежить від: BUD-01@main-flows, BUD-12@main-flows, BUD-14@main-flows, FIN-01@main-flows, FIN-03@main-flows, FIN-12@poc, IMP-04@main-flows, IMP-08@main-flows
 - Дизайн: S-025, S-048, S-053, S-055a
 - Спільні правила: П-6, П-10, П-12, П-17, П-24
 - Сценарії: —

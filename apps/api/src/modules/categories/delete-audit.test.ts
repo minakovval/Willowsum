@@ -10,7 +10,7 @@ import {
 } from "./application/index.ts";
 
 /**
- * BUD-01@PoC FR 12 (#277 item 4): the audit path of a category's delete, without a database. The entry is `delete`,
+ * BUD-01@poc FR 12 (#277 item 4): the audit path of a category's delete, without a database. The entry is `delete`,
  * lists every field before with each after null, is the user's from the web, and is written after the row went and
  * only when it did. Synthetic values.
  */
@@ -35,8 +35,8 @@ const stored: StoredCategory = {
   version: 2,
 };
 
-describe("BUD-01@PoC FR 12 (#277 item 4): `categoriesAudit` on a delete", () => {
-  it("BUD-01@PoC FR 12: a delete is one `delete` entry of the user from the web, every field before and null after", async () => {
+describe("BUD-01@poc FR 12 (#277 item 4): `categoriesAudit` on a delete", () => {
+  it("BUD-01@poc FR 12: a delete is one `delete` entry of the user from the web, every field before and null after", async () => {
     const recorded: { householdId: string; entry: AuditEntryInput }[] = [];
     const audit = categoriesAudit({
       record: async (householdId, entry) => {
@@ -69,7 +69,7 @@ describe("BUD-01@PoC FR 12 (#277 item 4): `categoriesAudit` on a delete", () => 
   });
 });
 
-describe("BUD-01@PoC FR 12 (#277 item 4): `deleteCategory` writes the audit entry once, after the delete, and only when it deleted", () => {
+describe("BUD-01@poc FR 12 (#277 item 4): `deleteCategory` writes the audit entry once, after the delete, and only when it deleted", () => {
   const entries = { limit: { amount: "30.00", currency: "EUR" }, stored: true, planCells: 2 };
   let failDelete = false;
   function setup(category: StoredCategory | null, used: readonly string[] = [], limited = false) {
@@ -128,7 +128,7 @@ describe("BUD-01@PoC FR 12 (#277 item 4): `deleteCategory` writes the audit entr
     return { run, log, audits };
   }
 
-  it("BUD-01@PoC FR 12: an empty custom category — the row goes, then one `delete` entry with the fields before", async () => {
+  it("BUD-01@poc FR 12: an empty custom category — the row goes, then one `delete` entry with the fields before", async () => {
     const { run, log, audits } = setup(stored);
     expect((await run()).kind).toBe("ok");
     expect(log).toEqual(["delete", "audit"]);
@@ -149,7 +149,7 @@ describe("BUD-01@PoC FR 12 (#277 item 4): `deleteCategory` writes the audit entr
     ]);
   });
 
-  it("BUD-01@PoC AC 23: only its limit holds it — unconfirmed, refused naming the limit and nothing changes; confirmed, module budget removes the entries, then the row goes, then one entry with them", async () => {
+  it("BUD-01@poc AC 23: only its limit holds it — unconfirmed, refused naming the limit and nothing changes; confirmed, module budget removes the entries, then the row goes, then one entry with them", async () => {
     const first = setup(stored, [], true);
     const refused = await first.run(false);
     expect(refused).toEqual({
@@ -169,7 +169,7 @@ describe("BUD-01@PoC FR 12 (#277 item 4): `deleteCategory` writes the audit entr
     expect(audits[0]![4]).toMatchObject({ name: "Синтетична категорія", limit: "30.00 EUR", planCells: "2" });
   });
 
-  it("BUD-01@PoC FR 12: the category's delete fails after budget's commit — the request fails, `release` ran once and the category is left without its limit; a retry without `confirmLimit` deletes it", async () => {
+  it("BUD-01@poc FR 12: the category's delete fails after budget's commit — the request fails, `release` ran once and the category is left without its limit; a retry without `confirmLimit` deletes it", async () => {
     const { run, log, audits } = setup(stored, [], true);
     failDelete = true;
     await expect(run(true)).rejects.toThrow("injected");
@@ -180,7 +180,7 @@ describe("BUD-01@PoC FR 12 (#277 item 4): `deleteCategory` writes the audit entr
     expect(audits[0]![4]).not.toHaveProperty("limit");
   });
 
-  it("BUD-01@PoC AC 19: held by transactions — refused with the reason and its count, even confirmed; the limit is not removed", async () => {
+  it("BUD-01@poc AC 19: held by transactions — refused with the reason and its count, even confirmed; the limit is not removed", async () => {
     const { run, log } = setup(stored, [CATEGORY], true);
     const refused = await run(true);
     expect(refused).toMatchObject({ kind: "not-empty", usage: { transactions: 40, budget: entries } });
@@ -193,7 +193,7 @@ describe("BUD-01@PoC FR 12 (#277 item 4): `deleteCategory` writes the audit entr
     ["unknown", null, [], "not-found"],
     ["retired", { ...stored, state: "retired" as const }, [], "not-found"],
   ] as const)(
-    "BUD-01@PoC FR 12: %s — refused as %s, nothing deleted and no entry",
+    "BUD-01@poc FR 12: %s — refused as %s, nothing deleted and no entry",
     async (_name, category, used, kind) => {
       const { run, log } = setup(category as StoredCategory | null, used);
       expect((await run()).kind).toBe(kind);

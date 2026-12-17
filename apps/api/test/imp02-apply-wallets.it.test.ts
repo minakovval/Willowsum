@@ -29,7 +29,7 @@ import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-02@PoC FR 2, AC1: the apply of an import batch binds each row to the pair «рахунок, валюта» and makes the wallet
+ * IMP-02@poc FR 2, AC1: the apply of an import batch binds each row to the pair «рахунок, валюта» and makes the wallet
  * of a new currency (module accounts, in its own transaction; its journal account and audit entry by the hand-off),
  * through the real API on a real PostgreSQL with the real accounts directory. A single-currency account is not made
  * multi-currency by a file (FR 3). Every name and amount is synthetic; the clock is the test's.
@@ -262,8 +262,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-02@PoC FR 2: a row binds to the pair «рахунок, валюта»; the wallet of a new currency is made when the batch is applied", () => {
-  it("IMP-02@PoC AC1: a file with EUR, UAH and PLN on a multi-currency account (EUR, UAH) — the rows go to three wallets and the PLN wallet is made", async () => {
+describe("IMP-02@poc FR 2: a row binds to the pair «рахунок, валюта»; the wallet of a new currency is made when the batch is applied", () => {
+  it("IMP-02@poc AC1: a file with EUR, UAH and PLN on a multi-currency account (EUR, UAH) — the rows go to three wallets and the PLN wallet is made", async () => {
     const space = await newSpace();
     const account = await createAccount(space, ["UAH"]);
     expect((await wallets(space.householdId, account)).map((w) => w.currency)).toEqual(["EUR", "UAH"]);
@@ -295,7 +295,7 @@ describe("IMP-02@PoC FR 2: a row binds to the pair «рахунок, валют�
     expect(opened).toHaveLength(1);
   });
 
-  it("IMP-02@PoC FR 2: a second batch with PLN rows, a retry of the first apply and the provisioner called again — the PLN wallet is made once", async () => {
+  it("IMP-02@poc FR 2: a second batch with PLN rows, a retry of the first apply and the provisioner called again — the PLN wallet is made once", async () => {
     const space = await newSpace();
     const account = await createAccount(space, ["UAH"]);
     const first = await parsedBatch(space, account, FILE);
@@ -317,7 +317,7 @@ describe("IMP-02@PoC FR 2: a row binds to the pair «рахунок, валют�
     expect(onPln.map((r) => r.amount).sort()).toEqual(["-12", "-30", "100"]);
   });
 
-  it("IMP-02@PoC FR 2: two batches with PLN rows applied at the same time — one PLN wallet", async () => {
+  it("IMP-02@poc FR 2: two batches with PLN rows applied at the same time — one PLN wallet", async () => {
     const space = await newSpace();
     const account = await createAccount(space, ["UAH"]);
     const a = await parsedBatch(
@@ -339,7 +339,7 @@ describe("IMP-02@PoC FR 2: a row binds to the pair «рахунок, валют�
     expect(await written(space.householdId, account)).toHaveLength(2);
   });
 
-  it("IMP-02@PoC FR 3: a single-currency account (one wallet) and a PLN row — no wallet is made and nothing is written", async () => {
+  it("IMP-02@poc FR 3: a single-currency account (one wallet) and a PLN row — no wallet is made and nothing is written", async () => {
     const space = await newSpace();
     const account = await createAccount(space, []);
     const batch = await parsedBatch(space, account, FILE);
@@ -349,7 +349,7 @@ describe("IMP-02@PoC FR 2: a row binds to the pair «рахунок, валют�
     expect(await written(space.householdId, account)).toEqual([]);
   });
 
-  it("IMP-02@PoC FR 3: a single-currency account confirmed as the file's own despite its currency — the apply refuses the PLN and UAH rows, no wallet is made", async () => {
+  it("IMP-02@poc FR 3: a single-currency account confirmed as the file's own despite its currency — the apply refuses the PLN and UAH rows, no wallet is made", async () => {
     const space = await newSpace();
     const account = await createAccount(space, []);
     const batch = await parsedBatch(space, account, FILE);

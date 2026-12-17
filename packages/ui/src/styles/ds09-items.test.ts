@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { cssDeclarations, layers, layout, radii, shadows, space, SCRIM_BLUR } from "../tokens/index.ts";
 
 /**
- * DS-09@PoC items 1–8 and criteria 1, 2, 3, 4 and 6 on the real stylesheets (light theme, 1280 px): the scales,
+ * DS-09@poc items 1–8 and criteria 1, 2, 3, 4 and 6 on the real stylesheets (light theme, 1280 px): the scales,
  * the radii of the named components, the shadow levels and the layers. Criterion 5 is `tokens/no-literals.test.ts`.
  */
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
@@ -53,8 +53,8 @@ function px(value: string): number {
 const radius = (selector: string) => px(find(selector, "border-radius") ?? "");
 const z = (selector: string) => px(find(selector, "z-index") ?? "");
 
-describe("DS-09@PoC scales (stylesheets)", () => {
-  it("DS-09@PoC FR 1: the spacing steps are 4, 8, 12, 16, 24, 32, 48 and 64 px, and no stylesheet spaces anything with a literal length", () => {
+describe("DS-09@poc scales (stylesheets)", () => {
+  it("DS-09@poc FR 1: the spacing steps are 4, 8, 12, 16, 24, 32, 48 and 64 px, and no stylesheet spaces anything with a literal length", () => {
     const steps = Object.entries(space).map(([k, v]): [string, string] => [`--ws-${k}`, `${v}px`]);
     expect(steps.map(([k]) => k)).toHaveLength(8);
     for (const [k, v] of steps) expect(vars.get(k)).toBe(v);
@@ -71,7 +71,7 @@ describe("DS-09@PoC scales (stylesheets)", () => {
     }
   });
 
-  it("DS-09@PoC FR 2: card padding and the grid gap are 16 px under 600 px and 24 px from 600 px", () => {
+  it("DS-09@poc FR 2: card padding and the grid gap are 16 px under 600 px and 24 px from 600 px", () => {
     expect(vars.get("--ws-card-padding")).toBe("16px");
     expect(vars.get("--ws-gutter")).toBe("16px");
     const medium = cssDeclarations(tokensCss).filter((d) => d.atRules.includes("@media (min-width: 600px)"));
@@ -80,7 +80,7 @@ describe("DS-09@PoC scales (stylesheets)", () => {
     expect(find(".ws-card", "padding")).toBe("var(--ws-card-padding)");
   });
 
-  it("DS-09@PoC FR 3: the radius tokens are 0, 4, 8, 14, 16 and 999 px and the product uses them as listed", () => {
+  it("DS-09@poc FR 3: the radius tokens are 0, 4, 8, 14, 16 and 999 px and the product uses them as listed", () => {
     expect(radii).toEqual({
       "radius-none": 0,
       "radius-sm": 4,
@@ -106,7 +106,7 @@ describe("DS-09@PoC scales (stylesheets)", () => {
     expect(radius(".ws-dialog-close.ws-icon-button")).toBe(999);
   });
 
-  it("DS-09@PoC FR 4: besides the scale only 6 px (segment, menu item, skeleton), 10 px and 12 px radii exist", () => {
+  it("DS-09@poc FR 4: besides the scale only 6 px (segment, menu item, skeleton), 10 px and 12 px radii exist", () => {
     const values = new Set<number>();
     for (const d of decls) {
       if (d.property !== "border-radius") continue;
@@ -122,7 +122,7 @@ describe("DS-09@PoC scales (stylesheets)", () => {
     expect(radius(".ws-field-box")).toBe(radii["radius-md"]);
   });
 
-  it("DS-09@PoC FR 5: shadow levels — flat surface has none; raised, popover and dialog have the listed light values; scrim and overlay are navy", () => {
+  it("DS-09@poc FR 5: shadow levels — flat surface has none; raised, popover and dialog have the listed light values; scrim and overlay are navy", () => {
     expect(shadows["shadow-raised"].light).toBe(
       "0 1px 2px rgba(11, 37, 69, 0.10), 0 4px 12px rgba(11, 37, 69, 0.06)",
     );
@@ -146,7 +146,7 @@ describe("DS-09@PoC scales (stylesheets)", () => {
     expect(find(".ws-dialog", "box-shadow")).toBe("var(--ws-shadow-dialog)");
   });
 
-  it("DS-09@PoC FR 6: there are no other shadow levels — every outer shadow is one of the three tokens; the rest are inset markers or a 1 px divider", () => {
+  it("DS-09@poc FR 6: there are no other shadow levels — every outer shadow is one of the three tokens; the rest are inset markers or a 1 px divider", () => {
     const shadowDecls = decls.filter((d) => d.property === "box-shadow" || d.property === "text-shadow");
     expect(shadowDecls.length).toBeGreaterThan(10);
     for (const d of shadowDecls) {
@@ -160,7 +160,7 @@ describe("DS-09@PoC scales (stylesheets)", () => {
     expect(Object.keys(shadows)).toEqual(["shadow-raised", "shadow-popover", "shadow-dialog"]);
   });
 
-  it("DS-09@PoC FR 7: the z-index scale is 0, 1–4, 10, 30, 40, 45, 50, 60 and 1000, and the layers the product sets are on it", () => {
+  it("DS-09@poc FR 7: the z-index scale is 0, 1–4, 10, 30, 40, 45, 50, 60 and 1000, and the layers the product sets are on it", () => {
     expect(Object.values(layers)).toEqual([0, 1, 2, 3, 4, 10, 30, 40, 45, 50, 60, 1000]);
     for (const [k, v] of Object.entries(layers)) expect(vars.get(`--ws-${k}`)).toBe(String(v));
     const used = decls.filter((d) => d.property === "z-index");
@@ -181,7 +181,7 @@ describe("DS-09@PoC scales (stylesheets)", () => {
     expect(find(".ws-dialog", "z-index")).toBeUndefined();
   });
 
-  it("DS-09@PoC FR 8: the content is at most 1200 px wide; the rail is 64 px and the sidebar 212 px", () => {
+  it("DS-09@poc FR 8: the content is at most 1200 px wide; the rail is 64 px and the sidebar 212 px", () => {
     expect(layout["content-max"]).toBe(1200);
     expect(layout["rail-width"]).toBe(64);
     expect(layout["sidebar-width"]).toBe(212);
@@ -194,8 +194,8 @@ describe("DS-09@PoC scales (stylesheets)", () => {
   });
 });
 
-describe("DS-09@PoC criteria (stylesheets)", () => {
-  it("DS-09@PoC AC1: the button, field, card, badge and dialog measure 8, 8, 8, 4 and 16 px; the goal progress bar is a 999 px pill", () => {
+describe("DS-09@poc criteria (stylesheets)", () => {
+  it("DS-09@poc AC1: the button, field, card, badge and dialog measure 8, 8, 8, 4 and 16 px; the goal progress bar is a 999 px pill", () => {
     expect([".ws-button", ".ws-field-box", ".ws-card", ".ws-badge", ".ws-dialog"].map(radius)).toEqual([
       8, 8, 8, 4, 16,
     ]);
@@ -203,7 +203,7 @@ describe("DS-09@PoC criteria (stylesheets)", () => {
     expect(radius(".ws-progress-fill")).toBe(999);
   });
 
-  it("DS-09@PoC AC2, CMP-53@PoC AC1: no screen shows more than one `shadow-raised` card", () => {
+  it("DS-09@poc AC2, CMP-53@poc AC1: no screen shows more than one `shadow-raised` card", () => {
     const web = here("../../../../apps/web/src/");
     const sources = walk(web).filter((f) => /\.tsx$/.test(f) && !/\.test\./.test(f));
     expect(sources.length).toBeGreaterThan(20);
@@ -228,7 +228,7 @@ describe("DS-09@PoC criteria (stylesheets)", () => {
     );
   });
 
-  it("DS-09@PoC AC3: the dialog is a top-layer element above the sticky bar, navigation and toast, and the page under the scrim is blurred 2 px", () => {
+  it("DS-09@poc AC3: the dialog is a top-layer element above the sticky bar, navigation and toast, and the page under the scrim is blurred 2 px", () => {
     expect(find(".ws-dialog", "z-index")).toBeUndefined();
     expect(find(".ws-dialog::backdrop", "background")).toBe("var(--ws-scrim)");
     expect(find(".ws-dialog::backdrop", "backdrop-filter")).toBe("blur(var(--ws-scrim-blur))");
@@ -237,7 +237,7 @@ describe("DS-09@PoC criteria (stylesheets)", () => {
     expect(Math.max(z(".ws-nav"), z(".ws-toast"), z(".ws-menu"))).toBeLessThan(layers["layer-top"]);
   });
 
-  it("DS-09@PoC AC4: the focused «Перейти до вмісту» link is on layer 1000, at least 44 px tall, and fixed above every page layer", () => {
+  it("DS-09@poc AC4: the focused «Перейти до вмісту» link is on layer 1000, at least 44 px tall, and fixed above every page layer", () => {
     expect(z(".ws-skip")).toBe(1000);
     expect(find(".ws-skip", "position")).toBe("fixed");
     expect(find(".ws-skip", "min-height")).toBe("var(--ws-touch-target)");
@@ -250,7 +250,7 @@ describe("DS-09@PoC criteria (stylesheets)", () => {
     expect(find(".ws-skip:focus", "transform")).toBe("none");
   });
 
-  it("DS-09@PoC AC6: the dialog in the light theme — radius 16, shadow-dialog, scrim 0.36, a 2 px blur behind", () => {
+  it("DS-09@poc AC6: the dialog in the light theme — radius 16, shadow-dialog, scrim 0.36, a 2 px blur behind", () => {
     expect(radius(".ws-dialog")).toBe(16);
     expect(find(".ws-dialog", "box-shadow")).toBe("var(--ws-shadow-dialog)");
     expect(vars.get("--ws-shadow-dialog")).toBe(

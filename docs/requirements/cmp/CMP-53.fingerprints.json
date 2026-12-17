@@ -1,10 +1,10 @@
 {
-  "PoC/AC 1": "136a3925a4fb61cd",
-  "PoC/AC 2": "2062c040e0f903d0",
-  "PoC/AC 3": "7228b7bdf70519cd",
-  "PoC/AC 4": "8b9f40119062006f",
-  "MVP/AC 1": "136a3925a4fb61cd",
-  "MVP/AC 3": "2062c040e0f903d0",
-  "MVP/AC 4": "7228b7bdf70519cd",
-  "MVP/AC 6": "8b9f40119062006f"
+  "poc/AC 1": "136a3925a4fb61cd",
+  "poc/AC 2": "2062c040e0f903d0",
+  "poc/AC 3": "7228b7bdf70519cd",
+  "poc/AC 4": "8b9f40119062006f",
+  "web-mobile/AC 1": "136a3925a4fb61cd",
+  "web-mobile/AC 3": "2062c040e0f903d0",
+  "web-mobile/AC 4": "7228b7bdf70519cd",
+  "web-mobile/AC 6": "8b9f40119062006f"
 }

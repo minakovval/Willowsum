@@ -28,8 +28,8 @@ async function rejectionOf(bytes: Buffer): Promise<RejectionCode> {
   throw new Error("The file was accepted");
 }
 
-describe("type by content (ARC-06@PoC FR 4, NFR-15@PoC FR 18, IMP-01@PoC FR 3)", () => {
-  it("ARC-06@PoC FR 4: CSV, TSV, XLSX and XLS without macros are accepted with the type of their content", async () => {
+describe("type by content (ARC-06@poc FR 4, NFR-15@poc FR 18, IMP-01@poc FR 3)", () => {
+  it("ARC-06@poc FR 4: CSV, TSV, XLSX and XLS without macros are accepted with the type of their content", async () => {
     await expect(inspectFile(csv())).resolves.toMatchObject({
       format: "csv",
       contentType: "text/csv",
@@ -56,7 +56,7 @@ describe("type by content (ARC-06@PoC FR 4, NFR-15@PoC FR 18, IMP-01@PoC FR 3)",
     });
   });
 
-  it("IMP-01@PoC FR 3: Windows-1251 CSV with quoted fields that hold line breaks is CSV", async () => {
+  it("IMP-01@poc FR 3: Windows-1251 CSV with quoted fields that hold line breaks is CSV", async () => {
     // А…я (U+0410…U+044F) are 0xC0…0xFF in Windows-1251.
     const cp1251 = (s: string) =>
       Buffer.from([...s].map((ch) => (ch >= "А" && ch <= "я" ? ch.charCodeAt(0) - 0x350 : ch.charCodeAt(0))));
@@ -66,7 +66,7 @@ describe("type by content (ARC-06@PoC FR 4, NFR-15@PoC FR 18, IMP-01@PoC FR 3)",
     await expect(inspectFile(bom)).resolves.toMatchObject({ format: "csv", rows: 3 });
   });
 
-  it("NFR-15@PoC FR 18: ZIP, DOCX, PDF, HTML and an executable are «Формат не підтримується», whatever their name", async () => {
+  it("NFR-15@poc FR 18: ZIP, DOCX, PDF, HTML and an executable are «Формат не підтримується», whatever their name", async () => {
     expect(await rejectionOf(zip([{ name: "statement.csv", data: csv() }]))).toBe("UNSUPPORTED_FORMAT");
     expect(await rejectionOf(docx())).toBe("UNSUPPORTED_FORMAT");
     expect(await rejectionOf(pdf())).toBe("UNSUPPORTED_FORMAT");
@@ -81,7 +81,7 @@ describe("type by content (ARC-06@PoC FR 4, NFR-15@PoC FR 18, IMP-01@PoC FR 3)",
     );
   });
 
-  it("IMP-01@PoC FR 14: XLSM, XLTM and XLAM books, also named .xlsx, and any vbaProject.bin are refused", async () => {
+  it("IMP-01@poc FR 14: XLSM, XLTM and XLAM books, also named .xlsx, and any vbaProject.bin are refused", async () => {
     expect(await rejectionOf(xlsx({ main: XLSM_MAIN, vbaProject: true }))).toBe("UNSUPPORTED_FORMAT");
     expect(await rejectionOf(xlsx({ main: "application/vnd.ms-excel.template.macroEnabled.main+xml" }))).toBe(
       "UNSUPPORTED_FORMAT",
@@ -97,7 +97,7 @@ describe("type by content (ARC-06@PoC FR 4, NFR-15@PoC FR 18, IMP-01@PoC FR 3)",
     ).toBe("UNSUPPORTED_FORMAT");
   });
 
-  it("IMP-01@PoC FR 14: external links, DDE, embedded objects and XML with DOCTYPE or ENTITY are refused before any cell is read", async () => {
+  it("IMP-01@poc FR 14: external links, DDE, embedded objects and XML with DOCTYPE or ENTITY are refused before any cell is read", async () => {
     const extra = (name: string, data = "<x/>") => xlsx({ extraParts: [{ name, data }] });
     expect(await rejectionOf(extra("xl/externalLinks/externalLink1.xml"))).toBe("UNSUPPORTED_FORMAT");
     expect(await rejectionOf(extra("xl/embeddings/oleObject1.bin", "MZ"))).toBe("UNSUPPORTED_FORMAT");
@@ -110,7 +110,7 @@ describe("type by content (ARC-06@PoC FR 4, NFR-15@PoC FR 18, IMP-01@PoC FR 3)",
     ).toBe("UNSUPPORTED_FORMAT");
   });
 
-  it("IMP-01@PoC FR 14: XLS with VBA or macros, Excel 5/95, embedded objects and external links are refused", async () => {
+  it("IMP-01@poc FR 14: XLS with VBA or macros, Excel 5/95, embedded objects and external links are refused", async () => {
     expect(await rejectionOf(xls({ extra: [{ name: "_VBA_PROJECT_CUR" }] }))).toBe("UNSUPPORTED_FORMAT");
     expect(await rejectionOf(xls({ extra: [{ name: "Macros" }] }))).toBe("UNSUPPORTED_FORMAT");
     expect(await rejectionOf(xls({ sheets: [[[1]], [[2]]], sheetKinds: [0, 1] }))).toBe("UNSUPPORTED_FORMAT");
@@ -121,7 +121,7 @@ describe("type by content (ARC-06@PoC FR 4, NFR-15@PoC FR 18, IMP-01@PoC FR 3)",
     expect(await rejectionOf(xls({ externalLink: true }))).toBe("UNSUPPORTED_FORMAT");
   });
 
-  it("IMP-01@PoC FR 14: encrypted books are «Файл зашифровано»", async () => {
+  it("IMP-01@poc FR 14: encrypted books are «Файл зашифровано»", async () => {
     expect(await rejectionOf(xls({ filePass: true }))).toBe("ENCRYPTED");
     // An encrypted XLSX is a compound file with EncryptionInfo and EncryptedPackage.
     const encrypted = cfb([
@@ -131,7 +131,7 @@ describe("type by content (ARC-06@PoC FR 4, NFR-15@PoC FR 18, IMP-01@PoC FR 3)",
     expect(await rejectionOf(encrypted)).toBe("ENCRYPTED");
   });
 
-  it("IMP-01@PoC FR 14: damaged files are «Файл пошкоджено», without looping", async () => {
+  it("IMP-01@poc FR 14: damaged files are «Файл пошкоджено», without looping", async () => {
     const book = xlsx();
     expect(await rejectionOf(book.subarray(0, book.length - 30))).toBe("CORRUPTED");
     const flipped = Buffer.from(book);
@@ -143,13 +143,13 @@ describe("type by content (ARC-06@PoC FR 4, NFR-15@PoC FR 18, IMP-01@PoC FR 3)",
     expect(await rejectionOf(xls().subarray(0, 1024))).toBe("CORRUPTED");
   });
 
-  it("IMP-01@PoC EC3: a file without transactions is «У файлі немає транзакцій»", async () => {
+  it("IMP-01@poc EC3: a file without transactions is «У файлі немає транзакцій»", async () => {
     expect(await rejectionOf(Buffer.alloc(0))).toBe("NO_TRANSACTIONS");
     expect(await rejectionOf(Buffer.from(" \r\n\r\n"))).toBe("NO_TRANSACTIONS");
     expect(await rejectionOf(xlsx({ rows: [] }))).toBe("NO_TRANSACTIONS");
   });
 
-  it("IMP-01@PoC EC2: an encrypted Excel book is refused with the request to remove the password", async () => {
+  it("IMP-01@poc EC2: an encrypted Excel book is refused with the request to remove the password", async () => {
     const err = await inspectFile(xls({ filePass: true })).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(FileRejectedError);
     expect((err as FileRejectedError).rejection.message.uk).toBe(
@@ -158,8 +158,8 @@ describe("type by content (ARC-06@PoC FR 4, NFR-15@PoC FR 18, IMP-01@PoC FR 3)",
   });
 });
 
-describe("ZIP package limits while unpacking (ARC-06@PoC FR 4, NFR-15@PoC FR 18)", () => {
-  it("ARC-06@PoC FR 4: more than 1 000 elements is refused", async () => {
+describe("ZIP package limits while unpacking (ARC-06@poc FR 4, NFR-15@poc FR 18)", () => {
+  it("ARC-06@poc FR 4: more than 1 000 elements is refused", async () => {
     const parts = Array.from({ length: FILE_LIMITS.zipEntries + 1 }, (_, i) => ({
       name: `x/${i}.txt`,
       data: "a",
@@ -172,7 +172,7 @@ describe("ZIP package limits while unpacking (ARC-06@PoC FR 4, NFR-15@PoC FR 18)
     await expect(inspectFile(xlsx({ extraParts: ok }))).resolves.toMatchObject({ format: "xlsx" });
   });
 
-  it("ARC-06@PoC FR 4: an element compressed over 100:1 is refused, also when its declared size lies", async () => {
+  it("ARC-06@poc FR 4: an element compressed over 100:1 is refused, also when its declared size lies", async () => {
     const bomb = Buffer.alloc(1024 * 1024, 0x20); // 1 MiB of spaces deflates far beyond 100:1
     expect(await rejectionOf(xlsx({ extraParts: [{ name: "xl/styles.xml", data: bomb }] }))).toBe(
       "ARCHIVE_LIMIT",
@@ -183,7 +183,7 @@ describe("ZIP package limits while unpacking (ARC-06@PoC FR 4, NFR-15@PoC FR 18)
   });
 
   it(
-    "ARC-06@PoC FR 4: more than 512 MiB after unpacking is refused while unpacking",
+    "ARC-06@poc FR 4: more than 512 MiB after unpacking is refused while unpacking",
     async () => {
       // Elements of runs of one random byte compress about 25:1 — under the ratio — and together pass 512 MiB.
       const chunk = Buffer.alloc(8 * 1024 * 1024);
@@ -197,7 +197,7 @@ describe("ZIP package limits while unpacking (ARC-06@PoC FR 4, NFR-15@PoC FR 18)
     UNPACK_TIMEOUT_MS,
   );
 
-  it("ARC-06@PoC FR 4: overlapping elements are a damaged package", async () => {
+  it("ARC-06@poc FR 4: overlapping elements are a damaged package", async () => {
     const book = xlsx();
     // Point the second central record at the first element's local header.
     const eocd = book.length - 22;
@@ -209,9 +209,9 @@ describe("ZIP package limits while unpacking (ARC-06@PoC FR 4, NFR-15@PoC FR 18)
   });
 });
 
-describe("ceilings of a statement file (IMP-01@PoC FR 13)", () => {
+describe("ceilings of a statement file (IMP-01@poc FR 13)", () => {
   it(
-    "IMP-01@PoC AC2: 100 001 rows are refused naming the 100 000-row ceiling and advising to split, without plan hints",
+    "IMP-01@poc AC2: 100 001 rows are refused naming the 100 000-row ceiling and advising to split, without plan hints",
     async () => {
       const rows = Array.from({ length: 100_001 }, (_, i) => [`2026-10-01`, `${i}.00`, "Синтетика"]);
       for (const file of [csv(rows), xlsx({ sheetData: sheetXml(rows) })]) {
@@ -234,7 +234,7 @@ describe("ceilings of a statement file (IMP-01@PoC FR 13)", () => {
   );
 
   it(
-    "IMP-01@PoC FR 13: more than 10 million cells and more than 20 XLS sheets are refused",
+    "IMP-01@poc FR 13: more than 10 million cells and more than 20 XLS sheets are refused",
     async () => {
       const wide = Array.from({ length: 99_000 }, () => Array.from({ length: 102 }, () => "1"));
       expect(await rejectionOf(csv(wide))).toBe("TOO_MANY_CELLS");

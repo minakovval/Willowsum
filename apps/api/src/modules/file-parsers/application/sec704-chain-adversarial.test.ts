@@ -20,8 +20,8 @@ const PREVIOUS: Row = ["15.11.2026", "Надходження Тест", "100.00"
 const UP: Row = ["16.11.2026", "Повернення Тест", "50.00", "", "150.00"];
 const DOWN: Row = ["16.11.2026", "Покупка Тест", "-50.00", "", "100.00"];
 
-describe("IMP-05@PoC FR 1 (#704 security): no same-day order hides a real break", () => {
-  it("IMP-05@PoC FR 1: a cycle back to the balance reached and a row no link reaches — «розбіжність», the row kept", () => {
+describe("IMP-05@poc FR 1 (#704 security): no same-day order hides a real break", () => {
+  it("IMP-05@poc FR 1: a cycle back to the balance reached and a row no link reaches — «розбіжність», the row kept", () => {
     const stray: Row = ["16.11.2026", "Кава Тест", "-20.00", "", "480.00"];
     for (const day of [
       [UP, DOWN, stray],
@@ -35,7 +35,7 @@ describe("IMP-05@PoC FR 1 (#704 security): no same-day order hides a real break"
       }
   });
 
-  it("IMP-05@PoC FR 1: two rows that both start at the balance reached — «розбіжність» on every printed order", () => {
+  it("IMP-05@poc FR 1: two rows that both start at the balance reached — «розбіжність» on every printed order", () => {
     const a: Row = ["16.11.2026", "Повернення Тест", "50.00", "", "150.00"];
     const b: Row = ["16.11.2026", "Кава Тест", "20.00", "", "120.00"];
     for (const day of [
@@ -46,12 +46,12 @@ describe("IMP-05@PoC FR 1 (#704 security): no same-day order hides a real break"
         expect(chain(parse([PREVIOUS, ...day], newestFirst)).status).toBe("mismatch");
   });
 
-  it("IMP-05@PoC FR 1: the same row printed twice where only one fits — «розбіжність»", () => {
+  it("IMP-05@poc FR 1: the same row printed twice where only one fits — «розбіжність»", () => {
     for (const newestFirst of [false, true])
       expect(chain(parse([PREVIOUS, UP, UP], newestFirst)).status).toBe("mismatch");
   });
 
-  it("IMP-05@PoC FR 1: zero amounts and repeated balances of one moment in any order — verified, every row kept", () => {
+  it("IMP-05@poc FR 1: zero amounts and repeated balances of one moment in any order — verified, every row kept", () => {
     const zero: Row = ["16.11.2026", "Перевірка Тест", "0.00", "", "100.00"];
     const zero150: Row = ["16.11.2026", "Перевірка Тест", "0.00", "", "150.00"];
     const coffee: Row = ["16.11.2026", "Кава Тест", "-30.00", "", "70.00"];
@@ -67,7 +67,7 @@ describe("IMP-05@PoC FR 1 (#704 security): no same-day order hides a real break"
       }
   });
 
-  it("IMP-05@PoC FR 1: a break at the day boundary — «розбіжність», although the day alone is a path", () => {
+  it("IMP-05@poc FR 1: a break at the day boundary — «розбіжність», although the day alone is a path", () => {
     const later: Row[] = [
       ["16.11.2026", "Кава Тест", "-30.00", "", "170.00"],
       ["16.11.2026", "Повернення Тест", "50.00", "", "200.00"],
@@ -75,7 +75,7 @@ describe("IMP-05@PoC FR 1 (#704 security): no same-day order hides a real break"
     for (const newestFirst of [false, true])
       expect(chain(parse([PREVIOUS, ...later], newestFirst)).status).toBe("mismatch");
   });
-  it("IMP-05@PoC FR 1: a one-day file whose first row is printed in the middle — verified from the row no other row leads to", () => {
+  it("IMP-05@poc FR 1: a one-day file whose first row is printed in the middle — verified from the row no other row leads to", () => {
     const opening: Row = ["16.11.2026", "Надходження Тест", "100.00", "", "100.00"];
     const coffee: Row = ["16.11.2026", "Кава Тест", "-30.00", "", "70.00"];
     for (const newestFirst of [false, true]) {
@@ -85,7 +85,7 @@ describe("IMP-05@PoC FR 1 (#704 security): no same-day order hides a real break"
     }
   });
 
-  it("IMP-05@PoC FR 1: where no order of the day holds, the break is reported at the row printed second, as printed", () => {
+  it("IMP-05@poc FR 1: where no order of the day holds, the break is reported at the row printed second, as printed", () => {
     const a: Row = ["16.11.2026", "Повернення Тест", "50.00", "", "150.00"];
     const b: Row = ["16.11.2026", "Кава Тест", "20.00", "", "120.00"];
     const p = parse([PREVIOUS, a, b]);
@@ -96,7 +96,7 @@ describe("IMP-05@PoC FR 1 (#704 security): no same-day order hides a real break"
   });
 });
 
-describe("IMP-05@PoC FR 1 (#704 security): large adversarial days stay within the time bound", () => {
+describe("IMP-05@poc FR 1 (#704 security): large adversarial days stay within the time bound", () => {
   // The table limit counts the header row too: the opening row and ROWS rows of one date.
   const ROWS = 19_997;
   const money = (v: number) => (v / 100).toFixed(2);
@@ -109,7 +109,7 @@ describe("IMP-05@PoC FR 1 (#704 security): large adversarial days stay within th
   ];
   const open: Row = ["15.11.2026", "Надходження Тест", money(100_000), "", money(100_000)];
 
-  it("IMP-05@PoC FR 1: 19 997 rows of one balance's cycles ending in a real break — «розбіжність» within 15 s", () => {
+  it("IMP-05@poc FR 1: 19 997 rows of one balance's cycles ending in a real break — «розбіжність» within 15 s", () => {
     const rows: Row[] = [open];
     for (let k = 0; k + 2 < ROWS; k += 2) rows.push(row(k, 5000, 105_000), row(k + 1, -5000, 100_000));
     rows.push(row(ROWS, -100, 1)); // breaks: 100 000 − 100 ≠ 1
@@ -119,7 +119,7 @@ describe("IMP-05@PoC FR 1 (#704 security): large adversarial days stay within th
     expect(chain(p).status).toBe("mismatch");
   }, 60_000);
 
-  it("IMP-05@PoC FR 1: 19 997 zero and one-kopiyka rows at one balance and a deep walk — verified within 15 s", () => {
+  it("IMP-05@poc FR 1: 19 997 zero and one-kopiyka rows at one balance and a deep walk — verified within 15 s", () => {
     const rows: Row[] = [open];
     let b = 100_000;
     for (let k = 0; k < ROWS; k++) {

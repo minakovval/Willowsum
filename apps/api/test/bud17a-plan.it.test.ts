@@ -41,7 +41,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * BUD-17@PoC a) (wave 2 row 35), the server part of «Бюджет → План», through the real API on a real PostgreSQL with
+ * BUD-17@poc a) (wave 2 row 35), the server part of «Бюджет → План», through the real API on a real PostgreSQL with
  * the real categories, accounts, transactions, categorization and fx-rates modules. The goals (module goals), the
  * debts' minimum payments (`BudgetObligations`) and the saved plans' extra payments (module debt-payoff) are the
  * test's ports behind the real `createBudgetPlanSources`. Every name and amount is synthetic; the clock is the test's
@@ -302,8 +302,8 @@ afterEach(() => {
   now = at(TODAY);
 });
 
-describe("BUD-17@PoC: «Бюджет → План»", () => {
-  it("BUD-17@PoC AC1, FR 1, FR 4, FR 6: the grid is the current month and the 11 next of the space's one budget; «Продукти» November = 700 €", async () => {
+describe("BUD-17@poc: «Бюджет → План»", () => {
+  it("BUD-17@poc AC1, FR 1, FR 4, FR 6: the grid is the current month and the 11 next of the space's one budget; «Продукти» November = 700 €", async () => {
     const space = await newSpace();
     await budgetWith(space, "0", { Продукти: "700.00" });
     const g = await grid(space);
@@ -338,7 +338,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     ]);
   });
 
-  it("BUD-17@PoC AC2, FR 2: December's cell 650 € is December's limit, saved at once and audited; November and January keep 700 €", async () => {
+  it("BUD-17@poc AC2, FR 2: December's cell 650 € is December's limit, saved at once and audited; November and January keep 700 €", async () => {
     const space = await newSpace();
     await budgetWith(space, "0", { Продукти: "700.00" });
     const groceries = await category(space, "Продукти");
@@ -379,7 +379,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     ).toBe(1);
   });
 
-  it("BUD-17@PoC FR 2: a finished month keeps its own cell in its snapshot; a new month has the budget-wide limit", async () => {
+  it("BUD-17@poc FR 2: a finished month keeps its own cell in its snapshot; a new month has the budget-wide limit", async () => {
     const space = await newSpace();
     await budgetWith(space, "0", { Продукти: "700.00" });
     const groceries = await category(space, "Продукти");
@@ -400,7 +400,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     expect((await grid(space)).months[0]!.period).toBe("2027-01");
   });
 
-  it("BUD-17@PoC AC3: in November a cell of October is read only — «Минулий місяць змінити не можна»", async () => {
+  it("BUD-17@poc AC3: in November a cell of October is read only — «Минулий місяць змінити не можна»", async () => {
     const space = await newSpace();
     await budgetWith(space, "0", { Продукти: "700.00" });
     const groceries = await category(space, "Продукти");
@@ -424,7 +424,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     expect(await n("budget.plan_cells WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("BUD-17@PoC AC4, FR 3: a save with the version another window already changed is refused — no silent overwrite", async () => {
+  it("BUD-17@poc AC4, FR 3: a save with the version another window already changed is refused — no silent overwrite", async () => {
     const space = await newSpace();
     await budgetWith(space, "0", { Продукти: "700.00" });
     const groceries = await category(space, "Продукти");
@@ -441,7 +441,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     expect(cells[month(await grid(space), "2027-09")]).toEqual({ amount: eur("750"), own: true, version: 2 });
   });
 
-  it("BUD-17@PoC FR 3: two saves of one cell at once — one is saved, the other refused; one audit entry", async () => {
+  it("BUD-17@poc FR 3: two saves of one cell at once — one is saved, the other refused; one audit entry", async () => {
     const space = await newSpace();
     await budgetWith(space, "0", { Продукти: "700.00" });
     const groceries = await category(space, "Продукти");
@@ -462,7 +462,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     ).toBe(1);
   });
 
-  it("BUD-17@PoC AC5: another space's request is «не знайдено» and reveals nothing; a scoped member too", async () => {
+  it("BUD-17@poc AC5: another space's request is «не знайдено» and reveals nothing; a scoped member too", async () => {
     const owner = await newSpace();
     await budgetWith(owner, "5600", { Продукти: "700.00" });
     const groceries = await category(owner, "Продукти");
@@ -485,7 +485,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     expect(await n("budget.plan_cells WHERE household_id = $1", owner.householdId)).toBe(0);
   });
 
-  it("BUD-17@PoC AC6, FR 1: «Не розподілено 200 €» = 5 600 − 4 200 − 900 − 300; at 4 600 € of expenses «Дефіцит 200 €»", async () => {
+  it("BUD-17@poc AC6, FR 1: «Не розподілено 200 €» = 5 600 − 4 200 − 900 − 300; at 4 600 € of expenses «Дефіцит 200 €»", async () => {
     const space = await newSpace();
     await budgetWith(space, "5600", { Продукти: "4200.00" });
     const loan = randomUUID();
@@ -521,7 +521,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     expect(g.unallocated[1]).toEqual({ kind: "unallocated", amount: eur("1100") });
   });
 
-  it("BUD-17@PoC FR 1: a saved plan's extra payment is in «Погашення боргів»; one without a rate leaves no «Не розподілено»", async () => {
+  it("BUD-17@poc FR 1: a saved plan's extra payment is in «Погашення боргів»; one without a rate leaves no «Не розподілено»", async () => {
     const space = await newSpace();
     await budgetWith(space, "1000", {});
     const card = randomUUID();
@@ -538,7 +538,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     expect(g.unallocated[0]).toBeNull();
   });
 
-  it("BUD-17@PoC AC7: «Відпустка» needs 334 €; December's cell 200 € is December's planned contribution and planned savings", async () => {
+  it("BUD-17@poc AC7: «Відпустка» needs 334 €; December's cell 200 € is December's planned contribution and planned savings", async () => {
     const space = await newSpace();
     await budgetWith(space, "1000", {});
     const trip = randomUUID();
@@ -573,7 +573,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     expect(other.json().errors).toEqual([{ in: "body", path: "lineId", issue: "not_found" }]);
   });
 
-  it("BUD-17@PoC FR 1 (owner decision 2026-11-21): «Надходження» — «Зарплата» 5 000 € and «Фриланс» 600 € are a row each and 5 600 € together; December's «Фриланс» 800,25 € is December's plan of the category", async () => {
+  it("BUD-17@poc FR 1 (owner decision 2026-11-21): «Надходження» — «Зарплата» 5 000 € and «Фриланс» 600 € are a row each and 5 600 € together; December's «Фриланс» 800,25 € is December's plan of the category", async () => {
     const space = await newSpace();
     const [salary, freelance] = await budgetWithIncome(space, { Зарплата: "5000", Фриланс: "600" });
     const before = await grid(space);
@@ -609,7 +609,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     ).toBe(1);
   });
 
-  it("BUD-17@PoC FR 1: a cell of «Надходження» is an income category of the budget's plan in its currency — anything else is refused and nothing is written", async () => {
+  it("BUD-17@poc FR 1: a cell of «Надходження» is an income category of the budget's plan in its currency — anything else is refused and nothing is written", async () => {
     const space = await newSpace();
     const [salary] = await budgetWithIncome(space, { Зарплата: "5000" });
     const other = await newSpace();
@@ -636,7 +636,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     expect((await grid(other)).income.totals[1]).toEqual(eur("100"));
   });
 
-  it("BUD-17@PoC FR 1: two saves of one income cell at once — one is saved, the other refused; one audit entry", async () => {
+  it("BUD-17@poc FR 1: two saves of one income cell at once — one is saved, the other refused; one audit entry", async () => {
     const space = await newSpace();
     const [salary] = await budgetWithIncome(space, { Зарплата: "5000" });
     const body = (amount: string) => ({
@@ -659,7 +659,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     ).toBe(1);
   });
 
-  it("BUD-17@PoC EC2: an income category hidden or taken out of the budget's plan — its row is gone and its month's value no longer counts", async () => {
+  it("BUD-17@poc EC2: an income category hidden or taken out of the budget's plan — its row is gone and its month's value no longer counts", async () => {
     const space = await newSpace();
     const [salary, freelance] = await budgetWithIncome(space, { Зарплата: "5000", Фриланс: "600" });
     for (const lineId of [salary, freelance])
@@ -683,7 +683,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     expect((await call(space, "GET", "/v1/budget/periods/2026-12")).json().incomePlan).toEqual(eur("5000"));
   });
 
-  it("BUD-17@PoC FR 1 (lead decision 2026-11-26, row 231): a month's «План доходу» typed before is laid out on the income categories' rows, adding up to it exactly, and stored on them with the month's first own value; the old row stays", async () => {
+  it("BUD-17@poc FR 1 (lead decision 2026-11-26, row 231): a month's «План доходу» typed before is laid out on the income categories' rows, adding up to it exactly, and stored on them with the month's first own value; the old row stays", async () => {
     const space = await newSpace();
     const [salary, rent, freelance] = await budgetWithIncome(space, {
       Зарплата: "3000",
@@ -755,7 +755,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     ).toBe(3);
   });
 
-  it("BUD-17@PoC FR 2, FR 3 (lead decision 2026-11-26, row 231): once a month's typed «План доходу» is stored on its rows, clearing them takes each back to its plan — the layout does not come back and the cell stays editable", async () => {
+  it("BUD-17@poc FR 2, FR 3 (lead decision 2026-11-26, row 231): once a month's typed «План доходу» is stored on its rows, clearing them takes each back to its plan — the layout does not come back and the cell stays editable", async () => {
     const space = await newSpace();
     const [salary] = await budgetWithIncome(space, { Зарплата: "3000" });
     await typedIncome(space, "2027-02", "3500");
@@ -781,7 +781,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     expect(again.statusCode, again.body).toBe(200);
   });
 
-  it("BUD-17@PoC FR 3 (lead decision 2026-11-26, row 231): two first saves of different rows of a typed month at once lay it out once — one «create» per row", async () => {
+  it("BUD-17@poc FR 3 (lead decision 2026-11-26, row 231): two first saves of different rows of a typed month at once lay it out once — one «create» per row", async () => {
     const space = await newSpace();
     const [salary, rent] = await budgetWithIncome(space, { Зарплата: "3000", "Дохід від оренди": "1000" });
     await typedIncome(space, "2027-02", "4500");
@@ -800,7 +800,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     ).toBe(2);
   });
 
-  it("BUD-17@PoC FR 1 (lead decision 2026-11-26, row 231): a hidden planned category keeps its plan, the shown ones take the rest — the month stays the typed amount in the grid and the period alike", async () => {
+  it("BUD-17@poc FR 1 (lead decision 2026-11-26, row 231): a hidden planned category keeps its plan, the shown ones take the rest — the month stays the typed amount in the grid and the period alike", async () => {
     const space = await newSpace();
     const [salary, rent] = await budgetWithIncome(space, { Зарплата: "3000", "Дохід від оренди": "1000" });
     expect((await call(space, "PATCH", `/v1/categories/${rent}`, { hidden: true })).statusCode).toBe(200);
@@ -818,7 +818,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     expect(g.income.totals[2]).toEqual(period);
   });
 
-  it("BUD-17@PoC FR 1 (row 231): only a budget's own nil income cell is its typed «План доходу» — «Заощадження без цілі» on the nil line and other spaces take none", async () => {
+  it("BUD-17@poc FR 1 (row 231): only a budget's own nil income cell is its typed «План доходу» — «Заощадження без цілі» on the nil line and other spaces take none", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const c = await newSpace();
@@ -846,7 +846,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     expect((await grid(c)).income.totals[1]).toEqual(eur("1234"));
   });
 
-  it("BUD-17@PoC business rules (owner decision 2026-11-19, Q2): a change of the limit on «Бюджет» acts on the current and future months — a month's own value typed on «План» is kept", async () => {
+  it("BUD-17@poc business rules (owner decision 2026-11-19, Q2): a change of the limit on «Бюджет» acts on the current and future months — a month's own value typed on «План» is kept", async () => {
     const space = await newSpace();
     const b = await budgetWith(space, "0", { Продукти: "700.00" });
     const groceries = await category(space, "Продукти");
@@ -880,7 +880,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     ).toBe(0);
   });
 
-  it("BUD-17@PoC FR 1, business rules (owner decision 2026-11-19, Q2): a change of a category's plan on «Бюджет» keeps the month's value typed for it on «План»", async () => {
+  it("BUD-17@poc FR 1, business rules (owner decision 2026-11-19, Q2): a change of a category's plan on «Бюджет» keeps the month's value typed for it on «План»", async () => {
     const space = await newSpace();
     const [salary] = await budgetWithIncome(space, { Зарплата: "4000" });
     expect(
@@ -910,14 +910,14 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     expect((await call(space, "GET", "/v1/budget/periods/2027-01")).json().incomePlan).toEqual(eur("4500.5"));
   });
 
-  it("BUD-17@PoC EC1: a new category in the middle of the year is empty in every month", async () => {
+  it("BUD-17@poc EC1: a new category in the middle of the year is empty in every month", async () => {
     const space = await newSpace();
     await budgetWith(space, "0", { Продукти: "700.00" });
     const cafe = row(await grid(space), await category(space, "Кафе і ресторани"))!;
     expect(cafe.cells.every((c) => c.amount === null && !c.own)).toBe(true);
   });
 
-  it("BUD-17@PoC EC2: a hidden category's row is gone from the grid; a finished month keeps its value", async () => {
+  it("BUD-17@poc EC2: a hidden category's row is gone from the grid; a finished month keeps its value", async () => {
     const space = await newSpace();
     await budgetWith(space, "0", { Продукти: "700.00" });
     const groceries = await category(space, "Продукти");
@@ -936,7 +936,7 @@ describe("BUD-17@PoC: «Бюджет → План»", () => {
     expect(await limitOf(space, "2026-11", groceries)).toBe("700");
   });
 
-  it("BUD-17@PoC FR 1: module goals gives «План» each active goal with the required contribution its card shows", async () => {
+  it("BUD-17@poc FR 1: module goals gives «План» each active goal with the required contribution its card shows", async () => {
     const space = await newSpace();
     const created = await call(space, "POST", "/v1/goals", {
       template: "travel",

@@ -11,7 +11,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const guide = read('docs/ops/server-base.md');
 const task = read('docs/ops/browser-tasks/09-dns-willowsum-mina-yachts.md');
 
-test('CICD-07@MVP FR 1: the owner\'s steps have a fixed order, the SSH rule stays, and every step says how to roll back', () => {
+test('CICD-07@cloud FR 1: the owner\'s steps have a fixed order, the SSH rule stays, and every step says how to roll back', () => {
   assert.match(guide, /порт 22 лишається відкритим лише за ключем/);
   assert.match(guide, /## 1\. Зарезервована публічна адреса[^]*## 2\. Запис DNS[^]*## 3\. Основа сервера[^]*## 4\. Перевірка/);
   assert.match(guide, /рівно одне створення[^]*replace[^]*стоп/i, 'the plan must show one create and nothing else');
@@ -34,7 +34,7 @@ test('Release cloud row 10: the DNS record is an owner browser task: one A recor
   assert.match(integrations, /server-base\.md/);
 });
 
-test('CICD-12@MVP FR 1: no OCID, IP address, e-mail or secret in the guide or the DNS task', () => {
+test('CICD-12@cloud FR 1: no OCID, IP address, e-mail or secret in the guide or the DNS task', () => {
   for (const [f, t] of [['docs/ops/server-base.md', guide], ['docs/ops/browser-tasks/09-dns-willowsum-mina-yachts.md', task]]) {
     assert.doesNotMatch(t, /ocid1\.[a-z]+\.oc1\.[.a-z0-9]{6,}/, `${f}: OCID`);
     assert.doesNotMatch(t, /\b(?:\d{1,3}\.){3}\d{1,3}\b/, `${f}: IPv4 address`);

@@ -4,9 +4,9 @@ import { HideAmountsProvider } from "@willowsum/ui";
 import { ColumnPickerDemo } from "./GalleryTokensPage.tsx";
 import { TemplatesDemo } from "./TemplatesDemo.tsx";
 
-/** CMP-63@PoC v2: the gallery entry shows the real picker. Synthetic data. */
-describe("CMP-63@PoC v2: gallery", () => {
-  it("CMP-63@PoC v2 gallery: the entry /gallery/tokens#g-column-picker hides a column of its table with the real picker", () => {
+/** CMP-63@accounts: the gallery entry shows the real picker. Synthetic data. */
+describe("CMP-63@accounts: gallery", () => {
+  it("CMP-63@accounts gallery: the entry /gallery/tokens#g-column-picker hides a column of its table with the real picker", () => {
     render(
       <I18nProvider>
         <ColumnPickerDemo />
@@ -20,8 +20,8 @@ describe("CMP-63@PoC v2: gallery", () => {
   });
 });
 
-describe("DS-24@PoC v2: gallery templates", () => {
-  it("DS-24@PoC v2 FR 1: the entry /gallery/tokens#g-templates shows header, pairs, card header and empty states in every state", () => {
+describe("DS-24@ui-base: gallery templates", () => {
+  it("DS-24@ui-base FR 1: the entry /gallery/tokens#g-templates shows header, pairs, card header and empty states in every state", () => {
     render(
       <I18nProvider>
         <HideAmountsProvider>

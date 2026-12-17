@@ -7,7 +7,7 @@ import { colors, contrastRatio, layout, radii, space } from "../tokens/index.ts"
 import { Segmented } from "./Segmented.tsx";
 
 /**
- * CMP-12@PoC «Сегментований перемикач»: the criteria of docs/requirements/cmp/CMP-12.poc.md, named by their
+ * CMP-12@poc «Сегментований перемикач»: the criteria of docs/requirements/cmp/CMP-12.poc.md, named by their
  * number. AC2: the arrow move itself is the browser's native radio behaviour (jsdom has none), so the test
  * checks what makes it work: one named radio group, one chosen segment, the chosen state in the accessibility tree.
  */
@@ -40,8 +40,8 @@ function Queue() {
   );
 }
 
-describe("CMP-12@PoC Segmented", () => {
-  it("CMP-12@PoC AC1: choosing «По одній» over the queue «До розбору» shows the transactions one by one at once", () => {
+describe("CMP-12@poc Segmented", () => {
+  it("CMP-12@poc AC1: choosing «По одній» over the queue «До розбору» shows the transactions one by one at once", () => {
     render(<Queue />);
     expect(screen.getByTestId("queue").textContent).toBe("Черга за мерчантами");
     fireEvent.click(screen.getByRole("radio", { name: "По одній" }));
@@ -61,14 +61,14 @@ describe("CMP-12@PoC Segmented", () => {
     expect(screen.queryByRole("tablist")).toBeNull();
   });
 
-  it("CMP-12@PoC AC3: a switch of three options is as wide as its segments, never the width of an 800 px container", () => {
+  it("CMP-12@poc AC3: a switch of three options is as wide as its segments, never the width of an 800 px container", () => {
     const options = rule(".ws-segmented-options");
     expect(options).toMatch(/width:\s*fit-content/);
     expect(options).not.toMatch(/(?<!max-)width:\s*100%/);
     expect(options).toMatch(/max-width:\s*100%/);
   });
 
-  it("CMP-12@PoC AC5: «Списання» chosen — a grey track of radius 8, a raised white tile 32 px high with weight 600 ink, the others in ink-muted, a hit area of 44 px", () => {
+  it("CMP-12@poc AC5: «Списання» chosen — a grey track of radius 8, a raised white tile 32 px high with weight 600 ink, the others in ink-muted, a hit area of 44 px", () => {
     const { container } = render(<Segmented legend="Тип" options={KINDS} value="out" onChange={() => {}} />);
     const chosen = container.querySelectorAll<HTMLInputElement>("input")[0]!;
     expect(chosen.checked).toBe(true);
@@ -95,7 +95,7 @@ describe("CMP-12@PoC Segmented", () => {
   });
 });
 
-describe("CMP-12@PoC Segmented: the group in the accessibility tree and the quiet variant", () => {
+describe("CMP-12@poc Segmented: the group in the accessibility tree and the quiet variant", () => {
   const PERIODS = [
     { value: "1m", label: "1М" },
     { value: "3m", label: "3М" },
@@ -108,7 +108,7 @@ describe("CMP-12@PoC Segmented: the group in the accessibility tree and the quie
   );
   const light = (name: string) => tokens.match(new RegExp(`--ws-${name}:\\s*(#[0-9A-Fa-f]{6})`))?.[1];
 
-  it("CMP-12@PoC AC2: the segments are the radios of one named group with one chosen; → moves the choice to the next segment, which the reader announces as chosen", () => {
+  it("CMP-12@poc AC2: the segments are the radios of one named group with one chosen; → moves the choice to the next segment, which the reader announces as chosen", () => {
     function Kinds() {
       const [v, setV] = useState("out");
       return <Segmented legend="Тип" options={KINDS} value={v} onChange={setV} radiogroup />;
@@ -123,7 +123,7 @@ describe("CMP-12@PoC Segmented: the group in the accessibility tree and the quie
     expect(radios.filter((r) => r.checked)).toHaveLength(1);
   });
 
-  it("CMP-12@PoC AC4: the chart period switch is the `quiet` variant of the same component with «1М», «3М», «1Р», «Усе»", () => {
+  it("CMP-12@poc AC4: the chart period switch is the `quiet` variant of the same component with «1М», «3М», «1Р», «Усе»", () => {
     const { container } = render(
       <Segmented legend="Період" options={PERIODS} value="3m" onChange={() => {}} variant="quiet" />,
     );
@@ -137,7 +137,7 @@ describe("CMP-12@PoC Segmented: the group in the accessibility tree and the quie
     expect(rule('.ws-segmented[data-variant="quiet"] .ws-segmented-options')).toBeTruthy();
   });
 
-  it("CMP-12@PoC AC6: «3М» chosen — no track, no frame, «3М» on F1F1EF in weight 600, the others ink-muted; a `radiogroup` with `role=radio` and `aria-checked`", () => {
+  it("CMP-12@poc AC6: «3М» chosen — no track, no frame, «3М» on F1F1EF in weight 600, the others ink-muted; a `radiogroup` with `role=radio` and `aria-checked`", () => {
     render(<Segmented legend="Період" options={PERIODS} value="3m" onChange={() => {}} variant="quiet" />);
     expect(screen.getByRole("radiogroup", { name: "Період" })).toBeTruthy();
     const three = screen.getByRole("radio", { name: "3М" });
@@ -156,7 +156,7 @@ describe("CMP-12@PoC Segmented: the group in the accessibility tree and the quie
     expect(light("ink-muted")).toBe("#566174");
   });
 
-  it("CMP-12@PoC AC7: the chosen quiet segment has a 2 px underline in brand 0B2545 (light) or EBDFC6 (dark), at least 3 : 1 to the card", () => {
+  it("CMP-12@poc AC7: the chosen quiet segment has a 2 px underline in brand 0B2545 (light) or EBDFC6 (dark), at least 3 : 1 to the card", () => {
     const chosen = rule('.ws-segmented[data-variant="quiet"] .ws-segmented-option:has(input:checked)');
     expect(chosen).toContain("box-shadow: inset 0 calc(var(--ws-space-1) / -2) 0 var(--ws-brand);");
     expect(space["space-1"] / 2).toBe(2);
@@ -167,7 +167,7 @@ describe("CMP-12@PoC Segmented: the group in the accessibility tree and the quie
     }
   });
 
-  it("CMP-12@PoC AC8: the «З порівнянням / Рік: план і факт» switch is a `radiogroup` of two `radio`, not a `tablist`", () => {
+  it("CMP-12@poc AC8: the «З порівнянням / Рік: план і факт» switch is a `radiogroup` of two `radio`, not a `tablist`", () => {
     render(
       <Segmented
         legend="Вигляд таблиці"

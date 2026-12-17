@@ -49,7 +49,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * PR #613 (BUD-17@PoC a, round 2), redone for row 231 (owner decision 2026-11-21, 2 б): «Надходження» of «План» with the
+ * PR #613 (BUD-17@poc a, round 2), redone for row 231 (owner decision 2026-11-21, 2 б): «Надходження» of «План» with the
  * real module recurring on a real PostgreSQL through the real API — a row per income category of the caller's space,
  * no regular income is a row or a sum, and «Бюджет» keeps the budget's own income plan whether `budget.plan` is on or
  * off. Every name and amount is synthetic; the clock is fixed (18 November 2026, Kyiv).
@@ -261,7 +261,7 @@ const cell = (space: Space, lineId: string, principal?: { role?: string; scoped?
 const errors = (res: { json(): { errors?: unknown } }) => res.json().errors;
 
 describe("sec613 round 2, row 231: «Надходження» over the real module recurring", () => {
-  it("sec613 AC5, BUD-17@PoC FR 1 (owner decision 2026-11-21): a regular income is no row of «Надходження» — the space's income category is; another space's category is «not_found» like a random id; a scoped member reads nothing", async () => {
+  it("sec613 AC5, BUD-17@poc FR 1 (owner decision 2026-11-21): a regular income is no row of «Надходження» — the space's income category is; another space's category is «not_found» like a random id; a scoped member reads nothing", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const salaryCategory = await category(a, "Зарплата");
@@ -311,7 +311,7 @@ describe("sec613 round 2, row 231: «Надходження» over the real modu
     expect(stored[0].n).toBe(0);
   });
 
-  it("BUD-02@PoC FR 9, FR 14 (П-14), BUD-17@PoC FR 1: a regular income never replaces the budget's income plan on «Бюджет» — «План» off or on", async () => {
+  it("BUD-02@poc FR 9, FR 14 (П-14), BUD-17@poc FR 1: a regular income never replaces the budget's income plan on «Бюджет» — «План» off or on", async () => {
     const space = await newSpace();
     await createBudget(space, { incomePlan: eur("5600"), limits: [] });
     const first = await newSpace();

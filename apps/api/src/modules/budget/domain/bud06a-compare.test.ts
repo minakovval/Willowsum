@@ -17,7 +17,7 @@ import {
   type PeriodPlan,
 } from "./index.ts";
 
-/** BUD-06@PoC a) (wave 2 row 36) on the pure rules: the windows, the bases and the figures of «Порівняння». Synthetic. */
+/** BUD-06@poc a) (wave 2 row 36) on the pure rules: the windows, the bases and the figures of «Порівняння». Synthetic. */
 
 const eur = (amount: string) => Money.of(amount, "EUR");
 const cat = (
@@ -62,8 +62,8 @@ const sums = (amounts: [string | null, string][]) =>
     "EUR",
   );
 
-describe("BUD-06@PoC a): the windows of «Порівняння»", () => {
-  it("BUD-06@PoC AC1 (server part): on the 12th of a month, «Попередній період» is days 1–12 of the previous month; «Повний попередній період» — all of it", () => {
+describe("BUD-06@poc a): the windows of «Порівняння»", () => {
+  it("BUD-06@poc AC1 (server part): on the 12th of a month, «Попередній період» is days 1–12 of the previous month; «Повний попередній період» — all of it", () => {
     const s = sel({ type: "month", period: "2026-11" }, "2026-11-12");
     expect(s.window).toEqual({ from: "2026-11-01", to: "2026-11-12" });
     expect(s.inProgress).toBe(true);
@@ -71,7 +71,7 @@ describe("BUD-06@PoC a): the windows of «Порівняння»", () => {
     expect(baseWindow(s, "previous", true)).toEqual({ from: "2026-10-01", to: "2026-10-31" });
   });
 
-  it("BUD-06@PoC AC1: on the last day of a month the month is still in progress — 30 November compares days 1–30 of both months, not 1–30 against all 31 days of October", () => {
+  it("BUD-06@poc AC1: on the last day of a month the month is still in progress — 30 November compares days 1–30 of both months, not 1–30 against all 31 days of October", () => {
     const s = sel({ type: "month", period: "2026-11" }, "2026-11-30");
     expect(s).toMatchObject({
       window: { from: "2026-11-01", to: "2026-11-30" },
@@ -82,7 +82,7 @@ describe("BUD-06@PoC a): the windows of «Порівняння»", () => {
     expect(baseWindow(s, "previous", true)).toEqual({ from: "2026-10-01", to: "2026-10-31" });
   });
 
-  it("BUD-06@PoC FR 2: a finished month compares with the whole previous month", () => {
+  it("BUD-06@poc FR 2: a finished month compares with the whole previous month", () => {
     const s = sel({ type: "month", period: "2026-04" }, "2026-11-12");
     expect(s).toMatchObject({
       window: { from: "2026-04-01", to: "2026-04-30" },
@@ -92,7 +92,7 @@ describe("BUD-06@PoC a): the windows of «Порівняння»", () => {
     expect(baseWindow(s, "previous", false)).toEqual({ from: "2026-03-01", to: "2026-03-31" });
   });
 
-  it("BUD-06@PoC AC6: on 31 March the base «Попередній період» is 1–28 February (1–29 in a leap year)", () => {
+  it("BUD-06@poc AC6: on 31 March the base «Попередній період» is 1–28 February (1–29 in a leap year)", () => {
     expect(baseWindow(sel({ type: "month", period: "2026-03" }, "2026-03-31"), "previous", false)).toEqual({
       from: "2026-02-01",
       to: "2026-02-28",
@@ -103,7 +103,7 @@ describe("BUD-06@PoC a): the windows of «Порівняння»", () => {
     });
   });
 
-  it("BUD-06@PoC FR 3: «та сама дата» is the day number; days 29–31 go to the last day of the shorter month", () => {
+  it("BUD-06@poc FR 3: «та сама дата» is the day number; days 29–31 go to the last day of the shorter month", () => {
     expect(baseWindow(sel({ type: "month", period: "2026-03" }, "2026-03-30"), "previous", false).to).toBe(
       "2026-02-28",
     );
@@ -120,7 +120,7 @@ describe("BUD-06@PoC a): the windows of «Порівняння»", () => {
     });
   });
 
-  it("BUD-06@PoC EC1: months of different length — the same day number, 29–31 → the last day of the shorter month", () => {
+  it("BUD-06@poc EC1: months of different length — the same day number, 29–31 → the last day of the shorter month", () => {
     // A quarter in progress: the same day of the same month of the previous quarter.
     const q = sel({ type: "quarter", period: "2026-Q2" }, "2026-05-31");
     expect(q.window).toEqual({ from: "2026-04-01", to: "2026-05-31" });
@@ -128,7 +128,7 @@ describe("BUD-06@PoC a): the windows of «Порівняння»", () => {
     expect(baseWindow(q, "previous", true)).toEqual({ from: "2026-01-01", to: "2026-03-31" });
   });
 
-  it("BUD-06@PoC AC10 (server part): «З початку року» is January to today; its default base is «Той самий період минулого року»", () => {
+  it("BUD-06@poc AC10 (server part): «З початку року» is January to today; its default base is «Той самий період минулого року»", () => {
     const s = sel({ type: "ytd" }, "2026-10-12");
     expect(s.window).toEqual({ from: "2026-01-01", to: "2026-10-12" });
     expect(s.months).toEqual([
@@ -148,7 +148,7 @@ describe("BUD-06@PoC a): the windows of «Порівняння»", () => {
     expect(baseWindow(s, "last-year", false)).toEqual({ from: "2025-01-01", to: "2025-10-12" });
   });
 
-  it("BUD-06@PoC FR 1: the bases of each type — «Рік» only «Минулий рік», «З початку року» only the same period last year", () => {
+  it("BUD-06@poc FR 1: the bases of each type — «Рік» only «Минулий рік», «З початку року» only the same period last year", () => {
     expect(BASES_BY_TYPE.month).toEqual(["previous", "last-year", "avg3", "avg6", "avg12"]);
     expect(BASES_BY_TYPE.quarter).toEqual(["previous", "last-year", "avg3", "avg6", "avg12"]);
     expect(BASES_BY_TYPE.year).toEqual(["last-year"]);
@@ -161,7 +161,7 @@ describe("BUD-06@PoC a): the windows of «Порівняння»", () => {
     expect(COMPARE_TYPES).toEqual(["month", "quarter", "ytd", "year"]);
   });
 
-  it("BUD-06@PoC FR 1: a period that is not a period of its type, or has not begun, is an issue", () => {
+  it("BUD-06@poc FR 1: a period that is not a period of its type, or has not begun, is an issue", () => {
     const today = "2026-11-12";
     expect(compareSelection({ type: "month", period: "2026-13" }, today)).toEqual({
       field: "period",
@@ -190,7 +190,7 @@ describe("BUD-06@PoC a): the windows of «Порівняння»", () => {
     });
   });
 
-  it("BUD-06@PoC FR 4: «Середнє за 6 міс.» — the six finished months before the period, with a history of 13+ months", () => {
+  it("BUD-06@poc FR 4: «Середнє за 6 міс.» — the six finished months before the period, with a history of 13+ months", () => {
     const s = sel({ type: "month", period: "2026-11" }, "2026-11-12");
     expect(averageBase(s, 6, "2025-08-03", null)).toEqual({
       window: { from: "2026-05-01", to: "2026-10-31" },
@@ -200,7 +200,7 @@ describe("BUD-06@PoC a): the windows of «Порівняння»", () => {
     });
   });
 
-  it("BUD-06@PoC FR 4: a finished month without data (no statement imported) is not one of the average's periods — «за 9 міс.»", () => {
+  it("BUD-06@poc FR 4: a finished month without data (no statement imported) is not one of the average's periods — «за 9 міс.»", () => {
     const s = sel({ type: "month", period: "2026-11" }, "2026-11-12");
     const withData = new Set([
       "2026-01",
@@ -222,7 +222,7 @@ describe("BUD-06@PoC a): the windows of «Порівняння»", () => {
     expect(averageBase(q, 6, "2026-01-01", new Set<string>())).toMatchObject({ window: null, periods: 0 });
   });
 
-  it("BUD-06@PoC AC5 (server part): 90 days of history — the average counts the whole finished months there are, «за 2 міс.»", () => {
+  it("BUD-06@poc AC5 (server part): 90 days of history — the average counts the whole finished months there are, «за 2 міс.»", () => {
     const s = sel({ type: "month", period: "2026-11" }, "2026-11-12");
     // 90 days before 12 November: 14 August — August is not a whole month of data.
     expect(averageBase(s, 6, "2026-08-14", new Set(["2026-08", "2026-09", "2026-10"]))).toEqual({
@@ -240,7 +240,7 @@ describe("BUD-06@PoC a): the windows of «Порівняння»", () => {
     expect(averageBase(s, 3, null, null)).toEqual({ window: null, periods: 0, months: 0, included: [] });
   });
 
-  it("BUD-06@PoC FR 4: the average of a quarter is over the finished quarters of the last 3 / 6 / 12 months", () => {
+  it("BUD-06@poc FR 4: the average of a quarter is over the finished quarters of the last 3 / 6 / 12 months", () => {
     const q = sel({ type: "quarter", period: "2026-Q4" }, "2026-11-12");
     expect(averageBase(q, 12, "2025-01-01", null)).toMatchObject({
       window: { from: "2025-10-01", to: "2026-09-30" },
@@ -255,8 +255,8 @@ describe("BUD-06@PoC a): the windows of «Порівняння»", () => {
   });
 });
 
-describe("BUD-06@PoC a): one change — amount, percent, direction and colour", () => {
-  it("BUD-06@PoC AC15: «▲ 36,42 € · 5,2 %» light red, «▲ 240,00 € · 92,8 %» saturated red, «▼ 11,83 € · 6,6 %» light green", () => {
+describe("BUD-06@poc a): one change — amount, percent, direction and colour", () => {
+  it("BUD-06@poc AC15: «▲ 36,42 € · 5,2 %» light red, «▲ 240,00 € · 92,8 %» saturated red, «▼ 11,83 € · 6,6 %» light green", () => {
     expect(change(eur("742.30"), eur("705.88"), "expense")).toEqual({
       amount: eur("36.42"),
       percent: "5.2",
@@ -277,7 +277,7 @@ describe("BUD-06@PoC a): one change — amount, percent, direction and colour", 
     });
   });
 
-  it("BUD-06@PoC FR 1: «краще» or «гірше», not the direction — more income is green; 10 % inclusive is the light step", () => {
+  it("BUD-06@poc FR 1: «краще» or «гірше», not the direction — more income is green; 10 % inclusive is the light step", () => {
     expect(change(eur("1100"), eur("1000"), "income")).toMatchObject({ direction: "up", tone: "gain-soft" });
     expect(change(eur("1101"), eur("1000"), "income")).toMatchObject({ tone: "gain" });
     expect(change(eur("880"), eur("1000"), "income")).toMatchObject({ direction: "down", tone: "loss" });
@@ -285,7 +285,7 @@ describe("BUD-06@PoC a): one change — amount, percent, direction and colour", 
     expect(change(eur("110.01"), eur("100"), "expense")).toMatchObject({ tone: "loss" });
   });
 
-  it("BUD-06@PoC FR 1: «без змін» — under 1 % and under 1 unit of the currency: no direction", () => {
+  it("BUD-06@poc FR 1: «без змін» — under 1 % and under 1 unit of the currency: no direction", () => {
     expect(change(eur("1000.90"), eur("1000"), "expense")).toEqual({
       amount: eur("0.9"),
       percent: "0.1",
@@ -298,7 +298,7 @@ describe("BUD-06@PoC a): one change — amount, percent, direction and colour", 
     expect(change(eur("1005"), eur("1000"), "expense")).toMatchObject({ direction: "up", tone: "loss-soft" });
   });
 
-  it("BUD-06@PoC AC7: a zero base and 80 € now — «+80 €» without a percent", () => {
+  it("BUD-06@poc AC7: a zero base and 80 € now — «+80 €» without a percent", () => {
     expect(change(eur("80"), eur("0"), "expense")).toEqual({
       amount: eur("80"),
       percent: null,
@@ -313,11 +313,11 @@ describe("BUD-06@PoC a): one change — amount, percent, direction and colour", 
     });
   });
 
-  it("BUD-06@PoC EC2: a category with a zero base — the difference in €, no %", () => {
+  it("BUD-06@poc EC2: a category with a zero base — the difference in €, no %", () => {
     expect(change(eur("12.50"), eur("0"), "expense").percent).toBeNull();
   });
 
-  it("BUD-06@PoC AC9: 248,60 € against a limit of 200 € — «▲ 48,60 €», saturated red (24,3 % over the plan)", () => {
+  it("BUD-06@poc AC9: 248,60 € against a limit of 200 € — «▲ 48,60 €», saturated red (24,3 % over the plan)", () => {
     expect(change(eur("248.60"), eur("200"), "expense")).toEqual({
       amount: eur("48.6"),
       percent: "24.3",
@@ -327,8 +327,8 @@ describe("BUD-06@PoC a): one change — amount, percent, direction and colour", 
   });
 });
 
-describe("BUD-06@PoC a): the table of categories", () => {
-  it("BUD-06@PoC AC2 (server part): «Середнє за 6 міс.» — the base is the average, categories sorted by the absolute difference, the three largest changes with their transactions", () => {
+describe("BUD-06@poc a): the table of categories", () => {
+  it("BUD-06@poc AC2 (server part): «Середнє за 6 міс.» — the base is the average, categories sorted by the absolute difference, the three largest changes with their transactions", () => {
     const current = sums([
       ["cafes", "-500"],
       ["cafes", "-100"],
@@ -374,7 +374,7 @@ describe("BUD-06@PoC a): the table of categories", () => {
     expect(t.expenses.total).toMatchObject({ current: eur("1780"), base: eur("1200") });
   });
 
-  it("BUD-06@PoC FR 6: at most three largest changes, by the absolute difference; ties by the amount now", () => {
+  it("BUD-06@poc FR 6: at most three largest changes, by the absolute difference; ties by the amount now", () => {
     const t = compareTable({
       currency: "EUR",
       current: sums([
@@ -407,7 +407,7 @@ describe("BUD-06@PoC a): the table of categories", () => {
     expect(t.largest.map((l) => l.categoryId)).toEqual(["gifts", "cafes", "fuel"]);
   });
 
-  it("BUD-06@PoC FR 4: an average is exact — a third of 100 € is not rounded to cents", () => {
+  it("BUD-06@poc FR 4: an average is exact — a third of 100 € is not rounded to cents", () => {
     const t = compareTable({
       currency: "EUR",
       current: sums([["cafes", "-40"]]),
@@ -418,7 +418,7 @@ describe("BUD-06@PoC a): the table of categories", () => {
     expect(t.expenses.categories[0]!.difference!.percent).toBe("20.0");
   });
 
-  it("BUD-06@PoC FR 1: «± до плану» compares the plan with the budget period's fact (a proportional first period from its first day); the base columns with the whole window", () => {
+  it("BUD-06@poc FR 1: «± до плану» compares the plan with the budget period's fact (a proportional first period from its first day); the base columns with the whole window", () => {
     const t = compareTable({
       currency: "EUR",
       current: sums([
@@ -438,7 +438,7 @@ describe("BUD-06@PoC a): the table of categories", () => {
     expect(t.expenses.total.planDifference).toMatchObject({ amount: eur("-10") });
   });
 
-  it("BUD-06@PoC AC9 (server part): the plan of a category is its limit by the snapshot; a category «Поза планом» has none («–»)", () => {
+  it("BUD-06@poc AC9 (server part): the plan of a category is its limit by the snapshot; a category «Поза планом» has none («–»)", () => {
     const t = compareTable({
       currency: "EUR",
       current: sums([
@@ -463,7 +463,7 @@ describe("BUD-06@PoC a): the table of categories", () => {
     expect(t.largest).toEqual([]);
   });
 
-  it("BUD-06@PoC FR 1: the plan of several months is the sum of their plans; a month before the budget has none", () => {
+  it("BUD-06@poc FR 1: the plan of several months is the sum of their plans; a month before the budget has none", () => {
     const t = compareTable({
       currency: "EUR",
       current: sums([["cafes", "-100"]]),
@@ -479,7 +479,7 @@ describe("BUD-06@PoC a): the table of categories", () => {
     expect(before.income.total.plan).toBeNull();
   });
 
-  it("BUD-06@PoC AC8: a merged category counts in the one it went to in every period", () => {
+  it("BUD-06@poc AC8: a merged category counts in the one it went to in every period", () => {
     const t = compareTable({
       currency: "EUR",
       current: sums([
@@ -493,7 +493,7 @@ describe("BUD-06@PoC a): the table of categories", () => {
     expect(t.expenses.categories[0]).toMatchObject({ current: eur("100"), base: eur("50") });
   });
 
-  it("BUD-06@PoC EC3: a transfer between own accounts is neither spending nor income; a refund lowers its category", () => {
+  it("BUD-06@poc EC3: a transfer between own accounts is neither spending nor income; a refund lowers its category", () => {
     const t = compareTable({
       currency: "EUR",
       current: sums([
@@ -517,7 +517,7 @@ describe("BUD-06@PoC a): the table of categories", () => {
     expect(t.income.total.current).toEqual(eur("2000"));
   });
 
-  it("BUD-06@PoC FR 1: the period's figures and the comparison count the same way (one tally of categories)", () => {
+  it("BUD-06@poc FR 1: the period's figures and the comparison count the same way (one tally of categories)", () => {
     const amounts = [
       { categoryId: "cafes", amount: eur("-100") },
       { categoryId: "coffee", amount: eur("-20") },
@@ -537,7 +537,7 @@ describe("BUD-06@PoC a): the table of categories", () => {
   });
 });
 
-describe("BUD-06@PoC a): «Рік: план і факт»", () => {
+describe("BUD-06@poc a): «Рік: план і факт»", () => {
   const months = (today: string, year: string) =>
     Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`).map((period) => ({
       period,
@@ -545,7 +545,7 @@ describe("BUD-06@PoC a): «Рік: план і факт»", () => {
         "past" | "current" | "future",
     }));
 
-  it("BUD-06@PoC AC11 (server part): a year in November — 12 months, December the plan only; «Разом за рік», «План», «Різниця» over the finished months; the row «Дохід»", () => {
+  it("BUD-06@poc AC11 (server part): a year in November — 12 months, December the plan only; «Разом за рік», «План», «Різниця» over the finished months; the row «Дохід»", () => {
     const m = months("2026-11-12", "2026").map((x) => ({
       ...x,
       plan: x.period < "2026-03" ? null : plan({ cafes: "200" }, "3000"),
@@ -590,7 +590,7 @@ describe("BUD-06@PoC a): «Рік: план і факт»", () => {
     expect(y.expenses.cells[11]).toEqual({ fact: null, plan: eur("200"), difference: null });
   });
 
-  it("BUD-06@PoC FR 11: rows follow the category tree; a category without fact or plan in the year is not a row", () => {
+  it("BUD-06@poc FR 11: rows follow the category tree; a category without fact or plan in the year is not a row", () => {
     const m = months("2026-11-12", "2026").map((x) => ({
       ...x,
       plan: plan({ fuel: "80" }),

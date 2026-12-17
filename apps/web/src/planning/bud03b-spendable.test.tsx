@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * BUD-03@PoC b) (wave 2, row 126): the card «Можна витратити» of S-121 «Бюджет» on `GET /v1/budget/periods/{period}/spendable`
+ * BUD-03@poc b) (wave 2, row 126): the card «Можна витратити» of S-121 «Бюджет» on `GET /v1/budget/periods/{period}/spendable`
  * (#573, #641, #651) and `GET /v1/me/features`. Only the screen is rendered; every sum is the API's (synthetic), the web
  * formats it. Today is 2026-11-12 (Kyiv), a 30-day period: 19 days to the end, today included. Boards: PocPlanBudget,
  * PocPlanBudgetBreakdown, PocPlanBudgetOverspent, PocStates, PocPlanBudgetTexts.
@@ -232,8 +232,8 @@ const sourceOf = (dialog: HTMLElement, label: string) => {
   return plain(s.querySelector(".bud-spend-source-amount")?.textContent);
 };
 
-describe("BUD-03@PoC b) S-121, JRN-05 FR 1: the card «Можна витратити»", () => {
-  it("BUD-03@PoC AC1, FR 13: the card shows 1 300,00 € to the end of the period and 68,42 € a day with 19 days, today included (FLW-34@PoC FR 7) (FLW-35@PoC FR 1)", async () => {
+describe("BUD-03@poc b) S-121, JRN-05 FR 1: the card «Можна витратити»", () => {
+  it("BUD-03@poc AC1, FR 13: the card shows 1 300,00 € to the end of the period and 68,42 € a day with 19 days, today included (FLW-34@poc FR 7) (FLW-35@poc FR 1)", async () => {
     const fake = await open();
     expect(plain(card().getByTestId("spendable-amount").textContent)).toBe("1 300 €");
     expect(plain(region().textContent)).toContain("68 € на день");
@@ -242,7 +242,7 @@ describe("BUD-03@PoC b) S-121, JRN-05 FR 1: the card «Можна витрати
     expect(fake.calls.filter((c) => c.path === "/v1/budget/periods/2026-11/spendable")).toHaveLength(1);
   });
 
-  it("BUD-03@PoC FR 15: the mini breakdown has the five rows with their sums — «Дохід», «Витрачено», «Регулярні платежі», «Цілі», «Обов’язкові»", async () => {
+  it("BUD-03@poc FR 15: the mini breakdown has the five rows with their sums — «Дохід», «Витрачено», «Регулярні платежі», «Цілі», «Обов’язкові»", async () => {
     await open();
     const rows = [...region().querySelectorAll(".bud-spend-mini > div")].map((r) => plain(r.textContent));
     expect(rows).toEqual([
@@ -254,7 +254,7 @@ describe("BUD-03@PoC b) S-121, JRN-05 FR 1: the card «Можна витрати
     ]);
   });
 
-  it("BUD-03@PoC FR 4, AC6, EC2: the last day — the daily limit is the API's figure, equal to the rest; the day word agrees (1 день)", async () => {
+  it("BUD-03@poc FR 4, AC6, EC2: the last day — the daily limit is the API's figure, equal to the rest; the day word agrees (1 день)", async () => {
     await open({
       [SPENDABLE]: {
         status: 200,
@@ -266,7 +266,7 @@ describe("BUD-03@PoC b) S-121, JRN-05 FR 1: the card «Можна витрати
     expect(plain(region().textContent)).toContain("1 день, з сьогоднішнім");
   });
 
-  it("BUD-03@PoC FR 4: a negative sum without overspend shows «−» and a daily limit of 0 as the API gives them", async () => {
+  it("BUD-03@poc FR 4: a negative sum without overspend shows «−» and a daily limit of 0 as the API gives them", async () => {
     await open({
       [SPENDABLE]: {
         status: 200,
@@ -279,8 +279,8 @@ describe("BUD-03@PoC b) S-121, JRN-05 FR 1: the card «Можна витрати
   });
 });
 
-describe("BUD-03@PoC b) the breakdown", () => {
-  it("BUD-03@PoC AC2, FR 8: «›» opens the breakdown — income plan and fact, spent, the regular payments with dates and names, goals — each with a way to its source", async () => {
+describe("BUD-03@poc b) the breakdown", () => {
+  it("BUD-03@poc AC2, FR 8: «›» opens the breakdown — income plan and fact, spent, the regular payments with dates and names, goals — each with a way to its source", async () => {
     await open();
     fireEvent.click(card().getByRole("button", { name: "Показати розбивку суми" }));
     const dialog = await screen.findByRole("dialog", { name: "З чого складається сума" });
@@ -308,7 +308,7 @@ describe("BUD-03@PoC b) the breakdown", () => {
     expect(within(dialog).getByRole("button", { name: "Перейти: Категорії" })).toBeTruthy();
   });
 
-  it("BUD-03@PoC AC9: «Обов’язкові категорії: ще потрібно 30,00 €» with the category behind it", async () => {
+  it("BUD-03@poc AC9: «Обов’язкові категорії: ще потрібно 30,00 €» with the category behind it", async () => {
     await open({
       [SPENDABLE]: {
         status: 200,
@@ -325,7 +325,7 @@ describe("BUD-03@PoC b) the breakdown", () => {
     expect(await within(dialog).findByText("Продукти")).toBeTruthy();
   });
 
-  it("BUD-03@PoC FR 8: «Перейти: Дохід» and «Перейти: Категорії» close the breakdown and leave the focus on the heading of the card they lead to", async () => {
+  it("BUD-03@poc FR 8: «Перейти: Дохід» and «Перейти: Категорії» close the breakdown and leave the focus on the heading of the card they lead to", async () => {
     await open();
     for (const [go, target] of [
       ["Перейти: Дохід", "income"],
@@ -340,7 +340,7 @@ describe("BUD-03@PoC b) the breakdown", () => {
     }
   });
 
-  it("BUD-03@PoC FR 10: «Переглянути категорії» of the overspend block leaves the focus on the heading of the categories", async () => {
+  it("BUD-03@poc FR 10: «Переглянути категорії» of the overspend block leaves the focus on the heading of the categories", async () => {
     await open({
       [SPENDABLE]: {
         status: 200,
@@ -358,7 +358,7 @@ describe("BUD-03@PoC b) the breakdown", () => {
     await waitFor(() => expect(document.activeElement).toBe(heading));
   });
 
-  it("BUD-03@PoC FR 8: a net-negative «Витрачено» (refunds above spending) shows one «−» in the breakdown, never «−−»", async () => {
+  it("BUD-03@poc FR 8: a net-negative «Витрачено» (refunds above spending) shows one «−» in the breakdown, never «−−»", async () => {
     await open({
       [SPENDABLE]: {
         status: 200,
@@ -376,7 +376,7 @@ describe("BUD-03@PoC b) the breakdown", () => {
     expect(plain(region().textContent)).not.toContain("−−");
   });
 
-  it("BUD-03@PoC FR 8: Esc closes the breakdown and the focus returns to «›»", async () => {
+  it("BUD-03@poc FR 8: Esc closes the breakdown and the focus returns to «›»", async () => {
     await open();
     const opener = card().getByRole("button", { name: "Показати розбивку суми" });
     fireEvent.click(opener);
@@ -386,7 +386,7 @@ describe("BUD-03@PoC b) the breakdown", () => {
     expect(document.activeElement).toBe(opener);
   });
 
-  it("BUD-03@PoC FR 3, AC5, EC1: income not come in yet — the plan is used and marked «очікується» on the card and in the breakdown", async () => {
+  it("BUD-03@poc FR 3, AC5, EC1: income not come in yet — the plan is used and marked «очікується» on the card and in the breakdown", async () => {
     await open({
       [SPENDABLE]: {
         status: 200,
@@ -411,7 +411,7 @@ describe("BUD-03@PoC b) the breakdown", () => {
     expect(plain(dialog.textContent)).toContain("план 6 000 € · факт 0 €");
   });
 
-  it("BUD-03@PoC EC5: a goal's spend is not counted twice — «Витрачено» is the API's figure, the note says goal spends are left out, and no sum is added on the web", async () => {
+  it("BUD-03@poc EC5: a goal's spend is not counted twice — «Витрачено» is the API's figure, the note says goal spends are left out, and no sum is added on the web", async () => {
     await open({
       [SPENDABLE]: {
         status: 200,
@@ -429,7 +429,7 @@ describe("BUD-03@PoC b) the breakdown", () => {
   });
 });
 
-describe("BUD-03@PoC b) overspend", () => {
+describe("BUD-03@poc b) overspend", () => {
   const over = {
     amount: money("150.00"),
     base: money("1000.00"),
@@ -438,7 +438,7 @@ describe("BUD-03@PoC b) overspend", () => {
     figures: { amount: money("-200.00"), daily: money("0.00"), overspend: over },
   });
 
-  it("BUD-03@PoC AC4, FR 10: «Перевитрата 150,00 €» in the state «перевищено» — marker «✕», the word, the shade over-3 (15 % of the limits), daily limit 0, two actions (FLW-35@PoC AC4)", async () => {
+  it("BUD-03@poc AC4, FR 10: «Перевитрата 150,00 €» in the state «перевищено» — marker «✕», the word, the shade over-3 (15 % of the limits), daily limit 0, two actions (FLW-35@poc AC4)", async () => {
     await open({ [SPENDABLE]: { status: 200, body: overBody } });
     const block = region().querySelector<HTMLElement>(".bud-spend-over")!;
     expect(plain(block.textContent)).toContain("Перевитрата 150 €");
@@ -452,7 +452,7 @@ describe("BUD-03@PoC b) overspend", () => {
     expect(card().getByRole("link", { name: "Зменшити внесок у ціль цього місяця" })).toBeTruthy();
   });
 
-  it("BUD-03@PoC AC4: the shades follow the share of the overspend in the optional limits: 4 % over-1, 7 % over-2, 600 % over-8, no limits over-8", async () => {
+  it("BUD-03@poc AC4: the shades follow the share of the overspend in the optional limits: 4 % over-1, 7 % over-2, 600 % over-8, no limits over-8", async () => {
     const cases: [string, string, string][] = [
       ["40.00", "1000.00", "1"],
       ["70.00", "1000.00", "2"],
@@ -478,7 +478,7 @@ describe("BUD-03@PoC b) overspend", () => {
     }
   });
 
-  it("BUD-03@PoC AC4: nothing changes without a confirmation — the actions only navigate (no request but reads)", async () => {
+  it("BUD-03@poc AC4: nothing changes without a confirmation — the actions only navigate (no request but reads)", async () => {
     const fake = await open({ [SPENDABLE]: { status: 200, body: overBody } });
     fireEvent.click(card().getByRole("button", { name: "Переглянути категорії" }));
     expect(fake.calls.filter((c) => c.method !== "GET")).toEqual([]);
@@ -486,14 +486,14 @@ describe("BUD-03@PoC b) overspend", () => {
     expect(fake.calls.filter((c) => c.path === "/v1/budget/plan-grid" && c.method !== "GET")).toEqual([]);
   });
 
-  it("BUD-03@PoC FR 10: with «План» on «Зменшити внесок у ціль цього місяця» opens the plan grid", async () => {
+  it("BUD-03@poc FR 10: with «План» on «Зменшити внесок у ціль цього місяця» opens the plan grid", async () => {
     await open({ [SPENDABLE]: { status: 200, body: overBody } });
     expect(
       card().getByRole("link", { name: "Зменшити внесок у ціль цього місяця" }).getAttribute("href"),
     ).toBe("#/planning/budget/plan");
   });
 
-  it("BUD-03@PoC FR 10: with «План» off (`budget.plan` not on) the action leads to «Цілі», not to a grid that is not there", async () => {
+  it("BUD-03@poc FR 10: with «План» off (`budget.plan` not on) the action leads to «Цілі», not to a grid that is not there", async () => {
     await open({
       [SPENDABLE]: { status: 200, body: overBody },
       "GET /v1/me/features": { status: 200, body: { features: ["budget.period", "budget.spendable"] } },
@@ -504,8 +504,8 @@ describe("BUD-03@PoC b) overspend", () => {
   });
 });
 
-describe("BUD-03@PoC b) states", () => {
-  it("BUD-03@PoC «Стани»: loading shows a skeleton in the shape of the card while the sum is calculated", async () => {
+describe("BUD-03@poc b) states", () => {
+  it("BUD-03@poc «Стани»: loading shows a skeleton in the shape of the card while the sum is calculated", async () => {
     let release: (r: Reply) => void = () => undefined;
     const pending = new Promise<Reply>((resolve) => (release = resolve));
     renderAt(PAGE, heldApi(pending).client);
@@ -515,7 +515,7 @@ describe("BUD-03@PoC b) states", () => {
     expect(await card().findByTestId("spendable-amount")).toBeTruthy();
   });
 
-  it("BUD-03@PoC «Стани»: an error says «Не вдалося розрахувати суму», shows the code and «Спробувати ще раз» that reads again; the page works", async () => {
+  it("BUD-03@poc «Стани»: an error says «Не вдалося розрахувати суму», shows the code and «Спробувати ще раз» that reads again; the page works", async () => {
     let calls = 0;
     const fake = await open({
       [SPENDABLE]: () => (++calls === 1 ? problem(500, "BUD_500") : { status: 200, body: body() }),
@@ -530,13 +530,13 @@ describe("BUD-03@PoC b) states", () => {
     expect(fake.calls.filter((c) => c.path.endsWith("/spendable"))).toHaveLength(2);
   });
 
-  it("BUD-03@PoC «Стани»: a network failure is an error of the card too, with a retry", async () => {
+  it("BUD-03@poc «Стани»: a network failure is an error of the card too, with a retry", async () => {
     await open({ [SPENDABLE]: "network" });
     expect((await card().findByRole("alert")).textContent).toContain("Не вдалося розрахувати суму");
     expect(card().getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
   });
 
-  it("BUD-03@PoC EC4, «Стани»: a part without a rate (`unavailable`) — no sum, which parts lack data and how many transactions have no rate; retry offered", async () => {
+  it("BUD-03@poc EC4, «Стани»: a part without a rate (`unavailable`) — no sum, which parts lack data and how many transactions have no rate; retry offered", async () => {
     await open({
       [SPENDABLE]: {
         status: 200,
@@ -556,7 +556,7 @@ describe("BUD-03@PoC b) states", () => {
     expect(card().queryByRole("button", { name: "Показати розбивку суми" })).toBeNull();
   });
 
-  it("BUD-03@PoC EC4: a transaction without any rate (`unavailableCount` > 0, no source listed) is the same state, never a partial sum", async () => {
+  it("BUD-03@poc EC4: a transaction without any rate (`unavailableCount` > 0, no source listed) is the same state, never a partial sum", async () => {
     await open({
       [SPENDABLE]: { status: 200, body: body({ figures: null, approximate: { unavailableCount: 1 } }) },
     });
@@ -564,7 +564,7 @@ describe("BUD-03@PoC b) states", () => {
     expect(plain(region().textContent)).toContain("Курс недоступний · 1");
   });
 
-  it("BUD-03@PoC EC4, «Стани»: «приблизно» beside the sum when any source is at the nearest rate; none otherwise", async () => {
+  it("BUD-03@poc EC4, «Стани»: «приблизно» beside the sum when any source is at the nearest rate; none otherwise", async () => {
     await open();
     expect(card().queryByText("приблизно")).toBeNull();
     cleanup();
@@ -581,7 +581,7 @@ describe("BUD-03@PoC b) states", () => {
     expect(marked).toEqual(["Регулярні платежі"]);
   });
 
-  it("BUD-03@PoC EC4: the nearest-rate transactions mark «Витрачено»; goals and planned expenses at the nearest rate mark their rows", async () => {
+  it("BUD-03@poc EC4: the nearest-rate transactions mark «Витрачено»; goals and planned expenses at the nearest rate mark their rows", async () => {
     await open({
       [SPENDABLE]: {
         status: 200,
@@ -598,7 +598,7 @@ describe("BUD-03@PoC b) states", () => {
     expect(marked).toEqual(["Очікуваний дохід", "Витрачено", "Внески в цілі", "Заплановані витрати"]);
   });
 
-  it("BUD-03@PoC FR 8: an overdue payment of the list says «Прострочено на N дн.»", async () => {
+  it("BUD-03@poc FR 8: an overdue payment of the list says «Прострочено на N дн.»", async () => {
     await open({
       [SPENDABLE]: {
         status: 200,
@@ -626,7 +626,7 @@ describe("BUD-03@PoC b) states", () => {
     expect(plain(dialog.textContent)).toContain("Прострочено на 7 дн.");
   });
 
-  it("BUD-03@PoC AC7, EC3: no budget — no card of «Можна витратити», the page shows «Бюджету ще немає» with its buttons, and the sum is not asked for", async () => {
+  it("BUD-03@poc AC7, EC3: no budget — no card of «Можна витратити», the page shows «Бюджету ще немає» with its buttons, and the sum is not asked for", async () => {
     const fake = api({ "GET /v1/budget": { status: 200, body: { budget: null } } });
     renderAt(PAGE, fake.client);
     expect(await screen.findByRole("heading", { level: 2, name: "Бюджету ще немає" })).toBeTruthy();
@@ -636,7 +636,7 @@ describe("BUD-03@PoC b) states", () => {
     expect(screen.getByRole("link", { name: "Почати з нуля" })).toBeTruthy();
   });
 
-  it("BUD-03@PoC AC8: the API answers «не знайдено» (a space without the function or a scoped member) — the slot stays empty, no sum and no error", async () => {
+  it("BUD-03@poc AC8: the API answers «не знайдено» (a space without the function or a scoped member) — the slot stays empty, no sum and no error", async () => {
     await open({ [SPENDABLE]: problem(404, "NOT_FOUND") });
     await screen.findByRole("table");
     await waitFor(() => expect(region().getAttribute("data-empty")).toBe("true"));
@@ -644,7 +644,7 @@ describe("BUD-03@PoC b) states", () => {
     expect(screen.queryByRole("heading", { name: "Можна витратити" })).toBeNull();
   });
 
-  it("BUD-03@PoC FR 4: a past and a future month have no «Можна витратити» (it runs to the end of the current period) — the sum is not asked for", async () => {
+  it("BUD-03@poc FR 4: a past and a future month have no «Можна витратити» (it runs to the end of the current period) — the sum is not asked for", async () => {
     for (const month of ["2026-10", "2026-12"]) {
       cleanup();
       resetAuthState();
@@ -658,7 +658,7 @@ describe("BUD-03@PoC b) states", () => {
     }
   });
 
-  it("BUD-03@PoC FR 9: a new transaction is counted by the API — the next visit of the page shows the recalculated sum and daily limit, not the old ones", async () => {
+  it("BUD-03@poc FR 9: a new transaction is counted by the API — the next visit of the page shows the recalculated sum and daily limit, not the old ones", async () => {
     // The same space before and after a transaction: the API's answer changes between two visits.
     const before = api();
     const after = api({
@@ -676,15 +676,15 @@ describe("BUD-03@PoC b) states", () => {
     expect(after.calls.filter((c) => c.path.endsWith("/spendable"))).toHaveLength(1);
   });
 
-  it("BUD-03@PoC FR 11, FR 12: the card has no pace chart, no forecast and no stale-bank warning", async () => {
+  it("BUD-03@poc FR 11, FR 12: the card has no pace chart, no forecast and no stale-bank warning", async () => {
     await open();
     expect(region().querySelector("svg[role='img'], canvas")).toBeNull();
     expect(plain(region().textContent)).not.toMatch(/Швидше за план|прогноз|темп|застар/i);
   });
 });
 
-describe("BUD-03@PoC b) texts and tokens", () => {
-  it("BUD-03@PoC «Стани»: every string of the card comes from the catalogue in uk and en (no literals in the component)", () => {
+describe("BUD-03@poc b) texts and tokens", () => {
+  it("BUD-03@poc «Стани»: every string of the card comes from the catalogue in uk and en (no literals in the component)", () => {
     const dir = join(dirname(fileURLToPath(import.meta.url)), "spendable");
     const source = readFileSync(join(dir, "SpendableCard.tsx"), "utf8");
     expect(source).not.toMatch(/>\s*[А-Яа-яІіЇїЄє][^<{]*</);

@@ -49,8 +49,8 @@ const altered = (change: (events: Mutable[]) => unknown): SampleParser => ({
   },
 });
 
-describe("IMP-10@PoC FR 8: the check of a template on a sample", () => {
-  it("IMP-10@PoC AC6: the first 50 rows, the totals by row state and the fingerprint match are shown for a synthetic sample", async () => {
+describe("IMP-10@poc FR 8: the check of a template on a sample", () => {
+  it("IMP-10@poc AC6: the first 50 rows, the totals by row state and the fingerprint match are shown for a synthetic sample", async () => {
     const report = await readSample(parser, file, bytes);
     expect(report.fingerprint).toMatchObject({
       matches: true,
@@ -70,7 +70,7 @@ describe("IMP-10@PoC FR 8: the check of a template on a sample", () => {
     });
   });
 
-  it("IMP-10@PoC AC6: a long sample shows 50 rows of 60 and a changed format reports the fingerprint as different", async () => {
+  it("IMP-10@poc AC6: a long sample shows 50 rows of 60 and a changed format reports the fingerprint as different", async () => {
     const lines = ["Дата;Сума;Валюта;Опис"];
     for (let i = 0; i < 60; i++)
       lines.push(`${String((i % 15) + 13).padStart(2, "0")}.03.2026;-${i + 1},00;EUR;Synthetic ${i}`);
@@ -87,7 +87,7 @@ describe("IMP-10@PoC FR 8: the check of a template on a sample", () => {
     expect(other.similarity).toBeLessThanOrEqual(1);
   });
 
-  it("IMP-10@PoC AC6: the developer's script prints the rows and the match and keeps nothing (no database is used)", () => {
+  it("IMP-10@poc AC6: the developer's script prints the rows and the match and keeps nothing (no database is used)", () => {
     const out = execFileSync(process.execPath, [`${API}scripts/check-import-template.ts`, TEMPLATE, SAMPLE], {
       encoding: "utf8",
       env: { PATH: process.env["PATH"] ?? "" },
@@ -99,12 +99,12 @@ describe("IMP-10@PoC FR 8: the check of a template on a sample", () => {
   });
 });
 
-describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
-  it("IMP-10@PoC FR 9: the shipped synthetic sample reads as expected — 0 silent critical errors", async () => {
+describe("IMP-10@poc FR 9: the regression on the synthetic samples", () => {
+  it("IMP-10@poc FR 9: the shipped synthetic sample reads as expected — 0 silent critical errors", async () => {
     expect(await regressSample(parser, file, bytes, EXPECTED)).toEqual({ problems: [], silent: 0 });
   });
 
-  it("IMP-10@PoC AC8: an engine change that gives a wrong amount without a flag is a silent critical error", async () => {
+  it("IMP-10@poc AC8: an engine change that gives a wrong amount without a flag is a silent critical error", async () => {
     const wrongSum = altered((events) => {
       events[0]!.legs[0]!.amount = "-120.05";
     });
@@ -112,7 +112,7 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
     expect(result).toMatchObject({ silent: 1, problems: [{ kind: "amount", row: 2, silent: true }] });
   });
 
-  it("IMP-10@PoC FR 9: an amount the engine prints without trailing zeros («-120.5» for «-120.50», as an Excel number cell gives it) is the same amount — no difference", async () => {
+  it("IMP-10@poc FR 9: an amount the engine prints without trailing zeros («-120.5» for «-120.50», as an Excel number cell gives it) is the same amount — no difference", async () => {
     const shorter = altered((events) => {
       events[0]!.legs[0]!.amount = "-120.5";
       events[2]!.legs[0]!.amount = "1500";
@@ -123,35 +123,35 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
   const silentProblem = async (change: (events: Mutable[]) => unknown) =>
     (await regressSample(altered(change), file, bytes, EXPECTED)).problems;
 
-  it("IMP-10@PoC FR 9: a wrong sign is a silent critical error", async () => {
+  it("IMP-10@poc FR 9: a wrong sign is a silent critical error", async () => {
     expect(await silentProblem((e) => (e[2]!.legs[0]!.amount = "-1500.00"))).toEqual([
       { kind: "sign", row: 4, silent: true },
     ]);
   });
 
-  it("IMP-10@PoC FR 9: a wrong date is a silent critical error", async () => {
+  it("IMP-10@poc FR 9: a wrong date is a silent critical error", async () => {
     expect(await silentProblem((e) => (e[1]!.date = "2026-03-15"))).toEqual([
       { kind: "date", row: 3, silent: true },
     ]);
   });
 
-  it("IMP-10@PoC FR 9: a wrong currency is a silent critical error", async () => {
+  it("IMP-10@poc FR 9: a wrong currency is a silent critical error", async () => {
     expect(await silentProblem((e) => (e[3]!.legs[0]!.currency = "USD"))).toEqual([
       { kind: "currency", row: 5, silent: true },
     ]);
   });
 
-  it("IMP-10@PoC FR 9: a lost row is a silent critical error", async () => {
+  it("IMP-10@poc FR 9: a lost row is a silent critical error", async () => {
     expect(await silentProblem((e) => e.pop())).toEqual([{ kind: "missing-row", row: 5, silent: true }]);
   });
 
-  it("IMP-10@PoC FR 9: an invented row is a silent critical error", async () => {
+  it("IMP-10@poc FR 9: an invented row is a silent critical error", async () => {
     expect(await silentProblem((e) => e.push({ ...e[0]!, row: 9 }))).toEqual([
       { kind: "extra-row", row: 9, silent: true },
     ]);
   });
 
-  it("IMP-10@PoC FR 9: the same wrong amount with a flag is not silent", async () => {
+  it("IMP-10@poc FR 9: the same wrong amount with a flag is not silent", async () => {
     const flagged = altered((e) => {
       e[0]!.legs[0]!.amount = "-120.05";
       e[0]!.flags = ["rate-mismatch"];
@@ -162,7 +162,7 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
     });
   });
 
-  it("IMP-10@PoC FR 9: a fingerprint that no longer matches the sample, and a refused file, fail the run", async () => {
+  it("IMP-10@poc FR 9: a fingerprint that no longer matches the sample, and a refused file, fail the run", async () => {
     const moved = { ...file, fingerprint: `fp1:${"0".repeat(64)}` };
     expect((await regressSample(parser, moved, bytes, EXPECTED)).problems).toEqual([
       { kind: "fingerprint", row: 0, silent: true },
@@ -193,7 +193,7 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
     }
   };
 
-  it("IMP-10@PoC FR 9, AC8: the CI step passes on the library as it is", { timeout: SPAWN_TIMEOUT }, () => {
+  it("IMP-10@poc FR 9, AC8: the CI step passes on the library as it is", { timeout: SPAWN_TIMEOUT }, () => {
     const ok = run();
     expect(ok.status, ok.stderr).toBe(0);
     expect(ok.stdout).toContain("synthetic-test v1: 4 rows, 0 differences, 0 silent");
@@ -202,7 +202,7 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
   });
 
   it(
-    "IMP-10@PoC FR 9, AC8: the CI step fails the build when a sample no longer reads as expected",
+    "IMP-10@poc FR 9, AC8: the CI step fails the build when a sample no longer reads as expected",
     { timeout: SPAWN_TIMEOUT },
     () => {
       withLibraryCopy((root) => {
@@ -217,7 +217,7 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
   );
 
   it(
-    "IMP-10@PoC FR 9, AC8: the CI step fails the build when a sample file is missing",
+    "IMP-10@poc FR 9, AC8: the CI step fails the build when a sample file is missing",
     { timeout: SPAWN_TIMEOUT },
     () => {
       withLibraryCopy((root) => {
@@ -229,7 +229,7 @@ describe("IMP-10@PoC FR 9: the regression on the synthetic samples", () => {
     },
   );
 
-  it("IMP-10@PoC FR 2: every file of the repository's library folder passes the loader's own check", () => {
+  it("IMP-10@poc FR 2: every file of the repository's library folder passes the loader's own check", () => {
     const names = execFileSync("ls", [`${API}import-library/templates`], { encoding: "utf8" })
       .split("\n")
       .filter(Boolean);

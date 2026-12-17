@@ -18,7 +18,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-06@PoC FR 9: an expense paid from a savings goal («Витратити з цілі», BUD-05@PoC FR 8) is shown with the mark «з цілі» —
+ * BUD-06@poc FR 9: an expense paid from a savings goal («Витратити з цілі», BUD-05@poc FR 8) is shown with the mark «з цілі» —
  * `fromGoal` of the transactions API — through the real API on a real PostgreSQL. Every name and amount is synthetic.
  */
 const WEB = "http://localhost:5173";
@@ -202,8 +202,8 @@ async function vacation() {
   return { space, savings, g, hotel, flights };
 }
 
-describe("BUD-06@PoC FR 9: «з цілі»", () => {
-  it("BUD-06@PoC FR 9: an expense spent from a goal shows `fromGoal` in the list and the card; others, income and a cancelled spend do not", async () => {
+describe("BUD-06@poc FR 9: «з цілі»", () => {
+  it("BUD-06@poc FR 9: an expense spent from a goal shows `fromGoal` in the list and the card; others, income and a cancelled spend do not", async () => {
     const { space, savings, g, hotel, flights } = await vacation();
     const salary = await transaction(space, savings, "200.00");
     const marks = async () => {
@@ -225,8 +225,8 @@ describe("BUD-06@PoC FR 9: «з цілі»", () => {
   });
 });
 
-describe("BUD-06@PoC FR 9 (security review #824): the goals read is bound to the asking space", () => {
-  it("BUD-06@PoC FR 9: another space asking about this space's spent transaction id gets no mark", async () => {
+describe("BUD-06@poc FR 9 (security review #824): the goals read is bound to the asking space", () => {
+  it("BUD-06@poc FR 9: another space asking about this space's spent transaction id gets no mark", async () => {
     const { space, savings, g, hotel } = await vacation();
     expect((await spend(space, g.id, [[hotel, savings]])).statusCode).toBe(201);
     const other = await newSpace();

@@ -101,15 +101,15 @@ function adapter(o: {
   return { port, asked, fxToday, at: inner.month };
 }
 
-describe("ARC-03@PoC FR 7 (#1099): the adapter of BudgetObligations takes today from its caller", () => {
-  it("ARC-03@PoC FR 7 (#1099): the rates are asked at the today the caller read — a space in Pacific/Auckland, already on the 15th while the server's UTC day is the 14th", async () => {
+describe("ARC-03@poc FR 7 (#1099): the adapter of BudgetObligations takes today from its caller", () => {
+  it("ARC-03@poc FR 7 (#1099): the rates are asked at the today the caller read — a space in Pacific/Auckland, already on the 15th while the server's UTC day is the 14th", async () => {
     const { at, fxToday } = adapter({ charges: [charge("2026-11-20", Money.of("10", "USD"))] });
     await at("h", "2026-11", "EUR", undefined, "2026-11-15");
     expect(fxToday.length).toBeGreaterThan(0);
     expect(new Set(fxToday)).toEqual(new Set(["2026-11-15"]));
   });
 
-  it("ARC-03@PoC FR 7 (#1099): another today gives another date to the rates, with no read of the clock inside the adapter", async () => {
+  it("ARC-03@poc FR 7 (#1099): another today gives another date to the rates, with no read of the clock inside the adapter", async () => {
     const { at, fxToday } = adapter({ charges: [charge("2026-11-20", Money.of("10", "USD"))] });
     await at("h", "2026-11", "EUR", undefined, "2026-11-14");
     expect(new Set(fxToday)).toEqual(new Set(["2026-11-14"]));
@@ -117,7 +117,7 @@ describe("ARC-03@PoC FR 7 (#1099): the adapter of BudgetObligations takes today 
 });
 
 describe("#567: the adapter of BudgetObligations", () => {
-  it("BUD-03@PoC FR 5: only «Очікується» and «Прострочено» are unpaid; incomes and charges before a proportional start are left out", async () => {
+  it("BUD-03@poc FR 5: only «Очікується» and «Прострочено» are unpaid; incomes and charges before a proportional start are left out", async () => {
     const { port } = adapter({
       charges: [
         charge("2026-11-02", eur("1"), { status: "paid" }),
@@ -140,7 +140,7 @@ describe("#567: the adapter of BudgetObligations", () => {
     expect(from!.recurring.map((r) => r.amount.toDecimalString())).toEqual(["5"]);
   });
 
-  it("BUD-03@PoC FR 8: each charge of the list carries its payment, date and «Прострочено на N дн.»", async () => {
+  it("BUD-03@poc FR 8: each charge of the list carries its payment, date and «Прострочено на N дн.»", async () => {
     const { port } = adapter({
       charges: [
         charge("2026-11-05", eur("4"), { paymentId: "late", status: "overdue", overdueDays: 13 }),
@@ -154,7 +154,7 @@ describe("#567: the adapter of BudgetObligations", () => {
     ]);
   });
 
-  it("BUD-03@PoC FR 3: the regular incomes still expected in the month are summed — not the ones received — and one without a rate leaves only that figure out", async () => {
+  it("BUD-03@poc FR 3: the regular incomes still expected in the month are summed — not the ones received — and one without a rate leaves only that figure out", async () => {
     const income = (dueOn: string, amount: Money, more: Partial<Charge> = {}) =>
       charge(dueOn, amount, { type: "income", ...more });
     const { port } = adapter({
@@ -166,7 +166,7 @@ describe("#567: the adapter of BudgetObligations", () => {
       ],
     });
     const o = await port.month("h", "2026-11", "EUR");
-    // BUD-07@PoC FR 15: the overdue income («Дохід не надійшов») is not expected any more.
+    // BUD-07@poc FR 15: the overdue income («Дохід не надійшов») is not expected any more.
     expect(o!.incomeExpected!.toDecimalString()).toBe("1000");
     expect((await port.month("h", "2026-11", "EUR", "2026-11-18"))!.incomeExpected!.toDecimalString()).toBe(
       "1000",
@@ -180,7 +180,7 @@ describe("#567: the adapter of BudgetObligations", () => {
     expect(without!.recurring.map((r) => r.amount.toDecimalString())).toEqual(["5"]);
   });
 
-  it("BUD-07@PoC FR 15: a regular income still expected raises the expected income; «Дохід не надійшов» and «Пропущено» do not", async () => {
+  it("BUD-07@poc FR 15: a regular income still expected raises the expected income; «Дохід не надійшов» and «Пропущено» do not", async () => {
     const income = (dueOn: string, amount: Money, more: Partial<Charge> = {}) =>
       charge(dueOn, amount, { type: "income", ...more });
     const { port } = adapter({
@@ -195,7 +195,7 @@ describe("#567: the adapter of BudgetObligations", () => {
     expect((await port.month("h", "2026-11", "EUR"))!.incomeExpected!.toDecimalString()).toBe("300.75");
   });
 
-  it("BUD-03@PoC FR 5: each loan with a monthly payment once, paid when the month has a payment to it; a credit card and a loan without the payment add nothing", async () => {
+  it("BUD-03@poc FR 5: each loan with a monthly payment once, paid when the month has a payment to it; a credit card and a loan without the payment add nothing", async () => {
     const { port, asked } = adapter({
       loans: [
         { accountId: "a", payment: eur("250") },
@@ -247,12 +247,12 @@ describe("#567: the adapter of BudgetObligations", () => {
     expect(o!.debtMinimums.map((d) => d.amount.toDecimalString())).toEqual(["250"]);
   });
 
-  it("BUD-03@PoC EC4: an amount with no rate at all gives no answer — no figure beats a wrong one", async () => {
+  it("BUD-03@poc EC4: an amount with no rate at all gives no answer — no figure beats a wrong one", async () => {
     const { port } = adapter({ charges: [charge("2026-11-20", Money.of("10", "USD"))], noRate: true });
     expect(await port.month("h", "2026-11", "EUR")).toBeNull();
   });
 
-  it("BUD-03@PoC EC4: the rates' reader leaving the money type in its own sum gives no answer (null), any other failure is thrown (#588)", async () => {
+  it("BUD-03@poc EC4: the rates' reader leaving the money type in its own sum gives no answer (null), any other failure is thrown (#588)", async () => {
     const charges = [
       charge("2026-11-20", eur("999999999999999.99")),
       charge("2026-11-21", eur("999999999999999.99")),
@@ -298,7 +298,7 @@ describe("#651: a regular income still expected at the nearest rate", () => {
   };
   const usd = (a: string) => Money.of(a, "USD");
 
-  it("BUD-03@PoC EC4: an income of 0 USD at the nearest rate is exact; 100 USD is «приблизно»", async () => {
+  it("BUD-03@poc EC4: an income of 0 USD at the nearest rate is exact; 100 USD is «приблизно»", async () => {
     const zero = await port([charge("2026-11-21", usd("0"), { type: "income" })]).month(
       "h",
       "2026-11",

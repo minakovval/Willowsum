@@ -4,7 +4,7 @@ import { maskedAnalysis, reviewRows, summaryOf } from "./review-rows.ts";
 import { readiness, type Decided, type FileReview } from "./review.ts";
 
 /**
- * IMP-08@PoC (plan row 137, server part 1): the rows of «Перевірка розпізнавання» under the batch's decisions — pure,
+ * IMP-08@poc (plan row 137, server part 1): the rows of «Перевірка розпізнавання» under the batch's decisions — pure,
  * on synthetic rows and checks of the shape the parse gives.
  */
 const FILE = "00000000-0000-4000-8000-000000000001";
@@ -85,8 +85,8 @@ const rowDecision = (row: number, action: "exclude" | "flip-sign"): Decided => (
   decidedAt: AT,
 });
 
-describe("IMP-08@PoC: the review's rows and counts", () => {
-  it("IMP-08@PoC AC3: 200 rows, 12 flagged, 3 refused — the counts read 200 / 12 / 3", () => {
+describe("IMP-08@poc: the review's rows and counts", () => {
+  it("IMP-08@poc AC3: 200 rows, 12 flagged, 3 refused — the counts read 200 / 12 / 3", () => {
     const unconfirmed = Array.from({ length: 12 }, (_, i) => 10 + i);
     const r = review({
       rows: Array.from({ length: 200 }, (_, i) => i + 2).map((row) => ({
@@ -111,7 +111,7 @@ describe("IMP-08@PoC: the review's rows and counts", () => {
     ]);
   });
 
-  it("IMP-08@PoC FR 6: a fee row the balances do not place is «помилка» «fee» with the detail «fee-basis» (#703 review)", () => {
+  it("IMP-08@poc FR 6: a fee row the balances do not place is «помилка» «fee» with the detail «fee-basis» (#703 review)", () => {
     const r = review({ rows: [], unconfirmed: [], card: null });
     const plan = readiness([r], []).files[0]!;
     const fee = { fee: { amount: "1.00", currency: "EUR" }, flags: ["fee-basis-unknown" as const] };
@@ -122,7 +122,7 @@ describe("IMP-08@PoC: the review's rows and counts", () => {
     ]);
   });
 
-  it("IMP-02@PoC v2 FR 10: each row carries the parser's flags (currency-withdrawn) as codes; a row without flags has none", () => {
+  it("IMP-02@import FR 10: each row carries the parser's flags (currency-withdrawn) as codes; a row without flags has none", () => {
     const r = review({ rows: [], unconfirmed: [], card: null });
     const plan = readiness([r], []).files[0]!;
     const rows = reviewRows(
@@ -138,7 +138,7 @@ describe("IMP-08@PoC: the review's rows and counts", () => {
     ]);
   });
 
-  it("IMP-08@PoC AC6: a flipped row is changed; an excluded row is excluded, not changed; the others are as read", () => {
+  it("IMP-08@poc AC6: a flipped row is changed; an excluded row is excluded, not changed; the others are as read", () => {
     const r = review({
       rows: [2, 3, 4].map((row) => ({ row, basis: "majority" as const, confidence: 0.4, confirmed: false })),
       unconfirmed: [2, 3, 4],
@@ -154,7 +154,7 @@ describe("IMP-08@PoC: the review's rows and counts", () => {
     ]);
   });
 
-  it("IMP-06@PoC FR 8: the alternatives keep their scores; an IBAN in an example or a header keeps its last 4 characters", () => {
+  it("IMP-06@poc FR 8: the alternatives keep their scores; an IBAN in an example or a header keeps its last 4 characters", () => {
     const iban = ["UA", "00", "111111", "0000000", "222222", "334821"].join("");
     const masked = maskedAnalysis(
       analysis({

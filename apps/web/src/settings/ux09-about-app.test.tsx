@@ -4,7 +4,7 @@ import { BUILD_INFO } from "../buildInfo.ts";
 import { fakeApi, renderAt, resetAuthState } from "../auth/testing.tsx";
 
 /**
- * UX-09@PoC FR 15, AC7 (owner decision 2026-12-07, board RuleNav П-4, № 45): the build's version and commit live
+ * UX-09@poc FR 15, AC7 (owner decision 2026-12-07, board RuleNav П-4, № 45): the build's version and commit live
  * only in «Налаштування → Про застосунок», with «Копіювати». Synthetic data.
  */
 const PROFILE = {
@@ -29,8 +29,8 @@ async function openSettings() {
   return screen.findByRole("region", { name: "Про застосунок" });
 }
 
-describe("UX-09@PoC FR 15: «Налаштування → Про застосунок»", () => {
-  it("UX-09@PoC AC7: «Версія» and «Збірка» rows show the build and the page has no footer", async () => {
+describe("UX-09@poc FR 15: «Налаштування → Про застосунок»", () => {
+  it("UX-09@poc AC7: «Версія» and «Збірка» rows show the build and the page has no footer", async () => {
     const about = await openSettings();
     expect(within(about).getByText("Версія").nextElementSibling!.textContent).toBe(BUILD_INFO.version);
     expect(within(about).getByText("Збірка").nextElementSibling!.textContent).toBe(
@@ -39,12 +39,12 @@ describe("UX-09@PoC FR 15: «Налаштування → Про застосу�
     expect(document.querySelector("footer")).toBeNull();
   });
 
-  it("UX-09@PoC AC7 (#1477): the status region is in the page before any copy, empty, so the announcement is heard", async () => {
+  it("UX-09@poc AC7 (#1477): the status region is in the page before any copy, empty, so the announcement is heard", async () => {
     const about = await openSettings();
     expect(within(about).getByRole("status").textContent).toBe("");
   });
 
-  it("UX-09@PoC AC7: «Копіювати» puts the version and the commit on the clipboard as one line and says so", async () => {
+  it("UX-09@poc AC7: «Копіювати» puts the version and the commit on the clipboard as one line and says so", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     const about = await openSettings();
@@ -53,7 +53,7 @@ describe("UX-09@PoC FR 15: «Налаштування → Про застосу�
     await waitFor(() => expect(within(about).getByRole("status").textContent).toBe("Скопійовано"));
   });
 
-  it("UX-09@PoC AC7 (error state): a refused clipboard shows «Не вдалося скопіювати»", async () => {
+  it("UX-09@poc AC7 (error state): a refused clipboard shows «Не вдалося скопіювати»", async () => {
     const writeText = vi.fn().mockRejectedValue(new Error("denied"));
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     const about = await openSettings();

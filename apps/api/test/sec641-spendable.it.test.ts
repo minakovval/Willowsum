@@ -53,7 +53,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * BUD-03@PoC c) (the read API of «Можна витратити», before row 126): GET /v1/budget/periods/{period}/spendable through
+ * BUD-03@poc c) (the read API of «Можна витратити», before row 126): GET /v1/budget/periods/{period}/spendable through
  * the real API on a real PostgreSQL — the period's figures (BUD-02), the live `BudgetObligations` (recurring, accounts,
  * liabilities, transactions), the real goals module's `GoalPlans` behind `createBudgetPlanSources` with the cells of
  * «План» (BUD-17), and the test's planned expenses of saved payoff plans. Every name and amount is synthetic; the clock

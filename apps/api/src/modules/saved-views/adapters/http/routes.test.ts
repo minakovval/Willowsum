@@ -8,8 +8,8 @@ const failing = (error: unknown) => ({
   },
 });
 
-describe("DAT-01@PoC v2 FR 7: two saves of one name at once", () => {
-  it("DAT-01@PoC v2 FR 7: the unique index's refusal of a taken name is 409 SAVED_VIEW_NAME_TAKEN; any other error is passed on", async () => {
+describe("DAT-01@accounts FR 7: two saves of one name at once", () => {
+  it("DAT-01@accounts FR 7: the unique index's refusal of a taken name is 409 SAVED_VIEW_NAME_TAKEN; any other error is passed on", async () => {
     const taken = await inViews(failing({ code: "23505", constraint: "views_name" }), async () => 1).catch(
       (e: unknown) => e,
     );

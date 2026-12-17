@@ -26,20 +26,20 @@ const loan: Debt = {
 const planOf = (accountId: string, currency: string, amount: string) =>
   ({ accountId, currency, monthlyPayment: Money.of(amount, currency) }) as StoredPlan;
 
-describe("Security review of PR #737 (FLW-44@PoC): the card's «Зменшувати на … / міс.»", () => {
-  it("FLW-44@PoC FR 1: a card takes the amount of its own saved plan only, never another debt's plan listed before it", () => {
+describe("Security review of PR #737 (FLW-44@poc): the card's «Зменшувати на … / міс.»", () => {
+  it("FLW-44@poc FR 1: a card takes the amount of its own saved plan only, never another debt's plan listed before it", () => {
     const [c] = withCardAmounts([card], [planOf("loan-1", "EUR", "999"), planOf("card-1", "EUR", "200")]);
     expect(c!.cardMonthlyAmount?.toDecimalString()).toBe("200");
     const [none] = withCardAmounts([card], [planOf("loan-1", "EUR", "999")]);
     expect(none!.cardMonthlyAmount).toBeNull();
   });
 
-  it("FLW-44@PoC «Граничні випадки»: a plan in another currency than the card gives no amount (no cross-currency payment)", () => {
+  it("FLW-44@poc «Граничні випадки»: a plan in another currency than the card gives no amount (no cross-currency payment)", () => {
     const [c] = withCardAmounts([card], [planOf("card-1", "USD", "200")]);
     expect(c!.cardMonthlyAmount).toBeNull();
   });
 
-  it("FLW-44@PoC FR 4: in «Стратегія» a card whose account carries a rate still has none — no interest, after the rated loan in Avalanche", () => {
+  it("FLW-44@poc FR 4: in «Стратегія» a card whose account carries a rate still has none — no interest, after the rated loan in Avalanche", () => {
     const [c] = withCardAmounts([card], [planOf("card-1", "EUR", "200")]);
     const s = strategyOf([c!, loan], { total: eur("550"), debts: [] });
     expect(s.kind).toBe("ok");

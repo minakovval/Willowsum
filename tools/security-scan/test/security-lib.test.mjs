@@ -52,7 +52,7 @@ const advisory = (id, pkg, severity, version) => ({
 });
 const audit = (...advisories) => ({ advisories: Object.fromEntries(advisories.map((a, i) => [String(i), a])), metadata: {} });
 
-test('CICD-02@PoC FR 12 «Статичний аналіз безпеки коду»: a High or Critical finding blocks; Medium is only reported', () => {
+test('CICD-02@poc FR 12 «Статичний аналіз безпеки коду»: a High or Critical finding blocks; Medium is only reported', () => {
   const r = evaluateSast(
     { results: [semgrepResult('ws-eval', 'apps/api/src/x.ts', 3, 'ERROR', 'Critical'), semgrepResult('ws-other', 'apps/api/src/x.ts', 2, 'WARNING', 'Medium')], errors: [] },
     list(),
@@ -66,14 +66,14 @@ test('CICD-02@PoC FR 12 «Статичний аналіз безпеки код�
   assert.equal(summarize('sast', evaluateSast({ results: [semgrepResult('ws-other', 'a.ts', 1, 'WARNING')], errors: [] }, list(), sourceOf), []).ok, true);
 });
 
-test('CICD-02@PoC FR 12 «Статичний аналіз безпеки коду»: a rule or config error fails closed; a partly parsed file does not', () => {
+test('CICD-02@poc FR 12 «Статичний аналіз безпеки коду»: a rule or config error fails closed; a partly parsed file does not', () => {
   const failed = evaluateSast({ results: [], errors: [{ level: 'error', message: 'Invalid YAML' }] }, list(), sourceOf);
   assert.equal(summarize('sast', failed, []).ok, false);
   const partial = evaluateSast({ results: [], errors: [{ level: 'warn', type: ['PartialParsing'] }] }, list(), sourceOf);
   assert.equal(summarize('sast', partial, []).ok, true);
 });
 
-test('CICD-02@PoC FR 12 «Статичний аналіз безпеки коду»: an allowlisted finding passes only for its rule, file and code; a stale entry fails', () => {
+test('CICD-02@poc FR 12 «Статичний аналіз безпеки коду»: an allowlisted finding passes only for its rule, file and code; a stale entry fails', () => {
   const report = { results: [semgrepResult('ws-sql-template-interpolation', 'apps/api/src/x.ts', 2)], errors: [] };
   const ok = evaluateSast(report, list([sastEntry()]), sourceOf);
   assert.equal(ok.blocking.length, 0);
@@ -89,7 +89,7 @@ test('CICD-02@PoC FR 12 «Статичний аналіз безпеки код�
   assert.equal(evaluateSast({ results: [], errors: [] }, list([sastEntry()]), sourceOf, { fullScan: false }).stale.length, 0);
 });
 
-test('CICD-02@PoC FR 14 «Вразливості залежностей»: High and Critical in production dependencies block; Moderate is only reported', () => {
+test('CICD-02@poc FR 14 «Вразливості залежностей»: High and Critical in production dependencies block; Moderate is only reported', () => {
   const r = evaluateSca(audit(advisory('GHSA-aaaa-bbbb-cccc', 'pg', 'high', '8.0.0'), advisory('GHSA-cccc-dddd-ffff', 'zod', 'critical', '4.0.0'), advisory('GHSA-g3hv-75wg-m249', 'minimatch', 'moderate', '9.0.5')), list());
   assert.deepEqual(r.blocking.map((f) => f.package), ['pg', 'zod']);
   assert.equal(r.reported.length, 1);
@@ -99,13 +99,13 @@ test('CICD-02@PoC FR 14 «Вразливості залежностей»: High 
   assert.equal(summarize('sca', evaluateSca(audit(), list()), []).ok, true);
 });
 
-test('CICD-02@PoC FR 14 «Вразливості залежностей»: output that is not an audit report (registry down, error) fails closed', () => {
+test('CICD-02@poc FR 14 «Вразливості залежностей»: output that is not an audit report (registry down, error) fails closed', () => {
   for (const bad of [null, {}, { error: { code: 'ERR_PNPM_AUDIT_BAD_RESPONSE', message: 'down' } }]) {
     assert.equal(summarize('sca', evaluateSca(bad, list()), []).ok, false);
   }
 });
 
-test('CICD-02@PoC FR 14 «Вразливості залежностей»: an exception needs the owner and a review date', () => {
+test('CICD-02@poc FR 14 «Вразливості залежностей»: an exception needs the owner and a review date', () => {
   assert.deepEqual(validateAllowlist(list([], [scaEntry()]), TODAY), []);
   assert.match(validateAllowlist(list([], [scaEntry({ decision: LEAD })]), TODAY).join('\n'), /needs the owner's decision/);
   assert.match(validateAllowlist(list([], [scaEntry({ kind: 'false-positive' })]), TODAY).join('\n'), /never a false positive/);
@@ -126,7 +126,7 @@ test('CICD-02@PoC FR 14 «Вразливості залежностей»: an ex
   assert.equal(summarize('sca', r, ['allowlist sca[0]: "owner" is required']).ok, false);
 });
 
-test('NFR-01@PoC AC2: an accepted risk past its review date without a new decision is open again and blocks', () => {
+test('NFR-01@poc AC2: an accepted risk past its review date without a new decision is open again and blocks', () => {
   const expired = list([sastEntry({ review_by: '2026-11-26' })], [scaEntry({ review_by: '2026-11-26' })]);
   const problems = validateAllowlist(expired, TODAY);
   assert.equal(problems.length, 2);
@@ -136,7 +136,7 @@ test('NFR-01@PoC AC2: an accepted risk past its review date without a new decisi
   assert.deepEqual(validateAllowlist(list([sastEntry({ review_by: TODAY })]), TODAY), []);
 });
 
-test('NFR-01@PoC EC1: an exception holds only for the exact versions accepted — an updated dependency is checked again', () => {
+test('NFR-01@poc EC1: an exception holds only for the exact versions accepted — an updated dependency is checked again', () => {
   const entry = scaEntry({ versions: ['9.0.5'] });
   assert.equal(evaluateSca(audit(advisory('GHSA-g3hv-75wg-m249', 'minimatch', 'high', '9.0.5')), list([], [entry])).blocking.length, 0);
   const updated = evaluateSca(audit(advisory('GHSA-g3hv-75wg-m249', 'minimatch', 'high', '9.0.6')), list([], [entry]));
@@ -146,7 +146,7 @@ test('NFR-01@PoC EC1: an exception holds only for the exact versions accepted �
   assert.match(validateAllowlist(list([], [scaEntry({ versions: [] })]), TODAY).join('\n'), /exact versions/);
 });
 
-test('NFR-01@PoC criterion «Вразливості»: the committed allowlist is valid, every entry has a reason, owner, decision and review date', () => {
+test('NFR-01@poc criterion «Вразливості»: the committed allowlist is valid, every entry has a reason, owner, decision and review date', () => {
   const committed = JSON.parse(readFileSync(new URL('../allowlist.json', import.meta.url), 'utf8'));
   assert.deepEqual(validateAllowlist(committed, TODAY), []);
 });
@@ -159,7 +159,7 @@ const scaFrom = (prodFile, allFile, allowlist = list()) => {
   return { r, s: summarize('sca', r, []) };
 };
 
-test('CICD-02@PoC FR 14 «Вразливості залежностей»: a High advisory in a production dependency fails the job (owner decision 2026-12-04)', () => {
+test('CICD-02@poc FR 14 «Вразливості залежностей»: a High advisory in a production dependency fails the job (owner decision 2026-12-04)', () => {
   const { r, s } = scaFrom('prod-high.json', 'all-prod-high.json');
   assert.deepEqual(r.blocking.map((f) => [f.package, f.severity]), [['ws-fake-pg', 'high']]);
   assert.equal(s.ok, false);
@@ -170,14 +170,14 @@ test('CICD-02@PoC FR 14 «Вразливості залежностей»: a Hig
   assert.match(s.lines.at(-1), /1 blocking, .* — FAILED$/);
 });
 
-test('CICD-02@PoC FR 14 «Вразливості залежностей»: a Critical advisory in a production dependency fails the job', () => {
+test('CICD-02@poc FR 14 «Вразливості залежностей»: a Critical advisory in a production dependency fails the job', () => {
   const { r, s } = scaFrom('prod-critical.json', 'all-prod-critical.json');
   assert.deepEqual(r.blocking.map((f) => [f.package, f.severity]), [['ws-fake-decimal', 'critical']]);
   assert.equal(s.ok, false);
   assert.match(s.annotations.join('\n'), /^::error title=GHSA-8888-9999-cccc \(critical\)::ws-fake-decimal@10\.4\.3/m);
 });
 
-test('CICD-02@PoC FR 14 «Вразливості залежностей»: High and Critical only in development tooling pass the job with a warning annotation', () => {
+test('CICD-02@poc FR 14 «Вразливості залежностей»: High and Critical only in development tooling pass the job with a warning annotation', () => {
   const { r, s } = scaFrom('prod-clean.json', 'all-dev-high.json');
   assert.equal(r.blocking.length, 0);
   assert.deepEqual(r.devOnly.map((f) => [f.package, f.severity]).sort(), [['ws-fake-bundler', 'critical'], ['ws-fake-spawn', 'high']]);
@@ -188,7 +188,7 @@ test('CICD-02@PoC FR 14 «Вразливості залежностей»: High 
   assert.match(s.lines.at(-1), /0 blocking, .*2 High\/Critical in dev-only tooling \(warning\) — passed$/);
 });
 
-test('CICD-02@PoC FR 14 «Вразливості залежностей»: a version reached through the app blocks even when tests use it too; only its dev-only version warns', () => {
+test('CICD-02@poc FR 14 «Вразливості залежностей»: a version reached through the app blocks even when tests use it too; only its dev-only version warns', () => {
   const { r, s } = scaFrom('prod-shared.json', 'all-shared.json');
   assert.deepEqual(r.blocking.map((f) => `${f.package}@${f.versions}`), ['ws-fake-shared@2.1.0']);
   assert.deepEqual(r.devOnly.map((f) => `${f.package}@${f.versions}`), ['ws-fake-shared@1.9.0']);
@@ -196,7 +196,7 @@ test('CICD-02@PoC FR 14 «Вразливості залежностей»: a ver
   assert.equal(s.ok, false);
 });
 
-test('CICD-02@PoC FR 14 «Вразливості залежностей»: audit output that cannot be read or parsed fails the job (fail closed), for either audit run', () => {
+test('CICD-02@poc FR 14 «Вразливості залежностей»: audit output that cannot be read or parsed fails the job (fail closed), for either audit run', () => {
   const unreadable = [undefined, null, '', '   ', fixture('not-json.txt'), fixture('truncated.txt'), '[]', '42'];
   for (const text of unreadable) assert.equal(parseAudit(text), null, JSON.stringify(text)?.slice(0, 40));
   const clean = parseAudit(fixture('prod-clean.json'));
@@ -212,7 +212,7 @@ test('CICD-02@PoC FR 14 «Вразливості залежностей»: audit
   assert.match(summarize('sca', evaluateSca(registryError, list(), { full: clean }), []).annotations.join('\n'), /ERR_PNPM_AUDIT_BAD_RESPONSE/);
 });
 
-test('CICD-02@PoC FR 14 «Вразливості залежностей»: registry text with a newline cannot start a new workflow command in an annotation', () => {
+test('CICD-02@poc FR 14 «Вразливості залежностей»: registry text with a newline cannot start a new workflow command in an annotation', () => {
   const a = { github_advisory_id: 'GHSA-2222-3333-4444', module_name: 'ws-fake', severity: 'high', title: 'x\n::error::forged', url: 'u', findings: [{ version: '1.0.0', paths: ['.>ws-fake'] }] };
   const s = summarize('sca', evaluateSca({ advisories: {} }, list(), { full: { advisories: { 1: a } } }), []);
   assert.equal(s.ok, true);
@@ -221,7 +221,7 @@ test('CICD-02@PoC FR 14 «Вразливості залежностей»: regis
   assert.match(s.warnings[0], /x%0A::error::forged/);
 });
 
-test('CICD-02@PoC FR 14 «Вразливості залежностей»: the CLI audits production and all dependencies and passes both reports on', () => {
+test('CICD-02@poc FR 14 «Вразливості залежностей»: the CLI audits production and all dependencies and passes both reports on', () => {
   const cli = readFileSync(new URL('../index.mjs', import.meta.url), 'utf8');
   assert.match(cli, /parseAudit\(audit\(\['audit', '--prod', '--json'\]\)\)/);
   assert.match(cli, /parseAudit\(audit\(\['audit', '--json'\]\)\)/);

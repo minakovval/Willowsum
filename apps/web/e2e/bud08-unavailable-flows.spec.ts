@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures.ts";
 
 /**
- * BUD-08@PoC EC4 in a real browser at 1280 px: the row «Потоки без курсу» of the screen «Грошовий потік» with the count
+ * BUD-08@poc EC4 in a real browser at 1280 px: the row «Потоки без курсу» of the screen «Грошовий потік» with the count
  * and the months of the flows left out, next to long goal names. Synthetic data, answered in the browser; the screenshot
  * goes to `WS_SHOT`.
  */
@@ -23,7 +23,7 @@ const month = (m: string) => ({
   fromGoals: eur("0.00"),
 });
 
-test("BUD-08@PoC EC4: the row of flows without a rate fits 1280 px and names the months", async ({
+test("BUD-08@poc EC4: the row of flows without a rate fits 1280 px and names the months", async ({
   page,
 }) => {
   const first = month("2026-08");

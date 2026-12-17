@@ -53,7 +53,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * BUD-03@PoC c) (the read API of «Можна витратити», before row 126): GET /v1/budget/periods/{period}/spendable through
+ * BUD-03@poc c) (the read API of «Можна витратити», before row 126): GET /v1/budget/periods/{period}/spendable through
  * the real API on a real PostgreSQL — the period's figures (BUD-02), the live `BudgetObligations` (recurring, accounts,
  * liabilities, transactions), the real goals module's `GoalPlans` behind `createBudgetPlanSources` with the cells of
  * «План» (BUD-17), and the test's planned expenses of saved payoff plans. Every name and amount is synthetic; the clock
@@ -203,7 +203,7 @@ beforeAll(async () => {
   const goals = createGoalsServices({
     accounts: createAccountDirectory(db.databases.for("accounts")),
     ledger,
-    // BUD-03@PoC EC5: «Витратити з цілі» needs the transactions' lookup.
+    // BUD-03@poc EC5: «Витратити з цілі» needs the transactions' lookup.
     transactions: createTransactionLookup(db.databases.for("transactions")),
     audit,
     clock,
@@ -385,8 +385,8 @@ async function ac1(): Promise<{ space: Space; acc: string; goalId: string; rent:
   return { space, acc, goalId, rent, phone };
 }
 
-describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
-  it("BUD-03@PoC AC1: income 6 000, spent 2 300, unpaid regular payments 1 900, goals 500 on the 12th of a 30-day month — 1 300 € and 68,42 € a day (19 days)", async () => {
+describe("BUD-03@poc: GET /v1/budget/periods/{period}/spendable", () => {
+  it("BUD-03@poc AC1: income 6 000, spent 2 300, unpaid regular payments 1 900, goals 500 on the 12th of a 30-day month — 1 300 € and 68,42 € a day (19 days)", async () => {
     const { space } = await ac1();
     const s = await spendable(space);
     expect(s.unavailable).toEqual([]);
@@ -396,7 +396,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(s.figures!.overspend).toBeNull();
   });
 
-  it("BUD-03@PoC FR 15: the card's five rows with sums — «Дохід», «Витрачено», «Регулярні платежі», «Цілі», «Обов'язкові»", async () => {
+  it("BUD-03@poc FR 15: the card's five rows with sums — «Дохід», «Витрачено», «Регулярні платежі», «Цілі», «Обов'язкові»", async () => {
     const { space } = await ac1();
     expect((await spendable(space)).figures!.mini).toEqual([
       { row: "income", amount: eur("6000") },
@@ -407,7 +407,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     ]);
   });
 
-  it("BUD-03@PoC AC2: the breakdown — income plan / actual, spent, the regular payments with their dates, the goal contributions, each with its source", async () => {
+  it("BUD-03@poc AC2: the breakdown — income plan / actual, spent, the regular payments with their dates, the goal contributions, each with its source", async () => {
     const { space, goalId, rent, phone } = await ac1();
     const f = (await spendable(space)).figures!;
     expect(f.income).toEqual({
@@ -447,7 +447,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(f.plannedExpenses).toEqual({ items: [], total: eur("0") });
   });
 
-  it("BUD-03@PoC FR 8: the full breakdown holds the planned expenses of a payoff plan and «Обов'язкові категорії: ще потрібно N» by category", async () => {
+  it("BUD-03@poc FR 8: the full breakdown holds the planned expenses of a payoff plan and «Обов'язкові категорії: ще потрібно N» by category", async () => {
     const { space } = await ac1();
     const loanId = randomUUID();
     extras.set(space.householdId, [{ accountId: loanId, amount: Money.of("100", "EUR") }]);
@@ -462,7 +462,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(f.mandatory).toEqual({ categories: [], total: eur("0") });
   });
 
-  it("BUD-03@PoC FR 6: the goal's planned contribution of «План» less what is already contributed this month, never below 0 — a contribution never raises the sum (FLW-37@PoC FR 3, AC2)", async () => {
+  it("BUD-03@poc FR 6: the goal's planned contribution of «План» less what is already contributed this month, never below 0 — a contribution never raises the sum (FLW-37@poc FR 3, AC2)", async () => {
     const { space, goalId } = await ac1();
     const paid = await call(space, "POST", `/v1/goals/${goalId}/contributions`, { amount: eur("200.00") });
     expect(paid.statusCode, paid.body).toBe(201);
@@ -481,7 +481,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(f.amount).toEqual(eur("1200"));
   });
 
-  it("BUD-03@PoC FR 6: without a cell of «План» the month plans the goal's required contribution (FLW-37@PoC FR 3)", async () => {
+  it("BUD-03@poc FR 6: without a cell of «План» the month plans the goal's required contribution (FLW-37@poc FR 3)", async () => {
     const space = await newSpace();
     await current(space);
     await createBudget(space, { incomePlan: eur("6000") });
@@ -493,7 +493,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(f.goals.items).toEqual([{ goalId, planned: required, contributed: eur("0"), amount: required }]);
   });
 
-  it("BUD-03@PoC AC3: a categorised restaurant transaction of 240 € — 1 060 € and 55,78 € a day", async () => {
+  it("BUD-03@poc AC3: a categorised restaurant transaction of 240 € — 1 060 € and 55,78 € a day", async () => {
     const { space, acc } = await ac1();
     expect((await spendable(space)).figures!.amount).toEqual(eur("1300"));
     await categorised(space, acc, "-240.00", "2026-11-12", "Кафе і ресторани");
@@ -502,7 +502,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(f.daily).toEqual(eur("55.78"));
   });
 
-  it("BUD-03@PoC AC9: a mandatory «Продукти» with a limit of 620 € and 590 € spent — 30 € less and «Обов'язкові категорії: ще потрібно 30 €»", async () => {
+  it("BUD-03@poc AC9: a mandatory «Продукти» with a limit of 620 € and 590 € spent — 30 € less and «Обов'язкові категорії: ще потрібно 30 €»", async () => {
     const space = await newSpace();
     const acc = await current(space);
     const groceries = await category(space, "Продукти"); // mandatory by default
@@ -524,7 +524,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(f.spent).toEqual({ total: eur("2300"), limited: eur("590"), outsidePlan: eur("1710") });
   });
 
-  it("BUD-01@PoC AC14 (the sum): «Діти» not mandatory with a limit of 620 € and 590 € spent — «обов'язкова» on takes the 30 € left off «Можна витратити»", async () => {
+  it("BUD-01@poc AC14 (the sum): «Діти» not mandatory with a limit of 620 € and 590 € spent — «обов'язкова» on takes the 30 € left off «Можна витратити»", async () => {
     const space = await newSpace();
     const acc = await current(space);
     const kids = await category(space, "Діти");
@@ -544,7 +544,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(Number(off.amount.amount) - Number(f.amount.amount)).toBe(30);
   });
 
-  it("BUD-03@PoC AC5: plan 6 000 €, actual 6 400 € — the expected income is 6 400 €; nothing came in yet — the plan 6 000 € «очікується»", async () => {
+  it("BUD-03@poc AC5: plan 6 000 €, actual 6 400 € — the expected income is 6 400 €; nothing came in yet — the plan 6 000 € «очікується»", async () => {
     const space = await newSpace();
     const acc = await current(space);
     await createBudget(space, { incomePlan: eur("6000") });
@@ -560,7 +560,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     });
   });
 
-  it("BUD-03@PoC FR 3: a regular income still expected in the period is added to the actual income against the plan", async () => {
+  it("BUD-03@poc FR 3: a regular income still expected in the period is added to the actual income against the plan", async () => {
     const space = await newSpace();
     const acc = await current(space);
     await createBudget(space, { incomePlan: eur("6000") });
@@ -584,7 +584,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(f.regularPayments.items).toEqual([]);
   });
 
-  it("BUD-03@PoC AC4: budget 3 000 €, spent 3 150 € — «Перевитрата 150 €» with its shade base, daily limit 0", async () => {
+  it("BUD-03@poc AC4: budget 3 000 €, spent 3 150 € — «Перевитрата 150 €» with its shade base, daily limit 0", async () => {
     const space = await newSpace();
     const acc = await current(space);
     const groceries = await category(space, "Продукти");
@@ -604,7 +604,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(f.daily).toEqual(eur("0"));
   });
 
-  it("BUD-03@PoC FR 10: without limits the budget of the period is the expected income less the planned savings", async () => {
+  it("BUD-03@poc FR 10: without limits the budget of the period is the expected income less the planned savings", async () => {
     const { space, acc } = await ac1();
     // 6 000 − 500 planned = 5 500; spent 2 300 + 3 300 = 5 600 — 100 over.
     await transaction(space, acc, "-3300.00", "2026-11-06");
@@ -613,7 +613,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(f.daily).toEqual(eur("0"));
   });
 
-  it("BUD-03@PoC AC6: the last day of the period with 90 € left — the daily limit is 90 €", async () => {
+  it("BUD-03@poc AC6: the last day of the period with 90 € left — the daily limit is 90 €", async () => {
     now = at("2026-11-30");
     const space = await newSpace();
     const acc = await current(space);
@@ -626,7 +626,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(s.figures!.daily).toEqual(eur("90"));
   });
 
-  it("BUD-03@PoC FR 4: a negative sum without overspend shows with «−» and the daily limit is 0", async () => {
+  it("BUD-03@poc FR 4: a negative sum without overspend shows with «−» and the daily limit is 0", async () => {
     const space = await newSpace();
     const acc = await current(space);
     await createBudget(space, { incomePlan: eur("1000") });
@@ -639,14 +639,14 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(f.daily).toEqual(eur("0"));
   });
 
-  it("BUD-03@PoC AC7: no budget — no card: 404, and the page shows the budget's empty state", async () => {
+  it("BUD-03@poc AC7: no budget — no card: 404, and the page shows the budget's empty state", async () => {
     const space = await newSpace();
     const res = await call(space, "GET", "/v1/budget/periods/2026-11/spendable");
     expect(res.statusCode, res.body).toBe(404);
     expect((await call(space, "GET", "/v1/budget")).json()).toEqual({ budget: null });
   });
 
-  it("BUD-03@PoC AC8: a user outside the space never gets its card or breakdown — 404 without its records, counts or sums", async () => {
+  it("BUD-03@poc AC8: a user outside the space never gets its card or breakdown — 404 without its records, counts or sums", async () => {
     const { space } = await ac1();
     const stranger = await newSpace();
     const res = await call(stranger, "GET", "/v1/budget/periods/2026-11/spendable");
@@ -668,7 +668,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(own.figures!.goals.items).toEqual([]);
   });
 
-  it("BUD-03@PoC FR 1: only the current period has «Можна витратити» — another month is refused, a month before the budget is not found", async () => {
+  it("BUD-03@poc FR 1: only the current period has «Можна витратити» — another month is refused, a month before the budget is not found", async () => {
     const { space } = await ac1();
     for (const p of ["2026-10", "2026-12"]) {
       const res = await call(space, "GET", `/v1/budget/periods/${p}/spendable`);
@@ -683,7 +683,7 @@ describe("BUD-03@PoC: GET /v1/budget/periods/{period}/spendable", () => {
     expect(before.json().code).toBe("BUDGET_PERIOD_BEFORE_START");
   });
 
-  it("BUD-03@PoC EC4: a regular payment in another currency at today's rate; with no rate at all — no figure, never a sum without it", async () => {
+  it("BUD-03@poc EC4: a regular payment in another currency at today's rate; with no rate at all — no figure, never a sum without it", async () => {
     const space = await newSpace();
     const acc = await current(space);
     await createBudget(space, { incomePlan: eur("1000") });
@@ -739,14 +739,14 @@ async function ec5(contributed: string | null) {
   return { space, acc, goalId, spendFromGoal };
 }
 
-describe("BUD-03@PoC EC5: a goal spent through «Витратити з цілі» does not lower «Можна витратити» a second time", () => {
+describe("BUD-03@poc EC5: a goal spent through «Витратити з цілі» does not lower «Можна витратити» a second time", () => {
   // 1 000 − 200,25 contributed this month = 799,75, whatever is then spent from the goal.
   for (const [what, amount] of [
     ["smaller than", "150.37"],
     ["equal to", "200.25"],
     ["greater than", "300.11"],
   ] as const)
-    it(`BUD-03@PoC EC5: a spend from the goal ${what} this month's contribution of 200,25 € — the sum stays 799,75 €`, async () => {
+    it(`BUD-03@poc EC5: a spend from the goal ${what} this month's contribution of 200,25 € — the sum stays 799,75 €`, async () => {
       const { space, spendFromGoal } = await ec5("200.25");
       const held = (await spendable(space)).figures!;
       expect(held.goals.total).toEqual(eur("200.25"));
@@ -762,7 +762,7 @@ describe("BUD-03@PoC EC5: a goal spent through «Витратити з цілі�
       expect(f.daily).toEqual(eur("42.09"));
     });
 
-  it("BUD-03@PoC EC5: a spend from a previous month's savings (nothing contributed this month) — the sum stays 1 000 €", async () => {
+  it("BUD-03@poc EC5: a spend from a previous month's savings (nothing contributed this month) — the sum stays 1 000 €", async () => {
     const { space, spendFromGoal } = await ec5(null);
     expect((await spendable(space)).figures!.amount).toEqual(eur("1000"));
     const before = await spendFromGoal("250.50");
@@ -773,7 +773,7 @@ describe("BUD-03@PoC EC5: a goal spent through «Витратити з цілі�
     expect(f.spent.total).toEqual(eur("0"));
   });
 
-  it("BUD-03@PoC EC5: a spend from the goal in a mandatory category — it leaves «Витрачено» and the category still needs its whole limit", async () => {
+  it("BUD-03@poc EC5: a spend from the goal in a mandatory category — it leaves «Витрачено» and the category still needs its whole limit", async () => {
     const space = await newSpace();
     const acc = await current(space);
     const groceries = await category(space, "Продукти"); // mandatory by default
@@ -813,7 +813,7 @@ describe("BUD-03@PoC EC5: a goal spent through «Витратити з цілі�
     expect(f.amount).toEqual(eur("380"));
   });
 
-  it("BUD-03@PoC EC5: only «Можна витратити» leaves the spend out — the period's «Витрачено» on «Бюджет» still counts it", async () => {
+  it("BUD-03@poc EC5: only «Можна витратити» leaves the spend out — the period's «Витрачено» on «Бюджет» still counts it", async () => {
     const { space, acc, spendFromGoal } = await ec5("200.25");
     await spendFromGoal("150.37");
     await transaction(space, acc, "-10.01", "2026-11-11");
@@ -826,8 +826,8 @@ describe("BUD-03@PoC EC5: a goal spent through «Витратити з цілі�
   });
 });
 
-describe("BUD-03@PoC «приблизно» and EC4: the nearest rate is marked, no rate at all is no sum", () => {
-  it("BUD-03@PoC EC4: a regular income still expected, a goal and a planned expense at the nearest rate (older than 3 days) — «приблизно» for each", async () => {
+describe("BUD-03@poc «приблизно» and EC4: the nearest rate is marked, no rate at all is no sum", () => {
+  it("BUD-03@poc EC4: a regular income still expected, a goal and a planned expense at the nearest rate (older than 3 days) — «приблизно» for each", async () => {
     const space = await newSpace();
     const acc = await current(space);
     await createBudget(space, { incomePlan: eur("1000") });
@@ -874,7 +874,7 @@ describe("BUD-03@PoC «приблизно» and EC4: the nearest rate is marked,
     extras.delete(space.householdId);
   });
 
-  it("BUD-03@PoC EC4: a goal's own cell of «План» in the budget's currency — its required contribution at the nearest rate does not make it «приблизно»", async () => {
+  it("BUD-03@poc EC4: a goal's own cell of «План» in the budget's currency — its required contribution at the nearest rate does not make it «приблизно»", async () => {
     const space = await newSpace();
     await current(space);
     await createBudget(space, { incomePlan: eur("1000") });
@@ -903,7 +903,7 @@ describe("BUD-03@PoC «приблизно» and EC4: the nearest rate is marked,
     expect(s.approximate).toMatchObject({ goals: true });
   });
 
-  it("BUD-03@PoC FR 2, EC4 (row 231, BUD-17@PoC FR 1): a regular income in USD over the plan is no longer the month's plan — it is the income still expected, «приблизно» at the nearest rate", async () => {
+  it("BUD-03@poc FR 2, EC4 (row 231, BUD-17@poc FR 1): a regular income in USD over the plan is no longer the month's plan — it is the income still expected, «приблизно» at the nearest rate", async () => {
     const space = await newSpace();
     await current(space);
     await createBudget(space, { incomePlan: eur("100") });
@@ -931,7 +931,7 @@ describe("BUD-03@PoC «приблизно» and EC4: the nearest rate is marked,
     expect(s.approximate).toMatchObject({ incomes: false });
   });
 
-  it("BUD-03@PoC EC4: a transaction with no rate at all — `figures: null` with `approximate.unavailableCount`, no partial sum shown as complete", async () => {
+  it("BUD-03@poc EC4: a transaction with no rate at all — `figures: null` with `approximate.unavailableCount`, no partial sum shown as complete", async () => {
     const space = await newSpace();
     const acc = await current(space);
     const usd = await account(space, {
@@ -1009,8 +1009,8 @@ describe("sec651: «Витратити з цілі» in «Можна витра�
     expect(f.amount).toEqual(eur("-12344678.92"));
   });
 });
-describe("BUD-03@PoC EC4: a skipped regular income is neither the plan nor expected (#651, row 231)", () => {
-  it("BUD-03@PoC EC4, BUD-17@PoC FR 1: a regular income in USD no longer expected (skipped) — the plan is the budget's 100 €, exact", async () => {
+describe("BUD-03@poc EC4: a skipped regular income is neither the plan nor expected (#651, row 231)", () => {
+  it("BUD-03@poc EC4, BUD-17@poc FR 1: a regular income in USD no longer expected (skipped) — the plan is the budget's 100 €, exact", async () => {
     const space = await newSpace();
     await current(space);
     await createBudget(space, { incomePlan: eur("100") });
@@ -1038,13 +1038,13 @@ async function wizard(space: Space, body: Record<string, unknown>) {
   return res.json().spendable as { period: string; amount: { amount: string; currency: string } | null };
 }
 
-describe("BUD-03@PoC FR 6 (#661): a debt's cell of «План» replaces its payoff plan's extra payment in «Заплановані витрати»", () => {
+describe("BUD-03@poc FR 6 (#661): a debt's cell of «План» replaces its payoff plan's extra payment in «Заплановані витрати»", () => {
   // Income 6 000 € (the plan, nothing came in yet), no limits, no regular payments; the payoff plan's extra payment 100 €.
   for (const [what, own, sum] of [
     ["above", "250.25", "5749.75"],
     ["below", "40.1", "5959.9"],
   ] as const)
-    it(`BUD-03@PoC FR 6: «Розподіл»'s ${own} € for the debt (${what} the plan's 100 €) is the month's planned expense in place of it — ${sum} €, as the wizard and the grid`, async () => {
+    it(`BUD-03@poc FR 6: «Розподіл»'s ${own} € for the debt (${what} the plan's 100 €) is the month's planned expense in place of it — ${sum} €, as the wizard and the grid`, async () => {
       const space = await newSpace();
       await current(space);
       const loanId = randomUUID();
@@ -1078,7 +1078,7 @@ describe("BUD-03@PoC FR 6 (#661): a debt's cell of «План» replaces its pay
       extras.delete(space.householdId);
     });
 
-  it("BUD-03@PoC EC4: a payoff plan's extra payment at the nearest rate replaced by the debt's cell in euro is not «приблизно»", async () => {
+  it("BUD-03@poc EC4: a payoff plan's extra payment at the nearest rate replaced by the debt's cell in euro is not «приблизно»", async () => {
     const space = await newSpace();
     await current(space);
     await rate("2026-11-05", "USD", "41.6");
@@ -1107,8 +1107,8 @@ describe("BUD-03@PoC FR 6 (#661): a debt's cell of «План» replaces its pay
   });
 });
 
-describe("BUD-02@PoC FR 3 (#661): the wizard's «≈ M» and «Можна витратити» read the period's facts by one rule", () => {
-  it("BUD-02@PoC FR 3: a first period next month subtracts the share «На кілька місяців» already dated into it — 4 900 €, what «Можна витратити» shows on 1 December", async () => {
+describe("BUD-02@poc FR 3 (#661): the wizard's «≈ M» and «Можна витратити» read the period's facts by one rule", () => {
+  it("BUD-02@poc FR 3: a first period next month subtracts the share «На кілька місяців» already dated into it — 4 900 €, what «Можна витратити» shows on 1 December", async () => {
     const space = await newSpace();
     const acc = await current(space);
     const groceries = await category(space, "Продукти");
@@ -1132,7 +1132,7 @@ describe("BUD-02@PoC FR 3 (#661): the wizard's «≈ M» and «Можна вит
     expect((await wizard(space, { ...plan, firstPeriod: "2026-11" })).amount).toEqual(eur("4900"));
   });
 
-  it("BUD-02@PoC FR 3: a spend «Витратити з цілі» leaves the wizard's «≈ M» of the current month unchanged, as it leaves «Можна витратити» (BUD-03 EC5)", async () => {
+  it("BUD-02@poc FR 3: a spend «Витратити з цілі» leaves the wizard's «≈ M» of the current month unchanged, as it leaves «Можна витратити» (BUD-03 EC5)", async () => {
     const { space, goalId, spendFromGoal } = await ec5(null);
     // As the budget's «План»: the goal planned 0 € in November, so only the facts move the figure.
     const plan = {
@@ -1169,7 +1169,7 @@ async function gridExtra(space: Space, debt: string): Promise<unknown> {
 }
 
 describe("sec664: a debt's cell of «Розподіл» in place of its payoff extra — card = wizard = «План»", () => {
-  it("BUD-03@PoC FR 6: a loan the month owes only a minimum payment (250 €, no payoff plan) — its cell 80,40 € is the month's planned expense on the card and in the wizard: 6 000 − 250 − 80,40", async () => {
+  it("BUD-03@poc FR 6: a loan the month owes only a minimum payment (250 €, no payoff plan) — its cell 80,40 € is the month's planned expense on the card and in the wizard: 6 000 − 250 − 80,40", async () => {
     const space = await newSpace();
     await current(space);
     const debt = await loan(space, eur("250"));
@@ -1189,7 +1189,7 @@ describe("sec664: a debt's cell of «Розподіл» in place of its payoff e
     expect(await gridExtra(space, debt)).toEqual(eur("80.4"));
   });
 
-  it("BUD-03@PoC EC4: a loan in USD (minimum 100 $ ≈ 80 €) and a payoff extra of 50 $ — the euro cell 70,07 € replaces the extra, never adds to it; card = wizard", async () => {
+  it("BUD-03@poc EC4: a loan in USD (minimum 100 $ ≈ 80 €) and a payoff extra of 50 $ — the euro cell 70,07 € replaces the extra, never adds to it; card = wizard", async () => {
     const space = await newSpace();
     await current(space);
     await rate("2026-11-05", "USD", "41.6");
@@ -1243,7 +1243,7 @@ describe("sec664: a debt's cell of «Розподіл» in place of its payoff e
     expect(f.amount).toEqual(eur("6000"));
   });
 
-  it("BUD-03@PoC FR 6: a loan whose monthly payment is already made this month — the card counts its cell exactly as «План» shows it (no double count, nothing lost)", async () => {
+  it("BUD-03@poc FR 6: a loan whose monthly payment is already made this month — the card counts its cell exactly as «План» shows it (no double count, nothing lost)", async () => {
     const space = await newSpace();
     await current(space);
     const debt = await loan(space, eur("250"));
@@ -1258,7 +1258,7 @@ describe("sec664: a debt's cell of «Розподіл» in place of its payoff e
     expect(f.plannedExpenses.total).toEqual(extra ?? eur("0"));
   });
 
-  it("BUD-02@PoC FR 3: a proportional first period from today (12 November) — the wizard's «≈ M» leaves out a spend before its start, as the card does: 3 000 × 19/30 − 100", async () => {
+  it("BUD-02@poc FR 3: a proportional first period from today (12 November) — the wizard's «≈ M» leaves out a spend before its start, as the card does: 3 000 × 19/30 − 100", async () => {
     const space = await newSpace();
     const acc = await current(space);
     await transaction(space, acc, "-300.00", "2026-11-05");
@@ -1282,7 +1282,7 @@ describe("#588 item 4: the answer is rounded only at the output — the sum down
     return { space, acc };
   }
 
-  it("BUD-03@PoC FR 2, FR 4: 1 000 € less 80,008 € and 80,016 € — the sum 839,97 € (down from 839,976), the payments 80,01 € and 80,02 €, their total 160,02 €, the daily limit 44,20 €", async () => {
+  it("BUD-03@poc FR 2, FR 4: 1 000 € less 80,008 € and 80,016 € — the sum 839,97 € (down from 839,976), the payments 80,01 € and 80,02 €, their total 160,02 €, the daily limit 44,20 €", async () => {
     const { space } = await twoPayments("1000", "2026-11-12");
     await payment(space, {
       name: "Синтетична A",
@@ -1304,7 +1304,7 @@ describe("#588 item 4: the answer is rounded only at the output — the sum down
     expect(f.mini.find((r) => r.row === "income")!.amount).toEqual(eur("1000"));
   });
 
-  it("BUD-03@PoC FR 4: a negative sum −30,008 € shows −30,01 € — down, never a cent more than is left; the daily limit 0", async () => {
+  it("BUD-03@poc FR 4: a negative sum −30,008 € shows −30,01 € — down, never a cent more than is left; the daily limit 0", async () => {
     const { space } = await twoPayments("50", "2026-11-12");
     await payment(space, {
       name: "Синтетична A",
@@ -1317,7 +1317,7 @@ describe("#588 item 4: the answer is rounded only at the output — the sum down
     expect(f.regularPayments.total).toEqual(eur("80.01"));
   });
 
-  it("BUD-03@PoC EC2: on the last day 919,976 € left — the sum and the daily limit are both 919,97 €", async () => {
+  it("BUD-03@poc EC2: on the last day 919,976 € left — the sum and the daily limit are both 919,97 €", async () => {
     now = at("2026-11-30");
     const { space } = await twoPayments("1000", "2026-11-30");
     // 100,03 $ = 80,024 €.
@@ -1333,7 +1333,7 @@ describe("#588 item 4: the answer is rounded only at the output — the sum down
     expect(s.figures!.regularPayments.total).toEqual(eur("80.02"));
   });
 
-  it("BUD-03@PoC FR 2: an exact half cent — the payment 50,005 € shows 50,00 € (half to even), the sum 949,995 € shows 949,99 € (down)", async () => {
+  it("BUD-03@poc FR 2: an exact half cent — the payment 50,005 € shows 50,00 € (half to even), the sum 949,995 € shows 949,99 € (down)", async () => {
     const space = await newSpace();
     const acc = await current(space);
     await createBudget(space, { incomePlan: eur("1000") });

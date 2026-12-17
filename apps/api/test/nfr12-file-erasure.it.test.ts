@@ -24,7 +24,7 @@ import { kms, personWithSpace, withTestErasureDatabases } from "./erasure-helper
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Issue #505 item 2 (NFR-12@PoC FR 3, ADR-0013): erasing a space removes its stored files — every row of
+ * Issue #505 item 2 (NFR-12@poc FR 3, ADR-0013): erasing a space removes its stored files — every row of
  * `file_storage.files` and every object under `spaces/<space>/files/`, orphans included — before the space's key goes;
  * another space's files stay. A failing object store stops the run before the key step. Synthetic files only.
  */
@@ -103,7 +103,7 @@ function eraseAccount(accountId: string, store: ObjectStorage) {
 }
 
 describe("#505 item 2: erasing a space erases its stored files", () => {
-  it("NFR-12@PoC FR 3: no files row and no object under the space's prefix remain, orphans included; another space's files stay", async () => {
+  it("NFR-12@poc FR 3: no files row and no object under the space's prefix remain, orphans included; another space's files stay", async () => {
     const person = await personWithSpace(db, "files");
     const neighbour = await personWithSpace(db, "files-neighbour");
     await upload(person.householdId, person.accountId);
@@ -134,7 +134,7 @@ describe("#505 item 2: erasing a space erases its stored files", () => {
     ).toEqual([["delete", "erasure-request"]]);
   });
 
-  it("NFR-12@PoC FR 3: more objects than one listing returns (1 000) are all erased", async () => {
+  it("NFR-12@poc FR 3: more objects than one listing returns (1 000) are all erased", async () => {
     const person = await personWithSpace(db, "files-many");
     for (let i = 0; i < 1_005; i += 1)
       await objects.put(`spaces/${person.householdId}/files/${randomUUID()}`, Buffer.from("x"));
@@ -142,7 +142,7 @@ describe("#505 item 2: erasing a space erases its stored files", () => {
     expect(prefixed(person.householdId)).toEqual([]);
   });
 
-  it("NFR-12@PoC FR 3: a failure of the object store stops the erasure before the key step; a second run finishes it", async () => {
+  it("NFR-12@poc FR 3: a failure of the object store stops the erasure before the key step; a second run finishes it", async () => {
     const person = await personWithSpace(db, "files-failing");
     await upload(person.householdId, person.accountId);
     const failing: ObjectStorage = {

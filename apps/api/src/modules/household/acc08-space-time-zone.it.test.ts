@@ -9,7 +9,7 @@ import { createAuditLog, type AuditLog } from "../audit/index.ts";
 import { createHouseholdServices, spaceToday, type HouseholdSpaces } from "./index.ts";
 
 /**
- * ACC-08@PoC AC1 (the owner person), AC6–AC9 (the space's time zone), server side, through the real API on a real
+ * ACC-08@poc AC1 (the owner person), AC6–AC9 (the space's time zone), server side, through the real API on a real
  * PostgreSQL. The time zone is an attribute of the space: taken from the browser of whoever creates the space, `UTC`
  * when the browser gave no valid IANA name, changed only by the Owner, only forward, with the old and the new zone in
  * the space's audit log. Names and accounts are synthetic; the session is the test's principal header.
@@ -89,8 +89,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("ACC-08@PoC FR 1: the first space has the owner person", () => {
-  it("ACC-08@PoC AC1: «Родина Коваль», the user as Owner, the owner person with the user's name, EUR and the EU region", async () => {
+describe("ACC-08@poc FR 1: the first space has the owner person", () => {
+  it("ACC-08@poc AC1: «Родина Коваль», the user as Owner, the owner person with the user's name, EUR and the EU region", async () => {
     const accountId = randomUUID();
     const { householdId, role, created } = await spaces.ensureFirstSpace({
       accountId,
@@ -127,7 +127,7 @@ describe("ACC-08@PoC FR 1: the first space has the owner person", () => {
     expect(JSON.stringify(entries)).not.toContain("Петро Коваль");
   });
 
-  it("ACC-08@PoC AC1: repeating the first sign-in, also at once, makes no second space and no second person", async () => {
+  it("ACC-08@poc AC1: repeating the first sign-in, also at once, makes no second space and no second person", async () => {
     const accountId = randomUUID();
     const results = await Promise.all(
       [1, 2, 3].map(() => spaces.ensureFirstSpace({ accountId, displayName: "Ірина Мельник" })),
@@ -140,7 +140,7 @@ describe("ACC-08@PoC FR 1: the first space has the owner person", () => {
     expect(persons.rowCount).toBe(1);
   });
 
-  it("ACC-08@PoC AC1: a person of one space is not visible from another (row policy)", async () => {
+  it("ACC-08@poc AC1: a person of one space is not visible from another (row policy)", async () => {
     const a = await newSpace("Анна Перша");
     const b = await newSpace("Борис Другий");
     const seen = await db.databases
@@ -151,8 +151,8 @@ describe("ACC-08@PoC FR 1: the first space has the owner person", () => {
   });
 });
 
-describe("ACC-08@PoC FR 5: the time zone of a new space", () => {
-  it("ACC-08@PoC AC6: a browser in Europe/Madrid gives the space Europe/Madrid, and «Налаштування → Простір» reads it", async () => {
+describe("ACC-08@poc FR 5: the time zone of a new space", () => {
+  it("ACC-08@poc AC6: a browser in Europe/Madrid gives the space Europe/Madrid, and «Налаштування → Простір» reads it", async () => {
     const space = await newSpace("Марія Мадридська", "Europe/Madrid");
     const res = await call(space, "GET", "/v1/space");
     expect(res.statusCode).toBe(200);
@@ -174,7 +174,7 @@ describe("ACC-08@PoC FR 5: the time zone of a new space", () => {
     ["Europe/Madrid; DROP TABLE"],
     ["x".repeat(80)],
   ])(
-    "ACC-08@PoC AC7: a browser that gave no valid IANA name (%j) gives UTC; the Owner may change it",
+    "ACC-08@poc AC7: a browser that gave no valid IANA name (%j) gives UTC; the Owner may change it",
     async (given) => {
       const space = await newSpace("Тарас Безпоясний", given);
       expect(await zoneOf(space)).toBe("UTC");
@@ -185,8 +185,8 @@ describe("ACC-08@PoC FR 5: the time zone of a new space", () => {
   );
 });
 
-describe("ACC-08@PoC FR 5: the Owner changes the time zone, forward only", () => {
-  it("ACC-08@PoC AC8: Europe/Madrid → America/New_York: the transaction date, the balance and the rows stay; «сьогодні» follows the new zone; the log has both zones", async () => {
+describe("ACC-08@poc FR 5: the Owner changes the time zone, forward only", () => {
+  it("ACC-08@poc AC8: Europe/Madrid → America/New_York: the transaction date, the balance and the rows stay; «сьогодні» follows the new zone; the log has both zones", async () => {
     const space = await newSpace("Олена Часова", "Europe/Madrid");
     const account = await call(space, "POST", "/v1/accounts", {
       kind: "current",
@@ -238,7 +238,7 @@ describe("ACC-08@PoC FR 5: the Owner changes the time zone, forward only", () =>
     });
   });
 
-  it("ACC-08@PoC AC8: the same zone again changes nothing and writes no entry; name and zone together are two changes in one request", async () => {
+  it("ACC-08@poc AC8: the same zone again changes nothing and writes no entry; name and zone together are two changes in one request", async () => {
     const space = await newSpace("Юрій Незмінний", "Europe/Madrid");
     expect((await call(space, "PATCH", "/v1/space", { timeZone: "Europe/Madrid" })).statusCode).toBe(200);
     expect(await zoneChanges(space.householdId)).toEqual([]);
@@ -248,7 +248,7 @@ describe("ACC-08@PoC FR 5: the Owner changes the time zone, forward only", () =>
   });
 
   it.each([["Mars/Base"], ["+02:00"], [""], ["   "], ["Europe/Madrid\n"], ["europe"], [5], [null]])(
-    "ACC-08@PoC AC9: the server refuses the zone %j with 400; the zone and the log do not change",
+    "ACC-08@poc AC9: the server refuses the zone %j with 400; the zone and the log do not change",
     async (zone) => {
       const space = await newSpace("Віктор Перевірений", "Europe/Madrid");
       const res = await call(space, "PATCH", "/v1/space", { timeZone: zone });
@@ -259,13 +259,13 @@ describe("ACC-08@PoC FR 5: the Owner changes the time zone, forward only", () =>
     },
   );
 
-  it("ACC-08@PoC AC9: a request with neither name nor zone is refused (400)", async () => {
+  it("ACC-08@poc AC9: a request with neither name nor zone is refused (400)", async () => {
     const space = await newSpace("Ліна Порожня", "Europe/Madrid");
     expect((await call(space, "PATCH", "/v1/space", {})).statusCode).toBe(400);
   });
 
   it.each([["admin"], ["editor"], ["viewer"], ["advisor"]])(
-    "ACC-08@PoC AC8: a %s may not change the zone (403); another space is never addressed (the session's own only)",
+    "ACC-08@poc AC8: a %s may not change the zone (403); another space is never addressed (the session's own only)",
     async (role) => {
       const space = await newSpace("Роман Правовий", "Europe/Madrid");
       const other = await newSpace("Софія Чужа", "Asia/Tokyo");
@@ -278,7 +278,7 @@ describe("ACC-08@PoC FR 5: the Owner changes the time zone, forward only", () =>
     },
   );
 
-  it("ACC-08@PoC AC9: a failed audit write leaves the old zone (no change without its entry)", async () => {
+  it("ACC-08@poc AC9: a failed audit write leaves the old zone (no change without its entry)", async () => {
     const space = await newSpace("Дмитро Аудитний", "Europe/Madrid");
     const failing = buildServer({
       readiness: async () => ({ ready: true }),
@@ -315,9 +315,9 @@ describe("ACC-08@PoC FR 5: the Owner changes the time zone, forward only", () =>
   });
 });
 
-describe("ACC-08@PoC FR 3, FR 5: security review of the zone change and of persons", () => {
+describe("ACC-08@poc FR 3, FR 5: security review of the zone change and of persons", () => {
   it.each([["owner"], ["editor"], ["viewer"]])(
-    "ACC-08@PoC AC8: a member with a limited scope (%s) may not change the zone (403); zone and log unchanged",
+    "ACC-08@poc AC8: a member with a limited scope (%s) may not change the zone (403); zone and log unchanged",
     async (role) => {
       const space = await newSpace("Олег Обмежений", "Europe/Madrid");
       const res = await call(space, "PATCH", "/v1/space", { timeZone: "Asia/Tokyo" }, { role, scoped: true });
@@ -327,7 +327,7 @@ describe("ACC-08@PoC FR 3, FR 5: security review of the zone change and of perso
     },
   );
 
-  it("ACC-08@PoC FR 3: a space cannot write or read a person of another space; other modules cannot read persons", async () => {
+  it("ACC-08@poc FR 3: a space cannot write or read a person of another space; other modules cannot read persons", async () => {
     const a = await newSpace("Ганна Перша");
     const b = await newSpace("Богдан Другий");
     const household = db.databases.for("household");
@@ -369,8 +369,8 @@ describe("ACC-08@PoC FR 3, FR 5: security review of the zone change and of perso
   });
 });
 
-describe("ACC-08@PoC AC7, AC9: the zone is stored in its canonical IANA spelling", () => {
-  it("ACC-08@PoC AC9: europe/madrid and EUROPE/MADRID are stored as Europe/Madrid, in the space and in the log", async () => {
+describe("ACC-08@poc AC7, AC9: the zone is stored in its canonical IANA spelling", () => {
+  it("ACC-08@poc AC9: europe/madrid and EUROPE/MADRID are stored as Europe/Madrid, in the space and in the log", async () => {
     const space = await newSpace("Лев Канонічний", "Asia/Tokyo");
     const res = await call(space, "PATCH", "/v1/space", { timeZone: "europe/madrid" });
     expect(res.statusCode).toBe(200);
@@ -385,7 +385,7 @@ describe("ACC-08@PoC AC7, AC9: the zone is stored in its canonical IANA spelling
     expect(await zoneChanges(space.householdId)).toHaveLength(1);
   });
 
-  it("ACC-08@PoC AC7: a browser zone sent as america/new_york creates the space in America/New_York", async () => {
+  it("ACC-08@poc AC7: a browser zone sent as america/new_york creates the space in America/New_York", async () => {
     const space = await newSpace("Марта Канонічна", "america/new_york");
     expect(await zoneOf(space)).toBe("America/New_York");
   });

@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BANK_REGISTRY_FILE, bankRegistry } from "./registry.ts";
 
-/** FIN-01@PoC FR 4: the shipped directory file (adapters/banks/nbu-banks.json) — the guard of every update. */
-describe("FIN-01@PoC FR 4: the shipped directory of NBU banks", () => {
-  it("FIN-01@PoC FR 4: the file parses, every code is 6 digits and no code repeats, the source and its attribution are named", () => {
+/** FIN-01@poc FR 4: the shipped directory file (adapters/banks/nbu-banks.json) — the guard of every update. */
+describe("FIN-01@poc FR 4: the shipped directory of NBU banks", () => {
+  it("FIN-01@poc FR 4: the file parses, every code is 6 digits and no code repeats, the source and its attribution are named", () => {
     const registry = bankRegistry();
     expect(registry.banks.length).toBeGreaterThan(0);
     const codes = registry.banks.map((b) => b.code);
@@ -17,7 +17,7 @@ describe("FIN-01@PoC FR 4: the shipped directory of NBU banks", () => {
     expect(new Set(raw.banks.map((b) => b.code)).size).toBe(raw.banks.length);
   });
 
-  it("FIN-01@PoC AC22: the shipped directory has «ПриватБанк»", () => {
+  it("FIN-01@poc AC22: the shipped directory has «ПриватБанк»", () => {
     expect(bankRegistry().banks.some((b) => b.name === "ПриватБанк")).toBe(true);
   });
 });

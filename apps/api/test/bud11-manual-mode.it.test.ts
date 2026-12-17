@@ -58,7 +58,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * BUD-11@PoC «Ручний режим без підключення банку» through the real API on a real PostgreSQL: a manual expense in
+ * BUD-11@poc «Ручний режим без підключення банку» through the real API on a real PostgreSQL: a manual expense in
  * «Можна витратити» (AC1), a manual account in the budget like an account with imported statements (FR 4), «Схожа
  * витрата вже є» (FR 3, AC4, edge case 1) and «Оновити залишок» with «Коригування» (FR 8, AC5, edge case 2). The same
  * wiring as bud03c-spendable.it.test.ts (modules accounts, transactions, categorization, budget, goals, recurring), with
@@ -183,7 +183,7 @@ beforeAll(async () => {
   const goals = createGoalsServices({
     accounts: createAccountDirectory(db.databases.for("accounts")),
     ledger,
-    // BUD-03@PoC EC5: «Витратити з цілі» needs the transactions' lookup.
+    // BUD-03@poc EC5: «Витратити з цілі» needs the transactions' lookup.
     transactions: createTransactionLookup(db.databases.for("transactions")),
     audit,
     clock,
@@ -317,8 +317,8 @@ const similar = (
     principal,
   );
 
-describe("BUD-11@PoC: a manual expense and a manual account in the budget", () => {
-  it("BUD-11@PoC AC1: «Можна витратити» 800 € — a manual 25 € in «Кафе і ресторани» saved through «Нова транзакція» makes it 775 €", async () => {
+describe("BUD-11@poc: a manual expense and a manual account in the budget", () => {
+  it("BUD-11@poc AC1: «Можна витратити» 800 € — a manual 25 € in «Кафе і ресторани» saved through «Нова транзакція» makes it 775 €", async () => {
     const space = await newSpace();
     const acc = await wallet(space, "300.00");
     await createBudget(space, { incomePlan: eur("800") });
@@ -329,7 +329,7 @@ describe("BUD-11@PoC: a manual expense and a manual account in the budget", () =
     expect(after.spent).toEqual(eur("25"));
   });
 
-  it("BUD-11@PoC FR 4: a manual account counts in the budget the same as an account with imported statements — the same expense on each lowers «Можна витратити» by the same sum", async () => {
+  it("BUD-11@poc FR 4: a manual account counts in the budget the same as an account with imported statements — the same expense on each lowers «Можна витратити» by the same sum", async () => {
     const space = await newSpace();
     const manual = await wallet(space, "300.00");
     const imported = await current(space);
@@ -347,8 +347,8 @@ describe("BUD-11@PoC: a manual expense and a manual account in the budget", () =
   });
 });
 
-describe("BUD-11@PoC FR 3: «Схожа витрата вже є» while «Нова транзакція» is saved", () => {
-  it("BUD-11@PoC AC4: a manual 25 € «Кафе і ресторани» today — another 25 € «Кафе і ресторани» today is «схожа», and it is saved all the same", async () => {
+describe("BUD-11@poc FR 3: «Схожа витрата вже є» while «Нова транзакція» is saved", () => {
+  it("BUD-11@poc AC4: a manual 25 € «Кафе і ресторани» today — another 25 € «Кафе і ресторани» today is «схожа», and it is saved all the same", async () => {
     const space = await newSpace();
     const acc = await wallet(space, "300.00");
     const cafes = await category(space, "Кафе і ресторани");
@@ -365,7 +365,7 @@ describe("BUD-11@PoC FR 3: «Схожа витрата вже є» while «Но�
     expect((list.json().items as unknown[]).length).toBe(2);
   });
 
-  it("BUD-11@PoC EC1: only the same date, amount and category is «схожа» — another day, amount, currency or category, a hidden or uncategorised one is not", async () => {
+  it("BUD-11@poc EC1: only the same date, amount and category is «схожа» — another day, amount, currency or category, a hidden or uncategorised one is not", async () => {
     const space = await newSpace();
     const acc = await wallet(space, "300.00");
     const cafes = await category(space, "Кафе і ресторани");
@@ -387,7 +387,7 @@ describe("BUD-11@PoC FR 3: «Схожа витрата вже є» while «Но�
       });
   });
 
-  it("BUD-11@PoC EC1: an uncategorised one of the same date and amount is not «схожа»; a hidden one stops being «схожа»", async () => {
+  it("BUD-11@poc EC1: an uncategorised one of the same date and amount is not «схожа»; a hidden one stops being «схожа»", async () => {
     const space = await newSpace();
     const acc = await wallet(space, "300.00");
     const cafes = await category(space, "Кафе і ресторани");
@@ -403,7 +403,7 @@ describe("BUD-11@PoC FR 3: «Схожа витрата вже є» while «Но�
     expect((await similar(space, query)).json()).toEqual({ similar: false });
   });
 
-  it("BUD-11@PoC FR 3: the check is bound to the space — another space's expense is never «схожа»; a scoped member gets «not found»; a bad query names the field, not the value", async () => {
+  it("BUD-11@poc FR 3: the check is bound to the space — another space's expense is never «схожа»; a scoped member gets «not found»; a bad query names the field, not the value", async () => {
     const space = await newSpace();
     const acc = await wallet(space, "300.00");
     const cafes = await category(space, "Кафе і ресторани");
@@ -437,7 +437,7 @@ describe("BUD-11@PoC FR 3: «Схожа витрата вже є» while «Но�
     }
   });
 
-  it("BUD-11@PoC FR 3: the check is a read behind transactions.duplicates and household.data.read; a scoped member gets «not found» before the query is read, a bad query too", async () => {
+  it("BUD-11@poc FR 3: the check is a read behind transactions.duplicates and household.data.read; a scoped member gets «not found» before the query is read, a bad query too", async () => {
     expect(similarTransactionRoute.access).toEqual({
       permission: "household.data.read",
       feature: "transactions.duplicates",
@@ -452,7 +452,7 @@ describe("BUD-11@PoC FR 3: «Схожа витрата вже є» while «Но�
     expect(leakText(res.body)).not.toMatch(/date|amount|currency/);
   });
 
-  it("BUD-11@PoC FR 3: the candidates are bound to the space by the query itself, not only by row policies, and at most 50 are compared", async () => {
+  it("BUD-11@poc FR 3: the candidates are bound to the space by the query itself, not only by row policies, and at most 50 are compared", async () => {
     const space = await newSpace();
     const acc = await wallet(space, "300.00");
     for (let i = 0; i < 3; i++) await transaction(space, acc, "-25.00", TODAY);
@@ -475,7 +475,7 @@ describe("BUD-11@PoC FR 3: «Схожа витрата вже є» while «Но�
   });
 });
 
-describe("BUD-11@PoC FR 3: the «Схожа витрата вже є» hint leaves out what is not a live expense", () => {
+describe("BUD-11@poc FR 3: the «Схожа витрата вже є» hint leaves out what is not a live expense", () => {
   const excluded: [string, string][] = [
     ["a hidden", "hidden = true"],
     ["a merged-away (duplicate)", "merged_into = gen_random_uuid()"],
@@ -484,7 +484,7 @@ describe("BUD-11@PoC FR 3: the «Схожа витрата вже є» hint leav
     ["a rolled-back", "rolled_back_at = now()"],
   ];
   for (const [name, set] of excluded)
-    it(`BUD-11@PoC FR 3: ${name} transaction of the same date, amount and category is not «схожа»`, async () => {
+    it(`BUD-11@poc FR 3: ${name} transaction of the same date, amount and category is not «схожа»`, async () => {
       const space = await newSpace();
       const acc = await wallet(space, "300.00");
       const cafes = await category(space, "Кафе і ресторани");
@@ -499,8 +499,8 @@ describe("BUD-11@PoC FR 3: the «Схожа витрата вже є» hint leav
     });
 });
 
-describe("BUD-11@PoC FR 8: «Оновити залишок» on a manual account — «Коригування»", () => {
-  it("BUD-11@PoC AC5, FR 8: «Гаманець» at 140 €, 120 € entered — −20 € «Коригування», neither in spending nor in «Можна витратити»; deleting it brings 140 € back; both in the audit log (EC2)", async () => {
+describe("BUD-11@poc FR 8: «Оновити залишок» on a manual account — «Коригування»", () => {
+  it("BUD-11@poc AC5, FR 8: «Гаманець» at 140 €, 120 € entered — −20 € «Коригування», neither in spending nor in «Можна витратити»; deleting it brings 140 € back; both in the audit log (EC2)", async () => {
     const space = await newSpace();
     const acc = await wallet(space, "140.00");
     await createBudget(space, { incomePlan: eur("800") });

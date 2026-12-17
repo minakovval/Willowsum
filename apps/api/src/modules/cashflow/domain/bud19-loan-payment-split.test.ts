@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { loanMonths, splitLoanMonth } from "./index.ts";
 
 /**
- * BUD-19@PoC FR 12: the split of a loan payment into interest («Відсотки за кредитами») and the debt's decrease
- * («Погашення боргу»). The calculation lives in `cashflow` (BUD-08@PoC FR 7), which the debt screens read.
+ * BUD-19@poc FR 12: the split of a loan payment into interest («Відсотки за кредитами») and the debt's decrease
+ * («Погашення боргу»). The calculation lives in `cashflow` (BUD-08@poc FR 7), which the debt screens read.
  */
 const eur = (a: string) => Money.of(a, "EUR");
 const amounts = (splits: readonly ReturnType<typeof splitLoanMonth>[number][]) =>
@@ -17,8 +17,8 @@ const op = (id: string, date: string, amount: string, bankInterest = false) => (
   bankInterest,
 });
 
-describe("BUD-19@PoC FR 12: a loan payment is split into interest and principal", () => {
-  it("BUD-19@PoC FR 12: the first payment of the month — interest = debt before × rate ÷ 12, half to even; the others lower the debt in full", () => {
+describe("BUD-19@poc FR 12: a loan payment is split into interest and principal", () => {
+  it("BUD-19@poc FR 12: the first payment of the month — interest = debt before × rate ÷ 12, half to even; the others lower the debt in full", () => {
     // 5 000 € at 24 %: 100,00 € of interest; the second payment of the month has none.
     const splits = splitLoanMonth({
       payments: [
@@ -44,7 +44,7 @@ describe("BUD-19@PoC FR 12: a loan payment is split into interest and principal"
     expect([rounded("1.00"), rounded("3.00")]).toEqual(["0", "0.02"]);
   });
 
-  it("BUD-19@PoC FR 12: a payment less than the interest — the full interest is spending, the unpaid part is added to the debt", () => {
+  it("BUD-19@poc FR 12: a payment less than the interest — the full interest is spending, the unpaid part is added to the debt", () => {
     const splits = splitLoanMonth({
       payments: [{ date: "2026-11-05", amount: eur("90.00") }],
       annualRate: "24",
@@ -54,7 +54,7 @@ describe("BUD-19@PoC FR 12: a loan payment is split into interest and principal"
     expect(amounts(splits)).toEqual([["100", "-10"]]);
   });
 
-  it("BUD-19@PoC FR 12: without a rate the payment is not split and lowers the debt in full", () => {
+  it("BUD-19@poc FR 12: without a rate the payment is not split and lowers the debt in full", () => {
     const splits = splitLoanMonth({
       payments: [{ date: "2026-11-05", amount: eur("250.00") }],
       annualRate: null,
@@ -64,7 +64,7 @@ describe("BUD-19@PoC FR 12: a loan payment is split into interest and principal"
     expect(amounts(splits)).toEqual([["0", "250"]]);
   });
 
-  it("BUD-19@PoC FR 12: the bank's interest operation of the month replaces the calculation; one that comes later cancels the calculated interest", () => {
+  it("BUD-19@poc FR 12: the bank's interest operation of the month replaces the calculation; one that comes later cancels the calculated interest", () => {
     const rateOn = () => "24";
     const journal = new Map([["2026-11-05", eur("5000.00")]]);
     const before = loanMonths([op("p", "2026-11-05", "250.00")], rateOn, journal);
@@ -79,7 +79,7 @@ describe("BUD-19@PoC FR 12: a loan payment is split into interest and principal"
     expect(after[0]!.bankInterest.map((o) => o.id)).toEqual(["bank"]);
   });
 
-  it("BUD-19@PoC FR 12: the split of a payment in the loan's currency (GBP) stays in that currency (a transfer from another currency is not tested here)", () => {
+  it("BUD-19@poc FR 12: the split of a payment in the loan's currency (GBP) stays in that currency (a transfer from another currency is not tested here)", () => {
     const gbp = (a: string) => Money.of(a, "GBP");
     const splits = splitLoanMonth({
       payments: [{ date: "2026-11-05", amount: gbp("120.00") }],

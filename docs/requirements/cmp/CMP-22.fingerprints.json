@@ -1,14 +1,14 @@
 {
-  "PoC/AC 1": "481102676f0e9410",
-  "PoC/AC 2": "04fdce1e4b5ddf8f",
-  "PoC/AC 3": "87e4e7abcf3eedf8",
-  "PoC/AC 4": "75f15187999bc1e7",
-  "PoC/AC 5": "ecef5287b47e008b",
-  "PoC/AC 6": "4c1d5d7ffbac78d9",
-  "MVP/AC 1": "481102676f0e9410",
-  "MVP/AC 2": "04fdce1e4b5ddf8f",
-  "MVP/AC 3": "87e4e7abcf3eedf8",
-  "MVP/AC 4": "75f15187999bc1e7",
-  "MVP/AC 5": "ecef5287b47e008b",
-  "MVP/AC 6": "4c1d5d7ffbac78d9"
+  "poc/AC 1": "481102676f0e9410",
+  "poc/AC 2": "04fdce1e4b5ddf8f",
+  "poc/AC 3": "87e4e7abcf3eedf8",
+  "poc/AC 4": "75f15187999bc1e7",
+  "poc/AC 5": "ecef5287b47e008b",
+  "poc/AC 6": "4c1d5d7ffbac78d9",
+  "web-mobile/AC 1": "481102676f0e9410",
+  "web-mobile/AC 2": "04fdce1e4b5ddf8f",
+  "web-mobile/AC 3": "87e4e7abcf3eedf8",
+  "web-mobile/AC 4": "75f15187999bc1e7",
+  "web-mobile/AC 5": "ecef5287b47e008b",
+  "web-mobile/AC 6": "4c1d5d7ffbac78d9"
 }

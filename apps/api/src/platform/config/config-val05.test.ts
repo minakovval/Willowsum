@@ -23,7 +23,7 @@ const problems = (env: Record<string, string>, role = "scheduler"): string[] => 
   }
 };
 
-describe("VAL-05@PoC FR4: the recipient of the app's alert letters (WS_ALERT_EMAIL)", () => {
+describe("VAL-05@poc FR4: the recipient of the app's alert letters (WS_ALERT_EMAIL)", () => {
   it("VAL-05 FR4: a deployed live scheduler starts with the owner's alert address and the mail adapter", () => {
     expect(
       problems({ ...DEPLOYED, WS_PROVIDER_MODE: "live", ...LIVE_MAIL, WS_ALERT_EMAIL: "owner@example.test" }),

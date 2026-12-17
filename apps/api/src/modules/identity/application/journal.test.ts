@@ -4,7 +4,7 @@ import type { SignInEvent } from "../domain/index.ts";
 import type { EndedSession, IdentityStore, IdentityTx, SignInJournal } from "./ports.ts";
 
 /**
- * ACC-04@PoC business rules (PR 221 follow-up, #225): the sign-in journal gets one entry per session a transaction
+ * ACC-04@poc business rules (PR 221 follow-up, #225): the sign-in journal gets one entry per session a transaction
  * ended, after the commit. One entry that cannot be written does not lose the others; the failure is still raised.
  */
 const ended = (n: number): EndedSession => ({

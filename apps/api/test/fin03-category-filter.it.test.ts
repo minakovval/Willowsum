@@ -27,8 +27,8 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * FIN-03@PoC FR 22 «Категорії» of the list «Транзакції», the server part of «Показати транзакції» in the dialog
- * «Видалити категорію…» (BUD-01@PoC AC 20, BUD-02@PoC AC 19): `filter=category.eq:<id>` lists the transactions the
+ * FIN-03@poc FR 22 «Категорії» of the list «Транзакції», the server part of «Показати транзакції» in the dialog
+ * «Видалити категорію…» (BUD-01@poc AC 20, BUD-02@poc AC 19): `filter=category.eq:<id>` lists the transactions the
  * dialog counts — an unsplit one by its own category (module categorization, through its port), a split one by its
  * parts (module transactions) — through the real API on a real PostgreSQL. Every name and amount is synthetic; the
  * clock is fixed.
@@ -210,8 +210,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("BUD-01@PoC AC 20, BUD-02@PoC AC 19 (server part): «Показати транзакції» opens the list with «Категорія: <назва>»", () => {
-  it("BUD-01@PoC AC20: «Кава» with its transactions — `category.eq` lists exactly them, the same number as the dialog's «N транзакцій», with their totals", async () => {
+describe("BUD-01@poc AC 20, BUD-02@poc AC 19 (server part): «Показати транзакції» opens the list with «Категорія: <назва>»", () => {
+  it("BUD-01@poc AC20: «Кава» with its transactions — `category.eq` lists exactly them, the same number as the dialog's «N транзакцій», with their totals", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const coffee = await addCategory(space, "Кава");
@@ -229,7 +229,7 @@ describe("BUD-01@PoC AC 20, BUD-02@PoC AC 19 (server part): «Показати �
     expect(usage.json()).toMatchObject({ transactions: res.json().count });
   });
 
-  it("BUD-02@PoC AC19: the budget row «Кава» with 12 transactions — the list by its category has the 12", async () => {
+  it("BUD-02@poc AC19: the budget row «Кава» with 12 transactions — the list by its category has the 12", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const coffee = await addCategory(space, "Кава");
@@ -243,8 +243,8 @@ describe("BUD-01@PoC AC 20, BUD-02@PoC AC 19 (server part): «Показати �
   });
 });
 
-describe("FIN-03@PoC FR 22 «Категорії»: the filter of the list «Транзакції»", () => {
-  it("FIN-03@PoC FR 22: a split transaction is in a category by its parts — once — and not by the own category it had before the split; a deleted transaction is not listed", async () => {
+describe("FIN-03@poc FR 22 «Категорії»: the filter of the list «Транзакції»", () => {
+  it("FIN-03@poc FR 22: a split transaction is in a category by its parts — once — and not by the own category it had before the split; a deleted transaction is not listed", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const coffee = await addCategory(space, "Кава");
@@ -276,7 +276,7 @@ describe("FIN-03@PoC FR 22 «Категорії»: the filter of the list «Тр
     expect(ids(inGroceries.json())).toEqual([mixed, moved].sort());
   });
 
-  it("FIN-03@PoC FR 22: «Категорії» with several ticked is any of them (`category.in`); the exact categories only — another category of the same group is not in; with other filters all must hold", async () => {
+  it("FIN-03@poc FR 22: «Категорії» with several ticked is any of them (`category.in`); the exact categories only — another category of the same group is not in; with other filters all must hold", async () => {
     const space = await newSpace();
     const card = await createAccount(space, "Синтетична картка");
     const cash = await createAccount(space, "Синтетична готівка");
@@ -304,7 +304,7 @@ describe("FIN-03@PoC FR 22 «Категорії»: the filter of the list «Тр
     ]);
   });
 
-  it("FIN-03@PoC FR 22: the category filter with sort, paging and «Стан: приховані» — the pages split the same set, the count and totals cover all of it, hidden ones only on request", async () => {
+  it("FIN-03@poc FR 22: the category filter with sort, paging and «Стан: приховані» — the pages split the same set, the count and totals cover all of it, hidden ones only on request", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const coffee = await addCategory(space, "Кава");
@@ -342,7 +342,7 @@ describe("FIN-03@PoC FR 22 «Категорії»: the filter of the list «Тр
     expect(onlyHidden.json().count).toBe(1);
   });
 
-  it("FIN-03@PoC FR 22: a malformed category filter is 400 without echoing it; an unknown operator is an unknown filter", async () => {
+  it("FIN-03@poc FR 22: a malformed category filter is 400 without echoing it; an unknown operator is an unknown filter", async () => {
     const space = await newSpace();
     const bad = await list(space, ["category.eq:Синтетична-не-ідентифікатор"]);
     expect(bad.statusCode).toBe(400);
@@ -358,7 +358,7 @@ describe("FIN-03@PoC FR 22 «Категорії»: the filter of the list «Тр
     expect(empty.statusCode).toBe(400);
   });
 
-  it("FIN-03@PoC FR 22: bounded — a category with more than 20 000 transactions is 422 LIMIT_REACHED, never a partial list", async () => {
+  it("FIN-03@poc FR 22: bounded — a category with more than 20 000 transactions is 422 LIMIT_REACHED, never a partial list", async () => {
     const space = await newSpace();
     const coffee = await addCategory(space, "Кава");
     await db.owner.query(
@@ -372,8 +372,8 @@ describe("FIN-03@PoC FR 22 «Категорії»: the filter of the list «Тр
   });
 });
 
-describe("FIN-03@PoC FR 22 «Права доступу»: the category filter and other spaces", () => {
-  it("FIN-03@PoC FR 22: another space's category matches nothing — the same answer as an unknown id, without its names or amounts; a scoped member is not found", async () => {
+describe("FIN-03@poc FR 22 «Права доступу»: the category filter and other spaces", () => {
+  it("FIN-03@poc FR 22: another space's category matches nothing — the same answer as an unknown id, without its names or amounts; a scoped member is not found", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const accountA = await createAccount(a, "Синтетичний рахунок А");
@@ -392,7 +392,7 @@ describe("FIN-03@PoC FR 22 «Права доступу»: the category filter an
     expect((await list(a, [`category.eq:${secret.id}`])).json().count).toBe(1);
   });
 
-  it("FIN-03@PoC FR 22: rows of another space that carry this space's category id are not listed (row-level security, defence in depth)", async () => {
+  it("FIN-03@poc FR 22: rows of another space that carry this space's category id are not listed (row-level security, defence in depth)", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const accountA = await createAccount(a);

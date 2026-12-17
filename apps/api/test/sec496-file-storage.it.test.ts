@@ -1,4 +1,4 @@
-// Security review of PR #496 (IMP-01@PoC a, file-storage): tenant isolation of file_storage.files in the database,
+// Security review of PR #496 (IMP-01@poc a, file-storage): tenant isolation of file_storage.files in the database,
 // ciphertexts that cannot be moved between files or spaces, and download headers for hostile file names.
 import { randomBytes, randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
@@ -103,7 +103,7 @@ describe("sec496: file_storage.files is isolated by the database (ARC-03 FR 2)",
   });
 });
 
-describe("sec496: the space's limits lock is really taken (NFR-15@PoC FR 31)", () => {
+describe("sec496: the space's limits lock is really taken (NFR-15@poc FR 31)", () => {
   it("while another transaction holds the lock of the space, nothing of an upload is written; it is stored once the lock is free", async () => {
     const a = await newSpace();
     const lock = [SPACE_LIMITS_LOCK, a];
@@ -130,7 +130,7 @@ describe("sec496: the space's limits lock is really taken (NFR-15@PoC FR 31)", (
   });
 });
 
-describe("sec496: a ciphertext opens only as its own file of its own space (NFR-01@PoC FR 3)", () => {
+describe("sec496: a ciphertext opens only as its own file of its own space (NFR-01@poc FR 3)", () => {
   it("an object moved under another file's key, in the same space or another one, is not served", async () => {
     const a = await newSpace();
     const b = await newSpace();
@@ -168,7 +168,7 @@ describe("sec496: a ciphertext opens only as its own file of its own space (NFR-
   });
 });
 
-describe("sec496: the download headers of a hostile file name (ARC-06@PoC FR 4)", () => {
+describe("sec496: the download headers of a hostile file name (ARC-06@poc FR 4)", () => {
   it("quotes, line breaks, paths and bidi marks in a name cannot add a header or a second file name", async () => {
     const a = await newSpace();
     const name = '..\\..\\x/зв\u202eіт".html\r\nSet-Cookie: a=b; filename="evil.html';

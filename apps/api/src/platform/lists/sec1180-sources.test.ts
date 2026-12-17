@@ -19,8 +19,8 @@ const rates: DatedRates = {
   staleForToday: () => false,
 };
 
-describe("DAT-01@PoC v2 FR 13 (security review): rateSources is sorted whatever the group order", () => {
-  it("DAT-01@PoC v2 FR 13: a first group at the NBU's rate and a second at the ECB's give [ECB, NBU]", async () => {
+describe("DAT-01@accounts FR 13 (security review): rateSources is sorted whatever the group order", () => {
+  it("DAT-01@accounts FR 13: a first group at the NBU's rate and a second at the ECB's give [ECB, NBU]", async () => {
     const g = (currency: string) => ({
       currency,
       date: "2026-11-03",

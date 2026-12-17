@@ -11,7 +11,7 @@ import {
   type Reply,
 } from "./testing.tsx";
 
-/** ACC-04@PoC S-004b «Це був не я» (canvas PocNotMe): FR 5, AC7 on the web. */
+/** ACC-04@poc S-004b «Це був не я» (canvas PocNotMe): FR 5, AC7 on the web. */
 const VALID: Reply = {
   status: 200,
   body: {
@@ -29,8 +29,8 @@ beforeEach(() => {
   resetAuthState();
 });
 
-describe("ACC-04@PoC «Це був не я»", () => {
-  it("ACC-04@PoC FR 5: opening the link changes nothing — the page shows the sign-in and asks to confirm", async () => {
+describe("ACC-04@poc «Це був не я»", () => {
+  it("ACC-04@poc FR 5: opening the link changes nothing — the page shows the sign-in and asks to confirm", async () => {
     const { client, calls } = fakeApi({ "POST /v1/not-me-links/check": VALID });
     renderAt(`#/not-me?token=${TOKEN}`, client);
     expect(screen.getByRole("status").textContent).toContain("Перевіряємо посилання");
@@ -56,7 +56,7 @@ describe("ACC-04@PoC «Це був не я»", () => {
     expect(document.title).toBe("Willowsum · Це був не я");
   });
 
-  it("ACC-04@PoC AC7: «Захистити акаунт» ends every session and sends the reset link; the page says so", async () => {
+  it("ACC-04@poc AC7: «Захистити акаунт» ends every session and sends the reset link; the page says so", async () => {
     const { client, calls } = fakeApi({
       "POST /v1/not-me-links/check": VALID,
       "POST /v1/not-me-links/confirm": { status: 200, body: { status: "secured" } },
@@ -74,7 +74,7 @@ describe("ACC-04@PoC «Це був не я»", () => {
     expect(screen.getByRole("link", { name: "Повернутися до входу" }).getAttribute("href")).toBe("#/login");
   });
 
-  it("ACC-04@PoC AC7: a used link or one older than 7 days shows «Посилання недійсне»", async () => {
+  it("ACC-04@poc AC7: a used link or one older than 7 days shows «Посилання недійсне»", async () => {
     const { client } = fakeApi({ "POST /v1/not-me-links/check": problem(410, "NOT_ME_LINK_INVALID") });
     renderAt(`#/not-me?token=${TOKEN}`, client);
     expect(await screen.findByRole("heading", { level: 1, name: "Посилання недійсне" })).toBeTruthy();
@@ -83,7 +83,7 @@ describe("ACC-04@PoC «Це був не я»", () => {
     );
   });
 
-  it("ACC-04@PoC AC7: a link used meanwhile (in another tab) shows «Посилання недійсне» on confirming", async () => {
+  it("ACC-04@poc AC7: a link used meanwhile (in another tab) shows «Посилання недійсне» on confirming", async () => {
     const { client } = fakeApi({
       "POST /v1/not-me-links/check": VALID,
       "POST /v1/not-me-links/confirm": problem(410, "NOT_ME_LINK_INVALID"),
@@ -94,14 +94,14 @@ describe("ACC-04@PoC «Це був не я»", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Посилання недійсне" })).toBeTruthy();
   });
 
-  it("ACC-04@PoC AC7: a link without a token or with a malformed one asks nothing and shows «Посилання недійсне»", () => {
+  it("ACC-04@poc AC7: a link without a token or with a malformed one asks nothing and shows «Посилання недійсне»", () => {
     const { client, calls } = fakeApi({});
     renderAt("#/not-me?token=short", client);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Посилання недійсне");
     expect(calls).toEqual([]);
   });
 
-  it("ACC-04@PoC FR 5: «Це був я — нічого не робити» calls nothing on the link and leaves the page", async () => {
+  it("ACC-04@poc FR 5: «Це був я — нічого не робити» calls nothing on the link and leaves the page", async () => {
     const { client, calls } = fakeApi({
       "POST /v1/not-me-links/check": VALID,
       "GET /v1/session": problem(401, "UNAUTHENTICATED"),
@@ -113,7 +113,7 @@ describe("ACC-04@PoC «Це був не я»", () => {
     expect(calls.some((c) => c.path === "/v1/not-me-links/confirm")).toBe(false);
   });
 
-  it("ACC-04@PoC FR 5: a failed check shows «✕ Помилка» with the code and «Спробувати ще раз»; a failed confirm keeps the page", async () => {
+  it("ACC-04@poc FR 5: a failed check shows «✕ Помилка» with the code and «Спробувати ще раз»; a failed confirm keeps the page", async () => {
     let fail = true;
     const { client } = fakeApi({
       "POST /v1/not-me-links/check": () => (fail ? "network" : VALID),
@@ -131,7 +131,7 @@ describe("ACC-04@PoC «Це був не я»", () => {
     expect(secureButton()).toBeTruthy();
   });
 
-  it("ACC-04@PoC AC7: «Захистити акаунт» shows that it works and is not pressed twice", async () => {
+  it("ACC-04@poc AC7: «Захистити акаунт» shows that it works and is not pressed twice", async () => {
     let release: (r: Reply) => void = () => undefined;
     const { client, calls } = fakeApi({
       "POST /v1/not-me-links/check": VALID,

@@ -15,7 +15,7 @@ import {
 } from "./index.ts";
 
 /**
- * BUD-21@PoC «Правила з історії розбору» b) (wave 2 row 234): the labels of a history file matched with the space's
+ * BUD-21@poc «Правила з історії розбору» b) (wave 2 row 234): the labels of a history file matched with the space's
  * tree — pure. Ids are the test's; every label is synthetic.
  */
 
@@ -69,8 +69,8 @@ const AC6 = [
   label("Кав'ярні", null, 30),
 ];
 
-describe("BUD-21@PoC FR 7: the file's labels become the space's categories", () => {
-  it("BUD-21@PoC AC6: «Авто · Пальне» matches the category «Пальне»; «Мийка», «Ринок» and «Кав'ярні» are to be created, in the groups of «Авто», «Їжа» and the history group", () => {
+describe("BUD-21@poc FR 7: the file's labels become the space's categories", () => {
+  it("BUD-21@poc AC6: «Авто · Пальне» matches the category «Пальне»; «Мийка», «Ринок» and «Кав'ярні» are to be created, in the groups of «Авто», «Їжа» and the history group", () => {
     const p = plan(AC6);
     expect(leaf(p, "Авто", "Пальне").outcome).toMatchObject({
       action: "category",
@@ -103,7 +103,7 @@ describe("BUD-21@PoC FR 7: the file's labels become the space's categories", () 
     ]);
   });
 
-  it("BUD-21@PoC FR 7: a file category with subcategories matches an existing group by name; its new categories go there with the group's type", () => {
+  it("BUD-21@poc FR 7: a file category with subcategories matches an existing group by name; its new categories go there with the group's type", () => {
     const p = plan([label("харчування", "Ринок", 10)]);
     expect(p.groups[0]!.target).toEqual({ kind: "group", groupId: "g:food", name: "Харчування" });
     expect(leaf(p, "харчування", "Ринок").outcome).toMatchObject({
@@ -113,7 +113,7 @@ describe("BUD-21@PoC FR 7: the file's labels become the space's categories", () 
     });
   });
 
-  it("BUD-21@PoC FR 7: the type of a new category is the sign of most of its rows; a new group's type is that of all its rows and its categories have it; a subcategory of the opposite sign is a question", () => {
+  it("BUD-21@poc FR 7: the type of a new category is the sign of most of its rows; a new group's type is that of all its rows and its categories have it; a subcategory of the opposite sign is a question", () => {
     const p = plan([
       label("Підробіток", null, 1, 7),
       label("Робота", "Аванс", 0, 12),
@@ -132,7 +132,7 @@ describe("BUD-21@PoC FR 7: the file's labels become the space's categories", () 
     expect(leaf(p, "Робота", "Аванс").questions).toEqual([]);
   });
 
-  it("BUD-21@PoC FR 7: the history group is one per type and an existing one is used again", () => {
+  it("BUD-21@poc FR 7: the history group is one per type and an existing one is used again", () => {
     const history: PlanGroup = { id: "g:h", name: "Мої витрати", kind: "expense", historyKind: "expense" };
     const p = plan([label("Кав'ярні", null, 3), label("Виграш", null, 0, 2)], {
       groups: [...systemGroups, history],
@@ -145,7 +145,7 @@ describe("BUD-21@PoC FR 7: the file's labels become the space's categories", () 
     });
   });
 
-  it("BUD-21@PoC FR 6: the user's choice — another existing category or «створити нову» — replaces the match", () => {
+  it("BUD-21@poc FR 6: the user's choice — another existing category or «створити нову» — replaces the match", () => {
     const p = plan(AC6, {
       choices: [
         { category: "Їжа", subcategory: "Ринок", action: "category", categoryId: "c:groceries" },
@@ -167,7 +167,7 @@ describe("BUD-21@PoC FR 7: the file's labels become the space's categories", () 
     expect(p.groups.map((g) => g.category)).toEqual(["Авто"]);
   });
 
-  it("BUD-21@PoC FR 6: a choice of a label the file does not have, of an unknown or service category, or twice is refused", () => {
+  it("BUD-21@poc FR 6: a choice of a label the file does not have, of an unknown or service category, or twice is refused", () => {
     const refused = (choices: LabelPlanInput["choices"]) =>
       planLabels({
         counts: AC6,
@@ -194,7 +194,7 @@ describe("BUD-21@PoC FR 7: the file's labels become the space's categories", () 
     ).toEqual({ ok: false, refusal: { index: 1, issue: "duplicate" } });
   });
 
-  it("BUD-21@PoC FR 7: a name that cannot be a category's (longer than 60 characters) is a question; nothing can be created with it", () => {
+  it("BUD-21@poc FR 7: a name that cannot be a category's (longer than 60 characters) is a question; nothing can be created with it", () => {
     const long = "Дуже довга назва категорії, яку користувач написав у своїй таблиці колись";
     expect(leaf(plan([label(long, null, 3)]), long)).toMatchObject({
       outcome: { action: "create", name: null },
@@ -203,16 +203,16 @@ describe("BUD-21@PoC FR 7: the file's labels become the space's categories", () 
   });
 });
 
-describe("BUD-21@PoC FR 8: transfers", () => {
-  it("BUD-21@PoC FR 8: a label the user marks as a transfer creates no category", () => {
+describe("BUD-21@poc FR 8: transfers", () => {
+  it("BUD-21@poc FR 8: a label the user marks as a transfer creates no category", () => {
     const p = plan(AC6, { choices: [{ category: "Кав'ярні", subcategory: null, action: "transfer" }] });
     expect(leaf(p, "Кав'ярні").outcome).toEqual({ action: "transfer", source: "choice" });
     expect(p.historyGroups).toEqual([]);
   });
 });
 
-describe("BUD-21@PoC FR 25: the confirmed matching is remembered", () => {
-  it("BUD-21@PoC FR 25: a remembered label takes its category (a merged one — its target), still open to change; a deleted one is matched again", () => {
+describe("BUD-21@poc FR 25: the confirmed matching is remembered", () => {
+  it("BUD-21@poc FR 25: a remembered label takes its category (a merged one — its target), still open to change; a deleted one is matched again", () => {
     const merged: PlanCategory = {
       id: "c:old",
       groupId: "g:food",
@@ -248,8 +248,8 @@ describe("BUD-21@PoC FR 25: the confirmed matching is remembered", () => {
   });
 });
 
-describe("BUD-21@PoC edge cases of labels", () => {
-  it("BUD-21@PoC EC1: labels that differ only in case, diacritics or spaces («Продукти», «продукти ») are one label", () => {
+describe("BUD-21@poc edge cases of labels", () => {
+  it("BUD-21@poc EC1: labels that differ only in case, diacritics or spaces («Продукти», «продукти ») are one label", () => {
     expect(labelKey("  Продукти ")).toBe(labelKey("продукти"));
     expect(labelKey("Кав’ярні")).toBe(labelKey("кав'ярні"));
     expect(labelKey("Café  du   Monde")).toBe(labelKey("cafe du monde"));
@@ -267,7 +267,7 @@ describe("BUD-21@PoC edge cases of labels", () => {
     ]);
   });
 
-  it("BUD-21@PoC EC2: the same subcategory in two file categories («Авто · Інше», «Дім · Інше») — the second is created with its group's name in brackets, and the step shows it", () => {
+  it("BUD-21@poc EC2: the same subcategory in two file categories («Авто · Інше», «Дім · Інше») — the second is created with its group's name in brackets, and the step shows it", () => {
     const p = plan([label("Авто", "Інше", 8), label("Дім", "Інше", 3)]);
     expect(leaf(p, "Авто", "Інше")).toMatchObject({
       outcome: { action: "create", name: "Інше" },
@@ -279,7 +279,7 @@ describe("BUD-21@PoC edge cases of labels", () => {
     });
   });
 
-  it("BUD-21@PoC EC3: a label that matches a hidden category takes it, and the step offers to show it again", () => {
+  it("BUD-21@poc EC3: a label that matches a hidden category takes it, and the step offers to show it again", () => {
     const hidden = systemCategories.map((c) =>
       c.systemKey === "garden" ? { ...c, state: "hidden" as const } : c,
     );
@@ -300,7 +300,7 @@ describe("BUD-21@PoC edge cases of labels", () => {
     });
   });
 
-  it("BUD-21@PoC EC4: rows of one label with as many positive as negative amounts — the new category is «витрата», and the step makes it a question", () => {
+  it("BUD-21@poc EC4: rows of one label with as many positive as negative amounts — the new category is «витрата», and the step makes it a question", () => {
     const p = plan([label("Каса", null, 3, 3), label("Сім'я", "Обмін", 2, 2)]);
     expect(leaf(p, "Каса")).toMatchObject({
       outcome: { action: "create", kind: "expense" },
@@ -310,7 +310,7 @@ describe("BUD-21@PoC edge cases of labels", () => {
     expect(leaf(p, "Сім'я", "Обмін").questions).toEqual(["equal-signs"]);
   });
 
-  it("BUD-21@PoC EC12: the label «Переказ» is marked as a transfer (open to change); rows of «Коригування» are skipped as a service category", () => {
+  it("BUD-21@poc EC12: the label «Переказ» is marked as a transfer (open to change); rows of «Коригування» are skipped as a service category", () => {
     const p = plan([label("переказ", null, 6), label("Коригування", null, 2), label("Різне", "Переказ", 1)]);
     expect(leaf(p, "переказ").outcome).toEqual({ action: "transfer", source: "service" });
     expect(leaf(p, "Різне", "Переказ").outcome).toEqual({ action: "transfer", source: "service" });
@@ -322,7 +322,7 @@ describe("BUD-21@PoC edge cases of labels", () => {
     expect(leaf(changed, "переказ").outcome).toMatchObject({ action: "create", name: "переказ 2" });
   });
 
-  it("BUD-21@PoC FR 7: the same labels, the same tree and answers give the same plan", () => {
+  it("BUD-21@poc FR 7: the same labels, the same tree and answers give the same plan", () => {
     const shuffled = [AC6[2]!, AC6[0]!, AC6[3]!, AC6[1]!];
     expect(plan(shuffled)).toEqual(plan(AC6));
   });
@@ -339,8 +339,8 @@ const own = (name: string, kind: "expense" | "income" = "expense"): PlanCategory
   mergedInto: null,
 });
 
-describe("BUD-21@PoC FR 7: a label similar to a category of the space (owner decision 2026-11-30)", () => {
-  it("BUD-21@PoC FR 7: names are compared without case, diacritics, spaces and punctuation; edits allowed: 0 below 4 letters, 1 for 4–7, 2 from 8", () => {
+describe("BUD-21@poc FR 7: a label similar to a category of the space (owner decision 2026-11-30)", () => {
+  it("BUD-21@poc FR 7: names are compared without case, diacritics, spaces and punctuation; edits allowed: 0 below 4 letters, 1 for 4–7, 2 from 8", () => {
     expect(compactKey("Health-Care ")).toBe(compactKey("health care"));
     expect(compactKey("Здоров’я")).toBe("здоров'я".replace("'", ""));
     expect(editDistance("sallary", "salary")).toBe(1);
@@ -351,7 +351,7 @@ describe("BUD-21@PoC FR 7: a label similar to a category of the space (owner dec
     expect(allowedEdits("subscriptions", "subscribtion")).toBe(2);
   });
 
-  it("BUD-21@PoC AC49: «Cafe», «Subscriptions» and «Salary» are similar to the space's «Кафе», «Підписки» and «Зарплата» — the system's choice, nothing is created for them", () => {
+  it("BUD-21@poc AC49: «Cafe», «Subscriptions» and «Salary» are similar to the space's «Кафе», «Підписки» and «Зарплата» — the system's choice, nothing is created for them", () => {
     const p = plan([label("Cafe", null, 12), label("Subscriptions", null, 5), label("Salary", null, 0, 6)], {
       categories: [...systemCategories, own("Кафе")],
     });
@@ -369,7 +369,7 @@ describe("BUD-21@PoC FR 7: a label similar to a category of the space (owner dec
     expect(p.historyGroups).toEqual([]);
   });
 
-  it("BUD-21@PoC FR 7: a word of the synonym list falls back to its wider standard category only when no category of its own names is in the space", () => {
+  it("BUD-21@poc FR 7: a word of the synonym list falls back to its wider standard category only when no category of its own names is in the space", () => {
     expect(leaf(plan([label("Cafe", null, 3)]), "Cafe").outcome).toMatchObject({
       categoryId: "c:cafes",
       source: "similar",
@@ -381,7 +381,7 @@ describe("BUD-21@PoC FR 7: a label similar to a category of the space (owner dec
     ).toMatchObject({ categoryId: "c:own:Таксі" });
   });
 
-  it("BUD-21@PoC AC50: «Sallary» (income) is similar to «Зарплата», «HealthCare» to «Здоров'я»; «Зарплатня» with expense rows is not matched with the income category", () => {
+  it("BUD-21@poc AC50: «Sallary» (income) is similar to «Зарплата», «HealthCare» to «Здоров'я»; «Зарплатня» with expense rows is not matched with the income category", () => {
     const p = plan([label("Sallary", null, 0, 6), label("HealthCare", null, 4), label("Зарплатня", null, 3)]);
     expect(leaf(p, "Sallary").outcome).toMatchObject({ categoryId: "c:salary", source: "similar" });
     expect(leaf(p, "HealthCare").outcome).toMatchObject({ categoryId: "c:healthcare", source: "similar" });
@@ -392,13 +392,13 @@ describe("BUD-21@PoC FR 7: a label similar to a category of the space (owner dec
     });
   });
 
-  it("BUD-21@PoC FR 7: the kind is the label's — an expense label is never matched with an income category, and the other way round", () => {
+  it("BUD-21@poc FR 7: the kind is the label's — an expense label is never matched with an income category, and the other way round", () => {
     const p = plan([label("Sallary", null, 6), label("Cafe", null, 0, 3)]);
     expect(leaf(p, "Sallary").outcome.action).toBe("create");
     expect(leaf(p, "Cafe").outcome.action).toBe("create");
   });
 
-  it("BUD-21@PoC AC51: «Віно» one letter from «Кіно» (12 transactions) and «Вино» (3) — both are answers, «Кіно» is chosen; equal counts — the first by name", () => {
+  it("BUD-21@poc AC51: «Віно» one letter from «Кіно» (12 transactions) and «Вино» (3) — both are answers, «Кіно» is chosen; equal counts — the first by name", () => {
     const categories = [...systemCategories, own("Кіно"), own("Вино")];
     const counted = plan([label("Віно", null, 5)], {
       categories,
@@ -421,7 +421,7 @@ describe("BUD-21@PoC FR 7: a label similar to a category of the space (owner dec
     });
   });
 
-  it("BUD-21@PoC FR 7: a match through translation comes before letter edits, and a name equal by its words before both", () => {
+  it("BUD-21@poc FR 7: a match through translation comes before letter edits, and a name equal by its words before both", () => {
     // «Restaurant» is one letter from «Restaurants», but «Ресторани» is the same notion.
     const p = plan([label("Restaurant", null, 4), label("Pets", null, 2)], {
       categories: [...systemCategories, own("Ресторани"), own("Restaurantс")],
@@ -437,14 +437,14 @@ describe("BUD-21@PoC FR 7: a label similar to a category of the space (owner dec
     });
   });
 
-  it("BUD-21@PoC FR 7: the generic «Other» of a file category matches «Інші витрати» or «Інші надходження» by its type; a subcategory «Інше» does not", () => {
+  it("BUD-21@poc FR 7: the generic «Other» of a file category matches «Інші витрати» or «Інші надходження» by its type; a subcategory «Інше» does not", () => {
     const p = plan([label("Other", null, 5), label("Інше", null, 0, 2), label("Авто", "Інше", 4)]);
     expect(leaf(p, "Other").outcome).toMatchObject({ categoryId: "c:other-expenses", source: "similar" });
     expect(leaf(p, "Інше").outcome).toMatchObject({ categoryId: "c:other-income", source: "similar" });
     expect(leaf(p, "Авто", "Інше").outcome.action).toBe("create");
   });
 
-  it("BUD-21@PoC FR 7: words of a multi-word name are compared one by one — «Страхування житла» is not «Страхування життя»", () => {
+  it("BUD-21@poc FR 7: words of a multi-word name are compared one by one — «Страхування житла» is not «Страхування життя»", () => {
     const space = [
       ...systemCategories.filter((c) => !c.name.startsWith("Страхування")),
       own("Страхування життя"),
@@ -472,7 +472,7 @@ describe("BUD-21@PoC FR 7: a label similar to a category of the space (owner dec
     expect(leaf(words, "Health care plan").outcome.action).toBe("create");
   });
 
-  it("BUD-21@PoC FR 7: short names match only when equal; a remembered matching and the user's choice come before a similar one", () => {
+  it("BUD-21@poc FR 7: short names match only when equal; a remembered matching and the user's choice come before a similar one", () => {
     expect(
       leaf(plan([label("Bar", null, 3)], { categories: [...systemCategories, own("Bars")] }), "Bar").outcome
         .action,

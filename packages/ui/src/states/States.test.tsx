@@ -8,7 +8,7 @@ import { NoAccessState } from "./NoAccessState.tsx";
 import { PartialDataBanner } from "./PartialDataBanner.tsx";
 
 /**
- * DAT-05@PoC «Стани екранів»: the shared empty, error, «Немає доступу» and partial-data states. The loading state is
+ * DAT-05@poc «Стани екранів»: the shared empty, error, «Немає доступу» and partial-data states. The loading state is
  * CMP-22 (`Skeleton`), checked here only for its 3 s line.
  */
 afterEach(() => {
@@ -18,8 +18,8 @@ afterEach(() => {
 
 const wrap = (ui: React.ReactElement) => render(<I18nProvider>{ui}</I18nProvider>);
 
-describe("DAT-05@PoC states", () => {
-  it("DAT-05@PoC FR 2, AC1, AC2: the empty list explains and offers the main and one other action (CMP-23@PoC AC5)", () => {
+describe("DAT-05@poc states", () => {
+  it("DAT-05@poc FR 2, AC1, AC2: the empty list explains and offers the main and one other action (CMP-23@poc AC5)", () => {
     wrap(
       <EmptyState
         title="Транзакцій ще немає"
@@ -40,7 +40,7 @@ describe("DAT-05@PoC states", () => {
     expect(region.querySelector(".ws-button-primary")!.textContent).toBe("Імпортувати виписку");
   });
 
-  it("DAT-05@PoC FR 2: an action the user's rights do not allow is not shown (CMP-23@PoC AC4)", () => {
+  it("DAT-05@poc FR 2: an action the user's rights do not allow is not shown (CMP-23@poc AC4)", () => {
     wrap(
       <EmptyState
         placement="block"
@@ -53,12 +53,12 @@ describe("DAT-05@PoC states", () => {
     expect(screen.getByRole("heading", { level: 3 }).textContent).toBe("Бюджету ще немає");
   });
 
-  it("DAT-05@PoC FR 2: an action that leads to a page is a link", () => {
+  it("DAT-05@poc FR 2: an action that leads to a page is a link", () => {
     wrap(<EmptyState title="Т" text="Х" primary={{ label: "Імпортувати", href: "#/import" }} />);
     expect(screen.getByRole("link", { name: "Імпортувати" }).getAttribute("href")).toBe("#/import");
   });
 
-  it("DAT-05@PoC FR 3, AC3: loading is a skeleton, and after 3 s «Ще завантажується…» appears under it", () => {
+  it("DAT-05@poc FR 3, AC3: loading is a skeleton, and after 3 s «Ще завантажується…» appears under it", () => {
     vi.useFakeTimers();
     const { container } = wrap(<Skeleton variant="row" lines={3} />);
     expect(container.querySelectorAll(".ws-skeleton-row")).toHaveLength(3);
@@ -69,7 +69,7 @@ describe("DAT-05@PoC states", () => {
     expect(screen.getByText("Ще завантажується…")).toBeTruthy();
   });
 
-  it("DAT-05@PoC FR 4: an error shows «✕ Помилка», what failed, the code, and «Спробувати ще раз» asks again (CMP-24@PoC AC2, AC6)", () => {
+  it("DAT-05@poc FR 4: an error shows «✕ Помилка», what failed, the code, and «Спробувати ще раз» asks again (CMP-24@poc AC2, AC6)", () => {
     const retry = vi.fn();
     wrap(<ErrorState text="Не вдалося завантажити транзакції." code="TX-503" onRetry={retry} />);
     const alert = screen.getByRole("alert");
@@ -80,7 +80,7 @@ describe("DAT-05@PoC states", () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it("DAT-05@PoC FR 4: the error does not rely on colour alone and the technical details stay out (CMP-24@PoC AC3)", () => {
+  it("DAT-05@poc FR 4: the error does not rely on colour alone and the technical details stay out (CMP-24@poc AC3)", () => {
     wrap(<ErrorState text="Не вдалося показати картку. Решта сторінки працює." onRetry={() => undefined} />);
     const alert = screen.getByRole("alert");
     // The word is read; the «✕» marker is decoration.
@@ -90,7 +90,7 @@ describe("DAT-05@PoC states", () => {
     expect(alert.textContent).not.toContain("Код");
   });
 
-  it("CMP-24@PoC AC5: the error of a whole list is the «area» kind — centred, «✕ Помилка», what failed, the code on its own line, not inside the sentence", () => {
+  it("CMP-24@poc AC5: the error of a whole list is the «area» kind — centred, «✕ Помилка», what failed, the code on its own line, not inside the sentence", () => {
     const { container } = wrap(
       <ErrorState
         placement="area"
@@ -108,7 +108,7 @@ describe("DAT-05@PoC states", () => {
     expect(text).not.toContain("TX-503");
   });
 
-  it("DAT-05@PoC FR 4: the error of one widget leaves the neighbouring widgets as they are (CMP-24@PoC AC1)", () => {
+  it("DAT-05@poc FR 4: the error of one widget leaves the neighbouring widgets as they are (CMP-24@poc AC1)", () => {
     wrap(
       <div>
         <ErrorState text="Не вдалося показати картку." code="BUD-500" onRetry={() => undefined} />
@@ -119,7 +119,7 @@ describe("DAT-05@PoC states", () => {
     expect(screen.getByRole("region", { name: "Можна витратити" }).textContent).toBe("12 480,00 ₴");
   });
 
-  it("DAT-05@PoC FR 4: a retry in progress shows the button as busy, and the first load speaks politely", () => {
+  it("DAT-05@poc FR 4: a retry in progress shows the button as busy, and the first load speaks politely", () => {
     const { container } = wrap(
       <ErrorState text="Не вдалося." onRetry={() => undefined} retrying role="status" />,
     );
@@ -128,7 +128,7 @@ describe("DAT-05@PoC states", () => {
     expect(screen.getByRole("button", { name: /Спробувати ще раз/ }).getAttribute("aria-busy")).toBe("true");
   });
 
-  it("DAT-05@PoC FR 5, AC4, EC1: partial data keeps what is there under «Частина даних не оновлена» with the import link", () => {
+  it("DAT-05@poc FR 5, AC4, EC1: partial data keeps what is there under «Частина даних не оновлена» with the import link", () => {
     wrap(<PartialDataBanner importHref="#/money/import-history" text="Одне з джерел недоступне." />);
     const banner = screen.getByRole("status");
     expect(within(banner).getByText("Частина даних не оновлена")).toBeTruthy();
@@ -138,7 +138,7 @@ describe("DAT-05@PoC states", () => {
     ).toBe("#/money/import-history");
   });
 
-  it("DS-07@PoC FR 3, DS-03@PoC FR 10: «Частина даних не оновлена» is the CMP-19 `warning` banner — the «!» marker, the heading, the wrapped text, announced politely, no coloured band", () => {
+  it("DS-07@poc FR 3, DS-03@poc FR 10: «Частина даних не оновлена» is the CMP-19 `warning` banner — the «!» marker, the heading, the wrapped text, announced politely, no coloured band", () => {
     wrap(<PartialDataBanner importHref="#/money/import-history" text="Одне з джерел недоступне." />);
     const banner = screen.getByRole("status");
     expect(banner.className).toBe("ws-banner");
@@ -149,7 +149,7 @@ describe("DAT-05@PoC states", () => {
     expect(within(banner).queryAllByRole("button")).toHaveLength(0);
   });
 
-  it("DAT-05@PoC FR 6: «Немає доступу» for a module has one h1, the text and «На Головну», and no names, counts or sums", () => {
+  it("DAT-05@poc FR 6: «Немає доступу» for a module has one h1, the text and «На Головну», and no names, counts or sums", () => {
     wrap(
       <NoAccessState
         title="Немає доступу"
@@ -162,7 +162,7 @@ describe("DAT-05@PoC states", () => {
     expect(document.body.textContent).not.toMatch(/\d/);
   });
 
-  it("DAT-05@PoC FR 6: «Немає доступу» for a widget is an h3 with no action and differs from the empty state", () => {
+  it("DAT-05@poc FR 6: «Немає доступу» for a widget is an h3 with no action and differs from the empty state", () => {
     wrap(<NoAccessState scope="widget" title="Немає доступу" text="Цей віджет закритий." />);
     expect(screen.getByRole("heading", { level: 3 }).textContent).toBe("Немає доступу");
     expect(screen.queryByRole("button")).toBeNull();
@@ -171,7 +171,7 @@ describe("DAT-05@PoC states", () => {
     expect(document.querySelector('[data-state="empty"]')).toBeNull();
   });
 
-  it("DAT-05@PoC FR 8: the texts the components add come from the localization", () => {
+  it("DAT-05@poc FR 8: the texts the components add come from the localization", () => {
     render(
       <I18nProvider initialLocale="en">
         <ErrorState text="Could not load." code="X-1" onRetry={() => undefined} />
@@ -184,7 +184,7 @@ describe("DAT-05@PoC states", () => {
     expect(screen.getByRole("alert").textContent).toContain("✕ Error");
   });
 
-  it("DAT-05@PoC FR 1: the colour pairs of the states pass in both themes", () => {
+  it("DAT-05@poc FR 1: the colour pairs of the states pass in both themes", () => {
     const has = (fg: string, bg: string) => CONTRAST_PAIRS.some((p) => p.fg === fg && p.bg === bg);
     expect(has("loss", "surface-200")).toBe(true);
     expect(has("ink-muted", "surface-200")).toBe(true);

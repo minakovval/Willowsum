@@ -2,15 +2,15 @@ import { expect, test } from "./fixtures.ts";
 import { answerApi, ID } from "./rules-api.ts";
 
 /**
- * BUD-14@PoC FR 4: the order of S-197 «Правила категорій» changes by dragging the handle «#» (HTML drag and drop; jsdom
+ * BUD-14@poc FR 4: the order of S-197 «Правила категорій» changes by dragging the handle «#» (HTML drag and drop; jsdom
  * has no drag, so this is measured in Chromium only (issue #516; the keyboard path is rules-focus.spec.ts). The API is answered in the browser, as there.
  */
 test.use({ viewport: { width: 1280, height: 900 } });
 
-test.describe("BUD-14@PoC FR 4: the order by the drag handle", () => {
+test.describe("BUD-14@poc FR 4: the order by the drag handle", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "HTML drag and drop is checked in Chromium");
 
-  test("BUD-14@PoC FR 4: dragging the handle of the first rule onto the third moves it to place 3", async ({
+  test("BUD-14@poc FR 4: dragging the handle of the first rule onto the third moves it to place 3", async ({
     page,
   }) => {
     await answerApi(page);
@@ -28,7 +28,7 @@ test.describe("BUD-14@PoC FR 4: the order by the drag handle", () => {
     await expect(page.locator(`#rule-${ID(1)} .rules-position`)).toHaveText("3");
   });
 
-  test("BUD-14@PoC FR 4: dragging the last rule onto the first gives it the highest priority", async ({
+  test("BUD-14@poc FR 4: dragging the last rule onto the first gives it the highest priority", async ({
     page,
   }) => {
     await answerApi(page);

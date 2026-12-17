@@ -5,7 +5,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { shownAmount, shownName } from "./shown.ts";
 
 /**
- * FIN-03@PoC FR 13 (E-2, part 2; canvas ScreenTransactions, remarks 27 and 40): the first column shows the merchant
+ * FIN-03@poc FR 13 (E-2, part 2; canvas ScreenTransactions, remarks 27 and 40): the first column shows the merchant
  * name (fallback: counterparty, bank description), an own transfer shows the other account; the main amount is in the
  * space currency with the own-currency amount under it, or «немає курсу». Synthetic data only.
  */
@@ -150,8 +150,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("FIN-03@PoC FR 13: the shown name", () => {
-  it("FIN-03@PoC FR 13 (name): the first column shows merchant → counterparty → bank description → «Без контрагента»", () => {
+describe("FIN-03@poc FR 13: the shown name", () => {
+  it("FIN-03@poc FR 13 (name): the first column shows merchant → counterparty → bank description → «Без контрагента»", () => {
     const none = "Без контрагента";
     expect(shownName({ merchantName: "Нова пошта", counterparty: "ФОП", bankDescription: "NP" }, none)).toBe(
       "Нова пошта",
@@ -163,7 +163,7 @@ describe("FIN-03@PoC FR 13: the shown name", () => {
     expect(shownName({ counterparty: "ФОП", bankDescription: null }, none)).toBe("ФОП");
   });
 
-  it("FIN-03@PoC FR 13 (name): the table names each row by the rule, and an own transfer by the other account without a «переказ» mark beside it", async () => {
+  it("FIN-03@poc FR 13 (name): the table names each row by the rule, and an own transfer by the other account without a «переказ» mark beside it", async () => {
     renderAt("#/money/transactions", fakeApi(handlers()).client);
     await waitFor(() => expect(screen.getAllByRole("row").length).toBe(ROWS.length + 1));
     expect(within(row(/^Нова пошта,/)).getByText("Нова пошта")).toBeTruthy();
@@ -178,8 +178,8 @@ describe("FIN-03@PoC FR 13: the shown name", () => {
   });
 });
 
-describe("FIN-03@PoC FR 13: the amount in the space currency", () => {
-  it("FIN-03@PoC FR 13 (amount): converted record — the main amount in the space currency, the own-currency amount smaller under it; copeks stay", () => {
+describe("FIN-03@poc FR 13: the amount in the space currency", () => {
+  it("FIN-03@poc FR 13 (amount): converted record — the main amount in the space currency, the own-currency amount smaller under it; copeks stay", () => {
     expect(shownAmount(ROWS[0]!)).toEqual({
       amount: { value: "-9.95", currency: "EUR" },
       secondary: { value: "-250.50", currency: "UAH" },
@@ -188,11 +188,11 @@ describe("FIN-03@PoC FR 13: the amount in the space currency", () => {
     expect(shownAmount(ROWS[2]!)).toEqual({ amount: { value: "-42.90", currency: "EUR" } });
   });
 
-  it("FIN-03@PoC FR 13 (amount): no rate on the date — the own amount stays and «немає курсу» stands under it", () => {
+  it("FIN-03@poc FR 13 (amount): no rate on the date — the own amount stays and «немає курсу» stands under it", () => {
     expect(shownAmount(ROWS[1]!)).toEqual({ amount: { value: "-796.59", currency: "UAH" }, noRate: true });
   });
 
-  it("FIN-03@PoC FR 13 (amount): the table shows both lines, formatted by the shared formatter with the currency, and speaks both", async () => {
+  it("FIN-03@poc FR 13 (amount): the table shows both lines, formatted by the shared formatter with the currency, and speaks both", async () => {
     renderAt("#/money/transactions", fakeApi(handlers()).client);
     await waitFor(() => expect(screen.getAllByRole("row").length).toBe(ROWS.length + 1));
     const converted = row(/^Нова пошта,/);
