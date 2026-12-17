@@ -886,6 +886,8 @@ describe("IMP-04@main-flows FR 4 (#1798): the holder of the fingerprint is a row
       const written = (await ofBatch(space, later)).map((t) => t.amount);
       expect(written).toEqual(["-3"]);
       expect(counts).toMatchObject({ import: 1, duplicate: 1 });
+      // Bound only to a batch that stands: the rolled-back batch restores nothing, so no skipped row of the later batch.
+      expect((await skippedRows(space.householdId)).filter((s) => s.batch_id === later)).toEqual([]);
     } finally {
       fingerprintOf = null;
     }
