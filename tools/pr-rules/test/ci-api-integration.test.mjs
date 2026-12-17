@@ -102,3 +102,10 @@ test('nothing the shards load imports a path that apiIntegrationNeeded skips', (
   assert.ok(checked > 500, `scanned ${checked} relative paths`);
   assert.deepEqual(hits, []);
 });
+
+test('the `changes` job passes `api_integration` on, and only the shard job reads it besides the gate', () => {
+  const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/pr-checks.yml'), 'utf8');
+  assert.match(wf, /^ {6}api_integration: \$\{\{ steps\.paths\.outputs\.api_integration \}\}$/m);
+  const readers = [...wf.matchAll(/^ {2}([\w-]+):\n((?: {4,}.*\n|\s*\n)*)/gm)].filter((m) => /outputs\.api_integration/.test(m[2])).map((m) => m[1]);
+  assert.deepEqual(readers, ['changes', 'api-integration', 'api']);
+});

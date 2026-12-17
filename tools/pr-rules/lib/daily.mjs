@@ -2,7 +2,7 @@
 // Pure: `evaluate(input)` takes what the workflow fetched from the GitHub REST API (or a recorded fixture) and
 // returns findings; `render` turns them into the alert issue. No network, no clock (the input carries `now`).
 import { browserTableFindings } from './browser-tables.mjs';
-import { jobsToRun } from './ci-paths.mjs';
+import { apiIntegrationNeeded, jobsToRun } from './ci-paths.mjs';
 import { classifyFiles, ownerApprovalNeeded, ownerDecisionFiles, safeName, unionClassification } from './paths.mjs';
 
 export const SEVERITY = {
@@ -188,6 +188,9 @@ function supersededBy(run, all, mergedAt) {
   );
 }
 
+/** Check runs of the integration shards of `api` (job `api-integration` of pr-checks.yml). */
+const API_INTEGRATION_RUN = /^api (integration \d+\/\d+|\$\{\{ matrix\.part \}\})$/;
+
 function checkCi(pr, findings) {
   const subject = `PR #${pr.number}`;
   if (!pr.requiredJobs?.length) {
@@ -211,6 +214,17 @@ function checkCi(pr, findings) {
     else if (run.conclusion === 'skipped' && needed[job] === false) continue;
     else if (run.conclusion === 'cancelled' && supersededBy(run, all, pr.merged_at)) continue;
     else if (run.conclusion !== 'success') bad.push(`${job}: ${run.conclusion}`);
+  }
+  // The integration shards of `api` (owner and lead 2026-12-17) are not required by name: the gate `api` accepts them
+  // skipped only when `changes` said so. Cross-check that answer with the merged PR's files: a shard skipped while the
+  // same function says it was needed is a violation. A skipped matrix job may report its unexpanded name.
+  if (apiIntegrationNeeded(pr.files ?? [], { truncated: pr.filesTruncated })) {
+    const latest = new Map();
+    for (const r of runs) {
+      if (!API_INTEGRATION_RUN.test(r.name ?? '') || !r.completed_at || at(r.completed_at) > at(pr.merged_at)) continue;
+      if (!latest.has(r.name) || r.id > latest.get(r.name).id) latest.set(r.name, r);
+    }
+    for (const [name, r] of latest) if (r.conclusion === 'skipped') bad.push(`${name}: skipped`);
   }
   if (bad.length) {
     findings.push({
