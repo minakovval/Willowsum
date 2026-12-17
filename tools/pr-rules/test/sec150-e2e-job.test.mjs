@@ -1,4 +1,4 @@
-// Security review of PR #150 (NFR-07@PoC, pipeline): the hardening of the `e2e` job, held by tests so a later edit
+// Security review of PR #150 (NFR-07@poc, pipeline): the hardening of the `e2e` job, held by tests so a later edit
 // cannot widen it silently. Mutants this file kills: job-level `permissions: write-all`, `if: always()` on the
 // artifact upload, a secret in the job, a cache key without the lockfile/version, `persist-credentials` dropped.
 import assert from 'node:assert/strict';

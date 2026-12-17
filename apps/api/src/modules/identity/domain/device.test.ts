@@ -10,7 +10,7 @@ import {
 } from "./device.ts";
 import { letterTime, newSignInLetter, notMeLink } from "./mail.ts";
 
-describe("NFR-15@PoC FR 29: a device is its browser and system without versions", () => {
+describe("NFR-15@poc FR 29: a device is its browser and system without versions", () => {
   it.each([
     [
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -62,7 +62,7 @@ describe("NFR-15@PoC FR 29: a device is its browser and system without versions"
   });
 });
 
-describe("ACC-04@PoC FR 5: the «Це був не я» link is one-time and valid 7 days", () => {
+describe("ACC-04@poc FR 5: the «Це був не я» link is one-time and valid 7 days", () => {
   it("usable until a second before 7 days, not at 7 days, never once used", () => {
     const expiresAt = 1_000 + NOT_ME_TTL_MS;
     expect(NOT_ME_TTL_MS).toBe(7 * 24 * 60 * 60_000);
@@ -78,7 +78,7 @@ describe("ACC-04@PoC FR 5: the «Це був не я» link is one-time and vali
   });
 });
 
-describe("ACC-04@PoC FR 4: the new-device letter names the device and the time and carries «Це був не я»", () => {
+describe("ACC-04@poc FR 4: the new-device letter names the device and the time and carries «Це був не я»", () => {
   it("uk and en, the time in UTC, the link with the token in the fragment", () => {
     const at = Date.UTC(2026, 10, 5, 23, 14, 30);
     const link = notMeLink("https://app.example.test", "T".repeat(43));

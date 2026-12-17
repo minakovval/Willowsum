@@ -28,7 +28,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 import { leakText } from "./leak-text.ts";
 
 /**
- * IMP-08@PoC FR 2, server part (plan row 230): `GET /v1/import/batches/{id}/parse` gives each parsed file
+ * IMP-08@poc FR 2, server part (plan row 230): `GET /v1/import/batches/{id}/parse` gives each parsed file
  * `detected { bank?, currency?, mask? }` — the bank of accounts' directory the file names (exact or normalised match;
  * none — absent), the one currency and the card or IBAN as «…» and its last 4 characters — for «Створити рахунок».
  * Real PostgreSQL, the real API, the real worker queue and parse worker, accounts' real directory of banks. Every

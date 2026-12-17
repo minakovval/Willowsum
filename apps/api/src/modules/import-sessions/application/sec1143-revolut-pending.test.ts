@@ -7,7 +7,7 @@ import { fileRows } from "./apply.ts";
 import type { FilePlan } from "./review.ts";
 
 /**
- * Security review of PR #1143 (IMP-01@PoC FR 16, AC14; IMP-04@PoC FR 6), with the owner decision of 2026-12-05: a Revolut
+ * Security review of PR #1143 (IMP-01@poc FR 16, AC14; IMP-04@poc FR 6), with the owner decision of 2026-12-05: a Revolut
  * PENDING row changes the balance at once, so it is written posted and keeps its origin «в обробці» (`bankStatus`). The
  * next statement's COMPLETED row of the same operation replaces it (also with another amount or printed balance), the
  * same PENDING row again is a duplicate, and a REVERTED row of it reverses it — never a second operation in the balance.
@@ -84,7 +84,7 @@ const kinds = (outcomes: Awaited<ReturnType<typeof planNext>>) =>
     .map((o) => [o.row, o.kind, "replaces" in o ? o.replaces : "reverts" in o ? o.reverts : null]);
 
 describe("SEC PR #1143: Revolut PENDING rows and the next statement", () => {
-  it("IMP-01@PoC FR 16: a PENDING row is written posted (owner decision 2026-12-05) and keeps its origin «в обробці»", async () => {
+  it("IMP-01@poc FR 16: a PENDING row is written posted (owner decision 2026-12-05) and keeps its origin «в обробці»", async () => {
     const out = await rowsOf(FIRST);
     expect(out.rows.map((r) => [r.row, r.status, r.bankStatus ?? null])).toEqual([
       [2, "posted", null],
@@ -92,7 +92,7 @@ describe("SEC PR #1143: Revolut PENDING rows and the next statement", () => {
     ]);
   });
 
-  it("IMP-04@PoC FR 6: the COMPLETED row of the next statement (−30,10 €) replaces the PENDING one (−30,00 €), no second transaction", async () => {
+  it("IMP-04@poc FR 6: the COMPLETED row of the next statement (−30,10 €) replaces the PENDING one (−30,00 €), no second transaction", async () => {
     const outcomes = await planNext([
       "CARD_PAYMENT,Current,2026-03-01 10:00:00,2026-03-01 10:00:05,Fake Coffee Co,-4.50,0.00,EUR,COMPLETED,245.50",
       "CARD_PAYMENT,Current,2026-03-06 10:00:00,2026-03-08 09:00:00,Example Hotel,-30.10,0.00,EUR,COMPLETED,215.40",
@@ -103,7 +103,7 @@ describe("SEC PR #1143: Revolut PENDING rows and the next statement", () => {
     ]);
   });
 
-  it("IMP-04@PoC FR 6: the same amount completed with another printed balance replaces the PENDING one, no second transaction", async () => {
+  it("IMP-04@poc FR 6: the same amount completed with another printed balance replaces the PENDING one, no second transaction", async () => {
     const outcomes = await planNext([
       "TOPUP,Current,2026-03-05 10:00:00,2026-03-05 10:00:05,Example Top-up,100.00,0.00,EUR,COMPLETED,345.50",
       "CARD_PAYMENT,Current,2026-03-06 10:00:00,2026-03-07 09:00:00,Example Hotel,-30.00,0.00,EUR,COMPLETED,315.50",
@@ -114,14 +114,14 @@ describe("SEC PR #1143: Revolut PENDING rows and the next statement", () => {
     ]);
   });
 
-  it("IMP-04@PoC FR 6: the same amount completed with the same printed balance replaces the PENDING one too (the key never takes a «в обробці» one for a completed row)", async () => {
+  it("IMP-04@poc FR 6: the same amount completed with the same printed balance replaces the PENDING one too (the key never takes a «в обробці» one for a completed row)", async () => {
     const outcomes = await planNext([
       "CARD_PAYMENT,Current,2026-03-06 10:00:00,2026-03-07 09:00:00,Example Hotel,-30.00,0.00,EUR,COMPLETED,215.50",
     ]);
     expect(kinds(outcomes)).toEqual([[2, "replace", "t2"]]);
   });
 
-  it("IMP-01@PoC FR 16: the next statement shows the operation REVERTED — the PENDING one is reversed, nothing new written", async () => {
+  it("IMP-01@poc FR 16: the next statement shows the operation REVERTED — the PENDING one is reversed, nothing new written", async () => {
     const outcomes = await planNext([
       "CARD_PAYMENT,Current,2026-03-01 10:00:00,2026-03-01 10:00:05,Fake Coffee Co,-4.50,0.00,EUR,COMPLETED,245.50",
       "CARD_PAYMENT,Current,2026-03-06 10:00:00,,Example Hotel,-30.00,0.00,EUR,REVERTED,",
@@ -132,14 +132,14 @@ describe("SEC PR #1143: Revolut PENDING rows and the next statement", () => {
     ]);
   });
 
-  it("IMP-01@PoC FR 16: a «Невдала» row that matches no «в обробці» one reverses nothing — a completed one with its key stays", async () => {
+  it("IMP-01@poc FR 16: a «Невдала» row that matches no «в обробці» one reverses nothing — a completed one with its key stays", async () => {
     const outcomes = await planNext([
       "CARD_PAYMENT,Current,2026-03-01 10:00:00,,Fake Coffee Co,-4.50,0.00,EUR,REVERTED,",
     ]);
     expect(outcomes).toEqual([]);
   });
 
-  it("IMP-04@PoC FR 1: the same PENDING row in an overlapping statement is a duplicate of the one written, with its balance or another", async () => {
+  it("IMP-04@poc FR 1: the same PENDING row in an overlapping statement is a duplicate of the one written, with its balance or another", async () => {
     expect(kinds(await planNext(FIRST))).toEqual([
       [2, "duplicate", null],
       [3, "duplicate", null],

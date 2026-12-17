@@ -12,6 +12,6 @@ Shared text of this tab (title, intro, common sections) is kept in [../ai/README
 
 | ID | Title | Release | Priority |
 | --- | --- | --- | --- |
-| [PLN-01](PLN-01.md) | Довгостроковий прогноз | v2 | C |
-| [PLN-02](PLN-02.md) | Пенсійне моделювання | v2 | C |
-| [PLN-03](PLN-03.md) | Спадкове планування з партнером | v2 | C |
+| [PLN-01](PLN-01.md) | Довгостроковий прогноз | planning | C |
+| [PLN-02](PLN-02.md) | Пенсійне моделювання | planning | C |
+| [PLN-03](PLN-03.md) | Спадкове планування з партнером | planning | C |

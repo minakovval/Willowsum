@@ -12,7 +12,7 @@ import {
 } from "./index.ts";
 
 /**
- * BUD-08@PoC b) over fake reads: what the real modules cannot yet give in PoC — a brokerage account (FIN-01@PoC FR 2 has
+ * BUD-08@poc b) over fake reads: what the real modules cannot yet give in PoC — a brokerage account (FIN-01@poc FR 2 has
  * none), a loan without a rate, the bank's own interest operation, a proposed pair to a loan. Synthetic data.
  */
 const eur = (a: string) => Money.of(a, "EUR");
@@ -108,8 +108,8 @@ const loanOp = (
   source: "manual" | "imported" = "manual",
 ): CashflowLoanOperation => ({ id, accountId: "loan", amount: eur(amount), date, source });
 
-describe("BUD-08@PoC b: the report", () => {
-  it("BUD-08@PoC AC1: income 6 000 €, spending 4 500 €, goals 500 €, no brokerage account — net flow 1 500 €, 25,0 %, 500 € to goals, 1 000 € left", async () => {
+describe("BUD-08@poc b: the report", () => {
+  it("BUD-08@poc AC1: income 6 000 €, spending 4 500 €, goals 500 €, no brokerage account — net flow 1 500 €, 25,0 %, 500 € to goals, 1 000 € left", async () => {
     const report = await cashflowReport(
       deps({
         transactions: [tx("pay", "6000", "2026-09-01"), tx("shop", "-4500", "2026-09-10")],
@@ -129,7 +129,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.periodFlows.leftOnAccounts.toDecimalString()).toBe("1000");
   });
 
-  it("BUD-08@PoC FR 6: a transfer to a brokerage account counts as an investment contribution, one between brokerage accounts does not", async () => {
+  it("BUD-08@poc FR 6: a transfer to a brokerage account counts as an investment contribution, one between brokerage accounts does not", async () => {
     const report = await cashflowReport(
       deps({
         transactions: [tx("pay", "6000", "2026-09-01"), tx("shop", "-4500", "2026-09-10")],
@@ -154,7 +154,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.periodFlows.leftOnAccounts.toDecimalString()).toBe("600");
   });
 
-  it("BUD-08@PoC FR 6: a withdrawal from a brokerage account is shown apart and not taken off the contributions", async () => {
+  it("BUD-08@poc FR 6: a withdrawal from a brokerage account is shown apart and not taken off the contributions", async () => {
     const report = await cashflowReport(
       deps({
         investment: ["broker"],
@@ -170,7 +170,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.monthFlows[0]!.investmentWithdrawals.toDecimalString()).toBe("100");
   });
 
-  it("BUD-08@PoC AC7: the first payment 650,00 € — 420,00 € spending in «Відсотки за кредитами», 230,00 € «Погашення боргу»; the debt read before the payment", async () => {
+  it("BUD-08@poc AC7: the first payment 650,00 € — 420,00 € spending in «Відсотки за кредитами», 230,00 € «Погашення боргу»; the debt read before the payment", async () => {
     const d = deps({
       transactions: [tx("pay", "6000", "2026-09-01")],
       categoriesOf: { pay: "salary" },
@@ -185,7 +185,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.loansWithoutRate).toEqual([]);
   });
 
-  it("BUD-08@PoC EC2: a loan without a rate — the whole payment is «Погашення боргу», and the loan is named for the hint", async () => {
+  it("BUD-08@poc EC2: a loan without a rate — the whole payment is «Погашення боргу», and the loan is named for the hint", async () => {
     const report = await cashflowReport(
       deps({ rate: null, loanOps: [loanOp("p1", "650.00", "2026-09-05")] }),
       H,
@@ -196,7 +196,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.loansWithoutRate).toEqual(["loan"]);
   });
 
-  it("BUD-08@PoC FR 7: the bank's imported interest operation of the month replaces the calculation; the payment lowers the debt in full", async () => {
+  it("BUD-08@poc FR 7: the bank's imported interest operation of the month replaces the calculation; the payment lowers the debt in full", async () => {
     const report = await cashflowReport(
       deps({
         loanOps: [loanOp("p1", "650.00", "2026-09-05"), loanOp("bank", "-415.10", "2026-09-30", "imported")],
@@ -209,7 +209,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.monthFlows[0]!.debtRepayment.toDecimalString()).toBe("650");
   });
 
-  it("BUD-08@PoC FR 7: a payment that is a side of a proposed pair is not split until the pair is confirmed", async () => {
+  it("BUD-08@poc FR 7: a payment that is a side of a proposed pair is not split until the pair is confirmed", async () => {
     const report = await cashflowReport(
       deps({ pending: ["p1"], loanOps: [loanOp("p1", "650.00", "2026-09-05")] }),
       H,
@@ -219,7 +219,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.monthFlows[0]!.debtRepayment.toDecimalString()).toBe("0");
   });
 
-  it("BUD-19@PoC FR 12: a payment that is a side of a proposed pair of a loan account is no spending until the pair is confirmed; then it is split into 420,00 € of interest and 230,00 € of principal", async () => {
+  it("BUD-19@poc FR 12: a payment that is a side of a proposed pair of a loan account is no spending until the pair is confirmed; then it is split into 420,00 € of interest and 230,00 € of principal", async () => {
     const proposed = await cashflowReport(
       deps({ pending: ["p1"], loanOps: [loanOp("p1", "650.00", "2026-09-05")] }),
       H,
@@ -235,7 +235,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(confirmed.monthFlows[0]!.debtRepayment.toDecimalString()).toBe("230");
   });
 
-  it("BUD-08@PoC EC3: a transfer to a brokerage account still awaiting its pair is no investment and is counted in «Перекази без пари»", async () => {
+  it("BUD-08@poc EC3: a transfer to a brokerage account still awaiting its pair is no investment and is counted in «Перекази без пари»", async () => {
     const report = await cashflowReport(
       deps({ investment: ["broker"], transactions: [tx("o1", "-400", "2026-09-15")], pending: ["o1"] }),
       H,
@@ -246,7 +246,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.unpairedTransfers).toBe(1);
   });
 
-  it("BUD-08@PoC FR 10: spending paid from a goal stays in the month's spending and is its layer «з цілей»", async () => {
+  it("BUD-08@poc FR 10: spending paid from a goal stays in the month's spending and is its layer «з цілей»", async () => {
     const report = await cashflowReport(
       deps({
         transactions: [tx("trip", "-2900", "2026-07-10"), tx("shop", "-100", "2026-07-11")],
@@ -260,7 +260,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.monthFlows.map((f) => f.fromGoals.toDecimalString())).toEqual(["2900", "0"]);
   });
 
-  it("BUD-08@PoC FR 7: the interest of earlier months is in the debt — 120 000,00 € at 4,2 %, 650,00 € a month: October 419,20 €, November 418,39 €", async () => {
+  it("BUD-08@poc FR 7: the interest of earlier months is in the debt — 120 000,00 € at 4,2 %, 650,00 € a month: October 419,20 €, November 418,39 €", async () => {
     const d = deps({
       loanOps: [
         loanOp("p9", "650.00", "2026-09-05"),
@@ -277,7 +277,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(d.calls).toEqual(["debtsAt 2026-09-04,2026-10-04,2026-11-04"]);
   });
 
-  it("BUD-08@PoC FR 7: a payment less than the interest — the unpaid interest is added to the next month's debt", async () => {
+  it("BUD-08@poc FR 7: a payment less than the interest — the unpaid interest is added to the next month's debt", async () => {
     const report = await cashflowReport(
       deps({ loanOps: [loanOp("p9", "300.00", "2026-09-05"), loanOp("p10", "650.00", "2026-10-05")] }),
       H,
@@ -288,7 +288,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.monthFlows.map((f) => f.debtRepayment.toDecimalString())).toEqual(["-120", "229.58"]);
   });
 
-  it("BUD-08@PoC FR 7: a month with the bank's interest operation is not calculated — the interest calculated before it stays in the debt", async () => {
+  it("BUD-08@poc FR 7: a month with the bank's interest operation is not calculated — the interest calculated before it stays in the debt", async () => {
     const report = await cashflowReport(
       deps({
         loanOps: [
@@ -308,7 +308,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.monthFlows.map((f) => f.debtRepayment.toDecimalString())).toEqual(["650", "231.61"]);
   });
 
-  it("BUD-08@PoC FR 7: «Оновити залишок» puts the real debt in the journal — the interest calculated before it is not added again", async () => {
+  it("BUD-08@poc FR 7: «Оновити залишок» puts the real debt in the journal — the interest calculated before it is not added again", async () => {
     const report = await cashflowReport(
       deps({
         loanOps: [
@@ -327,7 +327,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.monthFlows[0]!.debtRepayment.toDecimalString()).toBe("231.61");
   });
 
-  it("BUD-08@PoC FR 7: interest calculated after «Оновити залишок» is still carried", async () => {
+  it("BUD-08@poc FR 7: interest calculated after «Оновити залишок» is still carried", async () => {
     const report = await cashflowReport(
       deps({
         loanOps: [
@@ -345,7 +345,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.months[0]!.expenses.toDecimalString()).toBe("417.58");
   });
 
-  it("BUD-08@PoC FR 7: an interest operation entered by hand does not cancel the calculation", async () => {
+  it("BUD-08@poc FR 7: an interest operation entered by hand does not cancel the calculation", async () => {
     const report = await cashflowReport(
       deps({
         loanOps: [loanOp("p1", "650.00", "2026-09-05"), loanOp("m", "-415.10", "2026-09-30")],
@@ -359,7 +359,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.monthFlows[0]!.debtRepayment.toDecimalString()).toBe("230");
   });
 
-  it("BUD-08@PoC FR 7: an outflow on the loan's account is no payment; the first payment is the first inflow", async () => {
+  it("BUD-08@poc FR 7: an outflow on the loan's account is no payment; the first payment is the first inflow", async () => {
     const report = await cashflowReport(
       deps({ loanOps: [loanOp("c", "-50.00", "2026-09-01"), loanOp("p1", "650.00", "2026-09-05")] }),
       H,
@@ -370,7 +370,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.monthFlows[0]!.debtRepayment.toDecimalString()).toBe("229.82");
   });
 
-  it("BUD-08@PoC FR 7: a rate changed in the middle of the month — the rate on the first payment's date", async () => {
+  it("BUD-08@poc FR 7: a rate changed in the middle of the month — the rate on the first payment's date", async () => {
     const report = await cashflowReport(
       deps({
         rates: [
@@ -386,7 +386,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.monthFlows[0]!.debtRepayment.toDecimalString()).toBe("330");
   });
 
-  it("BUD-08@PoC EC2: a month with the bank's interest operation and no rate gives no «внесіть ставку» hint", async () => {
+  it("BUD-08@poc EC2: a month with the bank's interest operation and no rate gives no «внесіть ставку» hint", async () => {
     const report = await cashflowReport(
       deps({
         rate: null,
@@ -400,7 +400,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.monthFlows[0]!.debtRepayment.toDecimalString()).toBe("650");
   });
 
-  it("BUD-08@PoC FR 7: an overpaid loan (the journal owes nothing) — no interest, the whole payment lowers the debt", async () => {
+  it("BUD-08@poc FR 7: an overpaid loan (the journal owes nothing) — no interest, the whole payment lowers the debt", async () => {
     const report = await cashflowReport(
       deps({ debt: eur("-500.00"), loanOps: [loanOp("p1", "650.00", "2026-09-05")] }),
       H,
@@ -410,7 +410,7 @@ describe("BUD-08@PoC b: the report", () => {
     expect(report.monthFlows[0]!.debtRepayment.toDecimalString()).toBe("650");
   });
 
-  it("BUD-08@PoC EC4: a «Внести» mark in a currency with no rate at all is left out of the goals and counted as unavailable", async () => {
+  it("BUD-08@poc EC4: a «Внести» mark in a currency with no rate at all is left out of the goals and counted as unavailable", async () => {
     const report = await cashflowReport(
       deps({
         noRate: "USD",

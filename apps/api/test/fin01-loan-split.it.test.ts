@@ -47,7 +47,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * FIN-01@PoC FR 26, AC 19–21: a payment to a «Кредит» account — a confirmed pair of a transfer from an own account, or an
+ * FIN-01@poc FR 26, AC 19–21: a payment to a «Кредит» account — a confirmed pair of a transfer from an own account, or an
  * operation of the loan's account entered by hand or imported — is split into the month's interest (spending in
  * «Відсотки за кредитами», `GET /v1/cashflow`) and the debt's decrease, and the loan's debt in «Рахунки» (the row, the
  * «Кредити» header, the account) holds the split, through the real API on a real PostgreSQL with the real accounts,
@@ -351,8 +351,8 @@ async function asBankInterest(space: Space, id: string): Promise<void> {
   );
 }
 
-describe("FIN-01@PoC FR 26: a loan payment is split into the interest and the debt's decrease, and the debt holds it", () => {
-  it("FIN-01@PoC AC 19: «Кредит» 12 000,00 € at 6 %, the month's first confirmed transfer of 650,00 € — 60,00 € of spending, the debt lowered by 590,00 € to 11 410,00 €; until the pair is confirmed nothing is spending or split", async () => {
+describe("FIN-01@poc FR 26: a loan payment is split into the interest and the debt's decrease, and the debt holds it", () => {
+  it("FIN-01@poc AC 19: «Кредит» 12 000,00 € at 6 %, the month's first confirmed transfer of 650,00 € — 60,00 € of spending, the debt lowered by 590,00 € to 11 410,00 €; until the pair is confirmed nothing is spending or split", async () => {
     const space = await newSpace();
     const current = await account(space);
     const credit = await loan(space, "12000.00", "6");
@@ -369,7 +369,7 @@ describe("FIN-01@PoC FR 26: a loan payment is split into the interest and the de
     expect(await debt(space, credit)).toEqual(debtIs("1141000"));
   });
 
-  it("FIN-01@PoC AC 20: «Кредит» 12 000,00 € at 6 %, the month's first payment of 40,00 € — 60,00 € of spending, the debt grows by 20,00 € to 12 020,00 €", async () => {
+  it("FIN-01@poc AC 20: «Кредит» 12 000,00 € at 6 %, the month's first payment of 40,00 € — 60,00 € of spending, the debt grows by 20,00 € to 12 020,00 €", async () => {
     const space = await newSpace();
     const credit = await loan(space, "12000.00", "6");
     await tx(space, credit, "40.00", "2026-09-05", null);
@@ -377,7 +377,7 @@ describe("FIN-01@PoC FR 26: a loan payment is split into the interest and the de
     expect(await debt(space, credit)).toEqual(debtIs("1202000"));
   });
 
-  it("FIN-01@PoC AC 21: 650,00 € split into 60,00 € and 590,00 €, then the bank's interest of the month imported in «Відсотки за кредитами», 58,00 € — the 60,00 € cancelled, the whole 650,00 € lowers the debt, 58,00 € from the bank is the spending", async () => {
+  it("FIN-01@poc AC 21: 650,00 € split into 60,00 € and 590,00 €, then the bank's interest of the month imported in «Відсотки за кредитами», 58,00 € — the 60,00 € cancelled, the whole 650,00 € lowers the debt, 58,00 € from the bank is the spending", async () => {
     const space = await newSpace();
     const credit = await loan(space, "12000.00", "6");
     await tx(space, credit, "650.00", "2026-09-05", null);
@@ -391,7 +391,7 @@ describe("FIN-01@PoC FR 26: a loan payment is split into the interest and the de
     expect(await debt(space, credit)).toEqual(debtIs("1140800"));
   });
 
-  it("FIN-01@PoC FR 26: another payment of the month lowers the debt in full; a month with the bank's interest operation already in place is not calculated", async () => {
+  it("FIN-01@poc FR 26: another payment of the month lowers the debt in full; a month with the bank's interest operation already in place is not calculated", async () => {
     const space = await newSpace();
     const credit = await loan(space, "12000.00", "6");
     await tx(space, credit, "650.00", "2026-09-05", null);
@@ -407,14 +407,14 @@ describe("FIN-01@PoC FR 26: a loan payment is split into the interest and the de
     expect(await debt(space, credit)).toEqual(debtIs("1071500"));
   });
 
-  it("FIN-01@PoC FR 26: at 0 % there is no interest — the whole payment lowers the debt (a loan without any rate: the unit test)", async () => {
+  it("FIN-01@poc FR 26: at 0 % there is no interest — the whole payment lowers the debt (a loan without any rate: the unit test)", async () => {
     const space = await newSpace();
     const credit = await loan(space, "12000.00", "0");
     await tx(space, credit, "650.00", "2026-09-05", null);
     expect(await debt(space, credit)).toEqual(debtIs("1135000"));
   });
 
-  it("FIN-01@PoC FR 26: the split is in the loan's currency — a transfer from a UAH account counts as the 650,00 € credited", async () => {
+  it("FIN-01@poc FR 26: the split is in the loan's currency — a transfer from a UAH account counts as the 650,00 € credited", async () => {
     const space = await newSpace();
     await db.owner.query(
       `INSERT INTO fx_rates.rates (rate_date, currency, rate, source, fetched_at) VALUES ('2026-09-05', 'EUR', '43.5', 'NBU', now())
@@ -435,7 +435,7 @@ describe("FIN-01@PoC FR 26: a loan payment is split into the interest and the de
     expect(await debt(space, credit)).toEqual(debtIs("1141000"));
   });
 
-  it("FIN-01@PoC FR 26: the interest of one space's loan never moves another space's debt, and another space reads neither the loan nor its debt", async () => {
+  it("FIN-01@poc FR 26: the interest of one space's loan never moves another space's debt, and another space reads neither the loan nor its debt", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const credit = await loan(space, "12000.00", "6");
@@ -466,8 +466,8 @@ async function statementRow(space: Space, loanId: string, amount: string, date: 
   return id;
 }
 
-describe("FIN-01@PoC FR 26 (#1215; Рішення власника 2026-12-05: схвалено а)): the bank's interest rows of an imported statement replace the calculated interest of their month", () => {
-  it("FIN-01@PoC FR 26: a loan statement with the bank's interest rows, uncategorised — nothing calculated for those months, the debt is the statement's closing balance", async () => {
+describe("FIN-01@poc FR 26 (#1215; Рішення власника 2026-12-05: схвалено а)): the bank's interest rows of an imported statement replace the calculated interest of their month", () => {
+  it("FIN-01@poc FR 26: a loan statement with the bank's interest rows, uncategorised — nothing calculated for those months, the debt is the statement's closing balance", async () => {
     const space = await newSpace();
     const credit = await loan(space, "12000.00", "6");
     // The statement: September 60,00 interest and 650,00 paid; October 57,05 interest (11 410,00 × 0,5 %) and 650,00.
@@ -483,7 +483,7 @@ describe("FIN-01@PoC FR 26 (#1215; Рішення власника 2026-12-05: �
     expect(await debt(space, credit)).toEqual(debtIs("1081705"));
   });
 
-  it("FIN-01@PoC FR 26: a mixed range — September and November with the bank's rows are not calculated, October without one is calculated as before", async () => {
+  it("FIN-01@poc FR 26: a mixed range — September and November with the bank's rows are not calculated, October without one is calculated as before", async () => {
     const space = await newSpace();
     const credit = await loan(space, "12000.00", "6");
     await statementRow(space, credit, "-60.00", "2026-09-01");

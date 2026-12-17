@@ -4,7 +4,7 @@ import { parseStatement, type OpenedAccountBinding } from "./parse-statement.ts"
 import type { ReadOptions } from "./read-file.ts";
 
 /**
- * IMP-05@PoC part 1 (wave 2 row 42): the statement checked against its own figures, the history gap, the evidence of
+ * IMP-05@poc part 1 (wave 2 row 42): the statement checked against its own figures, the history gap, the evidence of
  * another account, the signs, the clarifications and the batch's flags. Synthetic statements only; IBANs are built at
  * runtime (no bank has them).
  */
@@ -29,8 +29,8 @@ const EUR_STATEMENT = [
   "Кінцевий залишок:;1 450,00 EUR",
 ];
 
-describe("IMP-05@PoC FR 1: control figures against the parsed rows", () => {
-  it("IMP-05@PoC FR 1: opening 1 000,00 + rows 440,00 against closing 1 450,00 is a mismatch of 10,00 EUR (IMP-17@PoC FR 1, AC1)", () => {
+describe("IMP-05@poc FR 1: control figures against the parsed rows", () => {
+  it("IMP-05@poc FR 1: opening 1 000,00 + rows 440,00 against closing 1 450,00 is a mismatch of 10,00 EUR (IMP-17@poc FR 1, AC1)", () => {
     const p = parse(EUR_STATEMENT);
     expect(p.events.events.map((e) => e.legs[0]!.amount)).toEqual(["500.00", "-60.00"]);
     expect(p.checks.figures).toMatchObject({
@@ -49,7 +49,7 @@ describe("IMP-05@PoC FR 1: control figures against the parsed rows", () => {
     expect(p.checks.currency).toBe("EUR");
   });
 
-  it("IMP-05@PoC FR 1: totals, the count, the period and the balance chain are verified with declared, computed and difference", () => {
+  it("IMP-05@poc FR 1: totals, the count, the period and the balance chain are verified with declared, computed and difference", () => {
     const p = parse([
       "Період: 01.03.2026 - 31.03.2026",
       "Вхідний залишок:;100,00",
@@ -93,7 +93,7 @@ describe("IMP-05@PoC FR 1: control figures against the parsed rows", () => {
     });
   });
 
-  it("IMP-05@PoC FR 1: a broken chain names its first row and the difference; the newest-first order is read too", () => {
+  it("IMP-05@poc FR 1: a broken chain names its first row and the difference; the newest-first order is read too", () => {
     const broken = parse([
       "Дата;Сума;Залишок;Опис",
       "01.03.2026;-10,00;90,00;А",
@@ -119,7 +119,7 @@ describe("IMP-05@PoC FR 1: control figures against the parsed rows", () => {
     expect(newestFirst.checks.bounds).toMatchObject({ opening: "100.00", closing: "70.00" });
   });
 
-  it("IMP-05@PoC FR 1: exact decimals at the currency's scale — JPY 0, KWD 3 — and a wrong count or period is a mismatch", () => {
+  it("IMP-05@poc FR 1: exact decimals at the currency's scale — JPY 0, KWD 3 — and a wrong count or period is a mismatch", () => {
     const jpy = parse([
       "Opening balance:;1000 JPY",
       "Date;Amount;Description",
@@ -150,16 +150,16 @@ describe("IMP-05@PoC FR 1: control figures against the parsed rows", () => {
   });
 });
 
-describe("IMP-05@PoC FR 2: a control mismatch is a batch flag of level «перегляд»", () => {
-  it("IMP-05@PoC FR 2: «розбіжність контрольних сум» carries the difference; it is never accepted silently", () => {
+describe("IMP-05@poc FR 2: a control mismatch is a batch flag of level «перегляд»", () => {
+  it("IMP-05@poc FR 2: «розбіжність контрольних сум» carries the difference; it is never accepted silently", () => {
     expect(parse(EUR_STATEMENT).checks.flags).toEqual([
       { code: "checksum-mismatch", severity: "review", check: "balance-equation", difference: "10.00" },
     ]);
   });
 });
 
-describe("IMP-05@PoC FR 3: the history gap against the previous statement", () => {
-  it("IMP-05@PoC AC2: 2026-03-31 at 2 000,00 EUR, then 2026-04-15 at 2 300,00 EUR is a gap 2026-04-01 — 2026-04-14 of 300,00", () => {
+describe("IMP-05@poc FR 3: the history gap against the previous statement", () => {
+  it("IMP-05@poc AC2: 2026-03-31 at 2 000,00 EUR, then 2026-04-15 at 2 300,00 EUR is a gap 2026-04-01 — 2026-04-14 of 300,00", () => {
     expect(
       historyGap(
         { end: "2026-03-31", closing: "2000.00", currency: "EUR" },
@@ -175,7 +175,7 @@ describe("IMP-05@PoC FR 3: the history gap against the previous statement", () =
     });
   });
 
-  it("IMP-05@PoC FR 3: the next day with the same balance is continuous; another balance is a gap; no previous is unknown", () => {
+  it("IMP-05@poc FR 3: the next day with the same balance is continuous; another balance is a gap; no previous is unknown", () => {
     const prev = { end: "2026-02-28", closing: "10.00", currency: "EUR" };
     expect(historyGap(prev, { start: "2026-03-01", opening: "10.00", currency: "EUR" }).status).toBe(
       "continuous",
@@ -191,7 +191,7 @@ describe("IMP-05@PoC FR 3: the history gap against the previous statement", () =
     expect(historyGap(prev, { start: null, opening: null, currency: "EUR" }).status).toBe("unknown");
   });
 
-  it("IMP-05@PoC EC2: periods that overlap are «перекриття» with the days both cover", () => {
+  it("IMP-05@poc EC2: periods that overlap are «перекриття» with the days both cover", () => {
     expect(
       historyGap(
         { end: "2026-03-31", closing: "5", currency: "JPY" },
@@ -200,7 +200,7 @@ describe("IMP-05@PoC FR 3: the history gap against the previous statement", () =
     ).toMatchObject({ status: "overlap", range: { from: "2026-03-25", to: "2026-03-31" }, difference: "2" });
   });
 
-  it("IMP-05@PoC FR 3: the parse gives the bounds the next statement is compared with", () => {
+  it("IMP-05@poc FR 3: the parse gives the bounds the next statement is compared with", () => {
     const p = parse(EUR_STATEMENT);
     expect(p.checks.bounds).toEqual({
       start: "2026-03-01",
@@ -212,10 +212,10 @@ describe("IMP-05@PoC FR 3: the history gap against the previous statement", () =
   });
 });
 
-describe("IMP-05@PoC FR 4: another account's file", () => {
+describe("IMP-05@poc FR 4: another account's file", () => {
   const withIban = (iban: string) => ["Виписка", `IBAN: ${iban}`, "Дата;Сума;Опис", "01.03.2026;-1,00;А"];
 
-  it("IMP-05@PoC FR 4: an IBAN that is not the account's is «блокування» with reasons masked to the last 4", () => {
+  it("IMP-05@poc FR 4: an IBAN that is not the account's is «блокування» with reasons masked to the last 4", () => {
     const p = parse(withIban(IBAN), {}, {}, { by: "iban", value: ACCOUNT_IBAN });
     expect(p.checks.account).toEqual({
       status: "mismatch",
@@ -228,7 +228,7 @@ describe("IMP-05@PoC FR 4: another account's file", () => {
     expect(json).not.toContain(ACCOUNT_IBAN.slice(-5));
   });
 
-  it("IMP-05@PoC FR 4: a card mask of another card is a reason «картка»; the account's own IBAN is a match", () => {
+  it("IMP-05@poc FR 4: a card mask of another card is a reason «картка»; the account's own IBAN is a match", () => {
     const card = parse(
       ["Картка 5168 **** **** 4321", "Дата;Сума;Опис", "01.03.2026;-1,00;А"],
       {},
@@ -244,7 +244,7 @@ describe("IMP-05@PoC FR 4: another account's file", () => {
     expect(own.checks.flags.map((f) => f.code)).not.toContain("foreign-account");
   });
 
-  it("IMP-05@PoC EC3: a file in another currency than the account's is «чужий рахунок» with the reason «валюта»", () => {
+  it("IMP-05@poc EC3: a file in another currency than the account's is «чужий рахунок» with the reason «валюта»", () => {
     const p = parse(
       ["Дата;Сума;Валюта;Опис", "01.03.2026;-1,00;PLN;А"],
       {},
@@ -260,8 +260,8 @@ describe("IMP-05@PoC FR 4: another account's file", () => {
   });
 });
 
-describe("IMP-05@PoC FR 4: the masked reason (review of #632)", () => {
-  it("IMP-05@PoC FR 4: a word printed after the IBAN is not part of its last 4 characters", () => {
+describe("IMP-05@poc FR 4: the masked reason (review of #632)", () => {
+  it("IMP-05@poc FR 4: a word printed after the IBAN is not part of its last 4 characters", () => {
     const grouped = IBAN.replace(/(.{4})/g, "$1 ").trim();
     const p = parse(
       [`IBAN: ${grouped} EUR`, "Дата;Сума;Опис", "01.03.2026;-1,00;А"],
@@ -275,7 +275,7 @@ describe("IMP-05@PoC FR 4: the masked reason (review of #632)", () => {
     expect(p.checks.account.reasons).toEqual([{ kind: "iban", file: "…4821", account: "…1190" }]);
   });
 
-  it("IMP-05@PoC FR 4: a mismatch without a masked reason is still a mismatch, never «not-checked»", () => {
+  it("IMP-05@poc FR 4: a mismatch without a masked reason is still a mismatch, never «not-checked»", () => {
     expect(accountEvidence({ by: "iban", status: "mismatch" }, null, undefined, [])).toEqual({
       status: "mismatch",
       reasons: [],
@@ -283,8 +283,8 @@ describe("IMP-05@PoC FR 4: the masked reason (review of #632)", () => {
   });
 });
 
-describe("IMP-05@PoC EC3: the currency printed with the figures", () => {
-  it("IMP-05@PoC EC3: a currency printed only with the statement's figures is the file's currency", () => {
+describe("IMP-05@poc EC3: the currency printed with the figures", () => {
+  it("IMP-05@poc EC3: a currency printed only with the statement's figures is the file's currency", () => {
     const p = parse(
       [
         "Вхідний залишок:;1 000,00 USD",
@@ -303,7 +303,7 @@ describe("IMP-05@PoC EC3: the currency printed with the figures", () => {
   });
 });
 
-describe("IMP-05@PoC FR 5: the sign is not trusted without a basis", () => {
+describe("IMP-05@poc FR 5: the sign is not trusted without a basis", () => {
   const CARD = [
     "Дата;Сума;Опис",
     "01.03.2026;120,00;Магазин",
@@ -312,7 +312,7 @@ describe("IMP-05@PoC FR 5: the sign is not trusted without a basis", () => {
   ];
   const credit = { account: { currencies: ["EUR"], multiCurrency: false, kind: "credit-card" } };
 
-  it("IMP-05@PoC AC4: a card statement without a balance column — signs held by card features are «знак не підтверджено», ≤ 0,6, a group of their own", () => {
+  it("IMP-05@poc AC4: a card statement without a balance column — signs held by card features are «знак не підтверджено», ≤ 0,6, a group of their own", () => {
     const p = parse(CARD, {}, credit);
     expect(p.checks.signs.rows.map((r) => [r.row, r.basis, r.confirmed])).toEqual([
       [2, "card", false],
@@ -323,7 +323,7 @@ describe("IMP-05@PoC FR 5: the sign is not trusted without a basis", () => {
     expect(p.checks.signs.unconfirmed).toEqual([2, 3, 4]);
   });
 
-  it("IMP-05@PoC FR 5: bases rank from the balance chain down; the chain and the debit/credit columns confirm a sign", () => {
+  it("IMP-05@poc FR 5: bases rank from the balance chain down; the chain and the debit/credit columns confirm a sign", () => {
     const chained = parse([
       "Дата;Сума;Залишок;Опис",
       "01.03.2026;10,00;110,00;А",
@@ -342,8 +342,8 @@ describe("IMP-05@PoC FR 5: the sign is not trusted without a basis", () => {
   });
 });
 
-describe("IMP-05@PoC FR 6: a credit card with mostly positive rows", () => {
-  it("IMP-05@PoC AC5: unconfirmed signs, most rows positive — the batch flag «знак картки» with the counts", () => {
+describe("IMP-05@poc FR 6: a credit card with mostly positive rows", () => {
+  it("IMP-05@poc AC5: unconfirmed signs, most rows positive — the batch flag «знак картки» with the counts", () => {
     const p = parse(
       ["Дата;Сума;Опис", "01.03.2026;120,00;Магазин", "02.03.2026;35,50;Кафе", "03.03.2026;10,00;Таксі"],
       {},
@@ -366,8 +366,8 @@ describe("IMP-05@PoC FR 6: a credit card with mostly positive rows", () => {
   });
 });
 
-describe("IMP-05@PoC FR 7: ambiguous amounts need clarification", () => {
-  it("IMP-05@PoC FR 7: «1.234» with no evidence in the file has both readings, 1,234 and 1 234", () => {
+describe("IMP-05@poc FR 7: ambiguous amounts need clarification", () => {
+  it("IMP-05@poc FR 7: «1.234» with no evidence in the file has both readings, 1,234 and 1 234", () => {
     const p = parse(["Дата;Сума;Опис", "13.03.2026;1.234;А", "14.03.2026;12.345;Б"]);
     expect(p.checks.clarifications).toEqual([
       {
@@ -391,7 +391,7 @@ describe("IMP-05@PoC FR 7: ambiguous amounts need clarification", () => {
     ]);
   });
 
-  it("IMP-05@PoC FR 7: a reading with more decimals than the currency has is rejected; then the currency settles it", () => {
+  it("IMP-05@poc FR 7: a reading with more decimals than the currency has is rejected; then the currency settles it", () => {
     expect(readingFits("1.234", "EUR")).toBe(false);
     expect(readingFits("1234", "EUR")).toBe(true);
     expect(readingFits("1.234", "KWD")).toBe(true);
@@ -403,8 +403,8 @@ describe("IMP-05@PoC FR 7: ambiguous amounts need clarification", () => {
   });
 });
 
-describe("IMP-05@PoC FR 8: an order of day and month nothing settles", () => {
-  it("IMP-05@PoC FR 8: dates read both ways are one clarification for the file with both readings", () => {
+describe("IMP-05@poc FR 8: an order of day and month nothing settles", () => {
+  it("IMP-05@poc FR 8: dates read both ways are one clarification for the file with both readings", () => {
     const p = parse(["Дата;Сума;Опис", "01.03.2026;-1,00;А", "02.03.2026;-2,00;Б"]);
     expect(p.checks.clarifications).toEqual([
       {
@@ -425,8 +425,8 @@ describe("IMP-05@PoC FR 8: an order of day and month nothing settles", () => {
   });
 });
 
-describe("IMP-05@PoC FR 9: other batch flags", () => {
-  it("IMP-05@PoC FR 9: formula cells, no transactions, a balance not checked — each a flag of level «перегляд»", () => {
+describe("IMP-05@poc FR 9: other batch flags", () => {
+  it("IMP-05@poc FR 9: formula cells, no transactions, a balance not checked — each a flag of level «перегляд»", () => {
     const formulas = parse([
       "Дата;Сума;Опис",
       '13.03.2026;-1,00;=HYPERLINK("x")',
@@ -441,8 +441,8 @@ describe("IMP-05@PoC FR 9: other batch flags", () => {
   });
 });
 
-describe("IMP-05@PoC EC1: a statement without its figures", () => {
-  it("IMP-05@PoC EC1: every check is «не перевірялося» and the batch has «залишок не перевірявся» (IMP-17@PoC FR 6)", () => {
+describe("IMP-05@poc EC1: a statement without its figures", () => {
+  it("IMP-05@poc EC1: every check is «не перевірялося» and the batch has «залишок не перевірявся» (IMP-17@poc FR 6)", () => {
     const p = parse(["Дата;Сума;Опис", "13.03.2026;-1,00;А", "14.03.2026;-2,00;Б"]);
     expect(p.checks.controls.every((c) => c.status === "not-checked")).toBe(true);
     expect(p.checks.flags).toEqual([{ code: "balance-not-checked", severity: "review" }]);

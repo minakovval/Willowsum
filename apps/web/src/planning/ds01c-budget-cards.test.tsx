@@ -3,7 +3,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, plain, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 
 /**
- * DS-01@PoC AC14, AC15, AC21 (wave 3, row 19): the cards of «Бюджет» (S-121) and the budget wizard. Boards
+ * DS-01@poc AC14, AC15, AC21 (wave 3, row 19): the cards of «Бюджет» (S-121) and the budget wizard. Boards
  * PocPlanBudget, PocPlanBudgetIncome, PocPlanBudgetWiz3, texts PocPlanBudgetTexts. The figures are synthetic and the
  * server's (`GET /v1/budget/periods/{period}`); the screen adds up only the rows of «Дохід» it shows.
  */
@@ -143,8 +143,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("DS-01@PoC «Бюджет»: the cards of the top row", () => {
-  it("DS-01@PoC AC14: «Регулярні платежі» has the quiet «›» on the right of its heading with the tooltip «Відкрити «Регулярні платежі»» and no text link «Усі регулярні платежі ›»", async () => {
+describe("DS-01@poc «Бюджет»: the cards of the top row", () => {
+  it("DS-01@poc AC14: «Регулярні платежі» has the quiet «›» on the right of its heading with the tooltip «Відкрити «Регулярні платежі»» and no text link «Усі регулярні платежі ›»", async () => {
     openBudget();
     await screen.findByRole("table");
     const recurring = within(card("recurring")).getByRole("region", { name: "Регулярні платежі" });
@@ -166,7 +166,7 @@ describe("DS-01@PoC «Бюджет»: the cards of the top row", () => {
     expect(plain(recurring.textContent)).toContain("209 €");
   });
 
-  it("DS-01@PoC AC14: the card «Регулярні платежі» shows «—» when the month's payments are not known and a calm line when there are none", async () => {
+  it("DS-01@poc AC14: the card «Регулярні платежі» shows «—» when the month's payments are not known and a calm line when there are none", async () => {
     openBudget({
       "GET /v1/budget/periods/2026-11": { status: 200, body: period({ expectedPayments: null }) },
     });
@@ -186,7 +186,7 @@ describe("DS-01@PoC «Бюджет»: the cards of the top row", () => {
     );
   });
 
-  it("DS-01@PoC AC15: «Дохід» with 8 sources shows 5 and the sixth row «Інші · 3» with its sum and share; the six rows add up to «Усього»; focus on «Інші · 3» lists the three sources with their sums", async () => {
+  it("DS-01@poc AC15: «Дохід» with 8 sources shows 5 and the sixth row «Інші · 3» with its sum and share; the six rows add up to «Усього»; focus on «Інші · 3» lists the three sources with their sums", async () => {
     openBudget();
     await screen.findByRole("table");
     const income = card("income");
@@ -219,7 +219,7 @@ describe("DS-01@PoC «Бюджет»: the cards of the top row", () => {
     expect(tip).not.toContain("Кешбек");
   });
 
-  it("DS-01@PoC FR 23: up to six sources are all rows of «Дохід», with no «Інші» and with «Усього»", async () => {
+  it("DS-01@poc FR 23: up to six sources are all rows of «Дохід», with no «Інші» and with «Усього»", async () => {
     openBudget({
       "GET /v1/budget/periods/2026-11": {
         status: 200,
@@ -240,7 +240,7 @@ describe("DS-01@PoC «Бюджет»: the cards of the top row", () => {
     expect(plain(income.querySelector(".bud-income-total .bud-income-sum")?.textContent)).toBe("6 359 €");
   });
 
-  it("DS-01@PoC FR 23: the tooltip of «Інші · N» lists up to 8 sources, then «…ще N»", async () => {
+  it("DS-01@poc FR 23: the tooltip of «Інші · N» lists up to 8 sources, then «…ще N»", async () => {
     // 15 sources: 5 rows, «Інші · 10»; the tooltip shows 8 of them and «…ще 2».
     const many = Array.from({ length: 15 }, (_, i) => ({
       categoryId: id(11 + (i % 8)),
@@ -258,14 +258,14 @@ describe("DS-01@PoC «Бюджет»: the cards of the top row", () => {
     expect(tip).toMatch(/; …ще 2$/);
   });
 
-  it("DS-01@PoC FR 7: while the budget loads, «Дохід» and «Регулярні платежі» show a skeleton in the shape of their rows", async () => {
+  it("DS-01@poc FR 7: while the budget loads, «Дохід» and «Регулярні платежі» show a skeleton in the shape of their rows", async () => {
     openBudget({ "GET /v1/budget/periods/2026-11": () => new Promise<Reply>(() => {}) });
     await waitFor(() => expect(card("income").querySelector(".ws-skeleton")).not.toBeNull());
     expect(card("recurring").querySelector(".ws-skeleton")).not.toBeNull();
   });
 });
 
-describe("DS-01@PoC the budget wizard", () => {
+describe("DS-01@poc the budget wizard", () => {
   const wizard = {
     today: "2026-11-01",
     midPeriod: false,
@@ -304,7 +304,7 @@ describe("DS-01@PoC the budget wizard", () => {
     spendable: { period: "2026-11", amount: eur("2902.34"), missing: [] },
   };
 
-  it("DS-01@PoC AC21: the wizard opens from «Бюджет» as its own page, not a modal dialog; the «i» by «Можна витратити» shows only an explanation, with no buttons or fields", async () => {
+  it("DS-01@poc AC21: the wizard opens from «Бюджет» as its own page, not a modal dialog; the «i» by «Можна витратити» shows only an explanation, with no buttons or fields", async () => {
     const api = fakeApi({
       "GET /v1/budget": { status: 200, body: { budget: null } },
       "GET /v1/budget/wizard": { status: 200, body: wizard },

@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures.ts";
 
 /**
- * DAT-01@PoC v2 FR 2, FR 4, FR 7, FR 12, AC1, EC2 and CMP-32@PoC v2 AC2 in a real browser at 1280 px, on the gallery's
+ * DAT-01@accounts FR 2, FR 4, FR 7, FR 12, AC1, EC2 and CMP-32@accounts AC2 in a real browser at 1280 px, on the gallery's
  * universal list (synthetic records with a long name): cards by default, the table, the panel «Фільтри», saving a
  * view (the badge «Незбережені зміни» goes away), cards in a container narrower than 520 px, the states. The screenshots
  * go to `WS_SHOT_DIR` (default `test-results`).
@@ -9,7 +9,7 @@ import { expect, test } from "./fixtures.ts";
 test.use({ viewport: { width: 1280, height: 900 } });
 const dir = process.env["WS_SHOT_DIR"] ?? "test-results";
 
-test("DAT-01@PoC v2 FR 2, FR 4, FR 7, FR 12, AC1: cards, table, filters, a saved view and cards below 520 px", async ({
+test("DAT-01@accounts FR 2, FR 4, FR 7, FR 12, AC1: cards, table, filters, a saved view and cards below 520 px", async ({
   page,
 }) => {
   await page.goto("/#/gallery/tokens");
@@ -61,7 +61,7 @@ test("DAT-01@PoC v2 FR 2, FR 4, FR 7, FR 12, AC1: cards, table, filters, a saved
   await main.screenshot({ path: `${dir}/dat01b-narrow-480.png` });
 });
 
-test("DAT-01@PoC v2 EC2: a deleted attribute shows the warning; loading, error and empty are drawn", async ({
+test("DAT-01@accounts EC2: a deleted attribute shows the warning; loading, error and empty are drawn", async ({
   page,
 }) => {
   await page.goto("/#/gallery/tokens");

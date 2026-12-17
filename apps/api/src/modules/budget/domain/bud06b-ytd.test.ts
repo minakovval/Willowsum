@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { baseWindow, compareSelection, type CompareSelection } from "./index.ts";
 
 /**
- * BUD-06@PoC b) (#609 item 2): «З початку року» for a past year — 1 January to the same date of that year, so the
+ * BUD-06@poc b) (#609 item 2): «З початку року» for a past year — 1 January to the same date of that year, so the
  * picker's «‹» reaches the previous year's ytd (owner decision 2026-11-19, replaces lead decision 5 of #605). Synthetic.
  */
 const sel = (input: Parameters<typeof compareSelection>[0], today: string): CompareSelection => {
@@ -11,8 +11,8 @@ const sel = (input: Parameters<typeof compareSelection>[0], today: string): Comp
   return s;
 };
 
-describe("BUD-06@PoC: «З початку року» of a past year", () => {
-  it("BUD-06@PoC AC10 (server part): a past year's «З початку року» is 1 January to the same date of that year; its base the year before on the same date", () => {
+describe("BUD-06@poc: «З початку року» of a past year", () => {
+  it("BUD-06@poc AC10 (server part): a past year's «З початку року» is 1 January to the same date of that year; its base the year before on the same date", () => {
     const s = sel({ type: "ytd", period: "2025" }, "2026-11-19");
     expect(s.window).toEqual({ from: "2025-01-01", to: "2025-11-19" });
     expect(s.months).toHaveLength(11);
@@ -30,7 +30,7 @@ describe("BUD-06@PoC: «З початку року» of a past year", () => {
     expect(sel({ type: "ytd" }, "2026-11-19").window).toEqual({ from: "2026-01-01", to: "2026-11-19" });
   });
 
-  it("BUD-06@PoC AC10 (server part): «З початку року» of a year not begun is `future`; a year before 1900 is invalid", () => {
+  it("BUD-06@poc AC10 (server part): «З початку року» of a year not begun is `future`; a year before 1900 is invalid", () => {
     expect(compareSelection({ type: "ytd", period: "2027" }, "2026-11-19")).toEqual({
       field: "period",
       issue: "future",
@@ -41,7 +41,7 @@ describe("BUD-06@PoC: «З початку року» of a past year", () => {
     });
   });
 
-  it("BUD-06@PoC EC1: on 29 February 2028 a past year's «З початку року» ends on the last day of its shorter February", () => {
+  it("BUD-06@poc EC1: on 29 February 2028 a past year's «З початку року» ends on the last day of its shorter February", () => {
     const today = "2028-02-29";
     const past = sel({ type: "ytd", period: "2027" }, today);
     expect(past.window).toEqual({ from: "2027-01-01", to: "2027-02-28" });
@@ -58,8 +58,8 @@ describe("BUD-06@PoC: «З початку року» of a past year", () => {
   });
 });
 
-describe("BUD-06@PoC (security review of #625): the first and the last day of the year", () => {
-  it("BUD-06@PoC AC10 (server part): on 1 January «З початку року» is that one day, of this year and of a past one; the year after is `future`", () => {
+describe("BUD-06@poc (security review of #625): the first and the last day of the year", () => {
+  it("BUD-06@poc AC10 (server part): on 1 January «З початку року» is that one day, of this year and of a past one; the year after is `future`", () => {
     const today = "2027-01-01";
     const now = sel({ type: "ytd" }, today);
     expect(now.window).toEqual({ from: "2027-01-01", to: "2027-01-01" });
@@ -79,7 +79,7 @@ describe("BUD-06@PoC (security review of #625): the first and the last day of th
     });
   });
 
-  it("BUD-06@PoC AC10 (server part): on 31 December a past year's «З початку року» is the whole year against the whole year before; every window stays inside its own year", () => {
+  it("BUD-06@poc AC10 (server part): on 31 December a past year's «З початку року» is the whole year against the whole year before; every window stays inside its own year", () => {
     const today = "2026-12-31";
     const past = sel({ type: "ytd", period: "2025" }, today);
     expect(past.window).toEqual({ from: "2025-01-01", to: "2025-12-31" });

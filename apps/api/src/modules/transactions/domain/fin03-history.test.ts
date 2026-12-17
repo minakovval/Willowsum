@@ -13,8 +13,8 @@ const entry = (over: Partial<LoggedEntry> & Pick<LoggedEntry, "id" | "occurredAt
   ...over,
 });
 
-describe("FIN-03@PoC FR 27: «Історія змін» from the audit log", () => {
-  it("FIN-03@PoC FR 27: entries of the transaction and of its category, oldest first; entries of one millisecond keep the log's order", () => {
+describe("FIN-03@poc FR 27: «Історія змін» from the audit log", () => {
+  it("FIN-03@poc FR 27: entries of the transaction and of its category, oldest first; entries of one millisecond keep the log's order", () => {
     const history = transactionHistory(
       [
         entry({
@@ -48,7 +48,7 @@ describe("FIN-03@PoC FR 27: «Історія змін» from the audit log", () 
     });
   });
 
-  it("FIN-03@PoC FR 20: who is told relative to the reader — never an account id", () => {
+  it("FIN-03@poc FR 20: who is told relative to the reader — never an account id", () => {
     const history = transactionHistory(
       [
         entry({ id: "1", occurredAt: "a", action: "create", actorId: READER }),
@@ -63,7 +63,7 @@ describe("FIN-03@PoC FR 27: «Історія змін» from the audit log", () 
     expect(JSON.stringify(history)).not.toContain(OTHER);
   });
 
-  it("FIN-03@PoC FR 20: a masked field never carries its text, even if the stored value is not the mask", () => {
+  it("FIN-03@poc FR 20: a masked field never carries its text, even if the stored value is not the mask", () => {
     const [e] = transactionHistory(
       [
         entry({
@@ -83,7 +83,7 @@ describe("FIN-03@PoC FR 27: «Історія змін» from the audit log", () 
     ]);
   });
 
-  it("FIN-03@PoC FR 20: a group entry's changes of other records are not this transaction's; an update left empty is dropped", () => {
+  it("FIN-03@poc FR 20: a group entry's changes of other records are not this transaction's; an update left empty is dropped", () => {
     const history = transactionHistory(
       [
         entry({
@@ -99,7 +99,7 @@ describe("FIN-03@PoC FR 27: «Історія змін» from the audit log", () 
     expect(history.map((e) => e.id)).toEqual(["2"]);
   });
 
-  it("FIN-03@PoC FR 20: free text is masked by its field name too, whatever the log marked or stored", () => {
+  it("FIN-03@poc FR 20: free text is masked by its field name too, whatever the log marked or stored", () => {
     const [e] = transactionHistory(
       [
         entry({
@@ -130,7 +130,7 @@ describe("FIN-03@PoC FR 27: «Історія змін» from the audit log", () 
     expect(JSON.stringify(e)).not.toContain("Синтетич");
   });
 
-  it("FIN-03@PoC FR 27: one answer keeps the newest entries, oldest first, and says that older ones were left out", () => {
+  it("FIN-03@poc FR 27: one answer keeps the newest entries, oldest first, and says that older ones were left out", () => {
     const history = transactionHistory(
       Array.from({ length: 7 }, (_, i) =>
         entry({

@@ -23,7 +23,7 @@ import { POLLING } from "./useImportStep.ts";
 import { REQUEST_LIMIT } from "./useReviewStep.ts";
 
 /**
- * IMP-08@PoC b) (wave 2, row 137) — the step «Перевірка розпізнавання» of the import wizard, S-171 (canvas PocMoneyImport2,
+ * IMP-08@poc b) (wave 2, row 137) — the step «Перевірка розпізнавання» of the import wizard, S-171 (canvas PocMoneyImport2,
  * PocMoneyImportMismatch and the «Тексти» board PocMoneyImport2Texts), on the review API of the import-sessions module:
  * `GET …/files/{fileId}/review`, `…/review/rows`, `…/rows`, `…/duplicates`, `POST …/decisions`, `GET …/readiness`, `…/parse`.
  * Synthetic rows and files only. The pane «оригінал» next to the rows is tested in `imp08d-original.test.tsx`.
@@ -424,8 +424,8 @@ beforeEach(() => {
   POLLING.ms = 5;
 });
 
-describe("IMP-08@PoC — the address of the step", () => {
-  it("IMP-08@PoC FR 1: the step has its own address and «Результат» stays the next one", () => {
+describe("IMP-08@poc — the address of the step", () => {
+  it("IMP-08@poc FR 1: the step has its own address and «Результат» stays the next one", () => {
     expect(resolveRoute(`/import/${BATCH}/review`)).toEqual({
       kind: "importWizard",
       batchId: BATCH,
@@ -438,7 +438,7 @@ describe("IMP-08@PoC — the address of the step", () => {
     });
   });
 
-  it("IMP-08@PoC AC8, IMP-08@main-flows AC16: the same address after a reload opens the same step with the panel on the question tab", async () => {
+  it("IMP-08@poc AC8, IMP-08@main-flows AC16: the same address after a reload opens the same step with the panel on the question tab", async () => {
     const { client, calls } = api(longServer());
     renderAt(at(), client);
     expect(await screen.findByRole("heading", { name: "Перевірка розпізнавання" })).toBeTruthy();
@@ -452,8 +452,8 @@ describe("IMP-08@PoC — the address of the step", () => {
   });
 });
 
-describe("IMP-08@PoC AC3, FR 5 — the counters of the batch", () => {
-  it("IMP-08@PoC AC3: a batch of 200 rows with 12 flagged and 3 rejected shows 200 / 12 / 3 (FLW-10@PoC FR 3) (BUD-11@PoC FR 5)", async () => {
+describe("IMP-08@poc AC3, FR 5 — the counters of the batch", () => {
+  it("IMP-08@poc AC3: a batch of 200 rows with 12 flagged and 3 rejected shows 200 / 12 / 3 (FLW-10@poc FR 3) (BUD-11@poc FR 5)", async () => {
     const { client } = api(longServer());
     renderAt(at(), client);
     const counters = await screen.findByRole("list", { name: "Підсумок розпізнавання" });
@@ -463,7 +463,7 @@ describe("IMP-08@PoC AC3, FR 5 — the counters of the batch", () => {
     expect(text).toContain("3 відхилено");
   });
 
-  it("IMP-08@PoC FR 5: the filter lists a state or a mark with its count; the rows come from the API under that filter", async () => {
+  it("IMP-08@poc FR 5: the filter lists a state or a mark with its count; the rows come from the API under that filter", async () => {
     const server = longServer();
     server.rows[4] = row(5, { changed: true });
     const { client, calls } = api(server);
@@ -506,8 +506,8 @@ describe("IMP-19@main-flows AC1 — a large file lists only the rows with questi
   });
 });
 
-describe("IMP-08@PoC FR 6, AC6 — problem rows are marked by word and marker", () => {
-  it("IMP-08@PoC FR 6: the question tab lists clarifications, then rows to review, then errors, each with its word", async () => {
+describe("IMP-08@poc FR 6, AC6 — problem rows are marked by word and marker", () => {
+  it("IMP-08@poc FR 6: the question tab lists clarifications, then rows to review, then errors, each with its word", async () => {
     const { client } = api(longServer());
     renderAt(at(), client);
     const list = await screen.findByRole("list", { name: "Рядки виписки" });
@@ -521,7 +521,7 @@ describe("IMP-08@PoC FR 6, AC6 — problem rows are marked by word and marker", 
     expect(plain(items[0]!.textContent)).toContain("−38,10 €");
   });
 
-  it("IMP-08@PoC AC6: a row the user changed is marked «Змінено» in the list", async () => {
+  it("IMP-08@poc AC6: a row the user changed is marked «Змінено» in the list", async () => {
     const server = longServer();
     const { client } = api(server);
     renderAt(at(), client);
@@ -536,7 +536,7 @@ describe("IMP-08@PoC FR 6, AC6 — problem rows are marked by word and marker", 
     );
   });
 
-  it("IMP-08@PoC FR 8: «Виключити» and «Включити» answer for one row and never touch a recipe", async () => {
+  it("IMP-08@poc FR 8: «Виключити» and «Включити» answer for one row and never touch a recipe", async () => {
     const server = new Server([row(1), ambiguous(2), row(3)]);
     const { client, calls } = api(server);
     renderAt(at(), client);
@@ -554,7 +554,7 @@ describe("IMP-08@PoC FR 6, AC6 — problem rows are marked by word and marker", 
     expect(calls.filter((c) => c.path.includes("/recipes"))).toHaveLength(0);
   });
 
-  it("IMP-08@PoC FR 6: a row with an error says why, and the batch cannot be applied while it is there", async () => {
+  it("IMP-08@poc FR 6: a row with an error says why, and the batch cannot be applied while it is there", async () => {
     const server = new Server([row(1), row(2, { state: "error", issue: "unreadable" })]);
     const { client } = api(server);
     renderAt(at(), client);
@@ -566,7 +566,7 @@ describe("IMP-08@PoC FR 6, AC6 — problem rows are marked by word and marker", 
   });
 });
 
-describe("FLW-10@PoC AC2 — a file with error rows at the review step", () => {
+describe("FLW-10@poc AC2 — a file with error rows at the review step", () => {
   /** 40 rows, 10 of them unreadable (rows 4, 8, …, 40). */
   const tenErrors = () =>
     new Server(
@@ -575,7 +575,7 @@ describe("FLW-10@PoC AC2 — a file with error rows at the review step", () => {
       ),
     );
 
-  it("FLW-10@PoC AC2: the counts and the 10 error rows themselves are on screen, nothing is written and there is no «Завантажити файл помилок» before «Застосувати»", async () => {
+  it("FLW-10@poc AC2: the counts and the 10 error rows themselves are on screen, nothing is written and there is no «Завантажити файл помилок» before «Застосувати»", async () => {
     const { client, calls } = api(tenErrors());
     renderAt(at(), client);
     const counters = await screen.findByRole("list", { name: "Підсумок розпізнавання" });
@@ -597,8 +597,8 @@ describe("FLW-10@PoC AC2 — a file with error rows at the review step", () => {
   });
 });
 
-describe("IMP-08@PoC FR 7, AC4 — one-click readings with «чому так»", () => {
-  it("IMP-08@PoC AC4: «1 234» in one click makes the row «гаразд» and «Чому так» names the evidence (FLW-17@PoC FR 5)", async () => {
+describe("IMP-08@poc FR 7, AC4 — one-click readings with «чому так»", () => {
+  it("IMP-08@poc AC4: «1 234» in one click makes the row «гаразд» and «Чому так» names the evidence (FLW-17@poc FR 5)", async () => {
     const server = new Server([ambiguous(1), row(2)]);
     const { client, calls } = api(server);
     renderAt(at(), client);
@@ -618,7 +618,7 @@ describe("IMP-08@PoC FR 7, AC4 — one-click readings with «чому так»",
     expect(within(line).getByText("Змінено")).toBeTruthy();
   });
 
-  it("IMP-08@PoC FR 8: the order of day and month is a question of the file with two answers", async () => {
+  it("IMP-08@poc FR 8: the order of day and month is a question of the file with two answers", async () => {
     const server = new Server([row(1)]);
     server.dateOrder = true;
     const { client, calls } = api(server);
@@ -630,8 +630,8 @@ describe("IMP-08@PoC FR 7, AC4 — one-click readings with «чому так»",
   });
 });
 
-describe("IMP-08@PoC AC5, FR 6 — the group «знак не підтверджено»", () => {
-  it("IMP-08@PoC AC5: «Перевернути знак» for the group flips every row of it in one answer; the recipe is untouched", async () => {
+describe("IMP-08@poc AC5, FR 6 — the group «знак не підтверджено»", () => {
+  it("IMP-08@poc AC5: «Перевернути знак» for the group flips every row of it in one answer; the recipe is untouched", async () => {
     const server = longServer();
     const { client, calls } = api(server);
     renderAt(at(), client);
@@ -650,7 +650,7 @@ describe("IMP-08@PoC AC5, FR 6 — the group «знак не підтвердж�
     expect(calls.filter((c) => c.path.includes("/recipes"))).toHaveLength(0);
   });
 
-  it("IMP-08@PoC FR 6: «Прийняти групу» accepts the whole group at once", async () => {
+  it("IMP-08@poc FR 6: «Прийняти групу» accepts the whole group at once", async () => {
     const { client, calls } = api(longServer());
     renderAt(at(), client);
     fireEvent.click(await screen.findByRole("button", { name: "Прийняти групу" }));
@@ -661,7 +661,7 @@ describe("IMP-08@PoC AC5, FR 6 — the group «знак не підтвердж�
   });
 });
 
-describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
+describe("IMP-08@poc FR 9 — the banners of the batch", () => {
   it("IMP-05@main-flows FR 6: a flag with no answer does not disable «Застосувати»; it keeps its «Підтвердити» and an unknown flag code is shown with a generic text", async () => {
     const server = new Server([row(1)]);
     server.flags = [
@@ -678,7 +678,7 @@ describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
     await waitFor(() => expect(isDisabled(applyButton())).toBe(false));
   });
 
-  it("IMP-05@main-flows AC2: the mismatch has no chosen variant and «Застосувати» waits with «Розбіжність підсумків»; IMP-08@PoC FR 9: a control-sum mismatch names the difference and asks for the balance choice; the answer confirms it (IMP-17@PoC FR 2)", async () => {
+  it("IMP-05@main-flows AC2: the mismatch has no chosen variant and «Застосувати» waits with «Розбіжність підсумків»; IMP-08@poc FR 9: a control-sum mismatch names the difference and asks for the balance choice; the answer confirms it (IMP-17@poc FR 2)", async () => {
     const server = new Server([row(1)]);
     server.flags = [{ code: "checksum-mismatch", severity: "review", difference: "46.20" }];
     server.open.add("checksum-mismatch");
@@ -695,7 +695,7 @@ describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
     await waitFor(() => expect(isDisabled(applyButton())).toBe(false));
   });
 
-  it("IMP-14@PoC v2 FR 5: a batch whose balance did not run says «Залишок не перевірявся» and, for a corrected error file, why — the balance is not reconciled by design", async () => {
+  it("IMP-14@import FR 5: a batch whose balance did not run says «Залишок не перевірявся» and, for a corrected error file, why — the balance is not reconciled by design", async () => {
     const server = new Server([row(1)]);
     server.flags = [{ code: "balance-not-checked", severity: "review" }];
     const plainRun = api(server);
@@ -710,7 +710,7 @@ describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
     expect(plain(again.textContent)).toContain("виправлений файл помилок");
   });
 
-  it("IMP-08@PoC FR 9: «Знак картки» counts the rows and is confirmed, or the sign is flipped for the file", async () => {
+  it("IMP-08@poc FR 9: «Знак картки» counts the rows and is confirmed, or the sign is flipped for the file", async () => {
     const server = new Server([row(1)]);
     server.flags = [{ code: "card-sign", severity: "review", positive: 38, negative: 2 }];
     server.open.add("card-sign");
@@ -723,7 +723,7 @@ describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
     expect(decisionsOf(calls)).toEqual([{ decisions: [{ kind: "flag", fileId: F1, code: "card-sign" }] }]);
   });
 
-  it("IMP-08@PoC FR 9: a blocking flag is marked by the word «Блокування» and its marker, not only by colour", async () => {
+  it("IMP-08@poc FR 9: a blocking flag is marked by the word «Блокування» and its marker, not only by colour", async () => {
     const server = new Server([row(1)]);
     server.flags = [{ code: "no-transactions", severity: "block" }];
     server.open.add("no-transactions");
@@ -736,7 +736,7 @@ describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
     expect(within(banner).getByText("Блокування").previousElementSibling?.textContent).toBe("✕");
   });
 
-  it("IMP-05@PoC FR 3: a gap in the history shows the range, both balances and the difference as the API gave them", async () => {
+  it("IMP-05@poc FR 3: a gap in the history shows the range, both balances and the difference as the API gave them", async () => {
     const server = new Server([row(1)]);
     server.history = {
       status: "gap",
@@ -756,29 +756,29 @@ describe("IMP-08@PoC FR 9 — the banners of the batch", () => {
     expect(text).toContain("Різниця — 300,00 €.");
   });
 
-  it("IMP-05@PoC FR 2: when every check passes the step says «Підсумки виписки збігаються»", async () => {
+  it("IMP-05@poc FR 2: when every check passes the step says «Підсумки виписки збігаються»", async () => {
     const { client } = api(new Server([row(1)]));
     renderAt(at(), client);
     expect(await screen.findByText("Підсумки виписки збігаються")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Підсумки не збігаються." })).toBeNull();
   });
 
-  it("CMP-19@PoC AC3: the matching sums are a Banner message (polite «✓» status)", async () => {
+  it("CMP-19@poc AC3: the matching sums are a Banner message (polite «✓» status)", async () => {
     renderAt(at(), api(new Server([row(1)])).client);
     const sums = (await screen.findByText("Підсумки виписки збігаються")).closest(".ws-banner")!;
     expect(sums.getAttribute("role")).toBe("status");
     expect(sums.getAttribute("data-tone")).toBe("success");
   });
 
-  it("IMP-08@PoC EC1: a file whose format changed against its template is said so on the step", async () => {
+  it("IMP-08@poc EC1: a file whose format changed against its template is said so on the step", async () => {
     const { client } = api(new Server([row(1)]), { recipe: "changed" });
     renderAt(at(), client);
     expect(await screen.findByText(/Формат файлу змінився порівняно з шаблоном/)).toBeTruthy();
   });
 });
 
-describe("IMP-08@PoC FR 6, IMP-04@PoC FR 3 — duplicates before the apply", () => {
-  it("IMP-04@PoC FR 3: the duplicates the apply would skip are counted by kind and marked on their rows (FLW-10@PoC FR 3)", async () => {
+describe("IMP-08@poc FR 6, IMP-04@poc FR 3 — duplicates before the apply", () => {
+  it("IMP-04@poc FR 3: the duplicates the apply would skip are counted by kind and marked on their rows (FLW-10@poc FR 3)", async () => {
     const server = new Server([row(1), row(2), row(3)]);
     server.duplicates = [
       { row: 2, kind: "duplicate" },
@@ -797,7 +797,7 @@ describe("IMP-08@PoC FR 6, IMP-04@PoC FR 3 — duplicates before the apply", () 
     expect(within(lineOf("SILPO 1")).queryByText("Дубль")).toBeNull();
   });
 
-  it("FLW-10@PoC EC1: identical rows in a file are a warning, not an error and not «не запишемо»: both are written, the counters show no error, «Застосувати» stays available", async () => {
+  it("FLW-10@poc EC1: identical rows in a file are a warning, not an error and not «не запишемо»: both are written, the counters show no error, «Застосувати» stays available", async () => {
     const server = new Server([row(1), row(2)]);
     server.duplicates = [{ row: 2, kind: "repeat", occurrence: 2 }];
     const { client } = api(server);
@@ -817,7 +817,7 @@ describe("IMP-08@PoC FR 6, IMP-04@PoC FR 3 — duplicates before the apply", () 
     expect(text).not.toContain("SILPO");
   });
 
-  it("IMP-04@PoC FR 3: no duplicates is said in one line; a failed preview is «✕ Помилка» with its code and a retry", async () => {
+  it("IMP-04@poc FR 3: no duplicates is said in one line; a failed preview is «✕ Помилка» with its code and a retry", async () => {
     const quiet = api(new Server([row(1)]));
     const first = renderAt(at(), quiet.client);
     expect(await screen.findByText("Дублів не знайдено.")).toBeTruthy();
@@ -840,8 +840,8 @@ describe("IMP-08@PoC FR 6, IMP-04@PoC FR 3 — duplicates before the apply", () 
   });
 });
 
-describe("IMP-08@PoC FR 16 — states of the step", () => {
-  it("IMP-08@PoC FR 16: while the batch loads the step shows a skeleton, not the panel", async () => {
+describe("IMP-08@poc FR 16 — states of the step", () => {
+  it("IMP-08@poc FR 16: while the batch loads the step shows a skeleton, not the panel", async () => {
     const { client } = api(new Server([row(1)]), {
       over: { [`GET /v1/import/batches/${BATCH}`]: () => new Promise<Reply>(() => undefined) },
     });
@@ -851,7 +851,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     expect(screen.queryByRole("heading", { name: "Як ми прочитали" })).toBeNull();
   });
 
-  it("IMP-08@PoC FR 16: a failed read of the batch is «✕ Помилка» with the API's code; «Спробувати ще раз» reads again", async () => {
+  it("IMP-08@poc FR 16: a failed read of the batch is «✕ Помилка» with the API's code; «Спробувати ще раз» reads again", async () => {
     let failing = true;
     const server = new Server([row(1)]);
     const { client } = api(server, {
@@ -868,7 +868,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     expect(await screen.findByRole("heading", { name: "Як ми прочитали" })).toBeTruthy();
   });
 
-  it("IMP-08@PoC FR 16: a lost connection on the rows is an error of the list that retries, the counters stay", async () => {
+  it("IMP-08@poc FR 16: a lost connection on the rows is an error of the list that retries, the counters stay", async () => {
     const server = new Server([ambiguous(1)]);
     let failing = true;
     const { client } = api(server, {
@@ -885,7 +885,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     expect(await screen.findByText("Суму «1.234» можна прочитати двома способами.")).toBeTruthy();
   });
 
-  it("IMP-08@PoC FR 16: a failed summary of the file is its own error with the code; the rest of the step stays", async () => {
+  it("IMP-08@poc FR 16: a failed summary of the file is its own error with the code; the rest of the step stays", async () => {
     const { client } = api(new Server([row(1)]), {
       over: {
         [`GET /v1/import/batches/${BATCH}/files/${F1}/review`]: () => problem(409, "BATCH_STATE_CONFLICT"),
@@ -898,14 +898,14 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     expect(isDisabled(applyButton())).toBe(true);
   });
 
-  it("IMP-08@PoC FR 16, IMP-08@main-flows EC2: a batch with no problem rows says «Питань немає» and «Застосувати» is available at once (EC2)", async () => {
+  it("IMP-08@poc FR 16, IMP-08@main-flows EC2: a batch with no problem rows says «Питань немає» and «Застосувати» is available at once (EC2)", async () => {
     const { client } = api(new Server([row(1), row(2)]));
     renderAt(at(), client);
     expect(await screen.findByText("Питань немає")).toBeTruthy();
     expect(screen.getByText("Усі рядки розпізнано. Можна застосовувати.")).toBeTruthy();
     await waitFor(() => expect(isDisabled(applyButton())).toBe(false));
     expect(applyButton().getAttribute("href")).toBe(`#${importPath(BATCH, "result")}`);
-    // IMP-08@PoC c): the click is the one-shot intent the result step reads; nothing arms it before the click.
+    // IMP-08@poc c): the click is the one-shot intent the result step reads; nothing arms it before the click.
     expect(takeApplyIntent(BATCH)).toBe(false);
     fireEvent.click(applyButton());
     expect(takeApplyIntent(BATCH)).toBe(true);
@@ -913,7 +913,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
   });
 
   it.each([{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 }])(
-    "IMP-08@PoC c): a modified or middle click of «Застосувати» (%o, a new tab or window) arms no intent in this tab",
+    "IMP-08@poc c): a modified or middle click of «Застосувати» (%o, a new tab or window) arms no intent in this tab",
     async (init) => {
       // A hash change left by the test before (its plain click followed the link) settles first.
       await new Promise((r) => setTimeout(r, 0));
@@ -929,7 +929,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     },
   );
 
-  it("IMP-08@PoC AC10, IMP-08@PoC FR 10, UI part (the API is mocked; the count in the result: see the result-step test): a row the bank marks «failed» has the word «Невдала», «in processing» has «В обробці»; neither blocks «Застосувати»", async () => {
+  it("IMP-08@poc AC10, IMP-08@poc FR 10, UI part (the API is mocked; the count in the result: see the result-step test): a row the bank marks «failed» has the word «Невдала», «in processing» has «В обробці»; neither blocks «Застосувати»", async () => {
     const { client } = api(
       new Server([row(1, { bankStatus: "failed" }), row(2, { bankStatus: "processing" }), row(3)]),
     );
@@ -947,7 +947,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     expect(isDisabled(applyButton())).toBe(false);
   });
 
-  it("IMP-08@PoC AC12, IMP-08@PoC FR 12: the wizard has three steps and a batch goes from the review straight to «Результат»: no step of transfers or categories before the apply", async () => {
+  it("IMP-08@poc AC12, IMP-08@poc FR 12: the wizard has three steps and a batch goes from the review straight to «Результат»: no step of transfers or categories before the apply", async () => {
     const { client } = api(new Server([row(1), row(2)]));
     renderAt(at(), client);
     expect(await screen.findByText("Питань немає")).toBeTruthy();
@@ -967,7 +967,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     expect(applyButton().getAttribute("href")).toBe(`#${importPath(BATCH, "result")}`);
   });
 
-  // IMP-08@PoC FR 13 deferred the isolation to PoC v2; IMP-08@main-flows FR 16 (and AC 18) now require it, so this
+  // IMP-08@poc FR 13 deferred the isolation to PoC v2; IMP-08@main-flows FR 16 (and AC 18) now require it, so this
   // test asserts the isolation instead of its absence (requirement change, not a test weakening).
   it("IMP-08@main-flows FR 16: a row's amount and original text are each isolated for bidirectional text (the rule moved from PoC FR 13)", async () => {
     const { client } = api(new Server([row(1, { text: "Кав'ярня «Синтетика»" })]));
@@ -1004,7 +1004,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     expect(within(line).getByText(arabic).contains(amount)).toBe(false);
   });
 
-  it("IMP-08@PoC FR 16: an unknown or foreign batch is «Імпорт не знайдено» with a way to start again", async () => {
+  it("IMP-08@poc FR 16: an unknown or foreign batch is «Імпорт не знайдено» with a way to start again", async () => {
     const { client } = api(new Server([row(1)]), {
       over: { [`GET /v1/import/batches/${BATCH}`]: () => problem(404, "NOT_FOUND") },
     });
@@ -1013,7 +1013,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     expect(screen.getByRole("link", { name: "Почати новий імпорт" }).getAttribute("href")).toBe("#/import");
   });
 
-  it("IMP-08@PoC FR 16: an applied batch has no review any more and leads to its result", async () => {
+  it("IMP-08@poc FR 16: an applied batch has no review any more and leads to its result", async () => {
     const { client } = api(new Server([row(1)]), { state: "applied" });
     renderAt(at(), client);
     expect(await screen.findByText("Імпорт уже завершено")).toBeTruthy();
@@ -1022,7 +1022,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     );
   });
 
-  it("IMP-08@PoC FR 16: a failed answer says so with the API's code and keeps the question", async () => {
+  it("IMP-08@poc FR 16: a failed answer says so with the API's code and keeps the question", async () => {
     const server = new Server([ambiguous(1)]);
     const { client } = api(server, {
       over: { [`POST /v1/import/batches/${BATCH}/decisions`]: () => problem(409, "BATCH_STATE_CONFLICT") },
@@ -1036,8 +1036,8 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
   });
 });
 
-describe("IMP-08@PoC — a long batch is read page by page", () => {
-  it("IMP-08@PoC FR 5: 200 rows come 50 at a time; «Показати ще» reads the next page with the cursor of the last one", async () => {
+describe("IMP-08@poc — a long batch is read page by page", () => {
+  it("IMP-08@poc FR 5: 200 rows come 50 at a time; «Показати ще» reads the next page with the cursor of the last one", async () => {
     const { client, calls } = api(longServer());
     renderAt(at(), client);
     fireEvent.click(await screen.findByRole("radio", { name: "Усі рядки" }));
@@ -1052,7 +1052,7 @@ describe("IMP-08@PoC — a long batch is read page by page", () => {
     expect(plain(lineOf("SILPO 100").textContent)).toContain("−38,10 €");
   });
 
-  it("IMP-08@PoC FR 5: the last page has no «Показати ще»", async () => {
+  it("IMP-08@poc FR 5: the last page has no «Показати ще»", async () => {
     const { client } = api(new Server(Array.from({ length: 60 }, (_, i) => row(i + 1))));
     renderAt(at(), client);
     fireEvent.click(await screen.findByRole("radio", { name: "Усі рядки" }));
@@ -1062,8 +1062,8 @@ describe("IMP-08@PoC — a long batch is read page by page", () => {
   });
 });
 
-describe("IMP-08@PoC — several files in one batch", () => {
-  it("IMP-08@PoC FR 5: the file is chosen above the panel; its own review, rows and duplicates are read", async () => {
+describe("IMP-08@poc — several files in one batch", () => {
+  it("IMP-08@poc FR 5: the file is chosen above the panel; its own review, rows and duplicates are read", async () => {
     const one = new Server([row(1)]);
     const two = new Server([row(1, { text: "ROZETKA" }), ambiguous(2, { text: "NOVA POSHTA" })]);
     const { client, calls } = api({ [F1]: one, [F2]: two });
@@ -1087,7 +1087,7 @@ describe("IMP-08@PoC — several files in one batch", () => {
     expect(calls.some((c) => c.path.endsWith(`/files/${F2}/duplicates`))).toBe(true);
   });
 
-  it("IMP-08@PoC FR 6: a row with an error in another file of the batch also blocks «Застосувати»", async () => {
+  it("IMP-08@poc FR 6: a row with an error in another file of the batch also blocks «Застосувати»", async () => {
     const clean = new Server([row(1)]);
     const broken = new Server([row(1), row(2, { state: "error", issue: "unreadable" })]);
     const { client } = api({ [F1]: clean, [F2]: broken });
@@ -1098,7 +1098,7 @@ describe("IMP-08@PoC — several files in one batch", () => {
     expect(isDisabled(applyButton())).toBe(true);
   });
 
-  it("IMP-08@PoC FR 16: a batch whose files all failed has nothing to review and leads back to the files", async () => {
+  it("IMP-08@poc FR 16: a batch whose files all failed has nothing to review and leads back to the files", async () => {
     const { client } = api(new Server([row(1)]), {
       over: {
         [`GET /v1/import/batches/${BATCH}/parse`]: () => ({
@@ -1131,8 +1131,8 @@ describe("IMP-08@PoC — several files in one batch", () => {
   });
 });
 
-describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, long texts", () => {
-  it("IMP-08@PoC FR 14: every row is a button that says whether it is open; every control has a name and no positive tabindex", async () => {
+describe("IMP-08@poc FR 14, FR 15 — keyboard, names, long texts", () => {
+  it("IMP-08@poc FR 14: every row is a button that says whether it is open; every control has a name and no positive tabindex", async () => {
     const { client } = api(longServer());
     renderAt(at(), client);
     const first = await screen.findByRole("button", { name: /SILPO 3\b/ });
@@ -1154,7 +1154,7 @@ describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, long texts", () => {
     }
   });
 
-  it("IMP-08@PoC FR 14: a button that waits for a saved answer keeps its place and says why beside it", async () => {
+  it("IMP-08@poc FR 14: a button that waits for a saved answer keeps its place and says why beside it", async () => {
     const server = new Server([ambiguous(1)]);
     const { client } = api(server, {
       over: { [`POST /v1/import/batches/${BATCH}/decisions`]: () => new Promise<Reply>(() => undefined) },
@@ -1165,14 +1165,14 @@ describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, long texts", () => {
     expect(isDisabled(named("Це 1 234"))).toBe(true);
   });
 
-  it("IMP-08@PoC FR 14: the stylesheet lets long names, amounts and one long word wrap; the panel never scrolls sideways", () => {
+  it("IMP-08@poc FR 14: the stylesheet lets long names, amounts and one long word wrap; the panel never scrolls sideways", () => {
     expect(css).toMatch(/\.imp-r-text[^{]*\{[^}]*overflow-wrap: anywhere/s);
     expect(css).toMatch(/\.imp-r-body[^{]*\{[^}]*overflow-wrap: anywhere/s);
     expect(css).toMatch(/\.imp-panel[^{]*\{[^}]*min-width: 0/s);
     expect(css).not.toMatch(/overflow-x:\s*(scroll|auto)/);
   });
 
-  it("IMP-08@PoC FR 15: the step reads in English too: the title, the tabs, the question and its answers", async () => {
+  it("IMP-08@poc FR 15: the step reads in English too: the title, the tabs, the question and its answers", async () => {
     const { client } = api(new Server([ambiguous(1)]));
     render(
       <I18nProvider initialLocale="en">
@@ -1236,7 +1236,7 @@ describe("IMP-08@main-flows AC 17, FR 18 — keyboard and the localisation syste
   });
 });
 
-describe("IMP-08@PoC FR 16 — a request that fails or never answers is an error, never a lasting wait (#698)", () => {
+describe("IMP-08@poc FR 16 — a request that fails or never answers is an error, never a lasting wait (#698)", () => {
   const limit = REQUEST_LIMIT.ms;
   beforeEach(() => {
     REQUEST_LIMIT.ms = 60;
@@ -1246,7 +1246,7 @@ describe("IMP-08@PoC FR 16 — a request that fails or never answers is an error
   });
   const never = () => new Promise<Reply>(() => undefined);
 
-  it("IMP-08@PoC FR 16: an answer the server never confirms ends «Зберігаємо відповідь…» with the error, and the buttons work again", async () => {
+  it("IMP-08@poc FR 16: an answer the server never confirms ends «Зберігаємо відповідь…» with the error, and the buttons work again", async () => {
     const { client } = api(new Server([ambiguous(1)]), {
       over: { [`POST /v1/import/batches/${BATCH}/decisions`]: never },
     });
@@ -1259,7 +1259,7 @@ describe("IMP-08@PoC FR 16 — a request that fails or never answers is an error
     expect(isDisabled(named("Це 1 234"))).toBe(false);
   });
 
-  it("IMP-08@PoC FR 16: a saved answer is no longer «Зберігаємо…» while the readiness is still being read", async () => {
+  it("IMP-08@poc FR 16: a saved answer is no longer «Зберігаємо…» while the readiness is still being read", async () => {
     REQUEST_LIMIT.ms = 60_000;
     const server = new Server([ambiguous(1), ambiguous(2)]);
     let reads = 0;
@@ -1276,7 +1276,7 @@ describe("IMP-08@PoC FR 16 — a request that fails or never answers is an error
     await waitFor(() => expect(screen.queryAllByText("Зберігаємо відповідь…")).toHaveLength(0));
   });
 
-  it("IMP-02@PoC FR 5: a fee row whose basis the balances do not tell says so, and is excluded like any row error (#703)", async () => {
+  it("IMP-02@poc FR 5: a fee row whose basis the balances do not tell says so, and is excluded like any row error (#703)", async () => {
     const { client } = api(
       new Server([row(1, { state: "error", issue: "fee", issueDetail: "fee-basis" }), row(2)]),
     );
@@ -1295,13 +1295,13 @@ describe("IMP-08@PoC FR 16 — a request that fails or never answers is an error
     ["the file's summary", `/files/${F1}/review`, "Не вдалося завантажити підсумок файлу."],
     ["the duplicates", `/files/${F1}/duplicates`, "Не вдалося перевірити дублі."],
   ] as const)
-    it(`IMP-08@PoC FR 16: ${what} never answering on the first load ends its skeleton with «${text}»`, async () => {
+    it(`IMP-08@poc FR 16: ${what} never answering on the first load ends its skeleton with «${text}»`, async () => {
       const { client } = api(longServer(), { over: { [`GET /v1/import/batches/${BATCH}${path}`]: never } });
       renderAt(at(), client);
       expect(await screen.findByText(text)).toBeTruthy();
     });
 
-  it("IMP-08@PoC FR 16: a request that throws on the first load is an error, never a lasting skeleton", async () => {
+  it("IMP-08@poc FR 16: a request that throws on the first load is an error, never a lasting skeleton", async () => {
     const { client } = api(longServer(), {
       over: { [`GET /v1/import/batches/${BATCH}/readiness`]: () => Promise.reject(new Error("synthetic")) },
     });
@@ -1309,7 +1309,7 @@ describe("IMP-08@PoC FR 16 — a request that fails or never answers is an error
     expect(await screen.findByText("Не вдалося завантажити перевірку.")).toBeTruthy();
   });
 
-  it("IMP-08@PoC FR 16: rows of «Питання» that never arrive end the skeleton with «Не вдалося завантажити рядки.» and «Спробувати ще раз»", async () => {
+  it("IMP-08@poc FR 16: rows of «Питання» that never arrive end the skeleton with «Не вдалося завантажити рядки.» and «Спробувати ще раз»", async () => {
     const { client } = api(longServer(), {
       over: { [`GET /v1/import/batches/${BATCH}/files/${F1}/review/rows`]: never },
     });
@@ -1318,7 +1318,7 @@ describe("IMP-08@PoC FR 16 — a request that fails or never answers is an error
     expect(document.querySelector(".imp-panel [aria-busy='true']")).toBeNull();
   });
 
-  it("IMP-08@PoC FR 16: the rows are listed before their dates and texts arrive; values that never arrive are the list's error, not a skeleton", async () => {
+  it("IMP-08@poc FR 16: the rows are listed before their dates and texts arrive; values that never arrive are the list's error, not a skeleton", async () => {
     const { client } = api(longServer(), {
       over: { [`GET /v1/import/batches/${BATCH}/files/${F1}/rows`]: never },
     });
@@ -1327,7 +1327,7 @@ describe("IMP-08@PoC FR 16 — a request that fails or never answers is an error
     expect(document.querySelectorAll(".imp-r").length).toBeGreaterThan(0);
   });
 
-  it("IMP-08@PoC FR 16: the file's values are read once — an answer reads the review rows again, not the whole file", async () => {
+  it("IMP-08@poc FR 16: the file's values are read once — an answer reads the review rows again, not the whole file", async () => {
     const { client, calls } = api(longServer());
     renderAt(at(), client);
     await screen.findByText("SILPO 3");
@@ -1346,8 +1346,8 @@ describe("IMP-08@PoC FR 16 — a request that fails or never answers is an error
   });
 });
 
-describe("IMP-08@PoC FR 4, AC2, AC15 (the step with the pane «оригінал»)", () => {
-  it("IMP-08@PoC AC15: with 3 questions the step shows the original on page «1 / 4» beside the panel «Як ми прочитали» on «Питання · 3»", async () => {
+describe("IMP-08@poc FR 4, AC2, AC15 (the step with the pane «оригінал»)", () => {
+  it("IMP-08@poc AC15: with 3 questions the step shows the original on page «1 / 4» beside the panel «Як ми прочитали» on «Питання · 3»", async () => {
     const rows = Array.from({ length: 200 }, (_, i) => row(i + 1));
     for (const n of [3, 9, 15]) rows[n - 1] = ambiguous(n);
     const { client } = api(new Server(rows));
@@ -1359,7 +1359,7 @@ describe("IMP-08@PoC FR 4, AC2, AC15 (the step with the pane «оригінал�
     expect(await screen.findByRole("radio", { name: "Питання · 3" })).toHaveProperty("checked", true);
   });
 
-  it("IMP-08@PoC AC2: the open question marks its row in the original; opening another question moves the mark; a row picked in the original opens on the right", async () => {
+  it("IMP-08@poc AC2: the open question marks its row in the original; opening another question moves the mark; a row picked in the original opens on the right", async () => {
     const { client } = api(longServer());
     renderAt(at(), client);
     const grid = await screen.findByRole("table");

@@ -8,7 +8,7 @@ import { Card } from "./TransactionDetailPage.tsx";
 import type { DetailData } from "./detail.ts";
 
 /**
- * BUD-01@PoC FR 5, AC2: S-047 «Категорія» with a search, the switch «Застосувати до всіх транзакцій цього мерчанта»
+ * BUD-01@poc FR 5, AC2: S-047 «Категорія» with a search, the switch «Застосувати до всіх транзакцій цього мерчанта»
  * and «Зберегти». Only the card of the detail is rendered, with the fake API. Synthetic data only.
  */
 const TX = "00000000-0000-4000-8000-0000000000aa";
@@ -162,8 +162,8 @@ const pickFood = async (dialog: HTMLElement) => {
   fireEvent.click(await screen.findByRole("option", { name: /Продукти/ }));
 };
 
-describe("BUD-01@PoC FR 5: «Категорія» of the transaction details (one pencil, owner 2026-12-10)", () => {
-  it("BUD-01@PoC FR 5: one pencil «Змінити категорію» opens a dialog with the category field of the transaction's type", async () => {
+describe("BUD-01@poc FR 5: «Категорія» of the transaction details (one pencil, owner 2026-12-10)", () => {
+  it("BUD-01@poc FR 5: one pencil «Змінити категорію» opens a dialog with the category field of the transaction's type", async () => {
     show(detail());
     expect(screen.getAllByRole("button", { name: "Змінити категорію" })).toHaveLength(1);
     const dialog = await openDialog();
@@ -173,7 +173,7 @@ describe("BUD-01@PoC FR 5: «Категорія» of the transaction details (on
     expect(names.join()).not.toContain("Зарплата");
   });
 
-  it("BUD-01@PoC FR 5: «Зберегти» without «Запам’ятати» changes this transaction only, no rule is created", async () => {
+  it("BUD-01@poc FR 5: «Зберегти» without «Запам’ятати» changes this transaction only, no rule is created", async () => {
     const { fake, reload } = show(detail());
     const dialog = await openDialog();
     await pickFood(dialog);
@@ -183,7 +183,7 @@ describe("BUD-01@PoC FR 5: «Категорія» of the transaction details (on
     expect(sent(fake, "POST", "/v1/category-rules")).toHaveLength(0);
   });
 
-  it("FIN-03@PoC FR 15, AC8: «Запам’ятати: Сільпо → Продукти» creates the rule «контрагент містить Сільпо → Продукти» for new transactions and does not apply it to the past", async () => {
+  it("FIN-03@poc FR 15, AC8: «Запам’ятати: Сільпо → Продукти» creates the rule «контрагент містить Сільпо → Продукти» for new transactions and does not apply it to the past", async () => {
     const { fake, reload } = show(detail());
     const dialog = await openDialog();
     await pickFood(dialog);
@@ -198,7 +198,7 @@ describe("BUD-01@PoC FR 5: «Категорія» of the transaction details (on
     expect(sent(fake, "POST", `/v1/category-rules/${RULE}/apply`)).toHaveLength(0);
   });
 
-  it("BUD-01@PoC FR 5: «Змінити й у N уже розібраних» is there but disabled (the count is the server's follow-up)", async () => {
+  it("BUD-01@poc FR 5: «Змінити й у N уже розібраних» is there but disabled (the count is the server's follow-up)", async () => {
     show(detail());
     const dialog = await openDialog();
     const box = within(dialog).getByRole("checkbox", {
@@ -208,13 +208,13 @@ describe("BUD-01@PoC FR 5: «Категорія» of the transaction details (on
     expect(box.checked).toBe(false);
   });
 
-  it("FIN-03@PoC FR 15: «Запам’ятати» is not offered while the rules function is off", async () => {
+  it("FIN-03@poc FR 15: «Запам’ятати» is not offered while the rules function is off", async () => {
     show(detail({ rulesOn: false }));
     const dialog = await openDialog();
     expect(within(dialog).queryByRole("checkbox")).toBeNull();
   });
 
-  it("BUD-01@PoC FR 5: a failed save says so and creates no rule", async () => {
+  it("BUD-01@poc FR 5: a failed save says so and creates no rule", async () => {
     const { fake } = show(detail(), {
       [`PUT /v1/transactions/${TX}/category`]: { status: 500 },
     });
@@ -226,7 +226,7 @@ describe("BUD-01@PoC FR 5: «Категорія» of the transaction details (on
     expect(sent(fake, "POST", "/v1/category-rules")).toHaveLength(0);
   });
 
-  it("BUD-01@PoC AC2 (rule failure path only): when the rule cannot be created the category of this transaction stays saved and the user is told", async () => {
+  it("BUD-01@poc AC2 (rule failure path only): when the rule cannot be created the category of this transaction stays saved and the user is told", async () => {
     const { fake, reload } = show(detail(), { "POST /v1/category-rules": { status: 500 } });
     const dialog = await openDialog();
     await pickFood(dialog);

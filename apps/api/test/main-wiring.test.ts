@@ -129,7 +129,7 @@ describe("ARC-04: the worker's module pools hold a connection for every job it r
     expect(main).toMatch(/poolSize: modulePoolSize\(config\.role, workerConcurrency\)/);
   });
 
-  it("FIN-12@PoC FR 8 (#494): a space's share — api and scheduler the pool's default, the worker its whole pool; WS_DB_SPACE_SHARE wins; main.ts passes it", () => {
+  it("FIN-12@poc FR 8 (#494): a space's share — api and scheduler the pool's default, the worker its whole pool; WS_DB_SPACE_SHARE wins; main.ts passes it", () => {
     expect(moduleSpaceShare("api")).toBeUndefined();
     expect(moduleSpaceShare("scheduler")).toBeUndefined();
     expect(moduleSpaceShare("worker")).toBe(modulePoolSize("worker"));
@@ -143,7 +143,7 @@ describe("ARC-04: the worker's module pools hold a connection for every job it r
 });
 
 /**
- * BUD-01@PoC FR 12 (#277 item 2): a custom category is deleted only while empty, which the categories route asks of
+ * BUD-01@poc FR 12 (#277 item 2): a custom category is deleted only while empty, which the categories route asks of
  * every module that keeps category ids (`usage`). `usage: []` type-checks, so the wiring in main.ts is checked here:
  * every module with a `category_id` column in its migrations (other than categories) must be in the list.
  */
@@ -168,14 +168,14 @@ function categoryUsageGaps(mainSource: string, modules: readonly string[]): stri
   return modules.filter((m) => !list.includes(`databases.for("${m}")`));
 }
 
-describe("BUD-01@PoC FR 12 (#277 item 2): main.ts wires the category usage of every module that keeps category ids", () => {
+describe("BUD-01@poc FR 12 (#277 item 2): main.ts wires the category usage of every module that keeps category ids", () => {
   const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
 
-  it("BUD-01@PoC FR 12: the guard sees transactions as a module with category ids", () => {
+  it("BUD-01@poc FR 12: the guard sees transactions as a module with category ids", () => {
     expect(modulesKeepingCategoryIds()).toContain("transactions");
   });
 
-  it("BUD-01@PoC FR 12: an empty `usage: []` or a list without such a module is a gap", () => {
+  it("BUD-01@poc FR 12: an empty `usage: []` or a list without such a module is a gap", () => {
     expect(
       categoryUsageGaps("categories: createCategoriesServices({ usage: [] })", ["transactions"]),
     ).toEqual(["transactions"]);
@@ -184,7 +184,7 @@ describe("BUD-01@PoC FR 12 (#277 item 2): main.ts wires the category usage of ev
     );
   });
 
-  it("BUD-01@PoC FR 12: the `usage` list in main.ts holds every module with a category_id column", () => {
+  it("BUD-01@poc FR 12: the `usage` list in main.ts holds every module with a category_id column", () => {
     expect(/usage:\s*\[\s*\S/.test(main)).toBe(true);
     expect(categoryUsageGaps(main, modulesKeepingCategoryIds())).toEqual([]);
   });

@@ -34,7 +34,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-21@PoC «Правила з історії розбору» c) (wave 2 row 235): the derivation of rules from a confirmed history file on
+ * BUD-21@poc «Правила з історії розбору» c) (wave 2 row 235): the derivation of rules from a confirmed history file on
  * a real PostgreSQL — started by the confirmation, up to 2 000 rows in the request and more in the background with
  * progress, a second start while one runs, the merchants by module merchants' cleaning (none born), the account
  * condition only for a matched account, «винятки у файлі», tags, the same suggestions twice, 20 000 rows within 60
@@ -311,7 +311,7 @@ afterAll(async () => {
 });
 
 /**
- * Security review of PR #762 (BUD-21@PoC c, runs and routes): the properties the PR's own suite leaves without a
+ * Security review of PR #762 (BUD-21@poc c, runs and routes): the properties the PR's own suite leaves without a
  * test that fails when the guard goes. Synthetic values only; the numbers are built at run time.
  */
 const digits = (n: number, seed: number) =>
@@ -319,8 +319,8 @@ const digits = (n: number, seed: number) =>
 const IBAN = `UA${digits(27, 3)}`;
 const CARD = `4${digits(15, 5)}`;
 
-describe("sec762: BUD-21@PoC «Права доступу», hard rule «Data access»", () => {
-  it("sec762 BUD-21@PoC «Права доступу»: a scoped member gets 404 on both derivation routes and starts nothing", async () => {
+describe("sec762: BUD-21@poc «Права доступу», hard rule «Data access»", () => {
+  it("sec762 BUD-21@poc «Права доступу»: a scoped member gets 404 on both derivation routes and starts nothing", async () => {
     const space = await newSpace();
     const { batchId, confirm } = await confirmed(
       space,
@@ -360,7 +360,7 @@ describe("sec762: BUD-21@PoC «Права доступу», hard rule «Data acc
     expect(rows).toHaveLength(1);
   });
 
-  it("sec762 BUD-21@PoC «Права доступу»: a role without «запис» (viewer, advisor) cannot start a derivation", async () => {
+  it("sec762 BUD-21@poc «Права доступу»: a role without «запис» (viewer, advisor) cannot start a derivation", async () => {
     const space = await newSpace();
     const { batchId } = await confirmed(
       space,
@@ -386,7 +386,7 @@ describe("sec762: BUD-21@PoC «Права доступу», hard rule «Data acc
     expect(rows).toHaveLength(1);
   });
 
-  it("sec762 BUD-21@PoC FR 10: a start for another space's batch writes no run, no job and no audit entry in either space", async () => {
+  it("sec762 BUD-21@poc FR 10: a start for another space's batch writes no run, no job and no audit entry in either space", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const { batchId } = await confirmed(
@@ -412,7 +412,7 @@ describe("sec762: BUD-21@PoC «Права доступу», hard rule «Data acc
     }).toEqual(before);
   });
 
-  it("sec762 BUD-21@PoC FR 10: the background job carries the run's id only, and a job of one space never runs another space's derivation", async () => {
+  it("sec762 BUD-21@poc FR 10: the background job carries the run's id only, and a job of one space never runs another space's derivation", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const { confirm } = await confirmed(
@@ -458,7 +458,7 @@ describe("sec762: BUD-21@PoC «Права доступу», hard rule «Data acc
 });
 
 describe("sec762: what of the file reaches a response and the tables", () => {
-  it("sec762 BUD-21@PoC FR 14: an IBAN or a card number of a description is masked in «винятки у файлі» and is in no condition, stored or shown", async () => {
+  it("sec762 BUD-21@poc FR 14: an IBAN or a card number of a description is masked in «винятки у файлі» and is in no condition, stored or shown", async () => {
     const space = await newSpace();
     const { confirm } = await confirmed(
       space,
@@ -487,7 +487,7 @@ describe("sec762: what of the file reaches a response and the tables", () => {
     }
   });
 
-  it("sec762 BUD-21@PoC FR 14: a suggestion lists at most 100 evidence rows and 100 exceptions; the counts stay whole", async () => {
+  it("sec762 BUD-21@poc FR 14: a suggestion lists at most 100 evidence rows and 100 exceptions; the counts stay whole", async () => {
     const space = await newSpace();
     const { confirm } = await confirmed(
       space,
@@ -507,7 +507,7 @@ describe("sec762: what of the file reaches a response and the tables", () => {
     expect(atb!.exceptions.count).toBe(125);
   });
 
-  it("sec762 BUD-21@PoC FR 24: after «Видалити файл» a start for the file is not found and writes nothing", async () => {
+  it("sec762 BUD-21@poc FR 24: after «Видалити файл» a start for the file is not found and writes nothing", async () => {
     const space = await newSpace();
     const { batchId, confirm } = await confirmed(
       space,
@@ -525,7 +525,7 @@ describe("sec762: what of the file reaches a response and the tables", () => {
     expect(rows).toHaveLength(1);
   });
 
-  it("sec762 BUD-21@PoC FR 10: a file read but not confirmed derives nothing", async () => {
+  it("sec762 BUD-21@poc FR 10: a file read but not confirmed derives nothing", async () => {
     const space = await newSpace();
     const res = await upload(space, history(times(4, () => ({ description: "KAVA", category: "Кафе" }))));
     const batchId = res.json().batch.id as string;
@@ -539,7 +539,7 @@ describe("sec762: what of the file reaches a response and the tables", () => {
     expect(rows).toHaveLength(0);
   });
 
-  it("sec762 BUD-21@PoC FR 24: a file whose deletion has begun is gone for the derivation — nothing shown, and the daily sweep takes its suggestions", async () => {
+  it("sec762 BUD-21@poc FR 24: a file whose deletion has begun is gone for the derivation — nothing shown, and the daily sweep takes its suggestions", async () => {
     const space = await newSpace();
     const { batchId, confirm } = await confirmed(
       space,
@@ -565,7 +565,7 @@ describe("sec762: what of the file reaches a response and the tables", () => {
     expect(rows).toHaveLength(0);
   });
 
-  it("sec762 NFR-12@PoC FR 3: the erasure of a space takes its derivations and suggestions; the neighbour keeps its own", async () => {
+  it("sec762 NFR-12@poc FR 3: the erasure of a space takes its derivations and suggestions; the neighbour keeps its own", async () => {
     const space = await newSpace();
     const neighbour = await newSpace();
     const file = () => history(times(4, () => ({ description: "KAVA", category: "Кафе" })));

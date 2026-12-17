@@ -3,7 +3,7 @@ import { eur, dayOf, monthOf, shiftMonth, World } from "./world.ts";
 import { worldToday } from "./today.ts";
 
 /**
- * DS-01@PoC AC18 and AC22 in a real browser at 1280 px, on the real API with synthetic data built relative to today
+ * DS-01@poc AC18 and AC22 in a real browser at 1280 px, on the real API with synthetic data built relative to today
  * (M — this month by the space's day):
  * - «Продукти» 620 € on the 1st of each of M-3 … M-1 (the average of 3 months — 620 €) and 580 € on the 1st of M;
  *   income «Зарплата» 5 000 € + «Фриланс» 600 € on the 1st of M against the income plan 5 600 €;
@@ -64,7 +64,7 @@ async function colourAndToken(locator: ReturnType<Page["locator"]>, token: strin
   }, token);
 }
 
-test("DS-01@PoC AC18: «Продукти» 580 € against the average 620 € is «▼ 40,00 €» in green; income 5 600 € on the plan 5 600 € is «—» in the blue `brand`", async () => {
+test("DS-01@poc AC18: «Продукти» 580 € against the average 620 € is «▼ 40,00 €» in green; income 5 600 € on the plan 5 600 € is «—» in the blue `brand`", async () => {
   expect(p.viewportSize()?.width).toBe(1280);
   await p.goto(`/#/planning/budget/compare?type=month&period=${month}&base=avg3`);
   const expenses = main().getByRole("table", { name: "Витрати" });
@@ -86,7 +86,7 @@ test("DS-01@PoC AC18: «Продукти» 580 € against the average 620 € i
   await p.screenshot({ path: `${shotDir}/ds01-ac18-compare-1280.png`, fullPage: true });
 });
 
-test("DS-01@PoC AC22: the row «Кафе і ресторани» at 1280 px — the bar has its own row, no text overlaps it, «майже вичерпано · 86 %» stands in its own row", async () => {
+test("DS-01@poc AC22: the row «Кафе і ресторани» at 1280 px — the bar has its own row, no text overlaps it, «майже вичерпано · 86 %» stands in its own row", async () => {
   expect(p.viewportSize()?.width).toBe(1280);
   await p.goto(`/#/planning/budget?period=${month}`);
   const row = main().getByRole("row", { name: /Кафе і ресторани/ });

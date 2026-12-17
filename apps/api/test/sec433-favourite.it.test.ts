@@ -14,7 +14,7 @@ import { createAccountsServices } from "../src/modules/accounts/index.ts";
 import { accountsTx } from "../src/modules/accounts/adapters/db/store.ts";
 
 /**
- * Security review of #433 (FIN-01@PoC FR 20, «Обране»), the reviewer's tests: the row lock of `PATCH …/display` proved
+ * Security review of #433 (FIN-01@poc FR 20, «Обране»), the reviewer's tests: the row lock of `PATCH …/display` proved
  * with a held `FOR UPDATE`, a scoped editor and viewer refused, the two new store calls under the row policy of another
  * space, and malformed input refused before any write. Every name and amount is synthetic; the clock is the test's.
  */

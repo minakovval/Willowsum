@@ -9,8 +9,8 @@ const rule = (selector: string) =>
     new RegExp(`(?:^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`),
   )?.[1] ?? "";
 
-describe("CMP-32@PoC FilterBar styles", () => {
-  it("CMP-32@PoC AC9, FR «Розміри і стиль»: the button is 36 px in a 44 px hit area, 0 × 12 px, 1 px border-control, radius 8, surface-200, 13/18 px 600; open — brand-2 and tint-info", () => {
+describe("CMP-32@poc FilterBar styles", () => {
+  it("CMP-32@poc AC9, FR «Розміри і стиль»: the button is 36 px in a 44 px hit area, 0 × 12 px, 1 px border-control, radius 8, surface-200, 13/18 px 600; open — brand-2 and tint-info", () => {
     const button = rule(".ws-filter-button");
     expect(button).toMatch(/block-size:\s*calc\(var\(--ws-touch-target\) - var\(--ws-space-2\)\)/);
     expect(button).toMatch(/padding:\s*0 var\(--ws-space-3\)/);
@@ -24,7 +24,7 @@ describe("CMP-32@PoC FilterBar styles", () => {
     expect(open).toMatch(/background:\s*var\(--ws-tint-info\)/);
   });
 
-  it("CMP-32@PoC AC9, CMP-64@PoC AC1, FR «Розміри і стиль»: the chip is 32 px (no border), pill, tint-info with brand text 500, 8 px apart; its «×» has a 44 × 44 px hit area and the 3 px focus ring with a 2 px offset", () => {
+  it("CMP-32@poc AC9, CMP-64@poc AC1, FR «Розміри і стиль»: the chip is 32 px (no border), pill, tint-info with brand text 500, 8 px apart; its «×» has a 44 × 44 px hit area and the 3 px focus ring with a 2 px offset", () => {
     const chip = rule(".ws-filter-chip");
     expect(chip).toMatch(/block-size:\s*var\(--ws-space-6\)/);
     expect(chip).toMatch(/border-radius:\s*var\(--ws-radius-pill\)/);
@@ -44,8 +44,8 @@ describe("CMP-32@PoC FilterBar styles", () => {
   });
 });
 
-describe("CMP-32@PoC AC9 long texts (PR 1464, 1280 px check)", () => {
-  it("CMP-32@PoC AC9: the hidden measuring copy of a long search value stays inside the field box, so the page does not scroll sideways", () => {
+describe("CMP-32@poc AC9 long texts (PR 1464, 1280 px check)", () => {
+  it("CMP-32@poc AC9: the hidden measuring copy of a long search value stays inside the field box, so the page does not scroll sideways", () => {
     const box = rule(".ws-field-box");
     expect(box).toMatch(/position:\s*relative/);
     expect(box).toMatch(/overflow:\s*clip/);

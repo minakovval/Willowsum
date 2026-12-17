@@ -37,7 +37,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-03@PoC AC15 (FR 15 exception), through the real API on a real PostgreSQL and a real import batch: a line
+ * IMP-03@poc AC15 (FR 15 exception), through the real API on a real PostgreSQL and a real import batch: a line
  * «Zahlungseingang» +600,00 EUR in a credit card's statement naming the IBAN of a current account of the same space —
  * once the batch is applied it is marked «Це переказ» at once (neither income nor expense), with an audit entry of the
  * automatic decision. The accounts module is the test's port; every name, number and amount is synthetic; the clock is
@@ -353,8 +353,8 @@ const zahlungseingang = (card: string, reference: string): Part => ({
   bytes: statement("-1500.00", [["15.10.2026", "600.00", `Zahlungseingang ${reference}`]], "-900.00"),
 });
 
-describe("IMP-03@PoC AC15: a card payment naming an own account's IBAN is a transfer at once", () => {
-  it("IMP-03@PoC AC15: «Zahlungseingang» +600,00 EUR with the IBAN of a current account of the space — once the batch is applied, marked «Це переказ», out of income, an audit entry of the automatic decision without the number (category «Переказ» not verified: a marked one-sided transfer has no category id, its «Переказ» is the `marked` state)", async () => {
+describe("IMP-03@poc AC15: a card payment naming an own account's IBAN is a transfer at once", () => {
+  it("IMP-03@poc AC15: «Zahlungseingang» +600,00 EUR with the IBAN of a current account of the space — once the batch is applied, marked «Це переказ», out of income, an audit entry of the automatic decision without the number (category «Переказ» not verified: a marked one-sided transfer has no category id, its «Переказ» is the `marked` state)", async () => {
     const space = await newSpace();
     await account(space, "current", IBAN);
     const card = await account(space, "credit-card");
@@ -373,7 +373,7 @@ describe("IMP-03@PoC AC15: a card payment naming an own account's IBAN is a tran
     expect(entries).not.toContain("3223130000026007233566001");
   });
 
-  it("IMP-03@PoC AC15: the IBAN of another space's account, or none, leaves the line an income flagged «платіж на картку»", async () => {
+  it("IMP-03@poc AC15: the IBAN of another space's account, or none, leaves the line an income flagged «платіж на картку»", async () => {
     const other = await newSpace();
     await account(other, "current", IBAN);
     const space = await newSpace();
@@ -386,7 +386,7 @@ describe("IMP-03@PoC AC15: a card payment naming an own account's IBAN is a tran
     expect(await budget(space.householdId, [card])).toEqual([[card, "600"]]);
   });
 
-  it("IMP-03@PoC FR 15 (full number only, owner decision 2026-11-30 item 8 (б)): a foreign IBAN with the same last 4 characters as an own account is flagged for review, never marked", async () => {
+  it("IMP-03@poc FR 15 (full number only, owner decision 2026-11-30 item 8 (б)): a foreign IBAN with the same last 4 characters as an own account is flagged for review, never marked", async () => {
     const space = await newSpace();
     await account(space, "current", IBAN);
     const card = await account(space, "credit-card");

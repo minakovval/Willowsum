@@ -5,7 +5,7 @@ import { motion, space } from "../tokens/index.ts";
 import { Skeleton } from "./Skeleton.tsx";
 
 /**
- * CMP-22@PoC Skeleton, built on the DS-13 `.ws-skeleton` style: the markup, timing and screen-reader behaviour.
+ * CMP-22@poc Skeleton, built on the DS-13 `.ws-skeleton` style: the markup, timing and screen-reader behaviour.
  * The sizes, colour and reduced motion of the shapes are checked on the stylesheet in `Skeleton.css.test.ts`.
  */
 const shapes = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>(".ws-skeleton")];
@@ -15,8 +15,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("CMP-22@PoC Skeleton", () => {
-  it("CMP-22@PoC AC1: a list of transactions loading shows 8 rows, each a tile (or a circle) and two bars", () => {
+describe("CMP-22@poc Skeleton", () => {
+  it("CMP-22@poc AC1: a list of transactions loading shows 8 rows, each a tile (or a circle) and two bars", () => {
     const { container } = render(<Skeleton variant="row" />);
     const rows = [...container.querySelectorAll(".ws-skeleton-row")];
     // «списки — 8 рядків».
@@ -35,7 +35,7 @@ describe("CMP-22@PoC Skeleton", () => {
     expect(avatars.querySelectorAll(".ws-skeleton-row > .ws-skeleton--circle")).toHaveLength(3);
   });
 
-  it("CMP-22@PoC AC1: the text variant cycles bars 100 / 80 / 60 % wide; the block variant is a block, a chart height or a field", () => {
+  it("CMP-22@poc AC1: the text variant cycles bars 100 / 80 / 60 % wide; the block variant is a block, a chart height or a field", () => {
     const { container } = render(<Skeleton variant="text" lines={4} />);
     expect(shapes(container).map((s) => s.dataset["width"])).toEqual(["100", "80", "60", "100"]);
     cleanup();
@@ -53,7 +53,7 @@ describe("CMP-22@PoC Skeleton", () => {
     expect(shapes(field)[0]!.classList.contains("ws-skeleton--field")).toBe(true);
   });
 
-  it("CMP-22@PoC AC2: after 3 s of loading «Ще завантажується…» appears under the skeleton in 14/20 px `ink-muted`", () => {
+  it("CMP-22@poc AC2: after 3 s of loading «Ще завантажується…» appears under the skeleton in 14/20 px `ink-muted`", () => {
     vi.useFakeTimers();
     const { container } = render(<Skeleton variant="row" lines={5} />);
     expect(screen.queryByText("Ще завантажується…")).toBeNull();
@@ -72,7 +72,7 @@ describe("CMP-22@PoC Skeleton", () => {
     expect(slow.classList.contains("ws-muted")).toBe(true);
   });
 
-  it("CMP-22@PoC AC2: a consumer that already knows the load is slow passes `slow`; English text from the catalogue", async () => {
+  it("CMP-22@poc AC2: a consumer that already knows the load is slow passes `slow`; English text from the catalogue", async () => {
     render(
       <I18nProvider initialLocale="en">
         <Skeleton variant="text" slow />
@@ -82,7 +82,7 @@ describe("CMP-22@PoC Skeleton", () => {
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Loading"));
   });
 
-  it("CMP-22@PoC AC3: every shape is a `.ws-skeleton`, so the reduced-motion rule stops all of them; there is no spinner", () => {
+  it("CMP-22@poc AC3: every shape is a `.ws-skeleton`, so the reduced-motion rule stops all of them; there is no spinner", () => {
     const { container } = render(
       <>
         <Skeleton variant="row" lines={2} />
@@ -98,7 +98,7 @@ describe("CMP-22@PoC Skeleton", () => {
     expect(container.querySelector(".ws-spinner")).toBeNull();
   });
 
-  it("CMP-22@PoC AC4: a screen reader hears «Завантаження» once; the bars are hidden and never take focus", () => {
+  it("CMP-22@poc AC4: a screen reader hears «Завантаження» once; the bars are hidden and never take focus", () => {
     vi.useFakeTimers();
     const { container } = render(<Skeleton variant="row" lines={3} />);
     const region = container.querySelector(".ws-skeleton-region")!;
@@ -125,7 +125,7 @@ describe("CMP-22@PoC Skeleton", () => {
     ).toHaveLength(0);
   });
 
-  it("CMP-22@PoC AC4: the live region exists empty before «Завантаження» is put in it, outside the aria-busy container", async () => {
+  it("CMP-22@poc AC4: the live region exists empty before «Завантаження» is put in it, outside the aria-busy container", async () => {
     // The first render (before effects) has the region with no text; the text arrives as a change, which is announced.
     expect(renderToStaticMarkup(<Skeleton variant="row" lines={1} />)).toContain(
       '<span role="status" class="ws-visually-hidden ws-skeleton-status"></span>',
@@ -136,7 +136,7 @@ describe("CMP-22@PoC Skeleton", () => {
     expect(status.closest("[aria-busy]")).toBeNull();
   });
 
-  it("CMP-22@PoC AC6: the shapes repeat the content they stand for (row count, bar count, chart height)", () => {
+  it("CMP-22@poc AC6: the shapes repeat the content they stand for (row count, bar count, chart height)", () => {
     const { container, rerender } = render(<Skeleton variant="row" lines={5} />);
     expect(container.querySelectorAll(".ws-skeleton-row")).toHaveLength(5);
     rerender(<Skeleton variant="text" lines={2} />);

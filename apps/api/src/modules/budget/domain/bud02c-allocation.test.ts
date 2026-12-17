@@ -10,7 +10,7 @@ import {
   type PeriodObligations,
 } from "./index.ts";
 
-/** BUD-02@PoC c) (wave 2 row 31): «Розподіл», the totals row of «Категорії» and the plan of a future month. */
+/** BUD-02@poc c) (wave 2 row 31): «Розподіл», the totals row of «Категорії» and the plan of a future month. */
 const eur = (amount: string) => Money.of(amount, "EUR");
 const NONE: PeriodObligations = { recurring: [], debtMinimums: [] };
 const limit = (categoryId: string, amount: string) => ({ categoryId, amount: eur(amount) });
@@ -24,8 +24,8 @@ const line = (categoryId: string, l: string, spent: string, mandatory = false): 
   remaining: eur(l).minus(eur(spent)),
 });
 
-describe("BUD-02@PoC: «Розподіл» — surplus and deficit", () => {
-  it("BUD-02@PoC AC6: income 5 600 €, limits 2 860 €, no regular payments outside limits — «не розподілено 2 740 €», a surplus", () => {
+describe("BUD-02@poc: «Розподіл» — surplus and deficit", () => {
+  it("BUD-02@poc AC6: income 5 600 €, limits 2 860 €, no regular payments outside limits — «не розподілено 2 740 €», a surplus", () => {
     const b = allocationBalance({
       incomePlan: eur("5600"),
       limits: [limit("groceries", "2000"), limit("cafes", "860")],
@@ -38,7 +38,7 @@ describe("BUD-02@PoC: «Розподіл» — surplus and deficit", () => {
     expect(b.amount).toEqual(eur("2740"));
   });
 
-  it("BUD-02@PoC FR 15: the difference takes regular payments outside limits and the debts' minimum payments; a payment in a limited category is in its limit", () => {
+  it("BUD-02@poc FR 15: the difference takes regular payments outside limits and the debts' minimum payments; a payment in a limited category is in its limit", () => {
     const b = allocationBalance({
       incomePlan: eur("3000.00"),
       limits: [limit("groceries", "1200.50")],
@@ -60,14 +60,14 @@ describe("BUD-02@PoC: «Розподіл» — surplus and deficit", () => {
     expect(b.kind).toBe("surplus");
   });
 
-  it("BUD-02@PoC AC7: income 3 000 €, limits 3 200 € — a deficit «Звідки візьмуться 200 €?»", () => {
+  it("BUD-02@poc AC7: income 3 000 €, limits 3 200 € — a deficit «Звідки візьмуться 200 €?»", () => {
     const b = allocationBalance({ incomePlan: eur("3000"), limits: [limit("a", "3200")], obligations: NONE });
     expect(b.difference).toEqual(eur("-200"));
     expect(b.kind).toBe("deficit");
     expect(b.amount).toEqual(eur("200"));
   });
 
-  it("BUD-02@PoC FR 15 boundary: zero — nothing to allocate; an empty plan is balanced too", () => {
+  it("BUD-02@poc FR 15 boundary: zero — nothing to allocate; an empty plan is balanced too", () => {
     const b = allocationBalance({
       incomePlan: eur("100.10"),
       limits: [limit("a", "100.1")],
@@ -78,7 +78,7 @@ describe("BUD-02@PoC: «Розподіл» — surplus and deficit", () => {
     expect(allocationBalance({ incomePlan: eur("0"), limits: [], obligations: NONE }).kind).toBe("balanced");
   });
 
-  it("BUD-02@PoC AC7: «Створити бюджет» stays inactive while the chosen options cover less than 200 €; exactly 200 € covers it", () => {
+  it("BUD-02@poc AC7: «Створити бюджет» stays inactive while the chosen options cover less than 200 €; exactly 200 € covers it", () => {
     const b = allocationBalance({ incomePlan: eur("3000"), limits: [limit("a", "3200")], obligations: NONE });
     expect(allocationChoice(b, [])).toMatchObject({ status: "short" });
     const short = allocationChoice(b, [eur("120"), eur("79.99")]);
@@ -90,14 +90,14 @@ describe("BUD-02@PoC: «Розподіл» — surplus and deficit", () => {
     expect(allocationChoice(b, [eur("200.01")]).status).toBe("over");
   });
 
-  it("BUD-02@PoC FR 15: a surplus may be left unallocated — the rest is «Не розподілено N €»", () => {
+  it("BUD-02@poc FR 15: a surplus may be left unallocated — the rest is «Не розподілено N €»", () => {
     const b = allocationBalance({ incomePlan: eur("5600"), limits: [limit("a", "2860")], obligations: NONE });
     const c = allocationChoice(b, [eur("334"), eur("500")]);
     expect(c.status).toBe("short");
     expect(c.rest).toEqual(eur("1906"));
   });
 
-  it("BUD-02@PoC FR 1: one currency — a limit, a payment or a chosen amount in another currency is refused", () => {
+  it("BUD-02@poc FR 1: one currency — a limit, a payment or a chosen amount in another currency is refused", () => {
     expect(() =>
       allocationBalance({
         incomePlan: eur("10"),
@@ -120,7 +120,7 @@ describe("BUD-02@PoC: «Розподіл» — surplus and deficit", () => {
   });
 });
 
-describe("BUD-02@PoC: the totals row of «Категорії»", () => {
+describe("BUD-02@poc: the totals row of «Категорії»", () => {
   // AC9: limits 3 143 €, spent 2 806.77 €, 4 categories over by 76.17 €, the mandatory ones still need 497.10 €.
   const ac9 = [
     line("rent", "1200", "1200", true), // 0 left
@@ -147,7 +147,7 @@ describe("BUD-02@PoC: the totals row of «Категорії»", () => {
     debtMinimums: [],
   };
 
-  it("BUD-02@PoC AC9: «Витрачено 2 806,77 € з 3 143,00 €», «Перевитрата 76,17 € у 4 категоріях», «Ще потрібно на обов'язкові 497,10 €», «Вільний залишок −160,87 €»", () => {
+  it("BUD-02@poc AC9: «Витрачено 2 806,77 € з 3 143,00 €», «Перевитрата 76,17 € у 4 категоріях», «Ще потрібно на обов'язкові 497,10 €», «Вільний залишок −160,87 €»", () => {
     const s = categoriesSummary(ac9, "EUR", recurring);
     expect(s.spent).toEqual(eur("2806.77"));
     expect(s.limits).toEqual(eur("3143"));
@@ -163,7 +163,7 @@ describe("BUD-02@PoC: the totals row of «Категорії»", () => {
     expect(s.optionalLimits).toEqual(eur("943"));
   });
 
-  it("BUD-02@PoC FR 19: an overspent mandatory category adds 0 to D, not its negative rest; only negative remainders make the overspend", () => {
+  it("BUD-02@poc FR 19: an overspent mandatory category adds 0 to D, not its negative rest; only negative remainders make the overspend", () => {
     const s = categoriesSummary([line("rent", "100", "130", true), line("cafes", "50", "10")], "EUR", {
       recurring: [],
       debtMinimums: [],
@@ -179,20 +179,20 @@ describe("BUD-02@PoC: the totals row of «Категорії»", () => {
     recurring: [{ categoryId, amount: eur(amount), paid: false }],
     debtMinimums: [],
   });
-  it("BUD-02@PoC FR 19: a mandatory category needs the bigger of its unspent rest and its unpaid payments (BUD-03 п. 14) — limit 100, spent 80, unpaid 50: D 50, E −30", () => {
+  it("BUD-02@poc FR 19: a mandatory category needs the bigger of its unspent rest and its unpaid payments (BUD-03 п. 14) — limit 100, spent 80, unpaid 50: D 50, E −30", () => {
     const s = categoriesSummary([line("rent", "100", "80", true)], "EUR", unpaid("rent", "50"));
     expect(s.mandatoryNeeded).toEqual(eur("50"));
     expect(s.free).toEqual(eur("-30"));
     expect(s.mandatoryRemaining).toEqual(eur("20"));
   });
 
-  it("BUD-02@PoC FR 19: an overspent mandatory category still needs its unpaid payment — limit 100, spent 120, unpaid 50: D 50, E −70", () => {
+  it("BUD-02@poc FR 19: an overspent mandatory category still needs its unpaid payment — limit 100, spent 120, unpaid 50: D 50, E −70", () => {
     const s = categoriesSummary([line("rent", "100", "120", true)], "EUR", unpaid("rent", "50"));
     expect(s.mandatoryNeeded).toEqual(eur("50"));
     expect(s.free).toEqual(eur("-70"));
   });
 
-  it("BUD-02@PoC FR 19: a rest bigger than the unpaid payment — limit 100, spent 30, unpaid 50: D 70; an unpaid payment in an optional category is not «на обов'язкові»", () => {
+  it("BUD-02@poc FR 19: a rest bigger than the unpaid payment — limit 100, spent 30, unpaid 50: D 70; an unpaid payment in an optional category is not «на обов'язкові»", () => {
     expect(
       categoriesSummary([line("rent", "100", "30", true)], "EUR", unpaid("rent", "50")).mandatoryNeeded,
     ).toEqual(eur("70"));
@@ -202,7 +202,7 @@ describe("BUD-02@PoC: the totals row of «Категорії»", () => {
     expect(s.free).toEqual(eur("70"));
   });
 
-  it("BUD-02@PoC FR 19: several unpaid payments of one mandatory category add up before they meet its rest — limit 100, spent 60, unpaid 15 + 35: D 50, E −10", () => {
+  it("BUD-02@poc FR 19: several unpaid payments of one mandatory category add up before they meet its rest — limit 100, spent 60, unpaid 15 + 35: D 50, E −10", () => {
     const two: PeriodObligations = {
       recurring: [
         { categoryId: "rent", amount: eur("15"), paid: false },
@@ -216,7 +216,7 @@ describe("BUD-02@PoC: the totals row of «Категорії»", () => {
     expect(s.free).toEqual(eur("-10"));
   });
 
-  it("BUD-02@PoC FR 19: a loan's monthly payment and a payment without a category stay out of D; the unpaid ones are in the unpaid regular payments (BUD-03 п. 5; #567), a paid loan adds nothing", () => {
+  it("BUD-02@poc FR 19: a loan's monthly payment and a payment without a category stay out of D; the unpaid ones are in the unpaid regular payments (BUD-03 п. 5; #567), a paid loan adds nothing", () => {
     const loans: PeriodObligations = {
       recurring: [{ categoryId: null, amount: eur("20"), paid: false }],
       debtMinimums: [
@@ -240,7 +240,7 @@ describe("BUD-02@PoC: the totals row of «Категорії»", () => {
     expect(b.difference).toEqual(eur("230"));
   });
 
-  it("BUD-02@PoC FR 19 boundary: zero — no limits gives 0 everywhere and no «−0»", () => {
+  it("BUD-02@poc FR 19 boundary: zero — no limits gives 0 everywhere and no «−0»", () => {
     const s = categoriesSummary([], "EUR", { recurring: [], debtMinimums: [] });
     expect(s.overspend.amount.toDecimalString()).toBe("0");
     expect(s.overspend.count).toBe(0);
@@ -248,7 +248,7 @@ describe("BUD-02@PoC: the totals row of «Категорії»", () => {
     expect(s.spent.isZero() && s.limits.isZero()).toBe(true);
   });
 
-  it("BUD-02@PoC FR 19: without the regular payments known, D and E are null and the other numbers stay exact", () => {
+  it("BUD-02@poc FR 19: without the regular payments known, D and E are null and the other numbers stay exact", () => {
     const s = categoriesSummary(ac9, "EUR", null);
     expect(s.unpaidRecurring).toBeNull();
     expect(s.mandatoryNeeded).toBeNull();
@@ -257,7 +257,7 @@ describe("BUD-02@PoC: the totals row of «Категорії»", () => {
     expect(s.mandatoryRemaining).toEqual(eur("197.10"));
   });
 
-  it("BUD-02@PoC FR 1: a line or a payment in another currency is refused, never added", () => {
+  it("BUD-02@poc FR 1: a line or a payment in another currency is refused, never added", () => {
     expect(() =>
       categoriesSummary([line("a", "10", "1")], "UAH", { recurring: [], debtMinimums: [] }),
     ).toThrow(CurrencyMismatchError);
@@ -270,8 +270,8 @@ describe("BUD-02@PoC: the totals row of «Категорії»", () => {
   });
 });
 
-describe("BUD-02@PoC: the plan of a future month", () => {
-  it("BUD-02@PoC AC8: «Очікувані платежі» — the month's regular payments by category and their total", () => {
+describe("BUD-02@poc: the plan of a future month", () => {
+  it("BUD-02@poc AC8: «Очікувані платежі» — the month's regular payments by category and their total", () => {
     const e = expectedPayments(
       {
         recurring: [
@@ -293,8 +293,8 @@ describe("BUD-02@PoC: the plan of a future month", () => {
   });
 });
 
-describe("BUD-02@PoC: one currency also for the amounts no sum takes (security review)", () => {
-  it("BUD-02@PoC FR 1: a payment in another currency is refused even when left out of the sum — in a limited category, or already paid", () => {
+describe("BUD-02@poc: one currency also for the amounts no sum takes (security review)", () => {
+  it("BUD-02@poc FR 1: a payment in another currency is refused even when left out of the sum — in a limited category, or already paid", () => {
     const usd = Money.of("1", "USD");
     expect(() =>
       allocationBalance({
@@ -308,8 +308,8 @@ describe("BUD-02@PoC: one currency also for the amounts no sum takes (security r
   });
 });
 
-describe("BUD-02@PoC: amounts the budget takes", () => {
-  it("BUD-02@PoC FR 15 boundary: at most 15 integer digits, so a request's sums stay within NUMERIC(38,18)", () => {
+describe("BUD-02@poc: amounts the budget takes", () => {
+  it("BUD-02@poc FR 15 boundary: at most 15 integer digits, so a request's sums stay within NUMERIC(38,18)", () => {
     const max = "9".repeat(15) + ".99";
     expect(parseBudgetAmount("x", { amount: max, currency: "EUR" }, "EUR")).toEqual(eur(max));
     expect(parseBudgetAmount("x", { amount: "1" + "0".repeat(15), currency: "EUR" }, "EUR")).toEqual({

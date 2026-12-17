@@ -70,8 +70,8 @@ function input(over: Partial<GridInput> = {}): GridInput {
   };
 }
 
-describe("BUD-17@PoC a): the grid «План»", () => {
-  it("BUD-17@PoC FR 1, FR 6: the months are the current one and the 11 next", () => {
+describe("BUD-17@poc a): the grid «План»", () => {
+  it("BUD-17@poc FR 1, FR 6: the months are the current one and the 11 next", () => {
     expect(gridMonths("2026-11-30")).toEqual([
       "2026-11",
       "2026-12",
@@ -88,7 +88,7 @@ describe("BUD-17@PoC a): the grid «План»", () => {
     ]);
   });
 
-  it("BUD-17@PoC AC2, FR 2: a month's own limit acts on that month only", () => {
+  it("BUD-17@poc AC2, FR 2: a month's own limit acts on that month only", () => {
     const g = planGrid(input({ cells: [cell("2026-12", "limit", "groceries", "650")] }));
     const cells = g.expenses.groups[0]!.categories[0]!.cells;
     expect(cells[0]).toEqual({ amount: eur("4200"), own: false, version: 0 });
@@ -103,14 +103,14 @@ describe("BUD-17@PoC a): the grid «План»", () => {
     expect(december.limits).toEqual([{ categoryId: "groceries", amount: eur("650"), mandatory: false }]);
   });
 
-  it("BUD-17@PoC AC3, FR 2: a past month is read only; past the grid too", () => {
+  it("BUD-17@poc AC3, FR 2: a past month is read only; past the grid too", () => {
     expect(cellPeriodIssue("2026-10", TODAY)).toBe("past");
     expect(cellPeriodIssue("2026-11", TODAY)).toBeNull();
     expect(cellPeriodIssue("2027-10", TODAY)).toBeNull();
     expect(cellPeriodIssue("2027-11", TODAY)).toBe("too_far");
   });
 
-  it("BUD-17@PoC AC6: «Не розподілено 200 €»; at 4 600 € of expenses «Дефіцит 200 €»", () => {
+  it("BUD-17@poc AC6: «Не розподілено 200 €»; at 4 600 € of expenses «Дефіцит 200 €»", () => {
     const savings = cell("2026-11", "savings", null, "900");
     expect(planGrid(input({ cells: [savings] })).unallocated[0]).toEqual({
       kind: "unallocated",
@@ -120,7 +120,7 @@ describe("BUD-17@PoC a): the grid «План»", () => {
     expect(over.unallocated[0]).toEqual({ kind: "deficit", amount: eur("200") });
   });
 
-  it("BUD-17@PoC AC7: the goal's planned contribution is the required one until its month; a cell replaces it", () => {
+  it("BUD-17@poc AC7: the goal's planned contribution is the required one until its month; a cell replaces it", () => {
     const g = planGrid(
       input({
         goals: [{ goalId: "trip", required: eur("334"), lastPeriod: "2027-02" }],
@@ -145,7 +145,7 @@ describe("BUD-17@PoC a): the grid «План»", () => {
     expect(december.plannedSavings).toEqual(eur("200"));
   });
 
-  it("BUD-17@PoC FR 1: a goal without a rate leaves its months without a total; a month with its own value has one", () => {
+  it("BUD-17@poc FR 1: a goal without a rate leaves its months without a total; a month with its own value has one", () => {
     const g = planGrid(
       input({
         goals: [{ goalId: "trip", required: null, lastPeriod: "2026-12" }],
@@ -156,7 +156,7 @@ describe("BUD-17@PoC a): the grid «План»", () => {
     expect(g.unallocated[0]).toBeNull();
   });
 
-  it("BUD-17@PoC FR 1 (owner decision 2026-11-21): «Надходження» — a row per income category of the budget's plan; «Зарплата» 5 000 € and «Фриланс» 600 € — 5 600 €", () => {
+  it("BUD-17@poc FR 1 (owner decision 2026-11-21): «Надходження» — a row per income category of the budget's plan; «Зарплата» 5 000 € and «Фриланс» 600 € — 5 600 €", () => {
     const months = gridMonths(TODAY);
     const g = planGrid(
       input({
@@ -189,7 +189,7 @@ describe("BUD-17@PoC a): the grid «План»", () => {
     ]);
   });
 
-  it("BUD-17@PoC FR 1: a month's own value of 0 for a category is kept — the sum drops by its plan; a cleared cell is back to the plan", () => {
+  it("BUD-17@poc FR 1: a month's own value of 0 for a category is kept — the sum drops by its plan; a cleared cell is back to the plan", () => {
     const months = gridMonths(TODAY);
     const g = planGrid(
       input({
@@ -203,7 +203,7 @@ describe("BUD-17@PoC a): the grid «План»", () => {
     expect(g.income.totals.slice(0, 3)).toEqual([eur("5600"), eur("5000"), eur("5600")]);
   });
 
-  it("BUD-17@PoC FR 1: a budget without income categories has no rows — the sum is its plan without categories; the month's own value typed before stays in it", () => {
+  it("BUD-17@poc FR 1: a budget without income categories has no rows — the sum is its plan without categories; the month's own value typed before stays in it", () => {
     const g = planGrid(input({ cells: [cell("2026-12", "income", null, "4000")] }));
     expect(g.income.categories).toEqual([]);
     expect(g.income.totals.slice(0, 3)).toEqual([eur("5600"), eur("4000"), eur("5600")]);
@@ -224,7 +224,7 @@ describe("BUD-17@PoC a): the grid «План»", () => {
     expect(byCategory.income.categories[0]!.cells[1]).toEqual({ amount: eur("4000"), own: true, version: 1 });
   });
 
-  it("BUD-17@PoC EC2: a cell whose line the grid no longer shows stops counting — a closed goal, a hidden category, an income category hidden or out of the plan", () => {
+  it("BUD-17@poc EC2: a cell whose line the grid no longer shows stops counting — a closed goal, a hidden category, an income category hidden or out of the plan", () => {
     const hidden = new Map(
       [
         cat("groceries", { state: "hidden" }),
@@ -258,7 +258,7 @@ describe("BUD-17@PoC a): the grid «План»", () => {
     expect(g.income.categories.map((r) => r.categoryId)).toEqual(["freelance"]);
   });
 
-  it("BUD-17@PoC FR 2: a cleared cell (amount null) is back to the default and keeps its version", () => {
+  it("BUD-17@poc FR 2: a cleared cell (amount null) is back to the default and keeps its version", () => {
     const g = planGrid(input({ cells: [cell("2026-12", "limit", "groceries", null, 3)] }));
     expect(g.expenses.groups[0]!.categories[0]!.cells[1]).toEqual({
       amount: eur("4200"),
@@ -267,19 +267,19 @@ describe("BUD-17@PoC a): the grid «План»", () => {
     });
   });
 
-  it("BUD-17@PoC FR 1: months before the budget's first period plan nothing", () => {
+  it("BUD-17@poc FR 1: months before the budget's first period plan nothing", () => {
     const g = planGrid(input({ firstPeriod: "2026-12" }));
     expect(g.months[0]).toEqual({ period: "2026-11", mode: "current", inBudget: false });
     expect(g.unallocated[0]).toBeNull();
     expect(g.unallocated[1]).toEqual({ kind: "unallocated", amount: eur("1100") });
   });
 
-  it("BUD-17@PoC EC1: a new category is empty in every month", () => {
+  it("BUD-17@poc EC1: a new category is empty in every month", () => {
     const g = planGrid(input({ categories: [cat("groceries"), cat("pets")] }));
     expect(g.expenses.groups[0]!.categories[1]!.cells.every((c) => c.amount === null)).toBe(true);
   });
 
-  it("BUD-17@PoC EC2: a hidden or merged category's row is gone from the grid", () => {
+  it("BUD-17@poc EC2: a hidden or merged category's row is gone from the grid", () => {
     const g = planGrid(
       input({
         categories: [
@@ -293,8 +293,8 @@ describe("BUD-17@PoC a): the grid «План»", () => {
   });
 });
 
-describe("BUD-17@PoC FR 1: the section's sum is the month's income plan", () => {
-  it("BUD-17@PoC FR 1: «Надходження» adds up to the month's income plan also when an income category with a plan is hidden or merged", () => {
+describe("BUD-17@poc FR 1: the section's sum is the month's income plan", () => {
+  it("BUD-17@poc FR 1: «Надходження» adds up to the month's income plan also when an income category with a plan is hidden or merged", () => {
     const months = gridMonths(TODAY);
     const categories = [
       income("salary"),
@@ -332,14 +332,14 @@ describe("BUD-17@PoC FR 1: the section's sum is the month's income plan", () => 
   });
 });
 
-describe("BUD-17@PoC FR 1 (lead decision 2026-11-26, row 231): the «План доходу» typed before is laid out on the rows", () => {
+describe("BUD-17@poc FR 1 (lead decision 2026-11-26, row 231): the «План доходу» typed before is laid out on the rows", () => {
   const uah = (a: string) => Money.of(a, "UAH");
   const typed = (amount: string) => cell("2026-12", "income", null, amount, 3);
   const byId = (...cs: BudgetCategory[]) => new Map(cs.map((c) => [c.id, c]));
   const share = (r: ReturnType<typeof legacyIncome>) =>
     Object.fromEntries((r?.cells ?? []).map((c) => [c.lineId, c.amount!.toDecimalString()]));
 
-  it("BUD-17@PoC FR 1: the shown categories in the budget's currency share it, largest plan first, the first also the excess — to the cent", () => {
+  it("BUD-17@poc FR 1: the shown categories in the budget's currency share it, largest plan first, the first also the excess — to the cent", () => {
     const plans = [
       { categoryId: "salary", amount: eur("3000") },
       { categoryId: "rent", amount: eur("1000") },
@@ -377,7 +377,7 @@ describe("BUD-17@PoC FR 1 (lead decision 2026-11-26, row 231): the «План д
     ]);
   });
 
-  it("BUD-17@PoC FR 1: a hidden or merged planned category keeps its plan, the shown ones share the rest — the month is the typed amount", () => {
+  it("BUD-17@poc FR 1: a hidden or merged planned category keeps its plan, the shown ones share the rest — the month is the typed amount", () => {
     const plans = [
       { categoryId: "salary", amount: eur("3000") },
       { categoryId: "rent", amount: eur("1000") },
@@ -414,7 +414,7 @@ describe("BUD-17@PoC FR 1 (lead decision 2026-11-26, row 231): the «План д
     expect(withCells(base, [typed("500")], cs, lines()).incomePlan).toEqual(eur("500"));
   });
 
-  it("BUD-17@PoC FR 1, business rules: a category in another currency gets no share and keeps its plan on top", () => {
+  it("BUD-17@poc FR 1, business rules: a category in another currency gets no share and keeps its plan on top", () => {
     const plans = [
       { categoryId: "salary", amount: eur("1000") },
       { categoryId: "rent", amount: uah("20000") },
@@ -425,7 +425,7 @@ describe("BUD-17@PoC FR 1 (lead decision 2026-11-26, row 231): the «План д
     expect(legacyIncome([plans[1]!], [typed("1400")], cs, "EUR")).toEqual({ cells: [], typed: eur("1400") });
   });
 
-  it("BUD-17@PoC FR 1: only the nil income cell is the typed «План доходу» — «Заощадження без цілі», a typed value in another currency, a month with an own value of a shown category take none", () => {
+  it("BUD-17@poc FR 1: only the nil income cell is the typed «План доходу» — «Заощадження без цілі», a typed value in another currency, a month with an own value of a shown category take none", () => {
     const plans = [{ categoryId: "salary", amount: eur("3000") }];
     const cs = byId(income("salary"), income("rent", { state: "hidden" }));
     expect(legacyIncome(plans, [cell("2026-12", "savings", null, "4000")], cs, "EUR")).toBeNull();

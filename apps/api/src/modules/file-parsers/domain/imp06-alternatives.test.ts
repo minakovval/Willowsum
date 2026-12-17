@@ -4,8 +4,8 @@ import { analyzeTable, type StatementAnalysis } from "./index.ts";
 const table = (lines: readonly string[]) => lines.map((l) => l.split(";"));
 const roleOf = (a: StatementAnalysis, column: number) => a.columns[column - 1]!.role;
 
-describe("IMP-06@PoC: alternatives and evidence of the engine's decisions", () => {
-  it("IMP-06@PoC AC8: an ambiguous date column gives «day-month» and «month-day» with scores, examples and the evidence of the choice", () => {
+describe("IMP-06@poc: alternatives and evidence of the engine's decisions", () => {
+  it("IMP-06@poc AC8: an ambiguous date column gives «day-month» and «month-day» with scores, examples and the evidence of the choice", () => {
     const a = analyzeTable(
       table([
         "Дата;Сума;Опис",
@@ -26,14 +26,14 @@ describe("IMP-06@PoC: alternatives and evidence of the engine's decisions", () =
     expect(dates.evidence).toEqual([{ code: "no-day-over-12", count: 3 }]);
   });
 
-  it("IMP-06@PoC FR 12: a date column with no day over 12 is read day-month at 0.55 with «порядок дати припущено»", () => {
+  it("IMP-06@poc FR 12: a date column with no day over 12 is read day-month at 0.55 with «порядок дати припущено»", () => {
     const a = analyzeTable(table(["Date;Amount", "01/02/2026;1.00", "03/04/2026;2.00"]), 0);
     expect(a.dates!.chosen.value.order).toBe("dmy");
     expect(a.dates!.chosen.score).toBe(0.55);
     expect(a.dates!.flags).toEqual(["date-order-assumed"]);
   });
 
-  it("IMP-06@PoC FR 12: a cell neither order reads (a «00.00.0000» placeholder) does not hide «порядок дати припущено»", () => {
+  it("IMP-06@poc FR 12: a cell neither order reads (a «00.00.0000» placeholder) does not hide «порядок дати припущено»", () => {
     const a = analyzeTable(
       table([
         "Дата;Сума",
@@ -51,7 +51,7 @@ describe("IMP-06@PoC: alternatives and evidence of the engine's decisions", () =
     expect(a.dates!.evidence).toEqual([{ code: "no-day-over-12", count: 5 }]);
   });
 
-  it("IMP-06@PoC FR 8: a day over 12 decides the order, the evidence names it and the other order cannot read it", () => {
+  it("IMP-06@poc FR 8: a day over 12 decides the order, the evidence names it and the other order cannot read it", () => {
     const a = analyzeTable(table(["Date;Amount", "03/25/2026;1.00", "04/01/2026;2.00"]), 0);
     const dates = a.dates!;
     expect(dates.chosen.value).toEqual({ order: "mdy", format: "MM/DD/YYYY" });
@@ -63,13 +63,13 @@ describe("IMP-06@PoC: alternatives and evidence of the engine's decisions", () =
     expect(dmy.examples[0]).toEqual({ cell: "03/25/2026", reads: null });
   });
 
-  it("IMP-06@PoC FR 8: ISO dates are read year first", () => {
+  it("IMP-06@poc FR 8: ISO dates are read year first", () => {
     const a = analyzeTable(table(["Date;Amount", "2026-03-25 14:05;1.00", "2026-04-01 09:00;2.00"]), 0);
     expect(a.dates!.chosen.value).toEqual({ order: "ymd", format: "YYYY-MM-DD HH:mm" });
     expect(a.dates!.evidence[0]!.code).toBe("year-first");
   });
 
-  it("IMP-06@PoC FR 8: the number format has alternatives with live readings and the evidence of its separators", () => {
+  it("IMP-06@poc FR 8: the number format has alternatives with live readings and the evidence of its separators", () => {
     const a = analyzeTable(
       table(["Дата;Сума;Залишок", "01.03.2026;-120,50;1 000,00", "02.03.2026;-5,00;995,00"]),
       0,
@@ -95,7 +95,7 @@ describe("IMP-06@PoC: alternatives and evidence of the engine's decisions", () =
     );
   });
 
-  it("IMP-06@PoC FR 11: four «d,ddd» values, at least 75 % ending in «00», are thousands and flagged «неоднозначне ціле»", () => {
+  it("IMP-06@poc FR 11: four «d,ddd» values, at least 75 % ending in «00», are thousands and flagged «неоднозначне ціле»", () => {
     const a = analyzeTable(
       table(["Date;Amount", "01.03.2026;1,200", "02.03.2026;2,500", "03.03.2026;3,100", "04.03.2026;4,000"]),
       0,
@@ -106,7 +106,7 @@ describe("IMP-06@PoC: alternatives and evidence of the engine's decisions", () =
     expect(a.numbers!.evidence[0]).toMatchObject({ code: "ambiguous-integers", count: 4 });
   });
 
-  it("IMP-06@PoC FR 8: every column's role has alternatives, examples read under it and the evidence of header and content", () => {
+  it("IMP-06@poc FR 8: every column's role has alternatives, examples read under it and the evidence of header and content", () => {
     const a = analyzeTable(
       table([
         "Дата операції;Дата валютування;Сума;Валюта;Призначення платежу;Залишок",
@@ -138,14 +138,14 @@ describe("IMP-06@PoC: alternatives and evidence of the engine's decisions", () =
     });
   });
 
-  it("IMP-06@PoC FR 8: a role one column already took goes to the next column's next hypothesis, with the evidence", () => {
+  it("IMP-06@poc FR 8: a role one column already took goes to the next column's next hypothesis, with the evidence", () => {
     const a = analyzeTable(table(["Сума;Сума;Опис", "1,00;2,00;a", "3,00;4,00;b"]), 0);
     expect(roleOf(a, 1).chosen.value).toBe("amount");
     expect(roleOf(a, 2).chosen.value).not.toBe("amount");
     expect(roleOf(a, 2).evidence).toContainEqual({ code: "role-taken", word: "amount", column: 1 });
   });
 
-  it("IMP-06@PoC FR 8: the sign — printed negatives, debit and credit columns, an indicator column, all positive", () => {
+  it("IMP-06@poc FR 8: the sign — printed negatives, debit and credit columns, an indicator column, all positive", () => {
     const printed = analyzeTable(table(["Date;Amount", "01.03.2026;-1,50", "02.03.2026;2,00"]), 0).sign!;
     expect(printed.chosen.value).toBe("as-printed");
     expect(printed.evidence[0]).toMatchObject({
@@ -184,7 +184,7 @@ describe("IMP-06@PoC: alternatives and evidence of the engine's decisions", () =
     expect(positive.alternatives[0]!.value).toBe("invert");
   });
 
-  it("IMP-06@PoC FR 8: the table and the currency are explained (header row, rows before it, data rows; a code in a header)", () => {
+  it("IMP-06@poc FR 8: the table and the currency are explained (header row, rows before it, data rows; a code in a header)", () => {
     const a = analyzeTable(
       table(["Рахунок:;UA00", "Дата;Сума (EUR);Опис", "01.03.2026;-1,50;a", "02.03.2026;2,00;b"]),
       1,
@@ -207,14 +207,14 @@ describe("IMP-06@PoC: alternatives and evidence of the engine's decisions", () =
     expect(none.currency).toEqual({ mode: "unknown", code: null, evidence: [{ code: "no-currency" }] });
   });
 
-  it("IMP-06@PoC FR 8: without a header row the roles come from content alone", () => {
+  it("IMP-06@poc FR 8: without a header row the roles come from content alone", () => {
     const a = analyzeTable(table(["01.03.2026;-1,50;Кава", "02.03.2026;2,00;Хліб"]), null);
     expect(a.table.headerRow).toBeNull();
     expect(a.table.evidence[0]).toEqual({ code: "no-header-row" });
     expect(a.columns.map((c) => c.role.chosen.value)).toEqual(["date", "amount", "description"]);
   });
 
-  it("IMP-06@PoC FR 9: the same table gives the same analysis, byte for byte", () => {
+  it("IMP-06@poc FR 9: the same table gives the same analysis, byte for byte", () => {
     const rows = table(["Дата;Сума;Опис", "01.03.2026;-120,50;Кава", "02.03.2026;-5,00;Хліб"]);
     expect(JSON.stringify(analyzeTable(rows, 0))).toBe(
       JSON.stringify(analyzeTable(structuredClone(rows), 0)),

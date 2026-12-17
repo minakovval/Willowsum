@@ -1,10 +1,10 @@
 import { expect, test } from "./fixtures.ts";
 
 /**
- * CMP-22@PoC AC5 in a real browser at 1280 px: in the gallery a list swaps between its skeleton and its content;
+ * CMP-22@poc AC5 in a real browser at 1280 px: in the gallery a list swaps between its skeleton and its content;
  * the list heading and the neighbouring block below keep their vertical position to the pixel.
  */
-test("CMP-22@PoC AC5: the skeleton is replaced by its content without moving the heading or the next block", async ({
+test("CMP-22@poc AC5: the skeleton is replaced by its content without moving the heading or the next block", async ({
   page,
 }) => {
   await page.goto("/#/gallery/tokens");
@@ -24,7 +24,7 @@ test("CMP-22@PoC AC5: the skeleton is replaced by its content without moving the
   expect({ heading: await top("h3"), next: await top(".gallery-skeleton__neighbour") }).toEqual(before);
 });
 
-test("CMP-22@PoC AC5: «Ще завантажується…» after 3 s moves neither the heading nor the next block", async ({
+test("CMP-22@poc AC5: «Ще завантажується…» after 3 s moves neither the heading nor the next block", async ({
   page,
 }) => {
   await page.clock.install();

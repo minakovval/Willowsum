@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { validateRecipe } from "./index.ts";
 
 /** Security review of PR #602: every pattern of a recipe meets the dialect, every level refuses unknown keys. */
-describe("IMP-06@PoC FR 2, FR 3: the recipe check leaves no pattern and no level out (security review)", () => {
+describe("IMP-06@poc FR 2, FR 3: the recipe check leaves no pattern and no level out (security review)", () => {
   const errorsOf = (recipe: object) => {
     const checked = validateRecipe({ schemaVersion: 1, ...recipe });
     return checked.ok ? [] : checked.errors;
   };
 
-  it("IMP-06@PoC FR 3: the patterns of the footer, the currency, the account, the filters and the extraction are all checked", () => {
+  it("IMP-06@poc FR 3: the patterns of the footer, the currency, the account, the filters and the extraction are all checked", () => {
     const unsafe = String.raw`(a)\1`;
     const reason = "backreference";
     expect(errorsOf({ file: { footerPattern: unsafe } })).toEqual([
@@ -28,7 +28,7 @@ describe("IMP-06@PoC FR 2, FR 3: the recipe check leaves no pattern and no level
     ]);
   });
 
-  it("IMP-06@PoC FR 2: an unknown key is refused in every group of rules", () => {
+  it("IMP-06@poc FR 2: an unknown key is refused in every group of rules", () => {
     const levels: [object, string][] = [
       [{ file: { x: 1 } }, "file.x"],
       [{ columns: [{ column: 1, role: "date", x: 1 }] }, "columns[0].x"],
@@ -44,7 +44,7 @@ describe("IMP-06@PoC FR 2, FR 3: the recipe check leaves no pattern and no level
   });
 
   // Defect at 652ddc57 (see sec602-safe-pattern.test.ts): passes with the program bound (fixed in review round 1; was `it.fails`).
-  it("IMP-06@PoC FR 3: a pattern whose expanded program is too large is refused as unsafe", () => {
+  it("IMP-06@poc FR 3: a pattern whose expanded program is too large is refused as unsafe", () => {
     expect(errorsOf({ filters: { ignoreRows: [`(?:${"()".repeat(93)}){100}b`] } })).toEqual([
       { code: "UNSAFE_PATTERN", path: "filters.ignoreRows[0]", reason: "too-complex" },
     ]);

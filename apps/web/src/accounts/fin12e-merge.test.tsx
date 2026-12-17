@@ -6,7 +6,7 @@ import type { Account } from "./api.ts";
 import type { AccountDetail } from "./card.ts";
 
 /**
- * FIN-12@PoC FR 12 (UI) — S-055 «Об'єднати рахунки» (canvas PocMoneyMergeAcc and its «Тексти» board) on
+ * FIN-12@poc FR 12 (UI) — S-055 «Об'єднати рахунки» (canvas PocMoneyMergeAcc and its «Тексти» board) on
  * `POST /v1/accounts/{id}/merge`: the menu item of the card, the choice of the duplicate, the choice of the opening
  * balance (owner decision 2026-11-28) and the warning about transfers that stop being transfers. Synthetic data only.
  */
@@ -124,8 +124,8 @@ beforeEach(() => {
   resetAuthState();
 });
 
-describe("FIN-12@PoC FR 12 S-055 «Об'єднати рахунки»", () => {
-  it("FIN-12@PoC FR 12: the dialog lists only active accounts of the same group and kind; the kept account is not offered", async () => {
+describe("FIN-12@poc FR 12 S-055 «Об'єднати рахунки»", () => {
+  it("FIN-12@poc FR 12: the dialog lists only active accounts of the same group and kind; the kept account is not offered", async () => {
     renderAt(at, api().client);
     const dialog = await openMerge();
     expect(dialog.getAttribute("aria-modal")).toBe("true");
@@ -138,7 +138,7 @@ describe("FIN-12@PoC FR 12 S-055 «Об'єднати рахунки»", () => {
     expect(within(dialog).queryByText(/Картка/)).toBeNull();
   });
 
-  it("FIN-12@PoC FR 12: while the accounts are read the dialog shows rows of the list (Е-5 rule 5), not bars of text", async () => {
+  it("FIN-12@poc FR 12: while the accounts are read the dialog shows rows of the list (Е-5 rule 5), not bars of text", async () => {
     let release: () => void = () => {};
     const gate = new Promise<void>((r) => (release = r));
     renderAt(
@@ -161,7 +161,7 @@ describe("FIN-12@PoC FR 12 S-055 «Об'єднати рахунки»", () => {
     expect(dialog.querySelector(".ws-skeleton-row")).toBeNull();
   });
 
-  it("FIN-12@PoC FR 12: a pair with no other account of the group and kind says so and cannot be merged", async () => {
+  it("FIN-12@poc FR 12: a pair with no other account of the group and kind says so and cannot be merged", async () => {
     renderAt(
       at,
       api({
@@ -175,7 +175,7 @@ describe("FIN-12@PoC FR 12 S-055 «Об'єднати рахунки»", () => {
     );
   });
 
-  it("FIN-12@PoC FR 12: «Об'єднати» without a chosen account sends nothing and asks to choose", async () => {
+  it("FIN-12@poc FR 12: «Об'єднати» without a chosen account sends nothing and asks to choose", async () => {
     const fake = api();
     renderAt(at, fake.client);
     const dialog = await openMerge();
@@ -185,7 +185,7 @@ describe("FIN-12@PoC FR 12 S-055 «Об'єднати рахунки»", () => {
     expect(merges(fake.sent)).toHaveLength(0);
   });
 
-  it("FIN-12@PoC AC8: the chosen duplicate is merged into the open account in one request and the card reads again", async () => {
+  it("FIN-12@poc AC8: the chosen duplicate is merged into the open account in one request and the card reads again", async () => {
     const fake = api();
     renderAt(at, fake.client);
     const dialog = await openMerge();
@@ -200,7 +200,7 @@ describe("FIN-12@PoC FR 12 S-055 «Об'єднати рахунки»", () => {
     );
   });
 
-  it("FIN-12@PoC AC20: different opening balances of a manual and an imported account — the dialog asks, «manual» is the default", async () => {
+  it("FIN-12@poc AC20: different opening balances of a manual and an imported account — the dialog asks, «manual» is the default", async () => {
     const fake = api({
       [`POST /v1/accounts/${KEPT_ID}/merge`]: (_url, body) =>
         (body as { openingBalance?: string }).openingBalance
@@ -230,7 +230,7 @@ describe("FIN-12@PoC FR 12 S-055 «Об'єднати рахунки»", () => {
     ]);
   });
 
-  it("FIN-12@PoC AC20: two accounts of one source name the choices by role — «kept» (default), «merged», «sum»", async () => {
+  it("FIN-12@poc AC20: two accounts of one source name the choices by role — «kept» (default), «merged», «sum»", async () => {
     renderAt(
       at,
       api({
@@ -262,7 +262,7 @@ describe("FIN-12@PoC FR 12 S-055 «Об'єднати рахунки»", () => {
     expect(options[0]!.checked).toBe(true);
   });
 
-  it("FIN-12@PoC FR 12: the dialog warns that a transfer between the two accounts stops being a transfer", async () => {
+  it("FIN-12@poc FR 12: the dialog warns that a transfer between the two accounts stops being a transfer", async () => {
     renderAt(at, api().client);
     const dialog = await openMerge();
     fireEvent.click(await within(dialog).findByRole("radio"));
@@ -274,7 +274,7 @@ describe("FIN-12@PoC FR 12 S-055 «Об'єднати рахунки»", () => {
     );
   });
 
-  it("FIN-12@PoC FR 12: dissolved transfers reported by the server are shown with their count before the dialog is closed", async () => {
+  it("FIN-12@poc FR 12: dissolved transfers reported by the server are shown with their count before the dialog is closed", async () => {
     renderAt(
       at,
       api({
@@ -295,7 +295,7 @@ describe("FIN-12@PoC FR 12 S-055 «Об'єднати рахунки»", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("FIN-12@PoC FR 12: a refusal is shown in the dialog (pending postings, unmovable records, any other) and the dialog stays", async () => {
+  it("FIN-12@poc FR 12: a refusal is shown in the dialog (pending postings, unmovable records, any other) and the dialog stays", async () => {
     const reply: { current: Reply } = { current: problem(409, "ACCOUNT_POSTINGS_PENDING") };
     renderAt(at, api({ [`POST /v1/accounts/${KEPT_ID}/merge`]: () => reply.current }).client);
     const dialog = await openMerge();
@@ -324,7 +324,7 @@ describe("FIN-12@PoC FR 12 S-055 «Об'єднати рахунки»", () => {
     expect(screen.getByRole("dialog")).toBe(dialog);
   });
 
-  it("FIN-12@PoC FR 12: Escape closes the dialog and the focus returns to «Ще дії»", async () => {
+  it("FIN-12@poc FR 12: Escape closes the dialog and the focus returns to «Ще дії»", async () => {
     renderAt(at, api().client);
     const more = await screen.findByRole("button", { name: "Ще дії" });
     await openMerge();

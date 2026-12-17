@@ -16,7 +16,7 @@ import { createTransactionsServices } from "../src/modules/transactions/index.ts
 import { leakText } from "./leak-text.ts";
 
 /**
- * FIN-03@PoC a) (wave 2 row 15), through the real API on a real PostgreSQL: a transaction entered by hand is one
+ * FIN-03@poc a) (wave 2 row 15), through the real API on a real PostgreSQL: a transaction entered by hand is one
  * journal event on its account's subaccount, changed by a correction and deleted by a reversal; the list «Транзакції»
  * runs on the universal list engine (DAT-01) with its whitelists, numbered pages and the totals of income, expenses
  * and the difference in the profile currency at the official rate of each transaction's date. Every name and amount
@@ -208,7 +208,7 @@ describe("PR #235 security: isolation, whitelists, idempotency, erasure", () => 
         WHERE n.nspname = 'transactions' AND c.relkind = 'r' ORDER BY 1`,
     );
     expect(rls).toEqual([
-      // The copies of deleted transactions kept for «Відмінити» (DS-03@PoC AC10, migrations/0020_deleted_transactions.sql).
+      // The copies of deleted transactions kept for «Відмінити» (DS-03@poc AC10, migrations/0020_deleted_transactions.sql).
       { relname: "deleted_transactions", relrowsecurity: true, relforcerowsecurity: true },
       // The doubtful pairs an import left to decide (IMP-04@main-flows AC12, migrations/0025_doubtful_pairs.sql).
       { relname: "doubtful_pairs", relrowsecurity: true, relforcerowsecurity: true },
@@ -372,7 +372,7 @@ describe("PR #235 security: isolation, whitelists, idempotency, erasure", () => 
 });
 
 describe("PR #235 security: a closed account stays read only", () => {
-  it("FIN-12@PoC FR 8 via FIN-03: a transaction cannot be moved off a closed account to an active one (409); balances unchanged", async () => {
+  it("FIN-12@poc FR 8 via FIN-03: a transaction cannot be moved off a closed account to an active one (409); balances unchanged", async () => {
     const space = await newSpace();
     const closed = await createAccount(space, { name: "Старий", amount: "0.00" });
     const open = await createAccount(space, { name: "Новий", amount: "0.00" });
@@ -390,7 +390,7 @@ describe("PR #235 security: a closed account stays read only", () => {
 });
 
 describe("PR #235 security: the journal follows a change of date alone", () => {
-  it("FIN-03@PoC FR 2: changing only «Дата» corrects the journal event to the new operation date", async () => {
+  it("FIN-03@poc FR 2: changing only «Дата» corrects the journal event to the new operation date", async () => {
     const space = await newSpace();
     const account = await createAccount(space, { name: "Щоденний", amount: "100.00" });
     const t = await add(space, tx(account, "-10.00", { date: "2026-10-15" }));

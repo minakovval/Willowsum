@@ -22,7 +22,7 @@ import { createTransactionsServices } from "../src/modules/transactions/index.ts
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * FIN-03@PoC FR 13 (server part of the sort and the search), through the real API on a real PostgreSQL: the list orders
+ * FIN-03@poc FR 13 (server part of the sort and the search), through the real API on a real PostgreSQL: the list orders
  * and searches by the name a row SHOWS (pair account, merchant, counterparty, bank description) and «Сума» orders by the
  * amount in the space's currency, a row with no rate last in both directions. Synthetic names, amounts and rates.
  */
@@ -198,7 +198,7 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-03@PoC FR 13 (sort): by the shown name", () => {
+describe("FIN-03@poc FR 13 (sort): by the shown name", () => {
   async function names(space: Space) {
     const from = await account(space, "Foxtrot");
     const to = await account(space, "Echo");
@@ -227,7 +227,7 @@ describe("FIN-03@PoC FR 13 (sort): by the shown name", () => {
   }
   const tie = (a: string, b: string) => byId([a, b]);
 
-  it("FIN-03@PoC FR 13 (sort): ascending follows the shown name — pair account, merchant, counterparty, bank description — ties by id, nameless last", async () => {
+  it("FIN-03@poc FR 13 (sort): ascending follows the shown name — pair account, merchant, counterparty, bank description — ties by id, nameless last", async () => {
     const space = await newSpace();
     const i = await names(space);
     const asc = await list(space, "sort=shownName&pageSize=100");
@@ -235,7 +235,7 @@ describe("FIN-03@PoC FR 13 (sort): by the shown name", () => {
     expect(asc.ids).toEqual([i.alpha, ...tie(i.beta, i.betaTwin), i.bank, i.merchant, i.out, i.into, i.none]);
   });
 
-  it("FIN-03@PoC FR 13 (sort): descending reverses the names, ties stay by id, the nameless row stays last", async () => {
+  it("FIN-03@poc FR 13 (sort): descending reverses the names, ties stay by id, the nameless row stays last", async () => {
     const space = await newSpace();
     const i = await names(space);
     const desc = await list(space, "sort=-shownName&pageSize=100");
@@ -250,7 +250,7 @@ describe("FIN-03@PoC FR 13 (sort): by the shown name", () => {
     ]);
   });
 
-  it("FIN-03@PoC FR 13 (sort): pages are stable — page 1 and 2 together are the whole order, no row twice or missing, in both directions", async () => {
+  it("FIN-03@poc FR 13 (sort): pages are stable — page 1 and 2 together are the whole order, no row twice or missing, in both directions", async () => {
     const space = await newSpace();
     const acc = await account(space, "Основний");
     const ids: string[] = [];
@@ -266,7 +266,7 @@ describe("FIN-03@PoC FR 13 (sort): by the shown name", () => {
     }
   });
 
-  it("FIN-03@PoC FR 13 (sort): another space's rows and merchants never appear or change the order", async () => {
+  it("FIN-03@poc FR 13 (sort): another space's rows and merchants never appear or change the order", async () => {
     const mine = await newSpace();
     const theirs = await newSpace();
     const a = await add(mine, await account(mine, "Мій"), "-1.00", "EUR", "Mid");
@@ -285,7 +285,7 @@ describe("FIN-03@PoC FR 13 (sort): by the shown name", () => {
     expect((await list(theirs, "sort=-shownName")).ids).toEqual([b]);
   });
 
-  it("FIN-03@PoC FR 13 (sort): an unknown sort is 400, more than three keys is 400", async () => {
+  it("FIN-03@poc FR 13 (sort): an unknown sort is 400, more than three keys is 400", async () => {
     const space = await newSpace();
     expect((await call(space, "GET", "/v1/transactions?sort=nope")).statusCode).toBe(400);
     expect(
@@ -294,7 +294,7 @@ describe("FIN-03@PoC FR 13 (sort): by the shown name", () => {
   });
 });
 
-describe("FIN-03@PoC FR 13 (sort): by the amount in the space's currency", () => {
+describe("FIN-03@poc FR 13 (sort): by the amount in the space's currency", () => {
   async function amounts(space: Space) {
     const eur = await account(space, "Євро");
     const uah = await account(space, "Гривня", "UAH");
@@ -311,21 +311,21 @@ describe("FIN-03@PoC FR 13 (sort): by the amount in the space's currency", () =>
     };
   }
 
-  it("FIN-03@PoC FR 13 (sort): ascending by baseAmount — converted rows by their space-currency value, ties by id, rows with no rate last", async () => {
+  it("FIN-03@poc FR 13 (sort): ascending by baseAmount — converted rows by their space-currency value, ties by id, rows with no rate last", async () => {
     const space = await newSpace();
     const i = await amounts(space);
     const asc = await list(space, "sort=baseAmount&pageSize=100");
     expect(asc.ids).toEqual([i.uahOut, ...byId([i.eur, i.eurTwin]), i.uahIn, ...byId([i.usdOut, i.usdIn])]);
   });
 
-  it("FIN-03@PoC FR 13 (sort): descending by baseAmount — rows with no rate still last", async () => {
+  it("FIN-03@poc FR 13 (sort): descending by baseAmount — rows with no rate still last", async () => {
     const space = await newSpace();
     const i = await amounts(space);
     const desc = await list(space, "sort=-baseAmount&pageSize=100");
     expect(desc.ids).toEqual([i.uahIn, ...byId([i.eur, i.eurTwin]), i.uahOut, ...byId([i.usdOut, i.usdIn])]);
   });
 
-  it("FIN-03@PoC FR 13 (sort): baseAmount pages are stable and household-scoped", async () => {
+  it("FIN-03@poc FR 13 (sort): baseAmount pages are stable and household-scoped", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const acc = await account(space, "Основний");
@@ -342,7 +342,7 @@ describe("FIN-03@PoC FR 13 (sort): by the amount in the space's currency", () =>
     }
   });
 
-  it("FIN-03@PoC FR 13 (sort): the old sort by amount is unchanged (compatible contract)", async () => {
+  it("FIN-03@poc FR 13 (sort): the old sort by amount is unchanged (compatible contract)", async () => {
     const space = await newSpace();
     const i = await amounts(space);
     const asc = await list(space, "sort=amount&pageSize=100");
@@ -351,8 +351,8 @@ describe("FIN-03@PoC FR 13 (sort): by the amount in the space's currency", () =>
   });
 });
 
-describe("FIN-03@PoC FR 13 (search): by the shown name", () => {
-  it("FIN-03@PoC FR 13 (search): finds a row by its shown name — pair account, merchant, bank description — and still by counterparty and description", async () => {
+describe("FIN-03@poc FR 13 (search): by the shown name", () => {
+  it("FIN-03@poc FR 13 (search): finds a row by its shown name — pair account, merchant, bank description — and still by counterparty and description", async () => {
     const space = await newSpace();
     const from = await account(space, "Foxtrot");
     const to = await account(space, "Echo");
@@ -376,7 +376,7 @@ describe("FIN-03@PoC FR 13 (search): by the shown name", () => {
     expect((await list(space, "filter=search.has:nothing-like-it")).count).toBe(0);
   });
 
-  it("FIN-03@PoC FR 13 (search): the text is literal (% and _), combines with another filter and with the count, and pages keep the same set", async () => {
+  it("FIN-03@poc FR 13 (search): the text is literal (% and _), combines with another filter and with the count, and pages keep the same set", async () => {
     const space = await newSpace();
     const acc = await account(space, "Основний");
     const hit = await add(space, acc, "-1.00", "EUR", "100% milk");
@@ -396,7 +396,7 @@ describe("FIN-03@PoC FR 13 (search): by the shown name", () => {
     ).toBe(400);
   });
 
-  it("FIN-03@PoC FR 13 (search): never finds a row of another space, even by a merchant name of the same key", async () => {
+  it("FIN-03@poc FR 13 (search): never finds a row of another space, even by a merchant name of the same key", async () => {
     const mine = await newSpace();
     const theirs = await newSpace();
     const a = await add(mine, await account(mine, "Мій"), "-1.00", "EUR", "Mine");

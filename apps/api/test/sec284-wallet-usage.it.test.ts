@@ -20,7 +20,7 @@ import {
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * PR 284 security review (file apps/api/test/sec284-wallet-usage.it.test.ts) (IMP-02@PoC FR 15, AC14): a currency «з транзакціями» stays — also when the journal does not
+ * PR 284 security review (file apps/api/test/sec284-wallet-usage.it.test.ts) (IMP-02@poc FR 15, AC14): a currency «з транзакціями» stays — also when the journal does not
  * hold its transaction yet («Очікує», or a posted one whose hand-off has not run). Wiring as fin03-states-splits.
  * Every name and amount is synthetic; the session is the test's principal header; the clock is fixed.
  */
@@ -190,7 +190,7 @@ async function journal(householdId: string) {
 }
 
 describe("PR 284 security: a wallet with transactions the journal does not hold yet stays (IMP-02 FR 15, AC14)", () => {
-  it("IMP-02@PoC FR 15: a PLN wallet with an «Очікує» transaction cannot be removed — the transaction row would be left without its wallet", async () => {
+  it("IMP-02@poc FR 15: a PLN wallet with an «Очікує» transaction cannot be removed — the transaction row would be left without its wallet", async () => {
     const space = await newSpace();
     const id = await multi(space);
     const t = await add(space, plnTx(id, "pending"));
@@ -215,7 +215,7 @@ describe("PR 284 security: a wallet with transactions the journal does not hold 
     ]);
   });
 
-  it("IMP-02@PoC FR 15: a PLN wallet whose posted transaction is not handed to the journal yet cannot be removed", async () => {
+  it("IMP-02@poc FR 15: a PLN wallet whose posted transaction is not handed to the journal yet cannot be removed", async () => {
     const space = await newSpace();
     const id = await multi(space);
     transactionsLedgerDown = true;
@@ -230,7 +230,7 @@ describe("PR 284 security: a wallet with transactions the journal does not hold 
     expect(await plnWallets(space.householdId, id)).toBe(1);
   });
 
-  it("IMP-02@PoC FR 15: a PLN wallet whose transaction was deleted can be removed again", async () => {
+  it("IMP-02@poc FR 15: a PLN wallet whose transaction was deleted can be removed again", async () => {
     const space = await newSpace();
     const id = await multi(space);
     const t = await add(space, plnTx(id, "pending"));
@@ -240,7 +240,7 @@ describe("PR 284 security: a wallet with transactions the journal does not hold 
     expect(await plnWallets(space.householdId, id)).toBe(0);
   });
 
-  it("IMP-02@PoC FR 15: a PLN wallet whose «Оновити залишок» is not in the journal yet is finished first, so it cannot be removed", async () => {
+  it("IMP-02@poc FR 15: a PLN wallet whose «Оновити залишок» is not in the journal yet is finished first, so it cannot be removed", async () => {
     const space = await newSpace();
     const id = await multi(space);
     movesLedgerDown = true;
@@ -258,7 +258,7 @@ describe("PR 284 security: a wallet with transactions the journal does not hold 
     expect(await plnWallets(space.householdId, id)).toBe(1);
   });
 
-  it("IMP-02@PoC FR 15: a PLN wallet whose only transaction is hidden and «Очікує» cannot be removed (hidden rows count too)", async () => {
+  it("IMP-02@poc FR 15: a PLN wallet whose only transaction is hidden and «Очікує» cannot be removed (hidden rows count too)", async () => {
     const space = await newSpace();
     const id = await multi(space);
     const t = await add(space, plnTx(id, "pending"));
@@ -296,7 +296,7 @@ const kindOf = async (space: Space, id: string) => {
 };
 
 describe("#290 item 3: «Кредит» ↔ «Кредитна картка» asks the same modules as removing a wallet (FIN-12 FR 5)", () => {
-  it("FIN-12@PoC FR 5: a credit card whose only transaction is «Очікує» keeps its kind — «Кредит» is refused, nothing changes", async () => {
+  it("FIN-12@poc FR 5: a credit card whose only transaction is «Очікує» keeps its kind — «Кредит» is refused, nothing changes", async () => {
     const space = await newSpace();
     const id = await card(space);
     await add(space, eurTx(id, "pending"));
@@ -308,7 +308,7 @@ describe("#290 item 3: «Кредит» ↔ «Кредитна картка» as
     expect(await journal(space.householdId)).toEqual(before);
   });
 
-  it("FIN-12@PoC FR 5: a credit card whose posted transaction is not handed to the journal yet keeps its kind", async () => {
+  it("FIN-12@poc FR 5: a credit card whose posted transaction is not handed to the journal yet keeps its kind", async () => {
     const space = await newSpace();
     const id = await card(space);
     transactionsLedgerDown = true;
@@ -323,7 +323,7 @@ describe("#290 item 3: «Кредит» ↔ «Кредитна картка» as
     expect(await kindOf(space, id)).toBe("credit-card");
   });
 
-  it("FIN-12@PoC FR 5: once its «Очікує» transaction is deleted, the card can become «Кредит»", async () => {
+  it("FIN-12@poc FR 5: once its «Очікує» transaction is deleted, the card can become «Кредит»", async () => {
     const space = await newSpace();
     const id = await card(space);
     const t = await add(space, eurTx(id, "pending"));

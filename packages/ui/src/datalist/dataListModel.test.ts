@@ -24,13 +24,13 @@ const rec = (id: string, values: DataListRecord["values"]): DataListRecord => ({
   card: { title: id },
 });
 
-describe("DAT-01@PoC v2 model", () => {
-  it("DAT-01@PoC v2 FR 4: the count of «Фільтри · N» is the number of filters that hold a value", () => {
+describe("DAT-01@accounts model", () => {
+  it("DAT-01@accounts FR 4: the count of «Фільтри · N» is the number of filters that hold a value", () => {
     expect(activeFilterCount({ ...EMPTY_DATA_LIST_STATE, filters: { kind: ["loan"], x: [] } })).toBe(1);
     expect(activeFilterCount(EMPTY_DATA_LIST_STATE)).toBe(0);
   });
 
-  it("DAT-01@PoC v2 FR 4: a filter keeps the matching records and the sort puts empty values last in both directions", () => {
+  it("DAT-01@accounts FR 4: a filter keeps the matching records and the sort puts empty values last in both directions", () => {
     const rows = [
       rec("b", { kind: "loan", name: "b" }),
       rec("a", { kind: "card", name: "a" }),
@@ -56,25 +56,25 @@ describe("DAT-01@PoC v2 model", () => {
     ).toEqual(["y", "x"]);
   });
 
-  it("DAT-01@PoC v2 FR 4: the sort goes ascending on the first press and descending on the next", () => {
+  it("DAT-01@accounts FR 4: the sort goes ascending on the first press and descending on the next", () => {
     const a = nextSort(null, "name");
     expect(a).toEqual({ key: "name", direction: "asc" });
     expect(nextSort(a, "name").direction).toBe("desc");
     expect(nextSort(a, "kind").direction).toBe("asc");
   });
 
-  it("DAT-01@PoC v2 FR 11: optional columns are off until the user adds them", () => {
+  it("DAT-01@accounts FR 11: optional columns are off until the user adds them", () => {
     expect(defaultHidden(fields)).toEqual(["note"]);
   });
 
-  it("DAT-01@PoC v2 FR 7: the state of a view ignores the order of keys and empty filters", () => {
+  it("DAT-01@accounts FR 7: the state of a view ignores the order of keys and empty filters", () => {
     const a = { ...EMPTY_DATA_LIST_STATE, filters: { kind: ["a", "b"], z: [] }, hidden: ["x", "y"] };
     const b = { ...EMPTY_DATA_LIST_STATE, filters: { kind: ["b", "a"] }, hidden: ["y", "x"] };
     expect(sameState(a, b)).toBe(true);
     expect(sameState(a, { ...b, mode: "table" })).toBe(false);
   });
 
-  it("DAT-01@PoC v2 EC2: a condition on a deleted attribute is switched off, the rest stays", () => {
+  it("DAT-01@accounts EC2: a condition on a deleted attribute is switched off, the rest stays", () => {
     const { state, dropped } = reconcileState(
       {
         mode: "table",

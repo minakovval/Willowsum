@@ -9,7 +9,7 @@ import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { Dialog } from "./Dialog.tsx";
 
 /**
- * DS-14@PoC items 6, 8, 9, 10 (live regions), 11 and criteria 2, 3, 4, 6 and DS-09@PoC edge case 2, on the real
+ * DS-14@poc items 6, 8, 9, 10 (live regions), 11 and criteria 2, 3, 4, 6 and DS-09@poc edge case 2, on the real
  * components. jsdom has no `showModal` and no Tab movement: `tab()` moves focus the way a browser does unless the
  * component takes the key. The stylesheet items are in `styles/ds14-items.test.ts`. Synthetic texts only.
  */
@@ -79,8 +79,8 @@ function openIt(ui = <Page />) {
   return opener;
 }
 
-describe("DS-14@PoC dialogs: focus goes in, stays, and returns", () => {
-  it("DS-14@PoC FR 9, AC3: focus moves inside the dialog and Tab and Shift+Tab never reach the page behind it", () => {
+describe("DS-14@poc dialogs: focus goes in, stays, and returns", () => {
+  it("DS-14@poc FR 9, AC3: focus moves inside the dialog and Tab and Shift+Tab never reach the page behind it", () => {
     openIt();
     const dialog = dialogEl()!;
     expect(dialog.contains(document.activeElement)).toBe(true);
@@ -104,7 +104,7 @@ describe("DS-14@PoC dialogs: focus goes in, stays, and returns", () => {
   });
 
   it.each(["dialog", "confirm"] as const)(
-    "DS-14@PoC FR 9, AC2: Esc closes the %s and focus returns to the button that opened it",
+    "DS-14@poc FR 9, AC2: Esc closes the %s and focus returns to the button that opened it",
     (kind) => {
       const opener = openIt(<Page kind={kind} />);
       expect(dialogEl()).not.toBeNull();
@@ -115,7 +115,7 @@ describe("DS-14@PoC dialogs: focus goes in, stays, and returns", () => {
     },
   );
 
-  it("DS-14@PoC EC1: the opener was redrawn while the dialog was open — focus returns to the new element with the same role and name", () => {
+  it("DS-14@poc EC1: the opener was redrawn while the dialog was open — focus returns to the new element with the same role and name", () => {
     function Redrawn() {
       const [open, setOpen] = useState(false);
       const [gen, setGen] = useState(0);
@@ -156,7 +156,7 @@ describe("DS-14@PoC dialogs: focus goes in, stays, and returns", () => {
   });
 
   it.each(["redrawn", "removed"] as const)(
-    "DS-14@PoC EC1: several equal buttons, the opener %s — focus is not moved to another one",
+    "DS-14@poc EC1: several equal buttons, the opener %s — focus is not moved to another one",
     (how) => {
       function Rows() {
         const [open, setOpen] = useState(false);
@@ -202,7 +202,7 @@ describe("DS-14@PoC dialogs: focus goes in, stays, and returns", () => {
     },
   );
 
-  it("DS-09@PoC EC2: two dialogs in a row — the new one is the only one open, above the page, and after it closes focus is back on the button that opened the first", () => {
+  it("DS-09@poc EC2: two dialogs in a row — the new one is the only one open, above the page, and after it closes focus is back on the button that opened the first", () => {
     function Chain() {
       const [step, setStep] = useState<0 | 1 | 2>(0);
       return (
@@ -239,7 +239,7 @@ describe("DS-14@PoC dialogs: focus goes in, stays, and returns", () => {
     expect(document.activeElement).toBe(opener);
   });
 
-  it("DS-14@PoC FR 11: a dialog body taller than the dialog is reachable and scrollable from the keyboard — one Tab stop, a named region", () => {
+  it("DS-14@poc FR 11: a dialog body taller than the dialog is reachable and scrollable from the keyboard — one Tab stop, a named region", () => {
     vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
       return this.classList.contains("ws-dialog-body") ? 900 : 0;
     });
@@ -259,8 +259,8 @@ describe("DS-14@PoC dialogs: focus goes in, stays, and returns", () => {
   });
 });
 
-describe("DS-14@PoC button in the loading state", () => {
-  it("DS-14@PoC FR 6, AC6: pressing a loading button twice sends the action once, and the button keeps its markup and size classes", () => {
+describe("DS-14@poc button in the loading state", () => {
+  it("DS-14@poc FR 6, AC6: pressing a loading button twice sends the action once, and the button keeps its markup and size classes", () => {
     const send = vi.fn();
     function Save() {
       const [busy, setBusy] = useState(false);
@@ -294,8 +294,8 @@ describe("DS-14@PoC button in the loading state", () => {
   });
 });
 
-describe("DS-14@PoC live regions", () => {
-  it("DS-14@PoC FR 10: an error is announced at once (an assertive region that exists before it is filled, or an alert); a result is announced politely, once, and never takes the focus", () => {
+describe("DS-14@poc live regions", () => {
+  it("DS-14@poc FR 10: an error is announced at once (an assertive region that exists before it is filled, or an alert); a result is announced politely, once, and never takes the focus", () => {
     function Amount() {
       const [value, setValue] = useState<string | null>("");
       return (
@@ -358,7 +358,7 @@ describe("DS-14@PoC live regions", () => {
   });
 });
 
-describe("DS-14@PoC skip links", () => {
+describe("DS-14@poc skip links", () => {
   const renderShell = () =>
     render(
       <I18nProvider>
@@ -382,7 +382,7 @@ describe("DS-14@PoC skip links", () => {
       </I18nProvider>,
     );
 
-  it("DS-14@PoC FR 8, AC4: the first Tab stop is «Перейти до вмісту», then «Перейти до навігації»; activating the first puts focus on the main area, the second on the navigation", () => {
+  it("DS-14@poc FR 8, AC4: the first Tab stop is «Перейти до вмісту», then «Перейти до навігації»; activating the first puts focus on the main area, the second on the navigation", () => {
     renderShell();
     const stops = [...document.querySelectorAll<HTMLElement>(FOCUSABLE)];
     expect(stops.slice(0, 2).map((s) => s.textContent)).toEqual([

@@ -38,8 +38,8 @@ const tabs = {
   ],
 };
 
-describe("DS-24@PoC v2 FR 1: page header template", () => {
-  it("DS-24@PoC v2 FR 1: title, actions and «…» are one row, «…» is the last control, tabs follow the header", () => {
+describe("DS-24@ui-base FR 1: page header template", () => {
+  it("DS-24@ui-base FR 1: title, actions and «…» are one row, «…» is the last control, tabs follow the header", () => {
     const { container } = render(
       <PageHeaderTemplate
         as="h2"
@@ -63,7 +63,7 @@ describe("DS-24@PoC v2 FR 1: page header template", () => {
     expect(block(".ws-page-template > .ws-page-header")).toContain("column-gap: var(--ws-space-5)");
   });
 
-  it("DS-24@PoC v2 FR 1: the «…» menu opens on Enter, the first item takes focus, arrows move, Escape closes and returns focus", () => {
+  it("DS-24@ui-base FR 1: the «…» menu opens on Enter, the first item takes focus, arrows move, Escape closes and returns focus", () => {
     render(<PageHeaderTemplate as="h2" title="Бюджет" more={items} />);
     const opener = screen.getByRole("button", { name: "Ще дії" });
     expect(opener.getAttribute("aria-haspopup")).toBe("menu");
@@ -80,7 +80,7 @@ describe("DS-24@PoC v2 FR 1: page header template", () => {
     expect(document.activeElement).toBe(opener);
   });
 
-  it("DS-24@PoC v2 FR 1: tabs are a tablist with one tab in the Tab order, arrows move and Home/End jump", () => {
+  it("DS-24@ui-base FR 1: tabs are a tablist with one tab in the Tab order, arrows move and Home/End jump", () => {
     const assign = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({ assign } as unknown as Location);
     render(<PageHeaderTemplate as="h2" title="Бюджет" tabs={tabs} />);
@@ -95,7 +95,7 @@ describe("DS-24@PoC v2 FR 1: page header template", () => {
     expect(assign).toHaveBeenLastCalledWith("#/a");
   });
 
-  it("DS-24@PoC v2 FR 1: one sub-page has no tabs; no actions and no «…» leave no empty controls (empty)", () => {
+  it("DS-24@ui-base FR 1: one sub-page has no tabs; no actions and no «…» leave no empty controls (empty)", () => {
     const { container } = render(
       <PageHeaderTemplate as="h2" title="Бюджет" tabs={{ ...tabs, items: tabs.items.slice(0, 1) }}>
         <p>Вміст</p>
@@ -106,7 +106,7 @@ describe("DS-24@PoC v2 FR 1: page header template", () => {
     expect(container.textContent).toContain("Вміст");
   });
 
-  it("DS-24@PoC v2 FR 1: a long title keeps the header one row of text and is cut with a tooltip when it does not fit (long text)", () => {
+  it("DS-24@ui-base FR 1: a long title keeps the header one row of text and is cut with a tooltip when it does not fit (long text)", () => {
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
     render(<PageHeaderTemplate as="h2" title={LONG} more={items} />);
@@ -115,7 +115,7 @@ describe("DS-24@PoC v2 FR 1: page header template", () => {
     expect(screen.getByRole("tooltip").textContent).toBe(LONG);
   });
 
-  it("DS-24@PoC v2 FR 1: a disabled action keeps its place and names the reason; loading shows a skeleton instead of the title", () => {
+  it("DS-24@ui-base FR 1: a disabled action keeps its place and names the reason; loading shows a skeleton instead of the title", () => {
     const { rerender } = render(
       <PageHeaderTemplate
         as="h2"
@@ -133,9 +133,9 @@ describe("DS-24@PoC v2 FR 1: page header template", () => {
   });
 });
 
-describe("DS-24@PoC v2 FR 1: label-value pairs", () => {
+describe("DS-24@ui-base FR 1: label-value pairs", () => {
   const edit = vi.fn();
-  it("DS-24@PoC v2 FR 1: pairs are a description list in one grid; an empty value shows «Не вказано»", () => {
+  it("DS-24@ui-base FR 1: pairs are a description list in one grid; an empty value shows «Не вказано»", () => {
     render(
       <LabelValueGrid
         label="Параметри"
@@ -155,14 +155,14 @@ describe("DS-24@PoC v2 FR 1: label-value pairs", () => {
     expect(edit).toHaveBeenCalledTimes(1);
   });
 
-  it("DS-24@PoC v2 FR 1: a long value wraps and a word without spaces breaks (long text)", () => {
+  it("DS-24@ui-base FR 1: a long value wraps and a word without spaces breaks (long text)", () => {
     render(<LabelValueGrid label="Параметри" items={[{ id: "a", label: "Опис", value: LONG }]} />);
     expect(screen.getByText(LONG)).toBeTruthy();
     expect(block(".ws-label-value__text")).toContain("overflow-wrap: anywhere");
     expect(block(".ws-label-value__value")).toContain("min-inline-size: 0");
   });
 
-  it("DS-24@PoC v2 FR 1: a pencil that cannot act keeps its place, does not fire and gives the reason (disabled)", () => {
+  it("DS-24@ui-base FR 1: a pencil that cannot act keeps its place, does not fire and gives the reason (disabled)", () => {
     const onClick = vi.fn();
     render(
       <LabelValueGrid
@@ -184,15 +184,15 @@ describe("DS-24@PoC v2 FR 1: label-value pairs", () => {
     expect(screen.getByText("Лише власник")).toBeTruthy();
   });
 
-  it("DS-24@PoC v2 FR 1: loading shows a skeleton and no list", () => {
+  it("DS-24@ui-base FR 1: loading shows a skeleton and no list", () => {
     render(<LabelValueGrid label="Параметри" loading items={[{ id: "a", label: "" }]} />);
     expect(screen.queryByRole("term")).toBeNull();
     expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
   });
 });
 
-describe("DS-24@PoC v2 FR 1: card header", () => {
-  it("DS-24@PoC v2 FR 1: the title is a heading in sentence case, the actions and «…» follow it, «…» last", () => {
+describe("DS-24@ui-base FR 1: card header", () => {
+  it("DS-24@ui-base FR 1: the title is a heading in sentence case, the actions and «…» follow it, «…» last", () => {
     const { container } = render(
       <CardHeader
         title="Регулярні платежі"
@@ -209,7 +209,7 @@ describe("DS-24@PoC v2 FR 1: card header", () => {
     expect(block(".ws-card-header__title")).not.toContain("uppercase");
   });
 
-  it("DS-24@PoC v2 FR 1: without actions there is no empty action box; a long title is cut with a tooltip (empty, long text)", () => {
+  it("DS-24@ui-base FR 1: without actions there is no empty action box; a long title is cut with a tooltip (empty, long text)", () => {
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
     vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(400);
@@ -222,8 +222,8 @@ describe("DS-24@PoC v2 FR 1: card header", () => {
   });
 });
 
-describe("DS-24@PoC v2 FR 1: empty state and tokens", () => {
-  it("DS-24@PoC v2 FR 1: the empty state template has icon, heading, text and the action only when allowed", () => {
+describe("DS-24@ui-base FR 1: empty state and tokens", () => {
+  it("DS-24@ui-base FR 1: the empty state template has icon, heading, text and the action only when allowed", () => {
     render(
       <EmptyState
         title="Додайте першу ціль"
@@ -237,7 +237,7 @@ describe("DS-24@PoC v2 FR 1: empty state and tokens", () => {
     expect(screen.queryByRole("link", { name: "Нова ціль" })).toBeNull();
   });
 
-  it("DS-24@PoC v2 FR 1: the template styles use tokens only and the templates hold no text of their own", () => {
+  it("DS-24@ui-base FR 1: the template styles use tokens only and the templates hold no text of their own", () => {
     const styles = [
       ".ws-page-template > .ws-page-header",
       ".ws-label-value",

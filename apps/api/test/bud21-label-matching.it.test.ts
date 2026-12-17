@@ -22,7 +22,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-21@PoC «Правила з історії розбору» b) (wave 2 row 234), module categories through import-sessions' history
+ * BUD-21@poc «Правила з історії розбору» b) (wave 2 row 234), module categories through import-sessions' history
  * routes on a real PostgreSQL: the labels of a history file matched with the space's tree on the step «Перевірка
  * розпізнавання», the missing categories created at the confirmation with one audit entry, the matching remembered for
  * the next file. Every file and label is synthetic; the clock is the test's.
@@ -235,8 +235,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("BUD-21@PoC FR 7: the file's labels and the space's tree", () => {
-  it("BUD-21@PoC AC6: «Авто · Пальне» shows the match with «Пальне», the other three that they are to be created, and no category is created before the confirmation", async () => {
+describe("BUD-21@poc FR 7: the file's labels and the space's tree", () => {
+  it("BUD-21@poc AC6: «Авто · Пальне» shows the match with «Пальне», the other three that they are to be created, and no category is created before the confirmation", async () => {
     const space = await newSpace();
     const { view } = await uploaded(space, AC6);
     const before = (await categories(space.householdId)).length;
@@ -266,7 +266,7 @@ describe("BUD-21@PoC FR 7: the file's labels and the space's tree", () => {
     expect((await categories(space.householdId)).length).toBe(before);
   });
 
-  it("BUD-21@PoC AC7: the confirmation creates «Мийка», «Ринок» (in the group of «Їжа») and «Кав'ярні» (in the history group), all «витрата», with one audit entry", async () => {
+  it("BUD-21@poc AC7: the confirmation creates «Мийка», «Ринок» (in the group of «Їжа») and «Кав'ярні» (in the history group), all «витрата», with one audit entry", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space, AC6);
     const res = await confirm(space, batchId, view.parseId);
@@ -304,7 +304,7 @@ describe("BUD-21@PoC FR 7: the file's labels and the space's tree", () => {
     // The derivation starts after the confirmation — BUD-21 c (row 235).
   });
 
-  it("BUD-21@PoC AC8: «Їжа · Ринок» matched with «Продукти» before the confirmation — «Ринок» is not created, its 212 rows have «Продукти»", async () => {
+  it("BUD-21@poc AC8: «Їжа · Ринок» matched with «Продукти» before the confirmation — «Ринок» is not created, its 212 rows have «Продукти»", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space, AC6);
     const groceries = (await named(space.householdId, "Продукти"))!;
@@ -344,7 +344,7 @@ describe("BUD-21@PoC FR 7: the file's labels and the space's tree", () => {
     });
   });
 
-  it("BUD-21@PoC FR 7: a choice the file or the tree does not have — or another space's category — is refused and nothing is created", async () => {
+  it("BUD-21@poc FR 7: a choice the file or the tree does not have — or another space's category — is refused and nothing is created", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space, AC6);
     const res = await confirm(space, batchId, view.parseId, {
@@ -372,7 +372,7 @@ describe("BUD-21@PoC FR 7: the file's labels and the space's tree", () => {
     expect(await auditOf(space.householdId, "categories.history")).toEqual([]);
   });
 
-  it("BUD-21@PoC FR 7: a label too long to be a category's name is a question; the confirmation is refused until it is matched", async () => {
+  it("BUD-21@poc FR 7: a label too long to be a category's name is a question; the confirmation is refused until it is matched", async () => {
     const space = await newSpace();
     const long = "Дуже довга назва категорії, яку користувач колись написав у своїй таблиці";
     const { batchId, view } = await uploaded(space, history(times(3, [long, "", "-10,00"])));
@@ -390,8 +390,8 @@ describe("BUD-21@PoC FR 7: the file's labels and the space's tree", () => {
   });
 });
 
-describe("BUD-21@PoC FR 8: labels that are transfers", () => {
-  it("BUD-21@PoC FR 8: a label the user marks as a transfer creates no category; its rows count as transfers", async () => {
+describe("BUD-21@poc FR 8: labels that are transfers", () => {
+  it("BUD-21@poc FR 8: a label the user marks as a transfer creates no category; its rows count as transfers", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space, AC6);
     const res = await confirm(space, batchId, view.parseId, {
@@ -403,8 +403,8 @@ describe("BUD-21@PoC FR 8: labels that are transfers", () => {
   });
 });
 
-describe("BUD-21@PoC FR 25: the next history file", () => {
-  it("BUD-21@PoC AC27: «Їжа · Ринок» confirmed as «Продукти» for the first file — the second file's step already shows «Продукти», open to change", async () => {
+describe("BUD-21@poc FR 25: the next history file", () => {
+  it("BUD-21@poc AC27: «Їжа · Ринок» confirmed as «Продукти» for the first file — the second file's step already shows «Продукти», open to change", async () => {
     const space = await newSpace();
     const first = await uploaded(space, AC6);
     const groceries = (await named(space.householdId, "Продукти"))!;
@@ -433,8 +433,8 @@ describe("BUD-21@PoC FR 25: the next history file", () => {
   });
 });
 
-describe("BUD-21@PoC edge cases of labels", () => {
-  it("BUD-21@PoC EC1: «Продукти» and «продукти » are one label, matched with «Продукти»", async () => {
+describe("BUD-21@poc edge cases of labels", () => {
+  it("BUD-21@poc EC1: «Продукти» and «продукти » are one label, matched with «Продукти»", async () => {
     const space = await newSpace();
     const { view } = await uploaded(
       space,
@@ -447,7 +447,7 @@ describe("BUD-21@PoC edge cases of labels", () => {
     });
   });
 
-  it("BUD-21@PoC EC2: «Авто · Інше» and «Дім · Інше» — the second is created as «Інше (Дім)», and the step shows it", async () => {
+  it("BUD-21@poc EC2: «Авто · Інше» and «Дім · Інше» — the second is created as «Інше (Дім)», and the step shows it", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(
       space,
@@ -462,7 +462,7 @@ describe("BUD-21@PoC edge cases of labels", () => {
     expect(await named(space.householdId, "Інше (Дім)")).toMatchObject({ group_name: "Дім" });
   });
 
-  it("BUD-21@PoC EC21: the labels «Інше» (alone) and «Other» (as a subcategory) are ordinary labels — their rows are read, not skipped as unsorted; «Інше» alone is similar to «Інші витрати» (FR 7), the subcategory «Other» is created", async () => {
+  it("BUD-21@poc EC21: the labels «Інше» (alone) and «Other» (as a subcategory) are ordinary labels — their rows are read, not skipped as unsorted; «Інше» alone is similar to «Інші витрати» (FR 7), the subcategory «Other» is created", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(
       space,
@@ -486,7 +486,7 @@ describe("BUD-21@PoC edge cases of labels", () => {
     expect(await named(space.householdId, "Other")).toMatchObject({ group_name: "Магазини" });
   });
 
-  it("BUD-21@PoC EC3: a label of a hidden category takes it and offers to show it again; shown at the confirmation, in the same audit entry", async () => {
+  it("BUD-21@poc EC3: a label of a hidden category takes it and offers to show it again; shown at the confirmation, in the same audit entry", async () => {
     const space = await newSpace();
     const { batchId } = await uploaded(space, history(times(4, ["Сад", "", "-100,00"])));
     await db.owner.query(
@@ -509,7 +509,7 @@ describe("BUD-21@PoC edge cases of labels", () => {
     expect(entries[0]!.changes.find((c) => c.field === "categoriesShown")!.after).toBe("1");
   });
 
-  it("BUD-21@PoC EC4: as many positive as negative amounts — the new category is «витрата», and the step asks", async () => {
+  it("BUD-21@poc EC4: as many positive as negative amounts — the new category is «витрата», and the step asks", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(
       space,
@@ -523,7 +523,7 @@ describe("BUD-21@PoC edge cases of labels", () => {
     expect(await named(space.householdId, "Каса")).toMatchObject({ kind: "expense" });
   });
 
-  it("BUD-21@PoC EC5: a row with a category and a transfer mark is a transfer; its category is not created", async () => {
+  it("BUD-21@poc EC5: a row with a category and a transfer mark is a transfer; its category is not created", async () => {
     const space = await newSpace();
     const bytes = Buffer.from(
       [
@@ -538,7 +538,7 @@ describe("BUD-21@PoC edge cases of labels", () => {
     expect(await named(space.householdId, "Заощадження")).toBeUndefined();
   });
 
-  it("BUD-21@PoC EC12: the label «Переказ» is marked as a transfer; rows of «Коригування» are skipped as a service category and counted in the summary", async () => {
+  it("BUD-21@poc EC12: the label «Переказ» is marked as a transfer; rows of «Коригування» are skipped as a service category and counted in the summary", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(
       space,
@@ -564,8 +564,8 @@ describe("BUD-21@PoC edge cases of labels", () => {
   });
 });
 
-describe("BUD-21@PoC FR 7: labels similar to the space's categories (owner decision 2026-11-30)", () => {
-  it("BUD-21@PoC AC49: «Subscriptions», «Salary» and «Cafe» are shown as similar to «Підписки», «Зарплата» and «Кафе і ресторани»; confirmed without changes, nothing is created for them and the matching is remembered", async () => {
+describe("BUD-21@poc FR 7: labels similar to the space's categories (owner decision 2026-11-30)", () => {
+  it("BUD-21@poc AC49: «Subscriptions», «Salary» and «Cafe» are shown as similar to «Підписки», «Зарплата» and «Кафе і ресторани»; confirmed without changes, nothing is created for them and the matching is remembered", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(
       space,
@@ -600,7 +600,7 @@ describe("BUD-21@PoC FR 7: labels similar to the space's categories (owner decis
     });
   });
 
-  it("BUD-21@PoC AC50: «Sallary» (income) is similar to «Зарплата», «HealthCare» to «Здоров'я»; «Зарплатня» with expense rows is to be created, and «Створити нову» for «Sallary» creates it", async () => {
+  it("BUD-21@poc AC50: «Sallary» (income) is similar to «Зарплата», «HealthCare» to «Здоров'я»; «Зарплатня» with expense rows is to be created, and «Створити нову» for «Sallary» creates it", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(
       space,
@@ -621,7 +621,7 @@ describe("BUD-21@PoC FR 7: labels similar to the space's categories (owner decis
     expect(await named(space.householdId, "HealthCare")).toBeUndefined();
   });
 
-  it("BUD-21@PoC FR 7 (security review #852): another space's category is never similar — «Мийкка» is to be created, nothing of the other space is a candidate", async () => {
+  it("BUD-21@poc FR 7 (security review #852): another space's category is never similar — «Мийкка» is to be created, nothing of the other space is a candidate", async () => {
     const stranger = await newSpace();
     const first = await uploaded(stranger, AC6);
     expect((await confirm(stranger, first.batchId, first.view.parseId)).statusCode).toBe(200);

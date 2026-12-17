@@ -13,7 +13,7 @@ import {
   typeScale,
 } from "../tokens/index.ts";
 
-/** CMP-02@PoC Field: the styles, from tokens only (light theme values as the criteria give them). */
+/** CMP-02@poc Field: the styles, from tokens only (light theme values as the criteria give them). */
 const css = readFileSync(fileURLToPath(new URL("../styles/components.css", import.meta.url)), "utf8").replace(
   /\/\*[\s\S]*?\*\//g,
   "",
@@ -29,8 +29,8 @@ const rule = (selector: string) =>
     .join("");
 const light = (name: keyof typeof colors) => colors[name].light;
 
-describe("CMP-02@PoC Field styles", () => {
-  it("CMP-02@PoC AC7: label 13 px weight 500 in normal case, no letter spacing", () => {
+describe("CMP-02@poc Field styles", () => {
+  it("CMP-02@poc AC7: label 13 px weight 500 in normal case, no letter spacing", () => {
     const label = rule(".ws-field-label");
     expect(label).toMatch(/font-size:\s*var\(--ws-text-label-size\)/);
     expect(typeScale.label.size).toBe(13);
@@ -42,7 +42,7 @@ describe("CMP-02@PoC Field styles", () => {
     expect(rule(".ws-field-required")).toMatch(/color:\s*var\(--ws-loss\)/);
   });
 
-  it("CMP-02@PoC AC7: the field is visibly 40 px with radius 8 px, a 1 px border of 7B8494 and 14 px text; the touch area is 44 px", () => {
+  it("CMP-02@poc AC7: the field is visibly 40 px with radius 8 px, a 1 px border of 7B8494 and 14 px text; the touch area is 44 px", () => {
     const box = rule(".ws-field-box");
     expect(box).toMatch(/block-size:\s*calc\(var\(--ws-touch-target\) - var\(--ws-space-1\)\)/);
     expect(box).toMatch(/box-sizing:\s*border-box/);
@@ -69,7 +69,7 @@ describe("CMP-02@PoC Field styles", () => {
     );
   });
 
-  it("CMP-02@PoC AC5: a disabled field has the E7E1D3 fill, 8A8F99 text and no border", () => {
+  it("CMP-02@poc AC5: a disabled field has the E7E1D3 fill, 8A8F99 text and no border", () => {
     const box = rule('.ws-field[data-state="disabled"] .ws-field-box');
     expect(box).toMatch(/background:\s*var\(--ws-disabled-bg\)/);
     expect(box).toMatch(/border-color:\s*transparent/);
@@ -80,13 +80,13 @@ describe("CMP-02@PoC Field styles", () => {
     expect(light("disabled-ink")).toBe("#8A8F99");
   });
 
-  it("CMP-02@PoC AC6: the placeholder changes only the colour, never the font, size or weight", () => {
+  it("CMP-02@poc AC6: the placeholder changes only the colour, never the font, size or weight", () => {
     const ph = rule(".ws-field-input::placeholder");
     expect(ph).toMatch(/color:\s*var\(--ws-ink-muted\)/);
     expect(ph).not.toMatch(/font|letter-spacing|text-transform/);
   });
 
-  it("CMP-02@PoC AC2: the error border is B23A3A; the message is 14/20 weight 500 in loss", () => {
+  it("CMP-02@poc AC2: the error border is B23A3A; the message is 14/20 weight 500 in loss", () => {
     expect(rule('.ws-field[data-state="error"] .ws-field-box')).toMatch(/border-color:\s*var\(--ws-loss\)/);
     expect(light("loss")).toBe("#B23A3A");
     const error = rule(".ws-field-error");
@@ -99,7 +99,7 @@ describe("CMP-02@PoC Field styles", () => {
     );
   });
 
-  it("CMP-02@PoC AC3: an abbreviated amount has a dotted underline", () => {
+  it("CMP-02@poc AC3: an abbreviated amount has a dotted underline", () => {
     const abbr = rule(".ws-field-input[data-abbreviated]");
     // The input is as wide and tall as its text, so its dotted bottom border is the underline.
     expect(abbr).toMatch(/field-sizing:\s*content/);
@@ -107,7 +107,7 @@ describe("CMP-02@PoC Field styles", () => {
     expect(abbr).toMatch(/border-block-end:\s*1px dotted currentColor/);
   });
 
-  it("CMP-02@PoC FR «Стани»: hover and focus make the border ink; focus draws the 3 px ring 2 px off the whole field", () => {
+  it("CMP-02@poc FR «Стани»: hover and focus make the border ink; focus draws the 3 px ring 2 px off the whole field", () => {
     expect(rule(".ws-field-box:hover")).toMatch(/border-color:\s*var\(--ws-ink\)/);
     const focus = rule(".ws-field-box:has(.ws-field-input:focus-visible)");
     expect(focus).toMatch(/border-color:\s*var\(--ws-ink\)/);
@@ -119,7 +119,7 @@ describe("CMP-02@PoC Field styles", () => {
     );
   });
 
-  it("CMP-02@PoC FR «Розміри і стиль»: 8 px between label, field and hint; the hint is 13/18 ink-muted; the search field 36 px; the counter 12 px", () => {
+  it("CMP-02@poc FR «Розміри і стиль»: 8 px between label, field and hint; the hint is 13/18 ink-muted; the search field 36 px; the counter 12 px", () => {
     expect(rule(".ws-field-label")).toMatch(/margin-block-end:\s*var\(--ws-space-2\)/);
     expect(rule(".ws-field-hint")).toMatch(/margin-block-start:\s*var\(--ws-space-2\)/);
     expect(rule(".ws-field-error")).toMatch(/margin-block-start:\s*var\(--ws-space-2\)/);
@@ -137,7 +137,7 @@ describe("CMP-02@PoC Field styles", () => {
     expect(rule(".ws-field")).toMatch(/inline-size:\s*100%/);
   });
 
-  it("CMP-02@PoC FR «Розміри і стиль»: every text and control pair of the field meets its contrast and is a checked pair", () => {
+  it("CMP-02@poc FR «Розміри і стиль»: every text and control pair of the field meets its contrast and is a checked pair", () => {
     const pairs: [keyof typeof colors, keyof typeof colors, number][] = [
       ["ink", "surface-200", 4.5],
       ["ink-muted", "surface-200", 4.5],

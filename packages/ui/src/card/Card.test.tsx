@@ -25,8 +25,8 @@ const mockLayout = (scrollW: number, scrollH: number) => {
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(40);
 };
 
-describe("CMP-53@PoC Card", () => {
-  it("CMP-53@PoC AC2: a 60-character title that does not fit two lines is cut with an ellipsis and a tooltip with the full title; a title that fits two lines has no tooltip", () => {
+describe("CMP-53@poc Card", () => {
+  it("CMP-53@poc AC2: a 60-character title that does not fit two lines is cut with an ellipsis and a tooltip with the full title; a title that fits two lines has no tooltip", () => {
     expect(SIXTY.length).toBeGreaterThanOrEqual(60);
     mockLayout(400, 400);
     const cut = render(<Card title={SIXTY} />);
@@ -48,7 +48,7 @@ describe("CMP-53@PoC Card", () => {
     expect(short.tabIndex).toBe(-1);
   });
 
-  it("CMP-53@PoC AC4: an account card in the light theme — ground FFFFFF, 1 px E5E5E2 border, 8 px radius, title 13 px weight 500 in capitals in 566174; a state card has a 12 px radius", () => {
+  it("CMP-53@poc AC4: an account card in the light theme — ground FFFFFF, 1 px E5E5E2 border, 8 px radius, title 13 px weight 500 in capitals in 566174; a state card has a 12 px radius", () => {
     expect(colors["surface-200"].light).toBe("#FFFFFF");
     expect(colors.line.light).toBe("#E5E5E2");
     expect(colors["ink-muted"].light).toBe("#566174");

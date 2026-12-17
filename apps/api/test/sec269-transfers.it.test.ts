@@ -21,7 +21,7 @@ import { createTransferMatchingServices } from "../src/modules/transfer-matching
 import { leakNumber, leakText } from "./leak-text.ts";
 
 /**
- * FIN-03@PoC b) (wave 2 row 16b), through the real API on a real PostgreSQL: transfers between own accounts — the
+ * FIN-03@poc b) (wave 2 row 16b), through the real API on a real PostgreSQL: transfers between own accounts — the
  * proposals of «Пари · N» (FR 5, FR 6), «Підтвердити» and «Позначити як переказ» (FR 7, FR 27), the fee and the currency
  * difference in the journal (FR 8), removing the mark (FR 9), and a transfer never hidden or split (FR 18). Every name and
  * amount is synthetic; the session is the test's principal header; the clock is fixed.

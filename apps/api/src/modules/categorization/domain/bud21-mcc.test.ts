@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deriveSuggestions, type DerivationRow } from "./history-derivation.ts";
 
-/** BUD-21@PoC FR 32: MCC is an extra check only. Every row is synthetic; the category is an opaque id. */
+/** BUD-21@poc FR 32: MCC is an extra check only. Every row is synthetic; the category is an opaque id. */
 const UTILITIES = "00000000-0000-4000-8000-000000000008";
 const GROCERIES = "00000000-0000-4000-8000-000000000001";
 const day = (i: number) => new Date(Date.UTC(2025, 0, 1) + i * 86_400_000).toISOString().slice(0, 10);
@@ -26,8 +26,8 @@ const repeat = (code: string, n: number) => Array.from({ length: n }, () => code
 const noMccCondition = (s: ReturnType<typeof deriveSuggestions>) =>
   s.every((x) => x.conditions.every((c) => (c.field as string) !== "mcc"));
 
-describe("BUD-21@PoC FR 32: MCC as an additional check only", () => {
-  it("BUD-21@PoC AC 44: 12 rows «оплата» all with MCC 4900 give a confident «Опис містить оплата» with the evidence «MCC 4900 — 12 рядків» and no MCC condition", () => {
+describe("BUD-21@poc FR 32: MCC as an additional check only", () => {
+  it("BUD-21@poc AC 44: 12 rows «оплата» all with MCC 4900 give a confident «Опис містить оплата» with the evidence «MCC 4900 — 12 рядків» and no MCC condition", () => {
     const out = deriveSuggestions(payments(repeat("4900", 12)));
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({
@@ -41,7 +41,7 @@ describe("BUD-21@PoC FR 32: MCC as an additional check only", () => {
     expect(noMccCondition(out)).toBe(true);
   });
 
-  it("BUD-21@PoC AC 44: 5 rows with MCC 4900, 4 with 5411 and 3 with 5812 show «4900 — 5 рядків» as the evidence and still have no MCC condition", () => {
+  it("BUD-21@poc AC 44: 5 rows with MCC 4900, 4 with 5411 and 3 with 5812 show «4900 — 5 рядків» as the evidence and still have no MCC condition", () => {
     const out = deriveSuggestions(
       payments([...repeat("4900", 5), ...repeat("5411", 4), ...repeat("5812", 3)]),
     );
@@ -50,18 +50,18 @@ describe("BUD-21@PoC FR 32: MCC as an additional check only", () => {
     expect(noMccCondition(out)).toBe(true);
   });
 
-  it("BUD-21@PoC FR 32: the most frequent MCC counts only the agreeing rows; on a tie the smaller code; rows without an MCC are not counted", () => {
+  it("BUD-21@poc FR 32: the most frequent MCC counts only the agreeing rows; on a tie the smaller code; rows without an MCC are not counted", () => {
     const rows = payments([...repeat("5812", 3), ...repeat("4900", 3), null, null, null, null, null, null]);
     expect(deriveSuggestions(rows)[0]!.mcc).toEqual({ code: "4900", rows: 3 });
   });
 
-  it("BUD-21@PoC FR 32: a file without an MCC column gives no MCC evidence", () => {
+  it("BUD-21@poc FR 32: a file without an MCC column gives no MCC evidence", () => {
     const out = deriveSuggestions(payments(Array.from({ length: 12 }, () => null)));
     expect(out).toHaveLength(1);
     expect(out[0]!.mcc).toBeNull();
   });
 
-  it("BUD-21@PoC FR 32: MCC changes no merchant suggestion, no verdict and no order — the same rows without MCCs give the same suggestions", () => {
+  it("BUD-21@poc FR 32: MCC changes no merchant suggestion, no verdict and no order — the same rows without MCCs give the same suggestions", () => {
     const rows: DerivationRow[] = [
       ...payments([...repeat("4900", 5), ...repeat("5411", 4), ...repeat("5812", 3)]),
       ...Array.from({ length: 14 }, (_, i): DerivationRow => ({
@@ -87,7 +87,7 @@ describe("BUD-21@PoC FR 32: MCC as an additional check only", () => {
     expect(noMccCondition(withMcc)).toBe(true);
   });
 
-  it("BUD-21@PoC AC29: the same rows with MCCs give the same suggestions and order, also when they come in another order", () => {
+  it("BUD-21@poc AC29: the same rows with MCCs give the same suggestions and order, also when they come in another order", () => {
     const rows = payments([...repeat("4900", 5), ...repeat("5411", 4), ...repeat("5812", 3)]);
     const first = deriveSuggestions(rows);
     expect(deriveSuggestions(rows)).toEqual(first);

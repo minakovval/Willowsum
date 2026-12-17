@@ -13,7 +13,7 @@ import {
 } from "./index.ts";
 
 /**
- * BUD-02@PoC FR 3, FR 9, FR 11, FR 21, EC1 (owner decision 2026-11-21, option 2 а): «План доходу» by income category —
+ * BUD-02@poc FR 3, FR 9, FR 11, FR 21, EC1 (owner decision 2026-11-21, option 2 а): «План доходу» by income category —
  * the proposal of «Створити за моїми витратами», the per-category rule of an irregular income, the card «Дохід» and
  * the proportional first period. Pure rules; synthetic data.
  */
@@ -56,8 +56,8 @@ const month = (period: string, income: Record<string, string>): MonthHistory => 
 };
 const periods = ["2026-10", "2026-09", "2026-08", "2026-07", "2026-06", "2026-05"];
 
-describe("BUD-02@PoC FR 21: «План доходу» proposed by income category", () => {
-  it("BUD-02@PoC AC18: «Зарплата» 5 000 € × 3 and «Дохід від оренди» 395, 405, 405 € → 5 000 € and 400 €, the income plan 5 400 €", () => {
+describe("BUD-02@poc FR 21: «План доходу» proposed by income category", () => {
+  it("BUD-02@poc AC18: «Зарплата» 5 000 € × 3 and «Дохід від оренди» 395, 405, 405 € → 5 000 € and 400 €, the income plan 5 400 €", () => {
     const p = proposeFromSpending("EUR", [
       month("2026-10", { salary: "5000", rent: "405" }),
       month("2026-09", { salary: "5000", rent: "405" }),
@@ -72,7 +72,7 @@ describe("BUD-02@PoC FR 21: «План доходу» proposed by income categor
     expect(p.incomeIrregular).toBe(false);
   });
 
-  it("BUD-02@PoC FR 3: a category's plan is its 3-month average to tens, an exact half to the even ten (405 → 400, 415 → 420) (FLW-34@PoC FR 4)", () => {
+  it("BUD-02@poc FR 3: a category's plan is its 3-month average to tens, an exact half to the even ten (405 → 400, 415 → 420) (FLW-34@poc FR 4)", () => {
     const p = proposeFromSpending("EUR", [
       month("2026-10", { salary: "405", rent: "415" }),
       month("2026-09", { salary: "405", rent: "415" }),
@@ -85,7 +85,7 @@ describe("BUD-02@PoC FR 21: «План доходу» proposed by income categor
     expect(p.incomePlan).toEqual(eur("820"));
   });
 
-  it("BUD-02@PoC EC1: the irregular rule acts per income category — the salary keeps its 3-month average, an irregular freelance takes its lowest month of 6", () => {
+  it("BUD-02@poc EC1: the irregular rule acts per income category — the salary keeps its 3-month average, an irregular freelance takes its lowest month of 6", () => {
     // Freelance: average 600 over 6 months; 1 000 and 200 are 67 % off — irregular, its plan the lowest month, 200.
     // The low month is older than the newest 3 (their average and lowest month are 600): the lowest of 6, not of 3.
     // The salary is the same every month — regular, its plan the 3-month average, not lowered by the freelance.
@@ -102,7 +102,7 @@ describe("BUD-02@PoC FR 21: «План доходу» proposed by income categor
     expect(p.incomeIrregular).toBe(true);
   });
 
-  it("BUD-02@PoC EC1: a category that comes not every month (bonuses) is irregular and gets plan 0; the lowest month is rounded to tens too", () => {
+  it("BUD-02@poc EC1: a category that comes not every month (bonuses) is irregular and gets plan 0; the lowest month is rounded to tens too", () => {
     // Its oldest income is 6 months back, so it has 6 full months of history.
     const bonuses = ["500", "0", "0", "500", "0", "500"];
     const rent = ["404", "404", "404", "404", "404", "404"];
@@ -116,7 +116,7 @@ describe("BUD-02@PoC FR 21: «План доходу» proposed by income categor
     ]);
   });
 
-  it("BUD-02@PoC EC1: a category with fewer than 6 full months of history is not irregular; its plan is the average of the months it has, up to 3 (lead decision 2026-11-21)", () => {
+  it("BUD-02@poc EC1: a category with fewer than 6 full months of history is not irregular; its plan is the average of the months it has, up to 3 (lead decision 2026-11-21)", () => {
     // A new salary of 5 000 € for 3 months, nothing before: 6 months of the space's history, 3 of the category's.
     const salary = ["5000", "5000", "5000", "0", "0", "0"];
     // A side job of 2 months: (300 + 100) / 2 = 200, not / 3; 100 is 50 % off — still not irregular.
@@ -157,7 +157,7 @@ describe("BUD-02@PoC FR 21: «План доходу» proposed by income categor
     ]);
   });
 
-  it("BUD-02@PoC EC1: a quarterly bonus of 500, 0, 0, 500, 0, 0 € has gaps since its first income — irregular, plan 0 (lead decision 2026-11-21)", () => {
+  it("BUD-02@poc EC1: a quarterly bonus of 500, 0, 0, 500, 0, 0 € has gaps since its first income — irregular, plan 0 (lead decision 2026-11-21)", () => {
     // Newest month first: its first income in the window is 4 months back, so it has fewer than 6 months of history,
     // but it did not come every month since then — not a «new» category: irregular, its plan the lowest month of 6.
     const bonuses = ["500", "0", "0", "500", "0", "0"];
@@ -177,7 +177,7 @@ describe("BUD-02@PoC FR 21: «План доходу» proposed by income categor
     expect(p.incomeIrregular).toBe(true);
   });
 
-  it("BUD-02@PoC EC1: a short history counts as «new» only with income in every month since its first one; one gap makes it irregular (lead decision 2026-11-21)", () => {
+  it("BUD-02@poc EC1: a short history counts as «new» only with income in every month since its first one; one gap makes it irregular (lead decision 2026-11-21)", () => {
     // 3 months of history with a gap in the middle: irregular, plan 0 — the lowest month of 6.
     const gapped = ["300", "0", "300", "0", "0", "0"];
     // 3 months of history, income every month: «new», the average of the months it has.
@@ -200,7 +200,7 @@ describe("BUD-02@PoC FR 21: «План доходу» proposed by income categor
     ]);
   });
 
-  it("BUD-02@PoC EC1: with 6 full months one month without income is only 1 of 6 off by more than 30 % — not irregular, plan the 3-month average", () => {
+  it("BUD-02@poc EC1: with 6 full months one month without income is only 1 of 6 off by more than 30 % — not irregular, plan the 3-month average", () => {
     const v = ["1000", "1000", "0", "1000", "1000", "1000"];
     const months = periods.map((p, i) =>
       month(p, v[i] === "0" ? { salary: "1" } : { freelance: v[i]!, salary: "1" }),
@@ -214,7 +214,7 @@ describe("BUD-02@PoC FR 21: «План доходу» proposed by income categor
     });
   });
 
-  it("BUD-02@PoC FR 21: the list holds the income categories with income in the 3 months, the largest plan first", () => {
+  it("BUD-02@poc FR 21: the list holds the income categories with income in the 3 months, the largest plan first", () => {
     const p = proposeFromSpending("EUR", [
       month("2026-10", { salary: "1000" }),
       month("2026-09", { salary: "1000" }),
@@ -241,8 +241,8 @@ const plan = (incomePlans: Record<string, string>): PeriodPlan => {
   };
 };
 
-describe("BUD-02@PoC FR 9: the card «Дохід» — plan and fact by income category", () => {
-  it("BUD-02@PoC FR 9: first the categories whose fact is below the plan, then those that reached it; income without a plan is a line with plan 0", () => {
+describe("BUD-02@poc FR 9: the card «Дохід» — plan and fact by income category", () => {
+  it("BUD-02@poc FR 9: first the categories whose fact is below the plan, then those that reached it; income without a plan is a line with plan 0", () => {
     const lines = incomeLines(plan({ salary: "5000", rent: "400", freelance: "300" }), categories, [
       { categoryId: "salary", amount: eur("5000") },
       { categoryId: "rent", amount: eur("150") },
@@ -259,7 +259,7 @@ describe("BUD-02@PoC FR 9: the card «Дохід» — plan and fact by income c
     ]);
   });
 
-  it("BUD-02@PoC FR 9: a future month has the plan's lines without a fact; a plan without categories has no lines", () => {
+  it("BUD-02@poc FR 9: a future month has the plan's lines without a fact; a plan without categories has no lines", () => {
     expect(incomeLines(plan({ salary: "5000" }), categories, null)).toEqual([
       { categoryId: "salary", plan: eur("5000"), actual: null },
     ]);
@@ -271,8 +271,8 @@ describe("BUD-02@PoC FR 9: the card «Дохід» — plan and fact by income c
   });
 });
 
-describe("BUD-02@PoC FR 21: the income plan is the sum of the categories' plans", () => {
-  it("BUD-02@PoC FR 21: a proportional first period scales each category's plan and the income plan stays their sum", () => {
+describe("BUD-02@poc FR 21: the income plan is the sum of the categories' plans", () => {
+  it("BUD-02@poc FR 21: a proportional first period scales each category's plan and the income plan stays their sum", () => {
     // 13/30 of 1 000 = 433.333… → 433.33, of 500.05 = 216.688… → 216.69; the sum 650.02 (not 13/30 of 1 500.05).
     const scaled = scalePlan(plan({ salary: "1000", rent: "500.05" }), shareFrom("2026-11-18"));
     expect(scaled.incomePlans).toEqual([

@@ -12,7 +12,7 @@ import {
 import type { AuditHandOff } from "./rules.ts";
 
 /**
- * BUD-21@PoC FR 30 (AC38, AC45, AC46, EC17): a derivation never stays without a visible state. An internal error ends
+ * BUD-21@poc FR 30 (AC38, AC45, AC46, EC17): a derivation never stays without a visible state. An internal error ends
  * the run failed at once with no suggestions; a run whose «оброблено X з N рядків» has not changed for 5 minutes is
  * failed when looked at; duration alone never is. The clock is a fake one moved by the test, never real waiting. The
  * space's derivations live in memory here; every row and merchant is synthetic.

@@ -5,7 +5,7 @@ import { createAuditLog, type AuditLog } from "../audit/index.ts";
 import { createLiabilities, type Liabilities } from "./index.ts";
 
 /**
- * FIN-01@PoC FR 2, FR 3 on a real PostgreSQL: a liability per account with its terms, audited once, registered again
+ * FIN-01@poc FR 2, FR 3 on a real PostgreSQL: a liability per account with its terms, audited once, registered again
  * without a second row, and only within its own space. Ids are synthetic; the spaces need no record here.
  */
 let db: RealModulesDatabase;
@@ -24,8 +24,8 @@ afterAll(async () => {
 
 const loan = { kind: "loan" as const, currency: "EUR", annualRate: "6", monthlyPayment: "650.00" };
 
-describe("FIN-01@PoC FR 2: a loan is a liability with its rate and monthly payment", () => {
-  it("FIN-01@PoC FR 2: registering twice keeps one liability and one audit entry", async () => {
+describe("FIN-01@poc FR 2: a loan is a liability with its rate and monthly payment", () => {
+  it("FIN-01@poc FR 2: registering twice keeps one liability and one audit entry", async () => {
     const householdId = randomUUID();
     const accountId = randomUUID();
     const actorAccountId = randomUUID();
@@ -54,7 +54,7 @@ describe("FIN-01@PoC FR 2: a loan is a liability with its rate and monthly payme
     );
   });
 
-  it("FIN-01@PoC FR 5: invalid terms are refused and nothing is written", async () => {
+  it("FIN-01@poc FR 5: invalid terms are refused and nothing is written", async () => {
     const householdId = randomUUID();
     const result = await liabilities.register(householdId, {
       actorAccountId: randomUUID(),
@@ -69,14 +69,14 @@ describe("FIN-01@PoC FR 2: a loan is a liability with its rate and monthly payme
     expect(rows[0]).toEqual({ n: 0 });
   });
 
-  it("FIN-01@PoC AC10: another space does not see the liability", async () => {
+  it("FIN-01@poc AC10: another space does not see the liability", async () => {
     const householdId = randomUUID();
     const accountId = randomUUID();
     await liabilities.register(householdId, { actorAccountId: randomUUID(), accountId, terms: loan });
     expect(await liabilities.forAccount(randomUUID(), accountId)).toBeNull();
   });
 
-  it("FIN-01@PoC FR 2, FR 3, FIN-12@PoC FR 5: the database refuses a loan without its terms or with a grace period, a card with a monthly payment and a bad rate; only a loan marked after a kind change may miss its terms", async () => {
+  it("FIN-01@poc FR 2, FR 3, FIN-12@poc FR 5: the database refuses a loan without its terms or with a grace period, a card with a monthly payment and a bad rate; only a loan marked after a kind change may miss its terms", async () => {
     const householdId = randomUUID();
     const insert = (
       kind: string,
@@ -97,7 +97,7 @@ describe("FIN-01@PoC FR 2: a loan is a liability with its rate and monthly payme
     await expect(insert("loan", "6", "650", { grace: 30 })).rejects.toMatchObject({ code: "23514" });
     await expect(insert("credit-card", null, "10")).rejects.toMatchObject({ code: "23514" });
     await expect(insert("loan", "4.205", "650")).rejects.toMatchObject({ code: "23514" });
-    // FIN-12@PoC AC12: «Кредитна картка» → «Кредит» leaves a loan without its payment until it is entered («Додайте
+    // FIN-12@poc AC12: «Кредитна картка» → «Кредит» leaves a loan without its payment until it is entered («Додайте
     // ставку і платіж»), so 0002 lets a loan marked `terms_pending` miss them; only the kind change sets the mark.
     await expect(insert("loan", null, null, { pending: true })).resolves.toMatchObject({ rowCount: 1 });
     await expect(insert("loan", null, null, { pending: true, grace: 30 })).rejects.toMatchObject({

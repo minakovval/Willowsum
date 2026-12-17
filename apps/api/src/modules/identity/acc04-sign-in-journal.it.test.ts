@@ -10,8 +10,8 @@ import { createAuditErasure, createAuditLog } from "../audit/index.ts";
 import { argon2Hasher, createIdentityMaintenance, createIdentityServices } from "./index.ts";
 
 /**
- * ACC-04@PoC part a3 (server) on a real PostgreSQL through the real API: the sign-in journal in the space's audit log
- * (ACC-04 business rules; NFR-15@PoC FR 29; owner decisions 2026-11-14), the device as browser and system without
+ * ACC-04@poc part a3 (server) on a real PostgreSQL through the real API: the sign-in journal in the space's audit log
+ * (ACC-04 business rules; NFR-15@poc FR 29; owner decisions 2026-11-14), the device as browser and system without
  * versions, and the migration of the device history kept before that decision. The clock is the test's own (`t`).
  */
 const WEB = "http://localhost:5173";
@@ -213,7 +213,7 @@ beforeEach(() => {
   t += 2 * HOUR + 7 * MINUTE + 3 * SECOND;
 });
 
-describe("NFR-15@PoC FR 29: every sign-in, failed sign-in and session end is written to the space's audit log with the IP address and the device", () => {
+describe("NFR-15@poc FR 29: every sign-in, failed sign-in and session end is written to the space's audit log with the IP address and the device", () => {
   it("a sign-in: the space's log has it with the address and the browser and system, by the user, without an email or user agent", async () => {
     const { email, browser, id, space } = await signedIn("signed-in", FIREFOX_LINUX, "198.51.100.77");
     const rows = await journal(space, id);
@@ -299,7 +299,7 @@ describe("NFR-15@PoC FR 29: every sign-in, failed sign-in and session end is wri
   });
 });
 
-describe("ACC-04@PoC: a failed sign-in for an address without an account or space, or of an unconfirmed account, is written to no log (owner decision 2026-11-14)", () => {
+describe("ACC-04@poc: a failed sign-in for an address without an account or space, or of an unconfirmed account, is written to no log (owner decision 2026-11-14)", () => {
   it("an address without an account: no entry in any log", async () => {
     await signedIn("baseline");
     const before = await allAuditRows();
@@ -343,7 +343,7 @@ describe("ACC-04@PoC: a failed sign-in for an address without an account or spac
   });
 });
 
-describe("ACC-04@PoC: every session end is written with the IP address and the device of the request that ended it", () => {
+describe("ACC-04@poc: every session end is written with the IP address and the device of the request that ended it", () => {
   it("sign-out", async () => {
     const { browser, id, space } = await signedIn("sign-out", CHROME_WINDOWS, "203.0.113.20");
     expect((await browser.send("DELETE", "/v1/session")).statusCode).toBe(200);
@@ -485,7 +485,7 @@ describe("ACC-04@PoC: every session end is written with the IP address and the d
   });
 });
 
-describe("NFR-15@PoC FR 29: the sign-in records are deleted together with the space", () => {
+describe("NFR-15@poc FR 29: the sign-in records are deleted together with the space", () => {
   it("erasing the space's audit log deletes its sign-in journal; the neighbour's stays", async () => {
     const mine = await signedIn("erase-mine");
     const other = await signedIn("erase-other");
@@ -499,7 +499,7 @@ describe("NFR-15@PoC FR 29: the sign-in records are deleted together with the sp
   });
 });
 
-describe("ACC-04@PoC FR 4: a device is the browser and the system without versions (owner decision 2026-11-14)", () => {
+describe("ACC-04@poc FR 4: a device is the browser and the system without versions (owner decision 2026-11-14)", () => {
   it("a browser update is the same device: no letter; another browser or system is new", async () => {
     const { email } = await signedIn("update");
     const from = mail.sent.length;

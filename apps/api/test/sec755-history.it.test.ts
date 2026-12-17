@@ -23,7 +23,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-21@PoC «Правила з історії розбору» a) (wave 2 row 233), modules import-sessions, file-parsers and file-storage
+ * BUD-21@poc «Правила з історії розбору» a) (wave 2 row 233), modules import-sessions, file-parsers and file-storage
  * through the real API, the real worker queue and the isolated parse worker on a real PostgreSQL: a history file is a
  * batch of its own kind, stored with the statement's checks as «файл історії», read with the roles of the user's own
  * columns, corrected and confirmed — never applied. The accounts module is the test's port. Every file, label and
@@ -241,8 +241,8 @@ const STATEMENT_STEPS = (
   ["GET", `/v1/import/batches/${id}/rollback`],
 ];
 
-describe("sec755: BUD-21@PoC a — security properties of the history file", () => {
-  it("sec755 BUD-21@PoC FR 3: the same file in another space never opens the first space's batch — a batch and an original of its own", async () => {
+describe("sec755: BUD-21@poc a — security properties of the history file", () => {
+  it("sec755 BUD-21@poc FR 3: the same file in another space never opens the first space's batch — a batch and an original of its own", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const first = await uploaded(a);
@@ -258,7 +258,7 @@ describe("sec755: BUD-21@PoC a — security properties of the history file", () 
     expect(mine.batch.lastActionAt).toBe(first.view.batch.lastActionAt);
   });
 
-  it("sec755 BUD-21@PoC FR 3: another space cannot correct, confirm or delete the history file; it stays as it was", async () => {
+  it("sec755 BUD-21@poc FR 3: another space cannot correct, confirm or delete the history file; it stays as it was", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const { batchId, view } = await uploaded(a);
@@ -271,7 +271,7 @@ describe("sec755: BUD-21@PoC a — security properties of the history file", () 
     expect(await count("file_storage.files WHERE household_id = $1", a.householdId)).toBe(1);
   });
 
-  it("sec755 BUD-21@PoC «Права доступу»: a scoped member takes no step of a history file — upload, correction, confirmation, deletion are «not found» and nothing is stored", async () => {
+  it("sec755 BUD-21@poc «Права доступу»: a scoped member takes no step of a history file — upload, correction, confirmation, deletion are «not found» and nothing is stored", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space);
     const base = `/v1/import/history-files/${batchId}`;
@@ -311,7 +311,7 @@ describe("sec755: BUD-21@PoC a — security properties of the history file", () 
     expect((await call(space, "GET", base)).json()).toMatchObject({ confirmed: null, parseId: view.parseId });
   });
 
-  it("sec755 BUD-21@PoC FR 3: every statement step answers «not found» for a history file's batch, confirmed or not, and leaves it as it was", async () => {
+  it("sec755 BUD-21@poc FR 3: every statement step answers «not found» for a history file's batch, confirmed or not, and leaves it as it was", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space);
     const fileId = (
@@ -362,7 +362,7 @@ describe("sec755: BUD-21@PoC a — security properties of the history file", () 
     expect((await call(space, "GET", `/v1/import/history-files/${batchId}`)).statusCode).toBe(200);
   });
 
-  it("sec755 BUD-21@PoC FR 24, «Бізнес-правила»: the rows as read and the answers are stored sealed — no cell of the file in the module's tables, the queue or the logs; the original is of kind «файл історії»", async () => {
+  it("sec755 BUD-21@poc FR 24, «Бізнес-правила»: the rows as read and the answers are stored sealed — no cell of the file in the module's tables, the queue or the logs; the original is of kind «файл історії»", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space, HISTORY, "taemna-istoriya.csv");
     const res = await call(space, "POST", `/v1/import/history-files/${batchId}/confirm`, {
@@ -403,7 +403,7 @@ describe("sec755: BUD-21@PoC a — security properties of the history file", () 
     for (const secret of ["SILPO", "Супермаркети", "Вигадка", "taemna"]) expect(logs).not.toContain(secret);
   });
 
-  it("sec755 ARC-03@PoC FR 2: history_parses has the space's row policy, forced, and the application role reads no row of another space", async () => {
+  it("sec755 ARC-03@poc FR 2: history_parses has the space's row policy, forced, and the application role reads no row of another space", async () => {
     const { rows } = await db.owner.query<{
       relrowsecurity: boolean;
       relforcerowsecurity: boolean;
@@ -429,7 +429,7 @@ describe("sec755: BUD-21@PoC a — security properties of the history file", () 
     expect(seen.rows[0]!.n).toBe(0);
   });
 
-  it("sec755 BUD-21@PoC FR 24: after «Видалити файл» the same file is a new batch — the deleted one is never opened again, and its late read job does nothing", async () => {
+  it("sec755 BUD-21@poc FR 24: after «Видалити файл» the same file is a new batch — the deleted one is never opened again, and its late read job does nothing", async () => {
     const space = await newSpace();
     const res = await upload(space, "istoriya.csv", HISTORY);
     const batchId = res.json().batch.id as string;
@@ -442,7 +442,7 @@ describe("sec755: BUD-21@PoC a — security properties of the history file", () 
     expect(again.json().batch.id).not.toBe(batchId);
   });
 
-  it("sec755 BUD-21@PoC FR 3: the history file steps answer «not found» for a statement's batch and leave it as it was", async () => {
+  it("sec755 BUD-21@poc FR 3: the history file steps answer «not found» for a statement's batch and leave it as it was", async () => {
     const space = await newSpace();
     const created = await call(space, "POST", "/v1/import/batches", {});
     expect(created.statusCode, created.body).toBe(201);
@@ -455,7 +455,7 @@ describe("sec755: BUD-21@PoC a — security properties of the history file", () 
     expect((await call(space, "GET", `/v1/import/batches/${id}`)).statusCode).toBe(200);
   });
 
-  it("sec755 BUD-21@PoC FR 3 (IMP-01 FR 13): a history file's reads count against the space's hourly ceiling of parses with the statements' — past it an upload stores nothing and a correction reads nothing", async () => {
+  it("sec755 BUD-21@poc FR 3 (IMP-01 FR 13): a history file's reads count against the space's hourly ceiling of parses with the statements' — past it an upload stores nothing and a correction reads nothing", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space);
     // 199 statement parses of the last hour beside the history file's one: the ceiling (200) is reached.
@@ -485,7 +485,7 @@ describe("sec755: BUD-21@PoC a — security properties of the history file", () 
     expect((await upload(space, "istoriya.csv", HISTORY)).json()).toMatchObject({ existing: true });
   });
 
-  it("sec755 BUD-21@PoC FR 6: «Підтвердити» names the read the user saw — after a correction the older read is refused and nothing is confirmed", async () => {
+  it("sec755 BUD-21@poc FR 6: «Підтвердити» names the read the user saw — after a correction the older read is refused and nothing is confirmed", async () => {
     const space = await newSpace();
     const { batchId, view } = await uploaded(space);
     const base = `/v1/import/history-files/${batchId}`;
@@ -499,7 +499,7 @@ describe("sec755: BUD-21@PoC a — security properties of the history file", () 
     expect((await call(space, "POST", `${base}/confirm`, { parseId: now2.parseId })).statusCode).toBe(200);
   });
 
-  it("sec755 BUD-21@PoC FR 3: the same file uploaded several times at once is one batch and one original", async () => {
+  it("sec755 BUD-21@poc FR 3: the same file uploaded several times at once is one batch and one original", async () => {
     const space = await newSpace();
     const all = await Promise.all([1, 2, 3, 4, 5, 6].map((n) => upload(space, `istoriya-${n}.csv`, HISTORY)));
     expect(all.map((r) => r.statusCode)).toEqual([201, 201, 201, 201, 201, 201]);
@@ -509,7 +509,7 @@ describe("sec755: BUD-21@PoC a — security properties of the history file", () 
     expect(await count("file_storage.files WHERE household_id = $1", space.householdId)).toBe(1);
   });
 
-  it("sec755 NFR-01@PoC FR 2: the data-key replacement walks the history file's read and answers of the space only, each under the purpose it was sealed for, and writes each to its own row", async () => {
+  it("sec755 NFR-01@poc FR 2: the data-key replacement walks the history file's read and answers of the space only, each under the purpose it was sealed for, and writes each to its own row", async () => {
     const part = importSessionsResealPart(db.databases.for("import-sessions"));
     const space = await newSpace();
     const other = await newSpace();
@@ -571,7 +571,7 @@ describe("sec755: BUD-21@PoC a — security properties of the history file", () 
       expect((await call(who, "GET", `/v1/import/history-files/${id}`)).statusCode).toBe(200);
   });
 
-  it("sec755 IMP-05@PoC «Бізнес-правила»: an IBAN and a card number in the file's texts are shown masked on the review step — in the rows as read and in the examples of every decision", async () => {
+  it("sec755 IMP-05@poc «Бізнес-правила»: an IBAN and a card number in the file's texts are shown masked on the review step — in the rows as read and in the examples of every decision", async () => {
     const iban = ["UA21", "3223", "1300", "0002", "6007", "2335", "6600", "1"].join("");
     const card = ["4149", "4999", "9123", "4567"].join("");
     const space = await newSpace();

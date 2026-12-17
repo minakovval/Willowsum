@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { markCardPayments } from "./card-payments.ts";
 import { CANDIDATES_MAX } from "./proposals.ts";
 
-/** BUD-01@PoC FR 7 (#731 item 1): the card payments are never marked from a capped read of the candidates. */
+/** BUD-01@poc FR 7 (#731 item 1): the card payments are never marked from a capped read of the candidates. */
 const CURRENT = "11111111-1111-4111-8111-111111111111";
 const CARD = "22222222-2222-4222-8222-222222222222";
 
@@ -40,8 +40,8 @@ function deps(count: number) {
   };
 }
 
-describe("BUD-01@PoC FR 7: a card payment from an own account is marked only when it is surely unambiguous", () => {
-  it("BUD-01@PoC FR 7: a read past its cap (more candidate pairs than it looks at) marks none (#731 item 1)", async () => {
+describe("BUD-01@poc FR 7: a card payment from an own account is marked only when it is surely unambiguous", () => {
+  it("BUD-01@poc FR 7: a read past its cap (more candidate pairs than it looks at) marks none (#731 item 1)", async () => {
     const capped = deps(CANDIDATES_MAX + 1);
     expect(await markCardPayments(capped.deps, "h", "a", { importBatchId: "batch" })).toBe(0);
     expect(capped.mark).not.toHaveBeenCalled();

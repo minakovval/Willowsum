@@ -71,8 +71,8 @@ const space = (entries: [StoredPayment, Tracking][]) => ({
   history: new Map(),
 });
 
-describe("BUD-07@PoC FR 7: the calendar's sums (security review of PR #723)", () => {
-  it("BUD-07@PoC FR 7: a total with one amount without any rate is no figure — never the sum of the others", async () => {
+describe("BUD-07@poc FR 7: the calendar's sums (security review of PR #723)", () => {
+  it("BUD-07@poc FR 7: a total with one amount without any rate is no figure — never the sum of the others", async () => {
     const a = payment("a", eur("40"));
     const b = payment("b", Money.of("10", "USD"));
     const entries: [StoredPayment, Tracking][] = [
@@ -85,7 +85,7 @@ describe("BUD-07@PoC FR 7: the calendar's sums (security review of PR #723)", ()
     expect(c.period.charges).toBe(2);
   });
 
-  it("BUD-07@PoC FR 7: «За рік» leaves out a paused payment and one that has ended", async () => {
+  it("BUD-07@poc FR 7: «За рік» leaves out a paused payment and one that has ended", async () => {
     const active = payment("a", eur("40"));
     const paused = payment("p", eur("15"));
     const ended = payment("e", eur("7"), { anchorDate: "2026-10-10", endDate: "2026-11-10" });
@@ -105,7 +105,7 @@ describe("BUD-07@PoC FR 7: the calendar's sums (security review of PR #723)", ()
     expect(c.totals.yearExpenses?.toDecimalString()).toBe("480");
   });
 
-  it("BUD-07@PoC FR 7, FR 19: a charge «Пропущено» is in no total and not left to pay, but is one of the M charges", async () => {
+  it("BUD-07@poc FR 7, FR 19: a charge «Пропущено» is in no total and not left to pay, but is one of the M charges", async () => {
     const skipped = payment("s", eur("30"), { anchorDate: "2026-11-10" });
     const due = payment("d", eur("40"));
     const entries: [StoredPayment, Tracking][] = [

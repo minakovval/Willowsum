@@ -9,7 +9,7 @@ const ACCOUNTS = [
   { value: "a3", label: "Кредитна", count: 7 },
 ];
 
-/** The list of the example in CMP-32@PoC v2 AC5: «Рахунки: Поточний, Ощадний» and «Тип: списання» applied. */
+/** The list of the example in CMP-32@accounts AC5: «Рахунки: Поточний, Ощадний» and «Тип: списання» applied. */
 function Bar() {
   const [applied, setApplied] = useState({ accounts: ["a1", "a2"], type: ["out"] });
   const [draft, setDraft] = useState(applied);
@@ -76,8 +76,8 @@ function Bar() {
   );
 }
 
-describe("CMP-32@PoC v2 FilterBar: active filters, chips and the panel", () => {
-  it("CMP-32@PoC v2 AC5: «Рахунки: Поточний, Ощадний» and «Тип: списання» give «Фільтри · 2», chips with «×», the panel rows, grey «Будь-який» and «Скинути все» with «Показати N транзакцій»", () => {
+describe("CMP-32@accounts FilterBar: active filters, chips and the panel", () => {
+  it("CMP-32@accounts AC5: «Рахунки: Поточний, Ощадний» and «Тип: списання» give «Фільтри · 2», chips with «×», the panel rows, grey «Будь-який» and «Скинути все» with «Показати N транзакцій»", () => {
     render(<Bar />);
     const button = screen.getByRole("button", { name: "Фільтри · 2" });
     // The chips stand beside the button, each with its own remove button.
@@ -98,7 +98,7 @@ describe("CMP-32@PoC v2 FilterBar: active filters, chips and the panel", () => {
     expect(within(dialog).queryByRole("button", { name: "Застосувати" })).toBeNull();
   });
 
-  it("CMP-32@PoC v2 AC5: a change in the panel recounts «Показати N транзакцій» at once, and the list (the chips) changes only when it is pressed", () => {
+  it("CMP-32@accounts AC5: a change in the panel recounts «Показати N транзакцій» at once, and the list (the chips) changes only when it is pressed", () => {
     render(<Bar />);
     fireEvent.click(screen.getByRole("button", { name: "Фільтри · 2" }));
     fireEvent.click(screen.getByRole("button", { name: /^Рахунки:/ }));
@@ -118,7 +118,7 @@ describe("CMP-32@PoC v2 FilterBar: active filters, chips and the panel", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Фільтри · 2" }));
   });
 
-  it("CMP-32@PoC v2 AC5: a chip's «×» removes only its filter, the count in the button drops, and the focus moves on without colour as the only sign (the chip is text and a named button)", () => {
+  it("CMP-32@accounts AC5: a chip's «×» removes only its filter, the count in the button drops, and the focus moves on without colour as the only sign (the chip is text and a named button)", () => {
     render(<Bar />);
     fireEvent.click(screen.getByRole("button", { name: "Прибрати фільтр: Тип — списання" }));
     expect(screen.getByRole("button", { name: "Фільтри · 1" })).toBeTruthy();

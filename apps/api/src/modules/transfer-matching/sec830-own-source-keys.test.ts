@@ -29,11 +29,11 @@ const line = (rawText: string, accountId = CARD) => ({
 });
 
 describe("SEC-830: ownSourceKeys gives keys only for card lines naming ANOTHER own account in full", () => {
-  it("IMP-03@PoC FR 15: a card line naming the card's own full number gives no key", async () => {
+  it("IMP-03@poc FR 15: a card line naming the card's own full number gives no key", async () => {
     expect(await transfers().ownSourceKeys("h", BATCH, [line(`Zahlungseingang ${CARD_OWN}`)])).toEqual([]);
   });
 
-  it("IMP-03@PoC FR 15: a line of an account that is no card gives no key, though it names another own IBAN", async () => {
+  it("IMP-03@poc FR 15: a line of an account that is no card gives no key, though it names another own IBAN", async () => {
     expect(await transfers().ownSourceKeys("h", BATCH, [line(`Zahlungseingang ${IBAN}`, SAVINGS)])).toEqual(
       [],
     );

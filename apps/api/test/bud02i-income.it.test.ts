@@ -42,7 +42,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * BUD-02@PoC FR 3, FR 9, FR 11, FR 15, FR 21, AC1, AC7, AC17, AC18, EC1 and BUD-17@PoC FR 1 (owner decision 2026-11-21,
+ * BUD-02@poc FR 3, FR 9, FR 11, FR 15, FR 21, AC1, AC7, AC17, AC18, EC1 and BUD-17@poc FR 1 (owner decision 2026-11-21,
  * options 1 а and 2 а): «План доходу» by income category — the wizard's proposal, the plan saved and changed by
  * category (the income plan = their sum), the card «Дохід» (plan and fact by category), the snapshot of a finished
  * period, the grid's «План доходу»; a budget created with a deficit. Real API on a real PostgreSQL with the real
@@ -76,7 +76,7 @@ const goals = new Map<
     goalId: string;
     requiredMonthly: Money | null;
     targetDate: string | null;
-    /** BUD-03@PoC FR 6 (#641): contributed this month; left out — 0. */
+    /** BUD-03@poc FR 6 (#641): contributed this month; left out — 0. */
     contributedThisMonth?: Money;
   }[]
 >();
@@ -352,8 +352,8 @@ const incomeAudit = (householdId: string, action: string) =>
     action,
   );
 
-describe("BUD-02@PoC FR 21: «План доходу» by income category", () => {
-  it("BUD-02@PoC AC18: «Зарплата» 5 000 € and «Дохід від оренди» 395, 405, 405 € → 5 000 € and 400 €; with «Репетиторство» 300 € the plan is 5 700 € and «Дохід» shows plan and fact of the three", async () => {
+describe("BUD-02@poc FR 21: «План доходу» by income category", () => {
+  it("BUD-02@poc AC18: «Зарплата» 5 000 € and «Дохід від оренди» 395, 405, 405 € → 5 000 € and 400 €; with «Репетиторство» 300 € the plan is 5 700 € and «Дохід» shows plan and fact of the three", async () => {
     const space = await newSpace();
     const acc = await account(space);
     const salary = await category(space, "Зарплата");
@@ -401,7 +401,7 @@ describe("BUD-02@PoC FR 21: «План доходу» by income category", () =>
     ]);
   });
 
-  it("BUD-02@PoC FR 9: the income of a category without a plan is a line with plan 0; a future month has the plan without a fact", async () => {
+  it("BUD-02@poc FR 9: the income of a category without a plan is a line with plan 0; a future month has the plan without a fact", async () => {
     const space = await newSpace();
     const acc = await account(space);
     const salary = await category(space, "Зарплата");
@@ -424,7 +424,7 @@ describe("BUD-02@PoC FR 21: «План доходу» by income category", () =>
     ]);
   });
 
-  it("BUD-02@PoC FR 21: «Почати з нуля» leaves «План доходу» empty; a category must be an income one of the caller's space, once; not with `incomePlan`", async () => {
+  it("BUD-02@poc FR 21: «Почати з нуля» leaves «План доходу» empty; a category must be an income one of the caller's space, once; not with `incomePlan`", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const salary = await category(space, "Зарплата");
@@ -454,7 +454,7 @@ describe("BUD-02@PoC FR 21: «План доходу» by income category", () =>
     expect((await period(space, "2026-11")).incomeCategories).toEqual([]);
   });
 
-  it("BUD-02@PoC FR 21: on «Бюджет» a category's plan is set, changed and removed in place; the income plan stays the sum, each change audited", async () => {
+  it("BUD-02@poc FR 21: on «Бюджет» a category's plan is set, changed and removed in place; the income plan stays the sum, each change audited", async () => {
     const space = await newSpace();
     const salary = await category(space, "Зарплата");
     const freelance = await category(space, "Фриланс");
@@ -492,7 +492,7 @@ describe("BUD-02@PoC FR 21: «План доходу» by income category", () =>
     expect(stale.statusCode).toBe(409);
   });
 
-  it("BUD-02@PoC FR 21: two changes of the income plan at once with the same version — one is saved, the other is a version conflict; the plan stays the sum", async () => {
+  it("BUD-02@poc FR 21: two changes of the income plan at once with the same version — one is saved, the other is a version conflict; the plan stays the sum", async () => {
     const space = await newSpace();
     const salary = await category(space, "Зарплата");
     const freelance = await category(space, "Фриланс");
@@ -512,7 +512,7 @@ describe("BUD-02@PoC FR 21: «План доходу» by income category", () =>
     expect(["3500", "3700"]).toContain(saved.incomePlan.amount);
   });
 
-  it("BUD-02@PoC FR 11: a finished period keeps the plan of each income category; a later change acts from the current period on", async () => {
+  it("BUD-02@poc FR 11: a finished period keeps the plan of each income category; a later change acts from the current period on", async () => {
     const space = await newSpace();
     const salary = await category(space, "Зарплата");
     const freelance = await category(space, "Фриланс");
@@ -543,7 +543,7 @@ describe("BUD-02@PoC FR 21: «План доходу» by income category", () =>
     expect(dec.incomeCategories.map((l) => [l.categoryId, l.plan])).toEqual([[salary, eur("3100")]]);
   });
 
-  it("BUD-02@PoC EC1: the irregular rule acts per income category — the salary keeps its 3-month average, the irregular freelance its lowest month of 6, a category with a shorter history the average of its months", async () => {
+  it("BUD-02@poc EC1: the irregular rule acts per income category — the salary keeps its 3-month average, the irregular freelance its lowest month of 6, a category with a shorter history the average of its months", async () => {
     const space = await newSpace();
     const acc = await account(space);
     const salary = await category(space, "Зарплата");
@@ -569,8 +569,8 @@ describe("BUD-02@PoC FR 21: «План доходу» by income category", () =>
   });
 });
 
-describe("BUD-17@PoC FR 1: the grid's «Надходження» by income category", () => {
-  it("BUD-17@PoC FR 1 (owner decision 2026-11-21): «Надходження» is a row per income category of the plan with its plan, and the section's sum is the budget's income plan", async () => {
+describe("BUD-17@poc FR 1: the grid's «Надходження» by income category", () => {
+  it("BUD-17@poc FR 1 (owner decision 2026-11-21): «Надходження» is a row per income category of the plan with its plan, and the section's sum is the budget's income plan", async () => {
     const space = await newSpace();
     const salary = await category(space, "Зарплата");
     const rent = await category(space, "Дохід від оренди");
@@ -607,8 +607,8 @@ describe("BUD-17@PoC FR 1: the grid's «Надходження» by income categ
   });
 });
 
-describe("BUD-02@PoC FR 15: a budget with a deficit", () => {
-  it("BUD-02@PoC AC17: plan 3 000 €, limits 3 200 € all mandatory, «Лишити дефіцит» → the budget is created; «План» shows «Дефіцит 200 €», «Можна витратити» −200,00 € and the daily limit 0", async () => {
+describe("BUD-02@poc FR 15: a budget with a deficit", () => {
+  it("BUD-02@poc AC17: plan 3 000 €, limits 3 200 € all mandatory, «Лишити дефіцит» → the budget is created; «План» shows «Дефіцит 200 €», «Можна витратити» −200,00 € and the daily limit 0", async () => {
     const space = await newSpace();
     await account(space);
     const plan = {
@@ -634,7 +634,7 @@ describe("BUD-02@PoC FR 15: a budget with a deficit", () => {
     expect(s.json().figures).toMatchObject({ amount: eur("-200"), daily: eur("0") });
   });
 
-  it("BUD-02@PoC AC7: «З цілі …» covering less than the 200 € deficit is saved — the goal's month lowered, the rest stays the plan's deficit; nothing is moved", async () => {
+  it("BUD-02@poc AC7: «З цілі …» covering less than the 200 € deficit is saved — the goal's month lowered, the rest stays the plan's deficit; nothing is moved", async () => {
     const space = await newSpace();
     const goalId = randomUUID();
     goals.set(space.householdId, [{ goalId, requiredMonthly: m("300"), targetDate: "2027-03-31" }]);

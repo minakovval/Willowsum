@@ -4,7 +4,7 @@ import { motion } from "../tokens/index.ts";
 import { Skeleton } from "./Skeleton.tsx";
 
 /**
- * DS-03@PoC в) FR 12: the loading text. The container says «Завантаження» once; «Ще завантажується…» becomes visible
+ * DS-03@poc в) FR 12: the loading text. The container says «Завантаження» once; «Ще завантажується…» becomes visible
  * at 3 s, not before. The skeleton itself is CMP-22 (`Skeleton.test.tsx`).
  */
 afterEach(() => {
@@ -14,8 +14,8 @@ afterEach(() => {
 
 const statusTexts = () => screen.getAllByRole("status").map((s) => s.textContent);
 
-describe("DS-03@PoC в) loading", () => {
-  it("DS-03@PoC FR 12: the container announces «Завантаження» once; «Ще завантажується…» is not shown at 2 999 ms and is shown at 3 s", () => {
+describe("DS-03@poc в) loading", () => {
+  it("DS-03@poc FR 12: the container announces «Завантаження» once; «Ще завантажується…» is not shown at 2 999 ms and is shown at 3 s", () => {
     vi.useFakeTimers();
     render(
       <I18nProvider>
@@ -41,7 +41,7 @@ describe("DS-03@PoC в) loading", () => {
     expect(statusTexts()).toEqual(["Завантаження"]);
   });
 
-  it("DS-03@PoC FR 12: in English the same two texts come from the catalogue", () => {
+  it("DS-03@poc FR 12: in English the same two texts come from the catalogue", () => {
     vi.useFakeTimers();
     render(
       <I18nProvider initialLocale="en">

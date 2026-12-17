@@ -15,7 +15,7 @@ import { createAccountDirectory, createAccountsServices } from "../src/modules/a
 import { createTransactionsServices } from "../src/modules/transactions/index.ts";
 
 /**
- * FIN-03@PoC AC29 and FR 30 on a real PostgreSQL: the server refuses a transaction's date as a future one by «сьогодні»
+ * FIN-03@poc AC29 and FR 30 on a real PostgreSQL: the server refuses a transaction's date as a future one by «сьогодні»
  * of the space (`today(space)`, ARC-03, П-27) with a one-day margin — not by the Kyiv date or the server's clock. The
  * clock is fixed at moments where the space's date and the Kyiv date differ. Synthetic names and amounts only.
  */
@@ -116,8 +116,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("FIN-03@PoC FR 30: a future date is judged by «сьогодні» of the space (П-27)", () => {
-  it("FIN-03@PoC AC29: a space in Europe/Madrid whose «сьогодні» is 2026-11-16 — a transaction dated 2026-11-17 is saved (one-day margin), one dated 2026-11-18 is refused as a future date", async () => {
+describe("FIN-03@poc FR 30: a future date is judged by «сьогодні» of the space (П-27)", () => {
+  it("FIN-03@poc AC29: a space in Europe/Madrid whose «сьогодні» is 2026-11-16 — a transaction dated 2026-11-17 is saved (one-day margin), one dated 2026-11-18 is refused as a future date", async () => {
     // 2026-11-16 23:30 in Madrid; already 2026-11-17 in Kyiv — a Kyiv «today» would let 2026-11-18 through.
     now = Date.parse("2026-11-16T22:30:00Z");
     const space = await newSpace("Europe/Madrid");
@@ -137,7 +137,7 @@ describe("FIN-03@PoC FR 30: a future date is judged by «сьогодні» of t
     expect(rows.map((r: { date: string }) => r.date)).toEqual(["2026-11-17"]);
   });
 
-  it("FIN-03@PoC FR 30: a space ahead of Kyiv (Asia/Tokyo, already 2026-11-17) accepts 2026-11-18 and refuses 2026-11-19; another space at the same moment keeps its own «сьогодні»", async () => {
+  it("FIN-03@poc FR 30: a space ahead of Kyiv (Asia/Tokyo, already 2026-11-17) accepts 2026-11-18 and refuses 2026-11-19; another space at the same moment keeps its own «сьогодні»", async () => {
     // 2026-11-17 05:00 in Tokyo, 2026-11-16 22:00 in Kyiv, 21:00 in Madrid.
     now = Date.parse("2026-11-16T20:00:00Z");
     const tokyo = await newSpace("Asia/Tokyo");

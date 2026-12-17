@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, h1, test } from "./fixtures.ts";
 
 /**
- * DS-01@PoC FR 10, text-only zoom to 200 %: the root font size is 200 % (what the browser's font-size setting does),
+ * DS-01@poc FR 10, text-only zoom to 200 %: the root font size is 200 % (what the browser's font-size setting does),
  * the window stays 1280 px wide and the page is not zoomed. On each main screen the headings, the buttons, the links
  * and the navigation items must stay visible, inside the 1280 px width, not cut by an ancestor that clips its content,
  * and the page must not scroll sideways. The screens show the PoC empty states of a fresh synthetic account (no data).
@@ -66,9 +66,9 @@ async function problems(page: Page): Promise<string[]> {
   });
 }
 
-test.describe("DS-01@PoC FR 10: text only at 200 %, 1280 px window", () => {
+test.describe("DS-01@poc FR 10: text only at 200 %, 1280 px window", () => {
   for (const [path, title] of SCREENS)
-    test(`DS-01@PoC FR 10: «${title}» keeps headings, buttons and navigation visible and uncut at 200 % text`, async ({
+    test(`DS-01@poc FR 10: «${title}» keeps headings, buttons and navigation visible and uncut at 200 % text`, async ({
       page,
     }) => {
       await page.goto(`/#${path}`);
@@ -85,7 +85,7 @@ test.describe("DS-01@PoC FR 10: text only at 200 %, 1280 px window", () => {
       await expect(h1(page)).toBeInViewport({ ratio: 0.1 });
       const nav = page.locator(".ws-nav-sidebar");
       await expect(nav).toBeVisible();
-      // UX-09@PoC: the sections are group labels (text, not links); every page below them is a link.
+      // UX-09@poc: the sections are group labels (text, not links); every page below them is a link.
       for (const label of ["Гроші", "Планування"])
         await expect(nav.getByText(label, { exact: true }).first()).toBeVisible();
       // Every item of the sidebar (the pages of every section) is shown, none dropped.

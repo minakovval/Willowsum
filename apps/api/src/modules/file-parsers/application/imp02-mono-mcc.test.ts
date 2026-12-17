@@ -5,7 +5,7 @@ import { parseStatement } from "./parse-statement.ts";
 
 /**
  * A monobank-shaped card statement whose «Сума комісій» and «Сума кешбеку» hold `0.00` instead of «—» (#694): the amount
- * posted is always «Сума в валюті картки (UAH)», never the four-digit MCC code (IMP-02@PoC FR 4), a «—» rate is an empty
+ * posted is always «Сума в валюті картки (UAH)», never the four-digit MCC code (IMP-02@poc FR 4), a «—» rate is an empty
  * rate and the rate check runs (FR 12), and the banks' other layouts (Revolut, Raiffeisen UA, BBVA, as
  * tools/synthetic/src/family/statements.ts renders them) map as before. Synthetic rows only: invented merchants and
  * amounts, a balance chain that adds up, newest first.
@@ -117,9 +117,9 @@ const BBVA_ROLES: readonly Role[] = [
 const BBVA_SIGN = "as-printed";
 const roleOf = (a: StatementAnalysis, column: number) => a.columns.find((c) => c.column === column)!.role;
 
-describe("IMP-02@PoC FR 4: the card amount of a monobank file whatever it prints for no commission (#694)", () => {
+describe("IMP-02@poc FR 4: the card amount of a monobank file whatever it prints for no commission (#694)", () => {
   for (const empty of ["—", "0.00"] as const) {
-    it(`IMP-02@PoC FR 4: with «${empty}» in commission and cashback the amounts come from «Сума в валюті картки (UAH)»`, () => {
+    it(`IMP-02@poc FR 4: with «${empty}» in commission and cashback the amounts come from «Сума в валюті картки (UAH)»`, () => {
       const p = parse(monobank(empty));
       expect(roleOf(p.analysis, 4).chosen.value).toBe("amount");
       expect(roleOf(p.analysis, 4).evidence).toContainEqual({
@@ -139,14 +139,14 @@ describe("IMP-02@PoC FR 4: the card amount of a monobank file whatever it prints
     });
   }
 
-  it("IMP-02@PoC FR 7: the balance chain of the card currency is verified with 0.00 and with «—» in commission and cashback", () => {
+  it("IMP-02@poc FR 7: the balance chain of the card currency is verified with 0.00 and with «—» in commission and cashback", () => {
     for (const empty of ["—", "0.00"] as const)
       expect(parse(monobank(empty)).checks.controls.find((c) => c.kind === "balance-chain")!.status).toBe(
         "verified",
       );
   });
 
-  it("IMP-02@PoC FR 4: the two files import the same events", () => {
+  it("IMP-02@poc FR 4: the two files import the same events", () => {
     const strip = (rows: ReturnType<typeof parse>) =>
       rows.events.events.map(({ legs, original, rate, fee, balance }) => ({
         legs,
@@ -158,7 +158,7 @@ describe("IMP-02@PoC FR 4: the card amount of a monobank file whatever it prints
     expect(strip(parse(monobank("0.00")))).toEqual(strip(parse(monobank("—"))));
   });
 
-  it("IMP-02@PoC FR 4: an MCC column (four-digit codes, header «MCC») is never an amount column, even when it is the only free number column", () => {
+  it("IMP-02@poc FR 4: an MCC column (four-digit codes, header «MCC») is never an amount column, even when it is the only free number column", () => {
     for (const empty of ["—", "0.00"] as const) {
       const mcc = roleOf(parse(monobank(empty)).analysis, 3);
       expect(mcc.chosen.value).toBe("mcc");
@@ -180,7 +180,7 @@ describe("IMP-02@PoC FR 4: the card amount of a monobank file whatever it prints
     expect(a.sign!.chosen.value).toBe("as-printed");
   });
 
-  it("IMP-02@PoC FR 4: a number column whose header is not MCC or «код» keeps its amount roles", () => {
+  it("IMP-02@poc FR 4: a number column whose header is not MCC or «код» keeps its amount roles", () => {
     const a = analyzeTable(
       [
         ["Дата", "Номер", "Сума"],
@@ -193,7 +193,7 @@ describe("IMP-02@PoC FR 4: the card amount of a monobank file whatever it prints
     expect(roleOf(a, 3).chosen.value).toBe("amount");
   });
 
-  it("IMP-02@PoC FR 4: the commission with 0.00 is the fee column; the card amount scores above it as the amount", () => {
+  it("IMP-02@poc FR 4: the commission with 0.00 is the fee column; the card amount scores above it as the amount", () => {
     const a = parse(monobank("0.00")).analysis;
     expect(roleOf(a, 8).chosen.value).toBe("fee");
     const amountScore = (column: number) => {
@@ -204,7 +204,7 @@ describe("IMP-02@PoC FR 4: the card amount of a monobank file whatever it prints
     expect(amountScore(4)).toBeGreaterThan(amountScore(5));
   });
 
-  it("IMP-02@PoC FR 4: cashback is ignored for the amount, with the header word as its evidence", () => {
+  it("IMP-02@poc FR 4: cashback is ignored for the amount, with the header word as its evidence", () => {
     for (const empty of ["—", "0.00"] as const) {
       const cashback = roleOf(parse(monobank(empty)).analysis, 9);
       expect(cashback.chosen.value).toBe("ignore");
@@ -212,7 +212,7 @@ describe("IMP-02@PoC FR 4: the card amount of a monobank file whatever it prints
     }
   });
 
-  it("IMP-02@PoC FR 4: a fee with a value is a fee leg, «—» on the other rows", () => {
+  it("IMP-02@poc FR 4: a fee with a value is a fee leg, «—» on the other rows", () => {
     const rows = monobank("—").map((r, i) => (i === 1 ? r.map((c, j) => (j === 7 ? "1.50" : c)) : r));
     const p = parse(rows);
     expect(roleOf(p.analysis, 8).chosen.value).toBe("fee");
@@ -221,8 +221,8 @@ describe("IMP-02@PoC FR 4: the card amount of a monobank file whatever it prints
   });
 });
 
-describe("IMP-02@PoC FR 9: a numeric currency code under a «код» header (review of #698)", () => {
-  it("IMP-02@PoC FR 9: a «Код валюти» column of numeric ISO codes stays the currency column", () => {
+describe("IMP-02@poc FR 9: a numeric currency code under a «код» header (review of #698)", () => {
+  it("IMP-02@poc FR 9: a «Код валюти» column of numeric ISO codes stays the currency column", () => {
     for (const h of ["Код валюти", "Валюта (код)"]) {
       const p = parseStatement(
         new TextEncoder().encode(
@@ -237,8 +237,8 @@ describe("IMP-02@PoC FR 9: a numeric currency code under a «код» header (re
   });
 });
 
-describe("IMP-02@PoC FR 12: «—» in «Курс» is an empty rate", () => {
-  it("IMP-02@PoC FR 12: «—» leaves the rate empty; the printed rates are kept and checked", () => {
+describe("IMP-02@poc FR 12: «—» in «Курс» is an empty rate", () => {
+  it("IMP-02@poc FR 12: «—» leaves the rate empty; the printed rates are kept and checked", () => {
     for (const empty of ["—", "0.00"] as const) {
       const p = parse(monobank(empty));
       expect(roleOf(p.analysis, 7).chosen.value).toBe("exchange-rate");
@@ -256,15 +256,15 @@ describe("IMP-02@PoC FR 12: «—» in «Курс» is an empty rate", () => {
     }
   });
 
-  it("IMP-02@PoC FR 12: the rate check runs for a monobank file: a wrong rate is flagged «розбіжність курсу»", () => {
+  it("IMP-02@poc FR 12: the rate check runs for a monobank file: a wrong rate is flagged «розбіжність курсу»", () => {
     const p = parse(monobank("—", (row, printed) => (row === 2 ? "45.0000" : printed)));
     expect(p.events.events[2]!.flags).toContain("rate-mismatch");
     expect(p.events.events.filter((e) => e.flags.length > 0)).toHaveLength(1);
   });
 });
 
-describe("IMP-02@PoC FR 4: the other banks' layouts map as before (tools/synthetic family statements)", () => {
-  it("IMP-02@PoC FR 4: Revolut — amount, fee 0.00, currency, state, balance", () => {
+describe("IMP-02@poc FR 4: the other banks' layouts map as before (tools/synthetic family statements)", () => {
+  it("IMP-02@poc FR 4: Revolut — amount, fee 0.00, currency, state, balance", () => {
     const rows = [
       "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance",
       "CARD_PAYMENT,Current,2026-11-01 10:00:00,2026-11-02 10:00:00,Synth Cafe,-12.50,0.00,EUR,COMPLETED,987.50",
@@ -295,7 +295,7 @@ describe("IMP-02@PoC FR 4: the other banks' layouts map as before (tools/synthet
     expect(p.events.events.map((e) => e.legs[0]!.amount)).toEqual(["-12.50", "500.00", "-40.00", "-87.50"]);
   });
 
-  it("IMP-02@PoC FR 4: Raiffeisen UA — debit and credit columns, «1 234,56» numbers", () => {
+  it("IMP-02@poc FR 4: Raiffeisen UA — debit and credit columns, «1 234,56» numbers", () => {
     const rows = [
       "Виписка по рахунку;UA000000000000000000000000000",
       "Період;01.11.2026 - 30.11.2026",
@@ -323,7 +323,7 @@ describe("IMP-02@PoC FR 4: the other banks' layouts map as before (tools/synthet
     ]);
   });
 
-  it("IMP-02@PoC FR 4: BBVA — «Importe», «Divisa», «Disponible» as the sheet's cells read", () => {
+  it("IMP-02@poc FR 4: BBVA — «Importe», «Divisa», «Disponible» as the sheet's cells read", () => {
     const a = analyzeTable(
       [
         ["Últimos movimientos"],

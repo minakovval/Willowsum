@@ -19,30 +19,30 @@ const wallet = (ledgerAccountId: string, currency = "EUR") => ({
 describe("#588 item 3: loanDue — the payment a loan's month owes", () => {
   const loan = { subaccounts: [wallet("j1")] };
 
-  it("BUD-03@PoC FR 5: a loan whose debt is 0 is repaid — no monthly payment", () => {
+  it("BUD-03@poc FR 5: a loan whose debt is 0 is repaid — no monthly payment", () => {
     expect(loanDue(loan, eur("250"), new Map([["j1", eur("0")]]))).toBeNull();
   });
 
-  it("BUD-03@PoC FR 5: an overpaid loan (debt below 0) adds no monthly payment either", () => {
+  it("BUD-03@poc FR 5: an overpaid loan (debt below 0) adds no monthly payment either", () => {
     expect(loanDue(loan, eur("250"), new Map([["j1", eur("-0.01")]]))).toBeNull();
   });
 
-  it("BUD-03@PoC FR 5: a cent of debt left keeps the loan — its last payment is that cent", () => {
+  it("BUD-03@poc FR 5: a cent of debt left keeps the loan — its last payment is that cent", () => {
     expect(loanDue(loan, eur("250"), new Map([["j1", eur("0.01")]]))).toEqual(eur("0.01"));
   });
 
-  it("BUD-03@PoC FR 5: the debt left below the payment is the last payment; equal to it or above — the payment", () => {
+  it("BUD-03@poc FR 5: the debt left below the payment is the last payment; equal to it or above — the payment", () => {
     expect(loanDue(loan, eur("250"), new Map([["j1", eur("249.99")]]))).toEqual(eur("249.99"));
     expect(loanDue(loan, eur("250"), new Map([["j1", eur("250")]]))).toEqual(eur("250"));
     expect(loanDue(loan, eur("250"), new Map([["j1", eur("250.01")]]))).toEqual(eur("250"));
   });
 
-  it("BUD-03@PoC FR 5: the debt in another currency than the payment never caps it", () => {
+  it("BUD-03@poc FR 5: the debt in another currency than the payment never caps it", () => {
     const uah = { subaccounts: [wallet("j1", "UAH")] };
     expect(loanDue(uah, eur("250"), new Map([["j1", Money.of("100", "UAH")]]))).toEqual(eur("250"));
   });
 
-  it("BUD-03@PoC FR 5: two wallets — repaid only when both are; debt on both never caps the payment", () => {
+  it("BUD-03@poc FR 5: two wallets — repaid only when both are; debt on both never caps the payment", () => {
     const two = { subaccounts: [wallet("j1"), wallet("j2", "USD")] };
     expect(
       loanDue(
@@ -86,7 +86,7 @@ describe("#588 item 3: loanDue — the payment a loan's month owes", () => {
     ).toEqual(eur("100"));
   });
 
-  it("BUD-03@PoC FR 5: no wallet or a wallet without a debt read — the payment in full", () => {
+  it("BUD-03@poc FR 5: no wallet or a wallet without a debt read — the payment in full", () => {
     expect(loanDue({ subaccounts: [] }, eur("250"), new Map())).toEqual(eur("250"));
     const two = { subaccounts: [wallet("j1"), wallet("j2")] };
     expect(loanDue(two, eur("250"), new Map([["j1", eur("0")]]))).toEqual(eur("250"));
@@ -186,25 +186,25 @@ const minimums = async (p: ReturnType<typeof adapter>["port"], period = "2026-11
   (await p.month("h", period, "EUR"))!.debtMinimums.map((d) => [d.accountId, d.amount.toDecimalString()]);
 
 describe("#588 item 3: the adapter reads the loans' debt", () => {
-  it("BUD-03@PoC FR 5: a repaid loan (debt 0 in the journal, no interest carried) adds no monthly payment", async () => {
+  it("BUD-03@poc FR 5: a repaid loan (debt 0 in the journal, no interest carried) adds no monthly payment", async () => {
     expect(await minimums(adapter({ journal: eur("0") }).port)).toEqual([]);
   });
 
-  it("BUD-03@PoC FR 5: interest carried on a journal at 0 is still owed — it is the last payment (FIN-01@PoC FR 26)", async () => {
+  it("BUD-03@poc FR 5: interest carried on a journal at 0 is still owed — it is the last payment (FIN-01@poc FR 26)", async () => {
     expect(await minimums(adapter({ journal: eur("0"), interest: eur("5.25") }).port)).toEqual([
       ["a1", "5.25"],
     ]);
   });
 
-  it("BUD-03@PoC FR 5: carried interest in another currency than the wallet is not added", async () => {
+  it("BUD-03@poc FR 5: carried interest in another currency than the wallet is not added", async () => {
     expect(await minimums(adapter({ journal: eur("0"), interest: usd("5") }).port)).toEqual([]);
   });
 
-  it("BUD-03@PoC FR 5: a loan with debt left above its payment adds the payment in full", async () => {
+  it("BUD-03@poc FR 5: a loan with debt left above its payment adds the payment in full", async () => {
     expect(await minimums(adapter({}).port)).toEqual([["a1", "250"]]);
   });
 
-  it("BUD-03@PoC FR 5: the debt is read on the space's today in the current and a later month, on the last day of an earlier month", async () => {
+  it("BUD-03@poc FR 5: the debt is read on the space's today in the current and a later month, on the last day of an earlier month", async () => {
     const now = adapter({ today: "2026-11-18" });
     await minimums(now.port, "2026-11");
     await minimums(now.port, "2026-12");
@@ -227,7 +227,7 @@ describe("#588 item 3: the adapter reads the loans' debt", () => {
     ]);
   });
 
-  it("BUD-03@PoC FR 5: a loan paid in the month keeps its payment as a paid minimum, even when that payment repaid it — no debt read", async () => {
+  it("BUD-03@poc FR 5: a loan paid in the month keeps its payment as a paid minimum, even when that payment repaid it — no debt read", async () => {
     const { port, asked } = adapter({ journal: eur("0"), paid: true });
     const o = await port.month("h", "2026-11", "EUR");
     expect(o!.debtMinimums.map((d) => [d.accountId, d.amount.toDecimalString(), d.paid])).toEqual([
@@ -236,13 +236,13 @@ describe("#588 item 3: the adapter reads the loans' debt", () => {
     expect(asked).toEqual([]);
   });
 
-  it("BUD-03@PoC FR 5: without the debts port (a test's server) the payment counts in full, as before", async () => {
+  it("BUD-03@poc FR 5: without the debts port (a test's server) the payment counts in full, as before", async () => {
     const { port, asked } = adapter({ journal: eur("0"), withDebts: false });
     expect(await minimums(port)).toEqual([["a1", "250"]]);
     expect(asked).toEqual([]);
   });
 
-  it("BUD-03@PoC FR 5: a loan without a monthly payment reads no debt and no today", async () => {
+  it("BUD-03@poc FR 5: a loan without a monthly payment reads no debt and no today", async () => {
     const { port, asked } = adapter({ payment: null });
     expect(await minimums(port)).toEqual([]);
     expect(asked).toEqual([]);
@@ -250,7 +250,7 @@ describe("#588 item 3: the adapter reads the loans' debt", () => {
 });
 
 describe("#588 item 5: the regular incomes' own conversion (`incomeSum`)", () => {
-  it("BUD-03@PoC EC4: the incomes' conversion leaving the money type gives no income figure (null) — the rest of the month stays", async () => {
+  it("BUD-03@poc EC4: the incomes' conversion leaving the money type gives no income figure (null) — the rest of the month stays", async () => {
     const o = await adapter({ incomes: [usd("100")], incomeFxError: new AmountOutOfRangeError() }).port.month(
       "h",
       "2026-11",
@@ -262,7 +262,7 @@ describe("#588 item 5: the regular incomes' own conversion (`incomeSum`)", () =>
     expect(o!.debtMinimums.map((d) => d.amount.toDecimalString())).toEqual(["250"]);
   });
 
-  it("BUD-03@PoC EC4: any other failure of the incomes' conversion is thrown, never read as no income", async () => {
+  it("BUD-03@poc EC4: any other failure of the incomes' conversion is thrown, never read as no income", async () => {
     await expect(
       adapter({ incomes: [usd("100")], incomeFxError: new Error("rates are down") }).port.month(
         "h",
@@ -272,7 +272,7 @@ describe("#588 item 5: the regular incomes' own conversion (`incomeSum`)", () =>
     ).rejects.toThrow("rates are down");
   });
 
-  it("BUD-03@PoC FR 3: no income still expected — 0, exact, without asking the rates", async () => {
+  it("BUD-03@poc FR 3: no income still expected — 0, exact, without asking the rates", async () => {
     const o = await adapter({ incomes: [], incomeFxError: new Error("never asked") }).port.month(
       "h",
       "2026-11",

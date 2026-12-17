@@ -29,8 +29,8 @@ import { transactionsWithCategories } from "../src/modules/categorization/adapte
 import { splitTransactionsIn } from "../src/modules/transactions/adapters/db/store.ts";
 
 /**
- * FIN-03@PoC FR 22 «Категорії» of the list «Транзакції», the server part of «Показати транзакції» in the dialog
- * «Видалити категорію…» (BUD-01@PoC AC 20, BUD-02@PoC AC 19): `filter=category.eq:<id>` lists the transactions the
+ * FIN-03@poc FR 22 «Категорії» of the list «Транзакції», the server part of «Показати транзакції» in the dialog
+ * «Видалити категорію…» (BUD-01@poc AC 20, BUD-02@poc AC 19): `filter=category.eq:<id>` lists the transactions the
  * dialog counts — an unsplit one by its own category (module categorization, through its port), a split one by its
  * parts (module transactions) — through the real API on a real PostgreSQL. Every name and amount is synthetic; the
  * clock is fixed.
@@ -210,7 +210,7 @@ afterAll(async () => {
   await db?.close();
 });
 
-/** Security review of PR #714 (FIN-03@PoC FR 22 «Права доступу»): isolation and bounds of the category filter. */
+/** Security review of PR #714 (FIN-03@poc FR 22 «Права доступу»): isolation and bounds of the category filter. */
 async function asOwner<T>(schema: string, work: () => Promise<T>): Promise<T> {
   await db.owner.query(`SET search_path TO ${schema}`);
   try {
@@ -220,8 +220,8 @@ async function asOwner<T>(schema: string, work: () => Promise<T>): Promise<T> {
   }
 }
 
-describe("FIN-03@PoC FR 22 «Права доступу» (security, PR 714): the category filter", () => {
-  it("FIN-03@PoC FR 22: both id reads bind the space in their own SQL — run past row-level security they still give this space's rows only", async () => {
+describe("FIN-03@poc FR 22 «Права доступу» (security, PR 714): the category filter", () => {
+  it("FIN-03@poc FR 22: both id reads bind the space in their own SQL — run past row-level security they still give this space's rows only", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const accountA = await createAccount(a);
@@ -260,7 +260,7 @@ describe("FIN-03@PoC FR 22 «Права доступу» (security, PR 714): the
     expect(parts).toEqual([splitA]);
   });
 
-  it("FIN-03@PoC FR 22: bounded on the parts too — more than 20 000 split transactions in a category is 422; the bound is no oracle for a scoped member or another space", async () => {
+  it("FIN-03@poc FR 22: bounded on the parts too — more than 20 000 split transactions in a category is 422; the bound is no oracle for a scoped member or another space", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const coffee = await addCategory(a, "Кава");
@@ -296,7 +296,7 @@ describe("FIN-03@PoC FR 22 «Права доступу» (security, PR 714): the
     ]);
   });
 
-  it("FIN-03@PoC FR 22: the bound is the request's — 49 copies of one filter are read once, and two categories that are each within the bound but over it together are 422", async () => {
+  it("FIN-03@poc FR 22: the bound is the request's — 49 copies of one filter are read once, and two categories that are each within the bound but over it together are 422", async () => {
     const a = await newSpace();
     await createAccount(a);
     const coffee = await addCategory(a, "Кава");

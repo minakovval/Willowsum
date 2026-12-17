@@ -8,5 +8,5 @@ The other process rules stay where they are: branches, PR checks, environments a
 
 | ID | Title | Release | Priority |
 | --- | --- | --- | --- |
-| [PRC-01](PRC-01.md) | Процес вимог: релізні зрізи, зв'язки й трасування | PoC | M |
-| [PRC-02](PRC-02.md) | Процес змін: вплив змін вимог і дизайну на інші артефакти | PoC | M |
+| [PRC-01](PRC-01.md) | Процес вимог: релізні зрізи, зв'язки й трасування | poc | M |
+| [PRC-02](PRC-02.md) | Процес змін: вплив змін вимог і дизайну на інші артефакти | poc | M |

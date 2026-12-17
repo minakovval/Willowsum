@@ -5,8 +5,8 @@ import { analyzeTable, headerCurrency } from "./index.ts";
 
 const table = (lines: readonly string[]) => lines.map((l) => l.split(";"));
 
-describe("IMP-06@PoC: follow-ups of the engine's decisions (#624)", () => {
-  it("IMP-06@PoC FR 11: «1,200» and «2.500» in one column are not read as thousands by the first cell's separator", () => {
+describe("IMP-06@poc: follow-ups of the engine's decisions (#624)", () => {
+  it("IMP-06@poc FR 11: «1,200» and «2.500» in one column are not read as thousands by the first cell's separator", () => {
     const a = analyzeTable(
       table([
         "Дата;Сума",
@@ -32,7 +32,7 @@ describe("IMP-06@PoC: follow-ups of the engine's decisions (#624)", () => {
     expect(b.numbers!.chosen.value.decimalSeparator).toBe(".");
   });
 
-  it("IMP-06@PoC FR 8: a header's word that is an ISO code («ALL», «all») is not the file's currency; a bracketed or last code is", () => {
+  it("IMP-06@poc FR 8: a header's word that is an ISO code («ALL», «all») is not the file's currency; a bracketed or last code is", () => {
     expect(headerCurrency("ALL AMOUNTS")).toBeNull();
     expect(headerCurrency("Amount (all)")).toBeNull();
     expect(headerCurrency("ALL AMOUNT TOTAL")).toBeNull();
@@ -46,7 +46,7 @@ describe("IMP-06@PoC: follow-ups of the engine's decisions (#624)", () => {
     expect(a.currency).toEqual({ mode: "unknown", code: null, evidence: [{ code: "no-currency" }] });
   });
 
-  it("IMP-06@PoC FR 8: dictionary words with «ї» match their header («Сума у валюті операції», «Валюта операції»)", () => {
+  it("IMP-06@poc FR 8: dictionary words with «ї» match their header («Сума у валюті операції», «Валюта операції»)", () => {
     const a = analyzeTable(
       table([
         "Дата операції;Сума;Валюта;Сума у валюті операції;Валюта операції;Курс",

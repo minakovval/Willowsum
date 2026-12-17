@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { daysApart, pairLimitIssues, PAIR_MAX_DAYS, type LimitedSide } from "./transfers.ts";
 
 /**
- * IMP-03@PoC v2 FR 24 (wave 6 row 9): what a pair made by hand may not be, without I/O — two sides more than 30 days
+ * IMP-03@import FR 24 (wave 6 row 9): what a pair made by hand may not be, without I/O — two sides more than 30 days
  * apart (owner 2026-11-02) or a side marked «Це переказ». A transaction's date is a calendar day of the space, so the
  * count does not depend on the process's zone or a clock change.
  */
@@ -14,21 +14,21 @@ afterEach(() => {
   else process.env.TZ = zone;
 });
 
-describe("IMP-03@PoC v2 FR 24: the limits of a pair made by hand", () => {
-  it("IMP-03@PoC v2 AC19: 1 October and 26 October (25 days) — no issue, whichever side is first", () => {
+describe("IMP-03@import FR 24: the limits of a pair made by hand", () => {
+  it("IMP-03@import AC19: 1 October and 26 October (25 days) — no issue, whichever side is first", () => {
     expect(daysApart("2026-10-01", "2026-10-26")).toBe(25);
     expect(pairLimitIssues(side("2026-10-01"), side("2026-10-26"))).toEqual([]);
     expect(pairLimitIssues(side("2026-10-26"), side("2026-10-01"))).toEqual([]);
   });
 
-  it("IMP-03@PoC v2 AC23: 1 September and 15 October (44 days) — `too_far_apart` on the other side", () => {
+  it("IMP-03@import AC23: 1 September and 15 October (44 days) — `too_far_apart` on the other side", () => {
     expect(daysApart("2026-09-01", "2026-10-15")).toBe(44);
     expect(pairLimitIssues(side("2026-09-01"), side("2026-10-15"))).toEqual([
       { field: "counterpartId", issue: "too_far_apart" },
     ]);
   });
 
-  it("IMP-03@PoC v2 AC23 boundary: exactly 30 days is a pair, 31 is not — across a clock change and in any zone of the process", () => {
+  it("IMP-03@import AC23 boundary: exactly 30 days is a pair, 31 is not — across a clock change and in any zone of the process", () => {
     expect(PAIR_MAX_DAYS).toBe(30);
     // 15 March → 14 April crosses the European and the American clock change; 28 Feb → 30 March a short month.
     for (const tz of [
@@ -53,7 +53,7 @@ describe("IMP-03@PoC v2 FR 24: the limits of a pair made by hand", () => {
     }
   });
 
-  it("IMP-03@PoC v2 AC24: a side marked «Це переказ» is no free transaction — `one_sided_transfer` on that side; a flag of the system or «Це не переказ» is", () => {
+  it("IMP-03@import AC24: a side marked «Це переказ» is no free transaction — `one_sided_transfer` on that side; a flag of the system or «Це не переказ» is", () => {
     const marked = { state: "marked" };
     expect(pairLimitIssues(side("2026-10-01", marked), side("2026-10-02"))).toEqual([
       { field: "transactionId", issue: "one_sided_transfer" },

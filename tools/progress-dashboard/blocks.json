@@ -215,42 +215,21 @@
   ],
   "ids": {
    "money": [
-    "FIN-02",
-    "FIN-11",
-    "FLW-18"
-   ],
-   "planning": [
-    "BUD-04",
-    "BUD-18",
-    "FCS-01",
-    "FCS-02",
-    "FCS-03",
-    "FLW-36",
-    "FLW-43"
-   ],
-   "import": [
-    "BUD-15",
-    "FLW-42"
+    "FIN-14",
+    "INV-02"
    ],
    "screens": [
     "CMP-48",
     "CMP-49",
-    "CMP-56",
     "CMP-58",
     "CMP-63",
-    "CMP-75",
-    "CMP-76",
-    "CMP-77",
-    "CMP-78",
-    "DS-22",
-    "DS-24"
+    "DS-22"
    ],
    "data": [
     "CHT-02"
    ],
    "platform": [
     "ACC-07",
-    "ARC-08",
     "ARC-10",
     "FLW-29",
     "NFR-04",

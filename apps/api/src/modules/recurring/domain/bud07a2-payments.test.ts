@@ -13,15 +13,15 @@ import {
   type PaymentInput,
 } from "./index.ts";
 
-/** BUD-07@PoC a2) (wave 2 row 25): freshness, the leap year, the fields of a payment, rejected series. Synthetic data. */
+/** BUD-07@poc a2) (wave 2 row 25): freshness, the leap year, the fields of a payment, rejected series. Synthetic data. */
 
-describe("BUD-07@PoC FR 2: a series is proposed only while its latest charge is no older than one interval + 3 days", () => {
-  it("BUD-07@PoC EC3: a monthly series charged on 10 September is proposed until 13 October inclusive", () => {
+describe("BUD-07@poc FR 2: a series is proposed only while its latest charge is no older than one interval + 3 days", () => {
+  it("BUD-07@poc EC3: a monthly series charged on 10 September is proposed until 13 October inclusive", () => {
     expect(isFresh("2026-09-10", "month", "2026-10-13")).toBe(true);
     expect(isFresh("2026-09-10", "month", "2026-10-14")).toBe(false);
   });
 
-  it("BUD-07@PoC FR 2: a week — 7 days, 2 weeks — 14 days, a quarter and a year — 3 and 12 calendar months, + 3 days", () => {
+  it("BUD-07@poc FR 2: a week — 7 days, 2 weeks — 14 days, a quarter and a year — 3 and 12 calendar months, + 3 days", () => {
     expect(isFresh("2026-11-01", "week", "2026-11-11")).toBe(true);
     expect(isFresh("2026-11-01", "week", "2026-11-12")).toBe(false);
     expect(isFresh("2026-10-20", "two-weeks", "2026-11-06")).toBe(true);
@@ -36,8 +36,8 @@ describe("BUD-07@PoC FR 2: a series is proposed only while its latest charge is 
   });
 });
 
-describe("BUD-07@PoC FR 4: the schedule across a leap year (#315, п. 13)", () => {
-  it("BUD-07@PoC FR 4: anchored at 29 February — 28 February in common years, 29 February again in a leap year", () => {
+describe("BUD-07@poc FR 4: the schedule across a leap year (#315, п. 13)", () => {
+  it("BUD-07@poc FR 4: anchored at 29 February — 28 February in common years, 29 February again in a leap year", () => {
     expect([1, 2, 3, 4].map((k) => scheduleDate("2024-02-29", "year", k))).toEqual([
       "2025-02-28",
       "2026-02-28",
@@ -53,7 +53,7 @@ describe("BUD-07@PoC FR 4: the schedule across a leap year (#315, п. 13)", () =
     expect(daysBetween("2028-02-01", "2028-03-01")).toBe(29);
   });
 
-  it("BUD-07@PoC FR 2: a year with 29 February is 366 days — still a yearly interval; a yearly series across it is found", () => {
+  it("BUD-07@poc FR 2: a year with 29 February is 366 days — still a yearly interval; a yearly series across it is found", () => {
     expect(daysBetween("2027-03-01", "2028-03-01")).toBe(366);
     expect(intervalFits("2027-03-01", "2028-03-01", "year")).toBe(true);
     const found = detectSeries([
@@ -75,8 +75,8 @@ const manual: PaymentInput = {
   type: "expense",
 };
 
-describe("BUD-07@PoC FR 6: a payment added by hand — its fields", () => {
-  it("BUD-07@PoC FR 6: name, amount, frequency, anchor date, type; category, account, end date, «Підписка», «Змінна сума» optional", () => {
+describe("BUD-07@poc FR 6: a payment added by hand — its fields", () => {
+  it("BUD-07@poc FR 6: name, amount, frequency, anchor date, type; category, account, end date, «Підписка», «Змінна сума» optional", () => {
     const checked = checkPayment(manual, "2026-11-16");
     expect(checked.kind).toBe("ok");
     if (checked.kind !== "ok") return;
@@ -94,7 +94,7 @@ describe("BUD-07@PoC FR 6: a payment added by hand — its fields", () => {
     expect(checked.fields.expected.toJSON()).toEqual({ amount: "650", currency: "EUR" });
   });
 
-  it("BUD-07@PoC FR 6: an empty or long name, a zero or over-precise amount, a bad date, an end before the anchor — refused", () => {
+  it("BUD-07@poc FR 6: an empty or long name, a zero or over-precise amount, a bad date, an end before the anchor — refused", () => {
     const issues = (input: Partial<PaymentInput>) => {
       const r = checkPayment({ ...manual, ...input }, "2026-11-16");
       return r.kind === "invalid" ? r.issues : [];
@@ -135,20 +135,20 @@ const found = (extra: Partial<FoundSeries> = {}): FoundSeries => ({
   ...extra,
 });
 
-describe("BUD-07@PoC FR 4: «Не регулярний» — the series is not proposed again, matched by more than its key (#315, п. 8)", () => {
-  it("BUD-07@PoC FR 4: a charge in common is the same series, whatever its price now", () => {
+describe("BUD-07@poc FR 4: «Не регулярний» — the series is not proposed again, matched by more than its key (#315, п. 8)", () => {
+  it("BUD-07@poc FR 4: a charge in common is the same series, whatever its price now", () => {
     expect(
       isRejected(found({ transactionIds: ["t3", "t4"], expected: Money.of("12.99", "EUR") }), rejected),
     ).toBe(true);
   });
 
-  it("BUD-07@PoC FR 4: once its first charges left the 430 days — the same merchant, frequency and price (± 10 %)", () => {
+  it("BUD-07@poc FR 4: once its first charges left the 430 days — the same merchant, frequency and price (± 10 %)", () => {
     expect(isRejected(found(), rejected)).toBe(true);
     expect(isRejected(found({ expected: Money.of("10.98", "EUR") }), rejected)).toBe(true);
     expect(isRejected(found({ expected: Money.of("11.00", "EUR") }), rejected)).toBe(false);
   });
 
-  it("BUD-07@PoC FR 3: another price, frequency, type, currency or merchant is another series — still proposed", () => {
+  it("BUD-07@poc FR 3: another price, frequency, type, currency or merchant is another series — still proposed", () => {
     expect(isRejected(found({ expected: Money.of("14.99", "EUR") }), rejected)).toBe(false);
     expect(isRejected(found({ frequency: "year" }), rejected)).toBe(false);
     expect(isRejected(found({ type: "income" }), rejected)).toBe(false);

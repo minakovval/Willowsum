@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseStatement } from "./parse-statement.ts";
 
 /**
- * IMP-01@PoC FR 16 «Невдала» part (owner decision 2026-11-29) with IMP-05@PoC FR 1, FR 2: a row the bank marked
+ * IMP-01@poc FR 16 «Невдала» part (owner decision 2026-11-29) with IMP-05@poc FR 1, FR 2: a row the bank marked
  * «Невдала» moved no money, so the control sums of the statement leave it out. Synthetic statements only.
  */
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -25,8 +25,8 @@ const status = (closing: string, kind: string) => {
   return statement(closing).checks.controls.find((c) => c.kind === kind)!;
 };
 
-describe("IMP-01@PoC FR 16 «Невдала» part: the control checks leave a failed row out", () => {
-  it("IMP-01@PoC FR 16 «Невдала» part: a closing balance that excludes the failed row verifies «початковий + сума рядків = кінцевий»", () => {
+describe("IMP-01@poc FR 16 «Невдала» part: the control checks leave a failed row out", () => {
+  it("IMP-01@poc FR 16 «Невдала» part: a closing balance that excludes the failed row verifies «початковий + сума рядків = кінцевий»", () => {
     expect(statement("1440.00").events.events.map((e) => e.bankStatus ?? null)).toEqual([
       null,
       "failed",
@@ -35,7 +35,7 @@ describe("IMP-01@PoC FR 16 «Невдала» part: the control checks leave a f
     expect(status("1440.00", "balance-equation").status).toBe("verified");
   });
 
-  it("IMP-05@PoC FR 2, IMP-01@PoC FR 16 «Невдала» part: a closing balance that counts the failed row is still a mismatch, with the difference", () => {
+  it("IMP-05@poc FR 2, IMP-01@poc FR 16 «Невдала» part: a closing balance that counts the failed row is still a mismatch, with the difference", () => {
     const check = status("1415.00", "balance-equation");
     expect(check.status).toBe("mismatch");
     expect(check.difference).toBe("-25.00");

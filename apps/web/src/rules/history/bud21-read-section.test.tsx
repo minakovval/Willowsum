@@ -10,7 +10,7 @@ import { SourceQuestionsSection } from "./SourceQuestions.tsx";
 import type { Answers } from "./model.ts";
 
 /**
- * BUD-21@PoC FR 4, FR 5, FR 27, FR 31 — S-299 «Перевірка розпізнавання», the block «Як прочитано файл» on a bank's
+ * BUD-21@poc FR 4, FR 5, FR 27, FR 31 — S-299 «Перевірка розпізнавання», the block «Як прочитано файл» on a bank's
  * history file of many columns: every column card names its column, every role the server gives has a name, the date's
  * parts show «Дата», the evidence says something true, and the cards are wide enough for the longest role name. The
  * server's answer is built here; reading the file is the server's own tests. Synthetic headers and values only.
@@ -119,8 +119,8 @@ const roleOf = (region: HTMLElement, name: string) =>
 
 beforeAll(() => installMatchMedia());
 
-describe("BUD-21@PoC FR 5: every column card names its column", () => {
-  it("BUD-21@PoC FR 5: each card shows its column's header above the role select, and it is the select's name; a column without a header is «Колонка N»", () => {
+describe("BUD-21@poc FR 5: every column card names its column", () => {
+  it("BUD-21@poc FR 5: each card shows its column's header above the role select, and it is the select's name; a column without a header is «Колонка N»", () => {
     const region = showRead();
     expect(region.querySelectorAll(".hist-column")).toHaveLength(COLUMNS.length);
     for (const [header, role] of [
@@ -136,8 +136,8 @@ describe("BUD-21@PoC FR 5: every column card names its column", () => {
   });
 });
 
-describe("BUD-21@PoC FR 5: the column's name is shown and the role is never cut at 1280 px", () => {
-  it("BUD-21@PoC FR 5: no rule of the stylesheet hides the label of a column card", () => {
+describe("BUD-21@poc FR 5: the column's name is shown and the role is never cut at 1280 px", () => {
+  it("BUD-21@poc FR 5: no rule of the stylesheet hides the label of a column card", () => {
     const region = showRead();
     const select = card(region, "Номер операції").querySelector(".ws-select-label")!.parentElement!;
     const classes = [...select.classList].filter((c) => c.startsWith("hist-"));
@@ -146,7 +146,7 @@ describe("BUD-21@PoC FR 5: the column's name is shown and the role is never cut 
       expect(stylesheet).not.toMatch(new RegExp(`\\.${cls}\\s+\\.ws-select-label\\s*\\{[^}]*clip-path`));
   });
 
-  it("BUD-21@PoC FR 5: a column card is at least 256 px wide, so «Не використовувати» and «Сума у валюті операції» fit", () => {
+  it("BUD-21@poc FR 5: a column card is at least 256 px wide, so «Не використовувати» and «Сума у валюті операції» fit", () => {
     const columns = /\.hist-columns\s*\{([^}]*)\}/.exec(stylesheet)?.[1] ?? "";
     expect(columns).toContain(
       "grid-template-columns: repeat(auto-fill, minmax(calc(var(--ws-space-8) * 4), 1fr));",
@@ -156,8 +156,8 @@ describe("BUD-21@PoC FR 5: the column's name is shown and the role is never cut 
   });
 });
 
-describe("BUD-21@PoC FR 4: every role the server gives has a name", () => {
-  it("BUD-21@PoC FR 4: the roles the engine finds besides the ten of the file — operation number, MCC, rate, fee, balance, the operation's currency and others — are named, never «Інша роль: …» with a code", () => {
+describe("BUD-21@poc FR 4: every role the server gives has a name", () => {
+  it("BUD-21@poc FR 4: the roles the engine finds besides the ten of the file — operation number, MCC, rate, fee, balance, the operation's currency and others — are named, never «Інша роль: …» with a code", () => {
     const region = showRead();
     const shown: Record<string, string> = {
       "Номер операції": "Номер операції",
@@ -178,7 +178,7 @@ describe("BUD-21@PoC FR 4: every role the server gives has a name", () => {
     expect(region.textContent).not.toMatch(/Інша роль|reference|exchange-rate|original-currency/);
   });
 
-  it("BUD-21@PoC FR 4: the names of the roles are in Ukrainian and English alike", () => {
+  it("BUD-21@poc FR 4: the names of the roles are in Ukrainian and English alike", () => {
     const keys = (m: Record<string, string>) => Object.keys(m).filter((k) => k.startsWith("history.role."));
     const { uk, en } = CATALOGUES;
     expect(keys(en).sort()).toEqual(keys(uk).sort());
@@ -203,8 +203,8 @@ describe("BUD-21@PoC FR 4: every role the server gives has a name", () => {
   });
 });
 
-describe("BUD-21@PoC FR 27: the columns of the date's parts show «Дата»", () => {
-  it("BUD-21@PoC FR 27: «День», «Місяць», «Рік» of the chosen source show the role «Дата» and the part each gives", () => {
+describe("BUD-21@poc FR 27: the columns of the date's parts show «Дата»", () => {
+  it("BUD-21@poc FR 27: «День», «Місяць», «Рік» of the chosen source show the role «Дата» and the part each gives", () => {
     const region = showRead();
     for (const [header, part] of [
       ["День", "день"],
@@ -217,8 +217,8 @@ describe("BUD-21@PoC FR 27: the columns of the date's parts show «Дата»", 
   });
 });
 
-describe("BUD-21@PoC FR 4: «Формат дат» of a date assembled from parts", () => {
-  it("BUD-21@PoC FR 4: a date from the day, month and year columns has no empty «Формат дат» select; a date column keeps it", () => {
+describe("BUD-21@poc FR 4: «Формат дат» of a date assembled from parts", () => {
+  it("BUD-21@poc FR 4: a date from the day, month and year columns has no empty «Формат дат» select; a date column keeps it", () => {
     const parts = recognition({
       dates: null,
       dateSource: { variants: [], system: [2, 3, 4], chosen: [2, 3, 4], user: false, question: false },
@@ -228,26 +228,26 @@ describe("BUD-21@PoC FR 4: «Формат дат» of a date assembled from part
     expect(region.querySelectorAll(".hist-format").length).toBe(2);
   });
 
-  it("BUD-21@PoC FR 4: a date from one column keeps «Формат дат» with the format read", () => {
+  it("BUD-21@poc FR 4: a date from one column keeps «Формат дат» with the format read", () => {
     expect(showRead(recognition()).textContent).toContain("Формат дат");
   });
 });
 
-describe("BUD-21@PoC FR 4: the evidence under a role says something true", () => {
-  it("BUD-21@PoC FR 4: a column «Не використовувати» has no «N з N значень схожі на Не використовувати»", () => {
+describe("BUD-21@poc FR 4: the evidence under a role says something true", () => {
+  it("BUD-21@poc FR 4: a column «Не використовувати» has no «N з N значень схожі на Не використовувати»", () => {
     const region = showRead();
     expect(region.textContent).not.toContain("схожі на Не використовувати");
     expect(card(region, "Сума у валюті картки").querySelector(".hist-evidence")).toBeNull();
   });
 
-  it("BUD-21@PoC FR 4: a column empty in every row says «Порожня колонка», never «0 з 0 …»", () => {
+  it("BUD-21@poc FR 4: a column empty in every row says «Порожня колонка», never «0 з 0 …»", () => {
     const region = showRead();
     expect(text(card(region, "Коментар").querySelector(".hist-evidence"))).toBe("Порожня колонка");
     expect(text(region)).not.toMatch(/(^|\D)0 з 0(\D|$)/);
     expect(card(region, "Колонка 24").querySelector(".hist-evidence")).toBeNull();
   });
 
-  it("BUD-21@PoC FR 4: a column in a role of the file keeps its evidence", () => {
+  it("BUD-21@poc FR 4: a column in a role of the file keeps its evidence", () => {
     const region = showRead();
     expect(text(card(region, "Категорія").querySelector(".hist-evidence"))).toBe(
       "1000 з 1000 значень схожі на Категорія",
@@ -255,12 +255,12 @@ describe("BUD-21@PoC FR 4: the evidence under a role says something true", () =>
   });
 });
 
-describe("BUD-21@PoC FR 31: a value of the operation-type column the system placed by the sign", () => {
+describe("BUD-21@poc FR 31: a value of the operation-type column the system placed by the sign", () => {
   const answers = {
     operationKinds: new Map(),
   } as unknown as Answers;
 
-  it("BUD-21@PoC FR 31: the kind chosen by the sign of the amounts is preselected and says it is the system's choice by the sign; the user may change it", () => {
+  it("BUD-21@poc FR 31: the kind chosen by the sign of the amounts is preselected and says it is the system's choice by the sign; the user may change it", () => {
     render(
       <I18nProvider>
         <SourceQuestionsSection

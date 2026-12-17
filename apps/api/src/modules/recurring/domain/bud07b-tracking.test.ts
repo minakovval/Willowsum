@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { trackPayment, type Candidate, type ChargeMark, type TrackInput } from "./index.ts";
 
 /**
- * BUD-07@PoC b1) (wave 2 row 26): the statuses of a payment's charges, the expected amount and the payment's state.
+ * BUD-07@poc b1) (wave 2 row 26): the statuses of a payment's charges, the expected amount and the payment's state.
  * Pure rules with a fixed «today»; every amount is synthetic.
  */
 
@@ -45,8 +45,8 @@ function track(more: Partial<TrackInput> & Pick<TrackInput, "today">) {
 const statusOf = (t: ReturnType<typeof track>, dueOn: string) => t.charges.find((c) => c.dueOn === dueOn);
 const skipped = (markedOn: string): ChargeMark => ({ kind: "skipped", markedOn });
 
-describe("BUD-07@PoC FR 8, FR 9: a charge is paid by a transaction within ± 3 days of its date", () => {
-  it("BUD-07@PoC FR 8: of the merchant at 0,5–2 of the expected amount; else of the category within ± 10 %", () => {
+describe("BUD-07@poc FR 8, FR 9: a charge is paid by a transaction within ± 3 days of its date", () => {
+  it("BUD-07@poc FR 8: of the merchant at 0,5–2 of the expected amount; else of the category within ± 10 %", () => {
     const t = track({
       today: "2026-09-20",
       candidates: [
@@ -66,7 +66,7 @@ describe("BUD-07@PoC FR 8, FR 9: a charge is paid by a transaction within ± 3 d
     expect(statusOf(t, "2026-08-05")).toMatchObject({ paidOn: "2026-08-03", amount: eur("43.90") });
   });
 
-  it("BUD-07@PoC FR 8: each transaction pays one charge — the closest; a charge takes the closest of two", () => {
+  it("BUD-07@poc FR 8: each transaction pays one charge — the closest; a charge takes the closest of two", () => {
     const a = charge("2026-06-04", "40.00");
     const b = charge("2026-06-07", "40.00");
     const t = track({ today: "2026-06-20", candidates: [a, b] });
@@ -74,7 +74,7 @@ describe("BUD-07@PoC FR 8, FR 9: a charge is paid by a transaction within ± 3 d
     expect(t.used).toEqual([a.id]);
   });
 
-  it("BUD-07@PoC EC2: a date on a weekend — the window is ± 3 days (paid 3 days late is on time; 4 days is not)", () => {
+  it("BUD-07@poc EC2: a date on a weekend — the window is ± 3 days (paid 3 days late is on time; 4 days is not)", () => {
     const t = track({
       today: "2026-08-30",
       candidates: [charge("2026-06-08", "40.00"), charge("2026-07-01", "40.00")],
@@ -83,7 +83,7 @@ describe("BUD-07@PoC FR 8, FR 9: a charge is paid by a transaction within ± 3 d
     expect(statusOf(t, "2026-07-05")!.status).toBe("overdue");
   });
 
-  it("BUD-07@PoC FR 9: «Очікується» while the window is open; «Прострочено на N дн.» from its last day", () => {
+  it("BUD-07@poc FR 9: «Очікується» while the window is open; «Прострочено на N дн.» from its last day", () => {
     const base = { today: "2026-06-07", candidates: [] as Candidate[] };
     expect(statusOf(track(base), "2026-06-05")).toMatchObject({ status: "expected", overdueDays: null });
     expect(statusOf(track({ ...base, today: "2026-06-08" }), "2026-06-05")).toMatchObject({
@@ -92,7 +92,7 @@ describe("BUD-07@PoC FR 8, FR 9: a charge is paid by a transaction within ± 3 d
     });
   });
 
-  it("BUD-07@PoC AC10: «Садочок» 300 € on the 5th, today the 10th, no payment — «Прострочено на 5 дн.»", () => {
+  it("BUD-07@poc AC10: «Садочок» 300 € on the 5th, today the 10th, no payment — «Прострочено на 5 дн.»", () => {
     const t = track({
       today: "2026-11-10",
       base: eur("300.00"),
@@ -102,7 +102,7 @@ describe("BUD-07@PoC FR 8, FR 9: a charge is paid by a transaction within ± 3 d
     expect(statusOf(t, "2026-11-05")).toMatchObject({ status: "overdue", overdueDays: 5 });
   });
 
-  it("BUD-07@PoC FR 9: a paid charge is «сплачено» with its transaction; a charge still to come is «очікується»", () => {
+  it("BUD-07@poc FR 9: a paid charge is «сплачено» with its transaction; a charge still to come is «очікується»", () => {
     const paid = charge("2026-11-05", "40.00");
     const t = track({
       today: "2026-11-16",
@@ -118,14 +118,14 @@ describe("BUD-07@PoC FR 8, FR 9: a charge is paid by a transaction within ± 3 d
     expect(statusOf(t, "2026-12-05")).toMatchObject({ status: "expected", transactionId: null });
   });
 
-  it("BUD-07@PoC FR 17: a charge is a projection — without its transaction (hidden, deleted) it is unpaid again", () => {
+  it("BUD-07@poc FR 17: a charge is a projection — without its transaction (hidden, deleted) it is unpaid again", () => {
     const paid = charge("2026-11-05", "40.00");
     const input = { today: "2026-11-16", anchorDate: "2026-10-05", createdOn: "2026-10-05" };
     expect(statusOf(track({ ...input, candidates: [paid] }), "2026-11-05")!.status).toBe("paid");
     expect(statusOf(track({ ...input, candidates: [] }), "2026-11-05")!.status).toBe("overdue");
   });
 
-  it("BUD-07@PoC FR 9: an income charge has the same statuses («Отримано», «Дохід не надійшов»)", () => {
+  it("BUD-07@poc FR 9: an income charge has the same statuses («Отримано», «Дохід не надійшов»)", () => {
     const t = track({
       today: "2026-11-16",
       type: "income",
@@ -136,8 +136,8 @@ describe("BUD-07@PoC FR 8, FR 9: a charge is paid by a transaction within ± 3 d
   });
 });
 
-describe("BUD-07@PoC FR 8: an overdue charge is paid late by a later transaction of the merchant", () => {
-  it("BUD-07@PoC AC11: two November transactions — the first pays November, the second October («із запізненням»)", () => {
+describe("BUD-07@poc FR 8: an overdue charge is paid late by a later transaction of the merchant", () => {
+  it("BUD-07@poc AC11: two November transactions — the first pays November, the second October («із запізненням»)", () => {
     const nov = charge("2026-11-10", "40.00");
     const late = charge("2026-11-12", "40.00");
     const t = track({
@@ -155,7 +155,7 @@ describe("BUD-07@PoC FR 8: an overdue charge is paid late by a later transaction
     expect(t.missesInRow).toBe(0);
   });
 
-  it("BUD-07@PoC FR 8: late only by the merchant, and only until the next charge's window closes", () => {
+  it("BUD-07@poc FR 8: late only by the merchant, and only until the next charge's window closes", () => {
     const byCategory = charge("2026-11-01", "40.00", { merchant: false, category: true });
     const tooLate = charge("2026-11-14", "40.00");
     const t = track({
@@ -168,7 +168,7 @@ describe("BUD-07@PoC FR 8: an overdue charge is paid late by a later transaction
     expect(t.used).not.toContain(tooLate.id);
   });
 
-  it("BUD-07@PoC AC12: salary due on the 10th, none by the 13th — «Дохід не надійшов · 3 дн.»; then «Отримано із запізненням»", () => {
+  it("BUD-07@poc AC12: salary due on the 10th, none by the 13th — «Дохід не надійшов · 3 дн.»; then «Отримано із запізненням»", () => {
     const salary = {
       type: "income" as const,
       base: eur("2150.00"),
@@ -186,13 +186,13 @@ describe("BUD-07@PoC FR 8: an overdue charge is paid late by a later transaction
   });
 });
 
-describe("BUD-07@PoC FR 9, FR 21: «Прострочено» stays until paid or marked «Пропущено» by the user", () => {
-  it("BUD-07@PoC AC15: «Спортзал» 40 € due 5 October, unpaid; on 20 November it is still «Прострочено на 46 дн.»", () => {
+describe("BUD-07@poc FR 9, FR 21: «Прострочено» stays until paid or marked «Пропущено» by the user", () => {
+  it("BUD-07@poc AC15: «Спортзал» 40 € due 5 October, unpaid; on 20 November it is still «Прострочено на 46 дн.»", () => {
     const t = track({ today: "2026-11-20", anchorDate: "2026-10-05", createdOn: "2026-09-20" });
     expect(statusOf(t, "2026-10-05")).toMatchObject({ status: "overdue", overdueDays: 46 });
   });
 
-  it("BUD-07@PoC AC16: «Позначити пропущеним» — «Пропущено», and a transaction in its window no longer pays it", () => {
+  it("BUD-07@poc AC16: «Позначити пропущеним» — «Пропущено», and a transaction in its window no longer pays it", () => {
     const inWindow = charge("2026-10-06", "40.00");
     const t = track({
       today: "2026-10-20",
@@ -209,7 +209,7 @@ describe("BUD-07@PoC FR 9, FR 21: «Прострочено» stays until paid or
     expect(t.used).not.toContain(inWindow.id);
   });
 
-  it("BUD-07@PoC AC14: «Зарахувати за вересень» — the skipped September is «Сплачено із запізненням», one miss less", () => {
+  it("BUD-07@poc AC14: «Зарахувати за вересень» — the skipped September is «Сплачено із запізненням», one miss less", () => {
     // Another counterparty without a category: nothing matches it by itself.
     const tx = charge("2026-10-25", "45.00", { merchant: false });
     const base = {
@@ -235,8 +235,8 @@ describe("BUD-07@PoC FR 9, FR 21: «Прострочено» stays until paid or
   });
 });
 
-describe("BUD-07@PoC FR 10: misses in a row make a payment «Можливо, скасований»", () => {
-  it("BUD-07@PoC AC4: September «Пропущено», October «Прострочено на 6 дн.» — «Можливо, скасований»", () => {
+describe("BUD-07@poc FR 10: misses in a row make a payment «Можливо, скасований»", () => {
+  it("BUD-07@poc AC4: September «Пропущено», October «Прострочено на 6 дн.» — «Можливо, скасований»", () => {
     const t = track({
       today: "2026-10-11",
       anchorDate: "2026-08-05",
@@ -248,7 +248,7 @@ describe("BUD-07@PoC FR 10: misses in a row make a payment «Можливо, с�
     expect(t).toMatchObject({ missesInRow: 2, state: "possibly-cancelled" });
   });
 
-  it("BUD-07@PoC AC5: a weekly payment missed twice in a row is not flagged; the third miss flags it", () => {
+  it("BUD-07@poc AC5: a weekly payment missed twice in a row is not flagged; the third miss flags it", () => {
     const weekly = { frequency: "week" as const, anchorDate: "2026-11-02", createdOn: "2026-11-01" };
     const two = track({ ...weekly, today: "2026-11-19", candidates: [charge("2026-11-02", "40.00")] });
     expect(two).toMatchObject({ missesInRow: 2, state: "active" });
@@ -256,7 +256,7 @@ describe("BUD-07@PoC FR 10: misses in a row make a payment «Можливо, с�
     expect(three).toMatchObject({ missesInRow: 3, state: "possibly-cancelled" });
   });
 
-  it("BUD-07@PoC FR 10: «Сплачено із запізненням» is no miss; «Залишити» counts the misses anew", () => {
+  it("BUD-07@poc FR 10: «Сплачено із запізненням» is no miss; «Залишити» counts the misses anew", () => {
     const base = {
       today: "2026-11-16",
       anchorDate: "2026-09-05",
@@ -267,7 +267,7 @@ describe("BUD-07@PoC FR 10: misses in a row make a payment «Можливо, с�
     expect(track({ ...base, keptOn: "2026-11-16" })).toMatchObject({ missesInRow: 0, state: "active" });
   });
 
-  it("BUD-07@PoC EC4: rent added today, paid in cash before — the charges before the day added are no misses", () => {
+  it("BUD-07@poc EC4: rent added today, paid in cash before — the charges before the day added are no misses", () => {
     const t = track({
       today: "2026-11-16",
       anchorDate: "2026-01-05",
@@ -279,8 +279,8 @@ describe("BUD-07@PoC FR 10: misses in a row make a payment «Можливо, с�
   });
 });
 
-describe("BUD-07@PoC FR 11: the expected amount follows the charges", () => {
-  it("BUD-07@PoC AC3: streaming used to cost 15,49 €; a charge of 17,99 € (> 5 %) — the expected amount is 17,99 €", () => {
+describe("BUD-07@poc FR 11: the expected amount follows the charges", () => {
+  it("BUD-07@poc AC3: streaming used to cost 15,49 €; a charge of 17,99 € (> 5 %) — the expected amount is 17,99 €", () => {
     const up = charge("2026-11-14", "17.99");
     const t = track({
       today: "2026-11-16",
@@ -295,7 +295,7 @@ describe("BUD-07@PoC FR 11: the expected amount follows the charges", () => {
     ]);
   });
 
-  it("BUD-07@PoC FR 11: within 5 % — unchanged; a charge the user saw when adding the payment changes nothing", () => {
+  it("BUD-07@poc FR 11: within 5 % — unchanged; a charge the user saw when adding the payment changes nothing", () => {
     const near = track({
       today: "2026-11-16",
       anchorDate: "2026-10-14",
@@ -315,7 +315,7 @@ describe("BUD-07@PoC FR 11: the expected amount follows the charges", () => {
     expect(edited.expected).toEqual(eur("17.99"));
   });
 
-  it("BUD-07@PoC AC13: Netflix 9,99 € → 11,99 € paid 30 October — «Сплачено 30 жовт.» and «▲ 2,00 €» from 9,99 €", () => {
+  it("BUD-07@poc AC13: Netflix 9,99 € → 11,99 € paid 30 October — «Сплачено 30 жовт.» and «▲ 2,00 €» from 9,99 €", () => {
     const t = track({
       today: "2026-11-16",
       anchorDate: "2026-07-30",
@@ -333,7 +333,7 @@ describe("BUD-07@PoC FR 11: the expected amount follows the charges", () => {
     expect(t.amountChange!.to.minus(t.amountChange!.from)).toEqual(eur("2.00"));
   });
 
-  it("BUD-07@PoC EC1: a variable amount — the expected amount is the average of the last 3 charges", () => {
+  it("BUD-07@poc EC1: a variable amount — the expected amount is the average of the last 3 charges", () => {
     const t = track({
       today: "2026-11-16",
       anchorDate: "2026-08-28",
@@ -349,7 +349,7 @@ describe("BUD-07@PoC FR 11: the expected amount follows the charges", () => {
     expect(t.expected).toEqual(eur("91.67"));
   });
 
-  it("BUD-07@PoC EC5: the salary changes — the expected income is updated", () => {
+  it("BUD-07@poc EC5: the salary changes — the expected income is updated", () => {
     const t = track({
       today: "2026-11-16",
       type: "income",
@@ -362,7 +362,7 @@ describe("BUD-07@PoC FR 11: the expected amount follows the charges", () => {
   });
 });
 
-describe("BUD-07@PoC FR 12: a charge in another currency is matched after the conversion", () => {
+describe("BUD-07@poc FR 12: a charge in another currency is matched after the conversion", () => {
   const gbp = (a: string) => Money.of(a, "GBP");
   const base = {
     today: "2026-11-16",
@@ -371,7 +371,7 @@ describe("BUD-07@PoC FR 12: a charge in another currency is matched after the co
     base: gbp("10.00"),
   };
 
-  it("BUD-07@PoC AC7: 10,00 £ expected, 11,50 € charged at 1 GBP = 1,15 € — paid; the expected amount is unchanged", () => {
+  it("BUD-07@poc AC7: 10,00 £ expected, 11,50 € charged at 1 GBP = 1,15 € — paid; the expected amount is unchanged", () => {
     const c = charge("2026-11-14", "11.50", { value: gbp("10.00"), converted: true });
     const t = track({
       ...base,
@@ -385,7 +385,7 @@ describe("BUD-07@PoC FR 12: a charge in another currency is matched after the co
     expect(t.expected).toEqual(gbp("10.00"));
   });
 
-  it("BUD-07@PoC FR 12: within ± 10 % only; at the nearest earlier rate «приблизно»; without a rate — not matched", () => {
+  it("BUD-07@poc FR 12: within ± 10 % only; at the nearest earlier rate «приблизно»; without a rate — not matched", () => {
     const far = charge("2026-11-14", "13.50", { value: gbp("11.74"), converted: true });
     expect(statusOf(track({ ...base, candidates: [far] }), "2026-11-14")!.status).toBe("expected");
     const near = charge("2026-11-14", "11.50", { value: gbp("10.00"), converted: true, approximate: true });

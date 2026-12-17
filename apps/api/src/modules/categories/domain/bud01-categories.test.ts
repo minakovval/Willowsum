@@ -16,8 +16,8 @@ import {
 const all = SYSTEM_TREE.flatMap((g) => g.categories.map((c) => ({ ...c, group: g })));
 const byName = (name: string) => all.find((c) => c.name === name)!;
 
-describe("BUD-01@PoC FR 1: the system tree", () => {
-  it("BUD-01@PoC FR 1: 10 groups — 8 of expenses, 2 of income — and the service categories «Переказ» and «Коригування»; two levels", () => {
+describe("BUD-01@poc FR 1: the system tree", () => {
+  it("BUD-01@poc FR 1: 10 groups — 8 of expenses, 2 of income — and the service categories «Переказ» and «Коригування»; two levels", () => {
     const kinds = SYSTEM_TREE.map((g) => g.kind);
     expect(kinds.filter((k) => k === "expense")).toHaveLength(8);
     expect(kinds.filter((k) => k === "income")).toHaveLength(2);
@@ -54,7 +54,7 @@ describe("BUD-01@PoC FR 1: the system tree", () => {
   });
 });
 
-describe("BUD-01@PoC FR 10: colour and icon of every category", () => {
+describe("BUD-01@poc FR 10: colour and icon of every category", () => {
   const INK_ICONS = [
     "Сад",
     "Страхування житла",
@@ -76,7 +76,7 @@ describe("BUD-01@PoC FR 10: colour and icon of every category", () => {
     "Коригування",
   ];
 
-  it("BUD-01@PoC FR 10: every system category has a Lucide icon and the colour of the table; the icon is white at 3 : 1 against white, else ink — as the table says", () => {
+  it("BUD-01@poc FR 10: every system category has a Lucide icon and the colour of the table; the icon is white at 3 : 1 against white, else ink — as the table says", () => {
     for (const c of all) {
       expect(c.icon, c.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
       expect(c.color, c.name).toMatch(/^#[0-9A-F]{6}$/);
@@ -96,7 +96,7 @@ describe("BUD-01@PoC FR 10: colour and icon of every category", () => {
     ]);
   });
 
-  it("BUD-01@PoC AC17: «Оренда» #144097, «Комунальні» #494BAB, «Сад» #959FFE of «Житло» #5872D2 and «Продукти» #045D2F of «Харчування» #0E9161; «Сад» has the ink icon (white below 3 : 1)", () => {
+  it("BUD-01@poc AC17: «Оренда» #144097, «Комунальні» #494BAB, «Сад» #959FFE of «Житло» #5872D2 and «Продукти» #045D2F of «Харчування» #0E9161; «Сад» has the ink icon (white below 3 : 1)", () => {
     expect(["Оренда", "Комунальні", "Сад", "Продукти"].map((n) => byName(n).color)).toEqual([
       "#144097",
       "#494BAB",
@@ -115,15 +115,15 @@ describe("BUD-01@PoC FR 10: colour and icon of every category", () => {
     expect(contrastRatio(INK, "#959FFE")).toBeGreaterThan(3);
   });
 
-  it("BUD-01@PoC FR 10: a custom group takes the tones of its type in turn (lead decision)", () => {
+  it("BUD-01@poc FR 10: a custom group takes the tones of its type in turn (lead decision)", () => {
     expect(customGroupTone("expense", 0)).toBe("#5872D2");
     expect(customGroupTone("expense", 9)).toBe("#0E9161");
     expect([customGroupTone("income", 0), customGroupTone("income", 1)]).toEqual(["#BA4E84", "#BE590F"]);
   });
 });
 
-describe("BUD-01@PoC FR 11: «обов'язкова»", () => {
-  it("BUD-01@PoC FR 11: on by default for «Оренда», «Комунальні», «Продукти», «Зв'язок», «Освіта», «Здоров'я» only; only expense categories have it", () => {
+describe("BUD-01@poc FR 11: «обов'язкова»", () => {
+  it("BUD-01@poc FR 11: on by default for «Оренда», «Комунальні», «Продукти», «Зв'язок», «Освіта», «Здоров'я» only; only expense categories have it", () => {
     expect(all.filter((c) => c.essential).map((c) => c.name)).toEqual([
       "Оренда",
       "Комунальні",
@@ -136,8 +136,8 @@ describe("BUD-01@PoC FR 11: «обов'язкова»", () => {
   });
 });
 
-describe("BUD-01@PoC FR 2, FR 3, FR 8: names and merging", () => {
-  it("BUD-01@PoC FR 2: a name is one trimmed line of 1–60 characters; names compare without case", () => {
+describe("BUD-01@poc FR 2, FR 3, FR 8: names and merging", () => {
+  it("BUD-01@poc FR 2: a name is one trimmed line of 1–60 characters; names compare without case", () => {
     expect(categoryName("  Кава   на  винос ")).toBe("Кава на винос");
     expect(categoryName("")).toBeUndefined();
     expect(categoryName("   ")).toBeUndefined();
@@ -148,7 +148,7 @@ describe("BUD-01@PoC FR 2, FR 3, FR 8: names and merging", () => {
     expect(sameName("ПРОДУКТИ", "продукти")).toBe(true);
   });
 
-  it("BUD-01@PoC FR 8: only categories of one type merge; «Переказ» and «Коригування» never; the target is in use", () => {
+  it("BUD-01@poc FR 8: only categories of one type merge; «Переказ» and «Коригування» never; the target is in use", () => {
     const side = (id: string, kind: "expense" | "income" | "service", state = "active" as const) => ({
       id,
       kind,
@@ -164,14 +164,14 @@ describe("BUD-01@PoC FR 2, FR 3, FR 8: names and merging", () => {
     );
   });
 
-  it("BUD-01@PoC FR 3: after a merge a system category is hidden (edge case 5), a custom one taken out of use", () => {
+  it("BUD-01@poc FR 3: after a merge a system category is hidden (edge case 5), a custom one taken out of use", () => {
     expect(stateAfterMerge(true)).toBe("hidden");
     expect(stateAfterMerge(false)).toBe("retired");
   });
 });
 
-describe("BUD-01@PoC FR 12: deleting a category", () => {
-  it("BUD-01@PoC FR 12: a custom category is deleted only while empty; a system one never, empty or not", () => {
+describe("BUD-01@poc FR 12: deleting a category", () => {
+  it("BUD-01@poc FR 12: a custom category is deleted only while empty; a system one never, empty or not", () => {
     expect(deleteProblem({ systemKey: null }, false)).toBeNull();
     expect(deleteProblem({ systemKey: null }, true)).toBe("not_empty");
     expect(deleteProblem({ systemKey: "travel" }, false)).toBe("system");

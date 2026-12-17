@@ -15,7 +15,7 @@ import {
 import { resetNavigationSession } from "../routing/session.ts";
 
 /**
- * DS-01@PoC AC20 (row 21 ґ of wave 3; S-047, canvas PocMoneyTxDetail): the details of a transaction open from a row of
+ * DS-01@poc AC20 (row 21 ґ of wave 3; S-047, canvas PocMoneyTxDetail): the details of a transaction open from a row of
  * «Транзакції» as a panel on the right with «×» and its own scrolling, and the list stays visible. Synthetic data only.
  */
 const dir = dirname(fileURLToPath(import.meta.url));
@@ -165,8 +165,8 @@ afterEach(() => vi.restoreAllMocks());
 
 vi.setConfig({ testTimeout: 20000 });
 
-describe("DS-01@PoC AC20: the details of a transaction as a side panel of the list", () => {
-  it("DS-01@PoC AC20: a click on a row opens its details in a panel on the right named after the counterparty, with «×»; the list stays on screen and the address stays the list's", async () => {
+describe("DS-01@poc AC20: the details of a transaction as a side panel of the list", () => {
+  it("DS-01@poc AC20: a click on a row opens its details in a panel on the right named after the counterparty, with «×»; the list stays on screen and the address stays the list's", async () => {
     open();
     await openRow();
     const aside = panel();
@@ -184,14 +184,14 @@ describe("DS-01@PoC AC20: the details of a transaction as a side panel of the li
     expect(within(aside).getByText("Продукти на тиждень")).toBeTruthy();
   });
 
-  it("DS-01@PoC AC20: the panel has its own scrolling — the full window height and `overflow-y: auto` (owner 2026-12-10, note 30) — and sits beside the list from 1280 px", () => {
+  it("DS-01@poc AC20: the panel has its own scrolling — the full window height and `overflow-y: auto` (owner 2026-12-10, note 30) — and sits beside the list from 1280 px", () => {
     expect(css).toMatch(/\.txd-panel \{[^}]*overflow-y: auto;/);
     expect(css).toMatch(/\.txd-panel \{[^}]*position: fixed;/);
     expect(css).toMatch(/\.txd-panel \{[^}]*inset-block: 0;/);
     expect(css).toMatch(/\.tx-split\[data-panel\] \{\s*grid-template-columns: minmax\(0, 1fr\) 28rem;/);
   });
 
-  it("DS-01@PoC AC20: «×» closes the panel and the focus returns to the row that was opened", async () => {
+  it("DS-01@poc AC20: «×» closes the panel and the focus returns to the row that was opened", async () => {
     open();
     const link = await openRow();
     await waitFor(() => expect(document.activeElement).toBe(panel()));
@@ -202,7 +202,7 @@ describe("DS-01@PoC AC20: the details of a transaction as a side panel of the li
     expect(screen.getByRole("link", { name: /^Uklon,/ })).toBeTruthy();
   });
 
-  it("DS-01@PoC AC20: Esc closes the panel and returns the focus to its row; a click on another row changes the panel and moves the focus into it", async () => {
+  it("DS-01@poc AC20: Esc closes the panel and returns the focus to its row; a click on another row changes the panel and moves the focus into it", async () => {
     open();
     await openRow("Сільпо");
     await openRow("Uklon");
@@ -214,7 +214,7 @@ describe("DS-01@PoC AC20: the details of a transaction as a side panel of the li
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("link", { name: /^Uklon,/ })));
   });
 
-  it("DS-01@PoC AC20: Esc inside an open menu «Ще дії» closes the menu only; the panel stays", async () => {
+  it("DS-01@poc AC20: Esc inside an open menu «Ще дії» closes the menu only; the panel stays", async () => {
     open();
     await openRow();
     const more = within(panel()).getByRole("button", { name: "Ще дії" });
@@ -225,7 +225,7 @@ describe("DS-01@PoC AC20: the details of a transaction as a side panel of the li
     expect(screen.getByRole("complementary")).toBeTruthy();
   });
 
-  it("DS-01@PoC AC20: a click with Ctrl or the middle button keeps the row's link as a link — no panel opens", async () => {
+  it("DS-01@poc AC20: a click with Ctrl or the middle button keeps the row's link as a link — no panel opens", async () => {
     open();
     const link = await rowLink("Сільпо");
     // The browser would open a new tab here; jsdom would follow the hash, so the follow is stopped.
@@ -237,7 +237,7 @@ describe("DS-01@PoC AC20: the details of a transaction as a side panel of the li
     expect(screen.queryByRole("complementary")).toBeNull();
   });
 
-  it("DS-01@PoC AC20: a panel that cannot load says so with «Спробувати ще раз» and the code, and still closes with «×»", async () => {
+  it("DS-01@poc AC20: a panel that cannot load says so with «Спробувати ще раз» and the code, and still closes with «×»", async () => {
     let fail = true;
     open({
       [`GET /v1/transactions/${TX}`]: () =>
@@ -257,7 +257,7 @@ describe("DS-01@PoC AC20: the details of a transaction as a side panel of the li
     expect(screen.queryByRole("complementary")).toBeNull();
   });
 
-  it("DS-01@PoC AC20: a transaction that is gone says so in the panel and the list is not replaced", async () => {
+  it("DS-01@poc AC20: a transaction that is gone says so in the panel and the list is not replaced", async () => {
     open({
       [`GET /v1/transactions/${TX}`]: problem(404, "NOT_FOUND"),
     });
@@ -268,7 +268,7 @@ describe("DS-01@PoC AC20: the details of a transaction as a side panel of the li
     expect(screen.getByRole("link", { name: /^Uklon,/ })).toBeTruthy();
   });
 
-  it("DS-01@PoC AC11: «Змінити категорію» in «Дії з вибраними» stays a menu item with its text, and the row has no pencil for it", async () => {
+  it("DS-01@poc AC11: «Змінити категорію» in «Дії з вибраними» stays a menu item with its text, and the row has no pencil for it", async () => {
     open();
     await rowLink("Сільпо");
     fireEvent.click(screen.getByRole("checkbox", { name: "Вибрати Сільпо" }));
@@ -279,7 +279,7 @@ describe("DS-01@PoC AC20: the details of a transaction as a side panel of the li
     expect(screen.queryByRole("button", { name: "Змінити категорію" })).toBeNull();
   });
 
-  it("DS-01@PoC AC20 (E-4 rule 1, note 29): while the full-height panel is open the page header with its actions narrows by the panel's width, and the compact table keeps headings on one line", () => {
+  it("DS-01@poc AC20 (E-4 rule 1, note 29): while the full-height panel is open the page header with its actions narrows by the panel's width, and the compact table keeps headings on one line", () => {
     // The panel stands the full window height, so the header (the actions) reserves the same 28rem as the list.
     expect(css).toMatch(
       /\.app-page-head:has\(~ \* \.tx-split\[data-panel\]\) \{[^}]*padding-inline-end: calc\(28rem \+ var\(--ws-space-4\)\);/,

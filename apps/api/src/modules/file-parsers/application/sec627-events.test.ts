@@ -18,8 +18,8 @@ const UAH: StatementOptions = {
   account: { currencies: ["UAH"], multiCurrency: false },
 };
 
-describe("IMP-02@PoC b) security review: the leg rules", () => {
-  it("IMP-02@PoC FR 6: an amount past 2^53 and an 18-decimal amount come out digit for digit (no JS number on the way)", () => {
+describe("IMP-02@poc b) security review: the leg rules", () => {
+  it("IMP-02@poc FR 6: an amount past 2^53 and an 18-decimal amount come out digit for digit (no JS number on the way)", () => {
     const events = parse([
       "Дата;Сума;Валюта;Опис",
       "01.03.2026;-9007199254740993,07;UAH;a",
@@ -33,12 +33,12 @@ describe("IMP-02@PoC b) security review: the leg rules", () => {
     ]);
   });
 
-  it("IMP-02@PoC FR 6: a zero amount carries no sign", () => {
+  it("IMP-02@poc FR 6: a zero amount carries no sign", () => {
     const events = parse(["Дата;Сума;Валюта;Опис", "01.03.2026;-0,00;EUR;a", "02.03.2026;-1,00;EUR;b"]);
     expect(events[0]!.legs).toEqual([{ amount: "0.00", currency: "EUR" }]);
   });
 
-  it("IMP-02@PoC FR 5: the «invert» sign turns every amount over once, and the fee stays positive", () => {
+  it("IMP-02@poc FR 5: the «invert» sign turns every amount over once, and the fee stays positive", () => {
     const { rows, headerRow } = readDelimitedFile(
       enc([
         "Дата;Сума;Комісія;Валюта;Опис",
@@ -64,7 +64,7 @@ describe("IMP-02@PoC b) security review: the leg rules", () => {
     ]);
   });
 
-  it("IMP-02@PoC FR 5: with an indicator column «дт» is money out and «кт» money in", () => {
+  it("IMP-02@poc FR 5: with an indicator column «дт» is money out and «кт» money in", () => {
     const events = parse(
       ["Дата;Сума;Тип;Опис", "01.03.2026;10,00;дт;a", "02.03.2026;20,00;кт;b", "03.03.2026;30,00;дт;c"],
       UAH,
@@ -72,7 +72,7 @@ describe("IMP-02@PoC b) security review: the leg rules", () => {
     expect(events.map((e) => e.legs[0]!.amount)).toEqual(["-10.00", "20.00", "-30.00"]);
   });
 
-  it("IMP-02@PoC FR 11: the fee and the original amount are held to their currency's decimals too", () => {
+  it("IMP-02@poc FR 11: the fee and the original amount are held to their currency's decimals too", () => {
     const events = parse([
       "Дата;Сума;Комісія;Валюта;Сума у валюті операції;Валюта операції;Курс;Опис",
       "01.03.2026;-10,00;1,505;EUR;;;;a",
@@ -85,7 +85,7 @@ describe("IMP-02@PoC b) security review: the leg rules", () => {
     expect(events[1]!.original).toEqual({ amount: "-1500.5", currency: "JPY" });
   });
 
-  it("IMP-02@PoC FR 11: only a fiat currency is held to its decimals — BTC with 10 decimals is kept, no flag", () => {
+  it("IMP-02@poc FR 11: only a fiat currency is held to its decimals — BTC with 10 decimals is kept, no flag", () => {
     const events = parse(["Дата;Сума;Валюта;Опис", "01.03.2026;0,0000000001;BTC;a", "02.03.2026;1,5;BTC;b"]);
     expect(events[0]).toMatchObject({
       legs: [{ amount: "0.0000000001", currency: "BTC" }],
@@ -93,7 +93,7 @@ describe("IMP-02@PoC b) security review: the leg rules", () => {
     });
   });
 
-  it("IMP-02@PoC FR 12: a difference under one minor unit of the settled currency is no mismatch; the same currency on both sides is not checked", () => {
+  it("IMP-02@poc FR 12: a difference under one minor unit of the settled currency is no mismatch; the same currency on both sides is not checked", () => {
     const events = parse([
       "Дата;Сума;Валюта;Сума у валюті операції;Валюта операції;Курс",
       "01.03.2026;-0,03;EUR;1,00;UAH;0,0225",
@@ -104,8 +104,8 @@ describe("IMP-02@PoC b) security review: the leg rules", () => {
   });
 });
 
-describe("IMP-02@PoC b) security review: the currency rules", () => {
-  it("IMP-02@PoC FR 10: an account currency or a recipe symbol that is not a current code is never taken as the row's currency", () => {
+describe("IMP-02@poc b) security review: the currency rules", () => {
+  it("IMP-02@poc FR 10: an account currency or a recipe symbol that is not a current code is never taken as the row's currency", () => {
     const rows = ["Дата;Сума;Опис", "01.03.2026;-1,00;a", "02.03.2026;-2,00;b"];
     expect(
       parse(rows, {
@@ -122,7 +122,7 @@ describe("IMP-02@PoC b) security review: the currency rules", () => {
     ]);
   });
 
-  it("IMP-02@PoC FR 3: a multi-currency account lends no currency to a file that names none", () => {
+  it("IMP-02@poc FR 3: a multi-currency account lends no currency to a file that names none", () => {
     const rows = ["Дата;Сума;Опис", "01.03.2026;-1,00;a", "02.03.2026;-2,00;b"];
     for (const currencies of [["EUR"], ["EUR", "UAH"]])
       expect(
@@ -133,7 +133,7 @@ describe("IMP-02@PoC b) security review: the currency rules", () => {
       ]);
   });
 
-  it("IMP-02@PoC FR 9: a numeric code outside the table is «невідома валюта», and the IBAN's country settles a symbol only among its candidates", () => {
+  it("IMP-02@poc FR 9: a numeric code outside the table is «невідома валюта», and the IBAN's country settles a symbol only among its candidates", () => {
     expect(recognizeCurrency("999")).toEqual({
       status: "unknown",
       mark: "999",
@@ -154,7 +154,7 @@ describe("IMP-02@PoC b) security review: the currency rules", () => {
     ]);
   });
 
-  it("IMP-02@PoC FR 9: an unknown or ambiguous original currency is flagged, and its amount keeps no currency", () => {
+  it("IMP-02@poc FR 9: an unknown or ambiguous original currency is flagged, and its amount keeps no currency", () => {
     const file = (code: string) =>
       parse([
         "Дата;Сума;Валюта;Сума у валюті операції;Валюта операції;Курс",
@@ -175,8 +175,8 @@ describe("IMP-02@PoC b) security review: the currency rules", () => {
   });
 });
 
-describe("IMP-02@PoC b) security review: the bounds of the worker's answer", () => {
-  it("ARC-06@PoC FR 4: a description, a counterparty and a reference past 2 000 characters come out cut and flagged; an unknown currency mark comes out as 16 characters", () => {
+describe("IMP-02@poc b) security review: the bounds of the worker's answer", () => {
+  it("ARC-06@poc FR 4: a description, a counterparty and a reference past 2 000 characters come out cut and flagged; an unknown currency mark comes out as 16 characters", () => {
     const long = "D".repeat(EVENT_LIMITS.textChars + 1);
     const exact = "E".repeat(EVENT_LIMITS.textChars);
     const events = parse([
@@ -197,7 +197,7 @@ describe("IMP-02@PoC b) security review: the bounds of the worker's answer", () 
   });
 
   it(
-    "ARC-06@PoC FR 4: a file whose events pass the answer's bound is refused with a code and nothing of the file",
+    "ARC-06@poc FR 4: a file whose events pass the answer's bound is refused with a code and nothing of the file",
     { timeout: 60_000 },
     async () => {
       const lines = ["Дата;Сума;Валюта;Опис"];
@@ -218,7 +218,7 @@ describe("IMP-02@PoC b) security review: the bounds of the worker's answer", () 
   );
 
   it(
-    "ARC-06@PoC FR 4: 7 000 rows with 2 100-character descriptions come back under 16 MiB, every description cut",
+    "ARC-06@poc FR 4: 7 000 rows with 2 100-character descriptions come back under 16 MiB, every description cut",
     { timeout: 60_000 },
     async () => {
       const lines = ["Дата;Сума;Валюта;Опис"];
@@ -233,8 +233,8 @@ describe("IMP-02@PoC b) security review: the bounds of the worker's answer", () 
   );
 });
 
-describe("IMP-02@PoC b) security review: defects (fixed by sec627-fix.patch)", () => {
-  it("IMP-06@PoC FR 8: a row whose sign the engine cannot tell is flagged, never read as money in — an empty or unknown indicator, a minus under an indicator, a minus in a debit or credit column", () => {
+describe("IMP-02@poc b) security review: defects (fixed by sec627-fix.patch)", () => {
+  it("IMP-06@poc FR 8: a row whose sign the engine cannot tell is flagged, never read as money in — an empty or unknown indicator, a minus under an indicator, a minus in a debit or credit column", () => {
     const byIndicator = parse(
       ["Дата;Сума;Тип;Опис", "01.03.2026;10,00;дт;a", "02.03.2026;20,00;кт;b", "03.03.2026;30,00;;c"],
       UAH,
@@ -255,7 +255,7 @@ describe("IMP-02@PoC b) security review: defects (fixed by sec627-fix.patch)", (
     expect(columns.map((e) => e.flags)).toEqual([[], [], ["sign-unclear"]]);
   });
 
-  it("IMP-02@PoC FR 10: an empty currency cell takes the column's currency only when the column holds nothing else — not beside RUR, «$» or a second code", () => {
+  it("IMP-02@poc FR 10: an empty currency cell takes the column's currency only when the column holds nothing else — not beside RUR, «$» or a second code", () => {
     const beside = (other: string, statement: StatementOptions = {}) =>
       parse(
         [
@@ -277,8 +277,8 @@ describe("IMP-02@PoC b) security review: defects (fixed by sec627-fix.patch)", (
   });
 });
 
-describe("IMP-02@PoC b) security review, confirmation of 2f30651f: what the fix round left", () => {
-  it("IMP-02@PoC FR 10: an amount header that names a code the engine does not hold («Сума (BGN)», «Amount, RUR») makes its rows «невідома валюта» — the account's currency is not lent to them", () => {
+describe("IMP-02@poc b) security review, confirmation of 2f30651f: what the fix round left", () => {
+  it("IMP-02@poc FR 10: an amount header that names a code the engine does not hold («Сума (BGN)», «Amount, RUR») makes its rows «невідома валюта» — the account's currency is not lent to them", () => {
     for (const [header, mark] of [
       ["Сума (BGN)", "BGN"],
       ["Сума (RUR)", "RUR"],
@@ -310,7 +310,7 @@ describe("IMP-02@PoC b) security review, confirmation of 2f30651f: what the fix 
     ]);
   });
 
-  it("IMP-02@PoC FR 10: an empty currency cell beside an unknown or ambiguous mark is never given the account's currency — with or without a code in the column", () => {
+  it("IMP-02@poc FR 10: an empty currency cell beside an unknown or ambiguous mark is never given the account's currency — with or without a code in the column", () => {
     const third = (first: string, second: string) =>
       parse(
         [
@@ -334,13 +334,13 @@ describe("IMP-02@PoC b) security review, confirmation of 2f30651f: what the fix 
       ]);
   });
 
-  it("IMP-02@PoC FR 10: ANG, the numeric code 975 and a recipe symbol that names BGN are «невідома валюта» too", () => {
+  it("IMP-02@poc FR 10: ANG, the numeric code 975 and a recipe symbol that names BGN are «невідома валюта» too", () => {
     expect(recognizeCurrency("ANG")).toEqual({ status: "unknown", mark: "ANG" });
     expect(recognizeCurrency("975")).toEqual({ status: "unknown", mark: "975" });
     expect(recognizeCurrency("лв", { symbols: { лв: "BGN" } })).toEqual({ status: "unknown", mark: "лв" });
   });
 
-  it("IMP-06@PoC FR 8: a minus in the credit column is flagged like a minus in the debit column", () => {
+  it("IMP-06@poc FR 8: a minus in the credit column is flagged like a minus in the debit column", () => {
     const events = parse(
       ["Дата;Дебет;Кредит;Опис", "01.03.2026;10,00;;a", "02.03.2026;;2,00;b", "03.03.2026;;-5,00;storno"],
       UAH,
@@ -348,7 +348,7 @@ describe("IMP-02@PoC b) security review, confirmation of 2f30651f: what the fix 
     expect(events.map((e) => e.flags)).toEqual([[], [], ["sign-unclear"]]);
   });
 
-  it("IMP-02@PoC FR 4: the original currency column wins over a mark printed with the original amount", () => {
+  it("IMP-02@poc FR 4: the original currency column wins over a mark printed with the original amount", () => {
     const events = parse([
       "Дата;Сума;Валюта;Сума у валюті операції;Валюта операції;Курс",
       "01.03.2026;-22,50;EUR;1 000,00 USD;UAH;0,0225",

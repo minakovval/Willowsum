@@ -108,7 +108,7 @@ function setup(store = memoryStore(), alertFails = () => false) {
   return { time, feed, store, events, letters, loop };
 }
 
-describe("VAL-05@PoC: the daily update task with retries", () => {
+describe("VAL-05@poc: the daily update task with retries", () => {
   it("VAL-05 AC1: at the time of the daily update, with the provider available, the rates of all currencies are loaded", async () => {
     const { time, feed, store, events, loop } = setup();
     await time.advance(FIRST_ATTEMPT_DELAY_MS);
@@ -136,7 +136,7 @@ describe("VAL-05@PoC: the daily update task with retries", () => {
     feed.up = false;
     await time.advance(24 * HOUR);
     expect(feed.calls).toHaveLength(2);
-    // Three short retries, then 1 h, 2 h, 4 h, … (assumption of VAL-05@PoC).
+    // Three short retries, then 1 h, 2 h, 4 h, … (assumption of VAL-05@poc).
     const pauses: number[] = [];
     for (let i = 0; i < 8; i++) {
       pauses.push(time.pending()[0]!);
@@ -188,7 +188,7 @@ describe("VAL-05@PoC: the daily update task with retries", () => {
     await second.loop.stop();
   });
 
-  it("VAL-05@PoC AC6: a successful update 3 h ago → restart → no request to the NBU until 24 h have passed", async () => {
+  it("VAL-05@poc AC6: a successful update 3 h ago → restart → no request to the NBU until 24 h have passed", async () => {
     const store = memoryStore(T0 - 3 * HOUR);
     const { time, feed, events, loop } = setup(store);
     await time.advance(FIRST_ATTEMPT_DELAY_MS); // the old first attempt, a minute after the start
@@ -202,7 +202,7 @@ describe("VAL-05@PoC: the daily update task with retries", () => {
     await loop.stop();
   });
 
-  it("VAL-05@PoC AC6: a restart with the last success 24 h ago or more (or none) tries a minute after the start", async () => {
+  it("VAL-05@poc AC6: a restart with the last success 24 h ago or more (or none) tries a minute after the start", async () => {
     for (const last of [T0 - 24 * HOUR, T0 - 40 * HOUR, null]) {
       const { time, feed, loop } = setup(memoryStore(last));
       await time.advance(FIRST_ATTEMPT_DELAY_MS);
@@ -211,7 +211,7 @@ describe("VAL-05@PoC: the daily update task with retries", () => {
     }
   });
 
-  it("VAL-05@PoC AC6: stop() while the first timer reads the last success → no request after the stop", async () => {
+  it("VAL-05@poc AC6: stop() while the first timer reads the last success → no request after the stop", async () => {
     const store = memoryStore(null);
     const read = store.lastSuccessAt.bind(store);
     let release!: () => void;
@@ -229,7 +229,7 @@ describe("VAL-05@PoC: the daily update task with retries", () => {
     expect(feed.calls).toEqual([]);
   });
 
-  it("VAL-05@PoC AC7: a failed request is retried the same day until the first success; after it no request for 24 h", async () => {
+  it("VAL-05@poc AC7: a failed request is retried the same day until the first success; after it no request for 24 h", async () => {
     const { time, feed, events, loop } = setup();
     feed.up = false;
     await time.advance(FIRST_ATTEMPT_DELAY_MS);

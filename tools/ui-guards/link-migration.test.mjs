@@ -5,12 +5,12 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
-/** CMP-75@PoC v2 FR 3, FR 4, AC7: the 15 button-like links moved onto `Link`; their baseline entries are gone. */
+/** CMP-75@ui-base FR 3, FR 4, AC7: the 15 button-like links moved onto `Link`; their baseline entries are gone. */
 const REPO = join(fileURLToPath(import.meta.url), "../../..");
 const baseline = JSON.parse(readFileSync(join(REPO, "tools/ui-guards/baseline.json"), "utf8")).violations;
 const CLASSES = ["auth-link-button", "debts-link", "rules-link", "tx-link-button", "txd-add", "ws-card-filter-reset", "goal-spend-more", "app-quiet-link"];
 
-test("CMP-75@PoC v2 AC7: no «button» entry of the eight link classes is left in baseline.json and the guard is green", () => {
+test("CMP-75@ui-base AC7: no «button» entry of the eight link classes is left in baseline.json and the guard is green", () => {
   const left = Object.keys(baseline).filter(
     (k) => k.startsWith("button | ") && CLASSES.some((c) => k.split(" | ")[2].split(" ").includes(c)),
   );
@@ -19,7 +19,7 @@ test("CMP-75@PoC v2 AC7: no «button» entry of the eight link classes is left i
   assert.equal(run.status, 0, run.stdout + run.stderr);
 });
 
-test("CMP-75@PoC v2 FR 4: the pages render the 15 elements with Link, none as a raw <button> with those classes", () => {
+test("CMP-75@ui-base FR 4: the pages render the 15 elements with Link, none as a raw <button> with those classes", () => {
   const sites = {
     "apps/web/src/auth/CheckEmailPage.tsx": ["auth-link-button"],
     "apps/web/src/auth/NotMePage.tsx": ["auth-link-button"],

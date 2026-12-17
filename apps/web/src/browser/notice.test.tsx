@@ -4,7 +4,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, renderAt, resetAuthState } from "../auth/testing.tsx";
 import { UnsupportedBrowserNotice } from "./UnsupportedBrowserNotice.tsx";
 
-/** NFR-07@PoC EC1: the notice in an unsupported browser — the supported browsers named, sign-in not blocked. */
+/** NFR-07@poc EC1: the notice in an unsupported browser — the supported browsers named, sign-in not blocked. */
 const FIREFOX = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:155.0) Gecko/20100101 Firefox/155.0";
 const realUserAgent = navigator.userAgent;
 const setUserAgent = (ua: string) =>
@@ -16,8 +16,8 @@ beforeEach(() => {
 });
 afterEach(() => setUserAgent(realUserAgent));
 
-describe("NFR-07@PoC EC1: unsupported-browser notice", () => {
-  it("NFR-07@PoC EC1: lists the supported browsers as a polite warning with its word", () => {
+describe("NFR-07@poc EC1: unsupported-browser notice", () => {
+  it("NFR-07@poc EC1: lists the supported browsers as a polite warning with its word", () => {
     render(
       <I18nProvider initialLocale="uk">
         <UnsupportedBrowserNotice support="unsupported" />
@@ -29,7 +29,7 @@ describe("NFR-07@PoC EC1: unsupported-browser notice", () => {
     expect(notice.querySelector("svg")).toBeTruthy();
   });
 
-  it("NFR-07@PoC EC1: in English too", () => {
+  it("NFR-07@poc EC1: in English too", () => {
     render(
       <I18nProvider initialLocale="en">
         <UnsupportedBrowserNotice support="unsupported" />
@@ -38,7 +38,7 @@ describe("NFR-07@PoC EC1: unsupported-browser notice", () => {
     expect(screen.getByRole("status").textContent).toContain("Chrome, Edge and Safari");
   });
 
-  it("NFR-07@PoC EC1: nothing in a supported browser", () => {
+  it("NFR-07@poc EC1: nothing in a supported browser", () => {
     const { container } = render(
       <I18nProvider initialLocale="uk">
         <UnsupportedBrowserNotice support="supported" />
@@ -47,7 +47,7 @@ describe("NFR-07@PoC EC1: unsupported-browser notice", () => {
     expect(container.textContent).toBe("");
   });
 
-  it("NFR-07@PoC EC1: on «Вхід» in Firefox the notice is shown and signing in still works", async () => {
+  it("NFR-07@poc EC1: on «Вхід» in Firefox the notice is shown and signing in still works", async () => {
     setUserAgent(FIREFOX);
     const { client, calls } = fakeApi({
       "POST /v1/sessions": { status: 200, body: { status: "signed-in" } },

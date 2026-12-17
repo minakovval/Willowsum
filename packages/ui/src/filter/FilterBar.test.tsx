@@ -84,8 +84,8 @@ function chooseAccounts(...labels: string[]) {
   for (const label of labels) fireEvent.click(within(list).getByRole("option", { name: label }));
 }
 
-describe("CMP-32@PoC FilterBar", () => {
-  it("CMP-32@PoC AC9, FR «Клавіатура і екранний читач»: «Фільтри» is a native button with aria-haspopup=dialog and aria-expanded; it opens a dialog without a scrim; «Фільтри · 2» has no separate badge; each chip's «×» is named «Прибрати фільтр: <поле> — <значення>»", () => {
+describe("CMP-32@poc FilterBar", () => {
+  it("CMP-32@poc AC9, FR «Клавіатура і екранний читач»: «Фільтри» is a native button with aria-haspopup=dialog and aria-expanded; it opens a dialog without a scrim; «Фільтри · 2» has no separate badge; each chip's «×» is named «Прибрати фільтр: <поле> — <значення>»", () => {
     render(<Bar />);
     const button = filtersButton();
     expect(button.tagName).toBe("BUTTON");
@@ -110,7 +110,7 @@ describe("CMP-32@PoC FilterBar", () => {
     expect(screen.getByRole("button", { name: "Прибрати фільтр: Тип — списання" })).toBeTruthy();
   });
 
-  it("CMP-32@PoC AC2, CMP-64@PoC AC1: the focused «×» of a chip is read as «Прибрати фільтр:» with the field and value; it removes that one filter and gives the focus back to «Фільтри»", () => {
+  it("CMP-32@poc AC2, CMP-64@poc AC1: the focused «×» of a chip is read as «Прибрати фільтр:» with the field and value; it removes that one filter and gives the focus back to «Фільтри»", () => {
     render(<Bar />);
     fireEvent.click(filtersButton());
     chooseAccounts("Ощадний ··1180");
@@ -125,7 +125,7 @@ describe("CMP-32@PoC FilterBar", () => {
     expect(document.activeElement).toBe(filtersButton());
   });
 
-  it("CMP-32@PoC FR «Клавіатура і екранний читач»: the chips are a list named «Застосовані фільтри»; after «×» the focus goes to the next chip, and to «Фільтри» once none is left (CMP-64@PoC AC2)", () => {
+  it("CMP-32@poc FR «Клавіатура і екранний читач»: the chips are a list named «Застосовані фільтри»; after «×» the focus goes to the next chip, and to «Фільтри» once none is left (CMP-64@poc AC2)", () => {
     render(<Bar />);
     fireEvent.click(filtersButton());
     chooseAccounts("Ощадний ··1180");
@@ -145,7 +145,7 @@ describe("CMP-32@PoC FilterBar", () => {
     expect(document.activeElement).toBe(filtersButton());
   });
 
-  it("CMP-32@PoC AC8, FR «Поведінка»: a change in the panel does not apply; the foot keeps «Скинути все» and «Застосувати» without a count; the list changes only on the press", () => {
+  it("CMP-32@poc AC8, FR «Поведінка»: a change in the panel does not apply; the foot keeps «Скинути все» and «Застосувати» without a count; the list changes only on the press", () => {
     const applied = vi.fn();
     render(<Bar onApplied={applied} />);
     fireEvent.click(filtersButton());
@@ -165,7 +165,7 @@ describe("CMP-32@PoC FilterBar", () => {
     expect(document.activeElement).toBe(filtersButton());
   });
 
-  it("CMP-32@PoC AC4, FR «Стани»: an unset row shows grey «Усі» / «Будь-який»; several values show through a comma, checked with check boxes; «Усі рахунки» clears them", () => {
+  it("CMP-32@poc AC4, FR «Стани»: an unset row shows grey «Усі» / «Будь-який»; several values show through a comma, checked with check boxes; «Усі рахунки» clears them", () => {
     render(<Bar />);
     fireEvent.click(filtersButton());
     const accounts = row(/^Рахунки:/);
@@ -183,7 +183,7 @@ describe("CMP-32@PoC FilterBar", () => {
     expect(row(/^Рахунки:/).getAttribute("aria-label")).toBe("Рахунки: Усі");
   });
 
-  it("CMP-32@PoC AC7: the panel has only the rows of the list — no condition builder (attribute, operator, value)", () => {
+  it("CMP-32@poc AC7: the panel has only the rows of the list — no condition builder (attribute, operator, value)", () => {
     render(<Bar />);
     fireEvent.click(filtersButton());
     const panel = screen.getByRole("dialog", { name: "Фільтри" });
@@ -194,7 +194,7 @@ describe("CMP-32@PoC FilterBar", () => {
     ]);
   });
 
-  it("CMP-32@PoC FR «Клавіатура і екранний читач»: the lists move with the arrows, Space checks; one value closes its drop-down; Escape closes the drop-down, then the panel, back to «Фільтри»; the panel's controls are not the toolbar's", () => {
+  it("CMP-32@poc FR «Клавіатура і екранний читач»: the lists move with the arrows, Space checks; one value closes its drop-down; Escape closes the drop-down, then the panel, back to «Фільтри»; the panel's controls are not the toolbar's", () => {
     render(<Bar />);
     fireEvent.click(filtersButton());
     const panel = screen.getByRole("dialog", { name: "Фільтри" });
@@ -225,7 +225,7 @@ describe("CMP-32@PoC FilterBar", () => {
     expect(filtersButton().textContent).toBe("Фільтри");
   });
 
-  it("CMP-32@PoC FR «Поведінка»: «Скинути все» removes every filter; «Застосувати» that the consumer refuses keeps the panel open", () => {
+  it("CMP-32@poc FR «Поведінка»: «Скинути все» removes every filter; «Застосувати» that the consumer refuses keeps the panel open", () => {
     const refuse = vi.fn(() => false);
     const { unmount } = render(<Bar />);
     fireEvent.click(filtersButton());
@@ -254,7 +254,7 @@ describe("CMP-32@PoC FilterBar", () => {
   });
 });
 
-describe("CMP-64@PoC the quiet «Скинути все» beside the chips", () => {
+describe("CMP-64@poc the quiet «Скинути все» beside the chips", () => {
   const chips = (n: number): FilterChipItem[] =>
     Array.from({ length: n }, (_, i) => ({
       id: `f${i}`,
@@ -271,7 +271,7 @@ describe("CMP-64@PoC the quiet «Скинути все» beside the chips", () =
       </FilterBar>,
     );
 
-  it("CMP-64@PoC AC4: three applied filters show a quiet «Скинути все» next to the chips, with the panel closed; it removes them all and returns the focus to «Фільтри»", () => {
+  it("CMP-64@poc AC4: three applied filters show a quiet «Скинути все» next to the chips, with the panel closed; it removes them all and returns the focus to «Фільтри»", () => {
     const onReset = vi.fn();
     bar(3, onReset);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -284,7 +284,7 @@ describe("CMP-64@PoC the quiet «Скинути все» beside the chips", () =
     expect(document.activeElement).toBe(filtersButton());
   });
 
-  it("CMP-32@PoC AC4: with one or two chips «Скинути все» also stands last in the chip row (the board rule «П-5»: not only from three filters)", () => {
+  it("CMP-32@poc AC4: with one or two chips «Скинути все» also stands last in the chip row (the board rule «П-5»: not only from three filters)", () => {
     const { unmount } = bar(1);
     expect(screen.getByRole("button", { name: "Скинути все" })).toBeTruthy();
     unmount();
@@ -293,15 +293,15 @@ describe("CMP-64@PoC the quiet «Скинути все» beside the chips", () =
     expect(row.lastElementChild!.textContent).toBe("Скинути все");
   });
 
-  it("CMP-32@PoC AC4: without filters there is no chip row and no «Скинути все» beside the button", () => {
+  it("CMP-32@poc AC4: without filters there is no chip row and no «Скинути все» beside the button", () => {
     const { container } = bar(0);
     expect(container.querySelector(".ws-filter-chiprow")).toBeNull();
     expect(screen.queryByRole("button", { name: "Скинути все" })).toBeNull();
   });
 });
 
-describe("CMP-32@PoC a page with a single filter", () => {
-  it("CMP-32@PoC AC11: the one filter of a page (the category of a trend) is the list «Категорія: Усі ˅» — no «Фільтри · N» button, no filter panel — and a choice applies at once", () => {
+describe("CMP-32@poc a page with a single filter", () => {
+  it("CMP-32@poc AC11: the one filter of a page (the category of a trend) is the list «Категорія: Усі ˅» — no «Фільтри · N» button, no filter panel — and a choice applies at once", () => {
     const onChange = vi.fn();
     function Trend() {
       const [category, setCategory] = useState("all");

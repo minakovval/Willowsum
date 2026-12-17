@@ -8,13 +8,13 @@ const ISOLATED = new URL("./isolated.ts", import.meta.url).href;
 const HOG = new URL("../../../test/fixtures/file-storage/hog-worker.ts", import.meta.url).href;
 
 /**
- * Security review of PR #907 (ARC-06@PoC FR 4): the parse memory limit holds even when a process-wide
+ * Security review of PR #907 (ARC-06@poc FR 4): the parse memory limit holds even when a process-wide
  * `--max-old-space-size` overrides the worker's `resourceLimits`. The child process gets that flag explicitly, so the
  * test does not depend on the runner's NODE_OPTIONS (CI has none, and there `resourceLimits` alone pass the memory
  * tests of file-storage and file-parsers whether the heap watch exists or not).
  */
 describe("sec907: runIsolated ends a worker past its heap limit under a process-wide heap flag", () => {
-  it("ARC-06@PoC FR 4: a 64 MB hog under --max-old-space-size=4096 ends as memory, well before its time limit", () => {
+  it("ARC-06@poc FR 4: a 64 MB hog under --max-old-space-size=4096 ends as memory, well before its time limit", () => {
     // A script file, not `-e`: the worker inherits the parent's execArgv, and `--input-type` would end it at start.
     const dir = mkdtempSync(join(tmpdir(), "sec907-"));
     try {

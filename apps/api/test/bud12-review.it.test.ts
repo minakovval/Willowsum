@@ -32,7 +32,7 @@ import {
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * BUD-12@PoC a) (wave 2 row 24), through the real API on a real PostgreSQL: «До розбору» — the queue (the list with
+ * BUD-12@poc a) (wave 2 row 24), through the real API on a real PostgreSQL: «До розбору» — the queue (the list with
  * `review.eq:queued`, oldest first), its counter, «Підтвердити» and «Відмінити» of a card with the version check, and
  * «Підтвердити категорії» of the selection panel and of a merchant's group (bulk action). Every name and amount is
  * synthetic; the session is the test's principal header; the clock is fixed.
@@ -292,8 +292,8 @@ async function twelveImported(space: Space): Promise<Tx[]> {
   return added.reverse();
 }
 
-describe("BUD-12@PoC FR 2: the queue «До розбору» and its counter", () => {
-  it("BUD-12@PoC AC1 (server part): 12 imported transactions — the queue has them oldest first with merchant, amount, date, account and the proposed category; progress «0 з 12»", async () => {
+describe("BUD-12@poc FR 2: the queue «До розбору» and its counter", () => {
+  it("BUD-12@poc AC1 (server part): 12 imported transactions — the queue has them oldest first with merchant, amount, date, account and the proposed category; progress «0 з 12»", async () => {
     const space = await newSpace();
     const added = await twelveImported(space);
     await setCategory(space, added[0]!.id, "Кафе і ресторани");
@@ -314,7 +314,7 @@ describe("BUD-12@PoC FR 2: the queue «До розбору» and its counter", (
     expect(cat.json().categoryId).toBe(await category(space, "Кафе і ресторани"));
   });
 
-  it("BUD-12@PoC AC9: an empty queue has no counter (0) and no number; with 7 in the queue the counter is 7", async () => {
+  it("BUD-12@poc AC9: an empty queue has no counter (0) and no number; with 7 in the queue the counter is 7", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     expect(await counter(space)).toBe(0);
@@ -329,7 +329,7 @@ describe("BUD-12@PoC FR 2: the queue «До розбору» and its counter", (
     expect((await queueList(space)).count).toBe(7);
   });
 
-  it("BUD-12@PoC EC2: no transactions in the queue — an empty queue («Усе розібрано»)", async () => {
+  it("BUD-12@poc EC2: no transactions in the queue — an empty queue («Усе розібрано»)", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await add(space, account, "-3.00");
@@ -339,7 +339,7 @@ describe("BUD-12@PoC FR 2: the queue «До розбору» and its counter", (
     expect(await counter(space)).toBe(0);
   });
 
-  it("BUD-12@PoC FR 10: one queue per space — another space's transactions are neither counted nor confirmed; a scoped member sees none", async () => {
+  it("BUD-12@poc FR 10: one queue per space — another space's transactions are neither counted nor confirmed; a scoped member sees none", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const [t] = await twelveImported(space);
@@ -356,7 +356,7 @@ describe("BUD-12@PoC FR 2: the queue «До розбору» and its counter", (
     expect((await get(space, t!.id)).review).toBe("queued");
   });
 
-  it("BUD-12@PoC: «Розбір транзакцій» is behind the release flag `transactions.review`", async () => {
+  it("BUD-12@poc: «Розбір транзакцій» is behind the release flag `transactions.review`", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await add(space, account, "-3.00");
@@ -374,8 +374,8 @@ describe("BUD-12@PoC FR 2: the queue «До розбору» and its counter", (
   });
 });
 
-describe("BUD-12@PoC FR 4–7: «Підтвердити», «Пропустити» and «Відмінити» on a card", () => {
-  it("BUD-12@PoC AC2: «Підтвердити» — the category is confirmed (author and time in the audit log), the transaction leaves the queue, «До розбору · 11», the next card", async () => {
+describe("BUD-12@poc FR 4–7: «Підтвердити», «Пропустити» and «Відмінити» on a card", () => {
+  it("BUD-12@poc AC2: «Підтвердити» — the category is confirmed (author and time in the audit log), the transaction leaves the queue, «До розбору · 11», the next card", async () => {
     const space = await newSpace();
     const added = await twelveImported(space);
     const first = added[0]!;
@@ -399,7 +399,7 @@ describe("BUD-12@PoC FR 4–7: «Підтвердити», «Пропустит�
     expect((await get(space, first.id)).amount).toEqual(first.amount);
   });
 
-  it("BUD-12@PoC AC3 (server part): «Пропустити» changes nothing; «Відмінити» returns the last card with its previous state — back in the queue", async () => {
+  it("BUD-12@poc AC3 (server part): «Пропустити» changes nothing; «Відмінити» returns the last card with its previous state — back in the queue", async () => {
     const space = await newSpace();
     const added = await twelveImported(space);
     const [confirmed, skipped] = [added[0]!, added[1]!];
@@ -422,7 +422,7 @@ describe("BUD-12@PoC FR 4–7: «Підтвердити», «Пропустит�
     expect(await reviewEntries(space, confirmed.id)).toHaveLength(2);
   });
 
-  it("BUD-12@PoC AC5: the transaction was changed in another window — «Підтвердити» on the stale card is refused with the current version; the card reloads", async () => {
+  it("BUD-12@poc AC5: the transaction was changed in another window — «Підтвердити» on the stale card is refused with the current version; the card reloads", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const shell = await add(space, account, "-52.10", { counterparty: "Shell" });
@@ -440,7 +440,7 @@ describe("BUD-12@PoC FR 4–7: «Підтвердити», «Пропустит�
     expect((await confirm(space, fresh)).statusCode).toBe(200);
   });
 
-  it("BUD-12@PoC AC5: the category was changed in another window — «Підтвердити» on the stale card (its category) is refused", async () => {
+  it("BUD-12@poc AC5: the category was changed in another window — «Підтвердити» on the stale card (its category) is refused", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const shell = await add(space, account, "-52.10", { counterparty: "Shell" });
@@ -461,7 +461,7 @@ describe("BUD-12@PoC FR 4–7: «Підтвердити», «Пропустит�
     expect((await get(space, shell.id)).review).toBe("queued");
   });
 
-  it("BUD-12@PoC AC6: a confirmed transaction's category changed — it does not return to the queue, the change is in the audit log, the budget's sums are recounted", async () => {
+  it("BUD-12@poc AC6: a confirmed transaction's category changed — it does not return to the queue, the change is in the audit log, the budget's sums are recounted", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const cafes = await category(space, "Кафе і ресторани");
@@ -501,7 +501,7 @@ describe("BUD-12@PoC FR 4–7: «Підтвердити», «Пропустит�
     expect(edited.json().review).toBe("confirmed");
   });
 
-  it("BUD-12@PoC AC7: an expense entered by hand does not go into «До розбору»; it cannot be confirmed there", async () => {
+  it("BUD-12@poc AC7: an expense entered by hand does not go into «До розбору»; it cannot be confirmed there", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await add(space, account, "-12.00");
@@ -515,14 +515,14 @@ describe("BUD-12@PoC FR 4–7: «Підтвердити», «Пропустит�
   });
 });
 
-describe("BUD-12@PoC FR 12, FR 14: «Підтвердити категорії» — the selection panel and a merchant's group", () => {
+describe("BUD-12@poc FR 12, FR 14: «Підтвердити категорії» — the selection panel and a merchant's group", () => {
   const confirmAll = (space: Space, selection: unknown, preview = false) =>
     call(space, "POST", preview ? "/v1/bulk-actions/preview" : "/v1/bulk-actions", {
       action: "transactions.confirm-category",
       selection,
     });
 
-  it("BUD-12@PoC FR 12: «Дії з вибраними» → «Підтвердити категорії» confirms the queued ones in one group audit entry; «Відмінити» puts them back (FLW-35@PoC EC2)", async () => {
+  it("BUD-12@poc FR 12: «Дії з вибраними» → «Підтвердити категорії» confirms the queued ones in one group audit entry; «Відмінити» puts them back (FLW-35@poc EC2)", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const manual = await add(space, account, "-9.00");
@@ -557,7 +557,7 @@ describe("BUD-12@PoC FR 12, FR 14: «Підтвердити категорії»
     expect(await counter(space)).toBe(2);
   });
 
-  it("BUD-12@PoC AC10 (server part): a group «Shell» of 4 — «Пальне» set and confirmed for all 4 of the group", async () => {
+  it("BUD-12@poc AC10 (server part): a group «Shell» of 4 — «Пальне» set and confirmed for all 4 of the group", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const shell: Tx[] = [];
@@ -583,7 +583,7 @@ describe("BUD-12@PoC FR 12, FR 14: «Підтвердити категорії»
     expect((await queueList(space)).items.map((t) => t.id)).toEqual([other.id]);
   });
 
-  it("BUD-12@PoC FR 14: the whole queue is selected by its filter («Вибрати всі M за фільтром»), oldest first", async () => {
+  it("BUD-12@poc FR 14: the whole queue is selected by its filter («Вибрати всі M за фільтром»), oldest first", async () => {
     const space = await newSpace();
     await twelveImported(space);
     const res = await confirmAll(space, { kind: "filter", filter: ["review.eq:queued"] });
@@ -591,7 +591,7 @@ describe("BUD-12@PoC FR 12, FR 14: «Підтвердити категорії»
     expect(await counter(space)).toBe(0);
   });
 
-  it("BUD-12@PoC FR 15: the progress counts transactions, not groups — a group of 3 confirmed out of 5 leaves 2", async () => {
+  it("BUD-12@poc FR 15: the progress counts transactions, not groups — a group of 3 confirmed out of 5 leaves 2", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const silpo: Tx[] = [];
@@ -609,7 +609,7 @@ describe("BUD-12@PoC FR 12, FR 14: «Підтвердити категорії»
     expect((await queueList(space)).count).toBe(2);
   });
 
-  it("BUD-12@PoC FR 7: a card changed after the selection's read is not confirmed over the change (version check)", async () => {
+  it("BUD-12@poc FR 7: a card changed after the selection's read is not confirmed over the change (version check)", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await add(space, account, "-4.00");
@@ -622,7 +622,7 @@ describe("BUD-12@PoC FR 12, FR 14: «Підтвердити категорії»
 });
 
 describe("sensitive: two requests at once", () => {
-  it("BUD-12@PoC FR 7: two «Підтвердити» of the same card at once — one confirms, the other is a version conflict; one audit entry", async () => {
+  it("BUD-12@poc FR 7: two «Підтвердити» of the same card at once — one confirms, the other is a version conflict; one audit entry", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await add(space, account, "-6.40", { counterparty: "Starbucks" });
@@ -638,7 +638,7 @@ describe("sensitive: two requests at once", () => {
     expect(await counter(space)).toBe(0);
   });
 
-  it("BUD-12@PoC FR 6: «Відмінити» and a second «Підтвердити» at once on the same version — one wins, the other conflicts", async () => {
+  it("BUD-12@poc FR 6: «Відмінити» and a second «Підтвердити» at once on the same version — one wins, the other conflicts", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await add(space, account, "-6.40");

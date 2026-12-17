@@ -21,7 +21,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 import { leakText } from "./leak-text.ts";
 
 /**
- * Security review of PR #295 (BUD-05@PoC a, module goals): FR 3 under concurrency (the account's lock), the schema's
+ * Security review of PR #295 (BUD-05@poc a, module goals): FR 3 under concurrency (the account's lock), the schema's
  * row policies and grants, idempotency keys across spaces and goals, the flag, and erasure of the keys. Synthetic data.
  */
 const WEB = "http://localhost:5173";
@@ -162,7 +162,7 @@ afterAll(async () => {
 });
 
 describe("PR #295 security: FR 3 under concurrency", () => {
-  it("BUD-05@PoC FR 3: ten envelopes of 600 € created at once on 5 000 € — exactly eight, never over the balance", async () => {
+  it("BUD-05@poc FR 3: ten envelopes of 600 € created at once on 5 000 € — exactly eight, never over the balance", async () => {
     const space = await newSpace();
     const savings = await account(space, "5000.00");
     const results = await Promise.all(
@@ -185,7 +185,7 @@ describe("PR #295 security: FR 3 under concurrency", () => {
     expect(Number(await reservedOn(space.householdId, savings))).toBeLessThanOrEqual(5000);
   });
 
-  it("BUD-05@PoC FR 3: ten «Внести» of 200 € at once on an envelope with 1 000 € free — exactly five", async () => {
+  it("BUD-05@poc FR 3: ten «Внести» of 200 € at once on an envelope with 1 000 € free — exactly five", async () => {
     const space = await newSpace();
     const savings = await account(space, "5000.00");
     const res = await call(
@@ -205,7 +205,7 @@ describe("PR #295 security: FR 3 under concurrency", () => {
     expect(await reservedOn(space.householdId, savings)).toMatch(/^5000(\.0+)?$/);
   });
 
-  it("BUD-05@PoC FR 3: «Змінити ціль» and a new envelope at once on a full account — the envelopes never exceed it", async () => {
+  it("BUD-05@poc FR 3: «Змінити ціль» and a new envelope at once on a full account — the envelopes never exceed it", async () => {
     const space = await newSpace();
     const savings = await account(space, "1000.00");
     const a = await call(
@@ -233,7 +233,7 @@ describe("PR #295 security: FR 3 under concurrency", () => {
     expect(Number(await reservedOn(space.householdId, savings))).toBeLessThanOrEqual(1000);
   });
 
-  it("BUD-05@PoC FR 2: an own-account goal and an envelope created at once on one account — only one of them", async () => {
+  it("BUD-05@poc FR 2: an own-account goal and an envelope created at once on one account — only one of them", async () => {
     const space = await newSpace();
     const reserve = await account(space, "1000.00");
     const results = await Promise.all([
@@ -251,7 +251,7 @@ describe("PR #295 security: FR 3 under concurrency", () => {
     const envelopes = results.slice(1).filter((r) => r.statusCode === 201).length;
     expect(own ? envelopes === 0 : envelopes >= 1).toBe(true);
   });
-  it("BUD-05@PoC FR 2: an account with an envelope cannot become a goal's own account", async () => {
+  it("BUD-05@poc FR 2: an account with an envelope cannot become a goal's own account", async () => {
     const space = await newSpace();
     const reserve = await account(space, "1000.00");
     const env = await call(
@@ -273,7 +273,7 @@ describe("PR #295 security: FR 3 under concurrency", () => {
 });
 
 describe("PR #295 security: the goals schema", () => {
-  it("BUD-05@PoC AC6: every goals table is under an enabled and forced household row policy", async () => {
+  it("BUD-05@poc AC6: every goals table is under an enabled and forced household row policy", async () => {
     const { rows } = await db.owner.query<{ table: string; rls: boolean; forced: boolean; policies: number }>(
       `SELECT c.relname AS table, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
               (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid) AS policies
@@ -297,7 +297,7 @@ describe("PR #295 security: the goals schema", () => {
     expect(foreign).toEqual([]);
   });
 
-  it("BUD-05@PoC AC6: the goals role bound to another space reads none of this space's goals, contributions or keys", async () => {
+  it("BUD-05@poc AC6: the goals role bound to another space reads none of this space's goals, contributions or keys", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const g = await call(
@@ -323,7 +323,7 @@ describe("PR #295 security: the goals schema", () => {
 });
 
 describe("PR #295 security: idempotency keys", () => {
-  it("ARC-07@PoC FR 4: «Внести» replayed with its key writes one contribution; the key in another space or on another goal never replays this one", async () => {
+  it("ARC-07@poc FR 4: «Внести» replayed with its key writes one contribution; the key in another space or on another goal never replays this one", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const g = (await call(owner, "POST", "/v1/goals", goalBody("Ціль", { kind: "marks" }))).json()
@@ -352,7 +352,7 @@ describe("PR #295 security: idempotency keys", () => {
     expect(leak.headers["idempotent-replayed"]).toBeUndefined();
   });
 
-  it("NFR-12@PoC FR 3: the space's erasure takes the goals idempotency keys with their stored responses", async () => {
+  it("NFR-12@poc FR 3: the space's erasure takes the goals idempotency keys with their stored responses", async () => {
     const space = await newSpace();
     await call(space, "POST", "/v1/goals", goalBody("Ключ", { kind: "marks" }), {
       "idempotency-key": `k-${randomUUID()}`,
@@ -367,7 +367,7 @@ describe("PR #295 security: idempotency keys", () => {
 });
 
 describe("PR #295 security: the flag", () => {
-  it("CICD-06@PoC: with `goals.savings` off every goals route is «not found» and writes nothing", async () => {
+  it("CICD-06@poc: with `goals.savings` off every goals route is «not found» and writes nothing", async () => {
     const space = await newSpace();
     const id = randomUUID();
     for (const [method, url, body] of [
@@ -390,7 +390,7 @@ describe("PR #295 security: the flag", () => {
 });
 
 describe("PR #295 security: races the version check closes", () => {
-  it("BUD-05@PoC FR 3: «Внести» whose goal moved to a full account after its balance was read is checked against the new account", async () => {
+  it("BUD-05@poc FR 3: «Внести» whose goal moved to a full account after its balance was read is checked against the new account", async () => {
     const space = await newSpace();
     const roomy = await account(space, "5000.00");
     const full = await account(space, "100.00");
@@ -433,7 +433,7 @@ describe("PR #295 security: races the version check closes", () => {
 });
 
 describe("PR #295 security: the goals hand-off and the space's erasure", () => {
-  it("ARC-04@PoC FR 2: a goals hand-off job whose row the erasure has already taken writes no audit entry", async () => {
+  it("ARC-04@poc FR 2: a goals hand-off job whose row the erasure has already taken writes no audit entry", async () => {
     const space = await newSpace();
     const failing = { record: async () => Promise.reject(new Error("injected")) };
     const original = audit.record.bind(audit);

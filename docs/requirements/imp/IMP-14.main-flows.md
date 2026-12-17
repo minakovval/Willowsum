@@ -4,7 +4,7 @@
 **Реліз:** main-flows · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: IMP-14@PoC
+- Розширює: IMP-14@poc
 - Залежить від: IMP-01@main-flows, IMP-04@main-flows, IMP-08@main-flows
 - Дизайн: Review, Result
 - Спільні правила: П-8, П-24

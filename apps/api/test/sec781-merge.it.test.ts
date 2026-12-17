@@ -23,7 +23,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * FIN-12@PoC FR 12, AC8, AC20, EC2 («Об'єднати з іншим рахунком») on a real PostgreSQL through the real API, with the
+ * FIN-12@poc FR 12, AC8, AC20, EC2 («Об'єднати з іншим рахунком») on a real PostgreSQL through the real API, with the
  * real accounts, transactions and ledger modules as main.ts wires them: the merged account's transactions move to the
  * kept one with deduplication by date, amount and description; the opening balance by the user's choice (by source,
  * or by role for two of one source — owner decision 2026-11-28, 1 а); transfers move with the account, one between the

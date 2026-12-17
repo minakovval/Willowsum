@@ -31,7 +31,7 @@ import { listProposals, rejectProposal } from "../src/modules/recurring/applicat
 import { recurringTx } from "../src/modules/recurring/adapters/index.ts";
 
 /**
- * sec324 (security review of #324, BUD-07@PoC a2): idempotency keys of the new create routes, the merchant lock,
+ * sec324 (security review of #324, BUD-07@poc a2): idempotency keys of the new create routes, the merchant lock,
  * another space's references, row-level security and a late hand-off after the space's erasure. Synthetic data; the
  * clock is fixed (16 November 2026 in Kyiv). Setup as test/bud07a2-recurring.it.test.ts.
  */

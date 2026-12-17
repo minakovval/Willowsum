@@ -4,7 +4,7 @@ import { setupRealModules, type RealModulesDatabase } from "../../../test/real-m
 import { createFxRates, createFxReporting, type FxReporting, type ReportedAmount } from "./index.ts";
 
 /**
- * VAL-04@PoC on a real PostgreSQL: amounts in their own currency are shown in the space's reporting currency (EUR)
+ * VAL-04@poc on a real PostgreSQL: amounts in their own currency are shown in the space's reporting currency (EUR)
  * at the official NBU rate of their date (cross rates through the hryvnia), with the rate, its date and its source;
  * weekends take Friday's rate; a missing rate of the date gives the nearest earlier one marked «приблизно»; a
  * currency with no rate at all stays in its own currency («Курс недоступний») and out of the total. Rates are
@@ -14,7 +14,7 @@ let db: RealModulesDatabase;
 // «Today» is Monday 2026-11-16 in Kyiv.
 const NOW = Date.UTC(2026, 10, 16, 10, 0);
 /**
- * The reader takes «today» of the space from its caller (ARC-03@PoC FR 7): these tests are of a space in Kyiv's time
+ * The reader takes «today» of the space from its caller (ARC-03@poc FR 7): these tests are of a space in Kyiv's time
  * zone, whose date at the test's instant is passed.
  */
 const reportingAt = (db: RealModulesDatabase, now: number): FxReporting => {
@@ -50,8 +50,8 @@ beforeEach(async () => {
   await db.owner.query("TRUNCATE fx_rates.rates, fx_rates.updates, fx_rates.stale_alerts");
 });
 
-describe("VAL-04@PoC: currencies and conversion", () => {
-  it("VAL-04@PoC FR 1: an amount keeps its original currency; the reporting value is a separate, unrounded result", async () => {
+describe("VAL-04@poc: currencies and conversion", () => {
+  it("VAL-04@poc FR 1: an amount keeps its original currency; the reporting value is a separate, unrounded result", async () => {
     await seed([["2026-11-12", "EUR", "45.00"]]);
     const original = Money.of("1000000", "UAH");
     const item = converted(await reporting().toReporting({ amount: original, date: "2026-11-12" }));
@@ -60,7 +60,7 @@ describe("VAL-04@PoC: currencies and conversion", () => {
     expect([item.value.currency, item.value.toDecimalString()]).toEqual(["EUR", "22222.222222222222"]);
   });
 
-  it("VAL-04@PoC FR 2: the reporting currency is EUR by default; an amount already in EUR is not converted", async () => {
+  it("VAL-04@poc FR 2: the reporting currency is EUR by default; an amount already in EUR is not converted", async () => {
     const item = await reporting().toReporting({ amount: Money.of("12.30", "EUR"), date: "2026-11-12" });
     expect(item).toEqual({
       kind: "reporting-currency",
@@ -71,7 +71,7 @@ describe("VAL-04@PoC: currencies and conversion", () => {
     expect([total.currency, total.total?.toDecimalString()]).toEqual(["EUR", "0"]);
   });
 
-  it("VAL-04@PoC AC2: amounts use the rate of their date, «today» the latest daily rate, and each keeps the rate, its date and source", async () => {
+  it("VAL-04@poc AC2: amounts use the rate of their date, «today» the latest daily rate, and each keeps the rate, its date and source", async () => {
     await seed([
       ["2026-11-12", "EUR", "45.00"],
       ["2026-11-12", "USD", "41.40"],
@@ -102,7 +102,7 @@ describe("VAL-04@PoC: currencies and conversion", () => {
     ]);
   });
 
-  it("VAL-04@PoC FR 3: with no rate of today yet, «today» uses the latest daily rate and shows its date, not «приблизно»", async () => {
+  it("VAL-04@poc FR 3: with no rate of today yet, «today» uses the latest daily rate and shows its date, not «приблизно»", async () => {
     await seed([["2026-11-13", "EUR", "50.00"]]);
     const item = converted(await reporting().toReporting({ amount: Money.of("450", "UAH"), date: null }));
     expect([item.conversion.rateDate, item.conversion.requestedDate, item.conversion.approximate]).toEqual([
@@ -115,7 +115,7 @@ describe("VAL-04@PoC: currencies and conversion", () => {
 
   // The requirement changed (owner decision 2026-11-13, #185): «today» at a rate older than 3 calendar days is
   // «приблизно». This replaces the test «… a week ago is still not «приблизно» (open owner question)» from #175.
-  it("VAL-04@PoC EC2: «today» with a latest rate of a week ago is «приблизно», keeps that rate and shows its date", async () => {
+  it("VAL-04@poc EC2: «today» with a latest rate of a week ago is «приблизно», keeps that rate and shows its date", async () => {
     await seed([["2026-11-09", "EUR", "50.00"]]);
     const total = await reporting().total([{ amount: Money.of("450", "UAH"), date: null }]);
     const item = converted(total.items[0]!);
@@ -133,7 +133,7 @@ describe("VAL-04@PoC: currencies and conversion", () => {
     ]).toEqual([true, 1, 0, "9"]);
   });
 
-  it("VAL-04@PoC EC2: exactly 3 calendar days is not «приблизно»; 4 days is — counted from today's Kyiv date", async () => {
+  it("VAL-04@poc EC2: exactly 3 calendar days is not «приблизно»; 4 days is — counted from today's Kyiv date", async () => {
     await seed([["2026-11-13", "EUR", "50.00"]]); // Friday
     const balance = { amount: Money.of("450", "UAH"), date: null };
     // Sunday 2026-11-15 22:30 UTC is already Monday 2026-11-16 in Kyiv: 3 days after Friday.
@@ -149,7 +149,7 @@ describe("VAL-04@PoC: currencies and conversion", () => {
     expect([tuesday.conversion.requestedDate, tuesday.conversion.approximate]).toEqual(["2026-11-17", true]);
   });
 
-  it("VAL-04@PoC AC5: Monday; EUR/UAH last on Friday (3 days), PLN last on Wednesday (5 days) → the UAH balance at Friday's rate, plain; the PLN one at Wednesday's, «приблизно» with its date", async () => {
+  it("VAL-04@poc AC5: Monday; EUR/UAH last on Friday (3 days), PLN last on Wednesday (5 days) → the UAH balance at Friday's rate, plain; the PLN one at Wednesday's, «приблизно» with its date", async () => {
     await seed([
       ["2026-11-11", "EUR", "45.00"],
       ["2026-11-11", "PLN", "10.80"],
@@ -178,7 +178,7 @@ describe("VAL-04@PoC: currencies and conversion", () => {
     ]).toEqual([true, 1, 0, "34"]);
   });
 
-  it("VAL-04@PoC AC3: PLN/CHF has no direct NBU rate → cross rate through the hryvnia from the NBU rates of the same date", async () => {
+  it("VAL-04@poc AC3: PLN/CHF has no direct NBU rate → cross rate through the hryvnia from the NBU rates of the same date", async () => {
     await seed([
       ["2026-11-11", "CHF", "60.00"],
       ["2026-11-12", "PLN", "11.25"],
@@ -197,7 +197,7 @@ describe("VAL-04@PoC: currencies and conversion", () => {
     expect(item.conversion.approximate).toBe(false);
   });
 
-  it("VAL-04@PoC FR 4: a cross rate never mixes dates: one currency missing on the date → both from the nearest common date", async () => {
+  it("VAL-04@poc FR 4: a cross rate never mixes dates: one currency missing on the date → both from the nearest common date", async () => {
     await seed([
       ["2026-11-11", "PLN", "11.00"],
       ["2026-11-11", "CHF", "44.00"],
@@ -213,7 +213,7 @@ describe("VAL-04@PoC: currencies and conversion", () => {
     ]);
   });
 
-  it("VAL-04@PoC AC4: a Saturday amount uses Friday's rate, which is the rate of that date (not «приблизно»)", async () => {
+  it("VAL-04@poc AC4: a Saturday amount uses Friday's rate, which is the rate of that date (not «приблизно»)", async () => {
     await seed([
       ["2026-11-12", "USD", "40.00"],
       ["2026-11-13", "USD", "41.00"],
@@ -235,7 +235,7 @@ describe("VAL-04@PoC: currencies and conversion", () => {
     expect([conversion.rateDate, conversion.approximate]).toEqual(["2026-11-13", false]);
   });
 
-  it("VAL-04@PoC EC1: a holiday or a missed working day is not a weekend: the earlier rate is used and marked «приблизно»", async () => {
+  it("VAL-04@poc EC1: a holiday or a missed working day is not a weekend: the earlier rate is used and marked «приблизно»", async () => {
     await seed([["2026-11-12", "EUR", "45.00"]]);
     const item = converted(
       await reporting().toReporting({ amount: Money.of("90", "UAH"), date: "2026-11-14" }),
@@ -243,7 +243,7 @@ describe("VAL-04@PoC: currencies and conversion", () => {
     expect([item.conversion.rateDate, item.conversion.approximate]).toEqual(["2026-11-12", true]);
   });
 
-  it("VAL-04@PoC EC3: a currency with restricted convertibility is converted at the official rate with the warning flag", async () => {
+  it("VAL-04@poc EC3: a currency with restricted convertibility is converted at the official rate with the warning flag", async () => {
     await seed([
       ["2026-11-12", "BYN", "12.50"],
       ["2026-11-12", "EUR", "50.00"],
@@ -262,7 +262,7 @@ describe("VAL-04@PoC: currencies and conversion", () => {
     expect([total.restricted, total.total?.toDecimalString()]).toEqual([true, "27"]);
   });
 
-  it("VAL-04@PoC EC3: a restricted reporting currency also carries the warning flag, although the amount's currency is not restricted", async () => {
+  it("VAL-04@poc EC3: a restricted reporting currency also carries the warning flag, although the amount's currency is not restricted", async () => {
     await seed([
       ["2026-11-12", "BYN", "12.50"],
       ["2026-11-12", "USD", "40.00"],
@@ -271,14 +271,14 @@ describe("VAL-04@PoC: currencies and conversion", () => {
     expect([total.restricted, converted(total.items[0]!).restricted]).toEqual([true, true]);
   });
 
-  it("VAL-04@PoC FR 3: a malformed or impossible date is an input error, never «Курс недоступний»", async () => {
+  it("VAL-04@poc FR 3: a malformed or impossible date is an input error, never «Курс недоступний»", async () => {
     for (const date of ["today", "2026-02-30", "2026-13-01", "14.11.2026"])
       await expect(reporting().total([{ amount: Money.of("100", "UAH"), date }]), date).rejects.toThrow(
         /YYYY-MM-DD/,
       );
   });
 
-  it("VAL-04@PoC EC4: no rate of the date but an earlier one → the nearest rate, «приблизно»; refined once the date's rate arrives", async () => {
+  it("VAL-04@poc EC4: no rate of the date but an earlier one → the nearest rate, «приблизно»; refined once the date's rate arrives", async () => {
     await seed([["2026-11-09", "EUR", "40.00"]]);
     const items = [
       { amount: Money.of("440", "UAH"), date: "2026-11-12" },
@@ -303,7 +303,7 @@ describe("VAL-04@PoC: currencies and conversion", () => {
     ]).toEqual(["2026-11-12", false, 0, "18.8"]);
   });
 
-  it("VAL-04@PoC EC5: a currency with no rate at all stays in its own currency, «Курс недоступний», out of the total; the total is «приблизно» with the count", async () => {
+  it("VAL-04@poc EC5: a currency with no rate at all stays in its own currency, «Курс недоступний», out of the total; the total is «приблизно» with the count", async () => {
     await seed([["2026-11-12", "EUR", "40.00"]]);
     const total = await reporting().total([
       { amount: Money.of("400", "UAH"), date: "2026-11-12" },

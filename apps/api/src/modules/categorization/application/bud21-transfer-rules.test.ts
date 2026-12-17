@@ -4,7 +4,7 @@ import { deriveSuggestions, type DerivationRow } from "../domain/history-derivat
 import { categoryAllowed, isTransferCategory } from "../domain/transaction-category.ts";
 
 /**
- * BUD-21@PoC «Правила з історії розбору» d) (wave 2 row 236): the transfer rows of a history file take «Переказ» and
+ * BUD-21@poc «Правила з історії розбору» d) (wave 2 row 236): the transfer rows of a history file take «Переказ» and
  * go through the same engine with the same thresholds (FR 16, EC11); «категорія „Переказ“» is a rule's action, never a
  * category a transaction takes from a rule. Every row is synthetic; categories are opaque ids.
  */
@@ -48,14 +48,14 @@ const derive = (rows: readonly HistorySourceRow[], merchant: (r: HistorySourceRo
     TRANSFER,
   );
 
-describe("BUD-21@PoC FR 16: the transfer rows through the same engine", () => {
-  it("BUD-21@PoC FR 16: a transfer row takes «Переказ», a categorised row keeps its category; without «Переказ» the transfer rows are left out", () => {
+describe("BUD-21@poc FR 16: the transfer rows through the same engine", () => {
+  it("BUD-21@poc FR 16: a transfer row takes «Переказ», a categorised row keeps its category; without «Переказ» the transfer rows are left out", () => {
     const rows = [source({}), source({ transfer: false, categoryId: GROCERIES })];
     expect(withTransferCategory(rows, TRANSFER).map((r) => r.categoryId)).toEqual([TRANSFER, GROCERIES]);
     expect(withTransferCategory(rows, null).map((r) => r.categoryId)).toEqual([GROCERIES]);
   });
 
-  it("BUD-21@PoC FR 16: 6 transfer rows «На свою картку» give a confident suggestion «категорія „Переказ“» with the same thresholds as a category — 2 rows give none", () => {
+  it("BUD-21@poc FR 16: 6 transfer rows «На свою картку» give a confident suggestion «категорія „Переказ“» with the same thresholds as a category — 2 rows give none", () => {
     const rows = [
       ...times(6, () => source({ description: "На свою картку" })),
       ...times(2, () => source({ description: "Скарбничка" })),
@@ -74,7 +74,7 @@ describe("BUD-21@PoC FR 16: the transfer rows through the same engine", () => {
     ).toMatchObject({ categoryId: GROCERIES });
   });
 
-  it("BUD-21@PoC FR 16: a merchant whose rows are partly transfers is as mixed as with two categories — 4 transfers of 5 are «суперечлива», the other row an exception", () => {
+  it("BUD-21@poc FR 16: a merchant whose rows are partly transfers is as mixed as with two categories — 4 transfers of 5 are «суперечлива», the other row an exception", () => {
     const rows = [
       ...times(2, () => source({ description: "KESHBEK" })),
       source({ transfer: false, categoryId: GROCERIES, description: "KESHBEK" }),
@@ -85,7 +85,7 @@ describe("BUD-21@PoC FR 16: the transfer rows through the same engine", () => {
     expect(s!.exceptions).toEqual([rows[2]!.row]);
   });
 
-  it("BUD-21@PoC EC11: every row a transfer — every suggestion has «Переказ»", () => {
+  it("BUD-21@poc EC11: every row a transfer — every suggestion has «Переказ»", () => {
     const rows = [
       ...times(5, () => source({ description: "На свою картку" })),
       ...times(3, () => source({ description: "Копілка" })),
@@ -96,8 +96,8 @@ describe("BUD-21@PoC FR 16: the transfer rows through the same engine", () => {
   });
 });
 
-describe("BUD-21@PoC FR 16: «категорія „Переказ“» is a rule's action, not a category a rule gives", () => {
-  it("BUD-21@PoC FR 16: only the service «Переказ» is the transfer action; it is still no category a transaction takes", () => {
+describe("BUD-21@poc FR 16: «категорія „Переказ“» is a rule's action, not a category a rule gives", () => {
+  it("BUD-21@poc FR 16: only the service «Переказ» is the transfer action; it is still no category a transaction takes", () => {
     const transfer = { kind: "service", state: "active", systemKey: "transfer" } as const;
     expect(isTransferCategory(transfer)).toBe(true);
     expect(categoryAllowed(transfer)).toBe(false);

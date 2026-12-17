@@ -9,7 +9,7 @@ import { createTestDatabase } from "./db.ts";
 import { realModulesDir } from "./real-modules.ts";
 
 /**
- * ACC-08@PoC AC7, plan row 176: a space created before migration 0006 gets the time zone Europe/Kyiv (behaviour does
+ * ACC-08@poc AC7, plan row 176: a space created before migration 0006 gets the time zone Europe/Kyiv (behaviour does
  * not change for existing spaces); a space inserted after 0006 without a zone gets UTC (the fallback of new spaces).
  * The real household migrations are applied in two steps — 0001–0005, a space inserted, then 0006 — on a throw-away
  * database. The spaces are synthetic.
@@ -31,8 +31,8 @@ afterAll(async () => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
-describe("ACC-08@PoC AC7: migration 0006 gives existing spaces Europe/Kyiv and new ones UTC", () => {
-  it("ACC-08@PoC AC7: a space inserted after 0001–0005 has Europe/Kyiv once 0006 is applied; a space inserted later without a zone has UTC", async () => {
+describe("ACC-08@poc AC7: migration 0006 gives existing spaces Europe/Kyiv and new ones UTC", () => {
+  it("ACC-08@poc AC7: a space inserted after 0001–0005 has Europe/Kyiv once 0006 is applied; a space inserted later without a zone has UTC", async () => {
     const source = path.join(realModulesDir, "household/adapters/db/migrations");
     const target = path.join(dir, "household/adapters/db/migrations");
     mkdirSync(target, { recursive: true });

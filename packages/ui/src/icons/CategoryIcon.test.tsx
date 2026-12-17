@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 import { render } from "@testing-library/react";
 import { CATEGORY_ICON_NAMES, CategoryDisc } from "./CategoryIcon.tsx";
 
-/** BUD-01@PoC FR 10: the icon of a category on its coloured circle (S-196 and the screens that show categories). */
-describe("BUD-01@PoC FR 10: CategoryDisc", () => {
-  it("BUD-01@PoC FR 10: every icon of the system tree is in the category set, so none falls back", () => {
+/** BUD-01@poc FR 10: the icon of a category on its coloured circle (S-196 and the screens that show categories). */
+describe("BUD-01@poc FR 10: CategoryDisc", () => {
+  it("BUD-01@poc FR 10: every icon of the system tree is in the category set, so none falls back", () => {
     const catalogue = readFileSync(
       join(
         dirname(fileURLToPath(import.meta.url)),
@@ -23,7 +23,7 @@ describe("BUD-01@PoC FR 10: CategoryDisc", () => {
     expect(CATEGORY_ICON_NAMES).toContain("shapes");
   });
 
-  it("BUD-01@PoC FR 10: the circle takes the category's colour and icon tone; an unknown icon is drawn as «shapes», a malformed colour is not put into the style", () => {
+  it("BUD-01@poc FR 10: the circle takes the category's colour and icon tone; an unknown icon is drawn as «shapes», a malformed colour is not put into the style", () => {
     const { container, rerender } = render(<CategoryDisc color="#959FFE" icon="sprout" iconTone="ink" />);
     const disc = container.querySelector<HTMLElement>(".ws-category-disc")!;
     expect(disc.style.backgroundColor).toBe("rgb(149, 159, 254)");

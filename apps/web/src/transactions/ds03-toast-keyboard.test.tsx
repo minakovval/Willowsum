@@ -5,7 +5,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { clearDeleted } from "./deleted.ts";
 
 /**
- * DS-03@PoC AC10, #1134: «Відмінити» in the toast after «Видалити» is reachable from the keyboard (Ctrl/Cmd+Z, F6),
+ * DS-03@poc AC10, #1134: «Відмінити» in the toast after «Видалити» is reachable from the keyboard (Ctrl/Cmd+Z, F6),
  * the focus comes back, the toast is a status and no trap. Synthetic data only.
  */
 const ACC = "00000000-0000-4000-8000-000000000001";
@@ -147,8 +147,8 @@ const key = (init: KeyboardEventInit, target: Element = document.body) =>
     target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
   });
 
-describe("DS-03@PoC AC10: «Відмінити» from the keyboard (#1134)", () => {
-  it("DS-03@PoC AC10: Ctrl+Z (or Cmd+Z) while the toast is shown presses «Відмінити»; the action announces its shortcut", async () => {
+describe("DS-03@poc AC10: «Відмінити» from the keyboard (#1134)", () => {
+  it("DS-03@poc AC10: Ctrl+Z (or Cmd+Z) while the toast is shown presses «Відмінити»; the action announces its shortcut", async () => {
     const api = open(handlers());
     await deleteIt();
     await confirmDelete();
@@ -166,7 +166,7 @@ describe("DS-03@PoC AC10: «Відмінити» from the keyboard (#1134)", () 
     expect(calls(api, "POST")).toHaveLength(1);
   });
 
-  it("DS-03@PoC AC10: Ctrl+Z inside a text field is left to the field and does not undo the delete", async () => {
+  it("DS-03@poc AC10: Ctrl+Z inside a text field is left to the field and does not undo the delete", async () => {
     const api = open(handlers());
     await deleteIt();
     await confirmDelete();
@@ -191,7 +191,7 @@ describe("DS-03@PoC AC10: «Відмінити» from the keyboard (#1134)", () 
         return d;
       },
     ],
-  ])("DS-03@PoC AC10: Ctrl+Z in a %s is left to the field and does not undo the delete", async (_n, make) => {
+  ])("DS-03@poc AC10: Ctrl+Z in a %s is left to the field and does not undo the delete", async (_n, make) => {
     const api = open(handlers());
     await deleteIt();
     await confirmDelete();
@@ -206,7 +206,7 @@ describe("DS-03@PoC AC10: «Відмінити» from the keyboard (#1134)", () 
   });
 
   it.each(["dialog", "alertdialog"])(
-    "DS-03@PoC AC10: Ctrl+Z inside a [role=%s] is left to the dialog and does not undo the delete",
+    "DS-03@poc AC10: Ctrl+Z inside a [role=%s] is left to the dialog and does not undo the delete",
     async (role) => {
       const api = open(handlers());
       await deleteIt();
@@ -224,7 +224,7 @@ describe("DS-03@PoC AC10: «Відмінити» from the keyboard (#1134)", () 
     },
   );
 
-  it("DS-03@PoC AC10: a held Ctrl+Z (e.repeat) does not undo; the first press does", async () => {
+  it("DS-03@poc AC10: a held Ctrl+Z (e.repeat) does not undo; the first press does", async () => {
     const api = open(handlers());
     await deleteIt();
     await confirmDelete();
@@ -235,7 +235,7 @@ describe("DS-03@PoC AC10: «Відмінити» from the keyboard (#1134)", () 
     await waitFor(() => expect(calls(api, "POST")).toHaveLength(1));
   });
 
-  it("DS-03@PoC AC10: a second F6 with the focus already in the toast is left to the browser (no preventDefault)", async () => {
+  it("DS-03@poc AC10: a second F6 with the focus already in the toast is left to the browser (no preventDefault)", async () => {
     const { anchor } = await deletedWithFocusOn();
     const first = new KeyboardEvent("keydown", { key: "F6", bubbles: true, cancelable: true });
     await act(async () => void anchor.dispatchEvent(first));
@@ -248,7 +248,7 @@ describe("DS-03@PoC AC10: «Відмінити» from the keyboard (#1134)", () 
     expect(document.activeElement).toBe(action);
   });
 
-  it("DS-03@PoC AC10: F6 moves the focus to «Відмінити»; Esc closes the toast and the focus goes back where it was", async () => {
+  it("DS-03@poc AC10: F6 moves the focus to «Відмінити»; Esc closes the toast and the focus goes back where it was", async () => {
     const { anchor } = await deletedWithFocusOn();
     await key({ key: "F6" }, anchor);
     const action = screen.getByRole("button", { name: "Відмінити" });
@@ -258,7 +258,7 @@ describe("DS-03@PoC AC10: «Відмінити» from the keyboard (#1134)", () 
     expect(document.activeElement).toBe(anchor);
   });
 
-  it("DS-03@PoC AC10: after «Відмінити» pressed with the focus on the toast the focus goes back to the previous control", async () => {
+  it("DS-03@poc AC10: after «Відмінити» pressed with the focus on the toast the focus goes back to the previous control", async () => {
     await deletedWithFocusOn();
     // The list reloads after the restore, so its controls are replaced; the page heading stays.
     const box = screen.getByRole("heading", { level: 1 });
@@ -270,7 +270,7 @@ describe("DS-03@PoC AC10: «Відмінити» from the keyboard (#1134)", () 
     expect(document.activeElement).toBe(box);
   });
 
-  it("DS-03@PoC AC10: no keyboard trap: the toast has no positive tabindex, F6 pauses the 10 s timer only while the focus is on it, and after the focus leaves and the timer ends the focus stays where it is", async () => {
+  it("DS-03@poc AC10: no keyboard trap: the toast has no positive tabindex, F6 pauses the 10 s timer only while the focus is on it, and after the focus leaves and the timer ends the focus stays where it is", async () => {
     const { toast, anchor } = await deletedWithFocusOn();
     expect(toast.querySelectorAll("[tabindex]:not([tabindex='0']):not([tabindex='-1'])")).toHaveLength(0);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
@@ -289,14 +289,14 @@ describe("DS-03@PoC AC10: «Відмінити» from the keyboard (#1134)", () 
     }
   });
 
-  it("DS-03@PoC AC10: the toast is announced as a status (a polite live region), not an alert, and does not take the focus when it appears", async () => {
+  it("DS-03@poc AC10: the toast is announced as a status (a polite live region), not an alert, and does not take the focus when it appears", async () => {
     const { toast, anchor } = await deletedWithFocusOn();
     expect(toast.getAttribute("role")).toBe("status");
     expect(toast.closest("[role=alert]")).toBeNull();
     expect(document.activeElement).toBe(anchor);
   });
 
-  it("DS-03@PoC AC10: when the previous control is gone the focus goes to the page heading after Esc", async () => {
+  it("DS-03@poc AC10: when the previous control is gone the focus goes to the page heading after Esc", async () => {
     const { anchor } = await deletedWithFocusOn();
     await key({ key: "F6" }, anchor);
     anchor.remove();

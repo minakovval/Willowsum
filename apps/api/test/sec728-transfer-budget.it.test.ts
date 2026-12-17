@@ -27,7 +27,7 @@ import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts
 import { createTransferMatchingServices } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * FIN-03@PoC FR 8, AC31; IMP-03@PoC FR 9, FR 21 (owner, 2026-11-26, decision 11; #722 A), through the real API on a real
+ * FIN-03@poc FR 8, AC31; IMP-03@poc FR 9, FR 21 (owner, 2026-11-26, decision 11; #722 A), through the real API on a real
  * PostgreSQL: the difference of a transfer between currencies against the official rate of the date is a loss (an
  * expense) or a gain (an income) of the budget in «Комісії банку», shown on the transfer (`currencyDifference`); the
  * journal keeps it on «Валютна різниця»; in one currency the fee is that expense. The budget's read
@@ -244,8 +244,8 @@ const read = (householdId: string, accountIds: string[], from: string, to: strin
     to,
   );
 
-describe("FIN-03@PoC FR 8: the fee of a transfer is counted once (security review #728)", () => {
-  it("FIN-03@PoC FR 8, edge case 1: sides in two months — the fee is in the earlier side's month only, never in both", async () => {
+describe("FIN-03@poc FR 8: the fee of a transfer is counted once (security review #728)", () => {
+  it("FIN-03@poc FR 8, edge case 1: sides in two months — the fee is in the earlier side's month only, never in both", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "1000.00");
     const b = await createAccount(space, "0.00");
@@ -260,7 +260,7 @@ describe("FIN-03@PoC FR 8: the fee of a transfer is counted once (security revie
     expect(await read(space.householdId, [a, b], "2026-09-01", "2026-10-31")).toHaveLength(1);
   });
 
-  it("FIN-03@PoC FR 8, edge case 1: the credit dated first — the fee is dated by it, in its month only", async () => {
+  it("FIN-03@poc FR 8, edge case 1: the credit dated first — the fee is dated by it, in its month only", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "1000.00");
     const b = await createAccount(space, "0.00");
@@ -273,7 +273,7 @@ describe("FIN-03@PoC FR 8: the fee of a transfer is counted once (security revie
     expect(await read(space.householdId, [a, b], "2026-10-01", "2026-10-31")).toEqual([]);
   });
 
-  it("FIN-03@PoC FR 8: the fee belongs to the debit's account — a budget with only the credit's account counts none; with only the debit's, the fee", async () => {
+  it("FIN-03@poc FR 8: the fee belongs to the debit's account — a budget with only the credit's account counts none; with only the debit's, the fee", async () => {
     const space = await newSpace();
     const a = await createAccount(space, "1000.00");
     const b = await createAccount(space, "0.00");
@@ -293,7 +293,7 @@ describe("FIN-03@PoC FR 8: the fee of a transfer is counted once (security revie
     ).toEqual(["-500", "498"]);
   });
 
-  it("FIN-03@PoC FR 8: two transfers of a day and a transfer of another space — each of the space's counted once, the other's never", async () => {
+  it("FIN-03@poc FR 8: two transfers of a day and a transfer of another space — each of the space's counted once, the other's never", async () => {
     const one = await crossCurrency("4320.00");
     const other = await crossCurrency("4000.00");
     const out = await add(one.space, one.eur, "-10.00", "2026-10-14");
@@ -305,7 +305,7 @@ describe("FIN-03@PoC FR 8: the fee of a transfer is counted once (security revie
     expect(rows.map((r) => r.id)).not.toContain(other.transfer.id);
   });
 
-  it("FIN-03@PoC FR 8: the difference is never a number on its way — 9 999 999 999,99 EUR at 43,50 less one kopeck", async () => {
+  it("FIN-03@poc FR 8: the difference is never a number on its way — 9 999 999 999,99 EUR at 43,50 less one kopeck", async () => {
     const space = await newSpace();
     const eur = await createAccount(space, "0.00");
     const uah = await createAccount(space, "0.00", "UAH");
@@ -318,7 +318,7 @@ describe("FIN-03@PoC FR 8: the fee of a transfer is counted once (security revie
   });
   // The credit is counted at the forward rate (100,01 × 43,5 = 4 350,435 → 4 350,44, half to even), the kept opposite
   // rate gives 4 350,43: within half a minor unit — no difference (Рішення ведучого 2026-11-26, #728).
-  it("FIN-03@PoC FR 8: «Переказ між рахунками» without «Отримано» — the credit the server counted at the official rate shows no difference and adds nothing to the budget", async () => {
+  it("FIN-03@poc FR 8: «Переказ між рахунками» without «Отримано» — the credit the server counted at the official rate shows no difference and adds nothing to the budget", async () => {
     const space = await newSpace();
     const eur = await createAccount(space, "500.00");
     const uah = await createAccount(space, "0.00", "UAH");

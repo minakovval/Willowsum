@@ -5,7 +5,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { clearDeleted } from "./deleted.ts";
 
 /**
- * DS-03@PoC AC6, AC10 (UI part; the server is #1091): «Відмінити» in the toast after «Видалити» puts the transaction
+ * DS-03@poc AC6, AC10 (UI part; the server is #1091): «Відмінити» in the toast after «Видалити» puts the transaction
  * back, «Скасувати» in the dialog changes nothing, «Нічого не знайдено» has no action button. Synthetic data only.
  */
 const ACC = "00000000-0000-4000-8000-000000000001";
@@ -132,8 +132,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("DS-03@PoC AC10: «Відмінити» after «Видалити»", () => {
-  it("DS-03@PoC AC10: the toast after «Видалити» names its action «Відмінити» and closes with «Закрити»; «Відмінити» calls the restore endpoint and says the transaction is back", async () => {
+describe("DS-03@poc AC10: «Відмінити» after «Видалити»", () => {
+  it("DS-03@poc AC10: the toast after «Видалити» names its action «Відмінити» and closes with «Закрити»; «Відмінити» calls the restore endpoint and says the transaction is back", async () => {
     const api = open(handlers());
     await deleteIt();
     await confirmDelete();
@@ -152,7 +152,7 @@ describe("DS-03@PoC AC10: «Відмінити» after «Видалити»", ()
     await screen.findByRole("link", { name: /^Сільпо,/ });
   });
 
-  it("DS-03@PoC AC10: a refused «Відмінити» (the window is over) shows «Помилка. …» that stays until closed", async () => {
+  it("DS-03@poc AC10: a refused «Відмінити» (the window is over) shows «Помилка. …» that stays until closed", async () => {
     open(
       handlers({
         [`POST /v1/transactions/${TX}/restore`]: problem(404, "NOT_FOUND"),
@@ -169,7 +169,7 @@ describe("DS-03@PoC AC10: «Відмінити» after «Видалити»", ()
     expect(toast.closest("[role=status]")).toBeTruthy();
   });
 
-  it("DS-03@PoC AC10: a failed call of «Відмінити» (the network is down, or the call throws) shows the failure toast, not an unhandled rejection", async () => {
+  it("DS-03@poc AC10: a failed call of «Відмінити» (the network is down, or the call throws) shows the failure toast, not an unhandled rejection", async () => {
     open(
       handlers({
         [`POST /v1/transactions/${TX}/restore`]: () => {
@@ -189,7 +189,7 @@ describe("DS-03@PoC AC10: «Відмінити» after «Видалити»", ()
     ).toBeTruthy();
   });
 
-  it("DS-03@PoC AC10: an imported transaction is hidden, not deleted (restorableUntil null): no toast", async () => {
+  it("DS-03@poc AC10: an imported transaction is hidden, not deleted (restorableUntil null): no toast", async () => {
     open(
       handlers({
         [`DELETE /v1/transactions/${TX}`]: { status: 200, body: { deleted: true, restorableUntil: null } },
@@ -202,7 +202,7 @@ describe("DS-03@PoC AC10: «Відмінити» after «Видалити»", ()
     expect(screen.queryByRole("button", { name: "Відмінити" })).toBeNull();
   });
 
-  it("DS-03@PoC AC10: in the dialog of the same page «Скасувати» closes it without changes: nothing is deleted, no toast", async () => {
+  it("DS-03@poc AC10: in the dialog of the same page «Скасувати» closes it without changes: nothing is deleted, no toast", async () => {
     const api = open(handlers());
     await deleteIt();
     const dialog = screen.getByRole("alertdialog", { name: "Видалити транзакцію?" });
@@ -214,8 +214,8 @@ describe("DS-03@PoC AC10: «Відмінити» after «Видалити»", ()
   });
 });
 
-describe("DS-03@PoC AC6: «Нічого не знайдено»", () => {
-  it("DS-03@PoC AC6: a filter with no results shows «Нічого не знайдено» with the hint to change the filters and no action button", async () => {
+describe("DS-03@poc AC6: «Нічого не знайдено»", () => {
+  it("DS-03@poc AC6: a filter with no results shows «Нічого не знайдено» with the hint to change the filters and no action button", async () => {
     open(handlers(), LIST);
     await screen.findByRole("link", { name: /^Сільпо,/ });
     fireEvent.change(

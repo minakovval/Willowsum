@@ -22,7 +22,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * The server part of the pane «оригінал» of the wizard's step «Перевірка розпізнавання» (IMP-08@PoC FR 4, AC2, AC15) on
+ * The server part of the pane «оригінал» of the wizard's step «Перевірка розпізнавання» (IMP-08@poc FR 4, AC2, AC15) on
  * a real PostgreSQL through the real API and the real parse worker: a page of the original's cells, the row numbers of
  * the review, an IBAN masked, no bytes of the file. Another space and a scoped member are «not found». Synthetic data
  * only; the clock is the test's.
@@ -235,8 +235,8 @@ interface Page {
 const original = (space: Space, b: { batchId: string; fileId: string }, query = "") =>
   call(space, "GET", fileUrl(b, `review/original${query}`));
 
-describe("IMP-08@PoC FR 4: the original of the file for the pane", () => {
-  it("IMP-08@PoC FR 4, AC15: the original comes as pages of cells — the header at row 1, 50 rows a page, «1 / N»; the next page goes on from the row after", async () => {
+describe("IMP-08@poc FR 4: the original of the file for the pane", () => {
+  it("IMP-08@poc FR 4, AC15: the original comes as pages of cells — the header at row 1, 50 rows a page, «1 / N»; the next page goes on from the row after", async () => {
     const space = await newSpace();
     const b = await parsed(space, BIG, space.eur);
     const first = (await original(space, b)).json() as Page;
@@ -250,7 +250,7 @@ describe("IMP-08@PoC FR 4: the original of the file for the pane", () => {
     expect((await original(space, b, "?page=3")).json().rows).toEqual([]);
   });
 
-  it("IMP-08@PoC AC2: a row of the review is the same row of the original — the number is the file's own, so a row chosen on the right is found on the left", async () => {
+  it("IMP-08@poc AC2: a row of the review is the same row of the original — the number is the file's own, so a row chosen on the right is found on the left", async () => {
     const space = await newSpace();
     const b = await parsed(space, BIG, space.eur);
     const reviewed = (await call(space, "GET", fileUrl(b, "review/rows?limit=100"))).json().items as {
@@ -262,7 +262,7 @@ describe("IMP-08@PoC FR 4: the original of the file for the pane", () => {
     expect(reviewed[0]!.row).toBe(2);
   });
 
-  it("IMP-08@PoC FR 4: an IBAN keeps its last 4 characters, direction marks are blanks, a long cell is cut — the page holds no byte of the file beyond its cells", async () => {
+  it("IMP-08@poc FR 4: an IBAN keeps its last 4 characters, direction marks are blanks, a long cell is cut — the page holds no byte of the file beyond its cells", async () => {
     const space = await newSpace();
     const b = await parsed(space, BIG, space.eur);
     const page = (await original(space, b, "?page=2")).json() as Page;
@@ -278,7 +278,7 @@ describe("IMP-08@PoC FR 4: the original of the file for the pane", () => {
     );
   });
 
-  it("IMP-08@PoC FR 4: another space, a scoped member and a file not of the batch — «not found»; an unparsed file — 409 without a value; a bad page — 400", async () => {
+  it("IMP-08@poc FR 4: another space, a scoped member and a file not of the batch — «not found»; an unparsed file — 409 without a value; a bad page — 400", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const b = await parsed(space, BIG, space.eur);

@@ -4,7 +4,7 @@ import { fileRows } from "./apply.ts";
 import type { FilePlan, FileReview } from "./review.ts";
 
 /**
- * IMP-02@PoC FR 4 (S-047 data): what the apply keeps of a statement row besides its amount — the bank's text masked
+ * IMP-02@poc FR 4 (S-047 data): what the apply keeps of a statement row besides its amount — the bank's text masked
  * (IMP-05 business rule) and within its column, the original amount and currency, the rate, the value date and the
  * reference. Pure; synthetic rows.
  */
@@ -46,8 +46,8 @@ const review = { accountCurrency: "EUR", checks: { currency: "EUR" } } as unknow
   "accountCurrency" | "checks"
 >;
 
-describe("IMP-02@PoC FR 4: the statement row's own data, kept by the apply", () => {
-  it("IMP-02@PoC FR 4: a joined description keeps the masking — a card and an IBAN show their last 4, each part on its own", () => {
+describe("IMP-02@poc FR 4: the statement row's own data, kept by the apply", () => {
+  it("IMP-02@poc FR 4: a joined description keeps the masking — a card and an IBAN show their last 4, each part on its own", () => {
     const out = fileRows(
       [
         event(1, { description: `Pago con tarjeta · Compra · Tarjeta ${CARD}` }),
@@ -64,13 +64,13 @@ describe("IMP-02@PoC FR 4: the statement row's own data, kept by the apply", () 
     ]);
   });
 
-  it("IMP-02@PoC FR 4: the description keeps its column's bound (1 000 code points) after the masking", () => {
+  it("IMP-02@poc FR 4: the description keeps its column's bound (1 000 code points) after the masking", () => {
     const out = fileRows([event(1, { description: `${"Д".repeat(990)} · ${CARD} · хвіст` })], plan(), review);
     expect([...out.rows[0]!.description!].length).toBe(1000);
     expect(out.rows[0]!.description!.endsWith(" · …1234 ·")).toBe(true);
   });
 
-  it("IMP-02@PoC FR 4: the original amount and currency (signed as the amount), the rate, the value date and the masked reference are kept (IMP-18@PoC FR 3)", () => {
+  it("IMP-02@poc FR 4: the original amount and currency (signed as the amount), the rate, the value date and the masked reference are kept (IMP-18@poc FR 3)", () => {
     const out = fileRows(
       [
         event(1, {
@@ -99,7 +99,7 @@ describe("IMP-02@PoC FR 4: the statement row's own data, kept by the apply", () 
     ]);
   });
 
-  it("IMP-02@PoC FR 4: an original amount without a settled currency, and a rate the column cannot hold, are not kept — the row still is", () => {
+  it("IMP-02@poc FR 4: an original amount without a settled currency, and a rate the column cannot hold, are not kept — the row still is", () => {
     const out = fileRows(
       [
         event(1, { original: { amount: "10.00", currency: null }, rate: "0" }),
@@ -115,7 +115,7 @@ describe("IMP-02@PoC FR 4: the statement row's own data, kept by the apply", () 
     ]);
   });
 
-  it("IMP-02@PoC FR 4: a value date the books do not take (before 1900, not a calendar day) is not kept — the row still is (#696)", () => {
+  it("IMP-02@poc FR 4: a value date the books do not take (before 1900, not a calendar day) is not kept — the row still is (#696)", () => {
     const out = fileRows(
       [
         event(1, { valueDate: "1800-01-01" }),
@@ -129,7 +129,7 @@ describe("IMP-02@PoC FR 4: the statement row's own data, kept by the apply", () 
     expect(out.rows.map((r) => r.valueDate)).toEqual([null, null, "1900-01-01"]);
   });
 
-  it("IMP-04@PoC FR 1: the row carries the first description column's text, masked and clipped, as its legacy key when it differs (#696)", () => {
+  it("IMP-04@poc FR 1: the row carries the first description column's text, masked and clipped, as its legacy key when it differs (#696)", () => {
     const out = fileRows(
       [
         event(1, { description: `Compra · Tarjeta ${CARD}`, legacyDescription: `Compra ${CARD}` }),
@@ -142,14 +142,14 @@ describe("IMP-02@PoC FR 4: the statement row's own data, kept by the apply", () 
     expect(out.rows.map((r) => r.legacyDescription)).toEqual(["Compra …1234", undefined, undefined]);
   });
 
-  it("IMP-02@PoC FR 4: a reference with a control character is the row's issue «text», never written as it is", () => {
+  it("IMP-02@poc FR 4: a reference with a control character is the row's issue «text», never written as it is", () => {
     const out = fileRows([event(1, { reference: "REF\u0007" })], plan(), review);
     expect(out.issues).toEqual([{ row: 1, issue: "text" }]);
   });
 });
 
-describe("IMP-03@PoC AC15: the apply keeps the unmasked text of an incoming row in memory for the own-source check", () => {
-  it("IMP-03@PoC AC15: the row's text before the mask is handed over for incoming rows only; the stored description stays masked", () => {
+describe("IMP-03@poc AC15: the apply keeps the unmasked text of an incoming row in memory for the own-source check", () => {
+  it("IMP-03@poc AC15: the row's text before the mask is handed over for incoming rows only; the stored description stays masked", () => {
     const out = fileRows(
       [
         event(1, { legs: [{ amount: "600.00", currency: "EUR" }], description: `Zahlungseingang ${IBAN}` }),

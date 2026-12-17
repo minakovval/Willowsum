@@ -16,7 +16,7 @@ const day = new Map([
   ["USD", new Decimal("41.4321")],
 ]);
 
-describe("VAL-05@PoC domain: cross rates through the hryvnia and the retry pauses", () => {
+describe("VAL-05@poc domain: cross rates through the hryvnia and the retry pauses", () => {
   it("VAL-05 AC5: 1 EUR = 45.00 UAH and 1 PLN = 11.25 UAH give 1 PLN = 0.25 EUR, source NBU, date D", () => {
     const r = crossRate("PLN", "EUR", "2026-11-12", "NBU", day);
     expect([r.base, r.quote, r.rate.toFixed(), r.date, r.source]).toEqual([

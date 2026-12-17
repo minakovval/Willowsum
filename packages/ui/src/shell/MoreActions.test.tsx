@@ -9,8 +9,8 @@ const EXPORT: MenuItem = { id: "export", label: "Експортувати", icon
 const DUPLICATE: MenuItem = { id: "duplicate", label: "Дублювати", icon: "note" };
 const DELETE: MenuItem = { id: "delete", label: "Видалити", icon: "trash", danger: true };
 
-describe("CMP-61@PoC single extra action", () => {
-  it("CMP-61@PoC AC11: a single action that is not dangerous is a button with its name — there is no «…» with one item", () => {
+describe("CMP-61@poc single extra action", () => {
+  it("CMP-61@poc AC11: a single action that is not dangerous is a button with its name — there is no «…» with one item", () => {
     const onSelect = vi.fn();
     render(<MoreActions items={[{ ...EXPORT, onSelect }]} />);
     expect(screen.queryByRole("button", { name: "Ще дії" })).toBeNull();
@@ -20,13 +20,13 @@ describe("CMP-61@PoC single extra action", () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-61@PoC AC11: a link action is a link-button with its name", () => {
+  it("CMP-61@poc AC11: a link action is a link-button with its name", () => {
     render(<MoreActions items={[{ ...EXPORT, href: "#/export" }]} />);
     expect(screen.getByRole("link", { name: "Експортувати" }).getAttribute("href")).toBe("#/export");
     expect(screen.queryByRole("button", { name: "Ще дії" })).toBeNull();
   });
 
-  it("CMP-61@PoC AC11: several actions, or a single dangerous one, are the «…» button «Ще дії» with a menu", () => {
+  it("CMP-61@poc AC11: several actions, or a single dangerous one, are the «…» button «Ще дії» with a menu", () => {
     render(<MoreActions items={[DUPLICATE, EXPORT]} />);
     expect(screen.getByRole("button", { name: "Ще дії" }).getAttribute("aria-haspopup")).toBe("menu");
     cleanup();
@@ -36,7 +36,7 @@ describe("CMP-61@PoC single extra action", () => {
     expect(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Видалити" })).toBeTruthy();
   });
 
-  it("CMP-61@PoC AC11: the English name comes from the catalogue", () => {
+  it("CMP-61@poc AC11: the English name comes from the catalogue", () => {
     render(
       <I18nProvider initialLocale="en">
         <MoreActions items={[DUPLICATE, EXPORT]} />
@@ -46,8 +46,8 @@ describe("CMP-61@PoC single extra action", () => {
   });
 });
 
-describe("CMP-61@PoC row actions", () => {
-  it("CMP-61@PoC AC10: the «…» at the end of the row opens every action; the row has no edit pencil", () => {
+describe("CMP-61@poc row actions", () => {
+  it("CMP-61@poc AC10: the «…» at the end of the row opens every action; the row has no edit pencil", () => {
     const onDuplicate = vi.fn();
     const { container } = render(<RowActions items={[{ ...DUPLICATE, onSelect: onDuplicate }, DELETE]} />);
     const buttons = within(container).getAllByRole("button");
@@ -58,7 +58,7 @@ describe("CMP-61@PoC row actions", () => {
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Дублювати", "Видалити"]);
   });
 
-  it("CMP-61@PoC AC10: a row has only «…»", () => {
+  it("CMP-61@poc AC10: a row has only «…»", () => {
     const { container } = render(<RowActions items={[DUPLICATE, DELETE]} />);
     expect(
       within(container)

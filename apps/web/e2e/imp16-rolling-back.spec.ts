@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures.ts";
 
 /**
- * IMP-16@PoC FR 3 and IMP-04@PoC FR 8 in a real browser at 1280 px (#674, #683): the step «Результат» of a rolled-back
+ * IMP-16@poc FR 3 and IMP-04@poc FR 8 in a real browser at 1280 px (#674, #683): the step «Результат» of a rolled-back
  * batch seen later — «Партія відкочується» with the number of reversals still written and «Оновити» beside it (the
  * longest uk string of the line), the counts of the rollback and the kept transactions with «і ще N». Synthetic data,
  * answered in the browser; the screenshot goes to `WS_SHOT`.
@@ -30,7 +30,7 @@ const kept = Array.from(
   (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
 );
 
-test("IMP-16@PoC FR 3, IMP-04@PoC FR 8: a batch still rolling back shows «Партія відкочується», «Оновити» and the kept list with «і ще N» at 1280 px", async ({
+test("IMP-16@poc FR 3, IMP-04@poc FR 8: a batch still rolling back shows «Партія відкочується», «Оновити» and the kept list with «і ще N» at 1280 px", async ({
   page,
 }) => {
   let pending = 1_234_567;

@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures.ts";
 
 /**
- * IMP-03@PoC AC12 (FR 16) in a real browser at 1280 px: the step «Результат» of a batch whose pairing after the apply
+ * IMP-03@poc AC12 (FR 16) in a real browser at 1280 px: the step «Результат» of a batch whose pairing after the apply
  * failed — the apply's counts, the notice with «Шукати пари знову» beside it, and the reason under it after the search
  * failed again (the longest uk string of the notice). Synthetic data, answered in the browser; the screenshot goes to
  * `WS_SHOT`.
@@ -26,7 +26,7 @@ const batch = {
   files: { accepted: 2, rejected: 0 },
 };
 
-test("IMP-03@PoC AC12: after a failed pairing the result shows the apply kept and offers «Шукати пари знову» at 1280 px", async ({
+test("IMP-03@poc AC12: after a failed pairing the result shows the apply kept and offers «Шукати пари знову» at 1280 px", async ({
   page,
 }) => {
   const answers: Record<string, unknown> = {

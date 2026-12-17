@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { groupReviewQueue, suggestGroupCategory, type Merchant } from "./index.ts";
 
 /**
- * BUD-12@PoC FR 14–16 (server part): «До розбору» in the mode «Мерчанти» — pure rules of the groups. Names and amounts
+ * BUD-12@poc FR 14–16 (server part): «До розбору» in the mode «Мерчанти» — pure rules of the groups. Names and amounts
  * are synthetic.
  */
 
@@ -18,8 +18,8 @@ const merchant = (id: string, name: string, mergedInto: string | null = null): M
 const SILPO = merchant("00000000-0000-4000-8000-000000000001", "Сільпо");
 const SHELL = merchant("00000000-0000-4000-8000-000000000002", "Shell");
 
-describe("BUD-12@PoC FR 14 (server part): the queue grouped by merchant", () => {
-  it("BUD-12@PoC FR 14: descriptions of one shown merchant are one group — count and the exact sum per currency, the largest group first", () => {
+describe("BUD-12@poc FR 14 (server part): the queue grouped by merchant", () => {
+  it("BUD-12@poc FR 14: descriptions of one shown merchant are one group — count and the exact sum per currency, the largest group first", () => {
     const shown = new Map([
       ["POS SILPO 1234", SILPO],
       ["SILPO 0042 KYIV", SILPO],
@@ -79,7 +79,7 @@ describe("BUD-12@PoC FR 14 (server part): the queue grouped by merchant", () => 
     });
   });
 
-  it("BUD-12@PoC FR 14: transactions without a merchant form no group (no «Без мерчанта», owner 2026-11-26): they are only counted and summed apart; equal groups — the oldest first", () => {
+  it("BUD-12@poc FR 14: transactions without a merchant form no group (no «Без мерчанта», owner 2026-11-26): they are only counted and summed apart; equal groups — the oldest first", () => {
     const { groups, ungrouped } = groupReviewQueue(
       [
         { merchantKey: null, sample: null, currency: "EUR", count: 2, total: "-3.00", oldest: "2026-11-09" },
@@ -119,8 +119,8 @@ describe("BUD-12@PoC FR 14 (server part): the queue grouped by merchant", () => 
   });
 });
 
-describe("BUD-12@PoC FR 14 (server part): the suggested category of a group", () => {
-  it("BUD-12@PoC FR 14: the category most of the group has; «Без категорії» only when none has one", () => {
+describe("BUD-12@poc FR 14 (server part): the suggested category of a group", () => {
+  it("BUD-12@poc FR 14: the category most of the group has; «Без категорії» only when none has one", () => {
     expect(suggestGroupCategory(["a", "b", "a", null])).toEqual({ categoryId: "a", mixed: true });
     expect(suggestGroupCategory(["a", "a"])).toEqual({ categoryId: "a", mixed: false });
     expect(suggestGroupCategory([null, null])).toEqual({ categoryId: null, mixed: false });

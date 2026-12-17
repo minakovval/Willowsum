@@ -229,7 +229,7 @@ describe("ARC-02 FR 3 / CICD-12 FR 3: configuration checked by a schema at start
     ).toEqual(["WS_DB_CONNECTION_BUDGET"]);
   });
 
-  it("FIN-12@PoC FR 8 (#494): a space's share of each module pool is configurable and bounded; unset — the pool's default", () => {
+  it("FIN-12@poc FR 8 (#494): a space's share of each module pool is configurable and bounded; unset — the pool's default", () => {
     expect(loadConfig(base, "api", ["ledger"]).database.spaceShare).toBeUndefined();
     expect(loadConfig({ ...base, WS_DB_SPACE_SHARE: "1" }, "api", ["ledger"]).database.spaceShare).toBe(1);
     for (const v of ["0", "-1", "1.5", "91", "x"])

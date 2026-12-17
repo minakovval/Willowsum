@@ -8,7 +8,7 @@ import { I18nProvider } from "@willowsum/i18n";
 import { space } from "../tokens/index.ts";
 import { Stepper, type StepperStep, type StepState } from "./Stepper.tsx";
 
-/** CMP-14@PoC «Індикатор кроків»: the criteria of docs/requirements/cmp/CMP-14.poc.md not covered by the status tests. */
+/** CMP-14@poc «Індикатор кроків»: the criteria of docs/requirements/cmp/CMP-14.poc.md not covered by the status tests. */
 const here = dirname(fileURLToPath(import.meta.url));
 const css = readFileSync(resolve(here, "../styles/components.css"), "utf8");
 const tokens = readFileSync(resolve(here, "../styles/tokens.css"), "utf8");
@@ -24,8 +24,8 @@ const show = (ui: React.ReactElement) => render(<I18nProvider initialLocale="uk"
 
 afterEach(cleanup);
 
-describe("CMP-14@PoC Stepper", () => {
-  it("CMP-14@PoC AC1: in «Нова транзакція» on step 2 — step 1 is «✓» on 27704C and pressable, step 2 a pill on EEF2F7 with the number on 0B2545 and `aria-current`, step 3 the number on F1F1EF", () => {
+describe("CMP-14@poc Stepper", () => {
+  it("CMP-14@poc AC1: in «Нова транзакція» on step 2 — step 1 is «✓» on 27704C and pressable, step 2 a pill on EEF2F7 with the number on 0B2545 and `aria-current`, step 3 the number on F1F1EF", () => {
     const { container } = show(
       <Stepper
         steps={steps(["Основне", "Контрагент і категорія", "Додатково"], ["done", "current", "available"])}
@@ -54,13 +54,13 @@ describe("CMP-14@PoC Stepper", () => {
     expect(light("surface-300")).toBe("#F1F1EF");
   });
 
-  it("CMP-14@PoC AC2: a long step name in the `page` size wraps instead of pushing the next steps out of the row", () => {
+  it("CMP-14@poc AC2: a long step name in the `page` size wraps instead of pushing the next steps out of the row", () => {
     expect(rule('.ws-stepper[data-size="page"]')).toContain("flex-wrap: wrap;");
     expect(rule('.ws-stepper[data-size="page"] .ws-stepper-item')).toContain("min-width: 0;");
     expect(rule('.ws-stepper[data-size="page"] .ws-stepper-step')).toContain("overflow-wrap: anywhere;");
   });
 
-  it("CMP-14@PoC AC2: the import wizard header is the `page` size — 24 px circles, step 1 «✓» on 27704C, step 2 on 0B2545, step 3 on F1F1EF", () => {
+  it("CMP-14@poc AC2: the import wizard header is the `page` size — 24 px circles, step 1 «✓» on 27704C, step 2 on 0B2545, step 3 on F1F1EF", () => {
     const { container } = show(
       <Stepper
         size="page"
@@ -88,7 +88,7 @@ describe("CMP-14@PoC Stepper", () => {
     expect(rule('.ws-stepper-step[data-state="current"] .ws-stepper-mark')).toContain("var(--ws-brand)");
   });
 
-  it("CMP-14@PoC AC3: on step 3 pressing step 1 opens it with the entered values kept, and steps 2 and 3 stay available", () => {
+  it("CMP-14@poc AC3: on step 3 pressing step 1 opens it with the entered values kept, and steps 2 and 3 stay available", () => {
     function Form() {
       const [at, setAt] = useState(2);
       const [name, setName] = useState("Кава");
@@ -114,7 +114,7 @@ describe("CMP-14@PoC Stepper", () => {
     expect(screen.getByTestId("open").textContent).toBe("3");
   });
 
-  it("CMP-14@PoC AC5: the «!» of a passed step with an empty required field is `on-warning` on `tint-warning` FBF3E8, with «— є помилка» in the name (DS-06@PoC AC9)", () => {
+  it("CMP-14@poc AC5: the «!» of a passed step with an empty required field is `on-warning` on `tint-warning` FBF3E8, with «— є помилка» in the name (DS-06@poc AC9)", () => {
     const { container } = show(
       <Stepper steps={steps(["Основне", "Готово"], ["error", "unavailable"])} onSelect={() => {}} />,
     );
@@ -128,7 +128,7 @@ describe("CMP-14@PoC Stepper", () => {
     expect(norm(container.querySelector(".ws-visually-hidden")!.textContent)).toMatch(/— є помилка$/);
   });
 
-  it("CMP-14@PoC AC6: a screen reader hears the number, the name and the state of every step", () => {
+  it("CMP-14@poc AC6: a screen reader hears the number, the name and the state of every step", () => {
     const { container } = show(
       <Stepper
         steps={steps(

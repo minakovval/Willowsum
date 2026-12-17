@@ -23,9 +23,9 @@ import { FilesStep } from "./FilesStep.tsx";
 import { POLLING } from "./useImportStep.ts";
 
 /**
- * IMP-08@PoC a) (wave 2, row 136) — the step «Рахунок і файли» of the import wizard, S-170 (canvas PocMoneyImport1 and its
+ * IMP-08@poc a) (wave 2, row 136) — the step «Рахунок і файли» of the import wizard, S-170 (canvas PocMoneyImport1 and its
  * «Тексти» board PocMoneyImport1Texts), on `POST /v1/import/batches`, `…/files`, `…/parse`, `GET …/parse`, `…/readiness` and
- * `GET /v1/accounts` (IMP-01@PoC FR 1–3, FR 6, FR 13–15). Synthetic accounts and files only; the file contents are
+ * `GET /v1/accounts` (IMP-01@poc FR 1–3, FR 6, FR 13–15). Synthetic accounts and files only; the file contents are
  * never read by the screen.
  */
 const dir = dirname(fileURLToPath(import.meta.url));
@@ -193,8 +193,8 @@ beforeEach(() => {
   POLLING.ms = 5;
 });
 
-describe("IMP-08@PoC FR 1 — the address of the step", () => {
-  it("IMP-08@PoC FR 1: every step has its own address; a path that is not a batch id stays unknown", () => {
+describe("IMP-08@poc FR 1 — the address of the step", () => {
+  it("IMP-08@poc FR 1: every step has its own address; a path that is not a batch id stays unknown", () => {
     expect(resolveRoute("/import")).toEqual({ kind: "importWizard", batchId: null, step: "files" });
     expect(resolveRoute(importPath(BATCH))).toEqual({ kind: "importWizard", batchId: BATCH, step: "files" });
     expect(resolveRoute(`/import/${BATCH}/review`)).toEqual({
@@ -216,7 +216,7 @@ describe("IMP-08@PoC FR 1 — the address of the step", () => {
     expect(resolveRoute("/import/x").kind).toBe("notFound");
   });
 
-  it("IMP-08@PoC FR 1, FLW-17@main-flows FR 3: «Додати дані з файлів» opens `/import` in focus mode: no navigation, the step list names «Файли»", async () => {
+  it("IMP-08@poc FR 1, FLW-17@main-flows FR 3: «Додати дані з файлів» opens `/import` in focus mode: no navigation, the step list names «Файли»", async () => {
     const { client } = api();
     renderAt("#/import", client);
     expect(await screen.findByText("Перетягніть файли виписок сюди або оберіть їх")).toBeTruthy();
@@ -226,7 +226,7 @@ describe("IMP-08@PoC FR 1 — the address of the step", () => {
     expect(steps.querySelector('[aria-current="step"]')?.textContent).toContain("Файли");
   });
 
-  it("IMP-08@PoC AC8: the same address after a reload opens the same batch with its files and their results", async () => {
+  it("IMP-08@poc AC8: the same address after a reload opens the same batch with its files and their results", async () => {
     const { client, of } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -242,7 +242,7 @@ describe("IMP-08@PoC FR 1 — the address of the step", () => {
     expect(of("POST", "/v1/import/batches/{b}/parse")).toHaveLength(0);
   });
 
-  it("IMP-08@PoC FR 1: a reload of a batch whose files were uploaded but not parsed starts the parse", async () => {
+  it("IMP-08@poc FR 1: a reload of a batch whose files were uploaded but not parsed starts the parse", async () => {
     const { client, of } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -255,7 +255,7 @@ describe("IMP-08@PoC FR 1 — the address of the step", () => {
     expect(of("POST", "/v1/import/batches/{b}/parse")[0]?.body).toEqual({ files: [{ fileId: F1 }] });
   });
 
-  it("IMP-08@PoC FR 16: an unknown or foreign batch is «Імпорт не знайдено» with a way to start again", async () => {
+  it("IMP-08@poc FR 16: an unknown or foreign batch is «Імпорт не знайдено» with a way to start again", async () => {
     const { client } = api({ "GET /v1/import/batches/{b}": problem(404, "NOT_FOUND") });
     renderAt(`#/import/${BATCH}`, client);
     expect(await screen.findByText("Імпорт не знайдено")).toBeTruthy();
@@ -263,8 +263,8 @@ describe("IMP-08@PoC FR 1 — the address of the step", () => {
   });
 });
 
-describe("IMP-08@PoC AC1 — uploading and the result of each file", () => {
-  it("IMP-08@main-flows AC1, IMP-08@PoC AC1: three files dropped at once make one batch, go up in one request, show «Розбираємо…» and then each result (FLW-10@PoC FR 1)", async () => {
+describe("IMP-08@poc AC1 — uploading and the result of each file", () => {
+  it("IMP-08@main-flows AC1, IMP-08@poc AC1: three files dropped at once make one batch, go up in one request, show «Розбираємо…» and then each result (FLW-10@poc FR 1)", async () => {
     let polls = 0;
     const { client, of } = api({
       "POST /v1/import/batches/{b}/files": {
@@ -357,7 +357,7 @@ describe("IMP-08@PoC AC1 — uploading and the result of each file", () => {
     expect(disabled(nextButton())).toBe(false);
   });
 
-  it("IMP-08@PoC FR 3: each file shows its size and its row count as the API gave them", async () => {
+  it("IMP-08@poc FR 3: each file shows its size and its row count as the API gave them", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -484,8 +484,8 @@ describe("IMP-01@main-flows FR 9 — one draft per space", () => {
   });
 });
 
-describe("IMP-08@PoC FR 2 — the account of each file", () => {
-  it("IMP-08@PoC AC13, IMP-08@PoC FR 2: two files, a current account and a credit card, each get their account «визначено автоматично»; a file's account is the one the API found; there is no common account choice for the batch (FLW-10@PoC FR 1; FLW-17@PoC FR 4, AC8)", async () => {
+describe("IMP-08@poc FR 2 — the account of each file", () => {
+  it("IMP-08@poc AC13, IMP-08@poc FR 2: two files, a current account and a credit card, each get their account «визначено автоматично»; a file's account is the one the API found; there is no common account choice for the batch (FLW-10@poc FR 1; FLW-17@poc FR 4, AC8)", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -514,7 +514,7 @@ describe("IMP-08@PoC FR 2 — the account of each file", () => {
     expect(screen.getAllByRole("button", { name: "Змінити рахунок" })).toHaveLength(2);
   });
 
-  it("IMP-08@PoC AC14, IMP-08@PoC FR 2: a file whose account is not found asks «Оберіть рахунок» with the best guess and the full list (FLW-17@PoC FR 4)", async () => {
+  it("IMP-08@poc AC14, IMP-08@poc FR 2: a file whose account is not found asks «Оберіть рахунок» with the best guess and the full list (FLW-17@poc FR 4)", async () => {
     let chosen = false;
     const { client, of } = api({
       "GET /v1/import/batches/{b}": {
@@ -580,7 +580,7 @@ describe("IMP-08@PoC FR 2 — the account of each file", () => {
     });
   });
 
-  it("IMP-05@PoC EC3 (screen): the reason «валюта» names the file's and the account's currencies", async () => {
+  it("IMP-05@poc EC3 (screen): the reason «валюта» names the file's and the account's currencies", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -618,7 +618,7 @@ describe("IMP-08@PoC FR 2 — the account of each file", () => {
     ).toBeTruthy();
   });
 
-  it("IMP-08@PoC FR 2: a file that shows another account's IBAN or card gets a warning and the choice (FLW-17@PoC FR 4)", async () => {
+  it("IMP-08@poc FR 2: a file that shows another account's IBAN or card gets a warning and the choice (FLW-17@poc FR 4)", async () => {
     const { client, of } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -668,7 +668,7 @@ describe("IMP-08@PoC FR 2 — the account of each file", () => {
     });
   });
 
-  it("IMP-08@PoC FR 2: «Змінити рахунок» on a detected account opens the choice for that file only", async () => {
+  it("IMP-08@poc FR 2: «Змінити рахунок» on a detected account opens the choice for that file only", async () => {
     const { client, of } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -693,7 +693,7 @@ describe("IMP-08@PoC FR 2 — the account of each file", () => {
     });
   });
 
-  it("IMP-08@PoC FR 2: a failed choice says so on the field and keeps the file waiting for an account", async () => {
+  it("IMP-08@poc FR 2: a failed choice says so on the field and keeps the file waiting for an account", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -709,7 +709,7 @@ describe("IMP-08@PoC FR 2 — the account of each file", () => {
   });
 });
 
-describe("IMP-08@PoC FR 2, AC16 — «Створити рахунок» when the statement's account is not among the accounts", () => {
+describe("IMP-08@poc FR 2, AC16 — «Створити рахунок» when the statement's account is not among the accounts", () => {
   const NEW_ACCOUNT = "00000000-0000-4000-8000-000000000101";
   // The server detects only banks of the directory (the lead's decision 2026-11-26, row 230): this directory has Revolut,
   // as AC16 says; the real one (NBU) has not, and then the form opens with the bank empty.
@@ -763,7 +763,7 @@ describe("IMP-08@PoC FR 2, AC16 — «Створити рахунок» when the
   const press = (name: string) => fireEvent.click(within(dialog()).getByRole("button", { name }));
   const textbox = (name: RegExp) => within(shown()).getByRole("textbox", { name }) as HTMLInputElement;
 
-  it("IMP-08@PoC AC16, IMP-08@PoC v2 AC17, IMP-08@PoC FR 2: the Revolut EUR statement with ••5678 next to only «Monobank Чорна» ••1234 offers «Оберіть рахунок» and «Створити рахунок»; the form opens with the bank, the currency and the card tail; after saving the new account is the file's, and «Далі» is open", async () => {
+  it("IMP-08@poc AC16, IMP-08@import AC17, IMP-08@poc FR 2: the Revolut EUR statement with ••5678 next to only «Monobank Чорна» ••1234 offers «Оберіть рахунок» and «Створити рахунок»; the form opens with the bank, the currency and the card tail; after saving the new account is the file's, and «Далі» is open", async () => {
     const { client, of } = statement({
       bank: "Revolut",
       bankInDirectory: true,
@@ -821,7 +821,7 @@ describe("IMP-08@PoC FR 2, AC16 — «Створити рахунок» when the
     expect(disabled(nextButton())).toBe(false);
   });
 
-  it("IMP-08@PoC FR 2: a bank the directory does not have leaves the bank empty; the form still opens with the currency and the tail", async () => {
+  it("IMP-08@poc FR 2: a bank the directory does not have leaves the bank empty; the form still opens with the currency and the tail", async () => {
     const { client } = statement(
       { currency: "EUR", mask: "…5678", accountMatch: "none" },
       { "GET /v1/accounts/banks": { status: 200, body: { items: [BANKS[0]], nextCursor: null } } },
@@ -840,7 +840,7 @@ describe("IMP-08@PoC FR 2, AC16 — «Створити рахунок» when the
     expect(within(shown()).getAllByRole("button", { name: /^Валюта/ })[0]!.textContent).toContain("EUR");
   });
 
-  it("IMP-08@PoC FR 2: «Скасувати» in the form creates no account and the file keeps waiting for one", async () => {
+  it("IMP-08@poc FR 2: «Скасувати» in the form creates no account and the file keeps waiting for one", async () => {
     const { client, of } = statement({
       bank: "Revolut",
       bankInDirectory: true,
@@ -859,7 +859,7 @@ describe("IMP-08@PoC FR 2, AC16 — «Створити рахунок» when the
     expect(screen.getByRole("button", { name: "Створити рахунок" })).toBeTruthy();
   });
 
-  it("IMP-08@PoC FR 2: when the account cannot be saved the form stays with its error and the file is not parsed for it", async () => {
+  it("IMP-08@poc FR 2: when the account cannot be saved the form stays with its error and the file is not parsed for it", async () => {
     const { client, of } = statement(
       { bank: "Revolut", currency: "EUR", mask: "…5678", accountMatch: "none" },
       { "POST /v1/accounts": problem(422, "VALIDATION_FAILED") },
@@ -876,7 +876,7 @@ describe("IMP-08@PoC FR 2, AC16 — «Створити рахунок» when the
     expect(of("POST", "/v1/import/batches/{b}/parse")).toHaveLength(0);
   });
 
-  it("IMP-08@PoC FR 2: no offer when the statement's card ends like an account of the space, when it names nothing but a currency, or when the file's account is found", async () => {
+  it("IMP-08@poc FR 2: no offer when the statement's card ends like an account of the space, when it names nothing but a currency, or when the file's account is found", async () => {
     // The tail of «Monobank Чорна» ••1234: the account exists, the person picks it.
     const first = renderAt(
       `#/import/${BATCH}`,
@@ -917,7 +917,7 @@ describe("IMP-08@PoC FR 2, AC16 — «Створити рахунок» when the
     expect(screen.queryByRole("button", { name: "Створити рахунок" })).toBeNull();
   });
 
-  it("IMP-08@PoC AC 17: a Revolut-like statement (bank not in the directory) prefills the bank as «Інша установа» with its printed name", async () => {
+  it("IMP-08@poc AC 17: a Revolut-like statement (bank not in the directory) prefills the bank as «Інша установа» with its printed name", async () => {
     const { client } = statement({
       bank: "Revolut Bank UAB",
       bankInDirectory: false,
@@ -932,7 +932,7 @@ describe("IMP-08@PoC FR 2, AC16 — «Створити рахунок» when the
     expect(textbox(/^Назва установи/).value).toBe("Revolut Bank UAB");
   });
 
-  it("IMP-08@PoC AC 17: two accounts in one bank, no mask match — no account picked, «Оберіть рахунок» and «Створити рахунок»", async () => {
+  it("IMP-08@poc AC 17: two accounts in one bank, no mask match — no account picked, «Оберіть рахунок» and «Створити рахунок»", async () => {
     const black = { ...MONO, institution: { name: "Універсал Банк (monobank)", country: "UA" } };
     const white = {
       ...account("00000000-0000-4000-8000-000000000010", "current", "Monobank Біла", "4417"),
@@ -951,7 +951,7 @@ describe("IMP-08@PoC FR 2, AC16 — «Створити рахунок» when the
     expect(disabled(nextButton())).toBe(true);
   });
 
-  it("IMP-08@PoC AC 17: two accounts in one bank, the mask matches the second — the second is the file's, «визначено автоматично»", async () => {
+  it("IMP-08@poc AC 17: two accounts in one bank, the mask matches the second — the second is the file's, «визначено автоматично»", async () => {
     const white = account("00000000-0000-4000-8000-000000000010", "current", "Monobank Біла", "4417");
     const found = api({
       "GET /v1/accounts": { status: 200, body: { items: [MONO, white], nextCursor: null } },
@@ -975,14 +975,14 @@ describe("IMP-08@PoC FR 2, AC16 — «Створити рахунок» when the
     expect(screen.queryByRole("button", { name: "Створити рахунок" })).toBeNull();
   });
 
-  it("IMP-08@PoC FR 2: a file that names only a bank with several accounts in the space — the person picks, no offer", async () => {
+  it("IMP-08@poc FR 2: a file that names only a bank with several accounts in the space — the person picks, no offer", async () => {
     const { client } = statement({ bank: "Універсал Банк (monobank)", accountMatch: "several" });
     renderAt(`#/import/${BATCH}`, client);
     expect(await screen.findByRole("combobox", { name: "Рахунок для файлу revolut-eur.csv" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Створити рахунок" })).toBeNull();
   });
 
-  it("IMP-08@PoC FR 2: only the tail of a card or IBAN reaches the form: a longer text in `mask` is not taken", async () => {
+  it("IMP-08@poc FR 2: only the tail of a card or IBAN reaches the form: a longer text in `mask` is not taken", async () => {
     const { client } = statement({
       bank: "Revolut",
       currency: "EUR",
@@ -1002,7 +1002,7 @@ describe("IMP-08@PoC FR 2, AC16 — «Створити рахунок» when the
   });
 });
 
-describe("FLW-17@PoC FR 3 — the wizard opened from an account card", () => {
+describe("FLW-17@poc FR 3 — the wizard opened from an account card", () => {
   const uploaded = {
     "POST /v1/import/batches/{b}/files": {
       status: 201,
@@ -1014,7 +1014,7 @@ describe("FLW-17@PoC FR 3 — the wizard opened from an account card", () => {
     },
   } as const;
 
-  it("FLW-17@main-flows FR 2, FLW-17@PoC FR 3: `/import?account=<id>` parses every file for the card's account, says «підставлено з картки рахунку» and keeps the account in the batch's address", async () => {
+  it("FLW-17@main-flows FR 2, FLW-17@poc FR 3: `/import?account=<id>` parses every file for the card's account, says «підставлено з картки рахунку» and keeps the account in the batch's address", async () => {
     const { client, of } = api({
       ...uploaded,
       "GET /v1/import/batches/{b}/parse": {
@@ -1038,7 +1038,7 @@ describe("FLW-17@PoC FR 3 — the wizard opened from an account card", () => {
     expect(row.queryByText("визначено автоматично")).toBeNull();
   });
 
-  it("FLW-17@PoC FR 3: reloaded at `/import/<batch>?account=<id>` the step comes back with the file and its put-in account", async () => {
+  it("FLW-17@poc FR 3: reloaded at `/import/<batch>?account=<id>` the step comes back with the file and its put-in account", async () => {
     const { client, of } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -1053,7 +1053,7 @@ describe("FLW-17@PoC FR 3 — the wizard opened from an account card", () => {
     expect(of("POST", "/v1/import/batches/{b}/parse")).toHaveLength(0);
   });
 
-  it("FLW-17@PoC FR 3: an account that is not an active one of the space is not put in — the file's account is found as usual", async () => {
+  it("FLW-17@poc FR 3: an account that is not an active one of the space is not put in — the file's account is found as usual", async () => {
     const { client, of } = api({
       ...uploaded,
       "GET /v1/import/batches/{b}/parse": { status: 200, body: view([parsed(F1)]) },
@@ -1067,8 +1067,8 @@ describe("FLW-17@PoC FR 3 — the wizard opened from an account card", () => {
   });
 });
 
-describe("IMP-08@PoC FR 3 — the template of each file", () => {
-  it("IMP-08@PoC FR 3, IMP-08@main-flows EC1: «Застосовано шаблон» for a match; «Формат змінився — перегляньте» with the banner for a changed format (EC1) (FLW-10@PoC FR 2)", async () => {
+describe("IMP-08@poc FR 3 — the template of each file", () => {
+  it("IMP-08@poc FR 3, IMP-08@main-flows EC1: «Застосовано шаблон» for a match; «Формат змінився — перегляньте» with the banner for a changed format (EC1) (FLW-10@poc FR 2)", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -1110,7 +1110,7 @@ describe("IMP-08@PoC FR 3 — the template of each file", () => {
       },
     });
 
-  it("FLW-10@PoC AC6, IMP-08@main-flows EC1: a file whose bank format changed shows the banner «Формат змінився — перегляньте» with «Виправити правила»; the rule editor opens only on that click", async () => {
+  it("FLW-10@poc AC6, IMP-08@main-flows EC1: a file whose bank format changed shows the banner «Формат змінився — перегляньте» with «Виправити правила»; the rule editor opens only on that click", async () => {
     const { client } = changedFormat(["privat-new-format.csv"]);
     renderAt(`#/import/${BATCH}`, client);
     const banner = await screen.findByRole("region", { name: /Формат змінився — перегляньте/ });
@@ -1129,7 +1129,7 @@ describe("IMP-08@PoC FR 3 — the template of each file", () => {
     await waitFor(() => expect(window.location.hash).toBe(`#/import/${BATCH}/rules/${F1}`));
   });
 
-  it("FLW-10@PoC AC6: with two changed files the banner has «Виправити правила» for each, named by its file; a matching format has no banner", async () => {
+  it("FLW-10@poc AC6: with two changed files the banner has «Виправити правила» for each, named by its file; a matching format has no banner", async () => {
     const { client } = changedFormat(["privat-new-format.csv", "mono-new-format.csv"]);
     renderAt(`#/import/${BATCH}`, client);
     const banner = await screen.findByRole("region", { name: /Формат змінився — перегляньте/ });
@@ -1143,7 +1143,7 @@ describe("IMP-08@PoC FR 3 — the template of each file", () => {
     ]);
   });
 
-  it("FLW-10@PoC AC6: the banner reads in English too", async () => {
+  it("FLW-10@poc AC6: the banner reads in English too", async () => {
     const { client } = changedFormat(["privat-new-format.csv"]);
     window.location.hash = `#/import/${BATCH}`;
     render(
@@ -1157,7 +1157,7 @@ describe("IMP-08@PoC FR 3 — the template of each file", () => {
     expect(within(banner).getByRole("link", { name: "Fix the rules" })).toBeTruthy();
   });
 
-  it("FLW-10@PoC AC6: a file whose format matches its template has no banner", async () => {
+  it("FLW-10@poc AC6: a file whose format matches its template has no banner", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -1175,8 +1175,8 @@ describe("IMP-08@PoC FR 3 — the template of each file", () => {
   });
 });
 
-describe("IMP-08@PoC FR 16 — states of the step", () => {
-  it("IMP-08@PoC FR 16: while the accounts load the step shows a skeleton, not an empty dropzone", async () => {
+describe("IMP-08@poc FR 16 — states of the step", () => {
+  it("IMP-08@poc FR 16: while the accounts load the step shows a skeleton, not an empty dropzone", async () => {
     let release: (r: Reply) => void = () => undefined;
     const pending = new Promise<Reply>((r) => (release = r));
     const { client } = api({ "GET /v1/accounts": () => pending });
@@ -1203,7 +1203,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     expect(screen.queryByRole("link", { name: "Додати рахунок" })).toBeNull();
   });
 
-  it("IMP-08@PoC FR 16: a failed accounts request is «✕ Помилка» with «Код: …» and «Спробувати ще раз» that reads again", async () => {
+  it("IMP-08@poc FR 16: a failed accounts request is «✕ Помилка» with «Код: …» and «Спробувати ще раз» that reads again", async () => {
     let calls = 0;
     const { client } = api({
       "GET /v1/accounts": () => {
@@ -1220,7 +1220,7 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
     expect(await screen.findByText("Перетягніть файли виписок сюди або оберіть їх")).toBeTruthy();
   });
 
-  it("IMP-08@PoC FR 16: the empty step names the formats and the ceilings of IMP-01 FR 13", async () => {
+  it("IMP-08@poc FR 16: the empty step names the formats and the ceilings of IMP-01 FR 13", async () => {
     const { client } = api();
     renderAt("#/import", client);
     expect(
@@ -1231,8 +1231,8 @@ describe("IMP-08@PoC FR 16 — states of the step", () => {
   });
 });
 
-describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
-  it("IMP-01@PoC AC12: a book refused for its format is named per file and does not stop the CSV next to it", async () => {
+describe("IMP-08@poc FR 16 — refusals and retry per file", () => {
+  it("IMP-01@poc AC12: a book refused for its format is named per file and does not stop the CSV next to it", async () => {
     const { client } = api({
       "POST /v1/import/batches/{b}/files": {
         status: 201,
@@ -1283,7 +1283,7 @@ describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
     await waitFor(() => expect(window.location.hash).toBe(`#/import/${BATCH}/accounts`));
   });
 
-  it("IMP-01@PoC AC2: a file over the row ceiling is refused with the ceiling and the advice to split it, without a plan hint", async () => {
+  it("IMP-01@poc AC2: a file over the row ceiling is refused with the ceiling and the advice to split it, without a plan hint", async () => {
     const { client } = api({
       "POST /v1/import/batches/{b}/files": {
         status: 422,
@@ -1313,7 +1313,7 @@ describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
     expect(within(row).getByText("Код: TOO_MANY_ROWS")).toBeTruthy();
   });
 
-  it("IMP-08@PoC FR 16: a file over 100 MB is refused before it is sent, with the ceiling and the advice to split it", async () => {
+  it("IMP-08@poc FR 16: a file over 100 MB is refused before it is sent, with the ceiling and the advice to split it", async () => {
     const { client, of } = api();
     renderAt("#/import", client);
     await screen.findByText("Обрати файли");
@@ -1325,7 +1325,7 @@ describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
     expect(of("POST", "/v1/import/batches/{b}/files")).toHaveLength(0);
   });
 
-  it("IMP-08@PoC FR 16: the 100 MiB ceiling is exact: 100 MiB goes up, 100 MiB and one byte is refused before sending", async () => {
+  it("IMP-08@poc FR 16: the 100 MiB ceiling is exact: 100 MiB goes up, 100 MiB and one byte is refused before sending", async () => {
     const { client, of } = api({
       "POST /v1/import/batches/{b}/files": {
         status: 201,
@@ -1347,7 +1347,7 @@ describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
     expect(plain(screen.getByText("exact.csv").closest("li")!.textContent)).not.toContain("Файл більший");
   });
 
-  it("IMP-08@PoC FR 16: a file the server refuses without a row (no place left in the batch) is named with its code", async () => {
+  it("IMP-08@poc FR 16: a file the server refuses without a row (no place left in the batch) is named with its code", async () => {
     const { client } = api({
       "POST /v1/import/batches/{b}/files": {
         status: 201,
@@ -1382,7 +1382,7 @@ describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
     expect(within(row).getByText("Код: BATCH_TOO_MANY_FILES")).toBeTruthy();
   });
 
-  it("IMP-19@PoC FR 2: an upload that took too long (408 REQUEST_TIMEOUT) says so and advises to check the connection or split the file", async () => {
+  it("IMP-19@poc FR 2: an upload that took too long (408 REQUEST_TIMEOUT) says so and advises to check the connection or split the file", async () => {
     const { client } = api({ "POST /v1/import/batches/{b}/files": problem(408, "REQUEST_TIMEOUT") });
     renderAt("#/import", client);
     await screen.findByText("Обрати файли");
@@ -1393,7 +1393,7 @@ describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
     expect(plain(row.textContent)).not.toContain("Файл не прийнято");
   });
 
-  it("IMP-08@PoC FR 16: a parse error shows the API's reason and code per file; «Спробувати ще раз» parses that file again", async () => {
+  it("IMP-08@poc FR 16: a parse error shows the API's reason and code per file; «Спробувати ще раз» parses that file again", async () => {
     let failing = true;
     const { client, of } = api({
       "GET /v1/import/batches/{b}": {
@@ -1436,7 +1436,7 @@ describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
     expect(of("POST", "/v1/import/batches/{b}/parse").at(-1)?.body).toEqual({ files: [{ fileId: F2 }] });
   });
 
-  it("IMP-08@PoC FR 16: a lost connection during the upload keeps the file in the list with «Спробувати ще раз» that sends it again", async () => {
+  it("IMP-08@poc FR 16: a lost connection during the upload keeps the file in the list with «Спробувати ще раз» that sends it again", async () => {
     let attempts = 0;
     const { client, of } = api({
       "POST /v1/import/batches/{b}/files": () => {
@@ -1462,7 +1462,7 @@ describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
     expect(of("POST", "/v1/import/batches")).toHaveLength(1);
   });
 
-  it("IMP-08@PoC FR 16: when the status of the files cannot be read the step says so and «Спробувати ще раз» reads it again", async () => {
+  it("IMP-08@poc FR 16: when the status of the files cannot be read the step says so and «Спробувати ще раз» reads it again", async () => {
     let calls = 0;
     const { client } = api({
       "GET /v1/import/batches/{b}": {
@@ -1481,8 +1481,8 @@ describe("IMP-08@PoC FR 16 — refusals and retry per file", () => {
   });
 });
 
-describe("IMP-08@PoC — the footer: «Скасувати» and «Далі»", () => {
-  it("IMP-08@PoC FR 16: «Далі» is disabled with its reason while no file is there, while files parse, and while an account is missing", async () => {
+describe("IMP-08@poc — the footer: «Скасувати» and «Далі»", () => {
+  it("IMP-08@poc FR 16: «Далі» is disabled with its reason while no file is there, while files parse, and while an account is missing", async () => {
     const { client } = api();
     renderAt("#/import", client);
     await screen.findByText("Обрати файли");
@@ -1537,7 +1537,7 @@ describe("IMP-08@PoC — the footer: «Скасувати» and «Далі»", (
     expect(window.location.hash).toBe(`#/import/${BATCH}`);
   });
 
-  it("IMP-08@PoC FR 16: the footer counts the files by state", async () => {
+  it("IMP-08@poc FR 16: the footer counts the files by state", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -1657,8 +1657,8 @@ describe("IMP-08@main-flows FR 3, FR 6 — a file with one account has no accoun
   });
 });
 
-describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, no sideways scroll", () => {
-  it("IMP-08@PoC FR 14: every control is a native button, link or select with an accessible name, and none takes a positive tabindex", async () => {
+describe("IMP-08@poc FR 14, FR 15 — keyboard, names, no sideways scroll", () => {
+  it("IMP-08@poc FR 14: every control is a native button, link or select with an accessible name, and none takes a positive tabindex", async () => {
     const { client } = api({
       "GET /v1/import/batches/{b}": {
         status: 200,
@@ -1679,7 +1679,7 @@ describe("IMP-08@PoC FR 14, FR 15 — keyboard, names, no sideways scroll", () =
     expect(screen.getByRole("button", { name: "Додати ще файли" }).tagName).toBe("BUTTON");
   });
 
-  it("IMP-08@PoC FR 14: the stylesheet lets long names and one long word wrap and the list never scrolls the page sideways", () => {
+  it("IMP-08@poc FR 14: the stylesheet lets long names and one long word wrap and the list never scrolls the page sideways", () => {
     expect(css).toMatch(/\.imp-name[^{]*\{[^}]*overflow-wrap: anywhere/s);
     expect(css).toMatch(/minmax\(0, 1fr\)/);
     expect(css).not.toMatch(/overflow-x:\s*(scroll|auto)/);

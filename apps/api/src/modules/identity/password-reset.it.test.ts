@@ -12,7 +12,7 @@ import { argon2Hasher, createIdentityServices } from "./index.ts";
 import { leakText } from "../../../test/leak-text.ts";
 
 /**
- * ACC-01@PoC part b on a real PostgreSQL through the real API: password reset (FR 10, AC16, AC17), ending every
+ * ACC-01@poc part b on a real PostgreSQL through the real API: password reset (FR 10, AC16, AC17), ending every
  * session of the account (NFR-15 FR 3), no account enumeration on the request (NFR-15 FR 1), and the owner's
  * decision of 2026-11-12 against pre-account squatting (a new sign-up of an unconfirmed address replaces its
  * password and revokes its earlier links). Work «after the answer» is queued and runs only at `flush()`, so a
@@ -235,7 +235,7 @@ describe("ACC-01 AC16, FR 10: a reset request mails a single-use link valid 60 m
     expect(dump).toContain((await import("node:crypto")).createHash("sha256").update(token).digest("hex"));
   });
 
-  it("a new request makes every earlier link invalid; only the newest changes the password (FLW-02@PoC AC4)", async () => {
+  it("a new request makes every earlier link invalid; only the newest changes the password (FLW-02@poc AC4)", async () => {
     const email = await confirmed("ac16-newer");
     const first = await resetLink(email);
     t += MINUTE;
@@ -250,7 +250,7 @@ describe("ACC-01 AC16, FR 10: a reset request mails a single-use link valid 60 m
     expect((await completeReset(second)).json()).toEqual({ status: "password-changed" });
   });
 
-  it("NFR-12@PoC FR 4 (reset link, 60 min): valid at 59:59.999, refused at exactly 60:00 (check and complete)", async () => {
+  it("NFR-12@poc FR 4 (reset link, 60 min): valid at 59:59.999, refused at exactly 60:00 (check and complete)", async () => {
     const email = await confirmed("ac16-expiry");
     const token = await resetLink(email);
     t += HOUR - 1;
@@ -264,7 +264,7 @@ describe("ACC-01 AC16, FR 10: a reset request mails a single-use link valid 60 m
     expect((await signIn({ email, password: PASSWORD })).statusCode).toBe(200);
   });
 
-  it("NFR-12@PoC FR 4 (reset link, single use): a second use is refused and changes nothing", async () => {
+  it("NFR-12@poc FR 4 (reset link, single use): a second use is refused and changes nothing", async () => {
     const email = await confirmed("ac16-once");
     const token = await resetLink(email);
     expect((await completeReset(token)).statusCode).toBe(200);
@@ -404,7 +404,7 @@ describe("ACC-01 FR 15 limits for reset letters: one per 60 s and at most 5 per 
 });
 
 describe("ACC-01 AC17 / NFR-15 FR 3: a reset changes the password and ends every session of the account", () => {
-  it("sessions on other devices end; the old password stops working, the new one works; a security notice goes (FLW-02@PoC AC4)", async () => {
+  it("sessions on other devices end; the old password stops working, the new one works; a security notice goes (FLW-02@poc AC4)", async () => {
     const email = await confirmed("ac17");
     const phone = sessionOf(await signIn({ email, password: PASSWORD }));
     const laptop = sessionOf(await signIn({ email, password: PASSWORD }));
@@ -417,7 +417,7 @@ describe("ACC-01 AC17 / NFR-15 FR 3: a reset changes the password and ends every
     for (const cookie of [phone, laptop]) {
       const me = await request("GET", "/v1/session", { cookie });
       expect(me.statusCode).toBe(401);
-      // ACC-04@PoC: the browser learns why — «Сесію завершено з іншого пристрою».
+      // ACC-04@poc: the browser learns why — «Сесію завершено з іншого пристрою».
       expect(me.json()).toMatchObject({ code: "SESSION_ENDED", sessionEndReason: "ended-elsewhere" });
     }
     const { rows } = await db.owner.query(

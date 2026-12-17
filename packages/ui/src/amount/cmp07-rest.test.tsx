@@ -10,7 +10,7 @@ import { UsageStatus } from "../status/UsageStatus.tsx";
 import { formatCompactAmount } from "./compact.ts";
 import { FitAmount } from "./FitAmount.tsx";
 
-/** CMP-07@PoC «Сума»: the criteria not covered by the other amount tests. View: docs/requirements/cmp/CMP-07.poc.md. */
+/** CMP-07@poc «Сума»: the criteria not covered by the other amount tests. View: docs/requirements/cmp/CMP-07.poc.md. */
 const here = dirname(fileURLToPath(import.meta.url));
 const css = readFileSync(resolve(here, "../styles/components.css"), "utf8");
 const tokens = readFileSync(resolve(here, "../styles/tokens.css"), "utf8");
@@ -26,8 +26,8 @@ const wrap = (ui: React.ReactNode) => (
 
 afterEach(cleanup);
 
-describe("CMP-07@PoC: colour of an amount", () => {
-  it("CMP-07@PoC AC3: a debt of 1 240,00 EUR is «−1 240,00 €» with a true minus, in ink 1B2230, not red", () => {
+describe("CMP-07@poc: colour of an amount", () => {
+  it("CMP-07@poc AC3: a debt of 1 240,00 EUR is «−1 240,00 €» with a true minus, in ink 1B2230, not red", () => {
     const value = formatMoney("uk", "-1240", "EUR");
     expect(norm(value)).toBe("−1 240,00 €");
     const { container } = render(wrap(<Amount value={value} spoken={speakMoney("uk", "-1240", "EUR")} />));
@@ -40,7 +40,7 @@ describe("CMP-07@PoC: colour of an amount", () => {
     expect(lightToken("ink")).toBe("#1B2230");
   });
 
-  it("CMP-07@PoC AC10: «! Дефіцит −43,00 €» is `loss` B23A3A; «−45,00 €» in the «Залишок» column stays ink, the state line has «✕ перевищено»", () => {
+  it("CMP-07@poc AC10: «! Дефіцит −43,00 €» is `loss` B23A3A; «−45,00 €» in the «Залишок» column stays ink, the state line has «✕ перевищено»", () => {
     const { container } = render(
       wrap(
         <>
@@ -72,8 +72,8 @@ describe("CMP-07@PoC: colour of an amount", () => {
   });
 });
 
-describe("CMP-07@PoC: lists and wrapping", () => {
-  it("CMP-07@PoC AC5: ten amounts of size `m` all have two decimals and tabular figures, so the commas align", () => {
+describe("CMP-07@poc: lists and wrapping", () => {
+  it("CMP-07@poc AC5: ten amounts of size `m` all have two decimals and tabular figures, so the commas align", () => {
     const values = ["0", "7", "12.5", "99.99", "1000", "-48.3", "250.05", "12345.6", "3.14", "-0.5"];
     const { container } = render(
       wrap(
@@ -96,7 +96,7 @@ describe("CMP-07@PoC: lists and wrapping", () => {
     expect(rule(".ws-amount")).toMatch(/font-variant-numeric:\s*tabular-nums/);
   });
 
-  it("CMP-07@PoC AC6: «12 345,67 €» is one unbreakable run: no ordinary space inside, so it moves to a new line as a whole", () => {
+  it("CMP-07@poc AC6: «12 345,67 €» is one unbreakable run: no ordinary space inside, so it moves to a new line as a whole", () => {
     const value = formatMoney("uk", "12345.67", "EUR");
     const { container } = render(
       wrap(
@@ -114,7 +114,7 @@ describe("CMP-07@PoC: lists and wrapping", () => {
   });
 });
 
-describe("CMP-07@PoC AC4: the full value comes back when the container widens", () => {
+describe("CMP-07@poc AC4: the full value comes back when the container widens", () => {
   let boxWidth = 0;
   let observe: (() => void) | undefined;
 
@@ -141,7 +141,7 @@ describe("CMP-07@PoC AC4: the full value comes back when the container widens", 
     vi.unstubAllGlobals();
   });
 
-  it("CMP-07@PoC AC4: narrow → «12,35 трлн €» with the dashed-underline state; wide → the full value, no underline", () => {
+  it("CMP-07@poc AC4: narrow → «12,35 трлн €» with the dashed-underline state; wide → the full value, no underline", () => {
     const value = formatMoney("uk", "12345678901234", "EUR");
     const compact = formatCompactAmount({ value: "12345678901234.00", currency: "€", locale: "uk" })!;
     boxWidth = 120;

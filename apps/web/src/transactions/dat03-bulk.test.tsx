@@ -14,7 +14,7 @@ import { resetNavigationSession } from "../routing/session.ts";
 import { resetTracked } from "./bulk.ts";
 
 /**
- * DAT-03@PoC b) (wave 2, row 118), CMP-73@PoC: the selection panel of «Транзакції» (S-046) and the bulk actions of
+ * DAT-03@poc b) (wave 2, row 118), CMP-73@poc: the selection panel of «Транзакції» (S-046) and the bulk actions of
  * S-036 (canvas PocMoneyTx, PocBulk, PocBulkProgress, PocBulkReport). The server counts, previews and runs the action
  * (row 17); the fake API answers as it does. Synthetic data only.
  */
@@ -227,8 +227,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("DAT-03@PoC b): the selection panel of «Транзакції»", () => {
-  it("DAT-03@PoC AC12: with 3 transactions ticked «Дії з вибраними» has exactly «Змінити категорію», «Додати теги», «Підтвердити категорії», and the panel has no separate action buttons", async () => {
+describe("DAT-03@poc b): the selection panel of «Транзакції»", () => {
+  it("DAT-03@poc AC12: with 3 transactions ticked «Дії з вибраними» has exactly «Змінити категорію», «Додати теги», «Підтвердити категорії», and the panel has no separate action buttons", async () => {
     open(5); // only rows 3–5 are used: fewer rows, cheaper re-render on every tick
     await loaded();
     expect(queryBar()).toBeNull();
@@ -245,7 +245,7 @@ describe("DAT-03@PoC b): the selection panel of «Транзакції»", () =>
     ]);
   });
 
-  it("FIN-03@PoC AC15: with 3 transactions ticked «Дії з вибраними» has the items «Змінити категорію», «Додати теги» and «Підтвердити категорії»", async () => {
+  it("FIN-03@poc AC15: with 3 transactions ticked «Дії з вибраними» has the items «Змінити категорію», «Додати теги» and «Підтвердити категорії»", async () => {
     open(5);
     await loaded();
     tickRows(3, 4, 5);
@@ -257,7 +257,7 @@ describe("DAT-03@PoC b): the selection panel of «Транзакції»", () =>
     ]);
   });
 
-  it("FIN-03@PoC FR 26: the checkboxes are in the first column; the bar «Вибрано N · Сума …» has one «Дії з вибраними» and «×», no button per action; a whole page with more by the filter offers «Вибрати всі M за фільтром»", async () => {
+  it("FIN-03@poc FR 26: the checkboxes are in the first column; the bar «Вибрано N · Сума …» has one «Дії з вибраними» and «×», no button per action; a whole page with more by the filter offers «Вибрати всі M за фільтром»", async () => {
     open();
     await loaded();
     // The rows and the heading row of the CMP-26 table; the box is in the first cell of each.
@@ -276,7 +276,7 @@ describe("DAT-03@PoC b): the selection panel of «Транзакції»", () =>
     expect(within(bar()).getByRole("button", { name: nm("Вибрати всі 42 за фільтром") })).toBeTruthy();
   }, 20_000);
 
-  it("GRID-02@PoC AC4 (canvas PocMoneyTx: the selection is a separate bar, not in the filters row): three transactions ticked — the bar above the table says «Вибрано 3» and the sum of the selected, with the list's filters row above it", async () => {
+  it("GRID-02@poc AC4 (canvas PocMoneyTx: the selection is a separate bar, not in the filters row): three transactions ticked — the bar above the table says «Вибрано 3» and the sum of the selected, with the list's filters row above it", async () => {
     open(5);
     await loaded();
     tickRows(3, 4, 5);
@@ -287,7 +287,7 @@ describe("DAT-03@PoC b): the selection panel of «Транзакції»", () =>
     expect(bar().compareDocumentPosition(headCheck()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("CMP-73@PoC AC1: two ticked transactions show «Вибрано 2 · Сума −8,00 €» from the server's sum of the selection, with «Дії з вибраними» and «×»", async () => {
+  it("CMP-73@poc AC1: two ticked transactions show «Вибрано 2 · Сума −8,00 €» from the server's sum of the selection, with «Дії з вибраними» and «×»", async () => {
     const api = open(4);
     await loaded();
     tickRows(3, 4);
@@ -297,7 +297,7 @@ describe("DAT-03@PoC b): the selection panel of «Транзакції»", () =>
     });
   });
 
-  it("DAT-03@PoC FR 1, CMP-73@PoC AC2, AC9: «Вибрати сторінку» ticks the 25 rows; «Вибрати всі 42 за фільтром» → «Вибрано всі 42 за фільтром»; unticking 2 rows → «Вибрано 40 за фільтром», the sum without them; the action gets the filter and the unticked rows, not ids", async () => {
+  it("DAT-03@poc FR 1, CMP-73@poc AC2, AC9: «Вибрати сторінку» ticks the 25 rows; «Вибрати всі 42 за фільтром» → «Вибрано всі 42 за фільтром»; unticking 2 rows → «Вибрано 40 за фільтром», the sum without them; the action gets the filter and the unticked rows, not ids", async () => {
     const api = open();
     await loaded();
     act(() => headCheck().click());
@@ -323,7 +323,7 @@ describe("DAT-03@PoC b): the selection panel of «Транзакції»", () =>
     });
   });
 
-  it("DAT-03@PoC FR 1, CMP-73@PoC AC4: a change of the list's conditions (the search) clears the selection and the panel goes", async () => {
+  it("DAT-03@poc FR 1, CMP-73@poc AC4: a change of the list's conditions (the search) clears the selection and the panel goes", async () => {
     open();
     await loaded();
     tickRows(3);
@@ -332,7 +332,7 @@ describe("DAT-03@PoC b): the selection panel of «Транзакції»", () =>
     await waitFor(() => expect(queryBar()).toBeNull());
   });
 
-  it("CMP-73@PoC AC5: Enter on «×» clears the selection, the panel goes and focus is on the header checkbox", async () => {
+  it("CMP-73@poc AC5: Enter on «×» clears the selection, the panel goes and focus is on the header checkbox", async () => {
     open();
     await loaded();
     tickRows(3, 4);
@@ -345,7 +345,7 @@ describe("DAT-03@PoC b): the selection panel of «Транзакції»", () =>
     expect((check(3) as HTMLInputElement).checked).toBe(false);
   });
 
-  it("CMP-73@PoC AC6: five ticked with two in złoty — the reader politely hears «Вибрано 5 · Сума …», the hint of the sum says «2 транзакції конвертовано»", async () => {
+  it("CMP-73@poc AC6: five ticked with two in złoty — the reader politely hears «Вибрано 5 · Сума …», the hint of the sum says «2 транзакції конвертовано»", async () => {
     open(42, {
       "POST /v1/transactions/selection-summary": {
         status: 200,
@@ -369,7 +369,7 @@ describe("DAT-03@PoC b): the selection panel of «Транзакції»", () =>
     expect(plain(screen.getByRole("tooltip").textContent)).toBe("2 транзакції конвертовано");
   });
 
-  it("CMP-73@PoC AC8: one of four without a rate of its date — the sum is «приблизно» and its hint says «1 транзакція за найближчим курсом»", async () => {
+  it("CMP-73@poc AC8: one of four without a rate of its date — the sum is «приблизно» and its hint says «1 транзакція за найближчим курсом»", async () => {
     open(42, {
       "POST /v1/transactions/selection-summary": {
         status: 200,
@@ -394,8 +394,8 @@ describe("DAT-03@PoC b): the selection panel of «Транзакції»", () =>
   });
 });
 
-describe("DAT-03@PoC b): S-036 «Дії з вибраними»", () => {
-  it("DAT-03@PoC AC1, FR 3: 12 ticked, 2 already «Продукти» — before anything runs the summary says «Зміниться 10, пропущено 2: без змін» with the examples, that the action runs at once and can be undone", async () => {
+describe("DAT-03@poc b): S-036 «Дії з вибраними»", () => {
+  it("DAT-03@poc AC1, FR 3: 12 ticked, 2 already «Продукти» — before anything runs the summary says «Зміниться 10, пропущено 2: без змін» with the examples, that the action runs at once and can be undone", async () => {
     const api = open(12); // the 12 ticked rows are the whole page: each tick re-renders every row of the table
     await loaded();
     tickRows(...Array.from({ length: 12 }, (_, i) => i + 1));
@@ -425,7 +425,7 @@ describe("DAT-03@PoC b): S-036 «Дії з вибраними»", () => {
   });
 
   it(
-    "DAT-03@PoC AC2, FR 6: «Додати теги» on all 300 by the filter runs in the background — «Оброблено X з 300» refreshes, and the strip is there after the user went to another screen and came back",
+    "DAT-03@poc AC2, FR 6: «Додати теги» on all 300 by the filter runs in the background — «Оброблено X з 300» refreshes, and the strip is there after the user went to another screen and came back",
     { timeout: 20000 },
     async () => {
       let processed = 0;
@@ -505,7 +505,7 @@ describe("DAT-03@PoC b): S-036 «Дії з вибраними»", () => {
     },
   );
 
-  it("DAT-03@PoC AC3, FR 9: «Відмінити» within 24 h — the report says 9 restored and 1 «не відновлено»", async () => {
+  it("DAT-03@poc AC3, FR 9: «Відмінити» within 24 h — the report says 9 restored and 1 «не відновлено»", async () => {
     vi.useFakeTimers({ now: Date.parse("2026-11-17T15:00:00Z"), shouldAdvanceTime: true });
     const api = open(42, {
       // 21 h and a few seconds are left of the window: the time shown is whole minutes, rounded down.
@@ -540,7 +540,7 @@ describe("DAT-03@PoC b): S-036 «Дії з вибраними»", () => {
     vi.useRealTimers();
   });
 
-  it("DAT-03@PoC AC4: the report of an action finished 25 h ago — «Відмінити» is inactive", async () => {
+  it("DAT-03@poc AC4: the report of an action finished 25 h ago — «Відмінити» is inactive", async () => {
     vi.useFakeTimers({ now: Date.parse("2026-11-18T13:00:00Z"), shouldAdvanceTime: true });
     open(42, {
       [`GET /v1/bulk-actions/${ACTION}`]: {
@@ -559,7 +559,7 @@ describe("DAT-03@PoC b): S-036 «Дії з вибраними»", () => {
     vi.useRealTimers();
   });
 
-  it("DAT-03@PoC AC5: «Деталі» lists a record of another space as «Недоступний запис» — no name, no link", async () => {
+  it("DAT-03@poc AC5: «Деталі» lists a record of another space as «Недоступний запис» — no name, no link", async () => {
     open(42, {
       [`GET /v1/bulk-actions/${ACTION}`]: {
         status: 200,
@@ -584,7 +584,7 @@ describe("DAT-03@PoC b): S-036 «Дії з вибраними»", () => {
     );
   });
 
-  it("DAT-03@PoC AC7: a second action while one runs is refused with «Інша масова дія ще виконується»", async () => {
+  it("DAT-03@poc AC7: a second action while one runs is refused with «Інша масова дія ще виконується»", async () => {
     open(42, { "POST /v1/bulk-actions": problem(409, "BULK_ACTION_RUNNING") });
     await loaded();
     tickRows(3);
@@ -595,7 +595,7 @@ describe("DAT-03@PoC b): S-036 «Дії з вибраними»", () => {
   });
 
   it(
-    "DAT-03@PoC AC10: 600 by the filter — the action is refused with the maximum of 500 records",
+    "DAT-03@poc AC10: 600 by the filter — the action is refused with the maximum of 500 records",
     { timeout: 20000 },
     async () => {
       const limit: Reply = {
@@ -629,7 +629,7 @@ describe("DAT-03@PoC b): S-036 «Дії з вибраними»", () => {
     },
   );
 
-  it("DAT-03@PoC FR 10: an interrupted action shows «Перервано» with «Продовжити», which runs the rest", async () => {
+  it("DAT-03@poc FR 10: an interrupted action shows «Перервано» with «Продовжити», which runs the rest", async () => {
     const api = open(42, {
       [`GET /v1/bulk-actions/${ACTION}`]: {
         status: 200,
@@ -653,7 +653,7 @@ describe("DAT-03@PoC b): S-036 «Дії з вибраними»", () => {
   // CMP-19 on the screen (wave 3, row 15): the strip above the list is the design-system banner.
   const bannerOf = (text: string | RegExp) => screen.getByText(text).closest<HTMLElement>("[role]")!;
 
-  it("DS-07@PoC FR 3, DS-03@PoC FR 10: the report is a polite banner with the «✓» marker, the heading, the wrapped text, one action «Відмінити», «Деталі» under the text and «Закрити банер»", async () => {
+  it("DS-07@poc FR 3, DS-03@poc FR 10: the report is a polite banner with the «✓» marker, the heading, the wrapped text, one action «Відмінити», «Деталі» under the text and «Закрити банер»", async () => {
     vi.useFakeTimers({ now: Date.parse("2026-11-17T15:00:00Z"), shouldAdvanceTime: true });
     open(42, { [`GET /v1/bulk-actions/${ACTION}`]: { status: 200, body: report() } });
     sessionStorage.setItem("ws.bulkAction", JSON.stringify({ id: ACTION }));
@@ -679,7 +679,7 @@ describe("DAT-03@PoC b): S-036 «Дії з вибраними»", () => {
     vi.useRealTimers();
   });
 
-  it("DS-07@PoC FR 3, DS-03@PoC FR 10: an interrupted action is a polite «!» banner whose one action is «Продовжити»; «Відмінити» stays under the text", async () => {
+  it("DS-07@poc FR 3, DS-03@poc FR 10: an interrupted action is a polite «!» banner whose one action is «Продовжити»; «Відмінити» stays under the text", async () => {
     open(42, {
       [`GET /v1/bulk-actions/${ACTION}`]: {
         status: 200,
@@ -697,7 +697,7 @@ describe("DAT-03@PoC b): S-036 «Дії з вибраними»", () => {
     expect(within(banner).getByRole("button", { name: "Відмінити" }).className).toContain("ws-button-quiet");
   });
 
-  it("DS-07@PoC FR 3, DS-03@PoC FR 10: a running action is the polite banner «Масова дія» with «Оброблено X з N», «Можна продовжувати роботу» and the bar, no action", async () => {
+  it("DS-07@poc FR 3, DS-03@poc FR 10: a running action is the polite banner «Масова дія» with «Оброблено X з N», «Можна продовжувати роботу» and the bar, no action", async () => {
     open(42, {
       [`GET /v1/bulk-actions/${ACTION}`]: {
         status: 200,
@@ -715,7 +715,7 @@ describe("DAT-03@PoC b): S-036 «Дії з вибраними»", () => {
     expect(within(banner).queryAllByRole("button")).toHaveLength(0);
   });
 
-  it("DS-07@PoC FR 3, DS-03@PoC FR 10: a failed read of the report is an alert banner with the «✕» marker, «Дію не виконано», the code and one action «Спробувати ще раз»", async () => {
+  it("DS-07@poc FR 3, DS-03@poc FR 10: a failed read of the report is an alert banner with the «✕» marker, «Дію не виконано», the code and one action «Спробувати ще раз»", async () => {
     let fail = true;
     open(42, {
       [`GET /v1/bulk-actions/${ACTION}`]: () =>
@@ -739,7 +739,7 @@ describe("DAT-03@PoC b): S-036 «Дії з вибраними»", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("DAT-03@PoC «Стани інтерфейсу» «Помилка»: a failed start shows «Дію не виконано», «Спробувати ще раз» and the code; the retry sends the action again", async () => {
+  it("DAT-03@poc «Стани інтерфейсу» «Помилка»: a failed start shows «Дію не виконано», «Спробувати ще раз» and the code; the retry sends the action again", async () => {
     let fail = true;
     const api = open(42, {
       "POST /v1/bulk-actions": () => (fail ? problem(500, "INTERNAL") : { status: 201, body: report() }),

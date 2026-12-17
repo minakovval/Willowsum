@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
 /**
- * BUD-21@PoC FR 27, FR 28, FR 31 (AC32–AC35, AC40, AC42; board «S-299 Файл історії · Питання про джерела») in a real
+ * BUD-21@poc FR 27, FR 28, FR 31 (AC32–AC35, AC40, AC42; board «S-299 Файл історії · Питання про джерела») in a real
  * browser at 1280 px: the step «Перевірка розпізнавання» asks where the date and the amount come from and what the values
  * of the operation-type column mean; the system's choice is selected, one click on another source reads the file again
  * and the result is shown, «Підтвердити» is enabled without any answer. Long column names (60+ characters and one word
@@ -129,7 +129,7 @@ async function answer(page: Page) {
   });
 }
 
-test("BUD-21@PoC AC32, AC33, AC40: the questions fit at 1280 px with long column names; another date source reads the file again, the focus stays, «Підтвердити» needs no answer", async ({
+test("BUD-21@poc AC32, AC33, AC40: the questions fit at 1280 px with long column names; another date source reads the file again, the focus stays, «Підтвердити» needs no answer", async ({
   page,
 }) => {
   await answer(page);

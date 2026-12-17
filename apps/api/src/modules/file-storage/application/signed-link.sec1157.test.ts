@@ -23,7 +23,7 @@ const spellings = (exp: string): string[] => [
   "9".repeat(16),
 ];
 
-describe("sec #1157: one spelling of the expiry per link (NFR-12@PoC FR 4)", () => {
+describe("sec #1157: one spelling of the expiry per link (NFR-12@poc FR 4)", () => {
   it("file link: every other spelling of the expiry is refused; the original opens", () => {
     const { token } = signLink(key, { householdId: h, fileId: f }, now);
     const [v, id, exp, sig] = token.split(".") as [string, string, string, string];

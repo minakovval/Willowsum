@@ -7,7 +7,7 @@ import { fileRows } from "./apply.ts";
 import type { FilePlan } from "./review.ts";
 
 /**
- * IMP-01@PoC AC14, FR 16 (owner decision 2026-12-04, answer 7б): a Revolut statement read by the library template keeps
+ * IMP-01@poc AC14, FR 16 (owner decision 2026-12-04, answer 7б): a Revolut statement read by the library template keeps
  * its PENDING, REVERTED, DECLINED and FAILED rows, each with its mark. PENDING («В обробці») is applied as a transaction;
  * REVERTED, DECLINED and FAILED («Невдала») create none and change neither the account's balance, the income and
  * expense totals nor the statement's check. Every row and number below is synthetic.
@@ -45,8 +45,8 @@ const parse = () =>
     account: { currencies: ["EUR"], multiCurrency: false },
   });
 
-describe("IMP-01@PoC AC14: a Revolut statement with every state, read by the library template", () => {
-  it("IMP-01@PoC AC14: all six rows are shown — PENDING with «В обробці», REVERTED, DECLINED and FAILED with «Невдала»", async () => {
+describe("IMP-01@poc AC14: a Revolut statement with every state, read by the library template", () => {
+  it("IMP-01@poc AC14: all six rows are shown — PENDING with «В обробці», REVERTED, DECLINED and FAILED with «Невдала»", async () => {
     const parsed = await parse();
     expect(parsed.recipe?.notes ?? []).toEqual([]);
     expect(parsed.events.events.map((e) => [e.row, e.bankStatus ?? null])).toEqual([
@@ -59,7 +59,7 @@ describe("IMP-01@PoC AC14: a Revolut statement with every state, read by the lib
     ]);
   });
 
-  it("IMP-01@PoC AC14: transactions are created for COMPLETED and PENDING only; the three «Невдала» rows are counted apart", async () => {
+  it("IMP-01@poc AC14: transactions are created for COMPLETED and PENDING only; the three «Невдала» rows are counted apart", async () => {
     const parsed = await parse();
     const out = fileRows(parsed.events.events, PLAN, { accountCurrency: "EUR", checks: parsed.checks });
     expect(out.issues).toEqual([]);
@@ -73,7 +73,7 @@ describe("IMP-01@PoC AC14: a Revolut statement with every state, read by the lib
     ]);
   });
 
-  it("IMP-01@PoC AC14: the balance change, income and expense totals hold no amount of a REVERTED, DECLINED or FAILED row", async () => {
+  it("IMP-01@poc AC14: the balance change, income and expense totals hold no amount of a REVERTED, DECLINED or FAILED row", async () => {
     const parsed = await parse();
     const out = fileRows(parsed.events.events, PLAN, { accountCurrency: "EUR", checks: parsed.checks });
     const sum = (pick: (m: Money) => boolean) =>
@@ -87,7 +87,7 @@ describe("IMP-01@PoC AC14: a Revolut statement with every state, read by the lib
     expect(sum((m) => m.isNegative())).toBe(Money.of("-16.50", "EUR").toDecimalString());
   });
 
-  it("IMP-01@PoC AC14: the statement's own check verifies without the «Невдала» rows (balance chain from 245,50 to 283,50 €)", async () => {
+  it("IMP-01@poc AC14: the statement's own check verifies without the «Невдала» rows (balance chain from 245,50 to 283,50 €)", async () => {
     const parsed = await parse();
     const control = (kind: string) => parsed.checks.controls.find((c) => c.kind === kind);
     expect(control("balance-chain")?.status).toBe("verified");

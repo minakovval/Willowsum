@@ -4,7 +4,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, plain, renderAt, resetAuthState } from "../auth/testing.tsx";
 
 /**
- * DS-01@PoC FR 25 (the AC17 example): on «Бюджет» the bar of an exceeded category has the tooltip and the accessible
+ * DS-01@poc FR 25 (the AC17 example): on «Бюджет» the bar of an exceeded category has the tooltip and the accessible
  * name «✕ перевищено · −90,00 € (+900 %)» — the row's own overspend and its share of the limit. The second line under
  * the amount of «Залишок» (the rest of AC17) is not in this PR: see its body. Board PocPlanBudgetOverspent. Synthetic
  * categories and amounts; today is 2026-11-18 in Kyiv.
@@ -134,8 +134,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("DS-01@PoC FR 25: the tooltip of an exceeded bar on «Бюджет»", () => {
-  it("DS-01@PoC FR 25: «Транспорт», «Кафе і ресторани», «Подорожі» — «✕ перевищено · −90,00 € (+900 %)», «−500,00 € (+100 %)», «−2 400,00 € (+1 200 %)» with levels 1, 4, 6", async () => {
+describe("DS-01@poc FR 25: the tooltip of an exceeded bar on «Бюджет»", () => {
+  it("DS-01@poc FR 25: «Транспорт», «Кафе і ресторани», «Подорожі» — «✕ перевищено · −90,00 € (+900 %)», «−500,00 € (+100 %)», «−2 400,00 € (+1 200 %)» with levels 1, 4, 6", async () => {
     await open();
     const tip = (name: string) => plain(usage(name).getAttribute("title"));
     expect(tip("Транспорт")).toBe("✕ перевищено · −90 € (+900 %)");
@@ -146,14 +146,14 @@ describe("DS-01@PoC FR 25: the tooltip of an exceeded bar on «Бюджет»", 
     expect(usage("Подорожі").dataset["level"]).toBe("6");
   });
 
-  it("DS-01@PoC FR 25: the exceeded bar is spoken with the same text — an image named «✕ перевищено · −90,00 € (+900 %)»", async () => {
+  it("DS-01@poc FR 25: the exceeded bar is spoken with the same text — an image named «✕ перевищено · −90,00 € (+900 %)»", async () => {
     await open();
     const bar = screen.getByRole("img", { name: /^✕ перевищено · −90\s€ \(\+900\s%\)$/ });
     expect(rowOf("Транспорт").contains(bar)).toBe(true);
     expect(bar.classList.contains("ws-usage-track")).toBe(true);
   });
 
-  it("DS-01@PoC FR 25: a row that is not exceeded has no overspend tooltip and its bar stays hidden from screen readers", async () => {
+  it("DS-01@poc FR 25: a row that is not exceeded has no overspend tooltip and its bar stays hidden from screen readers", async () => {
     await open();
     for (const name of ["Оренда", "Одяг"]) {
       expect(usage(name).hasAttribute("title")).toBe(false);
@@ -161,7 +161,7 @@ describe("DS-01@PoC FR 25: the tooltip of an exceeded bar on «Бюджет»", 
     }
   });
 
-  it("DS-01@PoC FR 25: the overspend amount is not repeated in the row's visible text — only in «Залишок»", async () => {
+  it("DS-01@poc FR 25: the overspend amount is not repeated in the row's visible text — only in «Залишок»", async () => {
     await open();
     expect(plain(rowOf("Транспорт").textContent).match(/−90\s€/g)).toHaveLength(1);
   });

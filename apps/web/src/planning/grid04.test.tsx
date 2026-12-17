@@ -12,7 +12,7 @@ const noBudget = () => fakeApi({ "GET /v1/budget": { status: 200, body: { budget
 const noGoals = () => fakeApi({ "GET /v1/goals": { status: 200, body: { goals: [] } } }).client;
 
 /**
- * GRID-04@PoC: the page grids of «Планування». The measured layout at 1280 px (AC1) is in e2e/layout.spec.ts; here
+ * GRID-04@poc: the page grids of «Планування». The measured layout at 1280 px (AC1) is in e2e/layout.spec.ts; here
  * the regions, the empty slots and the CSS rules that make the columns. S-141 is in recurring/bud07c-recurring.test.tsx.
  */
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "planning.css"), "utf8").replace(
@@ -26,7 +26,7 @@ const regions = (page: string) =>
     e.className.match(/plan-span-(\d+)/)?.[1],
   ]);
 
-/** A region of the page, once it shows (the page waits for the space's «сьогодні», ARC-03@PoC FR 7). */
+/** A region of the page, once it shows (the page waits for the space's «сьогодні», ARC-03@poc FR 7). */
 const region$ = (name: string) =>
   waitFor(() => {
     const found = document.querySelector<HTMLElement>(`[data-plan-region='${name}']`);
@@ -40,11 +40,11 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("GRID-04@PoC page grids of «Планування»", () => {
-  it("GRID-04@PoC FR 1, AC1: «Бюджет» — the header, three blocks of 4 columns, the categories on 12", async () => {
+describe("GRID-04@poc page grids of «Планування»", () => {
+  it("GRID-04@poc FR 1, AC1: «Бюджет» — the header, three blocks of 4 columns, the categories on 12", async () => {
     renderAt("#/planning/budget", fakeApi({}).client);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Бюджет");
-    // The grid comes once the space's «сьогодні» is known (ARC-03@PoC FR 7).
+    // The grid comes once the space's «сьогодні» is known (ARC-03@poc FR 7).
     await waitFor(() => expect(regions("budget")).not.toEqual([]));
     expect(regions("budget")).toEqual([
       ["spendable", "4"],
@@ -54,7 +54,7 @@ describe("GRID-04@PoC page grids of «Планування»", () => {
     ]);
   });
 
-  it("GRID-04@PoC FR 1: the three blocks are empty slots of one height — they stretch in one row", async () => {
+  it("GRID-04@poc FR 1: the three blocks are empty slots of one height — they stretch in one row", async () => {
     renderAt("#/planning/budget", noBudget());
     await waitFor(() => expect(regions("budget")).not.toEqual([]));
     const slots = document.querySelectorAll("[data-plan-page='budget'] > [data-empty='true']");
@@ -70,8 +70,8 @@ describe("GRID-04@PoC page grids of «Планування»", () => {
     expect(css).toContain("gap: var(--ws-gutter);");
   });
 
-  it("GRID-04@PoC FR 3, AC1: «Цілі» — the list on 4 columns, the detail with the projection and the links on 8", async () => {
-    // The page loads: the grid of the loaded page stands already (BUD-05@PoC FR 1, rule 5: the skeleton repeats it).
+  it("GRID-04@poc FR 3, AC1: «Цілі» — the list on 4 columns, the detail with the projection and the links on 8", async () => {
+    // The page loads: the grid of the loaded page stands already (BUD-05@poc FR 1, rule 5: the skeleton repeats it).
     let release: () => void = () => undefined;
     const gate = new Promise<void>((r) => {
       release = r;
@@ -97,27 +97,27 @@ describe("GRID-04@PoC page grids of «Планування»", () => {
     await screen.findByRole("heading", { level: 2, name: "Додайте першу ціль" });
   });
 
-  it("GRID-04@PoC FR 1, FR 3, FR 5: spans of 4, 8 and 12 columns apply from Expanded (1024 px); below it a region takes the whole width", () => {
+  it("GRID-04@poc FR 1, FR 3, FR 5: spans of 4, 8 and 12 columns apply from Expanded (1024 px); below it a region takes the whole width", () => {
     expect(css).toContain(
       "@media (min-width: 1024px) { .plan-grid > .plan-span-4 { grid-column: span 4; } .plan-grid > .plan-span-8 { grid-column: span 8; }",
     );
     expect(css).toContain(".plan-grid > .plan-region { grid-column: 1 / -1;");
   });
 
-  it("GRID-04@PoC FR 1: the grid has one h1 and no page of its own values — only tokens", () => {
+  it("GRID-04@poc FR 1: the grid has one h1 and no page of its own values — only tokens", () => {
     renderAt("#/planning/budget", fakeApi({}).client);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\d+px(?!\))/);
   });
 
-  it("GRID-04@PoC EC1: without a budget the page shows the empty state with an explanation, in the categories region", async () => {
+  it("GRID-04@poc EC1: without a budget the page shows the empty state with an explanation, in the categories region", async () => {
     renderAt("#/planning/budget", noBudget());
     const region = await region$("categories");
     expect(await within(region).findByRole("heading", { level: 2, name: "Бюджету ще немає" })).toBeTruthy();
     expect(region.textContent).toContain("Бюджет показує, скільки можна витратити до кінця місяця");
   });
 
-  it("GRID-04@PoC EC2: without goals the page shows one empty state «Додайте першу ціль» on the whole width, with no grid of regions and no empty cards", async () => {
+  it("GRID-04@poc EC2: without goals the page shows one empty state «Додайте першу ціль» on the whole width, with no grid of regions and no empty cards", async () => {
     renderAt("#/planning/goals", noGoals());
     const title = await screen.findByRole("heading", { level: 2, name: "Додайте першу ціль" });
     const empty = title.closest("section")!;
@@ -127,7 +127,7 @@ describe("GRID-04@PoC page grids of «Планування»", () => {
     expect(document.querySelectorAll(".plan-slot")).toHaveLength(0);
   });
 
-  it("GRID-04@PoC FR 4: there is no page «Чи можу я дозволити» in this release", () => {
+  it("GRID-04@poc FR 4: there is no page «Чи можу я дозволити» in this release", () => {
     renderAt("#/planning/afford", fakeApi({}).client);
     expect(document.querySelector("[data-plan-page]")).toBeNull();
     expect(screen.queryByRole("link", { name: "Чи можу я дозволити" })).toBeNull();
@@ -136,7 +136,7 @@ describe("GRID-04@PoC page grids of «Планування»", () => {
   const navLabels = () =>
     [...document.querySelectorAll(".ws-nav-page .ws-nav-label")].map((e) => e.firstChild?.textContent);
 
-  it("GRID-04@PoC FR 6, AC2, AC5: «Бюджет» is the root of «Планування»; «Борги» is in the menu, «Звіти» is not", () => {
+  it("GRID-04@poc FR 6, AC2, AC5: «Бюджет» is the root of «Планування»; «Борги» is in the menu, «Звіти» is not", () => {
     renderAt("#/planning", fakeApi({}).client);
     expect(window.location.hash).toBe("#/planning/budget");
     const sections = [...document.querySelectorAll(".ws-nav-section > .ws-nav-group")].map(
@@ -147,13 +147,13 @@ describe("GRID-04@PoC page grids of «Планування»", () => {
     expect(navLabels()).not.toContain("Звіти");
   });
 
-  it("GRID-04@PoC AC5, EC3: without any debt «Борги» opens and shows its empty state", async () => {
+  it("GRID-04@poc AC5, EC3: without any debt «Борги» opens and shows its empty state", async () => {
     renderAt("#/planning/debts", fakeApi({ "GET /v1/debts": { status: 200, body: { debts: [] } } }).client);
     expect(await screen.findByRole("heading", { name: "Боргів не додано" })).toBeTruthy();
     expect(navLabels()).toContain("Борги");
   });
 
-  it("GRID-04@PoC AC5: every page of «Планування» opens and «Борги» is in the menu", () => {
+  it("GRID-04@poc AC5: every page of «Планування» opens and «Борги» is in the menu", () => {
     for (const hash of [
       "#/planning/budget",
       "#/planning/goals",

@@ -42,7 +42,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-08@PoC a) (wave 2 row 37), the server part of the module `cashflow`, through the real API on a real PostgreSQL with
+ * BUD-08@poc a) (wave 2 row 37), the server part of the module `cashflow`, through the real API on a real PostgreSQL with
  * the real categories, accounts, transactions, categorization, transfer-matching and fx-rates modules: income, spending,
  * net flow and the savings rate of a month and of the months of a period; transfers, pending pairs and «Переказ» left
  * out; uncategorized inflows; split transactions; rates of the date; the space's boundary. Every name and amount is
@@ -262,8 +262,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("BUD-08@PoC: a month", () => {
-  it("BUD-08@PoC FR 3, FR 12: income 6 000 €, spending 4 500 € — net flow 1 500 €, savings rate 25,0 %, in the space's currency", async () => {
+describe("BUD-08@poc: a month", () => {
+  it("BUD-08@poc FR 3, FR 12: income 6 000 €, spending 4 500 € — net flow 1 500 €, savings rate 25,0 %, in the space's currency", async () => {
     const space = await newSpace();
     const acc = await account(space);
     await tx(space, acc, "6000.00", "2026-09-05", "Зарплата");
@@ -286,7 +286,7 @@ describe("BUD-08@PoC: a month", () => {
     expect(view.totals).toMatchObject({ netFlow: eur("1500"), savingsRate: "25.0" });
   });
 
-  it("BUD-08@PoC AC3, EC1: no income, spending 800 € — the rate «–» (null), net flow −800 €", async () => {
+  it("BUD-08@poc AC3, EC1: no income, spending 800 € — the rate «–» (null), net flow −800 €", async () => {
     const space = await newSpace();
     const acc = await account(space);
     await tx(space, acc, "-800.00", "2026-10-12", "Продукти");
@@ -296,7 +296,7 @@ describe("BUD-08@PoC: a month", () => {
     expect(view.totals.averageMonthlyRate).toBeNull();
   });
 
-  it("BUD-08@PoC AC4: a 1 000 € transfer from the current account to a savings account of the space is neither income nor spending", async () => {
+  it("BUD-08@poc AC4: a 1 000 € transfer from the current account to a savings account of the space is neither income nor spending", async () => {
     const space = await newSpace();
     const current = await account(space);
     const savings = await account(space, "savings");
@@ -321,7 +321,7 @@ describe("BUD-08@PoC: a month", () => {
     expect(view.unpairedTransfers).toBe(0);
   });
 
-  it("BUD-08@PoC FR 8: a proposed pair awaiting confirmation is left out and counted in «Перекази без пари»; «Переказ» one-sided is neither", async () => {
+  it("BUD-08@poc FR 8: a proposed pair awaiting confirmation is left out and counted in «Перекази без пари»; «Переказ» one-sided is neither", async () => {
     const space = await newSpace();
     const current = await account(space);
     const savings = await account(space, "savings");
@@ -364,7 +364,7 @@ describe("BUD-08@PoC: a month", () => {
     expect(august.unpairedTransfers).toBe(2);
   });
 
-  it("BUD-08@PoC FR 9: an uncategorized inflow lowers spending, is not income, and the hint counts it", async () => {
+  it("BUD-08@poc FR 9: an uncategorized inflow lowers spending, is not income, and the hint counts it", async () => {
     const space = await newSpace();
     const acc = await account(space);
     await tx(space, acc, "-300.00", "2026-09-03", "Продукти");
@@ -378,7 +378,7 @@ describe("BUD-08@PoC: a month", () => {
     });
   });
 
-  it("BUD-08@PoC FR 13: a split by categories counts by its parts; a split over months counts whole in the month of payment", async () => {
+  it("BUD-08@poc FR 13: a split by categories counts by its parts; a split over months counts whole in the month of payment", async () => {
     const space = await newSpace();
     const acc = await account(space);
     const groceries = await category(space, "Продукти");
@@ -413,7 +413,7 @@ describe("BUD-08@PoC: a month", () => {
     expect(salary).toBeTruthy();
   });
 
-  it("BUD-08@PoC EC4: an amount without its date's rate counts at the nearest one «приблизно»; a currency without any rate is left out", async () => {
+  it("BUD-08@poc EC4: an amount without its date's rate counts at the nearest one «приблизно»; a currency without any rate is left out", async () => {
     const space = await newSpace();
     const eurAcc = await account(space);
     const uah = await account(space, "current", "UAH");
@@ -434,7 +434,7 @@ describe("BUD-08@PoC: a month", () => {
     expect(exact.approximate).toEqual({ nearestRateCount: 0, unavailableCount: 0 });
   });
 
-  it("BUD-08@PoC FR 12: only the budget's accounts count; empty — «Немає транзакцій рахунків бюджету»", async () => {
+  it("BUD-08@poc FR 12: only the budget's accounts count; empty — «Немає транзакцій рахунків бюджету»", async () => {
     const space = await newSpace();
     const savings = await account(space, "savings");
     await tx(space, savings, "25.00", "2026-09-30", "Зарплата");
@@ -444,8 +444,8 @@ describe("BUD-08@PoC: a month", () => {
   });
 });
 
-describe("BUD-08@PoC: amounts outside the money range", () => {
-  it("BUD-08@PoC FR 12: an amount over 15 integer digits is left out and counted with «Курс недоступний», never a 500 (lead decision, #580)", async () => {
+describe("BUD-08@poc: amounts outside the money range", () => {
+  it("BUD-08@poc FR 12: an amount over 15 integer digits is left out and counted with «Курс недоступний», never a 500 (lead decision, #580)", async () => {
     const BIG = "9".repeat(20);
     const s = await newSpace();
     const acc = await account(s);
@@ -471,8 +471,8 @@ describe("BUD-08@PoC: amounts outside the money range", () => {
   });
 });
 
-describe("BUD-08@PoC: amounts outside the money range after conversion", () => {
-  it("BUD-08@PoC FR 12: an amount that leaves the range only after conversion is left out and counted, the rest of the month stays (#580)", async () => {
+describe("BUD-08@poc: amounts outside the money range after conversion", () => {
+  it("BUD-08@poc FR 12: an amount that leaves the range only after conversion is left out and counted, the rest of the month stays (#580)", async () => {
     const s = await newSpace();
     const acc = await account(s);
     const gbp = await account(s, "current", "GBP");
@@ -494,8 +494,8 @@ describe("BUD-08@PoC: amounts outside the money range after conversion", () => {
   });
 });
 
-describe("BUD-08@PoC: the months of a period", () => {
-  it("BUD-08@PoC AC5 (server part): the types month, quarter, ytd and year; «Власний» is refused; a year shows 12 months «Помісячно»", async () => {
+describe("BUD-08@poc: the months of a period", () => {
+  it("BUD-08@poc AC5 (server part): the types month, quarter, ytd and year; «Власний» is refused; a year shows 12 months «Помісячно»", async () => {
     const space = await newSpace();
     const custom = await call(space, "GET", "/v1/cashflow?type=custom&period=2026");
     expect(custom.statusCode).toBe(400);
@@ -512,7 +512,7 @@ describe("BUD-08@PoC: the months of a period", () => {
     expect(ytd.empty).toBe(true);
   });
 
-  it("BUD-08@PoC AC6: III quarter 2026 with income 18 000 € and spending 13 500 € — 3 months, the quarter's rate 25,0 %", async () => {
+  it("BUD-08@poc AC6: III quarter 2026 with income 18 000 € and spending 13 500 € — 3 months, the quarter's rate 25,0 %", async () => {
     const space = await newSpace();
     const acc = await account(space);
     for (const [m, spent] of [
@@ -543,8 +543,8 @@ describe("BUD-08@PoC: the months of a period", () => {
   });
 });
 
-describe("BUD-08@PoC: access", () => {
-  it("BUD-08@PoC «Права доступу»: another space sees none of this space's sums; a scoped member — not found, as the budget", async () => {
+describe("BUD-08@poc: access", () => {
+  it("BUD-08@poc «Права доступу»: another space sees none of this space's sums; a scoped member — not found, as the budget", async () => {
     const owner = await newSpace();
     const other = await newSpace();
     const acc = await account(owner);

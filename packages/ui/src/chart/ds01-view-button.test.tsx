@@ -23,8 +23,8 @@ const NAMES: Record<ChartView, { uk: string; en: string; icon: "bars" | "trend" 
   chart: { uk: "Вигляд: Графік", en: "View: Chart", icon: "trend" },
 };
 
-describe("DS-01@PoC FR27: the chart view button", () => {
-  it("DS-01@PoC FR27: a compact 28 × 28 icon button with a 44 × 44 hit area, the view's icon, aria-disabled (not disabled), name and tooltip «Вигляд: <current view>» in uk and en", () => {
+describe("DS-01@poc FR27: the chart view button", () => {
+  it("DS-01@poc FR27: a compact 28 × 28 icon button with a 44 × 44 hit area, the view's icon, aria-disabled (not disabled), name and tooltip «Вигляд: <current view>» in uk and en", () => {
     expect([...CHART_VIEWS].sort()).toEqual(Object.keys(NAMES).sort());
     for (const view of CHART_VIEWS) {
       for (const locale of ["uk", "en"] as const) {
@@ -60,7 +60,7 @@ describe("DS-01@PoC FR27: the chart view button", () => {
     );
   });
 
-  it("DS-01@PoC FR27: hover, keyboard focus and click show the tooltip and open no view menu", () => {
+  it("DS-01@poc FR27: hover, keyboard focus and click show the tooltip and open no view menu", () => {
     render(
       <I18nProvider>
         <ChartViewButton view="bars" />

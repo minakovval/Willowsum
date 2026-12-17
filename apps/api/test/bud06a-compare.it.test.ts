@@ -41,7 +41,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * BUD-06@PoC a) (wave 2 row 36), the server part of «Порівняння»: spending and income of the budget's accounts by
+ * BUD-06@poc a) (wave 2 row 36), the server part of «Порівняння»: spending and income of the budget's accounts by
  * category against a base (the previous period on the same date, the same period last year, the average of 3 / 6 / 12
  * finished months) and against the plan by the snapshot, the three largest changes, «Рік: план і факт». Through the real
  * API on a real PostgreSQL with the real categories, accounts, transactions, categorization and fx-rates modules. Every
@@ -290,8 +290,8 @@ const rowOf = (rows: Row[], id: string | null) => rows.find((r) => r.categoryId 
 /** Money compared by value: «60» and «60.00» are the same amount. */
 const value = (m: Money | null | undefined) => (m ? new Decimal(m.amount).toFixed(2) : m);
 
-describe("BUD-06@PoC: «Порівняння» (server part)", () => {
-  it("BUD-06@PoC AC1 (server part): on the 12th, «Попередній період» is days 1–12 of October; «Повний попередній період» — all of October", async () => {
+describe("BUD-06@poc: «Порівняння» (server part)", () => {
+  it("BUD-06@poc AC1 (server part): on the 12th, «Попередній період» is days 1–12 of October; «Повний попередній період» — all of October", async () => {
     const space = await newSpace();
     await createBudget(space);
     const acc = await account(space);
@@ -329,7 +329,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     expect(view.finishedPeriods).toBe(14);
   });
 
-  it("BUD-06@PoC AC2 (server part): «Середнє за 6 міс.» — the average of six finished months, sorted by the absolute difference, the three largest changes with «на 6 транзакцій більше»", async () => {
+  it("BUD-06@poc AC2 (server part): «Середнє за 6 міс.» — the average of six finished months, sorted by the absolute difference, the three largest changes with «на 6 транзакцій більше»", async () => {
     const space = await newSpace();
     await createBudget(space);
     const acc = await account(space);
@@ -370,7 +370,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     expect(JSON.stringify(view)).not.toMatch(/транзакц|більше|середн/i);
   });
 
-  it("BUD-06@PoC AC5 (server part): 90 days of history — «Той самий період минулого року» unavailable with a reason, the average over the months there are («за 2 міс.»)", async () => {
+  it("BUD-06@poc AC5 (server part): 90 days of history — «Той самий період минулого року» unavailable with a reason, the average over the months there are («за 2 міс.»)", async () => {
     const space = await newSpace();
     await createBudget(space);
     const acc = await account(space);
@@ -395,7 +395,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     expect(lastYear.largest).toEqual([]);
   });
 
-  it("BUD-06@PoC FR 5: «Той самий період минулого року» is available once there is data a year ago", async () => {
+  it("BUD-06@poc FR 5: «Той самий період минулого року» is available once there is data a year ago", async () => {
     const space = await newSpace();
     await createBudget(space);
     const acc = await account(space);
@@ -415,7 +415,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     });
   });
 
-  it("BUD-06@PoC FR 4: a finished month without a statement is not in the average — «Сер. за 12 міс.» over 9 months", async () => {
+  it("BUD-06@poc FR 4: a finished month without a statement is not in the average — «Сер. за 12 міс.» over 9 months", async () => {
     const space = await newSpace();
     await createBudget(space);
     const acc = await account(space);
@@ -430,7 +430,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     expect(value(rowOf(view.expenses.categories, await category(space, "Продукти"))!.base)).toBe("90.00");
   });
 
-  it("BUD-06@PoC FR 1: a proportional first period — «План» and «± до плану» are the figures of «Бюджет» (BUD-02 FR 14); the base columns the whole month", async () => {
+  it("BUD-06@poc FR 1: a proportional first period — «План» and «± до плану» are the figures of «Бюджет» (BUD-02 FR 14); the base columns the whole month", async () => {
     now = at("2026-10-18");
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
@@ -471,7 +471,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     expect(value(cell.difference.amount)).toBe(value(row.planDifference!.amount));
   });
 
-  it("BUD-06@PoC AC6: on 31 March the base «Попередній період» is 1–28 February", async () => {
+  it("BUD-06@poc AC6: on 31 March the base «Попередній період» is 1–28 February", async () => {
     now = at("2027-03-31");
     const space = await newSpace();
     await createBudget(space, { firstPeriod: "2027-03" });
@@ -485,7 +485,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     });
   });
 
-  it("BUD-06@PoC AC7: «Подарунки» with a zero base and 80 € now — «+80 €» without a percent", async () => {
+  it("BUD-06@poc AC7: «Подарунки» with a zero base and 80 € now — «+80 €» without a percent", async () => {
     const space = await newSpace();
     await createBudget(space);
     const acc = await account(space);
@@ -499,7 +499,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     });
   });
 
-  it("BUD-06@PoC AC8: a category merged into «Кафе і ресторани» — every period counts its transactions there", async () => {
+  it("BUD-06@poc AC8: a category merged into «Кафе і ресторани» — every period counts its transactions there", async () => {
     const space = await newSpace();
     await createBudget(space);
     const acc = await account(space);
@@ -522,7 +522,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     });
   });
 
-  it("BUD-06@PoC AC9 (server part): October's snapshot limit of «Кафе і ресторани» 200 € and 248,60 € spent — «▲ 48,60 €» saturated red; «Подорожі» no plan", async () => {
+  it("BUD-06@poc AC9 (server part): October's snapshot limit of «Кафе і ресторани» 200 € and 248,60 € spent — «▲ 48,60 €» saturated red; «Подорожі» no plan", async () => {
     now = at("2026-10-05");
     const space = await newSpace();
     const [cafes, travel] = [await category(space, "Кафе і ресторани"), await category(space, "Подорожі")];
@@ -555,7 +555,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     expect(rowOf(november.expenses.categories, cafes)).toMatchObject({ plan: eur("300") });
   });
 
-  it("BUD-06@PoC AC10 (server part): «З початку року» — January to today, the default base «Той самий період минулого року»", async () => {
+  it("BUD-06@poc AC10 (server part): «З початку року» — January to today, the default base «Той самий період минулого року»", async () => {
     const space = await newSpace();
     await createBudget(space);
     const acc = await account(space);
@@ -580,7 +580,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     expect(res.json().errors).toEqual([expect.objectContaining({ path: "base", issue: "not_for_type" })]);
   });
 
-  it("BUD-06@PoC AC11 (server part): «Рік: план і факт» for 2026 in November — 12 months, December the plan only, «Разом за рік», «План», «Різниця», «Дохід» on top", async () => {
+  it("BUD-06@poc AC11 (server part): «Рік: план і факт» for 2026 in November — 12 months, December the plan only, «Разом за рік», «План», «Різниця», «Дохід» on top", async () => {
     now = at("2026-10-05");
     const space = await newSpace();
     const cafes = await category(space, "Кафе і ресторани");
@@ -628,7 +628,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     expect(y.expenses).toMatchObject({ total: eur("275"), plan: eur("200") });
   });
 
-  it("BUD-06@PoC AC14 (server part): «III квартал 2026» — the comparison names the year 2026 for «Рік: план і факт»", async () => {
+  it("BUD-06@poc AC14 (server part): «III квартал 2026» — the comparison names the year 2026 for «Рік: план і факт»", async () => {
     const space = await newSpace();
     await createBudget(space);
     const view = await compare(space, "type=quarter&period=2026-Q3");
@@ -640,14 +640,14 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     expect(view.bases.map((b) => b.base)).toEqual(["previous", "last-year", "avg3", "avg6", "avg12"]);
   });
 
-  it("BUD-06@PoC AC13 (server part): the chosen base comes back by its code, so the columns are named by it", async () => {
+  it("BUD-06@poc AC13 (server part): the chosen base comes back by its code, so the columns are named by it", async () => {
     const space = await newSpace();
     await createBudget(space);
     for (const base of ["previous", "last-year", "avg12"])
       expect((await compare(space, `type=month&period=2026-10&base=${base}`)).base.base).toBe(base);
   });
 
-  it("BUD-06@PoC EC3: a transfer between own accounts is in neither spending nor income; only the budget's accounts count", async () => {
+  it("BUD-06@poc EC3: a transfer between own accounts is in neither spending nor income; only the budget's accounts count", async () => {
     const space = await newSpace();
     await createBudget(space);
     const current = await account(space);
@@ -702,7 +702,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     expect(year.statusCode, year.body).toBe(200);
   });
 
-  it("BUD-06@PoC FR 4 (#609 item 1): «Сер. за 3 міс.» counts only its own months in approximate", async () => {
+  it("BUD-06@poc FR 4 (#609 item 1): «Сер. за 3 міс.» counts only its own months in approximate", async () => {
     const space = await newSpace();
     await createBudget(space);
     const acc = await account(space);
@@ -721,7 +721,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     expect(twelve.approximate).toEqual({ nearestRateCount: 0, unavailableCount: 1 });
   });
 
-  it("BUD-06@PoC AC10 (server part): a past year's «З початку року» — 1 January to the same date of that year, against the year before on that date", async () => {
+  it("BUD-06@poc AC10 (server part): a past year's «З початку року» — 1 January to the same date of that year, against the year before on that date", async () => {
     now = at("2026-11-19");
     const space = await newSpace();
     await createBudget(space, { firstPeriod: "2026-11" });
@@ -751,7 +751,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     expect(res.json().errors).toEqual([expect.objectContaining({ path: "period", issue: "future" })]);
   });
 
-  it("BUD-06@PoC FR 1: the period, the base and the dates are checked — 400 with the field and the issue", async () => {
+  it("BUD-06@poc FR 1: the period, the base and the dates are checked — 400 with the field and the issue", async () => {
     const space = await newSpace();
     await createBudget(space);
     const issue = async (query: string) => {
@@ -769,7 +769,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it("BUD-06@PoC «Права доступу»: another space sees none of the sums; its categories are no rows here; a scoped member and the flag off — not found", async () => {
+  it("BUD-06@poc «Права доступу»: another space sees none of the sums; its categories are no rows here; a scoped member and the flag off — not found", async () => {
     const owner = await newSpace();
     const groceries = await category(owner, "Продукти");
     await createBudget(owner, { limits: [{ categoryId: groceries, amount: eur("4321.00") }] });
@@ -812,7 +812,7 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
     }
   });
 
-  it("BUD-06@PoC «Стани інтерфейсу» (server part): without history — no finished periods to compare, every base unavailable; without a budget — not found", async () => {
+  it("BUD-06@poc «Стани інтерфейсу» (server part): without history — no finished periods to compare, every base unavailable; without a budget — not found", async () => {
     const space = await newSpace();
     expect((await call(space, "GET", "/v1/budget/compare?type=month&period=2026-11")).statusCode).toBe(404);
     await createBudget(space);
@@ -826,14 +826,14 @@ describe("BUD-06@PoC: «Порівняння» (server part)", () => {
   });
 });
 
-describe("BUD-06@PoC (security review of #625): the edges of a past year's «З початку року»", () => {
+describe("BUD-06@poc (security review of #625): the edges of a past year's «З початку року»", () => {
   const total = (v: Compare) => ({
     current: value(v.expenses.overall.current),
     base: value(v.expenses.overall.base),
     n: v.expenses.overall.transactions,
   });
 
-  it("BUD-06@PoC AC10 (server part): a past year's «З початку року» counts 1 January and the same date, nothing a day outside — in the period and in its base", async () => {
+  it("BUD-06@poc AC10 (server part): a past year's «З початку року» counts 1 January and the same date, nothing a day outside — in the period and in its base", async () => {
     now = at("2026-11-19");
     const space = await newSpace();
     await createBudget(space, { firstPeriod: "2026-11" });
@@ -873,7 +873,7 @@ describe("BUD-06@PoC (security review of #625): the edges of a past year's «З 
     expect(older.base).toMatchObject({ available: false, window: null });
   });
 
-  it("BUD-06@PoC EC1: on 29 February 2028 a past year's «З початку року» counts up to 28 February of a common year and 29 February of a leap one", async () => {
+  it("BUD-06@poc EC1: on 29 February 2028 a past year's «З початку року» counts up to 28 February of a common year and 29 February of a leap one", async () => {
     now = at("2028-02-29");
     const space = await newSpace();
     await createBudget(space, { firstPeriod: "2028-02" });
@@ -897,7 +897,7 @@ describe("BUD-06@PoC (security review of #625): the edges of a past year's «З 
     expect(total(thisYear)).toEqual({ current: "64.00", base: "4.00", n: { current: 1, base: 1 } });
   });
 
-  it("BUD-06@PoC FR 4 (#609 item 1): the own read of «Сер. за 3 міс.» is the space's — another space's amounts and its «Курс недоступний» count are not in it", async () => {
+  it("BUD-06@poc FR 4 (#609 item 1): the own read of «Сер. за 3 міс.» is the space's — another space's amounts and its «Курс недоступний» count are not in it", async () => {
     const mine = await newSpace();
     const other = await newSpace();
     await createBudget(mine);
@@ -926,7 +926,7 @@ describe("BUD-06@PoC (security review of #625): the edges of a past year's «З 
     expect(scoped.body).not.toMatch(/amount|window/);
   });
 
-  it("BUD-06@PoC FR 1: the period of «З початку року» is a year from 1900 that has begun — anything else is 400, never 500 or a wide read", async () => {
+  it("BUD-06@poc FR 1: the period of «З початку року» is a year from 1900 that has begun — anything else is 400, never 500 or a wide read", async () => {
     const space = await newSpace();
     await createBudget(space);
     for (const [period, issue] of [
@@ -958,7 +958,7 @@ describe("BUD-06@PoC (security review of #625): the edges of a past year's «З 
   });
 
   // B1 of the security review of #625 (fixed): the plan fact of a proportional first period stops on the window's last day.
-  it("BUD-06@PoC AC10 (server part): a past year's «З початку року» that ends inside a proportional first period — «± до плану» counts the same days as the row, not the days after the same date", async () => {
+  it("BUD-06@poc AC10 (server part): a past year's «З початку року» that ends inside a proportional first period — «± до плану» counts the same days as the row, not the days after the same date", async () => {
     now = at("2025-11-10");
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
@@ -983,8 +983,8 @@ describe("BUD-06@PoC (security review of #625): the edges of a past year's «З 
   });
 });
 
-describe("BUD-06@PoC (#625 follow-up): the last day the plan fact of a proportional first period counts", () => {
-  it("BUD-06@PoC AC10 (server part): «± до плану» of a past year's «З початку року» counts the window's last day and not the day after", async () => {
+describe("BUD-06@poc (#625 follow-up): the last day the plan fact of a proportional first period counts", () => {
+  it("BUD-06@poc AC10 (server part): «± до плану» of a past year's «З початку року» counts the window's last day and not the day after", async () => {
     now = at("2025-11-10");
     const space = await newSpace();
     const groceries = await category(space, "Продукти");
@@ -1006,7 +1006,7 @@ describe("BUD-06@PoC (#625 follow-up): the last day the plan fact of a proportio
     expect(value(r.planDifference!.amount)).toBe("-180.00");
   });
 
-  it("BUD-06@PoC AC10 (server part): a proportional first period before the window's last month is read to its own last day — a later month's amounts are counted once", async () => {
+  it("BUD-06@poc AC10 (server part): a proportional first period before the window's last month is read to its own last day — a later month's amounts are counted once", async () => {
     now = at("2025-10-10");
     const space = await newSpace();
     const groceries = await category(space, "Продукти");

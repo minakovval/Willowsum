@@ -19,7 +19,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 import { leakText } from "./leak-text.ts";
 
 /**
- * BUD-05@PoC a) (wave 2 row 27), the server part of the module `goals`, through the real API on a real PostgreSQL: a
+ * BUD-05@poc a) (wave 2 row 27), the server part of the module `goals`, through the real API on a real PostgreSQL: a
  * goal with its one part, «Внести», the envelopes of an account against its balance, the required monthly
  * contribution, progress and pace, deletion, the space's boundary and the audit hand-off with its daily recovery
  * (ARC-04, #249). Every name and amount is synthetic; the clock is the test's own (October 2026, Kyiv).
@@ -184,8 +184,8 @@ afterEach(() => {
   now = at(TODAY);
 });
 
-describe("BUD-05@PoC: a goal, its part and what it shows", () => {
-  it("BUD-05@PoC AC1 (server part): «Відпустка в Італії» 4 000 € to 1 July, envelope on savings of 5 000 € with 1 000 € — 25 %, 334 € / month, 4 000 € free (FLW-37@PoC FR 2, AC1)", async () => {
+describe("BUD-05@poc: a goal, its part and what it shows", () => {
+  it("BUD-05@poc AC1 (server part): «Відпустка в Італії» 4 000 € to 1 July, envelope on savings of 5 000 € with 1 000 € — 25 %, 334 € / month, 4 000 € free (FLW-37@poc FR 2, AC1)", async () => {
     const space = await newSpace();
     const savings = await account(space, "5000.00");
     const g = await goal(
@@ -212,7 +212,7 @@ describe("BUD-05@PoC: a goal, its part and what it shows", () => {
     expect(await goalAudit(space.householdId, "goals.goal", "create")).toBe(1);
   });
 
-  it("BUD-05@PoC AC4: envelopes of 4 500 € on 5 000 € — a new envelope of 800 € is refused «перевищує залишок рахунку на 300 €»; nothing written (FLW-37@PoC AC4)", async () => {
+  it("BUD-05@poc AC4: envelopes of 4 500 € on 5 000 € — a new envelope of 800 € is refused «перевищує залишок рахунку на 300 €»; nothing written (FLW-37@poc AC4)", async () => {
     const space = await newSpace();
     const savings = await account(space, "5000.00");
     const first = await goal(
@@ -245,7 +245,7 @@ describe("BUD-05@PoC: a goal, its part and what it shows", () => {
     expect(moved.json()).toMatchObject({ code: "GOAL_ENVELOPES_OVER_BALANCE", excess: eur("1") });
   });
 
-  it("BUD-05@PoC FR 2 (server part): «Окремий рахунок цілі» — collected is the account's balance; one such goal per account and no envelope beside it", async () => {
+  it("BUD-05@poc FR 2 (server part): «Окремий рахунок цілі» — collected is the account's balance; one such goal per account and no envelope beside it", async () => {
     const space = await newSpace();
     const reserve = await account(space, "2500.00");
     const g = await goal(space, {
@@ -293,7 +293,7 @@ describe("BUD-05@PoC: a goal, its part and what it shows", () => {
     expect(uah.json().errors).toEqual([{ in: "body", path: "part.accountId", issue: "currency" }]);
   });
 
-  it("BUD-05@PoC AC15 (server part): a goal on its own account has no «Внести» — the request is refused and nothing is written (FLW-37@PoC FR 4)", async () => {
+  it("BUD-05@poc AC15 (server part): a goal on its own account has no «Внести» — the request is refused and nothing is written (FLW-37@poc FR 4)", async () => {
     const space = await newSpace();
     const reserve = await account(space, "800.00");
     const g = await goal(space, travel({ name: "Резерв", part: { kind: "account", accountId: reserve } }));
@@ -305,7 +305,7 @@ describe("BUD-05@PoC: a goal, its part and what it shows", () => {
     expect(await n("goals.contributions WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("BUD-05@PoC AC7 (server part): a reached goal is «Досягнуто»; «Внести» 50 € over the target is counted", async () => {
+  it("BUD-05@poc AC7 (server part): a reached goal is «Досягнуто»; «Внести» 50 € over the target is counted", async () => {
     const space = await newSpace();
     const g = await goal(space, travel({ part: { kind: "marks", startAmount: "3900.00" } }));
     const reached = await call(space, "POST", `/v1/goals/${g.id}/contributions`, { amount: eur("100.00") });
@@ -326,7 +326,7 @@ describe("BUD-05@PoC: a goal, its part and what it shows", () => {
     expect(await goalAudit(space.householdId, "goals.contribution", "create")).toBe(2);
   });
 
-  it("BUD-05@PoC FR 2: a negative starting amount is refused by the server as a field error and nothing is stored", async () => {
+  it("BUD-05@poc FR 2: a negative starting amount is refused by the server as a field error and nothing is stored", async () => {
     const space = await newSpace();
     for (const startAmount of ["-100.00", "-0.01"]) {
       const res = await call(space, "POST", "/v1/goals", travel({ part: { kind: "marks", startAmount } }));
@@ -336,7 +336,7 @@ describe("BUD-05@PoC: a goal, its part and what it shows", () => {
     expect(await n("goals.goals WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("BUD-05@PoC AC9: a goal has exactly one part — a request with a second part (or a list of parts) is refused", async () => {
+  it("BUD-05@poc AC9: a goal has exactly one part — a request with a second part (or a list of parts) is refused", async () => {
     const space = await newSpace();
     const g = await goal(space, travel());
     const second = await call(space, "POST", "/v1/goals", {
@@ -351,7 +351,7 @@ describe("BUD-05@PoC: a goal, its part and what it shows", () => {
     expect(await n("goals.goals WHERE household_id = $1", space.householdId)).toBe(1);
   });
 
-  it("BUD-05@PoC FR 14: a goal has no pause — there is no «Поставити на паузу» or «Відновити» to call", async () => {
+  it("BUD-05@poc FR 14: a goal has no pause — there is no «Поставити на паузу» or «Відновити» to call", async () => {
     const space = await newSpace();
     const g = await goal(space, travel());
     for (const action of ["pause", "resume"])
@@ -359,7 +359,7 @@ describe("BUD-05@PoC: a goal, its part and what it shows", () => {
     expect(g).not.toHaveProperty("paused");
   });
 
-  it("BUD-05@PoC AC10 (server part), FR 11: «Новий диван» 1 500,00 € from step 1 alone — one part «Без рахунку — лише позначки», start 0, the space's", async () => {
+  it("BUD-05@poc AC10 (server part), FR 11: «Новий диван» 1 500,00 € from step 1 alone — one part «Без рахунку — лише позначки», start 0, the space's", async () => {
     const space = await newSpace();
     const g = await goal(space, { template: "purchase", name: "Новий диван", target: eur("1500.00") });
     expect(g).toMatchObject({
@@ -374,7 +374,7 @@ describe("BUD-05@PoC: a goal, its part and what it shows", () => {
     expect(missing.statusCode).toBe(400);
   });
 
-  it("BUD-05@PoC FR 7: the pace over the last 3 months gives the forecast date; this month's contributions are counted apart", async () => {
+  it("BUD-05@poc FR 7: the pace over the last 3 months gives the forecast date; this month's contributions are counted apart", async () => {
     const space = await newSpace();
     now = at("2026-06-01");
     const g = await goal(space, travel({ part: { kind: "marks", startAmount: "1000.00" } }));
@@ -400,7 +400,7 @@ describe("BUD-05@PoC: a goal, its part and what it shows", () => {
     expect(card.requiredMonthly).toEqual(eur("134"));
   });
 
-  it("BUD-05@PoC EC4: deleting a goal frees its envelope; the history stays in the audit log", async () => {
+  it("BUD-05@poc EC4: deleting a goal frees its envelope; the history stays in the audit log", async () => {
     const space = await newSpace();
     const savings = await account(space, "5000.00");
     const a = await goal(
@@ -427,7 +427,7 @@ describe("BUD-05@PoC: a goal, its part and what it shows", () => {
     expect(await goalAudit(space.householdId, "goals.contribution", "create")).toBe(1);
   });
 
-  it("BUD-05@PoC FR 2 (server part): «Змінити ціль» — the fields sent change, audited as before and after; the currency stays; a past date may stay", async () => {
+  it("BUD-05@poc FR 2 (server part): «Змінити ціль» — the fields sent change, audited as before and after; the currency stays; a past date may stay", async () => {
     const space = await newSpace();
     now = at("2026-09-01");
     const g = await goal(space, travel({ targetDate: "2026-10-01" }));
@@ -452,8 +452,8 @@ describe("BUD-05@PoC: a goal, its part and what it shows", () => {
   });
 });
 
-describe("BUD-05@PoC FR 2, FR 12: «Змінити ціль» when the account fell below its envelopes (edge case 1)", () => {
-  it("BUD-05@PoC FR 2 (server part): a change that reserves no more is saved; one that reserves more is refused", async () => {
+describe("BUD-05@poc FR 2, FR 12: «Змінити ціль» when the account fell below its envelopes (edge case 1)", () => {
+  it("BUD-05@poc FR 2 (server part): a change that reserves no more is saved; one that reserves more is refused", async () => {
     const space = await newSpace();
     const savings = await account(space, "5000.00");
     const g = await goal(
@@ -482,8 +482,8 @@ describe("BUD-05@PoC FR 2, FR 12: «Змінити ціль» when the account f
   });
 });
 
-describe("BUD-05@PoC EC1: the data of the card's warning and «Зменшити конверт» (owner decision 2026-11-30, (а))", () => {
-  it("BUD-05@PoC EC1: every envelope goal of the account gives the same negative freeBalance (the shortfall); reducing the start of the goal the user picks by it brings the account back to 0, in minor units", async () => {
+describe("BUD-05@poc EC1: the data of the card's warning and «Зменшити конверт» (owner decision 2026-11-30, (а))", () => {
+  it("BUD-05@poc EC1: every envelope goal of the account gives the same negative freeBalance (the shortfall); reducing the start of the goal the user picks by it brings the account back to 0, in minor units", async () => {
     const space = await newSpace();
     const savings = await account(space, "5000.00");
     const other = await account(space, "800.00");
@@ -515,7 +515,7 @@ describe("BUD-05@PoC EC1: the data of the card's warning and «Зменшити 
     expect((await call(space, "GET", `/v1/goals/${c.id}`)).json().part.freeBalance).toEqual(eur("300"));
   });
 
-  it("BUD-05@PoC EC1: the shortfall and «Зменшити конверт» stay inside the space — another space and a scoped member get «not found» with no sums; a scoped member and a viewer cannot reduce", async () => {
+  it("BUD-05@poc EC1: the shortfall and «Зменшити конверт» stay inside the space — another space and a scoped member get «not found» with no sums; a scoped member and a viewer cannot reduce", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const savings = await account(owner, "5000.00");
@@ -555,8 +555,8 @@ describe("BUD-05@PoC EC1: the data of the card's warning and «Зменшити 
   });
 });
 
-describe("BUD-05@PoC FR 3: an envelope moved to another account is checked in full", () => {
-  it("BUD-05@PoC FR 3: moving a large envelope to a full account with a smaller amount is refused", async () => {
+describe("BUD-05@poc FR 3: an envelope moved to another account is checked in full", () => {
+  it("BUD-05@poc FR 3: moving a large envelope to a full account with a smaller amount is refused", async () => {
     const space = await newSpace();
     const big = await account(space, "5000.00");
     const full = await account(space, "1000.00");
@@ -575,8 +575,8 @@ describe("BUD-05@PoC FR 3: an envelope moved to another account is checked in fu
   });
 });
 
-describe("BUD-05@PoC FR 2 (PR 295 follow-ups): a closed account, a concurrent change, a part patched without its start amount", () => {
-  it("BUD-05@PoC FR 2: an account closed in «Рахунки» is refused as a goal's part, on create and on «Змінити ціль»", async () => {
+describe("BUD-05@poc FR 2 (PR 295 follow-ups): a closed account, a concurrent change, a part patched without its start amount", () => {
+  it("BUD-05@poc FR 2: an account closed in «Рахунки» is refused as a goal's part, on create and on «Змінити ціль»", async () => {
     const space = await newSpace();
     const closed = await account(space, "100.00");
     expect(
@@ -602,7 +602,7 @@ describe("BUD-05@PoC FR 2 (PR 295 follow-ups): a closed account, a concurrent ch
     expect(await n("goals.goals WHERE household_id = $1", space.householdId)).toBe(1);
   });
 
-  it("BUD-05@PoC FR 2: a change made by another request while «Змінити ціль» reads the balance is not overwritten — the change is merged again on the fresh goal", async () => {
+  it("BUD-05@poc FR 2: a change made by another request while «Змінити ціль» reads the balance is not overwritten — the change is merged again on the fresh goal", async () => {
     const space = await newSpace();
     const savings = await account(space, "5000.00");
     const g = await goal(
@@ -623,7 +623,7 @@ describe("BUD-05@PoC FR 2 (PR 295 follow-ups): a closed account, a concurrent ch
     expect(res.json().part).toMatchObject({ startAmount: eur("200") });
   });
 
-  it("BUD-05@PoC FR 2: a goal that keeps changing under «Змінити ціль» ends with 409 VERSION_CONFLICT after three tries, nothing written", async () => {
+  it("BUD-05@poc FR 2: a goal that keeps changing under «Змінити ціль» ends with 409 VERSION_CONFLICT after three tries, nothing written", async () => {
     const space = await newSpace();
     const savings = await account(space, "5000.00");
     const g = await goal(
@@ -651,7 +651,7 @@ describe("BUD-05@PoC FR 2 (PR 295 follow-ups): a closed account, a concurrent ch
     expect(Number(rows[0]!.start_amount)).toBe(100);
   });
 
-  it("BUD-05@PoC FR 2: «Змінити ціль» with a part and no start amount keeps the stored start amount while the part stays; a changed part starts from 0", async () => {
+  it("BUD-05@poc FR 2: «Змінити ціль» with a part and no start amount keeps the stored start amount while the part stays; a changed part starts from 0", async () => {
     const space = await newSpace();
     const savings = await account(space, "5000.00");
     const other = await account(space, "5000.00");
@@ -678,8 +678,8 @@ describe("BUD-05@PoC FR 2 (PR 295 follow-ups): a closed account, a concurrent ch
   });
 });
 
-describe("BUD-05@PoC AC6: the space's boundary", () => {
-  it("BUD-05@PoC AC6: a user of another space gets «not found» for the goals of this one — no records, counts or sums", async () => {
+describe("BUD-05@poc AC6: the space's boundary", () => {
+  it("BUD-05@poc AC6: a user of another space gets «not found» for the goals of this one — no records, counts or sums", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const g = await goal(owner, travel({ part: { kind: "marks", startAmount: "1000.00" } }));
@@ -714,8 +714,8 @@ describe("BUD-05@PoC AC6: the space's boundary", () => {
   });
 });
 
-describe("BUD-05@PoC «Кожна зміна, внесок … пишуться в журнал аудиту»: the goals queue (ARC-04, ADR-0015)", () => {
-  it("ARC-04@PoC FR 4: a goals audit job in state dead goes back to the goals queue with the daily recovery", async () => {
+describe("BUD-05@poc «Кожна зміна, внесок … пишуться в журнал аудиту»: the goals queue (ARC-04, ADR-0015)", () => {
+  it("ARC-04@poc FR 4: a goals audit job in state dead goes back to the goals queue with the daily recovery", async () => {
     const space = await newSpace();
     const original = audit.record.bind(audit);
     vi.spyOn(audit, "record").mockImplementation(async (householdId, entry) => {
@@ -753,7 +753,7 @@ describe("BUD-05@PoC «Кожна зміна, внесок … пишуться 
     expect(await goalAudit(space.householdId, "goals.goal", "create")).toBe(1);
   });
 
-  it("NFR-12@PoC FR 3: the space's erasure takes its goals, contributions and queue rows", async () => {
+  it("NFR-12@poc FR 3: the space's erasure takes its goals, contributions and queue rows", async () => {
     const space = await newSpace();
     const g = await goal(space, travel());
     await call(space, "POST", `/v1/goals/${g.id}/contributions`, { amount: eur("10.00") });

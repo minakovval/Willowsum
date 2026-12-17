@@ -13,7 +13,7 @@ import {
 } from "./ledger-integrity.ts";
 
 /**
- * FIN-04@PoC FR 9, wave-4 row 17: the owner's on-demand integrity check — read-only transactions, a report of counts
+ * FIN-04@poc FR 9, wave-4 row 17: the owner's on-demand integrity check — read-only transactions, a report of counts
  * only, exit codes, and error messages without connection details. The run on PostgreSQL:
  * test/fin04-integrity-on-demand.it.test.ts.
  */
@@ -40,8 +40,8 @@ function fakeClient(fail?: string, readOnly = "on") {
   };
 }
 
-describe("FIN-04@PoC FR 9: read-only transactions", () => {
-  it("FIN-04@PoC FR 9: every transaction is READ ONLY, in the module's schema, and rolled back — never committed", async () => {
+describe("FIN-04@poc FR 9: read-only transactions", () => {
+  it("FIN-04@poc FR 9: every transaction is READ ONLY, in the module's schema, and rolled back — never committed", async () => {
     const { client, sent } = fakeClient();
     const db = readOnlyModuleDatabase(client as never, "ledger");
     await db.inHousehold("00000000-0000-4000-8000-000000000001", async (q) => {
@@ -67,7 +67,7 @@ describe("FIN-04@PoC FR 9: read-only transactions", () => {
     expect(READ_ONLY_OPTIONS).toBe("-c default_transaction_read_only=on");
   });
 
-  it("FIN-04@PoC FR 9: a transaction the server does not report as read-only runs nothing and is rolled back", async () => {
+  it("FIN-04@poc FR 9: a transaction the server does not report as read-only runs nothing and is rolled back", async () => {
     const { client, sent } = fakeClient(undefined, "off");
     let ran = false;
     await expect(
@@ -79,7 +79,7 @@ describe("FIN-04@PoC FR 9: read-only transactions", () => {
     expect(sent).toEqual(["BEGIN TRANSACTION READ ONLY", RO_CHECK, "ROLLBACK"]);
   });
 
-  it("FIN-04@PoC FR 9: a failing query is rolled back and its error passed on; a runner kept past its transaction refuses", async () => {
+  it("FIN-04@poc FR 9: a failing query is rolled back and its error passed on; a runner kept past its transaction refuses", async () => {
     const { client, sent } = fakeClient("SELECT bad");
     const db = readOnlyModuleDatabase(client as never, "household");
     await expect(db.transaction(async (q) => q.query("SELECT bad"))).rejects.toMatchObject({ code: "XX000" });
@@ -92,7 +92,7 @@ describe("FIN-04@PoC FR 9: read-only transactions", () => {
     expect(sent).not.toContain("SELECT 3");
   });
 
-  it("FIN-04@PoC FR 9: a space id that is not a UUID is refused before any SQL", async () => {
+  it("FIN-04@poc FR 9: a space id that is not a UUID is refused before any SQL", async () => {
     const { client, sent } = fakeClient();
     const db = readOnlyModuleDatabase(client as never, "ledger");
     await expect(db.inHousehold("x' OR true --", async () => undefined)).rejects.toThrow(/UUID/);
@@ -100,8 +100,8 @@ describe("FIN-04@PoC FR 9: read-only transactions", () => {
   });
 });
 
-describe("FIN-04@PoC FR 9: the report carries counts only", () => {
-  it("FIN-04@PoC FR 9: one line per check in the fixed order, the spaces not checked, and fixed words", () => {
+describe("FIN-04@poc FR 9: the report carries counts only", () => {
+  it("FIN-04@poc FR 9: one line per check in the fixed order, the spaces not checked, and fixed words", () => {
     const text = ledgerIntegrityReport({
       findings: { ...zero, "empty-entry": 2, "balance-cache": 1 },
       failedSpaces: 0,
@@ -120,7 +120,7 @@ describe("FIN-04@PoC FR 9: the report carries counts only", () => {
     expect(text).not.toMatch(/\d[.,]\d/);
   });
 
-  it("FIN-04@PoC FR 9: exit 0 when clean, 1 for a violation or a space not checked, 2 reserved for «could not run»", () => {
+  it("FIN-04@poc FR 9: exit 0 when clean, 1 for a violation or a space not checked, 2 reserved for «could not run»", () => {
     expect(ledgerIntegrityExitCode({ findings: zero, failedSpaces: 0, spaces: 1 })).toBe(EXIT_CLEAN);
     for (const check of INTEGRITY_CHECKS)
       expect(ledgerIntegrityExitCode({ findings: { ...zero, [check]: 1 }, failedSpaces: 0, spaces: 1 })).toBe(
@@ -131,13 +131,13 @@ describe("FIN-04@PoC FR 9: the report carries counts only", () => {
     expect([EXIT_CLEAN, EXIT_FINDINGS, EXIT_NOT_RUN]).toEqual([0, 1, 2]);
   });
 
-  it("FIN-04@PoC FR 9: the script takes no arguments", () => {
+  it("FIN-04@poc FR 9: the script takes no arguments", () => {
     expect(() => parseLedgerIntegrityArgs([])).not.toThrow();
     expect(() => parseLedgerIntegrityArgs(["postgres://u:p@h/db"])).toThrow(/no arguments expected: 1 given/);
   });
 });
 
-describe("FIN-04@PoC FR 9: errors without connection details", () => {
+describe("FIN-04@poc FR 9: errors without connection details", () => {
   const secret = "postgres://owner:S3cr3t@127.0.0.1:5432/ws_dev";
   it.each([
     ["3D000", /does not exist yet/],
@@ -145,7 +145,7 @@ describe("FIN-04@PoC FR 9: errors without connection details", () => {
     ["ECONNREFUSED", /not reachable \(ECONNREFUSED\)/],
     ["42P01", /no ledger tables \(code 42P01\)/],
     ["53300", /failed \(code 53300\)/],
-  ])("FIN-04@PoC FR 9: code %s → a fixed message, never the error's text", (code, expected) => {
+  ])("FIN-04@poc FR 9: code %s → a fixed message, never the error's text", (code, expected) => {
     const message = ledgerIntegrityErrorMessage(
       Object.assign(new Error(`at ${secret} value 42.17`), { code }),
     );
@@ -155,7 +155,7 @@ describe("FIN-04@PoC FR 9: errors without connection details", () => {
     expect(message).not.toContain("42.17");
   });
 
-  it("FIN-04@PoC FR 9: an error without a code gives its class only", () => {
+  it("FIN-04@poc FR 9: an error without a code gives its class only", () => {
     expect(ledgerIntegrityErrorMessage(new TypeError(secret))).toBe(
       "The integrity check failed (TypeError).",
     );

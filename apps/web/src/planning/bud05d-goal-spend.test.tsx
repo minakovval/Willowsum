@@ -8,7 +8,7 @@ import type { Goal } from "./goals/model.ts";
 import { chosenSum, leftAfter, spendBody, type SpendRow } from "./goals/spend.ts";
 
 /**
- * BUD-05@PoC d) (wave 2, row 129): S-139 «Витратити з цілі» on the CMP-21 form dialog over `GET /v1/goals/{id}/spendable` and
+ * BUD-05@poc d) (wave 2, row 129): S-139 «Витратити з цілі» on the CMP-21 form dialog over `GET /v1/goals/{id}/spendable` and
  * `POST /v1/goals/{id}/spends`. Boards: PocPlanGoalSpend, PocPlanGoalSpendStep2, PocPlanGoalCard, PocPlanGoalCardAchieved.
  * The dialog (and the card for its button) is rendered alone. Synthetic goals, accounts and transactions.
  */
@@ -150,8 +150,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
-  it("BUD-05@PoC FR 8: one name for the action — the dialog title and its main button are «Списати з цілі», and the consequence is stated before the choice", async () => {
+describe("BUD-05@poc d) S-139 «Витратити з цілі»", () => {
+  it("BUD-05@poc FR 8: one name for the action — the dialog title and its main button are «Списати з цілі», and the consequence is stated before the choice", async () => {
     open(api());
     const d = dialog();
     expect(within(d).getByRole("heading", { name: "Списати з цілі «Відпустка в Італії»" })).toBeTruthy();
@@ -164,7 +164,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     expect(within(d).queryByText("Витратити")).toBeNull();
   });
 
-  it("BUD-05@PoC FR 8: the modal lists at most 6 outgoing transactions, newest first, with checkboxes, the search and «Ще N транзакцій · показати наступні 6», without scrolling (FLW-37@PoC FR 5)", async () => {
+  it("BUD-05@poc FR 8: the modal lists at most 6 outgoing transactions, newest first, with checkboxes, the search and «Ще N транзакцій · показати наступні 6», without scrolling (FLW-37@poc FR 5)", async () => {
     const fake = api();
     open(fake);
     expect(await within(dialog()).findByText("Booking.com")).toBeTruthy();
@@ -189,7 +189,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     expect(dialog().querySelector("button.goal-spend-more")).toBeNull();
   });
 
-  it("BUD-05@PoC FR 8: beyond 100 transactions «Ще N» counts every one the server has, and «показати наступні 6» reads the next page once the rows read run out (#559)", async () => {
+  it("BUD-05@poc FR 8: beyond 100 transactions «Ще N» counts every one the server has, and «показати наступні 6» reads the next page once the rows read run out (#559)", async () => {
     const many = Array.from({ length: 50 }, (_, i) =>
       tx(100 + i, `Кафе ${i}`, "1.00", `2026-08-${String((i % 28) + 1).padStart(2, "0")}`),
     );
@@ -221,7 +221,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     ).toBeTruthy();
   });
 
-  it("BUD-05@PoC FR 8: a failed next page says so and keeps the rows read", async () => {
+  it("BUD-05@poc FR 8: a failed next page says so and keeps the rows read", async () => {
     let n = 0;
     const many = Array.from({ length: 12 }, (_, i) => tx(200 + i, `Аптека ${i}`, "2.00", "2026-08-01"));
     open(
@@ -238,7 +238,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     expect(rows()).toHaveLength(6);
   });
 
-  it("BUD-05@PoC FR 8: the search field sends the text to the list and an empty answer says so", async () => {
+  it("BUD-05@poc FR 8: the search field sends the text to the list and an empty answer says so", async () => {
     let asked: string | null = null;
     const fake = api(all, {
       [LIST]: ((_c: never, u: URL) => {
@@ -256,7 +256,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     expect(asked).toBe("zzz");
   });
 
-  it("BUD-05@PoC AC2: two chosen transactions (hotel 640, flights 386.40) show «Обрано 2 · 1 026,40 €» and what stays in the goal, and «Списати з цілі» sends them as ids with accounts (FLW-37@PoC FR 5)", async () => {
+  it("BUD-05@poc AC2: two chosen transactions (hotel 640, flights 386.40) show «Обрано 2 · 1 026,40 €» and what stays in the goal, and «Списати з цілі» sends them as ids with accounts (FLW-37@poc FR 5)", async () => {
     const fake = api();
     const done = open(fake);
     await pick(/Booking\.com/);
@@ -277,7 +277,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     expect(done.gone).not.toHaveBeenCalled();
   });
 
-  it("BUD-05@PoC FR 8: «Списати з цілі» is inactive until a transaction is chosen, with the reason beside it", async () => {
+  it("BUD-05@poc FR 8: «Списати з цілі» is inactive until a transaction is chosen, with the reason beside it", async () => {
     open(api());
     await within(dialog()).findByText("Booking.com");
     expect(disabled(button("Списати з цілі"))).toBe(true);
@@ -286,7 +286,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     );
   });
 
-  it("BUD-05@PoC FR 8: step 2 «Після витрати» repeats the line, shows the note, and keeps the choice on «Назад»", async () => {
+  it("BUD-05@poc FR 8: step 2 «Після витрати» repeats the line, shows the note, and keeps the choice on «Назад»", async () => {
     open(api());
     await pick(/Booking\.com/);
     await pick(/Wizz Air/);
@@ -306,7 +306,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     ).toHaveProperty("checked", true);
   });
 
-  it("BUD-05@PoC FR 9: the dialog has no «Створити актив» switch; the one switch is «Закрити ціль», which may close a goal that is not fully spent", async () => {
+  it("BUD-05@poc FR 9: the dialog has no «Створити актив» switch; the one switch is «Закрити ціль», which may close a goal that is not fully spent", async () => {
     const fake = api();
     const done = open(fake);
     await pick(/Booking\.com/);
@@ -326,7 +326,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     ).toEqual(["POST /v1/goals/{id}/spends", "POST /v1/goals/{id}/close"]);
   });
 
-  it("BUD-05@PoC FR 9: a failed «Закрити ціль» keeps the dialog open with the error, a second try only closes (no second spend), and leaving reloads the card", async () => {
+  it("BUD-05@poc FR 9: a failed «Закрити ціль» keeps the dialog open with the error, a second try only closes (no second spend), and leaving reloads the card", async () => {
     let closes = 0;
     const fake = api(all, {
       "POST /v1/goals/a0000000-0000-4000-8000-000000000001/close": (() =>
@@ -360,7 +360,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     expect(closes).toBe(2);
   });
 
-  it("BUD-05@PoC FR 9: after a failed «Закрити ціль» the selection is locked on step 1 with a note, so a changed choice cannot be lost", async () => {
+  it("BUD-05@poc FR 9: after a failed «Закрити ціль» the selection is locked on step 1 with a note, so a changed choice cannot be lost", async () => {
     const fake = api(all, {
       "POST /v1/goals/a0000000-0000-4000-8000-000000000001/close": problem(500, "INTERNAL"),
     });
@@ -377,7 +377,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     expect(spends(fake)).toHaveLength(1);
   });
 
-  it("BUD-05@PoC FR 9: the selection is locked while the spend request runs, so a choice made then cannot be shown as spent when the close fails", async () => {
+  it("BUD-05@poc FR 9: the selection is locked while the spend request runs, so a choice made then cannot be shown as spent when the close fails", async () => {
     let release: (r: Reply) => void = () => undefined;
     const fake = api(all, {
       "POST /v1/goals/a0000000-0000-4000-8000-000000000001/spends": (() =>
@@ -400,7 +400,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     await within(dialog()).findByText(/Витрату записано, але ціль закрити не вдалося/);
   });
 
-  it("BUD-05@PoC FR 9: the «Закрити ціль» switch is inactive while the request runs, so a goal switched off then still closes as it was at the start", async () => {
+  it("BUD-05@poc FR 9: the «Закрити ціль» switch is inactive while the request runs, so a goal switched off then still closes as it was at the start", async () => {
     let release: (r: Reply) => void = () => undefined;
     const fake = api(all, {
       "POST /v1/goals/a0000000-0000-4000-8000-000000000001/spends": (() =>
@@ -423,7 +423,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     expect(fake.calls.filter((c) => c.path.endsWith("/close"))).toHaveLength(1);
   });
 
-  it("BUD-05@PoC FR 9: leaving the dialog after a spend whose closing failed reloads the card", async () => {
+  it("BUD-05@poc FR 9: leaving the dialog after a spend whose closing failed reloads the card", async () => {
     const fake = api(all, {
       "POST /v1/goals/a0000000-0000-4000-8000-000000000001/close": problem(500, "INTERNAL"),
     });
@@ -438,7 +438,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     expect(done.closed).not.toHaveBeenCalled();
   });
 
-  it("BUD-05@PoC FR 8: the amounts go to the API as the API gave them and a spend refused as over the goal's money shows the error and keeps the dialog", async () => {
+  it("BUD-05@poc FR 8: the amounts go to the API as the API gave them and a spend refused as over the goal's money shows the error and keeps the dialog", async () => {
     const fake = api(all, {
       "POST /v1/goals/a0000000-0000-4000-8000-000000000001/spends": problem(409, "GOAL_SPEND_OVER_COLLECTED"),
     });
@@ -450,7 +450,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     expect(dialog()).toBeTruthy();
   });
 
-  it("BUD-05@PoC FR 8: states — loading, an error with «Спробувати ще раз» and the code, and empty", async () => {
+  it("BUD-05@poc FR 8: states — loading, an error with «Спробувати ще раз» and the code, and empty", async () => {
     let n = 0;
     const fake = api(all, {
       [LIST]: (() => (n++ === 0 ? problem(500, "INTERNAL") : spendable([]))) as never,
@@ -466,7 +466,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     expect(disabled(button("Списати з цілі"))).toBe(true);
   });
 
-  it("BUD-05@PoC FR 8: while the transactions load the dialog shows the shape of the list (four rows of the list frame), announced once and hidden from the tree", async () => {
+  it("BUD-05@poc FR 8: while the transactions load the dialog shows the shape of the list (four rows of the list frame), announced once and hidden from the tree", async () => {
     let release: () => void = () => {};
     const gate = new Promise<void>((r) => (release = r));
     const fake = api(all, {
@@ -487,13 +487,13 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     expect(box.querySelector(".goal-spend-skeleton")).toBeNull();
   });
 
-  it("BUD-05@PoC FR 8: the checkbox rows have accessible names with the merchant and the amount, and 44 px targets are the row", async () => {
+  it("BUD-05@poc FR 8: the checkbox rows have accessible names with the merchant and the amount, and 44 px targets are the row", async () => {
     open(api());
     const box = await within(dialog()).findByRole("checkbox", { name: /Booking\.com, −640,00\s€/ });
     expect(box.closest("label")?.className).toBe("goal-spend-row");
   });
 
-  it("BUD-05@PoC FR 13: «Списати з цілі» is the primary action of an achieved goal and a secondary one of a goal in progress, and opens the dialog", async () => {
+  it("BUD-05@poc FR 13: «Списати з цілі» is the primary action of an achieved goal and a secondary one of a goal in progress, and opens the dialog", async () => {
     const fake = api();
     for (const [g, variant] of [
       [goal({ achieved: true }), "primary"],
@@ -519,7 +519,7 @@ describe("BUD-05@PoC d) S-139 «Витратити з цілі»", () => {
     }
   });
 
-  it("BUD-05@PoC FR 8: the sum of the chosen rows is a one-currency Money sum and what stays comes from the goal's own collected amount", () => {
+  it("BUD-05@poc FR 8: the sum of the chosen rows is a one-currency Money sum and what stays comes from the goal's own collected amount", () => {
     const row = (id: string, amount: string): SpendRow => ({
       id,
       accountId: ACC,

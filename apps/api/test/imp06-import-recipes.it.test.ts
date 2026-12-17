@@ -21,7 +21,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-06@PoC a) part 2 (wave 2 row 40), the module `import-recipes` through the real API on a real PostgreSQL: a space's
+ * IMP-06@poc a) part 2 (wave 2 row 40), the module `import-recipes` through the real API on a real PostgreSQL: a space's
  * parsing recipes are saved only valid (schema, limits, safe patterns, no control characters; FR 2, FR 3, FR 14), read
  * and deleted only in their own space and by the roles that may, with the account binding's value sealed (NFR-01 FR 5),
  * each change an audit entry through the module's queue (ADR-0015), and erased with the space (NFR-12 FR 3). Applying a
@@ -139,8 +139,8 @@ afterEach(() => {
   now = Date.parse("2026-11-19T10:00:00Z");
 });
 
-describe("IMP-06@PoC: recipes of a space", () => {
-  it("IMP-06@PoC FR 1: a recipe of every group of rules is saved, listed and read back; the account value only masked", async () => {
+describe("IMP-06@poc: recipes of a space", () => {
+  it("IMP-06@poc FR 1: a recipe of every group of rules is saved, listed and read back; the account value only masked", async () => {
     const space = await newSpace();
     const fingerprint = `fp1:${"ab".repeat(32)}`;
     const res = await call(space, "POST", "/v1/import/recipes", {
@@ -198,7 +198,7 @@ describe("IMP-06@PoC: recipes of a space", () => {
     );
   });
 
-  it("IMP-06@PoC FR 1: the list pages newest first; a deleted recipe is gone", async () => {
+  it("IMP-06@poc FR 1: the list pages newest first; a deleted recipe is gone", async () => {
     const space = await newSpace();
     const ids: string[] = [];
     for (let i = 0; i < 3; i++) {
@@ -218,7 +218,7 @@ describe("IMP-06@PoC: recipes of a space", () => {
   });
 });
 
-describe("IMP-06@PoC FR 2, FR 3, FR 14: what is refused, with its code and path; nothing stored", () => {
+describe("IMP-06@poc FR 2, FR 3, FR 14: what is refused, with its code and path; nothing stored", () => {
   async function refused(space: Space, recipe: unknown) {
     const res = await save(space, recipe);
     expect(res.statusCode, res.body).toBe(422);
@@ -226,7 +226,7 @@ describe("IMP-06@PoC FR 2, FR 3, FR 14: what is refused, with its code and path;
     return res.json().recipeErrors as unknown[];
   }
 
-  it("IMP-06@PoC AC2: a field the schema does not have is refused «невідоме поле» with its path", async () => {
+  it("IMP-06@poc AC2: a field the schema does not have is refused «невідоме поле» with its path", async () => {
     const space = await newSpace();
     expect(
       await refused(space, { schemaVersion: 1, columns: [{ column: 4, role: "amount", colour: "red" }] }),
@@ -234,14 +234,14 @@ describe("IMP-06@PoC FR 2, FR 3, FR 14: what is refused, with its code and path;
     expect(await recipes(space.householdId)).toBe(0);
   });
 
-  it("IMP-06@PoC AC3: a pattern with a back-reference is refused «небезпечний шаблон»", async () => {
+  it("IMP-06@poc AC3: a pattern with a back-reference is refused «небезпечний шаблон»", async () => {
     const space = await newSpace();
     expect(await refused(space, { schemaVersion: 1, filters: { ignoreRows: [String.raw`(\d)\1`] } })).toEqual(
       [{ code: "UNSAFE_PATTERN", path: "filters.ignoreRows[0]", reason: "backreference" }],
     );
   });
 
-  it("IMP-06@PoC AC4: a recipe of 40 KB is refused «рецепт завеликий», not by the body limit", async () => {
+  it("IMP-06@poc AC4: a recipe of 40 KB is refused «рецепт завеликий», not by the body limit", async () => {
     const space = await newSpace();
     // 20 000 Cyrillic letters: 40 000 bytes of UTF-8, under the request's own limit of 64 KiB.
     const forty = { schemaVersion: 1, columns: [{ column: 1, role: "date", header: "я".repeat(20_000) }] };
@@ -253,7 +253,7 @@ describe("IMP-06@PoC FR 2, FR 3, FR 14: what is refused, with its code and path;
     expect(await recipes(space.householdId)).toBe(0);
   });
 
-  it("IMP-06@PoC FR 2: 65 column rules and 21 pattern rules are over the limits; another schema version is refused", async () => {
+  it("IMP-06@poc FR 2: 65 column rules and 21 pattern rules are over the limits; another schema version is refused", async () => {
     const space = await newSpace();
     const columns = Array.from({ length: 65 }, (_, i) => ({ column: i + 1, role: "ignore" }));
     expect(await refused(space, { schemaVersion: 1, columns })).toEqual([
@@ -271,7 +271,7 @@ describe("IMP-06@PoC FR 2, FR 3, FR 14: what is refused, with its code and path;
     expect(await recipes(space.householdId)).toBe(0);
   });
 
-  it("IMP-06@PoC FR 14: U+0000 and other control characters in a label or the name are refused before storage", async () => {
+  it("IMP-06@poc FR 14: U+0000 and other control characters in a label or the name are refused before storage", async () => {
     const space = await newSpace();
     expect(
       await refused(space, {
@@ -329,8 +329,8 @@ describe("IMP-06@PoC FR 2, FR 3, FR 14: what is refused, with its code and path;
   });
 });
 
-describe("IMP-06@PoC «Права доступу»: the space's boundary and the roles", () => {
-  it("IMP-06@PoC «Права доступу»: another space's member can neither read nor delete a recipe, nor see it listed", async () => {
+describe("IMP-06@poc «Права доступу»: the space's boundary and the roles", () => {
+  it("IMP-06@poc «Права доступу»: another space's member can neither read nor delete a recipe, nor see it listed", async () => {
     const mine = await newSpace();
     const other = await newSpace();
     const id = await newRecipe(mine);
@@ -349,7 +349,7 @@ describe("IMP-06@PoC «Права доступу»: the space's boundary and the
     expect(seen).toBe(0);
   });
 
-  it("IMP-06@PoC «Права доступу»: a scoped member of any role neither reads nor changes a recipe (404)", async () => {
+  it("IMP-06@poc «Права доступу»: a scoped member of any role neither reads nor changes a recipe (404)", async () => {
     const space = await newSpace();
     const id = await newRecipe(space);
     for (const role of ["editor", "viewer", "advisor"]) {
@@ -367,7 +367,7 @@ describe("IMP-06@PoC «Права доступу»: the space's boundary and the
     expect(await recipes(space.householdId)).toBe(1);
   });
 
-  it("IMP-06@PoC «Права доступу»: Owner, Admin and Editor save and delete; Viewer and Advisor only read", async () => {
+  it("IMP-06@poc «Права доступу»: Owner, Admin and Editor save and delete; Viewer and Advisor only read", async () => {
     const space = await newSpace();
     for (const role of ["owner", "admin", "editor"]) {
       const res = await save(space, FULL_RECIPE, `Рецепт ${role}`, { role });
@@ -401,7 +401,7 @@ describe("IMP-06@PoC «Права доступу»: the space's boundary and the
     expect(await recipes(space.householdId)).toBe(1);
   });
 
-  it("IMP-06@PoC «Права доступу»: with the release flag `data.import` off the routes do not exist (404)", async () => {
+  it("IMP-06@poc «Права доступу»: with the release flag `data.import` off the routes do not exist (404)", async () => {
     const space = await newSpace();
     const id = await newRecipe(space);
     flags = fakeFlags({ off: ["data.import"] });
@@ -413,8 +413,8 @@ describe("IMP-06@PoC «Права доступу»: the space's boundary and the
   });
 });
 
-describe("IMP-06@PoC: audit entries through the module's queue (ADR-0015)", () => {
-  it("IMP-06@PoC FR 1: saving and deleting a recipe are audit entries, without its name, rules or account value", async () => {
+describe("IMP-06@poc: audit entries through the module's queue (ADR-0015)", () => {
+  it("IMP-06@poc FR 1: saving and deleting a recipe are audit entries, without its name, rules or account value", async () => {
     const space = await newSpace();
     const id = await newRecipe(space);
     expect(await recipeAudit(space.householdId, "create")).toBe(1);
@@ -437,7 +437,7 @@ describe("IMP-06@PoC: audit entries through the module's queue (ADR-0015)", () =
     ).toBe(2);
   });
 
-  it("ARC-04@PoC FR 4: an import-recipes audit job in state dead goes back to the queue with the daily recovery", async () => {
+  it("ARC-04@poc FR 4: an import-recipes audit job in state dead goes back to the queue with the daily recovery", async () => {
     const space = await newSpace();
     const original = audit.record.bind(audit);
     vi.spyOn(audit, "record").mockImplementation(async (householdId, entry) => {
@@ -475,8 +475,8 @@ describe("IMP-06@PoC: audit entries through the module's queue (ADR-0015)", () =
   });
 });
 
-describe("NFR-12@PoC FR 3: erasure of a space takes its recipes", () => {
-  it("NFR-12@PoC FR 3: the erasure run deletes the space's recipes, sealed values and queue rows; the neighbour keeps its own", async () => {
+describe("NFR-12@poc FR 3: erasure of a space takes its recipes", () => {
+  it("NFR-12@poc FR 3: the erasure run deletes the space's recipes, sealed values and queue rows; the neighbour keeps its own", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "ws-erasure-recipes-"));
     try {
       const person = await personWithSpace(db, "recipes");

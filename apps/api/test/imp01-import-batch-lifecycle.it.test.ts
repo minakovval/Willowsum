@@ -21,7 +21,7 @@ import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-01@PoC b) part 2 (wave 2 row 39), the module `import-sessions` through the real API on a real PostgreSQL, with the
+ * IMP-01@poc b) part 2 (wave 2 row 39), the module `import-sessions` through the real API on a real PostgreSQL, with the
  * test object storage: «Скасувати», «Видалити» with the originals, the daily cleanup of unapplied batches after 30 days
  * (IMP-01 FR 12, FR 20, AC9, EC4; IMP-19 FR 6, AC2), the space's boundary on both routes, the audit entries and the
  * dead-job recovery of the cleanup's hand-off (ARC-04, #249), and a full batch that never grows (issue 582). Every file
@@ -213,8 +213,8 @@ async function batchIds(householdId: string): Promise<string[]> {
   return rows.map((r) => r.id).sort();
 }
 
-describe("IMP-01@PoC FR 12: «Скасувати»", () => {
-  it("IMP-01@PoC FR 12: «Скасувати» closes the batch without writing; a second cancel and an upload to it are refused (409); its originals stay until it is deleted", async () => {
+describe("IMP-01@poc FR 12: «Скасувати»", () => {
+  it("IMP-01@poc FR 12: «Скасувати» closes the batch without writing; a second cancel and an upload to it are refused (409); its originals stay until it is deleted", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     await upload(space, batchId, [{ name: "a.csv", bytes: STATEMENT }]);
@@ -235,7 +235,7 @@ describe("IMP-01@PoC FR 12: «Скасувати»", () => {
     expect((await call(space, "GET", `/v1/import/batches/${batchId}`)).json().state).toBe("cancelled");
   });
 
-  it("IMP-01@PoC FR 10: an applied or rolled-back batch is not cancelled; IMP-01@PoC FR 12: an applied one is not deleted (roll back first), a rolled-back one is, with its originals", async () => {
+  it("IMP-01@poc FR 10: an applied or rolled-back batch is not cancelled; IMP-01@poc FR 12: an applied one is not deleted (roll back first), a rolled-back one is, with its originals", async () => {
     const space = await newSpace();
     const applied = await newBatch(space);
     const rolledBack = await newBatch(space);
@@ -256,8 +256,8 @@ describe("IMP-01@PoC FR 12: «Скасувати»", () => {
   });
 });
 
-describe("IMP-01@PoC FR 12, EC4: «Видалити»", () => {
-  it("IMP-01@PoC FR 12, EC4: «Видалити» removes an unapplied batch with its originals; its old signed link opens nothing", async () => {
+describe("IMP-01@poc FR 12, EC4: «Видалити»", () => {
+  it("IMP-01@poc FR 12, EC4: «Видалити» removes an unapplied batch with its originals; its old signed link opens nothing", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const up = await upload(space, batchId, [
@@ -283,7 +283,7 @@ describe("IMP-01@PoC FR 12, EC4: «Видалити»", () => {
     expect((await call(space, "GET", "/v1/import/batches")).json().items).toEqual([]);
   });
 
-  it("IMP-01@PoC FR 12: a cancelled batch and a failed one («не вдалося розібрати») are deleted too", async () => {
+  it("IMP-01@poc FR 12: a cancelled batch and a failed one («не вдалося розібрати») are deleted too", async () => {
     const space = await newSpace();
     const cancelled = await newBatch(space);
     await upload(space, cancelled, [{ name: "a.csv", bytes: STATEMENT }]);
@@ -297,7 +297,7 @@ describe("IMP-01@PoC FR 12, EC4: «Видалити»", () => {
     expect(objectsOf(space.householdId)).toHaveLength(0);
   });
 
-  it("IMP-01@PoC FR 12: two deletions at once — one deletes, the other is «not found»; a deletion racing an upload leaves no original behind", async () => {
+  it("IMP-01@poc FR 12: two deletions at once — one deletes, the other is «not found»; a deletion racing an upload leaves no original behind", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     await upload(space, batchId, [{ name: "a.csv", bytes: STATEMENT }]);
@@ -323,7 +323,7 @@ describe("IMP-01@PoC FR 12, EC4: «Видалити»", () => {
     expect(objectsOf(space.householdId)).toHaveLength(0);
   });
 
-  it("IMP-01@PoC FR 21: the cancellation and the deletion are audit entries — the state and the count of files, never a name", async () => {
+  it("IMP-01@poc FR 21: the cancellation and the deletion are audit entries — the state and the count of files, never a name", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space, "Секретна назва");
     await upload(space, batchId, [{ name: "secret-name.csv", bytes: STATEMENT }]);
@@ -356,8 +356,8 @@ describe("IMP-01@PoC FR 12, EC4: «Видалити»", () => {
   });
 });
 
-describe("IMP-01@PoC FR 20, IMP-19@PoC FR 6: the daily cleanup of unapplied batches", () => {
-  it("IMP-01@PoC AC9, IMP-19@PoC AC2, IMP-19@main-flows FR 4: an open batch, a failed one and a cancelled one 30 days without an action go with their originals; applied, rolled-back and recent ones stay", async () => {
+describe("IMP-01@poc FR 20, IMP-19@poc FR 6: the daily cleanup of unapplied batches", () => {
+  it("IMP-01@poc AC9, IMP-19@poc AC2, IMP-19@main-flows FR 4: an open batch, a failed one and a cancelled one 30 days without an action go with their originals; applied, rolled-back and recent ones stay", async () => {
     const space = await newSpace();
     const open = await newBatch(space);
     await upload(space, open, [{ name: "a.csv", bytes: STATEMENT }]);
@@ -394,7 +394,7 @@ describe("IMP-01@PoC FR 20, IMP-19@PoC FR 6: the daily cleanup of unapplied batc
     expect(await batchIds(space.householdId)).toEqual([applied, rolledBack, recent].sort());
   });
 
-  it("IMP-01@PoC FR 20: an action within 30 days keeps the batch; exactly 30 days is not yet past", async () => {
+  it("IMP-01@poc FR 20: an action within 30 days keeps the batch; exactly 30 days is not yet past", async () => {
     const space = await newSpace();
     const touched = await newBatch(space);
     const exact = await newBatch(space);
@@ -409,7 +409,7 @@ describe("IMP-01@PoC FR 20, IMP-19@PoC FR 6: the daily cleanup of unapplied batc
     expect(objectsOf(space.householdId)).toHaveLength(1);
   });
 
-  it("IMP-01@PoC FR 20: a deletion stopped half-way is «not found» at once and finished by the next cleanup", async () => {
+  it("IMP-01@poc FR 20: a deletion stopped half-way is «not found» at once and finished by the next cleanup", async () => {
     const space = await newSpace();
     const half = await newBatch(space);
     await upload(space, half, [{ name: "b.csv", bytes: TSV }]);
@@ -428,7 +428,7 @@ describe("IMP-01@PoC FR 20, IMP-19@PoC FR 6: the daily cleanup of unapplied batc
     expect(await n("file_storage.files WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("IMP-01@PoC FR 20: one space's failure does not keep another space's stale batches; the task fails and the next run finishes", async () => {
+  it("IMP-01@poc FR 20: one space's failure does not keep another space's stale batches; the task fails and the next run finishes", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const batchA = await newBatch(a);
@@ -454,7 +454,7 @@ describe("IMP-01@PoC FR 20, IMP-19@PoC FR 6: the daily cleanup of unapplied batc
     expect(objectsOf(a.householdId)).toHaveLength(0);
   });
 
-  it("IMP-01@PoC FR 20: the cleanup runs only with the storage; it is one daily task of the scheduler, after the recovery of dead jobs", async () => {
+  it("IMP-01@poc FR 20: the cleanup runs only with the storage; it is one daily task of the scheduler, after the recovery of dead jobs", async () => {
     const space = await newSpace();
     expect(dailyTasks(space.householdId, false).map((t) => t.name)).not.toContain("import-sessions.cleanup");
     const names = dailyTasks(space.householdId).map((t) => t.name);
@@ -464,7 +464,7 @@ describe("IMP-01@PoC FR 20, IMP-19@PoC FR 6: the daily cleanup of unapplied batc
     );
   });
 
-  it("ARC-04@PoC FR 4: the cleanup's audit job in state dead goes back to the queue with the daily recovery and writes the system's entry", async () => {
+  it("ARC-04@poc FR 4: the cleanup's audit job in state dead goes back to the queue with the daily recovery and writes the system's entry", async () => {
     const space = await newSpace();
     await newBatch(space);
     now += 31 * DAY;
@@ -499,8 +499,8 @@ describe("IMP-01@PoC FR 20, IMP-19@PoC FR 6: the daily cleanup of unapplied batc
   });
 });
 
-describe("IMP-01@PoC «Права доступу»: cancel and delete", () => {
-  it("IMP-01@PoC AC7, AC11: another space's batch is «not found» to cancel and delete, and nothing of it changes", async () => {
+describe("IMP-01@poc «Права доступу»: cancel and delete", () => {
+  it("IMP-01@poc AC7, AC11: another space's batch is «not found» to cancel and delete, and nothing of it changes", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const batchId = await newBatch(a);
@@ -517,7 +517,7 @@ describe("IMP-01@PoC «Права доступу»: cancel and delete", () => {
     expect(objectsOf(a.householdId)).toHaveLength(1);
   });
 
-  it("IMP-01@PoC «Права доступу»: a scoped member cannot cancel or delete; with the flag off the routes do not exist (404)", async () => {
+  it("IMP-01@poc «Права доступу»: a scoped member cannot cancel or delete; with the flag off the routes do not exist (404)", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     for (const res of [
@@ -533,8 +533,8 @@ describe("IMP-01@PoC «Права доступу»: cancel and delete", () => {
   });
 });
 
-describe("IMP-01@PoC FR 13: a full batch never grows (issue 582)", () => {
-  it("IMP-01@PoC FR 13: uploads to a batch of 50 files are each refused with the ceiling (413), never a 500, and add no row", async () => {
+describe("IMP-01@poc FR 13: a full batch never grows (issue 582)", () => {
+  it("IMP-01@poc FR 13: uploads to a batch of 50 files are each refused with the ceiling (413), never a 500, and add no row", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const fifty = Array.from({ length: 50 }, (_, i) => ({
@@ -558,7 +558,7 @@ describe("IMP-01@PoC FR 13: a full batch never grows (issue 582)", () => {
     expect(objectsOf(space.householdId)).toHaveLength(50);
   });
 
-  it("IMP-01@PoC FR 13: the 50 files count rejected ones too; a file past them is answered in «refused», without a row", async () => {
+  it("IMP-01@poc FR 13: the 50 files count rejected ones too; a file past them is answered in «refused», without a row", async () => {
     const space = await newSpace();
     const batchId = await newBatch(space);
     const parts = [

@@ -17,8 +17,8 @@ const prepared = (rawText: string | null) =>
     },
   ] as unknown as Parameters<typeof ownSourcesOf>[1];
 
-describe("IMP-03@PoC AC15: the own-source check of an apply never fails the apply", () => {
-  it("IMP-03@PoC AC15: the unmasked text and the stored line go to the check, and its keys come back", async () => {
+describe("IMP-03@poc AC15: the own-source check of an apply never fails the apply", () => {
+  it("IMP-03@poc AC15: the unmasked text and the stored line go to the check, and its keys come back", async () => {
     let seen: unknown;
     const keys = await ownSourcesOf(
       {
@@ -35,19 +35,19 @@ describe("IMP-03@PoC AC15: the own-source check of an apply never fails the appl
     ]);
   });
 
-  it("IMP-03@PoC AC15: a failing own-source check is swallowed — no keys, the lines are only flagged for review (the apply itself is not tested here)", async () => {
+  it("IMP-03@poc AC15: a failing own-source check is swallowed — no keys, the lines are only flagged for review (the apply itself is not tested here)", async () => {
     const failing = { ownSources: async () => Promise.reject(new Error("down")) };
     expect(await ownSourcesOf(failing, prepared("x"))).toEqual([]);
   });
 
-  it("IMP-03@PoC FR 15: nothing to check (no port, or no incoming row) asks nobody", async () => {
+  it("IMP-03@poc FR 15: nothing to check (no port, or no incoming row) asks nobody", async () => {
     expect(await ownSourcesOf({}, prepared("x"))).toEqual([]);
     let called = false;
     await ownSourcesOf({ ownSources: async () => ((called = true), []) }, prepared(null));
     expect(called).toBe(false);
   });
 
-  it("IMP-03@PoC AC15: a line whose original text names only the last 4 characters gets no key — nothing to mark, the line stays flagged for review", async () => {
+  it("IMP-03@poc AC15: a line whose original text names only the last 4 characters gets no key — nothing to mark, the line stays flagged for review", async () => {
     let asked: unknown;
     const keys = await ownSourcesOf(
       {

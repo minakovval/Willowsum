@@ -7,7 +7,7 @@ import { workbook } from "../../../../test/xlsx.test-helper.ts";
 import { readTemplateSources, sampleFor } from "../../../../scripts/lib/import-library.ts";
 
 /**
- * IMP-10@PoC FR 11 (and FR 3, its auto-apply part): before the release the library holds published templates of the
+ * IMP-10@poc FR 11 (and FR 3, its auto-apply part): before the release the library holds published templates of the
  * statements of every bank of the family — monobank, Revolut, BBVA and Raiffeisen Україна — one per CSV or Excel format
  * the bank gives, auto-apply on, valid on the release day; each has a synthetic sample (tools/synthetic family.ts) in the
  * CI regression that reads with 0 silent critical errors. The files are the repository's own; no database.
@@ -23,8 +23,8 @@ const templates: LibraryFile[] = readTemplateSources().map((source) => {
 const ofBank = (bank: string) => templates.filter((t) => t.institution === bank);
 const parser = isolatedStatementParser();
 
-describe("IMP-10@PoC FR 11: the family's banks in the library", () => {
-  it("IMP-10@PoC FR 11: each of monobank, Revolut, BBVA and Raiffeisen Україна has a published template valid on the release day, with auto-apply on", () => {
+describe("IMP-10@poc FR 11: the family's banks in the library", () => {
+  it("IMP-10@poc FR 11: each of monobank, Revolut, BBVA and Raiffeisen Україна has a published template valid on the release day, with auto-apply on", () => {
     for (const bank of FAMILY_BANKS) {
       const live = ofBank(bank).filter(
         (t) =>
@@ -39,7 +39,7 @@ describe("IMP-10@PoC FR 11: the family's banks in the library", () => {
     }
   });
 
-  it("IMP-10@PoC FR 11: one template per format a bank gives — monobank CSV, Revolut CSV, BBVA Excel (account and loan), Raiffeisen CSV — each a format of its own", () => {
+  it("IMP-10@poc FR 11: one template per format a bank gives — monobank CSV, Revolut CSV, BBVA Excel (account and loan), Raiffeisen CSV — each a format of its own", () => {
     const formats = (bank: string) =>
       ofBank(bank)
         .map((t) => t.key.split(".").pop())
@@ -52,7 +52,7 @@ describe("IMP-10@PoC FR 11: the family's banks in the library", () => {
     expect(new Set(fingerprints).size).toBe(fingerprints.length);
   });
 
-  it("IMP-10@PoC AC10: the CI regression holds a synthetic sample of each bank's template, and each reads with 0 silent critical errors", async () => {
+  it("IMP-10@poc AC10: the CI regression holds a synthetic sample of each bank's template, and each reads with 0 silent critical errors", async () => {
     for (const bank of FAMILY_BANKS) {
       for (const t of ofBank(bank)) {
         const sample = sampleFor(t.key);
@@ -73,10 +73,10 @@ const template = (key: string): LibraryFile => templates.find((t) => t.key === k
 const read = (key: string, bytes: Uint8Array) => readSample(parser, template(key), bytes);
 
 /**
- * IMP-01@PoC FR 16, owner decision 2026-12-04 (answer 7б): the Revolut template leaves out no row for its state — PENDING
+ * IMP-01@poc FR 16, owner decision 2026-12-04 (answer 7б): the Revolut template leaves out no row for its state — PENDING
  * has the mark «В обробці», REVERTED, DECLINED and FAILED the mark «Невдала»; COMPLETED has none. Synthetic rows only.
  */
-describe("IMP-10@PoC FR 11, IMP-01@PoC FR 16: Revolut — every state is read, with its mark", () => {
+describe("IMP-10@poc FR 11, IMP-01@poc FR 16: Revolut — every state is read, with its mark", () => {
   const HEADER = "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance";
   const csv = (state: string) =>
     [
@@ -92,12 +92,12 @@ describe("IMP-10@PoC FR 11, IMP-01@PoC FR 16: Revolut — every state is read, w
     ["FAILED", "failed"],
   ] as const;
 
-  it("IMP-01@PoC FR 16: the Revolut template has no status filter — no state is skipped by the recipe", () => {
+  it("IMP-01@poc FR 16: the Revolut template has no status filter — no state is skipped by the recipe", () => {
     expect(template("revolut.account.csv").recipe).not.toHaveProperty("filters.skipStatuses");
   });
 
   it.each(STATES)(
-    "IMP-01@PoC FR 16: a %s row is read by the template, not left out, and has the mark %s",
+    "IMP-01@poc FR 16: a %s row is read by the template, not left out, and has the mark %s",
     async (state, mark) => {
       const report = await read("revolut.account.csv", new TextEncoder().encode(csv(state)));
       expect(report.rowStates).toEqual({ ok: 3, flagged: 0, filtered: 0 });
@@ -110,7 +110,7 @@ describe("IMP-10@PoC FR 11, IMP-01@PoC FR 16: Revolut — every state is read, w
   );
 });
 
-describe("IMP-10@PoC FR 11: BBVA account — variants of the export", () => {
+describe("IMP-10@poc FR 11: BBVA account — variants of the export", () => {
   const preamble = [
     ["Últimos movimientos"],
     ["Cuenta", "ES00 0000 0000 0000 0000 0001"],
@@ -178,13 +178,13 @@ describe("IMP-10@PoC FR 11: BBVA account — variants of the export", () => {
     ["2025-03-01", "1800.00"],
   ];
 
-  it("IMP-10@PoC FR 11: the header F. VALOR / F. CONTABLE is read like F.Valor / Fecha", async () => {
+  it("IMP-10@poc FR 11: the header F. VALOR / F. CONTABLE is read like F.Valor / Fecha", async () => {
     const report = await read("bbva.account.xlsx", sheet(VARIANT, 0));
     expect(report.rowStates).toEqual({ ok: 2, flagged: 0, filtered: 0 });
     expect(shown(report)).toEqual(READ);
   });
 
-  it("IMP-10@PoC FR 11: a table that starts in column C is read like one that starts in column A", async () => {
+  it("IMP-10@poc FR 11: a table that starts in column C is read like one that starts in column A", async () => {
     for (const header of [HEADER, VARIANT]) {
       const report = await read("bbva.account.xlsx", sheet(header, 2));
       expect(report.rowStates).toEqual({ ok: 2, flagged: 0, filtered: 0 });
@@ -193,7 +193,7 @@ describe("IMP-10@PoC FR 11: BBVA account — variants of the export", () => {
     }
   });
 
-  it("IMP-10@PoC FR 11: Observaciones joins the description after Concepto (the sources read it as the bank's note on the operation)", async () => {
+  it("IMP-10@poc FR 11: Observaciones joins the description after Concepto (the sources read it as the bank's note on the operation)", async () => {
     const report = await read("bbva.account.xlsx", sheet(HEADER, 0));
     expect(report.events.map((e) => e.description)).toEqual([
       "MERCADO FICTICIO · Tarjeta 0001",
@@ -202,14 +202,14 @@ describe("IMP-10@PoC FR 11: BBVA account — variants of the export", () => {
   });
 });
 
-describe("IMP-10@PoC FR 11: monobank — the Latin «i» and the Cyrillic «і» in «Дата i час операції»", () => {
+describe("IMP-10@poc FR 11: monobank — the Latin «i» and the Cyrillic «і» in «Дата i час операції»", () => {
   const rows = (first: string) =>
     [
       `"${first}","Деталі операції","MCC","Сума в валюті картки (UAH)","Сума в валюті операції","Валюта","Курс","Сума комісій (UAH)","Сума кешбеку (UAH)","Залишок після операції"`,
       `"05.03.2025 12:14:07","Вигадана кав'ярня","5814","-120.50","-120.50","UAH","—","0.00","1.20","8420.10"`,
     ].join("\n");
 
-  it("IMP-10@PoC FR 11: the Latin «i» header reads the row with no warning; the Cyrillic «і» reads it too (the header text only warns)", async () => {
+  it("IMP-10@poc FR 11: the Latin «i» header reads the row with no warning; the Cyrillic «і» reads it too (the header text only warns)", async () => {
     const latin = await read("monobank.card.csv", new TextEncoder().encode(rows("Дата i час операції")));
     expect(latin.rowStates).toEqual({ ok: 1, flagged: 0, filtered: 0 });
     expect(latin.warnings).toEqual([]);
@@ -218,7 +218,7 @@ describe("IMP-10@PoC FR 11: monobank — the Latin «i» and the Cyrillic «і»
     expect(cyrillic.warnings).toEqual([{ code: "header-mismatch", path: "columns[0].header" }]);
   });
 
-  it("IMP-10@PoC FR 11: BBVA loan and Raiffeisen Україна are marked as unverified formats (confidence low)", () => {
+  it("IMP-10@poc FR 11: BBVA loan and Raiffeisen Україна are marked as unverified formats (confidence low)", () => {
     for (const key of ["bbva.loan.xlsx", "raiffeisen-ua.account.csv"])
       expect(template(key).note, key).toContain("Format unverified (confidence low)");
   });

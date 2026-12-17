@@ -22,7 +22,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Security review of #893 (IMP-09@PoC FR 8): the format signature kept in the clear in `file_parses.format_signature` and
+ * Security review of #893 (IMP-09@poc FR 8): the format signature kept in the clear in `file_parses.format_signature` and
  * returned by `GET …/parse` holds no value of the file — also when a chosen template's header row is a row of data in
  * this file (the rows themselves are only ever sealed) — and a file whose header does not fit the parse view's contract
  * still parses and still has a parse view. Real PostgreSQL, real API, real parse worker; every name and file is synthetic.
@@ -220,7 +220,7 @@ afterAll(async () => {
 });
 
 describe("#893 security: the format signature in the clear", () => {
-  it("IMP-09@PoC FR 8: a chosen template whose header row is a row of data in this file keeps no word of that row", async () => {
+  it("IMP-09@poc FR 8: a chosen template whose header row is a row of data in this file keeps no word of that row", async () => {
     const space = await newSpace();
     const saved = await call(space, "POST", "/v1/import/recipes", {
       name: "Синтетичний",
@@ -247,7 +247,7 @@ describe("#893 security: the format signature in the clear", () => {
     expect(JSON.stringify(file.format ?? null).toLowerCase()).not.toContain("вигадка");
   });
 
-  it("IMP-09@PoC FR 8: a chosen template made for this read of a row of data — the kept signature is the file's own header, no word of that row", async () => {
+  it("IMP-09@poc FR 8: a chosen template made for this read of a row of data — the kept signature is the file's own header, no word of that row", async () => {
     const space = await newSpace();
     // The template's fingerprint is the one its read of this file gives (header row 2 = the first row of data), so the
     // chosen read matches it; the signature kept is still the file's read without a template.
@@ -284,7 +284,7 @@ describe("#893 security: the format signature in the clear", () => {
     expect(JSON.stringify(file.format).toLowerCase()).not.toContain("зарплата");
   });
 
-  it("IMP-09@PoC FR 8: a header cell over 200 characters — the file is parsed and its parse view answers", async () => {
+  it("IMP-09@poc FR 8: a header cell over 200 characters — the file is parsed and its parse view answers", async () => {
     const space = await newSpace();
     const bytes = text([`Дата;Сума;${"а".repeat(250)}`, "15.03.2026;500,00;x", "20.03.2026;-60,00;y"]);
     const file = await parsed(space, bytes, space.eur, "dovga-kolonka.csv");
@@ -292,7 +292,7 @@ describe("#893 security: the format signature in the clear", () => {
     expect(file.format).toBeNull();
   });
 
-  it("IMP-09@PoC FR 8: a header over the column's 128 KiB check — the parse ends", async () => {
+  it("IMP-09@poc FR 8: a header over the column's 128 KiB check — the parse ends", async () => {
     const space = await newSpace();
     const wide = Array.from({ length: 5 }, () => "а".repeat(30_000)).join(";");
     const bytes = text([`Дата;Сума;${wide}`, "15.03.2026;500,00;x;y;z;u;v", "20.03.2026;-60,00;y;y;z;u;v"]);

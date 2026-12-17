@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { planImport } from "../../duplicate-matching/index.ts";
 
 /**
- * IMP-14@PoC FR 4, AC2: the corrected rows come back as an ordinary import and go through the same duplicate plan; the
+ * IMP-14@poc FR 4, AC2: the corrected rows come back as an ordinary import and go through the same duplicate plan; the
  * same file a second time gives duplicates only. In memory; synthetic rows.
  */
 const HOUSEHOLD = "00000000-0000-4000-8000-0000000000a1";
@@ -22,8 +22,8 @@ const incoming = fixed.map((r) => ({
   status: "posted" as const,
 }));
 
-describe("IMP-14@PoC FR 4: the corrected rows are imported by an ordinary import", () => {
-  it("IMP-14@PoC AC2: the same file a second time marks all 3 rows as duplicates and creates nothing new", async () => {
+describe("IMP-14@poc FR 4: the corrected rows are imported by an ordinary import", () => {
+  it("IMP-14@poc AC2: the same file a second time marks all 3 rows as duplicates and creates nothing new", async () => {
     const known = incoming.map((r, i) => ({
       transactionId: `00000000-0000-4000-8000-00000000010${i}`,
       accountId: ACCOUNT,
@@ -47,7 +47,7 @@ describe("IMP-14@PoC FR 4: the corrected rows are imported by an ordinary import
     expect(plan.map((o) => o.kind)).toEqual(["duplicate", "duplicate", "duplicate"]);
   });
 
-  it("IMP-14@PoC AC2: with nothing imported yet the same rows are new: the plan is the ordinary one, no special case for the file's origin", async () => {
+  it("IMP-14@poc AC2: with nothing imported yet the same rows are new: the plan is the ordinary one, no special case for the file's origin", async () => {
     const plan = await planImport({ candidates: { page: async () => [] } }, HOUSEHOLD, {
       batchId: "00000000-0000-4000-8000-0000000000b2",
       accountId: ACCOUNT,

@@ -13,7 +13,7 @@ import { fakeFlags } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Security review of PR #99 (ACC-01@PoC part c1): the session → space binding of src/api.ts observed through the
+ * Security review of PR #99 (ACC-01@poc part c1): the session → space binding of src/api.ts observed through the
  * API on a real PostgreSQL. A probe route of the household module reads the space record under `ctx.inHousehold`,
  * so the test sees which space the database bound for the session, not only that the request was allowed.
  */

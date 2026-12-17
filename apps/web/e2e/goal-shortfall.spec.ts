@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
 /**
- * BUD-05@PoC EC1 (owner decision 2026-11-30, (а); board PocPlanGoalCardShortfall) in a real browser at 1280 px: the
+ * BUD-05@poc EC1 (owner decision 2026-11-30, (а); board PocPlanGoalCardShortfall) in a real browser at 1280 px: the
  * envelopes of «Ощадний» exceed its balance, so the goal card shows the warning with the shortfall and «Зменшити
  * конверт»; with two goals on the account the user picks the goal to take the difference from, and «Змінити ціль» of
  * that goal opens on step 2 with the reduced start amount. Long names (60+ characters, one word without spaces) and a
@@ -83,7 +83,7 @@ async function answer(page: Page) {
   );
 }
 
-test("BUD-05@PoC EC1: the warning with the shortfall and «Зменшити конверт» fit the card at 1280 px with long names; the choice among two goals opens «Змінити ціль» with the reduced start", async ({
+test("BUD-05@poc EC1: the warning with the shortfall and «Зменшити конверт» fit the card at 1280 px with long names; the choice among two goals opens «Змінити ціль» with the reduced start", async ({
   page,
 }) => {
   await answer(page);
@@ -110,7 +110,7 @@ test("BUD-05@PoC EC1: the warning with the shortfall and «Зменшити ко
   expect(m.overflow).toBe(0);
   expect(m.noteRight).toBeLessThanOrEqual(m.cardRight);
   expect(m.buttonRight).toBeLessThanOrEqual(m.noteRight);
-  // CMP-01@PoC AC10: an `md` button is 36 px high visible (its 44 px hit area is an invisible extension).
+  // CMP-01@poc AC10: an `md` button is 36 px high visible (its 44 px hit area is an invisible extension).
   expect(m.buttonHeight).toBeGreaterThanOrEqual(36);
   expect(m.textLeft).toBeGreaterThan(m.noteLeft);
 

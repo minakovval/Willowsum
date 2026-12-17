@@ -9,7 +9,7 @@ import {
 } from "./index.ts";
 
 /**
- * FIN-04@PoC FR 10, AC6 and the edge cases of the letter (owner decision 2026-11-12: PoC alerts are letters from
+ * FIN-04@poc FR 10, AC6 and the edge cases of the letter (owner decision 2026-11-12: PoC alerts are letters from
  * the app): one letter to the product owner per discrepancy period, the claim given back when sending fails, no
  * amounts or ids in the letter, a missing recipient only logged. The clock is injected and fixed per test.
  */
@@ -89,8 +89,8 @@ function setup(options: { recipient?: boolean } = {}) {
   };
 }
 
-describe("FIN-04@PoC FR 10: one letter to the product owner per discrepancy period", () => {
-  it("FIN-04@PoC AC6, ARC-11 FR 24: a discrepancy sends one letter with the kinds and counts; the claim holds the clock's time", async () => {
+describe("FIN-04@poc FR 10: one letter to the product owner per discrepancy period", () => {
+  it("FIN-04@poc AC6, ARC-11 FR 24: a discrepancy sends one letter with the kinds and counts; the claim holds the clock's time", async () => {
     const t = setup();
     await t.run(findings({ "unbalanced-entry": 2 }), 1);
     expect(t.letters).toEqual([{ findings: findings({ "unbalanced-entry": 2 }), failedSpaces: 1 }]);
@@ -100,7 +100,7 @@ describe("FIN-04@PoC FR 10: one letter to the product owner per discrepancy peri
     ]);
   });
 
-  it("FIN-04@PoC AC6: the same findings on the next daily runs send no more letters", async () => {
+  it("FIN-04@poc AC6: the same findings on the next daily runs send no more letters", async () => {
     const t = setup();
     const same = findings({ "empty-entry": 1, "reversal-mismatch": 3 });
     await t.run(same);
@@ -113,7 +113,7 @@ describe("FIN-04@PoC FR 10: one letter to the product owner per discrepancy peri
     expect(t.events.filter((e) => e.kind === "alert-sent")).toHaveLength(1);
   });
 
-  it("FIN-04@PoC FR 10: changed findings start a new period and send a new letter", async () => {
+  it("FIN-04@poc FR 10: changed findings start a new period and send a new letter", async () => {
     const t = setup();
     await t.run(findings({ "unbalanced-entry": 1 }));
     t.nextDay();
@@ -126,7 +126,7 @@ describe("FIN-04@PoC FR 10: one letter to the product owner per discrepancy peri
     expect(t.letters.map((l) => l.findings["unbalanced-entry"])).toEqual([1, 2, 2, 1]);
   });
 
-  it("FIN-04@PoC FR 10: a clean run ends the period; the same discrepancy later sends a letter again", async () => {
+  it("FIN-04@poc FR 10: a clean run ends the period; the same discrepancy later sends a letter again", async () => {
     const t = setup();
     const broken = findings({ "reversal-mismatch": 1 });
     await t.run(broken);
@@ -139,7 +139,7 @@ describe("FIN-04@PoC FR 10: one letter to the product owner per discrepancy peri
     expect(t.letters).toHaveLength(2);
   });
 
-  it("FIN-04@PoC FR 10: a run where some spaces failed is not clean — the period goes on, no letter of its own", async () => {
+  it("FIN-04@poc FR 10: a run where some spaces failed is not clean — the period goes on, no letter of its own", async () => {
     const t = setup();
     const broken = findings({ "reversal-mismatch": 1 });
     await t.run(broken);
@@ -160,7 +160,7 @@ describe("FIN-04@PoC FR 10: one letter to the product owner per discrepancy peri
   });
 });
 
-describe("FIN-04@PoC EC2: the letter could not be sent — the claim is released, the next run sends it", () => {
+describe("FIN-04@poc EC2: the letter could not be sent — the claim is released, the next run sends it", () => {
   it("a failed send reports alert-failed with the error class only, and gives the claim back", async () => {
     const t = setup();
     const broken = findings({ "unbalanced-entry": 1 });
@@ -197,7 +197,7 @@ describe("FIN-04@PoC EC2: the letter could not be sent — the claim is released
   });
 });
 
-describe("FIN-04@PoC EC3: no recipient configured — an error event, no letter, no crash", () => {
+describe("FIN-04@poc EC3: no recipient configured — an error event, no letter, no crash", () => {
   it("a discrepancy without a recipient reports recipient-missing and claims nothing", async () => {
     const t = setup({ recipient: false });
     await expect(t.run(findings({ "empty-entry": 1 }))).resolves.toBeUndefined();
@@ -212,7 +212,7 @@ describe("FIN-04@PoC EC3: no recipient configured — an error event, no letter,
   });
 });
 
-describe("FIN-04@PoC FR 10: the letter and the period key hold only the kinds and counts of findings", () => {
+describe("FIN-04@poc FR 10: the letter and the period key hold only the kinds and counts of findings", () => {
   it("the letter names each failing check with its count, and the spaces that could not be checked", () => {
     const letter = integrityAlertMessage({
       findings: findings({ "unbalanced-entry": 3, "reversal-mismatch": 1 }),

@@ -6,7 +6,7 @@ import { BarChart, type BarChartProps } from "./BarChart.tsx";
 import { LineChart, type LineChartProps } from "./LineChart.tsx";
 
 /**
- * DS-15@PoC (chart forms) and DS-16@PoC (axes, labels, legend, tooltips) checked on the two charts that exist:
+ * DS-15@poc (chart forms) and DS-16@poc (axes, labels, legend, tooltips) checked on the two charts that exist:
  * `LineChart` and `BarChart`. The donut, distribution bar, sparkline, investment and goal-progress charts, and the
  * step value chart of a physical asset, are other requirements (CHT-*) and have no code yet.
  */
@@ -60,20 +60,20 @@ const six = Array.from({ length: 6 }, (_, i) => ({
 
 afterEach(cleanup);
 
-describe("DS-15@PoC chart forms", () => {
-  it("DS-15@PoC FR 3: there is no pie chart — the library offers a bar chart and a line chart, and no component or option draws a circle by sectors", () => {
+describe("DS-15@poc chart forms", () => {
+  it("DS-15@poc FR 3: there is no pie chart — the library offers a bar chart and a line chart, and no component or option draws a circle by sectors", () => {
     const index = readFileSync(resolve(process.cwd(), "src/index.ts"), "utf8");
     expect(index).not.toMatch(/export \{[^}]*\b(PieChart|Pie)\b/);
     for (const file of ["BarChart.tsx", "LineChart.tsx", "shared.tsx"])
       expect(source(file)).not.toMatch(/pie|sector/i);
   });
 
-  it("DS-15@PoC FR 6: this release has no treemap, no waterfall and no heat map component", () => {
+  it("DS-15@poc FR 6: this release has no treemap, no waterfall and no heat map component", () => {
     const index = readFileSync(resolve(process.cwd(), "src/index.ts"), "utf8");
     expect(index).not.toMatch(/Treemap|Waterfall|Heatmap|HeatMap/);
   });
 
-  it("DS-15@PoC FR 8: the markers stay circles on any width of the chart", () => {
+  it("DS-15@poc FR 8: the markers stay circles on any width of the chart", () => {
     for (const width of [320, 480, 960]) {
       const { container } = line({ width });
       const circles = container.querySelectorAll("circle");
@@ -84,8 +84,8 @@ describe("DS-15@PoC chart forms", () => {
   });
 });
 
-describe("DS-16@PoC axes, labels, legend and tooltips", () => {
-  it("DS-16@PoC AC1: net worth from 120 000 to 128 450 € has abbreviated axis labels «120 тис.» and its neighbours in ink-muted tabular figures, with no trailing zeros", () => {
+describe("DS-16@poc axes, labels, legend and tooltips", () => {
+  it("DS-16@poc AC1: net worth from 120 000 to 128 450 € has abbreviated axis labels «120 тис.» and its neighbours in ink-muted tabular figures, with no trailing zeros", () => {
     const { container } = line();
     const ticks = [...container.querySelectorAll("text.ws-chart-axis.ws-tabular")].map((t) =>
       norm(t.textContent),
@@ -96,13 +96,13 @@ describe("DS-16@PoC axes, labels, legend and tooltips", () => {
     expect(css).toMatch(/\.ws-chart-axis\s*\{[^}]*fill:\s*var\(--ws-ink-muted\)/);
   });
 
-  it("DS-16@PoC AC3: a bar chart of 6 columns has a value label over every column, a chart of 7 columns has none", () => {
+  it("DS-16@poc AC3: a bar chart of 6 columns has a value label over every column, a chart of 7 columns has none", () => {
     expect(bars(6).container.querySelectorAll(".ws-chart-value")).toHaveLength(6);
     cleanup();
     expect(bars(7).container.querySelectorAll(".ws-chart-value")).toHaveLength(0);
   });
 
-  it("DS-16@PoC AC4: with 6 lines the legend is a group of radio buttons; the arrow keys move the choice to the third row, which becomes the thick brand-2 line and the others thin grey", () => {
+  it("DS-16@poc AC4: with 6 lines the legend is a group of radio buttons; the arrow keys move the choice to the third row, which becomes the thick brand-2 line and the others thin grey", () => {
     const { container } = line({ series: six });
     const radios = within(screen.getByRole("radiogroup", { name: "Виділити лінію" })).getAllByRole("radio");
     expect(radios).toHaveLength(6);
@@ -114,7 +114,7 @@ describe("DS-16@PoC axes, labels, legend and tooltips", () => {
       expect(path(id).getAttribute("stroke")).toBe("var(--ws-border-control)");
   });
 
-  it("DS-16@PoC AC5: Esc closes the tooltip of a focused column", () => {
+  it("DS-16@poc AC5: Esc closes the tooltip of a focused column", () => {
     // Seven columns carry no value labels, so the tooltip is the only place of the value.
     bars(7);
     const column = screen.getAllByRole("img").find((el) => el.getAttribute("tabindex") === "0")!;
@@ -125,7 +125,7 @@ describe("DS-16@PoC axes, labels, legend and tooltips", () => {
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
 
-  it("DS-16@PoC AC7: the grid lines are 1 px line, the value labels stand in one column to the right outside the plot", () => {
+  it("DS-16@poc AC7: the grid lines are 1 px line, the value labels stand in one column to the right outside the plot", () => {
     expect(css).toMatch(/\.ws-chart-grid\s*\{[^}]*stroke:\s*var\(--ws-line\);[^}]*stroke-width:\s*1px/);
     const { container } = line();
     const labels = [...container.querySelectorAll("text.ws-chart-axis.ws-tabular")];
@@ -137,7 +137,7 @@ describe("DS-16@PoC axes, labels, legend and tooltips", () => {
     expect(x).toBeGreaterThanOrEqual(gridEnd);
   });
 
-  it("DS-16@PoC FR 10: columns are rounded by 4 px at the data end (the 2 px gap of stacked segments is `GAP` in BarChart.tsx, not exported)", () => {
+  it("DS-16@poc FR 10: columns are rounded by 4 px at the data end (the 2 px gap of stacked segments is `GAP` in BarChart.tsx, not exported)", () => {
     const { container } = bars(3);
     const bar = container.querySelector(".ws-chart-bar rect, .ws-chart-bar path")!;
     // The path goes up the side, curves by 4 px into the top edge and back down: «V68 Q82 64 86 64 … Q126 64 126 68».
@@ -149,7 +149,7 @@ describe("DS-16@PoC axes, labels, legend and tooltips", () => {
     expect(d.match(/Q/g)).toHaveLength(2);
   });
 
-  it("DS-16@PoC FR 11: the points of a line are real circles at any width, and the last point has the marker of the series", () => {
+  it("DS-16@poc FR 11: the points of a line are real circles at any width, and the last point has the marker of the series", () => {
     const { container } = line({ width: 300 });
     expect(container.querySelectorAll("circle").length).toBeGreaterThan(0);
     expect(container.querySelector("ellipse")).toBeNull();

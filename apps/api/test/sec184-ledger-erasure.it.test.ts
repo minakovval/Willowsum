@@ -4,7 +4,7 @@ import { personWithSpace, spaceRows, withTestErasureDatabases } from "./erasure-
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Security review of #184 (NFR-12@PoC FR 3, review of #174 item 1): the ledger's erasure deletes the space's queue
+ * Security review of #184 (NFR-12@poc FR 3, review of #174 item 1): the ledger's erasure deletes the space's queue
  * jobs too, not only its events. No ledger job exists yet in the product, so a job row is seeded here.
  */
 let db: RealModulesDatabase;

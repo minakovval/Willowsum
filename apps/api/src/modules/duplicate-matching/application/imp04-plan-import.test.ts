@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { IncomingRow, KnownTransaction } from "../domain/index.ts";
 import { PLAN_EXISTING_MAX, PLAN_PAGE, planImport, PlanTooLargeError, type PlanDeps } from "./index.ts";
 
-/** IMP-04@PoC a): the plan reads the account's window page by page through the transactions port. Synthetic data. */
+/** IMP-04@poc a): the plan reads the account's window page by page through the transactions port. Synthetic data. */
 const row = (n: number, date: string): IncomingRow => ({
   row: n,
   date,
@@ -42,8 +42,8 @@ function port(total: number) {
   return { deps, calls };
 }
 
-describe("IMP-04@PoC FR 1: the plan reads the account's window through transactions' `ImportCandidates`", () => {
-  it("IMP-04@PoC FR 1: pages of PLAN_PAGE after the last (date, id), in the rows' dates ± 10 days", async () => {
+describe("IMP-04@poc FR 1: the plan reads the account's window through transactions' `ImportCandidates`", () => {
+  it("IMP-04@poc FR 1: pages of PLAN_PAGE after the last (date, id), in the rows' dates ± 10 days", async () => {
     const { deps, calls } = port(PLAN_PAGE + 5);
     const out = await planImport(deps, "h", {
       batchId: "new",
@@ -58,7 +58,7 @@ describe("IMP-04@PoC FR 1: the plan reads the account's window through transacti
     expect(out.map((o) => o.kind)).toEqual(["duplicate", "possible-duplicate"]);
   });
 
-  it("IMP-04@PoC FR 3: the same file applied — nothing is read", async () => {
+  it("IMP-04@poc FR 3: the same file applied — nothing is read", async () => {
     const { deps, calls } = port(3);
     const out = await planImport(deps, "h", {
       batchId: "new",
@@ -70,7 +70,7 @@ describe("IMP-04@PoC FR 1: the plan reads the account's window through transacti
     expect(out[0]!.kind).toBe("already-imported");
   });
 
-  it("IMP-04@PoC FR 1: more than PLAN_EXISTING_MAX transactions in the window — refused, nothing planned", async () => {
+  it("IMP-04@poc FR 1: more than PLAN_EXISTING_MAX transactions in the window — refused, nothing planned", async () => {
     const { deps } = port(PLAN_EXISTING_MAX + PLAN_PAGE);
     await expect(
       planImport(deps, "h", {

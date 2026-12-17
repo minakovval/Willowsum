@@ -9,7 +9,7 @@ import { AmountField, Field, type AmountFieldProps } from "./Field.tsx";
 import { nameLength } from "./graphemes.ts";
 
 /**
- * DS-03@PoC б) and DS-05@PoC FR 12: the name fields (40 characters with a visible counter) and the errors of the
+ * DS-03@poc б) and DS-05@poc FR 12: the name fields (40 characters with a visible counter) and the errors of the
  * amount field («3 000,005» for euro, letters). The rest of the field is CMP-02 (`Field.test.tsx`).
  */
 
@@ -66,8 +66,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("DS-03@PoC б) name and amount fields", () => {
-  it("DS-03@PoC AC8: the 41st character of an account name is not added and the counter shows 40 of 40", () => {
+describe("DS-03@poc б) name and amount fields", () => {
+  it("DS-03@poc AC8: the 41st character of an account name is not added and the counter shows 40 of 40", () => {
     render(wrap(<AccountName initial={"Рахунок ".repeat(5)} />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Назва рахунку" });
     expect(input.value).toHaveLength(40);
@@ -82,7 +82,7 @@ describe("DS-03@PoC б) name and amount fields", () => {
     expect(counterOf(input)).toBe("40 / 40");
   });
 
-  it("DS-03@PoC FR 13: a name is limited to 40 characters as the server counts them (code points), never cut inside a flag or a family emoji, and the counter is read with the field", () => {
+  it("DS-03@poc FR 13: a name is limited to 40 characters as the server counts them (code points), never cut inside a flag or a family emoji, and the counter is read with the field", () => {
     const flag = "\u{1F1FA}\u{1F1E6}"; // 2 code points, 4 UTF-16 units
     const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}"; // 5 code points, 8 UTF-16 units
     expect(nameLength(flag + family + "й")).toBe(8);
@@ -115,7 +115,7 @@ describe("DS-03@PoC б) name and amount fields", () => {
     expect(input.value).toBe("а".repeat(37));
   });
 
-  it("DS-03@PoC AC3: «3 000,005» for euro shows on leaving «Помилка. …» about 2 decimal places with the marker in place of the hint, the loss state, and saves nothing", () => {
+  it("DS-03@poc AC3: «3 000,005» for euro shows on leaving «Помилка. …» about 2 decimal places with the marker in place of the hint, the loss state, and saves nothing", () => {
     const spy = vi.fn();
     render(wrap(<Amount label="Сума" currency="EUR" hint="До 999 999 999,99" spy={spy} />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Сума" });
@@ -153,7 +153,7 @@ describe("DS-03@PoC б) name and amount fields", () => {
     expect(screen.getByTestId("state").textContent).toBe("12345678901234567.89");
   });
 
-  it("DS-03@PoC AC4: letters in the amount show on submitting the form «Помилка. Введіть число, наприклад 3 000,00.», announced at once with the field's name", () => {
+  it("DS-03@poc AC4: letters in the amount show on submitting the form «Помилка. Введіть число, наприклад 3 000,00.», announced at once with the field's name", () => {
     const spy = vi.fn();
     const submitted = vi.fn();
     render(
@@ -189,7 +189,7 @@ describe("DS-03@PoC б) name and amount fields", () => {
     );
   });
 
-  it("DS-03@PoC AC4: of two amount fields in error, only the first takes the focus on submit", () => {
+  it("DS-03@poc AC4: of two amount fields in error, only the first takes the focus on submit", () => {
     render(
       wrap(
         <form onSubmit={(e) => e.preventDefault()}>
@@ -205,7 +205,7 @@ describe("DS-03@PoC б) name and amount fields", () => {
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Сума" }));
   });
 
-  it("DS-03@PoC AC4: the error texts are in the uk and en catalogues and the shown error starts with the error word in both", () => {
+  it("DS-03@poc AC4: the error texts are in the uk and en catalogues and the shown error starts with the error word in both", () => {
     expect(translate("uk", "field.error.word")).toBe("Помилка.");
     expect(translate("en", "field.error.word")).toBe("Error.");
     // Each error has its own English text, not the Ukrainian fallback.
@@ -228,8 +228,8 @@ describe("DS-03@PoC б) name and amount fields", () => {
   });
 });
 
-describe("DS-05@PoC FR 12 name field", () => {
-  it("DS-05@PoC FR 12: a pasted name longer than 40 characters is kept to its first 40, the field does not grow and the counter sits inside it", () => {
+describe("DS-05@poc FR 12 name field", () => {
+  it("DS-05@poc FR 12: a pasted name longer than 40 characters is kept to its first 40, the field does not grow and the counter sits inside it", () => {
     render(wrap(<AccountName />));
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Назва рахунку" });
     expect(counterOf(input)).toBe("0 / 40");

@@ -19,8 +19,8 @@ const item = (n: number, outcome: SummaryItem["outcome"], issue: string | null =
   issue,
 });
 
-describe("DAT-03@PoC: the rules of a bulk action", () => {
-  it("DAT-03@PoC FR 3: the summary counts what changes and what is skipped, by reason", () => {
+describe("DAT-03@poc: the rules of a bulk action", () => {
+  it("DAT-03@poc FR 3: the summary counts what changes and what is skipped, by reason", () => {
     const items = [
       ...Array.from({ length: 10 }, (_, i) => item(i, "pending")),
       item(10, "unchanged"),
@@ -34,7 +34,7 @@ describe("DAT-03@PoC: the rules of a bulk action", () => {
     });
   });
 
-  it("DAT-03@PoC FR 4: examples of each reason, at most 3, in the selection's order, with the issue of «невалідний»", () => {
+  it("DAT-03@poc FR 4: examples of each reason, at most 3, in the selection's order, with the issue of «невалідний»", () => {
     const items = [
       item(1, "unavailable"),
       item(2, "invalid", "label.refused"),
@@ -51,18 +51,18 @@ describe("DAT-03@PoC: the rules of a bulk action", () => {
     ]);
   });
 
-  it("DAT-03@PoC FR 6: more than 50 records run in the background", () => {
+  it("DAT-03@poc FR 6: more than 50 records run in the background", () => {
     expect(FOREGROUND_MAX).toBe(50);
     expect(runsInBackground(50)).toBe(false);
     expect(runsInBackground(51)).toBe(true);
   });
 
-  it("DAT-03@PoC FR 7: at most 500 records; a repeated id is one record", () => {
+  it("DAT-03@poc FR 7: at most 500 records; a repeated id is one record", () => {
     expect(BULK_ITEMS_MAX).toBe(500);
     expect(distinctIds(["A", "a", "b"])).toEqual(["a", "b"]);
   });
 
-  it("DAT-03@PoC FR 8: «Відмінити» for 24 hours after the end of a completed or interrupted action", () => {
+  it("DAT-03@poc FR 8: «Відмінити» for 24 hours after the end of a completed or interrupted action", () => {
     const end = Date.parse("2026-10-17T10:00:00Z");
     expect(UNDO_WINDOW_MS).toBe(24 * HOUR);
     expect(undoRemainingMs({ status: "completed", endedAt: end }, end + 3 * HOUR)).toBe(21 * HOUR);
@@ -71,12 +71,12 @@ describe("DAT-03@PoC: the rules of a bulk action", () => {
     expect(undoRemainingMs({ status: "undone", endedAt: end }, end)).toBe(0);
   });
 
-  it("DAT-03@PoC AC4: 25 hours after the end nothing is left of the window", () => {
+  it("DAT-03@poc AC4: 25 hours after the end nothing is left of the window", () => {
     const end = Date.parse("2026-10-17T10:00:00Z");
     expect(undoRemainingMs({ status: "completed", endedAt: end }, end + 25 * HOUR)).toBe(0);
   });
 
-  it("DAT-03@PoC FR 5: a record still at its snapshot's version is written with the single edit's rules", () => {
+  it("DAT-03@poc FR 5: a record still at its snapshot's version is written with the single edit's rules", () => {
     expect(
       decideTurn({ versionBefore: 3, after: { label: "a" } }, { version: 3, values: { label: "b" } }),
     ).toEqual({
@@ -84,7 +84,7 @@ describe("DAT-03@PoC: the rules of a bulk action", () => {
     });
   });
 
-  it("DAT-03@PoC EC1: a record changed by another user since the snapshot is a conflict; a gone one is unavailable", () => {
+  it("DAT-03@poc EC1: a record changed by another user since the snapshot is a conflict; a gone one is unavailable", () => {
     expect(
       decideTurn({ versionBefore: 3, after: { label: "a" } }, { version: 4, values: { label: "c" } }),
     ).toEqual({
@@ -97,7 +97,7 @@ describe("DAT-03@PoC: the rules of a bulk action", () => {
     });
   });
 
-  it("DAT-03@PoC EC2: a record this action already wrote before a failure is not written again", () => {
+  it("DAT-03@poc EC2: a record this action already wrote before a failure is not written again", () => {
     expect(
       decideTurn(
         { versionBefore: 3, after: { label: "a" } },

@@ -9,23 +9,23 @@ import { parseRefusal } from "./parse.ts";
 const parsed = (needsReview = false) => ({ state: "parsed" as const, needsReview });
 const failed = { state: "failed" as const, needsReview: false };
 
-describe("IMP-01@PoC FR 10: the batch's state once every file is parsed", () => {
-  it("IMP-01@PoC FR 10: every file parsed with nothing to review — «розібрано»; anything to review — «потребує перегляду»", () => {
+describe("IMP-01@poc FR 10: the batch's state once every file is parsed", () => {
+  it("IMP-01@poc FR 10: every file parsed with nothing to review — «розібрано»; anything to review — «потребує перегляду»", () => {
     expect(batchStateAfterParse([parsed(), parsed()])).toBe("parsed");
     expect(batchStateAfterParse([parsed(), parsed(true)])).toBe("needs-review");
   });
 
-  it("IMP-01@PoC FR 6: every accepted file refused — «не вдалося розібрати»; some refused — «потребує перегляду»", () => {
+  it("IMP-01@poc FR 6: every accepted file refused — «не вдалося розібрати»; some refused — «потребує перегляду»", () => {
     expect(batchStateAfterParse([failed, failed])).toBe("failed");
     expect(batchStateAfterParse([parsed(), failed])).toBe("needs-review");
   });
 
-  it("IMP-19@PoC FR 5: while a file is pending the batch stays «в обробці»", () => {
+  it("IMP-19@poc FR 5: while a file is pending the batch stays «в обробці»", () => {
     expect(batchStateAfterParse([parsed(), { state: "pending", needsReview: false }])).toBeNull();
     expect(batchStateAfterParse([])).toBeNull();
   });
 
-  it("IMP-01@PoC FR 21: a parse starts from a new batch or again from a parsed or failed one, never from another state", () => {
+  it("IMP-01@poc FR 21: a parse starts from a new batch or again from a parsed or failed one, never from another state", () => {
     expect(["uploaded", "parsed", "needs-review", "failed"].every((s) => takesParse(s as never))).toBe(true);
     for (const s of ["processing", "applied", "rolled-back", "cancelled"])
       expect(takesParse(s as never)).toBe(false);
@@ -33,8 +33,8 @@ describe("IMP-01@PoC FR 10: the batch's state once every file is parsed", () => 
   });
 });
 
-describe("IMP-01@PoC FR 15: the reason a file could not be parsed", () => {
-  it("IMP-01@PoC FR 15: file-storage's text for its codes, the parse step's own for the rest; an unknown code is «Файл пошкоджено»", () => {
+describe("IMP-01@poc FR 15: the reason a file could not be parsed", () => {
+  it("IMP-01@poc FR 15: file-storage's text for its codes, the parse step's own for the rest; an unknown code is «Файл пошкоджено»", () => {
     const storage = (code: string) =>
       code === "CORRUPTED" || code === "TOO_MANY_ROWS"
         ? { code, status: 422 as const, message: { uk: code, en: code } }
@@ -45,11 +45,11 @@ describe("IMP-01@PoC FR 15: the reason a file could not be parsed", () => {
   });
 });
 
-describe("IMP-05@PoC FR 4: the account evidence is masked at the boundary (#637 item 3)", () => {
+describe("IMP-05@poc FR 4: the account evidence is masked at the boundary (#637 item 3)", () => {
   const checks = (reasons: StatementChecks["account"]["reasons"]) =>
     ({ account: { status: "mismatch", reasons }, flags: [] }) as unknown as StatementChecks;
 
-  it("IMP-05@PoC FR 4: an IBAN or a card the parse left whole is cut to «…» and its last 4 characters", () => {
+  it("IMP-05@poc FR 4: an IBAN or a card the parse left whole is cut to «…» and its last 4 characters", () => {
     const iban = ["UA", "21", "3223130000026007233566001"].join("");
     const out = maskedChecks(
       checks([
@@ -66,11 +66,11 @@ describe("IMP-05@PoC FR 4: the account evidence is masked at the boundary (#637 
   });
 });
 
-describe("IMP-05@PoC EC3: the file's currencies are shown as codes", () => {
+describe("IMP-05@poc EC3: the file's currencies are shown as codes", () => {
   const checks = (reasons: StatementChecks["account"]["reasons"]) =>
     ({ account: { status: "mismatch", reasons }, flags: [] }) as unknown as StatementChecks;
 
-  it("IMP-05@PoC EC3: a file in two currencies other than the account's keeps both codes, not «… USD»", () => {
+  it("IMP-05@poc EC3: a file in two currencies other than the account's keeps both codes, not «… USD»", () => {
     const out = maskedChecks(
       checks([
         { kind: "currency", file: "EUR, USD", account: "UAH" },
@@ -86,7 +86,7 @@ describe("IMP-05@PoC EC3: the file's currencies are shown as codes", () => {
   });
 });
 
-describe("IMP-05@PoC FR 4: the boundary passes only currency codes for a currency reason (#637 item 3)", () => {
+describe("IMP-05@poc FR 4: the boundary passes only currency codes for a currency reason (#637 item 3)", () => {
   const checks = (file: string) =>
     ({
       account: { status: "mismatch", reasons: [{ kind: "currency", file, account: "UAH" }] },
@@ -94,19 +94,19 @@ describe("IMP-05@PoC FR 4: the boundary passes only currency codes for a currenc
     }) as unknown as StatementChecks;
   const digits = (n: number) => Array.from({ length: n }, (_, i) => String((i * 7 + 4) % 10)).join("");
 
-  it("IMP-05@PoC FR 4: a card number with spaces in a currency reason is masked", () => {
+  it("IMP-05@poc FR 4: a card number with spaces in a currency reason is masked", () => {
     const card = [digits(4), digits(4), digits(4), digits(4)].join(" ");
     expect(maskedChecks(checks(card)).account.reasons[0]!.file).toMatch(/^….{0,4}$/u);
   });
 
-  it("IMP-05@PoC FR 4: a card number split as a «list of codes» is masked", () => {
+  it("IMP-05@poc FR 4: a card number split as a «list of codes» is masked", () => {
     const split = `${digits(8)}, ${digits(8)}`;
     expect(maskedChecks(checks(split)).account.reasons[0]!.file).toMatch(/^….{0,4}$/u);
   });
 });
 
-describe("IMP-05@PoC «Бізнес-правила»: numbers in a bank's text are masked in the rows' answer", () => {
-  it("IMP-05@PoC «Бізнес-правила»: an IBAN or a card number in a description shows only its last 4 characters", () => {
+describe("IMP-05@poc «Бізнес-правила»: numbers in a bank's text are masked in the rows' answer", () => {
+  it("IMP-05@poc «Бізнес-правила»: an IBAN or a card number in a description shows only its last 4 characters", () => {
     const iban = ["UA", "21", "3223130000026007233566001"].join("");
     expect(maskNumbers(`Переказ на ${iban} від Олени`)).toBe("Переказ на …6001 від Олени");
     expect(maskNumbers("Картка 4111 1111 1111 1234, кава")).toBe("Картка …1234, кава");

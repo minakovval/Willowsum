@@ -45,7 +45,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * FLW-38@PoC (wave 2 row 149, the server part of S-135 «Підсумок періоду»): `GET /v1/budget/periods/{period}/summary` —
+ * FLW-38@poc (wave 2 row 149, the server part of S-135 «Підсумок періоду»): `GET /v1/budget/periods/{period}/summary` —
  * a finished month's income and expenses against the snapshot's plan, the net flow, the savings rate and the month's
  * regular payments with their status, through the real API on a real PostgreSQL with the real categories, accounts,
  * transactions, categorization, recurring and fx-rates modules. Every name and amount is synthetic; the clock is the
@@ -340,8 +340,8 @@ afterEach(() => {
   flagsOff.clear();
 });
 
-describe("FLW-38@PoC FR 1 (security review of PR #681): «Підсумок періоду»", () => {
-  it("FLW-38@PoC FR 1 (BUD-02 FR 10): an account switched out in «Рахунки бюджету» counts in no figure of the summary", async () => {
+describe("FLW-38@poc FR 1 (security review of PR #681): «Підсумок періоду»", () => {
+  it("FLW-38@poc FR 1 (BUD-02 FR 10): an account switched out in «Рахунки бюджету» counts in no figure of the summary", async () => {
     const space = await newSpace();
     await october(space);
     const second = await account(space);
@@ -360,7 +360,7 @@ describe("FLW-38@PoC FR 1 (security review of PR #681): «Підсумок пе�
     expect(s.savingsRate).toBe("22.5");
   });
 
-  it("FLW-38@PoC FR 1 (BUD-02 FR 11): the plan is the snapshot's — a later change of the limits and the income plan leaves the finished month's plan", async () => {
+  it("FLW-38@poc FR 1 (BUD-02 FR 11): the plan is the snapshot's — a later change of the limits and the income plan leaves the finished month's plan", async () => {
     const space = await newSpace();
     const { groceries } = await october(space);
     const before = await summary(space, "2026-10");
@@ -377,7 +377,7 @@ describe("FLW-38@PoC FR 1 (security review of PR #681): «Підсумок пе�
     expect(after).toEqual(before);
   });
 
-  it("FLW-38@PoC FR 1 (isolation of the recurring reader): two spaces with a payment each — each reads its own charge only, and one space's transaction never pays the other's charge", async () => {
+  it("FLW-38@poc FR 1 (isolation of the recurring reader): two spaces with a payment each — each reads its own charge only, and one space's transaction never pays the other's charge", async () => {
     const owner = await newSpace();
     const { groceries } = await october(owner);
     const ownersPayment = await payment(owner, {
@@ -407,7 +407,7 @@ describe("FLW-38@PoC FR 1 (security review of PR #681): «Підсумок пе�
     expect(leakText(JSON.stringify(mine))).not.toContain(theirPayment);
   });
 
-  it("FLW-38@PoC FR 1 (leak): the errors of the summary carry no sum, and a scoped member learns nothing of the month", async () => {
+  it("FLW-38@poc FR 1 (leak): the errors of the summary carry no sum, and a scoped member learns nothing of the month", async () => {
     const space = await newSpace();
     await october(space);
     for (const [url, principal] of [

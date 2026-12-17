@@ -14,7 +14,7 @@ import {
 } from "./index.ts";
 
 /**
- * #623 (follow-up of #626), redone for row 231 (BUD-17@PoC FR 1; owner decision 2026-11-21, 2 б): the month's income
+ * #623 (follow-up of #626), redone for row 231 (BUD-17@poc FR 1; owner decision 2026-11-21, 2 б): the month's income
  * plan is the sum of its income categories' rows — counted once, in the grid and in the period plan alike, exactly,
  * with categories of other currencies at today's rate. Synthetic amounts only; 1 € = 50,00 UAH.
  */
@@ -79,7 +79,7 @@ function input(over: Partial<GridInput>): GridInput {
 }
 
 describe("#623, row 231: the income categories' rows count once", () => {
-  it("BUD-17@PoC FR 1: a row's cell is in its category's currency; the sum of the section is in the budget's at today's rate, named for «≈»", () => {
+  it("BUD-17@poc FR 1: a row's cell is in its category's currency; the sum of the section is in the budget's at today's rate, named for «≈»", () => {
     const g = planGrid(input({ cells: [cell("2026-12", "rent", uah("25000.50"))] }));
     expect(g.income.categories.map((r) => r.cells[0]!.amount)).toEqual([
       eur("5000"),
@@ -97,7 +97,7 @@ describe("#623, row 231: the income categories' rows count once", () => {
     expect(none.unallocated[0]).toBeNull();
   });
 
-  it("BUD-17@PoC FR 1: in every month the income total = the sum of the rows = the period plan's income plan — no double count, to the cent", () => {
+  it("BUD-17@poc FR 1: in every month the income total = the sum of the rows = the period plan's income plan — no double count, to the cent", () => {
     const months = gridMonths(TODAY);
     const cases: Partial<Record<"salary" | "rent" | "freelance", Money>>[] = [
       {},
@@ -132,7 +132,7 @@ describe("#623, row 231: the income categories' rows count once", () => {
     }
   });
 
-  it("BUD-02@PoC FR 9 (П-14): without own values (the flag `budget.plan` off) the month's plan is the categories' plans alone, to the cent", () => {
+  it("BUD-02@poc FR 9 (П-14): without own values (the flag `budget.plan` off) the month's plan is the categories' plans alone, to the cent", () => {
     expect(withCells(plan(), [], shown, { goalIds: new Set() }, rates).incomePlan).toEqual(eur("5600.10"));
   });
 });

@@ -11,7 +11,7 @@ import { iconSizes } from "./tokens/index.ts";
 import { TruncatedText } from "./tooltip/Tooltip.tsx";
 
 /**
- * GRID-00@PoC general rules of the elements, on the components that carry them. jsdom has no layout: where a width
+ * GRID-00@poc general rules of the elements, on the components that carry them. jsdom has no layout: where a width
  * decides (a cut-off name, an amount that does not fit) the measured sizes are set, as in the other component tests.
  */
 afterEach(() => {
@@ -22,8 +22,8 @@ afterEach(() => {
 const norm = (s: string | null | undefined) => (s ?? "").replace(/[\u00A0\u202F]/g, " ").trim();
 const tooltip = () => document.querySelector(".ws-tooltip");
 
-describe("GRID-00@PoC FR 17: a tooltip only for what is not fully visible", () => {
-  it("GRID-00@PoC FR 17: cut-off text takes focus and shows its full text on hover and on focus; fully visible text has no tooltip and no focus", () => {
+describe("GRID-00@poc FR 17: a tooltip only for what is not fully visible", () => {
+  it("GRID-00@poc FR 17: cut-off text takes focus and shows its full text on hover and on focus; fully visible text has no tooltip and no focus", () => {
     const FULL = "Відпустка в Карпатах з дітьми влітку 2027 року";
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(120);
     const scroll = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(360);
@@ -47,7 +47,7 @@ describe("GRID-00@PoC FR 17: a tooltip only for what is not fully visible", () =
   });
 });
 
-describe("GRID-00@PoC FR 19, AC6: amounts never wrap or get an ellipsis", () => {
+describe("GRID-00@poc FR 19, AC6: amounts never wrap or get an ellipsis", () => {
   const boxed = (width: number) => {
     // 10 px a character, so the full value (18 characters) does not fit the box and the abbreviation does only when it is narrow enough.
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
@@ -70,7 +70,7 @@ describe("GRID-00@PoC FR 19, AC6: amounts never wrap or get an ellipsis", () => 
     </I18nProvider>
   );
 
-  it("GRID-00@PoC AC6: 12 345 678 901,00 € in a narrow card is «12,35 млрд €», in tabular figures, with the full value in the tooltip and for the screen reader (DS-05@PoC AC2, CMP-07@PoC AC1)", () => {
+  it("GRID-00@poc AC6: 12 345 678 901,00 € in a narrow card is «12,35 млрд €», in tabular figures, with the full value in the tooltip and for the screen reader (DS-05@poc AC2, CMP-07@poc AC1)", () => {
     boxed(130);
     const { container } = render(amount());
     const shown = container.querySelector<HTMLElement>(".ws-amount")!;
@@ -84,7 +84,7 @@ describe("GRID-00@PoC FR 19, AC6: amounts never wrap or get an ellipsis", () => 
     expect(norm(tooltip()?.textContent)).toBe("12 345 678 901,00 €");
   });
 
-  it("GRID-00@PoC FR 19: an amount that fits stays in full — no abbreviation, no tooltip, no focus stop (DS-05@PoC AC3)", () => {
+  it("GRID-00@poc FR 19: an amount that fits stays in full — no abbreviation, no tooltip, no focus stop (DS-05@poc AC3)", () => {
     boxed(400);
     const { container } = render(amount());
     expect(norm(container.querySelector(".ws-amount")!.textContent)).toBe("12 345 678 901,00 €");
@@ -94,7 +94,7 @@ describe("GRID-00@PoC FR 19, AC6: amounts never wrap or get an ellipsis", () => 
     expect(tooltip()).toBeNull();
   });
 
-  it("GRID-00@PoC FR 19: the abbreviation is rounded from the decimal string without floats — «12,35 млрд», a thousand stays «тис.»", () => {
+  it("GRID-00@poc FR 19: the abbreviation is rounded from the decimal string without floats — «12,35 млрд», a thousand stays «тис.»", () => {
     expect(norm(formatCompactAmount({ value: "12345678901.00", currency: "€", locale: "uk" }))).toBe(
       "12,35 млрд €",
     );
@@ -108,8 +108,8 @@ describe("GRID-00@PoC FR 19, AC6: amounts never wrap or get an ellipsis", () => 
   });
 });
 
-describe("GRID-00@PoC FR 20, FR 21, AC7: status and change are never colour alone", () => {
-  it("GRID-00@PoC FR 20, AC7: «Прострочено» shows its marker and its word, and is named «Статус: …» for the screen reader", () => {
+describe("GRID-00@poc FR 20, FR 21, AC7: status and change are never colour alone", () => {
+  it("GRID-00@poc FR 20, AC7: «Прострочено» shows its marker and its word, and is named «Статус: …» for the screen reader", () => {
     const { container } = render(
       <I18nProvider initialLocale="uk">
         <StatusMark id="d.overdue" params={{ days: "5" }} />
@@ -125,7 +125,7 @@ describe("GRID-00@PoC FR 20, FR 21, AC7: status and change are never colour alon
     );
   });
 
-  it("GRID-00@PoC FR 20: a loss-toned status («перевищено») always has the marker «✕» with its word; with the marker taken away the dictionary has no such entry", () => {
+  it("GRID-00@poc FR 20: a loss-toned status («перевищено») always has the marker «✕» with its word; with the marker taken away the dictionary has no such entry", () => {
     const entry = statusEntry("a.over");
     expect(entry).toMatchObject({ tone: "negative", ink: "loss", marker: "✕" });
     const { container } = render(
@@ -139,7 +139,7 @@ describe("GRID-00@PoC FR 20, FR 21, AC7: status and change are never colour alon
     expect(STATUS_DICTIONARY.every((e) => e.marker !== undefined && e.marker !== null)).toBe(true);
   });
 
-  it("GRID-00@PoC FR 21: a gain and a loss carry an arrow beside their colour, and the screen reader hears the direction (CMP-08@PoC AC2)", () => {
+  it("GRID-00@poc FR 21: a gain and a loss carry an arrow beside their colour, and the screen reader hears the direction (CMP-08@poc AC2)", () => {
     const { container } = render(
       <I18nProvider initialLocale="uk">
         <HideAmountsProvider>
@@ -159,8 +159,8 @@ describe("GRID-00@PoC FR 20, FR 21, AC7: status and change are never colour alon
   });
 });
 
-describe("GRID-00@PoC FR 29: one set of line icons", () => {
-  it("GRID-00@PoC FR 29: the sizes are 16, 20, 24, 32 and 40; the icon is drawn at the size asked; without a label it is decorative and hidden from the screen reader, with one it is an image with that name", () => {
+describe("GRID-00@poc FR 29: one set of line icons", () => {
+  it("GRID-00@poc FR 29: the sizes are 16, 20, 24, 32 and 40; the icon is drawn at the size asked; without a label it is decorative and hidden from the screen reader, with one it is an image with that name", () => {
     expect(iconSizes).toEqual([16, 20, 24, 32, 40]);
     const { container } = render(
       <>

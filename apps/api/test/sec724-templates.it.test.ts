@@ -25,7 +25,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-07@PoC a) (wave 2 row 49) on a real PostgreSQL through the real API and the real parse worker: a saved recipe is
+ * IMP-07@poc a) (wave 2 row 49) on a real PostgreSQL through the real API and the real parse worker: a saved recipe is
  * a template of scope «простір» or «рахунок» (FR 1), its name unique in its scope, at most 100 a space, the last 20
  * versions kept and restorable (FR 2); a save names the version it was made from (FR 3); a file of the template's format
  * is parsed with it automatically — the file's account's template first, then the space's (FR 6) — and its usage
@@ -245,8 +245,8 @@ const versionsOf = async (id: string) =>
     )
   ).rows;
 
-describe("SEC-724: security properties of the templates API (IMP-07@PoC, wave 2 row 49)", () => {
-  it("SEC-724 IMP-07@PoC «Права доступу»: a scoped member reads no versions (404) and neither saves nor restores (403); Viewer and Advisor only read", async () => {
+describe("SEC-724: security properties of the templates API (IMP-07@poc, wave 2 row 49)", () => {
+  it("SEC-724 IMP-07@poc «Права доступу»: a scoped member reads no versions (404) and neither saves nor restores (403); Viewer and Advisor only read", async () => {
     const space = await newSpace();
     const { id } = await saveTemplate(space, { name: "Секретний банк", recipe: FULL_RECIPE });
     for (const role of ["editor", "viewer", "advisor"]) {
@@ -281,7 +281,7 @@ describe("SEC-724: security properties of the templates API (IMP-07@PoC, wave 2 
     });
   });
 
-  it("SEC-724 IMP-07@PoC FR 2: a restore takes only this template's own version — never another template's of the space, never another space's", async () => {
+  it("SEC-724 IMP-07@poc FR 2: a restore takes only this template's own version — never another template's of the space, never another space's", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const a = await saveTemplate(space, { name: "А" });
@@ -321,7 +321,7 @@ describe("SEC-724: security properties of the templates API (IMP-07@PoC, wave 2 
     expect(items).toHaveLength(1);
   });
 
-  it("SEC-724 IMP-07@PoC FR 1: an edit cannot move a template to another space's account (404, nothing written); a wrong version of another space's template is 404, not 409", async () => {
+  it("SEC-724 IMP-07@poc FR 1: an edit cannot move a template to another space's account (404, nothing written); a wrong version of another space's template is 404, not 409", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const { id } = await saveTemplate(space, { name: "Мій" });
@@ -350,7 +350,7 @@ describe("SEC-724: security properties of the templates API (IMP-07@PoC, wave 2 
     ).toBe(201);
   });
 
-  it("SEC-724 IMP-07@PoC FR 6: a file is never matched with another space's template of the same format, and another space's parse counts no use", async () => {
+  it("SEC-724 IMP-07@poc FR 6: a file is never matched with another space's template of the same format, and another space's parse counts no use", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const theirs = await saveTemplate(other, { name: "Чужий", fingerprint });
@@ -364,7 +364,7 @@ describe("SEC-724: security properties of the templates API (IMP-07@PoC, wave 2 
     });
   });
 
-  it("SEC-724 IMP-07@PoC FR 2 (NFR-01 FR 5): the account value is never in a version row, a versions list, or a 409/422 body of a save", async () => {
+  it("SEC-724 IMP-07@poc FR 2 (NFR-01 FR 5): the account value is never in a version row, a versions list, or a 409/422 body of a save", async () => {
     const space = await newSpace();
     const { id } = await saveTemplate(space, { name: "Секретний банк", recipe: FULL_RECIPE });
     const loaded = (await call(space, "GET", `/v1/import/recipes/${id}`)).json();
@@ -405,7 +405,7 @@ describe("SEC-724: security properties of the templates API (IMP-07@PoC, wave 2 
     expect((await call(space, "GET", `/v1/import/recipes/${id}`)).json().version).toBe(2);
   });
 
-  it("SEC-724 IMP-06@PoC FR 2, FR 14: an edit is checked like a save — an oversized recipe, a `__proto__` key and a missing value without a sealed one are 422; nothing is written", async () => {
+  it("SEC-724 IMP-06@poc FR 2, FR 14: an edit is checked like a save — an oversized recipe, a `__proto__` key and a missing value without a sealed one are 422; nothing is written", async () => {
     const space = await newSpace();
     const { id } = await saveTemplate(space);
     const big = {
@@ -432,7 +432,7 @@ describe("SEC-724: security properties of the templates API (IMP-07@PoC, wave 2 
     expect(await versionsOf(id)).toHaveLength(1);
   });
 
-  it("SEC-724 IMP-07@PoC FR 2, FR 12: saving one template drops no other template's versions, and a parse counts only its own template, once", async () => {
+  it("SEC-724 IMP-07@poc FR 2, FR 12: saving one template drops no other template's versions, and a parse counts only its own template, once", async () => {
     const space = await newSpace();
     const quiet = await saveTemplate(space, { name: "Тихий", fingerprint });
     now += 60_000;
@@ -461,7 +461,7 @@ describe("SEC-724: security properties of the templates API (IMP-07@PoC, wave 2 
     });
   });
 
-  it("SEC-724 IMP-07@PoC FR 2: a version above the current one (even beyond a 32-bit integer) is «not found», not a server error", async () => {
+  it("SEC-724 IMP-07@poc FR 2: a version above the current one (even beyond a 32-bit integer) is «not found», not a server error", async () => {
     const space = await newSpace();
     const { id } = await saveTemplate(space);
     for (const version of [2, 2147483648, 9007199254740991])

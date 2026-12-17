@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { checkTermsChange, sameTerms, termsOn, type LiabilityTerms } from "./index.ts";
 
 /**
- * FIN-12@PoC FR 4, AC10 on the liability's side (#244 item 7): «Реквізити» change a loan's rate and monthly payment and
+ * FIN-12@poc FR 4, AC10 on the liability's side (#244 item 7): «Реквізити» change a loan's rate and monthly payment and
  * a card's credit limit, and the new terms apply from the date of the change — the dated history of the terms.
  */
 const eur = (amount: string) => Money.of(amount, "EUR");
@@ -26,8 +26,8 @@ const card: LiabilityTerms = {
   rateVariable: false,
 };
 
-describe("FIN-12@PoC FR 4: the terms «Реквізити» change", () => {
-  it("FIN-12@PoC AC10: a loan's rate 9.9 % becomes 8.5 %, its payment unchanged", () => {
+describe("FIN-12@poc FR 4: the terms «Реквізити» change", () => {
+  it("FIN-12@poc AC10: a loan's rate 9.9 % becomes 8.5 %, its payment unchanged", () => {
     expect(checkTermsChange(loan, { annualRate: "8.5" }, "2026-11-16")).toEqual({
       terms: { ...loan, annualRate: "8.5" },
     });
@@ -36,7 +36,7 @@ describe("FIN-12@PoC FR 4: the terms «Реквізити» change", () => {
     });
   });
 
-  it("FIN-12@PoC FR 4: a card's credit limit changes or is cleared; its rate and grace period stay", () => {
+  it("FIN-12@poc FR 4: a card's credit limit changes or is cleared; its rate and grace period stay", () => {
     expect(checkTermsChange(card, { creditLimit: "3500.00" }, "2026-11-16")).toEqual({
       terms: { ...card, creditLimit: eur("3500") },
     });
@@ -45,7 +45,7 @@ describe("FIN-12@PoC FR 4: the terms «Реквізити» change", () => {
     });
   });
 
-  it("FIN-12@PoC FR 4: a term of another kind is refused, a loan's rate and payment cannot be cleared, values follow FIN-01", () => {
+  it("FIN-12@poc FR 4: a term of another kind is refused, a loan's rate and payment cannot be cleared, values follow FIN-01", () => {
     expect(checkTermsChange(loan, { creditLimit: "100" }, "2026-11-16")).toEqual({
       issues: [{ field: "creditLimit", issue: "not_allowed" }],
     });
@@ -76,14 +76,14 @@ describe("FIN-12@PoC FR 4: the terms «Реквізити» change", () => {
     });
   });
 
-  it("FIN-12@PoC AC12: a loan still without its payment gets the rate first and stays marked until the payment comes", () => {
+  it("FIN-12@poc AC12: a loan still without its payment gets the rate first and stays marked until the payment comes", () => {
     const pending = { ...loan, annualRate: null, monthlyPayment: null };
     expect(checkTermsChange(pending, { annualRate: "8.5" }, "2026-11-16")).toEqual({
       terms: { ...pending, annualRate: "8.5" },
     });
   });
 
-  it("FIN-12@PoC FR 4: the same amounts in another notation are the same terms", () => {
+  it("FIN-12@poc FR 4: the same amounts in another notation are the same terms", () => {
     const changed = checkTermsChange(loan, { monthlyPayment: "310" }, "2026-11-16");
     if (!("terms" in changed)) throw new Error("refused");
     expect(sameTerms(loan, changed.terms)).toBe(true);
@@ -92,7 +92,7 @@ describe("FIN-12@PoC FR 4: the terms «Реквізити» change", () => {
   });
 });
 
-describe("FIN-12@PoC AC10: the new terms apply from the date of the change", () => {
+describe("FIN-12@poc AC10: the new terms apply from the date of the change", () => {
   const periods = [
     { validFrom: null, terms: loan },
     { validFrom: "2026-11-15", terms: { ...loan, annualRate: "8.5" } },
@@ -100,7 +100,7 @@ describe("FIN-12@PoC AC10: the new terms apply from the date of the change", () 
     { validFrom: "2026-12-01", terms: { ...loan, annualRate: "8.4", monthlyPayment: eur("300") } },
   ];
 
-  it("FIN-12@PoC AC10: 9.9 % before the day of the change, the new rate from that day on; the last change of a day wins", () => {
+  it("FIN-12@poc AC10: 9.9 % before the day of the change, the new rate from that day on; the last change of a day wins", () => {
     expect(termsOn(periods, "2024-01-01")?.annualRate).toBe("9.9");
     expect(termsOn(periods, "2026-11-14")?.annualRate).toBe("9.9");
     expect(termsOn(periods, "2026-11-15")?.annualRate).toBe("8.4");
@@ -108,7 +108,7 @@ describe("FIN-12@PoC AC10: the new terms apply from the date of the change", () 
     expect(termsOn(periods, "2026-12-01")?.monthlyPayment).toEqual(eur("300"));
   });
 
-  it("FIN-12@PoC AC10: a liability never changed has its terms since the registration on every date", () => {
+  it("FIN-12@poc AC10: a liability never changed has its terms since the registration on every date", () => {
     expect(termsOn([{ validFrom: null, terms: card }], "2001-01-01")).toBe(card);
     expect(termsOn([], "2026-11-15")).toBeNull();
   });
