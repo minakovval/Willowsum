@@ -40,7 +40,7 @@ import {
   createRefundCategories,
   createTransactionCategoryRead,
 } from "./modules/categorization/index.ts";
-import { createCategoryDirectory } from "./modules/categories/index.ts";
+import { createCategoryDirectory, createFileCategoryCreation } from "./modules/categories/index.ts";
 import { checkFlagsReady, FLAGS_DB_TIMEOUTS, type FlagRuntime } from "./modules/feature-flags/index.ts";
 import { createSpaceTodays, type HouseholdSpaces, type SpaceKeys } from "./modules/household/index.ts";
 import { createIdentityMaintenance } from "./modules/identity/index.ts";
@@ -774,6 +774,12 @@ export function workerQueues(
                 },
                 ...(importedAccounts ? { removeImportedWallet: importedAccounts.removeImportedWallet } : {}),
               },
+              // #1724: the categories the file's labels name, checked before the restored rows get them.
+              categories: createFileCategoryCreation({
+                db: databases.for("categories"),
+                audit,
+                newId: randomUUID,
+              }),
               now: () => systemClock.now(),
               newId: randomUUID,
             }

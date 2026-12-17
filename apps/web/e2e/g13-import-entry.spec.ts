@@ -80,6 +80,8 @@ async function answer(page: Page, draft: unknown) {
     "/v1/categories": { groups: [] },
     "/v1/transaction-review": { count: 0 },
     "/v1/transfer-proposals": { items: [], count: 0, more: false },
+    // IMP-04@main-flows AC12: the list reads the open «Можливий дубль» pairs for its mark.
+    "/v1/duplicate-proposals": { items: [], count: 0, more: false },
     "/v1/merchants": { items: [] },
     "/v1/import/draft": { draft },
     "/v1/import/draft/open": { draft, matched: [] },
