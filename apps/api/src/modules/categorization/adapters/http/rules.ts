@@ -7,6 +7,7 @@ import {
   checkRule,
   createRule,
   deleteRule,
+  hasFileCategories,
   listRules,
   matchingTransactions,
   moveRule,
@@ -30,7 +31,7 @@ import {
   type RuleCondition,
 } from "../../domain/index.ts";
 import { rulesTx } from "../db/rules.ts";
-import { hasFileCategories } from "../db/store.ts";
+import { fileCategoryPage } from "../db/store.ts";
 import { categorizationServices, rulesAuditNow } from "./services.ts";
 
 /**
@@ -289,10 +290,12 @@ export const listCategoryRulesRoute = defineRoute({
     refuseScoped(ctx);
     const { deps } = rulesDeps(ctx);
     const householdId = ctx.principal.householdId;
-    const { listed, fromFile } = await ctx.inHousehold(async (q) => ({
-      listed: await listRules(rulesTx(q), deps, householdId),
-      fromFile: await hasFileCategories(q, householdId),
-    }));
+    const listed = await ctx.inHousehold((q) => listRules(rulesTx(q), deps, householdId));
+    const fromFile = await hasFileCategories(
+      (after, limit) => ctx.inHousehold((q) => fileCategoryPage(q, householdId, after, limit)),
+      categorizationServices(ctx).deps.transactions,
+      householdId,
+    );
     return { items: listed.map(present), hasFileCategories: fromFile };
   },
 });

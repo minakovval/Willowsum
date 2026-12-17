@@ -209,13 +209,21 @@ export async function transactionsWithCategories(
 }
 
 /**
- * BUD-14@main-flows AC 12: whether the space has a transaction whose category is «з файлу» (the table import's own
- * category) — the state of the empty «Правила» tab. Read only; one row at most.
+ * BUD-14@main-flows AC 12: one page of the space's transactions whose category is «з файлу» (the table import's own
+ * category), in id order after `after` — on the primary key. A row stays when its transaction is rolled back with its
+ * batch, so the caller checks the transactions exist (application `hasFileCategories`).
  */
-export async function hasFileCategories(q: HouseholdQueryRunner, householdId: string): Promise<boolean> {
-  const { rows } = await q.query(
-    `SELECT 1 FROM transaction_categories WHERE household_id = $1 AND source = 'file' AND category_id IS NOT NULL LIMIT 1`,
-    [householdId],
+export async function fileCategoryPage(
+  q: HouseholdQueryRunner,
+  householdId: string,
+  after: string | null,
+  limit: number,
+): Promise<string[]> {
+  const { rows } = await q.query<{ transaction_id: string }>(
+    `SELECT transaction_id FROM transaction_categories
+      WHERE household_id = $1 AND source = 'file' AND ($2::uuid IS NULL OR transaction_id > $2::uuid)
+      ORDER BY transaction_id LIMIT $3`,
+    [householdId, after, limit],
   );
-  return rows.length > 0;
+  return rows.map((r) => r.transaction_id);
 }
