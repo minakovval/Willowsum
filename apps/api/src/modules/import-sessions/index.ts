@@ -4,7 +4,7 @@ import { eraseHouseholdImports } from "./adapters/db/erasure.ts";
 import { defineModule } from "../../platform/modules/define.ts";
 import type { WorkerQueue } from "../../platform/queue/index.ts";
 import type { AuditLog } from "../audit/index.ts";
-import type { CategoryUsage, ImportedCategoryRemoval } from "../categories/index.ts";
+import type { CategoryUsage, FileCategoryCreation, ImportedCategoryRemoval } from "../categories/index.ts";
 import type { FileStorage } from "../file-storage/index.ts";
 import type { AccountDirectory, FileAccountCreation, ImportedAccountRollback } from "../accounts/index.ts";
 import type { SpaceKeys } from "../household/index.ts";
@@ -229,6 +229,8 @@ export function createImportSessionsWorkerQueue(
     readonly accounts?: {
       walletCurrencies(householdId: string, accountId: string): Promise<readonly string[] | null>;
     };
+    /** #1724: module categories' `match`, to check the categories the file's labels name before the rows get them. */
+    readonly categories?: Pick<FileCategoryCreation, "match">;
     readonly now: () => number;
     readonly newId: () => string;
   },
@@ -259,6 +261,12 @@ export function createImportSessionsWorkerQueue(
               ? {
                   walletCurrencies: (accountId: string) =>
                     restore.accounts!.walletCurrencies(householdId, accountId),
+                }
+              : {}),
+            ...(restore.categories
+              ? {
+                  matchCategories: (labels: readonly string[], ids: readonly string[]) =>
+                    restore.categories!.match(householdId, labels, ids),
                 }
               : {}),
             restore: (input, plan) => restore.transactions.restore(householdId, input, plan),

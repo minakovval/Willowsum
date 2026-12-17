@@ -1,8 +1,17 @@
 import type { ImportedRowInput, ImportPlanContext, ImportWriteInput } from "../../transactions/index.ts";
 import { ADDED_WALLETS_MAX, walletsAdded, type AddedWallet, type AddedWalletsTx } from "./added-wallets.ts";
 import type { SkippedRow } from "./applications.ts";
-import { fileRows, importedRowInput, type ApplyBatchesTx, type ApplyPorts, type ApplyRow } from "./apply.ts";
+import {
+  fileRows,
+  importedRowInput,
+  withFileCategories,
+  type ApplyBatchesTx,
+  type ApplyPorts,
+  type ApplyRow,
+} from "./apply.ts";
 import type { BatchesDeps, BatchHandOff } from "./batches.ts";
+import { categoriesToCreate } from "./created-categories.ts";
+import { fileCategoryChoices } from "./file-category-choices.ts";
 import { parsePurpose, type SealedParse } from "./parse.ts";
 import { readiness } from "./review.ts";
 import type { RollbackTx } from "./rollback.ts";
@@ -46,6 +55,11 @@ export interface RestorePorts {
   readonly plan: ApplyPorts["plan"];
   /** Module accounts' `walletCurrencies` for the job's space: the currencies the account has now; null — not an account of the space. */
   readonly walletCurrencies?: (accountId: string) => Promise<readonly string[] | null>;
+  /**
+   * BUD-01@main-flows FR 4 (#1724): module categories' `FileCategoryCreation.match` for the job's space — checks that the
+   * categories the batch's decisions name are still the space's. Absent — the restored rows get no category from the file.
+   */
+  readonly matchCategories?: ApplyPorts["matchCategories"];
   /** Module transactions' `ImportedTransactions.restore`: `plan` runs inside its transaction under the import lock. */
   readonly restore: (
     input: Omit<ImportWriteInput, "attemptId" | "restore">,
@@ -90,7 +104,10 @@ export async function restoreSkippedRows(
     const application = await tx.application(batchId);
     if (!application || application.inProgress) throw new RestoreNotReady();
     const reviews = await tx.reviews(batchId);
-    const plans = readiness(reviews, await tx.decisions(batchId)).files;
+    const decisions = await tx.decisions(batchId);
+    const plans = readiness(reviews, decisions).files;
+    const toCreate = categoriesToCreate(reviews, decisions);
+    const choices = fileCategoryChoices(reviews, decisions);
     const parses = new Map((await tx.parses(batchId, "all")).map((p) => [p.batchFileId, p]));
     const files: { fileId: string; accountId: string; rows: ApplyRow[] }[] = [];
     for (const fileId of [...new Set(rows.map((r) => r.batchFileId))].sort()) {
@@ -101,7 +118,16 @@ export async function restoreSkippedRows(
         throw new RestoreNotReady();
       const plain = await ports.open(parsePurpose(parse.batchFileId, parse.parseId), parse.rowsSealed);
       const sealed = JSON.parse(new TextDecoder().decode(plain)) as SealedParse;
-      const written = fileRows(sealed.events.events, plan, review);
+      // #1724: the category the file names for each row, as the apply gave it before the rollback.
+      const written = await withFileCategories(
+        ports,
+        fileId,
+        fileRows(sealed.events.events, plan, review),
+        sealed.events.events,
+        toCreate,
+        choices,
+        true,
+      );
       const want = new Set(rows.filter((r) => r.batchFileId === fileId).map((r) => r.row));
       files.push({ fileId, accountId: review.accountId, rows: written.rows.filter((r) => want.has(r.row)) });
     }
