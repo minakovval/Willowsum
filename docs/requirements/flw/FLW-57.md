@@ -1,6 +1,6 @@
 # FLW-57 · Екстрений доступ довіреної особи до Сейфу
 
-**Реліз:** vault (push — v1-mobile); mobile-apps (нові екстрені запити — план Family) · **Пріоритет:** S
+**Реліз:** vault (push — mobile-apps); mobile-apps (нові екстрені запити — план Family) · **Пріоритет:** S
 
 **Зв'язки**
 - Зрізи: FLW-57@vault, FLW-57@mobile-apps

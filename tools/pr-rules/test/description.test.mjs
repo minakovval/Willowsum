@@ -52,7 +52,7 @@ test('CICD-01 FR 2: the ID must be a requirement that exists in docs/requirement
 
 test('review #87 item 6: the title may name a release slice (`BUD-16@poc: …`); the ID part must exist', () => {
   ok({ title: 'CICD-01@poc: branches and PRs', body: body() });
-  ok({ title: 'CICD-01@PoC v2: later slice', body: body() });
+  ok({ title: 'CICD-01@accounts: later slice', body: body() });
   ok({ title: 'CICD-01: plain ID', body: body() });
   fails({ title: 'BUD-99@poc: no such requirement', body: body() }, /BUD-99, but docs\/requirements\/ has no file/);
   fails({ title: 'CICD-01@: empty release', body: body() }, /must start with a requirement ID/);
