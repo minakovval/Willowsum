@@ -1,4 +1,6 @@
 import type { Money } from "@willowsum/domain-kernel";
+import type { SplitInput } from "../domain/index.ts";
+import { removeSplit, setSplit, type SplitDeps } from "./splits.ts";
 import { transactionAuditValues, type TransactionHandOff } from "./hand-off.ts";
 import {
   changeRow,
@@ -17,7 +19,10 @@ import {
  * - «Прибрати» (a row the table no longer has): the imported transaction is hidden as an imported one — its journal
  *   entry stays (FIN-03 FR 16–18); without a decision nothing disappears (AC9);
  * - «Взяти» a changed row: «З таблиці» writes the table's date, amount or description as the person's own edit would
- *   (the journal event is corrected); «Як є» and «З банку» leave the values. Whatever the choice, the row takes the
+ *   (the journal event is corrected); the table's split (`split`: the parts, or null — whole) is saved as the person's
+ *   own split would be (#1702); its category (`categoryId`) goes to module categorization as the category «з файлу»
+ *   (the event `transactions.created` with `fileCategoryId`, in this transaction's outbox), so a category the person set
+ *   by hand stays (BUD-14 «Захист ручних змін»); «Як є» and «З банку» leave the values. Whatever the choice, the row takes the
  *   new fingerprint, so the next re-import does not show the same change again (AC7).
  *
  * The space's lock of fingerprints is taken first (a «Взяти» checks the new fingerprint is free and writes it). The rows are locked in the order of their ids, the space's lock of duplicates first (as hiding takes it), so two
@@ -35,6 +40,13 @@ export type SheetDecision =
       readonly date?: string | undefined;
       readonly amount?: Money | undefined;
       readonly description?: string | null | undefined;
+      /** Only for «З таблиці»: the table's category (of the space, checked by the caller) — #1702. */
+      readonly categoryId?: string | undefined;
+      /** Only for «З таблиці»: the table's split, null — the table's row is whole; with its categories' kinds — #1702. */
+      readonly split?:
+        | { readonly input: SplitInput; readonly kinds: ReadonlyMap<string, "expense" | "income"> }
+        | null
+        | undefined;
     };
 
 export type SheetDecisionResult =
@@ -57,6 +69,7 @@ export async function applySheetDecisions(
   caller: Caller,
   decisions: readonly SheetDecision[],
   inPair?: (householdId: string, ids: readonly string[]) => Promise<ReadonlySet<string>>,
+  splitDeps?: SplitDeps,
 ): Promise<SheetDecisionResult> {
   const householdId = caller.householdId;
   const seen = new Set<string>();
@@ -116,6 +129,19 @@ export async function applySheetDecisions(
         if (result.handOff) handOffs.push(result.handOff, ...(result.shown ?? []));
       }
     }
+    // #1702: the table's split, as the person's own «Розділити» / «Об'єднати назад» would write it.
+    if (d.take === "sheet" && d.split !== undefined) {
+      if (!splitDeps) return refused({ kind: "invalid", issues: [{ field: "split", issue: "invalid" }] });
+      const result =
+        d.split === null
+          ? await removeSplit(deps, tx, caller, d.transactionId)
+          : await setSplit(splitDeps, tx, caller, d.transactionId, d.split.input, d.split.kinds);
+      if (result.kind !== "ok") return refused(result);
+      if (result.handOff) handOffs.push(result.handOff);
+    }
+    // #1702: the table's category goes to categorization with the same event a new row's file category does.
+    if (d.take === "sheet" && d.categoryId !== undefined)
+      await tx.publishCreated(householdId, d.transactionId, d.categoryId);
     // The fingerprint always follows «Застосувати» (FR 4): the table's row now stands for this transaction.
     const result = await changeRow(deps, tx, caller, d.transactionId, "update", (row) =>
       row.sheetFingerprint === d.fingerprint ? null : { ...row, sheetFingerprint: d.fingerprint },

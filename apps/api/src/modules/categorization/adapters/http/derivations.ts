@@ -43,7 +43,7 @@ import { derivationsTx } from "../db/derivations.ts";
 import { rulesTx } from "../db/rules.ts";
 import { runsTx } from "../db/runs.ts";
 import { categorizationTx } from "../db/store.ts";
-import { conditionsIn, matcherFields, tagsSchema } from "./rules.ts";
+import { conditionsIn, extensibleOperator, matcherFields, tagsSchema } from "./rules.ts";
 import { foreground, report, reportSchema } from "./runs.ts";
 import { categorizationServices, rulesAuditNow } from "./services.ts";
 
@@ -87,13 +87,12 @@ const runSchema = z.object({
   endedAt: z.iso.datetime().nullable(),
 });
 
-const extensibleEnum = { "x-extensible-enum": true } as const;
-
+/** ARC-07 FR 3: a later release may add an operator (BUD-21 FR 9 adds «oneOf»); a client shows an unknown one safely. */
 const conditionSchema = z.discriminatedUnion("field", [
   z.discriminatedUnion("operator", [
     z.object({
       field: z.literal("merchant"),
-      operator: z.literal("equals").meta(extensibleEnum),
+      operator: extensibleOperator(z.literal("equals")),
       value: z.string(),
     }),
     /**
@@ -102,24 +101,24 @@ const conditionSchema = z.discriminatedUnion("field", [
      */
     z.object({
       field: z.literal("merchant"),
-      operator: z.literal("oneOf").meta(extensibleEnum),
+      operator: extensibleOperator(z.literal("oneOf")),
       value: z.string(),
       values: z.array(z.string()),
     }),
   ]),
   z.object({
     field: z.literal("description"),
-    operator: z.literal("contains").meta(extensibleEnum),
+    operator: extensibleOperator(z.literal("contains")),
     value: z.string(),
   }),
   z.object({
     field: z.literal("amount"),
-    operator: z.enum(["greater", "less"]).meta(extensibleEnum),
+    operator: extensibleOperator(z.enum(["greater", "less"])),
     value: z.object({ amount: z.string(), currency: z.string() }),
   }),
   z.object({
     field: z.literal("account"),
-    operator: z.literal("equals").meta(extensibleEnum),
+    operator: extensibleOperator(z.literal("equals")),
     value: z.uuid(),
   }),
 ]);

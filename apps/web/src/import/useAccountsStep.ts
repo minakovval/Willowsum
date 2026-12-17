@@ -62,6 +62,8 @@ export function useAccountsStep(batchId: string) {
   const [existing, setExisting] = useState<readonly AccountItem[]>([]);
   const [choices, setChoices] = useState<ReadonlyMap<string, Choice>>(new Map());
   const [block, setBlock] = useState<CreateBlock>(null);
+  /** Whether the member holds `accounts.create` — the split makes an account (server #1865); only a help, the server checks. */
+  const [mayCreate, setMayCreate] = useState(true);
   const [saveFailed, setSaveFailed] = useState(false);
   const [facts, setFacts] = useState<ReadonlyMap<string, Facts>>(new Map());
   const [undo, setUndo] = useState<Undo | null>(null);
@@ -144,7 +146,7 @@ export function useAccountsStep(batchId: string) {
         );
         return;
       }
-      const [r, a, p, mayCreate] = await Promise.all([
+      const [r, a, p, may] = await Promise.all([
         loadAccountRows(api, batchId),
         loadActiveAccounts(api),
         loadParse(api, batchId),
@@ -172,7 +174,8 @@ export function useAccountsStep(batchId: string) {
         }
       }
       // FR 8 (owner, 2026-12-17): without `accounts.create` no row is offered «Створити рахунок»; its rows wait for a choice.
-      if (!mayCreate) {
+      setMayCreate(may);
+      if (!may) {
         for (const [id, c] of initial) if (c.action === "create") initial.set(id, { action: "existing" });
         for (const [id, c] of fresh) if (c.action === "create") fresh.delete(id);
         setBlock("member");
@@ -282,8 +285,27 @@ export function useAccountsStep(batchId: string) {
     else setSaveFailed(true);
   }, [api, batchId, waiting]);
 
+  /**
+   * IMP-02@main-flows FR 2: the accounts are read again after a split, a join or an undo. A row that had chosen an account
+   * that is closed now (a joined one) has no choice again, so the person picks another one; nothing else changes.
+   */
+  const refreshExisting = useCallback(async () => {
+    const a = await loadActiveAccounts(api);
+    if (!alive.current) return;
+    if (!a.ok) return setView({ kind: "error", failure: failureOf(a), where: "accounts" });
+    setExisting(a.data);
+    const open = new Set(a.data.map((x) => x.id));
+    const next = new Map(current.current);
+    for (const [id, c] of current.current)
+      if (c.action === "existing" && c.accountId && !open.has(c.accountId))
+        next.set(id, { action: "existing" });
+    put(next);
+  }, [api, put]);
+
   return {
     view,
+    refreshExisting,
+    mayCreate,
     rows,
     shown,
     existing,

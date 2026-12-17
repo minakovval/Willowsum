@@ -1487,8 +1487,8 @@ export const splitAccountWalletRoute = defineRoute({
   operationId: "splitAccountWallet",
   summary:
     "«Винести в окремий рахунок»: a wallet of a multi-currency account with its transactions and balance becomes the account «<рахунок> · <валюта>» (IMP-02@main-flows FR 2, AC2)",
-  // The new account is a create: `accounts.create` once it is in the permission model (open PR #1853); until then, as every write here.
-  access: { permission: "household.data.write", feature: FEATURE },
+  // The new account is a create: `accounts.create`, as `POST /v1/accounts` and the import (#1853). Join and undo make no account.
+  access: { permission: "accounts.create", feature: FEATURE },
   problems: ["ACCOUNT_CLOSED", "ACCOUNT_MAIN_CURRENCY", "ACCOUNT_POSTINGS_PENDING"],
   request: { params: z.object({ accountId: z.uuid(), code: currency }) },
   response: {

@@ -437,6 +437,35 @@ describe("IMP-02@main-flows FR 2: «Скасувати» within 7 days", () => {
   });
 });
 
+describe("IMP-02@main-flows FR 2: the permission of a wallet move (#1855 follow-up)", () => {
+  it("IMP-02@main-flows FR 2: «Винести в окремий рахунок» makes an account, so it needs `accounts.create` — an Editor gets 403 and nothing is made; the Owner gets 200", async () => {
+    const space = await newSpace();
+    const id = await wise(space);
+    const before = await wallets(space, id);
+    const refused = await split(space, id, "PLN", { role: "editor" });
+    expect(refused.statusCode, refused.body).toBe(403);
+    expect(await wallets(space, id)).toEqual(before);
+    const ok = await split(space, id, "PLN", { role: "owner" });
+    expect(ok.statusCode, ok.body).toBe(200);
+  });
+
+  it("IMP-02@main-flows FR 2: join and undo make no account — an Editor (data write, no `accounts.create`) may join and undo; a Viewer may not", async () => {
+    const space = await newSpace();
+    const id = await wise(space);
+    const split1 = await split(space, id, "PLN");
+    expect(split1.statusCode, split1.body).toBe(200);
+    expect((await undo(space, split1.json().moveId, { role: "viewer" })).statusCode).toBe(403);
+    const undone = await undo(space, split1.json().moveId, { role: "editor" });
+    expect(undone.statusCode, undone.body).toBe(200);
+
+    const target = await wise(space, false);
+    const other = await plnAccount(space, "Готівка PLN", "250.00");
+    expect((await join(space, target, other, { role: "viewer" })).statusCode).toBe(403);
+    const joined = await join(space, target, other, { role: "editor" });
+    expect(joined.statusCode, joined.body).toBe(200);
+  });
+});
+
 describe("IMP-02@main-flows FR 2: «Приєднати рахунок як гаманець»", () => {
   it("IMP-02@main-flows FR 2: a PLN account joins «Wise» as a wallet with its transactions and balance; it is closed", async () => {
     const space = await newSpace();
@@ -538,8 +567,15 @@ describe("IMP-02@main-flows FR 2: who may move a wallet", () => {
       const space2 = await newSpace();
       const wiseId = await wise(space2);
       const otherId = await plnAccount(space2, "Запасний USD", "250.00", "USD");
+      // The split makes an account: `accounts.create` (Owner, Admin); undo and join make none: every role that writes.
       const out = await split(space2, wiseId, "PLN", { role });
-      expect([role, out.statusCode]).toEqual([role, 200]);
+      expect([role, out.statusCode]).toEqual([role, role === "editor" ? 403 : 200]);
+      if (role === "editor") {
+        const made = await split(space2, wiseId, "PLN");
+        expect([role, (await undo(space2, made.json().moveId, { role })).statusCode]).toEqual([role, 200]);
+        expect([role, (await join(space2, wiseId, otherId, { role })).statusCode]).toEqual([role, 200]);
+        continue;
+      }
       expect([role, (await undo(space2, out.json().moveId, { role })).statusCode]).toEqual([role, 200]);
       expect([role, (await join(space2, wiseId, otherId, { role })).statusCode]).toEqual([role, 200]);
     }

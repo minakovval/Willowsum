@@ -1744,6 +1744,10 @@ export const applySheetDecisionsRoute = defineRoute({
                   date: isoDate.optional(),
                   amount: moneyInput.optional(),
                   description: optionalText(DESCRIPTION_MAX),
+                  /** «З таблиці»: the table's category of the space — taken as the category «з файлу» (#1702). */
+                  categoryId: z.uuid().optional(),
+                  /** «З таблиці»: the table's split; null — the table's row is whole (#1702). */
+                  split: splitInput.nullable().optional(),
                 })
                 .strict(),
             ]),
@@ -1761,19 +1765,42 @@ export const applySheetDecisionsRoute = defineRoute({
     refuseScoped(ctx);
     const { deps, transfers } = transactionsServices(ctx);
     if (deps.duplicates === null) throw new ApiProblem("INTERNAL");
-    const decisions: SheetDecision[] = body.decisions.map((d) =>
-      d.kind === "remove"
-        ? d
-        : {
-            kind: "take",
-            transactionId: d.transactionId,
-            fingerprint: d.fingerprint,
-            take: d.take,
-            date: d.date,
-            amount: d.amount ? Money.of(d.amount.amount, d.amount.currency) : undefined,
-            description: d.description,
-          },
+    const needsSplits = body.decisions.some(
+      (d) => d.kind === "take" && (d.split !== undefined || d.categoryId !== undefined),
     );
+    const splitDeps = needsSplits ? splitWiring(ctx) : undefined;
+    // #1702: the table's categories and split parts are checked against the space's tree before anything is written
+    // (outside the transaction, as «Розділити» does): an unknown, retired or service one refuses the whole request.
+    const decisions: SheetDecision[] = [];
+    for (const [index, d] of body.decisions.entries()) {
+      if (d.kind === "remove") {
+        decisions.push(d);
+        continue;
+      }
+      let split: Extract<SheetDecision, { kind: "take" }>["split"];
+      if (d.split) {
+        const kinds = await splitCategoryKinds(splitDeps!, ctx.principal.householdId, d.split);
+        if (Array.isArray(kinds))
+          throw invalid(kinds.map((i) => ({ ...i, field: `decisions.${index}.split.${i.field}` })));
+        split = { input: d.split, kinds };
+      } else if (d.split === null) split = null;
+      if (d.categoryId !== undefined) {
+        const category = await splitDeps!.categories.category(ctx.principal.householdId, d.categoryId);
+        if (!category || category.state === "retired" || category.kind === "service")
+          throw invalid([{ field: `decisions.${index}.categoryId`, issue: "not_found" }]);
+      }
+      decisions.push({
+        kind: "take",
+        transactionId: d.transactionId,
+        fingerprint: d.fingerprint,
+        take: d.take,
+        date: d.date,
+        amount: d.amount ? Money.of(d.amount.amount, d.amount.currency) : undefined,
+        description: d.description,
+        categoryId: d.categoryId,
+        split,
+      });
+    }
     // All or nothing: a refusal throws inside the transaction, which rolls every earlier decision back.
     class Refused extends Error {
       readonly result: Parameters<typeof outcome>[0];
@@ -1791,6 +1818,7 @@ export const applySheetDecisionsRoute = defineRoute({
           caller(ctx),
           decisions,
           transfers?.inRefundPair,
+          splitDeps,
         );
         if (result.kind === "refused") throw new Refused(result.result);
         return result;
