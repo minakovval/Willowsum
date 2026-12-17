@@ -119,6 +119,19 @@ const target = (id: string) => {
   return { categoryId: id, name, groupName };
 };
 
+/** The review of a file as «Перевірка» reads it: `questions` rows wait for an answer (IMP-08@main-flows AC 6). */
+const reviewOf = (questions: number) => ({
+  counts: {
+    rows: 100,
+    states: { ok: 100 - questions, "needs-clarification": questions, "needs-review": 0, error: 0 },
+    signUnconfirmed: 0,
+  },
+  signGroup: { rows: 0, action: null },
+  analysis: null,
+  encoding: null,
+  delimiter: null,
+});
+
 type Dec = Record<string, unknown>;
 /** The server of the part 1 in a few lines: decisions by slot, the list composed from them. */
 function server(opts: { labels?: Label[]; applicable?: boolean; withTaken?: string[] } = {}) {
@@ -208,6 +221,12 @@ function api(
       ]),
     ),
     "GET /v1/categories": () => ({ status: 200, body: tree }),
+    ...Object.fromEntries(
+      files.map((f) => [
+        `GET /v1/import/batches/${BATCH}/files/${f.id}/review`,
+        () => ({ status: 200, body: reviewOf(2) }),
+      ]),
+    ),
     [`POST /v1/import/batches/${BATCH}/decisions`]: (c) => {
       const ds = (c.body as { decisions: Dec[] }).decisions;
       srv.posted.push(ds);
@@ -655,5 +674,35 @@ describe("IMP-08@main-flows AC 17 — the step «Категорії» from the k
         categoryId: C_TAXI,
       }),
     );
+  });
+});
+
+describe("IMP-08@main-flows AC6: the step «Категорії» without questioned rows ends in «Застосувати»", () => {
+  it("IMP-08@main-flows AC6: every file has no row with a question — the primary button is «Застосувати», not «Далі: перевірка»", async () => {
+    const { client } = api(server(), {
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/review`]: () => ({ status: 200, body: reviewOf(0) }),
+    });
+    show(client);
+    await screen.findByRole("heading", { name: "Ваші категорії" });
+    expect(await screen.findByRole("button", { name: "Застосувати" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Далі: перевірка" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Застосувати" }));
+    expect(window.location.hash).toBe(`#${importPath(BATCH, "result")}`);
+  });
+
+  it("IMP-08@main-flows AC6: a file with a question keeps «Далі: перевірка»; a review that cannot be read keeps it too", async () => {
+    const { client } = api(server());
+    show(client);
+    await screen.findByRole("heading", { name: "Ваші категорії" });
+    expect(await screen.findByRole("button", { name: "Далі: перевірка" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Застосувати" })).toBeNull();
+    cleanup();
+    const failing = api(server(), {
+      [`GET /v1/import/batches/${BATCH}/files/${F1}/review`]: () => ({ status: 500, body: {} }),
+    });
+    show(failing.client);
+    await screen.findByRole("heading", { name: "Ваші категорії" });
+    expect(await screen.findByRole("button", { name: "Далі: перевірка" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Застосувати" })).toBeNull();
   });
 });
