@@ -584,7 +584,7 @@ describe("IMP-08@main-flows FR 8 (owner, 2026-12-12): creating accounts within a
     manual.plan = true;
   });
 
-  it("flag off: «create» is refused 403 at the decision (nothing stored); «existing» and «skip» still work", async () => {
+  it("flag off: «create» is refused 403 at the decision (nothing stored); «skip» still works", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
     const file = batch.fileIds[0]!;
@@ -659,6 +659,125 @@ describe("IMP-08@main-flows FR 8 (owner, 2026-12-12): creating accounts within a
     for (const account of ["a", "a1000", "A1", "b1", "a-1", "a1 ", " own", "owned", "", "a01x"]) {
       const res = await decide(space, batch.batchId, [skipOf(account)]);
       expect(res.statusCode, `${JSON.stringify(account)}: ${res.body}`).toBe(400);
+    }
+  });
+});
+
+describe("IMP-08@main-flows FR 8 (owner, 2026-12-12): the gate of «Створити рахунок» fails closed and asks the caller's own space", () => {
+  /** Spaces whose `accounts.manual` flag is off for the keyed gate below. */
+  const offFor = new Set<string>();
+  let keyed: ReturnType<typeof buildServer>;
+  let bare: ReturnType<typeof buildServer>;
+
+  const mount = (gated: boolean) => {
+    const ledger = createLedger(db.databases.for("ledger"));
+    return buildServer({
+      readiness: async () => ({ ready: true }),
+      api: (a) =>
+        mountApi(a, {
+          databases: db.databases,
+          entitlements: "all-enabled",
+          flags: fakeFlags(),
+          authenticate: testAuthenticate,
+          importSessions: createImportSessionsServices({
+            files,
+            audit,
+            clock,
+            newId: randomUUID,
+            ...(gated
+              ? {
+                  accountCreation: createAccountCreationGate({
+                    flags: { isEnabled: async (h, f) => f !== "accounts.manual" || !offFor.has(h) },
+                    entitlements: { isEnabled: async () => true },
+                  }),
+                }
+              : {}),
+            parse: { recipes: createImportRecipesReader(db.databases.for("import-recipes")), accounts, keys },
+            apply: {
+              transactions: createImportedTransactions(db.databases.for("transactions"), {
+                accounts,
+                ledger,
+                audit,
+                newId: randomUUID,
+                now: clock.now,
+              }),
+              accounts: fileAccounts,
+            },
+          }),
+          allowedOrigins: new Set([WEB]),
+        }),
+    });
+  };
+
+  const via = (server: ReturnType<typeof buildServer>, space: Space, url: string, body?: unknown) =>
+    server.inject({
+      method: "POST",
+      url,
+      headers: {
+        origin: WEB,
+        ...principalHeader({ userId: space.accountId, householdId: space.householdId }),
+        ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      },
+      ...(body !== undefined ? { payload: JSON.stringify(body) } : {}),
+    });
+
+  beforeAll(async () => {
+    keyed = mount(true);
+    bare = mount(false);
+    await keyed.ready();
+    await bare.ready();
+  });
+  afterAll(async () => {
+    await keyed?.close();
+    await bare?.close();
+  });
+
+  it("R7 not wired: «create» answers 500 at the decision and at the apply, nothing stored or made; «skip» still works", async () => {
+    const space = await newSpace();
+    const batch = await parsedBatch(space, [{ name: "rakhunky.csv", bytes: FILE }], false);
+    const file = batch.fileIds[0]!;
+    const url = `/v1/import/batches/${batch.batchId}/decisions`;
+    const refused = await via(bare, space, url, { decisions: [create(file, "a0")] });
+    expect(refused.statusCode, refused.body).toBe(500);
+    // A «create» stored through the wired server is not made by an unwired one either.
+    expect((await decide(space, batch.batchId, [create(file, "a0"), create(file, "a1")])).statusCode).toBe(
+      200,
+    );
+    const applied = await via(bare, space, `/v1/import/batches/${batch.batchId}/apply`);
+    expect(applied.statusCode, applied.body).toBe(500);
+    expect(await accountsOfSpace(space.householdId)).toEqual([]);
+    expect(await recorded(space.householdId)).toEqual([]);
+    const skipped = await via(bare, space, url, {
+      decisions: [{ kind: "file-account", fileId: file, account: "a0", action: "skip" }],
+    });
+    expect(skipped.statusCode, skipped.body).toBe(200);
+  });
+
+  it("R8 the flag is read for the caller's space only: off in one space refuses there and not in another", async () => {
+    const off = await newSpace();
+    const on = await newSpace();
+    offFor.add(off.householdId);
+    try {
+      const a = await parsedBatch(off, [{ name: "rakhunky.csv", bytes: FILE }], false);
+      const b = await parsedBatch(on, [{ name: "rakhunky.csv", bytes: FILE }], false);
+      const refused = await via(keyed, off, `/v1/import/batches/${a.batchId}/decisions`, {
+        decisions: [create(a.fileIds[0]!, "a0")],
+      });
+      expect(refused.statusCode, refused.body).toBe(403);
+      const allowed = await via(keyed, on, `/v1/import/batches/${b.batchId}/decisions`, {
+        decisions: [create(b.fileIds[0]!, "a0"), create(b.fileIds[0]!, "a1")],
+      });
+      expect(allowed.statusCode, allowed.body).toBe(200);
+      // The space turned off after its decision: its apply is refused, the other space's is not affected.
+      offFor.add(on.householdId);
+      const late = await via(keyed, on, `/v1/import/batches/${b.batchId}/apply`);
+      expect(late.statusCode, late.body).toBe(403);
+      offFor.delete(on.householdId);
+      expect((await via(keyed, on, `/v1/import/batches/${b.batchId}/apply`)).statusCode).toBe(200);
+      expect(await accountsOfSpace(on.householdId)).toHaveLength(2);
+      expect(await accountsOfSpace(off.householdId)).toEqual([]);
+    } finally {
+      offFor.clear();
     }
   });
 });
