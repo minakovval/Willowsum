@@ -280,6 +280,8 @@ export interface AccountKinds {
    * Runs `work` with the account's kind (null if there is no such account) while the account's row is locked in an
    * accounts transaction, so no change of its kind commits in between.
    */
+  /** The account the wallet (subaccount) is on now: a move's hand-off follows it, whatever moves came after. */
+  walletAccount(householdId: string, subaccountId: string): Promise<string | null>;
   whileLocked<T>(
     householdId: string,
     accountId: string,
@@ -619,7 +621,7 @@ export async function applyHandOff(
 ): Promise<void> {
   if (handOff.kind === "managed") return applyManaged(deps, accounts, householdId, handOff);
   if (handOff.kind === "merged") return applyMerged(deps, accounts, householdId, handOff);
-  if (handOff.kind === "wallet-moved") return applyWalletMoved(deps, householdId, handOff);
+  if (handOff.kind === "wallet-moved") return applyWalletMoved(deps, accounts, householdId, handOff);
   if (handOff.kind === "currency-changed") {
     if (handOff.added) await openSubaccount(deps.ledger, householdId, handOff.added);
     if (handOff.removed?.openingEntryId)
@@ -731,15 +733,19 @@ async function applyMerged(
 /** A wallet move's hand-off: the transactions first (idempotent), then the audit entry of each account by its key. */
 async function applyWalletMoved(
   deps: HandOffDeps,
+  accounts: AccountKinds,
   householdId: string,
   handOff: WalletMovedHandOff,
 ): Promise<void> {
   const modules = deps.mergeTransactions;
   if (!modules) throw new Error("a wallet move needs the modules that keep transactions");
+  // Where the wallet is now, not where this move put it: a later move (an undo) may have run before this job does.
+  const target = await accounts.walletAccount(householdId, handOff.subaccountId);
+  if (!target) throw new Error("the moved wallet is not there");
   for (const module of modules)
     await module.moveWallet(householdId, {
       subaccountId: handOff.subaccountId,
-      toAccountId: handOff.accountId,
+      toAccountId: target,
       actorAccountId: handOff.actorAccountId,
     });
   for (const accountId of [handOff.fromAccountId, handOff.accountId])

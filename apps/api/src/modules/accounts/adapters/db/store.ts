@@ -252,15 +252,12 @@ export function accountsTx(q: ModuleQueryRunner): AccountsTx {
         moveId,
       ]);
     },
-    async walletMovePending(householdId, accountId) {
-      const { rows } = await q.query(
-        `SELECT 1 FROM jobs
-          WHERE household_id = $1 AND name = $2 AND state <> 'done' AND payload->>'kind' = 'wallet-moved'
-            AND lower($3::text) IN (lower(payload->>'accountId'), lower(payload->>'fromAccountId'))
-          LIMIT 1`,
-        [householdId, HAND_OFF_JOB.name, accountId],
+    async walletAccount(householdId, subaccountId) {
+      const { rows } = await q.query<{ account_id: string }>(
+        `SELECT account_id FROM subaccounts WHERE household_id = $1 AND id = $2`,
+        [householdId, subaccountId],
       );
-      return rows.length > 0;
+      return rows[0]?.account_id ?? null;
     },
     async setStatementBalance(householdId, subaccountId, statement) {
       await q.query(

@@ -154,11 +154,11 @@ export interface AccountsTx {
     position: number,
   ): Promise<void>;
   insertWalletMove(householdId: string, move: StoredWalletMove): Promise<void>;
+  /** The account the wallet (subaccount) is on now; null — none. */
+  walletAccount(householdId: string, subaccountId: string): Promise<string | null>;
   /** The move by id, its row locked until the transaction ends; null — none in this space. */
   lockWalletMove(householdId: string, moveId: string): Promise<StoredWalletMove | null>;
   markWalletMoveUndone(householdId: string, moveId: string): Promise<void>;
-  /** Whether a wallet move's hand-off (its transactions) is not done yet for this account, either side. */
-  walletMovePending(householdId: string, accountId: string): Promise<boolean>;
   /**
    * ARC-04 FR 2: the hand-off of this change to the other modules, enqueued in this transaction (the accounts queue,
    * job `accounts.hand-off`); `changeId` makes each kind change its own job.
@@ -638,6 +638,8 @@ export async function accountView(
   if (!account) return null;
   const today = await deps.today(householdId);
   const subaccounts = await tx.subaccounts(householdId, accountId);
+  // An account its only wallet left (the one a split made and an undo closed, the one a join took) is not shown.
+  if (subaccounts.length === 0) return null;
   const currencies = [];
   const adjustments = [];
   // FIN-01 FR 26: a loan's debt holds the interest calculated on its payments that the journal lacks.

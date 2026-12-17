@@ -119,8 +119,7 @@ export async function splitWallet(
   const issue = splitIssue(account, wallet);
   if (issue === "not_current") return invalid("currency", issue);
   if (issue === "main_currency") return { kind: "main-currency" };
-  if ((await tx.mergePending(householdId, accountId)) || (await tx.walletMovePending(householdId, accountId)))
-    return { kind: "postings-pending" };
+  if (await tx.mergePending(householdId, accountId)) return { kind: "postings-pending" };
 
   await tx.lockCreations(householdId);
   const owners = await tx.owners(householdId, accountId);
@@ -181,8 +180,7 @@ export async function joinAccount(
   if (!joined) return invalid("accountId", "not_found");
   if (joined.status === "closed") return { kind: "closed" };
   for (const id of [targetId, joinedId])
-    if ((await tx.mergePending(householdId, id)) || (await tx.walletMovePending(householdId, id)))
-      return { kind: "postings-pending" };
+    if (await tx.mergePending(householdId, id)) return { kind: "postings-pending" };
 
   const targetWallets = await tx.subaccounts(householdId, targetId);
   const joinedWallets = await tx.subaccounts(householdId, joinedId);
@@ -237,8 +235,7 @@ export async function undoWalletMove(
   if (!back || !made) return { kind: "not-found" };
   if (back.status === "closed" || made.status === "closed") return { kind: "not-undoable" };
   for (const id of [move.fromAccountId, move.toAccountId])
-    if ((await tx.mergePending(householdId, id)) || (await tx.walletMovePending(householdId, id)))
-      return { kind: "postings-pending" };
+    if (await tx.mergePending(householdId, id)) return { kind: "postings-pending" };
 
   const wallets = await tx.subaccounts(householdId, move.toAccountId);
   const wallet = wallets[0];
