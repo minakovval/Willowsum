@@ -345,7 +345,9 @@ export function formatDate(locale: Locale, isoDate: string): string {
   const m = CALENDAR_DATE.exec(isoDate);
   if (!m) throw new RangeError("Not a calendar date (YYYY-MM-DD)");
   const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const at = new Date(Date.UTC(year, month - 1, day));
+  // `Date.UTC` reads the years 0–99 as 1900–1999, so the year is set apart: «0019» is the year 19, not an error.
+  const at = new Date(0);
+  at.setUTCFullYear(year, month - 1, day);
   if (at.getUTCFullYear() !== year || at.getUTCMonth() !== month - 1 || at.getUTCDate() !== day)
     throw new RangeError("No such calendar date");
   const text = new Intl.DateTimeFormat(formatLocaleOf(locale), {
