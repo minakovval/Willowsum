@@ -5530,6 +5530,8 @@ export const en: Messages = {
   "importQ.closed.action": "To the result",
   "importQ.status": "Files: {files} · in the files: {rows}",
   "importQ.apply.waits": "Answer the question that blocks writing.",
+  "importQ.apply.newStep":
+    "Open the «Categories» step: it has appeared in the row of steps with a mark that it is new.",
   "importQ.apply.errors": "Some rows have an error: skip them in the question above.",
   "importQ.account.title": "Account in file «{file}»",
   "importQ.account.text":

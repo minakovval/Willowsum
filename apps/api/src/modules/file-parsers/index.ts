@@ -89,6 +89,7 @@ export {
   ACCOUNT_BINDINGS,
   ACCOUNT_SOURCES,
   accountDisplayName,
+  wideSourceRow,
   bankName,
   CHECK_KINDS,
   EVENT_LIMITS,

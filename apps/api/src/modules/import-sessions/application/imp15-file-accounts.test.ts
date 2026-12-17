@@ -130,6 +130,33 @@ describe("IMP-15@main-flows FR 3: the decision on an account of the file", () =>
     expect(d[2]!.decision).toEqual({ kind: "file-account", fileId: FILE, account: "a2", action: "skip" });
   });
 
+  it("IMP-15@main-flows FR 3: the stored decision keeps only the fields of its action — no `accountId` on a merge or a skip, no `into` on an «existing»", () => {
+    const d = decided(
+      [review()],
+      [
+        { kind: "file-account", fileId: FILE, account: "a1", action: "merge", into: "a0", accountId: MINE },
+        {
+          kind: "file-account",
+          fileId: FILE,
+          account: "a0",
+          action: "existing",
+          accountId: MINE,
+          into: "a1",
+        },
+        { kind: "file-account", fileId: FILE, account: "a2", action: "skip", into: "a0", accountId: CASH },
+      ],
+    ).map((x) => x.decision);
+    expect(d[0]).toEqual({ kind: "file-account", fileId: FILE, account: "a1", action: "merge", into: "a0" });
+    expect(d[1]).toEqual({
+      kind: "file-account",
+      fileId: FILE,
+      account: "a0",
+      action: "existing",
+      accountId: MINE,
+    });
+    expect(d[2]).toEqual({ kind: "file-account", fileId: FILE, account: "a2", action: "skip" });
+  });
+
   it("IMP-15@main-flows FR 3: an account the file does not have, a merge into itself or nowhere, and an «existing» with no account are refused", () => {
     expect(refused(existing("a9", MINE))).toBe("NOT_IN_CHECKS");
     expect(refused({ kind: "file-account", fileId: FILE, account: "a0", action: "merge", into: "a0" })).toBe(
