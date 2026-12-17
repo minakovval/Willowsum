@@ -628,7 +628,7 @@
           "accounts"
         ],
         "x-willowsum-access": {
-          "permission": "household.data.write",
+          "permission": "accounts.create",
           "feature": "accounts.manual",
           "flags": [
             "accounts.manual"
@@ -72769,6 +72769,7 @@
                         "enum": [
                           "household.data.read",
                           "household.data.write",
+                          "accounts.create",
                           "assets.dispose",
                           "assets.trash",
                           "assets.groups.manage",

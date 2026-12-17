@@ -30021,7 +30021,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        permissions: ("household.data.read" | "household.data.write" | "assets.dispose" | "assets.trash" | "assets.groups.manage" | "locations.exact.read" | "members.manage" | "members.assign-privileged" | "scope.manage" | "billing.manage" | "household.transfer" | "household.rename" | "household.clear-data" | "export.full" | "export.reports" | "audit.read" | "bank.reconciliation.undo" | "support.access.approve" | "session.timeout.manage")[];
+                        permissions: ("household.data.read" | "household.data.write" | "accounts.create" | "assets.dispose" | "assets.trash" | "assets.groups.manage" | "locations.exact.read" | "members.manage" | "members.assign-privileged" | "scope.manage" | "billing.manage" | "household.transfer" | "household.rename" | "household.clear-data" | "export.full" | "export.reports" | "audit.read" | "bank.reconciliation.undo" | "support.access.approve" | "session.timeout.manage")[];
                         /** @enum {string} */
                         role: "owner" | "admin" | "editor" | "viewer" | "advisor";
                         scoped: boolean;

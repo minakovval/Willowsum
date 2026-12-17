@@ -1,6 +1,6 @@
 # Owner setup: Oracle Cloud account
 
-**Створено:** 2026-11-06 · **Оновлено:** 2026-12-10
+**Створено:** 2026-11-06 · **Оновлено:** 2026-12-17
 
 One-time steps the owner does in their own browser (CICD-12: agents never hold the owner's accounts or
 keys). Owner decision 2026-11-06: a **Pay As You Go** account, so free-tier resources stay free and are
@@ -50,3 +50,5 @@ on that PR (AGENTS.md step 7).
 The real state since 2026-12-10: the account is ready, the manual server `willowsum` exists, the budget
 `willowsum-monthly` and the quota policy `willowsum-always-free-only` were created by hand. They are brought
 under code by import: see `README.md`, «Import».
+There is one environment, production: no staging (owner, 2026-12-10, Q-068 «а»). The application is not
+deployed yet. Anything about the account that this repo does not state is «не перевірено».
