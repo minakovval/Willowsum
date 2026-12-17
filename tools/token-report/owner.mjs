@@ -24,7 +24,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const NUM_FIELDS = ["input", "cacheWrite", "cacheRead", "output"];
 /** Category of an owner session unless the owner says otherwise (owner, 2026-12-11, docs/decisions/log/2026-12-11-owner-sessions-scope-and-work-kind.md): «Вимоги»; old records without the field read as this. */
 export const DEFAULT_CATEGORY = REQUIREMENTS_CATEGORY;
-const categoryOf = (w) => (OWNER_CATEGORIES.includes(w) ? w : DEFAULT_CATEGORY);
+const ownerCategory = (w) => (OWNER_CATEGORIES.includes(w) ? w : DEFAULT_CATEGORY);
 
 /** The transcripts of one local session: its own file and every `*.jsonl` under `<uuid>/` (subagents/…). */
 export function sessionFiles(dir, id) {
@@ -176,7 +176,7 @@ function cleanSplit(s) {
 function record({ date, source, session, title = null, purpose = "", category, split, manual, tokens, usd, prs }) {
   const sp = cleanSplit(split);
   const links = cleanPrs(prs);
-  return { schema: RECORD_SCHEMA, kind: "owner-session", date, source, session, title: title ? redact(title, TITLE_MAX) || null : null, purpose: redact(purpose, PURPOSE_MAX), category: sp ? Object.keys(sp)[0] : categoryOf(category), ...(sp ? { split: sp } : {}), ...(manual === true ? { manual: true } : {}), tokens, output: tokens.reduce((a, t) => a + t.output, 0), usd, ...(links ? { prs: links } : {}) };
+  return { schema: RECORD_SCHEMA, kind: "owner-session", date, source, session, title: title ? redact(title, TITLE_MAX) || null : null, purpose: redact(purpose, PURPOSE_MAX), category: sp ? Object.keys(sp)[0] : ownerCategory(category), ...(sp ? { split: sp } : {}), ...(manual === true ? { manual: true } : {}), tokens, output: tokens.reduce((a, t) => a + t.output, 0), usd, ...(links ? { prs: links } : {}) };
 }
 
 /**
@@ -333,7 +333,7 @@ const MANUAL_MARK = " (вручну)";
 export function categoryCell(r) {
   const split = cleanSplit(r.split);
   if (split) return `${Object.entries(split).map(([k, v]) => `${k} ${v} %`).join(", ")}${r.manual ? MANUAL_MARK : ""}`;
-  const c = categoryOf(r.category);
+  const c = ownerCategory(r.category);
   return `${c}${r.manual && c === DEFAULT_CATEGORY ? MANUAL_MARK : ""}`;
 }
 
@@ -343,9 +343,10 @@ export function parseCategoryCell(text) {
   if (t.length > 200) return { category: DEFAULT_CATEGORY }; // no cell of ours is this long
   const manual = t.endsWith(MANUAL_MARK.trim());
   if (manual) t = t.slice(0, -MANUAL_MARK.trim().length).trim();
-  if (!t.includes("%")) return { category: categoryOf(t), ...(manual ? { manual: true } : {}) };
+  if (!t.includes("%")) return { category: ownerCategory(t), ...(manual ? { manual: true } : {}) };
   // linear parse of «<category> <n> %, …» (no backtracking regex over a cell of the public body)
-  const pairs = t.split(",").map((p) => p.trim()).map((p) => (p.endsWith("%") ? p.slice(0, -1).trimEnd() : "")).map((p) => [p.slice(0, p.lastIndexOf(" ")).trim(), p.slice(p.lastIndexOf(" ") + 1)]);
+  // (a direction's name can hold «,»: the cut is at «%,»)
+  const pairs = t.split(/%,\s*/).map((p) => p.trim()).map((p, i, all) => (i < all.length - 1 ? p : p.endsWith("%") ? p.slice(0, -1).trimEnd() : "")).map((p) => [p.slice(0, p.lastIndexOf(" ")).trim(), p.slice(p.lastIndexOf(" ") + 1)]);
   const split = pairs.every(([k, v]) => k && /^\d{1,3}$/.test(v)) ? cleanSplit(Object.fromEntries(pairs.map(([k, v]) => [k, Number(v)]))) : null;
   return split ? { category: Object.keys(split)[0], split, ...(manual ? { manual: true } : {}) } : { category: DEFAULT_CATEGORY };
 }
@@ -438,14 +439,15 @@ export const sameTotals = (a, b) => signature(a) === signature(b) && a.usd === b
  */
 export function parseCategoryOverrides(text) {
   const out = {};
-  for (const p of String(text ?? "").split(",").filter(Boolean)) {
+  // a direction's name can hold «,» and «:» (АН-1): the list is cut at a comma that is followed by `<id>=`, a part of a split at its last «:»
+  for (const p of String(text ?? "").split(/,(?=[A-Za-z0-9_-]{1,64}=)/).filter(Boolean)) {
     const at = p.indexOf("=");
     const id = p.slice(0, at).trim();
     const kind = p.slice(at + 1).trim();
     if (at < 0 || !OPAQUE_ID.test(id)) throw new UsageError(`--category ${p}: need <session-id>=<category> (id: letters, digits, - and _)`);
     if (kind.includes(":")) {
-      const parts = kind.split("+").map((x) => x.split(":"));
-      const split = Object.fromEntries(parts.map(([k, v]) => [(k ?? "").trim(), Number((v ?? "").trim())]));
+      const parts = kind.split("+").map((x) => [x.slice(0, x.lastIndexOf(":")), x.slice(x.lastIndexOf(":") + 1)]);
+      const split = Object.fromEntries(parts.map(([k, v]) => [k.trim(), Number(v.trim())]));
       if (parts.length !== Object.keys(split).length || !cleanSplit(split)) throw new UsageError(`--category ${id}=${kind}: a split is <category>:<percent>+… of ${SPLIT_KEYS.join(", ")}, whole percents adding up to 100`);
       out[id] = { split: cleanSplit(split) };
       continue;
@@ -469,7 +471,7 @@ export const withCategory = (records, overrides) =>
   });
 
 /** A record that was set by hand: marked `manual`, or an old one (no split) with a category other than the default. */
-const handSet = (e) => Boolean(e) && (e.manual === true || (!e.split && categoryOf(e.category) !== DEFAULT_CATEGORY));
+const handSet = (e) => Boolean(e) && (e.manual === true || (!e.split && ownerCategory(e.category) !== DEFAULT_CATEGORY));
 
 /**
  * A record read again for a session already in the journal: it keeps what was set by hand (category or split) unless the
@@ -478,7 +480,7 @@ const handSet = (e) => Boolean(e) && (e.manual === true || (!e.split && category
 export function keepCategory(incoming, existing, explicit = false) {
   if (!existing || explicit || incoming.manual === true || !handSet(existing)) return incoming;
   const { split, manual, ...rest } = incoming;
-  return { ...rest, category: categoryOf(existing.category), ...(cleanSplit(existing.split) ? { split: cleanSplit(existing.split) } : {}), ...(existing.manual === true ? { manual: true } : {}) };
+  return { ...rest, category: ownerCategory(existing.category), ...(cleanSplit(existing.split) ? { split: cleanSplit(existing.split) } : {}), ...(existing.manual === true ? { manual: true } : {}) };
 }
 
 /** Same session and day, same totals, same strings: nothing to store. */

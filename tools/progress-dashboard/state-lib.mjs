@@ -2,6 +2,7 @@
 // state.json generator for the owner dashboard. No I/O here: state.mjs reads the repository, git and GitHub and
 // passes the texts in, so every rule below is tested on fixtures (test/state-lib.test.mjs).
 
+import { columnOf, directionNames, sessionDirectionNames } from '../pr-rules/lib/directions.mjs';
 import { readSp } from '../pr-rules/lib/sp-line.mjs';
 import { readWorkKind } from '../pr-rules/lib/work-kind.mjs';
 export const DAY = 864e5;
@@ -406,8 +407,8 @@ export function paceByMerge(merged, planSpOf, now) {
 // coordination only. `own` (the owner's and other sessions outside the lead) is a part of the total, not a category.
 export const CATS = ['dev', 'req', 'proc', 'fix', 'lead'];
 const PR_CATS = ['dev', 'req', 'proc', 'fix'];
-/** A `split` key (step categories and the old owner categories, tools/token-report/records.mjs SPLIT_KEYS) → a dashboard category. */
-export const SPLIT_CAT = Object.freeze({ Розробка: 'dev', робота: 'dev', Дефекти: 'fix', дефект: 'fix', Вимоги: 'req', 'зміна обсягу': 'req', Процеси: 'proc', накладні: 'proc', Ведучий: 'lead' });
+/** A `split` key (a direction of docs/process/directions.json by its group; the old step and owner categories, tools/token-report/records.mjs SPLIT_KEYS) → a dashboard category. */
+export const SPLIT_CAT = Object.freeze({ Розробка: 'dev', робота: 'dev', Дефекти: 'fix', дефект: 'fix', Вимоги: 'req', 'зміна обсягу': 'req', Процеси: 'proc', накладні: 'proc', Ведучий: 'lead', ...Object.fromEntries([...directionNames(), ...sessionDirectionNames()].map((n) => [n, columnOf(n)])) });
 /** { category: fraction } of a journal record: its `split`, else its `category`, else `fallback`; unknown keys are left out. */
 export function splitShares(r, fallback) {
   const s = r?.split && typeof r.split === 'object' && !Array.isArray(r.split) ? Object.entries(r.split).filter(([k, v]) => Object.hasOwn(SPLIT_CAT, k) && Number.isFinite(v) && v > 0) : [];

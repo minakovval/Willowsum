@@ -6,78 +6,42 @@
 // (paths of edits, kind of command) — mechanical rules, no model call, 0 tokens. Prompt text and tool output are never
 // read: only tool names, file paths, the first words of a command. Nothing but category shares leaves this module.
 // Pure functions; README.md, «Розподіл сесії за кроками». Zero dependencies, Node 22.
-import { costOf, UNKNOWN_MODEL } from "./records.mjs";
+import { DIRECTIONS, directionOfPath, groupOf } from "../pr-rules/lib/directions.mjs";
+import { costOf, REQUIREMENTS_CATEGORY, UNKNOWN_MODEL } from "./records.mjs";
 
-export const DEV = "Розробка";
+// АН-1 (docs/plans/release-dev-analytics.md, A1): the category of a step is the direction of the file it edited, from the one
+// directory docs/process/directions.json (`tools/pr-rules/lib/directions.mjs`); this file keeps no list of folders or categories.
+/** «Дефекти»: the work axis (rule 8), kept until the journal gets its own field (A5): a defect session's steps in the group «Продукт» are counted here. */
 export const DEFECTS = "Дефекти";
-export const REQS = "Вимоги";
-export const PROCESS = "Процеси";
-export const LEAD = "Ведучий";
-/** The categories a step can take. */
-export const STEP_CATEGORIES = [DEV, DEFECTS, REQS, PROCESS, LEAD];
+/** The direction of a lead step that edited no file: coordination without a PR. */
+export const LEAD = DIRECTIONS.leadStepDirection;
+const PRODUCT = "Продукт";
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 
-/** The category a repository path belongs to as an EDIT target, or null (a path outside the known areas). */
-export function pathCategory(file) {
-  if (typeof file !== "string" || !file) return null;
-  const parts = file.replace(/\\/g, "/").split("/").filter((p) => p && p !== ".");
-  // an absolute path: the repository root is after the last «Willowsum…» folder when there is one
-  const root = parts.map((p) => /^willowsum/i.test(p)).lastIndexOf(true);
-  const rel = parts.slice(root + 1);
-  const [a, b] = rel;
-  if (a === "apps" || a === "packages") return DEV;
-  if (a === "design" || (a === "docs" && (b === "requirements" || b === "decisions"))) return REQS;
-  if (a === ".claude" || a === "AGENTS.md" || a === "tools" || a === ".github") return PROCESS;
-  return null;
-}
-
-const E2E = /\be2e\b|\bplaywright\b/i;
-const RUN_APP = /\b(?:pnpm|npm|yarn|bun)\b[^|;&\n]*\b(?:dev|start|preview|serve)\b/i;
-const TEST = /\b(?:vitest|jest|mocha|tsc|typecheck|type-check)\b|\bnode\s+--test\b|\b(?:pnpm|npm|yarn|bun)\b[^|;&\n]*\b(?:test|typecheck|type-check)\b/i;
-const COMMIT = /\bgit\s+(?:-C\s+\S+\s+)?commit\b/;
-
-/** What one tool call says about the step: the kinds in `kinds`, and for a Bash call the e2e/app flag. */
-function callKinds(call, { branch, lead }) {
-  const out = { kinds: [], inspect: false };
+/** The direction a tool call says about the step (an edit of a file in a folder of the directory; rule 2: files decide, not names), or none. */
+function callKinds(call, { lead }) {
   if (EDIT_TOOLS.has(call.name)) {
-    const c = pathCategory(call.file);
-    if (c) out.kinds.push(c);
-    return out;
+    const d = directionOfPath(call.file);
+    return d ? [d.name] : [];
   }
-  if (lead) return out; // the lead's coordination is «Ведучий»; only his own file edits take a file category
-  if (call.name === "Skill" && call.skill === "investigate-ci-failure") out.kinds.push(DEFECTS);
-  else if (call.name === "Bash" && typeof call.command === "string") {
-    const cmd = call.command;
-    if (E2E.test(cmd) || RUN_APP.test(cmd)) out.inspect = true;
-    else if (TEST.test(cmd)) out.kinds.push(DEV);
-    if (COMMIT.test(cmd) && !["main", "master", "HEAD"].includes(branch)) out.kinds.push(DEV);
-  }
-  return out;
+  if (lead) return []; // the lead's coordination is «Координація без PR»; only his own file edits take a direction
+  return call.name === "Skill" && call.skill === "investigate-ci-failure" ? [DEFECTS] : [];
 }
 
 /**
- * The kinds of one step (unique, in the order of the list STEP_CATEGORIES) from its tool calls, or [] when it
- * did nothing the rules know (a pure answer, reading, searching). `lead`: a lead session — a step with any tool call
- * and no file edit is «Ведучий» (coordination, even when it names a PR). `defect`: the session is tied to a defect:
- * the «Розробка» of its steps is «Дефекти».
+ * The kinds of one step (unique, in the order of the calls) from its tool calls, or [] when it did nothing the rules
+ * know (a pure answer, reading, searching, a test run). `lead`: a lead session — a step with any tool call and no file
+ * edit is `LEAD` (coordination, even when it names a PR). `defect`: the session is tied to a defect: the steps in the
+ * group «Продукт» are «Дефекти».
  */
 export function stepKinds(step, { lead = false, defect = false } = {}) {
-  const kinds = new Set();
-  let inspect = false;
-  for (const call of step.calls) {
-    const r = callKinds(call, { branch: step.branch, lead });
-    r.kinds.forEach((k) => kinds.add(k));
-    inspect ||= r.inspect;
-  }
-  // running e2e or the app counts as «Вимоги» only when the step has no code edit
-  if (inspect && !kinds.has(DEV)) kinds.add(REQS);
+  const kinds = new Set(step.calls.flatMap((call) => callKinds(call, { lead })));
   if (lead && !kinds.size && step.calls.length) kinds.add(LEAD);
-  if (defect && kinds.has(DEV)) {
-    kinds.delete(DEV);
-    kinds.add(DEFECTS);
+  if (defect) {
+    for (const k of [...kinds]) if (groupOf(k) === PRODUCT) (kinds.delete(k), kinds.add(DEFECTS));
   }
-  return STEP_CATEGORIES.filter((k) => kinds.has(k));
+  return [...kinds];
 }
 
 // only the head of a command is looked at: its kind and the PR numbers it names (bounded regex work on a long heredoc line)
@@ -226,7 +190,7 @@ export const tiedToDefect = (steps, defects) => steps.some((s) => s.refs.some((n
 /** The split of a whole session at once (a cloud snapshot is one record for all its events). */
 export function splitSession(steps, { mode = "owner", prices, defects }) {
   const lead = mode === "lead";
-  return splitOf(classifySteps(steps, { lead, defect: !lead && tiedToDefect(steps, defects), fallback: lead ? LEAD : REQS }), prices);
+  return splitOf(classifySteps(steps, { lead, defect: !lead && tiedToDefect(steps, defects), fallback: lead ? LEAD : REQUIREMENTS_CATEGORY }), prices);
 }
 
 /**
@@ -236,7 +200,7 @@ export function splitSession(steps, { mode = "owner", prices, defects }) {
 export function splitByDay(steps, { mode = "owner", prices, defects, attach }) {
   const lead = mode === "lead";
   const defect = !lead && tiedToDefect([...steps, ...[...(attach?.values() ?? [])].flat()], defects);
-  const classified = classifySteps(steps, { lead, defect, fallback: lead ? LEAD : REQS });
+  const classified = classifySteps(steps, { lead, defect, fallback: lead ? LEAD : REQUIREMENTS_CATEGORY });
   // `attach`: step id → the steps of the subagents it started (owner, 2026-12-11): each one weighs by its own cost, on its own day,
   // in the category of the step that started it; it is not classified by its own calls
   const own = [...classified];
