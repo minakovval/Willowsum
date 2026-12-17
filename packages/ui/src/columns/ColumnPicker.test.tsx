@@ -105,7 +105,7 @@ describe("CMP-63@accounts ColumnPicker", () => {
     expect(css).toContain(
       ".ws-column-picker-reset:focus-visible { outline: 3px solid var(--ws-focus); outline-offset: 2px; }",
     );
-    const block = css.slice(css.indexOf("/* CMP-63@accounts"));
+    const block = css.slice(css.indexOf("/* CMP-63@PoC v2"));
     expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
   });
 

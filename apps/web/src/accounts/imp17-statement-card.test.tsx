@@ -331,7 +331,7 @@ describe("IMP-17@poc FR 4 / AC3: the mark on the account card", () => {
     const mark = await screen.findByRole("status", { name: /відрізняється від виписки/ });
     expect(mark.querySelector("svg")?.closest("[aria-hidden='true']")).not.toBeNull();
     expect(within(mark).getAllByRole("button")).toHaveLength(1);
-    const block = css.slice(css.indexOf("IMP-17@poc FR 4"));
+    const block = css.slice(css.indexOf("IMP-17@PoC FR 4"));
     expect(block).toContain(".acard-statement {");
     expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b|(?<![\d])(?!1px)\d+px/);
     // The button is the design system's, so its 44 px target is the system's (CMP-01).

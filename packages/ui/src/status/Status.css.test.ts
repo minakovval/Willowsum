@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 /** DS-23@poc DS-13: the status stylesheet, read as text (jsdom does not resolve `var(--ws-…)`). */
 const css = readFileSync(fileURLToPath(new URL("../styles/components.css", import.meta.url)), "utf8");
-const block = css.slice(css.indexOf("DS-23@poc status dictionary"));
+const block = css.slice(css.indexOf("DS-23@PoC status dictionary"));
 
 describe("DS-23@poc status stylesheet", () => {
   it("DS-23@poc DS-13: the status and usage rules declare no transition or animation", () => {
