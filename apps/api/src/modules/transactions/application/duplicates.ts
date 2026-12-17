@@ -78,7 +78,13 @@ export async function mergeDuplicate(
     const nested = (await tx.duplicatesOf(householdId, duplicate.id)).length > 0;
     const waits = waitsForBank(kept, duplicate);
     // FR 38: the pair's own «Очікує» issue is the refusal below; any other issue answers as before.
-    const issues = mergeIssues(kept, duplicate, nested).filter((i) => !(waits && i.issue === "pending"));
+    // IMP-04@main-flows FR 7, AC12 (#1706): a pair an import stored as doubtful may differ in amount — «Одну» is the
+    // person's answer, as «Обидві» is for `dismissDuplicate`; a pair no import stored keeps the rule.
+    const [first, second] = dismissalPair(id, duplicateId);
+    const stored = await tx.hasDoubtful(householdId, first, second);
+    const issues = mergeIssues(kept, duplicate, nested).filter(
+      (i) => !(waits && i.issue === "pending") && !(stored && i.issue === "amount_mismatch"),
+    );
     if (intoBank && duplicate.split !== null) issues.push({ field: "duplicateId", issue: "split" });
     if (issues.length > 0) return { kind: "invalid", issues: issuesOfRequest(issues, swapped) };
     if (waits) return { kind: "pending" };

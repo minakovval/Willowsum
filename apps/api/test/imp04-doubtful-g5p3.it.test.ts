@@ -520,6 +520,30 @@ describe("IMP-04@main-flows AC12: doubtful pairs written by the apply", () => {
     });
   });
 
+  it("IMP-04@main-flows FR 7 (#1706): «Одну» — the merge of a stored pair with two amounts works: the one acted on stays, the other is hidden, the pair leaves the list; a pair no import stored is still refused", async () => {
+    const space = await newSpace();
+    const table = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");
+    const batch = await parsedBatch(space, "kviten.csv", statement("05.04.2026", "-10.99", "SPOTIFY"));
+    expect((await apply(space, batch.batchId)).statusCode).toBe(200);
+    const bank = await bankRow(space, "-10.99", table);
+    expect((await proposals(space, batch.batchId)).count).toBe(1);
+    const merged = await call(space, "POST", `/v1/transactions/${bank.id}/merge`, { duplicateId: table });
+    expect(merged.statusCode, merged.body).toBe(200);
+    const after = await rows(space.householdId);
+    expect(after.find((r) => r.id === table)).toMatchObject({ hidden: true, merged_into: bank.id });
+    expect(after.find((r) => r.id === bank.id)).toMatchObject({ hidden: false, merged_into: null });
+    expect(await liveEntries(space.householdId, table)).toBe(0);
+    expect((await proposals(space, batch.batchId)).count).toBe(0);
+    expect((await proposals(space)).count).toBe(0);
+    // A pair of two amounts no import stored stays refused by the merge's own rule (FIN-03 FR 10).
+    const a = await tableRow(space, "-1.00", "2026-05-05", "table:a-2026-05");
+    const b = await tableRow(space, "-2.00", "2026-05-05", "table:b-2026-05");
+    const refused = await call(space, "POST", `/v1/transactions/${a}/merge`, { duplicateId: b });
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json().errors ?? refused.body).toBeDefined();
+    expect((await rows(space.householdId)).find((r) => r.id === b)).toMatchObject({ hidden: false });
+  });
+
   it("IMP-04@main-flows AC12, IMP-16@main-flows FR 3: rolling the batch back takes its doubtful pairs out of the list; the table's transaction stays shown", async () => {
     const space = await newSpace();
     const table = await tableRow(space, "-9.99", "2026-04-05", "table:spotify-2026-04");
