@@ -1,6 +1,6 @@
 # Deploy steps 4–8: build, DNS, deploy, post-deploy check, rollback (full text)
 
-**Створено:** 2026-11-13 · **Оновлено:** 2026-11-13
+**Створено:** 2026-11-13 · **Оновлено:** 2026-12-17
 
 Moved out of `deploy` SKILL.md without change (owner, 2026-11-13). Read when you actually build, deploy, change DNS, check or roll back.
 
@@ -28,7 +28,8 @@ CICD-05@PoC describes the intended flow: a manual start by the owner, confirmed 
 the commit hash; a DB restore point first; migrations as a separate step before the code; the new version
 beside the old one, traffic switched after «ready»; smoke tests (sign-in, a record in a test space, a
 background job); automatic return to the previous version on failure; a release log entry (version, time,
-who approved, PRs). **Перевірити, коли буде сервер:** the actual workflow and commands do not exist yet; do
+who approved, PRs). Delivery to the server goes through OCI Run Command, not SSH from CI:
+[ADR-0016](../../../../docs/adr/0016-delivery-to-server-without-ssh.md). **Перевірити, коли буде сервер:** the actual workflow and commands do not exist yet; do
 not run or invent them. Agents act in production only through the allowlisted pipeline actions after owner
 approval (CICD-08 FR3) and never read the production database, secrets or server shell.
 
@@ -45,4 +46,4 @@ personal data. **Перевірити, коли буде сервер:** where t
 Code rolls back to the previous version without rolling back the schema (migrations stay compatible with the
 previous code, CICD-05 FR5); target ≤ 5 min. Rolling back is an allowlisted action run by the pipeline after
 owner approval (CICD-08 FR3), never by hand on the server. **Перевірити, коли буде сервер:** the command or
-workflow. The DB restore point and the off-site copies (Frankfurt) are for data loss, not for a code rollback.
+workflow. The DB restore point and the off-site copies (separate Madrid buckets for now; Frankfurt is not subscribed) are for data loss, not for a code rollback.

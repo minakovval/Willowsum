@@ -5,7 +5,7 @@ description: Deploy Willowsum to Oracle Cloud (OCI) — prerequisites, secrets, 
 
 # Deploy to Oracle Cloud (OCI)
 
-**Створено:** 2026-11-12 · **Оновлено:** 2026-11-12
+**Створено:** 2026-11-12 · **Оновлено:** 2026-12-17
 
 > **Partly set up.** The server exists (manual, Q-064 «в»; base: `docs/ops/server-base.md`), but the application is
 > not deployed and the deploy pipeline is not written. This skill states only what the
@@ -15,13 +15,16 @@ description: Deploy Willowsum to Oracle Cloud (OCI) — prerequisites, secrets, 
 
 Sources: `infra/start/` (OpenTofu, `README.md`, `owner-setup.md`), CICD-04, CICD-05, CICD-07, CICD-08 and
 CICD-12 in `docs/requirements/cicd/`, ADR-0008, `docs/ops/integrations.md`. App host: `willowsum.mina.yachts`
-(owner, 2026-11-12). Only one environment exists in PoC: production; no staging (CICD-07@PoC).
+(owner, 2026-11-12). Only one environment exists: production; no staging (Q-068 «а», CICD-07@PoC).
 
 ## 1. Prerequisites
 
-1. The owner's OCI account is ready: the owner wrote «акаунт OCI готовий» after `infra/start/owner-setup.md`
-   (Pay As You Go, home region Madrid, Frankfurt subscribed, MFA, 5 EUR budget alarm). If not, stop and tell the
-   owner; do not create or touch the account.
+1. The owner's OCI account is ready (owner: «акаунт OCI готовий», real state since 2026-12-10: Pay As You Go,
+   Individual, home region Madrid `eu-madrid-3`, MFA). The manual server `willowsum` exists (Q-064 «в») and
+   the budget is **1 EUR per month** (`willowsum-monthly`; the quota `willowsum-always-free-only`). **Frankfurt
+   is not subscribed** (Q-065 «а»): the copies are in separate Madrid buckets until users outside the family
+   (`infra/start/owner-setup.md` §5). There is no staging (Q-068 «а»). If the account is not ready, stop and
+   tell the owner; do not create or touch the account.
 2. The bootstrap of `infra/start/README.md` is done by the owner: state bucket `willowsum-tofu-state`, the
    state passphrase in the secrets store, the OIDC trust between GitHub and the cloud for `main` (CICD-12).
    Without it there is no plan/apply pipeline. **Перевірити, коли буде сервер:** how the pipeline runs
