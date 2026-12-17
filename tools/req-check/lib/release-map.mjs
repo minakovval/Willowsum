@@ -48,8 +48,10 @@ export function validateReleaseMap(map, planKeys, model) {
     itemsOfKey.set(k, new Set([...(itemsOfKey.get(k) ?? []), ...itemsOfSlice(s).map((it) => `${it.kind} ${it.n}`)]));
   }
   // After migrate-releases --write the slices carry plan keys and the old labels of the map are gone: an entry
-  // «ID@old»: key is then true when the requirement has a slice that already carries that key.
-  const keyed = new Set([...model.slices.values()].filter((s) => planKeys.includes(s.release)).map((s) => `${s.id}@${s.release}`));
+  // «ID@old»: key is then true when the requirement has a slice that already carries that key. Only for a requirement
+  // with no old value left: before (or without, under --modules) its migration the old label must still name a slice.
+  const unmigrated = new Set([...model.slices.values()].filter((s) => s.release !== 'PoC' && !planKeys.includes(s.release)).map((s) => s.id));
+  const keyed = new Set([...model.slices.values()].filter((s) => planKeys.includes(s.release) && !unmigrated.has(s.id)).map((s) => `${s.id}@${s.release}`));
   const slices = map.slices ?? {};
   const open = map.open ?? {};
   for (const [s, key] of Object.entries(slices)) {
