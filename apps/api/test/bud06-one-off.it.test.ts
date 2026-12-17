@@ -48,7 +48,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 let budgetServices: BudgetServices;
 
 /**
- * BUD-06@PoC FR 8, AC4 and FLW-38@PoC FR 4, AC3: «Одноразова витрата» — the switch in the transaction's details
+ * BUD-06@poc FR 8, AC4 and FLW-38@poc FR 4, AC3: «Одноразова витрата» — the switch in the transaction's details
  * (`PUT /v1/transactions/{id}/one-off`). A marked expense stays in the fact of its period, but leaves the averages: the
  * base «Середнє за 3 / 6 / 12 міс.» of «Порівняння», the template «Створити за моїми витратами» and the average expenses
  * of «Подушка безпеки». Real API on a real PostgreSQL with the real transactions, categories, categorization, accounts,
@@ -305,8 +305,8 @@ afterEach(() => {
   flagsOff.clear();
 });
 
-describe("BUD-06@PoC FR 8: «Одноразова витрата»", () => {
-  it("BUD-06@PoC AC4: the roof repair 3 500 € marked «Одноразова витрата» stays in the fact of August, but leaves the averages, the budget template and «Подушка безпеки»", async () => {
+describe("BUD-06@poc FR 8: «Одноразова витрата»", () => {
+  it("BUD-06@poc AC4: the roof repair 3 500 € marked «Одноразова витрата» stays in the fact of August, but leaves the averages, the budget template and «Подушка безпеки»", async () => {
     const space = await newSpace();
     const { home, roof } = await roofRepair(space);
     // Before the mark: the repair distorts every average of «Дім».
@@ -342,7 +342,7 @@ describe("BUD-06@PoC FR 8: «Одноразова витрата»", () => {
     expect(await cushion(space)).toMatchObject({ average: eur("100"), months: 6 });
   });
 
-  it("FLW-38@PoC AC3: «Ремонт даху» 3 500 € marked «Одноразова витрата» — the average of 6 months leaves it out, the fact of its period keeps it; unmarked, it counts again", async () => {
+  it("FLW-38@poc AC3: «Ремонт даху» 3 500 € marked «Одноразова витрата» — the average of 6 months leaves it out, the fact of its period keeps it; unmarked, it counts again", async () => {
     const space = await newSpace();
     const { home, roof } = await roofRepair(space);
     expect((await mark(space, roof, true)).statusCode).toBe(200);
@@ -354,7 +354,7 @@ describe("BUD-06@PoC FR 8: «Одноразова витрата»", () => {
     expect(value((await compareRow(space, "type=month&period=2026-11&base=avg6", home)).base)).toBe("683.33");
   });
 
-  it("BUD-06@PoC FR 8: the mark is a data change — one audit entry `oneOff` per change, none for the same value; the transaction and the list show it (FLW-35@PoC FR 4)", async () => {
+  it("BUD-06@poc FR 8: the mark is a data change — one audit entry `oneOff` per change, none for the same value; the transaction and the list show it (FLW-35@poc FR 4)", async () => {
     const space = await newSpace();
     const acc = await account(space);
     const home = await category(space, "Дім");
@@ -385,7 +385,7 @@ describe("BUD-06@PoC FR 8: «Одноразова витрата»", () => {
     );
   });
 
-  it("BUD-06@PoC FR 8: only an expense is marked — an income is 400 `oneOff: not_expense`, a side of a transfer 409; unmarking an income is no change", async () => {
+  it("BUD-06@poc FR 8: only an expense is marked — an income is 400 `oneOff: not_expense`, a side of a transfer 409; unmarking an income is no change", async () => {
     const space = await newSpace();
     const acc = await account(space);
     const savings = await account(space, "savings");
@@ -422,7 +422,7 @@ describe("BUD-06@PoC FR 8: «Одноразова витрата»", () => {
     ).toBe(400);
   });
 
-  it("BUD-06@PoC FR 8: another space's transaction is «not found», unchanged; a scoped member — 403; the switch off — the route is off and the marks act nowhere", async () => {
+  it("BUD-06@poc FR 8: another space's transaction is «not found», unchanged; a scoped member — 403; the switch off — the route is off and the marks act nowhere", async () => {
     const owner = await newSpace();
     const { home, roof } = await roofRepair(owner);
     const stranger = await newSpace();
@@ -453,7 +453,7 @@ describe("BUD-06@PoC FR 8: «Одноразова витрата»", () => {
     expect((await call(owner, "GET", `/v1/transactions/${roof}`)).json().oneOff).toBe(true);
   });
 
-  it("BUD-06@PoC FR 8: two simultaneous marks of one transaction — one change, one version, one audit entry", async () => {
+  it("BUD-06@poc FR 8: two simultaneous marks of one transaction — one change, one version, one audit entry", async () => {
     const space = await newSpace();
     const acc = await account(space);
     const home = await category(space, "Дім");
@@ -481,7 +481,7 @@ describe("BUD-06@PoC FR 8: «Одноразова витрата»", () => {
     expect(final.version).toBe(version + log.length);
   });
 
-  it("BUD-06@PoC FR 8: an edit that makes a marked expense an income clears the mark, with its audit entry; back to an expense, it stays unmarked (#685)", async () => {
+  it("BUD-06@poc FR 8: an edit that makes a marked expense an income clears the mark, with its audit entry; back to an expense, it stays unmarked (#685)", async () => {
     const space = await newSpace();
     const { roof } = await roofRepair(space);
     expect((await mark(space, roof, true)).statusCode).toBe(200);
@@ -502,7 +502,7 @@ describe("BUD-06@PoC FR 8: «Одноразова витрата»", () => {
     expect(back.json().oneOff).toBe(false);
   });
 
-  it("BUD-06@PoC FR 8: a marked expense that becomes a side of a transfer between own accounts loses the mark (#685)", async () => {
+  it("BUD-06@poc FR 8: a marked expense that becomes a side of a transfer between own accounts loses the mark (#685)", async () => {
     const space = await newSpace();
     const acc = await account(space);
     const savings = await account(space, "savings");
@@ -528,7 +528,7 @@ describe("BUD-06@PoC FR 8: «Одноразова витрата»", () => {
     ).toBe(true);
   });
 
-  it("BUD-06@PoC FR 4, FR 8: a month whose only expense is the one-off stays a month of history — the cushion's «за N міс.» and the wizard's history keep it (#685)", async () => {
+  it("BUD-06@poc FR 4, FR 8: a month whose only expense is the one-off stays a month of history — the cushion's «за N міс.» and the wizard's history keep it (#685)", async () => {
     const space = await newSpace();
     const acc = await account(space);
     const home = await category(space, "Дім");
@@ -550,7 +550,7 @@ describe("BUD-06@PoC FR 8: «Одноразова витрата»", () => {
     expect(value(homeLine?.average)).toBe("100.00");
   });
 
-  it("BUD-06@PoC FR 8: «Можна витратити», the period «Бюджет» and «Грошовий потік» keep a marked expense of the month", async () => {
+  it("BUD-06@poc FR 8: «Можна витратити», the period «Бюджет» and «Грошовий потік» keep a marked expense of the month", async () => {
     const space = await newSpace();
     const { acc, home } = await roofRepair(space);
     const id = await spend(space, acc, "-700.00", "2026-11-05", home);

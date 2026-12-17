@@ -20,7 +20,7 @@ vi.mock("../telemetry/signals.ts", async (importOriginal) => {
   };
 });
 
-/** Security review of PR 818 (IMP-19@PoC FR 2): the upload idle bound on the real server, its default and its end. */
+/** Security review of PR 818 (IMP-19@poc FR 2): the upload idle bound on the real server, its default and its end. */
 const PART = '--b\r\nContent-Disposition: form-data; name="files"; filename="a.csv"\r\n\r\n';
 const HEAD =
   "POST /up HTTP/1.1\r\nHost: x\r\nContent-Type: multipart/form-data; boundary=b\r\nTransfer-Encoding: chunked\r\n\r\n";
@@ -63,7 +63,7 @@ afterEach(() => {
   events.length = 0;
 });
 
-describe("sec818: the upload idle bound (IMP-19@PoC FR 2, security review of PR 818)", () => {
+describe("sec818: the upload idle bound (IMP-19@poc FR 2, security review of PR 818)", () => {
   it("sec818: on the API server a quiet upload body gets 408 and its connection ends within the linger, not at keep-alive", async () => {
     const { app, port } = await serve(300);
     try {

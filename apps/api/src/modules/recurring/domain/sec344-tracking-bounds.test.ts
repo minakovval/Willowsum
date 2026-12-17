@@ -11,7 +11,7 @@ import {
 } from "./tracking.ts";
 
 /**
- * Security review of PR #344 (BUD-07@PoC b1): the cost of tracking one payment does not depend on how far its anchor
+ * Security review of PR #344 (BUD-07@poc b1): the cost of tracking one payment does not depend on how far its anchor
  * date is from today — one request must not hold the API's only thread (NFR-14: availability for every space).
  */
 const input = (over: Partial<TrackInput>): TrackInput => ({
@@ -30,8 +30,8 @@ const input = (over: Partial<TrackInput>): TrackInput => ({
   ...over,
 });
 
-describe("sec344 BUD-07@PoC FR 8: a payment's schedule is found without walking from its anchor date", () => {
-  it("BUD-07@PoC FR 8: an anchor in 9999 or in 0100 is tracked as fast as one of this year", () => {
+describe("sec344 BUD-07@poc FR 8: a payment's schedule is found without walking from its anchor date", () => {
+  it("BUD-07@poc FR 8: an anchor in 9999 or in 0100 is tracked as fast as one of this year", () => {
     const started = performance.now();
     for (const frequency of FREQUENCIES)
       for (const anchorDate of ["9999-12-27", "0100-01-01", "9999-12-31", "0100-02-28"])
@@ -40,7 +40,7 @@ describe("sec344 BUD-07@PoC FR 8: a payment's schedule is found without walking 
     expect(performance.now() - started).toBeLessThan(500);
   });
 
-  it("BUD-07@PoC FR 8: the charges of a far anchor are the dates of its schedule, from the first read day through the next one", () => {
+  it("BUD-07@poc FR 8: the charges of a far anchor are the dates of its schedule, from the first read day through the next one", () => {
     const week = trackPayment(input({ anchorDate: "9999-12-27", createdOn: "2025-01-01" })).charges.map(
       (c) => c.dueOn,
     );
@@ -87,15 +87,15 @@ const paidBy = (amount: string, more: Partial<Candidate> = {}) => {
   return { status: t.charges.find((c) => c.dueOn === "2026-07-05")!.status, expected: t.expected };
 };
 
-describe("sec344 BUD-07@PoC FR 8, FR 11, FR 12: the limits of the amounts, to the cent", () => {
-  it("BUD-07@PoC FR 8: of the merchant — from exactly 0,5 to exactly 2 of the expected amount, not a cent beyond", () => {
+describe("sec344 BUD-07@poc FR 8, FR 11, FR 12: the limits of the amounts, to the cent", () => {
+  it("BUD-07@poc FR 8: of the merchant — from exactly 0,5 to exactly 2 of the expected amount, not a cent beyond", () => {
     expect(paidBy("20.00").status).toBe("paid");
     expect(paidBy("19.99").status).toBe("overdue");
     expect(paidBy("80.00").status).toBe("paid");
     expect(paidBy("80.01").status).toBe("overdue");
   });
 
-  it("BUD-07@PoC FR 8: of the category — exactly ± 10 % pays, a cent beyond does not", () => {
+  it("BUD-07@poc FR 8: of the category — exactly ± 10 % pays, a cent beyond does not", () => {
     const byCategory = { merchant: false, category: true };
     expect(paidBy("44.00", byCategory).status).toBe("paid");
     expect(paidBy("44.01", byCategory).status).toBe("overdue");
@@ -103,19 +103,19 @@ describe("sec344 BUD-07@PoC FR 8, FR 11, FR 12: the limits of the amounts, to th
     expect(paidBy("35.99", byCategory).status).toBe("overdue");
   });
 
-  it("BUD-07@PoC FR 11: exactly 5 % off leaves the expected amount; a cent more than 5 % changes it (up and down)", () => {
+  it("BUD-07@poc FR 11: exactly 5 % off leaves the expected amount; a cent more than 5 % changes it (up and down)", () => {
     expect(paidBy("42.00").expected).toEqual(eur("40.00"));
     expect(paidBy("42.01").expected).toEqual(eur("42.01"));
     expect(paidBy("38.00").expected).toEqual(eur("40.00"));
     expect(paidBy("37.99").expected).toEqual(eur("37.99"));
   });
 
-  it("BUD-07@PoC FR 12: a charge in another currency 8 % off after the conversion pays and never changes the expected amount", () => {
+  it("BUD-07@poc FR 12: a charge in another currency 8 % off after the conversion pays and never changes the expected amount", () => {
     const usd = { amount: Money.of("47.00", "USD"), value: eur("43.20"), converted: true };
     expect(paidBy("43.20", usd)).toEqual({ status: "paid", expected: eur("40.00") });
   });
 
-  it("BUD-07@PoC FR 20, FR 21: «Позначити пропущеним» only an overdue charge; «Зарахувати» only an overdue or skipped one", () => {
+  it("BUD-07@poc FR 20, FR 21: «Позначити пропущеним» only an overdue charge; «Зарахувати» only an overdue or skipped one", () => {
     expect(CHARGE_STATUSES.filter((status) => canSkip({ status }))).toEqual(["overdue"]);
     expect(CHARGE_STATUSES.filter((status) => canSettle({ status }))).toEqual(["overdue", "skipped"]);
   });

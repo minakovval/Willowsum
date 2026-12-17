@@ -23,8 +23,8 @@ function table(n: number) {
   return { limits, db: { inHousehold: <T>(_h: string, work: (q: ResealQueries) => Promise<T>) => work(q) } };
 }
 
-describe("Security review of #1612 (IMP-19@main-flows FR 2, NFR-01@PoC FR 3): rotation reseals large byte payloads", () => {
-  it("NFR-01@PoC FR 3: a sealed parse (up to 256 MiB since IMP-19) is read, opened and sealed again one per transaction, whatever the batch size", async () => {
+describe("Security review of #1612 (IMP-19@main-flows FR 2, NFR-01@poc FR 3): rotation reseals large byte payloads", () => {
+  it("NFR-01@poc FR 3: a sealed parse (up to 256 MiB since IMP-19) is read, opened and sealed again one per transaction, whatever the batch size", async () => {
     const { limits, db } = table(5);
     const part = sealedColumnsPart("import-sessions", db, [
       {

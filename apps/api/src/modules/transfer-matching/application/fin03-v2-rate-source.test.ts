@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { listProposals, type ProposalDeps } from "./proposals.ts";
 
 /**
- * FIN-03@PoC v2 FR 5 б) (wave 5 row 17): in two currencies the pair is checked «до 3 % за курсом дати (ECB, для UAH —
+ * FIN-03@accounts FR 5 б) (wave 5 row 17): in two currencies the pair is checked «до 3 % за курсом дати (ECB, для UAH —
  * НБУ)». Which source answers is module fx-rates' rule (its `rates`, wave 5 row 11); the search asks it for the
  * pair itself (never a cross rate it makes through the hryvnia), on the earlier side's date, and measures the 3 % at
  * the rate it gets back. No I/O: the ports are fakes.
@@ -57,8 +57,8 @@ const nbuEurUah = exchangeRate({
   source: "NBU",
 });
 
-describe("FIN-03@PoC v2 FR 5: in two currencies — up to 3 % at the rate of the date (ECB, for UAH the NBU)", () => {
-  it("FIN-03@PoC v2 FR 5: the search asks fx-rates for the pair itself on the earlier side's date and keeps the source it answers with — ECB for EUR → USD, NBU for EUR → UAH", async () => {
+describe("FIN-03@accounts FR 5: in two currencies — up to 3 % at the rate of the date (ECB, for UAH the NBU)", () => {
+  it("FIN-03@accounts FR 5: the search asks fx-rates for the pair itself on the earlier side's date and keeps the source it answers with — ECB for EUR → USD, NBU for EUR → UAH", async () => {
     const { d, rates } = deps(
       [
         pair(1, ["-100.00", "EUR", "2026-11-02"], ["108.00", "USD", "2026-11-04"]),
@@ -78,7 +78,7 @@ describe("FIN-03@PoC v2 FR 5: in two currencies — up to 3 % at the rate of the
     expect(bySource).toEqual({ "out-1": "ECB", "out-2": "NBU" });
   });
 
-  it("FIN-03@PoC v2 FR 5: at the ECB's 1,08 the debit of 100,00 EUR is 108,00 USD — 104,76 and 111,24 USD (3 %) are pairs, 104,75 and 111,25 USD are not", async () => {
+  it("FIN-03@accounts FR 5: at the ECB's 1,08 the debit of 100,00 EUR is 108,00 USD — 104,76 and 111,24 USD (3 %) are pairs, 104,75 and 111,25 USD are not", async () => {
     const at = async (credit: string) => {
       const { d } = deps(
         [pair(1, ["-100.00", "EUR", "2026-11-02"], [credit, "USD", "2026-11-02"])],
@@ -97,7 +97,7 @@ describe("FIN-03@PoC v2 FR 5: in two currencies — up to 3 % at the rate of the
     expect(await at("111.25")).toEqual([]);
   });
 
-  it("FIN-03@PoC v2 FR 5: without a rate of the date (or an earlier one) a pair in two currencies is no proposal; a rate of another pair is never used", async () => {
+  it("FIN-03@accounts FR 5: without a rate of the date (or an earlier one) a pair in two currencies is no proposal; a rate of another pair is never used", async () => {
     const candidate = pair(1, ["-100.00", "EUR", "2026-11-02"], ["108.00", "USD", "2026-11-02"]);
     expect((await listProposals(deps([candidate], () => null).d, HOUSEHOLD)).candidates).toEqual([]);
     const wrong = exchangeRate({
@@ -110,7 +110,7 @@ describe("FIN-03@PoC v2 FR 5: in two currencies — up to 3 % at the rate of the
     expect((await listProposals(deps([candidate], () => wrong).d, HOUSEHOLD)).candidates).toEqual([]);
   });
 
-  it("FIN-03@PoC v2 FR 5: pairs in one currency ask for no rate at all", async () => {
+  it("FIN-03@accounts FR 5: pairs in one currency ask for no rate at all", async () => {
     const { d, rates } = deps(
       [pair(1, ["-100.00", "EUR", "2026-11-02"], ["98.00", "EUR", "2026-11-05"])],
       () => null,

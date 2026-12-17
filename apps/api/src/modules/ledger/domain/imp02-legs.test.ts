@@ -2,7 +2,7 @@ import { Money } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import { MAX_LEGS, postingsFor, reversalOf, type LedgerEvent } from "./index.ts";
 
-/** IMP-02@PoC FR 5, FR 6 on the posting rules: an event with legs and a separate fee leg, exact amounts. */
+/** IMP-02@poc FR 5, FR 6 on the posting rules: an event with legs and a separate fee leg, exact amounts. */
 
 const EUR_WALLET = "00000000-0000-4000-8000-00000000000a";
 const OTHER = "00000000-0000-4000-8000-00000000000b";
@@ -17,8 +17,8 @@ const code = (f: () => unknown) => {
   }
 };
 
-describe("IMP-02@PoC FR 5: an event has one or more legs and a separate fee leg", () => {
-  it("IMP-02@PoC FR 5: a spending of 40 EUR with a bank fee of 1,50 EUR — one main posting and one fee posting, each marked with its leg", () => {
+describe("IMP-02@poc FR 5: an event has one or more legs and a separate fee leg", () => {
+  it("IMP-02@poc FR 5: a spending of 40 EUR with a bank fee of 1,50 EUR — one main posting and one fee posting, each marked with its leg", () => {
     const postings = postingsFor({
       type: "legs",
       legs: [{ account: EUR_WALLET, amount: eur("-40.00") }],
@@ -107,8 +107,8 @@ describe("IMP-02@PoC FR 5: an event has one or more legs and a separate fee leg"
   });
 });
 
-describe("IMP-02@PoC FR 6: amounts are exact decimals with up to 18 places, never floats", () => {
-  it("IMP-02@PoC FR 6: 0,000000000000000001 ETH is one leg of exactly that amount", () => {
+describe("IMP-02@poc FR 6: amounts are exact decimals with up to 18 places, never floats", () => {
+  it("IMP-02@poc FR 6: 0,000000000000000001 ETH is one leg of exactly that amount", () => {
     const [posting] = postingsFor({
       type: "legs",
       legs: [{ account: EUR_WALLET, amount: Money.of("0.000000000000000001", "ETH") }],

@@ -24,7 +24,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * IMP-09@PoC AC5 and FR 8 «Наступний файл того самого формату підбирає шаблон автоматично» on a real PostgreSQL through
+ * IMP-09@poc AC5 and FR 8 «Наступний файл того самого формату підбирає шаблон автоматично» on a real PostgreSQL through
  * the real API and the real parse worker: the parse view of a file carries its format (`format`: the fingerprint and the
  * signature it is the hash of), so «Зберегти як шаблон» sends it; the next file of that format uploaded into the
  * template's account is parsed with the template without the person choosing it. The signature holds no value of the
@@ -247,8 +247,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-09@PoC AC5: a template saved from the editor is applied to the next file of its format", () => {
-  it("IMP-09@PoC FR 8: the parse view carries the file's format — the signature and its fingerprint, no value of the file", async () => {
+describe("IMP-09@poc AC5: a template saved from the editor is applied to the next file of its format", () => {
+  it("IMP-09@poc FR 8: the parse view carries the file's format — the signature and its fingerprint, no value of the file", async () => {
     const space = await newSpace();
     const file = await parsed(space, MARCH, space.eur, "berezen.csv");
     expect(file.state).toBe("parsed");
@@ -264,7 +264,7 @@ describe("IMP-09@PoC AC5: a template saved from the editor is applied to the nex
     expect(body).not.toContain("Вигадка");
   });
 
-  it("IMP-09@PoC AC5: read without a template → fixed → saved with scope «рахунок» and the file's signature → the next file of the format in that account is parsed with it", async () => {
+  it("IMP-09@poc AC5: read without a template → fixed → saved with scope «рахунок» and the file's signature → the next file of the format in that account is parsed with it", async () => {
     const space = await newSpace();
     const first = await parsed(space, MARCH, space.eur, "berezen.csv");
     expect(first.recipe).toBeNull();
@@ -283,7 +283,7 @@ describe("IMP-09@PoC AC5: a template saved from the editor is applied to the nex
     expect(next.format!.fingerprint).toBe(first.format!.fingerprint);
   });
 
-  it("IMP-09@PoC FR 8: a template saved after another one was chosen by hand carries the file's own signature — the next file of the format is parsed with it", async () => {
+  it("IMP-09@poc FR 8: a template saved after another one was chosen by hand carries the file's own signature — the next file of the format is parsed with it", async () => {
     const space = await newSpace();
     // A template whose read skips the preamble: its own signature has no labels, unlike the file's read without one.
     const other = await call(space, "POST", "/v1/import/recipes", {
@@ -321,7 +321,7 @@ describe("IMP-09@PoC AC5: a template saved from the editor is applied to the nex
     expect(next.rowCount).toBe(3);
   });
 
-  it("IMP-09@PoC FR 8: a template of scope «рахунок» is not applied to a file of another account; one of scope «простір» is", async () => {
+  it("IMP-09@poc FR 8: a template of scope «рахунок» is not applied to a file of another account; one of scope «простір» is", async () => {
     const space = await newSpace();
     const first = await parsed(space, MARCH, space.eur, "berezen.csv");
     await call(space, "POST", "/v1/import/recipes", {
@@ -343,7 +343,7 @@ describe("IMP-09@PoC AC5: a template saved from the editor is applied to the nex
     });
   });
 
-  it("IMP-09@PoC FR 8: another space's parse view is «not found», a scoped member's is refused — neither shows the format", async () => {
+  it("IMP-09@poc FR 8: another space's parse view is «not found», a scoped member's is refused — neither shows the format", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const batch = await batchWith(space, MARCH, "berezen.csv");

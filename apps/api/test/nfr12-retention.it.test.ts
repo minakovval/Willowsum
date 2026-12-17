@@ -14,11 +14,11 @@ import { fakeFlags } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * NFR-12@PoC: retention, on a real PostgreSQL through the real API and the scheduler's own task list
+ * NFR-12@poc: retention, on a real PostgreSQL through the real API and the scheduler's own task list
  * (`schedulerDailyTasks`, the one main.ts runs). The test owns the clock (`t`): the API and the tasks read it,
  * so «30 days later» is one step of `t`, never the wall clock. Mail and CAPTCHA are synthetic.
  *
- * Rows of the retention table built elsewhere and verified by their own tests (named NFR-12@PoC FR 4 there):
+ * Rows of the retention table built elsewhere and verified by their own tests (named NFR-12@poc FR 4 there):
  * the reset link (60 min, single use) in src/modules/identity/password-reset.it.test.ts, the append-only audit
  * log in src/modules/audit/audit.it.test.ts.
  */
@@ -243,7 +243,7 @@ beforeEach(async () => {
   await daily.runNow();
 });
 
-describe("NFR-12@PoC AC1: an unconfirmed account registered 30 days ago is deleted by the daily task, without reminders", () => {
+describe("NFR-12@poc AC1: an unconfirmed account registered 30 days ago is deleted by the daily task, without reminders", () => {
   it("kept until 30 days after the sign-up, then the account and all its data are gone; no letter in between", async () => {
     const email = nextEmail("ac1");
     const signedUp = t;
@@ -276,7 +276,7 @@ describe("NFR-12@PoC AC1: an unconfirmed account registered 30 days ago is delet
     expect(mail.sent.filter((m) => m.to === email)).toHaveLength(letters);
   });
 
-  it("NFR-12@PoC FR 4 (row «Непідтверджений акаунт»): it cannot be signed in to during the 30 days", async () => {
+  it("NFR-12@poc FR 4 (row «Непідтверджений акаунт»): it cannot be signed in to during the 30 days", async () => {
     const email = nextEmail("no-sign-in");
     await signUp(email);
     t += 29 * DAY;
@@ -287,7 +287,7 @@ describe("NFR-12@PoC AC1: an unconfirmed account registered 30 days ago is delet
   });
 });
 
-describe("NFR-12@PoC FR 1, FR 2: the data of a confirmed account and its space stay as long as the account exists", () => {
+describe("NFR-12@poc FR 1, FR 2: the data of a confirmed account and its space stay as long as the account exists", () => {
   it("years of daily runs that do delete unconfirmed accounts never change a row of the confirmed account or its space", async () => {
     const owner = await confirmedAccountWithData("kept");
     const before = await spaceRows(owner.householdId);
@@ -349,7 +349,7 @@ describe("NFR-12@PoC FR 1, FR 2: the data of a confirmed account and its space s
   });
 });
 
-describe("FIN-04@PoC FR 10 through the scheduler's task list: main.ts's alert mail reaches the integrity check", () => {
+describe("FIN-04@poc FR 10 through the scheduler's task list: main.ts's alert mail reaches the integrity check", () => {
   it("schedulerDailyTasks({ alertMail }) sends the owner's letter about a discrepancy through the given mail adapter", async () => {
     // A space of its own with an entry without postings, written past the triggers as only a restore could.
     const householdId = randomUUID();

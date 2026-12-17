@@ -31,7 +31,7 @@ import {
 } from "../src/modules/transfer-matching/index.ts";
 
 /**
- * IMP-03@PoC FR 10 and AC8, the refund part only (holds are a later part), through the real API on a real PostgreSQL: the
+ * IMP-03@poc FR 10 and AC8, the refund part only (holds are a later part), through the real API on a real PostgreSQL: the
  * refund pair is in the same «Пропозиції» list as the transfers; confirmed, the refund is no income, takes the purchase's
  * category if it had an income category or none, and the ledger does not change; «Роз'єднати» restores the category. Every
  * name and amount is synthetic; the clock is fixed.

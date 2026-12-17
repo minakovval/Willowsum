@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { colors, radii } from "../tokens/index.ts";
 
-/** CMP-72@PoC: the measures of the picker on the stylesheet (jsdom does not resolve `var(--ws-…)`) and on the tokens they name. */
+/** CMP-72@poc: the measures of the picker on the stylesheet (jsdom does not resolve `var(--ws-…)`) and on the tokens they name. */
 const css = readFileSync(fileURLToPath(new URL("../styles/components.css", import.meta.url)), "utf8").replace(
   /\/\*[\s\S]*?\*\//g,
   "",
@@ -15,8 +15,8 @@ const rule = (selector: string): string =>
   )?.[1] ?? "";
 const px = (name: string) => Number(new RegExp(`--ws-${name}:\\s*(\\d+)px`).exec(tokensCss)?.[1]);
 
-describe("CMP-72@PoC PeriodPicker styles", () => {
-  it("CMP-60@PoC / CMP-32@PoC / CMP-72@PoC (lead decision 2026-12-11): the search, «Фільтри · N» and the period group have the same visible height, 36 px, and the hit area stays 44 px", () => {
+describe("CMP-72@poc PeriodPicker styles", () => {
+  it("CMP-60@poc / CMP-32@poc / CMP-72@poc (lead decision 2026-12-11): the search, «Фільтри · N» and the period group have the same visible height, 36 px, and the hit area stays 44 px", () => {
     const h = "block-size: calc(var(--ws-touch-target) - var(--ws-space-2));";
     expect(rule(".ws-period-picker")).toContain(h);
     expect(rule(".ws-filter-button")).toContain(h);
@@ -24,7 +24,7 @@ describe("CMP-72@PoC PeriodPicker styles", () => {
     expect(px("touch-target") - px("space-2")).toBe(36);
   });
 
-  it("CMP-72@PoC AC8: one group 36 px high (the same visible height as the search and «Фільтри · N») with a 1 px `border-control` (7B8494) border, radius 8 and `surface-200`; the two controls are divided by a 1 px `line`; each hit area is 44 px", () => {
+  it("CMP-72@poc AC8: one group 36 px high (the same visible height as the search and «Фільтри · N») with a 1 px `border-control` (7B8494) border, radius 8 and `surface-200`; the two controls are divided by a 1 px `line`; each hit area is 44 px", () => {
     const group = rule(".ws-period-picker");
     expect(group).toContain("block-size: calc(var(--ws-touch-target) - var(--ws-space-2));");
     expect(px("touch-target") - px("space-2")).toBe(36);
@@ -45,7 +45,7 @@ describe("CMP-72@PoC PeriodPicker styles", () => {
     expect(px("touch-target")).toBe(44);
   });
 
-  it("CMP-72@PoC AC9: on «Бюджет» the arrows are 36 × 36 px without a border, the period button is 36 px high with a 1 px `border-control` (7B8494) border, and the hit area of each of the three is at least 44 × 44 px", () => {
+  it("CMP-72@poc AC9: on «Бюджет» the arrows are 36 × 36 px without a border, the period button is 36 px high with a 1 px `border-control` (7B8494) border, and the hit area of each of the three is at least 44 × 44 px", () => {
     const side = "calc(var(--ws-touch-target) - var(--ws-space-2))";
     expect(px("touch-target") - px("space-2")).toBe(36);
     expect(rule(".ws-period-picker--budget")).toContain("border: 0;");

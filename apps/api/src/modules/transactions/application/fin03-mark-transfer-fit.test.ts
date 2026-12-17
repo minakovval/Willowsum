@@ -60,13 +60,13 @@ function harness(seen: Record<string, StoredTransaction>, locked: Record<string,
   return { deps, inTransactions, writes, calls };
 }
 
-describe("FIN-03@PoC FR 27: markTransfer's journal-fit check", () => {
+describe("FIN-03@poc FR 27: markTransfer's journal-fit check", () => {
   const out = row(OUT, "acc-uah", Money.of("-1.00", "UAH"));
   const small = row(IN, "acc-eur", Money.of("1.00", "EUR"));
   const over = row(IN, "acc-eur", Money.of("2298850574712643678.17", "EUR"));
   const fits = row(IN, "acc-eur", Money.of("2298850574712643678.16", "EUR"));
 
-  it("FIN-03@PoC FR 27: a credit that grew beyond the journal between the first read and the lock is refused; nothing is written", async () => {
+  it("FIN-03@poc FR 27: a credit that grew beyond the journal between the first read and the lock is refused; nothing is written", async () => {
     const h = harness({ [OUT]: out, [IN]: small }, { [OUT]: out, [IN]: over });
     expect(await markTransfer(h.deps, h.inTransactions, caller, OUT, IN)).toEqual({
       kind: "invalid",
@@ -77,7 +77,7 @@ describe("FIN-03@PoC FR 27: markTransfer's journal-fit check", () => {
     expect(h.calls).toEqual([`lock:${OUT}`, `lock:${IN}`]);
   });
 
-  it("FIN-03@PoC FR 27: a credit that shrank to fit by the time of the lock is not refused by the first read's amount", async () => {
+  it("FIN-03@poc FR 27: a credit that shrank to fit by the time of the lock is not refused by the first read's amount", async () => {
     const h = harness({ [OUT]: out, [IN]: over }, { [OUT]: out, [IN]: fits });
     // The harness's accounts are closed, so a pair that passes the fit check stops there, still with nothing written.
     expect(await markTransfer(h.deps, h.inTransactions, caller, OUT, IN)).toEqual({ kind: "closed" });

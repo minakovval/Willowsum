@@ -5,7 +5,7 @@ import type { AmountGroup } from "../src/platform/lists/list-engine.ts";
 import { createListTotals, type DatedRates } from "../src/platform/lists/list-total.ts";
 
 /**
- * DAT-01@PoC FR 12 with fx-rates' real rules (follow-up of #203): the list totals engine in `src/platform` may not
+ * DAT-01@poc FR 12 with fx-rates' real rules (follow-up of #203): the list totals engine in `src/platform` may not
  * import a module, so its unit test keeps a copy of the «today» age rule; this test feeds the engine the real
  * `todayRateIsApproximate` and `rateCoversDate`, so a copy that drifts from the rule is caught here.
  */
@@ -40,8 +40,8 @@ function eurRates(pivot: Record<string, string>): DatedRates {
   };
 }
 
-describe("DAT-01@PoC FR 12: the age of «today»'s rate, with the real rule of fx-rates", () => {
-  it("DAT-01@PoC FR 12: a value or balance (no date) at a rate up to 3 days old is not «приблизно»; at 4 days it is", async () => {
+describe("DAT-01@poc FR 12: the age of «today»'s rate, with the real rule of fx-rates", () => {
+  it("DAT-01@poc FR 12: a value or balance (no date) at a rate up to 3 days old is not «приблизно»; at 4 days it is", async () => {
     for (const [latest, stale] of [
       ["2026-11-10", false],
       ["2026-11-09", false],
@@ -61,7 +61,7 @@ describe("DAT-01@PoC FR 12: the age of «today»'s rate, with the real rule of f
     }
   });
 
-  it("DAT-01@PoC FR 12: «older than 3 days» counts from the `today` of the caller's space", async () => {
+  it("DAT-01@poc FR 12: «older than 3 days» counts from the `today` of the caller's space", async () => {
     const rates = eurRates({ "2026-11-09": "40" }); // Monday
     const at = (today: string) =>
       createListTotals({ rates }).total([group("UAH", null, "400")], "EUR", { today });

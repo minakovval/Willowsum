@@ -28,7 +28,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 import { readTemplateSources, sampleFor } from "../scripts/lib/import-library.ts";
 
 /**
- * IMP-10@PoC a) (wave 2 row 54) on a real PostgreSQL through the real API and the real parse worker: the library of the
+ * IMP-10@poc a) (wave 2 row 54) on a real PostgreSQL through the real API and the real parse worker: the library of the
  * product team's templates is loaded from files by the deploy script's module entry (idempotent, versioned, audited);
  * a published template whose date range holds today is matched by the format's fingerprint, a user's template always
  * first; a user never reads, changes or deletes a library template. Every name, file and number is synthetic; the clock
@@ -298,8 +298,8 @@ async function libraryRows(): Promise<
   return rows;
 }
 
-describe("IMP-10@PoC FR 3, FR 5, FR 10: the load into the library table", () => {
-  it("IMP-10@PoC FR 3: the auto-apply flag is the file's own — stored as the file says, and changing it is a new version", async () => {
+describe("IMP-10@poc FR 3, FR 5, FR 10: the load into the library table", () => {
+  it("IMP-10@poc FR 3: the auto-apply flag is the file's own — stored as the file says, and changing it is a new version", async () => {
     await library.load([libraryFile({ key: "synthetic-auto", autoApply: true }), libraryFile()]);
     const flags = async () =>
       (
@@ -316,7 +316,7 @@ describe("IMP-10@PoC FR 3, FR 5, FR 10: the load into the library table", () => 
     );
   });
 
-  it("IMP-10@PoC AC7: the load run again without changes creates 0 versions and changes no row", async () => {
+  it("IMP-10@poc AC7: the load run again without changes creates 0 versions and changes no row", async () => {
     const first = await library.load([
       libraryFile(),
       libraryFile({ key: "synthetic-bank-xlsx", name: "Synthetic bank, XLSX" }),
@@ -334,7 +334,7 @@ describe("IMP-10@PoC FR 3, FR 5, FR 10: the load into the library table", () => 
       expect(await audit.platformEntriesFor({ type: LIBRARY_ENTITY, id: row.id })).toHaveLength(1);
   });
 
-  it("IMP-10@PoC AC4: a changed file as the next version gives version 4 «опубліковано» and version 3 «замінено»", async () => {
+  it("IMP-10@poc AC4: a changed file as the next version gives version 4 «опубліковано» and version 3 «замінено»", async () => {
     for (const version of [1, 2, 3]) await library.load([libraryFile({ version, note: `v${version}` })]);
     await library.load([libraryFile({ version: 4, note: "changed" })]);
     expect((await libraryRows()).map((r) => [r.version, r.state])).toEqual([
@@ -345,7 +345,7 @@ describe("IMP-10@PoC FR 3, FR 5, FR 10: the load into the library table", () => 
     ]);
   });
 
-  it("IMP-10@PoC FR 3: a changed file under the same version, a downgrade and a bad file fail and leave the table as it was", async () => {
+  it("IMP-10@poc FR 3: a changed file under the same version, a downgrade and a bad file fail and leave the table as it was", async () => {
     await library.load([libraryFile(), libraryFile({ version: 1, key: "synthetic-other" })]);
     await library.load([libraryFile({ version: 2, note: "2" })]);
     const before = await libraryRows();
@@ -363,7 +363,7 @@ describe("IMP-10@PoC FR 3, FR 5, FR 10: the load into the library table", () => 
     expect(await libraryRows()).toEqual(before);
   });
 
-  it("IMP-10@PoC FR 3: two deploys at the same moment load each version once", async () => {
+  it("IMP-10@poc FR 3: two deploys at the same moment load each version once", async () => {
     const files = [libraryFile(), libraryFile({ key: "synthetic-bank-xlsx" })];
     const results = await Promise.allSettled([library.load(files), library.load(files)]);
     expect(results.map((r) => r.status)).toEqual(["fulfilled", "fulfilled"]);
@@ -375,7 +375,7 @@ describe("IMP-10@PoC FR 3, FR 5, FR 10: the load into the library table", () => 
     expect(created).toHaveLength(2);
   });
 
-  it("IMP-10@PoC FR 10: each load writes entries with the key and version to the platform log, without the content", async () => {
+  it("IMP-10@poc FR 10: each load writes entries with the key and version to the platform log, without the content", async () => {
     await library.load([libraryFile({ note: "SYNTHETIC-NOTE-1" })]);
     await library.load([libraryFile({ version: 2, note: "SYNTHETIC-NOTE-2", withdrawn: true })]);
     const [v1, v2] = await libraryRows();
@@ -399,7 +399,7 @@ describe("IMP-10@PoC FR 3, FR 5, FR 10: the load into the library table", () => 
     expect(JSON.stringify([first, second])).not.toMatch(/SYNTHETIC-NOTE|fp1:/);
   });
 
-  it("IMP-10@PoC FR 3, FR 4: the table itself refuses a bad key, a missing fingerprint and a reversed range", async () => {
+  it("IMP-10@poc FR 3, FR 4: the table itself refuses a bad key, a missing fingerprint and a reversed range", async () => {
     const insert = (over: Record<string, string>) => {
       const row = {
         key: "'synthetic-x'",
@@ -430,8 +430,8 @@ describe("IMP-10@PoC FR 3, FR 5, FR 10: the load into the library table", () => 
   });
 });
 
-describe("IMP-10@PoC FR 7: the matching of a file with the library", () => {
-  it("IMP-10@PoC AC2: a published template whose range holds today is matched to a file of its format", async () => {
+describe("IMP-10@poc FR 7: the matching of a file with the library", () => {
+  it("IMP-10@poc AC2: a published template whose range holds today is matched to a file of its format", async () => {
     await library.load([libraryFile({ validFrom: "2026-01-01", validTo: "2026-12-31" })]);
     const [row] = await libraryRows();
     const space = await newSpace();
@@ -440,13 +440,13 @@ describe("IMP-10@PoC FR 7: the matching of a file with the library", () => {
     expect(await count("import_recipes.recipes WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("IMP-10@PoC AC1: a template with the range 2024-01-01 – 2025-12-31 is not matched to a file loaded on 2026-10-26", async () => {
+  it("IMP-10@poc AC1: a template with the range 2024-01-01 – 2025-12-31 is not matched to a file loaded on 2026-10-26", async () => {
     await library.load([libraryFile({ validFrom: "2024-01-01", validTo: "2025-12-31" })]);
     now = Date.parse("2026-10-26T10:00:00Z");
     expect(await parsedRecipe(await newSpace(), null)).toBeNull();
   });
 
-  it("IMP-10@PoC FR 7: the range is inclusive and judged by the day in Kyiv — the last day matches, the next does not, an open end always", async () => {
+  it("IMP-10@poc FR 7: the range is inclusive and judged by the day in Kyiv — the last day matches, the next does not, an open end always", async () => {
     await library.load([libraryFile({ validFrom: "2026-11-26", validTo: "2026-11-26" })]);
     const space = await newSpace();
     now = Date.parse("2026-11-26T21:30:00Z"); // 23:30 in Kyiv: still the 26th
@@ -457,7 +457,7 @@ describe("IMP-10@PoC FR 7: the matching of a file with the library", () => {
     expect(await parsedRecipe(space, null)).toBeNull();
   });
 
-  it("IMP-10@PoC AC3: with a user's template and a library template of the same fingerprint the user's template is applied", async () => {
+  it("IMP-10@poc AC3: with a user's template and a library template of the same fingerprint the user's template is applied", async () => {
     await library.load([libraryFile()]);
     const space = await newSpace();
     const mine = await saveTemplate(space, { fingerprint });
@@ -468,7 +468,7 @@ describe("IMP-10@PoC FR 7: the matching of a file with the library", () => {
     expect(await parsedRecipe(other, null)).toMatchObject({ id: row!.id });
   });
 
-  it("IMP-10@PoC FR 7: of several published templates of the format the highest version is matched", async () => {
+  it("IMP-10@poc FR 7: of several published templates of the format the highest version is matched", async () => {
     await library.load([libraryFile({ key: "synthetic-a", version: 1, note: "a" })]);
     await library.load([libraryFile({ key: "synthetic-a", version: 2, note: "a2" })]);
     await library.load([libraryFile({ key: "synthetic-b", version: 1, note: "b" })]);
@@ -477,7 +477,7 @@ describe("IMP-10@PoC FR 7: the matching of a file with the library", () => {
     expect(await parsedRecipe(await newSpace(), null)).toMatchObject({ id: a2.id, version: 2 });
   });
 
-  it("IMP-10@PoC FR 3: a draft is never matched; its published successor is", async () => {
+  it("IMP-10@poc FR 3: a draft is never matched; its published successor is", async () => {
     await library.load([libraryFile({ status: "draft" })]);
     const space = await newSpace();
     expect(await parsedRecipe(space, null)).toBeNull();
@@ -490,7 +490,7 @@ describe("IMP-10@PoC FR 7: the matching of a file with the library", () => {
     expect(await parsedRecipe(space, null)).toMatchObject({ id: published.id, version: 2 });
   });
 
-  it("IMP-10@PoC EC1: a template withdrawn from circulation is not matched by new files; a batch that applied it keeps it", async () => {
+  it("IMP-10@poc EC1: a template withdrawn from circulation is not matched by new files; a batch that applied it keeps it", async () => {
     await library.load([libraryFile()]);
     const space = await newSpace();
     const [v1] = await libraryRows();
@@ -515,8 +515,8 @@ describe("IMP-10@PoC FR 7: the matching of a file with the library", () => {
   });
 });
 
-describe("IMP-10@PoC FR 1: library templates are global and read-only to users", () => {
-  it("IMP-10@PoC FR 1: a user's template never reaches the library and a user never sees, changes or deletes a library template", async () => {
+describe("IMP-10@poc FR 1: library templates are global and read-only to users", () => {
+  it("IMP-10@poc FR 1: a user's template never reaches the library and a user never sees, changes or deletes a library template", async () => {
     await library.load([libraryFile()]);
     const [row] = await libraryRows();
     const space = await newSpace();
@@ -539,7 +539,7 @@ describe("IMP-10@PoC FR 1: library templates are global and read-only to users",
     expect(await reader.forParse(space.householdId, row!.id)).toBeNull();
   });
 
-  it("IMP-10@PoC FR 1: there is no route to the library — the admin paths and a write to the library path are «not found»", async () => {
+  it("IMP-10@poc FR 1: there is no route to the library — the admin paths and a write to the library path are «not found»", async () => {
     const space = await newSpace();
     for (const [method, url] of [
       ["GET", "/admin/import-templates"],
@@ -552,7 +552,7 @@ describe("IMP-10@PoC FR 1: library templates are global and read-only to users",
     }
   });
 
-  it("IMP-10@PoC AC9: /admin/import-templates answers «not found» while the library works for the matching", async () => {
+  it("IMP-10@poc AC9: /admin/import-templates answers «not found» while the library works for the matching", async () => {
     await library.load([libraryFile()]);
     const space = await newSpace();
     expect((await call(space, "GET", "/admin/import-templates")).statusCode).toBe(404);
@@ -560,8 +560,8 @@ describe("IMP-10@PoC FR 1: library templates are global and read-only to users",
   });
 });
 
-describe("IMP-10@PoC FR 11: the templates of the family's banks", () => {
-  it("IMP-10@PoC AC10: the synthetic statements of monobank, Revolut, BBVA and Raiffeisen Україна, each uploaded to the import wizard, are each matched with a published library template of their bank", async () => {
+describe("IMP-10@poc FR 11: the templates of the family's banks", () => {
+  it("IMP-10@poc AC10: the synthetic statements of monobank, Revolut, BBVA and Raiffeisen Україна, each uploaded to the import wizard, are each matched with a published library template of their bank", async () => {
     // The library as the deploy loads it: the repository's template files.
     await library.load(readTemplateSources());
     const rows = await db.owner.query<{ id: string; key: string; institution: string; state: string }>(

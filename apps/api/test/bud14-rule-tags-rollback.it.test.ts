@@ -39,12 +39,12 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * BUD-14@PoC FR 7, EC5 (wave 4 row 15, #504 item 1): a rule's tags are written in module transactions' own transaction
+ * BUD-14@poc FR 7, EC5 (wave 4 row 15, #504 item 1): a rule's tags are written in module transactions' own transaction
  * before the part of the run that adds them commits. A part that rolls back (here: it stops after some of its `addTags`
  * or `restoreTags` calls have committed — as a crash, a version conflict or the money lock's wait would) must not leave
  * tags «Відмінити» never removes: the intent of each record's tags is committed before they are added, and the part that
  * takes the record again records the run's tags by it — also when the record is no longer the rule's to change.
- * #504 item 2 (FIN-12@PoC FR 8): the run and its «Відмінити» wait for the money lock of the account (its closing).
+ * #504 item 2 (FIN-12@poc FR 8): the run and its «Відмінити» wait for the money lock of the account (its closing).
  * Real API, real PostgreSQL, synthetic names and amounts, injected clock. Based on the security reviewer's probe of #492.
  */
 const WEB = "http://localhost:5173";
@@ -363,8 +363,8 @@ beforeEach(() => {
   beforeAdd = null;
 });
 
-describe("BUD-14@PoC FR 7 (#504): the intent of a rule's tags is committed before they are added", () => {
-  it("BUD-14@PoC FR 7 (#504): each record's intent — the tags it had — is committed before its addTags", async () => {
+describe("BUD-14@poc FR 7 (#504): the intent of a rule's tags is committed before they are added", () => {
+  it("BUD-14@poc FR 7 (#504): each record's intent — the tags it had — is committed before its addTags", async () => {
     const { space, ids } = await threePurchases();
     await setTags(space, ids[0]!, ["власне"]);
     const rule = await createRule(space, "Synth Fragile", ["крихке"]);
@@ -384,7 +384,7 @@ describe("BUD-14@PoC FR 7 (#504): the intent of a rule's tags is committed befor
     for (const s of seen) expect(s.intent, s.id).toEqual(s.id === ids[0] ? ["власне"] : []);
   });
 
-  it("BUD-14@PoC FR 7 (#504): a rule without tags writes no intents — 3 records in one part", async () => {
+  it("BUD-14@poc FR 7 (#504): a rule without tags writes no intents — 3 records in one part", async () => {
     const { space } = await threePurchases();
     const rule = await createRule(space, "Synth Fragile", []);
     const res = await call(space, "POST", `/v1/category-rules/${rule}/apply`, {});
@@ -397,8 +397,8 @@ describe("BUD-14@PoC FR 7 (#504): the intent of a rule's tags is committed befor
   });
 });
 
-describe("BUD-14@PoC FR 7, EC5 (#504): a part that rolled back after its tags — «Відмінити» still takes them off", () => {
-  it("BUD-14@PoC FR 7, EC5 (#504): a part that stopped after the tags were written and ran again — «Відмінити» takes the run's tags off", async () => {
+describe("BUD-14@poc FR 7, EC5 (#504): a part that rolled back after its tags — «Відмінити» still takes them off", () => {
+  it("BUD-14@poc FR 7, EC5 (#504): a part that stopped after the tags were written and ran again — «Відмінити» takes the run's tags off", async () => {
     const { space, ids } = await threePurchases();
     const rule = await createRule(space, "Synth Fragile", ["крихке"]);
     const run = await stoppedRun(space, rule, 2);
@@ -411,7 +411,7 @@ describe("BUD-14@PoC FR 7, EC5 (#504): a part that rolled back after its tags �
     expect((await runs(space))[0]).toMatchObject({ status: "undone", undo: { restored: 3, notRestored: 0 } });
   });
 
-  it("BUD-14@PoC FR 7, EC5 (#504): the record's own tags, and the rule's tag it had before the run, stay after «Відмінити»", async () => {
+  it("BUD-14@poc FR 7, EC5 (#504): the record's own tags, and the rule's tag it had before the run, stay after «Відмінити»", async () => {
     const { space, ids } = await threePurchases();
     await setTags(space, ids[0]!, ["власне"]);
     await setTags(space, ids[1]!, ["Крихке"]);
@@ -427,7 +427,7 @@ describe("BUD-14@PoC FR 7, EC5 (#504): a part that rolled back after its tags �
     expect(await tagsOf(space, ids[2]!)).toEqual([]);
   });
 
-  it("BUD-14@PoC FR 7, EC5 (#504): a transaction hidden after the part rolled back is «unavailable» — and «Відмінити» still takes the run's tags off it", async () => {
+  it("BUD-14@poc FR 7, EC5 (#504): a transaction hidden after the part rolled back is «unavailable» — and «Відмінити» still takes the run's tags off it", async () => {
     const { space, ids } = await threePurchases();
     const rule = await createRule(space, "Synth Fragile", ["крихке"]);
     const added: string[] = [];
@@ -450,7 +450,7 @@ describe("BUD-14@PoC FR 7, EC5 (#504): a part that rolled back after its tags �
     for (const id of ids) expect(await tagsOf(space, id), id).toEqual([]);
   });
 
-  it("BUD-14@PoC FR 7, FR 15, EC5 (#504): the rule deleted after the part rolled back — the records left are not changed, the tags it left are undone", async () => {
+  it("BUD-14@poc FR 7, FR 15, EC5 (#504): the rule deleted after the part rolled back — the records left are not changed, the tags it left are undone", async () => {
     const { space, ids } = await threePurchases();
     const rule = await createRule(space, "Synth Fragile", ["крихке"]);
     const added: string[] = [];
@@ -470,7 +470,7 @@ describe("BUD-14@PoC FR 7, EC5 (#504): a part that rolled back after its tags �
     for (const id of ids) expect(await tagsOf(space, id), id).toEqual([]);
   });
 
-  it("BUD-14@PoC FR 7, EC5 (#504): tags changed by hand after the part rolled back are kept by «Відмінити» (not restored)", async () => {
+  it("BUD-14@poc FR 7, EC5 (#504): tags changed by hand after the part rolled back are kept by «Відмінити» (not restored)", async () => {
     const { space, ids } = await threePurchases();
     const rule = await createRule(space, "Synth Fragile", ["крихке"]);
     const run = await stoppedRun(space, rule, 1);
@@ -481,7 +481,7 @@ describe("BUD-14@PoC FR 7, EC5 (#504): a part that rolled back after its tags �
     expect((await runs(space))[0]).toMatchObject({ status: "undone", undo: { notRestored: 1 } });
   });
 
-  it("BUD-14@PoC FR 7, FR 18, EC5 (#504): «Застосувати правила до транзакцій без категорії» — a part that rolled back, then a category set by hand: «Відмінити» takes the tags off", async () => {
+  it("BUD-14@poc FR 7, FR 18, EC5 (#504): «Застосувати правила до транзакцій без категорії» — a part that rolled back, then a category set by hand: «Відмінити» takes the tags off", async () => {
     const { space, ids } = await threePurchases();
     await createRule(space, "Synth Fragile", ["крихке"]);
     stop.add = 1;
@@ -503,7 +503,7 @@ describe("BUD-14@PoC FR 7, EC5 (#504): a part that rolled back after its tags �
     for (const id of ids) expect(await tagsOf(space, id), id).toEqual([]);
   });
 
-  it("BUD-14@PoC FR 7, EC5 (#504): «Відмінити» whose part stopped after the tags were given back and ran again — all restored", async () => {
+  it("BUD-14@poc FR 7, EC5 (#504): «Відмінити» whose part stopped after the tags were given back and ran again — all restored", async () => {
     const { space, ids } = await threePurchases();
     const rule = await createRule(space, "Synth Fragile", ["крихке"]);
     const applied = await call(space, "POST", `/v1/category-rules/${rule}/apply`, {});
@@ -522,7 +522,7 @@ describe("BUD-14@PoC FR 7, EC5 (#504): a part that rolled back after its tags �
     expect(rows[0]!.n).toBe(0);
   });
 
-  it("BUD-14@PoC FR 7 (#504): the run's tag removed by hand before «Відмінити» — that record is «не відновлено», the others restored", async () => {
+  it("BUD-14@poc FR 7 (#504): the run's tag removed by hand before «Відмінити» — that record is «не відновлено», the others restored", async () => {
     const { space, ids } = await threePurchases();
     const rule = await createRule(space, "Synth Fragile", ["крихке"]);
     const applied = await call(space, "POST", `/v1/category-rules/${rule}/apply`, {});
@@ -534,7 +534,7 @@ describe("BUD-14@PoC FR 7, EC5 (#504): a part that rolled back after its tags �
     expect((await runs(space))[0]).toMatchObject({ status: "undone", undo: { restored: 2, notRestored: 1 } });
   });
 
-  it("BUD-14@PoC FR 7, EC5 (#504): a run of 520 records with tags — 500 at once, the rest in the background, all undone", async () => {
+  it("BUD-14@poc FR 7, EC5 (#504): a run of 520 records with tags — 500 at once, the rest in the background, all undone", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const seed = await purchase(space, account, "SYNTH MANY 1", "2026-10-16");
@@ -562,8 +562,8 @@ describe("BUD-14@PoC FR 7, EC5 (#504): a part that rolled back after its tags �
   }, 120_000);
 });
 
-describe("FIN-12@PoC FR 8 (#504 item 2): a rule's tags take the account's money lock — its run and «Відмінити» wait for a closing", () => {
-  it("FIN-12@PoC FR 8 (#504): «Застосувати до N наявних» with tags waits while another module holds the account's lock", async () => {
+describe("FIN-12@poc FR 8 (#504 item 2): a rule's tags take the account's money lock — its run and «Відмінити» wait for a closing", () => {
+  it("FIN-12@poc FR 8 (#504): «Застосувати до N наявних» with tags waits while another module holds the account's lock", async () => {
     const { space, account, ids } = await threePurchases();
     const rule = await createRule(space, "Synth Fragile", ["крихке"]);
     const { waited, res } = await whileLocked(space, [account], () =>
@@ -574,7 +574,7 @@ describe("FIN-12@PoC FR 8 (#504 item 2): a rule's tags take the account's money 
     for (const id of ids) expect(await tagsOf(space, id)).toEqual(["крихке"]);
   });
 
-  it("FIN-12@PoC FR 8 (#504): «Відмінити» of the run waits while another module holds the account's lock", async () => {
+  it("FIN-12@poc FR 8 (#504): «Відмінити» of the run waits while another module holds the account's lock", async () => {
     const { space, account, ids } = await threePurchases();
     const rule = await createRule(space, "Synth Fragile", ["крихке"]);
     const applied = await call(space, "POST", `/v1/category-rules/${rule}/apply`, {});
@@ -588,7 +588,7 @@ describe("FIN-12@PoC FR 8 (#504 item 2): a rule's tags take the account's money 
     for (const id of ids) expect(await tagsOf(space, id)).toEqual([]);
   });
 
-  it("FIN-12@PoC FR 8 (#504): a run whose account closes while it waits for the lock — no tag is written on the closed account", async () => {
+  it("FIN-12@poc FR 8 (#504): a run whose account closes while it waits for the lock — no tag is written on the closed account", async () => {
     const { space, account, ids } = await threePurchases();
     const rule = await createRule(space, "Synth Fragile", ["крихке"]);
     const holder = new pg.Client({ connectionString: db.url });
@@ -613,7 +613,7 @@ describe("FIN-12@PoC FR 8 (#504 item 2): a rule's tags take the account's money 
     for (const id of ids) expect(await tagsOf(space, id), id).toEqual([]);
   });
 
-  it("FIN-12@PoC FR 8 (#504): «Відмінити» after the account was closed — the tags stay (read only), counted not restored", async () => {
+  it("FIN-12@poc FR 8 (#504): «Відмінити» after the account was closed — the tags stay (read only), counted not restored", async () => {
     const { space, account, ids } = await threePurchases();
     const rule = await createRule(space, "Synth Fragile", ["крихке"]);
     const applied = await call(space, "POST", `/v1/category-rules/${rule}/apply`, {});

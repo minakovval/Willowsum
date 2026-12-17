@@ -19,7 +19,7 @@ import {
 } from "./recipeModel.ts";
 
 /**
- * IMP-09@PoC (wave 2, row 141): the rule editor (S-172) on the server's raw-table window (#878), the live preview (#882),
+ * IMP-09@poc (wave 2, row 141): the rule editor (S-172) on the server's raw-table window (#878), the live preview (#882),
  * the whole-file check and the re-read with a `recipe` body (IMP-07) and «Зберегти як шаблон». Synthetic data only; the
  * numbers of a check are the server's. AC5 (the e2e of the automatic match) is a follow-up of the e2e suite.
  */
@@ -212,15 +212,15 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("IMP-09@PoC FR 1 — the entry from the review step", () => {
-  it("IMP-09@PoC FR 1: «Виправити правила» of the step «Перевірка розпізнавання» opens the editor of that file", () => {
+describe("IMP-09@poc FR 1 — the entry from the review step", () => {
+  it("IMP-09@poc FR 1: «Виправити правила» of the step «Перевірка розпізнавання» opens the editor of that file", () => {
     expect(rulesPath(BATCH, F1)).toBe(`/import/${BATCH}/rules/${F1}`);
     expect(rulesPath(BATCH, F1, TPL)).toBe(`/import/${BATCH}/rules/${F1}/${TPL}`);
   });
 });
 
-describe("IMP-09@PoC FR 2, FR 12, AC9 — the raw table as a grid", () => {
-  it("IMP-09@PoC FR 2: an XLSX window comes from the server (one sheet, 50 rows), with the sheet choice and the buttons for the next and previous rows", async () => {
+describe("IMP-09@poc FR 2, FR 12, AC9 — the raw table as a grid", () => {
+  it("IMP-09@poc FR 2: an XLSX window comes from the server (one sheet, 50 rows), with the sheet choice and the buttons for the next and previous rows", async () => {
     const { client, calls } = api();
     await open(client);
     await screen.findByRole("table", { name: "" }).catch(() => undefined);
@@ -232,7 +232,7 @@ describe("IMP-09@PoC FR 2, FR 12, AC9 — the raw table as a grid", () => {
     expect(isOff(screen.getByRole("button", { name: "Попередні рядки" }))).toBe(false);
   });
 
-  it("IMP-09@PoC AC9: an XLSX of two sheets is a grid with column letters, row numbers, the header row, the sheet choice, the caption «показано 50 з 312 рядків», a role list above each column and the result under the settings", async () => {
+  it("IMP-09@poc AC9: an XLSX of two sheets is a grid with column letters, row numbers, the header row, the sheet choice, the caption «показано 50 з 312 рядків», a role list above each column and the result under the settings", async () => {
     const { client } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -258,7 +258,7 @@ describe("IMP-09@PoC FR 2, FR 12, AC9 — the raw table as a grid", () => {
     expect(order[1]!.compareDocumentPosition(order[2]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("IMP-09@PoC FR 12 / AC10: a CSV is parsed in the browser into the same grid, never shown as raw text; a change of a role updates the result", async () => {
+  it("IMP-09@poc FR 12 / AC10: a CSV is parsed in the browser into the same grid, never shown as raw text; a change of a role updates the result", async () => {
     const csv = "Дата;Опис;Сума\n31.10.2026;АТБ 112;-18,35\n30.10.2026;WOG 1123;-54,20\n";
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(new TextEncoder().encode(csv)));
     const { client, calls } = api({ format: "csv" });
@@ -272,7 +272,7 @@ describe("IMP-09@PoC FR 2, FR 12, AC9 — the raw table as a grid", () => {
     await screen.findByText("186 рядків розпізнано");
   });
 
-  it("IMP-09@PoC EC1: a text file has no server window — the table comes from the original in the browser", async () => {
+  it("IMP-09@poc EC1: a text file has no server window — the table comes from the original in the browser", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(new TextEncoder().encode("a,b\n1,2\n")));
     const { client, calls } = api({ format: "csv" });
     await open(client);
@@ -281,7 +281,7 @@ describe("IMP-09@PoC FR 2, FR 12, AC9 — the raw table as a grid", () => {
     expect(calls.some((c) => c.path === `${BASE}/link`)).toBe(true);
   });
 
-  it("IMP-09@PoC EC2: an unknown sheet (404) says «Частину таблиці не знайдено»", async () => {
+  it("IMP-09@poc EC2: an unknown sheet (404) says «Частину таблиці не знайдено»", async () => {
     const { client } = api({ table: problem(404, "NOT_FOUND") });
     await open(client);
     expect(await screen.findByText("Частину таблиці не знайдено")).toBeTruthy();
@@ -289,8 +289,8 @@ describe("IMP-09@PoC FR 2, FR 12, AC9 — the raw table as a grid", () => {
   });
 });
 
-describe("IMP-09@PoC FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
-  it("IMP-09@PoC FR 3: each column has a role list of the thirteen roles (IMP-15 G2: with «Рахунок»); an ignored column is grey and still says «Ігнорувати» (BUD-11@PoC EC4)", async () => {
+describe("IMP-09@poc FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
+  it("IMP-09@poc FR 3: each column has a role list of the thirteen roles (IMP-15 G2: with «Рахунок»); an ignored column is grey and still says «Ігнорувати» (BUD-11@poc EC4)", async () => {
     const { client } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -319,7 +319,7 @@ describe("IMP-09@PoC FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
     expect(role("A").closest("th")!.hasAttribute("data-ignored")).toBe(false);
   });
 
-  it("IMP-09@PoC AC1: a column read as the balance gets the role «Сума» and the live preview at once asks for and shows the right sums", async () => {
+  it("IMP-09@poc AC1: a column read as the balance gets the role «Сума» and the live preview at once asks for and shows the right sums", async () => {
     const { client, calls } = api({
       rows: (c) => {
         const cols = (bodyOf(c).recipe.columns ?? []) as { column: number; role: string }[];
@@ -343,7 +343,7 @@ describe("IMP-09@PoC FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
     ]);
   });
 
-  it("IMP-09@PoC FR 4: a row is marked as the header, the start of the table or a totals row", async () => {
+  it("IMP-09@poc FR 4: a row is marked as the header, the start of the table or a totals row", async () => {
     const { client, calls } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -358,7 +358,7 @@ describe("IMP-09@PoC FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
     expect(markFooter({ schemaVersion: 1 }, 312, 312).file).toEqual({ footerRows: 1 });
   });
 
-  it("IMP-09@PoC AC2: marking row 7 as the header sets the header row, and the rows above it are skipped", async () => {
+  it("IMP-09@poc AC2: marking row 7 as the header sets the header row, and the rows above it are skipped", async () => {
     const { client, calls } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -373,8 +373,8 @@ describe("IMP-09@PoC FR 3, FR 4, AC1, AC2 — roles and marked rows", () => {
   });
 });
 
-describe("IMP-09@PoC FR 5, AC3 — the panels", () => {
-  it("IMP-09@PoC FR 5: the panels «Файл», «Дати й числа» and «Знак» change the recipe", async () => {
+describe("IMP-09@poc FR 5, AC3 — the panels", () => {
+  it("IMP-09@poc FR 5: the panels «Файл», «Дати й числа» and «Знак» change the recipe", async () => {
     const { client, calls } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -397,7 +397,7 @@ describe("IMP-09@PoC FR 5, AC3 — the panels", () => {
     expect(screen.getByRole("combobox", { name: "Колонка-позначка" })).toBeTruthy();
   }, 20_000);
 
-  it("IMP-09@PoC AC3: the date formats «день-місяць» and «місяць-день» each show how many values of the column are valid", async () => {
+  it("IMP-09@poc AC3: the date formats «день-місяць» and «місяць-день» each show how many values of the column are valid", async () => {
     const rows = ["13.01.2026", "05.02.2026", "25.03.2026", "11.12.2026"];
     expect(countValidDates(rows, "dmy")).toBe(4);
     expect(countValidDates(rows, "mdy")).toBe(2);
@@ -421,8 +421,8 @@ describe("IMP-09@PoC FR 5, AC3 — the panels", () => {
   });
 });
 
-describe("IMP-09@PoC FR 6, FR 10 — the live preview and the errors", () => {
-  it("IMP-09@PoC FR 6: every change of a rule shows how the rows are read — state, date, amount, currency and description", async () => {
+describe("IMP-09@poc FR 6, FR 10 — the live preview and the errors", () => {
+  it("IMP-09@poc FR 6: every change of a rule shows how the rows are read — state, date, amount, currency and description", async () => {
     const { client, calls } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -439,7 +439,7 @@ describe("IMP-09@PoC FR 6, FR 10 — the live preview and the errors", () => {
     await waitFor(() => expect(posts(calls, "reparse/rows").length).toBeGreaterThan(before));
   });
 
-  it("IMP-09@PoC FR 6 states: loading is a skeleton, an error has «Спробувати ще раз», the grid's loading and empty states have their own texts", async () => {
+  it("IMP-09@poc FR 6 states: loading is a skeleton, an error has «Спробувати ще раз», the grid's loading and empty states have their own texts", async () => {
     let release: (r: Reply) => void = () => undefined;
     const slow = new Promise<Reply>((r) => (release = r));
     const loading = api({ table: () => slow as unknown as Reply });
@@ -451,7 +451,7 @@ describe("IMP-09@PoC FR 6, FR 10 — the live preview and the errors", () => {
     expect(await screen.findByText("У файлі немає рядків")).toBeTruthy();
   });
 
-  it("IMP-09@PoC FR 6 error: a failed live preview shows the error state with a retry", async () => {
+  it("IMP-09@poc FR 6 error: a failed live preview shows the error state with a retry", async () => {
     let n = 0;
     const { client } = api({
       rows: () => (++n === 1 ? problem(500, "INTERNAL") : { status: 200, body: liveBody() }),
@@ -464,7 +464,7 @@ describe("IMP-09@PoC FR 6, FR 10 — the live preview and the errors", () => {
     expect(await screen.findByText("186 рядків розпізнано")).toBeTruthy();
   });
 
-  it("IMP-09@PoC FR 10: a refused recipe shows localized texts by code, the field is marked and the path is named", async () => {
+  it("IMP-09@poc FR 10: a refused recipe shows localized texts by code, the field is marked and the path is named", async () => {
     const { client } = api({
       rows: {
         status: 422,
@@ -496,7 +496,7 @@ describe("IMP-09@PoC FR 6, FR 10 — the live preview and the errors", () => {
   });
 });
 
-describe("IMP-09@PoC FR 7, AC4, EC3 — the check on the whole file", () => {
+describe("IMP-09@poc FR 7, AC4, EC3 — the check on the whole file", () => {
   const ready = async (o: Over = {}) => {
     const a = api(o);
     await open(a.client);
@@ -504,7 +504,7 @@ describe("IMP-09@PoC FR 7, AC4, EC3 — the check on the whole file", () => {
     pick("C", "amount");
     return a;
   };
-  it("IMP-09@PoC AC4: «Перевірити на всьому файлі» shows the counts and the changes by row, and the batch is not changed until the confirmation", async () => {
+  it("IMP-09@poc AC4: «Перевірити на всьому файлі» shows the counts and the changes by row, and the batch is not changed until the confirmation", async () => {
     const { calls } = await ready();
     fireEvent.click(screen.getByRole("button", { name: "Перевірити на всьому файлі" }));
     const dialog = await screen.findByRole("dialog", { name: "Перевірка на всьому файлі" });
@@ -528,14 +528,14 @@ describe("IMP-09@PoC FR 7, AC4, EC3 — the check on the whole file", () => {
     });
   });
 
-  it("IMP-09@PoC EC3: a change of rows with decisions shows them as «Рішень під загрозою»", async () => {
+  it("IMP-09@poc EC3: a change of rows with decisions shows them as «Рішень під загрозою»", async () => {
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "Перевірити на всьому файлі" }));
     const dialog = await screen.findByRole("dialog", { name: "Перевірка на всьому файлі" });
     await within(dialog).findByText("Рішень під загрозою: 4");
   });
 
-  it("IMP-09@PoC FR 7 states: the check is loading, then fails with a retry, and Esc closes it without applying", async () => {
+  it("IMP-09@poc FR 7 states: the check is loading, then fails with a retry, and Esc closes it without applying", async () => {
     let n = 0;
     const { calls } = await ready({
       check: () => (++n === 1 ? problem(500, "INTERNAL") : { status: 200, body: checkBody() }),
@@ -553,8 +553,8 @@ describe("IMP-09@PoC FR 7, AC4, EC3 — the check on the whole file", () => {
   });
 });
 
-describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»: name, scopes, save", () => {
-  it("IMP-09@PoC AC8: the Owner sees both scopes, «рахунок» and «простір»", async () => {
+describe("IMP-09@poc FR 8, AC7, AC8 — «Зберегти як шаблон»: name, scopes, save", () => {
+  it("IMP-09@poc AC8: the Owner sees both scopes, «рахунок» and «простір»", async () => {
     const { client } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -564,7 +564,7 @@ describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»: 
     expect(within(dialog).getByRole("radio", { name: "Простір" })).toBeTruthy();
   });
 
-  it("IMP-09@PoC AC7: a role is assigned and the template saved with the keyboard alone; Esc returns the focus to the button", async () => {
+  it("IMP-09@poc AC7: a role is assigned and the template saved with the keyboard alone; Esc returns the focus to the button", async () => {
     const user = userEvent.setup();
     const { client, calls } = api();
     await open(client);
@@ -607,7 +607,7 @@ describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»: 
     });
   }, 30_000);
 
-  it("IMP-09@PoC AC5: the save sends the file's format signature from the parse view, so the next file of the format gets the template", async () => {
+  it("IMP-09@poc AC5: the save sends the file's format signature from the parse view, so the next file of the format gets the template", async () => {
     const signature = { version: 1, columns: 3, header: ["дата", "рух коштів", "опис"], labels: ["рахунок"] };
     const { client, calls } = api({ fileFormat: { fingerprint: `fp1:${"a".repeat(64)}`, signature } });
     await open(client);
@@ -630,7 +630,7 @@ describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»: 
     });
   });
 
-  it("IMP-09@PoC FR 8: a file without a known format (no header, or an older server) saves the template without a signature", async () => {
+  it("IMP-09@poc FR 8: a file without a known format (no header, or an older server) saves the template without a signature", async () => {
     for (const fileFormat of [null, undefined]) {
       const { client, calls } = api(fileFormat === undefined ? {} : { fileFormat });
       await open(client);
@@ -648,7 +648,7 @@ describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»: 
     }
   });
 
-  it("IMP-09@PoC FR 8: an empty name is refused before any request", async () => {
+  it("IMP-09@poc FR 8: an empty name is refused before any request", async () => {
     const { client, calls } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -660,7 +660,7 @@ describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»: 
     expect(calls.filter((c) => c.method === "POST" && c.path === "/v1/import/recipes")).toHaveLength(0);
   });
 
-  it("IMP-09@PoC FR 8: the scope «простір» saves without an account", async () => {
+  it("IMP-09@poc FR 8: the scope «простір» saves without an account", async () => {
     const { client, calls } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -678,7 +678,7 @@ describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»: 
     });
   });
 
-  it("IMP-09@PoC FR 8 error: a refused save shows the error and keeps the dialog", async () => {
+  it("IMP-09@poc FR 8 error: a refused save shows the error and keeps the dialog", async () => {
     const { client } = api({ save: problem(409, "CONFLICT") });
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -693,8 +693,8 @@ describe("IMP-09@PoC FR 8, AC7, AC8 — «Зберегти як шаблон»: 
   });
 });
 
-describe("IMP-09@PoC FR 9, AC6 — «Формат змінився»", () => {
-  it("IMP-09@PoC AC6: a file with another format than its template shows «Формат змінився» before anything is applied, and the check asks for the review", async () => {
+describe("IMP-09@poc FR 9, AC6 — «Формат змінився»", () => {
+  it("IMP-09@poc AC6: a file with another format than its template shows «Формат змінився» before anything is applied, and the check asks for the review", async () => {
     const { client, calls } = api({ recipeFormat: "changed" });
     await open(client);
     expect(await screen.findByText("Формат змінився.")).toBeTruthy();
@@ -711,7 +711,7 @@ describe("IMP-09@PoC FR 9, AC6 — «Формат змінився»", () => {
     expect(isOff(within(dialog).getByRole("button", { name: "Застосувати до партії" }))).toBe(false);
   });
 
-  it("IMP-09@PoC FR 9: a file in the format of its template has no warning", async () => {
+  it("IMP-09@poc FR 9: a file in the format of its template has no warning", async () => {
     const { client } = api({ recipeFormat: "match" });
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -719,8 +719,8 @@ describe("IMP-09@PoC FR 9, AC6 — «Формат змінився»", () => {
   });
 });
 
-describe("IMP-09@PoC FR 11, AC7 — keyboard and accessible names", () => {
-  it("IMP-09@PoC FR 11: every control is a native, focusable element with an accessible name; Esc clears the picked row", async () => {
+describe("IMP-09@poc FR 11, AC7 — keyboard and accessible names", () => {
+  it("IMP-09@poc FR 11: every control is a native, focusable element with an accessible name; Esc clears the picked row", async () => {
     const { client } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -729,7 +729,7 @@ describe("IMP-09@PoC FR 11, AC7 — keyboard and accessible names", () => {
     ].filter((el) => !el.closest(".ws-stepper"));
     expect(controls.length).toBeGreaterThan(20);
     for (const el of controls) {
-      // CMP-78@PoC v2: the row numbers are radios with a roving tabindex: one tab stop in the group, the rest by arrows.
+      // CMP-78@ui-base: the row numbers are radios with a roving tabindex: one tab stop in the group, the rest by arrows.
       if (el.getAttribute("role") !== "radio") {
         expect(el.getAttribute("tabindex"), el.outerHTML.slice(0, 160)).not.toBe("-1");
       }
@@ -757,8 +757,8 @@ describe("IMP-09@PoC FR 11, AC7 — keyboard and accessible names", () => {
   });
 });
 
-describe("IMP-09@PoC — loading and error of the editor, and the pure model", () => {
-  it("IMP-09@PoC FR 1 states: a file that cannot be read shows the error with «Спробувати ще раз»", async () => {
+describe("IMP-09@poc — loading and error of the editor, and the pure model", () => {
+  it("IMP-09@poc FR 1 states: a file that cannot be read shows the error with «Спробувати ще раз»", async () => {
     const { client } = api();
     const broken = fakeApi({});
     renderAt(`#${rulesPath(BATCH, F1)}`, broken.client);
@@ -767,7 +767,7 @@ describe("IMP-09@PoC — loading and error of the editor, and the pure model", (
     void client;
   });
 
-  it("IMP-09@PoC FR 2: the text table reads the encoding, the delimiter and the quotes of the recipe", () => {
+  it("IMP-09@poc FR 2: the text table reads the encoding, the delimiter and the quotes of the recipe", () => {
     expect(withRole({ schemaVersion: 1 }, 3, "amount").columns).toEqual([{ column: 3, role: "amount" }]);
     expect(withRole(withRole({ schemaVersion: 1 }, 3, "amount"), 3, "").columns).toBeUndefined();
     expect(detectDelimiter("a;b;c\n1;2;3\n")).toBe(";");
@@ -781,7 +781,7 @@ describe("IMP-09@PoC — loading and error of the editor, and the pure model", (
   });
 });
 
-describe("UX-09@PoC AC6 — «×» of the import wizard with unsaved changes on the step", () => {
+describe("UX-09@poc AC6 — «×» of the import wizard with unsaved changes on the step", () => {
   const edited = async (o: Over = {}) => {
     const a = api(o);
     await open(a.client);
@@ -792,7 +792,7 @@ describe("UX-09@PoC AC6 — «×» of the import wizard with unsaved changes on 
   const close = () => fireEvent.click(screen.getByRole("button", { name: "Закрити" }));
   const unsaved = () => screen.findByRole("alertdialog", { name: "Зберегти зміни?" });
 
-  it("UX-09@PoC AC6: a changed rule not applied yet — «×» asks «Зберегти зміни?» inside the page with «Редагувати далі», «Не зберігати» and «Зберегти»; «Редагувати далі» keeps the editor and the change", async () => {
+  it("UX-09@poc AC6: a changed rule not applied yet — «×» asks «Зберегти зміни?» inside the page with «Редагувати далі», «Не зберігати» and «Зберегти»; «Редагувати далі» keeps the editor and the change", async () => {
     await edited();
     close();
     const dialog = await unsaved();
@@ -808,7 +808,7 @@ describe("UX-09@PoC AC6 — «×» of the import wizard with unsaved changes on 
     expect(window.location.hash).toBe(`#${rulesPath(BATCH, F1)}`);
   });
 
-  it("UX-09@PoC AC6: «Не зберігати» leaves the wizard without writing anything", async () => {
+  it("UX-09@poc AC6: «Не зберігати» leaves the wizard without writing anything", async () => {
     const { calls } = await edited();
     close();
     fireEvent.click(within(await unsaved()).getByRole("button", { name: "Не зберігати" }));
@@ -816,7 +816,7 @@ describe("UX-09@PoC AC6 — «×» of the import wizard with unsaved changes on 
     expect(posts(calls, "reparse")).toHaveLength(0);
   });
 
-  it("UX-09@PoC AC6: «Зберегти» saves the rule through the whole-file check and its confirmation, then the wizard closes", async () => {
+  it("UX-09@poc AC6: «Зберегти» saves the rule through the whole-file check and its confirmation, then the wizard closes", async () => {
     const { calls } = await edited();
     close();
     fireEvent.click(within(await unsaved()).getByRole("button", { name: "Зберегти" }));
@@ -834,7 +834,7 @@ describe("UX-09@PoC AC6 — «×» of the import wizard with unsaved changes on 
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
   });
 
-  it("UX-09@PoC AC6: «Зберегти», then «Скасувати» of the check keeps the editor; a later «×» asks again", async () => {
+  it("UX-09@poc AC6: «Зберегти», then «Скасувати» of the check keeps the editor; a later «×» asks again", async () => {
     await edited();
     close();
     fireEvent.click(within(await unsaved()).getByRole("button", { name: "Зберегти" }));
@@ -849,7 +849,7 @@ describe("UX-09@PoC AC6 — «×» of the import wizard with unsaved changes on 
     expect(await unsaved()).toBeTruthy();
   });
 
-  it("UX-09@PoC AC6: with no unsaved change on the step «×» closes the wizard at once, without the dialog", async () => {
+  it("UX-09@poc AC6: with no unsaved change on the step «×» closes the wizard at once, without the dialog", async () => {
     const { client } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -858,7 +858,7 @@ describe("UX-09@PoC AC6 — «×» of the import wizard with unsaved changes on 
     expect(screen.queryByRole("alertdialog", { name: "Зберегти зміни?" })).toBeNull();
   });
 
-  it("UX-09@PoC AC6: a rule changed and changed back is not unsaved — «×» closes at once", async () => {
+  it("UX-09@poc AC6: a rule changed and changed back is not unsaved — «×» closes at once", async () => {
     const { client } = api();
     await open(client);
     await screen.findByText("Показано 50 з 312 рядків");
@@ -869,7 +869,7 @@ describe("UX-09@PoC AC6 — «×» of the import wizard with unsaved changes on 
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
   });
 
-  it("UX-09@PoC AC6: the dialog reads in English too", async () => {
+  it("UX-09@poc AC6: the dialog reads in English too", async () => {
     const { client } = api();
     window.location.hash = `#${rulesPath(BATCH, F1)}`;
     render(
@@ -891,8 +891,8 @@ describe("UX-09@PoC AC6 — «×» of the import wizard with unsaved changes on 
   });
 });
 
-describe("CMP-19@PoC — banners of the rule editor use Banner", () => {
-  it("CMP-19@PoC AC3: «Формат змінився» is a polite warning Banner with the «!» marker, the heading and the text", async () => {
+describe("CMP-19@poc — banners of the rule editor use Banner", () => {
+  it("CMP-19@poc AC3: «Формат змінився» is a polite warning Banner with the «!» marker, the heading and the text", async () => {
     const { client } = api({ recipeFormat: "changed" });
     await open(client);
     const banner = (await screen.findByText("Формат змінився.")).closest(".ws-banner")!;
@@ -902,7 +902,7 @@ describe("CMP-19@PoC — banners of the rule editor use Banner", () => {
     expect(banner.querySelector(".ws-banner-text")).not.toBeNull();
   });
 
-  it("CMP-19@PoC AC1: the recipe errors are an alert Banner of the «error» tone with the list inside", async () => {
+  it("CMP-19@poc AC1: the recipe errors are an alert Banner of the «error» tone with the list inside", async () => {
     const { client } = api({
       rows: {
         status: 422,

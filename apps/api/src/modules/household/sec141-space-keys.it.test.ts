@@ -10,7 +10,7 @@ import {
 import { createAuditLog, type AuditLog } from "../audit/index.ts";
 import { createHouseholdSpaces, createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "./index.ts";
 
-/** Security review of PR #141 (ARC-06@PoC FR 3, FR 5) on a real PostgreSQL. Synthetic ids and values only. */
+/** Security review of PR #141 (ARC-06@poc FR 3, FR 5) on a real PostgreSQL. Synthetic ids and values only. */
 let db: RealModulesDatabase;
 let kms: LocalKeyManagement;
 let audit: AuditLog;

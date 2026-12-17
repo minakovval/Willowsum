@@ -13,7 +13,7 @@ import {
 import type { Category, Group, Tree } from "./api.ts";
 
 /**
- * BUD-01@PoC c) — S-196 «Налаштування → Категорії» (canvas PocSettingsCategories and its «Тексти» board) on the
+ * BUD-01@poc c) — S-196 «Налаштування → Категорії» (canvas PocSettingsCategories and its «Тексти» board) on the
  * routes of module `categories`: `GET /v1/categories`, `POST /v1/category-groups`, `PATCH
  * /v1/category-groups/{id}`, `POST /v1/categories`, `PATCH /v1/categories/{id}`, `POST …/merge`, `DELETE …`.
  * The server's own checks (types, emptiness, audit, other spaces) are its integration tests; these check what the
@@ -125,8 +125,8 @@ beforeEach(() => {
   resetAuthState();
 });
 
-describe("BUD-01@PoC S-196 «Категорії»", () => {
-  it("BUD-01@PoC AC5: the tree of groups and categories with «Нова група», «Нова категорія» and the menu «Перейменувати», «Об’єднати з іншою…», «Приховати»; «Кава» merged into «Кафе і ресторани» goes to the server and the tree is read again", async () => {
+describe("BUD-01@poc S-196 «Категорії»", () => {
+  it("BUD-01@poc AC5: the tree of groups and categories with «Нова група», «Нова категорія» and the menu «Перейменувати», «Об’єднати з іншою…», «Приховати»; «Кава» merged into «Кафе і ресторани» goes to the server and the tree is read again", async () => {
     const { client, calls, data } = api({
       [`POST /v1/categories/${byName(tree(), "Кава").id}/merge`]: (call) => ({
         status: 200,
@@ -172,7 +172,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("BUD-01@PoC AC6: «Кава» with «Зарплата» is refused with «Категорії різних типів не можна об'єднати» and nothing is sent; the same answer from the server shows the same words", async () => {
+  it("BUD-01@poc AC6: «Кава» with «Зарплата» is refused with «Категорії різних типів не можна об'єднати» and nothing is sent; the same answer from the server shows the same words", async () => {
     const { client, calls, data } = api({
       [`POST /v1/categories/${tree().groups[1]!.categories[2]!.id}/merge`]: problem(
         409,
@@ -198,7 +198,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
     expect(gets(calls)).toHaveLength(1);
   });
 
-  it("BUD-01@PoC AC7: a system category's menu has «Приховати» and no «Видалити»; hidden, it leaves the list until «Показати приховані»", async () => {
+  it("BUD-01@poc AC7: a system category's menu has «Приховати» and no «Видалити»; hidden, it leaves the list until «Показати приховані»", async () => {
     const { client, calls, data } = api({
       [`PATCH /v1/categories/${tree().groups[2]!.categories[0]!.id}`]: { status: 200, body: {} },
     });
@@ -227,7 +227,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
     expect(sent(calls, "PATCH")[0]!.path).toBe(`/v1/categories/${byName(data, "Подорожі").id}`);
   });
 
-  it("BUD-01@PoC FR 3: «Переказ» and «Коригування» cannot be hidden or merged, and their group has no menu", async () => {
+  it("BUD-01@poc FR 3: «Переказ» and «Коригування» cannot be hidden or merged, and their group has no menu", async () => {
     const { client } = api();
     renderAt(PATH, client);
     await screen.findByText("Переказ");
@@ -242,7 +242,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
     expect(within(head).queryByRole("button", { name: "Ще дії" })).toBeNull();
   });
 
-  it("BUD-01@PoC AC15: an income category «Зарплата» has no «Обов’язкова» in its menu and no badge", async () => {
+  it("BUD-01@poc AC15: an income category «Зарплата» has no «Обов’язкова» in its menu and no badge", async () => {
     const { client } = api();
     renderAt(PATH, client);
     await screen.findByText("Зарплата");
@@ -252,7 +252,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
     expect(within(row("Зарплата")).queryByText("обов'язкова")).toBeNull();
   });
 
-  it("BUD-01@PoC AC16: «обов'язкова» is on for «Оренда», «Комунальні», «Продукти» and off for the others; turning it off for «Продукти» sends essential: false", async () => {
+  it("BUD-01@poc AC16: «обов'язкова» is on for «Оренда», «Комунальні», «Продукти» and off for the others; turning it off for «Продукти» sends essential: false", async () => {
     const { client, calls, data } = api({
       [`PATCH /v1/categories/${tree().groups[1]!.categories[0]!.id}`]: { status: 200, body: {} },
     });
@@ -277,7 +277,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
     ]);
   });
 
-  it("BUD-01@PoC AC17: «Оренда», «Комунальні», «Сад» and «Продукти» show their own colours, white icons and a dark `ink` one on «Сад»", async () => {
+  it("BUD-01@poc AC17: «Оренда», «Комунальні», «Сад» and «Продукти» show their own colours, white icons and a dark `ink` one on «Сад»", async () => {
     const { client } = api();
     renderAt(PATH, client);
     await screen.findByText("Оренда");
@@ -296,7 +296,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
     expect(disc("Оренда").querySelector("svg")).not.toBeNull();
   });
 
-  it("BUD-01@PoC AC18: the empty custom «Кава з собою» has «Видалити»; confirmed, the category goes and the tree is read again", async () => {
+  it("BUD-01@poc AC18: the empty custom «Кава з собою» has «Видалити»; confirmed, the category goes and the tree is read again", async () => {
     const data = tree();
     let deleted = false;
     const id = byName(data, "Кава з собою").id;
@@ -346,7 +346,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
   });
   const reasons = "Категорію не можна видалити: її використовують";
 
-  it("BUD-01@PoC AC19: «Кава» with 40 transactions offers no «Видалити»; the menu says why it cannot be deleted and «Чому не можна видалити…» shows the reason «40 транзакцій» with «Приховати» and «Об’єднати з іншою…»", async () => {
+  it("BUD-01@poc AC19: «Кава» with 40 transactions offers no «Видалити»; the menu says why it cannot be deleted and «Чому не можна видалити…» shows the reason «40 транзакцій» with «Приховати» and «Об’єднати з іншою…»", async () => {
     const data = tree();
     const coffee = byName(data, "Кава");
     const { client, calls } = api(
@@ -377,7 +377,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
     expect(sent(calls, "DELETE")).toHaveLength(0);
   });
 
-  it("BUD-01@PoC AC19: the tree said «Кава з собою» was empty, but a transaction came meanwhile — the refused delete shows the reason with its count and changes nothing", async () => {
+  it("BUD-01@poc AC19: the tree said «Кава з собою» was empty, but a transaction came meanwhile — the refused delete shows the reason with its count and changes nothing", async () => {
     const data = tree();
     const stale = byName(data, "Кава з собою");
     let held = false;
@@ -405,7 +405,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
     expect(screen.getByText("Кава з собою")).toBeTruthy();
   });
 
-  it("BUD-01@PoC AC23: «Кава з собою» held only by its limit — «Видалити» asks «Ліміт 30,00 € теж буде видалено», confirmed, the delete is sent with the confirmation and the tree is read again", async () => {
+  it("BUD-01@poc AC23: «Кава з собою» held only by its limit — «Видалити» asks «Ліміт 30,00 € теж буде видалено», confirmed, the delete is sent with the confirmation and the tree is read again", async () => {
     const data = tree();
     const target = byName(data, "Кава з собою");
     const seen: string[] = [];
@@ -432,7 +432,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
     await waitFor(() => expect(gets(calls)).toHaveLength(2));
   });
 
-  it("BUD-01@PoC FR 2: «Нова група» with its type, «Нова категорія» in a group, renaming, and «Така назва вже існує» for a taken name", async () => {
+  it("BUD-01@poc FR 2: «Нова група» with its type, «Нова категорія» in a group, renaming, and «Така назва вже існує» for a taken name", async () => {
     const data = tree();
     const { client, calls } = api(
       {
@@ -480,7 +480,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
     expect(sent(calls, "PATCH")[0]!.body).toEqual({ name: "Сад і город" });
   });
 
-  it("BUD-01@PoC FR 2: «Нова категорія» from a group's «…» has that group chosen; a group is renamed from the same menu", async () => {
+  it("BUD-01@poc FR 2: «Нова категорія» from a group's «…» has that group chosen; a group is renamed from the same menu", async () => {
     const data = tree();
     const { client, calls } = api(
       {
@@ -525,7 +525,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
     );
   });
 
-  it("BUD-01@PoC FR 10: «Іконка і колір» offers the icons and colours of the tree and saves the chosen ones", async () => {
+  it("BUD-01@poc FR 10: «Іконка і колір» offers the icons and colours of the tree and saves the chosen ones", async () => {
     const data = tree();
     const kava = byName(data, "Кава");
     const { client, calls } = api({ [`PATCH /v1/categories/${kava.id}`]: { status: 200, body: kava } }, data);
@@ -545,7 +545,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
     expect(sent(calls, "PATCH")[0]!.body).toEqual({ icon: "coffee", color: "#099673" });
   });
 
-  it("BUD-01@PoC «Стани інтерфейсу»: with no custom category the hint «Додайте власну категорію»; a search shows the groups it finds or «Нічого не знайдено»", async () => {
+  it("BUD-01@poc «Стани інтерфейсу»: with no custom category the hint «Додайте власну категорію»; a search shows the groups it finds or «Нічого не знайдено»", async () => {
     const data = tree();
     for (const g of data.groups) g.categories = g.categories.filter((c) => c.systemKey !== null);
     const { client } = api({}, data);
@@ -564,7 +564,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
     expect(screen.getByRole("status").textContent).toBe("Нічого не знайдено");
   });
 
-  it("BUD-01@PoC «Стани інтерфейсу»: loading — the skeleton of the tree; an error — «Не вдалося завантажити категорії. Спробуйте ще раз», «Спробувати ще раз» and the code; the retry reads again", async () => {
+  it("BUD-01@poc «Стани інтерфейсу»: loading — the skeleton of the tree; an error — «Не вдалося завантажити категорії. Спробуйте ще раз», «Спробувати ще раз» and the code; the retry reads again", async () => {
     let fail = true;
     const { client, calls } = api({
       "GET /v1/categories": () => (fail ? problem(500, "INTERNAL") : { status: 200, body: tree() }),
@@ -580,7 +580,7 @@ describe("BUD-01@PoC S-196 «Категорії»", () => {
     expect(gets(calls)).toHaveLength(2);
   });
 
-  it("BUD-01@PoC «Стани інтерфейсу»: a failed save keeps the data and says «Помилка» with the code", async () => {
+  it("BUD-01@poc «Стани інтерфейсу»: a failed save keeps the data and says «Помилка» with the code", async () => {
     const data = tree();
     const { client } = api(
       { [`PATCH /v1/categories/${byName(data, "Сад").id}`]: problem(500, "INTERNAL") },

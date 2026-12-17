@@ -1,11 +1,11 @@
-# FLW-34@PoC · Перший бюджет
+# FLW-34@poc · Перший бюджет
 > Згенеровано з [FLW-34.md](FLW-34.md) командою `node tools/req-check/index.mjs --views`. Не редагувати: змінюйте джерело.
 
-**Реліз:** PoC · **Пріоритет:** M
+**Реліз:** poc · **Пріоритет:** M
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: BUD-01@PoC, BUD-02@PoC, BUD-03@PoC, BUD-12@PoC, BUD-16@PoC, FIN-01@PoC, IMP-08@PoC
+- Залежить від: BUD-01@poc, BUD-02@poc, BUD-03@poc, BUD-12@poc, BUD-16@poc, FIN-01@poc, IMP-08@poc
 - Дизайн: S-051, S-052, S-121, S-122, S-123, S-124, S-170, S-196, S-287
 - Спільні правила: П-1, П-3, П-17, П-24, П-25, П-26, SCR-02
 - Сценарії: UC-BUD-05, UC-BUD-07, UC-BUD-08, UC-BUD-10, UC-BUD-112, UC-BUD-114, UC-BUD-55, UC-FIN-01, UC-FIN-03

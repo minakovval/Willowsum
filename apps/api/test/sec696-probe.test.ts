@@ -41,8 +41,8 @@ const event = (row: number, over: Partial<StatementEvent> = {}): StatementEvent 
   ...over,
 });
 
-describe("IMP-02@PoC FR 4 (#696 security probe): parse → apply keeps no full IBAN or card number in the joined text or the reference", () => {
-  it("IMP-02@PoC FR 4 (#696 security probe): every description column and the reference column are masked to the last 4 (parser output → fileRows)", () => {
+describe("IMP-02@poc FR 4 (#696 security probe): parse → apply keeps no full IBAN or card number in the joined text or the reference", () => {
+  it("IMP-02@poc FR 4 (#696 security probe): every description column and the reference column are masked to the last 4 (parser output → fileRows)", () => {
     const parsed = parseStatement(
       enc([
         "Fecha;Concepto;Movimiento;Importe;Divisa;Observaciones;Reference",
@@ -67,7 +67,7 @@ describe("IMP-02@PoC FR 4 (#696 security probe): parse → apply keeps no full I
     expect(out.rows[1]!.description).toBe("…1234 · …4821");
   });
 
-  it("IMP-02@PoC FR 4 (#696 security probe): the reference is clipped to its column (200 code points) after the masking; the joined text to 1 000", () => {
+  it("IMP-02@poc FR 4 (#696 security probe): the reference is clipped to its column (200 code points) after the masking; the joined text to 1 000", () => {
     const out = fileRows(
       [event(1, { reference: `${"R".repeat(190)} ${CARD} хвіст`, description: "Я".repeat(2000) })],
       plan,
@@ -79,7 +79,7 @@ describe("IMP-02@PoC FR 4 (#696 security probe): parse → apply keeps no full I
     expect([...importedText("𝔘".repeat(500), "reference")!].length).toBe(200);
   });
 
-  it("IMP-02@PoC FR 4 (#696 security probe): the rate is a positive plain decimal the column holds, or nothing", () => {
+  it("IMP-02@poc FR 4 (#696 security probe): the rate is a positive plain decimal the column holds, or nothing", () => {
     expect(importedRate("45.0000")).toBe("45");
     for (const bad of [
       "0",
@@ -98,7 +98,7 @@ describe("IMP-02@PoC FR 4 (#696 security probe): parse → apply keeps no full I
     expect(importedRate(`${"9".repeat(20)}.${"9".repeat(18)}`)).toBe(`${"9".repeat(20)}.${"9".repeat(18)}`);
   });
 
-  it("IMP-02@PoC FR 4 (#696 security probe): the original amount follows the sign of the amount written and is dropped when the books cannot hold it", () => {
+  it("IMP-02@poc FR 4 (#696 security probe): the original amount follows the sign of the amount written and is dropped when the books cannot hold it", () => {
     const out = fileRows(
       [
         event(1, { original: { amount: "10.00", currency: "USD" } }),

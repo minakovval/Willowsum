@@ -9,7 +9,7 @@ import { createAuditLog } from "../audit/index.ts";
 import { argon2Hasher, createIdentityMaintenance, createIdentityServices } from "./index.ts";
 
 /**
- * Security review of PR #221 (ACC-04@PoC a3): the properties the review found without a test that fails when
+ * Security review of PR #221 (ACC-04@poc a3): the properties the review found without a test that fails when
  * their guard is removed: no journal for an unconfirmed account even with a space, the scheme-1 history recognises
  * only its own user agent, «Це був не я» forgets the converted key, the daily task ends only lapsed sessions.
  */
@@ -219,7 +219,7 @@ async function legacyHistory(id: string, ...userAgents: string[]) {
 
 const lettersTo = (email: string, from: number) => mail.sent.slice(from).filter((m) => m.to === email);
 
-describe("ACC-04@PoC (owner decision 2026-11-14): an unconfirmed account's failed sign-in is written nowhere, also when a space exists for it", () => {
+describe("ACC-04@poc (owner decision 2026-11-14): an unconfirmed account's failed sign-in is written nowhere, also when a space exists for it", () => {
   it("an unconfirmed account that has a space: a wrong password writes no entry", async () => {
     const { email } = await registered("sec221-unconfirmed-space");
     const id = await accountId(email);
@@ -236,7 +236,7 @@ describe("ACC-04@PoC (owner decision 2026-11-14): an unconfirmed account's faile
   });
 });
 
-describe("NFR-15@PoC FR 29: the scheme-1 history recognises only its own user agent; a new device still gets «Новий вхід»", () => {
+describe("NFR-15@poc FR 29: the scheme-1 history recognises only its own user agent; a new device still gets «Новий вхід»", () => {
   it("history of one whole user agent (Safari on iPhone): Firefox on Linux is a new device and gets the letter", async () => {
     const { email, id } = await signedIn("sec221-legacy-other", SAFARI_IPHONE);
     await legacyHistory(id, SAFARI_IPHONE);
@@ -258,7 +258,7 @@ describe("NFR-15@PoC FR 29: the scheme-1 history recognises only its own user ag
   });
 });
 
-describe("ACC-04@PoC FR 5: «Це був не я» for a link of the previous release forgets the browser-and-system key the migration added", () => {
+describe("ACC-04@poc FR 5: «Це був не я» for a link of the previous release forgets the browser-and-system key the migration added", () => {
   it("a scheme-1 link (whole user agent) with its 0007 key: confirming it removes both, so that device is reported again", async () => {
     const { id } = await signedIn("sec221-notme-legacy");
     // As 0007 leaves it: the suspicious device's scheme-1 row, the link naming it, and its scheme-2 key.
@@ -284,7 +284,7 @@ describe("ACC-04@PoC FR 5: «Це був не я» for a link of the previous re
   });
 });
 
-describe("ACC-04@PoC: the daily task ends only sessions that have lapsed", () => {
+describe("ACC-04@poc: the daily task ends only sessions that have lapsed", () => {
   it("a session with a user action 14 min ago stays open and is not written; at 15 min it ends as idle", async () => {
     const { browser, id, space } = await signedIn("sec221-alive");
     t += 14 * MINUTE;
@@ -299,7 +299,7 @@ describe("ACC-04@PoC: the daily task ends only sessions that have lapsed", () =>
   });
 });
 
-describe("NFR-15@PoC FR 1: a wrong password and an address without an account give the same answer", () => {
+describe("NFR-15@poc FR 1: a wrong password and an address without an account give the same answer", () => {
   it("same status, body and headers but the request id; timing measured (informational)", async () => {
     const { email } = await signedIn("sec221-timing");
     const strip = (res: Res) => {

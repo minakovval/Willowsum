@@ -1,10 +1,10 @@
 // Security review of #619: a worker's message that is not an object is a crash of that worker, never an exception in
-// the API's own thread (ARC-06@PoC FR 4).
+// the API's own thread (ARC-06@poc FR 4).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runIsolated } from "./isolated.ts";
 
-describe("ARC-06@PoC FR 4: the runner survives any message of a worker", () => {
-  it("ARC-06@PoC FR 4: a worker that posts a string is «crashed», with no uncaught exception in the API thread", async () => {
+describe("ARC-06@poc FR 4: the runner survives any message of a worker", () => {
+  it("ARC-06@poc FR 4: a worker that posts a string is «crashed», with no uncaught exception in the API thread", async () => {
     const uncaught: unknown[] = [];
     const listener = (error: unknown) => uncaught.push(error);
     process.on("uncaughtException", listener);
@@ -29,7 +29,7 @@ describe("ARC-06@PoC FR 4: the runner survives any message of a worker", () => {
     vi.unstubAllEnvs();
   });
 
-  it("ARC-06@PoC FR 4: the heap limit given is the worker's limit (200 MiB of heap under a 64 MiB limit is «memory»)", async () => {
+  it("ARC-06@poc FR 4: the heap limit given is the worker's limit (200 MiB of heap under a 64 MiB limit is «memory»)", async () => {
     expect(await runIsolated(probe, { mode: "heap" }, [], { memoryMb: 64, timeoutMs: 60_000 })).toEqual({
       ok: false,
       failure: "memory",
@@ -40,7 +40,7 @@ describe("ARC-06@PoC FR 4: the runner survives any message of a worker", () => {
     });
   }, 120_000);
 
-  it("ARC-06@PoC FR 4: the worker gets no environment of the API process", async () => {
+  it("ARC-06@poc FR 4: the worker gets no environment of the API process", async () => {
     vi.stubEnv("SEC619_PROBE", "x");
     expect(await runIsolated(probe, { mode: "env" }, [], { memoryMb: 64, timeoutMs: 10_000 })).toEqual({
       ok: true,
@@ -48,7 +48,7 @@ describe("ARC-06@PoC FR 4: the runner survives any message of a worker", () => {
     });
   }, 30_000);
 
-  it("ARC-06@PoC FR 4: what the worker prints never reaches the API's stdout or stderr", async () => {
+  it("ARC-06@poc FR 4: what the worker prints never reaches the API's stdout or stderr", async () => {
     const written: string[] = [];
     const keep = (chunk: unknown) => (written.push(String(chunk)), true);
     vi.spyOn(process.stdout, "write").mockImplementation(keep);

@@ -21,7 +21,7 @@ import { urlAs } from "./db.ts";
 import { migrateRealModules, realModules, createRealModulesDatabase } from "./real-modules.ts";
 
 /**
- * DAT-01@PoC on a real PostgreSQL: the list engine runs as a module's own role inside a household transaction
+ * DAT-01@poc on a real PostgreSQL: the list engine runs as a module's own role inside a household transaction
  * (row policy of ARC-03), and the totals convert with the real fx-rates module reading its rate history (NBU,
  * cross rates through the hryvnia). The fixture module `listings` has one list table `entries`. The clock is
  * fixed: «today» is 2026-11-12.
@@ -136,8 +136,8 @@ beforeEach(async () => {
   await owner.query("TRUNCATE listings.entries, fx_rates.rates");
 });
 
-describe("DAT-01@PoC: totals at the official rate of each transaction's date (PostgreSQL + fx-rates)", () => {
-  it("DAT-01@PoC AC2: −100,00 EUR (03.11) + −1 000,00 UAH (01.10 at 40, today 50) → −125,00 € «конвертовано»", async () => {
+describe("DAT-01@poc: totals at the official rate of each transaction's date (PostgreSQL + fx-rates)", () => {
+  it("DAT-01@poc AC2: −100,00 EUR (03.11) + −1 000,00 UAH (01.10 at 40, today 50) → −125,00 € «конвертовано»", async () => {
     await eurRate("2026-10-01", "40");
     await eurRate("2026-11-03", "50");
     await eurRate("2026-11-12", "50");
@@ -151,7 +151,7 @@ describe("DAT-01@PoC: totals at the official rate of each transaction's date (Po
     expect(total).toMatchObject({ converted: true, approximate: false, nearestRateCount: 0, noRateCount: 0 });
   });
 
-  it("DAT-01@PoC AC3: no rate on the UAH transaction's date → nearest 40: −165,00 € «приблизно», 1 транзакція", async () => {
+  it("DAT-01@poc AC3: no rate on the UAH transaction's date → nearest 40: −165,00 € «приблизно», 1 транзакція", async () => {
     await eurRate("2026-10-29", "40");
     await seed(spaceA, [
       { on: "2026-11-03", amount: "-100.00", currency: "EUR" },
@@ -163,7 +163,7 @@ describe("DAT-01@PoC: totals at the official rate of each transaction's date (Po
     expect(total).toMatchObject({ count: 3, approximate: true, nearestRateCount: 1 });
   });
 
-  it("DAT-01@PoC AC4: a Saturday or Sunday at Friday's rate (the real fx-rates rule) is not «приблизно»; a Monday at Friday's rate is", async () => {
+  it("DAT-01@poc AC4: a Saturday or Sunday at Friday's rate (the real fx-rates rule) is not «приблизно»; a Monday at Friday's rate is", async () => {
     await eurRate("2026-10-30", "40");
     await seed(spaceA, [
       { on: "2026-10-31", amount: "-400.00", currency: "UAH" },
@@ -174,7 +174,7 @@ describe("DAT-01@PoC: totals at the official rate of each transaction's date (Po
     expect((await listOf(spaceA)).total).toMatchObject({ approximate: true, nearestRateCount: 1 });
   });
 
-  it("DAT-01@PoC AC4: the rate of that date (50) appears → −160,00 € without «приблизно» or the nearest-rate hint", async () => {
+  it("DAT-01@poc AC4: the rate of that date (50) appears → −160,00 € without «приблизно» or the nearest-rate hint", async () => {
     await eurRate("2026-10-29", "40");
     await seed(spaceA, [
       { on: "2026-11-03", amount: "-100.00", currency: "EUR" },
@@ -188,14 +188,14 @@ describe("DAT-01@PoC: totals at the official rate of each transaction's date (Po
     expect(total).toMatchObject({ approximate: false, nearestRateCount: 0 });
   });
 
-  it("DAT-01@PoC AC5, EC4: bank rate 41 on the record, official NBU rate 40 → −25,00 €, not −24,39 €", async () => {
+  it("DAT-01@poc AC5, EC4: bank rate 41 on the record, official NBU rate 40 → −25,00 €, not −24,39 €", async () => {
     await eurRate("2026-10-01", "40");
     await seed(spaceA, [{ on: "2026-10-01", amount: "-1000.00", currency: "UAH", bankRate: "41" }]);
     const { total } = await listOf(spaceA);
     expect(total.total?.equals(eur("-25"))).toBe(true);
   });
 
-  it("DAT-01@PoC AC6: a transaction older than every EUR rate → partial −100,00 € «без 1 запису: немає курсу», never 0 or a later rate", async () => {
+  it("DAT-01@poc AC6: a transaction older than every EUR rate → partial −100,00 € «без 1 запису: немає курсу», never 0 or a later rate", async () => {
     await eurRate("2026-11-01", "40");
     await seed(spaceA, [
       { on: "2026-11-03", amount: "-100.00", currency: "EUR" },
@@ -206,7 +206,7 @@ describe("DAT-01@PoC: totals at the official rate of each transaction's date (Po
     expect(total).toMatchObject({ count: 2, partial: true, noRateCount: 1, approximate: false });
   });
 
-  it("DAT-01@PoC FR 12: balances at today's rate with the real fx-rates rule — 3 calendar days plain, older «приблизно» (owner decision 2026-11-13)", async () => {
+  it("DAT-01@poc FR 12: balances at today's rate with the real fx-rates rule — 3 calendar days plain, older «приблизно» (owner decision 2026-11-13)", async () => {
     // Today is Thursday 2026-11-12 in Kyiv.
     const balances = [{ currency: "UAH", date: null, sum: Money.of("400", "UAH"), count: 2 }];
     await eurRate("2026-11-09", "40"); // Monday: 3 days
@@ -221,7 +221,7 @@ describe("DAT-01@PoC: totals at the official rate of each transaction's date (Po
     expect(stale).toMatchObject({ approximate: true, staleRateCount: 2, nearestRateCount: 0 });
   });
 
-  it("DAT-01@PoC EC5: no record has any rate → no total, only the marker", async () => {
+  it("DAT-01@poc EC5: no record has any rate → no total, only the marker", async () => {
     await eurRate("2026-11-01", "40");
     await seed(spaceA, [{ on: "2026-01-05", amount: "-1000.00", currency: "UAH" }]);
     const { total } = await listOf(spaceA);
@@ -249,8 +249,8 @@ function countingDatabase(): { db: ModuleDatabase; queries: () => number } {
   return { db, queries: () => queries };
 }
 
-describe("DAT-01@PoC FR 12: all the rates of a total in one query (security review of PR #129)", () => {
-  it("DAT-01@PoC FR 12: 1 095 days in UAH, USD and GBP → one rate query; each the rate of its date or the latest earlier one", async () => {
+describe("DAT-01@poc FR 12: all the rates of a total in one query (security review of PR #129)", () => {
+  it("DAT-01@poc FR 12: 1 095 days in UAH, USD and GBP → one rate query; each the rate of its date or the latest earlier one", async () => {
     // Rates on weekdays only; GBP and USD from 2024, EUR from 2023; GBP from another source on Mondays.
     const values: string[] = [];
     for (let i = 0; i < 1100; i++) {
@@ -308,7 +308,7 @@ describe("DAT-01@PoC FR 12: all the rates of a total in one query (security revi
     }
   });
 
-  it("DAT-01@PoC FR 12: a database error while reading the rates fails the total, never «немає курсу»", async () => {
+  it("DAT-01@poc FR 12: a database error while reading the rates fails the total, never «немає курсу»", async () => {
     await eurRate("2026-10-01", "40");
     await seed(spaceA, [{ on: "2026-10-01", amount: "-1000.00", currency: "UAH" }]);
     const result = await databases.for("listings").inHousehold(spaceA, (q) => transactions.run(q, {}));
@@ -321,7 +321,7 @@ describe("DAT-01@PoC FR 12: all the rates of a total in one query (security revi
   });
 });
 
-describe("DAT-01@PoC FR 9: count and totals only within the caller's permissions (one user per space in PoC)", () => {
+describe("DAT-01@poc FR 9: count and totals only within the caller's permissions (one user per space in PoC)", () => {
   beforeEach(async () => {
     await eurRate("2026-10-01", "40");
     await seed(spaceA, [
@@ -334,7 +334,7 @@ describe("DAT-01@PoC FR 9: count and totals only within the caller's permissions
     ]);
   });
 
-  it("DAT-01@PoC FR 9: another space's records add nothing to the page, the count or the sum", async () => {
+  it("DAT-01@poc FR 9: another space's records add nothing to the page, the count or the sum", async () => {
     const a = await listOf(spaceA);
     expect(a.count).toBe(2);
     expect(a.items).toHaveLength(2);
@@ -345,22 +345,22 @@ describe("DAT-01@PoC FR 9: count and totals only within the caller's permissions
     expect(b.total.total?.equals(eur("-100999"))).toBe(true);
   });
 
-  it("DAT-01@PoC FR 9: a session bound to no space sees no rows, count or sum", async () => {
+  it("DAT-01@poc FR 9: a session bound to no space sees no rows, count or sum", async () => {
     const none = await databases
       .for("listings")
       .transaction((q) => transactions.run({ ...q, householdId: spaceA }, {}));
     expect(none).toMatchObject({ count: 0, items: [], groups: [] });
   });
 
-  it("DAT-01@PoC FR 4: the count and the totals follow the applied filters, like the rows", async () => {
+  it("DAT-01@poc FR 4: the count and the totals follow the applied filters, like the rows", async () => {
     const filtered = await listOf(spaceA, { filter: ["bookedOn.gte:2026-10-02"] });
     expect(filtered.count).toBe(1);
     expect(filtered.total.total?.equals(eur("-20"))).toBe(true);
   });
 });
 
-describe("DAT-01@PoC: pages, sorting and list filters on PostgreSQL", () => {
-  it("DAT-01@PoC FR 6: 60 records in pages of 25: page 3 holds 51–60 of 60; pages never overlap", async () => {
+describe("DAT-01@poc: pages, sorting and list filters on PostgreSQL", () => {
+  it("DAT-01@poc FR 6: 60 records in pages of 25: page 3 holds 51–60 of 60; pages never overlap", async () => {
     await seed(
       spaceA,
       Array.from({ length: 60 }, (_, i) => ({ on: "2026-10-01", amount: `-${i + 1}.00`, currency: "EUR" })),
@@ -379,7 +379,7 @@ describe("DAT-01@PoC: pages, sorting and list filters on PostgreSQL", () => {
     expect(all.items).toHaveLength(60);
   });
 
-  it("DAT-01@PoC FR 3: a whitelisted sort ascending, then descending", async () => {
+  it("DAT-01@poc FR 3: a whitelisted sort ascending, then descending", async () => {
     await seed(spaceA, [
       { on: "2026-10-01", amount: "-5.00", currency: "EUR" },
       { on: "2026-10-01", amount: "7.50", currency: "EUR" },
@@ -393,7 +393,7 @@ describe("DAT-01@PoC: pages, sorting and list filters on PostgreSQL", () => {
     expect(await amounts("-amount")).toEqual(["7.5", "-5", "-12.25"]);
   });
 
-  it("DAT-01@PoC EC1: a type attribute filter — records without the attribute fall under «порожнє»", async () => {
+  it("DAT-01@poc EC1: a type attribute filter — records without the attribute fall under «порожнє»", async () => {
     await seed(spaceA, [
       { on: "2026-10-01", amount: "-1.00", currency: "EUR", attributes: { vintage: "2015" } },
       { on: "2026-10-02", amount: "-2.00", currency: "EUR", attributes: { area: "64" } },
@@ -404,7 +404,7 @@ describe("DAT-01@PoC: pages, sorting and list filters on PostgreSQL", () => {
     expect((await listOf(spaceA, { filter: "vintage.eq:2015" })).count).toBe(1);
   });
 
-  it("DAT-01@PoC FR 4: «містить» matches case-insensitively and takes % and _ literally", async () => {
+  it("DAT-01@poc FR 4: «містить» matches case-insensitively and takes % and _ literally", async () => {
     await seed(spaceA, [
       { on: "2026-10-01", amount: "-1.00", currency: "EUR", description: "Знижка 50% на каву" },
       { on: "2026-10-02", amount: "-2.00", currency: "EUR", description: "Кава 500 г" },
@@ -415,7 +415,7 @@ describe("DAT-01@PoC: pages, sorting and list filters on PostgreSQL", () => {
   });
 });
 describe("rr129: each request keeps its own date in the batched read (kills: dates misaligned with currencies)", () => {
-  it("DAT-01@PoC FR 12: two currencies on different dates, in either order, get the rate of their own date", async () => {
+  it("DAT-01@poc FR 12: two currencies on different dates, in either order, get the rate of their own date", async () => {
     await owner.query(
       `INSERT INTO fx_rates.rates (rate_date, currency, rate, source, fetched_at) VALUES
          ('2026-10-01', 'EUR', 40, 'NBU', now()), ('2026-10-01', 'USD', 36, 'NBU', now()),

@@ -6,7 +6,7 @@ const CARD = "00000000-0000-4000-8000-000000000002";
 const SAVINGS = "00000000-0000-4000-8000-000000000003";
 const IBAN = "UA213223130000026007233566001";
 
-describe("SEC-793 IMP-03@PoC FR 15 (marking only): a card payment names an own account only by its number", () => {
+describe("SEC-793 IMP-03@poc FR 15 (marking only): a card payment names an own account only by its number", () => {
   it("SEC-793: an account with no full number kept never matches by an empty number", () => {
     const numbers = [{ accountId: SAVINGS, last4: null, full: null }];
     expect(namesOwnAccount("Zahlungseingang", CARD, numbers)).toBe(false);

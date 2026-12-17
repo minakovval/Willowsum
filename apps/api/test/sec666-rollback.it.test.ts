@@ -29,7 +29,7 @@ import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./r
 import { leakText } from "./leak-text.ts";
 
 /**
- * Security review of PR #666 («Відкотити» an applied import batch; IMP-04@PoC FR 8, AC8, AC12; IMP-16@PoC FR 1, FR 3–5):
+ * Security review of PR #666 («Відкотити» an applied import batch; IMP-04@poc FR 8, AC8, AC12; IMP-16@poc FR 1, FR 3–5):
  * Owner only, the 7 days to the millisecond, once under concurrent requests of both choices, a rolled-back transaction
  * never back in the books, the restore within the batch's accounts and space. Real PostgreSQL, the real API. Synthetic data.
  */
@@ -325,9 +325,9 @@ function as(space: Space, principal: Record<string, unknown>, batchId: string, b
   });
 }
 
-describe("IMP-16@PoC FR 1: only the Owner rolls a batch back (security review of PR 666)", () => {
+describe("IMP-16@poc FR 1: only the Owner rolls a batch back (security review of PR 666)", () => {
   it.each(["admin", "editor"] as const)(
-    "IMP-16@PoC FR 1: a member of the space with the role %s (not scoped) is refused, and nothing is rolled back",
+    "IMP-16@poc FR 1: a member of the space with the role %s (not scoped) is refused, and nothing is rolled back",
     async (role) => {
       nowMs = start;
       const space = await newSpace();
@@ -345,7 +345,7 @@ describe("IMP-16@PoC FR 1: only the Owner rolls a batch back (security review of
     },
   );
 
-  it("IMP-16@PoC FR 1: a viewer and a scoped editor are refused with one answer for a known and an unknown batch", async () => {
+  it("IMP-16@poc FR 1: a viewer and a scoped editor are refused with one answer for a known and an unknown batch", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(2));
@@ -363,7 +363,7 @@ describe("IMP-16@PoC FR 1: only the Owner rolls a batch back (security review of
     expect(await journal(space.householdId)).toEqual({ entries: 2, reversals: 0 });
   });
 
-  it("IMP-04@PoC AC12: the Owner of another space gets the same «not found» for this space's batch and for no batch at all", async () => {
+  it("IMP-04@poc AC12: the Owner of another space gets the same «not found» for this space's batch and for no batch at all", async () => {
     nowMs = start;
     const space = await newSpace();
     const stranger = await newSpace();
@@ -379,8 +379,8 @@ describe("IMP-16@PoC FR 1: only the Owner rolls a batch back (security review of
   });
 });
 
-describe("IMP-16@PoC FR 1: 7 days to the millisecond (security review of PR 666)", () => {
-  it("IMP-04@PoC AC8: one millisecond past 7 days is refused and changes nothing; at exactly 7 days the batch is rolled back", async () => {
+describe("IMP-16@poc FR 1: 7 days to the millisecond (security review of PR 666)", () => {
+  it("IMP-04@poc AC8: one millisecond past 7 days is refused and changes nothing; at exactly 7 days the batch is rolled back", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(2));
@@ -408,8 +408,8 @@ describe("IMP-16@PoC FR 1: 7 days to the millisecond (security review of PR 666)
   });
 });
 
-describe("IMP-16@PoC FR 3: once, whatever comes at the same time (security review of PR 666)", () => {
-  it("IMP-16@PoC FR 3: four requests at once with both choices — one rollback, each transaction reversed once", async () => {
+describe("IMP-16@poc FR 3: once, whatever comes at the same time (security review of PR 666)", () => {
+  it("IMP-16@poc FR 3: four requests at once with both choices — one rollback, each transaction reversed once", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(6));
@@ -440,7 +440,7 @@ describe("IMP-16@PoC FR 3: once, whatever comes at the same time (security revie
     expect(own[0]!.n).toBe(1);
   });
 
-  it("IMP-16@PoC FR 3: an overlapping statement applied first, then the first batch rolled back, then the second — the journal matches the rows after each", async () => {
+  it("IMP-16@poc FR 3: an overlapping statement applied first, then the first batch rolled back, then the second — the journal matches the rows after each", async () => {
     nowMs = start;
     const space = await newSpace();
     const lines = purchases(4);
@@ -460,8 +460,8 @@ describe("IMP-16@PoC FR 3: once, whatever comes at the same time (security revie
   });
 });
 
-describe("IMP-16@PoC FR 2: a rolled-back transaction never comes back into the books (security review of PR 666)", () => {
-  it("IMP-16@PoC FR 2: a transaction the person hid before the rollback is reversed once; after it no change or delete finds the row, and the journal stays", async () => {
+describe("IMP-16@poc FR 2: a rolled-back transaction never comes back into the books (security review of PR 666)", () => {
+  it("IMP-16@poc FR 2: a transaction the person hid before the rollback is reversed once; after it no change or delete finds the row, and the journal stays", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(3));
@@ -504,7 +504,7 @@ describe("IMP-16@PoC FR 2: a rolled-back transaction never comes back into the b
   });
 });
 
-describe("IMP-16@PoC FR 5: the restore stays in the batch's accounts and space (security review of PR 666)", () => {
+describe("IMP-16@poc FR 5: the restore stays in the batch's accounts and space (security review of PR 666)", () => {
   const merged = (householdId: string, accountId: string, subaccountId: string, into: string) => {
     const id = randomUUID();
     return db.owner
@@ -517,7 +517,7 @@ describe("IMP-16@PoC FR 5: the restore stays in the batch's accounts and space (
       .then(() => id);
   };
 
-  it("IMP-16@PoC FR 5: a transaction of another space that points at a transaction of the batch is not read, restored or counted", async () => {
+  it("IMP-16@poc FR 5: a transaction of another space that points at a transaction of the batch is not read, restored or counted", async () => {
     nowMs = start;
     const space = await newSpace();
     const stranger = await newSpace();
@@ -535,7 +535,7 @@ describe("IMP-16@PoC FR 5: the restore stays in the batch's accounts and space (
     expect(await journal(stranger.householdId)).toEqual({ entries: 0, reversals: 0 });
   });
 
-  it("IMP-16@PoC FR 5: a merged transaction on an account outside the batch's (not under its locks) — the rollback is refused, nothing changed", async () => {
+  it("IMP-16@poc FR 5: a merged transaction on an account outside the batch's (not under its locks) — the rollback is refused, nothing changed", async () => {
     nowMs = start;
     const space = await newSpace();
     const batchId = await applied(space, "kviten.csv", purchases(2));

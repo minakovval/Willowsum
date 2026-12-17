@@ -847,7 +847,7 @@ describe("PR #1704 security: doubtful_pairs isolation, policy, money and the bat
 });
 
 describe("PR #1704 security: erasure of doubtful_pairs", () => {
-  it("NFR-12@PoC FR 3: the space's erasure of transactions leaves no doubtful pair of it and no pair of another space is touched", async () => {
+  it("NFR-12@poc FR 3: the space's erasure of transactions leaves no doubtful pair of it and no pair of another space is touched", async () => {
     const gone = await newSpace();
     const kept = await newSpace();
     for (const space of [gone, kept]) {

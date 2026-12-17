@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { eur, worldToday, World } from "./world.ts";
 
 /**
- * FLW-37@PoC AC3 end to end (wave 2, row 148): a transfer of 199 € arrives on the account of a goal's part «Частина
+ * FLW-37@poc AC3 end to end (wave 2, row 148): a transfer of 199 € arrives on the account of a goal's part «Частина
  * рахунку (конверт)» — nothing is counted into the goal by itself, the card has no «Автовнесок», and the contribution
  * appears only after the manual «Внести». The real API and a real browser at 1280 px; synthetic accounts and amounts.
  */
@@ -15,7 +15,7 @@ interface Goal {
   readonly contributions: readonly unknown[];
 }
 
-test("FLW-37@PoC AC3: 199 € arrives on the envelope's account — not counted into the goal, no «Автовнесок»; counted only after the manual «Внести»", async ({
+test("FLW-37@poc AC3: 199 € arrives on the envelope's account — not counted into the goal, no «Автовнесок»; counted only after the manual «Внести»", async ({
   browser,
 }) => {
   test.setTimeout(120_000);

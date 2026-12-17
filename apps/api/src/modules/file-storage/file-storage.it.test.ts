@@ -30,7 +30,7 @@ import { csv, executable, xls, XLSM_MAIN, xlsx, zip } from "./synthetic-files.ts
 
 /**
  * file-storage on a real PostgreSQL with the test implementations of the object storage and the KMS ports
- * (ARC-06@PoC FR 4, NFR-01@PoC FR 3, NFR-15@PoC FR 18, FR 31). The S3 adapter's own criteria run against a local
+ * (ARC-06@poc FR 4, NFR-01@poc FR 3, NFR-15@poc FR 18, FR 31). The S3 adapter's own criteria run against a local
  * S3-compatible storage in file-storage.s3.test.ts. Files and names are synthetic.
  */
 let db: RealModulesDatabase;
@@ -99,8 +99,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("only allowed types reach the storage (ARC-06@PoC FR 4, NFR-15@PoC FR 18)", () => {
-  it("ARC-06@PoC FR 4, criterion «Файл недозволеного типу у сховищі»: every refused kind leaves no object and no row; CSV, TSV, XLSX and XLS are stored", async () => {
+describe("only allowed types reach the storage (ARC-06@poc FR 4, NFR-15@poc FR 18)", () => {
+  it("ARC-06@poc FR 4, criterion «Файл недозволеного типу у сховищі»: every refused kind leaves no object and no row; CSV, TSV, XLSX and XLS are stored", async () => {
     const householdId = await newSpace();
     for (const { label, bytes, fileName, declared, code } of rejectedFiles()) {
       const budget = declared === undefined ? uploadBudget(bytes.length) : undefined;
@@ -121,7 +121,7 @@ describe("only allowed types reach the storage (ARC-06@PoC FR 4, NFR-15@PoC FR 1
     expect(await rows(householdId)).toBe(4);
   }, 120_000);
 
-  it("NFR-15@PoC AC6: a .csv that is a ZIP or an executable, an .xlsx that is XLSM and an XLS with macros are «Формат не підтримується»; the CSV, XLSX and XLS of the same request are accepted", async () => {
+  it("NFR-15@poc AC6: a .csv that is a ZIP or an executable, an .xlsx that is XLSM and an XLS with macros are «Формат не підтримується»; the CSV, XLSX and XLS of the same request are accepted", async () => {
     const householdId = await newSpace();
     const request = [
       { name: "archive.csv", bytes: zip([{ name: "a.csv", data: csv() }]), ok: false },
@@ -160,8 +160,8 @@ describe("only allowed types reach the storage (ARC-06@PoC FR 4, NFR-15@PoC FR 1
   });
 });
 
-describe("encryption with the space's key (ARC-06@PoC FR 4, NFR-01@PoC FR 3)", () => {
-  it("NFR-01@PoC FR 3: the stored object is AES-256-GCM ciphertext bound to its space and file, never the plaintext", async () => {
+describe("encryption with the space's key (ARC-06@poc FR 4, NFR-01@poc FR 3)", () => {
+  it("NFR-01@poc FR 3: the stored object is AES-256-GCM ciphertext bound to its space and file, never the plaintext", async () => {
     const householdId = await newSpace();
     const plain = csv();
     const stored = await store(householdId, plain);
@@ -178,8 +178,8 @@ describe("encryption with the space's key (ARC-06@PoC FR 4, NFR-01@PoC FR 3)", (
   });
 });
 
-describe("downloads only through signed links (ARC-06@PoC FR 4, NFR-01@PoC FR 3)", () => {
-  it("ARC-06@PoC FR 4, criterion «Віддача файлу»: the link answers with the type of the content, attachment and nosniff", async () => {
+describe("downloads only through signed links (ARC-06@poc FR 4, NFR-01@poc FR 3)", () => {
+  it("ARC-06@poc FR 4, criterion «Віддача файлу»: the link answers with the type of the content, attachment and nosniff", async () => {
     const householdId = await newSpace();
     // A CSV named .xlsx: served by its content, as text/csv.
     const stored = await store(householdId, csv(), "виписка жовтень.xlsx");
@@ -196,7 +196,7 @@ describe("downloads only through signed links (ARC-06@PoC FR 4, NFR-01@PoC FR 3)
     expect(xlsDownload.headers["content-type"]).toBe("application/vnd.ms-excel");
   });
 
-  it("NFR-01@PoC FR 3, criterion «Підписані посилання»: an expired, tampered or other space's link and a link to a removed file are «not found»", async () => {
+  it("NFR-01@poc FR 3, criterion «Підписані посилання»: an expired, tampered or other space's link and a link to a removed file are «not found»", async () => {
     const householdId = await newSpace();
     const stranger = await newSpace();
     const stored = await store(householdId, csv());
@@ -223,7 +223,7 @@ describe("downloads only through signed links (ARC-06@PoC FR 4, NFR-01@PoC FR 3)
     expect(await rows(householdId)).toBe(0);
   });
 
-  it("ARC-06@PoC FR 4: a removal whose transaction fails keeps the row and the object; the object goes only after the commit", async () => {
+  it("ARC-06@poc FR 4: a removal whose transaction fails keeps the row and the object; the object goes only after the commit", async () => {
     let failAudit = false;
     const audit = createAuditLog(db.databases.for("audit"));
     const failing = createFileStorage({
@@ -251,7 +251,7 @@ describe("downloads only through signed links (ARC-06@PoC FR 4, NFR-01@PoC FR 3)
     expect(objects.objects.has(stored.objectKey)).toBe(false);
   });
 
-  it("ARC-06@PoC FR 4: storing and removing a file are audited by kind, format and size, never its name", async () => {
+  it("ARC-06@poc FR 4: storing and removing a file are audited by kind, format and size, never its name", async () => {
     const householdId = await newSpace();
     const stored = await store(householdId, csv(), "UA00 0000 0000 0000 0000 0000 0000 0.csv");
     await files.remove(householdId, stored.id, actorId);
@@ -268,8 +268,8 @@ describe("downloads only through signed links (ARC-06@PoC FR 4, NFR-01@PoC FR 3)
   });
 });
 
-describe("the technical limit of a space's storage (NFR-15@PoC FR 31)", () => {
-  it("NFR-15@PoC AC4: with 99.9 GB stored, a 200 MB upload is 413 «Досягнуто технічної межі сховища простору (100 ГБ)», nothing is stored, the plan does not change it", async () => {
+describe("the technical limit of a space's storage (NFR-15@poc FR 31)", () => {
+  it("NFR-15@poc AC4: with 99.9 GB stored, a 200 MB upload is 413 «Досягнуто технічної межі сховища простору (100 ГБ)», nothing is stored, the plan does not change it", async () => {
     const householdId = await newSpace();
     const stored = await store(householdId, csv());
     // 99.9 GB of earlier files (one synthetic row standing for them).
@@ -298,7 +298,7 @@ describe("the technical limit of a space's storage (NFR-15@PoC FR 31)", () => {
     expect(await rows(householdId)).toBe(1);
   });
 
-  it("NFR-15@PoC FR 31, criterion «Технічна межа сховища»: the limit is checked under the space's lock — of two uploads that fit only one at a time, one is stored", async () => {
+  it("NFR-15@poc FR 31, criterion «Технічна межа сховища»: the limit is checked under the space's lock — of two uploads that fit only one at a time, one is stored", async () => {
     const householdId = await newSpace();
     const small = createFileStorage({
       db: db.databases.for("file-storage"),
@@ -330,7 +330,7 @@ describe("the technical limit of a space's storage (NFR-15@PoC FR 31)", () => {
     expect(await small.usage(householdId)).toBe(csv().length);
   });
 
-  it("NFR-15@PoC FR 31: the limit is 100 GiB for every file of the space", async () => {
+  it("NFR-15@poc FR 31: the limit is 100 GiB for every file of the space", async () => {
     const { FILE_LIMITS } = await import("./index.ts");
     expect(FILE_LIMITS.spaceBytes).toBe(100 * 1024 ** 3);
   });

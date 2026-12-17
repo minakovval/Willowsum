@@ -22,7 +22,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-05@PoC FR 3 (the envelopes of an account never exceed its balance) with #298 «Залишок читається поза
+ * BUD-05@poc FR 3 (the envelopes of an account never exceed its balance) with #298 «Залишок читається поза
  * блокуванням», checked with wave 2 row 198's lock (owner, 2026-11-17): a goal's envelope reads the account's balance
  * under the account's money lock (`lockAccounts`), the one module accounts' changes and module transactions' writes take
  * — not only the copy read before the goals transaction. The balance a lock holder leaves stands for its change (the
@@ -129,8 +129,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("BUD-05@PoC FR 3: an envelope against the balance read under the account's lock (#298)", () => {
-  it("BUD-05@PoC FR 3: while another module holds the account's lock, a new envelope waits and is checked against the balance that module's change leaves", async () => {
+describe("BUD-05@poc FR 3: an envelope against the balance read under the account's lock (#298)", () => {
+  it("BUD-05@poc FR 3: while another module holds the account's lock, a new envelope waits and is checked against the balance that module's change leaves", async () => {
     const space = await newSpace();
     const accountId = await savings(space, "1000.00");
     const holder = new pg.Client({ connectionString: db.url });

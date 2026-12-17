@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fakeApi, problem, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 
 /**
- * FIN-01@PoC «Стани інтерфейсу» (loading), CMP-22@PoC and GRID-02@PoC FR 1 with Е-5 rule 5 (BUD-05 part 2): the skeleton of
+ * FIN-01@poc «Стани інтерфейсу» (loading), CMP-22@poc and GRID-02@poc FR 1 with Е-5 rule 5 (BUD-05 part 2): the skeleton of
  * «Рахунки» repeats the loaded page. Synthetic data only.
  */
 const pending = (): Promise<Reply> => new Promise<Reply>(() => {});
@@ -20,7 +20,7 @@ describe("«Рахунки» skeleton (Е-5 rule 5)", () => {
   });
   afterEach(cleanup);
 
-  it("FIN-01@PoC «Стани інтерфейсу» loading: the skeleton has the regions of the page — «Гроші разом» 8, «Джерела даних» 4, two groups of 12", () => {
+  it("FIN-01@poc «Стани інтерфейсу» loading: the skeleton has the regions of the page — «Гроші разом» 8, «Джерела даних» 4, two groups of 12", () => {
     renderAt("#/money/accounts", fakeApi({ "GET /v1/accounts": pending }).client);
     const grid = document.querySelector(".accounts-loading .accounts-grid");
     expect(grid?.getAttribute("aria-busy")).toBe("true");
@@ -29,7 +29,7 @@ describe("«Рахунки» skeleton (Е-5 rule 5)", () => {
     expect(grid?.querySelectorAll(".accounts-group .ws-skeleton-row").length).toBeGreaterThan(0);
   });
 
-  it("FIN-01@PoC «Стани інтерфейсу» loading: one announcement «Завантаження»; the shapes are hidden from screen readers", () => {
+  it("FIN-01@poc «Стани інтерфейсу» loading: one announcement «Завантаження»; the shapes are hidden from screen readers", () => {
     renderAt("#/money/accounts", fakeApi({ "GET /v1/accounts": pending }).client);
     expect(screen.getAllByRole("status").filter((s) => s.textContent === "Завантаження")).toHaveLength(1);
     for (const card of document.querySelectorAll(".accounts-loading .accounts-skeleton")) {
@@ -37,7 +37,7 @@ describe("«Рахунки» skeleton (Е-5 rule 5)", () => {
     }
   });
 
-  it("FIN-01@PoC «Стани інтерфейсу» loading: the skeleton goes away on a load error and the error state shows «Спробувати ще раз»", async () => {
+  it("FIN-01@poc «Стани інтерфейсу» loading: the skeleton goes away on a load error and the error state shows «Спробувати ще раз»", async () => {
     renderAt(
       "#/money/accounts",
       fakeApi({
@@ -49,7 +49,7 @@ describe("«Рахунки» skeleton (Е-5 rule 5)", () => {
     expect(document.querySelector(".accounts-loading")).toBeNull();
   });
 
-  it("FIN-01@PoC «Стани інтерфейсу» loading: the loaded page has the same grid, so the layout does not move", async () => {
+  it("FIN-01@poc «Стани інтерфейсу» loading: the loaded page has the same grid, so the layout does not move", async () => {
     renderAt(
       "#/money/accounts",
       fakeApi({

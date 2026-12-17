@@ -8,7 +8,7 @@ const CLIENT: JournalClient = { address: "198.51.100.77", device: { browser: "fi
 const changes = (entry: ReturnType<typeof journalEntry>) =>
   Object.fromEntries(entry.changes.map((c) => [c.field, c.after]));
 
-describe("ACC-04@PoC: every sign-in, failed sign-in and session end goes to the space's audit log with the IP address and the device", () => {
+describe("ACC-04@poc: every sign-in, failed sign-in and session end goes to the space's audit log with the IP address and the device", () => {
   it("a sign-in: by the user, through the web, under the account's sign-in journal, with the session, address and device", () => {
     const entry = journalEntry({ kind: "signed-in", accountId: ACCOUNT, sessionId: SESSION }, CLIENT);
     expect(entry).toMatchObject({

@@ -9,7 +9,7 @@ import {
   searchBanks,
 } from "./index.ts";
 
-/** FIN-01@PoC FR 4: the built-in directory of NBU banks and «Інша установа». Synthetic file contents only. */
+/** FIN-01@poc FR 4: the built-in directory of NBU banks and «Інша установа». Synthetic file contents only. */
 const source = {
   name: "Національний банк України — перелік банків",
   url: "https://bank.gov.ua/NBU_BankInfo/get_data_branch_glbank?json",
@@ -33,15 +33,15 @@ const registry = parseBankRegistry(
   ]),
 );
 
-describe("FIN-01@PoC FR 4: the directory of banks by the NBU list", () => {
-  it("FIN-01@PoC AC22: «Приват» finds «ПриватБанк»; picked from the directory, the country is «Україна»", () => {
+describe("FIN-01@poc FR 4: the directory of banks by the NBU list", () => {
+  it("FIN-01@poc AC22: «Приват» finds «ПриватБанк»; picked from the directory, the country is «Україна»", () => {
     const hits = searchBanks(registry, "Приват");
     expect(hits.map((b) => b.name)).toEqual(["ПриватБанк"]);
     expect(bankInstitution(hits[0]!)).toEqual({ name: "ПриватБанк", country: "UA" });
     expect(BANK_COUNTRY).toBe("UA");
   });
 
-  it("FIN-01@PoC FR 4: search ignores case and quotes, matches the legal name, names starting with the text first", () => {
+  it("FIN-01@poc FR 4: search ignores case and quotes, matches the legal name, names starting with the text first", () => {
     expect(searchBanks(registry, "  привАТ ").map((b) => b.code)).toEqual(["305299"]);
     expect(searchBanks(registry, '"універсал').map((b) => b.code)).toEqual(["322001"]);
     expect(searchBanks(registry, "mono").map((b) => b.code)).toEqual(["322001"]);
@@ -56,14 +56,14 @@ describe("FIN-01@PoC FR 4: the directory of banks by the NBU list", () => {
     expect(searchBanks(registry, "Revolut")).toEqual([]);
   });
 
-  it("FIN-01@PoC AC22: «Інша установа» is a name and a country by hand and leaves the directory unchanged", () => {
+  it("FIN-01@poc AC22: «Інша установа» is a name and a country by hand and leaves the directory unchanged", () => {
     const before = JSON.stringify(registry);
     expect(institutionOf({ name: "Revolut", country: "LT" })).toEqual({ name: "Revolut", country: "LT" });
     expect(JSON.stringify(registry)).toBe(before);
     expect(searchBanks(registry, "Revolut")).toEqual([]);
   });
 
-  it("FIN-01@PoC FR 4: a broken file is refused — duplicate code, a code not of 6 digits, a bad name, no banks", () => {
+  it("FIN-01@poc FR 4: a broken file is refused — duplicate code, a code not of 6 digits, a bad name, no banks", () => {
     expect(() =>
       parseBankRegistry(
         file([
@@ -86,8 +86,8 @@ describe("FIN-01@PoC FR 4: the directory of banks by the NBU list", () => {
   });
 });
 
-describe("FIN-01@PoC FR 4: the update from the NBU list (scripts/nbu-banks.ts)", () => {
-  it("FIN-01@PoC FR 4: keeps curated names, derives new ones, leaves out banks not «Нормальний», reports added and removed", () => {
+describe("FIN-01@poc FR 4: the update from the NBU list (scripts/nbu-banks.ts)", () => {
+  it("FIN-01@poc FR 4: keeps curated names, derives new ones, leaves out banks not «Нормальний», reports added and removed", () => {
     const rows = [
       { GLMFO: 305299, SHORTNAME: 'АТ КБ "ПРИВАТБАНК"', N_STAN: "Нормальний" },
       { GLMFO: "380805", SHORTNAME: 'АТ "Райффайзен Банк"', N_STAN: "Нормальний" },
@@ -110,7 +110,7 @@ describe("FIN-01@PoC FR 4: the update from the NBU list (scripts/nbu-banks.ts)",
     expect(parseBankRegistry({ registry: "nbu-banks", ...result.registry }).banks).toHaveLength(3);
   });
 
-  it("FIN-01@PoC FR 4: a display name is the NBU short name without the legal form and quotes", () => {
+  it("FIN-01@poc FR 4: a display name is the NBU short name without the legal form and quotes", () => {
     expect(displayNameOf('АТ "Райффайзен Банк"')).toBe("Райффайзен Банк");
     expect(displayNameOf("ПУБЛІЧНЕ АКЦІОНЕРНЕ ТОВАРИСТВО «Банк Приклад»")).toBe("Банк Приклад");
     expect(displayNameOf('АТ АКБ "КОНКОРД"')).toBe("КОНКОРД");
@@ -125,7 +125,7 @@ describe("FIN-01@PoC FR 4: the update from the NBU list (scripts/nbu-banks.ts)",
     expect(displayNameOf('АТ "АТБ Інвест"')).toBe("АТБ Інвест");
   });
 
-  it("FIN-01@PoC AC23: every institution of the NBU list is in the directory with the attribution «Джерело: Національний банк України (bank.gov.ua)»", () => {
+  it("FIN-01@poc AC23: every institution of the NBU list is in the directory with the attribution «Джерело: Національний банк України (bank.gov.ua)»", () => {
     const rows = Array.from({ length: 12 }, (_, i) => ({
       GLMFO: 300000 + i,
       SHORTNAME: `АТ "Банк ${i}"`,

@@ -17,7 +17,7 @@ import { createAccountDirectory, createAccountsServices } from "../src/modules/a
 import { createTransactionsServices } from "../src/modules/transactions/index.ts";
 
 /**
- * ARC-04@PoC FR 2, FR 3 for transactions (issue #240 item 4, #252 items 1 and 2; ADR-0015): «Нова транзакція», its
+ * ARC-04@poc FR 2, FR 3 for transactions (issue #240 item 4, #252 items 1 and 2; ADR-0015): «Нова транзакція», its
  * edit and «Видалити» write the transactions row and the hand-off job in one transactions transaction; the journal
  * event and the audit entry follow only after it commits, each idempotent, right away and — if that fails — from the
  * worker. A failure injected at each step leaves no journal event or audit entry without its transaction, and a create

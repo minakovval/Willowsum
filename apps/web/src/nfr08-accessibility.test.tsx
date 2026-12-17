@@ -7,7 +7,7 @@ import { ScheduleChart } from "./debts/ScheduleChart.tsx";
 import { resetNavigationSession } from "./routing/session.ts";
 
 /**
- * NFR-08@PoC on the real screens: the skip links and the focus after a route change (FR 2), and the chart view
+ * NFR-08@poc on the real screens: the skip links and the focus after a route change (FR 2), and the chart view
  * button that is shown inactive (FR 6, AC3). The view: docs/requirements/nfr/NFR-08.poc.md. Synthetic data only.
  */
 const go = (hash: string) =>
@@ -17,7 +17,7 @@ const go = (hash: string) =>
   });
 const nav = () => screen.getByRole("navigation", { name: "Основна навігація" });
 
-describe("NFR-08@PoC skip links and focus after navigation", () => {
+describe("NFR-08@poc skip links and focus after navigation", () => {
   beforeEach(() => {
     installMatchMedia({ width: 1280 });
     window.location.hash = "#/";
@@ -31,7 +31,7 @@ describe("NFR-08@PoC skip links and focus after navigation", () => {
     vi.restoreAllMocks();
   });
 
-  it("NFR-08@PoC FR 2: «Перейти до вмісту» is the first stop and moves focus to the main area; «Перейти до навігації» moves it into the navigation", () => {
+  it("NFR-08@poc FR 2: «Перейти до вмісту» is the first stop and moves focus to the main area; «Перейти до навігації» moves it into the navigation", () => {
     render(<App />);
     const stops = [...document.querySelectorAll<HTMLElement>("a[href], button")];
     expect(stops[0]!.textContent).toBe("Перейти до вмісту");
@@ -42,7 +42,7 @@ describe("NFR-08@PoC skip links and focus after navigation", () => {
     expect(nav().contains(document.activeElement)).toBe(true);
   });
 
-  it("NFR-08@PoC FR 2: after every route change focus is on the main area, even when it sat in the navigation", () => {
+  it("NFR-08@poc FR 2: after every route change focus is on the main area, even when it sat in the navigation", () => {
     render(<App />);
     for (const hash of ["#/planning/goals", "#/money/accounts", "#/planning/budget"]) {
       const link = within(nav()).getAllByRole("link")[0]!;
@@ -76,10 +76,10 @@ function expectInactiveViewButton(name: string) {
   expect(screen.queryByRole("radio", { name: /таблиц/i })).toBeNull();
 }
 
-describe("NFR-08@PoC chart view button", () => {
+describe("NFR-08@poc chart view button", () => {
   afterEach(cleanup);
 
-  it("NFR-08@PoC AC3: the balance chart of an account card has one view; its view button is inactive, named and does nothing", () => {
+  it("NFR-08@poc AC3: the balance chart of an account card has one view; its view button is inactive, named and does nothing", () => {
     const onRange = vi.fn();
     render(
       <I18nProvider>
@@ -90,7 +90,7 @@ describe("NFR-08@PoC chart view button", () => {
     expect(onRange).not.toHaveBeenCalled();
   });
 
-  it("NFR-08@PoC AC3: the same on the debt balance chart — «Вигляд: Лінії» is inactive and opens nothing", () => {
+  it("NFR-08@poc AC3: the same on the debt balance chart — «Вигляд: Лінії» is inactive and opens nothing", () => {
     render(
       <I18nProvider>
         <ScheduleChart
@@ -110,7 +110,7 @@ describe("NFR-08@PoC chart view button", () => {
     expectInactiveViewButton("Вигляд: Лінії");
   });
 
-  it("NFR-08@PoC FR 6: in English the button keeps its accessible name and aria-disabled", () => {
+  it("NFR-08@poc FR 6: in English the button keeps its accessible name and aria-disabled", () => {
     render(
       <I18nProvider initialLocale="en">
         <BalanceChartTools range="3m" onRange={() => undefined} />

@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 
 const css = readFileSync(fileURLToPath(new URL("../styles/components.css", import.meta.url)), "utf8");
 
-describe("CMP-24@PoC ErrorState styles", () => {
-  it("CMP-24@PoC AC5: the «area» kind is centred, and the error title is «loss»", () => {
+describe("CMP-24@poc ErrorState styles", () => {
+  it("CMP-24@poc AC5: the «area» kind is centred, and the error title is «loss»", () => {
     expect(css).toMatch(
       /\.ws-state\[data-placement="area"\] \{[^}]*align-items: center[^}]*text-align: center/,
     );

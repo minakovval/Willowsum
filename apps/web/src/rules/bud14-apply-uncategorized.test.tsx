@@ -6,7 +6,7 @@ import { resetReviewCount } from "../transactions/reviewCount.ts";
 import type { Rule, Run } from "./api.ts";
 
 /**
- * BUD-14@PoC FR 18, AC18–AC19 (wave 2 row 244): the button «Застосувати правила до транзакцій без категорії» on S-197
+ * BUD-14@poc FR 18, AC18–AC19 (wave 2 row 244): the button «Застосувати правила до транзакцій без категорії» on S-197
  * «Правила категорій» — the same progress, result and «Відмінити» as FR 7's run. The server's rules (first match,
  * manual categories, 500 at once, the 7 days) are its integration tests. Synthetic data only.
  */
@@ -93,8 +93,8 @@ beforeEach(() => {
   resetReviewCount();
 });
 
-describe("BUD-14@PoC FR 18: the button on «Правила категорій»", () => {
-  it("BUD-14@PoC FR 18 / AC18: the button runs the one operation and the summary names the changed transactions, with «Відмінити»", async () => {
+describe("BUD-14@poc FR 18: the button on «Правила категорій»", () => {
+  it("BUD-14@poc FR 18 / AC18: the button runs the one operation and the summary names the changed transactions, with «Відмінити»", async () => {
     const a = open({ [APPLY]: { status: 201, body: run() } });
     fireEvent.click(await button());
     expect(await screen.findByText("Правила застосовано: змінено 1 з 1")).toBeTruthy();
@@ -104,7 +104,7 @@ describe("BUD-14@PoC FR 18: the button on «Правила категорій»"
     expect(sent(a, "POST", "/v1/category-rules/apply-uncategorized")).toHaveLength(1);
   });
 
-  it("BUD-14@PoC FR 18 / AC19: beyond 500 the rest goes on in the background — «Оброблено 500 з 1 200» — and ends with its result", async () => {
+  it("BUD-14@poc FR 18 / AC19: beyond 500 the rest goes on in the background — «Оброблено 500 з 1 200» — and ends with its result", async () => {
     const reads: Run[] = [
       run({ status: "completed", background: true, count: 1200, processed: 1200, changed: 1200 }),
     ];
@@ -120,7 +120,7 @@ describe("BUD-14@PoC FR 18: the button on «Правила категорій»"
     expect(await screen.findByText(/змінено 1\s?200 з 1\s?200/, {}, { timeout: 5000 })).toBeTruthy();
   }, 10000);
 
-  it("BUD-14@PoC FR 18 / AC19: «Відмінити» on this run and its refusal on the 8th day — «Час для відміни минув»", async () => {
+  it("BUD-14@poc FR 18 / AC19: «Відмінити» on this run and its refusal on the 8th day — «Час для відміни минув»", async () => {
     const UNDO = `POST /v1/category-rule-bulk-runs/${RUN_ID}/undo`;
     const a = open({
       [APPLY]: { status: 201, body: run() },
@@ -132,7 +132,7 @@ describe("BUD-14@PoC FR 18: the button on «Правила категорій»"
     expect(sent(a, "POST", `/v1/category-rule-bulk-runs/${RUN_ID}/undo`)).toHaveLength(1);
   });
 
-  it("BUD-14@PoC FR 18: no transaction fits — «Немає транзакцій без категорії, до яких підходять правила»; another run in progress and a failure have their own texts", async () => {
+  it("BUD-14@poc FR 18: no transaction fits — «Немає транзакцій без категорії, до яких підходять правила»; another run in progress and a failure have their own texts", async () => {
     let reply: Reply = { status: 201, body: run({ count: 0, processed: 0, changed: 0 }) };
     open({ [APPLY]: () => reply });
     fireEvent.click(await button());

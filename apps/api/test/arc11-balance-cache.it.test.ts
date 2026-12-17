@@ -19,7 +19,7 @@ import {
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * ARC-11@PoC «Баланси і продуктивність» (issue #126) on a real PostgreSQL, through the ledger module's own role: the
+ * ARC-11@poc «Баланси і продуктивність» (issue #126) on a real PostgreSQL, through the ledger module's own role: the
  * daily balance cache is updated in the entry's transaction with a version check, a conflict is retried, the cache is
  * rebuilt from the postings by one command with the same numbers, and `balanceAt` (with and without «as known at»)
  * gives from the cache exactly what the postings give. Spaces, ids and amounts are synthetic; the random journals come
@@ -179,7 +179,7 @@ async function randomJournal(s: Space, seed: number, steps: number): Promise<Ent
   return posted;
 }
 
-describe("ARC-11@PoC «Баланси і продуктивність»: the daily balance cache", () => {
+describe("ARC-11@poc «Баланси і продуктивність»: the daily balance cache", () => {
   it("ARC-11 FR 21, criterion «Перебудова кешу залишків з проводок»: the rebuild command gives the cache it replaces, to the last digit", async () => {
     const s = await space();
     await randomJournal(s, 126, 40);
@@ -204,7 +204,7 @@ describe("ARC-11@PoC «Баланси і продуктивність»: the dai
     expect((await checkOf(s.householdId).run())["balance-cache"]).toBe(0);
   });
 
-  it("ARC-11@PoC FR 15, ARC-11 FR 21: balanceAt gives from the cache what the postings give — random journals with back-dated entries, reversals and corrections, with and without «as known at»", async () => {
+  it("ARC-11@poc FR 15, ARC-11 FR 21: balanceAt gives from the cache what the postings give — random journals with back-dated entries, reversals and corrections, with and without «as known at»", async () => {
     for (const seed of [1, 2, 3]) {
       const s = await space();
       const r = rng(1000 + seed);

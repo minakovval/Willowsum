@@ -4,8 +4,8 @@
 **Реліз:** main-flows · **Пріоритет:** M
 
 **Зв'язки**
-- Розширює: FLW-01@PoC
-- Залежить від: ACC-01@PoC, ACC-06@PoC, ACC-08@PoC, BUD-02@PoC, UX-09@main-flows
+- Розширює: FLW-01@poc
+- Залежить від: ACC-01@poc, ACC-06@poc, ACC-08@poc, BUD-02@poc, UX-09@main-flows
 - Дизайн: Entry
 - Спільні правила: П-7, П-15, П-24, GRID-06, SCR-02
 - Сценарії: UC-ACC-01, UC-ACC-09

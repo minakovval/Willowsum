@@ -42,7 +42,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-08@PoC b) (wave 2 row 37, gap before plan row 134), the rest of `GET /v1/cashflow`: contributions to goals (FR 5),
+ * BUD-08@poc b) (wave 2 row 37, gap before plan row 134), the rest of `GET /v1/cashflow`: contributions to goals (FR 5),
  * the loan payment's interest and «Погашення боргу» (FR 7), «Залишилось на рахунках» (FR 4) and the layer «з цілей»
  * (FR 10), through the real API on a real PostgreSQL with the real goals, accounts, liabilities, ledger and transactions
  * modules. Every name and amount is synthetic; the clock is the test's own.
@@ -308,8 +308,8 @@ async function loan(space: Space, debt: string, annualRate: string, monthlyPayme
   return res.json().id as string;
 }
 
-describe("BUD-08@PoC b: where the net flow went", () => {
-  it("BUD-08@PoC FR 2, FR 5, FR 4, AC4: a transfer to a goal's own account and a «Внести» mark are contributions; a transfer to a savings account without a goal is not; the rest is left on the accounts", async () => {
+describe("BUD-08@poc b: where the net flow went", () => {
+  it("BUD-08@poc FR 2, FR 5, FR 4, AC4: a transfer to a goal's own account and a «Внести» mark are contributions; a transfer to a savings account without a goal is not; the rest is left on the accounts", async () => {
     const space = await newSpace();
     const current = await account(space);
     const tripAccount = await account(space, "savings");
@@ -347,7 +347,7 @@ describe("BUD-08@PoC b: where the net flow went", () => {
     expect(view.loansWithoutRate).toEqual([]);
   });
 
-  it("BUD-08@PoC AC2, FR 10: 2 900 € spent from the goal «Відпустка» in July is in July's spending and its layer «з цілей»; the year's rate counts all 12 months", async () => {
+  it("BUD-08@poc AC2, FR 10: 2 900 € spent from the goal «Відпустка» in July is in July's spending and its layer «з цілей»; the year's rate counts all 12 months", async () => {
     const space = await newSpace();
     const current = await account(space);
     const vacation = await goal(space, "Відпустка", { kind: "marks", startAmount: "3000.00" });
@@ -379,7 +379,7 @@ describe("BUD-08@PoC b: where the net flow went", () => {
     });
   });
 
-  it("BUD-08@PoC AC7, FR 7: «Іпотека» 120 000,00 € at 4,2 %, the month's first confirmed transfer 650,00 € — 420,00 € spending, 230,00 € «Погашення боргу», the rate not lowered by it", async () => {
+  it("BUD-08@poc AC7, FR 7: «Іпотека» 120 000,00 € at 4,2 %, the month's first confirmed transfer 650,00 € — 420,00 € spending, 230,00 € «Погашення боргу», the rate not lowered by it", async () => {
     const space = await newSpace();
     const current = await account(space);
     const mortgage = await loan(space, "120000.00", "4.2", "650.00");
@@ -399,7 +399,7 @@ describe("BUD-08@PoC b: where the net flow went", () => {
     expect(view.loansWithoutRate).toEqual([]);
   });
 
-  it("BUD-08@PoC FR 4, FR 12: a payment to the loan from a savings account outside the budget adds no interest spending and does not lower «Залишилось на рахунках»; one from the current account does", async () => {
+  it("BUD-08@poc FR 4, FR 12: a payment to the loan from a savings account outside the budget adds no interest spending and does not lower «Залишилось на рахунках»; one from the current account does", async () => {
     const space = await newSpace();
     const current = await account(space);
     const savings = await account(space, "savings");
@@ -422,7 +422,7 @@ describe("BUD-08@PoC b: where the net flow went", () => {
     });
   });
 
-  it("BUD-08@PoC FR 7, FR 12: the past payment of a loan closed later is still in the month it was made", async () => {
+  it("BUD-08@poc FR 7, FR 12: the past payment of a loan closed later is still in the month it was made", async () => {
     const space = await newSpace();
     const current = await account(space);
     const mortgage = await loan(space, "120000.00", "4.2", "650.00");
@@ -442,7 +442,7 @@ describe("BUD-08@PoC b: where the net flow went", () => {
     expect(view.unavailableFlows).toEqual({ count: 0, months: [] });
   });
 
-  it("BUD-08@PoC EC4: a «Внести» mark in a currency with no rate is left out and counted in the month's unavailableFlows, the months with none are not listed", async () => {
+  it("BUD-08@poc EC4: a «Внести» mark in a currency with no rate is left out and counted in the month's unavailableFlows, the months with none are not listed", async () => {
     const space = await newSpace();
     const current = await account(space);
     const chf = await post(space, "/v1/goals", {
@@ -469,7 +469,7 @@ describe("BUD-08@PoC b: where the net flow went", () => {
     expect((await cashflow(space, "month", "2026-10")).unavailableFlows).toEqual({ count: 0, months: [] });
   });
 
-  it("BUD-08@PoC FR 7: «empty» is false when the month has a goal contribution but no transaction of a budget account", async () => {
+  it("BUD-08@poc FR 7: «empty» is false when the month has a goal contribution but no transaction of a budget account", async () => {
     const space = await newSpace();
     await account(space);
     const g = await goal(space, "Відпустка");
@@ -478,7 +478,7 @@ describe("BUD-08@PoC b: where the net flow went", () => {
     expect((await cashflow(space, "month", "2026-10")).empty).toBe(true);
   });
 
-  it("BUD-08@PoC FR 7: month by month on the real journal — 650,00 € a month on 120 000,00 € at 4,2 %: interest 420,00, 419,20, 418,39 €", async () => {
+  it("BUD-08@poc FR 7: month by month on the real journal — 650,00 € a month on 120 000,00 € at 4,2 %: interest 420,00, 419,20, 418,39 €", async () => {
     const space = await newSpace();
     const current = await account(space);
     const mortgage = await loan(space, "120000.00", "4.2", "650.00");
@@ -496,7 +496,7 @@ describe("BUD-08@PoC b: where the net flow went", () => {
     expect((await cashflow(space, "month", "2026-11")).months[0]).toMatchObject({ expenses: eur("418.39") });
   });
 
-  it("BUD-08@PoC FR 5: another space's goals, contributions and loans are not counted", async () => {
+  it("BUD-08@poc FR 5: another space's goals, contributions and loans are not counted", async () => {
     const mine = await newSpace();
     const other = await newSpace();
     const current = await account(mine);
@@ -521,8 +521,8 @@ describe("BUD-08@PoC b: where the net flow went", () => {
   });
 });
 
-describe("BUD-08@PoC b: security review #642", () => {
-  it("BUD-08@PoC «Права доступу»: a scoped member — not found, with no goal, loan or sum of part b in the answer", async () => {
+describe("BUD-08@poc b: security review #642", () => {
+  it("BUD-08@poc «Права доступу»: a scoped member — not found, with no goal, loan or sum of part b in the answer", async () => {
     const s = await newSpace();
     const current = await account(s);
     const g = await goal(s, "Таємна ціль");
@@ -542,7 +542,7 @@ describe("BUD-08@PoC b: security review #642", () => {
     }
   });
 
-  it("BUD-08@PoC FR 5: a hidden or merged transfer to a goal's own account is not a contribution", async () => {
+  it("BUD-08@poc FR 5: a hidden or merged transfer to a goal's own account is not a contribution", async () => {
     const s = await newSpace();
     const current = await account(s);
     const own = await account(s, "savings");
@@ -572,7 +572,7 @@ describe("BUD-08@PoC b: security review #642", () => {
     });
   });
 
-  it("BUD-08@PoC FR 7: a hidden or merged operation of a loan's account is not a payment", async () => {
+  it("BUD-08@poc FR 7: a hidden or merged operation of a loan's account is not a payment", async () => {
     const s = await newSpace();
     const current = await account(s);
     await tx(s, current, "1000.00", "2026-10-02", "Зарплата");
@@ -609,7 +609,7 @@ describe("BUD-08@PoC b: security review #642", () => {
       });
   });
 
-  it("BUD-08@PoC FR 7: a payment to a credit card is not «Погашення боргу» and adds no interest spending", async () => {
+  it("BUD-08@poc FR 7: a payment to a credit card is not «Погашення боргу» and adds no interest spending", async () => {
     const s = await newSpace();
     const current = await account(s);
     await tx(s, current, "1000.00", "2026-11-02", "Зарплата");
@@ -633,8 +633,8 @@ describe("BUD-08@PoC b: security review #642", () => {
   });
 });
 
-describe("BUD-08@PoC b: «Оновити залишок» (security review #642, round 3)", () => {
-  it("BUD-08@PoC FR 7: after «Оновити залишок» on the loan the carried interest is not added again — December 418,39 €; another space's update is not read", async () => {
+describe("BUD-08@poc b: «Оновити залишок» (security review #642, round 3)", () => {
+  it("BUD-08@poc FR 7: after «Оновити залишок» on the loan the carried interest is not added again — December 418,39 €; another space's update is not read", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const current = await account(space);
@@ -669,8 +669,8 @@ describe("BUD-08@PoC b: «Оновити залишок» (security review #642,
   });
 });
 
-describe("IMP-03@PoC FR 9: an exchange in the cash flow (security review #688)", () => {
-  it("IMP-03@PoC FR 9: a confirmed exchange between two wallets of a goal's own account is not a contribution to the goal", async () => {
+describe("IMP-03@poc FR 9: an exchange in the cash flow (security review #688)", () => {
+  it("IMP-03@poc FR 9: a confirmed exchange between two wallets of a goal's own account is not a contribution to the goal", async () => {
     const s = await newSpace();
     const res = await call(s, "POST", "/v1/accounts", {
       kind: "current",

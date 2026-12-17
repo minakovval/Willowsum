@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { erasureLog, localErasureLog, type ErasureLogRecord } from "./index.ts";
 
-/** Security review of PR #143 (NFR-16@PoC FR 9): the local erasure log. Synthetic ids only. */
+/** Security review of PR #143 (NFR-16@poc FR 9): the local erasure log. Synthetic ids only. */
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });

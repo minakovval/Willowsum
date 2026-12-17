@@ -1,11 +1,11 @@
-# FLW-19@PoC · Робота з транзакціями
+# FLW-19@poc · Робота з транзакціями
 > Згенеровано з [FLW-19.md](FLW-19.md) командою `node tools/req-check/index.mjs --views`. Не редагувати: змінюйте джерело.
 
-**Реліз:** PoC · **Пріоритет:** M
+**Реліз:** poc · **Пріоритет:** M
 
 **Зв'язки**
 - Розширює: —
-- Залежить від: BUD-01@PoC, BUD-12@PoC, BUD-13@PoC, DAT-01@PoC, DAT-03@PoC, FIN-01@PoC, FIN-03@PoC, FIN-04@PoC, IMP-03@PoC
+- Залежить від: BUD-01@poc, BUD-12@poc, BUD-13@poc, DAT-01@poc, DAT-03@poc, FIN-01@poc, FIN-03@poc, FIN-04@poc, IMP-03@poc
 - Дизайн: S-046, S-047, S-048, S-049, S-058, S-059, S-163
 - Спільні правила: П-10, П-12, П-13, П-24, П-25, П-26, SCR-02
 - Сценарії: UC-BUD-01, UC-BUD-02, UC-BUD-04, UC-BUD-17, UC-BUD-33, UC-BUD-56, UC-BUD-68, UC-BUD-70, UC-BUD-72, UC-BUD-73, UC-DAT-01, UC-DAT-03, UC-FCS-02, UC-FCS-03, UC-FIN-24, UC-FIN-33, UC-FIN-34, UC-FIN-35, UC-FIN-36, UC-FIN-37, UC-FIN-38, UC-FIN-39, UC-FIN-40, UC-FIN-41, UC-FIN-42, UC-FIN-44, UC-FIN-45, UC-IMP-08, UC-IMP-12, UC-IMP-20, UC-UX-35, UC-UX-37, UC-UX-39, UC-VAL-15

@@ -4,7 +4,7 @@ import type { FlagSnapshot } from "../application/ports.ts";
 import { FLAGS } from "./catalogue.ts";
 
 /**
- * FLW-38@PoC (S-135): `GET /v1/budget/periods/{period}/summary` answers the budget's sums and keeps the budget's
+ * FLW-38@poc (S-135): `GET /v1/budget/periods/{period}/summary` answers the budget's sums and keeps the budget's
  * period snapshot, so with the budget (`budget.period`) switched off for a space «Підсумок періоду» is off too — on the
  * route and in GET /v1/me/features (both evaluate `flagOn`).
  */
@@ -15,12 +15,12 @@ const snap = (on: readonly string[]): FlagSnapshot => ({
 });
 const never = async () => false;
 
-describe("FLW-38@PoC FR 1: the flag of «Підсумок періоду» follows the budget's flag", () => {
-  it("FLW-38@PoC FR 1: budget.summary is a release flag that requires budget.period", () => {
+describe("FLW-38@poc FR 1: the flag of «Підсумок періоду» follows the budget's flag", () => {
+  it("FLW-38@poc FR 1: budget.summary is a release flag that requires budget.period", () => {
     expect(FLAGS["budget.summary"]).toMatchObject({ kind: "release", requires: "budget.period" });
   });
 
-  it("FLW-38@PoC FR 1: off for a space while the budget is off, on only when both are on; off by default", async () => {
+  it("FLW-38@poc FR 1: off for a space while the budget is off, on only when both are on; off by default", async () => {
     expect(await flagOn(snap([]), "budget.summary", "h", never)).toBe(false);
     expect(await flagOn(snap(["budget.summary"]), "budget.summary", "h", never)).toBe(false);
     expect(await flagOn(snap(["budget.period"]), "budget.summary", "h", never)).toBe(false);

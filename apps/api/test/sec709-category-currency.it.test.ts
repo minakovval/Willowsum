@@ -34,7 +34,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Security review of PR #709 (BUD-02@PoC FR 24, «Валюта категорії», server): currency codes and amounts are validated
+ * Security review of PR #709 (BUD-02@poc FR 24, «Валюта категорії», server): currency codes and amounts are validated
  * (400, never 500), the rate-required guard, no money created or lost by a conversion, a finished period's snapshot is
  * immutable, another space's currencies never leak, the stored currency follows a change. Real API on PostgreSQL;
  * every name and amount is synthetic; 1 € = 50,00 UAH.
@@ -577,7 +577,7 @@ describe("sec709: category currency — input validation, isolation, snapshot im
   });
 });
 
-describe("sec709: a category delete keeps the stored income plan and its audit exact (BUD-01@PoC FR 12, BUD-02@PoC FR 24)", () => {
+describe("sec709: a category delete keeps the stored income plan and its audit exact (BUD-01@poc FR 12, BUD-02@poc FR 24)", () => {
   it("sec709: deleting an income category stores the others' sum at today's rate, audits that sum and the deleted plan's own currency", async () => {
     await rates();
     const space = await newSpace();

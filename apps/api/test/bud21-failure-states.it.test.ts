@@ -30,7 +30,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-21@PoC FR 30 (AC37, AC38, AC45, AC46, EC17; owner's decision 4 of 2026-11-30) on a real PostgreSQL: the read of a
+ * BUD-21@poc FR 30 (AC37, AC38, AC45, AC46, EC17; owner's decision 4 of 2026-11-30) on a real PostgreSQL: the read of a
  * history file and the derivation of rules never stay without a visible state. An internal error of the read or of the
  * derivation is «Невдала» at once, with «Прочитати ще раз» / «Повторити» and «Видалити файл»; a read or a derivation
  * whose progress has not changed for 5 minutes is failed when looked at, and its late end changes nothing; progress
@@ -404,8 +404,8 @@ describe("IMP-19@main-flows FR 2: a history file keeps its own 20 000 rows", () 
   }, 120_000);
 });
 
-describe("BUD-21@PoC AC37: the read stopped by an internal error", () => {
-  it("BUD-21@PoC AC37: the read's internal error shows «Невдала» at once with «Прочитати ще раз» and «Видалити файл»; the retry reads the file again with its job, and the read ends", async () => {
+describe("BUD-21@poc AC37: the read stopped by an internal error", () => {
+  it("BUD-21@poc AC37: the read's internal error shows «Невдала» at once with «Прочитати ще раз» and «Видалити файл»; the retry reads the file again with its job, and the read ends", async () => {
     const space = await newSpace();
     readBroken = true;
     const batchId = await uploaded(space);
@@ -458,7 +458,7 @@ describe("BUD-21@PoC AC37: the read stopped by an internal error", () => {
     );
   });
 
-  it("BUD-21@PoC AC37: after the failed read «Видалити файл» removes the original and the rows, and the same file can be uploaded again", async () => {
+  it("BUD-21@poc AC37: after the failed read «Видалити файл» removes the original and the rows, and the same file can be uploaded again", async () => {
     const space = await newSpace();
     readBroken = true;
     const batchId = await uploaded(space);
@@ -479,7 +479,7 @@ describe("BUD-21@PoC AC37: the read stopped by an internal error", () => {
     expect((await viewOf(space, again.json().batch.id)).batch.state).toBe("parsed");
   });
 
-  it("BUD-21@PoC AC37, «Права доступу»: another space's «Прочитати ще раз» and «Видалити файл» are «not found», a scoped member's refused; they tell nothing of the file and change nothing", async () => {
+  it("BUD-21@poc AC37, «Права доступу»: another space's «Прочитати ще раз» and «Видалити файл» are «not found», a scoped member's refused; they tell nothing of the file and change nothing", async () => {
     const space = await newSpace();
     const other = await newSpace();
     readBroken = true;
@@ -505,8 +505,8 @@ describe("BUD-21@PoC AC37: the read stopped by an internal error", () => {
   });
 });
 
-describe("BUD-21@PoC AC38: the derivation stopped by an internal error", () => {
-  it("BUD-21@PoC AC38: the derivation's internal error ends it failed at once — no suggestions of it; «Повторити» starts a new derivation that completes; an audit entry of the failure", async () => {
+describe("BUD-21@poc AC38: the derivation stopped by an internal error", () => {
+  it("BUD-21@poc AC38: the derivation's internal error ends it failed at once — no suggestions of it; «Повторити» starts a new derivation that completes; an audit entry of the failure", async () => {
     const space = await newSpace();
     const batchId = await uploaded(space);
     await work(space.householdId, false);
@@ -552,7 +552,7 @@ describe("BUD-21@PoC AC38: the derivation stopped by an internal error", () => {
     expect((await derivation(space, failedId)).suggestions).toEqual([]);
   });
 
-  it("BUD-21@PoC AC38: after the failed derivation «Видалити файл» removes the file and its runs are gone; the same file can be uploaded again", async () => {
+  it("BUD-21@poc AC38: after the failed derivation «Видалити файл» removes the file and its runs are gone; the same file can be uploaded again", async () => {
     const space = await newSpace();
     const batchId = await uploaded(space);
     await work(space.householdId, false);
@@ -572,7 +572,7 @@ describe("BUD-21@PoC AC38: the derivation stopped by an internal error", () => {
     expect(again.json().existing).toBe(false);
   });
 
-  it("BUD-21@PoC AC38, «Права доступу»: another space's «Повторити» is «not found», a scoped member's refused; nothing is started", async () => {
+  it("BUD-21@poc AC38, «Права доступу»: another space's «Повторити» is «not found», a scoped member's refused; nothing is started", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const batchId = await uploaded(space);
@@ -602,8 +602,8 @@ describe("BUD-21@PoC AC38: the derivation stopped by an internal error", () => {
   });
 });
 
-describe("BUD-21@PoC AC45: a long read and derivation whose progress changes are never failed", () => {
-  it("BUD-21@PoC AC45: a file of 20 000 rows read and derived for over 80 minutes, its progress changing every 4 minutes — the progress is shown, «Невдала» never, and both end", async () => {
+describe("BUD-21@poc AC45: a long read and derivation whose progress changes are never failed", () => {
+  it("BUD-21@poc AC45: a file of 20 000 rows read and derived for over 80 minutes, its progress changing every 4 minutes — the progress is shown, «Невдала» never, and both end", async () => {
     const space = await newSpace();
     const shown: string[] = [];
     const batchId = await uploaded(space, big(19_999));
@@ -647,8 +647,8 @@ describe("BUD-21@PoC AC45: a long read and derivation whose progress changes are
   }, 240_000);
 });
 
-describe("BUD-21@PoC AC46, EC17: no progress for 5 minutes", () => {
-  it("BUD-21@PoC AC46: a derivation whose progress has not changed for 5 minutes shows «Невдала» instead of the progress — not at 4 min 59 s; «Повторити» and «Видалити файл» work; its job ending later changes nothing (EC17)", async () => {
+describe("BUD-21@poc AC46, EC17: no progress for 5 minutes", () => {
+  it("BUD-21@poc AC46: a derivation whose progress has not changed for 5 minutes shows «Невдала» instead of the progress — not at 4 min 59 s; «Повторити» and «Видалити файл» work; its job ending later changes nothing (EC17)", async () => {
     const space = await newSpace();
     const batchId = await uploaded(space, big(2_100));
     await work(space.householdId, false);
@@ -688,7 +688,7 @@ describe("BUD-21@PoC AC46, EC17: no progress for 5 minutes", () => {
     expect((await call(space, "DELETE", `/v1/import/history-files/${batchId}`)).statusCode).toBe(200);
   });
 
-  it("BUD-21@PoC FR 30, owner's decision 4 of 2026-11-30: a history file «в обробці» whose read has not moved for 5 minutes becomes «Невдала» with «Видалити файл» and «Прочитати ще раз»; its read ending later changes nothing (EC17)", async () => {
+  it("BUD-21@poc FR 30, owner's decision 4 of 2026-11-30: a history file «в обробці» whose read has not moved for 5 minutes becomes «Невдала» with «Видалити файл» and «Прочитати ще раз»; its read ending later changes nothing (EC17)", async () => {
     const space = await newSpace();
     const batchId = await uploaded(space);
     now += 5 * MINUTE - 1000;
@@ -714,7 +714,7 @@ describe("BUD-21@PoC AC46, EC17: no progress for 5 minutes", () => {
     expect((await viewOf(space, batchId)).batch.state).toBe("parsed");
   });
 
-  it("BUD-21@PoC FR 30: a read taken up by its job moves its progress to «читання» and the 5 minutes start again from there", async () => {
+  it("BUD-21@poc FR 30: a read taken up by its job moves its progress to «читання» and the 5 minutes start again from there", async () => {
     const space = await newSpace();
     const batchId = await uploaded(space);
     now += 4 * MINUTE;

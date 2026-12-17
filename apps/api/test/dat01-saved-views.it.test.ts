@@ -9,7 +9,7 @@ import type { HouseholdSpaces } from "../src/modules/household/index.ts";
 import { createSavedViewsErasure, createSavedViewsServices } from "../src/modules/saved-views/index.ts";
 
 /**
- * DAT-01@PoC v2 FR 7 and FR 9 (wave 5 row 8), the server part of the module `saved-views`, through the real API on a
+ * DAT-01@accounts FR 7 and FR 9 (wave 5 row 8), the server part of the module `saved-views`, through the real API on a
  * real PostgreSQL: «Зберегти вигляд» with a name, the menu «Збережені вигляди», «Зробити типовим», «Перейменувати»,
  * «Видалити»; the user's own columns of a list with their widths. Every view and column belongs to its user: another
  * user of the same space and another space see none of them (ARC-07, ARC-03). Every name is synthetic; the session is
@@ -137,8 +137,8 @@ async function menu(user: User, list = "assets"): Promise<View[]> {
   return res.json().views as View[];
 }
 
-describe("DAT-01@PoC v2 FR 7: a saved view with its name, default, rename and delete", () => {
-  it("DAT-01@PoC v2 FR 7: «Зберегти вигляд» named «Вина до продажу» keeps the filters, sorting, columns and mode, and appears in the menu", async () => {
+describe("DAT-01@accounts FR 7: a saved view with its name, default, rename and delete", () => {
+  it("DAT-01@accounts FR 7: «Зберегти вигляд» named «Вина до продажу» keeps the filters, sorting, columns and mode, and appears in the menu", async () => {
     const user = await newUser();
     const view = await save(user, "  Вина до продажу ");
     expect(view).toMatchObject({ list: "assets", name: "Вина до продажу", isDefault: false, version: 1 });
@@ -150,7 +150,7 @@ describe("DAT-01@PoC v2 FR 7: a saved view with its name, default, rename and de
     expect(await menu(user, "transactions")).toEqual([]);
   });
 
-  it("DAT-01@PoC v2 FR 7: the view keeps the display mode «Картки / Таблиця» too", async () => {
+  it("DAT-01@accounts FR 7: the view keeps the display mode «Картки / Таблиця» too", async () => {
     const user = await newUser();
     const table = await save(user, "Таблицею");
     const cards = await save(user, "Картками", cardsState);
@@ -158,7 +158,7 @@ describe("DAT-01@PoC v2 FR 7: a saved view with its name, default, rename and de
     expect((await menu(user)).map((v) => v.state.mode)).toEqual(["table", "cards"]);
   });
 
-  it("DAT-01@PoC v2 FR 7: «Зробити типовим» — one default per list; making another default clears the first", async () => {
+  it("DAT-01@accounts FR 7: «Зробити типовим» — one default per list; making another default clears the first", async () => {
     const user = await newUser();
     const a = await save(user, "Перший", wineState, { isDefault: true });
     const b = await save(user, "Другий");
@@ -182,7 +182,7 @@ describe("DAT-01@PoC v2 FR 7: a saved view with its name, default, rename and de
     expect((await menu(user)).filter((v) => v.isDefault)).toHaveLength(1);
   });
 
-  it("DAT-01@PoC v2 FR 7: «Перейменувати» changes the name; the same name (any case) on another view of the list is refused", async () => {
+  it("DAT-01@accounts FR 7: «Перейменувати» changes the name; the same name (any case) on another view of the list is refused", async () => {
     const user = await newUser();
     const a = await save(user, "Вина до продажу");
     const b = await save(user, "Інший");
@@ -230,7 +230,7 @@ describe("DAT-01@PoC v2 FR 7: a saved view with its name, default, rename and de
     expect(created.map((r) => r.statusCode).sort()).toEqual([201, 409]);
   });
 
-  it("DAT-01@PoC v2 FR 7: saving the list's changed state into the view replaces it; a stale version is 409", async () => {
+  it("DAT-01@accounts FR 7: saving the list's changed state into the view replaces it; a stale version is 409", async () => {
     const user = await newUser();
     const v = await save(user, "Робочий");
     const next = { ...wineState, sort: { key: "value", direction: "asc" }, mode: "cards" };
@@ -243,7 +243,7 @@ describe("DAT-01@PoC v2 FR 7: a saved view with its name, default, rename and de
     expect((await menu(user))[0]!.name).toBe("Робочий");
   });
 
-  it("DAT-01@PoC v2 FR 7: «Видалити» removes the view from the menu; deleting it again is not found", async () => {
+  it("DAT-01@accounts FR 7: «Видалити» removes the view from the menu; deleting it again is not found", async () => {
     const user = await newUser();
     const a = await save(user, "На видалення", wineState, { isDefault: true });
     const keep = await save(user, "Лишається");
@@ -254,7 +254,7 @@ describe("DAT-01@PoC v2 FR 7: a saved view with its name, default, rename and de
     expect((await call(user, "DELETE", `/v1/saved-views/${a.id}`)).statusCode).toBe(404);
   });
 
-  it("DAT-01@PoC v2 FR 7: a name is 1–60 characters after trimming; the state's shape is checked; amounts are strings", async () => {
+  it("DAT-01@accounts FR 7: a name is 1–60 characters after trimming; the state's shape is checked; amounts are strings", async () => {
     const user = await newUser();
     const post = (body: object) => call(user, "POST", "/v1/saved-views", { list: "assets", ...body });
     const blank = await post({ name: "   ", state: wineState });
@@ -285,7 +285,7 @@ describe("DAT-01@PoC v2 FR 7: a saved view with its name, default, rename and de
     ).toBe(400);
   });
 
-  it("DAT-01@PoC v2 FR 7: at most 50 views per user per list — the 51st is 422 LIMIT_REACHED, the others stay", async () => {
+  it("DAT-01@accounts FR 7: at most 50 views per user per list — the 51st is 422 LIMIT_REACHED, the others stay", async () => {
     const user = await newUser();
     for (let i = 1; i <= 50; i++) await save(user, `Вигляд ${i}`, cardsState);
     const over = await call(user, "POST", "/v1/saved-views", {
@@ -304,7 +304,7 @@ describe("DAT-01@PoC v2 FR 7: a saved view with its name, default, rename and de
     ).toBe(201);
   });
 
-  it("DAT-01@PoC v2 FR 7: each change writes an audit entry — who, the view, the fields before and after", async () => {
+  it("DAT-01@accounts FR 7: each change writes an audit entry — who, the view, the fields before and after", async () => {
     const user = await newUser();
     const v = await save(user, "Аудит", wineState);
     await call(user, "PATCH", `/v1/saved-views/${v.id}`, { version: 1, name: "Аудит 2" });
@@ -316,7 +316,7 @@ describe("DAT-01@PoC v2 FR 7: a saved view with its name, default, rename and de
     expect(log[0]!.changes.find((c) => c.field === "mode")).toMatchObject({ before: null, after: "table" });
   });
 
-  it("DAT-01@PoC v2 FR 7: «Зберегти вигляд» repeated with its Idempotency-Key saves one view", async () => {
+  it("DAT-01@accounts FR 7: «Зберегти вигляд» repeated with its Idempotency-Key saves one view", async () => {
     const user = await newUser();
     const key = { "idempotency-key": `k-${randomUUID()}` };
     const body = { list: "assets", name: "Один раз", state: wineState };
@@ -335,8 +335,8 @@ describe("DAT-01@PoC v2 FR 7: a saved view with its name, default, rename and de
   });
 });
 
-describe("DAT-01@PoC v2 FR 9: the columns of a list and their widths are the user's, not the space's", () => {
-  it("DAT-01@PoC v2 FR 9: the user's columns and widths are kept per list; before the first save there are none", async () => {
+describe("DAT-01@accounts FR 9: the columns of a list and their widths are the user's, not the space's", () => {
+  it("DAT-01@accounts FR 9: the user's columns and widths are kept per list; before the first save there are none", async () => {
     const user = await newUser();
     const empty = await call(user, "GET", "/v1/list-columns/transactions");
     expect(empty.statusCode, empty.body).toBe(200);
@@ -371,7 +371,7 @@ describe("DAT-01@PoC v2 FR 9: the columns of a list and their widths are the use
     expect(log.map((e) => e.action)).toEqual(["create"]);
   });
 
-  it("DAT-01@PoC v2 FR 9: another user of the same space neither sees nor changes the user's columns", async () => {
+  it("DAT-01@accounts FR 9: another user of the same space neither sees nor changes the user's columns", async () => {
     const user = await newUser();
     const member = memberOf(user);
     const mine = [{ key: "date", width: 200 }];
@@ -390,7 +390,7 @@ describe("DAT-01@PoC v2 FR 9: the columns of a list and their widths are the use
     expect((await call(member, "GET", "/v1/list-columns/transactions")).json().columns).toEqual(theirs);
   });
 
-  it("DAT-01@PoC v2 FR 9: column widths outside 40–1200 px, a column twice or an unknown list are refused", async () => {
+  it("DAT-01@accounts FR 9: column widths outside 40–1200 px, a column twice or an unknown list are refused", async () => {
     const user = await newUser();
     for (const body of [
       { columns: [{ key: "date", width: 39 }], version: 0 },
@@ -409,8 +409,8 @@ describe("DAT-01@PoC v2 FR 9: the columns of a list and their widths are the use
   });
 });
 
-describe("DAT-01@PoC v2 FR 7, FR 9: permissions (ARC-07) and isolation (ARC-03)", () => {
-  it("DAT-01@PoC v2 FR 7: another user's view in the same space is not found — not listed, not renamed, not deleted", async () => {
+describe("DAT-01@accounts FR 7, FR 9: permissions (ARC-07) and isolation (ARC-03)", () => {
+  it("DAT-01@accounts FR 7: another user's view in the same space is not found — not listed, not renamed, not deleted", async () => {
     const user = await newUser();
     const v = await save(user, "Особистий", wineState, { isDefault: true });
     const member = memberOf(user);
@@ -423,7 +423,7 @@ describe("DAT-01@PoC v2 FR 7, FR 9: permissions (ARC-07) and isolation (ARC-03)"
     expect((await menu(user)).map((x) => [x.name, x.isDefault, x.version])).toEqual([["Особистий", true, 1]]);
   });
 
-  it("DAT-01@PoC v2 FR 7: a view of another space is not found, and the answer is the same as for no view at all", async () => {
+  it("DAT-01@accounts FR 7: a view of another space is not found, and the answer is the same as for no view at all", async () => {
     const user = await newUser();
     const stranger = await newUser();
     const v = await save(user, "Чужий простір");
@@ -436,7 +436,7 @@ describe("DAT-01@PoC v2 FR 7, FR 9: permissions (ARC-07) and isolation (ARC-03)"
     expect(await menu(user)).toHaveLength(1);
   });
 
-  it("DAT-01@PoC v2 FR 7: a viewer and a scoped member read their own (empty) menu but cannot save, change or delete (403)", async () => {
+  it("DAT-01@accounts FR 7: a viewer and a scoped member read their own (empty) menu but cannot save, change or delete (403)", async () => {
     const user = await newUser();
     const v = await save(user, "Власника");
     for (const reader of [
@@ -456,7 +456,7 @@ describe("DAT-01@PoC v2 FR 7, FR 9: permissions (ARC-07) and isolation (ARC-03)"
     expect(await menu(user)).toHaveLength(1);
   });
 
-  it("DAT-01@PoC v2 FR 7: without a session every route is 401; with the flag off every route is 404", async () => {
+  it("DAT-01@accounts FR 7: without a session every route is 401; with the flag off every route is 404", async () => {
     const user = await newUser();
     const anon = await app.inject({
       method: "GET",
@@ -476,7 +476,7 @@ describe("DAT-01@PoC v2 FR 7, FR 9: permissions (ARC-07) and isolation (ARC-03)"
     expect(res.map((r) => r.statusCode)).toEqual([404, 404, 404, 404, 404, 404]);
   });
 
-  it("DAT-01@PoC v2 FR 9: every saved-views table is under an enabled and forced household row policy; no other role has privileges", async () => {
+  it("DAT-01@accounts FR 9: every saved-views table is under an enabled and forced household row policy; no other role has privileges", async () => {
     const { rows } = await db.owner.query<{ table: string; rls: boolean; forced: boolean; policies: number }>(
       `SELECT c.relname AS table, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
               (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid) AS policies
@@ -493,7 +493,7 @@ describe("DAT-01@PoC v2 FR 7, FR 9: permissions (ARC-07) and isolation (ARC-03)"
     );
   });
 
-  it("DAT-01@PoC v2 FR 9: the module's role bound to another space reads none of this space's views, columns or keys", async () => {
+  it("DAT-01@accounts FR 9: the module's role bound to another space reads none of this space's views, columns or keys", async () => {
     const user = await newUser();
     const stranger = await newUser();
     await call(
@@ -518,7 +518,7 @@ describe("DAT-01@PoC v2 FR 7, FR 9: permissions (ARC-07) and isolation (ARC-03)"
     expect(counts).toEqual([0, 0, 0]);
   });
 
-  it("NFR-12@PoC FR 3: erasing a space deletes every user's views, columns and stored responses there, and nothing of another space", async () => {
+  it("NFR-12@poc FR 3: erasing a space deletes every user's views, columns and stored responses there, and nothing of another space", async () => {
     const user = await newUser();
     const other = await newUser();
     await save(user, "Перший");

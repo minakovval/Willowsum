@@ -28,7 +28,7 @@ const code = (p: Promise<unknown>) =>
     (e: { code?: string }) => e.code ?? String(e),
   );
 
-describe("ARC-11@PoC criterion «Незбалансований запис у журналі»: a cross-currency entry without its rate is refused for direct INSERTs", () => {
+describe("ARC-11@poc criterion «Незбалансований запис у журналі»: a cross-currency entry without its rate is refused for direct INSERTs", () => {
   const ENTRY = `INSERT INTO entries (household_id, id, source_module, source_id, event_type, operation_date, rules_version, idempotency_key)
                  VALUES ($1, $2::uuid, 'transactions', $2::uuid, 'fx-transfer', '2026-06-15', 1, $2::uuid::text)`;
   const POSTING = `INSERT INTO postings VALUES ($1, $2, $3, $4, $5, $6, $7)`;
@@ -77,13 +77,13 @@ describe("ARC-11@PoC criterion «Незбалансований запис у ж
       }),
     );
 
-  it("ARC-11@PoC criterion «Незбалансований запис у журналі»: refused at commit (the PR's path)", async () => {
+  it("ARC-11@poc criterion «Незбалансований запис у журналі»: refused at commit (the PR's path)", async () => {
     expect(await twoCurrencyPairsWithoutRate("")).toBe("23514");
   });
 
   // The check is a constraint trigger on `entries` and on `postings`: made IMMEDIATE, it still runs after the last
   // posting, so the two-currency entry cannot commit without its rate.
-  it("ARC-11@PoC criterion «Незбалансований запис у журналі»: refused even when the session sets the check IMMEDIATE", async () => {
+  it("ARC-11@poc criterion «Незбалансований запис у журналі»: refused even when the session sets the check IMMEDIATE", async () => {
     expect(
       await twoCurrencyPairsWithoutRate("SET CONSTRAINTS entries_rates_match_currencies IMMEDIATE"),
     ).toBe("23514");
@@ -91,7 +91,7 @@ describe("ARC-11@PoC criterion «Незбалансований запис у ж
 
   // Survivor of mutant M15 (CHECK currency <> entry_currency removed): only the row CHECK refuses a «rate» from a
   // currency into itself on a one-currency entry (the commit check sees its currency among the rate's).
-  it("ARC-11@PoC criterion «Незбалансований запис у журналі»: a rate from a currency into the same currency is refused", async () => {
+  it("ARC-11@poc criterion «Незбалансований запис у журналі»: a rate from a currency into the same currency is refused", async () => {
     expect(
       await code(
         db.databases.for("ledger").inHousehold(householdId, async (q) => {

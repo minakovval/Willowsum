@@ -29,7 +29,7 @@ import {
 import { leakText } from "./leak-text.ts";
 
 /**
- * BUD-01@PoC b) (wave 2 row 20): the category of a transaction through the real API on a real PostgreSQL — «Без
+ * BUD-01@poc b) (wave 2 row 20): the category of a transaction through the real API on a real PostgreSQL — «Без
  * категорії», a change by hand of one transaction (AC8), the source (FR 4), the space's tree only (FR 9), a merge moves
  * the transactions (FR 8), «порожня» категорія (FR 12), another space and a scoped member (AC12), the audit hand-off
  * with its daily recovery (ARC-04, #249), and DAT-03's «Змінити категорію» (FR 2, AC1; #272 item 1). Every name and
@@ -237,8 +237,8 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("BUD-01@PoC FR 1, FR 4: a transaction's category and its source", () => {
-  it("BUD-01@PoC FR 1: a new transaction is «Без категорії» — no category, the source «немає»", async () => {
+describe("BUD-01@poc FR 1, FR 4: a transaction's category and its source", () => {
+  it("BUD-01@poc FR 1: a new transaction is «Без категорії» — no category, the source «немає»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "Синтетичний маркет");
@@ -246,7 +246,7 @@ describe("BUD-01@PoC FR 1, FR 4: a transaction's category and its source", () =>
     expect(await rows(space.householdId)).toEqual([]);
   });
 
-  it("BUD-01@PoC FR 4: a change by hand is «вручну»; back to «Без категорії» is the source «немає»; each change is in the audit log with before and after", async () => {
+  it("BUD-01@poc FR 4: a change by hand is «вручну»; back to «Без категорії» is the source «немає»; each change is in the audit log with before and after", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "Синтетичний маркет");
@@ -281,7 +281,7 @@ describe("BUD-01@PoC FR 1, FR 4: a transaction's category and its source", () =>
     ]);
   });
 
-  it("BUD-01@PoC AC8: 14 transactions of a merchant in «Дім»; one changed to «Продукти» with the switch off — only it changes, the other 13 stay", async () => {
+  it("BUD-01@poc AC8: 14 transactions of a merchant in «Дім»; one changed to «Продукти» with the switch off — only it changes, the other 13 stay", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const home = await category(space, "Дім");
@@ -299,8 +299,8 @@ describe("BUD-01@PoC FR 1, FR 4: a transaction's category and its source", () =>
   });
 });
 
-describe("BUD-01@PoC FR 9, FR 6: only a category of the space's tree, only a transaction that takes one", () => {
-  it("BUD-01@PoC FR 9: a category of another space, an unknown, a merged-away and a service one are refused; a hidden one is taken", async () => {
+describe("BUD-01@poc FR 9, FR 6: only a category of the space's tree, only a transaction that takes one", () => {
+  it("BUD-01@poc FR 9: a category of another space, an unknown, a merged-away and a service one are refused; a hidden one is taken", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const account = await createAccount(space);
@@ -327,7 +327,7 @@ describe("BUD-01@PoC FR 9, FR 6: only a category of the space's tree, only a tra
     expect((await setCategory(space, t, travel.id)).statusCode).toBe(200);
   });
 
-  it("BUD-01@PoC FR 1: a refund (an income) takes the expense category of the purchase", async () => {
+  it("BUD-01@poc FR 1: a refund (an income) takes the expense category of the purchase", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const refund = await purchase(space, account, "Синтетичний маркет", "8.00");
@@ -337,7 +337,7 @@ describe("BUD-01@PoC FR 9, FR 6: only a category of the space's tree, only a tra
     expect(res.json().categoryId).toBe(groceries.id);
   });
 
-  it("BUD-01@PoC FR 6: a split transaction has the categories of its parts — its own change is refused (409 TRANSACTION_SPLIT)", async () => {
+  it("BUD-01@poc FR 6: a split transaction has the categories of its parts — its own change is refused (409 TRANSACTION_SPLIT)", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "Синтетичний супермаркет", "-186.00");
@@ -358,8 +358,8 @@ describe("BUD-01@PoC FR 9, FR 6: only a category of the space's tree, only a tra
   });
 });
 
-describe("BUD-01@PoC AC12: another space and a scoped member", () => {
-  it("BUD-01@PoC AC12: a transaction of another space is «not found» for reading and changing; nothing of it is told or changed", async () => {
+describe("BUD-01@poc AC12: another space and a scoped member", () => {
+  it("BUD-01@poc AC12: a transaction of another space is «not found» for reading and changing; nothing of it is told or changed", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const account = await createAccount(space);
@@ -377,7 +377,7 @@ describe("BUD-01@PoC AC12: another space and a scoped member", () => {
     expect((await call(space, "GET", `/v1/transactions/${randomUUID()}/category`)).statusCode).toBe(404);
   });
 
-  it("BUD-01@PoC «Права доступу»: a scoped member — «Транзакції» closed: reading not found, changing 403", async () => {
+  it("BUD-01@poc «Права доступу»: a scoped member — «Транзакції» closed: reading not found, changing 403", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "Синтетичний маркет");
@@ -393,7 +393,7 @@ describe("BUD-01@PoC AC12: another space and a scoped member", () => {
     expect(await rows(space.householdId)).toEqual([]);
   });
 
-  it("BUD-01@PoC «Права доступу»: behind the release flag categories.tree — off, the routes are not found", async () => {
+  it("BUD-01@poc «Права доступу»: behind the release flag categories.tree — off, the routes are not found", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "Синтетичний маркет");
@@ -403,8 +403,8 @@ describe("BUD-01@PoC AC12: another space and a scoped member", () => {
   });
 });
 
-describe("BUD-01@PoC FR 8, FR 12: the category tree and the transactions' categories", () => {
-  it("BUD-01@PoC FR 8: merging «Кава» into «Кафе і ресторани» moves its transactions (the event, through the worker), keeping their source", async () => {
+describe("BUD-01@poc FR 8, FR 12: the category tree and the transactions' categories", () => {
+  it("BUD-01@poc FR 8: merging «Кава» into «Кафе і ресторани» moves its transactions (the event, through the worker), keeping their source", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const coffee = await addCategory(space, "Кава");
@@ -429,7 +429,7 @@ describe("BUD-01@PoC FR 8, FR 12: the category tree and the transactions' catego
     expect((await rows(space.householdId)).map((r) => r.version)).toEqual([2, 2]);
   });
 
-  it("BUD-01@PoC FR 8: «Кава» into «Чай», then «Чай» into «Кафе і ресторани»; the first merge's job runs after the second's — the transactions end in «Кафе і ресторани», not in the merged-away «Чай»", async () => {
+  it("BUD-01@poc FR 8: «Кава» into «Чай», then «Чай» into «Кафе і ресторани»; the first merge's job runs after the second's — the transactions end in «Кафе і ресторани», not in the merged-away «Чай»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const coffee = await addCategory(space, "Синтетична кава");
@@ -456,7 +456,7 @@ describe("BUD-01@PoC FR 8, FR 12: the category tree and the transactions' catego
     expect(await categoryOf(space, t)).toEqual({ transactionId: t, categoryId: cafes.id, source: "manual" });
   });
 
-  it("BUD-01@PoC FR 12: a custom category that a transaction has is not empty; moved away or the transaction deleted, it is empty again", async () => {
+  it("BUD-01@poc FR 12: a custom category that a transaction has is not empty; moved away or the transaction deleted, it is empty again", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const snacks = await addCategory(space, "Синтетичні снеки");
@@ -479,8 +479,8 @@ describe("BUD-01@PoC FR 8, FR 12: the category tree and the transactions' catego
   });
 });
 
-describe("DAT-03@PoC FR 2: «Змінити категорію» of the selection panel (#272 item 1)", () => {
-  it("DAT-03@PoC AC1: 12 selected, 2 already «Продукти» — the summary «Зміниться 10, пропущено 2: без змін» before anything is written; run, then undone", async () => {
+describe("DAT-03@poc FR 2: «Змінити категорію» of the selection panel (#272 item 1)", () => {
+  it("DAT-03@poc AC1: 12 selected, 2 already «Продукти» — the summary «Зміниться 10, пропущено 2: без змін» before anything is written; run, then undone", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -516,7 +516,7 @@ describe("DAT-03@PoC FR 2: «Змінити категорію» of the selectio
     for (const id of ids.slice(0, 2)) expect((await categoryOf(space, id)).categoryId).toBe(groceries.id);
   });
 
-  it("DAT-03@PoC FR 5 (#296 no. 6): a transaction with the category of a rule is «Зміниться» (its source becomes «вручну», as a single change does), one already «вручну» is «без змін»", async () => {
+  it("DAT-03@poc FR 5 (#296 no. 6): a transaction with the category of a rule is «Зміниться» (its source becomes «вручну», as a single change does), one already «вручну» is «без змін»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -549,7 +549,7 @@ describe("DAT-03@PoC FR 2: «Змінити категорію» of the selectio
     expect(await categoryOf(space, single)).toMatchObject({ categoryId: groceries.id, source: "manual" });
   });
 
-  it("DAT-03@PoC FR 2: «Вибрати всі M за фільтром» on the list's filter; a split transaction and another space's are skipped; a category outside the tree is invalid for all", async () => {
+  it("DAT-03@poc FR 2: «Вибрати всі M за фільтром» on the list's filter; a split transaction and another space's are skipped; a category outside the tree is invalid for all", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const account = await createAccount(space);
@@ -603,8 +603,8 @@ describe("DAT-03@PoC FR 2: «Змінити категорію» of the selectio
   });
 });
 
-describe("ARC-04@PoC FR 2–4: the audit hand-off of a change, its dead job and the daily recovery (#249)", () => {
-  it("ARC-04@PoC FR 4: the audit entry fails — the change stands (200, WARN deferred); its job in state dead goes back with the daily recovery and the entry is written once", async () => {
+describe("ARC-04@poc FR 2–4: the audit hand-off of a change, its dead job and the daily recovery (#249)", () => {
+  it("ARC-04@poc FR 4: the audit entry fails — the change stands (200, WARN deferred); its job in state dead goes back with the daily recovery and the entry is written once", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "Синтетичний маркет");
@@ -653,7 +653,7 @@ describe("ARC-04@PoC FR 2–4: the audit hand-off of a change, its dead job and 
     expect(await audit.entriesFor(space.householdId, { type: ENTITY, id: t })).toHaveLength(1);
   });
 
-  it("ARC-04@PoC FR 4 (#296 no. 7): the merge's job in state dead goes back with the daily recovery and moves the transactions", async () => {
+  it("ARC-04@poc FR 4 (#296 no. 7): the merge's job in state dead goes back with the daily recovery and moves the transactions", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const coffee = await addCategory(space, "Синтетична кава");
@@ -698,7 +698,7 @@ describe("ARC-04@PoC FR 2–4: the audit hand-off of a change, its dead job and 
     expect((await categoryOf(space, t)).categoryId).toBe(cafes.id);
   });
 
-  it("NFR-12@PoC FR 3: the space's erasure takes the transactions' categories and the queue rows", async () => {
+  it("NFR-12@poc FR 3: the space's erasure takes the transactions' categories and the queue rows", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const t = await purchase(space, account, "Синтетичний маркет");

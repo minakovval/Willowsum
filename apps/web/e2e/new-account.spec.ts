@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures.ts";
 import { expectFormStepsFit } from "./form-steps.ts";
 
 /**
- * FIN-01@PoC FR 3 (with CMP-21@PoC «Форма створення…», п. 7): S-052 «Новий рахунок» in a real browser on the
+ * FIN-01@poc FR 3 (with CMP-21@poc «Форма створення…», п. 7): S-052 «Новий рахунок» in a real browser on the
  * smallest supported desktop window, 1280 × 720 px — every step of every account type, and the tallest states
  * («Інша установа», a duplicate number, «+ додати ще валюту»), fits the window minus 2 × 48 px without scrolling.
  * The API is answered in the page with synthetic data (no account is created).
@@ -71,7 +71,7 @@ async function noScroll(page: Page) {
 }
 
 for (const kind of ["current", "savings", "deposit", "cash", "credit-card", "loan"])
-  test(`FIN-01@PoC FR 3: «Новий рахунок» of the type ${kind} — each of the three steps fits 1280 × 720 without scrolling`, async ({
+  test(`FIN-01@poc FR 3: «Новий рахунок» of the type ${kind} — each of the three steps fits 1280 × 720 without scrolling`, async ({
     page,
   }) => {
     await toStep3(page, kind);
@@ -80,7 +80,7 @@ for (const kind of ["current", "savings", "deposit", "cash", "credit-card", "loa
     await noScroll(page);
   });
 
-test("FIN-01@PoC FR 3, FR 25: a duplicate number with «Відкрити наявний» still fits — «Кредит» and «Поточний» with one more currency", async ({
+test("FIN-01@poc FR 3, FR 25: a duplicate number with «Відкрити наявний» still fits — «Кредит» and «Поточний» with one more currency", async ({
   page,
 }) => {
   const loan = await toStep3(page, "loan", true);
@@ -97,7 +97,7 @@ test("FIN-01@PoC FR 3, FR 25: a duplicate number with «Відкрити ная�
   await noScroll(page);
 });
 
-test("FIN-01@PoC FR 3: «Кредит» step 3 with the checkbox «Ставка змінна» on, a long name and a long note, fits 1280 × 720", async ({
+test("FIN-01@poc FR 3: «Кредит» step 3 with the checkbox «Ставка змінна» on, a long name and a long note, fits 1280 × 720", async ({
   page,
 }, testInfo) => {
   const loan = await toStep3(page, "loan");
@@ -121,7 +121,7 @@ test("FIN-01@PoC FR 3: «Кредит» step 3 with the checkbox «Ставка 
   });
 });
 
-test("FIN-01@PoC FR 4: «Інша установа» with «Назва установи» and «Країна» keeps step 1 within 1280 × 720", async ({
+test("FIN-01@poc FR 4: «Інша установа» with «Назва установи» and «Країна» keeps step 1 within 1280 × 720", async ({
   page,
 }) => {
   const dialog = await openForm(page, "current");

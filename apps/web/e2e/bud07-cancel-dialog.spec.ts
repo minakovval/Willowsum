@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures.ts";
 
 /**
- * BUD-07@PoC AC8 (board PocPlanRecurringCancel) in a real browser at 1280 px: «Позначити скасованим» on a payment
+ * BUD-07@poc AC8 (board PocPlanRecurringCancel) in a real browser at 1280 px: «Позначити скасованим» on a payment
  * «Можливо, скасований» with a long name opens a modal dialog that fits the window. Synthetic data, answered in the
  * browser; the screenshot goes to `WS_SHOT`.
  */
@@ -28,7 +28,7 @@ const charge = {
   amountChange: null,
 };
 
-test("BUD-07@PoC AC8: the dialog «Позначити скасованим» is a modal that fits 1280 px with a long payment name", async ({
+test("BUD-07@poc AC8: the dialog «Позначити скасованим» is a modal that fits 1280 px with a long payment name", async ({
   page,
 }) => {
   const answers: Record<string, unknown> = {

@@ -35,7 +35,7 @@ import {
 import { createDuplicateCheck } from "../src/modules/duplicate-matching/index.ts";
 
 /**
- * BUD-12@PoC FR 14–16 (server part), through the real API on a real PostgreSQL: «До розбору» in the mode «Мерчанти» —
+ * BUD-12@poc FR 14–16 (server part), through the real API on a real PostgreSQL: «До розбору» in the mode «Мерчанти» —
  * the queue grouped by merchant (count, exact sum per currency, suggested category), the ids of a group for the bulk
  * actions that confirm it or change its category, «Запам'ятати» as a rule, and a queue of a few thousand. Every name
  * and amount is synthetic; the session is the test's principal header; the clock is fixed.
@@ -336,8 +336,8 @@ beforeEach(() => {
   off.clear();
 });
 
-describe("BUD-12@PoC FR 14 (server part): the mode «Мерчанти» — the queue grouped by merchant", () => {
-  it("BUD-12@PoC FR 14: a row per merchant — name, count, the sum per currency (exact, mixed currencies) and the suggested category; descriptions of one merchant are one group", async () => {
+describe("BUD-12@poc FR 14 (server part): the mode «Мерчанти» — the queue grouped by merchant", () => {
+  it("BUD-12@poc FR 14: a row per merchant — name, count, the sum per currency (exact, mixed currencies) and the suggested category; descriptions of one merchant are one group", async () => {
     const space = await newSpace();
     const eur = await createAccount(space);
     const usd = await createAccount(space, "USD");
@@ -392,7 +392,7 @@ describe("BUD-12@PoC FR 14 (server part): the mode «Мерчанти» — the 
     expect((await groupIds(space, first!.id)).sort()).toEqual([...silpo].sort());
   });
 
-  it("BUD-12@PoC FR 14: a merge of merchants joins their groups; transactions without a merchant form no group (owner 2026-11-26): the page counts them apart and the web reads their ids and shows them one by one", async () => {
+  it("BUD-12@poc FR 14: a merge of merchants joins their groups; transactions without a merchant form no group (owner 2026-11-26): the page counts them apart and the web reads their ids and shows them one by one", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = await add(space, account, "-1.00", "STARBUCKS 0042");
@@ -419,7 +419,7 @@ describe("BUD-12@PoC FR 14 (server part): the mode «Мерчанти» — the 
     expect((await call(space, "GET", `${GROUPS}/none/transactions`)).statusCode).toBe(404);
   });
 
-  it("BUD-12@PoC FR 14: pages of 25 / 50 / 100 groups, the largest first; other page sizes are refused", async () => {
+  it("BUD-12@poc FR 14: pages of 25 / 50 / 100 groups, the largest first; other page sizes are refused", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const ids: string[] = [];
@@ -436,7 +436,7 @@ describe("BUD-12@PoC FR 14 (server part): the mode «Мерчанти» — the 
     expect((await call(space, "GET", `${UNGROUPED}?limit=101`)).statusCode).toBe(400);
   });
 
-  it("BUD-12@PoC FR 10: one queue per space — another space sees no group and no id of it; a scoped member sees nothing", async () => {
+  it("BUD-12@poc FR 10: one queue per space — another space sees no group and no id of it; a scoped member sees nothing", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const account = await createAccount(space);
@@ -452,7 +452,7 @@ describe("BUD-12@PoC FR 14 (server part): the mode «Мерчанти» — the 
     ).toBe(404);
   });
 
-  it("BUD-12@PoC FR 14: the mode «Мерчанти» is behind the release flag `merchants.review-groups`", async () => {
+  it("BUD-12@poc FR 14: the mode «Мерчанти» is behind the release flag `merchants.review-groups`", async () => {
     const space = await newSpace();
     off.add(FLAG);
     expect((await call(space, "GET", GROUPS)).statusCode).toBe(404);
@@ -460,8 +460,8 @@ describe("BUD-12@PoC FR 14 (server part): the mode «Мерчанти» — the 
   });
 });
 
-describe("BUD-12@PoC AC8, AC10, FR 15, FR 16 (server part): a group confirmed, «Запам'ятати», «Змінити категорію»", () => {
-  it("BUD-12@PoC AC8 (server part): 18 of 103 from «Сільпо» suggested «Продукти» — «Запам'ятати» makes a rule, «Підтвердити» on the group confirms 18, the progress «18 з 103 · лишилось 85»", async () => {
+describe("BUD-12@poc AC8, AC10, FR 15, FR 16 (server part): a group confirmed, «Запам'ятати», «Змінити категорію»", () => {
+  it("BUD-12@poc AC8 (server part): 18 of 103 from «Сільпо» suggested «Продукти» — «Запам'ятати» makes a rule, «Підтвердити» on the group confirms 18, the progress «18 з 103 · лишилось 85»", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const groceries = await category(space, "Продукти");
@@ -503,7 +503,7 @@ describe("BUD-12@PoC AC8, AC10, FR 15, FR 16 (server part): a group confirmed, �
     expect(await categoryOf(space, fresh)).toBe(groceries);
   });
 
-  it("BUD-12@PoC FR 16 (server part): the pencil on a group — «Часто для <мерчанта>» from the group's description, the choice applied to the whole group and confirmed", async () => {
+  it("BUD-12@poc FR 16 (server part): the pencil on a group — «Часто для <мерчанта>» from the group's description, the choice applied to the whole group and confirmed", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     // History: the merchant's earlier transactions, by hand, in «Пальне».
@@ -535,8 +535,8 @@ describe("BUD-12@PoC AC8, AC10, FR 15, FR 16 (server part): a group confirmed, �
   });
 });
 
-describe("BUD-12@PoC FR 14: «Так розбирають і великі черги (тисячі транзакцій)»", () => {
-  it("BUD-12@PoC FR 14: a queue of 3 000 with 1 300 descriptions — groups aggregated in SQL with exact sums, a bounded page, every id of a group paged by 100", async () => {
+describe("BUD-12@poc FR 14: «Так розбирають і великі черги (тисячі транзакцій)»", () => {
+  it("BUD-12@poc FR 14: a queue of 3 000 with 1 300 descriptions — groups aggregated in SQL with exact sums, a bounded page, every id of a group paged by 100", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const seed = await add(space, account, "-1.00", "Seed");
@@ -601,8 +601,8 @@ describe("BUD-12@PoC FR 14: «Так розбирають і великі чер
   }, 60_000);
 });
 
-describe("BUD-12@PoC FR 10 and «лише з записів у межах прав» (security review of #491)", () => {
-  it("BUD-12@PoC FR 10: two spaces with the same merchant — each gets only its own count, sums and ids, also with the other space's cursor", async () => {
+describe("BUD-12@poc FR 10 and «лише з записів у межах прав» (security review of #491)", () => {
+  it("BUD-12@poc FR 10: two spaces with the same merchant — each gets only its own count, sums and ids, also with the other space's cursor", async () => {
     const [a, b] = [await newSpace(), await newSpace()];
     const [accountA, accountB] = [await createAccount(a), await createAccount(b)];
     const idsA = [
@@ -636,7 +636,7 @@ describe("BUD-12@PoC FR 10 and «лише з записів у межах пра
     expect((await call(b, "GET", `${GROUPS}/${groupA.id}/transactions`)).statusCode).toBe(404);
   });
 
-  it("BUD-12@PoC FR 14: a hidden transaction and a confirmed one are in no group, sum or id list; a viewer reads the groups", async () => {
+  it("BUD-12@poc FR 14: a hidden transaction and a confirmed one are in no group, sum or id list; a viewer reads the groups", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const [queued, hidden, confirmed] = [
@@ -674,8 +674,8 @@ async function explanation(space: Space, groupId: string) {
   return call(space, "GET", `${GROUPS}/${groupId}/explanation`);
 }
 
-describe("BUD-12@PoC FR 14: the merchant is stored on the transaction (0023), backfilled for old rows", () => {
-  it("BUD-12@PoC FR 14: a record entered by hand has its merchant filled in on the next read of the queue, and changing its counterparty clears it so the new one is stored", async () => {
+describe("BUD-12@poc FR 14: the merchant is stored on the transaction (0023), backfilled for old rows", () => {
+  it("BUD-12@poc FR 14: a record entered by hand has its merchant filled in on the next read of the queue, and changing its counterparty clears it so the new one is stored", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const a = await add(space, account, "-1.00", "POS SILPO 1234");
@@ -696,7 +696,7 @@ describe("BUD-12@PoC FR 14: the merchant is stored on the transaction (0023), ba
     expect((await stored(space)).get(a)!.merchant_key).toBe(normalizeDescription("SHELL 077")!.key);
   });
 
-  it("BUD-12@PoC FR 14: rows written before 0023 (no stored merchant) get one on the first read of the queue — only their own space's, and a second read changes nothing (idempotent)", async () => {
+  it("BUD-12@poc FR 14: rows written before 0023 (no stored merchant) get one on the first read of the queue — only their own space's, and a second read changes nothing (idempotent)", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const [account, otherAccount] = [await createAccount(space), await createAccount(other)];
@@ -735,8 +735,8 @@ describe("BUD-12@PoC FR 14: the merchant is stored on the transaction (0023), ba
   });
 });
 
-describe("BUD-12@PoC FR 14: «Чому <мерчант>» and the count of «Запам'ятати»", () => {
-  it("BUD-12@PoC FR 14: the explanation names the source (counterparty, bank description, rename, merge) and lists the distinct texts with counts and the highlighted match", async () => {
+describe("BUD-12@poc FR 14: «Чому <мерчант>» and the count of «Запам'ятати»", () => {
+  it("BUD-12@poc FR 14: the explanation names the source (counterparty, bank description, rename, merge) and lists the distinct texts with counts and the highlighted match", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const silpo = [
@@ -786,7 +786,7 @@ describe("BUD-12@PoC FR 14: «Чому <мерчант>» and the count of «З�
     expect(mergedExplanation.texts.reduce((n: number, t: { count: number }) => n + t.count, 0)).toBe(4);
   });
 
-  it("BUD-12@PoC FR 14: the rule preview counts the group's queued transactions only — reviewed and hidden ones never", async () => {
+  it("BUD-12@poc FR 14: the rule preview counts the group's queued transactions only — reviewed and hidden ones never", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const ids = [
@@ -806,7 +806,7 @@ describe("BUD-12@PoC FR 14: «Чому <мерчант>» and the count of «З�
     expect(group.count).toBe(3);
   });
 
-  it("BUD-12@PoC FR 14: explanation and rule preview — an unknown id, another space's group, a merged merchant and a scoped member get 404; a malformed id 400", async () => {
+  it("BUD-12@poc FR 14: explanation and rule preview — an unknown id, another space's group, a merged merchant and a scoped member get 404; a malformed id 400", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const [account, otherAccount] = [await createAccount(space), await createAccount(other)];
@@ -837,7 +837,7 @@ describe("BUD-12@PoC FR 14: «Чому <мерчант>» and the count of «З�
   });
 });
 
-describe("BUD-12@PoC FR 15: the money still to review", () => {
+describe("BUD-12@poc FR 15: the money still to review", () => {
   const rate = (date: string, currency: string, uah: string) =>
     db.owner.query(
       `INSERT INTO fx_rates.rates (rate_date, currency, rate, source, fetched_at) VALUES ($1, $2, $3, 'NBU', now()) ON CONFLICT DO NOTHING`,
@@ -854,7 +854,7 @@ describe("BUD-12@PoC FR 15: the money still to review", () => {
       };
     };
 
-  it("BUD-12@PoC FR 15: expenses and income are added by absolute value, in minor units, in the space currency at the rate of the transaction's date; a transaction with no rate is left out and counted", async () => {
+  it("BUD-12@poc FR 15: expenses and income are added by absolute value, in minor units, in the space currency at the rate of the transaction's date; a transaction with no rate is left out and counted", async () => {
     const space = await newSpace();
     const eur = await createAccount(space);
     const usd = await createAccount(space, "USD");
@@ -886,7 +886,7 @@ describe("BUD-12@PoC FR 15: the money still to review", () => {
     expect((await review(space)).unreviewed.total!.amount).toBe("14.4");
   });
 
-  it("BUD-12@PoC FR 15: an empty queue is 0 on nothing; another space's queue and hidden records never add up; a scoped member gets 404", async () => {
+  it("BUD-12@poc FR 15: an empty queue is 0 on nothing; another space's queue and hidden records never add up; a scoped member gets 404", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const [account, otherAccount] = [await createAccount(space), await createAccount(other)];
@@ -906,8 +906,8 @@ describe("BUD-12@PoC FR 15: the money still to review", () => {
   });
 });
 
-describe("BUD-12@PoC FR 10, FR 14: security review of #1494", () => {
-  it("BUD-12@PoC FR 10: the ungrouped ids are closed to a scoped member (404) and open to a viewer", async () => {
+describe("BUD-12@poc FR 10, FR 14: security review of #1494", () => {
+  it("BUD-12@poc FR 10: the ungrouped ids are closed to a scoped member (404) and open to a viewer", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const none = await add(space, account, "-3.00", null);
@@ -920,7 +920,7 @@ describe("BUD-12@PoC FR 10, FR 14: security review of #1494", () => {
     expect((viewer.json() as { items: string[] }).items).toEqual([none]);
   });
 
-  it("BUD-12@PoC FR 14: «Чому <мерчант>» lists only the texts of the group's queued shown transactions — never a hidden or an already reviewed one", async () => {
+  it("BUD-12@poc FR 14: «Чому <мерчант>» lists only the texts of the group's queued shown transactions — never a hidden or an already reviewed one", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const [queued, hidden, confirmed] = [
@@ -942,7 +942,7 @@ describe("BUD-12@PoC FR 10, FR 14: security review of #1494", () => {
     ).toEqual([["POS SILPO 1234", 1]]);
   });
 
-  it("BUD-12@PoC FR 14: «Відмінити» puts the stored merchant back with the row; a copy kept before 0023 comes back undetermined and is filled on the next read", async () => {
+  it("BUD-12@poc FR 14: «Відмінити» puts the stored merchant back with the row; a copy kept before 0023 comes back undetermined and is filled on the next read", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const [a, b] = [
@@ -973,7 +973,7 @@ describe("BUD-12@PoC FR 10, FR 14: security review of #1494", () => {
     });
   });
 
-  it("BUD-12@PoC FR 14: the screen's parallel first reads of a space with old rows all answer, and fill every row once", async () => {
+  it("BUD-12@poc FR 14: the screen's parallel first reads of a space with old rows all answer, and fill every row once", async () => {
     const space = await newSpace();
     const account = await createAccount(space);
     const ids: string[] = [];

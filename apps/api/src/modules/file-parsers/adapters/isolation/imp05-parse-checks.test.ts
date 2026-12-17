@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { isolatedStatementParser } from "./run.ts";
 
-describe("IMP-05@PoC FR 1: the checks come out of the isolated parse worker (ADR-0012, #607 item 3)", () => {
-  it("IMP-05@PoC FR 1: the worker answers with the control checks and the batch's flags", async () => {
+describe("IMP-05@poc FR 1: the checks come out of the isolated parse worker (ADR-0012, #607 item 3)", () => {
+  it("IMP-05@poc FR 1: the worker answers with the control checks and the batch's flags", async () => {
     const parse = await isolatedStatementParser().parse(
       new TextEncoder().encode(
         [

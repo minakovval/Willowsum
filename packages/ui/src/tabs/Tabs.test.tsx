@@ -38,8 +38,8 @@ function Harness({ onSelect }: { onSelect?: (id: string) => void }) {
   );
 }
 
-describe("Tabs: the «Вкладки картки» variant (CMP-11@PoC v2)", () => {
-  it("CMP-11@PoC v2 AC2: the active tab has a 3 px 0B2545 underline and weight 600; the others have none, so colour is not the only sign", () => {
+describe("Tabs: the «Вкладки картки» variant (CMP-11@accounts)", () => {
+  it("CMP-11@accounts AC2: the active tab has a 3 px 0B2545 underline and weight 600; the others have none, so colour is not the only sign", () => {
     render(<Harness />);
     expect(screen.getByRole("tab", { selected: true }).textContent).toContain("Документи");
     const css = stylesheet("components");
@@ -53,7 +53,7 @@ describe("Tabs: the «Вкладки картки» variant (CMP-11@PoC v2)", ()
     expect(rule(css, ".ws-tabs")).toContain("border-bottom: 1px solid var(--ws-line);");
   });
 
-  it("CMP-11@PoC v2 AC3: a tab «Документи» with 4 documents shows the pill «4» after the label and is named «Документи, 4»", () => {
+  it("CMP-11@accounts AC3: a tab «Документи» with 4 documents shows the pill «4» after the label and is named «Документи, 4»", () => {
     const { container } = render(<Harness />);
     const tab = screen.getByRole("tab", { name: "Документи, 4" });
     const pill = tab.querySelector(".ws-tab__count");
@@ -66,7 +66,7 @@ describe("Tabs: the «Вкладки картки» variant (CMP-11@PoC v2)", ()
     expect(css).toContain("font-variant-numeric: tabular-nums;");
   });
 
-  it("CMP-11@PoC v2 AC4: a disabled tab ignores a click and the keys, is grey 8A8F99 with a not-allowed cursor and a reason in its tooltip", () => {
+  it("CMP-11@accounts AC4: a disabled tab ignores a click and the keys, is grey 8A8F99 with a not-allowed cursor and a reason in its tooltip", () => {
     const onSelect = vi.fn();
     render(<Harness onSelect={onSelect} />);
     const disabled = screen.getByRole("tab", { name: "Історія" });
@@ -84,7 +84,7 @@ describe("Tabs: the «Вкладки картки» variant (CMP-11@PoC v2)", ()
     expect(light("disabled-ink")).toBe("#8A8F99");
   });
 
-  it("CMP-11@PoC v2 AC1: → focuses the next enabled tab (skipping the disabled one) and selects it; ← wraps; Home and End jump", () => {
+  it("CMP-11@accounts AC1: → focuses the next enabled tab (skipping the disabled one) and selects it; ← wraps; Home and End jump", () => {
     render(<Harness />);
     const docs = screen.getByRole("tab", { name: "Документи, 4" });
     fireEvent.keyDown(docs, { key: "ArrowRight" });
@@ -100,7 +100,7 @@ describe("Tabs: the «Вкладки картки» variant (CMP-11@PoC v2)", ()
     expect(screen.getByRole("tab", { selected: true }).textContent).toBe("Нотатки");
   });
 
-  it("CMP-11@PoC v2 roles: a named tablist, only the selected tab in the Tab order, a labelled panel", () => {
+  it("CMP-11@accounts roles: a named tablist, only the selected tab in the Tab order, a labelled panel", () => {
     render(<Harness />);
     expect(screen.getByRole("tablist", { name: "Актив" })).toBeTruthy();
     expect(screen.getAllByRole("tab").map((t) => t.getAttribute("tabindex"))).toEqual([
@@ -114,7 +114,7 @@ describe("Tabs: the «Вкладки картки» variant (CMP-11@PoC v2)", ()
     expect(screen.getByRole("tab", { selected: true }).getAttribute("aria-controls")).toBe(panel.id);
   });
 
-  it("CMP-11@PoC v2 states: hover changes only the text colour; focus is the 3 px focus ring inside the tab; the tab is 44 px tall", () => {
+  it("CMP-11@accounts states: hover changes only the text colour; focus is the 3 px focus ring inside the tab; the tab is 44 px tall", () => {
     const css = stylesheet("components");
     expect(rule(css, ".ws-tab:hover")).toBe("\n  color: var(--ws-ink);\n");
     const focus = rule(css, ".ws-tab:focus-visible");

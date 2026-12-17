@@ -18,8 +18,8 @@ const FILE = [
 // No day over 12: the engine only assumes day-month (FR 12).
 const AMBIGUOUS = ["Дата;Сума", "01.02.2026;-1,50", "03.04.2026;-2,50", "05.06.2026;-3,50"];
 
-describe("IMP-06@PoC: the recipe's overrides over the engine's decisions", () => {
-  it("IMP-06@PoC FR 4: an override applies only where it differs, and a rule equal to an uncertain guess clears its flags", () => {
+describe("IMP-06@poc: the recipe's overrides over the engine's decisions", () => {
+  it("IMP-06@poc FR 4: an override applies only where it differs, and a rule equal to an uncertain guess clears its flags", () => {
     const auto = parse(AMBIGUOUS);
     expect(auto.analysis.dates!.flags).toEqual(["date-order-assumed"]);
     const same = parse(AMBIGUOUS, { dates: { order: "dmy" } });
@@ -47,7 +47,7 @@ describe("IMP-06@PoC: the recipe's overrides over the engine's decisions", () =>
     ).toBe("1200");
   });
 
-  it("IMP-06@PoC AC5: column 2 as the amount with the sign «invert» flips the amounts and the result names the group «sign»", () => {
+  it("IMP-06@poc AC5: column 2 as the amount with the sign «invert» flips the amounts and the result names the group «sign»", () => {
     const auto = parse(FILE);
     const flipped = parse(FILE, { columns: [{ column: 2, role: "amount" }], sign: { mode: "invert" } });
     expect(auto.events.events.map((e) => e.legs[0]!.amount)).toEqual(["-120.50", "-5.00", "0.00", "300.00"]);
@@ -62,14 +62,14 @@ describe("IMP-06@PoC: the recipe's overrides over the engine's decisions", () =>
     expect(auto.recipe).toBeNull();
   });
 
-  it("IMP-06@PoC AC6: the filter «ignore rows starting with Разом» keeps them in the result as notes «filtered by the recipe»", () => {
+  it("IMP-06@poc AC6: the filter «ignore rows starting with Разом» keeps them in the result as notes «filtered by the recipe»", () => {
     const parsed = parse(FILE, { filters: { ignoreRows: ["^Разом"] } });
     expect(parsed.recipe!.notes).toEqual([{ row: 6, note: "filtered-by-recipe" }]);
     expect(parsed.events.events.some((e) => e.row === 6)).toBe(false);
     expect(parsed.recipe!.changed).toEqual(["filters"]);
   });
 
-  it("IMP-06@PoC FR 5: skipped rows, footer rows, statuses and zero amounts stay as notes, nothing vanishes", () => {
+  it("IMP-06@poc FR 5: skipped rows, footer rows, statuses and zero amounts stay as notes, nothing vanishes", () => {
     const text = ["Банк «Тест»", ...FILE];
     const parsed = parseStatement(
       bytes(text),
@@ -91,7 +91,7 @@ describe("IMP-06@PoC: the recipe's overrides over the engine's decisions", () =>
     expect(parsed.recipe!.changed).toEqual(["file", "filters"]);
   });
 
-  it("IMP-06@PoC FR 6: the result tells whether the format fingerprint matched, the groups that changed and the unusable rules", () => {
+  it("IMP-06@poc FR 6: the result tells whether the format fingerprint matched, the groups that changed and the unusable rules", () => {
     const fp = parse(FILE).reading.format!.fingerprint;
     expect(parse(FILE, { expectedFingerprint: fp }).recipe!.format).toBe("match");
     expect(parse(FILE, { expectedFingerprint: "fp1:other" }).recipe!.format).toBe("changed");
@@ -120,7 +120,7 @@ describe("IMP-06@PoC: the recipe's overrides over the engine's decisions", () =>
     });
   });
 
-  it("IMP-06@PoC AC10: the year 2031 at the current 2026 is flagged «implausible year» with confidence at most 0.5", () => {
+  it("IMP-06@poc AC10: the year 2031 at the current 2026 is flagged «implausible year» with confidence at most 0.5", () => {
     const lines = ["Дата;Сума", "13.03.2031;-1,50", "14.03.2028;-2,50"];
     const parsed = parse(lines, undefined, { today: "2026-11-29" });
     const [far, near] = parsed.events.events;
@@ -132,7 +132,7 @@ describe("IMP-06@PoC: the recipe's overrides over the engine's decisions", () =>
     expect(parse(lines).events.events[0]!.flags).not.toContain("year-implausible");
   });
 
-  it("IMP-06@PoC FR 10: a two-digit year is read in a window ending 2 years after the base year", () => {
+  it("IMP-06@poc FR 10: a two-digit year is read in a window ending 2 years after the base year", () => {
     const lines = ["Дата;Сума", "13.03.26;-1,50", "14.03.28;-2,50", "15.03.29;-3,50"];
     const dates = (statement: object, rules?: ParseRules) =>
       parse(lines, rules, statement).events.events.map((e) => e.date);
@@ -144,7 +144,7 @@ describe("IMP-06@PoC: the recipe's overrides over the engine's decisions", () =>
     ]);
   });
 
-  it("IMP-06@PoC AC9: the same file twice gives the same result, byte for byte, with a recipe and the server's date", () => {
+  it("IMP-06@poc AC9: the same file twice gives the same result, byte for byte, with a recipe and the server's date", () => {
     const rules: ParseRules = {
       sign: { mode: "invert" },
       filters: { ignoreRows: ["^Разом"] },
@@ -154,7 +154,7 @@ describe("IMP-06@PoC: the recipe's overrides over the engine's decisions", () =>
     expect(run()).toBe(run());
   });
 
-  it("IMP-06@PoC FR 13: a broker's trade log is read as an ordinary table in the PoC, with no «not a statement» verdict (v2)", () => {
+  it("IMP-06@poc FR 13: a broker's trade log is read as an ordinary table in the PoC, with no «not a statement» verdict (v2)", () => {
     const parsed = parse([
       "Дата;Тікер;Кількість;Ціна",
       "13.03.2026;AAPL;10;190,50",
@@ -172,7 +172,7 @@ describe("IMP-06@PoC: the recipe's overrides over the engine's decisions", () =>
     expect(parsed.events.events).toHaveLength(2);
   });
 
-  it("IMP-06@PoC FR 1: extraction, fixed currency and a currency from a row of the header apply to the rows", () => {
+  it("IMP-06@poc FR 1: extraction, fixed currency and a currency from a row of the header apply to the rows", () => {
     const parsed = parse(
       [
         "Валюта звіту: PLN",
@@ -190,7 +190,7 @@ describe("IMP-06@PoC: the recipe's overrides over the engine's decisions", () =>
     expect(parsed.recipe!.changed).toEqual(["currency", "extract"]);
   });
 
-  it("IMP-06@PoC AC11: the account rule binds the statement to the account its value names, and only to that one", () => {
+  it("IMP-06@poc AC11: the account rule binds the statement to the account its value names, and only to that one", () => {
     const iban = ["UA", "00", "000000", "0000000", "123456", "987654"].join("");
     const text = bytes([`IBAN ${iban}`, "Дата;Сума", "13.03.2026;-1,50"]);
     const match = parseStatement(text, {}, {}, { by: "iban", value: iban });

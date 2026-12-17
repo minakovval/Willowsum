@@ -20,7 +20,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-21@PoC FR 2, AC2 and IMP-08@PoC FR 17, server part (wave 2 row 243): the statements' wizard learns that a file
+ * BUD-21@poc FR 2, AC2 and IMP-08@poc FR 17, server part (wave 2 row 243): the statements' wizard learns that a file
  * looks like a history file (`GET …/parse` → `historyFile`), moves one file out of its batch into a history batch of its
  * own for «вивести правила» without the client sending its bytes again (Рішення ведучого (2026-11-28), BUD-21 FR 2), or
  * parses it «як виписку» with the columns of the user's analysis not read. Real API, real worker queue, isolated parse
@@ -249,8 +249,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("BUD-21@PoC FR 2: the wizard learns that a file is a history file", () => {
-  it("BUD-21@PoC AC2: the parse names, for each file, whether it looks like a history file — the columns of the user's analysis by number and role, never a value", async () => {
+describe("BUD-21@poc FR 2: the wizard learns that a file is a history file", () => {
+  it("BUD-21@poc AC2: the parse names, for each file, whether it looks like a history file — the columns of the user's analysis by number and role, never a value", async () => {
     const space = await newSpace();
     const { batchId, fileIds } = await parsedBatch(space, [
       { name: "istoriya.csv", bytes: HISTORY },
@@ -280,8 +280,8 @@ describe("BUD-21@PoC FR 2: the wizard learns that a file is a history file", () 
   });
 });
 
-describe("BUD-21@PoC FR 2: «вивести правила» moves the file into a history batch of its own", () => {
-  it("BUD-21@PoC AC2: the file leaves the statements' batch without being sent again, its history batch is read and opens «Перевірка розпізнавання»; the other file stays; no transaction is created", async () => {
+describe("BUD-21@poc FR 2: «вивести правила» moves the file into a history batch of its own", () => {
+  it("BUD-21@poc AC2: the file leaves the statements' batch without being sent again, its history batch is read and opens «Перевірка розпізнавання»; the other file stays; no transaction is created", async () => {
     const space = await newSpace();
     const { batchId, fileIds } = await parsedBatch(space, [
       { name: "istoriya.csv", bytes: HISTORY },
@@ -324,7 +324,7 @@ describe("BUD-21@PoC FR 2: «вивести правила» moves the file into
     expect(await created(space.householdId)).toEqual({ transactions: 0, postings: 0 });
   });
 
-  it("IMP-08@PoC FR 17: a batch left with no file is closed; the same file already stored as a history file opens its batch", async () => {
+  it("IMP-08@poc FR 17: a batch left with no file is closed; the same file already stored as a history file opens its batch", async () => {
     const space = await newSpace();
     const first = await parsedBatch(space, [{ name: "istoriya.csv", bytes: HISTORY }]);
     const moved = await call(space, "POST", moveUrl(first.batchId, first.fileIds[0]!));
@@ -351,7 +351,7 @@ describe("BUD-21@PoC FR 2: «вивести правила» moves the file into
     ).toBe(1);
   });
 
-  it("BUD-21@PoC FR 2: two moves of the same file at once — one history batch, the other answer «not found», no copy left behind", async () => {
+  it("BUD-21@poc FR 2: two moves of the same file at once — one history batch, the other answer «not found», no copy left behind", async () => {
     const space = await newSpace();
     const { batchId, fileIds } = await parsedBatch(space, [
       { name: "istoriya.csv", bytes: HISTORY },
@@ -373,7 +373,7 @@ describe("BUD-21@PoC FR 2: «вивести правила» moves the file into
     ).toBe(1);
   });
 
-  it("BUD-21@PoC FR 2: refused with nothing written — a batch being parsed (409), another space's batch, an unknown file, a history batch (404), a scoped member (refused as for an unknown id)", async () => {
+  it("BUD-21@poc FR 2: refused with nothing written — a batch being parsed (409), another space's batch, an unknown file, a history batch (404), a scoped member (refused as for an unknown id)", async () => {
     const space = await newSpace();
     const { batchId, fileIds } = await batchWith(space, [{ name: "istoriya.csv", bytes: HISTORY }]);
     expect((await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {})).statusCode).toBe(200);
@@ -406,7 +406,7 @@ describe("BUD-21@PoC FR 2: «вивести правила» moves the file into
     expect(await count("import_sessions.batches WHERE household_id = $1", other.householdId)).toBe(0);
   });
 
-  it("BUD-21@PoC FR 2: with the release flag off the move is «not found»; the batch keeps its file", async () => {
+  it("BUD-21@poc FR 2: with the release flag off the move is «not found»; the batch keeps its file", async () => {
     const space = await newSpace();
     const { batchId, fileIds } = await parsedBatch(space, [{ name: "istoriya.csv", bytes: HISTORY }]);
     const off = server(fakeFlags({ off: ["categorization.history-rules"] }));
@@ -420,7 +420,7 @@ describe("BUD-21@PoC FR 2: «вивести правила» moves the file into
     expect((await parseView(space, batchId)).batch.files.accepted).toBe(1);
   });
 
-  it("BUD-21@PoC FR 26: the move's audit entries hold kinds, states and counts — never the file's name or a label", async () => {
+  it("BUD-21@poc FR 26: the move's audit entries hold kinds, states and counts — never the file's name or a label", async () => {
     const space = await newSpace();
     const { batchId, fileIds } = await parsedBatch(space, [{ name: "istoriya-oleny.csv", bytes: HISTORY }]);
     expect((await call(space, "POST", moveUrl(batchId, fileIds[0]!))).statusCode).toBe(201);
@@ -436,8 +436,8 @@ describe("BUD-21@PoC FR 2: «вивести правила» moves the file into
   });
 });
 
-describe("BUD-21@PoC FR 2: «імпортувати як виписку» does not read the user's analysis", () => {
-  it("BUD-21@PoC FR 2: parsed «як виписку», the file's rows carry no category, subcategory, transfer mark or tag; the answer is kept for the next parse and can be taken back", async () => {
+describe("BUD-21@poc FR 2: «імпортувати як виписку» does not read the user's analysis", () => {
+  it("BUD-21@poc FR 2: parsed «як виписку», the file's rows carry no category, subcategory, transfer mark or tag; the answer is kept for the next parse and can be taken back", async () => {
     const space = await newSpace();
     const { batchId, fileIds } = await parsedBatch(space, [{ name: "istoriya.csv", bytes: HISTORY }]);
     const rowsText = async () => {
@@ -492,7 +492,7 @@ describe("BUD-21@PoC FR 2: «імпортувати як виписку» does n
     expect(await created(space.householdId)).toEqual({ transactions: 0, postings: 0 });
   });
 
-  it("IMP-08@PoC FR 17: the answer is a boolean of a file of this batch — anything else is refused", async () => {
+  it("IMP-08@poc FR 17: the answer is a boolean of a file of this batch — anything else is refused", async () => {
     const space = await newSpace();
     const { batchId, fileIds } = await parsedBatch(space, [{ name: "istoriya.csv", bytes: HISTORY }]);
     const bad = await call(space, "POST", `/v1/import/batches/${batchId}/parse`, {

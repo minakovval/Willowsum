@@ -13,7 +13,7 @@ import {
 } from "./index.ts";
 
 /**
- * Issue #1107 (follow-up of #1106, BUD-08@PoC FR 7, FR 12; FIN-01@PoC FR 26): the budget's actuals of «Відсотки за
+ * Issue #1107 (follow-up of #1106, BUD-08@poc FR 7, FR 12; FIN-01@poc FR 26): the budget's actuals of «Відсотки за
  * кредитами» (`loanSpending`) count the same loan payments as «Грошовий потік» — the closed loans' past payments too, and
  * not a payment from an account outside the budget. The debt (`carried*`) still takes every payment, whatever its source.
  * Fake reads; synthetic data; amounts in EUR with cents.
@@ -81,8 +81,8 @@ async function budgetInterest(reads: ReturnType<typeof world>, from: string, to:
     .reduce((sum, l) => sum.plus(l.amount), eur("0"));
 }
 
-describe("#1107: BUD-08@PoC FR 12 — a payment from an account outside the budget", () => {
-  it("BUD-08@PoC FR 12: loanSpending leaves out a payment from an account outside the budget, as «Грошовий потік» does", async () => {
+describe("#1107: BUD-08@poc FR 12 — a payment from an account outside the budget", () => {
+  it("BUD-08@poc FR 12: loanSpending leaves out a payment from an account outside the budget, as «Грошовий потік» does", async () => {
     const reads = world([pay("p", "loan", "2026-09-05", "savings")]);
     expect(await loanSpending(reads, H, "2026-09-01", "2026-09-30")).toEqual([]);
     const report = await cashflowReport({ reads, currency: "EUR", today: async () => "2026-11-20" }, H, [
@@ -91,7 +91,7 @@ describe("#1107: BUD-08@PoC FR 12 — a payment from an account outside the budg
     expect(report.months[0]!.expenses).toEqual(eur("0"));
   });
 
-  it("BUD-08@PoC FR 12: a payment from a budget account (or one entered on the loan's account) still gives its interest: 420,00 EUR", async () => {
+  it("BUD-08@poc FR 12: a payment from a budget account (or one entered on the loan's account) still gives its interest: 420,00 EUR", async () => {
     for (const from of ["current", null]) {
       const spent = await loanSpending(
         world([pay("p", "loan", "2026-09-05", from)]),
@@ -111,7 +111,7 @@ describe("#1107: BUD-08@PoC FR 12 — a payment from an account outside the budg
     }
   });
 
-  it("BUD-08@PoC FR 12: the debt still takes the payment from outside — carried interest 420,00 EUR on the loan's wallet", async () => {
+  it("BUD-08@poc FR 12: the debt still takes the payment from outside — carried interest 420,00 EUR on the loan's wallet", async () => {
     const [carried] = await carriedLoanInterestAt(world([pay("p", "loan", "2026-09-05", "savings")]), H, [
       "2026-09-30",
     ]);
@@ -119,8 +119,8 @@ describe("#1107: BUD-08@PoC FR 12 — a payment from an account outside the budg
   });
 });
 
-describe("#1107: BUD-08@PoC FR 7 — a closed loan's past payments", () => {
-  it("BUD-08@PoC FR 7: loanSpending reads the closed loans too — a payment to a loan closed later keeps its 420,00 EUR", async () => {
+describe("#1107: BUD-08@poc FR 7 — a closed loan's past payments", () => {
+  it("BUD-08@poc FR 7: loanSpending reads the closed loans too — a payment to a loan closed later keeps its 420,00 EUR", async () => {
     const seen: ({ closed?: boolean } | undefined)[] = [];
     const spent = await loanSpending(
       world([pay("p", "old-loan", "2026-09-05", "current")], seen),
@@ -132,15 +132,15 @@ describe("#1107: BUD-08@PoC FR 7 — a closed loan's past payments", () => {
     expect(spent.map((l) => [l.accountId, l.amount])).toEqual([["old-loan", eur("-420.00")]]);
   });
 
-  it("BUD-08@PoC FR 7: the debt reads the active loans only (lead decision 2026-12-04)", async () => {
+  it("BUD-08@poc FR 7: the debt reads the active loans only (lead decision 2026-12-04)", async () => {
     const seen: ({ closed?: boolean } | undefined)[] = [];
     await carriedLoanInterestAt(world([pay("p", "loan", "2026-09-05", "current")], seen), H, ["2026-09-30"]);
     expect(seen).toEqual([undefined]);
   });
 });
 
-describe("#1107: BUD-08@PoC FR 7, FR 12 — the budget's interest actual equals «Грошовий потік» for the same month", () => {
-  it("BUD-08@PoC FR 7: active and closed loans, a payment from outside the budget — the two say the same: 420,00 EUR, and 840,00 EUR without the payment from outside", async () => {
+describe("#1107: BUD-08@poc FR 7, FR 12 — the budget's interest actual equals «Грошовий потік» for the same month", () => {
+  it("BUD-08@poc FR 7: active and closed loans, a payment from outside the budget — the two say the same: 420,00 EUR, and 840,00 EUR without the payment from outside", async () => {
     const reads = world([
       pay("a", "loan", "2026-09-05", "current"),
       // From the savings account (outside the budget): the month's first payment of this loan, so no interest counted.

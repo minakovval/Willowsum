@@ -6,7 +6,7 @@ import { fakeApi, plain, problem, renderAt, resetAuthState, type Reply } from ".
 import { PeriodSummary } from "./PeriodSummary.tsx";
 
 /**
- * FLW-38@PoC (wave 2, row 149): S-135 «Підсумок періоду» — the cards over the categories of a finished month, on
+ * FLW-38@poc (wave 2, row 149): S-135 «Підсумок періоду» — the cards over the categories of a finished month, on
  * `GET /v1/budget/periods/{period}/summary` (#681), `GET /v1/budget/compare` (base «Середнє за 3 міс.») and
  * `GET /v1/recurring/payments` (the names). Today is 2026-11-21. Boards: PocPlanPeriod, PocPlanPeriodTexts. Synthetic data.
  */
@@ -161,8 +161,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("FLW-38@PoC FR 1: the figures of a finished month", () => {
-  it("FLW-38@PoC FR 1: «Дохід» and «Витрати» show the fact, the plan of the snapshot and the difference with an arrow, and the period reads «1–31 жовтня · період завершено»", async () => {
+describe("FLW-38@poc FR 1: the figures of a finished month", () => {
+  it("FLW-38@poc FR 1: «Дохід» and «Витрати» show the fact, the plan of the snapshot and the difference with an arrow, and the period reads «1–31 жовтня · період завершено»", async () => {
     open(api());
     await screen.findByText(/період завершено/);
     expect(seen(figure("income"))).toBe("Дохід5 550 €план 5 500 € · ▲ 50 €");
@@ -173,7 +173,7 @@ describe("FLW-38@PoC FR 1: the figures of a finished month", () => {
     );
   });
 
-  it("FLW-38@PoC FR 1: an arrow is not the only sign — the figure has its spoken form, and the colour follows better or worse (spending above the plan is worse, income above it is better)", async () => {
+  it("FLW-38@poc FR 1: an arrow is not the only sign — the figure has its spoken form, and the colour follows better or worse (spending above the plan is worse, income above it is better)", async () => {
     open(api());
     await screen.findByText(/період завершено/);
     const spoken = (name: string) => figure(name).querySelector(".ws-visually-hidden")?.textContent ?? "";
@@ -182,7 +182,7 @@ describe("FLW-38@PoC FR 1: the figures of a finished month", () => {
     expect(figure("expenses").querySelector(".per-tone")?.className).toContain("per-tone--loss");
   });
 
-  it("FLW-38@PoC FR 1: below the plan the arrow points down; spending below the plan is better (green), income below it is worse (red)", async () => {
+  it("FLW-38@poc FR 1: below the plan the arrow points down; spending below the plan is better (green), income below it is worse (red)", async () => {
     open(
       api({
         "GET /v1/budget/periods/2026-10/summary": {
@@ -201,7 +201,7 @@ describe("FLW-38@PoC FR 1: the figures of a finished month", () => {
     expect(figure("expenses").querySelector(".per-tone")?.className).toContain("per-tone--gain");
   });
 
-  it("FLW-38@PoC AC5: income 4 000 € and expenses 3 100 € — the net flow 900 € and the savings rate 22,5 %, both as the API gives them", async () => {
+  it("FLW-38@poc AC5: income 4 000 € and expenses 3 100 € — the net flow 900 € and the savings rate 22,5 %, both as the API gives them", async () => {
     open(
       api({
         "GET /v1/budget/periods/2026-10/summary": {
@@ -220,7 +220,7 @@ describe("FLW-38@PoC FR 1: the figures of a finished month", () => {
     expect(seen(figure("rate"))).toBe("Норма заощаджень22,5 %(дохід − витрати) ÷ дохід");
   });
 
-  it("FLW-38@PoC EC1: without income the savings rate is «–» with the reason, not 0 % and not an error", async () => {
+  it("FLW-38@poc EC1: without income the savings rate is «–» with the reason, not 0 % and not an error", async () => {
     open(
       api({
         "GET /v1/budget/periods/2026-10/summary": {
@@ -238,7 +238,7 @@ describe("FLW-38@PoC FR 1: the figures of a finished month", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("FLW-38@PoC FR 1: a part of a month (the first period of the budget) reads its dates, not «1–31»", async () => {
+  it("FLW-38@poc FR 1: a part of a month (the first period of the budget) reads its dates, not «1–31»", async () => {
     open(
       api({
         "GET /v1/budget/periods/2026-10/summary": {
@@ -250,7 +250,7 @@ describe("FLW-38@PoC FR 1: the figures of a finished month", () => {
     expect(await screen.findByText(/12–31 жовтня · період завершено/)).toBeTruthy();
   });
 
-  it("FLW-38@PoC FR 1: the web adds and divides nothing — the figures are the API's strings (a net flow that is not income minus expenses is shown as sent)", async () => {
+  it("FLW-38@poc FR 1: the web adds and divides nothing — the figures are the API's strings (a net flow that is not income minus expenses is shown as sent)", async () => {
     open(
       api({
         "GET /v1/budget/periods/2026-10/summary": {
@@ -265,8 +265,8 @@ describe("FLW-38@PoC FR 1: the figures of a finished month", () => {
   });
 });
 
-describe("FLW-38@PoC FR 3: the three largest changes against the average", () => {
-  it("FLW-38@PoC AC1: «Кафе і ресторани: ▲ 240 € до середнього, на 6 транзакцій більше» over «липень–вересень 2026»", async () => {
+describe("FLW-38@poc FR 3: the three largest changes against the average", () => {
+  it("FLW-38@poc AC1: «Кафе і ресторани: ▲ 240 € до середнього, на 6 транзакцій більше» over «липень–вересень 2026»", async () => {
     const fake = api();
     open(fake);
     await screen.findByText(/^Подорожі:/, { selector: "strong" });
@@ -286,7 +286,7 @@ describe("FLW-38@PoC FR 3: the three largest changes against the average", () =>
     expect(ask).toBeTruthy();
   });
 
-  it("FLW-38@PoC FR 3: the compare is asked for the month with the base «Середнє за 3 міс.» and the card opens the tab «Порівняння» on it", async () => {
+  it("FLW-38@poc FR 3: the compare is asked for the month with the base «Середнє за 3 міс.» and the card opens the tab «Порівняння» on it", async () => {
     const queries: string[] = [];
     const fake = api({
       "GET /v1/budget/compare": ((_c: never, u: URL) => {
@@ -301,7 +301,7 @@ describe("FLW-38@PoC FR 3: the three largest changes against the average", () =>
     expect(queries[0]).toContain("period=2026-10");
   });
 
-  it("FLW-38@PoC FR 3: fewer than three months of history — «за 2 міс.» beside the window", async () => {
+  it("FLW-38@poc FR 3: fewer than three months of history — «за 2 міс.» beside the window", async () => {
     open(
       api({
         "GET /v1/budget/compare": {
@@ -327,7 +327,7 @@ describe("FLW-38@PoC FR 3: the three largest changes against the average", () =>
     expect(seen(card())).toContain("за 2 міс.");
   });
 
-  it("FLW-38@PoC FR 3: no history (the base is not available) — a plain sentence, not an empty list", async () => {
+  it("FLW-38@poc FR 3: no history (the base is not available) — a plain sentence, not an empty list", async () => {
     open(
       api({
         "GET /v1/budget/compare": {
@@ -342,7 +342,7 @@ describe("FLW-38@PoC FR 3: the three largest changes against the average", () =>
     expect(await screen.findByText("Замало завершених місяців, щоб порівняти з середнім")).toBeTruthy();
   });
 
-  it("FLW-38@PoC UI error: the card fails alone — the figures and the payments stay, with «Спробувати ще раз» and the API's code", async () => {
+  it("FLW-38@poc UI error: the card fails alone — the figures and the payments stay, with «Спробувати ще раз» and the API's code", async () => {
     let calls = 0;
     const fake = api({
       "GET /v1/budget/compare": (() =>
@@ -357,8 +357,8 @@ describe("FLW-38@PoC FR 3: the three largest changes against the average", () =>
   });
 });
 
-describe("FLW-38@PoC FR 1: regular payments of the month", () => {
-  it("FLW-38@PoC FR 1: «жовтень · сплачено 7 з 7 · 1 із запізненням», every charge with its date, name, amount and the words of its status", async () => {
+describe("FLW-38@poc FR 1: regular payments of the month", () => {
+  it("FLW-38@poc FR 1: «жовтень · сплачено 7 з 7 · 1 із запізненням», every charge with its date, name, amount and the words of its status", async () => {
     open(api());
     const card = await waitFor(() => {
       const c = payments();
@@ -372,7 +372,7 @@ describe("FLW-38@PoC FR 1: regular payments of the month", () => {
     expect(rows[6]).toBe("25 жовт.Spotify Family11 €✓Сплачено 25 жовт.");
   });
 
-  it("FLW-38@PoC FR 1: a charge that was not paid says so in words (not only in colour) and the summary counts it", async () => {
+  it("FLW-38@poc FR 1: a charge that was not paid says so in words (not only in colour) and the summary counts it", async () => {
     const items = [
       charge(1, "2026-10-01", "1200.00"),
       charge(2, "2026-10-05", "9.99", { status: "overdue", paidOn: null, overdueDays: 26 }),
@@ -397,7 +397,7 @@ describe("FLW-38@PoC FR 1: regular payments of the month", () => {
     expect(text).toContain("Пропущено");
   });
 
-  it("FLW-38@PoC UI empty: a month without regular payments says so", async () => {
+  it("FLW-38@poc UI empty: a month without regular payments says so", async () => {
     open(
       api({
         "GET /v1/budget/periods/2026-10/summary": {
@@ -410,7 +410,7 @@ describe("FLW-38@PoC FR 1: regular payments of the month", () => {
     expect(within(payments()).queryByRole("list")).toBeNull();
   });
 
-  it("FLW-38@PoC FR 1: the regular payments are not known (null) — «поки невідомі», never an empty card of zeros", async () => {
+  it("FLW-38@poc FR 1: the regular payments are not known (null) — «поки невідомі», never an empty card of zeros", async () => {
     open(
       api({
         "GET /v1/budget/periods/2026-10/summary": { status: 200, body: summary({ regularPayments: null }) },
@@ -420,14 +420,14 @@ describe("FLW-38@PoC FR 1: regular payments of the month", () => {
     expect(seen(payments())).not.toContain("сплачено 0 з 0");
   });
 
-  it("FLW-38@PoC FR 1: a payment that is no longer in the list (or a list that did not load) keeps its date and amount under «Платіж»", async () => {
+  it("FLW-38@poc FR 1: a payment that is no longer in the list (or a list that did not load) keeps its date and amount under «Платіж»", async () => {
     open(api({ "GET /v1/recurring/payments": problem(500, "INTERNAL") }));
     await waitFor(() => expect(within(payments()).getAllByRole("listitem").length).toBe(7));
     expect(within(payments()).getAllByText("Платіж").length).toBe(7);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("FLW-38@PoC FR 1: a long month shows eight charges and «Показати всі · N» opens the rest", async () => {
+  it("FLW-38@poc FR 1: a long month shows eight charges and «Показати всі · N» opens the rest", async () => {
     const items = Array.from({ length: 14 }, (_, i) =>
       charge(i + 1, `2026-10-${String(i + 1).padStart(2, "0")}`, "10.00"),
     );
@@ -453,8 +453,8 @@ describe("FLW-38@PoC FR 1: regular payments of the month", () => {
   });
 });
 
-describe("FLW-38@PoC «Стани інтерфейсу»", () => {
-  it("FLW-38@PoC UI loading: a skeleton in the place of the figures while the summary comes", async () => {
+describe("FLW-38@poc «Стани інтерфейсу»", () => {
+  it("FLW-38@poc UI loading: a skeleton in the place of the figures while the summary comes", async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((r) => (release = r));
     const fake = api({
@@ -471,7 +471,7 @@ describe("FLW-38@PoC «Стани інтерфейсу»", () => {
     expect(await screen.findByText(/період завершено/)).toBeTruthy();
   });
 
-  it("FLW-38@PoC UI error: «Не вдалося завантажити бюджет», the budget's words and «Код: …», never the sign-in text; «Спробувати ще раз» asks again", async () => {
+  it("FLW-38@poc UI error: «Не вдалося завантажити бюджет», the budget's words and «Код: …», never the sign-in text; «Спробувати ще раз» asks again", async () => {
     let calls = 0;
     const fake = api({
       "GET /v1/budget/periods/2026-10/summary": (() =>
@@ -488,21 +488,21 @@ describe("FLW-38@PoC «Стани інтерфейсу»", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("FLW-38@PoC UI error: the function is off for the space (404 NOT_FOUND) — the budget's error, not the sign-in's", async () => {
+  it("FLW-38@poc UI error: the function is off for the space (404 NOT_FOUND) — the budget's error, not the sign-in's", async () => {
     open(api({ "GET /v1/budget/periods/2026-10/summary": problem(404, "NOT_FOUND") }));
     const alert = await screen.findByRole("alert");
     expect(seen(alert)).toContain("Бюджет зараз недоступний. Спробуйте пізніше");
     expect(seen(alert)).not.toContain("Реєстрація");
   });
 
-  it("FLW-38@PoC UI error: the network is down — «Не вдалося» with the budget's retry and no code", async () => {
+  it("FLW-38@poc UI error: the network is down — «Не вдалося» with the budget's retry and no code", async () => {
     open(api({ "GET /v1/budget/periods/2026-10/summary": "network" }));
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();
     expect(seen(alert)).not.toContain("Код:");
   });
 
-  it("FLW-38@PoC UI not finished: the month is not over (400 not_finished) — a note, not an error and no figures", async () => {
+  it("FLW-38@poc UI not finished: the month is not over (400 not_finished) — a note, not an error and no figures", async () => {
     open(
       api({
         "GET /v1/budget/periods/2026-10/summary": {
@@ -523,13 +523,13 @@ describe("FLW-38@PoC «Стани інтерфейсу»", () => {
     expect(document.querySelector("[data-figure]")).toBeNull();
   });
 
-  it("FLW-38@PoC UI before the budget start: «Бюджет ще не існував на цю дату» (404 BUDGET_PERIOD_BEFORE_START), not an error", async () => {
+  it("FLW-38@poc UI before the budget start: «Бюджет ще не існував на цю дату» (404 BUDGET_PERIOD_BEFORE_START), not an error", async () => {
     open(api({ "GET /v1/budget/periods/2026-10/summary": problem(404, "BUDGET_PERIOD_BEFORE_START") }));
     expect(await screen.findByText("Бюджет ще не існував на цю дату")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("FLW-38@PoC UI long names: a 60+ character name and a word without spaces keep their text whole (the layout wraps them, the card does not grow)", async () => {
+  it("FLW-38@poc UI long names: a 60+ character name and a word without spaces keep their text whole (the layout wraps them, the card does not grow)", async () => {
     const long = "Оплата річного членства в клубі любителів дуже довгих назв платежів у родині Синтетичних";
     const word = "Надзвичайнодовгаоднословеснаназвабезжоднихпробілівдлятеступеренесення";
     open(
@@ -560,7 +560,7 @@ describe("FLW-38@PoC «Стани інтерфейсу»", () => {
     expect(await screen.findByText(new RegExp(`^${word}:`), { selector: "strong" })).toBeTruthy();
   });
 
-  it("FLW-38@PoC UI en: the English strings of the screen", async () => {
+  it("FLW-38@poc UI en: the English strings of the screen", async () => {
     open(api(), "en");
     expect(await screen.findByText(/1–31 October · period finished/)).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Compared with the 3-month average" })).toBeTruthy();
@@ -568,7 +568,7 @@ describe("FLW-38@PoC «Стани інтерфейсу»", () => {
   });
 });
 
-describe("FLW-38@PoC BUD-02 FR 16: the page «Бюджет» shows the summary for a finished month", () => {
+describe("FLW-38@poc BUD-02 FR 16: the page «Бюджет» shows the summary for a finished month", () => {
   // The page takes the current month from the space's «сьогодні»: pin the clock so the test does not depend on the real date.
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -612,7 +612,7 @@ describe("FLW-38@PoC BUD-02 FR 16: the page «Бюджет» shows the summary f
     "GET /v1/recurring/payments": { status: 200, body: paymentList() } as Reply,
   };
 
-  it("FLW-38@PoC FR 1: October (past) shows the summary above the categories and takes «Можна витратити» and the income card out", async () => {
+  it("FLW-38@poc FR 1: October (past) shows the summary above the categories and takes «Можна витратити» and the income card out", async () => {
     const fake = fakeApi({
       ...base,
       "GET /v1/budget/periods/2026-10": { status: 200, body: periodBody("past") },
@@ -626,7 +626,7 @@ describe("FLW-38@PoC BUD-02 FR 16: the page «Бюджет» shows the summary f
     expect(screen.queryByText("План доходу")).toBeNull();
   });
 
-  it("FLW-38@PoC FR 1: the current month does not ask for the summary (it would answer not_finished)", async () => {
+  it("FLW-38@poc FR 1: the current month does not ask for the summary (it would answer not_finished)", async () => {
     const fake = fakeApi({
       ...base,
       "GET /v1/budget/periods/2026-11": { status: 200, body: periodBody("current") },
@@ -638,8 +638,8 @@ describe("FLW-38@PoC BUD-02 FR 16: the page «Бюджет» shows the summary f
   });
 });
 
-describe("FLW-38@PoC «Стани інтерфейсу»: requests", () => {
-  it("FLW-38@PoC UI requests: each endpoint of the screen is asked once, and not again after the answers arrive (no request loop)", async () => {
+describe("FLW-38@poc «Стани інтерфейсу»: requests", () => {
+  it("FLW-38@poc UI requests: each endpoint of the screen is asked once, and not again after the answers arrive (no request loop)", async () => {
     const fake = api();
     open(fake);
     await waitFor(() => expect(screen.getByText("Кафе і ресторани", { exact: false })).toBeTruthy());
@@ -657,7 +657,7 @@ describe("FLW-38@PoC «Стани інтерфейсу»: requests", () => {
     expect(asked()).toEqual(first);
   });
 
-  it("DS-04@PoC FR 2: the period summary shows whole units (3 144,46 → «3 144 €», delta «▲ 144 €»), never kopecks", async () => {
+  it("DS-04@poc FR 2: the period summary shows whole units (3 144,46 → «3 144 €», delta «▲ 144 €»), never kopecks", async () => {
     open(api());
     await screen.findByText(/період завершено/);
     expect(seen(figure("expenses"))).not.toMatch(/\d,\d{2}/);

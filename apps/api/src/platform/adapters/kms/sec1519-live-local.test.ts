@@ -5,7 +5,7 @@ import { keyManagement } from "./index.ts";
 import { noVault } from "./no-vault.ts";
 
 /**
- * Security review of PR #1519 (ARC-06@MVP FR 1; the second lock of the review of #141): a process in `live` mode
+ * Security review of PR #1519 (ARC-06@beta FR 1; the second lock of the review of #141): a process in `live` mode
  * whose environment is not recognised as staging or production (a mislabelled `WS_TELEMETRY_ENVIRONMENT`, e.g.
  * `prod`) must not wrap space keys with the fixed-label master key, whose source is public. Before #1519 it failed
  * closed; #1519 made it the local fixed-label KMS. A local installation's own key file stays allowed.

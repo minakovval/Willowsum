@@ -10,7 +10,7 @@ import { personWithSpace } from "./erasure-helpers.ts";
 import { apiDir, householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * FIN-04@PoC FR 9 on demand (wave-4 row 17, PoC exit condition 5): `scripts/ledger-integrity.ts` — what
+ * FIN-04@poc FR 9 on demand (wave-4 row 17, PoC exit condition 5): `scripts/ledger-integrity.ts` — what
  * `pnpm local:integrity` runs on the owner's `ws_dev` — as a process on a synthetic test database. It finds what the
  * daily check finds, prints counts only (no amounts, names, ids or URL), changes nothing, and exits 0 / 1 / 2.
  */
@@ -110,8 +110,8 @@ function expectNoOwnerData(out: string) {
   expect(out).not.toMatch(/\d[.,]\d/);
 }
 
-describe("FIN-04@PoC FR 9: the integrity check on demand", () => {
-  it("FIN-04@PoC FR 9: a clean journal — exit 0, every count 0, counts only (no amounts, names, ids or URL)", async () => {
+describe("FIN-04@poc FR 9: the integrity check on demand", () => {
+  it("FIN-04@poc FR 9: a clean journal — exit 0, every count 0, counts only (no amounts, names, ids or URL)", async () => {
     expect(await daily()).toEqual({
       "unbalanced-entry": 0,
       "empty-entry": 0,
@@ -132,7 +132,7 @@ describe("FIN-04@PoC FR 9: the integrity check on demand", () => {
     expectNoOwnerData(stdout + stderr);
   });
 
-  it("FIN-04@PoC FR 9: violations — exit 1 and the same counts as the daily check, still without owner data", async () => {
+  it("FIN-04@poc FR 9: violations — exit 1 and the same counts as the daily check, still without owner data", async () => {
     const other = await personWithSpace(db, "integrity-2");
     await damage(async (q) => {
       // Two entries without postings (one per space) and one posting on another space's account.
@@ -165,14 +165,14 @@ describe("FIN-04@PoC FR 9: the integrity check on demand", () => {
     expect(stdout).not.toContain(other.householdId);
   });
 
-  it("FIN-04@PoC FR 9: the run is read-only — every row of every table is the same after it, the alert claims too", async () => {
+  it("FIN-04@poc FR 9: the run is read-only — every row of every table is the same after it, the alert claims too", async () => {
     const before = await snapshot();
     const { code } = await script();
     expect(code).toBe(1);
     expect(await snapshot()).toBe(before);
   });
 
-  it("FIN-04@PoC FR 9: its session cannot write — PostgreSQL refuses a write in its transactions (25006)", async () => {
+  it("FIN-04@poc FR 9: its session cannot write — PostgreSQL refuses a write in its transactions (25006)", async () => {
     const client = new pg.Client({ connectionString: db.url, options: READ_ONLY_OPTIONS });
     await client.connect();
     try {
@@ -191,7 +191,7 @@ describe("FIN-04@PoC FR 9: the integrity check on demand", () => {
     }
   });
 
-  it("FIN-04@PoC FR 9: a database that does not exist — exit 2, a fixed message, no URL or password", async () => {
+  it("FIN-04@poc FR 9: a database that does not exist — exit 2, a fixed message, no URL or password", async () => {
     const url = new URL(db.url);
     url.pathname = "/ws_t_missing_00000000";
     const { code, stdout, stderr } = await script(url.toString());
@@ -202,7 +202,7 @@ describe("FIN-04@PoC FR 9: the integrity check on demand", () => {
     if (url.password) expect(stderr).not.toContain(url.password);
   });
 
-  it("FIN-04@PoC FR 9: a server not on this machine is refused with exit 2 before any connection", async () => {
+  it("FIN-04@poc FR 9: a server not on this machine is refused with exit 2 before any connection", async () => {
     const url = new URL(db.url);
     url.hostname = "db.example.test";
     const { code, stderr } = await script(url.toString());
@@ -211,7 +211,7 @@ describe("FIN-04@PoC FR 9: the integrity check on demand", () => {
     expect(stderr).not.toContain("db.example.test");
   });
 
-  it("FIN-04@PoC FR 9: a URL the driver cannot use (a missing certificate file) — exit 2, a fixed message, no stack", async () => {
+  it("FIN-04@poc FR 9: a URL the driver cannot use (a missing certificate file) — exit 2, a fixed message, no stack", async () => {
     const url = new URL(db.url);
     url.searchParams.set("sslmode", "verify-full");
     url.searchParams.set("sslrootcert", "/nonexistent/root.crt");

@@ -6,7 +6,7 @@ import { seedHistory, type History } from "./flw38-seed.ts";
 import { daysIn, shiftMonth, World, worldToday } from "./world.ts";
 
 /**
- * FLW-38@PoC «Підсумок періоду і порівняння витрат» end to end (wave 2, row 149): a person signs in and the real API
+ * FLW-38@poc «Підсумок періоду і порівняння витрат» end to end (wave 2, row 149): a person signs in and the real API
  * answers every screen of the flow in a real browser at 1280 px — «Підсумок періоду» of a finished month, «Порівняння»,
  * «Тренд», «Грошовий потік», the mark «Одноразова витрата» in the transaction's details, the plan «План» whose change
  * does not touch a finished month. The state is built through the API relative to today (flw38-seed.ts); the clock is the
@@ -18,7 +18,7 @@ test.describe.configure({ mode: "serial" });
 let world: World;
 let h: History;
 let p: Page;
-// The space's «сьогодні» (today(space), ARC-03@PoC FR 7): the whole run reads the budget's periods by that day.
+// The space's «сьогодні» (today(space), ARC-03@poc FR 7): the whole run reads the budget's periods by that day.
 const today = worldToday();
 const month = today.slice(0, 7);
 const last = shiftMonth(month, -1);
@@ -64,8 +64,8 @@ const open = async (hash: string) => {
   await p.goto(`/#${hash}`);
 };
 
-test.describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finished month", () => {
-  test("FLW-38@PoC FR 1, AC5: October-like month — income 4 000 €, expenses 3 100 € against the plan 3 400 €, net flow 900 €, savings rate 22,5 %, with the snapshot of the plan", async () => {
+test.describe("FLW-38@poc FR 1: «Підсумок періоду» of a finished month", () => {
+  test("FLW-38@poc FR 1, AC5: October-like month — income 4 000 €, expenses 3 100 € against the plan 3 400 €, net flow 900 €, savings rate 22,5 %, with the snapshot of the plan", async () => {
     await open(`/planning/budget?period=${last}`);
     await expect(main()).toContainText("період завершено");
     await expect(main()).toContainText("план — знімок на");
@@ -91,7 +91,7 @@ test.describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finishe
     expect(rows.find((r) => r["period"] === last)?.["income"]).toBe("4000.00");
   });
 
-  test("FLW-38@PoC EC1: a month without income — the savings rate is «–», not 0 % and not an error", async () => {
+  test("FLW-38@poc EC1: a month without income — the savings rate is «–», not 0 % and not an error", async () => {
     // Five months before: a month of the budget with an expense and no income.
     await open(`/planning/budget/money-flow?type=month&period=${shiftMonth(month, -5)}`);
     const kpi = main()
@@ -108,8 +108,8 @@ test.describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finishe
   });
 });
 
-test.describe("FLW-38@PoC «Стани інтерфейсу»: requests", () => {
-  test("FLW-38@PoC UI requests: «Підсумок періоду» asks each endpoint once and not again while it stays open (no request loop, the fix of PR 689)", async () => {
+test.describe("FLW-38@poc «Стани інтерфейсу»: requests", () => {
+  test("FLW-38@poc UI requests: «Підсумок періоду» asks each endpoint once and not again while it stays open (no request loop, the fix of PR 689)", async () => {
     const asked: string[] = [];
     const count = (r: { url(): string }) => {
       const path = new URL(r.url()).pathname;
@@ -129,8 +129,8 @@ test.describe("FLW-38@PoC «Стани інтерфейсу»: requests", () => 
   });
 });
 
-test.describe("FLW-38@PoC FR 3: the largest changes", () => {
-  test("FLW-38@PoC AC1: the average of 3 months «Кафе і ресторани» 260 €, the month 500 € in 8 transactions — «Кафе і ресторани: ▲ 240 € до середнього, на 6 транзакцій більше»", async () => {
+test.describe("FLW-38@poc FR 3: the largest changes", () => {
+  test("FLW-38@poc AC1: the average of 3 months «Кафе і ресторани» 260 €, the month 500 € in 8 transactions — «Кафе і ресторани: ▲ 240 € до середнього, на 6 транзакцій більше»", async () => {
     await open(`/planning/budget?period=${last}`);
     await expect(main()).toContainText("Порівняно з середнім за 3 міс.");
     const cafes = main().locator("li", { hasText: "Кафе і ресторани" });
@@ -139,17 +139,17 @@ test.describe("FLW-38@PoC FR 3: the largest changes", () => {
     // The card opens «Порівняння» of the month with the same base.
     await main().locator('a[href*="base=avg3"]').click();
     await expect(p).toHaveURL(/\/compare\?.*base=avg3/);
-    // UX-09@PoC: the page head is «Бюджет»; «Порівняння» is its selected tab.
+    // UX-09@poc: the page head is «Бюджет»; «Порівняння» is its selected tab.
     await expect(main().getByRole("tab", { name: "Порівняння", selected: true })).toBeVisible();
   });
 });
 
-test.describe("FLW-38@PoC FR 2: «Порівняння»", () => {
-  test("FLW-38@PoC AC2, FR 2: today is day d — «Попередній період» compares days 1–d of both periods; «Повний попередній період» shows all of the earlier one", async () => {
+test.describe("FLW-38@poc FR 2: «Порівняння»", () => {
+  test("FLW-38@poc AC2, FR 2: today is day d — «Попередній період» compares days 1–d of both periods; «Повний попередній період» shows all of the earlier one", async () => {
     const budgetDay = Number(today.slice(8));
     const day = Math.min(budgetDay, daysIn(last));
     await open(`/planning/budget/compare?type=month&period=${month}`);
-    // UX-09@PoC: the page head is «Бюджет»; «Порівняння» is its selected tab.
+    // UX-09@poc: the page head is «Бюджет»; «Порівняння» is its selected tab.
     await expect(main().getByRole("tab", { name: "Порівняння", selected: true })).toBeVisible();
     // The window of the day: «1–21 лист. 2026 · база на ту саму дату: 1–21 жовт. 2026».
     const windowText = main().getByText(/база на ту саму дату/);
@@ -176,7 +176,7 @@ test.describe("FLW-38@PoC FR 2: «Порівняння»", () => {
     await expect(main().getByText(/база на ту саму дату/)).toBeVisible();
   });
 
-  test("FLW-38@PoC AC4, FR 2: less than a year of data — «Той самий період минулого року» is inactive with the reason and the offer to import old statements", async () => {
+  test("FLW-38@poc AC4, FR 2: less than a year of data — «Той самий період минулого року» is inactive with the reason and the offer to import old statements", async () => {
     await open(`/planning/budget/compare?type=month&period=${month}`);
     await main()
       .getByRole("combobox", { name: /Порівняти з/ })
@@ -193,7 +193,7 @@ test.describe("FLW-38@PoC FR 2: «Порівняння»", () => {
     await expect(main()).toContainText("Базу порівняння не можна показати: за її дати немає даних.");
   });
 
-  test("FLW-38@PoC FR 2: the bases «Середнє за 3 / 6 / 12 міс.», the view «Рік: план і факт» (12 months by categories; 16 columns: the category, 12 months, the year, the plan and the difference) and the type of the period", async () => {
+  test("FLW-38@poc FR 2: the bases «Середнє за 3 / 6 / 12 міс.», the view «Рік: план і факт» (12 months by categories; 16 columns: the category, 12 months, the year, the plan and the difference) and the type of the period", async () => {
     await open(`/planning/budget/compare?type=month&period=${month}&base=avg3`);
     const header = main().getByRole("table", { name: "Витрати" }).getByRole("columnheader");
     await expect(header.nth(4)).toHaveText(/Сер\. за 3\sміс\./);
@@ -218,8 +218,8 @@ test.describe("FLW-38@PoC FR 2: «Порівняння»", () => {
   });
 });
 
-test.describe("FLW-38@PoC FR 4: «Одноразова витрата»", () => {
-  test("FLW-38@PoC AC3, FR 4: «Ремонт даху» 3 500 € marked «Одноразова витрата» in its details — the average of 6 months leaves it out, the fact of its month keeps it; unmarked, it counts again", async () => {
+test.describe("FLW-38@poc FR 4: «Одноразова витрата»", () => {
+  test("FLW-38@poc AC3, FR 4: «Ремонт даху» 3 500 € marked «Одноразова витрата» in its details — the average of 6 months leaves it out, the fact of its month keeps it; unmarked, it counts again", async () => {
     const roofMonth = shiftMonth(month, -3);
     const dim = (base: string) => `/planning/budget/compare?type=month&period=${base}&base=avg6`;
     const row = () => main().getByRole("table", { name: "Витрати" }).getByRole("row", { name: /^Дім/ });
@@ -237,7 +237,7 @@ test.describe("FLW-38@PoC FR 4: «Одноразова витрата»", () => 
       .click();
     await expect(p).toHaveURL(/#\/money\/transactions/);
     await main().getByText("Ремонт даху").first().click();
-    // DS-01@PoC AC20: a click on the row opens the details as a side panel; the list stays under it, the address does not change.
+    // DS-01@poc AC20: a click on the row opens the details as a side panel; the list stays under it, the address does not change.
     await expect(p).toHaveURL(/#\/money\/transactions/);
     const mark = p.getByRole("switch", { name: "Одноразова витрата" });
     await expect(mark).not.toBeChecked();
@@ -265,8 +265,8 @@ test.describe("FLW-38@PoC FR 4: «Одноразова витрата»", () => 
   });
 });
 
-test.describe("FLW-38@PoC FR 5: the plan for the next period", () => {
-  test("FLW-38@PoC FR 5: «Продукти» of the next month changed in «План» — it acts from that month, the finished month keeps the plan of its snapshot (3 400 €)", async () => {
+test.describe("FLW-38@poc FR 5: the plan for the next period", () => {
+  test("FLW-38@poc FR 5: «Продукти» of the next month changed in «План» — it acts from that month, the finished month keeps the plan of its snapshot (3 400 €)", async () => {
     const next = shiftMonth(month, 1);
     const monthName = MONTHS[Number(next.slice(5)) - 1]!.toLowerCase();
     await open("/planning/budget/plan");
@@ -299,10 +299,10 @@ test.describe("FLW-38@PoC FR 5: the plan for the next period", () => {
   });
 });
 
-test.describe("FLW-38@PoC FR 6: «Тренд» and «Грошовий потік»", () => {
+test.describe("FLW-38@poc FR 6: «Тренд» and «Грошовий потік»", () => {
   const bars = () => main().getByRole("button", { name: /^Витрати, / });
 
-  test("FLW-38@PoC FR 6: «Тренд» — columns of spending for «1М · 3М · 1Р · Усе», the lines of income and plan, the filter of a category, the view button inactive, a column opens the transactions of the period", async () => {
+  test("FLW-38@poc FR 6: «Тренд» — columns of spending for «1М · 3М · 1Р · Усе», the lines of income and plan, the filter of a category, the view button inactive, a column opens the transactions of the period", async () => {
     await open("/planning/budget/trend");
     await expect(bars()).toHaveCount(6);
     await main().getByRole("radio", { name: "1М" }).check();
@@ -335,7 +335,7 @@ test.describe("FLW-38@PoC FR 6: «Тренд» and «Грошовий потік
     await expect(main()).toContainText("Знайдено");
   });
 
-  test("FLW-38@PoC FR 6: «Грошовий потік» — the types «Місяць», «Квартал», «З початку року», «Рік»; the views «Місяць» and «Помісячно»; the charts have one view, its button inactive", async () => {
+  test("FLW-38@poc FR 6: «Грошовий потік» — the types «Місяць», «Квартал», «З початку року», «Рік»; the views «Місяць» and «Помісячно»; the charts have one view, its button inactive", async () => {
     await open(`/planning/budget/money-flow?type=month&period=${last}`);
     await expect(main()).toContainText("Куди пішов дохід");
     await expect(main()).toContainText("Розрахунок");
@@ -362,8 +362,8 @@ test.describe("FLW-38@PoC FR 6: «Тренд» and «Грошовий потік
   });
 });
 
-test.describe("FLW-38@PoC AC5: «Грошовий потік»", () => {
-  test("FLW-38@PoC AC5: income 4 000 € and expenses 3 100 € — net flow 900 €, savings rate 22,5 %", async () => {
+test.describe("FLW-38@poc AC5: «Грошовий потік»", () => {
+  test("FLW-38@poc AC5: income 4 000 € and expenses 3 100 € — net flow 900 €, savings rate 22,5 %", async () => {
     await open(`/planning/budget/money-flow?type=month&period=${last}`);
     const kpi = (name: string) =>
       main()
@@ -376,8 +376,8 @@ test.describe("FLW-38@PoC AC5: «Грошовий потік»", () => {
   });
 });
 
-test.describe("FLW-38@PoC EC2: a split transaction", () => {
-  test("FLW-38@PoC EC2: «Продукти» 1 250 € split into «Продукти» 1 000 € and «Дім» 250 € — every screen counts the parts, the month's total does not change", async () => {
+test.describe("FLW-38@poc EC2: a split transaction", () => {
+  test("FLW-38@poc EC2: «Продукти» 1 250 € split into «Продукти» 1 000 € and «Дім» 250 € — every screen counts the parts, the month's total does not change", async () => {
     await world.api("POST", `/v1/transactions/${h.splittableId}/split`, {
       mode: "categories",
       parts: [

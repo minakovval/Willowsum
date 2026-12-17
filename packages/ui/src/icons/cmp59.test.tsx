@@ -8,8 +8,8 @@ import { IconButton } from "./IconButton.tsx";
 
 afterEach(cleanup);
 
-describe("CMP-59@PoC IconButton", () => {
-  it("CMP-59@PoC AC1: «Параметри» is the sliders icon, not «…»", () => {
+describe("CMP-59@poc IconButton", () => {
+  it("CMP-59@poc AC1: «Параметри» is the sliders icon, not «…»", () => {
     const { container } = render(<IconButton icon="options" label="Параметри" />);
     const more = render(<Icon name="more" size={20} inButton />);
     const svg = container.querySelector("svg")!;
@@ -24,7 +24,7 @@ describe("CMP-59@PoC IconButton", () => {
     expect(container.textContent).not.toMatch(/…|⋯|\.\.\./);
   });
 
-  it('CMP-59@PoC AC3: a button that opens a menu reports aria-expanded="true" while the menu is open', () => {
+  it('CMP-59@poc AC3: a button that opens a menu reports aria-expanded="true" while the menu is open', () => {
     const { getByRole } = render(
       <I18nProvider>
         <MenuButton
@@ -49,7 +49,7 @@ describe("CMP-59@PoC IconButton", () => {
   const unnamedButtons = (root: HTMLElement) =>
     queryAllByRole(root, "button", { name: (name) => name.trim() === "" });
 
-  it("CMP-59@PoC AC4: the automatic accessibility check does not pass an icon button without an accessible name", () => {
+  it("CMP-59@poc AC4: the automatic accessibility check does not pass an icon button without an accessible name", () => {
     // A bare icon-only button, as a developer might write it: the check finds it.
     const bare = render(
       <button type="button" className="ws-icon-button">
@@ -70,7 +70,7 @@ describe("CMP-59@PoC IconButton", () => {
     expect(screen.getByRole("button", { name: "Параметри" })).toBeTruthy();
   });
 
-  it("CMP-59@PoC AC6: a single-action icon button has its own action icon and its own tooltip on hover and focus, and Esc closes it", () => {
+  it("CMP-59@poc AC6: a single-action icon button has its own action icon and its own tooltip on hover and focus, and Esc closes it", () => {
     const { container } = render(<IconButton icon="trash" label="Видалити" />);
     const button = screen.getByRole("button", { name: "Видалити" });
     const more = render(<Icon name="more" size={20} inButton />);

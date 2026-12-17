@@ -23,7 +23,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * The server part of the rule editor's raw table (IMP-09@PoC FR 2 (server window), AC9 (server: the size for the caption), EC1, EC2) on a real PostgreSQL through the real
+ * The server part of the rule editor's raw table (IMP-09@poc FR 2 (server window), AC9 (server: the size for the caption), EC1, EC2) on a real PostgreSQL through the real
  * API and the real parse worker: a window of an XLSX original's sheet as text, a sheet chosen by name, an IBAN masked,
  * reading changes nothing. Another space, a scoped member, a text file and an unknown sheet are «not found». Synthetic
  * data only; the clock is the test's.
@@ -239,8 +239,8 @@ interface Win {
 const table = (space: Space, b: { batchId: string; fileId: string }, query = "") =>
   call(space, "GET", fileUrl(b, `review/table${query}`));
 
-describe("IMP-09@PoC FR 2: the raw table of the stored workbook for the rule editor", () => {
-  it("IMP-09@PoC FR 2 (server window), AC9 (server: the size for the caption): the window is 200 rows by default with the sheets and the size, so «показано 50 з 312 рядків» can be written; the next window goes on from the row after", async () => {
+describe("IMP-09@poc FR 2: the raw table of the stored workbook for the rule editor", () => {
+  it("IMP-09@poc FR 2 (server window), AC9 (server: the size for the caption): the window is 200 rows by default with the sheets and the size, so «показано 50 з 312 рядків» can be written; the next window goes on from the row after", async () => {
     const space = await newSpace();
     const b = await parsed(space, BOOK, space.eur);
     const first = (await table(space, b)).json() as Win;
@@ -262,7 +262,7 @@ describe("IMP-09@PoC FR 2: the raw table of the stored workbook for the rule edi
     expect((await table(space, b, "?from=0")).statusCode).toBe(400);
   });
 
-  it("IMP-09@PoC FR 2: the sheet is chosen by name", async () => {
+  it("IMP-09@poc FR 2: the sheet is chosen by name", async () => {
     const space = await newSpace();
     const b = await parsed(space, BOOK, space.eur);
     const second = (await table(space, b, `?sheet=${encodeURIComponent("Другий")}`)).json() as Win;
@@ -270,7 +270,7 @@ describe("IMP-09@PoC FR 2: the raw table of the stored workbook for the rule edi
     expect(second.rows[1]).toEqual({ row: 2, cells: ["01.04.2026", "1.00"] });
   });
 
-  it("IMP-09@PoC FR 2: an IBAN keeps its last 4 characters and a long cell is cut — the window holds nothing of the file beyond its cells", async () => {
+  it("IMP-09@poc FR 2: an IBAN keeps its last 4 characters and a long cell is cut — the window holds nothing of the file beyond its cells", async () => {
     const space = await newSpace();
     const b = await parsed(space, BOOK, space.eur);
     const w = (await table(space, b, "?from=300&rows=5")).json() as Win;
@@ -281,7 +281,7 @@ describe("IMP-09@PoC FR 2: the raw table of the stored workbook for the rule edi
     expect(JSON.stringify(w)).not.toContain(OTHER_IBAN);
   });
 
-  it("IMP-09@PoC FR 2: reading changes nothing — the same window twice is the same, and the batch is as it was", async () => {
+  it("IMP-09@poc FR 2: reading changes nothing — the same window twice is the same, and the batch is as it was", async () => {
     const space = await newSpace();
     const b = await parsed(space, BOOK, space.eur);
     const one = (await table(space, b, "?rows=20")).body;
@@ -290,7 +290,7 @@ describe("IMP-09@PoC FR 2: the raw table of the stored workbook for the rule edi
     expect(batch.json()).toMatchObject({ state: "needs-review", version: 5 });
   });
 
-  it("IMP-09@PoC FR 2: another space, a scoped member and a file not of the batch — «not found»; an unparsed file — 409 without a value", async () => {
+  it("IMP-09@poc FR 2: another space, a scoped member and a file not of the batch — «not found»; an unparsed file — 409 without a value", async () => {
     const space = await newSpace();
     const stranger = await newSpace();
     const b = await parsed(space, BOOK, space.eur);
@@ -304,13 +304,13 @@ describe("IMP-09@PoC FR 2: the raw table of the stored workbook for the rule edi
     expect(leakText(res.body)).not.toContain("Покупка");
   });
 
-  it("IMP-09@PoC EC2: an unknown sheet is «Частину таблиці не знайдено» — 404", async () => {
+  it("IMP-09@poc EC2: an unknown sheet is «Частину таблиці не знайдено» — 404", async () => {
     const space = await newSpace();
     const b = await parsed(space, BOOK, space.eur);
     expect((await table(space, b, "?sheet=Немає")).statusCode).toBe(404);
   });
 
-  it("IMP-09@PoC EC1: a text file has no server window — 404; its table comes from the original in the browser", async () => {
+  it("IMP-09@poc EC1: a text file has no server window — 404; its table comes from the original in the browser", async () => {
     const space = await newSpace();
     const b = await parsed(
       space,

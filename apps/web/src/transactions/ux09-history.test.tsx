@@ -10,7 +10,7 @@ import { filteredTransactionsPath } from "./filters.ts";
 import { TransactionsPage } from "./TransactionsPage.tsx";
 
 /**
- * UX-09@PoC AC 3, AC 4, FR 9: the list of «Транзакції» alone (no App): from an account card with its filter, and
+ * UX-09@poc AC 3, AC 4, FR 9: the list of «Транзакції» alone (no App): from an account card with its filter, and
  * back from a record with the page, the filters and the scroll position. Synthetic data only.
  */
 const SAVINGS = "00000000-0000-4000-8000-000000000003";
@@ -143,8 +143,8 @@ afterEach(() => {
   Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
 });
 
-describe("UX-09@PoC history", () => {
-  it("UX-09@PoC AC 3: from the account card the list opens with the chip «Рахунок: Ощадний», and «Назад» returns to the card, not to «Бюджет»", async () => {
+describe("UX-09@poc history", () => {
+  it("UX-09@poc AC 3: from the account card the list opens with the chip «Рахунок: Ощадний», and «Назад» returns to the card, not to «Бюджет»", async () => {
     // The user came from «Планування › Бюджет» to the card, then pressed the link of the card.
     window.location.hash = "#/planning/budget";
     window.location.hash = `#${accountPath(SAVINGS)}`;
@@ -160,7 +160,7 @@ describe("UX-09@PoC history", () => {
     expect(window.location.hash).toBe(`#${accountPath(SAVINGS)}`);
   });
 
-  it("UX-09@PoC AC 4: on page 2 with a filter and a scroll, opening a record and «Назад» restores the same page, filters and position", async () => {
+  it("UX-09@poc AC 4: on page 2 with a filter and a scroll, opening a record and «Назад» restores the same page, filters and position", async () => {
     window.location.hash = `#${filteredTransactionsPath({ account: SAVINGS })}`;
     const first = open();
     await waitFor(() => expect(chips()).toEqual(["Рахунок: Ощадний ··1180"]));

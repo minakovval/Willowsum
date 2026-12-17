@@ -4,7 +4,7 @@ import { transactionRows } from "../src/modules/transactions/adapters/queue/hand
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * ARC-04@PoC FR 2 (#257 item 3): the hand-offs of a deleted transaction take turns — a deleted row has nothing to lock,
+ * ARC-04@poc FR 2 (#257 item 3): the hand-offs of a deleted transaction take turns — a deleted row has nothing to lock,
  * so the hand-off locks its id; before, two of them (the route's and the worker's) ran at once and one failed with a
  * temporary `LedgerError`. Real PostgreSQL, synthetic ids.
  */
@@ -18,8 +18,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("ARC-04@PoC FR 2: two hand-offs of one deleted transaction do not run at once", () => {
-  it("ARC-04@PoC FR 2: the second waits until the first has committed; another transaction's hand-off does not wait", async () => {
+describe("ARC-04@poc FR 2: two hand-offs of one deleted transaction do not run at once", () => {
+  it("ARC-04@poc FR 2: the second waits until the first has committed; another transaction's hand-off does not wait", async () => {
     const accountId = randomUUID();
     const { householdId } = await householdSpaces(db).ensureFirstSpace({
       accountId,

@@ -20,7 +20,7 @@ import { createRecurringServices } from "../src/modules/recurring/index.ts";
 import { createTransactionHistory, createTransactionsServices } from "../src/modules/transactions/index.ts";
 
 /**
- * ARC-03@PoC FR 7 (wave 2 plan row 178): transactions, recurring and goals take «сьогодні» from `today(space)` (module
+ * ARC-03@poc FR 7 (wave 2 plan row 178): transactions, recurring and goals take «сьогодні» from `today(space)` (module
  * household) — the space's own time zone, not Kyiv's. Each moment below is near midnight in one zone, where the space's
  * date and the Kyiv date differ, so each assertion fails with the old Kyiv «today»:
  * - 2026-11-17 00:30 UTC: America/Los_Angeles — 2026-11-16 16:30; Kyiv — already 2026-11-17 02:30;
@@ -183,8 +183,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("ARC-03@PoC FR 7: transactions take «сьогодні» from today(space)", () => {
-  it("ARC-03@PoC FR 7 (FIN-03@PoC AC29): America/Los_Angeles, 2026-11-16 16:30 local — 2026-11-17 is saved (one-day margin), 2026-11-18 is a future date", async () => {
+describe("ARC-03@poc FR 7: transactions take «сьогодні» from today(space)", () => {
+  it("ARC-03@poc FR 7 (FIN-03@poc AC29): America/Los_Angeles, 2026-11-16 16:30 local — 2026-11-17 is saved (one-day margin), 2026-11-18 is a future date", async () => {
     now = LA_MOMENT;
     const space = await newSpace("America/Los_Angeles");
     const accountId = await account(space);
@@ -194,7 +194,7 @@ describe("ARC-03@PoC FR 7: transactions take «сьогодні» from today(spa
     expect(future.json().errors).toEqual([{ in: "body", path: "date", issue: "date_in_future" }]);
   });
 
-  it("ARC-03@PoC FR 7 (FIN-03@PoC AC29): Pacific/Kiritimati, already 2026-11-17 11:30 local — 2026-11-18 is saved, 2026-11-19 is a future date", async () => {
+  it("ARC-03@poc FR 7 (FIN-03@poc AC29): Pacific/Kiritimati, already 2026-11-17 11:30 local — 2026-11-18 is saved, 2026-11-19 is a future date", async () => {
     now = KIRITIMATI_MOMENT;
     const space = await newSpace("Pacific/Kiritimati");
     const accountId = await account(space);
@@ -206,8 +206,8 @@ describe("ARC-03@PoC FR 7: transactions take «сьогодні» from today(spa
   });
 });
 
-describe("ARC-03@PoC FR 7: recurring takes «сьогодні» from today(space)", () => {
-  it("ARC-03@PoC FR 7: America/Los_Angeles — a payment added on 2026-11-16; «Призупинити» to 2026-11-16 is not after today, to 2026-11-17 is", async () => {
+describe("ARC-03@poc FR 7: recurring takes «сьогодні» from today(space)", () => {
+  it("ARC-03@poc FR 7: America/Los_Angeles — a payment added on 2026-11-16; «Призупинити» to 2026-11-16 is not after today, to 2026-11-17 is", async () => {
     now = LA_MOMENT;
     const space = await newSpace("America/Los_Angeles");
     const id = await payment(space);
@@ -219,7 +219,7 @@ describe("ARC-03@PoC FR 7: recurring takes «сьогодні» from today(space
     expect(tomorrow.statusCode, tomorrow.body).toBe(200);
   });
 
-  it("ARC-03@PoC FR 7: Pacific/Kiritimati — a payment added on 2026-11-17; «Призупинити» to 2026-11-17 is not after today, to 2026-11-18 is", async () => {
+  it("ARC-03@poc FR 7: Pacific/Kiritimati — a payment added on 2026-11-17; «Призупинити» to 2026-11-17 is not after today, to 2026-11-18 is", async () => {
     now = KIRITIMATI_MOMENT;
     const space = await newSpace("Pacific/Kiritimati");
     const id = await payment(space);
@@ -231,8 +231,8 @@ describe("ARC-03@PoC FR 7: recurring takes «сьогодні» from today(space
   });
 });
 
-describe("ARC-03@PoC FR 7: goals take «сьогодні» from today(space)", () => {
-  it("ARC-03@PoC FR 7: America/Los_Angeles — a goal to 2026-11-16 is not in the past and is created on 2026-11-16", async () => {
+describe("ARC-03@poc FR 7: goals take «сьогодні» from today(space)", () => {
+  it("ARC-03@poc FR 7: America/Los_Angeles — a goal to 2026-11-16 is not in the past and is created on 2026-11-16", async () => {
     now = LA_MOMENT;
     const space = await newSpace("America/Los_Angeles");
     const res = await goal(space, "2026-11-16");
@@ -240,7 +240,7 @@ describe("ARC-03@PoC FR 7: goals take «сьогодні» from today(space)", (
     expect(res.json()).toMatchObject({ targetDate: "2026-11-16", createdOn: "2026-11-16" });
   });
 
-  it("ARC-03@PoC FR 7: Pacific/Kiritimati — a goal to 2026-11-16 is in the past; one to 2026-11-17 is created on 2026-11-17", async () => {
+  it("ARC-03@poc FR 7: Pacific/Kiritimati — a goal to 2026-11-16 is in the past; one to 2026-11-17 is created on 2026-11-17", async () => {
     now = KIRITIMATI_MOMENT;
     const space = await newSpace("Pacific/Kiritimati");
     const past = await goal(space, "2026-11-16");
@@ -251,7 +251,7 @@ describe("ARC-03@PoC FR 7: goals take «сьогодні» from today(space)", (
     expect(res.json()).toMatchObject({ targetDate: "2026-11-17", createdOn: "2026-11-17" });
   });
 
-  it("ARC-03@PoC FR 7: two spaces at one moment keep their own «сьогодні» — Los Angeles 2026-11-16, Kiritimati 2026-11-17", async () => {
+  it("ARC-03@poc FR 7: two spaces at one moment keep their own «сьогодні» — Los Angeles 2026-11-16, Kiritimati 2026-11-17", async () => {
     now = LA_MOMENT;
     const la = await newSpace("America/Los_Angeles");
     const kiritimati = await newSpace("Pacific/Kiritimati");

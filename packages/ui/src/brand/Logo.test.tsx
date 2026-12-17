@@ -23,8 +23,8 @@ const renderLogo = (props: Parameters<typeof Logo>[0]) =>
   );
 const markOf = (container: HTMLElement) => container.querySelector("svg.ws-mark")!;
 
-describe("DS-02@PoC the logo", () => {
-  it("DS-02@PoC FR 7: the name in the logo is live text «Willowsum» in Inter Tight 600, tracking −2 %, colour ink, sized down from display-xl", () => {
+describe("DS-02@poc the logo", () => {
+  it("DS-02@poc FR 7: the name in the logo is live text «Willowsum» in Inter Tight 600, tracking −2 %, colour ink, sized down from display-xl", () => {
     const { container } = renderLogo({ availableWidth: 200 });
     const name = container.querySelector(".ws-wordmark-name")!;
     expect(name.tagName).toBe("SPAN");
@@ -43,7 +43,7 @@ describe("DS-02@PoC the logo", () => {
     expect(tokenPx(size)).toBeLessThan(tokenPx("text-display-xl-size"));
   });
 
-  it("DS-02@PoC FR 9: the mark is never smaller than 16 px, and the horizontal logo never has a mark under 24 px or a box under 96 px", () => {
+  it("DS-02@poc FR 9: the mark is never smaller than 16 px, and the horizontal logo never has a mark under 24 px or a box under 96 px", () => {
     expect([MARK_MIN_SIZE, LOGO_MIN_MARK_HEIGHT, LOGO_MIN_WIDTH]).toEqual([16, 24, 96]);
     const small = renderLogo({ markSize: 8, availableWidth: 300 }).container;
     // A mark under 24 px high does not make a logo: the mark alone, clamped to 16 px.
@@ -58,7 +58,7 @@ describe("DS-02@PoC the logo", () => {
     expect(tokenPx(gap) * 3).toBeGreaterThanOrEqual(24);
   });
 
-  it("DS-02@PoC AC3: a box narrower than 96 px or a mark lower than 24 px shows only the mark", () => {
+  it("DS-02@poc AC3: a box narrower than 96 px or a mark lower than 24 px shows only the mark", () => {
     const narrow = renderLogo({ availableWidth: 95 }).container;
     expect(narrow.querySelector(".ws-wordmark-name")).toBeNull();
     expect(Number(markOf(narrow).getAttribute("width"))).toBeGreaterThanOrEqual(24);
@@ -70,7 +70,7 @@ describe("DS-02@PoC the logo", () => {
     expect(wide.querySelector(".ws-wordmark-name")).not.toBeNull();
   });
 
-  it("DS-02@PoC AC3: the logo measures its own box and drops the name when the header narrows", () => {
+  it("DS-02@poc AC3: the logo measures its own box and drops the name when the header narrows", () => {
     let width = 200;
     const callbacks: (() => void)[] = [];
     vi.stubGlobal(
@@ -98,7 +98,7 @@ describe("DS-02@PoC the logo", () => {
     }
   });
 
-  it("DS-02@PoC AC6: the logo link is named «Willowsum» in both variants, the mark inside is hidden from the reader", () => {
+  it("DS-02@poc AC6: the logo link is named «Willowsum» in both variants, the mark inside is hidden from the reader", () => {
     const { container, rerender } = renderLogo({ availableWidth: 200, href: "#/budget" });
     expect(screen.getByRole("link", { name: "Willowsum" }).getAttribute("href")).toBe("#/budget");
     expect(markOf(container).getAttribute("aria-hidden")).toBe("true");

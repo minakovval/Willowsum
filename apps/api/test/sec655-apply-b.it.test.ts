@@ -33,7 +33,7 @@ import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * «Застосувати», part b (IMP-01@PoC FR 11; IMP-04@PoC FR 4, FR 7; IMP-05@PoC FR 3; #654) on a real PostgreSQL with the
+ * «Застосувати», part b (IMP-01@poc FR 11; IMP-04@poc FR 4, FR 7; IMP-05@poc FR 3; #654) on a real PostgreSQL with the
  * real parse worker and module transactions: an apply stuck «in progress» is shown on the batch and settled by the daily
  * recovery; a refused attempt is given up under the import lock, so a request that joined it writes nothing under a
  * batch back in «розібрано»; ceilings of rows and of applies at once; the money lock only around the write; the text
@@ -370,7 +370,7 @@ async function crashedAfterStart(space: Space, batchId: string, attemptId: strin
 }
 
 /**
- * Security review of PR #655 (IMP-01@PoC FR 11, IMP-04@PoC FR 7; #654): the new table's isolation, the void / write
+ * Security review of PR #655 (IMP-01@poc FR 11, IMP-04@poc FR 7; #654): the new table's isolation, the void / write
  * guard in every order, the ceilings per space, the recovery per space and the money lock around the write.
  */
 const voidsOf = async (householdId: string) =>

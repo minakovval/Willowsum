@@ -33,7 +33,7 @@ import { fakeFlags, principalHeader, testAuthenticate } from "./http.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-21@PoC «Правила з історії розбору» c) (wave 2 row 235): the derivation of rules from a confirmed history file on
+ * BUD-21@poc «Правила з історії розбору» c) (wave 2 row 235): the derivation of rules from a confirmed history file on
  * a real PostgreSQL — started by the confirmation, up to 2 000 rows in the request and more in the background with
  * progress, a second start while one runs, the merchants by module merchants' cleaning (none born), the account
  * condition only for a matched account, «винятки у файлі», tags, the same suggestions twice, 20 000 rows within 60
@@ -326,8 +326,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
-  it("BUD-21@PoC AC11: the confirmation derives a confident «Мерчант дорівнює Сільпо → Продукти» over 15 rows, 14 agreeing, the «Дім» row an exception in the file with its date, amount and description", async () => {
+describe("BUD-21@poc FR 10: the derivation after the confirmation", () => {
+  it("BUD-21@poc AC11: the confirmation derives a confident «Мерчант дорівнює Сільпо → Продукти» over 15 rows, 14 agreeing, the «Дім» row an exception in the file with its date, amount and description", async () => {
     const space = await newSpace();
     const lines = [
       ...times(7, () => ({ description: "SILPO", category: "Продукти" })),
@@ -368,7 +368,7 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
     expect(s!.evidence.rows).toHaveLength(14);
   });
 
-  it("BUD-21@PoC AC12: «SILPO 1234 KYIV», «SILPO 0456 LVIV» and the like are one merchant by the cleaning of descriptions, one suggestion, and no merchant is created in the space", async () => {
+  it("BUD-21@poc AC12: «SILPO 1234 KYIV», «SILPO 0456 LVIV» and the like are one merchant by the cleaning of descriptions, one suggestion, and no merchant is created in the space", async () => {
     const space = await newSpace();
     const texts = [
       "SILPO 1234 KYIV",
@@ -394,7 +394,7 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
     expect(rows).toHaveLength(0);
   });
 
-  it("BUD-21@PoC AC 44: a file with an MCC column — 12 «оплата» rows with MCC 4900 show «4900 — 12 рядків» in the evidence; with mixed MCCs the most frequent one and its count; no MCC condition; no MCC column — no evidence (evidence part)", async () => {
+  it("BUD-21@poc AC 44: a file with an MCC column — 12 «оплата» rows with MCC 4900 show «4900 — 12 рядків» in the evidence; with mixed MCCs the most frequent one and its count; no MCC condition; no MCC column — no evidence (evidence part)", async () => {
     const space = await newSpace();
     const pay = (mccs: string[]) =>
       mccs.map((mcc, i) => ({ description: `Оплата послуги ${i + 1}`, category: "Комунальні", mcc }));
@@ -428,7 +428,7 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
     expect(none[0]!.mcc).toBeNull();
   });
 
-  it("BUD-21@PoC FR 9: with a counterparty column the merchant is its cleaned value — the counterparty comes first of the text columns, the descriptions differ — by the same cleaning, read only (no merchant is created)", async () => {
+  it("BUD-21@poc FR 9: with a counterparty column the merchant is its cleaned value — the counterparty comes first of the text columns, the descriptions differ — by the same cleaning, read only (no merchant is created)", async () => {
     const space = await newSpace();
     const out = ["Дата;Сума;Опис;Контрагент;Категорія"];
     for (let i = 0; i < 5; i++)
@@ -445,7 +445,7 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
     expect(rows).toHaveLength(0);
   });
 
-  it("BUD-21@PoC AC48: no counterparty column, the text columns «Опис» and «Деталі» — the 40 «Оплата карткою» rows take their merchant from «Деталі» (12 names), the 6 «D 0012345678 ACME ENERGY» rows the merchant «ACME ENERGY», no «Мерчант дорівнює Оплата карткою», and the words of «Опис містить» come from both columns", async () => {
+  it("BUD-21@poc AC48: no counterparty column, the text columns «Опис» and «Деталі» — the 40 «Оплата карткою» rows take their merchant from «Деталі» (12 names), the 6 «D 0012345678 ACME ENERGY» rows the merchant «ACME ENERGY», no «Мерчант дорівнює Оплата карткою», and the words of «Опис містить» come from both columns", async () => {
     const space = await newSpace();
     const shops = [
       "Крамниця Альфа",
@@ -529,7 +529,7 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
     expect(rows).toHaveLength(0);
   });
 
-  it("BUD-21@PoC AC13: «Рахунок дорівнює» only for «Моно», the value matched with the space's account; «Готівка» gets no such condition", async () => {
+  it("BUD-21@poc AC13: «Рахунок дорівнює» only for «Моно», the value matched with the space's account; «Готівка» gets no such condition", async () => {
     const space = await newSpace();
     const lines = mixed(
       times(6, () => ({ description: "RYNOK", category: "Продукти", account: "Моно" })),
@@ -551,7 +551,7 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
     });
   });
 
-  it("BUD-21@PoC AC19: 9 of 10 «Netflix» rows of «Підписки» tagged «родина» give the actions «категорія Підписки» and «тег родина»; a value over 60 characters is no tag and counts in the summary", async () => {
+  it("BUD-21@poc AC19: 9 of 10 «Netflix» rows of «Підписки» tagged «родина» give the actions «категорія Підписки» and «тег родина»; a value over 60 characters is no tag and counts in the summary", async () => {
     const space = await newSpace();
     const long = "д".repeat(61);
     const lines = [
@@ -571,7 +571,7 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
     });
   });
 
-  it("BUD-21@PoC AC29: the same file, answers and rules derived twice give the same suggestions, numbers and order", async () => {
+  it("BUD-21@poc AC29: the same file, answers and rules derived twice give the same suggestions, numbers and order", async () => {
     const space = await newSpace();
     const lines = mixed(
       times(16, (i) => ({ description: "SHELL", category: "Пальне", amount: `-${900 + i},00` })),
@@ -588,7 +588,7 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
     expect(first.suggestions.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("BUD-21@PoC FR 26: the start of a derivation is in the audit log — its batch and the number of rows, nothing of the file", async () => {
+  it("BUD-21@poc FR 26: the start of a derivation is in the audit log — its batch and the number of rows, nothing of the file", async () => {
     const space = await newSpace();
     const { batchId, confirm } = await confirmed(
       space,
@@ -617,7 +617,7 @@ describe("BUD-21@PoC FR 10: the derivation after the confirmation", () => {
   });
 });
 
-describe("BUD-21@PoC FR 10: in the background with progress", () => {
+describe("BUD-21@poc FR 10: in the background with progress", () => {
   /** A file of `n` rows over 50 merchants of 5 categories (one category each). */
   const big = (n: number) =>
     history(
@@ -627,7 +627,7 @@ describe("BUD-21@PoC FR 10: in the background with progress", () => {
       })),
     );
 
-  it("BUD-21@PoC EC10: a start while the derivation runs starts nothing and shows the first one's progress; the worker then completes it", async () => {
+  it("BUD-21@poc EC10: a start while the derivation runs starts nothing and shows the first one's progress; the worker then completes it", async () => {
     const space = await newSpace();
     const { batchId, confirm } = await confirmed(space, big(2_500));
     expect(confirm.derivation).toMatchObject({
@@ -661,7 +661,7 @@ describe("BUD-21@PoC FR 10: in the background with progress", () => {
     expect(new Set(both.map((r) => r.json().derivation.id as string)).size).toBe(1);
   });
 
-  it("BUD-21@PoC AC31: a file of 20 000 rows (the header and 19 999) is derived in the background with progress and completes within 60 seconds", async () => {
+  it("BUD-21@poc AC31: a file of 20 000 rows (the header and 19 999) is derived in the background with progress and completes within 60 seconds", async () => {
     const space = await newSpace();
     const { confirm } = await confirmed(space, big(19_999));
     expect(confirm.derivation).toMatchObject({ status: "running", background: true, count: 19_999 });
@@ -717,7 +717,7 @@ describe("BUD-21@PoC FR 10: in the background with progress", () => {
     expect(done.derivation).toMatchObject({ status: "completed", processed: 19_999, count: 19_999 });
   }, 180_000);
 
-  it("BUD-21@PoC FR 10: a derivation job in state `dead` goes back with the daily recovery and completes the run", async () => {
+  it("BUD-21@poc FR 10: a derivation job in state `dead` goes back with the daily recovery and completes the run", async () => {
     const space = await newSpace();
     const { confirm } = await confirmed(space, big(2_100));
     await db.owner.query(
@@ -739,8 +739,8 @@ describe("BUD-21@PoC FR 10: in the background with progress", () => {
   });
 });
 
-describe("BUD-21@PoC FR 24, «Права доступу»: the space, the flag and the file gone", () => {
-  it("BUD-21@PoC FR 10: another space's batch or derivation is not found; a batch not confirmed has nothing to derive from", async () => {
+describe("BUD-21@poc FR 24, «Права доступу»: the space, the flag and the file gone", () => {
+  it("BUD-21@poc FR 10: another space's batch or derivation is not found; a batch not confirmed has nothing to derive from", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const { batchId, confirm } = await confirmed(
@@ -761,7 +761,7 @@ describe("BUD-21@PoC FR 24, «Права доступу»: the space, the flag a
     ).toBe(404);
   });
 
-  it("BUD-21@PoC FR 32, FR 24: the MCC evidence is not readable from another space, and after «Видалити файл» and the daily sweep no MCC of the file is kept or shown", async () => {
+  it("BUD-21@poc FR 32, FR 24: the MCC evidence is not readable from another space, and after «Видалити файл» and the daily sweep no MCC of the file is kept or shown", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const { batchId, confirm } = await confirmed(
@@ -800,7 +800,7 @@ describe("BUD-21@PoC FR 24, «Права доступу»: the space, the flag a
     expect(columns.map((c) => c.table_name)).toEqual(["history_suggestions"]);
   });
 
-  it("BUD-21@PoC FR 32, ARC-03 FR 4: the MCC value shape stays enforced by the database after the expand-only migration — a four-digit code, a positive count, both set or both null", async () => {
+  it("BUD-21@poc FR 32, ARC-03 FR 4: the MCC value shape stays enforced by the database after the expand-only migration — a four-digit code, a positive count, both set or both null", async () => {
     const { rows } = await db.owner.query<{ def: string }>(
       `SELECT pg_get_constraintdef(c.oid) AS def FROM pg_constraint c
         WHERE c.conrelid = 'categorization.history_suggestions'::regclass AND c.contype = 'c'`,
@@ -811,7 +811,7 @@ describe("BUD-21@PoC FR 24, «Права доступу»: the space, the flag a
     expect(defs).toMatch(/mcc_rows >= 1/);
   });
 
-  it("BUD-21@PoC FR 10: with the flag `categorization.history-rules` off the derivation routes are not found", async () => {
+  it("BUD-21@poc FR 10: with the flag `categorization.history-rules` off the derivation routes are not found", async () => {
     const space = await newSpace();
     const { batchId, confirm } = await confirmed(
       space,
@@ -828,7 +828,7 @@ describe("BUD-21@PoC FR 24, «Права доступу»: the space, the flag a
     }
   });
 
-  it("BUD-21@PoC FR 24: after «Видалити файл» the suggestions are not shown, and the daily sweep removes the derivation with them", async () => {
+  it("BUD-21@poc FR 24: after «Видалити файл» the suggestions are not shown, and the daily sweep removes the derivation with them", async () => {
     const space = await newSpace();
     const { batchId, confirm } = await confirmed(
       space,
@@ -853,7 +853,7 @@ describe("BUD-21@PoC FR 24, «Права доступу»: the space, the flag a
   });
 });
 
-describe("BUD-21@PoC FR 10, FR 24 (follow-ups of #762): bounds, pages, a gone file and the release flag", () => {
+describe("BUD-21@poc FR 10, FR 24 (follow-ups of #762): bounds, pages, a gone file and the release flag", () => {
   const big = (n: number) =>
     history(
       times(n, (i) => ({
@@ -871,7 +871,7 @@ describe("BUD-21@PoC FR 10, FR 24 (follow-ups of #762): bounds, pages, a gone fi
       )
     ).rows.map((r) => r.id);
 
-  it("BUD-21@PoC FR 10 (#762 follow-up 1): a file keeps its 3 latest finished runs; older runs and their suggestions go at a new start", async () => {
+  it("BUD-21@poc FR 10 (#762 follow-up 1): a file keeps its 3 latest finished runs; older runs and their suggestions go at a new start", async () => {
     const space = await newSpace();
     const { batchId, confirm } = await confirmed(space, small("KAVA"));
     const ids = [confirm.derivation.id as string];
@@ -893,7 +893,7 @@ describe("BUD-21@PoC FR 10, FR 24 (follow-ups of #762): bounds, pages, a gone fi
     expect(rows).toHaveLength(0);
   });
 
-  it("BUD-21@PoC FR 10 (#762 follow-up 1): at most 3 runs of a space run at once — the 4th start is 422 LIMIT_REACHED, another space is not held, and it starts once one has finished", async () => {
+  it("BUD-21@poc FR 10 (#762 follow-up 1): at most 3 runs of a space run at once — the 4th start is 422 LIMIT_REACHED, another space is not held, and it starts once one has finished", async () => {
     const space = await newSpace();
     const other = await newSpace();
     // Parsed first (the parse worker has no derivation ports), then confirmed one by one.
@@ -924,7 +924,7 @@ describe("BUD-21@PoC FR 10, FR 24 (follow-ups of #762): bounds, pages, a gone fi
     expect(started.json().started).toBe(true);
   }, 120_000);
 
-  it("BUD-21@PoC FR 10 (#762 follow-up 1): simultaneous starts for different files never run more than 3 of a space", async () => {
+  it("BUD-21@poc FR 10 (#762 follow-up 1): simultaneous starts for different files never run more than 3 of a space", async () => {
     const space = await newSpace();
     const batches: string[] = [];
     for (let i = 0; i < 5; i++) {
@@ -954,7 +954,7 @@ describe("BUD-21@PoC FR 10, FR 24 (follow-ups of #762): bounds, pages, a gone fi
     expect(rows).toHaveLength(3);
   }, 120_000);
 
-  it("BUD-21@PoC FR 21 (#762 follow-up 2): the list is a page — limit and cursor, `pending` over all files, a bad cursor or limit is 400, another space's files never appear", async () => {
+  it("BUD-21@poc FR 21 (#762 follow-up 2): the list is a page — limit and cursor, `pending` over all files, a bad cursor or limit is 400, another space's files never appear", async () => {
     const space = await newSpace();
     const other = await newSpace();
     const made: string[] = [];
@@ -989,7 +989,7 @@ describe("BUD-21@PoC FR 10, FR 24 (follow-ups of #762): bounds, pages, a gone fi
     );
   });
 
-  it("BUD-21@PoC FR 24 (#762 follow-up 3): after «Видалити файл» a run still running, and a completed one with no suggestion, answer 404 — not 200 with their metadata", async () => {
+  it("BUD-21@poc FR 24 (#762 follow-up 3): after «Видалити файл» a run still running, and a completed one with no suggestion, answer 404 — not 200 with their metadata", async () => {
     const space = await newSpace();
     const running = await confirmed(space, big(2_100));
     expect(running.confirm.derivation.status).toBe("running");
@@ -1009,7 +1009,7 @@ describe("BUD-21@PoC FR 10, FR 24 (follow-ups of #762): bounds, pages, a gone fi
     }
   });
 
-  it("BUD-21@PoC FR 24 (#762 follow-up 4): at once after «Видалити файл» the list, the matches, the acceptance and a rejection no longer show or use its suggestions", async () => {
+  it("BUD-21@poc FR 24 (#762 follow-up 4): at once after «Видалити файл» the list, the matches, the acceptance and a rejection no longer show or use its suggestions", async () => {
     const space = await newSpace();
     const { batchId, confirm } = await confirmed(space, small("KAVA"));
     const id = confirm.derivation.id as string;
@@ -1030,7 +1030,7 @@ describe("BUD-21@PoC FR 10, FR 24 (follow-ups of #762): bounds, pages, a gone fi
     expect(rows).toHaveLength(0);
   });
 
-  it("BUD-21@PoC FR 10 (#762 follow-up 5): a derivation job queued before the flag `categorization.history-rules` went off derives nothing — the run ends failed, no suggestion is written, the job is done", async () => {
+  it("BUD-21@poc FR 10 (#762 follow-up 5): a derivation job queued before the flag `categorization.history-rules` went off derives nothing — the run ends failed, no suggestion is written, the job is done", async () => {
     const space = await newSpace();
     const { batchId, confirm } = await confirmed(space, big(2_100));
     expect(confirm.derivation.status).toBe("running");
@@ -1054,7 +1054,7 @@ describe("BUD-21@PoC FR 10, FR 24 (follow-ups of #762): bounds, pages, a gone fi
     expect(jobs).toHaveLength(0);
   }, 120_000);
 
-  it("BUD-21@PoC FR 10 (#762 follow-up 5): with the flag on the same job derives (the guard is the flag, nothing else)", async () => {
+  it("BUD-21@poc FR 10 (#762 follow-up 5): with the flag on the same job derives (the guard is the flag, nothing else)", async () => {
     const space = await newSpace();
     const { confirm } = await confirmed(space, big(2_104));
     await work(space.householdId);

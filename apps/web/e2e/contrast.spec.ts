@@ -14,7 +14,7 @@ import { findContrastProblems, type ContrastProblem } from "./contrast.ts";
 import { expect, h1, signIn, signUp, test } from "./fixtures.ts";
 
 /**
- * DS-06@PoC AC2: the contrast check of every route in the light theme at 1280 px (NFR-07@PoC), in Chromium and
+ * DS-06@poc AC2: the contrast check of every route in the light theme at 1280 px (NFR-07@poc), in Chromium and
  * WebKit. The routes come from the app's own route table, so a new route is checked without editing this file.
  * Auth screens are also checked in the states a person reaches only through the API (errors, the notice of an
  * unconfirmed account, «Перевірте пошту» of a real sign-up).
@@ -66,9 +66,9 @@ async function expectConfirmIdle(dialog: Locator): Promise<void> {
   await expect(confirm).not.toHaveAttribute("aria-disabled", "true");
 }
 
-test.describe("DS-06@PoC AC2: contrast of every route, light theme, 1280 px", () => {
+test.describe("DS-06@poc AC2: contrast of every route, light theme, 1280 px", () => {
   for (const path of routes) {
-    test(`DS-06@PoC AC2: ${path}`, async ({ page }) => {
+    test(`DS-06@poc AC2: ${path}`, async ({ page }) => {
       await page.goto(`/#${path}`);
       await expect(h1(page).first()).toBeVisible();
       // The route itself rendered: the address is its own (or its canonical one) and not «Сторінку не знайдено».
@@ -80,7 +80,7 @@ test.describe("DS-06@PoC AC2: contrast of every route, light theme, 1280 px", ()
     });
   }
 
-  test("DS-06@PoC AC2: «Розділити транзакцію» (S-049) in both modes, gallery", async ({ page }) => {
+  test("DS-06@poc AC2: «Розділити транзакцію» (S-049) in both modes, gallery", async ({ page }) => {
     await page.goto(`/#${GALLERY_TOKENS_PATH}`);
     await page.getByRole("button", { name: "Розділити", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Розділити транзакцію" });
@@ -96,7 +96,7 @@ test.describe("DS-06@PoC AC2: contrast of every route, light theme, 1280 px", ()
     expect(await fits()).toBe(true);
   });
 
-  test("DS-06@PoC AC2: sign-up with every field's error shown", async ({ page }) => {
+  test("DS-06@poc AC2: sign-up with every field's error shown", async ({ page }) => {
     await page.goto("/#/signup");
     // The button is inactive (`aria-disabled`) but still answers a press by showing every field's reason.
     await page.getByRole("button", { name: /^Створити акаунт/ }).click({ force: true });
@@ -104,12 +104,12 @@ test.describe("DS-06@PoC AC2: contrast of every route, light theme, 1280 px", ()
     await expectNoContrastProblems(page);
   });
 
-  test("DS-06@PoC AC2: «Перевірте пошту» after a real sign-up", async ({ page, stack }) => {
+  test("DS-06@poc AC2: «Перевірте пошту» after a real sign-up", async ({ page, stack }) => {
     await signUp(page, stack.person());
     await expectNoContrastProblems(page);
   });
 
-  test("DS-06@PoC AC2: sign-in with «Невірний email або пароль» and with «Спершу підтвердіть email»", async ({
+  test("DS-06@poc AC2: sign-in with «Невірний email або пароль» and with «Спершу підтвердіть email»", async ({
     page,
     stack,
   }) => {
@@ -124,7 +124,7 @@ test.describe("DS-06@PoC AC2: contrast of every route, light theme, 1280 px", ()
     await expectNoContrastProblems(page);
   });
 
-  test("DS-06@PoC AC2: «Email підтверджено» of a real confirmation link", async ({ page, stack }) => {
+  test("DS-06@poc AC2: «Email підтверджено» of a real confirmation link", async ({ page, stack }) => {
     const who = stack.person();
     await signUp(page, who);
     await page.goto(await stack.confirmationLink(who.email));
@@ -133,9 +133,9 @@ test.describe("DS-06@PoC AC2: contrast of every route, light theme, 1280 px", ()
   });
 });
 
-test.describe("DS-06@PoC AC2: contrast of the CMP-21 dialogs in the gallery, light theme, 1280 px", () => {
+test.describe("DS-06@poc AC2: contrast of the CMP-21 dialogs in the gallery, light theme, 1280 px", () => {
   for (const name of ["delete", "unsaved", "options", "column", "error", "form", "short", "word"]) {
-    test(`DS-06@PoC AC2: dialog «${name}»`, async ({ page }) => {
+    test(`DS-06@poc AC2: dialog «${name}»`, async ({ page }) => {
       await page.goto(`/#${GALLERY_TOKENS_PATH}`);
       await page.locator(`button[data-case="${name}"]`).click();
       const dialog = page.locator("dialog.ws-dialog[open]");
@@ -156,11 +156,11 @@ test.describe("DS-06@PoC AC2: contrast of the CMP-21 dialogs in the gallery, lig
 });
 
 /**
- * DS-06@PoC AC2 on «Налаштування» (S-186), «Профіль» (S-187) and the step-up dialog (S-032) in the states the route
- * table alone does not reach (ACC-05@PoC «Стани інтерфейсу»). The profile is answered here in the browser
+ * DS-06@poc AC2 on «Налаштування» (S-186), «Профіль» (S-187) and the step-up dialog (S-032) in the states the route
+ * table alone does not reach (ACC-05@poc «Стани інтерфейсу»). The profile is answered here in the browser
  * (synthetic), so no account is needed.
  */
-test.describe("DS-06@PoC AC2: «Налаштування», «Профіль» and step-up in their states", () => {
+test.describe("DS-06@poc AC2: «Налаштування», «Профіль» and step-up in their states", () => {
   const profile = {
     name: "Олена Синтетична",
     email: "olena@example.test",
@@ -175,7 +175,7 @@ test.describe("DS-06@PoC AC2: «Налаштування», «Профіль» a
   const problemOf = (status: number, code: string) =>
     json({ type: "about:blank", title: code, status, code }, status);
 
-  test("DS-06@PoC AC2: «Налаштування» with the profile and with its load error", async ({ page }) => {
+  test("DS-06@poc AC2: «Налаштування» with the profile and with its load error", async ({ page }) => {
     let fail = false;
     await page.route("**/v1/profile", (route) =>
       route.fulfill(fail ? problemOf(500, "INTERNAL") : json(profile)),
@@ -196,7 +196,7 @@ test.describe("DS-06@PoC AC2: «Налаштування», «Профіль» a
     await expectNoContrastProblems(page);
   });
 
-  test("DS-06@PoC AC2: «Профіль» saved, a failed save, a short password and the step-up dialog with its errors", async ({
+  test("DS-06@poc AC2: «Профіль» saved, a failed save, a short password and the step-up dialog with its errors", async ({
     page,
   }) => {
     let failSave = false;
@@ -260,11 +260,11 @@ test.describe("DS-06@PoC AC2: «Налаштування», «Профіль» a
 });
 
 /**
- * DS-06@PoC AC2 on «Налаштування → Простір» (S-200, ACC-08@PoC FR 5) in the states the route table alone does not
+ * DS-06@poc AC2 on «Налаштування → Простір» (S-200, ACC-08@poc FR 5) in the states the route table alone does not
  * reach: the flag `household.space-settings` ships off, so the space is answered here in the browser (synthetic).
  */
-test.describe("DS-06@PoC AC2: «Простір» (S-200) in its states", () => {
-  test("DS-06@PoC AC2: «Простір» with its name, an invalid name, a saved name and a failed save", async ({
+test.describe("DS-06@poc AC2: «Простір» (S-200) in its states", () => {
+  test("DS-06@poc AC2: «Простір» with its name, an invalid name, a saved name and a failed save", async ({
     page,
   }) => {
     let failSave = false;

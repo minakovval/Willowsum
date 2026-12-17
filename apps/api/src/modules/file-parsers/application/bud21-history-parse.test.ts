@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseHistory } from "./parse-history.ts";
 
 /**
- * BUD-21@PoC «Правила з історії розбору», row 233: a history file read with the roles of the user's own columns. Every
+ * BUD-21@poc «Правила з історії розбору», row 233: a history file read with the roles of the user's own columns. Every
  * name, amount and label is synthetic.
  */
 const csv = (lines: readonly string[]) => new TextEncoder().encode(lines.join("\r\n") + "\r\n");
@@ -18,8 +18,8 @@ const FULL = csv([
 
 const roles = (p: ReturnType<typeof parseHistory>) => p.columns.map((c) => c.role.chosen.value);
 
-describe("BUD-21@PoC FR 4: the structure and the roles of a history file", () => {
-  it("BUD-21@PoC FR 4: the statement's roles and the user's own — category, subcategory, transfer mark, tags, account — each with evidence and alternatives", () => {
+describe("BUD-21@poc FR 4: the structure and the roles of a history file", () => {
+  it("BUD-21@poc FR 4: the statement's roles and the user's own — category, subcategory, transfer mark, tags, account — each with evidence and alternatives", () => {
     const p = parseHistory(FULL);
     expect(p.reading.delimiter.chosen.delimiter).toBe(";");
     expect(p.dates!.chosen.value.order).toBe("dmy");
@@ -44,7 +44,7 @@ describe("BUD-21@PoC FR 4: the structure and the roles of a history file", () =>
     expect(p.missing).toEqual([]);
   });
 
-  it("BUD-21@PoC FR 1: a TSV history file is read as the CSV one is — the same roles", () => {
+  it("BUD-21@poc FR 1: a TSV history file is read as the CSV one is — the same roles", () => {
     const tsv = new TextEncoder().encode(
       ["Дата\tСума\tОпис\tКатегорія", "01.03.2026\t-10,00\tКава\tКафе", "02.03.2026\t-20,00\tХліб\tЇжа"].join(
         "\r\n",
@@ -56,7 +56,7 @@ describe("BUD-21@PoC FR 4: the structure and the roles of a history file", () =>
     expect(p.rows.map((r) => r.category)).toEqual(["Кафе", "Їжа"]);
   });
 
-  it("BUD-21@PoC FR 5: the rows as read — date, amount, description, category, subcategory, transfer mark, tags, account", () => {
+  it("BUD-21@poc FR 5: the rows as read — date, amount, description, category, subcategory, transfer mark, tags, account", () => {
     const p = parseHistory(FULL);
     expect(p.rows).toHaveLength(5);
     expect(p.rows[0]).toMatchObject({
@@ -75,7 +75,7 @@ describe("BUD-21@PoC FR 4: the structure and the roles of a history file", () =>
     expect(p.rows[1]!.description).toBe("Кав'ярня «Вигадка»");
   });
 
-  it("BUD-21@PoC FR 9: each row keeps the cells of its text columns in the order the merchant is looked for — the counterparty, the description, the other text columns left to right", () => {
+  it("BUD-21@poc FR 9: each row keeps the cells of its text columns in the order the merchant is looked for — the counterparty, the description, the other text columns left to right", () => {
     const p = parseHistory(
       csv([
         "Дата;Деталі;Сума;Опис;Контрагент;Нотатка;Категорія",
@@ -100,7 +100,7 @@ describe("BUD-21@PoC FR 4: the structure and the roles of a history file", () =>
     expect(parseHistory(FULL).rows[0]!.texts).toBeUndefined();
   });
 
-  it("BUD-21@PoC FR 5: the values of the transfer column with their counts, those that mark a transfer suggested", () => {
+  it("BUD-21@poc FR 5: the values of the transfer column with their counts, those that mark a transfer suggested", () => {
     const p = parseHistory(FULL);
     expect(p.transfers).toEqual({
       values: [
@@ -112,7 +112,7 @@ describe("BUD-21@PoC FR 4: the structure and the roles of a history file", () =>
     });
   });
 
-  it("BUD-21@PoC FR 4: a column headed «Переказ» marks transfers with «так»", () => {
+  it("BUD-21@poc FR 4: a column headed «Переказ» marks transfers with «так»", () => {
     const p = parseHistory(
       csv([
         "Дата;Сума;Опис;Категорія;Переказ",
@@ -124,19 +124,19 @@ describe("BUD-21@PoC FR 4: the structure and the roles of a history file", () =>
     expect(p.transfers.values).toEqual([{ value: "так", count: 1, transfer: true }]);
   });
 
-  it("BUD-21@PoC AC3: a history file without a description and a counterparty column — rules cannot be derived, the description is missing", () => {
+  it("BUD-21@poc AC3: a history file without a description and a counterparty column — rules cannot be derived, the description is missing", () => {
     const p = parseHistory(csv(["Дата;Сума;Категорія", "01.03.2026;-10,00;Кафе", "02.03.2026;-20,00;Кафе"]));
     expect(p.missing).toEqual(["description"]);
   });
 
-  it("BUD-21@PoC AC4: date, amount and description but no category and no transfer mark — the user's categorisation is missing", () => {
+  it("BUD-21@poc AC4: date, amount and description but no category and no transfer mark — the user's categorisation is missing", () => {
     const p = parseHistory(csv(["Дата;Сума;Опис", "01.03.2026;-10,00;Кава", "02.03.2026;-20,00;Хліб"]));
     expect(roles(p)).toEqual(["date", "amount", "description"]);
     expect(p.missing).toEqual(["categories"]);
   });
 });
 
-describe("BUD-21@PoC FR 6: the user's corrections read the file again", () => {
+describe("BUD-21@poc FR 6: the user's corrections read the file again", () => {
   const US = csv([
     "Date;Amount;Description;Category",
     "01/02/2026;-10.00;Coffee;Cafe",
@@ -144,7 +144,7 @@ describe("BUD-21@PoC FR 6: the user's corrections read the file again", () => {
     "03/15/2026;-30.00;Fuel;Car",
   ]);
 
-  it("BUD-21@PoC AC9: dates read as month-day, the user picks day-month — the rows are read again with it", () => {
+  it("BUD-21@poc AC9: dates read as month-day, the user picks day-month — the rows are read again with it", () => {
     const read = parseHistory(US);
     expect(read.dates!.chosen.value.order).toBe("mdy");
     expect(read.rows.map((r) => r.date)).toEqual(["2026-01-02", "2026-03-04", "2026-03-15"]);
@@ -155,7 +155,7 @@ describe("BUD-21@PoC FR 6: the user's corrections read the file again", () => {
     expect(again.rows[2]!.flags).toContain("date-unreadable");
   });
 
-  it("BUD-21@PoC FR 6: a column's role changed by the user — a single role leaves the column that had it", () => {
+  it("BUD-21@poc FR 6: a column's role changed by the user — a single role leaves the column that had it", () => {
     const p = parseHistory(FULL, {}, { columns: [{ column: 6, role: "category" }] });
     expect(roles(p)[3]).toBe("ignore");
     expect(roles(p)[5]).toBe("category");
@@ -164,7 +164,7 @@ describe("BUD-21@PoC FR 6: the user's corrections read the file again", () => {
     expect(p.transfers.values).toEqual([]);
   });
 
-  it("BUD-21@PoC FR 6: the encoding, the delimiter and the header row as the user chose them", () => {
+  it("BUD-21@poc FR 6: the encoding, the delimiter and the header row as the user chose them", () => {
     const titled = csv([
       "Моя історія;;;",
       ...["Date;Amount;Description;Category", "01/02/2026;-10.00;Coffee;Cafe"],
@@ -178,7 +178,7 @@ describe("BUD-21@PoC FR 6: the user's corrections read the file again", () => {
     expect(roles(back)).toEqual(["date", "amount", "description", "category"]);
   });
 
-  it("BUD-21@PoC FR 6: the decimal separator and the sign as the user chose them", () => {
+  it("BUD-21@poc FR 6: the decimal separator and the sign as the user chose them", () => {
     const inverted = parseHistory(FULL, {}, { sign: "invert" });
     expect(inverted.sign!.chosen.value).toBe("invert");
     expect(inverted.rows.map((r) => r.amount)).toEqual(["120.50", "45.00", "1000.00", "-25000.00", "60.00"]);

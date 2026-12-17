@@ -29,8 +29,8 @@ const FILE = [
 // Every parse starts a real isolated worker thread (production behaviour, not mocked): measured 0.5-1.1 s of
 // CPU each on 4 cores under load (load average 13-21), and AC1 makes four of them in a row (3.7-4.6 s), so
 // vitest's default 5 s limit left no margin. 30 s is ~6x the measured worst case; the parse's own bound is 60 s.
-describe("IMP-06@PoC: a recipe applied through the parse worker", { timeout: 30_000 }, () => {
-  it("IMP-06@PoC AC1: a recipe made of the automatic result, applied again, gives the identical result", async () => {
+describe("IMP-06@poc: a recipe applied through the parse worker", { timeout: 30_000 }, () => {
+  it("IMP-06@poc AC1: a recipe made of the automatic result, applied again, gives the identical result", async () => {
     const auto = await run(FILE);
     const recipe = valid(recipeFromAnalysis(auto.analysis, auto.reading));
     const again = await run(FILE, recipe);
@@ -45,7 +45,7 @@ describe("IMP-06@PoC: a recipe applied through the parse worker", { timeout: 30_
     expect({ analysis: b.analysis, events: b.events }).toEqual({ analysis: a.analysis, events: a.events });
   });
 
-  describe("IMP-06@PoC AC11: each aspect of the recipe changes the result as the rule says", () => {
+  describe("IMP-06@poc AC11: each aspect of the recipe changes the result as the rule says", () => {
     type Parse = Awaited<ReturnType<typeof run>>;
     let base: Parse;
     beforeAll(async () => {
@@ -53,7 +53,7 @@ describe("IMP-06@PoC: a recipe applied through the parse worker", { timeout: 30_
     });
     const amounts = (p: Parse) => p.events.events.map((e) => e.legs[0]?.amount);
     const aspect = (name: string, recipe: unknown, check: (p: Parse) => void) =>
-      it(`IMP-06@PoC AC11: ${name}`, async () => {
+      it(`IMP-06@poc AC11: ${name}`, async () => {
         expect(amounts(base)).toEqual(["120.50", "5.00", "300.00"]);
         check(await run(FILE, recipe));
       });
@@ -112,7 +112,7 @@ describe("IMP-06@PoC: a recipe applied through the parse worker", { timeout: 30_
     );
   });
 
-  it("IMP-06@PoC EC2: the sheet and the time zone are kept in the recipe but not applied", async () => {
+  it("IMP-06@poc EC2: the sheet and the time zone are kept in the recipe but not applied", async () => {
     const recipe = valid(FULL_RECIPE);
     expect(recipe.file!.sheet).toBe("Виписка");
     expect(recipe.dates!.timeZone).toBe("Europe/Kyiv");

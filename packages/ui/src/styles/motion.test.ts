@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cssDeclarations, motion, transitionDurationViolations } from "../tokens/index.ts";
 
-/** DS-13@PoC — motion and reduced motion, checked on the stylesheets of this package. */
+/** DS-13@poc — motion and reduced motion, checked on the stylesheets of this package. */
 const here = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 const read = (name: string) => readFileSync(here(`./${name}`), "utf8");
 const base = cssDeclarations(read("base.css"));
@@ -32,8 +32,8 @@ const normal = (selector: string) =>
   );
 const ms = (v: string) => Number(/([\d.]+)ms/.exec(v)?.[1]);
 
-describe("DS-13@PoC motion", () => {
-  it("DS-13@PoC AC1: with reduced motion nothing on a chart animates longer than 1 ms and the skeleton does not move", () => {
+describe("DS-13@poc motion", () => {
+  it("DS-13@poc AC1: with reduced motion nothing on a chart animates longer than 1 ms and the skeleton does not move", () => {
     const all = reduced("*, *::before, *::after");
     expect(all["animation-duration"]).toBe("var(--ws-duration-reduced) !important");
     expect(all["transition-duration"]).toBe("var(--ws-duration-reduced) !important");
@@ -46,7 +46,7 @@ describe("DS-13@PoC motion", () => {
     expect(normal(".ws-chart, .ws-chart *")).toMatchObject({ animation: "none", transition: "none" });
   });
 
-  it("DS-13@PoC AC2: with reduced motion the spinner stays visible and turns once in 2.4 s", () => {
+  it("DS-13@poc AC2: with reduced motion the spinner stays visible and turns once in 2.4 s", () => {
     expect(reduced(".ws-spinner")).toEqual({
       "animation-duration": "var(--ws-duration-spinner-reduced) !important",
       "animation-iteration-count": "infinite !important",
@@ -61,7 +61,7 @@ describe("DS-13@PoC motion", () => {
     expect(motion["duration-spinner"]).toBe(800);
   });
 
-  it("DS-13@PoC AC3: a hover colour change lasts 120–200 ms (every transition uses duration-interaction, ease-out)", () => {
+  it("DS-13@poc AC3: a hover colour change lasts 120–200 ms (every transition uses duration-interaction, ease-out)", () => {
     expect(motion["duration-interaction"]).toBeGreaterThanOrEqual(120);
     expect(motion["duration-interaction"]).toBeLessThanOrEqual(200);
     for (const file of sheets)
@@ -75,11 +75,11 @@ describe("DS-13@PoC motion", () => {
     expect(button?.value).toBe("background-color var(--ws-duration-interaction) var(--ws-easing-out)");
   });
 
-  it("DS-13@PoC AC4: a chart shows new data without an appearance animation", () => {
+  it("DS-13@poc AC4: a chart shows new data without an appearance animation", () => {
     expect(normal(".ws-chart, .ws-chart *")).toMatchObject({ animation: "none", transition: "none" });
   });
 
-  it("DS-13@PoC AC5, CMP-05@PoC AC3: with reduced motion the switch thumb moves at once", () => {
+  it("DS-13@poc AC5, CMP-05@poc AC3: with reduced motion the switch thumb moves at once", () => {
     const components = cssDeclarations(read("components.css"));
     const thumb = components.find(
       (d) => d.selector === ".ws-switch-track::after" && d.property === "transition",
@@ -92,7 +92,7 @@ describe("DS-13@PoC motion", () => {
     expect(reduced("*, *::before, *::after")["transition-duration"]).toContain("--ws-duration-reduced");
   });
 
-  it("DS-13@PoC AC6: one shimmer pass of the skeleton lasts 1.6 s and nothing flashes more than 3 times a second", () => {
+  it("DS-13@poc AC6: one shimmer pass of the skeleton lasts 1.6 s and nothing flashes more than 3 times a second", () => {
     expect(normal(".ws-skeleton").animation).toBe(
       "ws-shimmer var(--ws-duration-skeleton) var(--ws-easing-in-out) infinite",
     );
@@ -110,7 +110,7 @@ describe("DS-13@PoC motion", () => {
     expect(1000 / motion["duration-spinner"]).toBeLessThan(3);
   });
 
-  it("DS-13@PoC EC1: a change of the reduced-motion setting applies at once (CSS media queries, not a value read once)", () => {
+  it("DS-13@poc EC1: a change of the reduced-motion setting applies at once (CSS media queries, not a value read once)", () => {
     expect(base.some((d) => d.atRules.includes(REDUCED))).toBe(true);
     // Script reads the setting only through useMediaQuery, which follows the media query's changes.
     const sources = files(here("../"), [".ts", ".tsx"]).filter(
@@ -121,7 +121,7 @@ describe("DS-13@PoC motion", () => {
     expect(readFileSync(here("../useMediaQuery.ts"), "utf8")).toContain('addEventListener("change"');
   });
 
-  it("DS-13@PoC FR 9: with reduced motion scrolling is not smooth", () => {
+  it("DS-13@poc FR 9: with reduced motion scrolling is not smooth", () => {
     expect(reduced("*, *::before, *::after")["scroll-behavior"]).toBe("auto !important");
     expect(ms(tokensCss.match(/--ws-duration-reduced: ([^;]+);/)?.[1] ?? "")).toBe(0.01);
   });

@@ -30,7 +30,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Security review of #639 (the parse step of import batches; IMP-01@PoC, ARC-06@PoC FR 4, #624) on a
+ * Security review of #639 (the parse step of import batches; IMP-01@poc, ARC-06@poc FR 4, #624) on a
  * real PostgreSQL through the real API and the real worker queue: the sealed rows are bound to their file; the hourly
  * ceiling holds for requests made at once; a file whose answer does not fit the stored ceiling is refused, not retried;
  * a job run again or queued in another space changes nothing; the rows of another batch or space are not found; the
@@ -252,8 +252,8 @@ async function parsedBatch(space: Space, parts: readonly { name: string; bytes: 
   return batch;
 }
 
-describe("ARC-06@PoC FR 4: the sealed rows open only as their own file's", () => {
-  it("ARC-06@PoC FR 4: the sealed rows of one file put in another file's place (with their parse id) do not open — never another file's rows", async () => {
+describe("ARC-06@poc FR 4: the sealed rows open only as their own file's", () => {
+  it("ARC-06@poc FR 4: the sealed rows of one file put in another file's place (with their parse id) do not open — never another file's rows", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [
       { name: "a.csv", bytes: CLEAN },
@@ -271,7 +271,7 @@ describe("ARC-06@PoC FR 4: the sealed rows open only as their own file's", () =>
     expect(leakText(res.body)).not.toContain("другого");
   });
 
-  it("ARC-06@PoC FR 4: the sealed rows of another space do not open, and the answer holds nothing of them", async () => {
+  it("ARC-06@poc FR 4: the sealed rows of another space do not open, and the answer holds nothing of them", async () => {
     const one = await newSpace();
     const two = await newSpace();
     const a = await parsedBatch(one, [{ name: "a.csv", bytes: CLEAN }]);
@@ -289,8 +289,8 @@ describe("ARC-06@PoC FR 4: the sealed rows open only as their own file's", () =>
   });
 });
 
-describe("IMP-01@PoC «Права доступу»: the rows of a file are the batch's and the space's", () => {
-  it("IMP-01@PoC AC7: a file id of another batch or another space is not found; a scoped member sees no parse; the page is bounded", async () => {
+describe("IMP-01@poc «Права доступу»: the rows of a file are the batch's and the space's", () => {
+  it("IMP-01@poc AC7: a file id of another batch or another space is not found; a scoped member sees no parse; the page is bounded", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const b1 = await parsedBatch(owner, [{ name: "a.csv", bytes: CLEAN }]);
@@ -341,8 +341,8 @@ describe("#624: the hourly ceiling of parse requests", () => {
   });
 });
 
-describe("IMP-01@PoC FR 13: a file whose parse does not fit is refused, never retried for good", () => {
-  it("IMP-01@PoC FR 13, IMP-19@PoC FR 5: an answer under the worker's 256M characters and over the stored 256 MiB as UTF-8 fails the file with a code; the batch leaves «в обробці» and the job is done", async () => {
+describe("IMP-01@poc FR 13: a file whose parse does not fit is refused, never retried for good", () => {
+  it("IMP-01@poc FR 13, IMP-19@poc FR 5: an answer under the worker's 256M characters and over the stored 256 MiB as UTF-8 fails the file with a code; the batch leaves «в обробці» and the job is done", async () => {
     const space = await newSpace();
     // windows-1251: one byte a character; «€» is three bytes as UTF-8, so a file of 90 MiB seals as over 256 MiB.
     const cp1251 = (t: string) =>
@@ -368,8 +368,8 @@ describe("IMP-01@PoC FR 13: a file whose parse does not fit is refused, never re
   }, 300_000);
 });
 
-describe("ARC-04@PoC FR 3: a parse job run again, or queued in another space, changes nothing", () => {
-  it("ARC-04@PoC FR 3: a job with this space's ids in another space's queue parses nothing; the same jobs run twice leave one parse, one check and the same audit per file", async () => {
+describe("ARC-04@poc FR 3: a parse job run again, or queued in another space, changes nothing", () => {
+  it("ARC-04@poc FR 3: a job with this space's ids in another space's queue parses nothing; the same jobs run twice leave one parse, one check and the same audit per file", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const batch = await batchWith(owner, [
@@ -414,7 +414,7 @@ describe("ARC-04@PoC FR 3: a parse job run again, or queued in another space, ch
     expect(second.map((r: { description: string }) => r.description)).toEqual(["Подарунок другого файлу"]);
   });
 
-  it("IMP-01@PoC FR 21: the job of an older «Розібрати» parses nothing of the new one; a parsed file's job run again while the batch is «в обробці» leaves its sealed rows as they are", async () => {
+  it("IMP-01@poc FR 21: the job of an older «Розібрати» parses nothing of the new one; a parsed file's job run again while the batch is «в обробці» leaves its sealed rows as they are", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [
       { name: "a.csv", bytes: CLEAN },
@@ -478,8 +478,8 @@ describe("ARC-04@PoC FR 3: a parse job run again, or queued in another space, ch
   });
 });
 
-describe("IMP-05@PoC «Бізнес-правила»: the stored account evidence is masked at the boundary (#637 item 3)", () => {
-  it("IMP-05@PoC FR 4: checks that arrive with a whole IBAN are stored with its last 4 characters only", async () => {
+describe("IMP-05@poc «Бізнес-правила»: the stored account evidence is masked at the boundary (#637 item 3)", () => {
+  it("IMP-05@poc FR 4: checks that arrive with a whole IBAN are stored with its last 4 characters only", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space, [{ name: "a.csv", bytes: CLEAN }]);
     const { rows } = await db.owner.query<{ checks: StatementChecks }>(
@@ -517,8 +517,8 @@ describe("IMP-05@PoC «Бізнес-правила»: the stored account evidenc
   });
 });
 
-describe("IMP-01@PoC FR 12, FR 20: the sealed rows go with their batch", () => {
-  it("IMP-01@PoC FR 12, FR 20: «Видалити» and the cleanup 30 days after the last action leave no parse and no checks of the batch", async () => {
+describe("IMP-01@poc FR 12, FR 20: the sealed rows go with their batch", () => {
+  it("IMP-01@poc FR 12, FR 20: «Видалити» and the cleanup 30 days after the last action leave no parse and no checks of the batch", async () => {
     const space = await newSpace();
     const gone = await parsedBatch(space, [{ name: "a.csv", bytes: CLEAN }]);
     const stale = await parsedBatch(space, [{ name: "b.csv", bytes: SECOND }]);

@@ -39,7 +39,7 @@ import { createBatchBeside } from "./legacy-batches.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * «Застосувати», part b (IMP-01@PoC FR 11; IMP-04@PoC FR 4, FR 7; IMP-05@PoC FR 3; #654) on a real PostgreSQL with the
+ * «Застосувати», part b (IMP-01@poc FR 11; IMP-04@poc FR 4, FR 7; IMP-05@poc FR 3; #654) on a real PostgreSQL with the
  * real parse worker and module transactions: an apply stuck «in progress» is shown on the batch and settled by the daily
  * recovery; a refused attempt is given up under the import lock, so a request that joined it writes nothing under a
  * batch back in «розібрано»; ceilings of rows and of applies at once; the money lock only around the write; the text
@@ -381,8 +381,8 @@ async function crashedAfterStart(space: Space, batchId: string, attemptId: strin
   await db.owner.query(`UPDATE import_sessions.batches SET state = 'applied' WHERE id = $1`, [batchId]);
 }
 
-describe("IMP-04@PoC FR 7: an apply stuck «in progress» after a crash (#654)", () => {
-  it("IMP-04@PoC FR 7: the batch read says «applying»; the daily recovery gives up a stuck apply that wrote nothing — the batch back in «розібрано», a late write of it refused", async () => {
+describe("IMP-04@poc FR 7: an apply stuck «in progress» after a crash (#654)", () => {
+  it("IMP-04@poc FR 7: the batch read says «applying»; the daily recovery gives up a stuck apply that wrote nothing — the batch back in «розібрано», a late write of it refused", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const attemptId = randomUUID();
@@ -426,7 +426,7 @@ describe("IMP-04@PoC FR 7: an apply stuck «in progress» after a crash (#654)",
     expect(await imported(space.householdId)).toHaveLength(2);
   });
 
-  it("IMP-04@PoC FR 7, AC10: a dead apply whose rows were written is finished by the daily recovery — the write's counts and the audit entry, nothing written twice", async () => {
+  it("IMP-04@poc FR 7, AC10: a dead apply whose rows were written is finished by the daily recovery — the write's counts and the audit entry, nothing written twice", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const first = await apply(space, batch.batchId);
@@ -466,14 +466,14 @@ describe("IMP-04@PoC FR 7: an apply stuck «in progress» after a crash (#654)",
     expect(await recover(space, now + 2 * STUCK_AFTER_MS)).toBe(0);
   });
 
-  it("IMP-04@PoC FR 7: the recovery is one of the scheduler's daily tasks", () => {
+  it("IMP-04@poc FR 7: the recovery is one of the scheduler's daily tasks", () => {
     const names = schedulerDailyTasks({ databases: db.databases, audit, spaces }).map((t) => t.name);
     expect(names).toContain("import-sessions.apply-recovery");
   });
 });
 
-describe("IMP-04@PoC FR 7: a refusal and a request that joined the same apply (#654)", () => {
-  it("IMP-04@PoC FR 7: the first request refused while a joiner waits — the batch back in «розібрано», the joiner writes nothing (409), no server error", async () => {
+describe("IMP-04@poc FR 7: a refusal and a request that joined the same apply (#654)", () => {
+  it("IMP-04@poc FR 7: the first request refused while a joiner waits — the batch back in «розібрано», the joiner writes nothing (409), no server error", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const g1 = gated();
@@ -518,7 +518,7 @@ describe("IMP-04@PoC FR 7: a refusal and a request that joined the same apply (#
     expect(await imported(space.householdId)).toHaveLength(2);
   });
 
-  it("IMP-04@PoC FR 7: a refused joiner gives the apply up and puts the batch back where it was; the request it joined writes nothing", async () => {
+  it("IMP-04@poc FR 7: a refused joiner gives the apply up and puts the batch back where it was; the request it joined writes nothing", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const g1 = gated();
@@ -547,8 +547,8 @@ describe("IMP-04@PoC FR 7: a refusal and a request that joined the same apply (#
   });
 });
 
-describe("IMP-01@PoC FR 11: the apply's ceilings and locks (#654)", () => {
-  it("IMP-01@PoC FR 11: a batch over the rows one apply writes — 422 IMPORT_PLAN_TOO_LARGE before anything is stored", async () => {
+describe("IMP-01@poc FR 11: the apply's ceilings and locks (#654)", () => {
+  it("IMP-01@poc FR 11: a batch over the rows one apply writes — 422 IMPORT_PLAN_TOO_LARGE before anything is stored", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const many = (events: unknown[]) =>
@@ -561,7 +561,7 @@ describe("IMP-01@PoC FR 11: the apply's ceilings and locks (#654)", () => {
     expect(await imported(space.householdId)).toEqual([]);
   });
 
-  it("IMP-01@PoC FR 11: more applies of a space at once than the write takes — 429 RATE_LIMITED, nothing written, the batch as it was", async () => {
+  it("IMP-01@poc FR 11: more applies of a space at once than the write takes — 429 RATE_LIMITED, nothing written, the batch as it was", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const release = gated();
@@ -593,7 +593,7 @@ describe("IMP-01@PoC FR 11: the apply's ceilings and locks (#654)", () => {
     expect((await apply(space, batch.batchId)).statusCode).toBe(200);
   });
 
-  it("IMP-01@PoC FR 11: the account's money lock is free while the batch is planned; the account closed meanwhile refuses the write under it, nothing written", async () => {
+  it("IMP-01@poc FR 11: the account's money lock is free while the batch is planned; the account closed meanwhile refuses the write under it, nothing written", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const g = gated();
@@ -615,7 +615,7 @@ describe("IMP-01@PoC FR 11: the apply's ceilings and locks (#654)", () => {
     expect(await stateOf(batch.batchId)).toBe("parsed");
   });
 
-  it("IMP-01@PoC FR 11: a wallet of the account replaced while the batch is planned — refused under the money lock, nothing written", async () => {
+  it("IMP-01@poc FR 11: a wallet of the account replaced while the batch is planned — refused under the money lock, nothing written", async () => {
     const space = await newSpace();
     const batch = await parsedBatch(space);
     const g = gated();
@@ -637,8 +637,8 @@ describe("IMP-01@PoC FR 11: the apply's ceilings and locks (#654)", () => {
   });
 });
 
-describe("IMP-04@PoC FR 4: the text planned is the text stored (#654)", () => {
-  it("IMP-04@PoC FR 4: a bank description over 1 000 characters — the overlapping statement's rows are duplicates, never written twice", async () => {
+describe("IMP-04@poc FR 4: the text planned is the text stored (#654)", () => {
+  it("IMP-04@poc FR 4: a bank description over 1 000 characters — the overlapping statement's rows are duplicates, never written twice", async () => {
     const space = await newSpace();
     const long = `Оплата ${"довгий опис ".repeat(100)}`;
     const statement = text([
@@ -665,7 +665,7 @@ describe("IMP-04@PoC FR 4: the text planned is the text stored (#654)", () => {
   });
 });
 
-describe("IMP-05@PoC FR 3: the previous statement is one whose apply finished (#654)", () => {
+describe("IMP-05@poc FR 3: the previous statement is one whose apply finished (#654)", () => {
   const previousOf = async (fileId: string) =>
     (
       await db.owner.query<{ previous_file_id: string | null }>(
@@ -674,7 +674,7 @@ describe("IMP-05@PoC FR 3: the previous statement is one whose apply finished (#
       )
     ).rows[0]!.previous_file_id;
 
-  it("IMP-05@PoC FR 3: an apply still «in progress» is not the previous statement of the account; once finished it is", async () => {
+  it("IMP-05@poc FR 3: an apply still «in progress» is not the previous statement of the account; once finished it is", async () => {
     const space = await newSpace();
     const one = await parsedBatch(space);
     await crashedAfterStart(space, one.batchId, randomUUID());

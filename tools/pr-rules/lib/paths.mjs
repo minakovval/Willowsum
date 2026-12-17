@@ -196,7 +196,7 @@ export function categoriesOf(path) {
 export const PLAN_RELEASE_KEYS = [
   'poc', 'main-flows', 'cloud', 'accounts', 'import', 'ui-base', 'ds', 'screens', 'budget', 'family', 'shop-orders', 'web-mobile',
   'capital-1', 'capital-2', 'capital-3', 'capital-4', 'capital-5', 'analytics', 'beta', 'ocr-ltr', 'ocr-rtl-cjk', 'aggregators',
-  'billing', 'vault', 'mobile-apps', 'billing-2', 'vault-2', 'ai', 'web-2', 'capital-6', 'reports-2', 'advisors', 'planning',
+  'billing', 'vault', 'billing-2', 'mobile-apps', 'vault-2', 'ai', 'web-2', 'capital-6', 'reports-2', 'advisors', 'planning',
   'doc-ai', 'open-api', 'languages',
 ];
 /** One release term of a tag: `PoC`, `лише MVP`, `PoC–PoC v2`, `v1-mobile`, `main-flows` (tools/req-check/lib/source.mjs `parseTag`). */

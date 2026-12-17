@@ -6,7 +6,7 @@ import { fakeApi, plain, renderAt, resetAuthState } from "../auth/testing.tsx";
 import { useLoad } from "./data.ts";
 
 /**
- * BUD-07@PoC «Стани інтерфейсу» error, DS-04@PoC FR 13: a load that fails for any reason — an account number the
+ * BUD-07@poc «Стани інтерфейсу» error, DS-04@poc FR 13: a load that fails for any reason — an account number the
  * mask does not know, a malformed answer — ends in the error state with «Спробувати ще раз», never in «loading».
  */
 const ACC = "9b0e7a6e-0000-4000-8000-000000000001";
@@ -65,8 +65,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("BUD-07@PoC non-numeric account number and failed loads", () => {
-  it("DS-04@PoC FR 13: an account whose last 4 characters hold a letter is shown with the mask and those 4 characters as they are, the list still shows", async () => {
+describe("BUD-07@poc non-numeric account number and failed loads", () => {
+  it("DS-04@poc FR 13: an account whose last 4 characters hold a letter is shown with the mask and those 4 characters as they are, the list still shows", async () => {
     renderAt(PAGE, api({ items: [account("12AB")], nextCursor: null }).client);
     await screen.findByRole("table");
     const row = screen.getByRole("rowheader", { name: /YouTube/ }).closest("tr")!;
@@ -74,7 +74,7 @@ describe("BUD-07@PoC non-numeric account number and failed loads", () => {
     expect(text).toContain("Рахунок IBAN ··12AB");
   });
 
-  it("DS-04@PoC FR 13: a numeric number keeps the mask «··4417»", async () => {
+  it("DS-04@poc FR 13: a numeric number keeps the mask «··4417»", async () => {
     renderAt(PAGE, api({ items: [account("4417")], nextCursor: null }).client);
     await screen.findByRole("table");
     expect(plain(screen.getByRole("rowheader", { name: /YouTube/ }).closest("tr")!.textContent)).toContain(
@@ -82,7 +82,7 @@ describe("BUD-07@PoC non-numeric account number and failed loads", () => {
     );
   });
 
-  it("BUD-07@PoC «Стани інтерфейсу» error: a load that throws shows the error state and «Спробувати ще раз» reads again", async () => {
+  it("BUD-07@poc «Стани інтерфейсу» error: a load that throws shows the error state and «Спробувати ще раз» reads again", async () => {
     let broken = true;
     const { client } = fakeApi({
       "GET /v1/recurring/payments": { status: 200, body: { items: [PAYMENT] } },
@@ -103,7 +103,7 @@ describe("BUD-07@PoC non-numeric account number and failed loads", () => {
     await screen.findByRole("table");
   });
 
-  it("BUD-07@PoC «Стани інтерфейсу» error: the «Додати вручну» form shows the error state when its load throws", async () => {
+  it("BUD-07@poc «Стани інтерфейсу» error: the «Додати вручну» form shows the error state when its load throws", async () => {
     renderAt(FORM, api({ items: null, nextCursor: null }).client);
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByRole("button", { name: "Спробувати ще раз" })).toBeTruthy();

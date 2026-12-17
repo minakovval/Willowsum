@@ -9,8 +9,8 @@ const subjectId = randomUUID();
 const now = new Date("2026-12-01T10:00:00Z");
 const later = (ms: number) => new Date(now.getTime() + ms);
 
-describe("IMP-14@PoC FR 3: the signed link of an error file", () => {
-  it("IMP-14@PoC FR 3: lives 15 minutes and never longer; opens only for the space it was made for", () => {
+describe("IMP-14@poc FR 3: the signed link of an error file", () => {
+  it("IMP-14@poc FR 3: lives 15 minutes and never longer; opens only for the space it was made for", () => {
     const { token, expiresAt } = signSubject(key, "ef", { householdId, subjectId }, now);
     expect(expiresAt.getTime() - now.getTime()).toBe(SIGNED_LINK_MAX_TTL_MS);
     expect(verifySubject(key, "ef", householdId, token, later(SIGNED_LINK_MAX_TTL_MS - 1))).toBe(subjectId);
@@ -21,7 +21,7 @@ describe("IMP-14@PoC FR 3: the signed link of an error file", () => {
     ).toThrow();
   });
 
-  it("IMP-14@PoC FR 3: a token of another kind, a file's link and a tampered one never open", () => {
+  it("IMP-14@poc FR 3: a token of another kind, a file's link and a tampered one never open", () => {
     const { token } = signSubject(key, "ef", { householdId, subjectId }, now);
     expect(verifySubject(key, "xx", householdId, token, now)).toBeNull();
     const tamperedLast = token.slice(0, -1) + (token.endsWith("A") ? "B" : "A");
@@ -35,7 +35,7 @@ describe("IMP-14@PoC FR 3: the signed link of an error file", () => {
     expect(() => signSubject(key, "v1", { householdId, subjectId }, now)).toThrow();
   });
 
-  it("IMP-14@PoC FR 3: the token fits a path parameter of 100 characters", () => {
+  it("IMP-14@poc FR 3: the token fits a path parameter of 100 characters", () => {
     expect(signSubject(key, "ef", { householdId, subjectId }, now).token.length).toBeLessThanOrEqual(100);
   });
 });

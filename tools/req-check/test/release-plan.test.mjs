@@ -79,6 +79,6 @@ test('the repository plan: docs/plans/releases.md parses, starts with poc, and h
   assert.ok(releaseIndex('cloud', keys) < releaseIndex('analytics', keys) && releaseIndex('analytics', keys) < releaseIndex('beta', keys));
   // 2026-12-16: shop-orders after import and family; the releases of the open slices after mobile-apps
   assert.ok(releaseIndex('family', keys) < releaseIndex('shop-orders', keys) && releaseIndex('shop-orders', keys) < releaseIndex('mobile-apps', keys));
-  assert.ok(releaseIndex('mobile-apps', keys) < releaseIndex('billing-2', keys));
+  assert.ok(releaseIndex('billing-2', keys) < releaseIndex('mobile-apps', keys));
   assert.equal(keys.at(-1), 'languages');
 });

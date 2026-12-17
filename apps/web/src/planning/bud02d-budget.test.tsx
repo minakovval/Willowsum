@@ -7,7 +7,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, plain, problem, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 
 /**
- * BUD-02@PoC d) (wave 2, row 123): S-121 «Бюджет» — the current, a past and a future month (S-289), the totals row
+ * BUD-02@poc d) (wave 2, row 123): S-121 «Бюджет» — the current, a past and a future month (S-289), the totals row
  * over the table and the filter of the card «Категорії» (CMP-32 variant «у картці»), on the budget API of #313 and
  * the categories API. Today is 2026-11-18 in Kyiv. Boards: PocPlanBudget, PocPlanBudgetCatFilter, PocPlanBudgetNext,
  * PocPlanBudgetTexts. The categories and the amounts are synthetic.
@@ -194,8 +194,8 @@ async function open(over: Record<string, Reply> = {}, hash = PAGE, cats: Cat[] =
   await screen.findByRole("table");
 }
 
-describe("BUD-02@PoC d) S-121 «Бюджет»: the current month", () => {
-  it("BUD-02@PoC FR 9: the income plan and fact, the groups with the categories, «Разом» — as the API gives them", async () => {
+describe("BUD-02@poc d) S-121 «Бюджет»: the current month", () => {
+  it("BUD-02@poc FR 9: the income plan and fact, the groups with the categories, «Разом» — as the API gives them", async () => {
     await open();
     const income = document.querySelector<HTMLElement>("[data-plan-region='income']")!;
     expect(plain(income.textContent)).toContain("Дохід");
@@ -212,7 +212,7 @@ describe("BUD-02@PoC d) S-121 «Бюджет»: the current month", () => {
     expect(rowOf("Оренда").textContent).toContain("обов’язкова");
   });
 
-  it("BUD-02@PoC FR 9, CMP-55@PoC AC5: the state of a row is a word on the usage scale; a mandatory limit spent is a full grey bar and «✓ ліміт вичерпано» beside the badge «обов’язкова»", async () => {
+  it("BUD-02@poc FR 9, CMP-55@poc AC5: the state of a row is a word on the usage scale; a mandatory limit spent is a full grey bar and «✓ ліміт вичерпано» beside the badge «обов’язкова»", async () => {
     await open();
     expect(rowOf("Оренда").textContent).toContain("ліміт вичерпано");
     expect(rowOf("Оренда").textContent).toContain("обов’язкова");
@@ -228,7 +228,7 @@ describe("BUD-02@PoC d) S-121 «Бюджет»: the current month", () => {
     expect(rowOf("Транспорт").textContent).toContain("перевищено");
   });
 
-  it("BUD-02@PoC FR 9, AC5: a category without a limit is in «Поза планом» with its spent amount and no bar", async () => {
+  it("BUD-02@poc FR 9, AC5: a category without a limit is in «Поза планом» with its spent amount and no bar", async () => {
     const trips = cat("Подорожі", G_DAILY, "0.00", "150.00");
     await open(
       {
@@ -247,14 +247,14 @@ describe("BUD-02@PoC d) S-121 «Бюджет»: the current month", () => {
     expect(outside.querySelector("[role='progressbar'], .ws-usage")).toBeNull();
   });
 
-  it("BUD-02@PoC FR 19, AC9: the totals row over the table — spent of the limits, the overspend and how many categories", async () => {
+  it("BUD-02@poc FR 19, AC9: the totals row over the table — spent of the limits, the overspend and how many categories", async () => {
     await open();
     const sum = plain(document.querySelector(".bud-summary")!.textContent);
     expect(sum).toContain("Витрачено2 807 €з лімітів 3 143 €");
     expect(sum).toContain("Перевитрата76 €у 4 категоріях");
   });
 
-  it("BUD-02@PoC FR 18: under the title the page tabs «Бюджет · План · Порівняння · Тренд · Грошовий потік»; «Бюджет» is the root and selected", async () => {
+  it("BUD-02@poc FR 18: under the title the page tabs «Бюджет · План · Порівняння · Тренд · Грошовий потік»; «Бюджет» is the root and selected", async () => {
     await open();
     const heading = screen.getByRole("heading", { level: 1 });
     const tablist = screen.getByRole("tablist");
@@ -277,7 +277,7 @@ describe("BUD-02@PoC d) S-121 «Бюджет»: the current month", () => {
     ]);
   });
 
-  it("BUD-02@PoC AC3: approximate amounts are marked «приблизно» with the number of transactions at the nearest rate", async () => {
+  it("BUD-02@poc AC3: approximate amounts are marked «приблизно» with the number of transactions at the nearest rate", async () => {
     await open({
       "GET /v1/budget/periods/2026-11": {
         status: 200,
@@ -288,13 +288,13 @@ describe("BUD-02@PoC d) S-121 «Бюджет»: the current month", () => {
     expect(screen.getByText("приблизно")).toBeTruthy();
   });
 
-  it("BUD-02@PoC FR 9 (PoC): no target amounts and no card «Темп і прогноз»", async () => {
+  it("BUD-02@poc FR 9 (PoC): no target amounts and no card «Темп і прогноз»", async () => {
     await open();
     expect(screen.queryByText(/Цільов/)).toBeNull();
     expect(screen.queryByText(/Темп і прогноз/)).toBeNull();
   });
 
-  it("GRID-04@PoC FR 2, AC3: an overspent row says «✕ перевищено» and the minus amount only in «Залишок»", async () => {
+  it("GRID-04@poc FR 2, AC3: an overspent row says «✕ перевищено» and the minus amount only in «Залишок»", async () => {
     await open();
     const row = rowOf("Здоров’я");
     expect(row.textContent).toContain("✕");
@@ -307,8 +307,8 @@ describe("BUD-02@PoC d) S-121 «Бюджет»: the current month", () => {
   });
 });
 
-describe("BUD-02@PoC d) FR 16: the budget period", () => {
-  it("BUD-02@PoC AC8: «›» shows the plan of December with the banner, without «Можна витратити» and the fact", async () => {
+describe("BUD-02@poc d) FR 16: the budget period", () => {
+  it("BUD-02@poc AC8: «›» shows the plan of December with the banner, without «Можна витратити» and the fact", async () => {
     await open();
     expect(screen.getByText("Листопад 2026")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Наступний місяць" }));
@@ -324,7 +324,7 @@ describe("BUD-02@PoC d) FR 16: the budget period", () => {
     expect(screen.queryByText(/Отримано/)).toBeNull();
   });
 
-  it("DS-07@PoC FR 3, DS-03@PoC FR 10: the plan of a future month is a polite «i» banner — the heading «Це план на грудень — витрат ще немає», the text when the fact appears, no action", async () => {
+  it("DS-07@poc FR 3, DS-03@poc FR 10: the plan of a future month is a polite «i» banner — the heading «Це план на грудень — витрат ще немає», the text when the fact appears, no action", async () => {
     await open({}, "#/planning/budget?period=2026-12");
     const title = await screen.findByText("Це план на грудень — витрат ще немає");
     const banner = title.closest<HTMLElement>("[role]")!;
@@ -335,7 +335,7 @@ describe("BUD-02@PoC d) FR 16: the budget period", () => {
     expect(within(banner).queryAllByRole("button")).toHaveLength(0);
   });
 
-  it("BUD-02@PoC AC8: «‹» shows October as the plan from the snapshot against the live fact, without «Можна витратити»", async () => {
+  it("BUD-02@poc AC8: «‹» shows October as the plan from the snapshot against the live fact, without «Можна витратити»", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Попередній місяць" }));
     expect(await screen.findByText(/План проти факту · Жовтень 2026/)).toBeTruthy();
@@ -344,7 +344,7 @@ describe("BUD-02@PoC d) FR 16: the budget period", () => {
     expect(screen.queryByText(/Це план на/)).toBeNull();
   });
 
-  it("BUD-02@PoC FR 16: the month comes from the address (S-289) and «‹» stops at the first period of the budget", async () => {
+  it("BUD-02@poc FR 16: the month comes from the address (S-289) and «‹» stops at the first period of the budget", async () => {
     await open({}, "#/planning/budget?period=2026-12");
     expect((await screen.findAllByText(/Це план на грудень/)).length).toBeGreaterThan(0);
     cleanup();
@@ -357,7 +357,7 @@ describe("BUD-02@PoC d) FR 16: the budget period", () => {
     );
   });
 
-  it("BUD-02@PoC EC «Запит на дату до першого періоду»: «Бюджет ще не існував на цю дату»", async () => {
+  it("BUD-02@poc EC «Запит на дату до першого періоду»: «Бюджет ще не існував на цю дату»", async () => {
     renderAt(
       "#/planning/budget?period=2026-08",
       api({ "GET /v1/budget/periods/2026-08": problem(404, "BUDGET_PERIOD_BEFORE_START") }).client,
@@ -366,14 +366,14 @@ describe("BUD-02@PoC d) FR 16: the budget period", () => {
   });
 });
 
-describe("BUD-02@PoC d) «Стани інтерфейсу»", () => {
-  it("BUD-02@PoC UI empty (#541): without a budget the page keeps its empty state", async () => {
+describe("BUD-02@poc d) «Стани інтерфейсу»", () => {
+  it("BUD-02@poc UI empty (#541): without a budget the page keeps its empty state", async () => {
     renderAt(PAGE, api({ "GET /v1/budget": { status: 200, body: { budget: null } } }).client);
     expect(await screen.findByRole("heading", { level: 2, name: "Бюджету ще немає" })).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("BUD-02@PoC FR 2: the empty state offers «Створити за моїми витратами» and «Почати з нуля»; both open the wizard (FLW-34@PoC FR 3)", async () => {
+  it("BUD-02@poc FR 2: the empty state offers «Створити за моїми витратами» and «Почати з нуля»; both open the wizard (FLW-34@poc FR 3)", async () => {
     renderAt(PAGE, api({ "GET /v1/budget": { status: 200, body: { budget: null } } }).client);
     for (const name of ["Створити за моїми витратами", "Почати з нуля"]) {
       const link = await screen.findByRole("link", { name });
@@ -381,7 +381,7 @@ describe("BUD-02@PoC d) «Стани інтерфейсу»", () => {
     }
   });
 
-  it("BUD-02@PoC UI loading: a skeleton of the groups while the period comes", async () => {
+  it("BUD-02@poc UI loading: a skeleton of the groups while the period comes", async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((r) => (release = r));
     renderAt(
@@ -399,7 +399,7 @@ describe("BUD-02@PoC d) «Стани інтерфейсу»", () => {
     expect(await screen.findByRole("table")).toBeTruthy();
   });
 
-  it("BUD-02@PoC UI error: «Не вдалося завантажити бюджет», «Спробувати ще раз» reads again", async () => {
+  it("BUD-02@poc UI error: «Не вдалося завантажити бюджет», «Спробувати ще раз» reads again", async () => {
     let fail = true;
     renderAt(
       PAGE,
@@ -414,8 +414,8 @@ describe("BUD-02@PoC d) «Стани інтерфейсу»", () => {
   });
 });
 
-describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Категорії»", () => {
-  it("BUD-02@PoC AC11: a heading sorts the categories inside each group; the groups keep their place", async () => {
+describe("BUD-02@poc d) FR 9, FR 20: sorting and the filter of the card «Категорії»", () => {
+  it("BUD-02@poc AC11: a heading sorts the categories inside each group; the groups keep their place", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Залишок" }));
     expect(names("9a000000-0000-4000-8000-000000000002")).toEqual([
@@ -438,7 +438,7 @@ describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Кат
     expect(names("9a000000-0000-4000-8000-000000000002")[0]).toBe("Продукти");
   });
 
-  it("CMP-32@PoC AC8 / BUD-02@PoC AC10: «Стан: Перевищено» shows 4 of 15 at once, with the chip, the count and «Скинути фільтри»", async () => {
+  it("CMP-32@poc AC8 / BUD-02@poc AC10: «Стан: Перевищено» shows 4 of 15 at once, with the chip, the count and «Скинути фільтри»", async () => {
     await open();
     expect(names()).toHaveLength(15);
     const button = screen.getByRole("button", { name: "Фільтри" });
@@ -466,7 +466,7 @@ describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Кат
     expect(screen.queryByRole("list", { name: "Застосовані фільтри" })).toBeNull();
   });
 
-  it("CMP-32@PoC AC10, CMP-60@PoC AC1: under the card heading the panel has «Пошук категорії» and then «Фільтри» (no button in the corner of the heading); the chip row under it ends with «Скинути все»", async () => {
+  it("CMP-32@poc AC10, CMP-60@poc AC1: under the card heading the panel has «Пошук категорії» and then «Фільтри» (no button in the corner of the heading); the chip row under it ends with «Скинути все»", async () => {
     await open();
     const head = document.querySelector(".bud-cat-head")!;
     expect(within(head as HTMLElement).queryByRole("button", { name: /Фільтри/ })).toBeNull();
@@ -483,7 +483,7 @@ describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Кат
     expect(row.lastElementChild!.textContent).toBe("Скинути все");
   });
 
-  it("CMP-60@PoC AC1: the search narrows the rows by the category's name together with the filters, «Показано N з M» appears and «Скинути фільтри» clears the search too", async () => {
+  it("CMP-60@poc AC1: the search narrows the rows by the category's name together with the filters, «Показано N з M» appears and «Скинути фільтри» clears the search too", async () => {
     await open();
     fireEvent.change(screen.getByRole("searchbox", { name: "Пошук категорії" }), {
       target: { value: "кафе" },
@@ -495,7 +495,7 @@ describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Кат
     expect((screen.getByRole("searchbox", { name: "Пошук категорії" }) as HTMLInputElement).value).toBe("");
   });
 
-  it("CMP-32@PoC AC 8: the menu has the sections «Тип», «Стан», «Групи» with the count of each value; Escape closes it", async () => {
+  it("CMP-32@poc AC 8: the menu has the sections «Тип», «Стан», «Групи» with the count of each value; Escape closes it", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Фільтри" }));
     const menu = screen.getByRole("menu");
@@ -512,7 +512,7 @@ describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Кат
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Фільтри" }));
   });
 
-  it("CMP-32@PoC AC 8: «Тип» and «Групи» narrow the table; the chip's «×» removes one value", async () => {
+  it("CMP-32@poc AC 8: «Тип» and «Групи» narrow the table; the chip's «×» removes one value", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Фільтри" }));
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /^Обов/ }));
@@ -527,7 +527,7 @@ describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Кат
     expect(names()).toHaveLength(7);
   });
 
-  it("CMP-32@PoC AC 8: a filter that matches nothing says so and keeps «Скинути фільтри»", async () => {
+  it("CMP-32@poc AC 8: a filter that matches nothing says so and keeps «Скинути фільтри»", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Фільтри" }));
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /Поза планом/ }));
@@ -537,14 +537,14 @@ describe("BUD-02@PoC d) FR 9, FR 20: sorting and the filter of the card «Кат
   });
 });
 
-describe("BUD-02@PoC d) owner decisions of 2026-11-18 and the fix round", () => {
+describe("BUD-02@poc d) owner decisions of 2026-11-18 and the fix round", () => {
   const zero = cat("Подорожі", G_DAILY, "0.00", "150.00");
   const withZero = (extra: Cat[]) => [...CATS, ...extra];
   const zeroPeriod = (cats: Cat[]) => ({
     "GET /v1/budget/periods/2026-11": { status: 200, body: period("2026-11", "current", { cats }) } as Reply,
   });
 
-  it("BUD-02@PoC FR 9, FR 19, FR 20: a category with a limit of 0 € and spending is «перевищено» — the row, the state filter and the overspend agree", async () => {
+  it("BUD-02@poc FR 9, FR 19, FR 20: a category with a limit of 0 € and spending is «перевищено» — the row, the state filter and the overspend agree", async () => {
     const cats = withZero([zero]);
     await open(zeroPeriod(cats), PAGE, cats);
     const row = rowOf("Подорожі");
@@ -559,7 +559,7 @@ describe("BUD-02@PoC d) owner decisions of 2026-11-18 and the fix round", () => 
     expect(screen.getByRole("menuitemcheckbox", { name: /Поза планом/ }).textContent).toContain("0");
   });
 
-  it("BUD-02@PoC FR 20: «Поза планом» rows count as «Необов’язкові» for «Тип» and a «Групи» filter hides them", async () => {
+  it("BUD-02@poc FR 20: «Поза планом» rows count as «Необов’язкові» for «Тип» and a «Групи» filter hides them", async () => {
     const trips = cat("Подорожі", G_DAILY, "0.00", "150.00");
     await open(
       {
@@ -578,13 +578,13 @@ describe("BUD-02@PoC d) owner decisions of 2026-11-18 and the fix round", () => 
     expect(names()).not.toContain("Подорожі");
   });
 
-  it("BUD-02@PoC FR 16: the future month has no category filter", async () => {
+  it("BUD-02@poc FR 16: the future month has no category filter", async () => {
     await open({}, "#/planning/budget?period=2026-12");
     await screen.findAllByText(/Це план на грудень/);
     expect(screen.queryByRole("button", { name: /Фільтри/ })).toBeNull();
   });
 
-  it("BUD-02@PoC FR 20: «Показано N з M категорій» follows the plural of the total", async () => {
+  it("BUD-02@poc FR 20: «Показано N з M категорій» follows the plural of the total", async () => {
     const one = [CATS[0]!];
     await open(
       {
@@ -598,15 +598,15 @@ describe("BUD-02@PoC d) owner decisions of 2026-11-18 and the fix round", () => 
     expect(screen.getByText("Показано 1 з 1 категорії")).toBeTruthy();
   });
 
-  it("BUD-02@PoC UI error: a 404 on the budget is shown in the budget's words, not as a sign-in outage", async () => {
+  it("BUD-02@poc UI error: a 404 on the budget is shown in the budget's words, not as a sign-in outage", async () => {
     renderAt(PAGE, api({ "GET /v1/budget": problem(404, "NOT_FOUND") }).client);
     expect(await screen.findByText("Бюджет зараз недоступний. Спробуйте пізніше")).toBeTruthy();
     expect(screen.queryByText(/Реєстрація і вхід/)).toBeNull();
   });
 });
 
-describe("UX-09@PoC FR 3: the page tabs of «Планування → Бюджет»", () => {
-  it("UX-09@PoC FR 3: the tabs «Бюджет · План · Порівняння · Тренд · Грошовий потік» are the one page-tabs control, stay inside the section, and the section navigation is not tabs", async () => {
+describe("UX-09@poc FR 3: the page tabs of «Планування → Бюджет»", () => {
+  it("UX-09@poc FR 3: the tabs «Бюджет · План · Порівняння · Тренд · Грошовий потік» are the one page-tabs control, stay inside the section, and the section navigation is not tabs", async () => {
     await open();
     const list = screen.getByRole("tablist");
     expect(list.className).toBe("ws-page-tabs");
@@ -624,10 +624,10 @@ describe("UX-09@PoC FR 3: the page tabs of «Планування → Бюдже
   });
 });
 
-describe("CMP-72@PoC: the period picker on «Бюджет»", () => {
+describe("CMP-72@poc: the period picker on «Бюджет»", () => {
   // Two tests, each opening the whole page once: the one test did both (open, two role scans of the whole table, a
   // text scan, a click) in 340 ms idle and passed the 5 s limit on a loaded CI runner.
-  it("CMP-72@PoC AC7: on «Листопад 2026» the arrow «‹» shows «Жовтень 2026»; there is no «Тип періоду» before or after it", async () => {
+  it("CMP-72@poc AC7: on «Листопад 2026» the arrow «‹» shows «Жовтень 2026»; there is no «Тип періоду» before or after it", async () => {
     await open();
     expect(screen.queryByRole("button", { name: /Тип періоду/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Попередній місяць" }));
@@ -635,7 +635,7 @@ describe("CMP-72@PoC: the period picker on «Бюджет»", () => {
     expect(screen.queryByRole("button", { name: /Тип періоду/ })).toBeNull();
   });
 
-  it("CMP-72@PoC AC7: the arrow «‹» shows «Жовтень 2026» as «Підсумок періоду», and the live region says «Показано: Жовтень 2026»", async () => {
+  it("CMP-72@poc AC7: the arrow «‹» shows «Жовтень 2026» as «Підсумок періоду», and the live region says «Показано: Жовтень 2026»", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Попередній місяць" }));
     expect(await screen.findByRole("region", { name: "Підсумок періоду" })).toBeTruthy();
@@ -643,7 +643,7 @@ describe("CMP-72@PoC: the period picker on «Бюджет»", () => {
     expect(screen.getAllByRole("status").map((s) => s.textContent)).toContain("Показано: Жовтень 2026");
   });
 
-  it("CMP-72@PoC: the period button opens the list of the budget's periods — from the first one to the next month, the shown one marked; «›» is inactive on the next period", async () => {
+  it("CMP-72@poc: the period button opens the list of the budget's periods — from the first one to the next month, the shown one marked; «›» is inactive on the next period", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Листопад 2026" }));
     const list = screen.getByRole("listbox", { name: "Періоди бюджету" });
@@ -663,8 +663,8 @@ describe("CMP-72@PoC: the period picker on «Бюджет»", () => {
   });
 });
 
-describe("BUD-02@PoC d) long texts (PR 1464, 1280 px check)", () => {
-  it("CMP-32@PoC AC10: a group name with no spaces breaks inside its cell instead of widening the card «Категорії»", () => {
+describe("BUD-02@poc d) long texts (PR 1464, 1280 px check)", () => {
+  it("CMP-32@poc AC10: a group name with no spaces breaks inside its cell instead of widening the card «Категорії»", () => {
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "budget", "budget.css"), "utf8");
     expect(/\.bud-group th \{[^}]*overflow-wrap:\s*anywhere/.test(css)).toBe(true);
   });

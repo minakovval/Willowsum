@@ -17,7 +17,7 @@ import {
   type LedgerTx,
 } from "./index.ts";
 
-/** FIN-04@PoC on the use cases with stub stores: guards before the database, the daily check's report. */
+/** FIN-04@poc on the use cases with stub stores: guards before the database, the daily check's report. */
 
 const H1 = "11111111-1111-4111-8111-111111111111";
 const H2 = "22222222-2222-4222-8222-222222222222";

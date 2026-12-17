@@ -3,7 +3,7 @@ import { installMatchMedia } from "@willowsum/ui/test-utils";
 import { fakeApi, plain, problem, renderAt, resetAuthState, type Reply } from "../auth/testing.tsx";
 
 /**
- * BUD-02@PoC FR 9 (wave 4, row 26; #1046 item 2): the card «Регулярні платежі» of «Бюджет» (S-121, board PocPlanBudget)
+ * BUD-02@poc FR 9 (wave 4, row 26; #1046 item 2): the card «Регулярні платежі» of «Бюджет» (S-121, board PocPlanBudget)
  * lists the month's payments with their status from `GET /v1/recurring/months/{month}`, in its states: loading, error,
  * empty and `items: null` (no history). Names and amounts are synthetic.
  */
@@ -129,8 +129,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("BUD-02@PoC «Бюджет»: the card «Регулярні платежі»", () => {
-  it("BUD-02@PoC FR 9: lists the month's payments by date with name, amount and status, as a list under the card's heading", async () => {
+describe("BUD-02@poc «Бюджет»: the card «Регулярні платежі»", () => {
+  it("BUD-02@poc FR 9: lists the month's payments by date with name, amount and status, as a list under the card's heading", async () => {
     const api = openBudget(
       month([
         charge(1, {
@@ -165,14 +165,14 @@ describe("BUD-02@PoC «Бюджет»: the card «Регулярні плате�
     expect(api.calls.some((c) => c.path === "/v1/recurring/months/2026-11")).toBe(true);
   });
 
-  it("BUD-02@PoC FR 9: while the payments load the card shows a skeleton, not an empty line", async () => {
+  it("BUD-02@poc FR 9: while the payments load the card shows a skeleton, not an empty line", async () => {
     openBudget(() => new Promise<Reply>(() => {}));
     await screen.findByRole("table");
     await waitFor(() => expect(card().querySelector(".ws-skeleton")).not.toBeNull());
     expect(plain(card().textContent)).not.toContain("регулярних платежів немає");
   });
 
-  it("BUD-02@PoC FR 9: a failed read shows the error with «Спробувати ще раз» and the code, and a retry shows the payments", async () => {
+  it("BUD-02@poc FR 9: a failed read shows the error with «Спробувати ще раз» and the code, and a retry shows the payments", async () => {
     let calls = 0;
     openBudget(async () => {
       calls += 1;
@@ -186,7 +186,7 @@ describe("BUD-02@PoC «Бюджет»: the card «Регулярні плате�
     expect(within(card()).queryByRole("alert")).toBeNull();
   });
 
-  it("BUD-02@PoC FR 9: a month without payments shows the calm line, not a blank card", async () => {
+  it("BUD-02@poc FR 9: a month without payments shows the calm line, not a blank card", async () => {
     openBudget(month([]));
     await screen.findByRole("table");
     await waitFor(() =>
@@ -195,7 +195,7 @@ describe("BUD-02@PoC «Бюджет»: the card «Регулярні плате�
     expect(within(card()).queryByRole("list")).toBeNull();
   });
 
-  it("BUD-02@PoC FR 9: a month older than the history (`items: null`) says it is not known, never «немає»", async () => {
+  it("BUD-02@poc FR 9: a month older than the history (`items: null`) says it is not known, never «немає»", async () => {
     openBudget(month(null));
     await screen.findByRole("table");
     await waitFor(() => expect(plain(card().textContent)).toContain("Платежі цього місяця поки не відомі"));

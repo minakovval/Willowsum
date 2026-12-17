@@ -16,7 +16,7 @@ import { createTransactionsErasure, createTransactionsServices } from "../src/mo
 import { leakText } from "./leak-text.ts";
 
 /**
- * FIN-03@PoC a) (wave 2 row 15), through the real API on a real PostgreSQL: a transaction entered by hand is one
+ * FIN-03@poc a) (wave 2 row 15), through the real API on a real PostgreSQL: a transaction entered by hand is one
  * journal event on its account's subaccount, changed by a correction and deleted by a reversal; the list «Транзакції»
  * runs on the universal list engine (DAT-01) with its whitelists, numbered pages and the totals of income, expenses
  * and the difference in the profile currency at the official rate of each transaction's date. Every name and amount
@@ -196,8 +196,8 @@ afterAll(async () => {
 
 beforeEach(() => off.clear());
 
-describe("FIN-03@PoC FR 1–3: «Нова транзакція» is one journal event; the balance is recounted at once", () => {
-  it("FLW-19@main-flows FR 2, FIN-03@PoC AC1: 1 000 EUR, the Owner adds −45,50 EUR with date, counterparty, description, «Проведена» → in the list, balance 954,50 EUR (FLW-19@PoC FR 3)", async () => {
+describe("FIN-03@poc FR 1–3: «Нова транзакція» is one journal event; the balance is recounted at once", () => {
+  it("FLW-19@main-flows FR 2, FIN-03@poc AC1: 1 000 EUR, the Owner adds −45,50 EUR with date, counterparty, description, «Проведена» → in the list, balance 954,50 EUR (FLW-19@poc FR 3)", async () => {
     const space = await newSpace();
     const account = await createAccount(space, { name: "Щоденний", amount: "1000.00" });
     const created = await add(
@@ -223,14 +223,14 @@ describe("FIN-03@PoC FR 1–3: «Нова транзакція» is one journal 
     expect(list.items.map((t: { id: string }) => t.id)).toEqual([created.id]);
     expect(list.items[0]).toMatchObject({ counterparty: "Сільпо", date: "2026-10-14", status: "posted" });
     expect(list.items[0].recordedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
-    // The list's rows also carry what only the list reads (FIN-03@PoC v2 FR 13, E-2 part 2); the rest is the card's.
+    // The list's rows also carry what only the list reads (FIN-03@accounts FR 13, E-2 part 2); the rest is the card's.
     const { merchantName, pairAccount, baseAmount, ...row } = list.items[0];
     expect([merchantName, pairAccount]).toEqual([null, null]);
     expect(baseAmount).toMatchObject({ amount: { amount: "-45.5", currency: "EUR" }, converted: false });
     expect((await call(space, "GET", `/v1/transactions/${created.id}`)).json()).toEqual(row);
   });
 
-  it("FIN-03@PoC FR 3: each transaction is one `transaction` event of the journal with the transaction as its source; plus is income, minus an expense", async () => {
+  it("FIN-03@poc FR 3: each transaction is one `transaction` event of the journal with the transaction as its source; plus is income, minus an expense", async () => {
     const space = await newSpace();
     const account = await createAccount(space, { name: "Щоденний", amount: "100.00" });
     const income = await add(space, tx(account, "2500.00", { counterparty: "Синтетичний роботодавець" }));
@@ -252,7 +252,7 @@ describe("FIN-03@PoC FR 1–3: «Нова транзакція» is one journal 
     expect(await balance(space, account)).toBe("2587.6");
   });
 
-  it("FIN-03@PoC FR 3: on a credit card a purchase increases the debt, a payment decreases it", async () => {
+  it("FIN-03@poc FR 3: on a credit card a purchase increases the debt, a payment decreases it", async () => {
     const space = await newSpace();
     const card = await createAccount(space, {
       kind: "credit-card",
@@ -267,7 +267,7 @@ describe("FIN-03@PoC FR 1–3: «Нова транзакція» is one journal 
     expect(account.creditCard.debt).toEqual({ amount: "45.5", currency: "EUR" });
   });
 
-  it("FIN-03@PoC FR 2: on a multi-currency account the amount goes to the subaccount of its currency", async () => {
+  it("FIN-03@poc FR 2: on a multi-currency account the amount goes to the subaccount of its currency", async () => {
     const space = await newSpace();
     const res = await call(space, "POST", "/v1/accounts", {
       kind: "current",
@@ -282,7 +282,7 @@ describe("FIN-03@PoC FR 1–3: «Нова транзакція» is one journal 
     expect(await balance(space, account, "EUR")).toBe("100");
   });
 
-  it("FIN-03@PoC EC2: a currency other than the account's on a single-currency account is refused («Валюта не відповідає рахунку»); nothing written", async () => {
+  it("FIN-03@poc EC2: a currency other than the account's on a single-currency account is refused («Валюта не відповідає рахунку»); nothing written", async () => {
     const space = await newSpace();
     const account = await createAccount(space, { name: "Гривневий", amount: "1000.00", currency: "UAH" });
     const res = await call(space, "POST", "/v1/transactions", tx(account, "-10.00", { currency: "EUR" }));
@@ -293,7 +293,7 @@ describe("FIN-03@PoC FR 1–3: «Нова транзакція» is one journal 
     expect(await balance(space, account)).toBe("1000");
   });
 
-  it("FIN-03@PoC FR 30: «Дата» may be today or the day after (one-day margin), never later; FR 33: «Рахунок» is required and must be the space's; 0 and malformed amounts are refused", async () => {
+  it("FIN-03@poc FR 30: «Дата» may be today or the day after (one-day margin), never later; FR 33: «Рахунок» is required and must be the space's; 0 and malformed amounts are refused", async () => {
     const space = await newSpace();
     const account = await createAccount(space, { name: "Щоденний", amount: "10.00" });
     expect(
@@ -329,7 +329,7 @@ describe("FIN-03@PoC FR 1–3: «Нова транзакція» is one journal 
     expect(await rows(space.householdId)).toBe(2);
   });
 
-  it("FIN-03@PoC FR 1: a repeated create with the same Idempotency-Key makes one transaction and one journal event", async () => {
+  it("FIN-03@poc FR 1: a repeated create with the same Idempotency-Key makes one transaction and one journal event", async () => {
     const space = await newSpace();
     const account = await createAccount(space, { name: "Щоденний", amount: "10.00" });
     const key = { "idempotency-key": randomUUID() };
@@ -343,8 +343,8 @@ describe("FIN-03@PoC FR 1–3: «Нова транзакція» is one journal 
   });
 });
 
-describe("FIN-03@PoC FR 2, FR 16: change and delete through the journal", () => {
-  it("FIN-03@PoC FR 2: changing the amount, date or account corrects the journal event; the balances follow at once", async () => {
+describe("FIN-03@poc FR 2, FR 16: change and delete through the journal", () => {
+  it("FIN-03@poc FR 2: changing the amount, date or account corrects the journal event; the balances follow at once", async () => {
     const space = await newSpace();
     const a = await createAccount(space, { name: "Щоденний", amount: "1000.00" });
     const b = await createAccount(space, { name: "Ощадний", kind: "savings", amount: "500.00" });
@@ -376,7 +376,7 @@ describe("FIN-03@PoC FR 2, FR 16: change and delete through the journal", () => 
     expect(live.map((e) => [e.source_id, e.operation_date])).toEqual([[t.id, "2026-10-10"]]);
   });
 
-  it("FIN-03@PoC FR 2: changing only the counterparty or description writes no journal entry; an unchanged save writes nothing", async () => {
+  it("FIN-03@poc FR 2: changing only the counterparty or description writes no journal entry; an unchanged save writes nothing", async () => {
     const space = await newSpace();
     const a = await createAccount(space, { name: "Щоденний", amount: "100.00" });
     const t = await add(space, tx(a, "-5.00", { counterparty: "Кав'ярня" }));
@@ -393,7 +393,7 @@ describe("FIN-03@PoC FR 2, FR 16: change and delete through the journal", () => 
     expect(actions).toEqual(["create", "update"]);
   });
 
-  it("FIN-03@PoC EC2: moving a transaction to an account of another currency without its amount is refused; nothing changes", async () => {
+  it("FIN-03@poc EC2: moving a transaction to an account of another currency without its amount is refused; nothing changes", async () => {
     const space = await newSpace();
     const a = await createAccount(space, { name: "Щоденний", amount: "100.00" });
     const uah = await createAccount(space, { name: "Гривневий", amount: "100.00", currency: "UAH" });
@@ -405,7 +405,7 @@ describe("FIN-03@PoC FR 2, FR 16: change and delete through the journal", () => 
     expect(await transactionEntries(space.householdId)).toHaveLength(1);
   });
 
-  it("FIN-03@PoC AC10: deleting a transaction entered by hand reverses its postings; the balance is back to what it was", async () => {
+  it("FIN-03@poc AC10: deleting a transaction entered by hand reverses its postings; the balance is back to what it was", async () => {
     const space = await newSpace();
     const a = await createAccount(space, { name: "Щоденний", amount: "1000.00" });
     const t = await add(space, tx(a, "-45.50"));
@@ -423,7 +423,7 @@ describe("FIN-03@PoC FR 2, FR 16: change and delete through the journal", () => 
     expect((await call(space, "DELETE", `/v1/transactions/${t.id}`)).statusCode).toBe(404);
   });
 
-  it("FIN-12@PoC FR 8 via FIN-03: a closed account is read only — no new, changed or deleted transaction (409 ACCOUNT_CLOSED)", async () => {
+  it("FIN-12@poc FR 8 via FIN-03: a closed account is read only — no new, changed or deleted transaction (409 ACCOUNT_CLOSED)", async () => {
     const space = await newSpace();
     const a = await createAccount(space, { name: "Старий", amount: "0.00" });
     const kept = await add(space, tx(a, "10.00"));
@@ -443,8 +443,8 @@ describe("FIN-03@PoC FR 2, FR 16: change and delete through the journal", () => 
   });
 });
 
-describe("FIN-03@PoC FR 20: every change is in the space's audit log", () => {
-  it("FIN-03@PoC FR 20: create, update and delete each write an entry with the fields before and after; the texts masked", async () => {
+describe("FIN-03@poc FR 20: every change is in the space's audit log", () => {
+  it("FIN-03@poc FR 20: create, update and delete each write an entry with the fields before and after; the texts masked", async () => {
     const space = await newSpace();
     const a = await createAccount(space, { name: "Щоденний", amount: "100.00" });
     const t = await add(space, tx(a, "-5.00", { counterparty: "Синтетична Особа", description: "Борг" }));
@@ -464,8 +464,8 @@ describe("FIN-03@PoC FR 20: every change is in the space's audit log", () => {
   });
 });
 
-describe("FIN-03@PoC FR 13, FR 22: the list on the universal list engine (DAT-01)", () => {
-  it("FIN-03@PoC AC7: thousands of transactions on several accounts — by account and period, sorted by amount, searched by counterparty; totals of income and expenses in EUR at each date's rate", async () => {
+describe("FIN-03@poc FR 13, FR 22: the list on the universal list engine (DAT-01)", () => {
+  it("FIN-03@poc AC7: thousands of transactions on several accounts — by account and period, sorted by amount, searched by counterparty; totals of income and expenses in EUR at each date's rate", async () => {
     const space = await newSpace();
     const a = await createAccount(space, { name: "Щоденний", amount: "1000.00" });
     const uah = await createAccount(space, { name: "Гривневий", amount: "100000.00", currency: "UAH" });
@@ -544,7 +544,7 @@ describe("FIN-03@PoC FR 13, FR 22: the list on the universal list engine (DAT-01
     expect((await call(space, "GET", "/v1/transactions")).json().count).toBe(2407);
   });
 
-  it("FIN-03@PoC AC13: without a sort the list is by «Дата і час», newest first", async () => {
+  it("FIN-03@poc AC13: without a sort the list is by «Дата і час», newest first", async () => {
     const space = await newSpace();
     const a = await createAccount(space, { name: "Щоденний", amount: "100.00" });
     for (const date of ["2026-10-03", "2026-10-12", "2026-09-30", "2026-10-07"])
@@ -558,7 +558,7 @@ describe("FIN-03@PoC FR 13, FR 22: the list on the universal list engine (DAT-01
     ]);
   });
 
-  it("FIN-03@PoC AC13: within one date the list is by the time of «Дата і час», newest first (default and sort=date)", async () => {
+  it("FIN-03@poc AC13: within one date the list is by the time of «Дата і час», newest first (default and sort=date)", async () => {
     const space = await newSpace();
     const a = await createAccount(space, { name: "Щоденний", amount: "100.00" });
     for (let i = 0; i < 8; i++) await add(space, tx(a, "-1.00", { date: "2026-10-15" }));
@@ -570,7 +570,7 @@ describe("FIN-03@PoC FR 13, FR 22: the list on the universal list engine (DAT-01
     expect(ascTimes).toEqual([...ascTimes].sort());
   });
 
-  it("FIN-03@PoC AC14: 42 transactions, page size 25 by default → «1–25 з 42»; the next page «26–42 з 42»; sizes 25, 50, 100 only", async () => {
+  it("FIN-03@poc AC14: 42 transactions, page size 25 by default → «1–25 з 42»; the next page «26–42 з 42»; sizes 25, 50, 100 only", async () => {
     const space = await newSpace();
     const a = await createAccount(space, { name: "Щоденний", amount: "1000.00" });
     for (let i = 0; i < 42; i++)
@@ -589,7 +589,7 @@ describe("FIN-03@PoC FR 13, FR 22: the list on the universal list engine (DAT-01
     expect((await call(space, "GET", "/v1/transactions?pageSize=10")).statusCode).toBe(400);
   });
 
-  it("FIN-03@PoC AC21: «Рахунки: Поточний» and «Тип: списання» → only such transactions, their count in the page row", async () => {
+  it("FIN-03@poc AC21: «Рахунки: Поточний» and «Тип: списання» → only such transactions, their count in the page row", async () => {
     const space = await newSpace();
     const current = await createAccount(space, { name: "Поточний", amount: "1000.00" });
     const savings = await createAccount(space, { name: "Ощадний", kind: "savings", amount: "1000.00" });
@@ -614,7 +614,7 @@ describe("FIN-03@PoC FR 13, FR 22: the list on the universal list engine (DAT-01
     expect(big.items.map((t: { amount: { amount: string } }) => t.amount.amount)).toEqual(["-40"]);
   });
 
-  it("FIN-03@PoC FR 22: a filter or sort outside the whitelist, or a malformed value, is 400; nothing is echoed", async () => {
+  it("FIN-03@poc FR 22: a filter or sort outside the whitelist, or a malformed value, is 400; nothing is echoed", async () => {
     const space = await newSpace();
     for (const q of [
       "filter=household_id.eq:x",
@@ -630,8 +630,8 @@ describe("FIN-03@PoC FR 13, FR 22: the list on the universal list engine (DAT-01
   });
 });
 
-describe("FIN-03@PoC «Права доступу»: the Owner works with transactions; nobody else learns about them", () => {
-  it("FIN-03@PoC AC11: a change or delete from a user outside the space is «not found», like an unknown id; nothing changes", async () => {
+describe("FIN-03@poc «Права доступу»: the Owner works with transactions; nobody else learns about them", () => {
+  it("FIN-03@poc AC11: a change or delete from a user outside the space is «not found», like an unknown id; nothing changes", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const account = await createAccount(a, { name: "Щоденний", amount: "1000.00" });
@@ -656,7 +656,7 @@ describe("FIN-03@PoC «Права доступу»: the Owner works with transac
     expect(await rows(b.householdId)).toBe(0);
   });
 
-  it("FIN-03@PoC AC12: viewing from a user outside the space shows no records, counts or sums of it", async () => {
+  it("FIN-03@poc AC12: viewing from a user outside the space shows no records, counts or sums of it", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const account = await createAccount(a, { name: "Щоденний", amount: "1000.00" });
@@ -670,7 +670,7 @@ describe("FIN-03@PoC «Права доступу»: the Owner works with transac
   });
 
   it.each(["owner", "admin", "editor"])(
-    "FIN-03@PoC «Права доступу»: a %s creates, reads, changes and deletes transactions",
+    "FIN-03@poc «Права доступу»: a %s creates, reads, changes and deletes transactions",
     async (role) => {
       const space = await newSpace();
       const account = await createAccount(space, { name: "Щоденний", amount: "100.00" });
@@ -688,7 +688,7 @@ describe("FIN-03@PoC «Права доступу»: the Owner works with transac
   );
 
   it.each(["viewer", "advisor"])(
-    "FIN-03@PoC «Права доступу»: a %s reads but may not create, change or delete (403); nothing written",
+    "FIN-03@poc «Права доступу»: a %s reads but may not create, change or delete (403); nothing written",
     async (role) => {
       const space = await newSpace();
       const account = await createAccount(space, { name: "Щоденний", amount: "100.00" });
@@ -708,7 +708,7 @@ describe("FIN-03@PoC «Права доступу»: the Owner works with transac
     },
   );
 
-  it("FIN-03@PoC «Права доступу»: a scoped member — «Транзакції» closed by the visibility policy's default: reads not found, changes 403", async () => {
+  it("FIN-03@poc «Права доступу»: a scoped member — «Транзакції» closed by the visibility policy's default: reads not found, changes 403", async () => {
     const space = await newSpace();
     const account = await createAccount(space, { name: "Щоденний", amount: "100.00" });
     const t = await add(space, tx(account, "-1.00"));
@@ -727,7 +727,7 @@ describe("FIN-03@PoC «Права доступу»: the Owner works with transac
     expect(await rows(space.householdId)).toBe(1);
   });
 
-  it("FIN-03@PoC: the flag transactions.manual off — every route answers 404 as if absent; nothing written", async () => {
+  it("FIN-03@poc: the flag transactions.manual off — every route answers 404 as if absent; nothing written", async () => {
     const space = await newSpace();
     const account = await createAccount(space, { name: "Щоденний", amount: "100.00" });
     off.add("transactions.manual");
@@ -744,8 +744,8 @@ describe("FIN-03@PoC «Права доступу»: the Owner works with transac
   });
 });
 
-describe("CMP-32@PoC AC3, CMP-73@PoC AC7: the count and the sum of a filter are the user's space only", () => {
-  it("CMP-32@PoC AC3, CMP-73@PoC AC7: another space has records that match the same filter — the count and the sum of the list (the panel and «вибрати всі за фільтром») do not include them", async () => {
+describe("CMP-32@poc AC3, CMP-73@poc AC7: the count and the sum of a filter are the user's space only", () => {
+  it("CMP-32@poc AC3, CMP-73@poc AC7: another space has records that match the same filter — the count and the sum of the list (the panel and «вибрати всі за фільтром») do not include them", async () => {
     const space = await newSpace();
     const neighbour = await newSpace();
     const mine = await createAccount(space, { name: "Щоденний", amount: "1000.00" });
@@ -770,8 +770,8 @@ describe("CMP-32@PoC AC3, CMP-73@PoC AC7: the count and the sum of a filter are 
   });
 });
 
-describe("CMP-32@PoC AC1: a filter over 10 000 records answers with its count and sum in about a second", () => {
-  it("CMP-32@PoC AC1: 10 000 records, a filter by account and period — the count and the sum of the filter come in one answer within 1 s (a fixed budget, not a stopwatch of the machine)", async () => {
+describe("CMP-32@poc AC1: a filter over 10 000 records answers with its count and sum in about a second", () => {
+  it("CMP-32@poc AC1: 10 000 records, a filter by account and period — the count and the sum of the filter come in one answer within 1 s (a fixed budget, not a stopwatch of the machine)", async () => {
     const space = await newSpace();
     const a = await createAccount(space, { name: "Щоденний", amount: "1000.00" });
     await db.owner.query(
@@ -798,8 +798,8 @@ describe("CMP-32@PoC AC1: a filter over 10 000 records answers with its count an
   });
 });
 
-describe("NFR-12@PoC FR 3: a space's transactions are erased with it", () => {
-  it("NFR-12@PoC FR 3: the erasure deletes every transaction, stored create response and hand-off job of the space; the neighbour keeps its own", async () => {
+describe("NFR-12@poc FR 3: a space's transactions are erased with it", () => {
+  it("NFR-12@poc FR 3: the erasure deletes every transaction, stored create response and hand-off job of the space; the neighbour keeps its own", async () => {
     const a = await newSpace();
     const b = await newSpace();
     const accountA = await createAccount(a, { name: "Щоденний", amount: "100.00" });

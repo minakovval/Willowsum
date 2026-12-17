@@ -9,7 +9,7 @@ import { ErrorState } from "./states/ErrorState.tsx";
 import { TruncatedText } from "./tooltip/Tooltip.tsx";
 
 /**
- * GRID-00@PoC general rules (part 2) on the components that carry them. jsdom has no layout: where a width decides, the
+ * GRID-00@poc general rules (part 2) on the components that carry them. jsdom has no layout: where a width decides, the
  * measured sizes are set from a simple model of the box, as in the other component tests.
  */
 afterEach(() => {
@@ -20,7 +20,7 @@ afterEach(() => {
 });
 const tooltip = () => document.querySelector<HTMLElement>(".ws-tooltip:not([hidden])");
 
-describe("GRID-00@PoC FR 11: skip links", () => {
+describe("GRID-00@poc FR 11: skip links", () => {
   const renderShell = () =>
     render(
       <I18nProvider>
@@ -43,7 +43,7 @@ describe("GRID-00@PoC FR 11: skip links", () => {
       </I18nProvider>,
     );
 
-  it("GRID-00@PoC FR 11: the first two links of the page skip to the content and to the navigation, and following them moves the focus", () => {
+  it("GRID-00@poc FR 11: the first two links of the page skip to the content and to the navigation, and following them moves the focus", () => {
     const { container } = renderShell();
     // The two skip links come before everything else in the page, in this order (canvas wording).
     const first = [...container.querySelectorAll<HTMLAnchorElement>("a, button")].slice(0, 2);
@@ -60,7 +60,7 @@ describe("GRID-00@PoC FR 11: skip links", () => {
     expect(nav.contains(document.activeElement)).toBe(true);
   });
 
-  it("GRID-00@PoC FR 11: the main area can take the focus by program (tabindex −1) but is not a stop of its own", () => {
+  it("GRID-00@poc FR 11: the main area can take the focus by program (tabindex −1) but is not a stop of its own", () => {
     renderShell();
     const main = screen.getByRole("main");
     expect(main.getAttribute("tabindex")).toBe("-1");
@@ -68,10 +68,10 @@ describe("GRID-00@PoC FR 11: skip links", () => {
   });
 });
 
-describe("GRID-00@PoC FR 16: parameters are sliders, not «…»", () => {
+describe("GRID-00@poc FR 16: parameters are sliders, not «…»", () => {
   const svgOf = (name: "options" | "more") => render(<Icon name={name} />).container.querySelector("svg")!;
 
-  it("GRID-00@PoC FR 16: the parameters icon draws sliders (bars with knobs), the «…» glyph (three dots) is another icon", () => {
+  it("GRID-00@poc FR 16: the parameters icon draws sliders (bars with knobs), the «…» glyph (three dots) is another icon", () => {
     const options = svgOf("options");
     expect(options.querySelectorAll("circle")).toHaveLength(0);
     // Three rails (`h`/`H` strokes) and their knobs (`v` strokes).
@@ -83,8 +83,8 @@ describe("GRID-00@PoC FR 16: parameters are sliders, not «…»", () => {
   });
 });
 
-describe("GRID-00@PoC AC9: a switch that does not fit is only an icon with a name and a tooltip", () => {
-  it("GRID-00@PoC AC9, FR 15: the icon-only control has an accessible name, the same text as its tooltip on hover and on focus, and no visible label", () => {
+describe("GRID-00@poc AC9: a switch that does not fit is only an icon with a name and a tooltip", () => {
+  it("GRID-00@poc AC9, FR 15: the icon-only control has an accessible name, the same text as its tooltip on hover and on focus, and no visible label", () => {
     render(<IconButton icon="options" label="Параметри списку" />);
     const button = screen.getByRole("button", { name: "Параметри списку" });
     expect(button.textContent).toBe("");
@@ -101,8 +101,8 @@ describe("GRID-00@PoC AC9: a switch that does not fit is only an icon with a nam
   });
 });
 
-describe("GRID-00@PoC FR 24: the four states of a view", () => {
-  it("GRID-00@PoC FR 24: loading is a skeleton that announces itself, empty explains and offers an action, error says «Помилка» and retries", () => {
+describe("GRID-00@poc FR 24: the four states of a view", () => {
+  it("GRID-00@poc FR 24: loading is a skeleton that announces itself, empty explains and offers an action, error says «Помилка» and retries", () => {
     const retry = vi.fn();
     const act1 = vi.fn();
     const { container, unmount } = render(
@@ -139,7 +139,7 @@ describe("GRID-00@PoC FR 24: the four states of a view", () => {
   });
 });
 
-describe("GRID-00@PoC FR 18, AC5, EC2: a name takes at most two lines", () => {
+describe("GRID-00@poc FR 18, AC5, EC2: a name takes at most two lines", () => {
   const LINE = 20;
   const BOX = 200;
   /**
@@ -166,7 +166,7 @@ describe("GRID-00@PoC FR 18, AC5, EC2: a name takes at most two lines", () => {
     return { ...view, el: view.container.querySelector<HTMLElement>(".ws-truncate")! };
   };
 
-  it("GRID-00@PoC FR 18, AC5: a short name stays on one line at full size, with no tooltip and no focus stop", () => {
+  it("GRID-00@poc FR 18, AC5: a short name stays on one line at full size, with no tooltip and no focus stop", () => {
     layoutOf(150);
     const { el } = name("Подушка");
     expect(el.dataset["fit"]).toBe("one");
@@ -176,7 +176,7 @@ describe("GRID-00@PoC FR 18, AC5, EC2: a name takes at most two lines", () => {
     expect(tooltip()).toBeNull();
   });
 
-  it("GRID-00@PoC FR 18: a name a little too long for one line goes to one line at 85 % — still no tooltip (DS-05@PoC AC4, FR 2)", () => {
+  it("GRID-00@poc FR 18: a name a little too long for one line goes to one line at 85 % — still no tooltip (DS-05@poc AC4, FR 2)", () => {
     layoutOf(220);
     const { el } = name("Відпустка в Карпатах");
     expect(el.dataset["fit"]).toBe("smaller");
@@ -185,7 +185,7 @@ describe("GRID-00@PoC FR 18, AC5, EC2: a name takes at most two lines", () => {
     expect(tooltip()).toBeNull();
   });
 
-  it("GRID-00@PoC FR 18: a name that needs two lines at 85 % takes two lines and is fully visible — no tooltip (DS-05@PoC FR 2)", () => {
+  it("GRID-00@poc FR 18: a name that needs two lines at 85 % takes two lines and is fully visible — no tooltip (DS-05@poc FR 2)", () => {
     layoutOf(330);
     const { el } = name("Відпустка в Карпатах з дітьми влітку");
     expect(el.dataset["fit"]).toBe("two");
@@ -194,7 +194,7 @@ describe("GRID-00@PoC FR 18, AC5, EC2: a name takes at most two lines", () => {
     expect(tooltip()).toBeNull();
   });
 
-  it("GRID-00@PoC AC5: a name longer than two lines is cut with an ellipsis, takes the focus, and its tooltip shows the full text on hover and focus (DS-05@PoC FR 2)", () => {
+  it("GRID-00@poc AC5: a name longer than two lines is cut with an ellipsis, takes the focus, and its tooltip shows the full text on hover and focus (DS-05@poc FR 2)", () => {
     layoutOf(700);
     const FULL =
       "Відпустка в Карпатах з дітьми влітку 2027 року, разом з бабусею і дідусем та їхніми друзями";
@@ -210,7 +210,7 @@ describe("GRID-00@PoC FR 18, AC5, EC2: a name takes at most two lines", () => {
     expect(tooltip()?.textContent).toBe(FULL);
   });
 
-  it("GRID-00@PoC EC2: a long name without spaces is one unbroken string in the page, kept whole for the reader, and gets the same ladder", () => {
+  it("GRID-00@poc EC2: a long name without spaces is one unbroken string in the page, kept whole for the reader, and gets the same ladder", () => {
     layoutOf(900);
     const WORD = "Надзвичайнодовганазвабезжодногопробілудлятеступеренесення";
     const { el } = name(WORD);
@@ -219,7 +219,7 @@ describe("GRID-00@PoC FR 18, AC5, EC2: a name takes at most two lines", () => {
     expect(el.getAttribute("tabindex")).toBe("0");
   });
 
-  it("GRID-00@PoC FR 18: when the box grows the same name goes back up the ladder", () => {
+  it("GRID-00@poc FR 18: when the box grows the same name goes back up the ladder", () => {
     let resized: ResizeObserverCallback | null = null;
     vi.stubGlobal(
       "ResizeObserver",
@@ -243,7 +243,7 @@ describe("GRID-00@PoC FR 18, AC5, EC2: a name takes at most two lines", () => {
     vi.unstubAllGlobals();
   });
 
-  it("GRID-00@PoC FR 18: the default stays one line with an ellipsis — no ladder, no name class", () => {
+  it("GRID-00@poc FR 18: the default stays one line with an ellipsis — no ladder, no name class", () => {
     layoutOf(150);
     const view = render(<TruncatedText text="Назва" />);
     const el = view.container.querySelector<HTMLElement>(".ws-truncate")!;

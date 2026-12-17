@@ -7,7 +7,7 @@ describe("ACC-01 FR 7 / ACC-08 FR 1: the first space is «Родина <Пріз
     expect(firstSpaceName("  Марія   Олена  Тестова ")).toBe("Родина Тестова");
   });
 
-  it("ACC-08@PoC EC1: a one-word name gives «Родина <Ім'я>»", () => {
+  it("ACC-08@poc EC1: a one-word name gives «Родина <Ім'я>»", () => {
     expect(firstSpaceName("Олена")).toBe("Родина Олена");
   });
 
@@ -21,27 +21,27 @@ describe("ACC-01 FR 7 / ACC-08 FR 1: the first space is «Родина <Пріз
   });
 });
 
-describe("ACC-08@PoC FR 5: a new name of the space", () => {
-  it("ACC-08@PoC AC5: «Коваль і батьки» is saved as typed, trimmed and in NFC", () => {
+describe("ACC-08@poc FR 5: a new name of the space", () => {
+  it("ACC-08@poc AC5: «Коваль і батьки» is saved as typed, trimmed and in NFC", () => {
     expect(spaceName("Коваль і батьки")).toBe("Коваль і батьки");
     expect(spaceName("  Коваль і батьки \n")).toBe("Коваль і батьки");
     // «й» typed as «и» + combining breve becomes the one composed character.
     expect(spaceName("Родина Гайова".replace("й", "й"))).toBe("Родина Гайова");
   });
 
-  it("ACC-08@PoC AC5: an empty name, or one of whitespace only, is not saved", () => {
+  it("ACC-08@poc AC5: an empty name, or one of whitespace only, is not saved", () => {
     expect(spaceName("")).toBeNull();
     expect(spaceName("   \t ")).toBeNull();
   });
 
-  it("ACC-08@PoC AC5: 60 characters are saved, 61 are not (code points: an emoji is one character)", () => {
+  it("ACC-08@poc AC5: 60 characters are saved, 61 are not (code points: an emoji is one character)", () => {
     expect(spaceName("Д".repeat(SPACE_NAME_MAX))).toBe("Д".repeat(60));
     expect(spaceName("Д".repeat(SPACE_NAME_MAX + 1))).toBeNull();
     expect(spaceName("😀".repeat(60))).toBe("😀".repeat(60));
     expect(spaceName("😀".repeat(61))).toBeNull();
   });
 
-  it("ACC-08@PoC AC5: bidi marks and tag characters are not saved; a name that looks empty is not saved either (#200)", () => {
+  it("ACC-08@poc AC5: bidi marks and tag characters are not saved; a name that looks empty is not saved either (#200)", () => {
     for (const bad of ["Коваль\u200E", "\u200FКоваль", "Ко\u061Cваль", "Коваль\u{E0041}"])
       expect(spaceName(bad), bad).toBeNull();
     for (const empty of ["\u3164", "\u2800\u2800", "\uFE0F", "\u0301", " \u3164 "])
@@ -55,19 +55,19 @@ describe("ACC-08@PoC FR 5: a new name of the space", () => {
     expect(spaceName("Родина Коваль")).toBe("Родина Коваль");
   });
 
-  it("ACC-08@PoC AC5: a name of invisible characters only (zero-width space, joiners) counts as empty", () => {
+  it("ACC-08@poc AC5: a name of invisible characters only (zero-width space, joiners) counts as empty", () => {
     expect(spaceName("\u200B")).toBeNull();
     expect(spaceName(" \u200B\u200C\u200D\u2060 ")).toBeNull();
     // a joiner inside a visible name stays (emoji sequences, scripts that need it)
     expect(spaceName("Родина 👨\u200D👩\u200D👧")).toBe("Родина 👨\u200D👩\u200D👧");
   });
 
-  it("ACC-08@PoC FR 5: line and paragraph separators (U+2028, U+2029) break the one-line rule", () => {
+  it("ACC-08@poc FR 5: line and paragraph separators (U+2028, U+2029) break the one-line rule", () => {
     expect(spaceName("Коваль\u2028батьки")).toBeNull();
     expect(spaceName("Коваль\u2029батьки")).toBeNull();
   });
 
-  it("ACC-08@PoC FR 5: bidi controls (U+202A–202E, U+2066–2069) are not saved", () => {
+  it("ACC-08@poc FR 5: bidi controls (U+202A–202E, U+2066–2069) are not saved", () => {
     for (const cp of [0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069]) {
       expect(spaceName(`Коваль${String.fromCodePoint(cp)}батьки`)).toBeNull();
     }
@@ -75,16 +75,16 @@ describe("ACC-08@PoC FR 5: a new name of the space", () => {
 });
 
 describe("sec429: Hangul fillers alone are not a name (mutation survivor)", () => {
-  it("ACC-08@PoC AC5: U+115F and U+1160 on their own are not saved", () => {
+  it("ACC-08@poc AC5: U+115F and U+1160 on their own are not saved", () => {
     for (const empty of ["ᅟ", "ᅠᅠ", " ᅟᅠ "]) expect(spaceName(empty), empty).toBeNull();
   });
 });
 
-describe("ARC-03@PoC FR 7: «сьогодні» of a space in Pacific/Auckland across the daylight-saving switches", () => {
+describe("ARC-03@poc FR 7: «сьогодні» of a space in Pacific/Auckland across the daylight-saving switches", () => {
   const AKL = "Pacific/Auckland";
   const at = (iso: string) => spaceToday(AKL, new Date(iso));
 
-  it("ARC-03@PoC FR 7: the spring switch (2026-09-26 14:00 UTC, 02:00 → 03:00) — the day 27.09 lasts 23 hours and the date never repeats or skips", () => {
+  it("ARC-03@poc FR 7: the spring switch (2026-09-26 14:00 UTC, 02:00 → 03:00) — the day 27.09 lasts 23 hours and the date never repeats or skips", () => {
     // Midnight of 27.09 is still on NZST (UTC+12): 2026-09-26 12:00 UTC.
     expect(at("2026-09-26T11:59:59Z")).toBe("2026-09-26");
     expect(at("2026-09-26T12:00:00Z")).toBe("2026-09-27");
@@ -96,7 +96,7 @@ describe("ARC-03@PoC FR 7: «сьогодні» of a space in Pacific/Auckland a
     expect(at("2026-09-27T11:00:00Z")).toBe("2026-09-28");
   });
 
-  it("ARC-03@PoC FR 7: the autumn switch (2027-04-03 14:00 UTC, 03:00 → 02:00) — the day 04.04 lasts 25 hours", () => {
+  it("ARC-03@poc FR 7: the autumn switch (2027-04-03 14:00 UTC, 03:00 → 02:00) — the day 04.04 lasts 25 hours", () => {
     expect(at("2027-04-03T10:59:59Z")).toBe("2027-04-03");
     expect(at("2027-04-03T11:00:00Z")).toBe("2027-04-04");
     expect(at("2027-04-03T13:59:59Z")).toBe("2027-04-04");

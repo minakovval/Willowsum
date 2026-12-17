@@ -11,7 +11,7 @@ import {
 } from "../tokens/index.ts";
 
 /**
- * CMP-74@PoC Progress: the sizes, colours and motion of the bar on the stylesheet (jsdom does not resolve
+ * CMP-74@poc Progress: the sizes, colours and motion of the bar on the stylesheet (jsdom does not resolve
  * `var(--ws-…)`), and the token values those rules name.
  */
 const components = readFileSync(
@@ -32,8 +32,8 @@ function atBlock(css: string, prelude: string): string {
 
 const SIX_PX = "calc(var(--ws-space-1) + var(--ws-space-1) / 2)";
 
-describe("CMP-74@PoC Progress styles", () => {
-  it("CMP-74@PoC AC1: a 6 px pill track in `surface-300` with no border; the fill in `link`, proportional, the full height", () => {
+describe("CMP-74@poc Progress styles", () => {
+  it("CMP-74@poc AC1: a 6 px pill track in `surface-300` with no border; the fill in `link`, proportional, the full height", () => {
     const track = rule(components, ".ws-progress-track");
     expect(track).toContain(`block-size: ${SIX_PX};`);
     expect(track).toContain("border-radius: var(--ws-radius-pill);");
@@ -50,7 +50,7 @@ describe("CMP-74@PoC Progress styles", () => {
     expect(colors.link.light).toBe("#1D4E89");
   });
 
-  it("CMP-74@PoC AC1: text Inter 13/18, the count 600 tabular `ink`, the rest `ink-muted`; 12 px beside the bar, 6 px above it", () => {
+  it("CMP-74@poc AC1: text Inter 13/18, the count 600 tabular `ink`, the rest `ink-muted`; 12 px beside the bar, 6 px above it", () => {
     const text = rule(components, ".ws-progress-text");
     expect(text).toContain("font-size: var(--ws-text-tooltip-size);");
     expect(text).toContain("line-height: var(--ws-text-tooltip-line);");
@@ -67,7 +67,7 @@ describe("CMP-74@PoC Progress styles", () => {
     expect(space["space-3"]).toBe(12);
   });
 
-  it("CMP-74@PoC AC2: a finished process fills in `gain` and its text is `gain`", () => {
+  it("CMP-74@poc AC2: a finished process fills in `gain` and its text is `gain`", () => {
     expect(rule(components, '.ws-progress[data-state="done"] .ws-progress-fill')).toContain(
       "background-color: var(--ws-gain);",
     );
@@ -75,7 +75,7 @@ describe("CMP-74@PoC Progress styles", () => {
     expect(colors.gain.light).toBe("#27704C");
   });
 
-  it("CMP-74@PoC AC3: a failed process keeps its fill and its text is `loss`", () => {
+  it("CMP-74@poc AC3: a failed process keeps its fill and its text is `loss`", () => {
     expect(rule(components, '.ws-progress[data-state="error"] .ws-progress-fill')).toContain(
       "background-color: var(--ws-loss);",
     );
@@ -83,7 +83,7 @@ describe("CMP-74@PoC Progress styles", () => {
     expect(colors.loss.light).toBe("#B23A3A");
   });
 
-  it("CMP-74@PoC AC1: each fill colour stands out from the track by 3 : 1 in both themes (WCAG 1.4.11)", () => {
+  it("CMP-74@poc AC1: each fill colour stands out from the track by 3 : 1 in both themes (WCAG 1.4.11)", () => {
     for (const fg of ["link", "gain", "loss"] as const)
       for (const theme of ["light", "dark"] as const)
         expect(contrastRatio(colors[fg][theme], colors["surface-300"][theme])).toBeGreaterThanOrEqual(
@@ -91,7 +91,7 @@ describe("CMP-74@PoC Progress styles", () => {
         );
   });
 
-  it("CMP-74@PoC AC5: with reduced motion the fill has no transition; there is no shimmer or animation in any mode", () => {
+  it("CMP-74@poc AC5: with reduced motion the fill has no transition; there is no shimmer or animation in any mode", () => {
     const reduced = atBlock(components, "@media (prefers-reduced-motion: reduce) {\n  .ws-progress-fill");
     expect(rule(reduced, ".ws-progress-fill")).toContain("transition: none;");
     for (const sel of [".ws-progress", ".ws-progress-track", ".ws-progress-fill", ".ws-progress-row"]) {
@@ -103,7 +103,7 @@ describe("CMP-74@PoC Progress styles", () => {
     );
   });
 
-  it("CMP-74@PoC: the bar takes the container's width; the text wraps under the bar when the row is narrower than 320 px", () => {
+  it("CMP-74@poc: the bar takes the container's width; the text wraps under the bar when the row is narrower than 320 px", () => {
     expect(rule(components, ".ws-progress")).toContain("container-type: inline-size;");
     expect(rule(components, ".ws-progress-track")).toContain("flex: 1 1 0;");
     const narrow = atBlock(components, "@container (max-width: 319px)");

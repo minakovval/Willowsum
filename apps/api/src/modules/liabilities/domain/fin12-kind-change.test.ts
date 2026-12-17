@@ -2,9 +2,9 @@ import { Money } from "@willowsum/domain-kernel";
 import { describe, expect, it } from "vitest";
 import { termsAsKind, termsMissing } from "./index.ts";
 
-/** FIN-12@PoC FR 5 on the liability's side: the terms after «Кредит» ↔ «Кредитна картка». */
+/** FIN-12@poc FR 5 on the liability's side: the terms after «Кредит» ↔ «Кредитна картка». */
 
-describe("FIN-12@PoC FR 5, AC12: «Кредит» ↔ «Кредитна картка» terms", () => {
+describe("FIN-12@poc FR 5, AC12: «Кредит» ↔ «Кредитна картка» terms", () => {
   const eur = (amount: string) => Money.of(amount, "EUR");
   const card = {
     kind: "credit-card" as const,
@@ -16,7 +16,7 @@ describe("FIN-12@PoC FR 5, AC12: «Кредит» ↔ «Кредитна кар�
     rateVariable: false,
   };
 
-  it("FIN-12@PoC AC12: a card becomes a loan with its rate and limit, without a grace period or a payment — «Додайте ставку і платіж»", () => {
+  it("FIN-12@poc AC12: a card becomes a loan with its rate and limit, without a grace period or a payment — «Додайте ставку і платіж»", () => {
     const loan = termsAsKind(card, "loan");
     expect(loan).toEqual({ ...card, kind: "loan", gracePeriodDays: null });
     expect(termsMissing(loan)).toBe(true);
@@ -25,7 +25,7 @@ describe("FIN-12@PoC FR 5, AC12: «Кредит» ↔ «Кредитна кар�
     expect(termsMissing(card)).toBe(false);
   });
 
-  it("FIN-12@PoC FR 5: a loan becomes a card without its monthly payment", () => {
+  it("FIN-12@poc FR 5: a loan becomes a card without its monthly payment", () => {
     const loan = { ...card, kind: "loan" as const, monthlyPayment: eur("310"), gracePeriodDays: null };
     expect(termsAsKind(loan, "credit-card")).toEqual({ ...loan, kind: "credit-card", monthlyPayment: null });
   });

@@ -19,7 +19,7 @@ import { roleEnv } from "../../../../scripts/lib/local-dev.ts";
 import { fileKeyManagement, fixedLabelSource, keyManagement } from "./index.ts";
 
 /**
- * Security review of #726 (NFR-01@PoC FR 2, NFR-15@PoC FR 26): guards of the installation's key file and of the
+ * Security review of #726 (NFR-01@poc FR 2, NFR-15@poc FR 26): guards of the installation's key file and of the
  * real-data gate that no test of the PR failed for when they were weakened (mutants M2, M11, M14, M15, M17, M19, M21,
  * M23, M26 of the review). Paths are throwaway directories; keys are random and never printed.
  */
@@ -32,8 +32,8 @@ const versionsOf = (file: string) =>
 afterEach(() => vi.restoreAllMocks());
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-describe("NFR-01@PoC FR 2: guards of the installation's key file (security review of #726)", () => {
-  it("NFR-01@PoC FR 2: a key file that belongs to another OS user stops the start", () => {
+describe("NFR-01@poc FR 2: guards of the installation's key file (security review of #726)", () => {
+  it("NFR-01@poc FR 2: a key file that belongs to another OS user stops the start", () => {
     const file = fresh();
     fileKeyManagement({ file });
     const uid = process.getuid!();
@@ -41,7 +41,7 @@ describe("NFR-01@PoC FR 2: guards of the installation's key file (security revie
     expect(() => fileKeyManagement({ file })).toThrow(/belongs to another OS user/);
   });
 
-  it("NFR-01@PoC FR 2: a folder that is a symbolic link into a git working tree is refused (the real place counts)", () => {
+  it("NFR-01@poc FR 2: a folder that is a symbolic link into a git working tree is refused (the real place counts)", () => {
     const tree = path.join(root, "checkout");
     mkdirSync(path.join(tree, ".git"), { recursive: true });
     mkdirSync(path.join(tree, "keys"));
@@ -51,7 +51,7 @@ describe("NFR-01@PoC FR 2: guards of the installation's key file (security revie
     expect(existsSync(path.join(tree, "keys", "k.json"))).toBe(false);
   });
 
-  it("NFR-01@PoC FR 2: every version is its own random 256-bit key: the first, a rotated one, another installation's", async () => {
+  it("NFR-01@poc FR 2: every version is its own random 256-bit key: the first, a rotated one, another installation's", async () => {
     const a = fresh();
     const b = fresh();
     const ka = fileKeyManagement({ file: a });
@@ -75,7 +75,7 @@ describe("NFR-01@PoC FR 2: guards of the installation's key file (security revie
     for (let i = 0; i < 32; i++) expect(new Set(keys.map((k) => k[i])).size).toBeGreaterThan(1);
   });
 
-  it("NFR-01@PoC FR 2: a key file whose current version is retired is not a key file", () => {
+  it("NFR-01@poc FR 2: a key file whose current version is retired is not a key file", () => {
     const file = fresh();
     fileKeyManagement({ file });
     const stored = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
@@ -83,15 +83,15 @@ describe("NFR-01@PoC FR 2: guards of the installation's key file (security revie
     expect(() => fileKeyManagement({ file })).toThrow(/not a Willowsum local KMS key file/);
   });
 
-  it("NFR-01@PoC FR 2: the fixed-label key of the re-wrap never wraps and names no current version", async () => {
+  it("NFR-01@poc FR 2: the fixed-label key of the re-wrap never wraps and names no current version", async () => {
     const source = fixedLabelSource();
     await expect(source.wrap(randomBytes(32), { space: SPACE })).rejects.toMatchObject({ kind: "rejected" });
     await expect(source.currentVersion()).rejects.toMatchObject({ kind: "rejected" });
   });
 });
 
-describe("NFR-01@PoC criterion «Шифрування при зберіганні»: the gate (security review of #726)", () => {
-  it("NFR-01@PoC criterion «Шифрування при зберіганні»: a deployed process never opens or makes a key file, whatever it is given", async () => {
+describe("NFR-01@poc criterion «Шифрування при зберіганні»: the gate (security review of #726)", () => {
+  it("NFR-01@poc criterion «Шифрування при зберіганні»: a deployed process never opens or makes a key file, whatever it is given", async () => {
     const file = fresh();
     for (const mode of ["test", "live"] as const) {
       // «live» gets the vault adapter (here with no network: nothing is reachable) and never the key file.
@@ -114,7 +114,7 @@ describe("NFR-01@PoC criterion «Шифрування при зберіганн�
     expect(existsSync(file)).toBe(false);
   });
 
-  it("NFR-01@PoC criterion «Шифрування при зберіганні»: every process of `pnpm local:dev` is marked as real data and gets only the key file's path", () => {
+  it("NFR-01@poc criterion «Шифрування при зберіганні»: every process of `pnpm local:dev` is marked as real data and gets only the key file's path", () => {
     const kmsKeyFile = "/home/owner/.config/willowsum/local-kms-key.json";
     const env = roleEnv({
       port: 8083,
@@ -132,8 +132,8 @@ describe("NFR-01@PoC criterion «Шифрування при зберіганн�
   });
 });
 
-describe("NFR-01@PoC criterion «Шифрування при зберіганні»: copies made before the re-wrap (security review of #726)", () => {
-  it("NFR-01@PoC criterion «Шифрування при зберіганні»: when keys moved, the report tells the owner that earlier copies of the database stay open to the fixed-label key", () => {
+describe("NFR-01@poc criterion «Шифрування при зберіганні»: copies made before the re-wrap (security review of #726)", () => {
+  it("NFR-01@poc criterion «Шифрування при зберіганні»: when keys moved, the report tells the owner that earlier copies of the database stay open to the fixed-label key", () => {
     const moved = kmsRewrapReport({ dryRun: false }, { found: 2, rewrapped: 2, failed: 0 });
     expect(moved).toContain("Re-wrapped 2 of 2 space key(s)");
     expect(moved).toMatch(/made BEFORE this move/);
@@ -144,8 +144,8 @@ describe("NFR-01@PoC criterion «Шифрування при зберіганн�
   });
 });
 
-describe("NFR-01@PoC FR 2: the first start of several processes at once (security review of #726)", () => {
-  it("NFR-01@PoC FR 2: processes that start together end with one key file; none overwrites another's key", async () => {
+describe("NFR-01@poc FR 2: the first start of several processes at once (security review of #726)", () => {
+  it("NFR-01@poc FR 2: processes that start together end with one key file; none overwrites another's key", async () => {
     const child = `
       import { fileKeyManagement } from ${JSON.stringify(fileURLToPath(new URL("./index.ts", import.meta.url)))};
       const kms = fileKeyManagement({ file: process.argv.at(-1) });

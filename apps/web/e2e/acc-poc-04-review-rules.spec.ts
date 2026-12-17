@@ -84,7 +84,7 @@ test("ACC-POC-04: review queue (confirm, skip, split), a transfer, a rule for a 
     // The split of one payment into two categories.
     const pharmacy = (await transactions(world)).find((t) => t.counterparty?.startsWith("Аптека"))!;
     await page.goto(`/#/money/transactions/${pharmacy.id}`);
-    // «Розділити» is an item of «Ще дії» in the details (FIN-03@PoC FR 27, Е-4).
+    // «Розділити» is an item of «Ще дії» in the details (FIN-03@poc FR 27, Е-4).
     await page.getByRole("button", { name: "Ще дії" }).click();
     await page.getByRole("menuitem", { name: "Розділити" }).click();
     const split = page.getByRole("dialog", { name: "Розділити транзакцію" });

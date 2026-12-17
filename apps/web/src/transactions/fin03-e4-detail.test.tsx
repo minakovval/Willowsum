@@ -7,7 +7,7 @@ import { fakeApi, resetAuthState, type Reply } from "../auth/testing.tsx";
 import { Card } from "./TransactionDetailPage.tsx";
 import type { DetailData } from "./detail.ts";
 
-/** FIN-03@PoC Е-4 (owner notes 29–34, 2026-12-10): the card of the detail. Only the card is rendered, with the fake API. Synthetic data only. */
+/** FIN-03@poc Е-4 (owner notes 29–34, 2026-12-10): the card of the detail. Only the card is rendered, with the fake API. Synthetic data only. */
 const TX = "00000000-0000-4000-8000-0000000000aa";
 const HOME = "00000000-0000-4000-8000-0000000000c2";
 const FOOD = "00000000-0000-4000-8000-0000000000c1";
@@ -146,8 +146,8 @@ beforeEach(() => {
 const more = () => screen.getByRole("button", { name: "Ще дії" });
 const items = () => within(screen.getByRole("menu", { name: "Ще дії" })).getAllByRole("menuitem");
 
-describe("FIN-03@PoC FR 38, Е-4: actions, pencils and the one entry to a transfer", () => {
-  it("FIN-03@PoC FR 38, note 28: the actions live in «…» — «Розділити» and «Схожі транзакції» are items there; no «Редагувати», no «Позначити як переказ»", () => {
+describe("FIN-03@poc FR 38, Е-4: actions, pencils and the one entry to a transfer", () => {
+  it("FIN-03@poc FR 38, note 28: the actions live in «…» — «Розділити» and «Схожі транзакції» are items there; no «Редагувати», no «Позначити як переказ»", () => {
     show(detail());
     expect(screen.queryByRole("button", { name: "Редагувати" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Розділити" })).toBeNull();
@@ -158,7 +158,7 @@ describe("FIN-03@PoC FR 38, Е-4: actions, pencils and the one entry to a transf
     expect(names).not.toContain("Позначити як переказ");
   });
 
-  it("FIN-03@PoC FR 38, note 34: the «…» menu is operated by the keyboard — Escape closes it and the focus returns to «…»", () => {
+  it("FIN-03@poc FR 38, note 34: the «…» menu is operated by the keyboard — Escape closes it and the focus returns to «…»", () => {
     show(detail());
     more().focus();
     fireEvent.click(more());
@@ -168,13 +168,13 @@ describe("FIN-03@PoC FR 38, Е-4: actions, pencils and the one entry to a transf
     expect(document.activeElement).toBe(more());
   });
 
-  it("FIN-03@PoC FR 38, note 34: a pencil «Змінити мерчанта» stands next to the name in the heading row", () => {
+  it("FIN-03@poc FR 38, note 34: a pencil «Змінити мерчанта» stands next to the name in the heading row", () => {
     show(detail());
     const title = screen.getByRole("heading", { level: 1 }).closest(".txd-title")!;
     expect(within(title as HTMLElement).getByRole("button", { name: "Змінити мерчанта" })).toBeTruthy();
   });
 
-  it("FIN-03@PoC FR 38, note 31: «Категорія» shows its source and, for a rule, «Відкрити правило»; with none it says there is no rule", async () => {
+  it("FIN-03@poc FR 38, note 31: «Категорія» shows its source and, for a rule, «Відкрити правило»; with none it says there is no rule", async () => {
     show(detail({ categorySource: "rule" } as Partial<DetailData>));
     expect(screen.getByRole("link", { name: "Відкрити правило" }).getAttribute("href")).toContain("/rules");
     cleanup();
@@ -183,7 +183,7 @@ describe("FIN-03@PoC FR 38, Е-4: actions, pencils and the one entry to a transf
     expect(await screen.findByText(/Правила для .* немає/)).toBeTruthy();
   });
 
-  it("FIN-03@PoC FR 38, note 33: the pencil in «Тип» is the entry to a transfer — «Переказ» with no candidates chooses «Друга частина — на рахунку поза Willowsum» and sends a one-sided transfer", async () => {
+  it("FIN-03@poc FR 38, note 33: the pencil in «Тип» is the entry to a transfer — «Переказ» with no candidates chooses «Друга частина — на рахунку поза Willowsum» and sends a one-sided transfer", async () => {
     const { fake, reload } = show(detail(), {
       [`GET /v1/transactions/${TX}/transfer-candidates`]: { status: 200, body: { items: [] } },
       [`PUT /v1/transactions/${TX}/one-sided-transfer`]: { status: 200, body: {} },
@@ -202,7 +202,7 @@ describe("FIN-03@PoC FR 38, Е-4: actions, pencils and the one entry to a transf
     });
   });
 
-  it("FIN-03@PoC FR 38, note 33: a refused one-sided transfer keeps the dialog open and says so", async () => {
+  it("FIN-03@poc FR 38, note 33: a refused one-sided transfer keeps the dialog open and says so", async () => {
     show(detail(), {
       [`GET /v1/transactions/${TX}/transfer-candidates`]: { status: 200, body: { items: [] } },
       [`PUT /v1/transactions/${TX}/one-sided-transfer`]: { status: 500 },
@@ -217,7 +217,7 @@ describe("FIN-03@PoC FR 38, Е-4: actions, pencils and the one entry to a transf
     expect(screen.getByRole("dialog", { name: "Змінити тип" })).toBeTruthy();
   });
 
-  it("FIN-03@PoC FR 38: a dialog closes on Escape and the focus returns to its pencil", async () => {
+  it("FIN-03@poc FR 38: a dialog closes on Escape and the focus returns to its pencil", async () => {
     show(detail());
     const pencil = screen.getByRole("button", { name: "Змінити мерчанта" });
     pencil.focus();
@@ -228,13 +228,13 @@ describe("FIN-03@PoC FR 38, Е-4: actions, pencils and the one entry to a transf
     expect(document.activeElement).toBe(pencil);
   });
 
-  it("FIN-03@PoC FR 38, note 34: «Теги» has «+» after the tags, «Опис» a pencil", () => {
+  it("FIN-03@poc FR 38, note 34: «Теги» has «+» after the tags, «Опис» a pencil", () => {
     show(detail());
     expect(screen.getByRole("button", { name: "Змінити опис" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: /Додайте тег|Додати тег/ }).length).toBeGreaterThan(0);
   });
 
-  it("FIN-03@PoC AC32: imported «Сільпо» — «Лише в цій транзакції» sends the counterparty only, the description pencil sends the description only; no merchant rename, no bank field, no amount", async () => {
+  it("FIN-03@poc AC32: imported «Сільпо» — «Лише в цій транзакції» sends the counterparty only, the description pencil sends the description only; no merchant rename, no bank field, no amount", async () => {
     const base = detail().transaction;
     const imported = detail({
       transaction: { ...base, source: "imported", bankDescription: "SILPO 1234" } as never,
@@ -265,7 +265,7 @@ describe("FIN-03@PoC FR 38, Е-4: actions, pencils and the one entry to a transf
     );
   });
 
-  it("FIN-03@PoC AC32: the type of an imported transaction offers «Витрата» and «Переказ» only; a manual one «Витрата», «Дохід», «Переказ»", async () => {
+  it("FIN-03@poc AC32: the type of an imported transaction offers «Витрата» and «Переказ» only; a manual one «Витрата», «Дохід», «Переказ»", async () => {
     const base = detail().transaction;
     const labels = async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Змінити тип" }));
@@ -281,7 +281,7 @@ describe("FIN-03@PoC FR 38, Е-4: actions, pencils and the one entry to a transf
     expect(await labels()).toEqual(["Витрата", "Дохід", "Переказ"]);
   });
 
-  it("FIN-03@PoC FR 38: «Витрата» → «Дохід» of a manual transaction sends the amount with the other sign", async () => {
+  it("FIN-03@poc FR 38: «Витрата» → «Дохід» of a manual transaction sends the amount with the other sign", async () => {
     const base = detail().transaction;
     const manual = detail({ transaction: { ...base, source: "manual" } as never });
     const { fake } = show(manual, {

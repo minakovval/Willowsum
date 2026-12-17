@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { CATALOGUES } from "./index.ts";
 
 /**
- * DS-03@PoC a): checks over the text catalogue (uk, en) and the web and UI sources.
+ * DS-03@poc a): checks over the text catalogue (uk, en) and the web and UI sources.
  * The view: docs/requirements/ds/DS-03.poc.md. Items: FR 2 (sentence case), FR 6 and FR 7 (error texts),
  * FR 15 (no text outside translations), AC 1 («!» and emoji), AC 2 (buttons: sentence case, verb first).
  *
@@ -122,9 +122,9 @@ const EN_VERBS = new Set(
   ).split(" "),
 );
 
-describe("DS-03@PoC: sentence case (FR 2)", () => {
+describe("DS-03@poc: sentence case (FR 2)", () => {
   for (const locale of LOCALES) {
-    it(`DS-03@PoC FR 2: ${locale} button and heading texts have a capital only on the first letter and in listed names`, () => {
+    it(`DS-03@poc FR 2: ${locale} button and heading texts have a capital only on the first letter and in listed names`, () => {
       const c = cat(locale);
       const keys = Object.keys(c).filter((k) => isButtonKey(k) || isHeadingKey(k));
       expect(keys.length).toBeGreaterThan(300);
@@ -133,7 +133,7 @@ describe("DS-03@PoC: sentence case (FR 2)", () => {
     });
   }
 
-  it("DS-03@PoC FR 2: the detector catches Title Case and accepts a listed name (the check is not hollow)", () => {
+  it("DS-03@poc FR 2: the detector catches Title Case and accepts a listed name (the check is not hollow)", () => {
     expect(capitalViolations("Додати Рахунок")).toEqual(["Рахунок"]);
     expect(capitalViolations("Add Account")).toEqual(["Account"]);
     expect(capitalViolations("Додати рахунок")).toEqual([]);
@@ -141,13 +141,13 @@ describe("DS-03@PoC: sentence case (FR 2)", () => {
     expect(capitalViolations("Відкрити «Борги»")).toEqual([]);
   });
 
-  it("DS-03@PoC FR 2: every allow-list entry has a reason", () => {
+  it("DS-03@poc FR 2: every allow-list entry has a reason", () => {
     for (const [word, reason] of Object.entries(CAPITAL_ALLOWED))
       expect([word, reason.length > 10]).toEqual([word, true]);
   });
 });
 
-describe("DS-03@PoC: error texts (FR 6, FR 7)", () => {
+describe("DS-03@poc: error texts (FR 6, FR 7)", () => {
   /**
    * Error titles that are not an error state of a list or widget and so need no error word at their start. One reason
    * per entry; the key must still exist.
@@ -163,7 +163,7 @@ describe("DS-03@PoC: error texts (FR 6, FR 7)", () => {
     new RegExp(`^[^\\p{L}]*${locale === "uk" ? "Помилка" : "Error"}(?!\\p{L})`, "u").test(value);
 
   for (const locale of LOCALES) {
-    it(`DS-03@PoC FR 6: ${locale} error texts shown whole start with the error word after the marker`, () => {
+    it(`DS-03@poc FR 6: ${locale} error texts shown whole start with the error word after the marker`, () => {
       const c = cat(locale);
       const keys = [...errorTitleKeys(c), "field.error.word", "progress.error"];
       expect(errorTitleKeys(c).length).toBeGreaterThan(8);
@@ -173,7 +173,7 @@ describe("DS-03@PoC: error texts (FR 6, FR 7)", () => {
   }
 
   for (const locale of LOCALES) {
-    it(`DS-03@PoC FR 7: ${locale} every error state with a title has the error word, what failed and the retry button`, () => {
+    it(`DS-03@poc FR 7: ${locale} every error state with a title has the error word, what failed and the retry button`, () => {
       const c = cat(locale);
       const RETRY = locale === "uk" ? "Спробувати ще раз" : "Try again";
       const says =
@@ -199,7 +199,7 @@ describe("DS-03@PoC: error texts (FR 6, FR 7)", () => {
       expect(bad).toEqual([]);
     });
 
-    it(`DS-03@PoC FR 7: ${locale} the retry button of an error state is the same everywhere`, () => {
+    it(`DS-03@poc FR 7: ${locale} the retry button of an error state is the same everywhere`, () => {
       const c = cat(locale);
       const RETRY = locale === "uk" ? "Спробувати ще раз" : "Try again";
       const retryKeys = Object.keys(c).filter((k) => /\.error\.retry$/.test(k));
@@ -208,13 +208,13 @@ describe("DS-03@PoC: error texts (FR 6, FR 7)", () => {
     });
   }
 
-  it("DS-03@PoC FR 6: every excluded error title exists in both catalogues and has a reason", () => {
+  it("DS-03@poc FR 6: every excluded error title exists in both catalogues and has a reason", () => {
     for (const [key, reason] of Object.entries(NOT_AN_ERROR_STATE)) {
       expect([key, key in cat("uk"), key in cat("en"), reason.length > 10]).toEqual([key, true, true, true]);
     }
   });
 
-  it("DS-03@PoC FR 7: the error-word detector rejects a title without the word (the check is not hollow)", () => {
+  it("DS-03@poc FR 7: the error-word detector rejects a title without the word (the check is not hollow)", () => {
     expect(startsWithWord("uk", "✕ Помилка")).toBe(true);
     expect(startsWithWord("uk", "Помилка. Не вдалося завантажити план")).toBe(true);
     expect(startsWithWord("uk", "Не вдалося завантажити план")).toBe(false);
@@ -223,16 +223,16 @@ describe("DS-03@PoC: error texts (FR 6, FR 7)", () => {
   });
 });
 
-describe("DS-03@PoC: AC 1 and AC 2", () => {
+describe("DS-03@poc: AC 1 and AC 2", () => {
   /** Strings that may hold «!». One reason per entry; the key must still hold exactly this glyph. */
   const EXCLAMATION_ALLOWED: Readonly<Record<string, string>> = {
     "stepper.marker.error":
-      "a status glyph, not a sentence: CMP-14@PoC AC5 requires «!» in the marker of a step with an error (on-warning tint); the stepper name says «є помилка» in words",
+      "a status glyph, not a sentence: CMP-14@poc AC5 requires «!» in the marker of a step with an error (on-warning tint); the stepper name says «є помилка» in words",
   };
   const EMOJI = /\p{Extended_Pictographic}|\p{Emoji_Presentation}|️/u;
 
   for (const locale of LOCALES) {
-    it(`DS-03@PoC AC1: the ${locale} catalogue has no «!» and no emoji in any string`, () => {
+    it(`DS-03@poc AC1: the ${locale} catalogue has no «!» and no emoji in any string`, () => {
       const c = cat(locale);
       const entries = Object.entries(c);
       expect(entries.length).toBeGreaterThan(3000);
@@ -243,20 +243,20 @@ describe("DS-03@PoC: AC 1 and AC 2", () => {
     });
   }
 
-  it("DS-03@PoC AC1: every allowed «!» key exists with a reason", () => {
+  it("DS-03@poc AC1: every allowed «!» key exists with a reason", () => {
     for (const [key, reason] of Object.entries(EXCLAMATION_ALLOWED)) {
       expect([key, cat("uk")[key], cat("en")[key], reason.length > 10]).toEqual([key, "!", "!", true]);
     }
   });
 
-  it("DS-03@PoC AC1: the detector finds «!» and an emoji (the check is not hollow)", () => {
+  it("DS-03@poc AC1: the detector finds «!» and an emoji (the check is not hollow)", () => {
     expect(EMOJI.test("Готово 🎉")).toBe(true);
     expect(EMOJI.test("Готово ✓")).toBe(false);
     expect("Збережено!".includes("!")).toBe(true);
   });
 
   for (const locale of LOCALES) {
-    it(`DS-03@PoC AC2: ${locale} button texts are in sentence case and start with a verb`, () => {
+    it(`DS-03@poc AC2: ${locale} button texts are in sentence case and start with a verb`, () => {
       const c = cat(locale);
       const keys = Object.keys(c).filter(isButtonKey);
       expect(keys.length).toBeGreaterThan(150);
@@ -273,14 +273,14 @@ describe("DS-03@PoC: AC 1 and AC 2", () => {
     });
   }
 
-  it("DS-03@PoC AC2: every allowed non-verb button exists in the catalogue and has a reason", () => {
+  it("DS-03@poc AC2: every allowed non-verb button exists in the catalogue and has a reason", () => {
     for (const [key, reason] of Object.entries(NOT_A_VERB_ALLOWED)) {
       expect([key, key in cat("uk"), key in cat("en"), reason.length > 10]).toEqual([key, true, true, true]);
       expect(isButtonKey(key)).toBe(true);
     }
   });
 
-  it("DS-03@PoC AC2: the verb check rejects a noun and a lower-case start (the check is not hollow)", () => {
+  it("DS-03@poc AC2: the verb check rejects a noun and a lower-case start (the check is not hollow)", () => {
     expect(UK_VERB.test("Додати")).toBe(true);
     expect(UK_VERB.test("Додайте")).toBe(true);
     expect(UK_VERB.test("Спробувати")).toBe(true);
@@ -290,7 +290,7 @@ describe("DS-03@PoC: AC 1 and AC 2", () => {
   });
 });
 
-describe("DS-03@PoC: no text outside the translations (FR 15)", () => {
+describe("DS-03@poc: no text outside the translations (FR 15)", () => {
   const ROOT = join(import.meta.dirname, "..", "..", "..");
   const SOURCE_DIRS = ["apps/web/src", "packages/ui/src"];
   const TEXT_ATTRS = new Set([
@@ -361,7 +361,7 @@ describe("DS-03@PoC: no text outside the translations (FR 15)", () => {
     return found;
   };
 
-  it("DS-03@PoC FR 15: no component of the web app or the UI package holds a readable literal outside the catalogue", () => {
+  it("DS-03@poc FR 15: no component of the web app or the UI package holds a readable literal outside the catalogue", () => {
     const files = SOURCE_DIRS.flatMap((d) => sourceFiles(join(ROOT, d)));
     expect(files.length).toBeGreaterThan(100);
     const bad = files.flatMap((f) =>
@@ -370,7 +370,7 @@ describe("DS-03@PoC: no text outside the translations (FR 15)", () => {
     expect(bad).toEqual([]);
   }, 60_000);
 
-  it("DS-03@PoC FR 15: the scan finds JSX text, a text attribute and a literal child (the check is not hollow)", () => {
+  it("DS-03@poc FR 15: the scan finds JSX text, a text attribute and a literal child (the check is not hollow)", () => {
     expect(hardCodedTexts("a.tsx", "const A = () => <button>Зберегти</button>;")).toHaveLength(1);
     expect(hardCodedTexts("a.tsx", 'const A = () => <input aria-label="Name" />;')).toHaveLength(1);
     expect(hardCodedTexts("a.tsx", 'const A = (p) => <p>{p.x ? "Done" : t("k")}</p>;')).toHaveLength(1);

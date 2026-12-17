@@ -14,7 +14,7 @@ import { urlAs } from "./db.ts";
 import { kms, personWithSpace, rowCount, spaceRows, withTestErasureDatabases } from "./erasure-helpers.ts";
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
-/** Security review of PR #143 (NFR-12@PoC FR 3, ADR-0013 option A) on a real PostgreSQL. Synthetic people only. */
+/** Security review of PR #143 (NFR-12@poc FR 3, ADR-0013 option A) on a real PostgreSQL. Synthetic people only. */
 let db: RealModulesDatabase;
 let dir: string;
 

@@ -7,7 +7,7 @@ import { createAuditLog } from "../audit/index.ts";
 import { createHouseholdSpaces, createSpaceKeys, type HouseholdSpaces, type SpaceKeys } from "./index.ts";
 
 /**
- * ARC-06@MVP FR 3, CICD-12@MVP FR 7 on a real PostgreSQL and the fake Oracle cloud (no real cloud is called): the
+ * ARC-06@beta FR 3, CICD-12@cloud FR 7 on a real PostgreSQL and the fake Oracle cloud (no real cloud is called): the
  * space keys wrapped by the vault adapter are rewrapped by the daily task after the vault's key version rotates —
  * without downtime, each move in the space's log — and the old version can then be retired.
  */
@@ -38,8 +38,8 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("ARC-06@MVP FR 3: the daily rewrap follows a rotation of the vault's key version", () => {
-  it("ARC-06@MVP FR 3: after a rotation values still open; the daily task rewraps to the new version; then the old one can be retired", async () => {
+describe("ARC-06@beta FR 3: the daily rewrap follows a rotation of the vault's key version", () => {
+  it("ARC-06@beta FR 3: after a rotation values still open; the daily task rewraps to the new version; then the old one can be retired", async () => {
     const { householdId } = await spaces.ensureFirstSpace({
       accountId: randomUUID(),
       displayName: "Олена Ротація",

@@ -37,7 +37,7 @@ function live(answer: (r: Request) => Response) {
 const text = (body: string, status = 200) =>
   new Response(body, { status, headers: { "content-type": "application/json" } });
 
-describe("VAL-05@PoC: the NBU adapter (ARC-05) and the synthetic feed", () => {
+describe("VAL-05@poc: the NBU adapter (ARC-05) and the synthetic feed", () => {
   it("VAL-05 FR3: the official rates come from the NBU as Decimals read from the answer's text, source NBU and their date", async () => {
     const { feed, recorder } = live(() => text(RECORDED));
     const rates = await feed.dailyRates("2026-11-12");

@@ -4,7 +4,7 @@ import { en } from "../../../packages/i18n/src/messages/en.ts";
 import { uk } from "../../../packages/i18n/src/messages/uk.ts";
 
 /**
- * FIN-04@PoC FR 8: the user sees events and transactions, never debit and credit. The journal's double entry stays
+ * FIN-04@poc FR 8: the user sees events and transactions, never debit and credit. The journal's double entry stays
  * inside module ledger: no API answer carries an entry, a posting, its side or its journal account (the committed
  * contract is the one the routes generate and real answers match it — test/contract.test.ts), and no text of the
  * product (uk, en) names a debit or a credit side. A statement file's own «Debit» / «Credit» columns (the column
@@ -54,8 +54,8 @@ function journalLeaks(): string[] {
   return found;
 }
 
-describe("FIN-04@PoC FR 8: events and transactions, not debit and credit", () => {
-  it("FIN-04@PoC FR 8: no API answer or request carries a journal entry, a posting, its side or its journal account, and no uk or en text names a debit or a credit side", () => {
+describe("FIN-04@poc FR 8: events and transactions, not debit and credit", () => {
+  it("FIN-04@poc FR 8: no API answer or request carries a journal entry, a posting, its side or its journal account, and no uk or en text names a debit or a credit side", () => {
     // The contract has the money the user sees — transactions with a signed amount, accounts with balances.
     const paths = Object.keys(contract.paths);
     expect(paths).toContain("/v1/transactions");

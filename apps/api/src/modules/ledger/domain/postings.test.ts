@@ -15,7 +15,7 @@ import {
   type Posting,
 } from "./index.ts";
 
-/** FIN-04@PoC FR 2–6 and ARC-11 on the pure rules: posting sets, rules, reversals, balances. Synthetic ids. */
+/** FIN-04@poc FR 2–6 and ARC-11 on the pure rules: posting sets, rules, reversals, balances. Synthetic ids. */
 
 const eur = (amount: string) => Money.of(amount, "EUR");
 const A = "00000000-0000-4000-8000-00000000000a";
@@ -305,14 +305,14 @@ const SAMPLES: { readonly [T in LedgerEvent["type"]]: Extract<LedgerEvent, { typ
 };
 
 describe("ARC-11 «Правила проводок»: a versioned table of pure functions in the ledger's domain layer", () => {
-  it("ARC-11@PoC FR 18: one version number for the table, and a rule for every event type it lists", () => {
+  it("ARC-11@poc FR 18: one version number for the table, and a rule for every event type it lists", () => {
     expect(Number.isInteger(RULES_VERSION) && RULES_VERSION >= 1).toBe(true);
     // The table is the list of event types; each has a rule that gives a posting set.
     expect([...EVENT_TYPES].sort()).toEqual(Object.keys(SAMPLES).sort());
     for (const type of EVENT_TYPES) expect(postingsFor(SAMPLES[type]).length, type).toBeGreaterThan(0);
   });
 
-  it("ARC-11@PoC FR 18: every rule is a pure function — the same event gives the same postings, and the event is not changed", () => {
+  it("ARC-11@poc FR 18: every rule is a pure function — the same event gives the same postings, and the event is not changed", () => {
     for (const type of EVENT_TYPES) {
       const event = SAMPLES[type];
       const before = JSON.stringify(event);
@@ -322,7 +322,7 @@ describe("ARC-11 «Правила проводок»: a versioned table of pure 
     }
   });
 
-  it("ARC-11@PoC FR 18: the domain layer reads no database, clock, network or environment — it imports the kernel and itself only", () => {
+  it("ARC-11@poc FR 18: the domain layer reads no database, clock, network or environment — it imports the kernel and itself only", () => {
     const dir = new URL(".", import.meta.url);
     const sources = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
     expect(sources).toContain("rules.ts");

@@ -17,7 +17,7 @@ afterAll(async () => {
   await db.close();
 });
 
-describe("VAL-05@PoC v2 FR 3 (sec#1119): the one-query batch read equals the one-pair reads", () => {
+describe("VAL-05@accounts FR 3 (sec#1119): the one-query batch read equals the one-pair reads", () => {
   for (let round = 0; round < 6; round++) {
     it(`round ${round}: batch == single`, async () => {
       await db.owner.query(

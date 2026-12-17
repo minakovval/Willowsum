@@ -12,7 +12,7 @@ import {
 import type { CategorizationTx } from "./transaction-categories.ts";
 
 /**
- * BUD-14@PoC FR 7, EC5 (#504): the parts of a run and of its «Відмінити» with the intents of the tags, on in-memory
+ * BUD-14@poc FR 7, EC5 (#504): the parts of a run and of its «Відмінити» with the intents of the tags, on in-memory
  * ports (the database paths are in test/bud14-rule-tags-rollback.it.test.ts). Every id and tag is synthetic.
  */
 const HOUSEHOLD = "20000000-0000-4000-8000-000000000504";
@@ -160,8 +160,8 @@ function ports() {
 
 const input = (runId: string) => ({ householdId: HOUSEHOLD, runId, limit: 100, now: 1, chain: true });
 
-describe("BUD-14@PoC FR 7, EC5 (#504): «Відмінити» commits the intent of its tags before a part gives them back", () => {
-  it("BUD-14@PoC FR 7, EC5 (#504): the first part only writes the undo intents (the tags now) and moves the chain on; the next gives the tags back", async () => {
+describe("BUD-14@poc FR 7, EC5 (#504): «Відмінити» commits the intent of its tags before a part gives them back", () => {
+  it("BUD-14@poc FR 7, EC5 (#504): the first part only writes the undo intents (the tags now) and moves the chain on; the next gives the tags back", async () => {
     const tags = new Map([
       [tx(1), ["крихке"]],
       [tx(2), ["Крихке"]],
@@ -197,7 +197,7 @@ describe("BUD-14@PoC FR 7, EC5 (#504): «Відмінити» commits the intent
     expect(audits).toHaveLength(1);
   });
 
-  it("BUD-14@PoC FR 7, EC5 (#504): a retry after a part that gave the tags back and rolled back — «again», counted restored; a record without tags needs no intent", async () => {
+  it("BUD-14@poc FR 7, EC5 (#504): a retry after a part that gave the tags back and rolled back — «again», counted restored; a record without tags needs no intent", async () => {
     // The tags are already back (the rolled-back attempt); the intent from the earlier part still has the run's tags.
     const tags = new Map([[tx(1), []]]);
     const plain: Stored = { ...tagged(2, "pending"), tagsChanged: false, tagsBefore: null, tagsAfter: null };
@@ -219,7 +219,7 @@ describe("BUD-14@PoC FR 7, EC5 (#504): «Відмінити» commits the intent
     expect(items[1]!.undoIntent ?? null).toBeNull();
   });
 
-  it("BUD-14@PoC FR 7, EC5 (#504): tags changed by hand to exactly the ones to give back, with the intent already without them — not restored", async () => {
+  it("BUD-14@poc FR 7, EC5 (#504): tags changed by hand to exactly the ones to give back, with the intent already without them — not restored", async () => {
     const tags = new Map([[tx(1), []]]);
     const items = [{ ...tagged(1, "pending"), undoIntent: [] }];
     const runs = fakeRuns({ ...baseRun("undoing"), count: 1 }, items);
@@ -238,7 +238,7 @@ describe("BUD-14@PoC FR 7, EC5 (#504): «Відмінити» commits the intent
   });
 });
 
-describe("BUD-14@PoC FR 7, FR 15, EC5 (#504): a part that rolled back after its tags — the run keeps them for «Відмінити»", () => {
+describe("BUD-14@poc FR 7, FR 15, EC5 (#504): a part that rolled back after its tags — the run keeps them for «Відмінити»", () => {
   const pending = (i: number, intent: string[] | null): Stored => ({
     ordinal: i,
     transactionId: tx(i),
@@ -254,7 +254,7 @@ describe("BUD-14@PoC FR 7, FR 15, EC5 (#504): a part that rolled back after its 
     undo: "none",
   });
 
-  it("BUD-14@PoC FR 7, FR 15, EC5 (#504): the rule deleted after the rollback — records with the run's tag are «unavailable» with it as changed; the others unchanged", async () => {
+  it("BUD-14@poc FR 7, FR 15, EC5 (#504): the rule deleted after the rollback — records with the run's tag are «unavailable» with it as changed; the others unchanged", async () => {
     const tags = new Map([
       [tx(1), ["власне", "Крихке"]],
       [tx(2), ["крихке"]],
@@ -287,7 +287,7 @@ describe("BUD-14@PoC FR 7, FR 15, EC5 (#504): a part that rolled back after its 
     expect(audits).toHaveLength(1);
   });
 
-  it("BUD-14@PoC FR 7, EC5 (#504): records no longer the rule's — skipped with the run's tags left behind; the next records get their intents", async () => {
+  it("BUD-14@poc FR 7, EC5 (#504): records no longer the rule's — skipped with the run's tags left behind; the next records get their intents", async () => {
     const tags = new Map([
       [tx(1), ["крихке"]],
       [tx(2), ["інше"]],

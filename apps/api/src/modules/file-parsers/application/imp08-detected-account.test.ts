@@ -3,7 +3,7 @@ import { detectedMask, hasCardMask, type Institution, type StatementOptions } fr
 import { parseStatement } from "./parse-statement.ts";
 
 /**
- * IMP-08@PoC FR 2, server part (plan row 230): what the statement says about its own account — the bank (an exact or
+ * IMP-08@poc FR 2, server part (plan row 230): what the statement says about its own account — the bank (an exact or
  * normalised match against the directory of banks), the one currency, the card or IBAN masked to its last 4
  * characters — for «Створити рахунок». Synthetic statements only; numbers are built at runtime (no bank has them).
  */
@@ -45,8 +45,8 @@ const REVOLUT = [
   "02.03.2026;-40,00;EUR;Groceries",
 ];
 
-describe("IMP-08@PoC FR 2 (server part): the statement's own account facts for «Створити рахунок»", () => {
-  it("IMP-08@PoC FR 2: a monobank-like statement — bank from the directory, UAH, the card as …1234", () => {
+describe("IMP-08@poc FR 2 (server part): the statement's own account facts for «Створити рахунок»", () => {
+  it("IMP-08@poc FR 2: a monobank-like statement — bank from the directory, UAH, the card as …1234", () => {
     const p = parse(MONOBANK, { institutions: BANKS });
     expect(p.events.events).toHaveLength(2);
     expect(p.checks.detected).toEqual({
@@ -57,7 +57,7 @@ describe("IMP-08@PoC FR 2 (server part): the statement's own account facts for �
     });
   });
 
-  it("IMP-08@PoC FR 2: a Revolut-like EUR statement — the bank outside the directory as printed, EUR, the card …5678 before the IBAN", () => {
+  it("IMP-08@poc FR 2: a Revolut-like EUR statement — the bank outside the directory as printed, EUR, the card …5678 before the IBAN", () => {
     const p = parse(REVOLUT, { institutions: BANKS });
     expect(p.checks.detected).toEqual({
       bank: "Revolut Bank UAB",
@@ -67,13 +67,13 @@ describe("IMP-08@PoC FR 2 (server part): the statement's own account facts for �
     });
   });
 
-  it("IMP-08@PoC FR 2: a preamble that names no bank, card or IBAN — no bank and no mask (the person picks them)", () => {
+  it("IMP-08@poc FR 2: a preamble that names no bank, card or IBAN — no bank and no mask (the person picks them)", () => {
     const p = parse(["Виписка за березень", ...ROWS], { institutions: BANKS });
     expect(p.checks.detected?.bank).toBeUndefined();
     expect(p.checks.detected?.mask).toBeUndefined();
   });
 
-  it("IMP-08@PoC FR 2: an IBAN alone is masked to its last 4 characters; the full number is nowhere in the result", () => {
+  it("IMP-08@poc FR 2: an IBAN alone is masked to its last 4 characters; the full number is nowhere in the result", () => {
     const p = parse([
       "Рахунок",
       `IBAN ${IBAN}`,
@@ -89,7 +89,7 @@ describe("IMP-08@PoC FR 2 (server part): the statement's own account facts for �
     expect(all).not.toContain("5375");
   });
 
-  it("IMP-08@PoC FR 2: two different cards or two currencies are ambiguous — no mask, no currency", () => {
+  it("IMP-08@poc FR 2: two different cards or two currencies are ambiguous — no mask, no currency", () => {
     const p = parse([
       "Картка;**** 1111",
       "Картка;**** 2222",
@@ -100,7 +100,7 @@ describe("IMP-08@PoC FR 2 (server part): the statement's own account facts for �
     expect(p.checks.detected).toEqual({});
   });
 
-  it("IMP-08@PoC FR 2: a bank, a card or an IBAN printed only in the transaction rows is not the statement's own", () => {
+  it("IMP-08@poc FR 2: a bank, a card or an IBAN printed only in the transaction rows is not the statement's own", () => {
     const p = parse(
       [
         "Виписка за березень",
@@ -114,14 +114,14 @@ describe("IMP-08@PoC FR 2 (server part): the statement's own account facts for �
     expect(p.checks.detected?.mask).toBeUndefined();
   });
 
-  it("IMP-08@PoC FR 2: without a directory no bank is detected; the directory is never matched by a part of a word", () => {
+  it("IMP-08@poc FR 2: without a directory no bank is detected; the directory is never matched by a part of a word", () => {
     expect(parse(MONOBANK).checks.detected?.bank).toBeUndefined();
     // «ПУМБ» inside another word is not the bank.
     const p = parse(["ТОВ ПУМБАЛЕТ", ...ROWS], { institutions: BANKS });
     expect(p.checks.detected?.bank).toBeUndefined();
   });
 
-  it("IMP-08@PoC FR 2: a Latin «x» inside a word («Box 2024», «Fax 044 …», «Index 01001») is not a masked card — the IBAN is the mask", () => {
+  it("IMP-08@poc FR 2: a Latin «x» inside a word («Box 2024», «Fax 044 …», «Index 01001») is not a masked card — the IBAN is the mask", () => {
     for (const cell of ["Box 2024", "Fax 044 123 4567", "Index 01001"]) {
       const p = parse([
         `IBAN;${IBAN}`,
@@ -138,7 +138,7 @@ describe("IMP-08@PoC FR 2 (server part): the statement's own account facts for �
     expect(detectedMask([["Box 2024"]])).toBeNull();
   });
 
-  it("IMP-05@PoC: a masked card in the rows before the table is still a card when its marks are x, and «Box 2024» is not (#711)", () => {
+  it("IMP-05@poc: a masked card in the rows before the table is still a card when its marks are x, and «Box 2024» is not (#711)", () => {
     for (const cell of [
       "4149 49xx xxxx 1234",
       "Картка 4149**1234",

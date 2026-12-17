@@ -34,8 +34,8 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * The parse step of import batches (IMP-01@PoC FR 5, FR 6, FR 10, FR 15, FR 19, FR 21; IMP-19@PoC FR 4, FR 5;
- * IMP-05@PoC FR 3, FR 4; IMP-06@PoC FR 1, FR 7; #624) on a real PostgreSQL through the real API and the real
+ * The parse step of import batches (IMP-01@poc FR 5, FR 6, FR 10, FR 15, FR 19, FR 21; IMP-19@poc FR 4, FR 5;
+ * IMP-05@poc FR 3, FR 4; IMP-06@poc FR 1, FR 7; #624) on a real PostgreSQL through the real API and the real
  * worker queue: «Розібрати» queues each accepted file as a heavy job; the worker parses it in the isolated parse worker
  * with the chosen or matched recipe, stores the rows sealed with the space's key and records the checks with the
  * previous statement's history gap; the last file moves the batch. The accounts module is the test's port (an EUR
@@ -246,7 +246,7 @@ afterAll(async () => {
   await db?.close();
 });
 
-describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the background", () => {
+describe("IMP-01@poc FR 5, FR 10: «Розібрати» parses each file in the background", () => {
   it("IMP-19@main-flows AC1, AC2: a table of 95 000 rows is accepted, parsed in the background — «в обробці» with the progress until the worker is done, then «розібрано» with every row", async () => {
     const space = await newSpace();
     // 95 000 rows of 80 MB and more (AC2): the long descriptions bring the file to its size.
@@ -269,7 +269,7 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     expect(done.files[0]).toMatchObject({ state: "parsed", refusal: null, rowCount: 94_999 });
   }, 300_000);
 
-  it("IMP-01@PoC FR 5, IMP-19@PoC FR 4, FR 5, IMP-19@main-flows FR 1, FR 4: the batch is «в обробці» until the worker parsed its files, then «розібрано»; the rows come back in exact decimals", async () => {
+  it("IMP-01@poc FR 5, IMP-19@poc FR 4, FR 5, IMP-19@main-flows FR 1, FR 4: the batch is «в обробці» until the worker parsed its files, then «розібрано»; the rows come back in exact decimals", async () => {
     const space = await newSpace();
     const batch = await batchWith(space, [
       { name: "berezen.csv", bytes: CLEAN },
@@ -351,7 +351,7 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     expect(ready.json()).toMatchObject({ ready: true, refusals: [] });
   });
 
-  it("IMP-01@PoC FR 6, EC1, FR 15: every accepted file refused by the parse — «не вдалося розібрати» with each reason in plain words", async () => {
+  it("IMP-01@poc FR 6, EC1, FR 15: every accepted file refused by the parse — «не вдалося розібрати» with each reason in plain words", async () => {
     const space = await newSpace();
     const batch = await batchWith(space, [
       { name: "empty.csv", bytes: text(["Дата;Сума;Опис"]) },
@@ -385,7 +385,7 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     expect((await view(space, batch.batchId)).json().progress).toEqual({ pending: 2, parsed: 0, failed: 0 });
   });
 
-  it("FLW-10@PoC EC2, FLW-10@main-flows EC1: a file with no transaction row (only its header) — the wizard gets the file's error with its explanation and no batch is made: nothing is applied or written", async () => {
+  it("FLW-10@poc EC2, FLW-10@main-flows EC1: a file with no transaction row (only its header) — the wizard gets the file's error with its explanation and no batch is made: nothing is applied or written", async () => {
     const space = await newSpace();
     const batch = await batchWith(space, [{ name: "porozhnia.csv", bytes: text(["Дата;Сума;Опис"]) }]);
     expect((await parse(space, batch.batchId)).statusCode).toBe(200);
@@ -409,7 +409,7 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     expect(await count("transactions.transactions WHERE household_id = $1", space.householdId)).toBe(0);
   });
 
-  it("IMP-01@PoC (XLSX reading only; XLS is not read): an XLSX book of a statement is parsed on the server like the CSV of the same rows — the same rows and the same figures", async () => {
+  it("IMP-01@poc (XLSX reading only; XLS is not read): an XLSX book of a statement is parsed on the server like the CSV of the same rows — the same rows and the same figures", async () => {
     const space = await newSpace();
     const rows = [
       ["Вхідний залишок:", "1000.00 EUR"],
@@ -448,7 +448,7 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     );
   });
 
-  it("IMP-01@PoC (XLS stays refused): an accepted XLS book is refused by the parse with FORMAT_NOT_PARSED, its original stays stored", async () => {
+  it("IMP-01@poc (XLS stays refused): an accepted XLS book is refused by the parse with FORMAT_NOT_PARSED, its original stays stored", async () => {
     const space = await newSpace();
     const batch = await batchWith(space, [
       { name: "kniga.xls", bytes: xls(), type: "application/vnd.ms-excel" },
@@ -474,7 +474,7 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     ]);
   });
 
-  it("IMP-01@PoC FR 10: a parsed file and a refused one — «потребує перегляду»; a file without an account is to review too", async () => {
+  it("IMP-01@poc FR 10: a parsed file and a refused one — «потребує перегляду»; a file without an account is to review too", async () => {
     const space = await newSpace();
     const batch = await batchWith(space, [
       { name: "berezen.csv", bytes: CLEAN },
@@ -495,7 +495,7 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     expect(body.files[0].accountId).toBeNull();
   });
 
-  it("IMP-01@PoC FR 21: a parsed batch is parsed again from the start — its decisions go; a batch «в обробці» refuses a second parse (409)", async () => {
+  it("IMP-01@poc FR 21: a parsed batch is parsed again from the start — its decisions go; a batch «в обробці» refuses a second parse (409)", async () => {
     const space = await newSpace();
     const batch = await batchWith(space, [{ name: "berezen.csv", bytes: CLEAN }]);
     await parse(space, batch.batchId);
@@ -517,7 +517,7 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
     });
   });
 
-  it("IMP-01@PoC FR 10: two «Розібрати» of one batch at once — one starts the parse, the other is refused; one job per file", async () => {
+  it("IMP-01@poc FR 10: two «Розібрати» of one batch at once — one starts the parse, the other is refused; one job per file", async () => {
     const space = await newSpace();
     const batch = await batchWith(space, [{ name: "berezen.csv", bytes: CLEAN }]);
     const both = await Promise.all([parse(space, batch.batchId), parse(space, batch.batchId)]);
@@ -532,8 +532,8 @@ describe("IMP-01@PoC FR 5, FR 10: «Розібрати» parses each file in the
   });
 });
 
-describe("IMP-06@PoC FR 1, FR 7: the chosen or matched recipe", () => {
-  it("IMP-06@PoC FR 7: a file of a saved format is parsed with the space's recipe for it — «збіг»", async () => {
+describe("IMP-06@poc FR 1, FR 7: the chosen or matched recipe", () => {
+  it("IMP-06@poc FR 7: a file of a saved format is parsed with the space's recipe for it — «збіг»", async () => {
     const space = await newSpace();
     const probe = await isolatedStatementParser().parse(new Uint8Array(CLEAN));
     const fingerprint = probe.reading.format!.fingerprint;
@@ -548,7 +548,7 @@ describe("IMP-06@PoC FR 1, FR 7: the chosen or matched recipe", () => {
     });
   });
 
-  it("IMP-01@PoC (versions per file only; no history record): each file keeps the version of the recipe it was parsed with, besides the engine's and the profile set's — a later save of the recipe does not change it", async () => {
+  it("IMP-01@poc (versions per file only; no history record): each file keeps the version of the recipe it was parsed with, besides the engine's and the profile set's — a later save of the recipe does not change it", async () => {
     const space = await newSpace();
     const probe = await isolatedStatementParser().parse(new Uint8Array(CLEAN));
     const fingerprint = probe.reading.format!.fingerprint;
@@ -577,7 +577,7 @@ describe("IMP-06@PoC FR 1, FR 7: the chosen or matched recipe", () => {
     expect((await view(space, batch.batchId)).json().files[0].recipe.version).toBe(2);
   });
 
-  it("IMP-06@PoC FR 1, IMP-05@PoC FR 4: the chosen recipe's IBAN is checked in the worker; another IBAN in the file is «чужий рахунок», masked to 4 characters in the answer and the audit", async () => {
+  it("IMP-06@poc FR 1, IMP-05@poc FR 4: the chosen recipe's IBAN is checked in the worker; another IBAN in the file is «чужий рахунок», masked to 4 characters in the answer and the audit", async () => {
     const space = await newSpace();
     const recipeId = await saveRecipe(space, { schemaVersion: 1, account: { by: "iban", value: IBAN } });
     const file = text([
@@ -614,8 +614,8 @@ describe("IMP-06@PoC FR 1, FR 7: the chosen or matched recipe", () => {
   });
 });
 
-describe("IMP-05@PoC FR 3: the previous statement of the account", () => {
-  it("IMP-05@PoC AC2: the previous applied statement ends 2026-03-31 at 2 000,00 EUR, the new one starts 2026-04-15 at 2 300,00 — a gap of 300,00", async () => {
+describe("IMP-05@poc FR 3: the previous statement of the account", () => {
+  it("IMP-05@poc AC2: the previous applied statement ends 2026-03-31 at 2 000,00 EUR, the new one starts 2026-04-15 at 2 300,00 — a gap of 300,00", async () => {
     const space = await newSpace();
     const march = text([
       "Вхідний залишок:;1800.00 EUR",
@@ -652,8 +652,8 @@ describe("IMP-05@PoC FR 3: the previous statement of the account", () => {
   });
 });
 
-describe("IMP-01@PoC «Права доступу»: another space gets «not found»", () => {
-  it("IMP-01@PoC AC7: the parse, its rows and «Розібрати» of another space's batch are not found; a scoped member sees none", async () => {
+describe("IMP-01@poc «Права доступу»: another space gets «not found»", () => {
+  it("IMP-01@poc AC7: the parse, its rows and «Розібрати» of another space's batch are not found; a scoped member sees none", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const batch = await batchWith(owner, [{ name: "berezen.csv", bytes: CLEAN }]);
@@ -667,7 +667,7 @@ describe("IMP-01@PoC «Права доступу»: another space gets «not fou
     expect((await call(owner, "GET", rows)).statusCode).toBe(200);
   });
 
-  it("IMP-01@PoC AC7: another space's recipe or account, or a file not of the batch, is refused like an unknown one (422); nothing is queued", async () => {
+  it("IMP-01@poc AC7: another space's recipe or account, or a file not of the batch, is refused like an unknown one (422); nothing is queued", async () => {
     const owner = await newSpace();
     const stranger = await newSpace();
     const foreignRecipe = await saveRecipe(stranger, { schemaVersion: 1 });
@@ -707,7 +707,7 @@ describe("#624: the technical ceilings of the parse step", () => {
     expect((await call(space, "GET", `/v1/import/batches/${batch.batchId}`)).json().state).toBe("uploaded");
   });
 
-  it("ARC-04@PoC FR 4: a parse job in state dead goes back to the queue with the daily recovery and the batch is parsed", async () => {
+  it("ARC-04@poc FR 4: a parse job in state dead goes back to the queue with the daily recovery and the batch is parsed", async () => {
     const space = await newSpace();
     const batch = await batchWith(space, [{ name: "berezen.csv", bytes: CLEAN }]);
     await parse(space, batch.batchId, { files: [{ fileId: batch.fileIds[0], accountId: space.eur }] });
@@ -726,7 +726,7 @@ describe("#624: the technical ceilings of the parse step", () => {
   });
 });
 
-describe("IMP-05@PoC EC3: a card statement's purchases abroad through the parse step", () => {
+describe("IMP-05@poc EC3: a card statement's purchases abroad through the parse step", () => {
   /** A monobank-shaped card statement (synthetic rows): the card's currency in the amount header, «Валюта» the operation's. */
   const card = (code: string) =>
     Buffer.from(
@@ -799,7 +799,7 @@ describe("IMP-05@PoC EC3: a card statement's purchases abroad through the parse 
       "utf8",
     );
 
-  it("IMP-05@PoC EC3, IMP-02@PoC FR 4: a UAH card file with USD and EUR purchases on the UAH account — no «чужий рахунок»; a USD card file still is one, «валюта» USD against UAH", async () => {
+  it("IMP-05@poc EC3, IMP-02@poc FR 4: a UAH card file with USD and EUR purchases on the UAH account — no «чужий рахунок»; a USD card file still is one, «валюта» USD against UAH", async () => {
     const space = await newSpace();
     const uah = randomUUID();
     accountsOf.set(`${space.householdId}/${uah}`, {
@@ -841,7 +841,7 @@ describe("IMP-05@PoC EC3: a card statement's purchases abroad through the parse 
   });
 });
 
-describe("IMP-06@PoC FR 4, FR 5, FR 6: the recipe's rules change the rows of a real import session", () => {
+describe("IMP-06@poc FR 4, FR 5, FR 6: the recipe's rules change the rows of a real import session", () => {
   const rowsOf = async (space: Space, batch: { batchId: string; fileIds: string[] }) =>
     (await call(space, "GET", `/v1/import/batches/${batch.batchId}/files/${batch.fileIds[0]}/rows`)).json()
       .items as { legs: { amount: string }[]; description: string }[];
@@ -857,7 +857,7 @@ describe("IMP-06@PoC FR 4, FR 5, FR 6: the recipe's rules change the rows of a r
     return { batch, body: (await view(space, batch.batchId)).json() };
   };
 
-  it("IMP-06@PoC FR 5, AC6: a filter rule of the chosen recipe drops the matching row from the session's rows; nothing else changes", async () => {
+  it("IMP-06@poc FR 5, AC6: a filter rule of the chosen recipe drops the matching row from the session's rows; nothing else changes", async () => {
     const space = await newSpace();
     const plain = await run(space);
     expect(await rowsOf(space, plain.batch)).toHaveLength(2);
@@ -867,13 +867,13 @@ describe("IMP-06@PoC FR 4, FR 5, FR 6: the recipe's rules change the rows of a r
     expect(body.files[0].rowCount).toBe(1);
   });
 
-  it("IMP-06@PoC FR 4, AC5: a sign rule «invert» of the chosen recipe flips the amounts of the session's rows", async () => {
+  it("IMP-06@poc FR 4, AC5: a sign rule «invert» of the chosen recipe flips the amounts of the session's rows", async () => {
     const space = await newSpace();
     const { batch } = await run(space, { sign: { mode: "invert" } });
     expect((await rowsOf(space, batch)).map((r) => r.legs[0]!.amount)).toEqual(["-500.00", "60.00"]);
   });
 
-  it("IMP-06@PoC FR 4, FR 7: the rules of the recipe matched by the file's format apply too", async () => {
+  it("IMP-06@poc FR 4, FR 7: the rules of the recipe matched by the file's format apply too", async () => {
     const space = await newSpace();
     const probe = await isolatedStatementParser().parse(new Uint8Array(CLEAN));
     await saveRecipe(
@@ -885,7 +885,7 @@ describe("IMP-06@PoC FR 4, FR 5, FR 6: the recipe's rules change the rows of a r
     expect((await rowsOf(space, batch)).map((r) => r.legs[0]!.amount)).toEqual(["-500.00", "60.00"]);
   });
 
-  it("IMP-06@PoC FR 10, AC10: the server's today reaches the engine — a year beyond today + 2 is flagged", async () => {
+  it("IMP-06@poc FR 10, AC10: the server's today reaches the engine — a year beyond today + 2 is flagged", async () => {
     const space = await newSpace();
     const future = text(["Дата;Сума;Опис", "15.03.2031;500.00;Зарплата", "20.03.2026;-60.00;Кава"]);
     const batch = await batchWith(space, [{ name: "future.csv", bytes: future }]);

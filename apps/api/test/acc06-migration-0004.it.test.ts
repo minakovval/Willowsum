@@ -9,7 +9,7 @@ import { createTestDatabase } from "./db.ts";
 import { realModulesDir } from "./real-modules.ts";
 
 /**
- * ACC-06@PoC FR 1: a space created before migration 0004 gets the reporting currency EUR when 0004 is applied (the
+ * ACC-06@poc FR 1: a space created before migration 0004 gets the reporting currency EUR when 0004 is applied (the
  * column default fills existing rows), and keeps its name and data region. The real household migrations are applied
  * in two steps — 0001–0003, a space inserted, then 0004 — on a throw-away database. The space is synthetic.
  */
@@ -30,8 +30,8 @@ afterAll(async () => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
-describe("ACC-06@PoC FR 1: migration 0004 fills the reporting currency of existing spaces", () => {
-  it("ACC-06@PoC FR 1: a space inserted after 0001–0003 has EUR once 0004 is applied, its name and region unchanged", async () => {
+describe("ACC-06@poc FR 1: migration 0004 fills the reporting currency of existing spaces", () => {
+  it("ACC-06@poc FR 1: a space inserted after 0001–0003 has EUR once 0004 is applied, its name and region unchanged", async () => {
     const source = path.join(realModulesDir, "household/adapters/db/migrations");
     const target = path.join(dir, "household/adapters/db/migrations");
     mkdirSync(target, { recursive: true });

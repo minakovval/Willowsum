@@ -11,7 +11,7 @@ import { Skeleton } from "../skeleton/Skeleton.tsx";
 import { ViewSwitch, useStoredView, type ViewOption } from "./ViewSwitch.tsx";
 
 /**
- * CMP-58@PoC v2 «Перемикач вигляду»: AC3–AC9 and EC1–EC3 of docs/requirements/cmp/CMP-58.poc-v2.md, named by number.
+ * CMP-58@accounts «Перемикач вигляду»: AC3–AC9 and EC1–EC3 of docs/requirements/cmp/CMP-58.poc-v2.md, named by number.
  * AC1–AC2 (the «Кільце» view of «Куди пішов дохід») wait for the requirements PR B0; AC10 (no «Таблиця» item, the table
  * of the same numbers under the chart in every view) is a property of the chart card and is tested when the charts move
  * to ViewSwitch (the same follow-up). Not covered here.
@@ -58,8 +58,8 @@ const tipOf = (el: HTMLElement) => document.getElementById(el.getAttribute("aria
 
 beforeEach(() => window.localStorage.clear());
 
-describe("CMP-58@PoC v2 ViewSwitch", () => {
-  it("CMP-58@PoC v2 AC3: two cards show the same view button — one icon, 16 px in a 28 × 28 px field, no border, ink-muted 566174", () => {
+describe("CMP-58@accounts ViewSwitch", () => {
+  it("CMP-58@accounts AC3: two cards show the same view button — one icon, 16 px in a 28 × 28 px field, no border, ink-muted 566174", () => {
     renderUk(
       <>
         <Card id="a" />
@@ -79,7 +79,7 @@ describe("CMP-58@PoC v2 ViewSwitch", () => {
     expect(colors["ink-muted"].light.toUpperCase()).toBe("#566174");
   });
 
-  it("CMP-58@PoC v2 AC4: Enter opens the menu on the current item, ↓ and Enter choose the next view, the menu closes, focus returns, «Показано: Кільце» is announced; Esc closes without a change", () => {
+  it("CMP-58@accounts AC4: Enter opens the menu on the current item, ↓ and Enter choose the next view, the menu closes, focus returns, «Показано: Кільце» is announced; Esc closes without a change", () => {
     renderUk(<Card id="a" />);
     const button = screen.getByRole("button", { name: "Вигляд: Смуга" });
     expect(button.getAttribute("aria-haspopup")).toBe("menu");
@@ -107,14 +107,14 @@ describe("CMP-58@PoC v2 ViewSwitch", () => {
     expect(screen.getByTestId("a-content").textContent).toBe("donut");
   });
 
-  it("CMP-58@PoC v2 AC4: ↓ on the closed button opens the menu", () => {
+  it("CMP-58@accounts AC4: ↓ on the closed button opens the menu", () => {
     renderUk(<Card id="a" />);
     const button = screen.getByRole("button", { name: "Вигляд: Смуга" });
     fireEvent.keyDown(button, { key: "ArrowDown" });
     expect(screen.getByRole("menu")).toBeTruthy();
   });
 
-  it("CMP-58@PoC v2 AC5: in the list group → chooses the next view, wraps round, Home and End jump, and «Показано: Таблиця» is announced", () => {
+  it("CMP-58@accounts AC5: in the list group → chooses the next view, wraps round, Home and End jump, and «Показано: Таблиця» is announced", () => {
     function List() {
       const [view, setView] = useStoredView("tx", LIST_VIEWS, "cards");
       return <ViewSwitch variant="group" views={LIST_VIEWS} value={view} onChange={setView} />;
@@ -137,7 +137,7 @@ describe("CMP-58@PoC v2 ViewSwitch", () => {
     expect(screen.getByRole("radio", { name: "Картки" }).getAttribute("aria-checked")).toBe("true");
   });
 
-  it("CMP-58@PoC v2 AC6: the choice «Картки» is kept after a reload for that list only", () => {
+  it("CMP-58@accounts AC6: the choice «Картки» is kept after a reload for that list only", () => {
     function List({ id }: { id: string }) {
       const [view, setView] = useStoredView(id, LIST_VIEWS, "table");
       return (
@@ -166,7 +166,7 @@ describe("CMP-58@PoC v2 ViewSwitch", () => {
     expect(checked("debts")).toBe("Таблиця");
   });
 
-  it("CMP-58@PoC v2 AC7: with fewer than two views there is no switch, in either variant", () => {
+  it("CMP-58@accounts AC7: with fewer than two views there is no switch, in either variant", () => {
     const one = CHART_VIEWS.slice(0, 1);
     const { container } = renderUk(
       <>
@@ -179,7 +179,7 @@ describe("CMP-58@PoC v2 ViewSwitch", () => {
     expect(screen.queryByRole("radiogroup")).toBeNull();
   });
 
-  it("CMP-58@PoC v2 AC8: the 28 × 28 px button has an invisible extension to a 44 × 44 px hit area", () => {
+  it("CMP-58@accounts AC8: the 28 × 28 px button has an invisible extension to a 44 × 44 px hit area", () => {
     const button = rule(".ws-view-button");
     expect(button).toMatch(/block-size:\s*calc\(var\(--ws-space-5\) \+ var\(--ws-space-1\)\)/);
     const after = rule(".ws-view-button::after");
@@ -192,7 +192,7 @@ describe("CMP-58@PoC v2 ViewSwitch", () => {
     expect(space["space-5"] + space["space-1"]).toBe(28);
   });
 
-  it("CMP-58@PoC v2 AC9: hover and keyboard focus show a tooltip with «Вигляд: <поточний вигляд>»; in the group each button's tooltip is its name", () => {
+  it("CMP-58@accounts AC9: hover and keyboard focus show a tooltip with «Вигляд: <поточний вигляд>»; in the group each button's tooltip is its name", () => {
     renderUk(
       <>
         <Card id="a" />
@@ -210,7 +210,7 @@ describe("CMP-58@PoC v2 ViewSwitch", () => {
     expect(tipOf(radio).hidden).toBe(false);
   });
 
-  it("CMP-58@PoC v2 menu: lists exactly the views it is given, with no extra «Таблиця» item", () => {
+  it("CMP-58@accounts menu: lists exactly the views it is given, with no extra «Таблиця» item", () => {
     renderUk(
       <>
         <Card id="a" />
@@ -225,14 +225,14 @@ describe("CMP-58@PoC v2 ViewSwitch", () => {
     expect(screen.getByRole("table", { name: "Таблиця тих самих чисел" })).toBeTruthy();
   });
 
-  it("CMP-58@PoC v2 EC1: a remembered view that is no longer available gives way to the card's default", () => {
+  it("CMP-58@accounts EC1: a remembered view that is no longer available gives way to the card's default", () => {
     window.localStorage.setItem("ws.view.a", "waterfall");
     renderUk(<Card id="a" views={CHART_VIEWS.slice(0, 2)} fallback="band" />);
     expect(screen.getByTestId("a-content").textContent).toBe("band");
     expect(screen.getByRole("button", { name: "Вигляд: Смуга" })).toBeTruthy();
   });
 
-  it("CMP-58@PoC v2 EC2: while the data loads the switch is available; after a choice the data area shows a skeleton", () => {
+  it("CMP-58@accounts EC2: while the data loads the switch is available; after a choice the data area shows a skeleton", () => {
     function Loading() {
       const [view, setView] = useStoredView("a", CHART_VIEWS, "band");
       const [ready, setReady] = useState(false);
@@ -263,7 +263,7 @@ describe("CMP-58@PoC v2 ViewSwitch", () => {
     expect(screen.getByText("дані: donut")).toBeTruthy();
   });
 
-  it("CMP-58@PoC v2 EC3: after a load error the switch stays and the data area shows the error with «Спробувати ще раз» in every view", () => {
+  it("CMP-58@accounts EC3: after a load error the switch stays and the data area shows the error with «Спробувати ще раз» in every view", () => {
     function Failed() {
       const [view, setView] = useStoredView("a", CHART_VIEWS, "band");
       return (
@@ -283,8 +283,8 @@ describe("CMP-58@PoC v2 ViewSwitch", () => {
   });
 });
 
-describe("CMP-58@PoC v2 ViewSwitch: states and accessibility", () => {
-  it("CMP-58@PoC v2 states: disabled is inactive, keeps its tooltip with the reason and opens no menu", () => {
+describe("CMP-58@accounts ViewSwitch: states and accessibility", () => {
+  it("CMP-58@accounts states: disabled is inactive, keeps its tooltip with the reason and opens no menu", () => {
     renderUk(
       <ViewSwitch
         variant="menu"
@@ -304,7 +304,7 @@ describe("CMP-58@PoC v2 ViewSwitch: states and accessibility", () => {
     expect(rule('.ws-view-button[aria-disabled="true"]') + css).toMatch(/color:\s*var\(--ws-disabled-ink\)/);
   });
 
-  it("CMP-58@PoC v2 states: focus has the 3 px focus ring at a 2 px offset; the current item is not marked by colour alone (check mark, underline)", () => {
+  it("CMP-58@accounts states: focus has the 3 px focus ring at a 2 px offset; the current item is not marked by colour alone (check mark, underline)", () => {
     expect(rule(".ws-view-button:focus-visible")).toMatch(
       /outline:\s*var\(--ws-focus-ring-width\) solid var\(--ws-focus-ring-color\)/,
     );
@@ -318,7 +318,7 @@ describe("CMP-58@PoC v2 ViewSwitch: states and accessibility", () => {
     expect(screen.getByRole("menuitemradio", { name: "Кільце" }).querySelectorAll("svg")).toHaveLength(1);
   });
 
-  it("CMP-58@PoC v2 states: hover and the open menu use ink on surface-300; contrast of the rest, hover and inactive icons is at least 3 : 1", () => {
+  it("CMP-58@accounts states: hover and the open menu use ink on surface-300; contrast of the rest, hover and inactive icons is at least 3 : 1", () => {
     expect(css).toMatch(
       /\.ws-view-button:hover,\s*\.ws-view-button\[aria-expanded="true"\],\s*\.ws-view-button\[aria-checked="true"\] \{\s*background:\s*var\(--ws-surface-300\);\s*color:\s*var\(--ws-ink\)/,
     );
@@ -327,13 +327,13 @@ describe("CMP-58@PoC v2 ViewSwitch: states and accessibility", () => {
     expect(contrastRatio(colors.ink.light, colors["surface-300"].light)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("CMP-58@PoC v2 reduced motion: the colour transition is switched off", () => {
+  it("CMP-58@accounts reduced motion: the colour transition is switched off", () => {
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: reduce\) \{\s*\.ws-view-button \{\s*transition:\s*none/,
     );
   });
 
-  it("CMP-58@PoC v2 accessibility: axe finds no violation in the closed menu, the open menu and the group", async () => {
+  it("CMP-58@accounts accessibility: axe finds no violation in the closed menu, the open menu and the group", async () => {
     const { container } = renderUk(
       <main>
         <h1>Картки</h1>

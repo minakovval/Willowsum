@@ -46,7 +46,7 @@ import { leakText } from "./leak-text.ts";
 import { householdSpaces, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * BUD-21@PoC «Правила з історії розбору» d) (wave 2 row 236) on a real PostgreSQL, through the real API and the worker
+ * BUD-21@poc «Правила з історії розбору» d) (wave 2 row 236) on a real PostgreSQL, through the real API and the worker
  * as src/wiring.ts wires it: the suggestions «Переказ» derived from the file's transfer rows (FR 16, EC11) and what a
  * rule «категорія „Переказ“» does on a new transaction by the owner's answer of 2026-11-27 (option б) — the
  * transaction goes to «Пари» as a one-sided transfer awaiting «Це переказ» / «Це не переказ», never becomes a transfer
@@ -419,8 +419,8 @@ beforeEach(() => {
   off.clear();
 });
 
-describe("BUD-21@PoC FR 16: the suggestions «Переказ» from the file's transfer rows", () => {
-  it("BUD-21@PoC FR 16: the transfer rows give a suggestion with the action «категорія „Переказ“» in the same way and with the same thresholds; the other rows keep their categories", async () => {
+describe("BUD-21@poc FR 16: the suggestions «Переказ» from the file's transfer rows", () => {
+  it("BUD-21@poc FR 16: the transfer rows give a suggestion with the action «категорія „Переказ“» in the same way and with the same thresholds; the other rows keep their categories", async () => {
     const space = await newSpace();
     // «Кешбек» rows: 4 transfers and 1 «Подарунки» — 80 %, under 90 %: «суперечлива», as for any category (FR 13).
     const lines = [
@@ -459,7 +459,7 @@ describe("BUD-21@PoC FR 16: the suggestions «Переказ» from the file's t
     expect(suggestions.filter((s) => s.action === "transfer")).toHaveLength(2);
   });
 
-  it("BUD-21@PoC EC11: every row of the file a transfer — no category is created, the suggestions are only in the group «Переказ»", async () => {
+  it("BUD-21@poc EC11: every row of the file a transfer — no category is created, the suggestions are only in the group «Переказ»", async () => {
     const space = await newSpace();
     const before = (await directory.categories(space.householdId)).length;
     const { suggestions } = await derived(
@@ -475,8 +475,8 @@ describe("BUD-21@PoC FR 16: the suggestions «Переказ» from the file's t
   });
 });
 
-describe("BUD-21@PoC FR 33: a word as the only condition", () => {
-  it("BUD-21@PoC AC47: «Опис містить абонплата» (4 rows) and «Опис містить поповнення → Переказ» (8 transfer rows) are conflicting and not selected, the merchant «Пекарня Колосок» (3 rows) is confident and selected", async () => {
+describe("BUD-21@poc FR 33: a word as the only condition", () => {
+  it("BUD-21@poc AC47: «Опис містить абонплата» (4 rows) and «Опис містить поповнення → Переказ» (8 transfer rows) are conflicting and not selected, the merchant «Пекарня Колосок» (3 rows) is confident and selected", async () => {
     const space = await newSpace();
     const lines = [
       ...[1, 2, 3, 4].map((i) => ({
@@ -512,8 +512,8 @@ describe("BUD-21@PoC FR 33: a word as the only condition", () => {
   });
 });
 
-describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction (owner 2026-11-27, option б)", () => {
-  it("BUD-21@PoC AC18: the new «На свою картку» transaction is on «Пари» as a one-sided transfer awaiting confirmation, without «Переказ» and the transfer type until «Це переказ»", async () => {
+describe("BUD-21@poc FR 16, AC18: a rule «Переказ» on a new transaction (owner 2026-11-27, option б)", () => {
+  it("BUD-21@poc AC18: the new «На свою картку» transaction is on «Пари» as a one-sided transfer awaiting confirmation, without «Переказ» and the transfer type until «Це переказ»", async () => {
     const space = await newSpace();
     await ownCardRule(space);
     const account = await createAccount(space);
@@ -539,7 +539,7 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
     expect(await transferCategoryRows(space.householdId)).toBe(0);
   });
 
-  it("BUD-21@PoC FR 16: «Це не переказ» — the flag is gone and the rule never sets it again; the transaction counts as usual", async () => {
+  it("BUD-21@poc FR 16: «Це не переказ» — the flag is gone and the rule never sets it again; the transaction counts as usual", async () => {
     const space = await newSpace();
     await ownCardRule(space);
     const account = await createAccount(space);
@@ -560,7 +560,7 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
     expect((await oneSidedList(space)).count).toBe(0);
   });
 
-  it("BUD-21@PoC FR 16: a confirmed pair takes precedence — a pair confirmed after the flag clears it, and a side of a pair confirmed before the rules ran is never flagged", async () => {
+  it("BUD-21@poc FR 16: a confirmed pair takes precedence — a pair confirmed after the flag clears it, and a side of a pair confirmed before the rules ran is never flagged", async () => {
     const space = await newSpace();
     await ownCardRule(space);
     const current = await createAccount(space);
@@ -608,7 +608,7 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
     return { transferRuleId, groceriesRuleId, groceries };
   }
 
-  it("BUD-14@PoC FR 8, BUD-21@PoC FR 16 (owner 2026-11-30, option а): import — the rule «Переказ» only flags, the lower rule «Продукти» gives the category", async () => {
+  it("BUD-14@poc FR 8, BUD-21@poc FR 16 (owner 2026-11-30, option а): import — the rule «Переказ» only flags, the lower rule «Продукти» gives the category", async () => {
     const space = await newSpace();
     const { groceries } = await twoRules(space);
     const account = await createAccount(space);
@@ -625,7 +625,7 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
     expect(await transferCategoryRows(space.householdId)).toBe(0);
   });
 
-  it("BUD-14@PoC FR 8, BUD-21@PoC FR 16 (option а): «Застосувати до наявних» — the lower rule sets «Продукти» on a transaction the rule «Переказ» flags; the rule «Переказ» itself writes nothing", async () => {
+  it("BUD-14@poc FR 8, BUD-21@poc FR 16 (option а): «Застосувати до наявних» — the lower rule sets «Продукти» on a transaction the rule «Переказ» flags; the rule «Переказ» itself writes nothing", async () => {
     const space = await newSpace();
     // The transaction is there before any rule: it is uncategorized and not flagged.
     const account = await createAccount(space);
@@ -644,7 +644,7 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
     expect(await transferCategoryRows(space.householdId)).toBe(0);
   });
 
-  it("FIN-03@PoC FR 31, FIN-03@PoC v2 FR 31, BUD-21@PoC FR 16 (option а): the form hint shows «Продукти» of the lower rule, the same category the import gives", async () => {
+  it("FIN-03@poc FR 31, FIN-03@accounts FR 31, BUD-21@poc FR 16 (option а): the form hint shows «Продукти» of the lower rule, the same category the import gives", async () => {
     const space = await newSpace();
     const { groceriesRuleId, groceries } = await twoRules(space);
     const res = await call(
@@ -663,7 +663,7 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
     });
   });
 
-  it("BUD-21@PoC FR 16 (option а): «Це переказ» — the transaction is marked a one-sided transfer (type «Переказ», IMP-03 FR 22); no category «Переказ» row is written", async () => {
+  it("BUD-21@poc FR 16 (option а): «Це переказ» — the transaction is marked a one-sided transfer (type «Переказ», IMP-03 FR 22); no category «Переказ» row is written", async () => {
     const space = await newSpace();
     await twoRules(space);
     const account = await createAccount(space);
@@ -677,7 +677,7 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
     expect(await transferCategoryRows(space.householdId)).toBe(0);
   });
 
-  it("BUD-21@PoC FR 16 (option а): «Це не переказ» — the category of the lower rule stays and nothing is flagged again", async () => {
+  it("BUD-21@poc FR 16 (option а): «Це не переказ» — the category of the lower rule stays and nothing is flagged again", async () => {
     const space = await newSpace();
     const { groceries } = await twoRules(space);
     const account = await createAccount(space);
@@ -692,7 +692,7 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
     expect((await oneSidedList(space)).count).toBe(0);
   });
 
-  it("BUD-21@PoC FR 16: the rule «Переказ» is changed and switched off like any rule; the editor itself never offers «Переказ» as a category", async () => {
+  it("BUD-21@poc FR 16: the rule «Переказ» is changed and switched off like any rule; the editor itself never offers «Переказ» as a category", async () => {
     const space = await newSpace();
     const ruleId = await ownCardRule(space);
     const transfer = await transferCategory(space.householdId);
@@ -714,7 +714,7 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
     expect((await get(space, id)).oneSidedTransfer).toBeNull();
   });
 
-  it("BUD-21@PoC FR 26: the flag's audit entry is the system's, with the evidence and without the transaction's text", async () => {
+  it("BUD-21@poc FR 26: the flag's audit entry is the system's, with the evidence and without the transaction's text", async () => {
     const space = await newSpace();
     await ownCardRule(space);
     const account = await createAccount(space);
@@ -734,8 +734,8 @@ describe("BUD-21@PoC FR 16, AC18: a rule «Переказ» on a new transaction
   });
 });
 
-describe("BUD-21@PoC «Права доступу», «Ліміти плану»: the space, the flags and the queue", () => {
-  it("BUD-21@PoC FR 16: another space's transaction with the same text is not flagged; its derivation is not found from the first", async () => {
+describe("BUD-21@poc «Права доступу», «Ліміти плану»: the space, the flags and the queue", () => {
+  it("BUD-21@poc FR 16: another space's transaction with the same text is not flagged; its derivation is not found from the first", async () => {
     const space = await newSpace();
     const other = await newSpace();
     await ownCardRule(space);
@@ -748,7 +748,7 @@ describe("BUD-21@PoC «Права доступу», «Ліміти плану»:
     expect(leakText(list.body)).not.toContain(space.householdId);
   });
 
-  it("BUD-21@PoC FR 16: with the release flag `categorization.history-rules` or `transactions.transfers` off the rule «Переказ» does nothing — no flag, no category", async () => {
+  it("BUD-21@poc FR 16: with the release flag `categorization.history-rules` or `transactions.transfers` off the rule «Переказ» does nothing — no flag, no category", async () => {
     for (const flag of ["categorization.history-rules", "transactions.transfers"]) {
       const space = await newSpace();
       await ownCardRule(space);
@@ -763,7 +763,7 @@ describe("BUD-21@PoC «Права доступу», «Ліміти плану»:
     }
   });
 
-  it("ARC-04@PoC FR 4: the rules job of a new transaction is dead — no flag until the daily recovery puts it back, then the transaction is flagged once", async () => {
+  it("ARC-04@poc FR 4: the rules job of a new transaction is dead — no flag until the daily recovery puts it back, then the transaction is flagged once", async () => {
     const space = await newSpace();
     await ownCardRule(space);
     const account = await createAccount(space);

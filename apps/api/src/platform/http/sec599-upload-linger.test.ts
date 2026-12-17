@@ -8,9 +8,9 @@ import { OVER_LIMIT_LINGER_MS, uploadInput } from "./upload.ts";
  * Security review of PR #599: the «lingering close» after 413 is bounded. A client that never stops sending is cut off
  * `OVER_LIMIT_LINGER_MS` after the limit, and nothing past the limit reaches a file.
  */
-describe("NFR-15@PoC FR 18: the read after 413 is bounded (security review of PR 599)", () => {
+describe("NFR-15@poc FR 18: the read after 413 is bounded (security review of PR 599)", () => {
   it(
-    "NFR-15@PoC FR 18: a client that keeps sending after the limit gets 413 and its connection ends within the linger time",
+    "NFR-15@poc FR 18: a client that keeps sending after the limit gets 413 and its connection ends within the linger time",
     async () => {
       const limit = 64 * 1024;
       let stored = 0;

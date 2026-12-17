@@ -4,7 +4,7 @@ import { applyHandOff, type HandOffDeps, type TransactionRows } from "./hand-off
 import type { StoredTransaction } from "./stored.ts";
 
 /**
- * ARC-04@PoC FR 2 (#257 item 2): a row left over from the old order — version 1, its only journal entry reversed — is
+ * ARC-04@poc FR 2 (#257 item 2): a row left over from the old order — version 1, its only journal entry reversed — is
  * never reported as posted: the key `transactions.create:<id>` returns the reversed entry and posts nothing, so the
  * hand-off fails (the job is retried and the dead ones are requeued daily) instead of leaving the balance without it.
  */
@@ -64,14 +64,14 @@ const handOff = {
   audit: [],
 };
 
-describe("ARC-04@PoC FR 2: a hand-off never reports a reversed first entry as posted", () => {
-  it("ARC-04@PoC FR 2: the key returns a reversed entry that is not in effect — the hand-off throws and writes no audit entry", async () => {
+describe("ARC-04@poc FR 2: a hand-off never reports a reversed first entry as posted", () => {
+  it("ARC-04@poc FR 2: the key returns a reversed entry that is not in effect — the hand-off throws and writes no audit entry", async () => {
     const { handOffDeps, rows, audit } = deps([], { id: "reversed-entry" });
     await expect(applyHandOff(handOffDeps, rows, "household", handOff)).rejects.toThrow(/reversed/);
     expect(audit).toEqual([]);
   });
 
-  it("ARC-04@PoC FR 2: the entry made is in effect — the hand-off completes and writes the audit entry", async () => {
+  it("ARC-04@poc FR 2: the entry made is in effect — the hand-off completes and writes the audit entry", async () => {
     const entry = { id: "live-entry" };
     let calls = 0;
     const { handOffDeps, rows, audit } = deps([], entry);

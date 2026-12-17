@@ -10,7 +10,7 @@ import { plain, problem, renderAt, resetAuthState, type Reply, withTestSpace } f
 import type { Account, AccountsSummary } from "./api.ts";
 
 /**
- * FIN-01@PoC FR 20 on S-050 «Рахунки» (canvas PocMoneyAccounts and its «Тексти» board): the «Обране» star before
+ * FIN-01@poc FR 20 on S-050 «Рахунки» (canvas PocMoneyAccounts and its «Тексти» board): the «Обране» star before
  * each account; a starred account is shown at the top of its group; the star's tooltip and name are «Додати в
  * обране» / «Прибрати з обраного»; `PATCH /v1/accounts/{id}/display` stores it. Synthetic accounts only.
  */
@@ -125,7 +125,7 @@ beforeEach(() => {
   resetAuthState();
 });
 
-/** CMP-60@PoC AC3: «Показати закриті» is a group of the «Фільтри» panel; the list changes on «Застосувати». */
+/** CMP-60@poc AC3: «Показати закриті» is a group of the «Фільтри» panel; the list changes on «Застосувати». */
 function showClosed() {
   fireEvent.click(screen.getByRole("button", { name: /^Фільтри/ }));
   const dialog = screen.getByRole("dialog", { name: "Фільтри" });
@@ -133,8 +133,8 @@ function showClosed() {
   fireEvent.click(within(dialog).getByRole("button", { name: "Застосувати" }));
 }
 
-describe("FIN-01@PoC FR 20: the «Обране» star on «Рахунки»", () => {
-  it("FIN-01@PoC FR 20: a starred account is shown at the top of its group; the others keep their order", async () => {
+describe("FIN-01@poc FR 20: the «Обране» star on «Рахунки»", () => {
+  it("FIN-01@poc FR 20: a starred account is shown at the top of its group; the others keep their order", async () => {
     const daily = account({ name: "Щоденний" });
     const savings = account({ name: "Скарбничка", kind: "savings" });
     const cash = account({ name: "Готівка", kind: "cash", favourite: true });
@@ -146,7 +146,7 @@ describe("FIN-01@PoC FR 20: the «Обране» star on «Рахунки»", ()
     expect(names("Кредитні")).toEqual(["Іпотека", "Кредитна"]);
   });
 
-  it("FIN-01@PoC FR 20: the star's name and tooltip are «Додати в обране» on an account outside «Обране» and «Прибрати з обраного» on a starred one", async () => {
+  it("FIN-01@poc FR 20: the star's name and tooltip are «Додати в обране» on an account outside «Обране» and «Прибрати з обраного» on a starred one", async () => {
     renderAt(
       "#/money/accounts",
       api([account({ name: "Щоденний" }), account({ name: "Готівка", favourite: true })]).client,
@@ -166,7 +166,7 @@ describe("FIN-01@PoC FR 20: the «Обране» star on «Рахунки»", ()
     expect(off.closest(".accounts-star")?.classList.contains("accounts-star--on")).toBe(false);
   });
 
-  it("FIN-01@PoC FR 20: the star stores «Обране» and moves the account to the top of its group; again — back to its place", async () => {
+  it("FIN-01@poc FR 20: the star stores «Обране» and moves the account to the top of its group; again — back to its place", async () => {
     const daily = account({ name: "Щоденний" });
     const savings = account({ name: "Скарбничка", kind: "savings" });
     const { client, patches } = api([daily, savings]);
@@ -187,7 +187,7 @@ describe("FIN-01@PoC FR 20: the «Обране» star on «Рахунки»", ()
     expect(within(rowOf("Скарбничка")).getByRole("button", { name: "Додати в обране" })).toBeTruthy();
   });
 
-  it("FIN-01@PoC FR 20: a refused change puts the star and the order back and says so; the list stays", async () => {
+  it("FIN-01@poc FR 20: a refused change puts the star and the order back and says so; the list stays", async () => {
     const daily = account({ name: "Щоденний" });
     const savings = account({ name: "Скарбничка", kind: "savings" });
     let answer!: (r: Reply) => void;
@@ -212,7 +212,7 @@ describe("FIN-01@PoC FR 20: the «Обране» star on «Рахунки»", ()
     expect(screen.getByText("Щоденний")).toBeTruthy();
   });
 
-  it("FIN-01@PoC FR 20: a closed account shown with «Показати закриті» has its star too", async () => {
+  it("FIN-01@poc FR 20: a closed account shown with «Показати закриті» has its star too", async () => {
     const closed = account({ name: "Старий", status: "closed", closedOn: "2026-09-30", favourite: true });
     renderAt("#/money/accounts", api([account({ name: "Щоденний" }), closed]).client);
     await screen.findByText("Щоденний");
@@ -222,7 +222,7 @@ describe("FIN-01@PoC FR 20: the «Обране» star on «Рахунки»", ()
     expect(names("Готівкові")).toEqual(["Старий", "Щоденний"]);
   });
 
-  it("FIN-01@PoC FR 20: a starred star is filled in the brand colour (not the accent, DS-06 AC4), 3:1 on the card (WCAG 1.4.11); the empty one is muted", () => {
+  it("FIN-01@poc FR 20: a starred star is filled in the brand colour (not the accent, DS-06 AC4), 3:1 on the card (WCAG 1.4.11); the empty one is muted", () => {
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "accounts.css"), "utf8").replace(
       /\s+/g,
       " ",
@@ -234,7 +234,7 @@ describe("FIN-01@PoC FR 20: the «Обране» star on «Рахунки»", ()
     expect(contrastRatio(colors["ink-muted"].light, colors["surface-200"].light)).toBeGreaterThanOrEqual(3);
   });
 
-  it("FIN-01@PoC FR 20: in English the star reads «Add to favourites» / «Remove from favourites»", async () => {
+  it("FIN-01@poc FR 20: in English the star reads «Add to favourites» / «Remove from favourites»", async () => {
     const en = CATALOGUES.en;
     expect(en["accounts.favourite.add"]).toBe("Add to favourites");
     expect(en["accounts.favourite.remove"]).toBe("Remove from favourites");

@@ -11,7 +11,7 @@ import { fakeFlags } from "./http.ts";
 import { householdSpaces, realModules, setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Security review of PR #90 (ACC-01@PoC part a): enumeration, lockout races, CAPTCHA failing closed, single-use
+ * Security review of PR #90 (ACC-01@poc part a): enumeration, lockout races, CAPTCHA failing closed, single-use
  * links under concurrency, cookie prefix on HTTPS, Origin on every identity write, database isolation of the
  * identity schema. All addresses, names and passwords are synthetic.
  */
@@ -349,7 +349,7 @@ describe("sec90 sessions (NFR-15 FR 5, NFR-01 FR 9)", () => {
 
   it("a session ends at 12 h even when the user acts every 14 min (absolute end is server-side)", async () => {
     const email = await confirmed("absolute");
-    // User actions refresh the session (ACC-04@PoC): each one hands out the next token, as the browser keeps it.
+    // User actions refresh the session (ACC-04@poc): each one hands out the next token, as the browser keeps it.
     let value = setCookies(await signIn({ email, password: PASSWORD }))[0]!.split(";")[0]!;
     const start = t;
     while (t + 14 * MINUTE < start + 12 * HOUR) {

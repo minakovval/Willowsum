@@ -1,13 +1,13 @@
 import { expect, test } from "./fixtures.ts";
 
 /**
- * CMP-53@PoC AC2 and AC4 in a real browser at 1280 px: in the gallery a long (about 60-character) card title stops after two lines
+ * CMP-53@poc AC2 and AC4 in a real browser at 1280 px: in the gallery a long (about 60-character) card title stops after two lines
  * with an ellipsis, a short title stays on one line, and the state card has the 12 px radius; the screenshot goes to
  * `WS_SHOT`.
  */
 test.use({ viewport: { width: 1280, height: 900 } });
 
-test("CMP-53@PoC AC2, AC4: the long card title is cut after two lines, the state card has a 12 px radius", async ({
+test("CMP-53@poc AC2, AC4: the long card title is cut after two lines, the state card has a 12 px radius", async ({
   page,
 }) => {
   await page.goto("/#/gallery/tokens");

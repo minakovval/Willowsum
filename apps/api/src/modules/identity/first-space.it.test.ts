@@ -12,7 +12,7 @@ import { argon2Hasher, createIdentityServices, SESSION_IDLE_MS } from "./index.t
 type HouseholdSpaces = ReturnType<typeof householdSpaces>;
 
 /**
- * ACC-01@PoC part c through the real API on a real PostgreSQL (ADR-0010): the first sign-in of a confirmed account
+ * ACC-01@poc part c through the real API on a real PostgreSQL (ADR-0010): the first sign-in of a confirmed account
  * creates «Родина <Прізвище>» with the account as Owner; protected routes then know the caller from the session
  * cookie — its account, space and role. The clock is the test's own; mail and CAPTCHA are synthetic.
  */
@@ -152,7 +152,7 @@ beforeEach(() => {
 });
 
 describe("ACC-01 AC5 / FR 7: the first sign-in creates «Родина <Прізвище>» with the user as Owner", () => {
-  it("no space before the first sign-in; after it one space, owned by the account; protected routes know the caller (FLW-01@PoC FR 4, AC3)", async () => {
+  it("no space before the first sign-in; after it one space, owned by the account; protected routes know the caller (FLW-01@poc FR 4, AC3)", async () => {
     const email = await confirmedAccount("ac5", "Олена Синтетична");
     expect(await spacesOf(email)).toEqual([]);
     const res = await signIn(email);
@@ -165,7 +165,7 @@ describe("ACC-01 AC5 / FR 7: the first sign-in creates «Родина <Пріз�
     expect(me.json()).toMatchObject({ role: "owner", scoped: false });
   });
 
-  it("ACC-08@PoC AC6: the browser's zone sent at sign-up is the zone of the first space; ACC-08@PoC AC7: without one the space is in UTC", async () => {
+  it("ACC-08@poc AC6: the browser's zone sent at sign-up is the zone of the first space; ACC-08@poc AC7: without one the space is in UTC", async () => {
     const madrid = await confirmedAccount("tz1", "Марія Мадридська", "Europe/Madrid");
     const none = await confirmedAccount("tz2", "Тарас Безпоясний");
     for (const email of [madrid, none]) expect((await signIn(email)).statusCode).toBe(200);

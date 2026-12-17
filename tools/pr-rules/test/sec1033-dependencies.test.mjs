@@ -1,4 +1,4 @@
-// Security review of PR #1033 (NFR-15@PoC FR 22): the dependency rule of the description check must not pass a
+// Security review of PR #1033 (NFR-15@poc FR 22): the dependency rule of the description check must not pass a
 // new dependency without its justification line — whatever the formatting of package.json and pnpm-lock.yaml, the
 // letter case of the name, or a file list the API truncated.
 import assert from 'node:assert/strict';

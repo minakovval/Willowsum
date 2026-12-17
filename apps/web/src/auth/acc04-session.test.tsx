@@ -4,7 +4,7 @@ import { REFRESH_GAP_MS, SESSION_CHECKED_KEY, SESSION_END_KEY, SIGNED_IN_KEY } f
 import { fakeApi, plain, problem, renderAt, resetAuthState, type Reply } from "./testing.tsx";
 
 /**
- * ACC-04@PoC on the web (S-004 «Сесію завершено…», canvas PocSignInSessionEnded): the client tells the server about
+ * ACC-04@poc on the web (S-004 «Сесію завершено…», canvas PocSignInSessionEnded): the client tells the server about
  * user actions only, never counts down or warns, and opens the sign-in screen with the reason once the server ends
  * the session. The timeout itself is the server's (apps/api …/acc04-sessions.it.test.ts).
  */
@@ -22,7 +22,7 @@ function ended(reason: string): Reply {
 
 const refreshes = (calls: readonly { method: string; path: string }[]) =>
   calls.filter((c) => c.method === "POST" && c.path === "/v1/session/refresh").length;
-// The shell also reads the space's name (ACC-08@PoC FR 2): only the session reads count here.
+// The shell also reads the space's name (ACC-08@poc FR 2): only the session reads count here.
 const sessionReads = (calls: readonly { method: string; path: string }[]) =>
   calls.filter((c) => c.method === "GET" && c.path === "/v1/session").length;
 const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
@@ -35,8 +35,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe("ACC-04@PoC web session", () => {
-  it("ACC-04@PoC AC1: after 15 min idle the next action opens «Вхід» with «Сесію завершено через бездіяльність»; no countdown", async () => {
+describe("ACC-04@poc web session", () => {
+  it("ACC-04@poc AC1: after 15 min idle the next action opens «Вхід» with «Сесію завершено через бездіяльність»; no countdown", async () => {
     const { client, calls } = fakeApi({
       "GET /v1/session": SESSION_OK,
       "POST /v1/session/refresh": ended("idle"),
@@ -58,7 +58,7 @@ describe("ACC-04@PoC web session", () => {
     expect(window.location.hash).toBe("#/login");
   });
 
-  it("ACC-04@PoC «Стани інтерфейсу»: an end from another device says «Сесію завершено з іншого пристрою»", async () => {
+  it("ACC-04@poc «Стани інтерфейсу»: an end from another device says «Сесію завершено з іншого пристрою»", async () => {
     const { client } = fakeApi({ "GET /v1/session": ended("ended-elsewhere") });
     renderAt("#/money/accounts", client);
     expect(plain((await screen.findByText(/Сесію завершено з іншого пристрою/)).textContent)).toContain(
@@ -67,7 +67,7 @@ describe("ACC-04@PoC web session", () => {
     expect(heading()).toBe("Вхід");
   });
 
-  it("ACC-04@PoC AC5: after the 12 h limit the plain sign-in screen opens, with no idle message", async () => {
+  it("ACC-04@poc AC5: after the 12 h limit the plain sign-in screen opens, with no idle message", async () => {
     const { client } = fakeApi({
       "GET /v1/session": SESSION_OK,
       "POST /v1/session/refresh": ended("expired"),
@@ -82,7 +82,7 @@ describe("ACC-04@PoC web session", () => {
     expect(screen.queryByText(/Сесію завершено/)).toBeNull();
   });
 
-  it("ACC-04@PoC AC5: at the 12 h end the browser drops the cookie (Max-Age), the server answers UNAUTHENTICATED and «Вхід» opens", async () => {
+  it("ACC-04@poc AC5: at the 12 h end the browser drops the cookie (Max-Age), the server answers UNAUTHENTICATED and «Вхід» opens", async () => {
     const { client } = fakeApi({
       "GET /v1/session": SESSION_OK,
       "POST /v1/session/refresh": problem(401, "UNAUTHENTICATED"),
@@ -98,7 +98,7 @@ describe("ACC-04@PoC web session", () => {
     expect(JSON.parse(localStorage.getItem(SESSION_END_KEY)!)).toMatchObject({ reason: "expired" });
   });
 
-  it("ACC-04@PoC FR 1: user actions extend the session, at most one refresh per gap; background requests never do", async () => {
+  it("ACC-04@poc FR 1: user actions extend the session, at most one refresh per gap; background requests never do", async () => {
     const { client, calls } = fakeApi({
       "GET /v1/session": SESSION_OK,
       "POST /v1/session/refresh": REFRESHED,
@@ -127,7 +127,7 @@ describe("ACC-04@PoC web session", () => {
     await waitFor(() => expect(refreshes(calls)).toBe(2));
   });
 
-  it("ACC-04@PoC FR 1: a navigation inside the app counts as an action", async () => {
+  it("ACC-04@poc FR 1: a navigation inside the app counts as an action", async () => {
     const { client, calls } = fakeApi({
       "GET /v1/session": SESSION_OK,
       "POST /v1/session/refresh": REFRESHED,
@@ -143,7 +143,7 @@ describe("ACC-04@PoC web session", () => {
     await waitFor(() => expect(refreshes(calls)).toBe(1));
   });
 
-  it("ACC-04@PoC FR 1: without a session nothing is sent for actions", async () => {
+  it("ACC-04@poc FR 1: without a session nothing is sent for actions", async () => {
     const { client, calls } = fakeApi({ "GET /v1/session": problem(401, "UNAUTHENTICATED") });
     renderAt("#/planning/budget", client);
     await waitFor(() => expect(sessionReads(calls)).toBe(1));
@@ -158,7 +158,7 @@ describe("ACC-04@PoC web session", () => {
     expect(heading()).toBe("Бюджет");
   });
 
-  it("ACC-04@PoC FR 2, AC2: unsaved form data are lost at the end and no draft is kept; after signing in the form is empty", async () => {
+  it("ACC-04@poc FR 2, AC2: unsaved form data are lost at the end and no draft is kept; after signing in the form is empty", async () => {
     const { client, calls } = fakeApi({
       "GET /v1/session": SESSION_OK,
       "POST /v1/session/refresh": ended("idle"),
@@ -193,7 +193,7 @@ describe("ACC-04@PoC web session", () => {
       expect((box as HTMLInputElement).value).not.toBe("Оренда квартири");
   });
 
-  it("ACC-04@PoC FR 3, AC3: the end reached in another tab of the browser opens «Вхід» here at once", async () => {
+  it("ACC-04@poc FR 3, AC3: the end reached in another tab of the browser opens «Вхід» here at once", async () => {
     const { client, calls } = fakeApi({ "GET /v1/session": SESSION_OK });
     renderAt("#/planning/budget", client);
     await waitFor(() => expect(sessionReads(calls)).toBe(1));
@@ -210,14 +210,14 @@ describe("ACC-04@PoC web session", () => {
     expect(screen.queryByText(/Сесію завершено/)).toBeNull();
   });
 
-  it("ACC-04@PoC FR 3, AC3: a tab that learns of the end tells the other tabs", async () => {
+  it("ACC-04@poc FR 3, AC3: a tab that learns of the end tells the other tabs", async () => {
     const { client } = fakeApi({ "GET /v1/session": ended("idle") });
     renderAt("#/planning/budget", client);
     await waitFor(() => expect(heading()).toBe("Вхід"));
     expect(JSON.parse(localStorage.getItem(SESSION_END_KEY)!)).toMatchObject({ reason: "idle" });
   });
 
-  it("ACC-04@PoC FR 3, AC3: activity in another tab is not overruled here — only the server ends the shared session", async () => {
+  it("ACC-04@poc FR 3, AC3: activity in another tab is not overruled here — only the server ends the shared session", async () => {
     const { client, calls } = fakeApi({ "GET /v1/session": SESSION_OK });
     renderAt("#/planning/budget", client);
     await waitFor(() => expect(sessionReads(calls)).toBe(1));
@@ -229,7 +229,7 @@ describe("ACC-04@PoC web session", () => {
     expect(heading()).toBe("Бюджет");
   });
 
-  it("ACC-04@PoC EC2: a browser woken after the timeout shows «Вхід» once the page is shown again", async () => {
+  it("ACC-04@poc EC2: a browser woken after the timeout shows «Вхід» once the page is shown again", async () => {
     let asleep = false;
     const { client } = fakeApi({ "GET /v1/session": () => (asleep ? ended("idle") : SESSION_OK) });
     renderAt("#/planning/budget", client);
@@ -241,7 +241,7 @@ describe("ACC-04@PoC web session", () => {
     await screen.findByText(/Сесію завершено через бездіяльність/);
   });
 
-  it("ACC-04@PoC AC7: until the password is changed, the right password gets «Спершу змініть пароль»", async () => {
+  it("ACC-04@poc AC7: until the password is changed, the right password gets «Спершу змініть пароль»", async () => {
     const { client } = fakeApi({ "POST /v1/sessions": problem(403, "PASSWORD_RESET_REQUIRED") });
     renderAt("#/login", client);
     fireEvent.change(screen.getByRole("textbox", { name: /^Email/ }), {
@@ -260,7 +260,7 @@ describe("ACC-04@PoC web session", () => {
     );
   });
 
-  it("ACC-04@PoC FR 1: a page load of a browser that never signed in sends nothing (the public budget of NFR-14 FR 5 is shared with sign-in)", async () => {
+  it("ACC-04@poc FR 1: a page load of a browser that never signed in sends nothing (the public budget of NFR-14 FR 5 is shared with sign-in)", async () => {
     localStorage.removeItem(SIGNED_IN_KEY);
     const { client, calls } = fakeApi({ "GET /v1/session": SESSION_OK });
     renderAt("#/planning/budget", client);
@@ -275,7 +275,7 @@ describe("ACC-04@PoC web session", () => {
     expect(calls.filter((c) => c.path.startsWith("/v1/session"))).toEqual([]);
   });
 
-  it("ACC-04@PoC FR 1: signing in marks the browser, and the start page keeps the session", async () => {
+  it("ACC-04@poc FR 1: signing in marks the browser, and the start page keeps the session", async () => {
     localStorage.removeItem(SIGNED_IN_KEY);
     const { client, calls } = fakeApi({
       "POST /v1/sessions": { status: 200, body: { status: "signed-in" } },
@@ -293,7 +293,7 @@ describe("ACC-04@PoC web session", () => {
     expect(localStorage.getItem(SIGNED_IN_KEY)).not.toBeNull();
   });
 
-  it("ACC-04@PoC FR 1: a page load within a minute of another read sends nothing, but actions still extend the session", async () => {
+  it("ACC-04@poc FR 1: a page load within a minute of another read sends nothing, but actions still extend the session", async () => {
     localStorage.setItem(SESSION_CHECKED_KEY, String(Date.now()));
     const { client, calls } = fakeApi({
       "GET /v1/session": SESSION_OK,
@@ -309,7 +309,7 @@ describe("ACC-04@PoC web session", () => {
     await waitFor(() => expect(refreshes(calls)).toBe(1));
   });
 
-  it("ACC-04@PoC FR 1: the link and sign-in pages never read the session, even for a signed-in browser", async () => {
+  it("ACC-04@poc FR 1: the link and sign-in pages never read the session, even for a signed-in browser", async () => {
     const { client, calls } = fakeApi({});
     for (const hash of ["#/login", "#/signup", "#/password/reset", "#/not-me"]) {
       const view = renderAt(hash, client);
@@ -325,7 +325,7 @@ describe("ACC-04@PoC web session", () => {
     expect(calls.filter((c) => c.path.startsWith("/v1/session"))).toEqual([]);
   });
 
-  it("ACC-04@PoC: sign-in, sign-up and the link pages keep no session (they send nothing for it)", async () => {
+  it("ACC-04@poc: sign-in, sign-up and the link pages keep no session (they send nothing for it)", async () => {
     const { client, calls } = fakeApi({});
     renderAt("#/login", client);
     fireEvent.pointerDown(document.body);

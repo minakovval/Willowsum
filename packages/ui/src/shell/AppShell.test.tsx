@@ -41,8 +41,8 @@ function renderShell(props: { currentSectionId: string | null; currentPageId: st
   );
 }
 
-describe("AppShell (CMP-69@PoC)", () => {
-  it("CMP-69@PoC AC1: on a page below L2 (L3) the L2 page is current and the group label is not highlighted or linked", () => {
+describe("AppShell (CMP-69@poc)", () => {
+  it("CMP-69@poc AC1: on a page below L2 (L3) the L2 page is current and the group label is not highlighted or linked", () => {
     renderShell({ currentSectionId: "money", currentPageId: "transactions" });
     const nav = screen.getByRole("navigation", { name: "Основна навігація" });
     expect(
@@ -54,7 +54,7 @@ describe("AppShell (CMP-69@PoC)", () => {
     expect(within(nav).getByText("Гроші").closest("a, button")).toBeNull();
   });
 
-  it("CMP-69@PoC AC7 / UX-09@PoC FR 14: every page of every section is listed at all times — nothing folds when another page opens", () => {
+  it("CMP-69@poc AC7 / UX-09@poc FR 14: every page of every section is listed at all times — nothing folds when another page opens", () => {
     const { rerender } = renderShell({ currentSectionId: "planning", currentPageId: "budget" });
     const nav = () => screen.getByRole("navigation", { name: "Основна навігація" });
     const names = () =>
@@ -84,7 +84,7 @@ describe("AppShell (CMP-69@PoC)", () => {
     expect(within(nav()).getByRole("link", { name: "Рахунки" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("CMP-69@PoC AC7: the group label is a small caption without an icon, and its list is named by it", () => {
+  it("CMP-69@poc AC7: the group label is a small caption without an icon, and its list is named by it", () => {
     renderShell({ currentSectionId: "money", currentPageId: "accounts" });
     const label = screen.getByText("Гроші");
     expect(label.querySelector("svg")).toBeNull();
@@ -93,7 +93,7 @@ describe("AppShell (CMP-69@PoC)", () => {
     expect(screen.getByRole("list", { name: "Гроші" })).toBe(list);
   });
 
-  it("UX-09@PoC FR 6: the current page pressed again runs its own handler (the app scrolls up)", () => {
+  it("UX-09@poc FR 6: the current page pressed again runs its own handler (the app scrolls up)", () => {
     const onClick = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
     const withHandler = structuredClone(sections) as NavSection[];
     withHandler[0]!.pages[1]!.onClick = onClick;
@@ -116,7 +116,7 @@ describe("AppShell (CMP-69@PoC)", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it("CMP-69@PoC FR rail, UX-09 № 46: in the collapsed rail the count is a corner badge («99+» from 100) and the tooltip holds the full number", () => {
+  it("CMP-69@poc FR rail, UX-09 № 46: in the collapsed rail the count is a corner badge («99+» from 100) and the tooltip holds the full number", () => {
     const big = structuredClone(sections) as NavSection[];
     big[0]!.pages[0]!.badge = { count: 780, label: "780 до розбору" };
     localStorage.setItem(NAV_COLLAPSED_STORAGE_KEY, "1");
@@ -217,8 +217,8 @@ function renderApp(collapsed = false) {
 }
 const sidebar = () => screen.getByRole("navigation", { name: "Основна навігація" });
 
-describe("UX-09@PoC navigation items of the shell", () => {
-  it("UX-09@PoC FR 4: the navigation is one labelled sidebar with a collapse button — no bottom bar, no second navigation", () => {
+describe("UX-09@poc navigation items of the shell", () => {
+  it("UX-09@poc FR 4: the navigation is one labelled sidebar with a collapse button — no bottom bar, no second navigation", () => {
     const { container } = renderApp();
     expect(screen.getAllByRole("navigation")).toHaveLength(1);
     expect(container.querySelector(".ws-shell")!.getAttribute("data-nav")).toBe("sidebar");
@@ -227,7 +227,7 @@ describe("UX-09@PoC navigation items of the shell", () => {
     expect(within(sidebar()).getByRole("button", { name: "Згорнути навігацію" })).toBeTruthy();
   });
 
-  it("UX-09@PoC FR 13: the first two stops are «Перейти до вмісту» and «Перейти до навігації»; they move focus to the main area and to the navigation; every item is a link or a button", () => {
+  it("UX-09@poc FR 13: the first two stops are «Перейти до вмісту» and «Перейти до навігації»; they move focus to the main area and to the navigation; every item is a link or a button", () => {
     const { container } = renderApp();
     const skips = Array.from(container.querySelectorAll<HTMLAnchorElement>("a.ws-skip"));
     expect(skips.map((a) => a.textContent)).toEqual(["Перейти до вмісту", "Перейти до навігації"]);
@@ -241,7 +241,7 @@ describe("UX-09@PoC navigation items of the shell", () => {
     for (const item of items) expect(["A", "BUTTON"]).toContain(item.tagName);
   });
 
-  it("UX-09@PoC FR 16: every L2 page has its own 16 px icon, the L1 group labels have none", () => {
+  it("UX-09@poc FR 16: every L2 page has its own 16 px icon, the L1 group labels have none", () => {
     renderApp();
     expect(sidebar().querySelectorAll(".ws-nav-group svg")).toHaveLength(0);
     const l2 = Array.from(sidebar().querySelectorAll(".ws-nav-page > a svg"));
@@ -250,7 +250,7 @@ describe("UX-09@PoC navigation items of the shell", () => {
     expect(new Set(l2.map((svg) => svg.innerHTML)).size).toBe(3);
   });
 
-  it("UX-09@PoC AC15: with the section «Гроші» active, its group label has no icon and is not clickable, and each of its L2 pages has its own 16 px icon", () => {
+  it("UX-09@poc AC15: with the section «Гроші» active, its group label has no icon and is not clickable, and each of its L2 pages has its own 16 px icon", () => {
     renderShell({ currentSectionId: "money", currentPageId: "accounts" });
     const nav = screen.getByRole("navigation", { name: "Основна навігація" });
     const group = within(nav).getByText("Гроші");
@@ -269,7 +269,7 @@ describe("UX-09@PoC navigation items of the shell", () => {
     expect(new Set(icons).size).toBe(2);
   });
 
-  it("UX-09@PoC FR 17: the collapse button beside the mark makes an icon-only rail; the choice is kept; a collapsed item is named by its label (tooltip)", () => {
+  it("UX-09@poc FR 17: the collapse button beside the mark makes an icon-only rail; the choice is kept; a collapsed item is named by its label (tooltip)", () => {
     const { container, unmount } = renderApp();
     const brand = sidebar().querySelector(".ws-nav-brand")!;
     const collapse = within(brand as HTMLElement).getByRole("button", { name: "Згорнути навігацію" });
@@ -289,7 +289,7 @@ describe("UX-09@PoC navigation items of the shell", () => {
     expect(again.container.querySelector(".ws-shell")!.getAttribute("data-collapsed")).toBe("true");
   });
 
-  it("UX-09@PoC FR 18: «+ Додати» is the primary button under the mark; the profile at the bottom opens its menu upwards; collapsed — an icon button and only the avatar", () => {
+  it("UX-09@poc FR 18: «+ Додати» is the primary button under the mark; the profile at the bottom opens its menu upwards; collapsed — an icon button and only the avatar", () => {
     const { unmount } = renderApp();
     const top = sidebar().querySelector(".ws-nav-top")!;
     const add = within(top as HTMLElement).getByRole("button", { name: "Додати" });
@@ -318,7 +318,7 @@ describe("UX-09@PoC navigation items of the shell", () => {
     expect(rail.textContent).toBe("ОК");
   });
 
-  it("UX-09@PoC FR 19: the profile menu has «Налаштування» with an icon that leads to the settings page", () => {
+  it("UX-09@poc FR 19: the profile menu has «Налаштування» with an icon that leads to the settings page", () => {
     renderApp();
     fireEvent.click(within(sidebar()).getByRole("button", { name: /Меню профілю/ }));
     const item = within(screen.getByRole("menu", { name: "Меню профілю" })).getByRole("menuitem", {
@@ -329,7 +329,7 @@ describe("UX-09@PoC navigation items of the shell", () => {
   });
 });
 
-describe("UX-09@PoC focus mode", () => {
+describe("UX-09@poc focus mode", () => {
   const renderFocus = (unsaved?: { onSave: () => void }) => {
     const onClose = vi.fn();
     render(
@@ -342,7 +342,7 @@ describe("UX-09@PoC focus mode", () => {
     return onClose;
   };
 
-  it("UX-09@PoC FR 10: with unsaved data «×» asks «Зберегти зміни?» inside the page with «Редагувати далі», «Не зберігати», «Зберегти»; nothing closes until a choice", () => {
+  it("UX-09@poc FR 10: with unsaved data «×» asks «Зберегти зміни?» inside the page with «Редагувати далі», «Не зберігати», «Зберегти»; nothing closes until a choice", () => {
     const onSave = vi.fn();
     const onClose = renderFocus({ onSave });
     expect(screen.queryByRole("navigation")).toBeNull();
@@ -372,7 +372,7 @@ describe("UX-09@PoC focus mode", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
-  it("UX-09@PoC FR 10: without unsaved data «×» leaves at once, without a dialog", () => {
+  it("UX-09@poc FR 10: without unsaved data «×» leaves at once, without a dialog", () => {
     const onClose = renderFocus();
     fireEvent.click(screen.getByRole("button", { name: "Закрити" }));
     expect(onClose).toHaveBeenCalledTimes(1);

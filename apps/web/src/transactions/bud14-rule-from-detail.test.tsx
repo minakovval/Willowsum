@@ -9,7 +9,7 @@ import type { DetailData } from "./detail.ts";
 
 /**
  * BUD-11@main-flows AC 1: the category source «з файлу» on the detail of a transaction from a file.
- * BUD-14@PoC FR 13 (owner decision, PR #1549): on S-047 «Деталь транзакції» the pencil «Змінити правило» is replaced
+ * BUD-14@poc FR 13 (owner decision, PR #1549): on S-047 «Деталь транзакції» the pencil «Змінити правило» is replaced
  * by the link «Відкрити правило». Only the card of the detail is rendered, with the fake API. Synthetic data only.
  */
 const ACC = "00000000-0000-4000-8000-000000000001";
@@ -91,19 +91,19 @@ describe("BUD-11@main-flows AC 1: S-047 shows the source of the category", () =>
   });
 });
 
-describe("BUD-14@PoC FR 13: S-047 «Відкрити правило»", () => {
-  it("BUD-14@PoC FR 13: a category set by a rule shows the link «Відкрити правило» to the rules page", () => {
+describe("BUD-14@poc FR 13: S-047 «Відкрити правило»", () => {
+  it("BUD-14@poc FR 13: a category set by a rule shows the link «Відкрити правило» to the rules page", () => {
     show("rule");
     expect(screen.getByRole("link", { name: "Відкрити правило" }).getAttribute("href")).toContain("/rules");
   });
 
-  it("BUD-14@PoC FR 13: the detail of a transaction categorised by a rule has no pencil «Змінити правило»", () => {
+  it("BUD-14@poc FR 13: the detail of a transaction categorised by a rule has no pencil «Змінити правило»", () => {
     show("rule");
     expect(screen.queryByRole("button", { name: "Змінити правило" })).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("BUD-14@PoC FR 13: the detail of a transaction with no rule has no pencil «Змінити правило» and no link", () => {
+  it("BUD-14@poc FR 13: the detail of a transaction with no rule has no pencil «Змінити правило» and no link", () => {
     show("none");
     expect(screen.queryByRole("button", { name: "Змінити правило" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Відкрити правило" })).toBeNull();

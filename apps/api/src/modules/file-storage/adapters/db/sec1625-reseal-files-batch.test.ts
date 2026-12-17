@@ -4,7 +4,7 @@ import type { ObjectStorage } from "../../../../platform/adapters/object-storage
 import { fileStorageResealPart } from "./reseal.ts";
 
 /**
- * Security review of #1625 (IMP-19@main-flows FR 2, NFR-01@PoC FR 3): a stored file is now up to 100 MiB, so the
+ * Security review of #1625 (IMP-19@main-flows FR 2, NFR-01@poc FR 3): a stored file is now up to 100 MiB, so the
  * rotation reseals the space's files one per transaction, whatever the batch size, and every file is resealed once.
  * Synthetic ids and bytes only.
  */
@@ -49,7 +49,7 @@ function store(n: number) {
 }
 
 describe("Security review of #1625: the rotation reseals stored files one per transaction", () => {
-  it("NFR-01@PoC FR 3, IMP-19@main-flows FR 2: five files with a batch size of 100 take one file per transaction, each resealed once", async () => {
+  it("NFR-01@poc FR 3, IMP-19@main-flows FR 2: five files with a batch size of 100 take one file per transaction, each resealed once", async () => {
     const { db, objects, bodies, limits } = store(5);
     const part = fileStorageResealPart(db, objects);
     const seen: string[] = [];

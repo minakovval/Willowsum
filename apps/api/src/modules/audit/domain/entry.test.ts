@@ -47,7 +47,7 @@ describe("ARC-03 FR 5 / П-10: an audit entry holds no personal data beyond mask
   });
 });
 
-describe("DAT-03@PoC FR 11: a group entry lists its records", () => {
+describe("DAT-03@poc FR 11: a group entry lists its records", () => {
   const record = "5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4";
   const change = (r?: string) => ({
     ...(r ? { record: r } : {}),
@@ -57,7 +57,7 @@ describe("DAT-03@PoC FR 11: a group entry lists its records", () => {
     sensitive: true,
   });
 
-  it("DAT-03@PoC FR 11: up to 500 records × 4 fields, each change with its record's id, masked like any other", () => {
+  it("DAT-03@poc FR 11: up to 500 records × 4 fields, each change with its record's id, masked like any other", () => {
     const parsed = auditEntryInput.parse({
       ...base,
       changes: Array.from({ length: 2000 }, () => change(record)),
@@ -72,12 +72,12 @@ describe("DAT-03@PoC FR 11: a group entry lists its records", () => {
     expect(auditEntryInput.safeParse({ ...base, changes: [change("not-a-uuid")] }).success).toBe(false);
   });
 
-  it("DAT-03@PoC FR 11: changes of the entry's own entity stay at most 200", () => {
+  it("DAT-03@poc FR 11: changes of the entry's own entity stay at most 200", () => {
     expect(
       auditEntryInput.safeParse({ ...base, changes: Array.from({ length: 201 }, () => change()) }).success,
     ).toBe(false);
   });
-  it("DAT-03@PoC FR 11: a group entry holds at most 2 200 changes", () => {
+  it("DAT-03@poc FR 11: a group entry holds at most 2 200 changes", () => {
     const many = (n: number) => Array.from({ length: n }, () => change(record));
     expect(auditEntryInput.safeParse({ ...base, changes: many(2200) }).success).toBe(true);
     expect(auditEntryInput.safeParse({ ...base, changes: many(2201) }).success).toBe(false);

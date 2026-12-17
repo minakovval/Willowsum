@@ -36,8 +36,8 @@ function sources(answer: (url: URL) => Response) {
   return { recorder, ecb: ecbRateFeed(options), nbu: nbuRateFeed(options) };
 }
 
-describe("VAL-05@PoC v2: the ECB adapter and the two sources", () => {
-  it("VAL-05@PoC v2 FR 3: the ECB's rates come from the recorded file as Decimals, exactly as published «1 EUR = x currency», source ECB, base EUR", async () => {
+describe("VAL-05@accounts: the ECB adapter and the two sources", () => {
+  it("VAL-05@accounts FR 3: the ECB's rates come from the recorded file as Decimals, exactly as published «1 EUR = x currency», source ECB, base EUR", async () => {
     const { ecb, recorder } = sources(() => body(ECB_XML));
     const rates = await ecb.dailyRates("2026-11-12");
     expect(recorder.requests.map((r) => r.url)).toEqual([
@@ -54,7 +54,7 @@ describe("VAL-05@PoC v2: the ECB adapter and the two sources", () => {
     expect(rates.every((r) => r.rate instanceof Decimal)).toBe(true);
   });
 
-  it("VAL-05@PoC v2 FR 3: a rate whose inverse is not exact (3, 24.325) is kept unrounded, as published", () => {
+  it("VAL-05@accounts FR 3: a rate whose inverse is not exact (3, 24.325) is kept unrounded, as published", () => {
     for (const published of ["3", "24.325", "17325.5"]) {
       const [rate] = parseEcbRates(
         `<Cube time="2026-11-12"><Cube currency="USD" rate="${published}"/></Cube>`,
@@ -64,7 +64,7 @@ describe("VAL-05@PoC v2: the ECB adapter and the two sources", () => {
     }
   });
 
-  it("VAL-05@PoC v2 FR 3: an answer with a later date, a repeated currency, a broken rate or nothing known is refused whole", async () => {
+  it("VAL-05@accounts FR 3: an answer with a later date, a repeated currency, a broken rate or nothing known is refused whole", async () => {
     const one = (rate: string, time = "2026-11-12") =>
       `<Cube time="${time}"><Cube currency="USD" rate="${rate}"/></Cube>`;
     expect(() => parseEcbRates(one("1.25", "2026-11-13"), "2026-11-12")).toThrow(/later date/);
@@ -84,7 +84,7 @@ describe("VAL-05@PoC v2: the ECB adapter and the two sources", () => {
     await expect(ecb.dailyRates("12.11.2026")).rejects.toThrow(/YYYY-MM-DD/);
   });
 
-  it("VAL-05@PoC v2 FR 3: the live feed asks both sources and returns the NBU's rates to the hryvnia and the ECB's to the euro", async () => {
+  it("VAL-05@accounts FR 3: the live feed asks both sources and returns the NBU's rates to the hryvnia and the ECB's to the euro", async () => {
     const { nbu, ecb, recorder } = sources((url) => body(url.host === "bank.gov.ua" ? NBU_JSON : ECB_XML));
     const feed = combinedRateFeed([nbu, ecb]);
     expect(feed.name).toBe("nbu+ecb");
@@ -97,7 +97,7 @@ describe("VAL-05@PoC v2: the ECB adapter and the two sources", () => {
     expect(rates.filter((r) => r.base === "EUR")).toHaveLength(5);
   });
 
-  it("VAL-05@PoC v2 FR 3, FR 4: either source failing fails the whole update — a half update is never returned", async () => {
+  it("VAL-05@accounts FR 3, FR 4: either source failing fails the whole update — a half update is never returned", async () => {
     for (const down of ["bank.gov.ua", "www.ecb.europa.eu"]) {
       const { nbu, ecb } = sources((url) =>
         url.host === down ? body("down", 503) : body(url.host === "bank.gov.ua" ? NBU_JSON : ECB_XML),
@@ -107,7 +107,7 @@ describe("VAL-05@PoC v2: the ECB adapter and the two sources", () => {
     expect(() => combinedRateFeed([])).toThrow(/needs a source/);
   });
 
-  it("VAL-05@PoC v2 FR 5: the feed is chosen by the mode: synthetic in test, the two live sources in live — callers see one interface", () => {
+  it("VAL-05@accounts FR 5: the feed is chosen by the mode: synthetic in test, the two live sources in live — callers see one interface", () => {
     expect(fxRateFeed("test").name).toBe(syntheticRateFeed().name);
     expect(fxRateFeed("live").name).toBe("nbu");
   });

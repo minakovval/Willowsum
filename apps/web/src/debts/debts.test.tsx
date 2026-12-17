@@ -7,7 +7,7 @@ import type { Debt } from "./api.ts";
 import { DebtsScreen } from "./DebtsScreen.tsx";
 
 /**
- * BUD-19@PoC b) — the page «Борги» (S-143) and its tab «Прогрес» (S-146) on `GET /v1/debts` (canvas PocPlanDebts,
+ * BUD-19@poc b) — the page «Борги» (S-143) and its tab «Прогрес» (S-146) on `GET /v1/debts` (canvas PocPlanDebts,
  * PocPlanDebtsEmpty, PocPlanDebtProgress). Synthetic debts only.
  */
 const LOAN = "0f6b1c2e-3a4d-4e5f-8a9b-0c1d2e3f4a5b";
@@ -54,7 +54,7 @@ const stuckLoan: Debt = {
   },
   progress: { paidPercent: 27, remainingMonths: null, plan: { status: "behind", amount: eur("15.50") } },
 };
-/** A credit card without «Гасити щомісяця: …» (FLW-44@PoC FR 1): no rate, no payment, no calculation yet. */
+/** A credit card without «Гасити щомісяця: …» (FLW-44@poc FR 1): no rate, no payment, no calculation yet. */
 const card: Debt = {
   accountId: CARD,
   kind: "credit-card",
@@ -69,7 +69,7 @@ const card: Debt = {
   progress: { paidPercent: 27, remainingMonths: null, plan: { status: "behind", amount: eur("15.50") } },
   plan: null,
 };
-/** The same card with 200 € a month: 800 ÷ 200 — 4 months, no interest (FLW-44@PoC AC9). */
+/** The same card with 200 € a month: 800 ÷ 200 — 4 months, no interest (FLW-44@poc AC9). */
 const cardWithAmount: Debt = {
   ...card,
   cardMonthlyAmount: eur("200.00"),
@@ -105,12 +105,12 @@ const heading = () => screen.getByRole("heading", { level: 1 });
 beforeEach(() => {
   installMatchMedia({ width: 1280 });
   resetAuthState();
-  // DAT-01@PoC v2 FR 2: «Картки» is the default; these tests read the table, so the list remembers «Таблиця».
+  // DAT-01@accounts FR 2: «Картки» is the default; these tests read the table, so the list remembers «Таблиця».
   window.localStorage.setItem("ws.view.liabilities", "table");
 });
 
-describe("BUD-19@PoC S-143 «Борги»", () => {
-  it("BUD-19@PoC FR 11: «Борги» of «Планування» has the tabs «Борги · План погашення · Стратегія · Прогрес»", async () => {
+describe("BUD-19@poc S-143 «Борги»", () => {
+  it("BUD-19@poc FR 11: «Борги» of «Планування» has the tabs «Борги · План погашення · Стратегія · Прогрес»", async () => {
     renderAt("#/planning/debts", withDebts([loan]).client);
     const nav = screen.getByRole("navigation", { name: "Основна навігація" });
     expect(within(nav).getByRole("link", { name: "Борги" })).toBeTruthy();
@@ -122,7 +122,7 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     expect(document.title).toBe("Willowsum · Борги");
   });
 
-  it("BUD-19@PoC FR 11: → moves to the next tab and opens it; Home and End go to the first and the last", () => {
+  it("BUD-19@poc FR 11: → moves to the next tab and opens it; Home and End go to the first and the last", () => {
     renderAt("#/planning/debts", withDebts([loan]).client);
     fireEvent.keyDown(screen.getByRole("tab", { name: "Борги" }), { key: "ArrowRight" });
     expect(window.location.hash).toBe("#/planning/debts/plan");
@@ -133,7 +133,7 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     expect(window.location.hash).toBe("#/planning/debts/progress");
   });
 
-  it("BUD-19@PoC EC4: a debt in GBP shows its own currency; the sums are in the reporting currency as the server gives them, a debt without a rate is counted out", async () => {
+  it("BUD-19@poc EC4: a debt in GBP shows its own currency; the sums are in the reporting currency as the server gives them, a debt without a rate is counted out", async () => {
     const gbp: Debt = {
       ...loan,
       name: "UK Loan",
@@ -168,7 +168,7 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     expect(within(summary).getByText("приблизно · Курс недоступний · 1")).toBeTruthy();
   });
 
-  it("BUD-19@PoC AC9: «›» of the debt row opens that account's settings in «Гроші»; no «›» in the page heading", async () => {
+  it("BUD-19@poc AC9: «›» of the debt row opens that account's settings in «Гроші»; no «›» in the page heading", async () => {
     renderAt("#/planning/debts", withDebts([loan]).client);
     const row = (await screen.findByText("Автокредит")).closest("tr")!;
     expect(plain(within(row).getByText(/4 100,00/).textContent)).toBe("4 100,00 €");
@@ -193,7 +193,7 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     ["#/planning/debts/strategy", "Стратегія"],
     ["#/planning/debts/progress", "Прогрес"],
   ])(
-    "UX-09@PoC №№ 15–17: %s has the heading «Борги», the tab «%s» selected and no breadcrumbs",
+    "UX-09@poc №№ 15–17: %s has the heading «Борги», the tab «%s» selected and no breadcrumbs",
     async (hash, tab) => {
       renderAt(hash, withDebts([loan]).client);
       expect(heading().textContent).toBe("Борги");
@@ -203,7 +203,7 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     },
   );
 
-  it("BUD-19@PoC AC10: without credit cards and loans — «Боргів не додано»; «Додати рахунок» opens «Новий рахунок» with the type «Кредит»", async () => {
+  it("BUD-19@poc AC10: without credit cards and loans — «Боргів не додано»; «Додати рахунок» opens «Новий рахунок» with the type «Кредит»", async () => {
     renderAt("#/planning/debts", withDebts([]).client);
     expect(await screen.findByRole("heading", { name: "Боргів не додано" })).toBeTruthy();
     expect(
@@ -215,14 +215,14 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     const add = screen.getByRole("link", { name: "Додати рахунок" });
     expect(add.getAttribute("href")).toBe("#/money/accounts/new?type=loan");
     window.location.hash = add.getAttribute("href")!;
-    // S-052 opens over «Рахунки» with «Кредит» chosen (FIN-01@PoC c2).
+    // S-052 opens over «Рахунки» with «Кредит» chosen (FIN-01@poc c2).
     const form = await screen.findByRole("dialog", { name: "Новий рахунок" });
     expect((within(form).getByRole("combobox", { name: /^Тип рахунку/ }) as HTMLSelectElement).value).toBe(
       "loan",
     );
   });
 
-  it("BUD-19@PoC FR 1, FR 2: the terms come from the account; a debt without a rate or payment asks for them and is not calculated", async () => {
+  it("BUD-19@poc FR 1, FR 2: the terms come from the account; a debt without a rate or payment asks for them and is not calculated", async () => {
     renderAt("#/planning/debts", withDebts([loan, parents]).client);
     const row = (await screen.findByText("Позика від батьків")).closest("tr")!;
     expect(within(row).getByText("Немає ставки або платежу")).toBeTruthy();
@@ -238,7 +238,7 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     );
   });
 
-  it("DAT-01@PoC v2 FR 2: the default «Картки» of «Борги» show the rate, the monthly payment and the end date", async () => {
+  it("DAT-01@accounts FR 2: the default «Картки» of «Борги» show the rate, the monthly payment and the end date", async () => {
     window.localStorage.removeItem("ws.view.liabilities");
     renderAt("#/planning/debts", withDebts([loan]).client);
     const meta = (await screen.findByText(/Ставка:/)).textContent ?? "";
@@ -247,7 +247,7 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     expect(meta).toMatch(/Погашення:.*2028/);
   });
 
-  it("BUD-19@PoC FR 3: a debt whose payment does not cover the monthly interest shows no date — «За цих умов борг не зменшується»", async () => {
+  it("BUD-19@poc FR 3: a debt whose payment does not cover the monthly interest shows no date — «За цих умов борг не зменшується»", async () => {
     renderAt("#/planning/debts", withDebts([stuckLoan]).client);
     const note = await screen.findByText("«Універсальна»: за цих умов борг не зменшується.");
     expect(note.closest('[role="note"]')).toBeTruthy();
@@ -259,7 +259,7 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     );
   });
 
-  it("FLW-44@PoC FR 1, AC8: a credit card without «Гасити щомісяця: …» shows its balance and the hint to enter it — no rate, payment, end date or «не зменшується» note", async () => {
+  it("FLW-44@poc FR 1, AC8: a credit card without «Гасити щомісяця: …» shows its balance and the hint to enter it — no rate, payment, end date or «не зменшується» note", async () => {
     renderAt("#/planning/debts", withDebts([loan, card]).client);
     const row = (await screen.findByText("Універсальна")).closest("tr")!;
     expect(within(row).getByText("800,00 €")).toBeTruthy();
@@ -277,7 +277,7 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     expect(within(screen.getByText("Автокредит").closest("tr")!).getByText(/через/)).toBeTruthy();
   });
 
-  it("FLW-44@PoC AC9, FR 1: a card of 800 € with 200 € a month shows the amount and its end date in 4 months; still no rate", async () => {
+  it("FLW-44@poc AC9, FR 1: a card of 800 € with 200 € a month shows the amount and its end date in 4 months; still no rate", async () => {
     renderAt("#/planning/debts", withDebts([loan, cardWithAmount]).client);
     const row = (await screen.findByText("Універсальна")).closest("tr")!;
     expect(within(row).getByText("200,00 €")).toBeTruthy();
@@ -288,7 +288,7 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
     expect(within(summary).queryByText(/крім/)).toBeNull();
   });
 
-  it("BUD-19@PoC FR 10: the result is marked «Розрахунок за введеними даними, не фінансова порада»", async () => {
+  it("BUD-19@poc FR 10: the result is marked «Розрахунок за введеними даними, не фінансова порада»", async () => {
     renderAt("#/planning/debts", withDebts([loan]).client);
     const disclaimer = await screen.findByText("Розрахунок за введеними даними, не фінансова порада.");
     expect(disclaimer.closest('[role="note"]')).toBeTruthy();
@@ -318,8 +318,8 @@ describe("BUD-19@PoC S-143 «Борги»", () => {
   });
 });
 
-describe("BUD-19@PoC S-146 «Прогрес»", () => {
-  it("BUD-19@PoC AC8: «Погашено N %» and «Залишилось N міс.» are shown; there is no «Поділитися»", async () => {
+describe("BUD-19@poc S-146 «Прогрес»", () => {
+  it("BUD-19@poc AC8: «Погашено N %» and «Залишилось N міс.» are shown; there is no «Поділитися»", async () => {
     renderAt("#/planning/debts/progress", withDebts([loan, card]).client);
     expect(heading().textContent).toBe("Борги"); // UX-09 №№ 15–17: one heading on every tab
     expect(screen.getByRole("tab", { name: "Прогрес" }).getAttribute("aria-selected")).toBe("true");
@@ -332,7 +332,7 @@ describe("BUD-19@PoC S-146 «Прогрес»", () => {
     expect(screen.queryByRole("link", { name: /Поділитися/ })).toBeNull();
   });
 
-  it("BUD-19@PoC FR 7: «Погашено» is a bar, not a ring; «План» — ahead, on plan, behind, or the badge «Плану немає»", async () => {
+  it("BUD-19@poc FR 7: «Погашено» is a bar, not a ring; «План» — ahead, on plan, behind, or the badge «Плану немає»", async () => {
     const onTrack: Debt = {
       ...loan,
       accountId: PARENTS,
@@ -353,21 +353,21 @@ describe("BUD-19@PoC S-146 «Прогрес»", () => {
     expect(plain(screen.getByText(/^Залишилось\s\d/).textContent)).toBe("Залишилось 119 міс.");
   });
 
-  it("BUD-19@PoC FR 8: no sharing of the progress as an image", async () => {
+  it("BUD-19@poc FR 8: no sharing of the progress as an image", async () => {
     renderAt("#/planning/debts/progress", withDebts([loan]).client);
     await screen.findByText(/^Залишилось\s\d/);
     expect(screen.queryByText(/Поділитися|зображенням/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Завантажити|Поділитися/ })).toBeNull();
   });
 
-  it("BUD-19@PoC FR 10: «Прогрес» is marked as a calculation from the data entered, not advice", async () => {
+  it("BUD-19@poc FR 10: «Прогрес» is marked as a calculation from the data entered, not advice", async () => {
     renderAt("#/planning/debts/progress", withDebts([loan]).client);
     expect(await screen.findByText("Розрахунок за введеними даними, не фінансова порада.")).toBeTruthy();
   });
 });
 
 /**
- * BUD-19@PoC b) part 2 — «План погашення» (S-144) and «Стратегія» (S-145) on `POST /v1/debts/{id}/scenario`, `PUT
+ * BUD-19@poc b) part 2 — «План погашення» (S-144) and «Стратегія» (S-145) on `POST /v1/debts/{id}/scenario`, `PUT
  * /v1/debts/{id}/plan` and `POST /v1/debts/strategy` (boards PocPlanDebtPlan, PocPlanDebtPlanGrows,
  * PocPlanDebtStrategy). The screen is rendered alone, without the whole App. Every figure comes from the fake server:
  * the browser calculates nothing.
@@ -435,8 +435,8 @@ const planApi = (over: Parameters<typeof fakeApi>[0] = {}) =>
   });
 const field = (name: RegExp) => screen.getByRole("textbox", { name });
 
-describe("BUD-19@PoC S-144 «План погашення»", () => {
-  it("BUD-19@PoC AC1: «Visa Loan» 5 000 € at 24 % and 250 € — «Погашення через 26 міс.», the month, «Відсотки за весь строк», marked as a calculation", async () => {
+describe("BUD-19@poc S-144 «План погашення»", () => {
+  it("BUD-19@poc AC1: «Visa Loan» 5 000 € at 24 % and 250 € — «Погашення через 26 міс.», the month, «Відсотки за весь строк», marked as a calculation", async () => {
     const api = planApi();
     renderTab("plan", api.client);
     expect(await screen.findByText("Погашення через 26 міс.")).toBeTruthy();
@@ -449,7 +449,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     expect(api.calls.find((c) => c.path === `/v1/debts/${VISA}/scenario`)?.body).toEqual({});
   });
 
-  it("BUD-19@PoC FR 1: the debt has «Додатковий платіж / міс.», «Додати разовий платіж», «Як рахуємо» and the link to the account's settings", async () => {
+  it("BUD-19@poc FR 1: the debt has «Додатковий платіж / міс.», «Додати разовий платіж», «Як рахуємо» and the link to the account's settings", async () => {
     renderTab("plan", planApi().client);
     await screen.findByText("Погашення через 26 міс.");
     expect(field(/Додатковий платіж/)).toBeTruthy();
@@ -463,7 +463,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     );
   });
 
-  it("BUD-19@PoC AC2: an extra 100 € / month asks the server for the scenario; «На 9 міс. раніше, економія на відсотках 502,38 €» and both lines on the chart", async () => {
+  it("BUD-19@poc AC2: an extra 100 € / month asks the server for the scenario; «На 9 міс. раніше, економія на відсотках 502,38 €» and both lines on the chart", async () => {
     const api = planApi({
       [scenarioPath(VISA)]: (call: { body?: unknown }) => ({
         status: 200,
@@ -493,7 +493,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     expect(api.calls.some((c) => c.method === "PUT" || c.method === "PATCH")).toBe(false);
   });
 
-  it("BUD-19@PoC EC5: a one-off payment is sent as a month and a decimal string; a one-off above the balance is capped with a hint", async () => {
+  it("BUD-19@poc EC5: a one-off payment is sent as a month and a decimal string; a one-off above the balance is capped with a hint", async () => {
     const api = planApi({
       [scenarioPath(VISA)]: {
         status: 200,
@@ -518,7 +518,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     expect(screen.queryByRole("button", { name: /^Місяць разового платежу/ })).toBeNull();
   });
 
-  it("BUD-19@PoC AC4: a payment below the monthly interest shows no date — «За цих умов борг не зменшується»", async () => {
+  it("BUD-19@poc AC4: a payment below the monthly interest shows no date — «За цих умов борг не зменшується»", async () => {
     const api = planApi({
       [scenarioPath(VISA)]: { status: 200, body: { base: stuck, scenario: stuck, saving: null } },
     });
@@ -529,7 +529,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     expect(screen.getByRole("button", { name: "Зберегти план" }).getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("BUD-19@PoC FR 9: a loan with «Ставка змінна» on shows «Ставка змінна; розрахунок за поточною» with its result", async () => {
+  it("BUD-19@poc FR 9: a loan with «Ставка змінна» on shows «Ставка змінна; розрахунок за поточною» with its result", async () => {
     const variable: Debt = { ...visa, note: "variable-rate" };
     const api = planApi({
       "GET /v1/debts": { status: 200, body: { debts: [variable] } },
@@ -543,14 +543,14 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     expect(screen.getByText("Ставка змінна; розрахунок за поточною")).toBeTruthy();
   });
 
-  it("BUD-19@PoC EC3: with «Ставка змінна» off there is no note on the plan or in the list", async () => {
+  it("BUD-19@poc EC3: with «Ставка змінна» off there is no note on the plan or in the list", async () => {
     const api = planApi();
     renderTab("plan", api.client);
     expect(await screen.findByText("Погашення через 26 міс.")).toBeTruthy();
     expect(screen.queryByText(/Ставка змінна/)).toBeNull();
   });
 
-  it("BUD-19@PoC EC1: a payment that does not cover the monthly interest (90 € against 100 €) has no payoff date", async () => {
+  it("BUD-19@poc EC1: a payment that does not cover the monthly interest (90 € against 100 €) has no payoff date", async () => {
     const api = planApi({
       [scenarioPath(VISA)]: { status: 200, body: { base: stuck, scenario: stuck, saving: null } },
     });
@@ -560,7 +560,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     expect(screen.queryByText(/2029|2028/)).toBeNull();
   });
 
-  it("BUD-19@PoC FR 2: a debt without a rate or a payment asks for both; nothing is calculated until both are there", async () => {
+  it("BUD-19@poc FR 2: a debt without a rate or a payment asks for both; nothing is calculated until both are there", async () => {
     const api = fakeApi({
       "GET /v1/debts": { status: 200, body: { debts: [parents] } },
       [scenarioPath(PARENTS)]: {
@@ -582,7 +582,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     expect(screen.queryByText("Вкажіть ставку і платіж, щоб розрахувати план")).toBeNull();
   });
 
-  it("BUD-19@PoC FR 2: a rate outside 0–100 is refused in the field and not sent", async () => {
+  it("BUD-19@poc FR 2: a rate outside 0–100 is refused in the field and not sent", async () => {
     const api = planApi();
     renderTab("plan", api.client);
     await screen.findByText("Погашення через 26 міс.");
@@ -592,7 +592,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     expect(api.calls.length).toBe(before);
   });
 
-  it("BUD-19@PoC AC6: «Зберегти план» with a 20 % rate saves the assumption and «Додати до запланованих витрат»; the debt's own data is not written", async () => {
+  it("BUD-19@poc AC6: «Зберегти план» with a 20 % rate saves the assumption and «Додати до запланованих витрат»; the debt's own data is not written", async () => {
     const api = planApi({
       [`PUT /v1/debts/${VISA}/plan`]: { status: 200, body: {} },
     });
@@ -620,7 +620,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     );
   });
 
-  it("BUD-19@PoC FR 5: a plan that fails to save says «Не вдалося зберегти план — повторіть спробу»", async () => {
+  it("BUD-19@poc FR 5: a plan that fails to save says «Не вдалося зберегти план — повторіть спробу»", async () => {
     const api = planApi({ [`PUT /v1/debts/${VISA}/plan`]: problem(500, "INTERNAL") });
     renderTab("plan", api.client);
     await screen.findByText("Погашення через 26 міс.");
@@ -632,7 +632,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     expect(api.calls.find((c) => c.method === "PUT")?.body).toEqual({ addToPlannedExpenses: false });
   });
 
-  it("BUD-19@PoC FR 2: a saved plan fills the fields with its assumptions and is marked «Збережений план»", async () => {
+  it("BUD-19@poc FR 2: a saved plan fills the fields with its assumptions and is marked «Збережений план»", async () => {
     const saved: Debt = {
       ...visa,
       plan: {
@@ -663,7 +663,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     });
   });
 
-  it("BUD-19@PoC AC11: the chart's view button is inactive with the tooltip and the name «Вигляд: Лінії»; no view menu opens", async () => {
+  it("BUD-19@poc AC11: the chart's view button is inactive with the tooltip and the name «Вигляд: Лінії»; no view menu opens", async () => {
     renderTab("plan", planApi().client);
     await screen.findByText("Погашення через 26 міс.");
     const view = screen.getByRole("button", { name: "Вигляд: Лінії" });
@@ -676,7 +676,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     expect(view.getAttribute("aria-expanded")).toBeNull();
   });
 
-  it("BUD-19@PoC FR 10: the text alternative of the chart is the table of the balance by month", async () => {
+  it("BUD-19@poc FR 10: the text alternative of the chart is the table of the balance by month", async () => {
     renderTab("plan", planApi().client);
     await screen.findByText("Погашення через 26 міс.");
     const table = within(screen.getByText("Таблиця залишку за місяцями").closest("details")!).getByRole(
@@ -687,7 +687,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     expect(plain(rows[1]!.textContent)).toContain("4 750,00 €");
   });
 
-  it("BUD-19@PoC FR 4: a recalculation shows an indicator on the chart; a failed one says so and «Спробувати ще раз» asks again", async () => {
+  it("BUD-19@poc FR 4: a recalculation shows an indicator on the chart; a failed one says so and «Спробувати ще раз» asks again", async () => {
     let attempts = 0;
     const api = planApi({
       [scenarioPath(VISA)]: () => {
@@ -711,7 +711,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     expect(await screen.findByText("Погашення через 17 міс.")).toBeTruthy();
   });
 
-  it("BUD-19@PoC EC6: a calculation over 1200 months stops with «Розрахунок перевищує 100 років — збільште платіж»", async () => {
+  it("BUD-19@poc EC6: a calculation over 1200 months stops with «Розрахунок перевищує 100 років — збільште платіж»", async () => {
     const over = { ...stuck, status: "over-limit" as const };
     const api = planApi({
       [scenarioPath(VISA)]: { status: 200, body: { base: over, scenario: over, saving: null } },
@@ -720,7 +720,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
     expect(await screen.findByText("Розрахунок перевищує 100 років — збільште платіж")).toBeTruthy();
   });
 
-  it("BUD-19@PoC FR 1: with several debts the debt is chosen from the list and shows that debt's terms", async () => {
+  it("BUD-19@poc FR 1: with several debts the debt is chosen from the list and shows that debt's terms", async () => {
     const api = fakeApi({
       "GET /v1/debts": { status: 200, body: { debts: [visa, master] } },
       [scenarioPath(VISA)]: { status: 200, body: { base: visa.base, scenario: visa.base, saving: null } },
@@ -737,7 +737,7 @@ describe("BUD-19@PoC S-144 «План погашення»", () => {
   });
 });
 
-describe("BUD-19@PoC S-145 «Стратегія»", () => {
+describe("BUD-19@poc S-145 «Стратегія»", () => {
   const strategy = {
     avalanche: {
       status: "paid",
@@ -780,7 +780,7 @@ describe("BUD-19@PoC S-145 «Стратегія»", () => {
       "POST /v1/debts/strategy": { status: 200, body: strategy },
     });
 
-  it("BUD-19@PoC FR 6: «Усього на борги / міс.» starts at the sum of the entered minimum payments, the rest goes to one debt; the minimums reach the request as decimal strings", async () => {
+  it("BUD-19@poc FR 6: «Усього на борги / міс.» starts at the sum of the entered minimum payments, the rest goes to one debt; the minimums reach the request as decimal strings", async () => {
     const api = strategyApi();
     await enterMinimums(api);
     const total = await screen.findByRole("textbox", { name: /Усього на борги/ });
@@ -798,7 +798,7 @@ describe("BUD-19@PoC S-145 «Стратегія»", () => {
     });
   });
 
-  it("BUD-19@PoC AC3: 340 € for the two loans — Avalanche 24 міс. / 1 581,51 €, Snowball 25 міс. / 1 728,57 €; the difference 147,06 € is neutral, with no «рекомендовано»", async () => {
+  it("BUD-19@poc AC3: 340 € for the two loans — Avalanche 24 міс. / 1 581,51 €, Snowball 25 міс. / 1 728,57 €; the difference 147,06 € is neutral, with no «рекомендовано»", async () => {
     const api = strategyApi();
     await enterMinimums(api);
     fireEvent.change(await screen.findByRole("textbox", { name: /Усього на борги/ }), {
@@ -819,7 +819,7 @@ describe("BUD-19@PoC S-145 «Стратегія»", () => {
     });
   });
 
-  it("BUD-19@PoC FR 6: the switch «Avalanche» / «Snowball» shows the payoff order of the chosen strategy; Mastercard closes earlier under Snowball", async () => {
+  it("BUD-19@poc FR 6: the switch «Avalanche» / «Snowball» shows the payoff order of the chosen strategy; Mastercard closes earlier under Snowball", async () => {
     await enterMinimums(strategyApi());
     await screen.findByText("Усі борги погашено за 24 міс.");
     const rowsOf = () =>
@@ -836,7 +836,7 @@ describe("BUD-19@PoC S-145 «Стратегія»", () => {
     expect((screen.getByRole("radio", { name: /Snowball/ }) as HTMLInputElement).checked).toBe(true);
   });
 
-  it("BUD-19@PoC FR 2: a debt without a minimum payment is asked for it and takes no part until it is entered; the debt the server leaves out says why", async () => {
+  it("BUD-19@poc FR 2: a debt without a minimum payment is asked for it and takes no part until it is entered; the debt the server leaves out says why", async () => {
     const api = strategyApi();
     renderTab("strategy", api.client);
     expect(await screen.findByText(/Вкажіть мінімальний платіж і ставку/)).toBeTruthy();
@@ -853,7 +853,7 @@ describe("BUD-19@PoC S-145 «Стратегія»", () => {
     expect(plain(row.textContent)).toContain("не бере участі в розрахунку · Немає ставки або платежу");
   });
 
-  it("BUD-19@PoC EC2: a debt without a rate is asked for the rate too and sends it as a decimal string", async () => {
+  it("BUD-19@poc EC2: a debt without a rate is asked for the rate too and sends it as a decimal string", async () => {
     const api = strategyApi([{ ...v100, annualRate: null }]);
     renderTab("strategy", api.client);
     await typeMinimum("Visa", "100");
@@ -868,7 +868,7 @@ describe("BUD-19@PoC S-145 «Стратегія»", () => {
     });
   });
 
-  it("BUD-19@PoC FR 6: a total below the minimum payments is refused in the field and nothing is calculated", async () => {
+  it("BUD-19@poc FR 6: a total below the minimum payments is refused in the field and nothing is calculated", async () => {
     const api = strategyApi();
     await enterMinimums(api);
     const total = await screen.findByRole("textbox", { name: /Усього на борги/ });
@@ -879,7 +879,7 @@ describe("BUD-19@PoC S-145 «Стратегія»", () => {
     expect(api.calls.length).toBe(before);
   });
 
-  it("BUD-19@PoC FR 6: debts in two currencies are never added: the total counts one currency, chosen in «Валюта»", async () => {
+  it("BUD-19@poc FR 6: debts in two currencies are never added: the total counts one currency, chosen in «Валюта»", async () => {
     const gbp: Debt = {
       ...visa,
       accountId: GBP_LOAN,
@@ -901,12 +901,12 @@ describe("BUD-19@PoC S-145 «Стратегія»", () => {
     );
   });
 
-  it("BUD-19@PoC FR 10: «Стратегія» is marked as a calculation from the data entered, not advice", async () => {
+  it("BUD-19@poc FR 10: «Стратегія» is marked as a calculation from the data entered, not advice", async () => {
     renderTab("strategy", strategyApi().client);
     expect(await screen.findByText("Розрахунок за введеними даними, не фінансова порада.")).toBeTruthy();
   });
 
-  it("BUD-19@PoC FR 6: a strategy that fails to calculate says so and «Спробувати ще раз» asks again", async () => {
+  it("BUD-19@poc FR 6: a strategy that fails to calculate says so and «Спробувати ще раз» asks again", async () => {
     let n = 0;
     const api = fakeApi({
       "GET /v1/debts": { status: 200, body: { debts: [{ ...v100, monthlyPayment: at("100.00") }] } },
@@ -921,11 +921,11 @@ describe("BUD-19@PoC S-145 «Стратегія»", () => {
 });
 
 /**
- * FLW-44@PoC / BUD-19@PoC: a credit card in «План погашення» and «Стратегія» with the user's «Гасити щомісяця: …»
+ * FLW-44@poc / BUD-19@poc: a credit card in «План погашення» and «Стратегія» with the user's «Гасити щомісяця: …»
  * (owner decision 2026-11-27). Texts «Гасити щомісяця: …» and «Вкажіть, скільки щомісяця гасите з картки» —
  * погоджено власником 2026-12-03 (canvas PocPlanDebtsTexts).
  */
-describe("FLW-44@PoC a credit card with «Гасити щомісяця: …»", () => {
+describe("FLW-44@poc a credit card with «Гасити щомісяця: …»", () => {
   const noInterest = calc(4, "2027-03", "0", [
     ["2026-12", "600.00"],
     ["2027-01", "400.00"],
@@ -933,7 +933,7 @@ describe("FLW-44@PoC a credit card with «Гасити щомісяця: …»",
     ["2027-03", "0"],
   ]);
 
-  it("BUD-19@PoC AC5, FLW-44@PoC AC8: a card without the amount asks for it — no rate and no regular payment field; nothing is calculated until it is entered", async () => {
+  it("BUD-19@poc AC5, FLW-44@poc AC8: a card without the amount asks for it — no rate and no regular payment field; nothing is calculated until it is entered", async () => {
     const api = fakeApi({
       "GET /v1/debts": { status: 200, body: { debts: [card] } },
       [scenarioPath(CARD)]: { status: 200, body: { base: noInterest, scenario: noInterest, saving: null } },
@@ -952,7 +952,7 @@ describe("FLW-44@PoC a credit card with «Гасити щомісяця: …»",
     expect(api.calls.find((c) => c.method === "POST")?.body).toEqual({ monthlyPayment: "200.00" });
   });
 
-  it("FLW-44@PoC AC9: 800 € at 200 € a month — «Погашення через 4 міс.», no interest; «Зберегти план» keeps the amount as the card's plan setting", async () => {
+  it("FLW-44@poc AC9: 800 € at 200 € a month — «Погашення через 4 міс.», no interest; «Зберегти план» keeps the amount as the card's plan setting", async () => {
     const api = fakeApi({
       "GET /v1/debts": { status: 200, body: { debts: [card] } },
       [scenarioPath(CARD)]: { status: 200, body: { base: noInterest, scenario: noInterest, saving: null } },
@@ -974,7 +974,7 @@ describe("FLW-44@PoC a credit card with «Гасити щомісяця: …»",
     });
   });
 
-  it("FLW-44@PoC FR 1: a card with its saved amount starts from it and sends no override", async () => {
+  it("FLW-44@poc FR 1: a card with its saved amount starts from it and sends no override", async () => {
     const api = fakeApi({
       "GET /v1/debts": { status: 200, body: { debts: [cardWithAmount] } },
       [scenarioPath(CARD)]: { status: 200, body: { base: noInterest, scenario: noInterest, saving: null } },
@@ -1011,7 +1011,7 @@ describe("FLW-44@PoC a credit card with «Гасити щомісяця: …»",
   };
   const rated: Debt = { ...visa, monthlyPayment: at("150.00") };
 
-  it("FLW-44@PoC AC9, FR 4: the card's 200 € is in «Усього на борги / міс.» and its end date is in the order; less than the payments — the warning, nothing calculated", async () => {
+  it("FLW-44@poc AC9, FR 4: the card's 200 € is in «Усього на борги / міс.» and its end date is in the order; less than the payments — the warning, nothing calculated", async () => {
     const api = fakeApi({
       "GET /v1/debts": { status: 200, body: { debts: [rated, cardWithAmount] } },
       "POST /v1/debts/strategy": { status: 200, body: both },
@@ -1034,7 +1034,7 @@ describe("FLW-44@PoC a credit card with «Гасити щомісяця: …»",
     expect(api.calls.length).toBe(before);
   });
 
-  it("FLW-44@PoC AC8, FR 4: a card without the amount takes no part; its «Гасити щомісяця: …» entered here sends the amount only, never a rate", async () => {
+  it("FLW-44@poc AC8, FR 4: a card without the amount takes no part; its «Гасити щомісяця: …» entered here sends the amount only, never a rate", async () => {
     const api = fakeApi({
       "GET /v1/debts": { status: 200, body: { debts: [rated, card] } },
       "POST /v1/debts/strategy": (call: { body?: unknown }) => ({
@@ -1068,7 +1068,7 @@ describe("FLW-44@PoC a credit card with «Гасити щомісяця: …»",
     );
   });
 
-  it("FLW-44@PoC FR 4: when a loan lacks its terms as well as the card its amount, the intro is the request for a minimum payment and a rate", async () => {
+  it("FLW-44@poc FR 4: when a loan lacks its terms as well as the card its amount, the intro is the request for a minimum payment and a rate", async () => {
     const api = fakeApi({
       "GET /v1/debts": { status: 200, body: { debts: [{ ...visa, monthlyPayment: null }, card] } },
       "POST /v1/debts/strategy": { status: 200, body: both },
@@ -1079,8 +1079,8 @@ describe("FLW-44@PoC a credit card with «Гасити щомісяця: …»",
   });
 });
 
-describe("UX-09@PoC FR 3: the page tabs of «Планування → Борги»", () => {
-  it("UX-09@PoC FR 3: the tabs «Борги · План погашення · Стратегія · Прогрес» are the one page-tabs control, stay inside the section, and the section navigation is not tabs", async () => {
+describe("UX-09@poc FR 3: the page tabs of «Планування → Борги»", () => {
+  it("UX-09@poc FR 3: the tabs «Борги · План погашення · Стратегія · Прогрес» are the one page-tabs control, stay inside the section, and the section navigation is not tabs", async () => {
     renderAt("#/planning/debts", withDebts([loan]).client);
     const list = screen.getByRole("tablist");
     expect(list.className).toBe("ws-page-tabs");
@@ -1093,7 +1093,7 @@ describe("UX-09@PoC FR 3: the page tabs of «Планування → Борги
   });
 });
 
-describe("FLW-44@PoC EC1: a debt in another currency", () => {
+describe("FLW-44@poc EC1: a debt in another currency", () => {
   const pounds = (amount: string) => ({ amount, currency: "GBP" });
   const gbpDebt: Debt = {
     ...visa,
@@ -1111,7 +1111,7 @@ describe("FLW-44@PoC EC1: a debt in another currency", () => {
     unavailableCount: 0,
   };
 
-  it("FLW-44@PoC EC1: on «Борги» the debt keeps its own currency and the sums are in the reporting currency, as the server gives them", async () => {
+  it("FLW-44@poc EC1: on «Борги» the debt keeps its own currency and the sums are in the reporting currency, as the server gives them", async () => {
     const api = fakeApi({ "GET /v1/debts": { status: 200, body: { debts: [gbpDebt], inReporting } } });
     renderAt("#/planning/debts", api.client);
     const row = (await screen.findByText("Barclays")).closest("tr")!;
@@ -1126,7 +1126,7 @@ describe("FLW-44@PoC EC1: a debt in another currency", () => {
     );
   });
 
-  it("FLW-44@PoC EC1: on «План погашення» the balance, the payment and the interest of the debt are in the debt's currency", async () => {
+  it("FLW-44@poc EC1: on «План погашення» the balance, the payment and the interest of the debt are in the debt's currency", async () => {
     const api = fakeApi({
       "GET /v1/debts": { status: 200, body: { debts: [gbpDebt], inReporting } },
       [scenarioPath(GBP_LOAN)]: {

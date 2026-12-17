@@ -11,7 +11,7 @@ import {
 import { setupRealModules, type RealModulesDatabase } from "./real-modules.ts";
 
 /**
- * Security review of PR #123 (FIN-04@PoC part 2): reversal and correction (AC3) and the daily integrity check
+ * Security review of PR #123 (FIN-04@poc part 2): reversal and correction (AC3) and the daily integrity check
  * (core of AC6), on a real PostgreSQL through the ledger module's own role. Spaces, ids and amounts are synthetic.
  */
 

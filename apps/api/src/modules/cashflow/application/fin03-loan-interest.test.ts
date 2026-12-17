@@ -4,7 +4,7 @@ import type { CashflowCategory } from "../domain/index.ts";
 import { loanAmounts, type CashflowFlowReads, type CashflowReads } from "./index.ts";
 
 /**
- * FIN-03@PoC FR 14, AC20 (the category part): the interest of a loan payment is spending in «Відсотки за кредитами»
+ * FIN-03@poc FR 14, AC20 (the category part): the interest of a loan payment is spending in «Відсотки за кредитами»
  * (the category with the system key `loan-interest`), the rest of the payment is the debt's decrease. The report's
  * answer carries no categories, so the split's lines are read here; the API path is in test/fin03-loan-payment.it.test.ts.
  * Synthetic data.
@@ -51,8 +51,8 @@ function reads(annualRate: string | null = "6"): CashflowFlowReads & Pick<Cashfl
   };
 }
 
-describe("FIN-03@PoC FR 14: the interest line's category", () => {
-  it("FIN-03@PoC AC20: 30 000,00 € at 6 %, the confirmed 800,00 € — 150,00 € of spending in «Відсотки за кредитами», 650,00 € lowers the debt (FLW-19@PoC FR 6)", async () => {
+describe("FIN-03@poc FR 14: the interest line's category", () => {
+  it("FIN-03@poc AC20: 30 000,00 € at 6 %, the confirmed 800,00 € — 150,00 € of spending in «Відсотки за кредитами», 650,00 € lowers the debt (FLW-19@poc FR 6)", async () => {
     const result = await loanAmounts(
       reads(),
       "space-1",
@@ -67,7 +67,7 @@ describe("FIN-03@PoC FR 14: the interest line's category", () => {
     expect(result.principal.map((p) => p.amount.toDecimalString())).toEqual(["650"]);
   });
 
-  it("FIN-03@PoC FR 14: a side of a pair still awaiting confirmation is not a payment — nothing is split", async () => {
+  it("FIN-03@poc FR 14: a side of a pair still awaiting confirmation is not a payment — nothing is split", async () => {
     const result = await loanAmounts(
       reads(),
       "space-1",
@@ -80,7 +80,7 @@ describe("FIN-03@PoC FR 14: the interest line's category", () => {
     expect(result.principal).toEqual([]);
   });
 
-  it("FIN-03@PoC FR 14: without a rate the payment is not split — no interest, the whole 800,00 € lowers the debt, the loan is listed as without a rate", async () => {
+  it("FIN-03@poc FR 14: without a rate the payment is not split — no interest, the whole 800,00 € lowers the debt, the loan is listed as without a rate", async () => {
     const result = await loanAmounts(
       reads(null),
       "space-1",

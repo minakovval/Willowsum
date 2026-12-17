@@ -16,7 +16,7 @@ import {
 } from "./goals/newGoal.ts";
 
 /**
- * BUD-05@PoC c) part 2 (wave 2, row 128): S-138 «Нова ціль» and «Змінити ціль» on the CMP-21 form dialog over the goals
+ * BUD-05@poc c) part 2 (wave 2, row 128): S-138 «Нова ціль» and «Змінити ціль» on the CMP-21 form dialog over the goals
  * API (`POST /v1/goals`, `PATCH /v1/goals/{id}`, `GET /v1/accounts`, `GET /v1/space`). Boards: PocPlanGoalNew,
  * PocPlanGoalNewForm, PocPlanGoalNewFormStep2, PocPlanGoalNewEnvelope, PocPlanGoalNewWhere, PocPlanGoalNewCushion,
  * PocPlanGoalNewCushionStep2. Synthetic goals and accounts. Today is 2026-11-02.
@@ -151,8 +151,8 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
-  it("BUD-05@PoC AC10: «Нова ціль» opens a two-step dialog «1 Основне · 2 Де лежать гроші»; name and target alone make «Створити ціль» active at step 1 and create one shared part «Без рахунку — лише позначки» (FLW-37@PoC FR 1)", async () => {
+describe("BUD-05@poc c) S-138 «Нова ціль»: the form dialog", () => {
+  it("BUD-05@poc AC10: «Нова ціль» opens a two-step dialog «1 Основне · 2 Де лежать гроші»; name and target alone make «Створити ціль» active at step 1 and create one shared part «Без рахунку — лише позначки» (FLW-37@poc FR 1)", async () => {
     const fake = api([VACATION]);
     await openNew(fake);
     const steps = within(dialog()).getByRole("list", { name: "Кроки форми" });
@@ -181,7 +181,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("BUD-05@PoC AC10: while the name or the target is empty «Створити ціль» stays inactive on step 2 too", async () => {
+  it("BUD-05@poc AC10: while the name or the target is empty «Створити ціль» stays inactive on step 2 too", async () => {
     await openNew(api([]));
     fireEvent.change(field(/^Назва/), { target: { value: "Новий диван" } });
     expect(disabled(button("Створити ціль"))).toBe(true);
@@ -195,7 +195,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(disabled(button("Далі"))).toBe(true);
   });
 
-  it("BUD-05@PoC AC11, DS-01@PoC AC27: leaving an empty «Цільова сума» shows «Обов’язкове поле» under it with the red frame; «Далі» and «Створити ціль» are inactive with the line «Щоб продовжити, заповніть: Цільова сума»; step 2 is greyed", async () => {
+  it("BUD-05@poc AC11, DS-01@poc AC27: leaving an empty «Цільова сума» shows «Обов’язкове поле» under it with the red frame; «Далі» and «Створити ціль» are inactive with the line «Щоб продовжити, заповніть: Цільова сума»; step 2 is greyed", async () => {
     await openNew(api([]));
     fireEvent.change(field(/^Назва/), { target: { value: "Новий диван" } });
     const target = field(/^Цільова сума/);
@@ -212,7 +212,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(shown().dataset["step"]).toBe("0");
   });
 
-  it("BUD-05@PoC AC12: step 2, «Частина рахунку (конверт)» without an account: «Далі» and «Створити ціль» inactive with «Щоб продовжити, заповніть: Рахунок»; «Назад» works; on step 1 the line names «Рахунок (крок 2)»", async () => {
+  it("BUD-05@poc AC12: step 2, «Частина рахунку (конверт)» without an account: «Далі» and «Створити ціль» inactive with «Щоб продовжити, заповніть: Рахунок»; «Назад» works; on step 1 the line names «Рахунок (крок 2)»", async () => {
     await openNew(api([]));
     fillMain();
     await toStep(1);
@@ -226,7 +226,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(reason()).toBe("Щоб продовжити, заповніть: Рахунок (крок 2)");
   });
 
-  it('BUD-05@PoC AC13: an inactive «Створити ціль» takes the focus on Tab order, has aria-disabled="true" and aria-describedby on the line; a press creates nothing', async () => {
+  it('BUD-05@poc AC13: an inactive «Створити ціль» takes the focus on Tab order, has aria-disabled="true" and aria-describedby on the line; a press creates nothing', async () => {
     const fake = api([]);
     await openNew(fake);
     const create = button("Створити ціль");
@@ -243,7 +243,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(posts(fake)).toHaveLength(0);
   });
 
-  it("BUD-05@PoC AC9: there is exactly one part and no «+ Додати рахунок»; «Рахунок» is only in the parts «Окремий рахунок цілі» and «Частина рахунку (конверт)»; the part list has the three variants", async () => {
+  it("BUD-05@poc AC9: there is exactly one part and no «+ Додати рахунок»; «Рахунок» is only in the parts «Окремий рахунок цілі» and «Частина рахунку (конверт)»; the part list has the three variants", async () => {
     await openNew(api([]));
     fillMain();
     await toStep(1);
@@ -272,7 +272,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     ]);
   });
 
-  it("BUD-05@PoC AC1: «Подорож» with an envelope on the savings account and a start of 1 000 € sends the amounts as decimal strings and shows the free balance and the progress (FLW-37@PoC FR 1)", async () => {
+  it("BUD-05@poc AC1: «Подорож» with an envelope on the savings account and a start of 1 000 € sends the amounts as decimal strings and shows the free balance and the progress (FLW-37@poc FR 1)", async () => {
     const fake = api([]);
     await openNew(fake);
     expect(plain(shown().textContent)).toContain("відпустка чи поїздка до певної дати");
@@ -292,7 +292,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     });
   });
 
-  it("BUD-05@PoC FR 2: a negative starting amount shows its own error, blocks «Створити ціль» and sends nothing", async () => {
+  it("BUD-05@poc FR 2: a negative starting amount shows its own error, blocks «Створити ціль» and sends nothing", async () => {
     const fake = api([]);
     await openNew(fake);
     fillMain("Відпустка в Італії", "4000");
@@ -310,7 +310,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(plain(shown().textContent)).not.toContain("не може бути від'ємною");
   });
 
-  it("BUD-05@PoC AC4: an envelope over the balance is refused by the server and the dialog says «Сума конвертів перевищує залишок рахунку на 300,00 €» and stays open (FLW-37@PoC AC4)", async () => {
+  it("BUD-05@poc AC4: an envelope over the balance is refused by the server and the dialog says «Сума конвертів перевищує залишок рахунку на 300,00 €» and stays open (FLW-37@poc AC4)", async () => {
     const fake = api([], {
       "POST /v1/goals": {
         status: 409,
@@ -337,7 +337,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(screen.getByRole("dialog", { name: "Нова ціль" })).toBeTruthy();
   });
 
-  it("BUD-05@PoC AC4: as soon as the start amount makes the free balance negative the form says «Сума конвертів перевищує залишок рахунку на 500,00 €» under the field, «Створити ціль» is inactive with the reason, and nothing is sent", async () => {
+  it("BUD-05@poc AC4: as soon as the start amount makes the free balance negative the form says «Сума конвертів перевищує залишок рахунку на 500,00 €» under the field, «Створити ціль» is inactive with the reason, and nothing is sent", async () => {
     const fake = api([VACATION]);
     await openNew(fake);
     fillMain("Ремонт", "6000");
@@ -368,7 +368,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(disabled(button("Створити ціль"))).toBe(false);
   });
 
-  it("BUD-05@PoC c) a separate account part sends no start amount and shows what is collected; an account that is taken says so", async () => {
+  it("BUD-05@poc c) a separate account part sends no start amount and shows what is collected; an account that is taken says so", async () => {
     const fake = api([], {
       "POST /v1/goals": problem(409, "GOAL_ACCOUNT_TAKEN"),
     });
@@ -386,7 +386,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(await within(dialog()).findByText(/Цей рахунок уже зайнятий/)).toBeTruthy();
   });
 
-  it("BUD-05@PoC c) the template «Подушка безпеки» has «Місяців витрат» (3 by default) that goes with the goal (FLW-37@PoC FR 1)", async () => {
+  it("BUD-05@poc c) the template «Подушка безпеки» has «Місяців витрат» (3 by default) that goes with the goal (FLW-37@poc FR 1)", async () => {
     const fake = api([]);
     open(fake);
     // The empty state offers the four templates; the chosen one is preselected.
@@ -404,7 +404,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
     expect(posts(fake)[0]!.body).toMatchObject({ template: "emergency", emergencyMonths: 3 });
   });
 
-  it("BUD-05@PoC c) states: a past date is refused under the field; a failed save keeps the dialog with an error", async () => {
+  it("BUD-05@poc c) states: a past date is refused under the field; a failed save keeps the dialog with an error", async () => {
     const fake = api([VACATION], { "POST /v1/goals": problem(500, "INTERNAL") });
     await openNew(fake);
     fillMain();
@@ -413,7 +413,7 @@ describe("BUD-05@PoC c) S-138 «Нова ціль»: the form dialog", () => {
   });
 });
 
-describe("DS-03@PoC в) the toast after saving a goal and the error with no known cause", () => {
+describe("DS-03@poc в) the toast after saving a goal and the error with no known cause", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -427,7 +427,7 @@ describe("DS-03@PoC в) the toast after saving a goal and the error with no know
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   }
 
-  it("DS-03@PoC AC7: «Ціль збережено» has a close button, goes 8 s after it appears and stays while the pointer or the focus is on it", async () => {
+  it("DS-03@poc AC7: «Ціль збережено» has a close button, goes 8 s after it appears and stays while the pointer or the focus is on it", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "Date"] });
     await createGoal(api([VACATION]));
     const shownToast = toast()!;
@@ -449,7 +449,7 @@ describe("DS-03@PoC в) the toast after saving a goal and the error with no know
     expect(toast()).toBeNull();
   });
 
-  it("DS-03@PoC AC7: untouched, «Ціль збережено» is there just before 8 s and gone at 8 s; «Закрити» closes it at once", async () => {
+  it("DS-03@poc AC7: untouched, «Ціль збережено» is there just before 8 s and gone at 8 s; «Закрити» closes it at once", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout", "Date"] });
     await createGoal(api([VACATION]));
     expect(toast()).not.toBeNull();
@@ -464,7 +464,7 @@ describe("DS-03@PoC в) the toast after saving a goal and the error with no know
     expect(toast()).toBeNull();
   });
 
-  it("DS-03@PoC FR 9: «Ціль збережено» is one line in the past tense, read politely as a status, never takes the focus, has no action; «Змінити ціль» says it too", async () => {
+  it("DS-03@poc FR 9: «Ціль збережено» is one line in the past tense, read politely as a status, never takes the focus, has no action; «Змінити ціль» says it too", async () => {
     await createGoal(api([VACATION]));
     const shownToast = toast()!;
     expect(shownToast.getAttribute("role")).toBe("status");
@@ -493,7 +493,7 @@ describe("DS-03@PoC в) the toast after saving a goal and the error with no know
     expect(toast()!.contains(document.activeElement)).toBe(false);
   });
 
-  it("DS-03@PoC EC1: a save the server fails with no known cause shows «Помилка. Щось пішло не так з нашого боку. Спробуйте ще раз.» with the request code of the response", async () => {
+  it("DS-03@poc EC1: a save the server fails with no known cause shows «Помилка. Щось пішло не так з нашого боку. Спробуйте ще раз.» with the request code of the response", async () => {
     const other = "fedcba9876543210fedcba9876543210";
     const failed = (supportId: string | undefined): Reply => ({
       status: 500,
@@ -532,7 +532,7 @@ describe("DS-03@PoC в) the toast after saving a goal and the error with no know
   });
 });
 
-describe("BUD-05@PoC c) S-138 «Змінити ціль»", () => {
+describe("BUD-05@poc c) S-138 «Змінити ціль»", () => {
   async function openEdit(fake: ReturnType<typeof api>, name: string) {
     open(fake);
     const card = (await screen.findByRole("heading", { level: 2, name })).closest("section")!;
@@ -542,7 +542,7 @@ describe("BUD-05@PoC c) S-138 «Змінити ціль»", () => {
   }
 
   // Criterion 7 in part: its main action «Витратити» is row 129, so this test is named by FR 13, not by the criterion.
-  it("BUD-05@PoC FR 13: the menu «⋯» of a goal, an achieved one too, starts with «Змінити ціль»; an achieved goal keeps a quiet «Внести»", async () => {
+  it("BUD-05@poc FR 13: the menu «⋯» of a goal, an achieved one too, starts with «Змінити ціль»; an achieved goal keeps a quiet «Внести»", async () => {
     open(api([LAPTOP]));
     const card = (await screen.findByRole("heading", { level: 2, name: "Ноутбук для Соні" })).closest(
       "section",
@@ -556,7 +556,7 @@ describe("BUD-05@PoC c) S-138 «Змінити ціль»", () => {
     ).toEqual(["Змінити ціль", "Закрити без витрати", "Видалити"]);
   });
 
-  it("BUD-05@PoC AC14: with every field valid all steps are open; clearing «Цільова сума» makes «Зберегти» and «Далі» inactive with the line, closes step 2; entering 4 000 € brings them back; only the changed fields are sent", async () => {
+  it("BUD-05@poc AC14: with every field valid all steps are open; clearing «Цільова сума» makes «Зберегти» and «Далі» inactive with the line, closes step 2; entering 4 000 € brings them back; only the changed fields are sent", async () => {
     const fake = api([VACATION]);
     await openEdit(fake, "Відпустка в Італії");
     expect((field(/^Назва/) as HTMLInputElement).value).toBe("Відпустка в Італії");
@@ -580,7 +580,7 @@ describe("BUD-05@PoC c) S-138 «Змінити ціль»", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("BUD-05@PoC AC14: a changed part is sent whole (kind, account, start) and the goal's currency stays", async () => {
+  it("BUD-05@poc AC14: a changed part is sent whole (kind, account, start) and the goal's currency stays", async () => {
     const fake = api([VACATION]);
     await openEdit(fake, "Відпустка в Італії");
     fireEvent.click(within(dialog()).getAllByRole("listitem")[1]!.querySelector("button")!);
@@ -594,8 +594,8 @@ describe("BUD-05@PoC c) S-138 «Змінити ціль»", () => {
   });
 });
 
-describe("BUD-05@PoC c) the form model: amounts are strings, sums are exact and in one currency", () => {
-  it("BUD-05@PoC c) the request keeps an amount beyond the safe integers exactly (no Number)", () => {
+describe("BUD-05@poc c) the form model: amounts are strings, sums are exact and in one currency", () => {
+  it("BUD-05@poc c) the request keeps an amount beyond the safe integers exactly (no Number)", () => {
     const body = createBody(
       { ...initialValues("custom"), name: " Дім ", target: "9007199254740993.10", start: null },
       "EUR",
@@ -607,7 +607,7 @@ describe("BUD-05@PoC c) the form model: amounts are strings, sums are exact and 
     expect(progressOf("1", "0")).toBeNull();
   });
 
-  it("BUD-05@PoC c) a patch with nothing changed is empty; free balance is only shown in one currency and never beside a separate account", () => {
+  it("BUD-05@poc c) a patch with nothing changed is empty; free balance is only shown in one currency and never beside a separate account", () => {
     expect(patchBody(valuesOf(VACATION as unknown as Goal), VACATION as unknown as Goal)).toEqual({});
     const choice = choicesOf(
       [account(ACC_SAVE, "Ощадний", "5106", "5000.00"), account(ACC_DEBT, "К", "1", "1", "credit")] as never,

@@ -1,15 +1,15 @@
 {
-  "PoC v2/FR 1": "e37736216ede6137",
-  "PoC v2/FR 2": "123d427204221413",
-  "PoC v2/FR 3": "8e7f367fb92452bb",
-  "PoC v2/FR 4": "af64162691811b68",
-  "PoC v2/FR 5": "b40f1b1680abc44c",
-  "PoC v2/AC 1": "4fa4cb7c06ab6fd7",
-  "PoC v2/AC 2": "170d6022518c690f",
-  "PoC v2/AC 3": "933543dcdd819c31",
-  "PoC v2/AC 4": "19f0d21f3b4513ee",
-  "PoC v2/AC 5": "3095f5b863e8f5df",
-  "PoC v2/AC 6": "556c2891b1642179",
-  "PoC v2/AC 8": "fe2fc3de397a10ee",
-  "PoC v2/EC 1": "1b0fd060618a4765"
+  "ui-base/FR 1": "e37736216ede6137",
+  "ui-base/FR 2": "123d427204221413",
+  "ui-base/FR 3": "8e7f367fb92452bb",
+  "ui-base/FR 4": "af64162691811b68",
+  "ui-base/FR 5": "b40f1b1680abc44c",
+  "ui-base/AC 1": "4fa4cb7c06ab6fd7",
+  "ui-base/AC 2": "170d6022518c690f",
+  "ui-base/AC 3": "933543dcdd819c31",
+  "ui-base/AC 4": "19f0d21f3b4513ee",
+  "ui-base/AC 5": "3095f5b863e8f5df",
+  "ui-base/AC 6": "556c2891b1642179",
+  "ui-base/AC 8": "fe2fc3de397a10ee",
+  "ui-base/EC 1": "1b0fd060618a4765"
 }

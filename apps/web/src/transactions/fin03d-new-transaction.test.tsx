@@ -16,7 +16,7 @@ import { NewTransactionDialog } from "./NewTransactionDialog.tsx";
 import type { Account, CategoryGroup, Merchant } from "./newTransaction.ts";
 
 /**
- * FIN-03@PoC d): S-048 «Нова транзакція» and its entry points — «+ Додати → Транзакція» (S-025), «Нова транзакція» in
+ * FIN-03@poc d): S-048 «Нова транзакція» and its entry points — «+ Додати → Транзакція» (S-025), «Нова транзакція» in
  * the header of «Транзакції», `/money/transactions/new` (canvas PocMoneyNewTx, PocMoneyNewTxStep2, PocMoneyNewTxStep3,
  * PocMoneyNewTxAcc, PocMoneyNewTxCat, PocMoneyNewTxDate, PocMoneyNewTxNoAcc, PocAdd and the «Тексти» boards
  * PocMoneyNewTxTexts, PocAddTexts). Synthetic data only.
@@ -204,8 +204,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
-  it("FIN-03@PoC FR 29: three steps «1 Основне · 2 Контрагент і категорія · 3 Додатково», every required field on step 1, «Скасувати · Далі · Додати транзакцію»; «Назад» from step 2 (types «Списання», «Надходження» and «Переказ між рахунками»)", async () => {
+describe("FIN-03@poc d): «Нова транзакція» (S-048)", () => {
+  it("FIN-03@poc FR 29: three steps «1 Основне · 2 Контрагент і категорія · 3 Додатково», every required field on step 1, «Скасувати · Далі · Додати транзакцію»; «Назад» from step 2 (types «Списання», «Надходження» and «Переказ між рахунками»)", async () => {
     open();
     await accountReady();
     const steps = within(dialog()).getByRole("list", { name: "Кроки форми" });
@@ -262,7 +262,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     expect((within(dialog()).getByRole("textbox", { name: /Сума/ }) as HTMLInputElement).value).toBe("42,80");
   });
 
-  it("FIN-03@PoC FR 29: added from step 1 — the steps not opened keep their defaults: no counterparty or category, «Проведена»", async () => {
+  it("FIN-03@poc FR 29: added from step 1 — the steps not opened keep their defaults: no counterparty or category, «Проведена»", async () => {
     const { calls, onClose } = open();
     await accountReady();
     await typeAmount("42,80");
@@ -280,7 +280,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     expect(calls.some((c) => c.method === "PUT" || c.method === "PATCH")).toBe(false);
   });
 
-  it("FIN-03@PoC AC1: −45,50 EUR with a date, a counterparty, a category, a description and «Проведена» — one transaction with the sign, then its category", async () => {
+  it("FIN-03@poc AC1: −45,50 EUR with a date, a counterparty, a category, a description and «Проведена» — one transaction with the sign, then its category", async () => {
     const { calls, onCreated, onClose } = open();
     await accountReady();
     await typeAmount("45,50");
@@ -307,7 +307,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: TX }));
   });
 
-  it("FIN-03@PoC FR 2: «Надходження» is saved with plus; «Очікує» and tags go with it", async () => {
+  it("FIN-03@poc FR 2: «Надходження» is saved with plus; «Очікує» and tags go with it", async () => {
     const { calls, onClose } = open();
     await accountReady();
     act(() => within(dialog()).getByRole("radio", { name: "Надходження" }).click());
@@ -327,7 +327,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ tags: ["родина", "тиждень 45"] });
   });
 
-  it("FIN-03@PoC FR 2: a minus typed under «Надходження» is dropped — the field shows «45,50» and the body has +45.50", async () => {
+  it("FIN-03@poc FR 2: a minus typed under «Надходження» is dropped — the field shows «45,50» and the body has +45.50", async () => {
     const { calls } = open();
     await accountReady();
     act(() => within(dialog()).getByRole("radio", { name: "Надходження" }).click());
@@ -340,7 +340,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     expect((post.body as { amount: unknown }).amount).toEqual({ amount: "45.50", currency: "EUR" });
   });
 
-  it("FIN-03@PoC FR 2: under «Списання» a typed minus is not doubled — the field shows «45,50» and the body has −45.50", async () => {
+  it("FIN-03@poc FR 2: under «Списання» a typed minus is not doubled — the field shows «45,50» and the body has −45.50", async () => {
     const { calls } = open();
     await accountReady();
     await typeAmount("-45,50");
@@ -355,7 +355,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     });
   });
 
-  it("FIN-03@PoC AC1: a retry after a lost answer sends the same Idempotency-Key; a double click sends one POST", async () => {
+  it("FIN-03@poc AC1: a retry after a lost answer sends the same Idempotency-Key; a double click sends one POST", async () => {
     const handlers = base();
     let lost = true;
     let release: (r: Reply) => void = () => undefined;
@@ -385,7 +385,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     expect(keys[1]).toBe(keys[0]);
   });
 
-  it("FIN-03@PoC FR 2: another account in a currency with fewer digits — 45,50 € is cleared for JPY, 45,00 € becomes 45 ¥", async () => {
+  it("FIN-03@poc FR 2: another account in a currency with fewer digits — 45,50 € is cleared for JPY, 45,00 € becomes 45 ¥", async () => {
     const YEN = account("00000000-0000-4000-8000-000000000003", "Єни", {
       currencies: [
         {
@@ -417,7 +417,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     });
   });
 
-  it("FIN-03@PoC FR 33: «Рахунок» lists the accounts by group with their currency and ends with «Новий рахунок»", async () => {
+  it("FIN-03@poc FR 33: «Рахунок» lists the accounts by group with their currency and ends with «Новий рахунок»", async () => {
     open();
     await accountReady();
     await act(async () => button(/^Рахунок/).click());
@@ -430,7 +430,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     expect(options).toEqual(["Поточний ··4417EUR", "Кредитна ··9021EUR", "Новий рахунок"]);
   });
 
-  it("FIN-03@PoC AC17: no accounts — the explanation and «Новий рахунок»; the short form fills in the new account and «Додати транзакцію» is active after the amount", async () => {
+  it("FIN-03@poc AC17: no accounts — the explanation and «Новий рахунок»; the short form fills in the new account and «Додати транзакцію» is active after the amount", async () => {
     let accounts: Account[] = [];
     const handlers = base();
     handlers["GET /v1/accounts"] = () => ({ status: 200, body: { items: accounts, nextCursor: null } });
@@ -476,7 +476,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     expect(disabled("Додати транзакцію")).toBe(false);
   });
 
-  it("FIN-03@PoC FR 33: «Новий рахунок» retried after a lost answer sends the same Idempotency-Key", async () => {
+  it("FIN-03@poc FR 33: «Новий рахунок» retried after a lost answer sends the same Idempotency-Key", async () => {
     let accounts: Account[] = [];
     let lost = true;
     const handlers = base();
@@ -511,7 +511,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     expect(keys[1]).toBe(keys[0]);
   });
 
-  it("FIN-03@PoC AC18: the calendar of «Дата» opens on today of the space with «Сьогодні» and «Учора»; later days are unavailable", async () => {
+  it("FIN-03@poc AC18: the calendar of «Дата» opens on today of the space with «Сьогодні» and «Учора»; later days are unavailable", async () => {
     open();
     await accountReady();
     expect(dateInput().value).toBe("2 лист. 2026 р.");
@@ -532,7 +532,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     expect(dateInput().value).toBe("1 лист. 2026 р.");
   });
 
-  it("FIN-03@PoC FR 30: «Дата» is today of the space by default", async () => {
+  it("FIN-03@poc FR 30: «Дата» is today of the space by default", async () => {
     const { calls, onClose } = open();
     await accountReady();
     await typeAmount("1");
@@ -541,12 +541,12 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     expect((calls.find((c) => c.method === "POST")?.body as { date: string }).date).toBe(TODAY);
   });
 
-  it("FIN-03@PoC FR 1: on an account card the account is filled in", async () => {
+  it("FIN-03@poc FR 1: on an account card the account is filled in", async () => {
     open(base(), { accountId: ACC2 });
     await waitFor(() => expect(button(/^Рахунок/).textContent).toContain("Кредитна"));
   });
 
-  it("FIN-03@PoC EC2: a currency that does not match the account — «Валюта не відповідає рахунку», the form keeps its values", async () => {
+  it("FIN-03@poc EC2: a currency that does not match the account — «Валюта не відповідає рахунку», the form keeps its values", async () => {
     const handlers = base();
     const refused = problem(400, "VALIDATION_FAILED") as {
       status: number;
@@ -571,7 +571,7 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
     expect((within(dialog()).getByRole("textbox", { name: /Сума/ }) as HTMLInputElement).value).toBe("5,00");
   });
 
-  it("FIN-03@PoC criterion «Помилка»: a failed save shows «Помилка. Не вдалося зберегти…» with «Код: …»; the dialog stays", async () => {
+  it("FIN-03@poc criterion «Помилка»: a failed save shows «Помилка. Не вдалося зберегти…» with «Код: …»; the dialog stays", async () => {
     const handlers = base();
     handlers["POST /v1/transactions"] = problem(503, "MODULE_UNAVAILABLE");
     open(handlers);
@@ -667,13 +667,13 @@ describe("FIN-03@PoC d): «Нова транзакція» (S-048)", () => {
   });
 });
 
-describe("FIN-03@PoC FR 1: the entry points of «Нова транзакція»", () => {
+describe("FIN-03@poc FR 1: the entry points of «Нова транзакція»", () => {
   const app = () => fakeApi(base()).client;
 
-  it("GRID-02@main-flows FR 1, FLW-19@main-flows FR 2, FIN-03@PoC FR 1: «Нова транзакція» in the header of «Гроші → Транзакції» opens the form over the page", async () => {
+  it("GRID-02@main-flows FR 1, FLW-19@main-flows FR 2, FIN-03@poc FR 1: «Нова транзакція» in the header of «Гроші → Транзакції» opens the form over the page", async () => {
     renderAt("#/money/transactions", app());
     const header = screen.getByRole("heading", { level: 1, name: "Транзакції" }).closest("header")!;
-    // The «…» (last; «Історія імпорту», «Шаблони імпорту») is the icon-only button after them (FIN-03@PoC FR 21).
+    // The «…» (last; «Історія імпорту», «Шаблони імпорту») is the icon-only button after them (FIN-03@poc FR 21).
     const actions = [...header.querySelectorAll("a, button")]
       .filter((el) => el.getAttribute("aria-haspopup") !== "menu")
       .map((el) => el.textContent);
@@ -691,7 +691,7 @@ describe("FIN-03@PoC FR 1: the entry points of «Нова транзакція»
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("FIN-03@PoC FR 1: `/money/transactions/new` is «Транзакції» with the form open; closing it stays on «Транзакції»", async () => {
+  it("FIN-03@poc FR 1: `/money/transactions/new` is «Транзакції» with the form open; closing it stays on «Транзакції»", async () => {
     renderAt("#/money/transactions/new", app());
     expect(screen.getByRole("dialog", { name: "Нова транзакція" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Транзакції");
@@ -699,7 +699,7 @@ describe("FIN-03@PoC FR 1: the entry points of «Нова транзакція»
     await waitFor(() => expect(window.location.hash).toBe("#/money/transactions"));
   });
 
-  it("FIN-03@PoC FR 1: «+ Додати → Транзакція» opens the form over the current page, and «Скасувати» gives the focus back to «+ Додати»", async () => {
+  it("FIN-03@poc FR 1: «+ Додати → Транзакція» opens the form over the current page, and «Скасувати» gives the focus back to «+ Додати»", async () => {
     renderAt("#/planning/budget", app());
     const add = screen.getByRole("button", { name: "Додати" });
     act(() => add.click());
@@ -715,8 +715,8 @@ describe("FIN-03@PoC FR 1: the entry points of «Нова транзакція»
   });
 });
 
-/** FIN-03@PoC AC30, FR 29, FR 37: «Переказ між рахунками» in S-048 (the agent's texts, no canvas board yet). */
-describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Нова транзакція»", () => {
+/** FIN-03@poc AC30, FR 29, FR 37: «Переказ між рахунками» in S-048 (the agent's texts, no canvas board yet). */
+describe("FIN-03@poc AC30: «Переказ між рахунками» in «Нова транзакція»", () => {
   const UAH_ID = "00000000-0000-4000-8000-000000000004";
   const UAH = account(UAH_ID, "Гривневий", {
     currencies: [
@@ -776,7 +776,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
   };
   const field = (name: RegExp) => within(dialog()).getByRole<HTMLInputElement>("textbox", { name });
 
-  it("FIN-03@PoC FR 29: the transfer mode asks «Рахунок списання», «Рахунок зарахування», «Сума списання» and «Сума зарахування» by labels", async () => {
+  it("FIN-03@poc FR 29: the transfer mode asks «Рахунок списання», «Рахунок зарахування», «Сума списання» and «Сума зарахування» by labels", async () => {
     setup();
     await toTransfer();
     expect(button(/^Рахунок списання/).textContent).toContain("Поточний");
@@ -786,7 +786,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     expect(dialog().textContent).not.toContain("Категорія");
   });
 
-  it("UX-09@PoC FR 9: a transfer opened for a goal is «Новий переказ» with the goal's account as the receiver and another account as the debit", async () => {
+  it("UX-09@poc FR 9: a transfer opened for a goal is «Новий переказ» with the goal's account as the receiver and another account as the debit", async () => {
     const handlers = {
       ...base([UAH, CURRENT]),
       "GET /v1/transactions/transfer-rate": (() => quote()) as never,
@@ -799,7 +799,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     expect(pick(/^Рахунок зарахування/).textContent).toContain("Гривневий");
   });
 
-  it("FIN-03@PoC FR 29: «Рахунок зарахування» does not offer the debit account", async () => {
+  it("FIN-03@poc FR 29: «Рахунок зарахування» does not offer the debit account", async () => {
     setup({}, [CURRENT, UAH, EUR2]);
     await toTransfer();
     await act(async () => button(/^Рахунок зарахування/).click());
@@ -810,7 +810,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     expect(names.some((n) => n.includes("Гривневий"))).toBe(true);
   });
 
-  it("FIN-03@PoC FR 29: the credit is prefilled from the rate of the date — 100,00 EUR at 43,5 is 4350,00 UAH", async () => {
+  it("FIN-03@poc FR 29: the credit is prefilled from the rate of the date — 100,00 EUR at 43,5 is 4350,00 UAH", async () => {
     const { queries } = setup();
     await toTransfer();
     await typeAmount("100");
@@ -819,7 +819,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     expect(plain(dialog().textContent)).toContain("Курс НБУ на 2026-11-02: 1 EUR = 43.5 UAH");
   });
 
-  it("FIN-03@PoC FR 29: the prefilled credit is rounded half to even in minor units, no floats (0,05 EUR at 0,5 is 0,02)", async () => {
+  it("FIN-03@poc FR 29: the prefilled credit is rounded half to even in minor units, no floats (0,05 EUR at 0,5 is 0,02)", async () => {
     const { receivedAtRate } = await import("./newTransaction.ts");
     expect(receivedAtRate("0.05", "0.5", 2, 2)).toBe("0.02");
     expect(receivedAtRate("0.07", "0.5", 2, 2)).toBe("0.04");
@@ -827,7 +827,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     expect(receivedAtRate("1000", "0.2791", 0, 2)).toBe("279.10");
   });
 
-  it("FIN-03@PoC FR 37: a rate that deviates by more than 5 % — the form warns and the credit stays as entered", async () => {
+  it("FIN-03@poc FR 37: a rate that deviates by more than 5 % — the form warns and the credit stays as entered", async () => {
     const { queries } = setup();
     await toTransfer();
     await typeAmount("100");
@@ -844,7 +844,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     expect(queries.some((q) => q["sent"] === "100.00" && q["received"] === "4600.00")).toBe(true);
   });
 
-  it("FIN-03@PoC FR 37: no warning while the rate of the entered amounts is within the threshold", async () => {
+  it("FIN-03@poc FR 37: no warning while the rate of the entered amounts is within the threshold", async () => {
     setup({
       "GET /v1/transactions/transfer-rate": (async (_c: unknown, url: URL) =>
         quote({
@@ -860,7 +860,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     expect(dialog().textContent).not.toContain("відрізняється від курсу НБУ");
   });
 
-  it("FIN-03@PoC AC30: the step «Додатково» of a transfer has no «Статус»", async () => {
+  it("FIN-03@poc AC30: the step «Додатково» of a transfer has no «Статус»", async () => {
     setup();
     await toTransfer();
     await typeAmount("100");
@@ -871,7 +871,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     expect(within(dialog()).queryByRole("radio", { name: "Очікує" })).toBeNull();
   });
 
-  it("FIN-03@PoC AC30: 100,00 EUR to 4 600,00 UAH is saved by one createTransfer with amounts in both currencies and no status", async () => {
+  it("FIN-03@poc AC30: 100,00 EUR to 4 600,00 UAH is saved by one createTransfer with amounts in both currencies and no status", async () => {
     const { calls, keys, onCreated, onClose } = setup();
     await toTransfer();
     await typeAmount("100");
@@ -901,7 +901,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     expect(onCreated).toHaveBeenCalledTimes(1);
   });
 
-  it("FIN-03@PoC FR 37: «Додати транзакцію» is disabled while the rate loads and enabled when it arrives", async () => {
+  it("FIN-03@poc FR 37: «Додати транзакцію» is disabled while the rate loads and enabled when it arrives", async () => {
     let release: () => void = () => undefined;
     const gate = new Promise<void>((r) => (release = r));
     setup({
@@ -921,7 +921,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     await waitFor(() => expect(disabled("Додати транзакцію")).toBe(false));
   });
 
-  it("FIN-03@PoC FR 37: a 403 on the rate is shown as «Курс недоступний для вашої ролі», the credit is entered by hand", async () => {
+  it("FIN-03@poc FR 37: a 403 on the rate is shown as «Курс недоступний для вашої ролі», the credit is entered by hand", async () => {
     setup({ "GET /v1/transactions/transfer-rate": problem(403, "FORBIDDEN") });
     await toTransfer();
     await typeAmount("100");
@@ -931,7 +931,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     expect(disabled("Додати транзакцію")).toBe(true);
   });
 
-  it("FIN-03@PoC FR 37: a 422 on the rate is shown as text about the date, not as the raw problem", async () => {
+  it("FIN-03@poc FR 37: a 422 on the rate is shown as text about the date, not as the raw problem", async () => {
     setup({ "GET /v1/transactions/transfer-rate": problem(422, "VALIDATION_FAILED") });
     await toTransfer();
     await typeAmount("100");
@@ -939,7 +939,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     expect(dialog().textContent).not.toContain("VALIDATION_FAILED");
   });
 
-  it("FIN-03@PoC FR 37: «Курс недоступний» (no rate for the date) leaves the credit empty for the user", async () => {
+  it("FIN-03@poc FR 37: «Курс недоступний» (no rate for the date) leaves the credit empty for the user", async () => {
     setup({
       "GET /v1/transactions/transfer-rate": {
         ...quote({ status: "unavailable", rate: null, rateDate: null, source: null }),
@@ -951,14 +951,14 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     expect(field(/Сума зарахування/).value).toBe("");
   });
 
-  it("FIN-03@PoC FR 37: a failed quote request (network) is shown as «Не вдалося завантажити курс НБУ»", async () => {
+  it("FIN-03@poc FR 37: a failed quote request (network) is shown as «Не вдалося завантажити курс НБУ»", async () => {
     setup({ "GET /v1/transactions/transfer-rate": "network" });
     await toTransfer();
     await typeAmount("100");
     await waitFor(() => expect(dialog().textContent).toContain("Не вдалося завантажити курс НБУ"));
   });
 
-  it("FIN-03@PoC FR 29: two accounts in one currency — no «Сума зарахування», no rate request, the credit is the same amount", async () => {
+  it("FIN-03@poc FR 29: two accounts in one currency — no «Сума зарахування», no rate request, the credit is the same amount", async () => {
     const { queries, calls } = setup({}, [CURRENT, EUR2]);
     await toTransfer();
     await typeAmount("100");
@@ -972,7 +972,7 @@ describe("FIN-03@PoC AC30: «Переказ між рахунками» in «Н�
     ).toBeUndefined();
   });
 
-  it("FIN-03@PoC FR 29: a failed transfer save shows the text with the support code and keeps the form", async () => {
+  it("FIN-03@poc FR 29: a failed transfer save shows the text with the support code and keeps the form", async () => {
     setup({ "POST /v1/transactions/transfers": problem(500, "INTERNAL") });
     await toTransfer();
     await typeAmount("100");

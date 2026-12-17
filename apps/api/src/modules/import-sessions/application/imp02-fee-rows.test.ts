@@ -4,7 +4,7 @@ import { fileRows } from "./apply.ts";
 import type { FilePlan, FileReview } from "./review.ts";
 
 /**
- * IMP-02@PoC FR 5 (#698): a row with the bank's fee is written with it — the amount is the account's movement, the fee
+ * IMP-02@poc FR 5 (#698): a row with the bank's fee is written with it — the amount is the account's movement, the fee
  * its own leg — and is refused («fee») only when the fee does not read. Synthetic rows.
  */
 const event = (row: number, amount: string, over: Partial<StatementEvent> = {}): StatementEvent => ({
@@ -42,8 +42,8 @@ const review = { accountCurrency: "UAH", checks: { currency: "UAH" } } as unknow
 const written = (out: ReturnType<typeof fileRows>) =>
   out.rows.map((r) => [r.row, r.amount.toDecimalString(), r.fee?.toDecimalString() ?? null]);
 
-describe("IMP-02@PoC FR 5: rows with the bank's fee are written with it", () => {
-  it("IMP-02@PoC FR 5: monobank — the card amount includes the fee: the row moves the account by it, the fee is kept beside it", () => {
+describe("IMP-02@poc FR 5: rows with the bank's fee are written with it", () => {
+  it("IMP-02@poc FR 5: monobank — the card amount includes the fee: the row moves the account by it, the fee is kept beside it", () => {
     const out = fileRows(
       [
         event(1, "-2020.00", { ...fee("20.00"), feeIncluded: true }),
@@ -64,7 +64,7 @@ describe("IMP-02@PoC FR 5: rows with the bank's fee are written with it", () => 
     ]);
   });
 
-  it("IMP-02@PoC FR 5: an amount without the fee — the account moves by the amount and the fee", () => {
+  it("IMP-02@poc FR 5: an amount without the fee — the account moves by the amount and the fee", () => {
     const out = fileRows(
       [
         event(1, "-100.00", { ...fee("1.50"), feeIncluded: false }),
@@ -80,7 +80,7 @@ describe("IMP-02@PoC FR 5: rows with the bank's fee are written with it", () => 
     ]);
   });
 
-  it("IMP-02@PoC FR 5: a flipped row keeps its fee as a charge", () => {
+  it("IMP-02@poc FR 5: a flipped row keeps its fee as a charge", () => {
     const out = fileRows(
       [event(1, "-2020.00", { ...fee("20.00"), feeIncluded: true })],
       plan({ flipped: [1] }),
@@ -89,7 +89,7 @@ describe("IMP-02@PoC FR 5: rows with the bank's fee are written with it", () => 
     expect(written(out)).toEqual([[1, "2020", "20"]]);
   });
 
-  it("IMP-02@PoC FR 5: a fee printed as «0» or none at all writes the row without a fee", () => {
+  it("IMP-02@poc FR 5: a fee printed as «0» or none at all writes the row without a fee", () => {
     const out = fileRows([event(1, "-5.00", fee("0.00")), event(2, "-6.00")], plan(), review);
     expect(out.issues).toEqual([]);
     expect(written(out)).toEqual([
@@ -98,7 +98,7 @@ describe("IMP-02@PoC FR 5: rows with the bank's fee are written with it", () => 
     ]);
   });
 
-  it("IMP-02@PoC FR 5: only a fee that does not read is «Комісію не вдалося прочитати» — never a readable one", () => {
+  it("IMP-02@poc FR 5: only a fee that does not read is «Комісію не вдалося прочитати» — never a readable one", () => {
     const out = fileRows(
       [
         event(1, "-2020.00", { flags: ["fee-unreadable"] }),
@@ -119,7 +119,7 @@ describe("IMP-02@PoC FR 5: rows with the bank's fee are written with it", () => 
     expect(written(out)).toEqual([[5, "-10", "1"]]);
   });
 
-  it("IMP-02@PoC FR 5: a fee the balances do not place in or out of the amount is «fee» with the detail «fee-basis» — the row is shown, never written by a guess (#703)", () => {
+  it("IMP-02@poc FR 5: a fee the balances do not place in or out of the amount is «fee» with the detail «fee-basis» — the row is shown, never written by a guess (#703)", () => {
     const out = fileRows(
       [event(1, "-50.00", { ...fee("2.00"), flags: ["fee-basis-unknown"] }), event(2, "-4.00")],
       plan(),

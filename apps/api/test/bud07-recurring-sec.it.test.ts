@@ -23,7 +23,7 @@ import {
 } from "../src/modules/transactions/index.ts";
 
 /**
- * BUD-07@PoC a1) (wave 2 row 25): the proposals of regular payments through the real API on a real PostgreSQL — the
+ * BUD-07@poc a1) (wave 2 row 25): the proposals of regular payments through the real API on a real PostgreSQL — the
  * series of one merchant's charges in the last 430 days (FR 1, FR 2, AC1, AC6), variable and several-price series
  * (FR 3), what a proposal shows and which charges never make one (FR 4), a new read sees new transactions (FR 5),
  * another space, a scoped member and the release flag. Every description and amount is synthetic; the clock is fixed

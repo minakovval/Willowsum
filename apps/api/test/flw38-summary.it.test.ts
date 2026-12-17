@@ -51,7 +51,7 @@ let budgetServices: BudgetServices;
 let recurringServices: ReturnType<typeof createRecurringServices>;
 
 /**
- * FLW-38@PoC (wave 2 row 149, the server part of S-135 «Підсумок періоду»): `GET /v1/budget/periods/{period}/summary` —
+ * FLW-38@poc (wave 2 row 149, the server part of S-135 «Підсумок періоду»): `GET /v1/budget/periods/{period}/summary` —
  * a finished month's income and expenses against the snapshot's plan, the net flow, the savings rate and the month's
  * regular payments with their status, through the real API on a real PostgreSQL with the real categories, accounts,
  * transactions, categorization, recurring and fx-rates modules. Every name and amount is synthetic; the clock is the
@@ -69,7 +69,7 @@ let audit: AuditLog;
 let app: ReturnType<typeof buildServer>;
 /** Release flags switched off for the space while a test runs. */
 const flagsOff = new Set<string>();
-/** BUD-02@PoC FR 9 (#1072): the spaces whose charge history answers «не відомо» (a month older than its window). */
+/** BUD-02@poc FR 9 (#1072): the spaces whose charge history answers «не відомо» (a month older than its window). */
 const historyUnknown = new Set<string>();
 
 interface Space {
@@ -257,7 +257,7 @@ beforeAll(async () => {
   const accounts = createAccountDirectory(db.databases.for("accounts"));
   const directory = createCategoryDirectory({ db: db.databases.for("categories"), audit, newId: randomUUID });
   const fx = createFxReporting({ db: db.databases.for("fx-rates"), now: clock.now });
-  // «Сьогодні» in each space's own time zone, as src/main.ts wires it (ARC-03@PoC FR 7; #1210).
+  // «Сьогодні» in each space's own time zone, as src/main.ts wires it (ARC-03@poc FR 7; #1210).
   const spaceToday = createSpaceTodays(db.databases.for("household"), () => clock.now());
   const recurring = (recurringServices = createRecurringServices({
     history: createTransactionHistory(db.databases.for("transactions")),
@@ -356,8 +356,8 @@ afterEach(() => {
   flagsOff.clear();
 });
 
-describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finished month (GET /v1/budget/periods/{period}/summary)", () => {
-  it("FLW-38@PoC AC5: income 4 000 € and expenses 3 100 € — net flow 900 €, savings rate 22,5 %; plan against fact with «Поза планом» in the expenses", async () => {
+describe("FLW-38@poc FR 1: «Підсумок періоду» of a finished month (GET /v1/budget/periods/{period}/summary)", () => {
+  it("FLW-38@poc AC5: income 4 000 € and expenses 3 100 € — net flow 900 €, savings rate 22,5 %; plan against fact with «Поза планом» in the expenses", async () => {
     const space = await newSpace();
     await october(space);
     const s = await summary(space, "2026-10");
@@ -389,7 +389,7 @@ describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finished mon
     expect(value(p.incomeActual)).toEqual(value(s.income.actual));
   });
 
-  it("FLW-38@PoC FR 1: the card «Регулярні платежі» — «сплачено 2 з 3 · 1 із запізненням», each charge with its status and the day paid", async () => {
+  it("FLW-38@poc FR 1: the card «Регулярні платежі» — «сплачено 2 з 3 · 1 із запізненням», each charge with its status and the day paid", async () => {
     const space = await newSpace();
     const { acc, groceries } = await october(space);
     // Paid on its date by the «Продукти» transaction of 150 € (same category, ± 10 %).
@@ -441,7 +441,7 @@ describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finished mon
     expect(value((await summary(space, "2026-10")).expenses.actual)).toEqual(eur("3100.00"));
   });
 
-  it("FLW-38@PoC FR 1: a month that starts before the 430 days the charges are tracked over — «Регулярні платежі» are not known (null), not «0 платежів»; its first day inside the window — known", async () => {
+  it("FLW-38@poc FR 1: a month that starts before the 430 days the charges are tracked over — «Регулярні платежі» are not known (null), not «0 платежів»; its first day inside the window — known", async () => {
     const space = await newSpace();
     await october(space);
     await payment(space, { name: "Синтетична доставка", amount: eur("150.00"), anchorDate: "2026-10-10" });
@@ -456,7 +456,7 @@ describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finished mon
     expect(value(unknown.netFlow)).toEqual(eur("900.00"));
   });
 
-  it("FLW-38@PoC FR 1 (#1210): the 430-day cut-off counts «today» in the space time zone, not UTC — on both sides of the boundary at an hour when the two fall on different dates", async () => {
+  it("FLW-38@poc FR 1 (#1210): the 430-day cut-off counts «today» in the space time zone, not UTC — on both sides of the boundary at an hour when the two fall on different dates", async () => {
     const zone = (space: Space, timeZone: string) =>
       db.owner.query(`UPDATE household.households SET time_zone = $2 WHERE household_id = $1`, [
         space.householdId,
@@ -483,7 +483,7 @@ describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finished mon
     expect(behind?.count).toBe(1);
   });
 
-  it("FLW-38@PoC FR 1 (#1210): a month before the 430-day window is answered «не відомо» before any payment, mark or hold is read; a month inside the window reads them as before", async () => {
+  it("FLW-38@poc FR 1 (#1210): a month before the 430-day window is answered «не відомо» before any payment, mark or hold is read; a month inside the window reads them as before", async () => {
     const space = await newSpace();
     await october(space);
     await payment(space, { name: "Синтетична доставка", amount: eur("150.00"), anchorDate: "2026-10-10" });
@@ -509,7 +509,7 @@ describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finished mon
     expect(reads).toBeGreaterThan(0);
   });
 
-  it("FLW-38@PoC EC1: a month without income — the savings rate is «–» (null), the net flow negative", async () => {
+  it("FLW-38@poc EC1: a month without income — the savings rate is «–» (null), the net flow negative", async () => {
     const space = await newSpace();
     await octoberBudget(space, { incomePlan: eur("1000.00") });
     const acc = await account(space);
@@ -522,7 +522,7 @@ describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finished mon
     expect(s.regularPayments).toEqual({ count: 0, paid: 0, late: 0, missed: 0, items: [] });
   });
 
-  it("BUD-02@PoC FR 9: a month the charge history does not know (older than its window) — «Регулярні платежі» is unknown (null), not «0 платежів»", async () => {
+  it("BUD-02@poc FR 9: a month the charge history does not know (older than its window) — «Регулярні платежі» is unknown (null), not «0 платежів»", async () => {
     const space = await newSpace();
     await octoberBudget(space, { incomePlan: eur("1000.00") });
     historyUnknown.add(space.householdId);
@@ -540,7 +540,7 @@ describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finished mon
     });
   });
 
-  it("FLW-38@PoC FR 1: only a finished month — the current or a later one is 400 `not_finished`, a month before the budget 404, a malformed one 400", async () => {
+  it("FLW-38@poc FR 1: only a finished month — the current or a later one is 400 `not_finished`, a month before the budget 404, a malformed one 400", async () => {
     const space = await newSpace();
     expect((await call(space, "GET", summaryUrl("2026-10"))).statusCode).toBe(404);
     await octoberBudget(space, {});
@@ -558,7 +558,7 @@ describe("FLW-38@PoC FR 1: «Підсумок періоду» of a finished mon
     expect((await call(space, "GET", summaryUrl("2026-100000"))).statusCode).toBe(400);
   });
 
-  it("FLW-38@PoC FR 1 (isolation): another space sees none of the sums or charges; a scoped member and the flags off — not found", async () => {
+  it("FLW-38@poc FR 1 (isolation): another space sees none of the sums or charges; a scoped member and the flags off — not found", async () => {
     const owner = await newSpace();
     const { groceries } = await october(owner);
     const paymentId = await payment(owner, {
