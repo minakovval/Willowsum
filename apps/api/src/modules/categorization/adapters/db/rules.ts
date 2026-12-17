@@ -66,9 +66,9 @@ const LOAD_RULES = `SELECT id, position, conditions, account_ids, category_id, e
  * A digest of everything the rules' matching reads, computed by the database from the rows (nothing but the digest
  * travels): any change of a rule, its order, a new or a deleted one changes it.
  */
-const RULES_DIGEST = `SELECT md5(coalesce(string_agg(
+const RULES_DIGEST = `SELECT encode(sha256(convert_to(coalesce(string_agg(
          concat_ws('|', id, position, version, enabled, category_id, account_ids, tags, origin, created_at, conditions),
-         E'\\n' ORDER BY position), '')) AS digest
+         E'\\n' ORDER BY position), ''), 'UTF8')), 'hex') AS digest
         FROM rules WHERE household_id = $1`;
 
 /** The rules most recently loaded for a new transaction, per space, with the digest they were loaded under. */
