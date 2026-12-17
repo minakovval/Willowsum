@@ -43,6 +43,26 @@ const PERMS = (permissions: string[]) => () => ({
   status: 200,
   body: { role: "editor", scoped: false, permissions },
 });
+const ROW_ON_MONO = {
+  parts: [{ fileId: "00000000-0000-4000-8000-0000000000f1", key: null }],
+  name: "Моно",
+  source: "statement",
+  currency: "UAH",
+  currencies: ["UAH"],
+  period: { from: "2026-01-10", to: "2026-03-20" },
+  rowCount: 20,
+  decision: "existing",
+  accountId: MONO,
+  into: null,
+  awaitsConfirmation: false,
+  balances: [],
+  addCurrencies: [],
+  suggestedBalance: null,
+  mergedRows: 0,
+  mergedFrom: [],
+  reissuedOf: [],
+  balanceMissing: false,
+};
 const ALL = ["household.data.read", "household.data.write", "accounts.create"];
 
 type Handlers = Record<string, (c: Call) => Reply | Promise<Reply>>;
@@ -249,5 +269,67 @@ describe("IMP-02@main-flows FR 2: split, join, undo in the step «Рахунки
         .getByRole("button", { name: "Приєднати рахунок Моно як гаманець" })
         .getAttribute("aria-disabled"),
     ).not.toBe("true");
+  });
+
+  it("IMP-02@main-flows FR 2: a split refused with 403 FORBIDDEN and 402 PLAN_LIMIT_REACHED each get their own line, never the generic one", async () => {
+    let n = 0;
+    const { client } = api(() => [WISE_ITEM], {
+      [`POST /v1/accounts/${WISE}/wallets/PLN/split`]: () =>
+        ++n === 1 ? problem(403, "FORBIDDEN") : problem(402, "PLAN_LIMIT_REACHED"),
+    });
+    renderAt(at, client);
+    fireEvent.click(await splitButton());
+    await screen.findByText("У вас немає права на цю дію.");
+    fireEvent.click(await splitButton());
+    await screen.findByText("Ваш тариф не включає цієї дії.");
+  });
+
+  it("IMP-02@main-flows FR 2: without `accounts.create` the disabled split names its reason", async () => {
+    const { client } = api(() => [WISE_ITEM], {
+      "GET /v1/me/permissions": PERMS(["household.data.read", "household.data.write"]),
+    });
+    renderAt(at, client);
+    await ready();
+    expect(
+      screen.getByRole("button", {
+        name: /Винести в окремий рахунок гаманець PLN/,
+        description: "Для цього потрібне право створювати рахунки.",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("IMP-02@main-flows FR 2: after «Приєднати» a file row that had chosen the joined (now closed) account has no account again and «Далі» waits for a new choice", async () => {
+    let joined = false;
+    const { client } = api(
+      () => (joined ? [item(WISE, "Wise", ["EUR", "UAH"])] : [item(WISE, "Wise", ["EUR"]), MONO_ITEM]),
+      {
+        [`GET /v1/import/batches/${BATCH}/accounts`]: () => ({
+          status: 200,
+          body: { accounts: [ROW_ON_MONO] },
+        }),
+        [`POST /v1/accounts/${WISE}/join`]: () => {
+          joined = true;
+          return { status: 200, body: item(WISE, "Wise", ["EUR", "UAH"]) };
+        },
+      },
+    );
+    renderAt(at, client);
+    await ready();
+    const rowAccount = () =>
+      screen.getByRole("combobox", { name: "Наявний рахунок для Моно" }) as HTMLSelectElement;
+    const next = () => screen.getByText(/^Далі: /).closest("a, button") as HTMLElement;
+    expect(rowAccount().value).toBe(MONO);
+    expect(next().getAttribute("aria-disabled")).not.toBe("true");
+    fireEvent.change(screen.getByRole("combobox", { name: "До якого рахунку приєднати Моно" }), {
+      target: { value: WISE },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Приєднати рахунок Моно як гаманець" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Приєднати рахунок як гаманець" }));
+    await screen.findByText("Рахунок «Моно» тепер гаманець рахунку «Wise».");
+    await waitFor(() => expect(rowAccount().value).toBe(""));
+    // the row waits for a new account: «Далі» is off until the person picks one (the closed one is not kept)
+    await waitFor(() => expect(next().getAttribute("aria-disabled")).toBe("true"));
+    expect(within(rowAccount()).queryByRole("option", { name: /Моно/ })).toBeNull();
   });
 });
