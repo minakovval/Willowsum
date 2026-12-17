@@ -186,6 +186,7 @@ async function candidateOf(
       s.kind === "conflicting" &&
       s.conditions.length === 1 &&
       s.conditions[0]!.field === "merchant" &&
+      s.conditions[0]!.operator === "equals" &&
       fold(s.conditions[0]!.value) === fold(merchant),
   );
   if (!unsure) return null;

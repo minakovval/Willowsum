@@ -88,7 +88,11 @@ const runSchema = z.object({
 });
 
 const conditionSchema = z.discriminatedUnion("field", [
-  z.object({ field: z.literal("merchant"), operator: z.literal("equals"), value: z.string() }),
+  z.discriminatedUnion("operator", [
+    z.object({ field: z.literal("merchant"), operator: z.literal("equals"), value: z.string() }),
+    /** BUD-21@main-flows FR 9: «Мерчант — одне з N»; the first of `values` is the one with most rows. */
+    z.object({ field: z.literal("merchant"), operator: z.literal("oneOf"), values: z.array(z.string()) }),
+  ]),
   z.object({ field: z.literal("description"), operator: z.literal("contains"), value: z.string() }),
   z.object({
     field: z.literal("amount"),
@@ -259,7 +263,9 @@ function presentSuggestion(
     ordinal: s.ordinal,
     kind: s.kind,
     action: s.transfer ? "transfer" : "category",
-    conditions: s.conditions.map((c) => ({ ...c })),
+    conditions: s.conditions.map((c) =>
+      c.operator === "oneOf" ? { ...c, values: [...c.values] } : { ...c },
+    ),
     categoryId: s.categoryId,
     matched: s.matched,
     agreeing: s.agreeing,
